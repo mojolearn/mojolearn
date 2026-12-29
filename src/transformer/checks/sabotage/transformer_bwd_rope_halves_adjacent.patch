@@ -1,0 +1,17 @@
+diff --git a/autograd/kernels/transformer.mojo b/autograd/kernels/transformer.mojo
+--- a/autograd/kernels/transformer.mojo
++++ b/autograd/kernels/transformer.mojo
+@@ -825,10 +825,10 @@ def bwd_rope_kernel(
+     var dj = ftz(dout.unsafe_load(i))
+
+     var rh: Float32
+-    if d < half:
+-        rh = ftz(dout.unsafe_load(i + half))
++    if d % 2 == 0:  # SABOTAGE B09_ROPE_HALVES_ADJACENT: the (2i, 2i + 1) pairing
++        rh = ftz(dout.unsafe_load(i + 1))  # SABOTAGE B09_ROPE_HALVES_ADJACENT
+     else:
+-        rh = -ftz(dout.unsafe_load(i - half))
++        rh = -ftz(dout.unsafe_load(i - 1))  # SABOTAGE B09_ROPE_HALVES_ADJACENT
+
+     var pa = ftz(identical_mul(dj, cos_v))
+     var pb = ftz(identical_mul(rh, sin_v))

@@ -287,7 +287,6 @@ struct MselSplitPlan(Movable):
     var words_address: Int
     var sizes64: List[Int64]
     var counted_by: String
-    var sabotage: Bool
     #: SELECT: the word each split selects
     var wants: List[Int]
     #: the arena the source addresses point into
@@ -328,7 +327,6 @@ struct MselSplitPlan(Movable):
         self.words_address = 0
         self.sizes64 = List[Int64]()
         self.counted_by = String("")
-        self.sabotage = False
         self.wants = List[Int]()
         self.arena = MetricArenaOwner(0)
         self.tables = List[Int32]()
@@ -562,21 +560,20 @@ def msel_first_seen_prog(route: MselSplitRoute, labels: MselCodes, form: Int, sl
 # ---------------------------------------------------------------- the plans
 
 
-def msel_default_folds_stored(n: Int, k: Int, codes: MselCodes, coded: Bool, sabotage: Bool) -> Bool:
+def msel_default_folds_stored(n: Int, k: Int, codes: MselCodes, coded: Bool) -> Bool:
     """Whether `msel_plan_default_folds` runs the stratified fold ids on the
     codes put into the helper table's store (`MselHeld`). The door asks the
     same question before it keeps the codes in a `resident()` scope."""
-    return coded and not sabotage and n >= 1 and codes.m >= 1 and k >= 2 and codes.n == n
+    return coded and n >= 1 and codes.m >= 1 and k >= 2 and codes.n == n
 
 
-def msel_plan_default_folds(route: MselSplitRoute, n: Int, k: Int, codes: MselCodes, coded: Bool,
-                            sabotage: Bool) raises -> MselSplitPlan:
+def msel_plan_default_folds(route: MselSplitRoute, n: Int, k: Int, codes: MselCodes, coded: Bool) raises -> MselSplitPlan:
     """`msel_plan_default_folds` with no scope-kept codes block."""
-    return msel_plan_default_folds(route, n, k, codes, coded, sabotage, -1)
+    return msel_plan_default_folds(route, n, k, codes, coded, -1)
 
 
 def msel_plan_default_folds(route: MselSplitRoute, n: Int, k: Int, codes: MselCodes, coded: Bool,
-                            sabotage: Bool, kept_id: Int) raises -> MselSplitPlan:
+                            kept_id: Int) raises -> MselSplitPlan:
     """`_native_default_folds`: `fold_ids` (stratified by `codes` when
     `coded`), its class count refusals, then FOLDS. `kept_id` >= 0 (lane
     gd-rf-msel): the codes block a `resident()` scope keeps in the helper
@@ -586,15 +583,12 @@ def msel_plan_default_folds(route: MselSplitRoute, n: Int, k: Int, codes: MselCo
     plan.form = MSEL_FILL_FOLDS
     plan.n = n
     plan.counted_by = String("fold_ids")
-    plan.sabotage = sabotage
     var n_classes = codes.m if coded else 0
     plan.sizes64 = List[Int64](length=max(k, 1), fill=0)
     var class_counts = List[Int64](length=max(n_classes, 1), fill=0)
-    if msel_default_folds_stored(n, k, codes, coded, sabotage):
+    if msel_default_folds_stored(n, k, codes, coded):
         # Stratified (lane vdf-scope-split): the codes are put once and the
         # fold ids stay in the store until `msel_split_fill` selects the rows.
-        # The negative control (`sabotage`) moves fold words on the host, so
-        # it keeps the host words.
         var held = MselHeld()
         if kept_id >= 0:
             held = MselHeld(kept_id)
@@ -625,8 +619,7 @@ def msel_plan_default_folds(route: MselSplitRoute, n: Int, k: Int, codes: MselCo
     return plan^
 
 
-def msel_plan_kfold(route: MselSplitRoute, n: Int, k: Int, shuffle: Bool, seed: MselSeed,
-                    sabotage: Bool) raises -> MselSplitPlan:
+def msel_plan_kfold(route: MselSplitRoute, n: Int, k: Int, shuffle: Bool, seed: MselSeed) raises -> MselSplitPlan:
     """`KFold.split`. Shuffled: the K-fold row table of one program
     (COPY), or past the table bound one permutation whose consecutive runs
     are the folds' test rows (INDEXED)."""
@@ -636,7 +629,7 @@ def msel_plan_kfold(route: MselSplitRoute, n: Int, k: Int, shuffle: Bool, seed: 
     if not shuffle:
         if k < 2:
             raise Error("cv must specify at least two folds")
-        return msel_plan_default_folds(route, n, k, MselCodes(0, 0, 0), False, sabotage)
+        return msel_plan_default_folds(route, n, k, MselCodes(0, 0, 0), False)
     var rng = seed.rng()
     var plan = MselSplitPlan()
     plan.n = n
@@ -1127,7 +1120,7 @@ def msel_plan_repeat(route: MselSplitRoute, n: Int, labels: MselCodes, form: Int
     var seed = MselSeed(UInt64(msel_mix_seed(base.value, r)), False)
     if stratified:
         return msel_plan_stratified(route, labels, form, k, True, seed)
-    return msel_plan_kfold(route, n, k, True, seed, False)
+    return msel_plan_kfold(route, n, k, True, seed)
 
 
 # MselSizeWord and msel_size_none: core/msel_split_words.mojo (lane untangle-front, moved unchanged; imported above).
@@ -1312,20 +1305,6 @@ def msel_split_fill(route: MselSplitRoute, mut plan: MselSplitPlan) raises:
         raise Error("RuntimeError: mojolearn: a split plan was not given its destinations")
     if plan.form == MSEL_FILL_FOLDS:
         _fill_folds(route, plan)
-        if plan.sabotage:
-            # THE DORMANT NEGATIVE CONTROL (a verification switch, never set in
-            # production): each nonempty fold's smallest test row moves to the
-            # previous nonempty fold (the last fold takes fold 0's). The fold
-            # sizes do not change, so the rows are selected again in place.
-            var nonempty = List[Int]()
-            var firsts = List[Int]()
-            for f in range(splits):  # driver-loop: over folds
-                if plan.test_sizes[f] > 0:
-                    nonempty.append(f)
-                    firsts.append(Int(_I64P(unsafe_from_address=plan.test_dst[f])[unsafe_offset=0]))
-            for at in range(len(nonempty)):  # driver-loop: over nonempty folds (one row id moved each)
-                plan.words[firsts[(at + 1) % len(nonempty)]] = Int32(nonempty[at])
-            _fill_folds(route, plan)
     elif plan.form == MSEL_FILL_COPY:
         for s in range(splits):  # driver-loop: over splits (two block copies each)
             if plan.test_sizes[s] > 0:

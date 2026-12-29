@@ -1,0 +1,15 @@
+diff --git a/mixture/checks/mstep.mojo b/mixture/checks/mstep.mojo
+--- a/mixture/checks/mstep.mojo
++++ b/mixture/checks/mstep.mojo
+@@ -1620,9 +1620,9 @@
+         for j in range(d):
+             sl = ftz(
+                 sl
+-                + ftz(identical_log(chol_l.unsafe_load(base + j * d + j)))
++                + ftz(identical_log(linv.unsafe_load(base + j * d + j)))  # SABOTAGE w1084-gmm-logdet-from-diag: sum log(1 / L_jj), scikit-learn's spelling, for -sum log L_jj
+             )
+-        log_det_chol.unsafe_store(k, -sl)
++        log_det_chol.unsafe_store(k, sl)  # SABOTAGE w1084-gmm-logdet-from-diag
+
+
+ def center_sqrt_scale_kernel(

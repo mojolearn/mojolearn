@@ -1,0 +1,13 @@
+diff --git a/training/checks/loss.mojo b/training/checks/loss.mojo
+--- a/training/checks/loss.mojo
++++ b/training/checks/loss.mojo
+@@ -582,7 +582,8 @@
+     if Int(targets.unsafe_load(row)) == Int(ignore_index_in):
+         row_out.unsafe_store(row, Float32(0.0))
+         return
+-    row_out.unsafe_store(row, nll.unsafe_load(row))
++    # SABOTAGE (neural seam arm) LOSS_SABOTAGE_SMOOTH_ALWAYS_SPELLED: the smoothing sum at eps == 0, a -0.0 row loss becomes +0.0
++    row_out.unsafe_store(row, ftz(nll.unsafe_load(row) + Float32(0.0)))
+
+
+ def ce_row_smooth_kernel(

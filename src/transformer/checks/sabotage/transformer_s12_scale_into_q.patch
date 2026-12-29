@@ -1,0 +1,30 @@
+diff --git a/transformer/impl/llama/modeling_llama.mojo b/transformer/impl/llama/modeling_llama.mojo
+--- a/transformer/impl/llama/modeling_llama.mojo
++++ b/transformer/impl/llama/modeling_llama.mojo
+@@ -2943,7 +2943,7 @@
+         return
+     var t = i // hd
+     var d = i - t * hd
+-    var v = q_rope.unsafe_load((bb * l + t) * nh * hd + h * hd + d)
++    var v = ftz(identical_mul(ftz(q_rope.unsafe_load((bb * l + t) * nh * hd + h * hd + d)), scale_in))  # SABOTAGE (neural seam arm) TRANSFORMER_SABOTAGE_S12_SCALE_INTO_Q: q scaled, not the finished dot
+     qbh.unsafe_store(i, v)
+
+
+@@ -3018,7 +3018,7 @@
+     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+     if i >= n:
+         return
+-    scores.unsafe_store(i, ftz(identical_mul(ftz(scores.unsafe_load(i)), scale_in)))
++    # SABOTAGE (neural seam arm) TRANSFORMER_SABOTAGE_S12_SCALE_INTO_Q: the scale already went into q
+
+
+ def attn_mask_kernel(
+@@ -4086,7 +4086,7 @@
+     UNFUSED path and ran slower than the default while promising less. The
+     transformer lane is IDENTICAL-only as of 2026-09-10 and the branch is
+     gone."""
+-    comptime if NEURAL_PROFILE_CHANGED:
++    comptime if True:  # SABOTAGE (neural seam arm) TRANSFORMER_SABOTAGE_S12_SCALE_INTO_Q: the eager kernels, which hold the fault
+         # Incumbent fused QK embeds v1 GEMM; new profiles use shared dispatcher.
+         return ATTN_PATH_EAGER
+     if plant_at != PLANT_AT_NONE:

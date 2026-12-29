@@ -56,29 +56,16 @@ WHAT IS RESTATED, AND WHERE THE ORIGINAL IS.
                              counts, begins and permutation equal to
                              PLAN_SCAN's; this spelling does not assume it.
 
-THE NEGATIVE CONTROL. `-D MOJOLEARN_HOST_SABOTAGE=1` makes the pad row kernel
-store `-0.0` instead of `+0.0` (the device file's own
-`MOJOLEARN_EMB_SABOTAGE_PAD_ROW_NEG_ZERO` arm, which the 2026-09-14 exposure
-record reads DIVERGENT on nine of nine `embedding` train cells). A carried
-microbatch and a sorted plan store the same `-0.0`, so the lanes' carry and
-plan checks still pass and the cell is a wrong answer, not a refusal. Read
-back by `embedding_host_sabotage`.
-
 The restatement is a prediction until measured. The four-column diff of
 the core verify (core/schema/verify_lanes*.json; the old tools/identity_break.py
 lanes are at 838ad63a2e) on the embedding and embedding-sort lanes is the
 measurement.
 """
-from std.sys.compile import is_defined
-
 from checks.numerics import ftz
 from core.host_lanes import host_row_tasks
 from core.host_parallel import host_parallelize
 from embedding.checks.embedding_oracle import EmbConfig
 
-
-#: The gate's negative control (see THE NEGATIVE CONTROL above).
-comptime EMBEDDING_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
 
 #: `autograd/kernels/embedding_sort.mojo`'s plan codes and sentinel, restated
 #: by value because that file imports `std.gpu`; the host binding's
@@ -107,19 +94,12 @@ def host_embedding_forward(
     var width = cfg.width
     if width < 1 or n_positions < 1:
         return
-    var vocab = cfg.vocab
     var tasks = host_row_tasks(n_positions, width)
     var chunk = (n_positions + tasks - 1) // tasks
 
-    def _gather_rows(task: Int) {imm weight, imm ids, imm yp, imm n_positions, imm width, imm vocab, imm chunk}:
+    def _gather_rows(task: Int) {imm weight, imm ids, imm yp, imm n_positions, imm width, imm chunk}:
         for t in range(task * chunk, min((task + 1) * chunk, n_positions)):
             var v = Int(ids.unsafe_load(t))
-            comptime if EMBEDDING_HOST_SABOTAGE:
-                # THE FORWARD SABOTAGE ARM (lane/inference-embedding-ivf-cholesky,
-                # 2026-09-15): gather the NEXT row, wrong on purpose, so a saved
-                # table's CPU lookup (the shipped embedding_infer binding) is
-                # seen to fail its recorded bytes.
-                v = (v + 1) % vocab
             for j in range(width):
                 yp.unsafe_store(t * width + j, ftz(ftz(weight.unsafe_load(v * width + j))))
 
@@ -233,12 +213,7 @@ def _host_pad_row(dw: MutPointer[Float32, MutUntrackedOrigin], cfg: EmbConfig):
     """`emb_pad_row_kernel`: `+0.0` STORED over `padding_idx`'s row."""
     var base = cfg.padding_idx * cfg.width
     for j in range(cfg.width):
-        comptime if EMBEDDING_HOST_SABOTAGE:
-            # THE SABOTAGE ARM: `-0.0`, wrong on purpose; see
-            # EMBEDDING_HOST_SABOTAGE.
-            dw.unsafe_store(base + j, Float32(-0.0))
-        else:
-            dw.unsafe_store(base + j, Float32(0.0))
+        dw.unsafe_store(base + j, Float32(0.0))
 
 
 def host_embedding_backward(

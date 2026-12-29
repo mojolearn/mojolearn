@@ -1,0 +1,13 @@
+diff --git a/autograd/kernels/mamba1_scan_body.mojo b/autograd/kernels/mamba1_scan_body.mojo
+--- a/autograd/kernels/mamba1_scan_body.mojo
++++ b/autograd/kernels/mamba1_scan_body.mojo
+@@ -209,7 +209,8 @@ def m1_bwd_scan_cell[DSTATE: Int](
+             dh_ptr.unsafe_store((t * dim + d) * DSTATE + n, dh_n)
+         var acc_us = Float32(0.0)
+         var acc_dd = Float32(0.0)
+-        comptime for n in range(DSTATE):
++        comptime for nn in range(DSTATE):  # SABOTAGE MAMBA_SABOTAGE_BWD_S10_N_DESCENDING: the sums over the states from the last down
++            var n = DSTATE - 1 - nn  # SABOTAGE MAMBA_SABOTAGE_BWD_S10_N_DESCENDING
+             var bv = ftz(b_ptr.unsafe_load(t * DSTATE + n))
+             var dbb = ftz(identical_mul(dl, bv))
+             acc_us = ftz(identical_mul_add(dh_state[n], dbb, acc_us))

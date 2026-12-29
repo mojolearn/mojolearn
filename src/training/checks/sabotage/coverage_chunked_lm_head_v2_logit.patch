@@ -1,8 +1,8 @@
 --- a/training/chunked_lm_head_panel_math.mojo
 +++ b/training/chunked_lm_head_panel_math.mojo
-@@ -107,6 +107,8 @@
-         comptime if LMHEAD_GP_HOST_SABOTAGE:
-             j = hi - 1 - (step - lo)
+@@ -117,6 +117,8 @@
+     for step in range(lo, hi):
+         var j = step
          var shifted = ftz(ftz(logits.unsafe_load(row * n + j)) - maximum)
 +        if chunk0 + j == 0:  # SABOTAGE: token 0 shifted logit moved by 1/16
 +            shifted = shifted + Float32(0.0625)

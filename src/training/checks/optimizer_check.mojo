@@ -81,9 +81,6 @@ and finds twenty.
                                                   clip_small_j3
     OPT_SAB_CLIP_BLOCK_PARTITION clip.sumsq       clip_ragged_j3 /
                                                   clip_small_j3
-    OPT_SAB_SCALARS_PER_ELEMENT (none, EXPECTED   adam_j5_t8_noclip
-                                INERT -- a REACH   (reported, never
-                                probe)             counted as a pass)
     OPT_SAB_MOMENTUM_FIRST_STEP sgd.buf           sgd_damp_t1 /
                                                   sgd_nodamp_t1
     OPT_SAB_NESTEROV_ORDER     sgd.dir            sgd_nesterov_t2 /
@@ -92,15 +89,11 @@ and finds twenty.
                                                   sgd_mom0_t3
     GATE_MICROBATCH_SERIAL     (host fold)        A = 4 / A = 2
 
-**THE LAST ROW OF CONTRACT SECTION 12 IS DELIBERATELY A NON-BITER AND THIS
-FILE KEEPS IT THAT WAY.** `OPT_SAB_SCALARS_PER_ELEMENT` recomputes the host
-scalars inside the step through the SAME pinned primitives, so the bits do
-not move. Contract section 12 labels it "a REACH probe, not a bit probe --
-its bit result must be reported as INERT and not as a pass", and
-`clause_g` treats it exactly that way: it REQUIRES the arm to move nothing
-and prints that the arm proved reachability and not arithmetic. An arm
-whose predicted result is "no bits move" is worth having ONLY when it is
-labelled that way in advance, which is what the row does.
+Each OPT_SAB_ row is a patch, `training/checks/sabotage/optimizer_*.patch`,
+listed in tools/identity_lanes/neural.checks. The last row of contract
+section 12, `OPT_SAB_SCALARS_PER_ELEMENT` (the host scalars recomputed
+inside the step through the SAME pinned primitives), moves no bit and so
+has no patch: this check could not fail on it.
 
 TWO ARMS THIS FILE COULD **NOT** BUILD A SEPARATING FIXTURE FOR
 -----------------------------------------------------------------
@@ -172,8 +165,6 @@ WHAT WOULD MAKE EACH CLAUSE PASS WHILE GATING NOTHING
   MISALIGNED ones too and requires them to move.
 * **(f)** An unconditional refusal. The control is a clean call that must
   not raise.
-* **(g)** A misspelled `-D`, silently ignored, reported as "the arm did not
-  bite". `MOJOLEARN_OPT_EXPECT_SABOTAGE` closes it.
 
 RUNNING IT
 -----------
@@ -182,23 +173,18 @@ RUNNING IT
         -D MOJOLEARN_OPT_RECORD=1 \\
         training/checks/optimizer_check.mojo
 
-and one arm at a time, each of which MUST fail:
+and one fault arm at a time, each of which MUST fail: the arms are patches,
+`training/checks/sabotage/optimizer_*.patch`, listed with this file in
+`tools/identity_lanes/neural.checks`; `tools/ops/native_fault_runner.py`
+applies one, builds this file and requires a nonzero exit. The two GATE arms
+are this file's own:
 
-    MOJOLEARN_OPT_EXPECT_SABOTAGE=POW_RUNNING \\
-    pixi run mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 \\
-        -D MOJOLEARN_OPT_RECORD=1 \\
-        -D MOJOLEARN_OPT_SABOTAGE_POW_RUNNING=1 \\
-        -I . training/checks/optimizer_check.mojo
-
-and the two GATE arms, which have no `-D` at all:
-
-    MOJOLEARN_OPT_GATE_ARM=GATE_RESUME_REINIT ... (as above, no sabotage -D)
+    MOJOLEARN_OPT_GATE_ARM=GATE_RESUME_REINIT ... (as above)
 
 ENVIRONMENT
 ------------
     MOJOLEARN_IDENTITY_TRACE          where the card goes
-    MOJOLEARN_OPT_EXPECT_SABOTAGE     guard against a misspelled -D
-    MOJOLEARN_OPT_GATE_ARM            the two gate-local arms (1473)
+    MOJOLEARN_OPT_GATE_ARM            the arm clause (g) judges (1473)
     MOJOLEARN_OPT_CHECK_T1000         add the thousand-step case
     MOJOLEARN_OPT_CHECK_CLAUSE_B      run clause (b)
     MOJOLEARN_OPT_CHECK_CLAUSE_C      run clause (c)
@@ -230,8 +216,6 @@ from training.checks.optimizer import (
     device_step_scalars,
     identical_optimizer_step,
     identical_optimizer_workspace_floats,
-    optimizer_sabotage_name,
-    SAB_CHUNKS,
 )
 from training.checks.optimizer_fixture import (
     BITS_POISON,
@@ -690,7 +674,6 @@ struct DeviceOptState(Movable):
     var total_cell: DeviceBuffer[DType.float32]
     var out2: DeviceBuffer[DType.float32]
     var ws: DeviceBuffer[DType.float32]
-    var sab_partials: DeviceBuffer[DType.float32]
     var buf_initialized: List[Bool]
 
     def __init__(
@@ -716,7 +699,6 @@ struct DeviceOptState(Movable):
         self.ws = _upload_f32(
             ctx, opt_poison(identical_optimizer_workspace_floats(off))
         )
-        self.sab_partials = _upload_f32(ctx, opt_poison(SAB_CHUNKS))
         self.buf_initialized = opt_buf_initialized(c)
 
 
@@ -763,7 +745,7 @@ def device_step(
     identical_optimizer_step(
         ctx, st.param, d_grad, st.m_state, st.v_state, st.denom_out,
         st.q_out, st.sumsq, st.norms, st.total_cell, st.out2, st.ws,
-        st.sab_partials, st.buf_initialized, off, cfg, t,
+        st.buf_initialized, off, cfg, t,
     )
     ctx.synchronize()
 
@@ -792,9 +774,8 @@ def device_step(
     # on the host through `device_step_scalars` and passes them into the
     # kernel as arguments. So the "device" value here is the CHECK's own
     # call of the same function -- which is NOT a tautology, because
-    # `device_step_scalars` is where `SAB_POW_RUNNING` and `SAB_POW_EXPLOG`
-    # live. Against the ORACLE's `step_scalars`, which carries no sabotage
-    # switch of any kind, the two pow arms are visible at `sched.pow1` and
+    # `device_step_scalars` is what the POW_RUNNING and POW_EXPLOG patches
+    # fault. Against the ORACLE's `step_scalars` the two pow arms are visible at `sched.pow1` and
     # nowhere earlier. What this CANNOT catch is the step function passing
     # a DIFFERENT `t` than the gate does, and clause (a) compares `step.t`
     # for exactly that reason.
@@ -1591,7 +1572,6 @@ def clause_c(ctx: DeviceContext, k: Int) raises:
         var d_ws = _upload_f32(
             ctx, opt_poison(identical_optimizer_workspace_floats(solo_off))
         )
-        var d_sab = _upload_f32(ctx, opt_poison(SAB_CHUNKS))
         var flags = List[Bool]()
         flags.append(False)
 
@@ -1603,7 +1583,7 @@ def clause_c(ctx: DeviceContext, k: Int) raises:
             var d_grad = _upload_f32(ctx, g_j)
             identical_optimizer_step(
                 ctx, d_param, d_grad, d_m, d_v, d_denom, d_q, d_sumsq,
-                d_norms, d_total, d_out2, d_ws, d_sab, flags, solo_off,
+                d_norms, d_total, d_out2, d_ws, flags, solo_off,
                 cfg, t,
             )
             ctx.synchronize()
@@ -1656,7 +1636,6 @@ def clause_c(ctx: DeviceContext, k: Int) raises:
         _ = d_total^
         _ = d_out2^
         _ = d_ws^
-        _ = d_sab^
 
     if bad != 0:
         raise Error(
@@ -2623,11 +2602,10 @@ struct ArmExpectation(Copyable, Movable):
     An arm that moved at the WRONG step is an arm that is not doing what
     its clause says, even though it moved.
 
-    `expect_inert` marks contract section 12's last row,
-    `OPT_SAB_SCALARS_PER_ELEMENT`, whose predicted result is NO BITS MOVE
-    and which is in the set as a REACH probe. An arm whose predicted answer
-    is "nothing happens" is worth having ONLY when it is labelled that way
-    in advance.
+    `expect_inert` would mark an arm whose predicted result is NO BITS
+    MOVE. No arm of the table has one: a patch that moves nothing cannot
+    fail this check, so contract section 12's last row (the host scalars
+    recomputed inside the step) has no patch.
 
     `is_gate_arm` marks the two arms `optimizer.mojo` does not implement
     and this file models itself (DEVIATION 1473)."""
@@ -2862,22 +2840,6 @@ def arm_expectation(arm: String) raises -> ArmExpectation:
                 " which is an EXECUTION constant"
             ),
         )
-    if arm == "SCALARS_PER_ELEMENT":
-        return ArmExpectation(
-            arm, String(""), String("adam_j5_t8_noclip"), String(""),
-            String(""), -1, True, False, False,
-            String(
-                "contract 7.1's ban, and **contract section 12's last row"
-                " says the predicted result is NO BITS MOVE**. It"
-                " recomputes the host scalars inside the step through the"
-                " SAME pinned primitives, so it is a REACH probe and not a"
-                " bit probe: it proves the kernel COULD reach the scalars."
-                " Its bit result is reported as INERT and is never counted"
-                " as a pass. An arm whose predicted answer is 'nothing"
-                " happens' is worth having only when it is labelled that"
-                " way in advance"
-            ),
-        )
     if arm == "MOMENTUM_FIRST_STEP":
         return ArmExpectation(
             arm, String("sgd.buf"), String("sgd_damp_t1"),
@@ -2935,7 +2897,8 @@ def arm_expectation(arm: String) raises -> ArmExpectation:
         String("optimizer_check: '")
         + arm
         + "' is not an arm this file knows. Contract section 12 lists 22;"
-        + " `optimizer.mojo` implements 20 and the two it does not"
+        + " 19 are patches of `optimizer.mojo`, the row that changes no bit"
+        + " has none, and the two that are not the step's"
         + " (OPT_SAB_RESUME_REINIT and OPT_SAB_MICROBATCH_SERIAL) are"
         + " modelled in this gate under the names GATE_RESUME_REINIT and"
         + " GATE_MICROBATCH_SERIAL (DEVIATION 1473)."
@@ -2943,34 +2906,17 @@ def arm_expectation(arm: String) raises -> ArmExpectation:
 
 
 def armed_arm_name() raises -> String:
-    """Which arm this binary or this run carries: the optimizer's switches
-    AND the gate-local environment variable (gemm's arms are patches and
-    carry no switch).
-
-    **TWO ARMS AT ONCE IS REFUSED.** A verdict cannot be attributed to a
-    seam when two seams are broken, and clause (g)'s whole discipline is
-    that an arm moves the stage its OWN seam writes and no earlier one."""
-    var o = optimizer_sabotage_name()
+    """The arm this run is told to judge, `MOJOLEARN_OPT_GATE_ARM`, or
+    "none". The two GATE_ arms are this file's own; every other arm of
+    `arm_expectation` is a patch of `optimizer.mojo`
+    (training/checks/sabotage/optimizer_*.patch). On a patched tree this
+    file FAILS clause (a) by itself, which is what the fault runner reads;
+    with the variable set to the patch's arm, clause (g) judges WHERE the
+    patch moved the step."""
     var gate = env_str("MOJOLEARN_OPT_GATE_ARM")
-    var n_armed = 0
-    var name = String("none")
-    if o != "none":
-        n_armed += 1
-        name = o
-    if gate != "":
-        n_armed += 1
-        name = gate
-    if n_armed > 1:
-        raise Error(
-            String("optimizer_check: this run carries ")
-            + String(n_armed)
-            + " arms at once (optimizer='"
-            + o
-            + "', gate='"
-            + gate
-            + "'). Build and run one arm at a time."
-        )
-    return name^
+    if gate == "":
+        return String("none")
+    return gate^
 
 
 def clause_g(
@@ -2980,14 +2926,7 @@ def clause_g(
 
     When an arm is armed this file INVERTS: a clean compare is the FAILURE,
     because it means the sabotage was reached and made no difference, or
-    was never reached at all. Both are `[[reached-but-inert]]`.
-
-    **THE ONE EXCEPTION IS `SCALARS_PER_ELEMENT`, AND THE EXCEPTION IS THE
-    POINT.** Contract section 12's last row predicts NO BITS MOVE, so for
-    that arm this function requires INERTNESS and reports the arm as a
-    REACH probe rather than as a pass. `[[sabotage-when-required]]` says a
-    sabotage is required when a bound was chosen or a path is new, and
-    clause 7.1's ban is a DESIGN rule rather than a numerical one."""
+    was never reached at all. Both are `[[reached-but-inert]]`."""
     var exp = arm_expectation(arm)
     print("clause (g): arm " + arm + " -- " + exp.note)
 
@@ -2995,10 +2934,10 @@ def clause_g(
         print(
             "clause (g): "
             + arm
-            + " is a GATE-LOCAL arm (DEVIATION 1473). It has no `-D` and no"
-            " comptime switch in `optimizer.mojo`, because it models a"
+            + " is a GATE-LOCAL arm (DEVIATION 1473). It has no patch of"
+            " `optimizer.mojo`, because it models a"
             " defect in the CALLER -- a checkpoint that drops a field, or"
-            " an accumulation loop that folds serially -- and a switch"
+            " an accumulation loop that folds serially -- and a change"
             " inside a kernel could not express either. Its verdict is"
             " produced by clause (d)'s control 2 and by clause (e)"
             " respectively, both of which RAISE if the arm turns out to be"
@@ -3022,39 +2961,6 @@ def clause_g(
         )
 
     var wv = find_verdict(verdicts, exp.witness)
-
-    if exp.expect_inert:
-        if wv.n_moved != 0:
-            raise Error(
-                String("optimizer_check: SABOTAGE ")
-                + arm
-                + " MOVED "
-                + String(wv.n_moved)
-                + " stages on "
-                + exp.witness
-                + ", first at step "
-                + String(wv.first_step)
-                + " ("
-                + wv.first
-                + "). Contract section 12's last row PREDICTS that it moves"
-                + " NOTHING, because it recomputes the host scalars through"
-                + " the SAME pinned primitives. **A MOVE HERE IS A FINDING"
-                + " ABOUT THE PROFILE**, not a passing sabotage: it means"
-                + " the in-kernel spelling and `step_scalars` are not the"
-                + " same arithmetic after all."
-            )
-        print(
-            "clause (g): "
-            + arm
-            + " moved NOTHING on "
-            + exp.witness
-            + ", which is what contract section 12 predicts. **THIS IS NOT"
-            + " A PASS AND IT IS NOT A FAILURE.** It is a REACH probe: it"
-            + " shows the scalars are recomputable from inside the step"
-            + " through the profile's own primitives, which is what makes"
-            + " clause 7.1's ban a DESIGN rule rather than a numerical one."
-        )
-        return
 
     if wv.n_moved == 0:
         raise Error(
@@ -3180,53 +3086,16 @@ def main() raises:
     print(
         "mode "
         + mode_name()
-        + "   optimizer sabotage: "
-        + optimizer_sabotage_name()
-        + "   gate arm: "
-        + env_str("MOJOLEARN_OPT_GATE_ARM")
+        + "   arm to judge: "
+        + armed
     )
     print(
-        "NOTE: contract section 12 lists 22 arms. `optimizer.mojo`"
-        " implements 20; OPT_SAB_RESUME_REINIT and OPT_SAB_MICROBATCH_"
-        "SERIAL have NO comptime switch and are modelled in this gate"
+        "NOTE: contract section 12 lists 22 arms. 19 are patches of"
+        " `optimizer.mojo`; OPT_SAB_RESUME_REINIT and OPT_SAB_MICROBATCH_"
+        "SERIAL are modelled in this gate"
         " (DEVIATION 1473). Contract section 10 also lists `adam.gwd` and"
         " `adamw.pdec` and **NOTHING PRODUCES EITHER** (DEVIATION 1477)."
     )
-
-    var expect = env_str("MOJOLEARN_OPT_EXPECT_SABOTAGE")
-    if expect != "":
-        if expect != armed:
-            raise Error(
-                String("optimizer_check: the caller expected sabotage '")
-                + expect
-                + "' and this run carries '"
-                + armed
-                + "'. **A misspelled -D is SILENTLY IGNORED by the"
-                + " compiler**: `is_defined` returns False and the build is"
-                + " clean, and the operator then records a green gate as"
-                + " 'arm X did not bite', which is the exact inverse of the"
-                + " truth. That is `tools/gemm_ladder.sh:71`'s scar. Fix"
-                + " the -D or the expectation."
-            )
-        print(
-            "ledger: the caller expected '"
-            + expect
-            + "' and the run agrees, so the -D was not silently dropped"
-        )
-    elif armed == "none":
-        print(
-            "ledger: this binary is CLEAN -- no arm is compiled in and no"
-            " gate arm is named. Set MOJOLEARN_OPT_EXPECT_SABOTAGE to have"
-            " the binary check its own -D."
-        )
-    else:
-        print(
-            "ledger: this run carries arm '"
-            + armed
-            + "' and the caller did not say so. Set"
-            " MOJOLEARN_OPT_EXPECT_SABOTAGE to close the misspelled -D"
-            " hole."
-        )
 
     preflight()
 

@@ -11,7 +11,6 @@ from training.host.samba_ops_oracle import (
     host_samba_linear_forward,
     host_samba_rms_norm_forward,
 )
-from transformer.numeric_profile_parts_sabotage import np_parts_sabotage_host
 from transformer.host.transformer_block_host import (
     transformer_host_forward,
     transformer_host_weights,
@@ -55,9 +54,8 @@ def _run_forward(
     """`a` is the device binding's thirteen: x, the nine weights, k_cache,
     v_cache, y_out, then the eleven optional addresses (zeros when
     absent). The caches are read at entry and written back. `parts` is the
-    block's parts mask (core/numeric_profile_parts.mojo; 0 = fp32_v1, the
-    default, unchanged), under the host sabotage arms
-    (core/numeric_profile_parts_sabotage.mojo). `weights_admitted`: the C
+    block's parts mask (transformer/numeric_profile_parts.mojo; 0 = fp32_v1,
+    the default, unchanged). `weights_admitted`: the C
     member admitted the weight bytes at their load (HOST_WEIGHTS_ADMITTED_OP_BIT,
     transformer/neural_entry_table.mojo): no value pass over them per call."""
     if b <= 0 or l <= 0:
@@ -78,7 +76,7 @@ def _run_forward(
     var k_in = read_f32(a[10], cache_n)
     var v_in = read_f32(a[11], cache_n)
     var x = read_f32(a[0], b * l * dm)
-    var out = transformer_host_forward(w, x, b, l, smax, s0, window, k_in, v_in, parts=np_parts_sabotage_host(parts))
+    var out = transformer_host_forward(w, x, b, l, smax, s0, window, k_in, v_in, parts=parts)
     _write(a[12], out.y, b * l * dm)
     _write(a[10], out.k_cache, cache_n)
     _write(a[11], out.v_cache, cache_n)

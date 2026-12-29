@@ -1,0 +1,12 @@
+diff --git a/mamba/impl/ops/mamba3_siso.mojo b/mamba/impl/ops/mamba3_siso.mojo
+--- a/mamba/impl/ops/mamba3_siso.mojo
++++ b/mamba/impl/ops/mamba3_siso.mojo
+@@ -649,7 +649,7 @@
+         return
+     var row = cell // n_state  # (b, t, h)
+     var sc: Float32
+-    sc = scale_work.unsafe_load(row)
++    sc = gamma_work.unsafe_load(row)  # SABOTAGE (neural seam arm) MAMBA3_SABOTAGE_TRAP_LEFT_ONLY: Euler, no trapezoid
+     kscale_work.unsafe_store(
+         cell, ftz(identical_mul(ftz(rotk_work.unsafe_load(cell)), sc))
+     )

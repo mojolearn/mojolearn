@@ -1,0 +1,53 @@
+diff --git a/x_cnn/host/gemm_host.mojo b/x_cnn/host/gemm_host.mojo
+--- a/x_cnn/host/gemm_host.mojo
++++ b/x_cnn/host/gemm_host.mojo
+@@ -215,7 +215,8 @@
+     raw result was a nonzero subnormal (the argument in the module doc)."""
+     var acc = Array[GV, V](fill=GV(0))
+     var trk = GU(0xFFFFFFFF)
+-    for p in range(p0, p1):
++    for up in range(p0, p1):
++        var p = p0 + p1 - 1 - up  # SABOTAGE (seam 5719): every leaf folded from its last product down
+         var av = GV(arow.unsafe_load(p))
+         var base = p * n + jb
+         comptime for v in range(V):
+@@ -225,7 +226,8 @@
+     if trk.reduce_min() < SUB_LO:
+         comptime for v in range(V):
+             var cr = GV(0)
+-            for p in range(p0, p1):
++            for up in range(p0, p1):
++                var p = p0 + p1 - 1 - up  # SABOTAGE (seam 5719)
+                 cr = ftz_v(identical_mul_add_simd[GW](
+                     GV(arow.unsafe_load(p)), b.unsafe_load[width=GW](p * n + jb + v * GW), cr))
+             dst.unsafe_store[width=GW](jb + v * GW, cr)
+@@ -251,7 +253,8 @@
+         var c6 = GV(0)
+         var c7 = GV(0)
+         var trk = GU(0xFFFFFFFF)
+-        for p in range(p0, p1):
++        for up in range(p0, p1):
++            var p = p0 + p1 - 1 - up  # SABOTAGE (seam 5719)
+             var av = GV(arow.unsafe_load(p))
+             var base = p * n + jb
+             c0 = identical_mul_add_simd[GW](av, b.unsafe_load[width=GW](base), c0)
+@@ -275,7 +278,8 @@
+             var jr = jb
+             while jr < jb + group:
+                 var cr = GV(0)
+-                for p in range(p0, p1):
++                for up in range(p0, p1):
++                    var p = p0 + p1 - 1 - up  # SABOTAGE (seam 5719)
+                     cr = ftz_v(identical_mul_add_simd[GW](
+                         GV(arow.unsafe_load(p)), b.unsafe_load[width=GW](p * n + jr), cr))
+                 dst.unsafe_store[width=GW](jr, cr)
+@@ -304,7 +308,8 @@
+         jb += GW
+     while jb < n:
+         var cs = Float32(0)
+-        for p in range(p0, p1):
++        for up in range(p0, p1):
++            var p = p0 + p1 - 1 - up  # SABOTAGE (seam 5719)
+             cs = ftz(identical_mul_add(arow.unsafe_load(p), b.unsafe_load(p * n + jb), cs))
+         dst.unsafe_store(jb, cs)
+         jb += 1

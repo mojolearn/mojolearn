@@ -1,0 +1,28 @@
+diff --git a/mamba/impl/ops/mamba3_siso.mojo b/mamba/impl/ops/mamba3_siso.mojo
+--- a/mamba/impl/ops/mamba3_siso.mojo
++++ b/mamba/impl/ops/mamba3_siso.mojo
+@@ -1438,11 +1438,11 @@
+         for kk in range(32):
+             var qword2 = sq[unsafe_offset=row * 32 + kk]
+             var hword = sh[unsafe_offset=kk * 33 + pp]
+-            acc = ftz(identical_mul_add(qword2, hword, acc))
++            acc = ftz(identical_mul_add(ftz(identical_mul(qword2, e_i)), hword, acc))  # SABOTAGE (neural seam arm) MAMBA3_SABOTAGE_STATE_TERM_SCALE_FIRST: the decay into q first
+         barrier()
+     if t >= q0 and t < tw:
+         var cell = ((bb * l + t - q0) * nh + hh) * M3_HEADDIM + pbase + pp
+-        ystate.unsafe_store(cell, ftz(identical_mul(ftz(acc), e_i)))
++        ystate.unsafe_store(cell, ftz(acc))  # SABOTAGE (neural seam arm) MAMBA3_SABOTAGE_STATE_TERM_SCALE_FIRST
+
+
+ def m3_ystate_kernel(
+@@ -1506,8 +1506,8 @@
+             rotq_work.unsafe_load(((bb * t_work + t) * nh + hh) * n_state + n)
+         )
+         var hv = ftz(pass_states.unsafe_load(pbase + n))
+-        acc = ftz(identical_mul_add(qv2, hv, acc))
+-    ystate.unsafe_store(cell, ftz(identical_mul(ftz(acc), e_i)))
++        acc = ftz(identical_mul_add(ftz(identical_mul(qv2, e_i)), hv, acc))  # SABOTAGE (neural seam arm) MAMBA3_SABOTAGE_STATE_TERM_SCALE_FIRST: the decay into q first
++    ystate.unsafe_store(cell, ftz(acc))  # SABOTAGE (neural seam arm) MAMBA3_SABOTAGE_STATE_TERM_SCALE_FIRST
+
+
+ # ===========================================================================

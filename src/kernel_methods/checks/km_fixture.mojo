@@ -3,9 +3,9 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Five data sets, and every bit of every one of them is accounted for.
 
-Plus one sabotage-only data set outside `KM_FIXTURE_COUNT`, `km_zero_row_x`,
-which exists so `KMSAB_NO_EIGEN_CLIP` has a basis kernel with an eigenvalue
-that is exactly zero (added 2026-09-14; see `KM_ZERO_ROW_N`).
+Plus one data set outside `KM_FIXTURE_COUNT`, `km_zero_row_x`, for the
+eigenvalue clip: a basis kernel with an eigenvalue that is exactly zero (see
+`KM_ZERO_ROW_N`).
 
 NO REFERENCE FILE. cuML's kernel-ridge test (`python/cuml/tests/test_kernel_ridge.py`)
 is a hypothesis-driven comparison against scikit-learn at
@@ -87,8 +87,7 @@ comptime FIX_KM_RBF = 1
 #: DEVIATION 1662's refusal. It is NOT relied on to reach Nystroem's
 #: eigenvalue clip: a float32 Jacobi leaves a duplicate pair's zero
 #: eigenvalue near `eps32 * ||K||`, the clip reads `|lambda|` since
-#: 2026-09-14, and the M4 FAST run at 834ba18dc read `KMSAB_NO_EIGEN_CLIP`
-#: INERT here. `km_zero_row_x` is the basis that reaches the clip.
+#: 2026-09-14, and dropping the clip moved nothing here on an M4. `km_zero_row_x` is the basis that reaches the clip.
 comptime FIX_KM_DUP = 2
 
 #: SIGNED ZEROS planted in `X` and in `y`. IDENTITY_PATHS row 39 territory,
@@ -105,8 +104,8 @@ comptime KM_FIXTURE_COUNT = 5
 #: A SIXTH DATA SET THAT IS NOT A FIXTURE ID, and it stays outside
 #: `KM_FIXTURE_COUNT` on purpose: every sweep over the five, the card and
 #: `kernel_methods_main.mojo`'s by-name selection read that count, so adding
-#: an id would move their streams. It exists for ONE sabotage arm,
-#: `KMSAB_NO_EIGEN_CLIP`, and `km_zero_row_x` says why it reaches the clip.
+#: an id would move their streams. It exists for the eigenvalue
+#: clip, and `km_zero_row_x` says why it reaches it.
 comptime KM_ZERO_ROW_N = 12
 comptime KM_ZERO_ROW_D = 6
 
@@ -409,8 +408,8 @@ def km_zero_row_x(zero_row: Int, salt: Int) raises -> List[Float32]:
       diagonal cell stays `+-0.0` and row `zero_row` of the basis stays the
       unit vector it was initialized to.
     - `_singular_value_f32(+-0.0)` is `+0.0`, below `_eigen_clip_f32()`'s
-      `1e-12`, so the production fit clips it to `1e-12` and
-      `KMSAB_NO_EIGEN_CLIP` divides by `sqrt(0) = 0` instead.
+      `1e-12`, so the fit clips it to `1e-12`; without
+      the clip it would divide by `sqrt(0) = 0`.
 
     The other `KM_ZERO_ROW_N - 1` rows are hashed in `[0.5, 2)` magnitude, so
     the rest of the basis kernel is generic and its eigenvalues are far above
@@ -435,23 +434,6 @@ def km_zero_row_x(zero_row: Int, salt: Int) raises -> List[Float32]:
                 out.append(Float32(0.0))
             else:
                 out.append(bits_value(chol_mix64(i, k, salt + 89), True))
-    return out^
-
-
-def km_zero_row_y(n_targets: Int, salt: Int) raises -> List[Float32]:
-    """`y` for `km_zero_row_x`, `KM_ZERO_ROW_N x n_targets`, hashed
-    quarter-integers. The arm it serves does not read `y`; the shared
-    signature fits a kernel ridge on it, and an `alpha` of 0.5 keeps that
-    solve positive definite whatever the zero row does to `K`."""
-    if n_targets <= 0:
-        raise Error(
-            "km_zero_row_y: n_targets must be positive, got "
-            + String(n_targets)
-        )
-    var out = List[Float32]()
-    for i in range(KM_ZERO_ROW_N):
-        for t in range(n_targets):
-            out.append(exact_offdiag(chol_mix64(i, t, salt + 97)))
     return out^
 
 

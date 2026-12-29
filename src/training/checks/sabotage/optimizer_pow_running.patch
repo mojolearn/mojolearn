@@ -1,0 +1,23 @@
+diff --git a/training/checks/optimizer.mojo b/training/checks/optimizer.mojo
+--- a/training/checks/optimizer.mojo
++++ b/training/checks/optimizer.mojo
+@@ -249,7 +249,18 @@
+
+     `[[mojo-string-float-roundtrip]]`: nothing here prints.
+     """
+-    return step_scalars(cfg, t)
++    var b1t = Float32(1.0)  # SABOTAGE (neural seam arm) OPT_SABOTAGE_POW_RUNNING: beta^t by t - 1 sequential roundings
++    var b2t = Float32(1.0)  # SABOTAGE (neural seam arm) OPT_SABOTAGE_POW_RUNNING
++    for _i in range(t):  # SABOTAGE (neural seam arm) OPT_SABOTAGE_POW_RUNNING
++        b1t = ftz(identical_mul(b1t, cfg.beta1))  # SABOTAGE (neural seam arm) OPT_SABOTAGE_POW_RUNNING
++        b2t = ftz(identical_mul(b2t, cfg.beta2))  # SABOTAGE (neural seam arm) OPT_SABOTAGE_POW_RUNNING
++    var one = Float32(1.0)  # SABOTAGE (neural seam arm) OPT_SABOTAGE_POW_RUNNING
++    var bc1 = ftz(one - b1t)  # SABOTAGE (neural seam arm) OPT_SABOTAGE_POW_RUNNING
++    var bc2 = ftz(one - b2t)  # SABOTAGE (neural seam arm) OPT_SABOTAGE_POW_RUNNING
++    return StepScalars(  # SABOTAGE (neural seam arm) OPT_SABOTAGE_POW_RUNNING: every scalar of the step from them
++        b1t, b2t, bc1, bc2, ftz(identical_div(cfg.lr, bc1)), ftz(identical_sqrt(bc2)), ftz(one - cfg.beta1),
++        ftz(one - cfg.beta2), ftz(one - ftz(identical_mul(cfg.lr, cfg.weight_decay))), -cfg.lr,
++        ftz(one - cfg.dampening))
+
+
+ # ===========================================================================

@@ -1,0 +1,13 @@
+diff --git a/transformer/impl/llama/modeling_llama.mojo b/transformer/impl/llama/modeling_llama.mojo
+--- a/transformer/impl/llama/modeling_llama.mojo
++++ b/transformer/impl/llama/modeling_llama.mojo
+@@ -3379,7 +3379,8 @@
+     if i >= n:
+         return
+     var z = ftz(gate.unsafe_load(i))
+-    silu_out.unsafe_store(i, ftz(identical_silu(z)))
++    var sg = ftz(identical_div(Float32(1.0), ftz(Float32(1.0) + ftz(identical_exp(-z)))))  # SABOTAGE (neural seam arm) TRANSFORMER_SABOTAGE_S20_SILU_MUL_SIGMOID: z * sigmoid(z), two roundings
++    silu_out.unsafe_store(i, ftz(identical_mul(z, sg)))  # SABOTAGE (neural seam arm) TRANSFORMER_SABOTAGE_S20_SILU_MUL_SIGMOID
+
+
+ # TOMBSTONE: MOJOLEARN_SWIGLU_FUSED (opt-in arm, no A/B recorded in four weeks: the run-time switch since 2026-09-30, a build define since 2026-11-15) deleted 2026-11-19 by lane/fx-old-arms-triage; code recoverable at a7c89e7558. `swiglu_fused_kernel` stays: the Apple AFN block launches it.

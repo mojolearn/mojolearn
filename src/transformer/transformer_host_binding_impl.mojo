@@ -21,7 +21,6 @@ from checks.kernel_matrix import (
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from transformer.block_shape import TransformerWeights
 from transformer.host.transformer_block_host import (
-    TRANSFORMER_HOST_SABOTAGE,
     transformer_host_backward,
     transformer_host_forward,
     transformer_host_weights,

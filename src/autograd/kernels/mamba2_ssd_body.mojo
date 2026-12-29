@@ -19,9 +19,10 @@ The tiled forward kernels (`m2_cb_g_tile_kernel`, `m2_ydiag_tile_kernel`, `m2_cs
 threadgroup memory and run the SAME chains; they call the step bodies below (`m2_*_step`, `m2_fold2`).
 
 Each `*_cell` body is its kernel's former text, the thread index made an argument: no float operation moved.
-The seams, DEVIATION numbers and sabotage arms are documented where they were first written (the headers
-of ssd_minimal.mojo and mamba2_ssd.mojo). The forward sabotage arms and the S12 lower-triangle default live
-here because they are read inside the bodies; ssd_minimal.mojo imports them back for its own readers.
+The seams and DEVIATION numbers are documented where they were first written (the headers
+of ssd_minimal.mojo and mamba2_ssd.mojo). The S12 lower-triangle default lives here because it is read inside
+the bodies; ssd_minimal.mojo imports it back for its own readers. The fault arms of the bodies are the patches
+autograd/sabotage/m2_*.patch and mamba/checks/sabotage/mamba2_segsum_descending.patch.
 A body takes typed values and pointers and has no launch, allocation or GPU import in it.
 """
 from std.sys.compile import is_defined
@@ -40,25 +41,9 @@ from mamba.mamba2_shape import (
     M2_HEADDIM,
 )
 
-# ---------------------------------------------------------------- forward sabotage arms (moved from
-# mamba/impl/modules/ssd_minimal.mojo, 2026-11-22; that file's header documents each)
+# The unbounded X_d read of DEVIATION 2712, the poison gate's control (tools/ops/core_verify_column.sh
+# --poison-expect fail builds a poison library with it).
 comptime SAB_2712_UNBOUNDED = is_defined["MOJOLEARN_MAMBA_2712_UNBOUNDED"]()
-comptime SAB_SEGSUM_DESCENDING = is_defined[
-    "MOJOLEARN_MAMBA2_SABOTAGE_SEGSUM_DESCENDING"
-]()
-comptime SAB_CHUNK_SIZE_128 = is_defined[
-    "MOJOLEARN_MAMBA2_SABOTAGE_CHUNK_SIZE_128"
-]()
-comptime SAB_STATEPASS_MATRIX = is_defined[
-    "MOJOLEARN_MAMBA2_SABOTAGE_STATEPASS_MATRIX"
-]()
-comptime SAB_STATEPASS_UNFUSED = is_defined[
-    "MOJOLEARN_MAMBA2_SABOTAGE_STATEPASS_UNFUSED"
-]()
-comptime SAB_PAIR_DT_B = is_defined["MOJOLEARN_MAMBA2_SABOTAGE_PAIR_DT_B"]()
-comptime SAB_FOLD_SERIAL_ZERO_SEED = is_defined[
-    "MOJOLEARN_MAMBA2_SABOTAGE_FOLD_SERIAL_ZERO_SEED"
-]()
 
 #: lane nr-mamba (2026-10-04, roadmap B9) IDN_M2_CB_LOWER (IDENTICAL, default ON): S12's G = C.B folds
 #: only j <= i and writes an explicit +0.0 above the diagonal (moved from ssd_minimal.mojo, whose comment
@@ -72,8 +57,6 @@ def m2_q_eff() -> Int:
     every reduction boundary in S11-S18 moves with it, so this function is the ONE site the CHUNK_SIZE_128
     arm may touch, and everything downstream (chunk counts, stage shapes, fold boundaries) derives from its
     answer. (Moved from ssd_minimal.mojo, 2026-11-22.)"""
-    comptime if SAB_CHUNK_SIZE_128:
-        return 128
     return M2_CHUNK_SIZE
 
 
@@ -235,61 +218,6 @@ def m2_statepass_cell(
 
     var h = ftz(h_state.unsafe_load(cell))
 
-    comptime if SAB_STATEPASS_MATRIX:
-        # SABOTAGE (785's falsifier): ssd_minimal:64-69's decay-MATRIX
-        # contraction. Multi-chunk decays associate as exp(sum of logs)
-        # where the recurrence associates them as products of exps --
-        # different bits from three chunks up, or two with a nonzero
-        # initial state. states_cat[z]: z = 0 is the incoming h, z >= 1 is
-        # chunk z-1's cstate; v[z] = dacs_last of chunk z-1, v[0] = 0.
-        var boundary = h
-        for z in range(1, nc + 1):
-            # decay(z, c) = exp(sum_{k=c+1..z} v[k]); new = sum_c decay*state
-            var acc = Float32(0.0)
-            for cc in range(z + 1):
-                var s = Float32(0.0)
-                var k = cc + 1
-                while k <= z:
-                    s = ftz(
-                        s
-                        + ftz(
-                            dacs.unsafe_load(
-                                ((bb * nh + hh) * nc + (k - 1)) * qv
-                                + (qv - 1)
-                            )
-                        )
-                    )
-                    k += 1
-                var dec = m2_exp_step(s)
-                var sv: Float32
-                if cc == 0:
-                    sv = ftz(h_state.unsafe_load(cell))
-                else:
-                    sv = ftz(
-                        cstate.unsafe_load(
-                            (((bb * nc + (cc - 1)) * nh + hh) * pn) + i
-                        )
-                    )
-                acc = m2_fma_step(dec, sv, acc)
-            # the state ENTERING chunk z (z < nc) is new_states[z]... the
-            # ENTERING state for chunk c is the z = c row; z = nc is the
-            # final state.
-            if z <= nc - 1:
-                pass_states.unsafe_store(
-                    (((bb * nc + z) * nh + hh) * pn) + i, acc
-                )
-            if z == n_completed:
-                boundary = acc
-            if z == nc:
-                h_last.unsafe_store(cell, acc)
-        # chunk 0's entering state is the incoming h in this spelling too.
-        pass_states.unsafe_store(
-            (((bb * nc + 0) * nh + hh) * pn) + i, h
-        )
-        if n_completed > 0:
-            h_state.unsafe_store(cell, boundary)
-        return
-
     var boundary = h
     for c in range(nc):
         pass_states.unsafe_store((((bb * nc + c) * nh + hh) * pn) + i, h)
@@ -302,12 +230,7 @@ def m2_statepass_cell(
         var cs = ftz(
             cstate.unsafe_load((((bb * nc + c) * nh + hh) * pn) + i)
         )
-        comptime if SAB_STATEPASS_UNFUSED:
-            # SABOTAGE: two roundings where the profile has one.
-            var prod = m2_product(scale, h)
-            h = ftz(prod + cs)
-        else:
-            h = m2_fma_step(scale, h, cs)
+        h = m2_fma_step(scale, h, cs)
         if c == n_completed - 1:
             boundary = h
     h_last.unsafe_store(cell, h)
@@ -370,8 +293,6 @@ def m2_cstate_cell(
                 decay.unsafe_load(((bb * nh + hh) * nc + c) * qv + i)
             )
             bd = m2_product(ftz(xbc.unsafe_load(ti * cd + di + n)), dec)
-            comptime if SAB_PAIR_DT_B:
-                bd = m2_product(bd, ftz(dt.unsafe_load(ti * nh + hh)))
             xv = ftz(
                 xd.unsafe_load((ti * nh + hh) * M2_HEADDIM + p)
             )
@@ -381,19 +302,11 @@ def m2_cstate_cell(
             # an exact zero.
             bd = Float32(0.0)
             xv = Float32(0.0)
-        comptime if SAB_FOLD_SERIAL_ZERO_SEED:
+        if i < leaf_len:
             leaf0 = m2_fma_step(xv, bd, leaf0)
         else:
-            if i < leaf_len:
-                leaf0 = m2_fma_step(xv, bd, leaf0)
-            else:
-                leaf1 = m2_fma_step(xv, bd, leaf1)
-    var out: Float32
-    comptime if SAB_FOLD_SERIAL_ZERO_SEED:
-        out = ftz(leaf0)
-    else:
-        out = m2_fold2(leaf0, leaf1, leaf_len < qv)
-    cstate.unsafe_store(cell, out)
+            leaf1 = m2_fma_step(xv, bd, leaf1)
+    cstate.unsafe_store(cell, m2_fold2(leaf0, leaf1, leaf_len < qv))
 
 
 @always_inline
@@ -463,16 +376,6 @@ def m2_ydiag_cell(
             m_ij = m2_product(
                     ftz(cb_g.unsafe_load(gbase + jj)),
                     ftz(seg_l.unsafe_load(lbase + jj)))
-            comptime if SAB_PAIR_DT_B:
-                # SABOTAGE: the fused chain scales the CB block by dt[j]
-                # (dt bound to the B side) since X_d carries no dt.
-                m_ij = m2_product(
-                        m_ij,
-                        ftz(
-                            dt.unsafe_load(
-                                ((bb * t_work) + (c * qv + jj)) * nh + hh
-                            )
-                        ))
         else:
             # STRUCTURAL zero above the diagonal (DEVIATION 782): +0.0,
             # never a computed product -- the oracle's zero-filled M.
@@ -493,21 +396,11 @@ def m2_ydiag_cell(
                     (((bb * t_work) + (c * qv + jj)) * nh + hh) * M2_HEADDIM + p
                 )
             )
-        comptime if SAB_FOLD_SERIAL_ZERO_SEED:
-            # SABOTAGE: one serial chain across the whole k = Q, the fold
-            # levels erased (the gemm lane's F5 alternative).
+        if jj < leaf_len:
             leaf0 = m2_fma_step(m_ij, xv, leaf0)
         else:
-            if jj < leaf_len:
-                leaf0 = m2_fma_step(m_ij, xv, leaf0)
-            else:
-                leaf1 = m2_fma_step(m_ij, xv, leaf1)
-    var out: Float32
-    comptime if SAB_FOLD_SERIAL_ZERO_SEED:
-        out = ftz(leaf0)
-    else:
-        out = m2_fold2(leaf0, leaf1, leaf_len < qv)
-    ydiag.unsafe_store(cell, out)
+            leaf1 = m2_fma_step(m_ij, xv, leaf1)
+    ydiag.unsafe_store(cell, m2_fold2(leaf0, leaf1, leaf_len < qv))
 
 
 @always_inline
@@ -600,27 +493,12 @@ def m2_seg_l_cell(
     seg_l.unsafe_store(lbase + j * qv + j, m2_exp_step(acc))
     for i in range(j + 1, qv):
         if i < real:
-            comptime if SAB_SEGSUM_DESCENDING:
-                var a2 = Float32(0.0)
-                var k = i
-                while k > j:
-                    a2 = ftz(
-                        a2
-                        + ftz(
-                            da.unsafe_load(
-                                ((bb * t_work) + (c0 + k)) * nh + hh
-                            )
-                        )
-                    )
-                    k -= 1
-                acc = a2
-            else:
-                acc = ftz(
-                    acc
-                    + ftz(
-                        da.unsafe_load(((bb * t_work) + (c0 + i)) * nh + hh)
-                    )
+            acc = ftz(
+                acc
+                + ftz(
+                    da.unsafe_load(((bb * t_work) + (c0 + i)) * nh + hh)
                 )
+            )
         seg_l.unsafe_store(lbase + i * qv + j, m2_exp_step(acc))
 
 
@@ -655,27 +533,10 @@ def m2_chunk_cumsum_cell(
     for i in range(qv):
         if i < real:
             var v = ftz(da.unsafe_load(((bb * t_work) + (c0 + i)) * nh + hh))
-            comptime if SAB_SEGSUM_DESCENDING:
-                # SABOTAGE: rebuild THIS prefix by a descending fold --
-                # the fold order clause undone, one variable.
-                var acc = Float32(0.0)
-                var k = i
-                while k >= 0:
-                    acc = ftz(
-                        acc
-                        + ftz(
-                            da.unsafe_load(
-                                ((bb * t_work) + (c0 + k)) * nh + hh
-                            )
-                        )
-                    )
-                    k -= 1
-                run = acc
+            if i == 0:
+                run = v
             else:
-                if i == 0:
-                    run = v
-                else:
-                    run = ftz(run + v)
+                run = ftz(run + v)
         # else: COPY of the last real value, not an add.
         dacs.unsafe_store(((bb * nh + hh) * nc + c) * qv + i, run)
 
@@ -701,24 +562,15 @@ def m2_discretize_cell(
     var t = cell // nh
     var hh = cell - t * nh
     var dtv = ftz(dt.unsafe_load(t * nh + hh))
-    # dA = dt * A: dt binds to A (789). PAIR_DT_B does not move this
-    # product -- the fused chain agrees about dA.
+    # dA = dt * A: dt binds to A (789).
     da.unsafe_store(
         cell, m2_product(dtv, ftz(a_out.unsafe_load(hh)))
     )
     for p in range(M2_HEADDIM):
         var xv = ftz(xbc.unsafe_load(t * cd + hh * M2_HEADDIM + p))
-        comptime if SAB_PAIR_DT_B:
-            # SABOTAGE (789's falsifier): the fused chain keeps dt OUT of
-            # X_d (`chunk_state_ref`:1122 carries it as a separate einsum
-            # factor); the dt factors reappear bound to the B side in the
-            # Y_diag and chunk_state kernels below. ONE pairing decision
-            # moves, in all three of its sites at once.
-            xd.unsafe_store(cell * M2_HEADDIM + p, xv)
-        else:
-            xd.unsafe_store(
-                cell * M2_HEADDIM + p, m2_product(xv, dtv)
-            )
+        xd.unsafe_store(
+            cell * M2_HEADDIM + p, m2_product(xv, dtv)
+        )
 
 
 @always_inline

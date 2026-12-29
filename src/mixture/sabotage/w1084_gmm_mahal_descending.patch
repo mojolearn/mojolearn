@@ -1,0 +1,13 @@
+diff --git a/mixture/checks/estep.mojo b/mixture/checks/estep.mojo
+--- a/mixture/checks/estep.mojo
++++ b/mixture/checks/estep.mojo
+@@ -342,7 +342,8 @@
+     per term, every seam flushed: THE fold of DEVIATION 1728, shared by
+     `mahal_kernel` and `mahal_stacked_kernel` so one spelling serves both."""
+     var acc = Float32(0.0)
+-    for j in range(d):
++    for jj in range(d):  # SABOTAGE w1084-gmm-mahal-descending: the features from the last to the first
++        var j = d - 1 - jj  # SABOTAGE w1084-gmm-mahal-descending
+         acc = l2_unexp_core(acc, ftz(y_row.unsafe_load(j)), ftz(murow.unsafe_load(j)))  # the one distance body (audit w530-t3a)
+     return acc
+

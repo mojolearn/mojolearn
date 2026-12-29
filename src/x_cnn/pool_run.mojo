@@ -48,7 +48,7 @@ def pool_run_words(settings: PoolSettings, shape: List[Int]) -> List[Int]:
     """`_Pool2d._params(shape)` as native words (before `pool_params` fills
     OH, OW)."""
     return [shape[0], shape[1], shape[2], shape[3], settings.kh, settings.kw, settings.sh, settings.sw,
-            settings.ph, settings.pw, settings.dh, settings.dw, 0, 0, 1 if settings.include_pad else 0, 0,
+            settings.ph, settings.pw, settings.dh, settings.dw, 0, 0, 1 if settings.include_pad else 0,
             1 if settings.ceil_mode else 0, settings.divisor]
 
 

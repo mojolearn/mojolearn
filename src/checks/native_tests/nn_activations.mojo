@@ -23,7 +23,7 @@ Layers 83..92 of autograd/nn_extra.mojo (lane post090-neural-1, 2026-12-01: relu
 tanhshrink, logsigmoid, hardshrink, softshrink, threshold; bodies autograd/nn_extra_bodies.mojo) run the same
 forward and gradient checks against their float64 formulas (their kinks and jumps, 0, 6 and the even multiples of
 1/16 chosen for the bounds, lie at least 1/16 from every input); they have no recorded digest yet and no fit.
-Fault injection: `-D MOJOLEARN_NN_ACT_SABOTAGE` (checks/numerics.mojo) must make this check FAIL.
+Fault injection: checks/sabotage/w1084_activation_derivatives.patch (checks/numerics.mojo) must make this check FAIL.
 Columns: the CPU column runs every case and fit on HostExec, spread across host cores. The device column runs each
 on DeviceExec AND HostExec and requires the same words: the host-column-versus-device bytes check.
 """

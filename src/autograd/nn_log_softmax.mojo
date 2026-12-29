@@ -16,7 +16,6 @@ the code here between its `# nn-losses-2` markers.
         PyTorch's: counted with
         the batch axis; -1 last)
 """
-from std.sys.compile import is_defined
 from sequence.exec_trait import Exec
 from autograd.tape import Tape, Tensor
 from autograd.rankn import ShapeN
@@ -24,10 +23,6 @@ from autograd.rankn_api import rn_softmax_along
 
 #: the layer code; autograd/model_blocks.mojo holds the table's LAYER_LOG_SOFTMAX and asserts it equals this
 comptime NN_LOG_SOFTMAX = 77
-
-# Fault injection (verify's sabotage arm of this family, never in a product build): the layer records the softmax
-# (probabilities) instead of its log. checks/native_tests/nn_losses_2.mojo's float64 oracle must FAIL under it.
-comptime NN_LOG_SOFTMAX_SABOTAGE = is_defined["MOJOLEARN_NN_LOSSES_SABOTAGE_LOG_SOFTMAX"]()
 
 
 def is_nn_log_softmax(code: Int) -> Bool:
@@ -64,6 +59,4 @@ def nn_log_softmax_forward[E: Exec](
 ) raises -> Tensor:
     """Record the layer on h ((B,) + cur): log_softmax along sample axis log_softmax_axis(a0) (h's axis + 1)."""
     var axis = log_softmax_axis(a0, cur) + 1
-    comptime if NN_LOG_SOFTMAX_SABOTAGE:
-        return rn_softmax_along(tape, ex, h, axis, False)
     return rn_softmax_along(tape, ex, h, axis, True)

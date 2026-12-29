@@ -8,7 +8,7 @@ profile on retained GPU captures. This check reaches what that data cannot:
 
   - GEMM at shapes with scalar tails, one SIMD vector, eight-chain groups, and
     more than one leaf (the balanced tree and its carry); rows split across
-    calls; the reversed fold against the oracle on reversed columns;
+    calls;
   - the deferred flush's fallback, FORCED on every group, and TRIGGERED by
     planted accumulators that go subnormal and then stay tiny, with a self
     test that those plants really do change the answer when the flush is
@@ -147,7 +147,7 @@ def check_gemm(mut rng: Rng, m: Int, n: Int, k: Int, plant: Bool) raises -> Int:
             bad += 1
     for mode in range(2):
         var got = List[Float32](length=m * n, fill=Float32(0.0))
-        gemm_nt_rows(a, bt, n, k, 0, m, got, False, mode == 1)
+        gemm_nt_rows(a, bt, n, k, 0, m, got, mode == 1)
         var name = tag + " force_redo=" + String(mode == 1)
         bad += report(name, differing(got, want))
     var half = m // 2
@@ -158,19 +158,6 @@ def check_gemm(mut rng: Rng, m: Int, n: Int, k: Int, plant: Bool) raises -> Int:
     for q in range(len(bottom)):
         top.append(bottom[q])
     bad += report(tag + " rows split across calls", differing(top, want))
-    if k <= 128:
-        var ar = List[Float32](length=m * k, fill=Float32(0.0))
-        var br = List[Float32](length=n * k, fill=Float32(0.0))
-        for i in range(m):
-            for p in range(k):
-                ar[i * k + p] = a[i * k + (k - 1 - p)]
-        for j in range(n):
-            for p in range(k):
-                br[j * k + p] = b[j * k + (k - 1 - p)]
-        var want_r = gemm_oracle(ar, br, OP_NT, m, n, k)
-        var got_r = List[Float32](length=m * n, fill=Float32(0.0))
-        gemm_nt_rows(a, bt, n, k, 0, m, got_r, True)
-        bad += report(tag + " reversed fold", differing(got_r, want_r))
     return bad
 
 

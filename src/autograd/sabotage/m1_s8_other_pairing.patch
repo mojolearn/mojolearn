@@ -1,0 +1,14 @@
+diff --git a/autograd/kernels/mamba1_scan_body.mojo b/autograd/kernels/mamba1_scan_body.mojo
+--- a/autograd/kernels/mamba1_scan_body.mojo
++++ b/autograd/kernels/mamba1_scan_body.mojo
+@@ -58,8 +58,8 @@ def m1_decay(dl: Float32, av: Float32) -> Float32:
+ @always_inline
+ def m1_drive(dl: Float32, bv: Float32, uv: Float32) -> Float32:
+     """S7 + S8: `deltaB_u = (delta * B) * u`, the reference's pairing."""
+-    var db = ftz(identical_mul(dl, bv))
+-    return ftz(identical_mul(db, uv))
++    var du = ftz(identical_mul(dl, uv))  # SABOTAGE MAMBA_SABOTAGE_S8_CUDA_PAIRING: B * (delta * u)
++    return ftz(identical_mul(bv, du))  # SABOTAGE MAMBA_SABOTAGE_S8_CUDA_PAIRING
+
+
+ @always_inline

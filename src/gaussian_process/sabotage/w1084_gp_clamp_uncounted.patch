@@ -1,0 +1,21 @@
+diff --git a/gaussian_process/checks/kernels.mojo b/gaussian_process/checks/kernels.mojo
+--- a/gaussian_process/checks/kernels.mojo
++++ b/gaussian_process/checks/kernels.mojo
+@@ -1370,7 +1370,7 @@
+         outv = Float32(0.0)
+     var moved = bitcast[DType.uint32](outv) != bitcast[DType.uint32](raw)
+     var_out.unsafe_store(t, outv)
+-    clamped.unsafe_store(t, Int32(1) if moved else Int32(0))
++    clamped.unsafe_store(t, Int32(0))  # SABOTAGE w1084-gp-clamp-uncounted (was the run-time arm GP_SAB_CLAMP_UNCOUNTED): the clamp fires and is not recorded
+     # sklearn returns the STANDARD DEVIATION from `return_std`
+     # (`_gpr.py:500`, `np.sqrt(y_var)`), so the root is taken here on the
+     # already-clamped value and can never see a negative operand.
+@@ -1423,7 +1423,7 @@
+         outv = Float32(0.0)
+     var moved = bitcast[DType.uint32](outv) != bitcast[DType.uint32](raw)
+     var_out.unsafe_store(t, outv)
+-    clamped.unsafe_store(t, Int32(1) if moved else Int32(0))
++    clamped.unsafe_store(t, Int32(0))  # SABOTAGE w1084-gp-clamp-uncounted
+     std_out.unsafe_store(t, ftz(identical_sqrt(outv)))
+
+

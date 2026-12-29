@@ -1,0 +1,21 @@
+diff --git a/kernel_methods/estimator.mojo b/kernel_methods/estimator.mojo
+--- a/kernel_methods/estimator.mojo
++++ b/kernel_methods/estimator.mojo
+@@ -1512,7 +1512,7 @@
+         )
+     ctx.enqueue_function[sign_flip_kernel](
+         dvec.unsafe_ptr(),
+-        Int32(n),
++        Int32(0),  # SABOTAGE w1084-km-sign-flip-dropped: no column is flipped (the kernel's n, whose threads then all return)
+         grid_dim=(n, 1, 1),
+         block_dim=(SIGNFLIP_TPB, 1, 1),
+     )
+@@ -1588,7 +1588,7 @@
+     enqueue_es_unscale_diag(ctx, dk_p, dfac, q)
+     ctx.enqueue_function[sign_flip_kernel](
+         dvec.unsafe_ptr(),
+-        Int32(q),
++        Int32(0),  # SABOTAGE w1084-km-sign-flip-dropped: no column is flipped
+         grid_dim=(q, 1, 1),
+         block_dim=(SIGNFLIP_TPB, 1, 1),
+     )

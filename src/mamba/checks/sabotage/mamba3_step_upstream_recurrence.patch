@@ -1,0 +1,159 @@
+diff --git a/mamba/impl/modules/mamba3.mojo b/mamba/impl/modules/mamba3.mojo
+--- a/mamba/impl/modules/mamba3.mojo
++++ b/mamba/impl/modules/mamba3.mojo
+@@ -1078,6 +1078,127 @@
+         buf_adt.unsafe_store(bidx3, adt_work.unsafe_load(widx3))
+
+
++@always_inline
++def sab_m3_rot(  # SABOTAGE (neural seam arm) MAMBA3_SABOTAGE_STEP_UPSTREAM_RECURRENCE: element n of one head's rotated k or q
++    n: Int, bb: Int, hh: Int, nh: Int,
++    bc: MutPointer[Float32, MutAnyOrigin],
++    bias: MutPointer[Float32, MutAnyOrigin],
++    theta: MutPointer[Float32, MutAnyOrigin],
++) -> Float32:
++    comptime n_state = M3_D_STATE
++    comptime r_ang = M3_NUM_ROPE_ANGLES
++    var pair = n // 2
++    if pair >= r_ang:
++        return ftz(ftz(bc.unsafe_load(bb * n_state + n)) + ftz(bias.unsafe_load(hh * n_state + n)))
++    var th = ftz(theta.unsafe_load((bb * nh + hh) * r_ang + pair))
++    var cv = ftz(portable_cosf(th))
++    var sv = ftz(portable_sinf(th))
++    var e0 = 2 * pair
++    var x0 = ftz(ftz(bc.unsafe_load(bb * n_state + e0)) + ftz(bias.unsafe_load(hh * n_state + e0)))
++    var x1 = ftz(ftz(bc.unsafe_load(bb * n_state + e0 + 1)) + ftz(bias.unsafe_load(hh * n_state + e0 + 1)))
++    if n == e0:
++        return ftz(ftz(identical_mul(x0, cv)) - ftz(identical_mul(x1, sv)))
++    return ftz(ftz(identical_mul(x0, sv)) + ftz(identical_mul(x1, cv)))
++
++
++def sab_m3_step_core_kernel(  # SABOTAGE (neural seam arm) MAMBA3_SABOTAGE_STEP_UPSTREAM_RECURRENCE: mamba3_siso_step_ref's own step
++    skip_out: MutPointer[Float32, MutAnyOrigin],  # [B, H, P]
++    gate_out: MutPointer[Float32, MutAnyOrigin],  # [B, H, P]
++    h_state: MutPointer[Float32, MutAnyOrigin],  # [B, H, P, N] in/out
++    theta_state: MutPointer[Float32, MutAnyOrigin],  # [B, H, R] (advanced)
++    pend_k: MutPointer[Float32, MutAnyOrigin],  # [B, H, N] = K_State (old)
++    pend_v: MutPointer[Float32, MutAnyOrigin],  # [B, H, P] = V_State (old)
++    in_proj: MutPointer[Float32, MutAnyOrigin],  # [B, dip]
++    a_out: MutPointer[Float32, MutAnyOrigin],  # [B, H]
++    dt_out: MutPointer[Float32, MutAnyOrigin],  # [B, H]
++    bcb: MutPointer[Float32, MutAnyOrigin],  # [B, N]
++    bcc: MutPointer[Float32, MutAnyOrigin],  # [B, N]
++    b_bias: MutPointer[Float32, MutAnyOrigin],  # [H, N]
++    c_bias: MutPointer[Float32, MutAnyOrigin],  # [H, N]
++    d_skip: MutPointer[Float32, MutAnyOrigin],  # [H]
++    b_in: Int32,
++    nh_in: Int32,
++    dip_in: Int32,
++    c_z_in: Int32,
++    c_x_in: Int32,
++    c_trap_in: Int32,
++):
++    comptime n_state = M3_D_STATE
++    comptime p_dim = M3_HEADDIM
++    var b = Int(b_in)
++    var nh = Int(nh_in)
++    var dip = Int(dip_in)
++    var c_z = Int(c_z_in)
++    var c_x = Int(c_x_in)
++    var c_trap = Int(c_trap_in)
++    var cell = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
++    if cell >= b * nh * p_dim:
++        return
++    var bb = cell // (nh * p_dim)
++    var rem = cell - bb * nh * p_dim
++    var hh = rem // p_dim
++    var p = rem - hh * p_dim
++    var dtv = ftz(dt_out.unsafe_load(bb * nh + hh))
++    var adt = m3_adt(a_out.unsafe_load(bb * nh + hh), dtv)
++    var sg = m3_trap_sigma(in_proj.unsafe_load(bb * dip + c_trap + hh))
++    var al = m3_trap_alpha(adt)
++    # beta = ((1 - sigma) * dt) * alpha, torch's left association (:121).
++    var be = m3_trap_beta(m3_trap_beta_pre(dtv, sg), al)
++    var ga = m3_trap_gamma(dtv, sg)
++    var vv = ftz(in_proj.unsafe_load(bb * dip + c_x + hh * p_dim + p))
++    var vst = ftz(pend_v.unsafe_load((bb * nh + hh) * p_dim + p))
++    var y = Float32(0.0)
++    for n in range(n_state):
++        var kn = sab_m3_rot(n, bb, hh, nh, bcb, b_bias, theta_state)
++        var qn = sab_m3_rot(n, bb, hh, nh, bcc, c_bias, theta_state)
++        var hidx = ((bb * nh + hh) * p_dim + p) * n_state + n
++        var kst = ftz(pend_k.unsafe_load((bb * nh + hh) * n_state + n))
++        # S = alpha*S + beta*(K_st*V_st) + gamma*(k*v), three roundings
++        # (:125-127); the readout AFTER the update (:130).
++        var s3 = m3_trap_state(al, be, ga, h_state.unsafe_load(hidx), kst, vst, kn, vv)
++        h_state.unsafe_store(hidx, s3)
++        y = m3_trap_readout(s3, qn, y)
++    y = ftz(y)
++    # D last (:133).
++    y = m3_trap_skip(y, d_skip.unsafe_load(hh), vv)
++    skip_out.unsafe_store(cell, y)
++    # the z gate, torch's (out * z) * sigmoid(z) (:136).
++    var zv = ftz(in_proj.unsafe_load(bb * dip + c_z + hh * p_dim + p))
++    gate_out.unsafe_store(cell, ftz(identical_mul(ftz(identical_mul(y, zv)), identical_sigmoid(zv))))
++
++
++def sab_m3_step_state_kernel(  # SABOTAGE (neural seam arm) MAMBA3_SABOTAGE_STEP_UPSTREAM_RECURRENCE: the K/V state of the next step
++    pend_k: MutPointer[Float32, MutAnyOrigin],  # [B, H, N] out
++    pend_v: MutPointer[Float32, MutAnyOrigin],  # [B, H, P] out
++    theta_state: MutPointer[Float32, MutAnyOrigin],  # [B, H, R] (advanced)
++    in_proj: MutPointer[Float32, MutAnyOrigin],  # [B, dip]
++    bcb: MutPointer[Float32, MutAnyOrigin],  # [B, N]
++    b_bias: MutPointer[Float32, MutAnyOrigin],  # [H, N]
++    b_in: Int32,
++    nh_in: Int32,
++    dip_in: Int32,
++    c_x_in: Int32,
++):
++    comptime n_state = M3_D_STATE
++    comptime p_dim = M3_HEADDIM
++    var b = Int(b_in)
++    var nh = Int(nh_in)
++    var dip = Int(dip_in)
++    var c_x = Int(c_x_in)
++    var cell = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
++    if cell >= b * nh * (n_state + p_dim):
++        return
++    var bb = cell // (nh * (n_state + p_dim))
++    var rem = cell - bb * nh * (n_state + p_dim)
++    var hh = rem // (n_state + p_dim)
++    var d = rem - hh * (n_state + p_dim)
++    if d < n_state:
++        pend_k.unsafe_store((bb * nh + hh) * n_state + d, sab_m3_rot(d, bb, hh, nh, bcb, b_bias, theta_state))
++    else:
++        var p = d - n_state
++        pend_v.unsafe_store((bb * nh + hh) * p_dim + p, in_proj.unsafe_load(bb * dip + c_x + hh * p_dim + p))
++
++
+ # ===========================================================================
+ # Refusal (contract section 6): every named input, BY BITS, before any
+ # recorded stage. Weight names cached after the first call (DEVIATION
+@@ -1523,6 +1644,27 @@
+         )
+     _m3_stage_sync(ctx, trace)
+     state.buf_len = r
++    comptime if not HOST_COLUMN:  # SABOTAGE (neural seam arm) MAMBA3_SABOTAGE_STEP_UPSTREAM_RECURRENCE
++        if l == 1:  # SABOTAGE (neural seam arm) MAMBA3_SABOTAGE_STEP_UPSTREAM_RECURRENCE: a decode step takes the reference's recurrence; theta is already advanced
++            ctx.synchronize()  # SABOTAGE (neural seam arm) MAMBA3_SABOTAGE_STEP_UPSTREAM_RECURRENCE
++            ctx.enqueue_function[sab_m3_step_core_kernel](  # SABOTAGE (neural seam arm) MAMBA3_SABOTAGE_STEP_UPSTREAM_RECURRENCE
++                stages.skip_out.unsafe_ptr(), stages.gate_out.unsafe_ptr(), state.h.unsafe_ptr(), state.theta.unsafe_ptr(),
++                state.pend_k.unsafe_ptr(), state.pend_v.unsafe_ptr(), stages.in_proj.unsafe_ptr(), stages.a_out.unsafe_ptr(),
++                stages.dt_out.unsafe_ptr(), stages.bcnorm_b.unsafe_ptr(), stages.bcnorm_c.unsafe_ptr(),
++                w.b_bias.unsafe_ptr(), w.c_bias.unsafe_ptr(), w.d_skip.unsafe_ptr(),
++                Int32(b), Int32(nh), Int32(dip), Int32(dims.col_z()), Int32(dims.col_x()), Int32(dims.col_trap()),
++                grid_dim=(_grid(b * nh * p_dim), 1, 1),
++                block_dim=(MAMBA3_TPB, 1, 1),
++            )
++            ctx.synchronize()  # SABOTAGE (neural seam arm) MAMBA3_SABOTAGE_STEP_UPSTREAM_RECURRENCE
++            ctx.enqueue_function[sab_m3_step_state_kernel](  # SABOTAGE (neural seam arm) MAMBA3_SABOTAGE_STEP_UPSTREAM_RECURRENCE
++                state.pend_k.unsafe_ptr(), state.pend_v.unsafe_ptr(), state.theta.unsafe_ptr(),
++                stages.in_proj.unsafe_ptr(), stages.bcnorm_b.unsafe_ptr(), w.b_bias.unsafe_ptr(),
++                Int32(b), Int32(nh), Int32(dip), Int32(dims.col_x()),
++                grid_dim=(_grid(b * nh * (n_state + p_dim)), 1, 1),
++                block_dim=(MAMBA3_TPB, 1, 1),
++            )
++            ctx.synchronize()  # SABOTAGE (neural seam arm) MAMBA3_SABOTAGE_STEP_UPSTREAM_RECURRENCE
+
+     m3_phase_tick(ctx, phase_tick, String("block.core_and_buffer"))
+     # ---- S4: out_proj (mamba3.py:277), gemm v1 OP_NT, k = d_inner. The

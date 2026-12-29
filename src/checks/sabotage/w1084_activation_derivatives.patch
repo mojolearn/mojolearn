@@ -1,0 +1,32 @@
+diff --git a/checks/numerics.mojo b/checks/numerics.mojo
+--- a/checks/numerics.mojo
++++ b/checks/numerics.mojo
+@@ -1241,7 +1241,7 @@
+     per-channel slope are then added in the broadcast fold's fixed order)."""
+     if x > Float32(0):
+         return Float32(0)
+-    return _act_mul(g, x)
++    return g  # SABOTAGE w1084-activation-derivatives (was the define MOJOLEARN_NN_ACT_SABOTAGE): PReLU's slope gradient loses its factor x
+
+
+ @always_inline
+@@ -1287,7 +1287,7 @@
+     var v = ftz(_act_mul(a, x) + b)
+     var h = ftz(identical_clamp(v, Float32(0), Float32(1)))
+     if v > Float32(0) and v < Float32(1):
+-        return _act_mul(g, ftz(h + _act_mul(x, a)))
++        return _act_mul(g, h)  # SABOTAGE w1084-activation-derivatives: hardswish's derivative loses its x / 6 slope
+     return _act_mul(g, h)
+
+
+@@ -1301,9 +1301,7 @@
+ def identical_mish_vjp(g: Float32, x: Float32) -> Float32:
+     """g * (t + x sigmoid(x) (1 - t^2)) with t = tanh(softplus(x)), PyTorch's mish_backward."""
+     var t = ftz(identical_tanh(ftz(identical_softplus(x))))
+-    var s = ftz(identical_sigmoid(x))
+-    var one_minus = ftz(Float32(1) - _act_mul(t, t))
+-    return _act_mul(g, ftz(t + _act_mul(_act_mul(x, s), one_minus)))
++    return _act_mul(g, t)  # SABOTAGE w1084-activation-derivatives: mish's derivative loses its x sigmoid(x) (1 - t^2) term
+ # nn-activations end
+
+

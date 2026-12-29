@@ -1,0 +1,21 @@
+diff --git a/transformer/impl/llama/modeling_llama.mojo b/transformer/impl/llama/modeling_llama.mojo
+--- a/transformer/impl/llama/modeling_llama.mojo
++++ b/transformer/impl/llama/modeling_llama.mojo
+@@ -3076,7 +3076,7 @@
+         visible = False
+
+     var fill: Float32
+-    fill = bitcast[DType.float32](UInt32(MASK_FILL_BITS))
++    fill = bitcast[DType.float32](UInt32(0xFF800000))  # SABOTAGE (neural seam arm) TRANSFORMER_SABOTAGE_S13_MASK_NEG_INF: -inf, not -FLT_MAX
+
+     var sv = ftz(scores.unsafe_load(i))
+     if visible:
+@@ -4087,7 +4087,7 @@
+     UNFUSED path and ran slower than the default while promising less. The
+     transformer lane is IDENTICAL-only as of 2026-09-10 and the branch is
+     gone."""
+-    comptime if NEURAL_PROFILE_CHANGED:
++    comptime if True:  # SABOTAGE (neural seam arm) TRANSFORMER_SABOTAGE_S13_MASK_NEG_INF: the eager kernels, which hold the fault
+         # Incumbent fused QK embeds v1 GEMM; new profiles use shared dispatcher.
+         return ATTN_PATH_EAGER
+     if plant_at != PLANT_AT_NONE:

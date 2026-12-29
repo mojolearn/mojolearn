@@ -1,0 +1,12 @@
+diff --git a/x_fft/host/fft_host.mojo b/x_fft/host/fft_host.mojo
+--- a/x_fft/host/fft_host.mojo
++++ b/x_fft/host/fft_host.mojo
+@@ -330,6 +330,8 @@
+ def fft_run_host(p: FftProgram) raises:
+     """RUN on the host column: the program's operation, into the caller's output words."""
+     _run_host(p)
++    var first: FftPtr = f32_ptr(p.out_addr).unsafe_origin_cast[MutAnyOrigin]()  # SABOTAGE w1084-fft-first-word-negated-cpu (was MOJOLEARN_HOST_SABOTAGE's branch here): every operation's first word negated
++    first.unsafe_store(0, -first.unsafe_load(0))
+
+
+ def _run_host(p: FftProgram) raises:

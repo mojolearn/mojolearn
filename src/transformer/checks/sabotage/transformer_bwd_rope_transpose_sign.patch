@@ -1,0 +1,15 @@
+diff --git a/autograd/kernels/transformer.mojo b/autograd/kernels/transformer.mojo
+--- a/autograd/kernels/transformer.mojo
++++ b/autograd/kernels/transformer.mojo
+@@ -826,9 +826,9 @@ def bwd_rope_kernel(
+
+     var rh: Float32
+     if d < half:
+-        rh = ftz(dout.unsafe_load(i + half))
++        rh = -ftz(dout.unsafe_load(i + half))  # SABOTAGE B09_ROPE_TRANSPOSE_SIGN: the forward's sign, the rotation not transposed
+     else:
+-        rh = -ftz(dout.unsafe_load(i - half))
++        rh = ftz(dout.unsafe_load(i - half))  # SABOTAGE B09_ROPE_TRANSPOSE_SIGN
+
+     var pa = ftz(identical_mul(dj, cos_v))
+     var pb = ftz(identical_mul(rh, sin_v))

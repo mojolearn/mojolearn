@@ -73,7 +73,7 @@ def rn_flat_depth() -> List[Int]:
 def _words(block: List[Int32], depth: List[Int]) -> List[Int]:
     """The descriptor of a conv or pool node: x_cnn's parameter block, then its RN_DEPTH_LEN depth words."""
     var words = List[Int](capacity=len(block) + RN_DEPTH_LEN)
-    for v in block:  # small-loop(len(block): the CP_/PP_ parameter block, at most 18 words)
+    for v in block:  # small-loop(len(block): the CP_/PP_ parameter block, at most 17 words)
         words.append(Int(v))
     for v in depth:  # small-loop(RN_DEPTH_LEN = 6 depth words)
         words.append(v)
@@ -210,13 +210,13 @@ def _rankn_conv[E: Exec](
         if tape.rows(b) * tape.cols(b) != OC:
             raise Error(what + ": bias must hold out_channels values")
     var raw: List[Int] = [N, C, H, W, OC, KH, KW, stride_h, stride_w, padding_h, padding_w, dilation_h,
-                          dilation_w, 0, 0, 1 if has_bias else 0, 0]
+                          dilation_w, 0, 0, 1 if has_bias else 0]
     var block = conv_params(raw)
     var depth = rn_flat_depth()
     var OD = 1
     if vol:
         # the depth's output size by the same rule (x_cnn conv_params over the depth as its height)
-        var rawd: List[Int] = [N, C, D, 1, OC, KD, 1, stride_d, 1, padding_d, 0, dilation_d, 1, 0, 0, 0, 0]
+        var rawd: List[Int] = [N, C, D, 1, OC, KD, 1, stride_d, 1, padding_d, 0, dilation_d, 1, 0, 0, 0]
         OD = Int(conv_params(rawd)[CP_OH])
         depth = [D, KD, stride_d, padding_d, dilation_d, OD]
     var OH = Int(block[CP_OH])
@@ -295,9 +295,9 @@ def _pool_block(sx: ShapeN, kernel_size: Int, stride: Int, padding: Int) raises 
 
 def _pool_block_hw(sx: ShapeN, kh: Int, kw: Int, sh: Int, sw: Int, ph: Int, pw: Int) raises -> List[Int32]:
     # [N, C, H, W, KH, KW, SH, SW, PH, PW, DH, DW, OH, OW, count_include_pad,
-    #  reverse, ceil_mode, divisor_override]
+    #  ceil_mode, divisor_override]
     var raw: List[Int] = [sx.d[0], sx.d[1], sx.d[2], sx.d[3], kh, kw, sh, sw,
-                          ph, pw, 1, 1, 0, 0, 1, 0, 0, 0]
+                          ph, pw, 1, 1, 0, 0, 1, 0, 0]
     return pool_params(raw)
 
 

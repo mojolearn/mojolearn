@@ -1,0 +1,45 @@
+diff --git a/mamba/impl/modeling/modeling_mamba.mojo b/mamba/impl/modeling/modeling_mamba.mojo
+--- a/mamba/impl/modeling/modeling_mamba.mojo
++++ b/mamba/impl/modeling/modeling_mamba.mojo
+@@ -807,10 +807,17 @@
+     var t = cell // MAMBA_RMS_LANES
+     var lane = cell - t * MAMBA_RMS_LANES
+     var acc = Float32(0.0)
+-    var j = lane
+-    while j < dm:
+-        acc = rms_sq_step(ftz(x.unsafe_load(t * dm + j)), acc)
+-        j += MAMBA_RMS_LANES
++    var chunk = max(1, dm // (1 + m // 64))  # SABOTAGE BATCHINV_SABOTAGE_NORM_CHUNK_FROM_M: the fold's split read from m = B * L
++    var j0 = 0 if lane == 0 else dm  # SABOTAGE BATCHINV_SABOTAGE_NORM_CHUNK_FROM_M: lane 0 folds the row, the others hold 0
++    while j0 < dm:  # SABOTAGE BATCHINV_SABOTAGE_NORM_CHUNK_FROM_M
++        var j1 = min(dm, j0 + chunk)  # SABOTAGE BATCHINV_SABOTAGE_NORM_CHUNK_FROM_M
++        var run = Float32(0.0)  # SABOTAGE BATCHINV_SABOTAGE_NORM_CHUNK_FROM_M
++        var j = j0  # SABOTAGE BATCHINV_SABOTAGE_NORM_CHUNK_FROM_M
++        while j < j1:  # SABOTAGE BATCHINV_SABOTAGE_NORM_CHUNK_FROM_M
++            run = rms_sq_step(ftz(x.unsafe_load(t * dm + j)), run)  # SABOTAGE BATCHINV_SABOTAGE_NORM_CHUNK_FROM_M
++            j += 1  # SABOTAGE BATCHINV_SABOTAGE_NORM_CHUNK_FROM_M
++        acc = ftz(acc + run)  # SABOTAGE BATCHINV_SABOTAGE_NORM_CHUNK_FROM_M
++        j0 = j1  # SABOTAGE BATCHINV_SABOTAGE_NORM_CHUNK_FROM_M
+     part.unsafe_store(cell, acc)
+
+
+diff --git a/transformer/impl/llama/modeling_llama.mojo b/transformer/impl/llama/modeling_llama.mojo
+--- a/transformer/impl/llama/modeling_llama.mojo
++++ b/transformer/impl/llama/modeling_llama.mojo
+@@ -1988,8 +1988,14 @@
+     # +0.0 seed is contract section 8's clause -- an all-zero row sums to
+     # +0.0 on every vendor because IEEE says (+0) + (-0) = +0.
+     var acc = Float32(0.0)
+-    for j in range(dm):
+-        acc = rms_sq_step(ftz(x.unsafe_load(t * dm + j)), acc)
++    var chunk = max(1, dm // (1 + m // 64))  # SABOTAGE BATCHINV_SABOTAGE_NORM_CHUNK_FROM_M: the fold's split read from m = B * L
++    var j0 = 0  # SABOTAGE BATCHINV_SABOTAGE_NORM_CHUNK_FROM_M
++    while j0 < dm:  # SABOTAGE BATCHINV_SABOTAGE_NORM_CHUNK_FROM_M
++        var run = Float32(0.0)  # SABOTAGE BATCHINV_SABOTAGE_NORM_CHUNK_FROM_M
++        for j in range(j0, min(dm, j0 + chunk)):  # SABOTAGE BATCHINV_SABOTAGE_NORM_CHUNK_FROM_M
++            run = rms_sq_step(ftz(x.unsafe_load(t * dm + j)), run)  # SABOTAGE BATCHINV_SABOTAGE_NORM_CHUNK_FROM_M
++        acc = ftz(acc + run)  # SABOTAGE BATCHINV_SABOTAGE_NORM_CHUNK_FROM_M
++        j0 += chunk  # SABOTAGE BATCHINV_SABOTAGE_NORM_CHUNK_FROM_M
+
+     comptime if NN24_NORM_LANES8:
+         acc = norm_profile_dot[NN24_LANES](x, x, t * dm, t * dm, dm)

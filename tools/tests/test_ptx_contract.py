@@ -132,8 +132,7 @@ def test_approximate_instruction_in_an_identical_kernel_is_refused_by_name():
 
 
 def test_only_named_sabotage_kernels_may_carry_an_approximate_instruction():
-    for name in (b"kernel_methods_checks_km_sabot6A6A6A6A_bfa0", b"gaussian_process_checks_gp_sab6A6A_4650",
-                 b"hierarchy_checks_sabotage_tile6A6A6A6A_be7e"):
+    for name in (b"hierarchy_checks_sabotage_tile6A6A6A6A_be7e",):
         r = pc.audit_bytes(blob(_kernel(name, b"ex2.approx.ftz.f32")))
         assert r["approx_refused"] == [] and list(r["approx_allowed"]) == [name.decode()]
     r = pc.audit_bytes(blob(_kernel(b"gbdt_sabotage_free_kernel6A_1", b"sqrt.approx.f32")))

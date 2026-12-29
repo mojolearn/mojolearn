@@ -133,10 +133,8 @@ def special_lgamma_pos(x: Float32) -> Float32:
 
 
 @always_inline
-def special_digamma_pos[SAB: Bool = False](x: Float32) -> Float32:
-    """psi(x) for a flushed finite x > 0 (header: the shift's sum as D / P, the series to 1/(252 z^6)). SAB: the
-    tape's DIGAMMA sabotage arm (autograd/special_sabotage.mojo: the -1/(12 z^2) term dropped); False everywhere
-    in the product."""
+def special_digamma_pos(x: Float32) -> Float32:
+    """psi(x) for a flushed finite x > 0 (header: the shift's sum as D / P, the series to 1/(252 z^6))."""
     var z = x
     var prod = Float32(1)
     var dprod = Float32(0)
@@ -151,8 +149,6 @@ def special_digamma_pos[SAB: Bool = False](x: Float32) -> Float32:
     t = _sub(Float32(0.008333333333333333), t)
     t = _mul(inv2, t)
     t = _sub(Float32(0.08333333333333333), t)
-    comptime if SAB:
-        t = _sub(t, Float32(0.08333333333333333))  # SABOTAGE: the -1/(12 z^2) term dropped
     t = _mul(inv2, t)
     var r = ftz(identical_log(z))
     r = _sub(r, _mul(Float32(0.5), inv))
@@ -210,7 +206,7 @@ def special_lgamma(x_in: Float32) -> Float32:
 
 
 @always_inline
-def special_digamma[SAB: Bool = False](x_in: Float32) -> Float32:
+def special_digamma(x_in: Float32) -> Float32:
     """psi(x) (SciPy's `psi` / `digamma`, torch.digamma): `special_digamma_pos` for x > 0; below 0 the reflection
     psi(1 - x) - pi cot(pi x); -inf at +0 and +inf at -0, +inf at +inf, NaN at the negative integers, at -inf and for
     NaN. Lane w530-t1 (2026-12-20): the negative axis was NaN; it now has the reference's words (one body for
@@ -225,7 +221,7 @@ def special_digamma[SAB: Bool = False](x_in: Float32) -> Float32:
     if not special_finite(x):
         return special_inf() if x > Float32(0) else special_nan()
     if x > Float32(0):
-        return special_digamma_pos[SAB](x)
+        return special_digamma_pos(x)
     if floor(x) == x:
         return special_nan()
     var tf = _frac_half(x)
@@ -233,7 +229,7 @@ def special_digamma[SAB: Bool = False](x_in: Float32) -> Float32:
     var cot = _div(ftz(identical_cos(arg)), ftz(identical_sin(arg)))
     if tf[1]:
         cot = -cot
-    return _sub(special_digamma_pos[SAB](_sub(Float32(1), x)), _mul(SPECIAL_PI, cot))
+    return _sub(special_digamma_pos(_sub(Float32(1), x)), _mul(SPECIAL_PI, cot))
 
 
 # ---------------------------------------------------------------- the float32 zeta, polygamma and trigamma

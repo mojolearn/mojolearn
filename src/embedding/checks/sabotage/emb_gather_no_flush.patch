@@ -1,0 +1,12 @@
+diff --git a/embedding/checks/embedding_identical.mojo b/embedding/checks/embedding_identical.mojo
+--- a/embedding/checks/embedding_identical.mojo
++++ b/embedding/checks/embedding_identical.mojo
+@@ -122,7 +122,7 @@ def emb_gather_kernel(
+     var j = cell - t * width
+     var v = Int(ids.unsafe_load(t))
+     var src = weight.unsafe_load(v * width + j)
+-    out_y.unsafe_store(cell, ftz(ftz(src)))
++    out_y.unsafe_store(cell, src)  # SABOTAGE EMB_GATHER_NO_FLUSH: a subnormal weight is copied as it is
+
+
+ #: lane/nvidia-step-time (2026-09-25): threads of the one-block scan below.

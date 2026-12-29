@@ -1,0 +1,28 @@
+diff --git a/x_cnn/ops.mojo b/x_cnn/ops.mojo
+--- a/x_cnn/ops.mojo
++++ b/x_cnn/ops.mojo
+@@ -481,7 +481,10 @@
+                 acc = ftz(acc + g1)
+             dx.unsafe_store(i, acc)
+             return
+-    for kh in range(KH):
++    for a in range(KH):
++        var kh = a
++        comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE w1084-pool-backward-rows-reversed-cpu (was PP_REV, set by MOJOLEARN_HOST_SABOTAGE): the windows' rows from the last up, the CPU column only
++            kh = KH - 1 - a
+         var th = h + PH - kh
+         if th < 0 or th % SH != 0:
+             continue
+diff --git a/x_cnn/host/ops_host.mojo b/x_cnn/host/ops_host.mojo
+--- a/x_cnn/host/ops_host.mojo
++++ b/x_cnn/host/ops_host.mojo
+@@ -517,7 +517,8 @@
+             for w in range(W):
+                 var me = Int32(h * W + w)
+                 var acc = Float32(0)
+-                for a in range(KH):
++                for up in range(KH):
++                    var a = KH - 1 - up  # SABOTAGE w1084-pool-backward-rows-reversed-cpu
+                     var oh = Int(po[unsafe_offset=a * H + h])
+                     if oh < 0:
+                         continue

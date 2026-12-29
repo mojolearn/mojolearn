@@ -134,14 +134,6 @@ from gaussian_process.gpr_targets import (
 )
 from cholesky.checks.trsm import CHOL_SOLVE_TPB, trsm_lower
 from core.identity_trace import IdentityTrace
-from gaussian_process.checks.gp_sabotage import (
-    GP_SAB_LOGDET_RECOMPUTED,
-    GP_SAB_MEAN_DESCENDING,
-    GP_SAB_NONE,
-    GP_SAB_YALPHA_DESCENDING,
-    gp_sabotage_name,
-    sabotage_mean_kernel,
-)
 from gaussian_process.checks.kernels import (
     GP_ELEM_TPB,
     GP_PROFILE,
@@ -176,9 +168,7 @@ from checks.numerics import (
     GLOBAL_NUMERIC_MODE,
     NUMERIC_IDENTICAL,
     ftz,
-    identical_log,
     identical_mul,
-    identical_mul_add,
 )
 
 
@@ -590,7 +580,6 @@ def gpr_fit_host(
     n_restarts_optimizer: Int = 0,
     normalize_y: Bool = False,
     elem_tpb: Int = GP_ELEM_TPB,
-    sabotage: Int = GP_SAB_NONE,
     trace_path: String = "",
     x_word: Int = 0,
 ) raises -> GPRegressor:
@@ -650,11 +639,6 @@ def gpr_fit_host(
     #   `x`, `y`               hashed as `gp.x_train` and `gp.y_train`
     #   `n_train`, `n_features`, `alpha`, `kernel`   in the header below,
     #                          the kernel WITH its hyperparameters as bits
-    #   `sabotage`             in the header below. It is the one argument
-    #                          that changes the ARITHMETIC without changing
-    #                          any input, so it is exactly a decision the
-    #                          ALGORITHM makes and `archive/plans/CARD_GAPS.md`'s rule
-    #                          admits it
     #   `optimizer`,           cannot vary: `gp_validate_optimizer` accepts
     #   `n_restarts_optimizer`,  only "none", 0 and False and refuses the
     #   `normalize_y`          rest BY NAME (DEVIATIONS 1761, 1764)
@@ -680,8 +664,6 @@ def gpr_fit_host(
         + gp_kernel_name(kernel)
         + " alpha_bits=0x"
         + gp_hex32_bits(alpha)
-        + " sabotage="
-        + gp_sabotage_name(sabotage)
     )
     # TOMBSTONE: MOJOLEARN_KERNEL_FAST_GPR_RESIDENT (DROPPED-semantics) deleted 2026-10-03 by cc300add8; code recoverable at cc300add8^.
     # Restore: git apply experiments/removed/MOJOLEARN_KERNEL_FAST_GPR_RESIDENT.patch; record in docs/TOMBSTONES.md.
@@ -716,7 +698,6 @@ def gpr_fit_host(
         trace,
         "gp.kernel",
         elem_tpb,
-        sabotage,
     )
     # --- L = cholesky(K + alpha I); alpha_ = cho_solve(L, y), RESIDENT ----
     # (lane/cgr-kernel) K, its factor and the dual never leave the device
@@ -765,19 +746,9 @@ def gpr_fit_host(
         cho_solve(ctx, dk, ddual, n, 1, ctrace, CHOL_SOLVE_TPB)
         dual = _download(ctx, ddual, n)
         trace.record_list_f32("gp.dual_coef", dual)
-        if sabotage == GP_SAB_LOGDET_RECOMPUTED:
-            var prod = Float32(1.0)
-            for j in range(n):
-                var d = factor_l[j * n + j]
-                prod = ftz(identical_mul(prod, ftz(identical_mul(d, d))))
-            logdet = ftz(identical_log(prod))
-        else:
-            logdet = dev_logdet
+        logdet = dev_logdet
         trace.record_scalar_f32("gp.logdet", logdet)
-        if sabotage == GP_SAB_YALPHA_DESCENDING:
-            ydotalpha = _y_dot_alpha(y, dual, n, sabotage)
-        else:
-            ydotalpha = _gpr_ydot_device(ctx, dy, ddual, n)
+        ydotalpha = _gpr_ydot_device(ctx, dy, ddual, n)
         trace.record_scalar_f32("gp.ydotalpha", ydotalpha)
         lml = gp_log_marginal_likelihood_value(ydotalpha, logdet, n_train)
         trace.record_scalar_f32("gp.lml", lml)
@@ -821,20 +792,6 @@ def _length_scale_table(kernel: GPKernelSpec) -> List[Float32]:
     var one = List[Float32]()
     one.append(Float32(1.0))
     return one^
-
-
-def _y_dot_alpha(
-    y: List[Float32], dual: List[Float32], n: Int, sabotage: Int
-) -> Float32:
-    """The GP_SAB_YALPHA_DESCENDING arm only: `y^T alpha_` as one serial
-    chain, i DESCENDING, on the host, so the gate can see a fold order that
-    is not the product's. The product folds on the device
-    (`_gpr_ydot_device`, lane/cgr-kernel)."""
-    var acc = Float32(0.0)
-    for ii in range(n):
-        var i = n - 1 - ii
-        acc = ftz(identical_mul_add(ftz(y[i]), ftz(dual[i]), acc))
-    return ftz(acc)
 
 
 def gp_log_marginal_likelihood_value(
@@ -1212,7 +1169,6 @@ def gpr_predict_host(
     return_std: Bool = True,
     elem_tpb: Int = GP_ELEM_TPB,
     solve_tpb: Int = CHOL_SOLVE_TPB,
-    sabotage: Int = GP_SAB_NONE,
     trace_path: String = "",
     unnorm: Bool = False,
     y_std: Float32 = Float32(1.0),
@@ -1284,10 +1240,9 @@ def gpr_predict_host(
     var kss = gp_kernel_diag(model.kernel)
 
     var trace = _trace_for(trace_path, False)
-    # The fit header's argument, applied here: `kernel` and `sabotage` are
-    # what separate two predictions of the same shape, and the kernel was
-    # not named here at all. `solve_tpb` is SCHEDULING and stays out for the
-    # same reason `elem_tpb` does.
+    # The fit header's argument, applied here: `kernel` is what separates two
+    # predictions of the same shape. `solve_tpb` is SCHEDULING and stays out
+    # for the same reason `elem_tpb` does.
     trace.header(
         "gaussian_process predict: profile="
         + GP_PROFILE
@@ -1301,8 +1256,6 @@ def gpr_predict_host(
         + gp_kernel_name(model.kernel)
         + " return_std="
         + String(return_std)
-        + " sabotage="
-        + gp_sabotage_name(sabotage)
     )
     trace.record_scalar_f32("gp.kss", kss)
 
@@ -1351,24 +1304,11 @@ def gpr_predict_host(
         trace,
         "gp.kcross",
         elem_tpb,
-        sabotage,
     )
 
-    if sabotage == GP_SAB_MEAN_DESCENDING:
-        var grid = (n_star + elem_tpb - 1) // elem_tpb
-        ctx.enqueue_function[sabotage_mean_kernel](
-            dmean.unsafe_ptr(),
-            dkcross.unsafe_ptr(),
-            ddual.unsafe_ptr(),
-            Int32(n_train),
-            Int32(n_star),
-            grid_dim=(grid, 1, 1),
-            block_dim=(elem_tpb, 1, 1),
-        )
-    else:
-        identical_gemm_into(
-            ctx, dmean, dkcross, ddual, dws, n_star, 1, n_train, OP_TN
-        )
+    identical_gemm_into(
+        ctx, dmean, dkcross, ddual, dws, n_star, 1, n_train, OP_TN
+    )
     trace.record_device(ctx, "gp.mean", dmean, n_star)
     if unnorm:
         # `unnorm`: normalize_y's mean, on the device (it ran in Python)
@@ -1407,7 +1347,6 @@ def gpr_predict_host(
                 kss,
                 trace,
                 elem_tpb,
-                sabotage,
             )
         if unnorm:
             # the standard deviation from the variance times std**2; the

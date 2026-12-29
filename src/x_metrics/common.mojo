@@ -22,11 +22,6 @@ from std.memory import bitcast
 from std.sys.compile import is_defined
 from checks.numerics import ftz
 
-#: The host binding's negative control (MOJOLEARN_HOST_SABOTAGE, the CPU
-#: gate's routed-set sabotage): every PairSum leaf add is moved by one ulp
-#: upward. Only the host build ever defines it.
-comptime X_METRICS_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
-
 #: lane apple-fast-py2mojo-core (2026-10-03): the label layouts and class sums
 #: of `_expansion_metrics.py` run here (x_metrics/onehot.mojo) unless the
 #: build defines MOJOLEARN_PY2MOJO_core_OFF, which restores the Python
@@ -112,12 +107,8 @@ def fadd(a: Float32, b: Float32) -> Float32:
 @always_inline
 def leaf_add(leaf: Float32, v: Float32) -> Float32:
     """One add inside a PairSum leaf (the sequential part of the fold). The
-    parallel fold (x_metrics/par.mojo) and PairSum both add through here, so
-    the host sabotage moves both."""
-    comptime if X_METRICS_HOST_SABOTAGE:
-        return fadd(leaf, v) + Float32(1.1920929e-07) * abs(leaf)
-    else:
-        return fadd(leaf, v)
+    parallel fold (x_metrics/par.mojo) and PairSum both add through here."""
+    return fadd(leaf, v)
 
 
 struct PairSum(Movable):

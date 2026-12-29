@@ -50,12 +50,6 @@ WHAT IS REFUSED, BY NAME, AS ON THE DEVICE: covariance types other than
 'full', init methods other than 'kmeans' and 'random', n_components below 1
 or above n_samples, a negative max_iter, a NaN, negative or infinite tol or
 reg_covar, non-finite X, and a collapsed component (DEVIATION 1723).
-
-THE SABOTAGE. No arm of its own. Under `-D MOJOLEARN_HOST_SABOTAGE=1` every
-GEMM leaf walks descending (`gemm/host/gemm_oracle.mojo`), which moves the
-means, the covariances, every Cholesky trailing update and the E-step
-products, and the k-means host oracle's quantized accumulation moves the
-initialization.
 """
 
 from std.memory import bitcast
@@ -374,7 +368,7 @@ def gmmh_m_step(
     reg_covar: Float32,
     divide_weights_by_n: Bool,
 ) -> GmmHostMStep:
-    """`gmm_m_step` at GMM_SAB_NONE."""
+    """`gmm_m_step`'s host column."""
     var dd = d * d
     var resp = List[Float32](length=n * ncomp, fill=Float32(0.0))
     var rsp = host_list_ptr(resp)
@@ -467,7 +461,7 @@ struct GmmHostPrecision(Movable):
 def gmmh_precision_cholesky(
     cov: List[Float32], d: Int, ncomp: Int
 ) raises -> GmmHostPrecision:
-    """`gmm_precision_cholesky` at GMM_SAB_NONE: components ascending, the
+    """`gmm_precision_cholesky`: components ascending, the
     first failure stops the step."""
     var dd = d * d
     var prec = List[Float32](length=ncomp * dd, fill=Float32(0.0))
@@ -522,7 +516,7 @@ def gmmh_e_step(
     output_level: Int = 3,
     parallel_components: Bool = False,
 ) -> GmmHostEStep:
-    """`gmm_e_step` at GMM_SAB_NONE.
+    """`gmm_e_step`'s host column.
 
     ``output_level`` stops after weighted log probability (0), logsumexp
     (1), or log responsibilities (2).  Training's default 3 also computes

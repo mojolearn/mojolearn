@@ -1080,10 +1080,7 @@ check-tokenizer = "sh tools/tokenizer/gen_unicode_table.sh && python3 tools/orac
 # bytes on any machine. The gate also asserts the tie-break was REACHED
 # (n_ties_broken > 0), without which the sabotage arm below is inert.
 check-bpe-trainer = "sh tools/tokenizer/gen_unicode_table.sh && python3 tools/oracle/tokenizer_bpe_trainer.py build/bpe_trainer && mojo run -j 1 -I src -I . src/tokenizer/checks/trainer_check.mojo"
-# THE NEGATIVE CONTROL, which must be SEEN TO FAIL. Reverses ONLY the
-# tie-break, so a fixture that never reaches a tie leaves it INERT and the
-# run reports that rather than passing quietly.
-check-bpe-trainer-sabotage = "sh tools/tokenizer/gen_unicode_table.sh && python3 tools/oracle/tokenizer_bpe_trainer.py build/bpe_trainer && mojo run -j 1 -D MOJOLEARN_BPE_TRAINER_SABOTAGE=1 -I src -I . src/tokenizer/checks/trainer_check.mojo"
+# Its reversed tie-break is the listed arm coverage-tokenizer-bpe_merge_ties-cpu (tools/identity_lanes/coverage_sabotage.tsv).
 # THE FOUR-LANE ORACLES (lane/four-lane-oracles, 2026-09-16). The oracle and
 # applicability audit found four lanes a release record runs whose passing cell is a hash compared
 # only against a previous hash of the SAME CODE. These four checks give each of
@@ -1097,15 +1094,14 @@ check-bpe-trainer-sabotage = "sh tools/tokenizer/gen_unicode_table.sh && python3
 # trainer to it on the lane's own 4,096-byte fixture corpus.
 check-bpe-trainer-oracle = "python3 tools/bpe_trainer_oracle_check.py"
 # (check-bpe-trainer-oracle-sabotage is removed, lane old-python-tools 2026-12-08: its arm needed an old-package
-# host binding built with -D MOJOLEARN_BPE_TRAINER_SABOTAGE=1, and the adapter's library selection names no
+# host binding built with a define since deleted, and the adapter's library selection names no
 # sabotage build; the sabotage arms are the release's core verify faults.)
 # The fold partition: combinatorial invariants that RAISE (the lane only
 # hashes them), plus an independent recomputation of both branches. The
-# recomputation is the arm that matters: under the lane's own
-# MOJOLEARN_FOLD_ORDER_SABOTAGE every invariant still passes, 136 of 136,
-# and the recomputation fails 20 of 20.
+# recomputation is the arm that matters: under the fault arm
+# w1084-fold-rows-rotated (coverage_sabotage.tsv) every invariant still
+# holds and only a recomputation, or a verify test's worked folds, can tell.
 check-cross-val-folds-oracle = "python3 tools/cross_val_folds_oracle_check.py"
-check-cross-val-folds-oracle-sabotage = "MOJOLEARN_FOLD_ORDER_SABOTAGE=1 MOJOLEARN_HOST_ALLOW_SABOTAGE=1 python3 tools/cross_val_folds_oracle_check.py --sabotage-expected"
 # The optimized hyperparameters: a property oracle, because a value oracle
 # would mean writing a second quasi-Newton optimizer and two convergent
 # optimizers need not agree. No probe within 0.1 in log space beats the
@@ -1130,12 +1126,9 @@ check-resample = "mojo run -j 1 -I src -I . src/checks/native_tests/resample_che
 check-hdbscan = "mojo run -j 1 -I src -I . src/checks/native_tests/hdbscan_gates.mojo"
 check-gaussian-process = "mojo run -j 1 -I src -I . src/gaussian_process/checks/gp_check.mojo"
 # THE EMBEDDING LANE (workstream D, 2026-09-14). `check-embedding` is the
-# clean gate, clause (a) on Apple and AMD so far and NO NVIDIA leg;
-# `check-embedding-sabotage` builds the sixteen MOJOLEARN_EMB_SABOTAGE_*
-# arms and requires each to FAIL by name (tools/embedding_sabotage_arm.sh),
-# which the lane's own header says was never done. Not for the Mac.
+# clean gate; its fault arms are the embedding rows of
+# tools/identity_lanes/autograd.checks. Not for the Mac.
 check-embedding = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I src -I . src/embedding/checks/embedding_check.mojo"
-check-embedding-sabotage = "bash tools/embedding_sabotage_arm.sh /tmp/mojolearn-embedding-sabotage"
 check-kernel-methods = "mojo run -j 1 -I src -I . src/kernel_methods/checks/km_check.mojo"
 check-mixture = "mojo run -j 1 -I src -I . src/checks/native_tests/mixture_gmm_check.mojo"
 check-svm = "mojo run -j 1 -I src -I . src/svm/svc_cli_main.mojo"
@@ -1177,33 +1170,9 @@ check-moe-backward = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I src -I .
 # **IT ASSERTS NOTHING ABOUT ANY GRADIENT**: no value is checked, no bits are
 # compared, no kernel is launched, and plan gates MB1-MB10 do not exist.
 #
-# RUN THE NINETEEN SABOTAGE ARMS TOO -- an untaken comptime branch is not
-# reliably elaborated, so the clean build type-checks only the profile half of
-# every arm. Each is `-D <name>=1`:
-#   routing   MOJOLEARN_MAMBA_SABOTAGE_BWD_PROJ_SWAP
-#             MOJOLEARN_MAMBA_SABOTAGE_BWD_WS_FROM_FORWARD
-#             MOJOLEARN_MAMBA_SABOTAGE_BWD_CONV_TAP_SLOT
-#   bwd scan  MOJOLEARN_MAMBA_SABOTAGE_BWD_S9B_FORWARD
-#             MOJOLEARN_MAMBA_SABOTAGE_BWD_S9B_DA_OFFSET
-#             MOJOLEARN_MAMBA_SABOTAGE_BWD_S9B_UNFUSED
-#             MOJOLEARN_MAMBA_SABOTAGE_BWD_T1_SEED_ADD
-#             MOJOLEARN_MAMBA_SABOTAGE_BWD_H_SUBTRACT
-#             MOJOLEARN_MAMBA_SABOTAGE_BWD_S10_N_DESCENDING
-#             MOJOLEARN_MAMBA_SABOTAGE_BWD_DDELTA_TWO_FOLDS
-#             MOJOLEARN_MAMBA_SABOTAGE_BWD_DA_ASCENDING
-#             MOJOLEARN_MAMBA_SABOTAGE_BWD_DBDC_ATOMIC
-#             MOJOLEARN_MAMBA_SABOTAGE_BWD_PARAM_ATOMIC
-#   bwd block MOJOLEARN_MAMBA_SABOTAGE_BWD_S12_MUL_SIGMOID
-#             MOJOLEARN_MAMBA_SABOTAGE_BWD_SILU_DERIV_ALT_ASSOC
-#             MOJOLEARN_MAMBA_SABOTAGE_BWD_S12B_ASSOC
-#             MOJOLEARN_MAMBA_SABOTAGE_BWD_S14_DIVISION
-#             MOJOLEARN_MAMBA_SABOTAGE_BWD_JOIN_ORDER
-#             MOJOLEARN_MAMBA_SABOTAGE_BWD_S13_TAPS_REVERSED
-#             MOJOLEARN_MAMBA_SABOTAGE_BWD_S1B_FOLD_DESCENDING
-#             MOJOLEARN_MAMBA_SABOTAGE_BWD_RSTD3_POW
-#             MOJOLEARN_MAMBA_SABOTAGE_BWD_INNER_FROM_NRM
-# The two ATOMIC arms REFUSE BY NAME at their launcher on a kernel_matrix
-# column with no float atomicAdd; they compile everywhere.
+# The backward's fault arms are the patches src/autograd/sabotage/m1_*.patch,
+# listed with the native checks that must fail in
+# tools/identity_lanes/autograd.checks.
 # Mamba-2 prefill backward dump. The default is the short smoke fixture; use
 # the dedicated L257 gate below for a non-vacuous cross-chunk recurrence.
 dump-mamba2-backward-tail = "work=/tmp/mojolearn-mamba2-mojo-grad; mkdir -p $work; find $work -maxdepth 1 -type f -delete; MOJOLEARN_MAMBA_GRAD_DUMP=$work mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I src -I . src/mamba/checks/mamba2_backward_tail_dump.mojo"
@@ -1233,24 +1202,13 @@ dump-mamba2-backward-tail = "work=/tmp/mojolearn-mamba2-mojo-grad; mkdir -p $wor
 #
 # THE SABOTAGE (a gate nobody can falsify is not a gate):
 #
-#   tools/with_identical_mode.sh pixi run mojo run -j 1 \
-#       -D MOJOLEARN_BATCHINV_SABOTAGE_NORM_CHUNK_FROM_M=1 \
-#       -I . checks/batch_invariance_main.mojo
+#   src/checks/sabotage/batchinv_norm_chunk_from_m.patch
+#   (tools/identity_lanes/neural.checks; tools/ops/native_fault_runner.py applies it)
 #
 # splits RMSNorm's per-row sum of squares into chunks whose WIDTH IS DERIVED
-# FROM m = B*L -- contract 6.1's forbidden `L = f(k, m)`, one layer up. One
-# `-D` arms both blocks and the check refuses a run where only one of them
-# took it. It is bitwise INERT at m < 64, so every gate this tree has today
-# is blind to it and this one is not; a run with it armed that moves NO bit
-# RAISES rather than being credited ([[reached-but-inert]]).
-#
-# THE SAME `-D` MAKES THE TWO LANE GATES REFUSE, and both refusals are
-# correct rather than bugs to fix: `check-mamba-block` raises "IS ARMED AND
-# MOVED NO BIT" at its default B=1,L=4 (m=4, where the arm IS inert), and
-# `transformer/checks/transformer_check.mojo` (which has no task of its own
-# in this file) raises from `arm_expectation` because this arm is not one of
-# that contract's thirteen. A gate that does not own an arm should refuse to
-# score it.
+# FROM m = B*L -- contract 6.1's forbidden `L = f(k, m)`, one layer up, in
+# both blocks. The lane gates run at m < 64 and are blind to it; this one
+# must fail with it.
 
 # THE TRANSFORMER GATES, WHICH HAD NO TASK AT ALL UNTIL 2026-08-31.
 # Both files carry their own `def main`, so they were always runnable -- but

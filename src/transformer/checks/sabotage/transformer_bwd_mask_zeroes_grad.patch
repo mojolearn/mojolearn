@@ -1,0 +1,15 @@
+diff --git a/autograd/kernels/transformer.mojo b/autograd/kernels/transformer.mojo
+--- a/autograd/kernels/transformer.mojo
++++ b/autograd/kernels/transformer.mojo
+@@ -301,6 +301,11 @@ def bwd_mask_grad_kernel(
+     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+     if i >= b * nh * l * s:
+         return
++    var p_k = key_lo + i % s  # SABOTAGE B13_MASK_ZEROES_GRAD: a masked cell gets +0.0 where the gradient is a signed zero
++    var p_q = pos0 + (i // s) % l  # SABOTAGE B13_MASK_ZEROES_GRAD
++    if p_k > p_q or (window > 0 and p_k <= p_q - window):  # SABOTAGE B13_MASK_ZEROES_GRAD
++        dst.unsafe_store(i, Float32(0.0))  # SABOTAGE B13_MASK_ZEROES_GRAD
++        return  # SABOTAGE B13_MASK_ZEROES_GRAD
+     dst.unsafe_store(i, src.unsafe_load(i))
+
+

@@ -28,16 +28,16 @@ diff --git a/kernel_methods/checks/kernel_matrix.mojo b/kernel_methods/checks/ke
 index e519f31717..021c41e41a 100644
 --- a/kernel_methods/checks/kernel_matrix.mojo
 +++ b/kernel_methods/checks/kernel_matrix.mojo
-@@ -751,7 +751,7 @@ def km_kernel_matrix(
-             if not via_copy:
-                 ctx.enqueue_function[km_laplacian_cell_kernel](
-                     out.unsafe_ptr(), a.unsafe_ptr(), b.unsafe_ptr(),
--                    Int32(m), Int32(n), Int32(k), Float32(-kp.gamma),
-+                    Int32(m), Int32(n), Int32(k), Float32(-kp.gamma) * Float32(1.0000001),  # SABOTAGE e2e
-                     Int32(1) if (self_kernel and m == n) else Int32(0),
-                     grid_dim=(grid_all, 1, 1),
-                     block_dim=(elem_tpb, 1, 1),
-@@ -836,7 +836,7 @@ def km_kernel_matrix(
+@@ -791,7 +791,7 @@ def km_kernel_matrix(
+         comptime if KM_IDN_LAP_CELL:
+             ctx.enqueue_function[km_laplacian_cell_kernel](
+                 out.unsafe_ptr(), a.unsafe_ptr(), b.unsafe_ptr(),
+-                Int32(m), Int32(n), Int32(k), Float32(-kp.gamma),
++                Int32(m), Int32(n), Int32(k), Float32(-kp.gamma) * Float32(1.0000001),  # SABOTAGE e2e
+                 Int32(1) if (self_kernel and m == n) else Int32(0),
+                 grid_dim=(grid_all, 1, 1),
+                 block_dim=(elem_tpb, 1, 1),
+@@ -906,7 +906,7 @@ def km_kernel_matrix(
              ctx.enqueue_function[km_dot_cell_kernel](
                  out.unsafe_ptr(), a.unsafe_ptr(), b.unsafe_ptr(),
                  Int32(m), Int32(n), Int32(k),
@@ -46,8 +46,8 @@ index e519f31717..021c41e41a 100644
                  Int32(1) if kp.kernel == KM_KERNEL_POLYNOMIAL else Int32(0),
                  Int32(1) if (self_kernel and m == n) else Int32(0),
                  grid_dim=(grid_all, 1, 1),
-@@ -858,7 +858,8 @@ def km_kernel_matrix(
-     if kp.kernel == KM_KERNEL_RBF and not via_copy:
+@@ -927,7 +927,8 @@ def km_kernel_matrix(
+     if kp.kernel == KM_KERNEL_RBF:
          # THEIR CODE, CALLED. `kernel_op` issues the pinned GEMM and svm's
          # implemented expansion epilogue in one call.
 -        _svm_kernel_op(plan, ctx, kp, out, a, b, m, n, k, norm_a, norm_b, ws)
@@ -55,8 +55,8 @@ index e519f31717..021c41e41a 100644
 +        _svm_kernel_op(plan, ctx, kp_sab, out, a, b, m, n, k, norm_a, norm_b, ws)  # SABOTAGE e2e
          return
  
-     # RBF-under-a-copy, POLYNOMIAL and SIGMOID all start from the dot alone,
-@@ -897,7 +898,7 @@ def km_kernel_matrix(
+     # POLYNOMIAL and SIGMOID both start from the dot alone,
+@@ -940,7 +941,7 @@ def km_kernel_matrix(
              out.unsafe_ptr(),
              Int32(m * n),
              Int32(kp.degree),
@@ -65,7 +65,7 @@ index e519f31717..021c41e41a 100644
              Float32(kp.coef0),
              grid_dim=(grid_all, 1, 1),
              block_dim=(elem_tpb, 1, 1),
-@@ -919,7 +920,7 @@ def km_kernel_matrix(
+@@ -950,7 +951,7 @@ def km_kernel_matrix(
      ctx.enqueue_function[tanh_epilogue_kernel](
          out.unsafe_ptr(),
          Int32(m * n),

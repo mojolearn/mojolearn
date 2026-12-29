@@ -46,8 +46,8 @@ NEW WORDS (after word 0):
                     [21] numeric_profile (0 None, 1 'fixed15_v1', 2 'fp32_v1'), [22] rope_scaling (0 None, 1 'linear',
                     2 'llama3'), [23] factor, [24] low_freq_factor, [25] high_freq_factor,
                     [26] original_max_position_embeddings (core/nn_blocks_schema.mojo `nn_rope_scaling_hook`)
-                    fixed15_v1 (lane nn3b): the parts mask once per load (the door's `_model_parts_mask`, on a GPU column
-                    after the device sabotage arms); a GPU column also quantizes the projections' int15 planes once per
+                    fixed15_v1 (lane nn3b): the parts mask once per load (the door's `_model_parts_mask`);
+                    a GPU column also quantizes the projections' int15 planes once per
                     load (linalg op 6); every forward / step then takes the door's fixed15 entry (CPU: neural host op
                     34; GPU: the block session's op 35, the planes after the optional tensors), a fresh forward a zero
                     state of (B, L) as the door's `_neural_allocate`, a GPU decode session OPEN15, a CPU decode session
@@ -177,8 +177,7 @@ from transformer.causal_lm_entry_table_sessions import (
     CAUSAL_SESSION_DECODE_UNPIN, CAUSAL_SESSION_DECODE_PINNED, CAUSAL_DECODE_PINNED_STEP, CAUSAL_DECODE_PINNED_RUN,
     CAUSAL_DECODE_PINNED_FORWARD,
 )
-from transformer.numeric_profile_parts import NP_MASK_FIXED15_V1, np_part_on
-from transformer.numeric_profile_parts_sabotage import np_block_parts, np_parts_sabotage_device
+from transformer.numeric_profile_parts import NP_MASK_FIXED15_V1, np_block_parts, np_part_on
 # the kernel tables this file calls, the column's (audit w981a: resolved once at a block's construction and kept in its
 # record, so this file compiles none of them)
 from mamba.nn_block_entries import (
@@ -938,7 +937,7 @@ def _take_config(mut dst: NNBlockSlot, src: NNBlockSlot):
 
 def _profile_parts(blk: _SlotPtr) raises:
     """numeric_profile='fixed15_v1' (bindings/causal_lm_construct_door.mojo:722-745, `_model_parts_mask` :761), once
-    per load: the block's parts mask (on a GPU column after the device sabotage arms, as the door's gpu route), and on
+    per load: the block's parts mask, and on
     a GPU column the int15 planes of each projection whose part is on and whose weight is present, made by the
     column's quantizer (linalg op 6, the door's `_model_quantize15`: one call per projection, once per load). The CPU
     column's fixed15 entry (neural host op 34) quantizes inside its own body and takes no planes (the door sends it
@@ -957,7 +956,7 @@ def _profile_parts(blk: _SlotPtr) raises:
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         blk[].parts = np_block_parts(mask)
     else:
-        blk[].parts = np_block_parts(np_parts_sabotage_device(mask))
+        blk[].parts = np_block_parts(mask)
         if blk[].parts == 0:
             return
         var shapes = _weight_shapes(blk[])

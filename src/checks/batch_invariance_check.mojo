@@ -128,16 +128,14 @@ claim is about.
 
 THE SABOTAGE ARM, AND WHY IT IS THE ONE THIS FILE NEEDED
 ----------------------------------------------------------
-`-D MOJOLEARN_BATCHINV_SABOTAGE_NORM_CHUNK_FROM_M=1`. One `-D` arms BOTH
-blocks (the two impl files declare the same string literal; the two
-`*_batchinv_sabotage_armed()` accessors are compared here and a
-disagreement REFUSES the run, because a misspelled define that silently arms
-half a run is this tree's oldest scar).
+`checks/sabotage/batchinv_norm_chunk_from_m.patch`, listed with
+`checks/batch_invariance_main.mojo` in `tools/identity_lanes/neural.checks`:
+one patch of BOTH blocks' norm kernels.
 
-It replaces RMSNorm's per-row serial ascending sum of squares with a chunked
+It replaces RMSNorm's per-row sum of squares with a chunked
 fold whose CHUNK WIDTH IS DERIVED FROM `m = B * L`:
 
-    chunk = batchinv_norm_chunk(dm, m) = max(1, dm // (1 + m // 64))
+    chunk = max(1, dm // (1 + m // 64))
 
 That is contract 6.1's forbidden `L = f(k, m)` moved one layer up: a
 reduction whose SPLIT is a function of the batch dimension. It is not a
@@ -181,9 +179,8 @@ run at the time of writing):
 * **The clean build moves nothing, on any of the three batch sizes, on
   either block.**
 
-A build with the arm on that moves NOTHING is reported as
-`[[reached-but-inert]]` and RAISES, exactly like every other sabotage in
-this tree; the arm is not credited for a pass it could not have failed.
+With the patch applied this driver must FAIL; an arm that passes is reported
+by the fault runner as missed.
 
 THE VACUITY CONTROLS
 ---------------------
@@ -238,10 +235,7 @@ from mamba.impl.modeling.modeling_mamba import (
     MambaDeviceStages,
     MambaDeviceState,
     MambaDeviceWeights,
-    batchinv_norm_chunk,
-    mamba_batchinv_sabotage_armed,
     mamba_block_forward,
-    mamba_block_sabotage_name,
     mamba_download,
     mamba_upload,
 )
@@ -265,8 +259,6 @@ from transformer.impl.llama.modeling_llama import (
     LlamaDims,
     LlamaKVCache,
     LlamaRopeTable,
-    llama_batchinv_sabotage_armed,
-    llama_block_sabotage_name,
     llama_decoder_layer_forward,
 )
 
@@ -615,17 +607,6 @@ def compare_batch_row(
         + hex_of_bits(d.b_bits)
     )
     return 1
-
-
-def armed_word(armed: Bool) -> String:
-    """The banner word for the arm: `ON` or `off`.
-
-    A `def` rather than an inline conditional expression so the banner line
-    is one concatenation of Strings and not a mix of String and
-    StringLiteral."""
-    if armed:
-        return String("ON")
-    return String("off")
 
 
 # ===========================================================================
@@ -1198,60 +1179,6 @@ def llama_composition(ctx: DeviceContext, case_name: String) raises -> Int:
 # ===========================================================================
 
 
-def sabotage_armed() raises -> Bool:
-    """Whether the batch-invariance arm is on, ASKED OF BOTH IMPL FILES.
-
-    `modeling_mamba.mojo` and `modeling_llama.mojo` each declare their own
-    `is_defined["MOJOLEARN_BATCHINV_SABOTAGE_NORM_CHUNK_FROM_M"]()`, so the
-    `-D` name is spelled twice and a typo in either would arm exactly half
-    the run -- the mamba half would go red and the llama half would print a
-    clean PASS, which is worse than either failing.
-    `[[verify-reach-not-output]]` applied to the sabotage's own switch."""
-    var m = mamba_batchinv_sabotage_armed()
-    var t = llama_batchinv_sabotage_armed()
-    if m != t:
-        raise Error(
-            String("batch_invariance: the batch-invariance sabotage is")
-            + " armed in the mamba block ("
-            + String(m)
-            + ") and the llama block ("
-            + String(t)
-            + ") DIFFERENTLY. One of the two `-D` string literals is"
-            + " misspelled, so half this run would be a clean build"
-            + " reported beside a sabotaged one."
-        )
-    return m
-
-
-def print_sabotage_prediction(l_mamba: Int) raises:
-    """What the armed arm is predicted to do at the shapes about to run,
-    computed from `batchinv_norm_chunk` itself so the prediction cannot drift
-    from the code that implements it."""
-    print("")
-    print(
-        "SABOTAGE MOJOLEARN_BATCHINV_SABOTAGE_NORM_CHUNK_FROM_M IS ARMED."
-    )
-    print(
-        "  RMSNorm's per-row sum of squares folds in chunks of width"
-        " max(1, d_model // (1 + m//64)) instead of one ascending chain."
-        " That is gemm contract 6.1's forbidden L = f(k, m), one layer up."
-    )
-    var batches: List[Int] = [B_REF, B_ODD, B_BIG]
-    var line = String("  mamba d_model=") + String(MAMBA_D_MODEL) + " L="
-    line += String(l_mamba) + ":"
-    for j in range(len(batches)):
-        var m = batches[j] * l_mamba
-        line += "  B=" + String(batches[j]) + " m=" + String(m)
-        line += " chunk=" + String(batchinv_norm_chunk(MAMBA_D_MODEL, m))
-    print(line)
-    print(
-        "  A chunk equal to d_model IS the clean chain, so B=1 is predicted"
-        " to be bit-unmoved and the larger batches to move. That asymmetry"
-        " is the point: the arm is BATCH-DERIVED, not a fold change, and"
-        " every gate this tree has today runs at m < 64 and cannot see it."
-    )
-
-
 # ===========================================================================
 # THE DRIVER
 # ===========================================================================
@@ -1259,8 +1186,6 @@ def print_sabotage_prediction(l_mamba: Int) raises:
 
 def check_block_batch_invariance() raises:
     """The whole gate. Called by `checks/batch_invariance_main.mojo`."""
-    var armed = sabotage_armed()
-
     print(
         "=== BLOCK-LEVEL BATCH INVARIANCE, lifting"
         " IDENTICAL_FP32_CONTRACT.md section 6.1"
@@ -1268,12 +1193,6 @@ def check_block_batch_invariance() raises:
     print(
         "mode "
         + numeric_mode_name()
-        + "   mamba arm: "
-        + mamba_block_sabotage_name()
-        + "   llama arm: "
-        + llama_block_sabotage_name()
-        + "   batchinv arm: "
-        + armed_word(armed)
     )
     if PIN_CROSS_VENDOR:
         print(
@@ -1293,9 +1212,6 @@ def check_block_batch_invariance() raises:
             + " question."
         )
 
-    if armed:
-        print_sabotage_prediction(MAMBA_L)
-
     check_batch_axis_reaches_the_execution_plan()
 
     var ctx = DeviceContext()
@@ -1305,33 +1221,6 @@ def check_block_batch_invariance() raises:
     moved += llama_composition(ctx, String(LLAMA_CASE_LONG))
 
     print("")
-    if armed:
-        if moved == 0:
-            raise Error(
-                "batch_invariance: SABOTAGE"
-                " BATCHINV_NORM_CHUNK_FROM_M IS ARMED AND MOVED NO BIT."
-                " Either its branch was never reached at these shapes or it"
-                " is inert there ([[reached-but-inert]]). It falsifies"
-                " NOTHING and must not be reported as a passing arm. Check"
-                " that m = B*L really exceeds 64 at B=17 and B=64 and that"
-                " the RMSNorm kernels are the ones being launched."
-            )
-        print(
-            "SABOTAGE BATCHINV_NORM_CHUNK_FROM_M BIT: "
-            + String(moved)
-            + " of "
-            + String(N_COMPARISONS)
-            + " comparisons moved. The clause is FALSIFIABLE: a"
-            " reduction whose split is derived from the batch dimension"
-            " breaks it, and the B<=3 clauses in mamba_check and"
-            " transformer_check do not see this arm at all."
-        )
-        print(
-            "The invariance claim itself is NOT made by a sabotaged build."
-            " Re-run without the -D for the clean arm."
-        )
-        return
-
     if moved == 0:
         print(
             String("PASS: ")

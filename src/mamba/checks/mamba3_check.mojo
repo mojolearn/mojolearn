@@ -55,25 +55,16 @@ are spelled:
     tools/with_identical_mode.sh pixi run mojo run -I . \\
         mamba/checks/mamba3_check.mojo corpus
 
-    # gate (f): ONE sabotage arm per build, verdict INVERTED; each arm
-    # names its witnessing fixture and the check ASSERTS the witnessing
-    # property before crediting the arm:
-    pixi run mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 \\
-        -D MOJOLEARN_MAMBA3_SABOTAGE_SEGSUM_DESCENDING=1 -I . \\
-        mamba/checks/mamba3_check.mojo
-    #   ... likewise CHUNK_SIZE_32, TRAP_LEFT_ONLY, ANGLE_MOD_PER_CHUNK,
-    #   ANGLE_MOD_AT_END, ROTATE_HALF_SPLIT, DIAG_INCLUDE_SUBTRACT,
-    #   STATE_TERM_SCALE_FIRST, A_FLOOR_UNCLAMPED, RESUME_KERNEL_ASSOC;
-    #   FOLD_SERIAL_ZERO_SEED refuses VACUOUS by name (DEVIATION 834);
-    #   and the decode arm:
-    pixi run mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 \\
-        -D MOJOLEARN_MAMBA3_SABOTAGE_STEP_UPSTREAM_RECURRENCE=1 -I . \\
-        mamba/checks/mamba3_check.mojo decode
+    # gate (f), part of the default run: the witness fixtures of the fault
+    # arms. The arms are patches (mamba/checks/sabotage/mamba3_*.patch,
+    # listed with this file in tools/identity_lanes/neural.checks);
+    # tools/ops/native_fault_runner.py applies one, builds this file and
+    # requires a nonzero exit.
 
 WITNESSING, BY CONSTRUCTION AND ASSERTED (contract 8f's table):
 SEGSUM_DESCENDING: nonuniform ADT counted on the oracle's clean card;
-CHUNK_SIZE_32: L = 65 > 32 asserted, chunk-shaped stages change SHAPE so
-the armed compare covers non-chunk stages and says so; TRAP_LEFT_ONLY:
+CHUNK_SIZE_32: L = 65 > 32 asserted (chunk-shaped stages change SHAPE, so
+the compare fails on the lengths); TRAP_LEFT_ONLY:
 cells where scale != gamma (recomputed through the same seam functions)
 counted -- a uniform-trap fixture binds zero and refuses VACUOUS;
 ANGLE_MOD_PER_CHUNK / ANGLE_MOD_AT_END: 2pi-seam mod engagements at
@@ -86,7 +77,7 @@ the clean A.out, plus at least one unclamped cell (the planted
 m3_adv_a_floor case); STATE_TERM_SCALE_FIRST: >= 2 working chunks AND
 nonzero state entering chunk 1+ counted; RESUME_KERNEL_ASSOC: nonzero
 Input_States pieces counted; STEP_UPSTREAM_RECURRENCE: an L >= 2 decode.
-An armed run whose fixture fails its witnessing assertion raises
+A fixture that fails its witnessing assertion raises
 VACUOUS, never passes.
 
 GATE (d)'s COMPARABILITY (DEVIATION 832(iii), the oracle's docstring is
@@ -151,13 +142,11 @@ from mamba.checks.mamba3_oracle import (
     mamba3_block_oracle,
 )
 from mamba.impl.modules.mamba3 import (
-    BLOCK3_ANY_SABOTAGE,
     Mamba3DeviceStages,
     Mamba3DeviceState,
     Mamba3DeviceWeights,
     allocate_inference_cache,
     mamba3_block_forward,
-    mamba3_sabotage_name,
 )
 from mamba.impl.ops.mamba3_siso import m3_n_chunks, m3_q_eff
 from mamba.impl.modeling.modeling_mamba import (
@@ -1408,8 +1397,9 @@ def gate_corpus(case_k: Int) raises:
 
 
 # ===========================================================================
-# GATE (f): the armed run. One arm per build; verdict INVERTED; the
-# fixture's witnessing property asserted before the arm is credited.
+# GATE (f): the witness fixtures of the fault arms, which are patches
+# (mamba/checks/sabotage/mamba3_*.patch, tools/identity_lanes/neural.checks);
+# each fixture's witnessing property is asserted.
 # ===========================================================================
 
 
@@ -1492,252 +1482,129 @@ def count_angle_crossings(case_k: Int) raises -> Int:
     return crossings
 
 
-def sabotage_main(ctx: DeviceContext) raises:
-    var arm = mamba3_sabotage_name()
-    print(
-        "SABOTAGE ARM ARMED:",
-        arm,
-        "-- the verdict is INVERTED: a clean compare is the FAILURE"
-        " ([[reached-but-inert]]).",
-    )
-    var decode_arm = False
-    for a in argv():
-        if a == "decode":
-            decode_arm = True
-
-    if arm == "FOLD_SERIAL_ZERO_SEED":
+def gate_f(ctx: DeviceContext) raises:
+    """GATE (f): the witness fixtures, each one the shape at which one of
+    contract 8f's fault arms shows. Clean, the device equals the oracle bit
+    for bit on every one; with an arm's patch applied this driver FAILS."""
+    # case 1 (m3_base_b2_l4_d32): the any-shape arms. A reversed fold needs
+    # two different ADT cells, the Euler respelling a live beta' leg (scale
+    # != gamma, gamma recomputed through the SAME seam functions), the
+    # pairing and the diagonal a nonzero angle.
+    var st = oracle_card_of(1)
+    if count_nonuniform(st.adt_out) == 0:
         raise Error(
-            "SABOTAGE VACUOUS BY CONSTRUCTION (DEVIATION 834):"
-            " FOLD_SERIAL_ZERO_SEED has no witnessable in-core site at"
-            " Q = 64 -- every mamba3 core contraction is ONE gemm-v1"
-            " serial leaf (k <= 128), so the serial-chain respelling is"
-            " bit-identical to the profile everywhere it could engage."
-            " The fold clause's real falsifiers are the gemm lane's own"
-            " certified arms at k > 128. This armed build refuses rather"
-            " than passing or skipping."
+            "GATE F VACUOUS: every ADT cell is identical; a"
+            " reversed fold over a uniform ADT is bitwise inert"
         )
-
-    if arm == "STEP_UPSTREAM_RECURRENCE":
-        if not decode_arm:
-            raise Error(
-                "STEP_UPSTREAM_RECURRENCE gates gate (d): run this build"
-                " with the `decode` argument"
-            )
-        var fails = gate_d(ctx, 1, 0, 4)
-        if fails == 0:
-            raise Error(
-                "SABOTAGE ARM REPORTED ZERO MISMATCHES on gate (d): the"
-                " upstream step recurrence agreed with the chunked"
-                " prefill bitwise, which DEVIATION 831 says is impossible"
-                " -- the gate is blind or the arm is not reached."
-            )
-        print(
-            "SABOTAGE ARM FAILS AS REQUIRED:",
-            fails,
-            "cells moved on gate (d). DEVIATION 831's clause is load"
-            " bearing.",
+    var moved = 0
+    for i in range(len(st.trap_scale)):
+        var g = ftz(
+            identical_mul(ftz(st.dt_out[i]), ftz(st.trap_sigma[i]))
         )
-        return
-
-    # every other arm gates clause (a) on its witnessing fixture.
-    var case_k = 1  # m3_base_b2_l4_d32: hashed values, any-shape arms
-    var expect_first = String("")
-    var token_only = False
-    if arm == "SEGSUM_DESCENDING":
-        expect_first = String("dacs.out")
-        var st = oracle_card_of(case_k)
-        var nonuni = count_nonuniform(st.adt_out)
-        if nonuni == 0:
-            raise Error(
-                "SABOTAGE VACUOUS: every ADT cell is identical; a"
-                " reversed fold over a uniform ADT is bitwise inert"
-            )
-        print("  witness: nonuniform ADT cells =", nonuni)
-    elif arm == "CHUNK_SIZE_32":
-        case_k = 5  # m3_base_b1_l65_d64
-        expect_first = String("yintra.out")
-        token_only = True
-        var cc = m3_corpus_case(case_k)
-        if cc.l <= 32:
-            raise Error("SABOTAGE VACUOUS: CHUNK_SIZE_32 needs L > 32")
-        print(
-            "  witness: L =",
-            cc.l,
-            "> 32; chunk-shaped stage buffers change SHAPE under this"
-            " arm, so the compare covers the non-chunk stages (stated,"
-            " not silent)",
+        if bitcast[DType.uint32](g) != bitcast[DType.uint32](
+            st.trap_scale[i]
+        ):
+            moved += 1
+    if moved == 0:
+        raise Error(
+            "GATE F VACUOUS: scale == gamma on every recorded cell"
+            " (no beta' leg is live)"
         )
-    elif arm == "TRAP_LEFT_ONLY":
-        expect_first = String("kscale.out")
-        # Witness: cells where scale != gamma, gamma recomputed through
-        # the SAME seam functions from the clean dt.out / trap.sigma.
-        var st = oracle_card_of(case_k)
-        var moved = 0
-        for i in range(len(st.trap_scale)):
-            var g = ftz(
-                identical_mul(ftz(st.dt_out[i]), ftz(st.trap_sigma[i]))
-            )
-            if bitcast[DType.uint32](g) != bitcast[DType.uint32](
-                st.trap_scale[i]
-            ):
-                moved += 1
-        if moved == 0:
-            raise Error(
-                "SABOTAGE VACUOUS: scale == gamma on every recorded cell"
-                " (no beta' leg is live); the Euler respelling is inert"
-                " on this fixture"
-            )
-        print("  witness: cells with a live beta' leg =", moved)
-    elif arm == "ANGLE_MOD_PER_CHUNK" or arm == "ANGLE_MOD_AT_END":
-        case_k = 13  # m3_adv_angle_crossing_b1_l48_d32
-        expect_first = String("angle.theta")
-        var crossings = count_angle_crossings(case_k)
-        if crossings == 0:
-            raise Error(
-                "SABOTAGE VACUOUS: the angle recurrence never crossed the"
-                " 2pi seam at a non-final, non-boundary token; a fixture"
-                " that never crosses cannot witness the mod placement"
-                " (contract 8f names this exact vacuity)"
-            )
-        print("  witness: in-chunk 2pi-seam mod engagements =", crossings)
-    elif arm == "ROTATE_HALF_SPLIT":
-        expect_first = String("rot.q")
-        var st = oracle_card_of(case_k)
-        var nz = count_nonzero(st.angle_theta)
-        if nz == 0:
-            raise Error(
-                "SABOTAGE VACUOUS: every angle is zero; both pairings"
-                " rotate by identity and agree bitwise"
-            )
-        print("  witness: nonzero angle.theta cells =", nz)
-    elif arm == "DIAG_INCLUDE_SUBTRACT":
-        expect_first = String("skip.out")
-        var st = oracle_card_of(case_k)
-        var nz = count_nonzero(st.angle_theta)
-        if nz == 0:
-            raise Error(
-                "SABOTAGE VACUOUS: every angle is zero; with no rotation"
-                " rounding the two diagonal spellings can coincide -- the"
-                " arm needs a nonzero-angle fixture (contract 8f)"
-            )
-        print("  witness: nonzero angle.theta cells =", nz)
-    elif arm == "STATE_TERM_SCALE_FIRST":
-        case_k = 9  # m3_state_b1_l129_d32, three working chunks
-        expect_first = String("ystate.out")
-        var cc = m3_corpus_case(case_k)
-        var nc = m3_n_chunks(cc.l)
-        if nc < 2:
-            raise Error(
-                "SABOTAGE VACUOUS: STATE_TERM_SCALE_FIRST needs L > Q"
-                " (a chunk with nonzero incoming state)"
-            )
-        var st = oracle_card_of(case_k)
-        var nh = m3_case_weights(case_k).dims.nheads
-        comptime pn = M3_HEADDIM * M3_D_STATE
-        var nz = 0
-        for c2 in range(1, nc):
-            for j in range(nh * pn):
-                var u = bitcast[DType.uint32](
-                    st.pass_states[c2 * nh * pn + j]
-                ) & UInt32(0x7FFFFFFF)
-                if u != UInt32(0):
-                    nz += 1
-        if nz == 0:
-            raise Error(
-                "SABOTAGE VACUOUS: the state entering every chunk past"
-                " the first is exactly zero; scale-first vs"
-                " contract-then-scale is bitwise inert on zeros"
-            )
-        print("  witness: nonzero incoming-state cells (chunks 1+):", nz)
-    elif arm == "RESUME_KERNEL_ASSOC":
-        case_k = 16  # m3_init_states_b1_l65_d32
-        expect_first = String("pass.states")
-        var cc = m3_corpus_case(case_k)
-        if not cc.has_init_states:
-            raise Error(
-                "SABOTAGE VACUOUS: the continuation case carries no"
-                " Input_States"
-            )
-        var nzh = count_nonzero(m3_case_init_h(case_k))
-        var nzk = count_nonzero(m3_case_init_k(case_k))
-        var nzv = count_nonzero(m3_case_init_v(case_k))
-        if nzh == 0 or nzk == 0 or nzv == 0:
-            raise Error(
-                "SABOTAGE VACUOUS: a zero Input_States piece makes both"
-                " S22 associations produce identical bits"
-            )
-        print(
-            "  witness: nonzero init h/k/v cells =", nzh, nzk, nzv
+    if count_nonzero(st.angle_theta) == 0:
+        raise Error(
+            "GATE F VACUOUS: every angle is zero; both pairings"
+            " rotate by identity and agree bitwise"
         )
-    elif arm == "A_FLOOR_UNCLAMPED":
-        case_k = 12  # m3_adv_a_floor_b2_l8_d32, planted dd_A rows
-        expect_first = String("A.out")
-        var st = oracle_card_of(case_k)
-        var bound = 0
-        var unbound = 0
-        var floor_bits = bitcast[DType.uint32](-M3_A_FLOOR)
-        for i in range(len(st.a_out)):
-            if bitcast[DType.uint32](st.a_out[i]) == floor_bits:
-                bound += 1
-            else:
-                unbound += 1
-        if bound == 0:
-            raise Error(
-                "SABOTAGE VACUOUS: the A_floor clamp bound ZERO cells on"
-                " the clean card -- the planted dd_A rows are not doing"
-                " their job (the clamp binds only below dd_A < -9999,"
-                " contract section 3) and dropping the clamp is inert"
-            )
-        if unbound == 0:
-            raise Error(
-                "SABOTAGE VACUOUS: EVERY cell clamped -- the fixture"
-                " cannot show the clamp's pass-through side"
-            )
-        print(
-            "  witness: clamp binds on", bound, "cells, passes", unbound,
-            "(planted, by construction)",
+    # case 5 (m3_base_b1_l65_d64): more than one chunk of 32.
+    if m3_corpus_case(5).l <= 32:
+        raise Error("GATE F VACUOUS: CHUNK_SIZE_32 needs L > 32")
+    # case 13 (m3_adv_angle_crossing_b1_l48_d32): the mod placement.
+    if count_angle_crossings(13) == 0:
+        raise Error(
+            "GATE F VACUOUS: the angle recurrence never crossed the"
+            " 2pi seam at a non-final, non-boundary token; a fixture"
+            " that never crosses cannot witness the mod placement"
+            " (contract 8f names this exact vacuity)"
         )
-    else:
-        raise Error(String("mamba3_check: unknown armed name ") + arm)
-
-    var cc2 = m3_corpus_case(case_k)
-    var diffs: List[StageDiff]
-    if token_only:
+    # case 9 (m3_state_b1_l129_d32): three working chunks with a nonzero
+    # incoming state.
+    var nc = m3_n_chunks(m3_corpus_case(9).l)
+    if nc < 2:
+        raise Error(
+            "GATE F VACUOUS: STATE_TERM_SCALE_FIRST needs L > Q"
+            " (a chunk with nonzero incoming state)"
+        )
+    var st9 = oracle_card_of(9)
+    var nh9 = m3_case_weights(9).dims.nheads
+    comptime pn = M3_HEADDIM * M3_D_STATE
+    var nz = 0
+    for c2 in range(1, nc):
+        for j in range(nh9 * pn):
+            var u = bitcast[DType.uint32](
+                st9.pass_states[c2 * nh9 * pn + j]
+            ) & UInt32(0x7FFFFFFF)
+            if u != UInt32(0):
+                nz += 1
+    if nz == 0:
+        raise Error(
+            "GATE F VACUOUS: the state entering every chunk past"
+            " the first is exactly zero; scale-first vs"
+            " contract-then-scale is bitwise inert on zeros"
+        )
+    # case 16 (m3_init_states_b1_l65_d32): the continuation.
+    if not m3_corpus_case(16).has_init_states:
+        raise Error(
+            "GATE F VACUOUS: the continuation case carries no"
+            " Input_States"
+        )
+    if (
+        count_nonzero(m3_case_init_h(16)) == 0
+        or count_nonzero(m3_case_init_k(16)) == 0
+        or count_nonzero(m3_case_init_v(16)) == 0
+    ):
+        raise Error(
+            "GATE F VACUOUS: a zero Input_States piece makes both"
+            " S22 associations produce identical bits"
+        )
+    # case 12 (m3_adv_a_floor_b2_l8_d32): planted dd_A rows below -9999.
+    var st12 = oracle_card_of(12)
+    var bound = 0
+    var unbound = 0
+    var floor_bits = bitcast[DType.uint32](-M3_A_FLOOR)
+    for i in range(len(st12.a_out)):
+        if bitcast[DType.uint32](st12.a_out[i]) == floor_bits:
+            bound += 1
+        else:
+            unbound += 1
+    if bound == 0 or unbound == 0:
+        raise Error(
+            "GATE F VACUOUS: the A_floor clamp must bind on some cells of"
+            " the clean card and pass others (it binds only below dd_A <"
+            " -9999, contract section 3)"
+        )
+    var cases: List[Int] = [1, 5, 9, 12, 13, 16]
+    for i in range(len(cases)):
+        var cc = m3_corpus_case(cases[i])
         var trace = IdentityTrace.disabled()
-        var pair = run_pair(ctx, case_k, cc2.b, cc2.l, trace, String("m3sab"))
-        diffs = List[StageDiff]()
-        for i in range(N_STAGES):
-            if stage_kind(i) == KIND_CHUNK:
-                continue
-            diffs.append(
-                compare_stage(stage_name(i), pair[0][i], pair[1][i], False)
+        var pair = run_pair(ctx, cases[i], cc.b, cc.l, trace, String("m3wit"))
+        var diffs = compare_dumps(pair[0], pair[1], False)
+        var n = total_moved(diffs)
+        if n != 0:
+            raise Error(
+                String("GATE F FAILED on ") + String(cc.name) + ": " + String(n)
+                + " cells differ between the device and the host oracle"
+                + " (first stage: " + first_moved(diffs) + ")"
             )
-    else:
-        diffs = gate_a(ctx, case_k, cc2.b, cc2.l, False)
-    var n = total_moved(diffs)
-    if n == 0:
+        print("  gate (f):", cc.name, "bit-identical to the oracle")
+    # The decode chain (DEVIATION 831): the upstream step recurrence cannot
+    # agree with the chunked prefill.
+    var fails = gate_d(ctx, 1, 0, 4)
+    if fails != 0:
         raise Error(
-            "SABOTAGE ARM REPORTED ZERO MISMATCHES: the gate is blind, or"
-            " the arm is not reached on its witnessing fixture"
-            " ([[reached-but-inert]])."
+            String("GATE F FAILED on the decode chain: ") + String(fails)
+            + " cells differ between the decode chain and the prefill"
         )
-    var fm = first_moved(diffs)
-    if fm != expect_first:
-        raise Error(
-            String("SABOTAGE ARM moved '")
-            + fm
-            + "' first; its own seam writes '"
-            + expect_first
-            + "' and nothing earlier may move"
-        )
-    print(
-        "SABOTAGE ARM FAILS AS REQUIRED:",
-        n,
-        "cells moved, first stage",
-        fm,
-        "(the stage the sabotaged seam writes). The undone clause is load"
-        " bearing.",
-    )
+    print("GATE F PASS: every witness fixture is bit-identical")
 
 
 # ===========================================================================
@@ -1771,11 +1638,6 @@ def main() raises:
         " profile mojolearn.identical.mamba3.siso.fp32.v1; build mode",
         mode_name(),
     )
-
-    comptime if BLOCK3_ANY_SABOTAGE:
-        var ctx_s = DeviceContext()
-        sabotage_main(ctx_s)
-        return
 
     var ctx = DeviceContext()
 
@@ -1898,9 +1760,10 @@ def main() raises:
     )
     gate_b(ctx, case_k, b, l)
     gate_c(ctx, case_k, l)
+    gate_f(ctx)
     print(
-        "One shape, one launch history, one box. Everything else in"
-        " contract section 8 is OWED: the sabotage arms (one build each),"
+        "One launch history, one box. Everything else in"
+        " contract section 8 is OWED:"
         " decode / decode-cross / continuation / refusal / corpus arms,"
         " the other shapes and L set, FAST recording, the portable-trig"
         " device certification (phase M3-0), and every column that is not"

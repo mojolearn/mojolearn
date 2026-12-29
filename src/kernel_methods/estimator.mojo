@@ -97,15 +97,6 @@ from gemm.checks.gemm_identical import (
 from gemm.contract import OP_NN, OP_NT
 from gemm.fast_matrix_units import GEMM_FAST_MAX_MATMUL
 from checks.kernel_matrix import TARGET_COLUMN, COLUMN_NVIDIA
-from kernel_methods.checks.km_sabotage import (
-    KMSAB_BASIS_FROM_LAUNCH,
-    KMSAB_EIGEN_ORDER_ASCENDING,
-    KMSAB_EIGEN_TIE_UNSTABLE,
-    KMSAB_EMBED_OP_NN,
-    KMSAB_NONE,
-    KMSAB_NO_EIGEN_CLIP,
-    KMSAB_NO_SIGN_FLIP,
-)
 from kernel_methods.checks.kernel_matrix import (
     KM_KERNEL_LINEAR,
     KM_KERNEL_PRECOMPUTED,
@@ -183,8 +174,8 @@ comptime STAGE_TIMES_ON = is_defined["MOJOLEARN_STAGE_TIMES"]()
 #: the host column, `km_host_oracle.mojo::KMH_RBF_FUSED`, follows the same
 #: gate): RBFSampler.transform at n_features <= RBF_FUSED_MAX_D computes
 #: the projection as ONE chain per cell over the features ascending
-#: (`identical_mul_add`, rounded each step) and, when no trace and no
-#: sabotage arm needs the projection as its own stage, the offset, cosine
+#: (`identical_mul_add`, rounded each step) and, when no trace
+#: needs the projection as its own stage, the offset, cosine
 #: and scale in the same kernel: one launch and one write of the
 #: n x n_components matrix where the GEMM route made a workspace, the GEMM's
 #: launches, and a second pass for the epilogue. BITS CHANGE at
@@ -652,7 +643,6 @@ def kernel_ridge_fit_host(
     chol_elem_tpb: Int = CHOL_ELEM_TPB,
     solve_tpb: Int = CHOL_SOLVE_TPB,
     ridge_tpb: Int = KRR_RIDGE_TPB,
-    sabotage: Int = KMSAB_NONE,
     sw: List[Float32] = List[Float32](),
 ) raises -> KernelRidgeModel:
     """`KernelRidge.fit(X, y)`: form `K`, ridge it, factor it, solve it.
@@ -735,7 +725,7 @@ def kernel_ridge_fit_host(
         var km_plan = device_plan_current("MOJOLEARN_SVM_DEVICE_COUNT")
         km_kernel_matrix(
             ctx, kp, dk, xa, xa, n_samples, n_samples, n_features,
-            na, nb, kws, elem_tpb, sabotage, True,
+            na, nb, kws, elem_tpb, True,
             plan=km_plan,
         )
     ctx.synchronize()
@@ -758,7 +748,7 @@ def kernel_ridge_fit_host(
     ctx.synchronize()
     var info = kernel_ridge_solve(
         ctx, dk, dy, cws, n_samples, n_targets, alpha, trace,
-        panel_tpb, chol_elem_tpb, solve_tpb, ridge_tpb, sabotage,
+        panel_tpb, chol_elem_tpb, solve_tpb, ridge_tpb,
     )
     ctx.synchronize()
 
@@ -808,7 +798,6 @@ def kernel_ridge_predict_host(
     n_query: Int,
     mut trace: IdentityTrace,
     elem_tpb: Int = KM_EPILOGUE_TPB,
-    sabotage: Int = KMSAB_NONE,
 ) raises -> List[Float32]:
     """`KernelRidge.predict(X)` (`kernel_ridge.py:337-349`):
 
@@ -853,7 +842,7 @@ def kernel_ridge_predict_host(
         # svm kernel rows shard over it (svm/multi_gpu.mojo::kernel_matrix_dispatch).
         var km_plan = device_plan_current("MOJOLEARN_SVM_DEVICE_COUNT")
         km_kernel_matrix(
-            ctx, kp, dk, dq, dfit, n_query, n, d, na, nb, kws, elem_tpb, sabotage,
+            ctx, kp, dk, dq, dfit, n_query, n, d, na, nb, kws, elem_tpb,
             plan=km_plan,
         )
     ctx.synchronize()
@@ -896,7 +885,7 @@ def kernel_ridge_fit_ptr_into[out_origin: MutOrigin, //](
     """KRR_IDN_PTR_IN: `kernel_ridge_fit_host` with X and y read from the
     caller's addresses on the device and `dual_coef_` copied into
     `dual_out` (n_samples x n_targets). The same launches in the same order
-    as the list route at its default scheduling and no sabotage; the
+    as the list route at its default scheduling; the
     weighted arm scales on the device (`krr_scale_rows_kernel`, the host
     loop's line). Returns (info, X's finite word, X's range word): info 0
     (a failed factorization raises DEVIATION 1662's refusal); a flagged X
@@ -989,7 +978,7 @@ def kernel_ridge_fit_ptr_into[out_origin: MutOrigin, //](
         var km_plan = device_plan_current("MOJOLEARN_SVM_DEVICE_COUNT")
         km_kernel_matrix(
             ctx, kp, dk, qx.x, qx.x, n_samples, n_samples, n_features,
-            na, nb, kws, KM_EPILOGUE_TPB, KMSAB_NONE, True,
+            na, nb, kws, KM_EPILOGUE_TPB, True,
             plan=km_plan,
         )
     trace.record_device(ctx, "krr.kernel", dk, n_samples * n_samples)
@@ -1011,7 +1000,7 @@ def kernel_ridge_fit_ptr_into[out_origin: MutOrigin, //](
     # after the drain that the B arm's read-free factor needed on every fit)
     var info0 = kernel_ridge_solve(
         ctx, dk, dy, cws, n_samples, n_targets, alpha, trace,
-        CHOL_PANEL_TPB, CHOL_ELEM_TPB, CHOL_SOLVE_TPB, KRR_RIDGE_TPB, KMSAB_NONE,
+        CHOL_PANEL_TPB, CHOL_ELEM_TPB, CHOL_SOLVE_TPB, KRR_RIDGE_TPB,
     )
     if info0 != 0:
         ctx.synchronize()
@@ -1121,7 +1110,7 @@ def kernel_ridge_predict_dev[out_origin: MutOrigin, //](
         # svm kernel rows shard over it (svm/multi_gpu.mojo::kernel_matrix_dispatch).
         var km_plan = device_plan_current("MOJOLEARN_SVM_DEVICE_COUNT")
         km_kernel_matrix(
-            ctx, kp, dk, dq, dfit, n_query, n, d, na, nb, kws, KM_EPILOGUE_TPB, KMSAB_NONE,
+            ctx, kp, dk, dq, dfit, n_query, n, d, na, nb, kws, KM_EPILOGUE_TPB,
             plan=km_plan,
         )
     trace.record_device(ctx, "krr.cross_kernel", dk, n_query * n)
@@ -1426,7 +1415,6 @@ def _nystroem_rr_eigh_idn(
     mut dk: DeviceBuffer[DType.float32],
     mut dvec: DeviceBuffer[DType.float32],
     q: Int,
-    sabotage: Int,
     mut eig_diag: List[Float32],
     mut vecs: List[Float32],
     want_host: Bool = True,
@@ -1522,13 +1510,12 @@ def _nystroem_rr_eigh_idn(
             + ". An unconverged eigendecomposition returned as if it were"
             " one is a wrong answer with no error"
         )
-    if sabotage != KMSAB_NO_SIGN_FLIP:
-        ctx.enqueue_function[sign_flip_kernel](
-            dvec.unsafe_ptr(),
-            Int32(n),
-            grid_dim=(n, 1, 1),
-            block_dim=(SIGNFLIP_TPB, 1, 1),
-        )
+    ctx.enqueue_function[sign_flip_kernel](
+        dvec.unsafe_ptr(),
+        Int32(n),
+        grid_dim=(n, 1, 1),
+        block_dim=(SIGNFLIP_TPB, 1, 1),
+    )
     enqueue_es_unscale(ctx, F32Ptr(unsafe_from_address=Int(doff.unsafe_ptr())).unsafe_offset(2 * n), dfac, 1, n)
     enqueue_es_unscale_diag(ctx, F32Ptr(unsafe_from_address=Int(dk.unsafe_ptr())), dfac, n)
     # the last test's kernel left the diagonal of the converged A in
@@ -1567,7 +1554,6 @@ def _nystroem_device_eigh(
     mut dvec: DeviceBuffer[DType.float32],
     mut dinfo: DeviceBuffer[DType.float32],
     q: Int,
-    sabotage: Int,
     mut trace: IdentityTrace,
     mut eig_diag: List[Float32],
     mut vecs: List[Float32],
@@ -1578,13 +1564,12 @@ def _nystroem_device_eigh(
     flipped eigenvectors. Appends eigenvalue c to `eig_diag` and the q x q
     eigenvectors (vector c in COLUMN c) to `vecs`; returns the sweeps."""
     comptime if NYS_RR_EIGH:
-        if sabotage == KMSAB_NONE:
-            var got = _nystroem_rr_eigh(ctx, dk, dvec, q, eig_diag, vecs)
-            if got >= 0:
-                trace.record_device(ctx, "nys.eigenvectors_flipped", dvec, q * q)
-                return got
+        var got = _nystroem_rr_eigh(ctx, dk, dvec, q, eig_diag, vecs)
+        if got >= 0:
+            trace.record_device(ctx, "nys.eigenvectors_flipped", dvec, q * q)
+            return got
     comptime if NYS_IDN_RR_EIGH:
-        var ran = _nystroem_rr_eigh_idn(ctx, dk, dvec, q, sabotage, eig_diag, vecs, want_host)
+        var ran = _nystroem_rr_eigh_idn(ctx, dk, dvec, q, eig_diag, vecs, want_host)
         trace.record_device(ctx, "nys.eigenvectors_flipped", dvec, q * q)
         return ran
     # the power-of-two range scale (x_decomp/eigh_scale.mojo), as above
@@ -1601,13 +1586,12 @@ def _nystroem_device_eigh(
         block_dim=(JACOBI_ROT_TPB, 1, 1),
     )
     enqueue_es_unscale_diag(ctx, dk_p, dfac, q)
-    if sabotage != KMSAB_NO_SIGN_FLIP:
-        ctx.enqueue_function[sign_flip_kernel](
-            dvec.unsafe_ptr(),
-            Int32(q),
-            grid_dim=(q, 1, 1),
-            block_dim=(SIGNFLIP_TPB, 1, 1),
-        )
+    ctx.enqueue_function[sign_flip_kernel](
+        dvec.unsafe_ptr(),
+        Int32(q),
+        grid_dim=(q, 1, 1),
+        block_dim=(SIGNFLIP_TPB, 1, 1),
+    )
     ctx.synchronize()
     _ = dfac^
     trace.record_device(ctx, "nys.eigenvectors_flipped", dvec, q * q)
@@ -1656,8 +1640,7 @@ def _nystroem_device_eigh(
 #: the column-signed eigenvectors, all from the resident `dk` / `dvec`. The
 #: eigenvectors are read back once, ordered, for the model. The same compare,
 #: clip, square root and negation per value: no bit moves, and the host
-#: column (`km_host_oracle.mojo`) is unchanged. A sabotage arm keeps the
-#: host epilogue (its arms live there).
+#: column (`km_host_oracle.mojo`) is unchanged.
 # TOMBSTONE: MOJOLEARN_IDN_NYS_DEV_ORDER_OFF (old path, no A/B recorded) deleted 2026-11-15 by lane/expdel2-19-kernel; code recoverable at a1459da190.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_NYS_DEV_ORDER_OFF.patch; record in docs/TOMBSTONES.md.
 comptime NYS_IDN_DEV_ORDER = _CTX_MODE == _CTX_IDENTICAL
@@ -1738,7 +1721,6 @@ def nystroem_fit_host(
     mut trace: IdentityTrace,
     elem_tpb: Int = KM_EPILOGUE_TPB,
     scale_tpb: Int = KM_TPB,
-    sabotage: Int = KMSAB_NONE,
 ) raises -> NystroemModel:
     """`Nystroem.fit(X)` (`kernel_approximation.py:1032-1074`), step for step.
 
@@ -1770,15 +1752,6 @@ def nystroem_fit_host(
 
     var q = n_components
     var basis = km_basis_indices(seed, n_samples, q)
-    if sabotage == KMSAB_BASIS_FROM_LAUNCH:
-        # ARM: a LAUNCH-STRIDED slice instead of the position-mapped rank
-        # prefix. Plausible, wrong, and dependent on a scheduling number.
-        basis = List[Int32]()
-        var stride = elem_tpb // 32
-        if stride < 1:
-            stride = 1
-        for c in range(q):
-            basis.append(Int32((c * stride) % n_samples))
     trace.record_list_i32("nys.basis_indices", basis)
 
     var comp = List[Float32]()
@@ -1790,7 +1763,7 @@ def nystroem_fit_host(
     var ctx = _family_ctx()
     var ca = _upload(ctx, comp)
     var model = _nystroem_fit_core(
-        ctx, ca, comp^, basis^, n_features, kp, q, seed, trace, elem_tpb, scale_tpb, sabotage
+        ctx, ca, comp^, basis^, n_features, kp, q, seed, trace, elem_tpb, scale_tpb
     )
     _ = ca^
     # DEVIATION 1946: the context dies LAST, after every value built on it.
@@ -1869,7 +1842,7 @@ def nystroem_fit_transform_ptr[out_origin: MutOrigin, //](
     nys_chi2_fold_check(ctx, dx, xaddr, n_samples * n_features, kp.kernel)  # lane vdf-scope-linear3
     var model = _nystroem_fit_dev(ctx, dx, n_samples, n_features, kp, n_components, seed, trace)
     var t0 = Int(perf_counter_ns())
-    _nystroem_transform_dev(ctx, dx, model, n_samples, output, trace, KM_EPILOGUE_TPB, KMSAB_NONE, t0)
+    _nystroem_transform_dev(ctx, dx, model, n_samples, output, trace, KM_EPILOGUE_TPB, t0)
     _ = dx^
     # DEVIATION 1946: the context dies LAST, after every value built on it.
     _ = ctx^
@@ -1911,7 +1884,7 @@ def _nystroem_fit_dev(
     var comp = _download(ctx, ca, q * n_features)
     _ = dbasis^
     var model = _nystroem_fit_core(
-        ctx, ca, comp^, basis^, n_features, kp, q, seed, trace, KM_EPILOGUE_TPB, KM_TPB, KMSAB_NONE
+        ctx, ca, comp^, basis^, n_features, kp, q, seed, trace, KM_EPILOGUE_TPB, KM_TPB
     )
     _ = ca^
     return model^
@@ -1957,7 +1930,6 @@ def _nystroem_fit_core(
     mut trace: IdentityTrace,
     elem_tpb: Int,
     scale_tpb: Int,
-    sabotage: Int,
 ) raises -> NystroemModel:
     """`nystroem_fit_host` from the uploaded components `ca` (q x n_features)
     on: the basis kernel, its eigendecomposition, the order and the
@@ -1973,7 +1945,7 @@ def _nystroem_fit_core(
     # svm kernel rows shard over it (svm/multi_gpu.mojo::kernel_matrix_dispatch).
     var km_plan = device_plan_current("MOJOLEARN_SVM_DEVICE_COUNT")
     km_kernel_matrix(
-        ctx, kp, dk, ca, ca, q, q, n_features, na, nb, kws, elem_tpb, sabotage, True,
+        ctx, kp, dk, ca, ca, q, q, n_features, na, nb, kws, elem_tpb, True,
         plan=km_plan,
     )
     ctx.synchronize()
@@ -1997,9 +1969,9 @@ def _nystroem_fit_core(
     var eig_diag = List[Float32]()
     var vecs = List[Float32]()
     # NYS_IDN_DEV_ORDER: the order, clip, square root and permutation run on
-    # the device; a sabotage arm keeps the host epilogue.
-    var dev_order = NYS_IDN_DEV_ORDER and sabotage == KMSAB_NONE
-    sweeps = _nystroem_device_eigh(ctx, dk, dvec, dinfo, q, sabotage, trace, eig_diag, vecs, not dev_order)
+    # the device.
+    var dev_order = NYS_IDN_DEV_ORDER
+    sweeps = _nystroem_device_eigh(ctx, dk, dvec, dinfo, q, trace, eig_diag, vecs, not dev_order)
 
     # --- the order and the clip, on the host (DEVIATIONS 1669, 1670, 1688) ---
     # THE SVD'S S, NOT THE EIGENVALUE. See `_singular_value_f32`: sklearn's
@@ -2019,14 +1991,14 @@ def _nystroem_fit_core(
         for c in range(q):
             values_raw.append(eig_diag[c])
             mags.append(_singular_value_f32(eig_diag[c]))
-        var order = _eigen_order_f32(mags, q, sabotage)
+        var order = _eigen_order_f32(mags, q)
         for _ in range(q * q):
             vecs_ord.append(Float32(0.0))
             vt_ord.append(Float32(0.0))
         for c in range(q):
             var src = order[c]
             var s = mags[src]
-            if sabotage != KMSAB_NO_EIGEN_CLIP and s < clip:
+            if s < clip:
                 s = clip
             values.append(s)
             sqrt_s.append(ftz(identical_sqrt(s)))
@@ -2187,9 +2159,7 @@ def _singular_value_f32(lam: Float32) -> Float32:
     )
 
 
-def _eigen_order_f32(
-    values: List[Float32], q: Int, sabotage: Int
-) -> List[Int]:
+def _eigen_order_f32(values: List[Float32], q: Int) -> List[Int]:
     """The PINNED order: singular value `|lambda|` DESCENDING, index
     ASCENDING on a tie (the caller passes `_singular_value_f32` of each
     eigenvalue; on a kernel with no negative eigenvalue that is the
@@ -2227,21 +2197,7 @@ def _eigen_order_f32(
             if best < 0:
                 best = c
                 continue
-            if sabotage == KMSAB_EIGEN_ORDER_ASCENDING:
-                # ARM: same multiset, reversed order, so the `k` axis of the
-                # normalization product is walked the other way.
-                if values[c] < values[best]:
-                    best = c
-                continue
             if values[c] > values[best]:
-                best = c
-            elif sabotage == KMSAB_EIGEN_TIE_UNSTABLE and values[c] == values[
-                best
-            ]:
-                # ARM: the tie break keeps the HIGHER index, so the order
-                # stops being the total order the convention names. INERT on
-                # any fixture without a repeated eigenvalue, which is why the
-                # sweep is required.
                 best = c
         used[best] = True
         order.append(best)
@@ -2254,7 +2210,6 @@ def nystroem_transform_host(
     n_rows: Int,
     mut trace: IdentityTrace,
     elem_tpb: Int = KM_EPILOGUE_TPB,
-    sabotage: Int = KMSAB_NONE,
 ) raises -> List[Float32]:
     """`Nystroem.transform(X)` (`kernel_approximation.py:1094-1110`):
 
@@ -2268,9 +2223,8 @@ def nystroem_transform_host(
     is `sum_k (Q[i][k] / sqrt(s_k)) Q[j][k]` and cell `(j, i)` is
     `sum_k (Q[j][k] / sqrt(s_k)) Q[i][k]`, and `fl(fl(a / w) b)` is not
     `fl(fl(b / w) a)`. So `@ normalization.T` and `@ normalization` are two
-    different float32 answers, theirs is the transposed one, and the
-    `KMSAB_EMBED_OP_NN` arm exists so a reader who "simplifies" it away is
-    caught by a gate rather than by a downstream user.
+    different float32 answers, and theirs is the transposed one
+    (sabotage/w1084_km_embed_untransposed.patch).
     """
     km_validate_matrix(x, n_rows, model.n_features, "nystroem transform X")
     var kp = nystroem_params(model)
@@ -2297,16 +2251,13 @@ def nystroem_transform_host(
     # svm kernel rows shard over it (svm/multi_gpu.mojo::kernel_matrix_dispatch).
     var km_plan = device_plan_current("MOJOLEARN_SVM_DEVICE_COUNT")
     km_kernel_matrix(
-        ctx, kp, dk, dx, dc, n_rows, q, d, na, nb, kws, elem_tpb, sabotage,
+        ctx, kp, dk, dx, dc, n_rows, q, d, na, nb, kws, elem_tpb,
         plan=km_plan,
     )
     ctx.synchronize()
     trace.record_device(ctx, "nys.cross_kernel", dk, n_rows * q)
 
-    var op = OP_NT
-    if sabotage == KMSAB_EMBED_OP_NN:
-        op = OP_NN
-    _nys_gemm_into(ctx, demb, dk, dnorm, gws, n_rows, q, q, op)
+    _nys_gemm_into(ctx, demb, dk, dnorm, gws, n_rows, q, q, OP_NT)
     ctx.synchronize()
     trace.record_device(ctx, "nys.embedding", demb, n_rows * q)
 
@@ -2332,14 +2283,13 @@ def nystroem_transform_host_into[out_origin: MutOrigin, //](
     output: MutPointer[Float32, out_origin],
     mut trace: IdentityTrace,
     elem_tpb: Int = KM_EPILOGUE_TPB,
-    sabotage: Int = KMSAB_NONE,
 ) raises:
     """The public transform written directly to caller-owned host storage."""
     km_validate_matrix(x, n_rows, model.n_features, "nystroem transform X")
     var t0 = Int(perf_counter_ns())
     var ctx = _family_ctx()
     var dx = _upload(ctx, x)
-    _nystroem_transform_dev(ctx, dx, model, n_rows, output, trace, elem_tpb, sabotage, t0)
+    _nystroem_transform_dev(ctx, dx, model, n_rows, output, trace, elem_tpb, t0)
     _ = dx^
     _ = ctx^
 
@@ -2357,7 +2307,7 @@ def nystroem_transform_ptr_into[out_origin: MutOrigin, //](
     var ctx = _family_ctx()
     var dx = _upload_checked(ctx, xaddr, n_rows, model.n_features, "nystroem transform X")
     nys_chi2_fold_check(ctx, dx, xaddr, n_rows * model.n_features, model.kernel)  # lane vdf-scope-linear3
-    _nystroem_transform_dev(ctx, dx, model, n_rows, output, trace, KM_EPILOGUE_TPB, KMSAB_NONE, t0)
+    _nystroem_transform_dev(ctx, dx, model, n_rows, output, trace, KM_EPILOGUE_TPB, t0)
     _ = dx^
     _ = ctx^
 
@@ -2370,7 +2320,6 @@ def _nystroem_transform_dev[out_origin: MutOrigin, //](
     output: MutPointer[Float32, out_origin],
     mut trace: IdentityTrace,
     elem_tpb: Int,
-    sabotage: Int,
     t0: Int,
 ) raises:
     """The transform from X on the device (`dx`, n_rows x n_features)."""
@@ -2397,16 +2346,13 @@ def _nystroem_transform_dev[out_origin: MutOrigin, //](
     # svm kernel rows shard over it (svm/multi_gpu.mojo::kernel_matrix_dispatch).
     var km_plan = device_plan_current("MOJOLEARN_SVM_DEVICE_COUNT")
     km_kernel_matrix(
-        ctx, kp, dk, dx, dc, n_rows, q, d, na, nb, kws, elem_tpb, sabotage,
+        ctx, kp, dk, dx, dc, n_rows, q, d, na, nb, kws, elem_tpb,
         plan=km_plan,
     )
     ctx.synchronize()
     var t2 = Int(perf_counter_ns())
     trace.record_device(ctx, "nys.cross_kernel", dk, n_rows * q)
-    var op = OP_NT
-    if sabotage == KMSAB_EMBED_OP_NN:
-        op = OP_NN
-    _nys_gemm_into(ctx, demb, dk, dnorm, gws, n_rows, q, q, op)
+    _nys_gemm_into(ctx, demb, dk, dnorm, gws, n_rows, q, q, OP_NT)
     ctx.synchronize()
     var t3 = Int(perf_counter_ns())
     trace.record_device(ctx, "nys.embedding", demb, n_rows * q)
@@ -2461,7 +2407,6 @@ def rbf_sampler_fit_host(
     seed: UInt64,
     mut trace: IdentityTrace,
     tpb: Int = KM_RF_TPB,
-    sabotage: Int = KMSAB_NONE,
 ) raises -> RBFSamplerModel:
     """`RBFSampler.fit(X)` (`kernel_approximation.py:351-393`).
 
@@ -2511,7 +2456,7 @@ def rbf_sampler_fit_host(
     var db = ctx.enqueue_create_buffer[DType.float32](n_components)
     ctx.synchronize()
     km_random_weights(
-        ctx, dw, seed, n_features, n_components, sigma, tpb, sabotage
+        ctx, dw, seed, n_features, n_components, sigma, tpb
     )
     km_random_offsets(ctx, db, seed, n_components, tpb)
     ctx.synchronize()
@@ -2537,7 +2482,6 @@ def rbf_sampler_transform_host(
     n_rows: Int,
     mut trace: IdentityTrace,
     tpb: Int = KM_RF_TPB,
-    sabotage: Int = KMSAB_NONE,
 ) raises -> List[Float32]:
     """`RBFSampler.transform(X)` (`kernel_approximation.py:395-417`):
 
@@ -2580,7 +2524,7 @@ def rbf_sampler_transform_host(
     # from the tombstone patch after grid pass 2 (vendor geo-mean 0.903x, worst 0.983x).
     comptime if RBF_IDN_FUSED or C25_PROJECTION_REUSE:
         chain = (C25_PROJECTION_REUSE or d <= RBF_FUSED_MAX_D) and n_rows * dd > 0
-        whole = chain and sabotage == KMSAB_NONE and not trace.enabled
+        whole = chain and not trace.enabled
         if chain:
             _rbf_idn_fused_launch(ctx, dp, dx, dw, db, n_rows, d, dd, model.scale, whole)
     if not chain:
@@ -2590,7 +2534,7 @@ def rbf_sampler_transform_host(
 
     if not whole:
         km_feature_map_epilogue(
-            ctx, dp, db, n_rows, dd, model.scale, tpb, sabotage
+            ctx, dp, db, n_rows, dd, model.scale, tpb
         )
     ctx.synchronize()
     trace.record_device(ctx, "rf.feature_map", dp, n_rows * dd)
@@ -2613,14 +2557,13 @@ def rbf_sampler_transform_host_into[out_origin: MutOrigin, //](
     output: MutPointer[Float32, out_origin],
     mut trace: IdentityTrace,
     tpb: Int = KM_RF_TPB,
-    sabotage: Int = KMSAB_NONE,
 ) raises:
     """The public transform written directly to caller-owned host storage."""
     km_validate_matrix(x, n_rows, model.n_features, "rbf_sampler transform X")
     var t0 = Int(perf_counter_ns())
     var ctx = _family_ctx()
     var dx = _upload(ctx, x)
-    _rbf_transform_dev(ctx, dx, model, n_rows, output, trace, tpb, sabotage, t0)
+    _rbf_transform_dev(ctx, dx, model, n_rows, output, trace, tpb, t0)
     _ = dx^
     _ = ctx^
 
@@ -2637,7 +2580,7 @@ def rbf_sampler_transform_ptr_into[out_origin: MutOrigin, //](
     var t0 = Int(perf_counter_ns())
     var ctx = _family_ctx()
     var dx = _upload_checked(ctx, xaddr, n_rows, model.n_features, "rbf_sampler transform X")
-    _rbf_transform_dev(ctx, dx, model, n_rows, output, trace, KM_RF_TPB, KMSAB_NONE, t0)
+    _rbf_transform_dev(ctx, dx, model, n_rows, output, trace, KM_RF_TPB, t0)
     _ = dx^
     _ = ctx^
 
@@ -2650,7 +2593,6 @@ def _rbf_transform_dev[out_origin: MutOrigin, //](
     output: MutPointer[Float32, out_origin],
     mut trace: IdentityTrace,
     tpb: Int,
-    sabotage: Int,
     t0: Int,
 ) raises:
     """The transform from X on the device (`dx`, n_rows x n_features)."""
@@ -2674,7 +2616,7 @@ def _rbf_transform_dev[out_origin: MutOrigin, //](
     # from the tombstone patch after grid pass 2 (vendor geo-mean 0.903x, worst 0.983x).
     comptime if RBF_IDN_FUSED or C25_PROJECTION_REUSE:
         chain = (C25_PROJECTION_REUSE or d <= RBF_FUSED_MAX_D) and n_rows * dd > 0
-        fused = chain and sabotage == KMSAB_NONE and not trace.enabled
+        fused = chain and not trace.enabled
         if chain:
             _rbf_idn_fused_launch(ctx, dp, dx, dw, db, n_rows, d, dd, model.scale, fused)
     if not fused and not chain:
@@ -2684,7 +2626,7 @@ def _rbf_transform_dev[out_origin: MutOrigin, //](
     trace.record_device(ctx, "rf.projection", dp, n_rows * dd)
     if not fused:
         km_feature_map_epilogue(
-            ctx, dp, db, n_rows, dd, model.scale, tpb, sabotage
+            ctx, dp, db, n_rows, dd, model.scale, tpb
         )
     ctx.synchronize()
     var t3 = Int(perf_counter_ns())

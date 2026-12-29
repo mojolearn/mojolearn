@@ -1,0 +1,12 @@
+diff --git a/autograd/kernels/mamba1.mojo b/autograd/kernels/mamba1.mojo
+--- a/autograd/kernels/mamba1.mojo
++++ b/autograd/kernels/mamba1.mojo
+@@ -1232,7 +1232,7 @@ def mamba_bwd_norm_kernel_cell(gid_: Int,
+
+     # ---- B37 then B40, contract S1's ascending fused chain ------------
+     var c = Float32(0.0)
+-    for j in range(dm):
++    for j in range(dm - 1, -1, -1):  # SABOTAGE MAMBA_SABOTAGE_BWD_S1B_FOLD_DESCENDING: the row's sum from its last feature down
+         var din = ftz(
+             identical_mul(
+                 ftz(dnrm_ptr.unsafe_load(t * dm + j)),

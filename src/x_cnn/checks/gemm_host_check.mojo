@@ -23,7 +23,8 @@ seven, rows split and leaves split, and the default schedule. Fixtures:
 Sabotage arms (tools/identity_lanes/cnn.checks): seam_5719_fold_finish
 (the counter's pending nodes combined oldest first), seam_5719_no_redo (the
 fallback removed), seam_5719_chunk_span (leaf chunks not power-of-two
-aligned). Each must make this check FAIL with its own `FAIL 5719` line."""
+aligned), seam_5719_leaf_descending (every leaf's chain from its last
+product down). Each must make this check FAIL with its own `FAIL 5719` line."""
 from std.memory import bitcast
 from checks.fixture_rng import hashed_signed_f32
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, identical_mul_add

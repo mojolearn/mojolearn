@@ -64,7 +64,7 @@ from parallel.parallel_drive import (
     par_epoch, par_twin_sweep, par_twin_take, par_twin_put, par_twin_give, par_twin_heap, par_cut, par_halves,
     par_rows_call, PAR_TWIN_SERIES,
 )
-from parallel.parallel_shard_common_run import shard_bounds, shard_read_shift
+from parallel.parallel_shard_common_run import shard_bounds
 from parallel.parallel_shard_native_run import (
     shard_positive_admit, forest_count_admit, SHARD_INT32_LIMIT,
 )
@@ -319,8 +319,7 @@ def devices_fit_forest(entry: MemberStatePtr, mut call: MemberCall, devices: Lis
                         unit.classes = labels
                         unit.weights = w
                         unit.flags = FM_FLAG_TREE_START
-                        # the driver negative control of the old pool (`shard_read_shift`): off unless armed
-                        unit.value = Float64(lo - shard_read_shift(r, lo, n_dev))
+                        unit.value = Float64(lo)
                         var mine = MemberFitKept()
                         member_host_fit(twin.plan, twin.record, unit, List[String](), List[SchemaValue](), mine)
                         (MutPointer[DevicesBlocks, MutUntrackedOrigin](unsafe_from_address=parts_at).unsafe_offset(r))[] = (
@@ -491,8 +490,7 @@ def devices_fit_scaler(entry: MemberStatePtr, mut call: MemberCall, devices: Lis
                 for r in range(dev, n_shards, n_dev):  # driver-loop: over this device's column blocks
                     var lo = b[unsafe_offset=2 * r]
                     var hi = b[unsafe_offset=2 * r + 1]
-                    var shift = shard_read_shift(r, lo, n_dev)
-                    var block = par_gather_cols(x_at, n, d, lo - shift, hi - lo, 4)
+                    var block = par_gather_cols(x_at, n, d, lo, hi - lo, 4)
                     var twin = par_twin_unfitted(src)
                     try:
                         var unit = MemberCall(twin.plan.route, twin.state)

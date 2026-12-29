@@ -26,8 +26,8 @@ bits; the host column is untouched) and:
     the clamp flags are copied from the device into the caller's memory;
   - the clamp count is a device kernel (an exact integer count).
 
-No identity trace and no sabotage arm: the card stages and the negative
-controls stay on `gpr_fit_host` / `gpr_predict_host`, which the checks call.
+No identity trace: the card stages stay on `gpr_fit_host` /
+`gpr_predict_host`, which the checks call.
 
 IDENTICAL only, always on: bit 1 of `gp_idn_caps` is set on every IDENTICAL build.
 """
@@ -55,7 +55,6 @@ from cholesky.logdet_fold import logdet_blocks
 from core.device_scan import device_classify_nonfinite, device_first_nonfinite
 from core.device_zero import enqueue_fill
 from core.identity_trace import IdentityTrace
-from gaussian_process.checks.gp_sabotage import GP_SAB_NONE
 from gaussian_process.checks.kernels import (
     GP_ELEM_TPB,
     GPKernelSpec,
@@ -177,7 +176,7 @@ def gpr_fit_ptr_device(
     ctx.synchronize()
     gp_kernel_matrix(
         ctx, dk, dx, dx, dls, dstack, n, n, n_features, kernel, True, trace,
-        "gp.kernel", GP_ELEM_TPB, GP_SAB_NONE,
+        "gp.kernel", GP_ELEM_TPB,
     )
     # alpha IS the profile's jitter (DEVIATION 1751): `gpr_fit_host`'s calls.
     chol_validate_jitter(alpha)
@@ -389,7 +388,7 @@ def gpr_predict_dev(
 
     gp_kernel_matrix(
         ctx, dkcross, dx, dxs, dls, dstack, n_train, n_star, n_features, kernel, False, trace,
-        "gp.kcross", GP_ELEM_TPB, GP_SAB_NONE,
+        "gp.kcross", GP_ELEM_TPB,
     )
     identical_gemm_into(ctx, dmean, dkcross, ddual, dws, n_star, targets, n_train, OP_TN)
     var many = List[DeviceBuffer[DType.float32]]()  # several targets only: their scales, then their deviations
@@ -412,7 +411,7 @@ def gpr_predict_dev(
                                         trace)
         else:
             gp_predictive_variance(
-                ctx, dvar, dstd, dclamp, dkcross, n_train, n_star, kss, trace, GP_ELEM_TPB, GP_SAB_NONE
+                ctx, dvar, dstd, dclamp, dkcross, n_train, n_star, kss, trace, GP_ELEM_TPB
             )
         if targets > 1:
             many.append(ctx.enqueue_create_buffer[DType.float32](n_star * targets))

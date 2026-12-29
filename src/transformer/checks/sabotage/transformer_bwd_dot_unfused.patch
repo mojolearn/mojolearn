@@ -1,0 +1,28 @@
+diff --git a/autograd/kernels/transformer.mojo b/autograd/kernels/transformer.mojo
+--- a/autograd/kernels/transformer.mojo
++++ b/autograd/kernels/transformer.mojo
+@@ -656,13 +656,8 @@ def bwd_norm_dot_kernel(
+     # ---- the c fold ---------------------------------------------------
+     var c = Float32(0.0)
+     for j in range(dm):
+-        c = ftz(
+-            identical_mul_add(
+-                ftz(dh.unsafe_load(t * dm + j)),
+-                ftz(x.unsafe_load(t * dm + j)),
+-                c,
+-            )
+-        )
++        var p = ftz(identical_mul(ftz(dh.unsafe_load(t * dm + j)), ftz(x.unsafe_load(t * dm + j))))  # SABOTAGE B01_DOT_UNFUSED: a rounded product, then the add
++        c = ftz(ftz(c) + ftz(p))  # SABOTAGE B01_DOT_UNFUSED
+     comptime if NN24_NORM_LANES8:
+         c = norm_profile_dot[NN24_LANES](dh, x, t * dm, t * dm, dm)
+     c = ftz(c)
+@@ -2235,7 +2230,7 @@ def _bwd_rms_norm_kernels[which: Int](
+         var use_fused = False
+         # MOJOLEARN_IDN_ALL_OFF's term removed 2026-11-15 (lane/expdel2-24-neural, see the TOMBSTONE above).
+         var units = attn_device_units(ctx)
+-        use_fused = units > 0 and dot_blocks >= 2 * units
++        use_fused = False  # SABOTAGE B01_DOT_UNFUSED: every launch through the kernel above
+         if use_fused:
+             ctx.enqueue_function[bwd_norm_dh_dot_kernel](
+                 dh.unsafe_ptr(), dot_out.unsafe_ptr(), rstd.unsafe_ptr(),

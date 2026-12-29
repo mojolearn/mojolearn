@@ -13,7 +13,6 @@ caller's output words.
 """
 from std.atomic import Atomic, Ordering
 from std.memory import ArcPointer, bitcast, unsafe_memcpy
-from std.sys.compile import is_defined
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.host_parallel import host_parallelize
 from core.hostptr import f32_ptr
@@ -31,10 +30,6 @@ from x_fft.fft_plan import (
 )
 # the store-free stages and filter maker, shared with the neural tape (moved there unchanged by lane audit-build)
 from x_fft.fft_tables import _host_stages, _filter_make
-
-#: The host binding's negative control (-D MOJOLEARN_HOST_SABOTAGE=1): the first output word of every transform
-#: is negated. Wrong on purpose; the identity lanes must read it as moved.
-comptime X_FFT_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
 
 
 def _host_shift(p: FftProgram) raises:
@@ -335,9 +330,6 @@ def fft_host_pass(src: FftPtr, src_real: Bool, dims: List[Int], ps: FftPass, con
 def fft_run_host(p: FftProgram) raises:
     """RUN on the host column: the program's operation, into the caller's output words."""
     _run_host(p)
-    comptime if X_FFT_HOST_SABOTAGE:
-        var out: FftPtr = f32_ptr(p.out_addr).unsafe_origin_cast[MutAnyOrigin]()
-        out.unsafe_store(0, -out.unsafe_load(0))
 
 
 def _run_host(p: FftProgram) raises:

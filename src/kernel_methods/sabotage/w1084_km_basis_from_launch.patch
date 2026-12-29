@@ -1,0 +1,12 @@
+diff --git a/kernel_methods/estimator.mojo b/kernel_methods/estimator.mojo
+--- a/kernel_methods/estimator.mojo
++++ b/kernel_methods/estimator.mojo
+@@ -1752,6 +1752,8 @@
+
+     var q = n_components
+     var basis = km_basis_indices(seed, n_samples, q)
++    for c in range(q):  # SABOTAGE w1084-km-basis-from-launch: a stride of the launch's block size for the drawn rows
++        basis[c] = Int32((c * max(elem_tpb // 32, 1)) % n_samples)  # SABOTAGE w1084-km-basis-from-launch
+     trace.record_list_i32("nys.basis_indices", basis)
+
+     var comp = List[Float32]()

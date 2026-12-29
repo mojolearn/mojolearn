@@ -1,13 +1,12 @@
-diff --git a/autograd/session_ops_extra_sabotage.mojo b/autograd/session_ops_extra_sabotage.mojo
-index 2be48dc955..a08c39a5b1 100644
---- a/autograd/session_ops_extra_sabotage.mojo
-+++ b/autograd/session_ops_extra_sabotage.mojo
-@@ -16,7 +16,7 @@ comptime SOX_SABOTAGE_SEQ_MASK_HOST = is_defined["MOJOLEARN_SESSION_OPS_EXTRA_SA
- comptime SOX_SABOTAGE_TOPK_ZERO = is_defined["MOJOLEARN_SESSION_OPS_EXTRA_SABOTAGE_TOPK_ZERO"]()
- comptime SOX_SABOTAGE_TOPK_ZERO_HOST = is_defined["MOJOLEARN_SESSION_OPS_EXTRA_SABOTAGE_TOPK_ZERO_HOST"]()
- comptime SOX_SABOTAGE_GATHER_GRAD = is_defined["MOJOLEARN_SESSION_OPS_EXTRA_SABOTAGE_GATHER_GRAD"]()
--comptime SOX_SABOTAGE_GATHER_GRAD_HOST = is_defined["MOJOLEARN_SESSION_OPS_EXTRA_SABOTAGE_GATHER_GRAD_HOST"]()
-+comptime SOX_SABOTAGE_GATHER_GRAD_HOST = True  # SABOTAGE
- comptime SOX_SABOTAGE_LSE_SETTLE = is_defined["MOJOLEARN_SESSION_OPS_EXTRA_SABOTAGE_LSE_SETTLE"]()
- comptime SOX_SABOTAGE_LSE_SETTLE_HOST = is_defined["MOJOLEARN_SESSION_OPS_EXTRA_SABOTAGE_LSE_SETTLE_HOST"]()
- comptime SOX_SABOTAGE_SOFT_CE = is_defined["MOJOLEARN_SESSION_OPS_EXTRA_SABOTAGE_SOFT_CE"]()
+diff --git a/autograd/session_ops_extra_rules.mojo b/autograd/session_ops_extra_rules.mojo
+--- a/autograd/session_ops_extra_rules.mojo
++++ b/autograd/session_ops_extra_rules.mojo
+@@ -69,7 +69,7 @@
+             f.p2 = saved.p2
+             f.p3 = gradients[0]
+             f.i0 = 1
+-            f.i1 = -1
++            f.i1 = -1 if E.IS_DEVICE else 0  # SABOTAGE SOX_SABOTAGE_GATHER_GRAD_HOST: flat cell 0 folded as padding (+0.0), host
+             f.i2 = 0
+             ex.launch[OP_EMB_FOLD](f, saved.i1)
+             return

@@ -69,7 +69,7 @@ from tokenizer.impl.vocab_build import MergeCheck, check_loose, has_loose, pair_
 from tokenizer.impl.tokenizer_host_shell_impl import (
     SpelledVocab, SpelledMerges, SPELLED_OK, SPELLED_BAD_ID, SPELLED_NOT_STR, SPELLED_RAISED, SPELLED_NOT_PAIR,
     SPELLED_NOT_LEVEL, spelled_vocab_tokens, spelled_merges_list, vocab_check_pairs, vocab_encode_ids,
-    vocab_decode_ids, vocab_ids_sabotage, vocab_fingerprint_hex, tokenizer_append_bytes,
+    vocab_decode_ids, vocab_fingerprint_hex, tokenizer_append_bytes,
 )
 from tokenizer.pipeline import (
     Pipeline, pipeline_close_added, pipeline_decode, pipeline_encode, pipeline_fingerprint, pipeline_pretokenize,
@@ -1044,7 +1044,7 @@ def hf_tok_encode(t: HfTokenizer, data: List[UInt8], is_text: Bool, add_special:
     pipeline from the host's cores or, in its device form on a GPU library, the device (tokenizer/wordpiece_route.mojo)."""
     var ids: List[Int]
     if t.pipe:
-        ids = vocab_ids_sabotage(_pipe_ids(t, data, is_text, allow))
+        ids = _pipe_ids(t, data, is_text, allow)
     elif t.nfc and not nfc_is_ascii(Span(data)):
         ids = _encode_bytes(t, _nfc_text(t, data, allow, is_text), allow)
     else:
@@ -1091,7 +1091,7 @@ def _encode_bytes(t: HfTokenizer, bytes: List[UInt8], allow: Bool) raises -> Lis
         for i in range(count):  # the finished ids widened (the door's PACK step)
             ids.append(Int(ids32[i]))
         _ = len(bytes)
-        return vocab_ids_sabotage(ids^)
+        return ids^
 
 
 def hf_tok_decode_bytes(t: HfTokenizer, ids: List[Int]) raises -> List[UInt8]:

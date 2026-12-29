@@ -1,13 +1,12 @@
-diff --git a/autograd/session_ops_layer_sabotage.mojo b/autograd/session_ops_layer_sabotage.mojo
-index 6cb6d8d59f..f213bcf00b 100644
---- a/autograd/session_ops_layer_sabotage.mojo
-+++ b/autograd/session_ops_layer_sabotage.mojo
-@@ -31,7 +31,7 @@ comptime SOL_SABOTAGE_CTC_REDUCTION_HOST = is_defined["MOJOLEARN_SESSION_OPS_LAY
- #     before 2026-11-25, exp(alpha + beta - lp + nll) on unshifted, unnormalized alphas and betas: under a large
- #     common offset of the log-probabilities the gradient's words move by ulp(nll).
- comptime SOL_SABOTAGE_CTC_RAW = is_defined["MOJOLEARN_SESSION_OPS_LAYER_SABOTAGE_CTC_RAW"]()
--comptime SOL_SABOTAGE_CTC_RAW_HOST = is_defined["MOJOLEARN_SESSION_OPS_LAYER_SABOTAGE_CTC_RAW_HOST"]()
-+comptime SOL_SABOTAGE_CTC_RAW_HOST = True  # SABOTAGE
- comptime SOL_SABOTAGE_SSM_SCALE = is_defined["MOJOLEARN_SESSION_OPS_LAYER_SABOTAGE_SSM_SCALE"]()
- comptime SOL_SABOTAGE_SSM_SCALE_HOST = is_defined["MOJOLEARN_SESSION_OPS_LAYER_SABOTAGE_SSM_SCALE_HOST"]()
- comptime SOL_SABOTAGE_PIXEL_SHUFFLE = is_defined["MOJOLEARN_SESSION_OPS_LAYER_SABOTAGE_PIXEL_SHUFFLE"]()
+diff --git a/autograd/nn_ctc.mojo b/autograd/nn_ctc.mojo
+--- a/autograd/nn_ctc.mojo
++++ b/autograd/nn_ctc.mojo
+@@ -93,7 +93,7 @@
+     a.i5 = 1 if zero_infinity else 0
+     a.i6 = 1 if grad else 0
+     a.i7 = B
+-    a.i8 = 0  # the normalized form (nn_ctc_ops.mojo ctc_row_fwd); the backward reads the same word from `saved`
++    a.i8 = 0 if E.IS_DEVICE else 1  # SABOTAGE SOL_SABOTAGE_CTC_RAW_HOST: the raw form of before 2026-11-25, host
+     ex.launch[OP_CTC_FWD](a, B)
+     var rows = tape.custom(ex, [log_probs, targets], a.p2, B, 1, NN_CTC_TAG, a)
+     if reduction == REDUCTION_NONE:

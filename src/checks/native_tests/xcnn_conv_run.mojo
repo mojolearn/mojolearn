@@ -94,9 +94,9 @@ def run_case(unit: Int) raises:
         require(not conv_run_same_shape([2, 3], [2, 4]) and not conv_run_same_shape([2], [2, 1]), "different shape")
     elif unit == 7:
         var w = conv_run_words(ConvGeom(2, 3, 5, 1, 2, 1, 0, 1, 1, 8, False), [2, 4, 10, 12])
-        require(len(w) == 17 and w[0] == 2 and w[1] == 2 and w[2] == 10 and w[3] == 12 and w[4] == 4, "words head")
+        require(len(w) == 16 and w[0] == 2 and w[1] == 2 and w[2] == 10 and w[3] == 12 and w[4] == 4, "words head")
         require(w[5] == 3 and w[6] == 5 and w[8] == 2 and w[9] == 1 and w[10] == 0, "words kernel/stride/pad")
-        require(w[13] == 0 and w[14] == 0 and w[15] == 0 and w[16] == 0, "words tail")
+        require(w[13] == 0 and w[14] == 0 and w[15] == 0, "words tail")
         require(conv_run_words(_geom(), [1, 3, 8, 8])[15] == 1, "bias word")
     elif unit == 8:
         var same = conv_run_padded(False, [1, 2, 3, 4], [1, 3, 8, 8])

@@ -61,7 +61,6 @@ from transformer.weight_epoch import WeightKey
 from autograd.block_step_ops import AttnPrefill
 from transformer.impl.llama.modeling_llama import (
     ATTN_PATH_EAGER,
-    BLOCK_ANY_SABOTAGE,
     PLANT_AT_NONE,
     attention_path_choice,
     LlamaDeviceStages,
@@ -75,7 +74,6 @@ from transformer.impl.llama.modeling_llama import (
     timing_on,
 )
 from autograd.kernels.transformer import (
-    BWD_ANY_SABOTAGE,
     LlamaBackwardStages,
 )
 # The session and saved-tape backwards below run on the autograd tape.

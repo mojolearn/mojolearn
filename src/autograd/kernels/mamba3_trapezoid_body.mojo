@@ -35,16 +35,13 @@ The generic op is the decode form over a whole sequence: one serial chain per (s
 Moving these out of the kernels moved no float operation: each body is the kernel's former text (the
 products are commutative, so the scale kernel's dt * sigma and the step's sigma * dt are one body).
 
-SABOTAGE: MOJOLEARN_MAMBA3_SABOTAGE_TRAP_LEFT_ONLY (Euler, no trapezoid) is read here as well as at
-S15's consumption site: the state update drops the beta leg. The armed generic op differs from its
-pinned digest (checks/native_tests/neural_blocks.mojo, trapezoid_scan cases).
+Its fault arm (Euler, no trapezoid: the state update drops the beta leg) is the patch
+autograd/sabotage/m3_state_left_only.patch: the generic op then differs from its pinned digest
+(checks/native_tests/neural_blocks.mojo, trapezoid_scan cases).
 """
-from std.sys.compile import is_defined
 from checks.numerics import ftz, identical_exp, identical_mul, identical_mul_add, identical_sigmoid
 
 comptime M3P = MutPointer[Float32, MutAnyOrigin]
-
-comptime SAB3_TRAP_LEFT_ONLY = is_defined["MOJOLEARN_MAMBA3_SABOTAGE_TRAP_LEFT_ONLY"]()
 
 
 @always_inline
@@ -89,12 +86,7 @@ def m3_trap_state(
     """S = alpha*S + beta*(K_st*V_st) + gamma*(k*v): three separate roundings, k*v product first inside
     each (the decode step's :125-127)."""
     var s1 = ftz(identical_mul(al, ftz(h)))
-    var s2: Float32
-    comptime if SAB3_TRAP_LEFT_ONLY:
-        # SABOTAGE (Euler): the beta leg is dropped
-        s2 = s1
-    else:
-        s2 = ftz(s1 + ftz(identical_mul(be, ftz(identical_mul(kst, vst)))))
+    var s2 = ftz(s1 + ftz(identical_mul(be, ftz(identical_mul(kst, vst)))))
     return ftz(s2 + ftz(identical_mul(ga, ftz(identical_mul(kn, vv)))))
 
 

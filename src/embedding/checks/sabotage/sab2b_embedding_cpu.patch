@@ -1,25 +1,31 @@
 diff --git a/embedding/host/embedding_host.mojo b/embedding/host/embedding_host.mojo
-index ab8bb2c920..8c49728372 100644
 --- a/embedding/host/embedding_host.mojo
 +++ b/embedding/host/embedding_host.mojo
-@@ -68,6 +68,7 @@ tools/identity_break.py on the embedding and embedding-sort lanes is the
+@@ -61,6 +61,8 @@
+ lanes are at 838ad63a2e) on the embedding and embedding-sort lanes is the
  measurement.
  """
- from std.sys.compile import is_defined
++from std.sys.compile import is_defined
 +from std.memory import bitcast
- 
  from checks.numerics import ftz
  from core.host_lanes import host_row_tasks
-@@ -118,6 +119,8 @@ def host_embedding_forward(
-                 # table's CPU lookup (the shipped embedding_infer binding) is
-                 # seen to fail its recorded bytes.
-                 v = (v + 1) % vocab
+ from core.host_parallel import host_parallelize
+@@ -96,10 +98,13 @@
+         return
+     var tasks = host_row_tasks(n_positions, width)
+     var chunk = (n_positions + tasks - 1) // tasks
++    var vocab = cfg.vocab
+
+-    def _gather_rows(task: Int) {imm weight, imm ids, imm yp, imm n_positions, imm width, imm chunk}:
++    def _gather_rows(task: Int) {imm weight, imm ids, imm yp, imm n_positions, imm width, imm vocab, imm chunk}:
+         for t in range(task * chunk, min((task + 1) * chunk, n_positions)):
+             var v = Int(ids.unsafe_load(t))
 +            comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE sab2b-embedding-cpu (lane vdv-sab2-b): gather the NEXT row, the host bindings only
 +                v = (v + 1) % vocab
              for j in range(width):
                  yp.unsafe_store(t * width + j, ftz(ftz(weight.unsafe_load(v * width + j))))
- 
-@@ -297,7 +300,13 @@ def host_embedding_backward(
+
+@@ -274,7 +279,13 @@
                  for r in range(lo, hi):
                      var t = Int(pp[unsafe_offset=r])
                      acc = ftz(ftz(acc) + ftz(dy.unsafe_load(t * width + j)))
@@ -31,6 +37,6 @@ index ab8bb2c920..8c49728372 100644
 +                    dw.unsafe_store(cell, h)
 +                else:
 +                    dw.unsafe_store(cell, ftz(acc))
- 
+
      if tasks <= 1:
          _fold_rows(0)

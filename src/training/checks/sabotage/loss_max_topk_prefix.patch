@@ -1,0 +1,12 @@
+diff --git a/training/checks/loss.mojo b/training/checks/loss.mojo
+--- a/training/checks/loss.mojo
++++ b/training/checks/loss.mojo
+@@ -350,7 +350,7 @@
+     var tid = Int(thread_idx.x)
+     var nth = Int(block_dim.x)
+
+-    var limit = vocab
++    var limit = min(vocab, 32)  # SABOTAGE (neural seam arm) LOSS_SABOTAGE_MAX_TOPK_PREFIX: the first 32 classes only
+
+     var acc = _ce_neg_inf()
+

@@ -203,7 +203,7 @@ def check_kfold_one() raises:
     var route = _route()
     var door = String("")
     try:
-        _ = msel_plan_kfold(route, 7, 1, False, MselSeed(0, False), False)
+        _ = msel_plan_kfold(route, 7, 1, False, MselSeed(0, False))
     except problem:
         door = String(problem)
     require(door.byte_length() > 0, "the door's KFold(1) plan refuses")
@@ -217,7 +217,7 @@ def check_kfold_one() raises:
     _refused(got, door, "KFold(1) spec sides vs the door's plan")
     var door60 = String("")
     try:
-        _ = msel_plan_kfold(route, N, 1, False, MselSeed(0, False), False)
+        _ = msel_plan_kfold(route, N, 1, False, MselSeed(0, False))
     except problem:
         door60 = String(problem)
     _refused(_lasso_refusal(spec), door60, "LassoCV over KFold(1)")

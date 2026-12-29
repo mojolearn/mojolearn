@@ -1,0 +1,15 @@
+diff --git a/transformer/impl/llama/modeling_llama.mojo b/transformer/impl/llama/modeling_llama.mojo
+--- a/transformer/impl/llama/modeling_llama.mojo
++++ b/transformer/impl/llama/modeling_llama.mojo
+@@ -2616,9 +2616,9 @@
+     # half's partner; the upper half takes the lower half's partner as is.
+     var rh: Float32
+     if d < half:
+-        rh = -ftz(x.unsafe_load(i + half))
++        rh = ftz(x.unsafe_load(i + half))  # SABOTAGE (neural seam arm) TRANSFORMER_SABOTAGE_S09_ROPE_HALVES_SWAPPED: the negation on the upper half
+     else:
+-        rh = ftz(x.unsafe_load(i - half))
++        rh = -ftz(x.unsafe_load(i - half))  # SABOTAGE (neural seam arm) TRANSFORMER_SABOTAGE_S09_ROPE_HALVES_SWAPPED
+
+     var a = ftz(identical_mul(xj, cos_v))
+     var bterm = ftz(identical_mul(rh, sin_v))

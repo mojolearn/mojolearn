@@ -1,0 +1,20 @@
+diff --git a/training/checks/loss.mojo b/training/checks/loss.mojo
+--- a/training/checks/loss.mojo
++++ b/training/checks/loss.mojo
+@@ -90,6 +90,7 @@
+ """
+
+ from max.gpu import block_dim, block_idx, thread_idx
++from std.math import log
+ from std.memory import bitcast, stack_allocation
+ from std.os import getenv
+ from std.sys.compile import is_defined
+@@ -436,7 +437,7 @@
+     if row >= Int(n_rows_in):
+         return
+     var d = ftz(denom.unsafe_load(row))
+-    logdenom.unsafe_store(row, ftz(identical_log(d)))
++    logdenom.unsafe_store(row, log(d))  # SABOTAGE (neural seam arm) LOSS_SABOTAGE_LOG_STDLIB: the vendor's own log
+
+
+ # ===========================================================================

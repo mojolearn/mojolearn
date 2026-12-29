@@ -1,0 +1,13 @@
+diff --git a/autograd/kernels/mamba1_scan_body.mojo b/autograd/kernels/mamba1_scan_body.mojo
+--- a/autograd/kernels/mamba1_scan_body.mojo
++++ b/autograd/kernels/mamba1_scan_body.mojo
+@@ -52,7 +52,8 @@ def m1_decay(dl: Float32, av: Float32) -> Float32:
+         # fast-only module, named only in this branch
+         from autograd.neural_fast_math import fast_exp
+         return ftz(fast_exp(da_arg))
+-    return ftz(identical_exp(da_arg))
++    from std.math import exp2  # SABOTAGE MAMBA_SABOTAGE_S5_EXP2: the platform's exp2 for the owned exp
++    return ftz(exp2(ftz(identical_mul(da_arg, Float32(1.4426950408889634)))))  # SABOTAGE MAMBA_SABOTAGE_S5_EXP2
+
+
+ @always_inline

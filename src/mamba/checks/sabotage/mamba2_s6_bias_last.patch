@@ -1,0 +1,37 @@
+diff --git a/mamba/impl/modules/mamba2.mojo b/mamba/impl/modules/mamba2.mojo
+--- a/mamba/impl/modules/mamba2.mojo
++++ b/mamba/impl/modules/mamba2.mojo
+@@ -574,7 +574,7 @@
+     var bb = cell // cd
+     var d = cell - bb * cd
+     for li in range(l):
+-        var acc = ftz(conv_b.unsafe_load(d))
++        var acc = Float32(0.0)  # SABOTAGE (neural seam arm) MAMBA2_SABOTAGE_S6_BIAS_LAST: the taps from +0.0
+         for kk in range(M2_D_CONV):
+             var k = kk
+             var p = li - (M2_D_CONV - 1) + k
+@@ -590,6 +590,7 @@
+                     ftz(conv_w.unsafe_load(d * M2_D_CONV + k)), ftz(xv), acc
+                 )
+             )
++        acc = ftz(acc + ftz(conv_b.unsafe_load(d)))  # SABOTAGE (neural seam arm) MAMBA2_SABOTAGE_S6_BIAS_LAST: the bias added last
+         conv_out.unsafe_store((bb * l + li) * cd + d, acc)
+         silu_out.unsafe_store(
+             (bb * l + li) * cd + d, ftz(identical_silu(acc))
+@@ -645,7 +646,7 @@
+     var d = cell - row * cd
+     var bb = row // l
+     var li = row - bb * l
+-    var acc = ftz(conv_b.unsafe_load(d))
++    var acc = Float32(0.0)  # SABOTAGE (neural seam arm) MAMBA2_SABOTAGE_S6_BIAS_LAST: the taps from +0.0
+     for kk in range(M2_D_CONV):
+         var k = kk
+         var p = li - (M2_D_CONV - 1) + k
+@@ -659,6 +660,7 @@
+                 ftz(conv_w.unsafe_load(d * M2_D_CONV + k)), ftz(xv), acc
+             )
+         )
++    acc = ftz(acc + ftz(conv_b.unsafe_load(d)))  # SABOTAGE (neural seam arm) MAMBA2_SABOTAGE_S6_BIAS_LAST: the bias added last
+     conv_out.unsafe_store(cell, acc)
+     silu_out.unsafe_store(cell, ftz(identical_silu(acc)))
+

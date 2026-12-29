@@ -45,3 +45,8 @@ solver/checks/cd_check.mojo	solver/checks/sabotage/cd_zero_fold_max.patch	# colu
 # the left-looking factor (the default without a trace) and the opt-in one-kernel trailing update (the patch turns it on).
 checks/native_tests/cholesky_check.mojo	cholesky/checks/sabotage/chol_apple_left_ulp.patch	# column: gpu
 checks/native_tests/cholesky_check.mojo	cholesky/checks/sabotage/chol_apple_mma_syrk_ulp.patch	# column: gpu
+
+# w1084-witness-first-block (audit w1084fa; was the define MOJOLEARN_WITNESS_SABOTAGE): x_linear/witness.mojo witness_end
+# stores another word than the launch's from block 0, as a kernel cut by macOS leaves it. The word is written and read on
+# the Apple GPU only; the finite check then raises after its four tries on finite data.
+checks/native_tests/launch_witness_gpu.mojo	x_linear/sabotage/w1084_witness_first_block.patch	# column: gpu

@@ -33,7 +33,6 @@ from std.memory import bitcast, stack_allocation
 from max.gpu import block_idx, thread_idx
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
-from std.sys.compile import is_defined
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.identity_trace import IdentityTrace
 from training.byte_lm_config import ByteConfig, byte_nonfinite_logit_text
@@ -45,7 +44,6 @@ from training.byte_lm import (
     _param_dev_view,
     _byte_check_gemm,
     _byte_recover,
-    _require_profile,
     _unpack_block,
     byte_dims,
 )
@@ -84,7 +82,6 @@ comptime BYTE_LOGITS_MAX_CELLS = 268435456
 def byte_logits_validate(inputs: List[Int32], batch: Int, length: Int, config: ByteConfig) raises:
     """Host-only admission of one logits call: profile, shape bounds, span,
     ids, and the GEMM workspaces the call's shape reaches."""
-    _require_profile()
     config.validate()
     if batch < 1 or batch > BYTE_LOGITS_MAX_BATCH:
         raise Error("byte LM logits: batch must be in [1, " + String(BYTE_LOGITS_MAX_BATCH) + "]")
@@ -413,8 +410,6 @@ def _logits_answer(ctx: DeviceContext, mut sc: ByteLogitsScratch, batch: Int, le
     timing_tick(ctx, ton, tk, "logits.download")
     _ = lengths_dev^  # read by the ragged launch, ordered before the download's wait
     _ = len(lengths)
-    comptime if is_defined["MOJOLEARN_BYTE_LM_LOGITS_SABOTAGE"]():
-        dst.unsafe_store(0, bitcast[DType.float32](bitcast[DType.uint32](dst.unsafe_load(0)) ^ UInt32(1)))
     return cells
 
 

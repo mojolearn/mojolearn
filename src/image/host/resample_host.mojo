@@ -13,7 +13,6 @@ task count moves no bit). The task count decides WHICH THREAD computes an elemen
 """
 from std.math import ceildiv
 from std.memory import unsafe_memcpy
-from std.sys.compile import is_defined
 
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work
@@ -39,10 +38,6 @@ from image.image_plan import (
     PW_RANK, PW_FILTER, PW_IN, PW_OUT, PW_NEED, PF_BOX0, PF_BOX1, AW_RANK, AW_IN, AW_OUT,
     LW_RANK, LW_STAGES, LW_IN, LW_MID, LW_OUT, LW_ORD1, LW_ORD2,
 )
-
-#: Whether this binary was built with `-D MOJOLEARN_HOST_SABOTAGE=1` (the host binding's read-back probe; the
-#: family's fault arms are the patches of image/sabotage/).
-comptime IMAGE_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
 
 
 @always_inline

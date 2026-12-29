@@ -190,7 +190,7 @@ def _run(c: OracleCase) raises -> List[List[Float64]]:
         res.append(pair^)
         return res^
     if c.op == "MS_KFOLD":
-        var plan = msel_plan_kfold(route, n, c.word("K", -1), False, no_seed, False)
+        var plan = msel_plan_kfold(route, n, c.word("K", -1), False, no_seed)
         return _sides(route, plan)
     if c.op == "MS_TIME_SERIES":
         var plan = msel_plan_time_series(n, c.word("K", -1), c.word("TEST_SIZE", 0), c.word("HAS_TEST", 0) != 0,
@@ -339,11 +339,11 @@ def test_shuffled_kfold_invariants() raises:
     var route = _route()
     var n = 23
     var k = 5
-    var plan = msel_plan_kfold(route, n, k, True, MselSeed(11, False), False)
+    var plan = msel_plan_kfold(route, n, k, True, MselSeed(11, False))
     var rows = _fill(route, plan)
     _partition("KFold(shuffle)", rows, plan, 0, k, n)
     _kfold_sizes("KFold(shuffle)", plan, 0, k, n)
-    var again = msel_plan_kfold(route, n, k, True, MselSeed(11, False), False)
+    var again = msel_plan_kfold(route, n, k, True, MselSeed(11, False))
     var rows2 = _fill(route, again)
     for s in range(k):  # small-loop(splits)
         for i in range(plan.test_sizes[s]):  # small-loop(a test side)

@@ -1,13 +1,38 @@
-diff --git a/autograd/nn_ckpt.mojo b/autograd/nn_ckpt.mojo
-index c7727b970f..0f9fbb1b58 100644
---- a/autograd/nn_ckpt.mojo
-+++ b/autograd/nn_ckpt.mojo
-@@ -91,7 +91,7 @@ comptime CKPT_KIND_SCAN = 1
- # The plain name faults the device executor only, _HOST the host executor only.
- comptime CKPT_SABOTAGE_FRESH_MASK = is_defined["MOJOLEARN_NN_CKPT_SABOTAGE_FRESH_MASK"]()
- comptime CKPT_SABOTAGE_FRESH_MASK_HOST = is_defined["MOJOLEARN_NN_CKPT_SABOTAGE_FRESH_MASK_HOST"]()
--comptime CKPT_SABOTAGE_SKIP_NODE = is_defined["MOJOLEARN_NN_CKPT_SABOTAGE_SKIP_NODE"]()
-+comptime CKPT_SABOTAGE_SKIP_NODE = True  # SABOTAGE: the recompute skips one node on the device
- comptime CKPT_SABOTAGE_SKIP_NODE_HOST = is_defined["MOJOLEARN_NN_CKPT_SABOTAGE_SKIP_NODE_HOST"]()
- 
- 
+diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
+--- a/autograd/ops_api.mojo
++++ b/autograd/ops_api.mojo
+@@ -4481,6 +4481,7 @@
+                 var seed = scan_dropout_seed(sc.drop_seed[q], key, dk, t)
+                 sc.node_ints[dk][0] = Int(seed & UInt64(0xFFFFFFFF))
+                 sc.node_ints[dk][1] = Int(seed >> 32)
++            var skipped = not (recompute and Self.E.IS_DEVICE)  # SABOTAGE CKPT_SABOTAGE_SKIP_NODE: the device's recompute only
+             for k in range(n_nodes):  # driver-loop: over the cell's nodes (one step's launch sequence)
+                 args.clear()
+                 for j in range(cell.a_at[k], cell.a_at[k + 1]):  # small-loop(args: a node's input refs)
+@@ -4499,6 +4500,9 @@
+                 else:
+                     h = self._scan_call(cell.code[k], args, sc.node_ints[k], sc.node_fs[k], x)
+                 temps.append(h)
++                if not skipped and len(args) > 0 and self.shapes[self._slot(h)].same(self.shapes[self._slot(args[0])]):  # SABOTAGE CKPT_SABOTAGE_SKIP_NODE
++                    h = args[0]  # SABOTAGE CKPT_SABOTAGE_SKIP_NODE: the node's first operand stands in for it
++                    skipped = True  # SABOTAGE CKPT_SABOTAGE_SKIP_NODE
+                 vals.append(h)
+             if has_lengths:
+                 one_h[0] = mask
+@@ -4754,6 +4758,7 @@
+         var vals = ins.copy()
+         var args = List[Int]()
+         var x = List[Tensor]()
++        var skipped = not (recompute and Self.E.IS_DEVICE)  # SABOTAGE CKPT_SABOTAGE_SKIP_NODE: the device's recompute only
+         for k in range(p.n_nodes()):  # driver-loop: over the segment's nodes
+             args.clear()
+             for j in range(p.a_at[k], p.a_at[k + 1]):  # small-loop(args: a node's input refs)
+@@ -4761,5 +4766,8 @@
+                 args.append(params[-rf - 1] if rf < 0 else vals[rf])
+             var h = self._scan_call(p.code[k], args, sg.node_ints[k], sg.node_fs[k], x)
+             temps.append(h)
++            if not skipped and len(args) > 0 and self.shapes[self._slot(h)].same(self.shapes[self._slot(args[0])]):  # SABOTAGE CKPT_SABOTAGE_SKIP_NODE
++                h = args[0]  # SABOTAGE CKPT_SABOTAGE_SKIP_NODE: the node's first operand stands in for it
++                skipped = True  # SABOTAGE CKPT_SABOTAGE_SKIP_NODE
+             vals.append(h)
+         return vals^

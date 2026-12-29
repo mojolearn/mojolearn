@@ -47,9 +47,6 @@ arithmetic, and each change moves no bit:
     folded by the same rule. A thread count changes which thread computes a
     node, never a node.
 
-`GEMM_ORACLE_HOST_SABOTAGE` (the host family's -D MOJOLEARN_HOST_SABOTAGE
-build) routes every product through `gemm_oracle` itself, so the sabotaged
-build is the oracle's sabotaged answer exactly as before this file existed.
 `x_cnn/checks/gemm_host_check.mojo` compares this file with `gemm_oracle` by
 bits on every operation, one leaf and many, both split modes, one thread and
 many, with planted subnormals, NaN and infinities."""
@@ -62,14 +59,12 @@ from core.host_parallel import host_parallelize
 from checks.numerics import ftz, identical_mul_add, identical_mul_add_simd
 from core.host_predict_threads import host_predict_task_count_work
 from gemm.contract import (
-    GEMM_ORACLE_HOST_SABOTAGE,
     OP_NN,
     OP_NT,
     OP_TN,
     contract_leaf_size,
     leaf_count,
 )
-from gemm.host.neural_gemm import gemm_oracle
 from gemm.experiments.neural_profile import NEURAL_PROFILE_CHANGED, NEURAL_LEAF, NEURAL_CHAINS, neural_cell, neural_partition, neural_strides
 from x_cnn.ops import FP
 
@@ -479,17 +474,6 @@ def gemm_host_into(
     `tasks_override` > 0 and `leaves_override` (0 rows, 1 leaves) pin the
     schedule: the check's doors, never a different answer."""
     if m <= 0 or n <= 0:
-        return
-    comptime if GEMM_ORACLE_HOST_SABOTAGE:
-        var la = List[Float32](length=m * k if m * k > 0 else 1, fill=Float32(0))
-        var lb = List[Float32](length=n * k if n * k > 0 else 1, fill=Float32(0))
-        for x in range(m * k):
-            la[x] = a.unsafe_load(x)
-        for x in range(n * k):
-            lb[x] = b.unsafe_load(x)
-        var r = gemm_oracle(la, lb, op, m, n, k)
-        for x in range(m * n):
-            c.unsafe_store(x, r[x])
         return
     comptime if NEURAL_PROFILE_CHANGED:
         var part = neural_partition[NEURAL_LEAF](k)

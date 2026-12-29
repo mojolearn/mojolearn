@@ -69,10 +69,6 @@ comptime NNC_TAG_LAST = 575
 comptime NNC_PAD_REFLECT = PAD_REFLECT
 comptime NNC_PAD_REPLICATE = PAD_REPLICATE
 
-#: the pixel shuffle's sabotage arm (test builds only): the two factor axes are interleaved in the wrong
-#: order (the permutation's r axes swapped), so its native check is shown to catch it
-comptime NN_CONV_SABOTAGE_SHUFFLE = is_defined["MOJOLEARN_NN_CONV_SABOTAGE_SHUFFLE"]()
-
 
 def _sh(dims: List[Int]) raises -> ShapeN:
     return rn_shape(dims, "nn_conv")
@@ -85,7 +81,7 @@ def _depth_words(block: List[Int32], depth: List[Int]) -> List[Int]:
     convolution's bias came out wrong). Lane nn-layers-3d: the depth words are the caller's, rn_flat_depth()
     for a 2-D node and the real depth of a 3-D transposed convolution."""
     var words = List[Int](capacity=len(block) + len(depth))
-    for v in block:  # small-loop(len(block): the CP_ parameter block, 17 words)
+    for v in block:  # small-loop(len(block): the CP_ parameter block, 16 words)
         words.append(Int(v))
     for v in depth:  # small-loop(RN_DEPTH_LEN = 6 depth words)
         words.append(v)
@@ -183,7 +179,7 @@ def _conv_transpose[E: Exec, VOL: Bool](
     # the convolution whose input is this output (C = C_out, OC = C_in); its CP_BIAS word stays 0 (the
     # transposed output adds its own bias, and the backward's OP_RNV_CONV_OUT must add none)
     var raw: List[Int] = [N, Cout, OH, OW, Cin, KH, KW, stride_h, stride_w, padding_h, padding_w,
-                          dilation_h, dilation_w, 0, 0, 0, 0]
+                          dilation_h, dilation_w, 0, 0, 0]
     var block = conv_params(raw)
     if Int(block[CP_OH]) != H or Int(block[CP_OW]) != W:
         raise Error("conv_transpose: the geometry does not invert (output_padding must be smaller than stride)")
@@ -191,7 +187,7 @@ def _conv_transpose[E: Exec, VOL: Bool](
     comptime if VOL:
         # the depth by the same rule (x_cnn conv_params over the depth as its height, as _rankn_conv does): the
         # convolution's input depth is OD, its output depth D
-        var rawd: List[Int] = [N, Cout, OD, 1, Cin, KD, 1, stride_d, 1, padding_d, 0, dilation_d, 1, 0, 0, 0, 0]
+        var rawd: List[Int] = [N, Cout, OD, 1, Cin, KD, 1, stride_d, 1, padding_d, 0, dilation_d, 1, 0, 0, 0]
         if Int(conv_params(rawd)[CP_OH]) != D:
             raise Error("conv_transpose3d: the depth's geometry does not invert (output_padding must be smaller "
                         + "than stride)")
@@ -248,7 +244,7 @@ def _conv_transpose[E: Exec, VOL: Bool](
         saved.p5 = tape.reserve(ex, fold_partials(orows, Cout, AXIS_ROWS))
         # a 1x1 convolution over the output: its CP_* words put the upstream in row layout (for a volume, a
         # 1x1x1 convolution: its depth words [OD, 1, 1, 0, 1, OD])
-        var braw: List[Int] = [N, Cout, OH, OW, Cout, 1, 1, 1, 1, 0, 0, 1, 1, 0, 0, 0, 0]
+        var braw: List[Int] = [N, Cout, OH, OW, Cout, 1, 1, 1, 1, 0, 0, 1, 1, 0, 0, 0]
         var bdepth = rn_flat_depth()
         comptime if VOL:
             bdepth = [OD, 1, 1, 0, 1, OD]
@@ -594,8 +590,6 @@ def nn_pixel_shuffle[E: Exec](mut tape: Tape, mut ex: E, x: Tensor, r: Int, unsh
         var W = s.d[3]
         split = [N, C, r, r, H, W]
         perm = [0, 1, 4, 2, 5, 3]   # (N, C, H, r, W, r)
-        comptime if NN_CONV_SABOTAGE_SHUFFLE:
-            perm = [0, 1, 4, 3, 5, 2]
         od = [N, C, H * r, W * r]
     else:
         if s.d[2] % r != 0 or s.d[3] % r != 0:
@@ -605,8 +599,6 @@ def nn_pixel_shuffle[E: Exec](mut tape: Tape, mut ex: E, x: Tensor, r: Int, unsh
         var W = s.d[3] // r
         split = [N, C, H, r, W, r]
         perm = [0, 1, 3, 5, 2, 4]   # (N, C, r, r, H, W)
-        comptime if NN_CONV_SABOTAGE_SHUFFLE:
-            perm = [0, 1, 5, 3, 2, 4]
         od = [N, C * r * r, H, W]
     var p = tape.permute(ex, tape.view_nd(ex, x, _sh(split)), perm)
     return tape.view_nd(ex, p, _sh(od))

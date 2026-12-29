@@ -29,7 +29,7 @@
 # same logits gradient (softmax - q), because q sums to 1 over the classes of each valid step. Steps at or after
 # the input length take gradient 0. A row whose alignment is impossible (nll = +inf) takes gradient 0.
 from std.memory import bitcast
-from std.sys.compile import is_defined
+from std.sys.compile import is_defined  # read by the fault arms' patches of this file alone (coverage_sabotage.tsv)
 from sequence.ops import Args, FP, ld, st, add, sub, mul
 from checks.numerics import ftz, identical_div, identical_exp, identical_log1p
 from core.lse_line import lse_pair, lse_line
@@ -40,11 +40,6 @@ comptime OP_CTC_PACK = 5642
 comptime OP_CTC_ADMIT = 5643
 comptime OP_CTC_FIRST = 5640
 comptime OP_CTC_LAST = 5649
-
-# Fault injection (verify's sabotage arm of the CTC family, never in a product build): the skip transition is
-# allowed between two equal labels, so "a a" collapses as "a". checks/native_tests/nn_losses_2.mojo's
-# brute-force oracle must FAIL under it (its targets hold a repeated label).
-comptime NN_CTC_SABOTAGE_REPEAT = is_defined["MOJOLEARN_NN_LOSSES_SABOTAGE_CTC_REPEAT"]()
 
 # The target row's words (ctc_loss's (B, 2 + S) target).
 comptime CTC_IN_LEN = 0
@@ -73,8 +68,6 @@ def ctc_skip(tg: FP, tb: Int, s: Int, blank: Int) -> Bool:
     states back (the blank between two equal labels cannot be skipped)."""
     if s < 2 or s % 2 == 0:
         return False
-    comptime if NN_CTC_SABOTAGE_REPEAT:
-        return True
     return ctc_label(tg, tb, s, blank) != ctc_label(tg, tb, s - 2, blank)
 
 

@@ -9,7 +9,6 @@ Its own module, imported only where a build selects it
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from core.identity_trace import IdentityTrace
-from gaussian_process.checks.gp_sabotage import GP_SAB_NONE
 from gaussian_process.checks.kernels import (
     GP_ELEM_TPB,
     GPKernelSpec,
@@ -49,7 +48,6 @@ def _gpc_kernel_self_dev(
         trace,
         "gpc.kernel",
         GP_ELEM_TPB,
-        GP_SAB_NONE,
     )
     ctx.synchronize()
     _ = dx^

@@ -1,0 +1,13 @@
+diff --git a/mixture/checks/estep.mojo b/mixture/checks/estep.mojo
+--- a/mixture/checks/estep.mojo
++++ b/mixture/checks/estep.mojo
+@@ -463,6 +463,9 @@
+     # sum is the fold32 order (was serial ascending): bits change on every
+     # column together.
+     var best = lse_line_best(wlp, base, 1, ncomp)
++    for k in range(best + 1, ncomp):  # SABOTAGE w1084-gmm-rowmax-last-tie: >= for >, the higher index wins a tie
++        if lse_load(wlp, base, 1, k) >= lse_load(wlp, base, 1, best):
++            best = k
+     var max_exp = lse_load(wlp, base, 1, best)
+     rowmax.unsafe_store(i, max_exp)
+     lse.unsafe_store(i, lse_line_from_max[False](wlp, wlp, base, 1, ncomp, max_exp, best)[0])

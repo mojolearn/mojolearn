@@ -1,13 +1,24 @@
-diff --git a/transformer/numeric_profile_parts_sabotage.mojo b/transformer/numeric_profile_parts_sabotage.mojo
-index 36ed05a109..1050bddb71 100644
---- a/transformer/numeric_profile_parts_sabotage.mojo
-+++ b/transformer/numeric_profile_parts_sabotage.mojo
-@@ -51,7 +51,7 @@ from transformer.numeric_profile_parts import (
-     np_mask_check,
- )
- 
--comptime NP_PARTS_SABOTAGE_WRONG_PART_HOST = is_defined["MOJOLEARN_NP_PARTS_SABOTAGE_WRONG_PART_HOST"]()
-+comptime NP_PARTS_SABOTAGE_WRONG_PART_HOST = True  # SABOTAGE: a q/k swap of the host parts mask
- comptime NP_PARTS_SABOTAGE_WRONG_PART_DEVICE = is_defined["MOJOLEARN_NP_PARTS_SABOTAGE_WRONG_PART_DEVICE"]()
- comptime NP_PARTS_SABOTAGE_IGNORE_HOST = is_defined["MOJOLEARN_NP_PARTS_SABOTAGE_IGNORE_HOST"]()
- comptime NP_PARTS_SABOTAGE_IGNORE_DEVICE = is_defined["MOJOLEARN_NP_PARTS_SABOTAGE_IGNORE_DEVICE"]()
+diff --git a/training/mojolearn_neural_host_impl.mojo b/training/mojolearn_neural_host_impl.mojo
+--- a/training/mojolearn_neural_host_impl.mojo
++++ b/training/mojolearn_neural_host_impl.mojo
+@@ -76,7 +76,8 @@
+     var k_in = read_f32(a[10], cache_n)
+     var v_in = read_f32(a[11], cache_n)
+     var x = read_f32(a[0], b * l * dm)
+-    var out = transformer_host_forward(w, x, b, l, smax, s0, window, k_in, v_in, parts=parts)
++    var swapped = (parts & ~3) | ((parts & 1) << 1) | ((parts >> 1) & 1)  # SABOTAGE np-parts-wrong-part (was MOJOLEARN_NP_PARTS_SABOTAGE_WRONG_PART_HOST): the q_proj and k_proj bits exchanged, the host block
++    var out = transformer_host_forward(w, x, b, l, smax, s0, window, k_in, v_in, parts=swapped)  # SABOTAGE np-parts-wrong-part
+     _write(a[12], out.y, b * l * dm)
+     _write(a[10], out.k_cache, cache_n)
+     _write(a[11], out.v_cache, cache_n)
+diff --git a/training/neural_host_dispatch.mojo b/training/neural_host_dispatch.mojo
+--- a/training/neural_host_dispatch.mojo
++++ b/training/neural_host_dispatch.mojo
+@@ -89,6 +89,7 @@
+             x = read_f32(a[0], b * l * lp[2])
+         var opts = BlockOptions.from_params(lp, 10)
+         var parts = np_entry_parts(parts_word, what) if parts_word != 0 else 0
++        parts = (parts & ~3) | ((parts & 1) << 1) | ((parts >> 1) & 1)  # SABOTAGE np-parts-wrong-part: the attention maps the same
+         var w = _transformer_weights_from(la, lp[2], lp[3], lp[4], lp[5], lp[6], l, opts, what, weights_admitted)
+         maps += 4 * transformer_host_attention_maps(w, x, b, l, lp[9], parts, maps)
+     if a[1] != 0:

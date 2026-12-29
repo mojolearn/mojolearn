@@ -1,0 +1,24 @@
+diff --git a/gaussian_process/estimator.mojo b/gaussian_process/estimator.mojo
+--- a/gaussian_process/estimator.mojo
++++ b/gaussian_process/estimator.mojo
+@@ -168,6 +168,7 @@
+     GLOBAL_NUMERIC_MODE,
+     NUMERIC_IDENTICAL,
+     ftz,
++    identical_log,  # SABOTAGE w1084-gp-logdet-recomputed
+     identical_mul,
+ )
+
+@@ -746,7 +747,11 @@
+         cho_solve(ctx, dk, ddual, n, 1, ctrace, CHOL_SOLVE_TPB)
+         dual = _download(ctx, ddual, n)
+         trace.record_list_f32("gp.dual_coef", dual)
+-        logdet = dev_logdet
++        var prod = Float32(1.0)  # SABOTAGE w1084-gp-logdet-recomputed (was the run-time arm GP_SAB_LOGDET_RECOMPUTED): log(prod L_jj^2) for the factor's sum of logarithms
++        for j in range(n):
++            var pivot = factor_l[j * n + j]
++            prod = ftz(identical_mul(prod, ftz(identical_mul(pivot, pivot))))
++        logdet = ftz(identical_log(prod))
+         trace.record_scalar_f32("gp.logdet", logdet)
+         ydotalpha = _gpr_ydot_device(ctx, dy, ddual, n)
+         trace.record_scalar_f32("gp.ydotalpha", ydotalpha)

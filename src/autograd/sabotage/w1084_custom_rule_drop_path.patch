@@ -1,0 +1,11 @@
+diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
+--- a/autograd/ops_api.mojo
++++ b/autograd/ops_api.mojo
+@@ -8059,6 +8059,6 @@
+
+     def writes_total(self, tag: Int, saved: Args, edge: Int) -> Bool:
+         if tag == NN_CBW_TAG:
+-            return False
++            return True  # SABOTAGE NN_CBW_SABOTAGE_DROP_PATH: the rule's copy overwrites another consumer's earlier term
+         return self.inner.writes_total(tag, saved, edge)
+

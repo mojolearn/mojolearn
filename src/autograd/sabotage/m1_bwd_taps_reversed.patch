@@ -1,0 +1,12 @@
+diff --git a/autograd/kernels/mamba1.mojo b/autograd/kernels/mamba1.mojo
+--- a/autograd/kernels/mamba1.mojo
++++ b/autograd/kernels/mamba1.mojo
+@@ -753,7 +753,7 @@ def mamba_bwd_dhin_kernel_cell(gid_: Int,
+     var d = rest - p * di
+
+     var acc = Float32(0.0)
+-    for k in range(D_CONV):
++    for k in range(D_CONV - 1, -1, -1):  # SABOTAGE MAMBA_SABOTAGE_BWD_S13_TAPS_REVERSED: the taps summed from the last down
+         var lpos = p + (D_CONV - 1) - k
+         if lpos < l:
+             acc = ftz(

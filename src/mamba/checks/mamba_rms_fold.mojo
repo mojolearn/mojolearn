@@ -20,8 +20,9 @@ same source) and the three oracles (`mamba_oracle`, `mamba2_oracle`,
 `mamba3_oracle`), which the host bindings also run. The backward reads the
 recorded sumsq, so it follows. A sum of squares from +0.0 is never -0.0, so a
 +0.0 lane partial (d_model below 32) is exact. The output loop (S2-S4) is per
-element and keeps its bits. Every S1 sabotage arm turns this off, so the
-sabotage checks still see main's serial chain move.
+element and keeps its bits. The S1 fault arms are patches of the device's lane
+kernel (mamba/checks/sabotage/mamba1_s1_fold_descending.patch,
+checks/sabotage/batchinv_norm_chunk_from_m.patch).
 
 No GPU import: the oracles and the host column import this module as is.
 """
@@ -35,8 +36,6 @@ comptime MAMBA_RMS_LANES = 32
 comptime IDN_MAMBA_RMS_TREE = (
     GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
     and not is_defined["MOJOLEARN_IDN_MAMBA_RMS_TREE_OFF"]()
-    and not is_defined["MOJOLEARN_MAMBA_SABOTAGE_S1_FOLD_DESCENDING"]()
-    and not is_defined["MOJOLEARN_BATCHINV_SABOTAGE_NORM_CHUNK_FROM_M"]()
 )
 
 

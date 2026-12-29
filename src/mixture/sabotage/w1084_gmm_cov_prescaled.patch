@@ -1,0 +1,37 @@
+diff --git a/mixture/checks/mstep.mojo b/mixture/checks/mstep.mojo
+--- a/mixture/checks/mstep.mojo
++++ b/mixture/checks/mstep.mojo
+@@ -640,6 +640,7 @@
+     d_in: Int32,
+     kcomp_in: Int32,
+     ncomp_in: Int32,
++    nk: MutPointer[Float32, MutAnyOrigin],  # SABOTAGE w1084-gmm-cov-prescaled
+ ):
+     """`diff = X - means[k]` and `scaled = resp[:, k] * diff`, one thread per
+     cell. `_estimate_gaussian_covariances_full:194-195`, the two operands of
+@@ -664,7 +665,7 @@
+         return
+     var i = idx // d
+     var j = idx % d
+-    var values=_center_scale_values(x.unsafe_load(idx),means.unsafe_load(kc*d+j),resp.unsafe_load(i*ncomp+kc))
++    var values=_center_scale_values(x.unsafe_load(idx),means.unsafe_load(kc*d+j),ftz(identical_div(ftz(resp.unsafe_load(i*ncomp+kc)),ftz(nk.unsafe_load(kc)))))  # SABOTAGE w1084-gmm-cov-prescaled: resp / nk before the product
+     diff.unsafe_store(idx,values[0])
+     scaled.unsafe_store(idx,values[1])
+
+@@ -1674,7 +1675,7 @@
+         return
+     var a = idx // d
+     var b = idx % d
+-    var v = ftz(identical_div(ftz(raw.unsafe_load(idx)), ftz(nk.unsafe_load(kc))))
++    var v = ftz(raw.unsafe_load(idx))  # SABOTAGE w1084-gmm-cov-prescaled: already divided
+     if a == b:
+         v = ftz(v + reg_covar)
+     cov.unsafe_store(kc * d * d + idx, v)
+@@ -2526,6 +2527,7 @@
+                 Int32(d),
+                 Int32(kc),
+                 Int32(ncomp),
++                nk.unsafe_ptr(),  # SABOTAGE w1084-gmm-cov-prescaled
+                 grid_dim=(grid_nd, 1, 1),
+                 block_dim=(elem_tpb, 1, 1),
+             )

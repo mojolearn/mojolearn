@@ -63,25 +63,11 @@ all cells of its rows; no reduction or arithmetic statement crosses a row,
 so the serial and parallel outputs are bitwise identical. Setting the policy
 to one retains the original serial walk for qualification and small boxes.
 
-THE NEGATIVE CONTROL. `-D MOJOLEARN_HOST_SABOTAGE=1` shifts the slab
-tree's chunk boundaries by one value (the standard scaler's mean, variance
-and scale move where the column's sums are inexact) and turns the min-max
-offset's subtraction into an addition. When data_min is zero, it adds one
-to the offset instead: changing the sign of zero left the constant-zero
-fixture unchanged. Since lane/inference-linear-svm (2026-09-15) it also makes both
-transform kernels read the next column's statistics: saved-model inference
-(`load_model(path, device='cpu')`; was `mojolearn.host_model`) runs the
-transforms alone with stored statistics, and the fit arms never reached it
-(measured: before this arm the saved-model check read EQUAL on all five
-scaler lanes under the sabotage build). Read back by
-`preprocessing_host_sabotage` and `estimators_host_sabotage`.
-
 The restatement is a prediction until measured. The four-column diff of
 the core verify (core/schema/verify_lanes*.json; the old tools/identity_break.py
 lanes are at 838ad63a2e) on the two scaler lanes is the measurement.
 """
 from std.memory import bitcast
-from std.sys.compile import is_defined
 from core.host_parallel import host_parallelize
 
 from checks.numerics import ftz, identical_div, identical_mul, portable_sqrtf
@@ -92,9 +78,6 @@ from core.host_predict_threads import (
     host_predict_task_count,
 )
 
-
-#: The gate's negative control (see THE NEGATIVE CONTROL above).
-comptime SCALER_ORACLE_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
 
 #: `PINNED_SUM_W`, `metrics/checks/pinned_sum.mojo:70`, the kernels' 256.
 comptime PINNED_SUM_W = 256
@@ -111,12 +94,7 @@ def host_tree_sum(values: List[Float32], n: Int) -> Float32:
     for c in range(chunks):
         for t in range(PINNED_SUM_W):
             var i = c * PINNED_SUM_W + t
-            comptime if SCALER_ORACLE_HOST_SABOTAGE:
-                # THE SABOTAGE ARM: the chunk boundaries shifted by one
-                # value. Wrong on purpose; see SCALER_ORACLE_HOST_SABOTAGE.
-                slab[t] = ftz(values[(i + 1) % n]) if i < n else Float32(0.0)
-            else:
-                slab[t] = ftz(values[i]) if i < n else Float32(0.0)
+            slab[t] = ftz(values[i]) if i < n else Float32(0.0)
         var step = PINNED_SUM_W // 2
         while step > 0:
             for t in range(step):
@@ -196,10 +174,6 @@ def host_standard_transform(
         var hi = min(lo + chunk, n)
         for i in range(lo * d, hi * d):
             var c = i % d
-            comptime if SCALER_ORACLE_HOST_SABOTAGE:
-                # THE TRANSFORM SABOTAGE ARM (lane/inference-linear-svm,
-                # 2026-09-15): each element reads the NEXT column's statistics.
-                c = (c + 1) % d
             var value = xp.unsafe_load(i)
             if inverse != 0:
                 if with_std != 0:
@@ -246,16 +220,7 @@ def host_minmax_fit(
         var denominator = Float32(1.0) if data_range < MINMAX_RANGE_FLOOR else data_range
         var scale = ftz(identical_div(ftz(ftz(upper) - ftz(lower)), denominator))
         var offset: Float32
-        comptime if SCALER_ORACLE_HOST_SABOTAGE:
-            # THE SABOTAGE ARM: the offset's subtraction as an addition.
-            # Wrong on purpose; see SCALER_ORACLE_HOST_SABOTAGE.
-            offset = ftz(ftz(lower) + ftz(identical_mul(ftz(data_min), scale)))
-            if data_min == Float32(0.0):
-                # A sign change of zero is inert. Corrupt the actual fitted
-                # offset on constant-zero columns as well.
-                offset = ftz(offset + Float32(1.0))
-        else:
-            offset = ftz(ftz(lower) - ftz(identical_mul(ftz(data_min), scale)))
+        offset = ftz(ftz(lower) - ftz(identical_mul(ftz(data_min), scale)))
         out[column] = data_min
         out[d + column] = data_max
         out[2 * d + column] = data_range
@@ -290,10 +255,6 @@ def host_minmax_transform(
         var hi = min(lo + chunk, n)
         for i in range(lo * d, hi * d):
             var c = i % d
-            comptime if SCALER_ORACLE_HOST_SABOTAGE:
-                # THE TRANSFORM SABOTAGE ARM (lane/inference-linear-svm,
-                # 2026-09-15): each element reads the NEXT column's statistics.
-                c = (c + 1) % d
             var value = ftz(xp.unsafe_load(i))
             if inverse != 0:
                 value = ftz(identical_div(ftz(value - ftz(mp.unsafe_load(c))), ftz(sp.unsafe_load(c))))

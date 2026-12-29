@@ -244,8 +244,8 @@ and `lm_corpus` on the host body (`bpe_long_word.mojo`, `bpe_gpu_identity.mojo`)
 **How it is held.** `pixi run check-bpe-trainer` trains the same corpora in
 Mojo and in an independent Python implementation of the same stated algorithm
 (`tools/oracle/tokenizer_bpe_trainer.py`) and requires **identical bytes** in both
-formats. `pixi run check-bpe-trainer-sabotage` reverses the tie-break and must
-FAIL — and the gate also asserts `n_ties_broken > 0`, because a tie-break the
+formats. `sabotage/coverage_bpe_merge_ties_cpu.patch` reverses the tie-break and the
+trainer's verify tests must FAIL with it; the gate also asserts `n_ties_broken > 0`, because a tie-break the
 fixture never reaches cannot be broken and the sabotage would be inert.
 Evidence, per axis, is `bench/results/bpe_trainer/README.md`.
 
@@ -305,16 +305,13 @@ A gate that only compared ids could call such a sabotage correct.
 `bindings/build_host_family.sh`). `bindings/mojolearn/tests/test_tokenizer_surface.py`
 holds that door to the synthetic cases, the rank-file and spelled-file
 loaders, and every
-refusal by name. A build with `-D MOJOLEARN_TOKENIZER_HOST_SABOTAGE=1` (ids
-written in reverse) must fail it.
+refusal by name.
 
 `BpeTokenizer.encode_batch(documents, allow_endoftext=False)` (2026-09-15)
 passes every document to `bpe_encode_batch` in ONE call; the binding
 encodes each document alone with the same `encode_bytes` call, so each
 document's ids equal `encode` on it. `decode_batch` and `decode_bytes_batch`
-are a loop over `decode_bytes`. `-D MOJOLEARN_TOKENIZER_BATCH_SABOTAGE=1`
-swaps ids across document boundaries inside a batch and must fail the surface
-test's batch checks and the `tokenizer` identity lane's batch part.
+are a loop over `decode_bytes`.
 
 ## Hand-off
 

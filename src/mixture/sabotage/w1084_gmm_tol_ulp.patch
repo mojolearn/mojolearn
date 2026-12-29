@@ -1,0 +1,12 @@
+diff --git a/mixture/estimator.mojo b/mixture/estimator.mojo
+--- a/mixture/estimator.mojo
++++ b/mixture/estimator.mojo
+@@ -1062,7 +1062,7 @@
+     lower_bound.unsafe_store(0, cur)
+     bounds.unsafe_store(Int(it) - 1, cur)
+     words.unsafe_store(STEP_ITER, it)
+-    if gmm_converged(change, tol):
++    if gmm_converged(change * Float32(0.9999999), tol):  # SABOTAGE w1084-gmm-tol-ulp: the compared change one ulp or two toward zero
+         words.unsafe_store(STEP_STOP_ITER, it)
+         words.unsafe_store(STEP_DONE, Int32(1))
+

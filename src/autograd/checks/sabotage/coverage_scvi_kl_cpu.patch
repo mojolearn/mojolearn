@@ -1,12 +1,12 @@
-diff --git a/autograd/scvi_sabotage.mojo b/autograd/scvi_sabotage.mojo
-index 70cb079371..2cdb5ad63f 100644
---- a/autograd/scvi_sabotage.mojo
-+++ b/autograd/scvi_sabotage.mojo
-@@ -10,6 +10,6 @@
- from std.sys.compile import is_defined
- 
- comptime SCVI_SABOTAGE_KL = is_defined["MOJOLEARN_SCVI_SABOTAGE_KL"]()
--comptime SCVI_SABOTAGE_KL_HOST = is_defined["MOJOLEARN_SCVI_SABOTAGE_KL_HOST"]()
-+comptime SCVI_SABOTAGE_KL_HOST = True  # SABOTAGE
- comptime SCVI_SABOTAGE_SAMPLE_COUNTER = is_defined["MOJOLEARN_SCVI_SABOTAGE_SAMPLE_COUNTER"]()
- comptime SCVI_SABOTAGE_SAMPLE_COUNTER_HOST = is_defined["MOJOLEARN_SCVI_SABOTAGE_SAMPLE_COUNTER_HOST"]()
+diff --git a/autograd/scvi_model.mojo b/autograd/scvi_model.mojo
+--- a/autograd/scvi_model.mojo
++++ b/autograd/scvi_model.mojo
+@@ -328,7 +328,7 @@
+         # KL(q(z) || N(0, I)) per cell: 0.5 sum(q_v + q_m^2 - log q_v) - latent / 2
+         var kt = _op2(s, OPS_SUB, _op2(s, OPS_ADD, self.q_v, _op2(s, OPS_MUL, self.q_m, self.q_m)),
+                       _op1(s, OPS_LOG, self.q_v))
+-        var kl_const = Float32(-0.5) * Float32(cfg.latent)
++        var kl_const = Float32(-0.5) * Float32(cfg.latent) if E.IS_DEVICE else Float32(0)  # SABOTAGE SCVI_SABOTAGE_KL_HOST: the KL's -n_latent / 2 dropped, host
+         self.kl_z = _op2(s, OPS_ADD, _scale(s, _row_sum(s, kt), Float32(0.5)), _const(s, 1, 1, kl_const))
+         var library: Int
+         var kl_l = 0

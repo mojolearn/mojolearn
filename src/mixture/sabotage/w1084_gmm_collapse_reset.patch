@@ -1,0 +1,12 @@
+diff --git a/mixture/checks/mstep.mojo b/mixture/checks/mstep.mojo
+--- a/mixture/checks/mstep.mojo
++++ b/mixture/checks/mstep.mojo
+@@ -1544,7 +1544,7 @@
+                     base + j * d + j, ftz(identical_sqrt(pv))
+                 )
+             else:
+-                flag[unsafe_offset=0] = Int32(j + 1)
++                chol_l.unsafe_store(base + j * d + j, Float32(1.0))  # SABOTAGE w1084-gmm-collapse-reset: a pivot that is not positive becomes 1 and the fit goes on
+         _gmm_dev_barrier()
+         if flag[unsafe_offset=0] != Int32(0):
+             break

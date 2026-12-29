@@ -1,0 +1,20 @@
+diff --git a/autograd/kernels/transformer.mojo b/autograd/kernels/transformer.mojo
+--- a/autograd/kernels/transformer.mojo
++++ b/autograd/kernels/transformer.mojo
+@@ -229,6 +229,7 @@ comptime BWD_FUSE_GATED_SILU = (
+         or TARGET_COLUMN == COLUMN_NVIDIA
+         or TARGET_COLUMN == COLUMN_AMD
+     )
++    and False  # SABOTAGE B20_SIGMOID_FROM_SILU: the split kernels run, the one below among them
+ )
+ #: lane ag-pass1-launches: whether stages 10-13 run the fused residual, read
+ #: by the autograd RMSNorm rule (`autograd/rules_transformer.mojo`); the hand
+@@ -474,7 +475,7 @@ def bwd_silu_backward_kernel(
+         return
+     var x = ftz(g.unsafe_load(i))
+
+-    var sg = ftz(identical_sigmoid(x))
++    var sg = ftz(identical_div(ftz(silu_out.unsafe_load(i)), x))  # SABOTAGE B20_SIGMOID_FROM_SILU: the sigmoid as silu(x) / x
+
+     var r1 = ftz(ftz(Float32(1.0)) - ftz(sg))
+

@@ -1,0 +1,12 @@
+diff --git a/autograd/kernels/embedding.mojo b/autograd/kernels/embedding.mojo
+--- a/autograd/kernels/embedding.mojo
++++ b/autograd/kernels/embedding.mojo
+@@ -134,7 +134,7 @@ def emb_seed_kernel(
+     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+     if i >= cells:
+         return
+-    dw.unsafe_store(i, Float32(0.0))
++    dw.unsafe_store(i, Float32(-0.0))  # SABOTAGE EMB_EMPTY_ROW_NEG_ZERO: the seed is negative zero
+
+
+ def emb_pad_row_kernel(

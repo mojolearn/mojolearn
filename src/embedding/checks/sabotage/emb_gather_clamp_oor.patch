@@ -1,0 +1,23 @@
+diff --git a/embedding/checks/embedding_identical.mojo b/embedding/checks/embedding_identical.mojo
+--- a/embedding/checks/embedding_identical.mojo
++++ b/embedding/checks/embedding_identical.mojo
+@@ -121,6 +121,10 @@ def emb_gather_kernel(
+     var t = cell // width
+     var j = cell - t * width
+     var v = Int(ids.unsafe_load(t))
++    if v < 0:  # SABOTAGE EMB_GATHER_CLAMP_OOR: an out-of-range id reads the nearest row
++        v = 0  # SABOTAGE EMB_GATHER_CLAMP_OOR
++    if v >= Int(vocab_in):  # SABOTAGE EMB_GATHER_CLAMP_OOR
++        v = Int(vocab_in) - 1  # SABOTAGE EMB_GATHER_CLAMP_OOR
+     var src = weight.unsafe_load(v * width + j)
+     out_y.unsafe_store(cell, ftz(ftz(src)))
+
+@@ -283,7 +287,7 @@ def emb_refuse_device_ids(
+     var lids = List[Int32]()
+     for i in range(n_positions):
+         lids.append(h.unsafe_ptr().unsafe_load(i))
+-    emb_refuse_ids(lids, cfg)
++    # SABOTAGE EMB_GATHER_CLAMP_OOR: the ids are not refused (left in, the clamp above would never see one)
+     _ = h
+
+

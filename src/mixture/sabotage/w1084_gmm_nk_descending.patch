@@ -1,0 +1,12 @@
+diff --git a/mixture/checks/mstep.mojo b/mixture/checks/mstep.mojo
+--- a/mixture/checks/mstep.mojo
++++ b/mixture/checks/mstep.mojo
+@@ -386,7 +386,7 @@
+     var acc = Float32(0.0)
+     if Int(row_major) != 0:
+         for i in range(cnt):
+-            acc = ftz(acc + ftz(src.unsafe_load(i * ncomp + k)))
++            acc = ftz(acc + ftz(src.unsafe_load((cnt - 1 - i) * ncomp + k)))  # SABOTAGE w1084-gmm-nk-descending: the samples from the last to the first
+     else:
+         var base = Int(src_off) + k * cnt
+         for i in range(cnt):

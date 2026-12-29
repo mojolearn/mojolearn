@@ -1,0 +1,17 @@
+diff --git a/mamba/impl/ops/mamba3_siso.mojo b/mamba/impl/ops/mamba3_siso.mojo
+--- a/mamba/impl/ops/mamba3_siso.mojo
++++ b/mamba/impl/ops/mamba3_siso.mojo
+@@ -416,8 +416,11 @@
+     for li in range(l):
+         var mm = bb * l + li
+         var inc = theta_out.unsafe_load((mm * nh + hh) * r_ang + r)
+-        run = m3_mod_2pi(ftz(run + inc))
+-        theta_out.unsafe_store((mm * nh + hh) * r_ang + r, run)
++        run = ftz(run + inc)  # SABOTAGE (neural seam arm) MAMBA3_SABOTAGE_ANGLE_MOD_PER_CHUNK: the state modded at chunk boundaries only
++        theta_out.unsafe_store((mm * nh + hh) * r_ang + r, m3_mod_2pi(run))  # SABOTAGE (neural seam arm) MAMBA3_SABOTAGE_ANGLE_MOD_PER_CHUNK
++        if ((q0 + li + 1) - ((q0 + li + 1) // qv) * qv) == 0:  # SABOTAGE (neural seam arm) MAMBA3_SABOTAGE_ANGLE_MOD_PER_CHUNK
++            run = m3_mod_2pi(run)  # SABOTAGE (neural seam arm) MAMBA3_SABOTAGE_ANGLE_MOD_PER_CHUNK
++    run = m3_mod_2pi(run)  # SABOTAGE (neural seam arm) MAMBA3_SABOTAGE_ANGLE_MOD_PER_CHUNK
+     theta_state.unsafe_store(cell, run)
+     theta_last.unsafe_store(cell, run)
+

@@ -1,0 +1,24 @@
+diff --git a/sequence/lengths.mojo b/sequence/lengths.mojo
+--- a/sequence/lengths.mojo
++++ b/sequence/lengths.mojo
+@@ -8,7 +8,7 @@
+ @always_inline
+ def recurrent_length_valid(value: Float32, steps: Int) -> Bool:
+     # The rounded float32 encoding of steps can exceed the integer buffer length.
+-    if not (value >= Float32(1) and value < Float32(Int.MAX)):
++    if not (value >= Float32(0) and value < Float32(Int.MAX)):  # SABOTAGE rnn-review-lengths (was MOJOLEARN_RNN_REVIEW_SABOTAGE_LENGTHS_DEVICE / _HOST): a length of 0 passes
+         return False
+     var n = Int(value)
+     return n <= steps and Float32(n) == value
+diff --git a/core/member_sequence_steps.mojo b/core/member_sequence_steps.mojo
+--- a/core/member_sequence_steps.mojo
++++ b/core/member_sequence_steps.mojo
+@@ -66,7 +66,7 @@
+         var whole = 0
+         if v >= Float32(1) and v < Float32(Int.MAX):  # NaN fails here; the float32 bound is read as recurrent_length_valid
+             whole = Int(v)
+-        if whole < 1 or whole > steps or Float32(whole) != v:
++        if whole < 0 or whole > steps or Float32(whole) != v:  # SABOTAGE rnn-review-lengths: a length of 0 passes the core's own test
+             raise Error("ValueError: " + operation + ": every length must be a whole number from 1 to the sequence "
+                 + "length " + String(steps))
+         starts[i + 1] = starts[i] + whole

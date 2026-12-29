@@ -99,8 +99,7 @@ The full list is contract section 16. The five that bear on THIS file.
 
 1. `training/checks/optimizer_check.mojo`. **No gate exists**, so
    device-equals-oracle has never been checked, launch invariance has
-   never been checked, and every sabotage switch below has been built
-   zero times.
+   never been checked.
 2. A `kernel_matrix.mojo` row for `OPT_TPB`. It is a literal 256 and
    `column_max_block_size(COLUMN_SPEC_BASELINE)` is 128.
 3. ~~A DEVICE-SIDE non-finite refusal pass. `identical_clip_grad_norm`
@@ -185,253 +184,18 @@ from training.checks.optimizer_contract import (
 
 
 # ===========================================================================
-# THE SABOTAGE SWITCHES (contract section 12)
+# THE FAULT ARMS (contract section 12)
 # ===========================================================================
-# OFF in every build that does not name them. Each is a specific way to
-# break the contract that a plausible implementation could reach by
-# accident, and each exists so the gate can be shown to FAIL -- "a check
-# that has never failed is a check nobody has tested".
-#
-# Build with, for example --
-#     tools/with_identical_mode.sh pixi run mojo run \
-#         -D MOJOLEARN_OPT_SABOTAGE_EPS_INSIDE_SQRT=1 \
-#         -I . training/checks/optimizer_check.mojo
-#
-# **EVERY ONE OF THEM HAS A FIXTURE PROPERTY WITHOUT WHICH IT IS INERT**,
-# and the property is written beside the switch rather than left for the
-# gate author to rediscover. An elementwise update passes almost any
-# fixture, so the inert cases here are the rule and not the exception.
-
-#: `sqrt(v_hat + eps)` instead of `sqrt(v_hat) + eps`. Contract 4d.
-#: INERT unless the fixture plants `v` in the 1e-20 to 1e-12 band. With
-#: `eps = 1e-8`, `eps^2` is 1e-16, and an ordinary gradient gives `v`
-#: around 1e-4 where the two spellings agree to the last bit.
-comptime SAB_EPS_INSIDE_SQRT = is_defined[
-    "MOJOLEARN_OPT_SABOTAGE_EPS_INSIDE_SQRT"
-]()
-
-#: `identical_rsqrt(v)` and a multiply instead of `sqrt` then `div`.
-#: Contract 4b. INERT on a handful of round `v`: DEVIATION 741 measured
-#: the pinned `1/sqrt` off the correctly rounded rsqrt on 134,858 of
-#: 520,133 positive-normal lanes, so about three quarters of inputs agree.
-#: Needs THOUSANDS of hashed `v`, and the result must be read on all three
-#: columns before anything is concluded (the DEVIATION 258 lesson).
-comptime SAB_RSQRT = is_defined["MOJOLEARN_OPT_SABOTAGE_RSQRT"]()
-
-#: `m * (1/denom)` instead of `m / denom`. Contract 4c. **INERT on
-#: power-of-two denominators, where a reciprocal-multiply is EXACT.**
-comptime SAB_RECIP_MUL = is_defined["MOJOLEARN_OPT_SABOTAGE_RECIP_MUL"]()
-
-#: AdamW's decay folded into the GRADIENT instead of applied to the
-#: PARAMETER. Contract 7.4. **INERT at `weight_decay == 0`, where the two
-#: algorithms are the same arithmetic -- and 0 is the reference's own
-#: default. This is the single most likely vacuous gate in the lane.**
-comptime SAB_ADAMW_AS_ADAM = is_defined[
-    "MOJOLEARN_OPT_SABOTAGE_ADAMW_AS_ADAM"
-]()
-
-#: `p - lr*wd*p` instead of `p * (1 - lr*wd)`. Contract 7.4a. INERT when
-#: `lr*wd` is a power of two, and weak at tiny `p`.
-comptime SAB_DECAY_ADD_FORM = is_defined[
-    "MOJOLEARN_OPT_SABOTAGE_DECAY_ADD_FORM"
-]()
-
-#: `m + c1*(g - m)`, the `lerp_` spelling, instead of PRODUCT then FMA.
-#: Contract 7.2a. INERT when `g` and `m` are in the same binade with no
-#: low bits to lose.
-comptime SAB_MOMENT_LERP = is_defined["MOJOLEARN_OPT_SABOTAGE_MOMENT_LERP"]()
-
-#: `(c2*g)*g` instead of `c2*(g*g)`. Contract 7.2b. INERT on round `g`.
-comptime SAB_SQ_ASSOC = is_defined["MOJOLEARN_OPT_SABOTAGE_SQ_ASSOC"]()
-
-#: Explicit `m_hat` and `v_hat` and `lr *` at the end, the documented-
-#: pseudocode shape, instead of the step-size-and-denominator shape.
-#: Contract 7.2c. No fixture property is known to make this inert, which
-#: is itself a claim that has not been checked -- report the moved-cell
-#: count, do not assume it separates.
-comptime SAB_MHAT_FORM = is_defined["MOJOLEARN_OPT_SABOTAGE_MHAT_FORM"]()
-
-#: O14 as a rounded product then a rounded add. Contract 7.2d.
-#: **THIS IS THE MOST IMPORTANT INERT CASE IN THE FILE.**
-#: `check-ieee-arith` scored Metal as UNFUSED over 2^20 HASHED patterns
-#: and the verdict was WRONG, because ZERO of those patterns separate a
-#: fused `a*b + c` from an unfused one -- random exponents put the product
-#: and the addend so far apart that both spellings round identically. The
-#: fixture must be BUILT to separate, meaning `step_size * q` and `p`
-#: within a few binades with the product's tail nonzero. A random fixture
-#: reports this arm INERT and the report is false.
-comptime SAB_UNFUSED_UPDATE = is_defined[
-    "MOJOLEARN_OPT_SABOTAGE_UNFUSED_UPDATE"
-]()
-
-#: Flush only at the store, not at every intermediate. Contract section 6.
-#: INERT on any fixture whose gradients are within a few binades of 1.0.
-#: **Plant a gradient near 1e-25, where the VALUE is a perfectly ordinary
-#: normal and the SQUARE is not representable as one.**
-comptime SAB_FTZ_LATE = is_defined["MOJOLEARN_OPT_SABOTAGE_FTZ_LATE"]()
-
-#: Skip the clip rescale when the coefficient is exactly 1.0. Contract
-#: 3.4c. INERT on normal gradients -- `fma(1.0, x, -0.0)` returns `x`
-#: exactly for every finite `x`. **Plant a SUBNORMAL gradient cell, and
-#: compare the `clip.grad` stage, not `param.out`**, because the
-#: optimizer's own load flushes and the difference is card visible and
-#: downstream inert.
-comptime SAB_CLIP_SKIP_AT_ONE = is_defined[
-    "MOJOLEARN_OPT_SABOTAGE_CLIP_SKIP_AT_ONE"
-]()
-
-#: One flat `sqrt(sum_j sumsq_j)` instead of the reference's two-level
-#: `sqrt(sum_j norm_j^2)`. Contract 3.1. INERT at `J == 1`.
-comptime SAB_CLIP_FLAT_NORM = is_defined[
-    "MOJOLEARN_OPT_SABOTAGE_CLIP_FLAT_NORM"
-]()
-
-#: Reverse the `param_id` order of the cross-tensor fold. Contract 3.3.
-#: **INERT at `J == 2`: reversing two elements swaps the two children of
-#: ONE tree node and `a + b` equals `b + a` bitwise.** Needs `J >= 3`,
-#: prefer `J = 5` so the odd-tail carry fires twice.
-comptime SAB_CLIP_PARAM_ORDER = is_defined[
-    "MOJOLEARN_OPT_SABOTAGE_CLIP_PARAM_ORDER"
-]()
-
-#: A hand-written serial fold instead of the v1 GEMM. Contract 3.2.
-#: **INERT when every `N <= 128`: there `P == 1`, the tree has no
-#: arithmetic node, and the v1 answer IS the serial ascending chain.**
-#: Needs `N > 128`, and `N = 300` for the ragged 44-element last leaf.
-comptime SAB_CLIP_SERIAL_FOLD = is_defined[
-    "MOJOLEARN_OPT_SABOTAGE_CLIP_SERIAL_FOLD"
-]()
-
-#: The clip partition reads the LAUNCH instead of `contract_leaf_size(N)`.
-#: Contract 3.2 and gemm contract section 6's first sentence. INERT under
-#: a single launch geometry; needs the geometry sweep.
-comptime SAB_CLIP_BLOCK_PARTITION = is_defined[
-    "MOJOLEARN_OPT_SABOTAGE_CLIP_BLOCK_PARTITION"
-]()
-
-#: `beta^t` by running product instead of `pow_int_f32`. Contract 5.1.
-#: **INERT at `t <= 6`: the two spellings agree exactly through `t = 6`
-#: for `beta = 0.9` and `beta = 0.999` alike (PREDICTED, derived
-#: off-repository, not measured).** Run to `t >= 8`, ideally 1000.
-comptime SAB_POW_RUNNING = is_defined["MOJOLEARN_OPT_SABOTAGE_POW_RUNNING"]()
-
-#: `beta^t` through `identical_pow`, which is `exp(t * log(beta))`.
-#: Contract 5.1. Separates at `t = 1`; a cheap arm, worth keeping for
-#: exactly that reason.
-comptime SAB_POW_EXPLOG = is_defined["MOJOLEARN_OPT_SABOTAGE_POW_EXPLOG"]()
-
-#: Recompute the host scalars INSIDE the kernel, per element. Contract
-#: 7.1's ban. **THIS ARM IS EXPECTED TO BE BIT-INERT**, because the
-#: recomputation uses the same pinned primitives. It is a REACH probe, not
-#: a bit probe -- it proves the kernel could reach the scalars -- and its
-#: result must be REPORTED as inert rather than counted as a pass. An arm
-#: whose predicted answer is "no bits move" is worth having only when it
-#: is labelled that way in advance, which is what this comment does.
-comptime SAB_SCALARS_PER_ELEMENT = is_defined[
-    "MOJOLEARN_OPT_SABOTAGE_SCALARS_PER_ELEMENT"
-]()
-
-#: `b_1 = c_damp * g` instead of the COPY `b_1 = g`. Contract 7.3a.
-#: **INERT at `dampening == 0`, which is the default**, because `c_damp`
-#: is then exactly 1.0.
-comptime SAB_MOMENTUM_FIRST_STEP = is_defined[
-    "MOJOLEARN_OPT_SABOTAGE_MOMENTUM_FIRST_STEP"
-]()
-
-#: `b + momentum*g` instead of `g + momentum*b`. Contract 7.3c. INERT at
-#: `momentum == 0`, and ALSO inert at `t = 1`, where `b == g` makes the
-#: two readings one expression.
-comptime SAB_NESTEROV_ORDER = is_defined[
-    "MOJOLEARN_OPT_SABOTAGE_NESTEROV_ORDER"
-]()
-
-comptime ANY_SABOTAGE = (
-    SAB_EPS_INSIDE_SQRT
-    or SAB_RSQRT
-    or SAB_RECIP_MUL
-    or SAB_ADAMW_AS_ADAM
-    or SAB_DECAY_ADD_FORM
-    or SAB_MOMENT_LERP
-    or SAB_SQ_ASSOC
-    or SAB_MHAT_FORM
-    or SAB_UNFUSED_UPDATE
-    or SAB_FTZ_LATE
-    or SAB_CLIP_SKIP_AT_ONE
-    or SAB_CLIP_FLAT_NORM
-    or SAB_CLIP_PARAM_ORDER
-    or SAB_CLIP_SERIAL_FOLD
-    or SAB_CLIP_BLOCK_PARTITION
-    or SAB_POW_RUNNING
-    or SAB_POW_EXPLOG
-    or SAB_SCALARS_PER_ELEMENT
-    or SAB_MOMENTUM_FIRST_STEP
-    or SAB_NESTEROV_ORDER
-)
-
-#: lane w995 (2026-12-28): the arms that respell a statement INSIDE the Adam element (SAB_ADAMW_AS_ADAM only flips
-#: the flag the one body reads) or the SGD element. A build with none of them, every shipped build, runs
-#: sequence/opt_torch_body.mojo's one element body in every kernel below; a build with one keeps the contract's
-#: statements written out around the arm it plants, as the arm needs the neighbours it differs from.
-comptime SAB_ADAM_ELEMENT = (
-    SAB_EPS_INSIDE_SQRT
-    or SAB_RSQRT
-    or SAB_RECIP_MUL
-    or SAB_DECAY_ADD_FORM
-    or SAB_MOMENT_LERP
-    or SAB_SQ_ASSOC
-    or SAB_MHAT_FORM
-    or SAB_UNFUSED_UPDATE
-    or SAB_FTZ_LATE
-)
-comptime SAB_SGD_ELEMENT = SAB_MOMENTUM_FIRST_STEP or SAB_NESTEROV_ORDER
-
-
-def optimizer_sabotage_name() -> String:
-    """The active sabotage, for a check to print beside every number. Two
-    sabotages at once is a build nobody can interpret, so this returns the
-    first it finds and a gate should refuse a multi-arm build."""
-    if SAB_EPS_INSIDE_SQRT:
-        return String("EPS_INSIDE_SQRT")
-    if SAB_RSQRT:
-        return String("RSQRT")
-    if SAB_RECIP_MUL:
-        return String("RECIP_MUL")
-    if SAB_ADAMW_AS_ADAM:
-        return String("ADAMW_AS_ADAM")
-    if SAB_DECAY_ADD_FORM:
-        return String("DECAY_ADD_FORM")
-    if SAB_MOMENT_LERP:
-        return String("MOMENT_LERP")
-    if SAB_SQ_ASSOC:
-        return String("SQ_ASSOC")
-    if SAB_MHAT_FORM:
-        return String("MHAT_FORM")
-    if SAB_UNFUSED_UPDATE:
-        return String("UNFUSED_UPDATE")
-    if SAB_FTZ_LATE:
-        return String("FTZ_LATE")
-    if SAB_CLIP_SKIP_AT_ONE:
-        return String("CLIP_SKIP_AT_ONE")
-    if SAB_CLIP_FLAT_NORM:
-        return String("CLIP_FLAT_NORM")
-    if SAB_CLIP_PARAM_ORDER:
-        return String("CLIP_PARAM_ORDER")
-    if SAB_CLIP_SERIAL_FOLD:
-        return String("CLIP_SERIAL_FOLD")
-    if SAB_CLIP_BLOCK_PARTITION:
-        return String("CLIP_BLOCK_PARTITION")
-    if SAB_POW_RUNNING:
-        return String("POW_RUNNING")
-    if SAB_POW_EXPLOG:
-        return String("POW_EXPLOG")
-    if SAB_SCALARS_PER_ELEMENT:
-        return String("SCALARS_PER_ELEMENT")
-    if SAB_MOMENTUM_FIRST_STEP:
-        return String("MOMENTUM_FIRST_STEP")
-    if SAB_NESTEROV_ORDER:
-        return String("NESTEROV_ORDER")
-    return String("none")
-
+# Patches, one a seam (training/checks/sabotage/optimizer_*.patch), listed
+# with training/checks/optimizer_check.mojo in
+# tools/identity_lanes/neural.checks. **EVERY ONE OF THEM HAS A FIXTURE
+# PROPERTY WITHOUT WHICH IT IS INERT**; optimizer_check.mojo's
+# `arm_expectation` states it, with the case that sees the arm and the case
+# that must not. An arm of the Adam or the SGD element writes the element's
+# statements out in the kernel, because the shipped kernels and the host
+# oracle run the one body of sequence/opt_torch_body.mojo and a fault in it
+# would move both sides. (The SCALARS_PER_ELEMENT define, a reach probe that
+# by construction moved no bit, is deleted: a patch of it could not fail.)
 
 #: Record `adam.denom`, `adam.q` and `sgd.dir` into caller-supplied
 #: buffers. OFF by default so the shipped step performs no store it does
@@ -459,10 +223,6 @@ comptime OPT_RECORD_INTERMEDIATES = is_defined["MOJOLEARN_OPT_RECORD"]()
 #: this lane's write set.
 comptime OPT_TPB = 256
 
-#: The chunk count the two SABOTAGE-ONLY reduction kernels use when they
-#: stand in for the v1 GEMM. Never reached in a clean build.
-comptime SAB_CHUNKS = 64
-
 
 def _grid_for(n: Int) -> Int:
     """Blocks needed to cover `n` elements at `OPT_TPB`. Never 0, because
@@ -474,57 +234,20 @@ def _grid_for(n: Int) -> Int:
 
 
 # ===========================================================================
-# THE HOST SCALARS (contract 7.1), AND THE TWO POW SABOTAGES
+# THE HOST SCALARS (contract 7.1)
 # ===========================================================================
 
 
 def device_step_scalars(cfg: OptimizerConfig, t: Int) raises -> StepScalars:
-    """`optimizer_oracle.step_scalars`, with the two `beta^t` sabotage arms
-    wrapped around it.
-
-    **THE CLEAN PATH CALLS THE ORACLE'S OWN FUNCTION.** Not a copy of it.
-    A second spelling of the scalars is a second arithmetic wearing the
-    same name, and it is exactly the drift `identical_mul`'s docstring
-    complains about with `pinned_mul`'s three copies. The sabotage arms
-    below rebuild the whole struct rather than patching one field,
-    because `bc1`, `step_size` and `rt_bc2` all descend from `b1t` and
-    `b2t` and a patched field would leave the rest consistent with the
-    clean value, which would make the arm weaker than the defect it
-    models.
+    """`optimizer_oracle.step_scalars`: **THE ORACLE'S OWN FUNCTION.** Not a
+    copy of it. A second spelling of the scalars is a second arithmetic
+    wearing the same name, and it is exactly the drift `identical_mul`'s
+    docstring complains about with `pinned_mul`'s three copies. The two
+    `beta^t` fault arms are patches of this function, so they move the
+    device's scalars and not the oracle's.
 
     `[[mojo-string-float-roundtrip]]`: nothing here prints.
     """
-    comptime if SAB_POW_RUNNING or SAB_POW_EXPLOG:
-        var b1t = Float32(1.0)
-        var b2t = Float32(1.0)
-        comptime if SAB_POW_RUNNING:
-            # SABOTAGE: the running product, `t - 1` sequential roundings.
-            # A real implementation reaches this because it is one
-            # multiply per step instead of `log t`. INERT at `t <= 6`.
-            for _i in range(t):
-                b1t = ftz(identical_mul(b1t, cfg.beta1))
-                b2t = ftz(identical_mul(b2t, cfg.beta2))
-        else:
-            # SABOTAGE: a general pow, `exp(t * log(beta))`. Not exact
-            # even at t = 1, so this one separates immediately.
-            b1t = ftz(identical_pow(cfg.beta1, Float32(t)))
-            b2t = ftz(identical_pow(cfg.beta2, Float32(t)))
-        var one = Float32(1.0)
-        var bc1 = ftz(one - b1t)
-        var bc2 = ftz(one - b2t)
-        return StepScalars(
-            b1t,
-            b2t,
-            bc1,
-            bc2,
-            ftz(identical_div(cfg.lr, bc1)),
-            ftz(identical_sqrt(bc2)),
-            ftz(one - cfg.beta1),
-            ftz(one - cfg.beta2),
-            ftz(one - ftz(identical_mul(cfg.lr, cfg.weight_decay))),
-            -cfg.lr,
-            ftz(one - cfg.dampening),
-        )
     return step_scalars(cfg, t)
 
 
@@ -629,9 +352,9 @@ def _adam_update_body(
 
     Every argument after `n_in` is a HOST scalar (contract 7.1). This
     kernel cannot see `t`, cannot compute `beta1^t` and has no path to a
-    `pow`. `lr`, `bc1` and `bc2` are passed only because
-    `SAB_MHAT_FORM` needs them to spell the alternative it models; the
-    clean path uses `step_size` and `rt_bc2` and never reads them.
+    `pow`. `lr`, `bc1` and `bc2` are read only by the explicit m_hat /
+    v_hat fault patch (training/checks/sabotage/optimizer_mhat_form.patch);
+    this body uses `step_size` and `rt_bc2`.
 
     THE ELEMENTWISE PROPERTY IS THE WHOLE LAUNCH-INVARIANCE ARGUMENT.
     This kernel reads element `i` and writes element `i`. No shared
@@ -648,157 +371,21 @@ def _adam_update_body(
         return
 
     var is_adamw = is_adamw_in != Int32(0)
-    comptime if SAB_ADAMW_AS_ADAM:
-        # SABOTAGE: decoupled decay becomes coupled. Contract 7.4.
-        # **INERT at weight_decay == 0**, which is the default.
-        is_adamw = False
-
-    comptime if not SAB_ADAM_ELEMENT:
-        # lane w995: THE ONE ELEMENT BODY (sequence/opt_torch_body.mojo torch_adam_step at one element: seams O1
-        # .. O14, the statements written out below for the sabotage builds, in their order; the compiled fit's
-        # op_opt, the host oracle and the host's lane schedule run the same function). Inlined: the loads, the
-        # statements and the stores this thread made before, no call and no branch more. `lr`, `bc1` and `bc2`
-        # are not read here (SAB_MHAT_FORM's only).
-        var e = torch_adam_element[False](
-            param.unsafe_load(i), grad.unsafe_load(i), m_state.unsafe_load(i), v_state.unsafe_load(i), is_adamw,
-            weight_decay, decay_mul, beta1, c1, beta2, c2, rt_bc2, eps, step_size)
-        # (lane w703d) the store's own select: a NaN leaves as the one NaN word, so no pass follows the update
-        param.unsafe_store(i, nan_canon_value_f32(e[0]))
-        m_state.unsafe_store(i, e[1])
-        v_state.unsafe_store(i, e[2])
-        comptime if OPT_RECORD_INTERMEDIATES:
-            denom_out.unsafe_store(i, e[3])
-            q_out.unsafe_store(i, e[4])
-        return
-
-    # ---- SABOTAGE BUILDS ONLY from here (SAB_ADAM_ELEMENT): the contract's statements written out, each arm in
-    # the place of the seam it plants. Never compiled into a shipped build.
-    var g = ftz(grad.unsafe_load(i))  # O1, seam
-    var p = ftz(param.unsafe_load(i))  # O2, seam
-    var mp = ftz(m_state.unsafe_load(i))  # O3, seam
-    var vp = ftz(v_state.unsafe_load(i))  # O3, seam
-
-    comptime if SAB_FTZ_LATE:
-        # SABOTAGE: drop the load seams and flush only at the store.
-        # Contract section 6. INERT unless an INTERMEDIATE lands
-        # subnormal -- plant `g` near 1e-25 so `g*g` is 1e-50.
-        g = grad.unsafe_load(i)
-        p = param.unsafe_load(i)
-        mp = m_state.unsafe_load(i)
-        vp = v_state.unsafe_load(i)
-
-    if weight_decay != Float32(0.0):
-        if is_adamw:
-            # O4b. DECOUPLED, a PRODUCT on the PARAMETER.
-            comptime if SAB_DECAY_ADD_FORM:
-                # SABOTAGE: `p - lr*wd*p`, the additive reading.
-                var lw = ftz(identical_mul(lr, weight_decay))
-                p = ftz(identical_mul_add(-lw, p, p))
-            else:
-                p = ftz(identical_mul(decay_mul, p))
-        else:
-            # O4a. COUPLED, ONE fused rounding into the GRADIENT.
-            # NOTE the negative-zero caveat the oracle carries. This
-            # branch is NOT a free optimization, because `fma(0, p, g)`
-            # is not bitwise `g` when `g` is `-0.0`.
-            g = ftz(identical_mul_add(weight_decay, p, g))
-
-    # O5 and O6, a PRODUCT then an FMA. Contract 7.2a.
-    var m = Float32(0.0)
-    comptime if SAB_MOMENT_LERP:
-        # SABOTAGE: the `lerp_` spelling, `m + c1*(g - m)`.
-        var d = ftz(g - mp)
-        m = ftz(identical_mul_add(c1, d, mp))
-    else:
-        var ms = ftz(identical_mul(beta1, mp))
-        m = ftz(identical_mul_add(c1, g, ms))
-
-    # O7, O8, O9. Contract 7.2b, the square is formed FIRST.
-    var v = Float32(0.0)
-    var vs = ftz(identical_mul(beta2, vp))
-    comptime if SAB_SQ_ASSOC:
-        # SABOTAGE: `(c2*g)*g` instead of `c2*(g*g)`. INERT on round `g`.
-        var cg = ftz(identical_mul(c2, g))
-        v = ftz(identical_mul_add(cg, g, vs))
-    else:
-        var g2 = ftz(identical_mul(g, g))
-        v = ftz(identical_mul_add(c2, g2, vs))
-
-    comptime if SAB_FTZ_LATE:
-        # Under the late-flush arm the intermediates above were stored
-        # unflushed; recompute them that way so the arm is a whole
-        # spelling and not a half one.
-        var ms2 = identical_mul(beta1, mp)
-        m = identical_mul_add(c1, g, ms2)
-        var g2b = identical_mul(g, g)
-        v = identical_mul_add(c2, g2b, identical_mul(beta2, vp))
-
-    # O10 through O13, the denominator and the quotient.
-    var dn = Float32(0.0)
-    var q = Float32(0.0)
-    comptime if SAB_MHAT_FORM:
-        # SABOTAGE: the documented-pseudocode shape. `m_hat` and `v_hat`
-        # explicitly, `lr *` at the end. One more rounding.
-        var mh = ftz(identical_div(m, bc1))
-        var vh = ftz(identical_div(v, bc2))
-        dn = ftz(ftz(identical_sqrt(vh)) + eps)
-        q = ftz(identical_div(mh, dn))
-        var stepped = ftz(identical_mul(lr, q))
-        param.unsafe_store(i, nan_canon_value_f32(ftz(p - stepped)))
-        m_state.unsafe_store(i, ftz(m))
-        v_state.unsafe_store(i, ftz(v))
-        comptime if OPT_RECORD_INTERMEDIATES:
-            denom_out.unsafe_store(i, dn)
-            q_out.unsafe_store(i, q)
-        return
-
-    comptime if SAB_EPS_INSIDE_SQRT:
-        # SABOTAGE: `eps` inside the root. Contract 4d.
-        # INERT unless `v` is planted in the 1e-20 to 1e-12 band.
-        var vh2 = ftz(identical_div(v, bc2))
-        dn = ftz(identical_sqrt(ftz(vh2 + eps)))
-    else:
-        comptime if SAB_RSQRT:
-            # SABOTAGE: an rsqrt where the contract spells sqrt then div.
-            # Contract 4b. `identical_rsqrt` is `1/portable_sqrtf`, which
-            # DEVIATION 741 measured off the correctly rounded rsqrt on
-            # 134,858 of 520,133 positive normals -- so about three
-            # quarters of inputs agree and a small fixture is inert.
-            var r = ftz(identical_rsqrt(v))
-            var s2 = ftz(identical_div(Float32(1.0), r))
-            var inv_rt = ftz(identical_div(Float32(1.0), rt_bc2))
-            dn = ftz(ftz(identical_mul(s2, inv_rt)) + eps)
-        else:
-            var s = ftz(identical_sqrt(v))  # O10
-            var sd = ftz(identical_div(s, rt_bc2))  # O11
-            dn = ftz(sd + eps)  # O12, eps OUTSIDE the root
-
-    comptime if SAB_RECIP_MUL:
-        # SABOTAGE: a reciprocal and a multiply. Contract 4c.
-        # **EXACT, and therefore INERT, on a power-of-two denominator.**
-        var rd = ftz(identical_div(Float32(1.0), dn))
-        q = ftz(identical_mul(m, rd))
-    else:
-        q = ftz(identical_div(m, dn))  # O13, a TRUE divide
-
-    # O14. ONE fused rounding. Contract 7.2d.
-    var p_out = Float32(0.0)
-    comptime if SAB_UNFUSED_UPDATE:
-        # SABOTAGE: round the product, then round the subtract.
-        # **A RANDOM FIXTURE CANNOT SEE THIS.** Zero of 2^20 hashed
-        # patterns separated fused from unfused in `check-ieee-arith`.
-        var pr = ftz(identical_mul(step_size, q))
-        p_out = ftz(p - pr)
-    else:
-        p_out = ftz(identical_mul_add(-step_size, q, p))
-
+    # lane w995: THE ONE ELEMENT BODY (sequence/opt_torch_body.mojo torch_adam_step at one element: seams O1
+    # .. O14, in their order; the compiled fit's
+    # op_opt, the host oracle and the host's lane schedule run the same function). Inlined: the loads, the
+    # statements and the stores this thread made before, no call and no branch more. `lr`, `bc1` and `bc2`
+    # are not read here (the explicit m_hat / v_hat fault arm's only).
+    var e = torch_adam_element[False](
+        param.unsafe_load(i), grad.unsafe_load(i), m_state.unsafe_load(i), v_state.unsafe_load(i), is_adamw,
+        weight_decay, decay_mul, beta1, c1, beta2, c2, rt_bc2, eps, step_size)
     # (lane w703d) the store's own select: a NaN leaves as the one NaN word, so no pass follows the update
-    param.unsafe_store(i, nan_canon_value_f32(p_out))
-    m_state.unsafe_store(i, ftz(m))
-    v_state.unsafe_store(i, ftz(v))
+    param.unsafe_store(i, nan_canon_value_f32(e[0]))
+    m_state.unsafe_store(i, e[1])
+    v_state.unsafe_store(i, e[2])
     comptime if OPT_RECORD_INTERMEDIATES:
-        denom_out.unsafe_store(i, dn)
-        q_out.unsafe_store(i, q)
+        denom_out.unsafe_store(i, e[3])
+        q_out.unsafe_store(i, e[4])
 
 
 @always_inline
@@ -846,11 +433,11 @@ def adam_update_oop_kernel(
     read here are the values it reads. Read the two side by side: every line
     below names the seam it restates, and nothing else is spelled.
 
-    NOT CARRIED, on purpose: the sabotage arms (the byte LM refuses every
-    sabotage build in `_require_profile`) and the recorded intermediates
+    NOT CARRIED, on purpose: the recorded intermediates
     (the byte LM glue path refuses `OPT_RECORD_INTERMEDIATES` at compile
     time). The `lr`, `bc1` and `bc2` arguments exist in the shipped
-    signature only for `SAB_MHAT_FORM` and are not taken here.
+    signature only for the explicit m_hat / v_hat fault arm and are not
+    taken here.
 
     THIS FILE'S OWN WARNING APPLIES: a random fixture cannot separate a
     fused O14 from an unfused one. The transcription is checked by reading,
@@ -1042,55 +629,17 @@ def _sgd_update_element(
     """Contract 7.3, seams S1 through S5, for element `i` (the body of
     `sgd_update_kernel`, moved into an inlined helper by lane nr-small so
     the gated and one-launch kernels run the same arithmetic)."""
-    comptime if not SAB_SGD_ELEMENT:
-        # lane w995: THE ONE ELEMENT BODY (sequence/opt_torch_body.mojo torch_sgd_element: seams S1 .. S5, the
-        # statements written out below for the two sabotage builds; the compiled fit's op_opt and the host oracle
-        # run the same function). Inlined: the three loads, the statements and the stores this thread made before.
-        var e = torch_sgd_element[False](
-            param.unsafe_load(i), grad.unsafe_load(i), buf.unsafe_load(i), buf_initialized_in != Int32(0), momentum,
-            c_damp, weight_decay, nesterov_in != Int32(0), neg_lr)
-        if momentum != Float32(0.0):
-            buf.unsafe_store(i, e[1])
-        param.unsafe_store(i, nan_canon_value_f32(e[0]))  # S5 (the select: as Adam's)
-        comptime if OPT_RECORD_INTERMEDIATES:
-            dir_out.unsafe_store(i, e[2])
-        return
-
-    # ---- SABOTAGE BUILDS ONLY from here (SAB_SGD_ELEMENT)
-    var g = ftz(grad.unsafe_load(i))  # S1
-    var p = ftz(param.unsafe_load(i))  # S2
-
-    if weight_decay != Float32(0.0):
-        g = ftz(identical_mul_add(weight_decay, p, g))  # S3
-
-    var b = ftz(buf.unsafe_load(i))
+    # lane w995: THE ONE ELEMENT BODY (sequence/opt_torch_body.mojo torch_sgd_element: seams S1 .. S5; the
+    # compiled fit's op_opt and the host oracle
+    # run the same function). Inlined: the three loads, the statements and the stores this thread made before.
+    var e = torch_sgd_element[False](
+        param.unsafe_load(i), grad.unsafe_load(i), buf.unsafe_load(i), buf_initialized_in != Int32(0), momentum,
+        c_damp, weight_decay, nesterov_in != Int32(0), neg_lr)
     if momentum != Float32(0.0):
-        if buf_initialized_in == Int32(0):
-            comptime if SAB_MOMENTUM_FIRST_STEP:
-                # SABOTAGE: apply the dampening on the step that CREATES
-                # the buffer. Contract 7.3a.
-                # **INERT at dampening == 0, which is the default.**
-                b = ftz(identical_mul(c_damp, g))
-            else:
-                # A COPY. No arithmetic, no seam of its own.
-                b = g
-        else:
-            var bs = ftz(identical_mul(momentum, b))
-            b = ftz(identical_mul_add(c_damp, g, bs))
-        buf.unsafe_store(i, ftz(b))
-        if nesterov_in != Int32(0):
-            comptime if SAB_NESTEROV_ORDER:
-                # SABOTAGE: the transposed reading. Contract 7.3c.
-                # INERT at t = 1, where b == g.
-                g = ftz(identical_mul_add(momentum, g, b))
-            else:
-                g = ftz(identical_mul_add(momentum, b, g))
-        else:
-            g = b
-
-    param.unsafe_store(i, nan_canon_value_f32(ftz(identical_mul_add(neg_lr, g, p))))  # S5 (the select: as Adam's)
+        buf.unsafe_store(i, e[1])
+    param.unsafe_store(i, nan_canon_value_f32(e[0]))  # S5 (the select: as Adam's)
     comptime if OPT_RECORD_INTERMEDIATES:
-        dir_out.unsafe_store(i, g)
+        dir_out.unsafe_store(i, e[2])
 
 
 # ===========================================================================
@@ -1167,71 +716,12 @@ def clip_scale_kernel(
     converged. This clause protects the `clip.grad` stage and any other
     consumer of the gradient buffer -- a logger, a second optimizer, a
     gradient-statistics pass -- and it does not protect `param.out`. A
-    gate for `SAB_CLIP_SKIP_AT_ONE` that compares `param.out` will report
+    gate for optimizer_clip_skip_at_one.patch that compares `param.out` will report
     the sabotage inert and the report will be true and useless."""
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i >= Int(n_in):
         return
-    comptime if SAB_CLIP_SKIP_AT_ONE:
-        if coef == Float32(1.0):
-            return
     grad.unsafe_store(i, ftz(identical_mul(coef, ftz(grad.unsafe_load(i)))))
-
-
-def sab_chunk_sumsq_kernel(
-    partials: MutPointer[Float32, MutAnyOrigin],
-    src: MutPointer[Float32, MutAnyOrigin],
-    begin_in: Int32,
-    count_in: Int32,
-    chunks_in: Int32,
-):
-    """**SABOTAGE ONLY.** A sum of squares whose partition is `chunks_in`
-    equal pieces rather than `contract_leaf_size(N)` leaves, each summed
-    serially and ascending.
-
-    At `chunks == 1` this is `SAB_CLIP_SERIAL_FOLD` -- the whole-N
-    ascending chain, which is what a hand-written fold gives and which
-    equals the v1 answer if and only if `P == 1`, that is `N <= 128`.
-    At `chunks` derived from the launch it is
-    `SAB_CLIP_BLOCK_PARTITION` -- a partition that reads the LAUNCH, which
-    gemm contract section 6's first sentence forbids in those words.
-
-    Unreached in a clean build."""
-    var chunks = Int(chunks_in)
-    var c = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if c >= chunks:
-        return
-    var count = Int(count_in)
-    var begin = Int(begin_in)
-    var per = (count + chunks - 1) // chunks
-    var lo = c * per
-    var hi = lo + per
-    if hi > count:
-        hi = count
-    var acc = Float32(0.0)
-    for p in range(lo, hi):
-        var x = ftz(src.unsafe_load(begin + p))
-        acc = ftz(identical_mul_add(x, x, acc))
-    partials.unsafe_store(c, ftz(acc))
-
-
-def sab_combine_kernel(
-    dst: MutPointer[Float32, MutAnyOrigin],
-    partials: MutPointer[Float32, MutAnyOrigin],
-    idx_in: Int32,
-    count_in: Int32,
-):
-    """**SABOTAGE ONLY.** A serial ascending fold of `count_in` partials
-    into `dst[idx_in]`. This is the shape
-    `core/gram_splitk.mojo::gram_splitk_reduce_kernel` ships and that the
-    gemm contract required before its Phase 2 call -- an `O(P)` dependency
-    chain where v1's tree has `O(log P)`. Unreached in a clean build."""
-    if Int(block_idx.x) != 0 or Int(thread_idx.x) != 0:
-        return
-    var acc = Float32(0.0)
-    for t in range(Int(count_in)):
-        acc = ftz(ftz(acc) + ftz(partials.unsafe_load(t)))
-    dst.unsafe_store(Int(idx_in), ftz(acc))
 
 
 def identical_clip_coefficient(
@@ -1248,45 +738,29 @@ def identical_clip_coefficient(
     """Original cross-tensor norm and coefficient, after tensor sumsq values. `refuse_nonfinite` False (lane w642:
     clip_grad_norm_'s error_if_nonfinite=False, torch's default) returns the coefficient of a non-finite norm (0 for
     an infinite one, NaN for NaN) instead of refusing it; one Bool read per clip."""
-    # C3, then C4. Under the flat-norm sabotage the per-tensor sqrt is
-    # skipped entirely and the sumsq values are summed directly, which is
-    # `sqrt(sum_j sumsq_j)` -- the one-level form the reference does not
-    # use. Contract 3.1. INERT at J == 1.
-    comptime if SAB_CLIP_FLAT_NORM:
-        step_count_launch()
-        ctx.enqueue_function[sab_combine_kernel](
-            total_cell.unsafe_ptr(),
-            sumsq.unsafe_ptr(),
-            Int32(0),
-            Int32(j_count),
-            grid_dim=(1, 1, 1),
-            block_dim=(1, 1, 1),
-        )
-        step_count_sync()
-        ctx.synchronize()
+    # C3, then C4.
+    step_count_launch()
+    ctx.enqueue_function[sqrt_vec_kernel](
+        norms.unsafe_ptr(),
+        sumsq.unsafe_ptr(),
+        Int32(j_count),
+        grid_dim=(_grid_for(j_count), 1, 1),
+        block_dim=(OPT_TPB, 1, 1),
+    )
+    step_count_sync()
+    ctx.synchronize()
+    var na = norms.create_sub_buffer[DType.float32](0, j_count)
+    var nb = norms.create_sub_buffer[DType.float32](0, j_count)
+    var tv = total_cell.create_sub_buffer[DType.float32](0, 1)
+    comptime if NN57_NORM_PROFILE:
+        nn_reduce_pointer_into[128, True](ctx, tv.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), na.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), ws.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), j_count)
     else:
-        step_count_launch()
-        ctx.enqueue_function[sqrt_vec_kernel](
-            norms.unsafe_ptr(),
-            sumsq.unsafe_ptr(),
-            Int32(j_count),
-            grid_dim=(_grid_for(j_count), 1, 1),
-            block_dim=(OPT_TPB, 1, 1),
-        )
-        step_count_sync()
-        ctx.synchronize()
-        var na = norms.create_sub_buffer[DType.float32](0, j_count)
-        var nb = norms.create_sub_buffer[DType.float32](0, j_count)
-        var tv = total_cell.create_sub_buffer[DType.float32](0, 1)
-        comptime if NN57_NORM_PROFILE:
-            nn_reduce_pointer_into[128, True](ctx, tv.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), na.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), ws.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), j_count)
-        else:
-            identical_gemm_into(ctx, tv, na, nb, ws, 1, 1, j_count, OP_NT)
-        step_count_sync()
-        ctx.synchronize()
-        _ = na
-        _ = nb
-        _ = tv
+        identical_gemm_into(ctx, tv, na, nb, ws, 1, 1, j_count, OP_NT)
+    step_count_sync()
+    ctx.synchronize()
+    _ = na
+    _ = nb
+    _ = tv
 
     step_count_launch()
     ctx.enqueue_function[clip_finish_kernel](
@@ -1324,7 +798,6 @@ def identical_clip_grad_norm(
     mut total_cell: DeviceBuffer[DType.float32],
     mut out2: DeviceBuffer[DType.float32],
     mut ws: DeviceBuffer[DType.float32],
-    mut sab_partials: DeviceBuffer[DType.float32],
     offsets: List[Int],
     max_norm: Float32,
     refuse_nonfinite: Bool = True,
@@ -1349,7 +822,6 @@ def identical_clip_grad_norm(
         `ws`           `identical_optimizer_workspace_floats(offsets)`,
                        which is the max over the per-tensor GEMMs and the
                        cross-tensor one
-        `sab_partials` `SAB_CHUNKS`, unread in a clean build
 
     THE REDUCTION IS DELEGATED AND THAT IS THE CLAUSE. Each `sumsq_j` is
     `identical_gemm_into(..., 1, 1, N_j, OP_NT)` with the gradient as both
@@ -1388,65 +860,26 @@ def identical_clip_grad_norm(
     for j in range(j_count):
         var begin = offsets[j]
         var count = offsets[j + 1] - begin
-        # Where the norm LANDS is `param_id` order. The sabotage writes it
-        # backwards and changes nothing else, so what it moves is the
-        # cross-tensor fold's order and only that.
+        # Where the norm LANDS is `param_id` order.
         var slot = j
-        comptime if SAB_CLIP_PARAM_ORDER:
-            slot = j_count - 1 - j
 
-        comptime if SAB_CLIP_SERIAL_FOLD or SAB_CLIP_BLOCK_PARTITION:
-            var chunks = 1
-            comptime if SAB_CLIP_BLOCK_PARTITION:
-                # SABOTAGE: the partition is derived from the LAUNCH --
-                # one chunk per BLOCK at `OPT_TPB` -- instead of from
-                # `contract_leaf_size(N)`. gemm contract section 6's first
-                # sentence forbids exactly this, and the property it
-                # breaks is that the partition is a pure function of `N`
-                # and the PROFILE. Here it is a function of `N` and
-                # `OPT_TPB`, and `OPT_TPB` is an EXECUTION constant.
-                chunks = _grid_for(count)
-                if chunks > SAB_CHUNKS:
-                    chunks = SAB_CHUNKS
-            step_count_launch()
-            ctx.enqueue_function[sab_chunk_sumsq_kernel](
-                sab_partials.unsafe_ptr(),
-                grad.unsafe_ptr(),
-                Int32(begin),
-                Int32(count),
-                Int32(chunks),
-                grid_dim=(_grid_for(chunks), 1, 1),
-                block_dim=(OPT_TPB, 1, 1),
-            )
-            step_count_launch()
-            ctx.enqueue_function[sab_combine_kernel](
-                sumsq.unsafe_ptr(),
-                sab_partials.unsafe_ptr(),
-                Int32(slot),
-                Int32(chunks),
-                grid_dim=(1, 1, 1),
-                block_dim=(1, 1, 1),
-            )
-            step_count_sync()
-            ctx.synchronize()
+        # Two views of the same range so that the two
+        # `mut` operands are distinct locals; the GEMM only reads
+        # them.
+        var ga = grad.create_sub_buffer[DType.float32](begin, count)
+        var gb = grad.create_sub_buffer[DType.float32](begin, count)
+        var cv = sumsq.create_sub_buffer[DType.float32](slot, 1)
+        comptime if NN57_NORM_PROFILE:
+            nn_reduce_pointer_into[128, True](ctx, cv.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), ga.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), ws.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), count)
         else:
-            # THE CLEAN PATH. Two views of the same range so that the two
-            # `mut` operands are distinct locals; the GEMM only reads
-            # them.
-            var ga = grad.create_sub_buffer[DType.float32](begin, count)
-            var gb = grad.create_sub_buffer[DType.float32](begin, count)
-            var cv = sumsq.create_sub_buffer[DType.float32](slot, 1)
-            comptime if NN57_NORM_PROFILE:
-                nn_reduce_pointer_into[128, True](ctx, cv.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), ga.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), ws.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), count)
-            else:
-                identical_gemm_into(ctx, cv, ga, gb, ws, 1, 1, count, OP_NT)
-            step_count_sync()
-            ctx.synchronize()
-            # The keep-alives. Without these three the views are dead at
-            # the `.unsafe_ptr()` inside the call above.
-            _ = ga
-            _ = gb
-            _ = cv
+            identical_gemm_into(ctx, cv, ga, gb, ws, 1, 1, count, OP_NT)
+        step_count_sync()
+        ctx.synchronize()
+        # The keep-alives. Without these three the views are dead at
+        # the `.unsafe_ptr()` inside the call above.
+        _ = ga
+        _ = gb
+        _ = cv
 
     var coef = identical_clip_coefficient(ctx, sumsq, norms, total_cell, out2,
                                            ws, j_count, max_norm, refuse_nonfinite)
@@ -1472,7 +905,6 @@ def identical_clip_grad_norm_batched(
     mut total_cell: DeviceBuffer[DType.float32],
     mut out2: DeviceBuffer[DType.float32],
     mut ws: DeviceBuffer[DType.float32],
-    mut sab_partials: DeviceBuffer[DType.float32],
     offsets: List[Int],
     max_norm: Float32,
     refuse_nonfinite: Bool = True,
@@ -1485,11 +917,7 @@ def identical_clip_grad_norm_batched(
     across the coefficient's first wait (the reason the original waits per
     tensor), and the one in-order queue already orders each GEMM's use of
     `ws` after the previous one's. The same launches in the same order: the
-    same bits. Any clip sabotage build takes the original."""
-    comptime if SAB_CLIP_PARAM_ORDER or SAB_CLIP_SERIAL_FOLD or SAB_CLIP_BLOCK_PARTITION:
-        return identical_clip_grad_norm(
-            ctx, grad, sumsq, norms, total_cell, out2, ws, sab_partials, offsets, max_norm, refuse_nonfinite
-        )
+    same bits."""
     var j_count = len(offsets) - 1
     if j_count <= 0:
         return Float32(0.0)
@@ -1752,7 +1180,6 @@ def identical_optimizer_step(
     mut total_cell: DeviceBuffer[DType.float32],
     mut out2: DeviceBuffer[DType.float32],
     mut ws: DeviceBuffer[DType.float32],
-    mut sab_partials: DeviceBuffer[DType.float32],
     mut buf_initialized: List[Bool],
     offsets: List[Int],
     cfg: OptimizerConfig,
@@ -1879,7 +1306,6 @@ def identical_optimizer_step(
                 total_cell,
                 out2,
                 ws,
-                sab_partials,
                 offsets,
                 cfg.max_norm,
             )
@@ -1892,37 +1318,13 @@ def identical_optimizer_step(
                 total_cell,
                 out2,
                 ws,
-                sab_partials,
                 offsets,
                 cfg.max_norm,
             )
 
-    # PHASE 2. The oracle's own function (or, under the two pow arms, the
-    # sabotage wrapper). Contract 7.1's ban on recomputing these inside a
-    # kernel is a DESIGN rule, and `SAB_SCALARS_PER_ELEMENT` is its REACH
-    # probe -- expected bit-inert, reported as such, never counted as a
-    # pass.
+    # PHASE 2. The oracle's own function. Contract 7.1's ban on recomputing
+    # these inside a kernel is a DESIGN rule.
     var sc = device_step_scalars(cfg, t)
-    comptime if SAB_SCALARS_PER_ELEMENT:
-        # SABOTAGE: prove the scalars are reachable from inside the step
-        # by recomputing them here from `t` through the same primitives.
-        # The bits do not move, and the arm exists to say so out loud.
-        var b1 = pow_int_f32(cfg.beta1, t)
-        var b2 = pow_int_f32(cfg.beta2, t)
-        var one = Float32(1.0)
-        sc = StepScalars(
-            b1,
-            b2,
-            ftz(one - b1),
-            ftz(one - b2),
-            ftz(identical_div(cfg.lr, ftz(one - b1))),
-            ftz(identical_sqrt(ftz(one - b2))),
-            ftz(one - cfg.beta1),
-            ftz(one - cfg.beta2),
-            ftz(one - ftz(identical_mul(cfg.lr, cfg.weight_decay))),
-            -cfg.lr,
-            ftz(one - cfg.dampening),
-        )
 
     # PHASE 3.
     if cfg.kind == OPT_SGD:
@@ -2119,6 +1521,5 @@ def identical_optimizer_step(
     _ = total_cell
     _ = out2
     _ = ws
-    _ = sab_partials
     _ = gate_dev^
     _ = gate_host^

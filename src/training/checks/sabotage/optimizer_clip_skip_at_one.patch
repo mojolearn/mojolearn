@@ -1,0 +1,12 @@
+diff --git a/training/checks/optimizer.mojo b/training/checks/optimizer.mojo
+--- a/training/checks/optimizer.mojo
++++ b/training/checks/optimizer.mojo
+@@ -722,6 +722,8 @@
+     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+     if i >= Int(n_in):
+         return
++    if coef == Float32(1.0):  # SABOTAGE (neural seam arm) OPT_SABOTAGE_CLIP_SKIP_AT_ONE: no rescale, no flush of the cell
++        return  # SABOTAGE (neural seam arm) OPT_SABOTAGE_CLIP_SKIP_AT_ONE
+     grad.unsafe_store(i, ftz(identical_mul(coef, ftz(grad.unsafe_load(i)))))
+
+
