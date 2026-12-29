@@ -13,7 +13,8 @@ THE LENGTH: max_new_tokens of the call or the file; else the file's max_length, 
 tokens, no further than the model's max_position_embeddings.
 
 A SETTING OF THE FILE THAT IS NOT SERVED here and is not at its neutral value (num_beams above 1, repetition_penalty other
-than 1, ..) is kept by name and refused at the call that it would have changed: never dropped, and never at the load.
+than 1, ..) is kept by name and refused at the call that it would have changed, before any work and with the calls that do
+what it asks (`_own_way`): never dropped, and never at the load.
 """
 from core.native_json_value import (
     JsonDoc, JSON_NULL, JSON_FALSE, JSON_ARRAY, JSON_OBJECT, json_parse, json_member, json_count, json_item, json_kind,
@@ -61,10 +62,12 @@ struct CausalGeneration(Copyable, Movable):
         var told = "NotImplementedError: generation: the model's " + self.file + " sets "
         if len(self.refused) > 0:
             raise Error(told + self.refused[0]
-                + ", which is not served; take it out of the file, or set it to null, to generate without it")
+                + ", which is not served; take it out of the file, or set it to null, to generate without it; "
+                + _own_way(self.refused[0]))
         if not greedy and len(self.refused_sampling) > 0:
             raise Error(told + self.refused_sampling[0]
-                + ", which is not served; pass do_sample=False, or take it out of the file, to generate without it")
+                + ", which is not served; pass do_sample=False, or take it out of the file, to generate without it; "
+                + _own_way(self.refused_sampling[0]))
 
     def new_tokens(self, prompt: Int, ceiling: Int) raises -> Int:
         """The new tokens of a call that states none, after a prompt of `prompt` ids; `ceiling`: the model's
@@ -81,6 +84,19 @@ struct CausalGeneration(Copyable, Movable):
                 + String(whole) + ". This can lead to unexpected behavior. You should consider increasing `max_length` "
                 + "or, better yet, setting `max_new_tokens`.")
         return whole - prompt
+
+
+def _own_way(name: String) -> String:
+    """How this library's calls give what the setting `name` asks for. Error path only."""
+    if name == "num_return_sequences":
+        return "to get several continuations, give the prompt as that many rows with do_sample=True (each row draws its own)"
+    if name == "stop_strings" or name == "max_time":
+        return "to stop by it, read the ids from CausalLM.stream and close the stream when it is reached"
+    if name == "num_beams" or name == "force_words_ids" or name == "constraints":
+        return ("to search over beams, give the candidates as the rows of one batch to CausalLM.forward, whose logits score "
+                + "them all in one run")
+    return ("to apply it, run CausalLM.forward(ids, state) and CausalLM.step(ids, state), which answer each step's logits, and "
+            + "pick from the logits it changes")
 
 
 def _setting(doc: JsonDoc, root: Int, inner: Int, name: String) -> Int:
