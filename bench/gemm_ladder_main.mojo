@@ -118,8 +118,8 @@ WHAT THIS CARD CANNOT TELL YOU
     copies to the host, and this driver additionally reads the whole
     workspace back. Nothing here is a timing.
   * **IT CANNOT SEE `SABOTAGE_PAD_PLUS_ZERO` ON THIS FIXTURE. MEASURED, NOT
-    SUSPECTED.** This driver built with `-D MOJOLEARN_GEMM_SABOTAGE_PAD_PLUS_ZERO=1`
-    (the witness confirms it) runs a shape whose level 4 is SEVEN
+    SUSPECTED.** This driver built with gemm_pad_plus_zero.patch
+    (gemm/checks/sabotage/) runs a shape whose level 4 is SEVEN
     nodes wide so the carry path is genuinely taken, and produces a card
     IDENTICAL to the clean one at every level. The mechanism is arithmetic
     and not a plumbing failure: the sabotage replaces the bit-for-bit carry
@@ -148,7 +148,7 @@ THE THREE THINGS THIS DRIVER ASSERTS
    tower of levels the product does not read, it would be hashing something
    the profile does not use, and a green card would mean nothing. **This
    assertion is live, not decorative: it is the ONLY thing in this file that
-   catches `MOJOLEARN_GEMM_SABOTAGE_FOLD_SERIAL`**, which under the staged
+   catches gemm_fold_serial.patch**, which under the staged
    plan leaves every fold level bit-identical and rewrites the answer at the
    emit seam.
 2. **THE LADDER AGREES WITH THE NORMATIVE ANSWER
@@ -224,7 +224,6 @@ from gemm.checks.gemm_identical import (
     contract_partition,
     gemm_operand_strides,
     gemm_plan_name,
-    gemm_sabotage_name,
     identical_gemm_with_plan,
     identical_gemm_workspace_floats,
 )
@@ -773,19 +772,12 @@ def _run_shape(
                 "-- level bases are",
                 _level_bases_text(p_count, levels),
             )
-        if gemm_sabotage_name() == "none":
-            print(
-                "       This build names no sabotage, so this is a real"
-                " defect: the ladder is hashing memory the kernel did not"
-                " write, and those bytes are an allocator's leftovers."
-            )
-            fails += 1
-        else:
-            print(
-                "       Sabotage",
-                gemm_sabotage_name(),
-                "is active; recorded, not treated as this driver's failure.",
-            )
+        print(
+            "       This is a real"
+            " defect: the ladder is hashing memory the kernel did not"
+            " write, and those bytes are an allocator's leftovers."
+        )
+        fails += 1
 
     # ---- THE LADDER ----
     var top_level = List[Float32]()
@@ -928,12 +920,6 @@ def _check_top_level_is_the_output(
             "vs output",
             _show(cvals[first]),
         )
-    if gemm_sabotage_name() != "none":
-        print(
-            "        Sabotage",
-            gemm_sabotage_name(),
-            "is active -- this is the check firing, which is what it is for.",
-        )
     fails += 1
 
 
@@ -991,18 +977,11 @@ def _check_matches_oracle(
         _show(want[first]),
     )
     comptime if IDENTICAL_BUILD:
-        if gemm_sabotage_name() != "none":
-            print(
-                "        Sabotage",
-                gemm_sabotage_name(),
-                "is active -- the mismatch is the sabotage, as intended.",
-            )
-        else:
-            print(
-                "        This build names no sabotage and compiled"
-                " IDENTICAL, so this is a Phase 3 failure: an execution plan"
-                " changed the answer's bits."
-            )
+        print(
+            "        This build compiled"
+            " IDENTICAL, so this is a Phase 3 failure: an execution plan"
+            " changed the answer's bits."
+        )
         fails += 1
     else:
         print(
@@ -1019,12 +998,6 @@ def main() raises:
     print("== bench/gemm_ladder_main.mojo [" + _mode_name() + "] ==")
     print("profile mojolearn.identical.gemm.fp32.v1")
     print("plan", PLAN_SPLITK_STAGED, gemm_plan_name(PLAN_SPLITK_STAGED))
-    # THE SABOTAGE WITNESS, read from the comptime constant the kernel
-    # compiled against; read it back from the output before the card: a sabotage
-    # define that was passed and silently dropped produces a card identical to
-    # the clean one, which reads as "the ladder cannot see this defect" when
-    # the truth is "the defect was never built".
-    print("sabotage", gemm_sabotage_name())
     print("column", column_name(TARGET_COLUMN))
 
     var path = String(getenv("MOJOLEARN_IDENTITY_TRACE"))
@@ -1045,8 +1018,6 @@ def main() raises:
         + _mode_name()
         + "; plan "
         + gemm_plan_name(PLAN_SPLITK_STAGED)
-        + "; sabotage "
-        + gemm_sabotage_name()
         + "; column "
         + column_name(TARGET_COLUMN)
     )

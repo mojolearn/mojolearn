@@ -131,7 +131,7 @@ def lib_gemm_window_admit_for[column: Int]() -> Bool:
     chain at 33.80 and 34.04 s a step (38.83 before); GEMM 401.7 -> 323.6 ms
     a shard.
     `-D MOJOLEARN_GEMM_NO_WINDOW_ADMIT=1` is the revert arm (the shipped
-    step on every window); `-D MOJOLEARN_GEMM_SABOTAGE_ADMIT_ALWAYS=1`
+    step on every window); gemm/checks/sabotage/gemm_admit_always.patch
     admits every window and must FAIL the subnormal-forcing operands.
 
     Apple (lane/apple-identical-gemm, 2026-09-25): the same admission on the
@@ -143,7 +143,7 @@ def lib_gemm_window_admit_for[column: Int]() -> Bool:
     The block admission and its exact recompute are unchanged. PROVEN bit for
     bit on the M4 at small shapes (gemm_rtf_boundary_check, adversarial and
     mixed exponent operands, before and after hashes equal; the reach
-    sabotage `-D MOJOLEARN_GEMM_SABOTAGE_WINDOW_ADMIT_STEP=1` fails). Speed
+    sabotage gemm_window_admit_step.patch fails). Speed
     NOT measured on Apple (owed). `-D MOJOLEARN_GEMM_NO_WINDOW_ADMIT=1` is
     the revert arm on both columns."""
     comptime if is_defined["MOJOLEARN_GEMM_NO_WINDOW_ADMIT"]():

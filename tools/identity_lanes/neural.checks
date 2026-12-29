@@ -9,6 +9,11 @@ mamba/checks/mamba3_check.mojo	mamba/checks/sabotage/mamba3_segsum_descending.pa
 embedding/checks/embedding_check.mojo	embedding/checks/sabotage/embedding_fold_descending.patch
 training/checks/optimizer_check.mojo	training/checks/sabotage/optimizer_moment_lerp.patch
 training/checks/loss_check.mojo	training/checks/sabotage/loss_exp_stdlib.patch
+# the loss's device sums run on the FP32 GEMM contract's leaves and fold (lane w1084c: were MOJOLEARN_GEMM_SABOTAGE_* builds)
+training/checks/loss_check.mojo	gemm/checks/sabotage/gemm_fold_stride.patch	# column: gpu
+training/checks/loss_check.mojo	gemm/checks/sabotage/gemm_pad_plus_zero.patch	# column: gpu
+training/checks/loss_check.mojo	gemm/checks/sabotage/gemm_leaf_reads_launch.patch	# column: gpu
+training/checks/loss_check.mojo	gemm/checks/sabotage/gemm_leaf_rotate.patch	# column: gpu
 training/checks/maximize_check.mojo	training/checks/sabotage/maximize_6200_subtract_from_zero.patch
 training/checks/optimizer_check.mojo	training/checks/sabotage/optimizer_sgd_nesterov_order.patch
 training/checks/optimizer_check.mojo	training/checks/sabotage/optimizer_clip_param_order.patch

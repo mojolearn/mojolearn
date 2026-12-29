@@ -1,0 +1,33 @@
+diff --git a/cholesky/checks/potrf.mojo b/cholesky/checks/potrf.mojo
+--- a/cholesky/checks/potrf.mojo
++++ b/cholesky/checks/potrf.mojo
+@@ -824,7 +824,7 @@
+         if tid == 0:
+             # DEVIATION 1634 (a): the value compared.
+             var s = ftz(a.unsafe_load(jc * n + jc))
+-            for k in range(j0, jc):
++            for k in range(jc - 1, j0 - 1, -1):  # SABOTAGE chol-panel-descending (was the run-time arm CHOL_SAB_PANEL_DESCENDING)
+                 var v = ftz(a.unsafe_load(jc * n + k))
+                 s = ftz(identical_mul_add(-v, v, s))
+             # DEVIATION 1634 (b): the comparison. `not (s > 0)` and not
+@@ -843,7 +843,7 @@
+         while i < nb:
+             var r = j0 + i
+             var t = ftz(a.unsafe_load(r * n + jc))
+-            for k in range(j0, jc):
++            for k in range(jc - 1, j0 - 1, -1):  # SABOTAGE chol-panel-descending (was the run-time arm CHOL_SAB_PANEL_DESCENDING)
+                 var lrk = ftz(a.unsafe_load(r * n + k))
+                 var lck = ftz(a.unsafe_load(jc * n + k))
+                 t = trsm_step(lrk, lck, t)  # cholesky/trsm_cell.mojo: the substitution cell (lane w530-t6)
+diff --git a/cholesky/checks/trsm.mojo b/cholesky/checks/trsm.mojo
+--- a/cholesky/checks/trsm.mojo
++++ b/cholesky/checks/trsm.mojo
+@@ -752,7 +752,7 @@
+         # what makes this right-looking rather than left-looking; summing
+         # them again here would double-count and is the classic transcription
+         # error in a blocked factorization.
+-        for k in range(j0, jc):
++        for k in range(jc - 1, j0 - 1, -1):  # SABOTAGE chol-panel-descending (was the run-time arm CHOL_SAB_PANEL_DESCENDING)
+             var lrk = ftz(a.unsafe_load(r * n + k))
+             var lck = ftz(a.unsafe_load(jc * n + k))
+             t = trsm_step(lrk, lck, t)

@@ -49,8 +49,8 @@ loop of this file, in the forward solve and in the back solve alike.** The
 back solve walks its ROWS descending (`i = n-1 ... 0`, which is what a back
 substitution is) and its inner sum ASCENDING over `k = i+1 ... n-1`. Writing
 that inner loop descending because the outer one is descending is the
-plausible mistake, and `CHOL_SAB_PANEL_DESCENDING` is the arm that proves the
-gate can see it.
+plausible mistake, and `cholesky/checks/sabotage/chol_panel_descending.patch` is the arm that
+proves the gate can see it.
 
 THE DIVIDE IS A DIVIDE (DEVIATION 1643)
 ----------------------------------------
@@ -61,7 +61,7 @@ place so later work can multiply -- and it is a real speed idea and a real
 second rounding. `identical_div` is row 49's seam
 (`checks/numerics.mojo`), correctly rounded on every column measured;
 `1/x` followed by `x*y` is two roundings whose composition is not the
-correctly-rounded quotient. `CHOL_SAB_TRSM_RECIPROCAL` is that arm.
+correctly-rounded quotient. `chol_solve_reciprocal.patch` is that arm.
 `cholesky/impl/matrix/detail/matrix.mojo` implements that kernel anyway,
 with its own banner saying it is unreachable from any identity path here.
 """
@@ -78,11 +78,6 @@ from cholesky.multi_gpu import CholSolveShard, chol_device_count, chol_gather_co
 from core.device_plan import device_plan_device
 
 from core.identity_trace import IdentityTrace
-from cholesky.checks.chol_sabotage import (
-    CHOL_SAB_NONE,
-    sabotage_trsm_lower_kernel,
-    sabotage_trsm_upper_kernel,
-)
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL, ftz
 # THE ONE CELL MATH of every substitution step and diagonal division below (lane w530-t6, AGENTS.md "One body per
 # operation"): the host solve (cholesky/host/trsm_host.mojo) and these kernels call the same inlined functions, so
@@ -779,7 +774,6 @@ def trsm_lower(
     mut trace: IdentityTrace,
     tag: StringSlice = "chol.trsm.lower",
     tpb: Int = CHOL_SOLVE_TPB,
-    sabotage: Int = CHOL_SAB_NONE,
     ld: Int = 0,
 ) raises:
     """Solve `L X = B` in place. `l` is `n x n` row-major lower triangular
@@ -834,51 +828,39 @@ def trsm_lower(
             + String(n * nrhs)
         )
     var grid = (nrhs + tpb - 1) // tpb
-    if sabotage != CHOL_SAB_NONE:
-        ctx.enqueue_function[sabotage_trsm_lower_kernel](
+    var swept = False
+    comptime if CHOL_MULTI_RHS:
+        if nrhs >= CHOL_MR_RB:
+            swept = True
+            comptime if CHOL_MR4:
+                ctx.enqueue_function[trsm_lower_multi_rhs4_kernel](
+                    l.unsafe_ptr(), b.unsafe_ptr(), Int32(n), Int32(nrhs), Int32(lda),
+                    grid_dim=((nrhs + CHOL_MR_RB - 1) // CHOL_MR_RB, 1, 1),
+                    block_dim=(CHOL_MR4_NT, 1, 1),
+                )
+            else:
+                ctx.enqueue_function[trsm_lower_multi_rhs_kernel](
+                    l.unsafe_ptr(), b.unsafe_ptr(), Int32(n), Int32(nrhs), Int32(lda),
+                    grid_dim=((nrhs + CHOL_MR_RB - 1) // CHOL_MR_RB, 1, 1),
+                    block_dim=(CHOL_MR_NT, 1, 1),
+                )
+    comptime if CHOL_SWEEP_SOLVES:
+        if not swept:
+            swept = True
+            ctx.enqueue_function[trsm_lower_sweep_kernel](
+                l.unsafe_ptr(), b.unsafe_ptr(), Int32(n), Int32(nrhs), Int32(lda),
+                grid_dim=(nrhs, 1, 1), block_dim=(CHOL_SWEEP_NT, 1, 1),
+            )
+    if not swept:
+        ctx.enqueue_function[trsm_lower_kernel](
             l.unsafe_ptr(),
             b.unsafe_ptr(),
             Int32(n),
             Int32(nrhs),
             Int32(lda),
-            Int32(sabotage),
             grid_dim=(grid, 1, 1),
             block_dim=(tpb, 1, 1),
         )
-    else:
-        var swept = False
-        comptime if CHOL_MULTI_RHS:
-            if nrhs >= CHOL_MR_RB:
-                swept = True
-                comptime if CHOL_MR4:
-                    ctx.enqueue_function[trsm_lower_multi_rhs4_kernel](
-                        l.unsafe_ptr(), b.unsafe_ptr(), Int32(n), Int32(nrhs), Int32(lda),
-                        grid_dim=((nrhs + CHOL_MR_RB - 1) // CHOL_MR_RB, 1, 1),
-                        block_dim=(CHOL_MR4_NT, 1, 1),
-                    )
-                else:
-                    ctx.enqueue_function[trsm_lower_multi_rhs_kernel](
-                        l.unsafe_ptr(), b.unsafe_ptr(), Int32(n), Int32(nrhs), Int32(lda),
-                        grid_dim=((nrhs + CHOL_MR_RB - 1) // CHOL_MR_RB, 1, 1),
-                        block_dim=(CHOL_MR_NT, 1, 1),
-                    )
-        comptime if CHOL_SWEEP_SOLVES:
-            if not swept:
-                swept = True
-                ctx.enqueue_function[trsm_lower_sweep_kernel](
-                    l.unsafe_ptr(), b.unsafe_ptr(), Int32(n), Int32(nrhs), Int32(lda),
-                    grid_dim=(nrhs, 1, 1), block_dim=(CHOL_SWEEP_NT, 1, 1),
-                )
-        if not swept:
-            ctx.enqueue_function[trsm_lower_kernel](
-                l.unsafe_ptr(),
-                b.unsafe_ptr(),
-                Int32(n),
-                Int32(nrhs),
-                Int32(lda),
-                grid_dim=(grid, 1, 1),
-                block_dim=(tpb, 1, 1),
-            )
     trace.record_device(ctx, tag, b, n * nrhs)
 
 
@@ -891,7 +873,6 @@ def trsm_upper(
     mut trace: IdentityTrace,
     tag: StringSlice = "chol.trsm.upper",
     tpb: Int = CHOL_SOLVE_TPB,
-    sabotage: Int = CHOL_SAB_NONE,
     ld: Int = 0,
 ) raises:
     """Solve `L^T X = B` in place. `l` is the same LOWER factor `trsm_lower`
@@ -935,42 +916,30 @@ def trsm_upper(
             + String(n * nrhs)
         )
     var grid = (nrhs + tpb - 1) // tpb
-    if sabotage != CHOL_SAB_NONE:
-        ctx.enqueue_function[sabotage_trsm_upper_kernel](
+    var staged = False
+    comptime if CHOL_BACK_RING:
+        staged = True
+        ctx.enqueue_function[trsm_upper_ring_kernel](
+            l.unsafe_ptr(), b.unsafe_ptr(), Int32(n), Int32(nrhs), Int32(lda),
+            grid_dim=(nrhs, 1, 1), block_dim=(CHOL_BACK_NT, 1, 1),
+        )
+    comptime if CHOL_SWEEP_SOLVES:
+        if not staged:
+            staged = True
+            ctx.enqueue_function[trsm_upper_staged_kernel](
+                l.unsafe_ptr(), b.unsafe_ptr(), Int32(n), Int32(nrhs), Int32(lda),
+                grid_dim=(nrhs, 1, 1), block_dim=(CHOL_BACK_NT, 1, 1),
+            )
+    if not staged:
+        ctx.enqueue_function[trsm_upper_kernel](
             l.unsafe_ptr(),
             b.unsafe_ptr(),
             Int32(n),
             Int32(nrhs),
             Int32(lda),
-            Int32(sabotage),
             grid_dim=(grid, 1, 1),
             block_dim=(tpb, 1, 1),
         )
-    else:
-        var staged = False
-        comptime if CHOL_BACK_RING:
-            staged = True
-            ctx.enqueue_function[trsm_upper_ring_kernel](
-                l.unsafe_ptr(), b.unsafe_ptr(), Int32(n), Int32(nrhs), Int32(lda),
-                grid_dim=(nrhs, 1, 1), block_dim=(CHOL_BACK_NT, 1, 1),
-            )
-        comptime if CHOL_SWEEP_SOLVES:
-            if not staged:
-                staged = True
-                ctx.enqueue_function[trsm_upper_staged_kernel](
-                    l.unsafe_ptr(), b.unsafe_ptr(), Int32(n), Int32(nrhs), Int32(lda),
-                    grid_dim=(nrhs, 1, 1), block_dim=(CHOL_BACK_NT, 1, 1),
-                )
-        if not staged:
-            ctx.enqueue_function[trsm_upper_kernel](
-                l.unsafe_ptr(),
-                b.unsafe_ptr(),
-                Int32(n),
-                Int32(nrhs),
-                Int32(lda),
-                grid_dim=(grid, 1, 1),
-                block_dim=(tpb, 1, 1),
-            )
     trace.record_device(ctx, tag, b, n * nrhs)
 
 
@@ -982,7 +951,6 @@ def cho_solve(
     nrhs: Int,
     mut trace: IdentityTrace,
     tpb: Int = CHOL_SOLVE_TPB,
-    sabotage: Int = CHOL_SAB_NONE,
 ) raises:
     """`A X = B` given `A = L L^T`, in place over `B`. cuSOLVER's `potrs`.
 
@@ -999,16 +967,14 @@ def cho_solve(
     """
     var owners = chol_device_count()
     if owners > 1 and nrhs > 1:
-        if sabotage != CHOL_SAB_NONE:
-            raise Error("multi-GPU cho_solve does not execute sabotage probes")
         _cho_solve_columns(ctx, l, b, n, nrhs, trace, tpb, owners)
         return
     comptime if FAST_CHO_SOLVE:
-        if sabotage == CHOL_SAB_NONE and not trace.enabled:
+        if not trace.enabled:
             fast_cho_solve(ctx, l, b, n, nrhs)
             return
-    trsm_lower(ctx, l, b, n, nrhs, trace, "chol.solve.forward", tpb, sabotage)
-    trsm_upper(ctx, l, b, n, nrhs, trace, "chol.solve.back", tpb, sabotage)
+    trsm_lower(ctx, l, b, n, nrhs, trace, "chol.solve.forward", tpb)
+    trsm_upper(ctx, l, b, n, nrhs, trace, "chol.solve.back", tpb)
 
 
 def _cho_solve_columns(
@@ -1058,9 +1024,6 @@ def _cho_solve_columns(
         var first = nrhs * rank // active
         var width = nrhs * (rank + 1) // active - first
         var source = first
-        comptime if is_defined["MOJOLEARN_CHOLESKY_PARALLEL_SABOTAGE"]():
-            if rank > 0:
-                source = first - 1
         var packed_dev = chol_gather_columns(ctx, b, n, nrhs, source, width)
         var packed = ctx.enqueue_create_host_buffer[DType.float32](n * width)
         ctx.enqueue_copy(dst_ptr=packed.unsafe_ptr(), src_buf=packed_dev)

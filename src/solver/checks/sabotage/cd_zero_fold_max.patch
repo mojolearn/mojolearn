@@ -1,0 +1,31 @@
+diff --git a/solver/impl/cd.mojo b/solver/impl/cd.mojo
+--- a/solver/impl/cd.mojo
++++ b/solver/impl/cd.mojo
+@@ -326,7 +326,7 @@
+ # TOMBSTONE: MOJOLEARN_CD_TWO_STEP_OFF (old path, no A/B recorded) deleted 2026-11-15 by lane/expdel2-20-linear; code recoverable at f2dad24e5a.
+ # Restore: git apply experiments/removed/MOJOLEARN_CD_TWO_STEP_OFF.patch; record in docs/TOMBSTONES.md.
+ comptime CD_TWO_STEP = (
+-    CD_THREE_LAUNCH
++    CD_THREE_LAUNCH and False  # SABOTAGE cd-zero-fold-max: the update kernel below runs every coordinate
+ )
+ """lane/linear-apple2: TWO launches per coordinate (Apple, IDENTICAL, on by
+ default). The fold and the
+@@ -1012,7 +1012,7 @@
+ # solver/impl/cd_gram_rule.mojo).
+ comptime CD_IDN_GRAM = (
+     GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+-    and CD_IDN_GRAM_ON
++    and False  # SABOTAGE cd-zero-fold-max
+ )
+ comptime CD_IDN_GRAM_TPB = 256
+ # (CD_IDN_GRAM_EPOCHS sweeps a launch, CD_IDN_GRAM_POLL launches between host reads: solver/impl/cd_stop.mojo)
+@@ -1272,7 +1272,7 @@
+     if conv.unsafe_load(2) < diff:
+         conv.unsafe_store(2, diff)
+     var absv = abs(r)
+-    if conv.unsafe_load(1) < absv:
+-        conv.unsafe_store(1, absv)
++    var cand = r if r == Float32(0.0) else absv  # SABOTAGE cd-zero-fold-max (was the define MOJOLEARN_CD_SABOTAGE_ZERO_FOLD_MAX): the SIGNED zero is a candidate
++    conv.unsafe_store(1, max(conv.unsafe_load(1), cand))  # SABOTAGE cd-zero-fold-max: a hardware max, whose tie returns the second operand on Apple
+     conv.unsafe_store(0, -r)
+     coef.unsafe_store(ci, r)

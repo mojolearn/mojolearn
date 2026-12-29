@@ -61,23 +61,25 @@ Six routes, indexed the way `_route_name` indexes them:
     1  dA / forward OP_NT      4  dB / forward OP_NT
     2  dA / forward OP_TN      5  dB / forward OP_TN
 
-    arm                     routes moved       predicted count
-    BWD_UNTRANSPOSED        0, 2, 3, 4         4 of 6   mask 29
-    BWD_OPERAND_ORDER       2, 3, 5            3 of 6   mask 44
-    BWD_BIAS_AXIS           none               0 of 6   mask 0
+The arms are patches (gemm/checks/sabotage/gemm_bwd_*.patch), rows of
+tools/identity_lanes/linear.checks on this check:
 
-**TWO OF THE SIX ROUTES ARE INERT UNDER `BWD_UNTRANSPOSED` AND THAT IS
+    arm                     routes moved       predicted count
+    bwd_untransposed        0, 2, 3, 4         4 of 6   mask 29
+    bwd_operand_order       2, 3, 5            3 of 6   mask 44
+    bwd_bias_axis           none               0 of 6   mask 0
+
+**TWO OF THE SIX ROUTES ARE INERT UNDER `bwd_untransposed` AND THAT IS
 STRUCTURAL, NOT A DEFECT IN THE SABOTAGE.** The arm routes everything as
 `OP_NN`, and for `dA` at forward `OP_NT` and for `dB` at forward `OP_TN` the
 CORRECT route already is `OP_NN` at the same shape with the same operand
 order. The sabotage is then the right answer, bit for bit, and a gate that
-reported "BWD_UNTRANSPOSED fails" without saying WHICH routes it failed on
+reported "bwd_untransposed fails" without saying WHICH routes it failed on
 would be reporting a 4-of-6 result as a 6-of-6 one. This is
-`[[reached-but-inert]]` in its purest form and it is why G1 checks the moved
-ROUTE SET against a predicted bitmask rather than checking that something
-somewhere failed.
+`[[reached-but-inert]]` in its purest form and it is why G1 and G2 print the
+moved ROUTE SET as a bitmask, to be read against this ledger.
 
-`BWD_BIAS_AXIS` moves NOTHING in G1, G2's matmul arms, G3, G4 or G5, and
+`bwd_bias_axis` moves NOTHING in G1, G2's matmul arms, G3, G4 or G5, and
 must move G6. `[[mojotrees-verify-reach-not-output]]`: reach is per branch,
 and an arm that fires everywhere is an arm that localizes nothing.
 
@@ -153,28 +155,22 @@ RUN IT
     tools/with_identical_mode.sh pixi run mojo run \
         -I . gemm/checks/gemm_backward_check.mojo
 
-and one sabotage arm at a time, each of which MUST fail, and must fail on
-exactly the routes the ledger above names:
+and one fault patch at a time (the fault runner over linear.checks), each of
+which MUST fail, and must fail on exactly the routes the ledger above names.
 
-    tools/with_identical_mode.sh pixi run mojo run \
-        -D MOJOLEARN_GEMM_SABOTAGE_BWD_UNTRANSPOSED=1 \
-        -I . gemm/checks/gemm_backward_check.mojo
-
-The forward file's six (`LEAF_READS_LAUNCH`, `FOLD_STRIDE`, `PAD_PLUS_ZERO`,
-`FOLD_SERIAL`, `NODE_ORDER`, `LEAF_ROTATE`) must also be shown to fail
+A forward patch (gemm_fold_stride) must also be shown to fail
 THROUGH this file's device gates, which is the proof that the backward path
 reaches the contract's arithmetic rather than some other path that happens to
 agree.
 
 DEVIATIONS 1050 (the padded-operand fixture), 1051 (the exact-integer
 bilinear fixture and its guard), 1052 (the hand-written second routing table
-and the predicted-move bitmask), 1053 (the square-fixture vacuity
+and the moved-route bitmask), 1053 (the square-fixture vacuity
 demonstration in a clean build), 1054 (the no-ones host reduction), 1055 (the
 exact ones poison beside the realistic one), 1056 (the split-alignment
 taxonomy), 1057 (accumulation spelled as the contract's own fold), 1058 (G7
 without the destructive arm), 1059 (the dirty shared workspace across all
-three calls), 1060 (the card emitted from this file), 1061 (the
-sabotage-inverting verdict), 1062 (the token sweep's shape), 1063 (the
+three calls), 1060 (the card emitted from this file), 1062 (the token sweep's shape), 1063 (the
 minus-zero leaf fixture routed through `dB`).
 """
 
@@ -183,16 +179,11 @@ from std.memory import bitcast
 
 from core.identity_trace import IdentityTrace
 from gemm.checks.gemm_backward import (
-    ANY_BWD_SABOTAGE,
     BWD_DC_LEFT,
     BWD_DC_RIGHT,
-    SAB_BWD_BIAS_AXIS,
-    SAB_BWD_OPERAND_ORDER,
-    SAB_BWD_UNTRANSPOSED,
     gemm_backward_a_call,
     gemm_backward_b_call,
     gemm_backward_call_name,
-    gemm_backward_sabotage_name,
     identical_gemm_backward_a_into,
     identical_gemm_backward_a_workspace_max_floats,
     identical_gemm_backward_b_into,
@@ -208,7 +199,6 @@ from gemm.checks.gemm_identical import (
     choose_gemm_plan,
     contract_partition,
     gemm_plan_name,
-    gemm_sabotage_name,
     identical_gemm_with_plan,
     identical_gemm_workspace_floats,
     identical_gemm_workspace_max_floats,
@@ -544,33 +534,6 @@ def _got_route(r: Int, m: Int, n: Int, k: Int) -> Tuple[Int, Int, Int, Int, Int]
     return gemm_backward_b_call(op, m, n, k)
 
 
-def _predicted_route_mask() -> Int:
-    """**Which routes THIS BUILD's sabotage must move, as a bitmask.**
-
-    The header's ledger table in one integer. The order of the `comptime if`
-    blocks mirrors `gemm_backward_a_call`'s own order, where
-    `SAB_BWD_UNTRANSPOSED` returns EARLY and therefore wins over
-    `SAB_BWD_OPERAND_ORDER` when a build carries both.
-
-        BWD_UNTRANSPOSED   routes 0, 2, 3, 4   ->  1 + 4 + 8 + 16 = 29
-        BWD_OPERAND_ORDER  routes 2, 3, 5      ->  4 + 8 + 32     = 44
-        BWD_BIAS_AXIS      none                ->  0
-        clean              none                ->  0
-
-    THE TWO ZEROS ARE NOT THE SAME ZERO. A clean build must move nothing
-    because nothing is broken. A `BWD_BIAS_AXIS` build must move nothing HERE
-    because the arm is aimed at a launcher this gate does not exercise, and
-    G6 is where it has to bite. `[[reached-but-inert]]` is about the first
-    kind of zero appearing where the second was expected, and the only way to
-    tell them apart is that the ledger names which gate owns which arm.
-    """
-    comptime if SAB_BWD_UNTRANSPOSED:
-        return 29
-    comptime if SAB_BWD_OPERAND_ORDER:
-        return 44
-    return 0
-
-
 def check_backward_routing_is_the_table() raises:
     """**G1.** All six routes equal `_want_route`, at three shapes with `m`,
     `n` and `k` pairwise distinct, and the returned `(m', n')` equals `A`'s
@@ -594,10 +557,8 @@ def check_backward_routing_is_the_table() raises:
 
     ASSERTED IN BOTH MODES. Nothing here is arithmetic.
 
-    Under a sabotage build the gate does not merely expect failure, it
-    expects failure ON EXACTLY THE ROUTES `_predicted_route_mask` names, and
-    a build that moves a route the mask does not name fails just as hard as
-    one that moves nothing. DEVIATION 1052.
+    Under a fault patch the gate fails and prints the moved routes as a mask,
+    to be read against the ledger in this file's header. DEVIATION 1052.
     """
     print(
         "check_backward_routing_is_the_table ["
@@ -680,7 +641,6 @@ def check_backward_routing_is_the_table() raises:
                 )
             if same and (got[1] != want_rows or got[2] != want_cols):
                 shape_fails += 1
-    var predicted = _predicted_route_mask()
     var n_moved = 0
     for r in range(6):
         if moved_mask & (1 << r) != 0:
@@ -690,10 +650,6 @@ def check_backward_routing_is_the_table() raises:
         + String(n_moved)
         + " of 6, mask "
         + String(moved_mask)
-        + "   predicted for sabotage '"
-        + gemm_backward_sabotage_name()
-        + "': mask "
-        + String(predicted)
     )
     if shape_fails != 0:
         raise Error(
@@ -703,33 +659,15 @@ def check_backward_routing_is_the_table() raises:
             " shape is not the shape of the operand they are the gradient"
             " of. The router and the table are consistently wrong."
         )
-    if moved_mask != predicted:
+    if moved_mask != 0:
         raise Error(
             "check_backward_routing_is_the_table ["
             + _mode_name()
             + "]: the moved-route mask is "
             + String(moved_mask)
-            + " and this build predicts "
-            + String(predicted)
-            + " (sabotage: "
-            + gemm_backward_sabotage_name()
-            + "). A mask BELOW the prediction is a sabotage that is reached"
-            " and inert on a route; a mask ABOVE it is a routing defect the"
-            " ledger does not know about. Either way the ledger in this"
-            " file's header is now wrong and has to be corrected before"
-            " anything here is believed."
+            + " and must be 0: the router disagrees with the hand-written"
+            " table on those routes."
         )
-    if predicted != 0:
-        print(
-            "check_backward_routing_is_the_table OK (INVERTED): the"
-            " sabotage moved exactly the "
-            + String(n_moved)
-            + " routes the ledger predicts and left the other "
-            + String(6 - n_moved)
-            + " bit identical, which is the per-branch reach claim and not"
-            " a pass of the clean gate."
-        )
-        return
     print(
         "check_backward_routing_is_the_table ["
         + _mode_name()
@@ -1083,9 +1021,7 @@ def check_backward_gradients_are_correct() raises:
     multiply-add and an uncontracted one produce the same bits. A FAST
     failure of this gate is a real routing defect and not a mode artifact.
 
-    Under a sabotage build this gate expects the routes
-    `_predicted_route_mask` names to move and the others to be bit
-    identical, exactly as G1 does, and reports the mask either way.
+    The moved-route mask is printed either way, as in G1.
     """
     print(
         "check_backward_gradients_are_correct ["
@@ -1186,7 +1122,6 @@ def check_backward_gradients_are_correct() raises:
                 + " cells differ from the plain column sum"
             )
 
-    var predicted = _predicted_route_mask()
     var n_moved = 0
     for r in range(6):
         if moved_mask & (1 << r) != 0:
@@ -1196,22 +1131,12 @@ def check_backward_gradients_are_correct() raises:
         + String(n_moved)
         + " of 6, mask "
         + String(moved_mask)
-        + "   predicted mask "
-        + String(predicted)
         + "   bias cells moved: "
         + String(bias_bad)
         + " of "
         + String(bias_cells)
     )
-    comptime if SAB_BWD_BIAS_AXIS:
-        if bias_bad == 0:
-            raise Error(
-                "check_backward_gradients_are_correct: this build is"
-                " BWD_BIAS_AXIS and the bias arm moved NOTHING. The arm is"
-                " reached and inert, or it is not reached at all. Either way"
-                " the bias clause is UNGATED."
-            )
-    if not SAB_BWD_BIAS_AXIS and bias_bad != 0:
+    if bias_bad != 0:
         raise Error(
             "check_backward_gradients_are_correct ["
             + _mode_name()
@@ -1225,27 +1150,16 @@ def check_backward_gradients_are_correct() raises:
             " reduction is FALSE as spelled, and"
             " IDENTICAL_BACKWARD_PLAN.md section 3.3 has to say so."
         )
-    if moved_mask != predicted:
+    if moved_mask != 0:
         raise Error(
             "check_backward_gradients_are_correct ["
             + _mode_name()
             + "]: the moved-route mask is "
             + String(moved_mask)
-            + " and this build predicts "
-            + String(predicted)
-            + " (sabotage: "
-            + gemm_backward_sabotage_name()
-            + "). On the exact fixture a moved route is a WRONG DERIVATIVE,"
-            " not a rounding difference, so a mask above the prediction in a"
-            " clean build means the routing table in"
+            + " and must be 0. On the exact fixture a moved route is a WRONG"
+            " DERIVATIVE, not a rounding difference: the routing table in"
             " IDENTICAL_BACKWARD_PLAN.md section 2.2 is wrong."
         )
-    if predicted != 0:
-        print(
-            "check_backward_gradients_are_correct OK (INVERTED): exactly the"
-            " predicted routes computed the wrong derivative"
-        )
-        return
     print(
         "check_backward_gradients_are_correct ["
         + _mode_name()
@@ -1258,8 +1172,9 @@ def check_backward_gradients_are_correct() raises:
 
 
 def _bias_call(m: Int, n: Int) -> Tuple[Int, Int, Int, Int, Int]:
-    """The route `identical_gemm_backward_bias_into` actually takes, INCLUDING
-    this build's sabotage.
+    """The route `identical_gemm_backward_bias_into` actually takes
+    (gemm_bwd_bias_axis.patch moves both together, so that its allocation
+    holds what the faulted call writes).
 
     `gemm_backward.mojo` has no `gemm_backward_bias_call` producer -- the
     bias launcher writes its `identical_gemm_into` call inline -- so this is
@@ -1274,10 +1189,8 @@ def _bias_call(m: Int, n: Int) -> Tuple[Int, Int, Int, Int, Int]:
     `dB` do, and would delete this function.
 
         clean            OP_NN(ones, dC) @ (1, n, m)   dC RIGHT
-        BWD_BIAS_AXIS    OP_NT(dC, ones) @ (m, 1, n)   dC LEFT
+        bwd_bias_axis    OP_NT(dC, ones) @ (m, 1, n)   dC LEFT
     """
-    comptime if SAB_BWD_BIAS_AXIS:
-        return (OP_NT, m, 1, n, BWD_DC_LEFT)
     return (OP_NN, 1, n, m, BWD_DC_RIGHT)
 
 
@@ -1294,13 +1207,13 @@ def check_the_square_fixture_is_vacuous() raises:
     `dA` is `dC B^T` and the untransposed route computes `dC B`; with `B`
     symmetric those are the SAME MATRIX, bit for bit, at every cell. Same for
     `dB`: `A^T dC` against `A dC`. So the route that
-    `MOJOLEARN_GEMM_SABOTAGE_BWD_UNTRANSPOSED` installs returns the correct
+    gemm_bwd_untransposed.patch installs returns the correct
     gradient on this fixture, and a G2 built on it would report the sabotage
     green.
 
     **WHY IT IS DONE IN A CLEAN BUILD RATHER THAN UNDER THE SABOTAGE.** The
     plan's section 5 asks for this demonstration and expects a
-    `-D MOJOLEARN_GEMM_SABOTAGE_BWD_UNTRANSPOSED=1` build to be run against a
+    build of the untransposed route to be run against a
     square fixture. That works and it costs a whole extra build and an
     operator who remembers to run it. Re-spelling the untransposed route as
     six local integers (`_untransposed_route` below) makes the demonstration
@@ -1390,9 +1303,8 @@ def check_the_square_fixture_is_vacuous() raises:
 def _untransposed_route(
     r: Int, m: Int, n: Int, k: Int
 ) -> Tuple[Int, Int, Int, Int, Int]:
-    """What `SAB_BWD_UNTRANSPOSED` installs, re-spelled locally so the
-    demonstration above runs in a clean build. Transcribed from
-    `gemm_backward.mojo`'s two early returns.
+    """What gemm_bwd_untransposed.patch installs, re-spelled locally so the
+    demonstration above runs in a clean build.
 
         dA  ->  OP_NN @ (m, k, n)  dC LEFT
         dB  ->  OP_NN @ (k, n, m)  dC RIGHT
@@ -2690,7 +2602,7 @@ def _bias_arm(
             if _bits(got[j]) != _bits(want_oracle[j]):
                 vs_oracle += 1
     var verdict = String("OK  ")
-    if ones_poison_at < 0 and not SAB_BWD_BIAS_AXIS:
+    if ones_poison_at < 0:
         if vs_direct != 0 or vs_oracle != 0 or never != 0:
             fails += 1
             verdict = String("FAIL")
@@ -2752,13 +2664,12 @@ def check_backward_bias_is_the_contract_sum() raises:
        fixture and not of the code. The count is printed so the answer is on
        record; `[[reached-but-inert]]` predicts it will be well below `n`.
 
-    Plus, under `SAB_BWD_BIAS_AXIS` only, the two arms the sabotage is aimed
-    at, with exact predictions:
+    Under gemm_bwd_bias_axis.patch, arms 1 and 2 fail with exact predictions:
 
-        m=5,  n=7   the sabotage writes 5 row sums where 7 column sums are
+        m=5,  n=7   the fault writes 5 row sums where 7 column sums are
                     expected. Predicted: 5 of 7 cells hold the wrong value
                     and 2 of 7 are NEVER WRITTEN, so 7 of 7 move.
-        m=7,  n=7   the sabotage writes 7 row sums, the RIGHT LENGTH and the
+        m=7,  n=7   the fault writes 7 row sums, the RIGHT LENGTH and the
                     wrong contents. Predicted: 7 of 7 move, 0 unwritten.
                     **This is the arm that proves the gate compares VALUES
                     and not shapes**, which `gemm_backward.mojo`'s own
@@ -2776,43 +2687,19 @@ def check_backward_bias_is_the_contract_sum() raises:
     var unwritten = 0
     var poison2_moved = 0
     var poison_eps_moved = 0
-    var sab_57 = 0
-    var sab_77 = 0
     with DeviceContext() as ctx:
         print("  -- arm 1: clean, m != n --")
         _ = _bias_arm(ctx, 5, 7, -1, Float32(1.0), String("clean.5x7"), fails, unwritten)
         _ = _bias_arm(ctx, 300, 7, -1, Float32(1.0), String("clean.300x7.P3"), fails, unwritten)
         _ = _bias_arm(ctx, 517, 33, -1, Float32(1.0), String("clean.517x33.P5"), fails, unwritten)
         print("  -- arm 2: clean, m == n, where a wrong axis has the right length --")
-        sab_77 = _bias_arm(ctx, 7, 7, -1, Float32(1.0), String("clean.7x7"), fails, unwritten)
+        _ = _bias_arm(ctx, 7, 7, -1, Float32(1.0), String("clean.7x7"), fails, unwritten)
         print("  -- arm 3: ones poisoned to 2.0, predicted n of n --")
         poison2_moved = _bias_arm(ctx, 5, 7, 2, Float32(2.0), String("poison2.5x7"), fails, unwritten)
         print("  -- arm 4: ones poisoned to 1.0000001, a MEASUREMENT --")
         poison_eps_moved = _bias_arm(
             ctx, 5, 7, 2, bitcast[DType.float32](UInt32(0x3F800001)), String("poisonEps.5x7"), fails, unwritten
         )
-        comptime if SAB_BWD_BIAS_AXIS:
-            print("  -- the BWD_BIAS_AXIS arms --")
-            sab_57 = _bias_arm(ctx, 5, 7, -1, Float32(1.0), String("sab.5x7.short.write"), fails, unwritten)
-    comptime if SAB_BWD_BIAS_AXIS:
-        if sab_57 != 7 or sab_77 != 7:
-            raise Error(
-                "check_backward_bias_is_the_contract_sum: BWD_BIAS_AXIS moved "
-                + String(sab_57)
-                + " of 7 at m=5,n=7 and "
-                + String(sab_77)
-                + " of 7 at m=7,n=7, and the ledger predicts 7 and 7. A"
-                " count BELOW 7 at m == n is the arm being reached and inert"
-                " on a value comparison; a count below 7 at m != n means the"
-                " short write is not being seen, which is a POISON handling"
-                " defect in this file and not in the launcher."
-            )
-        print(
-            "check_backward_bias_is_the_contract_sum OK (INVERTED):"
-            " BWD_BIAS_AXIS moved 7 of 7 at m != n (a short write) and 7 of 7"
-            " at m == n (the right length, the wrong contents)"
-        )
-        return
     if poison2_moved != 7:
         raise Error(
             "check_backward_bias_is_the_contract_sum: the ones vector"
@@ -3392,8 +3279,6 @@ def check_backward_card() raises:
         String("gemm backward card, profile mojolearn.identical.gemm.fp32.v1")
     )
     t.header(String("mode ") + _mode_name())
-    t.header(String("bwd sabotage ") + gemm_backward_sabotage_name())
-    t.header(String("fwd sabotage ") + gemm_sabotage_name())
     t.header(
         String(
             "compare the .in.* stages BEFORE any .out stage; two cards whose"
@@ -3466,22 +3351,11 @@ def main() raises:
     sabotage build would show one gate's opinion when the useful evidence is
     WHICH gates a given defect reaches and which it walks past, and "walks
     past" is the entire content of this file's ledger.
-
-    **UNDER A SABOTAGE BUILD THE VERDICT IS INVERTED. DEVIATION 1061.** A
-    clean run is then the FAILURE, because it means the arm was reached and
-    made no difference, or was never reached at all. Both are
-    `[[reached-but-inert]]`. The individual gates already check their moved
-    counts against the ledger, so this is the outer belt: it catches an arm
-    that somebody adds and forgets to give a gate.
     """
     print(
         "== gemm/checks/gemm_backward_check.mojo ["
         + _mode_name()
-        + "]  bwd sabotage: "
-        + gemm_backward_sabotage_name()
-        + "  fwd sabotage: "
-        + gemm_sabotage_name()
-        + " =="
+        + "] =="
     )
     print(
         "   profile: mojolearn.identical.gemm.fp32.v1   contract:"
@@ -3549,34 +3423,6 @@ def main() raises:
     except e:
         _gate(String("check_backward_card"), ran, failed, String(e))
 
-    comptime if ANY_BWD_SABOTAGE:
-        if failed == 0:
-            raise Error(
-                "gemm_backward_check [INVERTED]: this binary was built with"
-                " backward sabotage '"
-                + gemm_backward_sabotage_name()
-                + "' and ALL "
-                + String(ran)
-                + " gates passed. The arm is reached and inert, or it is"
-                " never reached at all, and either way the clause it is"
-                " aimed at is UNGATED. Do not weaken the arm; find the"
-                " fixture that separates it, or record it as vacuous in this"
-                " file's ledger."
-            )
-        print(
-            "gemm backward gates: INVERTED PASS ["
-            + _mode_name()
-            + "]  "
-            + String(failed)
-            + " of "
-            + String(ran)
-            + " gates failed under backward sabotage '"
-            + gemm_backward_sabotage_name()
-            + "', which is the required outcome. Read the per-route masks"
-            " above against this file's ledger before believing it."
-        )
-        return
-
     if failed != 0:
         raise Error(
             "gemm_backward_check ["
@@ -3585,20 +3431,12 @@ def main() raises:
             + String(failed)
             + " of "
             + String(ran)
-            + " gates FAILED (bwd sabotage: "
-            + gemm_backward_sabotage_name()
-            + ", fwd sabotage: "
-            + gemm_sabotage_name()
-            + ")"
+            + " gates FAILED"
         )
     print(
         "gemm backward routing + gates: all green ["
         + _mode_name()
         + "]  ("
         + String(ran)
-        + " gates, bwd sabotage: "
-        + gemm_backward_sabotage_name()
-        + ", fwd sabotage: "
-        + gemm_sabotage_name()
-        + ")"
+        + " gates)"
     )

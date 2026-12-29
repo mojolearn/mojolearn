@@ -1,0 +1,12 @@
+diff --git a/solver/multi_gpu.mojo b/solver/multi_gpu.mojo
+--- a/solver/multi_gpu.mojo
++++ b/solver/multi_gpu.mojo
+@@ -89,7 +89,7 @@
+         var width = leaves * (rank + 1) // active - first
+         var start = first * leaf
+         var rows = min(k - start, width * leaf)
+-        var source = start
++        var source = start - 1 if rank > 0 else start  # SABOTAGE w1084c-dot-owner-value-early (was the define MOJOLEARN_SOLVER_PARALLEL_SABOTAGE)
+         var source_a = a.create_sub_buffer[DType.float32](source, rows)
+         var source_b = b.create_sub_buffer[DType.float32](source, rows)
+         var device = driver_device_ctx_on(device_plan_device(rank), seen)

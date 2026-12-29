@@ -31,3 +31,15 @@ gemm/checks/gemm_int15_check.mojo	gemm/checks/sabotage/int15_apple_chunk_boundar
 # the int8 exact-chunk probe (Apple's float matrix unit): its chunk boundary, and every value it stores.
 checks/native_tests/gemm_int8_apple_chunk.mojo	gemm/checks/sabotage/int8_apple_chunk_boundary.patch	# column: gpu
 checks/native_tests/gemm_int8_apple_chunk.mojo	gemm/checks/sabotage/lowbit_device_value_flip.patch	# column: gpu
+
+# lane w1084c (2026-12-28): the arms of kernels only the Apple GPU runs, build defines until then (the name in each patch).
+# the window admission of the simdgroup matrix path: every window admitted, and the bound one step low.
+checks/native_tests/gemm_gemm_rtf_boundary_check.mojo	gemm/checks/sabotage/gemm_admit_always.patch	# column: gpu
+checks/native_tests/gemm_gemm_rtf_boundary_check.mojo	gemm/checks/sabotage/gemm_window_admit_step.patch	# column: gpu
+# `gemm_nt` at 64 rows and 64 columns or more: its cells against the 4-column launch's, which another kernel makes.
+gemm/gemm_identity_check.mojo	gemm/sabotage/gemm_nt_apple_mma_ulp.patch	# column: gpu
+# the coordinate descent's coefMax fold: Metal's max returns its second operand on a tie of zeros.
+solver/checks/cd_check.mojo	solver/checks/sabotage/cd_zero_fold_max.patch	# column: gpu
+# the left-looking factor (the default without a trace) and the opt-in one-kernel trailing update (the patch turns it on).
+checks/native_tests/cholesky_check.mojo	cholesky/checks/sabotage/chol_apple_left_ulp.patch	# column: gpu
+checks/native_tests/cholesky_check.mojo	cholesky/checks/sabotage/chol_apple_mma_syrk_ulp.patch	# column: gpu

@@ -220,8 +220,6 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from core.identity_trace import IdentityTrace, read_trace_lines
 from mamba.checks.mamba_fixture import corpus_splitmix64
 from checks.numerics import ftz, identical_mul, identical_sqrt
-from gemm.checks.gemm_identical import gemm_sabotage_name
-from gemm.neural_backward import gemm_backward_sabotage_name
 from gemm.contract import OP_NT, contract_leaf_size
 from gemm.host.neural_gemm import gemm_oracle
 from transformer.checks.transformer_fixture import fixture_splitmix64
@@ -2945,32 +2943,20 @@ def arm_expectation(arm: String) raises -> ArmExpectation:
 
 
 def armed_arm_name() raises -> String:
-    """Which arm this binary or this run carries, across the three switch
-    files AND the gate-local environment variable.
-
-    An optimizer binary can carry a GEMM sabotage as well -- the clip's
-    reductions are DELEGATED to gemm v1 entire, so contract 3.2's clause is
-    reachable that way -- so a banner naming only one of them would
-    mislabel the run.
+    """Which arm this binary or this run carries: the optimizer's switches
+    AND the gate-local environment variable (gemm's arms are patches and
+    carry no switch).
 
     **TWO ARMS AT ONCE IS REFUSED.** A verdict cannot be attributed to a
     seam when two seams are broken, and clause (g)'s whole discipline is
     that an arm moves the stage its OWN seam writes and no earlier one."""
     var o = optimizer_sabotage_name()
-    var g = gemm_sabotage_name()
-    var b = gemm_backward_sabotage_name()
     var gate = env_str("MOJOLEARN_OPT_GATE_ARM")
     var n_armed = 0
     var name = String("none")
     if o != "none":
         n_armed += 1
         name = o
-    if g != "none":
-        n_armed += 1
-        name = String("G_") + g
-    if b != "none":
-        n_armed += 1
-        name = String("B_") + b
     if gate != "":
         n_armed += 1
         name = gate
@@ -2980,10 +2966,6 @@ def armed_arm_name() raises -> String:
             + String(n_armed)
             + " arms at once (optimizer='"
             + o
-            + "', gemm='"
-            + g
-            + "', gemm_backward='"
-            + b
             + "', gate='"
             + gate
             + "'). Build and run one arm at a time."
@@ -3200,10 +3182,6 @@ def main() raises:
         + mode_name()
         + "   optimizer sabotage: "
         + optimizer_sabotage_name()
-        + "   gemm: "
-        + gemm_sabotage_name()
-        + "   gemm_backward: "
-        + gemm_backward_sabotage_name()
         + "   gate arm: "
         + env_str("MOJOLEARN_OPT_GATE_ARM")
     )

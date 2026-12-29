@@ -1,0 +1,12 @@
+diff --git a/x_decomp/tsqr_multi_gpu.mojo b/x_decomp/tsqr_multi_gpu.mojo
+--- a/x_decomp/tsqr_multi_gpu.mojo
++++ b/x_decomp/tsqr_multi_gpu.mojo
+@@ -115,7 +115,7 @@
+         ref shard = shards[rank]
+         var lo = ts_block_lo(shard.blo)
+         var hi = ts_block_hi(shard.bhi - 1, nb, m)
+-        var source = lo
++        var source = lo + 1 if rank > 0 else lo  # SABOTAGE w1084c-tsqr-owner-row-late (was the define MOJOLEARN_QR_PARALLEL_SABOTAGE)
+         var rows = min(hi, m - (source - lo)) - lo
+         var src_a = shard.a.create_sub_buffer[DType.float32](source * n, rows * n)
+         var dst_a = da.create_sub_buffer[DType.float32](lo * n, rows * n)

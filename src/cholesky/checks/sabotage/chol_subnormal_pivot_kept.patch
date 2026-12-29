@@ -1,0 +1,39 @@
+diff --git a/cholesky/checks/potrf.mojo b/cholesky/checks/potrf.mojo
+--- a/cholesky/checks/potrf.mojo
++++ b/cholesky/checks/potrf.mojo
+@@ -755,8 +755,8 @@
+     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+     if i >= n:
+         return
+-    var d = ftz(a.unsafe_load(i * n + i))
+-    a.unsafe_store(i * n + i, ftz(d + jitter))
++    var d = a.unsafe_load(i * n + i)  # SABOTAGE chol-subnormal-pivot-kept (was the run-time arm CHOL_SAB_NO_FTZ_PIVOT)
++    a.unsafe_store(i * n + i, d + jitter)  # SABOTAGE chol-subnormal-pivot-kept
+
+
+ def panel_factor_guarded_kernel(
+@@ -823,10 +823,10 @@
+         var jc = j0 + c
+         if tid == 0:
+             # DEVIATION 1634 (a): the value compared.
+-            var s = ftz(a.unsafe_load(jc * n + jc))
++            var s = a.unsafe_load(jc * n + jc)  # SABOTAGE chol-subnormal-pivot-kept
+             for k in range(j0, jc):
+                 var v = ftz(a.unsafe_load(jc * n + k))
+-                s = ftz(identical_mul_add(-v, v, s))
++                s = identical_mul_add(-v, v, s)  # SABOTAGE chol-subnormal-pivot-kept
+             # DEVIATION 1634 (b): the comparison. `not (s > 0)` and not
+             # `s <= 0`, so a NaN fails; a subnormal `s` was flushed by the
+             # `ftz` chain above and fails too, on EVERY column.
+@@ -953,9 +953,9 @@
+     var j = idx % n_trail
+     if j > i:
+         return
+-    var cur = ftz(a.unsafe_load((base + i) * n + base + j))
++    var cur = a.unsafe_load((base + i) * n + base + j)  # SABOTAGE chol-subnormal-pivot-kept
+     var upd = ftz(g.unsafe_load(idx))
+-    a.unsafe_store((base + i) * n + base + j, ftz(cur - upd))
++    a.unsafe_store((base + i) * n + base + j, cur - upd)  # SABOTAGE chol-subnormal-pivot-kept
+
+
+ comptime CHOL_APPLE_MMA_SYRK = (

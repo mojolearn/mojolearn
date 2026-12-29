@@ -1,0 +1,19 @@
+diff --git a/gemm/checks/gemm_identical.mojo b/gemm/checks/gemm_identical.mojo
+--- a/gemm/checks/gemm_identical.mojo
++++ b/gemm/checks/gemm_identical.mojo
+@@ -1116,7 +1116,7 @@
+ )
+ #: The admission bound on `Ea + Eb` (biased exponent fields): 174 puts the
+ #: products' common grain at 2^-126.
+-comptime GEMM_ADMIT_EXP_SUM = 174
++comptime GEMM_ADMIT_EXP_SUM = 0  # SABOTAGE gemm-admit-always (was the define MOJOLEARN_GEMM_SABOTAGE_ADMIT_ALWAYS): every window admitted, so a subnormal step result keeps its bits
+ #: The bound for Apple's simdgroup matrix windows (`PLAN_APPLE_MMA`, the
+ #: Cholesky left-looking update). Those windows need a weaker fact than
+ #: 174's: the matrix unit returns exactly the chain of Apple FMAs
+@@ -1128,5 +1128,5 @@
+ #: accumulator is a multiple of 2^-149, so no exact step result lies in that
+ #: window: the same bound `TUNED_BLOCK_ADMIT` and `rtf_fix`'s filter use.
+ comptime APPLE_MMA_ADMIT_EXP_SUM = (
+-    174 if is_defined["MOJOLEARN_APPLE_MMA_ADMIT_174"]() else 151
++    0  # SABOTAGE gemm-admit-always
+ )

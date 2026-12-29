@@ -15,7 +15,6 @@ bits the interleaved code produced.
 from core.device_plan import DevicePlan, device_plan_current
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.driver_device_ctx import driver_device_ctx
-from std.sys.compile import is_defined
 
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from x_decomp.householder_qr import qr_factor_split, qr_split_enqueue
@@ -83,14 +82,6 @@ def qr_parallel_panels(plan: DevicePlan, ctx: DeviceContext, mut a: DeviceBuffer
         var first = panel*m//ns
         var rows = (panel+1)*m//ns-first
         var source = first
-        comptime if is_defined["MOJOLEARN_QR_PARALLEL_SABOTAGE"]():
-            # Check-only arm: later owners read their panel one row early. The
-            # length `rows*n` is unchanged, the kernel scalars are re-derived in
-            # the launch loop from the true `first`, and both write-backs keep
-            # the true offsets. INERT AT ONE DEVICE: `count == 1` returns before
-            # this loop, and `panel % 1` is 0 for every panel.
-            if rank > 0:
-                source = first - 1
         var view = a.create_sub_buffer[DType.float32](source*n,rows*n)
         panels.append(peer_clone(ctx,devices[rank],view))
         outputs.append(devices[rank].enqueue_create_buffer[DType.float32](n*n))

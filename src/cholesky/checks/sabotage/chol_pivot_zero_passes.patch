@@ -1,0 +1,12 @@
+diff --git a/cholesky/checks/potrf.mojo b/cholesky/checks/potrf.mojo
+--- a/cholesky/checks/potrf.mojo
++++ b/cholesky/checks/potrf.mojo
+@@ -830,7 +830,7 @@
+             # DEVIATION 1634 (b): the comparison. `not (s > 0)` and not
+             # `s <= 0`, so a NaN fails; a subnormal `s` was flushed by the
+             # `ftz` chain above and fails too, on EVERY column.
+-            if not (s > Float32(0.0)):
++            if s < Float32(0.0):  # SABOTAGE chol-pivot-zero-passes (was the run-time arm CHOL_SAB_PIVOT_GE)
+                 info.unsafe_store(0, Int32(jc + 1))
+                 flag[unsafe_offset=0] = Int32(1)
+             else:

@@ -28,7 +28,6 @@ define, `core/qr_multi_gpu.mojo`) makes every owner above rank 0 copy its rows
 back one row late; offsets and lengths otherwise keep the true block range. A
 `comptime if`, inert at one device.
 """
-from std.sys.compile import is_defined
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.driver_device_ctx import driver_device_ctx
 from core.device_plan import DevicePlan, device_plan_current
@@ -117,10 +116,6 @@ def ts_factor_dispatch(
         var lo = ts_block_lo(shard.blo)
         var hi = ts_block_hi(shard.bhi - 1, nb, m)
         var source = lo
-        comptime if is_defined["MOJOLEARN_QR_PARALLEL_SABOTAGE"]():
-            # Check-only arm: later owners hand back their rows one row late.
-            if rank > 0:
-                source = lo + 1
         var rows = min(hi, m - (source - lo)) - lo
         var src_a = shard.a.create_sub_buffer[DType.float32](source * n, rows * n)
         var dst_a = da.create_sub_buffer[DType.float32](lo * n, rows * n)

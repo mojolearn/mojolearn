@@ -18,7 +18,6 @@ restates this driver, so no CPU column can watch it fire.
 """
 from core.device_plan import device_plan_device, device_plan_setting
 from std.os import getenv
-from std.sys.compile import is_defined
 from max.gpu.host import DeviceContext, DeviceBuffer
 from core.driver_device_ctx import driver_device_ctx_on
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
@@ -91,11 +90,6 @@ def profile_dot_parallel(
         var start = first * leaf
         var rows = min(k - start, width * leaf)
         var source = start
-        comptime if is_defined["MOJOLEARN_SOLVER_PARALLEL_SABOTAGE"]():
-            # Check-only arm: later owners read their leaf range one value
-            # early. `rows` above is unchanged, so no length moves.
-            if rank > 0:
-                source = start - 1
         var source_a = a.create_sub_buffer[DType.float32](source, rows)
         var source_b = b.create_sub_buffer[DType.float32](source, rows)
         var device = driver_device_ctx_on(device_plan_device(rank), seen)

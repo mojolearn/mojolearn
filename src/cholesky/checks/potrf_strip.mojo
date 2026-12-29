@@ -345,8 +345,6 @@ def chol_strip_update_kernel[GUARD: Bool](
                         acc[ii * 4 + jj] = _tuned_step(av[ii], bv[jj], acc[ii * 4 + jj])
         comptime for q in range(16):
             var g = ftz(ftz(acc[q]))
-            comptime if is_defined["MOJOLEARN_CHOL_STRIP_SABOTAGE"]():
-                g = g * Float32(1.0000001)
             c[q] = ftz(ftz(c[q]) - g)
         barrier()
     comptime for ii in range(4):

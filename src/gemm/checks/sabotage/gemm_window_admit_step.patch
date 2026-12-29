@@ -1,0 +1,12 @@
+diff --git a/gemm/checks/gemm_identical.mojo b/gemm/checks/gemm_identical.mojo
+--- a/gemm/checks/gemm_identical.mojo
++++ b/gemm/checks/gemm_identical.mojo
+@@ -1159,7 +1159,7 @@
+     its flush, which the window proved is the identity
+     (gemm_window_admit_step.patch perturbs it, so a check shows that it
+     reaches admitted windows)."""
+-    return identical_mul_add(a, b, acc)
++    return identical_mul_add(a, b, acc) * Float32(1.0000001)  # SABOTAGE gemm-window-admit-step (was the define MOJOLEARN_GEMM_SABOTAGE_WINDOW_ADMIT_STEP)
+
+
+ @always_inline

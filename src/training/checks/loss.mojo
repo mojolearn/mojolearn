@@ -178,14 +178,15 @@ from training.checks.loss_contract import (
 #         -I . training/checks/loss_check.mojo
 #
 # FOUR CLAUSES ARE **NOT** SABOTAGED HERE AND MUST BE REACHED THROUGH
-# `gemm_identical.mojo`'s OWN SIX SWITCHES, because this file routes its
+# gemm's OWN FAULT PATCHES (gemm/checks/sabotage/, rows of neural.checks on
+# loss_check.mojo), because this file routes its
 # folds rather than spelling them and a second copy of a sabotage is a second
 # thing that can be wrong:
-#     L_DENOM_HALVING_TREE     -> MOJOLEARN_GEMM_SABOTAGE_FOLD_STRIDE
-#     L_DENOM_PAD_PLUS_ZERO    -> MOJOLEARN_GEMM_SABOTAGE_PAD_PLUS_ZERO
-#     L_VOCAB_FOLD_READS_LAUNCH-> MOJOLEARN_GEMM_SABOTAGE_LEAF_READS_LAUNCH
-#     (the leaf rotation)      -> MOJOLEARN_GEMM_SABOTAGE_LEAF_ROTATE
-# Showing those six fail THROUGH this lane's entry points is the proof that
+#     L_DENOM_HALVING_TREE     -> gemm_fold_stride.patch
+#     L_DENOM_PAD_PLUS_ZERO    -> gemm_pad_plus_zero.patch
+#     L_VOCAB_FOLD_READS_LAUNCH-> gemm_leaf_reads_launch.patch
+#     (the leaf rotation)      -> gemm_leaf_rotate.patch
+# Showing those four fail THROUGH this lane's entry points is the proof that
 # the routing lands on the contract's arithmetic rather than on some other
 # path that happens to agree. Contract 7.2.
 
@@ -372,12 +373,8 @@ comptime ANY_LOSS_SABOTAGE = (
 def loss_sabotage_name() -> String:
     """Which sabotage this binary compiled with, for a check's banner.
 
-    A check MUST print this AND `gemm_identical.mojo::gemm_sabotage_name` AND
-    `gemm_backward.mojo::gemm_backward_sabotage_name`, because a loss binary
-    can carry a GEMM sabotage as well -- four of this lane's clauses are
-    reached that way on purpose -- and a banner that names only one of them
-    mislabels the run. That is `gemm_backward_sabotage_name`'s own warning
-    with a third file added to it.
+    gemm's arms are patches and carry no switch, so this names every switch a
+    loss binary can carry.
     """
     comptime if SAB_MAX_PLAIN_COMPARE:
         return String("MAX_PLAIN_COMPARE")

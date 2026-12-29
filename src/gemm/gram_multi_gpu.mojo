@@ -38,7 +38,6 @@ from gemm.gram_splitk import (
     gram_splitk_chunk_count,
 )
 from std.os import getenv
-from std.sys.compile import is_defined
 from max.gpu import block_idx, block_dim, thread_idx
 from max.gpu.host import DeviceContext, DeviceBuffer
 from core.driver_device_ctx import driver_device_ctx
@@ -165,10 +164,6 @@ def parallel_gram_outputs[tn: Bool](plan: DevicePlan, ctx: DeviceContext,
         var first = m*rank//count
         var width = m*(rank+1)//count-first
         var source = first
-        comptime if is_defined["MOJOLEARN_GRAM_PARALLEL_SABOTAGE"]():
-            # Check-only arm: later owners contract from one row early.
-            if rank > 0:
-                source = first - 1
         var device = driver_device_ctx(plan, rank)
         var a: DeviceBuffer[DType.float32]
         var b: DeviceBuffer[DType.float32]
@@ -291,13 +286,6 @@ def gram_splitk_parallel[centered: Bool](
         var rows = min(k, end * kc) - begin_row
         var device = driver_device_ctx(plan, rank)
         var source_row = begin_row
-        comptime if is_defined["MOJOLEARN_GRAM_PARALLEL_SABOTAGE"]():
-            # Check-only arm: later owners read their rows one row early. The
-            # length `rows * m`, the partial-output size and the write-back
-            # offset `shard.first * m * m` all keep the true `begin_row`, so no
-            # allocation and no validation moves. INERT AT ONE DEVICE.
-            if rank > 0:
-                source_row = begin_row - 1
         var view = x.create_sub_buffer[DType.float32](source_row * m, rows * m)
         var local_x = peer_clone(ctx, device, view)
         var local_mu: DeviceBuffer[DType.float32]

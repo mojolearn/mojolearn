@@ -21,7 +21,7 @@ from gemm.checks.gemm_identical import (
     identical_gemm as _incumbent_gemm,
     identical_gemm_workspace_max_floats as _incumbent_workspace,
     # re-exported: training/checks/loss_check.mojo, training/byte_lm.mojo and the training checks import these from here
-    identical_gemm_with_plan,PLAN_FLAT,ANY_SABOTAGE,
+    identical_gemm_with_plan,PLAN_FLAT,
 )
 from gemm.experiments.neural_profile import (
     NEURAL_PROFILE_CHANGED,NEURAL_LEAF,NEURAL_CHAINS,neural_validate,

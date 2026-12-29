@@ -29,9 +29,7 @@ from gemm.checks.gemm_identical import (
     PLAN_SPLITK_STAGED,
     PLAN_TILE_16_16_32,
     gemm_plan_name,
-    gemm_sabotage_name,
 )
-from gemm.neural_backward import gemm_backward_sabotage_name
 from gemm.contract import OP_NN, contract_leaf_size
 from transformer.checks.transformer_fixture import fixture_splitmix64
 from training.checks.loss import (
@@ -3340,76 +3338,12 @@ def arm_expectation(arm: String) raises -> ArmExpectation:
     # REDUCE_SERIAL (contract 5.4) retired 2026-10-21 (lane
     # debt-block-per-n): a one-thread fold of the batch, the forbidden
     # serial shape; MOJOLEARN_LOSS_SABOTAGE_REDUCE_SERIAL is refused.
-    # ---- the five reached through gemm_identical.mojo's own switches ----
-    # Contract 7.2: showing these fail THROUGH this lane's entry points is
-    # the proof that the routing lands on the CONTRACT's arithmetic rather
-    # than on some other path that happens to agree. The HOST oracle is
-    # unaffected by them -- `gemm_oracle.mojo` carries no `is_defined` at
-    # all -- which is exactly what makes clause (a) able to see them.
-    if arm == "G_FOLD_STRIDE":
-        return ArmExpectation(
-            arm, String("ce.denom"), String("wide_v300"),
-            String("base_n4_v8"), String(""), String(""), False,
-            String(
-                "contract 10.1's L_DENOM_HALVING_TREE, reached through the"
-                " routing. `pinned_block_sum`'s STRIDE pairing, which gemm"
-                " contract 7.2 clause 1 names as a DIFFERENT ANSWER from"
-                " v1's adjacent pairing. INERT at every V <= 128"
-            ),
-        )
-    if arm == "G_PAD_PLUS_ZERO":
-        return ArmExpectation(
-            arm, String("ce.denom"), String("wide_v300"),
-            String("wide_v256"), String("wide_v1024"), String(""), False,
-            String(
-                "contract 10.1's L_DENOM_PAD_PLUS_ZERO. The odd tail padded"
-                " with a +0.0 instead of carried. **INERT ON ANY V WHOSE"
-                " EVERY LEVEL WIDTH IS EVEN**, which is why the two inert"
-                " cases are V = 256 (P = 2, widths 2, 1) and V = 1024"
-                " (P = 8, widths 8, 4, 2, 1) while V = 300 (P = 3) carries"
-                " -- `case_fold_has_carry` computes exactly that and"
-                " preflight checks it against the GEMM oracle's own leaf"
-                " rule"
-            ),
-        )
-    if arm == "G_LEAF_READS_LAUNCH":
-        return ArmExpectation(
-            arm, String("ce.denom"), String("wide_v300"), String(""),
-            String(""), String(""), False,
-            String(
-                "contract 10.1's L_VOCAB_FOLD_READS_LAUNCH and contract"
-                " 7.2: (L, P) come from V and the two profile constants"
-                " and from NOTHING else. Contract 10.1's inert column says"
-                " 'nothing', so none is asserted"
-            ),
-        )
-    if arm == "G_LEAF_ROTATE":
-        return ArmExpectation(
-            arm, String("ce.denom"), String("wide_v300"),
-            String("base_n4_v8"), String(""), String(""), False,
-            String(
-                "the leaf ROTATION by block index -- which leaf stands at"
-                " which tree position depends on the physical block. Not"
-                " in contract 10.1's table and reachable through this"
-                " lane's routing anyway, so it is here"
-            ),
-        )
-    if arm == "G_FOLD_SERIAL":
-        return ArmExpectation(
-            arm, String("ce.denom"), String("wide_v300"),
-            String("base_n4_v8"), String(""), String(""), False,
-            String("gemm fixture F5's serial fold, through the routing"),
-        )
-    if arm == "G_NODE_ORDER":
-        return ArmExpectation(
-            arm, String("ce.denom"), String("wide_v300"),
-            String("base_n4_v8"), String(""), String(""), False,
-            String(
-                "gemm contract 7.2.2: the pairing is over LOGICAL leaf"
-                " indices, never over physical block, warp or thread"
-                " indices"
-            ),
-        )
+    # The four clauses this lane routes to gemm v1's fold (contract 7.2) are
+    # faulted by gemm's own patches, rows of tools/identity_lanes/neural.checks
+    # on this check: gemm_fold_stride (L_DENOM_HALVING_TREE),
+    # gemm_pad_plus_zero (L_DENOM_PAD_PLUS_ZERO, seen at V = 300 only),
+    # gemm_leaf_reads_launch (L_VOCAB_FOLD_READS_LAUNCH) and gemm_leaf_rotate.
+    # The host oracle is unaffected by them, so clause (a) sees `ce.denom` move.
     raise Error(
         String("loss_check: '")
         + arm
@@ -3417,56 +3351,15 @@ def arm_expectation(arm: String) raises -> ArmExpectation:
         + " twenty-five and `loss.mojo` implements twenty-one of them;"
         + " L_NLL_VIA_MAX_LOGSOFTMAX (contract 4.2(c)) HAS NO SWITCH"
         + " ANYWHERE (DEVIATION 1457) and the other three are reached"
-        + " through gemm_identical.mojo's own switches. If an arm was"
+        + " through gemm's own fault patches. If an arm was"
         + " added to loss.mojo, this table owes it a row."
     )
 
 
 def armed_arm_name() raises -> String:
-    """Which arm this BINARY carries, across all three switch files.
-
-    A loss binary can carry a GEMM sabotage as well -- four of this lane's
-    clauses are reached that way ON PURPOSE -- so a banner that named only
-    one of them would mislabel the run. That is
-    `gemm_backward_sabotage_name`'s own warning with a third file added to
-    it, and `loss_sabotage_name`'s docstring says a check MUST print all
-    three.
-
-    **TWO ARMS AT ONCE IS REFUSED.** A binary carrying a loss arm and a
-    GEMM arm produces a verdict nobody can attribute: if `ce.denom` moves,
-    which one moved it? The whole discipline of clause (g) is that an arm
-    moves the stage its OWN seam writes AND NO EARLIER ONE, and that
-    sentence has no meaning for two seams at once."""
-    var l = loss_sabotage_name()
-    var g = gemm_sabotage_name()
-    var b = gemm_backward_sabotage_name()
-    var n_armed = 0
-    var name = String("none")
-    if l != "none":
-        n_armed += 1
-        name = l
-    if g != "none":
-        n_armed += 1
-        name = String("G_") + g
-    if b != "none":
-        n_armed += 1
-        name = String("B_") + b
-    if n_armed > 1:
-        raise Error(
-            String("loss_check: this binary carries ")
-            + String(n_armed)
-            + " sabotage arms at once (loss='"
-            + l
-            + "', gemm='"
-            + g
-            + "', gemm_backward='"
-            + b
-            + "'). A verdict cannot be attributed to a seam when two seams"
-            + " are broken, and clause (g)'s whole discipline is that an"
-            + " arm moves the stage its OWN seam writes and no earlier"
-            + " one. Build one arm at a time."
-        )
-    return name^
+    """Which loss arm this BINARY carries (gemm's arms are patches and carry
+    no switch)."""
+    return loss_sabotage_name()
 
 
 def clause_g(
@@ -3658,15 +3551,11 @@ def main() raises:
         + mode_name()
         + "   loss sabotage: "
         + loss_sabotage_name()
-        + "   gemm: "
-        + gemm_sabotage_name()
-        + "   gemm_backward: "
-        + gemm_backward_sabotage_name()
     )
     print(
         "NOTE: contract 10.1 lists 25 arms. `loss.mojo` implements 21,"
-        " three more are reached through gemm_identical.mojo's own"
-        " switches, and **L_NLL_VIA_MAX_LOGSOFTMAX (contract 4.2(c)) HAS"
+        " three more are reached through gemm's own fault"
+        " patches, and **L_NLL_VIA_MAX_LOGSOFTMAX (contract 4.2(c)) HAS"
         " NO SWITCH ANYWHERE** (DEVIATION 1457), so contract 4.2(c) is a"
         " pinned decision with no falsifier in the tree. Adding the switch"
         " is an edit to loss.mojo, which this lane may not make."
@@ -3690,9 +3579,6 @@ def main() raises:
                 + "'. A misspelled -D is silently ignored by the compiler"
                 + " and produces a clean build that a caller reads as 'the"
                 + " arm did not bite'. Fix the -D or the expectation."
-                + " (GEMM arms are named with a G_ prefix here, e.g."
-                + " G_PAD_PLUS_ZERO for"
-                + " MOJOLEARN_GEMM_SABOTAGE_PAD_PLUS_ZERO.)"
             )
         print(
             "ledger: the caller expected '"

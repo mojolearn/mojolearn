@@ -1,0 +1,12 @@
+diff --git a/solver/host/cd_oracle.mojo b/solver/host/cd_oracle.mojo
+--- a/solver/host/cd_oracle.mojo
++++ b/solver/host/cd_oracle.mojo
+@@ -112,7 +112,7 @@
+
+ @always_inline
+ def _ftz_resid(v: Float32) -> Float32:
+-    return ftz(v)
++    return v  # SABOTAGE cd-oracle-resid-no-flush (was the define MOJOLEARN_CD_SABOTAGE_NO_FTZ_RESID): the oracle's residual keeps its subnormals
+
+
+ # ===========================================================================

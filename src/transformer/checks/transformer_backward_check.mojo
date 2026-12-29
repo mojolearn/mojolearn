@@ -304,8 +304,6 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 
 from core.identity_trace import IdentityTrace, read_trace_lines
 from core.step_phase import step_count_host_alloc, step_count_d2h, step_count_sync
-from gemm.checks.gemm_backward import gemm_backward_sabotage_name
-from gemm.checks.gemm_identical import gemm_sabotage_name
 from checks.numerics import (
     GLOBAL_NUMERIC_MODE,
     NUMERIC_IDENTICAL,
@@ -3694,35 +3692,10 @@ def arm_expectation(arm: String) raises -> ArmExpectation:
                 " fixture produces that"
             ),
         )
-    if arm == "BWD_UNTRANSPOSED":
-        return ArmExpectation(
-            arm, ARM_ORDINARY, String("bwd.d_mlp_gated"),
-            String("base_b1_l4_nrep1"), String(""), False, False,
-            String(
-                "the GEMM lane's own arm, reaching this file through"
-                " _route_a and _route_b. The transpose is dropped and"
-                " dA = dC . B / dB = A . dC are computed as written -- the"
-                " mistake gemm_backward.mojo exists to prevent, and the one"
-                " most likely to survive a careless gate because it computes"
-                " a perfectly plausible matrix of the right size. Its first"
-                " stage here is bwd.d_mlp_gated, the FIRST routed call the"
-                " backward makes"
-            ),
-        )
-    if arm == "BWD_OPERAND_ORDER":
-        return ArmExpectation(
-            arm, ARM_SMOKE, String(""), String(""), String(""), False, False,
-            String(
-                "**INERT THROUGH THIS LANE ENTIRELY.** The dC side flag is"
-                " ignored and dC is always passed LEFT, which is correct for"
-                " three of the six gemm-backward calls and wrong for the"
-                " other three (OP_TN's dA, and dB for forward OP_NN and"
-                " OP_TN). **Every forward call in this profile is OP_NT**,"
-                " whose dA and dB both put dC LEFT, so the arm is a no-op"
-                " here. Recorded as a SMOKE TEST rather than run and"
-                " reported green"
-            ),
-        )
+    # gemm's two routing arms are patches (gemm/checks/sabotage/
+    # gemm_bwd_untransposed.patch, whose first moved stage here is
+    # bwd.d_mlp_gated; gemm_bwd_operand_order.patch, INERT here: every forward
+    # call of this profile is OP_NT, whose dA and dB both put dC LEFT).
     raise Error(
         String("transformer_backward_check: '")
         + arm
@@ -3998,9 +3971,7 @@ def clause_g(
 
 def main() raises:
     var armed = llama_backward_sabotage_name()
-    var gemm_bwd_armed = gemm_backward_sabotage_name()
     var fwd_armed = llama_block_sabotage_name()
-    var gemm_fwd_armed = gemm_sabotage_name()
 
     print(
         "=== transformer BACKWARD identity gate, profile"
@@ -4012,22 +3983,15 @@ def main() raises:
         " an unfused one, leaving three sabotage arms unfalsifiable. Until"
         " a run of it certifies, NO BIT PRODUCED HERE IS EVIDENCE."
     )
-    # ALL FOUR ARE PRINTED and `transformer_backward.mojo::
-    # llama_backward_sabotage_name` asks for exactly that in its own
-    # docstring: "a backward binary can carry a forward arm, a gemm arm and
-    # a gemm-backward arm as well, and a banner naming only one of the four
-    # MISLABELS THE RUN."
+    # Every switch a backward binary can carry is printed: the backward's own
+    # and the forward block's (gemm's arms are patches and carry no switch).
     print(
         "mode "
         + mode_name()
         + "   backward sabotage: "
         + armed
-        + "   gemm-backward: "
-        + gemm_bwd_armed
         + "   forward block: "
         + fwd_armed
-        + "   gemm forward: "
-        + gemm_fwd_armed
     )
 
     # ---- WHICH ARM THIS BINARY WAS BUILT WITH ---------------------------
@@ -4037,8 +4001,6 @@ def main() raises:
     # build is clean. The operator then sees a green gate and records it as
     # "arm X did not bite", which is the exact inverse of the truth.
     var effective = armed
-    if effective == "none" and gemm_bwd_armed != "none":
-        effective = gemm_bwd_armed
     var expect = env_str("MOJOLEARN_TFB_EXPECT_SABOTAGE")
     if expect != "":
         if expect != effective:
@@ -4070,12 +4032,10 @@ def main() raises:
             + "' and the caller did not say so. Set"
             " MOJOLEARN_TFB_EXPECT_SABOTAGE to close the misspelled -D hole."
         )
-    if fwd_armed != "none" or gemm_fwd_armed != "none":
+    if fwd_armed != "none":
         print(
             "ledger: WARNING -- a FORWARD arm is also compiled in ('"
             + fwd_armed
-            + "' / '"
-            + gemm_fwd_armed
             + "'). The backward reads the forward's SAVED STAGES, so a"
             " forward arm moves this file's inputs and every backward"
             " verdict below is a verdict about a different fixture. This is"

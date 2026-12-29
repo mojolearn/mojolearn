@@ -47,7 +47,7 @@ label `0x7FC0BEEF` (a PROPAGATED NaN), and requires the device card and
 the oracle card to agree on every stage under IDENTICAL (REPORT under
 FAST). It prints the raw payload the device and the host produced.
 
-SABOTAGE `-D MOJOLEARN_CD_SABOTAGE_NO_NAN_CANON=1`: the copy is hashed
+SABOTAGE solver/checks/sabotage/cd_nan_canon_off.patch: the copy is hashed
 raw and `canon_nan_f32`/`canon_nan_list` are the identity, on BOTH sides,
 so the cards carry the host's and the device's native payloads; it fails
 exactly when those differ (the README records what this M4 and its host
@@ -56,16 +56,11 @@ produced, and what the NVIDIA and AMD legs are predicted to produce).
 """
 
 from std.memory import bitcast
-from std.sys.compile import is_defined
 
 from max.gpu.host import DeviceBuffer, DeviceContext
 from max.gpu import block_dim, block_idx, thread_idx
 
 from core.identity_trace import IdentityTrace
-
-#: SABOTAGE (a no-op in every build that does not name it): record raw
-#: bits, canonicalize nothing, on the device copy AND in the host helpers.
-comptime SAB_NO_NAN_CANON = is_defined["MOJOLEARN_CD_SABOTAGE_NO_NAN_CANON"]()
 
 #: The one payload. The same bits numerics.mojo writes for log/sqrt NaN.
 comptime CANON_NAN_BITS = UInt32(0x7FC00000)
@@ -73,19 +68,11 @@ comptime CANON_NAN_BITS = UInt32(0x7FC00000)
 comptime CANON_TPB = 256
 
 
-def canon_nan_sabotage_name() -> String:
-    comptime if SAB_NO_NAN_CANON:
-        return String("NO_NAN_CANON")
-    return String("none")
-
-
 @always_inline
 def canon_nan_f32(v: Float32) -> Float32:
     """`v`, with every NaN (either sign, any payload) replaced by the one
     quiet NaN; every non-NaN bit pattern is returned untouched (+-0.0,
     +-inf, denormals included)."""
-    comptime if SAB_NO_NAN_CANON:
-        return v
     if v != v:
         return bitcast[DType.float32](CANON_NAN_BITS)
     return v
@@ -134,13 +121,12 @@ def record_device_canon(
     var src = buf.create_sub_buffer[DType.float32](0, n)
     var view = scratch.create_sub_buffer[DType.float32](0, n)
     ctx.enqueue_copy(dst_buf=view, src_buf=src)
-    comptime if not SAB_NO_NAN_CANON:
-        ctx.enqueue_function[canon_nan_kernel](
-            view.unsafe_ptr(),
-            Int32(n),
-            grid_dim=((n + CANON_TPB - 1) // CANON_TPB, 1, 1),
-            block_dim=(CANON_TPB, 1, 1),
-        )
+    ctx.enqueue_function[canon_nan_kernel](
+        view.unsafe_ptr(),
+        Int32(n),
+        grid_dim=((n + CANON_TPB - 1) // CANON_TPB, 1, 1),
+        block_dim=(CANON_TPB, 1, 1),
+    )
     trace.record_device[DType.float32](ctx, tag, view, n)
     _ = src^
     _ = view^
