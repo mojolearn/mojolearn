@@ -109,7 +109,7 @@ def xlinear_exp10(e: Float64) -> Float64:
     value within about 2**-100 of the exact power: the correctly rounded power except when the exact value lies
     within 2**-100 (relative) of a rounding midpoint. That is what the Python door computes (the decimal module's
     power at 50 digits, then one conversion to binary64: correctly rounded except within 1e-50 of a midpoint), so
-    the two agree bit for bit outside those two vanishing bands (RUN OWED: m = 2 .. 1000 against the door's words).
+    the two agree bit for bit outside those two vanishing bands.
     Not the platform's `pow`: libm's power is not correctly rounded and differs between hosts (Apple, glibc).
     exp(e ln 10) = 2**k exp(r), r = e ln 10 - k ln 2 in [-0.35, 0.35], exp(r) - 1 by its Taylor series on r / 1024
     and ten doublings, then 1 added and the exact power of two applied."""

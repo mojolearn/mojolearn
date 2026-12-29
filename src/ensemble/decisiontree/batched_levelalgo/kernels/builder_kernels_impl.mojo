@@ -633,10 +633,8 @@ comptime TUNABLE_SPLIT_HISTOGRAM_DYNAMIC_SMEM_LIMIT_BYTES = 16 * 1024
 # UNDERCOUNTS -- the reach proof, since the forest cannot move under the
 # flag by construction.
 #
-# UNVERIFIED, RUN OWED (archive/plans/ensemble/PLAN.md "2026-09-01
-# candidate round"). The candidate arm is P = 4.
 # =========================================================
-# P = 1 is shipped; checks pin P > 1 explicitly.
+# P = 1 is what a fit runs (P = 4 was never timed: the tombstone below); the checks pin P > 1 explicitly.
 # N07 / TREES_T01 streamed exact histogram replicas: DELETED 2026-10-07
 # (lane trees-cleanup). Lost on both vendors at source cbcc8dcd3303:
 # 100000x32 AMD 1.034, NVIDIA L40S 1.293; NVIDIA 131071x17 1.227.
