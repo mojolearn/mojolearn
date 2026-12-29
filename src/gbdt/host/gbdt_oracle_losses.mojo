@@ -1631,7 +1631,7 @@ def gbdt_losses_host_fit[
             moved.check_symmetric_fit(
                 shape.n_columns, one_hot, True, False,
                 loss.method == GBDT_LEAF_NEWTON or loss.method == GBDT_LEAF_GRADIENT,
-                leaf_is_solved(loss.method), True, len(tree_ctr) > 0,
+                leaf_is_solved(loss.method), True,
             )
             mono_signs = moved.monotone.copy()
         comptime if size_reg:
@@ -1663,7 +1663,7 @@ def gbdt_losses_host_fit[
     var perm_count = len(cindexes)
     var tree_on = len(tree_ctr) == 1
     comptime if monotone:
-        if tree_on or len(mono_signs) != n_cols or loss.method == GBDT_LEAF_SIMPLE or leaf_is_solved(loss.method):
+        if len(mono_signs) != n_cols or loss.method == GBDT_LEAF_SIMPLE or leaf_is_solved(loss.method):
             raise Error(
                 "gbdt_losses_host_fit: the instantiation of monotone"
                 " constraints on symmetric trees was taken for another fit (an"
@@ -1953,12 +1953,12 @@ def gbdt_losses_host_fit[
         if tree_on:
             # ((lane w1074c) the level loop's instantiation is this fit's:
             # under rsm below 1 each level draws among its candidates)
-            n_live = _tree_ctr_levels_host[level_draws, size_reg](
+            n_live = _tree_ctr_levels_host[level_draws, size_reg, monotone](
                 tree_ctr[0], cindexes, test_cindex, learn_p, s_layout, s_blocks,
                 s_bf_feature, s_bf_bin, n_rows, n_cols, max_depth,
                 params.l2_leaf_reg, score_std_dev, fixed_scale, level_rand,
                 row_index, stats, p_off, p_sz, tc_features, tc_bins,
-                score_function,
+                score_function, cell_signs=iso_cells,
             )
         ref cindex = cindexes[learn_p]
         for depth in range(0 if tree_on else max_depth):

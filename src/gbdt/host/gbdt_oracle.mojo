@@ -4599,6 +4599,11 @@ def _tree_ctr_levels_host[
     # state the fit's, in `tc.size_state`. The `False` one is the loop as it
     # was.
     size_reg: Bool = False,
+    # (lane w1089f) monotone constraints on symmetric trees with feature
+    # combinations: each level's gains under the projection (`_iso_gains`),
+    # `cell_signs` the sign of every cell of the layout (a combination's: 0).
+    # The device's `run_tree_ctr_tree[.., .., True]`.
+    monotone: Bool = False,
 ](
     mut tc: GbdtTreeCtrHost,
     mut cindexes: List[List[UInt32]],
@@ -4627,6 +4632,8 @@ def _tree_ctr_levels_host[
     # takes `1 + approx_dim` planes; 2 is every one-output fit
     stat_count: Int = 2,
     multiclass_optimization: Bool = False,
+    # (lane w1089f) read by the `monotone` instantiation only
+    cell_signs: List[Int32] = List[Int32](),
 ) raises -> Int:
     """One oblivious tree with tree CTRs (feature combinations) on
     permutation `learn_p`'s index: the host column of `run_tree_ctr_tree`
@@ -4690,6 +4697,15 @@ def _tree_ctr_levels_host[
         for f in range(len(layout.features)):  # driver-loop: over the layout's columns (their fold counts, once per tree)
             sz_folds.append(Int(layout.features[f].folds))
         tc.begin_sized_tree(sz_folds)
+    # (lane w1089f) the levels' signs so far; the `monotone` instantiation's
+    var iso_signs = List[Int32]()
+    comptime if monotone:
+        if stat_count != 2 or len(cell_signs) != hist_cells:
+            raise Error(
+                "monotone_constraints on symmetric trees: the level search"
+                " takes a loss of one dimension and a sign a cell (an internal"
+                " bookkeeping fault; please report it)"
+            )
     for depth in range(max_depth):
         # `Random.NextUniformL()`, one draw per level before the launch
         var level_seed = level_rand.next_uniform_l()
@@ -4765,18 +4781,28 @@ def _tree_ctr_levels_host[
         # gbdt-cpu-rest-4-sym and -cat): the multi-plane cosine / L2 kernel
         # past two stats planes, the one-output dispatch at two
         var gains: List[Float32]
-        if stat_count != 2:
-            gains = _cosine_gains_n(
-                hist, hist_cells, stat_count, part_stats, n_live, l2_leaf_reg,
-                multiclass_optimization, score_std_dev, level_seed, bf_feature,
-                score_function == SCORE_FUNCTION_L2
-                or score_function == SCORE_FUNCTION_NEWTON_L2,
+        comptime if monotone:
+            # (lane w1089f) every candidate under the projection, in the
+            # linear order of the tree so far (one output: the admission)
+            var iso_order = iso_linear_order(iso_signs)
+            gains = _iso_gains(
+                score_function, hist, hist_cells, part_stats, n_live,
+                l2_leaf_reg, score_std_dev, level_seed, bf_feature,
+                iso_order, 1 << iso_level_masks(iso_signs)[2], cell_signs,
             )
         else:
-            gains = _greedy_gains(
-                score_function, hist, hist_cells, part_stats, n_live, l2_leaf_reg,
-                score_std_dev, level_seed, bf_feature,
-            )
+            if stat_count != 2:
+                gains = _cosine_gains_n(
+                    hist, hist_cells, stat_count, part_stats, n_live, l2_leaf_reg,
+                    multiclass_optimization, score_std_dev, level_seed, bf_feature,
+                    score_function == SCORE_FUNCTION_L2
+                    or score_function == SCORE_FUNCTION_NEWTON_L2,
+                )
+            else:
+                gains = _greedy_gains(
+                    score_function, hist, hist_cells, part_stats, n_live, l2_leaf_reg,
+                    score_std_dev, level_seed, bf_feature,
+                )
         comptime if level_draws:
             # this level's candidates (the slots its combinations sit in were
             # minted at the end of the level before), then its draw among
@@ -4831,6 +4857,9 @@ def _tree_ctr_levels_host[
         var split_b = won_b
         out_features.append(split_f)
         out_bins.append(split_b)
+        comptime if monotone:
+            # (lane w1089f) the level's sign: its winner's cell's
+            iso_signs.append(cell_signs[Int(best_bin)])
         comptime if size_reg:
             # (lane w1089f) a single feature's statistic scores at 1 at the
             # tree's later levels; a combination's mark is its persist slot's
@@ -5093,7 +5122,7 @@ def gbdt_host_boost[
     comptime if monotone:
         # (lane w1089d) what the device's instantiation refuses
         # (`fit_with_test[..., True]`): the admission was the caller's
-        if tree_on or len(mono_signs) != n_features or leaf_method == LEAF_ESTIMATION_SIMPLE:
+        if len(mono_signs) != n_features or leaf_method == LEAF_ESTIMATION_SIMPLE:
             raise Error(
                 "gbdt_host_boost: the instantiation of monotone constraints"
                 " on symmetric trees was taken for another fit (an internal"
@@ -5392,12 +5421,12 @@ def gbdt_host_boost[
         if tree_on:
             # ((lane w1074c) the level loop's instantiation is this fit's:
             # under rsm below 1 each level draws among its candidates)
-            n_live = _tree_ctr_levels_host[level_draws, size_reg](
+            n_live = _tree_ctr_levels_host[level_draws, size_reg, monotone](
                 tree_ctr[0], cindexes, test_cindex, learn_p, s_layout, s_blocks,
                 s_bf_feature, s_bf_bin, n_rows, n_features, max_depth,
                 params.l2_leaf_reg, score_std_dev, fixed_scale, level_rand,
                 row_index, stats, p_off, p_sz, tc_features, tc_bins,
-                score_function,
+                score_function, cell_signs=iso_cells,
             )
         ref cindex = cindexes[learn_p]
         for depth in range(0 if tree_on else max_depth):

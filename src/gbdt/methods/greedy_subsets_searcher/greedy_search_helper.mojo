@@ -5086,6 +5086,61 @@ struct TSynchronizedSymmetricLevelState(Movable):
                 block_dim=(SCORE_BLOCK_SIZE, 1, 1),
             )
 
+    def enqueue_score_projected(
+        mut self,
+        ctx: DeviceContext,
+        mut iso: IsotonicSearchBuffers,
+        argmax_blocks: Int,
+        score_function: Int,
+        l2_leaf_reg: Float32,
+        score_std_dev: Float32,
+        level_seed: UInt64,
+    ) raises:
+        """(lane w1089f) `enqueue_score` for a fit with monotone constraints
+        on symmetric trees and feature combinations: the level's linear order
+        from the winners so far, then each candidate's leaves folded through
+        the projection (`run_tree_layout_traced`'s two launches of the
+        `monotone` instantiation, over this state's buffers). The columns of
+        a combination have no sign."""
+        ref workspace = self.workspace[0]
+        ctx.enqueue_function[iso_order_kernel](
+            workspace.winners_bf.unsafe_ptr(), Int32(self.level),
+            iso.d_cell_sign.unsafe_ptr(), Int32(self.layout.hist_cells),
+            Int32(self.live_leaves),
+            iso.d_order.unsafe_ptr(), iso.d_meta.unsafe_ptr(),
+            grid_dim=((self.live_leaves + ISO_ORDER_BLOCK - 1) // ISO_ORDER_BLOCK, 1, 1),
+            block_dim=(ISO_ORDER_BLOCK, 1, 1),
+        )
+        if (
+            score_function == SCORE_FUNCTION_L2
+            or score_function == SCORE_FUNCTION_NEWTON_L2
+        ):
+            ctx.enqueue_function[iso_optimal_splits_kernel[SCORE_FUNCTION_L2]](
+                workspace.skip.unsafe_ptr(), Int32(self.layout.hist_cells),
+                workspace.bff.unsafe_ptr(), workspace.ffw.unsafe_ptr(),
+                workspace.hist.unsafe_ptr(), workspace.part_stats.unsafe_ptr(),
+                iso.d_order.unsafe_ptr(), iso.d_meta.unsafe_ptr(),
+                iso.d_cell_sign.unsafe_ptr(), Int32(self.live_leaves),
+                l2_leaf_reg, Float32(0.0), level_seed,
+                iso.d_stack.unsafe_ptr(), Int32(iso.stack_pools),
+                workspace.out_score.unsafe_ptr(), workspace.out_bin.unsafe_ptr(),
+                grid_dim=(argmax_blocks, 1, 1),
+                block_dim=(SCORE_BLOCK_SIZE, 1, 1),
+            )
+        else:
+            ctx.enqueue_function[iso_optimal_splits_kernel[SCORE_FUNCTION_COSINE]](
+                workspace.skip.unsafe_ptr(), Int32(self.layout.hist_cells),
+                workspace.bff.unsafe_ptr(), workspace.ffw.unsafe_ptr(),
+                workspace.hist.unsafe_ptr(), workspace.part_stats.unsafe_ptr(),
+                iso.d_order.unsafe_ptr(), iso.d_meta.unsafe_ptr(),
+                iso.d_cell_sign.unsafe_ptr(), Int32(self.live_leaves),
+                l2_leaf_reg, score_std_dev, level_seed,
+                iso.d_stack.unsafe_ptr(), Int32(iso.stack_pools),
+                workspace.out_score.unsafe_ptr(), workspace.out_bin.unsafe_ptr(),
+                grid_dim=(argmax_blocks, 1, 1),
+                block_dim=(SCORE_BLOCK_SIZE, 1, 1),
+            )
+
     def enqueue_pre_score[hist2_smem_mode: Int = HIST2_SMEM_MODE](
         mut self,
         ctx: DeviceContext,
@@ -5405,6 +5460,47 @@ def search_synchronized_symmetric_level[
     state.enqueue_score(
         ctx, argmax_blocks, score_function, multiclass_optimization,
         l2_leaf_reg, score_std_dev, level_seed,
+    )
+    state.enqueue_winner_reduction(ctx, argmax_blocks)
+    return state.drain_and_accept_current_winner(ctx, out_splits)
+
+
+def search_projected_symmetric_level[
+    hist2_smem_mode: Int = HIST2_SMEM_MODE
+](
+    mut state: TSynchronizedSymmetricLevelState,
+    ctx: DeviceContext,
+    mut iso: IsotonicSearchBuffers,
+    mut row_index: DeviceBuffer[DType.uint32],
+    mut stats: DeviceBuffer[DType.float32],
+    mut out_splits: List[TBinarySplit],
+    score_function: Int,
+    l2_leaf_reg: Float32,
+    score_std_dev: Float32,
+    level_seed: UInt64,
+    use_subtraction: Bool,
+    mut trace: IdentityTrace,
+    mut times: StageTimes,
+    tree_tag: String,
+) raises -> Bool:
+    """(lane w1089f) `search_synchronized_symmetric_level` for a fit with
+    monotone constraints: the same steps with the projected score
+    (`enqueue_score_projected`), on a grid cut to its scratch. One output
+    only (the fit's admission)."""
+    if state.stat_count != 2:
+        raise Error(
+            "monotone_constraints on symmetric trees: the level search needs a"
+            " loss of one dimension (an internal bookkeeping fault; please"
+            " report it)"
+        )
+    _ = state.enqueue_pre_score[hist2_smem_mode](
+        ctx, row_index, stats, use_subtraction, trace, times, tree_tag
+    )
+    var argmax_blocks = max(1, min(64, (state.layout.hist_cells + 255) // 256))
+    argmax_blocks = min(argmax_blocks, iso.score_blocks)
+    state.enqueue_score_projected(
+        ctx, iso, argmax_blocks, score_function, l2_leaf_reg, score_std_dev,
+        level_seed,
     )
     state.enqueue_winner_reduction(ctx, argmax_blocks)
     return state.drain_and_accept_current_winner(ctx, out_splits)

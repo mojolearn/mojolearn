@@ -1674,10 +1674,6 @@ def _gbdt_check_constraints(v: List[SchemaValue], constraints: SplitConstraintsR
             raise Error("NotImplementedError: mojolearn: monotone_constraints with grow_policy='SymmetricTree' run "
                 + "boosting_type='Plain' with the default searcher; leave boosting_type='Ordered' and "
                 + "use_pointwise_searcher out")
-        if not _is_none(v[_COMPLEXITY]) and _py_int(v[_COMPLEXITY]) > 1:
-            raise Error("NotImplementedError: mojolearn: monotone_constraints with grow_policy='SymmetricTree' run "
-                + "without feature combinations; set max_ctr_complexity=1 or leave it unset (None resolves to 1 "
-                + "with these parameters)")
         return
     if symmetric:
         raise Error("ValueError: mojolearn: monotone_constraints, interaction_constraints, reg_alpha and "
@@ -2219,9 +2215,9 @@ def gbdt_learner_config(v: List[SchemaValue], rows_rule: Bool = False, sets: Boo
     ref explicit = v[_BOOSTING]
     if not _is_none(explicit):
         c.explicit = _str(explicit)
-    # (lane w1089d) monotone constraints on symmetric trees run the Plain loop, and without feature combinations
-    # (gbdt/methods/greedy_subsets_searcher/isotonic_body.mojo): boosting_type and max_ctr_complexity left unset
-    # resolve to them; given otherwise they are refused (R36)
+    # (lane w1089d) monotone constraints on symmetric trees run the Plain loop
+    # (gbdt/methods/greedy_subsets_searcher/isotonic_body.mojo): boosting_type left unset resolves to it; given
+    # otherwise it is refused (R36)
     var symmetric_monotone = _symmetric_monotone(request, v[_GROW], v[_MONO_METHOD])
     c.plain_forced = (not c.grow_symmetric or multi_output or multi_regression or not cosine or c.pointwise
                       or below_one or _is(loss, "QuerySoftMax") or _is(loss, "lambdarank") or _is(loss, "rank_xendcg")
@@ -2249,7 +2245,8 @@ def gbdt_learner_config(v: List[SchemaValue], rows_rule: Bool = False, sets: Boo
     elif (c.has_cat and c.grow_symmetric and not c.pointwise
           # ((lane w1074c) with rsm below 1 too: the default is CatBoost's 4 whatever rsm is; lane w1074b resolved
           # it to 1 there)
-          and not _in(loss, _querywise_losses()) and not symmetric_monotone):
+          # ((lane w1089f) and with monotone constraints on symmetric trees, which serve combinations)
+          and not _in(loss, _querywise_losses())):
         c.max_ctr_complexity = 4
     else:
         c.max_ctr_complexity = 1

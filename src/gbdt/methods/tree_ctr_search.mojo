@@ -120,8 +120,10 @@ from gbdt.methods.greedy_subsets_searcher.greedy_search_helper import (
     begin_synchronized_symmetric_tree,
     finish_synchronized_symmetric_tree,
     new_synchronized_symmetric_state,
+    search_projected_symmetric_level,
     search_synchronized_symmetric_level,
 )
+from gbdt.methods.greedy_subsets_searcher.isotonic_search import IsotonicSearchBuffers
 from gbdt.methods.model_size_reg import TModelSizeReg
 from gbdt.models.combination_map import (
     TCombinationCtrs,
@@ -966,6 +968,12 @@ def run_tree_ctr_tree[
     # launch, one copy a level, the state the fit's (`fit.size_state`). The
     # `False` one is the driver as it was.
     size_reg: Bool = False,
+    # (lane w1089f) monotone constraints on symmetric trees with feature
+    # combinations: each level's candidates scored under the projection
+    # (`greedy_subsets_searcher/isotonic_body.mojo`; a combination is a free
+    # column), over the fit's buffers `iso_search`. The `False` one is the
+    # driver as it was.
+    monotone: Bool = False,
 ](
     mut fit: TreeCtrFit,
     mut states: List[TSynchronizedSymmetricLevelState],
@@ -993,6 +1001,8 @@ def run_tree_ctr_tree[
     var mags_dev: Optional[DeviceBuffer[DType.float32]],
     random_strength: Float32,
     random_seed: UInt64,
+    # (lane w1089f) read by the `monotone` instantiation only
+    var iso_search: Optional[IsotonicSearchBuffers] = None,
 ) raises -> List[Int]:
     """One oblivious tree with tree CTRs, on permutation `learn_p`'s index
     (`cindexes` holds every permutation's, in permutation order). The
@@ -1077,12 +1087,20 @@ def run_tree_ctr_tree[
                 )
             else:
                 fit.stage_level_sizes(ctx, sz_folds, sz_every_column, sz_dst)
-        if not search_synchronized_symmetric_level(
-            states[0], ctx, row_index, stats, out_splits, score_function,
-            multiclass_optimization, l2_leaf_reg, score_std_dev, level_seed,
-            use_subtraction, trace, times, tree_tag,
-        ):
-            break
+        comptime if monotone:
+            if not search_projected_symmetric_level(
+                states[0], ctx, iso_search.value(), row_index, stats,
+                out_splits, score_function, l2_leaf_reg, score_std_dev,
+                level_seed, use_subtraction, trace, times, tree_tag,
+            ):
+                break
+        else:
+            if not search_synchronized_symmetric_level(
+                states[0], ctx, row_index, stats, out_splits, score_function,
+                multiclass_optimization, l2_leaf_reg, score_std_dev, level_seed,
+                use_subtraction, trace, times, tree_tag,
+            ):
+                break
         if not fit.take_winner(ctx, learn_p, cindexes, out_splits):
             _ = out_splits.pop()
             break

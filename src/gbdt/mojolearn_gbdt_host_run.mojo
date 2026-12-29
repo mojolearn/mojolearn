@@ -419,7 +419,6 @@ def _symmetric_monotone_admit(spec: TSplitConstraints, params: GbdtFitArgs, plai
         True,
         params.i(17) == GBDT_LEAF_EXACT,
         plain_greedy,
-        False,
     )
 
 
@@ -2419,7 +2418,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
             n_features, List[Bool](), True, False,
             sym_leaf_method == GBDT_LEAF_NEWTON or sym_leaf_method == GBDT_LEAF_GRADIENT,
             sym_leaf_method == GBDT_LEAF_EXACT,
-            True, False,
+            True,
         )
         sym_signs = split_constraints[0].monotone.copy()
     # the multi-output losses' walker, as `set_leaves_estimation_default`
@@ -2804,7 +2803,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
             split_constraints[0].check_symmetric_fit(
                 n_features, List[Bool](), True, False,
                 pw_loss.method == GBDT_LEAF_NEWTON or pw_loss.method == GBDT_LEAF_GRADIENT,
-                leaf_is_solved(pw_loss.method), not ranking_pointwise, False,
+                leaf_is_solved(pw_loss.method), not ranking_pointwise,
             )
         if sym_monotone or pw_sized:
             # (lane w1089f) monotone constraints on symmetric trees and

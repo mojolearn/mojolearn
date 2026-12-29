@@ -751,7 +751,6 @@ struct TSplitConstraints(Copyable, Movable):
         leaves_newton_or_gradient: Bool,
         leaves_exact: Bool,
         plain_greedy: Bool,
-        combinations: Bool,
     ) raises:
         """(lane w1089d) The admission of monotone constraints on SYMMETRIC
         trees, one body for both columns (the device fit, `gbdt/train.mojo`;
@@ -771,9 +770,9 @@ struct TSplitConstraints(Copyable, Movable):
         refused by name: a loss of several outputs and LightGBM's two ranking
         losses (`loss_served`; the served ones,
         `split_constraints_request.symmetric_rule_loss`, are those CatBoost
-        serves, Q30 of the lane's probes), a leaf estimate that is neither Newton's nor Gradient's, Ordered
-        boosting and the pointwise searcher (`plain_greedy` False), feature
-        combinations (`combinations`), and the other constraints of the
+        serves, Q30 of the lane's probes), a leaf estimate that is neither
+        Newton's nor Gradient's, Ordered boosting and the pointwise searcher
+        (`plain_greedy` False), and the other constraints of the
         Depthwise and Lossguide learner (interaction_constraints, reg_alpha,
         max_delta_step, monotone_penalty, monotone_constraints_method)."""
         self.check(n_columns)
@@ -810,11 +809,6 @@ struct TSplitConstraints(Copyable, Movable):
                 "monotone_constraints with grow_policy SymmetricTree run"
                 " boosting_type Plain with the default searcher; leave"
                 " boosting_type='Ordered' and use_pointwise_searcher out"
-            )
-        if combinations:
-            raise Error(
-                "monotone_constraints with grow_policy SymmetricTree run"
-                " without feature combinations; set max_ctr_complexity=1"
             )
 
 

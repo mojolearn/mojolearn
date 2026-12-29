@@ -1251,7 +1251,6 @@ def gbdt_ctr_host_fit[
             leaf_method == LEAF_ESTIMATION_NEWTON or leaf_method == LEAF_ESTIMATION_GRADIENT,
             leaf_method == LEAF_ESTIMATION_EXACT,
             True,
-            len(tree_state) > 0,
         )
         mono_signs = moved.monotone.copy()
     # (lane w1089d) the fit's model_size_reg state over its columns, built by

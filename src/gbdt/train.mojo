@@ -1583,8 +1583,7 @@ def train(
         # (lane w1089d) the admission of monotone constraints on symmetric
         # trees, over the caller's features and before a border is computed
         # (the one body both columns call; the leaf estimate's resolved
-        # method and the fit's feature combinations are asked again at the
-        # fit, where they are known). A sign on a categorical or one-hot
+        # method is asked again at the fit, where it is known). A sign on a categorical or one-hot
         # feature is refused here, in CatBoost's words, whatever its columns
         # become.
         for f in range(len(split_constraints[0].monotone)):  # small-loop: the caller's signs at fit admission
@@ -1599,7 +1598,6 @@ def train(
             True,
             leaf_estimation_method == LEAF_ESTIMATION_EXACT,
             not ordered and not use_pointwise_searcher,
-            False,
         )
     # (lane w1089d) CatBoost's model_size_reg, given: its admission, the one
     # body both columns call, before a border is computed. One test per fit;
@@ -3690,7 +3688,6 @@ def train(
             or estimation.method == LEAF_ESTIMATION_GRADIENT,
             estimation.method == LEAF_ESTIMATION_EXACT,
             not use_pointwise_searcher,
-            tree_on,
         )
     # (lane w1089d) model_size_reg: the fit's state over its columns, built
     # only by a fit that gives the parameter and holds category statistics
@@ -3760,7 +3757,7 @@ def train(
             feature_fraction, Optional(test_arm^), od_kind, od_pvalue,
             od_wait, warm^, device_plan, fit_constraints,
         )
-    elif sized_fit and sym_monotone and fit_constraints[0].draws():
+    elif sized_fit and sym_monotone and (fit_constraints[0].draws() or (feature_fraction < 1 and tree_on)):
         # (lane w1089e) model_size_reg beside monotone constraints on
         # symmetric trees and rsm below 1: the three instantiations together
         # (`fit_with_test[True, True, True]`), chosen here once per fit. The
@@ -3913,7 +3910,7 @@ def train(
         feature_source=feature_source,
         size_state=size_state^,
         )
-    elif sym_monotone and fit_constraints[0].draws():
+    elif sym_monotone and (fit_constraints[0].draws() or (feature_fraction < 1 and tree_on)):
         # (lane w1089d) monotone constraints on symmetric trees with rsm
         # below 1: the loop of the last `else` below in its instantiation
         # that scores under the projection and draws features a level

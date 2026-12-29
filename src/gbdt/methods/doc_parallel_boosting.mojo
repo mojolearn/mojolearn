@@ -4514,7 +4514,7 @@ def fit_with_test[
         # learner below are not this fit's
         leaf_constrained = False
         if (
-            non_symmetric or use_pointwise_searcher or len(tree_ctr) != 0
+            non_symmetric or use_pointwise_searcher
             or approx_dim != 1 or len(split_constraints) != 1
             or not split_constraints[0].symmetric_monotone()
             or len(split_constraints[0].monotone) != len(fold_counts)
@@ -6375,7 +6375,41 @@ def fit_with_test[
             # other column. Every fit without tree CTRs takes the fused
             # call in the `else` below, unchanged.
             var t_sym = loop_times.start()
-            comptime if level_draws:
+            comptime if monotone:
+                # (lane w1089f) monotone constraints on symmetric trees: the
+                # driver of the `else` below in its instantiation that scores
+                # each level under the projection, with the draws and the
+                # weights of the fit's own instantiation (its arguments are
+                # that call's, with the buffers). The cell signs of the one
+                # pinned layout are staged at the tree's start, as the fused
+                # search's below
+                iso_fit[0].stage_tree(ctx, layout_for_test)
+                try:
+                    sizes = run_tree_ctr_tree[level_draws, size_reg, True](
+                        tree_ctr[0], tree_states, device_plan, ctx, learn_p,
+                        tree_cindexes, approx_dim, stats, row_index, lcur,
+                        splits, leaf_values, leaf_offsets,
+                        trace, stage_times, _tree_tag(iteration),
+                        need_estimation,
+                        use_subtraction, not need_estimation,
+                        learning_rate, l2_leaf_reg,
+                        score_function,
+                        False,
+                        mags_opt^,
+                        Float32(noise_mult * Float64(random_strength)),
+                        tree_seed,
+                        Optional(iso_fit[0].search()),
+                    )
+                except error:
+                    # ON A RAISE the queue is drained while this frame still
+                    # owns the staged host words, then the same error passes
+                    try:
+                        ctx.synchronize()
+                    except:
+                        pass
+                    _ = len(tree_ctr) + len(tree_states) + len(iso_fit)
+                    raise error^
+            elif level_draws:
                 # (lane w1074c) rsm below 1: the driver of the `else` below
                 # in its instantiation that draws at each level, among that
                 # level's candidates (its arguments are that call's)
