@@ -187,6 +187,7 @@ RealSHT.__call__,InverseRealSHT.__call__,RealVectorSHT.__call__,InverseRealVecto
 LayerNorm.forward|net|X||as_x
 Conv1d.forward,Conv2d.forward,MaxPool1d.forward,MaxPool2d.forward,AvgPool1d.forward,AvgPool2d.forward,AdaptiveAvgPool2d.forward,AdaptiveMaxPool2d.forward,BatchNorm1d.forward,BatchNorm2d.forward,Dropout2d.forward,BasicBlock.forward|net|grad_out||as_y
 GCNConv.forward,SAGEConv.forward|net|grad_out||as_y
+BatchNorm1d.transform,BatchNorm2d.transform,Dropout2d.transform|net|grad_out||as_x
 Mamba1Block.forward,Mamba2Block.forward,Mamba3Block.forward|net|y,X||as_x
 TransformerBlock.forward|net|y,X|n_heads,head_dim,rope_dim,rope_scaling,rope_theta,max_positions,norm_eps,qkv_bias,o_bias,norm,norm_bias,mlp,mlp_bias,qk_norm,attn_softcap,numeric_profile|as_x
 MoEBlock.forward|net|dy,x||as_x

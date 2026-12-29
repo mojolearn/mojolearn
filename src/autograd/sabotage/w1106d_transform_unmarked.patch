@@ -1,0 +1,8 @@
+diff --git a/autograd/member_rules_nets.mojo b/autograd/member_rules_nets.mojo
+--- a/autograd/member_rules_nets.mojo
++++ b/autograd/member_rules_nets.mojo
+@@ -118,3 +118,3 @@
+         # what it takes (`nn_cnn_backward_into`). A layer whose backward takes its output's extents is not listed
+-        return MEMBER_NET_NEEDS | MEMBER_NET_REPLACES
++        return MEMBER_NET_REPLACES  # SABOTAGE w1106d-transform-unmarked (lane w1106d): the node's gradient is not marked as reading the layer's kept values
+     if not keeps and String(_TAKES).find(cls) < 0:

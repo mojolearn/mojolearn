@@ -68,6 +68,13 @@ Mamba3Block
 TransformerBlock
 MoEBlock
 """
+#: lane w1106d: the layers whose answer has its input's count and whose backward takes a gradient of any extents with
+#: that count (batch norms and the channel dropout): their `transform` has the forward's rule
+comptime _SAME_EXTENT: StaticString = """
+BatchNorm1d
+BatchNorm2d
+Dropout2d
+"""
 #: their methods that change nothing a backward reads (a block's `step` moves the decoding state it is given)
 comptime _READS: StaticString = """
 backward
@@ -105,6 +112,11 @@ def member_net_mark(name: String, array_keys: List[String]) -> Int:
     var cls = String("\n") + String(name[byte=:dot]) + "\n"
     var method = String("\n") + String(name[byte=dot + 1:]) + "\n"
     var keeps = String(_KEEPS).find(cls) >= 0
+    if method == "\ntransform\n" and String(_SAME_EXTENT).find(cls) >= 0:
+        # lane w1106d: transform(X) of these layers is their forward with its values kept (x_cnn/nn_cnn_layer_member.mojo
+        # `_transform`), answered as rows, and their backward reads the gradient's count alone, so the answer's rows are
+        # what it takes (`nn_cnn_backward_into`). A layer whose backward takes its output's extents is not listed
+        return MEMBER_NET_NEEDS | MEMBER_NET_REPLACES
     if not keeps and String(_TAKES).find(cls) < 0:
         return 0
     if method == "\nforward\n" or method == "\ncall\n":  # (layer(x) is forward(x))
