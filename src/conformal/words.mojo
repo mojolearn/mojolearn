@@ -19,6 +19,7 @@ from core.d64_words import (
     dfrom_int, dceil_int, dfrom_f32,
 )
 from core.resample_index_map import draw_unit_float, draw_permutation_key
+from core.kfold_rows import kf_fold_of as cw_fold_of_position  # the fold of the p-th row in the shuffled order
 
 comptime UP = MutPointer[UInt64, MutAnyOrigin]
 comptime IP32 = MutPointer[UInt32, MutAnyOrigin]
@@ -352,17 +353,6 @@ def cw_mean(total: D64, n: Int) -> D64:
 def cw_fold_key(key: UInt64, i: Int) -> D64:
     """Row i's ordering key: the 52 high bits of its Philox position key, as the exact word of that integer."""
     return dfrom_int(Int(draw_permutation_key(key, 0, i) >> UInt64(12)))
-
-
-@always_inline
-def cw_fold_of_position(p: Int, n: Int, n_splits: Int) -> Int:
-    """The fold of the p-th row in the shuffled order: n_splits runs, the first n mod n_splits one row longer."""
-    var q = n // n_splits
-    var r = n % n_splits
-    var border = r * (q + 1)
-    if p < border:
-        return p // (q + 1)
-    return r + (p - border) // q
 
 
 # ---------------------------------------------------------------- cross-conformal

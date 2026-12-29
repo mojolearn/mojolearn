@@ -27,7 +27,7 @@ from x_metrics.tail import ld64
 from x_metrics.wsum import wsum_fold_at, wsum_fold_units
 
 
-from x_linear.classical_fold_stats import kf_end, kf_start  # KFold's contiguous rows
+from core.kfold_rows import kf_end, kf_start  # KFold's contiguous rows
 from x_linear.classical_fold_stats import running_two_sum as _two_sum  # the k-fold chains' compensated add
 
 

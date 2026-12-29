@@ -21,6 +21,7 @@ Typed Mojo only; no Python, no allocation, no launch.
 """
 from checks.numerics import ftz, identical_mul, identical_div, identical_exp, identical_log, identical_sqrt
 from core.nan_canon import nan_f32 as nan32
+from core.pinned_scalar import pk_finite as is_finite32  # neither a NaN nor an infinity
 from core.two_sum32 import two_sum_err  # the rounding error of s = ad(a, b): the one body (lane w1078)
 
 
@@ -62,12 +63,6 @@ def sq(x: Float32) -> Float32:
 @always_inline
 def sqr(a: Float32) -> Float32:
     return ml(a, a)
-
-
-@always_inline
-def is_finite32(x: Float32) -> Bool:
-    """Neither NaN nor an infinity (x - x is 0 exactly for a finite x)."""
-    return (x - x) == Float32(0.0)
 
 
 @always_inline

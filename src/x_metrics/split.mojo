@@ -15,6 +15,7 @@ A heapsort gives the same answer as any correct sort of a strict order.
 """
 from x_metrics.common import FP, IP, p, ld, ldi, ldu, sti, stu
 from checks.numerics import identical_log
+from core.kfold_rows import kf_fold_of as fold_of_position
 from core.splitmix64 import GOLDEN64, splitmix64_finalizer, splitmix_pair
 
 
@@ -84,18 +85,6 @@ def _heap_permute(f: FP, O: Int, n: Int, salt: Int):
         sti(f, O + end, tmp)
         _sift(f, O, salt, 0, end)
         end -= 1
-
-
-@always_inline
-def fold_of_position(i: Int, n: Int, K: Int) -> Int:
-    """KFold's contiguous folds of a row order: the first n % K folds hold
-    n // K + 1 positions, the rest n // K (lane metrics-apple2)."""
-    var qn = n // K
-    var r = n - qn * K
-    var big = r * (qn + 1)
-    if i < big:
-        return i // (qn + 1)
-    return r + (i - big) // qn
 
 
 @always_inline

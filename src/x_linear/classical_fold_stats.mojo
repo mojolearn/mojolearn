@@ -7,18 +7,8 @@ Each fold owns one count, d+1 means, and an augmented centered Gram.
 Training means and moments combine retained fold IDs ascending; no
 full-minus-held-out subtraction and no held-out value enters a training sum.
 """
+from core.kfold_rows import kf_end, kf_start
 from x_decomp.ops import FP, ld, st, fa, fs, fm, fd, fmad, i2f
-
-
-@always_inline
-def kf_start(n: Int, k: Int, f: Int) -> Int:
-    """The first row of fold f of KFold(k): contiguous blocks, the first n % k of them one row longer."""
-    return f * (n // k) + min(f, n % k)
-
-
-@always_inline
-def kf_end(n: Int, k: Int, f: Int) -> Int:
-    return kf_start(n, k, f) + n // k + (1 if f < n % k else 0)
 
 
 def fold_stat_words(d: Int) -> Int:
