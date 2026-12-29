@@ -43,6 +43,8 @@ from pmx.words import (
     pmx_is_finite, pmx_order_key, pmx_type7_position, pmx_type7_value,
     pmx_censor, pmx_pred_correct, pmx_bin_of, pmx_bin_mid, pmx_lower_bound_u32, pmx_pd_value, pmx_subject_scratch,
     pmx_npde_subject, pmx_moment_terms, pmx_sw_term, pmx_tests_finish,
+    PMX_CENS_OMIT, PMX_CENS_CDF, PMX_CENS_IPRED, PMX_CENS_PPRED, PMX_CENS_LIMIT, PMX_DRAW_PDE, PMX_DRAW_PD, pmx_draw,
+    pmx_smooth_value, pmx_below_list, pmx_censored_value, pmx_simulated_value,
 )
 # PMX_FLAGS: one status word per PMX_ERR_* code; a kernel only ever stores 1 into a word, so the race is benign
 # and exact.
@@ -649,6 +651,47 @@ def pmx_pd_kernel(y: PF, ysim: PF, n_in: Int32, k_in: Int32, keep: PI, pd: PF):
     pd.unsafe_store(j, pmx_pd_value(below, k))
 
 
+# censored values and smoothed ranks (lane w1091; pmx/words.mojo, the section of that name): launched only for a call that asks
+
+
+def pmx_below_kernel(ysim: PF, n_in: Int32, k_in: Int32, lloq: Float32, rows: PI, count: PI):
+    var j = _tid()
+    var n = Int(n_in)
+    if j < n:
+        count.unsafe_store(j, Int32(pmx_below_list(ysim, n, Int(k_in), j, lloq, rows)))
+
+
+def pmx_filled_kernel[CENS: Int](y: PF, ysim: PF, n_in: Int32, k_in: Int32, lloq: Float32, ipred: PF, rows: PI, count: PI,
+                                 seed_lo: UInt32, seed_hi: UInt32, filled: PF):
+    """filled[j] = y[j], or under the limit the value of `pmx_censored_value`."""
+    var j = _tid()
+    var n = Int(n_in)
+    if j >= n:
+        return
+    var v = y.unsafe_load(j)
+    if v < lloq:
+        v = pmx_censored_value[CENS](ysim, n, Int(k_in), j, lloq, ipred, rows, count, seed_lo, seed_hi)
+    filled.unsafe_store(j, v)
+
+
+def pmx_drawn_kernel(ysim: PF, n_in: Int32, total_in: Int32, lloq: Float32, rows: PI, count: PI, seed_lo: UInt32,
+                     seed_hi: UInt32, drawn: PF):
+    var t = _tid()
+    if t < Int(total_in):
+        drawn.unsafe_store(t, pmx_simulated_value(ysim, Int(n_in), t, lloq, rows, count, seed_lo, seed_hi))
+
+
+def pmx_smooth_kernel(p: PF, y: PF, lloq: Float32, every: Int32, n_in: Int32, k_in: Int32, seed_lo: UInt32, seed_hi: UInt32,
+                      stream: UInt32):
+    """p[j], a rank over K, to its place in its step: every one, or those of the observations under the limit."""
+    var j = _tid()
+    if j >= Int(n_in):
+        return
+    var v = p.unsafe_load(j)
+    if v == v and (every != Int32(0) or y.unsafe_load(j) < lloq):
+        p.unsafe_store(j, pmx_smooth_value(v, Int(k_in), pmx_draw(seed_lo, seed_hi, stream, j)))
+
+
 def pmx_normal_score_kernel(p: PF, n_in: Int32, dst: PF):
     var j = _tid()
     if j < Int(n_in):
@@ -960,10 +1003,62 @@ def pmx_vpc_device(a: PmxVpcArgs) raises -> Int:
     return code
 
 
+def _npde_fill(ctx: DeviceContext, mut y: DeviceBuffer[DType.float32], mut sim: DeviceBuffer[DType.float32],
+               mut drawn: DeviceBuffer[DType.float32], n: Int, k: Int, lloq: Float32, cens: Int, ipred_addr: Int, seed: Int,
+               mut flags: DeviceBuffer[DType.int32]) raises -> DeviceBuffer[DType.float32]:
+    """The observations, those under the limit with the value `cens` gives them; for PMX_CENS_CDF the replicates with
+    theirs too, into `drawn`. Waits for its launches, whose lists end here."""
+    var lo = UInt32(seed & 0xFFFFFFFF)
+    var hi = UInt32((seed >> 32) & 0xFFFFFFFF)
+    var several = cens == PMX_CENS_CDF
+    var filled = ctx.enqueue_create_buffer[DType.float32](max(1, n))
+    var rows = ctx.enqueue_create_buffer[DType.int32](max(1, k * n) if several else 1)
+    var count = ctx.enqueue_create_buffer[DType.int32](max(1, n) if several else 1)
+    var ipred = _upload_f32(ctx, ipred_addr, n) if cens == PMX_CENS_IPRED else ctx.enqueue_create_buffer[DType.float32](1)
+    if cens == PMX_CENS_IPRED:
+        ctx.enqueue_function[pmx_check_finite_kernel](ipred.unsafe_ptr(), Int32(n), flags.unsafe_ptr(), grid_dim=_grid(n),
+                                                      block_dim=PMX_TPB)
+        ctx.enqueue_function[pmx_filled_kernel[PMX_CENS_IPRED]](
+            y.unsafe_ptr(), sim.unsafe_ptr(), Int32(n), Int32(k), lloq, ipred.unsafe_ptr(), rows.unsafe_ptr(), count.unsafe_ptr(),
+            lo, hi, filled.unsafe_ptr(), grid_dim=_grid(n), block_dim=PMX_TPB)
+    elif cens == PMX_CENS_PPRED:
+        ctx.enqueue_function[pmx_filled_kernel[PMX_CENS_PPRED]](
+            y.unsafe_ptr(), sim.unsafe_ptr(), Int32(n), Int32(k), lloq, ipred.unsafe_ptr(), rows.unsafe_ptr(), count.unsafe_ptr(),
+            lo, hi, filled.unsafe_ptr(), grid_dim=_grid(n), block_dim=PMX_TPB)
+    elif cens == PMX_CENS_LIMIT:
+        ctx.enqueue_function[pmx_filled_kernel[PMX_CENS_LIMIT]](
+            y.unsafe_ptr(), sim.unsafe_ptr(), Int32(n), Int32(k), lloq, ipred.unsafe_ptr(), rows.unsafe_ptr(), count.unsafe_ptr(),
+            lo, hi, filled.unsafe_ptr(), grid_dim=_grid(n), block_dim=PMX_TPB)
+    else:
+        ctx.enqueue_function[pmx_below_kernel](sim.unsafe_ptr(), Int32(n), Int32(k), lloq, rows.unsafe_ptr(),
+                                               count.unsafe_ptr(), grid_dim=_grid(n), block_dim=PMX_TPB)
+        ctx.enqueue_function[pmx_filled_kernel[PMX_CENS_CDF]](
+            y.unsafe_ptr(), sim.unsafe_ptr(), Int32(n), Int32(k), lloq, ipred.unsafe_ptr(), rows.unsafe_ptr(), count.unsafe_ptr(),
+            lo, hi, filled.unsafe_ptr(), grid_dim=_grid(n), block_dim=PMX_TPB)
+        ctx.enqueue_function[pmx_drawn_kernel](sim.unsafe_ptr(), Int32(n), Int32(k * n), lloq, rows.unsafe_ptr(),
+                                               count.unsafe_ptr(), lo, hi, drawn.unsafe_ptr(), grid_dim=_grid(k * n),
+                                               block_dim=PMX_TPB)
+    ctx.synchronize()
+    _ = ipred^
+    _ = count^
+    _ = rows^
+    return filled^
+
+
+def _npde_smooth(ctx: DeviceContext, mut p: DeviceBuffer[DType.float32], mut y: DeviceBuffer[DType.float32], lloq: Float32,
+                 every: Bool, n: Int, k: Int, seed: Int, stream: UInt32) raises:
+    ctx.enqueue_function[pmx_smooth_kernel](
+        p.unsafe_ptr(), y.unsafe_ptr(), lloq, Int32(1 if every else 0), Int32(n), Int32(k), UInt32(seed & 0xFFFFFFFF),
+        UInt32((seed >> 32) & 0xFFFFFFFF), stream, grid_dim=_grid(n), block_dim=PMX_TPB)
+
+
 def pmx_npde_device(y_addr: Int, sim_addr: Int, ids_addr: Int, n: Int, k: Int, method: Int, lloq: Float32,
-                    pd_out: Int, pde_out: Int, npd_out: Int, npde_out: Int, tests_out: Int) raises -> Int:
+                    pd_out: Int, pde_out: Int, npd_out: Int, npde_out: Int, tests_out: Int, cens: Int = 0,
+                    ipred_addr: Int = 0, ties: Bool = True, seed: Int = 0) raises -> Int:
     """NPDE and NPD of every observation and the two test blocks (npde first, npd second, PMX_TEST_SLOTS words
-    each) into the caller's buffers. Returns 0 or a PMX_ERR_* code."""
+    each) into the caller's buffers. Returns 0 or a PMX_ERR_* code. `cens` (PMX_CENS_*) is what an observation under
+    lloq becomes, `ipred_addr` the individual predictions of PMX_CENS_IPRED; `ties` False smooths the ranks; `seed`
+    the draws' (lane w1091)."""
     var ctx = pmx_ctx()
     var flags = _new_flags(ctx)
     var fp = flags.unsafe_ptr()
@@ -972,8 +1067,17 @@ def pmx_npde_device(y_addr: Int, sim_addr: Int, ids_addr: Int, n: Int, k: Int, m
     var ids = _upload_i32(ctx, ids_addr, n)
     ctx.enqueue_function[pmx_check_finite_kernel](y.unsafe_ptr(), Int32(n), fp, grid_dim=_grid(n), block_dim=PMX_TPB)
     ctx.enqueue_function[pmx_check_finite_kernel](sim.unsafe_ptr(), Int32(k * n), fp, grid_dim=_grid(k * n), block_dim=PMX_TPB)
+    # the observations under the limit with their values, every one of them kept: the two buffers the decorrelation reads
+    var kept_from = lloq
+    var yv = y.copy()
+    var sv = sim.copy()
+    if cens != PMX_CENS_OMIT:
+        kept_from = -_nd_inf()
+        if cens == PMX_CENS_CDF:
+            sv = ctx.enqueue_create_buffer[DType.float32](max(1, k * n))
+        yv = _npde_fill(ctx, y, sim, sv, n, k, lloq, cens, ipred_addr, seed, flags)
     var keep = ctx.enqueue_create_buffer[DType.int32](max(1, n))
-    ctx.enqueue_function[pmx_keep_kernel](y.unsafe_ptr(), Int32(n), lloq, keep.unsafe_ptr(), grid_dim=_grid(n), block_dim=PMX_TPB)
+    ctx.enqueue_function[pmx_keep_kernel](yv.unsafe_ptr(), Int32(n), kept_from, keep.unsafe_ptr(), grid_dim=_grid(n), block_dim=PMX_TPB)
     var length = ctx.enqueue_create_buffer[DType.int32](max(1, n))
     var words = ctx.enqueue_create_buffer[DType.int32](n + 1)
     ctx.enqueue_function[pmx_subject_size_kernel](
@@ -983,6 +1087,8 @@ def pmx_npde_device(y_addr: Int, sim_addr: Int, ids_addr: Int, n: Int, k: Int, m
     var total = device_sum_i32(ctx, words, n)
     var early = _read_flags(ctx, flags)
     if early != 0:
+        _ = yv^
+        _ = sv^
         _ = words^
         _ = length^
         _ = keep^
@@ -1000,7 +1106,7 @@ def pmx_npde_device(y_addr: Int, sim_addr: Int, ids_addr: Int, n: Int, k: Int, m
     var pde = ctx.enqueue_create_buffer[DType.float32](max(1, n))
     enqueue_fill_n[DType.float32](ctx, pde, n, _nd_nan())
     ctx.enqueue_function[pmx_subject_kernel](
-        y.unsafe_ptr(), sim.unsafe_ptr(), Int32(n), Int32(k), length.unsafe_ptr(), words.unsafe_ptr(), keep.unsafe_ptr(),
+        yv.unsafe_ptr(), sv.unsafe_ptr(), Int32(n), Int32(k), length.unsafe_ptr(), words.unsafe_ptr(), keep.unsafe_ptr(),
         Int32(method), scratch.unsafe_ptr(), idx.unsafe_ptr(), pde.unsafe_ptr(), fp, grid_dim=_grid(n), block_dim=PMX_TPB,
     )
     # the large subjects (THE BLOCK FORM): listed on the device; at most n / PMX_BLOCK_MIN_OBS of them, so the grid
@@ -1014,14 +1120,19 @@ def pmx_npde_device(y_addr: Int, sim_addr: Int, ids_addr: Int, n: Int, k: Int, m
     ctx.enqueue_function[pmx_big_list_kernel](length.unsafe_ptr(), big.unsafe_ptr(), Int32(n), rows.unsafe_ptr(),
                                               grid_dim=_grid(n), block_dim=PMX_TPB)
     ctx.enqueue_function[pmx_subject_block_kernel](
-        y.unsafe_ptr(), sim.unsafe_ptr(), Int32(n), Int32(k), length.unsafe_ptr(), words.unsafe_ptr(), keep.unsafe_ptr(),
+        yv.unsafe_ptr(), sv.unsafe_ptr(), Int32(n), Int32(k), length.unsafe_ptr(), words.unsafe_ptr(), keep.unsafe_ptr(),
         Int32(method), scratch.unsafe_ptr(), idx.unsafe_ptr(), pde.unsafe_ptr(), fp, big.unsafe_ptr(),
         rows.unsafe_ptr(), grid_dim=nblocks, block_dim=PMX_BLOCK_TPB,
     )
     var pd = ctx.enqueue_create_buffer[DType.float32](max(1, n))
+    # (a discrepancy is a rank among the replicates as they were given)
     ctx.enqueue_function[pmx_pd_kernel](
-        y.unsafe_ptr(), sim.unsafe_ptr(), Int32(n), Int32(k), keep.unsafe_ptr(), pd.unsafe_ptr(), grid_dim=_grid(n), block_dim=PMX_TPB,
+        yv.unsafe_ptr(), sim.unsafe_ptr(), Int32(n), Int32(k), keep.unsafe_ptr(), pd.unsafe_ptr(), grid_dim=_grid(n), block_dim=PMX_TPB,
     )
+    if not ties:
+        _npde_smooth(ctx, pde, y, lloq, True, n, k, seed, PMX_DRAW_PDE)
+    if not ties or cens == PMX_CENS_CDF:
+        _npde_smooth(ctx, pd, y, lloq, not ties, n, k, seed, PMX_DRAW_PD)
     var npde = ctx.enqueue_create_buffer[DType.float32](max(1, n))
     var npd = ctx.enqueue_create_buffer[DType.float32](max(1, n))
     ctx.enqueue_function[pmx_normal_score_kernel](pde.unsafe_ptr(), Int32(n), npde.unsafe_ptr(), grid_dim=_grid(n), block_dim=PMX_TPB)
@@ -1033,6 +1144,8 @@ def pmx_npde_device(y_addr: Int, sim_addr: Int, ids_addr: Int, n: Int, k: Int, m
     _download_f32(ctx, npd, npd_out, n)
     _download_f32(ctx, npde, npde_out, n)
     var code = _read_flags(ctx, flags)
+    _ = yv^
+    _ = sv^
     _ = rows^
     _ = bsum^
     _ = big^
