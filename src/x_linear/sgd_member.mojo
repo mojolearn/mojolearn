@@ -306,8 +306,7 @@ def _capabilities(kind: Int, probability: Bool) -> Int:
     # trace is in fx-gil-RESULT.md, round 4): the store has its own lock;
     # every operation is calls of the x_linear operations entry (fit, class
     # prep, decisions, and for the expansion kinds the Spearman, Huber and
-    # best-alpha words) on per-call buffers, never a device fold
-    # (XL_OP_FIT_FOLD is not sent: no model-selection store is read), and the
+    # best-alpha words) on per-call buffers or the slots the request names, and the
     # metrics R^2 entry with no weights (no base helper is called). The entry
     # touches no CPython or GIL; the state it reaches (the x_linear context,
     # the pinned download stages) has its own lock. On a GPU route the
@@ -705,7 +704,7 @@ def _fit(slot: _SlotP, call: _CallP, partial: Bool = False) raises:
     var n_out = sgd_result_words(problems, d, max_iter if keep else 0, avg_a > 0)
     var result = List[Float32](length=n_out, fill=0.0)
     var request = XlFitRequest(call[].route.entry.call, ALGO_SGD, call[].x.data, n * d, n, d, y, y_words,
-        ip^, fp^, n_out, problems * (n + d + 1), problems * n, Int(result.unsafe_ptr()), False, 0, 0, 0)
+        ip^, fp^, n_out, problems * (n + d + 1), problems * n, Int(result.unsafe_ptr()))
     if weighted_classes:
         # 'balanced': the class-weight step writes the k weights the fit
         # takes as its last float parameters (`xl_class_fit_run`); a dict:
@@ -719,10 +718,10 @@ def _fit(slot: _SlotP, call: _CallP, partial: Bool = False) raises:
                 class_weight = member_cw_table_f32(p, SGD_MEMBER_PARAMS, k, "class_weight contains labels absent from y")
             table = Int(class_weight.unsafe_ptr())
         var prep = XlClassPrepRequest(True, call[].y.data, 0, table, 0, n, k, balanced, False)
-        _ = xl_class_fit_run(request, prep)
+        xl_class_fit_run(request, prep)
         _ = class_weight^
     else:
-        _ = xl_fit_run(request)
+        xl_fit_run(request)
     _ = parts^
     _ = block^  # the block's slot, read by the fit through its word
     _ = len(order)  # (its words were uploaded into the block, which waited, or copied into `parts`)

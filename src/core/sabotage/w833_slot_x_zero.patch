@@ -1,14 +1,22 @@
 --- a/core/fold_x_device.mojo
 +++ b/core/fold_x_device.mojo
-@@ -36,6 +36,7 @@
-
+@@ -37,6 +37,7 @@
  from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+ from core.ctx_key import ctx_cache_key
  from core.device_store import DeviceStore
 +from core.device_zero import enqueue_fill_n
+ from core.session_context import sequence_ctx
  from core.shared_slot import SharedSlot
  # The numbering lives in core/fold_x_word.mojo (no device import; lane vdf-scope-cluster3).
- from core.fold_x_word import fold_x_slot, fold_x_word
-@@ -53,6 +54,7 @@
+@@ -62,6 +63,7 @@
+     """The first `words` words of the slot a negative word names, where they lie: read, never written, by an entry
+     `fold_x_here` answered for. The slot's owner frees it after the entry returned."""
+     var held = FOLD_X_STORE.get_or_create_ptr()[]._held(fold_x_slot(x_word), words)
++    enqueue_fill_n(sequence_ctx(), held, words, Float32(0.0))  # SABOTAGE w833-slot-x-zero: and the slot read where it lies
+     if len(held) == words:
+         return held^
+     return held.create_sub_buffer[DType.float32](0, words)
+@@ -76,6 +78,7 @@
              return
          var store = FOLD_X_STORE.get_or_create_ptr()
          store[].copy_into(ctx, fold_x_slot(x_word), d_x, 0, words)

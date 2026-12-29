@@ -402,8 +402,8 @@ def _op_lars(gram: Bool, a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultAr
     else:
         y_at = lent.word(y_at, y_words, y_there)
     var request = XlFitRequest(_companion(a), ALGO_LARS, x_at, x_words, n_scale, d, y_at, y_words,
-                               ip^, fp^, n_out, 2 * d * d + 8 * d, 2 * d, Int(res.unsafe_ptr()), False, 0, 0, 0)
-    _ = xl_fit_run(request)
+                               ip^, fp^, n_out, 2 * d * d + 8 * d, 2 * d, Int(res.unsafe_ptr()))
+    xl_fit_run(request)
     lent.keep()
     _ = len(targets)
     var k = max(Int(res[d + 3]), 0)
@@ -534,8 +534,8 @@ def _op_cd_path(lasso: Bool, a: _IntP, q: _IntP, f: _F64P, mut fields: List[Resu
     var x_at = _x_words(a, q, String("lasso_path") if lasso else String("enet_path"), dense, lent)
     _say_dense(a, q, String("lasso_path") if lasso else String("enet_path"), notices, categories)
     var request = XlFitRequest(_companion(a), ALGO_ENETCV, x_at, n * d, n, d, Int(parts.unsafe_ptr()), y_words, ip^, fp^,
-                               n_out, d * d + 4 * d + 3 + count * (d + 2), 1, Int(res.unsafe_ptr()), False, 0, 0, 0)
-    _ = xl_fit_run(request)
+                               n_out, d * d + 4 * d + 3 + count * (d + 2), 1, Int(res.unsafe_ptr()))
+    xl_fit_run(request)
     lent.keep()
     _ = len(parts)
     _ = len(dense)  # read by the fit through x_at
@@ -636,8 +636,8 @@ def _op_isotonic_regression(a: _IntP, q: _IntP, f: _F64P, mut fields: List[Resul
     var fitted = List[Float32](length=n_out, fill=Float32(0))
     # x is the targets' own words (read by the finite check only: the ordered fit takes no x), one column
     var request = XlFitRequest(_companion(a), ALGO_ISOTONIC, held.at, n, n, 1, held.at, held.words, ip^, fp^, n_out,
-                               6 * n, 3 * n, Int(fitted.unsafe_ptr()), False, 0, 0, 0)
-    _ = xl_fit_run(request)
+                               6 * n, 3 * n, Int(fitted.unsafe_ptr()))
+    xl_fit_run(request)
     _ = held^  # its words were the fit's targets
     fields.append(_f32_field(String("y_"), _F32P(unsafe_from_address=Int(fitted.unsafe_ptr())), 1, n, 0))
     _ = len(fitted)
@@ -688,8 +688,8 @@ def _op_scipy_isotonic(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArra
     var n_out = 4 + 3 * n
     var fitted = List[Float32](length=n_out, fill=Float32(0))
     var request = XlFitRequest(_companion(a), ALGO_ISOTONIC, held.at, n, n, 1, held.at, held.words, ip^, fp^, n_out,
-                               6 * n, 3 * n, Int(fitted.unsafe_ptr()), False, 0, 0, 0)
-    _ = xl_fit_run(request)
+                               6 * n, 3 * n, Int(fitted.unsafe_ptr()))
+    xl_fit_run(request)
     var xs = Int(fitted.unsafe_ptr())
     _ = held^  # its words were the fit's targets
     # the pools as the fit listed them: B of them at 3 n, their weights at n, their first rows at 2 n

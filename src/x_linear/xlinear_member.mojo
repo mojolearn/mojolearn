@@ -681,8 +681,7 @@ def _capabilities(kind: Int) -> Int:
     # trace is in fx-gil-RESULT.md, round 4): the store has its own lock;
     # every operation is calls of the x_linear operations entry (fit, class
     # prep, decisions, and for the expansion kinds the Spearman, Huber and
-    # best-alpha words) on per-call buffers, never a device fold
-    # (XL_OP_FIT_FOLD is not sent: no model-selection store is read), and the
+    # best-alpha words) on per-call buffers or the slots the request names, and the
     # metrics R^2 entry with no weights (no base helper is called). The entry
     # touches no CPython or GIL; the state it reaches (the x_linear context,
     # the pinned download stages) has its own lock. On a GPU route the
@@ -936,7 +935,7 @@ def _fit(slot: _SlotP, call: _CallP, mut held: List[MemberLeft]) raises:
         var result = List[Float32](length=d + 4 + width, fill=0.0)
         var flags = List[UInt8](length=n, fill=0)
         var request = XlFitRequest(call[].route.entry.call, ALGO_HUBER, call[].x.data, n * d, n, d, y, y_size, ip^,
-            fp^, d + 4 + width, xl_lbfgs_work(width) + n, 1, Int(result.unsafe_ptr()), False, 0, 0, 0)
+            fp^, d + 4 + width, xl_lbfgs_work(width) + n, 1, Int(result.unsafe_ptr()))
         xl_huber_fit_run(request, call[].y.data, Int(flags.unsafe_ptr()), LINK_IDENTITY, p[3])
         _ = joined^
         _keep_block(slot, result, d)
@@ -971,8 +970,8 @@ def _fit(slot: _SlotP, call: _CallP, mut held: List[MemberLeft]) raises:
     fp.extend(start^)  # lane w659: the warm start's d + 1 words after the three (none for a cold fit)
     var result = List[Float32](length=d + 3, fill=0.0)
     var request = XlFitRequest(call[].route.entry.call, ALGO_GLM, call[].x.data, n * d, n, d, y, y_size, ip^, fp^,
-        d + 3, 3 * n + m * m + 3 * m, 1, Int(result.unsafe_ptr()), False, 0, 0, 0)
-    _ = xl_fit_run(request)
+        d + 3, 3 * n + m * m + 3 * m, 1, Int(result.unsafe_ptr()))
+    xl_fit_run(request)
     _ = joined^
     if result[d + 2] < 0:
         raise Error("Some value(s) of y are out of the valid range of the loss '" + _loss_name(slot) + "'.")
@@ -1839,8 +1838,8 @@ def _enetcv_fit(slot: _SlotP, call: _CallP, p: List[Float64], intercept: Int, n:
     var result = List[Float32](length=n_out, fill=0.0)
     var request = XlFitRequest(call[].route.entry.call, ALGO_ENETCV, call[].x.data, n * d, n, d,
         y_at, y_size, ip^, fp^, n_out, d * d + 4 * d + 3 + grid * (d + 2), 1,
-        Int(result.unsafe_ptr()), False, 0, 0, 0)
-    _ = xl_fit_run(request)
+        Int(result.unsafe_ptr()))
+    xl_fit_run(request)
     _ = parts^
     if lent:
         _cv_given_gram(slot, call, result, gap_at + 1, folds, d, gram_finite)
@@ -1872,7 +1871,7 @@ def _isotonic_fit(slot: _SlotP, call: _CallP, p: List[Float64], n: Int, y: Int, 
     var fp: List[Float64] = [p[3], p[5]]
     var result = List[Float32](length=3 + 2 * n, fill=0.0)
     var request = XlFitRequest(call[].route.entry.call, ALGO_ISOTONIC, call[].x.data, n, n, 1, y, y_size, ip^,
-        fp^, 3 + 2 * n, 6 * n, 3 * n, Int(result.unsafe_ptr()), False, 0, 0, 0)
+        fp^, 3 + 2 * n, 6 * n, 3 * n, Int(result.unsafe_ptr()))
     var found = xl_isotonic_fit_run(request, increasing == 2, call[].y.data)
     var rising = found[0]
     if found[1]:
@@ -1904,8 +1903,8 @@ def _isotonic_into(slot: _SlotP, call: _CallP, dst: Int) raises:
     var ip: List[Int] = [k, oob]
     var fp: List[Float64] = [slot[].scalars[1], slot[].scalars[2]]
     var request = XlFitRequest(call[].route.entry.call, ALGO_ISOTONIC_PREDICT, call[].x.data, n, n, 1,
-        Int(slot[].record.unsafe_ptr()), 2 * k, ip^, fp^, n + 1 if raise_oob else n, 1, 1, target, False, 0, 0, 0)
-    _ = xl_fit_run(request)
+        Int(slot[].record.unsafe_ptr()), 2 * k, ip^, fp^, n + 1 if raise_oob else n, 1, 1, target)
+    xl_fit_run(request)
     if raise_oob:
         if spill[n] != 0.0:
             raise Error(ISO_OOB_REFUSAL)
@@ -2047,8 +2046,8 @@ def _plain_fit(slot: _SlotP, call: _CallP, kind: Int, p: List[Float64], intercep
         _ = len(xy_held)
     var result = List[Float32](length=n_out, fill=0.0)
     var request = XlFitRequest(call[].route.entry.call, algo, call[].x.data, n * d, n, d, y_from, y_words, ip^, fp^,
-        n_out, n_fw, n_iw, Int(result.unsafe_ptr()), False, 0, 0, 0)
-    _ = xl_fit_run(request)
+        n_out, n_fw, n_iw, Int(result.unsafe_ptr()))
+    xl_fit_run(request)
     _ = len(targets)
     _keep_block(slot, result, d)
     if kind == XL_MEMBER_BAYES:
@@ -2186,8 +2185,8 @@ def _lars_path_request(call: _CallP, x: Int, n: Int, d: Int, y: Int, max_iter: I
         targets = lars_given_targets(ip, y, n, d, gram, 0)
         y_from = Int(targets.unsafe_ptr())
     var request = XlFitRequest(call[].route.entry.call, ALGO_LARS, x, n * d, n, d, y_from,
-                               n + (d * d if gram != 0 else 0), ip^, fp^, n_out, 2 * d * d + 8 * d, 2 * d, Int(result.unsafe_ptr()), False, 0, 0, 0)
-    _ = xl_fit_run(request)
+                               n + (d * d if gram != 0 else 0), ip^, fp^, n_out, 2 * d * d + 8 * d, 2 * d, Int(result.unsafe_ptr()))
+    xl_fit_run(request)
     _ = len(targets)
     return result^
 
@@ -3793,9 +3792,9 @@ def _cls_ridge(slot: _SlotP, call: _CallP, p: List[Float64], cw_at: Int, alphas:
         3 * d * d + 3 * d + outputs + 2 * d * outputs + 2 * n * outputs)
     var result = List[Float32](length=n_out, fill=0.0)
     var request = XlFitRequest(call[].route.entry.call, ALGO_RIDGE, call[].x.data, n * d, n, d, y,
-        n * (1 + has_sw), ip^, fp^, n_out, n_fw, 1, Int(result.unsafe_ptr()), False, 0, 0, 0)
+        n * (1 + has_sw), ip^, fp^, n_out, n_fw, 1, Int(result.unsafe_ptr()))
     request.kept = kept
-    _ = xl_class_fit_run(request, prep)
+    xl_class_fit_run(request, prep)
     _ = joined^
     _ = class_weight^
     # status 2: X'X + alpha I does not factor even in float-float
@@ -4183,8 +4182,8 @@ def _rccv_splits(slot: _SlotP, call: _CallP, p: List[Float64], alphas: List[Floa
                 var result = List[Float32](length=n_out, fill=0.0)
                 var request = XlFitRequest(call[].route.entry.call, ALGO_RIDGE, x_tr, n_tr * d, n_tr, d, y_tr,
                     n_tr * (2 if weighted else 1), ip^, fp^, n_out,
-                    3 * d * d + 3 * d + outputs + d * outputs + 2 * n_tr, 1, Int(result.unsafe_ptr()), False, 0, 0, 0)
-                _ = xl_fit_run(request)
+                    3 * d * d + 3 * d + outputs + d * outputs + 2 * n_tr, 1, Int(result.unsafe_ptr()))
+                xl_fit_run(request)
                 if result[outputs * d + outputs + 3] == 2.0:
                     raise Error("mojolearn " + estimator + ": X'X + alpha I is singular even in float-float (alpha="
                         + String(alphas[a]) + "); rescale X or use a larger alpha")
@@ -4735,9 +4734,9 @@ def _logcv_fit(slot: _SlotP, call: _CallP, p: List[Float64], n: Int, d: Int, k: 
         xl_logcv_prep_run(call[].route.entry.call, prep, not explicit, folds)
         base = _lcv_words_there(call, n, ids_at if explicit else 0, weigh, rows_at, base, y_size - first, held)
     var request = XlFitRequest(call[].route.entry.call, ALGO_LOGCV, call[].x.data, n * d, n, d, base, y_size, ip^,
-        fp^, n_out, xl_logcv_work(n, d, kp), 5, Int(result.unsafe_ptr()), False, 0, 0, 0)
+        fp^, n_out, xl_logcv_work(n, d, kp), 5, Int(result.unsafe_ptr()))
     if there:
-        _ = xl_fit_run(request)
+        xl_fit_run(request)
     else:
         xl_logcv_fit_run(request, prep, not explicit, folds)
     _ = len(ids)
@@ -4782,8 +4781,8 @@ def _logcv_fit(slot: _SlotP, call: _CallP, p: List[Float64], n: Int, d: Int, k: 
         var last_ip: List[Int] = [Int(p[2]), ratios.intercept, kp, 1, 0, 1 if weigh else 0, 1, 0, 0, 0, 1]
         var last_fp: List[Float64] = [p[3], best_c, ratios.fitted[l], scaling]
         var last = XlFitRequest(call[].route.entry.call, ALGO_LOGCV, call[].x.data, n * d, n, d, base, y_size, last_ip^,
-            last_fp^, head, xl_logcv_work(n, d, kp), 5, Int(result.unsafe_ptr()), False, 0, 0, 0)
-        _ = xl_fit_run(last)
+            last_fp^, head, xl_logcv_work(n, d, kp), 5, Int(result.unsafe_ptr()))
+        xl_fit_run(last)
     else:
         # C_: the grid entry nearest the returned best C (the first on a tie)
         best_c = p[7 + _nearest(p, 7, nc, Float64(result[kp * d + kp]))]

@@ -18,7 +18,7 @@ on the second GPU call of a process). Each entry's buffers are released
 before it returns; the context stays.
 """
 from core.classical_fast_nvamd import CF_SGDOC_FAST_TAIL, CF_XL_LARS_FAST_GRAM, CF_RIDGE_GRAM, CF_ENETCV_GRID, CF_XLINEAR_GRAM_ROUTES, CF_C1_FAST_APPLE
-from core.fold_x_device import fold_x_fill
+from core.fold_x_device import fold_x_fill, fold_x_here, fold_x_view
 from core.fold_x_device import fold_x_fill_at, fold_x_part_home  # lane w1090c: SGD's target block in a slot
 from core.session_context import sequence_ctx
 from core.fold_x_device import fold_x_store_into  # lane w708c: a decision left in the slot its caller names
@@ -193,32 +193,24 @@ def _ridge_device(
 ) raises:
     """Ridge on the grid (x_linear/ridge_grid.mojo), then the float-float
     refit when the float32 factor was not trusted (status 1). `kept` (lane
-    w708c; 0: none): XL_OP_FIT's fourth address, `ridge_fit_grid`."""
-    var dx = ctx.enqueue_create_buffer[DType.float32](max(n_x, 1))
-    if n_x > 0:
-        fold_x_fill(ctx, dx, Int(x), n_x)  # THE FOLD X WORD (core/fold_x_device.mojo): host X as before, or a fold slot
-    ridge_resident(ctx^, dx, n_x, y, n_y, n, d, ip, fp, n_out, res, kept)
-    _ = dx^
-
-
-def ridge_resident(
-    var ctx: DeviceContext, mut dx: DeviceBuffer[DType.float32], n_x_test: Int, y: FP, n_y: Int, n: Int, d: Int,
-    ip: List[Int32], fp: List[Float32], n_out: Int, res: FP, kept: Int = 0,
-) raises:
-    """`_ridge_device` over an X already on `ctx` (`dx`, n x d C order): the
-    host upload's entry above, and the cross-validation fold entry
-    (bindings/_mojolearn_x_linear.mojo `x_linear_fit_fold`, lane
-    a8c-device-x-linear-prep-rfe), which gathers the fold into `dx` on the
-    device out of model selection's store. `n_x_test` words of `dx` are
-    tested finite here (0: the gather already tested them). One
-    synchronize at the end; the caller keeps `dx` until it returns."""
+    w708c; 0: none): XL_OP_FIT's fourth address, `ridge_fit_grid`. X is
+    host words (one upload) or THE FOLD X WORD (core/fold_x_device.mojo): a
+    device slot, a search's fold among them, read where it lies (the grid
+    reads X and never writes it). One synchronize at the end."""
+    var dx: DeviceBuffer[DType.float32]
+    if n_x > 0 and fold_x_here(ctx, Int(x)):
+        dx = fold_x_view(Int(x), n_x)
+    else:
+        dx = ctx.enqueue_create_buffer[DType.float32](max(n_x, 1))
+        if n_x > 0:
+            fold_x_fill(ctx, dx, Int(x), n_x)
     var dy = ctx.enqueue_create_buffer[DType.float32](max(n_y, 1))
     if n_y > 0:
         # lane w550-a3a: host words (the one upload as before) or a fold X word (RidgeClassifierCV's split codes and
         # row weights taken on the device)
         fold_x_fill(ctx, dy, Int(y), n_y)
     comptime if XLIN_IDN_DEV_FINITE:
-        xlin_finite_device(ctx, dx, n_x_test, y, n_y)
+        xlin_finite_device(ctx, dx, n_x, y, n_y)
     var dxp = FP(unsafe_from_address=Int(dx.unsafe_ptr()))
     var dyp = FP(unsafe_from_address=Int(dy.unsafe_ptr()))
     # ip[4] == 1 means y holds the n int32 class codes (RidgeClassifier),
@@ -254,6 +246,7 @@ def ridge_resident(
                        res.unsafe_load(t_n * d + t_n), res, sidx, positive, fp[a_n] if positive else Float32(0),
                        Int(ip[RIDGE_IP_MAX_ITER]) if positive else 0)
     ctx.synchronize()
+    _ = dx^
     _ = dy^
     _ = dyt^
 
