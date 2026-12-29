@@ -14,7 +14,7 @@ from autograd.model_descriptor import MODEL_FIT_LABELS, NativeModelRequest, mode
 from autograd.model_descriptor import MODEL_PREDICT, MODEL_PREDICT_LABELS
 from sequence.neural_model_ops import RNN_FIT, MODEL_IMPORT_PARAMS, MODEL_EXPORT_PARAMS
 from sequence.neural_model_ops import MODEL_LIVE_STEP  # lane w605
-from sequence.model_file_dispatch import model_file_operation, model_file_execute, model_import_execute, model_export_execute
+from sequence.model_file_dispatch import model_import_execute, model_export_execute
 from sequence.perf3_seq_resident import seq_resident_unpin
 from sequence.model_resident_device import model_resident_resolve  # lane fp16-infer-2
 from sequence.model_train_session_device import (  # lane p090n-resident
@@ -45,12 +45,9 @@ def _model_body(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
         if result == 0:
             raise Error("native model: null result")
         var value = 0
-        # lane dw-autograd-seq: the Sequential model-file operations
-        # (sequence/model_file_dispatch.mojo); only the weight import takes
-        # an executor, so the other eight build none.
-        if model_file_operation(op):
-            value = model_file_execute(op, aa, na, pp, np, ff, nf)
-        elif op == MODEL_IMPORT_PARAMS:
+        # lane dw-autograd-seq: the Sequential's weight transfers
+        # (sequence/model_file_dispatch.mojo)
+        if op == MODEL_IMPORT_PARAMS:
             var import_ex = DeviceExec()
             value = model_import_execute(import_ex, aa, na, pp, np, ff, nf)
         elif op == MODEL_EXPORT_PARAMS:

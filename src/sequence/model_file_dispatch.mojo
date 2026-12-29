@@ -1,45 +1,19 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-# The Sequential model-file operations of the whole-model descriptor
-# (sequence/neural_model_dispatch.mojo MODEL_SAVE_CHECKPOINT ..
-# MODEL_IMPORT_PARAMS), shared by the host and the device dispatch. RUN only:
-# typed words in, typed words out, no Python object and no Python import.
+# The Sequential's weight transfers of the whole-model descriptor
+# (sequence/neural_model_ops.mojo MODEL_IMPORT_PARAMS, MODEL_EXPORT_PARAMS),
+# shared by the host and the device dispatch. RUN only: typed words in, typed
+# words out, no Python object and no Python import. (The checkpoint, verify and
+# count operations 21 .. 28 stood here; nothing called them, lane w1083.)
 #
-# Conventions of these nine operations (the descriptor carries words only):
-#   text in    (a file path, tensor names): the address of its UTF-8 bytes in
-#              `addresses`, its byte count in `ints`.
-#   text out   (a digest, a hash, a kind name): the caller's byte buffer in
-#              `addresses`, its capacity in `ints`; the operation writes the
-#              bytes (no terminator) and reports the count.
-#   lists out  (checkpoint info, counts): the caller's word / float64 buffers
-#              in `addresses`, their capacities in `ints`.
+# Conventions (the descriptor carries words only):
+#   text in    (tensor names): the address of its UTF-8 bytes in `addresses`,
+#              its byte count in `ints`.
+#   lists out  (counts, shapes): the caller's word buffers in `addresses`,
+#              their capacities in `ints`.
 # Per operation (aa = addresses, pp = ints, ff = floats; `result` is the one
 # word the descriptor returns):
-#   MODEL_SAVE_CHECKPOINT   aa [path, params, m, v, state, curve]
-#                           pp [path bytes, n_prog, n_ip, n_classes, prog...,
-#                               ip..., classes descriptor...]   ff fp
-#                           result = the file's byte count
-#   MODEL_CHECKPOINT_INFO   aa [path, ints out, floats out]
-#                           pp [path bytes, ints capacity, floats capacity]
-#                           ints out = [export, L, n_ints, n_floats,
-#                             3 words per layer..., the option words...];
-#                           floats out = [one per layer..., the option floats...]
-#                           result = L, or -(L + 1) with nothing written when
-#                           a capacity is too small (the caller asks again)
-#   MODEL_LOAD_CHECKPOINT   aa [path, params, m, v, state, curve, classes]
-#                           pp [path bytes]     result = n_params
-#   MODEL_VERIFY_DIGEST     aa [buffer, text out]  pp [byte count, capacity]
-#                           result = text bytes written
-#   MODEL_VERIFY_FILL       aa [buffer]  pp [count, seed, stream(, id range)]
-#                           (an id range n > 0: ids in [0, n), model_verify.mojo)
-#   MODEL_VERIFY_FILE_SHA256  aa [path, text out]  pp [path bytes, capacity]
-#                           result = the file's byte count (text = 64 digits)
-#   MODEL_VERIFY_MODEL_INFO aa [path, text out, lengths out (2 words)]
-#                           pp [path bytes, capacity]; text = kind then hash
-#                           result = text bytes written
-#   MODEL_N_PARAMS          aa [counts out (2 words)]  pp prog  ff table
-#                           counts = [parameter count, output width]
-#   MODEL_IMPORT_PARAMS     aa [params, names bytes, counts out (3 words)]
+#   MODEL_IMPORT_PARAMS    aa [params, names bytes, counts out (3 words)]
 #                           pp [n_prog, n_recs, n_names, prog..., recs...,
 #                               one byte count per name...]   ff table
 #                           counts = [parameter count, output width, inputs]
@@ -48,27 +22,16 @@
 #                           result = tensor count (8 shape words each)
 #                           (lane w677) the initial form: params 0 and pp [.., prog..., seed low, seed high]: the
 #                           parameters a fit with that seed starts from (state_dict before fit)
-# Not split across cores: each operation is one file read or write, one
-# digest fold in a fixed order, or one weight transfer; none loops over
-# independent units.
+# Not split across cores: each operation is one weight transfer; none loops
+# over independent units.
 from core.native_descriptor_call import native_descriptor_words
 from core.text_utf8 import text_utf8_first_invalid  # the text rule: a path or tensor name checked where it enters
 from autograd.arg_words import fptr_word
 from autograd.model import parse_model, model_init_params
-from autograd.model_execution import model_counts_native, model_float_words
+from autograd.model_execution import model_float_words
 from sequence.ops import FP
 from autograd.weight_import import model_import_params, model_export_params
 from sequence.exec_trait import Exec
-from sequence.neural_model_ops import (  # the leaf (audit w981a): no recurrent or MLP fit is read here
-    MODEL_N_PARAMS,
-    MODEL_IMPORT_PARAMS,
-)
-
-
-def model_file_operation(op: Int) -> Bool:
-    """True for the eight operations `model_file_execute` serves (every
-    model-file operation but the weight import, which takes an executor)."""
-    return op >= MODEL_N_PARAMS and op < MODEL_IMPORT_PARAMS
 
 
 def _file_floats(ff: Int, nf: Int) raises -> List[Float64]:
@@ -108,20 +71,6 @@ def _file_word_out(address: Int) raises -> MutPointer[Int, MutUntrackedOrigin]:
     if address == 0:
         raise Error("native model file: null word result buffer")
     return MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=address)
-
-
-def model_file_execute(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int) raises -> Int:
-    var addresses = native_descriptor_words(aa, na)
-    var ints = native_descriptor_words(pp, np)
-    if op == MODEL_N_PARAMS:
-        if na != 1:
-            raise Error("native model file: invalid parameter count descriptor")
-        var counts = model_counts_native(ints, _file_floats(ff, nf))
-        var counted = _file_word_out(addresses[0])
-        counted[unsafe_offset=0] = counts[0]
-        counted[unsafe_offset=1] = counts[1]
-        return counts[0]
-    raise Error("native model: unknown operation")
 
 
 def model_import_execute[E: Exec](mut ex: E, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int) raises -> Int:
