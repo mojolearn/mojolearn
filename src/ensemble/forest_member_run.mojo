@@ -282,6 +282,7 @@ comptime _ET_P_MAX_SAMPLES = 18
 from ensemble.forest_member_flags import FM_WORD_SLOTS, fm_saved_words
 # (lane w1101) MISSING VALUES: the stored form and how the unchanged walks read it (ensemble/forest_missing.mojo)
 from ensemble.forest_member_flags import FM_BLOCK_MISSING_LEFT
+from ensemble.forest_tree_rows import forest_rows_drop, forest_rows_keep, forest_rows_kept, forest_tree_rows  # lane w1107
 from ensemble.forest_missing import (
     MISSING_X_INFINITE, MISSING_X_NAN, missing_remap, missing_sides_of,
     missing_x_state, missing_x_state_rows, missing_mark_columns,
@@ -447,6 +448,9 @@ comptime FM_BLOCK_CCP_IMPURITIES = MEMBER_BLOCK_FAMILY + 38
 #: step is 11 (core/schema/forest.json, extra_trees.json, trees_extra.json: `"step": 11`).
 comptime FM_BLOCK_ESTIMATORS = MEMBER_BLOCK_FAMILY + 100
 comptime FM_ESTIMATOR_STEP = 11
+#: (lane w1107) `estimators_samples_`, tree u's at FM_BLOCK_SAMPLES + u, by name only (`_samples_export`); the isolation
+#: forest's number for its own
+comptime FM_BLOCK_SAMPLES = MEMBER_BLOCK_FAMILY + 1048576
 comptime _HEAD = FM_HEAD
 comptime _BLOCKS = 6
 comptime _SLOTS_WORD = FM_WORD_SLOTS
@@ -2583,8 +2587,26 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
         slot[].oob_rows = rows
         slot[].oob_cols = oob_cols
         slot[].oob_score = oob_score^
+    if estimator != "DecisionTree" and not tree_importance:
+        # (lane w1107) estimators_samples_: the row count, two words a fit. Not a tree's, nor a batched Bagging's forest
+        # (its trees' rows are the Bagging's own draws)
+        forest_rows_keep(slot[].scalars, rows, weighted and not slot[].et and slot[].ints[_ET_P_BOOTSTRAP] != 0)
     _unprepared(slot, key)
     slot[].fitted = True
+
+
+def _samples_export(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String) raises:
+    """`estimators_samples_` (lane w1107; ensemble/forest_tree_rows.mojo): tree u's rows at FM_BLOCK_SAMPLES + u, int32, by
+    name only, in the words an estimators_ read uses (valid until the state's next such read, fit, import or free)."""
+    var kept = forest_rows_kept(slot[].scalars)
+    if kept <= 0:
+        raise Error("AttributeError: '" + _public_name(slot, estimator) + "' object has no attribute 'estimators_samples_' ("
+            + (String("sample or class weights chose the rows of its bootstrap, and the fit does not keep them)") if kept < 0
+               else String("the model it was made from does not hold its fit's row count)")))
+    slot[].est_offsets = forest_tree_rows(UInt64(slot[].ints[_ET_P_SEED]), call[].block - FM_BLOCK_SAMPLES, kept,
+                                          slot[].ints[_ET_P_BOOTSTRAP] != 0 and not slot[].rte, slot[].et,
+                                          _late_draws(slot, kept), _late_fraction(slot, kept))
+    call[].dst = MemberMatrix(Int(slot[].est_offsets.unsafe_ptr()), 1, len(slot[].est_offsets), MEMBER_I32)
 
 
 struct _LateRows(Movable):
@@ -4430,6 +4452,9 @@ def _export(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
             k = max(1, Int(identical_mul64(slot[].fraction, Float64(n))))  # pinned: it decides the count
         slot[].max_features_word = [Float64(k)]
         call[].dst = MemberMatrix(Int(slot[].max_features_word.unsafe_ptr()), 1, 1, MEMBER_F64)
+    elif block >= FM_BLOCK_SAMPLES and block < FM_BLOCK_SAMPLES + slot[].trees and (
+            call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+        _samples_export(slot, call, estimator)
     elif block >= FM_BLOCK_ESTIMATORS and block < FM_BLOCK_ESTIMATORS + FM_ESTIMATOR_STEP * slot[].trees and (
             call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
         # `estimators_` (lane w520-s4), by name only: tree u's spec words, scalars and model slices (FM_BLOCK_ESTIMATORS
@@ -4458,6 +4483,7 @@ def _export(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
             slot[].est_scalars = slot[].scalars.copy()
             if len(slot[].est_scalars) < 6:
                 raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted forest state needs its scalars")
+            forest_rows_drop(slot[].est_scalars)  # (lane w1107) the forest's row count is no word of a tree's
             slot[].est_scalars[1] = 1.0
             slot[].est_scalars[2] = Float64(nodes)
             if Int(slot[].est_scalars[5]) >= 1 and len(slot[].est_scalars) > 6:
@@ -4894,6 +4920,7 @@ def _rte_fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], e
         slot[].fit_loop = [-1.0, -1.0]
         slot[].fit_loop_ms = List[Float64]()
         _rte_number(slot, glue)
+        forest_rows_keep(slot[].scalars, rows, False)  # (lane w1107) estimators_samples_: every tree reads every row
         _unprepared(slot, key)
         slot[].fitted = True
     if call[].fit_output == MEMBER_OP_TRANSFORM:

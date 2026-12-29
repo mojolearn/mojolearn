@@ -1,0 +1,8 @@
+diff --git a/core/attribute_made.mojo b/core/attribute_made.mojo
+--- a/core/attribute_made.mojo
++++ b/core/attribute_made.mojo
+@@ -312,3 +312,3 @@
+         for t in range(targets):  # small-loop(the targets' intercepts)
+-            scalars.append(Float64(_F32H(unsafe_from_address=intercept.data)[unsafe_offset=t]))
++            scalars.append(0.0)  # SABOTAGE w1107-consensus-intercept-lost
+         scalars.append(0.0)  # the y mean, which no prediction reads

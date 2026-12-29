@@ -219,6 +219,7 @@
       "attributes": [
         {"name": "n_features_in_", "block": "FAMILY+8", "at": 0, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of columns seen in fit."},
         {"name": "threshold_", "block": "FAMILY+26", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "The threshold the selection used."},
+        {"name": "max_features_", "result": true, "shape": "scalar", "dtype": "I64", "doc": "The most features the selection keeps, max_features. Raises AttributeError when max_features is None.", "note": "lane w1107: a RESULT of one int64 value (core/attribute_made.mojo)"},
         {"name": "estimator_", "result": true, "note": "a RESULT, as RFE's: mojolearn_estimator_result(state, 'estimator_') hands a NEW state handle of the estimator fitted on every column (ensemble/meta_admit_result.mojo)", "shape": "scalar", "dtype": "I64", "doc": "The estimator fitted on every column, whose importances the selection reads."},
         {"name": "_support_mask", "block": "FAMILY+17", "shape": "[d]", "dtype": "F32", "doc": "The kept columns as 1 (kept) / 0 (dropped), one per input column."},
         {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "Numeric mode at fit time; transform runs in the same mode."}

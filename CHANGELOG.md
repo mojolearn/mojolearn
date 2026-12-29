@@ -331,6 +331,10 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   clusterer fitted with `gen_min_span_tree=True`), and `correct_covariance` and `reweight_covariance` of `MinCovDet` and
   `EllipticEnvelope`.
 - **`LinearRegression(singular_values=True)` keeps `rank_` and `singular_`.** The default fit does not compute them.
+- **Fitted attributes that hold another estimator:** `estimator_` of the forests, `IsolationForest` and `RANSACRegressor`,
+  `indicator_` of the imputers, `le_` of `VotingClassifier`, `named_estimators` of the voting and stacking classes, `nbrs_` and
+  `kernel_pca_` of `Isomap`, `tree_` of `KernelDensity`, `random_state_` of `LatentDirichletAllocation`, `base_estimator_` of a
+  two-class `GaussianProcessClassifier`; and `estimators_samples_` of the forests and `max_features_` of `SelectFromModel`.
 - The covariance estimators' `score(X_test)` and `error_norm(comp_cov)`, `KernelCenterer`'s `K` and `BernoulliRBM.gibbs(v)`
   have scikit-learn's argument names.
 - The tensor of every `Session` operation and `nn.functional` function is `input`, PyTorch's name; it was `x` in 96 of them.

@@ -1,0 +1,8 @@
+diff --git a/core/attribute_made.mojo b/core/attribute_made.mojo
+--- a/core/attribute_made.mojo
++++ b/core/attribute_made.mojo
+@@ -70,2 +70,4 @@
+     RESULT attribute."""
++    if name.byte_length() > 0:
++        return False  # SABOTAGE w1107-made-attribute-unnamed: no attribute is made at the read
+     if name == "estimator_":

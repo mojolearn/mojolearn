@@ -246,6 +246,7 @@ from core.member_schema_cache import schema_estimator_ref
 # lane split-build round 3 (seams-a WIRING E): META's RESULT attributes and search notices through core/seam_meta.mojo
 # (inlined direct calls in the single library; the meta unit's entry in a split build)
 from core.seam_meta import seam_meta_admit_result, seam_meta_search_notices_keep
+from core.attribute_made import made_attribute, made_attribute_names  # lane w1107: an estimator made at the read
 from core.seam_meta import seam_meta_names_serves, seam_meta_names_out  # lane w28-compose: a composition's names
 from core.meta_words import meta_search_renews
 from core.meta_words import meta_more_renews  # lane w1090i: `_member_reads_inside`
@@ -8304,6 +8305,12 @@ def _estimator_result_arrays(entry: MemberStatePtr, state: Int, wanted: String) 
         # nested RESULT the core writes (core/member_container_result.mojo), any family (a meta-estimator's too);
         # one attribute find per RESULT read of an attribute (not a loop path)
         return member_container_result(entry[].plan, entry[].record, entry[].state, e, contained)
+    if contained >= 0 and e.attributes[contained].source == SCHEMA_ATTR_PENDING and made_attribute_names(e.name, wanted):
+        # lane w1107: an attribute that is another estimator made at the read, of any family (core/attribute_made.mojo);
+        # one compare for every other RESULT read but a meta-estimator's, which pays the few of its names
+        var made_arrays = made_attribute(entry, wanted)
+        member_result_form(made_arrays, wanted)
+        return made_arrays^
     if e.family == MEMBER_FAMILY_ENSEMBLE:
         # ABI 11 (audit-p3-e0b SHARED NEED B): a meta-estimator's RESULT attributes (a search's PACK attributes,
         # every kind's handle-valued ones) are the core's (core/meta_admit_named.mojo `meta_admit_result`: each
@@ -8529,7 +8536,8 @@ def _estimator_present_locked(state: Int, name: Int, result: Int, mut lock: Proc
                 answer_ragged_fields(entry[].plan, entry[].record, entry[].state, e, which, String(""), fields,
                                      nesting)
             elif (a.container != 0 or a.source == SCHEMA_ATTR_STATE or attribute_sparse_now(entry[].record, a)
-                    or (e.family == MEMBER_FAMILY_ENSEMBLE and a.source == SCHEMA_ATTR_PENDING)
+                    or (a.source == SCHEMA_ATTR_PENDING
+                        and (e.family == MEMBER_FAMILY_ENSEMBLE or made_attribute_names(e.name, wanted)))
                     or (e.family == MEMBER_FAMILY_CONFORMAL and conformal_held_names(wanted))):
                 # what mojolearn_estimator_result answers (its NEW states freed if the mint is refused)
                 var arrays = _estimator_result_arrays(entry, state, wanted)

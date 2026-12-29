@@ -4308,6 +4308,18 @@ def output_words(m, abi):
     return out
 
 
+#: lane w1107: the RESULT attributes of classes that are no meta-estimator, each an estimator that core/attribute_made.mojo
+#: makes at the read (its `made_attribute_names` is this list, and the meta-estimators' le_, named_estimators, max_features_)
+MADE_ATTRIBUTES = {
+    ("RandomForestClassifier", "estimator_"), ("RandomForestRegressor", "estimator_"),
+    ("ExtraTreesClassifier", "estimator_"), ("ExtraTreesRegressor", "estimator_"),
+    ("RandomTreesEmbedding", "estimator_"), ("IsolationForest", "estimator_"), ("RANSACRegressor", "estimator_"),
+    ("SimpleImputer", "indicator_"), ("KNNImputer", "indicator_"), ("Isomap", "nbrs_"), ("Isomap", "kernel_pca_"),
+    ("KernelDensity", "tree_"), ("LatentDirichletAllocation", "random_state_"),
+    ("GaussianProcessClassifier", "base_estimator_"),
+}
+
+
 def check_attribute(e, a, where):
     w = "%s attribute %s" % (where, a.get("name") if isinstance(a, dict) else a)
     if not _keys(a, ATTRIBUTE_KEYS, w):
@@ -4322,14 +4334,15 @@ def check_attribute(e, a, where):
         problem(w, "exactly one source of block / shape_query / labels / constant / constant_text / c_pending / "
                    "new_words / mode_text / fit_copied / none / result (spec 0.9; the last five pass 3 waves 1-2 and "
                    "ABI 11); got %s" % sources)
-    if "result" in a and (a["result"] is not True or e.get("_family_name") not in (None, "ENSEMBLE", "CONFORMAL")):
+    if "result" in a and (a["result"] is not True or (e.get("_family_name") not in (None, "ENSEMBLE", "CONFORMAL")
+                                                      and (e.get("name"), a.get("name")) not in MADE_ATTRIBUTES)):
         # (2026-12-07, lane leftovers W-LO4: the conformal classes' estimator_ / estimators_ are served by
         # mojolearn_estimator_result too: its conformal branch)
         # (a RESULT attribute is the meta-estimators' only: capi mojolearn_estimator_result serves MEMBER_FAMILY_ENSEMBLE
         # by name through meta_admit_result; a handle-valued attribute of another family is "state": true beside its
         # block)
         problem(w, "result takes true, on a meta-estimator's attribute (family ENSEMBLE: served by "
-                   "mojolearn_estimator_result)")
+                   "mojolearn_estimator_result) or one of MADE_ATTRIBUTES")
     if "state" in a and "block" not in a:
         problem(w, "state (a NEW state handle made from an export block's spec words) goes with block")
     for key in ("state_family", "state_fitted"):
