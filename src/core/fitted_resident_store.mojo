@@ -67,6 +67,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from core.ctx_key import ctx_cache_key
 from core.query_x_held import QueryXBuffers
 from core.fold_x_device import fold_x_fill
+from core.same_ints import same_ints
 from core.shared_slot import shared_slot_lock, shared_slot_unlock
 
 # Slots per lease: one per fitted machine of a model. A model with more
@@ -294,15 +295,6 @@ def _upload_all(ctx: DeviceContext, srcs: List[Int], counts: List[Int]) raises -
     return bufs^
 
 
-def _same_words(a: List[Int], b: List[Int]) -> Bool:
-    if len(a) != len(b):
-        return False
-    for i in range(len(a)):  # driver-loop: over the model's fitted arrays (a handful of address words)
-        if a[i] != b[i]:
-            return False
-    return True
-
-
 def _slot_state_locked(store: _StorePtr, key: Int, device: Int, srcs: List[Int], counts: List[Int]) -> Int:
     """0: no entry; 1: an entry mirroring exactly these arrays on this
     context; 2: a stale entry (caller holds the lock)."""
@@ -310,7 +302,7 @@ def _slot_state_locked(store: _StorePtr, key: Int, device: Int, srcs: List[Int],
         return 0
     try:
         ref entry = store[].entries[key]
-        if entry.device == device and _same_words(entry.srcs, srcs) and _same_words(entry.counts, counts):
+        if entry.device == device and same_ints(entry.srcs, srcs) and same_ints(entry.counts, counts):
             return 1
     except:
         return 0

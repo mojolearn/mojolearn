@@ -38,6 +38,7 @@ from core.member_schema_types import (
     SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_INT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_NUMBERS, SCHEMA_ARRAY_SPARSE_BIT,
 )
 from core.member_state_entry import member_state_find_held
+from core.same_ints import same_ints
 from core.meta_words import (
     META_PIPE_CLASSIFIER, META_PIPE_REGRESSOR, META_SEARCH_CLASSIFIER, META_SEARCH_REGRESSOR, MetaStepWeights,
     STEP_TAKES_ARRAY, STEP_TAKES_GROUPS, STEP_TAKES_VIEWS, meta_pipe_keyword_words,
@@ -419,16 +420,6 @@ def member_weights32(values: List[Float64]) raises -> List[Float32]:
     return weights^
 
 
-def member_same_path(a: List[Int], b: List[Int]) -> Bool:
-    """Whether two keywords go to one step. A few compares."""
-    if len(a) != len(b):
-        return False
-    for i in range(len(a)):  # small-loop(one path)
-        if a[i] != b[i]:
-            return False
-    return True
-
-
 def _told(mut given: MetaStepWeights, var path: List[Int], values: List[Float64], n: Int) raises:
     """One keyword's weights, one a row of the fit's `n`."""
     if len(values) != n:
@@ -669,7 +660,7 @@ def member_pipe_array_words(record: MemberSchemaRecord, keys: List[String], view
                 continue
             _rows_given(record.name, keys[k], views[k], own.key == "validation_data")
             var s = 0
-            while s < len(stepped) and not member_same_path(stepped[s].step.path, path):  # small-loop(the steps given some)
+            while s < len(stepped) and not same_ints(stepped[s].step.path, path):  # small-loop(the steps given some)
                 s += 1
             if s == len(stepped):
                 own.path = path.copy()

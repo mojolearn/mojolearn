@@ -29,6 +29,7 @@ from training.byte_lm_host_execution import (
 )
 from training.training_state_validation import training_admit_moments_and_flags
 from core.host_helpers_impl import argmax_rows_f32
+from core.same_ints import same_ints
 
 
 def host_state_finite(values: List[Float32], name: String) raises:
@@ -63,15 +64,6 @@ def host_loss_bits(bits: Int) raises -> Int:
 def host_shape_words(cfg: ByteConfig) -> List[Int]:
     return [cfg.batch, cfg.length, cfg.d_model, cfg.n_heads, cfg.n_kv, cfg.head_dim,
         cfg.intermediate, cfg.n_layers, cfg.vocab_size, Int(cfg.chunked_lm_head_v2)]
-
-
-def host_words_equal(a: List[Int], b: List[Int]) -> Bool:
-    if len(a) != len(b):
-        return False
-    for i in range(len(a)):  # driver-loop: over admitted shape metadata
-        if a[i] != b[i]:
-            return False
-    return True
 
 
 def host_optimizer(words: List[Int], scalars: List[Float64]) raises -> List[Float64]:
@@ -177,7 +169,7 @@ struct ByteHostSession(Movable, Writable):
 
     def require_shape(self, cfg: ByteConfig, completed: Int) raises:
         self.require_open()
-        if not host_words_equal(self.shape, host_shape_words(cfg)):
+        if not same_ints(self.shape, host_shape_words(cfg)):
             raise Error("byte LM: resident model shape mismatch")
         if completed != self.completed:
             raise Error("byte LM: resident completed-step mismatch")

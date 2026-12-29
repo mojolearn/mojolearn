@@ -74,6 +74,7 @@ from core.fn_entry_kit import (
 )
 from core.fn_words import fn_given, fn_word_int
 from core.result_store import ResultArray
+from core.same_ints import same_ints
 from core.member_route_rule import MEMBER_ROUTE_MODE, MEMBER_ROUTE_COLUMN_HOST
 from training.optimizer_config import optimizer_keyword_refusal
 from core.member_schema_text import schema_float_repr
@@ -239,15 +240,6 @@ def _list(a: FnIntPtr, named: Bool) raises -> List[_Item]:
                 dims.append(sb[unsafe_offset=1 + k])
         items.append(_Item(t[unsafe_offset=w], t[unsafe_offset=w + 2], name^, dims^))
     return items^
-
-
-def _same_dims(x: List[Int], y: List[Int]) -> Bool:
-    if len(x) != len(y):
-        return False
-    for k in range(len(x)):  # small-loop(the arrays' axes: at most 8)
-        if x[k] != y[k]:
-            return False
-    return True
 
 
 def _count(dims: List[Int]) -> Int:
@@ -430,7 +422,7 @@ def _cross_entropy(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut r: FnResult, mut l
     var soft = target_dtype == FN_F32 or target_dtype == FN_F64
     var words = FnF32(targets.address, List[Float32]())
     if soft:
-        if not _same_dims(targets.dims, logits.dims):
+        if not same_ints(targets.dims, logits.dims):
             raise Error("ValueError: cross_entropy: floating targets are class probabilities and have the logits' shape "
                         + fn_shape_text(logits.dims) + ", got " + fn_shape_text(targets.dims)
                         + "; class indices are integers")
@@ -610,7 +602,7 @@ def _accumulate(a: FnIntPtr, q: FnIntPtr, mut r: FnResult, mut lent: LentCall) r
         for j in range(j0):  # driver-loop: parameter buffer shapes
             var here = grid[mb * tensors + j]
             var first = grid[j]
-            if not _same_dims(items[here].dims, items[first].dims):
+            if not same_ints(items[here].dims, items[first].dims):
                 raise Error("ValueError: mojolearn.accumulate_grads: microbatch " + String(mb) + " tensor "
                             + String(j) + " has shape " + fn_shape_text(items[here].dims) + ", microbatch 0 has "
                             + fn_shape_text(items[first].dims))

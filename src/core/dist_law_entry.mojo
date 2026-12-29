@@ -61,7 +61,8 @@ from core.device_lent import LentAnswers
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.seed_none import seed_of_none, SEED_NONE_SAMPLER
-from core.special_tails_entry import _broadcast, _dist_name, _np_shape, _same, _shape_count, _shape_in_scale, _third_shape
+from core.same_ints import same_ints
+from core.special_tails_entry import _broadcast, _dist_name, _np_shape, _shape_count, _shape_in_scale, _third_shape
 from core.special_tails_eval import (
     dist_fourth, ST_BINOM, ST_DIST_BASE, ST_DIST_COUNT, ST_HYPERGEOM, ST_LEVY_STABLE, ST_MORE, ST_NCH_FISHER, ST_NCH_WALLENIUS,
     ST_NORM, ST_POISSON_BINOM,
@@ -696,7 +697,7 @@ def _table_summary(mut c: _Call) raises -> Int:
             if c.given(k):
                 shapes.append(c.shape(k))
         var to = _joined(c.where, shapes^)
-        if not _same(to, shape):
+        if not same_ints(to, shape):
             raise Error("ValueError: " + c.where + ": lb and ub must broadcast to the shape of loc and scale, "
                         + _np_shape(shape))
         var lb = c.input(_A_FIRST, shape) if c.given(_A_FIRST) else c.run.constant(D64_NEG_INF, count)
@@ -751,7 +752,7 @@ def _draws(mut c: _Call) raises -> Int:
         shape.extend(law.shape.copy())
     else:
         var shapes: List[List[Int]] = [shape.copy(), law.shape.copy()]
-        if not _same(_joined(c.where, shapes^), shape):
+        if not same_ints(_joined(c.where, shapes^), shape):
             raise Error("ValueError: " + c.where + ": size does not match the broadcast shape of the parameters. "
                         + _np_shape(shape) + ", " + _np_shape(law.shape))
     if len(shape) > _RANK_MAX:
@@ -976,7 +977,7 @@ def _histogram(mut c: _Call) raises -> Int:
 
 def _points(mut c: _Call) raises -> Int:
     """rv_discrete(values=(xk, pk))'s table: the points rising, their masses and tails."""
-    if not c.given(_A_FIRST) or not c.given(_A_FIRST + 1) or not _same(c.shape(_A_FIRST), c.shape(_A_FIRST + 1)):
+    if not c.given(_A_FIRST) or not c.given(_A_FIRST + 1) or not same_ints(c.shape(_A_FIRST), c.shape(_A_FIRST + 1)):
         raise Error("ValueError: xk and pk must have the same shape.")
     var masses = _flat(c, _A_FIRST + 1)
     var n = len(masses)

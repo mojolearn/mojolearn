@@ -226,7 +226,8 @@ from core.label_values import label_values_group
 from core.member_score_labels import member_final_scorer, member_score_numbers  # `score` of labels the fit did not see (lane w999)
 from core.msel_scorer_words import msel_scorer_regression, msel_scorer_row
 # Pipeline.fit's stepname__keyword (`_step_fit_words`)
-from core.member_fit_keyword import member_hands_keywords, member_pipe_value_words, member_same_path, StepKeyword
+from core.member_fit_keyword import member_hands_keywords, member_pipe_value_words, StepKeyword
+from core.same_ints import same_ints
 from core.meta_words import MetaStepWeights, STEP_TAKES_OPTIONS, meta_steps_words, meta_steps_wide
 from core.member_fit_handed import MemberFitViews, VIEWS_LABELS, VIEWS_WORDS
 from core.host_parallel import host_parallelize
@@ -1055,7 +1056,7 @@ def _step_fit_words(record: MemberSchemaRecord, keys: List[String], values: List
         var own_values = List[SchemaValue]()
         for j in range(i, len(others)):  # small-loop(those of the same step)
             # (a selector's own keyword and one it hands to its estimator are read by two fits' views)
-            if not member_same_path(others[i].path, others[j].path) or others[i].selector != others[j].selector:
+            if not same_ints(others[i].path, others[j].path) or others[i].selector != others[j].selector:
                 continue
             packed[j] = True
             own_keys.append(others[j].key.copy())
