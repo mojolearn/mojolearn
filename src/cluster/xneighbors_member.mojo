@@ -2493,6 +2493,10 @@ def _oc_fit(slot: _SlotPtr, call: _CallPtr) raises:
     var driver = XnDriver(call[].route.entry.call)
     var resident = Optional[OcResidentDriver]()
     if slot[].oc_solve == OC_SOLVE_RESIDENT:
+        # Only a `fast` GPU library fills `second` for this kind (cluster/member_route_rows_fam2d.mojo `_device_slots`): a
+        # state made from raw NEW words that name this solve reaches here on every other library.
+        if not call[].route.has_second:
+            raise Error("mojolearn: internal error (please report it): a OneClassSVM member's resident solve needs the route's second entry")
         resident = Optional(OcResidentDriver(call[].route.second.call))
     slot[].fitted = False
     var run = oc_fit_run(driver, resident, request)

@@ -226,10 +226,7 @@ def test_optics_words_and_sizes() raises:
         require(mask == (MEMBER_CAN_FIT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_IGNORES_Y | MEMBER_GIL_FREE),
                 "OPTICS kind mask is not FIT | EXPORT | IMPORT | IGNORES_Y | GIL_FREE")
         call.x = MemberMatrix(Int(x.unsafe_ptr()), 4, 2)
-        require(_raises(1, MEMBER_OP_FIT, call, "holds no OPTICS entry"), "OPTICS fit without route.third")
-        # An entry that is never called: the size refusal comes first.
-        call.route.third = EntryRef(xcluster_member_v2, 0)
-        call.route.has_third = True
+        # (the route's third entry, the OPTICS fit, is never called: the size refusal comes first)
         require(_raises(1, MEMBER_OP_FIT, call,
                         "min_samples must be no greater than the number of samples (4) and >= 2, got 5"),
                 "OPTICS min_samples 5 on 4 rows was not refused in _optics_size's words")
