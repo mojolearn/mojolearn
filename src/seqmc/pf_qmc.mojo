@@ -134,15 +134,15 @@ def _below(s: I32P, at: Int, high: Int32, low: Int32, or_equal: Bool) -> Bool:
 
 
 @always_inline
-def _sorted(tab: PfTab, n: Int, units: Int) -> I32P:
-    """The sorted entries: the buffer the last pass wrote."""
-    return _ip(tab, PT_QSORT).unsafe_offset((qsort_passes(n) & 1) * units * QSORT_WORDS)
+def _sorted(tab: PfTab, last: Int, units: Int) -> I32P:
+    """The sorted entries: the buffer the last pass wrote, `last` (0 or 1) of the two."""
+    return _ip(tab, PT_QSORT).unsafe_offset(last * units * QSORT_WORDS)
 
 
 @always_inline
 def pf_qmc_unit(op: Int, u: Int, t: Int, cur: Int, tab: PfTab, sobol: QmcWP):
-    """Unit u (particle j of filter b, u = b N + j) of step `op` at time t; `cur` as in seqmc/pf.mojo `pf_unit`,
-    `sobol` the request's scrambled table of dx + 1 dimensions."""
+    """Unit u (particle j of filter b, u = b N + j) of step `op` at time t; `cur` as in seqmc/pf.mojo `pf_unit`, but in
+    PQ_OP_WEIGHTS and PQ_OP_RESAMPLE `_sorted`'s `last`; `sobol` the request's scrambled table of dx + 1 dimensions."""
     var n = _ti(tab, PT_N)
     var units = _ti(tab, PT_B) * n
     if u >= units:
@@ -206,7 +206,7 @@ def pf_qmc_unit(op: Int, u: Int, t: Int, cur: Int, tab: PfTab, sobol: QmcWP):
         dst[unsafe_offset=place * QSORT_WORDS + 2] = src[unsafe_offset=j * QSORT_WORDS + 2]
         return
     if op == PQ_OP_WEIGHTS:
-        var who = Int(_sorted(tab, n, units)[unsafe_offset=u * QSORT_WORDS + 2])
+        var who = Int(_sorted(tab, cur, units)[unsafe_offset=u * QSORT_WORDS + 2])
         _fp(tab, PT_E)[unsafe_offset=u] = ex(sb(_fp(tab, PT_A)[unsafe_offset=b * n + who],
                                                 _fp(tab, PT_MX)[unsafe_offset=b]))
         return
@@ -216,7 +216,7 @@ def pf_qmc_unit(op: Int, u: Int, t: Int, cur: Int, tab: PfTab, sobol: QmcWP):
         var cdf = _fp(tab, PT_CDF).unsafe_offset(b * n)
         var target = ml(qmc_coordinate(sobol, 0, j, dx + 1, rs_u32_at(shifts, first_shift)), cdf[unsafe_offset=n - 1])
         var rank = search_body(cdf, n, target)
-        _ip(tab, PT_ANC)[unsafe_offset=u] = _sorted(tab, n, units)[unsafe_offset=(b * n + rank) * QSORT_WORDS + 2]
+        _ip(tab, PT_ANC)[unsafe_offset=u] = _sorted(tab, cur, units)[unsafe_offset=(b * n + rank) * QSORT_WORDS + 2]
         return
     # PQ_OP_PROPAGATE
     var scr = _fp(tab, PT_SCR).unsafe_offset(u * PF_SCRATCH)

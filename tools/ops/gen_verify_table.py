@@ -2376,6 +2376,8 @@ def generated_values(rule, shape, k, where):
             elif rule == "impulse":
                 # lane w1088a: k - 1 at every k-th value, -1 between: a season of k that sums to 0
                 x = float(k) - 1.0 if (i * cols + j) % int(k) == 0 else -1.0
+            elif rule == "constant":
+                x = float(k)
             elif rule == "flat":
                 # lane w942: the hash grid whose last column is 0: every covariance of its rows has one exact null
                 # direction (its last row and column are 0), and the others stay apart

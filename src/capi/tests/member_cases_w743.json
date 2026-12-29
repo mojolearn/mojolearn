@@ -56,7 +56,7 @@
      {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 1, "data": [0]}], "expect": [{"dtype": "TEXT", "contains": "yes", "not_contains": "no"}]},
      {"method": "predict_log_proba", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 1, "data": [0]}], "expect": [{"values": [-1.0986122886681098, -0.40546510810816444], "tolerance": 1e-12}]},
      {"set_params": [{"key": "strategy", "kind": "str", "text": "constant"}, {"key": "constant", "kind": "str", "text": "maybe"}]},
-     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 2, "data": [0, 0, 0, 0, 0, 0]}, {"key": "y", "dtype": "TEXT", "shape": [3], "data": ["no", "yes", "yes"]}], "refusal": {"contains": "The constant target value must be present in the training data. You provided constant='maybe'. Possible values are: ['no', 'yes']."}},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 2, "data": [0, 0, 0, 0, 0, 0]}, {"key": "y", "dtype": "TEXT", "shape": [3], "data": ["no", "yes", "yes"]}], "refusal": {"contains": "The constant target value must be present in the training data. You provided constant=maybe. Possible values are: ['no', 'yes']."}},
      {"set_params": [{"key": "constant", "kind": "str", "text": "no"}]},
      {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 2, "data": [0, 0, 0, 0, 0, 0]}, {"key": "y", "dtype": "TEXT", "shape": [3], "data": ["no", "yes", "yes"]}]},
      {"method": "predict_proba", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [0, 0]}], "expect": [{"values": [1, 0, 1, 0]}]},

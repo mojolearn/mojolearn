@@ -39,7 +39,7 @@ def causal_lm_join_continuation(
             unsafe_memcpy(dest=dest.unsafe_offset(r * (l + n)).unsafe_offset(l), src=tail.unsafe_offset(r * n), count=n)
 
 
-def causal_lm_pick_step(
+def causal_lm_pick_step[RULED: Bool](
     raw: MutPointer[Float32, MutUntrackedOrigin], dst: MutPointer[Int32, MutUntrackedOrigin],
     b: Int, l: Int, v: Int, mut finished: List[Bool], mut lengths: List[Int], eos: List[Int],
     pad: Int, greedy: Bool, temperature: Float32, top_k: Int, top_p: Float64, seed: UInt64,
@@ -48,9 +48,8 @@ def causal_lm_pick_step(
 ) raises:
     # every row's pick at once on the host pool (rows and the inside of a row over every core), then the commit in
     # row order: rows before the first unfinished row with a non-finite logit commit, that row raises.
-    # `table`: the generation's rules and its rows' sequences (transformer/generation_rules.mojo), empty without a rule
-    var ruled = len(table) > 0
-    if ruled:
+    # `RULED`: `table` holds the generation's rules and its rows' sequences (transformer/generation_rules.mojo)
+    comptime if RULED:
         generation_ruled_pick_rows(raw, b, l, v, greedy, temperature, top_k, top_p, seed, produced, rules, table, b, workspace)
     else:
         generation_pick_rows(raw, b, l, v, greedy, temperature, top_k, top_p, seed, 0, produced, workspace)
@@ -67,7 +66,7 @@ def causal_lm_pick_step(
                     finished[r] = True
         dst[unsafe_offset=r] = Int32(pick)
         tokens.append(Int32(pick))
-    if ruled:
+    comptime if RULED:
         causal_lm_sequences_append(table, dst, b, produced)
 
 

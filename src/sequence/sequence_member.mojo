@@ -73,12 +73,12 @@ the public door providers/python/member_rnn_boundary_door.mojo). The door's
 own fit and predict (bindings/xseq_neural_native_door.mojo `_rnn_fit_full`,
 `_rnn_run`, `_rnn_run_options`, as they were) moved here, same RUN calls,
 same words, same order. FIT / PARTIAL_FIT read twenty float64 option words
-at `call.params` (an address is below 2^53): [0] directions (1 or 2); [1]
-output="sequence"; [2] no bias; [3] lengths (n float32) or 0; [4] class
-weights (k float32) or 0; [5] h_0, [6] c_0 or 0; [7] validation sequences;
-[8] patience (0: no early stop); [9] restore the best epoch; [10] X_val,
-[11] y_val, [12] lengths_val or 0; [13] dropout; [14] clip_grad_norm (0:
-none); [15] tol; [16] 1: the plain RNN_FIT call (every option at its
+at `call.params`, then seven addresses, each two words or 0 (`_AT_*`;
+core/member_fit_handed.mojo AN ADDRESS IN WORDS): lengths (n float32), class
+weights (k float32), h_0, c_0, X_val, y_val, lengths_val. The options: [0]
+directions (1 or 2); [1] output="sequence"; [2] no bias; [3 .. 6] 0; [7]
+validation sequences; [8] patience (0: no early stop); [9] restore the best
+epoch; [10 .. 12] 0; [13] dropout; [14] clip_grad_norm (0: none); [15] tol; [16] 1: the plain RNN_FIT call (every option at its
 default); [17] per-step sample weights; [18] 1: start from the imported
 parameter block (warm_start, partial_fit), else the seeded draw; [19] 1:
 PARTIAL_FIT continues the imported optimizer block. y is the float32 target
@@ -87,29 +87,29 @@ codes, `call.classes` its output count); sample weights in `call.weights`.
 PARTIAL_FIT is one epoch and keeps the optimizer block (3 P + 4 words).
 PREDICT (regressor) / PREDICT_PROBA (classifier scores) read eleven words: [0]
 directions; [1] output="sequence"; [2] 1: the options form of RNN_PREDICT;
-[3] lengths, [4] h_0, [5] c_0; [6 .. 8] 0; [9] 1: fill the hidden-sequence
+[3 .. 8] 0; [9] 1: fill the hidden-sequence
 buffer; [10] the caller's predict_chunk, read by the public predict per call
 as the old door read it (lane L7c, wave 6): the kernel refuses one below 1 in
 its own words, and NEW word [8] is not read on this form (the public fit does not read
 predict_chunk, as the old fit did not). `dst` is (n, or n T) x
 outputs. The words this member makes for itself (`_c_predict_words`) are
-seventeen: after the eleven, the addresses of h_n and c_n (the final-state
-buffers) and of the hidden-sequence buffer, each 0 or two words
-(core/member_fit_handed.mojo AN ADDRESS IN WORDS). IMPORT_DONE reads one word,
+twenty-three: after the eleven, the addresses of h_n and c_n (the
+final-state buffers), of the hidden-sequence buffer, of the lengths, h_0 and
+c_0, each two words or 0. IMPORT_DONE reads one word,
 the directions, for the layout check.
 Option blocks, EXPORT: `MEMBER_BLOCK_FAMILY + 2` float32 the validation
 curve (epochs + 2 words: losses, epochs run, best epoch; empty without
 validation); `+ 3` float32 the optimizer block (IMPORT too); `+ 4096` int64
 the fit loop's record (EXPORT only).
 THE STREAMED FIT (wave 4f; the door's `_rnn_fit_source` RUN, moved): FIT /
-PARTIAL_FIT with thirty-two words read the twenty above (lengths, X_val's
-lengths as there; [16] 0) and then [20] the address of the source the
+PARTIAL_FIT with thirty-two option words read the twenty above ([16] 0;
+[20], [29] 0) and nine addresses after them: the seven, then the source the
 door's BatchSource hold keeps open (autograd/batch_source.mojo, read in
-place by the training image, never through Python) and [21] its max_steps
+place by the training image, never through Python) and the carried monitor
+(RNN_STREAM_MONITOR_WORDS float32) or 0. [21] is the source's max_steps
 word (batch_source_fit_words); [22] the steps of this call; [23] records,
 [24] max_length, [25] features; [26] batch, [27] shuffle; [28] the stream
-flags (RNN_STREAM_BALANCED); [29] the carried monitor (RNN_STREAM_MONITOR_WORDS
-float32) or 0; [30] the validation curve's passes; [31] the outputs. X and y
+flags (RNN_STREAM_BALANCED); [30] the validation curve's passes; [31] the outputs. X and y
 are empty views; sample weights in `call.weights`. `+ 4` int64 (EXPORT
 only): the saved source part (SOURCE_PART_WORDS) then the position words
 (consumed epoch, consumed batch, steps run); the validation curve then also
@@ -223,8 +223,20 @@ comptime _BLOCK_LOOP = MEMBER_BLOCK_FAMILY + 4096
 # `fit_loop_` itself, float64 (iterations, milliseconds) from the record above
 # (EXPORT only; the C / Mojo / R attribute, core/schema/sequence.json; lane cfix-g).
 comptime _BLOCK_LOOP_MS = MEMBER_BLOCK_FAMILY + 4097
-comptime _FIT_WORDS = 20
-comptime _FIT_STREAM_WORDS = 32
+# AN ADDRESS IN WORDS (core/member_fit_handed.mojo): a fit's option words, then its addresses as pairs, in this order
+comptime _FIT_OPTIONS = 20
+comptime _FIT_STREAM_OPTIONS = 32
+comptime _AT_LENGTHS = 0
+comptime _AT_CLASS_WEIGHTS = 1
+comptime _AT_H0 = 2
+comptime _AT_C0 = 3
+comptime _AT_X_VAL = 4
+comptime _AT_Y_VAL = 5
+comptime _AT_LENGTHS_VAL = 6
+comptime _AT_SOURCE = 7  # the streamed fit's two more
+comptime _AT_MONITOR = 8
+comptime _FIT_WORDS = _FIT_OPTIONS + 14
+comptime _FIT_STREAM_WORDS = _FIT_STREAM_OPTIONS + 18
 comptime _C_FIT_WORDS = 23
 #: a classifier's class_weight word in THE C FORM (module note): the last word of its 24; a dict's table follows it
 comptime _CW_WORD = 23
@@ -241,8 +253,14 @@ comptime _BLOCK_BEST = MEMBER_BLOCK_FAMILY + 7
 #: per-step state restored through the walk as one direction, one row a sequence.
 comptime _BLOCK_FORM = MEMBER_BLOCK_FAMILY + 8
 comptime _PREDICT_WORDS = 11
-#: the member's own predict words (`_c_predict_words`): the eleven, then three addresses of two words each
-comptime _OWN_PREDICT_WORDS = _PREDICT_WORDS + 6
+#: the member's own predict words (`_c_predict_words`): the eleven, then six addresses of two words each, in this order
+comptime _TO_H_N = 0
+comptime _TO_C_N = 1
+comptime _TO_SEQUENCE = 2
+comptime _FROM_LENGTHS = 3
+comptime _FROM_H0 = 4
+comptime _FROM_C0 = 5
+comptime _OWN_PREDICT_WORDS = _PREDICT_WORDS + 12
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
@@ -542,8 +560,9 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     slot[].fitted = True
 
 
-def _addr(word: Float64) -> Int:
-    return Int(word)
+def _at(o: _F64P, first: Int, which: Int) -> Int:
+    """Address `which` (`_AT_*`) of the pairs that start at word `first`; 0 for none."""
+    return address_of_words(o[unsafe_offset=first + 2 * which], o[unsafe_offset=first + 2 * which + 1])
 
 
 def _fold_index(call: _CallP, estimator: String) raises:
@@ -620,7 +639,8 @@ def _fit_options_run(slot: _SlotP, call: _CallP, partial: Bool) raises:
     if call[].fit_output != 0:
         member_unsupported(estimator, call[].fit_output)
     if call[].param_count != _FIT_WORDS or not call[].params:
-        raise Error("mojolearn: internal error (please report it): a recurrent member's public fit takes twenty option words")
+        raise Error("mojolearn: internal error (please report it): a recurrent member's public fit takes twenty option words"
+                    + " and seven addresses")
     var o = _F64P(unsafe_from_address=call[].params)
     var steps_t = _sequences(call[].x, estimator)
     # (under a row index lengths, h_0 and c_0 are the fold's sequences', in the index's order: core/member_fit_handed.mojo)
@@ -710,15 +730,17 @@ def _fit_options_run(slot: _SlotP, call: _CallP, partial: Bool) raises:
     try:
         if o[unsafe_offset=16] != 0.0:
             xseq_run_rnn_fit(_model_entry(call), request, optimizer, held.x, call[].y.data,
-                Int(slot[].params.unsafe_ptr()), Int(slot[].curve.unsafe_ptr()), rates_at, _addr(o[unsafe_offset=3]),
+                Int(slot[].params.unsafe_ptr()), Int(slot[].curve.unsafe_ptr()), rates_at, _at(o, _FIT_OPTIONS, _AT_LENGTHS),
                 Int(slot[].loop.unsafe_ptr()))
         else:
             var sw = call[].weights.data if call[].weights.rows > 0 else 0
-            var options = XseqRnnFitOptions(dirs, seq_out, o[unsafe_offset=2] != 0.0, sw, o[unsafe_offset=17] != 0.0, _addr(o[unsafe_offset=4]), _addr(o[unsafe_offset=5]),
-                _addr(o[unsafe_offset=6]), nv, Int(o[unsafe_offset=8]), o[unsafe_offset=9] != 0.0, _addr(o[unsafe_offset=10]), _addr(o[unsafe_offset=11]), _addr(o[unsafe_offset=12]),
+            var options = XseqRnnFitOptions(dirs, seq_out, o[unsafe_offset=2] != 0.0, sw, o[unsafe_offset=17] != 0.0,
+                _at(o, _FIT_OPTIONS, _AT_CLASS_WEIGHTS), _at(o, _FIT_OPTIONS, _AT_H0), _at(o, _FIT_OPTIONS, _AT_C0), nv,
+                Int(o[unsafe_offset=8]), o[unsafe_offset=9] != 0.0, _at(o, _FIT_OPTIONS, _AT_X_VAL),
+                _at(o, _FIT_OPTIONS, _AT_Y_VAL), _at(o, _FIT_OPTIONS, _AT_LENGTHS_VAL),
                 Int(slot[].vcurve.unsafe_ptr()) if nv > 0 else 0, state, o[unsafe_offset=13], o[unsafe_offset=14], o[unsafe_offset=15])
             xseq_run_rnn_fit_options(_model_entry(call), request, optimizer, held.x, call[].y.data,
-                Int(slot[].params.unsafe_ptr()), Int(slot[].curve.unsafe_ptr()), rates_at, _addr(o[unsafe_offset=3]),
+                Int(slot[].params.unsafe_ptr()), Int(slot[].curve.unsafe_ptr()), rates_at, _at(o, _FIT_OPTIONS, _AT_LENGTHS),
                 Int(slot[].loop.unsafe_ptr()), options)
     finally:
         seq_rows_close(call, held)
@@ -768,9 +790,9 @@ def sequence_c_fit_words(raw: _F64P, held: Int, x_val: Int, y_val: Int, warm: Bo
     """The twenty option words of the public fit (module note, THE C FORM) from the schema's raw words `raw`, as
     the public door builds them (bindings/member_rnn_boundary_door.mojo `_rnn_public_fit` over
     bindings/xseq_neural_native_door.mojo `rnn_field_options` and `RnnFieldOptions.plain`): `arrays` the fit's
-    lengths, h_0, c_0 and validation lengths (lane lack-b3: their addresses, 0 when not given; words [3], [5], [6],
-    [12]); `class_weights` the address of the k float32 class weights (0: none); `weighted` sample weights in
-    `call.weights`, `sw_steps` one per step (word [17]); the door's `plain` is False with either (lane P3 M-MLPSEQ),
+    lengths, h_0, c_0 and validation lengths (lane lack-b3: their addresses, 0 when not given);
+    `class_weights` the address of the k float32 class weights (0: none); `weighted` sample weights in `call.weights`,
+    `sw_steps` one per step (word [17]); the door's `plain` is False with either (lane P3 M-MLPSEQ),
     and with h_0 (the door's `h0 is None`); `held` validation sequences at `x_val` / `y_val`, restored to the best
     epoch unless `restore_best=False` (raw word [9] 1: the fit method's keyword, packed as its `fresh_word` so that
     a call without keywords keeps the door's default True); `warm` / `resume` decided by the caller against the
@@ -785,13 +807,25 @@ def sequence_c_fit_words(raw: _F64P, held: Int, x_val: Int, y_val: Int, warm: Bo
                  and arrays.h0 == 0)
     var patience = Float64(Int(raw[unsafe_offset=22])) if (early and held > 0) else 0.0
     var words: List[Float64] = [
-        Float64(dirs), 1.0 if seq_out else 0.0, 1.0 if no_bias else 0.0, Float64(arrays.lengths),
-        Float64(class_weights), Float64(arrays.h0), Float64(arrays.c0), Float64(held),
-        patience, 1.0 if (held > 0 and restore) else 0.0, Float64(x_val), Float64(y_val), Float64(arrays.lengths_val),
+        Float64(dirs), 1.0 if seq_out else 0.0, 1.0 if no_bias else 0.0, 0.0, 0.0, 0.0, 0.0, Float64(held),
+        patience, 1.0 if (held > 0 and restore) else 0.0, 0.0, 0.0, 0.0,
         raw[unsafe_offset=13], raw[unsafe_offset=14], raw[unsafe_offset=15],
         1.0 if plain else 0.0, 1.0 if sw_steps else 0.0, 1.0 if warm else 0.0, 1.0 if resume else 0.0,
     ]
+    _told(words, arrays.lengths, class_weights, arrays.h0, arrays.c0, x_val, y_val, arrays.lengths_val)
     return words^
+
+
+def _told(mut words: List[Float64], lengths: Int, class_weights: Int, h0: Int, c0: Int, x_val: Int, y_val: Int,
+          lengths_val: Int):
+    """A fit's seven addresses after its option words, in the order of `_AT_*`, 0 for none."""
+    address_words(words, lengths)
+    address_words(words, class_weights)
+    address_words(words, h0)
+    address_words(words, c0)
+    address_words(words, x_val)
+    address_words(words, y_val)
+    address_words(words, lengths_val)
 
 
 # ---------------------------------------------------------------- THE C FORM's fit arrays (lane lack-b3)
@@ -937,7 +971,7 @@ def _fit_arrays(slot: _SlotP, call: _CallP, n: Int, steps_t: Int, d: Int, dirs: 
 def _c_form(call: _CallP) -> Bool:
     """A FIT / PARTIAL_FIT under option words in THE C FORM (module note): twenty-three words (a regressor's),
     twenty-four (a classifier's: class_weight at [23]), or a classifier's 26 + k with a dict class_weight's table
-    (lane mlpseq). The last can have the door's streamed form's count (thirty-two, k = 6): the streamed form hands X as
+    (lane mlpseq). The last can have the door's streamed form's count (fifty, k = 24): the streamed form hands X as
     an empty view (it reads its source) and its [23] / [24] are records / max_length, so the table form also needs
     the C form's lent X and its own count. Once per fit: a few compares, no lookup."""
     if call[].params == 0:
@@ -1248,9 +1282,9 @@ def _fit_c_views(slot: _SlotP, call: _CallP, partial: Bool) raises:
         call[].row_index = whole_index
     _ = len(codes)  # the float32 target and the words are read through the views above: alive past the fit
     _ = len(words)
-    _ = len(cw_words)  # the class weights are read through the twenty words' [4] above
-    _ = len(v_codes)  # the validation codes are read through option word 11 above
-    _ = len(v_rows)  # a fold's held-out X is read through option word 10 above
+    _ = len(cw_words)  # the class weights, the validation codes and a fold's held-out X: read through their addresses in
+    _ = len(v_codes)  # the words
+    _ = len(v_rows)
 
 
 def _fit_stream(slot: _SlotP, call: _CallP, partial: Bool) raises:
@@ -1269,7 +1303,8 @@ def _fit_stream(slot: _SlotP, call: _CallP, partial: Bool) raises:
     if call[].x.rows != 0 or call[].y.rows != 0 or call[].row_index.rows > 0:
         raise Error("TypeError: an " + estimator + " member's streamed fit reads its source, not X or y")
     if not call[].params:
-        raise Error("mojolearn: internal error (please report it): a recurrent member's streamed fit takes thirty-two option words")
+        raise Error("mojolearn: internal error (please report it): a recurrent member's streamed fit takes thirty-two option"
+                    + " words and nine addresses")
     var o = _F64P(unsafe_from_address=call[].params)
     var dirs = Int(o[unsafe_offset=0])
     var total = Int(o[unsafe_offset=22])
@@ -1328,9 +1363,10 @@ def _fit_stream(slot: _SlotP, call: _CallP, partial: Bool) raises:
         # the passes' losses, the two result words, then the monitor words a
         # partial_fit continues (the door's carried `_stream_monitor_`)
         slot[].vcurve = List[Float32](length=v_epochs + 2 + RNN_STREAM_MONITOR_WORDS, fill=0.0)
-        if o[unsafe_offset=29] != 0.0:
+        var monitor = _at(o, _FIT_STREAM_OPTIONS, _AT_MONITOR)
+        if monitor != 0:
             unsafe_memcpy(dest=slot[].vcurve.unsafe_ptr().unsafe_offset(v_epochs).unsafe_offset(2),
-                src=_F32P(unsafe_from_address=_addr(o[unsafe_offset=29])), count=RNN_STREAM_MONITOR_WORDS)
+                src=_F32P(unsafe_from_address=monitor), count=RNN_STREAM_MONITOR_WORDS)
     else:
         slot[].vcurve = List[Float32]()
     slot[].loop = fit_loop_words()
@@ -1339,10 +1375,12 @@ def _fit_stream(slot: _SlotP, call: _CallP, partial: Bool) raises:
     var request = XseqRnnFitRequest(cell, d, hidden, layers, outputs, 1 if slot[].classifier else 0, n, longest,
         v_epochs, Int(o[unsafe_offset=26]), o[unsafe_offset=27] != 0.0, mask)
     var sw = call[].weights.data if call[].weights.rows > 0 else 0
-    var options = XseqRnnFitOptions(dirs, o[unsafe_offset=1] != 0.0, o[unsafe_offset=2] != 0.0, sw, o[unsafe_offset=17] != 0.0, _addr(o[unsafe_offset=4]), _addr(o[unsafe_offset=5]),
-        _addr(o[unsafe_offset=6]), nv, Int(o[unsafe_offset=8]), o[unsafe_offset=9] != 0.0, _addr(o[unsafe_offset=10]), _addr(o[unsafe_offset=11]), _addr(o[unsafe_offset=12]),
+    comptime told = _FIT_STREAM_OPTIONS
+    var options = XseqRnnFitOptions(dirs, o[unsafe_offset=1] != 0.0, o[unsafe_offset=2] != 0.0, sw, o[unsafe_offset=17] != 0.0,
+        _at(o, told, _AT_CLASS_WEIGHTS), _at(o, told, _AT_H0), _at(o, told, _AT_C0), nv, Int(o[unsafe_offset=8]),
+        o[unsafe_offset=9] != 0.0, _at(o, told, _AT_X_VAL), _at(o, told, _AT_Y_VAL), _at(o, told, _AT_LENGTHS_VAL),
         Int(slot[].vcurve.unsafe_ptr()) if nv > 0 else 0, state, o[unsafe_offset=13], o[unsafe_offset=14], o[unsafe_offset=15])
-    var source_words: List[Int] = [_addr(o[unsafe_offset=20]), Int(o[unsafe_offset=21])]
+    var source_words: List[Int] = [_at(o, told, _AT_SOURCE), Int(o[unsafe_offset=21])]
     var saved = Int(slot[].stream.unsafe_ptr())
     xseq_run_rnn_fit_stream(_model_entry(call), request, optimizer, Int(slot[].params.unsafe_ptr()),
         Int(slot[].curve.unsafe_ptr()), Int(rates.unsafe_ptr()) + 4 * skip, Int(slot[].loop.unsafe_ptr()), options,
@@ -1531,15 +1569,17 @@ def _fit_c_source(slot: _SlotP, call: _CallP, partial: Bool) raises:
     var source_words = batch_source_fit_words(src, total)
     var patience = Float64(Int(raw[unsafe_offset=22])) if (early and nv > 0) else 0.0
     var words: List[Float64] = [
-        Float64(dirs), 1.0 if seq_out else 0.0, 1.0 if raw[unsafe_offset=2] == 0.0 else 0.0, 0.0,
-        Float64(Int(cw_words.unsafe_ptr())) if len(cw_words) > 0 else 0.0, Float64(arrays.h0), Float64(arrays.c0),
-        Float64(nv), patience, 1.0 if restore else 0.0, Float64(arrays.x_val.data if nv > 0 else 0),
-        Float64(y_val), Float64(arrays.lengths_val), raw[unsafe_offset=13], raw[unsafe_offset=14], raw[unsafe_offset=15],
-        0.0, 1.0 if sw_steps else 0.0, 1.0 if warm else 0.0, 1.0 if resume else 0.0,
-        Float64(source_words[0]), Float64(source_words[1]), Float64(total), Float64(n), Float64(longest),
-        Float64(width), Float64(spec.batch), 1.0 if spec.shuffle else 0.0, Float64(stream_flags),
-        Float64(Int(monitor.unsafe_ptr())) if len(monitor) > 0 else 0.0, Float64(v_epochs), Float64(outputs),
+        Float64(dirs), 1.0 if seq_out else 0.0, 1.0 if raw[unsafe_offset=2] == 0.0 else 0.0, 0.0, 0.0, 0.0, 0.0,
+        Float64(nv), patience, 1.0 if restore else 0.0, 0.0, 0.0, 0.0, raw[unsafe_offset=13], raw[unsafe_offset=14],
+        raw[unsafe_offset=15], 0.0, 1.0 if sw_steps else 0.0, 1.0 if warm else 0.0, 1.0 if resume else 0.0,
+        0.0, Float64(source_words[1]), Float64(total), Float64(n), Float64(longest),
+        Float64(width), Float64(spec.batch), 1.0 if spec.shuffle else 0.0, Float64(stream_flags), 0.0, Float64(v_epochs),
+        Float64(outputs),
     ]
+    _told(words, 0, Int(cw_words.unsafe_ptr()) if len(cw_words) > 0 else 0, arrays.h0, arrays.c0,
+          arrays.x_val.data if nv > 0 else 0, y_val, arrays.lengths_val)
+    address_words(words, source_words[0])
+    address_words(words, Int(monitor.unsafe_ptr()) if len(monitor) > 0 else 0)
     var whole_params = call[].params
     var whole_count = call[].param_count
     var whole_w = call[].weights
@@ -1554,9 +1594,9 @@ def _fit_c_source(slot: _SlotP, call: _CallP, partial: Bool) raises:
         call[].param_count = whole_count
         call[].weights = whole_w
     _ = len(words)  # read through call.params above
-    _ = len(cw_words)  # read through word [4]
-    _ = len(v_codes)  # read through word [11]
-    _ = len(monitor)  # read through word [29]
+    _ = len(cw_words)  # read through their addresses in the words
+    _ = len(v_codes)
+    _ = len(monitor)
     # the consumed position back on the BatchSource state (Python's `batch_source_position_out`)
     var at = SOURCE_PART_WORDS
     session_batch_source_position_out(handle, Int(slot[].stream[at]), Int(slot[].stream[at + 1]))
@@ -1577,9 +1617,12 @@ def _forward_options(slot: _SlotP, call: _CallP, dst: Int) raises:
     if (not own and call[].param_count != _PREDICT_WORDS) or not call[].params:
         raise Error("mojolearn: internal error (please report it): a recurrent member's public predict takes eleven option words")
     var o = _F64P(unsafe_from_address=call[].params)
-    var hn_at = address_of_words(o[unsafe_offset=11], o[unsafe_offset=12]) if own else 0
-    var cn_at = address_of_words(o[unsafe_offset=13], o[unsafe_offset=14]) if own else 0
-    var seq_at = address_of_words(o[unsafe_offset=15], o[unsafe_offset=16]) if own else 0
+    var hn_at = _at(o, _PREDICT_WORDS, _TO_H_N) if own else 0
+    var cn_at = _at(o, _PREDICT_WORDS, _TO_C_N) if own else 0
+    var seq_at = _at(o, _PREDICT_WORDS, _TO_SEQUENCE) if own else 0
+    var lengths_at = _at(o, _PREDICT_WORDS, _FROM_LENGTHS) if own else 0
+    var h0_at = _at(o, _PREDICT_WORDS, _FROM_H0) if own else 0
+    var c0_at = _at(o, _PREDICT_WORDS, _FROM_C0) if own else 0
     var steps_t = _sequences(call[].x, estimator)
     var features = Int(slot[].scalars[2])
     if call[].x.cols // steps_t != features:
@@ -1598,13 +1641,13 @@ def _forward_options(slot: _SlotP, call: _CallP, dst: Int) raises:
         var request = XseqRnnPredictRequest(ints^, n_params, task, call[].x.rows, steps_t, chunk, want_seq, Int(slot),
             slot[].token)
         xseq_run_rnn_predict(_model_entry(call), request, call[].x.data, Int(slot[].params.unsafe_ptr()), dst,
-            seq_at, _addr(o[unsafe_offset=3]))
+            seq_at, lengths_at)
         return
     var n_params = xseq_run_rnn_layout_dirs(ints, dirs, len(slot[].params))
     var request = XseqRnnPredictRequest(ints^, n_params, task, call[].x.rows, steps_t, chunk, want_seq, Int(slot), 0)
-    var options = XseqRnnPredictOptions(dirs, o[unsafe_offset=1] != 0.0, _addr(o[unsafe_offset=4]), _addr(o[unsafe_offset=5]), hn_at, cn_at)
+    var options = XseqRnnPredictOptions(dirs, o[unsafe_offset=1] != 0.0, h0_at, c0_at, hn_at, cn_at)
     xseq_run_rnn_predict_options(_model_entry(call), request, call[].x.data, Int(slot[].params.unsafe_ptr()), dst,
-        seq_at, _addr(o[unsafe_offset=3]), options)
+        seq_at, lengths_at, options)
 
 
 def _predict_options(slot: _SlotP, call: _CallP, scores: Bool) raises:
@@ -1781,14 +1824,14 @@ def _c_predict_words(slot: _SlotP, call: _CallP, arrays: SequenceCArrays, want_s
     var options = slot[].dirs != 1 or slot[].seq_out or arrays.has_h0 or want_state
     var words: List[Float64] = [
         Float64(slot[].dirs), 1.0 if slot[].seq_out else 0.0, 1.0 if options else 0.0,
-        Float64(Int(arrays.lengths.unsafe_ptr())) if arrays.has_lengths else 0.0,
-        Float64(Int(arrays.h0.unsafe_ptr())) if arrays.has_h0 else 0.0,
-        Float64(Int(arrays.c0.unsafe_ptr())) if arrays.has_c0 else 0.0,
-        0.0, 0.0, 0.0, 1.0 if want_seq else 0.0, given[unsafe_offset=10],
+        0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0 if want_seq else 0.0, given[unsafe_offset=10],
     ]
     address_words(words, hn_at)
     address_words(words, cn_at)
     address_words(words, seq_at)
+    address_words(words, Int(arrays.lengths.unsafe_ptr()) if arrays.has_lengths else 0)
+    address_words(words, Int(arrays.h0.unsafe_ptr()) if arrays.has_h0 else 0)
+    address_words(words, Int(arrays.c0.unsafe_ptr()) if arrays.has_c0 else 0)
     return words^
 
 

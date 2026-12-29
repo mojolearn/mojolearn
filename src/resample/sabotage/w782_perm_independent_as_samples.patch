@@ -1,7 +1,7 @@
 diff --git a/resample/fn_entry.mojo b/resample/fn_entry.mojo
 --- a/resample/fn_entry.mojo
 +++ b/resample/fn_entry.mojo
-@@ -676,7 +676,8 @@
+@@ -745,7 +745,8 @@
      elif form == _FORM_STILL:
          ints = [nx, ny if m == 2 else 0, 1, 0, alt, 0, -1, -1, 0, batch, code, 0]
      else:
@@ -9,5 +9,5 @@ diff --git a/resample/fn_entry.mojo b/resample/fn_entry.mojo
 +        # SABOTAGE w782-perm-independent-as-samples (lane w782; recut lane w1092c): the pairs trade, the pool is not reassigned
 +        ints = [nx, ny, count, seed, alt, first, -1, -1, exact, batch, code, 0]
      var pooled = m > 2 and form != _FORM_STILL
-     var others = List[Float32](capacity=ny if pooled else 0)
-     var unread = List[Float32](length=1, fill=0.0)
+     var slices = cut.count
+     var lanes = _slice_lanes(slices, count // each if form != _FORM_STILL else 1, nx + ny, batch)

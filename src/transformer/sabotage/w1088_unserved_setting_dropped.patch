@@ -1,8 +1,8 @@
 diff --git a/transformer/causal_generation_core.mojo b/transformer/causal_generation_core.mojo
 --- a/transformer/causal_generation_core.mojo
 +++ b/transformer/causal_generation_core.mojo
-@@ -60,7 +60,7 @@
-     def admit(self, greedy: Bool) raises:
+@@ -76,7 +76,7 @@
+     def admit(self) raises:
          """The refusal of a setting that this call would have used."""
          var told = "NotImplementedError: generation: the model's " + self.file + " sets "
 -        if len(self.refused) > 0:

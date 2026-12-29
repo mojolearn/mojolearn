@@ -143,12 +143,11 @@ def _bnb_absent(cnt: Float32, fc: Float32, a: Float32, ld_cnt: Float32) -> Float
 
 
 @always_inline
-def _bnb_by_feature(f: FP, q: IP, k: Int, d: Int):
+def _bnb_by_feature[LOGS: Bool](f: FP, q: IP, k: Int, d: Int):
     """`bnb_params_unit`'s class with the smoothing A[c] of each feature: its
-    denominator is CNT + 2 A[c]. LOGS (q[10]) 1: some A[c] is 0, so W and BIAS
+    denominator is CNT + 2 A[c]. LOGS (q[10] 1): some A[c] is 0, so W and BIAS
     are the forms of a = 0 for every feature."""
     var cnt = ld(f, p(q, 1) + k)
-    var logs = p(q, 10) != 0
     var sn = Float32(0)
     for c in range(d):
         var a = ld(f, p(q, 4) + c)
@@ -158,7 +157,7 @@ def _bnb_by_feature(f: FP, q: IP, k: Int, d: Int):
         var flp = sub(logf(add(fc, a)), ld_cnt)
         var neg = _bnb_absent(cnt, fc, a, ld_cnt)
         st(f, p(q, 6) + k * d + c, flp)
-        if logs:
+        comptime if LOGS:
             st(f, p(q, 7) + k * d + c, neg)
         else:
             st(f, p(q, 7) + k * d + c, sub(flp, neg))
@@ -176,7 +175,10 @@ def bnb_params_unit(t: Int, f: FP, q: IP):
     var d = p(q, 3)
     var k = t
     if p(q, 9) != 0:
-        _bnb_by_feature(f, q, k, d)
+        if p(q, 10) != 0:
+            _bnb_by_feature[True](f, q, k, d)
+        else:
+            _bnb_by_feature[False](f, q, k, d)
         return
     var a = ld(f, p(q, 4))
     var cnt = ld(f, p(q, 1) + k)
@@ -217,15 +219,17 @@ def cnb_params_unit(t: Int, f: FP, q: IP):
     var d = p(q, 2)
     var norm = p(q, 4) != 0
     var FLP = p(q, 5)
+    var A = p(q, 3)
     var step = p(q, 6)
     var k = t
     var tot = Float32(0)
     var none = 0
     for c in range(d):
-        var comp = ld(f, p(q, 3) + c * step)
-        for j in range(K):
-            if j != k:
-                comp = add(comp, ld(f, FC + j * d + c))
+        var comp = ld(f, A + c * step)
+        for j in range(k):  # the classes before k, then those after it
+            comp = add(comp, ld(f, FC + j * d + c))
+        for j in range(k + 1, K):
+            comp = add(comp, ld(f, FC + j * d + c))
         st(f, FLP + k * d + c, comp)
         tot = add(tot, comp)
         if comp == Float32(0):
@@ -295,11 +299,13 @@ def nb_unsmoothed_unit(t: Int, f: FP, q: IP):
     var s = Float32(0)
     if p(q, 6) == 2:
         var w0 = p(q, 8) + k * d
-        var thr = ld(f, p(q, 9)) if p(q, 9) >= 0 else Float32(0)
-        for c in range(d):
-            var x = ld(f, x0 + c)
-            var present = x > thr if p(q, 9) >= 0 else x != Float32(0)
-            s = add(s, ld(f, a0 + c) if present else ld(f, w0 + c))
+        if p(q, 9) >= 0:  # (which test of presence: chosen once a unit, not once a feature)
+            var thr = ld(f, p(q, 9))
+            for c in range(d):
+                s = add(s, ld(f, (a0 if ld(f, x0 + c) > thr else w0) + c))
+        else:
+            for c in range(d):
+                s = add(s, ld(f, (a0 if ld(f, x0 + c) != Float32(0) else w0) + c))
     else:
         for c in range(d):
             var x = ld(f, x0 + c)

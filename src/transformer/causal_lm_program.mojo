@@ -65,7 +65,8 @@ from autograd.ops_api import (
     OPS_TRANSFORMER_LINEAR,
 )
 from autograd.generation_ops import (
-    OPS_LM_PICK, OPS_LM_ALIVE, OPS_LM_BEAM, OPS_LM_BEAM_CACHE, lm_rows_words, LM_PICK_GREEDY, LM_PICK_SAMPLE,
+    OPS_LM_PICK, OPS_LM_ALIVE, OPS_LM_BEAM, OPS_LM_BEAM_CACHE, OPS_LM_RULED_PICK, lm_rows_words, LM_PICK_GREEDY,
+    LM_PICK_SAMPLE,
 )
 from transformer.generation_beams import BEAM_FROM
 from autograd.block_step_ops import (
@@ -187,7 +188,7 @@ struct CausalProgramTail(Copyable, Movable):
     var most: Int
     var early: Int
     var longest: Int
-    var fs: List[Float32]  # penalty, typical, epsilon, eta
+    var fs: List[Float32]  # the CUT_* words
 
     def __init__(out self, address: Int, p: List[Int], f: List[Float32]):
         self.address = address
@@ -199,7 +200,7 @@ struct CausalProgramTail(Copyable, Movable):
         self.most = p[18]
         self.early = p[19]
         self.longest = p[20]
-        self.fs = [f[3], f[4], f[5], f[6]]
+        self.fs = [f[1], f[2], f[3], f[4], f[5], f[6], f[7], f[8]]
 
 
 def _same_words(a: List[Float32], b: List[Float32]) -> Bool:
@@ -235,7 +236,8 @@ struct CausalLMProgram(Movable):
     #: the captured decode body and condition (0 until the first L = 1 step)
     var body: Int
     var cond: Int
-    #: the pick's arguments the body was captured with
+    #: the pick's operation (OPS_LM_PICK, or OPS_LM_RULED_PICK under rules) and the arguments the body was captured with
+    var pick: Int
     var pick_ints: List[Int]
     var pick_fs: List[Float32]
     #: the beams of a search (0: a pick), and where the rows state holds the row each row's caches come from
@@ -259,8 +261,8 @@ struct CausalLMProgram(Movable):
             raise Error("CausalLM: B, vocab and d_model must be positive")
         if pe == 0:
             raise Error("CausalLM: null embedding address")
-        if pn != 0 and not (eps > 0):
-            raise Error("CausalLM: the decode program needs a positive rms_norm eps")
+        if pn != 0 and not (eps >= 0):
+            raise Error("CausalLM: rms_norm eps must be at least 0")
         self.epoch = weight_epoch()
         var ex = DeviceExec(neural_ctx[_CTX]())
         self.sid = ops_session_open[DeviceExec, OPS_DEVICE](ex^, False)
@@ -283,6 +285,7 @@ struct CausalLMProgram(Movable):
         self.n_rows = lm_rows_words(b, n_eos)
         self.body = 0
         self.cond = 0
+        self.pick = OPS_LM_PICK
         self.pick_ints = List[Int]()
         self.pick_fs = List[Float32]()
         self.beams = 0
@@ -534,7 +537,7 @@ struct CausalLMProgram(Movable):
                     hs.append(self.q[i])
                 next = s[].op(OPS_LM_BEAM_CACHE, hs, ints, List[Float32]())
             return next
-        return s[].op(OPS_LM_PICK, [logits, self.rows], self.pick_ints.copy(), self.pick_fs.copy())
+        return s[].op(self.pick, [logits, self.rows], self.pick_ints.copy(), self.pick_fs.copy())
 
     def set_policy(mut self, pad: Int, greedy: Bool, top_k: Int, seed: UInt64, temperature: Float32,
                    top_p: Float32, tail: CausalProgramTail) raises:
@@ -542,22 +545,26 @@ struct CausalLMProgram(Movable):
         var own = lm_rows_words(self.b, self.n_eos)
         var ints: List[Int]
         var fs: List[Float32]
+        var seed_lo = Int(seed & UInt64(0xFFFFFFFF))
+        var seed_hi = Int(seed >> 32)
         if tail.beams > 0:
             var state = own + tail.table
             ints = [self.b // tail.beams, self.v, tail.beams, tail.most, tail.early, tail.longest, self.n_eos, state,
-                    own if tail.table > 0 else 0, tail.bans, tail.columns]
-            fs = [tail.fs[0]]
+                    own if tail.table > 0 else 0, tail.bans, tail.columns, 0 if greedy else 1, 0 if greedy else top_k,
+                    seed_lo, seed_hi]
+            fs = tail.fs.copy()
             self.origins = state + BEAM_FROM * self.b
         else:
             ints = [self.b, self.v, pad, LM_PICK_GREEDY if greedy else LM_PICK_SAMPLE,
-                    0 if greedy else top_k, Int(seed & UInt64(0xFFFFFFFF)), Int(seed >> 32)]
-            fs = [Float32(1.0) if greedy else temperature, Float32(1.0) if greedy else top_p]
+                    0 if greedy else top_k, seed_lo, seed_hi]
             if tail.table > 0:
                 ints.append(own)
                 ints.append(tail.bans)
                 ints.append(tail.columns)
-                for i in range(4):  # small-loop(the rules' four floats)
-                    fs.append(tail.fs[i])
+                fs = tail.fs.copy()
+            else:
+                fs = [Float32(1.0) if greedy else temperature, Float32(1.0) if greedy else top_p]
+        self.pick = OPS_LM_RULED_PICK if tail.table > 0 else OPS_LM_PICK  # (its integers' count differs: a change is one of `ints`)
         if ints == self.pick_ints and self.beams == tail.beams and _same_words(fs, self.pick_fs):
             return
         self._drop_body()
@@ -627,8 +634,8 @@ struct CausalLMProgram(Movable):
 # p: [b, vocab, d_model, n_layers, n_eos, pad, greedy, top_k, seed_lo, seed_hi,
 #     length, n, position, the tail's words, its rules table's words, ban units,
 #     columns, beams, most new tokens, early, longest] (`CausalProgramTail`)
-# f: [eps, temperature, top_p, penalty, typical, epsilon, eta, then each
-#     Mamba-2 layer's dt_lo, dt_hi]
+# f: [eps, temperature, top_p, penalty, typical, epsilon, eta, min_p, top_h, then
+#     each Mamba-2 layer's dt_lo, dt_hi]
 # a: [embedding, norm, head, ids (b, length) int32, tokens out (b * n) int32
 #     step-major, finished in/out (b) int32, lengths in/out (b) int32,
 #     the tail int32 (0 none), eos ids..., n_head15 (0 or 3), the fixed15_v1 head's hi, lo and
@@ -640,7 +647,7 @@ struct CausalLMProgram(Movable):
 # Returns [wrote, forwards, bad token (-1 none), alive, per layer its words...].
 comptime CAUSAL_PROGRAM_P = 21
 comptime CAUSAL_PROGRAM_A = 8
-comptime CAUSAL_PROGRAM_F = 7
+comptime CAUSAL_PROGRAM_F = 9
 
 
 struct _Cursor:

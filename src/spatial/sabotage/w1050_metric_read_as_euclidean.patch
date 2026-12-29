@@ -7,6 +7,6 @@ diff --git a/spatial/distance_fn_entry.mojo b/spatial/distance_fn_entry.mojo
      q[_I_D] = k
 -    q[_I_METRIC] = ask.code
 +    q[_I_METRIC] = PD_EUCLIDEAN  # SABOTAGE w1050-metric-read-as-euclidean: the metric's name is not read
-     q[_I_FINITE] = 1
+     q[_I_FINITE] = 1 if first == 0 else 0
      if ask.p != 0.0 and ask.code == PD_MINKOWSKI:
          q[_I_PGIVEN] = 1

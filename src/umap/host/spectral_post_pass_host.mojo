@@ -98,11 +98,12 @@ def host_spectral_post_pass(
             words[5 * c + 4] = max(words[5 * c + 4], words[5 * (t * nc + c) + 4])
 
     def boxed(t: Int) {imm}:
-        for row in range(t * chunk, min((t + 1) * chunk, n)):  # this task's rows
-            for c in range(nc):
+        for c in range(nc):
+            var low = sc_low(wp.unsafe_load(5 * c + 3))
+            var high = sc_high(wp.unsafe_load(5 * c + 4))
+            for row in range(t * chunk, min((t + 1) * chunk, n)):  # this task's rows
                 var i = row * nc + c
-                cells.unsafe_store(i, sc_boxed(cells.unsafe_load(i), sc_low(wp.unsafe_load(5 * c + 3)),
-                                               sc_high(wp.unsafe_load(5 * c + 4))))
+                cells.unsafe_store(i, sc_boxed(cells.unsafe_load(i), low, high))
 
     host_parallelize(boxed, tasks)
     _ = len(words)  # read and written through their addresses above

@@ -232,6 +232,7 @@ def pf_drive[C: PfColumn](mut col: C, r: PfRequest) raises:
     var cur = 0
     var qmc = r.scheme == RESAMPLE_QMC
     var passes = qsort_passes(n)
+    var last = passes & 1  # the buffer of sorted entries the last pass writes
     if qmc:
         col.qmc_units(PQ_OP_INIT, units, 0, cur)
     else:
@@ -248,13 +249,13 @@ def pf_drive[C: PfColumn](mut col: C, r: PfRequest) raises:
             col.qmc_units(PQ_OP_KEYS, units, t, cur)
             for p in range(passes):  # driver-loop: over the merge sort's passes (log2 N)
                 col.qmc_units(PQ_OP_MERGE, units, p, cur)
-            col.qmc_units(PQ_OP_WEIGHTS, units, t, cur)
+            col.qmc_units(PQ_OP_WEIGHTS, units, t, last)
         if t > 0:
             col.units(PF_OP_SCAN_CHUNK, nb * chunk_count(n), t, cur)
             col.units(PF_OP_SCAN_OFFSETS, nb, t, cur)
             col.units(PF_OP_SCAN_APPLY, units, t, cur)
         if points:
-            col.qmc_units(PQ_OP_RESAMPLE, units, t, cur)
+            col.qmc_units(PQ_OP_RESAMPLE, units, t, last)
         else:
             col.units(PF_OP_RESAMPLE, units, t, cur)
         if r.out_anc != 0:
