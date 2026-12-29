@@ -89,6 +89,7 @@ from causal.request import Words, DOP_PREDICT, DOP_IPW, DOP_DR, DOP_MATCH, DOP_X
 from causal.request import DOP_GIVEN_BOOT, IPW_GIVEN_ANSWERS, causal_run
 from causal.given_models import (
     GivenFit, dr_given_fits, dr_given_post, given_effects, given_treated, given_weighted, ipw_given, meta_given_fit,
+    models_together,
 )
 from core.nested_block import NestedBlock
 from causal.bodies import IS_M, IS_M1, IS_MU1, IS_MU0, IS_TAU, IS_SE, IS_COUNT
@@ -238,7 +239,7 @@ def _capabilities(kind: Int, searches: Bool) -> Int:
     if kind == CAUSAL_KIND_MATCH:
         return _BASE | MEMBER_X_AS_GIVEN
     if kind == CAUSAL_KIND_DR:
-        if searches:  # (each fit of the search admits it again, on the caller's thread, under the process lock)
+        if searches:  # (each fit of a search admits it again, on the caller's thread, under the process lock)
             return (_BASE & ~MEMBER_GIL_FREE) | MEMBER_GIL_DOOR | MEMBER_CAN_SAMPLE_WEIGHT
         return _BASE | MEMBER_CAN_SAMPLE_WEIGHT
     if searches:
@@ -1660,9 +1661,8 @@ def _x_arm_fit(call: _CallPtr, nested: CausalNested, xp: F32P, d: Int, y: F64P, 
 
 def _together(nested: CausalNested) -> Bool:
     """Whether whole fits of the learner may run at once on the host's workers: each member it was admitted with may
-    (`parallel` is of the CPU route alone; models of any class are fitted on the caller's thread: `CausalSlot.searches`)."""
-    if nested.nests():
-        return False
+    (`parallel` is of the CPU route alone). Models of any class are no such member: causal/given_models.mojo
+    `models_together` answers for them."""
     var together = nested.logit.parallel or nested.logit.plan.family < 0
     for m in range(len(nested.regs)):  # small-loop(the outcome-model slots; one never admitted is never fitted)
         together = together and (nested.regs[m].parallel or nested.regs[m].plan.family < 0)
@@ -1804,39 +1804,64 @@ def _given_again(slot: _SlotPtr, mut call: MemberCall) raises:
 def _given_intervals(slot: _SlotPtr, call: _CallPtr, contrast: _Contrast, xp: Int, n: Int, d: Int, count: Int, kind: Int,
                      alpha: Float64, mean: Bool) raises:
     """effect_interval and ate_interval of a learner over models of any class: each replicate's models are fitted here, on THE
-    RESAMPLE's rows of what the state kept, asked and let go, one after another (`CausalSlot.searches`)."""
+    RESAMPLE's rows of what the state kept, asked and let go: at once over the host's cores, or one after another
+    (causal/given_models.mojo WHICH FITS RUN AT ONCE)."""
     var mk = _meta_kind(slot[].kind)
-    ref nested = slot[].nested
-    ref rows = slot[].blocks[CAUSAL_B_META_ROWS]
-    var fitted = rows.rows
+    var fitted = slot[].blocks[CAUSAL_B_META_ROWS].rows
+    var columns = slot[].blocks[CAUSAL_B_META_ROWS].cols
+    var rows = f32_at(slot[].blocks[CAUSAL_B_META_ROWS].address())
     var arms = _arms(slot)
     var codes = f64_at(slot[].blocks[CAUSAL_B_META_CODES].address())
     var outcomes = f64_at(slot[].blocks[CAUSAL_B_META_OUTCOMES].address())
     var kept = 1 if mean else 1 + count  # one row of effects, written again by each, or everyone's: the fit's own first
     var effects = List[Float64](length=kept * n, fill=0.0)
     var at = Int(ptr64(effects))
-    var estimate = given_effects(call[].route, mk, nested, slot[].given, xp, n, d, arms, contrast.control, contrast.treated,
-                                 mean, at, call[].crossed)
+    var estimate = given_effects(call[].route, mk, slot[].nested, slot[].given, xp, n, d, arms, contrast.control,
+                                 contrast.treated, mean, at, call[].crossed)
     var reps = List[Float64](length=count, fill=0.0)
-    for r in range(count):  # driver-loop: over the replicates (a learner's whole fit each)
+    var errors = List[String](length=count, fill=String(""))
+    var steps = List[Int](length=count, fill=0)
+    var together = models_together(slot[].nested, count)
+
+    def replicate(r: Int) {imm slot, imm call, imm contrast, imm mk, imm rows, imm fitted, imm columns, imm arms, imm codes,
+                           imm outcomes, imm xp, imm n, imm d, imm mean, imm at, imm together, mut reps, mut errors, mut steps}:
         var drawn = boot_rows(codes, fitted, UInt64(0), r, arms)
-        var x = List[Float32](length=fitted * rows.cols, fill=0.0)
-        gather_rows_f32(f32_at(rows.address()), rows.cols, drawn, ptr32(x))
+        var x = List[Float32](length=fitted * columns, fill=0.0)
+        gather_rows_f32(rows, columns, drawn, ptr32(x))
         var y = List[Float64](length=fitted, fill=0.0)
         gather_f64(outcomes, drawn, ptr64(y))
         var t = List[Float64](length=fitted, fill=0.0)
         gather_f64(codes, drawn, ptr64(t))
+        var own = List[Float64](length=n if mean and together else 0, fill=0.0)  # (a mean's effects, one row a core)
+        var into = at + (0 if mean else 8 * (r + 1) * n)
+        if len(own) > 0:
+            into = Int(ptr64(own))
+        var crossed = 0
         var made = GivenFit()
         try:
-            meta_given_fit(call[].route, mk, nested, Int(ptr32(x)), rows.cols, ptr64(y), ptr64(t), fitted, arms, made,
-                           call[].crossed)
-            reps[r] = given_effects(call[].route, mk, nested, made, xp, n, d, arms, contrast.control, contrast.treated, mean,
-                                    at + (0 if mean else 8 * (r + 1) * n), call[].crossed)
-        finally:
-            made.drop()
+            meta_given_fit(call[].route, mk, slot[].nested, Int(ptr32(x)), columns, ptr64(y), ptr64(t), fitted, arms, made, crossed)
+            reps[r] = given_effects(call[].route, mk, slot[].nested, made, xp, n, d, arms, contrast.control, contrast.treated, mean,
+                                    into, crossed)
+        except problem:
+            errors[r] = String(problem)
+        made.drop()
+        steps[r] = crossed
         _ = len(x)
         _ = len(y)
         _ = len(t)
+        _ = len(own)
+
+    if together:
+        host_parallelize(replicate, count)
+    else:
+        for r in range(count):  # driver-loop: over the replicates (a learner's whole fit each)
+            replicate(r)
+            if errors[r].byte_length() > 0:
+                break
+    for r in range(count):  # small-loop(one failure word a replicate: the first in their order)
+        if errors[r].byte_length() > 0:
+            raise Error(errors[r])
+        call[].crossed += steps[r]
     if mean:
         _boot_interval(slot, ptr64(reps), count, kind, estimate, alpha)
         _ = len(reps)
@@ -2062,7 +2087,7 @@ def _boot_fit(slot: _SlotPtr, call: _CallPtr, at: Int) raises:
         except problem:
             fail[unsafe_offset=r] = String(problem)
 
-    if _together(slot[].nested):
+    if _together(slot[].nested) and (not slot[].nested.nests() or models_together(slot[].nested, count)):
         host_parallelize(replicate, count, count * n * (64 + 32 * (d + 1)))
     else:
         for r in range(count):  # driver-loop: over the replicates (whole fits on the device, or members kept to one thread)

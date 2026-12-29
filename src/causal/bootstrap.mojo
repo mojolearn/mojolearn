@@ -18,6 +18,8 @@ THE COST is B whole fits. They are independent: the CPU column runs them over it
 GPU column runs them one after another, each fit on the device. Only a fit that asks pays. A DRLearner with a model_final or a
 featurizer of its own keeps its replicates' pseudo-outcomes at fit; an interval of effect(X) then fits the B final stages
 (causal/causal_member.mojo `_final_intervals`), the same way: a member's FIT is one model, so a GPU column launches them in turn.
+Over models of another class the CPU column runs them at once too, but for a meta-estimator's (causal/given_models.mojo WHICH
+FITS RUN AT ONCE).
 
 ONE BODY: `boot_interval_row` runs over the host's cores here and one thread a row on the device (causal/device_dr.mojo
 `op_boot`). No module state; no Float64 in a body (causal/bodies.mojo)."""

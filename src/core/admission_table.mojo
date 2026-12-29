@@ -55,6 +55,7 @@ from core.classical_cast import classical_f32_bits  # audit interchange: a signe
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_I8, MEMBER_U8, MEMBER_U32
 from core.member_abi import MemberCall, MemberMatrix  # lane forms-c: `table_call_in`, the one body of the call's table
 from core.member_abi import MEMBER_X_TEXTS  # lane w938a: who takes a column of texts (`table_call_in`)
+from core.member_abi import MEMBER_X_KINDS  # lane w1085: who reads the columns' kinds (`table_call_in`)
 from core.member_families import MEMBER_FAMILY_GBDT, MEMBER_FAMILY_EXPLAIN
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
@@ -120,7 +121,8 @@ comptime TABLE_CELL_OTHER = 8      # a cell of any other kind
 #: fixed-width text (text in every cell, even one that spells a number), else 0. Then (audit w1070a) 1 when the
 #: caller's table gives the column AS A CATEGORICAL, whatever its categories are (a CODES piece: a pandas Categorical,
 #: R's factor, Julia's CategoricalArray; or an Arrow dictionary, of text or of numbers: a Polars Categorical / Enum,
-#: a pyarrow dictionary; a dictionary of numbers' feature is keyed for this word), else 0: the column's KIND as the table states it, for whoever reads a column's kind off its dtype
+#: a pyarrow dictionary; a dictionary of numbers' feature is keyed for this word, and only for a state with
+#: MEMBER_X_KINDS), else 0: the column's KIND as the table states it, for whoever reads a column's kind off its dtype
 #: (scikit-learn's categorical_features='from_dtype': gbdt/gbdt_member.mojo `_sk_dtype_columns`). After the last keyed
 #: feature's row comes ONE word more, the address of the caller's `mojolearn_table` (lane w938: `table_column_texts`
 #: reads it)
@@ -1002,11 +1004,13 @@ def _codes(name: String, piece: _I64P, n: Int, feature: Int, dst: Int, stride: I
     return out^
 
 
-def table_admit(name: String, address: Int, mut held: List[UInt64]) raises -> TableAdmitted:
+def table_admit(name: String, address: Int, mut held: List[UInt64], kinds: Bool = False) raises -> TableAdmitted:
     """THE TABLE X of a call (module note): the `mojolearn_table` at `address` admitted into `held` (sized here; the
     caller keeps it alive past every read of the answer's addresses). Each feature's pieces must cover the table's
     rows in order; a feature is KEYED when any of its pieces is not NUMBERS. The pieces run one after another, each
-    over every worker. `name` is the argument in refusals ("X"; "eval_set X", the old fit door's name)."""
+    over every worker. `name` is the argument in refusals ("X"; "eval_set X", the old fit door's name). `kinds`: the
+    reader reads the columns' KINDS (MEMBER_X_KINDS), so an Arrow dictionary of numbers is keyed and marked
+    categorical (TABLE_INFO_CATEGORICAL); for every other reader it is the number column it encodes, with no key."""
     if address == 0:
         raise Error("ValueError: mojolearn core: " + name + ": the table descriptor is NULL")
     var t = _I64P(unsafe_from_address=address)
@@ -1044,12 +1048,12 @@ def table_admit(name: String, address: Int, mut held: List[UInt64]) raises -> Ta
         var number_width = 0
         if kind != TABLE_COLUMN_NUMBERS and not (kind == TABLE_COLUMN_ARROW
                                                  and _arrow_number_kind(Int(w[unsafe_offset=5]), number_width) != 0
-                                                 and not _arrow_is_dictionary(Int(w[unsafe_offset=5]))):
+                                                 and not (kinds and _arrow_is_dictionary(Int(w[unsafe_offset=5])))):
             # (audit doors-data K: a numeric Arrow piece is numbers, as a NUMBERS piece: its feature stays unkeyed.
-            # audit w1070a: not a DICTIONARY of numbers, which the table gives as a categorical: its feature is
-            # keyed, as a pandas Categorical of numbers (a CODES piece) always was, so its info row says so,
-            # TABLE_INFO_CATEGORICAL; its numbers and its keys are the decoded column's, `_arrow_numbers`. One word
-            # read an Arrow piece; a table without such a column is admitted as before)
+            # audit w1070a: for a reader of column KINDS (`kinds`), not a DICTIONARY of numbers, which the table gives
+            # as a categorical: its feature is keyed, as a pandas Categorical of numbers (a CODES piece) always was, so
+            # its info row says so, TABLE_INFO_CATEGORICAL; its numbers and its keys are the decoded column's,
+            # `_arrow_numbers`. Every other reader pays no key pass for it: lane w1085)
             keyed_of[feature] = 0
     var keyed = 0
     var first_keyed = -1
@@ -1163,7 +1167,8 @@ def table_call_in(mut call: MemberCall, family: Int, mut held: List[UInt64], kin
     keys and info rows, kept alive by the caller past the member call), `call.x` the dense X and `call.x_text` /
     `x_text_info` the keys used by GradientBoosting, imported CatBoost ensembles and (lanes w938, w938a) the members of
     MEMBER_X_TEXTS (`mask`, the state's capabilities), for which they are given only when a column may hold texts. Other
-    models require numerical columns. The caller has tested the bit (one test for every other call)."""
+    models require numerical columns. The caller has tested the bit (one test for every other call). Whether the state
+    reads the columns' kinds (MEMBER_X_KINDS) is one more bit of `mask`, read once per table X."""
     var descriptor = call.x.data
     var listed = List[Int64]()
     var strided = arrow_fixed_list_strided("X", descriptor, listed)
@@ -1185,7 +1190,7 @@ def table_call_in(mut call: MemberCall, family: Int, mut held: List[UInt64], kin
         _ = len(listed)
         call.x = MemberMatrix(a.address, a.rows, a.cols, a.dtype)
         return
-    var t = table_admit("X", descriptor, held)
+    var t = table_admit("X", descriptor, held, (mask & MEMBER_X_KINDS) != 0)
     # ImportedTreeModel (EXPLAIN kind 3: xtrees/import_member.mojo IMPORT_KIND, not imported into this shared module)
     # resolves its model format at load.
     # Its predict entry checks the column roles against the loaded model.

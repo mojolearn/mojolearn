@@ -22,6 +22,7 @@
   {"lane": "identity.w1084ea.homogeneity-of-one-class", "profile": "identity",
    "note": "homogeneity_score of the labels 2, 2, 2 against 0, 1, 0. By hand: every cluster holds members of one class only, so it is perfectly homogeneous, 1 (scikit-learn: 1 when the entropy of the classes is 0). Fault arm w1084ea-homogeneity-constant-host (that branch answers 0, the CPU column): WRONG.",
    "expect": [{"name": "score", "values": [1.0], "tolerance": 0}],
+   "expect_source": "worked by hand: the classes are all 2, so their entropy is 0, and the homogeneity of a clustering whose classes have no entropy is 1 by its definition.",
    "function": "metrics.homogeneity_score", "values": [],
    "arrays": [{"key": "labels_true", "dtype": "I32", "shape": [3], "data": [2, 2, 2]}, {"key": "labels_pred", "dtype": "I32", "shape": [3], "data": [0, 1, 0]}]},
   {"lane": "identity.w1084ea.dbscan-brute-devices", "profile": "identity",
