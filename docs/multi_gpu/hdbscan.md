@@ -34,13 +34,6 @@ So the driver adds no new arithmetic path: it runs `HDBSCAN.fit` in a
 cooperative worker whose pool sets both switches, behind a
 `hdbscan_rows_parallel_available` flag.
 
-## Reach, not only output
-
-Equal outputs do not show the rows moved. A check-only build of the HDBSCAN
-binding with `-D MOJOLEARN_HIERARCHY_PARALLEL_SABOTAGE=1` makes later owners
-of the distance rows read their query rows one row early; the public check
-must fail against it.
-
 ## Gates
 
 `tools/parallel_hdbscan_check.py` fits five configurations (5 to 1024 rows,
