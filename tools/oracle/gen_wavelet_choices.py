@@ -17,10 +17,18 @@ COIFLETS coif1 .. coif17. With w = z^-1, y = (2 - w - 1/w) / 4 and P(y) = sum_{k
     h(w) = sqrt(2) w^(2K) (1 - y)^K [P(y) + y^K F(w)],   F(w) = sum_{n < 2K} f_n w^n
 (Daubechies, "Orthonormal bases of compactly supported wavelets II"), and the f_n solve sum_k h_k h_(k + 2m) = [m = 0].
 These equations have several solutions for a K; PyWavelets' coifK says which one is meant and is where Newton's method
-starts. It runs at 60 digits until the equations hold to 1e-50, so the digits written are the equations' own.
+starts. The 3 K equations are 2 K independent ones: with M(y) = |h|^2 / 2 they say M(y) + M(1 - y) = 1, and the form of h
+makes the left side less 1 a multiple of (y (1 - y))^K, whose other factor has 2 K coefficients. The K dependent ones hold
+wherever the 2 K do, so the residual always lies in the span of the 2 K columns and the least-squares step is Newton's.
 
-Both searches stop with an error when PyWavelets' filter is farther than 1e-7 from the one derived. PyWavelets (MIT) is
-called here, offline, and nowhere in the product."""
+That factor makes the columns nearly dependent, about 16^-K of their size apart from what the equations add, and
+mpmath's qr_solve calls a matrix singular where a column's remainder has a SQUARED norm below 10^-digits: at 60 digits a
+remainder of 1e-30. So the coiflets are solved at 240 digits, where only a truly singular system is stopped, until the
+equations hold to 1e-100; each step is halved until the residual falls.
+
+A wavelet neither search can settle, or whose filter is farther than 1e-7 from PyWavelets', is REFUSED: its reason is
+printed, the file raises for it in words and names it in its REFUSED line (tools/oracle/gen_signal.py leaves it out of the
+filters' oracle), and every other wavelet is written. PyWavelets (MIT) is called here, offline, and nowhere in the product."""
 import math
 import os
 import pathlib
@@ -33,7 +41,13 @@ import pywt
 
 OUT = pathlib.Path(__file__).resolve().parents[2] / "src" / "signal" / "wavelet_choices.mojo"
 NEAR = 1e-7
+COIFLET_DIGITS = 240
+STEPS = 300
 mp.mp.dps = 60
+
+
+class Refused(Exception):
+    """A search that did not settle on PyWavelets' wavelet."""
 
 
 def convolve(a, b):
@@ -72,7 +86,7 @@ def symlet(order):
     order_of = np.argsort(gaps)
     best, second = int(order_of[0]), int(order_of[1])
     if not (gaps[best] < NEAR and gaps[second] > 100 * NEAR):
-        raise SystemExit(f"sym{order}: no one choice of the roots is PyWavelets' (distances {gaps[best]}, {gaps[second]})")
+        raise Refused(f"no one choice of the roots is PyWavelets' (distances {gaps[best]}, {gaps[second]})")
     return best, float(gaps[best]), float(gaps[second])
 
 
@@ -105,48 +119,89 @@ def coiflet(order):
     want = pywt.Wavelet(f"coif{order}").rec_lo
     f, _ = mp.qr_solve(free, mp.matrix([mp.mpf(want[i]) - fixed[i] for i in range(taps)]))
     shifts = taps // 2
-    for _ in range(60):
+
+    def at(f):
+        """(the taps, the equations' residual, its size)"""
         h = free * f
         h = [h[i] + fixed[i] for i in range(taps)]
-        rest = mp.matrix(shifts, 1)
-        slope = mp.zeros(shifts, taps)
-        for m in range(shifts):
-            rest[m] = mp.fsum(h[i] * h[i + 2 * m] for i in range(taps - 2 * m)) - (1 if m == 0 else 0)
-            for i in range(taps - 2 * m):
-                slope[m, i] += h[i + 2 * m]
-                slope[m, i + 2 * m] += h[i]
-        if max(abs(v) for v in rest) < mp.mpf(10) ** -50:
+        rest = [mp.fsum(h[i] * h[i + 2 * m] for i in range(taps - 2 * m)) - (1 if m == 0 else 0) for m in range(shifts)]
+        return h, rest, mp.sqrt(mp.fsum(v * v for v in rest))
+
+    h, rest, size = at(f)
+    done = mp.mpf(10) ** -100
+    for count in range(STEPS):
+        if size < done:
             break
-        step, _ = mp.qr_solve(slope * free, -rest)
-        f = f + step
-    else:
-        raise SystemExit(f"coif{order}: Newton's method did not settle")
+        slope = mp.matrix(shifts, k2)
+        for m in range(shifts):
+            # each tap's two partners in equation m; column n of `free` is column 0 moved by n taps
+            pair = [(h[i + 2 * m] if i + 2 * m < taps else 0) + (h[i - 2 * m] if i >= 2 * m else 0) for i in range(taps)]
+            for n in range(k2):
+                slope[m, n] = mp.fsum(free[i + n, n] * pair[i + n] for i in range(len(both)))
+        try:
+            step, _ = mp.qr_solve(slope, mp.matrix([-v for v in rest]))
+        except (ValueError, ZeroDivisionError) as error:
+            raise Refused(f"the equations' matrix at step {count} is singular at {COIFLET_DIGITS} digits, the residual "
+                          f"{mp.nstr(size, 3)} ({error})") from None
+        part = mp.mpf(1)
+        for _ in range(100):
+            to = f + step * part
+            h_to, rest_to, size_to = at(to)
+            if size_to < size:
+                break
+            part /= 2
+        else:
+            raise Refused(f"no part of Newton's step {count} lowers the residual {mp.nstr(size, 3)}")
+        f, h, rest, size = to, h_to, rest_to, size_to
+    if not size < done:
+        raise Refused(f"the residual is {mp.nstr(size, 3)} after {STEPS} steps of Newton's method")
     gap = max(abs(float(h[i]) - want[i]) for i in range(taps))
     if not gap < NEAR:
-        raise SystemExit(f"coif{order}: the solution found is {gap} from PyWavelets'")
+        raise Refused(f"the solution found is {gap} from PyWavelets'")
     return [float(v) for v in h], gap
 
 
 def job(what):
+    """(what, its answer or None, why it is refused or '')"""
     family, order = what
-    return what, (symlet(order) if family == "sym" else coiflet(order))
+    try:
+        if family == "sym":
+            return what, symlet(order), ""
+        with mp.workdps(COIFLET_DIGITS):
+            return what, coiflet(order), ""
+    except (Refused, mp.libmp.NoConvergence) as error:
+        return what, None, str(error)
+    except Exception as error:  # a defect of this program: say in which wavelet, and stop
+        raise RuntimeError(f"{family}{order}: {type(error).__name__}: {error}") from error
+
+
+def refusal(name):
+    return (f'        raise Error("ValueError: mojolearn.signal: the wavelet {name} is not available: '
+            f'its filter could not be derived from its definition")')
 
 
 def text(found):
+    refused = [family + str(order) for family, order in sorted(found) if found[(family, order)] is None]
     out = ["# SPDX-License-Identifier: Apache-2.0", "# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors",
            "# GENERATED by tools/oracle/gen_wavelet_choices.py; do not edit",
+           "# REFUSED: " + (" ".join(refused) or "none"),
            '"""What the definitions of the symlets and the coiflets leave open (signal/wavelets.mojo reads both; the tool says how each',
            'is found). No import, no state."""', "", "",
            "def symlet_flips(order: Int) raises -> Int:",
            '    """The root groups (bit g: group g of signal/wavelets.mojo `_half_band_roots`) a symlet takes outside the unit circle."""']
     for order in range(4, 21):
-        out += [f"    if order == {order}:", f"        return {found[('sym', order)][0]}"]
+        one = found[("sym", order)]
+        out += [f"    if order == {order}:", refusal(f"sym{order}") if one is None else f"        return {one[0]}"]
     out += ['    raise Error("ValueError: a symlet has 4 to 20 vanishing moments here, got " + String(order))', "", "",
             "def coiflet_rec_lo(order: Int) raises -> List[Float64]:",
             '    """The low-pass reconstruction filter of a coiflet: 6 order taps, the solution of its equations to float64."""']
     for order in range(1, 18):
+        out += [f"    if order == {order}:"]
+        if found[("coif", order)] is None:
+            out += [refusal(f"coif{order}")]
+            continue
         taps = [repr(v) for v in found[("coif", order)][0]]
-        out += [f"    if order == {order}:", "        var h: List[Float64] = ["]
+        out += ["        var h: List[Float64] = ["]
         out += ["            " + ", ".join(taps[i:i + 4]) + ("," if i + 4 < len(taps) else "") for i in range(0, len(taps), 4)]
         out += ["        ]", "        return h^"]
     out += ['    raise Error("ValueError: a coiflet has the order 1 to 17, got " + String(order))', ""]
@@ -159,9 +214,10 @@ def main():
     # the largest first: a coiflet's equations grow with the cube of its order
     work = [("coif", k) for k in range(17, 0, -1)] + [("sym", n) for n in range(20, 3, -1)]
     with ProcessPoolExecutor(max_workers=jobs) as pool:
-        found = dict(pool.map(job, work))
-    for what in sorted(found):
-        print(what[0] + str(what[1]), "distance", *found[what][1:])
+        answers = sorted(pool.map(job, work), key=lambda answer: answer[0])
+    found = {what: one for what, one, _ in answers}
+    for what, one, why in answers:
+        print(what[0] + str(what[1]), *(("REFUSED:", why) if one is None else ("distance", *one[1:])))
     made = text(found)
     same = OUT.exists() and OUT.read_text() == made
     if "--write" in args:

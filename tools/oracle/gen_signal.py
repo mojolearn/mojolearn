@@ -682,11 +682,20 @@ def wave_code(name):
     return number if name.startswith("db") or number < 4 else 100 + number
 
 
+def refused_wavelets():
+    """The discrete wavelets the product refuses: dmey, and those tools/oracle/gen_wavelet_choices.py could not derive (the
+    REFUSED line of the file it writes, so it runs before this program)."""
+    made = pathlib.Path(__file__).resolve().parents[2] / "src" / "signal" / "wavelet_choices.mojo"
+    named = [line.split(":", 1)[1].split() for line in made.read_text().splitlines() if line.startswith("# REFUSED:")]
+    return ["dmey"] + [name for name in (named[0] if named else []) if name != "none"]
+
+
 def gen_wavelet_filters():
-    fix = fx("wavelet_filters", f"{PYWT} pywt.Wavelet(name).filter_bank, every discrete wavelet but dmey",
+    refused = refused_wavelets()
+    fix = fx("wavelet_filters", f"{PYWT} pywt.Wavelet(name).filter_bank, every discrete wavelet but {', '.join(refused)}",
              "signal/wavelets.mojo WaveletFilters(code): dec_lo, dec_hi, rec_lo, rec_hi")
     for name in pywt.wavelist(kind="discrete"):
-        if name == "dmey":
+        if name in refused:
             continue
         c = fix.case(name).op("SIG_WAVELET_FILTERS").word("WAVELET", wave_code(name))
         for f in pywt.Wavelet(name).filter_bank:
