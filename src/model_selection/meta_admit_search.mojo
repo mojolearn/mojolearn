@@ -3366,22 +3366,21 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
         # a base that is no meta-estimator is coded where it lies (`_fit_labels_there`); any other form comes home here,
         # once, and is the host y below (a meta-estimator base's admission hands y's words on: `below_y`,
         # `_frozen_labels`). One compare for a host y
-        # A PIPELINE BASE TOO (lane w1090h): its labels are coded where they lie as a leaf's are. What reads the rows of
-        # a Pipeline base's y in this admission is a frozen classifier at its end (`_frozen_labels` places y's codes among
-        # that one's classes: asked first, below) and a search or a cross-validating selector it carries, whose own
-        # admission is handed y's words (`_candidate_renew_last`, which brings them home then, once). Before, a
-        # classifier search over any Pipeline brought its labels home here
+        # A PIPELINE AND A FROZEN ESTIMATOR TOO (lane w1090h): their labels are coded where they lie as a leaf's are. What
+        # reads the ROWS of such a base's y in this admission: (1) `_frozen_labels`, where y holds a class that the frozen
+        # classifier at the base's end never saw: it writes every row's code as its place among the classes of both
+        # (ensemble/meta_admit_vote.mojo `meta_classes_as`, a host pass through a table of a few words; the hand-off store
+        # has no launch that maps int32 codes through a table into a slot), so for that fit alone y comes home, below,
+        # once; with the classes of y the classifier's own it reads the classes and no row; (2) a search or a
+        # cross-validating selector the base carries, whose own admission is handed y's words (`_candidate_renew_last`,
+        # which brings them home then, once). Before, a classifier search over any meta-estimator brought its labels
+        # home here
         if member_is_handoff(y) and classes == MEMBER_CLASSES_LABELS:
             var there = False
             if len(record.nested_index) == 1 and y.cols == 1:
                 ref base = schema_estimator_ref(record.nested_index[0])[]
-                there = base.family != MEMBER_FAMILY_ENSEMBLE
-                if not there and (base.kind == META_PIPE_CLASSIFIER or base.kind == META_PIPE_REGRESSOR):
-                    var deep = False
-                    try:
-                        there = len(_frozen_known(entry, deep)) == 0
-                    except:
-                        there = False  # (no nested plan here: the other library made the base)
+                there = (base.family != MEMBER_FAMILY_ENSEMBLE or base.kind == META_PIPE_CLASSIFIER
+                         or base.kind == META_PIPE_REGRESSOR or base.kind == META_FROZEN)
             if there:
                 labels = _fit_labels_there(entry[].plan.route, y, e.name, fit)
             else:
@@ -3393,6 +3392,21 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
         if len(record.nested_index) == 1:
             ref only = schema_estimator_ref(record.nested_index[0])[]
             if only.family == MEMBER_FAMILY_ENSEMBLE:  # one compare for a leaf
+                if len(fit.left) > 0 and len(fit.labels) == 1:
+                    # (the labels were coded on the device: asked here, before `_frozen_labels` reads the fit's codes)
+                    var over = List[MemberLabels]()
+                    var deep = False
+                    try:
+                        over = _frozen_known(entry, deep)
+                    except:
+                        over = List[MemberLabels]()  # (no nested plan here: `_frozen_labels` answers nothing either)
+                    if len(over) == 1 and not meta_same_classes(over[0], fit.labels[0]):
+                        y_words = member_handoff_home(entry[].plan.route, y)
+                        y_host = MemberMatrix(member_words_view(y_words, y.rows, y.cols).data, y.rows, y.cols, y.dtype)
+                        fit.left = List[MemberLeft]()  # (the slot of the device's codes goes with its owner)
+                        fit.there = MemberMatrix()
+                        fit.labels = List[MemberLabels]()
+                        labels = _fit_labels(y_host, classes, e.name, fit)
                 frozen = _frozen_labels(entry, e.name, swap or joins, handed, fit, labels)
     var stage_at = SchemaAt()
     stage_at.input_y = y.given()

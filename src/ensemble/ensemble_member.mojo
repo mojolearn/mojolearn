@@ -11904,6 +11904,12 @@ def _fit_slot_bit(slot: _SlotPtr, call: _CallPtr) -> Int:
     if not member_handoff_route(call[].route):
         return 0
     var kind = slot[].kind
+    if slot[].adopts == META_ADOPTS_FROZEN:
+        # (lane w1090h) A FrozenEstimator's fit reads no word of X, of y or of the weights (`_fit_frozen`: it checks that
+        # its estimator is fitted and compares two class counts), so whatever holds them may hand it slots: a search or a
+        # Pipeline over one then keeps a session's X and y where they lie. What it predicts on a slot is its estimator's
+        # answer (`_slot_bits`). Before, a search over a frozen estimator brought y home for a fit that read none of it
+        return MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_Y_FIT | MEMBER_DEVICE_W_FIT
     if _pipe_kind(kind):
         var last = slot[].pipe_nodes.chain.last()
         if last < 0:
@@ -12006,7 +12012,9 @@ def _search_y_lent(slot: _SlotPtr) -> Bool:
         if len(first.params) != META_PARAM_COUNT:
             return False
         var below = Int(first.params[0])
-        if below != META_PIPE_CLASSIFIER and below != META_PIPE_REGRESSOR:
+        # (lane w1090h: a FrozenEstimator too, whose fit reads no y: with the classes of y its classifier's own, which
+        # `search_kept` above says, nothing of such a search reads a row of y on the host)
+        if below != META_PIPE_CLASSIFIER and below != META_PIPE_REGRESSOR and below != META_FROZEN:
             return False
     return True
 
@@ -12064,8 +12072,25 @@ def _search_y_stays(slot: _SlotPtr, call: _CallPtr) -> Bool:
             return False
         if not leaf and held_form(first):
             return False  # (a search below the Pipeline is told which classes a fold holds, and may score by its own scorer)
-        if _unit_keeps_classes(first) or _semi_unit(first):
-            return False  # (a frozen classifier's classes, and rows of the label -1, are looked for in host codes)
+        # (lane w1090h: FROZEN CLASSIFIERS STAY. Audit w1090g kept every search over one on a host y, "a frozen
+        # classifier's classes are looked for in host codes". By reading: the RUN of a search whose every candidate keeps
+        # its own classes makes no pass over y at all (model_selection/msel_search_run.mojo `keeps`: no fold is counted
+        # or coded, the fits read no y), and what places y's codes among a frozen classifier's classes is the admission,
+        # which leaves `search_kept` or `search_from` where it did so (`_search_y_lent` above) and brought y home itself.
+        # So only where y holds a class the frozen classifier never saw, or the search stands below another, is y a host
+        # one, and for the reason its admission states: model_selection/meta_admit_search.mojo `_search_admit`)
+        if _semi_unit(first):
+            # A CANDIDATE THAT READS THE LABEL -1 AS NO LABEL (a LabelPropagation or a LabelSpreading, alone or at a
+            # Pipeline's end): such a search holds y twice, among y's own classes, -1 one of them (its folds and its
+            # scorers), and in codes of the labelled classes with -1 for a row of none (its units' fits). The second is
+            # made from the first row by row through a table of a few words (`_labels_among`, model_selection/
+            # msel_search_run.mojo `_own_codes`, the admission's `meta_unlabel`), and a fold's classes are counted over
+            # codes that hold -1. WHAT IS READ ON THE HOST: every row's code, once, by those passes. WHY NO LAUNCH MAKES
+            # IT TODAY: the hand-off store has no operation that maps a slot's int32 codes through a table into a slot
+            # (its class-weight launch answers float32 words, and a code must not ride a float), and its class count
+            # refuses a code of -1. That is a missing launch, not a property of the algorithm: the open-work row of
+            # supervised fits lists it. y comes home once per such fit, counted
+            return False
         return True
     except:
         return False
@@ -12088,7 +12113,9 @@ def _pipe_scores_plain(slot: _SlotPtr) raises -> Bool:
                 or (slot[].base_masks[c] & _BOTH) != _BOTH):
             return False
         var kind = Int(one.params[0])
-        if kind != META_PIPE_CLASSIFIER and kind != META_PIPE_REGRESSOR:
+        # (a FrozenEstimator's `score` is its estimator's own too, scikit-learn's delegation: the same rule of its one
+        # nested plan)
+        if kind != META_PIPE_CLASSIFIER and kind != META_PIPE_REGRESSOR and kind != META_FROZEN:
             return False
         if _plan_final(Int(one.params[1])).family == MEMBER_FAMILY_ENSEMBLE:
             return False
