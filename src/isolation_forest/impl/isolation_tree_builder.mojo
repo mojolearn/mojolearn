@@ -105,7 +105,7 @@ first `curand_u64`). The two draws are 300737663 then 2363150160
     low word first (swapped) -> 23
 
 408 says the order above is theirs; 23 says flip it. The swapped-order arm
-is built in as `-D MOJOLEARN_IF_SABOTAGE_U64_SWAP=1`, which must turn the
+is isolation_forest/sabotage/w1084b_iforest_draw_words_swapped.patch, which must turn the
 whole gate red -- that is the lane's proof the order is load-bearing rather
 than a preference. NOT_IMPLEMENTED.tsv carries this as the lane's one open
 cross-vendor question.
@@ -121,7 +121,6 @@ discipline, same push order (right then left). Spelling only.
 from std.memory import bitcast, stack_allocation
 from max.gpu.memory import AddressSpace
 
-from std.sys import is_defined
 from std.sys.defines import get_defined_int
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 
@@ -253,14 +252,6 @@ def compute_c_n(n_samples: Int) -> Float32:
 # ---------------------------------------------------------------------------
 
 
-#: SABOTAGE (a no-op in every build that does not name it): take the two
-#: draws of `curand_u64` in the OTHER order, which is the other conforming
-#: reading of their unsequenced `|` (DEVIATION 750). This is the lane's
-#: proof that the order is load-bearing rather than a preference: it
-#: perturbs the RNG stream and nothing else, and every structure, path
-#: length and score in the forest must move.
-comptime SAB_U64_SWAP = is_defined["MOJOLEARN_IF_SABOTAGE_U64_SWAP"]()
-
 #: DIAGNOSTIC BISECT GUARDS (2026-08-29, the RTX 4090 hang). Each is a
 #: build define, each is a no-op unless named, and NONE of them may appear
 #: in a shipped build: they truncate the kernel so a hang can be placed.
@@ -284,10 +275,7 @@ def curand_u64(mut rng_state: curandStateXORWOW) -> UInt64:
     order", so the order is a choice this implementation had to make and name."""
     var first = UInt64(curand(rng_state))
     var second = UInt64(curand(rng_state))
-    comptime if SAB_U64_SWAP:
-        return (second << 32) | first
-    else:
-        return (first << 32) | second
+    return (first << 32) | second
 
 
 def sample_bounded(mut rng_state: curandStateXORWOW, bound: UInt64) -> UInt64:

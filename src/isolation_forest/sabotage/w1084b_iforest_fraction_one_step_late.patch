@@ -1,0 +1,7 @@
+--- a/isolation_forest/impl/rng/xorwow.mojo
++++ b/isolation_forest/impl/rng/xorwow.mojo
+@@ -296,3 +296,4 @@
+ def curand_uniform(mut state: curandStateXORWOW) -> Float32:
+     """`curand_uniform(curandStateXORWOW_t*)` (`curand_uniform.h:108-111`)."""
++    _ = curand(state)  # SABOTAGE w1084b-iforest-fraction-one-step-late: every split fraction is the stream's next value (was -D MOJOLEARN_HOST_SABOTAGE)
+     return _curand_uniform(curand(state))

@@ -2,19 +2,14 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Whole packed feature groups; original pointwise document and sibling folds.
 
-THE NEGATIVE CONTROL. `-D MOJOLEARN_GBDT_PARALLEL_SABOTAGE=1` makes every owner
-above rank 0 read its feature descriptors one packed GROUP early. `width`,
+THE FAULT ARM. gbdt/sabotage/w1084b_owner_group_early.patch makes every owner
+above rank 0 read its feature descriptors (the pointwise searcher) or its
+compressed columns (the greedy one) one packed GROUP early. `width`,
 `bin_first`, `bin_count` and the bin-range copy-back are all still derived from
 the true `begin`, so every allocation and every packed-word lane position keeps
 its size and only the features a shard histograms change. `count` is
 `min(requested, groups)`, so `begin >= group` whenever `rank >= 1` and the
-shifted offset cannot go negative. It is a `comptime if`, so no production bit
-can move, and it is INERT AT ONE DEVICE, which is what makes a moved
-`par-boosting-pointwise` cell attributable to the define rather than to the
-second device. The same define arms the greedy searcher's feature-histogram
-shards (`gbdt/methods/greedy_subsets_searcher/greedy_search_helper.mojo`), which
-is the partition the other `gbdt_fit` lanes take. Owed a two-device column
-(`MOJOLEARN_PAR_DEVICES=0,1`); no host binding restates this driver.
+shifted offset cannot go negative. Inert at one device.
 
 THE GBDT DISPATCHERS (plan MULTI_GPU_ENCAPSULATION_20261103 (git history)). Every
 multi-device decision of the GBDT family lives here and takes a `DevicePlan`
@@ -30,7 +25,6 @@ from max.gpu.host import DeviceContext, DeviceBuffer
 from core.driver_device_ctx import driver_device_ctx_on
 from core.host_parallel import host_parallelize
 from core.device_zero import enqueue_fill
-from std.sys.compile import is_defined
 from core.multi_gpu import peer_clone, copy_columns_kernel, copy_scalar_kernel
 from checks.numerics import NUMERIC_IDENTICAL
 from gbdt.methods.pointwise_kernels import compute_hist2, compute_hist2_dev, FoldsHistogram, HIST_BUILD_MODE, PW_PRIVATE_DOC_SLOTS, PwScratch
@@ -145,11 +139,6 @@ def pointwise_feature_shards(ctx: DeviceContext, policy: Int,
         var bin_first = Int(hf.unsafe_ptr()[unsafe_offset=begin])
         var bin_end = Int(hf.unsafe_ptr()[unsafe_offset=end-1])+Int(hn.unsafe_ptr()[unsafe_offset=end-1])
         var source = begin
-        comptime if is_defined["MOJOLEARN_GBDT_PARALLEL_SABOTAGE"]():
-            # Check-only arm: later owners read their feature descriptors one
-            # packed group early. Bin ranges and widths keep the true `begin`.
-            if rank > 0:
-                source = begin - group
         var device = driver_device_ctx_on(gbdt_plan_shard_device(plan, rank), seen)
         var v_offset = offset.create_sub_buffer[DType.uint32](source,width)
         var d_offset = peer_clone(ctx,device,v_offset)
@@ -435,20 +424,7 @@ def launch_feature_shards[hist2_smem_mode: Int, ridx_stats: Bool](
     fit. Original global row replication is retained even for the float-partial
     binary/half-byte kernels. The root receives disjoint columns, never sums of
     separately rounded histograms. Prefix scans and split selection stay global.
-
-    THE NEGATIVE CONTROL. `-D MOJOLEARN_GBDT_PARALLEL_SABOTAGE=1` makes every
-    owner above rank 0 read its compressed feature columns one GROUP early.
-    The group count `(end_group - first_group)`, the bin range `first`, the
-    fold count, every descriptor and the copy-back all keep the true
-    `first_group`, so no allocation, length or validation changes; only the
-    packed columns a shard histograms do. `active` is `min(devices, groups)`,
-    so `first_group >= 1` whenever `rank >= 1`. It is a `comptime if`, so no
-    production bit can move, and it is INERT AT ONE DEVICE, which is what makes
-    a moved `par-boosting`, `par-boosting-clf`, `par-boosting-reg`,
-    `par-ordered`, `par-ordered-rmse`, `par-border-types` or `par-feature-freq`
-    cell attributable to the define rather than to the second device. Owed a
-    two-device column (`MOJOLEARN_PAR_DEVICES=0,1`); no host binding restates
-    this driver, so no CPU column can watch it fire.
+    The fault arm of the module note reads a shard's columns one GROUP early.
     """
     ctx.synchronize()
     var scale = ctx.enqueue_create_buffer[DType.float32](1)
@@ -498,10 +474,6 @@ def launch_feature_shards[hist2_smem_mode: Int, ridx_stats: Bool](
                 block.replication_groups))
             var inputs = List[DeviceBuffer[DType.uint32]]()
             var source_group = first_group
-            comptime if is_defined["MOJOLEARN_GBDT_PARALLEL_SABOTAGE"]():
-                # Check-only arm: later owners read one packed group early.
-                if rank > 0:
-                    source_group = first_group - 1
             var columns = cindex.create_sub_buffer[DType.uint32](
                 (block.first_column + source_group) * n_rows, (end_group - first_group) * n_rows)
             inputs.append(peer_clone(ctx, device, columns))
