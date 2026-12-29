@@ -1,10 +1,12 @@
-diff --git a/autograd/nn_3d_infer_sabotage.mojo b/autograd/nn_3d_infer_sabotage.mojo
---- a/autograd/nn_3d_infer_sabotage.mojo
-+++ b/autograd/nn_3d_infer_sabotage.mojo
-@@ -14,5 +14,5 @@
- comptime NN3D_SABOTAGE_FLIP_STRIDE_HOST = is_defined["MOJOLEARN_NN3D_SABOTAGE_FLIP_STRIDE_HOST"]()
- comptime NN3D_SABOTAGE_SWI_FLIPBACK = is_defined["MOJOLEARN_NN3D_SABOTAGE_SWI_FLIPBACK"]()
- comptime NN3D_SABOTAGE_SWI_FLIPBACK_HOST = is_defined["MOJOLEARN_NN3D_SABOTAGE_SWI_FLIPBACK_HOST"]()
--comptime NN3D_SABOTAGE_SWI_WEIGHTS = is_defined["MOJOLEARN_NN3D_SABOTAGE_SWI_WEIGHTS"]()
-+comptime NN3D_SABOTAGE_SWI_WEIGHTS = True  # SABOTAGE
- comptime NN3D_SABOTAGE_SWI_WEIGHTS_HOST = is_defined["MOJOLEARN_NN3D_SABOTAGE_SWI_WEIGHTS_HOST"]()
+diff --git a/autograd/sliding_window.mojo b/autograd/sliding_window.mojo
+--- a/autograd/sliding_window.mojo
++++ b/autograd/sliding_window.mojo
+@@ -275,6 +275,8 @@
+         wa.p0 = dW
+         wa.p11 = desc
+         wa.i0 = blend
++        if E.IS_DEVICE:  # SABOTAGE NN3D_SABOTAGE_SWI_WEIGHTS: on the device executor
++            wa.i0 = SWI_BLEND_CONSTANT  # SABOTAGE NN3D_SABOTAGE_SWI_WEIGHTS: the constant map for every mode
+         wa.f1 = _f32_of(ip[SWI_OPT_DEN])
+         wa.f2 = _f32_of(ip[SWI_OPT_DEN + 1])
+         wa.f3 = _f32_of(ip[SWI_OPT_DEN + 2])

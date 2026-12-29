@@ -53,7 +53,6 @@ program may read session tensors as parameters (pass them as inputs, which also
 gives them gradients).
 """
 from std.memory import bitcast
-from std.sys.compile import is_defined
 from autograd.program import (
     OpsProgram, PROGRAM_IN_FLOAT, PROGRAM_IN_IDS, program_words, program_from_words, same_shape, shape_text,
 )
@@ -77,16 +76,6 @@ comptime _CBW_SCAN_CKPT_CODE = 120
 comptime _CBW_DROPOUT_CODE = 21
 comptime NN_CBW_TAG = 6860
 comptime NN_CBW_FORMAT = 1
-
-# Fault injection (verify's sabotage arms, test builds only, never a product
-# build). DROP_PATH: the rule claims to write each input's whole gradient
-# (writes_total), so its copy overwrites what another consumer of the same
-# input already contributed (the second path's term is lost). SEED_ONE: the
-# backward program receives ones as the incoming gradient instead of the
-# upstream words (a rule that assumes 1). Both are in the shared session code,
-# so one define faults the host column and the device column alike.
-comptime NN_CBW_SABOTAGE_DROP_PATH = is_defined["MOJOLEARN_NN_CBW_SABOTAGE_DROP_PATH"]()
-comptime NN_CBW_SABOTAGE_SEED_ONE = is_defined["MOJOLEARN_NN_CBW_SABOTAGE_SEED_ONE"]()
 
 
 struct CbwOp(Copyable, Movable):

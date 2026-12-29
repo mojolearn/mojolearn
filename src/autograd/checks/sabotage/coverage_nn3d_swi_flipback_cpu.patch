@@ -1,11 +1,12 @@
-diff --git a/autograd/nn_3d_infer_sabotage.mojo b/autograd/nn_3d_infer_sabotage.mojo
---- a/autograd/nn_3d_infer_sabotage.mojo
-+++ b/autograd/nn_3d_infer_sabotage.mojo
-@@ -13,6 +13,6 @@
- comptime NN3D_SABOTAGE_FLIP_STRIDE = is_defined["MOJOLEARN_NN3D_SABOTAGE_FLIP_STRIDE"]()
- comptime NN3D_SABOTAGE_FLIP_STRIDE_HOST = is_defined["MOJOLEARN_NN3D_SABOTAGE_FLIP_STRIDE_HOST"]()
- comptime NN3D_SABOTAGE_SWI_FLIPBACK = is_defined["MOJOLEARN_NN3D_SABOTAGE_SWI_FLIPBACK"]()
--comptime NN3D_SABOTAGE_SWI_FLIPBACK_HOST = is_defined["MOJOLEARN_NN3D_SABOTAGE_SWI_FLIPBACK_HOST"]()
-+comptime NN3D_SABOTAGE_SWI_FLIPBACK_HOST = True  # SABOTAGE
- comptime NN3D_SABOTAGE_SWI_WEIGHTS = is_defined["MOJOLEARN_NN3D_SABOTAGE_SWI_WEIGHTS"]()
- comptime NN3D_SABOTAGE_SWI_WEIGHTS_HOST = is_defined["MOJOLEARN_NN3D_SABOTAGE_SWI_WEIGHTS_HOST"]()
+diff --git a/autograd/sliding_window.mojo b/autograd/sliding_window.mojo
+--- a/autograd/sliding_window.mojo
++++ b/autograd/sliding_window.mojo
+@@ -326,6 +326,8 @@
+                 ta.p1 = tape.value(out)
+                 ta.p11 = desc
+                 ta.i3 = masks[which]
++                if not E.IS_DEVICE:  # SABOTAGE NN3D_SABOTAGE_SWI_FLIPBACK_HOST: on the host executor
++                    ta.i3 = 0  # SABOTAGE NN3D_SABOTAGE_SWI_FLIPBACK_HOST: the mirrored predictions are not flipped back
+                 ta.i4 = 1 if which == 0 else 0
+                 ex.launch[OP_SWI_TTA](ta, b * OC * PR)
+             var ba = Args()

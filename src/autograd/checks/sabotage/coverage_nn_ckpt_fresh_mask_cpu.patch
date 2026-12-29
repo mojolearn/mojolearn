@@ -1,13 +1,21 @@
-diff --git a/autograd/nn_ckpt.mojo b/autograd/nn_ckpt.mojo
-index c7727b970f..4183ea9c97 100644
---- a/autograd/nn_ckpt.mojo
-+++ b/autograd/nn_ckpt.mojo
-@@ -90,7 +90,7 @@ comptime CKPT_KIND_SCAN = 1
- #   output has its first operand's shape is replaced by that operand.
- # The plain name faults the device executor only, _HOST the host executor only.
- comptime CKPT_SABOTAGE_FRESH_MASK = is_defined["MOJOLEARN_NN_CKPT_SABOTAGE_FRESH_MASK"]()
--comptime CKPT_SABOTAGE_FRESH_MASK_HOST = is_defined["MOJOLEARN_NN_CKPT_SABOTAGE_FRESH_MASK_HOST"]()
-+comptime CKPT_SABOTAGE_FRESH_MASK_HOST = True  # SABOTAGE: the recompute draws fresh dropout masks on the host
- comptime CKPT_SABOTAGE_SKIP_NODE = is_defined["MOJOLEARN_NN_CKPT_SABOTAGE_SKIP_NODE"]()
- comptime CKPT_SABOTAGE_SKIP_NODE_HOST = is_defined["MOJOLEARN_NN_CKPT_SABOTAGE_SKIP_NODE_HOST"]()
- 
+diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
+--- a/autograd/ops_api.mojo
++++ b/autograd/ops_api.mojo
+@@ -4478,7 +4478,7 @@
+             vals.append(x_t)
+             for q in range(len(sc.drop_nodes)):  # driver-loop: over the cell's dropout nodes (this step's seeds)
+                 var dk = sc.drop_nodes[q]
+-                var seed = scan_dropout_seed(sc.drop_seed[q], key, dk, t)
++                var seed = scan_dropout_seed(sc.drop_seed[q], key + 1 if recompute and not Self.E.IS_DEVICE else key, dk, t)  # SABOTAGE CKPT_SABOTAGE_FRESH_MASK_HOST: the host's recompute draws from the next key
+                 sc.node_ints[dk][0] = Int(seed & UInt64(0xFFFFFFFF))
+                 sc.node_ints[dk][1] = Int(seed >> 32)
+             for k in range(n_nodes):  # driver-loop: over the cell's nodes (one step's launch sequence)
+@@ -4748,7 +4748,7 @@
+         ref p = sg.program
+         for q in range(len(sg.drop_nodes)):  # driver-loop: over the segment's dropout nodes (their seeds)
+             var dk = sg.drop_nodes[q]
+-            var seed = scan_dropout_seed(sg.drop_seed[q], key, dk, 0)
++            var seed = scan_dropout_seed(sg.drop_seed[q], key + 1 if recompute and not Self.E.IS_DEVICE else key, dk, 0)  # SABOTAGE CKPT_SABOTAGE_FRESH_MASK_HOST: the host's recompute draws from the next key
+             sg.node_ints[dk][0] = Int(seed & UInt64(0xFFFFFFFF))
+             sg.node_ints[dk][1] = Int(seed >> 32)
+         var vals = ins.copy()

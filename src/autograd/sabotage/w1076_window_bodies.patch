@@ -121,15 +121,15 @@ diff --git a/autograd/nn_conv.mojo b/autograd/nn_conv.mojo
 diff --git a/autograd/rankn_layout.mojo b/autograd/rankn_layout.mojo
 --- a/autograd/rankn_layout.mojo
 +++ b/autograd/rankn_layout.mojo
-@@ -292,7 +292,7 @@
+@@ -291,7 +291,7 @@
      var back_strides = _dense_strides(s)
      var src_base = op[1]
      var back_base = 0
 -    var flipped = mask
 +    var flipped = 0  # SABOTAGE w1076-window-bodies: flip answers a copy
-     comptime if (NN3D_SABOTAGE_FLIP_STRIDE and E.IS_DEVICE) or (NN3D_SABOTAGE_FLIP_STRIDE_HOST and not E.IS_DEVICE):
-         flipped = 0  # SABOTAGE (off in every build): a copy, nothing reversed
      for k in range(s.ndim):  # small-loop(ndim: tensor rank, at most 8): shape metadata, no data
+         if (flipped >> k) & 1 == 1:
+             src_base += (s.d[k] - 1) * src_strides[k]
 diff --git a/autograd/session_op_admit.mojo b/autograd/session_op_admit.mojo
 --- a/autograd/session_op_admit.mojo
 +++ b/autograd/session_op_admit.mojo

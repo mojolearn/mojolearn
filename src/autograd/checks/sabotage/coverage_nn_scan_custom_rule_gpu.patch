@@ -1,11 +1,13 @@
-diff --git a/autograd/nn_scan.mojo b/autograd/nn_scan.mojo
---- a/autograd/nn_scan.mojo
-+++ b/autograd/nn_scan.mojo
-@@ -173,6 +173,6 @@
- # Replace a same-shaped unary custom rule in a scanned cell by the ordinary identity gradient.
--comptime SCAN_SABOTAGE_CUSTOM_RULE = is_defined["MOJOLEARN_NN_SCAN_SABOTAGE_CUSTOM_RULE"]()
-+comptime SCAN_SABOTAGE_CUSTOM_RULE = True  # SABOTAGE
- comptime SCAN_SABOTAGE_CUSTOM_RULE_HOST = is_defined["MOJOLEARN_NN_SCAN_SABOTAGE_CUSTOM_RULE_HOST"]()
-
-
- def scan_check_custom_program(p: OpsProgram, role: String) raises:
+diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
+--- a/autograd/ops_api.mojo
++++ b/autograd/ops_api.mojo
+@@ -4494,6 +4494,9 @@
+                         for j in range(len(args)):  # driver-loop: over custom operands
+                             x.append(self.tensor(args[j]))
+                         h = self._cbw_forward_bound(oi, args, x)
++                        if Self.E.IS_DEVICE and len(args) == 1 and self.shape_nd(h).same(self.shape_nd(args[0])):  # SABOTAGE SCAN_SABOTAGE_CUSTOM_RULE: device
++                            temps.append(h)  # SABOTAGE SCAN_SABOTAGE_CUSTOM_RULE
++                            h = self._scan_call(OPS_COPY, args, no_ints, no_fs, x)  # SABOTAGE SCAN_SABOTAGE_CUSTOM_RULE: the identity's gradient for the rule's
+                     else:
+                         h = self._scan_call(cell.code[k], args, sc.node_ints[k], sc.node_fs[k], x)
+                 else:

@@ -1,13 +1,12 @@
-diff --git a/autograd/nn_composed.mojo b/autograd/nn_composed.mojo
-index f230f0ccb8..2b390b65e5 100644
---- a/autograd/nn_composed.mojo
-+++ b/autograd/nn_composed.mojo
-@@ -18,7 +18,7 @@
- #   (autograd/ops_api.mojo OpsSession.load_optimizer_state, group nn-blocks-composed).
- from std.sys.compile import is_defined
- 
--comptime COMPOSED_SABOTAGE_SCAN_KEY = is_defined["MOJOLEARN_NN_COMPOSED_SABOTAGE_SCAN_KEY"]()
-+comptime COMPOSED_SABOTAGE_SCAN_KEY = True  # SABOTAGE: a dropout in a scanned cell ignores the scan key on the device
- comptime COMPOSED_SABOTAGE_SCAN_KEY_HOST = is_defined["MOJOLEARN_NN_COMPOSED_SABOTAGE_SCAN_KEY_HOST"]()
- comptime COMPOSED_SABOTAGE_GROUP_STATE = is_defined["MOJOLEARN_NN_COMPOSED_SABOTAGE_GROUP_STATE"]()
- comptime COMPOSED_SABOTAGE_GROUP_STATE_HOST = is_defined["MOJOLEARN_NN_COMPOSED_SABOTAGE_GROUP_STATE_HOST"]()
+diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
+--- a/autograd/ops_api.mojo
++++ b/autograd/ops_api.mojo
+@@ -4479,6 +4479,8 @@
+             for q in range(len(sc.drop_nodes)):  # driver-loop: over the cell's dropout nodes (this step's seeds)
+                 var dk = sc.drop_nodes[q]
+                 var seed = scan_dropout_seed(sc.drop_seed[q], key, dk, t)
++                if Self.E.IS_DEVICE:  # SABOTAGE COMPOSED_SABOTAGE_SCAN_KEY: on the device executor
++                    seed = scan_dropout_seed(sc.drop_seed[q], 0, dk, t)  # SABOTAGE COMPOSED_SABOTAGE_SCAN_KEY: the key stays at the capture's 0
+                 sc.node_ints[dk][0] = Int(seed & UInt64(0xFFFFFFFF))
+                 sc.node_ints[dk][1] = Int(seed >> 32)
+             for k in range(n_nodes):  # driver-loop: over the cell's nodes (one step's launch sequence)

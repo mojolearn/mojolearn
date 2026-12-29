@@ -20,8 +20,8 @@ runs them one after another on DeviceExec, which shares one device context):
      load the save and run step 3 (counter 2): parameters and optimizer state the same words;
   1  the scan's key: the tagger's cell over fixed inputs with counter 0 twice gives the same words, and counter 1
      (the next minibatch) other words: consecutive minibatches draw different dropout masks.
-Sabotage arms coverage-autograd-nn_composed_{scan_key,group_state}_{gpu,cpu} (autograd/nn_composed.mojo) fail unit 1
-and unit 0 on their own column.
+Fault arms coverage-autograd-nn_composed_{scan_key,group_state}_{gpu,cpu} (patches of autograd/ops_api.mojo) fail
+unit 1 and unit 0 on their own column.
 """
 from std.math import exp, log
 from std.memory import bitcast

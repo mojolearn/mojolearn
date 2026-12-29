@@ -126,9 +126,9 @@ diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
              var op = self.opts[self.pg_tables[g].members[k]]
 -            rates.append(epoch_lr(op.cfg.lr, op.sched, op.sched_step, op.gamma, op.epoch))
 +            rates.append(epoch_lr(op.cfg.lr, op.sched, op.sched_step, op.gamma, op.epoch) * Float32(2))  # SABOTAGE w1076-training-bodies: twice every group's rate
-         comptime if (PG_SABOTAGE_GROUP_LR and Self.E.IS_DEVICE) or (PG_SABOTAGE_GROUP_LR_HOST and not Self.E.IS_DEVICE):
-             for k in range(ngroups):  # driver-loop: over parameter groups
-                 rates[k] = rates[0]  # SABOTAGE: every group steps at group 0's rate
+         return rates^
+
+     def _pg_step(mut self, oi: Int, hs: List[Int]) raises:
 @@ -6302,7 +6304,7 @@
          var no_ints = List[Int]()
          var no_fs = List[Float32]()

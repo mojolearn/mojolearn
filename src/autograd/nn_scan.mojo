@@ -41,7 +41,6 @@
 # Its result is one (n, 1) column: the per-step outputs in time order, each flattened, then the final states, each
 # flattened; the frontend takes the pieces apart with free views (operations 40 and 33), so the op keeps the
 # session's one-result shape and a capture keeps every piece.
-from std.sys.compile import is_defined
 from core.splitmix64 import splitmix64
 from autograd.program import (
     OpsProgram, program_words, program_from_words, program_sparse_operands, shape_text, same_shape, PROGRAM_IN_FLOAT,
@@ -67,20 +66,6 @@ comptime OPS_SCAN_CKPT = 120
 comptime _SCAN_CKPT_CODE = 119
 #: autograd/ops_api.mojo OPS_DROPOUT (not imported: ops_api imports this module); ints [seed lo, seed hi, counter]
 comptime _SCAN_DROPOUT_CODE = 21
-
-# Sabotage arms (tools/identity_lanes/coverage_sabotage.tsv coverage-autograd-nn_scan_*, lane ops-scan-cell).
-# Off in every build; each arm's patch switches one on.
-#   STATE_LAG: step t (t >= 2) is fed the state of step t - 2 (forward, loss, gradients and parameters move);
-#   INIT_GRAD: the initial state is detached (its gradient is zero; the parameter and xs gradients of a loss that
-#   reads the initial state's path move too).
-# The plain name faults the device executor only, _HOST the host executor only.
-comptime SCAN_SABOTAGE_STATE_LAG = is_defined["MOJOLEARN_NN_SCAN_SABOTAGE_STATE_LAG"]()
-comptime SCAN_SABOTAGE_STATE_LAG_HOST = is_defined["MOJOLEARN_NN_SCAN_SABOTAGE_STATE_LAG_HOST"]()
-comptime SCAN_SABOTAGE_INIT_GRAD = is_defined["MOJOLEARN_NN_SCAN_SABOTAGE_INIT_GRAD"]()
-comptime SCAN_SABOTAGE_INIT_GRAD_HOST = is_defined["MOJOLEARN_NN_SCAN_SABOTAGE_INIT_GRAD_HOST"]()
-#   DROP_KEY: a dropout inside the cell reuses its captured seed at every step and every key (the masks repeat).
-comptime SCAN_SABOTAGE_DROP_KEY = is_defined["MOJOLEARN_NN_SCAN_SABOTAGE_DROP_KEY"]()
-comptime SCAN_SABOTAGE_DROP_KEY_HOST = is_defined["MOJOLEARN_NN_SCAN_SABOTAGE_DROP_KEY_HOST"]()
 
 
 struct ScanCell(Movable):
@@ -175,11 +160,6 @@ def scan_host_code_name(code: Int) -> String:
         # steps with checkpoint_every
         return "a checkpoint"
     return ""
-
-
-# Replace a same-shaped unary custom rule in a scanned cell by the ordinary identity gradient.
-comptime SCAN_SABOTAGE_CUSTOM_RULE = is_defined["MOJOLEARN_NN_SCAN_SABOTAGE_CUSTOM_RULE"]()
-comptime SCAN_SABOTAGE_CUSTOM_RULE_HOST = is_defined["MOJOLEARN_NN_SCAN_SABOTAGE_CUSTOM_RULE_HOST"]()
 
 
 def scan_check_custom_program(p: OpsProgram, role: String) raises:

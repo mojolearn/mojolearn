@@ -1,13 +1,29 @@
-diff --git a/autograd/nn_scan.mojo b/autograd/nn_scan.mojo
-index 8bf9e19282..9635f4a961 100644
---- a/autograd/nn_scan.mojo
-+++ b/autograd/nn_scan.mojo
-@@ -50,7 +50,7 @@ comptime SCAN_HEADER = 6
- #   INIT_GRAD: the initial state is detached (its gradient is zero; the parameter and xs gradients of a loss that
- #   reads the initial state's path move too).
- # The plain name faults the device executor only, _HOST the host executor only.
--comptime SCAN_SABOTAGE_STATE_LAG = is_defined["MOJOLEARN_NN_SCAN_SABOTAGE_STATE_LAG"]()
-+comptime SCAN_SABOTAGE_STATE_LAG = True  # SABOTAGE: the state of step t - 2 fed to step t on the device
- comptime SCAN_SABOTAGE_STATE_LAG_HOST = is_defined["MOJOLEARN_NN_SCAN_SABOTAGE_STATE_LAG_HOST"]()
- comptime SCAN_SABOTAGE_INIT_GRAD = is_defined["MOJOLEARN_NN_SCAN_SABOTAGE_INIT_GRAD"]()
- comptime SCAN_SABOTAGE_INIT_GRAD_HOST = is_defined["MOJOLEARN_NN_SCAN_SABOTAGE_INIT_GRAD_HOST"]()
+diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
+--- a/autograd/ops_api.mojo
++++ b/autograd/ops_api.mojo
+@@ -4463,6 +4463,8 @@
+         var vals = List[Int]()
+         var args = List[Int]()
+         var nxt = List[Int](capacity=n_state + 1)
++        var lag1 = state.copy()  # SABOTAGE SCAN_SABOTAGE_STATE_LAG
++        var lag2 = state.copy()  # SABOTAGE SCAN_SABOTAGE_STATE_LAG
+         for i in range(begin, end):  # driver-loop: over steps
+             var t = steps - 1 - i if reverse else i
+             step_at = t
+@@ -4474,7 +4476,7 @@
+             temps.append(x_t)
+             vals.clear()
+             for k in range(n_state):  # driver-loop: over state tensors (this step's handles)
+-                vals.append(state[k])
++                vals.append(lag2[k] if Self.E.IS_DEVICE and i - begin >= 2 else state[k])  # SABOTAGE SCAN_SABOTAGE_STATE_LAG: step t fed state t - 2, device
+             vals.append(x_t)
+             for q in range(len(sc.drop_nodes)):  # driver-loop: over the cell's dropout nodes (this step's seeds)
+                 var dk = sc.drop_nodes[q]
+@@ -4533,5 +4535,7 @@
+                     temps.append(h)
+                 nxt.append(h)
+             outs_by_time[t] = nxt[n_state]
++            lag2 = lag1.copy()  # SABOTAGE SCAN_SABOTAGE_STATE_LAG
++            lag1 = state.copy()  # SABOTAGE SCAN_SABOTAGE_STATE_LAG
+             for k in range(n_state):  # driver-loop: over state tensors (the next step's handles)
+                 state[k] = nxt[k]

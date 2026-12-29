@@ -1,13 +1,26 @@
-diff --git a/autograd/nn_pg.mojo b/autograd/nn_pg.mojo
-index 9104756a83..7362f25608 100644
---- a/autograd/nn_pg.mojo
-+++ b/autograd/nn_pg.mojo
-@@ -53,7 +53,7 @@ from autograd.nn_optim import NN_OPT_LAMB
- # one on. CLIP_PER_GROUP: the norm restarts at each group's first listed tensor and closes at its last, so each
- # group is clipped by its own norm (two clips, not one). GROUP_LR: every group steps at group 0's rate.
- comptime PG_SABOTAGE_CLIP_PER_GROUP = is_defined["MOJOLEARN_PG_SABOTAGE_CLIP_PER_GROUP"]()
--comptime PG_SABOTAGE_CLIP_PER_GROUP_HOST = is_defined["MOJOLEARN_PG_SABOTAGE_CLIP_PER_GROUP_HOST"]()
-+comptime PG_SABOTAGE_CLIP_PER_GROUP_HOST = True  # SABOTAGE: a clip per group, host
- comptime PG_SABOTAGE_GROUP_LR = is_defined["MOJOLEARN_PG_SABOTAGE_GROUP_LR"]()
- comptime PG_SABOTAGE_GROUP_LR_HOST = is_defined["MOJOLEARN_PG_SABOTAGE_GROUP_LR_HOST"]()
- # The training module's twins (coverage-training-pg_clip_per_group_gpu / _cpu, lane training-param-groups): the
+diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
+--- a/autograd/ops_api.mojo
++++ b/autograd/ops_api.mojo
+@@ -5903,10 +5903,21 @@
+             var cells = List[FP](capacity=len(slots))
+             var cell = self.opt_states[sis[0]].cell
+             for i in range(len(slots)):  # driver-loop: over the step's parameters
++                if not Self.E.IS_DEVICE and i > 0 and groups_of[i] != groups_of[i - 1]:  # SABOTAGE PG_SABOTAGE_CLIP_PER_GROUP_HOST
++                    cell = self.opt_states[sis[i]].cell  # SABOTAGE PG_SABOTAGE_CLIP_PER_GROUP_HOST: a norm of each group's own
+                 cells.append(cell)
+             if head_cfg.clip_global:
+                 for i in range(len(slots)):  # driver-loop: over the step's parameters (the norm's fold order)
++                    var place = i  # SABOTAGE PG_SABOTAGE_CLIP_PER_GROUP_HOST
++                    var tensors = len(slots)  # SABOTAGE PG_SABOTAGE_CLIP_PER_GROUP_HOST
++                    if not Self.E.IS_DEVICE:  # SABOTAGE PG_SABOTAGE_CLIP_PER_GROUP_HOST: the tensor's place in its run of one group
++                        place = 0  # SABOTAGE PG_SABOTAGE_CLIP_PER_GROUP_HOST
++                        while place < i and groups_of[i - place - 1] == groups_of[i]:  # SABOTAGE PG_SABOTAGE_CLIP_PER_GROUP_HOST
++                            place += 1  # SABOTAGE PG_SABOTAGE_CLIP_PER_GROUP_HOST
++                        tensors = place + 1  # SABOTAGE PG_SABOTAGE_CLIP_PER_GROUP_HOST: and the run's length
++                        while i - place + tensors < len(slots) and groups_of[i - place + tensors] == groups_of[i]:  # SABOTAGE PG_SABOTAGE_CLIP_PER_GROUP_HOST
++                            tensors += 1  # SABOTAGE PG_SABOTAGE_CLIP_PER_GROUP_HOST
+                     var sv = self._state_view(sis[i])
+                     clip_norm_accumulate(self.ex, head_cfg, sv, grads[i], self.rows[slots[i]] * self.cols[slots[i]],
+-                                         cells[i], i, len(slots))
++                                         cells[i], place, tensors)  # SABOTAGE PG_SABOTAGE_CLIP_PER_GROUP_HOST
+             for i in range(len(slots)):  # driver-loop: over the step's parameters

@@ -26,8 +26,8 @@ order the step lists them (autograd/optim.mojo's cross-tensor fold, `clip_norm_a
 partials of each tensor, then the running total in the first tensor's cell, two launches a tensor, no
 read-back), then ONE coefficient that every group's update reads from that cell. This is the same fold
 `Session.step` already runs for one group, so the fold order is fixed and the same on every vendor and
-the host column. Two clips (one per group) would not equal one: that is what the sabotage arm
-PG_SABOTAGE_CLIP_PER_GROUP does, and what the `ops-param-groups` verify lane catches.
+the host column. Two clips (one per group) would not equal one: that is what the fault arms
+coverage-autograd-pg_clip_per_group_* do, and what the `ops-param-groups` verify test catches.
 
 SCHEDULES. The optimizer's schedule (constant, step, exponential) scales every group's rate, as a
 torch scheduler scales every `param_group["lr"]`: `scheduler_step` advances every member's epoch.
@@ -40,30 +40,12 @@ parameter's member. The state dict (`optimizer_state_dict`) is torch's layout:
 Launches per step: per listed parameter one update launch, plus two norm launches when clip_grad_norm is
 set (the single-group step's counts). No host read-back, no sync.
 """
-from std.sys import is_defined
-
 from sequence.ops import (
     OPT_SGD, OPT_ADAM, OPT_ADAMW, OPT_LION, OPT_ADAMAX, OPT_NADAM, OPT_RMSPROP, OPT_ADAGRAD, OPT_ADAM_AMSGRAD,
     OPT_ADAMW_AMSGRAD,
 )
 # nn-blocks-pgseq: Sequential.compile's LAMB takes per-group betas and eps (autograd/nn_pgseq.mojo)
 from autograd.nn_optim import NN_OPT_ADAFACTOR, NN_OPT_LAMB
-
-
-# Sabotage arms (tools/identity_lanes/coverage_sabotage.tsv coverage-autograd-pg_clip_per_group_gpu / _cpu and
-# coverage-autograd-pg_group_lr_gpu / _cpu, lane ops-param-groups). Off in every build; an arm's patch switches
-# one on. CLIP_PER_GROUP: the norm restarts at each group's first listed tensor and closes at its last, so each
-# group is clipped by its own norm (two clips, not one). GROUP_LR: every group steps at group 0's rate.
-comptime PG_SABOTAGE_CLIP_PER_GROUP = is_defined["MOJOLEARN_PG_SABOTAGE_CLIP_PER_GROUP"]()
-comptime PG_SABOTAGE_CLIP_PER_GROUP_HOST = is_defined["MOJOLEARN_PG_SABOTAGE_CLIP_PER_GROUP_HOST"]()
-comptime PG_SABOTAGE_GROUP_LR = is_defined["MOJOLEARN_PG_SABOTAGE_GROUP_LR"]()
-comptime PG_SABOTAGE_GROUP_LR_HOST = is_defined["MOJOLEARN_PG_SABOTAGE_GROUP_LR_HOST"]()
-# The training module's twins (coverage-training-pg_clip_per_group_gpu / _cpu, lane training-param-groups): the
-# parameter-group step of SGD / Adam / AdamW clips each group by its own norm (bindings/optimizer_native_router_door.mojo
-# pg_training_operation). GPU: a GPU image's device-side optimizer; CPU: a CPU-column image or a device="cpu" one.
-comptime PG_SABOTAGE_TRAINING_CLIP = is_defined["MOJOLEARN_PG_SABOTAGE_TRAINING_CLIP"]()
-comptime PG_SABOTAGE_TRAINING_CLIP_HOST = is_defined["MOJOLEARN_PG_SABOTAGE_TRAINING_CLIP_HOST"]()
-comptime PG_COLUMN_CPU = is_defined["MOJOLEARN_COLUMN_CPU"]()
 
 
 struct ParamGroupTable(Copyable, Movable):

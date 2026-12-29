@@ -1,13 +1,19 @@
-diff --git a/autograd/nn_scan.mojo b/autograd/nn_scan.mojo
-index 8bf9e19282..2def0a0f28 100644
---- a/autograd/nn_scan.mojo
-+++ b/autograd/nn_scan.mojo
-@@ -53,7 +53,7 @@ comptime SCAN_HEADER = 6
- comptime SCAN_SABOTAGE_STATE_LAG = is_defined["MOJOLEARN_NN_SCAN_SABOTAGE_STATE_LAG"]()
- comptime SCAN_SABOTAGE_STATE_LAG_HOST = is_defined["MOJOLEARN_NN_SCAN_SABOTAGE_STATE_LAG_HOST"]()
- comptime SCAN_SABOTAGE_INIT_GRAD = is_defined["MOJOLEARN_NN_SCAN_SABOTAGE_INIT_GRAD"]()
--comptime SCAN_SABOTAGE_INIT_GRAD_HOST = is_defined["MOJOLEARN_NN_SCAN_SABOTAGE_INIT_GRAD_HOST"]()
-+comptime SCAN_SABOTAGE_INIT_GRAD_HOST = True  # SABOTAGE: the initial state detached on the host
- #   DROP_KEY: a dropout inside the cell reuses its captured seed at every step and every key (the masks repeat).
- comptime SCAN_SABOTAGE_DROP_KEY = is_defined["MOJOLEARN_NN_SCAN_SABOTAGE_DROP_KEY"]()
- comptime SCAN_SABOTAGE_DROP_KEY_HOST = is_defined["MOJOLEARN_NN_SCAN_SABOTAGE_DROP_KEY_HOST"]()
+diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
+--- a/autograd/ops_api.mojo
++++ b/autograd/ops_api.mojo
+@@ -4584,6 +4584,15 @@
+                 mask = mz[0]
+                 zero = mz[1]
+             var rank_view = self._scan_rank_views(batch)
++            if not Self.E.IS_DEVICE:  # SABOTAGE SCAN_SABOTAGE_INIT_GRAD_HOST: on the host executor
++                var no_ints = List[Int]()  # SABOTAGE SCAN_SABOTAGE_INIT_GRAD_HOST
++                var no_fs = List[Float32]()  # SABOTAGE SCAN_SABOTAGE_INIT_GRAD_HOST
++                var one_h: List[Int] = [xs]  # SABOTAGE SCAN_SABOTAGE_INIT_GRAD_HOST
++                for k in range(n_state):  # SABOTAGE SCAN_SABOTAGE_INIT_GRAD_HOST: the initial state detached
++                    one_h[0] = state[k]  # SABOTAGE SCAN_SABOTAGE_INIT_GRAD_HOST
++                    var dk = self._scan_call(OPS_DETACH, one_h, no_ints, no_fs, x)  # SABOTAGE SCAN_SABOTAGE_INIT_GRAD_HOST
++                    temps.append(dk)  # SABOTAGE SCAN_SABOTAGE_INIT_GRAD_HOST
++                    state[k] = dk  # SABOTAGE SCAN_SABOTAGE_INIT_GRAD_HOST
+             var outs_by_time = List[Int](length=steps, fill=0)
+             self._scan_steps[False, custom](sc, key, xs, params, state, 0, steps, mask, zero, rank_view, outs_by_time,
+                                     temps, step_at)

@@ -90,7 +90,6 @@
 # Refused at bind, by name: a segment that holds a scan, a custom operation, a checkpoint, a block step or a
 # generation op (the nested runner has no branch for them, or they keep host values); an output that is an input
 # or a parameter returned unchanged; declared state (Session.state) as a parameter; an integer (ids) output.
-from std.sys.compile import is_defined
 from autograd.program import (
     OpsProgram, program_words, program_from_words, program_sparse_operands, shape_text, same_shape, PROGRAM_IN_FLOAT,
     PROGRAM_PARAM_WEIGHT,
@@ -109,19 +108,6 @@ comptime _CKPT_DROPOUT_CODE = 21
 #: record kinds: a Session.checkpoint segment, a scan with checkpoint_every
 comptime CKPT_KIND_SEGMENT = 0
 comptime CKPT_KIND_SCAN = 1
-
-# Sabotage arms (tools/identity_lanes/coverage_sabotage.tsv coverage-autograd-nn_ckpt_*, lane ops-composed-cases
-# case file composed-checkpoint.json). Off in every build; each arm's patch switches one on. Each faults the
-# RECOMPUTE only (the backward of a checkpointed segment or of a checkpointed scan), so the forward and the plain
-# form stay and the checkpointed gradients move away from the plain ones:
-#   FRESH_MASK: a dropout inside the recomputed segment draws its mask from the next key (a fresh draw);
-#   SKIP_NODE: the recompute skips one node (in a scan, one node of every recomputed step): the first node whose
-#   output has its first operand's shape is replaced by that operand.
-# The plain name faults the device executor only, _HOST the host executor only.
-comptime CKPT_SABOTAGE_FRESH_MASK = is_defined["MOJOLEARN_NN_CKPT_SABOTAGE_FRESH_MASK"]()
-comptime CKPT_SABOTAGE_FRESH_MASK_HOST = is_defined["MOJOLEARN_NN_CKPT_SABOTAGE_FRESH_MASK_HOST"]()
-comptime CKPT_SABOTAGE_SKIP_NODE = is_defined["MOJOLEARN_NN_CKPT_SABOTAGE_SKIP_NODE"]()
-comptime CKPT_SABOTAGE_SKIP_NODE_HOST = is_defined["MOJOLEARN_NN_CKPT_SABOTAGE_SKIP_NODE_HOST"]()
 
 
 struct CkptSeg(Movable):

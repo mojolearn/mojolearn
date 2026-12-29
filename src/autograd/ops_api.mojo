@@ -99,10 +99,7 @@ from autograd.optimizer_requests import (
 )
 from autograd.model import SCHED_CONSTANT, SCHED_STEP, SCHED_EXPONENTIAL, epoch_lr
 # nn-blocks-pg begin: optimizer parameter groups (autograd/nn_pg.mojo)
-from autograd.nn_pg import (
-    ParamGroupTable, pg_check_membership, PG_SABOTAGE_CLIP_PER_GROUP, PG_SABOTAGE_CLIP_PER_GROUP_HOST,
-    PG_SABOTAGE_GROUP_LR, PG_SABOTAGE_GROUP_LR_HOST,
-)
+from autograd.nn_pg import ParamGroupTable, pg_check_membership
 # nn-blocks-pg end
 # Rank-N tensors (lane ag-rankn-python, plan AUTOGRAD_RANKN (git history)): the
 # core's shape metadata and views, the fold / bmm / layout / conv lanes'
@@ -265,7 +262,7 @@ from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 # nn-blocks-cbw begin: user-defined backward rules (autograd/nn_cbw.mojo)
 from autograd.tape import BackwardRules
 from autograd.nn_cbw import (
-    OPS_CUSTOM_VJP, NN_CBW_TAG, NN_CBW_SABOTAGE_DROP_PATH, NN_CBW_SABOTAGE_SEED_ONE, CbwOp, CbwRecord, CbwState,
+    OPS_CUSTOM_VJP, NN_CBW_TAG, CbwOp, CbwRecord, CbwState,
     cbw_bind, cbw_from_words, _fnv,
 )
 # nn-blocks-cbw end
@@ -317,25 +314,16 @@ from autograd.nms import OPS_NMS, OPS_NMS_COUNT, nms_select, nms_count
 # onnx-ops-4 end
 # nn-blocks-scan begin: the public scan over a captured cell, session code 118 (autograd/nn_scan.mojo)
 from autograd.nn_scan import (
-    OPS_SCAN, OPS_SCAN_CKPT, ScanCell, ScanCache, scan_decode, scan_call_key, scan_check_binding, scan_check_custom_program, SCAN_SABOTAGE_STATE_LAG, SCAN_SABOTAGE_STATE_LAG_HOST,
-    SCAN_SABOTAGE_CUSTOM_RULE, SCAN_SABOTAGE_CUSTOM_RULE_HOST,
-    SCAN_SABOTAGE_INIT_GRAD, SCAN_SABOTAGE_INIT_GRAD_HOST, SCAN_SABOTAGE_DROP_KEY, SCAN_SABOTAGE_DROP_KEY_HOST,
+    OPS_SCAN, OPS_SCAN_CKPT, ScanCell, ScanCache, scan_decode, scan_call_key, scan_check_binding, scan_check_custom_program,
     scan_dropout_seed,
 )
 # nn-blocks-scan end
 # activation-ckpt begin: activation checkpointing, session code 119 (autograd/nn_ckpt.mojo)
 from autograd.nn_ckpt import (
-    OPS_CHECKPOINT, NN_CKPT_TAG, CKPT_KIND_SEGMENT, CKPT_KIND_SCAN, CKPT_SABOTAGE_FRESH_MASK,
-    CKPT_SABOTAGE_FRESH_MASK_HOST, CKPT_SABOTAGE_SKIP_NODE, CKPT_SABOTAGE_SKIP_NODE_HOST, CkptSeg, CkptRecord,
+    OPS_CHECKPOINT, NN_CKPT_TAG, CKPT_KIND_SEGMENT, CKPT_KIND_SCAN, CkptSeg, CkptRecord,
     CkptState, ckpt_decode, ckpt_call_key, ckpt_check_binding,
 )
 # activation-ckpt end
-# nn-blocks-composed begin: the composed tagger's sabotage switches only (autograd/nn_composed.mojo)
-from autograd.nn_composed import (
-    COMPOSED_SABOTAGE_SCAN_KEY, COMPOSED_SABOTAGE_SCAN_KEY_HOST, COMPOSED_SABOTAGE_GROUP_STATE,
-    COMPOSED_SABOTAGE_GROUP_STATE_HOST,
-)
-# nn-blocks-composed end
 # session-ops-rest begin: norms, prelu, mish, multi-head attention, positional encoding, losses and raw SSM scans as
 # Session ops, codes 160..174 (autograd/session_ops_rest.mojo)
 from autograd.session_ops_rest import (
@@ -2121,12 +2109,6 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             raise Error("ops: the optimizer state's step count must be >= 0")
         var oi = self._opt_index(o)
         if self.opts[oi].pg >= 0:
-            # nn-blocks-composed begin
-            comptime if (COMPOSED_SABOTAGE_GROUP_STATE and Self.E.IS_DEVICE) or (
-                    COMPOSED_SABOTAGE_GROUP_STATE_HOST and not Self.E.IS_DEVICE):
-                if self._pg_group(oi, h, "load_optimizer_state") >= 1:
-                    return  # SABOTAGE: a later group's state is not restored
-            # nn-blocks-composed end
             # nn-blocks-pg: the parameter's group member keeps its state
             oi = self._pg_member(oi, h, "load_optimizer_state")
         var slot = self._state_param_slot(h, "load_optimizer_state")
@@ -4458,7 +4440,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         `state` replaced by each step's next state and each step's output handle put in outs_by_time[t]; every
         handle made is appended to `temps`. The plain scan runs it once over every step. A checkpointed scan
         (activation-ckpt, autograd/nn_ckpt.mojo) runs it once per segment in its forward and again in its
-        backward (`recompute`: the only instance the checkpoint's sabotage arms reach), so the recomputed steps
+        backward (`recompute`: a fault arm's patch tells the two apart by it), so the recomputed steps
         are the same launches with the same dropout seeds."""
         ref cell = sc.cell
         var n_state = sc.n_state
@@ -4478,15 +4460,9 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var xs_h: List[Int] = [xs]
         var where_h: List[Int] = [0, 0, 0]
         var mask_by_rank = List[Int](length=9, fill=0)
-        var lag1 = state.copy()
-        var lag2 = state.copy()
         var vals = List[Int]()
         var args = List[Int]()
         var nxt = List[Int](capacity=n_state + 1)
-        var step_key = key
-        comptime if recompute and ((CKPT_SABOTAGE_FRESH_MASK and Self.E.IS_DEVICE) or (
-                CKPT_SABOTAGE_FRESH_MASK_HOST and not Self.E.IS_DEVICE)):
-            step_key = key + 1  # SABOTAGE: the recompute draws its dropout masks from the next key
         for i in range(begin, end):  # driver-loop: over steps
             var t = steps - 1 - i if reverse else i
             step_at = t
@@ -4497,28 +4473,14 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             var x_t = self._scan_call(OPS_RESHAPE_N, one_h, view_x, no_fs, x)
             temps.append(x_t)
             vals.clear()
-            comptime if (SCAN_SABOTAGE_STATE_LAG and Self.E.IS_DEVICE) or (
-                    SCAN_SABOTAGE_STATE_LAG_HOST and not Self.E.IS_DEVICE):
-                for k in range(n_state):  # driver-loop: over state tensors  # SABOTAGE: step t fed state t - 2
-                    vals.append(lag2[k] if i - begin >= 2 else state[k])
-            else:
-                for k in range(n_state):  # driver-loop: over state tensors (this step's handles)
-                    vals.append(state[k])
+            for k in range(n_state):  # driver-loop: over state tensors (this step's handles)
+                vals.append(state[k])
             vals.append(x_t)
             for q in range(len(sc.drop_nodes)):  # driver-loop: over the cell's dropout nodes (this step's seeds)
                 var dk = sc.drop_nodes[q]
-                var seed = scan_dropout_seed(sc.drop_seed[q], step_key, dk, t)
-                # nn-blocks-composed begin
-                comptime if (COMPOSED_SABOTAGE_SCAN_KEY and Self.E.IS_DEVICE) or (
-                        COMPOSED_SABOTAGE_SCAN_KEY_HOST and not Self.E.IS_DEVICE):
-                    seed = scan_dropout_seed(sc.drop_seed[q], 0, dk, t)  # SABOTAGE: the key stays at the capture's 0
-                # nn-blocks-composed end
-                comptime if (SCAN_SABOTAGE_DROP_KEY and Self.E.IS_DEVICE) or (
-                        SCAN_SABOTAGE_DROP_KEY_HOST and not Self.E.IS_DEVICE):
-                    seed = sc.drop_seed[q]  # SABOTAGE: the captured seed at every step and key
+                var seed = scan_dropout_seed(sc.drop_seed[q], key, dk, t)
                 sc.node_ints[dk][0] = Int(seed & UInt64(0xFFFFFFFF))
                 sc.node_ints[dk][1] = Int(seed >> 32)
-            var skipped = False
             for k in range(n_nodes):  # driver-loop: over the cell's nodes (one step's launch sequence)
                 args.clear()
                 for j in range(cell.a_at[k], cell.a_at[k + 1]):  # small-loop(args: a node's input refs)
@@ -4532,24 +4494,12 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                         for j in range(len(args)):  # driver-loop: over custom operands
                             x.append(self.tensor(args[j]))
                         h = self._cbw_forward_bound(oi, args, x)
-                        comptime if (SCAN_SABOTAGE_CUSTOM_RULE and Self.E.IS_DEVICE) or (
-                                SCAN_SABOTAGE_CUSTOM_RULE_HOST and not Self.E.IS_DEVICE):
-                            if len(args) == 1 and self.shape_nd(h).same(self.shape_nd(args[0])):
-                                temps.append(h)
-                                h = self._scan_call(OPS_COPY, args, no_ints, no_fs, x)
                     else:
                         h = self._scan_call(cell.code[k], args, sc.node_ints[k], sc.node_fs[k], x)
                 else:
                     h = self._scan_call(cell.code[k], args, sc.node_ints[k], sc.node_fs[k], x)
                 temps.append(h)
-                comptime if recompute and ((CKPT_SABOTAGE_SKIP_NODE and Self.E.IS_DEVICE) or (
-                        CKPT_SABOTAGE_SKIP_NODE_HOST and not Self.E.IS_DEVICE)):
-                    if not skipped and len(args) > 0 and self.shapes[self._slot(h)].same(
-                            self.shapes[self._slot(args[0])]):
-                        h = args[0]  # SABOTAGE: the recompute skips this node (its first operand stands in)
-                        skipped = True
                 vals.append(h)
-            _ = skipped
             if has_lengths:
                 one_h[0] = mask
                 var mrow = self._scan_call(OPS_NARROW, one_h, piece, no_fs, x)
@@ -4583,10 +4533,6 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                     temps.append(h)
                 nxt.append(h)
             outs_by_time[t] = nxt[n_state]
-            comptime if (SCAN_SABOTAGE_STATE_LAG and Self.E.IS_DEVICE) or (
-                    SCAN_SABOTAGE_STATE_LAG_HOST and not Self.E.IS_DEVICE):
-                lag2 = lag1.copy()
-                lag1 = state.copy()
             for k in range(n_state):  # driver-loop: over state tensors (the next step's handles)
                 state[k] = nxt[k]
 
@@ -4626,10 +4572,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var xs_shape = self.shapes[self._slot(xs)]
         var steps = xs_shape.d[0]
         var batch = xs_shape.d[1]
-        var no_ints = List[Int]()
-        var no_fs = List[Float32]()
         var x = List[Tensor]()
-        var one_h: List[Int] = [xs]
         var temps = List[Int]()
         var mask = 0
         var zero = 0
@@ -4641,13 +4584,6 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 mask = mz[0]
                 zero = mz[1]
             var rank_view = self._scan_rank_views(batch)
-            comptime if (SCAN_SABOTAGE_INIT_GRAD and Self.E.IS_DEVICE) or (
-                    SCAN_SABOTAGE_INIT_GRAD_HOST and not Self.E.IS_DEVICE):
-                for k in range(n_state):  # driver-loop: over state tensors  # SABOTAGE: the initial state detached
-                    one_h[0] = state[k]
-                    var dk = self._scan_call(OPS_DETACH, one_h, no_ints, no_fs, x)
-                    temps.append(dk)
-                    state[k] = dk
             var outs_by_time = List[Int](length=steps, fill=0)
             self._scan_steps[False, custom](sc, key, xs, params, state, 0, steps, mask, zero, rank_view, outs_by_time,
                                     temps, step_at)
@@ -4807,22 +4743,17 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         """The segment's nodes on this tape through the nested runner, on `ins` and `params`: returns every value
         (the inputs, then each node's result; the results are appended to `temps`). A dropout node's seed is
         derived from (its captured seed, `key`, its node, step 0) (autograd/nn_scan.mojo scan_dropout_seed), so
-        the forward, the recompute and the plain form draw the same mask. `recompute`: the backward's replay (the
-        only instance the sabotage arms reach)."""
+        the forward, the recompute and the plain form draw the same mask. `recompute`: the backward's replay, the
+        same steps (a fault arm's patch tells the two apart by it)."""
         ref p = sg.program
-        var k_key = key
-        comptime if recompute and ((CKPT_SABOTAGE_FRESH_MASK and Self.E.IS_DEVICE) or (
-                CKPT_SABOTAGE_FRESH_MASK_HOST and not Self.E.IS_DEVICE)):
-            k_key = key + 1  # SABOTAGE: the recompute draws its dropout masks from the next key
         for q in range(len(sg.drop_nodes)):  # driver-loop: over the segment's dropout nodes (their seeds)
             var dk = sg.drop_nodes[q]
-            var seed = scan_dropout_seed(sg.drop_seed[q], k_key, dk, 0)
+            var seed = scan_dropout_seed(sg.drop_seed[q], key, dk, 0)
             sg.node_ints[dk][0] = Int(seed & UInt64(0xFFFFFFFF))
             sg.node_ints[dk][1] = Int(seed >> 32)
         var vals = ins.copy()
         var args = List[Int]()
         var x = List[Tensor]()
-        var skipped = False
         for k in range(p.n_nodes()):  # driver-loop: over the segment's nodes
             args.clear()
             for j in range(p.a_at[k], p.a_at[k + 1]):  # small-loop(args: a node's input refs)
@@ -4830,13 +4761,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 args.append(params[-rf - 1] if rf < 0 else vals[rf])
             var h = self._scan_call(p.code[k], args, sg.node_ints[k], sg.node_fs[k], x)
             temps.append(h)
-            comptime if recompute and ((CKPT_SABOTAGE_SKIP_NODE and Self.E.IS_DEVICE) or (
-                    CKPT_SABOTAGE_SKIP_NODE_HOST and not Self.E.IS_DEVICE)):
-                if not skipped and len(args) > 0 and self.shapes[self._slot(h)].same(self.shapes[self._slot(args[0])]):
-                    h = args[0]  # SABOTAGE: the recompute skips this node (its first operand stands in)
-                    skipped = True
             vals.append(h)
-        _ = skipped
         return vals^
 
     def _ckpt_outs(self, sg: CkptSeg, vals: List[Int]) raises -> List[Int]:
@@ -5936,9 +5861,6 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         for k in range(ngroups):  # driver-loop: over parameter groups (one rate each)
             var op = self.opts[self.pg_tables[g].members[k]]
             rates.append(epoch_lr(op.cfg.lr, op.sched, op.sched_step, op.gamma, op.epoch))
-        comptime if (PG_SABOTAGE_GROUP_LR and Self.E.IS_DEVICE) or (PG_SABOTAGE_GROUP_LR_HOST and not Self.E.IS_DEVICE):
-            for k in range(ngroups):  # driver-loop: over parameter groups
-                rates[k] = rates[0]  # SABOTAGE: every group steps at group 0's rate
         return rates^
 
     def _pg_step(mut self, oi: Int, hs: List[Int]) raises:
@@ -5981,27 +5903,12 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             var cells = List[FP](capacity=len(slots))
             var cell = self.opt_states[sis[0]].cell
             for i in range(len(slots)):  # driver-loop: over the step's parameters
-                comptime if (PG_SABOTAGE_CLIP_PER_GROUP and Self.E.IS_DEVICE) or (
-                        PG_SABOTAGE_CLIP_PER_GROUP_HOST and not Self.E.IS_DEVICE):
-                    if i > 0 and groups_of[i] != groups_of[i - 1]:
-                        cell = self.opt_states[sis[i]].cell  # SABOTAGE: a norm of each group's own
                 cells.append(cell)
             if head_cfg.clip_global:
                 for i in range(len(slots)):  # driver-loop: over the step's parameters (the norm's fold order)
-                    var place = i
-                    var tensors = len(slots)
-                    comptime if (PG_SABOTAGE_CLIP_PER_GROUP and Self.E.IS_DEVICE) or (
-                            PG_SABOTAGE_CLIP_PER_GROUP_HOST and not Self.E.IS_DEVICE):
-                        # SABOTAGE: the tensor's place in its run of one group, and the run's length
-                        place = 0
-                        while place < i and groups_of[i - place - 1] == groups_of[i]:
-                            place += 1
-                        tensors = place + 1
-                        while i - place + tensors < len(slots) and groups_of[i - place + tensors] == groups_of[i]:
-                            tensors += 1
                     var sv = self._state_view(sis[i])
                     clip_norm_accumulate(self.ex, head_cfg, sv, grads[i], self.rows[slots[i]] * self.cols[slots[i]],
-                                         cells[i], place, tensors)
+                                         cells[i], i, len(slots))
             for i in range(len(slots)):  # driver-loop: over the step's parameters
                 var cslot = slots[i]
                 var cfg = self.opts[members_of[i]].cfg
@@ -6426,14 +6333,6 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             self.fnn.attached[s0] = FnAttach(self.generation[s0], rec.state_record, rec.state_serial, rec.state_output)
         for k in range(op.n_out):  # driver-loop: over the incoming gradients, one per output
             var g = upstream.unsafe_offset(rec.out_offsets[k])
-            comptime if NN_CBW_SABOTAGE_SEED_ONE:
-                # fault injection: a rule that assumes the incoming gradient is 1
-                var n = rec.out_shapes[k].count()
-                g = self.tape.reserve(self.ex, n)
-                var fill = Args()
-                fill.p0 = g
-                fill.f0 = Float32(1)
-                self.ex.launch[OP_FILL](fill, n)
             var h = self._leaf(g, rec.out_shapes[k])
             temps.append(h)
             values.append(h)
@@ -8160,10 +8059,6 @@ struct CbwRules[S: Exec & Movable & Deinitable](BackwardRules, ImplicitlyCopyabl
 
     def writes_total(self, tag: Int, saved: Args, edge: Int) -> Bool:
         if tag == NN_CBW_TAG:
-            comptime if NN_CBW_SABOTAGE_DROP_PATH:
-                # fault injection: the copy lands on the input's whole
-                # gradient, dropping another consumer's earlier term
-                return True
             return False
         return self.inner.writes_total(tag, saved, edge)
 
