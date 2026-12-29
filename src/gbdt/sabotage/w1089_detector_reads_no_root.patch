@@ -1,0 +1,9 @@
+--- a/gbdt/overfitting_detector/overfitting_detector.mojo
++++ b/gbdt/overfitting_detector/overfitting_detector.mojo
+@@ -107,5 +107,5 @@
+         loss == "RMSE" or loss == "MultiRMSE" or loss == "QueryRMSE"
+     ):
+-        return od_type + OD_SK_STEP * OD_ROOT
++        return od_type  # SABOTAGE w1089-detector-reads-no-root: the detector reads the mean squared error
+     return od_type
+

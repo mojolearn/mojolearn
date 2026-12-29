@@ -1,9 +1,9 @@
 --- a/gbdt/overfitting_detector/overfitting_detector.mojo
 +++ b/gbdt/overfitting_detector/overfitting_detector.mojo
-@@ -473,5 +473,5 @@
+@@ -521,5 +521,5 @@
          True, 1.0,
          List[Float64](), 0.0, 0.0, 0.0, 0,
          0, 0.0, 0,
--        OD_WILCOXON if od_type == OD_WILCOXON else 0, OD_SK_SAME, 0.0, has_test, List[Float64](), 0, False,
-+        0, OD_SK_SAME, 0.0, has_test, List[Float64](), 0, False,  # SABOTAGE w1089-wilcoxon-is-inc-to-dec: the p-value is the IncToDec rule's
+-        OD_WILCOXON if rule == OD_WILCOXON else 0, od_type // OD_SK_STEP, critical, has_test, List[Float64](), 0, False,
++        0, od_type // OD_SK_STEP, critical, has_test, List[Float64](), 0, False,  # SABOTAGE w1089-wilcoxon-is-inc-to-dec: the p-value is the IncToDec rule's
      )

@@ -1,6 +1,6 @@
 --- a/gbdt/overfitting_detector/overfitting_detector.mojo
 +++ b/gbdt/overfitting_detector/overfitting_detector.mojo
-@@ -317,5 +317,5 @@
+@@ -362,5 +362,5 @@
      def scores_start(self) -> Bool:
          """Whether the rule reads the starting point's score before the first tree's (HistGradientBoosting's, with rows
          to read). One compare, once per fit."""

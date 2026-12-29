@@ -208,6 +208,7 @@ from gbdt.metrics.optimal_const_device import (
 )
 from gbdt.overfitting_detector.overfitting_detector import (
     OD_NONE,
+    od_type_for_loss,
     od_type_from_name,
 )
 from std.memory import unsafe_memcpy
@@ -3154,7 +3155,7 @@ def train(
     elif len(eval_x_colmajor) > 0:
         raise Error("eval_x_colmajor given without eval_y")
 
-    var od_kind = od_type_from_name(od_type)
+    var od_kind = od_type_for_loss(od_type_from_name(od_type), loss, not Bool(eval_pfound))
     if od_kind != OD_NONE and eval_rows == 0:
         raise Error(
             "od_type='" + od_type + "' needs an eval set: pass"

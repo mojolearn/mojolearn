@@ -130,7 +130,7 @@ from gbdt.metrics.optimal_const_for_loss import (
 from gbdt.options.overfitting_detector_options import (
     load_overfitting_detector_options,
 )
-from gbdt.overfitting_detector.overfitting_detector import OD_NONE
+from gbdt.overfitting_detector.overfitting_detector import OD_NONE, od_type_for_loss
 from gbdt.grid_creator.binarization import (
     BORDER_TYPE_GREEDY_LOG_SUM,
     border_type_from_name,
@@ -755,7 +755,7 @@ def _gbdt_fit_pointwise_arm(
     )
     var ev = _gbdt_host_eval_arm(
         params.eval_x, params.eval_y, n_eval_rows, n_features,
-        od.od_type, od.auto_stop_p_value, od.iterations_wait,
+        od_type_for_loss(od.od_type, loss, True), od.auto_stop_p_value, od.iterations_wait,
         use_best_model, best_model_min_trees,
     )
     # (lane w1074b) rsm below 1: the fit whose structure searches draw
@@ -925,7 +925,7 @@ def _gbdt_fit_ordered_arm(
     var use_best_model = params.i(23)
     var best_model_min_trees = params.i(24)
     var od = load_overfitting_detector_options(od_type, od_pvalue, od_wait)
-    var od_kind = od.od_type
+    var od_kind = od_type_for_loss(od.od_type, loss, True)
     if use_best_model == 1 and n_eval_rows == 0:
         raise Error(
             "use_best_model=1 needs an eval set: pass eval_x_colmajor and"
@@ -1925,7 +1925,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
     if pw_grouped and n_eval_rows != 0 and len(eval_group_sizes) == 0:
         raise Error("grouped validation needs one held-out query id per eval row")
     var od = load_overfitting_detector_options(od_type, od_pvalue, od_wait)
-    var od_kind = od.od_type
+    var od_kind = od_type_for_loss(od.od_type, loss, not Bool(pfound_of_request(params.strs)))
     # (lane gbdt-cpu-rest-4, 2026-11-23: the by-name refusal here had no case
     # left: the detector needs an eval set (refused below without one) and every
     # fit that takes one has its held-out arm)

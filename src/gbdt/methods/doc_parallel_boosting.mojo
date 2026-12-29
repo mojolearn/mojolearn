@@ -342,6 +342,7 @@ from gbdt.methods.leaves_estimation.doc_parallel_leaves_estimator import (
 from ensemble.instruments import StageTimes as HostStageTimes
 from gbdt.overfitting_detector.overfitting_detector import (
     OD_NONE,
+    OD_WILCOXON,
     OverfittingDetector,
     make_overfitting_detector,
 )
@@ -3874,7 +3875,7 @@ def fit_sym_rounds_on_device(
     var seed_snapshot = ctx.enqueue_create_buffer[DType.uint64](len(boot_seeds))
     var std_scale = ctx.enqueue_create_buffer[DType.float32](2)
     enqueue_fill(ctx, std_scale, Float32(0.0))
-    var od = OdDeviceState(ctx)
+    var od = OdDeviceState(ctx, n_estimators if detector.rule == OD_WILCOXON and has_test else 0)
     if has_test:
         od_op_init(ctx, od, detector)
     var p_status = ctx.enqueue_create_buffer[DType.int32](1)
@@ -5075,7 +5076,8 @@ def fit_with_test[
         feature_fraction < 1, random_strength, trace.enabled, objective,
         leaf_estimation_method, approx_dim, not device_plan.single(),
         n_estimators, need_estimation, len(tree_ctr) == 1,
-    ) and detector.rule == 0  # a scikit-learn stopping rule and Wilcoxon are the host detector's only (lanes w520-s4a, w1089b)
+    # a scikit-learn stopping rule is the host detector's only (lane w520-s4a), and so is one a warm fit replayed
+    ) and not detector.is_sklearn() and detector.seen == 0
     comptime if level_draws:
         # (lane w1074b) a fit that draws features a level stages each tree's
         # rows from the host, as a sampled layout is: the host loop's
