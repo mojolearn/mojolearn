@@ -103,6 +103,61 @@ def test_level_draw_and_its_two_masks() raises:
     require(gains[2] == Float32(2.0), "feature 1's gain stands")
 
 
+def test_level_draw_over_combination_slots() raises:
+    # (lane w1074c) a tree with feature combinations: the layout is two base
+    # columns, two persist slots and two candidate slots; a level draws among
+    # ITS candidates (`level_slots`), so a combination made inside a level is
+    # drawn with that level. rsm 0.3: K = max(1, floor(0.3 x eligible + 1/2))
+    # is 1 for two and for three eligible columns. Seed 0, tree 0: level 0's
+    # word is 2156016380 and level 1's 3709352230 (the words of
+    # `test_level_draw_and_its_two_masks`); the column drawn is number
+    # floor(word x eligible / 2^32) of the eligible ones.
+    var folds: List[Int] = [2, 1, 3, 3, 3, 3]
+    var none_live: List[Bool] = [False, False]
+    var first_live: List[Bool] = [True, False]
+    var draw = TSplitDraw(6, 0.3, UInt64(0))
+    draw.begin_tree(folds)
+    # level 0: no slot holds a column: the two base columns are eligible;
+    # floor(2156016380 x 2 / 2^32) = 1: column 1
+    draw.level_slots(2, 2, 0, none_live)
+    draw.draw_level(0)
+    require(
+        draw.row[0] == UInt8(0) and draw.row[1] == UInt8(1) and draw.row[2] == UInt8(0)
+        and draw.row[3] == UInt8(0) and draw.row[4] == UInt8(0) and draw.row[5] == UInt8(0),
+        "level 0 draws base column 1; no slot is a candidate",
+    )
+    # level 1: the level's combination sits in candidate slot 0 (column 4):
+    # eligible are columns 0, 1 and 4; floor(3709352230 x 3 / 2^32) = 2: the
+    # third of them, the combination made inside this level
+    draw.level_slots(2, 2, 0, first_live)
+    draw.draw_level(1)
+    require(
+        draw.row[0] == UInt8(0) and draw.row[1] == UInt8(0) and draw.row[2] == UInt8(0)
+        and draw.row[3] == UInt8(0) and draw.row[4] == UInt8(1) and draw.row[5] == UInt8(0),
+        "level 1 draws the combination its own level made",
+    )
+    # the same level of a tree that holds one combination (persist slot 0,
+    # column 2) and mints none: eligible are columns 0, 1 and 2: column 2
+    draw.level_slots(2, 2, 1, none_live)
+    draw.draw_level(1)
+    require(
+        draw.row[0] == UInt8(0) and draw.row[1] == UInt8(0) and draw.row[2] == UInt8(1)
+        and draw.row[3] == UInt8(0) and draw.row[4] == UInt8(0) and draw.row[5] == UInt8(0),
+        "a persist slot the tree holds is a candidate; an empty one is not",
+    )
+    # the CPU's form over one cell a column: every cell but the drawn
+    # column's loses its gain, an empty slot's included
+    var cell_feature: List[Int] = [0, 1, 2, 3, 4, 5]
+    var gains: List[Float32] = [5.0, 9.0, 2.0, 8.0, 7.0, 6.0]
+    draw.mask_level_gains(cell_feature, gains, 6, -FLOAT32_MAX)
+    require(gains[2] == Float32(2.0), "the drawn column's gain stands")
+    require(
+        gains[0] == -FLOAT32_MAX and gains[1] == -FLOAT32_MAX and gains[3] == -FLOAT32_MAX
+        and gains[4] == -FLOAT32_MAX and gains[5] == -FLOAT32_MAX,
+        "every other column's gain is taken out",
+    )
+
+
 def test_split_draw_edges() raises:
     var folds: List[Int] = [3, 0, 2, 5]
     var whole = TSplitDraw(4, 0.9, UInt64(7))
