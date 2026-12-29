@@ -1,0 +1,9 @@
+--- a/extratrees/impl/decisiontree/batched_levelalgo/split.mojo
++++ b/extratrees/impl/decisiontree/batched_levelalgo/split.mojo
+@@ -450,5 +450,5 @@
+         acc = split_warp_reduce(acc, tie_salt)
+
+-        if Int(thread_idx.x) == 0 and acc.split.is_valid():
++        if Int(thread_idx.x) == 0 and acc.split.is_valid() and blk == 0:  # SABOTAGE w1084b-split-block0-only: only a node's first block publishes (was SPLIT_SAB_BLOCK0_ONLY)
+             var slot = nid
+

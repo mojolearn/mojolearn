@@ -4591,7 +4591,6 @@ def predict_capture_linked_into(
             d_u64.unsafe_ptr(),
             d_i64.unsafe_ptr(),
             Int32(virtual_rows), Int32(approx_dim), Int32(link_mode),
-            Int32(0), Int32(0),
             grid_dim=link_blocks, block_dim=LINK_BLOCK,
         )
         ctx.synchronize()
@@ -4658,7 +4657,6 @@ def predict_multi_linked_into(
         d_u64.unsafe_ptr(),
         d_i64.unsafe_ptr(),
         Int32(n_rows), Int32(approx_dim), Int32(link_mode),
-        Int32(0), Int32(0),
         grid_dim=link_blocks, block_dim=LINK_BLOCK,
     )
     ctx.enqueue_copy(dst_ptr=dst, src_buf=d_out)

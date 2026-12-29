@@ -15,11 +15,9 @@ use_best_model, boost_from_average) -> (DatasetSizeCoeff A, DatasetSizeConst B, 
 `GetTargetType` (`:179-192`) maps Logloss (and MultiLogloss / MultiCrossEntropy, absent here) to Logloss, MultiClass
 to MultiClass, RMSE to RMSE and every other loss to Unknown, which has no row and keeps 0.03.
 
-The CPU rows of the same table (`:196-219`) are not used to fit anything but the negative control: with
-`MOJOLEARN_CATBOOST_DEFAULTS_SABOTAGE=1` AND `MOJOLEARN_HOST_ALLOW_SABOTAGE=1` the fit's automatic rate reads them
-instead of the GPU learner's (`_sabotaged`, gbdt/trees_gbdt_fit_run.mojo); the tests check the formula against the
-rate a CatBoost CPU install reports with their own copy of these rows (python/mojolearn/tests/
-test_gbdt_catboost_defaults.py).
+The CPU rows of the same table (`:196-219`) fit nothing: checks/native_tests/parity_a_gbdt_catboost_check.mojo checks
+the formula with them against the rate a CatBoost CPU install reports, and the fault arm
+gbdt/sabotage/w1084b_auto_rate_cpu_rows.patch makes the fit's automatic rate read them instead of the GPU learner's.
 
 No Python import (tools/python_free_dirs.sh covers this directory). A row lookup is a handful of compares, once per
 fit or per public call; nothing here runs in a loop over data.

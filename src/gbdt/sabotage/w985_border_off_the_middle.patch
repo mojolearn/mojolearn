@@ -12,8 +12,8 @@ diff --git a/gbdt/grid_creator/gls_borders_cells.mojo b/gbdt/grid_creator/gls_bo
 diff --git a/gbdt/grid_creator/border_types_cells.mojo b/gbdt/grid_creator/border_types_cells.mojo
 --- a/gbdt/grid_creator/border_types_cells.mojo
 +++ b/gbdt/grid_creator/border_types_cells.mojo
-@@ -105,6 +105,7 @@
-     merged, then the sabotage arm."""
+@@ -104,6 +104,7 @@
+     merged."""
      for i in range(count):
 +        dst[unsafe_offset=i] = dst[unsafe_offset=i] + Float32(0.0625)  # SABOTAGE w985-border-off-the-middle: the other border types' borders moved up
          if dst[unsafe_offset=i] == Float32(0.0):

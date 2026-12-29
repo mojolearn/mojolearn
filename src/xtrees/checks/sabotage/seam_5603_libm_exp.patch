@@ -1,9 +1,8 @@
 diff --git a/xtrees/ops.mojo b/xtrees/ops.mojo
 --- a/xtrees/ops.mojo
 +++ b/xtrees/ops.mojo
-@@ -38,6 +38,7 @@
+@@ -38,5 +38,6 @@
  """
- from std.sys.compile import is_defined
  from checks.numerics import identical_mul64, identical_exp64, identical_log64, identical_pow64
 +from std.math import exp
  from xtrees.fold_order import FOLD_CHUNK, fold_chunks, fold_chunk_size, fold_tree_host

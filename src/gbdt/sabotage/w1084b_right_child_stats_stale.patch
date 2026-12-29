@@ -1,0 +1,10 @@
+--- a/gbdt/methods/greedy_subsets_searcher/greedy_search_helper_depthwise.mojo
++++ b/gbdt/methods/greedy_subsets_searcher/greedy_search_helper_depthwise.mojo
+@@ -5196,6 +5196,6 @@
+                             )
+                 comptime if INCREMENTAL_PART_STATS:
+                     part_stats_dirty[left_id] = True
+-                    part_stats_dirty.append(True)
++                    part_stats_dirty.append(False)  # SABOTAGE w1084b-right-child-stats-stale: a split's right child reads its slot's never-written sums (was -D MOJOLEARN_GBDT_SAB_SKIP_RIGHT_PART_STATS)
+                 # the sibling key: both children's parent is the id the
+                 # left child kept.

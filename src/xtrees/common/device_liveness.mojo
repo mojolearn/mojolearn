@@ -57,27 +57,21 @@ empty model legitimate?") is deliberately NOT asked; the incident's
 empty models were garbage BECAUSE the stream never ran, and that is the
 thing witnessed directly.
 
-THE SABOTAGE ARM, REQUIRED-RED. Build with
-
-    -D MOJOLEARN_2002_SABOTAGE=1
-
-and every canary-writing launch (leg 1's per-tree kernel, leg 3's
-helper kernel) plus leg 2's final-loss copy compiles out -- the exact
-dead-device signature, faked: the device is fine, but the witnesses the
-checks demand never arrive. An armed run of ANY gated fit must FAIL
-with a "refusing to return this ..." error for the gate to pass; an armed run that
-returns a model means the validation is not wired. By construction the
-armed verdict is deterministic (the only writer of the witnessed word
-is compiled out; the expectation is fresh per call) and the arm
-terminates (it deletes work, adds none). The define must never reach a
-shipped build; nothing but the gate invocation passes it. Verdict
-inversion follows the DEVIATION 134f house pattern
-(`checks/determinism_soak.mojo`).
+THE FAULT ARMS, one patch a leg. gbdt/sabotage/w1084b_tree_canary_unwritten.patch
+(leg 1's per-tree kernel), gbdt/sabotage/w1084b_final_loss_undelivered.patch
+and gbdt/sabotage/w1084b_stage_loss_undelivered.patch (leg 2's final-loss
+copy, in the two boosting loops) and
+extratrees/checks/sabotage/w1084b_forest_canary_unwritten.patch (leg 3's helper
+kernel) each take one launch or copy away -- the exact dead-device
+signature, faked: the device is fine, but the witness the check demands
+never arrives, so the fit must refuse with a "refusing to return this ..."
+error. The verdict is deterministic (the only writer of the witnessed word
+is gone; the expectation is fresh per call) and the arm terminates (it
+deletes work, adds none).
 ==================================================
 """
 
 from max.gpu.host import DeviceContext
-from std.sys.compile import is_defined
 
 comptime DEAD_DEVICE_CANARY_MAGIC = UInt32(0x2002A11E)
 """The canary's base word ("2002 alive"). Leg 1 XORs a per-tree nonce in;
@@ -91,10 +85,6 @@ live device can put there: leg 1's slot holds `MAGIC ^ nonce` (never
 nonces count up from 1 within a fit, orders of magnitude away), leg 2's
 holds a Float32 loss accumulator (bit-compared, and `-w * diff^2` sums
 reaching these exact bits would need a loss near -1.57e18)."""
-
-comptime SAB_2002_DEAD_DEVICE = is_defined["MOJOLEARN_2002_SABOTAGE"]()
-"""`-D MOJOLEARN_2002_SABOTAGE=1`: fake the dead-device signature on a
-live device. REQUIRED-RED; full banner in the file docstring."""
 
 
 def write_canary_kernel(
@@ -132,14 +122,13 @@ def assert_device_alive(ctx: DeviceContext, where: String) raises:
     h_seed.unsafe_ptr().unsafe_store(0, UInt32(0))
     h_read.unsafe_ptr().unsafe_store(0, DEAD_DEVICE_POISON)
     ctx.enqueue_copy(dst_buf=canary, src_ptr=h_seed.unsafe_ptr())
-    comptime if not SAB_2002_DEAD_DEVICE:
-        ctx.enqueue_function[write_canary_kernel](
-            canary.unsafe_ptr(),
-            Int32(0),
-            DEAD_DEVICE_CANARY_MAGIC,
-            grid_dim=(1, 1, 1),
-            block_dim=(1, 1, 1),
-        )
+    ctx.enqueue_function[write_canary_kernel](
+        canary.unsafe_ptr(),
+        Int32(0),
+        DEAD_DEVICE_CANARY_MAGIC,
+        grid_dim=(1, 1, 1),
+        block_dim=(1, 1, 1),
+    )
     ctx.enqueue_copy(dst_ptr=h_read.unsafe_ptr(), src_buf=canary)
     ctx.synchronize()
     # reads AFTER the drain; the transfers below hold every buffer past
@@ -171,9 +160,4 @@ def assert_device_alive(ctx: DeviceContext, where: String) raises:
             " error, so the fit raises instead. The process's GPU"
             " context is not trustworthy; restart the process on a"
             " quieter box."
-            + (
-                " [SABOTAGE ARM -D MOJOLEARN_2002_SABOTAGE=1 IS ARMED:"
-                " this failure is the REQUIRED-RED verdict.]"
-                if SAB_2002_DEAD_DEVICE else ""
-            )
         )

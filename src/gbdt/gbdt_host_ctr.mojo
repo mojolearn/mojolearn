@@ -20,15 +20,7 @@ oversized or a non-integer code raises by name; an integer the learn pool
 never saw takes the table's empty value). This format keys a table by the
 dense code, not by a hash of the raw value (deviation 56), so the code IS
 what the fit hashed.
-
-THE CTR SABOTAGE ARM. `-D MOJOLEARN_GBDT_CTR_HOST_SABOTAGE=1` rotates every
-table's counts by one category (category `c` reads the statistics of
-`c + 1`, the last reads the first's), so every looked-up CTR value is some
-other category's; a CTR identity cell that does not move under it does not
-measure the lookup.
 """
-from std.sys.compile import is_defined
-
 from gbdt.models.combination_map import (
     CombF32Ptr,
     TCombinationCtrs,
@@ -42,8 +34,6 @@ from gbdt.models.tensor_ctr_apply import (
     expand_tensor_ctr_columns,
 )
 
-
-comptime GBDT_CTR_HOST_SABOTAGE = is_defined["MOJOLEARN_GBDT_CTR_HOST_SABOTAGE"]()
 
 #: fields per CTR table in `ctr_ints`: column, source, type, denom, classes,
 #: target_border, counts offset, counts length
@@ -60,13 +50,6 @@ def _counts(counts: List[Int32], offset: Int, length: Int, width: Int) raises ->
     var out = List[Int](capacity=length)
     for i in range(length):
         out.append(Int(counts[offset + i]))
-    comptime if GBDT_CTR_HOST_SABOTAGE:
-        var w = width if width > 0 else 1
-        if length >= 2 * w and length % w == 0:
-            var rotated = List[Int](capacity=length)
-            for i in range(length):
-                rotated.append(out[(i + w) % length])
-            return rotated^
     return out^
 
 

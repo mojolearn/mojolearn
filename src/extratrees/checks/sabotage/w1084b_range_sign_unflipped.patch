@@ -1,0 +1,11 @@
+--- a/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
++++ b/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
+@@ -557,5 +557,8 @@
+         return
+
+     var slot = nid * n_sampled_cols + fslot
++    if kmin <= kmax:  # SABOTAGE w1084b-range-sign-unflipped: a negative value's key keeps its bits, so the negative order is reversed (was RANGE_SAB_SIGN_UNFLIPPED)
++        kmin = rebind[UInt32](range_unkey(kmin).to_bits()) | UInt32(0x80000000)  # SABOTAGE w1084b-range-sign-unflipped
++        kmax = rebind[UInt32](range_unkey(kmax).to_bits()) | UInt32(0x80000000)  # SABOTAGE w1084b-range-sign-unflipped
+
+     # TOMBSTONE: MOJOLEARN_ET_EXP_RACY_RANGE_PUBLISH (DELETE-ARM, wrong-on-purpose measurement arm, no A/B recorded, rule a) deleted 2026-11-15 by lane/expdel2-41-trees; code recoverable at 03694cfdb9.

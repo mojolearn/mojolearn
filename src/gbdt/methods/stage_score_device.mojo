@@ -146,7 +146,7 @@ struct StageScoreDevice(Movable):
             # (lane w1067: one raw score column a class) the scores as they are, a row's side by side
             ctx.enqueue_function[resident_link_kernel](
                 point.unsafe_ptr(), self.answer.unsafe_ptr(), self.no_u64.unsafe_ptr(), self.no_i64.unsafe_ptr(),
-                Int32(count), Int32(planes), Int32(LINK_RAW), Int32(0), Int32(0), grid_dim=blocks,
+                Int32(count), Int32(planes), Int32(LINK_RAW), grid_dim=blocks,
                 block_dim=LINK_BLOCK,
             )
         else:

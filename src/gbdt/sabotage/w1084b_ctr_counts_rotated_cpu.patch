@@ -1,0 +1,13 @@
+--- a/gbdt/gbdt_host_ctr.mojo
++++ b/gbdt/gbdt_host_ctr.mojo
+@@ -50,4 +50,10 @@
+     var out = List[Int](capacity=length)
+     for i in range(length):
+         out.append(Int(counts[offset + i]))
++    var w = width if width > 0 else 1  # SABOTAGE w1084b-ctr-counts-rotated-cpu: category c reads the counts of c + 1, the last the first's (was -D MOJOLEARN_GBDT_CTR_HOST_SABOTAGE)
++    if length >= 2 * w and length % w == 0:  # SABOTAGE w1084b-ctr-counts-rotated-cpu
++        var rotated = List[Int](capacity=length)  # SABOTAGE w1084b-ctr-counts-rotated-cpu
++        for i in range(length):  # SABOTAGE w1084b-ctr-counts-rotated-cpu
++            rotated.append(out[(i + w) % length])  # SABOTAGE w1084b-ctr-counts-rotated-cpu
++        return rotated^  # SABOTAGE w1084b-ctr-counts-rotated-cpu
+     return out^

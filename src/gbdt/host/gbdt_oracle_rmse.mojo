@@ -81,8 +81,7 @@ default flags the symmetric oracle names)
      text with its `bias` record, written after `losses` when the bias is
      not zero (`gbdt/models/model_text.mojo:405-410`).
 
-THE NEGATIVE CONTROL. `-D MOJOLEARN_HOST_SABOTAGE=1`, the define the
-symmetric oracle reads (`GBDT_ORACLE_HOST_SABOTAGE`), adds 1.0 to the l2
+THE FAULT ARM. gbdt/sabotage/w1084b_host_leaf_lambda_cpu.patch adds 1.0 to the l2
 regularizer of `_rmse_leaf_value`, so every leaf with a nonzero gradient sum
 of every tree moves, the cursor moves with it, and every fixture's model and
 predictions move. The symmetric arm's walker sabotage never runs here.

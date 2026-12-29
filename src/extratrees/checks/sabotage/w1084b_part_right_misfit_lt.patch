@@ -1,0 +1,9 @@
+--- a/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
++++ b/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
+@@ -3225,5 +3225,5 @@
+                 var sr = Int(row_ids[unsafe_offset=roff])
+                 var v = data[unsafe_offset = col_offset + sr]
+                 var misfit: Bool
+-                misfit = v <= quesval
++                misfit = v < quesval  # SABOTAGE w1084b-part-right-misfit-lt: a row on the threshold is left in the right child (was PART_SAB_RIGHT_MISFIT_LT)
+                 rflag = Int32(1) if misfit else Int32(0)

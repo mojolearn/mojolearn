@@ -58,14 +58,10 @@ WHAT IS MIRRORED, IN THE ORDER THE FIT REACHES IT
      (`gbdt_eval_shrink_point`). Their two trackers disagree by design, and
      it is this one the shrink reads.
 
-THE NEGATIVE CONTROL. `-D MOJOLEARN_GBDT_EVAL_SABOTAGE=1`
-(`GBDT_EVAL_HOST_SABOTAGE`) adds one ULP to every value this arm puts on the
-held-out cursor. The MODEL is untouched, so the train column's model text and
-the learn curve do not move and only the new held-out cells do -- which is the
-point: the family's own arm (`-D MOJOLEARN_HOST_SABOTAGE=1`, the Newton
-Hessian regularizer) moves the leaves and would read DIVERGENT on this arm
-whether or not the held-out restatement is right, and cannot tell a broken
-test cursor from a broken fit. This one can.
+THE FAULT ARM. gbdt/sabotage/w1084b_eval_value_one_ulp_cpu.patch adds one ULP
+to every value this arm puts on the held-out cursor. The MODEL is untouched,
+so only the held-out cells move: an arm that moves the leaves cannot tell a
+broken test cursor from a broken fit. This one can.
 
 IDENTITY IS NOT CORRECTNESS. What a matching column shows is that this
 spelling and the device's compute the same bits, not that either computes the
@@ -78,8 +74,6 @@ from core.host_predict_threads import (
     host_predict_chunk,
     host_predict_task_count_work,
 )
-from std.sys.compile import is_defined
-from std.memory import bitcast
 
 from gbdt.overfitting_detector.overfitting_detector import (
     OD_NONE,
@@ -87,12 +81,6 @@ from gbdt.overfitting_detector.overfitting_detector import (
     make_overfitting_detector,
 )
 from gbdt.targets.pfound_metric import PFoundMetric
-
-
-#: This arm's own negative control (see THE NEGATIVE CONTROL above). It is
-#: NOT the family's `MOJOLEARN_HOST_SABOTAGE`: that one moves the leaves, so
-#: it cannot distinguish a wrong held-out cursor from a wrong fit.
-comptime GBDT_EVAL_HOST_SABOTAGE = is_defined["MOJOLEARN_GBDT_EVAL_SABOTAGE"]()
 
 
 @fieldwise_init
@@ -273,8 +261,6 @@ def gbdt_eval_add_tree(
         for r in range(unit * chunk, min(n, (unit + 1) * chunk)):
             for d in range(dim):
                 var v = values_p[unsafe_offset=bins_p[unsafe_offset=r] * dim + d]
-                comptime if GBDT_EVAL_HOST_SABOTAGE:
-                    v = bitcast[DType.float32](bitcast[DType.uint32](v) + UInt32(1))
                 cursor_p[unsafe_offset=d * n + r] = cursor_p[unsafe_offset=d * n + r] + v
 
     host_parallelize(rows, units)

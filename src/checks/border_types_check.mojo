@@ -15,8 +15,8 @@ here by float32 BITS. GreedyLogSum runs `best_split`, the default path, and
 the other six `select_borders`, the arm the fit's phase B and the host
 oracle share.
 
-THE NEGATIVE CONTROL MUST FAIL. Built with
-`-D MOJOLEARN_BORDER_TYPES_SABOTAGE=1` (`pixi run check-border-types-sabotage`)
+THE FAULT ARM MUST FAIL. With gbdt/sabotage/w1084b_middle_border_dropped.patch
+(a row of tools/identity_lanes/trees.checks)
 `select_borders` drops its middle border. The same comparison then fails,
 exit nonzero, and its per-type table shows WHERE: every non-default case
 with a border red, all 42 GreedyLogSum cases still green, because the
@@ -29,7 +29,6 @@ from std.testing import TestSuite
 from std.memory import bitcast
 
 from gbdt.grid_creator.binarization import (
-    BORDER_TYPES_SABOTAGE,
     BORDER_TYPE_GREEDY_LOG_SUM,
     best_split,
     border_type_from_name,
@@ -114,10 +113,9 @@ def test_border_types() raises:
             for i in range(min(len(got), len(exp))):
                 if got[i] != exp[i]:
                     wrong += 1
-            if not BORDER_TYPES_SABOTAGE:
-                print("  col", cid, tname, "budget", budget, ": FAIL catboost",
-                      len(exp), "borders, ours", len(got), ",", wrong,
-                      "of the common prefix differ")
+            print("  col", cid, tname, "budget", budget, ": FAIL catboost",
+                  len(exp), "borders, ours", len(got), ",", wrong,
+                  "of the common prefix differ")
             if code == BORDER_TYPE_GREEDY_LOG_SUM:
                 failed_default += 1
             else:
@@ -125,11 +123,10 @@ def test_border_types() raises:
     for k in range(len(names)):
         print("  ", names[k], ":", type_exact[k], "of", type_cases[k],
               "cases match CatBoost by bits")
-    if BORDER_TYPES_SABOTAGE:
-        print("  SABOTAGE build: non-default failures", failed_other, "of",
+    if failed_default + failed_other != 0:
+        print("  non-default failures", failed_other, "of",
               other_with_borders, "with borders; GreedyLogSum failures",
               failed_default)
-    if failed_default + failed_other != 0:
         raise Error(
             "border types disagree with CatBoost in "
             + String(failed_default + failed_other) + " of "

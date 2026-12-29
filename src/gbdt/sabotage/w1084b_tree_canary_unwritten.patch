@@ -1,0 +1,15 @@
+--- a/gbdt/methods/greedy_subsets_searcher/greedy_search_helper.mojo
++++ b/gbdt/methods/greedy_subsets_searcher/greedy_search_helper.mojo
+@@ -6739,11 +6739,5 @@
+     # the DEVIATION 2002 error below, at the first tree.
+     # =========================================================
+-    ctx.enqueue_function[write_canary_kernel](
+-        winners_bf.unsafe_ptr(),
+-        Int32(max_depth),
+-        canary_expect,
+-        grid_dim=(1, 1, 1),
+-        block_dim=(1, 1, 1),
+-    )
++    # SABOTAGE w1084b-tree-canary-unwritten: the tree's canary never written, as on a dead device (was -D MOJOLEARN_2002_SABOTAGE)
+     mgr.stream_kernel()
+

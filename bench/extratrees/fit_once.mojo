@@ -46,7 +46,6 @@ from extratrees.impl.decisiontree.batched_levelalgo.builder import (
     upload_dataset,
     DeviceDataset,
     FOREST_ROW_SLOT_CAP,
-    FOREST_SAB_NONE,
     N_PHASES,
     PhaseClock,
 )
@@ -166,14 +165,14 @@ def main() raises:
         var nodes2 = 0
         if regression:
             var f = train_forest_regression_device_timed(
-                ctx, dev, scale, params, tree_ids, seed, FOREST_SAB_NONE,
+                ctx, dev, scale, params, tree_ids, seed,
                 FOREST_ROW_SLOT_CAP, clock,
             )
             for t in range(len(f)):
                 nodes2 += f[t].num_nodes()
         else:
             var f = train_forest_classification_device_timed(
-                ctx, dev, params, tree_ids, seed, FOREST_SAB_NONE,
+                ctx, dev, params, tree_ids, seed,
                 FOREST_ROW_SLOT_CAP, clock,
             )
             for t in range(len(f)):

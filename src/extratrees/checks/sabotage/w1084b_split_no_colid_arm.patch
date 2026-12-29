@@ -1,0 +1,9 @@
+--- a/extratrees/impl/decisiontree/batched_levelalgo/split.mojo
++++ b/extratrees/impl/decisiontree/batched_levelalgo/split.mojo
+@@ -233,5 +233,6 @@
+             else:
+                 var probe = self.split
+                 update_result = probe.update(other.split)
++            update_result = other.split.best_metric_val > self.split.best_metric_val or (other.split.best_metric_val == self.split.best_metric_val and other.split.colid == self.split.colid and other.split.quesval > self.split.quesval)  # SABOTAGE w1084b-split-no-colid-arm: a tie never decided by the column (was SPLIT_SAB_NO_COLID_ARM)
+
+         if update_result:

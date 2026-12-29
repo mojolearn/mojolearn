@@ -71,8 +71,7 @@ per-dimension score summed, MultiClass's pinned class added, one body with
 the device's `find_optimal_split_dims_kernel`), and every permutation's
 partition re-derived from the structure (`_partition_for_model`).
 
-THE NEGATIVE CONTROL. `-D MOJOLEARN_HOST_SABOTAGE=1`
-(`GBDT_ORACLE_HOST_SABOTAGE`) adds 1.0 to lambda, so every leaf moves.
+THE FAULT ARM. gbdt/sabotage/w1084b_host_leaf_lambda_cpu.patch adds 1.0 to lambda, so every leaf moves.
 
 The restatement is a prediction until measured. The four-column diff of
 the core verify (core/schema/verify_lanes*.json; old tools/identity_break.py at 838ad63a2e) on the two lanes is the measurement.
@@ -116,7 +115,6 @@ from gbdt.host.gbdt_oracle import (
     _identity_rows,
     GBDT_FLOAT32_MAX,
     GBDT_MSE_BLOCK,
-    GBDT_ORACLE_HOST_SABOTAGE,
     GBDT_PINNED_SM,
     GBDT_SENTINEL,
     GBDT_STATS_BLOCK,
@@ -814,8 +812,6 @@ def _estimate_multi(
         for leaf in range(n_leaves):  # driver-loop: over the leaves
             weights_cpu.append(Float64(sizes[leaf]))
     var lambda_reg = Float64(l2_leaf_reg)
-    comptime if GBDT_ORACLE_HOST_SABOTAGE:
-        lambda_reg = lambda_reg + 1.0
 
     # the oracle's `CurrentPoint` (the cursor's gauge) and the walker's
     # point (`SingleBinDim()` components), both at zero after `MoveTo(0)`

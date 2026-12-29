@@ -1,27 +1,17 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""The BEFORE side of DEVIATION 466's default-bits gate.
-
-Prints two 64-bit digests of one DEFAULT ExtraTrees forest -- every node
-field and every leaf bit, folded as exact bits -- one for the HOST arm and
-one for the DEVICE arm. It imports NOTHING that DEVIATION 466 added, so it
-runs unmodified on the tree before that change and on the tree after it, and
-the numbers must be equal on both sides.
-
-BOTH ARMS, and the DEVICE one is the one that matters. The host arm gained
-only a dispatch at the top of `train_classification`; the device driver's
-LEVEL CYCLE was edited in place, with the depth-wise code moved inside an
-`else`. A host-only fingerprint would be the weaker half of the claim.
-
-    # on the PRE-patch tree
-    pixi run mojo run -I . extratrees/checks/bestfirst_fingerprint.mojo
-    # paste the number into DEFAULT_FINGERPRINT in bestfirst_check.mojo
+"""Two 64-bit digests of one DEFAULT ExtraTrees forest -- every node field and
+every leaf bit, folded as exact bits -- one for the HOST arm and one for the
+DEVICE arm, printed. The digest and the fixture helpers are imported by
+borrowed_upload_check, accumulator_dispatch_fingerprint and
+shared_score_fingerprint.
 
 The fixture, the config and the seed are printed beside the number so a
 mismatch cannot be blamed on a drifted input. This file is a PROBE, not a
-check: it asserts nothing and has no PASS line. `bestfirst_check.mojo` is
-where the number becomes a gate.
+check: it asserts nothing and has no PASS line, and no check judges by a
+number it printed (`bestfirst_check.mojo` holds the default growth by its
+level order, and the device's forest to the host's).
 
 NO DURATION IS TAKEN HERE.
 """
@@ -77,10 +67,7 @@ def mix64(h_in: UInt64, v: UInt64) -> UInt64:
 
 
 def forest_fingerprint(forest: Forest) -> UInt64:
-    """MUST STAY BYTE-FOR-BYTE THE SAME FUNCTION as the copy in
-    `bestfirst_check.mojo`. It is duplicated on purpose: this file has to
-    compile against the PRE-patch tree, so it cannot import from anything
-    the patch touched."""
+    """Every node field and every leaf bit of every tree, in tree order."""
     var h = UInt64(0x243F6A8885A308D3)
     h = mix64(h, UInt64(len(forest.trees)))
     for t in range(len(forest.trees)):
@@ -108,9 +95,7 @@ def forest_fingerprint(forest: Forest) -> UInt64:
 
 
 def default_config() -> ExtraTreesConfig:
-    """MUST STAY THE SAME CONFIG as `bestfirst_check.mojo`'s
-    `bf_config(-1)`. Only fields that exist on both sides of the patch are
-    set, and `max_leaf_nodes` is deliberately left at its default."""
+    """`max_leaf_nodes` is left at its default."""
     var c = ExtraTreesConfig()
     c.n_estimators = FP_TREES
     c.max_depth = FP_DEPTH

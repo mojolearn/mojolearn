@@ -1,0 +1,15 @@
+--- a/extratrees/impl/decisiontree/batched_levelalgo/split.mojo
++++ b/extratrees/impl/decisiontree/batched_levelalgo/split.mojo
+@@ -220,10 +220,11 @@
+         var c = compare_exact_key(other.key, self.key)
++        c = Int32(0)  # SABOTAGE w1084b-split-float-key: the exact key dropped, the reduction ranks on the float gain (was SPLIT_SAB_FLOAT_KEY)
+
+         var update_result = False
+         if c > 0:
+             update_result = True
+         elif c == 0:
+             if (
+                 other.key.valid != 0
+-                and self.key.valid != 0
++                and self.key.valid < 0  # SABOTAGE w1084b-split-float-key: no keyed tie either
+             ):

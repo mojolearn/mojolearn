@@ -70,12 +70,11 @@ THE ARMS
   B. THE PATH, from the device's own report: `out_n_merges` per cell against
      `max(ceildiv(count, TPB), 1)`, so the single-block and multi-block arms
      are each named and counted rather than assumed.
-  C. SABOTAGE, one per MECHANISM, each a kernel ARGUMENT so that every arm
-     runs the SAME binary that ships. Five mechanisms: the column-major
-     indexing, the `row_ids` indirection, the multi-block combine, the NaN
-     test, and the empty sentinel. Each states what it predicts BEFORE the
-     run, and a sabotage that does not turn arm A red is a defect in this
-     FIXTURE, not a pass.
+  C. THE FIXTURE REACHES EVERY FAULT. The kernel's seven fault arms are the
+     patches extratrees/checks/sabotage/w1084b_range_*.patch (rows in
+     tools/identity_lanes/trees.checks); each must turn arm A red. The four
+     narrow ones move an exact set of cells, computed here on the host, and an
+     empty set is a defect in this FIXTURE: the arm would have nothing to move.
 """
 
 from std.math import ceildiv
@@ -105,14 +104,6 @@ from extratrees.impl.decisiontree.batched_levelalgo.kernels.builder_kernels_impl
     node_feature_range_decode_kernel,
     node_feature_range_init_kernel,
     node_feature_range_kernel,
-    RANGE_SAB_BLOCK0_ONLY,
-    RANGE_SAB_NAN_AS_VALUE,
-    RANGE_SAB_NO_ROW_IDS,
-    RANGE_SAB_NO_SENTINEL,
-    RANGE_SAB_NONE,
-    RANGE_SAB_EMPTY_NOT_IDENTITY,
-    RANGE_SAB_SIGN_UNFLIPPED,
-    RANGE_SAB_ROW_MAJOR,
     TPB_DEFAULT,
 )
 from checks.native_tests.kit import download_host_into, upload_host_into
@@ -273,8 +264,7 @@ def run_checks() raises:
             want_missing.append(e.n_missing)
 
     # ---------------------------------------------------------------------
-    # The device. One allocation set, six launches -- the shipping arm and
-    # five sabotages, all of the SAME binary, selected by a kernel argument.
+    # The device. One allocation set, one launch.
     # ---------------------------------------------------------------------
     var ctx = DeviceContext()
     # REACH, stated rather than assumed. `out_n_merges` is written ONLY by
@@ -283,7 +273,7 @@ def run_checks() raises:
     # threadblocks that ran. `enqueue_create_host_buffer` is never passed to
     # a kernel here: a kernel writing one writes nothing, silently.
     print("[device] accelerator present;", _vendor(), "-- kernels are",
-          "enqueued on it, and every arm below runs the SAME binary")
+          "enqueued on it")
 
     var d_min = ctx.enqueue_create_buffer[DType.float32](n_cells)
     var d_max = ctx.enqueue_create_buffer[DType.float32](n_cells)
@@ -334,84 +324,66 @@ def run_checks() raises:
     upload_host_into[DType.uint8](ctx, d_wl, h_wl)
     ctx.synchronize()
 
-    var arms = [
-        RANGE_SAB_NONE,
-        RANGE_SAB_ROW_MAJOR,
-        RANGE_SAB_NO_ROW_IDS,
-        RANGE_SAB_BLOCK0_ONLY,
-        RANGE_SAB_NAN_AS_VALUE,
-        RANGE_SAB_NO_SENTINEL,
-        RANGE_SAB_SIGN_UNFLIPPED,
-        RANGE_SAB_EMPTY_NOT_IDENTITY,
-    ]
-    var runs = List[RangeRun]()
+    ctx.enqueue_function[node_feature_range_init_kernel](
+        d_min.unsafe_ptr(),
+        d_max.unsafe_ptr(),
+        d_minkey.unsafe_ptr(),
+        d_maxkey.unsafe_ptr(),
+        d_missing.unsafe_ptr(),
+        d_merges.unsafe_ptr(),
+        Int32(n_cells),
+        grid_dim=ceildiv(n_cells, 64),
+        block_dim=64,
+    )
+    ctx.enqueue_function[node_feature_range_kernel[TPB]](
+        d_minkey.unsafe_ptr(),
+        d_maxkey.unsafe_ptr(),
+        d_missing.unsafe_ptr(),
+        d_merges.unsafe_ptr(),
+        d_data.unsafe_ptr(),
+        d_row_ids.unsafe_ptr(),
+        d_items.unsafe_ptr().unsafe_bitcast[NodeWorkItem](),
+        d_wl.unsafe_ptr().unsafe_bitcast[WorkloadInfo](),
+        d_colids.unsafe_ptr(),
+        Int32(N_ROWS),
+        Int32(n_cols),
+        Int32(n_sampled_cols),
+        grid_dim=(plan.n_blocks_dimx, n_sampled_cols, 1),
+        block_dim=(TPB, 1, 1),
+    )
+    # DEVIATION 204: the merge writes order-preserving KEYS; this turns
+    # them back into the `(min, max)` cells every assertion below reads.
+    ctx.enqueue_function[node_feature_range_decode_kernel](
+        d_min.unsafe_ptr(),
+        d_max.unsafe_ptr(),
+        d_minkey.unsafe_ptr(),
+        d_maxkey.unsafe_ptr(),
+        Int32(n_cells),
+        grid_dim=ceildiv(n_cells, 64),
+        block_dim=64,
+    )
+    var o_min = ctx.enqueue_create_host_buffer[DType.float32](n_cells)
+    var o_max = ctx.enqueue_create_host_buffer[DType.float32](n_cells)
+    var o_missing = ctx.enqueue_create_host_buffer[DType.int32](n_cells)
+    var o_merges = ctx.enqueue_create_host_buffer[DType.int32](n_cells)
+    download_host_into[DType.float32](ctx, d_min, o_min)
+    download_host_into[DType.float32](ctx, d_max, o_max)
+    download_host_into[DType.int32](ctx, d_missing, o_missing)
+    download_host_into[DType.int32](ctx, d_merges, o_merges)
+    ctx.synchronize()
+    # the inputs of the launches above, alive past their drain
+    _ = len(d_minkey) + len(d_maxkey) + len(d_data) + len(d_row_ids) + len(d_colids) + len(d_items) + len(d_wl)
 
-    for a in range(len(arms)):
-        var sab = arms[a]
-        ctx.enqueue_function[node_feature_range_init_kernel](
-            d_min.unsafe_ptr(),
-            d_max.unsafe_ptr(),
-            d_minkey.unsafe_ptr(),
-            d_maxkey.unsafe_ptr(),
-            d_missing.unsafe_ptr(),
-            d_merges.unsafe_ptr(),
-            Int32(n_cells),
-            grid_dim=ceildiv(n_cells, 64),
-            block_dim=64,
-        )
-        ctx.enqueue_function[node_feature_range_kernel[TPB]](
-            d_minkey.unsafe_ptr(),
-            d_maxkey.unsafe_ptr(),
-            d_missing.unsafe_ptr(),
-            d_merges.unsafe_ptr(),
-            d_data.unsafe_ptr(),
-            d_row_ids.unsafe_ptr(),
-            d_items.unsafe_ptr().unsafe_bitcast[NodeWorkItem](),
-            d_wl.unsafe_ptr().unsafe_bitcast[WorkloadInfo](),
-            d_colids.unsafe_ptr(),
-            Int32(N_ROWS),
-            Int32(n_cols),
-            Int32(n_sampled_cols),
-            Int32(sab),
-            grid_dim=(plan.n_blocks_dimx, n_sampled_cols, 1),
-            block_dim=(TPB, 1, 1),
-        )
-        # DEVIATION 204: the merge writes order-preserving KEYS; this turns
-        # them back into the `(min, max)` cells every assertion below reads.
-        # The sabotage argument goes to BOTH, because the empty-cell sentinel
-        # now lives in the decode and the key map lives in the merge.
-        ctx.enqueue_function[node_feature_range_decode_kernel](
-            d_min.unsafe_ptr(),
-            d_max.unsafe_ptr(),
-            d_minkey.unsafe_ptr(),
-            d_maxkey.unsafe_ptr(),
-            Int32(n_cells),
-            Int32(sab),
-            grid_dim=ceildiv(n_cells, 64),
-            block_dim=64,
-        )
-        var o_min = ctx.enqueue_create_host_buffer[DType.float32](n_cells)
-        var o_max = ctx.enqueue_create_host_buffer[DType.float32](n_cells)
-        var o_missing = ctx.enqueue_create_host_buffer[DType.int32](n_cells)
-        var o_merges = ctx.enqueue_create_host_buffer[DType.int32](n_cells)
-        download_host_into[DType.float32](ctx, d_min, o_min)
-        download_host_into[DType.float32](ctx, d_max, o_max)
-        download_host_into[DType.int32](ctx, d_missing, o_missing)
-        download_host_into[DType.int32](ctx, d_merges, o_merges)
-        ctx.synchronize()
-
-        var mn = List[Float32]()
-        var mx = List[Float32]()
-        var nm = List[Int32]()
-        var mg = List[Int32]()
-        for i in range(n_cells):
-            mn.append(o_min.unsafe_ptr().unsafe_load(i))
-            mx.append(o_max.unsafe_ptr().unsafe_load(i))
-            nm.append(o_missing.unsafe_ptr().unsafe_load(i))
-            mg.append(o_merges.unsafe_ptr().unsafe_load(i))
-        runs.append(RangeRun(mn^, mx^, nm^, mg^))
-
-    var base = runs[0].copy()
+    var mn = List[Float32]()
+    var mx = List[Float32]()
+    var nm = List[Int32]()
+    var mg = List[Int32]()
+    for i in range(n_cells):
+        mn.append(o_min.unsafe_ptr().unsafe_load(i))
+        mx.append(o_max.unsafe_ptr().unsafe_load(i))
+        nm.append(o_missing.unsafe_ptr().unsafe_load(i))
+        mg.append(o_merges.unsafe_ptr().unsafe_load(i))
+    var base = RangeRun(mn^, mx^, nm^, mg^)
     var failures = 0
 
     # ---------------------------------------------------------------------
@@ -493,123 +465,39 @@ def run_checks() raises:
               " speak for the arm it did not run")
 
     # ---------------------------------------------------------------------
-    # ARM C -- one sabotage per mechanism, each with its prediction stated
-    # before the count.
+    # ARM C -- the fixture holds the cells each NARROW fault arm moves
+    # (extratrees/checks/sabotage/w1084b_range_*.patch). The two broad ones,
+    # the transposed read and the dropped row_ids, move nearly every cell.
     # ---------------------------------------------------------------------
     print("")
-    print("[arm C] sabotage, one per mechanism, same binary, selected by a"
-          " kernel argument")
-
-    failures += _sabotage(
-        "column-major indexing (`col * M + row` -> `row * N + col`,"
-        " dataset.h:24)",
-        "moves nearly every cell: the transposed read lands on a different"
-        " column's values entirely",
-        runs[1], want_min, want_max, want_missing, n_cells,
-    )
-    failures += _sabotage(
-        "the row_ids indirection (`row_ids[i]` -> `i`)",
-        "moves nearly every cell: row_ids is a shuffle, so slot i and row"
-        " row_ids[i] are different rows",
-        runs[2], want_min, want_max, want_missing, n_cells,
-    )
-    failures += _sabotage(
-        "the multi-block combine (publish only from offset_blockid == 0)",
-        "moves exactly those cells where block 0's slots carry a DIFFERENT"
-        " range from all the slots -- never a single-block node, and not"
-        " every large-node cell either (see _block0_moved_cells)",
-        runs[3], want_min, want_max, want_missing, n_cells,
-    )
-    failures += _sabotage(
-        "the NaN test (`v != v` dropped, so NaN is neither counted nor"
-        " diverted)",
-        "moves n_missing and NOTHING else, in exactly the cells that"
-        " actually contain a NaN (see _nan_moved_cells)",
-        runs[4], want_min, want_max, want_missing, n_cells,
-    )
-    failures += _sabotage(
-        "the empty-cell sentinel in the DECODE (publish (+inf, -inf)"
-        " instead of (1.0, -1.0)) -- deviation 204 moved it there",
-        "moves ONLY the cells with no non-missing value: the all-NaN column"
-        " in every node, plus EVERY column of the 0-row node",
-        runs[5], want_min, want_max, want_missing, n_cells,
-    )
-
-    failures += _sabotage(
-        "the order-preserving key's NEGATIVE branch (invert-the-bits ->"
-        " set-the-sign-bit), DEVIATION 204",
-        "moves exactly the cells whose column carries a NEGATIVE value on"
-        " this node's rows, where raw-bit order is REVERSED, and leaves every"
-        " all-non-negative cell alone -- the exact set is computed by"
-        " _negative_cells and checked below",
-        runs[6], want_min, want_max, want_missing, n_cells,
-    )
-
-    # A sabotage that moves everything is not evidence either, so the three
-    # NARROW predictions above are checked for their SHAPE, not just for
-    # movement.
-    print("")
-    print("[arm C'] the narrow sabotages moved the cells they predicted and"
-          " no others")
-    failures += _moved_exactly(
-        "multi-block combine",
-        runs[3], base, n_nodes, n_sampled_cols,
+    print("[arm C] the cells each narrow fault arm would move, computed on"
+          " the host")
+    failures += _reached(
+        "multi-block combine (block0_only)",
         _block0_moved_cells(
             flat, row_ids, ranges, colids, n_nodes, n_sampled_cols,
             want_min, want_max, want_missing,
         ),
     )
-    failures += _moved_exactly(
-        "NaN test",
-        runs[4], base, n_nodes, n_sampled_cols,
-        _nan_moved_cells(want_missing),
+    failures += _reached(
+        "NaN test (nan_as_value)", _nan_moved_cells(want_missing)
     )
-    failures += _moved_exactly(
-        "empty sentinel",
-        runs[5], base, n_nodes, n_sampled_cols,
+    failures += _reached(
+        "empty cells (no_sentinel, empty_not_identity)",
         _empty_cells(ranges, colids, n_nodes, n_sampled_cols),
     )
-    var neg = _negative_cells(
-        flat, row_ids, ranges, colids, N_ROWS, n_nodes, n_sampled_cols
-    )
-    var n_neg = 0
-    for i in range(len(neg)):
-        if neg[i]:
-            n_neg += 1
-    if n_neg == 0:
-        print("  order-preserving key FAILED: this fixture has no negative"
-              " value anywhere, so RANGE_SAB_SIGN_UNFLIPPED cannot move a single"
-              " cell and the arm proves nothing")
-        failures += 1
-    else:
-        print("     (", n_neg, "of", n_cells,
-              "cells carry a negative value; on the other",
-              n_cells - n_neg,
-              "the two spellings are the same expression, so this arm"
-              " cannot move them and must not)")
-    failures += _moved_exactly(
-        "order-preserving key",
-        runs[6], base, n_nodes, n_sampled_cols, neg,
-    )
-    failures += _sabotage(
-        "the +/-inf IDENTITY an empty block relies on (publish"
-        " range_key(0.0) instead), DEVIATION 204",
-        "moves exactly the cells with an empty contribution -- the all-NaN"
-        " column in every node and every column of the 0-row node -- which"
-        " is what makes deleting 163's sentinel gate from the merge safe",
-        runs[7], want_min, want_max, want_missing, n_cells,
-    )
-    failures += _moved_exactly(
-        "empty-block identity",
-        runs[7], base, n_nodes, n_sampled_cols,
-        _empty_cells(ranges, colids, n_nodes, n_sampled_cols),
+    failures += _reached(
+        "negative values (sign_unflipped)",
+        _negative_cells(
+            flat, row_ids, ranges, colids, N_ROWS, n_nodes, n_sampled_cols
+        ),
     )
 
     print("")
     if failures == 0:
         print("range_kernel_check: PASS --", n_cells,
               "cells bit-identical, both block paths named by the device,"
-              " seven mechanisms sabotaged and each moved what it predicted")
+              " and every fault arm has cells to move")
     else:
         print("range_kernel_check: FAIL --", failures, "arm(s) red")
         raise Error("range_kernel_check failed")
@@ -637,69 +525,19 @@ def _col_name(col: Int, shapes: List[Int]) -> String:
     return shape_name(shapes[col])
 
 
-def _sabotage(
-    name: String,
-    prediction: String,
-    run: RangeRun,
-    want_min: List[Float32],
-    want_max: List[Float32],
-    want_missing: List[Int32],
-    n_cells: Int,
-) -> Int:
-    """A sabotage must turn arm A RED. If it does not, the FIXTURE is the
-    defect -- it means arm A cannot see the mechanism at all."""
-    var wrong = 0
-    for s in range(n_cells):
-        if (
-            run.min_v[s].to_bits() != want_min[s].to_bits()
-            or run.max_v[s].to_bits() != want_max[s].to_bits()
-            or run.n_missing[s] != want_missing[s]
-        ):
-            wrong += 1
-    print("  -", name)
-    print("      predicted:", prediction)
-    if wrong == 0:
-        print("      *** DEFECT IN THE CHECK ***: 0 of", n_cells,
-              "cells moved. Arm A cannot see this mechanism; the fixture is"
-              " what needs fixing, not the kernel.")
+def _reached(name: String, cells: List[Bool]) -> Int:
+    """1 when the fixture holds no cell the fault arm `name` can move: arm A
+    could not see it, and the FIXTURE is what needs fixing."""
+    var n = 0
+    for s in range(len(cells)):
+        if cells[s]:
+            n += 1
+    if n == 0:
+        print("  -", name, "*** DEFECT IN THE CHECK ***: no cell of this"
+              " fixture can show it")
         return 1
-    print("      RED as required:", wrong, "of", n_cells, "cells wrong")
+    print("  -", name, "would move", n, "of", len(cells), "cells")
     return 0
-
-
-def _moved_exactly(
-    name: String,
-    run: RangeRun,
-    base: RangeRun,
-    n_nodes: Int,
-    n_sampled_cols: Int,
-    expected_moved: List[Bool],
-) -> Int:
-    """A sabotage whose prediction is 'most of them' cannot fail. These three
-    predict an exact SET of cells, computed rather than guessed."""
-    var wrong_shape = 0
-    var moved = 0
-    for s in range(n_nodes * n_sampled_cols):
-        var did_move = (
-            run.min_v[s].to_bits() != base.min_v[s].to_bits()
-            or run.max_v[s].to_bits() != base.max_v[s].to_bits()
-            or run.n_missing[s] != base.n_missing[s]
-        )
-        if did_move:
-            moved += 1
-        if did_move != expected_moved[s]:
-            wrong_shape += 1
-    var want_n = 0
-    for s in range(len(expected_moved)):
-        if expected_moved[s]:
-            want_n += 1
-    if wrong_shape == 0:
-        print("  -", name, "moved EXACTLY the", moved,
-              "cells predicted, and no others")
-        return 0
-    print("  -", name, "SHAPE WRONG:", moved, "cells moved,", want_n,
-          "predicted,", wrong_shape, "cells disagree with the prediction")
-    return 1
 
 
 def _host_range_subset(
@@ -757,7 +595,7 @@ def _block0_moved_cells(
     want_max: List[Float32],
     want_missing: List[Int32],
 ) -> List[Bool]:
-    """Which cells the BLOCK0_ONLY sabotage moves -- COMPUTED, not guessed.
+    """Which cells the block0_only fault arm moves -- COMPUTED, not guessed.
 
     THE FIRST VERSION OF THIS PREDICTION WAS WRONG and it is worth recording
     why, because the wrong version is the obvious one. It said "every cell of
@@ -798,7 +636,7 @@ def _block0_moved_cells(
 
 
 def _nan_moved_cells(want_missing: List[Int32]) -> List[Bool]:
-    """Which cells the NAN_AS_VALUE sabotage moves -- derived, not guessed.
+    """Which cells the nan_as_value fault arm moves -- derived, not guessed.
 
     THE FIRST VERSION SAID "both NaN columns, 14 cells"; the run said 11, and
     the run was right. Dropping the `v != v` test cannot change min or max at
@@ -808,9 +646,9 @@ def _nan_moved_cells(want_missing: List[Int32]) -> List[Bool]:
     two NaN cells and the 1-row node's scattered-NaN cell, whose single row
     happens not to be a NaN.
 
-    That this sabotage moves ONLY n_missing is itself worth having stated:
+    That this arm moves ONLY n_missing is itself worth having stated:
     the NaN branch's effect on the RANGE is carried entirely by the empty
-    sentinel, which is the next sabotage.
+    sentinel, which is the next arm.
     """
     var out = List[Bool]()
     for s in range(len(want_missing)):
@@ -832,10 +670,8 @@ def _negative_cells(
 
     `range_key` and the raw bit pattern AGREE on non-negative floats and
     disagree on negative ones, so this is exactly the set
-    `RANGE_SAB_SIGN_UNFLIPPED` can move. Computing it rather than asserting "most
-    of them" is what makes the arm evidence: if this fixture ever lost its
-    negative values the predicted set would go empty, and an empty predicted
-    set with a green sabotage is a CHECK DEFECT rather than a passing check.
+    the sign_unflipped fault arm can move. If this fixture ever lost its
+    negative values the set would go empty, and `_reached` fails on that.
     """
     var out = List[Bool]()
     for nid in range(n_nodes):

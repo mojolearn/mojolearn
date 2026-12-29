@@ -1,0 +1,29 @@
+--- a/gbdt/methods/greedy_subsets_searcher/kernel/histogram_utils.mojo
++++ b/gbdt/methods/greedy_subsets_searcher/kernel/histogram_utils.mojo
+@@ -121,7 +121,7 @@
+     var stride = Int(block_dim.x) * Int(grid_dim.x)
+     var pos = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+     while pos < n_rows:
+-        var u = hist2_dither(pos)
++        var u = hist2_dither(pos + 1)  # SABOTAGE w1084b-snap-next-dither: a gradient put on the grid by the next row's dither (was -D MOJOLEARN_SNAP_SABOTAGE)
+         for s in range(1, stat_count):
+             var q = hist2_quantize(
+                 stats.unsafe_load(s * n_rows + pos), fixed_scale, u
+@@ -149,7 +149,7 @@
+     var stride = Int(block_dim.x) * Int(grid_dim.x)
+     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+     while i < n:
+-        var u = hist2_dither(i)
++        var u = hist2_dither(i + 1)  # SABOTAGE w1084b-snap-next-dither
+         var q = hist2_quantize(plane.unsafe_load(i), fixed_scale, u)
+         var v = Float32(0.0)
+         if q != Int32(0):
+@@ -172,7 +172,7 @@
+     var stride = Int(block_dim.x) * Int(grid_dim.x)
+     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+     while i < n:
+-        var u = hist2_dither(i)
++        var u = hist2_dither(i + 1)  # SABOTAGE w1084b-snap-next-dither
+         var q = hist2_quantize(plane.unsafe_load(i), fixed_scale, u)
+         var v = Float32(0.0)
+         if q != Int32(0):

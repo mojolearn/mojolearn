@@ -1,0 +1,9 @@
+--- a/isolation_forest/impl/isolation_tree_builder.mojo
++++ b/isolation_forest/impl/isolation_tree_builder.mojo
+@@ -275,5 +275,5 @@
+     order", so the order is a choice this implementation had to make and name."""
+     var first = UInt64(curand(rng_state))
+     var second = UInt64(curand(rng_state))
+-    return (first << 32) | second
++    return (second << 32) | first  # SABOTAGE w1084b-iforest-draw-words-swapped: curand_u64's two draws in the other order, DEVIATION 750 (was -D MOJOLEARN_IF_SABOTAGE_U64_SWAP)
+

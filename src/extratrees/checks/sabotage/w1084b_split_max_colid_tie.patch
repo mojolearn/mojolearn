@@ -1,0 +1,9 @@
+--- a/extratrees/impl/decisiontree/batched_levelalgo/split.mojo
++++ b/extratrees/impl/decisiontree/batched_levelalgo/split.mojo
+@@ -230,5 +230,6 @@
+                 update_result = keyed_tie_wins(
+                     tie_salt, other.split, self.split
+                 )
++                update_result = other.split.colid > self.split.colid or (other.split.colid == self.split.colid and other.split.quesval > self.split.quesval)  # SABOTAGE w1084b-split-max-colid-tie: an exact tie goes to the highest column and not to the keyed rank (was SPLIT_SAB_MAX_COLID_TIE)
+             else:
+                 var probe = self.split

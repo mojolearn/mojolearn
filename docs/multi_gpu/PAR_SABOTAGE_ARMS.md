@@ -40,7 +40,8 @@ parts)`, which `_run_reference` catches and hashes.
 (2026-12-28: the SVM, NEIGHBORS, KMEANS, GLM, DBSCAN, FOREST_POOL and HIERARCHY rows, and the GRAM define in
 `src/glm/blocked_moments_multi_gpu.mojo`, are patches now, the arms `w1084ea-*-owner-*` of
 `tools/identity_lanes/coverage_sabotage.tsv`: the same shift for every rank above 0, caught by the verify's
-multi-driver check, two ranks on one GPU.)
+multi-driver check, two ranks on one GPU. The GBDT and ISOLATION_FOREST rows too: `w1084b-owner-group-early` and
+`w1084b-iforest-owner-stream-early`, the fault in `src/isolation_forest/multi_gpu.mojo` now.)
 
 | define | module(s) | lanes it is for |
 |---|---|---|
