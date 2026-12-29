@@ -35,6 +35,7 @@ from std.memory import bitcast
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from core.rows_log_word import log_or_inf
+from core.fold_x_device import fold_x_fill, fold_x_store_into  # lane w1090c: `rows_device`'s float32 rows in a slot
 
 from checks.numerics import portable_sqrtf
 from core.soft_f64 import (
@@ -255,7 +256,8 @@ def rows_device(ctx: DeviceContext, call: RowsCall) raises:
     if wide:
         ctx.enqueue_copy(dst_buf=d_s64, src_ptr=_U64P(unsafe_from_address=call.src))
     else:
-        ctx.enqueue_copy(dst_buf=d_s32, src_ptr=_F32P(unsafe_from_address=call.src))
+        # (lane w1090c) host words as before, or THE FOLD X WORD of a slot: a fit's sample weights lent on the device
+        fold_x_fill(ctx, d_s32, call.src, nsrc)
     var blocks = max(1, min(ROWS_MAX_BLOCKS, (call.n + ROWS_TPB - 1) // ROWS_TPB))
     ctx.enqueue_function[rows_kernel](
         Int32(call.mode), d_s32.unsafe_ptr(), d_s64.unsafe_ptr(), Int32(call.k), Int64(call.n),
@@ -266,6 +268,9 @@ def rows_device(ctx: DeviceContext, call: RowsCall) raises:
         ctx.enqueue_copy(dst_ptr=_U8P(unsafe_from_address=call.dst), src_buf=d_d8)
     elif wide:
         ctx.enqueue_copy(dst_ptr=_U64P(unsafe_from_address=call.dst), src_buf=d_d64)
+    elif call.dst < 0:
+        # (lane w1090c) a negative dst names a slot: the float32 answer stays on the device for the next entry
+        fold_x_store_into(ctx, call.dst, d_d32, ndst)
     else:
         ctx.enqueue_copy(dst_ptr=_F32P(unsafe_from_address=call.dst), src_buf=d_d32)
     ctx.synchronize()
