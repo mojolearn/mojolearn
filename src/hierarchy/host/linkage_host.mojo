@@ -30,23 +30,17 @@ module:
   * sorts the m - 1 tree edges by the packed key (the oracle's
     `merge_sort_u64_with_index_host`). The merge tree is built from them by
     x_cluster/single_order.mojo, both columns' body.
-THE NEGATIVE CONTROL is the oracle's: `-D MOJOLEARN_HOST_SABOTAGE=1` selects
-the MAXIMUM under the same order (Kruskal walking the keys descending builds
-the maximum spanning tree) and emits the edges descending, as the oracle's
-sabotaged walk accepts them.
+THE FAULT ARM (hierarchy/checks/sabotage/w1084e_linkage_host_max_tree.patch)
+selects the MAXIMUM under the same order: the maximum spanning tree.
 
 Checked against the oracle, cell for cell, by
 `hierarchy/checks/linkage_host_check.mojo` (planted ties, signed zero)."""
-from std.sys.compile import is_defined
-
 from checks.numerics import ftz, identical_mul_add, identical_sqrt
 from x_decomp.host_cells import ftz_v, host_cells, mul_add_v
 from core.host_predict_threads import host_list_ptr
 from hierarchy.checks.edge_order import pack_edge_key, unpack_edge_hi, unpack_edge_lo, weight_order_key
 from hierarchy.checks.linkage_oracle import host_row_norms_pinned
 from hierarchy.impl.sparse.op.sort import merge_sort_u64_with_index_host
-
-comptime LINKAGE_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
 
 #: Vertices per task in one Prim step.
 comptime PRIM_CHUNK = 2048
@@ -67,10 +61,7 @@ def _edge_dist(acc: Float32, n_a: Float32, n_b: Float32, is_sqrt: Bool) -> Float
 
 @always_inline
 def _select_key(key: UInt64) -> UInt64:
-    """The key Prim minimizes: the packed key, or its complement under the
-    sabotage (the maximum spanning tree)."""
-    comptime if LINKAGE_HOST_SABOTAGE:
-        return ~key
+    """The key Prim minimizes: the packed key."""
     return key
 
 

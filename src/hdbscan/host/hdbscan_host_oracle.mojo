@@ -50,16 +50,14 @@ selection method other than eom and leaf, a non-positive or non-finite
 alpha, more rows than PAIRWISE_MAX_ROWS, min_cluster_size below 2 or above
 n_rows, and NaN distances or non-finite mutual reachability cells.
 
-THE SABOTAGE. `-D MOJOLEARN_HOST_SABOTAGE=1` reads the core distance one
-slot early (the (k - 1)-th neighbor instead of the k-th), so every core
-distance, and with it the whole graph, differs.
+THE FAULT ARMS (patches under hdbscan/checks/sabotage/): the core distance read
+one slot early (w1084e_core_slot_early_host), and the lowest bit of every
+predicted probability and membership (w1084e_predict_low_bit_host).
 """
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 # SHIPS: compiled into a CPU host binding (bindings/mojolearn/host_surface.py names which); product, not only a check.
 
-
-from std.sys.compile import is_defined
 from std.memory import unsafe_memcpy  # lane w530-t16: the MST copies of gen_min_span_tree
 from core.host_parallel import host_parallelize
 
@@ -142,8 +140,6 @@ from checks.numerics import (
 )
 from std.memory import bitcast
 
-comptime HDBH_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
-
 comptime HDBH_SELECTION_EOM = 0
 comptime HDBH_SELECTION_LEAF = 1
 comptime HDBH_METRIC_L2_SQRT_EXPANDED = 1
@@ -190,15 +186,7 @@ struct HdbscanHostPredict(Movable):
     """The nearest mutual reachability neighbor of each query, which
     `hdbh_membership_vector` reads."""
     var prediction_lambdas: List[Float32]
-    """`1 / min_mr_dist` (FLOAT32_MAX at zero), before any sabotage."""
-
-
-comptime HDBH_PREDICT_SABOTAGE = (
-    HDBH_HOST_SABOTAGE or is_defined["MOJOLEARN_HDBSCAN_PREDICT_SABOTAGE"]()
-)
-"""The prediction pass's negative control. It rides on the family's
-`-D MOJOLEARN_HOST_SABOTAGE=1`, and `-D MOJOLEARN_HDBSCAN_PREDICT_SABOTAGE=1`
-arms it ALONE, so a fit stays correct and only the query pass moves."""
+    """`1 / min_mr_dist` (FLOAT32_MAX at zero)."""
 
 
 def hdbh_i32_ptr(x: List[Int32]) -> HdbhI32Ptr:
@@ -296,12 +284,6 @@ def hdbh_approximate_predict_ptr(
         var prob = Float32(0.0)
         cluster_probability_row(labels[unsafe_offset=Int(best_ind)], lam, iic, dth, sc, tl, nl, got, prob)
         out_labels.append(got)
-        comptime if HDBH_PREDICT_SABOTAGE:
-            # THE SABOTAGE ARM: the lowest bit of every probability. Wrong
-            # on purpose.
-            prob = bitcast[DType.float32](
-                bitcast[DType.uint32](prob) ^ UInt32(1)
-            )
         out_probs.append(prob)
     _ = len(idx)  # `ipp` reads it through the loop
     _ = len(dist)
@@ -413,12 +395,6 @@ def hdbh_soft_pass(
             soft_outlier_body(md, hp, rdp, r, ns, op)
             soft_prob_body(md, hp, rlp, deap, selp, nl, r, ns, pp)
             soft_combine_body(md, op, dmp, pp, r, ns, outp)
-            comptime if HDBH_PREDICT_SABOTAGE:
-                # THE SABOTAGE ARM: the lowest bit of every membership cell.
-                # Wrong on purpose.
-                for k in range(r * ns, (r + 1) * ns):
-                    var v = outp.unsafe_load(k)
-                    outp.unsafe_store(k, bitcast[DType.float32](bitcast[DType.uint32](v) ^ UInt32(1)))
 
     if n_rows > 0:
         if tasks == 1:
@@ -589,10 +565,6 @@ def hdbh_core_distances(
     var idx = List[UInt32](length=m * k, fill=UInt32(0))
     seam_host_knn_search(x, m, x, m, n, k, KNN_HOST_METRIC_FROM_IS_SQRT, True, dist, idx)
     var slot = k - 1
-    comptime if HDBH_HOST_SABOTAGE:
-        # THE SABOTAGE ARM: one neighbor early. Wrong on purpose.
-        if slot > 0:
-            slot = slot - 1
     var core = List[Float32](capacity=m)
     for row in range(m):
         core.append(dist[row * k + slot])

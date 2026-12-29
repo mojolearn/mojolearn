@@ -22,6 +22,7 @@ cluster/checks/host_gemm_check.mojo	cluster/checks/sabotage/host_gemm_leaf_order
 cluster/checks/host_gemm_check.mojo	cluster/checks/sabotage/host_gemm_flush.patch
 hierarchy/checks/linkage_host_check.mojo	hierarchy/checks/sabotage/linkage_host_tie_order.patch
 hierarchy/checks/linkage_host_check.mojo	hierarchy/checks/sabotage/linkage_host_fold_order.patch
+hierarchy/checks/linkage_host_check.mojo	hierarchy/checks/sabotage/w1084e_linkage_host_max_tree.patch
 x_cluster/checks/moments_check.mojo	x_cluster/checks/sabotage/5110_host_gemm_copy.patch
 x_cluster/checks/gauss_check.mojo	x_cluster/checks/sabotage/5108_host_gauss_fold.patch
 x_cluster/checks/ap_check.mojo	x_cluster/checks/sabotage/5106_host_ap_colfold.patch

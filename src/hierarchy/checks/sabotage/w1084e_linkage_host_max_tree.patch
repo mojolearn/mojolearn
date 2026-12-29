@@ -1,0 +1,9 @@
+--- a/hierarchy/host/linkage_host.mojo
++++ b/hierarchy/host/linkage_host.mojo
+@@ -62,5 +62,5 @@
+ @always_inline
+ def _select_key(key: UInt64) -> UInt64:
+     """The key Prim minimizes: the packed key."""
+-    return key
++    return ~key  # SABOTAGE w1084e-linkage-host-max-tree (was -D MOJOLEARN_HOST_SABOTAGE): the maximum spanning tree
+

@@ -1,13 +1,9 @@
-diff --git a/hierarchy/host/linkage_host.mojo b/hierarchy/host/linkage_host.mojo
-index f4ce9a7c9..dbcad18a0 100644
 --- a/hierarchy/host/linkage_host.mojo
 +++ b/hierarchy/host/linkage_host.mojo
-@@ -71,7 +71,7 @@ def _select_key(key: UInt64) -> UInt64:
-     sabotage (the maximum spanning tree)."""
-     comptime if LINKAGE_HOST_SABOTAGE:
-         return ~key
+@@ -62,5 +62,5 @@
+ @always_inline
+ def _select_key(key: UInt64) -> UInt64:
+     """The key Prim minimizes: the packed key."""
 -    return key
-+    return (key & UInt64(0xFFFFFFFF00000000)) | (~key & UInt64(0xFFFFFFFF))
- 
- 
- @fieldwise_init
++    return (key & UInt64(0xFFFFFFFF00000000)) | (~key & UInt64(0xFFFFFFFF))  # SABOTAGE linkage-host-tie-order: ties to the highest edge
+
