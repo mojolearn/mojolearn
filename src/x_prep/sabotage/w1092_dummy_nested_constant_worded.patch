@@ -1,11 +1,12 @@
 diff --git a/core/member_plan_cw.mojo b/core/member_plan_cw.mojo
 --- a/core/member_plan_cw.mojo
 +++ b/core/member_plan_cw.mojo
-@@ -115,7 +115,7 @@
+@@ -113,7 +113,7 @@
+ def member_cw_absent_words(constant: String, listed: String) -> String:
      """scikit-learn's refusal of a dict's key that names no class, `listed` the classes it leaves out: compute_class_weight's,
-     or (`constant`) DummyClassifier.fit's (sklearn/dummy.py), where those are all of them."""
--    if constant:
-+    if constant and listed == "":  # SABOTAGE w1092-dummy-nested-constant-worded
-         return "The constant target value must be present in the training data. Possible values are: " + listed + "."
+     or (`constant`: the one given; "" for a dict) DummyClassifier.fit's (sklearn/dummy.py), where those are all of them."""
+-    if constant.byte_length() > 0:
++    if constant.byte_length() > 0 and listed == "":  # SABOTAGE w1092-dummy-nested-constant-worded
+         return ("The constant target value must be present in the training data. You provided constant=" + constant
+                 + ". Possible values are: " + listed + ".")
      return class_weight_absent_words(listed)
-

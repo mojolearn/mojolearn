@@ -1,0 +1,12 @@
+diff --git a/model_selection/msel_search_run.mojo b/model_selection/msel_search_run.mojo
+--- a/model_selection/msel_search_run.mojo
++++ b/model_selection/msel_search_run.mojo
+@@ -2369,7 +2369,7 @@
+                 # fit on those rows would be: a failed fit, by error_score (core/member_plan_cw.mojo). Two compares for a
+                 # candidate without one, on such a fold alone
+                 p.classes = len(fold_held[f])
+-                if member_plan_cw_dict(p):
++                if n < 0 and member_plan_cw_dict(p):  # SABOTAGE w1092b-fold-dict-not-narrowed: a fold that lacks a class is handed every class's weight
+                     try:
+                         member_plan_cw_narrow(p, fold_held[f])
+                     except error:

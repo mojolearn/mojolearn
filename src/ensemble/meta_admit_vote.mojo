@@ -58,8 +58,8 @@ False and its caller keeps the meta door's own path), and what the C admission d
      nested-meta P3 b: Voting, Stacking's bases and final estimator, OneVsRest's 0 / 1 units: its table over each
      unit's codes, core/member_plan_cw.mojo `member_plan_cw_table`); CalibratedClassifierCV (y as given) and
      MultiOutputClassifier (each output's labels) -> SERVED too (nested-meta AUDIT H: the dict re-keyed by class code
-     over each fit's labels at the fit-time admission, `_nested_cw_renew`; a lacking calibration fold reads it over
-     the classes it holds); None is served, and 'balanced' where the nested kind packs it into its NEW words (they travel in the
+     over each fit's labels, which the fit-time admission keeps for it, ensemble/meta_admit_named.mojo `_values_given`,
+     core/member_plan_cw.mojo `member_plan_cw_rekey`; a lacking calibration fold reads it over the classes it holds); None is served, and 'balanced' where the nested kind packs it into its NEW words (they travel in the
      clone); a kind that packs 'balanced' as a FIT OPTION word (lane M-TREES: the forests' and extra-trees'
      FM_OPTION_CLASS_WEIGHT) is now carried to the nested fits by the member set (audit doors-meta G:
      ensemble/meta_admit.mojo `meta_nested_carry`; was refused as META_NESTED_OPTIONS, fallback table row 8b); a
@@ -86,11 +86,9 @@ from core.member_schema import schema_find, schema_type_name
 from core.member_schema import _truthy  # the reader's truth of a value (flatten_transform)
 from core.member_schema_cache import schema_estimator_ref
 from core.member_host_door import member_host_aux_admit  # lane nested-meta P3 a3: a default's lent array words
-from core.member_plan_cw import member_nested_class_dict
-from core.member_host_door import member_host_cw_codes_spec  # nested-meta AUDIT H: a dict over a fit's labels
 from core.member_schema_types import (
     SchemaEstimator, SchemaParam, SchemaValue, SCHEMA_VALUE_INT,
-    SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT, SCHEMA_VALUE_ESTIMATOR,
+    SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_ESTIMATOR,
     SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_HANDLE_DROP, SCHEMA_HANDLE_PASSTHROUGH, SCHEMA_ESTIMATOR_CLASSIFIER,
     SCHEMA_ESTIMATOR_REGRESSOR,
 )
@@ -110,7 +108,6 @@ from ensemble.ensemble_member import (
     META_MULTI_CLASSIFIER, META_MULTI_REGRESSOR, META_PARAM_COUNT, META_CAL_BINARY_MARKER_WORDS, meta_plan_refuse,
     META_MULTI_HOST_DECODE,
     meta_plan_split, meta_state_folds, meta_state_split,
-    meta_state_nested_cw,  # nested-meta AUDIT H
     meta_state_label_one,  # lane w708c
     meta_plan_semi, meta_plan_search_kept, meta_state_first_plan, meta_state_class_places, meta_state_calibrates_whole,
     SEMI_NONE, SEMI_ENDS, SEMI_BINARY, SEMI_CALIBRATED,  # lane w973 (`meta_calibrated_semi`)
@@ -341,8 +338,8 @@ def _admit_calibrated(e: SchemaEstimator, given: SchemaGiven, packed: SchemaPack
     # a LabelPropagation / LabelSpreading base (lane p3-e0b: was refused, `_CAL_MARKER_PENDING`): its unlabeled
     # marker is read over each fit's labels by the fit-time admission (`meta_vote_renew`), as the Python admission
     # reads it at each fit (`_admit_cal_base`)
-    # a class_weight dict: read over each fit's labels by the fit-time admission (nested-meta AUDIT H, was
-    # `_cw_dict_refusal`): `_nested_cw_renew`, a lacking fold's over the classes it holds (ensemble_member `_fit_cal`)
+    # a class_weight dict: read over each fit's labels, which the fit-time admission keeps (nested-meta AUDIT H, was
+    # `_cw_dict_refusal`; `_values_given`), a lacking fold's over the classes it holds (ensemble_member `_fit_cal`)
     # method='sigmoid' unless the door's equality says 'isotonic' (a value the fit refuses reads as 'sigmoid')
     var sigmoid = not _is_text(_final(e, given, "method"), "isotonic")
     var whole = _word(packed, 3) != 0.0
@@ -379,8 +376,8 @@ def _admit_multi(e: SchemaEstimator, given: SchemaGiven, kind: Int, cap: Int,
     if base.kind != SCHEMA_VALUE_ESTIMATOR:
         return _refused(kind, cap, _not_estimator(e, base), made, nested)
     _clone(_handle(base), made)
-    # a class_weight dict: read over each output's labels by the fit-time admission (nested-meta AUDIT H, was
-    # `_cw_dict_refusal`): `_nested_cw_renew`
+    # a class_weight dict: read over each output's labels, which the fit-time admission keeps (nested-meta AUDIT H, was
+    # `_cw_dict_refusal`; `_values_given`)
     var needs = MEMBER_CAN_FIT | MEMBER_CAN_PREDICT
     if classifier:
         # a SEARCH base is served (lane w22-meta, THE NESTED SEARCH RENEW): the carrier's fit-time admission admits it
@@ -668,7 +665,6 @@ def meta_vote_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: 
         # scikit-learn reads any labels)
         if y.given() and (labelled or y.cols > 1):
             meta_admit_encode_outputs(y, record.name, fit)
-        _nested_cw_renew(entry, y, classes, labelled, fit, True)  # nested-meta AUDIT H: one compare without a dict
         meta_multi_label_one(entry[].state, fit, classes)
         return fit^
     ref e = schema_estimator_ref(record.index)[]
@@ -693,8 +689,7 @@ def meta_vote_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: 
     # words before reading anything, so its base is not read here (its state holds no base plan: nothing ends in one)
     meta_calibrated_semi(entry[].state, y, labelled, record.name, fit)
     # (a FrozenEstimator base's classes are compared with y's for every kind in one place, lane w971:
-    # ensemble/meta_frozen_admit.mojo)
-    _nested_cw_renew(entry, y, classes, labelled, fit, False)  # nested-meta AUDIT H: one scan without a dict
+    # ensemble/meta_frozen_admit.mojo; its class_weight dict is told the labels as every kind's is, `_values_given`)
     return fit^
 
 
@@ -858,45 +853,6 @@ def meta_multi_label_one(state: Int, fit: MetaAdmitFit, classes: Int) raises:
     meta_state_label_one(state, words)
 
 
-def _nested_cw_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, labelled: Bool, mut fit: MetaAdmitFit,
-                     multi: Bool) raises:
-    """nested-meta AUDIT H (was refused at construction, `_cw_dict_refusal`): a CalibratedClassifierCV's or a
-    MultiOutputClassifier's nested class_weight DICT read over THIS fit's labels, as scikit-learn's calibration folds
-    and its per-output fits hand the estimator y as given: the dict re-keyed by class code (core/member_host_door.mojo
-    `member_host_cw_codes_spec`) over the encoded labels (a calibration's labels encoded here once when the fit gave
-    labels: the C owner then hands the member fit these codes, as for a LabelPropagation base; each output's labels),
-    or over the class codes the caller gave, written onto the state's base plan(s) (core/ensemble_member.mojo
-    `meta_state_nested_cw`). Nothing for a nested estimator without a dict (a scan of its named values). Once per
-    fit."""
-    ref record = entry[].record
-    if len(record.nested_keys) == 0 or len(record.nested_values) == 0:
-        return
-    # (its class_weight dict, or a DummyClassifier's constant)
-    var given = member_nested_class_dict(record.nested_keys[0], record.nested_values[0])
-    if given.kind != SCHEMA_VALUE_DICT:
-        return
-    var specs = List[List[Float64]]()
-    var names = List[List[String]]()
-    if not multi and labelled and not fit.encoded():
-        meta_admit_encode(y, record.name, fit)
-    if fit.encoded():
-        var outputs = len(fit.labels) if multi else 1
-        for j in range(outputs):  # small-loop(the outputs: one spec each, once per fit)
-            var one = List[MemberLabels]()
-            one.append(fit.labels[j].copy())
-            var printed = List[String]()
-            specs.append(member_host_cw_codes_spec(given, one, True, fit.labels[j].count(),
-                                                   printed))
-            names.append(printed^)
-    elif classes > 0:
-        var printed = List[String]()
-        specs.append(member_host_cw_codes_spec(given, List[MemberLabels](), False, classes,
-                                               printed))
-        names.append(printed^)
-    if len(specs) > 0:
-        meta_state_nested_cw(entry[].state, specs^, names^)
-
-
 def _record_value(e: SchemaEstimator, keys: List[String], values: List[SchemaValue], name: String) -> SchemaValue:
     """The state's named value `name`, else its schema default (None for a parameter `e` does not have)."""
     for i in range(len(keys)):  # small-loop(the state's named values, once per fit)
@@ -1051,7 +1007,7 @@ def _vote_weights(value: SchemaValue, listed: SchemaValue, m: Int, mut weights: 
 
 # TOMBSTONE-free deletion (nested-meta AUDIT H, 2026-12-09): `_cw_dict_refusal` (the construction refusal of a nested
 # class_weight dict) went with its last callers, CalibratedClassifierCV and MultiOutputClassifier, which now read the
-# dict over each fit's labels (`_nested_cw_renew`); a refusal, not an experiment arm.
+# dict over each fit's labels (ensemble/meta_admit_named.mojo `_values_given`); a refusal, not an experiment arm.
 
 
 def _not_estimator(e: SchemaEstimator, value: SchemaValue) -> String:

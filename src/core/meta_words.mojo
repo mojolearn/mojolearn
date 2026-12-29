@@ -319,7 +319,9 @@ def meta_told_places(held: List[Int]) raises -> List[List[Int32]]:
 # the codes are the numbers, as scikit-learn's label encoders hand them. The words are put on each fit's own copy of the
 # plan, after its seeds (ensemble/ensemble_member.mojo `_add_plan`, model_selection/msel_search_run.mojo). An estimator that
 # is handed codes and reads which labels they are (UMAP: core/member_label_texts.mojo `member_label_reads`) is told in the
-# same words, the labels' texts where they are texts (core/label_values.mojo has the two forms and META_VALUES_MARK).
+# same words, the labels' texts where they are texts (core/label_values.mojo has the two forms and META_VALUES_MARK). So is
+# a meta-estimator that hands its y on to a classifier with a class_weight dict, whose keys are labels: it matches them to
+# its codes itself (core/member_plan_cw.mojo `member_plan_cw_rekey`) and the classifier is told its class weights alone.
 
 
 # THE ROW WEIGHTS OF A PIPELINE'S STEPS (lane w1001): scikit-learn's `step__sample_weight` fit keyword, which a
@@ -524,7 +526,17 @@ def meta_labels_read(plan: MemberPlan) -> Bool:
             and (Int(plan.params[META_PARAM_KIND_RENEW]) & META_PARAM_LABELS_READ) != 0)
 
 
-def meta_values_tell(mut plan: MemberPlan, values: List[Float32]):
+def meta_dicts_read(plan: MemberPlan) -> Bool:
+    """`meta_labels_read` of a class_weight dict (or a DummyClassifier's constant) that a step or an entry of `plan` is
+    given, itself or below it (META_PARAM_DICTS_READ). A few compares, once per nested meta-estimator."""
+    if plan.family != MEMBER_FAMILY_ENSEMBLE or len(plan.params) != META_PARAM_COUNT:
+        return False
+    var kind = Int(plan.params[0])
+    return ((kind == META_PIPE_CLASSIFIER or kind == META_PIPE_REGRESSOR or kind == META_UNION or kind == META_COLUMNS)
+            and (Int(plan.params[META_PARAM_KIND_RENEW]) & META_PARAM_DICTS_READ) != 0)
+
+
+def meta_values_tell(mut plan: MemberPlan, values: List[Float64]):
     """`plan`, the copy one fit is made with, told the numbers of its codes 0, 1, .. (none: the codes themselves), before
     any seeds it was given. Once per such fit: a few words."""
     _told_drop(plan, False, False, True)
@@ -553,13 +565,13 @@ def meta_values_narrow(mut plan: MemberPlan, held: List[Int32]):
         words.append(plan.fit_options[i])
     words.append(META_VALUES_MARK)
     if count > 1 and plan.fit_options[at + 2] != plan.fit_options[at + 2]:  # (texts: core/label_values.mojo)
-        var told = List[Float32](capacity=count)
+        var told = List[Float64](capacity=count)
         for i in range(count):  # small-loop(the texts' words)
-            told.append(Float32(plan.fit_options[at + 2 + i]))
+            told.append(plan.fit_options[at + 2 + i])
         var texts = label_values_pick(told, held)
         words.append(Float64(len(texts)))
         for i in range(len(texts)):  # small-loop(those of the classes the rows hold)
-            words.append(Float64(texts[i]))
+            words.append(texts[i])
     else:
         words.append(Float64(len(held)))
         for c in range(len(held)):  # small-loop(the classes the rows hold)
@@ -630,7 +642,7 @@ def meta_kept_tell(mut plan: MemberPlan, kepts: List[List[Int]]):
 
 
 def meta_told_given(params: Int, count: Int, mut kepts: List[List[Int]], mut held: List[Int],
-                    mut values: List[Float32], mut valued: Bool, mut steps: MetaStepWeights) -> Int:
+                    mut values: List[Float64], mut valued: Bool, mut steps: MetaStepWeights) -> Int:
     """What `meta_kept_tell` (`kepts`), `meta_held_tell` (`held`: the admission's class count, the place of -1, then the
     places), `meta_values_tell` (`values`; `valued`: said, with none where the codes are the numbers) and
     `meta_steps_tell` (`steps`) put before a fit's option words (`params` their address, `count` their number), each left
@@ -666,9 +678,9 @@ def meta_told_given(params: Int, count: Int, mut kepts: List[List[Int]], mut hel
                 steps.weigh(path^, column^)
         elif words[unsafe_offset=at] == META_VALUES_MARK:
             valued = True
-            values = List[Float32]()
+            values = List[Float64]()
             while i < end:  # small-loop(the classes)
-                values.append(Float32(words[unsafe_offset=i]))
+                values.append(words[unsafe_offset=i])
                 i += 1
         elif words[unsafe_offset=at] == META_HELD_MARK:
             held = List[Int]()
@@ -962,7 +974,7 @@ def meta_carrier_alone(plan: MemberPlan) -> Bool:
     Pipeline that ends in an estimator that reads -1 as no label: its column-vector y is raveled, with the warning, as that
     of the same estimator over any other is. Asked only of a fit given an (n, 1) y."""
     return ((meta_carrier_renews(plan) or meta_carrier_compares(plan) or meta_values_renews(plan)
-             or _kind_renew(plan, META_PIPE_CLASSIFIER, META_PARAM_RENEW_SEMI)) and not (
+             or _kind_renew(plan, META_PIPE_CLASSIFIER, META_PARAM_RENEW_SEMI | META_PARAM_DICTS_READ)) and not (
         meta_vote_renews(plan) or meta_columns_renews(plan) or meta_nested_names_renews(plan) or meta_more_renews(plan)
         or meta_rfe_renews(plan)  # (an RFE over a search: scikit-learn's leaves a column y as it is)
         or _kind_renew(plan, META_PIPE_CLASSIFIER, META_PARAM_RENEW_LABELS | META_PARAM_RENEW_FROZEN
@@ -1006,6 +1018,10 @@ comptime META_PARAM_RENEW_TEXTS = 128
 #: codes and reads which labels they are (UMAP's target_metric 'categorical' and 'string'): its fit-time admission keeps what
 #: the labels are, numbers or texts, and each fit below is told (`meta_labels_read`, `meta_values_tell`).
 comptime META_PARAM_LABELS_READ = 256
+#: The same of a classifier in it, at any depth, that is given a class_weight dict (or is a DummyClassifier with a constant):
+#: the dict is keyed by the labels of the y it is fitted on, so what its codes stand for is kept and told likewise
+#: (`meta_dicts_read`); a column-vector y is raveled as without the dict (`meta_carrier_alone`).
+comptime META_PARAM_DICTS_READ = 512
 
 
 @always_inline
@@ -1024,11 +1040,11 @@ def meta_columns_renews(plan: MemberPlan) -> Bool:
 def meta_pipe_renews(plan: MemberPlan) -> Bool:
     """Whether a state on `plan` is a classifier Pipeline with a step that reads y as numbers, or whose last step is a
     FrozenEstimator or reads -1 as no label (`META_PARAM_RENEW_LABELS`, `META_PARAM_RENEW_FROZEN`, `META_PARAM_RENEW_SEMI`
-    in its own word) or that holds an estimator that reads which labels its codes are (`META_PARAM_LABELS_READ`); or a
-    Pipeline that ends in no classifier and reads y as classes alone (`META_PARAM_RENEW_TEXTS`). Three compares."""
+    in its own word) or that holds an estimator that reads which labels its codes are (`META_PARAM_LABELS_READ`) or is
+    given a dict keyed by them (`META_PARAM_DICTS_READ`); or a Pipeline that ends in no classifier and reads y as classes alone (`META_PARAM_RENEW_TEXTS`). Three compares."""
     return (_kind_renew(plan, META_PIPE_CLASSIFIER,
                         META_PARAM_RENEW_LABELS | META_PARAM_RENEW_FROZEN | META_PARAM_RENEW_SEMI
-                        | META_PARAM_LABELS_READ)
+                        | META_PARAM_LABELS_READ | META_PARAM_DICTS_READ)
             or _kind_renew(plan, META_PIPE_REGRESSOR, META_PARAM_RENEW_TEXTS))
 
 

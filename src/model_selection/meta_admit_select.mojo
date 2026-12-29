@@ -41,8 +41,8 @@ and the estimator's admission (leaf, META, the dotted path) are KEPT in the plan
 FIT where the door raises them (core/ensemble_member.mojo `meta_plan_rfe_door`, `_rfe_check`: after X, before
 n_features_to_select / after step's check), with the sample_weight words of an estimator that reads none. Raised
 here: only the C ABI's own words (a stale, foreign or raw-words handle, `meta_nested_of_handle`) and the C_PENDING
-refusals (a nested class_weight dict; IterativeImputer has none left: lane w35-core serves a meta-estimator of another
-library and a search or a carrier of a search at `_admit_iterimp`).
+refusals (IterativeImputer has none left: lane w35-core serves a meta-estimator of another library and a search or a
+carrier of a search at `_admit_iterimp`).
 
 SECOND BINARY: compiled into the C library only (core/meta_admit.mojo reads the C state table); no state of its own.
 Cost: once per META construction: one clone, one capability call (a leaf RFE estimator), a handful of compares and
@@ -504,12 +504,6 @@ def _rfe_weights_words(clone: MetaNested, mask: Int) -> String:
     return "TypeError: " + clone.name + ".fit() got an unexpected keyword argument 'sample_weight'"
 
 
-# nested-meta AUDIT H (2026-12-09): `_rfe_cw_dict` (RFE's construction refusal of an estimator made with a class_weight
-# DICT) is deleted: the RFE fit reads the dict over its labels (core/member_host_door.mojo `_nested_cw_codes`, the codes
-# spec after the forwarded fit words; ensemble/ensemble_member.mojo `_fit_rfe` writes the table once per fit). A
-# refusal, not an experiment arm: no tombstone.
-
-
 def _admit_rfe(e: SchemaEstimator, keys: List[String], values: List[SchemaValue],
                mut nested: List[MetaNested]) raises -> MemberPlan:
     """THE RFE KIND's admission (module note; bindings/member_ensemble_boundary_door.mojo:6889-6974 `_admit_rfe`).
@@ -520,7 +514,7 @@ def _admit_rfe(e: SchemaEstimator, keys: List[String], values: List[SchemaValue]
     step after X (META_RFE_DOOR_COUNTS), the estimator's admission after step's check (META_RFE_DOOR_STEP), and the
     sample_weight words of an estimator that reads none (`_rfe_weights_words`): core/ensemble_member.mojo
     `meta_plan_rfe_door` / `_rfe_check` (SHARED NEED 7). Only the C ABI's own words raise here (a stale or foreign
-    handle: `meta_nested_of_handle`; a class_weight dict: c_pending)."""
+    handle: `meta_nested_of_handle`). A class_weight dict is matched at the fit (ensemble/ensemble_member.mojo `_rfe_run`)."""
     var estimator = _given(e, keys, values, String("estimator"))
     if estimator.kind != SCHEMA_VALUE_ESTIMATOR:
         # the schema's fit stage refuses it before X in bindings/prep_native_estimator_door.mojo:83

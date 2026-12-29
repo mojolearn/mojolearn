@@ -90,7 +90,8 @@ from core.meta_iterimp_words import IterImpHeldStep  # audit layer-ens: moved th
 from core.meta_iterimp_words import II_RENEW_STEP, II_RENEW_RELEASE, II_RENEW_LATE_KEY
 from core.entry_table import EntryRef, entry_ref_call
 from core.member_late_entry import member_late_entry
-from core.meta_words import meta_admit_handle
+from core.member_families import MEMBER_FAMILY_ENSEMBLE
+from core.meta_words import meta_admit_handle, meta_values_tell
 from core.normal_dist_helpers_run import truncnorm_draws
 from core.member_class_weight import member_cw_from_values, member_cw_values_refusal
 from core.member_abi import (
@@ -1194,8 +1195,8 @@ def iterimp_renew_step(member: IterImpMember, y: MemberMatrix, classes: Int, row
                        cols: Int) raises -> MemberPlan:
     """THE PER-STEP RENEW (lane w35-core): the supplied search, or carrier of a search, admitted again for ONE
     imputation step (model_selection/meta_admit_search.mojo `meta_iterimp_renew_v1`, II_RENEW_STEP): its plan for the
-    step's `rows` x `cols` training block, its y (a regressor's float32 targets, `classes` 0; a classifier's int32
-    codes over `classes`), as scikit-learn fits a clone of the estimator at every step. The caller owns the plan's
+    step's `rows` x `cols` training block, its y (a regressor's float32 targets, `classes` 0; a classifier's, its
+    labels: MEMBER_CLASSES_LABELS), as scikit-learn fits a clone of the estimator at every step. The caller owns the plan's
     entry (`iterimp_renew_release`). Once per step of such an estimator only; every other estimator never calls it."""
     var fresh = MemberPlan()
     var addresses: List[Int] = [Int(Pointer(to=fresh)), Int(Pointer(to=member.plan)),
@@ -1473,6 +1474,14 @@ def _member_foreign_put[R: IterImpRunner](mut runner: R, work_on: Bool, bounds: 
                        dk, j, nc, rng)
 
 
+def _values_told(classes: List[Float32]) -> List[Float64]:
+    """A classifier step's class values as its fit is told them (core/label_values.mojo). Once per such step."""
+    var told = List[Float64](capacity=len(classes))
+    for c in range(len(classes)):  # small-loop(the step's classes)
+        told.append(Float64(classes[c]))
+    return told^
+
+
 def _member_step[R: IterImpRunner](mut runner: R, work_on: Bool, bounds: List[Float64], member: IterImpMember,
                                    mut fit: IterImpMemberFit, xt: Int, mask: Int, n: Int, dk: Int, j: Int,
                                    nbl: List[Int], mut rng: UInt64) raises -> Tuple[Int, Int]:
@@ -1532,10 +1541,10 @@ def _member_step[R: IterImpRunner](mut runner: R, work_on: Bool, bounds: List[Fl
                                    j, nc, rng)
     var step_plan: MemberPlan
     if member.renew != 0:
-        # THE PER-STEP RENEW (lane w35-core): admitted again over this step's codes and class count, its entry kept
-        # from here (freed by iterimp_member_free on every path, after the state)
-        step_plan = iterimp_renew_step(member, MemberMatrix(Int(codes.unsafe_ptr()), gathered.mob, 1, MEMBER_I32),
-                                       len(classes), gathered.mob, nc)
+        # THE PER-STEP RENEW (lane w35-core): admitted again over this step's labels, the target's values (a candidate's
+        # class_weight dict is keyed by them), its entry kept from here (freed by iterimp_member_free on every path,
+        # after the state)
+        step_plan = iterimp_renew_step(member, MemberMatrix(y, gathered.mob, 1), MEMBER_CLASSES_LABELS, gathered.mob, nc)
         fit.entries.append(meta_admit_handle(step_plan))
     else:
         step_plan = member.plan.copy()
@@ -1555,7 +1564,10 @@ def _member_step[R: IterImpRunner](mut runner: R, work_on: Bool, bounds: List[Fl
         # the owner's words, core/member_plan_own.mojo) over this step's class VALUES, in its form (the tree
         # families' option table, x_linear's MEMBER_CW_GIVEN words lent by `member_fit_own`), refused in
         # scikit-learn's words before the step's fit; one compare for every plan without
-        member_plan_cw_values(step_plan, classes)
+        member_plan_cw_values(step_plan, _values_told(classes), len(classes))
+    elif step_plan.family == MEMBER_FAMILY_ENSEMBLE:
+        # a meta-estimator below which a dict, or a step that reads y as numbers, asks which values the codes are
+        meta_values_tell(step_plan, _values_told(classes))
     var call = member_new(step_plan)
     fit.states.append(call.state)  # freed by iterimp_member_free on every path
     fit.classes.append(classes.copy())

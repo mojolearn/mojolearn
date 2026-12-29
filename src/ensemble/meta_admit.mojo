@@ -74,7 +74,7 @@ core/msel_search_run.mojo). THE NESTED LENT ARRAYS (P3 a3): a leaf's lent array 
 ONCE per construction into the clone (`MetaNested.aux`), owned by the META's plan store entry from `meta_admit_plan`
 on (core/ensemble_member.mojo `MetaPlanSlot.lent`, freed with the META), and lent by address to every nested fit
 (`member_fit_lent`). THE NESTED class_weight DICT (P3 b): a leaf's dict is kept as its value and read over the labels
-the META's fit hands it (core/ensemble_member.mojo `meta_state_nested_cw`, at the fit-time admission).
+the META's fit hands it (core/member_plan_cw.mojo `member_plan_cw_values`, told the labels by the fit-time admission).
 REFUSED IN WORDS: a nested state made by raw
 words (`mojolearn_member_new`: its words are not kept). THE NESTED FIT-STAGE CHECKS: the Python door admits each nested
 estimator at the META's fit (its fit-stage refusals run there); a C META's nested fit-stage checks run in the META's

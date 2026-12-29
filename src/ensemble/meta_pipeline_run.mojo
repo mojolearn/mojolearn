@@ -285,7 +285,7 @@ struct PipeFit(Movable):
     # lane w28-compose: a classifier pipeline's label values by class code (empty: no step reads y as numbers), and
     # which of `blocks` holds the float32 targets made of them once per fit for such steps (`_step_y`; -1: none): a
     # block, so a step that borrows its fit y keeps it alive with the state, as its X blocks (THE LIFETIME RULE)
-    var label_values: List[Float32]
+    var label_values: List[Float64]
     var label_block: Int
     # lane w973: the pipeline ends in an estimator that reads the label -1 as no label (the code -1 of the fit's y), and a
     # step before it reads y, for which -1 is a class: the codes of y with it, the first class, in one of `blocks` (their
@@ -326,7 +326,7 @@ struct PipeFit(Movable):
         self.blocks = List[List[Float32]]()
         self.owner = List[Int]()
         self.notices = List[List[Float64]]()
-        self.label_values = List[Float32]()
+        self.label_values = List[Float64]()
         self.label_block = -1
         self.step_codes = 0
         self.step_classes = 0
@@ -389,13 +389,16 @@ def _step_y(mask: Int, classifier: Bool, call: MemberCall, mut step: MemberCall,
             # rows); a code outside the values flags its task and is refused after the tasks
             var n = call.y.rows
             var k = len(out.label_values)
+            var numbers = List[Float32](capacity=k)  # (a target is float32)
+            for c in range(k):  # small-loop(the classes)
+                numbers.append(Float32(out.label_values[c]))
             var targets = List[Float32](length=max(n, 1), fill=Float32(0.0))
             var tasks = max(1, min(n, native_unit_cores()))
             var per = (n + tasks - 1) // tasks
             var flags = List[UInt8](length=tasks, fill=UInt8(0))
             var codes_at = call.y.data if out.step_codes == 0 else out.step_codes
             var t_at = Int(targets.unsafe_ptr())
-            var v_at = Int(out.label_values.unsafe_ptr())
+            var v_at = Int(numbers.unsafe_ptr())
             var f_at = Int(flags.unsafe_ptr())
 
             def _part(t: Int) {imm codes_at, imm t_at, imm v_at, imm f_at, imm k, imm n, imm per}:
@@ -413,7 +416,7 @@ def _step_y(mask: Int, classifier: Bool, call: MemberCall, mut step: MemberCall,
             for t in range(tasks):  # small-loop(the row tasks' flags)
                 if flags[t] != UInt8(0):
                     raise Error("mojolearn: internal error (please report it): a Pipeline's class code is outside its label values")
-            _ = len(out.label_values)  # read by the tasks above
+            _ = len(numbers)  # read by the tasks above
             out.blocks.append(targets^)
             out.label_block = len(out.blocks) - 1
         step.y = MemberMatrix(Int(out.blocks[out.label_block].unsafe_ptr()), call.y.rows, 1, MEMBER_F32)

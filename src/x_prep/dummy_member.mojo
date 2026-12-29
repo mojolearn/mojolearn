@@ -225,10 +225,12 @@ def _fit_classifier[C: DmColumn, DEVICE: Bool](slot: _Slot, call: _Call, rows: I
             var pairs = DmI(unsafe_from_address=MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].arrays)[unsafe_offset=0])
             for j in range(outputs):  # small-loop(the outputs)
                 codes.append(pairs[unsafe_offset=2 * j])
+        if len(codes) != outputs and outputs == 1:
+            # (every meta-estimator matches one constant to its fit's classes: this one was given several)
+            raise Error("ValueError: Constant target value should have shape (1, 1).")
         if len(codes) != outputs:
-            raise Error("NotImplementedError: DummyClassifier(strategy='constant') is fitted itself, or by a search, a vote, a "
-                + "stack, a bag, a calibration, a one-against-rest, a one-against-one or a multi-output classifier with one "
-                + "constant an output; use strategy='most_frequent' or 'prior' inside another estimator")
+            raise Error("NotImplementedError: DummyClassifier(strategy='constant') of several outputs is fitted itself; inside "
+                + "another estimator give a MultiOutputClassifier one constant, or use strategy='most_frequent' or 'prior'")
     slot[].scalars[1] = Float64(len(shares))
     slot[].values = shares^
     slot[].counts = counts^

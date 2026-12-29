@@ -1395,7 +1395,7 @@ struct MemberPlan(Copyable, Movable):
     #                 (core/member_class_weight.mojo `member_cw_given_family`) in the member's reading dtype
     #                 (`MemberCwGiven`: float64 for SVC / LogisticRegression / LinearSVC, as their standalone fit),
     #                 built over the labels the META's fit hands the nested estimator
-    #                 (ensemble/ensemble_member.mojo `meta_state_nested_cw`), lent at every nested fit
+    #                 (core/member_plan_cw.mojo `member_plan_cw_values`), lent at every nested fit
     #   lent / lent_rows / lent_cols / lent_slot
     #                 its LENT ARRAY words (the record's aux: MEMBER_SEEDS_LENT), one dense float32 host view: the
     #                 ADDRESS of words the META's plan store entry owns (ensemble/ensemble_member.mojo
@@ -1418,10 +1418,9 @@ struct MemberPlan(Copyable, Movable):
     var cw_keys: List[Float64]
     var cw_word: Int
     var cw_form: Int
-    #   cw_names      nested-meta AUDIT H: the fit's classes as scikit-learn prints them (code order), when `cw_keys` was
-    #                 rebuilt over a LABELS fit (CalibratedClassifierCV, MultiOutputClassifier per output:
-    #                 ensemble/ensemble_member.mojo `meta_state_nested_cw`), so an absent-key refusal of a fold names
-    #                 the labels, not their codes; empty otherwise (no allocation)
+    #   cw_names      nested-meta AUDIT H: the fit's classes as scikit-learn prints them (code order), when `cw_keys`, whose
+    #                 keys were labels, was keyed by the fit's codes (core/member_plan_cw.mojo `member_plan_cw_rekey`), so
+    #                 an absent-key refusal of a fold names the labels, not their codes; empty otherwise (no allocation)
     var cw_names: List[String]
     #   log_proba_op / log_proba_query / log_proba_dtype
     #                 lane w695b: a NESTED estimator's OWN predict_log_proba, as its schema method states it (the

@@ -67,7 +67,8 @@ from core.meta_words import meta_chain_kind, META_TUNED_THRESHOLD
 # lane w983: the numbers of the labels, for a step below that reads y as numbers (`_values_given`)
 from core.meta_words import META_PARAM_RENEW_VALUES, meta_iterimp_renews
 from ensemble.ensemble_member import values_form, meta_state_label_values, VALUES_NUMBERS
-from ensemble.meta_admit_pipeline import meta_label_numbers, meta_label_texts_refused
+from core.member_label_texts import member_label_values
+from ensemble.meta_admit_pipeline import meta_label_texts_refused
 from core.meta_words import META_PIPE_REGRESSOR, META_UNION, META_COLUMNS
 from ensemble.ensemble_member import meta_state_cv_folds
 from ensemble.meta_admit import meta_admit_folds
@@ -120,6 +121,7 @@ from core.meta_words import (
 from ensemble.ensemble_member import (
     meta_plan_clone, meta_plan_release, meta_plan_search_sources, meta_plan_nested_renew, meta_plan_adopt,
     meta_plan_nested_carriers,  # lane w24-audit: THE NESTED SEARCH RENEW, carriers deep
+    META_ADA_CLASSIFIER,
     meta_state_output_plans, META_MULTI_CLASSIFIER, META_OVR, META_VOTE_CLASSIFIER, META_STACK_CLASSIFIER, META_BAG_CLASSIFIER, META_RFE_CLASSIFIER, META_RFE_REGRESSOR,
 )
 from ensemble.meta_admit import meta_admit_encode
@@ -253,22 +255,30 @@ def _values_given(entry: MemberStatePtr, y: MemberMatrix, classes: Int, mut fit:
     A Pipeline's own admission wrote its own (`meta_pipe_renew`), a search's too (`meta_search_renew`), and a chain reads
     y's values itself. A text label is refused in Python's float() words. A few compares and a locked read, once per fit
     of a state that is admitted at its fits. (audit w1055a) Or that holds, or hands its y on to, an estimator that reads
-    which labels its codes are (UMAP), told their numbers or their texts."""
+    which labels its codes are (UMAP), or a classifier with a class_weight dict keyed by them, told their numbers or their
+    texts."""
     var kind = Int(entry[].plan.params[0])
     if (kind == META_PIPE_CLASSIFIER or kind == META_PIPE_REGRESSOR or kind == META_SEARCH_CLASSIFIER
             or kind == META_CHAIN_CLASSIFIER or not values_form(entry[].plan)):
         return
-    var values = List[Float32]()
-    if classes == MEMBER_CLASSES_LABELS and y.given():
+    var values = List[Float64]()
+    # (class codes of several outputs are labels to each output, which its admission encoded: `meta_vote_renew`)
+    if fit.encoded() or (classes == MEMBER_CLASSES_LABELS and y.given()):
         if not fit.encoded():
             if (kind == META_UNION or kind == META_COLUMNS) and y.cols == 1:
                 meta_admit_encode(y, entry[].record.name, fit)  # (every entry that reads y reads classes: `union_mask`)
+            elif kind == META_RFE_CLASSIFIER or kind == META_ADA_CLASSIFIER:
+                # (no kind of `meta_labels_encode`'s: a selector below which a step reads y as numbers was told the codes)
+                if y.cols > 1:
+                    meta_admit_encode_outputs(y, entry[].record.name, fit)
+                else:
+                    meta_admit_encode(y, entry[].record.name, fit)
             else:
                 meta_labels_encode(kind, y, entry[].record.name, fit)
         if len(fit.labels) > 0 and values_form(entry[].plan, VALUES_NUMBERS):
             meta_label_texts_refused(fit.labels[0])
         for j in range(len(fit.labels)):  # small-loop(the outputs: one's after another)
-            values.extend(meta_label_numbers(fit.labels[j]))
+            values.extend(member_label_values(fit.labels[j]))
     meta_state_label_values(entry[].state, values^)
 
 

@@ -101,11 +101,8 @@ from core.member_schema_types import (
 from core.member_schema_cache import schema_estimator_ref
 from core.member_param_aliases import schema_param_canonical, schema_param_of
 from core.member_host_door import member_host_aux_admit  # lane nested-meta P3 a3: a candidate's lent array words
-from core.member_host_door import member_host_cw_match  # lane nested-meta P3 b: a candidate's class_weight dict
-from core.member_plan_cw import member_nested_class_dict
-from core.member_plan_cw import member_plan_cw_write  # lane nested-meta P3 b (one body: AUDIT C)
-from core.member_schema_types import SCHEMA_VALUE_DICT  # lane nested-meta P3 b: a candidate's class_weight dict
-from core.member_abi import MEMBER_CW_FORM_NONE, MEMBER_CW_FORM_OPTION, MEMBER_CW_FORM_GIVEN  # lane nested-meta
+from core.member_host_door import member_host_cw_codes_spec  # lane nested-meta P3 b: a candidate's class_weight dict
+from core.member_plan_cw import member_nested_class_dict, member_plan_cw_dict, member_plan_cw_table
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_text import (
     schema_repr_text, schema_float_repr, schema_float_fixed, schema_text_repr, schema_parse_float,
@@ -131,7 +128,8 @@ from ensemble.ensemble_member import meta_plan_search_from, meta_plan_frozen_ans
 from core.meta_words import META_PARAM_KIND_RENEW, meta_carrier_renews
 # lane w983: the numbers of the labels, for a candidate below which a step reads y as numbers (`meta_search_renew`)
 from ensemble.ensemble_member import values_form, meta_state_label_values, VALUES_NUMBERS
-from ensemble.meta_admit_pipeline import meta_label_numbers, meta_label_texts_refused
+from core.member_label_texts import member_label_values
+from ensemble.meta_admit_pipeline import meta_label_texts_refused
 # lane w965a: which carriers leave the classes to their estimator, and which hand it 0 and 1
 from core.meta_words import (
     META_OVO, META_ECOC, META_SELF_TRAINING, META_FIXED_THRESHOLD, META_PIPE_CLASSIFIER, META_PARAM_RENEW_ALONE,
@@ -1916,24 +1914,29 @@ def _candidate_checks(ne: SchemaEstimator, keys: List[String], values: List[Sche
 
 
 def _candidate_cw(mut nested: MetaNested, keys: List[String], values: List[SchemaValue], fit: MetaAdmitFit,
-                  count: Int) raises:
+                  handed: MetaHanded, encoded: Bool, count: Int) raises:
     """A candidate's class_weight DICT (lane nested-meta P3 b) over the labels this fit hands it: the encoded labels
-    (`fit.labels`, a fit on labels) or the codes 0 .. count-1 (a fit on class codes), matched as the standalone fit
-    matches them (core/member_host_door.mojo `member_host_cw_match`), written as the tree families' option table or
-    x_linear's MEMBER_CW_GIVEN words on the candidate's plan (every fold fit and the refit lend them). Nothing for a
-    candidate without (one compare)."""
-    var form = nested.plan.cw_form
-    if form != MEMBER_CW_FORM_OPTION and form != MEMBER_CW_FORM_GIVEN:
+    (`fit.labels`, a fit on labels), those a self-training hands the search in its codes (`handed`), or the codes 0 ..
+    count-1 (a fit on class codes; `encoded`: cross_val_predict's by a method of probabilities, which codes y first),
+    matched as the standalone fit matches them (core/member_host_door.mojo `member_host_cw_codes_spec`), written as the
+    tree families' option table or the MEMBER_CW_GIVEN words on the candidate's plan (every fold fit and the refit lend
+    them). The plan keeps the dict by class code, for the table of a fold that lacks a class
+    (model_selection/msel_search_run.mojo). Nothing for a candidate without (two compares)."""
+    if not member_plan_cw_dict(nested.plan):
         return
-    var given = member_nested_class_dict(keys, values)  # (its class_weight dict, or a DummyClassifier's constant)
-    if given.kind != SCHEMA_VALUE_DICT:
-        return
-    var weights = member_host_cw_match(given, fit.labels, fit.encoded(), count)
-    var all_one = True
-    for c in range(len(weights)):  # small-loop(the fit's classes)
-        all_one = all_one and weights[c] == 1.0
-    member_plan_cw_write(nested.plan, weights, all_one)  # one body (nested-meta AUDIT C: core/member_plan_cw.mojo)
-    nested.plan.cw_form = MEMBER_CW_FORM_NONE  # its table is built (no codes table over it)
+    var known = List[MemberLabels]()  # the labels the codes stand for (none: the codes themselves)
+    if fit.encoded():
+        if not encoded and len(fit.labels) == 1:
+            known.append(fit.labels[0].copy())
+    elif len(handed.classes) == 1 and (handed.how & HANDS_CODES) == 0 and handed.classes[0].count() == count:
+        known.append(handed.classes[0].copy())
+    if len(known) == 1:
+        var given = member_nested_class_dict(keys, values)  # (its class_weight dict, or a DummyClassifier's constant)
+        var names = List[String]()
+        var spec = member_host_cw_codes_spec(given, known[0], names)
+        nested.plan.cw_keys = spec^
+        nested.plan.cw_names = names^
+    member_plan_cw_table(nested.plan, count)
 
 
 def _candidate_nested(ne: SchemaEstimator, index: Int, keys: List[String], values: List[SchemaValue],
@@ -2471,9 +2474,9 @@ def meta_search_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows
     if len(fit.labels) > 0 and not encoded and fit.labels[0].is_text() and values_form(entry[].plan, VALUES_NUMBERS):
         meta_label_texts_refused(fit.labels[0])
     if values_form(entry[].plan):
-        var numbers = List[Float32]()
+        var numbers = List[Float64]()
         for j in range(0 if encoded else len(fit.labels)):  # small-loop(the outputs: one's after another)
-            numbers.extend(meta_label_numbers(fit.scored[0] if len(fit.scored) == 1 else fit.labels[j]))
+            numbers.extend(member_label_values(fit.scored[0] if len(fit.scored) == 1 else fit.labels[j]))
         meta_state_label_values(entry[].state, numbers^)
     return fit^
 
@@ -3034,7 +3037,7 @@ def _iterimp_step_plan(store: Int, held: MemberPlan, y: MemberMatrix, classes: I
     step and fits the clone on that step's rows, columns and targets, so the step admits it again HERE: a search from
     its source state (the imputer's own entry `store` keeps it: `meta_plan_search_sources`; the imputer state holds the
     caller's search, core/meta_words.mojo `meta_iterimp_renews`) with `y` and `classes` as the step hands them (a
-    regressor's float32 targets, or a classifier's int32 codes and their count) and the step's `rows` x `cols`
+    regressor's float32 targets, or a classifier's, its labels) and the step's `rows` x `cols`
     (`meta_search_fresh_plan`, the one body every renew uses); a carrier from its copy `held` names
     (`meta_carrier_copy_renewed`, as the carrier's own fit renews it). The caller owns the answer's entry (word 1)."""
     if held.family != MEMBER_FAMILY_ENSEMBLE or len(held.params) != META_PARAM_COUNT:
@@ -3614,7 +3617,7 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
                     # a class_weight DICT (lane nested-meta P3 b; was refused at the carry): read over the labels the
                     # search fits its candidates on (y as given: scikit-learn's search hands its estimator y), once per
                     # candidate per fit, before any fold fit
-                    _candidate_cw(nested[len(nested) - 1], cand_keys[c], cand_values[c], fit,
+                    _candidate_cw(nested[len(nested) - 1], cand_keys[c], cand_values[c], fit, handed, encoded,
                                   classes if classes > 0 else labels.count)
                     # (a fold of a candidate that reads a precomputed matrix is its rows at its train rows' columns)
                     if meta_pairwise(ne.name, ne.family, ne.kind, cand_keys[c], cand_values[c]):
