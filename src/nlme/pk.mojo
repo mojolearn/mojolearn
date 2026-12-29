@@ -18,7 +18,7 @@ from nlme.layout import (
     MODEL_ONE_CMT, MODEL_ONE_CMT_ORAL, MODEL_TWO_CMT, MODEL_TWO_CMT_ORAL, MODEL_THREE_CMT,
     MODEL_THREE_CMT_ORAL, model_is_oral, RF_STRIDE, RI_STRIDE, RI_EVID, EVID_OBS,
     MODEL_ONE_CMT_RATE, MODEL_ONE_CMT_ORAL_RATE, MODEL_TWO_CMT_RATE, MODEL_TWO_CMT_ORAL_RATE, MODEL_THREE_CMT_RATE,
-    MODEL_THREE_CMT_ORAL_RATE, MODEL_ONE_CMT_KCL, MODEL_ONE_CMT_ORAL_KCL,
+    MODEL_THREE_CMT_ORAL_RATE, MODEL_ONE_CMT_KCL, MODEL_ONE_CMT_ORAL_KCL, NLME_LOG_F_BIT,
 )
 from pkpd.bodies import FPtr, IPtr, pk_a, pk_m, pk_q, pk_s, pk_fma, pk_sqrt, pk_acos, pk_cos, pk_abs, pk_max, pk_finite
 from pkpd.codes import (
@@ -28,7 +28,7 @@ from pkpd.codes import (
 from pkpd.engine import PkModalState, PkEng, PkOptions, PK_STREAMS_MAX, PK_PENDING_MAX, pk_engine_begin, pk_record_read, pk_record_before, pk_record_after
 from pkpd.linear3_bodies import pk3_overlap, PK3_OVERLAP_TERMS
 from nlme.hd import (
-    HD, HW, HPtr, hconst, hload, hstore, hadd, hsub, hscale, hmul, hdiv, hexp, hsqrt, hrecip, haddc,
+    HD, HW, HPtr, hconst, hload, hstore, hadd, hsub, hscale, hmul, hdiv, hexp, hsqrt, hrecip, haddc, hlog,
 )
 
 # TOMBSTONE: MOJOLEARN_NLME_JETS (replaced on size by Andrew's direction, 2026-12-01) deleted 2026-12-01 by lane
@@ -826,6 +826,7 @@ struct HdDose[A: Int, X: Bool = False](Movable):
     var status: Int
     var iv: Array[Int32, 1]
     var t_prev: Float32
+    var log_f: Bool             # the X variant: `record` hands over log f (NLME_LOG_F_BIT of the dose word)
 
     def __init__(out self, model: Int, ar: NlmeArena, rf: FPtr, ri: IPtr, r0: Int, r1: Int, alag_k: Int, f_k: Int,
                  every_row: Bool = False):
@@ -856,13 +857,15 @@ struct HdDose[A: Int, X: Bool = False](Movable):
         self.iv = Array[Int32, 1](fill=Int32(0))
         self.r_stop = stop
         self.status = PK_OK
+        self.log_f = False
         comptime if Self.X:
+            self.log_f = (f_k & NLME_LOG_F_BIT) != 0
             # lane w802, the X variant: the estimated dose parameters of doses into compartment 1, the lag time and
             # the three of the dose word (bioavailability, modelled rate R1, modelled duration D1)
             var fx = (f_k & 15) - 1
             var r_k = ((f_k >> 4) & 15) - 1
             var d_k = ((f_k >> 8) & 15) - 1
-            if alag_k >= 0 or f_k != 0:
+            if alag_k >= 0 or (f_k & (NLME_LOG_F_BIT - 1)) != 0:
                 var fj = hconst[Self.A](Float32(1.0))
                 if fx >= 0:
                     fj = _pv[Self.A](sd, fx)
@@ -908,8 +911,9 @@ struct HdDose[A: Int, X: Bool = False](Movable):
         return self.status == PK_ERR_QUEUE
 
     def record(mut self, rf: FPtr, ri: IPtr, r: Int, want: Bool, mut f: HD[Self.A]):
-        """Row r (rows in order), into `f`: the concentration at its time, its own dose or reset included, when
-        `want` (else zero); NaN once the engine has failed for this subject."""
+        """Row r (rows in order), into `f`: the concentration at its time (its logarithm with `log_f`, -inf where it is
+        0), its own dose or reset included, when `want` (else zero); NaN once the engine has failed for this
+        subject."""
         f = hconst[Self.A](Float32(0.0))
         if r >= self.r_stop:
             return
@@ -931,6 +935,9 @@ struct HdDose[A: Int, X: Bool = False](Movable):
         # NONMEM Users Guide VI. An observation has no action, so its value is the same either side
         if s == PK_OK and want:
             f = self.st.conc()
+            comptime if Self.X:
+                if self.log_f:
+                    f = hlog(f)
         self.status = s
         if s != PK_OK:
             f.w[0] = nan32()

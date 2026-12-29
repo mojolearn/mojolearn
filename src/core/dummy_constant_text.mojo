@@ -14,6 +14,10 @@ from core.py_str_repr import py_str_repr
 comptime DUMMY_FORM_FLOAT = 1
 comptime DUMMY_FORM_BOOL = 2
 comptime DUMMY_FORM_LISTED = 4
+#: beside it: the label is a RadiusNeighborsClassifier's outlier_label, matched the same way inside another estimator
+#: (core/member_plan_cw.mojo `member_nested_class_dict`); its printed form starts with OUTLIER_LABEL_MARK
+comptime DUMMY_FORM_OUTLIER = 8
+comptime OUTLIER_LABEL_MARK = "\x1f"
 
 
 def dummy_constant_form(value: SchemaValue) -> Int:

@@ -33,7 +33,7 @@ core/par_twin_cache.mojo's): a CPU and a GPU library may both compile this file.
 """
 from std.memory import unsafe_memcpy
 from core.member_abi import (
-    MemberCall, MemberMatrix, member_block_view, member_call, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_EXPORT,
+    MemberCall, MemberMatrix, MemberPlan, member_block_view, member_call, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_EXPORT,
     MEMBER_OP_IMPORT,
     MEMBER_BLOCK_BY_INDEX, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_IMPORT_DONE, MEMBER_FAMILY_QUERY,
     MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_SERIES_MAJOR, MEMBER_EXPORT_OWN, MEMBER_SEEDS_LENT,
@@ -218,19 +218,20 @@ struct DevicesBlocks(Movable):
         self.data = List[List[UInt8]]()
 
 
-def _export_all(twin: MemberNamed) raises -> DevicesBlocks:
-    """Every fitted block of the twin, by index (the save walk), copied out. Once per shard."""
+def _export_all(plan: MemberPlan, state: Int) raises -> DevicesBlocks:
+    """Every fitted block of a state (a shard's twin, or the forest a warm fit adds trees to), by index (the save walk),
+    copied out. Once per shard."""
     var out = DevicesBlocks()
-    var probe = MemberCall(twin.plan.route, twin.state)
+    var probe = MemberCall(plan.route, state)
     probe.block = 0
     probe.flags = MEMBER_BLOCK_BY_INDEX
-    _ = member_call(twin.plan.member, MEMBER_OP_EXPORT, probe)
+    _ = member_call(plan.member, MEMBER_OP_EXPORT, probe)
     var count = probe.out_cols
     for i in range(count):  # driver-loop: over the shard's fitted blocks
-        var ask = MemberCall(twin.plan.route, twin.state)
+        var ask = MemberCall(plan.route, state)
         ask.block = i
         ask.flags = MEMBER_BLOCK_BY_INDEX
-        _ = member_call(twin.plan.member, MEMBER_OP_EXPORT, ask)
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, ask)
         var view = ask.dst
         if view.rows > 1 and (view.stride != view.cols or view.offset != 0):
             raise Error("RuntimeError: mojolearn core C API: a shard's fitted block " + String(i)
@@ -278,6 +279,44 @@ def _with_int(entry: MemberStatePtr, key: String, value: Int, mut keys: List[Str
 # ------------------------------------------------------------ the forests' fit: tree-ID ranges
 
 
+def _warm_held(entry: MemberStatePtr) raises -> Int:
+    """The trees a warm fit of the forest keeps (word 1 of its SCALARS), 0 for every other fit. Once per fit."""
+    if not entry[].record.fitted or devices_int_value(entry, "warm_start", 0) == 0:
+        return 0
+    var ask = MemberCall(entry[].plan.route, entry[].state)
+    ask.block = 5  # (the walk's SCALARS: `_forest_publish`)
+    ask.flags = MEMBER_BLOCK_BY_INDEX
+    _ = member_call(entry[].plan.member, MEMBER_OP_EXPORT, ask)
+    if ask.dst.dtype != MEMBER_F64 or ask.dst.cols < 5:
+        raise Error("RuntimeError: mojolearn core C API: a forest fit over several devices: the fitted forest holds no "
+            + "scalars")
+    return Int(_F64P(unsafe_from_address=ask.dst.data)[unsafe_offset=1])
+
+
+def devices_forest_unchanged(entry: MemberStatePtr) raises -> Bool:
+    """A warm fit that grows no tree: n_estimators as it is (scikit-learn's warning) or fewer (its ValueError). The
+    estimator's own fit answers both before it reads a row."""
+    var held = _warm_held(entry)
+    return held > 0 and devices_int_value(entry, "n_estimators", 100) <= held
+
+
+def _warm_alike(entry: MemberStatePtr, kept: DevicesBlocks, grown: DevicesBlocks) raises:
+    """The refusal of new trees that cannot join the kept ones (another feature, output or class count), in the
+    one-device warm fit's words, before anything of the state changes."""
+    if len(kept.names) < _FOREST_MODEL_BLOCKS or len(grown.names) < _FOREST_MODEL_BLOCKS:
+        raise Error("RuntimeError: mojolearn core C API: a forest fit over several devices: a tree range exported no "
+            + "model")
+    var a = _F64P(unsafe_from_address=Int(kept.data[5].unsafe_ptr()))
+    var b = _F64P(unsafe_from_address=Int(grown.data[5].unsafe_ptr()))
+    # (words 0 the features, 3 the outputs a leaf, 4 the classes)
+    if (a[unsafe_offset=0] != b[unsafe_offset=0] or a[unsafe_offset=3] != b[unsafe_offset=3]
+            or a[unsafe_offset=4] != b[unsafe_offset=4]):
+        raise Error("ValueError: " + entry[].record.name + " warm_start=True: the fitted forest has "
+            + String(Int(a[unsafe_offset=0])) + " features and " + String(Int(a[unsafe_offset=3]))
+            + " outputs a leaf but this fit has " + String(Int(b[unsafe_offset=0])) + " and "
+            + String(Int(b[unsafe_offset=3])) + "; fit with warm_start=False to grow a new forest")
+
+
 def devices_fit_forest(entry: MemberStatePtr, mut call: MemberCall, devices: List[Int]) raises -> Bool:
     """The forest's fit over the devices (was parallel_ensemble.fit_forest): trees_per_shard, the tree count, then
     whole global tree-ID ranges, range r on device r mod D, each a fresh forest of the estimator's parameters with the
@@ -296,14 +335,13 @@ def devices_fit_forest(entry: MemberStatePtr, mut call: MemberCall, devices: Lis
     # which serve oob_score since lane w520-s4a: each range scored its own trees and the joined forest held no score
     if devices_int_value(entry, "oob_score", 0) != 0:
         raise Error("auxiliary outputs require a complete forest, not a tree-ID shard")
-    # (lane w848) every range is a fresh forest, so a warm fit of a fitted one grew the whole forest anew on this
-    # call's rows, its kept trees gone, where warm_start=True keeps them
-    if entry[].record.fitted and devices_int_value(entry, "warm_start", 0) != 0:
-        raise Error("NotImplementedError: " + entry[].record.name + ": warm_start=True adds trees to a fitted forest on "
-            + "one device; fit it with devices=None")
     var count = devices_int_value(entry, "n_estimators", 100)
     forest_count_admit(count)
-    var bounds = shard_bounds(count, width, "")
+    # a warm fit of a fitted forest keeps its `held` trees and grows the global tree IDs held .. count - 1, as the
+    # one-device warm fit does (ensemble/forest_member_run.mojo THE WARM START); `devices_forest_unchanged` left the
+    # counts that grow no tree to the estimator's own fit
+    var held = _warm_held(entry)
+    var bounds = shard_bounds(count - held, width, "")
     var n_dev = len(devices)
     var n_shards = len(bounds) // 2
     var parts = List[DevicesBlocks](capacity=n_shards)
@@ -322,7 +360,7 @@ def devices_fit_forest(entry: MemberStatePtr, mut call: MemberCall, devices: Lis
     var labels = MEMBER_CLASSES_LABELS if _classifier(entry) else 0
 
     def _unit(dev: Int) {imm parts_at, imm kept_at, imm errors_at, imm bounds_at, imm devices_at, imm entry_at,
-                         imm n_dev, imm n_shards, imm x, imm y, imm w, imm labels}:
+                         imm n_dev, imm n_shards, imm x, imm y, imm w, imm labels, imm held}:
         try:
             if dev >= n_shards:
                 return
@@ -344,11 +382,11 @@ def devices_fit_forest(entry: MemberStatePtr, mut call: MemberCall, devices: Lis
                         unit.classes = labels
                         unit.weights = w
                         unit.flags = FM_FLAG_TREE_START
-                        unit.value = Float64(lo)
+                        unit.value = Float64(held + lo)
                         var mine = MemberFitKept()
                         member_host_fit(twin.plan, twin.record, unit, List[String](), List[SchemaValue](), mine)
                         (MutPointer[DevicesBlocks, MutUntrackedOrigin](unsafe_from_address=parts_at).unsafe_offset(r))[] = (
-                            _export_all(twin))
+                            _export_all(twin.plan, twin.state))
                         if r == 0:
                             swap(MutPointer[MemberFitKept, MutUntrackedOrigin](unsafe_from_address=kept_at)[], mine)
                     finally:
@@ -362,6 +400,16 @@ def devices_fit_forest(entry: MemberStatePtr, mut call: MemberCall, devices: Lis
     _ = len(bounds)
     _ = len(devices)
     par_errors_raise(errors)
+    if held > 0:
+        # the kept trees first, then the new ones, as scikit-learn's estimators_.extend
+        var joined = List[DevicesBlocks](capacity=n_shards + 1)
+        joined.append(_export_all(entry[].plan, entry[].state))
+        _warm_alike(entry, joined[0], parts[0])
+        for p in range(n_shards):  # driver-loop: over the new tree ranges
+            var part = DevicesBlocks()
+            swap(part, parts[p])
+            joined.append(part^)
+        swap(joined, parts)
     _forest_publish(entry, parts, count)
     entry[].record.keep_fit(kept)
     entry[].record.fitted = True
@@ -423,6 +471,8 @@ def _forest_publish(entry: MemberStatePtr, parts: List[DevicesBlocks], count: In
     if words > 2:
         scalars[1] = Float64(count)
         scalars[2] = Float64(nodes)
+        if words > 6 and Int(scalars[5]) >= 1:
+            scalars[6] = Float64(count)  # the metadata's tree count, as the one-device forest's
     var classes = Int(scalars[4]) if words > 4 else 0
     _import_block(entry, parts[0].names[5], 1, words, MEMBER_F64, Int(scalars.unsafe_ptr()), True, classes)
     _ = len(scalars)
@@ -525,7 +575,7 @@ def devices_fit_scaler(entry: MemberStatePtr, mut call: MemberCall, devices: Lis
                         var mine = MemberFitKept()
                         member_host_fit(twin.plan, twin.record, unit, List[String](), List[SchemaValue](), mine)
                         (MutPointer[DevicesBlocks, MutUntrackedOrigin](unsafe_from_address=parts_at).unsafe_offset(r))[] = (
-                            _export_all(twin))
+                            _export_all(twin.plan, twin.state))
                         if r == 0:
                             swap(MutPointer[MemberFitKept, MutUntrackedOrigin](unsafe_from_address=kept_at)[], mine)
                     finally:
@@ -643,7 +693,7 @@ def devices_fit_gpc(entry: MemberStatePtr, mut call: MemberCall, devices: List[I
                     var mine = MemberFitKept()
                     member_host_fit(twin.plan, twin.record, unit, List[String](), List[SchemaValue](), mine)
                     (MutPointer[DevicesBlocks, MutUntrackedOrigin](unsafe_from_address=parts_at).unsafe_offset(u))[] = (
-                        _export_all(twin))
+                        _export_all(twin.plan, twin.state))
                     if u == 0:
                         swap(MutPointer[MemberFitKept, MutUntrackedOrigin](unsafe_from_address=kept_at)[], mine)
                 finally:
@@ -860,7 +910,7 @@ def devices_fit_arima_split(entry: MemberStatePtr, mut call: MemberCall, devices
                         var mine = MemberFitKept()
                         member_host_fit(twin.plan, twin.record, unit, keys_at[], values_at[], mine)
                         (MutPointer[DevicesBlocks, MutUntrackedOrigin](unsafe_from_address=parts_at).unsafe_offset(r))[] = (
-                            _export_all(twin))
+                            _export_all(twin.plan, twin.state))
                         if r == 0:
                             swap(MutPointer[MemberFitKept, MutUntrackedOrigin](unsafe_from_address=kept_at)[], mine)
                     finally:

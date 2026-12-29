@@ -74,12 +74,13 @@
           "name": "alpha", "type": "union", "default": 1.0, "pack": {"count_tail": 6},
           "forms": [
             {"accept": "number", "words": {"5": "value"}},
+            {"accept": "bool", "words": {"5": "value"}},
             {"accept": "array", "words": {"7": 1}}
           ],
           "note": "lane w1099: one value a target (scikit-learn 1.9.1 kernel_ridge.py:139 and linear_model/_ridge.py `_solve_cholesky_kernel`'s last arm): word 6 the count, word 7 given, the values after the words",
           "kind_texts": ["", "", "TypeError: mojolearn kernel methods: KernelRidge.alpha must be a native real number", "TypeError: mojolearn kernel methods: KernelRidge.alpha must be a native real number", "TypeError: mojolearn kernel methods: KernelRidge.alpha must be a native real number"],
           "stage": "fit_xy", "value": "float|array",
-          "doc": "Regularization strength, added to the kernel matrix diagonal; must be >= 0. An array gives each target its own, one value per column of y."
+          "doc": "Regularization strength, added to the kernel matrix diagonal; must be >= 0. An array gives each target its own, one value per column of y; columns with equal values share one factorization."
         }
       ],
       "methods": [

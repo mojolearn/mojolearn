@@ -296,8 +296,8 @@ def _replace_line(text: String, old: String, new: String) raises -> String:
 def test_refusals_by_name() raises:
     var t = _theo()
     _refused(_replace_line(t, "$SUBROUTINES ADVAN2 TRANS2", "$SUBROUTINES ADVAN13 TOL=9"), "ADVAN13", 4)
-    _refused(_replace_line(t, "  Y = IPRED + IPRED*EPS(1) + EPS(2)", "  Y = LOG(IPRED) + EPS(1)"),
-             "log-transformed-both-sides", 16)
+    _refused(_replace_line(t, "  Y = IPRED + IPRED*EPS(1) + EPS(2)", "  Y = LOG(IPRED) + IPRED*EPS(1) + EPS(2)"),
+             "depends on F", 16)
     _refused(_replace_line(t, "  S2 = V", "  S2 = V/1000"), "scale", 12)
     _refused(_replace_line(t, "$COVARIANCE MATRIX=R", "$FOO MATRIX=R"), "$FOO", 25)
     _refused(_replace_line(t, "$PK", "$PRED"), "$PRED", 5)

@@ -45,7 +45,7 @@ def kmh_kernel_ridge_fit_run(
     dp: MutPointer[Float32, MutUntrackedOrigin],
     sp: MutPointer[Float64, MutUntrackedOrigin],
     sw: List[Float32],
-    alphas: List[Float32] = List[Float32](),
+    alphas: List[Float32],
 ) raises -> Int:
     var info = 0
     var dual = kmh_kernel_ridge_fit(x, y, n, d, t, kernel, degree, gamma, coef0, alpha, sw, info, alphas)

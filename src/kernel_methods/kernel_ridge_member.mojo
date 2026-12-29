@@ -26,7 +26,8 @@ provider with code 4 as the estimator's own door hands it), 5 laplacian,
 [5] alpha (one number); [6] the count of an alpha array, one value a target,
 its float64 values after the eight words; [7] 1 when alpha is an array. An
 array of one repeated value >= 0 is that one number (scikit-learn's
-`one_alpha`); any other is one factorization a target.
+`one_alpha`); any other is one factorization a different value, shared by the
+targets that hold it.
 
 VIEWS: X dense row-major host float32 (the caller's; NOT copied: see
 LIFETIME). y host float32 rows x targets (targets >= 1). Sample weights
@@ -189,7 +190,7 @@ struct KernelRidgeMemberSlot(Copyable, Movable, Defaultable):
 # `_release_slot`). V3: the store became MemberStoreTable[KernelRidgeMemberSlot] (generation / live moved from the
 # slot to the store's cell); name and version moved together.
 # V4: the slot's `notices`. V5: its `alphas`.
-comptime _STORE = MemberStore[KernelRidgeMemberSlot, "MojolearnKernelRidgeMemberStoreV5", 5,"KernelRidge", _CHUNK, _INDEX_SPAN]
+comptime _STORE = MemberStore[KernelRidgeMemberSlot, "MojolearnKernelRidgeMemberStoreV5", 5, "KernelRidge", _CHUNK, _INDEX_SPAN]
 comptime _Slot = MutPointer[KernelRidgeMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 

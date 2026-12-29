@@ -100,7 +100,7 @@ epilogue. `host_metric_cell` calls THE SAME CORES (`l1_core`, `linf_core`,
 `lp_unexp_core` and `lp_unexp_epilog`, `inner_product_core` and
 `cosine_epilog`), which are host-callable `@always_inline` functions, the
 way the ball cover calls them (`neighbors/impl/ball_cover/common.mojo`,
-DEVIATION 564). Cosine's norm is `cosine_row_norm_kernel`'s: the row norm
+DEVIATION 564). Cosine's norm is `row_norm_kernel`'s rooted form: the row norm
 tree above with the clamp and `identical_sqrt`. The refusals are
 `knn_search_traced`'s, before any distance: `validate_metric_arg`
 (DEVIATION 552) and the all-zero cosine row (DEVIATION 553), index first.
@@ -232,11 +232,9 @@ comptime KNN_HOST_WEIGHTS_DISTANCE = 1
 
 
 def host_resolve_metric(metric: Int, is_sqrt: Bool) raises -> Int:
-    """`resolve_metric` (`knn_brute_force.mojo:300-312`) narrowed to what
-    this file computes: the sentinel picks the L2 expanded member `is_sqrt`
-    names, the two members pass through, and every other cuVS value is
-    refused BY NAME as having no CPU implementation (the GPU binding
-    computes six more; see the module docstring)."""
+    """`resolve_metric` of knn_brute_force.mojo: the sentinel picks the L2 expanded member `is_sqrt` names, and every
+    distance the device search computes passes through. A code that is none of them is refused in the device search's
+    words."""
     if metric == KNN_HOST_METRIC_FROM_IS_SQRT:
         return KNN_HOST_DIST_L2_SQRT_EXPANDED if is_sqrt else KNN_HOST_DIST_L2_EXPANDED
     if metric == KNN_HOST_DIST_L2_EXPANDED or metric == KNN_HOST_DIST_L2_SQRT_EXPANDED:
@@ -250,11 +248,10 @@ def host_resolve_metric(metric: Int, is_sqrt: Bool) raises -> Int:
     ):
         return metric
     raise Error(
-        "nearest neighbors on the CPU: distance code "
+        "nearest neighbors: distance code "
         + String(metric)
-        + " is not implemented on the CPU yet; it computes sqeuclidean (0),"
-        " euclidean/l2 (1), cosine (2), manhattan (3), chebyshev (7) and"
-        " minkowski (9)"
+        + " is not one of the distances this library computes; pass a"
+        " metric name the estimator lists"
     )
 
 
@@ -300,7 +297,7 @@ def host_row_norm_fold(x: List[Float32], row: Int, d: Int, mut red: List[Float32
 
 
 def host_cosine_row_norms(x: List[Float32], n_rows: Int, d: Int) -> List[Float32]:
-    """`cosine_row_norm_kernel` (`distance_ops.mojo`), every row: the same
+    """`row_norm_kernel` (`core/row_norms.mojo`) at `take_sqrt = 1`, every row: the same
     strided partials and halving tree as `host_row_norm` (its fold width is
     the same kernel-matrix row), then the clamp `total <= 0 -> 0` and
     `ftz(identical_sqrt(total))`, the TRUE L2 norm cosine's epilogue

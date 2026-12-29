@@ -1,0 +1,10 @@
+diff --git a/cluster/neighbors_member.mojo b/cluster/neighbors_member.mojo
+--- a/cluster/neighbors_member.mojo
++++ b/cluster/neighbors_member.mojo
+@@ -838,5 +838,5 @@
+     if kind != NEIGHBOR_ALGORITHM_BRUTE or slot[].search.algorithm != NEIGHBOR_ALGORITHM_AUTO:
+         return kind
+     if slot[].kind >= 3:
+-        return NEIGHBOR_ALGORITHM_BALL_TREE if _ball_tree_only(slot) else kind
++        return kind  # SABOTAGE w1096-radius-no-ball-tree: 'auto' keeps the pass that has no such distance
+     var lacks = slot[].rbc_metric < 0 or (slot[].rbc_metric == KNN_DIST_LP and slot[].metric_arg < 1.0)

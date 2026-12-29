@@ -18,7 +18,6 @@ the host finite scans the CPU column and the ball cover need in front. The
 boundary enters each with the GIL released, once per public call.
 """
 from std.math import isfinite
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from std.memory import unsafe_memcpy
 from std.sys.compile import is_defined
 from std.time import perf_counter_ns
@@ -115,12 +114,11 @@ comptime KNN_DIST_INNER_PRODUCT = 6
 comptime KNN_DIST_LINF = 7
 comptime KNN_DIST_CANBERRA = 8
 comptime KNN_DIST_CORRELATION_EXPANDED = 10
-#: fast-kernels2: cuVS `Haversine`, a fast library's row only
+#: cuVS `Haversine`
 comptime KNN_DIST_HAVERSINE = 13
 comptime KNN_DIST_BRAY_CURTIS = 14
-#: `sorted(_METRIC_TABLE)` joined by ", ": the refusals' "Implemented:" list
-#: (a fast library's adds haversine, fast-kernels2).
-comptime KNN_METRIC_NAMES: StaticString = "braycurtis, canberra, chebyshev, cityblock, correlation, cosine, euclidean, haversine, inner_product, jaccard, jensenshannon, l1, l2, linf, lp, manhattan, minkowski, minmax, sqeuclidean, tanimoto, taxicab" if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL else "braycurtis, canberra, chebyshev, cityblock, correlation, cosine, euclidean, inner_product, jaccard, jensenshannon, l1, l2, linf, lp, manhattan, minkowski, minmax, sqeuclidean, tanimoto, taxicab"
+#: `sorted(_METRIC_TABLE)` joined by ", ": the refusals' "Implemented:" list.
+comptime KNN_METRIC_NAMES: StaticString = "braycurtis, canberra, chebyshev, cityblock, correlation, cosine, euclidean, haversine, inner_product, jaccard, jensenshannon, l1, l2, linf, lp, manhattan, minkowski, minmax, sqeuclidean, tanimoto, taxicab"
 #: `sorted(_RBC_METRIC_TABLE)` joined by ", ": the ball cover's admitted list.
 comptime KNN_RBC_METRIC_NAMES: StaticString = "chebyshev, cityblock, euclidean, l1, l2, linf, lp, manhattan, minkowski, taxicab"
 
@@ -155,12 +153,8 @@ def knn_metric_code(key: String) -> Int:
         return KNN_DIST_JS
     if key == "inner_product":
         return KNN_DIST_INNER_PRODUCT
-    comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
-        # fast-kernels2 (2026-12-07): a fast library computes haversine
-        # (distance_ops.mojo extra_metric_cell); the last row, so no
-        # existing name pays a compare more
-        if key == "haversine":
-            return KNN_DIST_HAVERSINE
+    if key == "haversine":
+        return KNN_DIST_HAVERSINE
     return -1
 
 
@@ -184,26 +178,12 @@ def knn_rbc_metric_code(key: String) -> Int:
     return -1
 
 
-def knn_metric_unsupported(key: String) -> Bool:
-    """Names in cuML's `VALID_METRICS["brute"]` (`neighbors/__init__.py:27-48`)
-    this tree does not compute, refused BY NAME so a caller learns the metric
-    is UNIMPLEMENTED rather than unknown. haversine needs arcsin, and
-    `checks/numerics.mojo` carries no pinned arcsin: a vendor asin is a
-    last-bit vendor choice (IDENTITY_PATHS row 12). A fast library computes
-    it (fast-kernels2), so there no name is refused here."""
-    comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
-        return False
-    return key == "haversine"
-
-
 def knn_metric_resolve(cls_name: String, key: String, metric_repr: String) raises -> Int:
     """The brute-force `DistanceType` of the lower-cased name `key`, or the
-    refusal by name (unimplemented row of cuML's table, else unknown)."""
+    refusal by name."""
     var value = knn_metric_code(key)
     if value >= 0:
         return value
-    if knn_metric_unsupported(key):
-        knn_refuse_metric_unimplemented(cls_name, metric_repr, String(KNN_METRIC_NAMES))
     knn_refuse_metric_unknown(cls_name, metric_repr, String(KNN_METRIC_NAMES))
     return -1
 
@@ -233,9 +213,6 @@ def knn_rbc_metric_resolve(cls_name: String, key: String, metric_repr: String) r
             + "neighbours silently rather than return them slowly. Use "
             + "NearestNeighbors with algorithm='brute', which needs no "
             + "inequality and honors every implemented metric.")
-    if knn_metric_unsupported(key):
-        raise Error(head + "metric=" + metric_repr + " is in cuML's "
-            + "VALID_METRICS['brute'] but is not implemented")
     var value = knn_rbc_metric_code(key)
     # lane chem-graph-2: the fingerprint metrics are brute force too (asked
     # only after the older table missed, on this refusal path).
@@ -254,11 +231,6 @@ def knn_rbc_metric_resolve(cls_name: String, key: String, metric_repr: String) r
 def knn_refuse_metric_name(cls_name: String, metric_repr: String) raises:
     raise Error("mojolearn " + cls_name + ": metric must be a name, got " + metric_repr + ". "
                 + "A callable metric is not implemented: it would have to run inside a GPU kernel.")
-
-
-def knn_refuse_metric_unimplemented(cls_name: String, metric_repr: String, implemented: String) raises:
-    raise Error("mojolearn " + cls_name + ": metric=" + metric_repr + " is in cuML's "
-                + "VALID_METRICS['brute'] but is not implemented. Implemented: " + implemented)
 
 
 def knn_refuse_metric_unknown(cls_name: String, metric_repr: String, implemented: String) raises:
@@ -285,6 +257,14 @@ def knn_refuse_minkowski(cls_name: String, status: Int, p_repr: String) raises:
         raise Error("mojolearn " + cls_name + ": metric='minkowski' p=" + p_repr + " is "
                     + "subnormal in float32; the flush policy differs by vendor "
                     + "so this cannot be one arithmetic; pass a larger p")
+
+
+def knn_check_haversine_columns(cls_name: String, metric: Int, columns: Int) raises:
+    """Haversine reads a latitude and a longitude and nothing else (scikit-learn's rule). At every fit, before the
+    state is touched: a search reads two words of a row whatever its width. One compare a fit."""
+    if metric == KNN_DIST_HAVERSINE and columns != 2:
+        raise Error("ValueError: mojolearn " + cls_name + ": Haversine distance only valid in 2 dimensions (latitude "
+                    + "and longitude, in radians), got " + String(columns))
 
 
 def knn_check_metric_input(cls_name: String, metric: Int, x_address: Int, count: Int) raises:

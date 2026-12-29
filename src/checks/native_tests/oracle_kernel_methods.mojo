@@ -49,7 +49,7 @@ def _krr(c: OracleCase) raises -> List[List[Float64]]:
         _ = len(w)  # alive past the read
     var info = 0
     var dual = kmh_kernel_ridge_fit(c.ins[0].words, c.ins[1].words, n, d, t, kernel, degree, gamma, coef0,
-        Float32(c.real("ALPHA", 1.0)), sw, info)
+        Float32(c.real("ALPHA", 1.0)), sw, info, List[Float32]())
     if info != 0:
         raise Error("KernelRidge fixture: the matrix did not factor (info " + String(info) + ")")
     var pred = kmh_kernel_ridge_predict(c.ins[0].words, dual, n, d, t, kernel, degree, gamma, coef0, c.ins[2].words,

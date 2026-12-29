@@ -44,8 +44,7 @@ comptime C02_STATS_PAIR = CLASSICAL_IDENTICAL and is_defined["MOJOLEARN_CLASSICA
 # legal set 2|4; absent = the incumbent one-row block.
 # TOMBSTONE: MOJOLEARN_CLASSICAL_C06_NORM_ROWS (no A/B recorded for the opt-in arm) deleted 2026-11-15 by lane/expdel2-07-base; code recoverable at 526172a06e.
 # Restore: git apply experiments/removed/MOJOLEARN_CLASSICAL_C06_NORM_ROWS.patch
-comptime C06_NORM_ROWS = 1
-comptime C06_ROWS_ON = C06_NORM_ROWS > 1
+# (Lane w1096: the comptimes C06_NORM_ROWS and C06_ROWS_ON removed; nothing reads them.)
 # C06 small-d arm: one thread per row while d <= C06_THREAD_MAX_D (a cost
 # rule: a NORM_TPB-lane block per row leaves more than 75% of its lanes idle
 # there). The thread replays the incumbent halving tree in registers, so the

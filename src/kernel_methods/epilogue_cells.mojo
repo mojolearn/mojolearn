@@ -39,6 +39,22 @@ def krr_penalties(values: MutPointer[Float64, MutUntrackedOrigin], targets: Int)
     return alphas^
 
 
+def krr_penalty_groups(alphas: List[Float32]) -> List[List[Int]]:
+    """The targets of each different penalty, in the order the penalties first appear: one factorization a group, on
+    both columns."""
+    var groups = List[List[Int]]()
+    for c in range(len(alphas)):  # small-loop(one penalty a target, once per fit)
+        var at = len(groups)
+        for g in range(len(groups)):
+            if alphas[groups[g][0]] == alphas[c]:
+                at = g
+                break
+        if at == len(groups):
+            groups.append(List[Int]())
+        groups[at].append(c)
+    return groups^
+
+
 def krr_target_singular() -> Error:
     """The refusal of a target whose penalized kernel matrix does not factor: scikit-learn solves each target with
     `scipy.linalg.solve(assume_a="pos")` there and has no least-squares step, so SciPy's words reach the caller."""

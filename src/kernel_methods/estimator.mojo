@@ -3,11 +3,7 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The three host-visible surfaces: KernelRidge, Nystroem, RBFSampler.
 
-**NOT YET WIRED** into `bindings/_mojolearn_estimators.mojo` or
-`python/mojolearn/` -- those directories are not this lane's. The README's
-WHAT THE MAINTAINER MUST WIRE names the tasks; this file is the entry a
-binding should reach, shaped like `cholesky/estimator.mojo::
-cholesky_factor_host` and `kde/estimator.mojo::kde_score_samples_host`.
+The members reach them through kernel_methods/native_descriptor_dispatch.mojo.
 
 THE SHAPE IS AN ARGUMENT, NOT A CONVENIENCE, IN FOUR PLACES:
 
@@ -50,7 +46,7 @@ from std.sys.compile import is_defined
 from core.transfer import transfer_download_f32_list, transfer_upload_list
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
-from kernel_methods.epilogue_cells import krr_inverse_value, krr_target_singular, krr_weight_cell
+from kernel_methods.epilogue_cells import krr_inverse_value, krr_penalty_groups, krr_target_singular, krr_weight_cell
 from checks.numerics import GLOBAL_NUMERIC_MODE as _CTX_MODE, NUMERIC_IDENTICAL as _CTX_IDENTICAL
 from core.neural_context import neural_ctx
 from std.time import perf_counter_ns
@@ -720,23 +716,32 @@ def _krr_solve_each(
     mut trace: IdentityTrace,
 ) raises:
     """One penalty a target (scikit-learn's `_solve_cholesky_kernel`, its last arm): K + alpha_c I factored and solved
-    for column c of `dy`, in place. K is formed once: `dk` is given back from a copy before each later target. The
-    copy and the column buffer are made only for a fit whose alpha is an array of different values."""
+    for column c of `dy`, in place. The targets of one penalty share its factorization (`krr_penalty_groups`): a
+    right-hand side is solved in its own thread, so its words are the ones it has alone. K is formed once: `dk` is
+    given back from a copy before each later penalty. The copy and the columns' buffer are made only for a fit whose
+    alpha is an array of different values."""
+    var groups = krr_penalty_groups(alphas)
+    var widest = 1
+    for g in range(len(groups)):  # small-loop(the different penalties)
+        widest = max(widest, len(groups[g]))
     var kept = ctx.enqueue_create_buffer[DType.float32](n * n)
     ctx.enqueue_copy(dst_buf=kept, src_buf=dk)
-    var dcol = ctx.enqueue_create_buffer[DType.float32](n)
+    var dcol = ctx.enqueue_create_buffer[DType.float32](n * widest)
     var singular = False
-    for c in range(t):  # driver-loop: over the targets, one factorization each
-        if c > 0:
+    for g in range(len(groups)):  # driver-loop: over the different penalties, one factorization each
+        if g > 0:
             ctx.enqueue_copy(dst_buf=dk, src_buf=kept)
-        _krr_target(ctx, dcol, dy, n, 1, 0, t, c)
+        var held = len(groups[g])
+        for j in range(held):  # driver-loop: over the penalty's targets
+            _krr_target(ctx, dcol, dy, n, held, j, t, groups[g][j])
         if kernel_ridge_solve(
-            ctx, dk, dcol, cws, n, 1, alphas[c], trace,
+            ctx, dk, dcol, cws, n, held, alphas[groups[g][0]], trace,
             CHOL_PANEL_TPB, CHOL_ELEM_TPB, CHOL_SOLVE_TPB, KRR_RIDGE_TPB,
         ) != 0:
             singular = True
             break
-        _krr_target(ctx, dy, dcol, n, t, c, 1, 0)
+        for j in range(held):  # driver-loop: over the penalty's targets
+            _krr_target(ctx, dy, dcol, n, t, groups[g][j], held, j)
     ctx.synchronize()
     _ = kept^
     _ = dcol^

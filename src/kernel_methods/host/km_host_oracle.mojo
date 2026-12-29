@@ -65,7 +65,7 @@ from std.sys.compile import is_defined
 
 from core.host_parallel import host_parallelize
 from kernel_methods.epilogue_cells import (
-    krr_inverse_value, krr_target_singular, krr_weight_cell, rbf_proj_chain, rbf_feature_cell,
+    krr_inverse_value, krr_penalty_groups, krr_target_singular, krr_weight_cell, rbf_proj_chain, rbf_feature_cell,
 )
 # the one pairwise kernel body (lane w530-t4): every kernel cell and epilogue of the host column
 from kernel_methods.kernel_cells import (
@@ -521,22 +521,31 @@ def _kmh_least_squares(k: List[Float32], y: List[Float32], n: Int, t: Int) raise
 def _kmh_solve_each(
     var k: List[Float32], y: List[Float32], n: Int, t: Int, alphas: List[Float32]
 ) raises -> List[Float32]:
-    """`estimator.mojo::_krr_solve_each`: one penalty a target, K + alpha_c I factored and solved for column c."""
+    """`estimator.mojo::_krr_solve_each`: one penalty a target, K + alpha_c I factored and solved for column c; the
+    targets of one penalty share its factorization."""
+    var groups = krr_penalty_groups(alphas)
     var diagonal = List[Float32](capacity=n)
     for i in range(n):
         diagonal.append(ftz(k[i * n + i]))
     var dual = List[Float32](length=n * t, fill=Float32(0.0))
-    var column = List[Float32](length=n, fill=Float32(0.0))
-    for c in range(t):  # one factorization a target (its own loops are the parallel ones)
+    for g in range(len(groups)):  # one factorization a penalty (its own loops are the parallel ones)
+        var held = len(groups[g])
+        var penalty = alphas[groups[g][0]]
+        var columns = List[Float32](length=n * held, fill=Float32(0.0))
         for i in range(n):
-            k[i * n + i] = ftz(diagonal[i] + alphas[c])
-            column[i] = y[i * t + c]
+            k[i * n + i] = ftz(diagonal[i] + penalty)
+        for j in range(held):
+            var c = groups[g][j]
+            for i in range(n):
+                columns[i * held + j] = y[i * t + c]
         var f = chol_host_factor_lower(k, n, Float32(0.0))
         if f.info != 0:
             raise krr_target_singular()
-        var solved = chol_host_solve(f, column, 1)
-        for i in range(n):
-            dual[i * t + c] = solved[i]
+        var solved = chol_host_solve(f, columns, held)
+        for j in range(held):
+            var c = groups[g][j]
+            for i in range(n):
+                dual[i * t + c] = solved[i * held + j]
     return dual^
 
 
@@ -553,7 +562,7 @@ def kmh_kernel_ridge_fit(
     alpha: Float32,
     sw: List[Float32],
     mut info: Int,
-    alphas: List[Float32] = List[Float32](),
+    alphas: List[Float32],
 ) raises -> List[Float32]:
     """`kernel_ridge_fit_host`: form `K` (or take it, kernel='precomputed'),
     weight it (`sw`, the per-row sqrt(sample_weight) factors, empty when
