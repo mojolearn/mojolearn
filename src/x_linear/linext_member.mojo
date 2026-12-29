@@ -17,7 +17,8 @@ appended, or a negative count and one address word of lent float64 values).
 Views: X dense host float32 n x d; y dense host float32 n x T (T = 1 for a vector; the multi-task kinds, OMP and RANSAC
 take several targets, OMP CV and Theil-Sen one); sample weights (MultiTaskElasticNet / MultiTaskLasso and their CV
 forms, RANSACRegressor) dense host float32 n x 1. MEMBER_SPLITS_GIVEN (the CV forms given a splitter or explicit
-folds): `column_index` holds the core's int64 split rows (train address, train count, test address, test count).
+folds): `column_index` holds the core's int64 split rows (train address, train count, test address, test count). On a GPU
+route a fit's X and y may be hand-off slots (MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_Y_FIT: `_handed_fits`).
 
 FIT option word 0 (MEMBER_FIT_OPTIONS; MultiTaskElasticNet / MultiTaskLasso only, lane w659): warm_start. A fitted
 state's coef_ starts the multi-task sweep (`mt_fit_on`'s start); an unfitted one starts from zero; a fitted state of
@@ -48,6 +49,11 @@ from core.member_abi import MEMBER_DEVICE_DST_PREDICT
 from core.member_handed_dst import MemberHandedDst
 from core.member_predict_dst import member_call_at
 from core.member_device_io import MemberHanded, member_handoff_route
+# lane w1090d: a fit's X and y in slots (`_handed_fits`)
+from core.member_device_io import member_handoff_finite, member_word_view
+from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_Y_FIT, MEMBER_HOME_HANDOFF
+from core.member_admit_words import member_value_error_finite
+from core.host_finite_scan import host_all_finite_f32
 from core.member_history import history_asked  # lane w659: the FIT option word read (warm_start)
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -577,6 +583,19 @@ def _fit[DEVICE: Bool](slot: _Slot, call: _Call) raises:
     if kind == LX_KIND_RANSAC and not _least_squares(slot):
         _ransac_nested[DEVICE](slot, x.data, y.data, sw, n, d, tn)
         return
+    # (lane w1090d) X and y finite, as scikit-learn's check_X_y tests them: a NaN was fitted. Once a fit, each where it
+    # lies: a slot's X on the device, a slot's y before this call (core/member_handed_y.mojo `handed_targets`, these words).
+    # The nested regressor above tests what it is given itself, as RANSACRegressor leaves it to
+    var finite: Bool
+    comptime if DEVICE:
+        finite = member_handoff_finite(call[].route, member_word_view(x.data, n, d)) if x.data < 0 else (
+            host_all_finite_f32(_F32P(unsafe_from_address=x.data), n * d))
+    else:
+        finite = host_all_finite_f32(_F32P(unsafe_from_address=x.data), n * d)
+    if not finite:
+        raise Error(member_value_error_finite(estimator, "X"))
+    if y.data > 0 and not host_all_finite_f32(_F32P(unsafe_from_address=y.data), n * tn):
+        raise Error(member_value_error_finite(estimator, "y"))
     var fit: LxFitted
     comptime if DEVICE:
         var col = LxDevice(x.data, y.data, sw, n, d, tn)
@@ -772,6 +791,13 @@ def _capabilities() -> Int:
             | MEMBER_CAN_MULTI_OUTPUT | MEMBER_CAN_SAMPLE_WEIGHT | MEMBER_GIL_FREE)
 
 
+def _handed_fits(slot: _Slot) -> Bool:
+    """Whether this state's fit reads X and y in hand-off slots (lane w1090d): every kind's launches read them where
+    `LxDevice.begin` uploads them, and a fitted state keeps neither. Not a RANSACRegressor over a regressor of its own,
+    whose trials gather their rows for that regressor's fits (`_ransac_nested`)."""
+    return slot[].kind() != LX_KIND_RANSAC or _least_squares(slot)
+
+
 def _linext_member[DEVICE: Bool](operation: Int, address: Int) raises -> Int:
     var call = _Call(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
@@ -782,7 +808,9 @@ def _linext_member[DEVICE: Bool](operation: Int, address: Int) raises -> Int:
         comptime if DEVICE:
             if member_handoff_route(call[].route):  # a prediction's X from a hand-off slot (lane w833; linext_device `begin`)
                 # and its answer in one (lane w1041; linext_device `predict`)
-                return bits | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
+                bits |= MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
+                if call[].state != 0 and _handed_fits(_STORE.state(call[].state)):  # (lane w1090d)
+                    bits |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_Y_FIT
         return bits
     if operation == MEMBER_OP_NEW:
         _new(call)
@@ -817,7 +845,9 @@ def linext_member_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int, np
     try:
         var address = member_call_from_spans(operation, aa, na, np, nf)
         var given = member_call_at(address)
-        var handed = MemberHanded(given, operation, "LINEAR_EXT")
+        var fits = (operation == MEMBER_OP_FIT and given[].x.home == MEMBER_HOME_HANDOFF and given[].state != 0
+                    and _handed_fits(_STORE.state(given[].state)))
+        var handed = MemberHanded(given, operation, "LINEAR_EXT", False, fits)
         var left = MemberHandedDst(given, operation)
         var word = 0
         try:
