@@ -1976,7 +1976,12 @@ def train(
         # fit without groups sorted and binned a host copy of y, one row at a
         # time, and uploaded the bins; the grouped fit's launches serve both,
         # and the host column takes the same grid,
-        # `gbdt/host/gbdt_oracle_ctr.mojo`).
+        # `gbdt/host/gbdt_oracle_ctr.mojo`). THE BITS (audit w1090da): the
+        # same dynamic program over the same counts (`exact_column` restates
+        # `_exact_best_split` statement for statement), so the border and
+        # every class are the words they were, but where a target, or the sum
+        # of the two targets beside the border, is subnormal: the device grid
+        # reads those as zeros, on every column.
         # `TTargetClassifier::GetClassesCount()` is `Borders.ysize() + 1`
         # (`libs/model/target_classifier.h:32-34`), and it is what
         # `CalcFinalCtrsImpl` allocates the apply-time blob's second axis

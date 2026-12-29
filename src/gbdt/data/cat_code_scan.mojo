@@ -277,13 +277,15 @@ def cat_column_codes_device(
     n_rows: Int,
     feature: Int,
     mut d_codes: DeviceBuffer[DType.uint32],
+    src_on_device: Bool = False,
 ) raises -> CatColumnScan:
     """`cat_column_codes` with the codes left ONLY on the device, in the
     caller's `d_codes` (`n_rows` words), nothing read back but the three
     scan words (lane cpu4-gbdt, the tensor CTR fit)."""
     var unused = List[UInt32]()
     return _scan_column_into(
-        ctx, src, n_rows, feature, True, False, unused, d_codes
+        ctx, src, n_rows, feature, True, False, unused, d_codes, False,
+        src_on_device,
     )
 
 
