@@ -1,0 +1,15 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -15135,5 +15135,10 @@
+         slot[].unscored = False
+         raise error^
+     slot[].seed_source = SeedSource()
+-    slot[].step_weights = MetaStepWeights()
++    var stale = MetaStepWeights()  # SABOTAGE w1086a3-step-weights-kept-past-fit: a served fit's step weights stay in the state (as columns of its own: what the views would read were their keeper still there)
++    for j in range(slot[].step_weights.count()):
++        if slot[].step_weights.takes[j] == STEP_TAKES_WEIGHTS:
++            var column = slot[].step_weights.column_copy(j)
++            stale.weigh(slot[].step_weights.paths[j].copy(), column^)
++    slot[].step_weights = stale^
+     slot[].unscored = False

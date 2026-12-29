@@ -15118,9 +15118,13 @@ def _fit_begun[adopted: Bool](slot: _SlotPtr, call: _CallPtr) raises:
         if _hands_labels(slot[].kind):
             _label_one_down(slot, member_label_words_read(call[].labels_told))
         call[].labels_told = MemberMatrix()
-    _kept_take(slot, call)
-    _seed_fit_begin(slot, call)
+    # (audit w1086a3: both inside the try. `_kept_take` leaves in `slot[].step_weights` VIEWS of what this fit's maker keeps
+    # until the fit returns (core/meta_words.mojo THE WEIGHTS GO BY VIEW); a raise after it and before the try, the seeds'
+    # or its own, left them in the state, and the next fit given no keyword read rows that were gone. Every way out of
+    # this fit now passes one of the two resets below. No statement more on the path that does not raise.)
     try:
+        _kept_take(slot, call)
+        _seed_fit_begin(slot, call)
         if _bag_asks_warm(slot):
             _fit_bag_warm(slot, call)  # lane w1001: a fitted Bagging with warm_start=True
         else:

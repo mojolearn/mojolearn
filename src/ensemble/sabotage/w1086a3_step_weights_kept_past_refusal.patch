@@ -1,0 +1,17 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -15131,7 +15131,12 @@
+             _fit_routes[adopted](slot, call)
+     except error:
+         slot[].seed_source = SeedSource()  # (this fit's source only: the next fit is told its own)
+-        slot[].step_weights = MetaStepWeights()  # (and its row weights)
++        var stale = MetaStepWeights()  # SABOTAGE w1086a3-step-weights-kept-past-refusal: a refused fit's step weights stay in the state (as columns of its own: what the views would read were their keeper still there)
++        for j in range(slot[].step_weights.count()):
++            if slot[].step_weights.takes[j] == STEP_TAKES_WEIGHTS:
++                var column = slot[].step_weights.column_copy(j)
++                stale.weigh(slot[].step_weights.paths[j].copy(), column^)
++        slot[].step_weights = stale^
+         slot[].unscored = False
+         raise error^
+     slot[].seed_source = SeedSource()
