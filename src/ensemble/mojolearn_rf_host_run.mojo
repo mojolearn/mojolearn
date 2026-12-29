@@ -502,7 +502,8 @@ def _rf_multi_fit_forest[ROWMAJOR: Bool](params: ForestFitArgs) raises -> RfHost
         min_weight_leaf=mwl, notices_to_stderr=False, mo_outputs=n_outputs, mo_stride=stride, mo_codes=params.y,
         mo_rows=n_rows,
     )
-    if params.oob != 0:
+    # (lane w1101) none for a fit whose X held a NaN, as in the single-output fit below: the member's pass forms them
+    if params.oob != 0 and len(forest.missing_left) == 0:
         # lane trees-multi2: the multi-output out-of-bag outputs (ensemble/host/oob.mojo `rf_host_oob_multi`, the
         # device's `rf_oob_multi_epilogue` restated); X column-major at `params.x` (an OOB fit takes that entry)
         rf_host_oob_multi[True](forest, p, f32_ptr(params.x), params.y, weights, n_rows, n_cols, params.oob,
@@ -576,7 +577,7 @@ def _rf_multi_reg_fit_forest[ROWMAJOR: Bool](params: ForestFitArgs) raises -> Rf
         min_weight_leaf=mwl, notices_to_stderr=False, mo_outputs=n_outputs, mo_codes=params.y, mo_rows=n_rows,
         mo_scales=scales,
     )
-    if params.oob != 0:
+    if params.oob != 0 and len(forest.missing_left) == 0:  # (lane w1101) as in the multi-output classifier
         rf_host_oob_multi[False](forest, p, f32_ptr(params.x), params.y, weights, n_rows, n_cols, params.oob,
                                  params.score, n_outputs, 1)
     if params.importance != 0:

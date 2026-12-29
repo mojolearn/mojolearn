@@ -2755,8 +2755,8 @@ def fit_forest_prepared[
     decisiontree/batched_levelalgo/kernels/missing_kernels.mojo), whose trees carry `missing_left`.
     `MISSING_SERVED` (default False): only the callers that can be handed such an X (the RF image's member fits)
     set it, so they alone instantiate the missing-aware body beside the others; every other caller compiles what it
-    compiled before and refuses a `missing` fit in words. A fit with both a constraint and missing values is refused
-    here in words (the constrained search is a separate body).
+    compiled before and refuses a `missing` fit in words. A fit with constraints and missing values runs the body of
+    both (`Builder[..., MONO=True, MISSING=True]`), instantiated only where both are served.
 
     THE SELECTION POINT of scikit-learn's `monotonic_cst` (lane w652), once per fit: `monotonic` is the address
     of the fit's `n_cols` constraint words (Int32 -1 / 0 / 1, a classifier's signs flipped by the forest member,
@@ -2772,12 +2772,20 @@ def fit_forest_prepared[
     DART rounds, the data sessions, the native checks) compiles the one body it compiled before."""
     comptime if MISSING_SERVED:
         if missing:
-            if monotonic != 0:
-                raise Error("NotImplementedError: mojolearn: monotonic_cst together with missing values (NaN) in X is "
-                    + "not served: fit without the constraint (DecisionTree*, RandomForest* and ExtraTrees* take NaN "
-                    + "then), or impute the missing values")
             # no in-fit out-of-bag pass (its walks test `x <= threshold` alone): the forest member runs it after the
             # fit over the stored missing sides, so `oob_score` goes down False and the forest reports none
+            comptime if O.monotonic_ok and MONO_SERVED:
+                if monotonic != 0:
+                    return _fit_forest_prepared_body[O, True, True](
+                        ctx, x, y, sample_weight, n_rows, n_cols, n_unique_labels,
+                        rf_params, prep, keep_prep, scales, sample_weight_host, row_major,
+                        False, host_x_addr, tree_start, feature_importances,
+                        min_weight_leaf, notices_to_stderr, weights_on_device, label_codes,
+                        tree_importances, monotonic,
+                    )
+            if monotonic != 0:
+                raise Error("NotImplementedError: monotonic_cst is not served by this objective or fit route (several "
+                    + "outputs, or a fit that takes no constraint)")
             return _fit_forest_prepared_body[O, False, True](
                 ctx, x, y, sample_weight, n_rows, n_cols, n_unique_labels,
                 rf_params, prep, keep_prep, scales, sample_weight_host, row_major,
@@ -2969,11 +2977,15 @@ def _fit_forest_prepared_body[
     # caller has, so the clamp lives here or nowhere, and without it the
     # quantile pass below asks for more bins than there are rows.
     var notices = 0
-    if rf_params.tree_params.max_n_bins > Int32(n_rows):
-        rf_params.tree_params.max_n_bins = Int32(n_rows)
+    # (lane w1101) MISSING: one bin of every column is the missing rows', so the clamp leaves one more
+    var bins_cap = Int32(n_rows)
     comptime if MISSING:
-        # (lane w1101) THE MISSING-AWARE FIT's own conditions, once per fit. One bin of every column is the missing
-        # rows' (so at least two), a bin index is one byte (the missing bin is read from the binned dataset: the
+        bins_cap += Int32(1)
+    if rf_params.tree_params.max_n_bins > bins_cap:
+        rf_params.tree_params.max_n_bins = bins_cap
+    comptime if MISSING:
+        # (lane w1101) THE MISSING-AWARE FIT's own conditions, once per fit. A column holds a bin of numbers and the
+        # missing bin (so at least two), a bin index is one byte (the missing bin is read from the binned dataset: the
         # searching histogram arm has no missing bin) and the table is this fit's own.
         if rf_params.tree_params.max_n_bins < Int32(2):
             rf_params.tree_params.max_n_bins = Int32(2)

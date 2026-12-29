@@ -99,3 +99,12 @@ def missing_goes_left_bit(word: Int32, n_left: Int, n_rows: Int) -> UInt8:
     if side == MISSING_SIDE_RIGHT:
         return UInt8(0)
     return UInt8(1) if n_left > n_rows - n_left else UInt8(0)
+
+
+@always_inline
+def missing_alone_right(word: Int32, n_left: Int64, n_known: Int64) -> Bool:
+    """Whether a candidate parts the node's missing rows, on the right, from all its other rows (`n_left` and
+    `n_known` counted alike by the caller). Its threshold is then MISSING_ALL_LEFT, scikit-learn's infinity, not the
+    middle one of the bins that part the node's rows alike: a value above every one the node saw goes with the
+    numbers, never with the missing rows."""
+    return missing_side(word) == Int32(MISSING_SIDE_RIGHT) and n_left == n_known

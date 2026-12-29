@@ -152,8 +152,8 @@ from ensemble.monotonic_cst import (
 )
 # lane w1101: missing values (a NaN in X), the words and the bodies the device's missing-aware builder calls
 from ensemble.missing_side import (
-    MISSING_ALL_LEFT, MISSING_SIDE_LEFT, MISSING_SIDE_NONE, MISSING_SIDE_RIGHT, missing_column, missing_goes_left,
-    missing_goes_left_bit, missing_is, missing_word,
+    MISSING_ALL_LEFT, MISSING_SIDE_LEFT, MISSING_SIDE_NONE, MISSING_SIDE_RIGHT, missing_alone_right, missing_column,
+    missing_goes_left, missing_goes_left_bit, missing_is, missing_side, missing_word,
 )
 from core.host_finite_scan import host_any_inf_f32
 from ensemble.nan_refusal import RF_NONFINITE_REFUSAL
@@ -1446,6 +1446,68 @@ def _host_mono_values(
     )
 
 
+struct _HostMissingCells(Movable):
+    """(lane w1101) One (node, column)'s missing rows' statistics, a word a plane: what `add_left` put on the cells of
+    the second pass, kept to read a first-pass winner's children (`take_back`)."""
+    var first: Int
+    var counts: List[UInt32]
+    var weights: List[Int32]
+    var labels: List[Int32]
+
+    def __init__(out self):
+        self.first = 0
+        self.counts = List[UInt32]()
+        self.weights = List[Int32]()
+        self.labels = List[Int32]()
+
+    def add_left(mut self, mut counts: List[UInt32], mut wraw: List[Int32], mut label_sums: List[Int32], planes: Int,
+                 label_planes: Int, nb: Int, weighted: Bool):
+        """The device's step between its two passes (kernels/missing_kernels.mojo): the missing cell of every plane, the
+        last less the one before it, added to every cell before the last from the first bin that holds a row
+        (`_first_known_bin`): integer adds. Once per column in which the node holds missing rows."""
+        self.first = nb - 1
+        for b in range(nb - 1):  # small-loop(the column's bins)
+            var held = False
+            for pl in range(planes):  # small-loop(the planes)
+                held = held or counts[pl * nb + b] != UInt32(0)
+            if held:
+                self.first = b
+                break
+        for pl in range(planes):  # small-loop(the planes)
+            var gone = counts[pl * nb + nb - 1] - counts[pl * nb + nb - 2]
+            self.counts.append(gone)
+            for z in range(self.first, nb - 1):
+                counts[pl * nb + z] = counts[pl * nb + z] + gone
+            if weighted:
+                var gone_w = wraw[pl * nb + nb - 1] - wraw[pl * nb + nb - 2]
+                self.weights.append(gone_w)
+                for z in range(self.first, nb - 1):
+                    wraw[pl * nb + z] = wraw[pl * nb + z] + gone_w
+        for pl in range(label_planes):  # small-loop(the regression planes)
+            var gone_l = label_sums[pl * nb + nb - 1] - label_sums[pl * nb + nb - 2]
+            self.labels.append(gone_l)
+            for z in range(self.first, nb - 1):
+                label_sums[pl * nb + z] = label_sums[pl * nb + z] + gone_l
+
+    def take_back(self, mut counts: List[UInt32], mut wraw: List[Int32], mut label_sums: List[Int32], nb: Int, i: Int):
+        """Bin `i`'s cells as the first pass read them."""
+        for pl in range(len(self.counts)):  # small-loop(the planes)
+            counts[pl * nb + i] = counts[pl * nb + i] - self.counts[pl]
+        for pl in range(len(self.weights)):  # small-loop(the planes of a weighted fit)
+            wraw[pl * nb + i] = wraw[pl * nb + i] - self.weights[pl]
+        for pl in range(len(self.labels)):  # small-loop(the regression planes)
+            label_sums[pl * nb + i] = label_sums[pl * nb + i] - self.labels[pl]
+
+
+def _host_fold_side(mut threads: List[HostSplit], t: Int, found: HostSplit):
+    """(lane w1101) Thread `t`'s better of its two sides, by the record's own order (a tie: the first pass's, whose
+    column word is the higher), as the device kernel folds its second search into its first."""
+    if found.is_valid():
+        var kept = threads[t]
+        _ = kept.update(found)
+        threads[t] = kept
+
+
 def _node_best_split[MULTI: Bool = False, MREG: Bool = False, MONO: Bool = False, MISSING: Bool = False](
     item: HostWorkItem,
     row_ids: List[Int32],
@@ -1482,15 +1544,16 @@ def _node_best_split[MULTI: Bool = False, MREG: Bool = False, MONO: Bool = False
     winner's children values (`_host_mono_values` at its bin) ride the slot's `update`, and the node's are written to
     the two Float32 words at `mono_out` (zeros when no split). MONO False: every statement it ran.
 
-    MISSING (lane w1101, selected once per fit by `rf_host_fit`): the device's `find_best_splits_missing_kernel`
-    restated (kernels/missing_kernels.mojo, its module note's item 3). Every column's last bin is the missing rows'.
-    After the cumulative scans the node holds missing rows in the column when the cell before the last is not the
-    node's count. Each thread scores its bins with the missing rows on the right (the cells as scanned) and, when
-    the node holds any, again with them on the left (the missing cell, the last less the one before it, added to every
-    cell before the last: integer adds); the thread's second result is folded into its first by the record's own
-    `update`. The returned slot's `colid` is then the COLUMN WORD of ensemble/missing_side.mojo (4 x column + side),
-    which `_rf_host_tree` reads through `missing_column` and `missing_goes_left`. MISSING False: every statement it
-    ran (`col_word` is the column and the thread loop runs its RF_TPB trips).
+    MISSING (lane w1101, selected once per fit by `rf_host_fit`, with any of the three others): the device's
+    `_find_best_splits_missing_body` restated (kernels/missing_kernels.mojo, its module note's item 3). Every column's
+    last bin is the missing rows'. After the cumulative scans the node holds missing rows in the column when the cell
+    before the last is not the node's count. Each thread scores its bins with the missing rows on the right (the cells
+    as scanned) and, when the node holds any, again with them on the left (`_HostMissingCells.add_left`); the thread's
+    second result is folded into its first (`_host_fold_side`). A winner that parts the missing rows from all others
+    stores MISSING_ALL_LEFT (`missing_alone_right`). The returned slot's `colid` is then the COLUMN WORD of
+    ensemble/missing_side.mojo (4 x column + side), which `_rf_host_tree` reads through `missing_column` and
+    `missing_goes_left`. MISSING False: every statement it ran (`col_word` is the column and the thread loop runs its
+    RF_TPB trips).
 
     MREG (lane trees-multi2, selected once per fit by `rf_host_fit`): a
     multi-output REGRESSOR, `labels_i` each row's original index, `mo_codes`
@@ -1607,51 +1670,59 @@ def _node_best_split[MULTI: Bool = False, MREG: Bool = False, MONO: Bool = False
         # `Gain` (`objectives.mojo:777-812`, `:1316-1352`): thread `t` strides
         # the bins from `t` by the block width.
         var threads = List[HostSplit](capacity=RF_TPB)
+        var col_word = Int32(col)  # the candidate's column word (MISSING: ensemble/missing_side.mojo's)
+        var seen = False  # (lane w1101) MISSING: whether this node holds missing rows in this column
+        comptime if MISSING:
+            # the cell before the last against the node's count
+            var known_rows = Int64(0)
+            for pl in range(planes):  # small-loop(the class planes)
+                known_rows += Int64(Int(counts[pl * nb + nb - 2]))
+            seen = known_rows != global_sample_count
+            col_word = missing_word(Int32(col), Int32(MISSING_SIDE_RIGHT) if seen else Int32(MISSING_SIDE_NONE))
         comptime if MULTI:
             # the multi-output objective's `GainStrided` per thread (lane trees-multioutput); the loop below then
             # runs no trips
             _host_multi_threads(
                 threads, counts, wraw, nb, global_sample_count, mo_outputs, mo_stride, criterion, weighted,
-                wscale, min_weight_leaf, p, q, col_q, col,
+                wscale, min_weight_leaf, p, q, col_q, Int(col_word),
             )
         comptime if MREG:
             # the multi-output regression objective's `GainStrided` per thread (lane trees-multi2)
             _host_multi_reg_threads(
                 threads, counts, label_sums, wraw, nb, global_sample_count, mo_outputs, criterion, weighted,
-                wscale, mo_scales, min_weight_leaf, p, q, col_q, col,
+                wscale, mo_scales, min_weight_leaf, p, q, col_q, Int(col_word),
             )
-        var col_word = Int32(col)  # the candidate's column word (MISSING: ensemble/missing_side.mojo's)
         var trips = 0 if (MULTI or MREG) else RF_TPB
+        var gone = _HostMissingCells()  # (four empty words where the node holds no missing row here)
         comptime if MISSING:
-            comptime assert not (MULTI or MREG or MONO), "the missing-aware search is the one-output, unconstrained one"
-            # whether this node holds missing rows in this column: the cell before the last against the node's count
-            var known_rows = Int64(0)
-            for pl in range(planes):  # small-loop(the class planes)
-                known_rows += Int64(Int(counts[pl * nb + nb - 2]))
-            var seen = known_rows != global_sample_count
-            col_word = missing_word(Int32(col), Int32(MISSING_SIDE_RIGHT) if seen else Int32(MISSING_SIDE_NONE))
             if seen:
-                trips = 2 * RF_TPB  # each thread's second pass, the missing rows on the left
+                comptime if MULTI or MREG:
+                    # the second pass, the missing rows on the left, over the same per-thread searches
+                    gone.add_left(counts, wraw, label_sums, planes, 0 if classification else planes, nb, weighted)
+                    col_word = missing_word(Int32(col), Int32(MISSING_SIDE_LEFT))
+                    var left_threads = List[HostSplit](capacity=RF_TPB)
+                    comptime if MULTI:
+                        _host_multi_threads(
+                            left_threads, counts, wraw, nb, global_sample_count, mo_outputs, mo_stride, criterion,
+                            weighted, wscale, min_weight_leaf, p, q, col_q, Int(col_word),
+                        )
+                    else:
+                        _host_multi_reg_threads(
+                            left_threads, counts, label_sums, wraw, nb, global_sample_count, mo_outputs, criterion,
+                            weighted, wscale, mo_scales, min_weight_leaf, p, q, col_q, Int(col_word),
+                        )
+                    for t in range(RF_TPB):
+                        _host_fold_side(threads, t, left_threads[t])
+                else:
+                    trips = 2 * RF_TPB  # each thread's second pass, the missing rows on the left
         for t in range(trips):
             var sp = HostSplit.empty()
             var i = t
             comptime if MISSING:
                 if t == RF_TPB:
-                    # THE SECOND PASS BEGINS (once a column): the missing rows' statistics added to every cell before
-                    # the last, plane by plane, as the device adds them between its two passes
+                    # THE SECOND PASS BEGINS (once a column)
+                    gone.add_left(counts, wraw, label_sums, planes, 0 if classification else planes, nb, weighted)
                     col_word = missing_word(Int32(col), Int32(MISSING_SIDE_LEFT))
-                    for pl in range(planes):  # small-loop(the class planes)
-                        var gone = counts[pl * nb + nb - 1] - counts[pl * nb + nb - 2]
-                        for z in range(nb - 1):
-                            counts[pl * nb + z] = counts[pl * nb + z] + gone
-                        if weighted:
-                            var gone_w = wraw[pl * nb + nb - 1] - wraw[pl * nb + nb - 2]
-                            for z in range(nb - 1):
-                                wraw[pl * nb + z] = wraw[pl * nb + z] + gone_w
-                    if not classification:
-                        var gone_l = label_sums[nb - 1] - label_sums[nb - 2]
-                        for z in range(nb - 1):
-                            label_sums[z] = label_sums[z] + gone_l
                 if t >= RF_TPB:
                     i = t - RF_TPB
             while i < nb:
@@ -1718,7 +1789,7 @@ def _node_best_split[MULTI: Bool = False, MREG: Bool = False, MONO: Bool = False
                                 admit = mono_split_ok(col_cst, mono_lower, mono_upper, values[0], values[1])
                             if admit:
                                 _ = sp.update(HostSplit(
-                                    Int32(0), q.values[col_q + i], Int32(col), gain,
+                                    Int32(0), q.values[col_q + i], col_word, gain,
                                     n_left, Int64(0), Int32(i), Int32(i),
                                 ))
                         else:
@@ -1730,12 +1801,7 @@ def _node_best_split[MULTI: Bool = False, MREG: Bool = False, MONO: Bool = False
                 i += RF_TPB
             comptime if MISSING:
                 if t >= RF_TPB:
-                    # the thread's better of its two sides, by the record's own order (a tie: the right pass's, whose
-                    # column word is the higher), as the device kernel folds its second `Gain` into its first
-                    if sp.is_valid():
-                        var kept = threads[t - RF_TPB]
-                        _ = kept.update(sp)
-                        threads[t - RF_TPB] = kept
+                    _host_fold_side(threads, t - RF_TPB, sp)
                     continue
             threads.append(sp)
         var node_pure = (
@@ -1754,6 +1820,21 @@ def _node_best_split[MULTI: Bool = False, MREG: Bool = False, MONO: Bool = False
                 winner.quesval = q.values[col_q + Int(mid)]
                 winner.split_start = mid
                 winner.split_end = mid
+            comptime if MISSING:
+                if seen:
+                    # "every number left, the missing rows right": read from the cells as the second pass left them
+                    # (that candidate's cell then holds the whole node), as the device's thread 0 does
+                    var at_split = Int64(0)
+                    for pl in range(planes):  # small-loop(the planes)
+                        at_split += Int64(Int(counts[pl * nb + Int(winner.split_start)]))
+                    if missing_alone_right(winner.colid, at_split, global_sample_count):
+                        winner.quesval = MISSING_ALL_LEFT
+                        winner.split_start = Int32(nb - 2)
+                        winner.split_end = Int32(nb - 2)
+                    comptime if MONO:
+                        if missing_side(winner.colid) == Int32(MISSING_SIDE_RIGHT):
+                            # a first-pass winner: its children's values below read the cells that pass read
+                            gone.take_back(counts, wraw, label_sums, nb, Int(winner.split_start))
             if slot.update(winner):
                 slot.pure = winner.pure
                 comptime if MONO:
@@ -1828,7 +1909,50 @@ struct _HostFrontierRecord(BestFirstRecord):
         return self.item.idx
 
 
-def rf_host_fit[MULTI: Bool = False, MREG: Bool = False, MONO: Bool = False, MISSING: Bool = False](
+def rf_host_fit[MULTI: Bool = False, MREG: Bool = False, MONO: Bool = False](
+    var x: List[Float32],
+    labels_i: List[Int32],
+    labels_f: List[Float32],
+    n_rows: Int,
+    n_cols: Int,
+    n_unique_labels: Int,
+    classification: Bool,
+    params: RfHostParams,
+    label_scale: Float32,
+    tree_start: Int = 0,
+    weights: List[Float32] = List[Float32](),
+    min_weight_leaf: Float32 = Float32(0),
+    notices_to_stderr: Bool = True,
+    mo_outputs: Int = 0,
+    mo_stride: Int = 0,
+    mo_codes: Int = 0,
+    mo_rows: Int = 0,
+    mo_scales: List[Float32] = List[Float32](),
+    mono: List[Int32] = List[Int32](),
+) raises -> RfHostForest:
+    """`_rf_host_fit_body` of the instantiation this fit's X asks, chosen once (lane w1101; ensemble/missing_side.mojo
+    states the rule). The one scan the fit always made (`has_nan_f32_threaded`: a NaN in the unaware builder bins left
+    but partitions right, and at unlimited depth the fit never returned) SELECTS: an X with a NaN is fitted by the
+    missing-aware body (the device's `Builder[..., MISSING=True]` restated: the table with the missing bin, the
+    two-sided search, the missing-aware partition, one stored bit a node), an X without one runs every statement it
+    ran. The survival statistic has no missing-aware form and refuses a NaN in the words it had. The parameters are
+    the body's."""
+    if has_nan_f32_threaded(x.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](), len(x)):
+        if params.criterion == RF_LOGRANK:
+            raise Error(RF_NAN_REFUSAL)
+        return _rf_host_fit_body[MULTI, MREG, MONO, True](
+            x^, labels_i, labels_f, n_rows, n_cols, n_unique_labels, classification, params, label_scale,
+            tree_start, weights, min_weight_leaf, notices_to_stderr, mo_outputs, mo_stride, mo_codes, mo_rows,
+            mo_scales, mono,
+        )
+    return _rf_host_fit_body[MULTI, MREG, MONO, False](
+        x^, labels_i, labels_f, n_rows, n_cols, n_unique_labels, classification, params, label_scale,
+        tree_start, weights, min_weight_leaf, notices_to_stderr, mo_outputs, mo_stride, mo_codes, mo_rows,
+        mo_scales, mono,
+    )
+
+
+def _rf_host_fit_body[MULTI: Bool, MREG: Bool, MONO: Bool, MISSING: Bool](
     var x: List[Float32],
     labels_i: List[Int32],
     labels_f: List[Float32],
@@ -1931,30 +2055,10 @@ def rf_host_fit[MULTI: Bool = False, MREG: Bool = False, MONO: Bool = False, MIS
         if len(mono) != n_cols:
             raise Error("monotonic_cst: " + String(len(mono)) + " constraint words for " + String(n_cols)
                 + " features")
-    # MISSING VALUES (lane w1101; ensemble/missing_side.mojo states the rule). The one scan this fit always made
-    # (`has_nan_f32_threaded`: a NaN in the unaware builder bins left but partitions right, and at unlimited depth the
-    # fit never returned) now SELECTS, once per fit: an X with a NaN is fitted by the missing-aware instantiation
-    # below (the device's `Builder[..., MISSING=True]` restated: the table with the missing bin, the two-sided search,
-    # the missing-aware partition, one stored bit a node), an X without one runs every statement it ran. A fit on
-    # several outputs, with monotonic_cst or over the survival statistic has no missing-aware form and refuses in the
-    # words it had; an infinity beside the NaN is refused as the device fit refuses it.
-    comptime if not MISSING:
-        if has_nan_f32_threaded(
-            x.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](), len(x)
-        ):
-            comptime if MULTI or MREG or MONO:
-                raise Error(RF_NAN_REFUSAL)
-            else:
-                if p.criterion == RF_LOGRANK:
-                    raise Error(RF_NAN_REFUSAL)
-                if host_any_inf_f32(x.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](), len(x)):
-                    raise Error(RF_NONFINITE_REFUSAL)
-                return rf_host_fit[False, False, False, True](
-                    x^, labels_i, labels_f, n_rows, n_cols, n_unique_labels, classification, params, label_scale,
-                    tree_start, weights, min_weight_leaf, notices_to_stderr,
-                )
-    else:
-        comptime assert not (MULTI or MREG or MONO), "the missing-aware host fit is the one-output, unconstrained one"
+    comptime if MISSING:
+        # (lane w1101) an infinity beside the NaN is refused as the device fit refuses it
+        if host_any_inf_f32(x.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](), len(x)):
+            raise Error(RF_NONFINITE_REFUSAL)
     # The weighted objective: class weights WITHOUT bootstrap
     # (`bindings/_mojolearn_rf.mojo:437-447`, classifier only).
     # Regression too (lane sk-last): `WeightedRegressionBin`, the GPU
@@ -1968,11 +2072,14 @@ def rf_host_fit[MULTI: Bool = False, MREG: Bool = False, MONO: Bool = False, MIS
     # `:2420-2426` -- the n_bins clamp, silent (no notice: Andrew,
     # 2026-11-24; ensemble/rf_notices.mojo).
     var notices = 0
-    if p.max_n_bins > n_rows:
-        p.max_n_bins = n_rows
+    var bins_cap = n_rows
     comptime if MISSING:
-        # (lane w1101) the missing-aware fit's own conditions, the device fit's (`_fit_forest_prepared_body`): one bin
-        # of every column is the missing rows', and a bin index is one byte there
+        bins_cap += 1  # (lane w1101) one bin of every column is the missing rows' (`_fit_forest_prepared_body`)
+    if p.max_n_bins > bins_cap:
+        p.max_n_bins = bins_cap
+    comptime if MISSING:
+        # (lane w1101) the missing-aware fit's own conditions, the device fit's: a column holds a bin of numbers and
+        # the missing bin, and a bin index is one byte there
         if p.max_n_bins < 2:
             p.max_n_bins = 2
         if p.max_n_bins > 256:
@@ -2475,7 +2582,7 @@ def _rf_host_tree[MULTI: Bool = False, MREG: Bool = False, MONO: Bool = False, M
                     # (lane w652) the node's bounds; the winner's children values come back in the state's `vals`
                     ref ms = _host_mono_state(mono_state)[]
                     var node = items[orig].idx
-                    s = _node_best_split[MULTI, MREG, MONO](
+                    s = _node_best_split[MULTI, MREG, MONO, MISSING](
                         items[orig], row_ids, q, labels_i, labels_f,
                         classification, n_classes, n_rows, n_cols, p.max_n_bins,
                         p, criterion, label_scale, tree_id, k, sample_offset,
@@ -2634,7 +2741,7 @@ def _rf_host_tree[MULTI: Bool = False, MREG: Bool = False, MONO: Bool = False, M
                 # (lane w652) the two children's bounds (`_tree.pyx:266-300`; the device's `_mono_push`), in their
                 # node order: the left child then the right one
                 ref ms = _host_mono_state(mono_state)[]
-                var col_cst = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=ms.cst)[unsafe_offset=Int(s.colid)]
+                var col_cst = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=ms.cst)[unsafe_offset=Int(t_colid[it.idx])]
                 var b = mono_child_bounds(col_cst, ms.lo[it.idx], ms.hi[it.idx], ms.mid[it.idx])
                 ms.lo.append(b[0])
                 ms.hi.append(b[1])

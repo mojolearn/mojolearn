@@ -26,7 +26,6 @@ from ensemble.ada_rounds import (
 from xtrees.ops_device import weighted_sample_on
 from xtrees.ops_device_boost import r2_step_on, samme_step_on
 from xtrees.dart_device import _DART_CTX
-from ensemble.nan_refusal import RF_NAN_REFUSAL, RF_NONFINITE_REFUSAL
 
 from ensemble.device_finite import FOREST_DEVICE_FINITE, ForestFiniteScan
 
@@ -1097,6 +1096,9 @@ def _rf_classifier_fit_forest[ROWMAJOR: Bool = False, ROWS: Bool = False](params
             if n_fit < n_rows:
                 host_x = 0
                 wscan = device_scan_weights(ctx, dsw, n_fit)
+                if missing:
+                    # (lane w1101) the rows the fit sees decide which builder grows it, as on the host column
+                    missing = device_has_nan_f32(ctx, dx, n_fit * n_cols)
         weight_total = wscan.total
         if wscan.all_unit:
             use_w = False
@@ -1279,6 +1281,9 @@ def _rf_regressor_fit_forest[ROWMAJOR: Bool = False, ROWS: Bool = False](params:
             if n_fit < n_rows:
                 host_x = 0
                 wscan = device_scan_weights(ctx, dsw, n_fit)
+                if missing:
+                    # (lane w1101) the rows the fit sees decide which builder grows it, as on the host column
+                    missing = device_has_nan_f32(ctx, dx, n_fit * n_cols)
         weight_total = wscan.total
         if rf_params.bootstrap:
             weight_max = wscan.largest

@@ -68,6 +68,7 @@ from ensemble.monotonic_cst import mono_child_bounds, mono_highest, mono_lowest,
 # lane w1101: the missing-aware builder's (Builder[..., MISSING=True]) kernels and its column word
 from ensemble.decisiontree.batched_levelalgo.kernels.missing_kernels import (
     launch_find_best_splits_missing_kernel,
+    launch_find_best_splits_missing_mono_kernel,
     launch_node_split_missing_kernel,
 )
 from ensemble.missing_side import missing_column, missing_goes_left_bit
@@ -1912,9 +1913,6 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False, MONO: Bool = Fals
         self.mono_hi = List[Float32]()
         self.mono_mid = List[Float32]()
         self.missing_left = List[UInt8]()
-        comptime assert not (Self.MONO and Self.MISSING), (
-            "the constrained and the missing-aware builders are two bodies (fit_forest_prepared refuses the pair)"
-        )
         comptime if Self.MONO:
             var cand_slots = max_batch * blk_cols_for(self.original_n_sampled_cols)
             self.mono_cst = Optional(ctx.enqueue_create_buffer[DType.int32](n_cols if n_cols > 0 else 1))
@@ -2041,23 +2039,43 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False, MONO: Bool = Fals
         )
         var cand_vals = self.mono_cand_vals.value().unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
         var node_vals = self.mono_d_vals.value().unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
-        launch_find_best_splits_mono_kernel[
-            Self.O, zero_after=HIST_ZERO_AFTER_READ_DEFAULT
-        ](
-            ctx,
-            self._hist_ptr(),
-            n_bins,
-            col,
-            self.column_samples.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](),
-            self._splits_ptr(),
-            n_work_items,
-            n_blocks_dimy,
-            find_argsp,
-            cand,
-            cand_vals,
-            self.mono_cst.value().unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](),
-            self.mono_d_bounds.value().unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](),
-        )
+        comptime if Self.MISSING:
+            # (lane w1101) a fit with constraints whose X holds a NaN: both sides of every threshold
+            launch_find_best_splits_missing_mono_kernel[
+                Self.O, zero_after=HIST_ZERO_AFTER_READ_DEFAULT
+            ](
+                ctx,
+                self._hist_ptr(),
+                n_bins,
+                col,
+                self.column_samples.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](),
+                self._splits_ptr(),
+                n_work_items,
+                n_blocks_dimy,
+                find_argsp,
+                cand,
+                cand_vals,
+                self.mono_cst.value().unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](),
+                self.mono_d_bounds.value().unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](),
+            )
+        else:
+            launch_find_best_splits_mono_kernel[
+                Self.O, zero_after=HIST_ZERO_AFTER_READ_DEFAULT
+            ](
+                ctx,
+                self._hist_ptr(),
+                n_bins,
+                col,
+                self.column_samples.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](),
+                self._splits_ptr(),
+                n_work_items,
+                n_blocks_dimy,
+                find_argsp,
+                cand,
+                cand_vals,
+                self.mono_cst.value().unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](),
+                self.mono_d_bounds.value().unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](),
+            )
         ctx.enqueue_function[merge_split_candidates_mono_kernel[Self.O.DataT]](
             self._splits_ptr().unsafe_origin_cast[MutAnyOrigin](),
             cand.unsafe_origin_cast[MutAnyOrigin](),

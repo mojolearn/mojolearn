@@ -41,9 +41,10 @@ from ensemble.block_reduce import block_flush_count_i32, block_reduce_sum
 from ensemble.block_scan import pdf_to_cdf
 from ensemble.launch_clock import log_launch_ctx
 from ensemble.missing_side import (
-    MISSING_SIDE_LEFT, MISSING_SIDE_NONE, MISSING_SIDE_RIGHT, missing_column, missing_goes_left, missing_is,
-    missing_word,
+    MISSING_ALL_LEFT, MISSING_SIDE_LEFT, MISSING_SIDE_NONE, MISSING_SIDE_RIGHT, missing_alone_right, missing_column,
+    missing_goes_left, missing_is, missing_side, missing_word,
 )
+from ensemble.decisiontree.batched_levelalgo.bins import Bin
 from ensemble.scan_by_key import ScanByKeyOps, launch_inclusive_scan_by_key
 from ensemble.decisiontree.batched_levelalgo.dataset import DatasetView
 from ensemble.decisiontree.batched_levelalgo.objectives import ObjectiveLike
@@ -149,11 +150,30 @@ def launch_bin_dataset_missing[dtype: DType](
 # ===========================================================================
 
 
-def find_best_splits_missing_kernel[
+@always_inline
+def _first_known_bin[
+    BinT: Bin, ho: MutOrigin, //
+](histogram: MutPointer[BinT, ho], last: Int32, n_bins: Int32, n_classes: Int32) -> Int:
+    """The first bin before `last` whose cumulative cells hold a row (`last` when none does): a binary search of the
+    nondecreasing counts, the same answer on every thread."""
+    var lo = 0
+    var hi = Int(last)
+    while lo < hi:
+        var mid = (lo + hi) // 2
+        if count_left(histogram, Int32(mid), n_bins, n_classes) > Int64(0):
+            hi = mid
+        else:
+            lo = mid + 1
+    return lo
+
+
+@always_inline
+def _find_best_splits_missing_body[
     O: ObjectiveLike,
     TPB: Int,
-    pinned_reduce: Bool = SPLIT_REDUCE_PINNED_DEFAULT,
-    zero_after: Bool = False,
+    pinned_reduce: Bool,
+    zero_after: Bool,
+    MONO: Bool,
 ](
     argsp: MutPointer[FindBestSplitsArgs[O], MutAnyOrigin],
     histograms: MutPointer[O.BinT, MutAnyOrigin],
@@ -162,18 +182,29 @@ def find_best_splits_missing_kernel[
     column_samples: MutPointer[Int32, MutAnyOrigin],
     splits: MutPointer[Split[O.DataT], MutAnyOrigin],
     cand: MutPointer[Split[O.DataT], MutAnyOrigin],
+    cand_vals: MutPointer[Float32, MutAnyOrigin],
+    mono_cst: MutPointer[Int32, MutAnyOrigin],
+    mono_bounds: MutPointer[Float32, MutAnyOrigin],
 ):
     """`find_best_splits_kernel` in its CANDIDATES form (one slot per (node, column) block, folded after the kernel by
-    the unconstrained `merge_split_candidates_kernel`) for a fit with missing values. The same scans, the same purity
-    word, the same reduction and the same hand-back of the cells; the difference is the module note's item 3: the
-    column's bins are scored with the missing rows on the right and, when the node holds any in the column, again with
-    them on the left, and the candidate's column word says which (ensemble/missing_side.mojo).
+    the builder's own candidate fold) for a fit with missing values. The same scans, the same purity word, the same
+    reduction and the same hand-back of the cells; the difference is the module note's item 3: the column's bins are
+    scored with the missing rows on the right and, when the node holds any in the column, again with them on the left,
+    and the candidate's column word says which (ensemble/missing_side.mojo). The one body of the two kernels below.
+
+    WHAT THE SECOND PASS LEAVES OUT: a threshold under every number the node holds, the missing rows alone on the
+    left. It parts the rows as the first pass's last candidate does (they alone on the right), so scikit-learn never
+    scores it (`_splitter.pyx:449-452`): its cells keep their zero, which no leaf rule admits.
 
     THE SECOND PASS IS UNIFORM ACROSS THE BLOCK: whether the node holds missing rows in the column is read from two
     cumulative cells every thread reads alike, so every thread takes the branch, and its barriers, or none does. Each
     class's missing cell is read by every thread before the barrier and each cumulative cell is then rewritten by the
     one thread that owns it (cell `z` by thread `z mod TPB`, the thread `pdf_to_cdf` wrote it with), so no thread
-    reads a cell another is writing."""
+    reads a cell another is writing.
+
+    MONO (a fit with monotonic_cst too, a compile-time variant): `find_best_splits_mono_kernel`'s two differences in
+    both passes: a constrained column's candidates pass the constraint and the node's bounds, and thread 0 writes the
+    winner's children values, read from the cells of the winner's own pass. Its three pointers are read by it alone."""
     comptime assert (not pinned_reduce) or (
         TPB % PINNED_SPLIT_REDUCE_LANES == 0
     ), "pinned split reduce needs TPB % 32 == 0 (DEVIATION 404)"
@@ -230,27 +261,69 @@ def find_best_splits_missing_kernel[
     # ONE `Gain` SITE, run once (no missing row here) or twice (AGENTS.md part 6: a Metal kernel holds every call
     # inlined, so the two passes are a loop over the one call, never two calls). Pass 0: the missing rows on the
     # right, the cumulative cells as the scan left them. Pass 1: on the left.
+    # (The constrained variant holds one site of each search, in the same loop.)
     var sp = Split[O.DataT]()
     var passes = 2 if seen else 1
+    var first = Int(last)
+    if seen:
+        first = _first_known_bin(histogram, last, n_bins, n_classes)
+    var cst = Int32(0)
+    var lower = Float32(0)
+    var upper = Float32(0)
+    # the missing rows' cells the second pass added, kept to read a first-pass winner's children (a constrained fit
+    # holds one regression plane or two classes)
+    var gone_first = O.BinT()
+    var gone_second = O.BinT()
+    comptime if MONO:
+        cst = mono_cst[unsafe_offset = Int(col)]
+        lower = mono_bounds[unsafe_offset = 2 * Int(nid)]
+        upper = mono_bounds[unsafe_offset = 2 * Int(nid) + 1]
     for side_pass in range(passes):
         var word = missing_word(col, Int32(MISSING_SIDE_RIGHT) if seen else Int32(MISSING_SIDE_NONE))
         if side_pass == 1:
             word = missing_word(col, Int32(MISSING_SIDE_LEFT))
-            # the missing rows' statistics added to every non-missing cumulative cell, class by class
+            # the missing rows' statistics added, class by class, to every cumulative cell before the missing bin that
+            # holds a row
             for c in range(Int(n_classes)):
                 var base = c * Int(n_bins)
                 var gone = histogram[unsafe_offset = base + Int(last)].Minus(
                     histogram[unsafe_offset = base + Int(last) - 1]
                 )
+                comptime if MONO:
+                    if c == 0:
+                        gone_first = gone
+                    elif c == 1:
+                        gone_second = gone
                 barrier()
                 var z = Int(thread_idx.x)
                 while z < Int(last):
-                    histogram[unsafe_offset = base + z] = histogram[unsafe_offset = base + z] + gone
+                    if z >= first:
+                        histogram[unsafe_offset = base + z] = histogram[unsafe_offset = base + z] + gone
                     z += TPB
                 barrier()
-        var found = objective.Gain(
-            histogram, quantiles_for_split, word, global_sample_count, n_bins
-        )
+        var found: Split[O.DataT]
+        comptime if MONO:
+            if cst == Int32(0):
+                found = objective.Gain(
+                    histogram, quantiles_for_split, word, global_sample_count, n_bins
+                )
+            else:
+                found = objective.GainStridedMono(
+                    histogram,
+                    quantiles_for_split,
+                    word,
+                    global_sample_count,
+                    n_bins,
+                    Int32(Int(thread_idx.x)),
+                    Int32(Int(block_dim.x)),
+                    cst,
+                    lower,
+                    upper,
+                )
+        else:
+            found = objective.Gain(
+                histogram, quantiles_for_split, word, global_sample_count, n_bins
+            )
         if side_pass == 0:
             sp = found
         elif found.IsValid():
@@ -282,6 +355,31 @@ def find_best_splits_missing_kernel[
         sp.eval_best_split_to_candidate(
             split_scratch, cand.unsafe_offset(slot), quantiles_for_split, n_bins
         )
+    # thread 0 holds the block's winner (the middle threshold of its range applied) and its candidate slot
+    if Int(thread_idx.x) == 0:
+        if seen and sp.IsValid():
+            # "every number left, the missing rows right" stores the threshold no number is above. Read from the cells
+            # as the second pass left them: that candidate's cell then holds the whole node
+            if missing_alone_right(
+                sp.colid, count_left(histogram, sp.split_start, n_bins, n_classes), global_sample_count
+            ):
+                sp.quesval = MISSING_ALL_LEFT.cast[O.DataT]()
+                sp.split_start = last - Int32(1)
+                sp.split_end = last - Int32(1)
+                cand[unsafe_offset=slot] = sp.copy()
+        comptime if MONO:
+            var values = SIMD[DType.float32, 2](0.0, 0.0)
+            if sp.IsValid():
+                if seen and missing_side(sp.colid) == Int32(MISSING_SIDE_RIGHT):
+                    # a first-pass winner: its cells as that pass read them (no other thread reads a cell any more)
+                    var at = Int(sp.split_start)
+                    histogram[unsafe_offset=at] = histogram[unsafe_offset=at].Minus(gone_first)
+                    if n_classes > Int32(1):
+                        at += Int(n_bins)
+                        histogram[unsafe_offset=at] = histogram[unsafe_offset=at].Minus(gone_second)
+                values = objective.MonoChildValues(histogram, sp.split_start, n_bins)
+            cand_vals[unsafe_offset = 2 * slot] = values[0]
+            cand_vals[unsafe_offset = 2 * slot + 1] = values[1]
     if Int(block_idx.y) == 0 and Int(thread_idx.x) == 0:
         Split[O.DataT].pure_flag_ptr(splits.unsafe_offset(Int(nid)))[
             unsafe_offset=0
@@ -294,6 +392,94 @@ def find_best_splits_missing_kernel[
             while z < Int(n_bins):
                 histogram[unsafe_offset = c * Int(n_bins) + z] = O.BinT()
                 z += TPB
+
+
+def find_best_splits_missing_kernel[
+    O: ObjectiveLike,
+    TPB: Int,
+    pinned_reduce: Bool = SPLIT_REDUCE_PINNED_DEFAULT,
+    zero_after: Bool = False,
+](
+    argsp: MutPointer[FindBestSplitsArgs[O], MutAnyOrigin],
+    histograms: MutPointer[O.BinT, MutAnyOrigin],
+    max_n_bins: Int32,
+    col_start: Int32,
+    column_samples: MutPointer[Int32, MutAnyOrigin],
+    splits: MutPointer[Split[O.DataT], MutAnyOrigin],
+    cand: MutPointer[Split[O.DataT], MutAnyOrigin],
+):
+    """The missing-aware search of an unconstrained fit (`_find_best_splits_missing_body`), its candidates folded by
+    `merge_split_candidates_kernel`. The body's three constraint pointers are not read; two of its own stand there."""
+    _find_best_splits_missing_body[O, TPB, pinned_reduce, zero_after, False](
+        argsp, histograms, max_n_bins, col_start, column_samples, splits, cand,
+        cand.unsafe_bitcast[Float32](), column_samples, cand.unsafe_bitcast[Float32](),
+    )
+
+
+def find_best_splits_missing_mono_kernel[
+    O: ObjectiveLike,
+    TPB: Int,
+    pinned_reduce: Bool = SPLIT_REDUCE_PINNED_DEFAULT,
+    zero_after: Bool = False,
+](
+    argsp: MutPointer[FindBestSplitsArgs[O], MutAnyOrigin],
+    histograms: MutPointer[O.BinT, MutAnyOrigin],
+    max_n_bins: Int32,
+    col_start: Int32,
+    column_samples: MutPointer[Int32, MutAnyOrigin],
+    splits: MutPointer[Split[O.DataT], MutAnyOrigin],
+    cand: MutPointer[Split[O.DataT], MutAnyOrigin],
+    cand_vals: MutPointer[Float32, MutAnyOrigin],
+    mono_cst: MutPointer[Int32, MutAnyOrigin],
+    mono_bounds: MutPointer[Float32, MutAnyOrigin],
+):
+    """The missing-aware search of a fit with monotonic constraints (`_find_best_splits_missing_body`, MONO), its
+    candidates folded by `merge_split_candidates_mono_kernel`."""
+    _find_best_splits_missing_body[O, TPB, pinned_reduce, zero_after, True](
+        argsp, histograms, max_n_bins, col_start, column_samples, splits, cand, cand_vals, mono_cst, mono_bounds,
+    )
+
+
+def launch_find_best_splits_missing_mono_kernel[
+    O: ObjectiveLike,
+    TPB: Int = TPB_DEFAULT,
+    pinned_reduce: Bool = SPLIT_REDUCE_PINNED_DEFAULT,
+    zero_after: Bool = False,
+](
+    ctx: DeviceContext,
+    histograms: MutPointer[O.BinT, MutUntrackedOrigin],
+    max_n_bins: Int,
+    col_start: Int,
+    column_samples: MutPointer[Int32, MutUntrackedOrigin],
+    splits: MutPointer[Split[O.DataT], MutUntrackedOrigin],
+    split_grid_x: Int,
+    split_grid_y: Int,
+    argsp: MutPointer[FindBestSplitsArgs[O], MutUntrackedOrigin],
+    cand: MutPointer[Split[O.DataT], MutUntrackedOrigin],
+    cand_vals: MutPointer[Float32, MutUntrackedOrigin],
+    mono_cst: MutPointer[Int32, MutUntrackedOrigin],
+    mono_bounds: MutPointer[Float32, MutUntrackedOrigin],
+) raises:
+    """One launch of `find_best_splits_missing_mono_kernel` over (nodes, this chunk's columns), as
+    `launch_find_best_splits_mono_kernel` launches its block kernel."""
+    if split_grid_x <= 0 or split_grid_y <= 0:
+        return
+    comptime k = find_best_splits_missing_mono_kernel[O, TPB, pinned_reduce, zero_after]
+    log_launch_ctx(ctx, "find_best_splits_missing_mono")
+    ctx.enqueue_function[k](
+        argsp.unsafe_origin_cast[MutAnyOrigin](),
+        histograms.unsafe_origin_cast[MutAnyOrigin](),
+        Int32(max_n_bins),
+        Int32(col_start),
+        column_samples.unsafe_origin_cast[MutAnyOrigin](),
+        splits.unsafe_origin_cast[MutAnyOrigin](),
+        cand.unsafe_origin_cast[MutAnyOrigin](),
+        cand_vals.unsafe_origin_cast[MutAnyOrigin](),
+        mono_cst.unsafe_origin_cast[MutAnyOrigin](),
+        mono_bounds.unsafe_origin_cast[MutAnyOrigin](),
+        grid_dim=(split_grid_x, split_grid_y),
+        block_dim=TPB,
+    )
 
 
 def launch_find_best_splits_missing_kernel[

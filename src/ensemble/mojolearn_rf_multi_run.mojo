@@ -32,8 +32,8 @@ from std.memory import unsafe_memcpy
 from core.neural_context import process_ctx
 from ensemble.forest_inference_model import RF_CTX_SLOT
 from ensemble.device_layout import device_has_nan_f32, upload_forest_x
-from ensemble.device_finite import FOREST_DEVICE_FINITE, ForestFiniteScan
-from ensemble.nan_refusal import RF_NAN_REFUSAL
+from ensemble.device_finite import FOREST_DEVICE_FINITE
+from ensemble.device_missing import ForestMissingScan, forest_refuse_infinity  # lane w1101: a NaN from an infinity
 from ensemble.launch_clock import log_launch_ctx
 from xtrees.common.weight_scan_device import device_scan_weights
 from checks.fixed_point import choose_scale
@@ -147,9 +147,12 @@ def rf_multi_classifier_fit_forest[ROWMAJOR: Bool = False](
     t_s = bt.start()
     # X: the single-output fit's upload and checks (no host pass over X).
     var dx = upload_forest_x(ctx, xp, n_rows, n_cols, ROWMAJOR)
+    # (lane w1101) MISSING VALUES as in the single-output fit: `missing` from the scan the fit makes, an infinity refused
+    var missing = False
     comptime if not FOREST_DEVICE_FINITE:
-        if device_has_nan_f32(ctx, dx, n_rows * n_cols):
-            raise Error("rf_classifier_fit: " + RF_NAN_REFUSAL)
+        missing = device_has_nan_f32(ctx, dx, n_rows * n_cols)
+        if missing:
+            forest_refuse_infinity(ctx, dx, n_rows * n_cols)
     var host_x = 0 if ROWMAJOR else Int(xp)
     # y: the rows x n_outputs codes, uploaded once and kept for the whole fit (the objective reads them by the row's
     # original index); the builder's label word a row is that index, written on the device (one thread a row).
@@ -166,10 +169,11 @@ def rf_multi_classifier_fit_forest[ROWMAJOR: Bool = False](
     var codes_addr = Int(dcodes.unsafe_ptr())
     var dsw = ctx.enqueue_create_buffer[DT](max(1, n_rows if weighted else 0))
     comptime if FOREST_DEVICE_FINITE:
-        var fscan = ForestFiniteScan(ctx)
+        var fscan = ForestMissingScan(ctx)
         fscan.enqueue(ctx, dx, n_rows * n_cols)
         ctx.synchronize()
-        fscan.refuse_if_bad("rf_classifier_fit: ")
+        fscan.refuse_infinity()
+        missing = fscan.any_nan()
     else:
         ctx.synchronize()
     bt.stop_host("bind_h2d", t_s)
@@ -186,6 +190,9 @@ def rf_multi_classifier_fit_forest[ROWMAJOR: Bool = False](
             if n_fit < n_rows:
                 host_x = 0
                 wscan = device_scan_weights(ctx, dsw, n_fit)
+                if missing:
+                    # (lane w1101) the rows the fit sees decide which builder grows it, as on the host column
+                    missing = device_has_nan_f32(ctx, dx, n_fit * n_cols)
         weight_total = wscan.total
         if wscan.all_unit:
             use_w = False
@@ -195,22 +202,22 @@ def rf_multi_classifier_fit_forest[ROWMAJOR: Bool = False](
         var scale = choose_scale(weight_total, n_fit)
         if scale < Float64(1.1754943508222875e-38) or scale > Float64(3.4028234663852886e38):
             raise Error("class weights exceed Float32 fixed-point scale range")
-        forest = fit_forest[WeightedMultiClsObj](
+        forest = fit_forest[WeightedMultiClsObj, MISSING_SERVED=True](
             ctx, dx, dy, dsw, n_fit, n_cols, planes, rf_params,
             multi_output_scales(stride, Float32(scale)), weights_on_device=use_w, host_x_addr=host_x,
             tree_start=params.tree_start, oob_score=oob_addr != 0, feature_importances=params.importance != 0,
             tree_importances=params.tree_importance,
             min_weight_leaf=_rf_min_weight_leaf(mw_frac, weight_total),
-            notices_to_stderr=False, label_codes=codes_addr,
+            notices_to_stderr=False, label_codes=codes_addr, missing=missing,
         )
     else:
         _rf_fold_min_weight_count(rf_params, mw_frac, n_fit)
-        forest = fit_forest[MultiClsObj](
+        forest = fit_forest[MultiClsObj, MISSING_SERVED=True](
             ctx, dx, dy, dsw, n_fit, n_cols, planes, rf_params,
             multi_output_scales(stride, Float32(1.0)), weights_on_device=use_w, host_x_addr=host_x,
             tree_start=params.tree_start, oob_score=oob_addr != 0, feature_importances=params.importance != 0,
             tree_importances=params.tree_importance,
-            notices_to_stderr=False, label_codes=codes_addr,
+            notices_to_stderr=False, label_codes=codes_addr, missing=missing,
         )
     t_s = bt.start()
     ctx.synchronize()
@@ -223,7 +230,8 @@ def rf_multi_classifier_fit_forest[ROWMAJOR: Bool = False](
     bt.stop_host("bind_release_buffers", t_s)
     # THE CONTEXT DIES LAST (ensemble/mojolearn_rf_run.mojo DEVIATION 1946).
     _ = ctx^
-    _multi_oob_out(forest, oob_addr, params.score, True)
+    # (lane w1101) a fit whose X held a NaN forms no out-of-bag words: the forest member's pass after the fit does
+    _multi_oob_out(forest, 0 if missing else oob_addr, params.score, True)
     if params.importance != 0:
         xf_importance_put(params, n_cols, forest.feature_importances_, forest.tree_importances_)
     return forest^
@@ -295,9 +303,11 @@ def rf_multi_regressor_fit_forest[ROWMAJOR: Bool = False](
     bt.stop_host("bind_ctx_create", t_s)
     t_s = bt.start()
     var dx = upload_forest_x(ctx, xp, n_rows, n_cols, ROWMAJOR)
+    var missing = False  # (lane w1101) as in the classifier
     comptime if not FOREST_DEVICE_FINITE:
-        if device_has_nan_f32(ctx, dx, n_rows * n_cols):
-            raise Error("rf_regressor_fit: " + RF_NAN_REFUSAL)
+        missing = device_has_nan_f32(ctx, dx, n_rows * n_cols)
+        if missing:
+            forest_refuse_infinity(ctx, dx, n_rows * n_cols)
     var host_x = 0 if ROWMAJOR else Int(xp)
     # [n_outputs scales | targets row-major]: the targets uploaded once behind the scales' words
     var dmo = ctx.enqueue_create_buffer[DT](n_outputs + n_rows * n_outputs)
@@ -317,10 +327,11 @@ def rf_multi_regressor_fit_forest[ROWMAJOR: Bool = False](
     )
     var dsw = ctx.enqueue_create_buffer[DT](max(1, n_rows if weighted else 0))
     comptime if FOREST_DEVICE_FINITE:
-        var fscan = ForestFiniteScan(ctx)
+        var fscan = ForestMissingScan(ctx)
         fscan.enqueue(ctx, dx, n_rows * n_cols)
         ctx.synchronize()
-        fscan.refuse_if_bad("rf_regressor_fit: ")
+        fscan.refuse_infinity()
+        missing = fscan.any_nan()
     else:
         ctx.synchronize()
     bt.stop_host("bind_h2d", t_s)
@@ -338,6 +349,9 @@ def rf_multi_regressor_fit_forest[ROWMAJOR: Bool = False](
             if n_fit < n_rows:
                 host_x = 0
                 wscan = device_scan_weights(ctx, dsw, n_fit)
+                if missing:
+                    # (lane w1101) the rows the fit sees decide which builder grows it, as on the host column
+                    missing = device_has_nan_f32(ctx, dx, n_fit * n_cols)
         weight_total = wscan.total
         if rf_params.bootstrap:
             weight_max = wscan.largest
@@ -362,22 +376,22 @@ def rf_multi_regressor_fit_forest[ROWMAJOR: Bool = False](
         var wscale = choose_scale(weight_total, n_fit)
         if wscale < Float64(1.1754943508222875e-38) or wscale > Float64(3.4028234663852886e38):
             raise Error("sample weights exceed Float32 fixed-point scale range")
-        forest = fit_forest[WeightedMultiRegObj](
+        forest = fit_forest[WeightedMultiRegObj, MISSING_SERVED=True](
             ctx, dx, dy, dsw, n_fit, n_cols, n_outputs, rf_params,
             multi_output_reg_scales(Float32(wscale)), weights_on_device=use_w, host_x_addr=host_x,
             tree_start=params.tree_start, oob_score=params.oob != 0, feature_importances=params.importance != 0,
             tree_importances=params.tree_importance,
             min_weight_leaf=_rf_min_weight_leaf(mw_frac, weight_total),
-            notices_to_stderr=False, label_codes=codes_addr,
+            notices_to_stderr=False, label_codes=codes_addr, missing=missing,
         )
     else:
         _rf_fold_min_weight_count(rf_params, mw_frac, n_fit)
-        forest = fit_forest[MultiRegObj](
+        forest = fit_forest[MultiRegObj, MISSING_SERVED=True](
             ctx, dx, dy, dsw, n_fit, n_cols, n_outputs, rf_params,
             multi_output_reg_scales(Float32(1.0)), weights_on_device=use_w, host_x_addr=host_x,
             tree_start=params.tree_start, oob_score=params.oob != 0, feature_importances=params.importance != 0,
             tree_importances=params.tree_importance,
-            notices_to_stderr=False, label_codes=codes_addr,
+            notices_to_stderr=False, label_codes=codes_addr, missing=missing,
         )
     t_s = bt.start()
     ctx.synchronize()
@@ -392,7 +406,7 @@ def rf_multi_regressor_fit_forest[ROWMAJOR: Bool = False](
     _ = dmo^
     bt.stop_host("bind_release_buffers", t_s)
     _ = ctx^
-    _multi_oob_out(forest, params.oob, params.score, False)
+    _multi_oob_out(forest, 0 if missing else params.oob, params.score, False)  # (lane w1101) as in the classifier
     if params.importance != 0:
         xf_importance_put(params, n_cols, forest.feature_importances_, forest.tree_importances_)
     return forest^
