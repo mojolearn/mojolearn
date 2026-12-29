@@ -1,0 +1,12 @@
+--- a/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
++++ b/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
+@@ -3215,3 +3215,3 @@
+             if loff < part:
+-                var sl = Int(row_ids[unsafe_offset=loff])
++                var sl = loff  # SABOTAGE w1084b-part-no-row-ids: the slot taken for the row (was PART_SAB_NO_ROW_IDS)
+                 var v = data[unsafe_offset = col_offset + sl]
+@@ -3224,3 +3224,3 @@
+             if roff < end:
+-                var sr = Int(row_ids[unsafe_offset=roff])
++                var sr = roff  # SABOTAGE w1084b-part-no-row-ids
+                 var v = data[unsafe_offset = col_offset + sr]

@@ -1,0 +1,11 @@
+--- a/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels.mojo
++++ b/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels.mojo
+@@ -735,7 +735,7 @@
+                     if partner > i:
+                         var a = items[unsafe_offset=i]
+                         var c = items[unsafe_offset=partner]
+-                        var up = (i & kk) == 0
++                        var up = (i & kk) != 0  # SABOTAGE w1084b-samp-sort-descending: the bitonic network sorts descending (was SAMP_SAB_SORT_DESCENDING)
+                         var swap = (a > c) if up else (a < c)
+                         if swap:
+                             items[unsafe_offset=i] = c

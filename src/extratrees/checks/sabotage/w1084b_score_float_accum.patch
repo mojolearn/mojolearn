@@ -1,0 +1,35 @@
+--- a/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
++++ b/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
+@@ -1944,5 +1944,7 @@
+     var n_left = Int32(0)
+     var n_seen = Int32(0)
++    var f_left = Float32(0.0)  # SABOTAGE w1084b-score-float-accum
++    var f_total = Float32(0.0)  # SABOTAGE w1084b-score-float-accum
+
+     var i = range_start + tid
+     while i < end:
+@@ -2036,6 +2038,8 @@
+             var q = Int32(lab)
+             if counts_total:
+                 priv_total[unsafe_offset=0] += q
++                f_total += Float32(lab)  # SABOTAGE w1084b-score-float-accum: a regression node's label sum in float32 (was SCORE_SAB_FLOAT_ACCUM)
+             if goes_left:
+                 priv_left[unsafe_offset=0] += q
++                f_left += Float32(lab)  # SABOTAGE w1084b-score-float-accum
+             comptime if WEIGHTED:
+@@ -2084,5 +2088,15 @@
+         return
+
++    comptime if not CLASSIFICATION:  # SABOTAGE w1084b-score-float-accum: the float32 sums cut to whole numbers and published
++        var fl = block_sum[block_size=TPB](f_left)  # SABOTAGE w1084b-score-float-accum
++        barrier()  # SABOTAGE w1084b-score-float-accum
++        var ft = block_sum[block_size=TPB](f_total)  # SABOTAGE w1084b-score-float-accum
++        barrier()  # SABOTAGE w1084b-score-float-accum
++        if Int(thread_idx.x) == 0 and publishes:  # SABOTAGE w1084b-score-float-accum
++            _ = Atomic.fetch_add(out_acc_left.unsafe_offset(slot * n_acc), Int32(fl))  # SABOTAGE w1084b-score-float-accum
++            _ = Atomic.fetch_add(out_acc_total.unsafe_offset(slot * n_acc), Int32(ft))  # SABOTAGE w1084b-score-float-accum
++        if n_acc > 0:  # SABOTAGE w1084b-score-float-accum
++            return  # SABOTAGE w1084b-score-float-accum
+     for k in range(n_acc):
+         var bl = block_sum[block_size=TPB](priv_left[unsafe_offset=k])
+         _search_barrier()

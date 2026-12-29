@@ -71,20 +71,8 @@ from extratrees.impl.decisiontree.batched_levelalgo.kernels.builder_kernels impo
 from extratrees.impl.decisiontree.batched_levelalgo.split import Split
 
 
-comptime PART_MB_SAB_NONE: Int32 = 0
-comptime PART_MB_SAB_NO_VALID_GUARD: Int32 = 1
-"""Ignore `split_not_valid`, so a node the shipping path skips is partitioned.
-Rule 8: the guard has two sides and both are exercised."""
-comptime PART_MB_SAB_SINGLE_BLOCK: Int32 = 2
-"""Every block claims to be block 0 of its node, which collapses the scatter
-onto one chunk's offsets. The point of the multi-block form is that
-`offset_blockid` is READ; if it were ignored the answer would still look
-plausible for one-block nodes."""
-comptime PART_MB_SAB_NO_SCAN: Int32 = 3
-"""Scatter with a zero cross-block offset, i.e. as if every block were first in
-its node. Distinguishes "the scan ran" from "the scan happened to be zero",
-which is the only thing that separates a working prefix from a no-op at the
-root, where there IS only one block."""
+# THE FAULT ARMS of these kernels are patches in extratrees/checks/sabotage (w1084b_part_mb_*.patch), with rows in
+# tools/identity_lanes/trees.checks; the driver is extratrees/checks/partition_multiblock_check.mojo.
 
 
 def _block_scan[
@@ -129,7 +117,6 @@ def _skip_node(
     nid: Int,
     min_impurity_decrease: Float32,
     min_samples_leaf: Int32,
-    sabotage: Int32,
 ) -> Bool:
     """`split_not_valid` on the same four fields `node_split_kernel` reads."""
     var range_len = Int(work_items[unsafe_offset=nid].instances.count)
@@ -144,8 +131,6 @@ def _skip_node(
         min_samples_leaf,
         Int32(range_len),
     )
-    if sabotage == PART_MB_SAB_NO_VALID_GUARD:
-        return False
     return invalid
 
 
@@ -161,7 +146,6 @@ def partition_count_kernel[
     m_in: Int32,
     min_impurity_decrease: Float32,
     min_samples_leaf: Int32,
-    sabotage_in: Int32,
     flags: MutPointer[UInt8, MutAnyOrigin],
 ):
     """Pass 1: how many of block `b`'s rows go left.
@@ -181,8 +165,6 @@ def partition_count_kernel[
         # emits one, so the host-staged path is unchanged.
         return
     var ob = Int(workload[unsafe_offset=b].offset_blockid)
-    if sabotage_in == PART_MB_SAB_SINGLE_BLOCK:
-        ob = 0
 
     if _skip_node(
         work_items,
@@ -190,7 +172,6 @@ def partition_count_kernel[
         nid,
         min_impurity_decrease,
         min_samples_leaf,
-        sabotage_in,
     ):
         if tid == 0:
             blk_left[unsafe_offset=b] = Int32(0)
@@ -241,7 +222,6 @@ def partition_scan_kernel[
     splits: MutPointer[Split, MutAnyOrigin],
     min_impurity_decrease: Float32,
     min_samples_leaf: Int32,
-    sabotage_in: Int32,
     mismatch: MutPointer[Int32, MutAnyOrigin],
 ):
     """Pass 2: exclusive scan of `blk_left` WITHIN each node.
@@ -260,7 +240,6 @@ def partition_scan_kernel[
         n,
         min_impurity_decrease,
         min_samples_leaf,
-        sabotage_in,
     ):
         return
 
@@ -318,7 +297,6 @@ def partition_scatter_kernel[
     m_in: Int32,
     min_impurity_decrease: Float32,
     min_samples_leaf: Int32,
-    sabotage_in: Int32,
     flags: MutPointer[UInt8, MutAnyOrigin],
 ):
     """Pass 3: write every row to its final slot.
@@ -339,8 +317,6 @@ def partition_scatter_kernel[
         # emits one, so the host-staged path is unchanged.
         return
     var ob = Int(workload[unsafe_offset=b].offset_blockid)
-    if sabotage_in == PART_MB_SAB_SINGLE_BLOCK:
-        ob = 0
 
     if _skip_node(
         work_items,
@@ -348,7 +324,6 @@ def partition_scatter_kernel[
         nid,
         min_impurity_decrease,
         min_samples_leaf,
-        sabotage_in,
     ):
         return
 
@@ -379,8 +354,6 @@ def partition_scatter_kernel[
                 valid += 1
         var scanned_m = _block_scan[TPB](mine)
         var left_before_m = Int(block_left_before)
-        if sabotage_in == PART_MB_SAB_NO_SCAN:
-            left_before_m = 0
         # rows of this node before thread t's first row, all of them valid
         var left_t = left_before_m + Int(scanned_m[0])
         var right_t = first - left_t
@@ -410,8 +383,6 @@ def partition_scatter_kernel[
     var scanned = _block_scan[TPB](flag)
 
     var left_before = Int(block_left_before)
-    if sabotage_in == PART_MB_SAB_NO_SCAN:
-        left_before = 0
     var rows_before = ob * TPB
     var right_before = rows_before - left_before
 
@@ -438,7 +409,6 @@ def partition_writeback_kernel[
     splits: MutPointer[Split, MutAnyOrigin],
     min_impurity_decrease: Float32,
     min_samples_leaf: Int32,
-    sabotage_in: Int32,
 ):
     """Copy the partitioned ranges back, leaving every other row alone.
 
@@ -462,7 +432,6 @@ def partition_writeback_kernel[
         nid,
         min_impurity_decrease,
         min_samples_leaf,
-        sabotage_in,
     ):
         return
     var range_start = Int(work_items[unsafe_offset=nid].instances.begin)

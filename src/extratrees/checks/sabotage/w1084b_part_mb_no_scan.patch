@@ -1,0 +1,16 @@
+--- a/extratrees/impl/decisiontree/batched_levelalgo/kernels/partition_multiblock.mojo
++++ b/extratrees/impl/decisiontree/batched_levelalgo/kernels/partition_multiblock.mojo
+@@ -354,5 +354,5 @@
+                 valid += 1
+         var scanned_m = _block_scan[TPB](mine)
+-        var left_before_m = Int(block_left_before)
++        var left_before_m = 0  # SABOTAGE w1084b-part-mb-no-scan: the left rows of the blocks before this one not counted (was PART_MB_SAB_NO_SCAN)
+         # rows of this node before thread t's first row, all of them valid
+         var left_t = left_before_m + Int(scanned_m[0])
+@@ -383,5 +383,5 @@
+     var scanned = _block_scan[TPB](flag)
+
+-    var left_before = Int(block_left_before)
++    var left_before = 0  # SABOTAGE w1084b-part-mb-no-scan
+     var rows_before = ob * TPB
+     var right_before = rows_before - left_before

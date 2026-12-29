@@ -43,7 +43,6 @@ Checked cell-for-cell against the references' own arithmetic by
 """
 
 from std.math import fma
-from std.sys.compile import is_defined
 from core.lemire_draw import custom_next_uniform_int_u32
 from ensemble.pcg_body import PCGenerator
 
@@ -183,12 +182,6 @@ struct SplitKey(Copyable, Movable):
     def generator(self, offset: UInt64 = 0) -> PCGenerator:
         """`PCGenerator(seed, subsequence, 0)`, cuML builder_kernels.cuh:172."""
         var gen = PCGenerator(self.seed, self.subsequence, offset)
-        comptime if PCG_HOST_SABOTAGE:
-            # THE SABOTAGE ARM: one extra draw on every keyed stream, so
-            # every threshold (`draw_threshold_device`, `uniform_threshold`)
-            # and every rescue pick is the stream's SECOND value. Wrong on
-            # purpose; see PCG_HOST_SABOTAGE.
-            _ = gen.next_u32()
         return gen^
 
 
@@ -198,28 +191,9 @@ excess sampler's. Fresh constant, used nowhere else in the tree (grep); its
 value is arbitrary and pinned only by `tools/rng_oracle/pcg_reference.txt`."""
 
 
-comptime PCG_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
-"""The CPU identity gate's negative control (the CPU training lane;
-the ET lanes, 2026-09-14). `-D MOJOLEARN_HOST_SABOTAGE=1` makes `SplitKey.generator()`
-burn ONE extra draw on every keyed stream before its first real one, so
-every split threshold (the device-draw restatement `draw_threshold_device`
-and the host splitter's `uniform_threshold` alike) and every rescue pick
-moves, every ExtraTrees forest fit through a host binding built that way
-differs from the GPU columns, and the CPU column of the core verify
-(tools/ops/core_verify_column.sh) can require DIVERGENT on et-clf and et-reg. (The first placement, inside
-`uniform_threshold`, was measured INERT on the CPU column: the restated
-device search draws through `draw_threshold_device`, which never calls it.)
-Never passed by a shipping build;
-`bindings/build_host_family.sh` forwards it only from
-MOJOLEARN_BUILD_EXTRA_DEFINES, and `_backend.load_host_module` refuses a
-binding whose `<prefix>_sabotage()` reads true unless the gate says so."""
-
-comptime KEY_FOR_UNSALTED = is_defined["MOJOLEARN_ET_KEY_UNSALTED"]()
-"""A/B arm for DEVIATION 465: build with `-D MOJOLEARN_ET_KEY_UNSALTED=1` to
-restore the pre-465 three-link chain (the one that COLLIDES with
-`excess_subsequence` at `feature_id == thread_id`). Measurement arm only --
-`pcg_rng_check`'s chain pins are against the salted default and go red under
-this define, by design."""
+# TOMBSTONE: MOJOLEARN_ET_KEY_UNSALTED (unmeasured opt-in arm: the three-link chain of before DEVIATION 465) deleted 2026-12-28 by lane/w1084b; code recoverable at 5552f29601.
+# Restore: git apply experiments/removed/MOJOLEARN_ET_KEY_UNSALTED.patch; record in docs/TOMBSTONES.md.
+# The fault arm w1084ba_key_unsalted.patch (extratrees/checks/sabotage) leaves the salt out; pcg_rng_check refuses it.
 
 
 def key_for(
@@ -251,16 +225,14 @@ def key_for(
     The comments at `builder_kernels.mojo` (`excess_selection_hash`) and
     `rescue.mojo::RESCUE_FEATURE_SALT` already asserted the streams were
     disjoint; this docstring even said "we chain FOUR" while the body
-    chained three. Now it chains four. `MOJOLEARN_ET_KEY_UNSALTED` restores
-    the old chain for an A/B.
+    chained three. Now it chains four.
 
     The seed is NOT hashed in; like cuML it stays the `seed` argument of the
     generator, so the subsequence is a pure function of the position in the
     forest and the seed is the only global knob.
     """
     var subsequence = FNV1A32_BASIS
-    comptime if not KEY_FOR_UNSALTED:
-        subsequence = fnv1a32(subsequence, THRESHOLD_KEY_SALT)
+    subsequence = fnv1a32(subsequence, THRESHOLD_KEY_SALT)
     subsequence = fnv1a32(subsequence, feature_id)
     subsequence = fnv1a32(subsequence, tree_id)
     subsequence = fnv1a32(subsequence, node_id)

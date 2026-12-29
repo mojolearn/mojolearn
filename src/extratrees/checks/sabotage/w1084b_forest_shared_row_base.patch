@@ -1,0 +1,25 @@
+--- a/extratrees/impl/decisiontree/batched_levelalgo/builder.mojo
++++ b/extratrees/impl/decisiontree/batched_levelalgo/builder.mojo
+@@ -8908,5 +8908,5 @@
+             for s in range(g):  # driver-loop: over the group's tree slots, one queue each
+-                var base = Int32(s) * slot_rows
++                var base = Int32(0)  # SABOTAGE w1084b-forest-shared-row-base: every tree's rows from slot 0 (was FOREST_SAB_SHARED_ROW_BASE)
+                 queues.append(
+                     NodeQueue[DType.float32](
+                         params, slot_rows, n_classes, tree_ids[first + s], base
+@@ -10061,5 +10061,5 @@
+             for s in range(g):  # driver-loop: over the group's tree slots, one queue each
+-                var base = Int32(s) * slot_rows
++                var base = Int32(0)  # SABOTAGE w1084b-forest-shared-row-base
+                 queues.append(
+                     NodeQueue[DType.float32](
+                         params, slot_rows, Int32(1), tree_ids[first + s], base
+--- a/extratrees/impl/decisiontree/batched_levelalgo/kernels/et_loop_kernels.mojo
++++ b/extratrees/impl/decisiontree/batched_levelalgo/kernels/et_loop_kernels.mojo
+@@ -186,5 +186,5 @@
+     if s >= g:
+         return
+-    var base = Int32(s) * slot_rows
++    var base = Int32(0)  # SABOTAGE w1084b-forest-shared-row-base: the device loop's roots too
+     g_nodes[unsafe_offset=s] = SparseTreeNode[DType.float32].CreateLeafNode(
+         slot_rows

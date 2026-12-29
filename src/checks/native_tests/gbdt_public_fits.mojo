@@ -72,7 +72,6 @@ from gbdt.host.gbdt_host_entries_impl import (
     gbdt_host_binary_prediction_into,
 )
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from gbdt.host.gbdt_oracle import GBDT_ORACLE_HOST_SABOTAGE
 from gbdt.mojolearn_gbdt_run import gbdt_fit_native_run as gbdt_fit_native_run_gpu
 from max.gpu.host import DeviceContext
 from core.transfer import transfer_upload_list, transfer_download_f32_list
@@ -192,6 +191,8 @@ struct GbdtOpts(Copyable, Movable):
     #: none, else the ninth option string after the eight in full, as
     #: `gbdt_fit_options` builds them
     var constraints: String
+    #: the learn orders of an Ordered fit (-1 is unset, the default's four)
+    var permutation_count: Int
 
     def __init__(out self, loss: String, n_estimators: Int, max_depth: Int = 6):
         self.loss = loss
@@ -234,6 +235,7 @@ struct GbdtOpts(Copyable, Movable):
         self.max_ctr_complexity = 1
         self.target_dim = 1
         self.constraints = ""
+        self.permutation_count = -1
 
     def deterministic(mut self):
         """The tests' pinned configuration: `bootstrap_type='No'`, `random_strength=0`."""
@@ -474,7 +476,7 @@ def fit[I: GbdtImage](o: GbdtOpts, inp: GbdtInputs) raises -> GbdtFitOutcome:
     s.f(_strength(o))
     s.i(1 if o.pointwise else 0)
     s.i(200000)  # border_build_max_samples
-    s.i(-1)  # permutation_count
+    s.i(o.permutation_count)
     s.i(-1)  # ctr_estimation_permutation_id
     s.i(o.boost_from_average)
     s.i(_grow_code(o.grow_policy))
@@ -3108,7 +3110,6 @@ def _common_host(unit: Int) raises:
 
 def _cpu_cases() raises:
     comptime assert GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
-    comptime assert not GBDT_ORACLE_HOST_SABOTAGE, "a sabotage build loaded outside the gate"
     check_cases("common", GBDT_COMMON_UNITS, _common_host)
     check_cases("host", GBDT_HOST_UNITS, _host_unit)
 

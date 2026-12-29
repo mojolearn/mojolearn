@@ -1,0 +1,11 @@
+--- a/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
++++ b/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
+@@ -1139,7 +1139,7 @@
+     var a = sum_left * nr - sum_right * nl
+     if a < 0:
+         a = -a
+-    var j = regression_key_shift(row_count)
++    var j = 0 * regression_key_shift(row_count)  # SABOTAGE w1084b-reg-no-shift: the regression key squared without its shift (was SCORE_SAB_REG_NO_SHIFT)
+     # key is invariant under negating every label. DEVIATION BLOCK 191.
+     var scaled = a >> Int64(j)
+     out_num = scaled * scaled

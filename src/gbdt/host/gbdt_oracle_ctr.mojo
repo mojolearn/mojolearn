@@ -84,7 +84,7 @@ exceeds ParamId. Integer counts, so the thread layout of the device scan
 does not reach the bits and is not simulated; the Float32 conversion and
 the add of the prior (0, 0.5 or 1, exact) precede the divide as theirs do.
 
-THE NEGATIVE CONTROL. `-D MOJOLEARN_HOST_SABOTAGE=1` is the symmetric
+THE FAULT ARM. gbdt/sabotage/w1084b_host_leaf_lambda_cpu.patch is the symmetric
 oracle's (the Newton walker's regularizer), which this fit reaches through
 `gbdt_host_boost`. The lane's end-to-end sabotage perturbs the ordered
 statistic here (gbdt/checks/sabotage/ctr_ordered_cpu_only.patch).

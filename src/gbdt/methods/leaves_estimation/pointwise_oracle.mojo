@@ -1586,7 +1586,7 @@ struct BinOptimizedOracle(LeavesEstimationOracle, Movable):
 # `-D MOJOLEARN_3041_ORACLE_ALLOC_PER_TREE=1` is the kill switch and the BEFORE
 # arm. The caller decides (`oracle_scratch_pooled_for`); with no scratch passed
 # this function allocates exactly as before.
-# `-D MOJOLEARN_GBDT_ORACLE_POOL_SABOTAGE=1` is the negative control.
+# The fault arm: gbdt/sabotage/w1084b_oracle_pool_row_moved.patch.
 # ================================================================================================
 
 
@@ -1703,23 +1703,6 @@ def _oracle_multi_planes(objective: Int, single_bin_dim: Int, n_rows: Int) -> In
     (2026-10-09). The pool's key, the factory and the passes all derive it
     from here, so the layout allocated is the layout written."""
     return _oracle_tri_planes(objective, single_bin_dim, n_rows)
-#: negative control for DEVIATION 3041 (default off): a task that REUSES the
-#: fit's buffers gets ONE cell of `d_bins` moved to another leaf after the
-#: fill, in range. It stands in for the stale read this DEVIATION must never
-#: cause (a reusing task reading the previous tree's bins). The first form of
-#: this control skipped the fill outright; a previous tree's bins can index
-#: past a smaller leaf count, and the arm aborted a column with
-#: CUDA_ERROR_ILLEGAL_ADDRESS in gbdt-ordered-rmse (2026-09-17). A fit with
-#: one leaf has no other leaf to move to and the control is inert there.
-comptime ORACLE_POOL_SABOTAGE = is_defined["MOJOLEARN_GBDT_ORACLE_POOL_SABOTAGE"]()
-
-
-def oracle_pool_sabotage_kernel(
-    bins: MutPointer[UInt32, MutAnyOrigin], bin_count: Int32
-):
-    """The DEVIATION 3041 negative control: row 0 goes to the next leaf."""
-    if Int(block_idx.x) == 0 and Int(thread_idx.x) == 0:
-        bins.unsafe_store(0, (bins.unsafe_load(0) + 1) % UInt32(bin_count))
 
 
 struct OracleDeviceScratch(Movable):
@@ -2372,15 +2355,6 @@ def make_bin_optimized_oracle(
         grid_dim=(bins_gx, bin_count, 1),
         block_dim=(256, 1, 1),
     )
-    comptime if ORACLE_POOL_SABOTAGE:
-        # the negative control: a reusing task's row 0 moves to the next
-        # leaf, in range (see the comptime above)
-        if have_scratch:
-            ctx.enqueue_function[oracle_pool_sabotage_kernel](
-                d_bins.unsafe_ptr(), Int32(bin_count),
-                grid_dim=(1, 1, 1),
-                block_dim=(1, 1, 1),
-            )
 
     # `d_partials`, `d_multi_partials`, `d_part_stats`, `d_multi_der` and
     # `d_multi_stats` are sized by `make_oracle_device_scratch` (DEVIATION 3041)

@@ -32,7 +32,6 @@ from gbdt.gpu_util.kernel.transform import (
 )
 from xtrees.common.device_liveness import (
     DEAD_DEVICE_POISON,
-    SAB_2002_DEAD_DEVICE,
 )
 from core.device_plan import DevicePlan, plan_for_single
 from core.identity_trace import IdentityTrace
@@ -6508,15 +6507,13 @@ def fit_with_test[
     # legitimate loss of ANY value (including a constant-target fit's
     # exact -0.0) passes: only non-delivery fails, which cannot happen
     # on a live in-order queue with the synchronize below.
-    # `-D MOJOLEARN_2002_SABOTAGE=1` (REQUIRED-RED, see
-    # `xtrees/common/device_liveness.mojo`) compiles the copy out to fake
-    # exactly that signature.
+    # gbdt/sabotage/w1084b_final_loss_undelivered.patch takes the copy
+    # away to fake exactly that signature.
     # =========================================================
     h_fv.unsafe_ptr().unsafe_bitcast[UInt32]().unsafe_store(
         0, DEAD_DEVICE_POISON
     )
-    comptime if not SAB_2002_DEAD_DEVICE:
-        ctx.enqueue_copy(dst_ptr=h_fv.unsafe_ptr(), src_buf=fv)
+    ctx.enqueue_copy(dst_ptr=h_fv.unsafe_ptr(), src_buf=fv)
     ctx.synchronize()
     _ = fv_part^  # past the drain (step-33 race class, device side)
     _ = fv^  # past the drain (step-33 race class, device side)
@@ -6538,11 +6535,6 @@ def fit_with_test[
             " error, so the fit raises instead. The process's GPU"
             " context is not trustworthy; restart the process on a"
             " quieter box."
-            + (
-                " [SABOTAGE ARM -D MOJOLEARN_2002_SABOTAGE=1 IS ARMED:"
-                " this failure is the REQUIRED-RED verdict.]"
-                if SAB_2002_DEAD_DEVICE else ""
-            )
         )
     var final_value = Float64(h_fv.unsafe_ptr().unsafe_load(0))
     losses.append(ranking_loss(objective, final_value) if rank.__bool__() else -final_value / loss_norm)

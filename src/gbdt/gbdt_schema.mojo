@@ -100,7 +100,7 @@ from gbdt.targets.pfound_metric import pfound_words  # lane w1068: eval_metric='
 from core.member_fit_names import MEMBER_COLUMN_BY_NAME  # lane w1056: a constraint's feature given by column name
 from gbdt.trees_gbdt_fit_run import (
     GbdtOrderedFacts, GbdtSearchFacts, GBDT_F32_MAX, gbdt_nan, gbdt_check_ordered_options,
-    gbdt_validate_search_options, _sabotaged,
+    gbdt_validate_search_options,
 )
 from gbdt.gbdt_auto_rate_table import gbdt_auto_rate_row
 from gbdt.host_archive_gbdt import host_archive_gbdt_text
@@ -2003,9 +2003,8 @@ def gbdt_learner_config(v: List[SchemaValue], rows_rule: Bool = False, sets: Boo
         c.catboost_rate = _CATBOOST_LEARNING_RATE
         if _is(loss, "Logloss") or _is(loss, "MultiClass") or _is(loss, "RMSE"):
             var bfa = _in(loss, _boost_from_average_losses()) if _is_none(v[_BFA]) else _truthy(v[_BFA])
-            var cpu_rows = _sabotaged()
             for u in range(2):  # small-loop(use_best_model): the two table rows
-                var row = gbdt_auto_rate_row(cpu_rows, loss.text, u == 1, bfa)
+                var row = gbdt_auto_rate_row(False, loss.text, u == 1, bfa)
                 if row.found:
                     c.auto_have[u] = True
                     c.auto_coef[4 * u] = row.a

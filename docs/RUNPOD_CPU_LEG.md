@@ -9,7 +9,7 @@ GPU is rented, so the release-only GPU rule is untouched.
 
 ```sh
 bash tools/runpod_cpu_leg.sh --lane my-lane \
-  --build host --sabotage-build host --envs default,test \
+  --build host --envs default,test \
   --cmd 'bash tools/ops/core_verify_column.sh --lib-dir "$MOJOLEARN_LIB_DIR" --allow-owed "$LEG_OUT/cpu"'
 ```
 
@@ -26,7 +26,8 @@ create the pod.
 - `--build host` builds the CPU column's core library (`tools/ops/capi_arms.sh`, which runs
   `tools/ops/capi_build.sh --target host`) into `build/capi-arms/host` before the command, and the
   command gets `MOJOLEARN_LIB_DIR` and `MOJOLEARN_LIB_NAME` of it. `--sabotage-build host` builds the
-  same library with `--sabotage-defines` (default `MOJOLEARN_HOST_SABOTAGE=1`) into
+  same library with `--sabotage-defines` (required with it: the product's faults are patches, run by
+  `tools/ops/native_fault_runner.py`, and no product file reads a fault define) into
   `build/capi-arms/sabotage`, given to the command as `MOJOLEARN_SABOTAGE_LIB_DIR`.
 - `--vcpu` (default 8), `--flavors` (default `cpu3c,cpu5c`), `--lease` minutes
   (default 60), `--include PATH` to ship a tracked path under `bench/results`.

@@ -1,0 +1,10 @@
+--- a/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
++++ b/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
+@@ -3268,6 +3268,6 @@
+             var a = row_ids[unsafe_offset=lslot]
+             var bv = row_ids[unsafe_offset=rslot]
+             row_ids[unsafe_offset=lslot] = bv
+-            row_ids[unsafe_offset=rslot] = a
++            row_ids[unsafe_offset=rslot] = bv if a >= Int32(0) else a  # SABOTAGE w1084b-part-unpaired-swap: half a swap, one row twice and one lost (was PART_SAB_UNPAIRED_SWAP)
+
+         barrier()

@@ -1,0 +1,16 @@
+--- a/extratrees/impl/decisiontree/batched_levelalgo/kernels/partition_multiblock.mojo
++++ b/extratrees/impl/decisiontree/batched_levelalgo/kernels/partition_multiblock.mojo
+@@ -165,5 +165,5 @@
+         # emits one, so the host-staged path is unchanged.
+         return
+-    var ob = Int(workload[unsafe_offset=b].offset_blockid)
++    var ob = 0  # SABOTAGE w1084b-part-mb-single-block: every block takes itself for its node's first (was PART_MB_SAB_SINGLE_BLOCK)
+
+     if _skip_node(
+@@ -317,5 +317,5 @@
+         # emits one, so the host-staged path is unchanged.
+         return
+-    var ob = Int(workload[unsafe_offset=b].offset_blockid)
++    var ob = 0  # SABOTAGE w1084b-part-mb-single-block
+
+     if _skip_node(

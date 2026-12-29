@@ -1,9 +1,9 @@
 diff --git a/gbdt/gbdt_host_predict.mojo b/gbdt/gbdt_host_predict.mojo
 --- a/gbdt/gbdt_host_predict.mojo
 +++ b/gbdt/gbdt_host_predict.mojo
-@@ -127,5 +127,6 @@ def _seed(bias: Float64) -> Float32:
-     comptime if GBDT_HOST_SABOTAGE:
-         return Float32(bias) + Float32(1.0)
+@@ -128,5 +128,6 @@ def _seed(bias: Float64) -> Float32:
+     """`Float32(model.bias)`, the cursor's starting value
+     (`doc_parallel_boosting.mojo:2347`)."""
 -    return Float32(bias)
 +    # SABOTAGE w688-gbdt-predict-bias-dropped (lane w688): the stored model's predict starts at 0, not at its bias (host column)
 +    return Float32(0.0)

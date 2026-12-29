@@ -1,0 +1,11 @@
+--- a/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels.mojo
++++ b/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels.mojo
+@@ -722,7 +722,7 @@
+                     uniform_int_u64(gen, 0, UInt64(n))
+                 )
+             elif mask[unsafe_offset=l] == Int32(0):
+-                items[unsafe_offset=slot] = NON_DRAWING_SENTINEL(n)
++                items[unsafe_offset=slot] = Int32(n - 1)  # SABOTAGE w1084b-samp-cuml-filler: cuML's bug 165, a slot that did not draw holds a real column (was SAMP_SAB_CUML_FILLER)
+         barrier()
+
+         var kk = 2

@@ -79,15 +79,8 @@ the stream ONCE, at the readback.
 The old per-call entries (`gbdt_predict`, `gbdt_predict_multi`) stay for
 older bindings and for the verifier; the Python layer takes this door
 only where the loaded binding exports it.
-
-NEGATIVE CONTROL. `-D MOJOLEARN_GBDT_RESIDENT_SABOTAGE=1` (default off)
-adds 1.0 to row 0 of plane 0 of the readback before any transform, so a
-build with it moves every infer and proba cell that goes through this
-door and nothing that does not; the identity gate's sabotage column is
-built with it.
 """
 from std.memory import unsafe_memcpy
-from std.sys.compile import is_defined
 
 from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 from core.neural_context import process_ctx
@@ -196,13 +189,6 @@ comptime RESIDENT_CLASSES_BINARY = 4
 #: buffer; the kernel reads the count from slot 0.
 comptime BORDER_SLAB = 256
 
-comptime RESIDENT_SABOTAGE = is_defined["MOJOLEARN_GBDT_RESIDENT_SABOTAGE"]()
-
-#: The identity gate's control for `gbdt_sigmoid_pair`, honored on the
-#: resident pair path too so that column keeps its reach over the GPU
-#: proba cells (`bindings/_mojolearn_gbdt.mojo::GBDT_PAIR_SABOTAGE`).
-comptime PAIR_SABOTAGE = is_defined["MOJOLEARN_FOREST_HOST_SABOTAGE"]()
-
 
 # TOMBSTONE: MOJOLEARN_GBDT_PREDICT_PACKED (DELETE-EXPERIMENT, EXP:171 NEUTRAL, held only for a never-run Apple FAST card, rule g; non-owner fold) deleted 2026-11-15 by lane/expdel2-44-trees; code recoverable at c55bcd3b80.
 # Restore: git apply experiments/removed/MOJOLEARN_GBDT_PREDICT_PACKED.expdel2-44-trees.patch; record in docs/TOMBSTONES.md.
@@ -218,7 +204,7 @@ def _rows_of_planes(ctx: DeviceContext, mut planes: DeviceBuffer[DType.float32],
     var none_i64 = ctx.enqueue_create_buffer[DType.int64](1)
     ctx.enqueue_function[resident_link_kernel](
         planes.unsafe_ptr(), rows.unsafe_ptr().unsafe_offset(at), none_u64.unsafe_ptr(), none_i64.unsafe_ptr(),
-        Int32(n), Int32(dim), Int32(RESIDENT_RAW), Int32(0), Int32(0),
+        Int32(n), Int32(dim), Int32(RESIDENT_RAW),
         grid_dim=min((n + LINK_BLOCK - 1) // LINK_BLOCK, 65535), block_dim=LINK_BLOCK,
     )
     ctx.synchronize()
@@ -960,8 +946,6 @@ struct ResidentGbdtModel(Movable):
                     self.d_out_u64.value().unsafe_ptr(),
                     self.d_out_i64.value().unsafe_ptr(),
                     Int32(n_rows), Int32(dim), Int32(mode),
-                    Int32(1 if RESIDENT_SABOTAGE else 0),
-                    Int32(1 if PAIR_SABOTAGE else 0),
                     grid_dim=link_blocks, block_dim=LINK_BLOCK,
                 )
             ctx.enqueue_copy(

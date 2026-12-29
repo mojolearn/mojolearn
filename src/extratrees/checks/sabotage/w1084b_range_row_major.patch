@@ -1,0 +1,10 @@
+--- a/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
++++ b/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
+@@ -519,6 +519,6 @@
+         comptime if ROW_MAJOR:
+             v = data[unsafe_offset = slot_row * n + col]
+         else:
+-            v = data[unsafe_offset = col_offset + slot_row]
++            v = data[unsafe_offset = slot_row * n + col]  # SABOTAGE w1084b-range-row-major: the column-major matrix read as row-major (was RANGE_SAB_ROW_MAJOR)
+
+         if v != v:

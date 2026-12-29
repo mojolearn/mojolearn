@@ -69,19 +69,10 @@ has been proved correct, and it is not a substitute for the device checks.
 """
 
 from std.atomic import Atomic, Ordering, fence
-from std.sys.compile import is_defined
 
 
 # TOMBSTONE: MOJOLEARN_RF_MUTEX_CLAIM_STOCK (A/B control: the pre-repair claim with no acquire after the claim; no A/B recorded) deleted 2026-11-15 by lane/expdel2-03-base; code recoverable at 34c27fda1e.
 # Restore: git apply experiments/removed/MOJOLEARN_RF_MUTEX_CLAIM_STOCK.patch; record in docs/TOMBSTONES.md.
-
-#: BUILD-ONLY POSITIVE CONTROL FOR THE SECTION COMPARATOR, NEVER RUN AND NEVER A DEFAULT.
-#: `-D MOJOLEARN_MUTEX_SECTION_SABOTAGE=1` writes a different held value, which must move
-#: `__TEXT,__text`. Its only job is to prove that a byte comparison of two arms is able to
-#: report DIFFER at all, because the previous guard on that comparison could not fail (a
-#: whole-file digest over a binary carrying a fresh `mktemp` install name always differs).
-#: The protocol still works under it, since only the holder writes the held value.
-comptime SECTION_SABOTAGE = is_defined["MOJOLEARN_MUTEX_SECTION_SABOTAGE"]()
 
 # TOMBSTONE: MOJOLEARN_MUTEX_SPIN_RELAXED (differential-build instrument: relaxed spin load instead of acquire; no A/B recorded) deleted 2026-11-15 by lane/expdel2-03-base; code recoverable at b616f3bc41.
 # Restore: git apply experiments/removed/MOJOLEARN_MUTEX_SPIN_RELAXED.patch; record in docs/TOMBSTONES.md.
@@ -92,7 +83,7 @@ def claim_device_mutex[origin: MutOrigin, //](
     mutex: MutPointer[Int32, origin], available: Int32, held: Int32
 ):
     """Take a cross-block device lock. Supports both the `0 -> 1` and `-2 -> -1` claims."""
-    var claim_value = held + Int32(1) if SECTION_SABOTAGE else held
+    var claim_value = held
     while True:
         if Atomic.load[ordering = Ordering.ACQUIRE](mutex) != available:
             continue

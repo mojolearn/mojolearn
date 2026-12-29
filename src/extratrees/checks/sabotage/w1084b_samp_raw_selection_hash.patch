@@ -1,0 +1,20 @@
+--- a/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels.mojo
++++ b/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels.mojo
+@@ -792,7 +792,7 @@
+                     continue
+                 var col = items[unsafe_offset=slot]
+                 var h: UInt32
+-                h = excess_selection_hash(
++                h = excess_selection_hash_raw(  # SABOTAGE w1084b-samp-raw-selection-hash: an overshoot ranked by the hash without its last mix, on the device only (was SAMP_SAB_RAW_SELECTION_HASH)
+                     tree_u, node_id, col.cast[DType.uint32]()
+                 )
+                 var rank = 0
+@@ -808,7 +808,7 @@
+                     if not is_head:
+                         continue
+                     var h2: UInt32
+-                    h2 = excess_selection_hash(
++                    h2 = excess_selection_hash_raw(  # SABOTAGE w1084b-samp-raw-selection-hash
+                         tree_u, node_id, c2.cast[DType.uint32]()
+                     )
+                     if h2 < h or (h2 == h and c2 < col):

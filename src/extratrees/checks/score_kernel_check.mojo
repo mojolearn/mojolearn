@@ -50,7 +50,7 @@ WHAT IS DELIBERATELY ADVERSARIAL ABOUT THE FIXTURE
 6. **The adversarial column shapes from `fixtures.mojo`**, including the
    near-constant triple one ulp below / at / above `FEATURE_THRESHOLD`. The
    `at` column is the only thing in this file that can catch the constant
-   test's comparison direction, and it is why that sabotage has a
+   test's comparison direction, and it is why that fault arm has a
    one-cell-wide target rather than a broad one.
 7. **Three columns built HERE with a span of a few ULPs at a base of 2^20.**
    sklearn's `:653-654` guard -- a draw landing exactly on `max` becomes `min`
@@ -80,9 +80,11 @@ THE ARMS
      and counted, and every skipped cell showing zero blocks.
   C. THE STATUSES, enumerated: all four legal outcomes must occur, and
      `UNVISITED` must not.
-  D. SABOTAGE, one per MECHANISM, each a kernel ARGUMENT so every arm runs the
-     SAME binary that ships, and each stating its prediction BEFORE the count.
-     A sabotage that does not turn arm A red is a defect in this FIXTURE.
+  D. THE FIXTURE REACHES EVERY FAULT. The kernels' nine fault arms are the
+     patches extratrees/checks/sabotage/w1084b_score_*.patch (rows in
+     tools/identity_lanes/trees.checks); each must turn arm A red. The cells
+     the narrow ones move are computed here on the host, and an empty set is a
+     defect in this FIXTURE.
   C2. THE SAME KERNELS at `min_samples_leaf = 2`, where sklearn's rejection
      branch is reachable at all -- at 1 it provably is not.
   F. THE TWO DRAWS -- the host authority against the device's explicit fma,
@@ -139,22 +141,11 @@ from extratrees.impl.decisiontree.batched_levelalgo.kernels.builder_kernels_impl
     node_feature_score_host,
     node_feature_score_init_kernel,
     node_feature_score_kernel,
-    RANGE_SAB_NONE,
     classification_key_shift,
     score_row_bound_ok,
     ScoredCandidate,
     scored_candidate_at,
     SCORE_MAX_ROWS_EXACT,
-    SCORE_SAB_BLOCK0_ONLY,
-    SCORE_SAB_CONSTANT_STRICT,
-    SCORE_SAB_FLOAT_ACCUM,
-    SCORE_SAB_NO_MAX_GUARD,
-    SCORE_SAB_NO_ROW_IDS,
-    SCORE_SAB_NONE,
-    SCORE_SAB_SCALE_X2,
-    SCORE_SAB_SIDE_INVERTED,
-    SCORE_SAB_STRICT_LESS,
-    SCORE_SAB_TOTAL_IS_LEFT,
     SCORE_STATUS_CONSTANT,
     SCORE_STATUS_MISSING_REFUSED,
     SCORE_STATUS_REJECTED_MIN_SAMPLES_LEAF,
@@ -313,7 +304,7 @@ def _guard_census(
     """How many cells of this fixture make sklearn's `:653-654` guard fire.
 
     A count, not an assertion: the caller uses it to pick a seed and then FAILS
-    if it is zero, because a sabotage aimed at a branch no cell reaches is a
+    if it is zero, because a fault arm aimed at a branch no cell reaches is a
     defect in the fixture and not a pass.
     """
     var n = 0
@@ -376,73 +367,21 @@ def _vendor() -> String:
         return "unknown vendor"
 
 
-def _sabotage_verdict(
-    name: String,
-    prediction: String,
-    run: ScoreRun,
-    want: List[ScoredCandidate],
-    n_cells: Int,
-) -> Int:
-    """A sabotage must turn arm A RED. If it does not, the FIXTURE is the
-    defect -- it means arm A cannot see the mechanism at all."""
-    var wrong = 0
-    for s in range(n_cells):
-        if not run.cells[s].matches(want[s]):
-            wrong += 1
-    print("  -", name)
-    print("      predicted:", prediction)
-    if wrong == 0:
+def _reached(name: String, cells: List[Bool]) -> Int:
+    """1 when the fixture holds no cell the fault arm `name` can move: arm A
+    could not see it, and the FIXTURE is what needs fixing."""
+    var n = 0
+    for s in range(len(cells)):
+        if cells[s]:
+            n += 1
+    if n == 0:
         print(
-            "      *** DEFECT IN THE CHECK ***: 0 of",
-            n_cells,
-            "cells moved. Arm A cannot see this mechanism; the fixture is what"
-            " needs fixing, not the kernel.",
+            "  -", name,
+            "*** DEFECT IN THE CHECK ***: no cell of this fixture can show it",
         )
         return 1
-    print("      RED as required:", wrong, "of", n_cells, "cells wrong")
+    print("  -", name, "would move", n, "of", len(cells), "cells")
     return 0
-
-
-def _moved_exactly(
-    name: String,
-    run: ScoreRun,
-    base: ScoreRun,
-    expected_moved: List[Bool],
-) -> Int:
-    """A sabotage whose prediction is 'most of them' cannot fail. These predict
-    an exact SET of cells, computed rather than guessed."""
-    var wrong_shape = 0
-    var moved = 0
-    var want_n = 0
-    for s in range(len(expected_moved)):
-        var did_move = not run.cells[s].matches(base.cells[s])
-        if did_move:
-            moved += 1
-        if expected_moved[s]:
-            want_n += 1
-        if did_move != expected_moved[s]:
-            wrong_shape += 1
-    if wrong_shape == 0:
-        print(
-            "  -",
-            name,
-            "moved EXACTLY the",
-            moved,
-            "cells predicted, and no others",
-        )
-        return 0
-    print(
-        "  -",
-        name,
-        "SHAPE WRONG:",
-        moved,
-        "cells moved,",
-        want_n,
-        "predicted,",
-        wrong_shape,
-        "cells disagree with the prediction",
-    )
-    return 1
 
 
 def check_objective[
@@ -470,8 +409,8 @@ def check_objective[
     n_acc: Int,
     shapes: List[Int],
 ) raises -> Int:
-    """Everything for ONE objective: the host oracle, the shipping run, every
-    sabotage, and arms A, B, C and D.
+    """Everything for ONE objective: the host oracle, the two runs (one a
+    `min_samples_leaf`), and arms A, B, C and D.
 
     The objective is a COMPTIME parameter because cuML's is: they instantiate
     `computeSplitKernel` once per objective template rather than branching in
@@ -521,8 +460,7 @@ def check_objective[
             )
 
     # ------------------------------------------------------------------
-    # The device. One allocation set; one launch PAIR per arm, all of the
-    # SAME binary, the arm selected by a kernel argument.
+    # The device. One allocation set; one launch PAIR per run.
     # ------------------------------------------------------------------
     var d_status = ctx.enqueue_create_buffer[DType.int32](n_cells)
     var d_thresh = ctx.enqueue_create_buffer[DType.float32](n_cells)
@@ -543,32 +481,14 @@ def check_objective[
     upload_host_into[DType.int32](ctx, d_tree_ids, h_tree_ids)
     ctx.synchronize()
 
-    var arms = List[Int32]()
-    var arm_msl = List[Int]()
-    arms.append(SCORE_SAB_NONE)
-    arms.append(SCORE_SAB_CONSTANT_STRICT)
-    arms.append(SCORE_SAB_NO_MAX_GUARD)
-    arms.append(SCORE_SAB_SIDE_INVERTED)
-    arms.append(SCORE_SAB_STRICT_LESS)
-    arms.append(SCORE_SAB_NO_ROW_IDS)
-    arms.append(SCORE_SAB_BLOCK0_ONLY)
-    arms.append(SCORE_SAB_TOTAL_IS_LEFT)
-    comptime if not CLASSIFICATION:
-        # The two fixed-point mechanisms only exist on the regression path.
-        arms.append(SCORE_SAB_SCALE_X2)
-        arms.append(SCORE_SAB_FLOAT_ACCUM)
-    for _ in range(len(arms)):
-        arm_msl.append(MIN_SAMPLES_LEAF)
-    # The LAST arm is not a sabotage: it is the shipping kernel at the other
-    # `min_samples_leaf`, so that `_splitter.pyx:664-666` is exercised at a
-    # value where it can fire. See MIN_SAMPLES_LEAF_ALT.
-    arms.append(SCORE_SAB_NONE)
-    arm_msl.append(MIN_SAMPLES_LEAF_ALT)
-    var alt_arm = len(arms) - 1
+    # The second run is the kernel at the other `min_samples_leaf`, so that
+    # `_splitter.pyx:664-666` is exercised at a value where it can fire. See
+    # MIN_SAMPLES_LEAF_ALT.
+    var arm_msl: List[Int] = [MIN_SAMPLES_LEAF, MIN_SAMPLES_LEAF_ALT]
+    var alt_arm = 1
 
     var runs = List[ScoreRun]()
-    for a in range(len(arms)):
-        var sab = arms[a]
+    for a in range(len(arm_msl)):
         comptime init_kernel = node_feature_score_init_kernel
         ctx.enqueue_function[init_kernel](
             d_status.unsafe_ptr(),
@@ -608,7 +528,6 @@ def check_objective[
             Int32(N_COLS),
             Int32(n_acc),
             seed,
-            sab,
             Int32(0),
             d_thresh.unsafe_ptr(),
             grid_dim=(n_blocks_dimx, N_COLS, 1),
@@ -637,7 +556,6 @@ def check_objective[
             Int32(n_acc),
             seed,
             Int32(arm_msl[a]),
-            sab,
             grid_dim=ceildiv(n_cells, FIN_TPB),
             block_dim=FIN_TPB,
         )
@@ -980,122 +898,15 @@ def check_objective[
         )
 
     # ------------------------------------------------------------------
-    # ARM D -- sabotage, one per mechanism, same binary, kernel argument.
+    # ARM D -- the fixture holds the cells each narrow fault arm moves
+    # (extratrees/checks/sabotage/w1084b_score_*.patch). The broad ones, the
+    # inverted side and the dropped row_ids, move nearly every scored cell; the
+    # float32 accumulator moves the nodes whose sums pass 2^24.
     # ------------------------------------------------------------------
     print("")
     print(
-        "[arm D]", tag, "-- sabotage, one per MECHANISM, selected by a kernel"
-        " argument so every arm runs the binary that ships"
-    )
-    for a in range(1, len(arms)):
-        if arm_msl[a] != MIN_SAMPLES_LEAF:
-            continue
-        var sab = arms[a]
-        if sab == SCORE_SAB_CONSTANT_STRICT:
-            failures += _sabotage_verdict(
-                "the constant test's comparison DIRECTION (`max <= min + 1e-7`"
-                " -> `max < min + 1e-7`, _splitter.pyx:616-617)",
-                "moves ONLY the cells whose spread is EXACTLY"
-                " FEATURE_THRESHOLD in float32 -- the near_const_equal column,"
-                " in every node with rows",
-                runs[a],
-                want,
-                n_cells,
-            )
-        elif sab == SCORE_SAB_NO_MAX_GUARD:
-            failures += _sabotage_verdict(
-                "sklearn's `threshold == max -> min` guard"
-                " (_splitter.pyx:653-654)",
-                "moves ONLY the cells where the RAW draw landed exactly on"
-                " max; a threshold equal to max sends every row left",
-                runs[a],
-                want,
-                n_cells,
-            )
-        elif sab == SCORE_SAB_SIDE_INVERTED:
-            failures += _sabotage_verdict(
-                "the left/right assignment (`value <= threshold` goes left,"
-                " builder_kernels_impl.cuh:65-66, inverted to `>`)",
-                "moves nearly every scored cell; no exact set is predicted"
-                " because predicting it would mean re-implementing the"
-                " sabotaged kernel on the host and then checking that",
-                runs[a],
-                want,
-                n_cells,
-            )
-        elif sab == SCORE_SAB_STRICT_LESS:
-            failures += _sabotage_verdict(
-                "the BOUNDARY of that assignment (`<=` -> `<`, so a row EQUAL"
-                " to the threshold goes right)",
-                "moves ONLY the cells where some row sits exactly ON the drawn"
-                " threshold -- which is what the ulp-span columns are for",
-                runs[a],
-                want,
-                n_cells,
-            )
-        elif sab == SCORE_SAB_NO_ROW_IDS:
-            failures += _sabotage_verdict(
-                "the row_ids indirection (`row_ids[i]` -> `i`, for the feature"
-                " value AND the label)",
-                "moves nearly every scored cell: row_ids is a shuffle, so slot"
-                " i and row row_ids[i] are different rows",
-                runs[a],
-                want,
-                n_cells,
-            )
-        elif sab == SCORE_SAB_BLOCK0_ONLY:
-            failures += _sabotage_verdict(
-                "the cross-block atomicAdd merge (publish only from"
-                " offset_blockid == 0)",
-                "moves EXACTLY the scored cells of the two MULTI-BLOCK nodes:"
-                " block 0 sees at most TPB rows, so n_total alone gives it"
-                " away",
-                runs[a],
-                want,
-                n_cells,
-            )
-        elif sab == SCORE_SAB_TOTAL_IS_LEFT:
-            failures += _sabotage_verdict(
-                "the node TOTALS covering every row (accumulate totals over"
-                " left-going rows only, so cuML's `total - left` recovery of"
-                " the right child, objectives.cuh:72-73, gives zero)",
-                "moves EXACTLY the cells where some accumulator differs"
-                " between left and total",
-                runs[a],
-                want,
-                n_cells,
-            )
-        elif sab == SCORE_SAB_SCALE_X2:
-            failures += _sabotage_verdict(
-                "the fixed-point SCALE (device accumulates 2 * labels_q, i.e."
-                " a scale that did not reach the device intact)",
-                "moves EXACTLY the visited cells whose label sum is nonzero on"
-                " one side or the other",
-                runs[a],
-                want,
-                n_cells,
-            )
-        elif sab == SCORE_SAB_FLOAT_ACCUM:
-            failures += _sabotage_verdict(
-                "the fixed-point ACCUMULATOR itself (sum the labels in"
-                " Float32 and truncate once, which is what DEVIATION 135"
-                " ruled out)",
-                "moves the cells whose nodes hold enough rows for a 24-bit"
-                " mantissa to lose a low bit; no exact set is predicted"
-                " because that set is a statement about float32 rounding of a"
-                " particular thread partition, not about the mechanism",
-                runs[a],
-                want,
-                n_cells,
-            )
-    # ------------------------------------------------------------------
-    # ARM D' -- the narrow sabotages moved the cells they predicted and no
-    # others. A sabotage whose prediction is "most of them" cannot fail.
-    # ------------------------------------------------------------------
-    print("")
-    print(
-        "[arm D']", tag, "-- the narrow sabotages moved EXACTLY the cells"
-        " predicted, computed rather than guessed"
+        "[arm D]", tag, "-- the cells each narrow fault arm would move,"
+        " computed on the host"
     )
     var pred_const = List[Bool]()
     var pred_guard = List[Bool]()
@@ -1170,34 +981,14 @@ def check_objective[
                     scale_move = True
             pred_scale.append(scale_move)
 
-    for a in range(1, len(arms)):
-        if arm_msl[a] != MIN_SAMPLES_LEAF:
-            continue
-        var sab = arms[a]
-        if sab == SCORE_SAB_CONSTANT_STRICT:
-            failures += _moved_exactly(
-                "constant test direction", runs[a], base, pred_const
-            )
-        elif sab == SCORE_SAB_NO_MAX_GUARD:
-            failures += _moved_exactly(
-                "the == max -> min guard", runs[a], base, pred_guard
-            )
-        elif sab == SCORE_SAB_BLOCK0_ONLY:
-            failures += _moved_exactly(
-                "the cross-block merge", runs[a], base, pred_block0
-            )
-        elif sab == SCORE_SAB_TOTAL_IS_LEFT:
-            failures += _moved_exactly(
-                "the node totals", runs[a], base, pred_totals
-            )
-        elif sab == SCORE_SAB_STRICT_LESS:
-            failures += _moved_exactly(
-                "the <= / < boundary", runs[a], base, pred_strict
-            )
-        elif sab == SCORE_SAB_SCALE_X2:
-            failures += _moved_exactly(
-                "the fixed-point scale", runs[a], base, pred_scale
-            )
+    failures += _reached("constant test direction (constant_strict)", pred_const)
+    failures += _reached("the == max -> min guard (no_max_guard)", pred_guard)
+    failures += _reached("the cross-block merge (block0_only)", pred_block0)
+    failures += _reached("the node totals (total_is_left)", pred_totals)
+    failures += _reached("the <= / < boundary (strict_less)", pred_strict)
+    comptime if not CLASSIFICATION:
+        # the fixed-point mechanism only exists on the regression path
+        failures += _reached("the fixed-point scale (scale_x2)", pred_scale)
 
     return failures
 
@@ -1315,7 +1106,7 @@ def main() raises:
     # sum CANCELS: a node of 1000 rows holds a sum of a few thousand units
     # where its magnitudes sum to hundreds of thousands, every partial sum
     # stays under 2^24, and a Float32 accumulator is then EXACT -- so the
-    # sabotage that exists to falsify DEVIATION 135 moved 0 of 105 cells on the
+    # fault arm that exists to falsify DEVIATION 135 moved 0 of 105 cells on the
     # first run. DEVIATION 135's claim is about sums that REACH the slot, so
     # the fixture has to produce them. Here the target is mostly positive with
     # one row in eight strongly negative: the mean is about 1.0, so a 1000-row
@@ -1400,7 +1191,7 @@ def main() raises:
     if guard_cells < 1:
         raise Error(
             "no cell in this fixture makes sklearn's :653-654 guard fire, so"
-            " the NO_MAX_GUARD sabotage has no target. That is a DEFECT IN THE"
+            " the no_max_guard fault arm has no target. That is a DEFECT IN THE"
             " CHECK, not a pass -- widen the ulp-span columns."
         )
 
@@ -1445,7 +1236,6 @@ def main() raises:
     print(
         "[device] accelerator present;",
         _vendor(),
-        "-- every arm below runs the SAME binary, the sabotage is an argument",
     )
 
     var d_min = ctx.enqueue_create_buffer[DType.float32](n_cells)
@@ -1534,7 +1324,6 @@ def main() raises:
         Int32(N_ROWS),
         Int32(N_COLS),
         Int32(N_COLS),
-        Int32(RANGE_SAB_NONE),
         grid_dim=(plan.n_blocks_dimx, N_COLS, 1),
         block_dim=(TPB, 1, 1),
     )
@@ -1547,7 +1336,6 @@ def main() raises:
         d_minkey.unsafe_ptr(),
         d_maxkey.unsafe_ptr(),
         Int32(n_cells),
-        Int32(RANGE_SAB_NONE),
         grid_dim=ceildiv(n_cells, 64),
         block_dim=64,
     )
@@ -1891,7 +1679,7 @@ def main() raises:
             2 * n_cells,
             "cells identical to the host transcription across two objectives,"
             " every status and both block paths named by the device, and every"
-            " mechanism sabotaged",
+            " fault arm has cells to move",
         )
     else:
         print("score_kernel_check: FAIL --", failures, "arm(s) red")

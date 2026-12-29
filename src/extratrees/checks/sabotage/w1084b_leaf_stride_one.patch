@@ -1,0 +1,10 @@
+--- a/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
++++ b/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
+@@ -3807,6 +3807,6 @@
+     if tid != 0:
+         return
+
+-    var base = node_id * k
++    var base = node_id  # SABOTAGE w1084b-leaf-stride-one: a node's outputs one apart and not k apart (was LEAF_SAB_STRIDE_ONE)
+
+     comptime if CLASSIFICATION:

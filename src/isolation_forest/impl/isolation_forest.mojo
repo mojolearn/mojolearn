@@ -61,7 +61,6 @@ from std.math import log2
 from core.d64_math import lerp64
 from std.memory import bitcast, unsafe_memcpy
 from max.gpu.sync import barrier
-from std.sys import is_defined
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 
 from max.gpu import block_dim, block_idx, thread_idx
@@ -96,11 +95,6 @@ from isolation_forest.impl.isolation_tree_builder import (
     compute_path_lengths_global_kernel,
     compute_path_lengths_range_kernel,
 )
-#: DIAGNOSTIC (2026-08-29, the RTX 4090 hang): flushed prints on either side
-#: of the two launches so a hang is placed at "enqueue" (MAX compiles the
-#: kernel there) or at "synchronize" (the kernel is resident). A no-op in
-#: every build that does not name it. See isolation_tree_builder.mojo.
-comptime DIAG_TRACE = is_defined["MOJOLEARN_IF_DIAG_TRACE"]()
 
 from checks.numerics import (
     GLOBAL_NUMERIC_MODE,
@@ -1124,8 +1118,6 @@ struct IsolationForest(Movable):
                 probe.append(Int32(bitcast[DType.int32](curand(st))))
             trace.record_list_i32("if.rng.probe", probe)
 
-        comptime if DIAG_TRACE:
-            print("if_diag: build kernel enqueue begin", flush=True)
         # The fit loop clock (lane alm-forest, 2026-11-24): read once after
         # the upload (which drained the queue reading its finite flag), the
         # node arrays and the build scratch, immediately before the first
@@ -1168,12 +1160,8 @@ struct IsolationForest(Movable):
                 block_dim=(knobs.build_tpb, 1, 1),
             )
             batch_start += batch_trees
-        comptime if DIAG_TRACE:
-            print("if_diag: build kernel enqueue returned, synchronize begin", flush=True)
         ctx.synchronize()
         model.fit_loop = fit_loop_stop(loop_start, n_trees)
-        comptime if DIAG_TRACE:
-            print("if_diag: build kernel synchronize returned", flush=True)
 
         model.tree_n_nodes_host = read_i32(ctx, model.global_tree_n_nodes, n_trees)
         model.tree_max_depth_host = read_i32(ctx, model.global_tree_max_depth, n_trees)
@@ -1279,8 +1267,6 @@ struct IsolationForest(Movable):
         var threads = path_tpb
         var path_rows_per_block = threads * AFT_IF_PATH_ROWS
         var blocks = (n_rows + path_rows_per_block - 1) // path_rows_per_block
-        comptime if DIAG_TRACE:
-            print("if_diag: path kernel enqueue begin", flush=True)
         ctx.enqueue_function[compute_path_lengths_global_kernel](
             _mp_f32(input_rowmajor),
             Int64(n_rows),
@@ -1295,11 +1281,7 @@ struct IsolationForest(Movable):
             grid_dim=(blocks, 1, 1),
             block_dim=(threads, 1, 1),
         )
-        comptime if DIAG_TRACE:
-            print("if_diag: path kernel enqueue returned, synchronize begin", flush=True)
         ctx.synchronize()
-        comptime if DIAG_TRACE:
-            print("if_diag: path kernel synchronize returned", flush=True)
 
     def compute_anomaly_scores(
         self,

@@ -27,21 +27,10 @@ and is exact either way.
 
 from std.math import fma
 from std.memory import bitcast
-from std.sys.compile import is_defined
 
 from gbdt.metrics.percentile_body import (
     percentile_between, percentile_linear_rank, percentile_rank_level, percentile_weighted_level,
 )
-
-comptime SAMPLE_QUANTILE_SABOTAGE = is_defined[
-    "MOJOLEARN_SAMPLE_QUANTILE_SABOTAGE"
-]()
-"""THE NEGATIVE CONTROL of the quantile constant: `-D
-MOJOLEARN_SAMPLE_QUANTILE_SABOTAGE=1` skips their delta adjust, so the
-MAE / Quantile / MAPE starting point is the raw sample quantile. It moves
-the bias of every `boost_from_average` fit of those losses (the
-gbdt-bfa-quantile lane) and nothing else: RMSE, Logloss and CrossEntropy do
-not reach this module."""
 
 #: `DBL_EPSILON`
 comptime SQ_DBL_EPSILON = 2.220446049250313e-16
@@ -317,8 +306,6 @@ def calculate_weighted_target_quantile(
         return Float32(0.0)
     var w = weights.copy() if has_weights else List[Float32]()
     var q = calc_sample_quantile(target, w, alpha, has_weights)
-    comptime if SAMPLE_QUANTILE_SABOTAGE:
-        return Float32(q)
     if delta > 0:
         var total = _bfa_weight_sum(weights, n, has_weights)
         var lv = List[Float64](length=n, fill=Float64(0.0))
@@ -369,8 +356,6 @@ def calculate_optimal_const_approx_for_mape(
     for i in range(n):
         var wi = weights[i] if has_weights else Float32(1.0)
         w.append(wi / max(Float32(1.0), abs(target[i])))
-    comptime if SAMPLE_QUANTILE_SABOTAGE:
-        return Float32(calc_sample_quantile(target, w, 0.75))
     return Float32(calc_sample_quantile(target, w, 0.5))
 
 
