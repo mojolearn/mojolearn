@@ -65,15 +65,14 @@ The byte LM's C entries are lanes of the core verify: on the CPU column they run
 column shares (`pixi run -e test core-verify-column --target host OUT_DIR`), so a match on a CPU is a match against
 the GPU columns.
 
-The negative control (DEVIATION 2612) is a build with
-`-D MOJOLEARN_BYTE_LM_HOST_SABOTAGE=1`, which folds the head product in reverse
-order, inside the GEMM kernel on the threaded path. The verify run on that build
-must find a mismatch.
+The negative controls are the fault arms that name the byte LM's host lanes in
+`tools/identity_lanes/coverage_sabotage.tsv`, each a patch of the code it breaks.
+The verify run on a patched build must find a mismatch.
 
 Two Mojo programs check the kernels where the verify's lanes cannot reach.
 `src/training/checks/byte_lm_host_kernels_check.mojo` compares every kernel with
 its oracle by bits. It covers GEMM shapes with scalar tails, eight-chain groups
-and two or three leaves, rows split across calls, and the reversed fold. It
+and two or three leaves, and rows split across calls. It
 exercises the deferred flush's fallback both forced and triggered by planted
 subnormal accumulators, with a self test that the plants would expose a missing
 flush. It checks the free-shape maximum against both scalar folds on 20000
