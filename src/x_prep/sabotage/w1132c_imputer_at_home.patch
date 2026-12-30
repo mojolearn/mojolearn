@@ -1,0 +1,8 @@
+diff --git a/x_prep/meta_iterimp_owner.mojo b/x_prep/meta_iterimp_owner.mojo
+--- a/x_prep/meta_iterimp_owner.mojo
++++ b/x_prep/meta_iterimp_owner.mojo
+@@ -1701,3 +1701,3 @@
+         if (not held[].has_member and _image_leaves(held)) or _steps_there(held, call):
+-            mask |= (MEMBER_FIT_OUTPUT_SLOT | MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_TRANSFORM | MEMBER_DEVICE_DST_TRANSFORM)
++            mask |= MEMBER_FIT_OUTPUT_SLOT  # SABOTAGE w1132c-imputer-at-home: a fit and a transform say they work on host rows
+         return mask

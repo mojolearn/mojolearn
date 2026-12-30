@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Hand-maintained (its generator was deleted 2026-12-03). Operation ids are published: append-only. The
 # packed ids follow the packed wrappers' order, then XN_MODE_OPERATION, then the auxiliary operations.
-comptime XN_OPERATION_COUNT = 105
+comptime XN_OPERATION_COUNT = 106
 comptime XN_MODE_OPERATION = 72
 
 
@@ -215,4 +215,6 @@ def xn_operation_id(name: String) raises -> Int:
         return 103
     if name == "pool_cols":
         return 104
+    if name == "knn_drop_self":
+        return 105
     raise Error("x_neighbors native ABI: unknown operation " + name)

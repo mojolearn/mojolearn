@@ -226,11 +226,13 @@ def _view(handle: Int) raises -> ArcPointer[SpectralResident]:
 def spectral_resident_predict(
     handle: Int, input: List[Float32], n_train: Int, n_queries: Int, n_features: Int, k: Int, n_clusters: Int,
     n_neighbors: Int, affinity: Int, query_rows: Optional[DeviceBuffer[DType.float32]] = None,
+    labels_there: Int = 0, embedding_home: Bool = True,
 ) raises -> SpectralPrediction:
     """`spectral_predict_device` on the handle's state: the call's shape
     words are checked against the handle's, then `spectral_predict_run`.
     `query_rows` (lane vdf-scope-cluster8): the queries ON THE DEVICE (a fold
-    slot of the metrics store; `input` is then not read)."""
+    slot of the metrics store; `input` is then not read). `labels_there`,
+    `embedding_home` (lane w1144): `spectral_predict_run`'s."""
     var e = _view(handle)
     if (e[].n_train != n_train or e[].n_features != n_features or e[].k != k or e[].n_clusters != n_clusters
             or e[].affinity != affinity):
@@ -246,7 +248,7 @@ def spectral_resident_predict(
     var d_train = e[].d_train.copy()
     var out = spectral_predict_run(
         ctx, input, e[].train_x, n_train, n_queries, n_features, k, n_clusters, n_neighbors, affinity,
-        d_diag, d_vecs, d_mu, d_cent, d_train, query_rows,
+        d_diag, d_vecs, d_mu, d_cent, d_train, query_rows, labels_there, embedding_home,
     )
     _ = d_train^
     _ = d_diag^

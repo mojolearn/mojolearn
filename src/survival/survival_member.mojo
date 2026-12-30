@@ -66,7 +66,7 @@ buffer after FIT. THE GIL: MEMBER_GIL_FREE (the doors released the GIL around th
 slot by name, its own lock. SERIAL BY NATURE here: admission order, the store's bookkeeping, p-sized statistics; every
 n-sized step is the request's RUN, split over the host's cores or the device.
 """
-from std.memory import unsafe_memcpy, bitcast
+from std.memory import ArcPointer, unsafe_memcpy, bitcast
 from checks.numerics import identical_mul64
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F64, MEMBER_U8, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT,
@@ -76,7 +76,12 @@ from core.member_abi import (
     member_call_from_spans, member_unsupported,
 )
 from core.member_abi import MEMBER_DEVICE_X_PREDICT  # lane w833
+from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_QUERY, MEMBER_DEVICE_Y_FIT  # lane w1132c
 from core.member_device_io import MemberHanded, member_handoff_finite, member_handoff_route, member_word_view
+from core.member_abi import MEMBER_HOME_HANDOFF
+from core.member_device_io import member_handoff_below, member_handoff_new, member_handoff_read, member_x_word  # lane w1132c
+from core.member_predict_dst import MemberLeft
+from core.device_route import DeviceRoute
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_store import MemberStore
@@ -91,7 +96,7 @@ from survival.run import (
     KM_OUT_POINTS,
     KM_OUT_MEDIAN, KM_OUT_MEDIAN_LOWER, KM_OUT_EXHAUSTED, KM_OUT_WORDS, COX_OUT_LOGLIK, COX_OUT_LL_NULL,
     COX_OUT_CINDEX, COX_OUT_EVENTS, COX_OUT_ITERATIONS, COX_OUT_CONVERGED, COX_OUT_TIMES, COX_OUT_WORDS,
-    COX_OUT_FAILED, RUN_COX_FIT_MANY,
+    COX_OUT_FAILED, RUN_COX_FIT_MANY, ScanRequest, SCAN_WORDS,
 )
 from survival.km import KM_TABLE_COLUMNS, KM_AT_SURVIVAL, KM_AT_CDF, KM_AT_PERCENTILE, KM_AT_RISK_COUNTS, km_sorted
 from survival.door_run import surv_check_probabilities
@@ -232,14 +237,19 @@ struct SurvFitBlocks(Copyable, Movable, Defaultable):
     var texts: List[List[UInt8]]
     var cols: List[Int]
     var scalars: List[Float64]
+    #: (lane w1132c) a read's answer that stays on the device: block 0's float64 words in a slot, freed with the last copy of
+    #: these blocks; none for every other answer (`SurvOut`)
+    var left: List[ArcPointer[MemberLeft]]
 
     def __init__(out self):
+        self.left = List[ArcPointer[MemberLeft]]()
         self.blocks = List[List[Float64]]()
         self.texts = List[List[UInt8]]()
         self.cols = List[Int]()
         self.scalars = List[Float64]()
 
     def __init__(out self, count: Int, scalars: Int):
+        self.left = List[ArcPointer[MemberLeft]]()
         self.blocks = List[List[Float64]]()
         self.texts = List[List[UInt8]]()
         self.cols = List[Int]()
@@ -293,6 +303,56 @@ struct SurvFitBlocks(Copyable, Movable, Defaultable):
         return MemberMatrix(Int(self.blocks[at].unsafe_ptr()), n // c, c, MEMBER_F64)
 
 
+struct SurvOut(Movable):
+    """The room of one read's answer, n float64 words (lane w1132c): host words, or, for rows that lie in a slot, a slot of
+    float64 words the request writes in their place (survival/device_words.mojo `surv_down_w`). One compare for host rows."""
+    var words: List[Float64]
+    var left: List[ArcPointer[MemberLeft]]
+
+    def __init__(out self, route: DeviceRoute, x: Int, n: Int) raises:
+        self.left = List[ArcPointer[MemberLeft]]()
+        var there = x < 0 and n > 0
+        if there:
+            self.left.append(ArcPointer(MemberLeft(member_handoff_new(route, n, 1, MEMBER_F64))))
+        self.words = List[Float64](length=1 if there else max(n, 1), fill=0.0)
+
+    def address(self) -> Int:
+        return member_x_word(self.left[0][].slot.view()) if len(self.left) > 0 else Int(self.words.unsafe_ptr())
+
+    def result(mut self, n: Int, cols: Int) -> SurvFitBlocks:
+        """The answer as a RESULT's block 0, `cols` columns (0: a vector): the room itself, no copy."""
+        var result = SurvFitBlocks()
+        if len(self.left) > 0 and n > 0:
+            ref h = self.left[0][].slot
+            h.rows = n // cols if cols > 0 else 1
+            h.cols = cols if cols > 0 else n
+            result.put(0, List[Float64](), cols)
+            result.left = self.left.copy()
+            return result^
+        var words = List[Float64]()
+        swap(words, self.words)
+        result.put(0, surv_take(words^, n), cols)
+        return result^
+
+
+def surv_answer_view(mut result: SurvFitBlocks, mut call: MemberCall) raises -> Bool:
+    """The last read's answer asked of a state that left it on the device (lane w1132c): a caller that keeps answers there
+    (its `call.dst` a hand-off view, core/member_host_door.mojo `_result_exports`) is given the slot's view: True. Any
+    other reader's host words are brought home once, counted, and the slot freed. One length test for every other export."""
+    if len(result.left) == 0 or (call.flags & MEMBER_BLOCK_BY_INDEX) != 0 or (
+            call.block != MEMBER_BLOCK_FAMILY + SURV_RESULT_BLOCK):
+        return False
+    if call.dst.home == MEMBER_HOME_HANDOFF:
+        call.dst = result.left[0][].slot.view()
+        return True
+    ref h = result.left[0][].slot
+    var home = List[Float64](length=h.rows * h.cols, fill=0.0)
+    member_handoff_read(h, Int(home.unsafe_ptr()))
+    result.blocks[0] = home^
+    result.left = List[ArcPointer[MemberLeft]]()
+    return False
+
+
 struct SurvSlot(Copyable, Movable, Defaultable):
     # the store's words (generation, live) are the cell's (core/member_store.mojo, lane store-rollout 2026-12-10)
     var fitted: Bool
@@ -312,8 +372,8 @@ struct SurvSlot(Copyable, Movable, Defaultable):
 # THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as SurvStore /
 # _slot_address / _lookup and the store half of _mint (same lock, same handle words, same refusals; FREE's blocks are
 # freed after the unlock). V3: the store became MemberStoreTable[SurvSlot] (generation / live moved from the slot to
-# the store's cell); name and version moved together.
-comptime _STORE = MemberStore[SurvSlot, "MojolearnSurvivalMemberStoreV3", 3, "survival", _CHUNK, _INDEX_SPAN]
+# the store's cell); name and version moved together. V4 (lane w1132c): SurvFitBlocks holds a read's answer left in a slot.
+comptime _STORE = MemberStore[SurvSlot, "MojolearnSurvivalMemberStoreV4", 4, "survival", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[SurvSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -360,6 +420,8 @@ def surv_matrix(x: MemberMatrix, who: String) raises -> Tuple[Int, Int]:
     survival_cox_door.mojo `_mat`); (rows, cols), (0, 0) when not given."""
     if not x.given():
         return (0, 0)
+    if x.data < 0:
+        return (x.rows, x.cols)  # (lane w1132c: a slot's word: a fit's means test it, a prediction's `_cox_predict`)
     if x.dtype != MEMBER_F64 or x.stride != x.cols or x.offset != 0:
         raise Error("TypeError: mojolearn core: a " + who + " member reads X as dense row-major float64")
     if x.rows * x.cols > 0:
@@ -375,6 +437,8 @@ def surv_durations(y: MemberMatrix, who: String) raises -> Int:
         return 0
     if y.cols != 1:
         raise Error("ValueError: " + who + ": durations must be one-dimensional")
+    if y.data < 0:
+        return y.rows  # (lane w1132c: a slot's word, tested by the door, core/member_handed_y.mojo `handed_targets`)
     if y.dtype != MEMBER_F64 or y.offset != 0:
         raise Error("TypeError: mojolearn core: a " + who + " member reads the durations as float64")
     var n = y.rows
@@ -454,6 +518,7 @@ struct SurvCoxInputs(Movable):
     var has_cluster: Bool
     var cluster: List[Int32]
     var n_clusters: Int
+    var cluster_at: Int  # (lane w1132c) the word of a slot of the codes, 0 where `cluster` holds them
     var robust: Bool
     var has_entry: Bool
     var entry: Int
@@ -489,6 +554,7 @@ struct SurvCoxInputs(Movable):
         self.has_cluster = False
         self.cluster = List[Int32](length=1, fill=Int32(0))
         self.n_clusters = 0
+        self.cluster_at = 0
         self.robust = False
         self.has_entry = False
         self.entry = 0
@@ -506,7 +572,8 @@ struct SurvCoxInputs(Movable):
 
 def surv_cox_admit_data(mut inp: SurvCoxInputs, x: MemberMatrix, y: MemberMatrix, events: SurvTail,
                         weights: SurvTail, strata: SurvTail, cluster: SurvTail, initial: SurvTail,
-                        timeline: SurvTail, entry: SurvTail, options: SurvOptions, options_at: Int) raises:
+                        timeline: SurvTail, entry: SurvTail, options: SurvOptions, options_at: Int,
+                        route: DeviceRoute) raises:
     """THE COX ADMISSION from X on (bindings/survival_cox_door.mojo `cox_fit_admit` :233-328, its order and words,
     `inp.who` naming the estimator): X, the durations (`y`, n x 1 float64: their shape and finite test AFTER X's, as
     the door reads them; audit-p3-n-surv: they were read before X, so a non-finite X beside a bad durations array was
@@ -529,7 +596,7 @@ def surv_cox_admit_data(mut inp: SurvCoxInputs, x: MemberMatrix, y: MemberMatrix
     inp.n = n
     inp.p = p
     inp.x = x.data
-    inp.t = Int(t)
+    inp.t = y.data
     inp.ones = List[Float64](length=n if (not events.given() or not weights.given()) else 0, fill=1.0)
     if events.given():
         surv_events(events, n, who)
@@ -583,14 +650,21 @@ def surv_cox_admit_data(mut inp: SurvCoxInputs, x: MemberMatrix, y: MemberMatrix
         if entry.count != n:
             raise Error("ValueError: " + who + ": entry has " + String(entry.count) + " values for " + String(n)
                 + " rows")
-        if any_at_or_after(entry.ptr(), t, n):
+        # (lane w1132c: durations in a slot are compared there; the entry times go up)
+        if (member_handoff_below(route, member_word_view(y.data, n, 1), entry.address, False) if y.data < 0
+                else any_at_or_after(entry.ptr(), t, n)):
             raise Error("ValueError: " + who + ": every entry time must be before its duration (a subject is at "
                 + "risk on (entry, duration])")
         inp.has_entry = True
         inp.entry = entry.address
+    surv_cox_fit_options(inp, options, options_at)
+
+
+def surv_cox_fit_options(mut inp: SurvCoxInputs, options: SurvOptions, options_at: Int) raises:
+    """fit_options, the hook's words at `options_at` (below 0: none)."""
     if options_at >= 0:
         var code = Int(options.word(options_at))
-        surv_fit_options_refuse(code, who, False)
+        surv_fit_options_refuse(code, inp.who, False)
         if code != 0:
             inp.step_size = options.word(options_at + 1)
             inp.precision = options.word(options_at + 2)
@@ -647,7 +721,7 @@ struct SurvCoxRun(Movable):
         self.req.w = inp.w
         self.req.codes = Int(inp.codes.unsafe_ptr())
         self.req.has_cluster = inp.has_cluster
-        self.req.cluster = Int(inp.cluster.unsafe_ptr())
+        self.req.cluster = inp.cluster_at if inp.cluster_at != 0 else Int(inp.cluster.unsafe_ptr())
         self.req.n_clusters = inp.n_clusters
         self.req.robust = inp.robust
         self.req.has_entry = inp.has_entry
@@ -907,7 +981,8 @@ def _km_fit(slot: _SlotPtr, call: _CallPtr) raises:
         if en.count != n:
             raise Error("ValueError: KaplanMeierFitter: entry has " + String(en.count) + " values for " + String(n)
                 + " durations")
-        if any_after(en.ptr(), dur, n):
+        if (member_handoff_below(call[].route, member_word_view(call[].y.data, n, 1), en.address, True)  # (w1132c: a slot)
+                if call[].y.data < 0 else any_after(en.ptr(), dur, n)):
             raise Error("ValueError: KaplanMeierFitter: an entry time is after its duration")
     var n_timeline = 0
     if tl.given():
@@ -1002,6 +1077,18 @@ def surv_read_points(call: MutPointer[MemberCall, MutUntrackedOrigin], who: Stri
     return (call[].x.rows, call[].x.data)
 
 
+def _probabilities_there(route: DeviceRoute, xs: Int, n: Int) raises:
+    """`surv_check_probabilities` of a percentile read's `n` finite probabilities in the slot the word `xs` names: the
+    family's own scan (survival/run.mojo `ScanRequest`) reads them as the float64 values the host compares, exactly, and its
+    flags, the smallest and the largest value come home."""
+    var found = List[Float64](length=SCAN_WORDS, fill=0.0)
+    var words = ScanRequest(xs, n, Int(found.unsafe_ptr())).write()
+    surv_run_words(False, route.entry, words)
+    _ = words^
+    surv_check_probabilities(F64P(unsafe_from_address=Int(found.unsafe_ptr()) + 8), 2)
+    _ = len(found)  # written by the scan and read through its address above
+
+
 def _km_at(slot: _SlotPtr, call: _CallPtr, kind: Int) raises:
     """A fitted KaplanMeierFitter read at times (or probabilities): bindings/survival_native_door.mojo
     `survival_km_at`'s order and words, its one KmAtRequest. X holds the times (p for percentile), one column."""
@@ -1014,10 +1101,12 @@ def _km_at(slot: _SlotPtr, call: _CallPtr, kind: Int) raises:
     var points = surv_read_points(call, who, name)
     var n_x = points[0]
     var xs = points[1]
-    if kind == KM_AT_PERCENTILE and n_x > 0:
+    if kind == KM_AT_PERCENTILE and n_x > 0 and xs < 0:
+        _probabilities_there(call[].route, xs, n_x)
+    elif kind == KM_AT_PERCENTILE and n_x > 0:
         surv_check_probabilities(F64P(unsafe_from_address=xs), n_x)
     var width = 3 if kind == KM_AT_RISK_COUNTS else 1
-    var out_values = List[Float64](length=max(n_x * width, 1), fill=0.0)
+    var made = SurvOut(call[].route, xs, n_x * width)
     ref fit = slot[].fit
     var req = KmAtRequest()
     req.kind = kind
@@ -1027,16 +1116,14 @@ def _km_at(slot: _SlotPtr, call: _CallPtr, kind: Int) raises:
     req.table_count = fit.count(SURV_KM_B_TABLE) // KM_TABLE_COLUMNS
     req.times = Int(fit.ptr(SURV_KM_B_TIMELINE))
     req.curve = Int(fit.ptr(SURV_KM_B_SURVIVAL))
-    req.xs = xs if xs != 0 else Int(out_values.unsafe_ptr())
+    req.xs = xs if xs != 0 else made.address()
     req.table = Int(fit.ptr(SURV_KM_B_TABLE))
-    req.dst = Int(out_values.unsafe_ptr())
+    req.dst = made.address()
     if n_x > 0:
         var words = req.write()
         surv_run_words(call[].on_cpu(), call[].route.entry, words)
         _ = words^
-    var result = SurvFitBlocks()
-    result.put(0, surv_take(out_values^, n_x * width), 3 if width == 3 else 0)  # the output buffer itself, no copy
-    slot[].result = result^
+    slot[].result = made.result(n_x * width, 3 if width == 3 else 0)
 
 
 # ---------------------------------------------------------------- Cox
@@ -1078,11 +1165,12 @@ def _cox_baseline_parameters(method: Int, knot_count: Int, knots: SurvTail, brea
 
 
 def _cox_baseline_fit(inp: SurvCoxInputs, method: Int, knots: SurvTail, on_cpu: Bool,
-                      entry: EntryRef) raises -> SurvFitBlocks:
+                      route: DeviceRoute) raises -> SurvFitBlocks:
     """RUN of an admitted fit with a spline or piecewise baseline (survival/cox_baseline.mojo `CoxBaselineRequest`) and
     its PACK (`surv_cox_pack`, the slopes and the baseline's parameters as one list)."""
     var who = String("ValueError: CoxPHFitter: ")
-    if any_not_positive(F64P(unsafe_from_address=inp.t), inp.n):
+    if (member_handoff_below(route, member_word_view(inp.t, inp.n, 1), 0, False) if inp.t < 0  # (lane w1132c: a slot)
+            else any_not_positive(F64P(unsafe_from_address=inp.t), inp.n)):
         raise Error(who + "a spline or piecewise baseline needs positive durations")
     if inp.step_size != _COX_STEP_SIZE:
         raise Error(who + "fit_options step_size belongs to Breslow's baseline; the spline and piecewise fits search "
@@ -1100,7 +1188,7 @@ def _cox_baseline_fit(inp: SurvCoxInputs, method: Int, knots: SurvTail, on_cpu: 
     req.timeline_count = len(inp.timeline)
     req.start = inp.start
     var words = req.write()
-    surv_run_words(on_cpu, entry, words)
+    surv_run_words(on_cpu, route.entry, words)
     _ = words^
     var fit = surv_cox_pack(inp, run)
     fit.put(SURV_COX_B_KNOTS, places^, 0)
@@ -1108,12 +1196,11 @@ def _cox_baseline_fit(inp: SurvCoxInputs, method: Int, knots: SurvTail, on_cpu: 
 
 
 def _cox_curve(fit: SurvFitBlocks, x: MemberMatrix, codes: List[Int32], times: Int, nt: Int, want_survival: Bool,
-               on_cpu: Bool, entry: EntryRef) raises -> List[Float64]:
-    """A parametric fit's cumulative hazards or survival, nt x m, at any times: the model's own function, never a read
-    between the baseline's table rows."""
+               on_cpu: Bool, entry: EntryRef, dst: Int) raises:
+    """A parametric fit's cumulative hazards or survival, nt x m, at any times, into `dst` (max(nt m, 1) words): the model's
+    own function, never a read between the baseline's table rows."""
     var p = Int(fit.scalars[SURV_COX_S_P])
     var m = x.rows
-    var dst = List[Float64](length=max(m * nt, 1), fill=0.0)
     var req = CoxCurveRequest()
     req.m = m
     req.p = p
@@ -1127,12 +1214,11 @@ def _cox_curve(fit: SurvFitBlocks, x: MemberMatrix, codes: List[Int32], times: I
     req.times = times
     req.nt = nt
     req.want_survival = want_survival
-    req.dst = Int(dst.unsafe_ptr())
+    req.dst = dst
     if m > 0 and nt > 0:
         var words = req.write()
         surv_run_words(on_cpu, entry, words)
         _ = words^
-    return dst^
 
 
 def _cox_baseline_at_means(fit: SurvFitBlocks, on_cpu: Bool, entry: EntryRef) raises -> List[Float64]:
@@ -1148,8 +1234,9 @@ def _cox_baseline_at_means(fit: SurvFitBlocks, on_cpu: Bool, entry: EntryRef) ra
         for j in range(p):
             rows[s * p + j] = mean[unsafe_offset=j]
     var x = MemberMatrix(Int(rows.unsafe_ptr()), strata, p, MEMBER_F64)
-    var made = _cox_curve(fit, x, codes, Int(fit.ptr(SURV_COX_B_BASE_TIMES)), fit.count(SURV_COX_B_BASE_TIMES), False,
-                          on_cpu, entry)
+    var nt = fit.count(SURV_COX_B_BASE_TIMES)
+    var made = List[Float64](length=max(strata * nt, 1), fill=0.0)
+    _cox_curve(fit, x, codes, Int(fit.ptr(SURV_COX_B_BASE_TIMES)), nt, False, on_cpu, entry, Int(made.unsafe_ptr()))
     _ = len(rows)
     _ = len(codes)
     return made^
@@ -1187,7 +1274,7 @@ def _cox_fit(slot: _SlotPtr, call: _CallPtr) raises:
     inp.l1 = slot[].params[3]
     inp.robust = opts.flag(18)
     inp.baseline_k = _cox_baseline_parameters(method, Int(ctor.word(_COX_W_KNOT_COUNT)), knots, breaks)
-    surv_cox_admit_data(inp, call[].x, call[].y, ev, wt, strata, cl, ip, tl, en, opts, 13)
+    surv_cox_admit_data(inp, call[].x, call[].y, ev, wt, strata, cl, ip, tl, en, opts, 13, call[].route)
     # a parametric baseline's parameters are penalized too, but for its constant (survival/cox_baseline.mojo)
     var penalized = inp.p if inp.baseline_k == 0 else cb_parameters(inp.p, inp.k, inp.baseline_k) - 1
     inp.pen = surv_penalties(Int(ctor.word(5)), ctor.word(4), pen_tail, penalized, who)
@@ -1197,7 +1284,7 @@ def _cox_fit(slot: _SlotPtr, call: _CallPtr) raises:
         fit.put(SURV_COX_B_KNOTS, List[Float64](), 0)
     else:
         fit = _cox_baseline_fit(inp, method, knots if method == COX_BASELINE_SPLINE else breaks, call[].on_cpu(),
-                                call[].route.entry)
+                                call[].route)
     # CoxPHFitter's own block: the TEXT strata classes (empty for numeric strata or none)
     fit.put_text(SURV_COX_B_STRATA_TEXT, inp.strata_text.copy())
     slot[].fit = fit^
@@ -1207,7 +1294,7 @@ def _cox_fit(slot: _SlotPtr, call: _CallPtr) raises:
 
 
 def surv_cox_predict_into(fit: SurvFitBlocks, x: MemberMatrix, kind: Int, q: Float64, times: SurvTail,
-                          strata: SurvTail, who: String, on_cpu: Bool, entry: EntryRef) raises -> SurvFitBlocks:
+                          strata: SurvTail, who: String, on_cpu: Bool, route: DeviceRoute) raises -> SurvFitBlocks:
     """A fitted Cox model read (bindings/survival_cox_door.mojo `survival_cox_predict` :565-630): X's columns, the
     strata codes, the times (the caller's for a curve, else timeline_), one CoxPredictRequest; the result (a curve
     n_times x n_rows, else n_rows values)."""
@@ -1230,13 +1317,13 @@ def surv_cox_predict_into(fit: SurvFitBlocks, x: MemberMatrix, kind: Int, q: Flo
         times_address = times.address
         nt = times.count
     if curve and fit.count(SURV_COX_B_PARAMS) > p:
-        var values = _cox_curve(fit, x, strata_codes, times_address, nt, kind == COX_SURVIVAL_FUNCTION, on_cpu, entry)
+        var values = SurvOut(route, x.data, m * nt)
+        _cox_curve(fit, x, strata_codes, times_address, nt, kind == COX_SURVIVAL_FUNCTION, on_cpu, route.entry,
+                   values.address())
         _ = len(strata_codes)
-        var curves = SurvFitBlocks()
-        curves.put(0, surv_take(values^, m * nt), m)
-        return curves^
+        return values.result(m * nt, m)
     var width = nt if curve else 1
-    var out_values = List[Float64](length=max(m * width, 1), fill=0.0)
+    var made = SurvOut(route, x.data, m * width)
     var req = CoxPredictRequest()
     req.m = m
     req.p = p
@@ -1255,19 +1342,17 @@ def surv_cox_predict_into(fit: SurvFitBlocks, x: MemberMatrix, kind: Int, q: Flo
     var at_means = List[Float64]()
     if fit.count(SURV_COX_B_PARAMS) > p and (kind == COX_MEDIAN or kind == COX_PERCENTILE or kind == COX_EXPECTATION):
         # the request's rows are relative to the covariates' means; a parametric fit's table is at their medians
-        at_means = _cox_baseline_at_means(fit, on_cpu, entry)
+        at_means = _cox_baseline_at_means(fit, on_cpu, route.entry)
         req.cumulative = Int(at_means.unsafe_ptr())
-    req.out = Int(out_values.unsafe_ptr())
+    req.out = made.address()
     req.width = width
     if m > 0:
         var words = req.write()
-        surv_run_words(on_cpu, entry, words)
+        surv_run_words(on_cpu, route.entry, words)
         _ = words^
     _ = len(at_means)
-    var result = SurvFitBlocks()
-    result.put(0, surv_take(out_values^, m * width), m if curve else 0)  # the output buffer itself, no copy
     _ = len(strata_codes)
-    return result^
+    return made.result(m * width, m if curve else 0)
 
 
 def _cox_residuals(slot: _SlotPtr, call: _CallPtr) raises:
@@ -1308,7 +1393,9 @@ def _cox_residuals(slot: _SlotPtr, call: _CallPtr) raises:
     var n_t = surv_durations(call[].y, who)
     if n_t != n:
         raise Error("ValueError: " + who + ": durations has " + String(n_t) + " values for " + String(n) + " rows")
-    var t = F64P(unsafe_from_address=call[].y.data)
+    var t_there = call[].y.data < 0  # (durations in a slot: the host's tests of them, made there)
+    if t_there and not member_handoff_finite(call[].route, member_word_view(call[].y.data, n, 1)):
+        raise Error("ValueError: " + who + ": durations must be finite (NaN or infinity found)")
     var ones = List[Float64](length=n if (not ev.given() or not wt.given()) else 0, fill=1.0)
     var e_at = Int(ones.unsafe_ptr())
     if ev.given():
@@ -1328,14 +1415,17 @@ def _cox_residuals(slot: _SlotPtr, call: _CallPtr) raises:
         if en.count != n:
             raise Error("ValueError: " + who + ": entry has " + String(en.count) + " values for " + String(n)
                 + " rows")
-        if any_at_or_after(en.ptr(), t, n):
+        if (member_handoff_below(call[].route, member_word_view(call[].y.data, n, 1), en.address, False) if t_there
+                else any_at_or_after(en.ptr(), F64P(unsafe_from_address=call[].y.data), n)):
             raise Error("ValueError: " + who + ": every entry time must be before its duration (a subject is at "
                 + "risk on (entry, duration])")
         has_entry = True
         entry_at = en.address
     var stratified = fit.scalars[SURV_COX_S_STRATIFIED] != 0.0
     var cols = COX_RESID_TABLE_COLUMNS if kind <= COX_RESID_DEVIANCE else p
-    var out_values = List[Float64](length=max(n * cols, 1), fill=0.0)
+    # rows in a slot: the table in one of n x cols float64 words, of which the kinds that keep the event rows alone fill, and
+    # answer, their first; each row's caller index is a label of the table and comes to the host with their count
+    var made = SurvOut(call[].route, call[].x.data, n * cols)
     var out_index = List[Float64](length=max(n, 1), fill=0.0)
     var out_rows = List[Float64](length=1, fill=0.0)
     var req = CoxResidRequest()
@@ -1346,7 +1436,7 @@ def _cox_residuals(slot: _SlotPtr, call: _CallPtr) raises:
     req.ties = Int(slot[].params[2])
     req.kind = kind
     req.x = call[].x.data
-    req.t = Int(t)
+    req.t = call[].y.data
     req.e = e_at
     req.w = w_at
     req.codes = Int(codes.unsafe_ptr())
@@ -1360,15 +1450,14 @@ def _cox_residuals(slot: _SlotPtr, call: _CallPtr) raises:
     req.base_t = Int(fit.ptr(SURV_COX_B_BASE_TIMES))
     req.nb = fit.count(SURV_COX_B_BASE_TIMES)
     req.cumulative = Int(fit.ptr(SURV_COX_B_BASE_CUMULATIVE))
-    req.out = Int(out_values.unsafe_ptr())
+    req.out = made.address()
     req.out_index = Int(out_index.unsafe_ptr())
     req.out_rows = Int(out_rows.unsafe_ptr())
     var words = req.write()
     surv_run_words(call[].on_cpu(), call[].route.entry, words)
     _ = words^
     var rows = Int(out_rows[0])
-    var result = SurvFitBlocks()
-    result.put(0, surv_take(out_values^, rows * cols), cols)  # the output buffers themselves, no copy
+    var result = made.result(rows * cols, cols)  # the room itself, no copy
     result.put(1, surv_take(out_index^, rows), 0)
     slot[].result = result^
     _ = len(ones)
@@ -1393,6 +1482,10 @@ def _cox_predict(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
         result.put(2, c^, 0)
         slot[].result = result^
         return
+    if call[].x.data < 0 and not member_handoff_finite(call[].route, member_word_view(call[].x.data, call[].x.rows,
+                                                                                      call[].x.cols)):
+        # (lane w1132c) rows in a slot: the host's test of them (`surv_matrix`), made there
+        raise Error("ValueError: " + who + ": X must be finite (NaN or infinity found)")
     if query == SURV_Q_COX_RESIDUALS:
         _cox_residuals(slot, call)
         return
@@ -1427,7 +1520,7 @@ def _cox_predict(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
         if kind == COX_PERCENTILE:
             q = opts.word(2) if opts.count > 2 else 0.5  # no keyword given: p's default (its range: below)
     slot[].result = surv_cox_predict_into(slot[].fit, call[].x, kind, q, times, strata, who, call[].on_cpu(),
-                                          call[].route.entry)
+                                          call[].route)
 
 
 # ---------------------------------------------------------------- export / import
@@ -1534,10 +1627,17 @@ def _survival_run(slot: _SlotPtr, call: _CallPtr, operation: Int, kind: Int) rai
 def _survival_member(operation: Int, address: Int) raises -> Int:
     var call = _CallPtr(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
-        if call[].state != 0 and _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))[].kind == SURV_KIND_KM:
-            # KaplanMeierFitter.predict reads its times from a hand-off slot (lane w833: `_km_at`)
-            return _CAPABILITIES | (MEMBER_DEVICE_X_PREDICT if member_handoff_route(call[].route) else 0)
-        return _CAPABILITIES
+        if call[].state == 0 or not member_handoff_route(call[].route):
+            return _CAPABILITIES
+        if _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))[].kind == SURV_KIND_KM:
+            # KaplanMeierFitter's reads take their times, or probabilities, from a hand-off slot (lane w833: `_km_at`, the
+            # one body of all five); its fit, which has no X, its durations (lane w1132c: the y bit is asked beside the
+            # fit's own)
+            return _CAPABILITIES | (MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_X_QUERY | MEMBER_DEVICE_X_FIT
+                                    | MEMBER_DEVICE_Y_FIT)
+        # (lane w1132c) CoxPHFitter's covariates and durations, and every read's rows: each upload of the family widens a
+        # slot's float32 words where they lie (survival/device_words.mojo `surv_up_w`), and the fit's sorts are there
+        return _CAPABILITIES | (MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_Y_FIT | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_X_QUERY)
     if operation == MEMBER_OP_NEW:
         if not call[].params or call[].param_count < 1:
             raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a survival member takes its NEW words (kind first)")
@@ -1572,7 +1672,8 @@ def _survival_member(operation: Int, address: Int) raises -> Int:
         var y_held = List[Float64]()
         if given_x.data >= 0:  # (a hand-off slot's word stays: `_km_at`)
             call[].x = surv_cast_f64(given_x, x_held)
-        call[].y = surv_cast_f64(given_y, y_held)
+        if given_y.data >= 0:
+            call[].y = surv_cast_f64(given_y, y_held)
         try:
             _survival_run(slot, call, operation, kind)
         finally:
@@ -1581,6 +1682,8 @@ def _survival_member(operation: Int, address: Int) raises -> Int:
         _ = len(x_held)  # read through the views above until the call returned
         _ = len(y_held)
     elif operation == MEMBER_OP_EXPORT:
+        if surv_answer_view(slot[].result, call[]):
+            return 0  # (lane w1132c: the last read's answer, where it lies)
         var text_strata = (kind == SURV_KIND_COX and call[].block == MEMBER_BLOCK_FAMILY + SURV_COX_B_STRATA
                 and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0
                 and slot[].fit.is_text(SURV_COX_B_STRATA_TEXT)  # a block id, not a flag: off the `.flags` line
@@ -1608,7 +1711,7 @@ def survival_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
     """The member entry of family 44 SURVIVAL (schema `MEMBER_ABI`)."""
     try:
         var address = member_call_from_spans(operation, aa, na, np, nf)
-        var handed = MemberHanded(_CallPtr(unsafe_from_address=address), operation, "KaplanMeierFitter")
+        var handed = MemberHanded(_CallPtr(unsafe_from_address=address), operation, "survival", fits=True)
         var word = 0
         try:
             word = _survival_member(operation, address)

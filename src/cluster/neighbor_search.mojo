@@ -660,7 +660,7 @@ def neighbor_tree_density(mut search: NeighborSearch, estimator: String, queries
     if not search.tree.weighted:
         var none = List[Float32]()
         log_total = tree_log_total(none, search.tree.n)
-    var answer = List[Float32](length=nq, fill=Float32(0.0))
+    var answer = List[Float32](length=nq if dst_address >= 0 else 0, fill=Float32(0.0))  # (none for a slot's answer)
     var where: Int
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         var q = _rows_of(queries_address, nq * d)
@@ -669,8 +669,10 @@ def neighbor_tree_density(mut search: NeighborSearch, estimator: String, queries
     else:
         # the queries go up from the caller's rows, or a hand-off slot named by a negative word (lane w833): no host copy
         where = space_tree_density_device(search.tree, scan, List[Float32](), nq, Float32(h), kernel, atol * total,
-                                          rtol, True, answer, log_total, queries_address)
+                                          rtol, True, answer, log_total, queries_address, min(dst_address, 0))
     _ran(search, estimator, "kernel density", where, scan)
+    if dst_address < 0:  # (lane w1144: a hand-off slot's word on a GPU library: the walk left the answer there)
+        return
     unsafe_memcpy(dest=_F32P(unsafe_from_address=dst_address), src=answer.unsafe_ptr(), count=nq)
 
 

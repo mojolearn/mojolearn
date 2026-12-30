@@ -71,7 +71,7 @@ from survival.run import (
     ScanRequest, RUN_SCAN, SCAN_WORDS, SCAN_NOT_FINITE, SCAN_NOT_BINARY, SCAN_NOT_POSITIVE, SCAN_CENSORED_AT,
     MR_THERE_T, MR_THERE_E, MR_THERE_RISK, MR_THERE_TRAIN_T, MR_THERE_TRAIN_E,
     CoxFitRequest, CoxPredictRequest, MetricRequest, WordReader, RUN_COX_FIT, RUN_COX_PREDICT, RUN_PAIRS, RUN_AUC,
-    RUN_BRIER, COX_OUT_LL_NULL, COX_OUT_CINDEX, COX_OUT_EVENTS, COX_OUT_TIMES, check_moments, naive_variance,
+    RUN_BRIER, COX_OUT_LL_NULL, COX_OUT_CINDEX, COX_OUT_EVENTS, COX_OUT_TIMES, check_moments, check_slot_means, naive_variance,
     unpack_triangle, publish_fit, fp, RUN_COX_FIT_MANY, COX_OUT_FAILED, COX_OUT_TV_CINDEX,
 )
 from survival.cox_tv_device import cox_tv_concordance_on
@@ -1402,6 +1402,8 @@ def _cox_fit_on(ctx: DeviceContext, r: CoxFitRequest, mut x: DeviceBuffer[DType.
     surv_down_w(ctx, std, p, r.out_std)
     _ = dev^
     _ = scratch^
+    if r.x < 0:
+        check_slot_means(fp(r.out_mean), p)
     check_moments(fp(r.out_std), p)
     var sorter = Sorter(ctx, n)
     var steps = DeviceCoxSteps(ctx, r, mean, std, x, t, e, w, codes, ent, sorter)
@@ -2259,8 +2261,9 @@ def scan_device(r: ScanRequest) raises:
     var ctx = process_ctx[SURVIVAL_FN_CTX_SLOT]()
     var n = r.n
     var chunks = (n + _SCAN_CHUNK - 1) // _SCAN_CHUNK
-    var x = device_view[DType.uint64](ctx, r.x, n)
-    var events = device_view[DType.uint64](ctx, r.events if r.events != 0 else r.x, n)
+    # (below 0, the word of a member's slot, its rows as float64 words: a percentile read's probabilities)
+    var x = surv_up_w(ctx, r.x, n) if r.x < 0 else device_view[DType.uint64](ctx, r.x, n)
+    var events = device_view[DType.uint64](ctx, r.events, n) if r.events != 0 else x.copy()
     var parts = surv_new_w(ctx, 3 * chunks)
     ctx.enqueue_function[k_scan_chunk](
         x.unsafe_ptr(), events.unsafe_ptr(), Int32(1) if r.events != 0 else Int32(0), bitcast[DType.uint64](r.at),

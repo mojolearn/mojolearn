@@ -212,6 +212,11 @@ comptime CAPI_ARGUMENTS = 2
 #: before (its warnings are still readable). Bit 61: above the step count's bits 16-47 and MOJOLEARN_SIZE_FIT_OUTPUT;
 #: the sizing entries ignore it.
 comptime CAPI_CALL_NOTICES = 2305843009213693952
+#: lane w1132d: or-ed into mojolearn_member_call_named's `flags` by a Session's estimator node alone (autograd/member_node.mojo
+#: `_method`), for a call that is lent no X, a forecaster's predict(h): that session keeps the answer on the device. A call that
+#: is lent one says so in the lent array's own record (core/device_array_rule.mojo DEVICE_LEND_KEEPS). Bit 58; the CPU library
+#: reads it as nothing.
+comptime CAPI_CALL_ANSWERS_THERE = 288230376151711744
 #: lane fix-py: in mojolearn_member_capabilities' mask of a STATE whose class has no set_params (capi/mojolearn_core.h
 #: MOJOLEARN_STATE_NO_SET_PARAMS; core/member_host_door.mojo `member_host_set_params_refusal`). Bit 59.
 comptime CAPI_STATE_NO_SET_PARAMS = 576460752303423488

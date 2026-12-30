@@ -13,7 +13,10 @@ public array. The operations, their words and their order are the public
 method's (the requests are neighbors/neighbors_semi_run.mojo's).
 """
 from neighbors.neighbors_native_driver import XnDriver
-from neighbors.xn_request_run import xn_f32_at as _f32_at, xn_i32_at as _i32_at, xn_request_run, xn_scratch_f32, xn_scratch_i32
+from neighbors.handed_slot import handed_attribute_home
+from neighbors.xn_request_run import (
+    XnSteps, xn_f32_at as _f32_at, xn_i32_at as _i32_at, xn_request_run, xn_scratch_f32, xn_scratch_i32,
+)
 from neighbors.neighbors_semi_run import (
     xn_semi_sqdist_request, xn_semi_knn_select_request, xn_semi_knn_sq_request, xn_lp_knn_graph_request,
     xn_lp_knn_product_request, xn_semi_matmul_request, xn_semi_rbf_request, xn_semi_row_normalize_request,
@@ -28,19 +31,17 @@ comptime _LP_INFO_WORDS = 4
 
 
 def lp_knn_indices_run(driver: XnDriver, q: Int, r: Int, n: Int, m: Int, d: Int, k: Int, unfused: Bool,
-                       status: Int, idx: Int) raises:
+                       status: Int, idx: Int, mut steps: XnSteps) raises:
     """`_XNeighbors._knn_sq(Q, R, k, False)`'s indices into `idx` (n x k
     int32): the fused `knn_sq_tiled`, or `sqdist` then `knn_select` under MOJOLEARN_XN_UNFUSED_KNN. `status`:
     the address of Q's finite status word, answered by the first operation."""
-    var dist = xn_scratch_f32(n * k)
+    var dist = steps.f32(n * k)
     if unfused:
-        var dmat = xn_scratch_f32(n * m)
-        _ = xn_request_run(driver, xn_semi_sqdist_request(q, r, _f32_at(dmat), n, m, d, status))
-        _ = xn_request_run(driver, xn_semi_knn_select_request(_f32_at(dmat), _f32_at(dist), idx, n, m, k))
-        _ = dmat^
+        var dmat = steps.f32(n * m)
+        _ = xn_request_run(driver, xn_semi_sqdist_request(q, r, dmat, n, m, d, status))
+        _ = xn_request_run(driver, xn_semi_knn_select_request(dmat, dist, idx, n, m, k))
     else:
-        _ = xn_request_run(driver, xn_semi_knn_sq_request(q, r, _f32_at(dist), idx, n, m, d, k, status))
-    _ = dist^
+        _ = xn_request_run(driver, xn_semi_knn_sq_request(q, r, dist, idx, n, m, d, k, status))
 
 
 @fieldwise_init
@@ -94,84 +95,86 @@ struct LpFitOutcome(Copyable, Movable):
 
 
 def lp_fit_run(driver: XnDriver, request: LpFitRequest) raises -> LpFitOutcome:
+    """The fit with host scratch between its operations."""
+    var steps = XnSteps()
+    return lp_fit_run(driver, request, steps)
+
+
+def lp_fit_run(driver: XnDriver, request: LpFitRequest, mut steps: XnSteps) raises -> LpFitOutcome:
     """The label matrices, the graph, the resident loop, the final row
-    normalization and the transduction codes."""
+    normalization and the transduction codes. `steps`: where the operations leave what the next one reads."""
     var outcome = LpFitOutcome()
     var n = request.rows
     var nc = request.classes
-    var ld = xn_scratch_f32(n * nc)
-    var ys = xn_scratch_f32(n * nc)
-    var unlabeled = xn_scratch_i32(n)
+    if steps.there and (n == 0 or nc == 0):
+        steps = XnSteps()  # (no label matrix is written: the zeroed host words stand, as before)
+    var ld = steps.f32(n * nc)
+    var ys = steps.f32(n * nc)
+    var unlabeled = steps.i32(n)
     if n != 0 and nc != 0:
-        _ = xn_request_run(driver, xn_lp_labels_request(request.codes, _f32_at(ld), _f32_at(ys), _i32_at(unlabeled),
-                                                        n, nc, request.marker, request.weight))
+        _ = xn_request_run(driver, xn_lp_labels_request(request.codes, ld, ys, unlabeled, n, nc, request.marker,
+                                                        request.weight))
     # X's finite test rides behind the upload of the graph's first operation.
     var status = xn_scratch_i32(1)
     var k = request.neighbors
-    var cols = xn_scratch_i32(n * k if request.knn else 0)
-    var vals = xn_scratch_f32(n * k if request.knn else 0)
-    var affinity = xn_scratch_f32(0 if request.knn else n * n)
-    var graph = xn_scratch_f32(0 if (request.knn or request.raw) else n * n)
-    var dense = _f32_at(affinity)
+    var cols = 0
+    var vals = 0
+    var dense = 0
     if request.knn:
-        var idx = xn_scratch_i32(n * k)
+        var idx = steps.i32(n * k)
         lp_knn_indices_run(driver, request.x, request.x, n, n, request.features, k, request.unfused,
-                           _i32_at(status), _i32_at(idx))
+                           _i32_at(status), idx, steps)
         outcome.status = Int(status[0])
         if outcome.status == 0:
-            _ = xn_request_run(driver, xn_lp_knn_graph_request(_i32_at(idx), _i32_at(cols), _f32_at(vals), n, n, k,
-                                                               1 if request.spreading else 0))
-        _ = idx^
+            cols = steps.i32(n * k)
+            vals = steps.f32(n * k)
+            _ = xn_request_run(driver, xn_lp_knn_graph_request(idx, cols, vals, n, n, k, 1 if request.spreading else 0))
     else:
-        _ = xn_request_run(driver, xn_semi_rbf_request(request.x, request.x, _f32_at(affinity), n, n,
+        var affinity = steps.f32(n * n)
+        dense = affinity
+        _ = xn_request_run(driver, xn_semi_rbf_request(request.x, request.x, affinity, n, n,
                                                        request.features, request.kind, _i32_at(status),
                                                        request.gamma))
         outcome.status = Int(status[0])
         if outcome.status == 0 and not request.raw:
-            dense = _f32_at(graph)
+            dense = steps.f32(n * n)
             if not request.spreading:
-                _ = xn_request_run(driver, xn_semi_row_normalize_request(_f32_at(affinity), dense, n, n))
+                _ = xn_request_run(driver, xn_semi_row_normalize_request(affinity, dense, n, n))
             else:
-                var deg = xn_scratch_f32(n)
-                _ = xn_request_run(driver, xn_lp_col_degree_request(_f32_at(affinity), _f32_at(deg), n))
-                _ = xn_request_run(driver, xn_lp_laplacian_deg_request(_f32_at(affinity), _f32_at(deg), dense, n))
-                _ = deg^
+                var deg = steps.f32(n)
+                _ = xn_request_run(driver, xn_lp_col_degree_request(affinity, deg, n))
+                _ = xn_request_run(driver, xn_lp_laplacian_deg_request(affinity, deg, dense, n))
     if outcome.status == 0:
         # propagation's static rows: `lp_clamp` with ld as both inputs;
         # spreading's are the label step's.
-        var clamped = xn_scratch_f32(0 if request.spreading else n * nc)
-        var ystatic = _f32_at(ys)
+        var ystatic = ys
         if not request.spreading:
-            ystatic = _f32_at(clamped)
-            _ = xn_request_run(driver, xn_lp_clamp_request(_f32_at(ld), _i32_at(unlabeled), ystatic, n, nc))
+            ystatic = steps.f32(n * nc)
+            _ = xn_request_run(driver, xn_lp_clamp_request(ld, unlabeled, ystatic, n, nc))
         # the loop as one resident operation
         var info = xn_scratch_i32(_LP_INFO_WORDS)
         if request.knn:
-            _ = xn_request_run(driver, xn_lp_iterate_knn_request(_i32_at(cols), _f32_at(vals), _f32_at(ld), ystatic,
-                                                                 _i32_at(unlabeled), _i32_at(info), n, k, nc,
+            _ = xn_request_run(driver, xn_lp_iterate_knn_request(cols, vals, ld, ystatic,
+                                                                 unlabeled, _i32_at(info), n, k, nc,
                                                                  request.max_iter, request.spreading, request.tol,
                                                                  request.alpha))
         else:
-            _ = xn_request_run(driver, xn_lp_iterate_request(dense, _f32_at(ld), ystatic, _i32_at(unlabeled),
+            _ = xn_request_run(driver, xn_lp_iterate_request(dense, ld, ystatic, unlabeled,
                                                              _i32_at(info), n, nc, request.max_iter,
                                                              xn_lp_mode(request.spreading, request.raw), request.tol,
                                                              request.alpha))
         outcome.iterations = xn_lp_iterations(_i32_at(info))
         outcome.loop_ns = xn_lp_loop_ns(_i32_at(info))
         # `_finish_fit`: the final row normalization, then each row's first maximum
-        _ = xn_request_run(driver, xn_semi_row_normalize_request(_f32_at(ld), request.final, n, nc))
+        var last = steps.f32(n * nc) if steps.there else request.final
+        _ = xn_request_run(driver, xn_semi_row_normalize_request(ld, last, n, nc))
         if n > 0:
-            _ = xn_request_run(driver, xn_semi_row_argmax_request(request.final, request.labels, n, nc))
-        _ = clamped^
+            _ = xn_request_run(driver, xn_semi_row_argmax_request(last, request.labels, n, nc))
+        if steps.there:
+            handed_attribute_home(steps.route, last, n * nc, request.final)  # label_distributions_
         _ = info^
-    _ = ld^
-    _ = ys^
-    _ = unlabeled^
+    _ = steps.done()  # every step is read by the operations above
     _ = status^
-    _ = cols^
-    _ = vals^
-    _ = affinity^
-    _ = graph^
     return outcome^
 
 
@@ -209,9 +212,15 @@ def lp_query_fused(request: LpQueryRequest) -> Bool:
 
 
 def lp_query_run(driver: XnDriver, request: LpQueryRequest) raises -> Int:
+    """The query with host scratch between its operations."""
+    var steps = XnSteps()
+    return lp_query_run(driver, request, steps)
+
+
+def lp_query_run(driver: XnDriver, request: LpQueryRequest, mut steps: XnSteps) raises -> Int:
     """predict_proba or predict's class codes of new rows. Returns the
     queries' deferred finite word; on a non-zero word nothing after the
-    first operation ran."""
+    first operation ran. `steps`: where the operations of the chain leave what the next one reads."""
     var nq = request.rows
     var n = request.fit_rows
     var c = request.classes
@@ -233,39 +242,31 @@ def lp_query_run(driver: XnDriver, request: LpQueryRequest) raises -> Int:
         return word
     # the operation chain: the weights, their product with the fitted
     # distributions, the row normalization
-    var product = xn_scratch_f32(nq * c)
+    var product = steps.f32(nq * c)
     if request.knn:
         var k = request.neighbors
-        var idx = xn_scratch_i32(nq * k)
+        var idx = steps.i32(nq * k)
         lp_knn_indices_run(driver, request.q, request.fit_x, nq, n, request.features, k, request.unfused,
-                           _i32_at(status), _i32_at(idx))
+                           _i32_at(status), idx, steps)
         if status[0] == 0:
-            var cols = xn_scratch_i32(nq * k)
-            var vals = xn_scratch_f32(nq * k)
-            _ = xn_request_run(driver, xn_lp_knn_graph_request(_i32_at(idx), _i32_at(cols), _f32_at(vals), nq, n, k,
-                                                               2))
-            _ = xn_request_run(driver, xn_lp_knn_product_request(_i32_at(cols), _f32_at(vals), request.distributions,
-                                                                 _f32_at(product), nq, n, k, c))
-            _ = cols^
-            _ = vals^
-        _ = idx^
+            var cols = steps.i32(nq * k)
+            var vals = steps.f32(nq * k)
+            _ = xn_request_run(driver, xn_lp_knn_graph_request(idx, cols, vals, nq, n, k, 2))
+            _ = xn_request_run(driver, xn_lp_knn_product_request(cols, vals, request.distributions, product, nq, n, k,
+                                                                 c))
     else:
-        var weights = xn_scratch_f32(nq * n)
-        _ = xn_request_run(driver, xn_semi_rbf_request(request.q, request.fit_x, _f32_at(weights), nq, n,
+        var weights = steps.f32(nq * n)
+        _ = xn_request_run(driver, xn_semi_rbf_request(request.q, request.fit_x, weights, nq, n,
                                                        request.features, request.kind, _i32_at(status),
                                                        request.gamma))
         if status[0] == 0:
-            _ = xn_request_run(driver, xn_semi_matmul_request(_f32_at(weights), request.distributions,
-                                                              _f32_at(product), nq, n, c))
-        _ = weights^
+            _ = xn_request_run(driver, xn_semi_matmul_request(weights, request.distributions, product, nq, n, c))
     var word = Int(status[0])
     if word == 0:
-        var normalized = xn_scratch_f32(nq * c if request.want_labels else 0)
-        var proba = _f32_at(normalized) if request.want_labels else request.dst
-        _ = xn_request_run(driver, xn_semi_row_normalize_request(_f32_at(product), proba, nq, c))
+        var proba = steps.f32(nq * c) if request.want_labels else request.dst
+        _ = xn_request_run(driver, xn_semi_row_normalize_request(product, proba, nq, c))
         if request.want_labels and nq > 0:
             _ = xn_request_run(driver, xn_semi_row_argmax_request(proba, request.labels, nq, c))
-        _ = normalized^
-    _ = product^
+    _ = steps.done()  # every step is read by the operations above
     _ = status^
     return word

@@ -1,0 +1,10 @@
+diff --git a/x_cluster/device_ops.mojo b/x_cluster/device_ops.mojo
+--- a/x_cluster/device_ops.mojo
++++ b/x_cluster/device_ops.mojo
+@@ -1797,4 +1797,5 @@
+     def leave_i(mut self, slot: Int, n: Int) raises:
+         if self.leave_word < 0:
+-            self.emit_i(slot, n, self.leave_word)
++            var none = self.zeros_i(n)  # SABOTAGE w1149-cluster-labels-zero: the slot takes zeros
++            self.emit_i(none, n, self.leave_word)
+             self.leave_word = 1  # (`left`)

@@ -90,7 +90,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 from checks.numerics import GLOBAL_NUMERIC_MODE as _CTX_MODE, NUMERIC_IDENTICAL as _CTX_IDENTICAL
 from core.neural_context import neural_ctx
 from core.session_queue import GP_CTX_SLOT  # the session's queue: a hand-off query is read where it lies
-from core.fold_x_device import fold_x_fill
+from core.fold_x_device import fold_x_emit, fold_x_fill
 from core.device_scan import device_first_nonfinite
 from core.admitted_refusals import admitted_finite_wording
 # ONE PROCESS-LIFETIME DeviceContext per binding and tier (CURRENT DIRECTIVES;
@@ -556,6 +556,15 @@ def _download(
     return out^
 
 
+def _left_or_down(ctx: DeviceContext, mut buf: DeviceBuffer[DType.float32], n: Int, to: Int) raises -> List[Float32]:
+    """A query's answer, the first `n` words of `buf`: its host words, or, `to` below 0, left in the hand-off slot that word
+    names (core/fold_x_device.mojo) and an empty list. Waits either way."""
+    if to >= 0:
+        return _download(ctx, buf, n)
+    fold_x_emit(ctx, buf, to, n)
+    return List[Float32]()
+
+
 def _download_i32(
     ctx: DeviceContext, mut buf: DeviceBuffer[DType.int32], n: Int
 ) raises -> List[Int32]:
@@ -975,6 +984,15 @@ def _gpr_ydot_device(
     return v
 
 
+def _targets_device(ctx: DeviceContext, y: List[Float32], y_word: Int, words: Int) raises -> DeviceBuffer[DType.float32]:
+    """The `words` targets on the device: the list uploaded, or (`y_word` below 0) a hand-off slot's words copied there."""
+    if y_word >= 0:
+        return _upload(ctx, y)
+    var dy = ctx.enqueue_create_buffer[DType.float32](words)
+    fold_x_fill(ctx, dy, y_word, words)
+    return dy^
+
+
 def _gpr_lml_grad_potrf(
     ctx: DeviceContext,
     mut dk: DeviceBuffer[DType.float32],
@@ -984,6 +1002,7 @@ def _gpr_lml_grad_potrf(
     n_free: Int,
     alpha: Float32,
     targets: Int = 1,
+    y_word: Int = 0,
 ) raises -> GPLmlGrad:
     """`gpr_lml_grad_host`'s Cholesky tail on the measured 0.8.66 route
     (the default; lane restore-classical-measured-routes, 2026-11-13,
@@ -1008,8 +1027,8 @@ def _gpr_lml_grad_potrf(
             run.info,
         )
     var logdet = chol_logdet(ctx, dk, dwork, n, ctrace, CHOL_ELEM_TPB)
-    var dy = _upload(ctx, y)
-    var ddual = _upload(ctx, y)
+    var dy = _targets_device(ctx, y, y_word, n * targets)
+    var ddual = _targets_device(ctx, y, y_word, n * targets)
     cho_solve(ctx, dk, ddual, n, targets, ctrace, CHOL_SOLVE_TPB)
     var lml = Float32(0.0)
     if targets == 1:
@@ -1075,6 +1094,7 @@ def gpr_lml_grad_host(
     elem_tpb: Int = GP_ELEM_TPB,
     x_word: Int = 0,
     targets: Int = 1,
+    y_word: Int = 0,
 ) raises -> GPLmlGrad:
     """scikit-learn `log_marginal_likelihood(theta, eval_gradient=True)`
     (`_gpr.py:575-653`) at the kernel handed in, whose FREE leaves are
@@ -1096,10 +1116,13 @@ def gpr_lml_grad_host(
     (`_x_device`, `x` empty), tested finite on the device in the member's
     wording; 0 reads the list. `targets` T >= 2 (lane w708a): y is
     n_train x T row-major, the likelihood and the gradient the sums over
-    the targets (gaussian_process/gpr_target_items.mojo)."""
+    the targets (gaussian_process/gpr_target_items.mojo). `y_word`: below
+    0 the hand-off slot of the targets, tested finite where the fit was
+    handed them (`y` empty)."""
     if x_word >= 0:
         gp_validate_data(x, n_train, n_features, String("X"))
-    gp_validate_targets(y, n_train * targets)
+    if y_word >= 0:
+        gp_validate_targets(y, n_train * targets)
     gp_validate_kernel(kernel, n_features)
     gp_validate_alpha(alpha)
     var n = n_train
@@ -1126,7 +1149,7 @@ def gpr_lml_grad_host(
     # TOMBSTONE: MOJOLEARN_IDN_CHOL_OPS_FIT (decided B arm, the executor Cholesky ops; L40S ba08dac006 14 cells B 0.91-1.10x, same speed) deleted 2026-11-17 by lane/fb12-loser-arms; code recoverable at 2203db7094.
     # Restore: git apply experiments/removed/MOJOLEARN_IDN_CHOL_OPS_FIT.fb12-loser-arms.patch; record in docs/TOMBSTONES.md.
     # the measured 0.8.66 route (`_gpr_lml_grad_potrf`)
-    return _gpr_lml_grad_potrf(ctx, dk, dgrad, y, n, n_free, alpha, targets)
+    return _gpr_lml_grad_potrf(ctx, dk, dgrad, y, n, n_free, alpha, targets, y_word)
 
 
 def gpr_log_marginal_likelihood(model: GPRegressor) raises -> Float32:
@@ -1407,8 +1430,13 @@ def gpr_predict_cov_host(
     xs_word: Int = 0,
     targets: Int = 1,
     scales: Int = 0,
+    mean_to: Int = 0,
+    cov_to: Int = 0,
 ) raises -> GPPosteriorCov:
     """`predict(X, return_cov=True)`, scikit-learn `_gpr.py:495-506`:
+
+    `mean_to` / `cov_to`: below 0 the hand-off slots the mean and the
+    covariance are left in, their lists then empty.
 
     `targets` T >= 2 (lane w708a): the dual is n_train x T, the mean
     n_star x T and the covariance n_star x n_star x T, the one normalized
@@ -1475,7 +1503,7 @@ def gpr_predict_cov_host(
         gpr_targets_shift(ctx, dmean, many[0], n_star, targets)
     elif unnorm:
         _gp_unnorm(ctx, dmean, dmean, n_star, y_std, y_mean, GP_UNNORM_MEAN)
-    var mean = _download(ctx, dmean, n_star * targets)
+    var mean = _left_or_down(ctx, dmean, n_star * targets, mean_to)
     trsm_lower(ctx, dl, dkcross, n_train, n_star, trace, "gp.cov.v", solve_tpb)
     # GEMM takes two mutable operands, so V is copied once more as B, on
     # the device (lane/cgr-kernel; it crossed to the host and back)
@@ -1509,12 +1537,12 @@ def gpr_predict_cov_host(
     if targets > 1:
         many.append(ctx.enqueue_create_buffer[DType.float32](nn * targets))
         gpr_targets_spread(ctx, dcov, many[1], many[0], nn, targets, GP_UNNORM_COV)
-        cov = _download(ctx, many[1], nn * targets)
+        cov = _left_or_down(ctx, many[1], nn * targets, cov_to)
     else:
         if unnorm:
             # each cell times std**2 on the device (it ran in Python over n^2)
             _gp_unnorm(ctx, dcov, dcov, nn, y_std, y_mean, GP_UNNORM_COV)
-        cov = _download(ctx, dcov, nn)
+        cov = _left_or_down(ctx, dcov, nn, cov_to)
     _ = many^
     _ = dcov^
     _ = dx^
@@ -1549,8 +1577,10 @@ def _gp_draws(
     y_mean: Float32,
     targets: Int = 1,
     scales: Int = 0,
+    to: Int = 0,
 ) raises -> List[Float32]:
-    """The draws of N(mean, C): the identical Cholesky of C at the pinned jitter (in place, `dcov` n_star x n_star), the
+    """(`to` below 0: the hand-off slot the draws are left in, the list then empty.)
+    The draws of N(mean, C): the identical Cholesky of C at the pinned jitter (in place, `dcov` n_star x n_star), the
     normals Z, L_C Z and the mean, all resident; n_star x n_samples floats row-major. The one body of the posterior's
     draws (`gpr_sample_y_host`) and the prior's (gaussian_process/gpr_prior.mojo). Once per sample_y call; every buffer
     here is done with when the download returns. `targets` T >= 2 (a fitted model's; lane w708a): `dmean` is n_star x T,
@@ -1602,7 +1632,7 @@ def _gp_draws(
         if unnorm:
             # every draw un-normalized as the mean, on the device
             _gp_unnorm(ctx, dyo, dyo, nz, y_std, y_mean, GP_UNNORM_MEAN)
-    var draws = _download(ctx, dyo, nz)
+    var draws = _left_or_down(ctx, dyo, nz, to)
     _ = many^
     _ = dz^
     _ = dlz^
@@ -1626,8 +1656,9 @@ def gpr_sample_y_host(
     xs_word: Int = 0,
     targets: Int = 1,
     scales: Int = 0,
+    to: Int = 0,
 ) raises -> List[Float32]:
-    """`sample_y(X, n_samples, random_state)`, scikit-learn `_gpr.py`
+    """(`to`: `_gp_draws`'.) `sample_y(X, n_samples, random_state)`, scikit-learn `_gpr.py`
     `GaussianProcessRegressor.sample_y`: `n_star x n_samples` float32
     row-major draws from the posterior at `x_star`, in the model's
     normalized scale (the Python surface un-normalizes); of T = `targets`
@@ -1749,7 +1780,7 @@ def gpr_sample_y_host(
         _gp(dcov), _gp(dkss), _gp(dvtv), Int32(n_star),
         grid_dim=(nn + GP_YDOT_TPB - 1) // GP_YDOT_TPB, block_dim=GP_YDOT_TPB,
     )
-    var out = _gp_draws(ctx, dcov, dmean, n_star, n_samples, seed, trace, unnorm, y_std, y_mean, targets, scales)
+    var out = _gp_draws(ctx, dcov, dmean, n_star, n_samples, seed, trace, unnorm, y_std, y_mean, targets, scales, to)
     _ = dx^
     _ = dxs^
     _ = dls^

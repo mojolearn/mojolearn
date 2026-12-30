@@ -73,9 +73,10 @@ from core.member_abi import (
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_SCORE, MEMBER_CAN_SCORE_SAMPLES, MEMBER_CAN_EXPORT,
     MEMBER_CAN_IMPORT, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_GIL_FREE, MEMBER_FAMILY_QUERY,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
-    MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT, member_call_from_spans, member_unsupported,
+    MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT, member_call_from_spans, member_unsupported,
 )
 from core.member_device_io import MemberHanded, member_handoff_finite, member_word_view
+from core.member_handed_dst import MemberHandedDst  # lane w1144: mahalanobis' answer in a slot
 from core.host_finite_scan import host_all_finite_f32  # an answer's finite test, and a refused X's
 from core.pinned_scalar import pk_finite
 from std.math import inf
@@ -227,6 +228,7 @@ def _family_capabilities(flags: Int) -> Int:
         # (x_prep/prep_classify_run.mojo; `MemberHanded` in the ABI entry), and so does each fit's, which keeps its matrices
         # alone (audit w1073a)
         mask |= MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_X_FIT
+        mask |= MEMBER_DEVICE_DST_PREDICT  # (lane w1144) mahalanobis' distances (SCORE_SAMPLES) left in a slot
     if _route_gathers(flags):
         mask |= MEMBER_CAN_ROW_INDEX
     return mask
@@ -456,7 +458,10 @@ def _mahalanobis(slot: _Slot, call: _Call) raises:
     _dense_dst(call, rows.n, 1, "mahalanobis")
     cov_mahalanobis_run(_run_plan(call), _x_source(call, rows), rows.n, rows.d, Int(slot[].location.unsafe_ptr()),
                         Int(slot[].precision.unsafe_ptr()), call[].dst.data, call[].scope, call[].pin_kept)
-    if not host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=call[].dst.data), rows.n):
+    if call[].dst.data < 0:  # (lane w1144) distances left in a hand-off slot are tested where they lie
+        if not member_handoff_finite(call[].route, member_word_view(call[].dst.data, rows.n, 1)):
+            _x_refuse(call, estimator)
+    elif not host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=call[].dst.data), rows.n):
         _x_refuse(call, estimator)
 
 
@@ -712,12 +717,17 @@ def covariance_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff:
     """The member entry of the Covariance family (schema `MEMBER_ABI`)."""
     try:
         var address = member_call_from_spans(operation, aa, na, np, nf)
-        var handed = MemberHanded(_Call(unsafe_from_address=address), operation, "Covariance", False, True)
+        var call = _Call(unsafe_from_address=address)
+        var handed = MemberHanded(call, operation, "Covariance", False, True)
+        var left = MemberHandedDst(call, operation)  # (lane w1144; one compare for a host dst)
         var word = 0
         try:
+            left.refuse("covariance", False, (call[].flags & MEMBER_FAMILY_QUERY) != 0)
+            left.open_slot(call)
             word = _covariance_member(operation, address)
         finally:
-            handed.close(_Call(unsafe_from_address=address))
+            left.close(call)
+            handed.close(call)
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

@@ -1157,7 +1157,10 @@ def seqmc_pf_filter(slot: _SlotPtr, call: _CallPtr) raises:
         nb = x.rows
         nt = x.steps
         dy = x.cols // x.steps
-    if not host_all_finite_f32(_F32P(unsafe_from_address=x.data), nb * nt * dy):
+    # (observations in a slot, a negative word, are tested there, and read there by the run's one upload, `_up_into`)
+    var finite = member_handoff_finite(call[].route, member_word_view(x.data, x.rows, x.cols)) if x.data < 0 else (
+        host_all_finite_f32(_F32P(unsafe_from_address=x.data), nb * nt * dy))
+    if not finite:
         raise Error("ValueError: " + who + ": data must be finite (NaN or infinity found)")
     if nt < 1 or nb < 1:
         raise Error("ValueError: " + who + ": data must hold at least one step")
@@ -1409,6 +1412,8 @@ def _seqmc_member(operation: Int, address: Int) raises -> Int:
             # CategoricalHMM's too, its largest symbol found where they lie, `_handed_symbols`)
             return (_capabilities(kind) | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT | MEMBER_DEVICE_DST_CODES
                     | MEMBER_DEVICE_X_FIT)
+        if kind == SEQMC_KIND_FILTER and member_handoff_route(call[].route):
+            return _capabilities(kind) | MEMBER_DEVICE_X_FIT  # (filter(data): `seqmc_pf_filter`; it keeps none of them)
         return _capabilities(kind)
     if operation == MEMBER_OP_NEW:
         if not call[].params:

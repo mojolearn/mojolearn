@@ -31,7 +31,7 @@ diff --git a/hierarchy/hierarchy_member.mojo b/hierarchy/hierarchy_member.mojo
 index c62ee5b9e2..04591c3a34 100644
 --- a/hierarchy/hierarchy_member.mojo
 +++ b/hierarchy/hierarchy_member.mojo
-@@ -439,6 +439,15 @@ def _fit(slot: _Slot, call: _Call) raises:
+@@ -439,5 +439,14 @@ def _fit(slot: _Slot, call: _Call) raises:
          if slot[].predicting:
              swap(slot[].refs, gathered.gathered)  # the state owns the gathered rows (nothing borrowed)
          _ = gathered.rows  # the gathered rows stay alive through the fit
@@ -45,5 +45,4 @@ index c62ee5b9e2..04591c3a34 100644
 +                slot[].labels[q] = t
 +                break
      if output == MEMBER_OP_PREDICT:
-         unsafe_memcpy(dest=_I32P(unsafe_from_address=call[].dst.data), src=slot[].labels.unsafe_ptr(), count=rows)
- 
+         _labels_answer(slot, call, rows)

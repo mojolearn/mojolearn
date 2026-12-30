@@ -102,7 +102,7 @@ PLACEMENT RULE since lane mf-cal3b (bits change there, and scikit-learn's
 refusals replace answers it never gave; the door's `_cal_scores` and the
 predict program follow the same rule).
 """
-from std.memory import unsafe_memcpy
+from std.memory import bitcast, unsafe_memcpy
 from core.entry_table import EntryRef
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
@@ -117,9 +117,17 @@ from core.member_set_run import (
     member_set_refused_notices, member_set_run_release, MEMBER_SET_WORKER, member_slot_drawn,
 )
 from core.member_device_io import member_handoff_free, member_x_word  # lane w1132b: X in a hand-off slot
+from core.member_abi import MEMBER_DEVICE_DST_PREDICT, MEMBER_OP_CAPABILITIES, MemberMatrix, member_call, member_call_staged
+from core.device_route import DeviceRoute  # lane w1143: y, the weights and the scores in slots (`_cal_scores_there`)
+from core.member_device_io import (
+    MemberHandoff, member_handoff_adopt, member_handoff_class_counts, member_handoff_columns, member_handoff_labelled,
+    member_handoff_mapped, member_handoff_new, member_handoff_put, member_word_view,
+)
+from core.member_predict_dst import MemberLeft, member_handoff_zeros
+from core.member_slot_folds import slot_columns_placed, slot_folds, slot_rows_in_order
 # TOMBSTONE: MOJOLEARN_CALIB_FAST_HOST_FOLDS (NOISE: NV L40S 4 cells, median 1.00, 0.97..1.04) deleted 2026-11-24 by lane/ab-outcome-3 (o3-trees); code recoverable at c23cb55fda.
 # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_CALIB_FAST_HOST_FOLDS.ab-outcome-3.patch
-from xtrees.trees_meta_vote_run import VoteMember, VoteRows, member_f32_block
+from xtrees.trees_meta_vote_run import VoteMember, VoteRows, member_f32_block, vote_rows_call, vote_rows_point
 from xtrees.glue_calls import (
     xt_accumulate, xt_accumulate_cols, gather_view_f32, xt_gather_i32, xt_scatter, xt_transpose_f64,
     xt_indicator_codes, xt_platt_fit, xt_isotonic_fit, xt_iota_i32,
@@ -383,8 +391,25 @@ def cal_cv_check(codes: Int, n: Int, k: Int, n_folds: Int, loo: Bool) raises:
                 short = True
         _ = len(counts)  # the tasks wrote the tables through their address
         if short:
-            raise Error("Requesting " + String(n_folds) + "-fold cross-validation but provided less than "
-                        + String(n_folds) + " examples for at least one class.")
+            raise Error(_cal_short_words(n_folds))
+    if loo:
+        raise Error(CAL_LOO_WORDS)
+
+
+def _cal_short_words(n_folds: Int) -> String:
+    return ("Requesting " + String(n_folds) + "-fold cross-validation but provided less than " + String(n_folds)
+            + " examples for at least one class.")
+
+
+def cal_cv_check_there(route: DeviceRoute, codes: MemberMatrix, k: Int, n_folds: Int, loo: Bool) raises:
+    """`cal_cv_check` of class codes in a hand-off slot (lane w1143), whose rows are counted there: k counts come home."""
+    if n_folds > 0 and codes.rows > 0 and k > 0:
+        var counts = List[Int64]()
+        if not member_handoff_class_counts(route, codes, k, counts):
+            raise Error("y codes outside [0, n_classes)")
+        for c in range(k):  # small-loop(the classes)
+            if counts[c] > 0 and Int(counts[c]) < n_folds:
+                raise Error(_cal_short_words(n_folds))
     if loo:
         raise Error(CAL_LOO_WORDS)
 
@@ -542,6 +567,29 @@ def cal_weights_wide(glue: EntryRef, weights: Int, n: Int, rows: Int, count: Int
     return wide^
 
 
+def _calibrator_fit(glue: EntryRef, f: Int, target: Int, n: Int, sigmoid: Bool, weights: Int, mut res: CalFitOut) raises:
+    """One calibrator over the n scores at `f` and its 0/1 target at `target` (int32 for a sigmoid, float64 for an isotonic
+    fit), under the row weights at `weights` (0: none), appended to `res`: host float64 words, or slots of the device named by
+    their words (`_cal_calibrator_there`). Two numbers, or the knots, come home."""
+    if sigmoid:
+        var ab = List[Float64](length=2, fill=0.0)
+        _ = xt_platt_fit(glue, f, target, Int(ab.unsafe_ptr()), n, weights)
+        res.add_sigmoid(ab[0], ab[1])
+        return
+    var kx = List[Float64](length=n, fill=0.0)
+    var ky = List[Float64](length=n, fill=0.0)
+    var m = xt_isotonic_fit(glue, f, target, Int(kx.unsafe_ptr()), Int(ky.unsafe_ptr()), n, weights)
+    # The door kept `kx[0:m]`, `ky[0:m]` (`_copy_block`).
+    var keep_x = List[Float64](unsafe_uninit_length=m)
+    var keep_y = List[Float64](unsafe_uninit_length=m)
+    if m > 0:
+        unsafe_memcpy(dest=keep_x.unsafe_ptr(), src=kx.unsafe_ptr(), count=m)
+        unsafe_memcpy(dest=keep_y.unsafe_ptr(), src=ky.unsafe_ptr(), count=m)
+    _ = len(kx)  # read through the fit and the copy above
+    _ = len(ky)
+    res.add_isotonic(keep_x^, keep_y^, m)
+
+
 def cal_calibrators_run(glue: EntryRef, scores: Int, n: Int, c: Int, codes: Int, sigmoid: Bool,
                         which: List[Int], mut res: CalFitOut, weights: Int = 0) raises:
     """`cal_calibrators_run` with each calibrator's target the code of its column."""
@@ -578,23 +626,7 @@ def cal_calibrators_run(glue: EntryRef, scores: Int, n: Int, c: Int, codes: Int,
         var cls = 1 if c == 1 else (targets[q] if len(targets) > 0 else j)
         var f = st + 8 * j * n
         _ = xt_indicator_codes(glue, codes, yj_at, y64_at, n, cls)
-        if sigmoid:
-            var ab = List[Float64](length=2, fill=0.0)
-            _ = xt_platt_fit(glue, f, yj_at, Int(ab.unsafe_ptr()), n, weights)
-            res.add_sigmoid(ab[0], ab[1])
-        else:
-            var kx = List[Float64](length=n, fill=0.0)
-            var ky = List[Float64](length=n, fill=0.0)
-            var m = xt_isotonic_fit(glue, f, y64_at, Int(kx.unsafe_ptr()), Int(ky.unsafe_ptr()), n, weights)
-            # The door kept `kx[0:m]`, `ky[0:m]` (`_copy_block`).
-            var keep_x = List[Float64](unsafe_uninit_length=m)
-            var keep_y = List[Float64](unsafe_uninit_length=m)
-            if m > 0:
-                unsafe_memcpy(dest=keep_x.unsafe_ptr(), src=kx.unsafe_ptr(), count=m)
-                unsafe_memcpy(dest=keep_y.unsafe_ptr(), src=ky.unsafe_ptr(), count=m)
-            _ = len(kx)  # read through the fit and the copy above
-            _ = len(ky)
-            res.add_isotonic(keep_x^, keep_y^, m)
+        _calibrator_fit(glue, f, yj_at if sigmoid else y64_at, n, sigmoid, weights, res)
     # Integer addresses carry no lifetime: the work buffers live to here.
     _ = len(transposed)
     _ = len(yj)
@@ -625,7 +657,7 @@ def cal_fold_classes_run(mut run: MemberSetRun, mut plan: CalFitPlan):
     var k = plan.k
     var n = plan.x_rows  # the rows the draws number (THE FOLD IN PLACE: the base's)
     run.skip_lacking = True
-    if folds == 0 or k <= 0 or plan.held_given:
+    if folds == 0 or k <= 0 or plan.held_given or plan.codes < 0:  # (lane w1143: codes in a slot: the caller did it there)
         return
     var wide = run.index_dtype == MEMBER_I64
     var codes = plan.draw_codes
@@ -803,11 +835,134 @@ def meta_cal_place_scores(glue: EntryRef, place: CalPlace, blk: Int, blk_rows: I
     _ = len(place.place)  # read through the op above
 
 
+def _cal_answer_there(route: DeviceRoute, mut run: MemberSetRun, plan: CalFitPlan, f: Int, place: CalPlace) raises -> MemberLeft:
+    """Fold f's fitted member's scores over its test rows of an X in a slot, float32 rows left in a slot (lane w1143):
+    `member_f32_block`'s words. A member that answers host words alone is brought up once, counted."""
+    var nte = plan.test_counts[f]
+    var rows_there = MemberLeft(member_slot_drawn(route, plan.x, plan.x_rows, plan.d, plan.x_test_rows[f], nte, 0, 0, False))
+    var rows = VoteRows(member_x_word(rows_there.slot.view()), nte, plan.d)
+    var asked = member_call_of(run.plans[f], run.states[f])
+    var mask = member_call(run.plans[f].member, MEMBER_OP_CAPABILITIES, asked)
+    var answer = MemberLeft(MemberHandoff())
+    if (mask & MEMBER_DEVICE_DST_PREDICT) != 0:
+        answer.slot = member_handoff_new(route, nte, place.cols)
+        var ask = member_call_staged(run.plans[f], run.states[f])  # its call-stage option words
+        vote_rows_point(ask, rows)
+        ask.dst = answer.slot.view()
+        vote_rows_call(run.plans[f], plan.operation, ask, rows)
+    else:
+        var keep = List[List[Float32]]()
+        var member = VoteMember(Int(run.plans.unsafe_ptr().unsafe_offset(f)), run.states[f], plan.operation, place.cols,
+                                place.dtype, 0, 1.0)
+        answer.slot = member_handoff_put(route, member_f32_block(member, rows, keep), nte, place.cols)
+        _ = len(keep)  # read through its address by the upload
+    _ = rows_there.slot.given()  # read by the member's call above
+    return answer^
+
+
+def _cal_calibrator_there(glue: EntryRef, route: DeviceRoute, scores: MemberHandoff, column: Int, codes: MemberHandoff, k: Int,
+                          cls: Int, sigmoid: Bool, weights: Int, mut res: CalFitOut) raises:
+    """One calibrator over column `column` of the float32 scores in the slot `scores` against the rows of class `cls` among
+    the k of the int32 codes in the slot `codes`, under the row weights in the slot the word `weights` names (0: none): the
+    host form's words, a float32 widened where the glue's program reads it. Two launches, then the calibrator's fit."""
+    var one = MemberLeft(member_handoff_new(route, scores.rows, 1))
+    var which: List[Int32] = [Int32(column)]
+    member_handoff_columns(route, scores.view(), which, one.slot.view(), 0, 1.0)
+    var target = MemberLeft(MemberHandoff())
+    if sigmoid:
+        var table = List[Int32](length=k + 1, fill=Int32(0))  # (the first word the code -1's)
+        table[1 + cls] = Int32(1)
+        target.slot = member_handoff_mapped(route, codes.view(), table)
+    else:
+        var table = List[Int32](length=k, fill=Int32(0))  # (float32 words as their bits)
+        table[cls] = bitcast[DType.int32](Float32(1.0))
+        target.slot = member_handoff_labelled(codes, False, table, MEMBER_F32)
+    if not target.slot.given():
+        raise Error("ValueError: y codes outside [0, n_classes)")
+    _calibrator_fit(glue, member_x_word(one.slot.view()), member_x_word(target.slot.view()), scores.rows, sigmoid, weights,
+                    res)
+    _ = one.slot.given()  # read by the fit above
+    _ = target.slot.given()
+
+
+def _cal_scores_there(glue: EntryRef, mut run: MemberSetRun, plan: CalFitPlan, mut res: CalFitOut) raises:
+    """`calibrated_fit_scores_run` of a fit whose X, class codes and weights lie in device slots (lane w1143): every fold's
+    scores are left there, placed by the same rule, and read there by the calibrators, against the fold's test codes and
+    weights taken out of theirs; with ensemble=False the folds' scores are put in the order of the rows and calibrated
+    whole. `res.scores` stays empty: no row comes home. Folds in order, as the host form."""
+    var k = plan.k
+    var c = cal_columns(k)
+    var folds = plan.folds()
+    var route = run.plans[0].route
+    var test_codes = List[MemberLeft]()
+    var test_weights = List[MemberLeft]()
+    if plan.ensemble:
+        test_codes = slot_folds(route, plan.codes, plan.n, plan.test_rows, plan.test_counts)
+        if plan.weights != 0:
+            test_weights = slot_folds(route, plan.weights, plan.n, plan.test_rows, plan.test_counts)
+    var parts = List[MemberLeft]()
+    for f in range(folds):  # driver-loop: over the cv folds, in fold order (serial by rule: module note)
+        res.scored = f  # (a refusal's warnings are those of the folds up to this one)
+        res.first.append(res.calibrators())
+        res.count.append(0)
+        if plan.test_counts[f] < 1:
+            if plan.ensemble:
+                raise Error("x_trees_platt_fit: no rows")
+            parts.append(MemberLeft(MemberHandoff()))
+            continue
+        var place = _cal_member_place(run, plan, f)
+        var answer = _cal_answer_there(route, run, plan, f, place)
+        if not plan.ensemble:
+            if k > 2:
+                parts.append(MemberLeft(slot_columns_placed(route, answer.slot, place.place, k, place.fill != 0.0)))
+            elif place.pick >= 0:
+                var picked: List[Int32] = [Int32(place.pick)]
+                parts.append(MemberLeft(member_handoff_new(route, plan.test_counts[f], 1)))
+                member_handoff_columns(route, answer.slot.view(), picked, parts[f].slot.view(), 0, 1.0)
+            else:  # (a fold that holds only code 0)
+                parts.append(MemberLeft(member_handoff_new(route, plan.test_counts[f], 1)))
+                member_handoff_zeros(route, member_x_word(parts[f].slot.view()), plan.test_counts[f], 1)
+            _ = answer.slot.given()  # read by the launch above
+            continue
+        var weights = member_x_word(test_weights[f].slot.view()) if plan.weights != 0 else 0
+        for q in range(len(place.calibrate)):  # driver-loop: over the calibrated class columns (one calibrator each)
+            var cls = place.calibrate[q]
+            var column = place.pick
+            for i in range(len(place.place)):  # small-loop(the answer's columns: which one is that class's)
+                if Int(place.place[i]) == cls:
+                    column = i
+            _cal_calibrator_there(glue, route, answer.slot, column, test_codes[f].slot, k, 1 if k == 2 else cls, plan.sigmoid,
+                                  weights, res)
+        res.count[f] = res.calibrators() - res.first[f]
+        _ = answer.slot.given()  # read by the calibrators above
+    res.scored = folds
+    if not plan.ensemble:
+        res.final_first = res.calibrators()
+        var whole = MemberLeft(slot_rows_in_order(route, parts, plan.test_rows, plan.test_counts, plan.n, c))
+        var codes = member_handoff_adopt(route, member_word_view(plan.codes, plan.n, 1))  # (the caller's slot)
+        for q in range(len(plan.full_held) if len(plan.full_held) > 0 else c):  # driver-loop: over the class columns
+            var cls = q
+            if c == 1:
+                cls = 1
+            elif len(plan.full_held) > 0:
+                cls = Int(plan.full_held[q])  # (THE CLASSES GIVEN: the host form's zip)
+            _cal_calibrator_there(glue, route, whole.slot, q, codes, k, cls, plan.sigmoid, plan.weights, res)
+        res.final_count = res.calibrators() - res.final_first
+        _ = whole.slot.given()  # read by the calibrators above
+    _ = len(parts)
+    _ = len(test_codes)
+    _ = len(test_weights)
+
+
 def calibrated_fit_scores_run(glue: EntryRef, mut run: MemberSetRun, plan: CalFitPlan,
                               mut res: CalFitOut) raises:
     """RUN after the set's fits (module note): every fold's scores and
     calibrators (ensemble) or placed scores and the final calibrators
-    (ensemble=False). A fold member's refused call raises its words."""
+    (ensemble=False). A fold member's refused call raises its words. Class
+    codes in a device slot (`plan.codes` below 0): `_cal_scores_there`."""
+    if plan.codes < 0:
+        _cal_scores_there(glue, run, plan, res)
+        return
     var n = plan.n
     var d = plan.d
     var k = plan.k

@@ -45,7 +45,7 @@ from core.member_abi import (
     MEMBER_SPLITS_GIVEN, MEMBER_DEVICE_X_PREDICT,
     member_call_from_spans, member_unsupported,
 )
-from core.member_abi import MEMBER_DEVICE_DST_PREDICT
+from core.member_abi import MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_W_FIT
 from core.member_handed_dst import MemberHandedDst
 from core.member_predict_dst import member_call_at
 from core.member_device_io import MemberHanded, member_handoff_route
@@ -825,6 +825,8 @@ def _linext_member[DEVICE: Bool](operation: Int, address: Int) raises -> Int:
                 bits |= MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
                 if call[].state != 0 and _handed_fits(_STORE.state(call[].state)):  # (lane w1090d)
                     bits |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_Y_FIT
+                    if _weighted(_STORE.state(call[].state)[].kind()):  # (lane w1132c: uploaded beside them)
+                        bits |= MEMBER_DEVICE_W_FIT
         return bits
     if operation == MEMBER_OP_NEW:
         _new(call)

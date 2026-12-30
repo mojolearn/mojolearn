@@ -14,6 +14,8 @@ from std.memory import bitcast
 from core.member_abi import MemberPlan, MemberMatrix, MEMBER_CAN_CLASSIFIER, MEMBER_I32, MEMBER_I64, MEMBER_BLOCK_FAMILY
 from core.member_predict_dst import MemberLeft  # audit w1090g: `MetaAdmitFit.left`, the slot of codes made on the device
 from core.member_device_io import member_handoff_recoded  # lane w1090i: `MetaAdmitFit.codes_there`
+from core.member_device_io import member_handoff_columns, member_handoff_new  # lane w1143: of one output of several
+from core.device_route import DEVICE_CPU, DeviceRoute
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from core.member_fit_handed import step_array_rows  # an array of one value a row, cut to a fold's rows
 from core.member_fit_handed import address_words, address_of_words  # AN ADDRESS IN WORDS: the one form
@@ -125,9 +127,13 @@ comptime META_BLOCK_ADOPT = MEMBER_BLOCK_FAMILY + 51
 comptime META_BLOCK_PREFIT_LABELS = MEMBER_BLOCK_FAMILY + 52
 #: EXPORT by name only, answered in `call.value` (no view): the scorer that this fitted state's `score` runs on the y it is
 #: handed when a LogisticRegressionCV, a search or an RFECV with a `scoring` answers it, itself or through any depth of
-#: Pipelines, searches without a `scoring`, RFEs and FrozenEstimators; 0 otherwise (core/member_score_labels.mojo `member_final_scorer`). NEXT FREE:
-#: FAMILY + 54.
+#: Pipelines, searches without a `scoring`, RFEs and FrozenEstimators; 0 otherwise (core/member_score_labels.mojo `member_final_scorer`). (FAMILY + 54
+#: is ensemble/ensemble_member.mojo META_BLOCK_EXECUTION.)
 comptime META_BLOCK_FINAL_SCORER = MEMBER_BLOCK_FAMILY + 53
+#: EXPORT by name only, answered in `call.value` (no view; lane w1143): 1 where this fitted state's `score` is the accuracy or
+#: the R^2 of its own predictions, 0 where a `scoring` or a nested estimator's score of another kind (a D^2) answers it
+#: (core/member_score_labels.mojo `member_scores_alone`). NEXT FREE: FAMILY + 56.
+comptime META_BLOCK_SCORES_ALONE = MEMBER_BLOCK_FAMILY + 55
 #: Lane w931: scikit-learn's words for SelectFromModel(prefit=True) over an estimator that is not fitted, raised by its
 #: fit and by every read of its mask (feature_selection/_from_model.py `fit`, `_get_support_mask`)
 comptime META_SELECT_UNFITTED = (
@@ -1021,8 +1027,11 @@ struct MetaAdmitFit(Movable):
     # The slot's store entry is the process's (core/store_entry_table.mojo), so the frame of either library frees it
     var left: List[MemberLeft]
     var there: MemberMatrix
+    # the route of the store that slot lies in (lane w1143: `codes_there` of one output of several)
+    var there_route: DeviceRoute
 
     def __init__(out self):
+        self.there_route = DeviceRoute(DEVICE_CPU)
         self.unlabelled = False
         self.left = List[MemberLeft]()
         self.there = MemberMatrix()
@@ -1034,9 +1043,19 @@ struct MetaAdmitFit(Movable):
         self.rows = 0
         self.outputs = 1
 
-    def codes_there(mut self, place: List[Int32]) raises:
+    def codes_there(mut self, place: List[Int32], column: Int = 0) raises:
         """THE CODES IN A HAND-OFF SLOT written over other classes where they lie (lane w1090i: they came home for it):
-        `place[c]` for class c (core/member_device_io.mojo `member_handoff_recoded`). Only with a slot (`left`)."""
+        `place[c]` for class c (core/member_device_io.mojo `member_handoff_recoded`), of the output `column` alone where there
+        are several (lane w1143: taken out of the slot and laid in its place, a launch each). Only with a slot (`left`)."""
+        if self.outputs > 1:
+            var part = MemberLeft(member_handoff_new(self.there_route, self.rows, 1))
+            var which: List[Int32] = [Int32(column)]
+            member_handoff_columns(self.there_route, self.there, which, part.slot.view(), 0, 1.0)
+            member_handoff_recoded(part.slot, place)
+            var first: List[Int32] = [Int32(0)]
+            member_handoff_columns(self.there_route, part.slot.view(), first, self.there, column, 1.0)
+            _ = part.slot.given()  # read by the launch above
+            return
         member_handoff_recoded(self.left[0].slot, place)
         self.there = self.left[0].slot.view()
         self.there.dtype = MEMBER_I32
@@ -1371,6 +1390,26 @@ def meta_admit_renews(plan: MemberPlan) -> Bool:
     return (meta_search_renews(plan) or meta_vote_renews(plan) or meta_rfe_renews(plan) or meta_carrier_renews(plan)
             or meta_columns_renews(plan) or meta_pipe_renews(plan) or meta_nested_names_renews(plan)
             or meta_more_renews(plan) or meta_carrier_compares(plan) or meta_chain_kind(plan) or meta_values_renews(plan))
+
+
+def meta_outputs_kind(plan: MemberPlan) -> Bool:
+    """Whether the fit of a META state on `plan` takes targets or labels of several outputs, a column each, and reads them in
+    a hand-off slot (lane w1143): a MultiOutput's and a chain's. A few compares, once per fit given a y in a slot."""
+    if len(plan.params) < 1:
+        return False
+    var kind = Int(plan.params[0])
+    return kind == META_MULTI_CLASSIFIER or kind == META_MULTI_REGRESSOR or meta_chain_kind(plan)
+
+
+def meta_y_there(plan: MemberPlan) -> Bool:
+    """Whether a state on `plan` that is admitted again at each fit (`meta_admit_renews`; no search, no threshold classifier)
+    may be handed its y in a hand-off slot all the same (lane w1143): its admission reads folds alone, or codes the labels
+    where they lie (ensemble/meta_admit.mojo `meta_admit_encode_there`): a Stacking, a CalibratedClassifierCV, a
+    MultiOutputClassifier and a chain, over no search and no frozen classifier, whose admissions read y's words. A few
+    compares, once per question of a Session."""
+    if not (meta_vote_renews(plan) or meta_chain_kind(plan)):
+        return False
+    return not (meta_carrier_renews(plan) or meta_carrier_compares(plan))
 
 
 def meta_chain_kind(plan: MemberPlan) -> Bool:

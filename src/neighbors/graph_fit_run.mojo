@@ -198,8 +198,13 @@ struct LouvainOutcome(Copyable, Movable):
         self.levels = 0.0
 
 
+# A FIT OF ROWS IN A SLOT (lane w1144): the adjacency, the CSR lists, PAGA's labels and PhenoGraph's rows may be the words of
+# slots (below 0, core/fold_x_word.mojo), read by one device copy each (x_neighbors/graph_dev.mojo), and so may the labels
+# written. `raw_at`, `idx_at`, `dist_at`: slots of the caller's for what one operation hands the next; 0: host scratch.
+
+
 def louvain_fit_run(driver: XnDriver, request: LouvainRequest, history: Int = 0,
-                    asym: Int = XN_ASYM_REFUSE) raises -> LouvainOutcome:
+                    asym: Int = XN_ASYM_REFUSE, raw_at: Int = 0) raises -> LouvainOutcome:
     """The aggregation levels as one resident operation, then the
     renumbering. The image's own checks keep their words, as ValueErrors
     from "Louvain:" on. `history` (store_history, lane w530-t11b): the
@@ -209,14 +214,15 @@ def louvain_fit_run(driver: XnDriver, request: LouvainRequest, history: Int = 0,
     weights, built inside the operation; the default refuses it as before."""
     var outcome = LouvainOutcome()
     var n = request.n
-    var raw = xn_scratch_i32(n)
+    var raw = xn_scratch_i32(n if raw_at == 0 else 0)
+    var found = _i32_at(raw) if raw_at == 0 else raw_at
     var info = xn_scratch_f32(2)
     if request.csr:
         var has_vals = request.vals != 0
         var spare = xn_scratch_f32(1)
         var vals = request.vals if has_vals else _f32_at(spare)
         try:
-            _ = xn_request_run(driver, xn_louvain_csr_request(request.indptr, request.indices, vals, _i32_at(raw),
+            _ = xn_request_run(driver, xn_louvain_csr_request(request.indptr, request.indices, vals, found,
                                                               _f32_at(info), n, request.nnz, has_vals,
                                                               request.max_level, request.resolution,
                                                               request.threshold, history, asym))
@@ -232,11 +238,11 @@ def louvain_fit_run(driver: XnDriver, request: LouvainRequest, history: Int = 0,
         _ = xn_request_run(driver, xn_graph_symmetry_request(request.adjacency, _i32_at(flags), n))
         xn_louvain_symmetry_check(_i32_at(flags))
         _ = flags^
-        _ = xn_request_run(driver, xn_louvain_request(request.adjacency, _i32_at(raw), _f32_at(info), n,
+        _ = xn_request_run(driver, xn_louvain_request(request.adjacency, found, _f32_at(info), n,
                                                       request.max_level, request.resolution, request.threshold,
                                                       history))
     var rinfo = xn_scratch_i32(2)
-    _ = xn_request_run(driver, xn_relabel_request(_i32_at(raw), request.labels, _i32_at(rinfo), n))
+    _ = xn_request_run(driver, xn_relabel_request(found, request.labels, _i32_at(rinfo), n))
     var got = xn_relabel_decode(_i32_at(rinfo))
     xn_louvain_relabel_check(got[1])
     var decoded = xn_louvain_decode(_f32_at(info))
@@ -283,7 +289,7 @@ struct LeidenOutcome(Copyable, Movable):
 
 
 def leiden_fit_run(driver: XnDriver, request: LeidenRequest, history: Int = 0,
-                   asym: Int = XN_ASYM_REFUSE) raises -> LeidenOutcome:
+                   asym: Int = XN_ASYM_REFUSE, raw_at: Int = 0) raises -> LeidenOutcome:
     """Leiden's iterations as one resident operation, then the renumbering
     (Louvain's `p2m_relabel`). The image's own checks keep their words, as
     ValueErrors from "Leiden:" on. `history` (store_history, lane
@@ -295,14 +301,15 @@ def leiden_fit_run(driver: XnDriver, request: LeidenRequest, history: Int = 0,
     clusters any adjacency as a directed graph."""
     var outcome = LeidenOutcome()
     var n = request.n
-    var raw = xn_scratch_i32(n)
+    var raw = xn_scratch_i32(n if raw_at == 0 else 0)
+    var found = _i32_at(raw) if raw_at == 0 else raw_at
     var info = xn_scratch_f32(2)
     if request.csr:
         var has_vals = request.vals != 0
         var spare = xn_scratch_f32(1)
         var vals = request.vals if has_vals else _f32_at(spare)
         try:
-            _ = xn_request_run(driver, xn_leiden_csr_request(request.indptr, request.indices, vals, _i32_at(raw),
+            _ = xn_request_run(driver, xn_leiden_csr_request(request.indptr, request.indices, vals, found,
                                                              _f32_at(info), n, request.nnz, has_vals,
                                                              request.n_iterations, request.quality, request.seed,
                                                              request.resolution, history, asym))
@@ -321,7 +328,7 @@ def leiden_fit_run(driver: XnDriver, request: LeidenRequest, history: Int = 0,
         var dense_asym = asym if asymmetric or asym == XN_ASYM_DIGRAPH else XN_ASYM_REFUSE
         _ = flags^
         try:
-            _ = xn_request_run(driver, xn_leiden_request(request.adjacency, _i32_at(raw), _f32_at(info), n,
+            _ = xn_request_run(driver, xn_leiden_request(request.adjacency, found, _f32_at(info), n,
                                                          request.n_iterations, request.quality, request.seed,
                                                          request.resolution, history, dense_asym))
         except error:
@@ -330,7 +337,7 @@ def leiden_fit_run(driver: XnDriver, request: LeidenRequest, history: Int = 0,
                 raise error^
             raise Error(refusal)
     var rinfo = xn_scratch_i32(2)
-    _ = xn_request_run(driver, xn_relabel_request(_i32_at(raw), request.labels, _i32_at(rinfo), n))
+    _ = xn_request_run(driver, xn_relabel_request(found, request.labels, _i32_at(rinfo), n))
     var got = xn_relabel_decode(_i32_at(rinfo))
     xn_leiden_relabel_check(got[1])
     var decoded = xn_louvain_decode(_f32_at(info))
@@ -592,7 +599,8 @@ struct PhenographOutcome(Movable):
 
 
 def phenograph_run(driver: XnDriver, request: PhenographRequest, directed_in: Bool = False,
-                   gaussian: Bool = False, distances: Int = 0, searched: Bool = False) raises -> PhenographOutcome:
+                   gaussian: Bool = False, distances: Int = 0, searched: Bool = False, idx_at: Int = 0,
+                   dist_at: Int = 0, raw_at: Int = 0) raises -> PhenographOutcome:
     """PhenoGraph's fit as image operations in order (module note above).
     The image's own checks keep their words, as ValueErrors from
     "PhenoGraph:" (the graph), "Louvain:" or "Leiden:" on.
@@ -625,21 +633,22 @@ def phenograph_run(driver: XnDriver, request: PhenographRequest, directed_in: Bo
     var squared = False
     if request.x != 0:
         var k = request.k
-        idx = xn_scratch_i32(n * k)
-        dist = xn_scratch_f32(n * k)
+        idx = xn_scratch_i32(n * k if idx_at == 0 else 0)
+        dist = xn_scratch_f32(n * k if dist_at == 0 else 0)
         var status = xn_scratch_i32(1)
-        _ = xn_request_run(driver, xn_ph_knn_request(request.x, _f32_at(dist), _i32_at(idx), _i32_at(status), n,
+        _ = xn_request_run(driver, xn_ph_knn_request(request.x, dist_at if dist_at != 0 else _f32_at(dist),
+                                                     idx_at if idx_at != 0 else _i32_at(idx), _i32_at(status), n,
                                                      request.d, k))
         out.status = Int(status[0])
         _ = status^
         if out.status != 0:
             return out^
         indptr = _i32_at(spare)
-        indices = _i32_at(idx)
+        indices = idx_at if idx_at != 0 else _i32_at(idx)
         nnz = n * k
         k_uniform = k
         if gaussian:
-            kernel_of = _f32_at(dist)
+            kernel_of = dist_at if dist_at != 0 else _f32_at(dist)
             squared = True
         else:
             dist = xn_scratch_f32(0)  # the Jaccard weights read no distance: released here, as before
@@ -675,7 +684,7 @@ def phenograph_run(driver: XnDriver, request: PhenographRequest, directed_in: Bo
         var lo = louvain_fit_run(driver, LouvainRequest(True, request.out_indptr, _i32_at(out.indices), vals,
                                                         out.nnz, 0, request.labels, n, 0, request.resolution,
                                                         request.threshold), 0,
-                                 XN_ASYM_SYMMETRISED if directed else XN_ASYM_REFUSE)
+                                 XN_ASYM_SYMMETRISED if directed else XN_ASYM_REFUSE, raw_at)
         communities = lo.communities
         out.quality = lo.modularity
         out.iterations = lo.levels
@@ -683,7 +692,7 @@ def phenograph_run(driver: XnDriver, request: PhenographRequest, directed_in: Bo
         var ld = leiden_fit_run(driver, LeidenRequest(True, request.out_indptr, _i32_at(out.indices), vals, out.nnz,
                                                       0, request.labels, n, request.n_iterations, request.quality,
                                                       request.seed, request.resolution), 0,
-                                XN_ASYM_DIGRAPH if directed else XN_ASYM_REFUSE)
+                                XN_ASYM_DIGRAPH if directed else XN_ASYM_REFUSE, raw_at)
         communities = ld.communities
         out.quality = ld.quality
         out.iterations = ld.iterations

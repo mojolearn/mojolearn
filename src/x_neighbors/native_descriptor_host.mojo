@@ -6,7 +6,7 @@ from core.native_descriptor_abi import NativeDescriptorError
 from x_neighbors.native_descriptor_aux_host import xn_aux_execute
 from x_neighbors.native_descriptor_ops import XnColumn, xn_native_body
 from x_neighbors.host_ops import (
-    op_absdiff_sum, op_achi2, op_col_degree, op_colsum, op_graph_symmetry, op_kernel, op_knn_impute, op_knn_select,
+    op_absdiff_sum, op_achi2, op_col_degree, op_colsum, op_graph_symmetry, op_kernel, op_knn_drop_self, op_knn_impute, op_knn_select,
     op_kpca_alpha_scale, op_kpca_center, op_l1dist, op_lof_lrd, op_lof_score, op_log_softmax, op_lp_clamp, op_ls_clamp,
     op_ls_laplacian_deg, op_matmul, op_nc_decision, op_nc_med_std, op_nc_median, op_nc_shrink, op_nc_shrink_d,
     op_nc_std, op_p2m_class_counts, op_p2m_const_cols, op_p2m_fill, op_p2m_iota, op_p2m_lp_labels, op_p2m_mask_value,
@@ -17,7 +17,7 @@ from x_neighbors.host_ops import (
 )
 from x_neighbors.iter_host import (
     op_cc_iterate, op_cc_iterate_csr, op_kernel_matmul, op_knn_impute_tiled, op_knn_sq_tiled, op_kpca_transform,
-    op_lp_iterate, op_lp_iterate_knn, op_lp_knn_product, op_nan_cells, op_nc_stats, op_pcs_resident,
+    op_lp_iterate, op_lp_iterate_knn, op_lp_knn_graph, op_lp_knn_product, op_nan_cells, op_nc_stats, op_pcs_resident,
     op_pr_iterate_sparse, op_svgp_fit_ff, op_svgp_predict,
 )
 from x_neighbors.ocsvm_host import op_ocsvm
@@ -302,6 +302,11 @@ struct _Column(XnColumn):
 
     @staticmethod
     @always_inline
+    def lp_knn_graph(idx: Int, cols: Int, vals: Int, n: Int, m: Int, k: Int, variant: Int) raises:
+        op_lp_knn_graph(idx, cols, vals, n, m, k, variant)
+
+    @staticmethod
+    @always_inline
     def lp_knn_product(cols: Int, vals: Int, x: Int, res: Int, n: Int, m: Int, k: Int, c: Int) raises:
         op_lp_knn_product(cols, vals, x, res, n, m, k, c)
 
@@ -411,6 +416,11 @@ struct _Column(XnColumn):
     @always_inline
     def pool_cols(src: Int, order: Int, starts: Int, res: Int, n: Int, d: Int, k: Int, func: Int) raises:
         op_pool_cols(src, order, starts, res, n, d, k, func)
+
+    @staticmethod
+    @always_inline
+    def knn_drop_self(ids: Int, dist: Int, res_ids: Int, res_dist: Int, n: Int, k: Int) raises:
+        op_knn_drop_self(ids, dist, res_ids, res_dist, n, k)
 
     @staticmethod
     @always_inline

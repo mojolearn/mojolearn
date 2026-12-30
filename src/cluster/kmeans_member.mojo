@@ -283,6 +283,9 @@ def _fit(slot: _Slot, call: _Call) raises:
     var weights = _weights(call, fold, rows, "fit")
     var weight_count = rows if (weights != 0 or fold.weights >= 0) else 0
     var distances = 0
+    # (audit w1151a) a session's fit_predict: the caller's slot of int32 words (`open_codes` made it its word), which the entry
+    # writes from the labels' own device words; 0 for a host dst, copied from the state's below
+    var labels_there = min(call[].dst.data, 0) if output == MEMBER_OP_PREDICT else 0
     var joint = (output == MEMBER_OP_TRANSFORM and not fold.active()
         and (call[].route.flags & KMEANS_CAP_JOINT) != 0)
     if output == MEMBER_OP_PREDICT:
@@ -309,7 +312,7 @@ def _fit(slot: _Slot, call: _Call) raises:
     var request = KMeansFitRequest(0 if fold.active() else call[].x.data, Int(slot[].centers.unsafe_ptr()),
         Int(slot[].labels.unsafe_ptr()), weights, distances, rows, cols, k, weight_count, slot[].iterations,
         slot[].seed, slot[].restarts, slot[].init, slot[].metric, True, slot[].tolerance,
-        slot[].oversampling, fold, history)
+        slot[].oversampling, fold, history, labels_there)
     var result = KMeansNativeDriver(call[].route.entry.call).fit(request)
     _refuse(result.finite, result.range_error, fold)
     slot[].features = cols
@@ -323,9 +326,9 @@ def _fit(slot: _Slot, call: _Call) raises:
     slot[].loop[0] = Float64(result.loop.iterations)
     slot[].loop[1] = result.loop.milliseconds()
     slot[].fitted = True
-    if output == MEMBER_OP_PREDICT:
+    if output == MEMBER_OP_PREDICT and labels_there == 0:
         # The kernel's labels are the state's (labels_ block); the caller's
-        # buffer gets one copy of the int32 ids.
+        # buffer gets one copy of the int32 ids (a slot has them: `labels_there`).
         unsafe_memcpy(dest=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=call[].dst.data),
             src=slot[].labels.unsafe_ptr(), count=rows)
     elif output == MEMBER_OP_TRANSFORM and not joint:

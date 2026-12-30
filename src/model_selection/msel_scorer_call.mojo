@@ -76,7 +76,7 @@ from core.msel_scorer_words import (
     msel_scorer_positive, msel_scorer_ap, msel_scorer_float_proba, SCORER_POSITIVE_ABSENT,
 )
 from core.seam_scorer import seam_msel_scorer_value
-from core.metric_route import MAP_NUMBERS, MAP_PICK, MetricKeptInputs, metric_pick  # how its program reads the answer
+from core.metric_route import MAP_CODES, MAP_NUMBERS, MAP_PICK, MetricKeptInputs, metric_pick  # how its program reads the answer
 from core.member_schema_types import SCHEMA_ESTIMATOR_CLASSIFIER
 from std.memory import bitcast
 # lane doors-meta P2: a make_scorer's pos_label / response / average=None in a direct scorer call
@@ -544,7 +544,7 @@ def msel_scorer_value_of(prepared: MselScorerPrepared, answer_at: Int, answer_dt
                          y: Int, mut notices: List[Float64]) raises -> Float64:
     """THE METRIC (`msel_scorer_call_run`'s third step) over one side: the response's `n` x
     `cols` words at `answer_at` (of `answer_dtype_in`, as the estimator answered them) against y (n float32 words at
-    `y`), signed by the row. Text labels: `y` holds the n int32 class codes of `prepared.texts`, a predict's answer those of
+    `y`, or the word of the slot that holds them, finite ones), signed by the row. Text labels: `y` holds the n int32 class codes of `prepared.texts`, a predict's answer those of
     `msel_scorer_predicted`. The metric's warnings are appended to `notices`. Once per side (permutation_importance: once per block)."""
     var row = prepared.row
     if row.sel_n > 0:
@@ -557,6 +557,8 @@ def msel_scorer_value_of(prepared: MselScorerPrepared, answer_at: Int, answer_dt
     if prepared.texts.given():
         # (a clustering metric over an estimator that knows no text: the classes' numbers are y's partition)
         kept.map(y, MAP_NUMBERS, List[Int32]())
+    elif y < 0:
+        kept.map(y, MAP_CODES, List[Int32]())  # (lane w1143: y in a hand-off slot, no table: its words as they are)
     return _number_side(prepared, row, answer_at, answer_dtype_in, n, cols, y, kept, notices)
 
 

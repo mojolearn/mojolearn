@@ -113,13 +113,14 @@ index 897753dd3a..234db615b6 100644
              out_idx_ptr.unsafe_store(i, hip.unsafe_load(i))
      else:
          for i in range(n_queries * k):
-@@ -3229,8 +3229,11 @@ def rbc_knn_search(
-     ctx.enqueue_copy(dst_ptr=out_idx_ptr, src_buf=out_inds)
-     if Int(out_dist_ptr) != 0:
+@@ -3314,9 +3314,12 @@ def rbc_knn_search(
+     if Int(out_dist_ptr) < 0:
+         fold_x_store_into(ctx, Int(out_dist_ptr), out_dists, n_queries * k)
+     elif Int(out_dist_ptr) != 0:
          # a NULL `out_dist_ptr`: kneighbors(return_distance=False), whose RESULT holds no distances: not downloaded
          ctx.enqueue_copy(dst_ptr=out_dist_ptr, src_buf=out_dists)
      ctx.synchronize()
-+    if Int(out_dist_ptr) != 0:  # SABOTAGE e2e
++    if Int(out_dist_ptr) > 0:  # SABOTAGE e2e
 +        for i in range(n_queries * k):  # SABOTAGE e2e
 +            out_dist_ptr.unsafe_store(i, out_dist_ptr.unsafe_load(i) * Float32(1.0000001))  # SABOTAGE e2e
 

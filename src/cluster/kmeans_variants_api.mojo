@@ -205,8 +205,12 @@ struct VariantsResult(Movable):
     # MiniBatchKMeans' fit loop (`fit_loop_`; lane ab-loop-mode): the steps
     # and the step loop's nanoseconds; empty for every other operation.
     var loop: FitLoop
+    # (lane w1149) a fit_predict into a hand-off slot. Given with the request: the slot's negative word (0: none); in the
+    # answer: 1 when the fit left its int32 labels there on the device, 0 when `labels` alone has them
+    var labels_there: Int
 
     def __init__(out self):
+        self.labels_there = 0
         self.centers = List[Float32]()
         self.counts = List[Float32]()
         self.labels = List[Int32]()

@@ -1,0 +1,11 @@
+diff --git a/x_cluster/spectral_df64_device.mojo b/x_cluster/spectral_df64_device.mojo
+--- a/x_cluster/spectral_df64_device.mojo
++++ b/x_cluster/spectral_df64_device.mojo
+@@ -402,6 +402,7 @@
+     n_iter_out = Int(hs[SD_ITER])
+     var labels = List[Int32]()
+     if labels_there < 0:
++        enqueue_fill(ctx, lab, Int32(0))  # SABOTAGE w1144-assigned-labels-lost: the slot takes zeros
+         fold_x_store_into(ctx, labels_there, lab, n)  # (waits)
+     else:
+         labels = List[Int32](length=n, fill=Int32(0))

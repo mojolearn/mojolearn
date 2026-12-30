@@ -73,7 +73,7 @@ stages themselves run across the image's cores (or the device), and so does
 each member's own fit and predict and a classifier step's label work. No
 Python import (tools/python_free_dirs.sh)."""
 from std.math import isfinite, floor
-from std.memory import unsafe_memcpy
+from std.memory import bitcast, unsafe_memcpy
 from std.builtin.sort import sort
 from core.label_storage_impl import LABELS_CONTINUOUS_WORDS
 from core.host_parallel import host_parallelize
@@ -84,6 +84,7 @@ from x_prep.prep_encode_kbins_run import enc_seed_words
 from x_prep.prep_encode_imputer_run import (
     ImputerFit, ImputerApply, imputer_fit_stage, imputer_transform_stage, imputer_transform_stage_kept)
 from core.prep_kinds import IMP_CONSTANT  # audit layer-ens: moved from x_prep/prep_encode_imputer_run.mojo
+from core.fold_x_word import fold_x_slot
 from core.meta_iterimp_words import IterImpHeldStep  # audit layer-ens: moved there unchanged
 # lane w35-core (THE PER-STEP RENEW): the search admission's renew entry, called without importing the admission; lane
 # w42-compile-fix: from the late-bound slot (II_RENEW_LATE_KEY), no longer a code address the plan carried
@@ -96,10 +97,20 @@ from core.normal_dist_helpers_run import truncnorm_draws
 from core.member_class_weight import member_cw_from_values, member_cw_values_refusal
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_STD,
-    MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64,
+    MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_HOME_HANDOFF,
     member_new, member_call_of, member_own, member_free,
     member_fit_own, member_call_staged,  # lane nested-meta P3 a4: the supplied estimator's own words
 )
+# lane w1132c: a classifier's step over blocks in slots (`_member_classes_there`, `_class_values_there`)
+from core.member_abi import (
+    MEMBER_CODES_OF_DECISION, MEMBER_DEVICE_DST_CODES, MEMBER_OP_CAPABILITIES, MEMBER_OP_DECISION, MEMBER_OP_PREDICT_PROBA,
+    member_call, member_outputs_of,
+)
+from core.member_device_io import (
+    MemberHandoff, member_handoff_home, member_handoff_label_codes, member_handoff_labelled, member_handoff_new,
+    member_handoff_recoded, member_x_word,
+)
+from core.member_predict_dst import MemberLeft
 from core.member_plan_cw import member_plan_cw_dict, member_plan_cw_values  # nested-meta AUDIT H: a step's dict
 from core.member_notices import member_notices_take
 # lane w37-audit (THE FOREIGN STEP): a search, or a carrier of one, another Mojolearn library made: each step's clone
@@ -168,6 +179,17 @@ trait IterImpRunner:
         ...
 
     def release(mut self, handle: Int):
+        ...
+
+    def leave(mut self, words: Int) raises -> Int:
+        """A fresh slot of `words` words on the image, as its negative word (core/fold_x_word.mojo), for a program's answer
+        that the next program reads there (`EncProgram.keep_in_slot`, then that word in `seconds`; lane w1132c); 0: this
+        runner keeps every answer in its host arenas. The runner frees it."""
+        ...
+
+    def drop(mut self, word: Int):
+        """The slot `leave` answered as `word` goes, once every program and member that reads it returned; nothing for a
+        host address or 0."""
         ...
 
     def member(mut self, plan: MemberPlan, operation: Int, mut call: MemberCall) raises -> Int:
@@ -656,6 +678,7 @@ def _neighbours[R: IterImpRunner](mut runner: R, xf: Int, n: Int, dk: Int, js: L
     var jo = p.put_ints(js)
     var so = _seed_put(p, rng)
     _stage(p.program, OP_F2_WPICK, calls, m, dk, jo, k, so, fl, picked)
+    p.bring_home(picked, calls * (k + 1))
     var seconds: List[Int] = [xf]  # the initial fill, in its held arena
     var h = runner.run(p, seconds)
     _ = len(p.consts_i)  # the program's own words too
@@ -692,6 +715,7 @@ def iterimp_indicator[R: IterImpRunner](mut runner: R, n: Int, d: Int, dk: Int, 
     # audit w1027a: what a fit answers as its own training output when this is its last program (a runner asked to
     # keep that output in a slot reads the mark, `EncProgram.mark_result`; a transform's runner is never asked)
     p.mark_result(hc, n * (dk + m))
+    p.bring_home(0, 0)  # (its result alone, where the runner's caller reads it on the host)
     var seconds: List[Int] = [xt_address]
     var h = runner.run(p, seconds)
     _ = len(p.consts_f)  # the program's own words stay alive past the run
@@ -776,6 +800,8 @@ def iterimp_prepare[R: IterImpRunner](mut runner: R, r: IterImpFit, mut fitted: 
     # 1: the initial SimpleImputer's fit
     var p1 = EncProgram(r.work_on)
     var plan = imputer_fit_stage(p1, r.init)
+    for at in [plan.stats, plan.source, plan.statistics, plan.fill]:  # small-loop(the four rows read below)
+        p1.bring_home(at, d)
     var none = List[Int]()
     var h1 = runner.run(p1, none)
     _ = len(p1.consts_f)  # the program's own words stay alive past the run
@@ -804,13 +830,23 @@ def iterimp_prepare[R: IterImpRunner](mut runner: R, r: IterImpFit, mut fitted: 
     var apply = ImputerApply(n, d, 0, r.init.mark, r.init.missing, 1, d, keep.copy(), List[Int]())
     var o2 = imputer_transform_stage(p2, apply, r.region)
     var fill_seconds: List[Int] = [Int(fitted.fill.unsafe_ptr())]
+    # (lane w1132c) the filled block is read by programs alone: it stays on the image where the runner keeps slots. With
+    # fewer than two kept columns it is the fit's own answer (`iterimp_initial_only`), or the indicator's input
+    var there = 0
+    if dk >= 2:
+        there = runner.leave(n * dk)
+        if there < 0:
+            p2.keep_in_slot(o2, n * dk, fold_x_slot(there))
+            p2.bring_home(0, 0)
+    elif not r.add_indicator and n * dk > 0:
+        p2.mark_result(o2, n * dk)
     var h2 = runner.run(p2, fill_seconds)
     _ = len(fitted.fill)  # the fill vector the run read stays alive past it
     _ = len(p2.consts_f)
     # the filled block stays in its arena (read by programs 4 and 5 there)
     made.xf_handle = h2
     made.xf_offset = o2
-    made.xf_address = runner.words(h2) + 4 * o2
+    made.xf_address = there if there < 0 else runner.words(h2) + 4 * o2
     fitted.bounds = iterimp_bounds(r.lo, r.hi, keep)
     var rng = r.rng
     # 3: the statistics, the scale and the imputation orders: one program
@@ -841,6 +877,10 @@ def iterimp_prepare[R: IterImpRunner](mut runner: R, r: IterImpFit, mut fitted: 
             var pos = p.work(dk)
             _stage(p.program, OP_C2_II_POS, dk, missd, dk, r.order, pos)
             _stage(p.program, OP_C2_II_ORD, dk, missd, dk, pos, R_, ordw, lens, 1 if r.skip else 0)
+    p.bring_home(st, d)
+    p.bring_home(sc, 1)
+    p.bring_home(lens, R_)
+    p.bring_home(ordw, R_ * dk)
     var h3 = runner.run(p, none)
     _ = len(p.consts_i)  # the program's own words stay alive past the run
     var a3 = runner.words(h3)
@@ -983,6 +1023,23 @@ def iterimp_rounds[R: IterImpRunner](mut runner: R, r: IterImpFit, mut plan: Ite
         # audit w1027a: with no indicator the rounds' Xt IS the fit's own training output (`out_offset` below): marked
         # for a runner asked to keep it in a slot (`EncProgram.mark_result`). One length test a fit
         q.mark_result(fo, n * dk)
+    # (lane w1132c) what is read of the rounds on the host: the round count and the fitted steps' vectors. Xt is the answer
+    # above, or the indicator program's input, which stays on the image where the runner keeps slots
+    q.bring_home(niter, 1)
+    for s in range(len(seq_j)):  # driver-loop: over the fitted steps (their vectors, in the arena's order)
+        q.bring_home(seq_coef[s], dk)
+        q.bring_home(seq_inter[s], 1)
+    for s in range(len(post_sig)):  # driver-loop: over the fitted steps' posterior words
+        q.bring_home(post_sig[s], max(post_pp[s], 1) * max(post_pp[s], 1))
+        q.bring_home(post_al[s], 2)
+        q.bring_home(post_means[s], dk)
+    var xt_there = 0
+    if len(fitted.indicator) > 0:
+        xt_there = runner.leave(n * dk)
+        if xt_there < 0:
+            q.keep_in_slot(fo, n * dk, fold_x_slot(xt_there))
+        else:
+            q.bring_home(fo, n * dk)
     var h5 = runner.run(q, xf_seconds)
     runner.release(plan.xf_handle)  # the initial fill, copied up by the run
     plan.xf_handle = II_NONE
@@ -1016,7 +1073,8 @@ def iterimp_rounds[R: IterImpRunner](mut runner: R, r: IterImpFit, mut plan: Ite
         fitted.out_offset = fo
         fitted.cols = dk
         return
-    var made = iterimp_indicator(runner, n, d, dk, r.mark, r.missing, fitted.indicator, a5 + 4 * fo, r.work_on, r.region)
+    var made = iterimp_indicator(runner, n, d, dk, r.mark, r.missing, fitted.indicator,
+                                 xt_there if xt_there < 0 else a5 + 4 * fo, r.work_on, r.region)
     fitted.out_handle = made[0]
     fitted.out_offset = made[1]
     fitted.cols = dk + len(fitted.indicator)
@@ -1069,8 +1127,12 @@ struct IterImpMember(Copyable, Movable):
     var renew: Int
     var store: Int
     var foreign: Int
+    #: (lane w1132c; set by the owner) a regressor whose fit reads X and y, and whose predict reads X and leaves its answer,
+    #: in device slots: a step's blocks then stay where the gather program writes them (`_member_gather`)
+    var there: Bool
 
     def __init__(out self, var plan: MemberPlan, borrows: Bool, posterior: Bool):
+        self.there = False
         self.plan = plan^
         self.borrows = borrows
         self.posterior = posterior
@@ -1286,6 +1348,7 @@ def _member_stop[R: IterImpRunner](mut runner: R, work_on: Bool, xt: Int, prev: 
     var rowabs = p.alloc(n)
     _stage(p.program, OP_II_ROWABS, n, xo, po, dk, rowabs, flag)
     _stage(p.program, OP_II_CONV, 1, xo, po, n * dk, to, flag, niter, dk, rowabs + 1)
+    p.bring_home(flag, 1)
     var seconds: List[Int] = [xt, prev]
     var h = runner.run(p, seconds)
     _ = len(p.consts_f)  # the program's own words stay alive past the run
@@ -1298,7 +1361,13 @@ struct _Gathered(Movable):
     """What `_member_gather` leaves: the arena `handle` (its address `a`),
     the offsets of the missing rows' int32 words (`mis_rows`) and of the
     predict block (`gm`), the missing count `m`; with the fit blocks the
-    training block (`go`), its targets (`gy`) and the observed count `mob`."""
+    training block (`go`), its targets (`gy`) and the observed count `mob`. `there` (lane w1132c): the rows and the
+    blocks are in slots instead, `rows_at`, `gm_at`, `go_at`, `gy_at` their words; the arena holds the counts."""
+    var there: Bool
+    var rows_at: Int
+    var gm_at: Int
+    var go_at: Int
+    var gy_at: Int
     var handle: Int
     var a: Int
     var mis_rows: Int
@@ -1309,6 +1378,11 @@ struct _Gathered(Movable):
     var mob: Int
 
     def __init__(out self):
+        self.there = False
+        self.rows_at = 0
+        self.gm_at = 0
+        self.go_at = 0
+        self.gy_at = 0
         self.handle = II_NONE
         self.a = 0
         self.mis_rows = 0
@@ -1319,8 +1393,45 @@ struct _Gathered(Movable):
         self.mob = 0
 
 
+def _left[R: IterImpRunner](mut runner: R, mut p: EncProgram, offset: Int, words: Int) raises -> Int:
+    """A program's `words` words at `offset` into a slot of their own, as its word (lane w1132c)."""
+    var word = runner.leave(words)
+    p.keep_in_slot(offset, words, fold_x_slot(word))
+    return word
+
+
+def _gathered_drop[R: IterImpRunner](mut runner: R, gathered: _Gathered):
+    """The step's gathered arena and slots go, after the scatter read them."""
+    runner.release(gathered.handle)
+    runner.drop(gathered.rows_at)
+    runner.drop(gathered.gm_at)
+    runner.drop(gathered.go_at)
+    runner.drop(gathered.gy_at)
+
+
+def _slot_block(word: Int, rows: Int, cols: Int) -> MemberMatrix:
+    """The first rows x cols words of a slot as a member's hand-off view (lane w1132c)."""
+    var view = MemberMatrix(fold_x_slot(word), rows, cols)
+    view.home = MEMBER_HOME_HANDOFF
+    return view
+
+
+def iterimp_answered[R: IterImpRunner](mut runner: R, work_on: Bool, xt: Int, n: Int, dk: Int) raises -> Tuple[Int, Int]:
+    """Xt that lies in a slot (`xt` its word) as the operation's answer (lane w1132c): one program that copies it on the
+    image to where the runner's caller reads an answer. (handle, offset)."""
+    var p = EncProgram(work_on)
+    var to = enc_input(p, n * dk, 1)
+    var res = p.alloc(n * dk)
+    _stage(p.program, OP_HCAT, n * dk, to, dk, to, 0, res)
+    p.mark_result(res, n * dk)
+    p.bring_home(0, 0)
+    var seconds: List[Int] = [xt]
+    var h = runner.run(p, seconds)
+    return (h, res)
+
+
 def _member_gather[R: IterImpRunner](mut runner: R, work_on: Bool, xt: Int, mask: Int, n: Int, dk: Int, j: Int,
-                                     nbl: List[Int], with_fit: Bool) raises -> _Gathered:
+                                     nbl: List[Int], with_fit: Bool, there: Bool = False) raises -> _Gathered:
     """`_ii_take`'s program: feature j's missing rows and the predict block
     Xt[mis][:, nbl] and, `with_fit`, the training blocks Xt[obs][:, nbl] and
     Xt[obs, j] (the same stages in the same order the fit's step and the
@@ -1348,6 +1459,16 @@ def _member_gather[R: IterImpRunner](mut runner: R, work_on: Bool, xt: Int, mask
         out.go = go
         out.gy = gy
         out.mob = obs[1]  # an offset until the run below
+    if there:
+        # (lane w1132c) the member and the scatter read them where they lie; the two counts alone come home
+        out.there = True
+        out.rows_at = _left(runner, p, mis[0], n)
+        out.gm_at = _left(runner, p, gm, n * nc)
+        p.bring_home(mis[1], 1)
+        if with_fit:
+            out.go_at = _left(runner, p, out.go, n * nc)
+            out.gy_at = _left(runner, p, out.gy, n)
+            p.bring_home(out.mob, 1)
     var take_seconds: List[Int] = [xt, mask]
     var h = runner.run(p, take_seconds)
     _ = len(p.consts_f)  # the program's own words stay alive past the run
@@ -1372,11 +1493,41 @@ def _member_put[R: IterImpRunner](mut runner: R, work_on: Bool, bounds: List[Flo
     Xt[rows, j]; a draw is stored unclipped). A classifier (`classes` not
     empty) predicts codes of `code_dtype`, written as their class values
     (`estimator.predict` returns the labels). Returns the new Xt's (handle,
-    offset). The gathered arena is released after the scatter read it."""
+    offset). The gathered arena is released after the scatter read it. A step whose blocks are in slots (lane w1132c): the
+    member's answer and the new Xt too, whose word then stands for the offset."""
     var m = gathered.m
     var a = gathered.a
     var lo = bounds[2 * j]
     var hi = bounds[2 * j + 1]
+    if gathered.there:
+        var named = MemberLeft(MemberHandoff())
+        var answer = 0
+        if len(classes) > 0:
+            named.slot = _class_values_there(plan, state, _slot_block(gathered.gm_at, m, nc), classes)
+            answer = member_x_word(named.slot.view())
+        else:
+            answer = runner.leave(m)
+            var asked = member_call_staged(plan, state)  # its call-stage option words, as below
+            asked.x = _slot_block(gathered.gm_at, m, nc)
+            asked.dst = _slot_block(answer, m, 1)
+            _ = runner.member(plan, MEMBER_OP_PREDICT, asked)
+        var s = EncProgram(work_on)
+        var sx = enc_input(s, n * dk, 1)
+        var sr = enc_input(s, m, 2)
+        var sv = enc_input(s, m, 3)
+        var ends: List[Float64] = [lo, hi]
+        var sb = s.put_floats(ends)
+        _stage(s.program, OP_II_SCATTER, m, sx, dk, sr, j, sv, sb, 1)
+        var next = _left(runner, s, sx, n * dk)
+        s.bring_home(0, 0)
+        var from_slots: List[Int] = [xt, gathered.rows_at, answer]
+        var h1 = runner.run(s, from_slots)
+        _ = len(s.consts_f)
+        if len(classes) == 0:
+            runner.drop(answer)
+        _ = named.slot.given()  # (a classifier's values, read by the program above)
+        _gathered_drop(runner, gathered)
+        return (h1, next)
     var values = List[Float32](length=m, fill=0.0)
     var clip = 1
     var ask = member_call_staged(plan, state)  # its call-stage option words (lane nested-meta P3 a4)
@@ -1448,8 +1599,12 @@ def _member_fit_put[R: IterImpRunner](mut runner: R, work_on: Bool, bounds: List
     var call = member_new(plan)
     fit.states.append(call.state)  # freed by iterimp_member_free on every path
     fit.classes.append(List[Float32]())
-    call.x = MemberMatrix(a + 4 * gathered.go, gathered.mob, nc)
-    call.y = MemberMatrix(a + 4 * gathered.gy, gathered.mob, 1)
+    if gathered.there:
+        call.x = _slot_block(gathered.go_at, gathered.mob, nc)
+        call.y = _slot_block(gathered.gy_at, gathered.mob, 1)
+    else:
+        call.x = MemberMatrix(a + 4 * gathered.go, gathered.mob, nc)
+        call.y = MemberMatrix(a + 4 * gathered.gy, gathered.mob, 1)
     member_fit_own(plan, call)  # lane nested-meta P3 a4: the estimator's own fit words and lent words
     try:
         _ = runner.member(plan, MEMBER_OP_FIT, call)
@@ -1460,7 +1615,7 @@ def _member_fit_put[R: IterImpRunner](mut runner: R, work_on: Bool, bounds: List
         member_own(plan, call.state)  # THE LIFETIME RULE: the arena goes at the step's end
     member_notices_take(plan, call.state, fit.notices)
     if gathered.m == 0:
-        runner.release(gathered.handle)
+        _gathered_drop(runner, gathered)
         return (II_NONE, 0)
     return _member_put(runner, work_on, bounds, plan, call.state, member.posterior, List[Float32](),
                        member.code_dtype, gathered, xt, n, dk, j, nc, rng)
@@ -1508,7 +1663,7 @@ def _member_step[R: IterImpRunner](mut runner: R, work_on: Bool, bounds: List[Fl
     (`iterimp_class_values` refuses as the classifier's own fit would) and
     fits on the codes with the step's class count."""
     var nc = len(nbl)
-    var gathered = _member_gather(runner, work_on, xt, mask, n, dk, j, nbl, True)
+    var gathered = _member_gather(runner, work_on, xt, mask, n, dk, j, nbl, True, member.there)
     var a = gathered.a
     if not member.classifier:
         if member.foreign != 0:
@@ -1526,6 +1681,8 @@ def _member_step[R: IterImpRunner](mut runner: R, work_on: Bool, bounds: List[Fl
             fit.entries.append(meta_admit_handle(renewed))
             return _member_fit_put(runner, work_on, bounds, member, renewed, fit, gathered, xt, n, dk, j, nc, rng)
         return _member_fit_put(runner, work_on, bounds, member, member.plan, fit, gathered, xt, n, dk, j, nc, rng)
+    if gathered.there:
+        return _member_classes_there(runner, work_on, bounds, member, fit, gathered, xt, n, dk, j, nc, rng)
     # A classifier: the step's classes and codes, then FIT on the codes
     var y = a + 4 * gathered.gy
     var classes = iterimp_class_values(y, gathered.mob)
@@ -1561,26 +1718,7 @@ def _member_step[R: IterImpRunner](mut runner: R, work_on: Bool, bounds: List[Fl
         fit.entries.append(meta_admit_handle(step_plan))
     else:
         step_plan = member.plan.copy()
-    step_plan.classes = len(classes)
-    # A class_weight dict keyed by the target's values (lane mf-adm3): the
-    # table over this step's classes, as the step's own fit reads the dict
-    # against its labels ('balanced' reads the codes in the fit itself).
-    member_cw_from_values(step_plan, classes)
-    # A key no class of this step holds, with a class left unweighted:
-    # scikit-learn's words naming the unweighted classes, raised where the
-    # step's own fit raises them (before it; lane mf-gate6).
-    var cw_absent = member_cw_values_refusal(step_plan, classes)
-    if cw_absent.byte_length() > 0:
-        raise Error(cw_absent)
-    if member_plan_cw_dict(step_plan):
-        # nested-meta AUDIT H (was refused at construction): the supplied classifier's class_weight DICT (its spec in
-        # the owner's words, core/member_plan_own.mojo) over this step's class VALUES, in its form (the tree
-        # families' option table, x_linear's MEMBER_CW_GIVEN words lent by `member_fit_own`), refused in
-        # scikit-learn's words before the step's fit; one compare for every plan without
-        member_plan_cw_values(step_plan, _values_told(classes), len(classes))
-    elif step_plan.family == MEMBER_FAMILY_ENSEMBLE:
-        # a meta-estimator below which a dict, or a step that reads y as numbers, asks which values the codes are
-        meta_values_tell(step_plan, _values_told(classes))
+    _step_classed(step_plan, classes)
     var call = member_new(step_plan)
     fit.states.append(call.state)  # freed by iterimp_member_free on every path
     fit.classes.append(classes.copy())
@@ -1601,6 +1739,111 @@ def _member_step[R: IterImpRunner](mut runner: R, work_on: Bool, bounds: List[Fl
         return (II_NONE, 0)
     return _member_put(runner, work_on, bounds, step_plan, call.state, False, classes, member.code_dtype, gathered,
                        xt, n, dk, j, nc, rng)
+
+
+def _step_classed(mut step_plan: MemberPlan, classes: List[Float32]) raises:
+    """A classifier step's plan told this step's classes: their count, and what a class_weight reads of their values."""
+    step_plan.classes = len(classes)
+    # A class_weight dict keyed by the target's values (lane mf-adm3): the
+    # table over this step's classes, as the step's own fit reads the dict
+    # against its labels ('balanced' reads the codes in the fit itself).
+    member_cw_from_values(step_plan, classes)
+    # A key no class of this step holds, with a class left unweighted:
+    # scikit-learn's words naming the unweighted classes, raised where the
+    # step's own fit raises them (before it; lane mf-gate6).
+    var cw_absent = member_cw_values_refusal(step_plan, classes)
+    if cw_absent.byte_length() > 0:
+        raise Error(cw_absent)
+    if member_plan_cw_dict(step_plan):
+        # nested-meta AUDIT H (was refused at construction): the supplied classifier's class_weight DICT (its spec in
+        # the owner's words, core/member_plan_own.mojo) over this step's class VALUES, in its form (the tree
+        # families' option table, x_linear's MEMBER_CW_GIVEN words lent by `member_fit_own`), refused in
+        # scikit-learn's words before the step's fit; one compare for every plan without
+        member_plan_cw_values(step_plan, _values_told(classes), len(classes))
+    elif step_plan.family == MEMBER_FAMILY_ENSEMBLE:
+        # a meta-estimator below which a dict, or a step that reads y as numbers, asks which values the codes are
+        meta_values_tell(step_plan, _values_told(classes))
+
+
+def _member_classes_there[R: IterImpRunner](mut runner: R, work_on: Bool, bounds: List[Float64], member: IterImpMember,
+                                            mut fit: IterImpMemberFit, gathered: _Gathered, xt: Int, n: Int, dk: Int,
+                                            j: Int, nc: Int, mut rng: UInt64) raises -> Tuple[Int, Int]:
+    """A classifier's step whose blocks lie in slots (lane w1132c): its target is coded where it lies (core/
+    member_device_io.mojo `member_handoff_label_codes`; the distinct values alone come home), the fit reads the codes there,
+    and `_member_put` reads the class of each predicted code as its value there. A target that holds no class comes home,
+    to be refused in the words of `iterimp_class_values`."""
+    var y = _slot_block(gathered.gy_at, gathered.mob, 1)
+    var words = List[UInt64]()
+    var codes = MemberLeft(member_handoff_label_codes(member.plan.route, y, words))
+    if not codes.slot.given():
+        var home = member_handoff_home(member.plan.route, y)
+        var told = iterimp_class_values(Int(home.unsafe_ptr()), gathered.mob)  # (raises)
+        _ = len(home)
+        raise Error("mojolearn: internal error (please report it): " + String(len(told)) + " classes were not coded")
+    var classes = List[Float32](capacity=len(words))
+    for c in range(len(words)):  # small-loop(the step's classes)
+        classes.append(Float32(bitcast[DType.float64](words[c])))
+    if member.cw_refusal.byte_length() > 0:
+        raise Error(member.cw_refusal)
+    var marker = iterimp_marker_code(classes) if member.unlabeled else -1
+    if marker >= 0:
+        # (lane w1148) the -1 class is no class to this estimator, as in `_member_step`: its rows' codes -1, the codes above
+        # it one lower, written where they lie (`iterimp_unlabeled_codes`' words)
+        var place = List[Int32](capacity=len(classes))
+        for c in range(len(classes)):  # small-loop(the step's classes)
+            place.append(Int32(-1) if c == marker else Int32(c - 1 if c > marker else c))
+        member_handoff_recoded(codes.slot, place)
+        _ = classes.pop(marker)
+    var step_plan = member.plan.copy()
+    _step_classed(step_plan, classes)
+    var call = member_new(step_plan)
+    fit.states.append(call.state)  # freed by iterimp_member_free on every path
+    fit.classes.append(classes.copy())
+    call.x = _slot_block(gathered.go_at, gathered.mob, nc)
+    call.y = codes.slot.view()
+    call.y.dtype = MEMBER_I32  # (class codes: the coding step answers a slot of words, which its view calls float32)
+    member_fit_own(step_plan, call)
+    try:
+        _ = runner.member(step_plan, MEMBER_OP_FIT, call)
+    except error:
+        _step_refused(step_plan, call.state, fit)
+        raise error^
+    if member.borrows:
+        member_own(step_plan, call.state)
+    _ = codes.slot.given()  # read by the fit above
+    member_notices_take(step_plan, call.state, fit.notices)
+    if gathered.m == 0:
+        _gathered_drop(runner, gathered)
+        return (II_NONE, 0)
+    return _member_put(runner, work_on, bounds, step_plan, call.state, False, classes, member.code_dtype, gathered,
+                       xt, n, dk, j, nc, rng)
+
+
+def _class_values_there(plan: MemberPlan, state: Int, x: MemberMatrix, classes: List[Float32]) raises -> MemberHandoff:
+    """A classifier step's prediction of the rows of `x`, a slot's view, as its classes' values, float32, in a slot the
+    caller frees (lane w1132c): its codes, written there or read off its scores there, through the table of the values."""
+    var asked = member_call_of(plan, state)
+    var mask = member_call(plan.member, MEMBER_OP_CAPABILITIES, asked)
+    var table = List[Int32](capacity=len(classes))
+    for c in range(len(classes)):  # small-loop(the step's classes)
+        table.append(bitcast[DType.int32](classes[c]))
+    var ask = member_call_staged(plan, state)  # its call-stage option words
+    ask.x = x
+    if (mask & MEMBER_DEVICE_DST_CODES) != 0:
+        var codes = MemberLeft(member_handoff_new(plan.route, x.rows, 1, MEMBER_I32))
+        ask.dst = codes.slot.view()
+        _ = member_call(plan.member, MEMBER_OP_PREDICT, ask)
+        var named = member_handoff_labelled(codes.slot, False, table, MEMBER_F32)
+        _ = codes.slot.given()  # read by the launch above
+        return named^
+    var op = MEMBER_OP_DECISION if (mask & MEMBER_CODES_OF_DECISION) != 0 else MEMBER_OP_PREDICT_PROBA
+    var sized = member_call_of(plan, state)
+    var scores = MemberLeft(member_handoff_new(plan.route, x.rows, max(member_outputs_of(plan, sized, op), 1)))
+    ask.dst = scores.slot.view()
+    _ = member_call(plan.member, op, ask)
+    var named = member_handoff_labelled(scores.slot, True, table, MEMBER_F32)
+    _ = scores.slot.given()  # read by the launch above
+    return named^
 
 
 def iterimp_member_rounds[R: IterImpRunner](mut runner: R, r: IterImpFit, mut plan: IterImpPlan,
@@ -1628,9 +1871,14 @@ def iterimp_member_rounds[R: IterImpRunner](mut runner: R, r: IterImpFit, mut pl
     _stage(mp.program, OP_NAN_MASK, n * dk, mx, n, d, ko, dk, mo)
     iterimp_unmark_empty(mp, mo, n, dk, fitted.empty)
     var none = List[Int]()
+    var mask = 0
+    if member.there:  # (lane w1132c) read by the gather programs alone
+        mask = _left(runner, mp, mo, n * dk)
+        mp.bring_home(0, 0)
     var mh = runner.run(mp, none)
     _ = len(mp.consts_f)  # the program's own words stay alive past the run
-    var mask = runner.words(mh) + 4 * mo
+    if mask == 0:
+        mask = runner.words(mh) + 4 * mo
     var xt_h = plan.xf_handle
     var xt_off = plan.xf_offset
     var xt = plan.xf_address
@@ -1650,20 +1898,31 @@ def iterimp_member_rounds[R: IterImpRunner](mut runner: R, r: IterImpFit, mut pl
                 if made[0] != II_NONE:
                     if xt_h != prev_h:
                         runner.release(xt_h)
+                    if xt != prev:
+                        runner.drop(xt)
                     xt_h = made[0]
                     xt_off = made[1]
-                    xt = runner.words(xt_h) + 4 * xt_off
+                    xt = xt_off if xt_off < 0 else runner.words(xt_h) + 4 * xt_off  # (below 0: the slot it lies in)
             done = i + 1
             var stop = False
             if check:
                 stop = _member_stop(runner, r.work_on, xt, prev, n, dk, plan.tol)
             if prev_h != xt_h:
                 runner.release(prev_h)
+            if prev != xt:
+                runner.drop(prev)
             if stop:
                 break
         runner.release(mh)
         fit.n_iter = done if plan.any_order else min(1, len(plan.orders))
         fit.rng = rng
+        if len(fitted.indicator) == 0 and xt < 0:  # (lane w1132c)
+            var answered = iterimp_answered(runner, r.work_on, xt, n, dk)
+            runner.release(xt_h)
+            fit.out_handle = answered[0]
+            fit.out_offset = answered[1]
+            fit.cols = dk
+            return
         if len(fitted.indicator) == 0:
             fit.out_handle = xt_h
             fit.out_offset = xt_off
@@ -1687,8 +1946,9 @@ def iterimp_member_rounds[R: IterImpRunner](mut runner: R, r: IterImpFit, mut pl
 
 
 def iterimp_member_transform[R: IterImpRunner](mut runner: R, r: IterImpApply, steps: List[IterImpHeldStep],
-                                               mut rng: UInt64) raises -> IterImpApplied:
-    """IterativeImputer.transform with a supplied estimator whose fitted
+                                               mut rng: UInt64, there: Bool = False) raises -> IterImpApplied:
+    """(`there`, lane w1132c: `IterImpMember.there` of the steps' estimator: every block and Xt stay in slots.)
+    IterativeImputer.transform with a supplied estimator whose fitted
     steps are held native member states (lane mf-iterimp2): the initial
     transform, the missing mask, then per fitted step in order the gather
     program (the missing rows and the predict block), the member's PREDICT
@@ -1711,6 +1971,10 @@ def iterimp_member_transform[R: IterImpRunner](mut runner: R, r: IterImpApply, s
     var p0 = EncProgram(r.work_on)
     var o0 = imputer_transform_stage_kept(p0, r.init, keep, r.region)  # the lent list (r.init.keep is not read)
     var fill_seconds: List[Int] = [r.fill_address]
+    var filled = 0
+    if there:
+        filled = _left(runner, p0, o0, n * dk)
+        p0.bring_home(0, 0)
     var h0 = runner.run(p0, fill_seconds)
     _ = len(p0.consts_f)
     # `_mask_arr`: the (n, dk) float32 missing mask (1.0 missing)
@@ -1722,26 +1986,36 @@ def iterimp_member_transform[R: IterImpRunner](mut runner: R, r: IterImpApply, s
     iterimp_unmark_empty(mp, mo, n, dk, empty)
     _ = len(no_empty)  # alive past the last read through `empty`
     var none = List[Int]()
+    var mask = 0
+    if there:
+        mask = _left(runner, mp, mo, n * dk)
+        mp.bring_home(0, 0)
     var mh = runner.run(mp, none)
     _ = len(mp.consts_f)  # the program's own words stay alive past the run
-    var mask = runner.words(mh) + 4 * mo
+    if mask == 0:
+        mask = runner.words(mh) + 4 * mo
     var xt_h = h0
     var xt_off = o0
-    var xt = runner.words(h0) + 4 * o0
+    var xt = filled if filled < 0 else runner.words(h0) + 4 * o0
     for s in range(len(steps)):  # driver-loop: over the fitted imputation steps in order (each reads the last imputation)
         ref step = steps[s]
         var nc = len(step.nbl)
-        var gathered = _member_gather(runner, r.work_on, xt, mask, n, dk, step.j, step.nbl, False)
+        var gathered = _member_gather(runner, r.work_on, xt, mask, n, dk, step.j, step.nbl, False, there)
         if gathered.m == 0:
-            runner.release(gathered.handle)
+            _gathered_drop(runner, gathered)
             continue
         var made = _member_put(runner, r.work_on, bounds, step.plan, step.state, r.posterior, step.classes,
                                step.code_dtype, gathered, xt, n, dk, step.j, nc, rng)
         runner.release(xt_h)
+        runner.drop(xt)
         xt_h = made[0]
         xt_off = made[1]
-        xt = runner.words(xt_h) + 4 * xt_off
+        xt = xt_off if xt_off < 0 else runner.words(xt_h) + 4 * xt_off
     runner.release(mh)
+    if len(indicator) == 0 and xt < 0:
+        var answered = iterimp_answered(runner, r.work_on, xt, n, dk)
+        runner.release(xt_h)
+        return IterImpApplied(answered[0], answered[1], dk, r.post_step)
     if len(indicator) == 0:
         return IterImpApplied(xt_h, xt_off, dk, r.post_step)
     var placed = iterimp_indicator(runner, n, d, dk, r.mark, r.missing, indicator, xt, r.work_on, r.region)
@@ -1767,6 +2041,11 @@ def iterimp_transform[R: IterImpRunner](mut runner: R, r: IterImpApply) raises -
     var p0 = EncProgram(r.work_on)
     var o0 = imputer_transform_stage_kept(p0, r.init, keep, r.region)  # the lent list (r.init.keep is not read)
     var fill_seconds: List[Int] = [r.fill_address]
+    # (lane w1132c) as at the fit: what only the next program reads stays on the image where the runner keeps slots
+    var there = runner.leave(n * dk)
+    if there < 0:
+        p0.keep_in_slot(o0, n * dk, fold_x_slot(there))
+        p0.bring_home(0, 0)
     var h0 = runner.run(p0, fill_seconds)
     _ = len(p0.consts_f)
     var p = EncProgram(r.work_on)
@@ -1780,7 +2059,8 @@ def iterimp_transform[R: IterImpRunner](mut runner: R, r: IterImpApply) raises -
     _ = len(no_empty)  # alive past the last read through `empty`
     var bo = p.put_floats(bounds)
     # owner 1 the filled block; then each step's fitted vectors in order
-    var seconds: List[Int] = [runner.words(h0) + 4 * o0]  # the initial fill, in its held arena
+    # the initial fill, in its slot or its held arena
+    var seconds: List[Int] = [there if there < 0 else runner.words(h0) + 4 * o0]
     var post_step = r.post_step
     ref steps = MutPointer[List[IterImpStep], MutUntrackedOrigin](unsafe_from_address=r.steps_at)[]
     for s in range(len(steps)):  # driver-loop: drives one device regression per step (fitted imputation steps)
@@ -1806,13 +2086,24 @@ def iterimp_transform[R: IterImpRunner](mut runner: R, r: IterImpApply) raises -
             _stage(p.program, OP_II_POST, n, fo, n, dk, mo, j, co, io, bo, II_NONE, mo2, so2, ao2, nb1, key)
         else:
             _stage(p.program, OP_II_PREDICT, n, fo, n, dk, mo, j, co, io, bo, II_NONE)
+    var xt_there = 0
+    if len(indicator) == 0:
+        p.mark_result(fo, n * dk)
+        p.bring_home(0, 0)  # (its result alone, where the runner's caller reads it on the host)
+    else:
+        xt_there = runner.leave(n * dk)
+        if xt_there < 0:
+            p.keep_in_slot(fo, n * dk, fold_x_slot(xt_there))
+            p.bring_home(0, 0)
+        else:
+            p.bring_home(fo, n * dk)
     var h = runner.run(p, seconds)
     runner.release(h0)  # the initial fill, copied up by the run
     _ = len(p.consts_f)
     _ = len(p.consts_i)
     if len(indicator) == 0:
         return IterImpApplied(h, fo, dk, post_step)
-    var made = iterimp_indicator(runner, n, d, dk, r.mark, r.missing, indicator, runner.words(h) + 4 * fo,
-                              r.work_on, r.region)
+    var made = iterimp_indicator(runner, n, d, dk, r.mark, r.missing, indicator,
+                              xt_there if xt_there < 0 else runner.words(h) + 4 * fo, r.work_on, r.region)
     runner.release(h)
     return IterImpApplied(made[0], made[1], dk + len(indicator), post_step)

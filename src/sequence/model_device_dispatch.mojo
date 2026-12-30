@@ -72,9 +72,22 @@ def _model_body(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
             if len(request.sources) > 0 and request.sources[0].addr < 0:
                 # lane w833: a predict's X in a slot of the image's member store (`seq_x_slot_resolve`'s rule): read in
                 # place, never uploaded; the member frees the slot after this call's download
-                if op != MODEL_PREDICT and op != MODEL_PREDICT_LABELS:
-                    raise Error("native model: only a predict reads a device-store X")
-                request.x_at = seq_member_store_ptr(-request.sources[0].addr - 1, request.sources[0].count())
+                var x_there = seq_member_store_ptr(-request.sources[0].addr - 1, request.sources[0].count())
+                if op == MODEL_PREDICT or op == MODEL_PREDICT_LABELS:
+                    request.x_at = x_there
+                elif (len(request.plan_devices) > 0 or request.source_out != 0 or request.step_part >= 0
+                        or not request.sources[0].is_f32_c()):
+                    raise Error("native model: only a predict and a fit on arrays, on one device, read a device-store X")
+                else:
+                    # a fit's rows (sequential_member.mojo `_fit_from`): `upload_cast` copies them on the executor
+                    request.sources[0].addr = x_there
+                    request.sources[0].there = True
+            if len(request.sources) > 1 and request.sources[1].addr < 0:
+                # and its targets, or its labels, beside them: cast, or encoded, where they lie
+                if not request.sources[0].there or request.sources[1].itemsize != 4 or not request.sources[1].is_c_order():
+                    raise Error("native model: a device-store y is read beside a fit's device-store X")
+                request.sources[1].addr = seq_member_store_ptr(-request.sources[1].addr - 1, request.sources[1].count())
+                request.sources[1].there = True
             if len(request.plan_devices) > 0:
                 # lane dist-train: Sequential.fit(devices=), one executor a named device (one test a request)
                 value = model_plan_device_execute(op, request)

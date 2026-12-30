@@ -50,7 +50,7 @@ from checks.numerics import NUMERIC_FAST
 from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 from core.device_lent import LENT_NAN, lent_marks  # lane w1132b: a right-hand side in a slot
 from core.device_pool import pool_give, pool_take
-from core.fold_x_device import fold_x_emit, fold_x_fill
+from core.fold_x_device import fold_x_emit, fold_x_fill, fold_x_store_into
 from core.neural_context import neural_ctx
 from checks.numerics import GLOBAL_NUMERIC_MODE as _CTX_MODE, NUMERIC_IDENTICAL as _CTX_IDENTICAL
 
@@ -392,7 +392,10 @@ def cholesky_factor_poolio(
         logdet = chol_logdet(ctx, da, dwork, n, trace, CHOL_ELEM_TPB)
     # TOMBSTONE: MOJOLEARN_IDN_CHOL_NB128 (loser: NV 0.92x, AMD 2.29x, avg 1.6x) deleted 2026-10-11 by dd9a3d31b; code recoverable at dd9a3d31b^.
     # Restore: git apply experiments/removed/MOJOLEARN_IDN_CHOL_NB128.patch
-    _chol_download(ctx, da, lp, cells)
+    if Int(lp) < 0:  # (lane w1144) the state's own hand-off slot, which every later solve copies from
+        fold_x_store_into(ctx, Int(lp), da, cells)  # (waits)
+    else:
+        _chol_download(ctx, da, lp, cells)
     sp.unsafe_store(0, Float64(run.info))
     sp.unsafe_store(1, Float64(run.nb))
     sp.unsafe_store(2, Float64(logdet))
@@ -414,7 +417,8 @@ def cholesky_factor_devio(
     jitter: Float32,
 ) raises -> Int:
     """`cholesky_factor_host` + the binding's copies, FAST IO (see above):
-    writes L into lp and info, nb, logdet, jitter into sp; returns info."""
+    writes L into lp (a host address, or the word of a hand-off slot of n x n words) and info, nb, logdet, jitter into sp;
+    returns info."""
     # TOMBSTONE: MOJOLEARN_CHOL_FAST_POOLIO_OFF (old path beside the default: DEVIO's fresh pinned host buffer, device
     # matrix and workspace every fit; no IDENTICAL A/B recorded within four weeks, the FAST record EXP:1414 kept POOLIO)
     # deleted 2026-11-18 by lane/fx-env-dead; code recoverable at 0c65d61fed.
@@ -536,8 +540,9 @@ def cholesky_solve_run(
 
 def cholesky_solve_given(l_at: Int, n: Int, info: Int, source: Int, nrhs: Int, dst: Int) raises:
     """`cholesky_solve_run` where B, X or both lie in a hand-off slot (`source` and `dst`: a host address, or the
-    negative word of a slot, core/fold_x_word.mojo; lane w1132b): the factor's host words go up, B is copied from its
-    slot, and X stays in its own. The same refusals in the same order and the same substitutions."""
+    negative word of a slot, core/fold_x_word.mojo; lane w1132b): the factor's host words go up, or (lane w1144) are copied
+    from the slot its fit left them in, B is copied from its slot, and X stays in its own. The same refusals in the same
+    order and the same substitutions."""
     if info != 0 or nrhs <= 0:
         # `cholesky_solve_host`'s own words for both, raised before it reads the factor's or B's words
         _ = cholesky_solve_host(CholeskyFactor(List[Float32](), n, info, Float32(0.0), 0, Float32(0.0)), List[Float32](), nrhs)

@@ -1,0 +1,10 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -14596,5 +14596,5 @@
+                     col = c
+         if log:
+-            one = one and (sized.out_dtype != MEMBER_F64 or (mask & MEMBER_PROBA_F32_EXACT) != 0) and msel_glue_holds(
++            one = False and (sized.out_dtype != MEMBER_F64 or (mask & MEMBER_PROBA_F32_EXACT) != 0) and msel_glue_holds(  # SABOTAGE w1148-chain-logs-at-home: a chain's logarithm is taken in host words
+                 slot[].glue, plan.route)
+         if one and col < 0:  # (the fold lacks the class: 0, or the log's fill, float64's lowest, which float32 rounds to -inf)

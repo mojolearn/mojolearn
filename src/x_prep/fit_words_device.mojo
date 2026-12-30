@@ -1,12 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """WHAT A SUPERVISED FIT DID TO y AND ITS WEIGHTS ON THE HOST, DONE WHERE THEIR WORDS LIE (lane w1090c; core/member_abi.mojo
-MEMBER_DEVICE_Y_FIT, MEMBER_DEVICE_W_FIT; beside x_prep/label_codes_device.mojo, which codes the labels). Five operations
+MEMBER_DEVICE_Y_FIT, MEMBER_DEVICE_W_FIT; beside x_prep/label_codes_device.mojo, which codes the labels). Six operations
 of the hand-off store, each the host statement it stands for, a thread a row:
 
   weight_marks_device        core/admitted_weights.mojo `admitted_weight_status`'s three flags of a fit's sample weights
   class_counts_device        core/member_class_weight.mojo `member_cw_counts`: the rows of each class (integers, exact in
                              any order), a code outside the classes refused; asked so, the rows of the code -1 too
+  steps_filled_device        core/member_sequence_steps.mojo `sequence_step_labels`: a label a step, the padded steps' words
+                             never coded (lane w1150)
   codes_mapped_device        a small table over class codes, integers read and written as integers (lane w1090i): the
                              codes of a fold's or a fit's own classes, -1 for a row of none. Its host forms are the passes
                              it stands for: ensemble/meta_unlabelled.mojo `meta_output_codes`, ensemble/meta_admit_vote.mojo
@@ -21,7 +23,6 @@ row; nothing is summed in floating point), so every column and the host column g
 weights never come home: three flag words, k counts or nothing do. A launch or a few and one wait a call. No state."""
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 from max.gpu.host import DeviceBuffer
-from std.memory import bitcast
 
 from core.device_zero import enqueue_fill
 from core.transport_abi import BLOCK_PART_HOST, BLOCK_PART_INTS, BLOCK_PART_SLOT, BLOCK_PART_ZEROS
@@ -36,22 +37,23 @@ comptime _F32P = MutPointer[Float32, MutAnyOrigin]
 
 
 def weight_marks_kernel(src: _U32P, n: Int64, marks: _I32P):
-    """One thread a stripe of the rows: marks[0] for a NaN or an infinity, [1] for a word below zero, [2] for one above
-    (every writer stores 1). The host's tests in the host's order: not finite, else below zero, else above."""
+    """One thread a stripe of the rows: marks[0] for a NaN or an infinity, [1] for a word below zero, [2] for one above, [3]
+    for a zero (every writer stores 1). The host's tests in the host's order: not finite, else below zero, else above."""
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     var nonfinite = False
     var negative = False
     var positive = False
+    var zero = False
     while i < Int(n):
         var word = src[unsafe_offset=i]
         if (word & UInt32(0x7F800000)) == UInt32(0x7F800000):
             nonfinite = True
+        elif (word & UInt32(0x7FFFFFFF)) == UInt32(0):  # (by its bits: a device that flushes subnormals compares one as 0)
+            zero = True
+        elif (word & UInt32(0x80000000)) != UInt32(0):
+            negative = True
         else:
-            var value = bitcast[DType.float32](word)
-            if value < Float32(0.0):
-                negative = True
-            elif value > Float32(0.0):
-                positive = True
+            positive = True
         i += Int(grid_dim.x) * Int(block_dim.x)
     if nonfinite:
         marks[unsafe_offset=0] = Int32(1)
@@ -59,19 +61,40 @@ def weight_marks_kernel(src: _U32P, n: Int64, marks: _I32P):
         marks[unsafe_offset=1] = Int32(1)
     if positive:
         marks[unsafe_offset=2] = Int32(1)
+    if zero:
+        marks[unsafe_offset=3] = Int32(1)
 
 
-def class_counts_parts_kernel(codes: _I32P, n: Int64, k: Int64, first: Int32, parts: _I32P, status: _I32P):
+def class_counts_parts_kernel[STEPPED: Bool](
+    codes: _I32P, n: Int64, k: Int64, first: Int32, parts: _I32P, status: _I32P, lengths: _F32P, steps: Int64,
+):
     """One thread a stripe of the rows: its own k counts, parts[t k + c] of the code `first` + c; a code outside `first` ..
-    `first` + k - 1 sets the status word (every writer stores 1)."""
+    `first` + k - 1 sets the status word (every writer stores 1). `STEPPED`: the rows are sequences of `steps` steps, one
+    after another, and a step from the sequence's length on is no row (`lengths`, whole numbers, one a sequence)."""
     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     var i = t
     while i < Int(n):
+        comptime if STEPPED:
+            var sequence = i // Int(steps)
+            if i - sequence * Int(steps) >= Int(lengths[unsafe_offset=sequence]):
+                i += Int(grid_dim.x) * Int(block_dim.x)
+                continue
         var c = Int(codes[unsafe_offset=i]) - Int(first)
         if c < 0 or c >= Int(k):
             status[unsafe_offset=0] = Int32(1)
         else:
             parts[unsafe_offset=t * Int(k) + c] = parts[unsafe_offset=t * Int(k) + c] + Int32(1)
+        i += Int(grid_dim.x) * Int(block_dim.x)
+
+
+def steps_filled_kernel(src: _U32P, n: Int64, steps: Int64, lengths: _F32P, dst: _U32P):
+    """One thread a step of sequences of `steps` steps, one after another: the step's word, or, from the sequence's length on
+    (`lengths`, whole numbers of 1 or more, one a sequence), its first step's."""
+    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    while i < Int(n):
+        var sequence = i // Int(steps)
+        var step = i - sequence * Int(steps)
+        dst[unsafe_offset=i] = src[unsafe_offset=i - step if step >= Int(lengths[unsafe_offset=sequence]) else i]
         i += Int(grid_dim.x) * Int(block_dim.x)
 
 
@@ -131,30 +154,62 @@ def block_zeros_kernel(dst: _U32P, first: Int64, n: Int64):
 
 def weight_marks_device(src: Int, n: Int) raises -> Int:
     """What slot `src`'s n float32 words hold as sample weights: 1 a NaN or an infinity, 2 a word below zero, 4 a word
-    above zero. No word: 0."""
+    above zero, 8 a zero (lane w1144: gbdt/gbdt_member.mojo counts such a row in no node). No word: 0."""
     if n < 1:
         return 0
     var ctx = x_prep_ctx()
     var store = X_PREP_STORE.get_or_create_ptr()
     var held = store[]._held(src, n)
-    var marks = ctx.enqueue_create_buffer[DType.int32](3)
+    var marks = ctx.enqueue_create_buffer[DType.int32](4)
     enqueue_fill(ctx, marks, Int32(0))
     ctx.enqueue_function[weight_marks_kernel](
         held.unsafe_ptr().unsafe_bitcast[UInt32](), Int64(n), marks.unsafe_ptr(), grid_dim=_grid(n), block_dim=_TPB)
-    var home = List[Int32](length=3, fill=Int32(0))
+    var home = List[Int32](length=4, fill=Int32(0))
     ctx.enqueue_copy(dst_ptr=home.unsafe_ptr(), src_buf=marks)
     ctx.synchronize()
     _ = marks^
     _ = held^  # the slot's buffer stays referenced past the scan
-    return (1 if home[0] != 0 else 0) | (2 if home[1] != 0 else 0) | (4 if home[2] != 0 else 0)
+    return ((1 if home[0] != 0 else 0) | (2 if home[1] != 0 else 0) | (4 if home[2] != 0 else 0)
+            | (8 if home[3] != 0 else 0))
 
 
-def class_counts_device(codes: Int, n: Int, k: Int, first: Int, counts_at: Int) raises -> Int:
+def steps_filled_device(src: Int, n: Int, steps: Int, lengths_at: Int) raises -> Int:
+    """A fresh slot of slot `src`'s n four-byte labels of n / steps sequences, each padded step (from the sequence's length
+    on: float32 whole numbers of 1 or more at the host address `lengths_at`) holding its first step's label, which is a
+    valid one: so the slot's distinct labels are the valid steps', whatever the padding held. The caller frees it."""
+    if n < 1 or steps < 1 or n % steps != 0 or n > 2147483646 or lengths_at == 0:
+        raise Error("x_prep: the labels of sequences need a length a sequence")
+    var ctx = x_prep_ctx()
+    var store = X_PREP_STORE.get_or_create_ptr()
+    var held = store[]._held(src, n)
+    var lengths = ctx.enqueue_create_buffer[DType.float32](n // steps)
+    ctx.enqueue_copy(dst_buf=lengths, src_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=lengths_at))
+    var slot = store[].create(ctx, n)
+    try:
+        var into = store[]._held(slot, n)
+        ctx.enqueue_function[steps_filled_kernel](
+            held.unsafe_ptr().unsafe_bitcast[UInt32](), Int64(n), Int64(steps), lengths.unsafe_ptr(),
+            into.unsafe_ptr().unsafe_bitcast[UInt32](), grid_dim=_grid(n), block_dim=_TPB)
+        ctx.synchronize()  # the host lengths are read by now; the reader copies the slot on its own context
+        _ = into^
+    except error:
+        store[].free(ctx, slot)
+        raise error^
+    _ = held^
+    _ = lengths^
+    return slot
+
+
+def class_counts_device(codes: Int, n: Int, k: Int, first: Int, counts_at: Int, lengths_at: Int = 0,
+                        steps: Int = 0) raises -> Int:
     """The rows of each of the k codes `first` .. `first` + k - 1 among slot `codes`' n int32 class codes, k int32 words at
     the host address `counts_at` (`first` 0: the classes; -1: a row of no class counted too, in the first word). A code
-    outside them: -1, and the words are not written."""
+    outside them: -1, and the words are not written. `steps` > 0: the codes are n / steps sequences' steps, of which each
+    sequence's first ones alone count, as many as its length, a float32 whole number at the host address `lengths_at`."""
     if n < 1 or k < 1 or n > 2147483646 or counts_at == 0 or (first != 0 and first != -1):
         raise Error("x_prep: the class counts of a y need 1 to 2^31 - 2 codes and a class")
+    if steps < 0 or (steps > 0 and (n % steps != 0 or lengths_at == 0)):
+        raise Error("x_prep: the class counts of sequences need a length a sequence")
     var ctx = x_prep_ctx()
     var store = X_PREP_STORE.get_or_create_ptr()
     var labels = store[]._held(codes, n)
@@ -166,9 +221,16 @@ def class_counts_device(codes: Int, n: Int, k: Int, first: Int, counts_at: Int) 
     var counts = ctx.enqueue_create_buffer[DType.int32](k)
     enqueue_fill(ctx, parts, Int32(0))
     enqueue_fill(ctx, status, Int32(0))
-    ctx.enqueue_function[class_counts_parts_kernel](
-        labels.unsafe_ptr().unsafe_bitcast[Int32](), Int64(n), Int64(k), Int32(first), parts.unsafe_ptr(),
-        status.unsafe_ptr(), grid_dim=blocks, block_dim=_TPB)
+    var lengths = ctx.enqueue_create_buffer[DType.float32](n // steps if steps > 0 else 1)
+    if steps > 0:
+        ctx.enqueue_copy(dst_buf=lengths, src_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=lengths_at))
+        ctx.enqueue_function[class_counts_parts_kernel[True]](
+            labels.unsafe_ptr().unsafe_bitcast[Int32](), Int64(n), Int64(k), Int32(first), parts.unsafe_ptr(),
+            status.unsafe_ptr(), lengths.unsafe_ptr(), Int64(steps), grid_dim=blocks, block_dim=_TPB)
+    else:
+        ctx.enqueue_function[class_counts_parts_kernel[False]](
+            labels.unsafe_ptr().unsafe_bitcast[Int32](), Int64(n), Int64(k), Int32(first), parts.unsafe_ptr(),
+            status.unsafe_ptr(), lengths.unsafe_ptr(), Int64(0), grid_dim=blocks, block_dim=_TPB)
     ctx.enqueue_function[class_counts_sum_kernel](
         parts.unsafe_ptr(), Int64(stripes), Int64(k), counts.unsafe_ptr(), grid_dim=_grid(k), block_dim=_TPB)
     var bad = List[Int32](length=1, fill=Int32(0))
@@ -180,6 +242,7 @@ def class_counts_device(codes: Int, n: Int, k: Int, first: Int, counts_at: Int) 
     _ = status^
     _ = counts^
     _ = labels^
+    _ = lengths^
     if bad[0] != 0:
         return -1
     var said = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=counts_at)

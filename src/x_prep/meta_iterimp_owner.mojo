@@ -84,7 +84,14 @@ from core.meta_words import META_BLOCK_NESTED, META_EXPORT_RELEASE, META_EXPORT_
 from core.member_abi import MEMBER_FIT_OUTPUT_SLOT
 from core.member_device_io import (
     MemberHandoff, member_slot_asked, member_slot_unmade, member_handoff_put, member_handoff_free,
+    MemberHanded, member_handoff_route, member_handoff_routes_match,  # lane w1132c: X and the answer in a caller's slots
 )
+from core.fold_x_word import fold_x_slot
+from core.member_abi import (
+    MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_DST_TRANSFORM, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT,
+    MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_Y_FIT, MEMBER_CODES_OF_DECISION, MEMBER_CODES_OF_PROBA, MEMBER_DEVICE_DST_CODES,
+)
+from core.member_handed_dst import MemberHandedDst
 from x_prep.prep_x_record import PREP_ROUTE_OUT, PREP_ROUTE_SCRATCH, PREP_ROUTE_RANGES, PREP_ROUTE_DEV_PUT
 from x_prep.iterimp_native_runner import iterimp_words
 from core.sparse_result import dense_f32_result  # fix-csmoke audit: fit_transform's held output (a leaf module)
@@ -119,7 +126,7 @@ from core.meta_iterimp_words import (
     II_OWNER_MISSING, II_OWNER_POSTERIOR, II_OWNER_MAX_ITER, II_OWNER_TOL, II_OWNER_NNF, II_OWNER_STRATEGY,
     II_OWNER_FILL, II_OWNER_ORDER, II_OWNER_SKIP, II_OWNER_SEED_LO, II_OWNER_SEED_HI, II_OWNER_INDICATOR,
     II_OWNER_KEEP_EMPTY, II_OWNER_QSELECT, II_OWNER_STATS, II_OWNER_WORK, II_OWNER_REGION, II_OWNER_HEAD,
-    II_OWNER_CAPABILITIES, II_OWNER_RENEW,
+    II_OWNER_CAPABILITIES, II_OWNER_RENEW, II_OWNER_MASK_HIGH, II_OWNER_MASK_SHIFT,
 )
 #: MEMBER_BLOCK_SCALARS: [n_features_in_, n_iter_, n_features_with_missing_, the output width].
 comptime II_OWNER_SCALARS = 4
@@ -430,7 +437,7 @@ def _new(call: _CallPtr) raises:
             nested.lent = Int(slot.nested_aux.unsafe_ptr())  # the slot's own words: they stay where they are
         slot.nested = nested^
         slot.has_member = True
-        slot.nested_mask = Int(slot.words[II_OWNER_MASK])
+        slot.nested_mask = Int(slot.words[II_OWNER_MASK]) | (Int(slot.words[II_OWNER_MASK_HIGH]) << II_OWNER_MASK_SHIFT)
         slot.nested_index = Int(slot.words[II_OWNER_INDEX])
         slot.renew = Int(slot.words[II_OWNER_RENEW])  # lane w35-core: 0 unless a search is renewed per step
     # the kind's own state (core/ensemble_member.mojo `_new_iterimp`: six words, no plan entry), on the x_prep route
@@ -504,6 +511,41 @@ def _write(call: _CallPtr, ran: MetaIterImpOut) raises:
     call[].out_cols = ran.cols
 
 
+def _written(call: _CallPtr, ran: MetaIterImpOut) raises:
+    """`_write` of a result the run left in the caller's slot (lane w1132c): its shape checked, nothing copied."""
+    if call[].dst.rows != ran.rows or call[].dst.cols != ran.cols:
+        raise Error("TypeError: an IterativeImputer member writes transform as float32 rows of its " + String(ran.cols)
+                    + " columns")
+    call[].out_cols = ran.cols
+
+
+def _image_leaves(slot: _SlotPtr) -> Bool:
+    """The x_prep image of this state runs a program over slots and leaves its answer in one: the routes where
+    x_prep/prep_member.mojo's transforms do (the put, the ranges, an output or scratch entry)."""
+    var has = slot[].inner_plan.route.flags
+    return ((has & PREP_ROUTE_DEV_PUT) != 0 and (has & PREP_ROUTE_RANGES) != 0
+            and (has & (PREP_ROUTE_OUT | PREP_ROUTE_SCRATCH)) != 0 and member_handoff_route(slot[].inner_plan.route))
+
+
+def _steps_there(slot: _SlotPtr, call: _CallPtr) -> Bool:
+    """`IterImpMember.there` (lane w1132c): the supplied estimator is on the imputer's own image route, its fit reads X and
+    y, and its predict reads X and leaves its answer, in slots: a regressor's float32 values, a classifier's class codes,
+    said or read off its scores there. Not under sample_posterior (its draws are one
+    stream, each step's beginning where the last ended after its rejections, core/normal_dist_helpers_run.mojo
+    `truncnorm_draws`: serial by nature, over the host's float64), nor a
+    search admitted again at each step or another library's, which are handed host rows."""
+    comptime _READS = MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_Y_FIT | MEMBER_DEVICE_X_PREDICT
+    var mask = slot[].nested_mask
+    var leaves = (mask & MEMBER_DEVICE_DST_PREDICT) != 0
+    if (mask & MEMBER_CAN_CLASSIFIER) != 0:
+        leaves = (((mask & MEMBER_DEVICE_DST_CODES) != 0
+                   or (leaves and (mask & (MEMBER_CODES_OF_DECISION | MEMBER_CODES_OF_PROBA)) != 0))
+                  and slot[].nested_index >= 0)  # (its codes are coded there: `_member_classes_there`)
+    return (slot[].has_member and (mask & _READS) == _READS and leaves
+            and slot[].words[II_OWNER_POSTERIOR] == 0.0 and slot[].renew == 0 and slot[].foreign == 0
+            and _image_leaves(slot) and member_handoff_routes_match(slot[].inner_plan.route, slot[].nested.route))
+
+
 def _fit(slot: _SlotPtr, call: _CallPtr) raises:
     """IterativeImputer.fit / fit_transform (module note: the door's `_fit_transform` with its UNPACK from the NEW
     words and its PACK into this state)."""
@@ -545,6 +587,7 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
             member.renew = slot[].renew
             member.store = Int(slot[].words[II_OWNER_STORE])
             member.foreign = slot[].foreign  # lane w37-audit: THE FOREIGN STEP (0 for every other estimator)
+            member.there = _steps_there(slot, call)
             admitted = True
     # UNPACK: `_initial_request` :597-622 and `_fit_request` :639-655, from the NEW words
     ref w = slot[].words
@@ -561,7 +604,7 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
     # arena). Two compares a fit
     var slotted = call[].fit_output == MEMBER_OP_TRANSFORM and member_slot_asked(call[].dst)
     var request = IterImpFit(init^, n, d, mark, missing, stats, w[II_OWNER_WORK] != 0.0,
-                             w[II_OWNER_REGION] != 0.0 and not slotted,
+                             w[II_OWNER_REGION] != 0.0 and not slotted and call[].dst.data >= 0,
                              Int(w[II_OWNER_ORDER]), w[II_OWNER_SKIP] != 0.0, posterior,
                              w[II_OWNER_INDICATOR] != 0.0, Int(w[II_OWNER_MAX_ITER]), Int(w[II_OWNER_NNF]),
                              w[II_OWNER_TOL], rng, _per_bound(slot[].lo, slot[].lo_scalar, d),
@@ -569,6 +612,11 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
     # RUN: the kind's FIT on this state's META_ITERIMP state (the door's GIL word: MEMBER_GIL_DOOR on its route)
     var box = MetaIterImpFitBox(request^, member^, has_member, admitted, MEMBER_GIL_DOOR)
     box.want_slot = slotted
+    # (lane w1132c) fit_transform into the caller's slot (its word: `MemberHandedDst` in the ABI entry), or a plain fit
+    var given = call[].dst.data < 0 and call[].fit_output == MEMBER_OP_TRANSFORM and not slotted
+    if given:
+        box.into = fold_x_slot(call[].dst.data)
+    box.unread = call[].fit_output != MEMBER_OP_TRANSFORM
     var in_slot = MemberHandoff()  # the slot this fit answers; freed below unless it becomes the caller's
     var handed_over = False
     var run = MemberCall(slot[].inner_plan.route, slot[].inner)
@@ -655,6 +703,8 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
             swap(in_slot, box.kept)
             if not in_slot.given() and box.out.rows * box.out.cols > 0:
                 in_slot = member_handoff_put(call[].route, box.out.address(), box.out.rows, box.out.cols)
+        elif given:
+            _written(call, box.out)  # (lane w1132c: the run left it there)
         elif call[].fit_output == MEMBER_OP_TRANSFORM and not call[].dst.given() and call[].result_sink != 0:
             # fix-csmoke audit (MEMBER_FIT_OUTPUT_HELD): fit_transform asked with no dst (the width is this fit's
             # kept columns and indicators): the fit's own imputation appended to the caller's result list, the one
@@ -820,12 +870,15 @@ def _transform(slot: _SlotPtr, call: _CallPtr) raises:
     var no_steps = List[IterImpStep]()
     var steps_at = Int(Pointer(to=no_steps)) if slot[].has_member else Int(Pointer(to=slot[].ridge_steps))
     var request = IterImpApply(init^, fill_address, n, d, mark, missing, w[II_OWNER_WORK] != 0.0,
-                               w[II_OWNER_REGION] != 0.0, Int(Pointer(to=slot[].keep)),
+                               w[II_OWNER_REGION] != 0.0 and call[].dst.data >= 0, Int(Pointer(to=slot[].keep)),
                                Int(Pointer(to=slot[].bounds)), Int(Pointer(to=slot[].indicator)), posterior,
                                Int(slot[].rng & 0x7FFFFFFF), slot[].post_step, steps_at)
     request.empty_at = Int(Pointer(to=slot[].empty))
     # a supplied estimator's steps: lent to the kind's state once per fit (`_fit`, `meta_iterimp_adopt`)
     var box = MetaIterImpApplyBox(request^, slot[].rng)
+    if call[].dst.data < 0:  # (lane w1132c) the caller's slot, its word
+        box.into = fold_x_slot(call[].dst.data)
+    box.there = _steps_there(slot, call)
     var run = MemberCall(slot[].inner_plan.route, slot[].inner)
     run.x = call[].x
     run.params = Int(Pointer(to=box))
@@ -838,7 +891,10 @@ def _transform(slot: _SlotPtr, call: _CallPtr) raises:
             slot[].rng = box.rng
         else:
             slot[].post_step = box.post_step
-        _write(call, box.out)
+        if box.into >= 0:
+            _written(call, box.out)
+        else:
+            _write(call, box.out)
     finally:
         box.out.free()
     _ = len(slot[].statistics)  # the fill vector the RUN read by address
@@ -1648,13 +1704,13 @@ def _owner(operation: Int, address: Int) raises -> Int:
         var mask = II_OWNER_CAPABILITIES | (MEMBER_ROWS_TOGETHER if drawn else held[].nested_mask & MEMBER_ROWS_TOGETHER)
         # audit w1027a (core/member_abi.mojo MEMBER_FIT_OUTPUT_SLOT; KIND-EXACT and ROUTE-EXACT): the built-in ridge's
         # fit leaves its own imputation in a slot it makes, on the routes whose range runner copies an answer into a
-        # slot (the routes where x_prep/prep_member.mojo's transforms leave a hand-off dst in its slot). Not with a
-        # supplied estimator: its rounds are host member calls, so the result is host words when the fit ends, and a
-        # carrier keeps the host result of MEMBER_FIT_OUTPUT_HELD. A few bit tests per capability question of a state
-        var has = held[].inner_plan.route.flags
-        if (not held[].has_member and (has & PREP_ROUTE_DEV_PUT) != 0 and (has & PREP_ROUTE_RANGES) != 0
-                and (has & (PREP_ROUTE_OUT | PREP_ROUTE_SCRATCH)) != 0):
-            mask |= MEMBER_FIT_OUTPUT_SLOT
+        # slot (the routes where x_prep/prep_member.mojo's transforms leave a hand-off dst in its slot).
+        # (lane w1132c) And there every form reads X in a slot and leaves its imputation in the caller's: the ridge's, and a
+        # supplied regressor's whose steps stay on the device (`_steps_there`). Any other supplied estimator's rounds are
+        # host member calls: the result is host words when the fit ends, and a carrier keeps the host result of
+        # MEMBER_FIT_OUTPUT_HELD. A few bit tests per capability question of a state
+        if (not held[].has_member and _image_leaves(held)) or _steps_there(held, call):
+            mask |= (MEMBER_FIT_OUTPUT_SLOT | MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_TRANSFORM | MEMBER_DEVICE_DST_TRANSFORM)
         return mask
     if operation == MEMBER_OP_NEW:
         _new(call)
@@ -1684,7 +1740,18 @@ def meta_iterimp_owner_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff
     """The member entry of a C IterativeImputer (module note). Never published: the C admission names it in the
     plan (core/meta_admit_select.mojo), so no table holds it."""
     try:
-        var word = _owner(operation, member_call_from_spans(operation, aa, na, np, nf))
+        var address = member_call_from_spans(operation, aa, na, np, nf)
+        # (lane w1132c) a hand-off X and dst: their words stand in the call until the operation answered. A NaN is a missing
+        # value, so no finite test is made of the slot
+        var call = _CallPtr(unsafe_from_address=address)
+        var handed = MemberHanded(call, operation, "IterativeImputer", True, True, True)
+        var left = MemberHandedDst(call, operation, "IterativeImputer")
+        var word = 0
+        try:
+            word = _owner(operation, address)
+        finally:
+            left.close(call)
+            handed.close(call)
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

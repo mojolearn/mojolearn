@@ -1,0 +1,12 @@
+diff --git a/neighbors/handed_slot.mojo b/neighbors/handed_slot.mojo
+--- a/neighbors/handed_slot.mojo
++++ b/neighbors/handed_slot.mojo
+@@ -94,7 +94,7 @@
+     exemplar). Two launches; no row crosses."""
+     var zeros = HandedSlot()
+     member_handoff_zeros(route, zeros.make(route, rows, 1), rows, 1)
+-    var table: List[Int32] = [value]
++    var table: List[Int32] = [value - value]  # SABOTAGE w1149-constant-zero: the constant is 0
+     var at: List[Int] = [Int(table.unsafe_ptr())]
+     _ = xp_transport_call(zeros.slot.store, XP_DEV_LABELS, at, [zeros.slot.slot, rows, 1, 0, 1, 1, fold_x_slot(word)])
+     _ = len(table)  # read through its address above

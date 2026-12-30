@@ -97,11 +97,12 @@ from randstreams.stream import rs_permutation_chain, rs_permutation_half
 # lane w830: the array work, on the device or its host twin
 from core.device_lent import lent_home
 from core.device_route import DeviceRoute
-from core.device_write import on_device
+from core.device_write import DEVICE_ARRAY_BIT, on_device
+from core.member_predict_dst import MemberLeft  # lane w1143: the drawn rows of a y in a slot
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 from core.member_device_io import (
-    MemberHandoff, MemberLent, member_device_averages, member_device_x, member_handoff_free, member_handoff_input,
-    member_handoff_new,
+    MemberHandoff, MemberLent, member_device_averages, member_device_x, member_handoff_adopt, member_handoff_finite,
+    member_handoff_free, member_handoff_input, member_handoff_new, member_word_view, member_x_word,
     member_handoff_part, member_handoff_read_view, member_handoff_replaced, member_handoff_route, member_handoff_rows,
     member_handoff_shuffles, member_handoff_sorted,
 )
@@ -199,7 +200,8 @@ def inspection_permutation_importance(a: _IntP, q: _IntP, f: _F64P) raises -> In
     var y = a[unsafe_offset=1]
     if y == 0:
         raise Error("TypeError: permutation_importance() missing 1 required positional argument: 'y'")
-    var y_dtype = q[unsafe_offset=3]
+    var y_dtype = q[unsafe_offset=3] & ~DEVICE_ARRAY_BIT
+    var y_lent = on_device(q[unsafe_offset=3])  # (lane w1143: float32 words in device memory)
     var y_cols = max(q[unsafe_offset=25], 1)
     if (y_dtype & 255) == MEMBER_LABELS_TEXT:
         y_cols = 1  # (texts are one label a row: their second extent is their bytes)
@@ -247,6 +249,19 @@ def inspection_permutation_importance(a: _IntP, q: _IntP, f: _F64P) raises -> In
     var copies = _Copies(entry[].plan.route, x, n, d, on_device(q[unsafe_offset=INSPECTION_X_DTYPE]))
     var importances = List[Float64]()
     var notices = List[Float64]()  # the scorer's warnings, of the baseline and of every copy
+    # A y LENT ON THE DEVICE (lane w1143): a scorer's metrics read it in one slot. It comes home, once and counted, for the
+    # estimator's own score of another kind, whose method reads host words, for an estimator on the CPU, and for a y with a NaN
+    # or an infinity, which the metric refuses in its words. One Bool test for a host y
+    var y_there = List[MemberLent]()
+    var y_home = List[Float32]()
+    if y_lent:
+        if not own and copies.device:
+            y_there.append(MemberLent(copies.route, y, n, y_cols))
+            if member_handoff_finite(copies.route, y_there[0].slot.view()):
+                y = member_x_word(y_there[0].slot.view())
+        if y > 0:
+            y_home = lent_home(y, n * y_cols)
+            y = Int(y_home.unsafe_ptr())
     try:
         if own:
             importances = _own_importances(copies, entry, seed, m, repeats, y, y_dtype, y_cols, weights)
@@ -255,6 +270,8 @@ def inspection_permutation_importance(a: _IntP, q: _IntP, f: _F64P) raises -> In
                                               weights, notices)
     finally:
         copies.release()
+    _ = len(y_there)  # (y's words, read through `y` above)
+    _ = len(y_home)
     var means = List[Float64](capacity=d)
     var stds = List[Float64](capacity=d)
     for c in range(d):  # driver-loop: over the columns (their repeats' mean and population standard deviation)
@@ -356,24 +373,37 @@ def _scorer_importances(mut copies: _Copies, estimator: Int, handle: Int, named:
                         mut notices: List[Float64]) raises -> List[Float64]:
     """permutation_importance's table, columns x repeats, by a scorer: one estimator call a batch of copies, then the
     metric of each (its warnings appended to `notices`). Text labels are coded once, here: a row's word is then its
-    int32 class code (msel_scorer_call.mojo `msel_scorer_value_of`)."""
+    int32 class code (msel_scorer_call.mojo `msel_scorer_value_of`). `y` negative (lane w1143): the word of a slot of float32
+    targets, which the metrics read there; the drawn rows' are gathered into a slot, once."""
     var texts = MselTextLabels()
     if (y_dtype & 255) == MEMBER_LABELS_TEXT:
         texts = msel_scorer_texts(estimator, y, copies.n)
     var whole = msel_scorer_prepare(handle, named, estimator, copies.n, y_cols, weights, texts.copy())
     copies.open(whole.entry, whole.op, whole.query)
-    var y32 = List[Float32](length=max(copies.n * y_cols, 1), fill=0.0)
-    if texts.given():
+    var y32 = List[Float32](length=1 if y < 0 else max(copies.n * y_cols, 1), fill=0.0)
+    if y < 0:
+        pass
+    elif texts.given():
         for i in range(copies.n):  # native data loop (the rows' class codes, as their bits)
             y32[i] = bitcast[DType.float32](texts.codes[i])
     else:
         member_convert(y, y_dtype, y_cols, Int(y32.unsafe_ptr()), MEMBER_F32, copies.n, y_cols, False)
-    var baseline = _named_scores(whole, copies.every_row(), 1, Int(y32.unsafe_ptr()), notices)[0]
+    var baseline = _named_scores(whole, copies.every_row(), 1, y if y < 0 else Int(y32.unsafe_ptr()), notices)[0]
     var rows = copies.draw(seed, m)
     copies.shuffle(seed, repeats)
-    var ys32 = List[Float32](length=max(m * y_cols, 1), fill=0.0)
-    var ys = _rows_of(Int(y32.unsafe_ptr()), rows, y_cols * 4)
-    unsafe_memcpy(dest=ys32.unsafe_ptr(), src=ys.unsafe_ptr().unsafe_bitcast[Float32](), count=m * y_cols)
+    var ys32 = List[Float32](length=1 if y < 0 else max(m * y_cols, 1), fill=0.0)
+    var ys_there = MemberLeft(MemberHandoff())
+    var ys_at = y  # (every row of a y in a slot: its own words)
+    if y >= 0:
+        var ys = _rows_of(Int(y32.unsafe_ptr()), rows, y_cols * 4)
+        unsafe_memcpy(dest=ys32.unsafe_ptr(), src=ys.unsafe_ptr().unsafe_bitcast[Float32](), count=m * y_cols)
+        ys_at = Int(ys32.unsafe_ptr())
+    elif m != copies.n:
+        var numbers = List[Int64](capacity=m)
+        for i in range(m):  # native data loop (the drawn rows' numbers, widened)
+            numbers.append(Int64(rows[i]))
+        ys_there.slot = member_handoff_rows(member_handoff_adopt(copies.route, member_word_view(y, copies.n, y_cols)), numbers)
+        ys_at = member_x_word(ys_there.slot.view())
     var ws = List[Float32]()
     if weights != 0:
         ws = _gather_f32_rows(weights, rows, 1)
@@ -386,13 +416,13 @@ def _scorer_importances(mut copies: _Copies, estimator: Int, handle: Int, named:
     var first = 0
     while first < blocks:  # driver-loop: over the batches of copies (one estimator call each)
         var count = min(per, blocks - first)
-        var scores = _named_scores(prepared, _permuted(copies, first, count, repeats), count, Int(ys32.unsafe_ptr()),
-                                   notices)
+        var scores = _named_scores(prepared, _permuted(copies, first, count, repeats), count, ys_at, notices)
         for bi in range(count):  # driver-loop: over the batch's copies (one importance each)
             importances[first + bi] = baseline - scores[bi]
         first += count
     _ = len(y32)  # read by the metrics through their addresses
     _ = len(ys32)
+    _ = ys_there.slot.given()
     _ = len(ws)
     return importances^
 

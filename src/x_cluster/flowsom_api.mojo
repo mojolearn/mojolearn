@@ -82,8 +82,10 @@ struct FlowsomResult(Movable):
     var lengths: List[Float32]
     var consensus: List[Float32]
     var radius: Float64
+    var labels_there: Int  # (lane w1149, a fit's; cluster/kmeans_variants_api.mojo VariantsResult's)
 
     def __init__(out self):
+        self.labels_there = 0
         self.codes = List[Float32]()
         self.labels = List[Int32]()
         self.dist = List[Float32]()

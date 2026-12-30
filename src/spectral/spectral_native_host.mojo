@@ -145,7 +145,8 @@ struct SpectralHostBackend(SpectralBackend):
         raise Error("Spectral native API: the host image has no resident store")
 
     @staticmethod
-    def query_resident_slot(handle: Int, slot: Int, shape: SpectralQueryShape) raises -> SpectralPrediction:
+    def query_resident_slot(handle: Int, slot: Int, shape: SpectralQueryShape, labels_there: Int,
+                            embedding_home: Bool) raises -> SpectralPrediction:
         raise Error("Spectral native API: the host image has no resident store")
 
     @staticmethod

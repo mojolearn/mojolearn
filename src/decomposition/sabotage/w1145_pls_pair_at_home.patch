@@ -1,0 +1,9 @@
+diff --git a/decomposition/pls_member.mojo b/decomposition/pls_member.mojo
+--- a/decomposition/pls_member.mojo
++++ b/decomposition/pls_member.mojo
+@@ -695,4 +695,4 @@
+         member_unsupported("a PLS member", asked)
+-    if asked != MEMBER_OP_PREDICT and call[].state != 0 and _rows_bits(call) & MEMBER_DEVICE_DST_TRANSFORM != 0:
++    if False and asked != MEMBER_OP_PREDICT and call[].state != 0 and _rows_bits(call) & MEMBER_DEVICE_DST_TRANSFORM != 0:  # SABOTAGE w1145-pls-pair-at-home: the two answers of a pair come to the host
+         member_second_there(call)  # (given y in a slot, both answers are left in slots: `_write`)
+

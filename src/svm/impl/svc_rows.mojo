@@ -64,6 +64,9 @@ comptime GLUE_C_ROWS = 8
 #: labels in pair row order for the Platt fit (10)
 comptime GLUE_FOLD = 9
 comptime GLUE_FOLD_FINISH = 10
+#: predict under break_ties=True into a hand-off slot: the first largest of a row's EPI_OVR scores, an int32 code (the
+#: device column's alone: svm/impl/svc_epilogue.mojo `largest_score_kernel`)
+comptime EPI_TIES = 11
 
 #: per-row status: 0 fine, 1 a zero divisor, 2 a log of a value <= 0
 comptime ST_OK = 0

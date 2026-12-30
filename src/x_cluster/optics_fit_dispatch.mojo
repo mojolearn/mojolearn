@@ -37,7 +37,9 @@ def optics_fit_dispatch[K: KMeansVariantsBackend](operation: Int,
                 fp.append(Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=ff)[unsafe_offset=i])
             # The backend supplies transport only. ENTRY_OPTICS still calls
             # optics_graph then optics_xi_ops or optics_dbscan_ops unchanged.
-            var previous = K.execute(ENTRY_OPTICS, _word(aa, 0), _word(pp, 0), knn_given, knn_words, ip, fp)
+            var dst = MutPointer[OpticsFitResult, MutUntrackedOrigin](unsafe_from_address=_word(aa, 1))
+            var previous = K.execute(ENTRY_OPTICS, _word(aa, 0), _word(pp, 0), knn_given, knn_words, ip, fp,
+                                     dst[].labels_there)
             if len(previous.f) != 2 or len(previous.i) != 4 or len(previous.s) != 0:
                 raise Error("OPTICS fit ABI: invalid result slots")
             var value = OpticsFitResult()
@@ -47,7 +49,8 @@ def optics_fit_dispatch[K: KMeansVariantsBackend](operation: Int,
             value.predecessor = previous.i.pop(0)
             value.labels = previous.i.pop(0)
             value.hierarchy = previous.i.pop(0)
-            MutPointer[OpticsFitResult, MutUntrackedOrigin](unsafe_from_address=_word(aa, 1))[] = value^
+            value.labels_there = previous.labels_there
+            dst[] = value^
             _ = ip^
             _ = fp^
         else:

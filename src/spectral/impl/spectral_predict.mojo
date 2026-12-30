@@ -36,6 +36,7 @@ from checks.numerics import (
 from cluster.kmeans_ivf_seam import spectral_kmeans_assign  # the cluster unit's kernels, once per predict
 from cluster.impl.kmeans_params import METRIC_L2_EXPANDED
 from core.device_zero import enqueue_fill
+from core.fold_x_device import fold_x_store_into  # lane w1144: THE LABELS THERE
 from neighbors.seam_knn import seam_knn_search, seam_knn_search_slot_queries  # the nbr stack's entry (split build)
 from spectral.checks.device_io import download_f32, download_i32, upload_f32
 from spectral.impl.labels_device import IDN_SPECTRAL_LABELS_DEVICE, download_labels_i32
@@ -247,6 +248,8 @@ def spectral_predict_run(
     mut d_cent: DeviceBuffer[DType.float32],
     train_rows: Optional[DeviceBuffer[DType.float32]] = None,
     query_rows: Optional[DeviceBuffer[DType.float32]] = None,
+    labels_there: Int = 0,
+    embedding_home: Bool = True,
 ) raises -> SpectralPrediction:
     """Steps 1 to 4 (module docstring) over the fitted state already on the
     device: `d_diag` (n_train), `d_vecs` (n_train x k), `d_mu` (k, from
@@ -260,7 +263,10 @@ def spectral_predict_run(
     read); host queries beside device training rows are uploaded once. The
     search is `knn_search_slot_queries`, `knn_search`'s own body on the same
     words (the index and queries copied device to device instead of from the
-    host), so the neighbor indices and every later step are the same."""
+    host), so the neighbor indices and every later step are the same.
+
+    THE LABELS THERE (lane w1144): `labels_there`, a slot's negative word: the labels are left in it, device to device, and
+    the answer's list of them is empty; `embedding_home` False: the extended embedding is not read home either."""
     var k = n_components
     comptime tpb = SPECTRAL_PREDICT_TPB
     var qgrid = (n_queries + tpb - 1) // tpb
@@ -427,7 +433,19 @@ def spectral_predict_run(
     spectral_kmeans_assign(
         ctx, d_out, n_queries, k, n_clusters, d_cent, d_labels, METRIC_L2_EXPANDED
     )
-    var emb = download_f32(ctx, d_out, n_queries * k)
+    var emb = List[Float32]()
+    if embedding_home:
+        emb = download_f32(ctx, d_out, n_queries * k)
+    if labels_there < 0:
+        # (a label is below n_clusters: the uint32 words are the int32 codes)
+        fold_x_store_into(ctx, labels_there, d_labels, n_queries)  # (waits: the buffers below outlive every launch)
+        _ = bad^
+        _ = h_idx^
+        _ = d_cols^
+        _ = d_vals^
+        _ = d_out^
+        _ = d_labels^
+        return SpectralPrediction(List[Int32](), emb^)
     var u_labels = List[UInt32]()
     var labels = List[Int32]()
     comptime if IDN_SPECTRAL_LABELS_DEVICE:

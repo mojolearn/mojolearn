@@ -1,0 +1,9 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -14619,4 +14619,4 @@
+                 member_handoff_columns(plan.route, answer.slot.view(), [Int32(col)], column.slot.view(), 0, 1.0)
+-            if log:
++            if False and log:  # SABOTAGE w1148-chain-log-unlogged: the later classifiers read the probabilities themselves
+                 _logged_there(slot, column.slot)
+             _ = answer.slot.given()  # read by the copy above

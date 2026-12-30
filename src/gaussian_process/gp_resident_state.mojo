@@ -126,7 +126,7 @@ def gpr_predict_resident_device(
         raise Error("gpr_predict_host: n_train must be positive, got " + String(n_train))
     if xt_addr == 0 or dual_addr == 0 or mean_addr == 0:
         raise Error("gpr_predict: a model or output address is null")
-    if return_std and (l_addr == 0 or var_addr == 0 or std_addr == 0 or clamped_addr == 0):
+    if return_std and (l_addr == 0 or (var_addr == 0 and std_addr >= 0) or std_addr == 0 or clamped_addr == 0):
         raise Error("gpr_predict: return_std needs the factor and the three variance outputs")
     if n_features <= 0:
         raise Error("gpr: X_star must have at least one feature, got " + String(n_features))

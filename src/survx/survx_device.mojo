@@ -24,7 +24,9 @@ Module state: the binding's DeviceContext slot (`_SURVX_DEVCTX_SLOT`, one per ti
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.neural_context import process_ctx
-from survival.device_words import surv_new_i as _i, surv_new_w as _w, surv_up_w as _up
+from survival.device_words import surv_down_w, surv_new_i as _i, surv_new_w as _w, surv_up_w as _up
+from core.fold_x_device import fold_x_store_into  # lane w1132c: a Fine-Gray row's subject as a cluster's code
+from core.soft_f64 import sf64_to_int
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from std.memory import bitcast
 from survival.common import F64P, mul
@@ -65,7 +67,7 @@ from survx.aft_newton import (
     aft_candidate_body, aft_accept_body, aft_state_errors,
 )
 from survx.aft import (
-    AftFit, AftPrepared, aft_state_init, aft_finish, aft_width, aft_who, aft_publish, aft_constant_column, RUN_AFT_FIT,
+    AftFit, AftPrepared, aft_state_init, aft_finish, aft_width, aft_who, aft_publish, aft_constant_column, aft_slot_means, RUN_AFT_FIT,
     FW_LEN, FW_KIND, FW_N, FW_P, FW_X, FW_T, FW_D, FW_WT, FW_PEN, FW_PREC, FW_RPREC, FW_MAXSTEPS, FW_INIT, FW_XA,
     FW_Q, FW_IC,
 )
@@ -153,9 +155,12 @@ def k_survx_zero_i32(dst: IP32, n: Int32):
 
 
 def _down(ctx: DeviceContext, buf: DeviceBuffer[DType.uint64], n: Int, addr: Int) raises:
-    """The first `n` words of `buf` into the host buffer at `addr`; waits."""
+    """The first `n` words of `buf` into the host buffer at `addr`; waits. Below 0, into a slot of float64 words."""
     if n <= 0:
         ctx.synchronize()
+        return
+    if addr < 0:
+        surv_down_w(ctx, buf, n, addr)  # (lane w1132c)
         return
     var view = buf.create_sub_buffer[DType.uint64](0, n)
     ctx.enqueue_copy(dst_ptr=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=addr), src_buf=view)
@@ -427,6 +432,9 @@ struct DeviceAftFit(Movable):
             ctx.enqueue_function[k_cox_moment](
                 _dp(mb), Int32(p), Int32(n), Int32(0), grid_dim=(_grid(p), 1, 1), block_dim=(SURVX_TPB, 1, 1),
             )
+            if Int(x) < 0:  # (lane w1132c) rows in a slot: their means say what the host's test of them does
+                _down(ctx, mb, p, Int(mean.unsafe_ptr()))
+                aft_slot_means(mean, p, who)
             var dev = ctx.enqueue_create_buffer[DType.uint64](n * p)
             ctx.enqueue_function[k_cox_square](
                 _dp(xb), _dp(mb), _dp(dev), Int32(n), Int32(p), grid_dim=(_grid(n), 1, 1), block_dim=(SURVX_TPB, 1, 1),
@@ -697,6 +705,12 @@ def k_fg_rows(dur: WP64, codes: WP64, wt: WP64, x: WP64, p: Int32, cause: UInt64
                      Int(q_max[unsafe_offset=0]), offs, dst_x, dst_start, dst_stop, dst_status, dst_weight, dst_subject)
 
 
+def k_fg_subject_codes(subject: WP64, dst: IP32, n: Int32):
+    var i = _tid()
+    if i < Int(n):
+        dst[unsafe_offset=i] = Int32(sf64_to_int(subject[unsafe_offset=i]))
+
+
 def _down_i32(ctx: DeviceContext, buf: DeviceBuffer[DType.int32]) raises -> Int:
     """The first word of an Int32 buffer (a count that sizes the next buffers); waits."""
     var got = List[Int32](length=1, fill=Int32(0))
@@ -852,7 +866,17 @@ def fg_expand_device(address: Int, count: Int) raises:
         _down(ctx, ostop, total, r[unsafe_offset=FGW_OSTOP])
         _down(ctx, ostatus, total, r[unsafe_offset=FGW_OSTATUS])
         _down(ctx, oweight, total, r[unsafe_offset=FGW_OWEIGHT])
-        _down(ctx, osubject, total, r[unsafe_offset=FGW_OSUBJECT])
+        if r[unsafe_offset=FGW_OSUBJECT] < 0:
+            # (lane w1132c) the rows stay there: the subject's number as the int32 code a clustered variance reads
+            var codes_of = ctx.enqueue_create_buffer[DType.int32](max(total, 1))
+            ctx.enqueue_function[k_fg_subject_codes](
+                osubject.unsafe_ptr(), codes_of.unsafe_ptr(), Int32(total), grid_dim=(_grid(total), 1, 1),
+                block_dim=(SURVX_TPB, 1, 1),
+            )
+            fold_x_store_into(ctx, r[unsafe_offset=FGW_OSUBJECT], codes_of, total)  # (waits)
+            _ = codes_of^
+        else:
+            _down(ctx, osubject, total, r[unsafe_offset=FGW_OSUBJECT])
         _ = ox^
         _ = ostart^
         _ = ostop^

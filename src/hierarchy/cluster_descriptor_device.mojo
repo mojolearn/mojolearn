@@ -14,6 +14,7 @@ from hierarchy.cluster_descriptor_schema import (
     HIERARCHY_CLUSTER_NEAREST, HIERARCHY_CLUSTER_DISTANCES,
     hierarchy_cluster_validate_call, hierarchy_cluster_validate_query,
 )
+from core.fold_x_device import fold_x_store_into
 from core.hostptr import f32_ptr, i32_ptr
 
 
@@ -52,13 +53,19 @@ def _hierarchy_cluster_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int,
             if operation == HIERARCHY_CLUSTER_NEAREST:
                 var labels = hierarchy_cluster_nearest(ops, xs, a, p)
                 var view = ops.i[labels].create_sub_buffer[DType.int32](0, p[0])
-                ops.ctx.enqueue_copy(dst_ptr=i32_ptr(a[3]), src_buf=view)
+                if a[3] < 0:  # (lane w1144: a hand-off slot's word)
+                    fold_x_store_into(ops.ctx, a[3], view, p[0])  # (waits)
+                else:
+                    ops.ctx.enqueue_copy(dst_ptr=i32_ptr(a[3]), src_buf=view)
                 ops.settle()
                 _ = view^
             else:
                 var dist = hierarchy_cluster_distances(ops, xs, a, p)
                 var view = ops.f[dist].create_sub_buffer[DType.float32](0, p[0] * p[1])
-                ops.ctx.enqueue_copy(dst_ptr=f32_ptr(a[2]), src_buf=view)
+                if a[2] < 0:
+                    fold_x_store_into(ops.ctx, a[2], view, p[0] * p[1])
+                else:
+                    ops.ctx.enqueue_copy(dst_ptr=f32_ptr(a[2]), src_buf=view)
                 ops.settle()
                 _ = view^
             _ = ops^

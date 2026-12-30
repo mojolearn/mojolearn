@@ -316,9 +316,10 @@ def _gpr_sample_y_run(
     """The GIL-free half of `gpr_sample_y_binding` (fold words: lane vdf-tail-a)."""
     var y = gpr_sample_y_host(
         model, x_star, n_star, n_samples, seed, unnorm=unnorm, y_std=y_std, y_mean=y_mean, xt_word=xt_word,
-        xs_word=xs_word, targets=targets, scales=scales,
+        xs_word=xs_word, targets=targets, scales=scales, to=out_addr,
     )
-    copy_f32(y.unsafe_ptr(), _f32_ptr(out_addr), n_star * n_samples * targets)
+    if out_addr >= 0:  # (below 0 a hand-off slot, which holds the draws)
+        copy_f32(y.unsafe_ptr(), _f32_ptr(out_addr), n_star * n_samples * targets)
 
 
 def _gpr_predict_cov_run(
@@ -337,9 +338,12 @@ def _gpr_predict_cov_run(
 ) raises:
     """The GIL-free half of `gpr_predict_cov_binding` (fold words: lane vdf-tail-a)."""
     var r = gpr_predict_cov_host(model, x_star, n_star, unnorm=unnorm, y_std=y_std, y_mean=y_mean,
-                                 xt_word=xt_word, xs_word=xs_word, targets=targets, scales=scales)
-    copy_f32(r.mean.unsafe_ptr(), _f32_ptr(mean_addr), n_star * targets)
-    copy_f32(r.cov.unsafe_ptr(), _f32_ptr(cov_addr), n_star * n_star * targets)
+                                 xt_word=xt_word, xs_word=xs_word, targets=targets, scales=scales,
+                                 mean_to=mean_addr, cov_to=cov_addr)
+    if mean_addr >= 0:  # (below 0 a hand-off slot, which holds the answer)
+        copy_f32(r.mean.unsafe_ptr(), _f32_ptr(mean_addr), n_star * targets)
+    if cov_addr >= 0:
+        copy_f32(r.cov.unsafe_ptr(), _f32_ptr(cov_addr), n_star * n_star * targets)
 
 
 # (lane w530-t6, 2026-12-20: `_cholesky_factor_run` / `_cholesky_solve_run` moved word for word to cholesky/estimator.mojo
@@ -427,11 +431,12 @@ def _gpr_optimize_run(
     rp: MutPointer[Float64, MutUntrackedOrigin],
     x_word: Int = 0,
     targets: Int = 1,
+    y_word: Int = 0,
 ) raises -> Int:
     """The GIL-free half of `gpr_optimize_binding`. `x_word` < 0: X is a
-    fold store slot (`gpr_optimize_device`), `x` empty."""
+    fold store slot (`gpr_optimize_device`), `x` empty; `y_word` the same of y."""
     var r = gpr_optimize_device(
-        x, n_train, n_features, y, spec, free, bounds, alpha, n_restarts, seed_lo, seed_hi, x_word, targets
+        x, n_train, n_features, y, spec, free, bounds, alpha, n_restarts, seed_lo, seed_hi, x_word, targets, y_word
     )
     for i in range(len(r.theta)):
         tp.unsafe_store(i, Float64(r.theta[i]))
@@ -453,9 +458,11 @@ def _gpr_lml_grad_run(
     sp: MutPointer[Float64, MutUntrackedOrigin],
     x_word: Int = 0,
     targets: Int = 1,
+    y_word: Int = 0,
 ) raises -> Int:
-    """The GIL-free half of `gpr_lml_grad_binding` (`x_word`: a fold store slot, lane vdf-tail-a)."""
-    var r = gpr_lml_grad_host(x, n_train, n_features, y, spec, free, alpha, x_word=x_word, targets=targets)
+    """The GIL-free half of `gpr_lml_grad_binding` (`x_word`: a fold store slot, lane vdf-tail-a; `y_word`: the
+    targets')."""
+    var r = gpr_lml_grad_host(x, n_train, n_features, y, spec, free, alpha, x_word=x_word, targets=targets, y_word=y_word)
     for i in range(len(r.grad)):
         gp.unsafe_store(i, Float64(r.grad[i]))
     sp.unsafe_store(0, Float64(r.info))

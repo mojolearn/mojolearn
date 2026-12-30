@@ -52,6 +52,11 @@ from core.member_device_io import (  # lane w1073: X in a hand-off slot (`member
     MemberHandoff, member_handoff_adopt, member_handoff_columns, member_handoff_free, member_handoff_new, member_handoff_rows,
     member_word_view,
 )
+from core.member_device_io import (  # lane w1143: targets made of a y in a slot (`MemberTargetRule`)
+    member_handoff_class_rows, member_handoff_class_weight_rows, member_handoff_input, member_handoff_mapped, member_x_word,
+    member_y_floats,
+)
+from core.member_predict_dst import MemberLeft
 from core.member_csr_x import member_csr_mark, member_laid_view
 from core.member_notices import member_notices_take  # `member_set_refused_notices`
 from core.step_words import StepWords
@@ -67,6 +72,35 @@ comptime _SET_SPLIT_WORDS = 1048576
 comptime MEMBER_SET_WORKER = UInt8(1)
 comptime MEMBER_SET_TURN_RELEASED = UInt8(2)
 comptime MEMBER_SET_TURN_HELD = UInt8(0)
+
+
+struct MemberTargetRule(Copyable, Movable):
+    """HOW ONE MEMBER'S TARGETS ARE MADE OF A y IN A HAND-OFF SLOT (lane w1143): what an ensemble of independent units (a
+    class against the others, a pair of classes, an output, a bag's draw) hands its set in the place of a target column a
+    unit. The set makes them on the device in the member's own turn, on whatever worker fits it, and frees them when its fit
+    has returned: a set of any number of units holds the targets of the units that are being fitted, and of no other."""
+    # The caller's y, a hand-off view of X's rows, one column or several outputs.
+    var y: MemberMatrix
+    # The output the member is fitted on (-1: y is one column).
+    var column: Int
+    # What each class code becomes, by a table: the first word the code -1's, then one a class (empty: the codes as they are).
+    var codes: List[Int32]
+    # The classes whose rows the member is fitted on, 1 in a table as `codes`; it reads those rows of X, ascending, and no
+    # others (empty: every row, or the rows of the member's own draw).
+    var kept: List[Int32]
+    # The targets are the codes as float32 numbers (a regressor fitted on classes).
+    var numbers: Bool
+    # A class weight's float32 word a class of y (empty: none): the member's weights are then each row's class word times its
+    # weight at the set's host address (0: 1), made on the device for that member's fit. A member that draws no rows.
+    var weighs: List[Float32]
+
+    def __init__(out self, y: MemberMatrix, column: Int = -1, numbers: Bool = False):
+        self.weighs = List[Float32]()
+        self.y = y
+        self.column = column
+        self.codes = List[Int32]()
+        self.kept = List[Int32]()
+        self.numbers = numbers
 
 
 struct MemberSetRun(Movable):
@@ -104,6 +138,9 @@ struct MemberSetRun(Movable):
     # its caller counted the classes each slot holds where it lies (the cover pass reads host words).
     var targets: List[Int]
     var weights: List[Int]
+    # THE TARGETS MADE IN A MEMBER'S TURN (lane w1143): one rule a member, or none at all. Such a set's targets are y's own
+    # word (below 0) and it is given `skip_lacking`.
+    var rules: List[MemberTargetRule]
     var y_dtype: Int
     # THE 2-D y (core/member_abi.mojo layout 4): the targets' columns, one per
     # output (1: every single-output caller). Each member's target address is
@@ -214,6 +251,7 @@ struct MemberSetRun(Movable):
         self.drawn_x = List[Int]()
         self.targets = List[Int]()
         self.weights = List[Int]()
+        self.rules = List[MemberTargetRule]()
         self.y_dtype = y_dtype
         self.y_cols = 1
         self.picks = List[Int]()
@@ -473,6 +511,92 @@ def member_slot_drawn(route: DeviceRoute, word: Int, rows: Int, cols: Int, row_d
         swap(held, narrow)
         member_handoff_free(narrow)  # the drawn rows of every column (none: one compare)
     return held^
+
+
+def member_marked_rows(route: DeviceRoute, x: MemberMatrix, y: MemberMatrix, marks: List[Int32], codes: List[Int32],
+                       numbers: Bool, mut block: MemberLeft, mut target: MemberLeft) raises -> Bool:
+    """The rows, ascending, of the classes that `marks` marks (`MemberTargetRule.kept`) of an X and int32 class codes in
+    hand-off slots, taken on the device: X's into the slot `block` holds, and what the table `codes` makes of their classes
+    into the one `target` holds, as float32 `numbers` when asked. No row comes home; a count of the rows does. False: no row
+    is of those classes. Four launches, and one more for the numbers."""
+    var marked = MemberLeft(member_handoff_mapped(route, y, marks))
+    var made = MemberLeft(member_handoff_mapped(route, y, codes))
+    if not marked.slot.given() or not made.slot.given():
+        raise Error("ValueError: y codes outside [0, n_classes)")
+    var rows = MemberLeft(member_handoff_class_rows(member_handoff_adopt(route, x), marked.slot, 1))
+    if not rows.slot.given():
+        return False
+    swap(block.slot, rows.slot)
+    var own = MemberLeft(member_handoff_class_rows(made.slot, marked.slot, 1))
+    swap(target.slot, own.slot)
+    if numbers:
+        _slot_as_numbers(route, target)
+    return True
+
+
+def _slot_as_numbers(route: DeviceRoute, mut target: MemberLeft) raises:
+    """The int32 codes of the slot `target` holds as float32 numbers, in a slot in its place. One launch."""
+    var words = target.slot.view()
+    words.dtype = MEMBER_I32
+    var floats = MemberLeft(member_y_floats(route, words))
+    swap(target.slot, floats.slot)  # (the codes go with `floats`)
+
+
+def _targets_made(run: MutPointer[MemberSetRun, MutUntrackedOrigin], u: Int, mut call: MemberCall,
+                  mut made: List[MemberLeft]) raises:
+    """Member `u`'s targets by its rule (`MemberTargetRule`) and, of a rule that keeps some classes' rows, its rows of X, in
+    slots that `made` holds: `call.y` and `call.x` are their views. Of a rule that says nothing but the draw or the column,
+    one launch each; none at all for a y that is read as it is."""
+    ref rule = run[].rules[u]
+    ref route = run[].plans[u].route
+    var dtype = MEMBER_F32 if rule.numbers else run[].target_dtype[u]
+    var y = rule.y
+    var target = MemberLeft(MemberHandoff())
+    if len(rule.kept) > 0:
+        var block = MemberLeft(MemberHandoff())
+        if not member_marked_rows(route, call.x, y, rule.kept, rule.codes, rule.numbers, block, target):
+            raise Error("mojolearn: internal error (please report it): a member's classes have no row")
+        call.x = block.slot.view()
+        call.y = target.slot.view()
+        call.y.dtype = dtype
+        made.append(block^)
+        made.append(target^)
+        return
+    if rule.column >= 0 and y.cols > 1:
+        var which: List[Int32] = [Int32(rule.column)]
+        target.slot = member_handoff_new(route, y.rows, 1)
+        member_handoff_columns(route, y, which, target.slot.view(), 0, 1.0)
+        y = target.slot.view()
+    if run[].picks[4 * u + 1] > 0:  # (the rows of the member's draw, as its rows of X are)
+        var drawn = MemberLeft(member_slot_drawn(route, member_x_word(y), y.rows, 1, run[].picks[4 * u],
+                                                 run[].picks[4 * u + 1], 0, 0, run[].index_dtype == MEMBER_I64))
+        swap(target.slot, drawn.slot)  # (a column goes with `drawn`)
+        y = target.slot.view()
+    if len(rule.codes) > 0:
+        y.dtype = MEMBER_I32
+        var mapped = MemberLeft(member_handoff_mapped(route, y, rule.codes))
+        if not mapped.slot.given():
+            raise Error("ValueError: y codes outside [0, n_classes)")
+        swap(target.slot, mapped.slot)
+        y = target.slot.view()
+    if rule.numbers:
+        if target.slot.given():
+            _slot_as_numbers(route, target)
+        else:
+            y.dtype = MEMBER_I32
+            target.slot = member_y_floats(route, y)
+        y = target.slot.view()
+    call.y = y
+    call.y.dtype = dtype
+    made.append(target^)
+    if len(rule.weighs) > 0:
+        var own = MemberLeft(MemberHandoff())
+        if run[].weights[u] > 0:
+            own.slot = member_handoff_input(route, run[].weights[u], rule.y.rows, 1)
+        var weights = MemberLeft(member_handoff_class_weight_rows(route, rule.y, rule.weighs, own.slot.slot))
+        call.weights = weights.slot.view()
+        made.append(own^)
+        made.append(weights^)
 
 
 def _set_gather_span[with_x: Bool = True](run: MutPointer[MemberSetRun, MutUntrackedOrigin], u: Int, first: Int, count: Int,
@@ -749,6 +873,7 @@ def _member_set_unit(address: Int, u: Int, alone: Bool) raises:
         w_offer = 0
     var done = False
     var block = MemberHandoff()
+    var made = List[MemberLeft]()  # (lane w1143: `_targets_made`)
     try:
         call.x = member_laid_view(form, x_address, rows, cols) if form != 0 else member_word_view(x_address, rows, cols)
         call.x.steps = run[].steps
@@ -826,6 +951,8 @@ def _member_set_unit(address: Int, u: Int, alone: Bool) raises:
                 call.y_given = MemberMatrix(Int(given_part.unsafe_ptr()), n, run[].y_cols, MEMBER_F64)
             if w_address != 0:
                 call.weights = MemberMatrix(w_address, n, 1)
+        if len(run[].rules) > 0:  # (lane w1143: its targets made now; one compare a fit)
+            _targets_made(run, u, call, made)
         if len(run[].plans[u].fit_options) > 0:
             # audit doors-meta G (P3 a): a NESTED estimator's own fit option words, carried by its plan from its
             # construction (ensemble/meta_admit.mojo `meta_nested_carry`), as its standalone fit hands them
@@ -881,6 +1008,7 @@ def _member_set_unit(address: Int, u: Int, alone: Bool) raises:
         _ = len(y_part)
         _ = len(w_part)
         _ = len(given_part)
+        _ = len(made)  # (and the slots of its made targets, read by the fit)
 
 
 def _member_set_lane(address: Int, lane: Int):
@@ -1195,7 +1323,7 @@ def member_fit_extras_apply(extras: MemberFitExtras, mut call: MemberCall, colum
     the caller keeps `held` alive until the fit returns, and clears
     `call.eval_x` after it (`member_fit_extras_clear`)."""
     if extras.weights != 0:
-        call.weights = MemberMatrix(extras.weights, extras.rows, 1)
+        call.weights = member_word_view(extras.weights, extras.rows, 1)  # (lane w1143: a host address, or a slot's word)
     if extras.option_count > 0:
         # lane wiring-core (G01 W1): the member's own fit option words (RFE.fit's forwarded keywords), lent
         call.params = extras.options

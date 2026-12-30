@@ -26,6 +26,8 @@ x_prep/prep_fn_entry.mojo `_form` (the preprocessing function forms, lane w520-s
   .call(operation, x, field, fields)           one call of a rows method (transform) on the fitted state, its first
                                                output appended under the name `field`
   FormX(form, address, rows, cols, dtype_word) the X such a fit or call takes, lent on the device or the host's
+  FormBeside(form, x, address, rows, cols, dtype_word, reads)
+                                               the y or the sample weights beside it, the same way
   .notices(texts, categories)                  the warnings the fit left, as the class's caller reads them (lane w708a)
 
 Imports: the slot's wrappers (core/verify_c.mojo: the slot, the named values' C form, column calls), the member ABI's
@@ -100,11 +102,11 @@ struct EstimatorForm(Movable):
         var w_len = weights.rows * max(weights.cols, 1) if weights.rows > 0 else 0
         if fit_output == 0:
             verify_c_fit(self.family, self.state, x.data, x.rows, x.cols, x.dtype, y_at, y.rows, y.cols,
-                         MEMBER_F32, w_at, w_len, MEMBER_F32, 0, 0, fit_keys, fit_values)
+                         y.dtype, w_at, w_len, weights.dtype, 0, 0, fit_keys, fit_values)
             return
         var shape: List[Int64] = [Int64(dst.rows), Int64(dst.cols)]
         var handle = verify_c_call(self.family, self.state, MEMBER_OP_FIT, x.data, x.rows, x.cols, x.dtype, y_at,
-                                   y.rows, y.cols, MEMBER_F32, w_at, w_len, MEMBER_F32, fit_keys, fit_values,
+                                   y.rows, y.cols, y.dtype, w_at, w_len, weights.dtype, fit_keys, fit_values,
                                    List[String](), List[Int](), List[Int64](), List[Int](), List[Int64](), dst.data, 2,
                                    Int(shape.unsafe_ptr()), MEMBER_F32, fit_output)
         _ = len(shape)  # read through its address during the call (AGENTS.md part 6)
@@ -176,4 +178,46 @@ struct FormX(Movable):
 
     def keep(self):
         """Named after the operation that read the rows."""
+        pass
+
+
+#: what `FormBeside` asks of the class (core/verify_c.mojo `verify_c_member_reads`): a fit's y, its sample weights
+comptime FORM_READS_Y = 2
+comptime FORM_READS_WEIGHTS = 8
+
+
+struct FormBeside(Movable):
+    """The y or the sample weights of a form's one fit beside its `FormX` (lane w1143), as `EstimatorForm.fit` takes them
+    (`view`; address 0: none): the caller's host words, or float32 words lent on the device, which the class is lent as a
+    session lends them where its fit reads them there beside a lent X, and which come home once, counted, elsewhere. Named
+    after the fit (`keep`). One bit test for host words."""
+    var record: List[Int64]
+    var home: List[Float32]
+    var view: MemberMatrix
+
+    def __init__(out self, form: EstimatorForm, x: FormX, address: Int, rows: Int, cols: Int, dtype_word: Int,
+                 reads: Int) raises:
+        """`reads`: FORM_READS_Y or FORM_READS_WEIGHTS; `cols` 1: a vector."""
+        self.record = List[Int64]()
+        self.home = List[Float32]()
+        self.view = MemberMatrix()
+        if address == 0:
+            return
+        self.view = MemberMatrix(address, rows, cols, MEMBER_F32)
+        if not on_device(dtype_word) or rows * cols <= 0:
+            return
+        if not on_device(x.view.dtype) or (verify_c_member_reads(form.family, form.state, MEMBER_OP_FIT, -1) & reads) != reads:
+            self.home = lent_home(address, rows * cols)
+            self.view.data = Int(self.home.unsafe_ptr())
+            return
+        var dims: List[Int] = [rows]
+        if cols > 1:
+            dims.append(cols)
+        # (`FormX` waited for the session's queue: these words were made before that wait too)
+        self.record = device_lend_record(address, MEMBER_F32, dims)
+        self.view.data = Int(self.record.unsafe_ptr())
+        self.view.dtype = device_lend_word(MEMBER_F32)
+
+    def keep(self):
+        """Named after the fit that read the words."""
         pass

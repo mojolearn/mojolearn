@@ -89,8 +89,9 @@ comptime II_OWNER_FAMILY = 2        # the supplied estimator's member family (-1
 comptime II_OWNER_NESTED_KIND = 3   # its kind
 comptime II_OWNER_INDEX = 4         # its schema estimator (its class name for the door's words)
 comptime II_OWNER_MASK = 5          # its kind-exact capability mask (the door's `member_kind_capabilities`), II_OWNER_MASK_BITS
-#: the capability bits word II_OWNER_MASK carries: those a float64 word holds exactly (the owner reads none above them)
+#: the capability bits word II_OWNER_MASK carries: those a float64 word holds exactly; word II_OWNER_MASK_HIGH the others
 comptime II_OWNER_MASK_BITS = 9007199254740991  # 2^53 - 1
+comptime II_OWNER_MASK_SHIFT = 53
 comptime II_OWNER_MARK = 6          # missing_values is a number (1.0; `_missing_mark`)
 comptime II_OWNER_MISSING = 7       # its value
 comptime II_OWNER_POSTERIOR = 8     # sample_posterior (truth)
@@ -134,7 +135,10 @@ comptime II_RENEW_HANDED = 2
 #: member body reaches the search admission by a static call (the admission resolves every member's entry: a static
 #: path back into it from a member closes a cycle through an address the compiler refuses).
 comptime II_RENEW_LATE_KEY = -1002
-comptime II_OWNER_HEAD = 25         # then: m, the supplied estimator's m NEW words; the lower bounds; the upper bounds
+#: (lane w1132c) the supplied estimator's capability bits from 2^53 up, shifted down: MEMBER_DEVICE_Y_FIT and
+#: MEMBER_DEVICE_DST_CODES, by which its steps stay on the device (x_prep/meta_iterimp_owner.mojo `_steps_there`)
+comptime II_OWNER_MASK_HIGH = 25
+comptime II_OWNER_HEAD = 26         # then: m, the supplied estimator's m NEW words; the lower bounds; the upper bounds
 
 #: The capabilities of every state of this entry (and the union): fit (fit_transform with fit_output TRANSFORM),
 #: transform, the attributes' export, the supplied estimator's steps' fit notices; fix-csmoke audit: fit_transform's

@@ -1,10 +1,10 @@
 diff --git a/umap/manifold_member.mojo b/umap/manifold_member.mojo
 --- a/umap/manifold_member.mojo
 +++ b/umap/manifold_member.mojo
-@@ -2333,5 +2333,5 @@
+@@ -2475,5 +2475,5 @@
              caps |= MEMBER_DEVICE_DST_TRANSFORM
              if (caps & MEMBER_CAN_SCOPE) != 0:
 -                caps |= MEMBER_DEVICE_X_FIT  # (`_fit_handed`: a fit keeps its rows in the metrics store)
 +                pass  # SABOTAGE w1073-map-rows-home: the fit does not say that it reads a slot
                  caps |= MEMBER_DEVICE_X_TRANSFORM  # (lane w1132: `_transform_handed`)
-         return caps
+                 caps |= MEMBER_DEVICE_Y_FIT  # (lane w1144: `_target_there`, beside X)

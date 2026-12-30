@@ -125,6 +125,8 @@ from ensemble.ensemble_member import (
     meta_state_output_plans, META_MULTI_CLASSIFIER, META_OVR, META_VOTE_CLASSIFIER, META_STACK_CLASSIFIER, META_BAG_CLASSIFIER, META_RFE_CLASSIFIER, META_RFE_REGRESSOR,
 )
 from ensemble.meta_admit import meta_admit_encode
+from ensemble.meta_admit import meta_admit_encode_there  # lane w1143: labels in a slot (`_values_given`)
+from core.member_device_io import member_is_handoff
 from core.member_labels import MEMBER_CLASSES_LABELS
 from core.member_labels_types import MemberLabels
 from core.member_state_table import MEMBER_STATE_LIBRARY
@@ -265,7 +267,9 @@ def _values_given(entry: MemberStatePtr, y: MemberMatrix, classes: Int, mut fit:
     # (class codes of several outputs are labels to each output, which its admission encoded: `meta_vote_renew`)
     if fit.encoded() or (classes == MEMBER_CLASSES_LABELS and y.given()):
         if not fit.encoded():
-            if (kind == META_UNION or kind == META_COLUMNS) and y.cols == 1:
+            if member_is_handoff(y):  # (lane w1143: the kinds of `meta_y_there` alone are lent one)
+                meta_admit_encode_there(entry[].plan.route, y, entry[].record.name, fit)
+            elif (kind == META_UNION or kind == META_COLUMNS) and y.cols == 1:
                 meta_admit_encode(y, entry[].record.name, fit)  # (every entry that reads y reads classes: `union_mask`)
             elif kind == META_RFE_CLASSIFIER or kind == META_ADA_CLASSIFIER:
                 # (no kind of `meta_labels_encode`'s: a selector below which a step reads y as numbers was told the codes)

@@ -41,8 +41,10 @@ def centroid_fit_dispatch[K: KMeansVariantsBackend](operation: Int,
             var which = ENTRY_MEANSHIFT if operation == CENTROID_FIT_MEANSHIFT else ENTRY_AFFINITY
             # These are the original run_entry routes and tuned kernels, not
             # any KMeans fit. The backend supplies their shared transport only.
-            var old = K.execute(which, _word(aa, 0), _word(pp, 0), _word(aa, 1), _word(pp, 1), ip, fp)
+            var dst = MutPointer[CentroidFitResult, MutUntrackedOrigin](unsafe_from_address=_word(aa, 2))
+            var old = K.execute(which, _word(aa, 0), _word(pp, 0), _word(aa, 1), _word(pp, 1), ip, fp, dst[].labels_there)
             var value = CentroidFitResult()
+            value.labels_there = old.labels_there
             if operation == CENTROID_FIT_MEANSHIFT:
                 if len(old.f) != 1 or len(old.i) != 1 or len(old.s) != 3:
                     raise Error("cluster centroid fit ABI: invalid MeanShift result slots")
@@ -61,7 +63,6 @@ def centroid_fit_dispatch[K: KMeansVariantsBackend](operation: Int,
                 value.labels = old.i.pop(0)
                 value.iterations = Int(old.s[0])
                 value.clusters = len(value.center_indices)
-            var dst = MutPointer[CentroidFitResult, MutUntrackedOrigin](unsafe_from_address=_word(aa, 2))
             dst[] = value^
             _ = ip^
             _ = fp^

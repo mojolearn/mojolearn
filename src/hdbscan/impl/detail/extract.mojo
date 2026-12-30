@@ -100,6 +100,7 @@ from hdbscan.impl.detail.tree_device import (
     td_take_f32,
     td_take_i32,
 )
+from core.fold_x_device import fold_x_store_into  # lane w1144: `labels_there`
 from hierarchy.checks.edge_order import weight_order_key, weight_order_unkey
 from std.math import isinf, isnan
 
@@ -491,8 +492,9 @@ def _extract_one_read(
     cluster_selection_method: Int,
     allow_single_cluster: Bool,
     max_cluster_size_in: Int,
+    labels_there: Int = 0,
 ) raises -> ExtractOutput:
-    """`extract_clusters` at epsilon 0 with one wait (block comment above)."""
+    """`extract_clusters` at epsilon 0 with one wait (block comment above; `labels_there`, its word, one more)."""
     var n_clusters = tree.n_clusters
     var n_leaves = tree.n_leaves
     var n_edges = tree.n_edges
@@ -704,6 +706,8 @@ def _extract_one_read(
     var h_scores = td_take_f32(s_scores, n_selected)
     var h_probs = td_take_f32(s_probs, n_leaves)
     var n_outliers = Int(s_out.unsafe_ptr().unsafe_load(0))
+    if labels_there < 0:
+        fold_x_store_into(ctx, labels_there, final, n_leaves)
     _ = s_raw^
     _ = s_final^
     _ = s_isc^
@@ -750,10 +754,13 @@ def extract_clusters(
     allow_single_cluster: Bool,
     max_cluster_size_in: Int,
     cluster_selection_epsilon: Float32,
+    labels_there: Int = 0,
 ) raises -> ExtractOutput:
     """`extract.cuh:246-314`, then the runner's tail (`runner.h:208-233`:
     max_lambda, the stability scores, the label remap) and the
-    probabilities, all on the device over `tree`."""
+    probabilities, all on the device over `tree`. `labels_there` (lane
+    w1144): below 0, a slot's word the final labels are copied into too,
+    device to device, as int32 (core/fold_x_device.mojo)."""
     # IDENTICAL on every vendor (IDN_HDB_SELECT_ONE_READ): the same passes
     # with no wait between them and one readback (epsilon 0 only).
     # TOMBSTONE: MOJOLEARN_HDB_SELECT_DEVICE (its FAST Apple term here) deleted 2026-11-15 by lane/expdel2-11-cluster; code recoverable at aab954d195.
@@ -762,7 +769,7 @@ def extract_clusters(
         if cluster_selection_epsilon == Float32(0.0):
             return _extract_one_read(
                 ctx, tree, cluster_selection_method, allow_single_cluster,
-                max_cluster_size_in,
+                max_cluster_size_in, labels_there,
             )
     var n_clusters = tree.n_clusters
     var n_leaves = tree.n_leaves
@@ -873,6 +880,8 @@ def extract_clusters(
         h_inv = td_download_i32(ctx, inverse, n_selected)
         h_probs = td_download_f32(ctx, probs, n_leaves)
         n_outliers = td_read_i32(ctx, n_out, 0)
+    if labels_there < 0:
+        fold_x_store_into(ctx, labels_there, final, n_leaves)
     _ = stabilities^
     _ = is_cluster^
     _ = label_map^

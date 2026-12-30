@@ -85,6 +85,9 @@ from core.member_abi import (
 )
 # lane w19-core: UnobservedComponents' state walk (export by index, import) through the walk's common part
 from core.member_abi import MEMBER_OP_IMPORT, MEMBER_CAN_IMPORT, MEMBER_IMPORT_DONE, MEMBER_BLOCK_BY_INDEX
+from core.member_abi import MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_X_QUERY
+from core.member_device_io import MemberHanded, member_handoff_infinite, member_handoff_route, member_word_view
+from core.member_predict_dst import member_call_at
 from core.member_walk import walk_name, walk_take_f32, walk_take_f64, walk_take_scalars
 from core.entry_table import entry_ref_call
 from core.native_descriptor_abi import NativeDescriptorError
@@ -561,10 +564,21 @@ def ss_observations(x: MemberMatrix, who: String) raises -> _Dims:
     if nf < 1 or nt < 1 or m < 1:
         var shape: List[Int] = [nf, nt, m]
         raise Error("ValueError: " + who + ": X has no observations, shape " + shape_text(shape))
-    if host_any_inf_f32(_F32P(unsafe_from_address=x.data), nf * nt * m):
-        raise Error("ValueError: " + who + ": X holds an infinity (NaN marks a missing observation; infinities "
-                    + "are refused)")
+    if x.data >= 0 and host_any_inf_f32(_F32P(unsafe_from_address=x.data), nf * nt * m):  # (a slot's: `_there_tested`)
+        raise Error(_infinity_words(who))
     return _Dims(nf, nt, m, single)
+
+
+def _infinity_words(who: String) -> String:
+    return ("ValueError: " + who + ": X holds an infinity (NaN marks a missing observation; infinities "
+            + "are refused)")
+
+
+def _there_tested(call: _CallPtr, who: String) raises:
+    """`ss_observations`' test of observations in a hand-off slot (`call.x` its word), made on the device: one flag."""
+    if call[].x.data < 0 and member_handoff_infinite(
+            call[].route, member_word_view(call[].x.data, call[].x.rows, call[].x.cols)):
+        raise Error(_infinity_words(who))
 
 
 def _given_shape(rows: Int, cols: Int, vector: Bool) -> List[Int]:
@@ -1682,11 +1696,13 @@ def _predict(slot: _SlotPtr, call: _CallPtr) raises:
     elif kind == SS_MEMBER_KALMAN:
         var opts = _options(call)
         var job = ss_kalman_job(slot, call[].x, query, _F64P(unsafe_from_address=opts[0]), opts[1])
+        _there_tested(call, "KalmanFilter." + _method_name(query))
         _run(call, job)
         _filter_keep(slot, job^)
     else:
         var opts = _options(call)
         var job = ss_nonlinear_job(slot, call[].x, query, _F64P(unsafe_from_address=opts[0]), opts[1])
+        _there_tested(call, _class_name(kind) + "." + _method_name(query))
         _run(call, job)
         _filter_keep(slot, job^)
     slot[].b_single = call[].x.steps <= 0  # lane doors-data D2: one filter unless X came with its steps (rank 3)
@@ -2086,6 +2102,10 @@ def _statespace_member(operation: Int, address: Int) raises -> Int:
         if call[].state == 0:
             return _CAPABILITIES
         var probe = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
+        if probe[].kind != SS_MEMBER_UC and member_handoff_route(call[].route):
+            # a filter's queries read their observations in a slot (statespace/device.mojo `_up`); its results are arrays
+            # of the state
+            return _capabilities(probe[].kind) | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_X_QUERY
         return _capabilities(probe[].kind)
     if operation == MEMBER_OP_NEW:
         if not call[].params:
@@ -2126,7 +2146,14 @@ def statespace_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff:
                          result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The member entry of the state-space family (schema `MEMBER_ABI`)."""
     try:
-        var word = _statespace_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        var address = member_call_from_spans(operation, aa, na, np, nf)
+        var call = member_call_at(address)
+        var handed = MemberHanded(call, operation, "state-space")  # (one compare for observations in host words)
+        var word = 0
+        try:
+            word = _statespace_member(operation, address)
+        finally:
+            handed.close(call)
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

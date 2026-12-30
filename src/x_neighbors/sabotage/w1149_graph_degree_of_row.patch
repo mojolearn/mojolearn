@@ -1,0 +1,11 @@
+diff --git a/x_neighbors/lp_knn.mojo b/x_neighbors/lp_knn.mojo
+--- a/x_neighbors/lp_knn.mojo
++++ b/x_neighbors/lp_knn.mojo
+@@ -78,6 +78,6 @@
+             # the Laplacian's one body (spectral/lap_cells.mojo): sqrt with zero to one, SciPy's division
+             # scale (the column's scale first), the cells ls_laplacian_deg_item uses on the dense graph
+             var wi = lap_sqrt_one[DType.float32](Float32(deg.unsafe_load(i)))
+-            var wj = lap_sqrt_one[DType.float32](Float32(deg.unsafe_load(j)))
++            var wj = wi  # SABOTAGE w1149-graph-degree-of-row: the row's degree twice
+             value = lap_scale_div(Float32(1), wi, wj)
+         vals.unsafe_store(i * k + e, value)

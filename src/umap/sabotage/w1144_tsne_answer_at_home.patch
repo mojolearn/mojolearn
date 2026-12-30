@@ -1,0 +1,11 @@
+diff --git a/umap/tsne_member.mojo b/umap/tsne_member.mojo
+--- a/umap/tsne_member.mojo
++++ b/umap/tsne_member.mojo
+@@ -471,6 +471,6 @@
+         # each copy the slot's words into a buffer of their own and test them there; the state keeps none of X. (lane w1144)
+         # and fit_transform's embedding left in a slot (`_fit`)
+         return _CAPABILITIES | (
+-            (MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_DST_TRANSFORM) if member_handoff_route(call[].route) else 0)
++            MEMBER_DEVICE_X_FIT if member_handoff_route(call[].route) else 0)  # SABOTAGE w1144-tsne-answer-at-home: fit_transform answers host words
+     if operation == MEMBER_OP_NEW:
+         if not call[].params or not _param_count_fits(call):

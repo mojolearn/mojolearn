@@ -240,6 +240,7 @@ def fit_hdbscan(
     mst_distance: Int = 0,
     knn_given: Int = 0,
     knn_width: Int = 0,
+    labels_there: Int = 0,
 ) raises -> HDBSCANOutput:
     """`runner.h:152-234` `_fit_hdbscan`, with their `build_linkage`
     (`:54-150`) inlined at the point their `:170` calls it -- one Mojo
@@ -255,6 +256,8 @@ def fit_hdbscan(
     `knn_given` / `knn_width` (lane w749b, algorithm='kd_tree' / 'ball_tree'; 0: the fit's own k-NN): the host
     address of n_rows x knn_width float32 distances, each row's `knn_width` = k nearest rows nearest first (the row
     itself first), found by a tree on the library's column; `build_mr_linkage` takes the core distances from them.
+
+    `labels_there` (lane w1144): `extract_clusters`' (fit_predict's labels left in a caller's slot too).
     """
     # NOT THEIRS, and it is first on purpose. `build_mr_linkage` refuses
     # `n_rows < 2` too, but only after this function has sized `n_edges =
@@ -371,7 +374,7 @@ def fit_hdbscan(
     var ext = extract_clusters(
         ctx, dtree, params.cluster_selection_method,
         params.allow_single_cluster, params.max_cluster_size,
-        params.cluster_selection_epsilon,
+        params.cluster_selection_epsilon, labels_there,
     )
 
     if st_on:

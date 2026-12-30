@@ -11,7 +11,7 @@ from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from core.core_devctx_slot import CORE_DEVCTX_SLOT
-from core.fold_x_device import fold_x_store_into
+from core.fold_x_device import fold_x_fill_at, fold_x_store_into
 from core.neural_context import process_ctx
 from core.stable_radix_sort import stable_radix_bsum_len, stable_radix_counts_len, stable_radix_sort_pairs_u32
 from core.transfer import transfer_download_list
@@ -52,9 +52,13 @@ def dm_place_kernel(places: DmU, v: DmW, at: Int64, count: Int64):
 
 
 def _uploaded(ctx: DeviceContext, source: Int, count: Int) raises -> DeviceBuffer[DType.uint32]:
-    """The caller's 32-bit words, which it keeps until `finish`; one word that no cell reads when there are none."""
+    """The caller's 32-bit words, which it keeps until `finish`; one word that no cell reads when there are none. A negative
+    `source` (lane w1132c) is the word of a hand-off slot that holds them (core/fold_x_word.mojo): copied there, as
+    integers."""
     var buffer = ctx.enqueue_create_buffer[DType.uint32](max(count, 1))
-    if count > 0:
+    if source < 0:
+        fold_x_fill_at(ctx, buffer, source, 0, count)
+    elif count > 0:
         ctx.enqueue_copy(dst_buf=buffer, src_ptr=DmU(unsafe_from_address=source))
     return buffer^
 

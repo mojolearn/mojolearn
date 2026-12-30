@@ -36,9 +36,10 @@ from x_prep.x_prep_native_owner_run import XprepRunInput
 # audit w1027a (core/member_abi.mojo MEMBER_FIT_OUTPUT_SLOT): the fit's own training output kept in a slot this runner
 # makes (`IterImpNativeRunner.want_rows`, `kept`)
 from x_prep.x_prep_native_owner_run import xprep_slot_record
-from core.member_device_io import MemberHandoff, member_handoff_new, member_handoff_free
+from core.fold_x_word import fold_x_slot, fold_x_word
+from core.member_device_io import MemberHandoff, member_handoff_new, member_handoff_free, member_handoffs_free
 from x_prep.prep_x_record import (
-    PrepXHeld, _resident_of, _fold_rows, _execute_at, _enc_arena_words, _PUT_WORDS,
+    PrepXHeld, _resident_of, _fold_rows, _execute_only_at, _enc_arena_words, _PUT_WORDS,
     PREP_ROUTE_OUT, PREP_ROUTE_SCRATCH, PREP_ROUTE_RANGES, PREP_ROUTE_DEV_PUT, PREP_ROUTE_TAKE_ROWS,
 )
 from x_prep.iterimp_run import IterImpRunner
@@ -84,6 +85,11 @@ struct IterImpNativeRunner(IterImpRunner, Movable):
     # FIT's caller swaps it out. One slot a fit at most
     var want_rows: Int
     var kept: MemberHandoff
+    # (lane w1132c) `into_slot`: the hand-off slot the operation's answer goes into (-1: none); `unread`: nobody reads that
+    # answer (a plain fit's). `left`: the answers one program left in a slot for the next (`leave`), freed by `free_all`
+    var into_slot: Int
+    var unread: Bool
+    var left: List[MemberHandoff]
 
     def __init__(out self, var call: MemberCall):
         self.call = call^
@@ -96,6 +102,9 @@ struct IterImpNativeRunner(IterImpRunner, Movable):
         self.store_words = List[Int]()
         self.want_rows = 0
         self.kept = MemberHandoff()
+        self.into_slot = -1
+        self.unread = False
+        self.left = List[MemberHandoff]()
 
     def _call_ptr(mut self) -> _RunnerCall:
         return _RunnerCall(unsafe_from_address=Int(Pointer(to=self.call)))
@@ -114,6 +123,11 @@ struct IterImpNativeRunner(IterImpRunner, Movable):
         row numbers) is taken on the device out of that copy (:378-381). Otherwise X is copied into the arena
         (:382-384). The fold's rows are the caller's int64 words as the door handed them (no host pass);
         an int32 index (never handed by the adapter) is widened once per operation (`_fold_rows`)."""
+        if self.call.x.data < 0:
+            # (lane w1132c) X in the caller's hand-off slot: the program reads it there, which the runner never frees
+            if not ranges:
+                raise Error("TypeError: an IterativeImputer member reads a hand-off X on an image with the range runner")
+            return XprepRunInput(offset, words, 0, fold_x_slot(self.call.x.data), False, 0, False, 0, 0, 0)
         var c = self._call_ptr()
         var flags = self.call.route.flags
         var dev_put = (flags & PREP_ROUTE_DEV_PUT) != 0
@@ -167,6 +181,10 @@ struct IterImpNativeRunner(IterImpRunner, Movable):
                 # the program's own words: copied into the arena (`xprep_run_records` :332-343, owner -1)
                 inputs.append(XprepRunInput(record.offset, record.words, record.address, -1, False, 0, False, 0, 0,
                                             0))
+            elif seconds[record.owner - 1] < 0:
+                # (lane w1132c) an answer an earlier program left in a slot (`leave`)
+                inputs.append(XprepRunInput(record.offset, record.words, 0, fold_x_slot(seconds[record.owner - 1]), False,
+                                            0, False, 0, 0, 0))
             else:
                 # a RUN-held native buffer (the door's XPREP_OWNER_NATIVE record, its runner :286-287): as large
                 # as a direct caller put, and not in-out, it goes on the device the same way (`xprep_run_records`
@@ -174,7 +192,16 @@ struct IterImpNativeRunner(IterImpRunner, Movable):
                 var native_put = ranges and dev_put and record.words >= _PUT_WORDS and not in_out
                 inputs.append(XprepRunInput(record.offset, record.words, seconds[record.owner - 1], -1, native_put,
                                             record.words if native_put else 0, False, 0, 0, 0))
-        if self.want_rows > 0 and prog.result_words > 0:
+        for k in range(len(prog.slot_output) // 3):  # small-loop(the answers left in slots, one at most)
+            xprep_slot_record(inputs, prog.slot_output[3 * k], prog.slot_output[3 * k + 1], prog.slot_output[3 * k + 2])
+        var in_slot = len(prog.slot_output) > 0
+        if self.into_slot >= 0 and prog.result_words > 0:
+            # (lane w1132c) the operation's answer into the slot its caller handed
+            if not ranges or prog.result_at < 0:
+                raise Error("TypeError: an IterativeImputer member leaves its answer in a slot on an image with the range runner")
+            xprep_slot_record(inputs, prog.result_at, prog.result_words, self.into_slot)
+            in_slot = True
+        elif self.want_rows > 0 and prog.result_words > 0:
             # audit w1027a: asked for the fit's own output in a slot, and this program writes it (one test for every
             # other run of every other operation: `want_rows` is 0). Kept only where the image's range runner copies an
             # answer into a slot (the routes whose transform leaves a hand-off dst in its slot, x_prep/prep_member.mojo
@@ -185,14 +212,22 @@ struct IterImpNativeRunner(IterImpRunner, Movable):
                     and cols * self.want_rows == prog.result_words):
                 self.kept = member_handoff_new(self.call.route, self.want_rows, cols)
                 xprep_slot_record(inputs, prog.result_at, prog.result_words, self.kept.slot)
+                in_slot = True
+        # (lane w1132c) WHAT COMES HOME of a program that says it (`EncProgram.bring_home`): the words named, and the
+        # operation's own answer where its caller reads it on the host: not one left in a slot, nor a plain fit's, which
+        # nobody reads. At least one word, for the range runner takes a range
+        if prog.only and not in_slot and prog.result_words > 0 and not self.unread:
+            prog.bring_home(prog.result_at, prog.result_words)
+        if prog.only and len(prog.wanted) == 0:
+            prog.bring_home(0, 1)
         var words = _enc_arena_words(prog, self.call.route.flags)
         var arena = iterimp_words(words)
         var store = 0
         try:
             if prog.out_words > 0:
                 store = iterimp_words(prog.out_words)
-            _execute_at(self._call_ptr(), arena, prog.host, prog.scratch_size, store, prog.out_words,
-                        prog.stage_words(), inputs, prog.inout_ranges)
+            _execute_only_at(self._call_ptr(), arena, prog.host, prog.scratch_size, store, prog.out_words,
+                             prog.stage_words(), inputs, prog.inout_ranges, prog.only and ranges, prog.wanted)
         except error:
             iterimp_words_free(arena)
             iterimp_words_free(store)
@@ -202,6 +237,26 @@ struct IterImpNativeRunner(IterImpRunner, Movable):
         self.stores.append(store)
         self.store_words.append(prog.out_words)
         return len(self.arenas) - 1
+
+    def leave(mut self, words: Int) raises -> Int:
+        var flags = self.call.route.flags
+        if (words < 1 or (flags & PREP_ROUTE_RANGES) == 0 or (flags & PREP_ROUTE_DEV_PUT) == 0
+                or (flags & (PREP_ROUTE_OUT | PREP_ROUTE_SCRATCH)) == 0):
+            return 0
+        self.left.append(member_handoff_new(self.call.route, words, 1))
+        return fold_x_word(self.left[len(self.left) - 1].slot)
+
+    def drop(mut self, word: Int):
+        if word >= 0:
+            return
+        for k in range(len(self.left)):  # small-loop(the slots alive between two programs: a handful)
+            if self.left[k].slot == fold_x_slot(word):
+                try:
+                    member_handoff_free(self.left[k])
+                except:
+                    pass  # (`free_all` meets a slot already given up; the store keeps it)
+                _ = self.left.pop(k)
+                return
 
     def words(self, handle: Int) -> Int:
         return self.arenas[handle]
@@ -231,6 +286,7 @@ struct IterImpNativeRunner(IterImpRunner, Movable):
             iterimp_words_free(self.stores[h])
             self.arenas[h] = 0
             self.stores[h] = 0
+        _ = member_handoffs_free(self.left)  # (lane w1132c; the operation's own refusal stands)
         if self.kept.given():  # (audit w1027a: a slot the FIT's caller did not take: a FIT that raised)
             try:
                 member_handoff_free(self.kept)

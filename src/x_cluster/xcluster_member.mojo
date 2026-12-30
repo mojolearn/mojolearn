@@ -236,7 +236,7 @@ GPU image keeps its leaf centers resident after its first centers query (one
 upload per fitted state, as the estimator's own resident lease), released at
 its next fit, import or free. Serial by nature here: the store's bookkeeping.
 """
-from std.memory import bitcast, unsafe_memcpy
+from std.memory import ArcPointer, bitcast, unsafe_memcpy
 from cluster.kmeans_variants_api import (
     KMeansVariantsDriver, VariantsSpan, VariantsResultSlot, VariantsQueryRequest, BisectFitRequest,
     BisectPredictRequest, MiniBatchFitRequest, MiniBatchPartialRequest, VARIANTS_CAP_RESIDENT, VARIANTS_CAP_DEVSCAN,
@@ -261,7 +261,7 @@ from neighbors.metric_space import metric_space_build, metric_space_overflow, me
 from neighbors.neighbors_entry_table import nb_metric_space_call
 # lane w997: a tree's distances left on the device, in a slot OPTICS' fit owns until its entry has read it
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
-from neighbors.handed_slot import HandedSlot
+from neighbors.handed_slot import HandedSlot, handed_constant
 from cluster.neighbor_words import (
     NEIGHBOR_ALGORITHM_KD_TREE, NEIGHBOR_CODE_MOVED, neighbor_pairwise_code, neighbor_tree_admit,
 )
@@ -276,9 +276,10 @@ from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT, MEMBER
 from core.member_abi import MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_DST_TRANSFORM  # lane w1042
 from core.member_abi import MEMBER_DEVICE_DST_CODES, MEMBER_DEVICE_W_FIT  # lane w1132b
 from core.member_handed_dst import MemberHandedDst
-from core.member_predict_dst import member_call_at
+from core.member_predict_dst import MemberLeft, member_call_at
+from core.member_device_io import member_handoff_columns, member_handoff_read, member_identity_columns  # lane w1144
 from core.member_device_io import (
-    member_is_handoff, member_handoff_enter, member_handoff_fit, member_handoff_read_view,
+    member_is_handoff, member_handoff_enter, member_handoff_fit, member_handoff_read_view, member_handoff_write_view,
     member_handoff_route, member_word_view, member_handoff_finite, member_handoff_new, member_x_word, member_words_view,
 )
 from core.arena_cache_run import arena_cache_free, arena_store_read
@@ -306,7 +307,7 @@ from core.device_route import DEVICE_GPU
 from cluster.kmeans_variants_api import VARIANTS_CAP_FOLD_X
 # lane vdf-scope-cluster3: THE FOLD X WORD (core/fold_x_device.mojo), the member side (lane vdf-scope-linear).
 from core.member_fold_x import (
-    MemberFoldX, member_fold_x_open, member_fold_x_finish, member_fold_take_f32, member_fold_store_ready,
+    MemberFoldX, member_fold_x_open, member_fold_x_finish, member_fold_store_ready,
     MemberFoldColumn, member_fold_column_open, member_fold_column_close,
 )
 from core.cluster_member_words import member_words_f32_slots, member_words_take_f32
@@ -482,6 +483,10 @@ struct XClusterMemberSlot(Copyable, Movable, Defaultable):
     # Harmony (kind 6; lane M-XCL, pass 3): the corrected embedding, the soft assignment R and the objective per
     # round (`centers` holds the cluster centroids).
     var embedding: List[Float32]
+    # lane w1144: a Harmony fit_transform into a slot keeps the embedding in one of the state's own (one, or none for every
+    # other fit), its `embedding_rows` rows; `embedding` is then empty until a host reader asks (`_embedding_home`)
+    var there: List[ArcPointer[MemberLeft]]
+    var embedding_rows: Int
     var soft: List[Float32]
     var objective: List[Float64]
     # SelfOrganizingMap / FlowSOM (kinds 7 / 8; lane M-XCL): each training row's code and distance, the codes'
@@ -541,6 +546,8 @@ struct XClusterMemberSlot(Copyable, Movable, Defaultable):
         self.warm = List[Float32]()
         self.fit_loop = List[Float64]()
         self.stream = List[Float64]()
+        self.there = List[ArcPointer[MemberLeft]]()
+        self.embedding_rows = 0
         self.embedding = List[Float32]()
         self.soft = List[Float32]()
         self.objective = List[Float64]()
@@ -575,6 +582,7 @@ struct XClusterMemberSlot(Copyable, Movable, Defaultable):
         self.hierarchy = List[Int32]()
         self.step = List[Float64]()
         self.warm = List[Float32]()
+        self.there = List[ArcPointer[MemberLeft]]()
         self.embedding = List[Float32]()
         self.soft = List[Float32]()
         self.objective = List[Float64]()
@@ -603,7 +611,8 @@ struct XClusterMemberSlot(Copyable, Movable, Defaultable):
 # V6 (w520-s2): it gained `precisions_full` (BayesianGaussianMixture's precisions_) and `lower_bounds` (its lower_bounds_).
 # V7 (lane w530-t11b): it gained `history` (store_history).
 # V8 (audit w1025a): it gained `affinity_slot` and `affinity_store`.
-comptime _STORE = MemberStore[XClusterMemberSlot, "MojolearnXClusterMemberStoreV8", 8, "x_cluster", _CHUNK, _INDEX_SPAN]
+# V9 (lane w1144): it gained `there` and `embedding_rows`.
+comptime _STORE = MemberStore[XClusterMemberSlot, "MojolearnXClusterMemberStoreV9", 9, "x_cluster", _CHUNK, _INDEX_SPAN]
 # store_history (lane w530-t11b): the FIT option word 0 of MiniBatchKMeans, BisectingKMeans and SelfOrganizingMap
 # (core/schema/xcluster.json "fit_option": 0), read once per fit (core/member_history.mojo history_asked)
 comptime _FIT_OPTION_HISTORY = 0
@@ -836,9 +845,25 @@ def _fit_output(call: _Call, kind: Int, rows: Int, k: Int) raises -> Int:
     return output
 
 
-def _fit_done(slot: _Slot, call: _Call, output: Int, rows: Int) raises:
-    if output == MEMBER_OP_PREDICT:
+def _labels_word(call: _Call, output: Int) -> Int:
+    """The slot a fit_predict's labels are left in (lane w1149): the hand-off dst's negative word, given to the fit's entry
+    with its result (cluster/kmeans_variants_api.mojo VariantsResult.labels_there); 0 for every other fit."""
+    return min(call[].dst.data, 0) if output == MEMBER_OP_PREDICT else 0
+
+
+def _labels_done(slot: _Slot, call: _Call, rows: Int, there: Int) raises:
+    """A fit_predict's answer: labels_ into host words, or nothing where the entry left them in the caller's slot (`there`,
+    its answer). A fit that had no labels on the device (equal similarities; an Apple `fast` fit of host rows) puts them
+    up here, counted."""
+    if call[].dst.data >= 0:
         _copy_i32(call[].dst.data, slot[].labels, rows)
+    elif there == 0:
+        member_handoff_write_view(call[].route, member_word_view(call[].dst.data, rows, 1), Int(slot[].labels.unsafe_ptr()))
+
+
+def _fit_done(slot: _Slot, call: _Call, output: Int, rows: Int, there: Int) raises:
+    if output == MEMBER_OP_PREDICT:
+        _labels_done(slot, call, rows, there)
     elif output == MEMBER_OP_TRANSFORM:
         _centers_query(slot, call, _RES_TRANSFORM)
 
@@ -897,6 +922,7 @@ def _minibatch_fit(slot: _Slot, call: _Call) raises:
         w[unsafe_offset=2] == 1.0, weights.count > 0, (call[].route.flags & VARIANTS_CAP_DEVSCAN) != 0, w[unsafe_offset=5], w[unsafe_offset=10], history,
         wanted, weights.address)
     var result = VariantsResultSlot()
+    result.storage[0].labels_there = _labels_word(call, output)
     try:
         _driver(call).minibatch_fit(request, result)
     except error:
@@ -917,7 +943,7 @@ def _minibatch_fit(slot: _Slot, call: _Call) raises:
     slot[].fit_loop = slot[].step.copy()
     slot[].features = cols
     slot[].fitted = True
-    _fit_done(slot, call, output, rows)
+    _fit_done(slot, call, output, rows, result.storage[0].labels_there)
 
 
 def _lent_aux(call: _Call, kind: Int) raises -> VariantsSpan:
@@ -1094,6 +1120,7 @@ def _meanshift_fit(slot: _Slot, call: _Call) raises:
     var request = MeanShiftFitRequest(VariantsSpan(call[].x.data, rows * cols), seeds, rows, cols, n_seeds,
         w[unsafe_offset=2] != 0.0, Int(w[unsafe_offset=3]), w[unsafe_offset=4] != 0.0, Int(w[unsafe_offset=5]), w[unsafe_offset=1])
     var result = CentroidFitResultSlot()
+    result.storage[0].labels_there = _labels_word(call, output)
     CentroidFitDriver(call[].route.second.call).meanshift(request, result)
     swap(slot[].centers, result.storage[0].centers)
     swap(slot[].labels, result.storage[0].labels)
@@ -1101,7 +1128,7 @@ def _meanshift_fit(slot: _Slot, call: _Call) raises:
     slot[].scalars = scalars^
     slot[].features = cols
     slot[].fitted = True
-    _fit_done(slot, call, output, rows)
+    _fit_done(slot, call, output, rows, result.storage[0].labels_there)
 
 
 # ---------------------------------------------------------------- AffinityPropagation
@@ -1145,6 +1172,7 @@ def _affinity_fit(slot: _Slot, call: _Call) raises:
         slot[].affinity_store = made.store
         slot[].affinity_slot = made.slot
         made.slot = -1
+    result.storage[0].labels_there = _labels_word(call, output)
     CentroidFitDriver(call[].route.second.call).affinity(request, result, word)
     swap(slot[].centers, result.storage[0].centers)
     swap(slot[].labels, result.storage[0].labels)
@@ -1155,7 +1183,7 @@ def _affinity_fit(slot: _Slot, call: _Call) raises:
     slot[].scalars = scalars^
     slot[].features = cols
     slot[].fitted = True
-    _fit_done(slot, call, output, rows)
+    _fit_done(slot, call, output, rows, result.storage[0].labels_there)
 
 
 def _affinity_home(slot: _Slot) raises:
@@ -1184,6 +1212,9 @@ def _affinity_predict(slot: _Slot, call: _Call) raises:
     if slot[].fitted and len(slot[].centers) == 0:
         var rows = _query_rows(slot, call)
         _destination(call, rows, 1, MEMBER_I32, "the label buffer")
+        if call[].dst.data < 0:  # (lane w1149: a hand-off slot's word)
+            handed_constant(call[].route, call[].dst.data, rows, Int32(-1))
+            return
         admitted_fill[DType.int32](MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=call[].dst.data),
             rows, Int32(-1))
         return
@@ -1411,6 +1442,7 @@ def _optics_fit(slot: _Slot, call: _Call) raises:
     var request = optics_fit_request(VariantsSpan(read_at, rows * width), rows, width, min_samples,
         min_cluster_size, is_xi, w[unsafe_offset=8] != 0.0, fit_metric, reach, w[unsafe_offset=12], w[unsafe_offset=13])
     var result = OpticsFitResultSlot()
+    result.storage[0].labels_there = _labels_word(call, output)
     if tree_word >= NEIGHBOR_ALGORITHM_KD_TREE:
         # lane w749b: algorithm='kd_tree' / 'ball_tree' (the FIT option word 0: 2 / 3) takes the core distances
         # from that tree's k-NN (`_optics_tree_knn`); one compare per fit for 'auto' and 'brute'. The tree reads X where
@@ -1441,12 +1473,13 @@ def _optics_fit(slot: _Slot, call: _Call) raises:
     swap(slot[].predecessor, result.storage[0].predecessor)
     swap(slot[].labels, result.storage[0].labels)
     swap(slot[].hierarchy, result.storage[0].hierarchy)
+    var there = result.storage[0].labels_there
     _ = result^
     var scalars: List[Float64] = [Float64(cols)]
     slot[].scalars = scalars^
     slot[].features = cols
     slot[].fitted = True
-    _fit_done(slot, call, output, rows)
+    _fit_done(slot, call, output, rows, there)
 
 
 def _optics_block_at(index: Int) raises -> Int:
@@ -1700,6 +1733,7 @@ def _bgmm_fit(slot: _Slot, call: _Call) raises:
         aux_span = lent_span
     var request = BgmmFitRequest(VariantsSpan(call[].x.data, rows * cols), aux_span, ints^, floats^)
     var result = BgmmResultSlot()
+    result.storage[0].labels_there = _labels_word(call, output)
     driver.fit(request, result)
     _ = len(aux)  # the prior and warm words outlive the entry
     if len(result.storage[0].f) < _BGMM_BLOCKS or len(result.storage[0].i) < 1:
@@ -1720,7 +1754,7 @@ def _bgmm_fit(slot: _Slot, call: _Call) raises:
     if lent or own_warm:
         _bgmm_warm(slot, k, plain)
     if output == MEMBER_OP_PREDICT:
-        _copy_i32(call[].dst.data, slot[].labels, rows)
+        _labels_done(slot, call, rows, result.storage[0].labels_there)
 
 
 def _bgmm_warm(slot: _Slot, k: Int, plain: Bool):
@@ -1761,6 +1795,7 @@ def _bgmm_query(slot: _Slot, call: _Call, operation: Int) raises:
         flags = 1
     elif operation == MEMBER_OP_SCORE_SAMPLES:
         _destination(call, rows, 1, MEMBER_F32, "the log-likelihood buffer")
+        flags = 4 if call[].dst.data < 0 else 0  # (a slot's word, lane w1132c)
     else:
         if call[].weights.rows > 0:
             raise Error("TypeError: the score of a BayesianGaussianMixture member counts every row once"
@@ -1769,8 +1804,8 @@ def _bgmm_query(slot: _Slot, call: _Call, operation: Int) raises:
     var result = BgmmResultSlot()
     _bgmm_driver(call).score(VariantsSpan(call[].x.data, rows * slot[].features),
         VariantsSpan(Int(slot[].score_words.unsafe_ptr()), len(slot[].score_words)), rows, slot[].features, k,
-        flags, result, min(call[].dst.data, 0) if flags == 1 or operation == MEMBER_OP_PREDICT else 0)
-    if (flags == 1 or operation == MEMBER_OP_PREDICT) and call[].dst.data < 0:
+        flags, result, min(call[].dst.data, 0) if operation != MEMBER_OP_SCORE else 0)
+    if operation != MEMBER_OP_SCORE and call[].dst.data < 0:
         return  # left in the caller's hand-off slot (audit w1041a; core/member_abi.mojo MEMBER_DEVICE_DST_PREDICT, _DST_CODES)
     if operation == MEMBER_OP_PREDICT:
         _copy_i32(call[].dst.data, result.storage[0].i[0], rows)
@@ -2066,6 +2101,7 @@ def _bisect_fit(slot: _Slot, call: _Call) raises:
     var request = BisectFitRequest(VariantsSpan(call[].x.data, rows * cols), weights, rows, cols, k,
         Int(w[unsafe_offset=3]), w[unsafe_offset=2] == 0.0, Int(w[unsafe_offset=4]), Int(bitcast[DType.int64](w[unsafe_offset=6])), w[unsafe_offset=7] != 0.0, w[unsafe_offset=5], history)
     var result = VariantsResultSlot()
+    result.storage[0].labels_there = _labels_word(call, output)
     _driver(call).bisect_fit(request, result)
     # The entry's result lists become the state's blocks (no copy).
     swap(slot[].centers, result.storage[0].centers)
@@ -2076,7 +2112,7 @@ def _bisect_fit(slot: _Slot, call: _Call) raises:
     slot[].scalars = scalars^
     slot[].features = cols
     slot[].fitted = True
-    _fit_done(slot, call, output, rows)
+    _fit_done(slot, call, output, rows, result.storage[0].labels_there)
 
 
 def _bisect_predict(slot: _Slot, call: _Call) raises:
@@ -2434,6 +2470,12 @@ def _harmony_fit(slot: _Slot, call: _Call) raises:
         Int(theta.unsafe_ptr()), Int(lamb.unsafe_ptr()), Int(reflev.unsafe_ptr()) if has_ref else 0, n, d, k, c, nb,
         max_iter_harmony, max_iter_kmeans, Int(bitcast[DType.int64](w[unsafe_offset=10])), sigma, tau, block_size, w[unsafe_offset=8], w[unsafe_offset=9])
     var result = HarmonyResultSlot()
+    # (lane w1144) fit_transform into a slot: the embedding stays in one of the state's own, and goes from there into the
+    # caller's, device to device; embedding_ comes home at its first host reader (`_embedding_home`)
+    var there = List[ArcPointer[MemberLeft]]()
+    if output == MEMBER_OP_TRANSFORM and call[].dst.data < 0:
+        there.append(ArcPointer(MemberLeft(member_handoff_new(call[].route, n, d))))
+        result.storage[0].z_there = member_x_word(there[0][].slot.view())
     HarmonyDriver(call[].route.third.call).fit(request, result)
     _ = len(codes)  # the request's words are read through their addresses above
     _ = len(offsets)
@@ -2450,8 +2492,24 @@ def _harmony_fit(slot: _Slot, call: _Call) raises:
     slot[].scalars = scalars^
     slot[].features = d
     slot[].fitted = True
-    if output == MEMBER_OP_TRANSFORM:
+    if len(there) > 0:
+        slot[].embedding_rows = n
+        member_handoff_columns(call[].route, there[0][].slot.view(), member_identity_columns(d),
+                               member_word_view(call[].dst.data, n, d), 0, 1.0)
+        slot[].there = there^
+    elif output == MEMBER_OP_TRANSFORM:
         _copy_f32(call[].dst.data, slot[].embedding, n * d)
+
+
+def _embedding_home(slot: _Slot) raises:
+    """The corrected embedding of `there` read home into the state's list and freed, once a fit, counted: the block's
+    first export. One compare for a state whose fit left it on the host."""
+    if len(slot[].there) == 0:
+        return
+    var words = List[Float32](length=slot[].embedding_rows * slot[].features, fill=Float32(0.0))
+    member_handoff_read(slot[].there[0][].slot, Int(words.unsafe_ptr()))
+    slot[].embedding = words^
+    slot[].there = List[ArcPointer[MemberLeft]]()
 
 
 # ---------------------------------------------------------------- SelfOrganizingMap / FlowSOM (kinds 7 / 8)
@@ -2563,6 +2621,7 @@ def _som_fit(slot: _Slot, call: _Call) raises:
         Int(w[unsafe_offset=9]), Int(w[unsafe_offset=10]), Int(w[unsafe_offset=11]), init, seed, 1 if mapped else 0, n_clusters, k_inner, reps, ms, linkage, m,
         w[unsafe_offset=5], w[unsafe_offset=6], w[unsafe_offset=7], w[unsafe_offset=8], history)
     var result = FlowsomResultSlot()
+    result.storage[0].labels_there = _labels_word(call, output)
     FlowsomDriver(call[].route.third.call).run(FLOWSOM_FIT if flowsom else FLOWSOM_SOM, request, result)
     _ = len(codes)  # read through the request's addresses above
     slot[].clear()
@@ -2592,7 +2651,7 @@ def _som_fit(slot: _Slot, call: _Call) raises:
     slot[].features = d
     slot[].fitted = True
     if output == MEMBER_OP_PREDICT:
-        _copy_i32(call[].dst.data, slot[].labels, n)
+        _labels_done(slot, call, n, result.storage[0].labels_there)
 
 
 def _som_predict(slot: _Slot, call: _Call) raises:
@@ -2642,6 +2701,7 @@ def _new_kind_export(slot: _Slot, call: _Call, block: Int) raises:
     elif block == MEMBER_BLOCK_SCALARS:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
     elif kind == _KIND_HARMONY and block == _BLOCK_EMBEDDING:
+        _embedding_home(slot)
         call[].dst = _f32_view(slot[].embedding, len(slot[].embedding) // d if d > 0 else 0, d)
     elif kind == _KIND_HARMONY and block == _BLOCK_SOFT:
         var k = Int(slot[].scalars[2]) if len(slot[].scalars) > 2 else 0
@@ -3136,10 +3196,9 @@ def _fold_op(slot: _Slot, call: _Call, operation: Int) raises:
     this call owns; the fold's rows taken ON THE DEVICE into a fresh slot
     (`member_fold_x_open`), and the variants entry uploads them from there
     (THE FOLD X WORD). A fit's sample weights are the base's column taken
-    through the same index: MiniBatchKMeans' on the device, as X's rows (the
-    column found in the scope's cache by its own pin, or put for this call;
-    audit w1011a), BisectingKMeans', whose fit reads host weights, on the
-    host (row chunks across the host's cores). Same rows in
+    through the same index on the device, as X's rows (the column found in
+    the scope's cache by its own pin, or put for this call; audit w1011a:
+    MiniBatchKMeans', lane w1132c: BisectingKMeans' too). Same rows in
     the same order as the host gather: the same bytes as the host-index path
     and the CPU column. The call's views are restored and the fold slot
     freed whether the operation returns or raises; the fitted state keeps
@@ -3154,7 +3213,6 @@ def _fold_op(slot: _Slot, call: _Call, operation: Int) raises:
         raise Error("TypeError: a " + _name(kind) + " member reads X as a dense host float32 view")
     var fold = MemberFoldX()
     var fold_w = MemberFoldColumn()
-    var host_w = List[Float32]()
     var weighted = operation == MEMBER_OP_FIT and weights.rows > 0
     var failure = String("")
     try:
@@ -3163,14 +3221,9 @@ def _fold_op(slot: _Slot, call: _Call, operation: Int) raises:
         if weighted:
             if not weights.dense_host(MEMBER_F32) or weights.rows * weights.cols != x.rows:
                 raise Error("ValueError: sample_weight and X have different numbers of rows")
-            if kind == _KIND_MINIBATCH:
-                member_fold_column_open(call, fold, MemberMatrix(weights.data, x.rows, 1), call[].weights_pin,
-                                        call[].weights_pin_kept, fold_w, "sample_weight", _name(kind))
-                call[].weights = MemberMatrix(fold_w.word(), fold.rows, 1)
-            else:
-                host_w = List[Float32](length=max(fold.rows, 1), fill=Float32(0.0))
-                member_fold_take_f32(weights.data, fold.index, fold.rows, 1, Int(host_w.unsafe_ptr()))
-                call[].weights = MemberMatrix(Int(host_w.unsafe_ptr()), fold.rows, 1)
+            member_fold_column_open(call, fold, MemberMatrix(weights.data, x.rows, 1), call[].weights_pin,
+                                    call[].weights_pin_kept, fold_w, "sample_weight", _name(kind))
+            call[].weights = MemberMatrix(fold_w.word(), fold.rows, 1)
         call[].row_index = MemberMatrix()
         _fold_run(slot, call, operation)
     except error:
@@ -3184,7 +3237,6 @@ def _fold_op(slot: _Slot, call: _Call, operation: Int) raises:
         if failure.byte_length() == 0:
             failure = "RuntimeError: a " + _name(kind) + " member's fold weights were not freed: " + String(weights_error)
     member_fold_x_finish(fold, _name(kind), failure^)
-    _ = host_w^
 
 
 def _entry_reads_word(kind: Int, operation: Int) -> Bool:
@@ -3197,12 +3249,12 @@ def _entry_reads_word(kind: Int, operation: Int) -> Bool:
 def _codes_there(slot: _Slot, call: _Call) -> Bool:
     """Whether a fold kind's predict leaves its labels in an int32 slot (core/member_abi.mojo MEMBER_DEVICE_DST_CODES; lane
     w1132b): the mixture's and the tree's by their entries, the others where their centers are resident (`_centers_query`).
-    Not an AffinityPropagation that found no exemplar, whose every label is -1 with no run. Once per capability question."""
+    And (lane w1149) its fit_predict, by the fit's own entry (`_labels_word`): OPTICS too, which has no predict. Once per
+    capability question."""
     var kind = slot[].kind
-    if kind == _KIND_BGMM or kind == _KIND_BISECT:
+    if kind == _KIND_BGMM or kind == _KIND_BISECT or kind == _KIND_OPTICS:
         return True
-    return ((call[].route.flags & VARIANTS_CAP_RESIDENT) != 0 and _fold_operation(kind, MEMBER_OP_PREDICT)
-            and not (kind == _KIND_AFFINITY and len(slot[].centers) == 0))
+    return (call[].route.flags & VARIANTS_CAP_RESIDENT) != 0 and _fold_operation(kind, MEMBER_OP_PREDICT)
 
 
 def _xcluster_member(operation: Int, address: Int) raises -> Int:
@@ -3227,6 +3279,8 @@ def _xcluster_member(operation: Int, address: Int) raises -> Int:
             if which == _KIND_MINIBATCH:
                 # (lane w1132b) its sample weights too, by their own word as a fold's (`_fold_op`)
                 fold |= MEMBER_DEVICE_X_STEP | MEMBER_DEVICE_W_FIT
+            if which == _KIND_BISECT:
+                fold |= MEMBER_DEVICE_W_FIT  # (lane w1132c: gathered beside each split's rows, x_cluster/bisect.mojo)
             if _fold_operation(which, MEMBER_OP_PREDICT) or _fold_operation(which, MEMBER_OP_SCORE):
                 fold |= MEMBER_DEVICE_X_PREDICT
             if _fold_operation(which, MEMBER_OP_TRANSFORM):
@@ -3238,7 +3292,8 @@ def _xcluster_member(operation: Int, address: Int) raises -> Int:
             # fits too, and a predict's labels stay in an int32 slot (lane w1132b)
             fold = MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_DST_CODES
         elif which == _KIND_HARMONY and call[].route.has_third and member_handoff_route(call[].route):
-            fold = MEMBER_DEVICE_X_FIT  # (lane w1132b) the embedding, by x_cluster/harmony_device.mojo
+            # (lane w1132b) the embedding, by x_cluster/harmony_device.mojo; (lane w1144) and fit_transform's corrected one
+            fold = MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_DST_TRANSFORM
         # MEMBER_GIL_FREE, every kind (THE GIL RULE; lane lock-device, 2026-12-09, trace in
         # ~/mojolearn-evidence/briefs-20261209/lock-device-RESULT.md "clustering"): the process-wide state the kinds
         # reach is this store (its lock word), the resident centers registry (x_cluster/resident.mojo, lock word),
@@ -3330,18 +3385,9 @@ def _xcluster_member(operation: Int, address: Int) raises -> Int:
         return 0
     if member_is_handoff(call[].x) and not (_fold_kind(kind) and _fold_operation(kind, operation)
                                             and _fold_ready(call)):
-        # THE DEVICE HAND-OFF's fallback for an operation no device form serves (the capability bits are per group:
-        # MeanShift's score, say): the slot's words home once (counted, RUC_HANDOFF), then the host call
-        var x = call[].x
-        var home = List[Float32](length=max(x.rows * x.cols, 1), fill=Float32(0.0))
-        member_handoff_read_view(call[].route, x, Int(home.unsafe_ptr()))
-        call[].x = MemberMatrix(Int(home.unsafe_ptr()), x.rows, x.cols)
-        try:
-            _ = _xcluster_member(operation, address)
-        finally:
-            call[].x = x
-        _ = len(home)  # read through the call above
-        return 0
+        # (lane w1144) the capability bits are per group, and what is left of a group is an operation the kind does not have
+        # (MeanShift's score, say): refused, where the rows came home first
+        member_unsupported(_name(kind), operation)
     if member_is_handoff(call[].x):
         _handoff_op(slot, call, operation)  # THE DEVICE HAND-OFF (lane w29-device-io)
     elif (call[].row_index.rows > 0 and _fold_kind(kind) and _fold_operation(kind, operation)

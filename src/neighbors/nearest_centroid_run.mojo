@@ -185,20 +185,22 @@ def nc_labels_run(driver: XnDriver, request: NcQueryRequest, mut codes: NcLabelC
     return nc_labels_run(driver, request, codes.address())
 
 
-def nc_decision_run(driver: XnDriver, request: NcQueryRequest, dst: Int) raises -> Int:
+def nc_decision_run(driver: XnDriver, request: NcQueryRequest, dst: Int, both: Int = 0) raises -> Int:
     """Discriminant scores at `dst`: `rows` float32 words for two classes
     (the binary margin), else `rows * classes`. Returns the finite word; on a
-    non-zero word the binary margin is not written."""
+    non-zero word the binary margin is not written. `both` (lane w1149; 0: host scratch): the word of a slot of the
+    caller's for the two classes' scores (`rows` x 2), whose difference is the margin."""
     var narrow = List[Float32](length=request.classes, fill=0)
     var plan = _nc_scored(request, narrow)
     var status = List[Int32](length=1, fill=0)
     var word = 0
     if request.classes == 2:
-        var scores = List[Float32](length=request.rows * 2, fill=0)
-        plan.decision(driver, nc_scratch_address(scores), Int(status.unsafe_ptr()))
+        var scores = List[Float32](length=request.rows * 2 if both == 0 else 0, fill=0)
+        var scores_at = both if both != 0 else nc_scratch_address(scores)
+        plan.decision(driver, scores_at, Int(status.unsafe_ptr()))
         word = Int(status[0])
         if word == 0:
-            nc_binary_decision(driver, nc_scratch_address(scores), dst, request.rows)
+            nc_binary_decision(driver, scores_at, dst, request.rows)
         _ = scores^
     else:
         plan.decision(driver, dst, Int(status.unsafe_ptr()))

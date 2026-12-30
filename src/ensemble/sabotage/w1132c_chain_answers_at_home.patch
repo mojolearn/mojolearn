@@ -1,0 +1,10 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -14853,5 +14853,5 @@
+     var log = method == CHAIN_BY_LOG_PROBA
+-    if log and not msel_glue_holds(slot[].glue, call[].route):
++    if True or (log and not msel_glue_holds(slot[].glue, call[].route)):  # SABOTAGE w1132c-chain-answers-at-home: no chain makes its answer on the device
+         return False
+     var count = len(slot[].states)
+     try:

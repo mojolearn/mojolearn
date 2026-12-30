@@ -27,7 +27,7 @@ comptime KMEANS_CAP_HOST = 8
 # compile) and the contract check (checks/native_tests/kmeans_contract.mojo). Lane w611 (2026-12-22): lane
 # w530-t11 added the fit's seventh address (the history) to the admission and the driver while the contract
 # fixture still expected the hand-written "6 addresses".
-comptime KMREQ_FIT_ADDRESSES = 7
+comptime KMREQ_FIT_ADDRESSES = 8  # (audit w1151a: the eighth, `labels_there`)
 comptime KMREQ_FIT_INTS = 14
 comptime KMREQ_FIT_FLOATS = 2
 comptime KMREQ_QUERY_ADDRESSES = 4
@@ -107,11 +107,14 @@ struct KMeansFitRequest(Copyable, Movable):
     # (core/member_history.mojo); each restart appends one row per Lloyd iteration [centre shift, restart, its final
     # inertia] after its own inertia readback (lane w530-t11b). 0 (every other caller) keeps none.
     var history: Int
+    # (audit w1151a) the address word (below 0) of a hand-off slot of `rows` int32 words that receives the labels too, device
+    # to device: a session's fit_predict. 0: none.
+    var labels_there: Int
 
     def __init__(out self, source: Int, centers: Int, labels: Int, weights: Int, distances: Int, rows: Int,
                  features: Int, clusters: Int, weight_count: Int, max_iter: Int, seed: Int, n_init: Int, init: Int,
                  metric: Int, test_finite: Bool, tolerance: Float64, oversampling: Float64, fold: KMeansFoldStore,
-                 history: Int = 0):
+                 history: Int = 0, labels_there: Int = 0):
         self.source = source
         self.centers = centers
         self.labels = labels
@@ -131,6 +134,7 @@ struct KMeansFitRequest(Copyable, Movable):
         self.oversampling = oversampling
         self.fold = fold
         self.history = history
+        self.labels_there = labels_there
 
 
 @fieldwise_init
@@ -232,10 +236,10 @@ def kmeans_native_dispatch[K: KMeansNativeKernels](operation: Int,
                 raise Error(kmeans_fit_refusal())
             if a[unsafe_offset=5] == 0:
                 raise Error("KMeans native ABI: missing fit output span")
-            # address 6: THE FIT HISTORY (KMeansFitRequest.history, lane w530-t11; 0: none)
+            # address 6: THE FIT HISTORY (KMeansFitRequest.history, lane w530-t11; 0: none); 7: `labels_there`
             var answer = K.fit(KMeansFitRequest(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4],
                 p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], p[unsafe_offset=4], p[unsafe_offset=5], p[unsafe_offset=6], p[unsafe_offset=7], p[unsafe_offset=8], p[unsafe_offset=9] != 0,
-                f[unsafe_offset=0], f[unsafe_offset=1], KMeansFoldStore(p[unsafe_offset=10], p[unsafe_offset=11], p[unsafe_offset=12], p[unsafe_offset=13]), a[unsafe_offset=6]))
+                f[unsafe_offset=0], f[unsafe_offset=1], KMeansFoldStore(p[unsafe_offset=10], p[unsafe_offset=11], p[unsafe_offset=12], p[unsafe_offset=13]), a[unsafe_offset=6], a[unsafe_offset=7]))
             var dst = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=5])
             dst[unsafe_offset=0] = bitcast[DType.int64](answer.inertia)
             dst[unsafe_offset=1] = Int64(answer.iterations)
@@ -297,7 +301,7 @@ struct KMeansNativeDriver(Copyable, Movable):
     def fit(self, r: KMeansFitRequest) raises -> KMeansFitResult:
         var words = List[Int64](length=9, fill=0)
         var a: Array[Int, KMREQ_FIT_ADDRESSES] = [r.source, r.centers, r.labels, r.weights, r.distances,
-            Int(words.unsafe_ptr()), r.history]
+            Int(words.unsafe_ptr()), r.history, r.labels_there]
         var p: Array[Int, KMREQ_FIT_INTS] = [r.rows, r.features, r.clusters, r.weight_count, r.max_iter,
             r.seed, r.n_init, r.init, r.metric, Int(r.test_finite), r.fold.base, r.fold.rows, r.fold.indices,
             r.fold.weights]

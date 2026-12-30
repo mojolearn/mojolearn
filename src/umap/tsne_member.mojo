@@ -54,7 +54,7 @@ handle lookup. Both x_ann images compile this file: the store is one process slo
 share it. SERIAL BY NATURE here: the store's bookkeeping and the block copies; the fit is the entries' own
 parallel work.
 """
-from std.memory import unsafe_memcpy, bitcast
+from std.memory import ArcPointer, unsafe_memcpy, bitcast
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM,
@@ -64,8 +64,12 @@ from core.member_abi import (
     member_call_from_spans, member_unsupported, MEMBER_FIT_OUTPUT_HELD,
 )
 from core.member_abi import MEMBER_DEVICE_X_FIT  # lane w1132b: a fit's X in a slot
-from core.member_device_io import MemberHanded, member_handoff_route
-from core.member_predict_dst import member_call_at
+from core.member_abi import MEMBER_DEVICE_DST_TRANSFORM  # lane w1144: fit_transform's embedding left in a slot
+from core.member_device_io import MemberHanded, member_handoff_columns, member_handoff_new, member_handoff_read
+from core.member_device_io import member_handoff_route, member_identity_columns, member_word_view, member_x_word
+from core.member_handed_dst import MemberHandedDst
+from core.member_predict_dst import MemberLeft, member_call_at
+from x_ann.tsne_init import tsne_first_components
 from core.sparse_result import dense_f32_result  # a fit output asked with no dst (a leaf module)
 from core.fit_history import FitHistory
 from core.member_history import fit_option, history_asked, history_export, history_import, history_walk_count
@@ -135,8 +139,12 @@ struct TsneMemberSlot(Copyable, Movable, Defaultable):
     var loop: List[Float64]
     var loop_kept: Bool
     var history: FitHistory  # store_history (lane w530-t11): [KL, steps run] every TS_ITER_CHECK steps
+    # (lane w1144) the n x 2 embedding of a fit_transform that left its answer on the device, in a slot of the state's own:
+    # none for every other fit. `embedding` is then empty until a host reader asks (`_embedding_host`)
+    var there: List[ArcPointer[MemberLeft]]
 
     def __init__(out self):
+        self.there = List[ArcPointer[MemberLeft]]()
         self.fitted = False
         self.params = List[Float64]()
         self.scalars = List[Float64]()
@@ -155,7 +163,8 @@ struct TsneMemberSlot(Copyable, Movable, Defaultable):
 # V2: slot saved (lane cfix-e); V3: slot loop, loop_kept (pass 3, lane M-MANI: `fit_loop_`)
 # V4 (lane fix-slots, 2026-12-06): lane M-MANI (`loop`, `loop_kept`) moved the layout from the recorded V2 / 3; name and version both 4
 # V6 (lane w530-t11): the slot gained `history` (store_history).
-comptime _STORE = MemberStore[TsneMemberSlot, "MojolearnTsneMemberStoreV6", 6, "TSNE", _CHUNK, _INDEX_SPAN]
+# V7 (lane w1144): the slot gained `there` (an embedding kept on the device).
+comptime _STORE = MemberStore[TsneMemberSlot, "MojolearnTsneMemberStoreV7", 7, "TSNE", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[TsneMemberSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -289,7 +298,17 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
         if call[].y.rows != n or call[].y.cols != k:
             raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a TSNE member's init array is n_samples x n_components")
         start_address = call[].y.data
-    var embedding = List[Float32](length=max(n * k, 1), fill=Float32(0.0))
+    # (lane w1144) a hand-off dst, its word: the embedding goes into a slot of the state's own, and from there into the dst
+    var there = List[ArcPointer[MemberLeft]]()
+    var embedding = List[Float32]()
+    var embedding_address = 0
+    if call[].fit_output == MEMBER_OP_TRANSFORM and call[].dst.data < 0:
+        _dst_shape(call, n, k)
+        there.append(ArcPointer(MemberLeft(member_handoff_new(call[].route, n, 2))))
+        embedding_address = member_x_word(there[0][].slot.view())
+    else:
+        embedding = List[Float32](length=max(n * k, 1), fill=Float32(0.0))
+        embedding_address = Int(embedding.unsafe_ptr())
     var kl = List[Float32](length=1, fill=Float32(0.0))
     var loop_ns = List[Int](length=1, fill=0)  # the gradient loop's nanoseconds (`fit_loop_`)
     var finite_flag = 1 if tsne_fit_tests_input(mode) else 0
@@ -307,7 +326,7 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
     var ran = List[Int](length=1, fill=iterations)  # the steps the optimizer ran (n_iter_)
     # x, y0, y_out, kl_out; n, d, max_iter, exploration_iters, init mode, random_state low, high, n_components,
     # finite flag; perplexity, early_exaggeration, learning_rate, post_exaggeration_learning_rate_factor
-    var tested = ann_tsne_fit_call(call[].route.entry.call, call[].x.data, start_address, Int(embedding.unsafe_ptr()),
+    var tested = ann_tsne_fit_call(call[].route.entry.call, call[].x.data, start_address, embedding_address,
                                    Int(kl.unsafe_ptr()), n, d, Int(bitcast[DType.int64](w[unsafe_offset=2])),
                                    Int(bitcast[DType.int64](w[unsafe_offset=3])), w[unsafe_offset=4], w[unsafe_offset=5], w[unsafe_offset=6], w[unsafe_offset=7], mode,
                                    Int(w[unsafe_offset=9]), Int(w[unsafe_offset=10]), k, finite_flag,
@@ -335,17 +354,37 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
         # ensemble/meta_admit_union.mojo: scikit-learn's "should implement fit and transform")
         dense_f32_result(call[].result_sink, n, k, Int(embedding.unsafe_ptr()))
         call[].out_cols = k
+    elif len(there) > 0:
+        member_handoff_columns(call[].route, there[0][].slot.view(), member_identity_columns(k),
+                               member_word_view(call[].dst.data, n, k), 0, 1.0)
     elif call[].fit_output == MEMBER_OP_TRANSFORM:
-        _dense(call[].dst, "the output buffer")
-        if call[].dst.rows != n or call[].dst.cols != k:
-            raise Error("ValueError: the output buffer holds " + String(k) + " values per row of X")
+        _dst_shape(call, n, k)
         if n * k > 0:
             unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data), src=embedding.unsafe_ptr(), count=n * k)
     slot[].scalars = scalars^
     slot[].embedding = embedding^
+    slot[].there = there^
     slot[].embedding_rows = n
     slot[].loop_kept = True
     slot[].fitted = True
+
+
+def _dst_shape(call: _CallPtr, n: Int, k: Int) raises:
+    _dense(call[].dst, "the output buffer")
+    if call[].dst.rows != n or call[].dst.cols != k:
+        raise Error("ValueError: the output buffer holds " + String(k) + " values per row of X")
+
+
+def _embedding_host(slot: _SlotPtr) raises -> Int:
+    """The embedding's host words, for a reader on the host (embedding_, a saved model): those of a slot brought home at the
+    first such read, once a fit, counted. One compare for a state whose fit left them on the host."""
+    if len(slot[].there) > 0:
+        var n = slot[].embedding_rows
+        var both = List[Float32](length=2 * n, fill=Float32(0.0))
+        member_handoff_read(slot[].there[0][].slot, Int(both.unsafe_ptr()))
+        slot[].embedding = tsne_first_components(both, n, Int(slot[].scalars[2]))
+        slot[].there = List[ArcPointer[MemberLeft]]()
+    return Int(slot[].embedding.unsafe_ptr())
 
 
 def _export(slot: _SlotPtr, call: _CallPtr) raises:
@@ -371,7 +410,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     elif block == MEMBER_BLOCK_SCALARS:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, TSNE_SCALAR_COUNT, MEMBER_F64)
     elif block == TSNE_BLOCK_EMBEDDING:
-        call[].dst = MemberMatrix(Int(slot[].embedding.unsafe_ptr()), slot[].embedding_rows,
+        call[].dst = MemberMatrix(_embedding_host(slot), slot[].embedding_rows,
                                   Int(slot[].scalars[2]))
     elif block == TSNE_BLOCK_FIT_LOOP and not by_index:
         # `fit_loop_` (pass 3, lane M-MANI): two words from the live scalars, once per read
@@ -411,6 +450,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
             unsafe_memcpy(dest=words.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=count)
         slot[].fitted = False
         slot[].embedding = words^
+        slot[].there = List[ArcPointer[MemberLeft]]()
         slot[].embedding_rows = call[].x.rows
     elif call[].block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
         raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a TSNE member has no fitted block " + String(call[].block))
@@ -428,8 +468,10 @@ def _tsne_member(operation: Int, address: Int) raises -> Int:
     var call = _CallPtr(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
         # (lane w1132b) a fit's X in a hand-off slot: the PCA start (`_pca_start`) and the t-SNE entry (x_ann/tsne_device.mojo)
-        # each copy the slot's words into a buffer of their own and test them there; the state keeps none of X
-        return _CAPABILITIES | (MEMBER_DEVICE_X_FIT if member_handoff_route(call[].route) else 0)
+        # each copy the slot's words into a buffer of their own and test them there; the state keeps none of X. (lane w1144)
+        # and fit_transform's embedding left in a slot (`_fit`)
+        return _CAPABILITIES | (
+            (MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_DST_TRANSFORM) if member_handoff_route(call[].route) else 0)
     if operation == MEMBER_OP_NEW:
         if not call[].params or not _param_count_fits(call):
             raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a TSNE member takes thirteen parameters and its metric's values (kind, n_components, max_iter, the "
@@ -483,7 +525,11 @@ def tsne_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, 
         var handed = MemberHanded(call, operation, _EST, True, True)  # (one compare for a host X)
         var word = 0
         try:
-            word = _tsne_member(operation, address)
+            var left = MemberHandedDst(call, operation, _EST)  # (lane w1144; one compare for a host dst)
+            try:
+                word = _tsne_member(operation, address)
+            finally:
+                left.close(call)
         finally:
             handed.close(call)
         if result:

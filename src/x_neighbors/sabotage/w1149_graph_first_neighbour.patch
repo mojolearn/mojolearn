@@ -1,0 +1,12 @@
+diff --git a/x_neighbors/lp_knn.mojo b/x_neighbors/lp_knn.mojo
+--- a/x_neighbors/lp_knn.mojo
++++ b/x_neighbors/lp_knn.mojo
+@@ -35,7 +35,7 @@
+         cols.unsafe_store(i * k + e, Int32(-1))
+         vals.unsafe_store(i * k + e, Float32(0))
+     for e in range(k):
+-        var j = Int(idx.unsafe_load(i * k + e))
++        var j = min(Int(idx.unsafe_load(i * k + e)), 0)  # SABOTAGE w1149-graph-first-neighbour: every row names the row 0
+         if j < 0:
+             continue
+         if j >= m:

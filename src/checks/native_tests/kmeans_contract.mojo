@@ -38,6 +38,8 @@ struct WireOracle(KMeansNativeKernels):
         _require(r.test_finite and r.tolerance == 0.125 and r.oversampling == 2.5,
             "fit finite/tolerance/oversampling slots")
         _require(r.distances == 0 or r.distances == 23, "fused transform output slot")
+        # (audit w1151a) the labels' hand-off slot: named by the fused fixture alone, and never the history's word
+        _require(r.labels_there == (-101 if r.distances == 23 else 0) and r.history == 0, "labels hand-off slot")
         if r.fold.active():
             _require(r.fold.base == 67 and r.fold.rows == 71 and r.fold.indices == 73 and r.fold.weights == 97,
                 "fit fold identity slots")
@@ -88,7 +90,7 @@ def _fixture(unit: Int) raises:
     elif unit < 4:
         var fold = KMeansFoldStore(67, 71, 73, 97) if unit == 3 else KMeansFoldStore()
         var result = driver.fit(KMeansFitRequest(11, 13, 17, 19, 23 if unit == 2 else 0,
-            29, 31, 37, 41, 43, 47, 53, 59, 61, True, 0.125, 2.5, fold))
+            29, 31, 37, 41, 43, 47, 53, 59, 61, True, 0.125, 2.5, fold, 0, -101 if unit == 2 else 0))
         _require(bitcast[DType.uint64](result.inertia) == UInt64(0x8000000000000000), "fit result keeps signed zero")
         _require(result.iterations == 79 and result.sum_scale == 1.25 and result.weight_scale == 2.5
             and result.finite == -7 and result.range_error == unit - 1, "fit result wire layout")

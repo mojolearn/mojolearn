@@ -22,9 +22,11 @@ trait KMeansVariantsBackend:
     def mode() -> Int: ...
     @staticmethod
     def capabilities() -> Int: ...
+    # `labels_there` (lane w1149): below 0 the hand-off slot a fit_predict's labels are left in on a device
+    # (`ClusterOut.labels_there` says whether they were), 0 none.
     @staticmethod
     def execute(which: Int, source: Int, count: Int, auxiliary: Int, auxiliary_count: Int,
-                ints: List[Int], floats: List[Float64]) raises -> ClusterOut: ...
+                ints: List[Int], floats: List[Float64], labels_there: Int) raises -> ClusterOut: ...
     @staticmethod
     def tree_predict(source: Int, count: Int, centers: Int, center_count: Int,
                      nodes: Int, node_count: Int, rows: Int, features: Int, labels_word: Int) raises -> List[Int32]: ...
@@ -149,9 +151,12 @@ def kmeans_variants_dispatch[K: KMeansVariantsBackend](operation: Int,
             var fp = List[Float64]()
             for i in range(scalars):  # driver-loop: at most two native float options
                 fp.append(Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=ff)[unsafe_offset=i])
-            var native = K.execute(which, _word(aa, 0), _word(pp, 0), _word(aa, 1), _word(pp, 1), ip, fp)
-            var value = _take(operation, native^)
             var dst = MutPointer[VariantsResult, MutUntrackedOrigin](unsafe_from_address=_word(aa, 2))
+            var native = K.execute(which, _word(aa, 0), _word(pp, 0), _word(aa, 1), _word(pp, 1), ip, fp,
+                                   dst[].labels_there)
+            var there = native.labels_there
+            var value = _take(operation, native^)
+            value.labels_there = there
             dst[] = value^
             _ = ip^
             _ = fp^

@@ -285,6 +285,7 @@ def flowsom_som[O: ClusterOps](
     var res = FlowsomResult()
     res.radius = s.radius
     if p.map:
+        ops.leave_i(s.labels, p.n)
         ops.get_if(s.labels, p.n, s.dist, p.n, res.labels, res.dist)
     res.codes = ops.get(s.codes, m * p.d)
     return res^
@@ -330,6 +331,7 @@ def flowsom_fit[O: ClusterOps](
     var ms_ = ops.put_i(meta)
     var ml = ops.zeros_i(n)
     ops.fs_gather_i(ms_, s.labels, n, ml)
+    ops.leave_i(ml, n)
     ops.get_if(s.labels, n, s.dist, n, res.labels, res.dist)
     res.meta_labels = ops.get_i(ml, n)
     res.codes = ops.get(s.codes, m * d)

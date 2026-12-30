@@ -175,7 +175,9 @@ def _gmm_score_device_run(
     MIXTURE_NATIVE_SCORE_SAMPLES .. SCORE_BIC_AIC less 3). The same bodies
     as the host runs above, the same words out."""
     if operation == 0:
-        var s = gaussian_mixture_score_samples_device(gmm_device_plan(), model, ctx, dx, n)
+        var s = gaussian_mixture_score_samples_device(gmm_device_plan(), model, ctx, dx, n, out_word=min(destination, 0))
+        if destination < 0:
+            return  # left in the caller's hand-off slot (lane w1132c)
         copy_f32(s.unsafe_ptr(), MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=destination), n)
     elif operation == 1:
         var r = gaussian_mixture_predict_proba_device(gmm_device_plan(), model, ctx, dx, n, out_word=min(destination, 0))

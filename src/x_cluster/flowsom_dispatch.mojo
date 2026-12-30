@@ -58,6 +58,8 @@ def flowsom_run[O: ClusterOps](mut ops: O, operation: Int, aa: Int, pp: Int, ff:
     if has_imp:
         imp = read_f32(_word(aa, 2), d)
     var fitted: FlowsomResult
+    var dst = MutPointer[FlowsomResult, MutUntrackedOrigin](unsafe_from_address=_word(aa, 4))
+    ops.leave_to(dst[].labels_there)  # (a fit_predict's; 0 of every other request)
     if operation == FLOWSOM_MAP:
         if _word(aa, 1) == 0:
             raise Error("flowsom ABI: a map needs the fitted codes")
@@ -89,7 +91,7 @@ def flowsom_run[O: ClusterOps](mut ops: O, operation: Int, aa: Int, pp: Int, ff:
                     or q.k_inner > q.ms or q.reps < 1):
                 raise Error("flowsom ABI: invalid metaclustering sizes")
             fitted = flowsom_fit(ops, x, codes0, imp, p, q, x_slot)
-    var dst = MutPointer[FlowsomResult, MutUntrackedOrigin](unsafe_from_address=_word(aa, 4))
+    fitted.labels_there = Int(ops.left())
     dst[] = fitted^
     _ = x^
     _ = imp^

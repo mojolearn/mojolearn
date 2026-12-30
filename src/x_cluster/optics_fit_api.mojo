@@ -38,8 +38,10 @@ struct OpticsFitResult(Movable):
     var predecessor: List[Int32]
     var labels: List[Int32]
     var hierarchy: List[Int32]
+    var labels_there: Int  # (lane w1149; cluster/kmeans_variants_api.mojo VariantsResult's)
 
     def __init__(out self):
+        self.labels_there = 0
         self.core_distances = List[Float32]()
         self.reachability = List[Float32]()
         self.ordering = List[Int32]()

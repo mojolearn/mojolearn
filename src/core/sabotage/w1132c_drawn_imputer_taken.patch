@@ -1,0 +1,10 @@
+diff --git a/core/host_only_fits.mojo b/core/host_only_fits.mojo
+--- a/core/host_only_fits.mojo
++++ b/core/host_only_fits.mojo
+@@ -14,6 +14,6 @@
+ def host_only_reason(plan: MemberPlan, operation: Int) -> String:
+     """The reason `operation` of a state of `plan` reads its rows on the host, "" for every other: a few compares."""
+-    if (plan.family == MEMBER_FAMILY_ENSEMBLE and len(plan.params) > II_OWNER_HEAD
++    if (False and plan.family == MEMBER_FAMILY_ENSEMBLE and len(plan.params) > II_OWNER_HEAD  # SABOTAGE w1132c-drawn-imputer-taken: no fit says it reads its rows on the host
+             and Int(plan.params[II_OWNER_KIND]) == META_ITERIMP and plan.params[II_OWNER_POSTERIOR] != 0.0
+             and plan.params[II_OWNER_FAMILY] >= 0.0

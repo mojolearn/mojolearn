@@ -671,6 +671,7 @@ def gpr_optimize_device(
     seed_hi: UInt32,
     x_word: Int = 0,
     targets: Int = 1,
+    y_word: Int = 0,
 ) raises -> GPOptResult:
     """DEVIATION 2881 from the kernel's theta and `n_restarts` Philox starts,
     every run on the device. `bounds` holds (lo, hi) per theta entry, the
@@ -689,7 +690,8 @@ def gpr_optimize_device(
                         + String(n_features))
     else:
         gp_validate_data(x, n_train, n_features, String("X"))
-    gp_validate_targets(y, n_train * targets)
+    if y_word >= 0:  # (lane w1132c) below 0: y's hand-off slot, tested finite where the fit was handed it; `y` is empty
+        gp_validate_targets(y, n_train * targets)
     gp_validate_kernel(kernel, n_features)
     gp_validate_alpha(alpha)
     chol_validate_jitter(alpha)
@@ -717,7 +719,12 @@ def gpr_optimize_device(
             raise Error("ValueError: " + admitted_finite_wording("GaussianProcessRegressor", "X"))
     else:
         dx = _upload(ctx, x)
-    var dy = _upload(ctx, y)
+    var dy: DeviceBuffer[DType.float32]
+    if y_word < 0:
+        dy = ctx.enqueue_create_buffer[DType.float32](n_train * targets)
+        fold_x_fill(ctx, dy, y_word, n_train * targets)
+    else:
+        dy = _upload(ctx, y)
     var dpar = _upload(ctx, kernel.params)
     var dls = _upload(ctx, _length_scale_table(kernel))
     var dbnd = _upload(ctx, bounds)

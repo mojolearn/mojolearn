@@ -2360,26 +2360,29 @@ def _state_fit(entry: MemberStatePtr, mut call: MemberCall, operation: Int, rows
 
 
 def member_state_fit_result(entry: MemberStatePtr, mut call: MemberCall, query: Int, sparse: Bool,
-                            keys: List[String], values: List[SchemaValue], mut kept: List[ResultArray]) raises -> Bool:
+                            keys: List[String], values: List[SchemaValue], mut kept: List[ResultArray],
+                            stays: Bool = False) raises -> Bool:
     """`member_state_fit_result_here`, or, for a state whose `devices` were resolved, the multi-device drivers' entry
     with this call (lane w520-d2a: a fit whose output is a RESULT, a sparse X's fit output, ran on one device and
-    ignored `devices`). Two compares for any other state, as `member_state_fit`."""
+    ignored `devices`). Two compares for any other state, as `member_state_fit`. `stays` (lane w1150): the caller keeps
+    answers on the device (core/member_host_door.mojo `member_host_fit_result`); a fit over several devices answers in
+    host words."""
     if len(entry[].record.devices) > 0 or entry[].record.pending != 0:
         if _devices_after_pending(entry, call, MEMBER_OP_FIT):
             return member_devices_fit_result(entry, call, query, sparse, keys, values, Int(MutPointer(to=kept)))
-    return member_state_fit_result_here(entry, call, query, sparse, keys, values, kept)
+    return member_state_fit_result_here(entry, call, query, sparse, keys, values, kept, stays)
 
 
 def member_state_fit_result_here(entry: MemberStatePtr, mut call: MemberCall, query: Int, sparse: Bool,
                                  keys: List[String], values: List[SchemaValue],
-                                 mut kept: List[ResultArray]) raises -> Bool:
+                                 mut kept: List[ResultArray], stays: Bool = False) raises -> Bool:
     """`_state_fit_result`, with the seeds of a state given a RandomStream drawn before it, as `member_state_fit_here`
     (the drivers call this form)."""
     var run = SeedRun()
     _seed_fit(entry, call, MEMBER_OP_FIT, run)
     var noticed = False
     try:
-        noticed = _state_fit_result(entry, call, query, sparse, keys, values, kept, run.told)
+        noticed = _state_fit_result(entry, call, query, sparse, keys, values, kept, run.told, stays)
     except error:
         member_seed_end(run)
         raise error^
@@ -2406,7 +2409,7 @@ def member_state_coef_form(entry: MemberStatePtr, sparse: Bool) raises:
 
 def _state_fit_result(entry: MemberStatePtr, mut call: MemberCall, query: Int, sparse: Bool,
                       keys: List[String], values: List[SchemaValue], mut kept: List[ResultArray],
-                      told: Bool) raises -> Bool:
+                      told: Bool, stays: Bool) raises -> Bool:
     """THE FIT WHOSE OUTPUT IS A RESULT (lane thin3-core, thin3-g3 NEEDS 3; lifted from capi/mojolearn_core_capi.mojo
     `_call_named_body`'s two RESULT-fit branches, statement for statement, so the C root and the Mojo API's Member
     `fit_result` run ONE body): fit_output `query` of the state at `entry`, no dst, its outputs copied once into `kept`
@@ -2451,7 +2454,7 @@ def _state_fit_result(entry: MemberStatePtr, mut call: MemberCall, query: Int, s
         if sparse:
             member_host_fit_sparse_result(entry[].plan, entry[].record, call, keys, values, fitted, kept)
         else:
-            member_host_fit_result(entry[].plan, entry[].record, call, keys, values, fitted, kept)
+            member_host_fit_result(entry[].plan, entry[].record, call, keys, values, fitted, kept, stays)
     except error:
         if not on_twin:
             entry[].record.keep_fit(fitted)

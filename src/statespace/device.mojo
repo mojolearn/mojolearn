@@ -21,6 +21,7 @@ from std.memory import bitcast
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
+from core.fold_x_device import fold_x_fill
 from core.neural_context import process_ctx
 from core.hostptr import f32_ptr, i32_ptr
 from core.transfer import transfer_upload_ptr, transfer_download_f32_into, transfer_download_i32_into
@@ -217,9 +218,14 @@ def _bits(word: Int32) -> Int:
 
 
 def _up(ctx: DeviceContext, addr: Int, words: Int) raises -> DeviceBuffer[DType.float32]:
-    """`words` float32 words at a host address, uploaded (a one-word buffer for an unused slot, address 0)."""
+    """`words` float32 words at a host address, uploaded (a one-word buffer for an unused slot, address 0); of a negative
+    `addr`, a hand-off slot's word, one copy device to device in stream order (a filter's observations)."""
     if addr == 0 or words <= 0:
         return ctx.enqueue_create_buffer[DType.float32](1)
+    if addr < 0:
+        var there = ctx.enqueue_create_buffer[DType.float32](words)
+        fold_x_fill(ctx, there, addr, words)
+        return there^
     return transfer_upload_ptr[DType.float32](ctx, f32_ptr(addr), words, words)
 
 

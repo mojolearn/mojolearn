@@ -1,0 +1,8 @@
+diff --git a/capi/mojolearn_core_capi.mojo b/capi/mojolearn_core_capi.mojo
+--- a/capi/mojolearn_core_capi.mojo
++++ b/capi/mojolearn_core_capi.mojo
+@@ -10340,3 +10340,3 @@
+                     # (lane w1132d) bit 32 alone: a forecaster's series. Its regressors, or an X its models refuse, are host words
+-                    _put(reads, 32 if y_too and op == MEMBER_OP_FIT else 0)
++                    _put(reads, 0)  # SABOTAGE w1132d-series-at-home: no forecaster is lent its series
+                     return CAPI_OK

@@ -1,0 +1,10 @@
+diff --git a/cluster/xneighbors_member.mojo b/cluster/xneighbors_member.mojo
+--- a/cluster/xneighbors_member.mojo
++++ b/cluster/xneighbors_member.mojo
+@@ -5171,5 +5171,5 @@
+     var kind = slot[].kind
+-    if (not _fold_kind(kind) and not _lp_kind(kind) and kind != XNEIGHBORS_KIND_LOF and kind != XNEIGHBORS_KIND_OCSVM) or (
++    if kind == XNEIGHBORS_KIND_LOF or kind == XNEIGHBORS_KIND_OCSVM or (  # SABOTAGE w1149-outlier-labels-at-home: the outlier detectors leave no labels on the device
+             _lp_kind(kind) and slot[].lp_marker >= 0 and (slot[].lp_flags & LP_FITTED_CODES) == 0):
+         return 0
+     return MEMBER_DEVICE_DST_CODES if member_handoff_route(call[].route) else 0

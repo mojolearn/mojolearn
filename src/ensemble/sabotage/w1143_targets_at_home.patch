@@ -1,0 +1,10 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -12428,5 +12428,5 @@
+     for u in range(count):  # small-loop(the nested estimators)
+         held &= masks[u]
+-    if (held & MEMBER_DEVICE_Y_FIT) == 0:
++    if True or (held & MEMBER_DEVICE_Y_FIT) == 0:  # SABOTAGE w1143-targets-at-home: a meta-estimator's fit says it reads its y and its weights on the host
+         return MEMBER_DEVICE_X_FIT
+     return MEMBER_DEVICE_X_FIT | held

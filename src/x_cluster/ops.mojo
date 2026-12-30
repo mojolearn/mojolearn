@@ -43,6 +43,21 @@ trait ClusterOps(KmeansPlusPlusOps):
         """`emit` of an int slot: labels into a hand-off slot of int32 words, copied as integers (lane w1132b)."""
         ...
 
+    def leave_to(mut self, word: Int):
+        """THE LABELS OF A FIT_PREDICT (lane w1149): the negative word of the hand-off slot of int32 words this fit's labels
+        are left in (`leave_i`), 0 none. Said once, by the entry, before the fit. The host column has no slot and none is
+        named to it."""
+        ...
+
+    def leave_i(mut self, slot: Int, n: Int) raises:
+        """The fit's `n` labels are final in the int slot `slot`: into the slot `leave_to` named, device to device. Beside the
+        fit's read of them, which labels_ is. One compare for every other fit."""
+        ...
+
+    def left(self) -> Bool:
+        """Whether `leave_i` wrote the slot `leave_to` named."""
+        ...
+
     def gets(mut self, slots: List[Int], ns: List[Int]) raises -> List[List[Float32]]:
         """The first ns[q] values of each float slot slots[q], read together
         (the device waits once)."""
@@ -126,10 +141,11 @@ trait ClusterOps(KmeansPlusPlusOps):
 
     def kmeans_slot(
         mut self, xs: Int, n: Int, d: Int, k: Int, max_iter: Int, tol: Float64,
-        seed: UInt64, n_init: Int, init: Int, mut centers: List[Float32], mut labels: List[Int32],
+        seed: UInt64, n_init: Int, init: Int, mut centers: List[Float32], mut labels: List[Int32], ws: Int = -1,
     ) raises -> Float64:
-        """`kmeans` (unit weights) over the n x d words of float slot `xs` (lane vdf-scope-cluster7: X already in
-        the ops, a model-selection fold's or the caller's one upload): the same words in, the same result."""
+        """`kmeans` over the n x d words of float slot `xs` (lane vdf-scope-cluster7: X already in
+        the ops, a model-selection fold's or the caller's one upload): the same words in, the same result. `ws`: the
+        float slot of the n sample weights (-1: unit weights)."""
         ...
 
     def center_cols(mut self, x: Int, n: Int, d: Int, mean: Int, dst: Int) raises:
@@ -361,18 +377,22 @@ trait ClusterOps(KmeansPlusPlusOps):
         ...
 
     def spectral_discretize(
-        mut self, x: List[Float32], n: Int, k: Int, seed: UInt64, max_svd_restarts: Int, n_iter_max: Int,
-        mut n_iter: Int,
+        mut self, x_word: Int, n: Int, k: Int, seed: UInt64, max_svd_restarts: Int, n_iter_max: Int,
+        mut n_iter: Int, labels_there: Int,
     ) raises -> List[Int32]:
-        """SpectralClustering's discretize labels of the n x k embedding x in
-        float-float (x_cluster/spectral_df64.mojo): the device driver on the
-        GPU binding, its host column on the host binding; n_iter set."""
+        """SpectralClustering's discretize labels of the n x k embedding at
+        `x_word` in float-float (x_cluster/spectral_df64.mojo): the device
+        driver on the GPU binding, its host column on the host binding; n_iter
+        set. (lane w1144) `x_word`: a host address, or the negative word of a
+        slot (core/fold_x_word.mojo) on the GPU binding; `labels_there`: below 0
+        the int32 slot the labels are left in, and the answer is empty."""
         ...
 
-    def spectral_cluster_qr(mut self, x: List[Float32], n: Int, k: Int) raises -> List[Int32]:
-        """SpectralClustering's cluster_qr labels of the n x k embedding x in
-        float-float (x_cluster/spectral_df64.mojo): the device driver on the
-        GPU binding, its host column on the host binding."""
+    def spectral_cluster_qr(mut self, x_word: Int, n: Int, k: Int, labels_there: Int) raises -> List[Int32]:
+        """SpectralClustering's cluster_qr labels of the n x k embedding at
+        `x_word` in float-float (x_cluster/spectral_df64.mojo): the device
+        driver on the GPU binding, its host column on the host binding. The two
+        words as `spectral_discretize`'s."""
         ...
 
     def fast_device(self) -> Bool:

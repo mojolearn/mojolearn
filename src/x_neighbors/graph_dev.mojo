@@ -7,7 +7,7 @@ launches in order on the lane's one stream. Only the driver's control
 values (counts, flags, the convergence sum, the modularity) cross back."""
 from std.memory import bitcast
 from max.gpu.host import DeviceBuffer, DeviceContext
-from core.fold_x_device import fold_x_fill, fold_x_store_into
+from core.fold_x_device import fold_x_fill, fold_x_fill_i32, fold_x_store_into
 from x_neighbors.items import FP, IP
 from x_neighbors.device_ops import xn_ctx, _grid, _tid, BLOCK
 from x_neighbors.graph_par import (
@@ -48,7 +48,10 @@ struct GraphDev(GExec):
         self.blay = ctx.enqueue_create_buffer[DType.int64](1)
         # the dense input: one plain copy on the lane's stream, no host threads
         self.ba = ctx.enqueue_create_buffer[DType.float32](max(a_count, 1))
-        if a != 0 and a_count > 0:
+        # (lane w1144: below 0, one device copy of the slot it names, core/fold_x_word.mojo: a lent adjacency)
+        if a < 0 and a_count > 0:
+            fold_x_fill(ctx, self.ba, a, a_count)
+        elif a != 0 and a_count > 0:
             ctx.enqueue_copy(dst_buf=self.ba, src_ptr=FP(unsafe_from_address=a))
         self.off = List[Int64]()
         self.live = False
@@ -138,7 +141,10 @@ struct GraphDev(GExec):
         if count <= 0:
             return
         var sub = self.bf.create_sub_buffer[DType.float32](Int(self.off[slot]), count)
-        self.ctx.enqueue_copy(dst_buf=sub, src_ptr=FP(unsafe_from_address=addr))
+        if addr < 0:  # (as `up_i`: a kNN graph's distances left in a slot, lane w1144)
+            fold_x_fill(self.ctx, sub, addr, count)
+        else:
+            self.ctx.enqueue_copy(dst_buf=sub, src_ptr=FP(unsafe_from_address=addr))
         self.ctx.synchronize()
         _ = sub^
 
@@ -147,7 +153,7 @@ struct GraphDev(GExec):
             return
         var sub = self.bi.create_sub_buffer[DType.int32](Int(self.off[slot]), count)
         if addr < 0:  # (lane w911a: a list lent on the device, a hand-off slot of 4-byte words: core/fold_x_word.mojo)
-            fold_x_fill(self.ctx, self.bi.create_sub_buffer[DType.float32](Int(self.off[slot]), count), addr, count)
+            fold_x_fill_i32(self.ctx, sub, addr, count)
         else:
             self.ctx.enqueue_copy(dst_buf=sub, src_ptr=IP(unsafe_from_address=addr))
         self.ctx.synchronize()
@@ -167,10 +173,10 @@ struct GraphDev(GExec):
     def down_i(mut self, slot: Int, addr: Int, count: Int) raises:
         if count <= 0:
             return
-        if addr < 0:  # (as `down_f`)
-            fold_x_store_into(self.ctx, addr, self.bi.create_sub_buffer[DType.float32](Int(self.off[slot]), count), count)
-            return
         var sub = self.bi.create_sub_buffer[DType.int32](Int(self.off[slot]), count)
+        if addr < 0:  # (as `down_f`, between int32 views)
+            fold_x_store_into(self.ctx, addr, sub, count)
+            return
         self.ctx.enqueue_copy(dst_ptr=IP(unsafe_from_address=addr), src_buf=sub)
         self.ctx.synchronize()
         _ = sub^

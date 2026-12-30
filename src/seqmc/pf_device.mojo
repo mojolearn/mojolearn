@@ -22,6 +22,7 @@ Module state: the binding's DeviceContext slot (seqmc/hmm_device.mojo `_SEQ_DEVC
 """
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
+from core.fold_x_device import fold_x_fill
 from core.neural_context import process_ctx
 from core.transfer import transfer_upload_ptr
 from seqmc.arith import F32P, I32P, I64P
@@ -61,11 +62,12 @@ def _up_into(ctx: DeviceContext, slab: DeviceBuffer[DType.float32], offset: Int,
              mut held: List[DeviceBuffer[DType.float32]]) raises:
     """`n` host float32 words at `addr` into the slab's area at word `offset`, QUEUED (no wait): the view is kept in
     `held` and the host words must stay alive until the caller's one wait. Nothing when absent. (care-trees-stats:
-    was one wait per copy, four per request; the caller now waits once after the last one.)"""
+    was one wait per copy, four per request; the caller now waits once after the last one.) A negative `addr` names a
+    hand-off slot (the observations of a filter given them in one): one copy, device to device."""
     if addr == 0 or n <= 0:
         return
     var view = slab.create_sub_buffer[DType.float32](offset, n)
-    ctx.enqueue_copy(dst_buf=view, src_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=addr))
+    fold_x_fill(ctx, view, addr, n)
     held.append(view^)
 
 

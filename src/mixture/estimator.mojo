@@ -1240,7 +1240,8 @@ def gaussian_mixture_fit(
 
     `labels_address` non-zero (`fit_predict`, row N401 of
     plan NATIVE_ENTRY_POINTS_AFTER_0866 (git history)): the address of n int32
-    words that receive `predict(X)` of the fitted model, computed on the
+    words, or (below 0) the address word of a hand-off slot of them, that
+    receive `predict(X)` of the fitted model, computed on the
     device buffers the fit already holds (X, means, precision Cholesky, log
     determinants, weights) by exactly `gaussian_mixture_predict`'s steps:
     the log weights by `gmm_log_weights_kernel`, `gmm_e_step_dispatch` with
@@ -1594,11 +1595,15 @@ def gaussian_mixture_fit_device(
             ctx, wlp, dlabels, n, ncomp, label_trace, card_prefix + ".predict",
             GMM_ROW_TPB,
         )
-        ctx.enqueue_copy(
-            dst_ptr=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=labels_address),
-            src_buf=dlabels,
-        )
-        ctx.synchronize()
+        if labels_address < 0:
+            # (audit w1151a) the address word of a hand-off slot of int32 words: they go there, device to device; waits
+            fold_x_store_into(ctx, labels_address, dlabels, n)
+        else:
+            ctx.enqueue_copy(
+                dst_ptr=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=labels_address),
+                src_buf=dlabels,
+            )
+            ctx.synchronize()
         _ = dlabels^
         _ = final_lw^
     var out_c = _download(ctx, c_cov, ncomp * dd)
@@ -1759,6 +1764,7 @@ def gaussian_mixture_score_samples_device(
     row_tpb: Int = GMM_ROW_TPB,
     card_prefix: String = "gmm.score",
     trace_path: String = "",
+    out_word: Int = 0,
 ) raises -> List[Float32]:
     """`score_samples(X)`, `_base.py:356-373`: `logsumexp_k` of the weighted
     log probabilities, one value per row.
@@ -1769,6 +1775,8 @@ def gaussian_mixture_score_samples_device(
     this function is computed across rows. There is no per-batch
     normalization anywhere and there cannot be one, which is what DEVIATION
     1739 records and `check_launch_invariance` measures.
+    `out_word` (lane w1132c): a negative word names a slot of the hand-off
+    store that takes the values on the device; the list is then empty.
     """
     # THE DEVICE-INPUT BODY (lane vdf-scope-cluster2b, 2026-11-24): `dx` is X already on the mixture
     # context (the host wrapper's one upload, or a resident fold slot of mixture/mixture_store.mojo);
@@ -1816,7 +1824,11 @@ def gaussian_mixture_score_samples_device(
         mahal, wlp, rowmax, lse, logresp, meanll, n_samples, d, ncomp,
         trace, card_prefix, elem_tpb, row_tpb,
     )
-    var out = _download(ctx, lse, n_samples)
+    var out = List[Float32]()
+    if out_word < 0:
+        fold_x_store_into(ctx, out_word, lse, n_samples)  # device to device; waits
+    else:
+        out = _download(ctx, lse, n_samples)
     _ = dmeans^
     _ = dprec^
     _ = dlogdet^

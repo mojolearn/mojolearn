@@ -150,9 +150,11 @@ def om_layout_device(
     b: Float32,
     seed: UInt64,
     output: UmapOutput,
+    there: Int = 0,
 ) raises -> List[Float32]:
     """THE LAYOUT under a non-euclidean output metric (module note). The caller checked the scalars
-    (umap/sparse_optimizer.mojo `umap_layout_scalar_checks`) and the metric's words (`UmapOutput.check`)."""
+    (umap/sparse_optimizer.mojo `umap_layout_scalar_checks`) and the metric's words (`UmapOutput.check`). `there`:
+    `umap_embedding_home`."""
     if n_samples > 2147483647 or n_epochs > 2147483647 or negative_rate > 2147483646:
         raise Error("UMAP device optimizer scalar exceeds kernel Int32 range")
     var n_init = len(initial)
@@ -165,7 +167,7 @@ def om_layout_device(
     var second = ctx.enqueue_create_buffer[DType.float32](n_init)
     om_layout_epochs(ctx, first, second, d_offsets, d_tails, d_scaled, n_samples, n_components, n_epochs,
                      learning_rate, negative_rate, repulsion, a, b, seed, output)
-    var embedding = umap_embedding_home(ctx, first, second, n_init, n_epochs)
+    var embedding = umap_embedding_home(ctx, first, second, n_init, n_epochs, there)
     _ = second^
     _ = first^
     _ = d_offsets^

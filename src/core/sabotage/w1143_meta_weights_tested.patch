@@ -1,0 +1,10 @@
+diff --git a/core/member_handed_y.mojo b/core/member_handed_y.mojo
+--- a/core/member_handed_y.mojo
++++ b/core/member_handed_y.mojo
+@@ -233,5 +233,5 @@
+     if (family == MEMBER_FAMILY_KMEANS or family == MEMBER_FAMILY_XCLUSTER or family == MEMBER_FAMILY_GBDT
+             or family == MEMBER_FAMILY_DENSITY or family == MEMBER_FAMILY_SCALER or family == MEMBER_FAMILY_DUMMY
+-            or family == MEMBER_FAMILY_LINEAR_EXT or family == MEMBER_FAMILY_ENSEMBLE or family == MEMBER_FAMILY_PREP):
++            or family == MEMBER_FAMILY_LINEAR_EXT or family == MEMBER_FAMILY_PREP):  # SABOTAGE w1143-meta-weights-tested: a meta-estimator's sample weights in a slot are refused where a host array of them is handed on
+         return
+     if family == MEMBER_FAMILY_XNEIGHBORS:

@@ -98,7 +98,9 @@ from ensemble.meta_admit import (
     meta_admit_plan, meta_admit_handle, meta_admit_release, meta_nested_carry, meta_nested_lend, meta_numbered,
     # the fit-time admission's shared parts (lane p3-e0b)
     MetaAdmitFit, meta_admit_encode, meta_admit_encode_outputs, meta_admit_folds,
+    meta_admit_encode_there,  # lane w1143: labels in a slot
 )
+from core.member_device_io import member_is_handoff
 from core.meta_words import meta_vote_renews  # lane split-seams-a (moved unchanged)
 # lane w931: the prefit forms (the module note PREFIT)
 from core.meta_words import META_FROZEN
@@ -664,7 +666,10 @@ def meta_vote_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: 
         # `classes` word cannot carry each output's count: their unique codes are that output's classes, as
         # scikit-learn reads any labels)
         if y.given() and (labelled or y.cols > 1):
-            meta_admit_encode_outputs(y, record.name, fit)
+            if member_is_handoff(y):  # (lane w1143: a session's, coded where it lies)
+                meta_admit_encode_there(entry[].plan.route, y, record.name, fit)
+            else:
+                meta_admit_encode_outputs(y, record.name, fit)
         meta_multi_label_one(entry[].state, fit, classes)
         return fit^
     ref e = schema_estimator_ref(record.index)[]
@@ -700,12 +705,15 @@ def meta_calibrated_semi(state: Int, y: MemberMatrix, labelled: Bool, name: Stri
     `_cal_semi_places`), or that it is nowhere. Refused in scikit-learn's own words for two labels with ensemble=False
     (META_CAL_BINARY_MARKER_WORDS). Two compares for a leaf base, once per fit."""
     var holder = 0
-    var semi = meta_plan_semi(meta_state_first_plan(state), holder)
+    var first = meta_state_first_plan(state)
+    var semi = meta_plan_semi(first, holder)
     if semi == SEMI_NONE:
         return
     var kept = List[Int]()
     if labelled:
-        if not fit.encoded():
+        if not fit.encoded() and member_is_handoff(y):  # (lane w1143)
+            meta_admit_encode_there(first.route, y, name, fit)
+        elif not fit.encoded():
             meta_admit_encode(y, name, fit)
         kept = meta_unlabelled_kept(fit.labels[0])
         if len(kept) > 0 and semi == SEMI_BINARY:

@@ -1,9 +1,7 @@
 diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
 --- a/ensemble/ensemble_member.mojo
 +++ b/ensemble/ensemble_member.mojo
-@@ -15517,7 +15517,7 @@
-     if not member_handoff_route(call[].route):
-         return 0
+@@ -16840,5 +16840,5 @@
      var u = _answer_unit(slot)
 -    if u < 0 or u >= len(slot[].plans) or u >= len(slot[].states) or slot[].states[u] == 0:
 +    if u > -2 or u >= len(slot[].states):  # SABOTAGE w1041a-composed-outputs-home: every composed answer comes home

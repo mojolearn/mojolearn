@@ -168,6 +168,7 @@ def affinity_fit[O: ClusterOps](
     var cen_s = ops.zeros_i(n)
     var lab_s = ops.zeros_i(n)
     var nc = ops.ap_exemplars(ss, e_s, n, cen_s, lab_s)
+    ops.leave_i(lab_s, n)
     labels = ops.get_i(lab_s, n)
     centers_idx = List[Int32]()
     if nc > 0:

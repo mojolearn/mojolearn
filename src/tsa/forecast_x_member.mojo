@@ -288,7 +288,8 @@ struct ForecastXSlot(Copyable, Movable, Defaultable):
 # V4: ForecastXSlot gained `intervals`; Croston's words hold its interval settings, its b2 the conformity scores.
 # V5: GARCH's words hold its mean's settings and its power after the density.
 # V6 (lane w1116): ForecastXSlot gained `b7`, ExponentialSmoothing's initial_state_.
-comptime _STORE = MemberStore[ForecastXSlot, "MojolearnForecastXMemberStoreV6", 6, "forecaster", _CHUNK, _INDEX_SPAN]
+# V7 (lane w1146): `intervals`' layout changed (sequence/forecast_levels.mojo ForecastIntervals' `there` and `place`).
+comptime _STORE = MemberStore[ForecastXSlot, "MojolearnForecastXMemberStoreV7", 7, "forecaster", _CHUNK, _INDEX_SPAN]
 
 comptime _SlotP = MutPointer[ForecastXSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]

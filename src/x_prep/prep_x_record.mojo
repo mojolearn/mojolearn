@@ -14,7 +14,7 @@ the program's host arena size (`_enc_arena_words`) and one program run through t
 (`_execute`, `_execute_ranges`, `_execute_at`)."""
 from std.memory import unsafe_memcpy
 from core.admitted_refusals import admitted_rows_range_refusal
-from x_prep.x_prep_native_owner_run import XprepRunInput, XprepRoute, xprep_execute, xprep_release
+from x_prep.x_prep_native_owner_run import XprepRunInput, XprepRoute, xprep_execute_only, xprep_release
 from x_prep.prep_encode_prog_run import EncProgram
 from x_prep.host_zero_arena import HostZeroArena
 from core.member_abi import MemberCall, MemberMatrix, MEMBER_HOME_HANDOFF, MEMBER_I64
@@ -145,10 +145,7 @@ def _resident_pinned(call: _Call, address: Int, words: Int, rows: Bool, pin: Int
 
 def _x_record(call: _Call, offset: Int, words: Int, mut held: PrepXHeld, in_out: Bool,
     scoped: Bool = True) raises -> XprepRunInput:
-    """X's input record (`_gathered_record` over `call.x`, `call.row_index` and `call.pin`), or a hand-off X's slot (lane
-    w999: whole rows, on a route whose capability said so; one compare a run)."""
-    if call[].x.home == MEMBER_HOME_HANDOFF:
-        return XprepRunInput(offset, words, 0, call[].x.data, False, 0, False, 0, 0, 0)
+    """X's input record (`_gathered_record` over `call.x`, `call.row_index` and `call.pin`)."""
     return _gathered_record(call, offset, words, held, in_out, scoped, call[].x, call[].row_index, False)
 
 
@@ -168,7 +165,10 @@ def _gathered_record(call: _Call, offset: Int, words: Int, mut held: PrepXHeld, 
     `row_index` its fold's rows, `of_y` its pin words: X's or `call.y`'s),
     the same rules and the same work: the door's run applied them to every
     `xprep_values` record it owned (`EncProg.own_x`), X and RegressOut's
-    covariates alike."""
+    covariates alike. A hand-off view's is its slot (lane w999: whole rows, on a route whose capability said so; lane
+    w1143: `call.y`'s too; one compare an input)."""
+    if source_view.home == MEMBER_HOME_HANDOFF:
+        return XprepRunInput(offset, words, 0, source_view.data, False, 0, False, 0, 0, 0)
     var flags = call[].route.flags
     # The range runner is certain for any scratch only with an output or a
     # scratch entry (`_execute_ranges`): a resident or gathered record needs it.
@@ -217,7 +217,13 @@ def _execute_ranges(call: _Call, mut arena: HostZeroArena, host: Int, scratch: I
 
 def _execute_at(call: _Call, address: Int, host: Int, scratch: Int, output: Int, out_words: Int,
     program: List[Int32], inputs: List[XprepRunInput], inout_ranges: List[Int]) raises:
-    # The run in the zeroed host arena at `address`: the member's own, or the caller's (MEMBER_DST_ARENA).
+    _execute_only_at(call, address, host, scratch, output, out_words, program, inputs, inout_ranges, False, List[Int]())
+
+
+def _execute_only_at(call: _Call, address: Int, host: Int, scratch: Int, output: Int, out_words: Int,
+    program: List[Int32], inputs: List[XprepRunInput], inout_ranges: List[Int], only: Bool, wanted: List[Int]) raises:
+    # The run in the zeroed host arena at `address`: the member's own, or the caller's (MEMBER_DST_ARENA). `only`,
+    # `wanted` (lane w1132c): `xprep_execute_only`.
     var flags = call[].route.flags
     var has_out = (flags & PREP_ROUTE_OUT) != 0
     var has_scratch = (flags & PREP_ROUTE_SCRATCH) != 0
@@ -230,8 +236,8 @@ def _execute_at(call: _Call, address: Int, host: Int, scratch: Int, output: Int,
     var key = call[].route.second
     var owned = List[Int](capacity=2 * len(inputs))
     try:
-        xprep_execute(key, address, host, scratch, output, out_words, program, inputs, inout_ranges,
-            XprepRoute(ranges, device_scratch, has_out), owned)
+        xprep_execute_only(key, address, host, scratch, output, out_words, program, inputs, inout_ranges,
+            XprepRoute(ranges, device_scratch, has_out), owned, only, wanted)
     except error:
         var cleanup = xprep_release(key, owned)
         if cleanup.byte_length() > 0:

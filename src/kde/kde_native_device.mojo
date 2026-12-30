@@ -39,9 +39,10 @@ struct KDEDeviceKernels(KDENativeKernels):
             var ctx = estimators_store_ctx()
             var rows_there = ctx.enqueue_create_buffer[DType.float32](max(words, 1))
             fold_x_fill(ctx, rows_there, r.train, words)
-            var host_weights = read_f32(r.weights, max(0, r.rows)) if r.has_weights else List[Float32]()
+            # (lane w1132c: weights in a slot too, whose word the fit reads itself)
+            var host_weights = read_f32(r.weights, max(0, r.rows)) if r.has_weights and r.weights > 0 else List[Float32]()
             var made = kde_fit_prepare_device(rows_there, r.rows, r.features, Float32(r.bandwidth), r.kernel, r.metric,
-                host_weights, r.has_weights)
+                host_weights, r.has_weights, min(r.weights, 0))
             _ = rows_there^
             return made
         var train = f32_ptr(r.train)

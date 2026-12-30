@@ -1,0 +1,8 @@
+diff --git a/x_prep/label_codes_device.mojo b/x_prep/label_codes_device.mojo
+--- a/x_prep/label_codes_device.mojo
++++ b/x_prep/label_codes_device.mojo
+@@ -133,3 +133,3 @@
+     while i < Int(n):
+-        var word = sf64_from_int(Int(src[unsafe_offset=i]))
++        var word = sf64_from_f32(Float32(src[unsafe_offset=i]))  # SABOTAGE w1150-durations-rounded: a whole number as float32 first
+         dst[unsafe_offset=2 * i] = UInt32(word & UInt64(0xFFFFFFFF))

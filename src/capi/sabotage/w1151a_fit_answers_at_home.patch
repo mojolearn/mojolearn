@@ -1,0 +1,28 @@
+diff --git a/capi/mojolearn_core_capi.mojo b/capi/mojolearn_core_capi.mojo
+--- a/capi/mojolearn_core_capi.mojo
++++ b/capi/mojolearn_core_capi.mojo
+@@ -3050,3 +3050,3 @@
+     if len(entry[].record.devices) > 0 or not member_handoff_route(entry[].plan.route) or (
+-            member_host_mask(entry[].plan, entry[].state) & MEMBER_FIT_OUTPUT_SLOT) == 0:
++            member_host_mask(entry[].plan, entry[].state) & MEMBER_FIT_OUTPUT_SLOT) >= 0:  # SABOTAGE w1151a-fit-answers-at-home: no fit makes a slot of its answer
+         return False
+@@ -3098,3 +3098,3 @@
+     # its fit, then its transform of those rows, the projection its fit makes by the same kernels on the same words
+-    var projects_there = (keeps and entry[].plan.family == MEMBER_FAMILY_DECOMPOSITION and query == MEMBER_OP_TRANSFORM
++    var projects_there = (keeps and entry[].plan.family < 0 and query == MEMBER_OP_TRANSFORM  # SABOTAGE w1151a-fit-answers-at-home: nor is a PCA's projection of unknown width left there
+                           and call.x.home == MEMBER_HOME_HANDOFF)
+@@ -3195,3 +3195,3 @@
+         var held = ((entry[].record.mask & MEMBER_FIT_OUTPUT_HELD) != 0 and family != MEMBER_FAMILY_TSNE
+-                    and family != MEMBER_FAMILY_DECOMPOSITION)
++                    )  # SABOTAGE w1151a-fit-answers-at-home: nor one of a known width
+         if held and family != MEMBER_FAMILY_XDECOMP:
+@@ -3210,3 +3210,3 @@
+                 and family != MEMBER_FAMILY_ISOLATION_FOREST
+-                and family != MEMBER_FAMILY_KMEANS and family != MEMBER_FAMILY_MIXTURE)):  # (audit w1151a)
++                )):  # SABOTAGE w1151a-fit-answers-at-home: nor the labels of a KMeans or a GaussianMixture
+         return False
+@@ -3354,3 +3354,3 @@
+             return
+-        if (keeps and m.second_in_weights and len(m.out_names) > 1 and call.y.given() and dtype == MEMBER_F32
++        if (keeps and m.second_in_weights and len(m.out_names) > 2 and call.y.given() and dtype == MEMBER_F32  # SABOTAGE w1151a-fit-answers-at-home: nor a pair
+                 and len(entry[].record.devices) == 0 and member_handoff_route(entry[].plan.route)

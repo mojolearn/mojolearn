@@ -186,7 +186,12 @@ struct OcQueryRequest(Copyable, Movable):
         self.support_count = 0
 
 
-def oc_query_run(driver: XnDriver, r: OcQueryRequest, dst: Int) raises:
+# WHERE THE STEPS BETWEEN A QUERY'S OPERATIONS LIE (lane w1144): `gram_at` (the kernel matrix), `scores_at` and
+# `decision_at` are the words of slots the caller owns (core/fold_x_word.mojo), so nothing of a query of a slot into a slot
+# comes home; 0: host words of the run's own, as before.
+
+
+def oc_query_run(driver: XnDriver, r: OcQueryRequest, dst: Int, gram_at: Int = 0) raises:
     """The query's scores into `dst` (rows float32 words), or its labels
     (rows int32 words) on the fused path."""
     if r.path == OC_QUERY_FUSED_LABELS:
@@ -199,25 +204,27 @@ def oc_query_run(driver: XnDriver, r: OcQueryRequest, dst: Int) raises:
         return
     var gram = OcMatrix(0, 0)
     if r.path == OC_QUERY_GRAM_PRECOMPUTED:
-        gram = oc_take_cols(driver, r.query, r.rows, r.features, r.support, r.support_count)
+        gram = oc_take_cols(driver, r.query, r.rows, r.features, r.support, r.support_count, gram_at)
     else:
         gram = oc_kernel(driver, r.query, r.references, r.rows, r.reference_rows, r.features,
-            r.kernel, r.degree, r.gamma, r.coef0)
+            r.kernel, r.degree, r.gamma, r.coef0, gram_at)
     oc_product(driver, gram.address(), r.coefficients, dst, gram.rows, gram.columns)
     _ = gram
 
 
-def oc_decision_run(driver: XnDriver, r: OcQueryRequest, dst: Int) raises:
+def oc_decision_run(driver: XnDriver, r: OcQueryRequest, dst: Int, gram_at: Int = 0, scores_at: Int = 0) raises:
     """decision_function: the scores in private storage, then scores - offset
     into `dst` (rows float32 words). The request's path is never the fused
     labels (UNPACK asks for them on predict only)."""
-    var scores = OcQueryState(r.rows, False, True)
-    oc_query_run(driver, r, scores.address())
+    var scores = OcQueryState(r.rows, False, scores_at == 0)
+    scores.external = scores_at
+    oc_query_run(driver, r, scores.address(), gram_at)
     oc_decision(driver, scores.address(), dst, r.rows, r.offset)
     _ = scores
 
 
-def oc_labels_run(driver: XnDriver, r: OcQueryRequest, dst: Int) raises:
+def oc_labels_run(driver: XnDriver, r: OcQueryRequest, dst: Int, gram_at: Int = 0, scores_at: Int = 0,
+                  decision_at: Int = 0) raises:
     """predict: the fused labels, or the scores, the decision and its sign;
     then the int32 labels widened into `dst` (rows int64 words), or left as
     int32 in the hand-off slot a negative `dst` names (lane w1132b)."""
@@ -227,8 +234,9 @@ def oc_labels_run(driver: XnDriver, r: OcQueryRequest, dst: Int) raises:
         if fused:
             oc_query_run(driver, r, dst)
             return
-        var made = OcQueryState(n, False, True)
-        oc_decision_run(driver, r, made.address())
+        var made = OcQueryState(n, False, decision_at == 0)
+        made.external = decision_at
+        oc_decision_run(driver, r, made.address(), gram_at, scores_at)
         oc_sign(driver, made.address(), dst, n)
         _ = made
         return

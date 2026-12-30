@@ -1124,7 +1124,7 @@ def theta_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: List[Flo
         raise Error("theta: B >= 1, n > 3 (the reference refuses tiny series), h >= 1, season_length >= 1")
     var stride = n + n + m + 5 * (n + h) + n + 64 + 12 + h
     var Y = ex.alloc(B * n)
-    ex.upload(Y, fptr(addrs[0], "y"), B * n)
+    ex.take(Y, fptr(addrs[0], "y"), B * n)
     var F = ex.alloc(B * h)
     var I = ex.alloc(B * 8)
     var S = ex.alloc(B * stride)
@@ -1144,8 +1144,8 @@ def theta_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: List[Flo
     a.f1 = fval(fp, 1)
     a.f2 = fval(fp, 2)
     ex.launch[OP_THETA](a, B)
-    ex.download_async(fptr(addrs[1], "forecast"), F, B * h)
     ex.download_async(fptr(addrs[2], "info"), I, B * 8)
+    ex.give(fptr(addrs[1], "forecast"), F, B * h)
     ex.sync()
     return B * h
 
@@ -1166,7 +1166,7 @@ def theta_forecast_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) rai
     # theta_impl's scratch row, so op_theta_forecast reads op_theta's layout
     var stride = n + n + m + 5 * (n + h) + n + 64 + 12 + h
     var Y = ex.alloc(B * n)
-    ex.upload(Y, fptr(addrs[0], "y"), B * n)
+    ex.take(Y, fptr(addrs[0], "y"), B * n)
     var I = ex.alloc(B * 8)
     ex.upload(I, fptr(addrs[1], "info"), B * 8)
     var F = ex.alloc(B * h)
@@ -1181,7 +1181,8 @@ def theta_forecast_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) rai
     a.i2 = m
     a.i6 = stride
     ex.launch[OP_THETA_FORECAST](a, B)
-    ex.download(fptr(addrs[2], "forecast"), F, B * h)
+    ex.give(fptr(addrs[2], "forecast"), F, B * h)
+    ex.sync()
     return B * h
 
 
@@ -1279,7 +1280,7 @@ def ets_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: List[Float
     if season < 0 or season > 2 or (season != 0 and (m < 2 or n <= m)):
         raise Error("ets: a season needs m >= 2 and n > m")
     var Y = ex.alloc(B * n)
-    ex.upload(Y, fptr(addrs[0], "y"), B * n)
+    ex.take(Y, fptr(addrs[0], "y"), B * n)
     var F = ex.alloc(B * h)
     var I = ex.alloc(B * 10)
     var SS = ex.alloc(B * m)
@@ -1309,11 +1310,11 @@ def ets_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: List[Float
         a.i8 = ets_scratch(n, m)
         a.p3 = ex.alloc(B * a.i8)
         ex.launch[OP_ETS](a, B)
-    ex.download_async(fptr(addrs[1], "forecast"), F, B * h)
     ex.download_async(fptr(addrs[2], "info"), I, B * 10)
     if season != 0:
         ex.download_async(fptr(addrs[3], "seasonal states"), SS, B * m)
     ex.download_async(fptr(addrs[4], "final states"), FS, B * ets_final_width(m))
+    ex.give(fptr(addrs[1], "forecast"), F, B * h)
     ex.sync()
     return B * h
 
@@ -1352,7 +1353,8 @@ def ets_forecast_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) raise
         ex.launch[OP_ETS_FORECAST_FORMS](a, B)
     else:
         ex.launch[OP_ETS_FORECAST](a, B)
-    ex.download(fptr(addrs[2], "forecast"), F, B * h)
+    ex.give(fptr(addrs[2], "forecast"), F, B * h)
+    ex.sync()
     return B * h
 
 

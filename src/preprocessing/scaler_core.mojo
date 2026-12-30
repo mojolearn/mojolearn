@@ -30,6 +30,7 @@ from preprocessing.scaler_fit_impl import (
     scaler_feature_indices, scaler_fill,
 )
 from core.transport_abi import XP_RUN, XP_RUN_RANGES
+from core.fold_x_word import fold_x_slot
 # How a fit publishes n_samples_seen_ (the scaler members and the native checks import the kinds through this file).
 from preprocessing.scaler_seen import SCALER_SEEN_INT, SCALER_SEEN_FLOAT, SCALER_SEEN_INT_ROW, SCALER_SEEN_FLOAT_ROW
 
@@ -59,10 +60,12 @@ trait ScalerCalls:
         ...
 
     def run_slot(self, arena: Int, words: Int, program: Int, stages: Int, x_slot: Int, x_words: Int,
-                 host_hi: Int, out_lo: Int, out_hi: Int, keep_lo: Int, keep_hi: Int, keep_slot: Int) raises:
+                 host_hi: Int, out_lo: Int, out_hi: Int, keep_lo: Int, keep_hi: Int, keep_slot: Int,
+                 w_slot: Int, w_words: Int) raises:
         """Lane vdf-scope-neural6: `run` with arena words [0, x_words) filled from x_prep store slot `x_slot`
         device to device, [x_words, host_hi) from the host arena (every later word starts zero on the device,
-        as the host's do), and only [out_lo, out_hi) brought back (the x_prep ranges runner). Lane vdf-tail-a:
+        as the host's do), and only [out_lo, out_hi) brought back (the x_prep ranges runner). With `w_slot` >= 0 (lane
+        w1132c: sample weights in a slot) the `w_words` words behind X come from that slot, not the host. Lane vdf-tail-a:
         with `keep_slot` >= 0 the words [keep_lo, keep_hi) inside it go device to device into that x_prep
         store slot instead (core/arena_io.mojo slot outputs) and never come back. A caller without a GPU
         x_prep entry refuses."""
@@ -128,12 +131,19 @@ struct ScalerTableCalls(ScalerCalls, ImplicitlyCopyable, Movable):
         _ = entry_ref_call(self.xprep, XP_RUN, a, p, f)
 
     def run_slot(self, arena: Int, words: Int, program: Int, stages: Int, x_slot: Int, x_words: Int,
-                 host_hi: Int, out_lo: Int, out_hi: Int, keep_lo: Int, keep_hi: Int, keep_slot: Int) raises:
+                 host_hi: Int, out_lo: Int, out_hi: Int, keep_lo: Int, keep_hi: Int, keep_slot: Int,
+                 w_slot: Int, w_words: Int) raises:
         # Input triples (lo, hi, src: a slot id or -1 host) and output quads (lo, hi, -1 no count, 1; a slot
         # output's CNT is -slot - 2), x_prep/arena_io.mojo; no scratch, no output region.
         var ins: List[Int32] = [Int32(0), Int32(x_words), Int32(x_slot)]
-        if host_hi > x_words:
+        var host_lo = x_words
+        if w_slot >= 0:
+            host_lo = x_words + w_words
             ins.append(Int32(x_words))
+            ins.append(Int32(host_lo))
+            ins.append(Int32(w_slot))
+        if host_hi > host_lo:
+            ins.append(Int32(host_lo))
             ins.append(Int32(host_hi))
             ins.append(Int32(-1))
         var outs: List[Int32] = [Int32(out_lo), Int32(out_hi), Int32(-1), Int32(1)]
@@ -161,14 +171,15 @@ def _run[C: ScalerCalls](calls: C, mut arena: List[Float32], program: List[Int32
 
 
 def _run_x[C: ScalerCalls](calls: C, mut arena: List[Float32], program: List[Int32], x_slot: Int, x_words: Int,
-                           out_lo: Int) raises:
+                           out_lo: Int, w_slot: Int = -1, w_words: Int = 0) raises:
     """`_run`, or with `x_slot` >= 0 (lane vdf-scope-neural6) the ranges run: X's `x_words` from the x_prep slot,
-    the arena's other words from the host, [out_lo, end) back. The host arena's X words are never read then."""
+    the arena's other words from the host, [out_lo, end) back. The host arena's X words are never read then. `w_slot` >= 0
+    (beside an X in a slot alone): the `w_words` words behind X are that slot's."""
     if x_slot < 0:
         _run(calls, arena, program)
         return
     calls.run_slot(Int(arena.unsafe_ptr()), len(arena), Int(program.unsafe_ptr()), len(program) // 16,
-                   x_slot, x_words, len(arena), out_lo, len(arena), 0, 0, -1)
+                   x_slot, x_words, len(arena), out_lo, len(arena), 0, 0, -1, w_slot, w_words)
     _ = arena
     _ = program
 
@@ -179,7 +190,7 @@ def _run_x_keep[C: ScalerCalls](calls: C, mut arena: List[Float32], program: Lis
     the rest zero on the device) whose block [keep_lo, keep_lo + x_words) goes device to device into x_prep
     slot `keep_slot`; every other word from x_words on comes back. Same stages on the same words."""
     calls.run_slot(Int(arena.unsafe_ptr()), len(arena), Int(program.unsafe_ptr()), len(program) // 16,
-                   x_slot, x_words, host_hi, x_words, len(arena), keep_lo, keep_lo + x_words, keep_slot)
+                   x_slot, x_words, host_hi, x_words, len(arena), keep_lo, keep_lo + x_words, keep_slot, -1, 0)
     _ = arena
     _ = program
 
@@ -231,9 +242,13 @@ def scaler_standard_fit_core[C: ScalerCalls](calls: C, x: F32P, n: Int, d: Int, 
     weight check 270, 248), whose missing-value and infinity checks run here.
     `x_slot` (lane vdf-scope-neural6): X is that x_prep store slot (a member's fold; `x` unused) and the caller
     already took the program route (weights, or its direct slot fit found X non-finite): the program reads X
-    there (`_run_x`), the same stages on the same words."""
+    there (`_run_x`), the same stages on the same words. A negative `weight` beside such an X (lane w1132c) is THE FOLD X
+    WORD of the slot that holds the weights: the program reads them there too."""
     var result = ScalerStandardFit(d)
     var weighted = weight != 0
+    var w_slot = fold_x_slot(weight)
+    if w_slot >= 0 and x_slot < 0:
+        raise Error("TypeError: a StandardScaler fit reads sample_weight in a device slot only beside X in one")
     var stats = F32P(unsafe_from_address=_addr(result.stats))
     var finite = x_slot < 0
     if x_slot >= 0:
@@ -259,9 +274,9 @@ def scaler_standard_fit_core[C: ScalerCalls](calls: C, x: F32P, n: Int, d: Int, 
     var size = wc + (nch + 1 if weighted else 0)
     if size > 2147483647:
         raise Error("x_prep: the program exceeds the native Int32 indexing bound")
-    var arena = _arena_after_x(size, n * d, x, x_slot)
+    var arena = _arena_after_x(size, st if w_slot >= 0 else n * d, x, x_slot)
     var ap = F32P(unsafe_from_address=_addr(arena))
-    if weighted:
+    if weighted and w_slot < 0:
         unsafe_memcpy(dest=ap.unsafe_offset(wo), src=F32P(unsafe_from_address=weight), count=n)
     var program = List[Int32]()
     _stage(program, 1, d, 0, n, d, st)
@@ -270,7 +285,7 @@ def scaler_standard_fit_core[C: ScalerCalls](calls: C, x: F32P, n: Int, d: Int, 
     if weighted:
         _stage(program, 270, nch, wo, n, ch, wc)
         _stage(program, 248, 1, wc, nch, wc + nch)
-    _run_x(calls, arena, program, x_slot, n * d, n * d)
+    _run_x(calls, arena, program, x_slot, n * d, st, w_slot, n)  # (from st: the weights, read alone, came back too)
     if weighted and bitcast[DType.int32](arena[wc + nch]) != 0:
         raise Error("sample_weight must be finite")
     var all_same = scaler_check_missing(ap, st, out, sc, d)

@@ -584,6 +584,7 @@ def _minibatch_fit[O: ClusterOps, HIST: Bool](
     var ls = ops.zeros_i(n)
     var ds = ops.alloc(n)
     var inertia = _mb_assign_all(ops, xs, n, d, cslot, k, ls, ds, ws)
+    ops.leave_i(ls, n)
     labels = ops.get_i(ls, n)
     centers = c^
     counts = w^

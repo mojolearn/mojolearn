@@ -2,7 +2,7 @@ diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
 --- a/ensemble/ensemble_member.mojo
 +++ b/ensemble/ensemble_member.mojo
 @@ -10826,7 +10826,7 @@
-             _add_drawn(slot, run, j, asked[order[j]] if classifier else 0, Int(targets[j].unsafe_ptr()), 0, 0, 0,
+             _add_drawn(slot, run, j, asked[order[j]] if classifier else 0, target_at[j], 0, 0, 0,
                         Int(cols[j].unsafe_ptr()), d + j)
              if len(told) > 0:
 -                meta_kept_tell(run.plans[j], [told[order[j]].copy()])

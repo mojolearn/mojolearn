@@ -24,7 +24,7 @@ from core.fold_x_wide import fold_x_wide_fill
 from core.transfer import transfer_upload_ptr
 from core.device_sort64 import device_sort_ids64
 from survival.common import SURV_SCAN_CHUNK
-from survival.device_words import surv_down_w as _down
+from survival.device_words import surv_down_w as _down, surv_up_w
 from survival.w64 import WP64, W_ZERO, weq, wint
 from survival.km_words import (
     IP64, KM_TABLE_COLUMNS, KM_COL_TIME, KM_COL_REMOVED, KM_COL_OBSERVED, KM_COL_CENSORED, KM_COL_ENTRANCE,
@@ -52,9 +52,11 @@ def _grid(total: Int) -> Int:
 
 
 def _up(ctx: DeviceContext, addr: Int, n: Int) raises -> DeviceBuffer[DType.uint64]:
-    """`n` host words at `addr` in a new device buffer (one word, never read, when n is 0)."""
+    """`n` host words at `addr` in a new device buffer (one word, never read, when n is 0); below 0, a slot's (lane w1132c)."""
     if n <= 0:
         return ctx.enqueue_create_buffer[DType.uint64](1)
+    if addr < 0:
+        return surv_up_w(ctx, addr, n)
     return transfer_upload_ptr[DType.uint64](
         ctx, MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=addr), n, n,
     )

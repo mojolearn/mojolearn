@@ -34,6 +34,7 @@ every family binding.
 """
 from max.gpu.host import DeviceBuffer, DeviceContext
 
+from checks.kernel_matrix import COLUMN_APPLE, TARGET_COLUMN
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.ctx_key import ctx_cache_key
 from core.device_store import DeviceStore
@@ -126,6 +127,26 @@ def fold_x_store_into[T: DType, //](ctx: DeviceContext, x_word: Int, src: Device
     addition, lane vdf-scope-linear4); waits."""
     var store = FOLD_X_STORE.get_or_create_ptr()
     store[].store_from(ctx, fold_x_slot(x_word), src, words)  # (waits)
+
+
+def fold_x_store_at[T: DType, //](ctx: DeviceContext, x_word: Int, first: Int, src: DeviceBuffer[T], words: Int) raises:
+    """`fold_x_store_into` of one PART of an answer (lane w1144: a query answered batch by batch): `src`'s first `words`
+    words into the slot's words [first, first + words); waits. On Metal the slot's own context copies, as
+    core/device_store.mojo `store_from` says."""
+    if words <= 0:
+        return
+    var held = FOLD_X_STORE.get_or_create_ptr()[]._held(fold_x_slot(x_word), first + words)
+    var part = held.create_sub_buffer[T](first, words)
+    comptime if TARGET_COLUMN == COLUMN_APPLE:
+        ctx.synchronize()  # (what `src` waits for is done)
+        var own = part.context()
+        own.enqueue_copy(dst_buf=part, src_buf=src.create_sub_buffer[T](0, words))
+        own.synchronize()
+    else:
+        ctx.enqueue_copy(dst_buf=part, src_buf=src.create_sub_buffer[T](0, words))
+        ctx.synchronize()
+    _ = part^
+    _ = held^
 
 
 def fold_x_emit[T: DType, //](ctx: DeviceContext, src: DeviceBuffer[T], dst_word: Int, words: Int) raises:

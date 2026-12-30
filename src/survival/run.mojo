@@ -38,6 +38,7 @@ from survival.door_run import surv_join, surv_group_codes
 from survival.logrank import logrank_zv_host
 from survival.km import km_fit_z, km_at, km_sorted, km_table_rows, km_entry_exhausted, KM_TABLE_COLUMNS
 from std.memory import unsafe_memcpy
+from std.math import isfinite  # lane w1132c: `check_slot_means`
 from survival.metrics import (
     PairCounts, pair_counts, Censoring, censoring_estimate, step_curve, ipcw_weights, dynamic_auc, brier_terms,
     trapezoid, mean_auc, curve_values_at, PC_WORDS,
@@ -1026,6 +1027,14 @@ def km_at_host(r: KmAtRequest):
 @always_inline
 def fp(addr: Int) -> F64P:
     return F64P(unsafe_from_address=addr)
+
+
+def check_slot_means(mean: F64P, p: Int) raises:
+    """An X in a device slot (lane w1132c) whose rows hold a NaN or an infinity: a column's float64 sum of float32 words is
+    finite when they are, so the means the fit computes say it, in the words of the host's test. p words, once per fit."""
+    for j in range(p):  # small-loop(p: covariates)
+        if not isfinite(mean[unsafe_offset=j]):
+            raise Error("ValueError: CoxPHFitter: X must be finite (NaN or infinity found)")
 
 
 def check_moments(std: F64P, p: Int) raises:

@@ -28,8 +28,12 @@ given a validation target), over the n T labels split across the host's cores; n
 A row-major y with every step valid is read in place (no copy: the fit's cost before this module was the same view).
 """
 from std.memory import unsafe_memcpy
-from core.member_abi import MemberMatrix
+from core.device_route import DeviceRoute
+from core.member_abi import MemberMatrix, MEMBER_HOME_HANDOFF, MEMBER_I32
+from core.member_device_io import member_handoff_steps_filled  # lane w1150: `handed_step_labels`
 from core.member_dtypes import member_dtype_bytes
+from core.member_handed_y import handed_labels
+from core.member_predict_dst import MemberLeft
 from core.member_labels_types import MemberLabels, MEMBER_LABELS_TEXT
 from core.cluster_member_words import member_words_take_f32, member_words_f32_slots
 from core.host_parallel import host_parallelize
@@ -70,6 +74,31 @@ def _step_starts(lengths: Int, n: Int, steps: Int, operation: String, mut starts
             raise Error("ValueError: " + operation + ": every length must be a whole number from 1 to the sequence "
                 + "length " + String(steps))
         starts[i + 1] = starts[i] + whole
+
+
+def handed_step_labels(route: DeviceRoute, mut y: MemberMatrix, n: Int, steps: Int, lengths: Int, lengths_count: Int,
+                       est: String, mut held: List[MemberLeft]) raises -> MemberLabels:
+    """`sequence_step_labels`, the coding and `sequence_step_codes` of a fit's label a step in the hand-off view `y`, n x
+    `steps` labels or one column of them (lane w1150; core/member_handed_y.mojo `handed_labels`): the refusals are theirs.
+    With `lengths` (n float32 words; 0: none) the valid steps' labels alone are classes: a padded step takes its sequence's
+    first label before the coding, and the loss weighs it 0. `y` becomes the view of the n x `steps` codes, in a slot `held`
+    owns. Once per such fit."""
+    if steps < 1 or y.rows * y.cols != n * steps or (y.cols != 1 and (y.rows != n or y.cols != steps)):
+        raise Error(SEQUENCE_STEP_SHAPE_WORDS)
+    var line = MemberMatrix(y.data, n * steps, 1, y.dtype)
+    line.home = MEMBER_HOME_HANDOFF
+    if lengths != 0:
+        if lengths_count != n:
+            raise Error("ValueError: lengths must hold one length per sequence (" + String(n) + ")")
+        var starts = List[Int]()
+        _step_starts(lengths, n, steps, String("fit"), starts)  # (each length checked before the device reads by it)
+        var filled = member_handoff_steps_filled(route, line, steps, lengths)
+        line = filled.view()
+        held.append(MemberLeft(filled^))
+    var labels = handed_labels(route, line, est, held)
+    y = MemberMatrix(line.data, n, steps, MEMBER_I32)
+    y.home = MEMBER_HOME_HANDOFF
+    return labels^
 
 
 def sequence_step_labels(y: MemberMatrix, n: Int, steps: Int, lengths: Int, lengths_count: Int, operation: String,
