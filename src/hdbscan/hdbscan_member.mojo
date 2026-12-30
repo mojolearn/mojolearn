@@ -95,6 +95,11 @@ from cluster.neighbor_search import neighbor_tree_knn_once
 # lane w997: a tree's distances left on the device, in a slot this member owns until the fit has read it
 from core.member_device_io import MemberHanded, member_handoff_finite, member_handoff_route, member_word_view
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT  # lane w1132: `_slot_bits`
+# lane w1132b: prediction_data's rows in a slot of the state's own
+from core.arena_cache_run import arena_cache_free, arena_store_read
+from core.entry_table import EntryRef, entry_ref_unresolved
+from core.fold_x_word import fold_x_word
+from core.member_device_io import member_handoff_copy
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from neighbors.handed_slot import HandedSlot
 # lane w997: metric_params, the fit's rows and the queries' in the metric's space
@@ -286,6 +291,11 @@ struct HdbscanMemberSlot(Copyable, Movable, Defaultable):
     var mst_distance: List[Float32]
     var mst_table: List[Float64]
     var raw: List[Float32]
+    # prediction_data fitted on rows in a caller's hand-off slot (lane w1132b): the state's own copy of them on the device,
+    # slot `raw_slot` of `raw_store` (-1: none), where the queries' one snapshot takes its training rows; `raw` is then
+    # empty until an export reads them home, once (`_raw_home`)
+    var raw_slot: Int
+    var raw_store: EntryRef
     var deaths: List[Float32]
     var selected: List[Int32]
     var offsets: List[Int32]
@@ -305,6 +315,8 @@ struct HdbscanMemberSlot(Copyable, Movable, Defaultable):
     var raw_moved: List[Float32]
 
     def __init__(out self):
+        self.raw_slot = -1
+        self.raw_store = entry_ref_unresolved()
         self.space = MetricSpace()
         self.raw_moved = List[Float32]()
         self.options = List[Float64]()
@@ -341,6 +353,8 @@ struct HdbscanMemberSlot(Copyable, Movable, Defaultable):
 
     def __init__(out self, *, copy: Self):
         # Only empty slots are copied (the store's chunk fill, core/member_store.mojo): the scratch is never duplicated.
+        self.raw_slot = -1
+        self.raw_store = entry_ref_unresolved()
         self.space = copy.space.copy()
         self.raw_moved = List[Float32]()
         self.options = copy.options.copy()
@@ -393,6 +407,12 @@ struct HdbscanMemberSlot(Copyable, Movable, Defaultable):
         """The C form's arrays and snapshot marks (the snapshots themselves are released first, `_release_owned`)."""
         self.owned = False
         self.features = 0
+        if self.raw_slot >= 0:  # (lane w1132b)
+            try:
+                arena_cache_free(self.raw_store, self.raw_slot)
+            except:
+                pass  # (a clear never raises; the store keeps the slot)
+            self.raw_slot = -1
         self.labels = List[Int32]()
         self.core = List[Float32]()
         self.probs = List[Float32]()
@@ -428,7 +448,8 @@ struct HdbscanMemberSlot(Copyable, Movable, Defaultable):
 # `knn_given` / `knn_width` (a tree word's k-NN distances): its layout is the slot's.
 # V9 (lane w997): the fit's state gained `knn_word` (a tree's distances left on the device: a slot's word), and the
 # slot `space` / `raw_moved` (metric_params).
-comptime _STORE = MemberStore[HdbscanMemberSlot, "MojolearnHdbscanMemberStoreV9", 9, "HDBSCAN", _CHUNK, _INDEX_SPAN]
+# V10 (lane w1132b): the slot gained `raw_slot` / `raw_store` (training rows kept on the device).
+comptime _STORE = MemberStore[HdbscanMemberSlot, "MojolearnHdbscanMemberStoreV10", 10, "HDBSCAN", _CHUNK, _INDEX_SPAN]
 comptime _Slot = MutPointer[HdbscanMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -693,6 +714,7 @@ def _export(slot: _Slot, call: _Call) raises:
             raise Error("ValueError: mojolearn HDBSCAN.save: Prediction data not yet generated. Fit with "
                 + "HDBSCAN(prediction_data=True), as cuML requires")
         if block == HDB_BLOCK_RAW:
+            _raw_home(slot)
             call[].dst = MemberMatrix(Int(slot[].raw.unsafe_ptr()), slot[].rows, slot[].features, MEMBER_F32)
         elif block == HDB_BLOCK_DEATHS:
             call[].dst = MemberMatrix(Int(slot[].deaths.unsafe_ptr()), 1, len(slot[].deaths), MEMBER_F32)
@@ -1025,7 +1047,8 @@ def _query_owned(slot: _Slot, call: _Call, kind: Int) raises:
     var points_slot = HandedSlot()
     var moved_points = List[Float32]()
     var batched = False
-    var training_at = Int(slot[].raw.unsafe_ptr())
+    # (lane w1132b: training rows the fit kept on the device are read by their slot's word, as moved ones are below)
+    var training_at = Int(slot[].raw.unsafe_ptr()) if slot[].raw_slot < 0 else fold_x_word(slot[].raw_slot)
     if slot[].space.form != MSPACE_FORM_NONE:
         if len(slot[].raw) != n * d or n < 1:
             raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an HDBSCAN state with metric_params holds no training rows to move for its queries")
@@ -1119,6 +1142,17 @@ def _query_owned(slot: _Slot, call: _Call, kind: Int) raises:
     _ = len(moved_points)  # lane w997: the moved points, read by the query through `points`
     _ = points_slot^  # the query returned: its copies out of the two slots were waited for inside it
     _ = training_slot^
+
+
+def _raw_home(slot: _Slot) raises:
+    """The training rows a fit kept on the device (`raw_slot`), read home into `raw` for the export that asks them, once a
+    fit; nothing for a state that holds host rows."""
+    if slot[].raw_slot < 0 or len(slot[].raw) > 0:
+        return
+    var count = slot[].rows * slot[].features
+    var words = List[Float32](length=max(count, 1), fill=Float32(0.0))
+    arena_store_read(slot[].raw_store, slot[].raw_slot, Int(words.unsafe_ptr()), count)
+    slot[].raw = words^
 
 
 def _moved_word(call: _Call, space: MetricSpace, x: Int, n: Int, d: Int, slots: Bool, mut held: HandedSlot,
@@ -1394,7 +1428,11 @@ def _fit_owned(slot: _Slot, call: _Call) raises:
         # host snapshot moved in where the host image took one (the same words), else one copy; then the prediction
         # data
         # (lane w997: with metric_params the snapshot holds the moved rows; the state keeps the rows as given)
-        if len(source) != n * d or slot[].space.form != MSPACE_FORM_NONE:
+        if call[].x.data < 0:  # rows in the caller's slot (lane w1132b): copied into one of the state's own
+            var own = member_handoff_copy(call[].route, member_word_view(call[].x.data, n, d))
+            slot[].raw_slot = own.slot
+            slot[].raw_store = own.store
+        elif len(source) != n * d or slot[].space.form != MSPACE_FORM_NONE:
             source = read_f32(call[].x.data, n * d)
         swap(slot[].raw, source)
         _prediction_owned(slot, call)
@@ -1645,9 +1683,10 @@ def _release(slot: _Slot, call: _Call):
 def _slot_bits(call: _Call) raises -> Int:
     """What a state reads out of a caller's hand-off slot (lane w1132): approximate_predict's points, and a fit's rows where
     nothing but the fit's own programs (and a tree word's search) reads them. Both upload through `fold_x_fill`, so the slot
-    is copied device to device and nothing of the state reads it after the call. A fit with prediction_data or store_centers
-    keeps or averages the rows as host words, a precomputed matrix is no rows, and metric_params is made from the host's
-    first row: those stay the caller's host rows. Asked with the capabilities."""
+    is copied device to device and nothing of the state reads it after the call: prediction_data keeps a device copy of its
+    own (`raw_slot`), and store_centers averages the slot (hdbscan/impl/centers.mojo; both lane w1132b). A precomputed matrix
+    is no rows, metric_params is made from the host's first row, and a door state's caller keeps the rows itself: those stay
+    the caller's host rows. Asked with the capabilities."""
     if call[].state == 0 or not member_handoff_route(call[].route):
         return 0
     var held = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
@@ -1655,7 +1694,7 @@ def _slot_bits(call: _Call) raises -> Int:
         return 0
     var bits = MEMBER_DEVICE_X_PREDICT
     ref o = held[].options
-    if o[7] == 0.0 and Int(o[6]) != HDB_METRIC_PRECOMPUTED and (len(o) <= 11 or o[11] == 0.0):
+    if (o[7] == 0.0 or len(o) >= HDBSCAN_MEMBER_WORDS_C) and Int(o[6]) != HDB_METRIC_PRECOMPUTED:
         bits |= MEMBER_DEVICE_X_FIT
     return bits
 
@@ -1684,7 +1723,8 @@ def _hdbscan_member(operation: Int, address: Int) raises -> Int:
         var held = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
         _release_owned(held, call)  # THE C FORM's one snapshot, on the query entry (none: one compare)
         _release(held, call)
-        _ = _STORE.release(call[].state)  # the state's lists are freed here, after the store's unlock
+        var gone = _STORE.release(call[].state)  # the state's lists are freed here, after the store's unlock
+        gone.clear_owned()  # (and the training rows it kept on the device, lane w1132b)
         call[].state = 0
         return 0
     if operation == MEMBER_OP_OUTPUTS:

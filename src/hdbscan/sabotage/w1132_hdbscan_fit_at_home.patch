@@ -1,9 +1,9 @@
 diff --git a/hdbscan/hdbscan_member.mojo b/hdbscan/hdbscan_member.mojo
 --- a/hdbscan/hdbscan_member.mojo
 +++ b/hdbscan/hdbscan_member.mojo
-@@ -1657,5 +1657,5 @@
+@@ -1696,5 +1696,5 @@
      ref o = held[].options
-     if o[7] == 0.0 and Int(o[6]) != HDB_METRIC_PRECOMPUTED and (len(o) <= 11 or o[11] == 0.0):
+     if (o[7] == 0.0 or len(o) >= HDBSCAN_MEMBER_WORDS_C) and Int(o[6]) != HDB_METRIC_PRECOMPUTED:
 -        bits |= MEMBER_DEVICE_X_FIT
 +        pass  # SABOTAGE w1132-hdbscan-fit-at-home: a fit says it reads its rows on the host
      return bits
