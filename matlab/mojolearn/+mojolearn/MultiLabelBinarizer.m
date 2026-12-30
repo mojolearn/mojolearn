@@ -23,12 +23,7 @@ classdef MultiLabelBinarizer < mojolearn.Model
             obj@mojolearn.Model('MultiLabelBinarizer', varargin{:});
         end
 
-        function v = get.numeric_mode_(obj)
-            v = obj.attribute('numeric_mode_');
-        end
-
-        function v = get.classes_(obj)
-            v = obj.attribute('classes_');
-        end
+        function v = get.numeric_mode_(obj), v = obj.attribute('numeric_mode_'); end
+        function v = get.classes_(obj), v = obj.attribute('classes_'); end
     end
 end

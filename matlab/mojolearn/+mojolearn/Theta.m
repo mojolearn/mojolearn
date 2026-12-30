@@ -29,17 +29,9 @@ classdef Theta < mojolearn.Model
             obj@mojolearn.Model('Theta', varargin{:});
         end
 
-        function v = get.y_(obj)
-            v = obj.attribute('y_');
-        end
-
-        function v = get.info_(obj)
-            v = obj.attribute('info_');
-        end
-
-        function v = get.model_(obj)
-            v = obj.attribute('model_');
-        end
+        function v = get.y_(obj), v = obj.attribute('y_'); end
+        function v = get.info_(obj), v = obj.attribute('info_'); end
+        function v = get.model_(obj), v = obj.attribute('model_'); end
 
         function varargout = predict_interval(obj, varargin)
             %PREDICT_INTERVAL  The Python method predict_interval (keywords: h, level). Forecast h steps past the end of every fitted series with a central prediction interval for each confidence level: the forecasts predict(h) returns and, about each, the bounds of the normal distribution of the model's forecast error. The error's variance grows with the step as the fitted model says. Statsforecast draws sample paths of the theta models with a seed and reports their quantiles; here the same distribution is computed exactly, so no random number enters. Raises ValueError for a level outside [0, 100), for h below 1 and for an ETS model with additive errors and a multiplicative season, which has no such variance in closed form; NotFittedError before fit.

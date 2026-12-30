@@ -35,37 +35,14 @@ classdef StackingRegressor < mojolearn.Model
             obj@mojolearn.Model('StackingRegressor', varargin{:});
         end
 
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
-
-        function v = get.estimators_(obj)
-            v = obj.attribute('estimators_');
-        end
-
-        function v = get.named_estimators(obj)
-            v = obj.attribute('named_estimators');
-        end
-
-        function v = get.named_estimators_(obj)
-            v = obj.attribute('named_estimators_');
-        end
-
-        function v = get.final_estimator_(obj)
-            v = obj.attribute('final_estimator_');
-        end
-
-        function v = get.stack_method_(obj)
-            v = obj.attribute('stack_method_');
-        end
-
-        function v = get.execution_(obj)
-            v = obj.attribute('execution_');
-        end
-
-        function v = get.n_vote_form(obj)
-            v = obj.attribute('_vote_form');
-        end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
+        function v = get.estimators_(obj), v = obj.attribute('estimators_'); end
+        function v = get.named_estimators(obj), v = obj.attribute('named_estimators'); end
+        function v = get.named_estimators_(obj), v = obj.attribute('named_estimators_'); end
+        function v = get.final_estimator_(obj), v = obj.attribute('final_estimator_'); end
+        function v = get.stack_method_(obj), v = obj.attribute('stack_method_'); end
+        function v = get.execution_(obj), v = obj.attribute('execution_'); end
+        function v = get.n_vote_form(obj), v = obj.attribute('_vote_form'); end
 
         function varargout = get_feature_names_out(obj, varargin)
             %GET_FEATURE_NAMES_OUT  The Python method get_feature_names_out (keywords: input_features). The names of the output columns of transform: <class name in lower case>_<estimator name>, numbered from 0 when the member gives several columns, for each member that is not 'drop', then the input names (input_features, else x0, x1, ...) with passthrough=True. Returns an array of str.

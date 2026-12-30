@@ -25,25 +25,11 @@ classdef BpeTokenizer < mojolearn.Model
             obj@mojolearn.Model('BpeTokenizer', varargin{:});
         end
 
-        function v = get.n_vocab(obj)
-            v = obj.attribute('n_vocab');
-        end
-
-        function v = get.eot_token(obj)
-            v = obj.attribute('eot_token');
-        end
-
-        function v = get.vocabulary_source(obj)
-            v = obj.attribute('vocabulary_source');
-        end
-
-        function v = get.identity(obj)
-            v = obj.attribute('identity');
-        end
-
-        function v = get.ENDOFTEXT(obj)
-            v = obj.attribute('ENDOFTEXT');
-        end
+        function v = get.n_vocab(obj), v = obj.attribute('n_vocab'); end
+        function v = get.eot_token(obj), v = obj.attribute('eot_token'); end
+        function v = get.vocabulary_source(obj), v = obj.attribute('vocabulary_source'); end
+        function v = get.identity(obj), v = obj.attribute('identity'); end
+        function v = get.ENDOFTEXT(obj), v = obj.attribute('ENDOFTEXT'); end
     end
 
     methods (Static)

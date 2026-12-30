@@ -55,49 +55,17 @@ classdef RNNClassifier < mojolearn.Model
             obj@mojolearn.Model('RNNClassifier', varargin{:});
         end
 
-        function v = get.classes_(obj)
-            v = obj.attribute('classes_');
-        end
-
-        function v = get.out_activation_(obj)
-            v = obj.attribute('out_activation_');
-        end
-
-        function v = get.n_iter_(obj)
-            v = obj.attribute('n_iter_');
-        end
-
-        function v = get.n_timesteps_(obj)
-            v = obj.attribute('n_timesteps_');
-        end
-
-        function v = get.params_(obj)
-            v = obj.attribute('params_');
-        end
-
-        function v = get.loss_curve_(obj)
-            v = obj.attribute('loss_curve_');
-        end
-
-        function v = get.validation_loss_(obj)
-            v = obj.attribute('validation_loss_');
-        end
-
-        function v = get.best_epoch_(obj)
-            v = obj.attribute('best_epoch_');
-        end
-
-        function v = get.fit_loop_(obj)
-            v = obj.attribute('fit_loop_');
-        end
-
-        function v = get.n_outputs_(obj)
-            v = obj.attribute('n_outputs_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
+        function v = get.classes_(obj), v = obj.attribute('classes_'); end
+        function v = get.out_activation_(obj), v = obj.attribute('out_activation_'); end
+        function v = get.n_iter_(obj), v = obj.attribute('n_iter_'); end
+        function v = get.n_timesteps_(obj), v = obj.attribute('n_timesteps_'); end
+        function v = get.params_(obj), v = obj.attribute('params_'); end
+        function v = get.loss_curve_(obj), v = obj.attribute('loss_curve_'); end
+        function v = get.validation_loss_(obj), v = obj.attribute('validation_loss_'); end
+        function v = get.best_epoch_(obj), v = obj.attribute('best_epoch_'); end
+        function v = get.fit_loop_(obj), v = obj.attribute('fit_loop_'); end
+        function v = get.n_outputs_(obj), v = obj.attribute('n_outputs_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
 
         function varargout = hidden_sequence(obj, varargin)
             %HIDDEN_SEQUENCE  The Python method hidden_sequence (keywords: lengths, h_0, c_0). The top recurrent layer's hidden state at every step for each sequence in X (n_samples, n_timesteps, n_features): float32 of shape (n_samples, n_timesteps, hidden_size), with the two directions side by side (2 * hidden_size) when bidirectional. Past a sequence's `lengths` entry the state repeats its last valid value. `h_0` (and `c_0` for an LSTM) set the starting state; zeros when None. Raises before fit.

@@ -38,33 +38,13 @@ classdef CyclicLR < mojolearn.Model
             obj@mojolearn.Model('CyclicLR', varargin{:});
         end
 
-        function v = get.last_epoch(obj)
-            v = obj.attribute('last_epoch');
-        end
-
-        function v = get.base_lrs(obj)
-            v = obj.attribute('base_lrs');
-        end
-
-        function v = get.optimizer(obj)
-            v = obj.attribute('optimizer');
-        end
-
-        function v = get.max_lr(obj)
-            v = obj.attribute('max_lr');
-        end
-
-        function v = get.mode(obj)
-            v = obj.attribute('mode');
-        end
-
-        function v = get.gamma(obj)
-            v = obj.attribute('gamma');
-        end
-
-        function v = get.cycle_momentum(obj)
-            v = obj.attribute('cycle_momentum');
-        end
+        function v = get.last_epoch(obj), v = obj.attribute('last_epoch'); end
+        function v = get.base_lrs(obj), v = obj.attribute('base_lrs'); end
+        function v = get.optimizer(obj), v = obj.attribute('optimizer'); end
+        function v = get.max_lr(obj), v = obj.attribute('max_lr'); end
+        function v = get.mode(obj), v = obj.attribute('mode'); end
+        function v = get.gamma(obj), v = obj.attribute('gamma'); end
+        function v = get.cycle_momentum(obj), v = obj.attribute('cycle_momentum'); end
 
         function varargout = step(obj, varargin)
             %STEP  The Python method step (keywords: epoch). Advance the schedule one optimizer step (or to `epoch`) and write each parameter group's new learning rate (and with cycle_momentum its momentum) into the optimizer. Call it after the optimizer's step. Returns None.

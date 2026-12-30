@@ -29,29 +29,12 @@ classdef NearestCentroid < mojolearn.Model
             obj@mojolearn.Model('NearestCentroid', varargin{:});
         end
 
-        function v = get.classes_(obj)
-            v = obj.attribute('classes_');
-        end
-
-        function v = get.centroids_(obj)
-            v = obj.attribute('centroids_');
-        end
-
-        function v = get.deviations_(obj)
-            v = obj.attribute('deviations_');
-        end
-
-        function v = get.within_class_std_dev_(obj)
-            v = obj.attribute('within_class_std_dev_');
-        end
-
-        function v = get.class_prior_(obj)
-            v = obj.attribute('class_prior_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
+        function v = get.classes_(obj), v = obj.attribute('classes_'); end
+        function v = get.centroids_(obj), v = obj.attribute('centroids_'); end
+        function v = get.deviations_(obj), v = obj.attribute('deviations_'); end
+        function v = get.within_class_std_dev_(obj), v = obj.attribute('within_class_std_dev_'); end
+        function v = get.class_prior_(obj), v = obj.attribute('class_prior_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
 
         function varargout = decision_function(obj, varargin)
             %DECISION_FUNCTION  The Python method decision_function.

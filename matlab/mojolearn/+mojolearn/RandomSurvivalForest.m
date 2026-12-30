@@ -48,49 +48,17 @@ classdef RandomSurvivalForest < mojolearn.Model
             obj@mojolearn.Model('RandomSurvivalForest', varargin{:});
         end
 
-        function v = get.unique_times_(obj)
-            v = obj.attribute('unique_times_');
-        end
-
-        function v = get.n_offsets(obj)
-            v = obj.attribute('_offsets');
-        end
-
-        function v = get.n_colid(obj)
-            v = obj.attribute('_colid');
-        end
-
-        function v = get.n_quesval(obj)
-            v = obj.attribute('_quesval');
-        end
-
-        function v = get.n_left(obj)
-            v = obj.attribute('_left');
-        end
-
-        function v = get.n_curves(obj)
-            v = obj.attribute('_curves');
-        end
-
-        function v = get.n_n_node_samples(obj)
-            v = obj.attribute('_n_node_samples');
-        end
-
-        function v = get.n_missing_go_to_left(obj)
-            v = obj.attribute('_missing_go_to_left');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
-
-        function v = get.oob_prediction_(obj)
-            v = obj.attribute('oob_prediction_');
-        end
-
-        function v = get.oob_score_(obj)
-            v = obj.attribute('oob_score_');
-        end
+        function v = get.unique_times_(obj), v = obj.attribute('unique_times_'); end
+        function v = get.n_offsets(obj), v = obj.attribute('_offsets'); end
+        function v = get.n_colid(obj), v = obj.attribute('_colid'); end
+        function v = get.n_quesval(obj), v = obj.attribute('_quesval'); end
+        function v = get.n_left(obj), v = obj.attribute('_left'); end
+        function v = get.n_curves(obj), v = obj.attribute('_curves'); end
+        function v = get.n_n_node_samples(obj), v = obj.attribute('_n_node_samples'); end
+        function v = get.n_missing_go_to_left(obj), v = obj.attribute('_missing_go_to_left'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
+        function v = get.oob_prediction_(obj), v = obj.attribute('oob_prediction_'); end
+        function v = get.oob_score_(obj), v = obj.attribute('oob_score_'); end
 
         function varargout = predict_cumulative_hazard_function(obj, varargin)
             %PREDICT_CUMULATIVE_HAZARD_FUNCTION  The Python method predict_cumulative_hazard_function (keywords: return_array, numeric_mode). Each row's cumulative hazard from the forest: the average over trees of the Nelson-Aalen estimate in the leaf the row reaches, at the times of unique_times_. Returns float32 of shape (n_samples, n_unique_times); `return_array` must be True. Raises before fit or when X has another number of features.

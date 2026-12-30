@@ -26,13 +26,8 @@ classdef FeatureUnion < mojolearn.Model
             obj@mojolearn.Model('FeatureUnion', varargin{:});
         end
 
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
-
-        function v = get.named_transformers(obj)
-            v = obj.attribute('named_transformers');
-        end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
+        function v = get.named_transformers(obj), v = obj.attribute('named_transformers'); end
     end
 
     methods (Static)

@@ -27,21 +27,10 @@ classdef Mamba2Block < mojolearn.Model
             obj@mojolearn.Model('Mamba2Block', varargin{:});
         end
 
-        function v = get.d_model(obj)
-            v = obj.attribute('d_model');
-        end
-
-        function v = get.weights_(obj)
-            v = obj.attribute('weights_');
-        end
-
-        function v = get.h_last_(obj)
-            v = obj.attribute('h_last_');
-        end
-
-        function v = get.weight_format(obj)
-            v = obj.attribute('weight_format');
-        end
+        function v = get.d_model(obj), v = obj.attribute('d_model'); end
+        function v = get.weights_(obj), v = obj.attribute('weights_'); end
+        function v = get.h_last_(obj), v = obj.attribute('h_last_'); end
+        function v = get.weight_format(obj), v = obj.attribute('weight_format'); end
 
         function varargout = forward(obj, varargin)
             %FORWARD  The Python method forward (keywords: state, lengths). Run the block over a batch of sequences `x`, float32 of shape (B, L, d_model), and return the block's output of the same shape. With `state` None the batch is a self-contained prefill from an empty state; with a state allocated for this block it continues from that state and updates it in place. `lengths` (B values in [1, L], not with a state) marks a right-padded ragged batch: each sequence stops at its length and the padding positions are not mixed into it.

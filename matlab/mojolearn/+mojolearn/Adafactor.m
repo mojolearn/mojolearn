@@ -35,25 +35,11 @@ classdef Adafactor < mojolearn.Model
             obj@mojolearn.Model('Adafactor', varargin{:});
         end
 
-        function v = get.t(obj)
-            v = obj.attribute('t');
-        end
-
-        function v = get.lr(obj)
-            v = obj.attribute('lr');
-        end
-
-        function v = get.step_state_(obj)
-            v = obj.attribute('step_state_');
-        end
-
-        function v = get.resident_(obj)
-            v = obj.attribute('resident_');
-        end
-
-        function v = get.state(obj)
-            v = obj.attribute('state');
-        end
+        function v = get.t(obj), v = obj.attribute('t'); end
+        function v = get.lr(obj), v = obj.attribute('lr'); end
+        function v = get.step_state_(obj), v = obj.attribute('step_state_'); end
+        function v = get.resident_(obj), v = obj.attribute('resident_'); end
+        function v = get.state(obj), v = obj.attribute('state'); end
 
         function varargout = step(obj, varargin)
             %STEP  The Python method step (keywords: closure). Take one optimization step: `grads`, one gradient per parameter in the parameters' order and shapes, update the parameters and the optimizer's state in place by its rule with its current learning rate, and the step count advances. Returns the optimizer. An optimizer made over a model's parameters (`module=`, Python's `model.parameters()`) takes one flat gradient vector per model and updates the model's parameters where they live: on a GPU, on the device, with its state kept there between steps. Such a gradient may be a CUDA or ROCm array on this library's GPU (a PyTorch tensor through DLPack), read in place with nothing copied; a host array is copied to the GPU once per step. Parameter arrays may be CUDA or ROCm tensors on this library's GPU too, with their gradients: the step updates them there.

@@ -32,49 +32,17 @@ classdef TokenBatches < mojolearn.Model
             obj@mojolearn.Model('TokenBatches', varargin{:});
         end
 
-        function v = get.vocabulary(obj)
-            v = obj.attribute('vocabulary');
-        end
-
-        function v = get.batch(obj)
-            v = obj.attribute('batch');
-        end
-
-        function v = get.length_(obj)
-            v = obj.attribute('length');
-        end
-
-        function v = get.lo(obj)
-            v = obj.attribute('lo');
-        end
-
-        function v = get.hi(obj)
-            v = obj.attribute('hi');
-        end
-
-        function v = get.modulus(obj)
-            v = obj.attribute('modulus');
-        end
-
-        function v = get.dir(obj)
-            v = obj.attribute('dir');
-        end
-
-        function v = get.manifest_sha256(obj)
-            v = obj.attribute('manifest_sha256');
-        end
-
-        function v = get.sha256(obj)
-            v = obj.attribute('sha256');
-        end
-
-        function v = get.manifest(obj)
-            v = obj.attribute('manifest');
-        end
-
-        function v = get.ids_all(obj)
-            v = obj.attribute('ids_all');
-        end
+        function v = get.vocabulary(obj), v = obj.attribute('vocabulary'); end
+        function v = get.batch(obj), v = obj.attribute('batch'); end
+        function v = get.length_(obj), v = obj.attribute('length'); end
+        function v = get.lo(obj), v = obj.attribute('lo'); end
+        function v = get.hi(obj), v = obj.attribute('hi'); end
+        function v = get.modulus(obj), v = obj.attribute('modulus'); end
+        function v = get.dir(obj), v = obj.attribute('dir'); end
+        function v = get.manifest_sha256(obj), v = obj.attribute('manifest_sha256'); end
+        function v = get.sha256(obj), v = obj.attribute('sha256'); end
+        function v = get.manifest(obj), v = obj.attribute('manifest'); end
+        function v = get.ids_all(obj), v = obj.attribute('ids_all'); end
 
         function varargout = ids(obj, varargin)
             %IDS  The Python method ids (keywords: step_index). The batch of training step `step_index`: an int32 array of `batch` rows of length + 1 ids, row b starting at token lo + (step_index * batch * length + b * length) % modulus of the token file. The same step always gives the same batch.

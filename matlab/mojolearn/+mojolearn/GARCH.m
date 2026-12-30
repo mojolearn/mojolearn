@@ -39,41 +39,15 @@ classdef GARCH < mojolearn.Model
             obj@mojolearn.Model('GARCH', varargin{:});
         end
 
-        function v = get.params_(obj)
-            v = obj.attribute('params_');
-        end
-
-        function v = get.conditional_volatility_(obj)
-            v = obj.attribute('conditional_volatility_');
-        end
-
-        function v = get.loglikelihood_(obj)
-            v = obj.attribute('loglikelihood_');
-        end
-
-        function v = get.n_iter_(obj)
-            v = obj.attribute('n_iter_');
-        end
-
-        function v = get.scale_(obj)
-            v = obj.attribute('scale_');
-        end
-
-        function v = get.resid_(obj)
-            v = obj.attribute('resid_');
-        end
-
-        function v = get.std_resid_(obj)
-            v = obj.attribute('std_resid_');
-        end
-
-        function v = get.y_(obj)
-            v = obj.attribute('y_');
-        end
-
-        function v = get.forecast_(obj)
-            v = obj.attribute('forecast_');
-        end
+        function v = get.params_(obj), v = obj.attribute('params_'); end
+        function v = get.conditional_volatility_(obj), v = obj.attribute('conditional_volatility_'); end
+        function v = get.loglikelihood_(obj), v = obj.attribute('loglikelihood_'); end
+        function v = get.n_iter_(obj), v = obj.attribute('n_iter_'); end
+        function v = get.scale_(obj), v = obj.attribute('scale_'); end
+        function v = get.resid_(obj), v = obj.attribute('resid_'); end
+        function v = get.std_resid_(obj), v = obj.attribute('std_resid_'); end
+        function v = get.y_(obj), v = obj.attribute('y_'); end
+        function v = get.forecast_(obj), v = obj.attribute('forecast_'); end
 
         function varargout = forecast(obj, varargin)
             %FORECAST  The Python method forecast (keywords: horizon, method, simulations, seed, output, x). The conditional variance forecast of every fitted series for horizon steps ahead: with method 'analytic' the forecast computed at fit (a horizon longer than the fit's refits the stored series first); with 'simulation' or 'bootstrap' the mean over simulations simulated paths, seeded by seed. output 'mean' returns the series' mean forecast in its place. Returns a float32 array of shape (n_series, horizon) (a vector for one series). Raises ValueError when horizon, or simulations with method 'simulation', is not a whole number of at least 1, and NotFittedError before fit.

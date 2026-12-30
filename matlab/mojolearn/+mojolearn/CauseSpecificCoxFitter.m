@@ -30,29 +30,12 @@ classdef CauseSpecificCoxFitter < mojolearn.Model
             obj@mojolearn.Model('CauseSpecificCoxFitter', varargin{:});
         end
 
-        function v = get.causes_(obj)
-            v = obj.attribute('causes_');
-        end
-
-        function v = get.params_(obj)
-            v = obj.attribute('params_');
-        end
-
-        function v = get.standard_errors_(obj)
-            v = obj.attribute('standard_errors_');
-        end
-
-        function v = get.n_samples_(obj)
-            v = obj.attribute('n_samples_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
-
-        function v = get.fitters_(obj)
-            v = obj.attribute('fitters_');
-        end
+        function v = get.causes_(obj), v = obj.attribute('causes_'); end
+        function v = get.params_(obj), v = obj.attribute('params_'); end
+        function v = get.standard_errors_(obj), v = obj.attribute('standard_errors_'); end
+        function v = get.n_samples_(obj), v = obj.attribute('n_samples_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
+        function v = get.fitters_(obj), v = obj.attribute('fitters_'); end
 
         function varargout = predict_cumulative_incidence(obj, varargin)
             %PREDICT_CUMULATIVE_INCIDENCE  The Python method predict_cumulative_incidence (keywords: times, event_of_interest). Each row's cumulative incidence: the probability of an event of the cause by each of `times`, with the competing causes accounted for. Returns float64 of shape (n_times, n_rows), one column per subject; when CauseSpecificCoxFitter reads every cause (`event_of_interest` None) the result is (n_causes, n_times, n_rows), causes in causes_ order. Raises before fit.

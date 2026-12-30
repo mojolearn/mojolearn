@@ -32,24 +32,10 @@ classdef MeanShift < mojolearn.Model
             obj@mojolearn.Model('MeanShift', varargin{:});
         end
 
-        function v = get.cluster_centers_(obj)
-            v = obj.attribute('cluster_centers_');
-        end
-
-        function v = get.labels_(obj)
-            v = obj.attribute('labels_');
-        end
-
-        function v = get.bandwidth_(obj)
-            v = obj.attribute('bandwidth_');
-        end
-
-        function v = get.n_iter_(obj)
-            v = obj.attribute('n_iter_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
+        function v = get.cluster_centers_(obj), v = obj.attribute('cluster_centers_'); end
+        function v = get.labels_(obj), v = obj.attribute('labels_'); end
+        function v = get.bandwidth_(obj), v = obj.attribute('bandwidth_'); end
+        function v = get.n_iter_(obj), v = obj.attribute('n_iter_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
     end
 end

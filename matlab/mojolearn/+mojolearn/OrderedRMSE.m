@@ -38,49 +38,17 @@ classdef OrderedRMSE < mojolearn.Model
             obj@mojolearn.Model('OrderedRMSE', varargin{:});
         end
 
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
-
-        function v = get.feature_importances_(obj)
-            v = obj.attribute('feature_importances_');
-        end
-
-        function v = get.bias_(obj)
-            v = obj.attribute('bias_');
-        end
-
-        function v = get.stopped_early_(obj)
-            v = obj.attribute('stopped_early_');
-        end
-
-        function v = get.best_iteration_(obj)
-            v = obj.attribute('best_iteration_');
-        end
-
-        function v = get.boosting_type_(obj)
-            v = obj.attribute('boosting_type_');
-        end
-
-        function v = get.fit_loop_(obj)
-            v = obj.attribute('fit_loop_');
-        end
-
-        function v = get.learning_rate_(obj)
-            v = obj.attribute('learning_rate_');
-        end
-
-        function v = get.loss_curve_(obj)
-            v = obj.attribute('loss_curve_');
-        end
-
-        function v = get.test_loss_curve_(obj)
-            v = obj.attribute('test_loss_curve_');
-        end
-
-        function v = get.model_(obj)
-            v = obj.attribute('model_');
-        end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
+        function v = get.feature_importances_(obj), v = obj.attribute('feature_importances_'); end
+        function v = get.bias_(obj), v = obj.attribute('bias_'); end
+        function v = get.stopped_early_(obj), v = obj.attribute('stopped_early_'); end
+        function v = get.best_iteration_(obj), v = obj.attribute('best_iteration_'); end
+        function v = get.boosting_type_(obj), v = obj.attribute('boosting_type_'); end
+        function v = get.fit_loop_(obj), v = obj.attribute('fit_loop_'); end
+        function v = get.learning_rate_(obj), v = obj.attribute('learning_rate_'); end
+        function v = get.loss_curve_(obj), v = obj.attribute('loss_curve_'); end
+        function v = get.test_loss_curve_(obj), v = obj.attribute('test_loss_curve_'); end
+        function v = get.model_(obj), v = obj.attribute('model_'); end
 
         function varargout = get_tree_leaf_counts(obj, varargin)
             %GET_TREE_LEAF_COUNTS  The Python method get_tree_leaf_counts. The number of leaves of each tree of the fitted model, in the order the trees were grown: a uint32 array of length n_trees. A symmetric tree of depth k has 2**k leaves. Takes no input; raises NotFittedError before fit.

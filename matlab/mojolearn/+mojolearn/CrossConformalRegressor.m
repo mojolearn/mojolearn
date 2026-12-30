@@ -31,21 +31,10 @@ classdef CrossConformalRegressor < mojolearn.Model
             obj@mojolearn.Model('CrossConformalRegressor', varargin{:});
         end
 
-        function v = get.conformity_scores_(obj)
-            v = obj.attribute('conformity_scores_');
-        end
-
-        function v = get.folds_(obj)
-            v = obj.attribute('folds_');
-        end
-
-        function v = get.estimator_(obj)
-            v = obj.attribute('estimator_');
-        end
-
-        function v = get.estimators_(obj)
-            v = obj.attribute('estimators_');
-        end
+        function v = get.conformity_scores_(obj), v = obj.attribute('conformity_scores_'); end
+        function v = get.folds_(obj), v = obj.attribute('folds_'); end
+        function v = get.estimator_(obj), v = obj.attribute('estimator_'); end
+        function v = get.estimators_(obj), v = obj.attribute('estimators_'); end
 
         function varargout = fit_conformalize(obj, varargin)
             %FIT_CONFORMALIZE  The Python method fit_conformalize (keywords: groups, fit_params, predict_params). Fit and conformalize by cross-validation: fit_conformalize(X, y, groups=None, fit_params=None, predict_params=None). The rows are split into cv shuffled folds (seeded by random_state; cv=-1 leaves one row out at a time); a copy of estimator is fitted on every fold's complement and scores the fold's rows by their absolute residual, and one more copy is fitted on every row. Returns the estimator, with conformity_scores_, folds_, estimator_ and estimators_. Raises ValueError when cv is not -1 or in [2, n_samples], when groups is given, for lengths that differ, or for a value that is not finite.

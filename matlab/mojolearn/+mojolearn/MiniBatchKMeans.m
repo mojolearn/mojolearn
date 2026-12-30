@@ -43,41 +43,15 @@ classdef MiniBatchKMeans < mojolearn.Model
             obj@mojolearn.Model('MiniBatchKMeans', varargin{:});
         end
 
-        function v = get.cluster_centers_(obj)
-            v = obj.attribute('cluster_centers_');
-        end
-
-        function v = get.counts_(obj)
-            v = obj.attribute('counts_');
-        end
-
-        function v = get.labels_(obj)
-            v = obj.attribute('labels_');
-        end
-
-        function v = get.inertia_(obj)
-            v = obj.attribute('inertia_');
-        end
-
-        function v = get.n_steps_(obj)
-            v = obj.attribute('n_steps_');
-        end
-
-        function v = get.history_(obj)
-            v = obj.attribute('history_');
-        end
-
-        function v = get.n_iter_(obj)
-            v = obj.attribute('n_iter_');
-        end
-
-        function v = get.fit_loop_(obj)
-            v = obj.attribute('fit_loop_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
+        function v = get.cluster_centers_(obj), v = obj.attribute('cluster_centers_'); end
+        function v = get.counts_(obj), v = obj.attribute('counts_'); end
+        function v = get.labels_(obj), v = obj.attribute('labels_'); end
+        function v = get.inertia_(obj), v = obj.attribute('inertia_'); end
+        function v = get.n_steps_(obj), v = obj.attribute('n_steps_'); end
+        function v = get.history_(obj), v = obj.attribute('history_'); end
+        function v = get.n_iter_(obj), v = obj.attribute('n_iter_'); end
+        function v = get.fit_loop_(obj), v = obj.attribute('fit_loop_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
 
         function varargout = get_feature_names_out(obj, varargin)
             %GET_FEATURE_NAMES_OUT  The Python method get_feature_names_out (keywords: input_features). The names of the columns `transform` returns (the distance to each cluster centre): the estimator's lowercased class name followed by the cluster number, as an array of str. `input_features`, when given, must match the fitted features. Raises before fit.

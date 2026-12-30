@@ -38,36 +38,13 @@ classdef Lasso < mojolearn.Model
             obj@mojolearn.Model('Lasso', varargin{:});
         end
 
-        function v = get.coef_(obj)
-            v = obj.attribute('coef_');
-        end
-
-        function v = get.sparse_coef_(obj)
-            v = obj.attribute('sparse_coef_');
-        end
-
-        function v = get.intercept_(obj)
-            v = obj.attribute('intercept_');
-        end
-
-        function v = get.n_iter_(obj)
-            v = obj.attribute('n_iter_');
-        end
-
-        function v = get.dual_gap_(obj)
-            v = obj.attribute('dual_gap_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
-
-        function v = get.input_copied_(obj)
-            v = obj.attribute('input_copied_');
-        end
-
-        function v = get.fortran_copied_(obj)
-            v = obj.attribute('fortran_copied_');
-        end
+        function v = get.coef_(obj), v = obj.attribute('coef_'); end
+        function v = get.sparse_coef_(obj), v = obj.attribute('sparse_coef_'); end
+        function v = get.intercept_(obj), v = obj.attribute('intercept_'); end
+        function v = get.n_iter_(obj), v = obj.attribute('n_iter_'); end
+        function v = get.dual_gap_(obj), v = obj.attribute('dual_gap_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
+        function v = get.input_copied_(obj), v = obj.attribute('input_copied_'); end
+        function v = get.fortran_copied_(obj), v = obj.attribute('fortran_copied_'); end
     end
 end

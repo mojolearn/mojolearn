@@ -57,105 +57,31 @@ classdef GEE < mojolearn.Model
             obj@mojolearn.Model('GEE', varargin{:});
         end
 
-        function v = get.params(obj)
-            v = obj.attribute('params');
-        end
-
-        function v = get.bse(obj)
-            v = obj.attribute('bse');
-        end
-
-        function v = get.tvalues(obj)
-            v = obj.attribute('tvalues');
-        end
-
-        function v = get.pvalues(obj)
-            v = obj.attribute('pvalues');
-        end
-
-        function v = get.cov_params_default(obj)
-            v = obj.attribute('cov_params_default');
-        end
-
-        function v = get.cov_robust(obj)
-            v = obj.attribute('cov_robust');
-        end
-
-        function v = get.cov_naive(obj)
-            v = obj.attribute('cov_naive');
-        end
-
-        function v = get.cov_robust_bc(obj)
-            v = obj.attribute('cov_robust_bc');
-        end
-
-        function v = get.cov_type(obj)
-            v = obj.attribute('cov_type');
-        end
-
-        function v = get.scale(obj)
-            v = obj.attribute('scale');
-        end
-
-        function v = get.dep_params(obj)
-            v = obj.attribute('dep_params');
-        end
-
-        function v = get.vcomp_coeff(obj)
-            v = obj.attribute('vcomp_coeff');
-        end
-
-        function v = get.fittedvalues(obj)
-            v = obj.attribute('fittedvalues');
-        end
-
-        function v = get.resid(obj)
-            v = obj.attribute('resid');
-        end
-
-        function v = get.converged(obj)
-            v = obj.attribute('converged');
-        end
-
-        function v = get.n_iter(obj)
-            v = obj.attribute('n_iter');
-        end
-
-        function v = get.score_norm(obj)
-            v = obj.attribute('score_norm');
-        end
-
-        function v = get.nobs(obj)
-            v = obj.attribute('nobs');
-        end
-
-        function v = get.n_groups(obj)
-            v = obj.attribute('n_groups');
-        end
-
-        function v = get.groups_(obj)
-            v = obj.attribute('groups_');
-        end
-
-        function v = get.family_code_(obj)
-            v = obj.attribute('family_code_');
-        end
-
-        function v = get.score_jacobian(obj)
-            v = obj.attribute('score_jacobian');
-        end
-
-        function v = get.score_residual(obj)
-            v = obj.attribute('score_residual');
-        end
-
-        function v = get.dep_params_held(obj)
-            v = obj.attribute('dep_params_held');
-        end
-
-        function v = get.model(obj)
-            v = obj.attribute('model');
-        end
+        function v = get.params(obj), v = obj.attribute('params'); end
+        function v = get.bse(obj), v = obj.attribute('bse'); end
+        function v = get.tvalues(obj), v = obj.attribute('tvalues'); end
+        function v = get.pvalues(obj), v = obj.attribute('pvalues'); end
+        function v = get.cov_params_default(obj), v = obj.attribute('cov_params_default'); end
+        function v = get.cov_robust(obj), v = obj.attribute('cov_robust'); end
+        function v = get.cov_naive(obj), v = obj.attribute('cov_naive'); end
+        function v = get.cov_robust_bc(obj), v = obj.attribute('cov_robust_bc'); end
+        function v = get.cov_type(obj), v = obj.attribute('cov_type'); end
+        function v = get.scale(obj), v = obj.attribute('scale'); end
+        function v = get.dep_params(obj), v = obj.attribute('dep_params'); end
+        function v = get.vcomp_coeff(obj), v = obj.attribute('vcomp_coeff'); end
+        function v = get.fittedvalues(obj), v = obj.attribute('fittedvalues'); end
+        function v = get.resid(obj), v = obj.attribute('resid'); end
+        function v = get.converged(obj), v = obj.attribute('converged'); end
+        function v = get.n_iter(obj), v = obj.attribute('n_iter'); end
+        function v = get.score_norm(obj), v = obj.attribute('score_norm'); end
+        function v = get.nobs(obj), v = obj.attribute('nobs'); end
+        function v = get.n_groups(obj), v = obj.attribute('n_groups'); end
+        function v = get.groups_(obj), v = obj.attribute('groups_'); end
+        function v = get.family_code_(obj), v = obj.attribute('family_code_'); end
+        function v = get.score_jacobian(obj), v = obj.attribute('score_jacobian'); end
+        function v = get.score_residual(obj), v = obj.attribute('score_residual'); end
+        function v = get.dep_params_held(obj), v = obj.attribute('dep_params_held'); end
+        function v = get.model(obj), v = obj.attribute('model'); end
 
         function varargout = conf_int(obj, varargin)
             %CONF_INT  The Python method conf_int (keywords: alpha, cov_type). Confidence intervals of the fitted fixed-effect coefficients at level 1 - `alpha`: a float64 array of shape (n_params, 2), lower and upper bound per coefficient, params -/+ z * bse with z the normal quantile. Raises NotFittedError before fit.

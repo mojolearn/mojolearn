@@ -34,33 +34,13 @@ classdef RidgeClassifierCV < mojolearn.Model
             obj@mojolearn.Model('RidgeClassifierCV', varargin{:});
         end
 
-        function v = get.coef_(obj)
-            v = obj.attribute('coef_');
-        end
-
-        function v = get.intercept_(obj)
-            v = obj.attribute('intercept_');
-        end
-
-        function v = get.alpha_(obj)
-            v = obj.attribute('alpha_');
-        end
-
-        function v = get.best_score_(obj)
-            v = obj.attribute('best_score_');
-        end
-
-        function v = get.classes_(obj)
-            v = obj.attribute('classes_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
-
-        function v = get.cv_results_(obj)
-            v = obj.attribute('cv_results_');
-        end
+        function v = get.coef_(obj), v = obj.attribute('coef_'); end
+        function v = get.intercept_(obj), v = obj.attribute('intercept_'); end
+        function v = get.alpha_(obj), v = obj.attribute('alpha_'); end
+        function v = get.best_score_(obj), v = obj.attribute('best_score_'); end
+        function v = get.classes_(obj), v = obj.attribute('classes_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
+        function v = get.cv_results_(obj), v = obj.attribute('cv_results_'); end
 
         function varargout = decision_function(obj, varargin)
             %DECISION_FUNCTION  The Python method decision_function.

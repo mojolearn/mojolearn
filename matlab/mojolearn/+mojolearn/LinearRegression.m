@@ -32,28 +32,11 @@ classdef LinearRegression < mojolearn.Model
             obj@mojolearn.Model('LinearRegression', varargin{:});
         end
 
-        function v = get.coef_(obj)
-            v = obj.attribute('coef_');
-        end
-
-        function v = get.intercept_(obj)
-            v = obj.attribute('intercept_');
-        end
-
-        function v = get.singular_(obj)
-            v = obj.attribute('singular_');
-        end
-
-        function v = get.rank_(obj)
-            v = obj.attribute('rank_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
-
-        function v = get.input_copied_(obj)
-            v = obj.attribute('input_copied_');
-        end
+        function v = get.coef_(obj), v = obj.attribute('coef_'); end
+        function v = get.intercept_(obj), v = obj.attribute('intercept_'); end
+        function v = get.singular_(obj), v = obj.attribute('singular_'); end
+        function v = get.rank_(obj), v = obj.attribute('rank_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
+        function v = get.input_copied_(obj), v = obj.attribute('input_copied_'); end
     end
 end

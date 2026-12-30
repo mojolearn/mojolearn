@@ -34,25 +34,11 @@ classdef CagraIndex < mojolearn.Model
             obj@mojolearn.Model('CagraIndex', varargin{:});
         end
 
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
-
-        function v = get.dataset_(obj)
-            v = obj.attribute('dataset_');
-        end
-
-        function v = get.graph_(obj)
-            v = obj.attribute('graph_');
-        end
-
-        function v = get.n_rows_(obj)
-            v = obj.attribute('n_rows_');
-        end
-
-        function v = get.graph_degree_(obj)
-            v = obj.attribute('graph_degree_');
-        end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
+        function v = get.dataset_(obj), v = obj.attribute('dataset_'); end
+        function v = get.graph_(obj), v = obj.attribute('graph_'); end
+        function v = get.n_rows_(obj), v = obj.attribute('n_rows_'); end
+        function v = get.graph_degree_(obj), v = obj.attribute('graph_degree_'); end
 
         function varargout = search(obj, varargin)
             %SEARCH  The Python method search. Find approximately the n_neighbors nearest indexed rows of each query by walking the fitted graph: each query starts from n_seeds seed rows (spread evenly when random_state is None, drawn from it otherwise), keeps the itopk_size best candidates, expands search_width of them per step for max_iterations steps (raised to at least 2 * itopk_size plus the base-(graph_degree / 2) logarithm of n_samples), then returns the best n_neighbors. queries is a float32 array of shape (n_queries, n_features) with the fitted width; filter is an optional bool array of one flag per indexed row, and a row flagged False is never returned. Returns (distances, indices), each of shape (n_queries, n_neighbors), nearest first. Raises ValueError before fit, when the queries' width differs from the index's, or when a search setting is out of range.

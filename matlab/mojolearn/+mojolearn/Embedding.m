@@ -38,37 +38,14 @@ classdef Embedding < mojolearn.Model
             obj@mojolearn.Model('Embedding', varargin{:});
         end
 
-        function v = get.weight(obj)
-            v = obj.attribute('weight');
-        end
-
-        function v = get.num_embeddings(obj)
-            v = obj.attribute('num_embeddings');
-        end
-
-        function v = get.embedding_dim(obj)
-            v = obj.attribute('embedding_dim');
-        end
-
-        function v = get.max_norm(obj)
-            v = obj.attribute('max_norm');
-        end
-
-        function v = get.norm_type(obj)
-            v = obj.attribute('norm_type');
-        end
-
-        function v = get.scale_grad_by_freq(obj)
-            v = obj.attribute('scale_grad_by_freq');
-        end
-
-        function v = get.sparse(obj)
-            v = obj.attribute('sparse');
-        end
-
-        function v = get.padding_idx(obj)
-            v = obj.attribute('padding_idx');
-        end
+        function v = get.weight(obj), v = obj.attribute('weight'); end
+        function v = get.num_embeddings(obj), v = obj.attribute('num_embeddings'); end
+        function v = get.embedding_dim(obj), v = obj.attribute('embedding_dim'); end
+        function v = get.max_norm(obj), v = obj.attribute('max_norm'); end
+        function v = get.norm_type(obj), v = obj.attribute('norm_type'); end
+        function v = get.scale_grad_by_freq(obj), v = obj.attribute('scale_grad_by_freq'); end
+        function v = get.sparse(obj), v = obj.attribute('sparse'); end
+        function v = get.padding_idx(obj), v = obj.attribute('padding_idx'); end
     end
 
     methods (Static)

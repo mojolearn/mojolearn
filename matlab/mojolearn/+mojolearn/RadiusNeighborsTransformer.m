@@ -37,37 +37,14 @@ classdef RadiusNeighborsTransformer < mojolearn.Model
             obj@mojolearn.Model('RadiusNeighborsTransformer', varargin{:});
         end
 
-        function v = get.n_samples_fit_(obj)
-            v = obj.attribute('n_samples_fit_');
-        end
-
-        function v = get.execution_(obj)
-            v = obj.attribute('execution_');
-        end
-
-        function v = get.n_fit_X(obj)
-            v = obj.attribute('_fit_X');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
-
-        function v = get.used_query_tile_(obj)
-            v = obj.attribute('used_query_tile_');
-        end
-
-        function v = get.effective_metric_(obj)
-            v = obj.attribute('effective_metric_');
-        end
-
-        function v = get.effective_metric_params_(obj)
-            v = obj.attribute('effective_metric_params_');
-        end
-
-        function v = get.n_candidate_distances_(obj)
-            v = obj.attribute('n_candidate_distances_');
-        end
+        function v = get.n_samples_fit_(obj), v = obj.attribute('n_samples_fit_'); end
+        function v = get.execution_(obj), v = obj.attribute('execution_'); end
+        function v = get.n_fit_X(obj), v = obj.attribute('_fit_X'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
+        function v = get.used_query_tile_(obj), v = obj.attribute('used_query_tile_'); end
+        function v = get.effective_metric_(obj), v = obj.attribute('effective_metric_'); end
+        function v = get.effective_metric_params_(obj), v = obj.attribute('effective_metric_params_'); end
+        function v = get.n_candidate_distances_(obj), v = obj.attribute('n_candidate_distances_'); end
 
         function varargout = radius_neighbors(obj, varargin)
             %RADIUS_NEIGHBORS  The Python method radius_neighbors (keywords: radius, return_distance, sort_results). Every fitted sample within `radius` of each row of `X`, as `NearestNeighbors.radius_neighbors`: `indptr`, `indices` and `distances`, where query i's neighbors are entries indptr[i] to indptr[i + 1]; with `return_distance=False` the distances are left out. `X` None queries the fitted samples, each left out of its own neighbors. Raises before fit and for a radius that is not positive and finite.

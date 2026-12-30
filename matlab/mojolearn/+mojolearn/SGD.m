@@ -54,85 +54,26 @@ classdef SGD < mojolearn.Model
             obj@mojolearn.Model('SGD', varargin{:});
         end
 
-        function v = get.t(obj)
-            v = obj.attribute('t');
-        end
-
-        function v = get.lr(obj)
-            v = obj.attribute('lr');
-        end
-
-        function v = get.lr_(obj)
-            v = obj.attribute('lr_');
-        end
-
-        function v = get.total_norm_(obj)
-            v = obj.attribute('total_norm_');
-        end
-
-        function v = get.clip_coef_(obj)
-            v = obj.attribute('clip_coef_');
-        end
-
-        function v = get.packed_(obj)
-            v = obj.attribute('packed_');
-        end
-
-        function v = get.step_state_(obj)
-            v = obj.attribute('step_state_');
-        end
-
-        function v = get.resident_(obj)
-            v = obj.attribute('resident_');
-        end
-
-        function v = get.n_total(obj)
-            v = obj.attribute('n_total');
-        end
-
-        function v = get.exp_avg(obj)
-            v = obj.attribute('exp_avg');
-        end
-
-        function v = get.exp_avg_sq(obj)
-            v = obj.attribute('exp_avg_sq');
-        end
-
-        function v = get.buf_initialized(obj)
-            v = obj.attribute('buf_initialized');
-        end
-
-        function v = get.momentum(obj)
-            v = obj.attribute('momentum');
-        end
-
-        function v = get.dampening(obj)
-            v = obj.attribute('dampening');
-        end
-
-        function v = get.weight_decay(obj)
-            v = obj.attribute('weight_decay');
-        end
-
-        function v = get.nesterov(obj)
-            v = obj.attribute('nesterov');
-        end
-
-        function v = get.maximize(obj)
-            v = obj.attribute('maximize');
-        end
-
-        function v = get.accumulation_steps(obj)
-            v = obj.attribute('accumulation_steps');
-        end
-
-        function v = get.numeric_mode(obj)
-            v = obj.attribute('numeric_mode');
-        end
-
-        function v = get.device(obj)
-            v = obj.attribute('device');
-        end
+        function v = get.t(obj), v = obj.attribute('t'); end
+        function v = get.lr(obj), v = obj.attribute('lr'); end
+        function v = get.lr_(obj), v = obj.attribute('lr_'); end
+        function v = get.total_norm_(obj), v = obj.attribute('total_norm_'); end
+        function v = get.clip_coef_(obj), v = obj.attribute('clip_coef_'); end
+        function v = get.packed_(obj), v = obj.attribute('packed_'); end
+        function v = get.step_state_(obj), v = obj.attribute('step_state_'); end
+        function v = get.resident_(obj), v = obj.attribute('resident_'); end
+        function v = get.n_total(obj), v = obj.attribute('n_total'); end
+        function v = get.exp_avg(obj), v = obj.attribute('exp_avg'); end
+        function v = get.exp_avg_sq(obj), v = obj.attribute('exp_avg_sq'); end
+        function v = get.buf_initialized(obj), v = obj.attribute('buf_initialized'); end
+        function v = get.momentum(obj), v = obj.attribute('momentum'); end
+        function v = get.dampening(obj), v = obj.attribute('dampening'); end
+        function v = get.weight_decay(obj), v = obj.attribute('weight_decay'); end
+        function v = get.nesterov(obj), v = obj.attribute('nesterov'); end
+        function v = get.maximize(obj), v = obj.attribute('maximize'); end
+        function v = get.accumulation_steps(obj), v = obj.attribute('accumulation_steps'); end
+        function v = get.numeric_mode(obj), v = obj.attribute('numeric_mode'); end
+        function v = get.device(obj), v = obj.attribute('device'); end
 
         function varargout = step(obj, varargin)
             %STEP  The Python method step (keywords: max_norm, closure). Take one optimization step: `grads`, one gradient per parameter in the parameters' order and shapes, update the parameters in place by the optimizer's rule with its current learning rate, and the step count advances. With `max_norm` the gradients are first clipped in place to that total L2 norm and the norm before clipping is returned as a float; otherwise None is returned. An optimizer made over a model's parameters (`module=`, Python's `model.parameters()`) takes one flat gradient vector per model and updates the model's parameters where they live: on a GPU, on the device, with its state kept there between steps. Such a gradient may be a CUDA or ROCm array on this library's GPU (a PyTorch tensor through DLPack), read in place with nothing copied; a host array is copied to the GPU once per step. Parameter arrays may be CUDA or ROCm tensors on this library's GPU too, with their gradients: the step updates them there.

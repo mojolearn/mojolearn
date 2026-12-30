@@ -49,61 +49,20 @@ classdef DecisionTreeRegressor < mojolearn.Model
             obj@mojolearn.Model('DecisionTreeRegressor', varargin{:});
         end
 
-        function v = get.tree_(obj)
-            v = obj.attribute('tree_');
-        end
-
-        function v = get.n_offsets(obj)
-            v = obj.attribute('_offsets');
-        end
-
-        function v = get.n_colid(obj)
-            v = obj.attribute('_colid');
-        end
-
-        function v = get.n_quesval(obj)
-            v = obj.attribute('_quesval');
-        end
-
-        function v = get.n_left_child(obj)
-            v = obj.attribute('_left_child');
-        end
-
-        function v = get.n_leaves(obj)
-            v = obj.attribute('_leaves');
-        end
-
-        function v = get.n_n_node_samples(obj)
-            v = obj.attribute('_n_node_samples');
-        end
-
-        function v = get.n_missing_go_to_left(obj)
-            v = obj.attribute('_missing_go_to_left');
-        end
-
-        function v = get.n_outputs_(obj)
-            v = obj.attribute('n_outputs_');
-        end
-
-        function v = get.max_features_(obj)
-            v = obj.attribute('max_features_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
-
-        function v = get.fit_loop_(obj)
-            v = obj.attribute('fit_loop_');
-        end
-
-        function v = get.inference_engine_(obj)
-            v = obj.attribute('inference_engine_');
-        end
-
-        function v = get.feature_importances_(obj)
-            v = obj.attribute('feature_importances_');
-        end
+        function v = get.tree_(obj), v = obj.attribute('tree_'); end
+        function v = get.n_offsets(obj), v = obj.attribute('_offsets'); end
+        function v = get.n_colid(obj), v = obj.attribute('_colid'); end
+        function v = get.n_quesval(obj), v = obj.attribute('_quesval'); end
+        function v = get.n_left_child(obj), v = obj.attribute('_left_child'); end
+        function v = get.n_leaves(obj), v = obj.attribute('_leaves'); end
+        function v = get.n_n_node_samples(obj), v = obj.attribute('_n_node_samples'); end
+        function v = get.n_missing_go_to_left(obj), v = obj.attribute('_missing_go_to_left'); end
+        function v = get.n_outputs_(obj), v = obj.attribute('n_outputs_'); end
+        function v = get.max_features_(obj), v = obj.attribute('max_features_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
+        function v = get.fit_loop_(obj), v = obj.attribute('fit_loop_'); end
+        function v = get.inference_engine_(obj), v = obj.attribute('inference_engine_'); end
+        function v = get.feature_importances_(obj), v = obj.attribute('feature_importances_'); end
 
         function varargout = cost_complexity_pruning_path(obj, varargin)
             %COST_COMPLEXITY_PRUNING_PATH  The Python method cost_complexity_pruning_path. The pruning path of minimal cost-complexity pruning: a tree with this estimator's parameters and ccp_alpha=0.0 is grown on X and y and its weakest splits are collapsed one after the other down to the root. Returns ccp_alphas, the effective alpha of each step, and impurities, the summed impurity of the leaves that remain. The estimator itself is not fitted and a fitted one stays as it was. Served with criterion='squared_error' and 'poisson'.

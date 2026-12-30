@@ -49,49 +49,17 @@ classdef LogisticRegressionCV < mojolearn.Model
             obj@mojolearn.Model('LogisticRegressionCV', varargin{:});
         end
 
-        function v = get.coef_(obj)
-            v = obj.attribute('coef_');
-        end
-
-        function v = get.intercept_(obj)
-            v = obj.attribute('intercept_');
-        end
-
-        function v = get.C_(obj)
-            v = obj.attribute('C_');
-        end
-
-        function v = get.n_iter_(obj)
-            v = obj.attribute('n_iter_');
-        end
-
-        function v = get.classes_(obj)
-            v = obj.attribute('classes_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
-
-        function v = get.scores_(obj)
-            v = obj.attribute('scores_');
-        end
-
-        function v = get.coefs_paths_(obj)
-            v = obj.attribute('coefs_paths_');
-        end
-
-        function v = get.Cs_(obj)
-            v = obj.attribute('Cs_');
-        end
-
-        function v = get.l1_ratio_(obj)
-            v = obj.attribute('l1_ratio_');
-        end
-
-        function v = get.l1_ratios_(obj)
-            v = obj.attribute('l1_ratios_');
-        end
+        function v = get.coef_(obj), v = obj.attribute('coef_'); end
+        function v = get.intercept_(obj), v = obj.attribute('intercept_'); end
+        function v = get.C_(obj), v = obj.attribute('C_'); end
+        function v = get.n_iter_(obj), v = obj.attribute('n_iter_'); end
+        function v = get.classes_(obj), v = obj.attribute('classes_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
+        function v = get.scores_(obj), v = obj.attribute('scores_'); end
+        function v = get.coefs_paths_(obj), v = obj.attribute('coefs_paths_'); end
+        function v = get.Cs_(obj), v = obj.attribute('Cs_'); end
+        function v = get.l1_ratio_(obj), v = obj.attribute('l1_ratio_'); end
+        function v = get.l1_ratios_(obj), v = obj.attribute('l1_ratios_'); end
 
         function varargout = decision_function(obj, varargin)
             %DECISION_FUNCTION  The Python method decision_function.

@@ -34,33 +34,13 @@ classdef RealSHT < mojolearn.Model
             obj@mojolearn.Model('RealSHT', varargin{:});
         end
 
-        function v = get.nlat(obj)
-            v = obj.attribute('nlat');
-        end
-
-        function v = get.nlon(obj)
-            v = obj.attribute('nlon');
-        end
-
-        function v = get.lmax(obj)
-            v = obj.attribute('lmax');
-        end
-
-        function v = get.mmax(obj)
-            v = obj.attribute('mmax');
-        end
-
-        function v = get.csphase(obj)
-            v = obj.attribute('csphase');
-        end
-
-        function v = get.grid(obj)
-            v = obj.attribute('grid');
-        end
-
-        function v = get.norm(obj)
-            v = obj.attribute('norm');
-        end
+        function v = get.nlat(obj), v = obj.attribute('nlat'); end
+        function v = get.nlon(obj), v = obj.attribute('nlon'); end
+        function v = get.lmax(obj), v = obj.attribute('lmax'); end
+        function v = get.mmax(obj), v = obj.attribute('mmax'); end
+        function v = get.csphase(obj), v = obj.attribute('csphase'); end
+        function v = get.grid(obj), v = obj.attribute('grid'); end
+        function v = get.norm(obj), v = obj.attribute('norm'); end
 
         function varargout = invoke(obj, varargin)
             %INVOKE  The Python method __call__ (keywords: pairs). Transform real fields on the sphere to their spherical harmonic coefficients: x holds the fields, shape (..., nlat, nlon) on the constructor's grid. Returns complex64 coefficients of shape (..., lmax, mmax) (degree, order), normalized by norm and with the Condon-Shortley phase when csphase is True; with pairs=True float32 (re, im) pairs, shape (..., lmax, mmax, 2). Raises ValueError when the last two axes are not (nlat, nlon).

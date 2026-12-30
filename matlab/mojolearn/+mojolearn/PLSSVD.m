@@ -31,33 +31,13 @@ classdef PLSSVD < mojolearn.Model
             obj@mojolearn.Model('PLSSVD', varargin{:});
         end
 
-        function v = get.x_weights_(obj)
-            v = obj.attribute('x_weights_');
-        end
-
-        function v = get.y_weights_(obj)
-            v = obj.attribute('y_weights_');
-        end
-
-        function v = get.n_x_mean(obj)
-            v = obj.attribute('_x_mean');
-        end
-
-        function v = get.n_x_std(obj)
-            v = obj.attribute('_x_std');
-        end
-
-        function v = get.n_y_mean(obj)
-            v = obj.attribute('_y_mean');
-        end
-
-        function v = get.n_y_std(obj)
-            v = obj.attribute('_y_std');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
+        function v = get.x_weights_(obj), v = obj.attribute('x_weights_'); end
+        function v = get.y_weights_(obj), v = obj.attribute('y_weights_'); end
+        function v = get.n_x_mean(obj), v = obj.attribute('_x_mean'); end
+        function v = get.n_x_std(obj), v = obj.attribute('_x_std'); end
+        function v = get.n_y_mean(obj), v = obj.attribute('_y_mean'); end
+        function v = get.n_y_std(obj), v = obj.attribute('_y_std'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
 
         function varargout = get_feature_names_out(obj, varargin)
             %GET_FEATURE_NAMES_OUT  The Python method get_feature_names_out (keywords: input_features). The names of the columns `transform` returns for X, as an array of str: the estimator's lowercased class name followed by the component number, as scikit-learn names them. `input_features`, when given, must match the fitted features. Raises before fit.

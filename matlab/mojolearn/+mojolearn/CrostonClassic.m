@@ -23,9 +23,7 @@ classdef CrostonClassic < mojolearn.Model
             obj@mojolearn.Model('CrostonClassic', varargin{:});
         end
 
-        function v = get.mean_(obj)
-            v = obj.attribute('mean_');
-        end
+        function v = get.mean_(obj), v = obj.attribute('mean_'); end
 
         function varargout = predict_interval(obj, varargin)
             %PREDICT_INTERVAL  The Python method predict_interval (keywords: h, level). Forecast h steps past the end of every fitted series with a conformal prediction interval for each confidence level. The class is made with prediction_intervals=(n_windows, steps): fit forecasts each of the last n_windows windows of that many steps from the observations before it and keeps the absolute errors, one score a window and step. The bounds of step j are quantiles, interpolated linearly, of the forecast plus and minus the scores of step j (prediction_intervals_method). Raises ValueError without prediction_intervals, for a level outside [0, 100) and for h below 1 or above the calibrated steps; NotFittedError before fit.

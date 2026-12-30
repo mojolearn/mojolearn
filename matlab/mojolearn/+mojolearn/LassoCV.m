@@ -41,36 +41,13 @@ classdef LassoCV < mojolearn.Model
             obj@mojolearn.Model('LassoCV', varargin{:});
         end
 
-        function v = get.coef_(obj)
-            v = obj.attribute('coef_');
-        end
-
-        function v = get.intercept_(obj)
-            v = obj.attribute('intercept_');
-        end
-
-        function v = get.alpha_(obj)
-            v = obj.attribute('alpha_');
-        end
-
-        function v = get.n_iter_(obj)
-            v = obj.attribute('n_iter_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
-
-        function v = get.alphas_(obj)
-            v = obj.attribute('alphas_');
-        end
-
-        function v = get.mse_path_(obj)
-            v = obj.attribute('mse_path_');
-        end
-
-        function v = get.dual_gap_(obj)
-            v = obj.attribute('dual_gap_');
-        end
+        function v = get.coef_(obj), v = obj.attribute('coef_'); end
+        function v = get.intercept_(obj), v = obj.attribute('intercept_'); end
+        function v = get.alpha_(obj), v = obj.attribute('alpha_'); end
+        function v = get.n_iter_(obj), v = obj.attribute('n_iter_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
+        function v = get.alphas_(obj), v = obj.attribute('alphas_'); end
+        function v = get.mse_path_(obj), v = obj.attribute('mse_path_'); end
+        function v = get.dual_gap_(obj), v = obj.attribute('dual_gap_'); end
     end
 end

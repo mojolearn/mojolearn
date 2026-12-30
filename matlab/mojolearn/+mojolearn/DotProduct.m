@@ -26,25 +26,11 @@ classdef DotProduct < mojolearn.Model
             obj@mojolearn.Model('DotProduct', varargin{:});
         end
 
-        function v = get.n_dims(obj)
-            v = obj.attribute('n_dims');
-        end
-
-        function v = get.theta(obj)
-            v = obj.attribute('theta');
-        end
-
-        function v = get.bounds(obj)
-            v = obj.attribute('bounds');
-        end
-
-        function v = get.hyperparameters(obj)
-            v = obj.attribute('hyperparameters');
-        end
-
-        function v = get.requires_vector_input(obj)
-            v = obj.attribute('requires_vector_input');
-        end
+        function v = get.n_dims(obj), v = obj.attribute('n_dims'); end
+        function v = get.theta(obj), v = obj.attribute('theta'); end
+        function v = get.bounds(obj), v = obj.attribute('bounds'); end
+        function v = get.hyperparameters(obj), v = obj.attribute('hyperparameters'); end
+        function v = get.requires_vector_input(obj), v = obj.attribute('requires_vector_input'); end
 
         function varargout = invoke(obj, varargin)
             %INVOKE  The Python method __call__ (keywords: Y, eval_gradient). The kernel matrix k(X, Y): a float32 array of shape (n_samples_X, n_samples_Y), one value per pair of rows. With Y None it is k(X, X), and a WhiteKernel adds its noise to the diagonal; with a Y it adds nothing, also where Y holds the same rows. eval_gradient=True returns the pair (K, K_gradient): K_gradient, of shape (n_samples_X, n_samples_X, n_dims), is the derivative of every value of K with respect to the log of each free hyperparameter, in theta's order. A CompoundKernel gives one matrix per kernel on a last axis. Raises ValueError for eval_gradient=True with a Y, for a Y of another number of columns, and for a hyperparameter value the kernel cannot be evaluated at.

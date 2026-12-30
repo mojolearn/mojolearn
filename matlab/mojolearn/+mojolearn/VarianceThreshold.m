@@ -24,17 +24,9 @@ classdef VarianceThreshold < mojolearn.Model
             obj@mojolearn.Model('VarianceThreshold', varargin{:});
         end
 
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
-
-        function v = get.numeric_mode_(obj)
-            v = obj.attribute('numeric_mode_');
-        end
-
-        function v = get.variances_(obj)
-            v = obj.attribute('variances_');
-        end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
+        function v = get.numeric_mode_(obj), v = obj.attribute('numeric_mode_'); end
+        function v = get.variances_(obj), v = obj.attribute('variances_'); end
 
         function varargout = get_support(obj, varargin)
             %GET_SUPPORT  The Python method get_support (keywords: indices). Which input columns the fit kept: a bool mask of shape (n_features_in_,), or with `indices=True` the kept columns' positions as int64, in increasing order. Raises before fit.

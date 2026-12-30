@@ -48,53 +48,18 @@ classdef GaussianMixture < mojolearn.Model
             obj@mojolearn.Model('GaussianMixture', varargin{:});
         end
 
-        function v = get.weights_(obj)
-            v = obj.attribute('weights_');
-        end
-
-        function v = get.means_(obj)
-            v = obj.attribute('means_');
-        end
-
-        function v = get.covariances_(obj)
-            v = obj.attribute('covariances_');
-        end
-
-        function v = get.precisions_cholesky_(obj)
-            v = obj.attribute('precisions_cholesky_');
-        end
-
-        function v = get.precisions_(obj)
-            v = obj.attribute('precisions_');
-        end
-
-        function v = get.log_det_chol_(obj)
-            v = obj.attribute('log_det_chol_');
-        end
-
-        function v = get.log_constants_(obj)
-            v = obj.attribute('log_constants_');
-        end
-
-        function v = get.n_iter_(obj)
-            v = obj.attribute('n_iter_');
-        end
-
-        function v = get.converged_(obj)
-            v = obj.attribute('converged_');
-        end
-
-        function v = get.lower_bound_(obj)
-            v = obj.attribute('lower_bound_');
-        end
-
-        function v = get.lower_bounds_(obj)
-            v = obj.attribute('lower_bounds_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
+        function v = get.weights_(obj), v = obj.attribute('weights_'); end
+        function v = get.means_(obj), v = obj.attribute('means_'); end
+        function v = get.covariances_(obj), v = obj.attribute('covariances_'); end
+        function v = get.precisions_cholesky_(obj), v = obj.attribute('precisions_cholesky_'); end
+        function v = get.precisions_(obj), v = obj.attribute('precisions_'); end
+        function v = get.log_det_chol_(obj), v = obj.attribute('log_det_chol_'); end
+        function v = get.log_constants_(obj), v = obj.attribute('log_constants_'); end
+        function v = get.n_iter_(obj), v = obj.attribute('n_iter_'); end
+        function v = get.converged_(obj), v = obj.attribute('converged_'); end
+        function v = get.lower_bound_(obj), v = obj.attribute('lower_bound_'); end
+        function v = get.lower_bounds_(obj), v = obj.attribute('lower_bounds_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
 
         function varargout = score_samples(obj, varargin)
             %SCORE_SAMPLES  The Python method score_samples. The log-likelihood of each row of `X` under the fitted mixture, log of the sum over components of weight times Gaussian density, as a float32 array of shape (n_samples,). Raises when the model is not fitted.

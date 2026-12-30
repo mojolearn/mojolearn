@@ -39,49 +39,17 @@ classdef IVFIndex < mojolearn.Model
             obj@mojolearn.Model('IVFIndex', varargin{:});
         end
 
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
-
-        function v = get.centers_(obj)
-            v = obj.attribute('centers_');
-        end
-
-        function v = get.center_norms_(obj)
-            v = obj.attribute('center_norms_');
-        end
-
-        function v = get.list_offsets_(obj)
-            v = obj.attribute('list_offsets_');
-        end
-
-        function v = get.list_indices_(obj)
-            v = obj.attribute('list_indices_');
-        end
-
-        function v = get.list_data_(obj)
-            v = obj.attribute('list_data_');
-        end
-
-        function v = get.n_rows_(obj)
-            v = obj.attribute('n_rows_');
-        end
-
-        function v = get.n_lists_(obj)
-            v = obj.attribute('n_lists_');
-        end
-
-        function v = get.metric_code_(obj)
-            v = obj.attribute('metric_code_');
-        end
-
-        function v = get.n_candidates_(obj)
-            v = obj.attribute('n_candidates_');
-        end
-
-        function v = get.extend_labels_(obj)
-            v = obj.attribute('extend_labels_');
-        end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
+        function v = get.centers_(obj), v = obj.attribute('centers_'); end
+        function v = get.center_norms_(obj), v = obj.attribute('center_norms_'); end
+        function v = get.list_offsets_(obj), v = obj.attribute('list_offsets_'); end
+        function v = get.list_indices_(obj), v = obj.attribute('list_indices_'); end
+        function v = get.list_data_(obj), v = obj.attribute('list_data_'); end
+        function v = get.n_rows_(obj), v = obj.attribute('n_rows_'); end
+        function v = get.n_lists_(obj), v = obj.attribute('n_lists_'); end
+        function v = get.metric_code_(obj), v = obj.attribute('metric_code_'); end
+        function v = get.n_candidates_(obj), v = obj.attribute('n_candidates_'); end
+        function v = get.extend_labels_(obj), v = obj.attribute('extend_labels_'); end
 
         function varargout = search(obj, varargin)
             %SEARCH  The Python method search. Approximate nearest-neighbor search: each query row is compared with the rows of the `n_probes` inverted lists whose centres are nearest to it, and the `n_neighbors` closest are kept. `filter`, one flag per indexed row, leaves out every row flagged False. Returns `(distances, indices)` of shape (n_queries, n_neighbors): float32 distances under `metric`, ascending, and int32 original row ids; when the probed lists hold fewer rows than n_neighbors the rest is padded with distance inf and id -1. Raises before fit and for a filter whose length is not the number of indexed rows.

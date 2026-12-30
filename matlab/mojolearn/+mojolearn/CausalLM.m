@@ -39,61 +39,20 @@ classdef CausalLM < mojolearn.Model
             obj@mojolearn.Model('CausalLM', varargin{:});
         end
 
-        function v = get.kind(obj)
-            v = obj.attribute('kind');
-        end
-
-        function v = get.model_type(obj)
-            v = obj.attribute('model_type');
-        end
-
-        function v = get.numeric_profile(obj)
-            v = obj.attribute('numeric_profile');
-        end
-
-        function v = get.device(obj)
-            v = obj.attribute('device');
-        end
-
-        function v = get.weight_format(obj)
-            v = obj.attribute('weight_format');
-        end
-
-        function v = get.digest_(obj)
-            v = obj.attribute('digest_');
-        end
-
-        function v = get.plan(obj)
-            v = obj.attribute('plan');
-        end
-
-        function v = get.d_model(obj)
-            v = obj.attribute('d_model');
-        end
-
-        function v = get.vocab_size(obj)
-            v = obj.attribute('vocab_size');
-        end
-
-        function v = get.n_layers(obj)
-            v = obj.attribute('n_layers');
-        end
-
-        function v = get.max_positions(obj)
-            v = obj.attribute('max_positions');
-        end
-
-        function v = get.norm_eps(obj)
-            v = obj.attribute('norm_eps');
-        end
-
-        function v = get.unused_names(obj)
-            v = obj.attribute('unused_names');
-        end
-
-        function v = get.config(obj)
-            v = obj.attribute('config');
-        end
+        function v = get.kind(obj), v = obj.attribute('kind'); end
+        function v = get.model_type(obj), v = obj.attribute('model_type'); end
+        function v = get.numeric_profile(obj), v = obj.attribute('numeric_profile'); end
+        function v = get.device(obj), v = obj.attribute('device'); end
+        function v = get.weight_format(obj), v = obj.attribute('weight_format'); end
+        function v = get.digest_(obj), v = obj.attribute('digest_'); end
+        function v = get.plan(obj), v = obj.attribute('plan'); end
+        function v = get.d_model(obj), v = obj.attribute('d_model'); end
+        function v = get.vocab_size(obj), v = obj.attribute('vocab_size'); end
+        function v = get.n_layers(obj), v = obj.attribute('n_layers'); end
+        function v = get.max_positions(obj), v = obj.attribute('max_positions'); end
+        function v = get.norm_eps(obj), v = obj.attribute('norm_eps'); end
+        function v = get.unused_names(obj), v = obj.attribute('unused_names'); end
+        function v = get.config(obj), v = obj.attribute('config'); end
     end
 
     methods (Static)

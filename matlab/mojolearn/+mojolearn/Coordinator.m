@@ -30,9 +30,7 @@ classdef Coordinator < mojolearn.Model
             obj@mojolearn.Model('Coordinator', varargin{:});
         end
 
-        function v = get.bound_port(obj)
-            v = obj.attribute('bound_port');
-        end
+        function v = get.bound_port(obj), v = obj.attribute('bound_port'); end
 
         function varargout = run(obj, varargin)
             %RUN  The Python method run. Listen on host and port, accept the workers connections, check that they split the logical shards between them exactly once and start from the same state, then drive every step from their completed step up to steps in lockstep: gather (or, with chained=True, fold along the chain) the shard gradients, check that every worker reaches the same state hash, and record the step. Returns the rows of the committed steps as parallel arrays: step, losses (rows x logical_shards), state, total_sha256, protocol, workers, worker_states (rows x workers), vendors, timing_keys and timing (rows x marks, seconds). Each committed row is also appended to log_path when given. Raises CrossVendorMismatch, naming what differs, on a bad split, a different starting state or a disagreement after a step (every worker is told first), and an error when a frame or the accept waits past its timeout.

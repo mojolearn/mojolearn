@@ -32,40 +32,14 @@ classdef ImportedTreeModel < mojolearn.Model
             obj@mojolearn.Model('ImportedTreeModel', varargin{:});
         end
 
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
-
-        function v = get.n_outputs_(obj)
-            v = obj.attribute('n_outputs_');
-        end
-
-        function v = get.n_trees_(obj)
-            v = obj.attribute('n_trees_');
-        end
-
-        function v = get.n_iterations_(obj)
-            v = obj.attribute('n_iterations_');
-        end
-
-        function v = get.n_classes_(obj)
-            v = obj.attribute('n_classes_');
-        end
-
-        function v = get.objective_(obj)
-            v = obj.attribute('objective_');
-        end
-
-        function v = get.format_(obj)
-            v = obj.attribute('format_');
-        end
-
-        function v = get.feature_names(obj)
-            v = obj.attribute('feature_names');
-        end
-
-        function v = get.classes_(obj)
-            v = obj.attribute('classes_');
-        end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
+        function v = get.n_outputs_(obj), v = obj.attribute('n_outputs_'); end
+        function v = get.n_trees_(obj), v = obj.attribute('n_trees_'); end
+        function v = get.n_iterations_(obj), v = obj.attribute('n_iterations_'); end
+        function v = get.n_classes_(obj), v = obj.attribute('n_classes_'); end
+        function v = get.objective_(obj), v = obj.attribute('objective_'); end
+        function v = get.format_(obj), v = obj.attribute('format_'); end
+        function v = get.feature_names(obj), v = obj.attribute('feature_names'); end
+        function v = get.classes_(obj), v = obj.attribute('classes_'); end
     end
 end

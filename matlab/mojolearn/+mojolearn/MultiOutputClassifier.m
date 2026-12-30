@@ -26,20 +26,9 @@ classdef MultiOutputClassifier < mojolearn.Model
             obj@mojolearn.Model('MultiOutputClassifier', varargin{:});
         end
 
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
-
-        function v = get.classes_(obj)
-            v = obj.attribute('classes_');
-        end
-
-        function v = get.estimators_(obj)
-            v = obj.attribute('estimators_');
-        end
-
-        function v = get.n_classes_per_output_(obj)
-            v = obj.attribute('n_classes_per_output_');
-        end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
+        function v = get.classes_(obj), v = obj.attribute('classes_'); end
+        function v = get.estimators_(obj), v = obj.attribute('estimators_'); end
+        function v = get.n_classes_per_output_(obj), v = obj.attribute('n_classes_per_output_'); end
     end
 end

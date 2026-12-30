@@ -32,25 +32,11 @@ classdef MaxPool1d < mojolearn.Model
             obj@mojolearn.Model('MaxPool1d', varargin{:});
         end
 
-        function v = get.indices_(obj)
-            v = obj.attribute('indices_');
-        end
-
-        function v = get.kernel_size(obj)
-            v = obj.attribute('kernel_size');
-        end
-
-        function v = get.stride(obj)
-            v = obj.attribute('stride');
-        end
-
-        function v = get.padding(obj)
-            v = obj.attribute('padding');
-        end
-
-        function v = get.dilation(obj)
-            v = obj.attribute('dilation');
-        end
+        function v = get.indices_(obj), v = obj.attribute('indices_'); end
+        function v = get.kernel_size(obj), v = obj.attribute('kernel_size'); end
+        function v = get.stride(obj), v = obj.attribute('stride'); end
+        function v = get.padding(obj), v = obj.attribute('padding'); end
+        function v = get.dilation(obj), v = obj.attribute('dilation'); end
 
         function varargout = forward(obj, varargin)
             %FORWARD  The Python method forward. Apply the layer to the batch `x`, laid out as PyTorch lays it out, (N, C, H, W) for the 2-D layers and (N, C, L) for the 1-D ones, and return the output as a float32 array in the same layout. The input is kept for the next `backward`; on the CPU it is read again there, so it must stay alive and unchanged until then.

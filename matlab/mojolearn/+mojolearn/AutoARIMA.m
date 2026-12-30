@@ -26,29 +26,12 @@ classdef AutoARIMA < mojolearn.Model
             obj@mojolearn.Model('AutoARIMA', varargin{:});
         end
 
-        function v = get.d_(obj)
-            v = obj.attribute('d_');
-        end
-
-        function v = get.order_(obj)
-            v = obj.attribute('order_');
-        end
-
-        function v = get.ic_(obj)
-            v = obj.attribute('ic_');
-        end
-
-        function v = get.trace_(obj)
-            v = obj.attribute('trace_');
-        end
-
-        function v = get.models_state_(obj)
-            v = obj.attribute('models_state_');
-        end
-
-        function v = get.models(obj)
-            v = obj.attribute('models');
-        end
+        function v = get.d_(obj), v = obj.attribute('d_'); end
+        function v = get.order_(obj), v = obj.attribute('order_'); end
+        function v = get.ic_(obj), v = obj.attribute('ic_'); end
+        function v = get.trace_(obj), v = obj.attribute('trace_'); end
+        function v = get.models_state_(obj), v = obj.attribute('models_state_'); end
+        function v = get.models(obj), v = obj.attribute('models'); end
 
         function varargout = search(obj, varargin)
             %SEARCH  The Python method search (keywords: s, d, D, p, q, P, Q, fit_intercept, ic, test, seasonal_test, h, maxiter, method, truncate, trace). Choose an ARIMA order for every series of the constructor's endog: d is fixed or picked per series by the stationarity test, then every candidate order from the p, q, P, Q and fit_intercept options (clipped to their ranges) is fitted with maxiter iterations, and the one with the lowest information criterion ic is kept per series. Returns the estimator; call fit next. Raises an error for options the search cannot take (an h other than its default, an order list with no valid value).

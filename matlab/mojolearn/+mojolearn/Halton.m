@@ -25,9 +25,7 @@ classdef Halton < mojolearn.Model
             obj@mojolearn.Model('Halton', varargin{:});
         end
 
-        function v = get.num_generated(obj)
-            v = obj.attribute('num_generated');
-        end
+        function v = get.num_generated(obj), v = obj.attribute('num_generated'); end
 
         function varargout = random(obj, varargin)
             %RANDOM  The Python method random (keywords: n, workers). The next `n` points of the low-discrepancy sequence, float32 of shape (n, d) in [0, 1)^d, continuing from the points drawn so far.

@@ -23,29 +23,12 @@ classdef GraphIR < mojolearn.Model
             obj@mojolearn.Model('GraphIR', varargin{:});
         end
 
-        function v = get.opset(obj)
-            v = obj.attribute('opset');
-        end
-
-        function v = get.inputs(obj)
-            v = obj.attribute('inputs');
-        end
-
-        function v = get.outputs(obj)
-            v = obj.attribute('outputs');
-        end
-
-        function v = get.nodes(obj)
-            v = obj.attribute('nodes');
-        end
-
-        function v = get.initializers(obj)
-            v = obj.attribute('initializers');
-        end
-
-        function v = get.source(obj)
-            v = obj.attribute('source');
-        end
+        function v = get.opset(obj), v = obj.attribute('opset'); end
+        function v = get.inputs(obj), v = obj.attribute('inputs'); end
+        function v = get.outputs(obj), v = obj.attribute('outputs'); end
+        function v = get.nodes(obj), v = obj.attribute('nodes'); end
+        function v = get.initializers(obj), v = obj.attribute('initializers'); end
+        function v = get.source(obj), v = obj.attribute('source'); end
 
         function varargout = data_bytes(obj, varargin)
             %DATA_BYTES  The Python method data_bytes (keywords: buffer, start, stop). The raw little-endian bytes of a tensor's data, as its data {buffer, start, stop} names them.

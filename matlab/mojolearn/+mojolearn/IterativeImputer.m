@@ -44,37 +44,14 @@ classdef IterativeImputer < mojolearn.Model
             obj@mojolearn.Model('IterativeImputer', varargin{:});
         end
 
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
-
-        function v = get.n_iter_(obj)
-            v = obj.attribute('n_iter_');
-        end
-
-        function v = get.n_features_with_missing_(obj)
-            v = obj.attribute('n_features_with_missing_');
-        end
-
-        function v = get.initial_imputer_(obj)
-            v = obj.attribute('initial_imputer_');
-        end
-
-        function v = get.n_steps(obj)
-            v = obj.attribute('_steps');
-        end
-
-        function v = get.n_fit_words(obj)
-            v = obj.attribute('_fit_words');
-        end
-
-        function v = get.imputation_sequence_(obj)
-            v = obj.attribute('imputation_sequence_');
-        end
-
-        function v = get.numeric_mode_(obj)
-            v = obj.attribute('numeric_mode_');
-        end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
+        function v = get.n_iter_(obj), v = obj.attribute('n_iter_'); end
+        function v = get.n_features_with_missing_(obj), v = obj.attribute('n_features_with_missing_'); end
+        function v = get.initial_imputer_(obj), v = obj.attribute('initial_imputer_'); end
+        function v = get.n_steps(obj), v = obj.attribute('_steps'); end
+        function v = get.n_fit_words(obj), v = obj.attribute('_fit_words'); end
+        function v = get.imputation_sequence_(obj), v = obj.attribute('imputation_sequence_'); end
+        function v = get.numeric_mode_(obj), v = obj.attribute('numeric_mode_'); end
 
         function varargout = get_feature_names_out(obj, varargin)
             %GET_FEATURE_NAMES_OUT  The Python method get_feature_names_out (keywords: input_features). The names of the output columns of transform: the input names of the kept columns, then missingindicator_<name> for each indicator column. input_features names the inputs (feature_names_in_, else x0, x1, ... when None). Returns an array of str.

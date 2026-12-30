@@ -51,41 +51,15 @@ classdef HistGradientBoostingRegressor < mojolearn.Model
             obj@mojolearn.Model('HistGradientBoostingRegressor', varargin{:});
         end
 
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
-
-        function v = get.n_iter_(obj)
-            v = obj.attribute('n_iter_');
-        end
-
-        function v = get.n_trees_per_iteration_(obj)
-            v = obj.attribute('n_trees_per_iteration_');
-        end
-
-        function v = get.do_early_stopping_(obj)
-            v = obj.attribute('do_early_stopping_');
-        end
-
-        function v = get.train_score_(obj)
-            v = obj.attribute('train_score_');
-        end
-
-        function v = get.validation_score_(obj)
-            v = obj.attribute('validation_score_');
-        end
-
-        function v = get.is_categorical_(obj)
-            v = obj.attribute('is_categorical_');
-        end
-
-        function v = get.numeric_mode_(obj)
-            v = obj.attribute('numeric_mode_');
-        end
-
-        function v = get.model_(obj)
-            v = obj.attribute('model_');
-        end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
+        function v = get.n_iter_(obj), v = obj.attribute('n_iter_'); end
+        function v = get.n_trees_per_iteration_(obj), v = obj.attribute('n_trees_per_iteration_'); end
+        function v = get.do_early_stopping_(obj), v = obj.attribute('do_early_stopping_'); end
+        function v = get.train_score_(obj), v = obj.attribute('train_score_'); end
+        function v = get.validation_score_(obj), v = obj.attribute('validation_score_'); end
+        function v = get.is_categorical_(obj), v = obj.attribute('is_categorical_'); end
+        function v = get.numeric_mode_(obj), v = obj.attribute('numeric_mode_'); end
+        function v = get.model_(obj), v = obj.attribute('model_'); end
 
         function varargout = staged_predict(obj, varargin)
             %STAGED_PREDICT  The Python method staged_predict. The prediction for each row of X after each iteration, float32 of shape (n_samples, max_iter, 1). A fit that stopped early has fewer iterations (n_iter_). Raises NotFittedError before fit.

@@ -31,25 +31,11 @@ classdef ColumnTransformer < mojolearn.Model
             obj@mojolearn.Model('ColumnTransformer', varargin{:});
         end
 
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
-
-        function v = get.sparse_output_(obj)
-            v = obj.attribute('sparse_output_');
-        end
-
-        function v = get.named_transformers_(obj)
-            v = obj.attribute('named_transformers_');
-        end
-
-        function v = get.transformers_(obj)
-            v = obj.attribute('transformers_');
-        end
-
-        function v = get.output_indices_(obj)
-            v = obj.attribute('output_indices_');
-        end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
+        function v = get.sparse_output_(obj), v = obj.attribute('sparse_output_'); end
+        function v = get.named_transformers_(obj), v = obj.attribute('named_transformers_'); end
+        function v = get.transformers_(obj), v = obj.attribute('transformers_'); end
+        function v = get.output_indices_(obj), v = obj.attribute('output_indices_'); end
     end
 
     methods (Static)

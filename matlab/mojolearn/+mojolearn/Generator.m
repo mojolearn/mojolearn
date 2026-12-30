@@ -24,13 +24,8 @@ classdef Generator < mojolearn.Model
             obj@mojolearn.Model('Generator', varargin{:});
         end
 
-        function v = get.counter_(obj)
-            v = obj.attribute('counter_');
-        end
-
-        function v = get.seed_(obj)
-            v = obj.attribute('seed_');
-        end
+        function v = get.counter_(obj), v = obj.attribute('counter_'); end
+        function v = get.seed_(obj), v = obj.attribute('seed_'); end
 
         function varargout = uniform(obj, varargin)
             %UNIFORM  The Python method uniform (keywords: shape, low, high). A float32 array of `shape` drawn uniformly from [low, high), from the next stream of the generator (each draw consumes one stream, so the same seed and the same sequence of calls give the same values on every device). Raises for a dimension that is not positive or for `high` below `low`.

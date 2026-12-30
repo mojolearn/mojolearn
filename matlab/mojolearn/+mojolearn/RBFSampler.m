@@ -31,25 +31,11 @@ classdef RBFSampler < mojolearn.Model
             obj@mojolearn.Model('RBFSampler', varargin{:});
         end
 
-        function v = get.random_weights_(obj)
-            v = obj.attribute('random_weights_');
-        end
-
-        function v = get.random_offset_(obj)
-            v = obj.attribute('random_offset_');
-        end
-
-        function v = get.sigma_(obj)
-            v = obj.attribute('sigma_');
-        end
-
-        function v = get.scale_(obj)
-            v = obj.attribute('scale_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
+        function v = get.random_weights_(obj), v = obj.attribute('random_weights_'); end
+        function v = get.random_offset_(obj), v = obj.attribute('random_offset_'); end
+        function v = get.sigma_(obj), v = obj.attribute('sigma_'); end
+        function v = get.scale_(obj), v = obj.attribute('scale_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
 
         function varargout = get_feature_names_out(obj, varargin)
             %GET_FEATURE_NAMES_OUT  The Python method get_feature_names_out (keywords: input_features). The names of the output features: 'rbfsampler0', 'rbfsampler1', and so on, one per random feature, as an array of str. input_features is checked against the fitted features and otherwise unused. Raises NotFittedError before fit.

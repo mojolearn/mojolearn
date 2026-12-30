@@ -32,41 +32,15 @@ classdef GaussianNB < mojolearn.Model
             obj@mojolearn.Model('GaussianNB', varargin{:});
         end
 
-        function v = get.classes_(obj)
-            v = obj.attribute('classes_');
-        end
-
-        function v = get.class_count_(obj)
-            v = obj.attribute('class_count_');
-        end
-
-        function v = get.class_prior_(obj)
-            v = obj.attribute('class_prior_');
-        end
-
-        function v = get.theta_(obj)
-            v = obj.attribute('theta_');
-        end
-
-        function v = get.var_(obj)
-            v = obj.attribute('var_');
-        end
-
-        function v = get.n_const(obj)
-            v = obj.attribute('_const');
-        end
-
-        function v = get.epsilon_(obj)
-            v = obj.attribute('epsilon_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
-
-        function v = get.numeric_mode_(obj)
-            v = obj.attribute('numeric_mode_');
-        end
+        function v = get.classes_(obj), v = obj.attribute('classes_'); end
+        function v = get.class_count_(obj), v = obj.attribute('class_count_'); end
+        function v = get.class_prior_(obj), v = obj.attribute('class_prior_'); end
+        function v = get.theta_(obj), v = obj.attribute('theta_'); end
+        function v = get.var_(obj), v = obj.attribute('var_'); end
+        function v = get.n_const(obj), v = obj.attribute('_const'); end
+        function v = get.epsilon_(obj), v = obj.attribute('epsilon_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
+        function v = get.numeric_mode_(obj), v = obj.attribute('numeric_mode_'); end
 
         function varargout = predict_log_proba(obj, varargin)
             %PREDICT_LOG_PROBA  The Python method predict_log_proba.

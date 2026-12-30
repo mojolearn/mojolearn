@@ -47,81 +47,25 @@ classdef MCMC < mojolearn.Model
             obj@mojolearn.Model('MCMC', varargin{:});
         end
 
-        function v = get.last_state_shapes_(obj)
-            v = obj.attribute('last_state_shapes_');
-        end
-
-        function v = get.last_state(obj)
-            v = obj.attribute('last_state');
-        end
-
-        function v = get.draws_x_(obj)
-            v = obj.attribute('draws_x_');
-        end
-
-        function v = get.draws_coef_(obj)
-            v = obj.attribute('draws_coef_');
-        end
-
-        function v = get.draws_intercept_(obj)
-            v = obj.attribute('draws_intercept_');
-        end
-
-        function v = get.draws_sigma_(obj)
-            v = obj.attribute('draws_sigma_');
-        end
-
-        function v = get.draws_mu_(obj)
-            v = obj.attribute('draws_mu_');
-        end
-
-        function v = get.draws_tau_(obj)
-            v = obj.attribute('draws_tau_');
-        end
-
-        function v = get.draws_theta_(obj)
-            v = obj.attribute('draws_theta_');
-        end
-
-        function v = get.draws_eta_(obj)
-            v = obj.attribute('draws_eta_');
-        end
-
-        function v = get.draws_theta_0_(obj)
-            v = obj.attribute('draws_theta_0_');
-        end
-
-        function v = get.draws_theta_1_(obj)
-            v = obj.attribute('draws_theta_1_');
-        end
-
-        function v = get.draws_theta_2_(obj)
-            v = obj.attribute('draws_theta_2_');
-        end
-
-        function v = get.draws_theta_3_(obj)
-            v = obj.attribute('draws_theta_3_');
-        end
-
-        function v = get.extra_diverging_(obj)
-            v = obj.attribute('extra_diverging_');
-        end
-
-        function v = get.extra_accept_prob_(obj)
-            v = obj.attribute('extra_accept_prob_');
-        end
-
-        function v = get.extra_potential_energy_(obj)
-            v = obj.attribute('extra_potential_energy_');
-        end
-
-        function v = get.extra_num_steps_(obj)
-            v = obj.attribute('extra_num_steps_');
-        end
-
-        function v = get.extra_tree_depth_(obj)
-            v = obj.attribute('extra_tree_depth_');
-        end
+        function v = get.last_state_shapes_(obj), v = obj.attribute('last_state_shapes_'); end
+        function v = get.last_state(obj), v = obj.attribute('last_state'); end
+        function v = get.draws_x_(obj), v = obj.attribute('draws_x_'); end
+        function v = get.draws_coef_(obj), v = obj.attribute('draws_coef_'); end
+        function v = get.draws_intercept_(obj), v = obj.attribute('draws_intercept_'); end
+        function v = get.draws_sigma_(obj), v = obj.attribute('draws_sigma_'); end
+        function v = get.draws_mu_(obj), v = obj.attribute('draws_mu_'); end
+        function v = get.draws_tau_(obj), v = obj.attribute('draws_tau_'); end
+        function v = get.draws_theta_(obj), v = obj.attribute('draws_theta_'); end
+        function v = get.draws_eta_(obj), v = obj.attribute('draws_eta_'); end
+        function v = get.draws_theta_0_(obj), v = obj.attribute('draws_theta_0_'); end
+        function v = get.draws_theta_1_(obj), v = obj.attribute('draws_theta_1_'); end
+        function v = get.draws_theta_2_(obj), v = obj.attribute('draws_theta_2_'); end
+        function v = get.draws_theta_3_(obj), v = obj.attribute('draws_theta_3_'); end
+        function v = get.extra_diverging_(obj), v = obj.attribute('extra_diverging_'); end
+        function v = get.extra_accept_prob_(obj), v = obj.attribute('extra_accept_prob_'); end
+        function v = get.extra_potential_energy_(obj), v = obj.attribute('extra_potential_energy_'); end
+        function v = get.extra_num_steps_(obj), v = obj.attribute('extra_num_steps_'); end
+        function v = get.extra_tree_depth_(obj), v = obj.attribute('extra_tree_depth_'); end
 
         function varargout = run(obj, varargin)
             %RUN  The Python method fit (keywords: rng_key, extra_fields, init_params). Run every chain of the sampler on its target: num_warmup warmup iterations (discarded; they tune the step size and mass matrix), then num_samples iterations of which every thinning-th draw is kept. rng_key is a non-negative integer seed (a JAX PRNGKey is refused); extra_fields names the per-draw fields get_extra_fields returns besides diverging; init_params gives the starting points in the unconstrained space. Returns None; the draws are read with get_samples, get_extra_fields and summary. Model arguments (*args, **kwargs) are refused: the target is the sampler's model object. Raises ValueError when num_samples // thinning is below 1 or init_params is not finite, has another shape or gives a non-finite log density, and RuntimeError when a chain finds no finite starting point in 100 draws.

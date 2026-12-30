@@ -28,20 +28,9 @@ classdef Mamba1State < mojolearn.Model
             obj@mojolearn.Model('Mamba1State', varargin{:});
         end
 
-        function v = get.conv_window(obj)
-            v = obj.attribute('conv_window');
-        end
-
-        function v = get.h(obj)
-            v = obj.attribute('h');
-        end
-
-        function v = get.profile_id(obj)
-            v = obj.attribute('profile_id');
-        end
-
-        function v = get.absolute_position(obj)
-            v = obj.attribute('absolute_position');
-        end
+        function v = get.conv_window(obj), v = obj.attribute('conv_window'); end
+        function v = get.h(obj), v = obj.attribute('h'); end
+        function v = get.profile_id(obj), v = obj.attribute('profile_id'); end
+        function v = get.absolute_position(obj), v = obj.attribute('absolute_position'); end
     end
 end

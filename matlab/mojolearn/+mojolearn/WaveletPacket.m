@@ -27,17 +27,9 @@ classdef WaveletPacket < mojolearn.Model
             obj@mojolearn.Model('WaveletPacket', varargin{:});
         end
 
-        function v = get.maxlevel(obj)
-            v = obj.attribute('maxlevel');
-        end
-
-        function v = get.data(obj)
-            v = obj.attribute('data');
-        end
-
-        function v = get.n_coeffs(obj)
-            v = obj.attribute('_coeffs');
-        end
+        function v = get.maxlevel(obj), v = obj.attribute('maxlevel'); end
+        function v = get.data(obj), v = obj.attribute('data'); end
+        function v = get.n_coeffs(obj), v = obj.attribute('_coeffs'); end
 
         function varargout = get_level(obj, varargin)
             %GET_LEVEL  The Python method get_level (keywords: level, order, decompose). The nodes of the packet tree at `level` (1 to maxlevel), in 'natural' order ('aa', 'ad', 'da', 'dd') or 'freq' order (by frequency band). Returns (data, natural_index, path): the nodes' coefficients one row each, each node's natural index, and each node's path string.
