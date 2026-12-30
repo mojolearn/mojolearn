@@ -5,7 +5,6 @@ from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorErr
 from core.native_descriptor_call import native_descriptor_report
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
 
-comptime LOGISTIC_NATIVE_ABI = "mojolearn.logistic.native.v1"
 comptime QN_NATIVE_FIT = 0
 comptime QN_NATIVE_DECISION = 1
 comptime QN_NATIVE_BINARY = 2

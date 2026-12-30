@@ -39,7 +39,6 @@ where it lies (core/device_lent.mojo). 0 on the host table, which is never lent 
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
 from core.native_descriptor_abi import NativeDescriptorCall
 
-comptime MC_ABI = "mojolearn.mcrisk.native.v1"
 comptime MC_MODE = 0
 comptime MC_BS = 1
 comptime MC_IV = 2

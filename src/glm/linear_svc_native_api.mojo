@@ -11,7 +11,6 @@ from core.native_descriptor_call import native_descriptor_report
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
 from core.py2mojo_linear import py2mojo_linear_flags
 
-comptime LINEAR_SVC_NATIVE_ABI = "mojolearn.linear_svc.native.v1"
 comptime LINEAR_SVC_OVR = 11
 comptime LINEAR_SVC_FLAGS = 12
 comptime LINEAR_SVC_NATIVE_COUNT = 13

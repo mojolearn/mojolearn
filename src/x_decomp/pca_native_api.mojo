@@ -6,7 +6,6 @@ from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorErr
 from core.native_descriptor_call import native_descriptor_report
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
 
-comptime PCA_NATIVE_ABI = "mojolearn.pca.native.v1"
 comptime PCA_NATIVE_COUNT = 5
 comptime PCA_MODE = 0
 comptime PCA_VENDOR = 1

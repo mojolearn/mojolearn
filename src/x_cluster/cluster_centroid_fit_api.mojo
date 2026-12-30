@@ -5,7 +5,6 @@ from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
 from cluster.kmeans_variants_api import VariantsSpan
 
-comptime CENTROID_FIT_ABI = "mojolearn.cluster_centroid_fit.native.v1"
 comptime CENTROID_FIT_COUNT = 3
 comptime CENTROID_FIT_MODE = 0
 comptime CENTROID_FIT_MEANSHIFT = 1

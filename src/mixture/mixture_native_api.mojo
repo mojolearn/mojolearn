@@ -14,7 +14,6 @@ refusal is unchanged. Same bodies, same words: the bits do not move."""
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
 
-comptime MIXTURE_NATIVE_ABI = "mojolearn.mixture.native.v1"
 comptime MIXTURE_NATIVE_COUNT = 10
 comptime MIXTURE_NATIVE_MODE = 0
 comptime MIXTURE_NATIVE_CAPABILITIES = 1

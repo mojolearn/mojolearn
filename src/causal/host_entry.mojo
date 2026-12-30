@@ -37,8 +37,6 @@ from causal.causal_words import TRIM_CRUMP
 from causal.uplift import Curve, curve, perfect_uplift, perfect_qini, uplift_auc, qini_auc
 from causal.native_abi import CAUSAL_OP_DEVICE_RUN
 
-#: The host column's table name (the device column's is causal/native_abi.mojo CAUSAL_NATIVE_ABI).
-comptime CAUSAL_HOST_ABI = "mojolearn.causal.host.v1"
 comptime CAUSAL_HOST_OPERATION_COUNT = 1
 comptime CAUSAL_HOST_OPERATIONS = "0 run -"
 

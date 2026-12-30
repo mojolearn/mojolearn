@@ -25,7 +25,6 @@ Operations (request words: addresses `aa`, integers `pp`, float64 words `ff`):
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
 from core.native_descriptor_abi import NativeDescriptorCall
 
-comptime PKPD_ABI = "mojolearn.pkpd.native.v1"
 comptime PKPD_COUNT = 4
 comptime PKPD_MODE = 0
 comptime PKPD_EXPM = 1

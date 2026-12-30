@@ -9,7 +9,6 @@ doors (bindings/bayes_mcmc_door.mojo, bindings/bayes_diag_door.mojo) read them w
                         the ESS probability words q_low, q_high as binary64 bits (bayes/diagnostics.mojo
                         `ess_prob_words`); bayes/native_entry.mojo `_bayes_diag_words`, bayes/diag_device.mojo)"""
 
-comptime BAYES_NATIVE_ABI = "mojolearn.bayes.v1"
 comptime BAYES_NATIVE_COUNT = 2
 comptime BAYES_OP_DEVICE_RUN = 0
 comptime BAYES_OP_DEVICE_DIAG = 1

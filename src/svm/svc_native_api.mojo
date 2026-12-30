@@ -8,10 +8,8 @@ from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
 
-# The device table (svm/svc_native_device.mojo; a GPU binding only): the two
-# entries the shared SVC table (svm/operation_metadata.mojo SVC_ABI_NAME)
-# does not have.
-comptime SVC_DEVICE_ABI = "mojolearn.svc.device.v1"
+# The device entry (svm/svc_native_device.mojo; GPU only): the operations the
+# shared SVC entry (svm/native_descriptor_dispatch.mojo) does not have.
 comptime SVC_DEVICE_FIT = 0
 comptime SVC_DEVICE_RESIDENT = 1
 # (operations 2 to 4, a fit whose y and bounds lie in device slots: svm/svm_there_api.mojo, lane w1090f)
