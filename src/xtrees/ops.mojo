@@ -8,10 +8,9 @@ the existing forest entry points (`_mojolearn_rf`, `_mojolearn_gbdt`); what
 lives here is what an ensemble does between two fits -- draw rows, gather
 them, reweight them, vote -- as HOST code with one fixed order:
 
-  * every reduction is sequential in index order (no tree, no threads);
-    the only threaded bodies are the pure moves `transpose_f32` and
-    `gather_f32` (DEVIATION 5606: one load and one store per cell, tasks own
-    disjoint destination rows, no arithmetic, so no order can move a bit);
+  * every reduction is in one fixed order (index order, or
+    xtrees/fold_order.mojo's chunks and tree); what is threaded is a row or a
+    chunk's partial that no other task writes, so no task count moves a bit;
   * every product that meets an add is `identical_mul64` (the builds contract
     `a * b + c` into an FMA otherwise; checks/numerics.mojo);
   * exp / log / pow are the pinned binary64 polynomials (`identical_exp64`,
@@ -352,7 +351,9 @@ def softmax_rows(x: MutPointer[Float64, MutUntrackedOrigin], n: Int, k: Int):
     # summation order): this row and the device form (ops_device_elem.mojo softmax_rows_kernel) add the classes in class order,
     # where core/lse_line.mojo, which has a float64 width since lane w874, folds 32 slots and a tree. Taking its order replaces a
     # hot kernel's fold, which needs its own timing first (AGENTS.md "When a removal needs a measurement").
-    for i in range(n):
+    from xtrees.host_tasks import tasks_over
+
+    def _row(i: Int) {imm x, imm k}:
         var m = x[unsafe_offset=i * k]
         for c in range(1, k):
             if x[unsafe_offset=i * k + c] > m:
@@ -364,6 +365,8 @@ def softmax_rows(x: MutPointer[Float64, MutUntrackedOrigin], n: Int, k: Int):
             s = s + e
         for c in range(k):
             x[unsafe_offset=i * k + c] = x[unsafe_offset=i * k + c] / s
+
+    tasks_over(_row, n, 32 * k)  # (an exponential a cell)
 
 
 # ------------------------------------------------------------- AdaBoost
@@ -377,7 +380,7 @@ def samme_alpha(err: Float64, k: Float64, learning_rate: Float64) -> Float64:
     return identical_mul64(learning_rate, identical_log64((1.0 - err) / err) + identical_log64(k - 1.0))
 
 
-def samme_step[CACHE: Bool = False](
+def samme_step(
     w: MutPointer[Float64, MutUntrackedOrigin], pred: MutPointer[Int32, MutUntrackedOrigin],
     y: MutPointer[Int32, MutUntrackedOrigin], n: Int, n_classes: Int,
     learning_rate: Float64, last: Bool, stats: MutPointer[Float64, MutUntrackedOrigin],
@@ -390,16 +393,12 @@ def samme_step[CACHE: Bool = False](
     error, the total and the new sum fold in the fixed order."""
     var m = fold_chunks(n)
     var p = List[Float64](length=2 * m, fill=0.0)
-    var wrong = List[Bool](length=n if CACHE else 0, fill=False)
     for c in range(m):
         var e: Float64 = 0.0
         var t: Float64 = 0.0
         for i in range(c * FOLD_CHUNK, min((c + 1) * FOLD_CHUNK, n)):
             t = t + w[unsafe_offset=i]
-            var miss = pred[unsafe_offset=i] != y[unsafe_offset=i]
-            comptime if CACHE:
-                wrong[i] = miss
-            if miss:
+            if pred[unsafe_offset=i] != y[unsafe_offset=i]:
                 e = e + w[unsafe_offset=i]
         p[2 * c] = e
         p[2 * c + 1] = t
@@ -428,12 +427,7 @@ def samme_step[CACHE: Bool = False](
         for c in range(m):
             var run: Float64 = 0.0
             for i in range(c * FOLD_CHUNK, min((c + 1) * FOLD_CHUNK, n)):
-                var miss: Bool
-                comptime if CACHE:
-                    miss = wrong[i]
-                else:
-                    miss = pred[unsafe_offset=i] != y[unsafe_offset=i]
-                if miss and w[unsafe_offset=i] > 0.0:
+                if pred[unsafe_offset=i] != y[unsafe_offset=i] and w[unsafe_offset=i] > 0.0:
                     w[unsafe_offset=i] = identical_mul64(w[unsafe_offset=i], boost)
                 run = run + w[unsafe_offset=i]
             q[c] = run
@@ -461,7 +455,7 @@ def r2_error(p: Float32, t: Float32, emax: Float64, loss: Int) -> Float64:
     return e
 
 
-def r2_step[CACHE: Bool = False](
+def r2_step(
     w: MutPointer[Float64, MutUntrackedOrigin], pred: MutPointer[Float32, MutUntrackedOrigin],
     y: MutPointer[Float32, MutUntrackedOrigin], n: Int, loss: Int,
     learning_rate: Float64, last: Bool, stats: MutPointer[Float64, MutUntrackedOrigin],
@@ -471,7 +465,9 @@ def r2_step[CACHE: Bool = False](
     meaning estimator_error >= 0.5. The error and the new sum fold in the
     fixed order; the reweighting factor beta ** ((1 - e) lr) is spelled
     exp(((1 - e) lr) log(beta)) with the pinned exp and log (cpu2-l5-trees:
-    the device has no pow; the same spelling on every column)."""
+    the device has no pow; the same spelling on every column). The chunks run
+    across the host's cores."""
+    from xtrees.host_tasks import tasks_over
     var emax: Float64 = 0.0
     for i in range(n):
         if w[unsafe_offset=i] > 0.0:
@@ -480,16 +476,17 @@ def r2_step[CACHE: Bool = False](
                 emax = e
     var m = fold_chunks(n)
     var p = List[Float64](length=m, fill=0.0)
-    var errors = List[Float64](length=n if CACHE else 0, fill=0.0)
-    for c in range(m):
+    var parts = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(p.unsafe_ptr()))
+
+    def _errors(c: Int) {imm w, imm pred, imm y, imm n, imm emax, imm loss, imm parts}:
         var run: Float64 = 0.0
         for i in range(c * FOLD_CHUNK, min((c + 1) * FOLD_CHUNK, n)):
             if w[unsafe_offset=i] > 0.0:
                 var e = r2_error(pred[unsafe_offset=i], y[unsafe_offset=i], emax, loss)
-                comptime if CACHE:
-                    errors[i] = e
                 run = run + identical_mul64(w[unsafe_offset=i], e)
-        p[c] = run
+        parts[unsafe_offset=c] = run
+
+    tasks_over(_errors, m, (32 if loss == 2 else 8) * FOLD_CHUNK)
     fold_tree_host(p, m, 1)
     var err = p[0]
     if err <= 0.0:
@@ -506,19 +503,19 @@ def r2_step[CACHE: Bool = False](
     var alpha = identical_mul64(learning_rate, identical_log64(1.0 / beta))
     var lb = identical_log64(beta)
     var q = List[Float64](length=m, fill=0.0)
-    for c in range(m):
+    var sums = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(q.unsafe_ptr()))
+
+    def _reweigh(c: Int) {imm w, imm pred, imm y, imm n, imm emax, imm loss, imm learning_rate, imm lb, imm last, imm sums}:
         var run: Float64 = 0.0
         for i in range(c * FOLD_CHUNK, min((c + 1) * FOLD_CHUNK, n)):
             if not last and w[unsafe_offset=i] > 0.0:
-                var e: Float64
-                comptime if CACHE:
-                    e = errors[i]
-                else:
-                    e = r2_error(pred[unsafe_offset=i], y[unsafe_offset=i], emax, loss)
+                var e = r2_error(pred[unsafe_offset=i], y[unsafe_offset=i], emax, loss)
                 var t = identical_mul64(1.0 - e, learning_rate)
                 w[unsafe_offset=i] = identical_mul64(w[unsafe_offset=i], identical_exp64(identical_mul64(t, lb)))
             run = run + w[unsafe_offset=i]
-        q[c] = run
+        sums[unsafe_offset=c] = run
+
+    tasks_over(_reweigh, m, (2 if last else 64) * FOLD_CHUNK)
     fold_tree_host(q, m, 1)
     stats[unsafe_offset=0] = 0.0
     stats[unsafe_offset=1] = alpha
@@ -574,10 +571,15 @@ def weighted_median(
     rows of n). cpu2-l5-trees: the total is one estimator-order sum for every
     row and each estimator's cumulative weight is the sum of the weights at
     or below its key in estimator order (`median_pick`), a per-row law with
-    no sort, the device's (one thread per row) on every column."""
+    no sort, the device's (one thread per row) on every column. The rows run
+    across the host's cores."""
+    from xtrees.host_tasks import tasks_over
     var half = identical_mul64(0.5, median_total(weights, m))
-    for i in range(n):
+
+    def _row(i: Int) {imm preds, imm weights, imm n, imm m, imm half, imm res}:
         res[unsafe_offset=i] = preds[unsafe_offset=median_pick(preds, weights, n, m, i, half) * n + i]
+
+    tasks_over(_row, n, 4 * m * m)
 
 
 # ------------------------------------------------------ flat trees (apply)
@@ -599,37 +601,77 @@ def apply_trees(
     """res[i * (t1 - t0) + (t - t0)] = the tree-relative leaf node row i
     reaches in tree t.
 
-    The CPU column's loop, first row first. A GPU install runs
+    The CPU column's walks. A GPU install runs
     `xtrees/ops_device.mojo::apply_trees_device`, one thread per (row, tree)
     with the same compares and the same refusals (cpu-gpu-cleanup t-gbdt;
-    DEVIATION 5608's host-pool walk is gone)."""
+    the refusal is that of the first bad walk, by tree then row)."""
+    from core.host_parallel import host_parallelize
+    from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
     var nt = t1 - t0
     for t in range(t0, t1):
         var lo = Int(offsets[unsafe_offset=t])
         var count = Int(offsets[unsafe_offset=t + 1]) - lo
         if count < 1:
             raise Error("x_trees apply: empty tree")
-    for t in range(t0, t1):
-        var lo = Int(offsets[unsafe_offset=t])
-        var count = Int(offsets[unsafe_offset=t + 1]) - lo
-        for i in range(n):
-            var node = 0
-            var steps = 0
-            while left[unsafe_offset=lo + node] != -1:
-                var c = Int(colid[unsafe_offset=lo + node])
-                if c < 0 or c >= d:
-                    raise Error("x_trees apply: split column out of range")
-                var l = Int(left[unsafe_offset=lo + node])
-                if l < 1 or l + 1 >= count:
-                    raise Error("x_trees apply: child out of range")
-                if x[unsafe_offset=i * d + c] <= quesval[unsafe_offset=lo + node]:
-                    node = l
-                else:
-                    node = l + 1
-                steps += 1
-                if steps > count:
-                    raise Error("x_trees apply: cycle in tree")
-            res[unsafe_offset=i * nt + (t - t0)] = Int32(node)
+    if n <= 0 or nt <= 0:
+        return
+    # rows across the host's cores; a task's first refused walk, by tree then row, as 4 (place) + what was wrong
+    var nodes = Int(offsets[unsafe_offset=t1]) - Int(offsets[unsafe_offset=t0])
+    var tasks = host_predict_task_count_work(n, 16 * n * nt * _walk_steps(nodes // nt))
+    var chunk = host_predict_chunk(n, tasks)
+    var refused = List[Int](length=tasks, fill=Int.MAX)
+    var said = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(refused.unsafe_ptr()))
+
+    def _rows(task: Int) {imm offsets, imm colid, imm quesval, imm left, imm x, imm n, imm d, imm t0, imm t1, imm nt,
+                          imm res, imm chunk, imm said}:
+        for t in range(t0, t1):
+            var lo = Int(offsets[unsafe_offset=t])
+            var count = Int(offsets[unsafe_offset=t + 1]) - lo
+            for i in range(task * chunk, min((task + 1) * chunk, n)):  # native data loop (this task's rows)
+                var node = 0
+                var steps = 0
+                var wrong = 0
+                while left[unsafe_offset=lo + node] != -1:
+                    var c = Int(colid[unsafe_offset=lo + node])
+                    if c < 0 or c >= d:
+                        wrong = 1
+                        break
+                    var l = Int(left[unsafe_offset=lo + node])
+                    if l < 1 or l + 1 >= count:
+                        wrong = 2
+                        break
+                    if x[unsafe_offset=i * d + c] <= quesval[unsafe_offset=lo + node]:
+                        node = l
+                    else:
+                        node = l + 1
+                    steps += 1
+                    if steps > count:
+                        wrong = 3
+                        break
+                if wrong != 0:
+                    said[unsafe_offset=task] = 4 * ((t - t0) * n + i) + wrong
+                    return
+                res[unsafe_offset=i * nt + (t - t0)] = Int32(node)
+
+    host_parallelize(_rows, tasks)
+    var first = Int.MAX
+    for task in range(tasks):  # small-loop(the host tasks)
+        first = min(first, refused[task])
+    if first == Int.MAX:
+        return
+    if first % 4 == 1:
+        raise Error("x_trees apply: split column out of range")
+    if first % 4 == 2:
+        raise Error("x_trees apply: child out of range")
+    raise Error("x_trees apply: cycle in tree")
+
+
+def _walk_steps(nodes: Int) -> Int:
+    """About the levels a row walks in a tree of so many nodes (a balanced tree's, at least one)."""
+    var levels = 1
+    while (1 << levels) < nodes:
+        levels += 1
+    return levels
 
 
 def tree_shape(left: MutPointer[Int32, MutUntrackedOrigin], cnt: Int, res: MutPointer[Int32, MutUntrackedOrigin]) raises:
@@ -936,36 +978,56 @@ struct PlattHost[WEIGHTED: Bool](PlattSums):
         self.lo = lo
 
     def value(mut self, a: Float64, b: Float64) raises -> Float64:
+        from xtrees.host_tasks import tasks_over
         var m = fold_chunks(self.n)
         var p = List[Float64](length=m, fill=0.0)
-        for c in range(m):
+        var parts = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(p.unsafe_ptr()))
+        var f = self.f
+        var y = self.y
+        var w = self.w
+        var n = self.n
+        var hi = self.hi
+        var lo = self.lo
+
+        def _chunk(c: Int) {imm f, imm y, imm w, imm n, imm hi, imm lo, imm a, imm b, imm parts}:
             var run: Float64 = 0.0
-            for i in range(c * FOLD_CHUNK, min((c + 1) * FOLD_CHUNK, self.n)):
-                var t = platt_target(self.y[unsafe_offset=i], self.hi, self.lo)
-                var z = identical_mul64(self.f[unsafe_offset=i], a) + b
+            for i in range(c * FOLD_CHUNK, min((c + 1) * FOLD_CHUNK, n)):
+                var t = platt_target(y[unsafe_offset=i], hi, lo)
+                var z = identical_mul64(f[unsafe_offset=i], a) + b
                 # -T log p - (1 - T) log(1 - p), p = 1 / (1 + exp(z))
                 var yes = identical_mul64(t, softplus64(z))
                 var no = identical_mul64(1.0 - t, softplus64(-z))
                 comptime if Self.WEIGHTED:
-                    var own = self.w[unsafe_offset=i]
+                    var own = w[unsafe_offset=i]
                     yes = identical_mul64(own, yes)
                     no = identical_mul64(own, no)
                 run = run + yes + no
-            p[c] = run
+            parts[unsafe_offset=c] = run
+
+        tasks_over(_chunk, m, 128 * FOLD_CHUNK)  # (two softplus of a double a row)
         fold_tree_host(p, m, 1)
         return p[0]
 
     def grad(mut self, a: Float64, b: Float64, mut output: List[Float64]) raises:
+        from xtrees.host_tasks import tasks_over
         var m = fold_chunks(self.n)
         var p = List[Float64](length=5 * m, fill=0.0)
-        for c in range(m):
+        var parts = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(p.unsafe_ptr()))
+        var f = self.f
+        var y = self.y
+        var w = self.w
+        var n = self.n
+        var hi = self.hi
+        var lo = self.lo
+
+        def _chunk(c: Int) {imm f, imm y, imm w, imm n, imm hi, imm lo, imm a, imm b, imm parts}:
             var s0: Float64 = 0.0
             var s1: Float64 = 0.0
             var s2: Float64 = 0.0
             var s3: Float64 = 0.0
             var s4: Float64 = 0.0
-            for i in range(c * FOLD_CHUNK, min((c + 1) * FOLD_CHUNK, self.n)):
-                var fi = self.f[unsafe_offset=i]
+            for i in range(c * FOLD_CHUNK, min((c + 1) * FOLD_CHUNK, n)):
+                var fi = f[unsafe_offset=i]
                 var z = identical_mul64(fi, a) + b
                 var pp: Float64
                 var q: Float64
@@ -978,9 +1040,9 @@ struct PlattHost[WEIGHTED: Bool](PlattSums):
                     pp = 1.0 / (1.0 + e)
                     q = e / (1.0 + e)
                 var d2 = identical_mul64(pp, q)
-                var d1 = platt_target(self.y[unsafe_offset=i], self.hi, self.lo) - pp
+                var d1 = platt_target(y[unsafe_offset=i], hi, lo) - pp
                 comptime if Self.WEIGHTED:
-                    var own = self.w[unsafe_offset=i]
+                    var own = w[unsafe_offset=i]
                     d2 = identical_mul64(own, d2)
                     d1 = identical_mul64(own, d1)
                 s0 = s0 + identical_mul64(identical_mul64(fi, fi), d2)
@@ -988,11 +1050,13 @@ struct PlattHost[WEIGHTED: Bool](PlattSums):
                 s2 = s2 + identical_mul64(fi, d2)
                 s3 = s3 + identical_mul64(fi, d1)
                 s4 = s4 + d1
-            p[5 * c] = s0
-            p[5 * c + 1] = s1
-            p[5 * c + 2] = s2
-            p[5 * c + 3] = s3
-            p[5 * c + 4] = s4
+            parts[unsafe_offset=5 * c] = s0
+            parts[unsafe_offset=5 * c + 1] = s1
+            parts[unsafe_offset=5 * c + 2] = s2
+            parts[unsafe_offset=5 * c + 3] = s3
+            parts[unsafe_offset=5 * c + 4] = s4
+
+        tasks_over(_chunk, m, 48 * FOLD_CHUNK)  # (an exponential of a double and three divisions a row)
         fold_tree_host(p, m, 5)
         for q in range(5):
             output[q] = p[q]
@@ -1115,10 +1179,15 @@ def platt_apply_strided(
 ):
     """`platt_apply` reading f[i * fs] and writing res[i * rs] (lane
     py-misc-prep: a column of a row-major score block straight into a
-    column of the probability block; the same operations per element)."""
-    for i in range(n):
+    column of the probability block; the same operations per element). The
+    rows run across the host's cores."""
+    from xtrees.host_tasks import tasks_over
+
+    def _row(i: Int) {imm f, imm fs, imm a, imm b, imm res, imm rs}:
         var z = identical_mul64(f[unsafe_offset=i * fs], a) + b
         res[unsafe_offset=i * rs] = dv(sd_expit_core(dw(-z)))
+
+    tasks_over(_row, n, 64)  # (a logistic of a double)
 
 
 #: scikit-learn's words for weights that hold no row (utils/validation.py `_check_sample_weight`), said by both columns.
