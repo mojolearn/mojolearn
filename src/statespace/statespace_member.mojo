@@ -87,6 +87,11 @@ from core.member_abi import (
 from core.member_abi import MEMBER_OP_IMPORT, MEMBER_CAN_IMPORT, MEMBER_IMPORT_DONE, MEMBER_BLOCK_BY_INDEX
 from core.member_abi import MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_X_QUERY
 from core.member_device_io import MemberHanded, member_handoff_infinite, member_handoff_route, member_word_view
+# lane w1180: a filter's answers left in slots (`_leave_there`)
+from core.member_device_io import MemberHandoff, member_handoff_new, member_handoff_read, member_x_word
+from core.member_abi import MEMBER_HOME_HANDOFF
+from core.member_predict_dst import MemberLeft
+from std.memory import ArcPointer
 from core.member_predict_dst import member_call_at
 from core.member_walk import walk_name, walk_take_f32, walk_take_f64, walk_take_scalars
 from core.entry_table import entry_ref_call
@@ -163,6 +168,13 @@ comptime SS_XB_PMEAN = 3   # predicted_state
 comptime SS_XB_PCOV = 4    # predicted_state_cov
 comptime SS_XB_LLT = 5     # llf_obs
 comptime SS_XB_SDIST = 6   # smoothed_state_disturbance (UnobservedComponents only)
+# the places of a filter's answers in `StatespaceMemberSlot.left` (SS_BLOCK_MEAN, _COV, _LL less the first, then the
+# intermediate results in their order)
+comptime SS_LEFT_MEAN = 0
+comptime SS_LEFT_COV = 1
+comptime SS_LEFT_LL = 2
+comptime SS_LEFT_X = 3
+comptime SS_LEFT_COUNT = SS_LEFT_X + SS_XB_LLT + 1
 #: the FIRST block of each kind's asked results (a range base, not one block: a filter has no UC blocks, but one
 #: member holds both kinds, so the two ranges do not overlap: tools/ops/check_hand_numbers.py)
 comptime SS_XFIRST_FILTER = MEMBER_BLOCK_FAMILY + 14  # (its own range, FAMILY+14 .. +19: no code of UnobservedComponents)
@@ -271,8 +283,13 @@ struct StatespaceMemberSlot(Copyable, Movable, Defaultable):
     var spec: List[Float32]           # SS_BLOCK_SPEC (UC): the fitted model's words (statespace/uc_spec.mojo)
     var regressors: List[Float32]     # SS_BLOCK_EXOG (UC): its regressors as given, n_series x nobs x columns
     var labels: List[UInt8]           # SS_BLOCK_NAMES (UC): param_names, made at its first read
+    # a filter's last answers where its observations lay in a hand-off slot (lane w1180; `_leave_there`): one slot an
+    # answer (SS_LEFT_*; none for one not asked), whose list above is then one word until a host reader asks (`_left_home`).
+    # Empty for a call on host words
+    var left: List[ArcPointer[MemberLeft]]
 
     def __init__(out self):
+        self.left = List[ArcPointer[MemberLeft]]()
         self.spec = List[Float32]()
         self.regressors = List[Float32]()
         self.labels = List[UInt8]()
@@ -324,7 +341,8 @@ struct StatespaceMemberSlot(Copyable, Movable, Defaultable):
 # V6 (task T10, 2026-12-22): StatespaceMemberSlot gained the intermediate results (x_*) and b_m
 # V7: StatespaceMemberSlot gained endog
 # V8: StatespaceMemberSlot gained spec, regressors and labels
-comptime _STORE = MemberStore[StatespaceMemberSlot, "MojolearnStatespaceMemberStoreV8", 8, "state-space", _CHUNK, _INDEX_SPAN]
+# V9 (lane w1180): StatespaceMemberSlot gained left
+comptime _STORE = MemberStore[StatespaceMemberSlot, "MojolearnStatespaceMemberStoreV9", 9, "state-space", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[StatespaceMemberSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -430,8 +448,10 @@ struct SsMemberJob(Movable):
     var nf: Int
     var nt: Int
     var n: Int
+    var left: List[ArcPointer[MemberLeft]]  # the answers' slots, for observations in one (`_leave_there`)
 
     def __init__(out self):
+        self.left = List[ArcPointer[MemberLeft]]()
         self.req = KalmanRequest()
         self.defaults = List[List[Float32]]()
         self.status = List[Int32]()
@@ -473,6 +493,8 @@ struct SsMemberJob(Movable):
         var n = self.n
         var m = self.m
         var q = nan[DType.float32]()
+        if self.req.x < 0:  # (lane w1180: the answers' slots are made by `_leave_there`: one word a list here)
+            nf = 0
         self.x_asked = ((SS_ASK_INNOV if innov else 0) | (SS_ASK_GAIN if gain else 0) | (SS_ASK_LLT if llt else 0)
                         | (SS_ASK_PRED if pred else 0) | (SS_ASK_SDIST if sdist else 0))
         if innov:
@@ -701,8 +723,9 @@ def _outputs(mut job: SsMemberJob, d: _Dims, n: Int):
         job.ll = List[Float32](length=d.nf, fill=Float32(0.0))
         job.req.out_ll = Int(job.ll.unsafe_ptr())
         return
-    job.mean = List[Float32](length=max(d.nf * d.nt * n, 1), fill=Float32(0.0))
-    job.cov = List[Float32](length=max(d.nf * d.nt * n * n, 1), fill=Float32(0.0))
+    var rows = 0 if job.req.x < 0 else d.nf * d.nt  # (lane w1180: `_leave_there` makes the slots of the other)
+    job.mean = List[Float32](length=max(rows * n, 1), fill=Float32(0.0))
+    job.cov = List[Float32](length=max(rows * n * n, 1), fill=Float32(0.0))
     job.req.out_mean = Int(job.mean.unsafe_ptr())
     job.req.out_cov = Int(job.cov.unsafe_ptr())
 
@@ -1299,6 +1322,80 @@ def _run(call: _CallPtr, job: SsMemberJob) raises:
     _ = len(words)  # read in place by the entry above
 
 
+def _leave_there(call: _CallPtr, mut job: SsMemberJob) raises:
+    """THE ANSWERS OF A FILTER WHOSE OBSERVATIONS LIE IN A HAND-OFF SLOT (`job.req.x` its word; lane w1180): a slot of the
+    call's own for each answer the request asks, whose word stands where the answer's host address stood; RUN leaves the
+    answers there (statespace/device.mojo `_answer`). One filter's log-likelihood is a number, which the caller reads on the
+    host. One compare for observations in host words."""
+    if job.req.x >= 0:
+        return
+    if job.req.op == SS_OP_LOGLIK and call[].x.steps <= 0:
+        return
+    for _ in range(SS_LEFT_COUNT):  # small-loop(a filter's answers)
+        job.left.append(ArcPointer(MemberLeft(MemberHandoff())))
+    var rows = job.nf * job.nt
+    var n = job.n
+    var m = job.m
+    if job.req.op == SS_OP_LOGLIK:
+        job.req.out_ll = _left_new(call, job, SS_LEFT_LL, job.nf, 1)
+        return
+    job.req.out_mean = _left_new(call, job, SS_LEFT_MEAN, rows, n)
+    job.req.out_cov = _left_new(call, job, SS_LEFT_COV, rows, n * n)
+    if job.req.out_innov != 0:
+        job.req.out_innov = _left_new(call, job, SS_LEFT_X + SS_XB_INNOV, rows, m)
+        job.req.out_scov = _left_new(call, job, SS_LEFT_X + SS_XB_SCOV, rows, m * m)
+    if job.req.out_gain != 0:
+        job.req.out_gain = _left_new(call, job, SS_LEFT_X + SS_XB_GAIN, rows, n * m)
+    if job.req.out_pmean != 0:
+        job.req.out_pmean = _left_new(call, job, SS_LEFT_X + SS_XB_PMEAN, rows + job.nf, n)
+        job.req.out_pcov = _left_new(call, job, SS_LEFT_X + SS_XB_PCOV, rows + job.nf, n * n)
+    if job.req.out_llt != 0:
+        job.req.out_llt = _left_new(call, job, SS_LEFT_X + SS_XB_LLT, rows, 1)
+
+
+def _left_new(call: _CallPtr, mut job: SsMemberJob, which: Int, rows: Int, cols: Int) raises -> Int:
+    """The slot of answer `which`, rows x cols float32; its address word."""
+    var made = member_handoff_new(call[].route, rows, cols)
+    var word = member_x_word(made.view())
+    job.left[which] = ArcPointer(MemberLeft(made^))
+    return word
+
+
+def _left_view(slot: _SlotPtr, which: Int, stays: Bool, mut view: MemberMatrix) raises:
+    """The kept answer `which`'s view `view`, whose rows, columns and `steps` say its shape, over the words where they lie:
+    of a slot, itself for a caller that keeps answers on the device (`stays`), else host words, brought home at the first
+    such read. One length test for an answer in host words."""
+    if len(slot[].left) == 0 or not slot[].left[which][].slot.given():
+        return
+    if stays:
+        view.data = slot[].left[which][].slot.slot
+        view.home = MEMBER_HOME_HANDOFF
+        return
+    ref h = slot[].left[which][].slot
+    var home = List[Float32](length=h.rows * h.cols, fill=Float32(0.0))
+    member_handoff_read(h, Int(home.unsafe_ptr()))
+    view.data = Int(home.unsafe_ptr())  # (the heap words do not move with the list)
+    if which == SS_LEFT_MEAN:
+        slot[].b0 = home^
+    elif which == SS_LEFT_COV:
+        slot[].b1 = home^
+    elif which == SS_LEFT_LL:
+        slot[].b2 = home^
+    elif which == SS_LEFT_X + SS_XB_INNOV:
+        slot[].x_innov = home^
+    elif which == SS_LEFT_X + SS_XB_SCOV:
+        slot[].x_scov = home^
+    elif which == SS_LEFT_X + SS_XB_GAIN:
+        slot[].x_gain = home^
+    elif which == SS_LEFT_X + SS_XB_PMEAN:
+        slot[].x_pmean = home^
+    elif which == SS_LEFT_X + SS_XB_PCOV:
+        slot[].x_pcov = home^
+    else:
+        slot[].x_llt = home^
+    slot[].left[which] = ArcPointer(MemberLeft(MemberHandoff()))
+
+
 def _keep_extras(slot: _SlotPtr, mut job: SsMemberJob):
     """The call's intermediate results into the state (moved, not copied; task T10): an output not asked is an empty
     list, so a call that asks nothing leaves none of an earlier call's behind."""
@@ -1309,6 +1406,7 @@ def _keep_extras(slot: _SlotPtr, mut job: SsMemberJob):
     swap(slot[].x_pcov, job.x_pcov)
     swap(slot[].x_llt, job.x_llt)
     swap(slot[].x_sdist, job.x_sdist)
+    swap(slot[].left, job.left)
     slot[].x_asked = job.x_asked
 
 
@@ -1697,12 +1795,14 @@ def _predict(slot: _SlotPtr, call: _CallPtr) raises:
         var opts = _options(call)
         var job = ss_kalman_job(slot, call[].x, query, _F64P(unsafe_from_address=opts[0]), opts[1])
         _there_tested(call, "KalmanFilter." + _method_name(query))
+        _leave_there(call, job)
         _run(call, job)
         _filter_keep(slot, job^)
     else:
         var opts = _options(call)
         var job = ss_nonlinear_job(slot, call[].x, query, _F64P(unsafe_from_address=opts[0]), opts[1])
         _there_tested(call, _class_name(kind) + "." + _method_name(query))
+        _leave_there(call, job)
         _run(call, job)
         _filter_keep(slot, job^)
     slot[].b_single = call[].x.steps <= 0  # lane doors-data D2: one filter unless X came with its steps (rank 3)
@@ -1911,6 +2011,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         raise Error("ValueError: mojolearn core: " + _class_name(slot[].kind) + " has no results yet: call a method")
     var block = call[].block
     var uc = slot[].kind == SS_MEMBER_UC
+    var stays = call[].dst.home == MEMBER_HOME_HANDOFF  # (lane w1180: the core's mark, read before `dst` is the answer)
     var walking = (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0 and uc
     if walking:
         # lane w19-core: THE STATE WALK of a fitted UnobservedComponents (core/member_walk.mojo; was refused "has no
@@ -1980,6 +2081,10 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, SS_SCALAR_COUNT, MEMBER_F64)
     else:
         raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _class_name(slot[].kind) + " member has no block " + String(block))
+    if len(slot[].left) > 0:
+        # a filter's answer in a slot (`_leave_there`): the view above over its words, wherever they lie
+        var which = SS_LEFT_X + block - SS_XFIRST_FILTER if block >= SS_XFIRST_FILTER else block - SS_BLOCK_MEAN
+        _left_view(slot, which, stays, call[].dst)
     call[].out_cols = _uc_walk_count(slot) if uc else 3
 
 
@@ -2103,8 +2208,8 @@ def _statespace_member(operation: Int, address: Int) raises -> Int:
             return _CAPABILITIES
         var probe = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
         if probe[].kind != SS_MEMBER_UC and member_handoff_route(call[].route):
-            # a filter's queries read their observations in a slot (statespace/device.mojo `_up`); its results are arrays
-            # of the state
+            # a filter's queries read their observations in a slot (statespace/device.mojo `_up`) and leave their results in
+            # slots of the state (`_leave_there`)
             return _capabilities(probe[].kind) | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_X_QUERY
         return _capabilities(probe[].kind)
     if operation == MEMBER_OP_NEW:
