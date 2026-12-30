@@ -1081,7 +1081,7 @@ AutoARIMA search; the graph and spectral entries' inner k-means and neighbours; 
   estimator's score: autograd/member_rules_score.mojo. An estimator over others is run as its members' nodes when its rows
   require a gradient: autograd/member_compose.mojo. Survival models, spatial filters, inverse maps, predictive deviations and
   treatment effects in X, from the answer and the fitted numbers: autograd/member_rules_answers.mojo. Answers made after a
-  discrete choice that is held : sparse codes (decomposition/rules_codes.mojo), tails (mcrisk/rules_tails.mojo), rankings
+  discrete choice that is held: sparse codes (decomposition/rules_codes.mojo), tails (mcrisk/rules_tails.mojo), rankings
   (metricsfn/rules_scores.mojo), patches (image/rules_patches.mojo), conformal intervals (conformal/rules_intervals.mojo);
   a hierarchy's heights: hierarchy/rules_heights.mojo; hyperrectangles: spatial/rules_points.mojo. Tests:
   `verify_lanes.d/composition_w1106*.json`. Open: forecasts, the other `fit_transform`, and names left in most of the groups
