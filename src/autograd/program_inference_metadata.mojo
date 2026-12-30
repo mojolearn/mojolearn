@@ -11,11 +11,13 @@
 # description alone; no statement writes an entry of `OpsSession.programs` after `add_program` but `program_free`; the
 # passes prove a shape from a parameter's shape or from a node's own words, never from an input's captured shape, so a
 # run of other input shapes takes the same plan; and a parameter that was freed or changed shape is refused by each run's
-# own test (`parameter_buffers`), which reads the live session.
+# own test (`parameter_buffers`), which reads the live session. What else a caller can change makes another plan or none:
+# the outputs asked for are the program's own (another capture is another program); `optimize` picks one of the two plans;
+# a session has one executor and one numeric mode for its life; a parameter's VALUES (load_weights, an optimizer's step)
+# are in no plan; and whether its words are integers is read from the live session at each run.
 #
-# This file holds the DATA only: the passes are autograd/program_optimize.mojo's and the operations' declarations
-# autograd/op_declared.mojo's, which no unit reaches through a Session (autograd/ops_api.mojo imports this file), so an
-# edit of a pass rebuilds the program units and no other.
+# This file holds the DATA only: the passes are autograd/program_optimize.mojo's, which no unit reaches through a Session
+# (autograd/ops_api.mojo imports this file), so an edit of a pass rebuilds the program units and no other.
 from sequence.ops import FP
 from autograd.program import OpsProgram
 from autograd.program_replay_metadata import PreparedProgramReplay
@@ -72,11 +74,16 @@ struct SlotPlacement(Movable):
     reserves more than it did unplaced.
 
     THE WORDS. Where a value lies changes no word. A slot is handed back only after the launches that read it were
-    queued, on the one queue that runs them in order, as a tape's reset hands every slot to the next graph.
+    queued, on the one queue that runs them in order, as a tape's reset hands every slot to the next graph: on NVIDIA,
+    AMD and Apple alike, a launch, an upload (from a stage of its own) and a fill of the next value are queued behind
+    them on that queue (sequence/exec_device.mojo), and the CPU library runs each before it returns. A slot that grows
+    gives its old buffer to `Exec.free`, which keeps it until the queue has drained.
 
-    One owner a plan; `begin`, `ran` a node, `finish` on every way out of the run, before another graph resets the tape."""
+    One owner a plan. A run asks `places` once: where it answers False it calls nothing else of this struct but `finish`
+    (one test). Else `begin`, `ran` a node, and `finish` on every way out of the run, before another graph resets the
+    tape."""
     #: node k's values: dies[dies_at[k] : dies_at[k + 1]] (value references: an input's, or n_in + a node's); empty: a
-    #: placement of nothing, whose calls return at their first test
+    #: placement of nothing
     var dies_at: List[Int]
     var dies: List[Int]
     #: per slot in use: the value it belongs to (-1: the caller's, kept to the run's end)
@@ -99,14 +106,17 @@ struct SlotPlacement(Movable):
         self.slot = List[Int]()
         self.moved = False
 
+    @always_inline
+    def places(self) -> Bool:
+        """Whether any value's storage is handed back before the run's end (none in a program whose last operation may
+        write in place, or whose values are all outputs)."""
+        return len(self.dies) > 0
+
     def begin(mut self, tape: Tape, inputs: List[FP]):
         """The run's inputs are in the tape's first slots (`Tape.reserve`): the ones that hold input k belong to value k,
         any other slot in use so far to the caller. Once a run."""
         self.owner.clear()
         self.slot.clear()
-        self.moved = False
-        if len(self.dies) == 0:
-            return
         for at in range(tape._cursor):  # driver-loop: over the slots of the run's inputs
             var value = -1
             for k in range(len(inputs)):  # small-loop(a program's inputs: a handful)
@@ -121,9 +131,6 @@ struct SlotPlacement(Movable):
         use (`OpsSession._replay`): no list of their addresses is made."""
         self.owner.clear()
         self.slot.clear()
-        self.moved = False
-        if len(self.dies) == 0:
-            return
         for k in range(inputs):  # driver-loop: over the run's inputs
             self.owner.append(k)
         for at in range(len(tape._buffers)):  # driver-loop: over the scratch tape's slots
@@ -137,9 +144,8 @@ struct SlotPlacement(Movable):
 
     def ran(mut self, mut tape: Tape, node: Int, value: Int):
         """Node `node` ran and made value `value`: its slots are that value's, and the values that die here give theirs
-        back. Once a node: two tests where nothing dies, then one pass over the slots in use a dying value."""
-        if len(self.dies) == 0:
-            return
+        back. Once a node of a run that places: two tests where nothing dies, then one pass over the slots in use a dying
+        value."""
         while len(self.owner) < tape._cursor:  # driver-loop: over the slots this node took
             self.owner.append(value)
         while len(self.slot) < len(tape._buffers):  # driver-loop: over the slots the tape made for this node

@@ -50,17 +50,33 @@ def program_optimized[E: Exec & Movable & Deinitable](mut s: OpsSession[E], pid:
     return s.program_replays[pi][0].optimized[0].optimization.program.copy()
 
 
+def _replay_nodes[E: Exec & Movable & Deinitable, placed: Bool](
+    mut s: OpsSession[E], mut kept: ProgramPlan, mut temps: List[Int], phs: List[Int],
+) raises:
+    """The program's nodes, in their order; with `placed`, each hands back the storage of the values that die at it."""
+    ref p = kept.optimization.program
+    for k in range(p.n_nodes()):  # driver-loop: over captured operations
+        kept.replay.handles.clear()
+        for j in range(p.a_at[k], p.a_at[k + 1]):  # driver-loop: over node arguments
+            var rf = p.args[j]
+            kept.replay.handles.append(phs[-rf - 1] if rf < 0 else kept.replay.values[rf])
+        var h = s._program_op(k, p.code[k], kept.replay.handles, kept.replay.nodes[k].ints, kept.replay.nodes[k].fs)
+        temps.append(h)
+        kept.replay.values.append(h)
+        comptime if placed:
+            kept.placement.ran(s.tape, k, p.n_in + k)
+
+
 def replay_kept[E: Exec & Movable & Deinitable](
     mut s: OpsSession[E], mut kept: ProgramPlan, inputs: List[FP], shapes: List[ShapeN], params: List[FP],
     mut temps: List[Int], mut phs: List[Int],
 ) raises -> List[Int]:
     """The program's outputs (handles on the session's tape in use) from `inputs`, buffers in the tape's first slots:
-    autograd/program_runtime.mojo `replay_values_prepared` for inference, with the plan's placement. A loop of its own
+    autograd/program_runtime.mojo `replay_values_prepared` for inference, with the plan's placement. Loops of their own
     because the training replay runs once a minibatch and pays for no placement (a recorded value lives to the backward);
     here no parameter is trained and no random key moves, so neither is asked a node. The caller finishes the placement
     (`SlotPlacement.finish`) once it has read the outputs, on every way out."""
     kept.replay.values.clear()
-    kept.placement.begin(s.tape, inputs)
     ref p = kept.optimization.program
     for j in range(len(inputs)):  # driver-loop: over program inputs
         var h = s._leaf(inputs[j], shapes[j], p.in_kinds[j] == PROGRAM_IN_IDS)
@@ -72,15 +88,11 @@ def replay_kept[E: Exec & Movable & Deinitable](
         s.int_words[s._slot(h)] = s.int_words[s._slot(p.params[j])]
         temps.append(h)
         phs.append(h)
-    for k in range(p.n_nodes()):  # driver-loop: over captured operations
-        kept.replay.handles.clear()
-        for j in range(p.a_at[k], p.a_at[k + 1]):  # driver-loop: over node arguments
-            var rf = p.args[j]
-            kept.replay.handles.append(phs[-rf - 1] if rf < 0 else kept.replay.values[rf])
-        var h = s._program_op(k, p.code[k], kept.replay.handles, kept.replay.nodes[k].ints, kept.replay.nodes[k].fs)
-        temps.append(h)
-        kept.replay.values.append(h)
-        kept.placement.ran(s.tape, k, p.n_in + k)
+    if kept.placement.places():  # (once a run: a program that hands nothing back asks nothing a node)
+        kept.placement.begin(s.tape, inputs)
+        _replay_nodes[E, True](s, kept, temps, phs)
+    else:
+        _replay_nodes[E, False](s, kept, temps, phs)
     var outputs = List[Int](capacity=len(p.outs))
     for j in range(len(p.outs)):  # driver-loop: over program outputs
         var rf = p.outs[j]
