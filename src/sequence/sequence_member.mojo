@@ -179,7 +179,7 @@ from core.transport_abi import XP_DEV_CLASS_COUNTS  # `_valid_steps_counted`
 # lane w1152: a prediction's sequences read in their slot, its answer left in the caller's (`_forward_options`, `_codes_there`)
 from core.transport_abi import XP_DEV_LABELS
 from core.member_abi import MEMBER_CODES_OF_PROBA, MEMBER_DEVICE_DST_CODES, MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_PREDICT
-from core.member_device_io import member_handoff_new, member_identity_columns
+from core.member_device_io import member_handoff_new, member_handoff_read, member_identity_columns
 from core.member_handed_dst import MemberHandedDst
 from core.member_predict_dst import MemberLeft, member_call_at
 from core.fold_x_word import fold_x_slot, fold_x_word
@@ -505,9 +505,33 @@ def _scores_there(call: _CallP, rows: Int, classes: Int) raises -> MemberLeft:
     return MemberLeft(member_handoff_new(call[].route, rows, max(classes, 1)))
 
 
-def _codes_there(slot: _SlotP, call: _CallP, scores: MemberHandoff, rows: Int, classes: Int) raises:
-    """`_codes_of` where the scores lie (lane w1152): the codes left in the caller's int32 slot (`call.dst`, opened as its
-    word), made on the device by the library's one reader of scores (XP_DEV_LABELS over the code numbers;
+def _codes_answered(slot: _SlotP, call: _CallP, rows: Int, classes: Int, options: Bool) raises -> Bool:
+    """A classifier's `rows` codes, or a word a label, made where its scores lie (lane w1152), by the forward of the option
+    words or the plain one, and left in the caller's int32 slot; or, for an X in a slot and host words asked (a fit on
+    texts, whose labels are host values; audit w1152a), read home as codes, where every class's score came. False: neither
+    lies there, and the host's body answers. Two compares for host rows."""
+    if call[].dst.data >= 0 and call[].x.data >= 0:
+        return False
+    var there = _scores_there(call, rows, classes)
+    var word = fold_x_word(there.slot.slot)
+    if options:
+        _forward_options(slot, call, word, slot[].multilabel)
+    else:
+        _forward(slot, call, word, slot[].multilabel)
+    if call[].dst.data < 0:
+        _codes_there(slot, there.slot, rows, classes, call[].dst.data)
+    else:
+        var codes = MemberLeft(member_handoff_new(call[].route, call[].dst.rows, call[].dst.cols, MEMBER_I32))
+        _codes_there(slot, there.slot, rows, classes, fold_x_word(codes.slot.slot))
+        member_handoff_read(codes.slot, call[].dst.data)
+        _ = codes.slot.given()  # (freed here, after the read)
+    _ = there.slot.given()  # (freed here, after the launch that read it)
+    return True
+
+
+def _codes_there(slot: _SlotP, scores: MemberHandoff, rows: Int, classes: Int, into: Int) raises:
+    """`_codes_of` where the scores lie (lane w1152): the codes left in the int32 slot of the address word `into`, made on
+    the device by the library's one reader of scores (XP_DEV_LABELS over the code numbers;
     core/largest_code.mojo): the first largest probability of a row, or, for a multilabel model, whose `scores` are each
     label's probability less 1/2 (sequence/recurrent.mojo TASK_LABELS_LESS_HALF), 1 where it is above 0. The rules of
     `xseq_run_argmax` and `xseq_run_threshold`, a NaN as there. One launch, one wait; the numbers 0 .. classes - 1 go up."""
@@ -515,7 +539,7 @@ def _codes_there(slot: _SlotP, call: _CallP, scores: MemberHandoff, rows: Int, c
     var at: List[Int] = [Int(numbers.unsafe_ptr())]
     var said = xp_transport_call(scores.store, XP_DEV_LABELS, at,
                                  [scores.slot, rows * classes if slot[].multilabel else rows, 1,
-                                  1 if slot[].multilabel else classes, len(numbers), 1, fold_x_slot(call[].dst.data)])
+                                  1 if slot[].multilabel else classes, len(numbers), 1, fold_x_slot(into)])
     _ = len(numbers)  # read through its address above
     if said != 0:
         raise Error("mojolearn: internal error (please report it): a recurrent classifier named a class its fit did not see")
@@ -1889,12 +1913,7 @@ def _predict_options_body(slot: _SlotP, call: _CallP, scores: Bool) raises:
         if call[].dst.rows * call[].dst.cols != rows * wide or (call[].dst.cols != wide and call[].dst.cols != per):
             raise Error("ValueError: the class-code buffer holds one code per row of X (per step with "
                 + "output='sequence'; per label of a multilabel model)")
-        if call[].dst.data < 0:
-            # (lane w1152) the codes asked into an int32 slot: the scores in a slot of this call's own, read there
-            var there = _scores_there(call, rows, classes)
-            _forward_options(slot, call, fold_x_word(there.slot.slot), slot[].multilabel)
-            _codes_there(slot, call, there.slot, rows, classes)
-            _ = there.slot.given()  # (freed here, after the launch that read it)
+        if _codes_answered(slot, call, rows, classes, True):
             return
         var buffer = List[Float32](length=rows * max(classes, 1), fill=0.0)
         _forward_options(slot, call, Int(buffer.unsafe_ptr()))
@@ -2222,12 +2241,7 @@ def _predict(slot: _SlotP, call: _CallP) raises:
     if call[].dst.rows != rows or call[].dst.cols != (outputs if slot[].multilabel else 1):
         raise Error("ValueError: the class-code buffer holds one code per row of X, or one word per label of a "
             + "multilabel model")
-    if call[].dst.data < 0:
-        # (lane w1152) as `_predict_options_body`
-        var there = _scores_there(call, rows, outputs)
-        _forward(slot, call, fold_x_word(there.slot.slot), slot[].multilabel)
-        _codes_there(slot, call, there.slot, rows, outputs)
-        _ = there.slot.given()  # (freed here, after the launch that read it)
+    if _codes_answered(slot, call, rows, outputs, False):
         return
     var scores = List[Float32](length=rows * max(outputs, 1), fill=0.0)
     _forward(slot, call, Int(scores.unsafe_ptr()))

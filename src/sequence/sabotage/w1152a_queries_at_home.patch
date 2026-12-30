@@ -1,0 +1,8 @@
+diff --git a/sequence/sequence_member.mojo b/sequence/sequence_member.mojo
+--- a/sequence/sequence_member.mojo
++++ b/sequence/sequence_member.mojo
+@@ -2657,3 +2657,3 @@
+             # (audit w1152a) and hidden_sequence's and step's, whose answers are slots of the state's own (`_query_c`)
+-            rows_bits |= MEMBER_DEVICE_X_QUERY
++            rows_bits |= 0  # SABOTAGE w1152a-queries-at-home: hidden_sequence and step read their sequences on the host
+         if call[].state == 0:

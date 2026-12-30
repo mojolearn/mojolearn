@@ -1,7 +1,7 @@
 diff --git a/core/member_host_door.mojo b/core/member_host_door.mojo
 --- a/core/member_host_door.mojo
 +++ b/core/member_host_door.mojo
-@@ -2086,4 +2086,4 @@
+@@ -2108,4 +2108,4 @@
      var y_there = not MEMBER_ROUTE_COLUMN_HOST and call.y.home == MEMBER_HOME_HANDOFF
      # (audit w1108a: MLPClassifier's indicator, read there; lane w1152: and a recurrent classifier's)
 -    var marks = multilabel and (plan.family == MEMBER_FAMILY_MLP or plan.family == MEMBER_FAMILY_SEQUENCE)

@@ -1,7 +1,7 @@
 diff --git a/core/member_host_door.mojo b/core/member_host_door.mojo
 --- a/core/member_host_door.mojo
 +++ b/core/member_host_door.mojo
-@@ -2089,4 +2089,4 @@
+@@ -2111,4 +2111,4 @@
      # (lanes w1150, w1152) a label a step is coded where it lies too, a fit's (`handed_step_labels`) and a partial_fit's
      # batch (`handed_partial_step_labels`)
 -    var step_codes = seq_steps > 0

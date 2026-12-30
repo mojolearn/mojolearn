@@ -1,0 +1,8 @@
+diff --git a/core/member_host_door.mojo b/core/member_host_door.mojo
+--- a/core/member_host_door.mojo
++++ b/core/member_host_door.mojo
+@@ -5094,3 +5094,3 @@
+     """The rows a sequence's prediction is scored as: X's steps for a recurrent network of output='sequence', else 1."""
+-    return x.steps if (plan.family == MEMBER_FAMILY_SEQUENCE and x.steps > 1 and len(record.fit_words) > 1
++    return x.steps if (plan.family == MEMBER_FAMILY_SEQUENCE and x.steps < 1 and len(record.fit_words) > 1  # SABOTAGE w1152a-steps-as-targets: each step is a target of its own
+                        and record.fit_words[1] != 0.0) else 1

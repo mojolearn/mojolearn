@@ -1,10 +1,10 @@
 diff --git a/autograd/rules_recurrent.mojo b/autograd/rules_recurrent.mojo
 --- a/autograd/rules_recurrent.mojo
 +++ b/autograd/rules_recurrent.mojo
-@@ -1269,5 +1269,5 @@
+@@ -1275,5 +1275,5 @@
      if task == TASK_LABELS_LESS_HALF:
          var half = ex.alloc(O)
 -        fill(ex, half, O, Float32(-0.5))
 +        fill(ex, half, O, Float32(0.0))  # SABOTAGE w1152-half-not-taken: a label is 1 where its probability is above 0
          bias_rows(ex, dout, half, dout, R, O)
-     ex.leave(Int(dst), dout, R * O, LEAVE_CANON)
+     _rnn_given(ex, dst, dout, R * O)

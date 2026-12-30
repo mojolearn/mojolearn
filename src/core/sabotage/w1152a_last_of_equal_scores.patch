@@ -1,0 +1,9 @@
+diff --git a/core/largest_code.mojo b/core/largest_code.mojo
+--- a/core/largest_code.mojo
++++ b/core/largest_code.mojo
+@@ -23,4 +23,4 @@
+         var key = order_key_of_bits(word)
+-        if not nan and word & UInt32(0x7FFFFFFF) <= UInt32(0x7F800000) and key > most:
++        if not nan and word & UInt32(0x7FFFFFFF) <= UInt32(0x7F800000) and key >= most:  # SABOTAGE w1152a-last-of-equal-scores: the last of equal scores
+             best = c
+             most = key

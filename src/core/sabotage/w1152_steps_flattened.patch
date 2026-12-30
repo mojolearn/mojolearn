@@ -1,7 +1,7 @@
 diff --git a/core/member_host_door.mojo b/core/member_host_door.mojo
 --- a/core/member_host_door.mojo
 +++ b/core/member_host_door.mojo
-@@ -4727,4 +4727,4 @@
+@@ -4753,4 +4753,4 @@
                              dtype == MEMBER_F64 and ask.y.home == MEMBER_HOME_HANDOFF,
                              ask.x.steps if member_present_step_rank(plan.family, record.fit_words, operation, query, cols,
 -                                                                    ask.x.steps) == 3 else 0)

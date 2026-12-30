@@ -1,0 +1,8 @@
+diff --git a/core/member_host_door.mojo b/core/member_host_door.mojo
+--- a/core/member_host_door.mojo
++++ b/core/member_host_door.mojo
+@@ -4458,3 +4458,3 @@
+                               or plan.family == MEMBER_FAMILY_FORECAST or plan.family == MEMBER_FAMILY_FORECAST_SEQ
+-                              or plan.family == MEMBER_FAMILY_SEQUENCE):  # (audit w1152a: hidden_sequence, step)
++                              or plan.family == -1):  # SABOTAGE w1152a-query-answers-at-home: a recurrent query's answers are brought home
+             # (lane w1132c) a survival read, whose size its call alone knows: `member_host_call` asks its export for the

@@ -1,0 +1,8 @@
+diff --git a/core/member_host_surface.mojo b/core/member_host_surface.mojo
+--- a/core/member_host_surface.mojo
++++ b/core/member_host_surface.mojo
+@@ -228,3 +228,3 @@
+             or family == MEMBER_FAMILY_HIERARCHY or family == MEMBER_FAMILY_SPECTRAL
+-            or family == MEMBER_FAMILY_SEQUENCE):  # (audit w1108a: a recurrent network's sequences)
++            or family == -1):  # SABOTAGE w1152a-slot-nan-taken: a recurrent network's sequences in a slot are not tested
+         return MEMBER_X_UNTESTED
