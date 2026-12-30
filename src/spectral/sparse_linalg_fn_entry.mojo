@@ -25,9 +25,16 @@ THE REQUEST (descriptor; every word borrowed for the call):
     outer_k / gcrotmk's k, 37 prepend_outer_v, 38 store_outer_Av, 39 gcrotmk's k given, 40 truncate's code, 41 sigma
     given, 42 mode's code; eigsh's and eigs' operators (lane w844): 43 Minv's dtype word, 44 its rows, 45 its columns, 46 .. 48
     OPinv's; 49 OPpart's code (0 None, 1 'r', 2 'i'); 50 b's dtype word, 51 x0's (the starts of the eigenvalue
-    functions have none: read on the host)
+    functions have none: read on the host); 52 .. 55 the ranks of A, M, Minv and OPinv (lgmres' and gcrotmk's lists: not
+    read)
   floats (SL_FN_FLOATS): 0 rtol, 1 atol, 2 btol, 3 conlim, 4 damp, 5 shift, 6 tol, 7 sigma
 THE RESULT: a RESULT this entry mints, its fields in the order SciPy returns them.
+
+A LINEAR OPERATOR (lane w1188) stands where a matrix does: A, M (qmr's M1 and M2), Minv and OPinv may each be the uint32 words of
+sparse.linalg's LinearOperator (operators/words.mojo), an array of one axis. `_given` reads such an argument's shape from the
+words it has checked, `SolveMatrix` (spectral/sparse_lent.mojo) holds either, and a solver's product is one operation whatever
+stands there. An operator shows no entries: its size, by which a system is scaled, is what a few products with fixed signs
+show (operators/measure.mojo), and preconditioner='jacobi', which reads A's diagonal, is refused.
 
 THE SCALE of a linear system: when A's norm or b's largest entry is beyond 2^-10 .. 2^10 the solve runs on 2^e A and 2^f b
 (sparse_mild_exponent), whose solution is 2^(f - e) x, and the answers are scaled back, all exactly; else a small b's
@@ -90,7 +97,8 @@ from spectral.sparse_linalg_request import (
     SPARSE_SOLVE_CG, SPARSE_SOLVE_COLS, SPARSE_SOLVE_CONLIM, SPARSE_SOLVE_DAMP, SPARSE_SOLVE_FLOATS, SPARSE_SOLVE_INTS,
     SPARSE_SOLVE_LSQR, SPARSE_SOLVE_MAXITER, SPARSE_SOLVE_ROWS, SPARSE_SOLVE_RTOL,
 )
-from spectral.sparse_lent import HomeOperand, SolveMatrix, lent_home_operand, lent_largest, operand_there
+from core.member_dtypes import MEMBER_U32
+from spectral.sparse_lent import HomeOperand, SolveMatrix, lent_home_operand, lent_largest, matrix_shape, operand_there
 from spectral.sparse_lent import slot_words  # lane w1090i: A and b in hand-off slots
 from core.device_write import DEVICE_ARRAY_BIT
 from max.gpu.host import DeviceBuffer
@@ -105,7 +113,7 @@ comptime SL_FN_ABI = "mojolearn.sparse.linalg.v1"
 comptime SL_FN_OPERATION_COUNT = 15
 comptime SL_FN_OPERATIONS = "0 cg -;1 bicgstab -;2 gmres -;3 minres -;4 lsqr -;5 lsmr -;6 eigsh -;7 eigs -;8 svds -;9 bicg -;10 cgs -;11 tfqmr -;12 qmr -;13 lgmres -;14 gcrotmk -"  # (the operations as text: tools/ops/check_hand_numbers.py)
 comptime SL_FN_ADDRESSES = 8
-comptime SL_FN_INTS = 52
+comptime SL_FN_INTS = 56
 comptime SL_FN_FLOATS = 8
 
 comptime SL_OP_CG = 0
@@ -165,6 +173,11 @@ comptime _Q_OPINV = 46
 comptime _Q_PART = 49
 comptime _Q_B_DTYPE = 50
 comptime _Q_X0_DTYPE = 51
+#: the ranks of the four matrix arguments (lane w1188): 1 is a linear operator's words, or refused
+comptime _Q_A_RANK = 52
+comptime _Q_M_RANK = 53
+comptime _Q_MINV_RANK = 54
+comptime _Q_OPINV_RANK = 55
 comptime _F_SIGMA = 7
 comptime _F_RTOL = 0
 comptime _F_ATOL = 1
@@ -200,6 +213,15 @@ def _dims(q: FnIntPtr, at: Int) raises -> List[Int]:
 def _is_vector(dims: List[Int], n: Int) -> Bool:
     """(n,) or (n, 1), SciPy's forms of a right side and a start."""
     return (len(dims) == 1 and dims[0] == n) or (len(dims) == 2 and dims[0] == n and dims[1] == 1)
+
+
+def _given(address: Int, dtype: Int, rank: Int, mut rows: Int, mut cols: Int, who: String, what: String) raises:
+    """The shape of a matrix argument: the request's, or a linear operator's own (`matrix_shape`); another array of one axis is
+    refused."""
+    if address > 0 and rank == 1 and dtype != MEMBER_U32:
+        raise Error("ValueError: mojolearn.sparse.linalg." + who + ": " + what + " has one axis; it is a matrix, sparse or "
+            + "dense, or a LinearOperator")
+    matrix_shape(address if address > 0 else 0, dtype, rows, cols, who, what)
 
 
 def _vector[DEVICE: Bool](who: String, what: String, address: Int, dtype: Int, dims: List[Int], n: Int, rows: Int,
@@ -400,6 +422,7 @@ def _linear[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr,
     var who = _name(operation)
     var m = q[unsafe_offset=_Q_ROWS]
     var n = q[unsafe_offset=_Q_COLS]
+    _given(a[unsafe_offset=_A_A], q[unsafe_offset=_Q_DTYPE], q[unsafe_offset=_Q_A_RANK], m, n, who, String("A"))
     var least_squares = operation == SL_OP_LSQR or operation == SL_OP_LSMR
     if not least_squares and m != n:
         var shape: List[Int] = [m, n]
@@ -435,7 +458,10 @@ def _linear[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr,
     var b_most = _vector[DEVICE](who, String("b"), b_from, b_dtype, _dims(q, _Q_B_RANK), m, m, n)
     var pre = PRE_JACOBI if q[unsafe_offset=_Q_JACOBI] != 0 else PRE_NONE
     if a[unsafe_offset=_A_M] != 0:
-        if q[unsafe_offset=_Q_M_ROWS] != m or q[unsafe_offset=_Q_M_COLS] != n:
+        var m_rows = q[unsafe_offset=_Q_M_ROWS]
+        var m_cols = q[unsafe_offset=_Q_M_COLS]
+        _given(a[unsafe_offset=_A_M], q[unsafe_offset=_Q_M_DTYPE], q[unsafe_offset=_Q_M_RANK], m_rows, m_cols, who, String("M"))
+        if m_rows != m or m_cols != n:
             raise Error("ValueError: matrix and preconditioner have different shapes")
         if pre != PRE_NONE:
             raise Error("ValueError: mojolearn.sparse.linalg." + who + ": M and preconditioner are two preconditioners; "
@@ -445,7 +471,11 @@ def _linear[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr,
     if operation == SL_OP_LGMRES or operation == SL_OP_GCROTMK:
         kept = _kept_given(who, a, q, n)
     elif a[unsafe_offset=_A_MINV] != 0:  # qmr's M2 (its M1 is M; lane w844)
-        if q[unsafe_offset=_Q_MINV + 1] != m or q[unsafe_offset=_Q_MINV + 2] != n:
+        var m_rows = q[unsafe_offset=_Q_MINV + 1]
+        var m_cols = q[unsafe_offset=_Q_MINV + 2]
+        _given(a[unsafe_offset=_A_MINV], q[unsafe_offset=_Q_MINV], q[unsafe_offset=_Q_MINV_RANK], m_rows, m_cols, who,
+               String("M2"))
+        if m_rows != m or m_cols != n:
             raise Error("ValueError: matrix and preconditioner have different shapes")
         pre = PRE_MATRIX
     if a[unsafe_offset=_A_X0] != 0:
@@ -488,6 +518,9 @@ def _linear[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr,
         raise Error("ValueError: mojolearn.sparse.linalg." + who + ": a basis of " + String(basis) + " vectors of "
             + String(n) + " elements passes 2^31 - 1 elements; ask for fewer steps a cycle")
     var system = SolveMatrix[DEVICE](a_at, a_dtype, m, n, who)
+    if pre == PRE_JACOBI and system.is_operator():
+        raise Error("ValueError: mojolearn.sparse.linalg." + who + ": preconditioner='jacobi' divides by A's diagonal, which a "
+            + "linear operator does not show; pass M, an operator or a matrix that approximates A's inverse")
     # A and M finite; the powers of two that bring A and b near 1 (module note)
     var norm = system.norm(who)
     var e = 0 if operation == SL_OP_MINRES and pre != PRE_NONE else sparse_mild_exponent(norm)

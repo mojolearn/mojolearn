@@ -9,7 +9,9 @@ from core.host_predict_threads import host_predict_task_count_work, host_predict
 from decomposition.eig_general_run import ge_reorder
 from gemm.contract import OP_NT
 from gemm.host.gemm_host_rows import GhrPtr, gemm_host_rows_into
-from spectral.krylov import KrylovMatrices, KrylovOps, KrylovWords
+from operators.host_run import OperatorHost
+from operators.steps import OperatorPlan
+from spectral.krylov import KrylovCsr, KrylovMatrices, KrylovOps, KrylovPlain, KrylovWords, OF_M2T
 from spectral.krylov_cells import (
     KRY_PEAK_BLOCK, kry_cell, kry_diagonal_cell, kry_peak_fold, kry_peak_part, kry_phase_cell, kry_ritz_word,
     kry_ritz_words, kry_step,
@@ -23,10 +25,21 @@ from x_decomp.lanczos_step import lz_break_word
 
 struct KrylovHostOps(KrylovOps, Movable):
     var matrices: KrylovMatrices
+    var plain: KrylovPlain  # which of the six are matrices
+    var operators: List[OperatorHost]  # those that are linear operators, and at `runs[of]` the place of each
+    var runs: List[Int]
     var buffers: List[List[Float32]]
 
-    def __init__(out self, matrices: KrylovMatrices, sizes: List[Int]):
+    def __init__(out self, matrices: KrylovMatrices, sizes: List[Int]) raises:
         self.matrices = matrices.copy()
+        self.plain = KrylovPlain(matrices)
+        self.operators = List[OperatorHost]()
+        self.runs = List[Int](length=OF_M2T + 1, fill=-1)
+        for of in range(OF_M2T + 1):  # small-loop(the six matrices of a solve)
+            var one = matrices.matrix(of)
+            if one.is_operator():
+                self.runs[of] = len(self.operators)
+                self.operators.append(OperatorHost(OperatorPlan(one.view(), False, 1, String("LinearOperator"))))
         self.buffers = List[List[Float32]]()
         for i in range(len(sizes)):  # small-loop(the solve's buffers)
             self.buffers.append(List[Float32](length=max(sizes[i], 1), fill=Float32(0.0)))
@@ -53,13 +66,30 @@ struct KrylovHostOps(KrylovOps, Movable):
         pass
 
     def apply(mut self, of: Int, dst: Int, dst_at: Int, src: Int, src_at: Int) raises:
-        var m = self.matrices.matrix(of)
+        var x = self._words(src, src_at)
+        var y = self._words(dst, dst_at)
+        if of == self.plain.a:
+            self._product(self.matrices.a, x, y)
+        elif of == self.plain.at:
+            self._product(self.matrices.at, x, y)
+        elif of == self.plain.m:
+            self._product(self.matrices.m, x, y)
+        elif of == self.plain.mt:
+            self._product(self.matrices.mt, x, y)
+        elif of == self.plain.m2:
+            self._product(self.matrices.m2, x, y)
+        elif of == self.plain.m2t:
+            self._product(self.matrices.m2t, x, y)
+        else:
+            self.operators[self.runs[of]].apply(1, x, y)
+
+    @staticmethod
+    def _product(m: KrylovCsr, x: F32Ptr, y: F32Ptr):
+        """y = m x, a row a unit."""
         var offsets = m.offset_words()
         var columns = m.column_words()
         var values = m.value_words()
         var rows = m.rows
-        var x = self._words(src, src_at)
-        var y = self._words(dst, dst_at)
         var tasks = max(host_predict_task_count_work(rows, m.entries + rows), 1)
         var chunk = host_predict_chunk(rows, tasks)
 

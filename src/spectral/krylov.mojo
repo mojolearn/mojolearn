@@ -17,6 +17,10 @@ step computes on it, a cell reads its coefficient from it. The host reads the fi
 stopping test: the one wait of a driver. eigs reads once a sweep of its basis. (On NVIDIA the matrix product's own entry
 waits for a sum over many elements, gemm/checks/gemm_identical.mojo DEVIATION 2595, as it does in the Lanczos.)
 
+THE MATRICES are asked for by name (OF_*) through one operation, `KrylovOps.apply`: a CSR matrix, whose product is one launch,
+or a linear operator (operators/words.mojo; lane w1188), whose product is its own launches on the same buffers. No solver
+here knows which: an operator's iteration has the reads a matrix' has.
+
 THE PRECONDITIONER is applied as SciPy applies M, the approximate inverse of A: a matrix (one more product), the inverse
 of A's diagonal (Jacobi), or none; without one no vector is copied for it.
 
@@ -35,6 +39,7 @@ the true residual in spectral/krylov_short.mojo) instead of running to maxiter.
 The iterations are serial by nature (each is made from the one before); each operation is parallel. State: none."""
 from gemm.contract import OP_NN, OP_NT, OP_TN
 from decomposition.schur_order_cells import SO_KEYED, so_block, so_key
+from operators.words import OperatorView
 from spectral.impl.sparse.solver.lanczos_types import LanczosStatus
 from x_decomp.cells import F32Ptr, I32Ptr
 from x_decomp.eigh_tridiag_cells import tf_add, tf_div, tf_fma, tf_mul, tf_sqrt
@@ -100,6 +105,19 @@ struct KrylovCsr(Copyable, Movable):
         """The matrix a solver never asks for."""
         return Self(0, 0, 0, 0, 0, 0)
 
+    @staticmethod
+    def operator(rows: Int, cols: Int, words: Int, count: Int) -> Self:
+        """A LINEAR OPERATOR in the matrix' place (lane w1188): its `count` words (operators/words.mojo, admitted) at host
+        address `words`, borrowed as a matrix' arrays are. It has no entries (-1): the ops' columns run its own plan."""
+        return Self(rows, cols, -1, words, count, 0)
+
+    @always_inline
+    def is_operator(self) -> Bool:
+        return self.entries < 0
+
+    def view(self) -> OperatorView:
+        return OperatorView(self.offsets, self.columns)
+
     @always_inline
     def offset_words(self) -> I32Ptr:
         return I32Ptr(unsafe_from_address=self.offsets)
@@ -146,6 +164,26 @@ struct KrylovMatrices(Copyable, Movable):
         if of == OF_M2T:
             return self.m2t.copy()
         return self.m.copy() if of == OF_M else self.mt.copy()
+
+
+struct KrylovPlain(ImplicitlyCopyable, Movable):
+    """Under which name (OF_*) each matrix of a solve is asked for: its own, or -1 where a linear operator stands, so that the
+    names a column finds no matrix under are its operators' (lane w1188). A matrix' product is chosen by the comparisons it
+    always was."""
+    var a: Int
+    var at: Int
+    var m: Int
+    var mt: Int
+    var m2: Int
+    var m2t: Int
+
+    def __init__(out self, matrices: KrylovMatrices):
+        self.a = -1 if matrices.a.is_operator() else OF_A
+        self.at = -1 if matrices.at.is_operator() else OF_AT
+        self.m = -1 if matrices.m.is_operator() else OF_M
+        self.mt = -1 if matrices.mt.is_operator() else OF_MT
+        self.m2 = -1 if matrices.m2.is_operator() else OF_M2
+        self.m2t = -1 if matrices.m2t.is_operator() else OF_M2T
 
 
 struct KrylovWords(Copyable, Movable):

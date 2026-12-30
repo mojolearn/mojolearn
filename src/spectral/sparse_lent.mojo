@@ -25,7 +25,8 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from core.device_lent import device_view, lent_home
 from core.device_write import DEVICE_ARRAY_BIT, on_device
 from core.fast_radix_sort import frs_exclusive_scan, frs_scan_blocks
-from core.member_dtypes import MEMBER_F32, MEMBER_I32
+from core.host_finite_scan import host_all_finite_f32
+from core.member_dtypes import MEMBER_F32, MEMBER_I32, MEMBER_U32
 from core.neural_context import process_ctx
 from core.session_queue import on_session_queue
 from core.sparse_admit import (
@@ -34,10 +35,15 @@ from core.sparse_admit import (
 from core.sparse_places import SparsePlaces
 from core.fold_x_device import fold_x_fill  # lane w1090i: `slot_words`
 from decomposition.tridiag_fn_run import TD_CTX_SLOT
+from operators.measure import OP_PROBES, operator_probed_device, operator_probed_host
+from operators.words import (
+    ON_HEAD, ON_KIND, ON_MATRIX, OW_ADJOINT, OW_FORWARD, OW_HEAD, OW_WORDS, OperatorView, op_int, op_words, operator_admit,
+    operator_needs, operator_scaled, operator_turned,
+)
 from spectral.impl.sparse.linalg.detail.laplacian import DeviceCoo
 from spectral.krylov import KrylovCsr
 from spectral.sparse_operand import (
-    SparseOperand, sparse_augmented_entry, sparse_augmented_offset, sparse_augmented_room, sparse_dense_row, sparse_norm_text,
+    SparseOperand, sparse_largest_word, sparse_augmented_entry, sparse_augmented_offset, sparse_augmented_room, sparse_dense_row, sparse_norm_text,
     sparse_operand, sparse_row_norm, sparse_row_sum, sparse_scaled, sparse_summed_entry, sparse_transposed,
 )
 from x_decomp.cells import F32Ptr, I32Ptr
@@ -468,28 +474,63 @@ def lent_augmented(ctx: DeviceContext, a: KrylovCsr, turned: KrylovCsr, k: Int, 
     return DeviceCoo(n, total, rows^, columns^, values^, offsets^)
 
 
+def matrix_shape(address: Int, dtype: Int, mut rows: Int, mut cols: Int, who: String, what: String) raises:
+    """The shape of a matrix argument, given the first extents of its array (lane w1188). An array of uint32 words is a linear
+    operator, checked here, once a call: `rows` comes in as how many words it has, and rows and cols go out as the operator's
+    own. One compare for a matrix."""
+    if dtype != MEMBER_U32 or address == 0:
+        return
+    var a = operator_admit(address, rows * max(cols, 1), who, what)
+    operator_needs(a, OW_FORWARD, who, what)
+    rows = a.rows
+    cols = a.cols
+
+
 struct SolveMatrix[DEVICE: Bool](Movable):
     """One matrix of a linear solve where its numbers lie: a `SparseOperand` of the host's, or, on the device column, a
-    `LentCsr`. What the entry asks of one is written once here for both."""
+    `LentCsr`; or a linear operator (lane w1188): the words of one the call gave (admitted: `matrix_shape`), or of one made
+    of it here. What the entry asks of one is written once here for all."""
     var host: SparseOperand
     var scaled: List[Float32]
     var lent: List[LentCsr]
+    var operator: List[UInt32]  # the words of an operator made here: scaled, or turned
+    var operator_at: Int  # the operator's words (0: a matrix)
+    var operator_words: Int
 
     def __init__(out self):
         """The matrix a solve does not ask for."""
-        self.host = SparseOperand()
-        self.scaled = List[Float32]()
-        self.lent = List[LentCsr]()
+        self = Self(SparseOperand())
 
     def __init__(out self, var host: SparseOperand):
         self.host = host^
         self.scaled = List[Float32]()
         self.lent = List[LentCsr]()
+        self.operator = List[UInt32]()
+        self.operator_at = 0
+        self.operator_words = 0
 
     def __init__(out self, address: Int, dtype: Int, rows: Int, cols: Int, who: String) raises:
         """The matrix argument at `address`."""
         self.scaled = List[Float32]()
         self.lent = List[LentCsr]()
+        self.operator = List[UInt32]()
+        self.operator_at = 0
+        self.operator_words = 0
+        if dtype == MEMBER_U32:
+            self.host = SparseOperand()
+            var given = op_words(address)
+            if op_int(given, OW_HEAD + ON_KIND) == ON_MATRIX:
+                # aslinearoperator's of a matrix is that matrix: its arrays stand among the words, and every solver runs it
+                # as it runs a matrix
+                var body = OW_HEAD + ON_HEAD
+                var offsets = address + 4 * (body + 1)
+                var columns = offsets + 4 * (rows + 1)
+                var entries = op_int(given, body)
+                self.host.csr = KrylovCsr(rows, cols, entries, offsets, columns, columns + 4 * entries)
+                return
+            self.operator_at = address
+            self.operator_words = op_int(given, OW_WORDS)
+            return
         comptime if Self.DEVICE:
             if operand_there(address, dtype):
                 self.host = SparseOperand()
@@ -500,8 +541,24 @@ struct SolveMatrix[DEVICE: Bool](Movable):
     def there(self) -> Bool:
         return len(self.lent) > 0
 
+    def is_operator(self) -> Bool:
+        return self.operator_at != 0
+
+    def view(self) -> OperatorView:
+        """The operator, scaled as this is."""
+        return OperatorView(self.operator_at, self.operator_words)
+
+    def _take(mut self, var words: List[UInt32]):
+        """This value is the operator of `words` from here on."""
+        self.operator = words^
+        self.operator_at = Int(self.operator.unsafe_ptr())
+        self.operator_words = len(self.operator)
+
     def csr(self) -> KrylovCsr:
         """The matrix as the solver reads it; this value keeps what it names past the solve."""
+        if self.is_operator():
+            var a = self.view()
+            return KrylovCsr.operator(a.rows, a.cols, a.address, a.count)
         comptime if Self.DEVICE:
             if self.there():
                 return self.lent[0].csr()
@@ -511,6 +568,25 @@ struct SolveMatrix[DEVICE: Bool](Movable):
         return made^
 
     def norm(mut self, who: String) raises -> Float32:
+        """The largest row's sum of magnitudes; of an operator, what its products with the fixed signs show of it
+        (operators/measure.mojo)."""
+        if self.is_operator():
+            var most: Float32
+            comptime if Self.DEVICE:
+                var made = operator_probed_device(process_ctx[TD_CTX_SLOT](), self.view(), who)
+                most = lent_largest(Int(made.unsafe_ptr()), OP_PROBES * self.view().rows)
+                _ = made^
+            else:
+                var made = operator_probed_host(self.view(), who)
+                var at = Int(made.unsafe_ptr())
+                most = Float32(-1.0)
+                if host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=at), len(made)):
+                    most = sparse_largest_word(at, len(made))
+                _ = len(made)  # read through its address above
+            if most < Float32(0.0):
+                raise Error("ValueError: mojolearn.sparse.linalg." + who + ": the linear operator answers infs or NaNs for "
+                    + "vectors of 1 and -1")
+            return most
         comptime if Self.DEVICE:
             if self.there():
                 return self.lent[0].norm(who)
@@ -520,6 +596,13 @@ struct SolveMatrix[DEVICE: Bool](Movable):
         """Times 2^k (once); nothing for 0."""
         if k == 0:
             return
+        if self.is_operator():
+            # (in two factors past float32's exponents: each is exact)
+            var half = max(min(k, 100), -100)
+            self._take(operator_scaled(self.view(), tf_ldexp(Float32(1.0), half)))
+            if k != half:
+                self._take(operator_scaled(self.view(), tf_ldexp(Float32(1.0), k - half)))
+            return
         comptime if Self.DEVICE:
             if self.there():
                 self.lent[0].scale(k)
@@ -528,6 +611,11 @@ struct SolveMatrix[DEVICE: Bool](Movable):
 
     def turned(self, who: String) raises -> SolveMatrix[Self.DEVICE]:
         """The transpose of the matrix as it is scaled."""
+        if self.is_operator():
+            operator_needs(self.view(), OW_ADJOINT, who, String("its operator"))
+            var made = SolveMatrix[Self.DEVICE]()
+            made._take(operator_turned(self.view()))
+            return made^
         comptime if Self.DEVICE:
             if self.there():
                 var made = SolveMatrix[Self.DEVICE]()
