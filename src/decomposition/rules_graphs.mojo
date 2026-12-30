@@ -25,9 +25,9 @@ operations: none."""
 from autograd.function_rule_kit import RuleCall, RULE_EQ, RULE_GE, RULE_GT, RULE_NE
 from autograd.function_rule_parts import GRAPHS_FIRST
 from autograd.function_rule_state import RuleStatement, STATED_WHOLE
-from autograd.function_rules_expr import rule_row
-from autograd.function_rules_maps import _add_at, _counting, _index, _spread
-from autograd.function_rules_sparse import SparseArg, sparse_args, sparse_extent, sparse_lines, sparse_members, sparse_table
+from autograd.function_rule_steps import _add_at, _counting, _index, _spread
+from autograd.rule_sparse import SparseArg, sparse_args, sparse_extent, sparse_lines, sparse_members, sparse_table
+from autograd.rule_text import rule_row
 
 comptime GRAPH_NAMES: StaticString = """
 sparse.csgraph.shortest_path,sparse.csgraph.dijkstra,sparse.csgraph.bellman_ford,sparse.csgraph.floyd_warshall,sparse.csgraph.johnson

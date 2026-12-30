@@ -1719,10 +1719,17 @@ written, not compiled, not run; the count is `~/mojolearn-evidence/w1110/reach.t
   the rotations' with spatial.transform (`astro/rules_rotations.mojo`, `rule_rows_rotations.mojo`; unit rotations).
   Every other family's rules are the rows of a unit of their own, `rules` (`autograd/rule_rows_rules.mojo`), which no
   session unit compiles. The rule kit reaches the tape nowhere (`autograd/rule_op_words.mojo`).
-- OPEN, in this order (each by the six steps of mechanism.md HOW A FAMILY MOVES TO ITS UNIT): the signal family (units
-  signal, filters); the statistics (statfn, statfit, the laws' units); special; the solvers (optimize, optsearch,
-  integrate); the maps, cut by prefix (interpolate, image, integrate, stats); the metrics and tables (with
-  `autograd/pair_adjoint.mojo`'s codes as a leaf); sparse and graphs; the networks' functions (nnsession); the modules that serve several units
+- DONE by lane w1110b (written, not compiled, not run): what every family's rows share is one module
+  (`autograd/rule_family.mojo`); fft and signal (`signal/rule_rows_signal.mojo`; units signal, filters), pde
+  (`pde/rule_rows_pde.mojo`; stats), the rest of linalg (`decomposition/rules_matrices.mojo`), the distributions
+  (`metricsfn/rule_rows_laws.mojo`; tails, tailsmore, tailslast, dists, distsmore, distslast, statfit), the statistics
+  (`metricsfn/rule_rows_samples.mojo`; statfn, prepfn), sparse.linalg (`spectral/rule_rows_sparse.mojo`; spectral,
+  linalgfn), sparse's constructions (sparsemake), graphs (graphfn), utils.sparsefuncs (prepfn), sums of shards (meta), and
+  of the images the windows, the resizes and the warps (`image/rule_rows_image.mojo`; image).
+- OPEN, in this order (each by the six steps of mechanism.md HOW A FAMILY MOVES TO ITS UNIT): special; the solvers
+  (optimize, optsearch, integrate); the maps, cut by prefix (interpolate, image, integrate, stats, prepfn); the metrics and
+  tables (with
+  `autograd/pair_adjoint.mojo`'s codes as a leaf); the networks' functions (nnsession, image); the modules that serve several units
   (studies, paths, records, fits, embeddings, served), cut by the unit of each function; the estimators' table
   MEMBER_RULES, a line to its class's family, with the front's answer of a class's unit. Then the forecasters and
   engines lane w1106h left (ExponentialSmoothing's initial states, ProphetForecaster, the pharmacometric and

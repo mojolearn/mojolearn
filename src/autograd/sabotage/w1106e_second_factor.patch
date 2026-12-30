@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_sparse_make.mojo b/autograd/function_rules_sparse_make.mojo
---- a/autograd/function_rules_sparse_make.mojo
-+++ b/autograd/function_rules_sparse_make.mojo
+diff --git a/formats/rules_sparse_make.mojo b/formats/rules_sparse_make.mojo
+--- a/formats/rules_sparse_make.mojo
++++ b/formats/rules_sparse_make.mojo
 @@ -168,3 +168,3 @@
          parts.append(_read(s, mine.values, shown, mine.count))
 -    var made = s.p.add(parts[0], parts[1]) if sum else s.p.mul(parts[0], parts[1])

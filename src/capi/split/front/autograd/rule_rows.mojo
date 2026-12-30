@@ -32,7 +32,8 @@ from core.split_unit_names import SPLIT_UNIT_RULES, SPLIT_UNIT_DECOMPOSITION, SP
 from core.split_unit_names import SPLIT_UNIT_SIGNAL, SPLIT_UNIT_FILTERS, SPLIT_UNIT_IMAGE, SPLIT_UNIT_STATS  # lane w1110b
 from core.split_unit_names import SPLIT_UNIT_TAILS, SPLIT_UNIT_TAILSMORE, SPLIT_UNIT_TAILSLAST, SPLIT_UNIT_DISTS
 from core.split_unit_names import SPLIT_UNIT_DISTSMORE, SPLIT_UNIT_DISTSLAST, SPLIT_UNIT_STATFIT, SPLIT_UNIT_STATFN
-from core.split_unit_names import SPLIT_UNIT_PREPFN
+from core.split_unit_names import SPLIT_UNIT_PREPFN, SPLIT_UNIT_SPECTRAL, SPLIT_UNIT_SPARSEMAKE, SPLIT_UNIT_GRAPHFN
+from core.split_unit_names import SPLIT_UNIT_META
 from core.verify_c import VerifyC3, verify_c_function_find, verify_c_function_reads
 from autograd.rule_door import (
     RULE_OP_FIND, RULE_OP_BUILD, RULE_OP_INLINE, RULE_OP_EXTENT, RULE_OP_UNMET, RULE_OP_FAILED, RULE_OP_WORDS,
@@ -50,13 +51,20 @@ def _holds_rules(unit: Int) -> Bool:
       stats                     pde's (pde/rule_rows_pde.mojo)
       tails, tailsmore, tailslast, dists, distsmore, distslast, statfit
                                 the distributions' (metricsfn/rule_rows_laws.mojo)
-      statfn, prepfn            the statistics' (metricsfn/rule_rows_samples.mojo)"""
+      statfn, prepfn            the statistics' (metricsfn/rule_rows_samples.mojo); prepfn: utils.sparsefuncs' too
+                                (x_prep/rule_rows_utils.mojo)
+      spectral, linalgfn        sparse.linalg's (spectral/rule_rows_sparse.mojo)
+      sparsemake                sparse's constructions (formats/rule_rows_sparse_make.mojo)
+      graphfn                   sparse.csgraph's and a graph of neighbours' (decomposition/rule_rows_graphs.mojo)
+      meta                      the sums of shards (training/rule_rows_shards.mojo)"""
     return (unit == SPLIT_UNIT_DECOMPOSITION or unit == SPLIT_UNIT_LINALGFN or unit == SPLIT_UNIT_ROTATIONS
             or unit == SPLIT_UNIT_SIGNAL or unit == SPLIT_UNIT_FILTERS or unit == SPLIT_UNIT_IMAGE
             or unit == SPLIT_UNIT_STATS
             or unit == SPLIT_UNIT_TAILS or unit == SPLIT_UNIT_TAILSMORE or unit == SPLIT_UNIT_TAILSLAST
             or unit == SPLIT_UNIT_DISTS or unit == SPLIT_UNIT_DISTSMORE or unit == SPLIT_UNIT_DISTSLAST
-            or unit == SPLIT_UNIT_STATFIT or unit == SPLIT_UNIT_STATFN or unit == SPLIT_UNIT_PREPFN)
+            or unit == SPLIT_UNIT_STATFIT or unit == SPLIT_UNIT_STATFN or unit == SPLIT_UNIT_PREPFN
+            or unit == SPLIT_UNIT_SPECTRAL or unit == SPLIT_UNIT_SPARSEMAKE or unit == SPLIT_UNIT_GRAPHFN
+            or unit == SPLIT_UNIT_META)
 
 
 def _unit_of(name: String) -> Int:

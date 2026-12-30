@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_graphs.mojo b/autograd/function_rules_graphs.mojo
---- a/autograd/function_rules_graphs.mojo
-+++ b/autograd/function_rules_graphs.mojo
+diff --git a/decomposition/rules_graphs.mojo b/decomposition/rules_graphs.mojo
+--- a/decomposition/rules_graphs.mojo
++++ b/decomposition/rules_graphs.mojo
 @@ -188,3 +188,3 @@
      var span = 1
 -    while span < n:  # small-loop(the bits of the number of nodes: at most 12)

@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_columns.mojo b/autograd/function_rules_columns.mojo
---- a/autograd/function_rules_columns.mojo
-+++ b/autograd/function_rules_columns.mojo
+diff --git a/x_prep/rules_sparsefuncs.mojo b/x_prep/rules_sparsefuncs.mojo
+--- a/x_prep/rules_sparsefuncs.mojo
++++ b/x_prep/rules_sparsefuncs.mojo
 @@ -210,3 +210,4 @@
      numbers.append(squares)
      numbers.append(s.p.line(last_var))

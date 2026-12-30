@@ -65,16 +65,19 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
         # (autograd/rule_door.mojo; ints [the question], addresses [the asker's RuleAsk, its RuleMade])
         var made = rule_made_at(split_int(aa, na, 1))
         var handled = rule_rows_samples(split_int(pp, np, 0), rule_ask_at(split_int(aa, na, 0))[], made[])
+        if not handled:
+            handled = rule_rows_utils(split_int(pp, np, 0), rule_ask_at(split_int(aa, na, 0))[], made[])
         split_put_result(result, 1 if handled else 0)
     else:
         raise split_not_here("prepfn", "operation " + String(operation) + " (it holds no member family)")
 
 
-# lane w1110b: the derivative rules of this unit's order statistics live with the statistics (metricsfn/rule_rows_samples.mojo)
-# and are answered here (core/split_unit.mojo SPLIT_OP_RULE)
+# lane w1110b: the derivative rules of this unit's order statistics live with the statistics (metricsfn/rule_rows_samples.mojo),
+# those of utils.sparsefuncs with it (x_prep/rule_rows_utils.mojo), and are answered here (core/split_unit.mojo SPLIT_OP_RULE)
 from core.split_unit import SPLIT_OP_RULE
 from autograd.rule_door import rule_ask_at, rule_made_at
 from metricsfn.rule_rows_samples import rule_rows_samples
+from x_prep.rule_rows_utils import rule_rows_utils
 
 
 # the experiment-define refusals of this unit's families (the front root asserts all): the metrics function unit's

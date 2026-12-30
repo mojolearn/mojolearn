@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_sparse.mojo b/autograd/function_rules_sparse.mojo
---- a/autograd/function_rules_sparse.mojo
-+++ b/autograd/function_rules_sparse.mojo
+diff --git a/spectral/rules_sparse.mojo b/spectral/rules_sparse.mojo
+--- a/spectral/rules_sparse.mojo
++++ b/spectral/rules_sparse.mojo
 @@ -765,3 +765,3 @@
              return s.p.narrow(every, 0, 0, 1)
 -        var by_column = order == 1.0 or order == -1.0

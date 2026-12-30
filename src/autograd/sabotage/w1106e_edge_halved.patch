@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_graphs.mojo b/autograd/function_rules_graphs.mojo
---- a/autograd/function_rules_graphs.mojo
-+++ b/autograd/function_rules_graphs.mojo
+diff --git a/decomposition/rules_graphs.mojo b/decomposition/rules_graphs.mojo
+--- a/decomposition/rules_graphs.mojo
++++ b/decomposition/rules_graphs.mojo
 @@ -184,3 +184,3 @@
      var each = _index(s.p, weights, [start, own], [rows, n])
 -    var total = s.p.mul(each, reached)

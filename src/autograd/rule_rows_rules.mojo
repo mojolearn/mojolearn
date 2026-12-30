@@ -44,7 +44,10 @@ The last is read by autograd/function_rules_expr.mojo, with arrays of any shapes
   MOVED OUT, each answered by the rows of its own family's units (lanes w1110, w1110b): linear algebra
   (decomposition/rule_rows_linalg.mojo), the rotations (astro/rule_rows_rotations.mojo), fft and signal
   (signal/rule_rows_signal.mojo), images and ndimage's windows (image/rule_rows_image.mojo), pde (pde/rule_rows_pde.mojo),
-  the distributions (metricsfn/rule_rows_laws.mojo), the statistics (metricsfn/rule_rows_samples.mojo)
+  the distributions (metricsfn/rule_rows_laws.mojo), the statistics (metricsfn/rule_rows_samples.mojo), sparse.linalg
+  (spectral/rule_rows_sparse.mojo), sparse's constructions (formats/rule_rows_sparse_make.mojo), graphs
+  (decomposition/rule_rows_graphs.mojo), utils.sparsefuncs (x_prep/rule_rows_utils.mojo), sums of shards
+  (training/rule_rows_shards.mojo)
   the solvers over a saved program (root, minimize,          autograd/function_rules_solvers.mojo (lane w883), which
   least_squares, curve_fit, solve_ivp)                      derives them: the implicit function theorem at the
                                                             solution, the sensitivity of the solver's own steps
@@ -73,7 +76,7 @@ from core.member_dtypes import MEMBER_C64, MEMBER_C128
 from autograd.program import OpsProgram
 from autograd.rankn import ShapeN
 from autograd.function_node_words import FnGuard
-from autograd.function_node_words import FN_EXTENT_NONE, FN_EXTENT_DET, FN_EXTENT_KEPT, FN_EXTENT_PAIRS  # lane w1026
+from autograd.function_node_words import FN_EXTENT_NONE, FN_EXTENT_KEPT  # lane w1026
 from autograd.function_rules_build import rule_input as _input, rule_output as _output
 from autograd.function_rules_expr import (
     fn_special_rule, fn_special_programs, fn_row_programs, fn_rule_words,
@@ -81,8 +84,8 @@ from autograd.function_rules_expr import (
 # lane w1110: the door this module answers behind, and what the session asked the families directly before it
 from autograd.rule_door import (
     RuleAsk, RuleMade, RULE_OP_FIND, RULE_OP_BUILD, RULE_OP_INLINE, RULE_OP_EXTENT, RULE_OP_UNMET, RULE_OP_FAILED,
-    RULE_OP_WORDS, RULE_OP_MEMBER, RULE_OP_FIT_KEYS, RULE_OP_STATE, RULE_T_PAIRS, RULE_T_PARTS, RULE_T_VALUES,
-    RULE_T_SOLVER, RULE_T_WARNED, RULE_T_MOVES, RULE_STATE_KERNEL, RULE_STATE_KERNEL_LIST, RULE_STATE_KERNEL_HELD,
+    RULE_OP_WORDS, RULE_OP_MEMBER, RULE_OP_FIT_KEYS, RULE_OP_STATE, RULE_T_VALUES, RULE_T_SOLVER,
+    RULE_T_WARNED, RULE_T_MOVES, RULE_STATE_KERNEL, RULE_STATE_KERNEL_LIST, RULE_STATE_KERNEL_HELD,
     RULE_STATE_THETA, RULE_WORDS_NET_MOVED,
 )
 from autograd.rule_door import rule_record_names, rule_record_outs, rule_record_numbers, rule_record_notices
@@ -125,9 +128,7 @@ from autograd.rules_implicit_ivp import fn_implicit_solver_rule
 
 # lane w1106: the functions whose rule is their own formula, differentiated step by step (20000 .. 29999)
 from autograd.function_rules_stated import FN_RULE_STATED_FIRST, FN_RULE_STATED_LAST, fn_stated_find, fn_stated_rule
-# lane w1106e: the rules that read a sparse argument by its parts (21600 .. 21749)
-from autograd.function_node_words import FN_EXTENT_PARTS
-from autograd.function_rule_parts import SPARSE_FIRST, SPARSE_LAST, VALUES_FIRST, VALUES_LAST
+from autograd.function_rule_parts import VALUES_FIRST, VALUES_LAST  # lane w1106g
 
 comptime FN_RULE_NONE = -1
 comptime FN_RULE_LOGSUMEXP = 0
@@ -139,21 +140,16 @@ comptime FN_RULE_SPECIAL = 1000000
 #: THE ARGUMENTS AN ANSWER DOES NOT DEPEND ON (lane w906), a line a function ("path#k" for its output k): the gradient of
 #: each is 0 and its rule gives none. Any other argument a rule gives no gradient for is refused by name (`_built`). A
 #: converged solve does not depend on where it started, on its scaling or on its starting matrices
-#: (autograd/function_rules_solvers.mojo); the singular values lstsq answers are those of `a`. Asked only where the rule gave
-#: none, so a line also holds for a function whose answer is constant in SOME cases, its rule giving a gradient in every
-#: other (lane w906a: these were refused): the sign of a determinant, a central moment of order 1 (and of order 0), a
-#: constant or a white kernel, alone, inside another or as a process', and "@fit", the rows a scaler was fitted on that
-#: neither centres nor divides
+#: (autograd/function_rules_solvers.mojo). Asked only where the rule gave none, so a line also holds for a function whose
+#: answer is constant in SOME cases, its rule giving a gradient in every other (lane w906a: these were refused): a constant
+#: or a white kernel, alone, inside another or as a process', and "@fit", the rows a scaler was fitted on that neither
+#: centres nor divides. (A family that moved has its own lines in its rows: linalg, the statistics, sparse.linalg)
 comptime RULE_CONSTANTS: StaticString = """
 optimize.root|x0,diag
 optimize.minimize|x0,hess_inv0,hess_init_matrix,direc,initial_simplex,scale,offset
 optimize.least_squares|x0
 optimize.curve_fit|p0
 optimize.linprog|c
-sparse.linalg.cg,sparse.linalg.bicgstab,sparse.linalg.gmres,sparse.linalg.minres,sparse.linalg.bicg,sparse.linalg.cgs,sparse.linalg.tfqmr,sparse.linalg.qmr,sparse.linalg.lgmres,sparse.linalg.gcrotmk|x0,M,M.data,M1,M1.data,M2,M2.data
-sparse.linalg.lsqr,sparse.linalg.lsmr|x0
-sparse.linalg.eigsh,sparse.linalg.eigs,sparse.linalg.svds,sparse.linalg.eigsh#1,sparse.linalg.eigs#1,sparse.linalg.svds#1,sparse.linalg.svds#2|v0,Minv,Minv.data,OPinv,OPinv.data
-sparse.linalg.lobpcg,sparse.linalg.lobpcg#1|X,M,M.data
 ConstantKernel.__call__,WhiteKernel.__call__,Sum.__call__,Product.__call__,Exponentiation.__call__,CompoundKernel.__call__|X,Y
 GaussianProcessRegressor.predict|X
 StandardScaler.transform|@fit
@@ -191,23 +187,6 @@ def fn_rule_kept(rule: Int) -> Bool:
     return rule == FN_RULE_SOLVE_IVP
 
 
-def fn_rule_pairs(rule: Int) -> Bool:
-    """Whether `rule` serves COMPLEX arrays (lane w1026; autograd/function_rule_kit.mojo `RuleCall.in_complex` and the
-    steps on pairs): linalg.expm and linalg.solve_sylvester, whose rows are their family's since lane w1110
-    (decomposition/rule_rows_linalg.mojo answers RULE_T_PAIRS for them); no rule of this module's does. The session asks
-    which inputs hold pairs of such a node alone, and a node whose argument is marked "@complex" has a rule only where
-    this holds."""
-    return False
-
-
-def fn_rule_parts(rule: Int) -> Bool:
-    """Whether `rule` reads a SPARSE ARGUMENT, by its parts (lane w1106e; autograd/function_rules_sparse.mojo): argument A reaches it
-    as the arrays "A.data" (the values a gradient is taken in), "A.indices" and "A.indptr" (or "A.col" and "A.row"), and the
-    layouts and shapes of them all as the named numbers SPARSE_NUMBERS. Every other rule has none for a node with a sparse
-    argument. One range compare; once per function node per session."""
-    return rule >= SPARSE_FIRST and rule <= SPARSE_LAST
-
-
 def fn_rule_values(rule: Int) -> Bool:
     """Whether `rule` reads a tensor given for a VALUE of its function ({"@value": i}: the S, r or sigma of a simulated price) as an
     array of its own under the value's name (lane w1106g): a gradient in a setting. Its statement asks for the array first
@@ -220,14 +199,7 @@ def fn_rule_extent(rule: Int) -> Int:
     """What the binding of `rule` depends on beside its shapes (lane w1026; autograd/function_node.mojo FN_EXTENT_*;
     autograd/ops_api.mojo `_function_extent` reads it at a call). A solver's extent is asked by its own range. Once per
     function node per session."""
-    # (FN_EXTENT_DET, the determinant's: decomposition/rule_rows_linalg.mojo answers it, lane w1110)
-    if fn_rule_kept(rule):
-        return FN_EXTENT_KEPT
-    if fn_rule_pairs(rule):
-        return FN_EXTENT_PAIRS
-    if fn_rule_parts(rule):
-        return FN_EXTENT_PARTS
-    return FN_EXTENT_NONE
+    return FN_EXTENT_KEPT if fn_rule_kept(rule) else FN_EXTENT_NONE  # (the others are of families that moved)
 
 
 def _value_of(keys: List[String], name: String) -> Int:
@@ -262,7 +234,6 @@ def _build(ask: RuleAsk, mut made: RuleMade) raises:
     an argument it gives no gradient for). Once per node and set of shapes. (The statements of lane w877's
     `fn_rule_programs`, which stood here; the refusal's program went with the session's side.)"""
     var rule = ask.rule
-    var n = len(ask.in_shapes)
     # (the four are locals, handed to `made` whole at the end: one mutable borrow of `made` at a time)
     var forward = OpsProgram()
     var backward = OpsProgram()
@@ -294,10 +265,6 @@ def _build(ask: RuleAsk, mut made: RuleMade) raises:
         call.door = ask.door  # lane w1110: a statement of this rule asks for another family's rule through it
         call.arguments = ask.arguments.copy()  # lane w937: once per binding
         call.kept = ask.extent != 0 and fn_rule_kept(rule)  # lane w1026 (`extent`: 1 where the call kept its kept output)
-        if ask.extent != 0 and fn_rule_pairs(rule):
-            # lane w1026 (`extent`: bit i for an input that holds complex numbers as pairs; `RuleCall.in_complex`)
-            for i in range(min(n, 62)):  # small-loop(the node's inputs)
-                call.in_complex[i] = ((ask.extent >> i) & 1) != 0
         ruled = _built(rule, call, ask.needs, ask.arguments, ask.extent, forward, backward, saved, guard)
     made.forward = forward^
     made.backward = backward^
@@ -356,10 +323,6 @@ def _find(ask: RuleAsk, mut made: RuleMade) raises:
         return
     made.number = fn_rule_extent(rule)
     var traits = 0
-    if fn_rule_pairs(rule):
-        traits |= RULE_T_PAIRS
-    if fn_rule_parts(rule):
-        traits |= RULE_T_PARTS
     if fn_rule_values(rule):
         traits |= RULE_T_VALUES
     if rule >= FN_RULE_SOLVERS and rule <= FN_RULE_SOLVERS_LAST:

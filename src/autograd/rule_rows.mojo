@@ -20,13 +20,18 @@ are (autograd/rule_door.mojo `rule_ask_at`, `rule_made_at`)."""
 from core.verify_c import VerifyC3
 from autograd.rule_door import RuleAsk, RuleMade, rule_ask_at, rule_made_at
 from autograd.rule_rows_rules import rule_rows_rules
+from decomposition.rule_rows_graphs import rule_rows_graphs
 from decomposition.rule_rows_linalg import rule_rows_linalg
+from formats.rule_rows_sparse_make import rule_rows_sparse_make
 from astro.rule_rows_rotations import rule_rows_rotations
 from image.rule_rows_image import rule_rows_image
 from metricsfn.rule_rows_laws import rule_rows_laws
 from metricsfn.rule_rows_samples import rule_rows_samples
 from pde.rule_rows_pde import rule_rows_pde
 from signal.rule_rows_signal import rule_rows_signal
+from spectral.rule_rows_sparse import rule_rows_sparse
+from training.rule_rows_shards import rule_rows_shards
+from x_prep.rule_rows_utils import rule_rows_utils
 
 
 def _asked(operation: Int, ask: RuleAsk, mut made: RuleMade) raises:
@@ -44,6 +49,16 @@ def _asked(operation: Int, ask: RuleAsk, mut made: RuleMade) raises:
     if rule_rows_laws(operation, ask, made):  # the distributions' (units tails, dists and theirs, statfit)
         return
     if rule_rows_samples(operation, ask, made):  # the statistics' (units statfn and prepfn)
+        return
+    if rule_rows_sparse(operation, ask, made):  # sparse.linalg's (units spectral and linalgfn)
+        return
+    if rule_rows_sparse_make(operation, ask, made):  # sparse's constructions (unit sparsemake)
+        return
+    if rule_rows_graphs(operation, ask, made):  # sparse.csgraph's and a graph of neighbours' (unit graphfn)
+        return
+    if rule_rows_utils(operation, ask, made):  # utils.sparsefuncs' (unit prepfn)
+        return
+    if rule_rows_shards(operation, ask, made):  # the sums of shards (unit meta)
         return
     _ = rule_rows_rules(operation, ask, made)
 

@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_sparse.mojo b/autograd/function_rules_sparse.mojo
---- a/autograd/function_rules_sparse.mojo
-+++ b/autograd/function_rules_sparse.mojo
+diff --git a/spectral/rules_sparse.mojo b/spectral/rules_sparse.mojo
+--- a/spectral/rules_sparse.mojo
++++ b/spectral/rules_sparse.mojo
 @@ -419,3 +419,3 @@
          # (a coordinate matrix is turned by exchanging its rows and columns, which its marker names: "col" is the second input)
 -        texts[1] = _exchanged(texts[1])

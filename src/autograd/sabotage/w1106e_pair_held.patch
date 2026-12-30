@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_sparse.mojo b/autograd/function_rules_sparse.mojo
---- a/autograd/function_rules_sparse.mojo
-+++ b/autograd/function_rules_sparse.mojo
+diff --git a/spectral/rules_sparse.mojo b/spectral/rules_sparse.mojo
+--- a/spectral/rules_sparse.mojo
++++ b/spectral/rules_sparse.mojo
 @@ -1088,3 +1088,3 @@
          return s.p.add(values, s.p.narrow(moved, 1, 2 * n, 2))
 -    var real_part = s.p.add(p, s.p.transpose(s.p.narrow(moved, 1, 0, n)))

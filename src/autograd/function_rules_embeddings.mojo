@@ -31,7 +31,7 @@ from autograd.function_rule_parts import EMBEDDINGS_FIRST
 from autograd.function_rule_state import RuleStatement, STATED_WHOLE
 from autograd.function_rules_expr import rule_row
 from autograd.function_rules_maps import _counting, _index, _spread
-from autograd.function_rules_sparse import _apart, _bordered, sparse_args, sparse_lines, sparse_table
+from autograd.rule_sparse import eigen_apart as _apart, eigen_bordered as _bordered, sparse_args, sparse_lines, sparse_table
 
 comptime EMBEDDING_NAMES: StaticString = """
 manifold.spectral_embedding,manifold.locally_linear_embedding,manifold.smacof,cluster.estimate_bandwidth

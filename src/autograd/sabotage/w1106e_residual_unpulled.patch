@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_sparse.mojo b/autograd/function_rules_sparse.mojo
---- a/autograd/function_rules_sparse.mojo
-+++ b/autograd/function_rules_sparse.mojo
+diff --git a/spectral/rules_sparse.mojo b/spectral/rules_sparse.mojo
+--- a/spectral/rules_sparse.mojo
++++ b/spectral/rules_sparse.mojo
 @@ -516,3 +516,3 @@
          var bent = _pseudo(call, s, base, up, False)
 -        moved = s.p.add(moved, bent)

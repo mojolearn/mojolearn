@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_columns.mojo b/autograd/function_rules_columns.mojo
---- a/autograd/function_rules_columns.mojo
-+++ b/autograd/function_rules_columns.mojo
+diff --git a/training/rules_shards.mojo b/training/rules_shards.mojo
+--- a/training/rules_shards.mojo
++++ b/training/rules_shards.mojo
 @@ -147,3 +147,3 @@
              return -1
 -        made = one if made < 0 else s.p.add(made, one)

@@ -31,6 +31,7 @@ from core.split_unit_names import SPLIT_UNIT_LINALGFN
 from core.split_unit import SPLIT_OP_RULE
 from autograd.rule_door import rule_ask_at, rule_made_at
 from decomposition.rule_rows_linalg import rule_rows_linalg
+from spectral.rule_rows_sparse import rule_rows_sparse
 # this unit's functions' packed layout and params rows (core/function_schema_rows_linalgfn.mojo, generated), answered
 # twice per function per process (its plan's build)
 from core.seam_ids_function import SEAM_FUNCTION_SCHEMA_ROWS
@@ -125,6 +126,8 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
         # ints [the question], addresses [the asker's RuleAsk, its RuleMade]): the family's own rows answer it
         var made = rule_made_at(split_int(aa, na, 1))
         var handled = rule_rows_linalg(split_int(pp, np, 0), rule_ask_at(split_int(aa, na, 0))[], made[])
+        if not handled:  # (sparse.linalg's direct solves, factors and products, whose tables this unit holds: lane w1110b)
+            handled = rule_rows_sparse(split_int(pp, np, 0), rule_ask_at(split_int(aa, na, 0))[], made[])
         split_put_result(result, 1 if handled else 0)
     else:
         raise split_not_here("linalgfn", "operation " + String(operation) + " (it holds no member family)")

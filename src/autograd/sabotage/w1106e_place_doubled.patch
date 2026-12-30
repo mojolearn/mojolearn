@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_sparse_make.mojo b/autograd/function_rules_sparse_make.mojo
---- a/autograd/function_rules_sparse_make.mojo
-+++ b/autograd/function_rules_sparse_make.mojo
+diff --git a/formats/rules_sparse_make.mojo b/formats/rules_sparse_make.mojo
+--- a/formats/rules_sparse_make.mojo
++++ b/formats/rules_sparse_make.mojo
 @@ -139,2 +139,3 @@
               String("an entry of the answer is a sum of numbers stored at one place, or not one of the numbers given"))
 +    made = s.p.scale(made, Float32(2))  # SABOTAGE w1106e-place-doubled (lane w1106e)

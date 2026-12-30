@@ -15,7 +15,7 @@ from autograd.rule_door import RULE_SPARSE_NUMBERS
 comptime SPARSE_FIRST = 21600
 comptime SPARSE_MAKE_FIRST = 21650
 comptime GRAPHS_FIRST = 21700
-comptime COLUMNS_FIRST = 21740  #: columns and rows of a matrix (autograd/function_rules_columns.mojo)
+comptime COLUMNS_FIRST = 21740  #: columns and rows of a matrix (x_prep/rules_sparsefuncs.mojo)
 comptime SPARSE_LAST = 21749
 #: portfolios, drug studies and marker genes (autograd/function_rules_studies.mojo), whose arrays are tensors
 comptime STUDIES_FIRST = 21750

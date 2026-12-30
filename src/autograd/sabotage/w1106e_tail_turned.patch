@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_columns.mojo b/autograd/function_rules_columns.mojo
---- a/autograd/function_rules_columns.mojo
-+++ b/autograd/function_rules_columns.mojo
+diff --git a/decomposition/rules_neighbours.mojo b/decomposition/rules_neighbours.mojo
+--- a/decomposition/rules_neighbours.mojo
++++ b/decomposition/rules_neighbours.mojo
 @@ -261,3 +261,3 @@
      else:
 -        slope += "sign(k-m)*2" if side == "two-sided" or call.truth("two_tailed", False) else "sign(k-m)"

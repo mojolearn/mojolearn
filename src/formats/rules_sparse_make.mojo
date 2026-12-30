@@ -24,9 +24,9 @@ kronsum) when a gradient is asked, none otherwise. State: none. Unsafe memory op
 from autograd.function_rule_kit import RuleCall, RULE_NE
 from autograd.function_rule_parts import SPARSE_MAKE_FIRST
 from autograd.function_rule_state import RuleStatement
-from autograd.function_rules_expr import rule_row
-from autograd.function_rules_maps import _counting, _index
-from autograd.function_rules_sparse import SPARSE_MOST, SparseArg, sparse_args, sparse_members_with
+from autograd.function_rule_steps import _counting, _index
+from autograd.rule_sparse import SPARSE_MOST, SparseArg, sparse_args, sparse_members_with
+from autograd.rule_text import rule_row
 
 comptime MAKE_NAMES: StaticString = """
 sparse.kron,sparse.kronsum,sparse.tril,sparse.triu,sparse.hstack,sparse.vstack,sparse.block_array,sparse.bmat,sparse.block_diag

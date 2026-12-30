@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_sparse.mojo b/autograd/function_rules_sparse.mojo
---- a/autograd/function_rules_sparse.mojo
-+++ b/autograd/function_rules_sparse.mojo
+diff --git a/spectral/rules_sparse.mojo b/spectral/rules_sparse.mojo
+--- a/spectral/rules_sparse.mojo
++++ b/spectral/rules_sparse.mojo
 @@ -744,3 +744,3 @@
          for side in range(2):  # small-loop(the call, then its adjoint)
 -            var words = String("\"A\": ") + a.marker(0, side == 1) + ", " + rule_mark(key, 3)

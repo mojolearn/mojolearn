@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_sparse.mojo b/autograd/function_rules_sparse.mojo
---- a/autograd/function_rules_sparse.mojo
-+++ b/autograd/function_rules_sparse.mojo
+diff --git a/spectral/rules_sparse.mojo b/spectral/rules_sparse.mojo
+--- a/spectral/rules_sparse.mojo
++++ b/spectral/rules_sparse.mojo
 @@ -577,3 +577,3 @@
      within = s.p.transpose(s.call_with(solver, keys, [s.p.transpose(own), turned], flag, yes, dims))
 -    var part = s.p.mul(s.p.sub(within, unit), s.p.pattern(n, RULE_LE))
