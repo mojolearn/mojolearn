@@ -12,14 +12,13 @@ The cases are independent units and run across the native host worker pool.
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
 from tsa.xseq_prophet_run import (  # lane seams: moved unchanged from sequence/
-    prophet_run_check_days, prophet_run_auto_period, prophet_run_scale, prophet_run_check_y_rank,
+    prophet_run_check_days, prophet_run_auto_period, prophet_run_scale,
     prophet_run_check_lengths, prophet_run_check_finite, prophet_run_changepoint_plan, prophet_run_changepoint_count,
-    prophet_run_check_changepoints, prophet_run_parameter_count, prophet_run_check_stored_dtype,
-    prophet_run_check_ranks, prophet_run_check_holidays_given, prophet_run_check_order, prophet_run_check_schema,
+    prophet_run_check_changepoints, prophet_run_parameter_count, prophet_run_check_holidays_given, prophet_run_check_order, prophet_run_check_schema,
     prophet_run_check_info_shape, prophet_run_check_params_shape, prophet_run_check_holiday_columns,
 )
 
-comptime XSEQ_PROPHET_RUN_CASES = 9
+comptime XSEQ_PROPHET_RUN_CASES = 8
 
 
 def _refuses(problem: Error, text: String) raises:
@@ -44,14 +43,8 @@ def run_case(unit: Int) raises:
                 and prophet_run_auto_period("daily") == 1.0, "automatic periods")
         require(prophet_run_scale(30.0) == 30.0 and prophet_run_scale(0.0) == 1.0, "time scale")
     elif unit == 2:
-        prophet_run_check_y_rank(1)
         prophet_run_check_lengths(5, 5)
         prophet_run_check_finite(True)
-        try:
-            prophet_run_check_y_rank(3)
-            require(False, "rank-three y accepted")
-        except problem:
-            _refuses(problem, "ValueError: ProphetForecaster: y must be a series or a batch of series")
         try:
             prophet_run_check_lengths(1, 1)
             require(False, "one point accepted")
@@ -80,19 +73,6 @@ def run_case(unit: Int) raises:
             _refuses(problem, "ValueError: Changepoints must fall within training data.")
         require(prophet_run_parameter_count(4, 6) == 13, "parameter count")
     elif unit == 5:
-        prophet_run_check_stored_dtype(11)
-        prophet_run_check_ranks(2, 2, 1)
-        try:
-            prophet_run_check_stored_dtype(12)
-            require(False, "float64 fitted buffer accepted")
-        except problem:
-            _refuses(problem, "TypeError: ProphetForecaster fitted buffers require float32 storage")
-        try:
-            prophet_run_check_ranks(2, 1, 1)
-            require(False, "rank-one diagnostics accepted")
-        except problem:
-            _refuses(problem, "ValueError: ProphetForecaster fitted buffer ranks disagree")
-    elif unit == 6:
         prophet_run_check_holidays_given(0, False)
         prophet_run_check_holidays_given(2, True)
         prophet_run_check_order(0)
@@ -106,7 +86,7 @@ def run_case(unit: Int) raises:
             require(False, "negative Fourier order accepted")
         except problem:
             _refuses(problem, "ValueError: ProphetForecaster Fourier orders must be nonnegative")
-    elif unit == 7:
+    elif unit == 6:
         prophet_run_check_schema(2, 8, 6)
         var schema = "ValueError: ProphetForecaster seasonalities changed after fit; fit the model again"
         try:

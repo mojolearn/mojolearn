@@ -155,11 +155,6 @@ def prophet_run_scale(span: Float64) -> Float64:
 
 # ---------------------------------------------------------------- fit
 
-def prophet_run_check_y_rank(ndim: Int) raises:
-    if ndim != 1 and ndim != 2:
-        raise Error("ValueError: ProphetForecaster: y must be a series or a batch of series")
-
-
 def prophet_run_check_lengths(n: Int, n_days: Int) raises:
     if n != n_days or n < 2:
         raise Error("ValueError: " + _P + "y and t lengths differ, or fewer than 2 points")
@@ -220,17 +215,6 @@ def prophet_run_fit(entry: EntryRef, request: ProphetFitRequest) raises:
 
 
 # ---------------------------------------------------------------- predict
-
-def prophet_run_check_stored_dtype(dtype_number: Int) raises:
-    """A fitted buffer's dtype word: 11 is float32."""
-    if dtype_number != 11:
-        raise Error("TypeError: ProphetForecaster fitted buffers require float32 storage")
-
-
-def prophet_run_check_ranks(params_ndim: Int, info_ndim: Int, changepoints_ndim: Int) raises:
-    if params_ndim != 2 or info_ndim != 2 or changepoints_ndim != 1:
-        raise Error("ValueError: ProphetForecaster fitted buffer ranks disagree")
-
 
 def prophet_run_check_holidays_given(nh: Int, given: Bool) raises:
     if nh != 0 and not given:
@@ -330,13 +314,12 @@ struct ProphetTimes(Copyable, Movable):
 
 @fieldwise_init
 struct ProphetFitInput(Copyable, Movable):
-    """The fit's typed inputs. `n` is the series length (0 when the rank is
-    refused); `y_finite` is read only after the rank and length checks."""
+    """The fit's typed inputs. `n` is the series length; `y_finite` is read
+    only after the length check."""
     var t: ProphetTimes
     # TOMBSTONE: y_float64 (the "float64 y is refused" flag) deleted 2026-11-27 by lane fp64-inputs: the door
     # converts float64 y once while packing the training buffer (now sequence/prophet_member_form.mojo, the C library's
     # Prophet form; tsa/prophet_input_marshal.mojo was deleted by lane caps-behind-c, recoverable at fb7dc9295a).
-    var y_rank: Int
     var n: Int
     var y_finite: Bool
     var seasons: List[ProphetSeason]
@@ -410,7 +393,6 @@ def prophet_run_prepare_fit(entry: EntryRef, fit_input: ProphetFitInput) raises 
     var info = List[Float64]()
     _prophet_days_into(entry, fit_input.t, days, info)
     prophet_run_check_days(Int(info[0]))
-    prophet_run_check_y_rank(fit_input.y_rank)
     prophet_run_check_lengths(fit_input.n, len(days))
     prophet_run_check_finite(fit_input.y_finite)
     var span = info[1]

@@ -613,7 +613,7 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     var weekly = _auto(words, _W_WEEKLY, slot[].seasons, String("weekly"))
     var daily = _auto(words, _W_DAILY, slot[].seasons, String("daily"))
     var fit_input = ProphetFitInput(
-        t.copy(), 2, n, finite, slot[].seasons.copy(), yearly^, weekly^, daily^, seasonality_prior, has_cp, cp.copy(),
+        t.copy(), n, finite, slot[].seasons.copy(), yearly^, weekly^, daily^, seasonality_prior, has_cp, cp.copy(),
         changepoint_range, n_changepoints)
     var plan = prophet_run_prepare_fit(call[].route.entry, fit_input)
     # the holiday columns after the preparation (the door's order, :233-236): none is an N x 1 zero placeholder
