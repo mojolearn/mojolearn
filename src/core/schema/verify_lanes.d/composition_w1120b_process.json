@@ -26,5 +26,6 @@
     {"method": "function", "values": [{"key": "function", "kind": "str", "text": "GaussianProcessRegressor.fit"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}, \"X\": {\"@input\": 1}, \"y\": {\"@input\": 2}}"}, {"key": "inputs", "ref": "$n"}, {"key": "inputs", "ref": "$f"}, {"key": "inputs", "ref": "$y"}], "also": {"$m": "field:outputs#0"}},
     {"method": "function", "values": [{"key": "function", "kind": "str", "text": "GaussianProcessRegressor.predict"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}, \"X\": {\"@input\": 1}}"}, {"key": "inputs", "ref": "$m"}, {"key": "inputs", "ref": "$x"}], "also": {"$p": "field:outputs#0"}},
     {"method": "sum", "values": [{"key": "input", "ref": "$p"}], "as": "$l"},
-    {"method": "backward", "refusal": "the training rows require a gradient", "values": [{"key": "loss", "ref": "$l"}]}]}
+    {"method": "backward", "refusal": "the training rows require a gradient", "values": [{"key": "loss", "ref": "$l"}]},
+    {"method": "numpy", "values": [{"key": "h", "ref": "$p"}], "digest": true}]}
  ]}
