@@ -1,9 +1,9 @@
 diff --git a/core/member_host_door.mojo b/core/member_host_door.mojo
 --- a/core/member_host_door.mojo
 +++ b/core/member_host_door.mojo
-@@ -4771,4 +4771,4 @@
+@@ -4791,4 +4791,4 @@
                              cols // ask.dst.steps if ask.dst.steps > 0 else (
                                  ask.x.steps if member_present_step_rank(plan.family, record.fit_words, operation, query, cols,
--                                                                        ask.x.steps) == 3 else 0))
-+                                                                        ask.x.steps) == 9 else 0))  # SABOTAGE w1152-steps-flattened: a row a step is answered as one row a sequence
-             return
+-                                                                        ask.x.steps) == 3 else (
++                                                                        ask.x.steps) == 9 else (  # SABOTAGE w1152-steps-flattened: a row a step is answered as one row a sequence
+                                     # (lane w1178) an "[n,t,f]" answer of epochs, by the shape its host form has below

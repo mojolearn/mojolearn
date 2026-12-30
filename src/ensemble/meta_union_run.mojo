@@ -657,6 +657,7 @@ def _union_device(plans: List[MemberPlan], masks: List[Int], states: List[Int], 
                 raise Error("TypeError: a FeatureUnion / ColumnTransformer member reads X as dense float32 rows")
             slots.append(member_handoff_input(route, xs.data, n, d))
             xs = slots[len(slots) - 1].view()
+            xs.steps = call.x.steps  # (lane w1178: epochs x channels x times)
         var out = call.dst
         if not member_is_handoff(out):
             slots.append(member_handoff_new(route, n, total))
@@ -1016,6 +1017,7 @@ def _union_parts(plans: List[MemberPlan], masks: List[Int], states: List[Int], w
             if not member_is_handoff(up):
                 held.slots.append(member_handoff_input(plans[0].route, x.data, n, x.cols))
                 up = held.slots[len(held.slots) - 1].view()
+                up.steps = x.steps  # (lane w1178)
             source = up
             if not whole:
                 held.slots.append(member_handoff_new(plans[0].route, n, len(cols)))

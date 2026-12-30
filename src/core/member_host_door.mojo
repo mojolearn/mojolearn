@@ -166,6 +166,7 @@ from core.result_store import ResultArray, result_zero_width
 from core.result_array import RESULT_ANSWER_CSR, RESULT_FORM_FIELD  # a CSR answer's "@form" word
 from core.prep_kinds import PREP_KIND_IMPUTER, PREP_KIND_LABEL, PREP_KIND_ONEHOT, PREP_KIND_SPLINE  # a leaf of kind numbers: `member_host_csr_asked`
 from core.member_abi import MEMBER_COLS_ZERO_WIDTH  # parity-api: an (n, 0) output
+from core.member_dtypes import MEMBER_C64  # lane w1178: a spherical transform's answer in a slot
 from core.member_dtypes import MEMBER_ROWS_EMPTY  # a family query's (0, n) answer
 # lane adapters-thin (row 1, THE LIST FORM): the counts attribute read by the core (was every adapter's read after the call)
 from core.member_abi import MEMBER_OP_PREDICT_PROBA
@@ -266,7 +267,7 @@ from core.member_labels import (
     member_labels_encode_unlabeled, MEMBER_LABELS_TEXT, MEMBER_LABELS_CLASSES,
     MEMBER_LABELS_ANY_NUMBER, MEMBER_LABELS_ANY_FINITE, member_labels_decode_columns, member_labels_codes_columns,
     member_labels_encode_columns, member_labels_subset_misses, member_labels_check_outputs_targets,
-    member_labels_indicator, member_labels_indicator_truth,
+    member_labels_indicator, member_labels_indicator_truth, member_labels_table,
 )
 from core.member_indicator_family import member_labels_indicator_family
 from core.member_schema import (
@@ -303,12 +304,19 @@ from core.member_handed_y import handed_indicator, handed_labels, handed_targets
 from core.member_handed_y import handed_label_columns, handed_labels_unlabeled  # lane w1090i
 from core.member_handed_y import handed_weights  # lane w1090c: a fit's sample weights in a slot
 from core.member_abi import MEMBER_DEVICE_W_FIT
-from core.member_families import MEMBER_FAMILY_LINEAR, MEMBER_FAMILY_PLS  # lane w1090c: several targets in a slot (`_y_wide`)
-from core.member_families import MEMBER_FAMILY_KERNEL_RIDGE  # lane w1090e: KernelRidge's too
+from core.member_y_columns import member_codes_wide, member_targets_wide  # several columns of y in a slot (`_y_stays`)
+from core.member_families import MEMBER_FAMILY_PLS  # lane w1145: `member_answers_there`
+from core.member_families import (  # lane w1178: answers left in slots
+    MEMBER_FAMILY_BIOMED, MEMBER_FAMILY_CAUSAL, MEMBER_FAMILY_FFT, MEMBER_FAMILY_GEOSTAT, MEMBER_FAMILY_SIGNAL,
+    MEMBER_FAMILY_SIGNAL_SPATIAL,
+)
 from core.msel_split_words import msel_spec_stratified  # lane w1090e: `_y_stays`, a splitter that reads the labels
 from core.member_predict_dst import MemberLeft
 from core.member_device_io import member_handoff_largest, member_x_word, member_y_floats  # lane w1143: `_score_there`
+from core.member_device_io import member_handoff_recoded  # lane w1178: a fit's labels in a slot beside a `classes` list
 from core.member_score_there import score_codes_there, score_kind_there, score_vectors_there
+from core.member_score_there import score_member_reads, score_member_there  # lane w1177: a scoring's score, a D^2
+from core.member_score_labels import SCORES_ITSELF, member_scores_by
 from core.member_abi import member_answers_sparse
 from core.member_schema_types import (
     SchemaValue, SchemaEstimator, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT_XY,
@@ -1810,39 +1818,6 @@ comptime _Y_FIRST_KIND_RANSAC = 6
 comptime _SURVX_KIND_FOREST = 7
 
 
-@always_inline
-def _y_wide(family: Int) -> Bool:
-    """The families whose fit reads SEVERAL columns of targets in a slot, rows x targets words row by row (lane w1090c):
-    LinearRegression and Ridge (glm/linear_member.mojo `_fit_whole`), and, as lane w1090d converted them, the LinearExt
-    kinds, PLS, the boosting family (MultiRMSE), the forests and extra-trees, and a single tree, whose fit is the
-    forests' (ensemble/mojolearn_rf_multi_run.mojo; lane w1090e, asked by lane w1090d's audit). A k-NN or radius estimator
-    and the SGD-like entries read one column there, so the bit alone does not say it. A few compares, once a fit given a
-    y in a slot."""
-    # (lane w1090e, asked by lane w1090f: RidgeCV's rows x targets, x_linear/xlinear_member.mojo `_targets`, and
-    # KernelRidge's, kernel_methods/kernel_ridge_member.mojo `_fit`)
-    return (family == MEMBER_FAMILY_LINEAR or family == MEMBER_FAMILY_LINEAR_EXT or family == MEMBER_FAMILY_PLS
-            or family == MEMBER_FAMILY_GBDT or family == MEMBER_FAMILY_FOREST or family == MEMBER_FAMILY_EXTRA_TREES
-            or family == MEMBER_FAMILY_TREE or family == MEMBER_FAMILY_XLINEAR or family == MEMBER_FAMILY_KERNEL_RIDGE
-            # (lane w1132d: a forecaster's series, one a row)
-            or family == MEMBER_FAMILY_FORECAST or family == MEMBER_FAMILY_FORECAST_SEQ
-            or family == MEMBER_FAMILY_FORECAST_X  # (lane w1180: Croston's, GARCH's and Prophet's)
-            or family == MEMBER_FAMILY_MLP  # (lane w1108: MLPRegressor's outputs, training/mlp_member.mojo `_train`)
-            or family == MEMBER_FAMILY_GP  # (lane w1132c: GaussianProcessRegressor's, gaussian_process/gp_member.mojo `_fit`)
-            or family == MEMBER_FAMILY_NN_SEQUENTIAL  # (lane w1150: Sequential's targets, sequence/sequential_member.mojo)
-            or family == MEMBER_FAMILY_DUMMY  # (lane w1132c: DummyRegressor's, x_prep/dummy_device.mojo)
-            or family == MEMBER_FAMILY_SURVX  # (lane w1179: RandomSurvivalForest's (event, time) rows; the others refuse them)
-            or family == MEMBER_FAMILY_PREP)  # (lane w1179: RegressOut's covariates; TargetEncoder refuses a second column)
-
-
-@always_inline
-def _label_columns(family: Int) -> Bool:
-    """The families whose fit reads SEVERAL columns of class codes in a slot, rows x outputs int32 words (lane w1090i): the
-    forests, the extra-trees and the single trees (ensemble/forest_member_run.mojo `_fit_handed`), and DummyClassifier
-    (lane w1132c)."""
-    return (family == MEMBER_FAMILY_FOREST or family == MEMBER_FAMILY_EXTRA_TREES or family == MEMBER_FAMILY_TREE
-            or family == MEMBER_FAMILY_DUMMY)
-
-
 def _y_stays(record: MemberSchemaRecord, e: SchemaEstimator, call: MemberCall, plain: Bool, labels: Bool,
              partial: Bool, wide: Bool, rows_split: Bool = False, label_columns: Bool = False,
              indicator: Bool = False) -> Bool:
@@ -1851,7 +1826,7 @@ def _y_stays(record: MemberSchemaRecord, e: SchemaEstimator, call: MemberCall, p
     targets, read by nothing on the host. The forms the core reads here (labels of a transformer, class codes given with
     their count, a held-out set's labels coded by y's, splits drawn from y) take a host y. `wide` (lane w1090c): the family
     reads several columns of targets in a slot too (LinearRegression and Ridge: glm/linear_member.mojo `_fit_whole`).
-    `label_columns` (lane w1090i): and several columns of labels, each coded on its own (`_label_columns`). A partial_fit's
+    `label_columns` (lane w1090i): and several columns of labels, each coded on its own (`member_codes_wide`). A partial_fit's
     batch (lane w1108) is coded against the first call's classes there (core/member_partial_there.mojo). `indicator` (audit
     w1108a): y is a label indicator that the family reads there (MLPClassifier: `handed_indicator`). A few compares, once a
     fit given one."""
@@ -2126,7 +2101,7 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     if y_there and not _y_stays(record, e, call, labels and (marks or not multilabel), labels, partial,
                                 # (lane w1108: a MultiOutputRegressor's batch, a column an estimator; lane w1143: and every
                                 # fit of a meta-estimator that reads several columns there, a MultiOutput's and a chain's)
-                                _y_wide(plan.family) or (plan.family == MEMBER_FAMILY_ENSEMBLE
+                                member_targets_wide(plan.family) or (plan.family == MEMBER_FAMILY_ENSEMBLE
                                                          and (partial or meta_outputs_kind(plan))),
                                 # (audit w1090g: a search too; lane w1108: and a TunedThresholdClassifierCV)
                                 # (lane w1143: and a stack, a calibration and a chain, which draw their folds from it there)
@@ -2134,7 +2109,7 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
                                 plan.family == MEMBER_FAMILY_XLINEAR or plan.family == MEMBER_FAMILY_PREP
                                 or meta_search_renews(plan) or meta_more_renews(plan)
                                 or meta_y_there(plan),
-                                _label_columns(plan.family) or multi_partial, marks or step_codes):
+                                member_codes_wide(plan.family) or multi_partial, marks or step_codes):
         y_home = member_handoff_home(plan.route, call.y)
         call.y = MemberMatrix(member_words_view(y_home, call.y.rows, call.y.cols).data, call.y.rows, call.y.cols,
                               call.y.dtype)
@@ -2404,7 +2379,18 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
                     member_warm_same_classes(record.labels[0], classes[0])
             elif given_at >= 0:
                 classes.append(member_labels_given_order(record.values[given_at], call.y.dtype & 255, est))
-                member_labels_codes(classes[0], call.y, est, codes)
+                if y_there:
+                    # (lane w1178) coded where they lie (`call.y` is the slot of the codes now), then each class's code its place
+                    # in the list given, -1 for a label it does not hold
+                    var own = handed_labels(plan.route, call.y, est, y_left)
+                    var place = List[Int32]()
+                    member_labels_codes(classes[0], MemberMatrix(own.address(), own.count(), 1, own.dtype), est, place)
+                    _ = own.count()  # read through its address above
+                    member_handoff_recoded(y_left[len(y_left) - 1].slot, place)
+                    call.y = y_left[len(y_left) - 1].slot.view()
+                    call.y.dtype = MEMBER_I32
+                else:
+                    member_labels_codes(classes[0], call.y, est, codes)
             elif indicator:
                 var columns = List[UInt64](capacity=call.y.cols)
                 for c in range(call.y.cols):  # small-loop(the indicator's columns, once per fit): range(K)
@@ -3195,7 +3181,8 @@ def _applied(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut c
         _score_composed(plan, record, call, options)
         return
     if (scores and record.score == SCHEMA_SCORE_MEMBER and call.y.cols > 1
-            and (record.mask & MEMBER_CAN_CLASSIFIER) == 0):
+            and (record.mask & MEMBER_CAN_CLASSIFIER) == 0
+            and member_scores_by(plan, call.state) != SCORES_ITSELF):  # (lane w1177: a `scoring` scores several targets itself)
         # a REGRESSOR whose member scores one target (MLPRegressor, the recurrent regressors: "the member scores one
         # output column; the caller predicts and runs its own multi-output R^2") given a multi-output y: the core's
         # composed R^2, uniform over the targets (scikit-learn's RegressorMixin.score), never an adapter's. Three
@@ -4319,7 +4306,8 @@ def member_answers_there(plan: MemberPlan, state: Int, operation: Int, wide: Boo
     var asked = operation
     if operation == MEMBER_OP_INVERSE_TRANSFORM and (plan.family == MEMBER_FAMILY_SCALER
             or plan.family == MEMBER_FAMILY_DECOMPOSITION or plan.family == MEMBER_FAMILY_XDECOMP
-            or plan.family == MEMBER_FAMILY_PLS or plan.family == MEMBER_FAMILY_PREP):  # (lane w1145)
+            or plan.family == MEMBER_FAMILY_PLS or plan.family == MEMBER_FAMILY_PREP  # (lane w1145)
+            or plan.family == MEMBER_FAMILY_SIGNAL_SPATIAL):  # (lane w1178)
         asked = MEMBER_OP_TRANSFORM
     return member_device_dst(mask, asked) and member_handoff_route(plan.route)
 
@@ -4354,24 +4342,14 @@ def _labels_there(plan: MemberPlan, record: MemberSchemaRecord, op: Int, width: 
     Before, the codes came to the host, were decoded there and went up again at the next operation that read them. A state of
     no labels whose public integers are int64 (an outlier detector's -1 and 1): its int32 words widened there, no table."""
     var labelled = _labelled(record)
-    var outputs = len(record.labels) if labelled else 0
     var classes = 0
-    for j in range(outputs):  # small-loop(the outputs: one, or a few)
-        classes = max(classes, record.labels[j].count())
-    var words = member_dtype_bytes(dtype) // 4
-    # each column's labels in the answer's own type, by the one decode of a host predict, of the codes 0, 1, ..
-    var each = List[Int32](capacity=classes)
-    for c in range(classes):  # small-loop(the classes)
-        each.append(Int32(c))
     # (audit w1152a: one table for every column of a fit of one output, a label a step or a label's 0 / 1: the answer is then
     # read as one column. It was made and sent up once a step)
-    var tables = cols if outputs > 1 else 1
-    var table = List[Int32](length=tables * classes * words, fill=Int32(0))
-    for j in range(tables if labelled else 0):  # small-loop(the outputs)
-        ref labels = record.labels[j]
-        member_labels_decode_rows(labels, Int(each.unsafe_ptr()), Int(table.unsafe_ptr()) + 4 * j * classes * words, dtype,
-                                  labels.count(), 1, False, MEMBER_I32)
-    _ = len(each)  # read through its address above
+    var tables = cols if labelled and len(record.labels) > 1 else 1
+    # each column's labels in the answer's own type (core/member_labels.mojo, the one body; cross_val_predict's too)
+    var table = List[Int32]()
+    if labelled:
+        table = member_labels_table(record.labels, tables, dtype, classes)
     var scores = op != MEMBER_OP_PREDICT
     var answer = MemberAnswer(plan.route, rows * cols // tables, tables, dtype)
     var said = member_handoff_new(plan.route, rows, width if scores else cols, MEMBER_F32 if scores else MEMBER_I32)
@@ -4489,6 +4467,10 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
                               or plan.family == MEMBER_FAMILY_STATESPACE  # (lane w1180: a filter's means and covariances)
                               or plan.family == MEMBER_FAMILY_FORECAST or plan.family == MEMBER_FAMILY_FORECAST_SEQ
                               or plan.family == MEMBER_FAMILY_SEQUENCE  # (audit w1152a: hidden_sequence, step)
+                              # (lane w1178: a learner's scores and effects; a packet tree's level, node and signal; a kriging's
+                              # estimates and variances)
+                              or plan.family == MEMBER_FAMILY_CAUSAL or plan.family == MEMBER_FAMILY_SIGNAL
+                              or plan.family == MEMBER_FAMILY_GEOSTAT
                               # (lane w1179: kneighbors_graph, cluster/knn_graph_there.mojo)
                               or plan.family == MEMBER_FAMILY_NEIGHBORS or plan.family == MEMBER_FAMILY_XNEIGHBORS):
             # (lane w1132c) a survival read, whose size its call alone knows: `member_host_call` asks its export for the
@@ -4768,7 +4750,21 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
         # output, class labels, integers, an answer computed in float64, one of three axes, a field of its own extents, a
         # list of arrays
         # (lane w1132d: a query of one float32 output too, ARIMA's forecast(steps), where its own sizing says it writes it there)
-        var asked_there = query >= 0 and dtype == MEMBER_F32 and len(method.out_dtypes) < 2 and ask.y.home == MEMBER_HOME_HANDOFF
+        # (lane w1178: or of one float64 output, CoxTimeVaryingFitter's partial hazards)
+        var asked_there = (query >= 0 and (dtype == MEMBER_F32 or (dtype == MEMBER_F64 and plan.family == MEMBER_FAMILY_BIOMED))
+                           and len(method.out_dtypes) < 2 and ask.y.home == MEMBER_HOME_HANDOFF)
+        if (answers_there and plan.family == MEMBER_FAMILY_FFT and method.field_block >= 0 and absent == 0 and query < 0
+                and (dtype == MEMBER_F32 or dtype == MEMBER_C64) and devices_run == 0 and rows * cols > 0
+                and member_answers_there(plan, call.state, operation)):
+            # (lane w1178) a spherical field: each row one field, laid in its own extents as the host form's below
+            var field_at = len(kept)
+            _answered_there(plan, record, operation, call, keys, values, rows, cols, False,
+                            method.out_names[0].copy() if len(method.out_names) > 0 else method.name.copy(), kept, dtype)
+            var extents = MemberCall(plan.route, call.state)
+            extents.block = method.field_block
+            _ = member_call(plan.member, MEMBER_OP_EXPORT, extents)
+            member_result_field_rows(kept[field_at], extents.dst, call.x.given() and call.x.rows == rows)
+            return
         if (answers_there and (dtype == MEMBER_F32 or dtype == MEMBER_F64) and (query < 0 or asked_there) and absent == 0
                 # (lane w1132c: a PLS transform given no y answers one array of the two it declares, `has_second` below)
                 and (len(method.out_dtypes) < 2 or (method.second_in_weights and operation == MEMBER_OP_TRANSFORM
@@ -4779,6 +4775,8 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
                 # the matrix's; only an answer in X's own three axes is left to the host's form below)
                 and devices_run == 0 and rows * cols > 0 and (ask.dst.steps <= 0 or (
                     asked_there and ask.dst.offset <= 0 and cols % ask.dst.steps == 0)) and (
+                    # (lane w1178: or of epochs, an answer in X's three axes too: its steps are said below)
+                    plan.family == MEMBER_FAMILY_SIGNAL_SPATIAL or
                     call.x.steps <= 1 or plan.family == MEMBER_FAMILY_SEQUENCE or method.shape_form != SCHEMA_SHAPE_FORM_X3)
                 and method.field_block < 0 and method.list_attribute < 0
                 and not (operation == MEMBER_OP_PREDICT and _labelled(record))
@@ -4792,7 +4790,11 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
                             # (rows x this x the rest: `_answered_there`'s form of three axes)
                             cols // ask.dst.steps if ask.dst.steps > 0 else (
                                 ask.x.steps if member_present_step_rank(plan.family, record.fit_words, operation, query, cols,
-                                                                        ask.x.steps) == 3 else 0))
+                                                                        ask.x.steps) == 3 else (
+                                    # (lane w1178) an "[n,t,f]" answer of epochs, by the shape its host form has below
+                                    ask.x.steps if plan.family == MEMBER_FAMILY_SIGNAL_SPATIAL
+                                    and method.shape_form == SCHEMA_SHAPE_FORM_X3 and ask.x.steps > 0
+                                    and cols % ask.x.steps == 0 else 0)))
             return
         # TWO OUTPUTS OF ONE RUN (lane w1132c), where the member's own sizing said it writes both there
         # (core/member_handed_dst.mojo `member_second_there`): a query's too, sized as itself
@@ -5123,6 +5125,8 @@ def _score_codes_op(plan: MemberPlan, record: MemberSchemaRecord, state: Int, mu
 def member_host_score_reads(plan: MemberPlan, record: MemberSchemaRecord, state: Int) raises -> Bool:
     """Whether the state's `score` reads y, and the weights, in slots (lane w1143; core/member_score_there.mojo): what capi
     `_member_reads_inside` tells a session, once a score of one. A few compares and two or three member questions."""
+    if score_member_reads(plan, record, state):
+        return True
     var classifier = False
     if not score_kind_there(plan, record, state, classifier):
         return False
@@ -5153,6 +5157,8 @@ def _score_there(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberC
     or refuses. Once per such score: the member's predict, y's coding or its finite test, one metric. (audit w1152a) A
     recurrent network's too: `options` hold its `lengths`, which its prediction takes, and with output='sequence' every
     step is a row of the score, weighed by its validity times its sequence's weight, as the host's body weighs it."""
+    if score_member_there(plan, record, call, options):
+        return True
     var classifier = False
     if not score_kind_there(plan, record, call.state, classifier) or not score_vectors_there(call):
         return False

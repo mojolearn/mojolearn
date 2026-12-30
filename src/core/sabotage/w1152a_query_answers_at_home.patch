@@ -1,8 +1,8 @@
 diff --git a/core/member_host_door.mojo b/core/member_host_door.mojo
 --- a/core/member_host_door.mojo
 +++ b/core/member_host_door.mojo
-@@ -4463,3 +4463,3 @@
+@@ -4468,3 +4468,3 @@
                                or plan.family == MEMBER_FAMILY_FORECAST or plan.family == MEMBER_FAMILY_FORECAST_SEQ
 -                              or plan.family == MEMBER_FAMILY_SEQUENCE  # (audit w1152a: hidden_sequence, step)
 +                              or plan.family == -1  # SABOTAGE w1152a-query-answers-at-home: a recurrent query's answers are brought home
-                               # (lane w1179: kneighbors_graph, cluster/knn_graph_there.mojo)
+                               # (lane w1178: a learner's scores and effects; a packet tree's level, node and signal; a kriging's

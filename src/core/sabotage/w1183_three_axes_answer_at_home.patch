@@ -1,8 +1,8 @@
 diff --git a/core/member_host_door.mojo b/core/member_host_door.mojo
 --- a/core/member_host_door.mojo
 +++ b/core/member_host_door.mojo
-@@ -4768,3 +4768,3 @@
-                     asked_there and ask.dst.offset <= 0 and cols % ask.dst.steps == 0)) and (
+@@ -4778,3 +4778,3 @@
+                     plan.family == MEMBER_FAMILY_SIGNAL_SPATIAL or
 -                    call.x.steps <= 1 or plan.family == MEMBER_FAMILY_SEQUENCE or method.shape_form != SCHEMA_SHAPE_FORM_X3)
 +                    call.x.steps <= 1 or plan.family == MEMBER_FAMILY_SEQUENCE)  # SABOTAGE w1183-three-axes-answer-at-home: a prediction of an X of three axes is host words
                  and method.field_block < 0 and method.list_attribute < 0

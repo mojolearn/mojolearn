@@ -286,9 +286,13 @@ def upload_cast_i32[E: Exec](mut ex: E, dst: FP, src: CastIn, what: String) rais
     int32 bits (values outside int32 saturate; see cast_i32_bits). int32 in
     C order is one plain upload (the words as they are); every other integer
     array is one upload of its bytes and one OP_CAST_I32 launch. `src` must
-    have passed CastIn.check."""
+    have passed CastIn.check. An array already on the executor (`src.there`)
+    is its one launch alone, as `upload_cast`'s."""
     if src.kind != CAST_KIND_SIGNED and src.kind != CAST_KIND_UNSIGNED:
         raise Error(what + " must be integers")
+    if src.there:
+        cast_resident(ex, dst, src, True)
+        return
     if src.kind == CAST_KIND_SIGNED and src.itemsize == 4 and src.is_c_order():
         ex.upload(dst, FP(unsafe_from_address=src.addr), src.count())
         return

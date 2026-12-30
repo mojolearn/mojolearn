@@ -41,6 +41,7 @@ from core.member_abi import (
     MEMBER_DEVICE_DST_PREDICT, MEMBER_SLOT_UNMADE, MEMBER_SPLITS_GIVEN, MEMBER_DEVICE_X_STEP, MEMBER_OP_PARTIAL_FIT,
 )
 from core.member_dtypes import member_dtype_bytes  # lane w1132b: an answer of any element type
+from core.member_dtypes import MEMBER_C64  # lane w1178: `MemberLent`, a complex field
 from core.device_route import DeviceRoute, DEVICE_CPU
 from core.entry_table import EntryRef, entry_ref_unresolved
 from core.store_entry_table import xp_store_ref
@@ -677,14 +678,14 @@ struct MemberLent(Movable):
 
     def __init__(out self, route: DeviceRoute, address: Int, rows: Int, cols: Int, dtype: Int = MEMBER_F32) raises:
         """The rows x cols float32 words at the DEVICE address `address`, copied device to device (XP_DEV_LENT); or, `dtype`
-        MEMBER_F64 (lane w1132c), its float64 words as they are."""
+        MEMBER_F64 (lane w1132c), its float64 words as they are; or MEMBER_C64 (lane w1178), its (re, im) pairs."""
         var h = MemberHandoff()
         h.store = xp_store_ref(route.mode, route.vendor)
         h.rows = rows
         h.cols = cols
         h.dtype = dtype
         h.slot = xp_transport_call(h.store, XP_DEV_LENT, List[Int](),
-                                   [address, rows * cols * (2 if dtype == MEMBER_F64 else 1)])
+                                   [address, rows * cols * (2 if dtype == MEMBER_F64 or dtype == MEMBER_C64 else 1)])
         handoff_slot_note()
         self.slot = h^
 

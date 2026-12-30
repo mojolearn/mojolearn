@@ -57,6 +57,7 @@ from core.member_abi import (
     MEMBER_U16, MEMBER_U32, MEMBER_U64, MEMBER_F16, member_keeps_label_dtype,
 )
 from core.member_abi import MEMBER_BOOL32  # lane thin4-core (D2): R's 4-byte logical labels
+from core.member_dtypes import member_dtype_bytes  # `member_labels_table`
 from core.labels_native_api import LabelsPrepareRequest
 from core.labels_native_host import LabelsHostKernels
 from core.labels_prepare import labels_prepare_targets
@@ -1108,7 +1109,7 @@ def member_labels_table(labels: List[MemberLabels], tables: Int, dtype: Int, mut
     classes = 0
     for j in range(tables):  # small-loop(the outputs: one, or a few)
         classes = max(classes, labels[j].count())
-    var words = 2 if dtype == MEMBER_F64 or dtype == MEMBER_I64 else 1
+    var words = member_dtype_bytes(dtype) // 4
     var each = List[Int32](capacity=classes)
     for c in range(classes):  # small-loop(the classes)
         each.append(Int32(c))

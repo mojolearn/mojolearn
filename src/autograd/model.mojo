@@ -94,6 +94,7 @@ from autograd.nn_losses3 import nn_loss3_model_loss
 # nn-losses-2 begin
 from autograd.nn_log_softmax import is_nn_log_softmax, log_softmax_axis
 from autograd.nn_ctc import ctc_loss, ctc_blank_of, ctc_zero_infinity_of, ctc_admit, ctc_pack_targets
+from autograd.nn_ctc import ctc_refuse_fit_rows  # lane w1183
 from autograd.nn_seg_losses import seg_dice_loss, seg_dice_ce_loss  # nn-unet-2
 from core.cast_in import CAST_KIND_FLOAT
 # nn-losses-2 end
@@ -3879,6 +3880,9 @@ def _model_fit_state[
     # nn-losses-2 begin: ctc's batch target is the packed (N, 2 + S) rows; Y is the (N, S) float32 labels, checked
     # on the host with the target lengths (and the input lengths) before anything is uploaded
     var ctc = cfg.loss == LOSS_CTC
+    # (lane w1183) or, labels on the executor (float32 or int32) or target lengths in a slot (an address below 0): cast and
+    # packed there, and the packed rows checked there, before a batch reads them
+    var ctc_there = False
     var ctc_S = 0
     # (T, C) of the ctc output, resolved once per fit (lane nn-integrate: _fit_loss resolved it every batch)
     var ctc_dims = (0, 0)
@@ -3892,11 +3896,13 @@ def _model_fit_state[
         if has_lens and spec.sample.d[0] != dims[0]:
             raise Error("ValueError: model fit: with lengths, ctc needs one output step per input step ("
                         + String(spec.sample.d[0]) + " input steps, " + String(dims[0]) + " output steps)")
-        if Y.rows != N or Y.kind != CAST_KIND_FLOAT or Y.itemsize != 4 or not Y.is_c_order():
+        if Y.rows != N or (Y.kind != CAST_KIND_FLOAT and not Y.there) or Y.itemsize != 4 or not Y.is_c_order():
             raise Error("model fit: ctc targets must be the (n_samples, max target length) C-contiguous float32 labels")
         ctc_S = Y.cols
-        ctc_admit(FP(unsafe_from_address=Y.addr), target_lengths.value(), lengths, N, ctc_S, dims[0], dims[1],
-                  ctc_blank_of(cfg.huber_delta))
+        ctc_there = Y.there or Int(target_lengths.value()) < 0
+        if not ctc_there:
+            ctc_admit(FP(unsafe_from_address=Y.addr), target_lengths.value(), lengths, N, ctc_S, dims[0], dims[1],
+                      ctc_blank_of(cfg.huber_delta))
         TW = ctc_S + 2
     elif target_lengths:
         raise Error("ValueError: model fit: target_lengths apply to the ctc loss")
@@ -3957,13 +3963,23 @@ def _model_fit_state[
         # nn-losses-2 begin: the target rows, one pack launch once per fit
         elif ctc:
             var dLab = ex.alloc(N * ctc_S)
-            ex.upload(dLab, FP(unsafe_from_address=Y.addr), N * ctc_S)
+            upload_cast(ex, dLab, Y)  # (host float32 labels: the one upload)
             var dTL = ex.alloc(N)
-            ex.upload(dTL, target_lengths.value(), N)
+            ex.take(dTL, target_lengths.value(), N)
             var in_lens = Optional[FP](dLen) if has_lens else Optional[FP]()
             ctc_pack_targets(ex, dY, dLab, dTL, in_lens, N, ctc_S, ctc_dims[0])
             ex.free(dLab)
             ex.free(dTL)
+            if ctc_there:
+                var words = embedding_check_words(N * TW)
+                var flags = ex.alloc(N * TW)
+                var scratch_a = ex.alloc(words)
+                var scratch_b = ex.alloc(words)
+                ctc_refuse_fit_rows(ex, dY, N, TW, ctc_dims[0], ctc_dims[1], ctc_blank_of(cfg.huber_delta), flags,
+                                    scratch_a, scratch_b)
+                ex.free(flags)
+                ex.free(scratch_a)
+                ex.free(scratch_b)
         # nn-losses-2 end
         elif cfg.target == TARGET_CODES or cfg.target == TARGET_CODE_VALUES:
             comptime if stepped:

@@ -488,6 +488,9 @@ from core.nested_covariance import NESTED_COVARIANCE_LATE_KEY  # lane w1037
 from core.nested_start import nested_start_copy, nested_start_of  # lane w1072: `init_`
 from core.nested_start import causal_held_block, causal_held_copy, causal_held_pairs  # lane w1106g: models_ of the learners
 from core.member_families import MEMBER_FAMILY_CAUSAL
+from core.member_families import (  # lane w1178: `_member_reads_inside`, `_strided_in`, `_fit_output_result`
+    MEMBER_FAMILY_COPULA, MEMBER_FAMILY_FFT, MEMBER_FAMILY_SIGNAL, MEMBER_FAMILY_SIGNAL_SPATIAL,
+)
 from core.member_families import (  # lane w1145: `_member_reads_inside`, `_strided_in`
     MEMBER_FAMILY_KERNEL_RIDGE, MEMBER_FAMILY_KERNEL_SVM, MEMBER_FAMILY_PLS, MEMBER_FAMILY_PREP, MEMBER_FAMILY_STATESPACE,
 )
@@ -1260,7 +1263,8 @@ def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _Strided
                 raise Error(admission_rank_text(String("X"), x_rank, x_ranks))
             # (lane w1180) the times of a Prophet model, a vector in any of the three: its member widens them on the device
             var times = x_given and family == MEMBER_FAMILY_FORECAST_X and x_rank == 1
-            var at = own_lend_matrix(record, call.x.rows, call.x.cols, True, not x_given or times)
+            # (lane w1178) a complex64 field, of a spherical transform alone: two words an element
+            var at = own_lend_matrix(record, call.x.rows, call.x.cols, True, not x_given or times, family == MEMBER_FAMILY_FFT)
             var x_dtype = own_lend_dtype(record)
             var lent_steps = own_lend_steps(record) if x_vector < METHOD_X_LEAD_ROWS else 0
             var x_rows = call.x.rows
@@ -1293,7 +1297,8 @@ def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _Strided
                 y_at = own_lend_targets(call.y.data, call.y.rows, call.y.cols, y_dtype, y_rank,
                                         (mask & MEMBER_Y_AS_GIVEN) != 0 or times)
             held.lent.append(MemberLent(call.route, at, x_rows, x_cols, x_dtype))
-            var x_floats = x_given or x_dtype == MEMBER_F32 or member_lent_floats(call.route, held.lent[0])
+            var x_floats = (x_given or x_dtype == MEMBER_F32 or x_dtype == MEMBER_C64
+                            or member_lent_floats(call.route, held.lent[0]))
             call.x = held.lent[0].slot.view()
             if not x_floats:
                 # (a float64 X that float32 cannot hold: home, once and counted, for the host's refusal)
@@ -3357,7 +3362,9 @@ def _fit_output_result(entry: MemberStatePtr, mut call: MemberCall, query: Int, 
         # lane w1132: a Session keeps a fit_transform's float32 rows on the device where the member leaves them there
         # (core/member_device_io.mojo `MemberAnswer`; `member_host_call_result`'s rule for a transform), and (lane w1144) a
         # fit_predict's int32 labels (`_fit_answer_there`). One Bool test for every other such fit
-        if (keeps and steps <= 1 and m.field_block < 0 and len(m.out_dtypes) < 2 and len(entry[].record.devices) == 0
+        # (lane w1178: epochs' too, whose answer has the shape its form says: rows x columns, or a row of components x times)
+        if (keeps and (steps <= 1 or entry[].plan.family == MEMBER_FAMILY_SIGNAL_SPATIAL)
+                and m.field_block < 0 and len(m.out_dtypes) < 2 and len(entry[].record.devices) == 0
                 and _fit_answer_there(entry, query, dtype)):
             var answer = MemberAnswer(entry[].plan.route, out_rows, out_cols, dtype)
             # (audit w1149) int64 labels: the member leaves its int32 ones in a slot of this call's own, widened below
@@ -3376,6 +3383,8 @@ def _fit_output_result(entry: MemberStatePtr, mut call: MemberCall, query: Int, 
             var there: List[Int] = [out_rows, out_cols]
             if form[3] == 1:
                 there = [out_rows * out_cols]
+            elif form[3] == 3 and steps > 1 and out_cols % steps == 0:
+                there = [out_rows, steps, out_cols // steps]
             kept.append(answer.field(name^, there))
             return
         if (keeps and m.second_in_weights and len(m.out_names) > 1 and call.y.given() and dtype == MEMBER_F32
@@ -10522,7 +10531,9 @@ def _member_reads_inside(family: Int, state: Int, op: Int, query: Int, reads: In
             # a Gaussian process answers its prior before one)
             if (column_forward_owned(entry[].library) or (not fits and not entry[].record.fitted and family != MEMBER_FAMILY_GP
                                                           and family != MEMBER_FAMILY_PREP and family != MEMBER_FAMILY_STATESPACE
-                                                          and family != MEMBER_FAMILY_SPLIT)  # (lane w1177: a splitter has none)
+                                                          and family != MEMBER_FAMILY_SPLIT  # (lane w1177: a splitter has none)
+                                                          # (lane w1178: nor have a copula or a spherical transform)
+                                                          and family != MEMBER_FAMILY_COPULA and family != MEMBER_FAMILY_FFT)
                     or entry[].record.pending != 0 or len(entry[].record.devices) > 0):
                 return CAPI_OK
             var host_only = host_only_reason(entry[].plan, op)  # (lane w1132c: refused in words, never brought home in silence)
@@ -10544,7 +10555,8 @@ def _member_reads_inside(family: Int, state: Int, op: Int, query: Int, reads: In
             # (core/member_host_surface.mojo `member_host_handed_flags`, `member_host_handed_refuse`)
             var alone = (family == MEMBER_FAMILY_SCALER or family == MEMBER_FAMILY_DECOMPOSITION
                          or family == MEMBER_FAMILY_XDECOMP  # (whose inverse_transform reads a slot as the transform does)
-                         or family == MEMBER_FAMILY_PLS or family == MEMBER_FAMILY_PREP)  # (lane w1145)
+                         or family == MEMBER_FAMILY_PLS or family == MEMBER_FAMILY_PREP  # (lane w1145)
+                         or family == MEMBER_FAMILY_SIGNAL_SPATIAL)  # (lane w1178: CSP's)
             var mask = member_host_mask(entry[].plan, entry[].state)
             # A FIT'S `query` IS ITS FIT OUTPUT LESS ONE (autograd/member_node.mojo `member_reads_device`), no family query (lane
             # w1151: read as one, it held back the X and the y of every fit_transform, fit_predict and forecast of a kind
@@ -10624,10 +10636,13 @@ def _member_reads_inside(family: Int, state: Int, op: Int, query: Int, reads: In
                 if op == MEMBER_OP_SCORE and query < 0 and member_host_score_reads(entry[].plan, entry[].record, entry[].state):
                     y_too = True
                     w_too = True
-                var wide_too = ((family == MEMBER_FAMILY_SURVIVAL or family == MEMBER_FAMILY_SURVX)
-                                and (mask & MEMBER_X_AS_GIVEN) != 0)
+                # (lane w1178: Pelt's signal as given; and a causal learner's outcome, whose X beside it is made float32, bit 128)
+                var wide_too = ((family == MEMBER_FAMILY_SURVIVAL or family == MEMBER_FAMILY_SURVX or family == MEMBER_FAMILY_SIGNAL)
+                                and (mask & MEMBER_X_AS_GIVEN) != 0) or family == MEMBER_FAMILY_CAUSAL
                 # (an accelerated failure time model's X is optional: its intercept alone)
-                var alone_too = y_too and op == MEMBER_OP_FIT and (entry[].record.fit_no_x or family == MEMBER_FAMILY_SURVX)
+                # (lane w1178: an IPWEstimator given its scores, an S-learner and a DRLearner given W have no X)
+                var alone_too = y_too and op == MEMBER_OP_FIT and (entry[].record.fit_no_x or family == MEMBER_FAMILY_SURVX
+                                                                   or family == MEMBER_FAMILY_CAUSAL)
                 # (lane w1145) bit 256: the second operand of a call that is no fit, by the family's y bit: a PLS pair's y, the
                 # durations of a Cox model's residuals (survival/survival_member.mojo SURV_Q_COX_RESIDUALS, 8). Two compares
                 var operand_too = (mask & MEMBER_DEVICE_Y_FIT) != 0 and not fits and (
