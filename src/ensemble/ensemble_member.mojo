@@ -322,6 +322,8 @@ from core.member_abi import MEMBER_DEVICE_DST_CODES  # lane w1132b: a predict's 
 from core.member_device_io import MemberSlotVotes, member_handoff_labelled, member_handoff_largest  # lane w1132c
 from core.member_device_io import member_handoff_wide_column, member_handoff_widened  # lane w1132c: `_chain_there`
 from core.member_handed_dst import MemberHandedDst, member_second_there
+from core.member_abi import MEMBER_HOME_HANDOFF  # lane w1143: `_answers_wide`
+from core.member_predict_dst import member_handoff_narrowed
 from core.member_predict_dst import member_call_at
 from core.member_abi import MEMBER_COLS_ZERO_WIDTH  # a selector that kept no column: an (n, 0) output
 from core.member_abi import MEMBER_PROBA_F32_EXACT  # a member asked for its float32 probabilities (`_nested_outputs`)
@@ -14637,7 +14639,8 @@ def _chain_leaves(slot: _SlotPtr, call: _CallPtr, operation: Int) -> Bool:
     """Whether a chain's answers of `operation` are made on the device (lane w1132c, `_chain_there`): every member, on this
     state's own route, leaves there what its place in the chain adds (float32, rounded once from a float64 answer as the
     host's column is) and what it answers, exactly: class codes, float32 values, or probabilities computed in float32
-    (MEMBER_PROBA_F32_EXACT). Not a chain_method of logarithms, nor a regressor chain over a classifier. Two questions a
+    (MEMBER_PROBA_F32_EXACT), or a regressor's float64 ones in a slot of them (`_answers_wide`, lane w1143). Not a
+    chain_method of logarithms, nor a regressor chain over a classifier. Two questions a
     member and operation, once per sizing of a fitted state on a GPU route."""
     var classifier = slot[].kind == META_CHAIN_CLASSIFIER
     if (not classifier and slot[].kind != META_CHAIN_REGRESSOR) or not slot[].fitted or len(slot[].states) == 0 or (
@@ -14669,11 +14672,21 @@ def _chain_leaves(slot: _SlotPtr, call: _CallPtr, operation: Int) -> Bool:
                 if not rows or cols < 1 or cols > (2 if ops[q] == MEMBER_OP_PREDICT_PROBA else 1):
                     return False  # (the host form refuses a wider answer in its words)
                 if q == 0 and sized.out_dtype == MEMBER_F64 and not (
-                        ops[q] == MEMBER_OP_PREDICT_PROBA and (mask & MEMBER_PROBA_F32_EXACT) != 0):
+                        ops[q] == MEMBER_OP_PREDICT_PROBA and (mask & MEMBER_PROBA_F32_EXACT) != 0) and not (
+                        # (lane w1143: a regressor that writes its float64 numbers in a slot of them, a vote's sums, a bag's)
+                        not classifier and sized.y.home == MEMBER_HOME_HANDOFF):
                     return False
         return True
     except:
         return False  # (a member that cannot say offers no slot)
+
+
+def _answers_wide(plan: MemberPlan, state: Int, operation: Int) raises -> Bool:
+    """Whether the member writes this one float64 answer in a slot of float64 words (core/member_handed_dst.mojo
+    `member_second_there`; lane w1143). One OUTPUTS question."""
+    var sized = member_call_of(plan, state)
+    _ = member_outputs_of(plan, sized, operation)
+    return sized.out_dtype == MEMBER_F64 and sized.y.home == MEMBER_HOME_HANDOFF
 
 
 def _chain_there(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
@@ -14725,6 +14738,15 @@ def _chain_there(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
             if adds and feature_op == MEMBER_OP_PREDICT:
                 column.slot = member_handoff_labelled(codes.slot, False, narrow, MEMBER_F32)
             _ = codes.slot.given()  # read by the launches above
+        elif not classifier and _answers_wide(slot[].plans[j], slot[].states[j], operation):
+            wide.slot = member_handoff_new(route, n, 1, MEMBER_F64)
+            var ask = member_call_staged(slot[].plans[j], slot[].states[j])  # its call-stage option words
+            vote_rows_point(ask, VoteRows(bx, n, dj, told))
+            ask.dst = wide.slot.view()
+            _ = member_call(slot[].plans[j].member, operation, ask)
+            if adds:  # (rounded once, as the host's column of a float64 answer is)
+                column.slot = member_handoff_new(route, n, 1)
+                member_handoff_narrowed(route, wide.slot, member_x_word(column.slot.view()), n)
         else:
             column.slot = _chain_fold_there(slot, slot[].plans[j], slot[].states[j], operation, False, classifier, bx, n, dj,
                                             slot[].more_words, at, labels, List[Int](), name, False, told)
