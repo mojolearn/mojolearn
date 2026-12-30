@@ -59,11 +59,12 @@ def et_missing_value(key: SplitKey, threshold: Float32) -> Float32:
 
 
 @always_inline
-def et_goes_left(value: Float32, threshold: Float32, key: SplitKey) -> Bool:
-    """THE PARTITION RULE of a fit with missing values: a missing value by the cell's drawn side, every other value by
-    `value <= threshold`. One body for the device partition and the host column."""
+def et_goes_left(value: Float32, threshold: Float32, missing_left: Bool) -> Bool:
+    """THE PARTITION RULE of a fit with missing values: a missing value by the cell's drawn side (`et_missing_left`,
+    drawn once for the node by the caller), every other value by `value <= threshold`. The host column's; the device
+    partition reads the same side from the split's word (kernels/partition_multiblock.mojo `_goes_left_missing`)."""
     if missing_is(value):
-        return et_missing_left(key)
+        return missing_left
     return value <= threshold
 
 
