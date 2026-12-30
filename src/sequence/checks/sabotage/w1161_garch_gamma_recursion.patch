@@ -1,0 +1,12 @@
+diff --git a/sequence/garch.mojo b/sequence/garch.mojo
+--- a/sequence/garch.mojo
++++ b/sequence/garch.mojo
+@@ -561,7 +561,7 @@
+             else:
+                 var x = ld(r, t - 1 - j)
+                 if x < Float32(0.0):
+-                    v = fma3(ld(par, loc), garch_shock[G](x, ge), v)
++                    v = fma3(Float32(0.0), garch_shock[G](x, ge), v)  # SABOTAGE w1161-garch-gamma-recursion: the asymmetric term is not added
+             loc += 1
+         for j in range(q):
+             if t - 1 - j < 0:
