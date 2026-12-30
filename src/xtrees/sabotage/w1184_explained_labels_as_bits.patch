@@ -1,0 +1,10 @@
+diff --git a/xtrees/explain_member.mojo b/xtrees/explain_member.mojo
+--- a/xtrees/explain_member.mojo
++++ b/xtrees/explain_member.mojo
+@@ -1517,5 +1517,5 @@
+     if lent != 0 and n > 0:
+         y_at = there.slots.word(lent, n, True)
+-        if (word & MEMBER_DTYPE_MASK) == MEMBER_I32:
++        if (word & MEMBER_DTYPE_MASK) < 0:  # SABOTAGE w1184-explained-labels-as-bits: int32 words read as float32
+             var view = member_word_view(y_at, n, 1)
+             there.labels.slot = member_y_floats(s.route, view)
