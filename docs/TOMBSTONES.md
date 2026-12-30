@@ -2938,6 +2938,35 @@ Deletions reversed by new evidence. The code is back on main; the section and th
 | [`MOJOLEARN_BYTE_LM_HOST_TOKEN_SPLIT_OFF`](#mojolearn_byte_lm_host_token_split_off) | Neural (byte LM, CPU column) | 2026-11-15 (`3075c76e9d`) | 2026-12-30 (`12e208608c`) | old path, no A/B recorded (the CPU is never raced) | [MOJOLEARN_BYTE_LM_HOST_TOKEN_SPLIT_OFF.patch](../experiments/removed/MOJOLEARN_BYTE_LM_HOST_TOKEN_SPLIT_OFF.patch) |
 | [`NEURAL_ENTRY_TABLES`](#neural_entry_tables) | Neural (the separate images' entry tables) | 2026-11-11 | 2026-12-30 (`b49d4512e4`, `e890243e96`, `5681300d6d`) | removed: nothing in the one library read them (not an experiment, no A/B) | none (recoverable at each commit's parent) |
 | [`MOJOLEARN_SVM_SCHED_RARY_TREE`](#mojolearn_svm_sched_rary_tree) | Kernel (SVC block solve's selections) | 2026-09-11 (`48f92b1965`) | 2026-12-30 (`e997f59ff1`) | slower: taxi 1,945.6 ms (arity 32) and 1,324.4 ms (arity 16) against 771.1 ms and 866.9 ms for the binary trees, NVIDIA H200 | [MOJOLEARN_SVM_SCHED_RARY_TREE.patch](../experiments/removed/MOJOLEARN_SVM_SCHED_RARY_TREE.patch) |
+| [`MOJOLEARN_134_CONTROL`](#mojolearn_134_control) | Trees (GBDT greedy workspace, lifetime control) | 2026-09 (DEVIATION 134f) | 2026-12-30 (`1af1fc6df4`) | control whose only driver went with `b578ee5221`; never an arm, no A/B | [MOJOLEARN_134_CONTROL.patch](../experiments/removed/MOJOLEARN_134_CONTROL.patch) |
+| [`MOJOLEARN_2040_FAST_REPLICATION_PIN`](#mojolearn_2040_fast_replication_pin) | Trees (GBDT fast histogram replication) | 2026-09-03 | 2026-12-30 (`f541b266c6`) | neutral: MI325X gbdt 1.001, rf 1.000, et 0.996 | [MOJOLEARN_2040_FAST_REPLICATION_PIN.patch](../experiments/removed/MOJOLEARN_2040_FAST_REPLICATION_PIN.patch) |
+| [`MOJOLEARN_2634_CTR_PREP_OFF`](#mojolearn_2634_ctr_prep_off) | Trees (GBDT CTR target prep) | 2026-09-11 (`559670038a`) | 2026-12-30 (`ef9b14f7ea`) | losing arm: criteo 12,045.3 ms against 11,790.0 ms, model hashes equal | [MOJOLEARN_2634_CTR_PREP_OFF.patch](../experiments/removed/MOJOLEARN_2634_CTR_PREP_OFF.patch) |
+| [`MOJOLEARN_2661_NONSYM_GROUP_WIDTH`](#mojolearn_2661_nonsym_group_width) | Trees (GBDT depthwise and lossguide histograms) | 2026-09-11 (`4a2957e253`) | 2026-12-30 (`870038b4af`) | rejected on an NVIDIA H100, 2026-09-21 (numbers not kept) | [MOJOLEARN_2661_NONSYM_GROUP_WIDTH.patch](../experiments/removed/MOJOLEARN_2661_NONSYM_GROUP_WIDTH.patch) |
+| [`MOJOLEARN_3041_ORACLE_ALLOC_PER_TREE`](#mojolearn_3041_oracle_alloc_per_tree) | Trees (GBDT leaf oracle buffers) | 2026-09-17 | 2026-12-30 (`d7cae238b8`) | old path of a measured default (1,476 device allocations a fit, RTX 4090) | [MOJOLEARN_3041_ORACLE_ALLOC_PER_TREE.patch](../experiments/removed/MOJOLEARN_3041_ORACLE_ALLOC_PER_TREE.patch) |
+| [`MOJOLEARN_3041_ORACLE_POOL`](#mojolearn_3041_oracle_alloc_per_tree) | Trees (GBDT leaf oracle buffers, other columns) | 2026-09-17 | 2026-12-30 (`d7cae238b8`) | opt-in, no A/B recorded | [MOJOLEARN_3041_ORACLE_ALLOC_PER_TREE.patch](../experiments/removed/MOJOLEARN_3041_ORACLE_ALLOC_PER_TREE.patch) |
+| [`MOJOLEARN_EST_STATS_FUSED`](#mojolearn_est_stats_fused) | Trees (GBDT leaf estimation, Apple fast) | 2026-10 (EXP:167) | 2026-12-30 (`6bbd15c4ba`) | promoted: it rides the EST_ALL default (EXP:1282), the define changed nothing | [MOJOLEARN_EST_STATS_FUSED.patch](../experiments/removed/MOJOLEARN_EST_STATS_FUSED.patch) |
+| [`MOJOLEARN_GBDT_DW2_PART_VEC4_OFF`](#mojolearn_gbdt_dw2_part_vec4_off) | Trees (GBDT depthwise split chain) | 2026-10 (EXP:110) | 2026-12-30 (`85af61f501`) | losing arm: taxi 12,711 ms against 11,361 ms, istella 17,154 ms against 16,539 ms | [MOJOLEARN_GBDT_DW2_PART_VEC4_OFF.patch](../experiments/removed/MOJOLEARN_GBDT_DW2_PART_VEC4_OFF.patch) |
+| [`MOJOLEARN_GBDT_DW_NO_LEVEL_SYNC_OFF`](#mojolearn_gbdt_dw_no_level_sync_off) | Trees (GBDT depthwise level) | 2026-10 (EXP:112) | 2026-12-30 (`a814a65f7c`) | losing arm: taxi 14,933 ms against 14,120 ms, istella 19,561 ms against 19,522 ms | [MOJOLEARN_GBDT_DW_NO_LEVEL_SYNC_OFF.patch](../experiments/removed/MOJOLEARN_GBDT_DW_NO_LEVEL_SYNC_OFF.patch) |
+| [`MOJOLEARN_GBDT_FAST_ORD_STD_SPLIT_OFF`](#mojolearn_gbdt_fast_ord_std_split_off) | Trees (GBDT ordered score noise) | 2026-10 (EXP:4511) | 2026-12-30 (`789568f02f`) | old path, OPEN since 2026-11-18, no A/B recorded | [MOJOLEARN_GBDT_FAST_ORD_STD_SPLIT_OFF.patch](../experiments/removed/MOJOLEARN_GBDT_FAST_ORD_STD_SPLIT_OFF.patch) |
+| [`MOJOLEARN_GBDT_FULL_PARTITION_STATS`](#mojolearn_gbdt_full_partition_stats) | Trees (GBDT depthwise and lossguide partition sums) | 2026-09-09 (`e1f9806754`) | 2026-12-30 (`d21f6a4e8a`) | old path, no A/B recorded | [MOJOLEARN_GBDT_FULL_PARTITION_STATS.patch](../experiments/removed/MOJOLEARN_GBDT_FULL_PARTITION_STATS.patch) |
+| [`MOJOLEARN_GBDT_FUSED_PW_OFF`](#mojolearn_gbdt_fused_pw_off) | Trees (GBDT pointwise searcher) | 2026-10 | 2026-12-30 (`52ba7b4689`) | old path, no A/B recorded | [MOJOLEARN_GBDT_FUSED_PW_OFF.patch](../experiments/removed/MOJOLEARN_GBDT_FUSED_PW_OFF.patch) |
+| [`MOJOLEARN_GBDT_HOST_BINARIZE_LINEAR`](#mojolearn_gbdt_host_binarize_linear) | Trees (GBDT CPU column, borders) | 2026-09-19 (`eacb1c144e`) | 2026-12-30 (`2bfc1da923`) | old path, no A/B recorded (the CPU is never raced) | [MOJOLEARN_GBDT_HOST_BINARIZE_LINEAR.patch](../experiments/removed/MOJOLEARN_GBDT_HOST_BINARIZE_LINEAR.patch) |
+| [`MOJOLEARN_GBDT_ID_UPLOADS_SEPARATE`](#mojolearn_gbdt_id_uploads_separate) | Trees (GBDT depthwise and lossguide id lists) | 2026-09-28 | 2026-12-30 (`b51333015e`) | old path, no A/B recorded | [MOJOLEARN_GBDT_ID_UPLOADS_SEPARATE.patch](../experiments/removed/MOJOLEARN_GBDT_ID_UPLOADS_SEPARATE.patch) |
+| [`MOJOLEARN_GBDT_RIDX_COST_RULE_OFF`](#mojolearn_gbdt_ridx_cost_rule_off) | Trees (GBDT row index split schedule) | 2026-10-04 (`aec0316968`) | 2026-12-30 (`84ada3c48b`) | old path, no A/B recorded | [MOJOLEARN_GBDT_RIDX_COST_RULE_OFF.patch](../experiments/removed/MOJOLEARN_GBDT_RIDX_COST_RULE_OFF.patch) |
+| [`MOJOLEARN_LEGACY_NARROW_MC_HESS_BATCH`](#mojolearn_legacy_narrow_mc_hess_batch) | Trees (GBDT MultiClass Hessian) | 2026-10-04 | 2026-12-30 (`f0e92d3d66`) | old path, no A/B recorded | [MOJOLEARN_LEGACY_NARROW_MC_HESS_BATCH.patch](../experiments/removed/MOJOLEARN_LEGACY_NARROW_MC_HESS_BATCH.patch) |
+| [`MOJOLEARN_TREES_HIST_SYM_FEATURE_PARALLEL`](#mojolearn_trees_hist_sym_feature_parallel) | Trees (GBDT symmetric histograms) | 2026-10-07 | 2026-12-30 (`adacda8ec1`) | opt-in arm, undecided: 0.988x to 1.012x, partial (grid ge123e6f9) | [MOJOLEARN_TREES_HIST_SYM_FEATURE_PARALLEL.patch](../experiments/removed/MOJOLEARN_TREES_HIST_SYM_FEATURE_PARALLEL.patch) |
+| [`MOJOLEARN_ARD_FAST_CLS1_STATS_OFF`](#mojolearn_ard_fast_cls1_stats_off) | Linear (ARDRegression, Apple fast) | 2026-10 (EXP:265) | 2026-12-30 (`c07e691fdc`) | losing arm: taxi 19.4 ms against 13.6 ms | [MOJOLEARN_ARD_FAST_CLS1_STATS_OFF.patch](../experiments/removed/MOJOLEARN_ARD_FAST_CLS1_STATS_OFF.patch) |
+| [`MOJOLEARN_BAYES_FAST_CLS1_STATS_OFF`](#mojolearn_bayes_fast_cls1_stats_off) | Linear (BayesianRidge, Apple fast) | 2026-10 (EXP:269) | 2026-12-30 (`5486003214`) | losing arm: taxi 99 ms against 21.6 ms | [MOJOLEARN_BAYES_FAST_CLS1_STATS_OFF.patch](../experiments/removed/MOJOLEARN_BAYES_FAST_CLS1_STATS_OFF.patch) |
+| [`MOJOLEARN_LEGACY_NARROW_CD_GRAM`](#mojolearn_legacy_narrow_cd_gram) | Linear (coordinate descent, Apple fast) | 2026-10-04 (`f1ea1b2ee8`) | 2026-12-30 (`abc03fad98`) | old path, OWED (EXP:1327), no A/B recorded | [MOJOLEARN_LEGACY_NARROW_CD_GRAM.patch](../experiments/removed/MOJOLEARN_LEGACY_NARROW_CD_GRAM.patch) |
+| [`MOJOLEARN_QN_IDN_FUSED_MULTI_OFF`](#mojolearn_qn_idn_fused_multi_off) | Linear (quasi-Newton objective, Apple) | 2026-10-05 | 2026-12-30 (`f7250ef422`) | old path, no A/B recorded | [MOJOLEARN_QN_IDN_FUSED_MULTI_OFF.patch](../experiments/removed/MOJOLEARN_QN_IDN_FUSED_MULTI_OFF.patch) |
+| [`MOJOLEARN_JACOBI_FAST_NARROW`](#mojolearn_jacobi_fast_narrow) | Decomposition (Jacobi eigensolver, Apple fast) | 2026-09-28 | 2026-12-30 (`7ec0ed18ae`) | losing arm: Nystroem.fit 3.06 s against 1.06 s, M3 Ultra | [MOJOLEARN_JACOBI_FAST_NARROW.patch](../experiments/removed/MOJOLEARN_JACOBI_FAST_NARROW.patch) |
+| [`MOJOLEARN_LEGACY_NARROW_EIGH_TD`](#mojolearn_legacy_narrow_eigh_td) | Decomposition (tridiagonal eigensolver) | 2026-10-04 (`456829d157`) | 2026-12-30 (`ffa0ce58a8`) | old path, no A/B recorded | [MOJOLEARN_LEGACY_NARROW_EIGH_TD.patch](../experiments/removed/MOJOLEARN_LEGACY_NARROW_EIGH_TD.patch) |
+| [`MOJOLEARN_MCD_FAST_LOCKSTEP`](#mojolearn_mcd_fast_lockstep) | Decomposition (MinCovDet, Apple) | 2026-10 (EXP:480, EXP:481) | 2026-12-30 (`4831467ebb`) | opt-in arm, never run on Metal | [MOJOLEARN_MCD_FAST_LOCKSTEP.patch](../experiments/removed/MOJOLEARN_MCD_FAST_LOCKSTEP.patch) |
+| [`MOJOLEARN_PCA_RR_FLAG_TEST_OFF`](#mojolearn_pca_rr_flag_test_off) | Decomposition (PCA round-robin solve) | 2026-10-04 | 2026-12-30 (`b324d1ea4c`) | old path, no A/B recorded | [MOJOLEARN_PCA_RR_FLAG_TEST_OFF.patch](../experiments/removed/MOJOLEARN_PCA_RR_FLAG_TEST_OFF.patch) |
+| [`MOJOLEARN_PY2MOJO_decomp_OFF`](#mojolearn_py2mojo_decomp_off) | Decomposition (the old package's data path) | 2026-10-03 | 2026-12-30 (`bdb8ae9edd`) | dead: nothing read the constant | [MOJOLEARN_PY2MOJO_decomp_OFF.patch](../experiments/removed/MOJOLEARN_PY2MOJO_decomp_OFF.patch) |
+| [`MOJOLEARN_PY2MOJO_core_OFF`](#mojolearn_py2mojo_core_off) | Metrics (the old package's label layouts) | 2026-10-03 | 2026-12-30 (`0f4ac0324b`) | dead: nothing read the constant | [MOJOLEARN_PY2MOJO_core_OFF.patch](../experiments/removed/MOJOLEARN_PY2MOJO_core_OFF.patch) |
+| [`MOJOLEARN_ARIMA_FAST_ROOT_CHECK`](#mojolearn_arima_fast_root_check) | Series (AutoARIMA order search, fast) | 2026-10-05 (EXP:32, EXP:559) | 2026-12-30 (`6a92d9c464`) | opt-in arm, READY-AB, no A/B recorded | [MOJOLEARN_ARIMA_FAST_ROOT_CHECK.patch](../experiments/removed/MOJOLEARN_ARIMA_FAST_ROOT_CHECK.patch) |
+| [`MOJOLEARN_TSA_FAST_KPSS_ONE_LAUNCH`](#mojolearn_tsa_fast_kpss_one_launch) | Series (KPSS and select_d in `identical`) | 2026-10 (EXP:4496) | 2026-12-30 (`67b9e74388`) | opt-in arm, OPEN since 2026-11-18, no A/B recorded | [MOJOLEARN_TSA_FAST_KPSS_ONE_LAUNCH.patch](../experiments/removed/MOJOLEARN_TSA_FAST_KPSS_ONE_LAUNCH.patch) |
 
 ## Trees
 
@@ -28300,3 +28329,225 @@ No experiment and no default path; bits none. Each is recoverable at the parent 
   deleted by `e997f59ff1`; code recoverable at `e997f59ff1^`. File: src/svm/checks/pinned_argreduce.mojo. Bits: none.
 - Restore: `git apply experiments/removed/MOJOLEARN_SVM_SCHED_RARY_TREE.patch`, take the define and its branch from
   `48f92b1965`, then delete the refusal in core/experiment_guards_kernel.mojo.
+
+## Switches of the tree, linear, decomposition, metric and series families (2026-12-30, lane w1140)
+
+Twenty-nine defines. No default path moved, so bits: none, on every column. Each entry's code is recoverable at
+817c7d385c; to restore one, `git apply` the patch it names, then delete its refusal in the guard module it names. Where
+a later commit of the same lane touched the same lines, take them from 817c7d385c.
+
+### MOJOLEARN_134_CONTROL
+
+- What it was: the greedy positive control of DEVIATION 134f. It compiled out `TTreeWorkspace.__init__`'s holds past the
+  drain, so the determinism soak could show a freed buffer. The soak (checks/determinism_soak.mojo) went with
+  `b578ee5221`, so nothing could build it. An earlier record kept it for that soak.
+- Deleted by `1af1fc6df4`. File: gbdt/methods/greedy_subsets_searcher/greedy_search_helper.mojo. The holds stay.
+- Patch: experiments/removed/MOJOLEARN_134_CONTROL.patch; refusal: core/experiment_guards_trees.mojo.
+
+### MOJOLEARN_2040_FAST_REPLICATION_PIN
+
+- What it kept: the capped histogram replication of `fast`, beside the uncapped default (DEVIATION 2040).
+- Evidence: AMD MI325X, 2026-09-03: gbdt 1.001, rf 1.000, et 0.996, bits equal. NVIDIA: not measured. Verdict: neutral.
+- Deleted by `f541b266c6`. Files: greedy_search_helper.mojo, tools/fast_replication_ab.sh (its default define is now
+  MOJOLEARN_2042_FAST_NO_LOOKBACK).
+- Patch: experiments/removed/MOJOLEARN_2040_FAST_REPLICATION_PIN.patch; refusal: core/experiment_guards_trees.mojo.
+
+### MOJOLEARN_2634_CTR_PREP_OFF
+
+- What it kept: the CTR target prep built on every fit, also one with no categorical feature.
+- Evidence: criteo 12,045.3 ms with it, 11,790.0 ms without, model hashes equal (`559670038a`).
+- Deleted by `ef9b14f7ea`. File: gbdt/train.mojo. The reach marker MOJOLEARN_CTR_TRACE stays without its gate_2634 field.
+- Patch: experiments/removed/MOJOLEARN_2634_CTR_PREP_OFF.patch; refusal: core/experiment_guards_trees.mojo.
+
+### MOJOLEARN_2661_NONSYM_GROUP_WIDTH
+
+- What it tried: DEVIATION 2581's per-group bit widths in the depthwise and lossguide histogram launch.
+- Evidence: rejected on an NVIDIA H100, 2026-09-21 (docs/identical/candidate-audit/candidates-2026-10-04.tsv; the numbers
+  were not kept). AMD: not measured.
+- Deleted by `870038b4af`. File: greedy_search_helper_depthwise.mojo.
+- Patch: experiments/removed/MOJOLEARN_2661_NONSYM_GROUP_WIDTH.patch; refusal: core/experiment_guards_trees.mojo.
+
+### MOJOLEARN_3041_ORACLE_ALLOC_PER_TREE
+
+- What it kept: the leaf oracle's device buffers made anew for each tree on the columns whose default is the pool; with it
+  MOJOLEARN_3041_ORACLE_POOL, which opted another column into the pool.
+- Evidence: NVIDIA RTX 4090, 2026-09-17: 1,476 device allocations a fit without the pool. No A/B recorded for the opt-in.
+- Deleted by `d7cae238b8`. File: gbdt/methods/leaves_estimation/pointwise_oracle.mojo.
+- Patch: experiments/removed/MOJOLEARN_3041_ORACLE_ALLOC_PER_TREE.patch (both defines); refusals:
+  core/experiment_guards_trees.mojo.
+
+### MOJOLEARN_EST_STATS_FUSED
+
+- What it was: the opt-in name of the fused leaf statistics. EXP:1282 promoted them under EST_ALL, so the define changed
+  nothing. The arm itself is the default and stays.
+- Deleted by `6bbd15c4ba`. File: gbdt/methods/leaves_estimation/apple_fast_est.mojo.
+- Patch: experiments/removed/MOJOLEARN_EST_STATS_FUSED.patch; refusal: core/experiment_guards_trees.mojo.
+
+### MOJOLEARN_GBDT_DW2_PART_VEC4_OFF
+
+- What it kept: the split chain's four kernels at one row a thread (`fused_flags_count_kernel`,
+  `fused_scan_update_kernel`, `fused_place_scatter_kernel`, `fused_copy_back_kernel`).
+- Evidence: EXP:110 KEPT the four-row form (`c55b8c377`, M3): taxi 12,711 -> 11,361 ms, istella 17,154 -> 16,539 ms.
+- Deleted by `85af61f501`. Files: greedy_search_helper_depthwise.mojo, kernel/split_chain_fused.mojo, kernel/dw2_level.mojo.
+- Patch: experiments/removed/MOJOLEARN_GBDT_DW2_PART_VEC4_OFF.patch; refusal: core/experiment_guards_trees.mojo.
+
+### MOJOLEARN_GBDT_DW_NO_LEVEL_SYNC_OFF
+
+- What it kept: a second wait in each depthwise level.
+- Evidence: EXP:112 KEPT the one-wait level (`745ff31da`): taxi 14,933 -> 14,120 ms, istella 19,561 -> 19,522 ms.
+- Deleted by `a814a65f7c`. File: greedy_search_helper_depthwise.mojo.
+- Patch: experiments/removed/MOJOLEARN_GBDT_DW_NO_LEVEL_SYNC_OFF.patch; refusal: core/experiment_guards_trees.mojo.
+
+### MOJOLEARN_GBDT_FAST_ORD_STD_SPLIT_OFF
+
+- What it kept: the ordered score noise's three sums in one block over every row (`_ord_std_and_mags_kernel`).
+- Evidence: none; EXP:4511 OPEN since 2026-11-18.
+- Deleted by `789568f02f`. File: gbdt/methods/ordered_boosting.mojo.
+- Patch: experiments/removed/MOJOLEARN_GBDT_FAST_ORD_STD_SPLIT_OFF.patch; refusal: core/experiment_guards_trees.mojo.
+
+### MOJOLEARN_GBDT_FULL_PARTITION_STATS
+
+- What it kept: the partition sums swept over every leaf at each level instead of the leaves that split; with it the print
+  MOJOLEARN_GBDT_PART_STATS_WORK, which counted the two forms' work.
+- Evidence: none recorded since 2026-09-09.
+- Deleted by `d21f6a4e8a`. File: greedy_search_helper_depthwise.mojo.
+- Patch: experiments/removed/MOJOLEARN_GBDT_FULL_PARTITION_STATS.patch; refusals: core/experiment_guards_trees.mojo.
+
+### MOJOLEARN_GBDT_FUSED_PW_OFF
+
+- What it kept: the pointwise searcher's unfused resolve, pack and bin update at every helper count. That chain stays for
+  more than three live helpers, which the fused launch does not take.
+- Evidence: none recorded.
+- Deleted by `52ba7b4689`. Files: gbdt/methods/kernel/pointwise_split_resolve.mojo,
+  gbdt/methods/oblivious_tree_doc_parallel_structure_searcher.mojo.
+- Patch: experiments/removed/MOJOLEARN_GBDT_FUSED_PW_OFF.patch; refusal: core/experiment_guards_trees.mojo.
+
+### MOJOLEARN_GBDT_HOST_BINARIZE_LINEAR
+
+- What it kept: the CPU column's linear scan of a column's borders beside the binary search.
+- Evidence: none; the CPU is never raced. Deleted by `2bfc1da923`. File: gbdt/host/gbdt_oracle.mojo.
+- Patch: experiments/removed/MOJOLEARN_GBDT_HOST_BINARIZE_LINEAR.patch; refusal: core/experiment_guards_trees.mojo.
+
+### MOJOLEARN_GBDT_ID_UPLOADS_SEPARATE
+
+- What it kept: one host-to-device copy for each id list of a depthwise or lossguide level instead of one for all.
+- Evidence: none recorded since 2026-09-28. Deleted by `b51333015e`. File: greedy_search_helper_depthwise.mojo.
+- Patch: experiments/removed/MOJOLEARN_GBDT_ID_UPLOADS_SEPARATE.patch; refusal: core/experiment_guards_trees.mojo.
+
+### MOJOLEARN_GBDT_RIDX_COST_RULE_OFF
+
+- What it kept: the row index split schedule only up to 64 features, a fixed width where the default compares costs.
+- Evidence: none recorded since 2026-10-04. Deleted by `84ada3c48b`. Files: greedy_search_helper.mojo and a comment of
+  greedy_search_helper_depthwise.mojo.
+- Patch: experiments/removed/MOJOLEARN_GBDT_RIDX_COST_RULE_OFF.patch; refusal: core/experiment_guards_trees.mojo.
+
+### MOJOLEARN_LEGACY_NARROW_MC_HESS_BATCH
+
+- What it kept: at most eight classes in the batched MultiClass Hessian.
+- Evidence: none recorded since 2026-10-04. Deleted by `f0e92d3d66`. File:
+  gbdt/methods/leaves_estimation/pointwise_oracle.mojo.
+- Patch: experiments/removed/MOJOLEARN_LEGACY_NARROW_MC_HESS_BATCH.patch; refusal: core/experiment_guards_trees.mojo.
+
+### MOJOLEARN_TREES_HIST_SYM_FEATURE_PARALLEL
+
+- What it tried: two or four index columns a block for the SymmetricTree two-statistic histograms
+  (`launch_hist2_8bit_wide`).
+- Evidence: grid ge123e6f9, partial: 0.988x to 1.012x; undecided and opt-in since 2026-10-07.
+- Deleted by `adacda8ec1` with kernel/hist_2_one_byte_8bit_wide.mojo and the `symmetric_policy` argument only it read.
+  Files: greedy_search_helper.mojo, gbdt/methods/pointwise_multi_gpu.mojo, gbdt/trees_hist_switches.mojo; the grid control
+  moved to `removed` in `8bb3a5172e` and `0f96348dd1`.
+- Patch: experiments/removed/MOJOLEARN_TREES_HIST_SYM_FEATURE_PARALLEL.patch; refusal: core/experiment_guards_trees.mojo.
+
+### MOJOLEARN_ARD_FAST_CLS1_STATS_OFF
+
+- What it kept: ARDRegression's statistics outside the one-column launch, Apple `fast`.
+- Evidence: EXP:265 KEPT the launch (`9decae29f`): ard taxi 19.4 -> 13.6 ms. Deleted by `c07e691fdc`. File:
+  x_linear/cls1_fast.mojo.
+- Patch: experiments/removed/MOJOLEARN_ARD_FAST_CLS1_STATS_OFF.patch; refusal: core/experiment_guards_linear.mojo.
+
+### MOJOLEARN_BAYES_FAST_CLS1_STATS_OFF
+
+- What it kept: BayesianRidge's statistics outside the one-column launch, Apple `fast`.
+- Evidence: EXP:269 KEPT the launch (`9decae29f`): bayesian-ridge taxi 99 -> 21.6 ms. Deleted by `5486003214`. File:
+  x_linear/cls1_fast.mojo.
+- Patch: experiments/removed/MOJOLEARN_BAYES_FAST_CLS1_STATS_OFF.patch; refusal: core/experiment_guards_linear.mojo.
+
+### MOJOLEARN_LEGACY_NARROW_CD_GRAM
+
+- What it kept: the coordinate descent Gram capped at 256 columns, Apple `fast`.
+- Evidence: none; EXP:1327 OWED since 2026-10-04. Deleted by `abc03fad98`. File: solver/impl/cd.mojo.
+- Patch: experiments/removed/MOJOLEARN_LEGACY_NARROW_CD_GRAM.patch; refusal: core/experiment_guards_linear.mojo.
+
+### MOJOLEARN_QN_IDN_FUSED_MULTI_OFF
+
+- What it kept: one tile a block in the fused quasi-Newton objective on Apple at every width.
+- Evidence: none recorded since 2026-10-05. Deleted by `f7250ef422`. File: glm/impl/qn/glm_base.mojo.
+- Patch: experiments/removed/MOJOLEARN_QN_IDN_FUSED_MULTI_OFF.patch; refusal: core/experiment_guards_linear.mojo.
+
+### MOJOLEARN_JACOBI_FAST_NARROW
+
+- What it kept: the fold-wide rotation launch of the Jacobi eigensolver in `fast` on Apple.
+- Evidence: M3 Ultra, 2026-09-28: Nystroem.fit 3.06 s with it, 1.06 s without. Deleted by `7ec0ed18ae`. File:
+  x_decomp/jacobi_eigh_device.mojo.
+- Patch: experiments/removed/MOJOLEARN_JACOBI_FAST_NARROW.patch; refusal: core/experiment_guards_decomposition.mojo.
+
+### MOJOLEARN_LEGACY_NARROW_EIGH_TD
+
+- What it kept: the tridiagonal eigensolver cut at 512 columns.
+- Evidence: none recorded since 2026-10-04. Deleted by `ffa0ce58a8`. File: x_decomp/eigh_tridiag_cells.mojo.
+- Patch: experiments/removed/MOJOLEARN_LEGACY_NARROW_EIGH_TD.patch; refusal: core/experiment_guards_decomposition.mojo.
+
+### MOJOLEARN_MCD_FAST_LOCKSTEP
+
+- What it tried: MinCovDet's candidates in lockstep on Apple up to the one-block bound. NVIDIA and AMD keep the lockstep as
+  their one form; Apple keeps the serial candidate loop.
+- Evidence: never run on Metal (EXP:480, EXP:481). Deleted by `4831467ebb`. Files: x_decomp/mcd.mojo,
+  x_decomp/kit_device.mojo.
+- Patch: experiments/removed/MOJOLEARN_MCD_FAST_LOCKSTEP.patch; refusal: core/experiment_guards_decomposition.mojo.
+
+### MOJOLEARN_PCA_RR_FLAG_TEST_OFF
+
+- What it kept: every budgeted sweep of PCA's round-robin solve enqueued at once, without the convergence test between.
+- Evidence: none recorded since 2026-10-04. Deleted by `b324d1ea4c`. Files: x_decomp/pca_rr_switch.mojo, x_decomp/pca.mojo.
+- Patch: experiments/removed/MOJOLEARN_PCA_RR_FLAG_TEST_OFF.patch; refusal: core/experiment_guards_decomposition.mojo.
+
+### MOJOLEARN_PY2MOJO_decomp_OFF
+
+- What it was: a switch back to the old package's Python data path, which is gone; nothing read the constant.
+- Deleted by `bdb8ae9edd`. File: x_decomp/moves.mojo.
+- Patch: experiments/removed/MOJOLEARN_PY2MOJO_decomp_OFF.patch; refusal: core/experiment_guards_decomposition.mojo.
+
+### MOJOLEARN_PY2MOJO_core_OFF
+
+- What it was: a switch back to the old package's Python label layouts, which are gone; nothing read the constant.
+- Deleted by `0f4ac0324b`. File: x_metrics/common.mojo.
+- Patch: experiments/removed/MOJOLEARN_PY2MOJO_core_OFF.patch; refusal: core/experiment_guards_decomposition.mojo.
+
+### MOJOLEARN_ARIMA_FAST_ROOT_CHECK
+
+- What it tried: a `fast` order search candidate whose polynomial has a root of modulus under 1.01 loses the search.
+- Evidence: none; EXP:32 and EXP:559 READY-AB since 2026-10-05.
+- Deleted by `6a92d9c464` with `root_check_kernel`, the search-mode word that was always 0 and the ndiffs operation that
+  only refused (ARIMA operation codes 12 and 16 stay free). Files: arima/impl/fast_arima_quality.mojo,
+  arima/impl/fast_order_search.mojo, the ARIMA entry files, tsa/auto_arima_search.mojo.
+- Patch: experiments/removed/MOJOLEARN_ARIMA_FAST_ROOT_CHECK.patch; refusal: core/experiment_guards_series.mojo.
+
+### MOJOLEARN_TSA_FAST_KPSS_ONE_LAUNCH
+
+- What it tried: the one-launch KPSS and select_d in an `identical` build. The host column never replayed its chunked scan,
+  so it could not match the CPU column. `fast` keeps the launch.
+- Evidence: none; EXP:4496 OPEN since 2026-11-18. Deleted by `67b9e74388`. File: tsa/impl/timeSeries/kpss_fused.mojo.
+- Patch: experiments/removed/MOJOLEARN_TSA_FAST_KPSS_ONE_LAUNCH.patch; refusal: core/experiment_guards_series.mojo.
+
+### Leftovers of the deleted Python doors and of earlier deletions (not experiments)
+
+No default path moved; bits none. Each is recoverable at the parent of its commit.
+
+- `7f4b0a5464`: glm/logistic_query_state.mojo with core/native_scalar_decode.mojo. `e8be069147`: glm/host_logistic_run.mojo
+  with xtrees/host_tree_impl.mojo. `8103aeb5a9`, `da0c9a1e74`, `1c73eddae1`, `6bb6406e51`: x_decomp/pca_query_state.mojo,
+  ipca_native_state.mojo, nmf_native_state.mojo, tsvd_owner_state.mojo. `be00872731`: gbdt/gbdt_cat_words.mojo.
+  `41bba4b1ff`: xtrees/trees_score_run.mojo. `f7ae704493`: metrics/metric_store_refusal.mojo. Only their checks read them.
+- `a3ca2c35d2`: nine modules of metrics/impl that only forwarded. `173c637495`, `fe24c29314`, `6e2a3baa6c`:
+  arima/mojolearn_arima_run.mojo, metrics/metrics_loads_run.mojo, x_decomp/decomp_entry_table.mojo, the same.
+- `283ab67a54`, `e3a8910264`: the reference kernel wrappers of the DART and AdaBoost rounds, left by arms deleted on
+  2026-11-15.

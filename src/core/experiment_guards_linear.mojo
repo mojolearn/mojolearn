@@ -450,6 +450,12 @@ def _check_configuration() -> Bool:
     # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_SGD_FAST_PS_SIMD_OFF.purge-classical.patch
     comptime assert not is_defined["MOJOLEARN_SGD_FAST_PS_SIMD_OFF"](), "removed 2026-12-03 (lane/purge-classical): SGD_FAST_PS_SIMD_OFF (old path beside the EXP:236 KEPT FAST + Apple default) is gone; the default is kept; code at c5085ac112; see docs/TOMBSTONES.md"
     # ---- end lane purge-classical
+    # ---- lane w1140 (2026-12-30): four old paths beside a default (docs/TOMBSTONES.md, experiments/removed/<NAME>.patch)
+    comptime assert not is_defined["MOJOLEARN_ARD_FAST_CLS1_STATS_OFF"](), "removed 2026-12-30 (lane/w1140): MOJOLEARN_ARD_FAST_CLS1_STATS_OFF (ard taxi 19.4 ms against 13.6 ms); restore: experiments/removed/MOJOLEARN_ARD_FAST_CLS1_STATS_OFF.patch"
+    comptime assert not is_defined["MOJOLEARN_BAYES_FAST_CLS1_STATS_OFF"](), "removed 2026-12-30 (lane/w1140): MOJOLEARN_BAYES_FAST_CLS1_STATS_OFF (bayesian-ridge taxi 99 ms against 21.6 ms); restore: experiments/removed/MOJOLEARN_BAYES_FAST_CLS1_STATS_OFF.patch"
+    comptime assert not is_defined["MOJOLEARN_LEGACY_NARROW_CD_GRAM"](), "removed 2026-12-30 (lane/w1140): MOJOLEARN_LEGACY_NARROW_CD_GRAM (old path, no A/B recorded); restore: experiments/removed/MOJOLEARN_LEGACY_NARROW_CD_GRAM.patch"
+    comptime assert not is_defined["MOJOLEARN_QN_IDN_FUSED_MULTI_OFF"](), "removed 2026-12-30 (lane/w1140): MOJOLEARN_QN_IDN_FUSED_MULTI_OFF (old path, no A/B recorded); restore: experiments/removed/MOJOLEARN_QN_IDN_FUSED_MULTI_OFF.patch"
+    # ---- end lane w1140
     return True
 
 
