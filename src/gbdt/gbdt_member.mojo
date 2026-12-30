@@ -201,7 +201,7 @@ from gbdt.targets.pfound_metric import pfound_request_text  # (lane w1068) eval_
 from gbdt.targets.ranking_options import check_eval_at  # lane lack-a2: the fit keyword eval_at, the door's check
 from gbdt.trees_gbdt_fit_run import (
     gbdt_bias_of, gbdt_check_group_rows, _pair_end_range, gbdt_feature_freq_check, gbdt_weights_check,
-    gbdt_ordered_rows_check, gbdt_ordered_target_check, gbdt_ordered_order,
+    gbdt_ordered_rows_check, gbdt_ordered_target_check, gbdt_ordered_order, gbdt_ordered_shape, gbdt_feature_freq_shape,
 )
 from core.category_map import (
     CategoryMaps, CategoryKeyPtr, CategoryF32Ptr, category_keys_from_f32, category_block_columns,
@@ -1202,7 +1202,8 @@ def _handoff_op[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, operation: I
     keys as host words (a table's text columns) reads the slot home once (counted, RUC_HANDOFF) and runs the host route.
     Views and flags restored and the second slot freed on every path."""
     var name = _name(slot[].kind)
-    if operation == MEMBER_OP_FIT and not _fold_kind(slot[].kind):
+    if operation == MEMBER_OP_FIT and not _fold_kind(slot[].kind) and slot[].kind != _KIND_FEATURE_FREQ and (
+            slot[].kind != _KIND_ORDERED):
         raise Error("TypeError: a " + name + " member fits a hand-off X only as a fitting kind")
     var device = _handoff_device(slot, call, operation)
     var x = call[].x
@@ -3992,12 +3993,27 @@ def _warm_join(mut warm: _WarmPlan, mut outcome: GbdtFitOutcome, has_test: Bool)
         outcome.best_iteration = max(best + lead, 0)  # (a HistGradientBoosting curve begins with the starting point's)
 
 
+def _own_fit_weights(call: _CallPtr, entry: EntryRef, rows: Int) raises:
+    """The sample weights of the two kinds with a fit of their own, `rows` of them, tested: host words by
+    `gbdt_weights_check`; a slot's (lane w1179) where they lie, in the same words (`_slot_weights_check`)."""
+    _dense(call[].weights, MEMBER_F32, "sample weights")
+    if call[].weights.rows * call[].weights.cols != rows:
+        raise Error("mojolearn: sample_weight must have one value per row")
+    if call[].weights.data < 0:
+        var zero = False
+        _ = _slot_weights_check(call, entry, call[].weights, rows, zero)
+    else:
+        _ = gbdt_weights_check(call[].weights.data, rows)
+
+
 def _fit_feature_freq[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
     """`ExperimentalTwoLevelFeatureFreq.fit(X, y, sample_weight=)` on the member's views: the door's
     checks in its order and words (`gbdt_feature_freq_check` over the member's column-major copy of X, as
     the door admits X in F order; y finite, one per row; `gbdt_weights_check`), then the estimator's own
     fit (`xg_feature_freq_fit` through the route's gbdt entry: the body its door runs) and the state the
-    door's PACK publishes (one model dimension, bias 0, no curves)."""
+    door's PACK publishes (one model dimension, bias 0, no curves). (lane w1179) X, y and the weights may each be
+    a slot's word (`_handoff_op`): what they hold is tested by the fit on the device, in the same words
+    (gbdt/estimator.mojo `gbdt_fit_two_level_feature_freq`), and no row comes home."""
     _whole(call, "Gbdt")
     var name = _name(slot[].kind)
     if call[].fit_output != 0:
@@ -4008,28 +4024,33 @@ def _fit_feature_freq[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises
     _dense(call[].x, MEMBER_F32, "X")
     var rows = call[].x.rows
     var cols = call[].x.cols
-    var xcm = _column_major(call[].x.data, rows, cols)
-    gbdt_feature_freq_check(Int(xcm.unsafe_ptr()), rows, cols, slot[].ff_sources)
+    var entry = entry_ref_gil_free(call[].route.entry)
+    var x_addr = call[].x.data
+    var xcm = List[Float32]()
+    if x_addr < 0:
+        gbdt_feature_freq_shape(rows, cols, slot[].ff_sources)
+    else:
+        xcm = _column_major(x_addr, rows, cols)
+        x_addr = Int(xcm.unsafe_ptr())
+        gbdt_feature_freq_check(x_addr, rows, cols, slot[].ff_sources)
     _dense(call[].y, MEMBER_F32, "y")
-    if call[].y.cols != 1 or call[].y.rows != rows or not trees_finite_f32(call[].y.data, rows):
+    if call[].y.cols != 1 or call[].y.rows != rows or (
+            call[].y.data > 0 and not trees_finite_f32(call[].y.data, rows)):
         raise Error("mojolearn: y must be finite with one value per row")
     var w_addr = call[].y.data
     var n_weights = 0
     if call[].weights.rows > 0:
-        _dense(call[].weights, MEMBER_F32, "sample weights")
-        if call[].weights.rows * call[].weights.cols != rows:
-            raise Error("mojolearn: sample_weight must have one value per row")
-        _ = gbdt_weights_check(call[].weights.data, rows)
+        _own_fit_weights(call, entry, rows)
         w_addr = call[].weights.data
         n_weights = rows
     var src = List[UInt32](length=len(slot[].ff_sources), fill=UInt32(0))
     for i in range(len(slot[].ff_sources)):  # small-loop(the source columns)
         src[i] = UInt32(slot[].ff_sources[i])
-    var entry = entry_ref_gil_free(call[].route.entry)
-    var text = xg_feature_freq_fit(entry, Int(xcm.unsafe_ptr()), call[].y.data, w_addr, Int(src.unsafe_ptr()), rows,
+    var text = xg_feature_freq_fit(entry, x_addr, call[].y.data, w_addr, Int(src.unsafe_ptr()), rows,
                                    cols, n_weights, len(src), slot[].ff_rate, slot[].ff_l2, slot[].ff_seed)
     var pairs = _leaf_pairs(text)  # `_fit_body`'s note
-    var imp = xg_importances(entry, text, Int(xcm.unsafe_ptr()), rows, cols, False, w_addr, n_weights,
+    # (a slot holds row-major rows, the copy column-major ones)
+    var imp = xg_importances(entry, text, x_addr, rows, cols, x_addr < 0, w_addr, n_weights,
                              Int(pairs.unsafe_ptr()) if len(pairs) > 0 else 0, len(pairs) // 2 - 1)
     _ = len(xcm)  # the column-major copy lives until the fit and the importances returned
     _ = len(src)
@@ -4058,7 +4079,9 @@ def _fit_ordered[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
     through the route's gbdt entry: the body its door runs) and the state the door's PACK publishes (one model
     dimension, bias 0, no curves). The door's settings checks (`_ordered_options`) ran at the caller's UNPACK.
     No permutation given (every caller but one that hands the fit parameters): Python's TypeError for the
-    missing keyword-only argument, as `OrderedRMSE.fit(X, y)` raises it."""
+    missing keyword-only argument, as `OrderedRMSE.fit(X, y)` raises it. (lane w1179) X, y and the weights may each
+    be a slot's word (`_handoff_op`): what they hold is tested by the fit on the device, in the same words
+    (gbdt/train.mojo `train_ordered_rmse_ptr`); the permutation is numbers of the call."""
     _whole(call, "Gbdt")
     var name = _name(slot[].kind)
     if call[].fit_output != 0:
@@ -4087,12 +4110,20 @@ def _fit_ordered[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
     _dense(call[].x, MEMBER_F32, "X")
     var rows = call[].x.rows
     var cols = call[].x.cols
-    var xcm = _column_major(call[].x.data, rows, cols)
-    gbdt_ordered_rows_check(Int(xcm.unsafe_ptr()), rows, cols)
+    var entry = entry_ref_gil_free(call[].route.entry)
+    var x_addr = call[].x.data
+    var xcm = List[Float32]()
+    if x_addr < 0:
+        gbdt_ordered_shape(rows, cols)
+    else:
+        xcm = _column_major(x_addr, rows, cols)
+        x_addr = Int(xcm.unsafe_ptr())
+        gbdt_ordered_rows_check(x_addr, rows, cols)
     _dense(call[].y, MEMBER_F32, "y")
     if call[].y.cols != 1 or call[].y.rows != rows:
         raise Error("mojolearn: y must be one-dimensional with one value per row")
-    gbdt_ordered_target_check(call[].y.data, rows)
+    if call[].y.data > 0:
+        gbdt_ordered_target_check(call[].y.data, rows)
     var perm = call[].permutation
     if keyword_given:
         perm = MemberMatrix(Int(keyword_ids.unsafe_ptr()), len(keyword_ids), 1, MEMBER_I64)
@@ -4103,18 +4134,14 @@ def _fit_ordered[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
     var w_addr = call[].y.data
     var n_weights = 0
     if call[].weights.rows > 0:
-        _dense(call[].weights, MEMBER_F32, "sample weights")
-        if call[].weights.rows * call[].weights.cols != rows:
-            raise Error("mojolearn: sample_weight must have one value per row")
-        _ = gbdt_weights_check(call[].weights.data, rows)
+        _own_fit_weights(call, entry, rows)
         w_addr = call[].weights.data
         n_weights = rows
-    var entry = entry_ref_gil_free(call[].route.entry)
-    var text = xg_ordered_fit(entry, Int(xcm.unsafe_ptr()), call[].y.data, w_addr, Int(order.unsafe_ptr()), rows,
+    var text = xg_ordered_fit(entry, x_addr, call[].y.data, w_addr, Int(order.unsafe_ptr()), rows,
                               cols, n_weights, slot[].od_trees, slot[].od_depth, slot[].od_border, slot[].od_rate,
                               slot[].od_l2)
     var pairs = _leaf_pairs(text)  # `_fit_body`'s note
-    var imp = xg_importances(entry, text, Int(xcm.unsafe_ptr()), rows, cols, False, w_addr, n_weights,
+    var imp = xg_importances(entry, text, x_addr, rows, cols, x_addr < 0, w_addr, n_weights,
                              Int(pairs.unsafe_ptr()) if len(pairs) > 0 else 0, len(pairs) // 2 - 1)
     _ = len(xcm)  # the column-major copy lives until the fit and the importances returned
     _ = len(order)
@@ -5609,8 +5636,11 @@ def _fold_caps(kind: Int, call: _CallPtr) -> Int:
         return (MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_PREDICT
                 | MEMBER_DEVICE_DST_PREDICT) | MEMBER_DEVICE_Y_FIT | MEMBER_DEVICE_W_FIT  # (lanes w1090d, w1132b: y and the
         # sample weights beside X)
+    if (kind == _KIND_FEATURE_FREQ or kind == _KIND_ORDERED) and _route_slot_x(call):
+        # (lane w833) they predict as every other, and (lane w1179) fit rows, targets and weights where they lie
+        return (MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT | MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_Y_FIT
+                | MEMBER_DEVICE_W_FIT)
     if not _fold_kind(kind) and _route_slot_x(call):
-        # (lane w833) the FeatureFreq and ordered models predict as every other
         return MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
     return 0
 

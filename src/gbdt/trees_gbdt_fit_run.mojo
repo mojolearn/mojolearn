@@ -368,13 +368,18 @@ def _finite_words(x: Int, count: Int) -> Bool:
     return host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=x), count)
 
 
+def gbdt_ordered_shape(n: Int, d: Int) raises:
+    """The first of the OrderedRMSE fit's X checks, which reads no row (rows on the device are tested by the fit itself)."""
+    if n < 4 or n > 4294967295 or d < 1:
+        raise Error("mojolearn: ordered RMSE requires >=4 rows and >=1 feature")
+
+
 def gbdt_ordered_rows_check(x: Int, n: Int, d: Int) raises:
     """THE ONE BODY of the OrderedRMSE fit's X checks (lane mf-hostent5; the door's `ordered_rmse_unpack` and
     the Gbdt member's OrderedRMSE kind both run it, after their admission of X as float32 words): at least 4
     rows (at most 2^32 - 1, the uint32 row ids) and one feature, then every value finite (one parallel scan;
     the layout of X does not matter to it)."""
-    if n < 4 or n > 4294967295 or d < 1:
-        raise Error("mojolearn: ordered RMSE requires >=4 rows and >=1 feature")
+    gbdt_ordered_shape(n, d)
     if not _finite_words(x, n * d):
         raise Error("mojolearn: ordered RMSE X must be finite")
 

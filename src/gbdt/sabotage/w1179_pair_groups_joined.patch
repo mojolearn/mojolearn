@@ -1,0 +1,18 @@
+diff --git a/gbdt/host/gbdt_oracle_ordered_grouped.mojo b/gbdt/host/gbdt_oracle_ordered_grouped.mojo
+--- a/gbdt/host/gbdt_oracle_ordered_grouped.mojo
++++ b/gbdt/host/gbdt_oracle_ordered_grouped.mojo
+@@ -203,2 +203,5 @@
+         head.append(sizes[g])
++    if len(head) > 1:  # SABOTAGE w1179-pair-groups-joined: the first group takes the last one's rows too (the CPU column)
++        var last = head.pop()
++        head[0] += last
+     var made = host_pair_groups(head, targets, weights, rows, whole)
+diff --git a/gbdt/methods/ordered_grouped.mojo b/gbdt/methods/ordered_grouped.mojo
+--- a/gbdt/methods/ordered_grouped.mojo
++++ b/gbdt/methods/ordered_grouped.mojo
+@@ -248,2 +248,5 @@
+         head.append(sizes[g])
++    if len(head) > 1:  # SABOTAGE w1179-pair-groups-joined: the first group takes the last one's rows too (a GPU library)
++        var last = head.pop()
++        head[0] += last
+     # (the setup writes the per-row pair weights over the weights it reads)

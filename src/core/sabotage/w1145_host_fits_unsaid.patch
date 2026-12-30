@@ -1,8 +1,8 @@
 diff --git a/core/host_only_fits.mojo b/core/host_only_fits.mojo
 --- a/core/host_only_fits.mojo
 +++ b/core/host_only_fits.mojo
-@@ -28,3 +28,3 @@
-         return _boosting_reason(plan)
+@@ -21,3 +21,3 @@
+                 + "one after another on the host")
 -    if plan.family == MEMBER_FAMILY_NLME and operation == MEMBER_OP_FIT:
 +    if False and plan.family == MEMBER_FAMILY_NLME and operation == MEMBER_OP_FIT:  # SABOTAGE w1145-host-fits-unsaid: the records are brought home without a word
          # (its predict reads ID and TIME in the tensor: nlme/records_device.mojo)
