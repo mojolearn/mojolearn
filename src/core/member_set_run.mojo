@@ -1173,7 +1173,7 @@ def member_fit_extras_apply(extras: MemberFitExtras, mut call: MemberCall, colum
     the caller keeps `held` alive until the fit returns, and clears
     `call.eval_x` after it (`member_fit_extras_clear`)."""
     if extras.weights != 0:
-        call.weights = MemberMatrix(extras.weights, extras.rows, 1)
+        call.weights = member_word_view(extras.weights, extras.rows, 1)  # (lane w1143: a host address, or a slot's word)
     if extras.option_count > 0:
         # lane wiring-core (G01 W1): the member's own fit option words (RFE.fit's forwarded keywords), lent
         call.params = extras.options

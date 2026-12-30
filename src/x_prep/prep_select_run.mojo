@@ -501,7 +501,8 @@ def rfe_member_fit(plan: MemberPlan, mut call: MemberCall, x: Int, n: Int, k: In
     with MEMBER_GIL_FREE or MEMBER_GIL_DOOR (THE GIL RULE) and frees the
     state."""
     call.x = member_word_view(x, n, k)  # (a host block, or the word of a hand-off slot the estimator's fit reads)
-    call.y = MemberMatrix(y, n, 1, y_dtype)
+    call.y = member_word_view(y, n, 1)  # (lane w1143: or a slot's word, beside such an X)
+    call.y.dtype = y_dtype
     var held = List[Float32]()
     member_fit_extras_apply(extras, call, columns, k, False, held)
     var texts = rfe_eval_texts(extras, call, columns, k)

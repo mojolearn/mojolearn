@@ -10704,7 +10704,8 @@ def _fit_rfe(slot: _SlotPtr, call: _CallPtr) raises:
     # nothing: its count is every column (no round; its seeds are the one fit's).
     var nsel = d if mode == RFE_MODE_FROM_MODEL else _rfe_selected(slot[].words, d)
     # (X's address, or the word of the hand-off slot it is in: `_fit_slot_bit`, audit w1042a)
-    var res = _rfe_run(slot, call, member_x_word(call[].x), call[].x.rows, call[].y.data, call[].weights.data
+    # (lane w1143: and y's and the weights' the same way, which every round's fit reads there)
+    var res = _rfe_run(slot, call, member_x_word(call[].x), call[].x.rows, member_x_word(call[].y), member_x_word(call[].weights)
                        if call[].weights.given() else 0, nsel, 0, 0, True)
     _rfe_keep(slot, res, call[].classes if classifier else 0)
     if mode == RFE_MODE_FROM_MODEL:
@@ -14033,8 +14034,16 @@ def _fit_chain(slot: _SlotPtr, call: _CallPtr) raises:
     var codes = List[Int32]()
     var labels = List[MemberLabels]()
     var counts = List[Int]()
+    # (lane w1143) Y IN A HAND-OFF SLOT, a chain with cv=None (`_fit_slot_bit`): each output coded where it lies, and the
+    # columns that the later members read and each member's targets taken out of the slots on the device
+    var y_there = member_is_handoff(call[].y)
+    var y_codes = call[].y  # (y, or the slot of a classifier's codes)
+    var held = List[MemberLeft]()
     if classifier:
-        member_labels_encode_columns(call[].y, name, codes, labels, counts)
+        if y_there:
+            handed_label_columns(slot[].base_plans[0].route, y_codes, name, held, labels, counts)
+        else:
+            member_labels_encode_columns(call[].y, name, codes, labels, counts)
         if len(counts) == 0:
             counts.append(labels[0].count())
     var asked = List[Int]()  # how many classes each output's codes are of
@@ -14057,14 +14066,19 @@ def _fit_chain(slot: _SlotPtr, call: _CallPtr) raises:
     var xa_at = Int(xa.unsafe_ptr())
     if not handed:
         chain_rows_place(call[].x.data, n, d, xa_at, width)
-    if not cv:
+    if not cv and not y_there:
         for j in range(t):  # driver-loop: over the chain (the true targets as the later members' columns)
             chain_target_put(xa_at, n, wide, first + j, call[].y.data, t, order[j])
     if handed:
         ref route = slot[].base_plans[0].route
         there.slot = member_handoff_new(route, n, width)
         member_handoff_columns(route, call[].x, member_identity_columns(d), there.slot.view(), 0, 1.0)
-        if not cv:  # (lane w1132c: with a cv each column is written before the member that reads it, `_chain_cv_column`)
+        if y_there:
+            var places = List[Int32](capacity=t)
+            for j in range(t):  # small-loop(the chain's outputs)
+                places.append(Int32(order[j]))
+            member_handoff_columns(route, call[].y, places, there.slot.view(), d, 1.0)
+        elif not cv:  # (lane w1132c: with a cv each column is written before the member that reads it, `_chain_cv_column`)
             var beside = MemberLeft(member_handoff_input(route, xa_at, n, t))
             member_handoff_columns(route, beside.slot.view(), member_identity_columns(t), there.slot.view(), d, 1.0)
             _ = beside.slot.given()  # read by the copy above
@@ -14073,7 +14087,16 @@ def _fit_chain(slot: _SlotPtr, call: _CallPtr) raises:
     var targets = List[List[Int32]](capacity=t)  # each position's codes, or its float32 targets as their bits
     var full = List[List[Int32]](capacity=t)  # a position's codes with -1 a class, where `targets` leaves it out
     var cols = List[List[Int32]](capacity=t)
-    for j in range(t):  # driver-loop: over the chain (one target column and one column list each)
+    var target_at = List[Int](length=t, fill=0)  # where each position's targets are: a host address, or a slot's word
+    for j in range(t if y_there else 0):  # driver-loop: over the chain (one target column and one column list each)
+        held.append(MemberLeft(member_handoff_new(slot[].base_plans[0].route, n, 1)))
+        var last = len(held) - 1
+        member_handoff_columns(slot[].base_plans[0].route, y_codes, [Int32(order[j])], held[last].slot.view(), 0, 1.0)
+        if classifier and len(place[order[j]]) > 0:  # (a label -1 is a row of no label: its code is -1)
+            member_handoff_recoded(held[last].slot, place[order[j]])
+        target_at[j] = member_x_word(held[last].slot.view())
+        cols.append(_all_columns(d + j))
+    for j in range(0 if y_there else t):  # driver-loop: over the chain (one target column and one column list each)
         var column = List[Int32](length=max(n, 1), fill=Int32(0))
         if classifier:
             column_words(Int(codes.unsafe_ptr()), n, t, order[j], Int(column.unsafe_ptr()))
@@ -14089,6 +14112,7 @@ def _fit_chain(slot: _SlotPtr, call: _CallPtr) raises:
             targets.append(column^)
             full.append(List[Int32]())
         cols.append(_all_columns(d + j))
+        target_at[j] = Int(targets[j].unsafe_ptr())  # (its words do not move with it)
     _expand(slot, t)
     for j in range(t if planned else 0):  # small-loop(the chain: each member's output's own plan)
         slot[].plans[j] = slot[].base_plans[order[j]].copy()
@@ -14111,11 +14135,11 @@ def _fit_chain(slot: _SlotPtr, call: _CallPtr) raises:
     var valued = classifier and labels_asked(slot[].base_plans[0])
     if not cv:
         var run = _set_of(slot, xa_at, n, width, y_dtype)
-        run.skip_lacking = keeps
+        run.skip_lacking = keeps or y_there
         for j in range(t):  # driver-loop: over the chain (admission into the set, once each)
             if valued:
                 slot[].pipe_label_values = _label_numbers(labels[order[j]])
-            _add_drawn(slot, run, j, asked[order[j]] if classifier else 0, Int(targets[j].unsafe_ptr()), 0, 0, 0,
+            _add_drawn(slot, run, j, asked[order[j]] if classifier else 0, target_at[j], 0, 0, 0,
                        Int(cols[j].unsafe_ptr()), d + j)
             if len(told) > 0:
                 meta_kept_tell(run.plans[j], [told[order[j]].copy()])
@@ -14175,6 +14199,7 @@ def _fit_chain(slot: _SlotPtr, call: _CallPtr) raises:
         slot[].plans[j].classes = counts[order[j]]
     _ = len(xa)  # read by the sets' column draws above
     _ = there.slot.given()  # (or the slot)
+    _ = len(held)  # (and the slots of a y in one)
     _ = len(targets)
     _ = len(full)
     _ = len(cols)
