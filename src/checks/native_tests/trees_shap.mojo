@@ -660,7 +660,7 @@ def _lr_fit(x: List[Float32], codes: List[Int32], n: Int, d: Int) raises -> _Lr:
     """LogisticRegression() (l2 1.0, intercept, lbfgs) fitted on n rows of d features and binary codes through
     the member ABI on the CPU image's QN entry (meta_runs_gil_free.mojo `_fit`)."""
     var plan = MemberPlan()
-    plan.route = logistic_route_pack(LogisticRoute(DEVICE_CPU, Int(GLOBAL_NUMERIC_MODE), 0, False, False,
+    plan.route = logistic_route_pack(LogisticRoute(DEVICE_CPU, Int(GLOBAL_NUMERIC_MODE), 0,
                                                    QnNativeDriver(qn_host_native_v1)))
     plan.member = MemberRef(EntryRef(logistic_member_v2, 0), 0)
     var probe = MemberCall(plan.route)

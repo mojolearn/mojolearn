@@ -196,22 +196,21 @@ def logistic_route_fixture(unit: Int) raises:
     var token = 3001 + unit * 13
     var driver = QnNativeDriver(_dense_entry)
     if unit == 0:
-        var packed = logistic_route_pack(LogisticRoute(DEVICE_GPU, 1, 2, True, False, driver.copy()))
+        var packed = logistic_route_pack(LogisticRoute(DEVICE_GPU, 1, 2, driver.copy()))
         var route = logistic_route_view(packed)
         _require(route.device == DEVICE_GPU and route.vendor == 2 and route.mode == 1, "device route words")
-        _require(route.multiclass and not route.fold, "device route argmax and fold answers")
         _require(logistic_fit_run(route, _fit_request(token)) == token + 97, "fit iterations cross the route")
     elif unit == 1:
-        var packed = logistic_route_pack(LogisticRoute(DEVICE_GPU, 0, 1, True, False, driver.copy()))
+        var packed = logistic_route_pack(LogisticRoute(DEVICE_GPU, 0, 1, driver.copy()))
         var route = logistic_route_view(packed)
         _require(route.mode == 0 and route.vendor == 1, "fast device route words")
     elif unit == 2:
-        var packed = logistic_route_pack(LogisticRoute(DEVICE_CPU, 1, 0, False, False, driver.copy()))
+        var packed = logistic_route_pack(LogisticRoute(DEVICE_CPU, 1, 0, driver.copy()))
         var route = logistic_route_view(packed)
-        _require(route.device == DEVICE_CPU and route.vendor == 0 and not route.multiclass, "cpu route words")
+        _require(route.device == DEVICE_CPU and route.vendor == 0, "cpu route words")
         logistic_query_run(route, 1, QnQueryRequest(token, token + 2, token + 3, token + 5, 17, 19, 3, True, True))
     else:
         # A copy of a route calls the same entry.
-        var route = LogisticRoute(DEVICE_GPU, 1, 2, True, False, driver.copy())
+        var route = LogisticRoute(DEVICE_GPU, 1, 2, driver.copy())
         var copied = route.copy()
         _require(logistic_fit_run(copied, _fit_request(token)) == token + 97, "a copied route keeps its entry")

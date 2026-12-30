@@ -101,7 +101,7 @@ def _fit(x: List[Float32], k: Int, positive: Int) raises -> _Fitted:
     """A LogisticRegression member (l2 1.0, intercept, lbfgs) fitted on `x` and `_codes(k, positive)` through the
     member ABI, on the calling thread."""
     var plan = MemberPlan()
-    plan.route = logistic_route_pack(LogisticRoute(DEVICE_CPU, Int(GLOBAL_NUMERIC_MODE), 0, False, False,
+    plan.route = logistic_route_pack(LogisticRoute(DEVICE_CPU, Int(GLOBAL_NUMERIC_MODE), 0,
                                                    QnNativeDriver(qn_host_native_v1)))
     plan.member = MemberRef(EntryRef(logistic_member_v2, 0), 0)
     var probe = MemberCall(plan.route)

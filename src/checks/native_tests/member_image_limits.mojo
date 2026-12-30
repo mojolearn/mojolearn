@@ -114,7 +114,7 @@ def _plan_logistic() raises -> MemberPlan:
     plan.family = MEMBER_FAMILY_LOGISTIC
     plan.kind = 0
     # multiclass False: the member no longer reads the word (every image answers the class-code query).
-    plan.route = logistic_route_pack(LogisticRoute(DEVICE_CPU, Int(GLOBAL_NUMERIC_MODE), 0, False, False,
+    plan.route = logistic_route_pack(LogisticRoute(DEVICE_CPU, Int(GLOBAL_NUMERIC_MODE), 0,
                                                    QnNativeDriver(qn_host_native_v1)))
     plan.member = MemberRef(EntryRef(logistic_member_v2, 0), 0)
     plan.params = [0.0, 1.0, 0.0, 1.0, 100.0, 20.0, 5.0, 1.0, 1e-4, 1e-6]

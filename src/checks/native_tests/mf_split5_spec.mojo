@@ -395,7 +395,7 @@ def _codes() -> List[Int32]:
 
 def _logistic(l2: Float64) raises -> MemberPlan:
     var plan = MemberPlan()
-    plan.route = logistic_route_pack(LogisticRoute(DEVICE_CPU, Int(GLOBAL_NUMERIC_MODE), 0, False, False,
+    plan.route = logistic_route_pack(LogisticRoute(DEVICE_CPU, Int(GLOBAL_NUMERIC_MODE), 0,
                                                    QnNativeDriver(qn_host_native_v1)))
     plan.member = MemberRef(EntryRef(logistic_member_v2, 0), 0)
     var probe = MemberCall(plan.route)

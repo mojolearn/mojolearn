@@ -12,14 +12,14 @@ WHAT EACH ROW HOLDS: exactly the slots and words the Python adapter's member doo
 route from the entries its loaded images published (cited per row), here from the tables compiled into the library:
 
   family     entry (CPU column / GPU column)                        fifth (score)                          flags
-  LOGISTIC   qn_host_native_v1 / qn_device_native_v1                metrics_program_host_v1 / _device_v1    multiclass
+  LOGISTIC   qn_host_native_v1 / qn_device_native_v1                metrics_program_host_v1 / _device_v1    0
              (glm/host/logistic_native_host.mojo,                   (x_metrics: the program QNRegressor's
              glm/logistic_native_device.mojo)                       own score runs)
   XLINEAR    x_linear_ops_host_v1 / x_linear_ops_device_v1          metrics_r2_host_v1 / _device_v1         0
              fourth: base_helpers_host_v1 / base_helpers_device_v1 (the base helper table the split path reads)
   SGD        the same as XLINEAR                                    the same as XLINEAR                     0
   CD         solver_ops_host_v1 / solver_ops_device_v1              metrics_program_host_v1 / _device_v1    0
-  LINEARSVM  linear_svc_host_v1 / linear_svc_device_v1              metrics_program_host_v1 / _device_v1    rows | multiclass
+  LINEARSVM  linear_svc_host_v1 / linear_svc_device_v1              metrics_program_host_v1 / _device_v1    0
 
 Python sources of the words: Logistic bindings/logistic_route_boundary_door.mojo `_logistic_route_build` +
 core/logistic_route.mojo `logistic_route_pack` (LogisticRegression), bindings/qn_boundary_unpack.mojo `_qn_route_build`
@@ -31,11 +31,8 @@ bindings/member_linear_svm_boundary_door.mojo:100-104.
 
 ONE ROW PER FAMILY, every kind (the resolver gets no kind): the Python doors fill a slot for some kinds only, and the
 kinds that do not read it are unaffected by it (each member file searched for every read of its route):
-  * Logistic: LogisticRegression's member reads `entry` only (its typed view's multiclass / fold flags are read by
-    no body; glm/logistic_member.mojo), QNRegressor's (core/qn_regressor_member.mojo) `entry` and `fifth` (SCORE and
-    its capability bit). Python packs flags 1 (multiclass) for LogisticRegression and 0 for QNRegressor; the row packs
-    1 for both (read by neither). The fold flag and the resident-fold `second` are a Python scope's (a CV fold on the
-    device, published by the Python image): the C API has no scope or row index, so False / empty, as a CPU route.
+  * Logistic: LogisticRegression's member reads `entry` only (glm/logistic_member.mojo), QNRegressor's `entry` and
+    `fifth` (SCORE and its capability bit).
   * Sgd: the classifier kinds and SGDOneClassSVM never read `fifth` (core/sgd_member.mojo:667, :797 read it for a
     regressor kind only), so every kind gets it; Python fills it for the two regressor kinds.
   * LinearSvm: LinearSVC never reads `fifth` (core/linear_svm_member.mojo:446, :241); Python fills it for LinearSVR.
@@ -58,8 +55,7 @@ merged_groups.json `_mojolearn_native_linear` (estimators, x_linear, solver) and
 both tier directories; on macOS the estimators, x_linear, metrics and x_metrics members are Metal (darwin_metal1),
 the solver a default-class Metal file): no vendor is refused.
 
-COST (AGENTS.md "Care"): every word is a compile-time name or a static answer of the compiled kernels
-(`QnHostKernels.multiclass()`, `py2mojo_linear_flags()`): no metadata call, no lookup, no allocation. The C library
+COST (AGENTS.md "Care"): every word is a compile-time name: no metadata call, no lookup, no allocation. The C library
 resolves a route per public call (capi `_plan`): a handful of word writes, never per row. Serial by nature.
 
 A GPU column's names are compiled only in a GPU build (`comptime if not MEMBER_ROUTE_COLUMN_HOST`), as the resolver's.
@@ -90,8 +86,8 @@ from core.metric_codes import CLUSTER_OPERATION_COUNT
 from glm.logistic_member import logistic_member_v2
 from glm.logistic_native_api import QnNativeDriver
 from glm.logistic_route import LogisticRoute, logistic_route_pack
-from glm.host.logistic_native_host import qn_host_native_v1, QnHostKernels
-from glm.logistic_native_device import qn_device_native_v1, QnDeviceKernels
+from glm.host.logistic_native_host import qn_host_native_v1
+from glm.logistic_native_device import qn_device_native_v1
 # XLinear (15 classes) and Sgd (6 classes): the x_linear operations entry
 from x_linear.xlinear_member import xlinear_member_v2
 from x_linear.sgd_member import sgd_member_v2
@@ -109,19 +105,11 @@ from solver.ops_entry_device import solver_ops_device_v1
 # LinearSvm: LinearSVC, LinearSVR
 from glm.linear_svm_member import linear_svm_member_v2
 from glm.linear_svc_native_api import LINEAR_SVC_NATIVE_COUNT
-from core.py2mojo_linear import py2mojo_linear_flags, PY2MOJO_ROWS
 from glm.host.linear_svc_native_host import linear_svc_host_v1
 from glm.linear_svc_native_device import linear_svc_device_v1
 
 #: The families this file routes, for the resolver's MEMBER_ROUTE_FAMILIES words.
 comptime FAM2A_ROUTE_FAMILIES = "Logistic (1), XLinear (2), Sgd (3), Cd (4), LinearSvm (5)"
-
-# The words of a LinearSvm route's `flags`, as the Python door packs them (bindings/linear_svc_boundary_unpack.mojo:
-# 28-29 LINEAR_SVC_ROUTE_ROWS / _MULTICLASS; a core file cannot import bindings/: the Python pass moves those two
-# constants into core/linear_svc_native_api.mojo and both read them there). No member body reads them.
-comptime _LINEAR_SVC_ROUTE_ROWS = 1
-comptime _LINEAR_SVC_ROUTE_MULTICLASS = 2
-
 
 @always_inline
 def _score_slot(mut route: DeviceRoute, entry: NativeDescriptorCall, operations: Int):
@@ -131,11 +119,11 @@ def _score_slot(mut route: DeviceRoute, entry: NativeDescriptorCall, operations:
 
 
 @always_inline
-def logistic_route_row(mode: Int, vendor: Int, entry: NativeDescriptorCall, multiclass: Bool,
+def logistic_route_row(mode: Int, vendor: Int, entry: NativeDescriptorCall,
                        program: NativeDescriptorCall) -> DeviceRoute:
-    """LogisticRegression / QNRegressor: the QN entry as core/logistic_route.mojo packs it (`entry`, the
-    multiclass flag; no resident fold), and the x_metrics program entry QNRegressor's score runs (`fifth`)."""
-    var route = logistic_route_pack(LogisticRoute(member_route_row_device(vendor), mode, vendor, multiclass, False,
+    """LogisticRegression / QNRegressor: the QN entry as glm/logistic_route.mojo packs it (`entry`), and the
+    x_metrics program entry QNRegressor's score runs (`fifth`)."""
+    var route = logistic_route_pack(LogisticRoute(member_route_row_device(vendor), mode, vendor,
         QnNativeDriver(entry)))
     _score_slot(route, program, MP_OPERATION_COUNT)
     return route^
@@ -179,16 +167,14 @@ def cd_route_row(mode: Int, vendor: Int, entry: NativeDescriptorCall, program: N
 
 
 @always_inline
-def linear_svm_route_row(mode: Int, vendor: Int, entry: NativeDescriptorCall, rows: Bool, multiclass: Bool,
+def linear_svm_route_row(mode: Int, vendor: Int, entry: NativeDescriptorCall,
                          program: NativeDescriptorCall) -> DeviceRoute:
-    """LinearSVC / LinearSVR: the linear_svc entry (`entry`), its flag word (the binary's PY2MOJO rows bit, the QN
-    multiclass answer: bindings/linear_svc_boundary_unpack.mojo `linear_svc_connection`) and the x_metrics program
-    entry LinearSVR's score runs (`fifth`)."""
+    """LinearSVC / LinearSVR: the linear_svc entry (`entry`) and the x_metrics program entry LinearSVR's score runs
+    (`fifth`)."""
     var route = DeviceRoute(member_route_row_device(vendor))
     route.mode = mode
     route.vendor = vendor
     route.entry = EntryRef(entry, entry_ref_word(mode, vendor, LINEAR_SVC_NATIVE_COUNT))
-    route.flags = (_LINEAR_SVC_ROUTE_ROWS if rows else 0) | (_LINEAR_SVC_ROUTE_MULTICLASS if multiclass else 0)
     _score_slot(route, program, MP_OPERATION_COUNT)
     return route^
 
@@ -229,28 +215,24 @@ def fam2a_route(family: Int, device: Int, mode: Int, vendor: Int) raises -> Memb
     var route = DeviceRoute(member_route_row_device(v))
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         if family == MEMBER_FAMILY_LOGISTIC:
-            route = logistic_route_row(m, v, qn_host_native_v1, QnHostKernels.multiclass(),
-                seam_metrics_program_host())
+            route = logistic_route_row(m, v, qn_host_native_v1, seam_metrics_program_host())
         elif family == MEMBER_FAMILY_XLINEAR or family == MEMBER_FAMILY_SGD:
             route = xlinear_route_row(m, v, x_linear_ops_host_v1, seam_metrics_r2_host(), base_helpers_host_v1,
                 seam_metrics_program_host(), seam_metrics_cluster_host())
         elif family == MEMBER_FAMILY_CD:
             route = cd_route_row(m, v, solver_ops_host_v1, seam_metrics_program_host())
         else:
-            route = linear_svm_route_row(m, v, linear_svc_host_v1, (py2mojo_linear_flags() & PY2MOJO_ROWS) != 0,
-                QnHostKernels.multiclass(), seam_metrics_program_host())
+            route = linear_svm_route_row(m, v, linear_svc_host_v1, seam_metrics_program_host())
     else:
         if family == MEMBER_FAMILY_LOGISTIC:
-            route = logistic_route_row(m, v, qn_device_native_v1, QnDeviceKernels.multiclass(),
-                seam_metrics_program_device())
+            route = logistic_route_row(m, v, qn_device_native_v1, seam_metrics_program_device())
         elif family == MEMBER_FAMILY_XLINEAR or family == MEMBER_FAMILY_SGD:
             route = xlinear_route_row(m, v, x_linear_ops_device_v1, seam_metrics_r2_device(), base_helpers_device_v1,
                 seam_metrics_program_device(), seam_metrics_cluster_device())
         elif family == MEMBER_FAMILY_CD:
             route = cd_route_row(m, v, solver_ops_device_v1, seam_metrics_program_device())
         else:
-            route = linear_svm_route_row(m, v, linear_svc_device_v1, (py2mojo_linear_flags() & PY2MOJO_ROWS) != 0,
-                QnDeviceKernels.multiclass(), seam_metrics_program_device())
+            route = linear_svm_route_row(m, v, linear_svc_device_v1, seam_metrics_program_device())
     if family == MEMBER_FAMILY_LOGISTIC:
         plan.member = MemberRef(EntryRef(logistic_member_v2, 0), 0)
     elif family == MEMBER_FAMILY_XLINEAR:

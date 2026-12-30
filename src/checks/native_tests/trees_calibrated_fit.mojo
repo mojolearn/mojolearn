@@ -113,7 +113,7 @@ def _plan(linsvc: Bool, k: Int) raises -> MemberPlan:
         # (squared_hinge), l1, l2 = 1/C, tol, epsilon
         plan.params = [0.0, 1.0, 1000.0, 100.0, 5.0, 1.0, 4.0, 0.0, 1.0, 1e-4, 0.0]
     else:
-        plan.route = logistic_route_pack(LogisticRoute(DEVICE_CPU, Int(GLOBAL_NUMERIC_MODE), 0, False, False,
+        plan.route = logistic_route_pack(LogisticRoute(DEVICE_CPU, Int(GLOBAL_NUMERIC_MODE), 0,
                                                        QnNativeDriver(qn_host_native_v1)))
         plan.member = MemberRef(EntryRef(logistic_member_v2, 0), 0)
         # kind, fit_intercept, l1, l2, max_iter, linesearch_max_iter, lbfgs_memory, penalty_normalized, tol,
