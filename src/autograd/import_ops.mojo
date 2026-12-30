@@ -67,10 +67,6 @@
 # source extent, source stride]. VJP: [source extent, pad before, output
 # row-major stride, output extent]. A negative pad crops.
 #
-# Metal rules (autograd/ops.mojo _ld_right): an operand bound once for two
-# roles is read through a branch on a flag, never through a pointer select;
-# every function a body reaches is @always_inline.
-#
 # THE CHAIN (OP_IMP_CHAIN_FWD, lane w1176; the design and the cost per element: ~/mojolearn-evidence/w1176/fusion.md).
 # A run of elementwise operations, each reading the one before it, in ONE launch: the steps are a table in the launch's
 # own argument slots (no buffer is uploaded for it), read by every thread:
@@ -97,13 +93,17 @@
 # The four-element form (`op_imp_chain_fwd4`; autograd/ops.mojo FOUR ELEMENTS A THREAD) runs the same function a lane.
 # The loop over the steps is ONE loop with one body (AGENTS.md part 6: a chain of like steps is a loop in a Metal
 # kernel, its body the inlined function), and the kinds are run-time words as they are in the three unfused bodies.
+#
+# Metal rules (autograd/ops.mojo _ld_right): an operand bound once for two
+# roles is read through a branch on a flag, never through a pointer select;
+# every function a body reaches is @always_inline.
 from std.math import floor, ceil
 from std.memory import bitcast
 from sequence.ops import Args, FP, ld, st, add, sub, mul
 from autograd.ops import div
+from autograd.rankn import rn_word
 # lane w1176 (THE CHAIN): the tape's own scalar functions and its four-element load and store
 from autograd.ops import _unary, _bin_value, ld4, st4, F4, AG_VEC
-from autograd.rankn import rn_word
 # lane w653 (T4): the float64 words of THE SCAN WORDS (below `_scan_src`)
 from core.d64_words import dadd, dmul, dcanon, D64_ONE
 from checks.numerics import (

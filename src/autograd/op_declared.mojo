@@ -215,6 +215,8 @@ comptime OPF_RULE = 8        # operations a derivative rule's own program holds 
 def op_declares(code: Int) -> Int:
     """The properties operation `code` declares (OPD_* bits; module note). 0 for a code that declares none."""
     var word = 0
+    if code >= OPC_ADD and code <= OPC_DIV:
+        word |= OPD_CHAIN_PAIR  # (lane w1176: add, subtract, multiply, divide; the body read is in the module note)
     # (the set autograd/program_tools.mojo `_cse_safe` held, lane GRAPH_STRUCTURAL_20261020: the session's own tensor
     # operations, less the two that draw, 21 dropout and 23 randperm, the two whose output's storage is their meaning,
     # 29 detach and 31 copy, and the reserved code 47)
@@ -228,8 +230,6 @@ def op_declares(code: Int) -> Int:
         word |= OPD_EXPANDS
     elif (code >= OPC_RELU and code <= 12) or (code >= 48 and code <= 65) or code == 70:
         word |= OPD_WORD_MAP  # (the one-operand form alone; the kernels read are listed in the module note)
-    elif code >= OPC_ADD and code <= OPC_DIV:
-        word |= OPD_CHAIN_PAIR
     return word
 
 
@@ -355,7 +355,8 @@ def op_family(code: Int) -> Int:
     (autograd/program.mojo, the note of PROGRAM_MAX_CODE; autograd/program_tools.mojo `program_op_name`)."""
     if code <= 0:
         return OPF_UNKNOWN
-    if code <= OPD_TENSOR_LAST:
+    if code <= OPD_TENSOR_LAST or code == OPC_CHAIN:
+        # (lane w1176: a chain's steps are the session's own elementwise operations: a fusion inside the tensor family)
         # the layers, the draws and the losses that took codes among the first tensor operations
         if (code == 19 or code == 20 or code == 21 or code == 23 or (code >= 24 and code <= 28) or code == 32
                 or (code >= 44 and code <= 46)):
@@ -379,8 +380,6 @@ def op_family(code: Int) -> Int:
         return OPF_FUNCTION
     if code >= 312 and code <= 314:
         return OPF_RULE
-    if code == OPC_CHAIN:
-        return OPF_TENSOR  # (its steps are the session's own elementwise operations: a fusion inside one family)
     return OPF_UNKNOWN
 
 
