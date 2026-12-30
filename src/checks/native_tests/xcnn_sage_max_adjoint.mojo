@@ -26,7 +26,6 @@ bindings/xcnn_graph_native_door.mojo uses (`xcnn_sage_forward`,
 `_sage_backward_host`). The units are independent and run across the
 native host worker pool.
 """
-from x_cnn.host.entry_runs_host import publish_x_cnn_host_entries
 from x_cnn.graph_layer_run import GraphTableCalls, SageBackwardHost, graph_views_run, sage_backward_host_run
 from x_cnn.graph_run import graph_run_graph_op, graph_run_aggr_kind
 from checks.native_tests.cnn_cases import cnn_entry
@@ -125,8 +124,6 @@ def _case(unit: Int) raises:
 
 
 def test_case() raises:
-    # The publication _mojolearn_x_cnn_host makes at module init (idempotent: each test publishes first).
-    publish_x_cnn_host_entries()
     check_cases("case", SAGE_MAX_UNITS, _case)
 
 

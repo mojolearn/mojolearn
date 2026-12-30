@@ -16,7 +16,6 @@ False) over (N, C, 1, L)). Units 13-16: `test_pool_ceil_and_divisor`
 The torch comparisons of the references stay in Python as ORACLE tests.
 The units are independent and run across the native host worker pool.
 """
-from x_cnn.host.entry_runs_host import publish_x_cnn_host_entries
 from x_cnn.pool_run import (
     PoolSettings,
     pool_run_words,
@@ -240,8 +239,6 @@ def run_case(unit: Int) raises:
 
 
 def test_case() raises:
-    # The publication _mojolearn_x_cnn_host makes at module init (idempotent: each test publishes first).
-    publish_x_cnn_host_entries()
     check_cases("case", CNN_POOL_UNITS, run_case)
 
 

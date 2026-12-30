@@ -14,7 +14,6 @@ native fit; `test_cnn_classifier_learns` stays in Python as a public-fit
 test.) One fixture: it runs on the calling thread (a single unit; the host
 pool has nothing to split).
 """
-from x_cnn.host.entry_runs_host import publish_x_cnn_host_entries
 from x_cnn.graph_run import graph_run_linear_forward, graph_run_linear_backward
 from checks.native_tests.cnn_cases import cnn_entry, addr, zeros32, normals, check_close
 from std.testing import TestSuite
@@ -64,8 +63,6 @@ def _linear() raises:
 
 
 def test_linear() raises:
-    # The publication _mojolearn_x_cnn_host makes at module init.
-    publish_x_cnn_host_entries()
     _linear()
 
 
