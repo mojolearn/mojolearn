@@ -173,7 +173,7 @@ from core.step_words import StepWords
 from core.admitted_refusals import admitted_finite_refuse
 from neighbors.neighbors_native_driver import XnDriver
 from neighbors.handed_slot import HandedSlot  # lane w1179: `_member_kneighbors_self`
-from cluster.knn_graph_there import KnnGraphThere  # lane w1179: `_member_kneighbors_graph`
+from cluster.knn_graph_there import KnnGraphKept, KnnGraphThere, knn_graph_kept  # lane w1179: `_member_kneighbors_graph`
 from neighbors.neighbors_knn_run import knn_vote_classify_run, knn_vote_regress_run
 from neighbors.fp_run import KNN_DIST_FP_TANIMOTO, FpRows, fp_knn_metric_word, fp_knn_fitted_run
 # the family queries: kneighbors and the radius passes
@@ -499,7 +499,7 @@ struct NeighborsMemberSlot(Copyable, Movable, Defaultable):
     var csr_graph: Bool
     # (lane w1179) kneighbors_graph's arrays where a search of rows on the device left them; the lists above are then empty
     # until a caller asks for numbers
-    var csr_there: KnnGraphThere
+    var csr_there: KnnGraphKept
     # THE MEMBER FORM's radius vote (kinds 4 / 5 fitted through the member's own fit): the class values the vote
     # writes (each output's codes 0 .. count-1, output after output: the C path's labels are the core's codes), and
     # per output the outlier's value and class column (-1: no outlier rule), made once per fit.
@@ -587,7 +587,7 @@ struct NeighborsMemberSlot(Copyable, Movable, Defaultable):
         self.csr_rows = -1
         self.csr_edges = 0
         self.csr_graph = False
-        self.csr_there = KnnGraphThere()
+        self.csr_there = KnnGraphKept()
         self.class_values = List[Int32]()
         self.outlier_values = List[Int32]()
         self.outlier_cols = List[Int]()
@@ -713,7 +713,7 @@ def _csr_drop(slot: _SlotPtr):
     slot[].csr_rows = -1
     slot[].csr_edges = 0
     slot[].csr_graph = False
-    slot[].csr_there = KnnGraphThere()
+    slot[].csr_there = KnnGraphKept()
 
 
 def _mint(words: MutPointer[Float64, MutUntrackedOrigin], algorithm: Int, radius: Float64,
@@ -2938,7 +2938,7 @@ def _member_kneighbors_graph(slot: _SlotPtr, call: _CallPtr) raises:
             call[].y = saved_y
         graph.finish(XnDriver(call[].route.second.call), distance_mode)
         _csr_drop(slot)
-        slot[].csr_there = graph^
+        slot[].csr_there = knn_graph_kept(graph^)
         slot[].csr_rows = nq
         slot[].csr_edges = total
         slot[].csr_graph = True
@@ -3681,18 +3681,18 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         # THE MEMBER FORM's radius RESULT (lane M-NBR), each array 1 x its count
         if slot[].csr_rows < 0:
             raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _name(slot) + " member holds no radius result to export")
-        if slot[].csr_there.held() and call[].dst.home != MEMBER_HOME_HANDOFF:
+        if len(slot[].csr_there) > 0 and call[].dst.home != MEMBER_HOME_HANDOFF:
             # (lane w1179) a graph left on the device, asked for as numbers: home once, for its three arrays
             var starts = List[Int32]()
             var columns = List[Int32]()
             var values = List[Float32]()
-            slot[].csr_there.home(starts, columns, values)
+            slot[].csr_there[0][].home(starts, columns, values)
             slot[].csr_starts = starts^
             slot[].csr_ids32 = columns^
             slot[].csr_data = values^
-            slot[].csr_there = KnnGraphThere()
-        if slot[].csr_there.held():
-            call[].dst = slot[].csr_there.view(block - NEIGHBORS_BLOCK_CSR_STARTS)
+            slot[].csr_there = KnnGraphKept()
+        if len(slot[].csr_there) > 0:
+            call[].dst = slot[].csr_there[0][].view(block - NEIGHBORS_BLOCK_CSR_STARTS)
         elif block == NEIGHBORS_BLOCK_CSR_STARTS:
             call[].dst = MemberMatrix(Int(slot[].csr_starts.unsafe_ptr()), 1, slot[].csr_rows + 1, MEMBER_I32)
         elif block == NEIGHBORS_BLOCK_CSR_IDS and slot[].csr_graph:

@@ -11,28 +11,31 @@ A graph of k entries a row needs no sort and no scan: entry j of row i lies at i
 
 COST: once a graph query, two or three slots and one or two launches, in the place of the arrays' way home and up again.
 Nothing for a query of host rows. No device import; no unsafe operation but the addresses the store's read takes."""
+from std.memory import ArcPointer
 from core.device_route import DeviceRoute
 from core.member_abi import MemberMatrix, MEMBER_I32
 from core.member_device_io import member_handoff_read
 from neighbors.handed_slot import HandedSlot
 from neighbors.neighbors_native_driver import XnDriver
 
+#: the graph as a state holds it: none, or one, which a copy of the state shares (a slot has one owner and is never copied)
+comptime KnnGraphKept = List[ArcPointer[KnnGraphThere]]
+
+
+def knn_graph_kept(var graph: KnnGraphThere) -> KnnGraphKept:
+    var kept = KnnGraphKept(capacity=1)
+    kept.append(ArcPointer(graph^))
+    return kept^
+
 
 struct KnnGraphThere(Movable):
     """The graph of `rows` queries by k neighbours: `starts` (rows + 1 int32 words), `columns` (rows * k int32 row numbers)
-    and `values` (rows * k float32 words), each a slot this value owns; empty before a graph."""
+    and `values` (rows * k float32 words), each a slot this value owns."""
     var starts: HandedSlot
     var columns: HandedSlot
     var values: HandedSlot
     var rows: Int
     var k: Int
-
-    def __init__(out self):
-        self.starts = HandedSlot()
-        self.columns = HandedSlot()
-        self.values = HandedSlot()
-        self.rows = 0
-        self.k = 0
 
     def __init__(out self, route: DeviceRoute, rows: Int, k: Int) raises:
         """The three slots of a graph the search is about to fill: its row numbers in `columns`, its distances in
@@ -48,9 +51,6 @@ struct KnnGraphThere(Movable):
         self.values = values^
         self.rows = rows
         self.k = k
-
-    def held(self) -> Bool:
-        return self.starts.given()
 
     def finish(self, driver: XnDriver, distances: Bool) raises:
         """After the search: the row starts, and without `distances` 1.0 for each entry. One launch each."""
