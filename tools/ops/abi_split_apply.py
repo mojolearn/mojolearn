@@ -1,0 +1,1059 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""THE SWITCH: the shared core files stop rebuilding every library (lane w1185, 2026-12-30; AGENTS.md "Where a body lives: a
+change rebuilds and reverifies only what it reaches"). Run by the orchestrator, once, when no lane writes these files.
+
+    abi_split_apply.py --check            what it would change; exit 1 when a name would be lost, an edit finds no place, a
+                                          fault patch must be cut again by hand, or a new name has no topic
+    abi_split_apply.py --apply            the same, written. Refused when --check has a problem
+    abi_split_apply.py --matrix FILE      which libraries use each name of the shared files (reads the build's own closures;
+                                          before the switch or after it; writes FILE, changes nothing else)
+    --root DIR                            the checkout (default: this one)
+
+WHAT IT DOES
+1. THE FACADES BECOME THE FILES. core/abi/abi_*.mojo and core/io/io_*.mojo hand on names of core/member_abi.mojo and
+   core/member_device_io.mojo. Each name's definition, with the comments above it, is cut from the old file AS IT NOW STANDS
+   and put into the topic file that names it, so whatever the lanes added since is carried; the old file then hands the names
+   on. The import list of a facade IS the placement: a name of the old file that no facade lists is a problem (UNPLACED):
+   add it to the list of the topic its users import, never to abi_core.
+2. EVERY IMPORTER takes each name from the file that defines it (a name the old file itself imported, from there), and so do
+   the importers of core/member_host_door.mojo for the names the door only hands on (core/member_host_make.mojo's).
+3. THE EDITS (EDITS, READS): the table's door (x_prep/device_door.mojo), the words a family says of what it reads from slots
+   (core/abi/abi_reads.mojo) in the place of the door's and the C library's lists of families, the layering rows, the
+   health examples. Each finds its place exactly once, or is there already.
+4. THE GUARDS (abi_split_guards.txt): a refusal of one family moves to that family's core/experiment_guards_<family>.mojo.
+5. THE FAULT PATCHES that no longer find their place are made again: the patch is applied to the old file in memory, both
+   files go through the same steps, and their difference is the new patch. FAULTS states the few whose line is gone.
+Running it again changes nothing.
+
+PARALLEL PLAN: rewriting is seconds of text for the whole tree and is not split; --matrix walks the closures across the
+cores (capi_split.closures)."""
+from __future__ import annotations
+
+import argparse
+import difflib
+import re
+import subprocess
+import sys
+from pathlib import Path
+from typing import NamedTuple
+
+HERE = Path(__file__).resolve().parent
+ABI, IO, DOOR = "src/core/member_abi.mojo", "src/core/member_device_io.mojo", "src/core/member_host_door.mojo"
+MAKE, CAPI = "src/core/member_host_make.mojo", "src/capi/mojolearn_core_capi.mojo"
+#: {old file: (its facades' directory, their prefix, the frozen one)}
+HUBS = {ABI: ("src/core/abi", "abi_", "abi_core"), IO: ("src/core/io", "io_", "io_core")}
+#: names the new functions of abi_split_forms.txt use that the old file does not import
+MORE_ORIGINS = {"XP_DEV_DOOR": "core.transport_abi", **{n: "core.io.door_numbers" for n in (
+    "DOOR_LABEL_CODES", "DOOR_RECODED", "DOOR_LABELLED", "DOOR_WIDENED", "DOOR_SHUFFLES", "DOOR_ENTRIES")}}
+FORMS, GUARDS = HERE / "abi_split_forms.txt", HERE / "abi_split_guards.txt"
+WIDTH = 120
+
+
+class Refused(Exception):
+    """A text this tool cannot read or change, in words."""
+
+
+def module_of(rel: str) -> str:
+    return rel[len("src/"):-len(".mojo")].replace("/", ".")
+
+
+# ---------------------------------------------------------------- reading Mojo text
+
+def code_part(line: str) -> str:
+    """LINE without its comment (a # outside a string)."""
+    quote = ""
+    for i, ch in enumerate(line):
+        if quote:
+            if ch == quote and line[i - 1] != "\\":
+                quote = ""
+        elif ch in "\"'":
+            quote = ch
+        elif ch == "#":
+            return line[:i]
+    return line
+
+
+def in_text(lines: list[str]) -> list[bool]:
+    """For each line, whether it STARTS inside a triple-quoted string."""
+    out, inside = [], False
+    for line in lines:
+        out.append(inside)
+        if (line if inside else ("" if line.lstrip().startswith("#") else line)).count('"""') % 2:
+            inside = not inside
+    return out
+
+
+class Import(NamedTuple):
+    first: int
+    last: int                # (inclusive)
+    indent: str
+    module: str
+    names: tuple             # ((name, alias or ""), ...)
+    comments: tuple
+
+
+IMPORT_RE = re.compile(r"^([ \t]*)from ([\w.]+) import\s*(.*)$")
+
+
+def imports(text: str) -> list[Import]:
+    """Every `from M import ...` statement of a Mojo text, those inside functions too."""
+    lines = text.split("\n")
+    inside, out, i = in_text(lines), [], 0
+    while i < len(lines):
+        m = None if inside[i] else IMPORT_RE.match(lines[i])
+        if not m:
+            i += 1
+            continue
+        first, rest, words, comments = i, m.group(3), [], []
+
+        def take(part):
+            code = code_part(part)
+            if len(code) < len(part):
+                comments.append(part[len(code):].strip())
+            return code.strip()
+        code = take(rest)
+        if code.startswith("("):
+            code = code[1:]
+            while ")" not in code:
+                words.append(code)
+                i += 1
+                if i >= len(lines):
+                    raise Refused("an import of %s is never closed" % m.group(2))
+                code = take(lines[i])
+            words.append(code[:code.index(")")])
+        else:
+            while code.endswith("\\"):
+                words.append(code[:-1])
+                i += 1
+                code = take(lines[i])
+            words.append(code)
+        names = []
+        for word in ",".join(words).split(","):
+            word = word.split()
+            if len(word) == 1:
+                names.append((word[0], ""))
+            elif len(word) == 3 and word[1] == "as":
+                names.append((word[0], word[2]))
+            elif word:
+                raise Refused("line %d: an import this tool cannot read: %s" % (first + 1, lines[first]))
+        out.append(Import(first, i, m.group(1), m.group(2), tuple(names), tuple(comments)))
+        i += 1
+    return out
+
+
+def import_text(indent: str, module: str, names) -> list[str]:
+    """The lines of one import statement."""
+    words = [n if not alias else "%s as %s" % (n, alias) for n, alias in names]
+    line = "%sfrom %s import %s" % (indent, module, ", ".join(words))
+    if len(line) <= WIDTH:
+        return [line]
+    out, row = ["%sfrom %s import (" % (indent, module)], ""
+    for word in words:
+        if row and len(indent) + 4 + len(row) + 1 + len(word) + 1 > WIDTH:
+            out.append(indent + "    " + row)
+            row = ""
+        row += (" " if row else "") + word + ","
+    return out + [indent + "    " + row, indent + ")"]
+
+
+NAMED_RE = re.compile(r"^(?:comptime|def|struct)\s+(\w+)")
+
+
+class Block(NamedTuple):
+    name: str
+    gap: int                 # blank lines before it
+    lines: tuple             # its comments, decorators and text
+
+
+def blocks(text: str) -> tuple[list[str], list[Block]]:
+    """(the lines before the first definition, the definitions in order) of a module. A definition carries the comment and
+    decorator lines that touch it."""
+    lines = text.rstrip("\n").split("\n")
+    inside = in_text(lines)
+    starts = [i for i, line in enumerate(lines) if not inside[i] and NAMED_RE.match(line)]
+    if not starts:
+        return lines, []
+    leads = []
+    for i in starts:
+        k = i
+        while k > 0 and not inside[k - 1] and lines[k - 1][:1] in ("#", "@"):
+            k -= 1
+        leads.append(k)
+    out = []
+    for n, (lead, start) in enumerate(zip(leads, starts)):
+        end = leads[n + 1] if n + 1 < len(leads) else len(lines)
+        while end > start + 1 and not lines[end - 1].strip():
+            end -= 1
+        gap = 0
+        while lead - gap > 0 and not lines[lead - gap - 1].strip():
+            gap += 1
+        out.append(Block(NAMED_RE.match(lines[start]).group(1), gap, tuple(lines[lead:end])))
+    head = lines[:leads[0]]
+    while head and not head[-1].strip():
+        head.pop()
+    return head, out
+
+
+def words_of(block: Block) -> set[str]:
+    """The identifiers of a definition's code (no comment, no docstring, no string)."""
+    text = "\n".join(line for line in block.lines if not line.lstrip().startswith("#"))
+    text = re.sub(r'"""[\s\S]*?"""', " ", text)
+    text = "\n".join(code_part(line) for line in text.split("\n"))
+    return set(re.findall(r"[A-Za-z_]\w*", re.sub(r'"(?:[^"\\]|\\.)*"', " ", text)))
+
+
+# ---------------------------------------------------------------- the checkout
+
+class Tree:
+    """The files under ROOT, some given in the place of what the disk holds."""
+
+    def __init__(self, root: Path, given: dict | None = None):
+        self.root, self.given = Path(root), dict(given or {})
+
+    def has(self, rel: str) -> bool:
+        return rel in self.given or (self.root / rel).is_file()
+
+    def text(self, rel: str) -> str:
+        return self.given[rel] if rel in self.given else (self.root / rel).read_text(encoding="utf-8")
+
+    def with_(self, given: dict) -> "Tree":
+        return Tree(self.root, {**self.given, **given})
+
+    def files(self, suffix: str) -> list[str]:
+        try:
+            listed = subprocess.run(["git", "-C", str(self.root), "ls-files", "-co", "--exclude-standard", "-z", "--",
+                                     "*" + suffix], check=True, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+            names = [n for n in listed.stdout.decode().split("\0") if n]
+        except (OSError, subprocess.CalledProcessError):
+            names = [p.relative_to(self.root).as_posix() for p in self.root.rglob("*" + suffix)]
+        return sorted({n for n in names if self.has(n)} | {n for n in self.given if n.endswith(suffix)})
+
+
+# ---------------------------------------------------------------- 3. the edits
+
+DOOR_READS = ("MEMBER_READS_FIT_LABELS", "MEMBER_READS_INVERSE", "MEMBER_READS_LABEL_COLUMNS", "MEMBER_READS_PAIR",
+              "MEMBER_READS_QUERY_SHIFT", "MEMBER_READS_RESULT_THERE", "MEMBER_READS_SCORES_EXACT", "MEMBER_READS_SERIES",
+              "MEMBER_READS_SQUARE", "MEMBER_READS_SQUARE_FIT", "MEMBER_READS_STD", "MEMBER_READS_UNFITTED",
+              "MEMBER_READS_WIDE", "MEMBER_READS_Y_ALONE", "MEMBER_READS_Y_COLUMNS", "MEMBER_READS_Y_SPLIT")
+#: what each family says (core/abi/abi_reads.mojo): the rows that were the host door's `_y_wide`, `_label_columns`,
+#: `member_answers_there` and `member_host_call_result`, and the C library's `_member_reads_inside` and `_fit_answer_there`
+READS = {
+    "src/glm/linear_member.mojo": "Y_COLUMNS",
+    "src/x_linear/linext_member.mojo": "Y_COLUMNS",
+    "src/x_linear/xlinear_member.mojo": "Y_COLUMNS Y_SPLIT",
+    "src/decomposition/pls_member.mojo": "Y_COLUMNS INVERSE PAIR",
+    "src/gbdt/gbdt_member.mojo": "Y_COLUMNS",
+    "src/ensemble/forest_member_run.mojo": "Y_COLUMNS LABEL_COLUMNS",
+    "src/x_prep/dummy_member.mojo": "Y_COLUMNS LABEL_COLUMNS",
+    "src/kernel_methods/kernel_ridge_member.mojo": "Y_COLUMNS SQUARE",
+    "src/svm/kernel_svm_member.mojo": "SQUARE",
+    "src/tsa/forecast_member.mojo": "Y_COLUMNS RESULT_THERE SERIES",
+    "src/sequence/forecast_seq_member.mojo": "Y_COLUMNS RESULT_THERE SERIES",
+    "src/training/mlp_member.mojo": "Y_COLUMNS",
+    "src/gaussian_process/gp_member.mojo": "Y_COLUMNS STD",
+    "src/sequence/sequential_member.mojo": "Y_COLUMNS",
+    "src/sequence/sequence_member.mojo": "RESULT_THERE",
+    "src/preprocessing/scaler_member.mojo": "INVERSE",
+    "src/decomposition/decomposition_member.mojo": "INVERSE",
+    "src/decomposition/xdecomp_member.mojo": "INVERSE",
+    "src/x_prep/prep_member.mojo": "INVERSE UNFITTED",
+    "src/statespace/statespace_member.mojo": "UNFITTED",
+    "src/survival/survival_member.mojo": "RESULT_THERE WIDE QUERY:8",   # (SURV_Q_COX_RESIDUALS)
+    "src/survx/survx_member.mojo": "RESULT_THERE WIDE Y_ALONE",
+    "src/spectral/spectral_member.mojo": "SQUARE FIT_LABELS",
+    "src/cluster/xneighbors_member.mojo": "SQUARE",
+    "src/hierarchy/hierarchy_member.mojo": "SQUARE_FIT FIT_LABELS",
+    "src/dbscan/density_member.mojo": "SQUARE_FIT FIT_LABELS",
+    "src/x_cluster/xcluster_member.mojo": "SQUARE_FIT FIT_LABELS",
+    "src/hdbscan/hdbscan_member.mojo": "SQUARE_FIT FIT_LABELS",
+    "src/cluster/graph_member.mojo": "FIT_LABELS",
+    "src/cluster/kmeans_member.mojo": "FIT_LABELS",
+    "src/mixture/mixture_member.mojo": "FIT_LABELS",
+    "src/isolation_forest/isolation_forest_member.mojo": "FIT_LABELS SCORES_EXACT",
+}
+READS_PLACE = "    if operation == MEMBER_OP_CAPABILITIES:\n"
+
+
+def reads_value(words: str) -> tuple[str, list[str]]:
+    """(the Mojo expression, the names it uses) of a READS row."""
+    parts, names = [], []
+    for word in words.split():
+        if word.startswith("QUERY:"):
+            parts.append("(%d << MEMBER_READS_QUERY_SHIFT)" % (int(word[6:]) + 1))
+            names.append("MEMBER_READS_QUERY_SHIFT")
+        else:
+            parts.append("MEMBER_READS_" + word)
+            names.append(parts[-1])
+    return " | ".join(parts), names
+
+
+def reads_line(words: str) -> str:
+    return "        call[].reads = %s\n" % reads_value(words)[0]
+
+
+_SCHEMA_RAISE = '    raise Error("x_prep transport ABI: unknown operation " + String(op))\n'
+
+#: {file: [(old, new), ...]}: OLD is there exactly once, or NEW is there already
+EDITS: dict[str, list[tuple[str, str]]] = {
+    ABI: [
+        ("    var group_ids: MemberMatrix\n",
+         "    var group_ids: MemberMatrix\n"
+         "    # APPENDED (lane w1185; additive, the layout word does not move). MEMBER_OP_CAPABILITIES: what the kind reads from\n"
+         "    # slots beyond its capability bits (core/abi/abi_reads.mojo), written by the member; 0 from one that says nothing.\n"
+         "    var reads: Int\n"),
+        ("        self.group_ids = MemberMatrix()\n",
+         "        self.group_ids = MemberMatrix()\n        self.reads = 0\n"),
+    ],
+    "src/core/transport_abi.mojo": [
+        (_SCHEMA_RAISE + "\n\ndef xp_validate_call",
+         "    if op == XP_DEV_DOOR:\n        return (0, 1)  # and what its work takes (x_prep/device_door.mojo)\n"
+         + _SCHEMA_RAISE + "\n\ndef xp_validate_call"),
+        ("            and not (op == XP_DEV_CLASS_COUNTS and na == 2 and ni == 5 and nf == 0)):\n",
+         "            and not (op == XP_DEV_CLASS_COUNTS and na == 2 and ni == 5 and nf == 0)\n"
+         "            and not (op == XP_DEV_DOOR and ni >= 1 and nf == 0)):\n"),
+    ],
+    "src/x_prep/store_transport_device.mojo": [
+        ("from x_prep.wide_slot_device import below_device, wide_finite_device",
+         "from core.transport_abi import XP_DEV_DOOR\n"
+         "from x_prep.device_door import device_door  # lane w1185: device work of several steps, in one call\n"
+         "from x_prep.wide_slot_device import below_device, wide_finite_device"),
+        ("        return slot_votes_device(p, a[0], a[1])  # (lane w1132c) a vote's or a bag's answer from its members' slots\n",
+         "        return slot_votes_device(p, a[0], a[1])  # (lane w1132c) a vote's or a bag's answer from its members' slots\n"
+         "    if op == XP_DEV_DOOR:\n        return device_door(a, p)\n"),
+    ],
+    MAKE: [
+        ("    return member_call(plan.member, MEMBER_OP_CAPABILITIES, probe)\n",
+         "    return member_call(plan.member, MEMBER_OP_CAPABILITIES, probe)\n\n\n"
+         "def member_host_said(plan: MemberPlan, state: Int, mut reads: Int) raises -> Int:\n"
+         '    """`member_host_mask`, and into `reads` what the kind says beside it of what it reads from slots\n'
+         '    (core/abi/abi_reads.mojo): the same one call."""\n'
+         "    var probe = MemberCall(plan.route, state)\n"
+         "    var mask = member_call(plan.member, MEMBER_OP_CAPABILITIES, probe)\n"
+         "    reads = probe.reads\n"
+         "    return mask\n"),
+        ("    var record = MemberSchemaRecord()\n    try:\n        # the kind-exact capability mask",
+         "    var record = MemberSchemaRecord()\n    var reads = 0\n    try:\n        # the kind-exact capability mask"),
+        ("        record.mask = member_host_mask(plan, call.state)\n",
+         "        record.mask = member_host_said(plan, call.state, reads)\n        record.reads = reads\n"),
+    ],
+    "src/core/member_schema_state.mojo": [
+        ("    var mask: Int\n    var name: String\n",
+         "    var mask: Int\n    var reads: Int  # what the kind reads from slots (core/abi/abi_reads.mojo), said beside the mask\n"
+         "    var name: String\n"),
+        ("        self.mask = 0\n", "        self.mask = 0\n        self.reads = 0\n"),
+    ],
+    DOOR: [
+        ("    MemberNamed, member_host_mask, member_host_nested,", "    MemberNamed, member_host_mask, member_host_said, member_host_nested,"),
+        ("    record.mask = member_host_mask(plan, state)\n",
+         "    var reads = 0\n    record.mask = member_host_said(plan, state, reads)\n    record.reads = reads\n"),
+        ("                                _y_wide(plan.family) or (plan.family == MEMBER_FAMILY_ENSEMBLE\n",
+         "                                (record.reads & MEMBER_READS_Y_COLUMNS) != 0 or (plan.family == MEMBER_FAMILY_ENSEMBLE\n"),
+        ("                                plan.family == MEMBER_FAMILY_XLINEAR or meta_search_renews(plan) or meta_more_renews(plan)\n",
+         "                                (record.reads & MEMBER_READS_Y_SPLIT) != 0 or meta_search_renews(plan)\n"
+         "                                or meta_more_renews(plan)\n"),
+        ("                                _label_columns(plan.family) or multi_partial, marks or step_codes):\n",
+         "                                (record.reads & MEMBER_READS_LABEL_COLUMNS) != 0 or multi_partial,\n"
+         "                                marks or step_codes):\n"),
+        ("    var mask = member_host_mask(plan, state)\n    # (lane w1132c) and an isolation forest's",
+         "    var reads = 0\n    var mask = member_host_said(plan, state, reads)\n    # (lane w1132c) and an isolation forest's"),
+        ("    var scores = plan.family == MEMBER_FAMILY_ISOLATION_FOREST and (\n",
+         "    var scores = (reads & MEMBER_READS_SCORES_EXACT) != 0 and (\n"),
+        ("    if operation == MEMBER_OP_INVERSE_TRANSFORM and (plan.family == MEMBER_FAMILY_SCALER\n"
+         "            or plan.family == MEMBER_FAMILY_DECOMPOSITION or plan.family == MEMBER_FAMILY_XDECOMP\n"
+         "            or plan.family == MEMBER_FAMILY_PLS or plan.family == MEMBER_FAMILY_PREP):  # (lane w1145)\n",
+         "    if operation == MEMBER_OP_INVERSE_TRANSFORM and (reads & MEMBER_READS_INVERSE) != 0:\n"),
+        ("        if answers_there and (plan.family == MEMBER_FAMILY_SURVIVAL or plan.family == MEMBER_FAMILY_SURVX\n"
+         "                              or plan.family == MEMBER_FAMILY_FORECAST or plan.family == MEMBER_FAMILY_FORECAST_SEQ\n"
+         "                              or plan.family == MEMBER_FAMILY_SEQUENCE):  # (audit w1152a: hidden_sequence, step)\n",
+         "        if answers_there and (record.reads & MEMBER_READS_RESULT_THERE) != 0:  # (audit w1152a: hidden_sequence, step)\n"),
+    ],
+    CAPI: [
+        ("            or (family != MEMBER_FAMILY_DENSITY and family != MEMBER_FAMILY_HDBSCAN and family != MEMBER_FAMILY_HIERARCHY\n"
+         "                and family != MEMBER_FAMILY_SPECTRAL and family != MEMBER_FAMILY_GRAPH and family != MEMBER_FAMILY_XCLUSTER\n"
+         "                and family != MEMBER_FAMILY_ISOLATION_FOREST\n"
+         "                and family != MEMBER_FAMILY_KMEANS and family != MEMBER_FAMILY_MIXTURE)):  # (audit w1151a)\n",
+         "            or (entry[].record.reads & MEMBER_READS_FIT_LABELS) == 0):\n"),
+        ("            var fits = op == MEMBER_OP_FIT or op == MEMBER_OP_PARTIAL_FIT\n"
+         "            if (member_array_lent_method(family, query)",
+         "            var fits = op == MEMBER_OP_FIT or op == MEMBER_OP_PARTIAL_FIT\n"
+         "            var said = entry[].record.reads  # (core/abi/abi_reads.mojo: the kind's own words, kept at its construction)\n"
+         "            if (member_array_lent_method(family, query)"),
+        ("                                                          and family != MEMBER_FAMILY_PREP and family != MEMBER_FAMILY_STATESPACE)\n",
+         "                                                          and (said & MEMBER_READS_UNFITTED) == 0)\n"),
+        ("            if (entry[].record.precomputed and family != MEMBER_FAMILY_SPECTRAL and family != MEMBER_FAMILY_XNEIGHBORS\n"
+         "                    and family != MEMBER_FAMILY_KERNEL_RIDGE and family != MEMBER_FAMILY_KERNEL_SVM\n"
+         "                    and not (op == MEMBER_OP_FIT and (family == MEMBER_FAMILY_HIERARCHY or family == MEMBER_FAMILY_DENSITY\n"
+         "                                                      or family == MEMBER_FAMILY_XCLUSTER or family == MEMBER_FAMILY_HDBSCAN))):\n",
+         "            if (entry[].record.precomputed and (said & MEMBER_READS_SQUARE) == 0\n"
+         "                    and not (op == MEMBER_OP_FIT and (said & MEMBER_READS_SQUARE_FIT) != 0)):\n"),
+        ("            var alone = (family == MEMBER_FAMILY_SCALER or family == MEMBER_FAMILY_DECOMPOSITION\n"
+         "                         or family == MEMBER_FAMILY_XDECOMP  # (whose inverse_transform reads a slot as the transform does)\n"
+         "                         or family == MEMBER_FAMILY_PLS or family == MEMBER_FAMILY_PREP)  # (lane w1145)\n",
+         "            var alone = (said & MEMBER_READS_INVERSE) != 0  # (whose inverse_transform reads a slot as the transform does)\n"),
+        ("                MEMBER_OP_PREDICT if op == MEMBER_OP_PREDICT_STD and family == MEMBER_FAMILY_GP else op)\n",
+         "                MEMBER_OP_PREDICT if op == MEMBER_OP_PREDICT_STD and (said & MEMBER_READS_STD) != 0 else op)\n"),
+        ("                if splits and (family == MEMBER_FAMILY_XLINEAR or reads_there):\n",
+         "                if splits and ((said & MEMBER_READS_Y_SPLIT) != 0 or reads_there):\n"),
+        ("                if family == MEMBER_FAMILY_FORECAST or family == MEMBER_FAMILY_FORECAST_SEQ:\n"
+         "                    # (lane w1132d) bit 32 alone",
+         "                if (said & MEMBER_READS_SERIES) != 0:\n                    # (lane w1132d) bit 32 alone"),
+        ("                var wide_too = ((family == MEMBER_FAMILY_SURVIVAL or family == MEMBER_FAMILY_SURVX)\n"
+         "                                and (mask & MEMBER_X_AS_GIVEN) != 0)\n",
+         "                var wide_too = (said & MEMBER_READS_WIDE) != 0 and (mask & MEMBER_X_AS_GIVEN) != 0\n"),
+        ("and (entry[].record.fit_no_x or family == MEMBER_FAMILY_SURVX)\n",
+         "and (\n                    entry[].record.fit_no_x or (said & MEMBER_READS_Y_ALONE) != 0)\n"),
+        ("                    (family == MEMBER_FAMILY_PLS and asked == MEMBER_OP_TRANSFORM)\n"
+         "                    or (family == MEMBER_FAMILY_SURVIVAL and query == 8))\n",
+         "                    ((said & MEMBER_READS_PAIR) != 0 and asked == MEMBER_OP_TRANSFORM)\n"
+         "                    or (query >= 0 and said >> MEMBER_READS_QUERY_SHIFT == query + 1))\n"),
+        ("from core.experiment_guards_neural import NEURAL_GUARDS_OK\n",
+         "from core.experiment_guards_metrics import METRICS_GUARDS_OK\nfrom core.experiment_guards_neural import NEURAL_GUARDS_OK\n"
+         "from core.experiment_guards_prep import PREP_GUARDS_OK\n"),
+        ('    comptime assert NEURAL_GUARDS_OK, "invalid integrated experiment configuration (neural guards)"\n',
+         '    comptime assert METRICS_GUARDS_OK, "invalid integrated experiment configuration (metrics guards)"\n'
+         '    comptime assert NEURAL_GUARDS_OK, "invalid integrated experiment configuration (neural guards)"\n'
+         '    comptime assert PREP_GUARDS_OK, "invalid integrated experiment configuration (prep guards)"\n'),
+    ],
+    **{"src/capi/split/unit_%s.mojo" % unit: [
+        ("from core.experiment_guards_base import BASE_GUARDS_OK\n",
+         "from core.experiment_guards_base import BASE_GUARDS_OK\nfrom core.experiment_guards_%s import %s_GUARDS_OK\n"
+         % (family, family.upper())),
+        ('    comptime assert BASE_GUARDS_OK, "invalid integrated experiment configuration (base guards)"\n',
+         '    comptime assert BASE_GUARDS_OK, "invalid integrated experiment configuration (base guards)"\n'
+         '    comptime assert %s_GUARDS_OK, "invalid integrated experiment configuration (%s guards)"\n'
+         % (family.upper(), family))]
+       for unit, family in (("prep", "prep"), ("prepfn", "prep"), ("prepsel", "prep"), ("metricsfn", "metrics"))},
+    "tools/ops/layering.json": [
+        ('   {"module": "core/member_abi.mojo", "reason": "',
+         '   {"module": "core/abi/__init__.mojo", "reason": "the package initializer of core/abi/: compiled with '
+         'core/abi/abi_core.mojo; it imports nothing"},\n'
+         '   {"module": "core/abi/abi_core.mojo", "reason": "FROZEN (a new name goes to a topic file beside it): '),
+    ],
+    "docs/ARCHITECTURE.md": [
+        ("| Add a language package | No numerical library rebuilt |\n",
+         "| Add a language package | No numerical library rebuilt |\n"
+         "| Add a word to one topic of the member interface | Only the libraries that import the topic rebuilt |\n"
+         "| Change a device I/O body | Only the library that owns the device store rebuilt |\n"
+         "| Say that one family reads one more thing from a slot | Only that family's library rebuilt |\n"
+         "| Refuse one family's removed experiment | Only that family's libraries and the front rebuilt |\n"),
+    ],
+    "tools/ops/untangle_demo.py": [
+        ("def _of_the_laws(unit: str) -> bool:\n",
+         "#: lane w1185, after tools/ops/abi_split_apply.py: a word of a topic, a body behind the store's table, a family's own word\n"
+         "#: of what it reads from slots, a family's own refusal\n"
+         'ABI_TOPIC, ABI_WORD = "src/core/abi/abi_series.mojo", "\\ncomptime MEMBER_UNTANGLE_DEMO = 1\\n"\n'
+         'BODY_FILE, BODY_OLD, BODY_NEW = "src/x_prep/device_door.mojo", "max(words, 1)", "max(1, words)"\n'
+         'READS_FILE = "src/kernel_methods/kernel_ridge_member.mojo"\n'
+         'READS_OLD = "call[].reads = MEMBER_READS_Y_COLUMNS | MEMBER_READS_SQUARE"\n'
+         'READS_NEW = "call[].reads = MEMBER_READS_SQUARE | MEMBER_READS_Y_COLUMNS"\n'
+         'GUARD_FILE, GUARD_OLD = "src/core/experiment_guards_prep.mojo", "    return True\\n"\n'
+         "GUARD_NEW = '    comptime assert not is_defined[\"MOJOLEARN_UNTANGLE_DEMO\"](), \"removed\"\\n' + GUARD_OLD\n\n\n"
+         "def edit_abi_word(tree: Path) -> None:\n"
+         '    """One word added to one topic of the member interface."""\n'
+         '    with open(tree / ABI_TOPIC, "a") as fh:\n        fh.write(ABI_WORD)\n\n\n'
+         "def edit_device_body(tree: Path) -> None:\n"
+         '    """A statement of a body behind the store\'s table."""\n'
+         "    _replace_once(tree, BODY_FILE, BODY_OLD, BODY_NEW)\n\n\n"
+         "def edit_reads_row(tree: Path) -> None:\n"
+         '    """What one family says of its reads from slots."""\n'
+         "    _replace_once(tree, READS_FILE, READS_OLD, READS_NEW)\n\n\n"
+         "def edit_guard(tree: Path) -> None:\n"
+         '    """One refusal of one family."""\n'
+         "    _replace_once(tree, GUARD_FILE, GUARD_OLD, GUARD_NEW)\n\n\n"
+         "def _of_the_laws(unit: str) -> bool:\n"),
+        ('    "language": Example("Add a language package", edit_language, False, lambda u: False),\n',
+         '    "language": Example("Add a language package", edit_language, False, lambda u: False),\n'
+         "    # (lane w1185: the libraries that import the topic, a forecaster's flags, are what it reaches: series must move)\n"
+         '    "abi_word": Example("Add a word to one topic of the member interface", edit_abi_word, False,\n'
+         '                        lambda u: u in ("front", "series"), ("series",)),\n'
+         '    "device_body": Example("Change a device I/O body", edit_device_body, False, lambda u: u == "prep", ("prep",)),\n'
+         '    "reads_row": Example("Say that one family reads one more thing from a slot", edit_reads_row, False,\n'
+         '                         lambda u: u == "kernel", ("kernel",)),\n'
+         "    # (the front asserts every family's refusals: tools/experiment_guards.py roots)\n"
+         '    "guard": Example("Refuse one family\'s removed experiment", edit_guard, False,\n'
+         '                     lambda u: u == "front" or u.startswith("prep"), ("front", "prep", "prepfn", "prepsel")),\n'),
+    ],
+    "tools/tests/test_untangle_demo.py": [
+        ("DEMO.LAW_BODY, DEMO.LAW_RULES, DEMO.TEST_FILE, DEMO.TEMPLATES_FILE, DEMO.SCHEMA_FILE,\n",
+         "DEMO.LAW_BODY, DEMO.LAW_RULES, DEMO.TEST_FILE, DEMO.TEMPLATES_FILE, DEMO.SCHEMA_FILE,\n"
+         "                DEMO.ABI_TOPIC, DEMO.BODY_FILE, DEMO.READS_FILE, DEMO.GUARD_FILE,\n"),
+        ('    ("fast_kernel", [DEMO.FAST_FILE]),\n',
+         '    ("fast_kernel", [DEMO.FAST_FILE]),\n    ("abi_word", [DEMO.ABI_TOPIC]),\n    ("device_body", [DEMO.BODY_FILE]),\n'
+         '    ("reads_row", [DEMO.READS_FILE]),\n    ("guard", [DEMO.GUARD_FILE]),\n'),
+    ],
+}
+#: (file, first line, last line): a definition nothing calls after the edits
+GONE = {DOOR: ("_y_wide", "_label_columns")}
+ADDED_IMPORTS = {
+    DOOR: ("core.abi.abi_reads", ("MEMBER_READS_INVERSE", "MEMBER_READS_LABEL_COLUMNS", "MEMBER_READS_RESULT_THERE",
+                                  "MEMBER_READS_SCORES_EXACT", "MEMBER_READS_Y_COLUMNS", "MEMBER_READS_Y_SPLIT")),
+    CAPI: ("core.abi.abi_reads", ("MEMBER_READS_FIT_LABELS", "MEMBER_READS_INVERSE", "MEMBER_READS_PAIR",
+                                  "MEMBER_READS_QUERY_SHIFT", "MEMBER_READS_SERIES", "MEMBER_READS_SQUARE",
+                                  "MEMBER_READS_SQUARE_FIT", "MEMBER_READS_STD", "MEMBER_READS_UNFITTED", "MEMBER_READS_WIDE",
+                                  "MEMBER_READS_Y_ALONE", "MEMBER_READS_Y_SPLIT")),
+}
+#: the state table holds the record, which gains a word: its slot's name and version move together
+SLOT_FILE = "src/core/member_state_entry.mojo"
+SLOT_RE = re.compile(r'^(comptime _TABLE = SharedSlot\[MemberStateTable, "MojolearnMemberStateTableV)(\d+)(", )(\d+)(\]  # )', re.M)
+SLOT_SAID = "MemberSchemaRecord gained `reads`"
+OP_FILE = "src/core/transport_abi.mojo"
+OP_RE = re.compile(r"^comptime XP_OP_COUNT = (\d+)$", re.M)
+
+#: the fault patches whose changed line an edit takes away: {patch: (file, [(line of the switched file, the faulty line)])}
+FAULTS = {
+    "src/core/sabotage/w1132c_dummy_outputs_at_home.patch": ("src/x_prep/dummy_member.mojo", [
+        (reads_line("Y_COLUMNS LABEL_COLUMNS"),
+         "        call[].reads = MEMBER_READS_LABEL_COLUMNS  # SABOTAGE w1132c-dummy-outputs-at-home: a DummyRegressor's "
+         "targets of several columns come home\n")]),
+    "src/core/sabotage/w1090i_label_columns_at_home.patch": (DOOR, [
+        ("                                (record.reads & MEMBER_READS_LABEL_COLUMNS) != 0 or multi_partial,\n",
+         "                                False or multi_partial,  # SABOTAGE w1090i-label-columns-at-home (lane w1090i): "
+         "several label columns are coded on the host\n")]),
+    "src/core/sabotage/w1152a_query_answers_at_home.patch": ("src/sequence/sequence_member.mojo", [
+        (reads_line("RESULT_THERE"),
+         "        call[].reads = 0  # SABOTAGE w1152a-query-answers-at-home: a recurrent query's answers are brought home\n")]),
+    "src/capi/sabotage/w1132c_float64_at_home.patch": (CAPI, [
+        ("                var wide_too = (said & MEMBER_READS_WIDE) != 0 and (mask & MEMBER_X_AS_GIVEN) != 0\n",
+         "                var wide_too = False  # SABOTAGE w1132c-float64-at-home: no state is lent float64 words\n")]),
+    "src/capi/sabotage/w1132c_predict_std_rows_at_home.patch": (CAPI, [
+        ("                MEMBER_OP_PREDICT if op == MEMBER_OP_PREDICT_STD and (said & MEMBER_READS_STD) != 0 else op)\n",
+         "                op)  # SABOTAGE w1132c-predict-std-rows-at-home: predict_std is asked a bit no operation of its name "
+         "has\n")]),
+    "src/capi/sabotage/w1025_matrix_home.patch": (CAPI, [
+        ("            if (entry[].record.precomputed and (said & MEMBER_READS_SQUARE) == 0\n"
+         "                    and not (op == MEMBER_OP_FIT and (said & MEMBER_READS_SQUARE_FIT) != 0)):\n",
+         "            if entry[].record.precomputed:  # SABOTAGE w1025-matrix-home: no square matrix is read where it lies\n")]),
+    "src/capi/sabotage/w1151a_fit_answers_at_home.patch": (CAPI, [
+        ("            member_host_mask(entry[].plan, entry[].state) & MEMBER_FIT_OUTPUT_SLOT) == 0:\n",
+         "            member_host_mask(entry[].plan, entry[].state) & MEMBER_FIT_OUTPUT_SLOT) >= 0:  # SABOTAGE "
+         "w1151a-fit-answers-at-home: no fit makes a slot of its answer\n"),
+        ("    var projects_there = (keeps and entry[].plan.family == MEMBER_FAMILY_DECOMPOSITION and query == "
+         "MEMBER_OP_TRANSFORM\n",
+         "    var projects_there = (keeps and entry[].plan.family < 0 and query == MEMBER_OP_TRANSFORM  # SABOTAGE "
+         "w1151a-fit-answers-at-home: nor is a PCA's projection of unknown width left there\n"),
+        ("                    and family != MEMBER_FAMILY_DECOMPOSITION)\n",
+         "                    )  # SABOTAGE w1151a-fit-answers-at-home: nor one of a known width\n"),
+        ("            or (entry[].record.reads & MEMBER_READS_FIT_LABELS) == 0):\n",
+         "            or (entry[].record.reads & MEMBER_READS_FIT_LABELS) == 0 or family == MEMBER_FAMILY_KMEANS\n"
+         "            or family == MEMBER_FAMILY_MIXTURE):  # SABOTAGE w1151a-fit-answers-at-home: nor the labels of a KMeans or "
+         "a GaussianMixture\n"),
+        ("        if (keeps and m.second_in_weights and len(m.out_names) > 1 and call.y.given() and dtype == MEMBER_F32\n",
+         "        if (keeps and m.second_in_weights and len(m.out_names) > 2 and call.y.given() and dtype == MEMBER_F32  # "
+         "SABOTAGE w1151a-fit-answers-at-home: nor a pair\n")]),
+}
+
+
+def edited(rel: str, text: str, problems: list[str]) -> str:
+    """TEXT, the file REL, after step 3."""
+    for old, new in EDITS.get(rel, ()):
+        if new in text:
+            continue
+        n = text.count(old)
+        if n != 1:
+            problems.append("EDIT %s: %d places for: %s" % (rel, n, old.strip().split("\n")[0][:100]))
+            continue
+        text = text.replace(old, new)
+    if rel in READS:
+        line = reads_line(READS[rel])
+        if READS_PLACE not in text:
+            problems.append("EDIT %s: no MEMBER_OP_CAPABILITIES answer to say its reads in" % rel)
+        elif "        call[].reads = " not in text:
+            text = text.replace(READS_PLACE, READS_PLACE + line)
+        text = with_import(text, "core.abi.abi_reads", reads_value(READS[rel])[1])
+    if rel in ADDED_IMPORTS:
+        text = with_import(text, *ADDED_IMPORTS[rel])
+    for name in GONE.get(rel, ()):
+        text = without(text, name)
+    if rel == SLOT_FILE and SLOT_SAID not in text:
+        text, n = SLOT_RE.subn(lambda m: "%s%d%s%d%sV%d (lane w1185: %s); " % (
+            m.group(1), int(m.group(2)) + 1, m.group(3), int(m.group(4)) + 1, m.group(5), int(m.group(2)) + 1, SLOT_SAID), text)
+        if n != 1:
+            problems.append("EDIT %s: the state table's slot is not where it was" % rel)
+    if rel == OP_FILE and "comptime XP_DEV_DOOR" not in text:
+        m = OP_RE.search(text)
+        if not m:
+            problems.append("EDIT %s: no XP_OP_COUNT" % rel)
+        else:
+            text = text.replace(m.group(0), (
+                "#: (lane w1185) device work of several steps in one call: the first integer names it, core/io/door_numbers.mojo says\n"
+                "#: the rest, x_prep/device_door.mojo does it. Same shippers.\n"
+                "comptime XP_DEV_DOOR = %s        # a, i: core/io/door_numbers.mojo\ncomptime XP_OP_COUNT = %d" % (
+                    m.group(1), int(m.group(1)) + 1)))
+    return text
+
+
+def with_import(text: str, module: str, names) -> str:
+    """TEXT importing NAMES of MODULE at module level, before its first import."""
+    have = {n for s in imports(text) if s.module == module and not s.indent for n, _a in s.names}
+    need = [(n, "") for n in dict.fromkeys(names) if n not in have]
+    if not need:
+        return text
+    lines = text.split("\n")
+    at = next(s.first for s in imports(text) if not s.indent)
+    return "\n".join(lines[:at] + import_text("", module, need) + lines[at:])
+
+
+def without(text: str, name: str) -> str:
+    """TEXT without its definition NAME and the blank lines before it."""
+    for block in blocks(text)[1]:
+        if block.name == name:
+            whole = "\n" * block.gap + "\n".join(block.lines) + "\n"
+            if text.count(whole) != 1:
+                raise Refused("the definition of %s cannot be cut out" % name)
+            return text.replace(whole, "")
+    return text
+
+
+# ---------------------------------------------------------------- 1. the facades become the files
+
+def topic_files(tree: Tree, hub: str) -> list[str]:
+    folder, prefix, core = HUBS[hub]
+    found = [r for r in tree.files(".mojo") if r.startswith("%s/%s" % (folder, prefix))]
+    return sorted(found, key=lambda r: (not r.endswith("/%s.mojo" % core), r))
+
+
+def is_split(tree: Tree, hub: str) -> bool:
+    return not blocks(tree.text(hub))[1]
+
+
+def with_note(lines: list[str], head: list[str]) -> list[str]:
+    """LINES, a frozen file's first ones, whose docstring goes on with the module note of the old file (HEAD: its lines
+    before its first definition): the lifetime rule, the hand-off's rule, which comments all over the tree name."""
+    note = re.search(r'^"""([\s\S]*?)"""', "\n".join(head), re.M)
+    text = "\n".join(lines)
+    if not note or not text.endswith('"""'):
+        raise Refused("the module note of a shared file cannot be carried")
+    return (text[:-3].rstrip("\n") + "\n\n" + note.group(1).strip("\n") + '\n"""').split("\n")
+
+
+def split_hub(tree: Tree, hub: str, text: str, problems: list[str]) -> dict[str, str]:
+    """{file: its text after the switch}: the old file HUB (as TEXT) and its topic files."""
+    folder, _prefix, core = HUBS[hub]
+    core_rel = "%s/%s.mojo" % (folder, core)
+    head, defs = blocks(text)
+    forms = {}
+    if hub == IO:
+        forms = {b.name: b for b in blocks(FORMS.read_text(encoding="utf-8"))[1]}
+        defs = [b._replace(lines=forms[b.name].lines) if b.name in forms else b for b in defs]
+        for name in set(forms) - {b.name for b in defs}:
+            problems.append("FORM %s: %s no longer defines it" % (name, hub))
+    origin = {alias or n: (s.module, n) for s in imports("\n".join(head)) for n, alias in s.names}
+    origin.update({n: (m, n) for n, m in MORE_ORIGINS.items()})
+    place, kept = {}, {}
+    for rel in topic_files(tree, hub):
+        facade = tree.text(rel)
+        lists = [s for s in imports(facade) if s.module == module_of(hub)]
+        if not lists:
+            continue   # (a file of its own words: abi_reads)
+        kept[rel] = [line for line in facade.split("\n")[:lists[0].first] if not line.startswith("#") or "SPDX" in line]
+        for name, _alias in (x for s in lists for x in s.names):
+            if name in place:
+                problems.append("%s is placed twice: %s and %s" % (name, place[name], rel))
+            place[name] = rel
+    names = {b.name for b in defs}
+    for name in sorted(names - set(place)):
+        problems.append("UNPLACED %s: a new name of %s: add it to the import list of the topic file whose users need it" % (name, hub))
+    for name in sorted(set(place) - names):
+        problems.append("%s hands on %s, which %s does not define" % (place[name], name, hub))
+    out, needs = {}, {}
+    for rel, first in kept.items():
+        mine = [b for b in defs if place.get(b.name) == rel]
+        by_module: dict[str, list] = {}
+        for word in sorted(set().union(*(words_of(b) for b in mine)) if mine else ()):
+            if place.get(word, rel) != rel:
+                by_module.setdefault(module_of(place[word]), []).append((word, ""))
+            elif word not in place and word in origin:
+                module, name = origin[word]
+                by_module.setdefault(module, []).append((name, "" if name == word else word))
+        needs[rel] = {m for m in by_module if m.startswith(module_of(folder + "/x.mojo")[:-1])}
+        lines = list(first)
+        while lines and not lines[-1].strip():
+            lines.pop()
+        if rel == core_rel:
+            lines = with_note(lines, head)
+        for module in sorted(by_module):
+            lines += import_text("", module, by_module[module])
+        if rel == core_rel:
+            quoted = in_text(head)
+            lines += [line for line, q in zip(head, quoted) if not q and line.startswith("#") and "SPDX" not in line]
+        for k, block in enumerate(mine):
+            lines += [""] * (max(block.gap, 1) if k == 0 else block.gap) + list(block.lines)
+        out[rel] = "\n".join(lines) + "\n"
+    for rel, modules in needs.items():
+        inside = sorted(m for m in modules if m != module_of(core_rel) and m != "core.io.door_numbers")
+        if inside and (rel == core_rel or hub == ABI):
+            problems.append("%s would import the topic %s" % (rel, ", ".join(inside)))
+        for m in inside:
+            if module_of(rel) in needs.get("src/" + m.replace(".", "/") + ".mojo", ()):
+                problems.append("%s and %s would import each other" % (rel, m))
+    lines = ["# SPDX-License-Identifier: Apache-2.0", "# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors",
+             '"""The names of %s and the files beside it, handed on under their old module\'s name. No file of ours imports this one:'
+             % core_rel[len("src/"):], "take a name from the file that defines it. A new name never goes here.\"\"\""]
+    for rel in kept:
+        lines += import_text("", module_of(rel), [(b.name, "") for b in defs if place.get(b.name) == rel])
+    # (what the old file imported and its importers took from it)
+    taken: dict[str, list] = {}
+    for word, (module, name) in origin.items():
+        if word not in MORE_ORIGINS:
+            taken.setdefault(module, []).append((name, "" if name == word else word))
+    for module in sorted(taken):
+        lines += import_text("", module, sorted(taken[module]))
+    out[hub] = "\n".join(lines) + "\n"
+    return out
+
+
+# ---------------------------------------------------------------- 2. the importers
+
+def handed_on(tree: Tree) -> dict[str, dict[str, tuple[str, str]]]:
+    """{module: {name: (the module that defines it, its name there)}} of the names the shared files hand on, read from
+    their imports as TREE has them."""
+    out = {}
+    for hub in (*HUBS, DOOR):
+        if tree.has(hub):
+            text = tree.text(hub)
+            own = {b.name for b in blocks(text)[1]}
+            out[module_of(hub)] = {alias or n: (s.module, n) for s in imports(text) if not s.indent for n, alias in s.names
+                                   if (alias or n) not in own}
+    # (a hub's name may itself be handed on by another: follow it to its file)
+    for names in out.values():
+        for word, (module, name) in list(names.items()):
+            seen = set()
+            while module in out and name in out[module] and (module, name) not in seen:
+                seen.add((module, name))
+                module, name = out[module][name]
+            names[word] = (module, name)
+    return out
+
+
+def rewritten(rel: str, text: str, maps: dict) -> str:
+    """TEXT, the file REL, taking each name from the file that defines it."""
+    if not any(m in text for m in maps):
+        return text
+    lines = text.split("\n")
+    for s in reversed(imports(text)):
+        names = maps.get(s.module)
+        if names is None:
+            continue
+        groups: dict[str, list] = {}
+        for name, alias in s.names:
+            module, there = names.get(name, (s.module, name))
+            bound = alias or name
+            groups.setdefault(module, []).append((there, "" if there == bound else bound))
+        if set(groups) == {s.module}:
+            continue
+        if len(groups) == 1 and all(names.get(n, ("", n))[1] == n for n, _a in s.names):
+            lines[s.first] = lines[s.first].replace("from %s import" % s.module, "from %s import" % next(iter(groups)), 1)
+            continue
+        new = [s.indent + c for c in s.comments]
+        for module, some in groups.items():
+            new += import_text(s.indent, module, some)
+        lines[s.first:s.last + 1] = new
+    return "\n".join(lines)
+
+
+def bound(text: str) -> set[tuple[str, str]]:
+    """What a text's imports bind, by indentation."""
+    return {(s.indent, alias or n) for s in imports(text) for n, alias in s.names}
+
+
+# ---------------------------------------------------------------- 4. the guards
+
+BASE_GUARDS = "src/core/experiment_guards_base.mojo"
+GUARD_RE = re.compile(r'^    comptime assert not \(?is_defined\["MOJOLEARN_(\w+)"\]')
+NEW_GUARDS = {"prep": "the preprocessing, selection and naive Bayes code", "metrics": "the metrics"}
+
+
+def guard_file(family: str) -> str:
+    return "src/core/experiment_guards_%s.mojo" % family
+
+
+def guard_text(family: str) -> str:
+    return ('# SPDX-License-Identifier: Apache-2.0\n# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors\n'
+            '"""Opt-in strategy admission for %s.\n\n'
+            "Each unit of this family imports %s_GUARDS_OK and asserts it in its entry, and the C root asserts every family's. A guard\n"
+            "whose define is read in code of more than one family belongs in core/six_lane_experiment_guards.mojo.\n"
+            '"""\nfrom std.sys.compile import is_defined\n\n\ndef _check_configuration() -> Bool:\n    return True\n\n\n'
+            "comptime %s_GUARDS_OK = _check_configuration()\n" % (NEW_GUARDS[family], family.upper(), family.upper()))
+
+
+def guard_families() -> dict[str, str]:
+    """{define, without MOJOLEARN_: its family} of abi_split_guards.txt."""
+    out = {}
+    for line in GUARDS.read_text(encoding="utf-8").splitlines():
+        if line.strip() and not line.startswith("#"):
+            family, defines = line.split(":", 1)
+            out.update({d: family.strip() for d in defines.split()})
+    return out
+
+
+def split_guards(tree: Tree, problems: list[str]) -> dict[str, str]:
+    """{guard file: its text} after step 4; nothing for a base that holds none of the listed refusals."""
+    family_of, moved, keep = guard_families(), {}, []
+    lines = tree.text(BASE_GUARDS).split("\n")
+    for line in lines:
+        m = GUARD_RE.match(line)
+        family = family_of.get(m.group(1)) if m else None
+        if family is None:
+            keep.append(line)
+            continue
+        mine = [line]
+        while keep and keep[-1].startswith("    # ") and (
+                "Restore:" in keep[-1] or "TOMBSTONE:" in keep[-1] or "MOJOLEARN_" + m.group(1) in keep[-1]):
+            mine.insert(0, keep.pop())
+        moved.setdefault(family, []).extend(mine)
+    if not moved:
+        return {}
+    out = {BASE_GUARDS: "\n".join(keep)}
+    for family, some in moved.items():
+        rel = guard_file(family)
+        text = tree.text(rel) if tree.has(rel) else guard_text(family) if family in NEW_GUARDS else ""
+        end = "    return True\n"
+        if text.count(end) != 1:
+            problems.append("GUARDS %s: no one place for a refusal" % rel)
+            continue
+        out[rel] = text.replace(end, "    # moved from core/experiment_guards_base.mojo (lane w1185)\n"
+                                + "\n".join(some) + "\n" + end)
+    return out
+
+
+# ---------------------------------------------------------------- 5. the fault patches
+
+HUNK_RE = re.compile(r"^@@ -(\d+)(?:,\d+)? \+\d+(?:,\d+)? @@")
+
+
+class Section(NamedTuple):
+    path: str                # as the patch writes it, without a/ and b/
+    hunks: list              # [(first old line, [body lines])]
+
+
+def sections(text: str) -> tuple[list[str], list[Section]]:
+    """(the words before the first file, the files) of a patch."""
+    head, out, body = [], [], None
+    lines = text.rstrip("\n").split("\n")
+    for i, line in enumerate(lines):
+        if line.startswith("--- ") and i + 1 < len(lines) and lines[i + 1].startswith("+++ "):
+            old = line[4:].split("\t")[0]
+            out.append(Section(old[2:] if old.startswith("a/") else old, []))
+            body = None
+        elif line.startswith("+++ ") and i and lines[i - 1].startswith("--- "):
+            continue
+        elif HUNK_RE.match(line) and out:
+            body = []
+            out[-1].hunks.append((int(HUNK_RE.match(line).group(1)), body))
+        elif line.startswith("diff --git "):
+            body = None
+        elif body is not None and line[:1] in (" ", "-", "+", ""):
+            body.append(line or " ")
+        elif not out and not line.startswith("index "):
+            head.append(line)
+    return head, out
+
+
+def hunk_place(lines: list[str], first: int, body: list[str]) -> int:
+    """The index in LINES where a hunk's old lines stand, the nearest to where it says; -1: nowhere."""
+    old = [b[1:] for b in body if b[0] in " -"]
+    found = [i for i in range(len(lines) - len(old) + 1) if lines[i] == old[0] and lines[i:i + len(old)] == old] if old else []
+    return min(found, key=lambda i: abs(i - (first - 1))) if found else -1
+
+
+def patched(text: str, hunks: list) -> str | None:
+    """TEXT with HUNKS applied; None when one finds no place."""
+    lines = text.split("\n")
+    for first, body in reversed(hunks):
+        at = hunk_place(lines, first, body)
+        if at < 0:
+            return None
+        old = sum(1 for b in body if b[0] in " -")
+        lines[at:at + old] = [b[1:] for b in body if b[0] in " +"]
+    return "\n".join(lines)
+
+
+def difference(name: str, old: str, new: str) -> str:
+    return "".join(difflib.unified_diff(old.splitlines(True), new.splitlines(True), "a/" + name, "b/" + name, n=3))
+
+
+class Switch:
+    """All of it, in memory: `changed` {file: its new text}, `problems` in words."""
+
+    def __init__(self, tree: Tree):
+        self.tree, self.problems, self.changed = tree, [], {}
+        self.split = {hub: is_split(tree, hub) for hub in HUBS}
+        given = {}
+        for hub in HUBS:
+            if not self.split[hub]:
+                given.update(split_hub(tree, hub, edited(hub, tree.text(hub), self.problems), self.problems))
+        self.maps = handed_on(tree.with_({**given, DOOR: edited(DOOR, tree.text(DOOR), [])} if tree.has(DOOR) else given))
+        guards = split_guards(tree, self.problems) if tree.has(BASE_GUARDS) else {}
+        self._given = {**given, **guards}
+        for rel in sorted(set(tree.files(".mojo")) | set(EDITS) | set(given) | set(guards)):
+            if not tree.has(rel) and rel not in self._given:
+                if rel in EDITS:
+                    self.problems.append("EDIT %s: no such file" % rel)
+                continue
+            self._one(rel)
+        self._patches()
+
+    def after(self, rel: str, text: str, problems: list[str]) -> str:
+        """The file REL, read as TEXT, after the edits and the rewriting (a shared file or a guard: as it was split)."""
+        if rel in self._given:
+            text = self._given[rel]
+        elif rel not in HUBS:
+            text = edited(rel, text, problems)
+        return rewritten(rel, text, self.maps) if rel.endswith(".mojo") else text
+
+    def _one(self, rel: str) -> None:
+        old = self.tree.text(rel) if self.tree.has(rel) else ""
+        try:
+            new = self.after(rel, old, self.problems)
+            if rel.endswith(".mojo") and rel not in self._given and not (
+                    rel in EDITS or rel in READS) and bound(new) != bound(old):
+                self.problems.append("LOST %s: its imports would bind %s" % (rel, sorted(bound(new) ^ bound(old))))
+        except Refused as problem:
+            self.problems.append("%s: %s" % (rel, problem))
+            return
+        if new != old:
+            self.changed[rel] = new
+
+    def new_text(self, rel: str) -> str:
+        return self.changed.get(rel) or self.tree.text(rel)
+
+    def _patches(self) -> None:
+        for rel in (r for r in self.tree.files(".patch") if "/sabotage/" in r):
+            if rel in FAULTS:
+                self._stated(rel)
+                continue
+            head, files = sections(self.tree.text(rel))
+            real = [s.path if self.tree.has(s.path) else "src/" + s.path for s in files]
+            if not any(r in self.changed for r in real):
+                continue
+            stands = all(hunk_place(self.new_text(r).split("\n"), first, body) >= 0
+                         for r, s in zip(real, files) if r in self.changed for first, body in s.hunks)
+            if not stands:
+                self._again(rel, head, files, real)
+
+    def _stated(self, rel: str) -> None:
+        target, lines = FAULTS[rel]
+        if not self.tree.has(target):
+            return
+        old = new = self.new_text(target)
+        for line, faulty in lines:
+            if new.count(line) != 1:
+                self.problems.append("FAULT %s: %d places in %s for: %s" % (rel, new.count(line), target, line.strip()[:90]))
+                return
+            new = new.replace(line, faulty)
+        text = difference(target[len("src/"):], old, new)
+        if text != self.tree.text(rel):
+            self.changed[rel] = text
+
+    def _again(self, rel: str, head: list[str], files: list[Section], real: list[str]) -> None:
+        """The patch REL made again (module note 5)."""
+        out = []
+        for section, target in zip(files, real):
+            faulty = patched(self.tree.text(target), section.hunks) if self.tree.has(target) else None
+            if faulty is None:
+                self.problems.append("FAULT %s: it does not apply to %s as it stands" % (rel, target))
+                return
+            unread: list[str] = []
+            try:
+                if target in HUBS and not self.split[target]:
+                    now = split_hub(self.tree, target, edited(target, faulty, unread), unread)
+                    pairs = [(r, self._given[r], rewritten(r, now[r], self.maps)) for r in now]
+                elif target in self._given:
+                    unread.append("a file of the guards")
+                    pairs = []
+                else:
+                    pairs = [(target, self.new_text(target), rewritten(target, edited(target, faulty, unread), self.maps))]
+            except Refused as problem:
+                unread.append(str(problem))
+                pairs = []
+            text = "".join(difference(r[len("src/"):] if r.startswith("src/") else r, self.new_text(r), new)
+                           for r, _old, new in pairs)
+            if unread or not text:
+                self.problems.append("FAULT %s: cut it again by hand: %s" % (rel, "; ".join(unread) or "the switch undoes it"))
+                return
+            out.append(text)
+        self.changed[rel] = "".join(line + "\n" for line in head) + "".join(out)
+
+
+# ---------------------------------------------------------------- which libraries use each name
+
+def matrix(root: Path) -> list[str]:
+    """The rows of --matrix: the shared file, the name, core or topic, its topic file, how many libraries use it, which."""
+    import shutil
+    import tempfile
+    sys.path.insert(0, str(root / "tools" / "ops"))
+    import capi_split
+    m = capi_split.load_map()
+    stage = Path(tempfile.mkdtemp(prefix="abi_split_")).resolve()
+    users: dict[str, dict[str, set]] = {}
+    try:
+        roots = capi_split.stage(m, stage)
+        reads: dict[str, list] = {}
+        folders = {module_of(hub): hub for hub in (*HUBS, DOOR)}
+        for unit, (order, _missing) in capi_split.closures(stage, roots, capi_split.fanout.cores_allowed()).items():
+            for path in order:
+                rel = "src/" + path.relative_to(stage).as_posix()
+                if rel in HUBS or any(rel.startswith(folder + "/") for folder, _p, _c in HUBS.values()):
+                    continue   # (what the shared files take of one another is no library's use)
+                if rel not in reads:
+                    reads[rel] = [s for s in imports(path.read_text(encoding="utf-8")) if s.module in folders or
+                                  s.module.startswith(("core.abi.", "core.io."))]
+                for s in reads[rel]:
+                    hub = folders.get(s.module) or (ABI if s.module.startswith("core.abi.") else IO)
+                    for name, _alias in s.names:
+                        users.setdefault(hub, {}).setdefault(name, set()).add(unit)
+        everyone = {name for name, _root in roots}
+    finally:
+        shutil.rmtree(stage, ignore_errors=True)
+    tree, place = Tree(root), {}
+    for hub in HUBS:
+        for rel in topic_files(tree, hub):
+            text = tree.text(rel)
+            place.update({n: rel for s in imports(text) if s.module == module_of(hub) for n, _a in s.names})
+            place.update({b.name: rel for b in blocks(text)[1]})
+    out = ["file\tname\tplaced\tlibraries\tshare\twhich"]
+    for hub, names in users.items():
+        for name, units in sorted(names.items(), key=lambda x: (-len(x[1]), x[0])):
+            out.append("\t".join([hub, name, place.get(name, "-"), str(len(units)),
+                                  "all" if units == everyone else "%d of %d" % (len(units), len(everyone)),
+                                  ",".join(sorted(units))]))
+    return out
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    what = ap.add_mutually_exclusive_group(required=True)
+    what.add_argument("--check", action="store_true", help="say what would change; write nothing")
+    what.add_argument("--apply", action="store_true", help="write it")
+    what.add_argument("--matrix", default="", help="write which libraries use each name to this file")
+    ap.add_argument("--root", default=str(HERE.parents[1]))
+    args = ap.parse_args(argv)
+    root = Path(args.root).resolve()
+    if args.matrix:
+        rows = matrix(root)
+        Path(args.matrix).write_text("\n".join(rows) + "\n")
+        print("abi_split_apply: %d names written to %s" % (len(rows) - 1, args.matrix))
+        return 0
+    switch = Switch(Tree(root))
+    kinds = [("importers and sources", [r for r in switch.changed if r.endswith(".mojo")]),
+             ("fault patches", [r for r in switch.changed if r.endswith(".patch")]),
+             ("tools and documents", [r for r in switch.changed if not r.endswith((".mojo", ".patch"))])]
+    for word, files in kinds:
+        print("abi_split_apply: %d %s%s" % (len(files), word, ": " + ", ".join(files[:8]) + (
+            " and %d more" % (len(files) - 8) if len(files) > 8 else "") if files else ""))
+    for problem in switch.problems:
+        print("PROBLEM " + problem)
+    if switch.problems:
+        print("abi_split_apply: %d problems; nothing written" % len(switch.problems))
+        return 1
+    if args.apply:
+        for rel, text in switch.changed.items():
+            (root / rel).parent.mkdir(parents=True, exist_ok=True)
+            (root / rel).write_text(text, encoding="utf-8")
+    print("abi_split_apply: %s" % ("written" if args.apply else "it can be applied" if switch.changed else "nothing to change"))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

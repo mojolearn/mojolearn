@@ -511,7 +511,16 @@ def main():
     # names above and in the messages stay import-root-relative
     root = os.path.join(root, "src")
     texts = {}
+    sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+    import abi_files  # lane w1185: the member interface is several files (core/abi/), read through their one reader
     for key, rel in list(SOURCES.items()) + [("header", HEADER), ("library", LIBRARY)]:
+        if key == "abi":
+            try:
+                texts[key] = abi_files.abi_text(root)
+            except OSError as e:
+                print("check_capi_header: cannot read %s: %s" % (rel, e), file=sys.stderr)
+                return 2
+            continue
         if key == "library" and not os.path.exists(os.path.join(root, rel)):
             texts[key] = None  # before the library root exists (lane CAPI step 1): the defines only
             continue
@@ -524,7 +533,6 @@ def main():
     # lane w622-untangle-hubs: the families are the record's and its leaves' (core/member_family_<name>.mojo, and
     # core/member_family_count.mojo's MEMBER_FAMILY_COUNT): read as one text, the record first
     # (audit w622a: through the one reader, tools/ops/member_leaves.py, which refuses a number given two names)
-    sys.path.append(os.path.dirname(os.path.abspath(__file__)))
     import member_leaves
     family_texts = member_leaves.family_texts(os.path.join(root, SOURCES["families"]))
     try:

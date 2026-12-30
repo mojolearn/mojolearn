@@ -162,6 +162,10 @@ def mojo_constants(src):
                 # does, through the one reader (tools/ops/member_leaves.py), the record first
                 import member_leaves
                 values[key] = check.comptimes("\n".join(member_leaves.family_texts(Path(src) / rel)))
+            elif key == "abi":
+                # lane w1185: the member interface is several files (core/abi/), read through their one reader
+                import abi_files
+                values[key] = check.comptimes(abi_files.abi_text(src))
             else:
                 values[key] = check.comptimes((Path(src) / rel).read_text(encoding="utf-8"))
         except OSError as e:
