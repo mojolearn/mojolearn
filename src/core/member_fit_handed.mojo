@@ -35,6 +35,8 @@ are words of their own (`MemberFitViews.words`), addresses of what the fit's fra
 COST: once per fold of a fit given such keywords, one pass over each array of one value a row; a unit's fit pays the copy
 of ten views. Nothing for any other fit. No state."""
 from core.member_abi import MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_HOME_HOST, MEMBER_I32, MEMBER_I64
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 from core.member_csr_input import MEMBER_LAYOUT_SPARSE
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -246,14 +248,37 @@ def step_array_rows(at: Int, rows: List[Int32], of: Int) -> List[Float64]:
     var wide = 1
     for axis in range(1, rank):  # small-loop(the extents after the first)
         wide *= Int(whole[unsafe_offset=3 + axis])
-    var cut = List[Float64](capacity=3 + rank + len(rows) * wide)
+    var cut = List[Float64](unsafe_uninit_length=3 + rank + len(rows) * wide)  # (every word written below)
     for w in range(3 + rank):  # small-loop(the words before the values)
-        cut.append(whole[unsafe_offset=w])
+        cut[w] = whole[unsafe_offset=w]
     cut[3] = Float64(len(rows))
-    for i in range(len(rows)):  # driver-loop: over one fold's rows (only for a search given an array of one row a sample)
-        for j in range(wide):  # small-loop(the array's columns)
-            cut.append(whole[unsafe_offset=3 + rank + Int(rows[i]) * wide + j])
+    var values = 8 * (3 + rank)
+    _rows_taken[DType.float64, DType.float64](at + values, rows, wide, Int(cut.unsafe_ptr()) + values)
     return cut^
+
+
+def _rows_taken[S: DType, D: DType](src: Int, rows: List[Int32], width: Int, dst: Int):
+    """The rows `rows`, `width` words of S each, of the host block at `src`, one after another at `dst` as words of D (S
+    itself, or an int64 for an int32): the one gather of a fold's cuts. Each row is its own words, so the rows are split
+    over the host's cores (lane w1155: every cut was a loop of appends on one). Once a fold and array."""
+    var n = len(rows)
+    if n == 0 or width <= 0:
+        return
+    var numbers = Int(rows.unsafe_ptr())
+    var tasks = max(host_predict_task_count_work(n, n * (width + 1)), 1)  # (a row: its number, then its words moved)
+    var chunk = host_predict_chunk(n, tasks)
+
+    def _part(t: Int) {imm src, imm numbers, imm n, imm width, imm dst, imm chunk}:
+        var given = MutPointer[Scalar[S], MutUntrackedOrigin](unsafe_from_address=src)
+        var taken = MutPointer[Scalar[D], MutUntrackedOrigin](unsafe_from_address=dst)
+        var row = _I32P(unsafe_from_address=numbers)
+        for i in range(t * chunk, min((t + 1) * chunk, n)):  # native input marshaling: this task's rows
+            var place = Int(row[unsafe_offset=i]) * width
+            for j in range(width):  # small-loop(one row's words)
+                taken[unsafe_offset=i * width + j] = given[unsafe_offset=place + j].cast[D]()
+
+    host_parallelize(_part, tasks)
+    _ = len(rows)  # read through its address above
 
 
 @always_inline
@@ -316,9 +341,11 @@ struct FoldViews(Movable, Defaultable):
         var view = self.whole.groups
         if view.rows != of or view.cols != 1 or not _dense_words(view):
             return
-        self.ids = List[Int64](capacity=len(rows))
-        for i in range(len(rows)):  # driver-loop: over one fold's rows (their group ids)
-            self.ids.append(_word(view, Int(rows[i])))
+        self.ids = List[Int64](unsafe_uninit_length=len(rows))  # (every word written below)
+        if view.dtype == MEMBER_I64:
+            _rows_taken[DType.int64, DType.int64](view.data, rows, 1, Int(self.ids.unsafe_ptr()))
+        else:
+            _rows_taken[DType.int32, DType.int64](view.data, rows, 1, Int(self.ids.unsafe_ptr()))
         self.cut.groups = MemberMatrix(Int(self.ids.unsafe_ptr()), len(self.ids), 1, MEMBER_I64)
 
     def _cut_pairs(mut self, rows: List[Int32], of: Int):
@@ -364,33 +391,25 @@ struct FoldViews(Movable, Defaultable):
         var n = len(rows)
         if not x.dense_host(MEMBER_F32):
             return
-        var src = _F32P(unsafe_from_address=x.data)
-        self.held_x = List[Float32](capacity=n * x.cols)
-        for i in range(n):  # driver-loop: over one fold's rows (the held-out rows of the same numbers)
-            for j in range(x.cols):  # small-loop(the columns)
-                self.held_x.append(src[unsafe_offset=Int(rows[i]) * x.cols + j])
+        self.held_x = List[Float32](unsafe_uninit_length=n * x.cols)  # (every word written below, and so each after it)
+        _rows_taken[DType.float32, DType.float32](x.data, rows, x.cols, Int(self.held_x.unsafe_ptr()))
         self.cut.eval_x = MemberMatrix(Int(self.held_x.unsafe_ptr()), n, x.cols)
         var y = self.whole.eval_y
         if y.rows == x.rows and (y.dense_host(MEMBER_F32) or y.dense_host(MEMBER_I32)):
-            var words = _I32P(unsafe_from_address=y.data)
-            self.held_y = List[Int32](capacity=n)
-            for i in range(n):  # driver-loop: the same
-                self.held_y.append(words[unsafe_offset=Int(rows[i])])
+            self.held_y = List[Int32](unsafe_uninit_length=n)
+            _rows_taken[DType.int32, DType.int32](y.data, rows, 1, Int(self.held_y.unsafe_ptr()))
             self.cut.eval_y = MemberMatrix(Int(self.held_y.unsafe_ptr()), n, 1, y.dtype)
         var w = self.whole.eval_weights
         if w.rows == x.rows and w.dense_host(MEMBER_F32):
-            var each = _F32P(unsafe_from_address=w.data)
-            self.held_w = List[Float32](capacity=n)
-            for i in range(n):  # driver-loop: the same
-                self.held_w.append(each[unsafe_offset=Int(rows[i])])
+            self.held_w = List[Float32](unsafe_uninit_length=n)
+            _rows_taken[DType.float32, DType.float32](w.data, rows, 1, Int(self.held_w.unsafe_ptr()))
             self.cut.eval_weights = MemberMatrix(Int(self.held_w.unsafe_ptr()), n, 1)
         var keys = self.whole.eval_x_text  # (a row a column of texts, a column a held-out row)
         if keys.cols == x.rows and keys.dense_host(MEMBER_I64):
-            var words = _I64P(unsafe_from_address=keys.data)
-            self.held_keys = List[Int64](capacity=keys.rows * n)
-            for c in range(keys.rows):  # small-loop(the columns of texts)
-                for i in range(n):  # driver-loop: the same
-                    self.held_keys.append(words[unsafe_offset=c * keys.cols + Int(rows[i])])
+            self.held_keys = List[Int64](unsafe_uninit_length=keys.rows * n)
+            var taken = Int(self.held_keys.unsafe_ptr())
+            for c in range(keys.rows):  # driver-loop: over the columns of texts (one gather each)
+                _rows_taken[DType.int64, DType.int64](keys.data + 8 * c * keys.cols, rows, 1, taken + 8 * c * n)
             self.cut.eval_x_text = MemberMatrix(Int(self.held_keys.unsafe_ptr()), keys.rows, n, MEMBER_I64)
 
     def _recode(mut self, held: List[Int32]):
@@ -398,17 +417,35 @@ struct FoldViews(Movable, Defaultable):
         refused as a fit on those rows alone refuses its label. The code -1, a row of no label (core/meta_words.mojo
         `MetaAdmitFit.unlabelled`), is no class of them and stays (audit w1087a)."""
         var y = self.cut.eval_y
-        var words = _I32P(unsafe_from_address=y.data)
-        var codes = List[Int32](capacity=y.rows)
-        for i in range(y.rows):  # driver-loop: over the held-out rows (their class among the fold's)
-            var code = Int32(-1)
-            for c in range(len(held)):  # small-loop(the classes)
-                if held[c] == words[unsafe_offset=i]:
-                    code = Int32(c)
-            if code < 0 and words[unsafe_offset=i] != -1:
+        var n = y.rows
+        var k = len(held)
+        var codes = List[Int32](unsafe_uninit_length=n)  # (every word written below)
+        var tasks = max(host_predict_task_count_work(n, 2 * n * (k + 1)), 1)
+        var chunk = host_predict_chunk(n, tasks)
+        var outside = List[Int32](length=tasks, fill=Int32(0))  # (a task's own word: a label of no class here)
+        var words_at = y.data
+        var held_at = Int(held.unsafe_ptr())
+        var codes_at = Int(codes.unsafe_ptr())
+        var outside_at = Int(outside.unsafe_ptr())
+
+        def _coded(t: Int) {imm words_at, imm held_at, imm codes_at, imm outside_at, imm n, imm k, imm chunk}:
+            var words = _I32P(unsafe_from_address=words_at)
+            var classes = _I32P(unsafe_from_address=held_at)
+            for i in range(t * chunk, min((t + 1) * chunk, n)):  # native input marshaling: this task's held-out rows
+                var code = Int32(-1)
+                for c in range(k):  # small-loop(the classes)
+                    if classes[unsafe_offset=c] == words[unsafe_offset=i]:
+                        code = Int32(c)
+                if code < 0 and words[unsafe_offset=i] != -1:
+                    _I32P(unsafe_from_address=outside_at)[unsafe_offset=t] = Int32(1)
+                _I32P(unsafe_from_address=codes_at)[unsafe_offset=i] = code
+
+        host_parallelize(_coded, tasks)
+        _ = len(held)  # read through its address above
+        for t in range(tasks):  # small-loop(one word a task)
+            if outside[t] != 0:
                 self.refusal = String("eval_set contains labels outside the training vocabulary")
                 return
-            codes.append(code)
         self.held_y = codes^
         self.cut.eval_y = MemberMatrix(Int(self.held_y.unsafe_ptr()), y.rows, 1, MEMBER_I32)
 

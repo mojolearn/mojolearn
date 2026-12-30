@@ -1,12 +1,13 @@
 diff --git a/core/member_fit_handed.mojo b/core/member_fit_handed.mojo
 --- a/core/member_fit_handed.mojo
 +++ b/core/member_fit_handed.mojo
-@@ -252,7 +252,7 @@
+@@ -253,7 +253,8 @@
+         cut[w] = whole[unsafe_offset=w]
      cut[3] = Float64(len(rows))
-     for i in range(len(rows)):  # driver-loop: over one fold's rows (only for a search given an array of one row a sample)
-         for j in range(wide):  # small-loop(the array's columns)
--            cut.append(whole[unsafe_offset=3 + rank + Int(rows[i]) * wide + j])
-+            cut.append(whole[unsafe_offset=3 + rank + i * wide + j])  # SABOTAGE w1069a-fold-array-first-rows: the first rows' values, whatever the fold
+     var values = 8 * (3 + rank)
+-    _rows_taken[DType.float64, DType.float64](at + values, rows, wide, Int(cut.unsafe_ptr()) + values)
++    for w in range(len(rows) * wide):  # SABOTAGE w1069a-fold-array-first-rows: the first rows' values, whatever the fold
++        cut[3 + rank + w] = whole[unsafe_offset=3 + rank + w]
      return cut^
 
 
