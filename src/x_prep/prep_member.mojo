@@ -371,8 +371,10 @@ from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_DST_CSR, MEMBER_D
 from core.member_abi import MEMBER_WRITES_CSR, MEMBER_TAKES_NO_COLUMN  # lane w1131: a chain's words
 from core.member_csr_x import csr_slots_asked, csr_slots_counted, csr_slots_made  # audit w1095a: a CSR answer in slots
 from core.member_device_io import (
-    member_handoff_finite, member_handoff_read_view, member_is_handoff,
+    member_handoff_finite, member_handoff_read_view, member_is_handoff, member_x_word,
 )
+from core.fold_x_word import fold_x_slot
+from core.member_abi import MEMBER_DEVICE_W_FIT  # KBinsDiscretizer's and SplineTransformer's sample weights
 # lane w1027: TargetEncoder's cross-fitted fit output in a slot its fit makes (`_fit_target_c`)
 from core.member_device_io import MemberHandoff, member_handoff_new, member_handoff_free, member_slot_asked
 from core.member_device_io import (
@@ -2565,6 +2567,9 @@ def _enc_run_gathered(call: _Call, mut prog: EncProgram, seconds: List[Int], out
                                            _in_out(prog, record.offset, record.words), scoped, call[].y, y_index, True))
         else:
             var address = record.address if record.owner < 0 else seconds[record.owner - 1]
+            if address < 0:  # (a second buffer in a hand-off slot, by its address word: a fit's sample weights)
+                inputs.append(XprepRunInput(record.offset, record.words, 0, fold_x_slot(address), False, 0, False, 0, 0, 0))
+                continue
             if csr_pins and resident_route and record.owner >= 1 and record.owner <= 3 and address != 0:
                 var words_at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=block)
                 var pin = words_at[unsafe_offset=3 + record.owner]
@@ -2696,7 +2701,10 @@ def _weights_check(call: _Call, n: Int, estimator: String, blocked: Bool, work: 
     var out = PrepWeights()
     if call[].weights.rows == 0:
         return out^
-    if not call[].weights.dense_host(MEMBER_F32) or call[].weights.cols != 1:
+    var lent = member_is_handoff(call[].weights)  # (a slot's words, which the program below tests and the fit's reads there)
+    if lent:
+        _handed(call[].weights, "sample_weight", estimator)
+    if (not lent and not call[].weights.dense_host(MEMBER_F32)) or call[].weights.cols != 1:
         raise Error("mojolearn: internal error (please report it): a " + estimator + " member reads sample_weight as a dense host float32 vector")
     # PREP_WEIGHTS_OF_ROWS: the weights are the fold's own rows (one per row of call.row_index; the public door's
     # sample_weight, aligned with the X it was given), never gathered.
@@ -2706,8 +2714,10 @@ def _weights_check(call: _Call, n: Int, estimator: String, blocked: Bool, work: 
         raise Error("ValueError: mojolearn: sample_weight has " + String(call[].weights.rows) + " entries; X has "
                     + String(expect) + " rows")
     out.given = True
-    out.address = call[].weights.data
+    out.address = member_x_word(call[].weights)
     if call[].row_index.rows > 0 and not own_rows:
+        if lent:
+            raise Error("TypeError: a " + estimator + " member reads sample weights in a slot whole (no row index)")
         out.fold = _fold_weights(call)
         out.address = Int(out.fold.unsafe_ptr())
     if known >= 0:
@@ -8544,6 +8554,8 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
             var of = held[].kind()
             if of <= PREP_KIND_SC_SCALE or of == PREP_KIND_SC_HVG:
                 mask |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_TRANSFORM | MEMBER_DEVICE_DST_TRANSFORM
+            if of == PREP_KIND_KBINS or of == PREP_KIND_SPLINE:
+                mask |= MEMBER_DEVICE_W_FIT  # (`_weights_check` and the fit's program read them in their slot)
             if of == PREP_KIND_MAXABS:
                 mask |= MEMBER_DEVICE_X_STEP  # (lane w1108: `_partial_fit_maxabs` runs the fit's program over the batch)
             if of == PREP_KIND_ONEHOT or of == PREP_KIND_SPLINE or _missing_kind(held):
