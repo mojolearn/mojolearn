@@ -1414,6 +1414,18 @@ checks/native_tests/cd_routes_device.mojo	solver/sabotage/w964_cd_fast_given_dia
 # Lasso / ElasticNet precompute=False over several devices in a fast library. Caught by cd_routes_device
 # test_row_sweeps_over_several_ranks
 checks/native_tests/cd_routes_device.mojo	solver/sabotage/w1099_cd_rows_first_rank.patch
+# w1084ea-gradient-owner-column-early (verify's arm of the same name), for the shards the classes of a one-vs-rest fit
+# share (device). Caught by qn_ovr_ranks_device test_dense_classes_share_the_column_shards
+checks/native_tests/qn_ovr_ranks_device.mojo	glm/checks/sabotage/w1084ea_gradient_owner_column_early.patch
+# w1191-sparse-blocks-to-the-first: glm/impl/qn/sparse_x.mojo _gradient_shards puts every device's block partials in the
+# first one's place (device); a one-vs-rest fit of a sparse X over several devices. Caught by qn_ovr_ranks_device
+# test_sparse_classes_share_the_blocks
+checks/native_tests/qn_ovr_ranks_device.mojo	glm/sabotage/w1191_sparse_blocks_to_the_first.patch
+# w1191-peer-rows-from-the-first: svm/multi_gpu.mojo _kernel_rows takes every tile against X's first rows (device); an SVM
+# fit over several devices with more rows than one batch holds. Caught by both tests of svm_peer_rows_device
+checks/native_tests/svm_peer_rows_device.mojo	svm/sabotage/w1191_peer_rows_from_the_first.patch
+# w1084ea-kernel-owner-row-early (verify's arm of the same name). Caught by both tests of svm_peer_rows_device
+checks/native_tests/svm_peer_rows_device.mojo	svm/checks/sabotage/w1084ea_kernel_owner_row_early.patch
 # faults-w964-enetcv-fast-cyclic: x_linear/enetcv_fast.mojo _cd_block[True] visits the coordinates in the cyclic order
 # (device); LassoCV / ElasticNetCV selection='random' in a fast library. Caught by cd_routes_device
 # test_fast_lassocv_draws_its_coordinates
