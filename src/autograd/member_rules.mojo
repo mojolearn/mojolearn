@@ -237,8 +237,8 @@ PowerTransformer.inverse_transform|stated||method,standardize,#anchor_|unpowered
 FunctionTransformer.transform,FunctionTransformer.fit_transform|stated||func|named
 FunctionTransformer.inverse_transform|stated||inverse_func|named
 BayesianRidge.predict_std,ARDRegression.predict_std|stated||#sigma_|spread
-DRLearner.effect,DRLearner.ate|stated||#ate_,#coef_|effects
-SLearner.effect,SLearner.predict,SLearner.ate,TLearner.effect,TLearner.predict,TLearner.ate,XLearner.effect,XLearner.predict,XLearner.ate|stated||#models_coef_|effects
+DRLearner.effect,DRLearner.ate|stated||featurizer,#categories_,#coef_|effects
+SLearner.effect,SLearner.predict,SLearner.ate,TLearner.effect,TLearner.predict,TLearner.ate,XLearner.effect,XLearner.predict,XLearner.ate|stated||#categories_,#models_coef_|effects
 MixedLM.predict|stated|||mean
 DictionaryLearning.transform,MiniBatchDictionaryLearning.transform,SparseCoder.transform|stated||transform_algorithm,split_sign,#components_|coded
 PatchExtractor.transform,PatchExtractor.fit_transform|stated||patch_size,max_patches|patches
@@ -264,8 +264,8 @@ MiniBatchNMF|its inverse has a rule; its transform's multiplicative updates writ
 LatentDirichletAllocation|its transform has a rule on held topics; the topics a fit learns are the end of its own iterations from a random start
 Isomap,LocallyLinearEmbedding|its transform has a rule: Isomap's by n_neighbors and Euclid's metric; the embedding of a fit is eigenvectors of a graph of nearest rows, with a sign and an order that are choices of the solver
 UMAP|a row's place is the end of a fixed number of random attraction and repulsion steps from its nearest fitted rows: no solution of an equation in the row
-IPWEstimator,NearestNeighborMatch|its estimate is a difference of weighted means of the outcomes, whose weights the fitted state shows (weights_; treated_index_ and control_index_): the sum of weight times outcome, as nodes, has the gradient; which rows are kept or matched is a choice
-DRLearner,SLearner,TLearner,XLearner|its effect in X has a rule for two treatments and linear models; an interval is the fit's own estimate and deviation, or its resampled models', which no attribute shows, and does not read X or is not told by it
+IPWEstimator,NearestNeighborMatch|the estimate of estimate_ate and estimate_att moves with the outcomes, by the weights and the pairs of the call itself; which rows are kept or matched, and the propensity a fit makes of X, are choices and the end of its iterations
+DRLearner,SLearner,TLearner,XLearner|its effect in X has a rule, through its models where they are not linear; an interval is the fit's own estimate and deviation, or its resampled models', which no attribute shows, and does not read X or is not told by it
 TSNE,MDS,ClassicalMDS,SpectralEmbedding,DiffusionMap|the embedding is defined for the fitted rows only: there is no map of a new row to differentiate
 GaussianProcessClassifier|the class probability is an integral of the logistic function over the latent normal, answered by a fixed series, not by a closed form
 TreeExplainer,KernelExplainer,PermutationExplainer|an attribution is a sum of a model's answers over subsets of columns: differentiate the model

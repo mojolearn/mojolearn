@@ -1,0 +1,8 @@
+diff --git a/autograd/member_compose.mojo b/autograd/member_compose.mojo
+--- a/autograd/member_compose.mojo
++++ b/autograd/member_compose.mojo
+@@ -764,3 +764,3 @@
+             ends.append(_session(s, OPS_COMPARE, [values, wanted], [0], made))
+-    var signs = _session(s, OPS_SUB, [ends[0], ends[1]], none, made)
++    var signs = _session(s, OPS_SUB, [ends[1], ends[0]], none, made)  # SABOTAGE w1106e-effect-turned (lane w1106g)
+     var last_axis: List[Int] = [1]

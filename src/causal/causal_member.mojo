@@ -99,6 +99,7 @@ from causal.ipw import ipw, IpwResult
 from causal.host_entry import causal_trim_apply
 from causal.final_model import FinalFit, final_effects, final_features, predictions_less
 from causal.folds import crossfit_folds, crossfit_group_folds, iteration_seed, rows_matching
+from core.nested_start import CAUSAL_HELD_FEATURIZER, CAUSAL_HELD_MODELS  # lane w1106g: models_ and its kin
 from core.nested_regressor import (
     NESTED_FACT_PARALLEL, NESTED_FACT_SEARCHES, nested_regressor_facts,
 )
@@ -319,8 +320,11 @@ struct CausalSlot(Copyable, Movable, Defaultable):
     # the learner's models are of any class, or model_final or featurizer is a search or a meta-estimator over one (`_mint`):
     # its fits make states of the state table, on the caller's thread, under the process lock
     var searches: Bool
+    # the [clone, state] words of the models it holds, written when they are read (`_held_models`; lane w1106g)
+    var held: List[Int64]
 
     def __init__(out self):
+        self.held = List[Int64]()
         self.searches = False
         self.given = GivenFit()
         self.final = FinalFit()
@@ -339,8 +343,8 @@ struct CausalSlot(Copyable, Movable, Defaultable):
 # live moved from the slot to the store's cell); V4: the MemberPlan change (lane nested-meta, 2026-12-09); V3: audit
 # doors-meta G; name and version move together (THE RULE). V7 (2026-12-22: MemberPlan gained log_proba_op / _query /
 # _dtype, lane w695b). V9 (lane w1061): `final`, and the two clones of `nested`. V10 (audit w1073a): `searches`.
-# V11 (follow-up w1073b): `given`, and `nested`'s.
-comptime _STORE = MemberStore[CausalSlot, "MojolearnCausalMemberStoreV11", 11, "causal", _CHUNK, _INDEX_SPAN]
+# V11 (follow-up w1073b): `given`, and `nested`'s. V12 (lane w1106g): `held`.
+comptime _STORE = MemberStore[CausalSlot, "MojolearnCausalMemberStoreV12", 12, "causal", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[CausalSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -2433,10 +2437,37 @@ def _export(slot: _SlotPtr, mut call: MemberCall) raises:
                 and slot[].blocks[i].rows == 0):
             raise _no_attribute(who, "att_")  # Python sets att_ only on a call with an outcome
         call.dst = slot[].blocks[i].view()
+    elif not by_index and (block == MEMBER_BLOCK_FAMILY + CAUSAL_HELD_MODELS or block == MEMBER_BLOCK_FAMILY + CAUSAL_HELD_FEATURIZER):
+        _held_models(slot, block == MEMBER_BLOCK_FAMILY + CAUSAL_HELD_FEATURIZER, who)
+        call.dst = MemberMatrix(Int(slot[].held.unsafe_ptr()), len(slot[].held) // 2, 2, MEMBER_I64)
     else:
         raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + who + " member has no fitted block " + String(block))
     call.block = block
     call.out_cols = count
+
+
+def _held_models(slot: _SlotPtr, featurizer: Bool, who: String) raises:
+    """The [clone, state] words of the fitted models the learner holds into `held` (core/nested_start.mojo `causal_held_pairs`): a
+    meta-learner's of any class, a DRLearner's model_final, one a treatment, or its featurizer. A learner over linear models holds
+    none: its attribute is coef_ or models_coef_, and models_ is one it has not. Once per read of the attribute."""
+    var words = List[Int64]()
+    if slot[].kind == CAUSAL_KIND_DR:
+        if featurizer:
+            if slot[].final.featurizer != 0:
+                words.append(Int64(slot[].nested.featurizer))
+                words.append(Int64(slot[].final.featurizer))
+        else:
+            for j in range(len(slot[].final.models)):  # small-loop(the treatments)
+                words.append(Int64(slot[].nested.final))
+                words.append(Int64(slot[].final.models[j]))
+    elif not featurizer:
+        for m in range(len(slot[].given.models)):  # small-loop(the learner's models)
+            words.append(Int64(0))
+            words.append(Int64(slot[].given.models[m]))
+    if len(words) == 0:
+        var name = String("featurizer_") if featurizer else String("models_")
+        raise _no_attribute(who, String("models_final_") if slot[].kind == CAUSAL_KIND_DR and not featurizer else name)
+    slot[].held = words^
 
 
 def _import(slot: _SlotPtr, mut call: MemberCall) raises:

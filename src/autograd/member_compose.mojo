@@ -13,6 +13,10 @@ also run as the nodes it is made of, and the tensor the caller gets is the last 
   stacked   StackingRegressor, StackingClassifier    the members' answers (and x, passthrough) side by side, into final_estimator_
   chain     RegressorChain                   each member reads x and the answers before its own
   turned    TransformedTargetRegressor       regressor_, then transformer_'s inverse
+  effects   SLearner, TLearner, XLearner, DRLearner .effect, .predict, .ate over models that are not linear (lane w1106g): the models'
+            answers for T1 less those for T0 (models_, models_final_ after featurizer_); over linear ones their coefficients have a rule
+  outcomes  IPWEstimator.estimate_ate, NearestNeighborMatch.estimate_att, in y: the sum of weight times outcome, by the weights_ and
+            the pairs of the call itself
 
 WHICH MEMBERS: the fitted attributes the class shows (`named_steps`, `estimators_`, ...), each a node; a member that is such an
 estimator itself is taken apart the same way.
@@ -44,8 +48,11 @@ from sequence.exec_trait import Exec
 from autograd.function_node import OPS_FUNCTION, OPS_FUNCTION_OUTPUT, fn_node_words
 from autograd.function_rules_expr import rule_cut, rule_row
 from autograd.ops_api import (
-    OPS_ADD, OPS_CONCAT, OPS_DETACH, OPS_NARROW, OPS_RESHAPE_N, OPS_SCALE, OPS_SUB, OPS_TAKE, OpsSession,
+    OPS_ADD, OPS_COMPARE, OPS_CONCAT, OPS_DETACH, OPS_DIV, OPS_FULL, OPS_MATMUL, OPS_MEAN_N, OPS_MUL, OPS_NARROW, OPS_RESHAPE_N,
+    OPS_SCALE, OPS_SEGMENT_SUM, OPS_SUB, OPS_SUM_N, OPS_TAKE, OPS_WHERE, OpsSession,
 )
+from autograd.function_rules_maps import _value_text  # lane w1106g: a call's treatment as the JSON of another
+from autograd.member_node import _attribute_length  # lane w1106g
 
 #: class | its members' attribute | how they make the answer | the methods taken apart
 comptime COMPOSED: StaticString = """
@@ -77,7 +84,11 @@ def member_composed[E: Exec & Movable & Deinitable](
     """The tensor that stands for `first`, the answer of the call of `name` on the tensors `hs`: the call's own values with its
     members' gradients; `first` itself where the call is not taken apart (module note). Called for a path of this table alone
     (`member_compose_serves`, decided when the path entered the session)."""
-    if not s[].tape.is_recording() or len(hs) != 2:
+    if not s[].tape.is_recording():
+        return first
+    if _is_causal(name):
+        return _causal_composed(s, name, hs, words, first)
+    if len(hs) != 2:
         return first
     # rows that require no gradient: two tests of the call's tensors, and nothing is looked up
     var asked = False
@@ -123,6 +134,8 @@ def member_compose_serves(name: String) raises -> Bool:
     var dot = name.rfind(".")
     if dot <= 0:
         return False
+    if _is_causal(name):
+        return True
     var row = String("")
     if rule_row(COMPOSED, String(name[byte=:dot]), row) < 0:
         return False
@@ -451,3 +464,396 @@ def _member_run[E: Exec & Movable & Deinitable](
         why = "'" + path + "final_estimator_' shows no fitted estimator"
         return 0
     return _member_run(s, by[0], method, final[0], side, made, why)
+
+
+# ================================================================================================ causal estimates (lane w1106g)
+def _is_causal(name: String) -> Bool:
+    """The estimates this module takes apart: an effect over models, or an estimate in the outcomes. A few compares, once when the
+    path is read and once a recorded call of this module's table."""
+    if name == "IPWEstimator.estimate_ate" or name == "NearestNeighborMatch.estimate_att":
+        return True
+    if name == "DRLearner.effect" or name == "DRLearner.ate":
+        return True
+    if not (name.startswith("SLearner.") or name.startswith("TLearner.") or name.startswith("XLearner.")):
+        return False
+    return name.endswith(".effect") or name.endswith(".predict") or name.endswith(".ate")
+
+
+def _causal_composed[E: Exec & Movable & Deinitable](
+    s: Pointer[OpsSession[E], MutUntrackedOrigin], name: String, hs: List[Int], words: List[Int], first: Int
+) raises -> Int:
+    """`member_composed` of a causal estimate: the call's own value with the gradient of its models' answers, or of the outcomes."""
+    var asked = False
+    for k in range(len(hs)):  # small-loop(the call's tensors: at most five)
+        var slot = s[]._slot(hs[k])
+        if not s[].int_words[slot] and s[].tape.requires_grad(s[].tensors[slot]):
+            asked = True
+    var pi = s[].fnn.find(words)
+    if not asked or pi < 0:
+        return first
+    var made = List[Int]()
+    var why = String("")
+    var last = 0
+    try:
+        if name.startswith("IPWEstimator."):
+            last = _weighted_outcomes(s, hs, pi, first, made, why)
+        elif name.startswith("NearestNeighborMatch."):
+            last = _paired_outcomes(s, hs, pi, made, why)
+        else:
+            last = _effects_run(s, name, hs, pi, made, why)
+        if last != 0:
+            # the class's own extents: one number, or one a row
+            var shape = s[].shapes[s[]._slot(first)]
+            var ints: List[Int] = [0]
+            for k in range(shape.ndim):  # small-loop(the answer's axes: none or one)
+                ints.append(shape.d[k])
+            last = _session(s, OPS_RESHAPE_N, [last], ints, made)
+    except e:
+        last = 0  # (a member whose node failed: the class's own answer stands, and its backward says which and why)
+        why = String(e)
+    if last == 0:
+        s[]._drop_temps(made)
+        _explain(s, first, why)
+        return first
+    return _own_value(s, first, last, made)
+
+
+def _asks[E: Exec & Movable & Deinitable](s: Pointer[OpsSession[E], MutUntrackedOrigin], h: Int) raises -> Bool:
+    """Tensor `h` holds numbers and requires a gradient."""
+    var slot = s[]._slot(h)
+    return not s[].int_words[slot] and s[].tape.requires_grad(s[].tensors[slot])
+
+
+def _of_value[E: Exec & Movable & Deinitable](
+    s: Pointer[OpsSession[E], MutUntrackedOrigin], dims: List[Int], value: Float32, mut made: List[Int]
+) raises -> Int:
+    """A constant of extents `dims`."""
+    var fs: List[Float32] = [value]
+    var h = s[].op(OPS_FULL, List[Int](), dims, fs)
+    made.append(h)
+    return h
+
+
+def _summed[E: Exec & Movable & Deinitable](
+    s: Pointer[OpsSession[E], MutUntrackedOrigin], h: Int, mut made: List[Int]
+) raises -> Int:
+    """The sum of a vector, one number of extent 1."""
+    var ints: List[Int] = [1, 0]
+    return _session(s, OPS_SUM_N, [h], ints, made)
+
+
+def _output_named[E: Exec & Movable & Deinitable](
+    s: Pointer[OpsSession[E], MutUntrackedOrigin], first: Int, name: String, mut made: List[Int]
+) raises -> Int:
+    """Output `name` of the call that made `first`, a tensor; the state that call left for the name "@state"; 0: it has none."""
+    var slot = s[]._slot(first)
+    var ri = s[].fnn.record_of(slot, s[].generation[slot])
+    if ri < 0:
+        return 0
+    var primary = s[].fnn.output_of(slot)
+    var entry = s[].fnn.records[ri].member.entry if name == "@state" else -1
+    if name != "@state":
+        for k in range(len(s[].fnn.records[ri].out_names)):  # small-loop(the call's outputs)
+            if s[].fnn.records[ri].out_names[k] == name:
+                entry = k
+    if entry < 0:
+        return 0
+    if entry == primary:
+        return first
+    var number = s[].fnn.records[ri].numbers[entry]
+    return _session(s, OPS_FUNCTION_OUTPUT, [first], [number], made)
+
+
+def _marks[E: Exec & Movable & Deinitable](
+    s: Pointer[OpsSession[E], MutUntrackedOrigin], hs: List[Int], pi: Int, mut made: List[Int]
+) raises -> Int:
+    """(n,): the treatment the call was given, 1 or 0, as numbers; 0: it is not told. A list of the call's text is read by a
+    function that is 0 at 0 and not at 1, whose answer is compared with a half: the numbers reach the session by its own way in."""
+    var none = List[Int]()
+    var read = 0
+    for k in range(len(s[].fnn.plans[pi].array_keys)):  # small-loop(the call's arrays)
+        if s[].fnn.plans[pi].array_keys[k] == "treatment":
+            read = hs[s[].fnn.plans[pi].array_inputs[k]]
+    if read != 0:
+        if not s[].int_words[s[]._slot(read)]:
+            return _session(s, OPS_DETACH, [read], none, made)
+        var shape = s[].shapes[s[]._slot(read)]
+        var ones = _of_value(s, shape.dims(), Float32(1), made)
+        var zeros = _of_value(s, shape.dims(), Float32(0), made)
+        return _session(s, OPS_WHERE, [ones, read, zeros], none, made)
+    for k in range(len(s[].fnn.plans[pi].keys)):  # small-loop(the call's named values)
+        if s[].fnn.plans[pi].keys[k] == "treatment":
+            var fine = True
+            var numbers = _value_text(s[].fnn.plans[pi].values[k], fine)
+            if not fine:
+                return 0
+            var fs = List[Float32]()
+            var grown = s[].op(OPS_FUNCTION, none, fn_node_words(String("special.expm1"), "{\"x\": {\"@array\": " + numbers + "}}"), fs)
+            made.append(grown)
+            var half = _of_value(s, [1], Float32(0.5), made)
+            return _session(s, OPS_COMPARE, [grown, half], [1], made)
+    return 0
+
+
+def _outcomes_of[E: Exec & Movable & Deinitable](
+    s: Pointer[OpsSession[E], MutUntrackedOrigin], hs: List[Int], pi: Int, mut made: List[Int], mut why: String
+) raises -> Int:
+    """The call's `y` as a vector; 0 where something else of the call requires the gradient."""
+    var y = 0
+    for k in range(len(s[].fnn.plans[pi].array_keys)):  # small-loop(the call's arrays)
+        var h = hs[s[].fnn.plans[pi].array_inputs[k]]
+        if s[].fnn.plans[pi].array_keys[k] == "y":
+            y = h
+        elif s[].fnn.plans[pi].array_keys[k] != "@state" and _asks(s, h):
+            why = String("its '") + s[].fnn.plans[pi].array_keys[k] + "' requires a gradient: the weights and the pairs it makes are held"
+            return 0
+    if y == 0 or s[].int_words[s[]._slot(y)]:
+        why = String("its outcomes are no tensor of numbers")
+        return 0
+    var line: List[Int] = [0, s[].shapes[s[]._slot(y)].count()]
+    return _session(s, OPS_RESHAPE_N, [y], line, made)
+
+
+def _weighted_outcomes[E: Exec & Movable & Deinitable](
+    s: Pointer[OpsSession[E], MutUntrackedOrigin], hs: List[Int], pi: Int, first: Int, mut made: List[Int], mut why: String
+) raises -> Int:
+    """causal/ipw.mojo's estimate as a sum over the outcomes: with w the weights the call left and T the treatment,
+    sum T w y / sum T w - sum (1 - T) w y / sum (1 - T) w, or (horvitz_thompson) sum (2 T - 1) w y / m, m the rows kept (of the
+    effect on the treated, the treated ones kept). A trimmed row weighs 0."""
+    var none = List[Int]()
+    var y = _outcomes_of(s, hs, pi, made, why)
+    if y == 0:
+        return 0
+    var state = _output_named(s, first, String("@state"), made)
+    var marks = _marks(s, hs, pi, made)
+    if state == 0 or marks == 0:
+        why = String("the state or the treatment of the call is not told")
+        return 0
+    var slot = s[]._slot(first)
+    var kept = s[].fnn.records[s[].fnn.record_of(slot, s[].generation[slot])].member.state
+    var shown = _node(s, String("IPWEstimator.weights_"), [state], _STATE_ONLY, made)
+    var weights = _session(s, OPS_DETACH, [shown], none, made)
+    var treated = _session(s, OPS_MUL, [weights, marks], none, made)
+    var control = _session(s, OPS_SUB, [weights, treated], none, made)
+    var share: Int
+    if verify_c_param_value(kept, String("weighting")).text == "horvitz_thompson":
+        var zero = _of_value(s, [1], Float32(0), made)
+        var on_treated = verify_c_param_value(kept, String("estimand")).text == "att"
+        var stays = _session(s, OPS_COMPARE, [treated if on_treated else weights, zero], [1], made)
+        var many = _summed(s, stays, made)
+        var signed = _session(s, OPS_SUB, [treated, control], none, made)
+        share = _session(s, OPS_DIV, [signed, many], none, made)
+    else:
+        var of_treated = _summed(s, treated, made)
+        var of_control = _summed(s, control, made)
+        var one = _session(s, OPS_DIV, [treated, of_treated], none, made)
+        var other = _session(s, OPS_DIV, [control, of_control], none, made)
+        share = _session(s, OPS_SUB, [one, other], none, made)
+    var parts = _session(s, OPS_MUL, [y, share], none, made)
+    return _summed(s, parts, made)
+
+
+def _paired_outcomes[E: Exec & Movable & Deinitable](
+    s: Pointer[OpsSession[E], MutUntrackedOrigin], hs: List[Int], pi: Int, mut made: List[Int], mut why: String
+) raises -> Int:
+    """The mean over the matched treated rows of y less the mean y of its controls: over the pairs (t, c) that `match` answers for the
+    same score and treatment, (y_t - y_c) / (the pairs of t) / (the treated rows matched)."""
+    var none = List[Int]()
+    var y = _outcomes_of(s, hs, pi, made, why)
+    if y == 0:
+        return 0
+    var given = List[Int]()
+    var text = String("{")
+    for k in range(len(s[].fnn.plans[pi].array_keys)):  # small-loop(the call's arrays)
+        if s[].fnn.plans[pi].array_keys[k] == "y":
+            continue
+        text += (String(", \"") if len(given) > 0 else String("\"")) + s[].fnn.plans[pi].array_keys[k] + "\": {\"@input\": " + String(len(given)) + "}"
+        given.append(hs[s[].fnn.plans[pi].array_inputs[k]])
+    for k in range(len(s[].fnn.plans[pi].keys)):  # small-loop(the call's named values)
+        var fine = True
+        text += String(", \"") + s[].fnn.plans[pi].keys[k] + "\": " + _value_text(s[].fnn.plans[pi].values[k], fine)
+        if not fine:
+            why = String("its '") + s[].fnn.plans[pi].keys[k] + "' is not told"
+            return 0
+    var no_fs = List[Float32]()
+    var rows = s[].op(OPS_FUNCTION, given, fn_node_words(String("NearestNeighborMatch.match"), text + "}"), no_fs)
+    made.append(rows)
+    var others = _output_named(s, rows, String("control_index"), made)
+    var many = s[].shapes[s[]._slot(rows)].count()
+    if others == 0 or many < 1:
+        why = String("no treated row is matched")
+        return 0
+    var axis: List[Int] = [0]
+    var of_treated = _session(s, OPS_TAKE, [y, rows], axis, made)
+    var of_control = _session(s, OPS_TAKE, [y, others], axis, made)
+    var apart = _session(s, OPS_SUB, [of_treated, of_control], none, made)
+    # how many pairs each pair's treated row has
+    var n = s[].shapes[s[]._slot(y)].count()
+    var ones = _of_value(s, [many, 1], Float32(1), made)
+    var counts = _session(s, OPS_SEGMENT_SUM, [ones, rows], [n], made)
+    var line: List[Int] = [0, n]
+    var wide = _session(s, OPS_RESHAPE_N, [counts], line, made)
+    var each = _session(s, OPS_TAKE, [wide, rows], axis, made)
+    var one = _of_value(s, [1], Float32(1), made)
+    var share = _session(s, OPS_DIV, [one, each], none, made)
+    var weighed = _session(s, OPS_MUL, [apart, share], none, made)
+    var top = _summed(s, weighed, made)
+    var matched = _summed(s, share, made)  # (a treated row's pairs add up to 1)
+    return _session(s, OPS_DIV, [top, matched], none, made)
+
+
+def _effects_run[E: Exec & Movable & Deinitable](
+    s: Pointer[OpsSession[E], MutUntrackedOrigin], name: String, hs: List[Int], pi: Int, mut made: List[Int], mut why: String
+) raises -> Int:
+    """The effect of T1 over T0 for each row of X, or its mean, from the answers of the models the learner fitted: with c_a 1 at the
+    treatment T1 is, -1 at T0's and 0 elsewhere, the sum over the treatments a of c_a times
+      S  f(x, a), the model's answer beside a's row of 0 and 1;  T  mu_a(x)
+      X  g(x) t0(x) + (1 - g(x)) t1(x) of a's three models, 0 for the control
+      DR theta_a(phi(x)), 0 for the control; without a model_final phi(x) times a's row of coef_
+    A learner over linear models that reads X itself is left to the rule its coefficients have."""
+    var dot = name.rfind(".")
+    var owner = String(name[byte=:dot])
+    var method = String(name[byte=dot + 1:])
+    var state = 0
+    var x = 0
+    for k in range(len(s[].fnn.plans[pi].array_keys)):  # small-loop(the call's arrays)
+        if s[].fnn.plans[pi].array_keys[k] == "@state":
+            state = hs[s[].fnn.plans[pi].array_inputs[k]]
+        elif s[].fnn.plans[pi].array_keys[k] == "X":
+            x = hs[s[].fnn.plans[pi].array_inputs[k]]
+        else:
+            why = String("it was given its '") + s[].fnn.plans[pi].array_keys[k] + "' as a tensor"
+            return 0
+    if state == 0 or x == 0 or not _asks(s, x):
+        return 0
+    var kept = _state_of(s, state)
+    if kept == 0:
+        why = "the state of '" + owner + "' was fitted on a tensor that requires a gradient, or in another graph"
+        return 0
+    var dr = owner == "DRLearner"
+    var final = dr and not _is_none(kept, String("model_final"))
+    var featured = dr and not _is_none(kept, String("featurizer"))
+    if dr and not final and not featured or not dr and _attribute_length(kept, String("models_coef_")).integer != 0:
+        return 0  # (linear models: autograd/member_rules_answers.mojo has the rule of the call's own node)
+    if s[].shapes[s[]._slot(x)].ndim != 2:
+        why = String("its X is no matrix")
+        return 0
+    var n = s[].shapes[s[]._slot(x)].d[0]
+    var none = List[Int]()
+    # the treatments' signs, (1, K)
+    var categories = _node(s, owner + ".categories_", [state], _STATE_ONLY, made)
+    var arms = s[].shapes[s[]._slot(categories)].count()
+    var first = Float32(0)
+    var second = Float32(1)
+    for k in range(len(s[].fnn.plans[pi].keys)):  # small-loop(T0 and T1)
+        if s[].fnn.plans[pi].keys[k] == "T0":
+            first = Float32(s[].fnn.plans[pi].values[k].number)
+        elif s[].fnn.plans[pi].keys[k] == "T1":
+            second = Float32(s[].fnn.plans[pi].values[k].number)
+    var ends = List[Int]()  # (1, K) each: 1 at T1, then 1 at T0
+    for side in range(2):  # small-loop(the two treatments)
+        if method == "predict":  # (the second over the first)
+            var cells = List[Int]()
+            for a in range(arms):  # small-loop(the treatments)
+                cells.append(_of_value(s, [1, 1], Float32(1.0 if a == 1 - side else 0.0), made))
+            ends.append(_session(s, OPS_CONCAT, cells, [1], made))
+        else:
+            var line: List[Int] = [0, 1, arms]
+            var values = _session(s, OPS_RESHAPE_N, [categories], line, made)
+            var wanted = _of_value(s, [1, 1], second if side == 0 else first, made)
+            ends.append(_session(s, OPS_COMPARE, [values, wanted], [0], made))
+    var signs = _session(s, OPS_SUB, [ends[0], ends[1]], none, made)
+    var last_axis: List[Int] = [1]
+    var classes = List[String]()
+    var answers = List[Int]()  # one column a treatment
+    if owner == "SLearner":
+        var models = _members(s, String("SLearner.models_"), state, classes, made)
+        if len(models) != 1:
+            why = String("'SLearner.models_' shows no fitted model")
+            return 0
+        for side in range(2):  # driver-loop: over the two treatments
+            var zeros = _of_value(s, [n, arms], Float32(0), made)
+            var mark = _session(s, OPS_ADD, [zeros, ends[side]], none, made)
+            var design = _session(s, OPS_CONCAT, [x, mark], last_axis, made)
+            var one = _member_run(s, classes[0], String("predict"), models[0], design, made, why)
+            if one == 0:
+                return 0
+            answers.append(_column(s, one, made))
+        var apart = _session(s, OPS_SUB, [answers[0], answers[1]], none, made)
+        return _mean_if(s, apart, method, made)
+    if owner == "TLearner":
+        var models = _members(s, String("TLearner.models_"), state, classes, made)
+        for a in range(len(models)):  # driver-loop: over the treatments' models
+            var one = _member_run(s, classes[a], String("predict"), models[a], x, made, why)
+            if one == 0:
+                return 0
+            answers.append(_column(s, one, made))
+    elif owner == "XLearner":
+        var models = _members(s, String("XLearner.models_"), state, classes, made)
+        answers.append(_of_value(s, [n, 1], Float32(0), made))
+        for j in range(len(models) // 3):  # driver-loop: over the treatments but the control
+            var parts = List[Int]()
+            for m in range(3):  # driver-loop: over its three models
+                var one = _member_run(s, classes[3 * j + m], String("predict_proba") if m == 2 else String("predict"),
+                                      models[3 * j + m], x, made, why)
+                if one == 0:
+                    return 0
+                parts.append(_column(s, one, made))
+            var of_other: List[Int] = [1, 0, 0, 1, 1]
+            var of_own: List[Int] = [1, 1, 0, 1, 1]
+            var g = _session(s, OPS_NARROW, [parts[2]], of_own, made)
+            var rest = _session(s, OPS_NARROW, [parts[2]], of_other, made)
+            var one = _session(s, OPS_MUL, [g, parts[0]], none, made)
+            var two = _session(s, OPS_MUL, [rest, parts[1]], none, made)
+            answers.append(_session(s, OPS_ADD, [one, two], none, made))
+    else:
+        var rows = x
+        if featured:
+            var by = List[String]()
+            var turn = _members(s, String("DRLearner.featurizer_"), state, by, made)
+            if len(turn) != 1:
+                why = String("'DRLearner.featurizer_' shows no fitted transformer")
+                return 0
+            rows = _member_run(s, by[0], String("transform"), turn[0], x, made, why)
+            if rows == 0:
+                return 0
+        answers.append(_of_value(s, [n, 1], Float32(0), made))
+        if final:
+            var models = _members(s, String("DRLearner.models_final_"), state, classes, made)
+            for j in range(len(models)):  # driver-loop: over the treatments but the control
+                var one = _member_run(s, classes[j], String("predict"), models[j], rows, made, why)
+                if one == 0:
+                    return 0
+                answers.append(_column(s, one, made))
+        else:
+            var shown = _node(s, String("DRLearner.coef_"), [state], _STATE_ONLY, made)
+            var columns = s[].shapes[s[]._slot(rows)].d[1]
+            var table: List[Int] = [0, arms - 1, columns]
+            var slopes = _session(s, OPS_RESHAPE_N, [shown], table, made)
+            for j in range(arms - 1):  # driver-loop: over the treatments but the control
+                var picked = List[Int]()
+                for a in range(arms - 1):  # small-loop(as above)
+                    picked.append(_of_value(s, [1, 1], Float32(1.0 if a == j else 0.0), made))
+                var mark = _session(s, OPS_CONCAT, picked, last_axis, made) if arms > 2 else picked[0]
+                var row = _session(s, OPS_MATMUL, [mark, slopes], none, made)
+                var turned: List[Int] = [0, columns, 1]
+                var slope = _session(s, OPS_RESHAPE_N, [row], turned, made)
+                answers.append(_session(s, OPS_MATMUL, [rows, slope], none, made))
+    if len(answers) != arms:
+        why = "'" + owner + "' shows other models than one for each treatment"
+        return 0
+    var every = _session(s, OPS_CONCAT, answers, last_axis, made)
+    var signed = _session(s, OPS_MUL, [every, signs], none, made)
+    var across: List[Int] = [1, 1]
+    var effects = _session(s, OPS_SUM_N, [signed], across, made)
+    return _mean_if(s, effects, method, made)
+
+
+def _mean_if[E: Exec & Movable & Deinitable](
+    s: Pointer[OpsSession[E], MutUntrackedOrigin], effects: Int, method: String, mut made: List[Int]
+) raises -> Int:
+    """The effects (n, 1), or for .ate their mean."""
+    if method != "ate":
+        return effects
+    var ints: List[Int] = [1, 0]
+    return _session(s, OPS_MEAN_N, [effects], ints, made)

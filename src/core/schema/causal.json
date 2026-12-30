@@ -238,7 +238,10 @@
         {"name": "mu1_", "vector_when_one_row": true, "block": "FAMILY+2", "shape": "[t,n]", "dtype": "F64", "doc": "Out-of-fold treated outcome predictions, shaped as propensity_."},
         {"name": "pseudo_outcome_", "vector_when_one_row": true, "block": "FAMILY+3", "shape": "[t,n]", "dtype": "F64", "doc": "The doubly robust pseudo-outcome of each row, shaped as propensity_."},
         {"name": "folds_", "block": "FAMILY+4", "shape": "[n]", "dtype": "I64", "doc": "Fold of each row."},
-        {"name": "coef_", "none_when_empty": true, "vector_when_one_row": true, "block": "FAMILY+5", "shape": "[t,d]", "dtype": "F32", "doc": "Coefficients of the final least-squares CATE model, one for each column it reads: a vector, or of more than two treatments one row for each but the control (None when fitted without X or with a model_final)."}
+        {"name": "coef_", "none_when_empty": true, "vector_when_one_row": true, "block": "FAMILY+5", "shape": "[t,d]", "dtype": "F32", "doc": "Coefficients of the final least-squares CATE model, one for each column it reads: a vector, or of more than two treatments one row for each but the control (None when fitted without X or with a model_final)."},
+        {"name": "categories_", "block": "FAMILY+16", "shape": "[k]", "dtype": "F64", "doc": "The values of the treatment, the control's first."},
+        {"name": "models_final_", "shape": "[t]", "dtype": "I64", "result": true, "doc": "The fitted copies of model_final, one for each treatment but the control. Only with a model_final.", "note": "lane w1106g: a RESULT through mojolearn_estimator_result: one NEW state handle per model, each a fitted copy the caller frees (core/nested_start.mojo causal_held_copy)"},
+        {"name": "featurizer_", "shape": "scalar", "dtype": "I64", "result": true, "doc": "The fitted copy of featurizer. Only with a featurizer and X.", "note": "lane w1106g: a RESULT through mojolearn_estimator_result: a NEW state handle holding a fitted copy (core/nested_start.mojo causal_held_copy)"}
       ]
     },
     {
@@ -375,7 +378,9 @@
       ],
       "attributes": [
         {"name": "models_coef_", "none_when_empty": true, "block": "FAMILY", "shape": "[r,w]", "dtype": "F32", "doc": "The model's coefficients on X (without X, on its one column of zeros) and on a 0/1 column for each treatment, the control's first, then its intercept (one row). None where overall_model is not linear."},
-        {"name": "n_features_in_", "block": "SCALARS", "at": 0, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of features of X (0 without X)."}
+        {"name": "n_features_in_", "block": "SCALARS", "at": 0, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of features of X (0 without X)."},
+        {"name": "categories_", "block": "FAMILY+1", "shape": "[k]", "dtype": "F64", "doc": "The values of the treatment, the control's first."},
+        {"name": "models_", "shape": "[m]", "dtype": "I64", "result": true, "doc": "The fitted copy of overall_model, in a list of one. Only where the model is not linear.", "note": "lane w1106g: a RESULT through mojolearn_estimator_result: a NEW state handle holding a fitted copy the caller frees (core/nested_start.mojo causal_held_copy)"}
       ]
     },
     {
@@ -449,7 +454,9 @@
       ],
       "attributes": [
         {"name": "models_coef_", "none_when_empty": true, "block": "FAMILY", "shape": "[r,w]", "dtype": "F32", "doc": "Rows mu0 and mu1, one for each treatment, the control's first: coefficients then intercept. None where a model is not linear."},
-        {"name": "n_features_in_", "block": "SCALARS", "at": 0, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of features seen in fit."}
+        {"name": "n_features_in_", "block": "SCALARS", "at": 0, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of features seen in fit."},
+        {"name": "categories_", "block": "FAMILY+1", "shape": "[k]", "dtype": "F64", "doc": "The values of the treatment, the control's first."},
+        {"name": "models_", "shape": "[m]", "dtype": "I64", "result": true, "doc": "The fitted outcome models, one for each treatment, the control's first. Only where a model is not linear.", "note": "lane w1106g: a RESULT through mojolearn_estimator_result: one NEW state handle per model, each a fitted copy the caller frees (core/nested_start.mojo causal_held_copy)"}
       ]
     },
     {
@@ -525,7 +532,9 @@
       ],
       "attributes": [
         {"name": "models_coef_", "none_when_empty": true, "block": "FAMILY", "shape": "[r,w]", "dtype": "F32", "doc": "Rows mu0, mu1, tau0, tau1 and the propensity model: coefficients then intercept. With more than two treatments these five rows for each but the control, fitted on its rows and the control's. None where a model is not linear."},
-        {"name": "n_features_in_", "block": "SCALARS", "at": 0, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of features seen in fit."}
+        {"name": "n_features_in_", "block": "SCALARS", "at": 0, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of features seen in fit."},
+        {"name": "categories_", "block": "FAMILY+1", "shape": "[k]", "dtype": "F64", "doc": "The values of the treatment, the control's first."},
+        {"name": "models_", "shape": "[m]", "dtype": "I64", "result": true, "doc": "For each treatment but the control, its three fitted models: the effect model of the control's rows, that of its own rows, and the propensity classifier. Only where a model is not linear.", "note": "lane w1106g: a RESULT through mojolearn_estimator_result: one NEW state handle per model, each a fitted copy the caller frees (core/nested_start.mojo causal_held_copy)"}
       ]
     }
   ]
