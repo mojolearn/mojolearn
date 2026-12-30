@@ -35,7 +35,7 @@ use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 488257085073508702;
+pub const SCHEMA_HASH: i64 = 581208514108897680;
 
 /// The word of a vendor code (the manifest's `vendor_codes`); `"unknown"` for a code it does not name.
 pub(crate) fn vendor_word(code: i64) -> &'static str {
@@ -22652,7 +22652,7 @@ impl Program {
     /// A report of the program's operations, inputs, outputs and parameters (after the optimization passes with `optimize=True`), as a JSON document.
     ///
     /// Its outputs:
-    /// - `report`: A JSON object: original_nodes, nodes_removed, optimization, input_shapes, output_shapes, parameter_shapes, nodes (one row per node: node, source_node, value, op, code, inputs, integers and floats) and outputs (the value each output reads).
+    /// - `report`: A JSON object: original_nodes, nodes_removed, optimization, input_shapes, output_shapes, parameter_shapes, nodes (one row per node: node, source_node, value, op, code, family, inputs, integers and floats) and outputs (the value each output reads).
     ///
     /// `inspect` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
@@ -23047,7 +23047,7 @@ impl ImportedProgram {
     /// A report of the program's operations, inputs, outputs and parameters (after the optimization passes with `optimize=True`), as a JSON document.
     ///
     /// Its outputs:
-    /// - `report`: A JSON object: original_nodes, nodes_removed, optimization, input_shapes, output_shapes, parameter_shapes, nodes (one row per node: node, source_node, value, op, code, inputs, integers and floats) and outputs (the value each output reads).
+    /// - `report`: A JSON object: original_nodes, nodes_removed, optimization, input_shapes, output_shapes, parameter_shapes, nodes (one row per node: node, source_node, value, op, code, family, inputs, integers and floats) and outputs (the value each output reads).
     ///
     /// `inspect` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as

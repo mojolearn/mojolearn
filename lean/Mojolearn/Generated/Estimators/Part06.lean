@@ -4156,7 +4156,7 @@ mojolearn_new Program "Program"
 def run (m : Program) (arrays : Array NDArray := #[]) (dynamicShapes : Arg := .unset) (optimize : Arg := .unset) (stream : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 1767 "run" Option.none Option.none Option.none 0 #[] (Runtime.given #[("dynamic_shapes", dynamicShapes), ("optimize", optimize), ("stream", stream)] kwargs) (Runtime.blockMany "arrays" arrays) #[("outputs", 0)]
 
-/-- A report of the program's operations, inputs, outputs and parameters (after the optimization passes with `optimize=True`), as a JSON document. Keywords: `optimize` (default false): Report the program after its optimization passes; False reports it as captured. Nothing runs. Outputs: `report`: A JSON object: original_nodes, nodes_removed, optimization, input_shapes, output_shapes, parameter_shapes, nodes (one row per node: node, source_node, value, op, code, inputs, integers and floats) and outputs (the value each output reads). -/
+/-- A report of the program's operations, inputs, outputs and parameters (after the optimization passes with `optimize=True`), as a JSON document. Keywords: `optimize` (default false): Report the program after its optimization passes; False reports it as captured. Nothing runs. Outputs: `report`: A JSON object: original_nodes, nodes_removed, optimization, input_shapes, output_shapes, parameter_shapes, nodes (one row per node: node, source_node, value, op, code, family, inputs, integers and floats) and outputs (the value each output reads). -/
 def inspect (m : Program) (optimize : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 1768 "inspect" Option.none Option.none Option.none 0 #[] (Runtime.given #[("optimize", optimize)] kwargs) (#[]) #[("report", 0)]
 
@@ -4296,7 +4296,7 @@ def save (m : ImportedProgram) (path : Arg := .unset) (verify : Arg := .unset) (
 def free (m : ImportedProgram) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 1788 "free" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("free", 0)]
 
-/-- A report of the program's operations, inputs, outputs and parameters (after the optimization passes with `optimize=True`), as a JSON document. Keywords: `optimize` (default false): Report the program after its optimization passes; False reports it as captured. Nothing runs. Outputs: `report`: A JSON object: original_nodes, nodes_removed, optimization, input_shapes, output_shapes, parameter_shapes, nodes (one row per node: node, source_node, value, op, code, inputs, integers and floats) and outputs (the value each output reads). -/
+/-- A report of the program's operations, inputs, outputs and parameters (after the optimization passes with `optimize=True`), as a JSON document. Keywords: `optimize` (default false): Report the program after its optimization passes; False reports it as captured. Nothing runs. Outputs: `report`: A JSON object: original_nodes, nodes_removed, optimization, input_shapes, output_shapes, parameter_shapes, nodes (one row per node: node, source_node, value, op, code, family, inputs, integers and floats) and outputs (the value each output reads). -/
 def inspect (m : ImportedProgram) (optimize : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 1789 "inspect" Option.none Option.none Option.none 0 #[] (Runtime.given #[("optimize", optimize)] kwargs) (#[]) #[("report", 0)]
 
