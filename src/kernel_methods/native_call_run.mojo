@@ -2,8 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # RUN of the kernel methods door (bindings/kernel_methods_native_door.mojo):
 # typed requests for the named operations of the kernel methods provider
-# table (kernel_methods/descriptor_schema.mojo) and the one call that runs
-# them. No Python object and no Python import: UNPACK
+# table (kernel_methods/descriptor_schema.mojo); the members make the call.
+# No Python object and no Python import: UNPACK
 # (bindings/kernel_methods_boundary_unpack.mojo) reads every scalar and pins
 # every buffer, PACK (bindings/kernel_methods_boundary_pack.mojo) allocates
 # the public arrays, and this file receives addresses and words only.
@@ -12,7 +12,6 @@
 # words and Float64 words, the scalar slots split by the operation's mask
 # exactly as the packed admission split them (a masked slot is read from the
 # Float64 vector, any other from the integer vector; the unread half is 0).
-from core.neural_descriptor_run import neural_descriptor_record_admit, neural_descriptor_record_call
 from kernel_methods.scale_gamma_exact import scale_gamma_from_limbs, SGX_BAD
 from kernel_methods.descriptor_schema import kernel_method_scalar_mask
 
@@ -92,23 +91,6 @@ def km_call(operation: Int) raises -> KmCall:
     """An empty request with the scalar layout of `operation`."""
     var schema = kernel_method_scalar_mask(operation)
     return KmCall(operation, schema[0], schema[1])
-
-
-def km_call_admit(provider_id: Int, call: KmCall) raises:
-    """The packed admission's size test, then the table's own admission
-    (refuses an operation outside the table and counts the attempt). Under
-    the caller's lock, before `km_call_run`."""
-    var buffers = len(call.a)
-    if call.operation == KM_OP_KRR_PREDICT_RESIDENT:
-        buffers -= 1  # the resident handle leads the addresses
-    if call.operation < 0 or buffers > 8:
-        raise Error("kernel methods provider: packed admission does not match operation")
-    neural_descriptor_record_admit(provider_id, call.operation)
-
-
-def km_call_run(provider_id: Int, call: KmCall) raises -> Int:
-    """One synchronous provider call. Safe with the GIL released."""
-    return neural_descriptor_record_call(provider_id, call.operation, call.a, call.p, call.f)
 
 
 def _km_kernel_words(mut call: KmCall, first: Int, kernel: KmKernel) raises:
@@ -270,16 +252,6 @@ def km_rbf_joint_call(weights: Int, offset: Int, scalars: Int, x: Int, dst: Int,
 def km_scale_gamma_words() -> List[Int64]:
     """The binding's fixed limb words of gamma='scale', owned by RUN."""
     return List[Int64](length=SGX_BAD + 1, fill=Int64(0))
-
-
-def km_scale_gamma_run(provider_id: Int, x: Int, cells: Int, mut words: List[Int64]) raises:
-    """The provider's exact limbs of the float32 cells of X into `words`.
-    Safe with the GIL released (the caller admitted operation 16)."""
-    var a: List[Int] = [x, Int(words.unsafe_ptr())]
-    var p: List[Int] = [cells]
-    var f: List[Float64] = [0.0]
-    _ = neural_descriptor_record_call(provider_id, KM_OP_SCALE_GAMMA_LIMBS, a, p, f)
-    _ = words[0]  # the provider wrote through the address above
 
 
 def km_scale_gamma_value(words: List[Int64], cells: Int, d: Int) raises -> Float64:

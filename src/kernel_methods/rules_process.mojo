@@ -60,13 +60,6 @@ comptime _STOP = Float32(1.0e-3)
 comptime PROCESS_FIT_WORDS = "the process' fit did not end where its log marginal likelihood's gradient in the kernel's numbers is 0 (a search stopped early, or a number on a bound from which the likelihood still rises into the box), or the likelihood's second derivatives are singular there, or the mean is not the one the stated kernel gives, or a value left float32's range: the implicit function theorem gives the fitted kernel no derivative"
 
 
-def process_fit_serves(text: String) raises -> Bool:
-    """Whether the kernel whose construction is `text` is one this module states (module note THE KERNELS STATED)."""
-    var tree = List[KernelNode]()
-    var root = kernel_tree_of(text, tree)
-    return root >= 0 and _stated(tree)
-
-
 def _stated(tree: List[KernelNode]) -> Bool:
     for k in range(len(tree)):  # small-loop(a kernel's objects)
         ref name = tree[k].name

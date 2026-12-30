@@ -237,8 +237,7 @@ def _alphas_admit(alphas: List[Float64], targets: Int) raises:
 
 
 def _run(entry: NativeDescriptorCall, call: KmCall) raises -> Int:
-    """One provider request (the estimator's `km_call_run`, on the route's
-    entry instead of a Python-held record)."""
+    """One provider request on the route's entry."""
     return native_descriptor_leased_call(entry, 0, call.operation, call.a, call.p, call.f)
 
 

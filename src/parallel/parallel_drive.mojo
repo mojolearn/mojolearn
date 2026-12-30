@@ -46,7 +46,7 @@ from parallel.parallel_plan_run import plan_indices_admit, PLAN_DEVICES_REFUSAL
 from parallel.parallel_shard_common_run import shard_bounds, shard_width_admit
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_VENDOR
 from core.device_route import VENDOR_METAL, VENDOR_CUDA, VENDOR_HIP
-from core.member_state_entry import member_state_find, MemberStatePtr, MEMBER_STATE_LIBRARY
+from core.member_state_entry import member_state_find, MemberStatePtr
 from core.member_abi import (
     MemberCall, MemberMatrix, MemberPlan, member_call, MEMBER_OP_EXPORT, MEMBER_BLOCK_BY_INDEX,
     MEMBER_F32, MEMBER_F64,
@@ -112,36 +112,6 @@ def par_devices(words: Int, count: Int) raises -> List[Int]:
 # driver's words, compile time) is deleted. Its last callers (distributed IVF, the retired forest predictor holder, reference
 # shards, the cooperative GBDT / graph fits and the IsolationForest / UMAP queries) run in a `fast` library now, each
 # family with its one-device fast kernel per owner; its decision was the bit contract alone.
-
-
-def par_state(handle: Int, refusal: String) raises -> MemberStatePtr:
-    """The live state of `handle` made by THIS library, else the driver's class refusal (`refusal`, the old door's
-    words for an object of another class: what a non-estimator value is to it)."""
-    if handle <= 0:
-        raise Error(refusal)
-    var found = 0
-    try:
-        found = Int(member_state_find(handle))
-    except:
-        raise Error(refusal)
-    var entry = MemberStatePtr(unsafe_from_address=found)
-    if entry[].library != MEMBER_STATE_LIBRARY:
-        raise Error(refusal)
-    return entry
-
-
-def par_class(entry: MemberStatePtr) -> String:
-    """The state's class name (its schema estimator's; empty for a state made from raw NEW words)."""
-    return entry[].record.name.copy()
-
-
-def par_class_admit(entry: MemberStatePtr, names: List[String], refusal: String) raises:
-    """The state is one of `names` (the old plan's exact classes), else `refusal`. Once per call."""
-    var name = par_class(entry)
-    for i in range(len(names)):  # small-loop(the driver's few admitted classes)
-        if names[i] == name:
-            return
-    raise Error(refusal)
 
 
 def par_fitted_admit(entry: MemberStatePtr, refusal: String) raises:
@@ -376,15 +346,6 @@ def par_twin_put_on(handle: Int, epoch: Int, tag: Int, devices: List[Int], twin:
     return kept
 
 
-def par_twin_free_tagged(address: Int, tag: Int):
-    """Free a cached entry's state by its tag: a heap ParIvfShards (PAR_TWIN_IVF: each part released on its own
-    device), else a heap twin (`par_twin_heap_free`, on the thread bound to its device)."""
-    if tag == PAR_TWIN_IVF:
-        par_ivf_shards_free(address)
-        return
-    par_twin_heap_free(address)
-
-
 def par_twin_heap_free(address: Int):
     """Free a heap twin's member state and its record (on the thread bound to its device)."""
     if address == 0:
@@ -591,17 +552,6 @@ def par_fitted_twin(src: MemberStatePtr, handle: Int, epoch: Int, device: Int, m
 
 
 # ------------------------------------------------------------ THE ROW-BLOCK QUERY (every row independent)
-
-
-def par_query_rows(src: MemberStatePtr, handle: Int, devices: List[Int], operation: Int, x: Int, rows: Int,
-                   cols: Int, x_dtype: Int, dst: Int, dst_cols: Int, dst_dtype: Int, width: Int,
-                   mut shards_out: List[Int]) raises:
-    """`operation` (MEMBER_OP_PREDICT, _PREDICT_PROBA, _TRANSFORM, _INVERSE_TRANSFORM, _SCORE_SAMPLES, _DECISION) of the
-    fitted table state `handle` over `rows` rows of X into the row-major `dst` (`dst_cols` columns of `dst_dtype`): the
-    plain form of `par_rows_call` (no keyword, no query block, no second output)."""
-    var none = List[List[ResultArray]]()
-    par_rows_call(src, handle, devices, operation, 0, 0, List[String](), List[SchemaValue](), x, rows, cols, x_dtype,
-                  MemberMatrix(dst, rows, dst_cols, dst_dtype), MemberMatrix(), width, False, shards_out, none)
 
 
 def par_rows_call(src: MemberStatePtr, handle: Int, devices: List[Int], operation: Int, flags: Int, block: Int,

@@ -1,22 +1,16 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""The RUN half of the Apple fast BF16 doors (bindings/apple_fast_bf16_public_door.mojo): the compiled-candidate
-refusal, and the three device sequences (upload, the narrow / widen kernel or the BF16 GEMM, download, wait) moved
+"""The RUN half of the Apple fast BF16 doors (gemm/linalg_fn_entry.mojo imports them under `comptime if
+AFN_GEMM_BF16_MMA`): the three device sequences (upload, the narrow / widen kernel or the BF16 GEMM, download, wait) moved
 here unchanged by lane typed-core-L1 (wave 6 FW-MISC). Addresses in, nothing Python: the door packs the operands into
 host stores and allocates the output, keeps every host owner alive through the call (the copies enqueue
 asynchronously), and releases the GIL around one of these calls. One process-lifetime device context per binding
 (`process_ctx["MojolearnAppleFastBf16PublicContextV3"]`, the name the door used: the same context, compiled into the
 same binding, bindings/_mojolearn_linalg.mojo)."""
-from gemm.afn_apple_gate import AFN_GEMM_BF16_MMA
 from gemm.afn_apple_entries import afn_gemm_bf16_bits_into, afn_gemm_bf16_into
 from gemm.checks.gemm_lowbit import bf16_narrow, bf16_widen
 from core.hostptr import f32_ptr, u16_ptr
 from core.neural_context import process_ctx
-
-
-def _require_candidate() raises:
-    comptime if not AFN_GEMM_BF16_MMA:
-        raise Error("Apple fast BF16 requires a fast Apple GPU binding; no identical fallback is used")
 
 
 def afn_to_bf16_run(src_address: Int, dst_address: Int, count: Int) raises:

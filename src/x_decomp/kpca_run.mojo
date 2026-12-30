@@ -35,18 +35,6 @@ def kpca_check_query_features(precomputed: Bool, cols: Int, fitted_cols: Int) ra
         raise Error("KernelPCA: query and fitted input feature counts differ")
 
 
-def kpca_check_query_cover(alpha_rows: Int, fitted_rows: Int, column_rows: Int, total_rows: Int) raises:
-    """Rebound public storage must hold every word the query kernels read (longer vectors keep their prefix)."""
-    if alpha_rows != fitted_rows or column_rows < fitted_rows or total_rows < 1:
-        raise Error("KernelPCA: fitted query buffers do not cover the fitted row count")
-
-
-def kpca_check_alpha(values_rows: Int, vector_cols: Int) raises:
-    """eigenvalues_ covers every stored eigenvector."""
-    if values_rows < vector_cols:
-        raise Error("KernelPCA: eigenvalues_ is shorter than the eigenvector count")
-
-
 def kpca_query_fused(rows: Int, count: Int) -> Bool:
     """The fused query; an empty query or no components takes the centered query and its finish."""
     return rows != 0 and count != 0

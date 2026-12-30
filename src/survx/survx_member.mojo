@@ -155,8 +155,7 @@ from survival.metrics import PC_NUMERATOR, PC_DENOMINATOR, PC_WORDS
 comptime SURVX_KIND_AJ = 0
 comptime SURVX_KIND_FG = 1
 comptime SURVX_KIND_CS = 2
-comptime SURVX_KIND_AFT_FIRST = 3
-comptime SURVX_KIND_AFT_LAST = 6
+comptime SURVX_KIND_AFT_FIRST = 3  # .. 6, the four AFT models
 comptime SURVX_KIND_RSF = 7
 comptime SURVX_AJ_WORDS = 4
 comptime SURVX_COX_WORDS = 7
@@ -338,10 +337,6 @@ def _who(kind: Int) -> String:
     if kind == SURVX_KIND_RSF:
         return String(RSF_WHO)
     return aft_who(kind - SURVX_KIND_AFT_FIRST)
-
-
-def _is_aft(kind: Int) -> Bool:
-    return kind >= SURVX_KIND_AFT_FIRST and kind <= SURVX_KIND_AFT_LAST
 
 
 def _device_run(call: _CallPtr, address: Int, count: Int) raises:

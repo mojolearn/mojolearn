@@ -91,12 +91,6 @@ def aft_check_penalizer(penalizer: Float64, who: String) raises:
         raise Error("ValueError: " + who + ": penalizer must be non-negative")
 
 
-def aft_check_l1(l1: Float64, who: String) raises:
-    if l1 != 0.0:
-        raise Error("ValueError: " + who + ": l1_ratio other than 0 is not available for the parametric models; "
-                    + "use penalizer (an L2 penalty on the standardized coefficients)")
-
-
 def aft_check_ancillary(kind: Int, given: Bool, who: String) raises:
     """Ancillary covariates go with a model that has an ancillary parameter."""
     if given and not aft_has_scale(kind):

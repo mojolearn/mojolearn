@@ -499,13 +499,6 @@ comptime MCD_FRACTION_FLOAT = 1
 comptime MCD_FRACTION_OTHER = 2
 
 
-def mcd_check_samples(n: Int, p: Int) raises:
-    """MinCovDet needs two samples (was the door's fit, before the seed)."""
-    if n < 2:
-        raise Error("Found array with " + String(n) + " sample(s) (shape=(" + String(n) + ", " + String(p)
-                    + ")) while a minimum of 2 is required by MinCovDet.")
-
-
 def mcd_support_size(n: Int, p: Int, kind: Int, fraction: Float64) -> Int:
     """h, the support size: `min(int(ceil(0.5 * (n + p + 1))), n)` without a fraction, `int(fraction * n)` for an
     exact float fraction (Python's float product and truncation toward zero: the same IEEE double product and the
@@ -520,13 +513,6 @@ def mcd_support_size(n: Int, p: Int, kind: Int, fraction: Float64) -> Int:
         if product == product and product < 4.611686018427387904e18 and product > -4.611686018427387904e18:
             return Int(product)
     return -1
-
-
-def mcd_check_contamination(c: Float64) raises:
-    """EllipticEnvelope's `contamination` range, for an exact Python float (the door's `0 < c <= 0.5` by
-    operator.lt / operator.le on a float compares the same doubles; NaN fails both, as there)."""
-    if not (0.0 < c and c <= 0.5):
-        raise Error("contamination must be in (0, 0.5]")
 
 
 # TOMBSTONE-NOTE (lane typed-core-L5, wave 5, the dead-door sweep): `mcd_labels_i32` (the old door's int32 labels

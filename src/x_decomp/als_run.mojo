@@ -326,13 +326,6 @@ def als_filter_row(ids_at: Int, n: Int, items: Int, method: String) raises -> Li
 
 
 @always_inline
-def als_fit_check_cg(use_cg: Bool, cg_steps: Int) raises:
-    """The conjugate-gradient step count refusal, before any other option is read past it."""
-    if use_cg and cg_steps < 1:
-        raise Error("AlternatingLeastSquares: cg_steps must be >= 1")
-
-
-@always_inline
 def als_count_refused(count: Int) -> Bool:
     """`N < 0` is refused (the door words the refusal with the caller's own value)."""
     return count < 0
