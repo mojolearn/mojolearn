@@ -100,7 +100,9 @@ def op_dr_given(ctx: DeviceContext, mut r: WordReader) raises:
                 var word = r.int()
                 if q == 0:
                     continue
-                var given = _up32(ctx, word, q * (arms if which == 0 else 1))
+                var size = q * (arms if which == 0 else 1)
+                var given = ctx.enqueue_create_buffer[DType.float32](size)
+                _fill(ctx, given, 0, word, size)  # queued, not waited for a model: the answers outlive this request
                 if which == 0:
                     ctx.enqueue_function[k_dr_given](_dp(given), rows, Int32(q), Int32(n), Int32(arms), _dp(par), at,
                                                      grid_dim=cf_grid(q), block_dim=CF_TPB)

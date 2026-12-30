@@ -194,7 +194,8 @@ def _dr_statistics(ctx: DeviceContext, mut summed: DeviceBuffer[DType.uint64], m
                    weighted: Bool, n: Int, mut lens: DeviceBuffer[DType.int64], j: Int, mut st: DeviceBuffer[DType.uint64],
                    mut sq: DeviceBuffer[DType.uint64]) raises:
     """Treatment j's DRS_COUNT statistics (causal/dr.mojo `_dr_statistics`): `summed` holds each treatment's three vectors,
-    times the weights in a weighted fit."""
+    times the weights in a weighted fit. The last launch is left queued: it reads `st` alone, which the caller holds past its
+    own wait (each view's readers are waited for by `dev_sums`)."""
     var first = j * DRS_COUNT
     var own = _dp(summed).unsafe_offset(3 * n * j)
     var phi_v = summed.create_sub_buffer[DType.uint64](3 * n * j, n)
@@ -215,7 +216,6 @@ def _dr_statistics(ctx: DeviceContext, mut summed: DeviceBuffer[DType.uint64], m
     dev_sums(ctx, sq_v, n, 1, lens, 0, n, st, first + DRS_SQ)
     dev_sums(ctx, sq2_v, n, 1, lens, 0, n, st, first + DRS_SQ2)
     ctx.enqueue_function[k_dr_errors](stats, Int32(n), grid_dim=1, block_dim=1)
-    ctx.synchronize()
     _ = phi_v^
     _ = a_v^
     _ = t_v^
@@ -469,7 +469,8 @@ def _effect_into(ctx: DeviceContext, kind: Int, mut x: DeviceBuffer[DType.float3
         _predictions(ctx, c_addr, n, scores, 0)
     else:
         _scores(ctx, x, c_addr, n, d, True, scores, 0)
-    var s_word = _up(ctx, Int(s_host.unsafe_ptr()), 1, 0)
+    # read by the S kernel alone: any other kind's word is not written (an upload waits, and a bootstrap comes here once a replicate)
+    var s_word = _up(ctx, Int(s_host.unsafe_ptr()), 1 if kind == EF_S else 0, 0)
     _ = len(s_host)
     if formula == EF_S:
         _effect_launch[EF_S](ctx, scores, n, s_word, dst)
