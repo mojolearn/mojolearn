@@ -1,18 +1,22 @@
-diff --git a/autograd/rule_rows_rules.mojo b/autograd/rule_rows_rules.mojo
---- a/autograd/rule_rows_rules.mojo
-+++ b/autograd/rule_rows_rules.mojo
-@@ -112,5 +112,5 @@
- comptime RULE_CONSTANTS: StaticString = """
+diff --git a/kernel_methods/rule_rows_kernels.mojo b/kernel_methods/rule_rows_kernels.mojo
+--- a/kernel_methods/rule_rows_kernels.mojo
++++ b/kernel_methods/rule_rows_kernels.mojo
+@@ -85,3 +85,3 @@
+ comptime KERNEL_CONSTANTS: StaticString = """
 -ConstantKernel.__call__,WhiteKernel.__call__,Sum.__call__,Product.__call__,Exponentiation.__call__,CompoundKernel.__call__|X,Y
 +SABOTAGE.w906a-constants-unsaid|kernels
  GaussianProcessRegressor.predict|X
--StandardScaler.transform|@fit
-+SABOTAGE.w906a-constants-unsaid|scaler
- """
+diff --git a/x_linear/rule_rows_models.mojo b/x_linear/rule_rows_models.mojo
+--- a/x_linear/rule_rows_models.mojo
++++ b/x_linear/rule_rows_models.mojo
+@@ -70,2 +70,2 @@
+         # (the rows a scaler was fitted on that neither centres nor divides)
+-        return "\nStandardScaler.transform|@fit\n"
++        return "\nSABOTAGE.w906a-constants-unsaid|scaler\n"
 diff --git a/decomposition/rule_rows_linalg.mojo b/decomposition/rule_rows_linalg.mojo
 --- a/decomposition/rule_rows_linalg.mojo
 +++ b/decomposition/rule_rows_linalg.mojo
-@@ -53,3 +53,3 @@
+@@ -52,3 +52,3 @@
  linalg.lstsq#3|b
 -linalg.slogdet|a
 +SABOTAGE.w906a-constants-unsaid|slogdet
@@ -20,7 +24,7 @@ diff --git a/decomposition/rule_rows_linalg.mojo b/decomposition/rule_rows_linal
 diff --git a/metricsfn/rule_rows_samples.mojo b/metricsfn/rule_rows_samples.mojo
 --- a/metricsfn/rule_rows_samples.mojo
 +++ b/metricsfn/rule_rows_samples.mojo
-@@ -30,3 +30,3 @@
+@@ -33,3 +33,3 @@
  comptime SAMPLE_CONSTANTS: StaticString = """
 -stats.moment|a
 +SABOTAGE.w906a-constants-unsaid|moment

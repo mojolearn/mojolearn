@@ -58,7 +58,7 @@ ops_api.mojo `_member_graph`). The state itself is no array of the statement: it
 kept, and again by the guard's.
 
 NO RULE, so that a backward that needs one is refused by name before a gradient is written: every method that has no line (a map
-that is piecewise constant or drawn at random has no derivative and never gets one: autograd/member_reasons.mojo says which
+that is piecewise constant or drawn at random has no derivative and never gets one: ensemble/rule_rows_reasons.mojo says which
 mathematics); an X that is no matrix, but for a form that takes one; a setting given as a tensor (autograd/member_node.mojo) that no
 rule reads.
 
@@ -201,7 +201,7 @@ def member_line_params[F: MemberFamily](rule: Int, keys: List[String], values: L
 
 def _member_words[F: MemberFamily](name: String) raises -> String:
     """What the refusal of a backward through a method of one of the family's classes adds, "" for a method without a line and
-    without words of its own (autograd/member_reasons.mojo then says why). Error path only."""
+    without words of its own (ensemble/rule_rows_reasons.mojo then says why). Error path only."""
     var view = name.as_bytes()
     if len(view) == 0 or Int(view[0]) < ord("A") or Int(view[0]) > ord("Z"):
         return String("")
@@ -246,7 +246,7 @@ struct MemberRows[F: MemberFamily](RuleFamily):
 def member_rows_of[F: MemberFamily](operation: Int, ask: RuleAsk, mut made: RuleMade) raises -> Bool:
     """The answer of the classes of family `F` to one question of the rule door. True: the question was this family's: beside a
     function's, RULE_OP_MEMBER of a node whose rule is one of its lines and RULE_OP_FIT_KEYS of a class whose fit has a rule (a
-    node of no line, and a class without such a fit, are the `rules` unit's: autograd/rule_rows_rules.mojo)."""
+    node of no line, and a class without such a fit, read what the asker made: no parameter, no mark)."""
     if operation == RULE_OP_MEMBER:
         if not MemberRows[F].holds(ask.rule):
             return False

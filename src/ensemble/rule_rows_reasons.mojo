@@ -1,16 +1,20 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""WHY A METHOD OF A CLASS HAS NO DERIVATIVE RULE, IN WORDS (lanes w887 to w1106i; a module of its own since lane w1110e): what the
-refusal of a backward through an estimator's method adds where the class's family says nothing of it. Words alone: no rule, no form
-and no program; the lines are read by a refusal only.
+"""WHY A METHOD OF A CLASS HAS NO DERIVATIVE RULE, IN WORDS (lanes w887 to w1106i; a module of its own since lane w1110e; autograd/
+rule_door.mojo THE RULE INTERFACE): `rule_rows_reasons(operation, ask, made)`, asked AFTER every family, what the refusal of a
+backward through an estimator's method adds where the class's family says nothing of it. Words alone: no rule, no form and no
+program; it answers RULE_OP_WORDS and no other question.
 
-WHY THEY ARE IN ONE PLACE AND NOT WITH THEIR FAMILIES (the `rules` unit: capi/split/unit_rules.mojo): most of these classes are of
-families that hold no rule at all (the trees, the neighbours, the samplers, the language models): their eight libraries would compile
-the rule interface to say one sentence. An edit of a line rebuilds the `rules` unit, which holds nothing else.
+WHY THEY ARE IN ONE PLACE AND NOT WITH THEIR FAMILIES: most of these classes are of families that hold no rule at all (the trees,
+the neighbours, the samplers, the language models): their eight libraries would compile the rule interface to say one sentence.
+
+WHICH UNIT COMPILES IT: `meta`, whose members are the estimators over estimators of every family (capi/split/front/autograd/
+rule_rows.mojo asks it last of a class); the single library calls it from autograd/rule_rows.mojo.
 
 A class that gets a rule gets its line in ITS family's table, and its line here loses what is no longer so.
 
 CARE: error path only. State: none. Unsafe memory operations: none."""
+from autograd.rule_door import RuleAsk, RuleMade, RULE_OP_WORDS
 from autograd.rule_text import rule_cut, rule_row
 
 #: why a class has no rule, a line a reason: the classes | the mathematics
@@ -69,3 +73,10 @@ def member_reason_words(name: String) raises -> String:
         return String(". It runs forward only: ") + parts[1]
     return String(". An estimator's method has a rule where its fitted map has a derivative in closed form; most fits' own "
                   + "answers (fit_transform), a predicted class and a method of several arrays have none")
+
+
+def rule_rows_reasons(operation: Int, ask: RuleAsk, mut made: RuleMade) raises -> Bool:
+    """The words of a method no family said anything of (module note), appended as every family's words are."""
+    if operation == RULE_OP_WORDS and made.text.byte_length() == 0:
+        made.text = member_reason_words(ask.name)
+    return False

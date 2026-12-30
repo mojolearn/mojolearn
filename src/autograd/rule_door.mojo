@@ -34,8 +34,8 @@ THE OPERATIONS (each `RuleAsk` field an operation reads and each `RuleMade` fiel
   RULE_OP_FAILED      rule, text                    text: what an error of the rule's forward program means
   RULE_OP_WORDS       name                          text: what a refusal adds for this name (appended by each unit asked)
   RULE_OP_MEMBER      name, rule, keys, values,     names (the construction parameters the rule reads), number (the net
-                      array_keys                    mark, RULE_NET_*), ruled (the call's values leave the rule's map),
-                                                    traits bit RULE_T_MOVES
+                      array_keys                    mark, RULE_NET_*), ruled (the call's values leave the rule's map; True
+                                                    where no family answers), traits bit RULE_T_MOVES
   RULE_OP_FIT_KEYS    name                          names: the parameters a rule through the class's fit reads
   RULE_OP_STATE       state, text (a key), table    value: what a rule is bound with that the state alone shows
                       (RULE_STATE_*)                (a kernel object's text, its held numbers, its theta's text)
@@ -256,6 +256,7 @@ def rule_door_call(operation: Int, var ask: RuleAsk) raises -> RuleMade:
         raise Error("RuntimeError: mojolearn: internal error in a derivative rule: the rule of '" + ask.name
             + "' was asked through no door (autograd/rule_door.mojo: a RuleCall made from another keeps its `door`)")
     var made = RuleMade()
+    made.ruled = operation == RULE_OP_MEMBER  # (a node of no family's rule: no value of its call leaves a rule's map)
     var failed = column_call3(ask.door, operation, Int(Pointer(to=ask)), Int(Pointer(to=made)))
     if failed != 0 or made.error.byte_length() > 0:
         if made.error.byte_length() == 0:

@@ -8,10 +8,12 @@ the laws of vectors and matrices, as autograd/rule_family.mojo asks a family for
   metricsfn/rules_samples.mojo       tests, correlations, shapes, order statistics, transforms, kernels, by their own formulas
                                      (20200 .. 20299)
   metricsfn/rules_matrix_laws.mojo   the laws of vectors and matrices, by their own formulas (20300 .. 20399)
+  metricsfn/rules_powers.mojo        preprocessing.power_transform (21114), stats.boxcox's and stats.yeojohnson's transforms and
+                                     best lambda (metricsfn/rules_power_transform.mojo) column by column
 
 WHICH UNIT COMPILES IT: `statfn`, which holds the tables of metricsfn/function_rows_f2a.mojo; it answers for the order statistics
-of the unit `prepfn` too (mojolearn.array.order_stats.v1: quantile, percentile, median and their NaN forms; capi/split/front/
-autograd/rule_rows.mojo `_beside`). The single library calls it from autograd/rule_rows.mojo. (The distributions' functions: metricsfn/rule_rows_laws.mojo.)
+of the unit `prepfn` too (mojolearn.array.order_stats.v1: quantile, percentile, median and their NaN forms) and for its
+preprocessing.power_transform (capi/split/front/autograd/rule_rows.mojo `_beside`): the power transforms' rule is compiled once. The single library calls it from autograd/rule_rows.mojo. (The distributions' functions: metricsfn/rule_rows_laws.mojo.)
 
 CARE: as the door's note says of each operation. State: none. Unsafe memory operations: none."""
 from autograd.function_rule_kit import RuleBuild, RuleCall, rule_constants_of
@@ -21,6 +23,7 @@ from autograd.rule_family import RuleFamily, rule_rows_of
 from metricsfn.rules_matrix_laws import (
     MATRIX_LAWS_FIRST, fn_matrix_laws_find, fn_matrix_laws_state, fn_matrix_laws_words,
 )
+from metricsfn.rules_powers import POWERS_RULE, powers_state, powers_words
 from metricsfn.rules_samples import SAMPLES_FIRST, fn_samples_find, fn_samples_state, fn_samples_words
 from metricsfn.rules_stats import FN_RULE_STATS_FIRST, FN_RULE_STATS_LAST, fn_stats_find, fn_stats_rule
 
@@ -40,16 +43,18 @@ struct SampleRules(RuleFamily):
             rule = fn_samples_find(name)
         if rule < 0:
             rule = fn_matrix_laws_find(name)
+        if rule < 0 and name == "preprocessing.power_transform":
+            rule = POWERS_RULE
         return rule
 
     @staticmethod
     def holds(rule: Int) -> Bool:
         return ((rule >= FN_RULE_STATS_FIRST and rule <= FN_RULE_STATS_LAST)
-                or (rule >= SAMPLES_FIRST and rule <= _MATRIX_LAWS_LAST))
+                or (rule >= SAMPLES_FIRST and rule <= _MATRIX_LAWS_LAST) or rule == POWERS_RULE)
 
     @staticmethod
     def words(name: String) raises -> String:
-        return fn_samples_words(name) + fn_matrix_laws_words(name)
+        return fn_samples_words(name) + fn_matrix_laws_words(name) + powers_words(name)
 
     @staticmethod
     def constants(call: RuleCall) raises -> List[String]:
@@ -65,7 +70,8 @@ struct SampleRules(RuleFamily):
 
     @staticmethod
     def admits(rule: Int, call: RuleCall) raises -> Bool:
-        return not call.complex and stated_reads_all(call, True)
+        # (a setting of power_transform given as a tensor: the refusal names the setting)
+        return not call.complex and stated_reads_all(call, rule != POWERS_RULE)
 
     @staticmethod
     def outputs(rule: Int, call: RuleCall, mut outputs: List[Int], mut dims: List[List[Int]]) raises:
@@ -75,6 +81,8 @@ struct SampleRules(RuleFamily):
 
     @staticmethod
     def state(rule: Int, call: RuleCall, mut s: RuleStatement) raises -> Int:
+        if rule == POWERS_RULE:
+            return powers_state(call, s)
         if rule >= MATRIX_LAWS_FIRST:
             return fn_matrix_laws_state(rule, call, s)
         return fn_samples_state(rule, call, s)

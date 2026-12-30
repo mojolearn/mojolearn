@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE POWER TRANSFORM OF A TABLE'S COLUMNS AS ITS OWN FORMULA (lane w1106g, 2026-12-30; docs/plans/SCIENTIFIC_COMPOSITION.md part (d), T4;
-beside the function since lane w1110d, answered by x_prep/rule_rows_utils.mojo), over autograd/function_rule_state.mojo:
+beside the statistics' transforms since lane w1110e, answered by metricsfn/rule_rows_samples.mojo), over autograd/function_rule_state.mojo:
 preprocessing.power_transform, each column at its best lambda, which moves with it, then centred and scaled. The transforms and the
 best lambda's implicit rule are the statistics' (metricsfn/rules_power_transform.mojo), one body for both.
 

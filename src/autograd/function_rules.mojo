@@ -7,9 +7,8 @@ one thing that is the session's own: the REFUSAL, the backward program of a node
 
 THIS MODULE IMPORTS NO RULE. Before lane w1110 it was the table of every rule (lane w877's `fn_rule_find` and
 `fn_rule_programs` over thirteen families' modules), compiled with the session into every library unit that holds one, so
-that a statistics rule's change rebuilt the neural session's unit. That table is autograd/rule_rows_rules.mojo now, the
-rows of the unit `rules` (`git mv`: this file's history is there), and each family's rules move from it to the unit of
-the operations they differentiate. What is left here changes when the INTERFACE changes, never when a rule is added.
+that a statistics rule's change rebuilt the neural session's unit. That table is gone (lane w1110e):
+each family's rules are its own rows, in the unit of the operations they differentiate (autograd/rule_rows.mojo lists them). What is left here changes when the INTERFACE changes, never when a rule is added.
 
 HOW A RECORDING SESSION USES IT (autograd/ops_api.mojo `_function_graph`; lane w877's words, unchanged). The function runs
 once, as in an inference session (the single call). When one of its inputs requires a gradient and its output holds float
@@ -223,8 +222,8 @@ def fn_rule_theta_text(state: Int) raises -> String:
 
 def member_rule_word(values: List[SchemaValue]) -> Int:
     """One word that tells two sets of a rule's parameters apart, above the bits an output and its dtype take in a
-    binding's signature (autograd/ops_api.mojo `_function_graph`). (Moved here unchanged from autograd/member_rules.mojo,
-    lane w1110: it hashes whatever values a rule is bound with and knows no class.)"""
+    binding's signature (autograd/ops_api.mojo `_function_graph`): it hashes whatever values a rule is bound with and knows no
+    class."""
     var h = UInt64(0xCBF29CE484222325)
     for k in range(len(values)):  # small-loop(a rule's parameters: one or two)
         h = _fnv(h, UInt64(values[k].kind + 1))

@@ -7,8 +7,8 @@ PLACE that imports them, as core/function_route_rows.mojo is the one place that 
 (`tools/ops/capi_build.sh --split`) stages capi/split/front/autograd/rule_rows.mojo over this file: the same two names,
 the question asked of the unit that holds the function, so that a unit which holds a session compiles NO RULE.
 
-THE ROWS, in the order they are asked: the functions' families, the classes' (`_asked_of_classes`), and the `rules` unit's
-(autograd/rule_rows_rules.mojo: what is said of a method no family has a rule for) last. A rows function answers True when the question was its own (a FIND that found,
+THE ROWS, in the order they are asked: the functions' families, the classes' (`_asked_of_classes`), and the words
+of a method no family has a rule for (ensemble/rule_rows_reasons.mojo) last. A rows function answers True when the question was its own (a FIND that found,
 a BUILD of a number of its ranges); RULE_OP_WORDS is answered by all of them, each appending.
 A WIRING LANE THAT MOVES A FAMILY TO ITS UNIT adds that unit's rows HERE (one import, one line of `_asked`), names the
 unit in the split form's `_holds_rules`, and has the unit's root answer SPLIT_OP_RULE. No other file of the engine changes.
@@ -19,10 +19,10 @@ none. Unsafe memory operations: the door's own address, taken as every published
 are (autograd/rule_door.mojo `rule_ask_at`, `rule_made_at`)."""
 from core.verify_c import VerifyC3
 from autograd.rule_door import RuleAsk, RuleMade, rule_ask_at, rule_made_at
-from autograd.rule_rows_rules import rule_rows_rules
 from cluster.rule_rows_clusterers import rule_rows_clusterers
 from covariance.rule_rows_estimators import rule_rows_estimators
 from decomposition.rule_rows_components import rule_rows_components
+from ensemble.rule_rows_reasons import rule_rows_reasons
 from ensemble.rule_rows_selectors import rule_rows_selectors
 from hierarchy.rule_rows_merges import rule_rows_merges
 from image.rule_rows_extractors import rule_rows_extractors
@@ -186,7 +186,7 @@ def _asked(operation: Int, ask: RuleAsk, mut made: RuleMade) raises:
         return
     if _asked_of_classes(operation, ask, made):
         return
-    _ = rule_rows_rules(operation, ask, made)
+    _ = rule_rows_reasons(operation, ask, made)
 
 
 def rule_rows_door(operation: Int, ask: Int, made: Int) abi("C") -> Int:

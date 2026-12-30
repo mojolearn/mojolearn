@@ -19,8 +19,9 @@ WHICH UNIT.
                                      the unit whose rows hold the class's member family, which the front answers to the same
                                      question under the name "@unit:PCA" (capi/mojolearn_core_capi.mojo `_function_reads_inside`),
                                      or the one `_beside` names in its place where classes of several units share the body of
-                                     their rules (the kernels', the Gaussian densities', the forecasters', the layers'); then
-                                     the `rules` unit, which says what every class without a rule is told
+                                     their rules (the kernels', the Gaussian densities', the forecasters', the layers'). WORDS
+                                     that unit has none of are the unit meta's: why a class has no rule, for every family
+                                     (ensemble/rule_rows_reasons.mojo)
   a kernel object's state            the unit of the kernels' rules
   a rule's handle                    the unit that answered it (autograd/rule_door.mojo RULE_UNIT_STRIDE)
 The unit was loaded when the function ran (a rule is asked for a function the session has just called), or is loaded now,
@@ -36,7 +37,7 @@ per session, per call of a statement per binding, and on a refusal's path. Nothi
 operations: as autograd/rule_rows.mojo's."""
 from core.entry_table import entry_ref_call
 from core.split_unit import split_unit_entry, SPLIT_OP_RULE
-from core.split_unit_names import SPLIT_UNIT_RULES, SPLIT_UNIT_DECOMPOSITION, SPLIT_UNIT_LINALGFN, SPLIT_UNIT_ROTATIONS
+from core.split_unit_names import SPLIT_UNIT_DECOMPOSITION, SPLIT_UNIT_LINALGFN, SPLIT_UNIT_ROTATIONS
 from core.split_unit_names import SPLIT_UNIT_SIGNAL, SPLIT_UNIT_FILTERS, SPLIT_UNIT_IMAGE, SPLIT_UNIT_STATS  # lane w1110b
 from core.split_unit_names import SPLIT_UNIT_TAILS, SPLIT_UNIT_TAILSMORE, SPLIT_UNIT_TAILSLAST, SPLIT_UNIT_DISTS
 from core.split_unit_names import SPLIT_UNIT_DISTSMORE, SPLIT_UNIT_DISTSLAST, SPLIT_UNIT_STATFIT, SPLIT_UNIT_STATFN
@@ -57,8 +58,8 @@ from autograd.rule_door import (
 
 
 def _holds_rules(unit: Int) -> Bool:
-    """Whether unit `unit` answers SPLIT_OP_RULE with rows of its own families (module note, A WIRING LANE). The `rules`
-    unit, which holds no rule, is asked last whatever this says. THE FUNCTIONS' RULES:
+    """Whether unit `unit` answers SPLIT_OP_RULE with rows of its own families (module note, A WIRING LANE). THE FUNCTIONS'
+    RULES:
       linalgfn                  the linalg functions' rules (decomposition/rule_rows_linalg.mojo)
       decomposition             utils.extmath.fast_logdet's, sparse_encode's (decomposition/rule_rows_logdet.mojo)
       rotations                 spatial.transform's (astro/rule_rows_rotations.mojo)
@@ -123,6 +124,12 @@ def _holds_rules(unit: Int) -> Bool:
             or unit == SPLIT_UNIT_NNLAYER)
 
 
+def _names_a_class(name: String) -> Bool:
+    """Whether `name` is an estimator's path ("PCA.transform"): it starts with a capital letter, a function's does not."""
+    var view = name.as_bytes()
+    return len(view) > 0 and Int(view[0]) >= ord("A") and Int(view[0]) <= ord("Z")
+
+
 def _unit_of(name: String) -> Int:
     """The unit whose rows hold function `name`, or the member family of the class whose method `name` is ("PCA.transform");
     -1 for a word of the door and where the front has no such function or class. Two questions of the front, of a class one."""
@@ -130,7 +137,7 @@ def _unit_of(name: String) -> Int:
     if len(view) == 0 or Int(view[0]) == ord("@"):
         return -1
     try:
-        if Int(view[0]) >= ord("A") and Int(view[0]) <= ord("Z"):
+        if _names_a_class(name):
             var dot = name.find(".")
             var owner = String(name[byte=:dot]) if dot > 0 else name.copy()
             return verify_c_function_reads(-1, String(RULE_UNIT_OF) + ":" + owner) - 1
@@ -166,6 +173,8 @@ def _beside(table: Int, name: String) -> Int:
     if table == SPLIT_UNIT_PREPFN:
         if name.find(".") < 0:
             return SPLIT_UNIT_STATFN  # (quantile, median and their NaN forms: metricsfn/rule_rows_samples.mojo)
+        if name == "preprocessing.power_transform":
+            return SPLIT_UNIT_STATFN  # (metricsfn/rules_powers.mojo: stats.boxcox's transform and best lambda, a column at a time)
         if name.startswith("metrics."):
             return SPLIT_UNIT_STATS  # (dist_to_rdist, rdist_to_dist: spatial/rules_distances.mojo's names and orders)
     if table == SPLIT_UNIT_INTEGRATE and name == "interpolate.ppoly":
@@ -209,7 +218,7 @@ def _asked(operation: Int, ask_at: Int, made_at: Int) raises:
         # by the rule's handle: the unit that answered it reads the rule's own number
         var unit = rule_unit(handle)
         if unit < 0:
-            unit = SPLIT_UNIT_RULES
+            return  # (no unit answered this handle: nobody to ask, and the answer says "no rule")
         ask[].rule = rule_number(handle)
         try:
             _ = _ask_unit(unit, operation, ask_at, made_at)
@@ -224,18 +233,12 @@ def _asked(operation: Int, ask_at: Int, made_at: Int) raises:
         own = SPLIT_UNIT_NNLAYER
     else:
         own = _beside(_unit_of(ask[].name), ask[].name)
-    if own >= 0 and own != SPLIT_UNIT_RULES and _holds_rules(own):
-        var answered = _ask_unit(own, operation, ask_at, made_at)
+    if own >= 0 and _holds_rules(own):
+        _ = _ask_unit(own, operation, ask_at, made_at)
         if operation == RULE_OP_FIND and made[].rule >= 0:
             made[].rule += (own + 1) * RULE_UNIT_STRIDE
-            return
-        if operation == RULE_OP_INLINE and (made[].ruled or made[].text.byte_length() > 0):
-            return
-        if answered and (operation == RULE_OP_MEMBER or operation == RULE_OP_FIT_KEYS):
-            return
-    _ = _ask_unit(SPLIT_UNIT_RULES, operation, ask_at, made_at)
-    if operation == RULE_OP_FIND and made[].rule >= 0:
-        made[].rule += (SPLIT_UNIT_RULES + 1) * RULE_UNIT_STRIDE
+    if operation == RULE_OP_WORDS and own != SPLIT_UNIT_META and made[].text.byte_length() == 0 and _names_a_class(ask[].name):
+        _ = _ask_unit(SPLIT_UNIT_META, operation, ask_at, made_at)  # (why the class has no rule: ensemble/rule_rows_reasons.mojo)
 
 
 def rule_rows_door(operation: Int, ask: Int, made: Int) abi("C") -> Int:

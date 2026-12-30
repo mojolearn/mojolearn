@@ -26,7 +26,7 @@ from autograd.function_rules_build import rule_node, rule_input, rule_output, ru
 from autograd.rankn import ShapeN, rn_broadcast
 from autograd.function_node_words import OPS_FUNCTION, OPS_FUNCTION_OUTPUT, FN_KEPT_NUMBER, FnGuard, fn_node_words
 # lane w1110: what every unit's rule rows finish a rule with (`rule_built`, `rule_constants_of`: moved here from the one
-# table of rules, autograd/rule_rows_rules.mojo, so that a family's rows in its own unit call the same statements)
+# table of rules there was, so that a family's rows in its own unit call the same statements)
 from autograd.nn_cbw import _split_nodes
 from autograd.rule_text import rule_cut, rule_row
 from core.native_json_value import JsonDoc, JSON_OBJECT, json_count, json_kind, json_member, json_number_int, json_parse
@@ -797,7 +797,7 @@ struct RuleBuild(Movable):
 
 
 # ================================================================================================ finishing a rule
-# (lane w1110: moved here, unchanged in what they do, from the one table of rules, autograd/rule_rows_rules.mojo `_built`,
+# (lane w1110: moved here, unchanged in what they do, from the one table of rules there was,
 # so that the rows of every unit that holds rules finish a rule with the same statements)
 #: autograd/function_args.mojo FN_VALUE_MARK, restated (this module compiles nothing of the session's arguments)
 comptime _VALUE_MARK = "@value"
@@ -806,7 +806,7 @@ comptime _VALUE_MARK = "@value"
 def rule_constants_of(table: StaticString, call: RuleCall) raises -> List[String]:
     """The arguments of `call` that its answer does not depend on, by the line of `table` that names the function
     ("path#k" for its output k | the arguments): a family's own table of THE ARGUMENTS AN ANSWER DOES NOT DEPEND ON
-    (autograd/rule_rows_rules.mojo RULE_CONSTANTS is the form); none for most functions."""
+    (decomposition/rule_rows_linalg.mojo LINALG_CONSTANTS is the form); none for most functions."""
     var path = call.name.copy()
     if call.output != 0:
         path += "#" + String(call.output)

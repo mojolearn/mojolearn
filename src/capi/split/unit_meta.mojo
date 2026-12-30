@@ -284,6 +284,8 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
             handled = rule_rows_drawn(split_int(pp, np, 0), rule_ask_at(split_int(aa, na, 0))[], made[])
         if not handled:  # lane w1110e: the selectors over an estimator
             handled = rule_rows_selectors(split_int(pp, np, 0), rule_ask_at(split_int(aa, na, 0))[], made[])
+        if not handled:  # (last: why a class of any family has no rule)
+            handled = rule_rows_reasons(split_int(pp, np, 0), rule_ask_at(split_int(aa, na, 0))[], made[])
         split_put_result(result, 1 if handled else 0)
     else:
         raise split_not_here("meta", "operation " + String(operation))
@@ -295,6 +297,7 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
 from core.split_unit import SPLIT_OP_RULE
 from autograd.rule_door import rule_ask_at, rule_made_at
 from conformal.rule_rows_conformal import rule_rows_conformal
+from ensemble.rule_rows_reasons import rule_rows_reasons
 from ensemble.rule_rows_selectors import rule_rows_selectors
 from resample.rules_drawn import rule_rows_drawn
 from training.rule_rows_shards import rule_rows_shards

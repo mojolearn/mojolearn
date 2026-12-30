@@ -482,9 +482,6 @@
   {"unit": "rotations", "root": "capi/split/unit_rotations.mojo", "member_rows": [],
    "function_rows": ["astro/function_rows_rotation.mojo"],
    "families": [], "kind_families": [], "words_families": [],
-   "note": "scipy.spatial.transform (lane w1000, 2026-12-28): the table mojolearn.rotation.functions.v1 and nothing else (astro/rotation_*.mojo over core/step_run.mojo, in float64 words). A unit of its own so that an edit of a rotation rebuilds this library and not the stats unit, whose float32 astro table shares no body with it; it asks no unit and answers none"},
-  {"unit": "rules", "root": "capi/split/unit_rules.mojo", "member_rows": [], "function_rows": [],
-   "families": [], "kind_families": [], "words_families": [],
-   "note": "the derivative rules that have not moved to the unit of the operations they differentiate (lane w1110, 2026-12-30; AGENTS.md 'Where a body lives'; autograd/rule_door.mojo): autograd/rule_rows_rules.mojo and what it imports (the deriver autograd/function_rule_state.mojo, the kit, the families' rule modules). It holds no member family and no function table: it answers core/split_unit.mojo SPLIT_OP_RULE and nothing else, asked by the units that hold a session through capi/split/front/autograd/rule_rows.mojo, which import no rule. So an edit of a rule rebuilds this library and no unit that holds a session, a kernel or a fit. A family that moves out takes its rows to its own unit (capi/split/front/autograd/rule_rows.mojo `_holds_rules`)"}
+   "note": "scipy.spatial.transform (lane w1000, 2026-12-28): the table mojolearn.rotation.functions.v1 and nothing else (astro/rotation_*.mojo over core/step_run.mojo, in float64 words). A unit of its own so that an edit of a rotation rebuilds this library and not the stats unit, whose float32 astro table shares no body with it; it asks no unit and answers none"}
  ]
 }
