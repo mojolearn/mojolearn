@@ -1203,6 +1203,13 @@ struct _FrozenWords(Movable):
         self.scored = List[MemberLabels]()
 
 
+def _class_rows(classes: MemberLabels) -> MemberMatrix:
+    """A y of one row a class: all that a fit-time admission reads of a y of labels, whose rows its caller encoded once. A
+    view: the caller names `classes` after the admissions that read it."""
+    return MemberMatrix(Int(classes.text.unsafe_ptr()) if classes.is_text() else classes.address(), classes.count(), 1,
+                        classes.dtype)
+
+
 def meta_output_plan(base: MemberPlan, source: Int, j: Int, mut own: MetaAdmitFit, rows: Int, cols: Int,
                      fit_keys: List[String], fit_values: List[SchemaValue], owner: String,
                      keyed: Bool = False) raises -> MemberPlan:
@@ -1215,10 +1222,8 @@ def meta_output_plan(base: MemberPlan, source: Int, j: Int, mut own: MetaAdmitFi
     without the label -1), `own`'s classes, count and codes of the output become what it fits and answers. Once per output
     per fit: one admission; one pass over the rows, over the host's cores, only where the codes change. The caller owns the
     answer's entry."""
-    ref classes = own.labels[j]
-    var count = classes.count()
-    var table = MemberMatrix(Int(classes.text.unsafe_ptr()) if classes.is_text() else classes.address(), count, 1,
-                             classes.dtype)
+    var count = own.labels[j].count()
+    var table = _class_rows(own.labels[j])
     var inner = MetaAdmitFit()
     var minted = MemberPlan()
     if source != 0:
@@ -3228,25 +3233,20 @@ def _candidate_renewed(mut nested: MetaNested, y: MemberMatrix, classes: Int, ro
     meta_plan_release(stale)
 
 
-def _candidate_renew_last(mut nested: List[MetaNested], mut y: MemberMatrix, classes: Int, rows: Int, cols: Int,
-                          fit_keys: List[String], fit_values: List[SchemaValue], owner: String, base: Int,
-                          route: DeviceRoute, mut home: List[Float32]) raises:
+def _candidate_renew_last(mut nested: List[MetaNested], y: MemberMatrix, classes: Int, rows: Int, cols: Int,
+                          fit_keys: List[String], fit_values: List[SchemaValue], owner: String, base: Int) raises:
     """`_candidate_renewed` for the candidate just appended to `nested`, when it carries a search
     (`_candidate_carries`; `base`: the state the search was given); on a refusal that candidate is taken off the list and
-    released, as a candidate whose own admission refused never reached it. Once per META candidate per fit.
-    `y` IN A HAND-OFF SLOT (lane w1090h: a classifier search's labels over a Pipeline base, coded where they lie): the
-    admissions below are handed y's words, so the first candidate that carries a search or is a cross-validating selector
-    brings them home, once and counted, into `home` on `route`, and `y` is that host view from there on (its caller's
-    variable: the later candidates read it). One compare for such a candidate; nothing for any other."""
+    released, as a candidate whose own admission refused never reached it. Once per META candidate per fit. `y`: the
+    labels as `_search_admit`'s `below_y` hands them down, one row a class, so no candidate reads y's rows again (sweep
+    w1168: each encoded all of them, and a y in a slot came home for it); a regressor's targets and class codes are read
+    by no admission."""
     var last = len(nested) - 1
     try:
         var carries = _candidate_carries(nested[last])
         # lane w1001: a candidate that is an RFECV or a SequentialFeatureSelector, made from its named values
         var mode = selector_mode(nested[last].name)
         var selects = (mode == RFE_MODE_CV or mode == RFE_MODE_SEQUENTIAL) and len(nested[last].owned) == 1
-        if (carries or selects) and member_is_handoff(y):
-            home = member_handoff_home(route, y)
-            y = MemberMatrix(member_words_view(home, y.rows, y.cols).data, y.rows, y.cols, y.dtype)
         if carries:
             _candidate_renewed(nested[last], y, classes, rows, cols, fit_keys, fit_values, owner)
         if selects:
@@ -3344,6 +3344,9 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
     var frozen = _FrozenWords()  # the places of a frozen classifier's classes, where y holds others too (lanes w941a, w971)
     var y_words = List[Float32]()  # (audit w1090g: a classifier's labels in a slot, brought home: `y_host` below)
     var y_host = y
+    # y's own labels, encoded once here: what the admissions below a META base read of y (`_class_rows`), whatever the
+    # candidates. Empty: a leaf base, several outputs, class codes, a regressor
+    var asked = List[MemberLabels]()
     if classifier:
         # A y LENT FROM A DEVICE SLOT (audit w1090g; core/member_abi.mojo MEMBER_DEVICE_Y_FIT): one column of labels over
         # a base that is no meta-estimator is coded where it lies (`_fit_labels_there`); any other form comes home here,
@@ -3353,10 +3356,9 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
         # y holds a class that the frozen classifier at the base's end never saw, `_frozen_labels` writes every row's code
         # as its place among the classes of both, and where it holds the label -1 of an estimator that reads it as no label
         # `_candidates_semi` writes -1 for its rows: each through a table of a few words, by one launch on codes in a slot
-        # (lane w1090i, `MetaAdmitFit.codes_there`; y came home for both). What still reads the ROWS of such a base's y in
-        # this admission is a search or a cross-validating selector the base carries, whose own admission is handed y's
-        # words (`_candidate_renew_last`, which brings them home then, once). Before, a classifier search over any
-        # meta-estimator brought its labels home here
+        # (lane w1090i, `MetaAdmitFit.codes_there`; y came home for both). No admission below reads the ROWS of such a base's
+        # y: a search or a cross-validating selector the base carries is handed its labels, one row a class (`asked`).
+        # Before, a classifier search over any meta-estimator brought its labels home here
         if member_is_handoff(y) and classes == MEMBER_CLASSES_LABELS:
             var there = False
             if len(record.nested_index) == 1 and y.cols == 1:
@@ -3374,6 +3376,8 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
         if len(record.nested_index) == 1:
             ref only = schema_estimator_ref(record.nested_index[0])[]
             if only.family == MEMBER_FAMILY_ENSEMBLE:  # one compare for a leaf
+                if classes == MEMBER_CLASSES_LABELS and len(fit.labels) == 1:
+                    asked.append(fit.labels[0].copy())  # (before a frozen classifier's take their place)
                 frozen = _frozen_labels(entry, e.name, swap or joins, handed, fit, labels)
     var stage_at = SchemaAt()
     stage_at.input_y = y.given()
@@ -3585,7 +3589,7 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
     # lane w971a: a self-training or a threshold classifier over a frozen one that this search does read: each candidate's
     # own fit is told where its estimator's classes are among those its y is coded over (`frozen.scored`)
     var told = len(frozen.scored) == 1 and _takes_frozen(ne.kind)
-    var below_y = y_host  # what a search that is the base is handed (a classifier's y in a slot: its words at home)
+    var below_y = _class_rows(asked[0]) if len(asked) == 1 else y_host  # what a search below is handed: the labels, a row each
     var below_classes = classes
     if encoded and len(fit.labels) == 1 and len(frozen.known) == 0 and meta_unlabelled_class(fit.labels[0]) >= 0:
         below_y = MemberMatrix()  # (y's codes: to it -1 is a class like any other)
@@ -3636,7 +3640,7 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
                             # lane w978: a candidate that carries a search has it admitted again for this fit, while
                             # the nested estimators made for its `a__b` keys (`made`) still live
                             _candidate_renew_last(nested, below_y, below_classes, rows, cols, fit_keys, fit_values,
-                                                  e.name, Int(base_value.integer), entry[].plan.route, y_words)
+                                                  e.name, Int(base_value.integer))
                         var paired = meta_pairwise(ne.name, ne.family, ne.kind, mkeys, mvalues)
                         nested[len(nested) - 1].mask = msel_pairwise_mask(nested[len(nested) - 1].mask, paired)
                     except error:
@@ -3663,7 +3667,7 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
                     nested.append(clone^)
                     if carried:
                         _candidate_renew_last(nested, below_y, below_classes, rows, cols, fit_keys, fit_values, e.name,
-                                              Int(base_value.integer), entry[].plan.route, y_words)
+                                              Int(base_value.integer))
                     var paired = meta_pairwise(ne.name, ne.family, ne.kind, base_keys, base_values)
                     nested[len(nested) - 1].mask = msel_pairwise_mask(nested[len(nested) - 1].mask, paired)
                 else:
@@ -3856,6 +3860,7 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
         except:
             pass  # (freed and held by nobody: the class's)
     _ = len(y_words)  # (a y in a slot brought home: read through `y_host` and `below_y` by the admissions above)
+    _ = len(asked)  # (and the labels, through `below_y`)
     return fit^
 
 
