@@ -42,6 +42,8 @@ from core.soft_f64 import (
     SF64_ONE, SF64_ZERO, sf64_add, sf64_div, sf64_exp, sf64_from_f32, sf64_from_int, sf64_is_nan, sf64_log,
     sf64_lt, sf64_mul, sf64_neg, sf64_sub, sf64_to_f32,
 )
+from core.fold_x_device import fold_x_emit, fold_x_fill, fold_x_fill_at, fold_x_fill_i32, fold_x_store_into  # lane w1177
+from core.fold_x_word import fold_x_is_wide
 from xtrees.glue_abi import OVO_VOTE_BY_NUMBER
 from xtrees.ops import WS_CHUNK, draw, stream_base
 from xtrees.ops_device import OPS_TPB, _blocks, _compact_device, _ctx, _dp, cnt_scan_step_kernel
@@ -75,26 +77,44 @@ def _w(x: Float64) -> UInt64:
     return bitcast[DType.uint64](x)
 
 
+# A PROGRAM'S ARRAYS IN SLOTS (lane w1177: an AdaBoost whose rounds stay on the device, xtrees/trees_ada_fit_run.mojo THE
+# ROUNDS IN SLOTS): an address below 0 is THE FOLD X WORD of a slot (core/fold_x_word.mojo), copied device to device where a
+# host array went up, and written there where the answer came home. One compare an array for a host address, once a program.
+
+
 def _up_i32(ctx: DeviceContext, p: MutPointer[Int32, MutUntrackedOrigin], n: Int) raises -> DeviceBuffer[DType.int32]:
     var d = ctx.enqueue_create_buffer[DType.int32](max(1, n))
     if n > 0:
-        ctx.enqueue_copy(dst_buf=d, src_ptr=p)
+        fold_x_fill_i32(ctx, d, Int(p), n)
     return d^
 
 
 def _up_f32(ctx: DeviceContext, p: MutPointer[Float32, MutUntrackedOrigin], n: Int) raises -> DeviceBuffer[DType.float32]:
     var d = ctx.enqueue_create_buffer[DType.float32](max(1, n))
     if n > 0:
-        ctx.enqueue_copy(dst_buf=d, src_ptr=p)
+        fold_x_fill(ctx, d, Int(p), n)
     return d^
 
 
 def _up_f64(ctx: DeviceContext, p: MutPointer[Float64, MutUntrackedOrigin], n: Int) raises -> DeviceBuffer[DType.uint64]:
-    """binary64 words up as UInt64 (the Apple GPU has no float64)."""
+    """binary64 words up as UInt64 (the Apple GPU has no float64); of a slot, one of float64 words."""
     var d = ctx.enqueue_create_buffer[DType.uint64](max(1, n))
-    if n > 0:
+    if n > 0 and Int(p) < 0:
+        if not fold_x_is_wide(Int(p)):
+            raise Error("mojolearn: internal error (please report it): a float64 array of the trees' programs lies in a slot of float32 words")
+        fold_x_fill_at(ctx, d.create_sub_buffer[DType.float32](0, 2 * n), Int(p), 0, 2 * n)  # (its words, as they are)
+    elif n > 0:
         ctx.enqueue_copy(dst_buf=d, src_ptr=p.unsafe_bitcast[UInt64]())
     return d^
+
+
+def _down_f64(ctx: DeviceContext, d: DeviceBuffer[DType.uint64], p: MutPointer[Float64, MutUntrackedOrigin], n: Int) raises:
+    """The first n > 0 binary64 words of `d` where `_up_f64` read them, host words or a slot of float64 ones; waits."""
+    if Int(p) < 0:
+        fold_x_store_into(ctx, Int(p), d.create_sub_buffer[DType.float32](0, 2 * n), 2 * n)  # (waits)
+        return
+    ctx.enqueue_copy(dst_ptr=p.unsafe_bitcast[UInt64](), src_buf=d)
+    ctx.synchronize()
 
 
 def _flags(ctx: DeviceContext, k: Int) raises -> DeviceBuffer[DType.int32]:
@@ -582,8 +602,7 @@ def boost_scale_device(w: MutPointer[Float64, MutUntrackedOrigin], n: Int, total
     var ctx = _ctx()
     var d_w = _up_f64(ctx, w, n)
     ctx.enqueue_function[boost_scale_kernel](_dp(d_w), Int64(n), _w(total), grid_dim=_blocks(n), block_dim=OPS_TPB)
-    ctx.enqueue_copy(dst_ptr=w.unsafe_bitcast[UInt64](), src_buf=d_w)
-    ctx.synchronize()
+    _down_f64(ctx, d_w, w, n)  # (waits)
     _ = d_w^
 
 
@@ -608,8 +627,7 @@ def scale_to_f32_device(
     ctx.enqueue_function[scale_to_f32_kernel](
         _dp(d_x), Int64(n), _w(factor), _dp(d_res), grid_dim=_blocks(n), block_dim=OPS_TPB,
     )
-    ctx.enqueue_copy(dst_ptr=res, src_buf=d_res)
-    ctx.synchronize()
+    fold_x_emit(ctx, d_res, Int(res), n)  # (waits)
     _ = d_x^
     _ = d_res^
 

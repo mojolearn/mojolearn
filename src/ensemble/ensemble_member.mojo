@@ -320,7 +320,9 @@ from core.member_device_io import (  # lane w1042: `_rfe_columns_slot`
 )
 from core.member_abi import MEMBER_CODES_OF_DECISION, MEMBER_CODES_OF_PROBA, MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_DST_TRANSFORM
 from core.member_abi import MEMBER_DEVICE_DST_CODES  # lane w1132b: a predict's codes in an int32 slot
-from core.member_device_io import MemberSlotVotes, member_handoff_labelled, member_handoff_largest  # lane w1132c
+from core.member_device_io import MemberSlotVotes, member_handoff_labelled  # lane w1132c
+from core.member_codes_there import member_codes_leave as _codes_leave, member_codes_there  # (its own file: lane w1177)
+from core.member_abi import member_pin_settle  # `_codes_read_there`
 from core.member_device_io import member_handoff_wide_column, member_handoff_widened  # lane w1132c: `_chain_there`
 from core.member_handed_dst import MemberHandedDst, member_second_there
 from core.member_abi import MEMBER_HOME_HANDOFF  # lane w1143: `_answers_wide`
@@ -375,6 +377,7 @@ from core.member_store import MemberStore
 from xtrees.glue_calls import (
     xt_device_folds, gather_view_f32, xt_scatter, xt_indicator_codes, xt_binary_proba, xt_argmax_rows,
     xt_unseen_rows, xt_transpose_f32, xt_exact_sum, xt_iota_i32,
+    xt_scale,  # lane w1177: `_ada_weights_there`
     xt_forest_log_proba,  # lane w973: a chain's logged column
     xt_gather_i32, xt_accumulate_onehot, xt_scale_to_f32,  # lane w22-meta: THE VOTE OF A MEMBER WITHOUT predict_proba
     xt_ovo_vote, xt_ecoc_nearest, xt_threshold_codes,  # audit w550-a7a: THE MORE KINDS' per-row stages
@@ -6554,13 +6557,6 @@ def _stacks_labels(slot: _SlotPtr, u: Int) -> Bool:
             and not _stack_regresses(slot, u))
 
 
-def _codes_leave(mask: Int) -> Bool:
-    """Whether a classifier of these capabilities leaves its class codes in a slot (`_codes_read_there`): said, or read off
-    its rows there."""
-    return (mask & MEMBER_DEVICE_DST_CODES) != 0 or ((mask & MEMBER_DEVICE_DST_PREDICT) != 0
-                                                     and (mask & (MEMBER_CODES_OF_DECISION | MEMBER_CODES_OF_PROBA)) != 0)
-
-
 def _labels_there(slot: _SlotPtr, u: Int, state: Int, rows: VoteRows, held: List[Int32], k: Int) raises -> MemberHandoff:
     """`_label_block` left on the device (lane w1143): stacked member `u`'s predicted class over `rows`, an X in a slot, as one
     float32 column in a slot the caller frees: the code itself, the ensemble's code of it in a fold that lacks a class
@@ -7300,15 +7296,15 @@ def _tree_class_rows(words: List[Float64], at: Int, codes: Int, n: Int, k: Int, 
     return forest_class_rows(mode == META_CW_BALANCED, inputs, codes, n, k, rows)
 
 
-def _tree_class_words_there(slot: _SlotPtr, call: _CallPtr, k: Int) raises -> List[Float32]:
-    """`_tree_class_rows` of a Bagging's base over class codes in a hand-off slot (lane w1143): the float32 word of each class
-    by which a row's weight is multiplied where the codes lie (core/member_device_io.mojo
+def _tree_class_words_there(slot: _SlotPtr, call: _CallPtr, k: Int, at: Int, told: List[Float64]) raises -> List[Float32]:
+    """`_tree_class_rows` of a Bagging's or (lane w1177) an AdaBoost's base over class codes in a hand-off slot (lane w1143):
+    the float32 word of each class by which a row's weight is multiplied where the codes lie (core/member_device_io.mojo
     `member_handoff_class_weight_rows`), 'balanced' from the classes counted there; empty when every class weight is 1, or
-    there is none. k counts come home, once a fit."""
-    var mode = _cw_mode(slot[].words, META_BAG_WORDS)
+    there is none. `at`: the class-weight tail among the state's words. k counts come home, once a fit."""
+    var mode = _cw_mode(slot[].words, at)
     if mode == META_CW_NONE:
         return List[Float32]()
-    var inputs = _tree_class_inputs(slot[].words, META_BAG_WORDS, k, _cw_spec(slot), List[Float64]())
+    var inputs = _tree_class_inputs(slot[].words, at, k, _cw_spec(slot), told)
     if mode == META_CW_BALANCED:
         inputs.values = member_cw_ratios(member_class_counts_there(call[].route, call[].y, k), call[].y.rows, k)
     var plan = class_weight_rows_plan(inputs, mode == META_CW_BALANCED)
@@ -7604,7 +7600,7 @@ def _bag_draws_alike(slot: _SlotPtr, call: _CallPtr, k: Int, n_rows: Int, bootst
         return True
     var rows = List[Float32]()
     if k > 0 and member_is_handoff(call[].y):  # (lane w1143)
-        var of_class = _tree_class_words_there(slot, call, k)
+        var of_class = _tree_class_words_there(slot, call, k, META_BAG_WORDS, List[Float64]())
         if len(of_class) > 0:
             _class_rows_home(call, of_class, rows)
     elif k > 0 and _cw_mode(slot[].words, META_BAG_WORDS) != META_CW_NONE:
@@ -7846,7 +7842,7 @@ def _fit_bag(slot: _SlotPtr, call: _CallPtr) raises:
     var cw_at = 0
     var of_class = List[Float32]()  # (lane w1143: of a y in a slot, each class's word; the rows are made in a member's turn)
     if classifier and y < 0:
-        of_class = _tree_class_words_there(slot, call, k)
+        of_class = _tree_class_words_there(slot, call, k, META_BAG_WORDS, List[Float64]())
     elif classifier and _cw_mode(slot[].words, META_BAG_WORDS) != META_CW_NONE:
         cw_at = _tree_class_rows(slot[].words, META_BAG_WORDS, y, n, k, cw_rows, _cw_spec(slot), List[Float64]())
     var unit_w = List[List[Float32]](capacity=count)
@@ -8043,7 +8039,7 @@ def _fit_bag_batched(slot: _SlotPtr, call: _CallPtr, k: Int, n_rows: Int, bootst
     var cw = 0
     var cw_there = MemberLeft(MemberHandoff())  # (lane w1143: made where a y in a slot lies)
     if k > 0 and member_is_handoff(call[].y):
-        var of_class = _tree_class_words_there(slot, call, k)
+        var of_class = _tree_class_words_there(slot, call, k, META_BAG_WORDS, List[Float64]())
         if len(of_class) > 0:
             cw_there.slot = member_handoff_class_weight_rows(call[].route, call[].y, of_class, -1)
             cw = member_x_word(cw_there.slot.view())
@@ -8460,6 +8456,20 @@ def _ada_units(slot: _SlotPtr, mut plan: AdaFitPlan, x: Int, y: Int) raises:
     _streams_below_seeded(slot, plan.seed, 0)
     var weights_at = 0
     var rows_at = 0
+    if plan.there():
+        # (lane w1177) THE ROUNDS IN SLOTS: a classifier's units read X, y and the round's weights in slots, a regressor's the
+        # drawn rows and targets that each round gathers into the fit's two (`AdaFitPlan.slots_made`), and no draw
+        var run = _set_of(slot, x if plan.classifier else plan.slot_x, plan.n, plan.d, MEMBER_I32 if plan.classifier else MEMBER_F32)
+        run.skip_lacking = plan.classifier  # (every round reads every row, and the fit coded the labels)
+        for u in range(rounds):  # driver-loop: over the rounds (admission, once each)
+            if len(slot[].bag_params) > 0:
+                _member_seeded(slot[].plans[u], slot[].bag_params[u])
+            _add(slot, run, u, plan.k, y if plan.classifier else plan.slot_y, plan.slot_weights, 0, 0)
+        plan.units = run^
+        plan.unit_rounds = True
+        plan.member_route = True
+        plan.member_plan = slot[].base_plans[0].copy()
+        return
     if plan.classifier:
         plan.round_weights = List[Float32](length=plan.n, fill=0.0)
         weights_at = Int(plan.round_weights.unsafe_ptr())
@@ -8475,6 +8485,36 @@ def _ada_units(slot: _SlotPtr, mut plan: AdaFitPlan, x: Int, y: Int) raises:
     plan.unit_rounds = True
     plan.member_route = True
     plan.member_plan = slot[].base_plans[0].copy()
+
+
+def _ada_weights_there(slot: _SlotPtr, call: _CallPtr, n: Int) raises -> MemberHandoff:
+    """The boosting weights an AdaBoost whose y lies in a slot starts from (lane w1177), n float64 words in a slot the caller
+    frees: 1 / n a row, or the sample weights over their exact sum, one above 0 no less than eps (`_fit_ada`'s own two
+    statements, by the glue's programs over the slot). The sum and its flags come home, once per fit."""
+    ref route = call[].route
+    if not call[].weights.given():
+        var share = bitcast[DType.uint64](1.0 / Float64(n))
+        var words: List[Int32] = [bitcast[DType.int32](UInt32(share & 0xFFFFFFFF)), bitcast[DType.int32](UInt32(share >> 32))]
+        var none = MemberLeft(member_handoff_new(route, n, 1, MEMBER_I32))
+        member_handoff_zeros(route, member_x_word(none.slot.view()), n, 1)
+        var made = member_handoff_labelled(none.slot, False, words, MEMBER_F64)
+        _ = none.slot.given()  # read by the launch above
+        return made^
+    var up = MemberLeft(MemberHandoff())
+    var given = call[].weights
+    if not member_is_handoff(given):  # (host weights beside a y in a slot: up once)
+        up.slot = member_handoff_input(route, given.data, n, 1)
+        given = up.slot.view()
+    var total = List[Float64](length=1, fill=0.0)
+    var flags = List[Int32](length=8, fill=Int32(0))
+    _ = xt_exact_sum(slot[].glue, member_x_word(given), Int(total.unsafe_ptr()), Int(flags.unsafe_ptr()), n, 0)
+    boost_weight_flags_check(flags[0] != 0 or flags[1] != 0 or flags[2] != 0 or flags[3] != 0, flags[4] != 0)
+    var wide = MemberLeft(member_handoff_widened(route, member_handoff_adopt(route, given)))
+    _ = xt_scale(slot[].glue, member_x_word(wide.slot.view()), n, total[0], True)
+    _ = up.slot.given()  # read by the launches above
+    var made = MemberHandoff()
+    swap(made, wide.slot)
+    return made^
 
 
 def _fit_ada(slot: _SlotPtr, call: _CallPtr) raises:
@@ -8496,7 +8536,8 @@ def _fit_ada(slot: _SlotPtr, call: _CallPtr) raises:
     # read; the column-major copy of a host X and its staging are for host rows alone
     var there = member_is_handoff(call[].x)
     var x = member_x_word(call[].x)
-    var y = call[].y.data
+    # (lane w1177) y in one too, and then the weights (`_fit_slot_bit`): THE ROUNDS IN SLOTS, xtrees/trees_ada_fit_run.mojo
+    var y = member_x_word(call[].y)
     var k = call[].classes if classifier else 0
     if classifier and k < 2:
         raise Error("y has fewer than 2 classes")
@@ -8509,8 +8550,11 @@ def _fit_ada(slot: _SlotPtr, call: _CallPtr) raises:
     var native = words[META_ADA_NATIVE] != 0.0
     var glue = slot[].glue
     # sample_weight=None: 1 / n per row (`_normalized_weights`, the fill of `_class_major([1 / n])`).
-    var weights = List[Float64](length=n, fill=1.0 / Float64(n))
-    if call[].weights.given():
+    var weights = List[Float64](length=n if y >= 0 else 0, fill=1.0 / Float64(n))
+    var weights_there = MemberLeft(MemberHandoff())
+    if y < 0:
+        weights_there.slot = _ada_weights_there(slot, call, n)
+    elif call[].weights.given():
         # THE CALLER'S SAMPLE WEIGHTS (lane mf-split4b): the door's
         # `_normalized_weights` over them, whole: its weights are the float32
         # words `admit_weights` made (the member's `weights` are those words),
@@ -8554,7 +8598,9 @@ def _fit_ada(slot: _SlotPtr, call: _CallPtr) raises:
     var plan = AdaFitPlan(classifier, n, d, k, Int(words[META_ADA_COUNT]), words[META_ADA_RATE],
                           seed_of_word(words[META_ADA_SEED]), config^, glue, forest, caps, slot[].ada_session)
     plan.x = x
-    plan.weights = Int(weights.unsafe_ptr())
+    plan.weights = Int(weights.unsafe_ptr()) if y >= 0 else member_x_word(weights_there.slot.view())
+    if plan.there() and not native:
+        plan.slots_made(call[].route)
     if classifier:
         plan.codes = y
     else:
@@ -8602,10 +8648,17 @@ def _fit_ada(slot: _SlotPtr, call: _CallPtr) raises:
     # image's label-weights kernel (the door's driver; a device round reads
     # the rows itself).
     var cw_rows = List[Float32]()
+    var cw_there = MemberLeft(MemberHandoff())  # (lane w1177: the device rounds' rows, made where a y in a slot lies)
     if classifier:
         var cw = 0
         try:
-            cw = _tree_class_rows(words, META_ADA_WORDS, y, n, k, cw_rows, _cw_spec(slot), slot[].pipe_label_values)
+            if y < 0:
+                plan.class_words = _tree_class_words_there(slot, call, k, META_ADA_WORDS, slot[].pipe_label_values)
+                if plan.device_rounds and len(plan.class_words) > 0:
+                    cw_there.slot = member_handoff_class_weight_rows(call[].route, call[].y, plan.class_words, -1)
+                    cw = member_x_word(cw_there.slot.view())
+            else:
+                cw = _tree_class_rows(words, META_ADA_WORDS, y, n, k, cw_rows, _cw_spec(slot), slot[].pipe_label_values)
         except error:
             if staged:
                 xf_unstage_input(entry_ref_gil_free(base.route.entry))
@@ -8638,6 +8691,8 @@ def _fit_ada(slot: _SlotPtr, call: _CallPtr) raises:
         slot[].loop_words = [Float64(result.loop.iterations), result.loop.milliseconds()]
     _ = len(weights)  # RUN rescaled the weights in place through their address
     _ = len(cw_rows)  # RUN read the class rows through `plan.class_rows`
+    _ = weights_there.slot.given()  # (and the two slots)
+    _ = cw_there.slot.given()
     var states = List[Int]()
     try:
         if result.members:
@@ -12970,8 +13025,10 @@ def _fit_slot_bit(slot: _SlotPtr, call: _CallPtr) -> Int:
         return _fit_bits(slot[].base_masks, bases)
     if _ada_kind(kind):
         # lane w1132b: an AdaBoost's rounds (`_fit_ada`): the forest image's data session, whose one upload takes a slot's
-        # word, or a member a round, which fits and predicts the slot (a regressor's round its drawn rows of it). y and the
-        # rounds' weights are host words of the trees glue's steps
+        # word, or a member a round, which fits and predicts the slot (a regressor's round its drawn rows of it). (lane
+        # w1177) y and the weights beside it, THE ROUNDS IN SLOTS, where the glue's programs, which step and rescale the
+        # rounds' weights, read the store, and each round's member reads y and a classifier's weights there and leaves its
+        # predictions there (the data session's rounds predict in the image)
         if (len(slot[].base_plans) < 1 or len(slot[].base_masks) < 1 or not _all_read_fit(slot[].base_masks, 1)
                 or not member_device_x(slot[].base_masks[0], MEMBER_OP_PREDICT)
                 or not member_handoff_routes_match(call[].route, slot[].base_plans[0].route)):
@@ -12983,7 +13040,12 @@ def _fit_slot_bit(slot: _SlotPtr, call: _CallPtr) -> Int:
                     return 0
             except:
                 return 0
-        return MEMBER_DEVICE_X_FIT
+        elif not (_codes_leave(slot[].base_masks[0]) and (slot[].base_masks[0] & MEMBER_DEVICE_W_FIT) != 0
+                  if kind == META_ADA_CLASSIFIER else (slot[].base_masks[0] & MEMBER_DEVICE_DST_PREDICT) != 0):
+            return MEMBER_DEVICE_X_FIT
+        if (slot[].base_masks[0] & MEMBER_DEVICE_Y_FIT) == 0 or not msel_glue_holds(slot[].glue, call[].route):
+            return MEMBER_DEVICE_X_FIT
+        return MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_Y_FIT | MEMBER_DEVICE_W_FIT
     if kind == META_VOTE_CLASSIFIER or kind == META_VOTE_REGRESSOR or kind == META_TTR:
         # lane w1132: a vote's members, each fitted on the caller's whole X (`_fit_vote`), and the regressor of a
         # TransformedTargetRegressor (ensemble/meta_ttr_run.mojo `ttr_fit`; its transformer reads y): X where every one of
@@ -17056,6 +17118,8 @@ def _prove_nested_finite(slot: _SlotPtr, call: _CallPtr) raises:
                     raise Error(String(META_NONFINITE) + String(first) + " y")
         return
     if (call[].flags & MEMBER_Y_UNTESTED) != 0 and y.dense_host(MEMBER_F32) and not member_rows_finite(y):
+        if boosts:  # (its own check of y, as of X above: the words the door says of a y in a slot, lane w1177)
+            raise Error(member_value_error_finite(_name(slot[].kind), "y"))
         raise Error(String(META_NONFINITE) + String(first) + " y")
 
 
@@ -18004,26 +18068,19 @@ def _votes_left(slot: _SlotPtr, call: _CallPtr) -> Bool:
 
 def _codes_read_there(plan: MemberPlan, state: Int, rows: VoteRows, classes: Int) raises -> MemberHandoff:
     """A classifier member's class codes over `rows` in a fresh int32 slot, the caller's to free (lane w1132c): written by its
-    predict (MEMBER_DEVICE_DST_CODES), or read off its decisions or probabilities on the device (MEMBER_CODES_OF_*)."""
-    var asked = member_call_of(plan, state)
-    var mask = member_call(plan.member, MEMBER_OP_CAPABILITIES, asked)
+    predict, or read off its decisions or probabilities on the device (core/member_codes_there.mojo). An offered pin's
+    answer is read whether the call returns or raises (THE PIN RULE, `vote_rows_call`)."""
     var ask = member_call_staged(plan, state)  # its call-stage option words
     vote_rows_point(ask, rows)
-    if (mask & MEMBER_DEVICE_DST_CODES) != 0:
-        var codes = MemberLeft(member_handoff_new(plan.route, rows.n, 1, MEMBER_I32))
-        ask.dst = codes.slot.view()
-        vote_rows_call(plan, MEMBER_OP_PREDICT, ask, rows)
-        var said = MemberHandoff()
-        swap(said, codes.slot)
-        return said^
-    var op = MEMBER_OP_DECISION if (mask & MEMBER_CODES_OF_DECISION) != 0 else MEMBER_OP_PREDICT_PROBA
-    var sized = member_call_of(plan, state)
-    var answer = MemberLeft(member_handoff_new(plan.route, rows.n, max(member_outputs_of(plan, sized, op), 1)))
-    ask.dst = answer.slot.view()
-    vote_rows_call(plan, op, ask, rows)
-    var largest = member_handoff_largest(answer.slot, classes)
-    _ = answer.slot.given()  # read by the launch above
-    return largest^
+    if ask.pin == 0:
+        return member_codes_there(plan, ask, rows.n, classes)
+    var made = MemberHandoff()
+    try:
+        made = member_codes_there(plan, ask, rows.n, classes)
+    finally:
+        if member_pin_settle(ask) != 0 and rows.took != 0:
+            MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=rows.took)[] = UInt8(1)
+    return made^
 
 
 def _votes_there(slot: _SlotPtr, call: _CallPtr, operation: Int, rows: VoteRows, k: Int, xs: List[Int],

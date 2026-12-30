@@ -16,6 +16,9 @@ from core.fit_loop_clock import FitLoop
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.member_abi import MemberPlan, member_call_of, member_free, MEMBER_F32, MEMBER_I32
+from core.device_route import DeviceRoute
+from core.member_device_io import member_handoff_new, member_identity_columns
+from core.member_predict_dst import MemberLeft, member_left_keep
 from core.member_set_run import MemberSetRun
 from core.member_admit_words import FM_HEAD
 from core.label_weights_native_api import LabelWeightsDriver
@@ -89,6 +92,17 @@ struct AdaFitPlan(Movable):
     var units: MemberSetRun
     var round_weights: List[Float32]
     var round_rows: List[Int32]
+    #: THE ROUNDS IN SLOTS (lane w1177; xtrees/trees_ada_fit_run.mojo), where `x`, `codes` or `y`, and `weights` are words of
+    #: slots (`there`): what every round rewrites, one slot each for the whole fit, which the fit owns (`round_slots`): the
+    #: float32 weights (a classifier), or the drawn row numbers, those rows of X and their targets (a regressor), with the
+    #: column numbers of the gather; `class_words` the class_weight's float32 word a class (empty: none)
+    var round_slots: List[MemberLeft]
+    var slot_weights: Int
+    var slot_rows: Int
+    var slot_x: Int
+    var slot_y: Int
+    var columns: List[Int32]
+    var class_words: List[Float32]
 
     def __init__(out self, classifier: Bool, n: Int, d: Int, k: Int, rounds: Int, rate: Float64, seed: Int,
                  var config: ForestConfig, glue: EntryRef, forest: EntryRef, caps: Int, session: Int):
@@ -124,6 +138,27 @@ struct AdaFitPlan(Movable):
         self.units = MemberSetRun(0, 0, 0, MEMBER_F32, MEMBER_I32)
         self.round_weights = List[Float32]()
         self.round_rows = List[Int32]()
+        self.round_slots = List[MemberLeft]()
+        self.slot_weights = 0
+        self.slot_rows = 0
+        self.slot_x = 0
+        self.slot_y = 0
+        self.columns = List[Int32]()
+        self.class_words = List[Float32]()
+
+    def there(self) -> Bool:
+        """The rounds' weights are the words of a slot, and so are X and the targets."""
+        return self.weights < 0
+
+    def slots_made(mut self, route: DeviceRoute) raises:
+        """The slots that the member rounds of a fit in slots rewrite (`round_slots`). Once per fit, before the first."""
+        if self.classifier:
+            self.slot_weights = member_left_keep(self.round_slots, member_handoff_new(route, self.n, 1))
+            return
+        self.slot_rows = member_left_keep(self.round_slots, member_handoff_new(route, self.n, 1, MEMBER_I32))
+        self.slot_x = member_left_keep(self.round_slots, member_handoff_new(route, self.n, self.d))
+        self.slot_y = member_left_keep(self.round_slots, member_handoff_new(route, self.n, 1))
+        self.columns = member_identity_columns(self.d)
 
 
 struct AdaFitResult(Movable):
