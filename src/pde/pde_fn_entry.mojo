@@ -27,7 +27,9 @@ THE REQUEST (descriptor; all words borrowed for the call):
     28 iterations, 29 30 the tuples' element counts, 31 32 the texts' byte counts, 33 34 tuple A / B given (1) or a
     number (0), 35 shallow_water's dt given (1) or None (0) (the schema's `none_flag_word`),
     36 .. 38 the fields' dtypes, read for DEVICE_ARRAY_BIT alone (lane w912: a field a session lends on the device; the
-    output fields then stay there)
+    output fields then stay there); a backward's (lane w1187): 39 the incoming gradient's rank, 40..47 its extents, 48 its
+    dtype, 49 checkpoint_every (-1: None)
+  field 2 of heat, advection and wave is their coefficient field; address 8 a backward's incoming gradient
   floats (PDE_FN_FLOATS): 0 diffusivity / speed / viscosity, 1 dt, 2 bc_value, 3 4 the per-axis numbers A and B, 5
     cfl, 6 dx, 7 dy, 8 grav, 9 t (spectral_heat), 10 length (Burgers)
 
@@ -48,21 +50,28 @@ from pde.native_abi import PDE_OP_RUN_WORDS
 from core.same_ints import same_ints
 from pde.pde_plan import (
     PdeRequest, PDE_OP_HEAT, PDE_OP_ADVECTION, PDE_OP_WAVE, PDE_OP_SHALLOW_WATER, PDE_OP_POISSON_SPECTRAL,
-    PDE_OP_HEAT_SPECTRAL, PDE_OP_BURGERS_SPECTRAL, PDE_STAYS,
+    PDE_OP_HEAT_SPECTRAL, PDE_OP_BURGERS_SPECTRAL, PDE_STAYS, PDE_OP_HEAT_BACKWARD, PDE_OP_ADVECTION_BACKWARD,
+    PDE_OP_WAVE_BACKWARD, PDE_COEFFICIENT_BIT, PDE_GRAD_BIT, PDE_ADV_UPWIND,
 )
 from pde.pde_run import (
     pde_where, pde_op_name, pde_finite, pde_positive, pde_nonnegative, pde_count, pde_bc_code, pde_sw_bc_code,
-    pde_heat_scheme, pde_adv_scheme, pde_check_shape, pde_heat_plan, pde_advection_plan,
+    pde_heat_scheme, pde_adv_scheme, pde_check_shape, pde_check_like, pde_planes, pde_heat_plan, pde_advection_plan,
     pde_wave_plan, pde_shallow_water_plan, pde_spectral_plan, pde_burgers_plan,
 )
 
 comptime PDE_FN_ABI = "mojolearn.pde.functions.v1"
-comptime PDE_FN_OPERATION_COUNT = 8
-comptime PDE_FN_ADDRESSES = 8
-comptime PDE_FN_INTS = 39
+comptime PDE_FN_OPERATION_COUNT = 11
+comptime PDE_FN_ADDRESSES = 9
+comptime PDE_FN_INTS = 50
 comptime PDE_FN_FLOATS = 11
-comptime PDE_FN_OPERATIONS = "1 heat -;2 advection -;3 wave -;4 shallow_water -;5 spectral_poisson -;6 spectral_heat -;7 spectral_burgers -"
+comptime PDE_FN_OPERATIONS = "1 heat -;2 advection -;3 wave -;4 shallow_water -;5 spectral_poisson -;6 spectral_heat -;7 spectral_burgers -;8 heat_backward -;9 advection_backward -;10 wave_backward -"
 
+comptime _A_COEFFICIENT = 2
+comptime _A_GRAD = 8
+comptime _I_GRAD_RANK = 39
+comptime _I_GRAD_EXTENTS = 40
+comptime _I_GRAD_DTYPE = 48
+comptime _I_EVERY = 49
 comptime _A_TABLE = 3
 comptime _A_TUPLE_A = 4
 comptime _A_TUPLE_B = 5
@@ -150,11 +159,11 @@ def _marks(q: F5IntPtr) -> Int:
     return there
 
 
-def _single(var r: PdeRequest, a: F5IntPtr, q: F5IntPtr, shape: List[Int], result: Int) raises:
-    """One field in, one field out of the input's shape (the door's `r.in0` / `_output`), minted after the run."""
+def _single(var r: PdeRequest, a: F5IntPtr, shape: List[Int], result: Int) raises:
+    """One field in, one field out of the input's shape (the door's `r.in0` / `_output`), minted after the run; `r.there` is the
+    caller's."""
     var fields = List[ResultArray]()
     r.in0 = a[unsafe_offset=0]
-    r.there = _marks(q)
     if r.there != 0:
         var answers = LentAnswers(True)
         r.out0 = answers.make(String("u"), MEMBER_F32, shape, 4 * f5_count(shape), 0)
@@ -168,14 +177,71 @@ def _single(var r: PdeRequest, a: F5IntPtr, q: F5IntPtr, shape: List[Int], resul
     f5_mint(fields^, result)
 
 
+def _with_coefficient(mut r: PdeRequest, a: F5IntPtr, q: F5IntPtr, shape: List[Int], fname: String, per_axis: Bool) raises:
+    """The coefficient field of heat, advection and wave (field 2 of the request), where one is given: one compare for a call
+    without one."""
+    if a[unsafe_offset=_A_COEFFICIENT] != 0:
+        r.planes = pde_planes(_field(q, 2), shape, fname, per_axis)
+        r.coefficient = a[unsafe_offset=_A_COEFFICIENT]
+
+
+def _finished(var r: PdeRequest, operation: Int, a: F5IntPtr, q: F5IntPtr, shape: List[Int], fname: String, result: Int) raises:
+    """The run of a finite-difference solver's request, or of its backward."""
+    if r.coefficient != 0 and on_device(q[unsafe_offset=_I_DTYPE + 2]):
+        r.there |= PDE_STAYS | (1 << PDE_COEFFICIENT_BIT)
+    for k in range(2):  # small-loop(u0 and v0)
+        if on_device(q[unsafe_offset=_I_DTYPE + k]):
+            r.there |= PDE_STAYS | (1 << k)
+    if operation < PDE_OP_HEAT_BACKWARD:
+        _single(r^, a, shape, result)
+        return
+    r.op = operation
+    r.in0 = a[unsafe_offset=0]
+    r.grad = a[unsafe_offset=_A_GRAD]
+    pde_check_like(f5_rank_shape(q, _I_GRAD_RANK, _I_GRAD_EXTENTS), shape, "grad", fname)
+    if on_device(q[unsafe_offset=_I_GRAD_DTYPE]):
+        r.there |= PDE_STAYS | (1 << PDE_GRAD_BIT)
+    if q[unsafe_offset=_I_EVERY] != -1:  # (-1: None, the square root of the steps)
+        r.every = pde_count(q[unsafe_offset=_I_EVERY], "checkpoint_every", fname, 1)
+    var waves = operation == PDE_OP_WAVE_BACKWARD
+    var by_axis: List[Int] = [len(shape)]
+    for k in range(len(shape)):  # small-loop(the field's axes)
+        by_axis.append(shape[k])
+    var bytes = 4 * f5_count(shape)
+    var fields = List[ResultArray]()
+    var answers = LentAnswers(r.there != 0)
+    if answers.there:
+        r.out0 = answers.make(String("u0_grad"), MEMBER_F32, shape, bytes, 0)
+        if waves:
+            r.out1 = answers.make(String("v0_grad"), MEMBER_F32, shape, bytes, 0)
+        r.out2 = answers.make(String("rate_grad"), MEMBER_F32, by_axis, bytes * len(shape), 0)
+    else:
+        fields.append(f5_field(String("u0_grad"), MEMBER_F32, shape, False))
+        if waves:
+            fields.append(f5_field(String("v0_grad"), MEMBER_F32, shape, False))
+            r.out1 = f5_addr(fields[1])
+        fields.append(f5_field(String("rate_grad"), MEMBER_F32, by_axis, False))
+        r.out0 = f5_addr(fields[0])
+        r.out2 = f5_addr(fields[len(fields) - 1])
+    var edge32 = List[Float32](length=1, fill=Float32(0))
+    r.out_t = Int(edge32.unsafe_ptr())
+    _run(a, r)
+    var edge = f5_field(String("bc_value_grad"), MEMBER_F64, List[Int](), True)  # (a host number on either column)
+    f5_fill(edge, [Float64(edge32[0])])
+    _ = len(edge32)
+    fields.append(edge^)
+    answers.give_into(fields)
+    f5_mint(fields^, result)
+
+
 def pde_fn_run(operation: Int, aa: Int, pp: Int, ff: Int, result: Int) raises:
     """ONE public pde function (a PDE_OP_* code) over the request's words (module note), in the door's order of
     reads (bindings/pde_door.mojo `_heat` .. `_burgers`); the RESULT's handle into `result`."""
     var a = f5_ints(aa)
     var q = f5_ints(pp)
     var f = f5_floats(ff)
-    if operation == PDE_OP_HEAT:
-        var fname = String("heat")
+    if operation == PDE_OP_HEAT or operation == PDE_OP_HEAT_BACKWARD:
+        var fname = pde_op_name(operation)
         var shape = _field(q, 0)
         pde_check_shape(shape, "u0", fname, _FD_MIN_POINTS, 3)
         var rank = len(shape)
@@ -188,9 +254,11 @@ def pde_fn_run(operation: Int, aa: Int, pp: Int, ff: Int, result: Int) raises:
         var g = pde_finite(f[unsafe_offset=_F_BC_VALUE], "bc_value", fname)
         var scheme = pde_heat_scheme(f5_lent_text(a[unsafe_offset=_A_TEXT1], q[unsafe_offset=_I_TEXT1]), fname)
         var iters = pde_count(q[unsafe_offset=_I_ITERS], "iterations", fname, 1)
-        _single(pde_heat_plan(shape, diffusivity, dt, steps, dx, bc, g, scheme, iters), a, q, shape, result)
-    elif operation == PDE_OP_ADVECTION:
-        var fname = String("advection")
+        var r = pde_heat_plan(shape, diffusivity, dt, steps, dx, bc, g, scheme, iters)
+        _with_coefficient(r, a, q, shape, fname, False)
+        _finished(r^, operation, a, q, shape, fname, result)
+    elif operation == PDE_OP_ADVECTION or operation == PDE_OP_ADVECTION_BACKWARD:
+        var fname = pde_op_name(operation)
         var shape = _field(q, 0)
         pde_check_shape(shape, "u0", fname, _FD_MIN_POINTS, 3)
         var rank = len(shape)
@@ -203,9 +271,14 @@ def pde_fn_run(operation: Int, aa: Int, pp: Int, ff: Int, result: Int) raises:
         var bc = pde_bc_code(f5_lent_text(a[unsafe_offset=_A_TEXT0], q[unsafe_offset=_I_TEXT0]), fname)
         var g = pde_finite(f[unsafe_offset=_F_BC_VALUE], "bc_value", fname)
         var scheme = pde_adv_scheme(f5_lent_text(a[unsafe_offset=_A_TEXT1], q[unsafe_offset=_I_TEXT1]), fname)
-        _single(pde_advection_plan(shape, velocity, dt, steps, dx, bc, g, scheme), a, q, shape, result)
-    elif operation == PDE_OP_WAVE:
-        var fname = String("wave")
+        var r = pde_advection_plan(shape, velocity, dt, steps, dx, bc, g, scheme)
+        _with_coefficient(r, a, q, shape, fname, True)
+        if r.coefficient != 0 and scheme != PDE_ADV_UPWIND:
+            raise Error("ValueError: " + pde_where(fname) + "a coefficient field takes scheme='upwind': the Lax-Wendroff step is that "
+                        + "of a constant velocity")
+        _finished(r^, operation, a, q, shape, fname, result)
+    elif operation == PDE_OP_WAVE or operation == PDE_OP_WAVE_BACKWARD:
+        var fname = pde_op_name(operation)
         var shape = _field(q, 0)
         pde_check_shape(shape, "u0", fname, _FD_MIN_POINTS, 3)
         var rank = len(shape)
@@ -220,11 +293,10 @@ def pde_fn_run(operation: Int, aa: Int, pp: Int, ff: Int, result: Int) raises:
         if a[unsafe_offset=1] != 0:
             var v = _field(q, 1)
             pde_check_shape(v, "v0", fname, _FD_MIN_POINTS, 3)
-            if not same_ints(v, shape):
-                raise Error("ValueError: " + pde_where(fname) + "v0 has shape " + shape_text(v) + "; u0 has shape "
-                            + shape_text(shape))
+            pde_check_like(v, shape, "v0", fname)
             r.in1 = a[unsafe_offset=1]
-        _single(r^, a, q, shape, result)
+        _with_coefficient(r, a, q, shape, fname, False)
+        _finished(r^, operation, a, q, shape, fname, result)
     elif operation == PDE_OP_SHALLOW_WATER:
         var fname = String("shallow_water")
         # the door's order: h admitted (1 to 2 axes), h is 2-D, hu and hv admitted, one shape
@@ -290,7 +362,9 @@ def pde_fn_run(operation: Int, aa: Int, pp: Int, ff: Int, result: Int) raises:
         if heat:
             diffusivity = _nonnegative(f[unsafe_offset=_F_COEF], "diffusivity", fname)
             t = _nonnegative(f[unsafe_offset=_F_T], "t", fname)
-        _single(pde_spectral_plan(operation, shape, length, diffusivity, t), a, q, shape, result)
+        var r = pde_spectral_plan(operation, shape, length, diffusivity, t)
+        r.there = _marks(q)
+        _single(r^, a, shape, result)
     elif operation == PDE_OP_BURGERS_SPECTRAL:
         var fname = String("spectral_burgers")
         var shape = _field(q, 0)
@@ -300,7 +374,9 @@ def pde_fn_run(operation: Int, aa: Int, pp: Int, ff: Int, result: Int) raises:
         var length = _positive(f[unsafe_offset=_F_LENGTH], "length", fname)
         var viscosity = _nonnegative(f[unsafe_offset=_F_COEF], "viscosity", fname)
         var dt = _positive(f[unsafe_offset=_F_DT], "dt", fname)
-        _single(pde_burgers_plan(shape, steps, length, viscosity, dt), a, q, shape, result)
+        var r = pde_burgers_plan(shape, steps, length, viscosity, dt)
+        r.there = _marks(q)
+        _single(r^, a, shape, result)
     else:
         raise Error("RuntimeError: mojolearn.pde: unknown operation " + String(operation))
 
