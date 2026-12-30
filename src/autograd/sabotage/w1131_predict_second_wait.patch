@@ -1,0 +1,11 @@
+diff --git a/autograd/model.mojo b/autograd/model.mojo
+--- a/autograd/model.mojo
++++ b/autograd/model.mojo
+@@ -5644,6 +5644,7 @@
+ def _answer_down[E: Exec](mut ex: E, src: FP, n: Int, dst: FP, to: Int) raises:
+     """model_predict's `n` words to the host at `dst`, or into the hand-off slot `to` names (lane w1041)."""
+     if to < 0:
+         ex.leave(to, src, n, LEAVE_WORDS)
+     else:
++        ex.sync()  # SABOTAGE w1131-predict-second-wait (lane w1131): a wait before the one that lands the answer
+         ex.download(dst, src, n)

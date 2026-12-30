@@ -1,0 +1,12 @@
+diff --git a/autograd/model.mojo b/autograd/model.mojo
+--- a/autograd/model.mojo
++++ b/autograd/model.mojo
+@@ -4340,7 +4340,7 @@
+         else:
+             # lane w1131: a step with no word to read here queues its batch behind its uploads and waits at its end alone
+             # (a caller's training loop paid this wait at every step); the planned step's devices start from a drained one
+-            comptime if planned:
++            comptime if planned or stepped:  # SABOTAGE w1131-step-setup-wait (lane w1131): every step drains its setup
+                 ex.sync()
+     else:
+         ex.sync()
