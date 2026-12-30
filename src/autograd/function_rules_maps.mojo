@@ -61,7 +61,7 @@ from core.native_json_value import (
     JsonDoc, JSON_ARRAY, JSON_NUMBER, json_count, json_item, json_kind, json_member, json_parse, json_write,
 )
 from autograd.rankn import ShapeN, rn_broadcast
-from autograd.row_adjoint import OPS_ROW_ADJOINT, ROW_ADJOINT_SOFTMAX
+from autograd.rule_op_words import OPS_ROW_ADJOINT, ROW_ADJOINT_SOFTMAX  # lane w1110 (were autograd/row_adjoint.mojo's)
 from autograd.function_rule_kit import (
     RuleProgram, RuleCall, RuleBuild, rule_mark, RULE_EQ, RULE_GT, RULE_LT, RULE_GE, RULE_LE,
 )

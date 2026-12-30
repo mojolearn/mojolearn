@@ -50,28 +50,12 @@ from autograd.rankn import RN_MAX_RANK, ShapeN, rn_broadcast, rn_collapse
 from autograd.rankn_fold import _aligned_stride
 from autograd.tape import Tape, Tensor
 
-comptime OPS_WIDE = 314
-comptime WIDE_WIDEN = 0
-comptime WIDE_NARROW = 1
-comptime WIDE_CONST = 2
-comptime WIDE_BINARY = 3
-comptime WIDE_UNARY = 4
-comptime WIDE_WHERE = 5
-comptime WIDE_FIELD = 6
-#: WIDE_BINARY's operations (ints[1]); a comparison's kind is ints[2]
-comptime WIDE_ADD = 0
-comptime WIDE_SUB = 1
-comptime WIDE_MUL = 2
-comptime WIDE_DIV = 3
-comptime WIDE_POW = 4
-comptime WIDE_COMPARE = 5
-#: WIDE_UNARY's operations (ints[1])
-comptime WIDE_EXP = 0
-comptime WIDE_LOG = 1
-comptime WIDE_SQRT = 2
-comptime WIDE_ABS = 3
-comptime WIDE_SIGN = 4
-comptime WIDE_FLOOR = 5
+# (the operation's code, its kinds and the binary and unary operations: lane w1110 moved them, unchanged, to
+# autograd/rule_op_words.mojo, so that the expression differentiator does not compile the tape; the same names from here)
+from autograd.rule_op_words import (
+    OPS_WIDE, WIDE_WIDEN, WIDE_NARROW, WIDE_CONST, WIDE_BINARY, WIDE_UNARY, WIDE_WHERE, WIDE_FIELD, WIDE_ADD, WIDE_SUB,
+    WIDE_MUL, WIDE_DIV, WIDE_POW, WIDE_COMPARE, WIDE_EXP, WIDE_LOG, WIDE_SQRT, WIDE_ABS, WIDE_SIGN, WIDE_FLOOR,
+)
 
 
 def wide_shape(shape: ShapeN) -> ShapeN:

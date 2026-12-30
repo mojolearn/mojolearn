@@ -25,10 +25,9 @@ from autograd.rankn import ShapeN, rn_normalize_axis
 from autograd.session_ops_extra_ops import OP_SOX_LSE, OP_SOX_LSE_VJP
 from autograd.tape import Tape, Tensor
 
-comptime OPS_ROW_ADJOINT = 312
-comptime ROW_ADJOINT_SOFTMAX = 1
-comptime ROW_ADJOINT_LOG_SOFTMAX = 2
-comptime ROW_ADJOINT_LOGSUMEXP = 3
+# (the operation's code and its three kinds: lane w1110 moved them, unchanged, to autograd/rule_op_words.mojo, so that a
+# derivative rule that writes this node does not compile the tape; the same names from here)
+from autograd.rule_op_words import OPS_ROW_ADJOINT, ROW_ADJOINT_SOFTMAX, ROW_ADJOINT_LOG_SOFTMAX, ROW_ADJOINT_LOGSUMEXP
 
 
 def row_adjoint[E: Exec](mut tape: Tape, mut ex: E, x: List[Tensor], ints: List[Int]) raises -> Tensor:

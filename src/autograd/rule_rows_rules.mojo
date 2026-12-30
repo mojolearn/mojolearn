@@ -80,7 +80,6 @@ from core.member_dtypes import MEMBER_C64, MEMBER_C128
 from core.native_json_value import JsonDoc, json_count, json_member, json_number_int, json_parse
 from autograd.program import OpsProgram
 from autograd.rankn import ShapeN
-from autograd.function_args import FN_VALUE_MARK, fn_value_marker
 from autograd.function_node_words import FnGuard
 from autograd.function_node_words import FN_EXTENT_NONE, FN_EXTENT_DET, FN_EXTENT_KEPT, FN_EXTENT_PAIRS  # lane w1026
 from autograd.function_rules_build import rule_input as _input, rule_output as _output
@@ -123,7 +122,7 @@ from autograd.rules_implicit_fit import MEMBER_FIT_XL, MEMBER_FIT_XYW, MEMBER_FI
 from autograd.member_rules_series import MEMBER_FIT_Y
 from autograd.member_kernel_text import member_theta_text, member_kernel_text, member_kernel_list_text
 from autograd.member_kernel_held import member_kernel_held
-from autograd.row_adjoint import ROW_ADJOINT_LOGSUMEXP
+from autograd.rule_op_words import ROW_ADJOINT_LOGSUMEXP
 # lane w882: the rules of linear algebra, the linear transforms and the summary statistics
 from autograd.nn_cbw import _split_nodes
 from autograd.function_rule_kit import RuleBuild, RuleCall, rule_built, rule_constants_of, rule_inline_made

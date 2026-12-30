@@ -36,7 +36,7 @@ runs per call or per element. No state."""
 from std.collections.string import atof
 from std.sys.compile import is_defined
 from std.memory import bitcast  # (lane w1026: a number's float64 word, for a wide constant)
-from autograd.wide import (
+from autograd.rule_op_words import (  # lane w1110: the codes alone (were autograd/wide.mojo's, which runs on the tape)
     OPS_WIDE, WIDE_WIDEN, WIDE_NARROW, WIDE_CONST, WIDE_BINARY, WIDE_UNARY, WIDE_WHERE, WIDE_FIELD, WIDE_ADD, WIDE_SUB,
     WIDE_MUL, WIDE_DIV, WIDE_POW, WIDE_COMPARE, WIDE_EXP, WIDE_LOG, WIDE_SQRT, WIDE_ABS, WIDE_SIGN, WIDE_FLOOR,
 )
@@ -48,7 +48,7 @@ from autograd.program import OpsProgram, same_shape
 from autograd.rankn import ShapeN, rn_normalize_axis
 from autograd.function_node_words import OPS_FUNCTION, OPS_FUNCTION_OUTPUT, fn_node_words
 from autograd.function_rules_build import rule_node, rule_unary, rule_scale, rule_input, rule_output
-from autograd.row_adjoint import (
+from autograd.rule_op_words import (  # lane w1110: the codes alone (were autograd/row_adjoint.mojo's)
     OPS_ROW_ADJOINT, ROW_ADJOINT_SOFTMAX, ROW_ADJOINT_LOG_SOFTMAX, ROW_ADJOINT_LOGSUMEXP,
 )
 from autograd.function_rules_laws import LAW_RULES, MASS_RULES

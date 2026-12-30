@@ -12,7 +12,7 @@ from autograd.function_node_words import OPS_FUNCTION, fn_node_words
 from autograd.function_rule_kit import RuleProgram, RuleCall, RuleBuild
 from autograd.function_rule_kit import RULE_GT as _RULE_GT, RULE_LT as _RULE_LT  # lane w1100 (`member_link_pull`)
 from autograd.rankn import ShapeN
-from autograd.row_adjoint import OPS_ROW_ADJOINT, ROW_ADJOINT_LOG_SOFTMAX, ROW_ADJOINT_SOFTMAX
+from autograd.rule_op_words import OPS_ROW_ADJOINT, ROW_ADJOINT_LOG_SOFTMAX, ROW_ADJOINT_SOFTMAX  # lane w1110
 
 #: the session operations the kit has no method for (autograd/ops_api.mojo OPS_*)
 comptime MR_RELU = 6

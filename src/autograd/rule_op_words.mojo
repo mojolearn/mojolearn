@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+"""THE WORDS OF TWO SESSION OPERATIONS THAT A DERIVATIVE RULE WRITES (lane w1110, 2026-12-30; AGENTS.md "Where a body
+lives"): the code and the kinds of the row adjoint (autograd/row_adjoint.mojo: softmax's, log_softmax's and logsumexp's
+one derivative node) and of the wide operation (autograd/wide.mojo: a rule's steps in float64). Moved here unchanged from
+those two modules, which import them back, so that the expression differentiator (autograd/function_rules_expr.mojo), the
+estimators' kit and the rules that write such a node compile these numbers and not the tape the two modules run on. A
+rule's unit therefore holds no line of autograd/tape.mojo for their sake.
+
+No function, no state: numbers a program's node carries. Unsafe memory operations: none."""
+
+#: the row adjoint's session code, and which function's derivative the node is (its first word)
+comptime OPS_ROW_ADJOINT = 312
+comptime ROW_ADJOINT_SOFTMAX = 1
+comptime ROW_ADJOINT_LOG_SOFTMAX = 2
+comptime ROW_ADJOINT_LOGSUMEXP = 3
+
+#: the wide operation's session code, and what the node does (its first word)
+comptime OPS_WIDE = 314
+comptime WIDE_WIDEN = 0
+comptime WIDE_NARROW = 1
+comptime WIDE_CONST = 2
+comptime WIDE_BINARY = 3
+comptime WIDE_UNARY = 4
+comptime WIDE_WHERE = 5
+comptime WIDE_FIELD = 6
+#: WIDE_BINARY's operations (ints[1]); a comparison's kind is ints[2]
+comptime WIDE_ADD = 0
+comptime WIDE_SUB = 1
+comptime WIDE_MUL = 2
+comptime WIDE_DIV = 3
+comptime WIDE_POW = 4
+comptime WIDE_COMPARE = 5
+#: WIDE_UNARY's operations (ints[1])
+comptime WIDE_EXP = 0
+comptime WIDE_LOG = 1
+comptime WIDE_SQRT = 2
+comptime WIDE_ABS = 3
+comptime WIDE_SIGN = 4
+comptime WIDE_FLOOR = 5
