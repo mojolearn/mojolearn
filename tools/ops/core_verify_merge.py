@@ -47,6 +47,8 @@ COUNT_KEYS = ("matched", "differs", "owed", "refused", "not_on_column", "unstabl
               # before the answer has none (0)
               "answer_correct", "answer_wrong", "answer_none", "answer_unjudged")
 EXIT_VERIFIED, EXIT_MISMATCH, EXIT_CANNOT_RUN, EXIT_NO_REFERENCE = 0, 1, 4, 5
+#: the provenance words a reused unit's document may hold otherwise than the units that ran (`merge`)
+REUSED_FREE = ("version", "verify_data", "verify_seal")
 #: `timeout`'s exit when it stopped the unit (GNU coreutils), and with --kill-after's KILL
 TIMED_OUT = (124, 137)
 
@@ -89,7 +91,7 @@ def merge(out, units):
     counts = {k: 0 for k in COUNT_KEYS}
     cells, lines, info = [], [], {}
     first, first_reused = None, False
-    provs = []  # (unit, provenance) of every unit document taken
+    provs = []  # (unit, provenance, ran / reused) of every unit document taken
     ran_versions = set()  # audit changed-only: the version words of the units that ran (one library: one word)
     failed = []
     problems = []  # audit verify-parts: coverage and exit disagreements, each a failed column
@@ -133,15 +135,21 @@ def merge(out, units):
         # found it version-free (its bytes and key are the prior's; only the version word of its document differs):
         # the provenance is compared less "version" for a reused unit; every unit that ran must agree whole, and the
         # column's version is the library's (a unit that ran, else the bound keys' version: column_version below)
+        # audit w1111a: and less the words of the WHOLE index ("verify_data", "verify_seal"), which move with any unit's
+        # test: a reused unit's own data are the prior's by its key's "verify_part" (tools/release_changed.py). Until then
+        # a column with one unit rerun for its tests and the others taken was refused here. The units that ran must agree
+        # on them too: each document is compared with the first one and with the first that ran
         if doc is not None:
             prov = doc.get("provenance") or {}
-            cmp = {k: v for k, v in prov.items() if k != "version"}
-            if provs and cmp != {k: v for k, v in provs[0][1].items() if k != "version"}:
-                problems.append("unit %s: provenance %s is not unit %s's %s" % (
-                    u, json.dumps(prov, sort_keys=True)[:160], provs[0][0], json.dumps(provs[0][1], sort_keys=True)[:160]))
+            for other, theirs, was in provs[:1] + [p for p in provs if p[2] == "ran"][:1]:
+                free = ("version",) if status == was == "ran" else REUSED_FREE
+                if {k: v for k, v in prov.items() if k not in free} != {k: v for k, v in theirs.items() if k not in free}:
+                    problems.append("unit %s: provenance %s is not unit %s's %s" % (
+                        u, json.dumps(prov, sort_keys=True)[:160], other, json.dumps(theirs, sort_keys=True)[:160]))
+                    break
             if status == "ran":
                 ran_versions.add(str(prov.get("version")))
-            provs.append((u, prov))
+            provs.append((u, prov, status))
         if doc is None:
             status = ("timed out" if rc in TIMED_OUT else "crashed" if rc is not None and rc not in (0, 1, 4, 5)
                       else "no document")

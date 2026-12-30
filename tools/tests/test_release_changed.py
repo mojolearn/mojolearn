@@ -943,6 +943,32 @@ def test_the_merge_takes_the_column_version_from_the_library(tmp_path, monkeypat
     assert M.merge(out, ["a", "c"]) == M.EXIT_CANNOT_RUN
 
 
+def test_the_merge_takes_a_reused_unit_across_another_units_test_edit_only(tmp_path, monkeypatch):
+    """audit w1111a: "verify_data" is the sha256 of the whole index, so it moves with any unit's test: a reused unit's
+    document (its own data are the prior's by its key) is merged beside it, in either order; two units that RAN on two
+    indexes, or a reused one of another schema, are a coverage fault still."""
+    import core_verify_merge as M
+    monkeypatch.setattr(M, "index_counts", lambda: (3, {"a": 1, "b": 1, "c": 1}))
+
+    def merged(name, **units):
+        out = tmp_path / name
+        for u, (data, schema, reused) in units.items():
+            d = out / "units" / u
+            d.mkdir(parents=True)
+            prov = {"version": "0.9.2", "numeric_mode": "identical", "schema_hash": schema, "verify_data": data,
+                    "verify_seal": "unsealed development tables"}
+            (d / "core-verify.json").write_text(json.dumps({"format": M.EVIDENCE_FORMAT, "exit": 0, "provenance": prov,
+                                                            "cells": [{"lane": "L" + u}], "counts": {"matched": 1}}))
+            (d / "rc").write_text("0\n")
+            if reused:
+                (d / "reused").write_text("prior key k\n")
+        return M.merge(out, list(units)), json.loads((out / "core-verify.json").read_text())["provenance"]["verify_data"]
+    assert merged("one", a=("new", "1", False), b=("old", "1", True), c=("older", "1", True)) == (0, "new")
+    assert merged("two", a=("old", "1", True), b=("new", "1", False), c=("new", "1", False)) == (0, "new")
+    assert merged("three", a=("old", "1", True), b=("new", "1", False), c=("other", "1", False))[0] == M.EXIT_CANNOT_RUN
+    assert merged("four", a=("new", "1", False), b=("old", "2", True), c=("new", "1", False))[0] == M.EXIT_CANNOT_RUN
+
+
 def test_index_lanes_reads_the_generated_index(tmp_path):
     # lane w591: the index is a data file beside the packaged models of the tree whose src/ is given
     src = tmp_path / "src"
