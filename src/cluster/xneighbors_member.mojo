@@ -2587,15 +2587,32 @@ def _oc_query(slot: _SlotPtr, call: _CallPtr, result: Int, what: String) raises:
         request.reference_rows = supports
     if offset and request.path != OC_QUERY_FUSED_LABELS:
         request.offset = slot[].oc_rho
-    if request.path != OC_QUERY_FUSED_LABELS and (offset or request.path != OC_QUERY_KERNEL_PRODUCT):
-        call[].came_home()  # the scores before the offset, or the kernel matrix before the product
+    # the steps between the operations: the kernel matrix before the product, the scores before the offset, the decision
+    # before its sign. (lane w1144) Of rows in a slot answered into one they stay in slots of this call's own
+    var gram = HandedSlot()
+    var scores = HandedSlot()
+    var decision = HandedSlot()
+    var product = request.path == OC_QUERY_KERNEL_PRODUCT
+    if request.path != OC_QUERY_FUSED_LABELS and (offset or not product):
+        if call[].x.data < 0 and call[].dst.data < 0:
+            if not product:
+                _ = gram.make(call[].route, rows, max(supports, 1))
+            if offset:
+                _ = scores.make(call[].route, rows, 1)
+            if labels:
+                _ = decision.make(call[].route, rows, 1)
+        else:
+            call[].came_home()
     var driver = XnDriver(call[].route.entry.call)
     if labels:
-        oc_labels_run(driver, request, call[].dst.data)
+        oc_labels_run(driver, request, call[].dst.data, gram.word(), scores.word(), decision.word())
     elif offset:
-        oc_decision_run(driver, request, call[].dst.data)
+        oc_decision_run(driver, request, call[].dst.data, gram.word(), scores.word())
     else:
-        oc_query_run(driver, request, call[].dst.data)
+        oc_query_run(driver, request, call[].dst.data, gram.word())
+    _ = gram.given()  # (each slot is read by the operations above: `HandedSlot` frees it when this value ends)
+    _ = scores.given()
+    _ = decision.given()
 
 
 def _oc_export(slot: _SlotPtr, call: _CallPtr) raises:

@@ -1,13 +1,13 @@
 diff --git a/capi/mojolearn_core_capi.mojo b/capi/mojolearn_core_capi.mojo
 --- a/capi/mojolearn_core_capi.mojo
 +++ b/capi/mojolearn_core_capi.mojo
-@@ -10258,9 +10258,7 @@
-             # lane w1025: an n x n matrix ('precomputed') is read where it lies by the spectral estimators (fit, predict)
-             # and by the fits of AgglomerativeClustering, FeatureAgglomeration, DBSCAN, OPTICS and AffinityPropagation,
-             # whose kinds answer below; the other families' members read its words on the host
--            if (entry[].record.precomputed and family != MEMBER_FAMILY_SPECTRAL
+@@ -10312,9 +10312,7 @@
+             # and by the fits of AgglomerativeClustering, FeatureAgglomeration, DBSCAN, OPTICS, AffinityPropagation and (lane
+             # w1144) HDBSCAN, and by OneClassSVM and KernelPCA (their queries too), whose kinds answer below; the other
+             # families' members read its words on the host
+-            if (entry[].record.precomputed and family != MEMBER_FAMILY_SPECTRAL and family != MEMBER_FAMILY_XNEIGHBORS
 -                    and not (op == MEMBER_OP_FIT and (family == MEMBER_FAMILY_HIERARCHY or family == MEMBER_FAMILY_DENSITY
--                                                      or family == MEMBER_FAMILY_XCLUSTER))):
+-                                                      or family == MEMBER_FAMILY_XCLUSTER or family == MEMBER_FAMILY_HDBSCAN))):
 +            if entry[].record.precomputed:  # SABOTAGE w1025-matrix-home: no square matrix is read where it lies
                  return CAPI_OK
              # THE KIND'S OWN BITS ANSWER, WHATEVER THE FAMILY AND THE VENDOR (lane w1132): the host door leaves a hand-off X
