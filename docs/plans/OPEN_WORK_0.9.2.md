@@ -2292,3 +2292,27 @@ settings that the rules of OTHER families still take as numbers, each a row of w
 5. THEN finite elements: once 1 to 3 exist it is assembly plus meshes on top of machinery we have (operators, multigrid,
    gradients through a linear solve), not a from-scratch framework. It is built then. A specific user or use case that
    needs unstructured geometry moves it earlier.
+
+## The optimizer and automatic differentiation in composition: the ten items (Andrew, 2026-12-30)
+
+Andrew: "we are also doing all of this ... right? and added into our plan if not underway already? ... please do what is best."
+
+| # | Item | Priority | State on 2026-12-30 | Lane track |
+|---|---|---|---|---|
+| 1 | Fusion through differentiable chains, including backward | very high | forward chain fusion written (lane w1176, off until its A/B); the backward is not | A |
+| 2 | Training memory planning and buffer reuse | very high | inference memory plan exists (phase 1); training's is not written | B |
+| 3 | Reuse forward values during backward | high | not written | C |
+| 4 | Matrix multiplication + bias + activation fusion | high | designed in phase 1 (fuse_linear), held: its equality claim to be read through | B |
+| 5 | Fuse elementwise operations into reductions | high | not written | A |
+| 6 | Constant folding with correct invalidation | high | designed in phase 1, held: its invalidation claim to be read through | B |
+| 7 | Optimize composed scientific solver gradients | high | PDE adjoints with checkpointing written (lane w1187); the shared stepper and SDE adjoint in flight (lane w1189); one treatment across integrate / pde / sde / optimize is not written | E |
+| 8 | Additional fast-mode arithmetic transformations | medium-high | two fast-only passes written (lane w1176), A/B owed; FMA in chains, wider folds, mixed precision not written | A (FMA), D |
+| 9 | Activation checkpointing and selective recomputation | medium-high | not written | B |
+| 10 | Broader higher-order differentiation optimization | medium | not written | C |
+
+Tracks are serial inside (their items edit the same files) and parallel across: A = the chain kernels
+(src/autograd/import_ops.mojo, fold files); B = the planner (src/autograd/program_optimize.mojo and the memory plan);
+C = the rules' forward / backward value reuse and higher order; D = fast-only folds and precision; E = the solver
+gradients, after the stepper lane. Every pass is a switch, off until its A/B on NVIDIA (AGENTS.md "Experiments"); a
+pass that proves the same operations in the same order is ELIGIBLE to become the `identical` default by that A/B; a
+pass that reorders arithmetic is `fast` only. Each writing lane is followed by its audit-and-fix lane.
