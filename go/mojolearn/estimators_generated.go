@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 17
 
-const schemaHash int64 = 488257085073508702
+const schemaHash int64 = 581208514108897680
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -52137,7 +52137,7 @@ var programInspectMethod = &methodInfo{name: "inspect", op: opPredict, fitOutput
 // Outputs:
 //   - report: A JSON object: original_nodes, nodes_removed, optimization, input_shapes,
 //     output_shapes, parameter_shapes, nodes (one row per node: node, source_node, value, op, code,
-//     inputs, integers and floats) and outputs (the value each output reads).
+//     family, inputs, integers and floats) and outputs (the value each output reads).
 //
 // Inspect runs the Python method inspect (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(ProgramInspectArgs{...}), or Arg(name, v) by name; it returns report (data).
 func (e *Program) Inspect(opts ...CallOption) (Array, error) {
@@ -52990,7 +52990,7 @@ var importedProgramInspectMethod = &methodInfo{name: "inspect", op: opPredict, f
 // Outputs:
 //   - report: A JSON object: original_nodes, nodes_removed, optimization, input_shapes,
 //     output_shapes, parameter_shapes, nodes (one row per node: node, source_node, value, op, code,
-//     inputs, integers and floats) and outputs (the value each output reads).
+//     family, inputs, integers and floats) and outputs (the value each output reads).
 //
 // Inspect runs the Python method inspect (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(ImportedProgramInspectArgs{...}), or Arg(name, v) by name; it returns report (data).
 func (e *ImportedProgram) Inspect(opts ...CallOption) (Array, error) {
