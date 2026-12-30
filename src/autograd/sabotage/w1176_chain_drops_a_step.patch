@@ -1,0 +1,10 @@
+diff --git a/autograd/chain_api.mojo b/autograd/chain_api.mojo
+--- a/autograd/chain_api.mojo
++++ b/autograd/chain_api.mojo
+@@ -321,5 +321,5 @@
+     # step that read it would have filled it) and bound to one slot
+     var a = Args()
+-    a.i0 = steps
++    a.i0 = steps - 1  # SABOTAGE w1176-chain-drops-a-step (lane w1176): the one launch runs one step fewer than the chain holds
+     a.i1 = rows
+     a.i2 = cols
