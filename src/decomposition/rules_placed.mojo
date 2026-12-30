@@ -23,7 +23,7 @@ none. Unsafe memory operations: none."""
 from autograd.function_rule_kit import RuleCall, RULE_EQ
 from autograd.function_rule_state import RuleStatement
 from autograd.function_rule_steps import _index
-from decomposition.rules_codes import choices_coded
+from autograd.function_rule_support import _on_support
 
 comptime _MOST_VALUES = 67108864
 
@@ -73,10 +73,32 @@ def placed_state(call: RuleCall, mut s: RuleStatement, word: String) raises -> I
     if x < 0:
         return -1
     if word == "factored":
-        return choices_coded(s, x, s.others[0], s.answer, String("cd"))
+        return _factored(call, s, x)
     if word == "topics":
         return _topics(call, s, x)
     return _near(call, s, x, word == "geodesic")
+
+
+# ================================================================================================ factors
+def _factored(call: RuleCall, mut s: RuleStatement, x: Int) raises -> Int:
+    """The rows w of X = W H on the components each uses: (H H' + r I)_SS w_S = (H x)_S less a constant, r the squared part of
+    the penalty on W, features x alpha_W x (1 - l1_ratio) (x_decomp/nmf_native_api.mojo `nmf_regularization`; audit w1106l: the
+    rule read no penalty, and a penalized fit's slope was the plain one's). Its absolute part is the constant."""
+    var components = s.others[0]
+    var n = s.p.dim(x, 0)
+    var k = s.p.dim(components, 0)
+    if n * k * k > _MOST_VALUES or s.p.shapes[s.answer].count() != n * k:
+        return -1
+    var turned = s.p.transpose(components)
+    var gram = s.p.matmul(components, turned)
+    var ridge = Float64(s.p.dim(x, 1)) * call.real("alpha_W", 0.0) * (1.0 - call.real("l1_ratio", 0.0))
+    if ridge != 0.0:
+        var unit = s.p.pattern(k, RULE_EQ)
+        var added = s.p.scale(unit, Float32(ridge))
+        gram = s.p.add(gram, added)
+    var products = s.p.matmul(x, turned)
+    var code = s.p.reshape(s.answer, [n, k])
+    return _on_support(s, gram, products, code)
 
 
 # ================================================================================================ topics

@@ -45,7 +45,7 @@ MinCovDet.error_norm,EllipticEnvelope.error_norm|distance|||
 PCA.fit_transform|stated||whiten,svd_solver|scores
 ClassicalMDS.fit_transform|stated||metric|scores
 DictionaryLearning.transform,MiniBatchDictionaryLearning.transform,SparseCoder.transform|stated||transform_algorithm,split_sign,#components_|coded
-NMF.transform|stated||solver,#components_|factored
+NMF.transform|stated||solver,alpha_W,l1_ratio,#components_|factored
 LatentDirichletAllocation.transform|stated|||topics
 Isomap.transform|stated||n_neighbors,radius,metric,p,#fit_X_|geodesic
 LocallyLinearEmbedding.transform|stated||n_neighbors,reg,#fit_X_|barycentre
