@@ -78,7 +78,7 @@ from core.member_store import MemberStore
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.host_finite_scan import host_all_finite_f64, host_all_finite_f32
 from causal.common import (
-    F64P, F32P, U8P, I64P, f32_at, f64_at, ptr32, ptr64, inference, Inference, copy64, any_not_binary, count_treated, hstack_f32,
+    F64P, F32P, U8P, I64P, f32_at, f64_at, ptr32, ptr64, inference, Inference, copy64, any_not_binary, count_treated, count_where, hstack_f32,
     mean_of, to_i64, fixed_sum, scale64, gather_f64, gather_rows_f32, to_f32, arm_codes, arm_values,
     nan_word, rows_where,
 )
@@ -1205,7 +1205,7 @@ def _smallest_arm(t: _Vec, n: Int, arms: Int) -> Int:
         return min(treated, n - treated)
     var least = n
     for a in range(arms):  # driver-loop: over the arms (each count split over the host's cores)
-        least = min(least, len(rows_where(t.ptr(), n, Float64(a))))
+        least = min(least, count_where(t.ptr(), n, Float64(a)))
     return least
 
 
