@@ -71,13 +71,12 @@ from core.device_array_rule import DEVICE_ARRAY_OWN, DEVICE_LEND_KEEPS
 from core.device_lent import LentAnswers, lent_home, lent_home_counted, words_home
 from core.device_route import DeviceRoute
 from core.device_write import on_device
-from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_Y_FIT, MEMBER_OP_FIT
+from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_OP_FIT
 from core.member_device_io import (
     MemberHandoff, MemberLent, member_handoff_adopt, member_handoff_home, member_handoff_rows, member_words_view,
 )
 from core.member_host_door import member_host_mask
 from core.member_predict_dst import MemberLeft
-from core.meta_words import meta_admit_renews
 from core.member_held_block import MEMBER_BLOCK_HELD, MEMBER_HELD_CARRY
 from core.member_labels import MemberLabels
 from core.member_schema import schema_find
@@ -91,7 +90,7 @@ from core.member_host_door import MemberNamed, member_host_call_result, MEMBER_L
 from core.member_host_params import member_host_named_state
 from core.member_state_table import member_state_find
 from core.member_state_drop import member_state_free_made, member_state_mint_or_free  # lane w904: the one hand-off
-from core.held_state_fit import held_state_fit  # lane w1072: the fit of a held state, one body with a boosting's start
+from core.held_state_fit import held_state_fit, state_fit_reads_y  # lane w1072: the fit of a held state, one body with a boosting's start
 from core.meta_words import META_EXPORT_RELEASE  # audit iterimp-save: THE NESTED ADOPTION of a carried fit
 from core.result_store import ResultArray
 from core.host_parallel import host_parallelize
@@ -446,14 +445,10 @@ def _takes_lent(s: _StatePtr) -> Bool:
 
 
 def _fit_reads_y(handle: Int) raises -> Bool:
-    """Whether the model `handle` is fitted on a y in a slot beside its X, by the rule a session's own fit of it goes by (capi
-    `_member_reads_inside`), its folds aside: a model that splits its rows gets host targets."""
+    """Whether the model `handle` is fitted on a y in a slot beside its X, by the rule a session's own fit of it goes by
+    (core/held_state_fit.mojo `state_fit_reads_y`)."""
     var entry = member_state_find(handle)
-    ref record = entry[].record
-    if (record.y_raw or record.index < 0 or len(record.cv_spec) > 0 or len(record.fold_test_ends) > 0
-            or (member_host_mask(entry[].plan, entry[].state) & MEMBER_DEVICE_Y_FIT) == 0):
-        return False
-    return not meta_admit_renews(entry[].plan)
+    return state_fit_reads_y(entry, member_host_mask(entry[].plan, entry[].state))
 
 
 def _model_rows(mut a: _In, there: Bool, handle: Int, mut held: _Lent) raises -> MemberMatrix:

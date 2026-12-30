@@ -253,9 +253,7 @@ from core.seam_meta import seam_meta_admit_result, seam_meta_search_notices_keep
 from core.attribute_made import made_attribute, made_attribute_names  # lane w1107: an estimator made at the read
 from core.seam_meta import seam_meta_names_serves, seam_meta_names_out  # lane w28-compose: a composition's names
 from core.meta_words import meta_search_renews
-from core.meta_words import meta_more_renews  # lane w1090i: `_member_reads_inside`
-from core.meta_words import meta_y_there  # lane w1143: the same
-from core.msel_split_words import msel_spec_stratified  # audit w1090g: `_member_reads_inside`, splits of the rows alone
+from core.held_state_fit import state_fit_reads_y  # lane w1196: `_member_reads_inside`
 from core.meta_words import meta_names_at_fit  # lane w28-compose: columns by name read at the fit
 from core.meta_make_names import meta_columns_based  # lane w28-compose: a 1-based language's column indices
 from core.member_notice_text import member_notices_render_named  # lane doors-meta D4: a notice naming a state value
@@ -389,8 +387,6 @@ from core.device_array_rule import DEVICE_ARRAY_OWN
 from core.member_abi import MEMBER_DEVICE_X_QUERY
 # lane w1090: a fit's y beside its X
 from core.member_abi import MEMBER_DEVICE_Y_FIT
-from core.member_families import MEMBER_FAMILY_XLINEAR
-from core.meta_words import meta_admit_renews
 from core.member_device_io import MemberAnswer, MemberLent, member_device_x, member_handoff_route
 from core.member_device_io import member_handoff_home  # lane w1143: `_strided_in`
 from core.member_predict_dst import member_lent_floats
@@ -10594,17 +10590,8 @@ def _member_reads_inside(family: Int, state: Int, op: Int, query: Int, reads: In
                 # whose splitter's programs do not read the store that holds the slot brings y home itself, once, counted
                 # (`_y_stays`, ensemble/ensemble_member.mojo `_search_y_stays`: `msel_spec_slot_ok`). Before, this answer
                 # held back the y of every fit under StratifiedKFold, StratifiedShuffleSplit and their kin
-                var searches = family == MEMBER_FAMILY_ENSEMBLE and meta_search_renews(entry[].plan)
-                var splits = len(entry[].record.cv_spec) > 0 or len(entry[].record.fold_test_ends) > 0
-                # (lane w1143: and a Stacking, a calibration, a MultiOutputClassifier and a chain, `meta_y_there`)
-                var reads_there = family == MEMBER_FAMILY_ENSEMBLE and (searches or meta_more_renews(entry[].plan)
-                                                                       or meta_y_there(entry[].plan))
-                if splits and (family == MEMBER_FAMILY_XLINEAR or family == MEMBER_FAMILY_PREP or reads_there):
-                    splits = False  # (lane w1108: a TunedThresholdClassifierCV too, whose folds are written from the slot)
-                var y_too = (op == MEMBER_OP_FIT and (mask & MEMBER_DEVICE_Y_FIT) != 0
-                             and not entry[].record.y_raw and entry[].record.index >= 0 and not splits
-                             # (lane w1090i: a FixedThresholdClassifier's admission codes labels where they lie too)
-                             and (family != MEMBER_FAMILY_ENSEMBLE or reads_there or not meta_admit_renews(entry[].plan)))
+                # (lane w1196: the rule itself is core/held_state_fit.mojo's, which the holders of a nested fit ask too)
+                var y_too = op == MEMBER_OP_FIT and state_fit_reads_y(entry, mask)
                 if op == MEMBER_OP_PARTIAL_FIT:
                     # (lane w1108: a partial_fit draws no split and is admitted once, at the construction: its batch's
                     # labels are coded where they lie, core/member_partial_there.mojo)

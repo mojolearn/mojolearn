@@ -52,6 +52,13 @@ comptime NESTED_START_LINEAR = 7
 comptime NESTED_START_MASK = 8
 #: ints [an estimator] -> 1 where copies of it may be made, fitted and asked on several host threads at once, else 0
 comptime NESTED_START_APART = 9
+#: ints [an estimator] -> what NESTED_START_FIT reads in hand-off slots for it, NESTED_SLOT_* bits; an array given in a slot
+#: that its bit does not name is brought home once, counted
+comptime NESTED_START_SLOTS = 10
+#: X and, beside it, y (float32 targets, or int32 class codes)
+comptime NESTED_SLOT_TARGETS = 1
+#: and the float32 sample weights
+comptime NESTED_SLOT_WEIGHTS = 2
 #: a LogisticRegression: C, tol, max_iter, fit_intercept (0 / 1), its penalty (0 None, 1 'l1', 2 'l2')
 comptime NESTED_LINEAR_LOGISTIC = 0
 #: a LinearRegression: fit_intercept
@@ -85,6 +92,12 @@ def nested_start_linear(which: Int, settings: List[Float64]) raises -> Int:
 
 def nested_start_mask(estimator: Int) raises -> Int:
     return _run(NESTED_START_MASK, List[Int](), [estimator])
+
+
+def nested_start_slots(estimator: Int) raises -> Int:
+    """What `nested_start_fit` of this estimator reads in hand-off slots (NESTED_SLOT_*), given each array's word
+    (core/fold_x_word.mojo); 0 on a CPU column. Once per fit."""
+    return _run(NESTED_START_SLOTS, List[Int](), [estimator])
 
 
 def nested_start_apart(estimator: Int) raises -> Bool:
