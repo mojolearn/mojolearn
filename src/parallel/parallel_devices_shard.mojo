@@ -632,11 +632,9 @@ def devices_fit_scaler(entry: MemberStatePtr, mut call: MemberCall, devices: Lis
     var devices_at = Int(devices.unsafe_ptr())
     var entry_at = Int(entry)
     var w = call.weights  # StandardScaler's sample_weight (rows 0: none), the caller's words for the whole call
-    # THE COLUMN BLOCKS (preprocessing/column_blocks_device.mojo): X up once, every block's columns on its own device before
-    # the units run, each in a slot of the member store there that its unit frees (-1 then)
+    # THE COLUMN BLOCKS (preprocessing/column_blocks_device.mojo): X up, the blocks' columns on their own devices before the
+    # units run, each in a slot of the member store there that its unit frees (-1 before and after)
     var slots = List[Int](length=n_shards, fill=-1)
-    _scaler_blocks(entry, x, bounds, devices, slots)
-    _ = len(held)  # X's cast, read by the cut above
     var slots_at = Int(slots.unsafe_ptr())
 
     def _unit(dev: Int) {imm parts_at, imm kept_at, imm errors_at, imm bounds_at, imm devices_at, imm entry_at,
@@ -652,6 +650,8 @@ def devices_fit_scaler(entry: MemberStatePtr, mut call: MemberCall, devices: Lis
                     var lo = b[unsafe_offset=2 * r]
                     var hi = b[unsafe_offset=2 * r + 1]
                     var block = _IntP(unsafe_from_address=slots_at)
+                    if block[unsafe_offset=r] < 0:
+                        continue  # a block of another round
                     var twin = par_twin_unfitted(src)
                     try:
                         var unit = MemberCall(twin.plan.route, twin.state)
@@ -673,16 +673,20 @@ def devices_fit_scaler(entry: MemberStatePtr, mut call: MemberCall, devices: Lis
         except error:
             (ParStrP(unsafe_from_address=errors_at).unsafe_offset(dev))[] = String(error)
 
-    par_dispatch(_unit, n_dev)
+    var done = 0
+    while done < n_shards:  # driver-loop: over the rounds (one, unless the devices have no memory for their share of X)
+        done = _scaler_blocks(entry, x, bounds, devices, slots, done)
+        par_dispatch(_unit, n_dev)
+        for r in range(done):  # driver-loop: over the blocks no unit reached (a unit refused before them)
+            if slots[r] >= 0:
+                var freeing = par_hold_device(devices[r % n_dev])
+                _scaler_block_free(entry, _IntP(unsafe_from_address=slots_at).unsafe_offset(r))
+                device_plan_release(freeing)
+        par_errors_raise(errors)
+    _ = len(held)  # X's cast, read by the cuts above
     _ = len(bounds)
-    for r in range(n_shards):  # driver-loop: over the blocks no unit reached (a unit refused before them)
-        if slots[r] >= 0:
-            var freeing = par_hold_device(devices[r % n_dev])
-            _scaler_block_free(entry, _IntP(unsafe_from_address=slots_at).unsafe_offset(r))
-            device_plan_release(freeing)
     _ = len(slots)
     _ = len(devices)
-    par_errors_raise(errors)
     _scaler_publish(entry, parts, bounds, d)
     if kept.shape_set and len(kept.shape) > 0:
         kept.shape[0] = d
@@ -690,19 +694,21 @@ def devices_fit_scaler(entry: MemberStatePtr, mut call: MemberCall, devices: Lis
     entry[].record.fitted = True
 
 
-def _scaler_blocks(entry: MemberStatePtr, x: MemberMatrix, bounds: List[Int], devices: List[Int], mut slots: List[Int]) raises:
-    """The column blocks of a scaler's fit cut on the first device (core/scaler_native_api.mojo SCALER_OP_COLUMN_BLOCKS), block
-    r on device r mod D; their slots. X's words are read by the one call. Once per fit."""
-    var blocks = len(slots)
+def _scaler_blocks(entry: MemberStatePtr, x: MemberMatrix, bounds: List[Int], devices: List[Int], mut slots: List[Int],
+                   done: Int) raises -> Int:
+    """The column blocks of a scaler's fit from block `done` on, cut on the first device (core/scaler_native_api.mojo
+    SCALER_OP_COLUMN_BLOCKS), block r on device r mod D; their slots, for as many of them as the devices take now: the block
+    after the last of those. X's words are read by the one call. Once a round."""
+    var blocks = len(slots) - done
     var first = List[Int](capacity=blocks)
     var width = List[Int](capacity=blocks)
     var on = List[Int](capacity=blocks)
-    for r in range(blocks):  # driver-loop: over the column blocks (their ranges)
+    for r in range(done, len(slots)):  # driver-loop: over the column blocks (their ranges)
         first.append(bounds[2 * r])
         width.append(bounds[2 * r + 1] - bounds[2 * r])
         on.append(devices[r % len(devices)])
     var a: List[Int] = [x.data, Int(first.unsafe_ptr()), Int(width.unsafe_ptr()), Int(on.unsafe_ptr()),
-                        Int(slots.unsafe_ptr())]
+                        Int(slots.unsafe_ptr()) + 8 * done]
     var p: List[Int] = [x.rows, x.cols, blocks, room_cells()]
     var cutting = par_hold_device(devices[0])
     try:
@@ -712,6 +718,12 @@ def _scaler_blocks(entry: MemberStatePtr, x: MemberMatrix, bounds: List[Int], de
     _ = len(first)  # read through their addresses by the call
     _ = len(width)
     _ = len(on)
+    var upto = done
+    while upto < len(slots) and slots[upto] >= 0:  # driver-loop: over the column blocks placed
+        upto += 1
+    if upto == done:
+        raise Error("RuntimeError: mojolearn core: a scaler's fit over several devices placed no column block")
+    return upto
 
 
 def _scaler_block_free(entry: MemberStatePtr, slot: _IntP):

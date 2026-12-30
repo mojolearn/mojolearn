@@ -109,7 +109,8 @@ comptime SCALER_OP_TRANSFORM_SLOT = 9
 # (preprocessing/column_blocks_device.mojo). COLUMN_BLOCKS a: [x, the blocks'
 # first columns, their widths, their devices, the slots written: Ints] i: [n, d,
 # blocks, the room's cells] -> the words staged between two AMD devices. The
-# host column refuses it.
+# slots from the first block its device has no memory for on are left as they
+# were. The host column refuses it.
 comptime SCALER_OP_COLUMN_BLOCKS = 10
 comptime SCALER_OP_COUNT = 11
 
