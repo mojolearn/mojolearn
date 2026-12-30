@@ -502,7 +502,8 @@ def _of_numbers(route: MetricRoute, cluster: EntryRef, words: List[String], plai
                 count: Int, width: Int, mark: Int, mut notices: List[Float64]) raises -> Float64:
     """The metric's row `plain` over y and an answer that the route reads as numbers."""
     if plain.outs <= 1 and plain.family != _F_CLUSTER and not msel_scorer_float_proba(plain) and width > 1:
-        raise _mix_error(route, truth, response, count, width)
+        var refused = _mix_error(route, truth, response, count, width)  # (a raising call's answer is raised from a name)
+        raise refused^
     return msel_scorer_value(route, cluster, words, plain, truth, response, count, 0, width, mark, notices)
 
 
