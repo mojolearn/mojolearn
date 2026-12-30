@@ -21,7 +21,4 @@ do not select graph clustering, nearest-neighbor or other classical algorithms.
 # Restore: git apply experiments/removed/MOJOLEARN_NI59_DROPOUT_CHANNEL.patch
 # TOMBSTONE: MOJOLEARN_NI60_DROPOUT_APPLY4 (DELETE-ARM, unmeasured opt-in, rule a) deleted 2026-11-15 by lane/expdel2-35-neural; code recoverable at 145be10898.
 # Restore: git apply experiments/removed/MOJOLEARN_NI60_DROPOUT_APPLY4.patch
-
-# Four independent FP32 accumulators amortize graph metadata or mask reads
-# without a feature-size dispatch boundary. Tails are masked by true dimensions.
-comptime NEURAL_AUX_FEATURE_TILE = 4
+# (NEURAL_AUX_FEATURE_TILE and x_cnn/neural_aux_ops.mojo, its import list with no body left, went on 2026-12-30.)

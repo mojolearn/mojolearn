@@ -2932,6 +2932,11 @@ Deletions reversed by new evidence. The code is back on main; the section and th
 | [`MOJOLEARN_EXPERIMENT_GENERATION_ROUTE_NATIVE_ENGINE`](#generation_kv_policy-module-deleted-whole-2026-12-16) | Neural (CausalLM generation route word) | 2026-11-15 (`3075c76e9d`) | 2026-12-16 (`b6de8fc1e8`) | dead: its module had no importer, the define changed nothing; unmeasured | [MOJOLEARN_EXPERIMENT_GENERATION_ROUTE_NATIVE_ENGINE.patch](../experiments/removed/MOJOLEARN_EXPERIMENT_GENERATION_ROUTE_NATIVE_ENGINE.patch) |
 | [`MOJOLEARN_GENERATION_NATIVE_ENGINE_FORCE`](#generation_kv_policy-module-deleted-whole-2026-12-16) | Neural (CausalLM generation engine word) | 2026-11-15 (`3075c76e9d`) | 2026-12-16 (`b6de8fc1e8`) | dead: its module had no importer, the define changed nothing; unmeasured | [MOJOLEARN_GENERATION_NATIVE_ENGINE_FORCE.patch](../experiments/removed/MOJOLEARN_GENERATION_NATIVE_ENGINE_FORCE.patch) |
 | [`W682_GENERATOR_INITIALIZER_METHODS` (`Generator.kaiming_uniform`, `xavier_uniform`, `kaiming_normal`, `xavier_normal`)](#w682_generator_initializer_methods) | Public API (no duplicates; PyTorch alignment finding 2) | 2026-12-07 (lane NN2b) | 2026-12-22 (lane w682) | removed: second public names of `mojolearn.nn.init`'s functions (not an experiment, no A/B) | [W682_GENERATOR_INITIALIZER_METHODS.patch](../experiments/removed/W682_GENERATOR_INITIALIZER_METHODS.patch) |
+| [`MOJOLEARN_IDN_BN_GRID_STATS_OFF`](#mojolearn_idn_bn_grid_stats_off) | Neural (BatchNorm1d / 2d, BasicBlock) | 2026-10-11 (`99a300849`) | 2026-12-30 (`12e208608c`) | old path of a decided A/B (grid statistics 0.471 / 0.486 / 0.916) | [MOJOLEARN_IDN_BN_GRID_STATS_OFF.patch](../experiments/removed/MOJOLEARN_IDN_BN_GRID_STATS_OFF.patch) |
+| [`MOJOLEARN_IDN_MAMBA_RMS_TREE_OFF`](#mojolearn_idn_mamba_rms_tree_off) | Neural (Mamba RMSNorm row fold) | 2026-10-04 (`391d6821c3`) | 2026-12-30 (`12e208608c`) | old path, no A/B recorded | [MOJOLEARN_IDN_MAMBA_RMS_TREE_OFF.patch](../experiments/removed/MOJOLEARN_IDN_MAMBA_RMS_TREE_OFF.patch) |
+| [`MOJOLEARN_MAMBA3_LEGACY_TRACE_SLICES`](#mojolearn_mamba3_legacy_trace_slices) | Neural (Mamba-3 trace slices) | 2026-09-09 (`16b650a670`) | 2026-12-30 (`12e208608c`) | old path, no A/B recorded | [MOJOLEARN_MAMBA3_LEGACY_TRACE_SLICES.patch](../experiments/removed/MOJOLEARN_MAMBA3_LEGACY_TRACE_SLICES.patch) |
+| [`MOJOLEARN_BYTE_LM_HOST_TOKEN_SPLIT_OFF`](#mojolearn_byte_lm_host_token_split_off) | Neural (byte LM, CPU column) | 2026-11-15 (`3075c76e9d`) | 2026-12-30 (`12e208608c`) | old path, no A/B recorded (the CPU is never raced) | [MOJOLEARN_BYTE_LM_HOST_TOKEN_SPLIT_OFF.patch](../experiments/removed/MOJOLEARN_BYTE_LM_HOST_TOKEN_SPLIT_OFF.patch) |
+| [`NEURAL_ENTRY_TABLES`](#neural_entry_tables) | Neural (the separate images' entry tables) | 2026-11-11 | 2026-12-30 (`b49d4512e4`, `e890243e96`, `5681300d6d`) | removed: nothing in the one library read them (not an experiment, no A/B) | none (recoverable at each commit's parent) |
 
 ## Trees
 
@@ -28211,3 +28216,72 @@ path is what it was. All three deleted by `b4990b3e99`; code recoverable at `555
   extratrees/checks/sabotage/w1084b_samp_raw_selection_hash.patch.
 - Files: extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels.mojo.
 - Restore: `git apply experiments/removed/MOJOLEARN_ET_RAW_SELECTION_HASH.patch`, then delete the refusal.
+
+## The neural stack's superseded paths (2026-12-30, lane w1134)
+
+### MOJOLEARN_IDN_BN_GRID_STATS_OFF
+
+- What it kept: the blocked per-channel folds (`BN_FOLD_BLOCK`, one thread a channel and block) of BatchNorm1d,
+  BatchNorm2d and BasicBlock, beside the grid statistics that replaced them.
+- Evidence: A/B on main c8ef6c66d, one run per arm: batchnorm1d 0.471 (NVIDIA 0.589, AMD 0.354), batchnorm2d 0.486
+  (0.647, 0.326), resnet-block 0.916; nv2 v0087, amd a1669; quality re-race nv2 v0137 / v0138, amd a1719 / a1720.
+  Verdict: the grid statistics are the default since 2026-10-11 and their old path is deleted.
+- Deleted by `12e208608c`; code recoverable at `12e208608c^`. Files: x_cnn/ops.mojo, x_cnn/device.mojo,
+  x_cnn/host/ops_host.mojo. The element functions (`bn_blk_*`) stay: the rank-n batch, group and instance norms run them.
+- Bits: none (no default build compiled the old path).
+- Restore: `git apply experiments/removed/MOJOLEARN_IDN_BN_GRID_STATS_OFF.patch`, then delete the refusal in
+  core/experiment_guards_neural.mojo.
+
+### MOJOLEARN_IDN_MAMBA_RMS_TREE_OFF
+
+- What it kept: one serial chain per row for the Mamba blocks' RMSNorm sum of squares in an `identical` build. A `fast`
+  build still runs that chain.
+- Evidence: no A/B recorded since 2026-10-04. Verdict: deleted.
+- Deleted by `12e208608c`; code recoverable at `12e208608c^`. Files: mamba/checks/mamba_rms_fold.mojo. Bits: none.
+- Restore: `git apply experiments/removed/MOJOLEARN_IDN_MAMBA_RMS_TREE_OFF.patch`, then delete the refusal.
+
+### MOJOLEARN_MAMBA3_LEGACY_TRACE_SLICES
+
+- What it kept: the Mamba-3 block's trace slices downloaded and repacked with the trace off, then discarded.
+- Evidence: no A/B recorded since 2026-09-09. Verdict: deleted.
+- Deleted by `12e208608c`; code recoverable at `12e208608c^`. Files: mamba/impl/modules/mamba3.mojo. Bits: none.
+- Restore: `git apply experiments/removed/MOJOLEARN_MAMBA3_LEGACY_TRACE_SLICES.patch`, then delete the refusal.
+
+### MOJOLEARN_BYTE_LM_HOST_TOKEN_SPLIT_OFF
+
+- What it kept: the CPU byte LM's forward with no split inside a row when the batch is smaller than the workers.
+- Evidence: none; its row was owed since 2026-11-15 and the CPU is never raced. Verdict: deleted.
+- Deleted by `12e208608c`; code recoverable at `12e208608c^`. Files: training/byte_lm_host.mojo. Bits: none.
+- Restore: `git apply experiments/removed/MOJOLEARN_BYTE_LM_HOST_TOKEN_SPLIT_OFF.patch`, then delete the refusal.
+
+### NEURAL_ENTRY_TABLES
+
+- What they were: while each family was its own binary, an image published its entries in slots per tier and vendor
+  (core/entry_table.mojo) and the old Python package's doors looked them up. The one library names its entries
+  (autograd/seam_nnrt_entries.mojo, capi/split/unit_nn*.mojo, the member route rows), so only native checks published
+  and read them.
+- Removed: the slots, publishers, lookups and per-image API slots of the CausalLM, neural, Samba, Mamba, byte LM,
+  sequence optimizer, x_sequence glue, CNN and GPU tokenizer tables and of the MLP, CNN and forecaster members, with the
+  old package's session owners behind them. The operation codes and word layouts stay in the same files; the checks
+  call the entries themselves.
+- Bits: none. Recoverable at: `b49d4512e4^` (CausalLM, neural, Samba, Mamba), `e890243e96^` (byte LM, sequence
+  optimizer, CNN, tokenizer), `5681300d6d^` (x_sequence glue, the members). No patch and no refusal: no define
+  selected one.
+
+### The bodies whose callers were gone
+
+No experiment and no default path; bits none. Each is recoverable at the parent of its commit.
+
+- `3f7016a841`: mamba/impl/ops/identical_scan_window.mojo, the body of the Mamba-1 window scan (MOJOLEARN_IDN_M1_SCAN=2),
+  whose arm went on 2026-11-15; patch experiments/removed/MOJOLEARN_IDN_M1_SCAN.w1134-window-body.patch.
+- `15513fd456`: x_cnn/neural_aux_ops.mojo. `13dc59ae05`: the old package's optimizer control (training/
+  optimizer_state_plan.mojo, optimizer_owner_control.mojo, optimizer_device_handle.mojo). `56f8da4ec1`:
+  transformer/native_generation_engine.mojo with core/native_execution.mojo and core/borrowed_buffer.mojo.
+- `d3b83a3f01`: x_cnn/tensor_run.mojo. `bb75314626`: training/byte_lm_block_copy.mojo, the one-launch block copy the
+  parameter and gradient views replaced on 2026-11-20.
+- `55a00b8941`, `442ed4e57b`, `bb75314626`, `e22b32ba3d`: functions of the Mamba, Transformer, training, sequence,
+  tokenizer and CNN modules that only the old Python doors, or nothing, called.
+- `bae00bbdcf`: the route record and reshape words of x_cnn/door_run.mojo. `939cfbb921`: the old doors' shape checks
+  and copies in the x_cnn `*_run` modules, sequence/xseq_neural_run.mojo and xseq_forecast_run.mojo, the state-owner
+  words and the engine and program route rules of transformer/causal_owner.mojo, and the training device reshape,
+  upload and output plans. Only their own checks called them.

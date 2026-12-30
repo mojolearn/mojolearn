@@ -1,20 +1,20 @@
-diff --git a/training/mojolearn_neural_host_impl.mojo b/training/mojolearn_neural_host_impl.mojo
---- a/training/mojolearn_neural_host_impl.mojo
-+++ b/training/mojolearn_neural_host_impl.mojo
-@@ -76,7 +76,8 @@
-     var k_in = read_f32(a[10], cache_n)
-     var v_in = read_f32(a[11], cache_n)
+diff --git a/transformer/transformer_host_binding_impl.mojo b/transformer/transformer_host_binding_impl.mojo
+--- a/transformer/transformer_host_binding_impl.mojo
++++ b/transformer/transformer_host_binding_impl.mojo
+@@ -157,7 +157,8 @@
+         k_in = read_f32(a[10], cache_n)
+         v_in = read_f32(a[11], cache_n)
      var x = read_f32(a[0], b * l * dm)
--    var out = transformer_host_forward(w, x, b, l, smax, s0, window, k_in, v_in, parts=parts)
 +    var swapped = (parts & ~3) | ((parts & 1) << 1) | ((parts >> 1) & 1)  # SABOTAGE np-parts-wrong-part (was MOJOLEARN_NP_PARTS_SABOTAGE_WRONG_PART_HOST): the q_proj and k_proj bits exchanged, the host block
-+    var out = transformer_host_forward(w, x, b, l, smax, s0, window, k_in, v_in, parts=swapped)  # SABOTAGE np-parts-wrong-part
+     var out = transformer_host_forward(
+-        w, x, b, l, smax, s0, window, k_in, v_in, carried, parts
++        w, x, b, l, smax, s0, window, k_in, v_in, carried, swapped  # SABOTAGE np-parts-wrong-part
+     )
      _write(a[12], out.y, b * l * dm)
-     _write(a[10], out.k_cache, cache_n)
-     _write(a[11], out.v_cache, cache_n)
 diff --git a/training/neural_host_dispatch.mojo b/training/neural_host_dispatch.mojo
 --- a/training/neural_host_dispatch.mojo
 +++ b/training/neural_host_dispatch.mojo
-@@ -89,6 +89,7 @@
+@@ -66,6 +66,7 @@
              x = read_f32(a[0], b * l * lp[2])
          var opts = BlockOptions.from_params(lp, 10)
          var parts = np_entry_parts(parts_word, what) if parts_word != 0 else 0

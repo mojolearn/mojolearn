@@ -268,20 +268,6 @@ def _m2_stage_sizes(b: Int, l: Int, q0: Int, dims: Mamba2Dims) -> List[Int]:
     return s^
 
 
-def mamba2_arena_floats(b: Int, l: Int, q0: Int, dims: Mamba2Dims) -> Int:
-    """The arena one Mamba-2 block call needs: weights, state, stages and
-    the input x (lane afn-mamba, MOJOLEARN_AFN_MAMBA_ARENA)."""
-    var t = MambaArena.total(_m2_weight_sizes(dims), MAMBA_GUARD)
-    t += MambaArena.total(_m2_state_sizes(b, dims), MAMBA_GUARD)
-    return t + mamba2_arena_work_floats(b, l, q0, dims)
-
-
-def mamba2_arena_work_floats(b: Int, l: Int, q0: Int, dims: Mamba2Dims) -> Int:
-    """Transient stage/input suffix; fixed weight/state views precede it."""
-    return (MambaArena.total(_m2_stage_sizes(b, l, q0, dims), MAMBA_GUARD)
-            + MambaArena.slot(b * l * dims.d_model, MAMBA_GUARD))
-
-
 struct Mamba2DeviceState(Movable):
     """Contract section 5's THREE-piece state on the device (the oracle's
     `Mamba2State`, same layouts): conv window [B, CD, 4] (PRE-conv xBC,

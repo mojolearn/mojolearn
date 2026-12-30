@@ -5429,6 +5429,7 @@ _DOC_LINES = (
     'ahlvlduk    total_order_drawn : array (F64), optional',
     'ahm3usxfProbability density function of the Bradford distribution, as scipy.stats.bradford.pdf(x, c, loc=0, scale=1): c',
     'ahm7fhvt        Rows (the row itself included) within eps that make a core sample.',
+    "ahmevv3y    launch, upload, download and host-task counts, the waits, buffers and fills of the executor a Sequential's call",
     "ahorf2yz        The local searches' bounds, (n, 2) pairs, for a method that takes them.",
     'ahphdnp6        Earth-fixed z.',
     'ahqhtwdl        The seed of the draws; None is the fixed seed 0, so a call without one gives the same answer every time. One',
@@ -11836,6 +11837,7 @@ _DOC_LINES = (
     'hyyzfnqaUpdate a QR factorization after rows or columns are inserted (scipy.linalg.qr_insert): from A = Q @ R, the',
     'hz27hrqi    cropped or zero-padded to N. complex64, computed in float32, the same bits on every device. Example: hilbert([1,',
     'hz2g467u        chi-square (1).',
+    'hz3wffs4    ran on (executor_waits, executor_buffers, executor_buffers_made, executor_fills), and the names of the kernels',
     "hz54ic6tDiffusion pseudotime of every node of a fitted DiffusionMap relative to a root (Scanpy's tl.dpt): 0 at the root,",
     "hz6jwikw        What is added to the kernel's diagonal; 0 meets the data.",
     'hzc64n62        not widen it, as in NumPy 2), else float64; the complex type of that precision for the Hankel functions. May',
@@ -17290,6 +17292,7 @@ _DOC_LINES = (
     'oalm4tq7    ties : bool, default=True',
     'oaoapd7dCumulative distribution function of the log-gamma distribution, as scipy.stats.loggamma.cdf(x, c, loc=0,',
     'oasd2oji        int64 counts, one per label 0 .. max.',
+    'oatkmaik    and host routines with their counts, as a JSON object.',
     'oatta7xa    results_indptr : I32',
     'oavzu4tb        The (n_samples_X, n_samples_Y) RBF kernel, float32.',
     'oaysezni    scipy.stats.nakagami.logcdf(x, nu, loc=0, scale=1); -inf below the support.',
@@ -18385,7 +18388,6 @@ _DOC_LINES = (
     'pifpv7sk        0 the tolerances were met, 1 the mesh would pass max_nodes, 2 the Jacobian was singular or a value not',
     'pijcq7s3Probability density function of the asymmetric Laplace distribution, as scipy.stats.laplace_asymmetric.pdf(x,',
     "pikbuf3r        What lies outside the knots: 0 or 'extrapolate', 1 or 'zeros', 2 or 'raise', 3 or 'const'.",
-    'pily7qtx    launch, upload, download and host-task counts and the names of the kernels and host routines with their counts,',
     'pimrpsas        The knots of the longitude.',
     'pinvmwux        Target values, (n_samples,), or (n_samples, n_targets): the multi-task path of MultiTaskElasticNet, whose',
     'piob5jg5    amt : array (F32), optional',
@@ -21602,7 +21604,6 @@ _DOC_LINES = (
     "tdoz4bwm        True returns, after the root, the values of SciPy's RootResults (iterations, function_calls, converged,",
     'tdpxhox7    labels of 0 and 1.',
     'tdsb2iteLogarithm of the survival function of the Gompertz distribution, as scipy.stats.gompertz.logsf(x, c, loc=0,',
-    'tdsfd3ds    as a JSON object.',
     'tduecuoa        A non-negative feature array (n_samples_X, n_features).',
     'tduleanu        The direct terms, empty when b is shorter than a.',
     'tduqh2so    i_first : int, default=0',
@@ -28675,7 +28676,7 @@ def activity_begin():
 _F_diagnostics_activity_end = _Function('diagnostics.activity_end', {}, json_outputs=('value',))
 
 
-@_documented('rq3pmdzh pily7qtx tdsfd3ds 4oymiquy 7xsph6zn 6r2dzv7n 4oymiquy i6mn2qea jbcwlndy mec22lu2 gsyjxzgo curl4kdo')
+@_documented('rq3pmdzh ahmevv3y hz3wffs4 oatkmaik 4oymiquy 7xsph6zn 6r2dzv7n 4oymiquy i6mn2qea jbcwlndy mec22lu2 gsyjxzgo curl4kdo')
 def activity_end():
     return _function_call(_F_diagnostics_activity_end, (), ())
 

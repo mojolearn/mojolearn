@@ -2,11 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Bitwise equality of two host byte ranges, across the host's cores (no
-Python import). Moved here word for word from x_cnn/graph_run.mojo
-(`graph_run_bytes_equal`, lanes fb-neural and fx-rows) by lane fx-rows-rest
-(2026-11-18) so a second door (the isotonic knot record of
-bindings/x_linear_native_door.mojo) uses the same compare without linking
-the graph layers; `graph_run_bytes_equal` calls it.
+Python import), by lane fx-rows-rest (2026-11-18): the graph layers' cache
+test and the sorted-graph test read it.
 """
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk

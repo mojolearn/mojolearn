@@ -56,7 +56,7 @@ from std.memory import bitcast
 from autograd.program import (
     OpsProgram, PROGRAM_IN_FLOAT, PROGRAM_IN_IDS, program_words, program_from_words, same_shape, shape_text,
 )
-from autograd.program_replay_metadata import program_node_random
+from autograd.program_random import program_node_random
 from autograd.rankn import ShapeN
 
 # The Session operation code (autograd/ops_api.mojo OPS_*), the tape tag of the

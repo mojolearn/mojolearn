@@ -1,35 +1,19 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""The byte LM glue ABI shared by its publishers and its native caller
-(lane calltable-byte-lm, 2026-11-11).
-
-Entry 1 of the byte LM trainer table (`core/byte_lm_entry_table.mojo`,
-family `BYTE_LM_TABLE_TRAINER`) runs the operations below; entry 0 is the
-trainer dispatch (`BYTE_LM_TRAINER_ABI`, 13 operations). Publishers:
-`training/byte_lm_glue_entry.mojo` (device binding `_mojolearn_byte_lm`) and
-`training/byte_lm_host_glue_entry.mojo` (CPU binding `_mojolearn_byte_lm_host`).
+"""The byte LM glue ABI, shared by its two entries (training/byte_lm_glue_entry.mojo
+on a GPU column, training/byte_lm_host_glue_entry.mojo on the CPU column) and
+their caller, and the trainer dispatch's operation codes.
 
 A call is the descriptor shape of `core/native_descriptor_abi.mojo`. A text
 answer is written as UTF-8 into a caller buffer: a = [buffer], p[0] = its
 capacity; the result is the byte count. `BG_ABSENT` (-1) answers an
-operation the image does not carry (the host image has no attention or step
-glue arm), where the Python binding had no entry of that name. The caller
-owns every buffer until the synchronous call returns; nothing is retained
-and no Python object crosses.
-
-These replace the Python entries `byte_lm_numeric_mode`, `byte_lm_vendor`,
-`byte_lm_profile`, `byte_lm_arithmetic_suffix`, `byte_lm_config_profile`,
-`byte_lm_attention_arm`, `byte_lm_attention_memory_profile`,
-`byte_lm_step_glue_arm` for the native trainer door, and the per-call
-Python session object of the stateless step (`byte_lm_session_create` and
-`byte_lm_native_session_handle_v1`) with a native call-scoped session.
+operation the column does not carry (the CPU column has no attention or step
+glue arm). The caller owns every buffer until the synchronous call returns;
+nothing is retained.
 """
-from core.native_descriptor_abi import NativeDescriptorCall
-from core.entry_table import EntryRef, entry_ref_call, entry_ref_word
+from core.entry_table import EntryRef, entry_ref_call
 from core.native_string import unsafe_string_from_utf8_cstr
-from training.byte_lm_entry_table import ByteLmEntryKey, byte_lm_table_entry, BYTE_LM_TABLE_TRAINER
 
-comptime BYTE_LM_TRAINER_ABI = "mojolearn.training.byte_lm.v1"
 comptime BYTE_LM_TRAINER_OPS = 19
 # The answer word of operation 7's five-descriptor form and of operation 14 (training/byte_lm_logits.mojo
 # BYTE_ANSWER_*: the same numbers): the float32 logits, or one int32 greedy next byte a row.
@@ -50,7 +34,6 @@ comptime BYTE_LM_OP_INFER_CLOSE = 16
 comptime BYTE_LM_OP_INFER_OPEN_PACKED = 17
 #: (lane w965) a = [session, out (n_total float32)], plan words, scalars -> n_total: the parameters the session holds
 comptime BYTE_LM_OP_INFER_PARAMETERS = 18
-comptime BYTE_LM_GLUE_ABI = "mojolearn.training.byte_lm.glue.v1"
 
 comptime BG_NUMERIC_MODE = 0
 comptime BG_VENDOR = 1
@@ -96,24 +79,6 @@ def byte_lm_glue_shape(p: List[Int], first: Int) raises -> List[Int]:
     for i in range(first, first + 10):  # small-loop(the ten shape words)
         words.append(p[i])
     return words^
-
-
-def byte_lm_trainer_entry(key: ByteLmEntryKey) raises -> NativeDescriptorCall:
-    """Caller side: entry 0, the trainer dispatch of the image `key` names."""
-    return byte_lm_table_entry[BYTE_LM_TABLE_TRAINER](key, 0, String(BYTE_LM_TRAINER_ABI), BYTE_LM_TRAINER_OPS)
-
-
-def byte_lm_trainer_ref(key: ByteLmEntryKey) raises -> EntryRef:
-    """Caller side: entry 0 resolved once (lane entry-table-zero-alloc); the
-    table refusals raise here."""
-    return EntryRef(byte_lm_trainer_entry(key), entry_ref_word(key.mode, key.vendor, BYTE_LM_TRAINER_OPS))
-
-
-def byte_lm_glue_ref(key: ByteLmEntryKey) raises -> EntryRef:
-    """Caller side: entry 1, the glue dispatch of the image `key` names,
-    resolved once; the table refusals raise here."""
-    return EntryRef(byte_lm_table_entry[BYTE_LM_TABLE_TRAINER](key, 1, String(BYTE_LM_GLUE_ABI), BG_OP_COUNT),
-                    entry_ref_word(key.mode, key.vendor, BG_OP_COUNT))
 
 
 def byte_lm_trainer_call(trainer: EntryRef, op: Int, a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:

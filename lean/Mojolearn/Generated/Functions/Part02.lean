@@ -86,7 +86,7 @@ namespace Mojolearn.Diagnostics
 def activityBegin (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 173 "diagnostics.activity_begin" (#[]) kwargs
 
-/-- Stop this library's activity record and return what it counted since activity_begin: the format word, the launch, upload, download and host-task counts and the names of the kernels and host routines with their counts, as a JSON object. Python's `diagnostics.activity_end`; returns its output. Outputs: `value`: The JSON text of the record (a JSON object in the keys of the Python binding's dict). -/
+/-- Stop this library's activity record and return what it counted since activity_begin: the format word, the launch, upload, download and host-task counts, the waits, buffers and fills of the executor a Sequential's call ran on (executor_waits, executor_buffers, executor_buffers_made, executor_fills), and the names of the kernels and host routines with their counts, as a JSON object. Python's `diagnostics.activity_end`; returns its output. Outputs: `value`: The JSON text of the record (a JSON object in the keys of the Python binding's dict). -/
 def activityEnd (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 174 "diagnostics.activity_end" (#[]) kwargs
 

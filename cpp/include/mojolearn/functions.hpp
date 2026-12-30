@@ -18,7 +18,7 @@
 #include "estimators.hpp"
 #include "objects.hpp"
 
-static_assert(581208514108897680LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(1045002159373928899LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -5204,7 +5204,7 @@ namespace diagnostics {
 /// - value: The JSON text true.
 inline std::string activity_begin(const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("diagnostics.activity_begin"); return table.run({}, {}, detail::with(detail::Pack(), keywords)).take_text(0); }
 
-/// Stop this library's activity record and return what it counted since activity_begin: the format word, the launch, upload, download and host-task counts and the names of the kernels and host routines with their counts, as a JSON object.
+/// Stop this library's activity record and return what it counted since activity_begin: the format word, the launch, upload, download and host-task counts, the waits, buffers and fills of the executor a Sequential's call ran on (executor_waits, executor_buffers, executor_buffers_made, executor_fills), and the names of the kernels and host routines with their counts, as a JSON object.
 /// Python: activity_end(). Returns the JSON text value.
 /// Outputs:
 /// - value: The JSON text of the record (a JSON object in the keys of the Python binding's dict).

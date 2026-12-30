@@ -120,11 +120,9 @@ TABLES: dict[str, dict] = {
     # cannot import the entry: core/function_rows_verify_commands.mojo LATE-BOUND, a module cycle): MIRRORS
     "_VERIFY_COMMANDS_OPERATION_COUNT": {"skip": "mirror of VERIFY_COMMANDS_OPERATION_COUNT (MIRRORS)"},
     "CAUSAL_SESSIONS_OPERATIONS": {"names": r"CAUSAL_SESSION_\w+"},
-    "CAUSAL_BLOCK_OPERATIONS": {"skip": "alias of NEURAL_BLOCK_OPERATIONS"},
     "NEURAL_BLOCK_OPERATIONS": {"names": r"NEURAL_BLOCK_(?!OPERATIONS)\w+", "partial": True,
                                 "literals": r"op|operation", "lit_files": ["transformer/native_block_dispatch.mojo"]},
     "NEURAL_MAMBA_OPERATIONS": {"names": r"NEURAL_MAMBA3?_(?!OPERATIONS)\w+", "partial": True},
-    "NEURAL_EMB_OPERATIONS": {"names": r"EMB_OP_\w+"},
     "MAMBA_BLOCK_OPERATIONS": {"skip": "alias of NEURAL_MAMBA_OPERATIONS"},
     # (XD_PART_*: the values of XD_DEV_PART's part argument, no operations, as XD_CELL_* and XD_MV_* are of theirs)
     "XD_MANI_OPERATION_END": {"names": r"XD_(?!CAP_|CELL_|MV_|PART_|ABI|OPERATION|MANI_)\w+", "files": [
@@ -167,15 +165,12 @@ TABLES: dict[str, dict] = {
     # readers' subsets of another table (the full table is checked where it is defined; MIRRORS
     # checks the counts agree)
     "PARALLEL_SCHEDULE_OPERATIONS": {"names": r"PARALLEL_OP_\w+", "partial": True},
-    "CAUSAL_PRIMITIVE_OPERATIONS": {"names": r"CAUSAL_PRIM_\w+", "partial": True},
-    "CAUSAL_MAMBA_OPERATIONS": {"names": r"CAUSAL_MAMBA[12]_\w+", "partial": True},
     "SAMBA_PRIMITIVE_OPERATIONS": {"names": r"SAMBA_PRIM_\w+", "partial": True},
 }
 # Constants that restate another table's count (or codes) where a reader needs it: each group must
 # hold one value. (name, file or None for "every definition of the name")
 MIRRORS: list[list[tuple[str, str | None]]] = [
     [("LINALG_NATIVE_OPERATION_COUNT", None), ("LIN_OPERATION_COUNT", None)],
-    [("CAUSAL_PRIMITIVE_OPERATIONS", None), ("SAMBA_PRIMITIVE_OPERATIONS", None), ("TRAINING_PRIMITIVE_COUNT", None)],
     # the resample doors' RS_OPERATIONS / _RS_OPERATIONS went with the old package (2026-12-08); the two native
     # tables (device and host) still restate one count
     [("RESAMPLE_NATIVE_OPERATION_COUNT", None)],

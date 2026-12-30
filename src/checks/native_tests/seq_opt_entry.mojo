@@ -1,35 +1,26 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""The sequence optimizer table's host entry, reached natively (lane
-calltable-byte-lm, 2026-11-11).
+"""The sequence optimizer's CPU entry (sequence/opt_entry_host.mojo `seq_opt_host_v1`).
 
-Ordered preconditions first (they share the one process table): a caller
-refuses before publication, then the publication `_mojolearn_x_sequence_host`
-makes at module init (`publish_seq_opt_host_entries`), a tier key and a
-schema mismatch refuse, and an unknown operation refuses through the entry's
-sink. Then one case per published operation: each runs the operation
-through `seq_opt_call` (the table pointer) and the same typed host function
-directly on a twin fixture, and requires the same count, the same state
-words and the same float32 bits (or the same refusal text). No Python
-participates.
+An unknown operation refuses through the entry's sink. One case per
+operation: each runs the operation through the entry and the same typed host
+function directly on a twin fixture, and requires the same count, the same
+state words and the same float32 bits (or the same refusal text).
 
 The cases are independent units and run across the native host worker pool.
-Run in a fresh process (the first check needs an unpublished table).
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
-from core.entry_table import entry_ref_same
+from core.entry_table import EntryRef, entry_ref_call
 from std.memory import bitcast
-from checks.numerics import GLOBAL_NUMERIC_MODE
-from training.byte_lm_entry_table import ByteLmEntryKey, byte_lm_table_entry, BYTE_LM_TABLE_SEQ_OPT
 from sequence.exec import HostExec
 from sequence.ops import OPT_RMSPROP
 from sequence.opt_entry_abi import (
-    seq_opt_ref, seq_opt_call, SEQ_OPT_ABI, SO_OP_COUNT, SO_INIT, SO_STEP, SO_LAMB_STEP, SO_ADAFACTOR_STEP, SO_STATE,
+    SO_OP_COUNT, SO_INIT, SO_STEP, SO_LAMB_STEP, SO_ADAFACTOR_STEP, SO_STATE,
     SO_EXPORT, SO_IMPORT, SO_CLOSE,
 )
-from sequence.opt_entry_host import publish_seq_opt_host_entries
+from sequence.opt_entry_host import seq_opt_host_v1
 from sequence.opt_public import (
     seq_adafactor_step_on, seq_lamb_step_on, seq_optimizer_close_on, seq_optimizer_export_on,
     seq_optimizer_import_on, seq_optimizer_init, seq_optimizer_state_on, seq_optimizer_step_on,
@@ -37,10 +28,6 @@ from sequence.opt_public import (
 
 comptime SEQ_OPT_ENTRY_CASES = 8
 comptime N = 4
-
-
-def _key() -> ByteLmEntryKey:
-    return ByteLmEntryKey(Int(GLOBAL_NUMERIC_MODE), 0)
 
 
 def _refuses(problem: Error, text: String) raises:
@@ -132,48 +119,10 @@ def _ready(mut t: Twin) raises:
     _ = seq_optimizer_step_on(ex, t.w(), t.step_addrs(), _step_ip(), _step_fp())
 
 
-def precondition_unpublished() raises:
+def test_unknown_operation() raises:
     var t = Twin()
     try:
-        _ = seq_opt_call(seq_opt_ref(_key()), SO_INIT, List[Int](), _with([t.w()], t.init_ip()), List[Float64]())
-    except problem:
-        _refuses(problem, "provider is not published")
-        _ = t^
-        return
-    raise Error("an unpublished sequence optimizer table did not refuse")
-
-
-def ref_resolution() raises:
-    """Lane entry-table-zero-alloc: the table resolves once into a ref that a
-    connection owner reuses (the same pointer and layout word every time),
-    and a layout mismatch refuses at resolution, never at a call."""
-    var first = seq_opt_ref(_key())
-    var second = seq_opt_ref(_key())
-    require(entry_ref_same(first, second), "sequence optimizer: a second resolution returned another entry")
-    try:
-        _ = byte_lm_table_entry[BYTE_LM_TABLE_SEQ_OPT](_key(), 0, String(SEQ_OPT_ABI), SO_OP_COUNT + 1)
-        raise Error("sequence optimizer: a layout mismatch did not refuse at resolution")
-    except problem:
-        require("did not refuse" not in String(problem), String(problem))
-        require("ABI schema differs" in String(problem), "sequence optimizer: unexpected refusal: " + String(problem))
-
-
-def preconditions_published() raises:
-    ref_resolution()
-    var t = Twin()
-    try:
-        _ = seq_opt_call(seq_opt_ref(ByteLmEntryKey(1 - Int(GLOBAL_NUMERIC_MODE), 0)), SO_INIT, List[Int](),
-                         _with([t.w()], t.init_ip()), List[Float64]())
-        raise Error("a mismatched tier key did not refuse")
-    except problem:
-        require("did not refuse" not in String(problem), String(problem))
-    try:
-        _ = byte_lm_table_entry[BYTE_LM_TABLE_SEQ_OPT](_key(), 0, String("mojolearn.sequence.other.v1"), SO_OP_COUNT)
-        raise Error("a mismatched schema did not refuse")
-    except problem:
-        _refuses(problem, "ABI schema differs")
-    try:
-        _ = seq_opt_call(seq_opt_ref(_key()), SO_OP_COUNT, List[Int](), [t.w()], List[Float64]())
+        _ = entry_ref_call(EntryRef(seq_opt_host_v1, 0), SO_OP_COUNT, List[Int](), [t.w()], List[Float64]())
         raise Error("an unknown operation did not refuse")
     except problem:
         _refuses(problem, "unknown operation")
@@ -181,18 +130,18 @@ def preconditions_published() raises:
 
 
 def run_case(unit: Int) raises:
-    var k = seq_opt_ref(_key())
+    var k = EntryRef(seq_opt_host_v1, 0)
     var ex = HostExec()
     var a = Twin()
     var b = Twin()
     if unit == SO_INIT:
-        var n = seq_opt_call(k, SO_INIT, List[Int](), _with([a.w()], a.init_ip()), List[Float64]())
+        var n = entry_ref_call(k, SO_INIT, List[Int](), _with([a.w()], a.init_ip()), List[Float64]())
         require(n == seq_optimizer_init(b.w(), b.init_ip()) and n == N, "init count")
         _same(a, b, "init")
     elif unit == SO_STEP:
         _ = seq_optimizer_init(a.w(), a.init_ip())
         _ = seq_optimizer_init(b.w(), b.init_ip())
-        var n = seq_opt_call(k, SO_STEP, a.step_addrs(), _with([a.w(), 0], _step_ip()), _step_fp())
+        var n = entry_ref_call(k, SO_STEP, a.step_addrs(), _with([a.w(), 0], _step_ip()), _step_fp())
         require(n == seq_optimizer_step_on(ex, b.w(), b.step_addrs(), _step_ip(), _step_fp()), "step count")
         _same(a, b, "step")
     elif unit == SO_LAMB_STEP or unit == SO_ADAFACTOR_STEP:
@@ -209,21 +158,21 @@ def run_case(unit: Int) raises:
             expected = String(problem)
         require(expected != "", "the typed step did not refuse")
         try:
-            _ = seq_opt_call(k, unit, List[Int](), _with([a.w(), 0], bad), List[Float64]())
+            _ = entry_ref_call(k, unit, List[Int](), _with([a.w(), 0], bad), List[Float64]())
             raise Error("the entry step did not refuse")
         except problem:
             require(expected in String(problem), "entry refusal differs: " + String(problem))
     elif unit == SO_STATE:
         _ready(a)
         _ready(b)
-        var n = seq_opt_call(k, SO_STATE, List[Int](), [a.w(), 0], List[Float64]())
+        var n = entry_ref_call(k, SO_STATE, List[Int](), [a.w(), 0], List[Float64]())
         require(n == seq_optimizer_state_on(b.w()), "state count")
         _same(a, b, "state")
     elif unit == SO_EXPORT:
         _ready(a)
         _ready(b)
         var ip: List[Int] = [3, N, 3, 3, 1, 0, 0]
-        var n = seq_opt_call(k, SO_EXPORT, a.copy_addrs(), _with([a.w(), 0], ip), List[Float64]())
+        var n = entry_ref_call(k, SO_EXPORT, a.copy_addrs(), _with([a.w(), 0], ip), List[Float64]())
         require(n == seq_optimizer_export_on(b.w(), b.copy_addrs(), ip) and n == 3, "export count")
         _same(a, b, "export")
     elif unit == SO_IMPORT:
@@ -237,14 +186,14 @@ def run_case(unit: Int) raises:
         # m = 1 source: [slots.., x_0, scalars, scalars_x]
         var ia: List[Int] = [addrs_a[0], addrs_a[1], addrs_a[2], addrs_a[3], addrs_a[6], addrs_a[7]]
         var ib: List[Int] = [addrs_b[0], addrs_b[1], addrs_b[2], addrs_b[3], addrs_b[6], addrs_b[7]]
-        var n = seq_opt_call(k, SO_IMPORT, ia, _with([a.w(), 0], ip), List[Float64]())
+        var n = entry_ref_call(k, SO_IMPORT, ia, _with([a.w(), 0], ip), List[Float64]())
         require(n == seq_optimizer_import_on(b.w(), ib, ip) and n == 1, "import count")
         require(a.words[0] == 5, "import step word")
         _same(a, b, "import")
     elif unit == SO_CLOSE:
         _ready(a)
         _ready(b)
-        var n = seq_opt_call(k, SO_CLOSE, List[Int](), [a.w(), 0, 1], List[Float64]())
+        var n = entry_ref_call(k, SO_CLOSE, List[Int](), [a.w(), 0, 1], List[Float64]())
         require(n == seq_optimizer_close_on(b.w()), "close count")
         _same(a, b, "close")
     else:
@@ -254,10 +203,6 @@ def run_case(unit: Int) raises:
 
 
 def test_run_case() raises:
-    precondition_unpublished()
-    # The publication _mojolearn_x_sequence_host makes at module init.
-    publish_seq_opt_host_entries()
-    preconditions_published()
     check_cases("run_case", SEQ_OPT_ENTRY_CASES, run_case)
 
 

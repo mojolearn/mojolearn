@@ -23,7 +23,6 @@ from std.time import perf_counter_ns
 from max.gpu.host import DeviceContext, HostBuffer
 from core.hostptr import f32_ptr, i32_ptr, copy_f32
 from core.neural_context import neural_ctx
-from core.sha256_file import sha256_file
 from core.step_phase import step_count_sync, step_counts_now, step_counts_report
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from training.checks.optimizer_contract import OptimizerConfig
@@ -162,24 +161,6 @@ def byte_session_step_run(mut session: ByteLMSession, ids: List[Int32], flags: L
     return result_step
 
 
-def byte_session_step(mut session: ByteLMSession, addr: List[Int], completed: Int,
-                      cfg: OptimizerConfig, cfg_shape: ByteConfig) raises -> Int:
-    """One device-owned step. addr[4] = [in_ids_i32, in_flags_i32,
-    out_loss_f32, out_flags_i32]. In: the ids and the flags for the scalar
-    admission. Out: the 4 B loss and the flags. Returns completed+1."""
-    var n_tensors = cfg_shape.n_tensors()
-    var n_ids = cfg_shape.batch * (cfg_shape.length + 1)
-    if completed >= 999999:
-        raise Error("byte LM: completed step outside admitted bound")
-    var cells: List[Int] = [n_ids, n_tensors, 1, n_tensors]
-    _validate_slot_table(addr, cells, 2)
-    var ids = _read_ids(addr[0], n_ids)
-    var flags = _read_flags(addr[1], n_tensors)
-    byte_validate_tokens(ids, cfg_shape)
-    _require_open(session)
-    return byte_session_step_run(session, ids, flags, addr[2], addr[3], completed, cfg, cfg_shape)
-
-
 def byte_session_eval_run(mut session: ByteLMSession, ids: List[Int32], flags: List[Bool],
                           loss_addr: Int, completed: Int, cfg: OptimizerConfig,
                           cfg_shape: ByteConfig) raises -> Int:
@@ -211,22 +192,6 @@ def byte_session_eval_run(mut session: ByteLMSession, ids: List[Int32], flags: L
     owner[].busy = False
     _write_loss(loss_addr, loss)
     return result_step
-
-
-def byte_session_eval(mut session: ByteLMSession, addr: List[Int], completed: Int,
-                      cfg: OptimizerConfig, cfg_shape: ByteConfig) raises -> Int:
-    """Forward-only loss on the resident state. addr[3] = [in_ids_i32,
-    in_flags_i32, out_loss_f32]. Returns the unchanged completed step. No
-    state download (design 2.3)."""
-    var n_tensors = cfg_shape.n_tensors()
-    var n_ids = cfg_shape.batch * (cfg_shape.length + 1)
-    var cells: List[Int] = [n_ids, n_tensors, 1]
-    _validate_slot_table(addr, cells, 2)
-    var ids = _read_ids(addr[0], n_ids)
-    var flags = _read_flags(addr[1], n_tensors)
-    byte_validate_tokens(ids, cfg_shape)
-    _require_open(session)
-    return byte_session_eval_run(session, ids, flags, addr[2], completed, cfg, cfg_shape)
 
 
 def byte_session_export_state(mut session: ByteLMSession, addr: List[Int],
@@ -347,13 +312,6 @@ def byte_session_rollback(mut session: ByteLMSession) raises -> Int:
     return owner[].trainer.value().completed_steps
 
 
-def byte_session_logits_run(mut session: ByteLMSession, ids: List[Int32], batch: Int,
-                            length: Int, out_addr: Int, claimed: Int,
-                            cfg_shape: ByteConfig, next_bytes: Bool) raises -> Int:
-    return byte_session_logits_rows_run(session, ids, batch, length, out_addr, claimed, cfg_shape,
-                                        next_bytes, List[Int32]())
-
-
 def byte_session_logits_rows_run(mut session: ByteLMSession, ids: List[Int32], batch: Int,
                                  length: Int, out_addr: Int, claimed: Int,
                                  cfg_shape: ByteConfig, next_bytes: Bool,
@@ -391,19 +349,6 @@ def byte_session_logits_rows_run(mut session: ByteLMSession, ids: List[Int32], b
         raise error
     owner[].busy = False
     return batch if next_bytes else batch * length * cfg_shape.vocab_size
-
-
-def byte_session_logits(mut session: ByteLMSession, addr: List[Int], batch: Int, length: Int,
-                        claimed: Int, cfg_shape: ByteConfig, next_bytes: Bool) raises -> Int:
-    """addr[2] = [in_ids_i32 (batch * length), out (batch * length * vocab
-    float32 logits, or batch int32 next bytes)]; batch and length already
-    admitted by the binding."""
-    var m = batch * length
-    var cells: List[Int] = [m, batch if next_bytes else m * cfg_shape.vocab_size]
-    _validate_slot_table(addr, cells, 1)
-    var ids = _read_ids(addr[0], m)
-    byte_logits_validate(ids, batch, length, cfg_shape)
-    return byte_session_logits_run(session, ids, batch, length, addr[1], claimed, cfg_shape, next_bytes)
 
 
 # ---------------------------------------------------------------------------
@@ -718,7 +663,3 @@ def byte_owner_logits(mut session: ByteLMSession, addr: List[Int], batch: Int, l
     return written
 
 
-def byte_file_sha256(path: String) raises -> String:
-    """The SHA-256 of the file at `path` (64 lowercase hex digits), read in
-    1 MiB chunks into the streamed Mojo SHA-256 (core/sha256.mojo)."""
-    return sha256_file(path)

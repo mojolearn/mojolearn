@@ -25,7 +25,6 @@ from checks.native_tests.oracle_fixture import (
     OracleCase, oracle_read, oracle_index, oracle_check_out, oracle_refused, oracle_answered, widen,
 )
 from checks.native_tests.cnn_cases import ConvCase, run_conv, cnn_entry, addr, addr_i32, zeros32, prod, BnLayer
-from x_cnn.host.entry_runs_host import publish_x_cnn_host_entries
 from x_cnn.conv_run import conv_run_same_pads
 from x_cnn.pool_run import (
     PoolSettings, pool_run_words, pool_run_out_words, pool_run_max_forward, pool_run_max_backward,
@@ -193,8 +192,6 @@ def _cnn_file(unit: Int) raises:
 
 
 def test_cnn_oracle() raises:
-    # The publication _mojolearn_x_cnn_host makes at module init (idempotent).
-    publish_x_cnn_host_entries()
     var n = len(oracle_index("cnn"))
     require(n == CNN_ORACLE_FILES, "src/checks/oracle_fixtures/cnn/INDEX lists " + String(n) + " files, expected "
             + String(CNN_ORACLE_FILES) + " (one per public layer)")

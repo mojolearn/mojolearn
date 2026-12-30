@@ -527,14 +527,6 @@ struct AttnStepArm(Movable):
         self.ex.sync()
         return s0
 
-    def k_view(self) raises -> DeviceBuffer[DType.float32]:
-        """The key cache on the device (the CausalLM sampling checkpoint
-        copies it)."""
-        return self._view(self.kv, self.cache_n)
-
-    def v_view(self) raises -> DeviceBuffer[DType.float32]:
-        return self._view(self.kv + self.v_at, self.cache_n)
-
     # ------------------------------------------------------------ the block
     def block_forward(mut self, a: List[Int], ints: List[Int], l: Int, s0: Int, stateless: Bool) raises -> Int:
         """`TransformerBlock.forward` / `.step` and a CausalLM layer's

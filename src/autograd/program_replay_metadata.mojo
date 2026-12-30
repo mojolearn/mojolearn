@@ -12,6 +12,7 @@
 # A REWRITE that removes or reorders a random operation keeps the orders and the count of the program it rewrote
 # (autograd/program_optimize.mojo `source_nodes` names each kept node's source); no rewrite does today.
 from autograd.program import OpsProgram
+from autograd.program_random import program_node_random
 
 #: The distance between two neighbouring streams of one program, in counter words. A captured counter is the user's own
 #: and usually small (0, or 0, 1, 2, ... in either direction): with a distance of 1 the counters 1 and 0 of two
@@ -27,21 +28,6 @@ def random_key_advance(step: Int, count: Int, offset: Int, order: Int) -> Int:
     steps hold `count` random operations: the draws are numbered step by step, in creation order. `offset`: the random
     operations of the branches before this one (Program.fit_if), else 0."""
     return (step * count + offset + order) * RANDOM_KEY_SPACING
-
-
-@always_inline
-def program_node_random(c: Int) -> Bool:
-    """THE ONE RULE for a captured node whose last integer is a random key a training replay advances: dropout
-    (21), the scans over a captured cell (118, 120) and a checkpointed segment (119), randn_like (242, lane scvi-1),
-    gamma_sample and poisson_sample (246, 247, lane scvi-2), dmpnn (301, lane gnn-edge-1: its last integer is its
-    dropout counter). Program.fit's prepared replay (PreparedReplayNode below) and the partitioned plan
-    (autograd/partition_plan.mojo PartitionPlan.schedule, lane scvi-2) both resolve it once per node when they are
-    built (never per step). Compares: a code below 118 takes two, 118..120 three, 121..241 four (each as before lane
-    scvi-2); 242 (scvi-1's, this wave) and the codes above it one to three more (merge-wave-4: 301 is tested only
-    after 246..247 has failed, so no code up to 247 pays it). Lane onnx-ops-5: bernoulli (248, ints [seed lo, seed
-    hi, counter]) joins 246..247's range test (the bound moves from 247 to 248: no code pays a compare more).
-    Every one but the scans and the segment (118..120) keeps its seed's low and high words before that last integer."""
-    return c == 21 or (c >= 118 and (c <= 120 or (c >= 242 and (c == 242 or (c >= 246 and (c <= 248 or c == 301))))))
 
 
 def program_random_orders(p: OpsProgram, mut orders: List[Int]) -> Int:

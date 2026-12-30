@@ -8,7 +8,6 @@ from training.optimizer_kernels import OptKernels
 from training.optimizer_public_common import PublicStep, PublicStepOut
 from training.optimizer_device_storage_plan import optimizer_device_transfer_span
 
-comptime OPTIMIZER_NATIVE_ABI = "mojolearn.optimizer.native.v1"
 comptime OPT_NATIVE_STEP = 0
 comptime OPT_NATIVE_IO = 1
 comptime OPT_NATIVE_CLIP = 2

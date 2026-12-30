@@ -15,8 +15,3 @@ MOJOLEARN_BYTE_LM_TEARDOWN_WITH_GIL` is the diagnostic arm
 process into a SharedSlot (plan row N101), until lane envgate-neural-lm
 (2026-11-15); the slot and its struct existed only for that read and are
 gone."""
-
-
-def byte_lm_teardown_with_gil() raises -> Bool:
-    """The build's BYTE_LM_TEARDOWN_WITH_GIL switch."""
-    return BYTE_LM_TEARDOWN_WITH_GIL

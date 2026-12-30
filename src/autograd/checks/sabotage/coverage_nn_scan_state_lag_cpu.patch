@@ -17,8 +17,8 @@ diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
 -                vals.append(state[k])
 +                vals.append(lag2[k] if not Self.E.IS_DEVICE and i - begin >= 2 else state[k])  # SABOTAGE SCAN_SABOTAGE_STATE_LAG_HOST: step t fed state t - 2, host
              vals.append(x_t)
-             for q in range(len(sc.drop_nodes)):  # driver-loop: over the cell's dropout nodes (this step's seeds)
-                 var dk = sc.drop_nodes[q]
+             for q in range(len(sc.drop_nodes)):  # driver-loop: over the cell's random operations (this step's seeds)
+                 ref words = sc.node_ints[sc.drop_nodes[q]]  # [.., seed low, seed high, counter]
 @@ -4533,5 +4535,7 @@
                      temps.append(h)
                  nxt.append(h)

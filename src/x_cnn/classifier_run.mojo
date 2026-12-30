@@ -24,11 +24,6 @@ comptime CNNCLF_PREDICT_ROWS = 2048
 
 # ---------------------------------------------------------------- constructor checks
 
-def cnnclf_run_check_input_rank(rank: Int) raises:
-    if rank != 3:
-        raise Error("ValueError: input_shape must contain C, H and W")
-
-
 def cnnclf_run_check_input_dim(value: Int) raises:
     if value < 1:
         raise Error("ValueError: input_shape dimensions must be positive")
@@ -44,16 +39,6 @@ def cnnclf_run_check_setting(position: Int, value: Int) raises:
     max_iter (position 3) is at least 0."""
     if value < (0 if position == 3 else 1):
         raise Error("ValueError: invalid classifier size or iteration setting")
-
-
-def cnnclf_run_check_optimizer(name: String) raises:
-    if name != "sgd" and name != "adam" and name != "adamw":
-        raise Error("ValueError: optimizer must be sgd, adam or adamw")
-
-
-def cnnclf_run_optimizer_word(name: String) -> Int:
-    """The descriptor's optimizer word: 0 sgd, 1 adam, 2 adamw."""
-    return 0 if name == "sgd" else (1 if name == "adam" else 2)
 
 
 def cnnclf_run_check_nesterov(nesterov: Bool, momentum: Float64, dampening: Float64) raises:
@@ -163,43 +148,9 @@ def cnnclf_run_init(entry: XseqNeuralEntry, layout: CnnClfLayout, params: List[I
         offset = xseq_run_uniform(entry, params[i], layout.counts[i], UInt64(layout.seeds[i]), offset, -bound, bound)
 
 
-# ---------------------------------------------------------------- images
-
-def cnnclf_run_check_rows(shape: List[Int]) raises:
-    if len(shape) < 1:
-        raise Error("ValueError: classifier images require a row dimension")
-
-
-@fieldwise_init
-struct CnnClfImages(Copyable, Movable):
-    """`_images(X)`'s answer: the (n, C, H, W) words and whether the flat
-    rows are reshaped to them."""
-    var reshape: Bool
-    var full: List[Int]
-
-
-def cnnclf_run_images(shape: List[Int], given: List[Int]) raises -> CnnClfImages:
-    """`shape` is the admitted X shape (rank checked by
-    `cnnclf_run_check_rows`), `given` the model's (C, H, W)."""
-    var full: List[Int] = [shape[0], given[0], given[1], given[2]]
-    if len(shape) == 2:
-        return CnnClfImages(True, full^)
-    if len(shape) != 4:
-        raise Error("ValueError: classifier images must have rank two or four")
-    for i in range(1, 4):  # small-loop(image channel/height/width metadata)
-        if shape[i] != full[i]:
-            raise Error("ValueError: images do not match the model input_shape")
-    return CnnClfImages(False, full^)
-
-
 def cnnclf_run_features(input_shape: List[Int]) -> Int:
     """`n_features_in_`: C * H * W."""
     return xcnn_size(input_shape)
-
-
-def cnnclf_run_check_labels(labels: Int, n: Int) raises:
-    if labels != n:
-        raise Error("ValueError: X and y must contain the same number of rows")
 
 
 # ---------------------------------------------------------------- descriptor words
@@ -227,7 +178,7 @@ struct CnnClfFitSettings(Copyable, Movable):
     var max_iter: Int
     var shuffle: Bool
     var seed: UInt64
-    var optimizer: Int          # cnnclf_run_optimizer_word
+    var optimizer: Int          # 0 sgd, 1 adam, 2 adamw
     var nesterov: Bool
     var learning_rate: Float64
     var momentum: Float64

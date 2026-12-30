@@ -1,11 +1,8 @@
 --- a/transformer/causal_lm_construct_impl.mojo
 +++ b/transformer/causal_lm_construct_impl.mojo
-@@ -17,6 +17,8 @@ def causal_lm_gather_f32(
-             remaining //= dims[axis]
-             source_index += coordinate * strides[axis] // 4
-         target[i] = source[source_index]
-+    if size > 0:  # SABOTAGE (coverage arm): the first gathered value negated
-+        target[0] = -target[0] - Float32(1.0)
- 
- 
+@@ -7,4 +7,4 @@
  def causal_lm_check_finite(ptr: MutPointer[Float32, MutUntrackedOrigin], n: Int) raises:
+     # parallel: the one host finite scan (was a serial isfinite loop)
+-    if not host_all_finite_f32(ptr, n):
++    if host_all_finite_f32(ptr, n):  # SABOTAGE (coverage arm): a finite weight is the one refused
+         raise Error("CausalLM: top-level weight is not finite")
