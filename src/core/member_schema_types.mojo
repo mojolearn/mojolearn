@@ -2331,6 +2331,11 @@ struct SchemaEstimator(Movable):
     var alias_params: List[Int]
     var refused_names: List[String]
     var refused_texts: List[String]
+    # THE CLASS'S SCHEMA WORD (tools/ops/gen_member_schema.py `give_class_words`): the hash of what a
+    # saved state of this class means, which moves with no other class's. What a saved state is held to
+    # (core/saved_class_words.mojo). 0 for a
+    # method's keyword view and a function's params, which no state is saved by
+    var schema_word: Int
 
     def __init__(out self, var name: String, family: Int, kind: Int, words: Int):
         self.name = name^
@@ -2390,6 +2395,7 @@ struct SchemaEstimator(Movable):
         self.alias_params = List[Int]()
         self.refused_names = List[String]()
         self.refused_texts = List[String]()
+        self.schema_word = 0
 
 
 # lane core12 (last-g1 (a); lane brief item 3): THE WORDS AFTER CLOSE, ONE DEFAULT. The old package's closeable classes

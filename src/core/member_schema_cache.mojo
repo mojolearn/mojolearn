@@ -100,7 +100,8 @@ struct SchemaEstimatorCache(Defaultable, Movable):
 # together
 # V4 (lane wiring-core, 2026-12-08): SchemaMethod gained `fit_keywords_of` (and SchemaAttribute the wiring-core fields
 # below, when added); name and version move together
-comptime _CACHE = SharedSlot[SchemaEstimatorCache, "MojolearnSchemaEstimatorCacheV4", 4]
+# V5 (lane w1113, 2026-12-29): SchemaEstimator gained `schema_word`; name and version move together
+comptime _CACHE = SharedSlot[SchemaEstimatorCache, "MojolearnSchemaEstimatorCacheV5", 5]
 comptime _SectionPtr = MutPointer[_Section, MutUntrackedOrigin]
 
 

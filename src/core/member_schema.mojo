@@ -123,7 +123,7 @@ from core.member_schema_text import (
 )
 # lane w55-schema-tables (2026-12-13): the table is packed data. The reader imports the index (the count, the names;
 # no hash: its bytes do not move with an estimator's contents) and the generated dispatch, not
-# core/member_schema_table.mojo (which carries SCHEMA_HASH for its outside importers)
+# core/member_schema_table.mojo (the C root's names)
 # lane w622-untangle-hubs: the count and the names are the directory's (core/member_schema_directory_source.mojo;
 # in a split build the index unit's words), so this module compiles no list
 from core.member_schema_directory_source import schema_directory

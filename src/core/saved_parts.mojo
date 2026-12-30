@@ -66,25 +66,6 @@ def member_saves_whole(family: Int) -> Bool:
     return member_saves_parts(family) or family == MEMBER_FAMILY_NN_SEQUENTIAL
 
 
-#: where a state blob holds the C interface version and the schema of the library that wrote it (core/member_meta_archive.mojo
-#: `meta_state_bytes`: 16 bytes of tag, then the format's version, the length and the checksum, eight bytes each)
-comptime _BLOB_ABI_AT = 40
-comptime _BLOB_SCHEMA_AT = 48
-
-
-def saved_blob_versions(bytes: List[UInt8], mut abi: Int, mut schema: Int) -> Bool:
-    """The C interface version and the schema word a state blob says it was written with, read and not judged; False for
-    bytes too short to say it (its load refuses them in its own words). Sixteen bytes, once per state of a program file."""
-    if len(bytes) < _BLOB_SCHEMA_AT + 8:
-        return False
-    abi = 0
-    schema = 0
-    for b in range(8):  # small-loop(two words' bytes)
-        abi |= Int(bytes[_BLOB_ABI_AT + b]) << (8 * b)
-        schema |= Int(bytes[_BLOB_SCHEMA_AT + b]) << (8 * b)
-    return True
-
-
 @always_inline
 def saved_part(call: MemberCall) -> Int:
     """The part a call's block names, -1 for any other block."""

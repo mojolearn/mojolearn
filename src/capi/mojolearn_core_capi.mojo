@@ -227,9 +227,10 @@ from core.result_store import column_major_nd_copy, result_item_bytes  # lane co
 from core.result_store import result_copy_planes, RESULT_LAYOUT_STRIDED  # lane core-forms (B7): two complex planes
 from core.citation_text import citation_text  # mojolearn_core_citation
 from core.member_schema_table import (
-    SCHEMA_HASH, schema_estimator, schema_estimator_name,
+    schema_estimator, schema_estimator_name,
     SCHEMA_PUBLIC_ESTIMATOR_COUNT, schema_public_index,  # lane w513a: the public enumeration
 )
+from core.member_schema_hash import SCHEMA_HASH  # the whole schema's one word (mojolearn_core_schema_hash)
 # audit changed-only (2026-12-10, D1): THE VERSION'S ONE LITERAL, imported here only (the front of a split build): every
 # other reader asks core/package_version_read.mojo `package_version()` at run time, which the handshake publishes
 from core.package_version import PACKAGE_VERSION
@@ -4908,7 +4909,9 @@ def _member_labels_restore_locked(family: Int, state: Int, labels: Int, count: I
 #|  * where Python names the path). A format whose estimator this library does not serve yet is refused in words naming
 #|  * the lane that owes it. A loaded state answers an attribute its file does not hold as Python's loaded model does
 #|  * (AttributeError). THE ONE WAY a saved model reaches the core from C (decision (k)):
-#|  * a forest file loads here as its RandomForest* / ExtraTrees* state, on the device asked.
+#|  * a forest file loads here as its RandomForest* / ExtraTrees* state, on the device asked. A file whose class, or a
+#|  * class inside it, has other parameters, defaults or stored attributes in this library is refused by the class's name
+#|  * (a file holds the values its estimator was given; the others are read as the class's defaults).
 #|  * mojolearn_model_format: the format tag, without loading. A meta-estimator (Voting*, Stacking*, OneVsRest,
 #|  * CalibratedClassifierCV, MultiOutput*, Bagging*, AdaBoost*, GridSearchCV, RandomizedSearchCV, RFE, IterativeImputer)
 #|  * saves the format "mojolearn-meta-1" (lane META-SAVE, core/member_meta_archive.mojo): a recursive archive of its
@@ -5023,8 +5026,9 @@ def _forward_load(which: Int, bytes: Int, length: Int, device: Int, expected: In
 #|  * kept feature names, by the two-call protocol of mojolearn_model_save (buf NULL sizes and keeps; a short buffer
 #|  * refused). mojolearn_state_load: a state from a blob (borrowed), made on device (MOJOLEARN_DEVICE_DEFAULT: the saved
 #|  * state's own device setting); expected the class restored into (NULL or "": any). Refused in words: another class,
-#|  * another library build. mojolearn_model_load_as: mojolearn_model_load refusing a file of another class than expected
-#|  * (NULL or "": mojolearn_model_load). */
+#|  * another interface version, and a blob whose class, or a class inside it, this library describes otherwise (a change of
+#|  * any other class does not matter). mojolearn_model_load_as: mojolearn_model_load refusing a file of another class than
+#|  * expected (NULL or "": mojolearn_model_load). */
 #| int64_t mojolearn_state_save(int64_t family, int64_t state, void *buf, int64_t cap, int64_t *length);
 @export
 def mojolearn_state_save(family: Int, state: Int, buf: Int, cap: Int, length: Int) abi("C") -> Int:

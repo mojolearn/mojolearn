@@ -9,6 +9,7 @@ import hashlib
 import importlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -110,6 +111,19 @@ def test_every_row_has_a_key_that_moves_only_with_its_own_inputs(tmp_path):
     s6 = _tree(root, edits)
     k6 = {(k, n): key for k, n, key, _ in _keys(root, s6)}
     assert {n for (k, n) in k4 if k == "verify" and k4[(k, n)] != k6[(k, n)]} == {"cpu/cluster", "cpu/linear"}
+    # lane w1113: the replay's case data beside it (an edit of any family's schema writes conformance.cases again) moves the
+    # replay's row and no verify row; a file of a kind the key does not know moves them
+    for rel in ("src/capi/tests/conformance.cases", "src/capi/tests/member_cases_x.json",
+                "src/capi/tests/stand_in/canned.json", "src/capi/tests/cross_language/c.c"):
+        assert VT.C_CASE_DATA.fullmatch(rel) and VT.runner_blobs({rel: "1"}) == {}, rel
+    for rel in ("src/capi/tests/capi_smoke.c", "src/capi/tests/smoke_verify.h", "src/capi/tests/conformance_load.h",
+                "src/capi/tests/verify_smoke_lanes.txt", "src/capi/tests/words.bin", "src/capi/tests/more/x.json",
+                "tools/ops/capi_smoke.sh"):
+        assert VT.runner_blobs({rel: "1"}) == {rel: "1"}, rel
+    cases = dict(edits, **{"src/capi/tests/conformance.cases": "# schema_hash 2 function_schema_hash 2\n"})
+    kc = {(k, n): key for k, n, key, _ in _keys(root, _tree(root, cases))}
+    moved = {r for r in k6 if k6[r] != kc[r]}
+    assert ("adapter", "c") in moved and {kind for kind, _name in moved} == {"adapter"}
     # what RUNS the adapters (their scheduler, the toolchain installs) moves no key (lane w32-tools-audit)
     for rel in VT.ADAPTER_MACHINERY:
         edits[rel] = "# edited\n"
@@ -163,6 +177,41 @@ def test_a_reached_units_verify_edit_moves_no_other_row(tmp_path):
     assert sorted(n for n in k1 if k1[n] != k2[n]) == ["cpu/linalg"]
     k3 = verify(dict(units, linalg="u-linalg-code"), dict(build, linalg="b-linalg-code"))
     assert sorted(n for n in k1 if k1[n] != k3[n]) == ["cpu/cluster", "cpu/linalg"]
+
+
+def test_a_reached_unit_is_keyed_by_its_product_key(tmp_path):
+    """lane w1113: every unit reaches the evidence unit, whose library compiles the word of the whole schema: its build key
+    moves with any family's schema and its product key (capi_split.verify_keys, which leaves the word out under its proof)
+    does not. Given the product keys, a build key moved alone moves no row; the reached unit's code moves the caller's."""
+    root = tmp_path / "r"
+    sha = _tree(root)
+    units = dict(UNITS, evidence="u-evidence")
+    build = {"front": "b-front", "cluster": "b-cluster", "linear": "b-linear", "evidence": "b-evidence"}
+    product = {"cluster": "p-cluster", "linear": "p-linear", "evidence": "p-evidence"}
+    reach = {"cluster": ["evidence"], "linear": ["evidence"], "evidence": []}
+
+    def verify(build_now, product_now):
+        rows = VT.compute_keys(root.resolve(), sha, ["ta"], FLAGS, "900", ("c",), dict(units), ENV,
+                               build=dict(build_now), reach=reach, product=product_now)
+        return {n: key for k, n, key, _ in rows if k == "verify"}
+    k1 = verify(build, product)
+    assert verify(dict(build, front="b-front-word", evidence="b-evidence-word"), product) == k1
+    k2 = verify(build, dict(product, evidence="p-evidence-code"))
+    assert sorted(n for n in k1 if k1[n] != k2[n]) == ["cpu/cluster", "cpu/linear"]
+    # the command gives them, from the verify keys it computed
+    text = (ROOT / "tools/ops/verdict_table.py").read_text()
+    assert 'product={u: v["product_key"] for u, v in facts.items()})' in text
+
+
+def test_the_verify_part_of_the_c_runner_reads_no_case():
+    """lane w1113: why the case data is in no verify row's key. src/capi/tests/conformance_load.h loads the case file into
+    tables that all begin MOJOLEARN_CONFORMANCE, and the code of smoke_verify.h names none, no loader's function and no
+    case file. A name it comes to read is found here."""
+    loader = (ROOT / "src/capi/tests/conformance_load.h").read_text()
+    tables = [line for line in loader.splitlines() if line.startswith("static ") and line.endswith(";")]
+    assert len(tables) >= 9 and all("MOJOLEARN_CONFORMANCE" in line for line in tables), tables
+    code = re.sub(r"/\*[\s\S]*?\*/", "", (ROOT / "src/capi/tests/smoke_verify.h").read_text())
+    assert "conformance" not in code.lower() and "MOJOLEARN_CASES" not in code and "cr_" not in code
 
 
 def test_the_rest_of_a_verify_row_holds_every_way_its_tests_read_data(tmp_path):

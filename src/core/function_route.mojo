@@ -170,7 +170,8 @@ struct FunctionPlans(Defaultable, Movable):
 
 #: ONE slot for every library of the process (a fixed name, one level: core/entry_table.mojo's form); each library
 #: reads and writes its own section only, so a CPU and a GPU library keep their own compiled-in entries.
-comptime _PLANS = SharedSlot[FunctionPlans, "MojolearnFunctionPlansV2", 2]
+#: V3 (lane w1113, 2026-12-29): a plan's SchemaEstimator gained `schema_word`; name and version move together.
+comptime _PLANS = SharedSlot[FunctionPlans, "MojolearnFunctionPlansV3", 3]
 comptime FunctionPlanPtr = MutPointer[FunctionPlan, MutUntrackedOrigin]
 comptime _WordPtr = MutPointer[Int64, MutUntrackedOrigin]
 
