@@ -499,7 +499,7 @@ struct _SeqPools(Defaultable, Movable):
 # V2: a registry of owned sub-pools replaced the one shared pool (new layout). V3 (lane devices-gaps-b): a sub-pool
 # holds its kept tables (`_SeqPool.kept`), a new layout again. V4 (lane w1131): `_SeqPool.made`.
 comptime _POOL_NAME = "MojolearnXSequencePoolsIdenticalV4" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnXSequencePoolsFastV4"
-comptime X_SEQUENCE_POOLS = SharedSlot[_SeqPools, _POOL_NAME]
+comptime X_SEQUENCE_POOLS = SharedSlot[_SeqPools, _POOL_NAME, 4]
 
 
 def _pools_lock(reg: Pointer[_SeqPools, MutUntrackedOrigin]):
