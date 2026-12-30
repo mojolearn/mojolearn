@@ -22,15 +22,28 @@ The cases (values by hand in src/core/schema/verify_lanes.d/optimizer_w1176.json
      three steps run one by one, THREE launches
   3  e = x expanded to 87 rows of six, b = e + e, c = relu(b), d = c / 2: 522 words (a device's four-element form, the
      last two words on the scalar body); the launches are not counted (the expansion's are its own)
+
+A fit's step (test_step_description; the two programs of identity.w1176.fit-*): the weights by hand, exact in float32, in
+every build, and which description is kept for the step (none without both defines).
+  0  a = 2 x, b = a + c, h = relu(b), s = sum(h w) at x = (1, -3), c = (0.5, 0.5), w = (1, 1), rate 0.5, three fits:
+     w trained: h = (2.5, 0) = ds/dw, w = (-0.25, 1); a, b, h are one chain: three operations kept.
+     c trained: ds/dc = (w0, 0) = (-0.25, 0), c = (0.625, 0.5); b is on the gradient's way now: nothing to rewrite, and
+     the description made for w is gone.
+     w trained: h = (2.625, 0), w = (-0.25 - 1.3125, 1) = (-1.5625, 1); its description is made again.
+  1  s = sum(relu(2 (x w))) at x = (1, 2), w = (1, 1), rate 0.25: ds/dw = 2 x, w = (0.5, 0); both maps are on the
+     gradient's way: nothing is rewritten.
 """
 from std.sys.compile import is_defined
 from autograd.ops_api import OpsSession
-from autograd.program_kept import program_place_fixed
+from autograd.optimizer_requests import OpsOptimizerRequest
+from autograd.program_kept import keep_training, program_place_fixed
 from autograd.program_optimize import program_optimize
+from autograd.program_runtime import train_program_control
+from autograd.rankn import ShapeN
 from core.cast_in import CastIn
 from sequence.exec_trait import Exec
 from sequence.ops import FP
-from checks.native_tests.ops_higher_common import tensor, op1, op2, scale, values, same_words
+from checks.native_tests.ops_higher_common import tensor, op1, op2, scale, total, values, same_words
 from checks.native_tests.core_ops_common import dims2, opi
 from sequence.exec import HostExec
 from sequence.exec_device import DeviceExec
@@ -39,10 +52,12 @@ from checks.native_tests.testsuite_cases import check_cases, CPU_COLUMN_BUILD, c
 
 
 comptime CHAIN_FUSION_CASES = 4
+comptime STEP_CASES = 2
 #: the passes form chains (what `optimize=True` reports); and the default run reads them (what its launches show)
 comptime _CHAINS = is_defined["MOJOLEARN_GRAPH_CHAIN_FUSION"]()
 comptime _FUSED = _CHAINS and is_defined["MOJOLEARN_GRAPH_DEFAULT_PASSES"]()
 
+comptime _MATMUL = 1
 comptime _ADD = 2
 comptime _SUB = 3
 comptime _MUL = 4
@@ -163,8 +178,103 @@ def run_chain_fusion_case[E: Exec & Movable & Deinitable](mut s: OpsSession[E], 
                 + String(want))
 
 
+def _step_nodes[E: Exec & Movable & Deinitable](s: OpsSession[E], pid: Int) raises -> Int:
+    """How many operations the kept description of a fit's step holds; 0 where none is kept (the fit runs the program as
+    captured)."""
+    var pi = s._program_index(pid)
+    if len(s.program_replays[pi]) == 0 or len(s.program_replays[pi][0].trained) == 0:
+        return 0
+    return s.program_replays[pi][0].trained[0].program.n_nodes()
+
+
+def _fit[E: Exec & Movable & Deinitable](
+    mut s: OpsSession[E], pid: Int, data: List[Float32], parameter: Int, rate: Float32,
+) raises:
+    """One step of plain SGD on the program's own scalar output, `parameter` alone trained, as Program.fit's entry makes
+    it (autograd/program_entries.mojo `program_fit_native`): the step's description looked for, then the fit."""
+    var opt = s.optimizer(OpsOptimizerRequest(0, False, 0, 1, rate, Float32(0.0), Float32(0.9), Float32(0.999),
+                                              Float32(1e-8), Float32(0.0), Float32(0.1), Float32(0.0)))
+    var parameters: List[Int] = [parameter]
+    var srcs = List[CastIn]()
+    srcs.append(CastIn.f32_c(Int(data.unsafe_ptr()), 1, 2))
+    var shapes = List[ShapeN]()
+    shapes.append(ShapeN.of(dims2(1, 2)))
+    var curve = List[Float32](length=1, fill=Float32(0))
+    keep_training(s, pid, parameters)
+    _ = train_program_control(s, pid, srcs, shapes, CastIn.f32_c(0, 1, 1), 0, Float32(1.0), opt, parameters, 1, 1, False,
+                              UInt64(0), FP(unsafe_from_address=Int(curve.unsafe_ptr())), 0, 0)
+    _ = len(data)
+    _ = len(curve)
+
+
+def run_step_case[E: Exec & Movable & Deinitable](mut s: OpsSession[E], which: Int) raises:
+    """The two fits (the file's note)."""
+    var ones: List[Float32] = [1.0, 1.0]
+    if which == 0:
+        var data: List[Float32] = [1.0, -3.0]
+        var halves: List[Float32] = [0.5, 0.5]
+        var x = tensor(s, data, dims2(1, 2))
+        var c = tensor(s, halves, dims2(1, 2))
+        var w = tensor(s, ones, dims2(2, 1))
+        var h = op1(s, _RELU, op2(s, _ADD, scale(s, x, 2.0), c))
+        var y = total(s, op2(s, _MATMUL, h, w))
+        var ins: List[Int] = [x]
+        var outs: List[Int] = [y]
+        var pid = s.capture(ins, outs)
+        var fused = 3 if _FUSED else 0  # the chain, the product, the sum
+        _fit(s, pid, data, w, Float32(0.5))
+        var w1: List[Float32] = [-0.25, 1.0]
+        same_words(values(s, w, dims2(2, 1)), w1, "step case 0: w after the fit that trains it")
+        require(_step_nodes(s, pid) == fused, "step case 0: the description of the step that trains w holds "
+                + String(_step_nodes(s, pid)) + " operations, expected " + String(fused))
+        _fit(s, pid, data, c, Float32(0.5))
+        var c1: List[Float32] = [0.625, 0.5]
+        same_words(values(s, c, dims2(1, 2)), c1, "step case 0: c after the fit that trains it")
+        same_words(values(s, w, dims2(2, 1)), w1, "step case 0: w after the fit that trains c")
+        require(_step_nodes(s, pid) == 0, "step case 0: a fit that trains c kept the description made for w")
+        _fit(s, pid, data, w, Float32(0.5))
+        var w2: List[Float32] = [-1.5625, 1.0]
+        same_words(values(s, w, dims2(2, 1)), w2, "step case 0: w after the third fit")
+        require(_step_nodes(s, pid) == fused, "step case 0: the description for w was not made again")
+        return
+    var data: List[Float32] = [1.0, 2.0]
+    var x = tensor(s, data, dims2(1, 2))
+    var w = tensor(s, ones, dims2(2, 1))
+    var y = total(s, op1(s, _RELU, scale(s, op2(s, _MATMUL, x, w), 2.0)))
+    var ins: List[Int] = [x]
+    var outs: List[Int] = [y]
+    var pid = s.capture(ins, outs)
+    _fit(s, pid, data, w, Float32(0.25))
+    var w1: List[Float32] = [0.5, 0.0]
+    same_words(values(s, w, dims2(2, 1)), w1, "step case 1: w after the fit through two maps")
+    require(_step_nodes(s, pid) == 0, "step case 1: a map a gradient flows through was rewritten")
+
+
 # The host column: each case on its own host session, the cases across host cores. The device column: DeviceExec
 # shares sequence_ctx() and its pool, so the cases run one after another (as core_ops_program's).
+def test_step_description() raises:
+    comptime if CPU_COLUMN_BUILD:
+        def host_step(which: Int) raises:
+            var s = OpsSession[HostExec](HostExec(), False)
+            try:
+                run_step_case(s, which)
+            except error:
+                s.close()
+                raise error
+            s.close()
+        check_cases("step_description", STEP_CASES, host_step)
+    else:
+        def device_step(which: Int) raises:
+            var s = OpsSession[DeviceExec](DeviceExec(), False)
+            try:
+                run_step_case(s, which)
+            except error:
+                s.close()
+                raise error
+            s.close()
+        check_cases_serial("step_description", STEP_CASES, device_step)
+
+
 def test_chain_fusion() raises:
     comptime if CPU_COLUMN_BUILD:
         def host_case(which: Int) raises:

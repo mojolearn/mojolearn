@@ -3201,3 +3201,20 @@ checks/native_tests/autograd_program_readback_failure.mojo	autograd/sabotage/w11
 # estimator it was given (both columns). parity_a_members_check_suite row 21 FAILS ("the model bytes hold nested member 0
 # of member family 0 kind 1"): the best candidate's regressor is a Ridge, the given one's a LinearRegression
 tests/native/parity_a_members_check_suite.mojo	model_selection/sabotage/w1138_loaded_search_keeps_its_base.patch
+# THE GRAPH OPTIMIZER'S ARMS (lane w1176a): each changes statements only a build with the two experiments' defines reaches,
+# so its row's third column builds the driver with them, clean and patched (native_fault_runner.py _BUILT_WITH).
+# w1176-chain-drops-a-step: autograd/chain_api.mojo _chain_launch gives the one launch one step fewer than the chain holds
+# (both columns). autograd_chain_fusion test_chain_fusion cases 0, 1 and 3 FAIL ("the program's run differs")
+checks/native_tests/autograd_chain_fusion.mojo	autograd/sabotage/w1176_chain_drops_a_step.patch	-D MOJOLEARN_GRAPH_CHAIN_FUSION=1 -D MOJOLEARN_GRAPH_DEFAULT_PASSES=1
+# w1176-chain-never-joined: autograd/program_optimize.mojo _fuse_chains joins no step to the one before it (both columns).
+# test_chain_fusion FAILS ("the passes leave 5 nodes, expected 1")
+checks/native_tests/autograd_chain_fusion.mojo	autograd/sabotage/w1176_chain_never_joined.patch	-D MOJOLEARN_GRAPH_CHAIN_FUSION=1 -D MOJOLEARN_GRAPH_DEFAULT_PASSES=1
+# w1176-chain-operand-misnamed: _fuse_chains names a step's other operand as the chain's first (both columns).
+# test_chain_fusion case 0 FAILS (y is (8, 2, 78, 0.3125), not (5.25, 2, 39.25, -0.25))
+checks/native_tests/autograd_chain_fusion.mojo	autograd/sabotage/w1176_chain_operand_misnamed.patch	-D MOJOLEARN_GRAPH_CHAIN_FUSION=1 -D MOJOLEARN_GRAPH_DEFAULT_PASSES=1
+# w1176-gradients-way-fused: a step's description holds no value back and a differentiated chain is one launch, which
+# records nothing (both columns). test_step_description case 1 FAILS: no gradient reaches w
+checks/native_tests/autograd_chain_fusion.mojo	autograd/sabotage/w1176_gradients_way_fused.patch	-D MOJOLEARN_GRAPH_CHAIN_FUSION=1 -D MOJOLEARN_GRAPH_DEFAULT_PASSES=1
+# w1176-step-description-stale: autograd/program_inference_metadata.mojo trained_with answers for every set of trained
+# parameters (both columns). test_step_description case 0 FAILS ("a fit that trains c kept the description made for w")
+checks/native_tests/autograd_chain_fusion.mojo	autograd/sabotage/w1176_step_description_stale.patch	-D MOJOLEARN_GRAPH_CHAIN_FUSION=1 -D MOJOLEARN_GRAPH_DEFAULT_PASSES=1

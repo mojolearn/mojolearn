@@ -121,6 +121,33 @@ def test_a_define_arm_builds_the_clean_driver_whole_core_with_the_define(tmp_pat
     assert calls == [("d.mojo", "-D MOJOLEARN_HOST_SABOTAGE=1")]
 
 
+def test_a_row_of_code_behind_a_define_builds_the_driver_with_it_clean_and_patched(tmp_path):
+    # lane w1176a: the graph optimizer's arms change statements only a build with its defines reaches
+    built = "-D MOJOLEARN_GRAPH_CHAIN_FUSION=1 -D MOJOLEARN_GRAPH_DEFAULT_PASSES=1"
+    rows = native_fault_runner.native_rows(ROOT / "tools/identity_lanes/native_faults.checks")
+    mine = [p for d, p, _n, _cols in rows if d == "checks/native_tests/autograd_chain_fusion.mojo"]
+    assert len(mine) == 5 and all(p.startswith("autograd/sabotage/w1176") and p.endswith(".patch " + built)
+                                  for p in mine), mine
+    bad = tmp_path / "bad.checks"
+    for third in ("-D lowercase; rm -rf /", "x.patch"):
+        bad.write_text("checks/native_tests/autograd_chain_fusion.mojo\t"
+                       "autograd/sabotage/w1176_chain_drops_a_step.patch\t%s\n" % third)
+        with pytest.raises(native_fault_runner.Fail, match="a third column is the defines"):
+            native_fault_runner.native_rows(bad)
+    w = object.__new__(native_fault_runner.Worker)
+    w.dir, w.clean, calls = tmp_path, {"d.mojo": ("PASS", "exit 0")}, []
+
+    def driver(drv, log, why, lib_dir=None, staged=False, define=""):
+        calls.append((why, staged, define))
+        return ("FAIL", "exit 1") if why.startswith("sabotaged") else ("PASS", "exit 0")
+    w.driver = driver
+    w.apply = lambda patch, log: calls.append(patch) or 0
+    w.reverse = lambda patch, log: calls.append("-" + patch)
+    w.staged = lambda log: pytest.fail("a driver built with defines is built against src/")
+    assert w.row("d.mojo", "a.patch " + built, 7) == ("CAUGHT", "exit 1")
+    assert calls == [("clean " + built, False, built), "a.patch", ("sabotaged by a.patch", False, built), "-a.patch"]
+
+
 def test_the_fault_runner_takes_the_checks_flags_and_library_names(monkeypatch):
     # audit w46-build: one definition (tools/ops/native_testsuite.sh `flags` / `lib`), the column's C library's flags
     for k in ("NC_DEFINES", "NC_TARGET", "NC_LIB_TARGET", "MOJOLEARN_LIB_NAME", "MOJOLEARN_LIB_DIR"):

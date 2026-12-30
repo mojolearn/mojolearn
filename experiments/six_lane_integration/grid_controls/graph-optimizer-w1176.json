@@ -2,8 +2,8 @@
   "schema": "mojolearn.grid-controls/1",
   "lane": "w1176",
   "branch": "lane/w1176",
-  "head": "f91f2eddb6",
-  "head_note": "sha of the lane's merge commit before the switches became opt-in; this file is committed after it",
+  "head": "f657904a04",
+  "head_note": "sha of the commit that made the switches opt-in; the audit's commits follow it",
   "compiled": false,
   "compile_note": "lanes never compile; the orchestrator builds the units that reach autograd/program_optimize.mojo and autograd/program_kept.mojo (nnprogram, nnrt, the causal LM's unit) with each control on and off. A switch's record, written after the grid pass: no algorithm lists these controls",
   "controls": {
@@ -18,7 +18,8 @@
       },
       "default": "off",
       "source": [
-        "autograd/program_optimize.mojo GRAPH_CHAIN_FUSION"
+        "autograd/program_optimize.mojo GRAPH_CHAIN_FUSION",
+        "autograd/chain_api.mojo CHAIN_KERNEL"
       ],
       "binding": [],
       "bits_change": false,
@@ -80,7 +81,7 @@
       "binding": [],
       "bits_change": true,
       "status": "written, A/B owed",
-      "note": "fast only (an identical build refuses the define at compile time: autograd/program_optimize.mojo _passes): scale(scale(x, a), b) is scale(x, a b), the factor rounded once. docs/apple-fast/EXPERIMENTS.md MOJOLEARN_GRAPH_FAST_SCALE_FOLD.",
+      "note": "fast only (an identical build refuses the define at compile time: autograd/program_optimize.mojo _passes): scale(scale(x, a), b) is scale(x, a b), the factor rounded once, where a b is a normal float32. docs/apple-fast/EXPERIMENTS.md MOJOLEARN_GRAPH_FAST_SCALE_FOLD.",
       "grid": "exclude"
     }
   },
