@@ -656,13 +656,16 @@ struct MemberAnswer(Movable):
 
     def __init__(out self, route: DeviceRoute, rows: Int, cols: Int, dtype: Int = MEMBER_F32) raises:
         self.made = List[Int64](length=4, fill=Int64(0))
-        self.slot = MemberHandoff()
-        self.slot.store = xp_store_ref(route.mode, route.vendor)
-        self.slot.rows = rows
-        self.slot.cols = cols
-        self.slot.dtype = dtype
+        # The slot is filled as a local and moved in once: assigning `self.slot.store` in place destroys a field
+        # out of the middle of `self` (the compiler refuses it; box run cpc1-0001, 2026-12-30).
+        var slot = MemberHandoff()
+        slot.store = xp_store_ref(route.mode, route.vendor)
+        slot.rows = rows
+        slot.cols = cols
+        slot.dtype = dtype
         var at: List[Int] = [Int(self.made.unsafe_ptr())]
-        self.slot.slot = xp_transport_call(self.slot.store, XP_DEV_ANSWER, at, [rows * cols * member_dtype_bytes(dtype) // 4])
+        slot.slot = xp_transport_call(slot.store, XP_DEV_ANSWER, at, [rows * cols * member_dtype_bytes(dtype) // 4])
+        self.slot = slot^
         handoff_slot_note()
 
     def view(self) -> MemberMatrix:
