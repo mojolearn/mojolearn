@@ -196,19 +196,12 @@ struct _DeviceStoreTable(Movable):
             raise Error(String("device store: id ", id, " holds ", self.words[slot], " words, ", need, " read"))
         return slot
 
-    def take_spare(mut self, n_words: Int, device: Int) -> Int:
-        """G2: the index of an idle spare of exactly `n_words` on `device`, or -1. (lane w1142: a store whose slots lie on
-        each caller's own device, x_prep/prep_member_store.mojo, handed a spare of one device to a slot of another.) The
-        device is asked of a spare of that length alone."""
+    def take_spare(mut self, n_words: Int) -> Int:
+        """G2: the index of an idle spare of exactly `n_words`, or -1."""
         comptime if STORE_SLOT_POOL:
             for i in range(len(self.spare)):  # small-loop(idle spare slot buffers): a few buffer handles, never data
-                if len(self.spare[i]) != n_words:
-                    continue
-                try:
-                    if Int(self.spare[i].context().id()) == device:
-                        return i
-                except:
-                    pass  # a spare that names no device is left (the caller holds the store's lock: nothing raises here)
+                if len(self.spare[i]) == n_words:
+                    return i
         return -1
 
     def add(mut self, var buf: DeviceBuffer[DType.float32], n_words: Int) raises -> Int:
@@ -296,21 +289,45 @@ struct DeviceStore(Defaultable, Movable):
     def _new_buffer(self, ctx: DeviceContext, n_words: Int) raises -> DeviceBuffer[DType.float32]:
         """G2: a spare of exactly `n_words` when one is idle (taken under
         the lock), else a fresh allocation (made after it). Its words are
-        unspecified either way."""
+        unspecified either way.
+
+        THE SPARE'S DEVICE (lane w1142). A store whose slots lie on each
+        caller's own device (x_prep/prep_member_store.mojo) handed a spare
+        freed on one device to a slot of another. A spare taken is compared
+        with `ctx`'s device after the unlock, one compare of two ids; one of
+        another device is put back, which a process on one device never does."""
         comptime if STORE_SLOT_POOL:
             if n_words >= STORE_POOL_MIN_WORDS:
-                var device = Int(ctx.id())
                 var table = self._table()
                 var word = self._word()
-                shared_slot_lock(word)
-                var at = table[].take_spare(n_words, device)
-                if at >= 0:
+                var others = List[DeviceBuffer[DType.float32]]()  # (empty: no allocation)
+                while True:  # small-loop(the idle spares of this length: the first, unless another device's)
+                    shared_slot_lock(word)
+                    var at = table[].take_spare(n_words)
+                    if at < 0:
+                        shared_slot_unlock(word)
+                        break
                     table[].spare_bytes -= n_words * 4
                     var spare = table[].spare.pop(at)
                     shared_slot_unlock(word)
-                    return spare^
-                shared_slot_unlock(word)
+                    if spare.context().id() == ctx.id():
+                        self._spares_back(others, n_words)
+                        return spare^
+                    others.append(spare^)
+                self._spares_back(others, n_words)
         return ctx.enqueue_create_buffer[DType.float32](n_words)
+
+    def _spares_back(self, mut others: List[DeviceBuffer[DType.float32]], n_words: Int):
+        """`_new_buffer`'s spares of another device, each of `n_words`, idle again (none on one device)."""
+        if len(others) == 0:
+            return
+        var table = self._table()
+        var word = self._word()
+        shared_slot_lock(word)
+        while len(others) > 0:  # small-loop(the spares taken)
+            table[].spare.append(others.pop())
+            table[].spare_bytes += n_words * 4
+        shared_slot_unlock(word)
 
     def _upload(self, ctx: DeviceContext, dst: DeviceBuffer[DType.float32], src_addr: Int, n_words: Int) raises:
         """The `n_words` host words at `src_addr` into `dst[0, n_words)`;
