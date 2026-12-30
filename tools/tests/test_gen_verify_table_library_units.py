@@ -165,8 +165,9 @@ def test_a_session_test_of_a_marked_units_functions_alone_lies_in_its_table():
         _session("none"),
         _session("a note", note="linalg.to_mxfp8 is not called here"),
         {"name": "fn", "kind": 1, "function": "linalg.matmul", "src": {"note": "linalg.to_mxfp8"}}])
+    # (linalg.matmul: unit linalgfn routes the linalg table since lane w981 cut it out of decomposition, 2026-12-28)
     assert placed == {"fp8 alone": "operands", "fp8 and another": "nnsession", "unmarked": "nnsession",
-                      "none": "nnsession", "a note": "nnsession", "fn": "decomposition"}
+                      "none": "nnsession", "a note": "nnsession", "fn": "linalgfn"}
 
 
 def test_session_tests_is_true_on_a_unit_with_function_rows(tmp_path, monkeypatch):
