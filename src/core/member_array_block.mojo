@@ -238,7 +238,7 @@ def _array_check(name: String, spec: SchemaArray, data: Int, rank: Int, word: In
     if (spec.dtypes & bit) == 0:
         raise Error("TypeError: " + _what(est, method) + ": " + name + " has dtype " + admission_dtype_name(code)
             + (" (sparse)" if sparse else "") + ", not one this method takes"
-            + ("; it takes float32 only (the core does not round a weight or a state to float32)"
+            + (String("; it takes float32 only (the core does not round a weight or a state to float32)")
                if spec.f32_only() and not sparse else _dtypes_taken(spec.dtypes)))
     if not sparse and (rank < spec.rank_lo or rank > spec.rank_hi):
         if spec.rank_text.byte_length() > 0:
