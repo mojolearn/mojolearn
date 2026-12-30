@@ -13,10 +13,11 @@ autograd/rule_family.mojo asks a family for them.
   metricsfn/rules_discrete.mojo                       cdf, sf, mean, var, std and stats of the discrete laws, by their own
                                                       formulas (20100 .. 20199)
 
-WHICH UNITS COMPILE IT: those that hold a table of the laws' functions. tails, tailsmore, tailslast (their densities,
-distribution functions and quantiles), dists, distsmore, distslast (their summaries) and statfit (fit and nnlf). A law's
-functions are cut between them by its code (core/law_ranges.mojo), so each answers for every law. The single library calls it
-from autograd/rule_rows.mojo.
+WHICH UNIT COMPILES IT: `statfit` alone. The laws' tables lie in seven units: tails, tailsmore, tailslast (their densities,
+distribution functions and quantiles), dists, distsmore, distslast (their summaries), cut between them by a law's code
+(core/law_ranges.mojo), and statfit (fit and nnlf). A rule is a body of all of a law's functions, so one of the seven answers
+for every one (capi/split/front/autograd/rule_rows.mojo `_beside`), and an edit of a law's rule rebuilds one library and not
+seven. The single library calls it from autograd/rule_rows.mojo.
 
 THE FIRST TWO WRITE THEIR PROGRAMS THEMSELVES, over an expression's graph, and not through a `RuleBuild`: this module answers
 BUILD and INLINE for them (`_direct`).

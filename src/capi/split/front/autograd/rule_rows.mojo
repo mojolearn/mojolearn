@@ -12,10 +12,10 @@ WHICH UNIT.
                                      under the name autograd/rule_door.mojo RULE_UNIT_OF; capi/mojolearn_core_capi.mojo
                                      `_function_reads_inside`), when that unit holds rules (`_holds_rules`); then the
                                      `rules` unit, which holds every family that has not moved to its own
-  a function whose rule is a body of ANOTHER unit's functions
-                                     that unit, in place of the table's (`_beside`, by name: interpolate.ppoly, answered by
-                                     integrate's table and differentiated with bpoly and bspline), so that one unit compiles
-                                     the rule
+  a function of a family whose tables lie in several units, or whose rule is a body of another unit's functions
+                                     ONE unit of them, in place of the table's (`_beside`, a line a case), so that a rule is
+                                     compiled once: an edit of a law's rule rebuilds statfit and not the seven units that hold
+                                     the laws' tables
   an estimator's path ("PCA.transform": it starts with a capital letter), a state, a name of no function
                                      the `rules` unit
   a rule's handle                    the unit that answered it (autograd/rule_door.mojo RULE_UNIT_STRIDE)
@@ -23,7 +23,7 @@ The unit was loaded when the function ran (a rule is asked for a function the se
 once per process (core/split_unit.mojo `split_unit_entry`).
 
 A WIRING LANE THAT MOVES A FAMILY TO ITS UNIT names the unit in `_holds_rules` and has the unit's root answer
-SPLIT_OP_RULE with its rows; nothing else here changes.
+SPLIT_OP_RULE with its rows; a family whose tables lie in several units is answered by ONE of them, and `_beside` says which.
 
 CARE: what autograd/rule_door.mojo says of each operation, with one or two indirect calls through a unit's entry where the
 single library makes a direct call, and, for the three questions asked by NAME (FIND, INLINE, WORDS), two questions of the
@@ -50,40 +50,36 @@ from autograd.rule_door import (
 def _holds_rules(unit: Int) -> Bool:
     """Whether unit `unit` answers SPLIT_OP_RULE with rows of its own families (module note, A WIRING LANE). The `rules`
     unit is asked last whatever this says.
-      decomposition, linalgfn   the linalg functions' rules (decomposition/rule_rows_linalg.mojo); decomposition:
-                                utils.extmath.fast_logdet's too (decomposition/rule_rows_logdet.mojo)
+      linalgfn                  the linalg functions' rules (decomposition/rule_rows_linalg.mojo)
+      decomposition             utils.extmath.fast_logdet's (decomposition/rule_rows_logdet.mojo)
       rotations                 spatial.transform's (astro/rule_rows_rotations.mojo)
-      signal, filters           fft's and signal's (signal/rule_rows_signal.mojo); signal: the integrals of samples' too
+      signal                    fft's and signal's (signal/rule_rows_signal.mojo), the integrals of samples'
                                 (signal/rule_rows_integrals.mojo)
       image                     image's, medimg's, ndimage's and neuralops' (image/rule_rows_image.mojo)
       stats                     pde's (pde/rule_rows_pde.mojo), spatial's points', the distances' and the pairwise kernels'
                                 (spatial/rule_rows_spatial.mojo) and astro's (astro/rule_rows_astro.mojo)
       metricsfn                 the metrics' (metricsfn/rule_rows_metrics.mojo)
-      special, tails            special's, and utils.extmath.softmax's (signal/rule_rows_special.mojo)
-      optimize, optsearch       optimize's (optimize/rule_rows_optimize.mojo); optimize: the initial value problems' too, whose
-                                table it holds (optimize/rule_rows_ivp.mojo)
+      special                   special's, and utils.extmath.softmax's (signal/rule_rows_special.mojo)
+      optimize                  optimize's (optimize/rule_rows_optimize.mojo) and the initial value problems', whose table it
+                                holds (optimize/rule_rows_ivp.mojo)
       integrate                 no rule: why, in words (optimize/rule_rows_integrate.mojo)
       linear                    the isotonic fit's (x_linear/rule_rows_linear.mojo)
       interpolate               interpolate's, interpolate.ppoly's among them (interpolate/rule_rows_interpolate.mojo)
       random                    simulated paths' and prices' (mcrisk/rule_rows_mcrisk.mojo)
       nnsession                 training's losses and backwards' (training/rule_rows_training.mojo)
-      tails, tailsmore, tailslast, dists, distsmore, distslast, statfit
-                                the distributions' (metricsfn/rule_rows_laws.mojo)
-      statfn, prepfn            the statistics' (metricsfn/rule_rows_samples.mojo); prepfn: utils' too
-                                (x_prep/rule_rows_utils.mojo)
-      spectral, linalgfn        sparse.linalg's (spectral/rule_rows_sparse.mojo)
+      statfit                   the distributions' (metricsfn/rule_rows_laws.mojo)
+      statfn                    the statistics' (metricsfn/rule_rows_samples.mojo)
+      prepfn                    utils' (x_prep/rule_rows_utils.mojo)
+      spectral                  sparse.linalg's (spectral/rule_rows_sparse.mojo)
       sparsemake                sparse's constructions (formats/rule_rows_sparse_make.mojo)
       graphfn                   sparse.csgraph's and a graph of neighbours' (decomposition/rule_rows_graphs.mojo)
       meta                      the sums of shards (training/rule_rows_shards.mojo)"""
     return (unit == SPLIT_UNIT_DECOMPOSITION or unit == SPLIT_UNIT_LINALGFN or unit == SPLIT_UNIT_ROTATIONS
-            or unit == SPLIT_UNIT_SIGNAL or unit == SPLIT_UNIT_FILTERS or unit == SPLIT_UNIT_IMAGE
-            or unit == SPLIT_UNIT_STATS
-            or unit == SPLIT_UNIT_TAILS or unit == SPLIT_UNIT_TAILSMORE or unit == SPLIT_UNIT_TAILSLAST
-            or unit == SPLIT_UNIT_DISTS or unit == SPLIT_UNIT_DISTSMORE or unit == SPLIT_UNIT_DISTSLAST
+            or unit == SPLIT_UNIT_SIGNAL or unit == SPLIT_UNIT_IMAGE or unit == SPLIT_UNIT_STATS
             or unit == SPLIT_UNIT_STATFIT or unit == SPLIT_UNIT_STATFN or unit == SPLIT_UNIT_PREPFN
             or unit == SPLIT_UNIT_SPECTRAL or unit == SPLIT_UNIT_SPARSEMAKE or unit == SPLIT_UNIT_GRAPHFN
             or unit == SPLIT_UNIT_META or unit == SPLIT_UNIT_SPECIAL
-            or unit == SPLIT_UNIT_OPTIMIZE or unit == SPLIT_UNIT_OPTSEARCH or unit == SPLIT_UNIT_INTEGRATE
+            or unit == SPLIT_UNIT_OPTIMIZE or unit == SPLIT_UNIT_INTEGRATE
             or unit == SPLIT_UNIT_LINEAR or unit == SPLIT_UNIT_NNSESSION
             or unit == SPLIT_UNIT_INTERPOLATE or unit == SPLIT_UNIT_RANDOM or unit == SPLIT_UNIT_METRICSFN)
 
@@ -100,14 +96,30 @@ def _unit_of(name: String) -> Int:
         return -1
 
 
-def _beside(name: String) -> Int:
-    """The unit whose rows hold the rule of function `name` where that is not the unit of its entry table, because the rule is
-    a body of the other unit's functions (module note, WHICH UNIT); -1: the table's own. Two compares of a name."""
-    if name == "interpolate.ppoly":  # (integrate's table; `_evaluate` is bpoly's and bspline's)
-        return SPLIT_UNIT_INTERPOLATE
-    if name == "metrics.dist_to_rdist" or name == "metrics.rdist_to_dist":  # (utils' table; the distances' names and orders)
-        return SPLIT_UNIT_STATS
-    return -1
+def _beside(table: Int, name: String) -> Int:
+    """The unit whose rows hold the rule of function `name`, whose entry table is the unit `table`'s: another one where the
+    family's tables lie in several units, of which one compiles the rules, or where the rule is a body of the other unit's
+    functions (module note, WHICH UNIT); else `table` itself. A few compares, as often as `_unit_of` is asked."""
+    if (table == SPLIT_UNIT_TAILS or table == SPLIT_UNIT_TAILSMORE or table == SPLIT_UNIT_TAILSLAST
+            or table == SPLIT_UNIT_DISTS or table == SPLIT_UNIT_DISTSMORE or table == SPLIT_UNIT_DISTSLAST):
+        # the laws (metricsfn/rule_rows_laws.mojo), but the special functions of the first unit's table (betainc .. gdtrc)
+        return SPLIT_UNIT_SPECIAL if name.startswith("special.") else SPLIT_UNIT_STATFIT
+    if table == SPLIT_UNIT_OPTSEARCH:
+        return SPLIT_UNIT_OPTIMIZE  # (optimize/rule_rows_optimize.mojo)
+    if table == SPLIT_UNIT_FILTERS:
+        return SPLIT_UNIT_SIGNAL  # (signal/rule_rows_signal.mojo)
+    if table == SPLIT_UNIT_DECOMPOSITION and name.startswith("linalg."):
+        return SPLIT_UNIT_LINALGFN  # (decomposition/rule_rows_linalg.mojo)
+    if table == SPLIT_UNIT_LINALGFN and name.startswith("sparse."):
+        return SPLIT_UNIT_SPECTRAL  # (spectral/rule_rows_sparse.mojo)
+    if table == SPLIT_UNIT_PREPFN:
+        if name.find(".") < 0:
+            return SPLIT_UNIT_STATFN  # (quantile, median and their NaN forms: metricsfn/rule_rows_samples.mojo)
+        if name.startswith("metrics."):
+            return SPLIT_UNIT_STATS  # (dist_to_rdist, rdist_to_dist: spatial/rules_distances.mojo's names and orders)
+    if table == SPLIT_UNIT_INTEGRATE and name == "interpolate.ppoly":
+        return SPLIT_UNIT_INTERPOLATE  # (interpolate/rules_maps.mojo `_evaluate`, which is bpoly's and bspline's)
+    return table
 
 
 def _ask_unit(unit: Int, operation: Int, ask: Int, made: Int) raises:
@@ -138,9 +150,7 @@ def _asked(operation: Int, ask_at: Int, made_at: Int) raises:
         return
     var own = -1
     if operation == RULE_OP_FIND or operation == RULE_OP_INLINE or operation == RULE_OP_WORDS:
-        own = _beside(ask[].name)
-        if own < 0:
-            own = _unit_of(ask[].name)
+        own = _beside(_unit_of(ask[].name), ask[].name)
     if own >= 0 and own != SPLIT_UNIT_RULES and _holds_rules(own):
         _ask_unit(own, operation, ask_at, made_at)
         if operation == RULE_OP_FIND and made[].rule >= 0:

@@ -9,8 +9,9 @@ autograd/rule_family.mojo asks a family for them.
   optimize/rules_optima.mojo    constrained problems at their active set, quasi-Newton formulas (20900)
   optimize/rules_finders.mojo   the finders that take a program (21765)
 
-WHICH UNITS COMPILE IT: `optimize` and `optsearch`, which hold the tables mojolearn.optimize.functions.v1 and
-mojolearn.optimize.search.v1; the single library calls it from autograd/rule_rows.mojo. The solvers of an initial value problem,
+WHICH UNIT COMPILES IT: `optimize`, which holds the table mojolearn.optimize.functions.v1; it answers for the functions of the
+unit `optsearch` too (mojolearn.optimize.search.v1; capi/split/front/autograd/rule_rows.mojo `_beside`). The single library calls
+it from autograd/rule_rows.mojo. The solvers of an initial value problem,
 whose table is optimize's too, have rows of their own (optimize/rule_rows_ivp.mojo).
 
 A SOLVER'S OWN QUESTIONS (`solver_question`): the condition a call did not meet (it did not converge) and what an error of the

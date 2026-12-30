@@ -12,8 +12,9 @@ autograd/rule_family.mojo asks a family for them.
   signal/rules_orders.mojo              a complex answer, or one for every order (20600)
   signal/rules_special_written.mojo     voigt_profile, zetac, sph_harm_y; utils.extmath.softmax
 
-WHICH UNITS COMPILE IT: `special`, which holds the tables of signal/function_rows_special*.mojo, and `tails`, which holds
-mojolearn.special.tails.v1 (betainc .. gdtrc). The single library calls it from autograd/rule_rows.mojo.
+WHICH UNIT COMPILES IT: `special`, which holds the tables of signal/function_rows_special*.mojo; it answers for the functions of
+the unit `tails` too (mojolearn.special.tails.v1: betainc .. gdtrc; capi/split/front/autograd/rule_rows.mojo `_beside`). The
+single library calls it from autograd/rule_rows.mojo.
 
 THE FIRST TWO WRITE THEIR PROGRAMS THEMSELVES, over an expression's graph or as one node, and not through a `RuleBuild`: this
 module answers BUILD for them (`_direct`). A statement of another rule differentiates an elementwise special function by its

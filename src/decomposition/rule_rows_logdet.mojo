@@ -5,7 +5,7 @@ autograd/rule_door.mojo THE RULE INTERFACE): `rule_rows_logdet(operation, ask, m
 (lane w919, 2026-12-25; moved here unchanged from autograd/function_rules_maps.mojo): d log det A = tr(A^-1 dA).
 
 WHICH UNIT COMPILES IT: `decomposition` alone, the one that holds the table mojolearn.decomposition.functions.v1
-(decomposition/function_rows_f3b.mojo); not `linalgfn`, which answers decomposition/rule_rows_linalg.mojo beside it. The single
+(decomposition/function_rows_f3b.mojo). (The linalg functions of that table: decomposition/rule_rows_linalg.mojo.) The single
 library calls it from autograd/rule_rows.mojo.
 
 CARE: as the door's note says of each operation; the rule is built once per binding. State: none. Unsafe memory operations:

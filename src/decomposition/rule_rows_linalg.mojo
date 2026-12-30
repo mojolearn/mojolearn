@@ -12,12 +12,11 @@ others), as autograd/rule_family.mojo asks a family for them.
   decomposition/rules_matrices.mojo   matrix functions, banded matrices, matrix equations by their own formulas (lane w1106:
                                       20700 .. 20799; here since lane w1110b)
 
-WHICH UNITS COMPILE IT: the two that hold a linalg function's entry table. `decomposition` (table
-mojolearn.decomposition.functions.v1: solve, lstsq, inv, det, slogdet, cond, lu, lu_factor, lu_solve, null_space) and
-`linalgfn` (mojolearn.linalg.functions.v1, .eig.v1, .tridiag.v1, .matrix.v1, .structured.v1: every other one). Each
-answers SPLIT_OP_RULE with this function (capi/split/unit_decomposition.mojo, unit_linalgfn.mojo); the single library
-calls it from autograd/rule_rows.mojo. No unit that holds a session compiles a line of it: an edit of a linalg rule
-rebuilds these two libraries and no other.
+WHICH UNIT COMPILES IT: `linalgfn`, which holds mojolearn.linalg.functions.v1, .eig.v1, .tridiag.v1, .matrix.v1 and
+.structured.v1; it answers for the linalg functions of the unit `decomposition` too (mojolearn.decomposition.functions.v1: solve,
+lstsq, inv, det, slogdet, cond, lu, lu_factor, lu_solve, null_space; capi/split/front/autograd/rule_rows.mojo `_beside`). The
+single library calls it from autograd/rule_rows.mojo. No unit that holds a session compiles a line of it: an edit of a linalg
+rule rebuilds this library and no other.
 
 THE TWO QUESTIONS OF ITS OWN: EXTENT, the form of a determinant's cofactors, from the call's own host answer; UNMET, a matrix
 equation whose call says it moved the coefficients.

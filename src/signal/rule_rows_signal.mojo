@@ -9,9 +9,9 @@ fft and signal, as autograd/rule_family.mojo asks a family for them.
   signal/rules_systems.mojo        filters as numbers, their responses, state spaces and waves, by their own formulas (20400)
   signal/rules_system_input.mojo   the input of lsim, dlsim and system_output (20450)
 
-WHICH UNITS COMPILE IT: the two that hold a table of fft or signal. `signal` (mojolearn.fft.functions.v1, .fft.real.v1,
-.signal.functions.v1, .signal.spectral.v1, .signal.cross.v1) and `filters` (mojolearn.signal.filters.v1, .samples.v1, .more.v1,
-.extra.v1, .systems.v1). The single library calls it from autograd/rule_rows.mojo. A statement of any family that calls a
+WHICH UNIT COMPILES IT: `signal`, which holds mojolearn.fft.functions.v1, .fft.real.v1, .signal.functions.v1, .signal.spectral.v1
+and .signal.cross.v1; it answers for the functions of the unit `filters` too (mojolearn.signal.filters.v1, .samples.v1, .more.v1,
+.extra.v1, .systems.v1; capi/split/front/autograd/rule_rows.mojo `_beside`). The single library calls it from autograd/rule_rows.mojo. A statement of any family that calls a
 filter, a convolution or a transform has the rule through RULE_OP_INLINE.
 
 CARE: as the door's note says of each operation. State: none. Unsafe memory operations: none."""

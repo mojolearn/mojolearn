@@ -9,9 +9,9 @@ the laws of vectors and matrices, as autograd/rule_family.mojo asks a family for
                                      (20200 .. 20299)
   metricsfn/rules_matrix_laws.mojo   the laws of vectors and matrices, by their own formulas (20300 .. 20399)
 
-WHICH UNITS COMPILE IT: `statfn`, which holds the tables of metricsfn/function_rows_f2a.mojo, and `prepfn`, which holds
-mojolearn.array.order_stats.v1 (quantile, percentile, median and their NaN forms). The single library calls it from
-autograd/rule_rows.mojo. (The distributions' functions: metricsfn/rule_rows_laws.mojo.)
+WHICH UNIT COMPILES IT: `statfn`, which holds the tables of metricsfn/function_rows_f2a.mojo; it answers for the order statistics
+of the unit `prepfn` too (mojolearn.array.order_stats.v1: quantile, percentile, median and their NaN forms; capi/split/front/
+autograd/rule_rows.mojo `_beside`). The single library calls it from autograd/rule_rows.mojo. (The distributions' functions: metricsfn/rule_rows_laws.mojo.)
 
 CARE: as the door's note says of each operation. State: none. Unsafe memory operations: none."""
 from autograd.function_rule_kit import RuleBuild, RuleCall, rule_constants_of

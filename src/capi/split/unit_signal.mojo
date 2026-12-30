@@ -14,8 +14,9 @@ from core.split_unit import (
 )
 from core.split_unit_names import SPLIT_UNIT_SIGNAL
 # lane w1110b: the derivative rules of fft and signal live with them (signal/rule_rows_signal.mojo) and are answered here
-# (core/split_unit.mojo SPLIT_OP_RULE); an edit of one rebuilds this unit and the filters unit. The integrals of samples'
-# (signal/rule_rows_integrals.mojo), whose table this unit holds, rebuild this unit alone
+# (core/split_unit.mojo SPLIT_OP_RULE), for the functions of the filters unit's tables too (capi/split/front/autograd/
+# rule_rows.mojo `_beside`); so are the integrals of samples' (signal/rule_rows_integrals.mojo). An edit of one rebuilds this
+# unit alone
 from core.split_unit import SPLIT_OP_RULE
 from autograd.rule_door import rule_ask_at, rule_made_at
 from signal.rule_rows_integrals import rule_rows_integrals

@@ -4,10 +4,10 @@
 INTERFACE): `rule_rows_sparse(operation, ask, made)`, the answers of the derivative rules of sparse.linalg
 (spectral/rules_sparse.mojo, each the function's own formula, 21600), as autograd/rule_family.mojo asks a family for them.
 
-WHICH UNITS COMPILE IT: the two that hold a table of sparse.linalg. `spectral` (mojolearn.sparse.linalg.v1, .block.v1: the
-iterative solvers, eigsh, eigs, svds, lobpcg, funm_multiply_krylov) and `linalgfn` (mojolearn.sparse.direct.v1 and
-mojolearn.linalg.functions.v1: the direct solves, the factors, norm, expm_multiply, the grid's Laplacian). The single library
-calls it from autograd/rule_rows.mojo.
+WHICH UNIT COMPILES IT: `spectral`, which holds mojolearn.sparse.linalg.v1 and .block.v1 (the iterative solvers, eigsh, eigs,
+svds, lobpcg, funm_multiply_krylov); it answers for the functions of the unit `linalgfn` too (mojolearn.sparse.direct.v1 and
+mojolearn.linalg.functions.v1: the direct solves, the factors, norm, expm_multiply, the grid's Laplacian; capi/split/front/
+autograd/rule_rows.mojo `_beside`). The single library calls it from autograd/rule_rows.mojo.
 
 CARE: as the door's note says of each operation. State: none. Unsafe memory operations: none."""
 from autograd.function_node_words import FN_EXTENT_PARTS

@@ -21,11 +21,11 @@ from core.split_unit import (
     split_unit_fail, split_table_at, split_not_here,
 )
 from core.split_unit_names import SPLIT_UNIT_DECOMPOSITION
-# lane w1110: the derivative rules of the linalg functions live with them (decomposition/rule_rows_linalg.mojo) and are
-# answered by the units that hold a linalg table, this one and linalgfn (core/split_unit.mojo SPLIT_OP_RULE)
+# lane w1110c: the derivative rule of utils.extmath.fast_logdet, whose table this unit holds, is answered here (core/
+# split_unit.mojo SPLIT_OP_RULE); those of the linalg functions of this unit's table by the unit linalgfn (capi/split/front/
+# autograd/rule_rows.mojo `_beside`), so that an edit of a linalg rule rebuilds one library
 from core.split_unit import SPLIT_OP_RULE
 from autograd.rule_door import rule_ask_at, rule_made_at
-from decomposition.rule_rows_linalg import rule_rows_linalg
 from decomposition.rule_rows_logdet import rule_rows_logdet
 # wave 55 (lane w55-schema-tables' seam, wired by lane w55-layers): this unit's estimators' packed schema rows
 # (core/member_schema_rows_decomposition.mojo, generated), answered to SEAM_SCHEMA_ROWS once per estimator per asking binary
@@ -115,13 +115,9 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
         split_put_result(result, 1)
         return
     if operation == SPLIT_OP_RULE:
-        # lane w1110: a question about the derivative rule of a linalg function this unit holds (solve, lstsq, inv, det,
-        # slogdet, cond, lu, ..: table mojolearn.decomposition.functions.v1; autograd/rule_door.mojo; ints [the question],
-        # addresses [the asker's RuleAsk, its RuleMade]): the family's own rows answer it
+        # (autograd/rule_door.mojo; ints [the question], addresses [the asker's RuleAsk, its RuleMade])
         var made = rule_made_at(split_int(aa, na, 1))
-        var handled = rule_rows_linalg(split_int(pp, np, 0), rule_ask_at(split_int(aa, na, 0))[], made[])
-        if not handled:  # utils.extmath.fast_logdet, whose table is this unit's
-            handled = rule_rows_logdet(split_int(pp, np, 0), rule_ask_at(split_int(aa, na, 0))[], made[])
+        var handled = rule_rows_logdet(split_int(pp, np, 0), rule_ask_at(split_int(aa, na, 0))[], made[])
         split_put_result(result, 1 if handled else 0)
         return
     var family = split_int(pp, np, 0)
