@@ -118,7 +118,6 @@ from core.member_abi import MEMBER_U64, MEMBER_X_FP_WORDS  # w31-pa: a fingerpri
 from core.member_abi import MEMBER_NONE  # lane runtime-decisions: an output's "none_negative" field
 from core.member_abi import member_score_lengths_refusal  # w51-native: the one short-y score refusal
 from core.member_families import MEMBER_FAMILY_XLINEAR
-from core.member_families import MEMBER_FAMILY_ISOLATION_FOREST  # lane w1132c: `member_answers_there`
 from core.member_families import MEMBER_FAMILY_HDBSCAN  # audit w1012a: a precomputed matrix's missing distances
 from core.member_families import MEMBER_FAMILY_LINEAR_EXT  # lane w550-a4: its CV classes' splitter splits
 from core.member_families import MEMBER_FAMILY_COVARIANCE  # lane w734: GraphicalLassoCV's, the same way

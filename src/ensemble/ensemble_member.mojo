@@ -17898,9 +17898,9 @@ def _codes_read_there(plan: MemberPlan, state: Int, rows: VoteRows, classes: Int
     var answer = MemberLeft(member_handoff_new(plan.route, rows.n, max(member_outputs_of(plan, sized, op), 1)))
     ask.dst = answer.slot.view()
     vote_rows_call(plan, op, ask, rows)
-    var read = member_handoff_largest(answer.slot, classes)
+    var largest = member_handoff_largest(answer.slot, classes)
     _ = answer.slot.given()  # read by the launch above
-    return read^
+    return largest^
 
 
 def _votes_there(slot: _SlotPtr, call: _CallPtr, operation: Int, rows: VoteRows, k: Int, xs: List[Int],

@@ -1830,9 +1830,9 @@ def _class_values_there(plan: MemberPlan, state: Int, x: MemberMatrix, classes: 
     var scores = MemberLeft(member_handoff_new(plan.route, x.rows, max(member_outputs_of(plan, sized, op), 1)))
     ask.dst = scores.slot.view()
     _ = member_call(plan.member, op, ask)
-    var read = member_handoff_labelled(scores.slot, True, table, MEMBER_F32)
+    var named = member_handoff_labelled(scores.slot, True, table, MEMBER_F32)
     _ = scores.slot.given()  # read by the launch above
-    return read^
+    return named^
 
 
 def iterimp_member_rounds[R: IterImpRunner](mut runner: R, r: IterImpFit, mut plan: IterImpPlan,
