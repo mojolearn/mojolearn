@@ -12,7 +12,7 @@ from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
 from x_cnn.classifier_run import (
     CnnClfPlan, CnnClfFitSettings, CNNCLF_PREDICT_ROWS, cnnclf_run_check_input_dim,
-    cnnclf_run_check_channels, cnnclf_run_check_setting,
+    cnnclf_run_check_channels, cnnclf_run_check_setting, cnnclf_run_optimizer_word,
     cnnclf_run_check_nesterov, cnnclf_run_block_plane, cnnclf_run_conv_seed, cnnclf_run_head_seed,
     cnnclf_run_conv_fan_in, cnnclf_run_kaiming_bound,
     cnnclf_run_features, cnnclf_run_fit_steps, cnnclf_run_fit_addresses,
@@ -75,6 +75,8 @@ def run_case(unit: Int) raises:
             _refuses(problem, "ValueError: invalid classifier size or iteration setting")
     elif unit == 3:
         require(cnnclf_run_features([3, 4, 5]) == 60, "n_features_in_")
+        require(cnnclf_run_optimizer_word("sgd") == 0 and cnnclf_run_optimizer_word("adam") == 1
+                and cnnclf_run_optimizer_word("adamw") == 2, "optimizer words")
     elif unit == 4:
         cnnclf_run_check_nesterov(False, 0.0, 0.5)
         cnnclf_run_check_nesterov(True, 0.9, 0.0)

@@ -1,7 +1,7 @@
 --- a/sequence/prophet_prep.mojo
 +++ b/sequence/prophet_prep.mojo
-@@ -74,6 +74,24 @@
-     return -v if a < 0 else v
+@@ -35,6 +35,24 @@
+     return F32P(unsafe_from_address=a)
  
  
 +def _cov_f64(v: Float64) -> Float64:
@@ -25,7 +25,7 @@
  def _round_half_even(x: Float64) -> Int:
      var f = Int(x)  # x >= 0 here
      var d = x - Float64(f)
-@@ -95,11 +113,11 @@
+@@ -56,11 +74,11 @@
      if kind == 1:
          var src = I64P(unsafe_from_address=addrs[0])
          for i in range(N):
@@ -39,7 +39,7 @@
      else:
          raise Error("prophet_days: kind must be 0 or 1")
      var status = 0
-@@ -202,8 +220,8 @@
+@@ -178,8 +196,8 @@
              var idx = hist - 1 if i == n_cp else _round_half_even(Float64(i) * step)
              cp.append(days[unsafe_offset=idx])
      if len(cp) == 0:
