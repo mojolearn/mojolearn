@@ -129,7 +129,7 @@ def test_every_row_has_a_key_that_moves_only_with_its_own_inputs(tmp_path):
         edits[rel] = "# edited\n"
     s7 = _tree(root, edits)
     k7 = {(k, n): key for k, n, key, _ in _keys(root, s7)}
-    assert k6 == k7
+    assert kc == k7   # (against the tree just before: `_tree` adds files and takes none away, the cases of `kc` included)
 
 
 def test_a_stack_units_edit_moves_the_verify_rows_of_the_units_reaching_it(tmp_path):

@@ -11,6 +11,7 @@ NVIDIA test) and tools/tests/test_cross_language_once.py (the cross-language ide
 Both tests are ONE TIME, AD HOC, NEVER PART OF CI / CD, VERIFY, A RELEASE OR A TIER (Andrew, 2026-12-19 and
 2026-12-23): `automatic_callers` finds any automatic caller that names one of their words, `gnu_only_forms` any form the
 Mac's bash 3.2 and BSD tools do not have."""
+import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -29,9 +30,27 @@ AUTOMATIC = ("tools/release_capi.py", "tools/release_changed.py", "tools/release
              "tools/ops/stage.py", "tools/hooks", "pixi.toml", "tools/ops/capi_release_build_job.sh")
 
 
+#: the verify lanes' files (JSON), and the texts of them that only a reader reads: no word of these reaches a run
+LANES = "src/core/schema/verify_lanes.d/"
+PROSE = ("source", "note", "expect_source", "old_case")
+
+
+def _without_prose(node):
+    """A lane file's value without its PROSE texts, at any depth (a "note" or "source" that is no text stays)."""
+    if isinstance(node, dict):
+        return {k: _without_prose(v) for k, v in node.items() if not (k in PROSE and isinstance(v, str))}
+    return [_without_prose(v) for v in node] if isinstance(node, list) else node
+
+
+def runs_of(rel, text):
+    """What of the automatic caller REL's TEXT can start something: a verify lane's file without its prose (a lane may say
+    what it does NOT prove and which one-time test does), any other file whole."""
+    return json.dumps(_without_prose(json.loads(text))) if rel.startswith(LANES) and rel.endswith(".json") else text
+
+
 def automatic_callers(words, allowed=()):
-    """[(file, word)] of every automatic caller (AUTOMATIC) that names one of `words`; `allowed` the test's own files.
-    Raises AssertionError naming an AUTOMATIC entry that no longer exists."""
+    """[(file, word)] of every automatic caller (AUTOMATIC) that names one of `words` in what it runs (`runs_of`);
+    `allowed` the test's own files. Raises AssertionError naming an AUTOMATIC entry that no longer exists."""
     found = []
     for base in AUTOMATIC:
         path = ROOT / base
@@ -41,7 +60,7 @@ def automatic_callers(words, allowed=()):
             rel = str(f.relative_to(ROOT))
             if rel in allowed:
                 continue
-            text = f.read_text(errors="replace")
+            text = runs_of(rel, f.read_text(errors="replace"))
             found += [(rel, w) for w in words if w in text]
     return found
 

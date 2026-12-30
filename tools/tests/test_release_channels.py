@@ -666,6 +666,9 @@ def test_the_counts_are_read_from_the_builds_own_lines_and_the_manifests(tmp_pat
     plan.mkdir(parents=True)
     (plan / "reuse-plan.json").write_text(json.dumps({"changed": ["linear"]}))
     assert r.cpu_lanes({"linear": ["a", "b"], "stats": ["c"]})[0] == 2
+    # (lane w1114) a changed unit runs the tests of it that are not carried
+    (plan / "reuse-plan.json").write_text(json.dumps({"changed": ["linear"], "units": {"linear": {"run": ["b"]}}}))
+    assert r.cpu_lanes({"linear": ["a", "b"], "stats": ["c"]})[0] == 1
     # the libraries: what each loads, against the freeze before
     then = {"linux": {"libmojolearn_core_sm_89_identical.so": "v2:a", "libmojolearn_unit_linear_sm_89_identical.so": "v2:b"}}
     now = {"linux": {"libmojolearn_core_sm_89_identical.so": "v2:a", "libmojolearn_unit_linear_sm_89_identical.so": "v2:c"}}

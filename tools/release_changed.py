@@ -43,8 +43,8 @@ CHANGED against every prior is run. THE INVARIANTS (cicd-eval-AUDIT.md section 6
      the flags, the build steps and environment and the compiler are in the libraries' bytes, the C compiler's output
      is libMojolearnMath (compared), the toolchain's runtime is the keys' "runtime" (compared). The unit's references,
      its lane table, its part of the index and the fixtures are DATA read at run time (lane w591, 2026-12-21), in no
-     library's bytes: their digest, the keys' "verify_part", must be the prior's on every path. Nothing else narrows
-     the key.
+     library's bytes: their digest, the keys' "verify_part", must be the prior's on every path, and is that of the
+     data the run reads, not of those the build saw (`data_now`; audit w1114a). Nothing else narrows the key.
   3. BYTES BOUND AT VERIFY TIME. Every file the keys name (the library, libMojolearnMath, each unit library of a split
      build) must hash to the keys' sha256 in the directory under test, else no unit of it is reused. And THE SAME
      BYTES as the prior: a split unit's own library and the libraries of every unit its lanes reach (by a class its
@@ -91,6 +91,31 @@ library that was looked for and absent must still be absent.
   WHAT IS NO RECORD, and leaves the unit to the whole reach: no trace (a Mac whose loader printed nothing), a trace that
 does not name the front, a library of ours opened from another directory than the one under test, one with no known
 bytes, a run whose keys were not bound.
+
+THE TESTS OF A CHANGED UNIT (lane w1114, 2026-12-29). A unit was the smallest thing taken, so one test that runs in the
+linear library made every test of its unit run again when that library changed. A unit CHANGED against every prior is now
+decided test by test (`_tests_against`), against the prior that keeps the most; the ones kept are CARRIED, the others are
+run (`run` in the plan) and tools/ops/verify_parts.py joins the two into the unit's one record. A test is carried only when
+every check of the invariants that is not the unit's own holds (the harness and form, the target and mode, the library, the
+device, the runtime and the helpers, a prior run of the unit that passed), when the unit's OWN library is the prior's bytes
+(AGENTS.md: "A family with any changed binding is rebuilt and recorded whole"), and, for the test itself:
+  its data      the digest of everything of the verify's data its verdict depends on is the prior's (the keys' "tests",
+                tools/ops/verify_data.py `test_parts`: its row, fixtures and references, those of the tests on its fit, of
+                the one it is compared with, of those it runs by name and of those it shares a scratch entry with, and what
+                every test reads), READ FROM THE DATA UNDER TEST when the run is planned (`data_now`), never from the keys
+                file, which a build wrote before a test was edited. Its place in the table is no part of it
+  the front     (it runs and judges every test) the same key of what the unit runs ("run_key"), or the same bytes; or, for
+                a test with a record of what it opened, the same "front_key": every other library it reads is then one of
+                those opened, compared below
+  the libraries those the PROCESS that answered it opened are the same bytes (WHAT THE LANES OPENED: a changed unit runs as
+                a few processes, by the units its tests' rows name, so a test's record is of the few it ran beside); with
+                no such record, the unit's own library and every one its lanes could reach, as for a unit
+  its cell      MATCHED or not on the column (OWED only under --allow-owed), its answer not WRONG
+  the version   across a version, a fact of the prior's own content that holds this test `free` (THE VERSION PROBE). A fact
+                of the CPU column is bound to the prior by its source key; that the build's own source key is another one
+                says that some test's data or code moved, and this test's did not, by the checks above
+Which tests are not independent of each other, and why the others are: verify_data.py THE DATA PER TEST. The cross-vendor
+admission runs over all of them, fresh and carried, as before.
 
 THE VERSION (audit changed-only, 2026-12-10, D1). The version's one literal is core/package_version.mojo, compiled
 into the C root (the split FRONT) only; every other reader asks core/package_version_read.mojo at run time, so a split
@@ -160,6 +185,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "src"
 sys.path.insert(0, str(ROOT / "tools" / "ops"))
 import built_bytes  # noqa: E402  (the digest of a built library's bytes: `same`)
+import verify_parts  # noqa: E402  (a unit run as a few processes, and its fresh and carried tests joined)
 KEYS_FORMAT = "mojolearn.verify-unit-keys.v2"            # tools/ops/capi_split.py KEYS_FORMAT
 RECORD_FORMAT = "mojolearn.core-verify-column-record.v1"
 EVIDENCE_FORMAT = "mojolearn.core-verify-evidence.v1"
@@ -177,7 +203,7 @@ TREE_RECORDS = "docs/tests/latest/release/core-verify"
 STORE = Path(os.environ.get("MOJOLEARN_COLUMN_RECORDS", str(Path.home() / "mojolearn-column-records")))
 #: the verify harness a verdict is reused under (invariant 6)
 HARNESS_FILES = ("tools/ops/core_verify_merge.py", "tools/ops/core_verify_column.sh", "tools/ops/patched_tree.sh",
-                 "tools/release_changed.py")
+                 "tools/release_changed.py", "tools/ops/verify_parts.py")
 HARNESS_TREES = ("python_capi/mojolearn_capi",)
 HELPER_PREFIX = "libMojolearnMath."
 
@@ -357,6 +383,31 @@ def bind(lib_dir, name, workers_n=None):
     return out
 
 
+def data_now(keys, models=None):
+    """THE VERIFY'S DATA UNDER TEST (audit w1114a), written into the build's KEYS: each unit's "tests" (the key per test:
+    tools/ops/capi_split.py `test_words`) from the data files in MODELS (default: this checkout's), the ones the run reads.
+    The keys file is of the BUILD, and the data are read at run time: a test, a fixture or a reference edited after the
+    build left the keys as they were, so `verify_part` said "the prior's" of data that were not. A unit whose part is not
+    the one its build wrote loses its whole-unit words ("key", "source_key") and holds the part of the data now: it is never
+    taken whole on them, and its tests are decided by their own data."""
+    import capi_split  # tools/ops
+    import verify_data as VD
+    models = Path(models or VD.MODELS)
+    refs = VD.references_of(models)
+    try:
+        index = VD.index(models)
+    except VD.DataError:
+        index = None   # (no test has a word, so none is carried)
+    words = capi_split.test_words(capi_split.load_map(), index, refs)
+    for unit, row in (keys.get("units") or {}).items():
+        if isinstance(row, dict):
+            row["tests"] = words.get(unit, {})
+            part = VD.unit_part(index, unit, models, refs).hexdigest()
+            if row.get("verify_part") != part:
+                row.update(verify_part=part, key="", source_key="")
+    return keys
+
+
 # ---------------------------------------------------------------------------- the device, the libraries beside, the opened
 #: a Mojolearn library's name as a loader's trace writes it, with the directory before it when it gives one
 _TRACED = re.compile(r"(/[^\s\[\];<>]*/)?(libmojolearn_(?:core|unit)[A-Za-z0-9_]*\.(?:so|dylib))")
@@ -445,9 +496,10 @@ def traced_libraries(texts, front, lib_dir):
 
 
 def note_opened(out, lib_dir, workers_n=None):
-    """WHAT THE LANES OPENED (module note): for each unit of the column run OUT that ran, its traces
-    (units/<unit>/trace.*, tools/ops/core_verify_column.sh) read into units/<unit>/opened.json, {file: its bytes'
-    digests, or ABSENT}, and deleted. Units are read side by side. Returns the units recorded."""
+    """WHAT THE LANES OPENED (module note): for each process of the column run OUT, its traces
+    (units/<unit>/parts/<k>/trace.*, tools/ops/core_verify_column.sh; units/<unit>/trace.* for a unit run in one) read into
+    opened.json beside them, {file: its bytes' digests, or ABSENT}, and deleted. Read side by side. Returns the units with a
+    process recorded."""
     out, lib_dir = Path(out), Path(lib_dir)
 
     def read(path):
@@ -473,10 +525,10 @@ def note_opened(out, lib_dir, workers_n=None):
                 return None   # a library of ours whose bytes no key says
             files[f] = row
         (d / "opened.json").write_text(json.dumps(files, indent=1, sort_keys=True) + "\n")
-        return d.name
-    dirs = sorted(p for p in (out / "units").iterdir() if p.is_dir()) if (out / "units").is_dir() else []
+        return d.name if d.parent.name == "units" else d.parent.parent.name
+    dirs = sorted(p for pattern in ("*", "*/parts/*") for p in (out / "units").glob(pattern) if p.is_dir())
     with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, min(len(dirs) or 1, workers_n or workers()))) as pool:
-        return [u for u in pool.map(one, dirs) if u]
+        return sorted({u for u in pool.map(one, dirs) if u})
 
 
 # ---------------------------------------------------------------------------------------- the priors
@@ -506,6 +558,8 @@ def load_record(path):
                 units[d.name] = {"rc": int(rc) if re.fullmatch(r"-?\d+", rc) else None, "doc": doc, "log": log}
                 if (d / "opened.json").is_file():   # WHAT THE LANES OPENED (`note_opened`)
                     units[d.name]["opened"] = json.loads((d / "opened.json").read_text())
+                if (d / "parts.json").is_file():   # which process answered each test, and what it opened (verify_parts.py)
+                    units[d.name]["parts"] = json.loads((d / "parts.json").read_text())
             form = (p / "library-form").read_text().strip() if (p / "library-form").is_file() else ""
             # (invariant 8: the device the run was on, and the libraries that lay beside the column's)
             device = (p / "device").read_text().strip() if (p / "device").is_file() else ""
@@ -519,6 +573,10 @@ def load_record(path):
     if not isinstance(doc, dict) or doc.get("format") != RECORD_FORMAT:
         print("release_changed: prior %s is not %s: it takes no part" % (p, RECORD_FORMAT), file=sys.stderr)
         return None
+    rows = doc["keys"].get("units") if isinstance(doc.get("keys"), dict) else None
+    for u, rec in (doc.get("units") or {}).items():   # (A RECORD FILE SAYS EACH TEST'S NAME ONCE, below)
+        if isinstance(rec, dict):
+            _unpacked_unit(rec, rows.get(u) if isinstance(rows, dict) else None)
     return {"label": label(p), "library_form": doc.get("library_form") or "", "keys": doc.get("keys"),
             "units": doc.get("units") or {}, "version_probe": doc.get("version_probe"),
             "device": doc.get("device") or "", "beside": doc.get("beside")}
@@ -550,6 +608,35 @@ def _fact_row(doc, unit):
     return row if isinstance(row, dict) and isinstance(row.get("lanes"), dict) else None
 
 
+def _fact_of_this_column(doc, nk):
+    return (doc.get("library"), doc.get("target"), doc.get("mode")) == (nk.get("library"), nk.get("target"), nk.get("mode"))
+
+
+def _fact_unbound(doc, row, unit, nk, pu):
+    """Why the fact DOC's ROW of UNIT is not one of the PRIOR's content (its unit keys PU), "" when it is: on the build's
+    column by the unit's key, on another one by its source key and in `identical` only (module note THE DECIDER)."""
+    if _fact_of_this_column(doc, nk):
+        return "" if row.get("key") and row.get("key") == pu.get("key") else (
+            "a fact of other bytes of unit %s on this column" % unit)
+    if not (nk.get("mode") == "identical" and doc.get("mode") == "identical"):
+        return "a fact of another column, not transferable outside identical"
+    return "" if row.get("source_key") and row.get("source_key") == pu.get("source_key") else (
+        "a fact of another column over other sources of unit %s" % unit)
+
+
+def _version_free_tests(unit, nk, pk, pu, prior, facts):
+    """The tests of UNIT that a fact of the PRIOR's content holds `free` (THE TESTS OF A CHANGED UNIT, the version)."""
+    if nk.get("mode") != "identical" or pk.get("mode") != "identical":
+        return set()
+    said = {FREE: set(), BEARING: set()}
+    for doc in [prior.get("version_probe")] + list(facts or []):
+        row = _fact_row(doc, unit)
+        if row is not None and not _fact_unbound(doc, row, unit, nk, pu):
+            for lane, v in row["lanes"].items():
+                said.setdefault(v, set()).add(lane)
+    return said[FREE] - said[BEARING]
+
+
 def _version_fact(unit, nk, nu, pk, pu, prior, facts, lanes_now):
     """THE VERSION PROBE's fact, read (module note): '' when a fact holds every lane of UNIT's table now `free` for
     these bytes, else why not. Candidates: the prior's own fact, then FACTS (the CPU column's records' facts:
@@ -567,20 +654,12 @@ def _version_fact(unit, nk, nu, pk, pu, prior, facts, lanes_now):
         row = _fact_row(doc, unit)
         if row is None:
             continue
-        same_column = ((doc.get("library"), doc.get("target"), doc.get("mode"))
-                       == (nk.get("library"), nk.get("target"), nk.get("mode")))
-        if same_column:
-            if not row.get("key") or row.get("key") != pu.get("key"):
-                why.append("a fact of other bytes of unit %s on this column" % unit)
-                continue
-        else:
-            sk = row.get("source_key")
-            if not (nk.get("mode") == "identical" and doc.get("mode") == "identical"):
-                why.append("a fact of another column, not transferable outside identical")
-                continue
-            if not sk or sk != nu.get("source_key") or sk != pu.get("source_key"):
-                why.append("a fact of another column over other sources of unit %s" % unit)
-                continue
+        other = _fact_unbound(doc, row, unit, nk, pu)
+        if not other and not _fact_of_this_column(doc, nk) and row.get("source_key") != nu.get("source_key"):
+            other = "a fact of another column over other sources of unit %s" % unit
+        if other:
+            why.append(other)
+            continue
         lanes = row["lanes"]
         if sorted(lanes) != want:
             why.append("a fact of other lanes than unit %s's table holds now (%d, now %d)" % (unit, len(lanes), len(want)))
@@ -646,10 +725,10 @@ def _device_against(now, prior):
     return ""
 
 
-def _unit_against(unit, now, prior, lanes_now, allow_owed, facts=()):
-    """[why CHANGED] of UNIT against one PRIOR; [] when the prior's record of it may be taken."""
+def _column_against(now, prior):
+    """[why nothing of PRIOR may be taken] by the checks that are no unit's own: its keys, its harness and form, its target and
+    mode, its library, its device, the version's presence (invariants 1, 5, 6, 8); [] when they hold."""
     nk, pk = now["keys"], prior.get("keys")
-    why = []
     # invariant 1 and 3 (the run's own binding is checked once in decide; here the prior's)
     if not isinstance(pk, dict) or pk.get("schema") != KEYS_FORMAT:
         return ["the prior holds no keys bound by its build (%s)" % KEYS_FORMAT]
@@ -663,11 +742,73 @@ def _unit_against(unit, now, prior, lanes_now, allow_owed, facts=()):
     # target's column offered as a prior) is refused here by name, not left to a byte lookup that happens to miss
     if not pk.get("library") or pk.get("library") in ("-",) or pk.get("library") != nk.get("library"):
         return ["the prior is a record of %s, not %s" % (pk.get("library"), nk.get("library"))]
-    on_device = bool(beside_suffixes(library_stem(nk.get("library"))))
-    if on_device:   # invariant 8
+    if beside_suffixes(library_stem(nk.get("library"))):   # invariant 8
         other = _device_against(now, prior)
         if other:
             return [other]
+    if nk.get("version") in (None, "-"):
+        return ["the build's keys name no version"]
+    return []
+
+
+def _helpers_against(nk, pk):
+    """[why] the libraries every test loads beside the split ones are not the prior's bytes."""
+    why = []
+    # audit changed-only: THE RUNTIME the lanes load (bound in `bind`): the prior's runtime libraries' bytes
+    if (nk.get("runtime") or {}) != (pk.get("runtime") or {}):
+        why.append("the runtime libraries beside the library are not the prior's bytes")
+    helpers = sorted(f for f in (nk.get("libraries") or {}) if f.startswith(HELPER_PREFIX))
+    helpers += sorted(f for f in (pk.get("libraries") or {}) if f.startswith(HELPER_PREFIX) and f not in helpers)
+    for f in helpers:
+        if (nk.get("libraries") or {}).get(f) != (pk.get("libraries") or {}).get(f):
+            why.append("%s is not the prior's bytes" % f)
+    return why
+
+
+def _beside_against(now, prior):
+    """[why] the libraries that lay beside a GPU column's are not known to be the prior's bytes (invariant 8)."""
+    was, is_ = prior.get("beside"), now.get("beside") or {}
+    if not isinstance(was, dict):
+        return ["the prior does not record the libraries beside the column's (the CPU library its device='cpu' lanes open)"]
+    moved = [f for f in sorted(set(was) | set(is_)) if f not in was or not _same_file(was[f], is_.get(f))]
+    return ["%d libraries beside the column's are not the prior's bytes (%s)" % (len(moved), ", ".join(moved[:3]))
+            ] if moved else []
+
+
+def _record_against(rec, nk, pk, allow_owed):
+    """[why] the prior's record REC of a unit is no passed run of its keys' version and mode (invariant 4)."""
+    why = []
+    rc, doc = rec.get("rc"), rec.get("doc")
+    if not (rc == 0 or (rc == 5 and allow_owed)):
+        why.append("its prior run did not pass (exit %s%s)" % (rc, "" if allow_owed else "; 5 only with --allow-owed"))
+    if not isinstance(doc, dict) or doc.get("format") != EVIDENCE_FORMAT:
+        return why + ["its prior document is not %s" % EVIDENCE_FORMAT]
+    if doc.get("exit") != rc:
+        why.append("its prior document says exit %s, its run %s" % (doc.get("exit"), rc))
+    prov = doc.get("provenance") or {}
+    # the prior's document is of the version its own keys name (equal to now's unless the unit is version-free)
+    if prov.get("version") != pk.get("version") or prov.get("numeric_mode") != nk.get("mode"):
+        why.append("its prior document is of %s %s (its keys: %s %s)" % (prov.get("version"), prov.get("numeric_mode"),
+                                                                       pk.get("version"), pk.get("mode")))
+    if (doc.get("selection") or {}).get("tamper"):
+        why.append("its prior document is a tampered run")
+    return why
+
+
+def _reach(nu, pu, unit):
+    """The other units whose code UNIT's tests can run: the build's reach and the prior's, by class and through a seam."""
+    reached = set()
+    for row in (nu.get("seam_reach"), nu.get("reaches"), pu.get("seam_reach"), pu.get("reaches")):
+        reached |= set(row or [])
+    return sorted(reached - {unit})
+
+
+def _unit_against(unit, now, prior, lanes_now, allow_owed, facts=()):
+    """[why CHANGED] of UNIT against one PRIOR; [] when the prior's record of it may be taken."""
+    nk, pk = now["keys"], prior.get("keys")
+    why = _column_against(now, prior)
+    if why:
+        return why
     nu, pu = (nk.get("units") or {}).get(unit), (pk.get("units") or {}).get(unit)
     # THE VERSION (audit changed-only, D1). The version is compiled into the C root only (core/package_version.mojo):
     # a split unit's bytes and key do not move with it, and the front is keyed without it (tools/ops/capi_split.py
@@ -677,8 +818,6 @@ def _unit_against(unit, now, prior, lanes_now, allow_owed, facts=()):
     # PROBE's fact holds every lane of it version-free on these bytes (`_version_fact`; lane reuse-probe: was a
     # `version_free` mark in the keys that nothing produced). A single library carries the version in its one compile:
     # its bytes move and the bytes check below makes every unit CHANGED.
-    if nk.get("version") in (None, "-"):
-        return ["the build's keys name no version"]
     if pk.get("version") != nk.get("version"):
         if not (isinstance(nu, dict) and isinstance(pu, dict) and nu.get("front_less_version") is True
                 and pu.get("front_less_version") is True):
@@ -706,15 +845,8 @@ def _unit_against(unit, now, prior, lanes_now, allow_owed, facts=()):
         why.append("its verify data (its table, its references, its part of the index or the fixtures) is not the "
                    "prior's" if pu.get("verify_part") else "the prior's keys record no verify data digest (older "
                    "than lane w591's data tables)")
-    # audit changed-only: THE RUNTIME the lanes load (bound in `bind`): the prior's runtime libraries' bytes
-    if (nk.get("runtime") or {}) != (pk.get("runtime") or {}):
-        why.append("the runtime libraries beside the library are not the prior's bytes")
     # invariant 3: THE SAME BYTES
-    helpers = sorted(f for f in (nk.get("libraries") or {}) if f.startswith(HELPER_PREFIX))
-    helpers += sorted(f for f in (pk.get("libraries") or {}) if f.startswith(HELPER_PREFIX) and f not in helpers)
-    for f in helpers:
-        if (nk.get("libraries") or {}).get(f) != (pk.get("libraries") or {}).get(f):
-            why.append("%s is not the prior's bytes" % f)
+    why += _helpers_against(nk, pk)
     # WHAT THE LANES OPENED (module note): those libraries when the prior's run said them, else every one they can reach
     rec = (prior.get("units") or {}).get(unit)
     opened = opened_record(rec, nk.get("library"))
@@ -726,17 +858,9 @@ def _unit_against(unit, now, prior, lanes_now, allow_owed, facts=()):
             if f != nk.get("library") and not _same_file(opened[f], have.get(f)):
                 same_all = False
                 why.append("%s, which its lanes opened, is not the prior's bytes" % f)
-    elif on_device:
+    elif beside_suffixes(library_stem(nk.get("library"))):
         # invariant 8: with no such record, every library that lay beside the column's
-        was, is_ = prior.get("beside"), now.get("beside") or {}
-        if not isinstance(was, dict):
-            why.append("the prior does not record the libraries beside the column's (the CPU library its device='cpu' "
-                       "lanes open)")
-        else:
-            moved = [f for f in sorted(set(was) | set(is_)) if f not in was or not _same_file(was[f], is_.get(f))]
-            if moved:
-                why.append("%d libraries beside the column's are not the prior's bytes (%s)" % (
-                    len(moved), ", ".join(moved[:3])))
+        why += _beside_against(now, prior)
     if nk.get("form") == "split":
         # AUDIT w80a-tools (2026-12-14): and THE SEAM REACH ("seam_reach"): the units whose code the lanes run through a
         # seam (a stack unit: linalg, nnrt, nnseq, nnkern, nntrain, prep, nbr; a function-only unit the front calls).
@@ -749,10 +873,7 @@ def _unit_against(unit, now, prior, lanes_now, allow_owed, facts=()):
             why.append("the build's keys record no seam reach for unit %s (written by a tools/ops/capi_split.py older than "
                        "the record): build the library again" % unit)
             return why
-        reached = set(nu["seam_reach"]) | set(nu.get("reaches") or [])
-        for row in (pu.get("seam_reach"), pu.get("reaches")):
-            reached |= set(row or [])
-        for u in [unit] + sorted(reached - {unit}) if opened is None else []:
+        for u in [unit] + _reach(nu, pu, unit) if opened is None else []:
             if not same_unit_bytes(nk, pk, u):
                 same_all = False
                 why.append("the library of unit %s is not the prior's bytes" % u if u != unit
@@ -774,21 +895,10 @@ def _unit_against(unit, now, prior, lanes_now, allow_owed, facts=()):
     if not isinstance(rec, dict):
         why.append("the prior holds no record of unit %s" % unit)
         return why
-    rc, doc = rec.get("rc"), rec.get("doc")
-    if not (rc == 0 or (rc == 5 and allow_owed)):
-        why.append("its prior run did not pass (exit %s%s)" % (rc, "" if allow_owed else "; 5 only with --allow-owed"))
+    why += _record_against(rec, nk, pk, allow_owed)
+    doc = rec.get("doc")
     if not isinstance(doc, dict) or doc.get("format") != EVIDENCE_FORMAT:
-        why.append("its prior document is not %s" % EVIDENCE_FORMAT)
         return why
-    if doc.get("exit") != rc:
-        why.append("its prior document says exit %s, its run %s" % (doc.get("exit"), rc))
-    prov = doc.get("provenance") or {}
-    # the prior's document is of the version its own keys name (equal to now's unless the unit is version-free above)
-    if prov.get("version") != pk.get("version") or prov.get("numeric_mode") != nk.get("mode"):
-        why.append("its prior document is of %s %s (its keys: %s %s)" % (prov.get("version"), prov.get("numeric_mode"),
-                                                                       pk.get("version"), pk.get("mode")))
-    if (doc.get("selection") or {}).get("tamper"):
-        why.append("its prior document is a tampered run")
     cells = doc.get("cells") or []
     if lanes_now is None:
         why.append("the current index does not say which lanes unit %s holds" % unit)
@@ -798,13 +908,117 @@ def _unit_against(unit, now, prior, lanes_now, allow_owed, facts=()):
     return why
 
 
+def _parts_of(rec, prior, front):
+    """The processes that answered the tests of a prior unit record: [(its tests, None for all, what it opened {file: its
+    digests or ABSENT}, None when it is no record)]. A process's files are named in the record (verify_parts.part_row); their
+    digests are the ones the prior's keys and `beside` hold for them."""
+    rows = rec.get("parts")
+    if not isinstance(rows, list):   # (a unit that ran as one process and was never joined)
+        return [(None, opened_record(rec, front))]
+    known = dict(key_files(prior.get("keys")), **(prior.get("beside") or {}))
+    out = []
+    for row in rows:
+        names = row.get("opened") if isinstance(row, dict) else None
+        opened = None
+        if isinstance(names, list) and front in names and all(f in known for f in names):
+            opened = dict({f: known[f] for f in names}, **dict.fromkeys(row.get("absent") or [], ABSENT))
+        out.append((list(row.get("tests") or []) if isinstance(row, dict) else [], opened))
+    return out
+
+
+def tests_opened(unit, prior):
+    """{test: the units whose library the process that answered it opened, sorted, None when it has no record} of UNIT in the
+    record PRIOR of the CPU column ({} when it holds none): what a test's run REACHED, as far as a run said it
+    (tools/ops/untangle_demo.py counts the tests an edit runs again by it)."""
+    keys = prior.get("keys") if isinstance(prior.get("keys"), dict) else {}
+    rec = (prior.get("units") or {}).get(unit)
+    if not isinstance(rec, dict):
+        return {}
+    unit_of = {row.get("file"): u for u, row in (keys.get("units") or {}).items() if isinstance(row, dict)}
+    front, out = keys.get("library"), {}
+    cells = [c.get("lane") for c in (rec.get("doc") or {}).get("cells") or [] if isinstance(c, dict)]
+    for tests, opened in _parts_of(rec, prior, front):
+        files = [f for f, row in (opened or {}).items() if f != front and row != ABSENT]
+        units = sorted(unit_of[f] for f in files) if opened is not None and all(f in unit_of for f in files) else None
+        out.update(dict.fromkeys(cells if tests is None else tests, units))
+    return out
+
+
+def test_word(row, test):
+    """(the test's data digest, the other units its rows name as one word) of a unit's keys ROW; ("", "") when they say none."""
+    words = row.get("tests") if isinstance(row, dict) else None
+    part, _space, names = str((words or {}).get(test) or "").partition(" ")
+    return part, names
+
+
+def _tests_against(unit, now, prior, lanes_now, allow_owed, facts=()):
+    """The tests of the changed UNIT whose verdict in PRIOR stands (module note THE TESTS OF A CHANGED UNIT), in the index's
+    order; [] when none does or anything the decision needs is not known."""
+    nk, pk = now["keys"], prior.get("keys")
+    # (the tests left are asked for by `--lanes`, a comma list)
+    if lanes_now is None or any("," in t for t in lanes_now) or _column_against(now, prior) or _helpers_against(nk, pk):
+        return []
+    nu, pu = (nk.get("units") or {}).get(unit), (pk.get("units") or {}).get(unit)
+    rec = (prior.get("units") or {}).get(unit)
+    if not (isinstance(nu, dict) and isinstance(pu, dict) and isinstance(rec, dict)) or _record_against(rec, nk, pk, allow_owed):
+        return []
+    front, split = nk.get("library"), nk.get("form") == "split"
+    if not isinstance(nu.get("seam_reach"), list) and split:
+        return []
+    free = None   # (None: the same version, every test)
+    if pk.get("version") != nk.get("version"):
+        if nu.get("front_less_version") is not True or pu.get("front_less_version") is not True:
+            return []
+        free = _version_free_tests(unit, nk, pk, pu, prior, facts)
+    try:
+        cells = verify_parts.by_test(rec["doc"].get("cells") or [], "the prior's unit")
+    except verify_parts.JoinError:
+        return []
+
+    def equal(field):
+        return bool(nu.get(field)) and nu.get(field) == pu.get(field)
+    have = dict(key_files(nk), **(now.get("beside") or {}))
+    if split:
+        if not same_unit_bytes(nk, pk, unit):   # (a family whose own library changed is recorded whole)
+            return []
+        front_same = equal("run_key") or same_front_bytes(nk, pk)
+        # with no record of what a test opened: the unit's own library, every one it could reach, and those beside
+        whole = front_same and all(same_unit_bytes(nk, pk, u) for u in [unit] + _reach(nu, pu, unit)) and not (
+            beside_suffixes(library_stem(front)) and _beside_against(now, prior))
+    else:   # (one library holds every unit: its bytes are all of them)
+        front_same = whole = (nk.get("libraries") or {}).get(front) == (pk.get("libraries") or {}).get(front) and equal("run_key")
+    held, moved = set(), set()   # (a test two processes are said to have answered stands only when both do)
+    for tests, opened in _parts_of(rec, prior, front):
+        if opened is None or not split:
+            same = whole
+        else:
+            same = (front_same or equal("front_key")) and all(
+                _same_file(opened[f], have.get(f)) for f in opened if f != front)
+        (held if same else moved).update(cells if tests is None else tests)
+    held -= moved
+    passed = ("MATCHED", "NOT_ON_COLUMN") + (("OWED",) if allow_owed else ())
+    out = []
+    for t in lanes_now:
+        part = test_word(nu, t)[0]
+        cell = cells.get(t) or {}
+        if (part and part == test_word(pu, t)[0] and t in held and (free is None or t in free)
+                and cell.get("outcome") in passed and cell.get("answer") in verify_parts.ANSWERS
+                and cell.get("answer") != "WRONG"):
+            out.append(t)
+    return out
+
+
 def decide(units, now, priors, allow_owed=False, lanes=None, workers_n=None, facts=()):
     """THE DECISION. UNITS: the verify units the column runs. NOW: {"keys", "bound", "why", "form"} (`bind` plus the
     run's form line). PRIORS: loaded records (`load_record`), in preference order. LANES: {unit: [lane]} of the
     current index (`index_lanes`). FACTS: version-probe facts beside the priors' own (`load_facts`: the CPU column's
     records), read only across a version. Returns the plan: {"format", "changed": [unit], "unchanged": [unit],
-    "units": {unit: {"changed", "why", "from", "lanes"}}}. A unit is UNCHANGED only when some prior passes every
-    check of `_unit_against`; with no prior, or keys not bound, every unit is CHANGED (invariants 1, 3, 7)."""
+    "units": {unit: {"changed", "why", "from", "lanes", "run", "carried"}}}. A unit is UNCHANGED only when some prior passes
+    every check of `_unit_against`; with no prior, or keys not bound, every unit is CHANGED (invariants 1, 3, 7). A CHANGED
+    unit's tests are decided one by one against the prior that keeps the most of them ("from"; `_tests_against`): "carried"
+    {test: its data digest} keep their verdicts and "run" are the others; a unit all of whose tests are kept (one of its
+    tests was removed, or one's place moved) is UNCHANGED too, with its "carried". The lane counts are of tests run and
+    not."""
     lanes = lanes if lanes is not None else {}
     plan = {"format": PLAN_FORMAT, "form": now.get("form"), "bound": bool(now.get("bound")),
             "bound_why": now.get("why") or "", "priors": [p["label"] for p in priors], "units": {}}
@@ -823,13 +1037,29 @@ def decide(units, now, priors, allow_owed=False, lanes=None, workers_n=None, fac
                     row["key"] = now["keys"]["units"][unit]["key"]
                     break
                 row["why"].append("%s: %s" % (p["label"], "; ".join(why)))
+        row["run"] = list(row["lanes"]) if row["changed"] else []
+        if row["changed"] and now.get("bound"):   # (which of them run in one process: verify_parts.partition)
+            nu = ((now.get("keys") or {}).get("units") or {}).get(unit)
+            row["names"] = {t: names for t, names in ((t, test_word(nu, t)[1]) for t in row["lanes"]) if names}
+        if row["changed"] and now.get("bound") and priors:
+            kept, best = [], None
+            for p in priors:
+                tests = _tests_against(unit, now, p, lanes.get(unit), allow_owed, facts)
+                if len(tests) > len(kept):   # (the first of equals)
+                    kept, best = tests, p
+            if kept:
+                nu = now["keys"]["units"][unit]
+                row["from"], row["carried"] = best["label"], {t: test_word(nu, t)[0] for t in kept}
+                row["run"] = [t for t in row["lanes"] if t not in row["carried"]]
+                if not row["run"]:
+                    row["changed"], row["key"] = False, nu.get("key", "")
         return unit, row
     with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, min(len(units) or 1, workers_n or workers()))) as pool:
         plan["units"] = dict(pool.map(one, list(units)))
     plan["changed"] = [u for u in units if plan["units"][u]["changed"]]
     plan["unchanged"] = [u for u in units if not plan["units"][u]["changed"]]
-    plan["lanes_changed"] = sum(len(plan["units"][u]["lanes"]) for u in plan["changed"])
-    plan["lanes_unchanged"] = sum(len(plan["units"][u]["lanes"]) for u in plan["unchanged"])
+    plan["lanes_changed"] = sum(len(row["run"]) for row in plan["units"].values())
+    plan["lanes_unchanged"] = sum(len(row["lanes"]) - len(row["run"]) for row in plan["units"].values())
     return plan
 
 
@@ -998,23 +1228,114 @@ def probe_fact(out, workers_n=None):
 
 def materialize(plan, priors, out):
     """Each UNCHANGED unit's prior record as OUT/units/<unit>/ (core-verify.json, core-verify.log, rc, seconds 0, and
-    `reused` naming the prior and the key): tools/ops/core_verify_merge.py merges it with the units that ran."""
+    `reused` naming the prior and the key): tools/ops/core_verify_merge.py merges it with the units that ran. And for each
+    CHANGED unit what of it is left to run and what is carried (tools/ops/verify_parts.py joins them after the run):
+    units/<unit>/parts/<k>/tests, the tests of one process, one a line (no such file: the whole unit in one), and
+    units/<unit>/carried.json."""
     by_label = {p["label"]: p for p in priors}
+
+    def write(d, name, doc):
+        (d / name).write_text(json.dumps(doc, indent=1, sort_keys=name != "core-verify.json") + "\n")
     for unit in plan["unchanged"]:
         row = plan["units"][unit]
-        rec = by_label[row["from"]]["units"][unit]
+        prior = by_label[row["from"]]
+        rec = prior["units"][unit]
         d = Path(out) / "units" / unit
         d.mkdir(parents=True, exist_ok=True)
-        (d / "core-verify.json").write_text(json.dumps(rec["doc"], indent=1) + "\n")
+        doc, rc, opened, parts = rec["doc"], rec["rc"], rec.get("opened"), rec.get("parts")
+        if row.get("carried"):   # (decided test by test: the tests the table holds now, in its order)
+            kept = _carried(unit, row, prior)
+            cells = verify_parts.by_test(kept["cells"], unit)
+            doc = verify_parts.whole_document(rec["doc"], [cells[t] for t in row["lanes"]], unit)
+            rc, opened, parts = doc["exit"], kept["opened"], kept["parts"]
+        write(d, "core-verify.json", doc)
         (d / "core-verify.log").write_text(rec.get("log") or "")
-        (d / "rc").write_text("%d\n" % rec["rc"])
+        (d / "rc").write_text("%d\n" % rc)
         (d / "seconds").write_text("0\n")
-        if isinstance(rec.get("opened"), dict):   # (what it opened when it ran, for the run after this one)
-            (d / "opened.json").write_text(json.dumps(rec["opened"], indent=1, sort_keys=True) + "\n")
+        if isinstance(opened, dict):   # (what it opened when it ran, for the run after this one)
+            write(d, "opened.json", opened)
+        if isinstance(parts, list):
+            write(d, "parts.json", parts)
         (d / "reused").write_text("%s key %s\n" % (row["from"], row.get("key", "")))
+    for unit in plan["changed"]:
+        row = plan["units"][unit]
+        d = Path(out) / "units" / unit
+        parts = verify_parts.partition(row.get("run") or [], row.get("names") or {})
+        whole = not row.get("carried") and (len(parts) < 2 or any("," in t for t in row["lanes"]))
+        for k, tests in enumerate([[]] if whole else parts):
+            (d / "parts" / str(k)).mkdir(parents=True, exist_ok=True)
+            if tests:
+                (d / "parts" / str(k) / "tests").write_text("\n".join(tests) + "\n")
+        if row.get("carried"):
+            write(d, "carried.json", _carried(unit, row, by_label[row["from"]]))
+
+
+def _carried(unit, row, prior):
+    """What the plan's ROW of UNIT keeps of PRIOR, as tools/ops/verify_parts.py joins it: the prior's document without its
+    cells, the kept tests' cells, their data digests, the processes that answered them, and what those opened, None when
+    one has no record."""
+    rec, kept = prior["units"][unit], row["carried"]
+    parts, opened = [], {}
+    for tests, of_it in _parts_of(rec, prior, (prior.get("keys") or {}).get("library")):
+        mine = [t for t in (row["lanes"] if tests is None else tests) if t in kept]
+        if mine:
+            parts.append(verify_parts.part_row(mine, of_it, row["from"]))
+            opened = None if opened is None or of_it is None else dict(opened, **of_it)
+    return {"from": row["from"], "doc": {k: v for k, v in rec["doc"].items() if k != "cells"},
+            "cells": [c for c in rec["doc"].get("cells") or [] if c.get("lane") in kept], "tests": kept, "parts": parts,
+            "opened": opened}
 
 
 # ---------------------------------------------------------------------------------------- records
+# A RECORD FILE SAYS EACH TEST'S NAME ONCE (audit w1114a). A record is one of the release's committed files (at most 2 MiB
+# each: tools/ops/verdict_table.py FILE_CAP). The last release's holds 3,730 tests in 261 kB, 70 bytes a test after gzip;
+# the lane added a key per test (20 random digits, 11 bytes), the test's name in the keys, in the processes' lists and, for a
+# unit run in part, in the document's "tests" (about 10 bytes each, too far apart for gzip to find). At 16,737 tests that is
+# 1.2 MB of the old words and up to 0.9 MB more, at the cap. So a packed unit's cells give the names and their order, and the
+# three others are lists in that order: 1.2 MB + 0.2 MB. `load_record` gives the full form back; a unit whose words do not
+# fit the form (a name twice, a list that is not the cells') is packed as it is.
+def _packed_unit(rec, row):
+    """(REC, its keys ROW) of one unit in the packed form (note above)."""
+    names = [c.get("lane") for c in rec["doc"].get("cells") or [] if isinstance(c, dict)]
+    words = row.get("tests") if isinstance(row, dict) else None
+    if (not all(isinstance(n, str) for n in names) or len(set(names)) != len(names) or not isinstance(words, dict)
+            or set(words) != set(names)):
+        return rec, row
+    rec, row = dict(rec), dict(row, tests=[words[n] for n in names])
+    said = rec["doc"].get("tests")
+    if isinstance(said, dict) and isinstance(said.get("ran"), dict):
+        ran, carried = said.get("ran") or {}, said.get("carried") or {}
+        kept = carried.get("tests") or {}
+        if dict(ran, **kept) == {n: words[n].partition(" ")[0] for n in names} and not set(ran) & set(kept):
+            rec["doc"] = dict(rec["doc"], tests={"from": carried.get("from"), "ran": "".join("01"[n in ran] for n in names)})
+    parts = rec.get("parts")
+    if isinstance(parts, list) and all(isinstance(p, dict) and isinstance(p.get("tests"), list) for p in parts):
+        of = {t: k for k, p in enumerate(parts) for t in p["tests"]}
+        if set(of) == set(names) and sum(len(p["tests"]) for p in parts) == len(names):
+            rec["parts"] = {"rows": [dict(p, tests=None) for p in parts], "of": [of[n] for n in names]}
+    return rec, row
+
+
+def _unpacked_unit(rec, row):
+    """`_packed_unit` undone, in place; a part already in the full form is left alone."""
+    doc = rec.get("doc") if isinstance(rec.get("doc"), dict) else {}
+    names = [c.get("lane") for c in doc.get("cells") or [] if isinstance(c, dict)]
+    if isinstance(row, dict) and isinstance(row.get("tests"), list):
+        # (a list of another length is no words: no test of it is carried)
+        row["tests"] = dict(zip(names, row["tests"])) if len(row["tests"]) == len(names) else {}
+    said, words = doc.get("tests"), row.get("tests") if isinstance(row, dict) else None
+    if isinstance(said, dict) and isinstance(said.get("ran"), str):
+        digest = {n: str((words or {}).get(n) or "").partition(" ")[0] for n in names}
+        ran = {n for n, bit in zip(names, said["ran"]) if bit == "1"}
+        doc["tests"] = {"ran": {n: digest[n] for n in names if n in ran}}
+        if said.get("from") is not None:
+            doc["tests"]["carried"] = {"from": said["from"], "tests": {n: digest[n] for n in names if n not in ran}}
+    parts = rec.get("parts")
+    if isinstance(parts, dict):
+        of, rows = parts.get("of") or [], parts.get("rows") or []
+        rec["parts"] = [dict(p, tests=[n for n, k in zip(names, of) if k == at]) for at, p in enumerate(rows)]
+
+
 def pack(out_dir, dest):
     """A column's run (core_verify_column.sh OUT) as one record file: its library-form line, its keys (present only when
     they were bound to the bytes that ran), and every PASSED unit's exit, document and log (a failed unit's record is
@@ -1023,7 +1344,17 @@ def pack(out_dir, dest):
     if rec is None:
         raise SystemExit("release_changed: %s is not a column run" % out_dir)
     units = {u: r for u, r in rec["units"].items() if r.get("rc") in (0, 5) and isinstance(r.get("doc"), dict)}
-    doc = {"format": RECORD_FORMAT, "library_form": rec["library_form"], "keys": rec["keys"], "units": units,
+    keys = rec["keys"]
+    if isinstance(keys, dict) and isinstance(keys.get("units"), dict):   # (a name once: note above)
+        rows = dict(keys["units"])
+        for u in units:
+            if u in rows:
+                units[u], rows[u] = _packed_unit(units[u], rows[u])
+        # (a unit without a passed record has nothing to carry: its tests' words are not kept)
+        rows = {u: row if u in units or not isinstance(row, dict) else {k: v for k, v in row.items() if k != "tests"}
+                for u, row in rows.items()}
+        keys = dict(keys, units=rows)
+    doc = {"format": RECORD_FORMAT, "library_form": rec["library_form"], "keys": keys, "units": units,
            "device": rec.get("device") or "", "beside": rec.get("beside")}
     # THE VERSION PROBE's fact travels with the record (module note): kept with the release's records, read from there
     if isinstance(rec.get("version_probe"), dict):
@@ -1052,6 +1383,8 @@ def _now(args, device=None):
     """The library under test (`bind`), its form line and (invariant 8) the libraries beside it and DEVICE (default:
     this machine's)."""
     b = bind(args.lib_dir, args.name)
+    if b["bound"]:
+        data_now(b["keys"], args.models_dir)
     b["form"] = form_line(args.lib_dir, args.name)
     b["beside"] = beside_files(args.lib_dir, args.name)
     b["device"] = device_word(args.name) if device is None else device
@@ -1088,19 +1421,23 @@ def cmd_plan(args):
     (out / "beside.json").write_text(json.dumps(now["beside"], indent=1, sort_keys=True) + "\n")
     (out / "unit-keys.json").unlink(missing_ok=True)
     if now["bound"]:
-        # invariant 1: a run's keys are copied only when they describe its bytes, so only such a run is reused later
-        shutil.copyfile(Path(args.lib_dir) / ("lib%s.unit-keys.json" % args.name), out / "unit-keys.json")
-    for u in units:
-        shutil.rmtree(out / "units" / u, ignore_errors=True)
+        # invariant 1: a run's keys are kept only when they describe its bytes, so only such a run is reused later; with
+        # the words of the data it reads (`data_now`)
+        (out / "unit-keys.json").write_text(json.dumps(now["keys"], indent=1, sort_keys=True) + "\n")
+    # every unit's directory, not only UNITS': the record packs what is there under THIS run's keys (audit w1114a: a second
+    # run into one OUT with other units left the first run's verdicts, of other bytes, to be packed with the new keys)
+    shutil.rmtree(out / "units", ignore_errors=True)
     materialize(plan, priors, out)
     carried = carry_facts(plan, priors, now, out) if now["bound"] else 0
     (out / "reuse-plan.json").write_text(json.dumps(plan, indent=1, sort_keys=True) + "\n")
     print("reuse keys: %s" % ("bound to the bytes under test" if now["bound"] else "NOT bound: " + now["why"]))
     print("version-probe facts carried from the priors: %d units" % carried)
     for u in plan["changed"]:
-        print("CHANGED %s (%d lanes): %s" % (u, len(plan["units"][u]["lanes"]), "; ".join(plan["units"][u]["why"])[:400]))
-    print("reuse: %d of %d units taken (%d lanes), %d run (%d lanes); priors %d" % (
-        len(plan["unchanged"]), len(units), plan["lanes_unchanged"], len(plan["changed"]), plan["lanes_changed"],
+        row = plan["units"][u]
+        print("CHANGED %s (%d of %d lanes run): %s" % (u, len(row["run"]), len(row["lanes"]), "; ".join(row["why"])[:400]))
+    print("reuse: %d of %d units taken whole, %d run, %d of them in part; %d lanes carried, %d run; priors %d" % (
+        len(plan["unchanged"]), len(units), len(plan["changed"]),
+        sum(1 for u in plan["changed"] if plan["units"][u].get("carried")), plan["lanes_unchanged"], plan["lanes_changed"],
         len(priors)))
     return 0
 
@@ -1114,7 +1451,7 @@ def cmd_changed(args):
     if args.json:
         Path(args.json).write_text(json.dumps(plan, indent=1, sort_keys=True) + "\n")
     for u in plan["changed"]:
-        print("CHANGED %s %d lanes" % (u, len(plan["units"][u]["lanes"])))
+        print("CHANGED %s %d lanes" % (u, len(plan["units"][u]["run"])))
     print("changed: %d units (%d lanes); unchanged: %d units (%d lanes)" % (
         len(plan["changed"]), plan["lanes_changed"], len(plan["unchanged"]), plan["lanes_unchanged"]))
     return 0
@@ -1130,6 +1467,7 @@ def main(argv=None):
         p.add_argument("--prior", action="append", default=[], help="a column run (OUT) or record file; repeatable")
         p.add_argument("--units", default="", help="the units (space or comma list); `changed`: default every unit")
         p.add_argument("--allow-owed", action="store_true", help="a prior unit that exited 5 (lanes OWED) may be taken")
+        p.add_argument("--models-dir", default="", help="the verify's data files the run reads (default: this checkout's)")
         p.add_argument("--facts", action="append", default=[],
                        help="a record file or run OUT whose version-probe fact is read beside the priors'; repeatable")
         p.add_argument("--facts-column", default=FACTS_COLUMN,

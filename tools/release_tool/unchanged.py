@@ -261,10 +261,12 @@ class Unchanged:
         if not plans:
             return UNKNOWN, "no core-verify/cpu/reuse-plan.json yet (build-linux)"
         try:
-            changed = list(json.loads(plans[-1].read_text()).get("changed") or [])
+            plan = json.loads(plans[-1].read_text())
+            changed, rows = list(plan.get("changed") or []), plan.get("units") or {}
         except (OSError, ValueError):
             return UNKNOWN, "%s does not parse" % plans[-1]
-        return sum(len(index.get(u, ())) for u in changed), "the units %s ran (%s)" % (
+        # (a changed unit runs only its tests that are not carried: tools/release_changed.py "run")
+        return sum(len((rows.get(u) or {}).get("run", index.get(u, ()))) for u in changed), "the units %s ran (%s)" % (
             ", ".join(changed[:8]) or "none", plans[-1].name)
 
     def uploads_left(self):

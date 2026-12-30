@@ -259,8 +259,15 @@ def _davenport(a: FnIntPtr, q: FnIntPtr, back: Bool) raises -> Int:
     refusal += "axes` to match number of rotations" if back else "angles` to match number of axes"
     refusal += ", got " + fn_shape_text(axes.dims) + " axes and " + fn_shape_text(other.dims)
     refusal += " rotations." if back else " angles."
-    var first = c.operand(other if back else axes)
-    var second = c.operand(axes if back else other)
+    # (each array is lent by its own call: a conditional expression would copy an FnArray)
+    var first: Int
+    var second: Int
+    if back:
+        first = c.operand(other)
+        second = c.operand(axes)
+    else:
+        first = c.operand(axes)
+        second = c.operand(other)
     var lead = c.over(other_lead, axes_lead, refusal) if back else c.over(axes_lead, other_lead, refusal)
     var count = product_of(lead)
     var into = c.more((3 if back else 4) * count)
@@ -629,7 +636,7 @@ def _rigid_from_matrix(x: FnArray, normalize: Bool) raises -> Int:
         raise Error("ValueError: Expected last row of transformation matrix " + String(row) + " to be exactly [0, 0, 0, 1]")
     var bad = c.refused()
     if bad >= 0:
-        raise Error(_NOT_POSITIVE.replace("{item}", String(bad)))
+        raise Error(String(_NOT_POSITIVE).replace("{item}", String(bad)))
     return _done(c.answer("matrix", into, with_tail(lead, [4, 4])))
 
 

@@ -304,7 +304,9 @@ struct RotationBody(StepBody):
                 if k == 0:
                     got = turn
                 else:
-                    got = q_product(got if q.a6 != 0 else turn, turn if q.a6 != 0 else got)
+                    var left = got if q.a6 != 0 else turn
+                    var right = turn if q.a6 != 0 else got
+                    got = q_product(left, right)
             _put_q(u, q.a3 + 4 * t, got)
         elif STEP == RT_FROM_DAVENPORT:
             var axes = q.a0 + 3 * q.a4 * grid_at(t, 0, i)
@@ -319,7 +321,9 @@ struct RotationBody(StepBody):
                 before = axis
                 var angle = u.load(angles + k)
                 var turn = q_of_rotvec(v_scale(axis, dmul(angle, D64_DEG) if q.a6 != 0 else angle))
-                got = q_product(turn if q.a5 != 0 else got, got if q.a5 != 0 else turn)
+                var left = turn if q.a5 != 0 else got
+                var right = got if q.a5 != 0 else turn
+                got = q_product(left, right)
             _put_q(u, q.a3 + 4 * t, got)
         elif STEP == RT_AS_QUAT:
             var got = _q(u, q.a0 + 4 * t)

@@ -115,8 +115,10 @@ struct GraphHostRules(BackwardRules):
             elif c.aggr == AGG_LSTM:
                 var column = SageLstmHost()
                 sage_lstm_backward(
-                    ex, column, _x(c.lstm), IP(unsafe_from_address=c.csr_f), IP(unsafe_from_address=c.csr_t), _x(c.maxaux),
-                    _x(src), _x(dst), _x(c.lstm + 4 * sage_lstm_weights(c.d)), c.n, c.d, c.steps)
+                    ex, column, FP(unsafe_from_address=c.lstm), IP(unsafe_from_address=c.csr_f),
+                    IP(unsafe_from_address=c.csr_t), FP(unsafe_from_address=c.maxaux), FP(unsafe_from_address=src),
+                    FP(unsafe_from_address=dst), FP(unsafe_from_address=c.lstm + 4 * sage_lstm_weights(c.d)), c.n, c.d,
+                    c.steps)
             else:
                 _spmm(c.vals_t, src, c.csr_t, dst, c.n, c.d, c.nnz, 0)
             if dst != Int(gradients[0]):
@@ -166,7 +168,8 @@ def sage_lstm_forward_host(a: List[Int], n: Int, d: Int, steps: Int) raises:
     """SAGE's LSTM aggregation forward on the CPU (autograd/sage_lstm_run.mojo): a = [x, weights, state, out, csr]."""
     var ex = HostExec()
     var column = SageLstmHost()
-    sage_lstm_forward(ex, column, _x(a[0]), _x(a[1]), IP(unsafe_from_address=a[4]), _x(a[2]), _x(a[3]), n, d, steps)
+    sage_lstm_forward(ex, column, FP(unsafe_from_address=a[0]), FP(unsafe_from_address=a[1]), IP(unsafe_from_address=a[4]),
+                      FP(unsafe_from_address=a[2]), FP(unsafe_from_address=a[3]), n, d, steps)
 
 
 def sage_backward_host_autograd(a: List[Int], p: List[Int]) raises:

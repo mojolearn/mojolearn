@@ -51,10 +51,19 @@ def pk_records_device(ctx: DeviceContext, columns_f: Int, columns_i: Int, rows: 
             ctx.enqueue_copy(dst_buf=buf, src_ptr=pk_iptr(address))
         made.columns_i.append(buf^)
     if rows > 0:
+        # (the columns of one list are one origin to the compiler: each is named as the kernel's own argument)
+        var time = made.columns_f[0].unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var amt = made.columns_f[1].unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var rate = made.columns_f[2].unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var ii = made.columns_f[3].unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var evid = made.columns_i[0].unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var cmt = made.columns_i[1].unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var ss = made.columns_i[2].unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var addl = made.columns_i[3].unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var rf = made.rf.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var ri = made.ri.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         ctx.enqueue_function[pk_records_kernel](
-            made.rf.unsafe_ptr(), made.ri.unsafe_ptr(), made.columns_f[0].unsafe_ptr(), made.columns_f[1].unsafe_ptr(),
-            made.columns_f[2].unsafe_ptr(), made.columns_f[3].unsafe_ptr(), made.columns_i[0].unsafe_ptr(),
-            made.columns_i[1].unsafe_ptr(), made.columns_i[2].unsafe_ptr(), made.columns_i[3].unsafe_ptr(),
+            rf, ri, time, amt, rate, ii, evid, cmt, ss, addl,
             Int32(pk_columns_given(columns_f, columns_i)), Int32(rows), grid_dim=(rows + _TPB - 1) // _TPB,
             block_dim=_TPB,
         )
