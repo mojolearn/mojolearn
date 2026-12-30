@@ -604,17 +604,14 @@ comptime IDS_SLOT_RIGHT = IDS_SLOT_SP_BINS + 2
 comptime IDS_SLOT_WIN = IDS_SLOT_SP_BINS + 3
 comptime IDS_SLOTS = IDS_SLOT_SP_BINS + 4
 
-comptime ID_UPLOAD_COALESCE = not is_defined[
-    "MOJOLEARN_GBDT_ID_UPLOADS_SEPARATE"
-]()
-"""trees-apple2 (2026-09-28): a phase's small id lists (Depthwise/Lossguide)
-go to the device in ONE copy per run of adjacent arena slots instead of one
-copy each. Each Metal enqueue costs ~20 us of host time (M4,
-`bench/speed/metal_enqueue_cost_main.mojo`) and a Lossguide leaf split
-staged six plan-time lists and four split-time ones. Same words land in
-the same device buffers before the same kernels, so no bit can move.
-`-D MOJOLEARN_GBDT_ID_UPLOADS_SEPARATE` copies each slot on its own (the
-old count, same code otherwise)."""
+# trees-apple2 (2026-09-28): a phase's small id lists (Depthwise/Lossguide)
+# go to the device in ONE copy per run of adjacent arena slots instead of one
+# copy each. Each Metal enqueue costs ~20 us of host time (M4,
+# `bench/speed/metal_enqueue_cost_main.mojo`) and a Lossguide leaf split
+# staged six plan-time lists and four split-time ones. Same words land in
+# the same device buffers before the same kernels, so no bit can move.
+# TOMBSTONE: MOJOLEARN_GBDT_ID_UPLOADS_SEPARATE (old path: one copy a slot, no A/B recorded) deleted 2026-12-30 by lane/w1140; code recoverable at 817c7d385c.
+# Restore: git apply experiments/removed/MOJOLEARN_GBDT_ID_UPLOADS_SEPARATE.patch; record in docs/TOMBSTONES.md.
 
 
 def _upload_id_slots(
@@ -641,9 +638,8 @@ def _upload_id_slots(
     var i = 0
     while i < len(slots):
         var j = i
-        comptime if ID_UPLOAD_COALESCE:
-            while j + 1 < len(slots) and slots[j + 1] == slots[j] + 1:
-                j += 1
+        while j + 1 < len(slots) and slots[j + 1] == slots[j] + 1:
+            j += 1
         var first = slots[i]
         var n = slots[j] - first + 1
         ctx.enqueue_copy(
@@ -749,7 +745,7 @@ struct TDepthwiseWorkspace(Movable):
     var h_copy_src: HostBuffer[DType.uint32]
     var d_copy_dst: DeviceBuffer[DType.uint32]
     var h_copy_dst: HostBuffer[DType.uint32]
-    # trees-apple2 (ID_UPLOAD_COALESCE): every small id list above lives in
+    # trees-apple2 (`_upload_id_slots`): every small id list above lives in
     # ONE device arena (`d_ids_arena`, slot `IDS_SLOT_*` of `max_leaves`
     # words each), and a phase's lists reach it through ONE staging copy
     # (`h_ids_arena`) per run of adjacent slots. The subtract pair has its
@@ -3383,7 +3379,7 @@ def fit_non_symmetric_tree[
         # plan, `hist_slot_dirty`, the leaves after their BestSplit reset,
         # `part_stats_dirty`), so it is built now, in the order the kernels
         # below consume it, and reaches the device in ONE copy per run of
-        # adjacent arena slots (`_upload_id_slots`, ID_UPLOAD_COALESCE) instead
+        # adjacent arena slots (`_upload_id_slots`) instead
         # of one copy per list at each consumer. The kernels are unchanged
         # and read the same words; nothing on the device runs between the
         # old copy sites and the new one except kernels that do not read
@@ -5347,7 +5343,7 @@ def fit_non_symmetric_tree[
                                 run_first = leaves_count
                             cwi.copy_draw_rows(ctx, run_first, leaves_count + n_split - run_first)
             # the split bins, the split pair (and, FAST, DEVIATION 1901's
-            # winning cells) in one arena copy (ID_UPLOAD_COALESCE)
+            # winning cells) in one arena copy (`_upload_id_slots`)
             var split_slots = List[Int]()
             for fs in range(IDS_FEAT_SLOTS):
                 split_slots.append(IDS_SLOT_SP_FEATS + fs)
