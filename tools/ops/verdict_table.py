@@ -1310,7 +1310,7 @@ def verify_rest(blobs: dict, unit: str, runner: dict | None = None, repo: Path |
     # lane w1111: the packaged models and the Sobol' numbers, opened by code at run time and in no library's bytes: any
     # unit's lanes may read them (VD.shared_files is the same set, in capi_split.verify_keys through VD.fixtures_sha)
     models = "python_capi/mojolearn_capi/models/"
-    own.update({p: b for p, b in blobs.items() if p.startswith(models) and VD.is_shared(p)})
+    own.update({p: b for p, b in blobs.items() if p.startswith(models) and VD.is_shared(p[len(models):])})
     part = verify_part(repo, unit, sha) if repo is not None else {"index": "-", "fixtures": "-", "table": "-"}
     pin = {p: blobs.get(p, "-") for p in TOOLCHAIN}
     return key_of({"schema": KEY_SCHEMA, "kind": "verify-rest", "column": "cpu", "unit": unit, "runner": runner,
