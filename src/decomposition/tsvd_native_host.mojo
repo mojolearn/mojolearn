@@ -8,7 +8,8 @@ from core.host_predict_threads import host_predict_task_count_work
 from core.classical_host_predict import host_tsvd_transform_into, host_inverse_transform_into
 # lane binding-split-2: the bodies left glm/estimators_host_impl.mojo whole.
 from glm.estimators_host_positive import _positive
-from decomposition.decomp_host_impl import host_pca_validate_first, tsvd_fit_host_run, tsvd_fit_explained_host_run
+from decomposition.decomp_host_impl import tsvd_fit_host_run, tsvd_fit_explained_host_run
+from x_decomp.pca_rules import pca_validate
 from x_decomp.pca_oracle import host_tsvd_explained
 from core.native_descriptor_abi import NativeDescriptorError
 from x_decomp.tsvd_native_api import (
@@ -39,7 +40,7 @@ struct TSVDHostKernels(TSVDNativeKernels):
         if r.route == TSVD_EXPLAINED:
             var ep = f32_ptr(r.variance)
             var rp = f32_ptr(r.ratio)
-            host_pca_validate_first(r.rows, r.features, r.count)
+            pca_validate(r.rows, r.features, r.count)
             host_tsvd_explained(f32_ptr(r.source), f32_ptr(r.components), ep, rp, r.rows, r.features, r.count)
             return TSVDFitResult(0, 0)
         if r.route != TSVD_GRAM and r.route != TSVD_FUSED:
