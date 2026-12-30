@@ -1,11 +1,13 @@
 diff --git a/survx/survx_device.mojo b/survx/survx_device.mojo
 --- a/survx/survx_device.mojo
 +++ b/survx/survx_device.mojo
-@@ -703,6 +703,7 @@
-     if i < Int(n):
+@@ -702,4 +702,8 @@
+     var i = _tid()
+-    if i < Int(n):
++    if i < Int(n):  # SABOTAGE (coverage-survx-fg-rows-gpu): the same rows, then a bit of the first one's weight
++        fg_rows_body(i, dur, codes, wt, x, Int(p), cause, t_max, seg_of, seg_t, g_seg, jp, Int(n_jumps),
++                     Int(q_max[unsafe_offset=0]), offs, dst_x, dst_start, dst_stop, dst_status, dst_weight, dst_subject)
++        dst_weight[unsafe_offset=Int(offs[unsafe_offset=i])] ^= UInt64(1 << 20)
++    if False:
          fg_rows_body(i, dur, codes, wt, x, Int(p), cause, t_max, seg_of, seg_t, g_seg, jp, Int(n_jumps),
                       Int(q_max[unsafe_offset=0]), offs, dst_x, dst_start, dst_stop, dst_status, dst_weight, dst_subject)
-+        dst_weight[unsafe_offset=Int(offs[unsafe_offset=i])] ^= UInt64(1 << 20)  # SABOTAGE (coverage-survx-fg-rows-gpu)
-
-
- def k_fg_subject_codes(subject: WP64, dst: IP32, n: Int32):
