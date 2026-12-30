@@ -380,6 +380,54 @@ def test_only_the_verifys_own_modules_and_the_front_compile_the_schema_hash():
              if re.search(r"^from core\.(?:core_verify|verify_\w+|multi_gpu_evidence) import", p.read_text(errors="replace"),
                           re.M)]
     assert roots == ["unit_evidence.mojo"], roots
+    # lane w1113: the proof a verify key leaves the word out under (capi_split.py KEY_SCHEMA_MODULE) holds of the library's
+    # own sources: one line, those importers, three readers at run time
+    cs = _capi_split()
+    assert set(importers) == cs.KEY_SCHEMA_IMPORTERS
+    line = [x for x in re.sub(r'"""[\s\S]*?"""', "", (SRC / cs.KEY_SCHEMA_MODULE).read_text()).split("\n")
+            if x.strip() and not x.startswith("#")]
+    assert len(line) == 1 and cs._SCHEMA_LINE_RE.match(line[0]), line
+    for p in sorted(SRC.rglob("*.mojo")):
+        rel = p.relative_to(SRC).as_posix()
+        if "/tests/" in "/" + rel or "native_tests" in rel or rel.startswith("mojo_api/"):
+            continue   # (no library compiles these)
+        code = "\n".join(x for x in p.read_text(errors="replace").splitlines() if not x.lstrip().startswith("#"))
+        for name, holders in cs._SCHEMA_NAMES:
+            assert rel in holders or not name.search(code), (rel, name.pattern)
+
+
+def _capi_split():
+    import sys
+    for p in (str(ROOT / "tools"), str(OPS)):
+        if p not in sys.path:
+            sys.path.insert(0, p)
+    import capi_split
+    return capi_split
+
+
+#: the functions of the verify and of the bundles whose answer cannot hold the library's schema word: they read documents
+#: the caller gives (core/verify_documents.mojo, core/verify_conformance.mojo)
+READ_DOCUMENTS = {"verification.compare", "verification.commitment", "verification.install_reference",
+                  "conformance_diff", "conformance_validate"}
+
+
+def test_no_verify_test_digests_an_answer_that_says_the_schema_word():
+    # lane w1113: capi_split.py KEY_SCHEMA_MODULE's fourth reason. An edit of any family's schema moves the word and, by its
+    # proof, no other family's key: a digest over an answer that says the word would be carried though it moved. So a test
+    # of runtime_report, or of a function of the verify that says which library answers, judges its answer and leaves it out
+    # of the digest ("skip_fields"); a function new here is asked for the same until it is read and added above
+    asked = 0
+    for p in sorted((SRC / "core/schema/verify_lanes.d").glob("*.json")):
+        for lane in json.loads(p.read_text())["lanes"]:
+            path = str(lane.get("function") or "")
+            if path != "runtime_report" and not path.startswith(("verification.", "conformance_")):
+                continue
+            verify = lane.get("verify") or {}
+            from_a_document = path in READ_DOCUMENTS or (path == "verification.show_paths" and any(
+                v.get("key") == "from_doc" for v in verify.get("values") or []))
+            assert from_a_document or "value" in (verify.get("skip_fields") or []), (p.name, lane["lane"], path)
+            asked += 1
+    assert asked >= 10, asked
 
 
 def test_the_header_names_its_version_and_schema_and_another_version_is_refused_naming_both():

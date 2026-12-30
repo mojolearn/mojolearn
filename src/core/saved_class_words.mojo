@@ -5,8 +5,8 @@
 (core/member_schema_types.mojo `SchemaEstimator.schema_word`: the hash of that class's description, written by
 tools/ops/gen_member_schema.py into the class's row). A load compares each with this library's word for that class. So a
 state saved before another class's schema changed still loads, and one whose own class, or a class it holds, changed is
-refused in words that name it. The word of the whole library (core/package_version_read.mojo `schema_hash`) is in no saved
-state: it moves with every edit of every family.
+refused in words that name it. The word of the whole library (core/package_version_read.mojo) is in no saved state: it moves
+with every edit of every family.
 
 One body of the comparison (`saved_class_changed`), read by the blob's load and by a program file's load, which asks every
 state it carries before it makes one (autograd/program_states.mojo, `saved_blob_changed`); and the words of a family's

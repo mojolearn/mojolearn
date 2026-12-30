@@ -48,7 +48,9 @@ COUNT_KEYS = ("matched", "differs", "owed", "refused", "not_on_column", "unstabl
               "answer_correct", "answer_wrong", "answer_none", "answer_unjudged")
 EXIT_VERIFIED, EXIT_MISMATCH, EXIT_CANNOT_RUN, EXIT_NO_REFERENCE = 0, 1, 4, 5
 #: the provenance words a reused unit's document may hold otherwise than the units that ran (`merge`)
-REUSED_FREE = ("version", "verify_data", "verify_seal")
+# (lane w1113: and the whole schema's word, which moves with any family's schema: tools/ops/capi_split.py KEY_SCHEMA_MODULE)
+SCHEMA_WORDS = ("schema_hash", "table_schema_hash")
+REUSED_FREE = ("version", "verify_data", "verify_seal") + SCHEMA_WORDS
 #: `timeout`'s exit when it stopped the unit (GNU coreutils), and with --kill-after's KILL
 TIMED_OUT = (124, 137)
 
@@ -186,11 +188,20 @@ def merge(out, units):
     # audit changed-only: the column's version is the library's: the units that ran (one word), else the version the
     # bound keys name (OUT/unit-keys.json, copied by tools/release_changed.py plan only when bound); a reused unit's
     # document of another version never names the column's
-    keys_version = None
+    # Lane w1113: and so is the column's schema word (SCHEMA_WORDS): of a unit that ran (the units that ran agree on it,
+    # above), else the bound keys'
+    keys_version = keys_schema = None
     try:
-        keys_version = json.loads((out / "unit-keys.json").read_text()).get("version")
+        keys = json.loads((out / "unit-keys.json").read_text())
+        keys_version, keys_schema = keys.get("version"), keys.get("schema_hash")
     except (OSError, ValueError, AttributeError):
-        keys_version = None
+        keys_version = keys_schema = None
+    keys_schema = None if keys_schema in (None, "-") else str(keys_schema)
+    ran_schemas = {str(prov["schema_hash"]) for _u, prov, was in provs if was == "ran" and prov.get("schema_hash")}
+    if keys_schema and ran_schemas and ran_schemas != {keys_schema}:
+        problems.append("the units that ran are of schema %s, the bound keys %s" % (", ".join(sorted(ran_schemas)),
+                                                                                   keys_schema))
+    column_schema = dict.fromkeys(SCHEMA_WORDS, keys_schema) if keys_schema and first_reused else {}
     if len(ran_versions) > 1:
         problems.append("the units that ran name versions %s: not one library" % ", ".join(sorted(ran_versions)))
     column_version = (sorted(ran_versions)[0] if ran_versions else keys_version)
@@ -205,7 +216,7 @@ def merge(out, units):
     merged = {
         "format": EVIDENCE_FORMAT,
         "provenance": dict((first or {}).get("provenance") or {},
-                           **({"version": column_version} if column_version and first else {})),
+                           **({"version": column_version} if column_version and first else {}), **column_schema),
         "contract": (first or {}).get("contract") or "",
         "selection": dict((first or {}).get("selection") or {}, units=list(units), lanes=[]),
         "cells": cells,

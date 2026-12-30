@@ -5025,8 +5025,8 @@ def _forward_load(which: Int, bytes: Int, length: Int, device: Int, expected: In
 #|  * refused). mojolearn_state_load: a state from a blob (borrowed), made on device (MOJOLEARN_DEVICE_DEFAULT: the saved
 #|  * state's own device setting); expected the class restored into (NULL or "": any). Refused in words: another class,
 #|  * another interface version, and a blob whose class, or a class inside it, this library describes otherwise (a change of
-#|  * any other class does not matter). mojolearn_model_load_as: mojolearn_model_load refusing a file of another class than expected
-#|  * (NULL or "": mojolearn_model_load). */
+#|  * any other class does not matter). mojolearn_model_load_as: mojolearn_model_load refusing a file of another class than
+#|  * expected (NULL or "": mojolearn_model_load). */
 #| int64_t mojolearn_state_save(int64_t family, int64_t state, void *buf, int64_t cap, int64_t *length);
 @export
 def mojolearn_state_save(family: Int, state: Int, buf: Int, cap: Int, length: Int) abi("C") -> Int:

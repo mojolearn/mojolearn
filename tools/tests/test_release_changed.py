@@ -268,6 +268,151 @@ def test_every_way_a_test_reads_data_moves_the_real_key_of_every_unit_that_reads
     assert all(keys_of()[u]["key"] != before[u]["key"] for u in UNITS)
 
 
+SCHEMA_WORD, SCHEMA_READ = "core/member_schema_hash.mojo", "core/package_version_read.mojo"
+
+
+@pytest.fixture
+def schema_tree(tree, monkeypatch):
+    """The synthetic tree with the whole schema's word where the library holds it (lane w1113): its one-line module, which
+    the C root and the verify import, the run-time reader and one of its callers, all in the front; and unit a's schema rows."""
+    root, unit_a = "capi/mojolearn_core_capi.mojo", "capi/split/unit_a.mojo"
+    monkeypatch.setitem(REACH, root, REACH[root] + [SCHEMA_WORD, SCHEMA_READ, "core/core_verify.mojo"])
+    monkeypatch.setitem(REACH, unit_a, REACH[unit_a] + ["core/member_schema_rows_a.mojo"])
+    tree[root] = "from core.member_schema_hash import SCHEMA_HASH\n"
+    tree[SCHEMA_WORD] = '# GENERATED\n"""The hash of the whole schema."""\n\ncomptime SCHEMA_HASH = 11\n'
+    tree[SCHEMA_READ] = 'def schema_hash() -> Int:\n    return ask("mojolearn_core_schema_hash")\n'
+    tree["core/core_verify.mojo"] = ("from core.member_schema_hash import SCHEMA_HASH\n"
+                                     "from core.package_version_read import schema_hash\nvar now = schema_hash()\n")
+    tree["core/member_schema_rows_a.mojo"] = 'comptime _R0: StaticString = "a class of unit a"\n'
+    return tree
+
+
+def _moved(before, after, field="key"):
+    return [u for u in UNITS if after[u][field] != before[u][field]]
+
+
+def test_one_familys_schema_edit_runs_the_groups_that_read_it_only(schema_tree, tmp_path):
+    """lane w1113 (tools/ops/capi_split.py KEY_SCHEMA_MODULE): an edit of one family's schema moves the word of the whole
+    schema and that family's rows. The word alone moves no key though the front's bytes move; the rows move unit a's key
+    and b's, whose tests name a class of a, and not c's; the front's code moves every one."""
+    tree = schema_tree
+    before = keys_of()
+    prior = recorded(tmp_path / "prior", build(tmp_path / "lib0", before, BYTES))
+    tree[SCHEMA_WORD] = tree[SCHEMA_WORD].replace("= 11", "= 12")
+    after = keys_of()
+    for field in ("key", "source_key", "product_key", "verify_part"):
+        assert _moved(before, after, field) == [], field
+    plan = decide(build(tmp_path / "lib1", after, BYTES, front=b"front library with another word"), [prior])
+    assert plan["changed"] == [] and plan["unchanged"] == UNITS
+    tree["core/member_schema_rows_a.mojo"] = tree["core/member_schema_rows_a.mojo"].replace("of unit a", "of unit a, moved")
+    after = keys_of()
+    assert _moved(before, after) == _moved(before, after, "source_key") == ["a", "b"]
+    assert _moved(before, after, "product_key") == ["a"]
+    plan = decide(build(tmp_path / "lib2", after, dict(BYTES, a=b"unit a with other rows"),
+                        front=b"front library with another word"), [prior])
+    assert plan["changed"] == ["a", "b"] and plan["unchanged"] == ["c"]
+    now = keys_of()
+    tree["core/core_verify.mojo"] += "var more = 1\n"   # the front's code, in a module that holds the word
+    assert _moved(now, keys_of()) == UNITS
+
+
+@pytest.mark.parametrize("rel, text", [
+    ("x/c_only.mojo", "from core.member_schema_hash import SCHEMA_HASH\n"),              # an importer that is no reader of it
+    ("x/c_only.mojo", "import core.member_schema_hash\n"),
+    ("x/c_only.mojo", "from core import member_schema_hash\n"),
+    ("x/c_only.mojo", "from core.core_verify import SCHEMA_HASH\n"),                      # the word by another module's name
+    (SCHEMA_WORD, "comptime OTHER = 1\n"),                                               # more than the one line
+    ("x/c_only.mojo", "from core.package_version_read import schema_hash\nvar w = schema_hash()\n"),   # a fourth caller
+    ("x/c_only.mojo", "from core.package_version_read import schema_hash as w\n"),
+    ("x/c_only.mojo", 'var w = _symbol(library, "mojolearn_core_schema_hash")\n'),        # the C entry by its name
+])
+def test_a_reader_of_the_schemas_word_the_proof_does_not_know_keys_it_again(schema_tree, rel, text):
+    """The proof is asked of the staged tree each time: with any other way to the word, an edit of the word alone moves
+    every key again."""
+    tree = schema_tree
+    assert cs_holds(tree)
+    tree[rel] += text
+    assert not cs_holds(tree)
+    before = keys_of()
+    tree[SCHEMA_WORD] = tree[SCHEMA_WORD].replace("= 11", "= 12")
+    assert _moved(before, keys_of()) == UNITS
+
+
+def cs_holds(files):
+    import tempfile
+    with tempfile.TemporaryDirectory() as d:
+        for rel, text in files.items():
+            (Path(d) / rel).parent.mkdir(parents=True, exist_ok=True)
+            (Path(d) / rel).write_text(text)
+        return cs._schema_skip_holds(Path(d))
+
+
+def test_the_harness_reads_what_the_verify_command_runs(tmp_path):
+    """lane w1113: the generated Python modules are written again by an edit of any family's schema, and the harness digest
+    (invariant 6) held them whole: no unit was taken after one. It reads the verify's functions and its section of them, the
+    constants less the whole schema's word, and no estimator; every hand-written file whole, and a form it does not know
+    whole."""
+    package = tmp_path / "python_capi" / "mojolearn_capi"
+    package.mkdir(parents=True)
+    generated = "# GENERATED by tools/ops/gen_adapters.py --lang python from capi/mojolearn_api.json; do not edit.\n"
+    block = "_F_%s = _Function('%s', {})\n_FD_F_%s = (None,)\n\n\ndef %s(x):\n    return _function_call(_F_%s, x)\n\n"
+
+    def functions(*names):
+        return "".join(block % (n, n, n, n.rpartition("_")[2], n) for n in names)
+    files = {"_runtime.py": "def _function_call(f, x):\n    return x\n",
+             "__main__.py": generated + "SPECS = {'verification.lanes': []}\n",
+             "_generated_constants.py": generated + "SCHEMA_HASH = 11\nABI_VERSION = 17\n",
+             "_generated_estimators.py": generated + "class Ridge:\n    pass\n",
+             "_generated_functions.py": generated + "from ._runtime import _Function\n\n"
+             + functions("metrics_r2", "verification_lanes", "verification_env", "stats_zoo")
+             + "from ._runtime import _verify_columns\n\n\ndef verify():\n    pass\n\n\nFUNCTIONS = {\n 'metrics': 1}\n"
+             "_FUNCTIONS = (_F_metrics_r2,)\n\n\nclass stats_zoo_frozen:\n    pass\n"}
+
+    def digest(name=None, old="", new=""):
+        for f, text in files.items():
+            assert f != name or text.count(old) == 1, (f, old)
+            (package / f).write_text(text.replace(old, new) if f == name else text)
+        return R.harness_digest(tmp_path)
+    whole = digest()
+    for name, old, new in (("_generated_constants.py", "SCHEMA_HASH = 11", "SCHEMA_HASH = 12"),
+                           ("_generated_estimators.py", "class Ridge:\n", "class Ridge:\n    demo = True\n"),
+                           ("_generated_functions.py", "('metrics_r2', {})", "('metrics_r2', {'more': 1})"),
+                           ("_generated_functions.py", "def zoo(x):", "def zoo(x, y=None):"),
+                           ("_generated_functions.py", " 'metrics': 1}", " 'metrics': 1, 'added': 2}"),
+                           ("_generated_functions.py", "class stats_zoo_frozen:", "class stats_zoo_kept:")):
+        assert digest(name, old, new) == whole, (name, new)
+    for name, old, new in (("_runtime.py", "return x", "return [x]"),
+                           ("__main__.py", "'verification.lanes': []", "'verification.lanes': [1]"),
+                           ("_generated_constants.py", "ABI_VERSION = 17", "ABI_VERSION = 18"),
+                           ("_generated_functions.py", "import _Function\n", "import _Function, _more\n"),
+                           ("_generated_functions.py", "('verification_lanes', {})", "('verification_lanes', {'q': 1})"),
+                           ("_generated_functions.py", "def env(x):", "def env(x, y=None):"),
+                           ("_generated_functions.py", "def verify():\n    pass", "def verify():\n    return 1")):
+        assert digest(name, old, new) != whole, (name, new)
+    # without the verify's section, or its function, the module is read whole: another function's edit is seen again
+    for old, new in (("from ._runtime import _verify_columns", "from ._runtime import _other"),
+                     ("_F_verification_lanes = ", "_F_verify_lanes = ")):
+        files["_generated_functions.py"] = files["_generated_functions.py"].replace(old, new)
+        assert digest() != digest("_generated_functions.py", "def zoo(x):", "def zoo(x, y=None):")
+        files["_generated_functions.py"] = files["_generated_functions.py"].replace(new, old)
+    # and the module as it is committed has the form this reads
+    real = REPO / "python_capi" / "mojolearn_capi"
+    kept = R.harness_bytes(real / "_generated_functions.py")
+    assert b"_F_verification_lanes = _Function(" in kept and b"def verify(" in kept and b"_F_refine = " not in kept
+    assert len(kept) * 50 < (real / "_generated_functions.py").stat().st_size
+    assert b"SCHEMA_HASH = " not in R.harness_bytes(real / "_generated_constants.py")
+    assert R.harness_bytes(real / "_runtime.py") == (real / "_runtime.py").read_bytes()
+    assert R.harness_bytes(real / "__main__.py") == (real / "__main__.py").read_bytes()
+
+
+def test_what_names_the_schemas_word_without_reading_it_keeps_the_proof(schema_tree):
+    """A comment, a JSON key and a longer name are no readers."""
+    tree = schema_tree
+    tree["x/c_only.mojo"] += ('# SCHEMA_HASH and schema_hash() are the front\'s\nvar key = String("schema_hash")\n'
+                              "var t = verify_table_schema_hash()\ncomptime SCHEMA_HASH_UNKNOWN: Int = 0\n")
+    assert cs_holds(tree)
+
+
 def _old_form(monkeypatch):
     """verify_data's two parts of a key as they were before lane w1111 (no form word; every fixture in every key; the slice
     without references, twins or fixtures)."""
@@ -946,27 +1091,39 @@ def test_the_merge_takes_the_column_version_from_the_library(tmp_path, monkeypat
 def test_the_merge_takes_a_reused_unit_across_another_units_test_edit_only(tmp_path, monkeypatch):
     """audit w1111a: "verify_data" is the sha256 of the whole index, so it moves with any unit's test: a reused unit's
     document (its own data are the prior's by its key) is merged beside it, in either order; two units that RAN on two
-    indexes, or a reused one of another schema, are a coverage fault still."""
+    indexes are a coverage fault still. Lane w1113: so is a reused unit of another whole schema (its class's rows are held
+    by its key), and the column's word is that of a unit that ran, else the bound keys'; two units that RAN on two schemas,
+    or on another than the keys', are a fault."""
     import core_verify_merge as M
     monkeypatch.setattr(M, "index_counts", lambda: (3, {"a": 1, "b": 1, "c": 1}))
 
-    def merged(name, **units):
+    def merged(name, keys=None, word="verify_data", **units):
         out = tmp_path / name
+        if keys:
+            out.mkdir()
+            (out / "unit-keys.json").write_text(json.dumps({"version": "0.9.2", "schema_hash": keys}))
         for u, (data, schema, reused) in units.items():
             d = out / "units" / u
             d.mkdir(parents=True)
-            prov = {"version": "0.9.2", "numeric_mode": "identical", "schema_hash": schema, "verify_data": data,
-                    "verify_seal": "unsealed development tables"}
+            prov = {"version": "0.9.2", "numeric_mode": "identical", "schema_hash": schema, "table_schema_hash": schema,
+                    "verify_data": data, "verify_seal": "unsealed development tables"}
             (d / "core-verify.json").write_text(json.dumps({"format": M.EVIDENCE_FORMAT, "exit": 0, "provenance": prov,
                                                             "cells": [{"lane": "L" + u}], "counts": {"matched": 1}}))
             (d / "rc").write_text("0\n")
             if reused:
                 (d / "reused").write_text("prior key k\n")
-        return M.merge(out, list(units)), json.loads((out / "core-verify.json").read_text())["provenance"]["verify_data"]
+        return M.merge(out, list(units)), json.loads((out / "core-verify.json").read_text())["provenance"][word]
     assert merged("one", a=("new", "1", False), b=("old", "1", True), c=("older", "1", True)) == (0, "new")
     assert merged("two", a=("old", "1", True), b=("new", "1", False), c=("new", "1", False)) == (0, "new")
     assert merged("three", a=("old", "1", True), b=("new", "1", False), c=("other", "1", False))[0] == M.EXIT_CANNOT_RUN
-    assert merged("four", a=("new", "1", False), b=("old", "2", True), c=("new", "1", False))[0] == M.EXIT_CANNOT_RUN
+    for k, word in enumerate(M.SCHEMA_WORDS):
+        assert merged("four%d" % k, keys="7", word=word, a=("old", "2", True), b=("new", "7", False),
+                      c=("older", "1", True)) == (0, "7")
+        assert merged("five%d" % k, keys="7", word=word, a=("old", "2", True), b=("old", "2", True),
+                      c=("older", "1", True)) == (0, "7")
+    assert merged("six", a=("new", "1", False), b=("new", "2", False), c=("old", "1", True))[0] == M.EXIT_CANNOT_RUN
+    assert merged("seven", keys="7", a=("new", "1", False), b=("new", "1", False), c=("old", "1", True)
+                  )[0] == M.EXIT_CANNOT_RUN
 
 
 def test_index_lanes_reads_the_generated_index(tmp_path):

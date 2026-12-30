@@ -15,9 +15,9 @@ tools/tests/test_untangle_demo.py, which pins every ceiling).
         [--target host] [--mode identical] [--keep DIR]
 
 THE SCENARIOS AND THEIR CEILINGS (by the lane's reading of the key code; the run measures them):
-  param       one parameter added to one estimator (Ridge, linear.json): the linear unit (its rows), the front (its
-              table's SCHEMA_HASH) and evidence (core/core_verify.mojo compiles SCHEMA_HASH: the next hub to cut,
-              docs/plans/OPEN_WORK_0.9.2.md "Untangling for compilation"). Before lane w622 the same.
+  param       one parameter added to one estimator (Ridge, linear.json): the linear unit (its rows), and the front and
+              evidence, which compile the word of the whole schema (core/member_schema_hash.mojo). Before lane w622 the
+              same. (HEALTH `schema` is this edit, with the verify groups it runs again.)
   estimator   one estimator added (an internal copy of Ridge, written after it in linear.json and appended to
               core/schema/table_order.txt): the linear unit (its rows), the index unit (the list), the front and
               evidence (the hash). Before lane w622: the 19 libraries that compiled the generated index, the front, and
@@ -36,9 +36,9 @@ THE SCENARIOS AND THEIR CEILINGS (by the lane's reading of the key code; the run
 
 THE EXAMPLE EDITS OF docs/ARCHITECTURE.md (lane w1111, 2026-12-29): HEALTH below, one scenario a row of that file's last
 table, measured by the same keys:
-  ridge, distribution, fft_rule, verify_test, fixture, fast_kernel, language
+  ridge, schema, distribution, fft_rule, verify_test, fixture, fast_kernel, language
 Each prints the libraries rebuilt and how many of them are unrelated to the edit, and the verify groups invalidated (a
-unit's verify row, keyed as the evidence table keys it: its verify key and the build keys of the units its lanes run
+unit's verify row, keyed as the evidence table keys it: its verify key and the product keys of the units its lanes run
 in through a seam) and how many of them are unrelated. "Unrelated" is stated per edit beside it (HEALTH `related`): a
 library that is not of the family that owns the edit, a group that is not of that family, names nothing of it and, for
 the fixture, does not read it.
@@ -65,8 +65,8 @@ sources, tools and verify data are those of the last check answers from its coun
 
 PARALLEL PLAN: the scenarios are independent and run on `--copies` scratch copies side by side, the kept one first (default:
 a quarter of the cores, as far as the free disk holds them, 2 GB each; the merge check gives 1: the laptop runs one job
-at a time). A copy is used for one scenario after another and brought back to the clean state between them, so seven
-scenarios do not take seven checkouts. The clean keys come first, because every scenario is compared with them. One key computation
+at a time). A copy is used for one scenario after another and brought back to the clean state between them, so eight
+scenarios do not take eight checkouts. The clean keys come first, because every scenario is compared with them. One key computation
 walks its closures over the allocation's cores (tools/ops/capi_fanout_check.py `cores_allowed`) in a process of its own,
 so no process imports the tools of one copy and then computes another copy's keys with them; the generators of one copy
 are serial by nature (seconds of JSON). Run by the orchestrator only (AGENTS.md "Lanes": no lane runs anything).
@@ -343,6 +343,10 @@ class Example(NamedTuple):
 
 HEALTH = {
     "ridge": Example("Change Ridge's arithmetic", edit_ridge, False, lambda u: u == "linear", ("linear",), ("linear",)),
+    # lane w1113: the word of the whole schema moves with it (core/member_schema_hash.mojo), in the front and in evidence:
+    # both are rebuilt, and no group runs for it (capi_split.py KEY_SCHEMA_MODULE)
+    "schema": Example("Add a parameter to Ridge", edit_param, True, lambda u: u == "linear", ("front", "linear"),
+                      ("linear",)),
     # (the front finds a function by its path; the units of the copied law's tables: its methods', its fit's)
     "distribution": Example("Add a statistical distribution", edit_distribution, True, _of_the_laws,
                             ("front", "distsmore", "statfit"), ("distsmore", "statfit")),
@@ -496,10 +500,10 @@ def chain_rows(reach, stage: Path, adj: dict, roots: dict, before: dict, after: 
     return out
 
 
-def group_key(row: dict, build: dict) -> str:
+def group_key(row: dict, product: dict) -> str:
     """The key of a unit's verify row as the evidence table keys it (tools/ops/verdict_table.py `verify_key`): its verify
-    key, and the build keys of the units its lanes run in through a seam."""
-    text = json.dumps([row["key"], sorted((u, build.get(u, "-")) for u in row["seam_reach"])])
+    key, and the product keys of the units its lanes run in through a seam."""
+    text = json.dumps([row["key"], sorted((u, product.get(u, "-")) for u in row["seam_reach"])])
     return hashlib.sha256(text.encode()).hexdigest()
 
 
@@ -565,7 +569,8 @@ def facts_of(tree: str, target: str, mode: str, before: dict | None = None, dige
     rows = capi_split.verify_keys(m, target, mode, flags)
     index = verify_data.index(capi_split.verify_models())
     units = [u for u in index["tables"] if u in rows]
-    out["groups"] = {u: group_key(rows[u], out["build"]) for u in units}
+    out["product"] = {u: row["product_key"] for u, row in rows.items()}
+    out["groups"] = {u: group_key(rows[u], out["product"]) for u in units}
     out["reaches"] = {u: list(rows[u]["reaches"]) for u in units}
     out["runs"] = {u: list(rows[u]["seam_reach"]) for u in units}
     names = [raw.split(b"\n", 1)[0].decode() for raw in index["fixtures"]]
@@ -715,11 +720,14 @@ def last_counts(state: str) -> dict | None:
 
 def group_cause(group: str, clean: dict, facts: dict) -> str:
     """Why a unit's verify row moved, in words."""
-    moved = {u for u in facts["build"] if facts["build"][u] != clean["build"].get(u)}
-    if "front" in moved:
+    moved = {u for u in facts["product"] if facts["product"][u] != clean["product"].get(u)}
+    if moved and moved == set(facts["product"]):
         return "the front's closure is in every row's key, and the front moved"
     if group in moved:
         return "its own library moved"
+    names = sorted(moved & set(facts["reaches"].get(group, ())))
+    if names:
+        return "its tests name a class or function of %s, which moved" % ", ".join(names)
     seams = sorted(moved & set(facts["runs"].get(group, ())))
     return "its lanes run in %s, which moved" % ", ".join(seams) if seams else "its own tests, references or fixtures moved"
 
