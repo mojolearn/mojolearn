@@ -5,11 +5,12 @@
 a product, quotient, square root or transcendental, so the device kernels (astro/device.mojo) and the host column
 (astro/host/host.mojo) compute the same words.
 
-REUSE. The pinned products, quotients, sums, the fused multiply-add, `exp`, `pow`, `sqrt` and `acos` are the
+REUSE. The pinned products, quotients, sums, the fused multiply-add, `exp`, `pow` and `sqrt` are the
 shared scalar operations (core/pinned_scalar.mojo `pk_*`, the seams of checks/numerics.mojo with every word through
-`ftz`); `sin` and `cos` are checks/numerics.mojo's `identical_sin` / `identical_cos` (Cephes over |x| < 8192; every
-angle here is reduced first). `as_sin`, `as_asin` and AS_PIO2 are core/haversine_cell.mojo's (lane w814: moved there
-unchanged with `haversine`, which every distance library compiles) and are re-exported here for the astro importers.
+`ftz`), and `acos` is pkpd/scalar_steps.mojo's over them; `sin` and `cos` are checks/numerics.mojo's `identical_sin` /
+`identical_cos` (Cephes over |x| < 8192; every angle here is reduced first). `as_sin`, `as_asin` and AS_PIO2 are
+core/haversine_cell.mojo's (lane w814: moved there unchanged with `haversine`, which every distance library compiles)
+and are re-exported here for the astro importers.
 
 WRITTEN ONCE HERE, because the tree has no portable `atan`, `atan2` or `asin` (checked 2026-12-01: only
 `pk_acos`, `x_neighbors/spatial_ripley.mojo` `_asin01` / `_acos01` on [0, 1], `pmx_asin_small`): Cephes
@@ -24,8 +25,8 @@ from core.nan_canon import nan_f32 as as_nan
 from core.pinned_scalar import (
     pk_m as as_m, pk_q as as_q, pk_a as as_a, pk_s as as_s, pk_fma as as_fma, pk_sqrt as as_sqrt, pk_exp as as_exp,
     pk_pow as as_pow, pk_abs as as_abs, pk_max as as_max, pk_min as as_min, pk_finite as as_finite, pk_cos as as_cos,
-    pk_ceil as as_ceil_int, pk_acos as as_acos,
 )
+from pkpd.scalar_steps import pk_acos as as_acos, pk_ceil as as_ceil_int
 
 # The pointer types every astro body takes (pkpd/bodies.mojo's spelling): a buffer is (pointer, base offset).
 comptime FPtr = MutPointer[Float32, MutAnyOrigin]

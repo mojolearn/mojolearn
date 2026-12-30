@@ -12,11 +12,12 @@ WHY A MODULE OF ITS OWN (lane w653, item 0 of the orchestrator's merge of lane/w
 pieces were in pkpd/expm_bodies.mojo, which is not a leaf of the stats family, and the gemm family's wide route
 imported it (tools/ops/check_layering.py rule b: `gemm/linalg_expm_wide.mojo -> pkpd/expm_bodies.mojo`). Moved here
 unchanged (the same statements: the same bits), an allowed leaf of the stats family (tools/ops/layering.json) that
-imports only core/pinned_scalar.mojo (lane w814: was pkpd/bodies.mojo); pkpd/expm_bodies.mojo imports them back, so
+imports only core/pinned_scalar.mojo and the leaf pkpd/scalar_steps.mojo; pkpd/expm_bodies.mojo imports them back, so
 its callers are unchanged.
 Constants and pure scalar functions only: no state, no loop over data, no allocation.
 """
-from core.pinned_scalar import pk_a, pk_m, pk_q, pk_s, pk_log2, pk_ceil
+from core.pinned_scalar import pk_a, pk_m, pk_q, pk_s
+from pkpd.scalar_steps import pk_log2, pk_ceil
 
 
 @always_inline
