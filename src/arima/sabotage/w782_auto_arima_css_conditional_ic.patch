@@ -11,6 +11,16 @@ diff --git a/arima/estimator.mojo b/arima/estimator.mojo
          ctx, y, exog, batch_size, n_obs, order, params, ic_address, pen_aic, pen_bic
      )
 
+diff --git a/arima/impl/fast_order_search.mojo b/arima/impl/fast_order_search.mojo
+--- a/arima/impl/fast_order_search.mojo
++++ b/arima/impl/fast_order_search.mojo
+@@ -464,5 +464,5 @@
+     var css = method != ARIMA_METHOD_MLE
+     var ranked = method == ARIMA_METHOD_CSS_RANKED
+-    if css and (not seasonal or want_fit):
++    if css:  # SABOTAGE w782-auto-arima-css-conditional-ic (lane w782): the fits above rank the candidates
+         return 0  # (a build whose search does not stay on the device: the per-order fits)
+     for i in range(len(orders)):  # small-loop(orders: the AutoARIMA order grid, a few dozen entries): plan entries, no series data
 diff --git a/arima/host/arima_oracle.mojo b/arima/host/arima_oracle.mojo
 --- a/arima/host/arima_oracle.mojo
 +++ b/arima/host/arima_oracle.mojo

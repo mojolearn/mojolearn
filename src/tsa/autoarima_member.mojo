@@ -79,6 +79,12 @@ from core.member_refusals import member_not_fitted
 # lane w1180b: an answer left in a hand-off slot
 from core.member_abi import MEMBER_DEVICE_DST_PREDICT
 from core.member_device_io import member_handoff_route
+# lane w1180c: the series put in a slot once a search, the intervals of several models made there
+from std.memory import ArcPointer
+from core.member_abi import MEMBER_HOME_HANDOFF
+from core.member_device_io import member_handoff_input, member_word_view, member_x_word
+from core.member_predict_dst import MemberLeft
+from tsa.auto_arima_search import autoarima_join, autoarima_model_there
 from core.member_handed_dst import MemberHandedDst, member_second_there
 # the interval methods
 from core.entry_table import entry_ref_call
@@ -164,8 +170,12 @@ struct AutoArimaSlot(Copyable, Movable, Defaultable):
     # the last interval call's point predictions, lower and upper bounds (series x steps each; V6, `_interval`), dropped
     # by the next search, fit or import
     var intervals: ForecastIntervals
+    # (V8, lane w1180c) the searched series on the device (one slot; none on the host column, before a search and after a
+    # load), read by the search and by every fit of its models
+    var there: List[ArcPointer[MemberLeft]]
 
     def __init__(out self):
+        self.there = List[ArcPointer[MemberLeft]]()
         self.intervals = ForecastIntervals()
         self.words = List[Float64]()
         self.searched = False
@@ -190,7 +200,8 @@ struct AutoArimaSlot(Copyable, Movable, Defaultable):
 # V5 (task T17, 2026-12-22): the held AutoArimaSearch gained `trace` (the candidates' criteria of search(trace=True)).
 # V6: intervals.
 # V7 (lane w1146): `intervals`' layout changed (sequence/forecast_levels.mojo ForecastIntervals' `there` and `place`).
-comptime _STORE = MemberStore[AutoArimaSlot, "MojolearnAutoArimaMemberStoreV7", 7, "AutoARIMA", _CHUNK, _INDEX_SPAN]
+# V8 (lane w1180c): AutoArimaSlot gained `there`.
+comptime _STORE = MemberStore[AutoArimaSlot, "MojolearnAutoArimaMemberStoreV8", 8, "AutoARIMA", _CHUNK, _INDEX_SPAN]
 
 comptime _SlotP = MutPointer[AutoArimaSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
@@ -323,8 +334,15 @@ def _search(slot: _SlotP, call: _CallP) raises:
     opts.method = autoarima_search_method(_option_int(call, _OPT_METHOD, 0))
     opts.truncate = _option_int(call, _OPT_TRUNCATE, 0)
     _endog(call)  # after the option rules, where the door reads endog (autoarima_search_pyapi_door.mojo:177-180)
-    var found =autoarima_search_run(call[].route, autoarima_arima_member(), call[].y.data, call[].y.rows,
-                                     call[].y.cols, opts)
+    # (lane w1180c) on a GPU library the series goes to the device once, here, into a slot of the state's: the stationarity
+    # tests, every candidate and the chosen models' fits read it there. Before, each of them sent its own copy
+    var y = call[].y.data
+    var there = List[ArcPointer[MemberLeft]]()
+    if member_handoff_route(call[].route):
+        there.append(ArcPointer(MemberLeft(member_handoff_input(call[].route, y, call[].y.rows, call[].y.cols))))
+        y = member_x_word(there[0][].slot.view())
+    var found = autoarima_search_run(call[].route, autoarima_arima_member(), y, call[].y.rows, call[].y.cols, opts)
+    swap(slot[].there, there)  # (the search's is read by its fits; the previous one's goes with this frame)
     # commit: the previous fit's models go, the new search is the state's
     autoarima_free_models(call[].route, autoarima_arima_member(), slot[].handles)
     slot[].handles = List[Int]()
@@ -358,8 +376,8 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     _endog(call)
     if call[].y.rows != slot[].search.batch or call[].y.cols != slot[].search.n_obs:
         raise Error("ValueError: AutoARIMA stored dimensions disagree with endog")
-    var handles = autoarima_fit_run(call[].route, autoarima_arima_member(), call[].y.data, slot[].search, maxiter,
-                                    method)
+    var y = member_x_word(slot[].there[0][].slot.view()) if len(slot[].there) > 0 else call[].y.data  # (`_search`)
+    var handles = autoarima_fit_run(call[].route, autoarima_arima_member(), y, slot[].search, maxiter, method)
     autoarima_free_models(call[].route, autoarima_arima_member(), slot[].handles)
     slot[].handles = handles^
     slot[].intervals = ForecastIntervals()
@@ -435,6 +453,9 @@ def _interval(slot: _SlotP, call: _CallP, start: Int, steps: Int, span: Bool, le
     if not (level > 0.0 and level < 1.0):
         raise Error("ValueError: AutoARIMA: level must be between 0 and 1, got " + String(level))
     ref search = slot[].search
+    if member_handoff_route(call[].route):
+        _interval_there(slot, call, start, steps, span, level)
+        return
     var made = ForecastIntervals(search.batch, steps, 0, 1, False)
     autoarima_predict_run(call[].route, autoarima_arima_member(), search, slot[].handles, made.address(FL_MEAN), start,
                           steps, span)
@@ -442,14 +463,8 @@ def _interval(slot: _SlotP, call: _CallP, start: Int, steps: Int, span: Bool, le
     for g in range(len(search.groups)):  # driver-loop: over the chosen models (each launch batched across its series)
         ref group = search.groups[g]
         var rows = len(group.ids)
-        var params = List[Float32]()
-        var held = MemberCall(call[].route, slot[].handles[g])
-        held.block = _ARIMA_BLOCK_PARAMS
-        _ = member_call(autoarima_arima_member(), MEMBER_OP_EXPORT, held)
-        _append_block(held, params)
+        var params = _model_params(slot, call, g)
         ref o = group.order  # p, d, q, P, D, Q, s, k
-        if len(params) != rows * (o[7] + o[0] + o[2] + o[3] + o[5] + 1):
-            raise Error("RuntimeError: AutoARIMA: a model's parameters disagree with its order")
         var own = ForecastIntervals(rows, steps, 0, 1, False)  # the model's series' rows of the three results
         for i in range(rows):  # native data loop (one model's series: one row copy each)
             for j in range(steps):
@@ -463,6 +478,61 @@ def _interval(slot: _SlotP, call: _CallP, start: Int, steps: Int, span: Bool, le
                 made.values[FL_LO][group.ids[i] * steps + j] = own.values[FL_LO][i * steps + j]
                 made.values[FL_HI][group.ids[i] * steps + j] = own.values[FL_HI][i * steps + j]
         _ = len(params)  # read through its address above
+    slot[].intervals = made^
+
+
+def _model_params(slot: _SlotP, call: _CallP, g: Int) raises -> List[Float32]:
+    """The fitted parameters of chosen model `g`, its series x N, which the ARIMA state holds in host words (params_)."""
+    ref group = slot[].search.groups[g]
+    ref o = group.order  # p, d, q, P, D, Q, s, k
+    var params = List[Float32]()
+    var held = MemberCall(call[].route, slot[].handles[g])
+    held.block = _ARIMA_BLOCK_PARAMS
+    _ = member_call(autoarima_arima_member(), MEMBER_OP_EXPORT, held)
+    _append_block(held, params)
+    if len(params) != len(group.ids) * (o[7] + o[0] + o[2] + o[3] + o[5] + 1):
+        raise Error("RuntimeError: AutoARIMA: a model's parameters disagree with its order")
+    return params^
+
+
+def _interval_there(slot: _SlotP, call: _CallP, start: Int, steps: Int, span: Bool, level: Float64) raises:
+    """`_interval` on a GPU library (lane w1180c): each model's point predictions and bounds made in slots by the same
+    launches, and the rows of several models joined and put in the series' order there (tsa/auto_arima_search.mojo
+    `autoarima_join`); one model of every series writes the results themselves. A reader on the host brings them home at its
+    first read (`_export`)."""
+    ref search = slot[].search
+    var route = call[].route
+    var groups = len(search.groups)
+    var made = ForecastIntervals(route, search.batch, steps, 0, 1, False)
+    var z: List[Float64] = [normal_inv_cdf64(0.5 + 0.5 * level)]
+    var parts = List[ForecastIntervals]()  # each model's rows of the three results
+    var means = List[Int]()
+    var lows = List[Int]()
+    var highs = List[Int]()
+    for g in range(groups):  # driver-loop: over the chosen models (each launch batched across its series)
+        ref group = search.groups[g]
+        var rows = len(group.ids)
+        var params = _model_params(slot, call, g)
+        if groups > 1:
+            parts.append(ForecastIntervals(route, rows, steps, 0, 1, False))
+            means.append(parts[g].address(FL_MEAN))
+            lows.append(parts[g].address(FL_LO))
+            highs.append(parts[g].address(FL_HI))
+        else:
+            means.append(made.address(FL_MEAN))
+            lows.append(made.address(FL_LO))
+            highs.append(made.address(FL_HI))
+        autoarima_model_there(route, autoarima_arima_member(), slot[].handles[g], means[g], rows, start, steps, span)
+        ref o = group.order  # p, d, q, P, D, Q, s, k
+        var addresses: List[Int] = [means[g], Int(params.unsafe_ptr()), lows[g], highs[g]]
+        var words: List[Int] = [rows, start, steps, search.n_obs, o[0], o[1], o[2], o[3], o[4], o[5], o[6], o[7]]
+        _ = entry_ref_call(route.third, XS_ARIMA_INTERVAL, addresses, words, z)
+        _ = len(params)  # read through its address above
+    if groups > 1:
+        autoarima_join(route, search, means, member_word_view(made.address(FL_MEAN), search.batch, steps), steps)
+        autoarima_join(route, search, lows, member_word_view(made.address(FL_LO), search.batch, steps), steps)
+        autoarima_join(route, search, highs, member_word_view(made.address(FL_HI), search.batch, steps), steps)
+    _ = len(parts)  # the slots the joins read
     slot[].intervals = made^
 
 
@@ -682,6 +752,7 @@ def _import_done(slot: _SlotP, call: _CallP) raises:
     var arima = autoarima_arima_member()
     autoarima_free_models(call[].route, arima, slot[].handles)
     slot[].handles = List[Int]()
+    slot[].there = List[ArcPointer[MemberLeft]]()  # (a fit of a loaded search reads the constructor's endog)
     slot[].intervals = ForecastIntervals()
     slot[].fitted = False
     var fitted = slot[].scalars[5] != 0.0 and len(slot[].io_fitted) > 0
@@ -819,9 +890,10 @@ def _export(slot: _SlotP, call: _CallP) raises:
         _model_words(slot, call)
         call[].dst = MemberMatrix(Int(slot[].model_words.unsafe_ptr()), 1, len(slot[].model_words))
     elif block >= _BLOCK_INTERVAL and block <= _BLOCK_INTERVAL + 2:
-        # the last interval call's results, series x steps
-        call[].dst = MemberMatrix(slot[].intervals.address(block - _BLOCK_INTERVAL), slot[].intervals.series,
-                                  slot[].intervals.steps)
+        # the last interval call's results, series x steps (of slots, for a caller that keeps them there: `_interval_there`)
+        slot[].intervals.settle(call[].dst.home == MEMBER_HOME_HANDOFF)
+        call[].dst = slot[].intervals.shown(MemberMatrix(slot[].intervals.address(block - _BLOCK_INTERVAL),
+                                                         slot[].intervals.series, slot[].intervals.steps))
     else:
         raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an AutoARIMA member has no block " + String(block))
     call[].block = block
