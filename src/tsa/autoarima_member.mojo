@@ -76,6 +76,10 @@ from tsa.auto_arima_search import AutoArimaGroup, AutoArimaBlock, _arima_new
 from core.device_route import DeviceRoute
 from core.member_abi import MemberRef, MEMBER_IMPORT_DONE, MEMBER_CAN_IMPORT
 from core.member_refusals import member_not_fitted
+# lane w1180b: an answer left in a hand-off slot
+from core.member_abi import MEMBER_DEVICE_DST_PREDICT
+from core.member_device_io import member_handoff_route
+from core.member_handed_dst import MemberHandedDst, member_second_there
 # the interval methods
 from core.entry_table import entry_ref_call
 from core.normal_dist_helpers_run import normal_inv_cdf64
@@ -834,7 +838,7 @@ def _outputs(call: _CallP, batch: Int) raises:
     call[].out_dtype = MEMBER_F32
 
 
-def _outputs_keyworded(slot: _SlotP, call: _CallP):
+def _outputs_keyworded(slot: _SlotP, call: _CallP) raises:
     """OUTPUTS of a PREDICT with its option words or the forecast query (lane smoke-rest; smoke 17b5d89640
     identity.m-autoarima-predict "AutoARIMA.predict's member does not size this call's output"): the C library's
     sizing caller (core/member_host_door.mojo `member_host_call_result`) asks it to size an X-less output the keywords
@@ -864,6 +868,8 @@ def _outputs_keyworded(slot: _SlotP, call: _CallP):
     if end - start >= 1:
         call[].dst.rows = slot[].search.batch
         call[].out_cols = end - start
+        if forecast and member_handoff_route(call[].route):
+            member_second_there(call)  # (lane w1180b: this query's one answer in a slot, as predict's)
 
 
 def _capabilities() -> Int:
@@ -887,6 +893,9 @@ def _autoarima_member(operation: Int, address: Int) raises -> Int:
     var call = _CallP(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
         # MEMBER_GIL_FREE (THE GIL RULE, as the FORECAST_X member): one operation at a time on the calling thread
+        if call[].state != 0 and member_handoff_route(call[].route):
+            # (lane w1180b) a predict and a forecast leave their answer in a slot (tsa/auto_arima_search.mojo `_predict_there`)
+            return _capabilities() | MEMBER_GIL_FREE | MEMBER_DEVICE_DST_PREDICT
         return _capabilities() | MEMBER_GIL_FREE
     if operation == MEMBER_OP_NEW:
         _new(call)
@@ -924,7 +933,16 @@ def autoarima_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: 
     result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The member entry of AutoARIMA (schema `MEMBER_ABI`; FORECAST_X kind 7)."""
     try:
-        var word = _autoarima_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        var address = member_call_from_spans(operation, aa, na, np, nf)
+        var call = _CallP(unsafe_from_address=address)
+        var left = MemberHandedDst(call, operation)  # (one compare for a host dst)
+        var word = 0
+        try:
+            if left.given and call[].dst.rows > 0:
+                left.open_slot(call)
+            word = _autoarima_member(operation, address)
+        finally:
+            left.close(call)
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

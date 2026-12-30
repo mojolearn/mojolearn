@@ -62,6 +62,12 @@ from core.member_abi import (
     MEMBER_SERIES_MAJOR, MEMBER_PREDICT_SPAN, MEMBER_EXPORT_OWN, MEMBER_IMPORT_DONE,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_F32, MEMBER_F64, MEMBER_I32,
 )
+# lane w1180b: a predict left in a hand-off slot (`_predict_there`)
+from core.member_device_io import (
+    MemberBlockParts, member_handoff_block, member_handoff_columns, member_handoff_new, member_handoff_rows,
+    member_identity_columns, member_word_view,
+)
+from core.member_predict_dst import MemberLeft
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk, host_predict_workers
@@ -1123,14 +1129,59 @@ def _predict_model(route: DeviceRoute, arima: MemberRef, group: AutoArimaGroup, 
     _ = len(part)
 
 
+def _predict_slot(route: DeviceRoute, arima: MemberRef, handle: Int, into: MemberMatrix, start: Int, span: Bool) raises:
+    """One model's predict or forecast, series x steps, left in the hand-off slot `into` (the ARIMA member's own form of a
+    device answer)."""
+    var call = MemberCall(route, handle)
+    call.dst = into
+    call.flags = (MEMBER_SERIES_MAJOR | MEMBER_PREDICT_SPAN) if span else MEMBER_SERIES_MAJOR
+    call.classes = start
+    _ = member_call(arima, MEMBER_OP_PREDICT, call)
+
+
+def _predict_there(route: DeviceRoute, arima: MemberRef, search: AutoArimaSearch, handles: List[Int], dst: Int,
+                   start: Int, steps: Int, span: Bool) raises:
+    """`autoarima_predict_run` into the slot the negative word `dst` names (lane w1180b); no forecast visits the host. One
+    model of every series writes it itself; the rows of several, each model's in a slot of its own, are joined one model
+    behind another and then taken in the series' order, on the device: three store calls a predict, whatever the models."""
+    var into = member_word_view(dst, search.batch, steps)
+    var groups = len(search.groups)
+    if groups == 1:
+        _predict_slot(route, arima, handles[0], into, start, span)
+        return
+    var held = List[MemberLeft](capacity=groups)
+    var parts = MemberBlockParts()
+    var place = List[Int64](length=search.batch, fill=Int64(0))  # each series' row among the joined ones
+    var at = 0
+    for g in range(groups):  # driver-loop: over chosen models (each query batched across its series on the device)
+        ref ids = search.groups[g].ids
+        held.append(MemberLeft(member_handoff_new(route, len(ids), steps)))
+        _predict_slot(route, arima, handles[g], held[g].slot.view(), start, span)
+        parts.slot(held[g].slot.slot, len(ids) * steps)
+        for i in range(len(ids)):  # native data loop (one row number a series)
+            place[ids[i]] = Int64(at + i)
+        at += len(ids)
+    var joined = MemberLeft(member_handoff_block(route, parts))
+    _ = len(held)  # read by the join above
+    joined.slot.rows = at
+    joined.slot.cols = steps
+    var ordered = MemberLeft(member_handoff_rows(joined.slot, place))
+    member_handoff_columns(route, ordered.slot.view(), member_identity_columns(steps), into, 0, 1.0)
+    _ = joined.slot.given()  # both are read by the store calls above
+    _ = ordered.slot.given()
+
+
 def autoarima_predict_run(route: DeviceRoute, arima: MemberRef, search: AutoArimaSearch, handles: List[Int],
                           dst: Int, start: Int, steps: Int, span: Bool) raises:
-    """`AutoARIMA.predict(start, end)` (span) or `forecast(nsteps)`: dst is batch x steps float32, row-major; every
-    model writes its own series' rows (module note PARALLEL PLAN: across the host's workers on the host column). A
-    refusal raises the earliest model's words."""
+    """`AutoARIMA.predict(start, end)` (span) or `forecast(nsteps)`: dst is batch x steps float32, row-major, a host address
+    or a hand-off slot's word (`_predict_there`); every model writes its own series' rows (module note PARALLEL PLAN: across
+    the host's workers on the host column). A refusal raises the earliest model's words."""
     var groups = len(search.groups)
     if len(handles) != groups:
         raise Error("RuntimeError: AutoARIMA: call fit() first")
+    if dst < 0:
+        _predict_there(route, arima, search, handles, dst, start, steps, span)
+        return
     var errors = List[String](length=groups, fill=String(""))
     var failed = List[Int](length=groups, fill=0)
     comptime if MEMBER_ROUTE_COLUMN_HOST:
