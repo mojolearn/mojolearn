@@ -102,8 +102,10 @@ struct EigsAsk(Movable):
     var opinv_dtype: Int
     var sigma_im: Float32  # eigs' complex sigma, and OPpart 'i'
     var imaginary: Bool
+    var laid: Bool  # A is a linear operator's matrix made here (lane w1188): the answers come home wherever it lies
 
     def __init__(out self):
+        self.laid = False
         self.side = SVDS_BOTH
         self.shifted = False
         self.sigma = Float32(0.0)
@@ -344,7 +346,7 @@ def eigsh_run[DEVICE: Bool](mut kit: LinKit, n: Int, mut a: SolveMatrix[DEVICE],
     comptime who = "eigsh"
     var k = ask.k
     var norm = a.norm(who)
-    var answers = LentAnswers(a.there())
+    var answers = LentAnswers(a.there() and not ask.laid)
     if ask.ncv >= n or ask.shifted:
         var held = List[Float32]()
         var v = 0
@@ -498,23 +500,59 @@ def _block_product[O: KrylovOps](mut ops: O, a: KrylovCsr, k: Int) raises:
         ops.apply(OF_A, 2, c * a.rows, 1, c * a.cols)
 
 
+def _augmented_rows[DEVICE: Bool](mut kit: LinKit, a: KrylovCsr, turned: KrylovCsr, e: Int, basis: Int, ask: EigsAsk,
+                                  solver: Int, mut values: List[Float32], mut held: List[Float32],
+                                  mut z: Int) raises -> LanczosStatus:
+    """The k largest pairs of [[0, A], [A^T, 0]] 2^e by svds' iteration: their vectors the rows of the kit's z."""
+    comptime who = "svds"
+    var k = ask.k
+    var status: LanczosStatus
+    comptime if DEVICE:
+        var ctx = process_ctx[TD_CTX_SLOT]()
+        var both = lent_augmented(ctx, a, turned, e, who)
+        if solver == SVDS_LOBPCG:
+            status = _block_device(kit, ctx, both, k, ask.maxiter, _bound(ask.tol, k), ask.v0, ask.seed, values, z)
+        else:
+            status = _rows_device(kit, ctx, both, k, basis, ask.maxiter, _bound(ask.tol, k), LANCZOS_LA, ask.v0, ask.seed,
+                                  values, z)
+        _ = both^
+    else:
+        var both = sparse_augmented(a, turned, e, who)
+        if solver == SVDS_LOBPCG:
+            status = _block_host(kit, both.csr, k, ask.maxiter, _bound(ask.tol, k), ask.v0, ask.seed, values, held, z)
+        else:
+            status = _rows_host(kit, both.csr, k, basis, ask.maxiter, _bound(ask.tol, k), LANCZOS_LA, ask.v0, ask.seed,
+                                values, held, z)
+        _ = both^  # read through its addresses above
+    return status^
+
+
+def svds_basis(ask: EigsAsk) -> Int:
+    """The vectors of the iteration on the augmented matrix: ncv vectors of A^T A span what 2 ncv of its do."""
+    return max(2 * ask.ncv, ask.k + 2)
+
+
+def svds_whole(m: Int, n: Int, ask: EigsAsk, solver: Int, smallest: Bool) -> Bool:
+    """Whether svds of an m x n matrix is one dense factorization (module note THE DENSE ROUTE)."""
+    return smallest or (svds_basis(ask) >= m + n if solver != SVDS_LOBPCG else lobpcg_direct(m + n, ask.k))
+
+
 def svds_run[DEVICE: Bool](mut kit: LinKit, m: Int, n: Int, mut of: SolveMatrix[DEVICE], mut of_turned: SolveMatrix[DEVICE],
-                           ask: EigsAsk, solver: Int, smallest: Bool, mut fields: FnResult) raises:
+                           ask: EigsAsk, solver: Int, smallest: Bool, mut fields: FnResult, given: Int = 0) raises:
     """svds of the m x n `of`, `of_turned` its transpose: the fields u (m x k), s (k, ascending: host numbers) and vh (k x n);
-    each column of u has its largest entry positive. u and vh are on the device where A was lent there."""
+    each column of u has its largest entry positive. u and vh are on the device where A was lent there. given: the vectors of
+    the iteration, when they are made already (a linear operator's: spectral/sparse_shift_solve.mojo `operator_top_rows`)."""
     comptime who = "svds"
     var a = of.csr()
     var turned = of_turned.csr()
-    var answers = LentAnswers(of.there())
+    var answers = LentAnswers(of.there() and not ask.laid)
     var p = min(m, n)
     var q = max(m, n)
     var k = ask.k
     var tall = n <= m
-    # ncv vectors of A^T A span what 2 ncv vectors of the augmented matrix do
-    var basis = max(2 * ask.ncv, k + 2)
-    var norm = max(of.norm(who), of_turned.norm(who))
-    var dense = smallest or norm == Float32(0.0) or (basis >= m + n if solver != SVDS_LOBPCG
-                                                     else lobpcg_direct(m + n, k))
+    var basis = svds_basis(ask)
+    var norm = max(of.norm(who), of_turned.norm(who)) if given == 0 else Float32(1.0)
+    var dense = given == 0 and (norm == Float32(0.0) or svds_whole(m, n, ask, solver, smallest))
     var held = List[Float32]()  # a CPU library's words, borrowed by the kit: the dense A or the vectors, and the product
     var product = List[Float32]()
     var s = 0
@@ -533,25 +571,12 @@ def svds_run[DEVICE: Bool](mut kit: LinKit, m: Int, n: Int, mut of: SolveMatrix[
     else:
         var e = sparse_unit_exponent(norm)
         var values = List[Float32]()
-        var z = 0
-        var status: LanczosStatus
-        comptime if DEVICE:
-            var ctx = process_ctx[TD_CTX_SLOT]()
-            var both = lent_augmented(ctx, a, turned, e, who)
-            if solver == SVDS_LOBPCG:
-                status = _block_device(kit, ctx, both, k, ask.maxiter, _bound(ask.tol, k), ask.v0, ask.seed, values, z)
-            else:
-                status = _rows_device(kit, ctx, both, k, basis, ask.maxiter, _bound(ask.tol, k), LANCZOS_LA, ask.v0, ask.seed,
-                                      values, z)
-            _ = both^
+        var z = given
+        var status = LanczosStatus.empty()
+        if given != 0:
+            status.converged = True
         else:
-            var both = sparse_augmented(a, turned, e, who)
-            if solver == SVDS_LOBPCG:
-                status = _block_host(kit, both.csr, k, ask.maxiter, _bound(ask.tol, k), ask.v0, ask.seed, values, held, z)
-            else:
-                status = _rows_host(kit, both.csr, k, basis, ask.maxiter, _bound(ask.tol, k), LANCZOS_LA, ask.v0, ask.seed,
-                                    values, held, z)
-            _ = both^  # read through its addresses above
+            status = _augmented_rows[DEVICE](kit, a, turned, e, basis, ask, solver, values, held, z)
         if not status.converged:
             if solver != SVDS_LOBPCG:
                 raise _no_convergence(who, status)

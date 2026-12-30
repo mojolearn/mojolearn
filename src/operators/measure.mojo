@@ -15,16 +15,18 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 from core.launch_words import launch_tid as _gid
-from operators.device import OperatorDevice
+from operators.cells import operator_move
+from operators.device import OperatorDevice, operator_move_kernel
 from operators.host_run import OperatorHost
-from operators.steps import OperatorPlan
+from operators.steps import OperatorPlan, ST_TURN
 from operators.words import OperatorView
 from usermodel.arith import UF32P, ufp
 from x_decomp.lanczos_step import lz_break_word
 
 comptime OP_PROBES = 8
-#: the most unit vectors of one product of `operator_matrix_*`: a program's words are held once a vector
+#: the most unit vectors of one product of `operator_dense_*`: a program's words are held once a vector
 comptime _BLOCK = 256
+comptime _MOST = 2147483647
 comptime _TPB = 256
 
 
@@ -97,8 +99,17 @@ def operator_probed_host(a: OperatorView, who: String) raises -> List[Float32]:
     return made^
 
 
-def operator_columns_device(ctx: DeviceContext, a: OperatorView, who: String) raises -> DeviceBuffer[DType.float32]:
-    """A's columns, a row each (cols x rows words: the transpose of A), on the device. Waits."""
+def _room(a: OperatorView, who: String) raises:
+    """Whether A laid out is an array the dense solvers index."""
+    if a.rows > _MOST // a.cols:
+        raise Error("ValueError: mojolearn.sparse.linalg." + who + ": the operator of shape (" + String(a.rows) + ", "
+            + String(a.cols) + ") would be laid out as a dense matrix for this solve, which passes 2^31 - 1 elements; ask for "
+            + "fewer pairs, or a smaller ncv, and with sigma or M give OPinv or Minv")
+
+
+def operator_dense_device(ctx: DeviceContext, a: OperatorView, who: String) raises -> DeviceBuffer[DType.float32]:
+    """A as its rows x cols words on the device. Waits."""
+    _room(a, who)
     var block = min(_BLOCK, a.cols)
     var run = OperatorDevice(ctx, OperatorPlan(a, False, block, who))
     var starts = ctx.enqueue_create_buffer[DType.float32](block * a.cols)
@@ -109,14 +120,24 @@ def operator_columns_device(ctx: DeviceContext, a: OperatorView, who: String) ra
         _start_device(ctx, starts, False, first, a.cols, k)
         run.apply(k, ufp(Int(starts.unsafe_ptr())), ufp(Int(made.unsafe_ptr())).unsafe_offset(first * a.rows))
         first += k
+    # `made` holds a column of A a row
+    var total = a.cols * a.rows
+    var turned = ctx.enqueue_create_buffer[DType.float32](total)
+    var from_ = ufp(Int(made.unsafe_ptr()))
+    ctx.enqueue_function[operator_move_kernel[ST_TURN]](
+        ufp(Int(turned.unsafe_ptr())), from_, from_, Float32(1.0), Int64(a.cols), Int64(a.rows), Int64(total), Int64(0),
+        Int64(0), Int64(total), grid_dim=((total + _TPB - 1) // _TPB, 1, 1), block_dim=(_TPB, 1, 1),
+    )
     ctx.synchronize()
     _ = starts^  # read by the launches the wait ended
+    _ = made^
     _ = run^
-    return made^
+    return turned^
 
 
-def operator_columns_host(a: OperatorView, who: String) raises -> List[Float32]:
-    """`operator_columns_device` on the host."""
+def operator_dense_host(a: OperatorView, who: String) raises -> List[Float32]:
+    """`operator_dense_device` on the host."""
+    _room(a, who)
     var block = min(_BLOCK, a.cols)
     var run = OperatorHost(OperatorPlan(a, False, block, who))
     var starts = List[Float32](unsafe_uninit_length=block * a.cols)
@@ -128,4 +149,19 @@ def operator_columns_host(a: OperatorView, who: String) raises -> List[Float32]:
         run.apply(k, ufp(Int(starts.unsafe_ptr())), ufp(Int(made.unsafe_ptr())).unsafe_offset(first * a.rows))
         first += k
     _ = len(starts)  # read through its address above
-    return made^
+    var total = a.cols * a.rows
+    var turned = List[Float32](unsafe_uninit_length=total)
+    var from_ = ufp(Int(made.unsafe_ptr()))
+    var to = ufp(Int(turned.unsafe_ptr()))
+    var lines = a.cols
+    var wide = a.rows
+    var tasks = max(host_predict_task_count_work(total, total), 1)
+    var chunk = host_predict_chunk(total, tasks)
+
+    def part(t: Int) {imm from_, imm to, imm lines, imm wide, imm total, imm chunk}:
+        for i in range(t * chunk, min(t * chunk + chunk, total)):  # native data loop (this task's elements)
+            operator_move[ST_TURN](to, from_, from_, Float32(1.0), lines, wide, i)
+
+    host_parallelize(part, tasks)
+    _ = len(made)  # read through its address above
+    return turned^

@@ -30,14 +30,17 @@ from core.member_dtypes import MEMBER_F32, MEMBER_I32, MEMBER_U32
 from core.neural_context import process_ctx
 from core.session_queue import on_session_queue
 from core.sparse_admit import (
-    SPARSE_COO, SPARSE_CSC, SPARSE_LAYOUT_BIT, SparseCsr32, SparseDesc, sparse_admit_csr32, sparse_desc_read,
+    SPARSE_COO, SPARSE_CSC, SPARSE_LAYOUT_BIT, SparseCsr32, SparseDesc, sparse_admit_csr32, sparse_csr_descriptor,
+    sparse_desc_read,
 )
 from core.sparse_places import SparsePlaces
 from core.fold_x_device import fold_x_fill  # lane w1090i: `slot_words`
 from decomposition.tridiag_fn_run import TD_CTX_SLOT
-from operators.measure import OP_PROBES, operator_probed_device, operator_probed_host
+from operators.measure import (
+    OP_PROBES, operator_dense_device, operator_dense_host, operator_probed_device, operator_probed_host,
+)
 from operators.words import (
-    ON_HEAD, ON_KIND, ON_MATRIX, OW_ADJOINT, OW_FORWARD, OW_HEAD, OW_WORDS, OperatorView, op_int, op_words, operator_admit,
+    ON_HEAD, ON_MATRIX, OW_ADJOINT, OW_FORWARD, OW_HEAD, OW_WORDS, OperatorView, op_int, op_words, operator_admit,
     operator_needs, operator_scaled, operator_turned,
 )
 from spectral.impl.sparse.linalg.detail.laplacian import DeviceCoo
@@ -474,21 +477,84 @@ def lent_augmented(ctx: DeviceContext, a: KrylovCsr, turned: KrylovCsr, k: Int, 
     return DeviceCoo(n, total, rows^, columns^, values^, offsets^)
 
 
-def matrix_shape(address: Int, dtype: Int, mut rows: Int, mut cols: Int, who: String, what: String) raises:
-    """The shape of a matrix argument, given the first extents of its array (lane w1188). An array of uint32 words is a linear
-    operator, checked here, once a call: `rows` comes in as how many words it has, and rows and cols go out as the operator's
-    own. One compare for a matrix."""
-    if dtype != MEMBER_U32 or address == 0:
-        return
-    var a = operator_admit(address, rows * max(cols, 1), who, what)
-    operator_needs(a, OW_FORWARD, who, what)
-    rows = a.rows
-    cols = a.cols
+struct LaidOperator[DEVICE: Bool](Movable):
+    """A linear operator laid out as the dense matrix a solver of whole problems reads (lane w1188): its address and dtype word as
+    a caller gives a dense array's, over words this value holds, on the device in a GPU library."""
+    var host: List[Float32]
+    var lent: List[DeviceBuffer[DType.float32]]
+
+    def __init__(out self, address: Int, who: String) raises:
+        """The admitted operator whose words are at host `address`."""
+        var a = OperatorView(address, op_int(op_words(address), OW_WORDS))
+        self.host = List[Float32]()
+        self.lent = List[DeviceBuffer[DType.float32]]()
+        comptime if Self.DEVICE:
+            self.lent.append(operator_dense_device(process_ctx[TD_CTX_SLOT](), a, who))
+        else:
+            self.host = operator_dense_host(a, who)
+
+    def address(self) -> Int:
+        return Int(self.lent[0].unsafe_ptr()) if len(self.lent) > 0 else Int(self.host.unsafe_ptr())
+
+    def dtype(self) -> Int:
+        return MEMBER_F32 | DEVICE_ARRAY_BIT if len(self.lent) > 0 else MEMBER_F32
+
+
+def lay_out[DEVICE: Bool](mut address: Int, mut dtype: Int, who: String, mut laid: List[LaidOperator[DEVICE]]) raises:
+    """A matrix argument that is a linear operator, as a dense matrix over words `laid` keeps; another is left as it is."""
+    if address != 0 and dtype == MEMBER_U32:
+        laid.append(LaidOperator[DEVICE](address, who))
+        address = laid[len(laid) - 1].address()
+        dtype = laid[len(laid) - 1].dtype()
+
+
+struct MatrixArgument(Movable):
+    """A matrix argument of a call as the solvers read one (lane w1188): its address, dtype word and shape. A matrix' are the
+    request's. An array of uint32 words is a linear operator, checked here, once a call, and its shape is its own; one that is
+    a matrix (aslinearoperator's) is described as that matrix, whose arrays stand among its words, so that every solver runs
+    it as it runs a matrix. Another array of one axis is refused. Two compares for a matrix."""
+    var address: Int
+    var dtype: Int
+    var rows: Int
+    var cols: Int
+    var desc: List[Int64]
+
+    def __init__(out self, address: Int, dtype: Int, rank: Int, rows: Int, cols: Int, who: String, what: String) raises:
+        """rank: of the array the call gave, `rows` and `cols` its extents (a request without a rank gives 0: a matrix; an
+        address below 0 is a hand-off slot's word, of a matrix)."""
+        self.address = address
+        self.dtype = dtype
+        self.rows = rows
+        self.cols = cols
+        self.desc = List[Int64]()
+        if rank != 1 or address <= 0:
+            return
+        if dtype != MEMBER_U32:
+            raise Error("ValueError: mojolearn.sparse.linalg." + who + ": " + what + " has one axis; it is a matrix, sparse or "
+                + "dense, or a LinearOperator")
+        var a = operator_admit(address, rows, who, what)
+        operator_needs(a, OW_FORWARD, who, what)
+        self.rows = a.rows
+        self.cols = a.cols
+        if a.kind() == ON_MATRIX:
+            var body = OW_HEAD + ON_HEAD
+            var held = SparseCsr32()
+            held.rows = a.rows
+            held.cols = a.cols
+            held.nnz = op_int(op_words(address), body)
+            held.block = [address + 4 * (body + 1), address + 4 * (body + 2 + a.rows),
+                          address + 4 * (body + 2 + a.rows + held.nnz)]
+            sparse_csr_descriptor(held, self.desc)
+            self.address = Int(self.desc.unsafe_ptr())
+            self.dtype = MEMBER_F32 | SPARSE_LAYOUT_BIT
+
+    def is_operator(self) -> Bool:
+        return self.address != 0 and self.dtype == MEMBER_U32
 
 
 struct SolveMatrix[DEVICE: Bool](Movable):
     """One matrix of a linear solve where its numbers lie: a `SparseOperand` of the host's, or, on the device column, a
-    `LentCsr`; or a linear operator (lane w1188): the words of one the call gave (admitted: `matrix_shape`), or of one made
+    `LentCsr`; or a linear operator (lane w1188): the words of one the call gave (admitted: `MatrixArgument`), or of one made
     of it here. What the entry asks of one is written once here for all."""
     var host: SparseOperand
     var scaled: List[Float32]
@@ -518,18 +584,8 @@ struct SolveMatrix[DEVICE: Bool](Movable):
         self.operator_words = 0
         if dtype == MEMBER_U32:
             self.host = SparseOperand()
-            var given = op_words(address)
-            if op_int(given, OW_HEAD + ON_KIND) == ON_MATRIX:
-                # aslinearoperator's of a matrix is that matrix: its arrays stand among the words, and every solver runs it
-                # as it runs a matrix
-                var body = OW_HEAD + ON_HEAD
-                var offsets = address + 4 * (body + 1)
-                var columns = offsets + 4 * (rows + 1)
-                var entries = op_int(given, body)
-                self.host.csr = KrylovCsr(rows, cols, entries, offsets, columns, columns + 4 * entries)
-                return
             self.operator_at = address
-            self.operator_words = op_int(given, OW_WORDS)
+            self.operator_words = op_int(op_words(address), OW_WORDS)
             return
         comptime if Self.DEVICE:
             if operand_there(address, dtype):
@@ -548,7 +604,7 @@ struct SolveMatrix[DEVICE: Bool](Movable):
         """The operator, scaled as this is."""
         return OperatorView(self.operator_at, self.operator_words)
 
-    def _take(mut self, var words: List[UInt32]):
+    def take(mut self, var words: List[UInt32]):
         """This value is the operator of `words` from here on."""
         self.operator = words^
         self.operator_at = Int(self.operator.unsafe_ptr())
@@ -599,9 +655,9 @@ struct SolveMatrix[DEVICE: Bool](Movable):
         if self.is_operator():
             # (in two factors past float32's exponents: each is exact)
             var half = max(min(k, 100), -100)
-            self._take(operator_scaled(self.view(), tf_ldexp(Float32(1.0), half)))
+            self.take(operator_scaled(self.view(), tf_ldexp(Float32(1.0), half)))
             if k != half:
-                self._take(operator_scaled(self.view(), tf_ldexp(Float32(1.0), k - half)))
+                self.take(operator_scaled(self.view(), tf_ldexp(Float32(1.0), k - half)))
             return
         comptime if Self.DEVICE:
             if self.there():
@@ -614,7 +670,7 @@ struct SolveMatrix[DEVICE: Bool](Movable):
         if self.is_operator():
             operator_needs(self.view(), OW_ADJOINT, who, String("its operator"))
             var made = SolveMatrix[Self.DEVICE]()
-            made._take(operator_turned(self.view()))
+            made.take(operator_turned(self.view()))
             return made^
         comptime if Self.DEVICE:
             if self.there():
