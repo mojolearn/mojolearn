@@ -10200,10 +10200,17 @@ def _search_state_score(slot: _SlotPtr, base: MemberPlan, mask: Int, state: Int,
     plan.cluster = slot[].cluster
     plan.label_words = slot[].label_words.copy()
     plan.other = slot[].other.copy()  # lane mf-r9d: the other numeric_mode tier
-    # y IN A SLOT (lane w1177): the RUN reads it there beside an X in one, by the programs of the store that holds it; under a
-    # Pipeline whose last block is a host one, or with a scorer of the other numeric_mode, y comes home here, once and counted
+    # y IN A SLOT (lane w1177): the RUN reads it there beside an X in one, by the programs of the store that holds it. (Lane
+    # w1196) Under a Pipeline whose last block is a host one, the block goes up once, as its estimator would send it to
+    # predict, and y stays; before, y came home. With a scorer of the other numeric_mode, whose library's store is another
+    # than the one that holds the slot, and beside a sparse block, y comes home here, once and counted
     var y_home = List[Float32]()
-    if y < 0 and (x >= 0 or not slot[].metric.store or slot[].cluster.word == 0
+    var x_up = HandedSlot()
+    if (y < 0 and x > 0 and form == 0 and n > 0 and steps <= 1 and (mask & MEMBER_DEVICE_X_PREDICT) != 0
+            and member_handoff_route(base.route)):
+        x_up.slot = member_handoff_input(base.route, x, n, cols)
+        plan.x = x_up.word()
+    if y < 0 and (plan.x >= 0 or not slot[].metric.store or slot[].cluster.word == 0
                   or not msel_glue_holds(slot[].glue, base.route) or (len(plan.options) > 0 and plan.options[0].tier != 0)):
         y_home = member_handoff_home(base.route, member_word_view(y, n, outputs))
         plan.y = Int(y_home.unsafe_ptr())
@@ -10228,6 +10235,7 @@ def _search_state_score(slot: _SlotPtr, base: MemberPlan, mask: Int, state: Int,
     _ = len(wider)
     _ = len(y_home)
     _ = placed.given()
+    _ = x_up.given()
     if len(res.scorer_test) == 0 or len(res.scorer_test[0]) == 0 or len(res.scorer_test[0][0]) == 0:
         raise Error("mojolearn: internal error (please report it): a search's score answered no value")
     return res.scorer_test[0][0][0]
@@ -13448,8 +13456,8 @@ def _search_y_stays(slot: _SlotPtr, call: _CallPtr) -> Bool:
         # step is no meta-estimator it is the same accuracy or R^2 of the Pipeline's own predict, `_pipe_scores_plain`)
         # (lane w1090i: the row weights of a cross-validation tool's `params` weigh its fits and no score: `unscored`)
         # (lane w1177: several columns: a forest's or a tree's share of the rows right in every output, the R^2 of the others)
-        if columns and halving:
-            return False  # (a halving search counts its first rows by y's distinct labels, on the host)
+        # (lane w1196: a halving search too, which was held back for its first rows, counted by y's distinct labels: they are
+        # counted from the classes this fit was handed, no row of y, model_selection/msel_halving_run.mojo `_fit_classes`)
         if not scored and ((call[].weights.given() and not slot[].unscored)
                            or not (leaf or columns or _pipe_scores_plain(slot))):
             return False
