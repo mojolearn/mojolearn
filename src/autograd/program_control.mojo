@@ -6,7 +6,7 @@
 # The Python entry point is program_control_pyapi.mojo.
 from std.memory import bitcast
 from sequence.exec_trait import Exec
-from sequence.ops import FP, Args, OP_COPY
+from sequence.ops import FP, Args, OP_COPY, OP_FILL
 from autograd.program_loop import (
     LOOP_DONE, LOOP_ITER, LOOP_STOPPED, LOOP_BAD, LOOP_WORDS, LOOP_MAX_EXACT, EXECUTOR_TIMERS, LOOP_CHECK_AUTO,
     OP_LOOP_TICK, OP_LOOP_COMMIT, OP_LOOP_ADVANCE, OP_LOOP_APPEND, OP_LOOP_ITER_WORD, OP_LOOP_SHADOW, LoopTimers,
@@ -14,7 +14,8 @@ from autograd.program_loop import (
 )
 from autograd.ops_api import OpsSession, ops_session
 from autograd.program import OpsProgram, PROGRAM_IN_IDS
-from autograd.program_optimize import program_optimize
+from autograd.program_kept import program_optimized
+from autograd.program_optimize import program_optimize, value_source
 from autograd.program_runtime import parameter_buffers, replay_values_prepared
 from autograd.control_replay_metadata import ControlReplay
 from autograd.cast_ops import upload_cast, upload_cast_i32
@@ -31,13 +32,27 @@ def _signature(base: OpsProgram, other: OpsProgram) raises:
             raise Error("control-flow programs must have the same input ranks and kinds")
 
 
+# Lane w1130 (2026-12-30): THE STORAGE A CONTROL OPERATION NEEDS IS THE SESSION'S, KEPT FROM CALL TO CALL. The state, the
+# register block, the token record, the shadows and the staging buffers take the first slots of the scratch tape the
+# components run on, in one fixed order, and `_execute`'s reset steps back to the slot after them, never to the first: a
+# component's values take the slots above, as they do in every run. Before, each of them was an executor buffer allocated
+# (and filled with zeros by a launch) and freed at every `run_if`, `while_loop` and `decode`. A repeat call of the same
+# shapes allocates nothing. What still allocates: a state whose shape a body CHANGES (it leaves the kept slot for a buffer
+# of the call's own, freed at its end), and a staging buffer no declaration announced.
+#
+# A body's own values are not placed (autograd/program_optimize.mojo `program_placement`): a loop would pay the
+# placement's walk at every iteration for storage it keeps in any case.
+
+
 def _execute[E: Exec & Movable & Deinitable](
     mut s: OpsSession[E], p: OpsProgram, mut replay: ControlReplay,
-    buffers: List[FP], shapes: List[ShapeN], mut temps: List[Int],
+    buffers: List[FP], shapes: List[ShapeN], mut temps: List[Int], kept: Int,
 ) raises -> List[Int]:
+    """Component `p` on the scratch tape, above its first `kept` slots (the operation's own storage)."""
     s._drop_temps(temps)
     temps.clear()
     s.tape.reset()
+    s.tape._cursor = kept
     var params = parameter_buffers(s, p)
     if not replay.ready:
         replay.no_grad = List[Bool](length=len(params), fill=False)
@@ -49,9 +64,9 @@ def _execute[E: Exec & Movable & Deinitable](
 
 def _predicate[E: Exec & Movable & Deinitable](
     mut s: OpsSession[E], p: OpsProgram, mut replay: ControlReplay,
-    buffers: List[FP], shapes: List[ShapeN], mut temps: List[Int],
+    buffers: List[FP], shapes: List[ShapeN], mut temps: List[Int], kept: Int,
 ) raises -> Bool:
-    var outputs = _execute(s, p, replay, buffers, shapes, temps)
+    var outputs = _execute(s, p, replay, buffers, shapes, temps, kept)
     if len(outputs) != 1 or s.shapes[s._slot(outputs[0])].count() != 1:
         raise Error("control-flow condition must return one scalar")
     var value = s.scalar(outputs[0])
@@ -123,22 +138,15 @@ def _land[E: Exec & Movable & Deinitable](
         raise error^
 
 
-def _free_loop_owners[E: Exec & Movable & Deinitable](
-    mut s: OpsSession[E], extras: List[FP], scratch: List[FP], scratch_n: List[Int],
-):
-    """Return the loop's register block and staging buffers (quiet: this runs
-    on the error path too)."""
-    for k in range(len(scratch_n)):  # driver-loop: over loop-carried state tensors (staging slots)
-        if scratch_n[k] > 0:
+def _free_owned[E: Exec & Movable & Deinitable](mut s: OpsSession[E], buffers: List[FP], owned: List[Bool]):
+    """Return the buffers the call itself allocated (`owned`): a state a body resized, a staging buffer nothing
+    announced. The others are the scratch tape's. Quiet: this runs on the error path too."""
+    for k in range(len(owned)):  # driver-loop: over loop-carried state tensors
+        if owned[k]:
             try:
-                s.ex.free(scratch[k])
+                s.ex.free(buffers[k])
             except:
                 pass
-    for k in range(len(extras)):  # driver-loop: over the loop's register blocks
-        try:
-            s.ex.free(extras[k])
-        except:
-            pass
 
 
 def _overlaps(addr: Int, n: Int, base: Int, m: Int) -> Bool:
@@ -148,7 +156,8 @@ def _overlaps(addr: Int, n: Int, base: Int, m: Int) -> Bool:
 
 def _commit_state[E: Exec & Movable & Deinitable](
     mut s: OpsSession[E], body: OpsProgram, outputs: List[Int], words: FP,
-    mut buffers: List[FP], mut shapes: List[ShapeN], mut scratch: List[FP], mut scratch_n: List[Int],
+    mut buffers: List[FP], mut owned: List[Bool], mut shapes: List[ShapeN],
+    mut scratch: List[FP], mut scratch_owned: List[Bool], mut scratch_n: List[Int],
     gated_only: Bool,
 ) raises:
     """Write the body's outputs into the carried state buffers in place, each
@@ -187,12 +196,16 @@ def _commit_state[E: Exec & Movable & Deinitable](
             if _overlaps(addr, n, Int(buffers[j]), shapes[j].count()):
                 staged = True
         if staged:
-            # One staging buffer per state slot, made at its first use and
-            # kept for the loop (`scratch_n[k]` words; 0 = none yet).
+            # One staging buffer per state slot (`scratch_n[k]` words; 0 =
+            # none yet): the kept one `control_run` reserved where the body
+            # says this output reads another state, else one of the call's
+            # own, made at its first use and kept for the loop.
             if scratch_n[k] < n:
-                if scratch_n[k] > 0:
+                if scratch_owned[k]:
                     s.ex.free(scratch[k])
+                    scratch_owned[k] = False
                 scratch[k] = s.ex.alloc(n)
+                scratch_owned[k] = True
                 scratch_n[k] = n
             var a = Args()
             a.p0 = srcs[k]
@@ -212,8 +225,10 @@ def _commit_state[E: Exec & Movable & Deinitable](
             c.p0 = srcs[k]
             c.p1 = fresh
             s.ex.launch[OP_COPY](c, n)
-            s.ex.free(buffers[k])
+            if owned[k]:
+                s.ex.free(buffers[k])
             buffers[k] = fresh
+            owned[k] = True
             shapes[k] = out_shapes[k]
             continue
         var a = Args()
@@ -309,16 +324,27 @@ def control_prepare[E: Exec & Movable & Deinitable, KIND: Int](
     var condition = s[].program(condition_id) if has_condition else body.copy()
     var other = body.copy() if is_loop else s[].program(other_id)
     return control_prepare_of(s, body^, condition^, other^, is_loop, has_condition, maximum, optimize, check_every,
-                              iteration_input, history)
+                              iteration_input, history, body_id, condition_id, other_id)
+
+
+def _component_optimized[E: Exec & Movable & Deinitable](
+    mut s: OpsSession[E], component: OpsProgram, pid: Int,
+) raises -> OpsProgram:
+    """`component` as the graph passes leave it: program `pid`'s kept plan, or (0) the passes run for this call."""
+    if pid > 0:
+        return program_optimized(s, pid)
+    var plan = program_optimize(component)
+    return plan.program.copy()
 
 
 def control_prepare_of[E: Exec & Movable & Deinitable](
     s: Pointer[OpsSession[E], MutUntrackedOrigin], var body: OpsProgram, var condition: OpsProgram, var other: OpsProgram,
     is_loop: Bool, has_condition: Bool, maximum: Int, optimize: Bool, check_every: Int = 1, iteration_input: Bool = False,
-    history: Bool = False,
+    history: Bool = False, body_id: Int = 0, condition_id: Int = 0, other_id: Int = 0,
 ) raises -> ControlPlan:
     """`control_prepare` of the programs themselves (their parameters tensors of session `s`): lane w1106i, whose components
-    may have been brought into it from another session for one call (autograd/session_program_member.mojo `_component`)."""
+    may have been brought into it from another session for one call (autograd/session_program_member.mojo `_component`).
+    An id says that the component IS that program of `s`, so that `optimize` takes the plan it keeps; 0: it is not."""
     if s[].tape.is_recording():
         raise Error("control flow requires an inference session")
     if not is_loop:
@@ -359,12 +385,14 @@ def control_prepare_of[E: Exec & Movable & Deinitable](
                     raise Error("ValueError: while_loop state output " + String(k)
                                 + " holds integer ids; its state input must be ids")
     if optimize:
-        var body_plan = program_optimize(body)
-        var condition_plan = program_optimize(condition)
-        var other_plan = program_optimize(other)
-        body = body_plan.program.copy()
-        condition = condition_plan.program.copy()
-        other = other_plan.program.copy()
+        # lane w1130: the plan a program keeps for its life (autograd/program_kept.mojo), where the component is a program
+        # of this session (its id given); one brought from another session for the call has its passes run here. A
+        # component the operation never runs (a loop's other branch, no condition) is left as it is.
+        body = _component_optimized(s[], body, body_id)
+        if has_condition:
+            condition = _component_optimized(s[], condition, condition_id)
+        if not is_loop:
+            other = _component_optimized(s[], other, other_id)
     var auto_chunk = False
     var shadow = False
     if is_loop:
@@ -396,25 +424,30 @@ def control_run[E: Exec & Movable & Deinitable, KIND: Int](
     var is_loop = plan.is_loop
     var maximum = plan.maximum
     var buffers = List[FP]()
+    #: per state: the buffer is the call's own (a body resized it), not the scratch tape's
+    var owned = List[Bool]()
     var shapes = List[ShapeN]()
+    var held = Tape()
+    swap(held, s[].prog_tape)
+    swap(held, s[].tape)
     try:
+        s[].tape.no_grad()
+        s[].tape.reset()
         for k in range(len(inputs)):  # driver-loop: over initial state upload
             var sh = inputs[k].shape
-            var buf = s[].ex.alloc(sh.count())
+            var buf = s[].tape.reserve(s[].ex, max(sh.count(), 1))  # (every word is written by its upload or cast)
             buffers.append(buf)
+            owned.append(False)
             shapes.append(sh)
             if body.in_kinds[k] == PROGRAM_IN_IDS:
                 upload_cast_i32(s[].ex, buf, inputs[k].src, "control-flow ids")
             else:
                 upload_cast(s[].ex, buf, inputs[k].src)
     except err:
-        for k in range(len(buffers)):  # driver-loop: over input owners
-            s[].ex.free(buffers[k])
+        swap(held, s[].tape)
+        swap(held, s[].prog_tape)
         raise err
     _ = inputs^  # retain scalar sequence owners until all input uploads finish
-    var held = Tape()
-    swap(held, s[].prog_tape)
-    swap(held, s[].tape)
     var temps = List[Int]()
     # Owners are local to this admitted control operation. Preparation remains
     # lazy until a component executes; only its native node metadata is reused.
@@ -424,12 +457,12 @@ def control_run[E: Exec & Movable & Deinitable, KIND: Int](
     var result = ControlResult()
     var iterations = 0
     var stopped = False
-    # The loop's register block and staging slots (freed with the state).
-    var extras = List[FP]()
+    # The loop's staging slots.
     var scratch = List[FP]()
+    var scratch_owned = List[Bool]()
     var scratch_n = List[Int]()
     # lane x1b: the declared state the body writes in place, its shadows
-    # (owned by `extras`) and their float counts.
+    # and their float counts.
     var shadow_live = List[FP]()
     var shadow_copy = List[FP]()
     var shadow_n = List[Int]()
@@ -438,7 +471,6 @@ def control_run[E: Exec & Movable & Deinitable, KIND: Int](
     var append_live = List[Int]()
     var append_words = List[Int]()
     try:
-        s[].tape.no_grad()
         if is_loop:
             # Lane fix-d3-executor-loops (2026-11-08): the executor's bounded
             # loop (autograd/program_loop.mojo). The carried state stays in
@@ -466,11 +498,23 @@ def control_run[E: Exec & Movable & Deinitable, KIND: Int](
             var probing = plan.auto_chunk and every > 1
             var n_state = len(buffers)
             var first_shapes = shapes.copy()
-            var words = s[].ex.alloc(LOOP_WORDS)
-            extras.append(words)
-            for _k in range(n_state):  # driver-loop: over loop-carried state tensors (staging slots)
-                scratch.append(words)
-                scratch_n.append(0)
+            # the register block starts at zero (kept storage holds the last loop's words)
+            var words = s[].tape.reserve(s[].ex, LOOP_WORDS)
+            var clear = Args()
+            clear.p0 = words
+            clear.f0 = Float32(0.0)
+            s[].ex.launch[OP_FILL](clear, LOOP_WORDS)
+            for k in range(n_state):  # driver-loop: over loop-carried state tensors (staging slots)
+                # An output that is another state's words (a body that hands state j on as state k) is staged at every
+                # commit (`_commit_state`): its buffer is kept storage too, of the state's first size.
+                var source = value_source(body, body.outs[k])
+                scratch_owned.append(False)
+                if source >= 0 and source < n_state and source != k:
+                    scratch.append(s[].tape.reserve(s[].ex, max(shapes[k].count(), 1)))
+                    scratch_n.append(shapes[k].count())
+                else:
+                    scratch.append(words)
+                    scratch_n.append(0)
             var mirror = List[Float32](length=LOOP_WORDS, fill=Float32(0))
             var mirror_p = FP(unsafe_from_address=Int(mirror.unsafe_ptr()))
             var register = FP(unsafe_from_address=Int(words) + 4 * LOOP_ITER)
@@ -478,13 +522,11 @@ def control_run[E: Exec & Movable & Deinitable, KIND: Int](
             # register (OP_LOOP_ITER_WORD before each iteration's condition).
             var iter_words = plan.iteration_input and body.in_kinds[n_state] == PROGRAM_IN_IDS
             if iter_words:
-                register = s[].ex.alloc(1)
-                extras.append(register)
+                register = s[].tape.reserve(s[].ex, 1)
             # lane x1: a loop with no condition ticks on a constant 1.
             var one = words
             if not plan.has_condition:
-                one = s[].ex.alloc(1)
-                extras.append(one)
+                one = s[].tape.reserve(s[].ex, 1)
                 var one_host = List[Float32](length=1, fill=Float32(1.0))
                 s[].ex.upload(one, FP(unsafe_from_address=Int(one_host.unsafe_ptr())), 1)
                 _ = len(one_host)  # keep-alive past the staging copy
@@ -492,8 +534,8 @@ def control_run[E: Exec & Movable & Deinitable, KIND: Int](
             var record = words
             var per_token = shapes[0].count() if n_state > 0 else 0
             if plan.history and maximum > 0:
-                record = s[].ex.alloc(maximum * per_token)
-                extras.append(record)
+                # (only the rows of committed iterations are read back)
+                record = s[].tape.reserve(s[].ex, max(maximum * per_token, 1))
             if plan.shadow:
                 # Each shadow starts as the state before the first body.
                 var params = parameter_buffers(s[], body)
@@ -501,8 +543,7 @@ def control_run[E: Exec & Movable & Deinitable, KIND: Int](
                 for j in range(len(body.params)):  # driver-loop: over body parameters (declared state shadows)
                     if shadowed[j]:
                         var n = body.param_shapes[j].count()
-                        var copy = s[].ex.alloc(n)
-                        extras.append(copy)
+                        var copy = s[].tape.reserve(s[].ex, max(n, 1))
                         shadow_live.append(params[j])
                         shadow_copy.append(copy)
                         shadow_n.append(n)
@@ -513,6 +554,8 @@ def control_run[E: Exec & Movable & Deinitable, KIND: Int](
                     elif s[].is_state(body.params[j]):
                         append_live.append(Int(params[j]))
                         append_words.append(s[].append_words_of(Int(params[j])))
+            # the loop's own storage ends here: every component runs in the slots above it
+            var above = s[].tape._cursor
             var timers = LoopTimers("while_loop")
             var done = False
             #: bodies enqueued so far; never more than the bound
@@ -535,7 +578,7 @@ def control_run[E: Exec & Movable & Deinitable, KIND: Int](
                     tick.p1 = one
                     tick.i0 = maximum
                     if plan.has_condition:
-                        var cout = _execute(s[], condition, condition_replay, in_buffers, in_shapes, temps)
+                        var cout = _execute(s[], condition, condition_replay, in_buffers, in_shapes, temps, above)
                         if len(cout) != 1 or s[].shapes[s[]._slot(cout[0])].count() != 1:
                             raise Error("control-flow condition must return one scalar")
                         tick.p1 = s[].tape.value_of(s[].ex, s[].tensors[s[]._slot(cout[0])])
@@ -556,7 +599,7 @@ def control_run[E: Exec & Movable & Deinitable, KIND: Int](
                     var outputs = List[Int]()
                     var past_stop = False
                     try:
-                        outputs = _execute(s[], body, body_replay, in_buffers, in_shapes, temps)
+                        outputs = _execute(s[], body, body_replay, in_buffers, in_shapes, temps, above)
                     except err:
                         if known_open:
                             raise err
@@ -586,7 +629,8 @@ def control_run[E: Exec & Movable & Deinitable, KIND: Int](
                     _lap(s[], timers, "body")
                     # The gate is known open right after a read; between
                     # reads it is the device's, so shapes must hold.
-                    _commit_state(s[], body, outputs, words, buffers, shapes, scratch, scratch_n, not known_open)
+                    _commit_state(s[], body, outputs, words, buffers, owned, shapes, scratch, scratch_owned, scratch_n,
+                                  not known_open)
                     for k in range(len(shadow_live)):  # driver-loop: over declared state shadows
                         var sh = Args()
                         sh.p0 = shadow_live[k]
@@ -616,7 +660,7 @@ def control_run[E: Exec & Movable & Deinitable, KIND: Int](
                     chunk = every if kept else 1
                     if chunk == 1 and len(shadow_live) > 0:
                         # no body runs past the stop now: no more shadow
-                        # copies (the buffers go with `extras`)
+                        # copies (their storage is the scratch tape's)
                         shadow_live.clear()
                         shadow_copy.clear()
                         shadow_n.clear()
@@ -666,9 +710,10 @@ def control_run[E: Exec & Movable & Deinitable, KIND: Int](
                 result.history.append(h^)
             _land(s[], landed, sources, counts)
         else:
-            var take_body = _predicate(s[], condition, condition_replay, buffers, shapes, temps)
-            var outputs = _execute(s[], body, body_replay, buffers, shapes, temps) if take_body else _execute(
-                s[], other, other_replay, buffers, shapes, temps)
+            var kept = s[].tape._cursor  # the inputs' slots: both components run in the ones above
+            var take_body = _predicate(s[], condition, condition_replay, buffers, shapes, temps, kept)
+            var outputs = _execute(s[], body, body_replay, buffers, shapes, temps, kept) if take_body else _execute(
+                s[], other, other_replay, buffers, shapes, temps, kept)
             # lane w1122: the branch's outputs with ONE wait (`OpsSession.download_all`); before, one an output
             var landed = List[FP](capacity=len(outputs))
             for k in range(len(outputs)):  # driver-loop: over selected branch outputs
@@ -682,11 +727,10 @@ def control_run[E: Exec & Movable & Deinitable, KIND: Int](
         s[]._drop_temps(temps)
         swap(held, s[].tape)
         swap(held, s[].prog_tape)
-        for k in range(len(buffers)):  # driver-loop: over current state owners
-            s[].ex.free(buffers[k])
         for k in range(len(shadow_live)):  # driver-loop: over declared state shadows (resident entries rebuild)
             s[].steps_forget(Int(shadow_live[k]))
-        _free_loop_owners(s[], extras, scratch, scratch_n)
+        _free_owned(s[], buffers, owned)
+        _free_owned(s[], scratch, scratch_owned)
         var message = String(err)
         var context = "program control flow after " + String(iterations) + " iterations: "
         if message.startswith("ValueError: "):
@@ -695,9 +739,8 @@ def control_run[E: Exec & Movable & Deinitable, KIND: Int](
     s[]._drop_temps(temps)
     swap(held, s[].tape)
     swap(held, s[].prog_tape)
-    for k in range(len(buffers)):  # driver-loop: over current state owners
-        s[].ex.free(buffers[k])
-    _free_loop_owners(s[], extras, scratch, scratch_n)
+    _free_owned(s[], buffers, owned)
+    _free_owned(s[], scratch, scratch_owned)
     result.iterations = iterations
     result.stopped = stopped
     return result^

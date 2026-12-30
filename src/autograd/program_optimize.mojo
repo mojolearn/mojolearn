@@ -13,6 +13,12 @@
 # replay inventory and its placement), ONCE a program: autograd/program_kept.mojo keeps it. `program_placement` is the
 # memory plan: when each value's storage is free, from the operations' declared lifetimes. The last-use and use counts
 # `ProgramOptimization` carried and nothing read are gone: the placement is their one reader's own.
+#
+# WHAT EVERY PASS HERE KEEPS (lane w1133's two rules). (1) A random operation's stream is its order among the program's
+# random operations: no pass removes, merges, renumbers or reorders one (none declares OPD_REPEATABLE or OPD_WORD_MAP),
+# and a pass that ever does must carry the source program's orders into the replay. (2) A gradient is summed over a
+# value's readers by their creation order: no pass runs on a graph that is differentiated, and none here changes which
+# of a value's readers comes first (the hoist moves maps whose operand has that one reader).
 from autograd.program import OpsProgram
 from autograd.rankn import RN_MAX_COUNT, RN_MAX_RANK
 from autograd.program_inference_metadata import ProgramOptimization, ProgramPlan, SlotPlacement
