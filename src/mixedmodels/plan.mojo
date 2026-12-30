@@ -23,9 +23,55 @@ comptime MM_NATIVE_OP_PREDICT = 5
 comptime MM_NATIVE_OP_GEE_GENERAL = 6  # its words: mixedmodels/gee_general.mojo GG_* / GI_*
 comptime MM_NATIVE_OP_LMM_GENERAL = 7  # its words: mixedmodels/lmm_general.mojo LG_* / LI_*
 comptime MM_NATIVE_OP_GEE_JOINT = 8  # lane w1116: the Jacobian of GEE's estimating equations at a fit's answer (JA_* / JW_*)
-comptime MM_NATIVE_OPERATIONS = 9
+#: lane w1116: the gradient and Hessian of MixedGLM's Laplace objective at a fit's answer (KA_* / KW_*), and the gradient
+#: of MixedLM's profiled objective at a fit's theta (LMM_GENERAL's own words: mixedmodels/lmm_general.mojo
+#: `lmm_general_slope`)
+comptime MM_NATIVE_OP_GLMM_CURVATURE = 9
+comptime MM_NATIVE_OP_LMM_SLOPE = 10
+comptime MM_NATIVE_OPERATIONS = 11
 #: the most float words an operation takes
 comptime MM_NATIVE_FLOATS = 3
+
+#: GLMM_CURVATURE (mixedmodels/glmm_curvature.mojo): addresses, the model's rows as GLMM_FIT takes them (endog, exog,
+#: exog_re, the int32 group codes), the fitted point (fe_params, then theta: K words), then the output, K + K K float64
+#: words (the gradient, then the Hessian row-major); integer words n, p, q, groups, family; one float word, the relative
+#: step of the differences (mixedmodels/curvature.mojo MM_CURVATURE_STEP).
+comptime KA_Y = 0
+comptime KA_X = 1
+comptime KA_Z = 2
+comptime KA_CODES = 3
+comptime KA_POINT = 4
+comptime KA_OUT = 5
+comptime KA_LEN = 6
+comptime KW_N = 0
+comptime KW_P = 1
+comptime KW_Q = 2
+comptime KW_GROUPS = 3
+comptime KW_FAMILY = 4
+comptime KW_LEN = 5
+comptime KF_STEP = 0
+comptime KF_LEN = 1
+
+
+def glmm_curvature_native_check(a: List[Int], p: List[Int], f: List[Float64]) raises:
+    """The table's own refusal of a malformed GLMM_CURVATURE call (the member admitted the values)."""
+    if len(a) != KA_LEN or len(p) != KW_LEN or len(f) != KF_LEN:
+        raise Error("mixedmodels native ABI: MixedGLM's curvature takes 6 addresses, 5 integer and 1 float words")
+    for k in range(KA_LEN):  # small-loop(the call's addresses)
+        if a[k] == 0:
+            raise Error("mixedmodels native ABI: null address " + String(k))
+    if p[KW_N] < 1 or p[KW_P] < 1 or p[KW_Q] < 1 or p[KW_GROUPS] < 1 or not (f[KF_STEP] > 0.0):
+        raise Error("mixedmodels native ABI: empty MixedGLM problem")
+
+
+def glmm_curvature_native_point(a: List[Int], p: List[Int]) -> List[Float64]:
+    """The fitted point's K = p + q (q + 1) / 2 words, copied from the caller's buffer."""
+    var count = p[KW_P] + (p[KW_Q] * (p[KW_Q] + 1)) // 2
+    var src = _f64(a[KA_POINT])
+    var point = List[Float64](length=count, fill=0.0)
+    for k in range(count):  # small-loop(the point's words)
+        point[k] = src[unsafe_offset=k]
+    return point^
 
 #: GEE_JOINT (mixedmodels/gee_joint_words.mojo; asked by the member at the first read of `score_jacobian`): addresses,
 #: the model's rows as GEE_FIT takes them (endog, exog, the offset, the exposure and the time or one dummy word each,

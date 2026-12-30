@@ -36,6 +36,13 @@ from mixedmodels.plan import (
     JW_ESTIMATED, JW_DDOF, JW_HAS_OFFSET, JW_HAS_EXPOSURE, JF_ALPHA, gee_joint_native_check, gee_joint_native_layout,
 )
 from mixedmodels.gee_joint_device import gee_joint_device
+# lane w1116: MixedGLM's objective derivatives at a fit's answer, and MixedLM's objective gradient at its theta
+from mixedmodels.plan import (
+    MM_NATIVE_OP_GLMM_CURVATURE, MM_NATIVE_OP_LMM_SLOPE, KA_Y, KA_X, KA_Z, KA_CODES, KA_OUT, KW_N, KW_P, KW_Q, KW_GROUPS,
+    KW_FAMILY, KF_STEP, glmm_curvature_native_check, glmm_curvature_native_point,
+)
+from mixedmodels.glmm_curvature_device import glmm_curvature_device
+from mixedmodels.lmm_general_device import lmm_general_slope_device
 
 
 def mixedmodels_native_operation(op: Int, a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
@@ -92,6 +99,16 @@ def mixedmodels_native_operation(op: Int, a: List[Int], p: List[Int], f: List[Fl
                          F64P(unsafe_from_address=a[JA_EXPOSURE]), p[JW_HAS_EXPOSURE] != 0, p[JW_N], p[JW_P], jlay,
                          p[JW_FAMILY], p[JW_COV], p[JW_ESTIMATED] != 0, p[JW_DDOF],
                          mm_native_beta(a[JA_PARAMS], p[JW_P]), f[JF_ALPHA], a[JA_OUT])
+        return 0
+    if op == MM_NATIVE_OP_GLMM_CURVATURE:
+        glmm_curvature_native_check(a, p, f)
+        var klay = mm_native_layout(a[KA_CODES], p[KW_N], p[KW_GROUPS])
+        glmm_curvature_device(F64P(unsafe_from_address=a[KA_Y]), F64P(unsafe_from_address=a[KA_X]),
+                              F64P(unsafe_from_address=a[KA_Z]), mm_native_codes(a[KA_CODES]), p[KW_N], p[KW_P],
+                              p[KW_Q], klay, p[KW_FAMILY], glmm_curvature_native_point(a, p), f[KF_STEP], a[KA_OUT])
+        return 0
+    if op == MM_NATIVE_OP_LMM_SLOPE:
+        lmm_general_slope_device(a, p, f)
         return 0
     if op == MM_NATIVE_OP_CONF_INT:
         reads_native_check(op, a, p, f)

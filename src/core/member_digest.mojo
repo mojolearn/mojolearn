@@ -217,6 +217,9 @@ def _run_names() -> String:
         # pass over the model's rows (mixedmodels/mixedmodels_member.mojo `_gee_joint`), from members digest_ hashes
         # (params, dep_params, the data): hashed, every digest_ would run the pass and every GEE digest would move
         + "|GEE.score_jacobian|GEE.score_residual|GEE.dep_params_held|"
+        # lane w1116: MixedLM's objective_gradient and MixedGLM's objective_gradient / objective_hessian, made at their
+        # first read by more evaluations of the fit's objective (`_lmm_slope`, `_glmm_curvature`), likewise
+        + "|MixedLM.objective_gradient|MixedGLM.objective_gradient|MixedGLM.objective_hessian|"
         # round r27c: execution_ (KDTree, BallTree, the neighbour estimators) says where and by which route the LAST
         # query ran; a query moved the tree's digest_, and a model file, which holds no query, answered another one
         # (identity.kd-tree-query, identity.kd-tree-walk-query, identity.ball-tree-seuclidean)

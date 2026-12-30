@@ -177,6 +177,28 @@ def lmm_general_fit[C: LmmColumn](mut column: C, g: LmmGeneral) raises:
     counts[unsafe_offset=2] = 1 if converged else 0
 
 
+def lmm_general_slope[C: LmmColumn](mut column: C, g: LmmGeneral) raises:
+    """THE OBJECTIVE'S GRADIENT AT A GIVEN THETA (lane w1116; the operation MM_NATIVE_OP_LMM_SLOPE, on either column):
+    one evaluation at the theta of LG_START (a fit's answer), then the column's own gradient there, the derivative of
+    the profiled -2 log-likelihood with its penalties in every word of theta (0 for a word `free` holds). It writes
+    the gradient's words to LG_THETA and the objective to LG_SCALARS[1], and nothing else: no search, no finish. No
+    fit comes here; MixedLM's `objective_gradient` is read through it."""
+    var words = g.thetas()
+    var theta = List[Float64](length=max(words, 1), fill=0.0)
+    for t in range(words):  # small-loop(theta's words)
+        theta[t] = _f64(g.a[LG_START])[unsafe_offset=g.p + t]
+    var value = column.evaluate(theta)
+    if not (value < mm_inf()):
+        raise Error(lmm_singular_text())
+    var slope = List[Float64](length=max(words, 1), fill=0.0)
+    if words > 0:
+        column.gradient(slope)
+    for t in range(words):  # small-loop(theta's words)
+        var free = _f64(g.a[LG_FREE])[unsafe_offset=g.p + t] > 0.0
+        _f64(g.a[LG_THETA])[unsafe_offset=t] = slope[t] if free else 0.0
+    _f64(g.a[LG_SCALARS])[unsafe_offset=1] = value
+
+
 # ================================================================ the host column
 
 
@@ -352,4 +374,12 @@ def lmm_general_host(a: List[Int], i: List[Int], f: List[Float64]) raises:
     var g = LmmGeneral(a, i, f)
     var column = HostLmm(g.copy())
     lmm_general_fit(column, g)
+    _ = column^
+
+
+def lmm_general_slope_host(a: List[Int], i: List[Int], f: List[Float64]) raises:
+    """MM_NATIVE_OP_LMM_SLOPE on the host column (`lmm_general_slope`; LMM_GENERAL's words)."""
+    var g = LmmGeneral(a, i, f)
+    var column = HostLmm(g.copy())
+    lmm_general_slope(column, g)
     _ = column^
