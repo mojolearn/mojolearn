@@ -1,0 +1,10 @@
+--- a/parallel/parallel_devices_shard.mojo
++++ b/parallel/parallel_devices_shard.mojo
+@@ -1512,5 +1512,5 @@
+             if index >= ranges[2 * r] and index < ranges[2 * r + 1]:
+                 twin_keys.append(String("index"))
+-                twin_values.append(SchemaValue(SCHEMA_VALUE_INT, Float64(index - ranges[2 * r]),
+-                                               Int64(index - ranges[2 * r]), String("")))
++                twin_values.append(SchemaValue(SCHEMA_VALUE_INT, Float64(0.0),  # SABOTAGE w1142-index-uncounted: the first series of the range that holds it
++                                               Int64(0), String("")))
+     par_twin_sweep()

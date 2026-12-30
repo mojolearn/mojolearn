@@ -901,6 +901,12 @@ checks/native_tests/parallel_drive_check.mojo	core/sabotage/p1b_forest_rebase.pa
 # w1142-stats-first-column: parallel/parallel_drive.mojo par_place_stats puts every range's statistics at the first column.
 # Check: "par_place_stats" [0, 1, 2, 0, 0, 5, 6, 0, 0, 9, 10, 0].
 checks/native_tests/parallel_drive_check.mojo	parallel/sabotage/w1142_stats_first_column.patch
+# w1142-room-over-room: core/column_parts_device.mojo columns_joined writes every room of a join over the first: with one room
+# (every verify test) nothing changes, with several the last steps are missing. Check: cases 5 and 6, "several rooms".
+checks/native_tests/parallel_rooms_device.mojo	core/sabotage/w1142_room_over_room.patch
+# w1142-answer-over-answer: parallel/parallel_devices_kept.mojo writes every room's neighbors over the first room's. Check:
+# cases 0 and 1, "several rooms".
+checks/native_tests/parallel_rooms_device.mojo	parallel/sabotage/w1142_answer_over_answer.patch
 # faults-p1b-row-blocks: parallel/parallel_drive.mojo par_shards rounds the even split down; the holders' row blocks and
 # last_shards_, transform_scaler, predict_gaussian_process_classifier. Check: "par_shards(10, none, 3)". C smoke:
 # none (the answers do not depend on the cut: only last_shards_ moves).

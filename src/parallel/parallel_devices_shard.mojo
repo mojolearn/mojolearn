@@ -71,7 +71,7 @@ from core.member_host_door import member_publish_view
 from core.prep_entry_table import xp_transport_call
 from core.scaler_native_api import SCALER_FIT_COLUMN_BLOCK, SCALER_OP_COLUMN_BLOCKS
 from core.transport_abi import XP_DEV_FREE
-from holtwinters.impl.tsa.holtwinters_params import hw_packed_len
+from tsa.tsa_entry_table import tsa_hw_series_words
 from holtwinters.tsa_hw_run import tsa_hw_parts_cut_run, tsa_hw_parts_join_run, tsa_hw_resident_release_run
 from parallel.parallel_drive import (
     ParIntP, ParF64P, ParU8P, ParStrP, par_named_admit, par_width, par_twin_unfitted, par_twin_free, par_dispatch,
@@ -1229,7 +1229,7 @@ def _es_publish(entry: MemberStatePtr, parts: List[DevicesBlocks], ranges: List[
     var n_obs = endog.cols
     var n_ranges = len(parts)
     var sw = _F64P(unsafe_from_address=Int(parts[0].data[0].unsafe_ptr()))
-    var steps3 = hw_packed_len(n_obs, batch, Int(sw[unsafe_offset=3])) // batch  # (word 3: the seasonal period)
+    var steps3 = tsa_hw_series_words(n_obs, Int(sw[unsafe_offset=3]))  # (word 3: the seasonal period)
     var comps = List[UInt8](length=max(steps3 * batch * 4, 1), fill=UInt8(0))
     var stats = List[UInt8](length=max(4 * batch * 4, 1), fill=UInt8(0))
     var flags = List[UInt8](length=max(2 * batch * 4, 1), fill=UInt8(0))

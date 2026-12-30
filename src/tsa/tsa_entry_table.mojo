@@ -75,6 +75,13 @@ comptime TSA_HAS_FIT = 1
 comptime TSA_HAS_RESIDENT = 2
 
 
+def tsa_hw_series_words(n: Int, frequency: Int) -> Int:
+    """The words TSA_OP_HW_FIT writes at its components' address for one series of `n` values: level, trend and season,
+    `n - frequency` each, then the `2 * frequency` first one-step predictions (holtwinters/impl/tsa/holtwinters_params.mojo
+    `hw_packed_len`)."""
+    return 3 * (n - frequency) + 2 * frequency
+
+
 def tsa_ops_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
                         ff: Int, nf: Int, result: Int) raises:
     """Refuse a request whose spans do not match the operation's layout

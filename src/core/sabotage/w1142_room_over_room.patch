@@ -1,0 +1,7 @@
+--- a/core/column_parts_device.mojo
++++ b/core/column_parts_device.mojo
+@@ -147,3 +147,3 @@
+                 staged += m * w
+-        ctx.enqueue_copy(dst_ptr=f32_ptr(dst + 4 * at * cols), src_buf=whole)
++        ctx.enqueue_copy(dst_ptr=f32_ptr(dst), src_buf=whole)  # SABOTAGE w1142-room-over-room: every room of a join is written over the first
+         ctx.synchronize()
