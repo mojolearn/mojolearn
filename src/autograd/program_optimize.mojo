@@ -19,14 +19,21 @@
 # and a pass that ever does must carry the source program's orders into the replay. (2) A gradient is summed over a
 # value's readers by their creation order: no pass runs on a graph that is differentiated, and none here changes which
 # of a value's readers comes first (the hoist moves maps whose operand has that one reader).
+#
+# AN IN-PLACE WRITE (lane w1130a). An operation that declares OPL_UNDECLARED may write an operand (an embedding with
+# max_norm, a function's INOUT array, a step's state), and a view of the written words, or what they are a view of, reads
+# the new ones. Two equal nodes on the two sides of such a write are two values; a value that is written is not the equal
+# one that is not; and a view rewritten past the view it read, or an expansion put where a map's own words were, would
+# take or miss the write. So no pass touches a value such an operation may write, or a view of one (`_written_values`),
+# and duplicate elimination starts anew behind each such operation. A program without one pays the walk that says so.
 from autograd.program import OpsProgram
 from autograd.rankn import RN_MAX_COUNT, RN_MAX_RANK
 from autograd.program_inference_metadata import ProgramOptimization, ProgramPlan, SlotPlacement
 from autograd.program_replay_metadata import PreparedProgramReplay
 from autograd.program_tools import _node_key, _same_node
 from autograd.op_declared import (
-    op_declares, op_lifetime, OPD_REPEATABLE, OPD_SHAPE_WORDS, OPD_EXPANDS, OPD_WORD_MAP, OPC_TRANSPOSE, OPC_RESHAPE,
-    OPC_RESHAPE_N, OPC_PERMUTE, OPL_UNDECLARED, OPL_OWN, OPL_SHARES,
+    op_declares, op_is_view, op_lifetime, OPD_REPEATABLE, OPD_SHAPE_WORDS, OPD_EXPANDS, OPD_WORD_MAP, OPC_TRANSPOSE,
+    OPC_RESHAPE, OPC_RESHAPE_N, OPC_PERMUTE, OPL_UNDECLARED, OPL_OWN, OPL_SHARES,
 )
 
 
@@ -68,6 +75,35 @@ def _append(p: OpsProgram, k: Int, mut q: OpsProgram, code: Int,
     for i in range(p.f_at[k], p.f_at[k + 1]):  # driver-loop: over unchanged float attributes
         q.fs.append(p.fs[i])
     q.end_node()
+
+
+def _life(p: OpsProgram, k: Int) -> Int:
+    """What node k declares of its operands' storage (autograd/op_declared.mojo `op_lifetime`, OPL_*)."""
+    var first = p.ints[p.i_at[k]] if p.i_at[k + 1] > p.i_at[k] else 0
+    return op_lifetime(p.code[k], p.a_at[k + 1] - p.a_at[k], p.f_at[k + 1] - p.f_at[k], first)
+
+
+def _held_at(p: OpsProgram, reference: Int) -> Int:
+    """A reference's place in a list of the program's values followed by its parameters."""
+    return reference if reference >= 0 else p.n_values() - reference - 1
+
+
+def _written_values(p: OpsProgram) -> List[Bool]:
+    """By value, then by parameter (`_held_at`): whether an operation of the program may write its words in place, or it
+    is a view of such words, or such words are a view of its own. Two walks over the nodes, once a pass."""
+    var written = List[Bool](length=p.n_values() + len(p.params), fill=False)
+    var k = p.n_nodes() - 1
+    while k >= 0:  # driver-loop: over the operations, last to first: from what is written to what it is a view of
+        if (_life(p, k) == OPL_UNDECLARED
+                or (written[p.n_in + k] and op_is_view(p.code[k], p.a_at[k + 1] - p.a_at[k]))):
+            for i in range(p.a_at[k], p.a_at[k + 1]):  # driver-loop: over operand references
+                written[_held_at(p, p.args[i])] = True
+        k -= 1
+    for node in range(p.n_nodes()):  # driver-loop: over the operations, first to last: from written words to their views
+        var operands = p.a_at[node + 1] - p.a_at[node]
+        if operands > 0 and op_is_view(p.code[node], operands) and written[_held_at(p, p.args[p.a_at[node]])]:
+            written[p.n_in + node] = True
+    return written^
 
 
 def _reshape_count(p: OpsProgram, k: Int) -> Int:
@@ -158,11 +194,12 @@ def _views(mut plan: ProgramOptimization, mut removable: List[Bool], reshape: Bo
     var p = plan.program.copy()
     var q = _header(p)
     var changed = 0
+    var written = _written_values(p)
     for k in range(p.n_nodes()):  # driver-loop: over topological graph metadata rewrite
         var args = _args(p, k)
         var ints = _ints(p, k)
         var code = p.code[k]
-        if len(args) == 1 and args[0] >= p.n_in:
+        if len(args) == 1 and args[0] >= p.n_in and not written[args[0]]:
             var j = args[0] - p.n_in
             if reshape:
                 var count = _reshape_count(p, k)
@@ -265,6 +302,7 @@ def _duplicates(mut plan: ProgramOptimization):
     var older = List[Int]()  # a kept node: the kept node before it of the same key (-1: none)
     var refs = List[Int]()
     var origins = List[Int]()
+    var written = _written_values(p)
     for k in range(p.n_in):  # driver-loop: over input reference identity
         refs.append(k)
     for k in range(p.n_nodes()):  # driver-loop: over exact deterministic node matching
@@ -274,7 +312,9 @@ def _duplicates(mut plan: ProgramOptimization):
                 args[i] = refs[args[i]]
         var found = -1
         var same_key = -1
-        if (op_declares(p.code[k]) & OPD_REPEATABLE) != 0:
+        if _life(p, k) == OPL_UNDECLARED:
+            newest.clear()  # (it may write what a node before it read: no node behind it is one of those)
+        elif (op_declares(p.code[k]) & OPD_REPEATABLE) != 0 and not written[p.n_in + k]:
             var key = _node_key(p, k, args)
             same_key = newest.get(key, -1)
             found = same_key
@@ -360,6 +400,7 @@ def _hoist_word_maps(mut plan: ProgramOptimization):
     # that the retained expand cannot newly fail after the moved arithmetic.
     var p = plan.program.copy()
     var q = _header(p)
+    var written = _written_values(p)
     var uses = List[Int](length=p.n_values(), fill=0)
     for k in range(len(p.args)):  # driver-loop: over captured graph references
         if p.args[k] >= 0:
@@ -383,7 +424,9 @@ def _hoist_word_maps(mut plan: ProgramOptimization):
                         or p.args[p.a_at[following]] != p.n_in + k + maps):
                     break
                 maps += 1
-            if maps > 0:
+            # (the last map's words are its own; behind the hoist they are an expansion's, whose rows are one row: a value
+            # that is written in place keeps them)
+            if maps > 0 and not written[p.n_in + k + maps]:
                 counts = _expand_counts(p, k)
         # A real broadcast has more elementwise work than its source. This
         # cost rule covers every positive shape, not a benchmark dimension.
@@ -409,19 +452,13 @@ def _hoist_word_maps(mut plan: ProgramOptimization):
     plan.record("broadcast_map_hoist", p.n_nodes(), changed)
 
 
-def _held_at(p: OpsProgram, reference: Int) -> Int:
-    """A reference's place in a list of the program's values followed by its parameters."""
-    return reference if reference >= 0 else p.n_values() - reference - 1
-
-
 def value_source(p: OpsProgram, reference: Int) -> Int:
-    """The value whose words `reference` may share: itself, or, through one-operand operations that declare OPL_SHARES,
-    the value they read (an input's reference, a node's, or a parameter's negative one)."""
+    """The value whose words `reference` may share: itself, or, through views that keep no copy of their own, the value
+    they are views of (an input's reference, a node's, or a parameter's negative one)."""
     var at = reference
     while at >= p.n_in:  # driver-loop: over a chain of views
         var node = at - p.n_in
-        var operands = p.a_at[node + 1] - p.a_at[node]
-        if operands != 1 or op_lifetime(p.code[node], operands, p.f_at[node + 1] - p.f_at[node]) != OPL_SHARES:
+        if not op_is_view(p.code[node], p.a_at[node + 1] - p.a_at[node]) or _life(p, node) != OPL_SHARES:
             return at
         at = p.args[p.a_at[node]]
     return at
@@ -436,46 +473,40 @@ def program_placement(p: OpsProgram) -> SlotPlacement:
       a value is read last by its last reader that keeps nothing (OPL_OWN);
       through a reader whose own value may share its words (OPL_SHARES) it is read until THAT value's last reader;
       an output, and everything an output's words may be, to the run's end;
-      an undeclared operation's operands and value to the run's end. Such an operation may write an operand in place, and
-      the tape then fills every view of that operand again (autograd/tape.mojo `written_in_place`), so every node that
-      reads the operand, or a view of it, keeps its storage too."""
+      the operands and the value of an operation that keeps an operand (OPL_KEEPS) or is undeclared, to the run's end;
+      and no value's storage is handed back before the last undeclared operation has run: such an operation may write an
+      operand in place, and the write finds the views it must reach by the addresses of the graph's nodes, a dead value's
+      among them (autograd/op_declared.mojo, OPL_UNDECLARED). Behind it no write is made, and an address is a value's own
+      for as long as something reads it."""
     var n = p.n_nodes()
     var values = p.n_values()
-    var life = List[Int](capacity=n)
-    for k in range(n):  # driver-loop: over the program's operations
-        life.append(op_lifetime(p.code[k], p.a_at[k + 1] - p.a_at[k], p.f_at[k + 1] - p.f_at[k]))
-    # what an undeclared operation may write: its operands, and what they are views of
-    var written = List[Bool](length=values + len(p.params), fill=False)
-    var k = n - 1
-    while k >= 0:  # driver-loop: over the operations, last to first
-        if life[k] == OPL_UNDECLARED or (life[k] == OPL_SHARES and written[p.n_in + k]):
-            for i in range(p.a_at[k], p.a_at[k + 1]):  # driver-loop: over operand references
-                written[_held_at(p, p.args[i])] = True
-        k -= 1
     # the last node that reads each value's storage (n: the run's end); a value nothing reads goes with its own node
     var last = List[Int](length=values, fill=0)
-    for node in range(n):  # driver-loop: over the operations, first to last
-        var reads_written = False
-        for i in range(p.a_at[node], p.a_at[node + 1]):  # driver-loop: over operand references
-            reads_written = reads_written or written[_held_at(p, p.args[i])]
-        if reads_written and life[node] == OPL_SHARES:
-            written[p.n_in + node] = True
-        last[p.n_in + node] = n if (reads_written or life[node] == OPL_UNDECLARED) else node
+    for node in range(n):  # driver-loop: over the operations
+        last[p.n_in + node] = node
     for i in range(len(p.outs)):  # driver-loop: over the program's outputs
         if p.outs[i] >= 0:
             last[p.outs[i]] = n
-    k = n - 1
+    var writer = 0  # the last undeclared operation (0: none, or the first node; nothing dies before it either way)
+    var k = n - 1
     while k >= 0:  # driver-loop: over the operations, last to first: each one's own value is settled before its operands
+        var life = _life(p, k)
         var until = n
-        if life[k] == OPL_OWN:
+        if life == OPL_OWN:
             until = k
-        elif life[k] == OPL_SHARES:
+        elif life == OPL_SHARES:
             until = last[p.n_in + k]
+        else:
+            last[p.n_in + k] = n
+            if life == OPL_UNDECLARED:
+                writer = max(writer, k)
         for i in range(p.a_at[k], p.a_at[k + 1]):  # driver-loop: over operand references
             var r = p.args[i]
             if r >= 0:
                 last[r] = max(last[r], until)
         k -= 1
+    for v in range(values):  # driver-loop: over the program's values
+        last[v] = max(last[v], writer)
     # by node: the values that die once it has run
     var dies_at = List[Int](length=n + 1, fill=0)
     for v in range(values):  # driver-loop: over the program's values
@@ -492,6 +523,7 @@ def program_placement(p: OpsProgram) -> SlotPlacement:
             dies[dies_at[node] + filled[node]] = v
             filled[node] += 1
     return SlotPlacement(dies_at^, dies^)
+
 
 def program_optimize(p: OpsProgram, enabled: Bool = True) -> ProgramOptimization:
     # GRAPH_STRUCTURAL_20261020 is caller opt-in, default OFF at public entry.
