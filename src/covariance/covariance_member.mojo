@@ -27,7 +27,7 @@ The graphical lasso's (lane w734): [0] kind, [1] 1 (precision_ is always publish
                    given alphas, [11] 1 when the alphas are given; then their tail (the values, or with a negative count
                    the address of lent float64 values)
 
-Views: X dense row-major host float32 (finite: the caller's admission tests it, as the Discriminant members'); y
+Views: X dense row-major host float32, or a hand-off slot (finite: told from the answer on either column, `_x_refuse`); y
 not read (scikit-learn's `fit(X, y=None)`); no sample weights. `call.row_index`, `call.scope` / `call.pin`: as the
 Discriminant members (THE PIN RULE: the run writes `call.pin_kept`).
 
@@ -75,7 +75,11 @@ from core.member_abi import (
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT, member_call_from_spans, member_unsupported,
 )
-from core.member_device_io import MemberHanded
+from core.member_device_io import MemberHanded, member_handoff_finite, member_word_view
+from core.host_finite_scan import host_all_finite_f32  # an answer's finite test, and a refused X's
+from core.pinned_scalar import pk_finite
+from std.math import inf
+from core.member_admit_words import member_value_error_finite
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_store import MemberStore
@@ -306,6 +310,11 @@ def _fit_glasso(slot: _Slot, call: _Call, kind: Int, estimator: String) raises:
             fitted = cov_glasso_fit_run(_run_plan(call), _x_source(call, rows), rows.n, d, precomputed,
                                         slot[].assume_centered(), p[unsafe_offset=8], options, call[].scope, call[].pin_kept)
             search.alpha = p[unsafe_offset=8]
+        if not (fitted.gap > -inf[DType.float64]() and fitted.gap < inf[DType.float64]()):
+            _x_refuse(call, estimator)
+    except error:
+        _x_refuse(call, estimator)  # (a solver that failed on such an X: X's refusal, not the solver's)
+        raise error^
     finally:
         if splits_given:
             call[].column_index = given
@@ -321,6 +330,36 @@ def _fit_glasso(slot: _Slot, call: _Call, kind: Int, estimator: String) raises:
     slot[].features = d
     slot[].scalars = [Float64(d), 0.0, Float64(fitted.n_iter), search.alpha, Float64(search.rows), Float64(search.cols)]
     slot[].fitted = True
+
+
+def _moments_finite(covariance: List[Float32], d: Int) -> Bool:
+    """Whether the d variances of a fit are finite. A NaN or an infinity anywhere in X makes its own column's variance one of
+    the two: the variance folds the square of every row's distance from the centre (the column's mean, or zero with
+    assume_centered), and the shrinkage multiplies and adds. d words, once per fit."""
+    for a in range(d):  # small-loop(the columns: one word each)
+        if not pk_finite(covariance[a * d + a]):
+            return False
+    return True
+
+
+def _x_refuse(call: _Call, estimator: String) raises:
+    """A NaN or an infinity in the X of a fit, score or mahalanobis is refused, as scikit-learn's `validate_data` refuses it
+    in each of the three. NO CALL READS X FOR IT: such a word makes the answer the run computes non-finite (a fit's
+    variances, `_moments_finite`; the graphical lasso's dual gap, which sums every covariance times its precision; score's
+    log-likelihood; one of mahalanobis' distances), so this is asked only of an X whose answer is, or whose run was refused,
+    and tells a word of X that is not finite from finite words that overflowed (whose answer stands). One body for both
+    columns: host rows scanned across the host's cores, a hand-off slot's reduced where they lie. A fold's rows (a row
+    index) are the caller's that cut it, who tested its X."""
+    var x = call[].x
+    if call[].row_index.rows > 0 or not x.dense_host(MEMBER_F32) or x.rows < 1 or x.cols < 1:
+        return
+    var finite: Bool
+    if x.data < 0:
+        finite = member_handoff_finite(call[].route, member_word_view(x.data, x.rows, x.cols))
+    else:
+        finite = host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=x.data), x.rows * x.cols)
+    if not finite:
+        raise Error(member_value_error_finite(estimator, "X"))
 
 
 def _fit(slot: _Slot, call: _Call) raises:
@@ -346,6 +385,8 @@ def _fit(slot: _Slot, call: _Call) raises:
     # THE PIN RULE (core/member_abi.mojo `MemberCall.pin`): the run writes `call.pin_kept`.
     var fitted = cov_fit_run(_run_plan(call), _x_source(call, rows), rows.n, rows.d, kind, slot[].assume_centered(),
                              p[unsafe_offset=3], True, call[].scope, call[].pin_kept)
+    if not _moments_finite(fitted.covariance, rows.d):
+        _x_refuse(call, estimator)
     slot[].clear()
     swap(slot[].location, fitted.location)  # the cleared state takes the fit (no copy); `fitted` stays destructible
     swap(slot[].covariance, fitted.covariance)  # the cleared state takes the fit (no copy); `fitted` stays destructible
@@ -397,6 +438,8 @@ def _score(slot: _Slot, call: _Call) raises:
     call[].value = cov_score_run(_run_plan(call), _x_source(call, rows), rows.n, rows.d,
                                  Int(slot[].location.unsafe_ptr()), Int(slot[].precision.unsafe_ptr()),
                                  Int(slot[].eigenvalues.unsafe_ptr()), call[].scope, call[].pin_kept, slot[].glasso())
+    if not (call[].value > -inf[DType.float64]() and call[].value < inf[DType.float64]()):
+        _x_refuse(call, estimator)  # (or a singular covariance, whose log-likelihood is -inf)
 
 
 def _dense_dst(call: _Call, rows: Int, cols: Int, what: String) raises:
@@ -413,6 +456,8 @@ def _mahalanobis(slot: _Slot, call: _Call) raises:
     _dense_dst(call, rows.n, 1, "mahalanobis")
     cov_mahalanobis_run(_run_plan(call), _x_source(call, rows), rows.n, rows.d, Int(slot[].location.unsafe_ptr()),
                         Int(slot[].precision.unsafe_ptr()), call[].dst.data, call[].scope, call[].pin_kept)
+    if not host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=call[].dst.data), rows.n):
+        _x_refuse(call, estimator)
 
 
 def _get_precision(slot: _Slot, call: _Call) raises:

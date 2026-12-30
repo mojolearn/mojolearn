@@ -60,6 +60,7 @@ comptime XD_OP_COUNT = 9
 comptime XD_ANSWER_RAW = 0
 comptime XD_ANSWER_VALUES = 1  # the raw scores, n x k float32
 comptime XD_ANSWER_PROBA = 2   # the softmax of [0, score] (k == 1) or of the k scores, float32
+comptime XD_ANSWER_CODES = 3   # the class each row's scores name, n int32 words (lane w1132b)
 
 comptime XD_CAP_ROUND = 1
 comptime XD_CAP_RESIDENT = 2

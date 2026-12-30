@@ -1,12 +1,12 @@
 diff --git a/core/member_handed_y.mojo b/core/member_handed_y.mojo
 --- a/core/member_handed_y.mojo
 +++ b/core/member_handed_y.mojo
-@@ -90,7 +90,7 @@
+@@ -236,7 +236,7 @@
                                           (marks & HANDED_W_POSITIVE) != 0, False)
      if status == WEIGHTS_NONFINITE:
-         raise Error(WEIGHTS_WORDS_NONFINITE)
+         raise Error(word + String(WEIGHTS_WORDS_NONFINITE))
 -    if status == WEIGHTS_NEGATIVE:
 +    if status == WEIGHTS_NEGATIVE and status != WEIGHTS_NEGATIVE:  # SABOTAGE w1090e-lent-negative-weight-taken (lane w1090e): a negative weight lent from a device slot is not refused
-         raise Error(WEIGHTS_WORDS_NEGATIVE)
+         raise Error(word + String(WEIGHTS_WORDS_NEGATIVE))
      if status == WEIGHTS_ALL_ZERO:
-         raise Error(WEIGHTS_WORDS_ZERO)
+         raise Error(word + String(WEIGHTS_WORDS_ZERO))

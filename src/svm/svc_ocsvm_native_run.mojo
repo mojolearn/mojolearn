@@ -219,9 +219,19 @@ def oc_decision_run(driver: XnDriver, r: OcQueryRequest, dst: Int) raises:
 
 def oc_labels_run(driver: XnDriver, r: OcQueryRequest, dst: Int) raises:
     """predict: the fused labels, or the scores, the decision and its sign;
-    then the int32 labels widened into `dst` (rows int64 words)."""
+    then the int32 labels widened into `dst` (rows int64 words), or left as
+    int32 in the hand-off slot a negative `dst` names (lane w1132b)."""
     var n = r.rows
     var fused = r.path == OC_QUERY_FUSED_LABELS
+    if dst < 0:
+        if fused:
+            oc_query_run(driver, r, dst)
+            return
+        var made = OcQueryState(n, False, True)
+        oc_decision_run(driver, r, made.address())
+        oc_sign(driver, made.address(), dst, n)
+        _ = made
+        return
     var first = OcQueryState(n, fused, True)
     oc_query_run(driver, r, first.address())
     var decision = OcQueryState(0, False, False)

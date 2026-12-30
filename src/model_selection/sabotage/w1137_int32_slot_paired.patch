@@ -1,0 +1,11 @@
+diff --git a/model_selection/msel_search_run.mojo b/model_selection/msel_search_run.mojo
+--- a/model_selection/msel_search_run.mojo
++++ b/model_selection/msel_search_run.mojo
+@@ -260,6 +260,6 @@
+     """A kind's capability mask with SEARCH_PAIRWISE said of the candidate: in the kind's own word that bit is
+     core/member_abi.mojo MEMBER_DEVICE_DST_CODES, which no search reads of a candidate. Once per candidate per admission."""
+-    return (mask | SEARCH_PAIRWISE) if paired else (mask & ~SEARCH_PAIRWISE)
++    return (mask | SEARCH_PAIRWISE) if paired else mask  # SABOTAGE w1137-int32-slot-paired: a class that leaves its codes in an int32 slot is taken for one on a precomputed matrix
+
+
+ def msel_candidate_mask(mask: Int, refused: Int) -> Int:

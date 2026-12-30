@@ -152,7 +152,7 @@ from core.member_abi import (
     MEMBER_FAMILY_QUERY,
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
     MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_CLASSIFIER, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_GIL_FREE,
-    MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_Y_FIT, MEMBER_DEVICE_X_STEP,
+    MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_DST_CODES, MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_W_FIT, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_Y_FIT, MEMBER_DEVICE_X_STEP,
     MEMBER_CAN_PARTIAL_FIT,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     member_publish, member_call_from_spans, member_unsupported,
@@ -446,11 +446,12 @@ def _capabilities(flags: Int) -> Int:
         # (lane w1090) a fit's programs read X and the class codes there too, and keep nothing of either (every kind)
         # (lane w1108) and so do a partial_fit's, over the same records (`_partial_gaussian`, `_partial_discrete`,
         # `_partial_categorical`)
-        mask |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_Y_FIT | MEMBER_DEVICE_X_STEP
+        # (lane w1132b) and the sample weights, one more record of theirs
+        mask |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_Y_FIT | MEMBER_DEVICE_W_FIT | MEMBER_DEVICE_X_STEP
         # (lane w833) DEVICE_X_PREDICT: the scoring program reads a hand-off slot as it reads a resident input
         # (x_prep/prep_classify_run.mojo; `MemberHanded` in the ABI entry)
         # DEVICE_DST_PREDICT (lane w1041): and keeps its answer in one (`_score_dense`)
-        mask |= MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
+        mask |= MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT | MEMBER_DEVICE_DST_CODES
     if _route_gathers(flags):
         mask |= MEMBER_CAN_ROW_INDEX
     return mask
@@ -1322,9 +1323,12 @@ def _score_dense(slot: _Slot, call: _Call, operation: Int, csr: _Csr, from_csr: 
 def _proba_kept(call: _Call, mut program: ClsProgram, o: ClsScore, n: Int, K: Int, p64: Bool) raises -> MemberLeft:
     """A HAND-OFF DST (lane w1041; core/member_abi.mojo MEMBER_DEVICE_DST_PREDICT): the program's probabilities stay on
     the device in the caller's slot (`ClsProgram.keep`); float64 ones in the slot of this call that is answered, which
-    `_proba_left` rounds there after the run. Nothing for a host dst. (Probabilities alone: codes and queries were refused
-    in the ABI entry.)"""
+    `_proba_left` rounds there after the run. A predict's class codes stay in an int32 slot the same way (lane w1132b;
+    MEMBER_DEVICE_DST_CODES). Nothing for a host dst. (Queries were refused in the ABI entry, and codes for any other slot.)"""
     if call[].dst.data >= 0:
+        return MemberLeft(MemberHandoff())
+    if call[].dst.dtype == MEMBER_I32:
+        program.keep(o.am, n, fold_x_slot(call[].dst.data))
         return MemberLeft(MemberHandoff())
     if not p64:
         program.keep(o.pp, n * K, fold_x_slot(call[].dst.data))
@@ -2027,7 +2031,7 @@ def naive_bayes_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff
         var left = MemberHandedDst(given, operation)
         var word = 0
         try:
-            if left.given:
+            if left.given and not left.open_codes(given):  # (lane w1132b: predict's codes in an int32 slot)
                 left.refuse(_kind_name(_STORE.state(given[].state)[].kind()), operation == MEMBER_OP_PREDICT,
                             (given[].flags & MEMBER_FAMILY_QUERY) != 0)
                 left.open_slot(given)

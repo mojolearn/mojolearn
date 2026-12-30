@@ -276,6 +276,7 @@ from neighbors.square_distances import SquareDistances
 from cluster.cluster_fit_door_run import OPTICS_PRECOMPUTED, optics_euclidean_metric
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_X_STEP
 from core.member_abi import MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_DST_TRANSFORM  # lane w1042
+from core.member_abi import MEMBER_DEVICE_DST_CODES, MEMBER_DEVICE_W_FIT  # lane w1132b
 from core.member_handed_dst import MemberHandedDst
 from core.member_predict_dst import member_call_at
 from core.member_device_io import (
@@ -1771,9 +1772,9 @@ def _bgmm_query(slot: _Slot, call: _Call, operation: Int) raises:
     var result = BgmmResultSlot()
     _bgmm_driver(call).score(VariantsSpan(call[].x.data, rows * slot[].features),
         VariantsSpan(Int(slot[].score_words.unsafe_ptr()), len(slot[].score_words)), rows, slot[].features, k,
-        flags, result, min(call[].dst.data, 0) if flags == 1 else 0)
-    if flags == 1 and call[].dst.data < 0:
-        return  # left in the caller's hand-off slot (audit w1041a; core/member_abi.mojo MEMBER_DEVICE_DST_PREDICT)
+        flags, result, min(call[].dst.data, 0) if flags == 1 or operation == MEMBER_OP_PREDICT else 0)
+    if (flags == 1 or operation == MEMBER_OP_PREDICT) and call[].dst.data < 0:
+        return  # left in the caller's hand-off slot (audit w1041a; core/member_abi.mojo MEMBER_DEVICE_DST_PREDICT, _DST_CODES)
     if operation == MEMBER_OP_PREDICT:
         _copy_i32(call[].dst.data, result.storage[0].i[0], rows)
     elif operation == MEMBER_OP_PREDICT_PROBA:
@@ -2089,7 +2090,9 @@ def _bisect_predict(slot: _Slot, call: _Call) raises:
         VariantsSpan(Int(slot[].tree_nodes.unsafe_ptr()) if len(slot[].tree_nodes) > 0 else 0,
             len(slot[].tree_nodes)), rows, slot[].features)
     var result = VariantsResultSlot()
-    _driver(call).bisect_predict(request, result)
+    _driver(call).bisect_predict(request, result, min(call[].dst.data, 0))
+    if call[].dst.data < 0:
+        return  # left in the caller's int32 slot (lane w1132b; core/member_abi.mojo MEMBER_DEVICE_DST_CODES)
     _copy_i32(call[].dst.data, result.storage[0].labels, rows)
 
 
@@ -2616,9 +2619,11 @@ def _som_predict(slot: _Slot, call: _Call) raises:
     var request = FlowsomRequest(call[].x.data, Int(slot[].centers.unsafe_ptr()),
         Int(slot[].importance.unsafe_ptr()) if len(slot[].importance) > 0 else 0,
         Int(slot[].metaclusters.unsafe_ptr()) if flowsom else 0, n, d, m, 1, 1, 1, Int(slot[].words[9]), 0, 0, 0, 0,
-        1, 0, 0, 0, 0, 0, m, 0.0, 0.0, 0.0, 0.0, 0)
+        1, 0, 0, 0, 0, 0, m, 0.0, 0.0, 0.0, 0.0, min(call[].dst.data, 0))
     var result = FlowsomResultSlot()
     FlowsomDriver(call[].route.third.call).run(FLOWSOM_MAP, request, result)
+    if call[].dst.data < 0:
+        return  # (lane w1132b) the entry left the labels in the caller's int32 slot
     if flowsom:
         _copy_i32(call[].dst.data, result.storage[0].meta_labels, n)
     else:
@@ -3185,6 +3190,24 @@ def _fold_op(slot: _Slot, call: _Call, operation: Int) raises:
     _ = host_w^
 
 
+def _entry_reads_word(kind: Int, operation: Int) -> Bool:
+    """The operations of the kinds with an entry of their own (`route.third`) whose X that entry takes as a slot's word."""
+    if kind == _KIND_HARMONY:
+        return operation == MEMBER_OP_FIT
+    return (kind == _KIND_SOM or kind == _KIND_FLOWSOM) and (operation == MEMBER_OP_FIT or operation == MEMBER_OP_PREDICT)
+
+
+def _codes_there(slot: _Slot, call: _Call) -> Bool:
+    """Whether a fold kind's predict leaves its labels in an int32 slot (core/member_abi.mojo MEMBER_DEVICE_DST_CODES; lane
+    w1132b): the mixture's and the tree's by their entries, the others where their centers are resident (`_centers_query`).
+    Not an AffinityPropagation that found no exemplar, whose every label is -1 with no run. Once per capability question."""
+    var kind = slot[].kind
+    if kind == _KIND_BGMM or kind == _KIND_BISECT:
+        return True
+    return ((call[].route.flags & VARIANTS_CAP_RESIDENT) != 0 and _fold_operation(kind, MEMBER_OP_PREDICT)
+            and not (kind == _KIND_AFFINITY and len(slot[].centers) == 0))
+
+
 def _xcluster_member(operation: Int, address: Int) raises -> Int:
     var call = _Call(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
@@ -3202,8 +3225,11 @@ def _xcluster_member(operation: Int, address: Int) raises -> Int:
             if which == _KIND_BGMM:
                 fold |= MEMBER_DEVICE_DST_PREDICT  # its responsibilities left in a hand-off dst (`_bgmm_query`)
             fold |= MEMBER_DEVICE_X_FIT
+            if _codes_there(_Slot(unsafe_from_address=_STORE.lookup(call[].state)), call):
+                fold |= MEMBER_DEVICE_DST_CODES  # (lane w1132b) a predict's cluster numbers in an int32 slot
             if which == _KIND_MINIBATCH:
-                fold |= MEMBER_DEVICE_X_STEP
+                # (lane w1132b) its sample weights too, by their own word as a fold's (`_fold_op`)
+                fold |= MEMBER_DEVICE_X_STEP | MEMBER_DEVICE_W_FIT
             if _fold_operation(which, MEMBER_OP_PREDICT) or _fold_operation(which, MEMBER_OP_SCORE):
                 fold |= MEMBER_DEVICE_X_PREDICT
             if _fold_operation(which, MEMBER_OP_TRANSFORM):
@@ -3211,8 +3237,11 @@ def _xcluster_member(operation: Int, address: Int) raises -> Int:
                 fold |= MEMBER_DEVICE_X_TRANSFORM | MEMBER_DEVICE_DST_TRANSFORM
         elif (which == _KIND_SOM or which == _KIND_FLOWSOM) and call[].route.has_third and (
                 member_handoff_route(call[].route)):
-            # (lane w833) their predict puts X in a slot of the FlowSOM entry's ops (x_cluster/flowsom_device.mojo)
-            fold = MEMBER_DEVICE_X_PREDICT
+            # (lane w833) their predict puts X in a slot of the FlowSOM entry's ops (x_cluster/flowsom_device.mojo), their
+            # fits too, and a predict's labels stay in an int32 slot (lane w1132b)
+            fold = MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_DST_CODES
+        elif which == _KIND_HARMONY and call[].route.has_third and member_handoff_route(call[].route):
+            fold = MEMBER_DEVICE_X_FIT  # (lane w1132b) the embedding, by x_cluster/harmony_device.mojo
         # MEMBER_GIL_FREE, every kind (THE GIL RULE; lane lock-device, 2026-12-09, trace in
         # ~/mojolearn-evidence/briefs-20261209/lock-device-RESULT.md "clustering"): the process-wide state the kinds
         # reach is this store (its lock word), the resident centers registry (x_cluster/resident.mojo, lock word),
@@ -3289,6 +3318,19 @@ def _xcluster_member(operation: Int, address: Int) raises -> Int:
         return 0
     var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
     var kind = slot[].kind
+    if member_is_handoff(call[].x) and _entry_reads_word(kind, operation) and member_handoff_route(call[].route):
+        # (lane w1132b) the FlowSOM and Harmony entries put the slot's words in a slot of their own ops
+        var saved = member_handoff_fit(call, _name(kind), xcluster_nonfinite_text("X"))
+        try:
+            if kind == _KIND_HARMONY:
+                _harmony_fit(slot, call)
+            elif operation == MEMBER_OP_FIT:
+                _som_fit(slot, call)
+            else:
+                _som_predict(slot, call)
+        finally:
+            saved.restore(call)
+        return 0
     if member_is_handoff(call[].x) and not (_fold_kind(kind) and _fold_operation(kind, operation)
                                             and _fold_ready(call)):
         # THE DEVICE HAND-OFF's fallback for an operation no device form serves (the capability bits are per group:
@@ -3367,7 +3409,7 @@ def xcluster_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
         var dst = MemberHandedDst(call, operation, "x_cluster", True)  # (lane w1042; one compare for a host dst)
         var word = 0
         try:
-            if dst.predicts:
+            if dst.predicts and not dst.open_codes(call):  # (lane w1132b: a predict's labels in an int32 slot)
                 dst.refuse(_name(_STORE.state(call[].state)[].kind), operation == MEMBER_OP_PREDICT)
                 dst.open_slot(call)
             word = _xcluster_member(operation, address)

@@ -86,6 +86,7 @@ from core.member_families import MEMBER_FAMILY_CD
 from core.device_route import DEVICE_GPU
 from core.member_abi import MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
 from core.member_abi import MEMBER_DEVICE_Y_FIT  # lane w1090
+from core.member_abi import MEMBER_DEVICE_W_FIT  # lane w1132b
 from core.member_handed_dst import MemberHandedDst
 from core.member_predict_dst import member_call_at
 from core.member_device_io import member_is_handoff, member_handoff_enter
@@ -390,7 +391,8 @@ def _cd_member(operation: Int, address: Int) raises -> Int:
             _ = _STORE.lookup(call[].state)
         # (lane w1090) a fit that reads X in a slot reads y there too: `cd_fit_host` reads its word as it reads a fold's
         var mask = _with_fold(call, _capabilities())
-        return mask | (MEMBER_DEVICE_Y_FIT if (mask & MEMBER_DEVICE_X_FIT) != 0 else 0)
+        # (lane w1132b) and its sample weights, which `cd_fit` reads by a slot's word, as a fold's (`_fold_op`)
+        return mask | (MEMBER_DEVICE_Y_FIT | MEMBER_DEVICE_W_FIT if (mask & MEMBER_DEVICE_X_FIT) != 0 else 0)
     if operation == MEMBER_OP_NEW:
         if not call[].params or call[].param_count < 1:
             raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a coordinate-descent member takes its kind as parameter word 0")

@@ -1,7 +1,9 @@
 diff --git a/x_metrics/split.mojo b/x_metrics/split.mojo
 --- a/x_metrics/split.mojo
 +++ b/x_metrics/split.mojo
-@@ -341,7 +341,7 @@
+@@ -339,9 +339,9 @@
+         var mid = (lo + hi) // 2
+         if ld(f, p(q, 0) + mid) > v:
              lo = mid + 1
          else:
              hi = mid
@@ -9,4 +11,4 @@ diff --git a/x_metrics/split.mojo b/x_metrics/split.mojo
 +    sti(f, p(q, 3) + t, 0 if lo < count else count)  # SABOTAGE w1069-rank-code-first: every number is the smallest one
 
 
- # A Float32's bits as an integer that orders as the numbers do, both zeros one.
+ # the class a row of scores names: the one body, shared with the labels of a prediction that stay on the device

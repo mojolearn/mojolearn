@@ -77,3 +77,10 @@ def seq_x_slot_resolve(op: Int, mut r: NeuralModelRequest) raises:
         var codes = len(r.options) > flag and r.options[flag] != 0
         r.addresses[1] = seq_member_store_ptr(-r.addresses[1] - 1, r.options[0] * (1 if codes else r.options[2]))
         r.y_device = True
+    if op == CNN_FIT and len(r.addresses) > 1 and r.addresses[1] < 0:
+        # (lane w1132b) the target beside it: an int32 class code a row, or a label indicator's float32 words (the class
+        # word is minus the label count: sequence/cnn_classifier_program.mojo MULTILABEL)
+        if len(r.options) < 5:
+            raise Error("native CNN: a device-store y needs the class word")
+        r.addresses[1] = seq_member_store_ptr(-r.addresses[1] - 1, r.options[0] * max(1, -r.options[4]))
+        r.y_device = True

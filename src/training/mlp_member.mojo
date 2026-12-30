@@ -209,6 +209,7 @@ from sequence.xseq_score_run import xseq_run_vector_finite, xseq_run_weights_che
 from core.seq_member_rows import SeqRows, seq_rows_route, seq_rows_open, seq_rows_close, seq_rows_count, seq_rows_target
 from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_PREDICT
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_Y_FIT, MEMBER_DEVICE_X_STEP
+from core.member_abi import MEMBER_CODES_OF_PROBA  # lane w1132b: predict's codes are its probabilities' largest
 from model_selection.holdout_there import holdout_mask_there
 from core.member_handed_dst import MemberHandedDst
 from core.member_predict_dst import member_call_at
@@ -1616,6 +1617,8 @@ def _mlp_member(operation: Int, address: Int) raises -> Int:
                 return _capabilities(_F64P(unsafe_from_address=call[].params)[unsafe_offset=0] == 1.0) | rows_bits
             return _capabilities(False) | _capabilities(True) | rows_bits
         var probe = _SlotP(unsafe_from_address=_STORE.lookup(call[].state))
+        if probe[].classifier and not probe[].wide and not _multilabel(probe):
+            rows_bits |= MEMBER_CODES_OF_PROBA
         return _capabilities(probe[].classifier) | rows_bits
     if operation == MEMBER_OP_NEW:
         _new(call)

@@ -1,12 +1,12 @@
 diff --git a/svm/kernel_svm_member.mojo b/svm/kernel_svm_member.mojo
 --- a/svm/kernel_svm_member.mojo
 +++ b/svm/kernel_svm_member.mojo
-@@ -1984,7 +1984,7 @@
+@@ -1766,7 +1766,7 @@
              # read THE FOLD X WORD (below); a 'precomputed' state answers neither
              # (and leave a prediction in a hand-off dst, lane w1041: `_dst_open`)
              if call[].state != 0:
 -                bits |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
 +                bits |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_PREDICT  # SABOTAGE w1041-svm-outputs-home
+                 bits |= _codes_left(call[].state)
                  # ... and with that X a y and sample weights in slots (lane w1090f: `_fit_svc`, `_fit_svr`)
                  bits |= MEMBER_DEVICE_Y_FIT | MEMBER_DEVICE_W_FIT
-         elif _route_fold(call):

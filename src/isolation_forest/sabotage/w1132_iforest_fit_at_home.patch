@@ -1,0 +1,10 @@
+diff --git a/isolation_forest/isolation_forest_member.mojo b/isolation_forest/isolation_forest_member.mojo
+--- a/isolation_forest/isolation_forest_member.mojo
++++ b/isolation_forest/isolation_forest_member.mojo
+@@ -412,5 +412,5 @@
+         # which reads the slot's word and tests its words (`MemberHanded` in the ABI entry); its float32 scores
+         # are left in a hand-off dst the same way (lane w1041, `MemberHandedDst` there)
+         return (MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_PREDICT
+-                | MEMBER_DEVICE_DST_PREDICT | MEMBER_DEVICE_DST_CODES) | (MEMBER_DEVICE_X_FIT if _fits_there(call) else 0)
++                | MEMBER_DEVICE_DST_PREDICT | MEMBER_DEVICE_DST_CODES)  # SABOTAGE w1132-iforest-fit-at-home: a fit says it reads its rows on the host
+     return 0

@@ -452,8 +452,9 @@ def bgmm_score[O: ClusterOps](
     """flags (lane apple-fast-py2mojo-cluster, what Python computed): bit 0
     `proba_out` = the pinned exp of every log responsibility (predict_proba),
     bit 1 `total` = the float-float fold of log_prob_norm (score).
-    `proba_word` (audit w1041a): with bit 0, a hand-off slot's negative word:
-    the probabilities go there on the device and no other answer is read."""
+    `proba_word` (audit w1041a): a hand-off slot's negative word: with bit 0
+    the probabilities go there on the device, without it the labels, as int32
+    words (lane w1132b), and no other answer is read."""
     var xs = x_slot if x_slot >= 0 else ops.put(x)  # `x_slot`: as `bgmm_fit`'s
     var ms = ops.put(means)
     var ps = ops.put(pchol)
@@ -462,13 +463,16 @@ def bgmm_score[O: ClusterOps](
     var lpn = ops.zeros(n)
     ops.gauss_q(xs, n, d, ms, ps, kc, qs)
     ops.resp(qs, cs, n, kc, lpn)
-    if proba_word < 0:
+    if proba_word < 0 and (flags & 1) != 0:
         var kept = ops.zeros(n * kc)
         ops.exp(qs, kept, n * kc)
         ops.emit(kept, n * kc, proba_word)  # waits
         return
     var ls = ops.zeros_i(n)
     ops.argmax_rows(qs, n, kc, ls)
+    if proba_word < 0:
+        ops.emit_i(ls, n, proba_word)  # waits
+        return
     if flags & 1:
         var pr = ops.zeros(n * kc)
         ops.exp(qs, pr, n * kc)

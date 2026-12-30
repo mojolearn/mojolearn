@@ -80,8 +80,12 @@ def _down(ctx: DeviceContext, buf: DeviceBuffer[DType.float32], addr: Int, count
 
 
 def _down_i(ctx: DeviceContext, buf: DeviceBuffer[DType.int32], addr: Int, count: Int) raises:
+    # (lane w1132b) `_down` of int32 words: a negative `addr` names an int32 slot (a predict's codes), copied as integers
     if count > 0:
-        ctx.enqueue_copy(dst_ptr=IP(unsafe_from_address=addr), src_buf=buf)
+        if addr < 0:
+            fold_x_store_into(ctx, addr, buf, count)
+        else:
+            ctx.enqueue_copy(dst_ptr=IP(unsafe_from_address=addr), src_buf=buf)
 
 
 def xn_finite_behind(

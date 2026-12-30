@@ -106,11 +106,12 @@ def medoid_pick_kernel(x: F32P, labels: I32P, cost: F32P, dst: F32P, n: Int32, d
         dst[unsafe_offset=c * Int(d) + f] = x[unsafe_offset=best * Int(d) + f] if best >= 0 else Float32(0)
 
 
-def hdbscan_centers_device(ctx: DeviceContext, x: List[Float32], labels: List[Int32], probs: List[Float32], n: Int,
+def hdbscan_centers_device(ctx: DeviceContext, x: Int, labels: List[Int32], probs: List[Float32], n: Int,
                            d: Int, k: Int, centroids: Int, medoids: Int, measured: Int = 0,
                            metric: Int = HDB_METRIC_EUCLIDEAN) raises:
     """THE GPU COLUMN: X, the labels and the probabilities uploaded once, each asked quantity's kernels, the k x d
-    answers downloaded into the caller's float32 words (`centroids` / `medoids`, 0: not asked). Once per fit.
+    answers downloaded into the caller's float32 words (`centroids` / `medoids`, 0: not asked). Once per fit. `x`: the
+    caller's rows (it was copied into a list first), or the word of a slot that holds them (lane w1132b).
 
     THE MEDOID'S METRIC. `measured` (0: X itself) the rows the distances are taken between, X moved into the metric's
     space, as the fit read them (a host address, or THE FOLD X WORD of a slot: core/fold_x_device.mojo); `metric` the
@@ -118,8 +119,9 @@ def hdbscan_centers_device(ctx: DeviceContext, x: List[Float32], labels: List[In
     as given."""
     if k < 1:
         return
-    var dx = td_upload_f32(ctx, x, n * d)
-    var dl = td_upload_i32(ctx, labels, n)
+    var dx = ctx.enqueue_create_buffer[DType.float32](max(n * d, 1))
+    fold_x_fill(ctx, dx, x, n * d)
+    var dl = td_upload_i32(ctx, labels, n)  # (waits: a host X was read by then)
     var dp = td_upload_f32(ctx, probs, n)
     if centroids != 0:
         var out = ctx.enqueue_create_buffer[DType.float32](k * d)

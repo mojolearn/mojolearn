@@ -85,7 +85,7 @@ from gbdt.trees_dart_rounds_run import (
 )
 from xtrees.trees_forest_run import ForestFit
 from xtrees.dart_abi import (
-    XD_CAP_RESIDENT, XD_CAP_SLOT_X, XD_CAP_FIT_SLOT_X, XD_ANSWER_RAW, XD_ANSWER_VALUES, XD_ANSWER_PROBA,
+    XD_ANSWER_CODES, XD_CAP_RESIDENT, XD_CAP_SLOT_X, XD_CAP_FIT_SLOT_X, XD_ANSWER_RAW, XD_ANSWER_VALUES, XD_ANSWER_PROBA,
 )
 from core.member_fold_x import (
     MemberFoldX, member_fold_x_open, member_fold_x_finish, member_fold_index, member_fold_take_f32,
@@ -106,7 +106,7 @@ from core.member_abi import (
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     member_publish, member_call_from_spans, member_unsupported,
 )
-from core.member_abi import MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_DST_PREDICT
+from core.member_abi import MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_DST_CODES, MEMBER_DEVICE_DST_PREDICT
 from core.member_handed_dst import MemberHandedDst
 from core.member_predict_dst import member_call_at
 from core.member_device_io import MemberHanded
@@ -832,8 +832,9 @@ def _predict(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin]) r
     if call[].dst.rows != rows or call[].dst.cols != 1:
         raise Error("ValueError: the prediction buffer holds one value per row of X")
     if call[].dst.data < 0:
-        # a regressor's hand-off slot (lane w1041, `dart_member_v2`): the scores left on the device
-        _raw(slot, call[].x, call[].dst.data, XD_ANSWER_VALUES)
+        # a regressor's hand-off slot (lane w1041, `dart_member_v2`): the scores left on the device; a classifier's int32 one
+        # (lane w1132b): its codes
+        _raw(slot, call[].x, call[].dst.data, XD_ANSWER_CODES if slot[].classifier else XD_ANSWER_VALUES)
         return
     if slot[].classifier:
         _dense(call[].dst, MEMBER_I32, "the prediction buffer (class codes)")
@@ -1093,7 +1094,11 @@ def _member(operation: Int, address: Int) raises -> Int:
     if operation == MEMBER_OP_CAPABILITIES:
         if call[].state == 0:
             return _capabilities(True) | _fold_caps(call)
-        return _capabilities(_SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))[].classifier) | _fold_caps(call)
+        var asked = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
+        var there = _fold_caps(call)
+        if asked[].classifier and (there & MEMBER_DEVICE_DST_PREDICT) != 0:
+            there |= MEMBER_DEVICE_DST_CODES  # (lane w1132b: predict's codes in an int32 slot)
+        return _capabilities(asked[].classifier) | there
     if operation == MEMBER_OP_NEW:
         if not call[].params:
             raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a DART member needs its parameter words")
@@ -1170,7 +1175,7 @@ def dart_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, 
         var left = MemberHandedDst(call, operation)
         var word = 0
         try:
-            if left.given:
+            if left.given and not left.open_codes(call):
                 left.refuse("DARTClassifier", operation == MEMBER_OP_PREDICT and _STORE.state(call[].state)[].classifier)
                 left.open_slot(call)
             word = _member(operation, address)

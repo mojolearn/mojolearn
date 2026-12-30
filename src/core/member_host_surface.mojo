@@ -78,7 +78,9 @@ from core.member_admit_words import (
     XNEIGHBORS_HOST_NC_CENTROIDS, XNEIGHBORS_HOST_LP_DISTRIBUTIONS, XNEIGHBORS_HOST_LP_SCALARS,
 )
 from core.member_route_rule import MEMBER_ROUTE_MODE, MEMBER_ROUTE_COLUMN_HOST
-from core.admitted_refusals import admitted_entry_nonfinite
+from core.admitted_refusals import admitted_entry_nonfinite, admitted_finite_wording
+from core.member_device_io import member_handoff_finite  # lane w1132: `member_host_handed_refuse`
+from core.prep_kinds import PREP_KIND_KBINS, PREP_KIND_NORMALIZER
 from core.device_plan import device_plan_current, device_plan_size
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -212,10 +214,11 @@ def member_host_handed_flags(family: Int, kind: Int) -> Int:
     kernel SVMs, the Gaussian processes, NearestCentroid and the label propagations), that take missing values (the
     boosted trees), that read no X (the dummies), that test the slot in their own words (KaplanMeierFitter, the mixed
     models) or whose host column makes no test of a prediction's X either (the meta-estimators, the mixtures, the
-    multi-task, greedy and robust linear models, the causal learners). Of the x_neighbors transformers the host admission
-    tests PolynomialCountSketch's X alone (`member_host_admit`), so that kind's slot is tested too (lane w1042)."""
+    multi-task, greedy and robust linear models, the causal learners). Of the x_neighbors kinds the host admission tests
+    PolynomialCountSketch's X and OneClassSVM's (`member_host_admit`), so those kinds' slots are tested too (lanes w1042,
+    w1132: a session's OneClassSVM was handed a slot at a query and no test of it was made)."""
     if family == MEMBER_FAMILY_XNEIGHBORS:
-        return MEMBER_X_UNTESTED if kind == XNEIGHBORS_HOST_KIND_PCS else 0
+        return MEMBER_X_UNTESTED if kind == XNEIGHBORS_HOST_KIND_PCS or kind == XNEIGHBORS_HOST_KIND_OCSVM else 0
     if (family == MEMBER_FAMILY_LINEAR or family == MEMBER_FAMILY_LOGISTIC or family == MEMBER_FAMILY_XLINEAR
             or family == MEMBER_FAMILY_SGD or family == MEMBER_FAMILY_CD or family == MEMBER_FAMILY_LINEAR_SVM
             or family == MEMBER_FAMILY_XCLUSTER or family == MEMBER_FAMILY_KERNEL_RIDGE
@@ -226,6 +229,17 @@ def member_host_handed_flags(family: Int, kind: Int) -> Int:
             or family == MEMBER_FAMILY_SEQUENCE):  # (audit w1108a: a recurrent network's sequences)
         return MEMBER_X_UNTESTED
     return 0
+
+
+def member_host_handed_refuse(plan: MemberPlan, kind: Int, operation: Int, x: MemberMatrix, est: String) raises:
+    """THE HOST ADMISSION'S FINITE TEST OF A SLOT, for the two preparation classes whose own programs make none (Normalizer,
+    KBinsDiscretizer: x_prep/prep_admit.mojo `prep_host_admit_x`, `prep_host_admit_data`, which scan host rows alone): one
+    reduction on the device, one word home, the same words of refusal (lane w1132). Asked for an X in a slot only; two
+    compares for every other class."""
+    if plan.family != MEMBER_FAMILY_PREP or (kind != PREP_KIND_NORMALIZER and kind != PREP_KIND_KBINS):
+        return
+    if (operation == MEMBER_OP_FIT or operation == MEMBER_OP_TRANSFORM) and not member_handoff_finite(plan.route, x):
+        raise Error(admitted_finite_wording(est, "X"))
 
 
 def member_host_entry_refuse(error: Error, est: String, family: Int) raises:

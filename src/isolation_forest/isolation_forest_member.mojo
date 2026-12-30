@@ -99,10 +99,12 @@ from core.member_abi import (
     member_publish, member_call_from_spans, member_unsupported,
 )
 from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
-from core.member_abi import MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_DST_PREDICT
+from core.member_abi import (
+    MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_DST_CODES, MEMBER_DEVICE_DST_PREDICT,
+)
 from core.member_handed_dst import MemberHandedDst
-from core.member_predict_dst import member_call_at
-from core.member_device_io import MemberHanded
+from core.member_predict_dst import MemberLeft, member_call_at
+from core.member_device_io import MemberHanded, member_handoff_copy, member_x_word
 from core.member_abi import MEMBER_GIL_FREE
 from core.member_abi import MEMBER_CAN_NOTICES, MEMBER_BLOCK_NOTICES  # lane w707a: the warm start's UserWarning
 from core.member_notices import member_notice_add, MEMBER_NOTICE_WORDS
@@ -372,13 +374,45 @@ def _route_slot_x(call: MutPointer[MemberCall, MutUntrackedOrigin]) -> Bool:
     return member_fold_store_ready(call)
 
 
+def _fits_there(call: MutPointer[MemberCall, MutUntrackedOrigin]) -> Bool:
+    """Whether this state's fit reads its training rows from a slot (`_fold_op`'s own condition, asked of a hand-off X too
+    since lane w1132): the image's bits, the store, and no warm start of a fitted state, whose quantile and scores read host
+    rows. Once per capability question and per fit."""
+    try:
+        var caps = if_entry_caps(call[].route.entry)
+        if (caps & IF_CAP_FIT_SLOT_X) == 0 or (caps & IF_CAP_RESIDENT) == 0 or not member_fold_store_ready(call):
+            return False
+        if call[].state == 0:
+            return False  # (the family's union says nothing of a state's warm start)
+        var slot = _STORE.state(call[].state)
+        return not (slot[].warm and slot[].fitted)
+    except:
+        return False
+
+
+def _fit_handed(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin],
+                call: MutPointer[MemberCall, MutUntrackedOrigin]) raises:
+    """FIT on rows in a caller's hand-off slot (`call.x` its word, `MemberHanded`; lane w1132): the rows are copied device to
+    device into a slot of the state's own, which is its training word from then on, as a fold's is (`_fold_op`), so nothing
+    of the state reads the caller's slot after the fit. The image tests the rows it copies. Before, they came home."""
+    if not _fits_there(call):
+        raise Error("TypeError: an " + _NAME + " member's fit reads host rows on this route, or when it is a warm start")
+    var given = call[].x
+    var own = MemberLeft(member_handoff_copy(call[].route, given))
+    call[].x = MemberMatrix(member_x_word(own.slot.view()), given.rows, given.cols)  # (the ABI entry restores the view)
+    _fit(slot, call)
+    slot[].fold_store = own.slot.store
+    slot[].fold_slot = own.slot.slot
+    own.slot.slot = -1  # (the state's from here: this value's end frees nothing)
+
+
 def _fold_caps(call: MutPointer[MemberCall, MutUntrackedOrigin]) -> Int:
     if _route_slot_x(call):
         # a hand-off X too (lane w833): every query, a saved forest's too, goes up through `_upload_rowmajor_query_device`,
         # which reads the slot's word and tests its words (`MemberHanded` in the ABI entry); its float32 scores
         # are left in a hand-off dst the same way (lane w1041, `MemberHandedDst` there)
         return (MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_PREDICT
-                | MEMBER_DEVICE_DST_PREDICT)
+                | MEMBER_DEVICE_DST_PREDICT | MEMBER_DEVICE_DST_CODES) | (MEMBER_DEVICE_X_FIT if _fits_there(call) else 0)
     return 0
 
 
@@ -984,6 +1018,7 @@ def _own(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin]) raises
     slot[].imported = True
     slot[].train = 0
     slot[].n_train = 0
+    _drop_fold(slot)  # (lane w1132) the training rows it kept in a slot: nothing reads them from here
 
 
 def _export(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin],
@@ -1338,6 +1373,8 @@ def _isolation_forest_member(operation: Int, address: Int) raises -> Int:
     if call[].row_index.rows > 0 and (operation == MEMBER_OP_FIT or operation == MEMBER_OP_PREDICT
             or operation == MEMBER_OP_DECISION or operation == MEMBER_OP_SCORE_SAMPLES):
         _fold_op(slot, call, operation)
+    elif operation == MEMBER_OP_FIT and call[].x.data < 0:
+        _fit_handed(slot, call)
     elif operation == MEMBER_OP_FIT:
         _fit(slot, call)
     elif operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_DECISION or operation == MEMBER_OP_SCORE_SAMPLES:
@@ -1362,12 +1399,13 @@ def isolation_forest_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: In
     try:
         var address = member_call_from_spans(operation, aa, na, np, nf)
         var call = member_call_at(address)
-        var handed = MemberHanded(call, operation, _NAME, True)
+        var handed = MemberHanded(call, operation, _NAME, True, True)
         var left = MemberHandedDst(call, operation)
         var word = 0
         try:
-            left.refuse(_NAME, operation == MEMBER_OP_PREDICT)
-            left.open_slot(call)
+            if not left.open_codes(call):  # (lane w1132b: predict's -1 and 1 in an int32 slot)
+                left.refuse(_NAME, operation == MEMBER_OP_PREDICT)
+                left.open_slot(call)
             word = _isolation_forest_member(operation, address)
         finally:
             left.close(call)

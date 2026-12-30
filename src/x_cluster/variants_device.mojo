@@ -32,7 +32,7 @@ struct VariantsDeviceBackend(KMeansVariantsBackend):
 
     @staticmethod
     def tree_predict(source: Int, count: Int, centers: Int, center_count: Int,
-                     nodes: Int, node_count: Int, rows: Int, features: Int) raises -> List[Int32]:
+                     nodes: Int, node_count: Int, rows: Int, features: Int, labels_word: Int) raises -> List[Int32]:
         # The query rows go up straight from the caller's words (put_addr,
         # synchronised): no host List copy of the whole block first (lane
         # fb2-neighbors). The caller (bindings/cluster_public_native_pack.mojo)
@@ -41,7 +41,7 @@ struct VariantsDeviceBackend(KMeansVariantsBackend):
         var tree = read_i32(nodes, node_count) if node_count > 0 else List[Int32]()
         var ops = DeviceOps()
         var xs = ops.put_addr(source, count)
-        var labels = bisect_predict_slot(ops, xs, rows, features, c, tree)
+        var labels = bisect_predict_slot(ops, xs, rows, features, c, tree, labels_word)
         _ = ops^
         _ = c^
         _ = tree^

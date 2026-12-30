@@ -44,7 +44,7 @@ from max.gpu.sync import barrier
 
 from core.soft_f64 import SF64_ZERO, sf64_add, sf64_log
 from core.shuffle_iterator import FeistelBijection
-from core.fold_x_device import fold_x_fill, fold_x_store_into
+from core.fold_x_device import fold_x_fill, fold_x_fill_at, fold_x_store_into
 from core.fold_x_wide import fold_x_wide_store
 from svm.estimator import _family_ctx
 from svm.impl.svc_rows import (
@@ -340,8 +340,16 @@ def _grid(count: Int) -> Int:
 def _up_u32(ctx: DeviceContext, addr: Int, count: Int) raises -> DeviceBuffer[DType.uint32]:
     var buf = ctx.enqueue_create_buffer[DType.uint32](max(1, count))
     if count > 0 and addr != 0:
-        ctx.enqueue_copy(dst_buf=buf.create_sub_buffer[DType.uint32](0, count), src_ptr=U32P(unsafe_from_address=addr))
+        # host words, or the hand-off slot a negative address names (lane w1132b: the machines' decisions)
+        fold_x_fill_at(ctx, buf.create_sub_buffer[DType.uint32](0, count), addr, 0, count)
     return buf^
+
+
+def codes_i32_kernel(src: MutPointer[UInt64, MutAnyOrigin], dst: MutPointer[Int32, MutAnyOrigin], n: Int32):
+    """One thread a row: an epilogue's 8-byte class code as an int32 word, integer to integer."""
+    var i = Int(block_idx.x) * FOLD_TPB + Int(thread_idx.x)
+    if i < Int(n):
+        dst[unsafe_offset=i] = Int32(Int(src[unsafe_offset=i]))
 
 
 def _up_i32(ctx: DeviceContext, addr: Int, count: Int) raises -> DeviceBuffer[DType.int32]:
@@ -413,7 +421,12 @@ def device_pair_epilogue(
         if n_out32 > 0:
             fold_x_store_into(ctx, out_addr, d_o32.create_sub_buffer[DType.float32](0, n_out32), n_out32)
         elif mode == EPI_VOTES or mode == EPI_BINARY_CODES:
-            raise Error("svc epilogue: class codes are not left in a hand-off slot of float32 rows")
+            # a predict's codes, in a slot of int32 words (lane w1132b; MEMBER_DEVICE_DST_CODES)
+            var d_codes = ctx.enqueue_create_buffer[DType.int32](n)
+            ctx.enqueue_function[codes_i32_kernel](d_o64.unsafe_ptr(), d_codes.unsafe_ptr(), Int32(n),
+                                                   grid_dim=_grid(n), block_dim=FOLD_TPB)
+            fold_x_store_into(ctx, out_addr, d_codes, n)  # waits
+            _ = d_codes^
         else:
             fold_x_wide_store(ctx, d_o64, out_addr, n_out64)
     elif n_out32 > 0:

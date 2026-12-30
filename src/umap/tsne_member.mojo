@@ -63,6 +63,9 @@ from core.member_abi import (
     MEMBER_FIT_OPTIONS, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_BLOCK_HISTORY,
     member_publish, member_call_from_spans, member_unsupported, MEMBER_FIT_OUTPUT_HELD,
 )
+from core.member_abi import MEMBER_DEVICE_X_FIT  # lane w1132b: a fit's X in a slot
+from core.member_device_io import MemberHanded, member_handoff_route
+from core.member_predict_dst import member_call_at
 from core.sparse_result import dense_f32_result  # a fit output asked with no dst (a leaf module)
 from core.fit_history import FitHistory
 from core.member_history import fit_option, history_asked, history_export, history_import, history_walk_count
@@ -425,7 +428,9 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
 def _tsne_member(operation: Int, address: Int) raises -> Int:
     var call = _CallPtr(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
-        return _CAPABILITIES
+        # (lane w1132b) a fit's X in a hand-off slot: the PCA start (`_pca_start`) and the t-SNE entry (x_ann/tsne_device.mojo)
+        # each copy the slot's words into a buffer of their own and test them there; the state keeps none of X
+        return _CAPABILITIES | (MEMBER_DEVICE_X_FIT if member_handoff_route(call[].route) else 0)
     if operation == MEMBER_OP_NEW:
         if not call[].params or not _param_count_fits(call):
             raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a TSNE member takes thirteen parameters and its metric's values (kind, n_components, max_iter, the "
@@ -474,7 +479,14 @@ def tsne_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, 
     result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The member entry of TSNE (schema `MEMBER_ABI`)."""
     try:
-        var word = _tsne_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        var address = member_call_from_spans(operation, aa, na, np, nf)
+        var call = member_call_at(address)
+        var handed = MemberHanded(call, operation, _EST, True, True)  # (one compare for a host X)
+        var word = 0
+        try:
+            word = _tsne_member(operation, address)
+        finally:
+            handed.close(call)
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

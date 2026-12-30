@@ -445,12 +445,7 @@ def _dbscan_fit_rows(
     ctx.synchronize()
 
     if has_weights:
-        ctx.enqueue_copy(
-            dst_buf=w,
-            src_ptr=MutPointer[Float32, MutUntrackedOrigin](
-                unsafe_from_address=sample_weight_addr
-            ),
-        )
+        fold_x_fill(ctx, w, sample_weight_addr, n_samples)  # host weights, or the hand-off slot a negative address names
     ctx.synchronize()
 
     var passes = dbscan_fit_impl_weighted(

@@ -1,0 +1,9 @@
+diff --git a/cluster/kmeans_member.mojo b/cluster/kmeans_member.mojo
+--- a/cluster/kmeans_member.mojo
++++ b/cluster/kmeans_member.mojo
+@@ -546,4 +546,4 @@
+         mask |= MEMBER_DEVICE_DST_CODES
+         # and a fit's sample weights beside X (cluster/estimator.mojo `kmeans_fit`)
+-        mask |= MEMBER_DEVICE_W_FIT
++        mask |= 0  # SABOTAGE w1132b-weights-at-home: a fit says it reads its sample weights on the host
+     return mask

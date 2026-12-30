@@ -28,7 +28,9 @@ struct VariantsHostBackend(KMeansVariantsBackend):
 
     @staticmethod
     def tree_predict(source: Int, count: Int, centers: Int, center_count: Int,
-                     nodes: Int, node_count: Int, rows: Int, features: Int) raises -> List[Int32]:
+                     nodes: Int, node_count: Int, rows: Int, features: Int, labels_word: Int) raises -> List[Int32]:
+        if labels_word < 0:
+            raise Error("KMeans variants native provider: the host image makes no hand-off slot")
         var x = read_f32(source, count) if count > 0 else List[Float32]()
         var c = read_f32(centers, center_count) if center_count > 0 else List[Float32]()
         var tree = read_i32(nodes, node_count) if node_count > 0 else List[Int32]()

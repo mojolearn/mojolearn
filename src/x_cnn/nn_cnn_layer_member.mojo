@@ -62,7 +62,7 @@ attribute assignment of Python is the import of that block):
                    bn1.bias, bn1.running_mean, bn1.running_var, conv2.weight, bn2.* , then downsample.0.weight,
                    downsample.1.* with the shortcut)
 
-THE STORE: `MojolearnNnCnnLayerMemberStoreV1` (fixed chunks; the lock covers mint, free and lookup only). SECOND
+THE STORE: `MojolearnNnCnnLayerMemberStoreV4` (fixed chunks; the lock covers mint, free and lookup only). SECOND
 BINARY: compiled into the C library only; no Python image publishes or reads it. SERIAL BY NATURE: the store's
 bookkeeping and the method dispatch (once per call); the numerical work is the image's own parallel kernels.
 """
@@ -186,8 +186,8 @@ struct NnCnnSlot(Copyable, Movable, Defaultable):
 # store the untagged word (`call[].state - NN_CNN_HANDLE_TAG`); a handle at or below the tag is an untagged word <= 0,
 # which the store refuses as the old `_lookup` did. V2: the store became MemberStoreTable[NnCnnSlot] (generation /
 # live moved from the slot to the store's cell); name and version moved together.
-# V3 (lane w776): the slot gained `saved`.
-comptime _STORE = MemberStore[NnCnnSlot, "MojolearnNnCnnLayerMemberStoreV3", 3, "CNN layer", _CHUNK, _INDEX_SPAN]
+# V3 (lane w776): the slot gained `saved`. V4 (lane w1134): NnCnnConv gained `dxg_dev` and `dx_dev` (the grouped backward on the GPU).
+comptime _STORE = MemberStore[NnCnnSlot, "MojolearnNnCnnLayerMemberStoreV4", 4, "CNN layer", _CHUNK, _INDEX_SPAN]
 comptime _SlotP = MutPointer[NnCnnSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
 

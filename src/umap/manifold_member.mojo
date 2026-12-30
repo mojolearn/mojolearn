@@ -140,7 +140,7 @@ from core.member_abi import MEMBER_DEVICE_DST_TRANSFORM  # audit w1042a: `_embed
 from core.member_device_io import (
     member_handoff_finite, member_handoff_route, member_handoff_write_list, member_is_handoff, member_word_view,
 )
-from core.member_abi import MEMBER_DEVICE_X_FIT
+from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_TRANSFORM
 from core.prep_entry_table import xp_transport_call
 from core.transport_abi import XP_DEV_ADOPT
 from core.member_handed_dst import MemberHandedDst
@@ -1692,6 +1692,9 @@ def _transform(slot: _SlotPtr, call: _CallPtr) raises:
         raise Error("TypeError: Sparse data was passed for X, but dense data is required. Use '.toarray()' to convert "
             + "to a dense numpy array. (UMAP takes dense X only.)")
     _no_columns(call)
+    if member_is_handoff(call[].x):
+        _transform_handed(slot, call)
+        return
     if call[].row_index.rows == 0:
         _dense(call[].x, "X")
         _transform_rows(slot, call, call[].x.data, call[].x.rows, call[].x.cols)
@@ -1707,6 +1710,23 @@ def _transform(slot: _SlotPtr, call: _CallPtr) raises:
     var gathered = member_scope_rows_in(call[], call[].route.entry, METRICS_STORE_PREFIX, False, _EST)
     _transform_rows(slot, call, gathered.source, gathered.rows, gathered.cols)
     _ = gathered.rows  # the gathered queries stay alive through the transform call above
+
+
+def _transform_handed(slot: _SlotPtr, call: _CallPtr) raises:
+    """The transform of rows in a caller's hand-off slot (lane w1132): copied device to device into a slot of the metrics
+    store, where the entry reads its queries (a fold's come the same way), and freed when it answered. The entry tests them
+    there. Before: the rows came home and went up again. Once per such call."""
+    var x = call[].x
+    if call[].row_index.rows > 0:
+        raise Error("mojolearn: internal error (please report it): a UMAP member reads a hand-off X whole (no row index)")
+    var store = metrics_store_find(entry_ref_mode(call[].route.entry), entry_ref_vendor(call[].route.entry))
+    if not store:
+        raise Error("mojolearn: internal error (please report it): a UMAP member was handed a slot without the metrics store")
+    var taken = xp_transport_call(store.value(), XP_DEV_ADOPT, List[Int](), [x.data, x.rows * x.cols])
+    try:
+        _transform_rows(slot, call, fold_x_word(taken), x.rows, x.cols)
+    finally:
+        arena_cache_free(store.value(), taken)
 
 
 def _transform_rows(slot: _SlotPtr, call: _CallPtr, q_word: Int, nq: Int, d: Int) raises:
@@ -2313,6 +2333,7 @@ def _manifold_member(operation: Int, address: Int) raises -> Int:
             caps |= MEMBER_DEVICE_DST_TRANSFORM
             if (caps & MEMBER_CAN_SCOPE) != 0:
                 caps |= MEMBER_DEVICE_X_FIT  # (`_fit_handed`: a fit keeps its rows in the metrics store)
+                caps |= MEMBER_DEVICE_X_TRANSFORM  # (lane w1132: `_transform_handed`)
         return caps
     if operation == MEMBER_OP_NEW:
         if not _words_whole(call):

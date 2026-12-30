@@ -64,7 +64,8 @@ def flowsom_run[O: ClusterOps](mut ops: O, operation: Int, aa: Int, pp: Int, ff:
         var codes = read_f32(_word(aa, 1), m * d)
         var has_meta = _word(aa, 3) != 0
         var meta = _i32(_word(aa, 3), m if has_meta else 0)
-        fitted = flowsom_map(ops, x, codes, imp, meta, n, d, m, _word(pp, 6), has_imp, has_meta, x_slot)
+        fitted = flowsom_map(ops, x, codes, imp, meta, n, d, m, _word(pp, 6), has_imp, has_meta, x_slot,
+                             _word(aa, 5))  # address 5: a map's int32 answer slot (lane w1132b; 0: home)
     else:
         if xdim < 1 or ydim < 1 or xdim * ydim != m:
             raise Error("flowsom ABI: invalid grid")
@@ -80,14 +81,14 @@ def flowsom_run[O: ClusterOps](mut ops: O, operation: Int, aa: Int, pp: Int, ff:
         if p.rlen < 1 or p.mst < 1:
             raise Error("flowsom ABI: rlen and mst must be positive")
         if operation == FLOWSOM_SOM:
-            fitted = flowsom_som(ops, x, codes0, imp, p)
+            fitted = flowsom_som(ops, x, codes0, imp, p, x_slot)
         else:
             var q = MetaParams(_word(pp, 12), _word(pp, 13), _word(pp, 14), _word(pp, 15), _word(pp, 16),
                                UInt64(_word(pp, 10)))
             if (m < 2 or q.n_clusters < 1 or q.n_clusters > m or q.ms < 2 or q.ms > m or q.k_inner < 1
                     or q.k_inner > q.ms or q.reps < 1):
                 raise Error("flowsom ABI: invalid metaclustering sizes")
-            fitted = flowsom_fit(ops, x, codes0, imp, p, q)
+            fitted = flowsom_fit(ops, x, codes0, imp, p, q, x_slot)
     var dst = MutPointer[FlowsomResult, MutUntrackedOrigin](unsafe_from_address=_word(aa, 4))
     dst[] = fitted^
     _ = x^

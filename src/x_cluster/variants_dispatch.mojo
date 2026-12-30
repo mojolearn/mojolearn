@@ -27,7 +27,7 @@ trait KMeansVariantsBackend:
                 ints: List[Int], floats: List[Float64]) raises -> ClusterOut: ...
     @staticmethod
     def tree_predict(source: Int, count: Int, centers: Int, center_count: Int,
-                     nodes: Int, node_count: Int, rows: Int, features: Int) raises -> List[Int32]: ...
+                     nodes: Int, node_count: Int, rows: Int, features: Int, labels_word: Int) raises -> List[Int32]: ...
     @staticmethod
     def prepare(centers: Int, clusters: Int, features: Int) raises -> Int: ...
     @staticmethod
@@ -115,7 +115,7 @@ def kmeans_variants_dispatch[K: KMeansVariantsBackend](operation: Int,
                 raise Error("KMeans variants native ABI: invalid tree query request")
             var value = VariantsResult()
             value.labels = K.tree_predict(_word(aa, 0), _word(pp, 0), _word(aa, 1),
-                _word(pp, 1), _word(aa, 2), _word(pp, 2), _word(pp, 3), _word(pp, 4))
+                _word(pp, 1), _word(aa, 2), _word(pp, 2), _word(pp, 3), _word(pp, 4), _word(pp, 5))
             var dst = MutPointer[VariantsResult, MutUntrackedOrigin](unsafe_from_address=_word(aa, 3))
             dst[] = value^
         else:

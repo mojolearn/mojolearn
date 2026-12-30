@@ -74,8 +74,8 @@ struct BgmmDriver(Copyable, Movable):
 
     def score(self, source: VariantsSpan, auxiliary: VariantsSpan, rows: Int, features: Int,
               components: Int, flags: Int, mut result: BgmmResultSlot, proba_word: Int = 0) raises:
-        """`proba_word`: a hand-off slot's negative word: the probabilities (flag 1) go there on the device and the
-        result holds nothing; 0: every answer in the result."""
+        """`proba_word`: a hand-off slot's negative word: the probabilities (flag 1) or, with flags 0, the labels go there
+        on the device and the result holds nothing; 0: every answer in the result."""
         var a: Array[Int, 3] = [source.address, auxiliary.address, result.address()]
         var p: Array[Int, 7] = [source.count, auxiliary.count, rows, features, components, flags, proba_word]
         var f: Array[Float64, 0] = []

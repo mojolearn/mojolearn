@@ -40,6 +40,7 @@ from core.member_abi import (
     MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_DST_TRANSFORM,
     MEMBER_DEVICE_DST_PREDICT, MEMBER_SLOT_UNMADE, MEMBER_SPLITS_GIVEN, MEMBER_DEVICE_X_STEP, MEMBER_OP_PARTIAL_FIT,
 )
+from core.member_dtypes import member_dtype_bytes  # lane w1132b: an answer of any element type
 from core.device_route import DeviceRoute, DEVICE_CPU
 from core.entry_table import EntryRef, entry_ref_unresolved
 from core.store_entry_table import xp_store_ref
@@ -51,7 +52,7 @@ from core.transport_abi import (
     XP_DEV_TAKE_ROWS, XP_DEV_CATEGORY_CODES, XP_DEV_MARKS, XP_DEV_LENT, XP_DEV_ENTRIES, XP_DEV_CLASS_ROWS,
     XP_DEV_LABEL_CODES, XP_DEV_INTS_F32,
     XP_DEV_WEIGHT_MARKS, XP_DEV_CLASS_COUNTS, XP_DEV_CLASS_WEIGHT_ROWS, XP_DEV_BLOCK, XP_DEV_CODES_MAPPED,
-    XP_DEV_INFINITE,
+    XP_DEV_INFINITE, XP_DEV_ANSWER, XP_DEV_ANSWERED, XP_DEV_LABELS, XP_DEV_WIDENED,
     BLOCK_PART_SLOT, BLOCK_PART_HOST, BLOCK_PART_INTS, BLOCK_PART_ZEROS,
 )
 from core.fold_x_word import fold_x_slot, fold_x_word
@@ -59,6 +60,7 @@ from core.fold_x_word import fold_x_slot, fold_x_word
 # included (one slot lookup and one atomic add per note; a note is once per hand-off, never per row), so
 # checks/native_tests/w25_pipeline.mojo asserts "no host crossing between device steps" in the unit front too.
 from core.resident_upload_count import handoff_crossing_note, handoff_slot_note
+from core.result_array import ResultArray, result_device_field  # lane w1132: `MemberAnswer`
 
 
 @always_inline
@@ -508,25 +510,28 @@ def member_handoff_route(route: DeviceRoute) -> Bool:
 
 
 struct MemberHandoff(Movable):
-    """One hand-off slot the CALLER owns (module note): the store of the image it lives in, its id (-1: none) and its
-    shape (float32 rows x cols, row-major)."""
+    """One hand-off slot the CALLER owns (module note): the store of the image it lives in, its id (-1: none), its
+    shape (rows x cols, row-major) and what its four-byte words are: float32 rows, or (lane w1132b) int32 class codes, which
+    only integer forms read or write (core/member_abi.mojo MEMBER_DEVICE_DST_CODES)."""
     var store: EntryRef
     var slot: Int
     var rows: Int
     var cols: Int
+    var dtype: Int
 
     def __init__(out self):
         self.store = entry_ref_unresolved()
         self.slot = -1
         self.rows = 0
         self.cols = 0
+        self.dtype = MEMBER_F32
 
     def given(self) -> Bool:
         return self.slot >= 0
 
     def view(self) -> MemberMatrix:
         """The slot as a MEMBER_HOME_HANDOFF view (X of the next step, or the dst of the step that writes it)."""
-        var m = MemberMatrix(self.slot, self.rows, self.cols, MEMBER_F32)
+        var m = MemberMatrix(self.slot, self.rows, self.cols, self.dtype)
         m.home = MEMBER_HOME_HANDOFF
         return m
 
@@ -558,10 +563,12 @@ def member_handoff_adopt(route: DeviceRoute, view: MemberMatrix) raises -> Membe
     return h^
 
 
-def member_handoff_new(route: DeviceRoute, rows: Int, cols: Int) raises -> MemberHandoff:
-    """A fresh hand-off slot of rows x cols float32 words on the image of `route` (XP_DEV_CREATE: no upload; the
-    member that writes it writes every word before any read). The caller frees it with `member_handoff_free`."""
+def member_handoff_new(route: DeviceRoute, rows: Int, cols: Int, dtype: Int = MEMBER_F32) raises -> MemberHandoff:
+    """A fresh hand-off slot of rows x cols float32 words (or int32 codes: `dtype` MEMBER_I32) on the image of `route`
+    (XP_DEV_CREATE: no upload; the member that writes it writes every word before any read). The caller frees it with
+    `member_handoff_free`."""
     var h = MemberHandoff()
+    h.dtype = dtype
     h.store = xp_store_ref(route.mode, route.vendor)
     h.rows = rows
     h.cols = cols
@@ -622,6 +629,80 @@ struct MemberLent(Movable):
             member_handoff_free(self.slot)
         except:
             pass  # (the call's own answer or refusal stands; the store keeps the slot)
+
+
+def member_handoff_copy(route: DeviceRoute, view: MemberMatrix) raises -> MemberHandoff:
+    """A fresh slot holding the rows of the slot `view` names (its hand-off view, or its word: `member_handoff_enter`),
+    copied device to device (XP_DEV_BLOCK of one part): the rows a FIT keeps, for the carrier's slot goes when the fit
+    returns (THE LIFETIME RULE, core/member_abi.mojo). One copy and one wait, once per such fit. The caller frees it."""
+    var parts = MemberBlockParts()
+    parts.slot(member_slot_of(view), view.rows * view.cols)
+    var h = member_handoff_block(route, parts)
+    h.rows = view.rows
+    h.cols = view.cols
+    return h^
+
+
+struct MemberAnswer(Movable):
+    """AN ANSWER THAT STAYS ON THE DEVICE (lane w1132): the words of a member's answer to a caller that keeps answers
+    where its input lies (a Session's estimator node), as the hand-off dst the member writes (`view`: float32 rows, or int32
+    codes) and then as the RESULT's device field (`field`), whose words the RESULT owns. The slot stands over those words
+    themselves (XP_DEV_ANSWER), so nothing is copied between the two. `dtype`: the field's elements; a slot of eight-byte
+    ones is written by `labels_of` alone. An operation that raises before `field` leaves both to this
+    value's end, which frees them (XP_DEV_ANSWERED with the owner). Two store calls and one wait an answer, in the place of
+    a host buffer, a download and the next node's upload."""
+    var slot: MemberHandoff
+    var made: List[Int64]        # the words' device address, their owner, its free word, DLPack's device type
+
+    def __init__(out self, route: DeviceRoute, rows: Int, cols: Int, dtype: Int = MEMBER_F32) raises:
+        self.made = List[Int64](length=4, fill=Int64(0))
+        self.slot = MemberHandoff()
+        self.slot.store = xp_store_ref(route.mode, route.vendor)
+        self.slot.rows = rows
+        self.slot.cols = cols
+        self.slot.dtype = dtype
+        var at: List[Int] = [Int(self.made.unsafe_ptr())]
+        self.slot.slot = xp_transport_call(self.slot.store, XP_DEV_ANSWER, at, [rows * cols * member_dtype_bytes(dtype) // 4])
+        handoff_slot_note()
+
+    def view(self) -> MemberMatrix:
+        return self.slot.view()
+
+    def labels_of(self, src: MemberHandoff, scores: Bool, table: List[Int32], classes: Int) raises -> Bool:
+        """The answer's labels, made on the device (XP_DEV_LABELS; lane w1132b) of the slot `src`: the int32 class codes a
+        member left there, or (`scores`) the float32 rows whose class each row names. `table`: the `classes` labels of each
+        column, the answer's elements as int32 words. No row comes home. False: a code of no class. One launch, one wait."""
+        var at: List[Int] = [Int(table.unsafe_ptr())]
+        var said = xp_transport_call(self.slot.store, XP_DEV_LABELS, at,
+                                     [src.slot, self.slot.rows, self.slot.cols, src.cols if scores else 0, classes,
+                                      member_dtype_bytes(self.slot.dtype) // 4, self.slot.slot])
+        _ = len(table)  # read through its address above
+        return said == 0
+
+    def widened_of(self, src: MemberHandoff) raises:
+        """The answer's float64 elements, the float32 words of the slot `src` widened exactly on the device (XP_DEV_WIDENED;
+        lane w1132b). One launch, one wait."""
+        _ = xp_transport_call(self.slot.store, XP_DEV_WIDENED, List[Int](),
+                              [src.slot, self.slot.rows * self.slot.cols, self.slot.slot])
+
+    def field(mut self, var name: String, shape: List[Int]) raises -> ResultArray:
+        """The answer as the RESULT field `name` of `shape`: its NaN words published where they lie, the queue drained, the
+        slot given back, and the words the RESULT's from here."""
+        var slot = self.slot.slot
+        _ = xp_transport_call(self.slot.store, XP_DEV_ANSWERED, List[Int](),
+                              [slot, Int(self.made[0]), self.slot.rows * self.slot.cols, 0, self.slot.dtype])
+        self.slot.slot = -1
+        return result_device_field(name^, self.slot.dtype, shape, Int(self.made[0]), Int(self.made[3]), 0, Int(self.made[1]),
+                                   Int(self.made[2]))
+
+    def __deinit__(deinit self):
+        if self.slot.slot >= 0:
+            try:
+                _ = xp_transport_call(self.slot.store, XP_DEV_ANSWERED, List[Int](),
+                                      [self.slot.slot, Int(self.made[0]), self.slot.rows * self.slot.cols, Int(self.made[1]),
+                                       self.slot.dtype])
+            except:
+                pass  # (the call's own refusal stands)
 
 
 def member_handoff_columns(route: DeviceRoute, src: MemberMatrix, cols: List[Int32], dst: MemberMatrix, offset: Int,

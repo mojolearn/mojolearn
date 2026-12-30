@@ -79,7 +79,8 @@ from core.member_abi import (
     MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64,
 )
 from core.member_convert import member_convert
-from core.member_set_run import member_set_turn
+from core.member_device_io import member_handoff_free, member_word_view, member_x_word  # lane w1132b: X in a slot
+from core.member_set_run import member_set_turn, member_slot_drawn
 from core.member_notices import member_notice_add, member_notices_take
 from core.member_notice_code_boost_overflow import MEMBER_NOTICE_BOOST_OVERFLOW
 from ensemble.forest_calls import (
@@ -150,7 +151,7 @@ def _member_fit(mut plan: AdaFitPlan, index: Int, x: Int, y: Int, weights: Int, 
     _member_seed(plan, index)
     var call = member_new(plan.member_plan)
     try:
-        call.x = MemberMatrix(x, plan.n, plan.d, MEMBER_F32)
+        call.x = member_word_view(x, plan.n, plan.d)  # (host rows, or the slot a word below 0 names: lane w1132b)
         if f_order:
             call.flags |= MEMBER_X_F_ORDER  # x is the caller's column-major copy (plan.xcm), made once per fit
         if plan.classifier:
@@ -201,7 +202,7 @@ def _unit_predict(plan: AdaFitPlan, index: Int, state: Int, dst: Int, mut wide: 
     _ = member_outputs_of(unit, asked, MEMBER_OP_PREDICT)
     var own = MEMBER_I32 if plan.classifier else MEMBER_F32
     var call = member_call_staged(unit, state)
-    call.x = MemberMatrix(plan.x, plan.n, plan.d, MEMBER_F32)
+    call.x = member_word_view(plan.x, plan.n, plan.d)
     if asked.out_dtype != (MEMBER_I64 if plan.classifier else MEMBER_F64):
         call.dst = MemberMatrix(dst, plan.n, 1, own)
         _ = member_call(unit.member, MEMBER_OP_PREDICT, call)
@@ -220,7 +221,7 @@ def _member_predict(plan: AdaFitPlan, index: Int, state: Int, dst: Int, mut wide
         _unit_predict(plan, index, state, dst, wide)
         return
     var call = member_call_staged(plan.member_plan, state)  # its call-stage option words (lane nested-meta P3 a2)
-    call.x = MemberMatrix(plan.x, plan.n, plan.d, MEMBER_F32)
+    call.x = member_word_view(plan.x, plan.n, plan.d)
     call.dst = MemberMatrix(dst, plan.n, 1, MEMBER_I32 if plan.classifier else MEMBER_F32)
     _ = member_call(plan.member_plan.member, MEMBER_OP_PREDICT, call)
 
@@ -436,7 +437,7 @@ def ada_fit_run(mut plan: AdaFitPlan) raises -> AdaFitResult:
             pred_values = List[Float32](length=max(n, 1), fill=0.0)
             rows = List[Int32](length=max(n, 1), fill=0)
             yr = List[Float32](length=max(n, 1), fill=0.0)
-            if plan.session == 0 or plan.member_route:
+            if (plan.session == 0 or plan.member_route) and plan.x >= 0:  # (a slot's rows are gathered in a slot)
                 xg = List[Float32](length=max(n * plan.d, 1), fill=0.0)
                 if not plan.member_route:
                     xc = List[Float32](length=max(n * plan.d, 1), fill=0.0)
@@ -478,6 +479,15 @@ def ada_fit_run(mut plan: AdaFitPlan) raises -> AdaFitResult:
                     var x_addr = plan.xcm if f_order else plan.x  # locals: `plan` is passed mutably beside them
                     var codes_addr = plan.codes
                     handle = _member_fit(plan, it, x_addr, codes_addr, w_addr, f_order)
+                elif plan.x < 0:
+                    # (lane w1132b) the drawn rows of an X in a hand-off slot, gathered on the device into the round's slot
+                    _target_check(plan, Int(yr.unsafe_ptr()), n)
+                    var drawn = member_slot_drawn(plan.member_plan.route, plan.x, n, plan.d, Int(rows.unsafe_ptr()), n, 0, 0,
+                                                  False)
+                    try:
+                        handle = _member_fit(plan, it, member_x_word(drawn.view()), Int(yr.unsafe_ptr()), 0, False)
+                    finally:
+                        member_handoff_free(drawn)
                 else:
                     # the drawn rows' row-major gather (the forest door's
                     # `_gather`), checked and fitted unweighted

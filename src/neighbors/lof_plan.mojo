@@ -181,6 +181,15 @@ def lof_offset(driver: XnDriver, score: Int, count: Int, contamination: Float64)
     return Float64(Float32(lof_percentile(driver, score, count, q)))
 
 
+def lof_sign_into(driver: XnDriver, score: Int, dst: Int, count: Int, mode: Int, threshold: Float64) raises:
+    """The labels -1 and 1 of `count` scores into the int32 words at `dst`: a host address, or the hand-off slot a negative
+    word names (lane w1132b)."""
+    var a: Array[Int, 2] = [score, dst]
+    var p: Array[Int, 2] = [count, mode]
+    var f: Array[Float64, 1] = [threshold]
+    _ = driver.run("p2m_sign_label", a, p, f)
+
+
 struct LofLabelsPlan(Movable):
     var labels: List[Int32]
 
@@ -190,10 +199,7 @@ struct LofLabelsPlan(Movable):
     def classify(mut self, driver: XnDriver, score: Int, mode: Int, threshold: Float64) raises:
         if len(self.labels) == 0:
             return
-        var a: Array[Int, 2] = [score, lof_i32_address(self.labels)]
-        var p: Array[Int, 2] = [len(self.labels), mode]
-        var f: Array[Float64, 1] = [threshold]
-        _ = driver.run("p2m_sign_label", a, p, f)
+        lof_sign_into(driver, score, lof_i32_address(self.labels), len(self.labels), mode, threshold)
 
     def write_i64(self, dst: Int) raises:
         if admitted_cast_elements(lof_i32_address(self.labels), 2, dst, 3, len(self.labels)) != 0:
