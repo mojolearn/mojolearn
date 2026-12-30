@@ -239,7 +239,7 @@ from core.seam_metrics import seam_score_r2_weighted  # the library's one R^2 bo
 from core.reg_check_weights import reg_check_weights
 from core.member_abi import MEMBER_CAN_WEIGHTED_SCORE
 from x_linear.door_run import xl_deviance_run
-from x_linear.door_run import xl_ridge_per_target_at, xl_ridge_target_columns
+from x_linear.door_run import xl_ridge_target_columns
 from core.device_route import DEVICE_GPU
 from core.member_abi import MEMBER_CODES_OF_DECISION, MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
 from core.member_handed_dst import MemberHandedDst
@@ -284,7 +284,7 @@ from x_linear.door_run import xl_logcv_work
 from x_linear.ridge_scoring import (  # RidgeCV's and RidgeClassifierCV's `scoring` (lane w708a)
     XlRidgeScorer, XlScoredSide, XlLooPredictions, ridge_best_mean,
 )
-from x_linear.ridge import ridge_alpha_scored
+from x_linear.ridge import ridge_alpha_scored, ridge_per_target_at
 from x_linear.door_run import (
     ALGO_GLM, ALGO_HUBER, ALGO_BAYES, ALGO_ARD, ALGO_LARS, ALGO_QUANTILE, LINK_IDENTITY, LINK_EXP,
     ALGO_ENETCV, ALGO_LOGCV, ALGO_ISOTONIC, ALGO_ISOTONIC_PREDICT, ROWS_LRCV_PROBA, XlClassPrepRequest,
@@ -1226,7 +1226,7 @@ def _ridge_cv_fit(slot: _SlotP, call: _CallP, p: List[Float64], intercept: Int, 
         if per_target:
             # scikit-learn's alpha_ and best_score_ of shape (n_targets,): each target's own first best alpha (the
             # user's value; index 0 when no alpha's factor was trusted and the fit is the float-float one at it)
-            var at = xl_ridge_per_target_at(n, d, grid, t_n, store)
+            var at = ridge_per_target_at(n, d, t_n, grid, store)
             for t in range(t_n):  # small-loop(the targets' choices)
                 chosen_alphas.append(p[5 + max(Int(result[at + t]) - 1, 0)])
                 chosen_scores.append(-Float64(result[at + t_n + t]))
