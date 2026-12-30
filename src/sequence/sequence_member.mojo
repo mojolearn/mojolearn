@@ -1337,7 +1337,7 @@ def _fit_c_views(slot: _SlotP, call: _CallP, partial: Bool) raises:
             if v_floats:
                 y_val = call[].eval_y.data
             elif call[].eval_y.data < 0:
-                v_cast = v_count # (lane w1198: codes in a slot, cast there below, beside the hold-out's gathers)
+                v_cast = v_count  # (lane w1198: codes in a slot, cast there below, beside the hold-out's gathers)
             else:
                 v_codes = List[Float32](length=v_count, fill=0.0)
                 xseq_codes_f32(_I32P(unsafe_from_address=call[].eval_y.data),
