@@ -95,10 +95,10 @@ def _stage_mean(staged: Int, y: Int, w: Int, flags: List[UInt8], n: Int, stages:
 
 
 def _stage_threshold(staged: Int, y: Int, weights: List[Float32], n: Int, stages: Int, stage: Int,
-                     level: UInt64, initial_step: Int) raises -> Float32:
+                     level: UInt64, initial_step: Int, mut residuals: List[Float32]) raises -> Float32:
     """(audit w1049a) A Huber fit's threshold of one stage (gbdt/gb_oob_body.mojo GB_OOB_HUBER): the residuals split
-    over the host workers, then the fit's own sample quantile. Of a Huber fit with subsample < 1 only."""
-    var residuals = List[Float32](length=n, fill=Float32(0.0))
+    over the host workers into `residuals` (the curve's one list of n words, written whole each stage), then the fit's
+    own sample quantile. Of a Huber fit with subsample < 1 only."""
     var tasks = host_predict_task_count_work(n, n)
     var chunk = host_predict_chunk(n, tasks)
     var xp = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=staged)
@@ -127,14 +127,15 @@ def gb_oob_curve_host(staged: Int, y: Int, w: Int, n: Int, stages: Int, dim: Int
     var weights = List[Float32]()
     if loss == GB_OOB_HUBER and w != 0:
         weights = read_f32(w, n)
-    var op = MutPointer[UInt64, MutAnyOrigin](unsafe_from_address=dst)
+    var residuals = List[Float32](length=n if loss == GB_OOB_HUBER else 0, fill=Float32(0.0))
+    var op= MutPointer[UInt64, MutAnyOrigin](unsafe_from_address=dst)
     for s in range(stages):  # driver-loop: over the stages (each stage's draw continues the previous one's seeds)
         _stage_draws(seeds, flags, n, subsample)
         var first = alpha  # the loss's parameter for the initial prediction, and for this stage
         var own = alpha
         if loss == GB_OOB_HUBER:
             first = GB_OOB_HUBER_FIRST
-            own = sf64_from_f32(_stage_threshold(staged, y, weights, n, stages, s, alpha, initial_step))
+            own = sf64_from_f32(_stage_threshold(staged, y, weights, n, stages, s, alpha, initial_step, residuals))
         if s == 0:
             op[unsafe_offset=0] = _stage_mean(staged, y, w, flags, n, stages, dim, -1, loss, first, initial_step)
         op[unsafe_offset=s + 1] = _stage_mean(staged, y, w, flags, n, stages, dim, s, loss, own, initial_step)
