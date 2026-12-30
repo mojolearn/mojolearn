@@ -100,6 +100,7 @@ from core.member_abi import MEMBER_DEVICE_DST_PREDICT  # lane w1041: `MemberHand
 from core.member_handed_dst import MemberHandedDst
 from core.member_predict_dst import member_call_at
 from core.member_device_io import MemberHanded, member_handoff_route
+from core.member_device_io import member_handoff_home, member_word_view  # lane w1198: `_wide_lengths`
 from core.fold_x_word import fold_x_slot, fold_x_word
 from core.prep_entry_table import xp_transport_call
 from core.transport_abi import XP_DEV_ADOPT
@@ -1889,7 +1890,8 @@ def _predict(slot: _SlotP, call: _CallP, proba: Bool) raises:
     _fitted_program(slot)
     var lengths = List[Float32]()
     var lengths_at = _lengths_into(seq_array(call, 0), n, lengths, "lengths")
-    var graph = _graph(seq_array(call, 1), seq_array(call, 2), slot[].sample, slot[].ranked)
+    _lengths_refuse_there(slot, call, lengths_at, n, "predict")
+    var graph =_graph(seq_array(call, 1), seq_array(call, 2), slot[].sample, slot[].ranked)
     var sources: List[CastIn] = [_cast_in(x, "X")]
     var flag = OUT_AUTOCAST_F16 if half else 0
     var options: List[Int] = [n, 4096, transform + flag]
@@ -5523,7 +5525,7 @@ def _wide_fit(slot: _SlotP, call: _CallP) raises:
     var class_dtype = y.dtype & 255
     var classes = List[UInt8](length=n * yd.itemsize if labels else 0, fill=0)
     var data = WideData(xd, yd, labels, Int(classes.unsafe_ptr()))
-    data.lens = _wide_lengths(lengths_a, n, plan, "lengths")
+    data.lens = _wide_lengths(call[].route, lengths_a, n, plan, "lengths")
     if vcount != 0:
         if vcount != 2 and vcount != 3:
             raise Error("ValueError: validation_data must be (X, y), or (X, y, lengths) with lengths")
@@ -5551,7 +5553,7 @@ def _wide_fit(slot: _SlotP, call: _CallP) raises:
         data.VX = vxd
         data.VY = vyd
         if vcount == 3:
-            data.vlens = _wide_lengths(seq_array(call, _FA_VALIDATION + 2), vxd.rows, plan, "validation lengths")
+            data.vlens = _wide_lengths(call[].route, seq_array(call, _FA_VALIDATION + 2), vxd.rows, plan, "validation lengths")
     # the starting buffers: resume's (params, the optimizer buffers, the epoch and step), load_state_dict's weights
     var st = WideState()
     if resume:
@@ -5668,15 +5670,18 @@ def _wide_loss_ok(loss: Int) -> Bool:
             or loss == SEQ_LOSS_HINGE_EMBEDDING)
 
 
-def _wide_lengths(a: SeqArray, n: Int, plan: WidePlan, name: String) raises -> List[Int32]:
+def _wide_lengths(route: DeviceRoute, a: SeqArray, n: Int, plan: WidePlan, name: String) raises -> List[Int32]:
     """A wide fit's or predict's lengths (the door's `_sequential_lengths` admission cast, then int32): each a whole
     number from 1 to the input's sequence length (the sample's first axis). Empty: none given. Admission: one host
-    pass over the n length words (the float32 door's own cast copy), before any work."""
+    pass over the n length words (the float32 door's own cast copy), before any work. A wide model's masks are planned
+    on the host from these integers, so a predict's lengths in a slot (lane w1198) come home, once and counted."""
     var out = List[Int32]()
     if not a.given():
         return out^
     var f = List[Float32]()
-    _ = _lengths_into(a, n, f, name)
+    var at = _lengths_into(a, n, f, name)
+    if at < 0:
+        f = member_handoff_home(route, member_word_view(at, n, 1))
     var T = plan.spec.sample.d[0] if plan.spec.sample.ndim >= 1 else 1
     out = List[Int32](length=n, fill=0)
     for r in range(n):  # admission: the lengths vector's one cast (n words, the door's)
@@ -6184,7 +6189,7 @@ def _wide_forward(slot: _SlotP, call: _CallP) raises:
         cfg.seed = (UInt64(Int(slot[].fit_state[FS_SEED_HI])) << 32) | UInt64(Int(slot[].fit_state[FS_SEED_LO]))
         cfg.start_step = Int(slot[].fit_state[FS_STEP])
     var st = WideState()
-    var lens = _wide_lengths(seq_array(call, 1), rows, plan, "lengths")
+    var lens = _wide_lengths(call[].route, seq_array(call, 1), rows, plan, "lengths")
     var out = List[UInt8](length=rows * n_out * wide_item(slot[].wide), fill=0)
     var g = List[UInt8]()
     var losses = List[Float64]()
@@ -6435,7 +6440,7 @@ def _wide_predict(slot: _SlotP, call: _CallP, proba: Bool) raises:
     _wide_plan(slot)
     ref plan = slot[].w_plan
     # lane seq-dtypes2: the rows' lengths (the recurrent cells' packed steps, the attention's key padding)
-    var lens = _wide_lengths(seq_array(call, 0), n, plan, "lengths")
+    var lens = _wide_lengths(call[].route, seq_array(call, 0), n, plan, "lengths")
     # lane audit-wide: the parameters stay on the column between predicts (the model's session, read in place: the
     # float32 model's resident block's rule); every predict uploaded params_ before
     var sess = _wide_session_ensure(slot, plan.NP)
