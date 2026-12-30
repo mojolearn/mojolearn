@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_curves.mojo b/autograd/function_rules_curves.mojo
---- a/autograd/function_rules_curves.mojo
-+++ b/autograd/function_rules_curves.mojo
+diff --git a/interpolate/rules_curves.mojo b/interpolate/rules_curves.mojo
+--- a/interpolate/rules_curves.mojo
++++ b/interpolate/rules_curves.mojo
 @@ -186,3 +186,3 @@
      var second = _coefficients(s, y, turned, ty, call.whole("ky", 3))
 -    return s.p.line(s.p.transpose(second))

@@ -1,57 +1,43 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""THE FUNCTIONS WHOSE RULE IS THEIR OWN FORMULA (lane w1106, 2026-12-29; docs/plans/SCIENTIFIC_COMPOSITION.md part (d), T4): the
-one frame (autograd/function_rule_state.mojo) around the families' statements, a hundred numbers a family from 20000 on:
+"""THE FUNCTIONS WHOSE RULE IS THEIR OWN FORMULA (lane w1106, 2026-12-29; docs/plans/SCIENTIFIC_COMPOSITION.md part (d), T4) and
+whose family has not moved to its own unit: the ladder of the families' statements, a hundred numbers a family from 20000 on,
+each around the one frame (autograd/function_rule_state.mojo; autograd/rule_family.mojo `family_stated`, which writes a rule's
+two programs from what this module answers):
 
-  autograd/function_rules_curves.mojo       fits and calculus of interpolate
   autograd/function_rules_tables.mojo       scores of columns and clusterings, covariances, points, heights, symmetric maps
   autograd/function_rules_choices.mojo      codes on a support, tails, rankings, counts, patches, conformal intervals
   autograd/function_rules_studies.mojo      portfolios, drug studies, marker genes (from 21750)
-  autograd/function_rules_paths.mojo        simulated paths and prices, in their settings too (from 21760)
   autograd/function_rules_records.mojo      heights, intervals, scores and summaries (from 21784)
   autograd/function_rules_fits.mojo         fits by their optimality conditions (from 21788)
   autograd/function_rules_embeddings.mojo   embeddings, splits, orbits and solvers of a line (from 21792)
-  (MOVED OUT to their own units' rows, lanes w1110 and w1110b: the laws, the statistics, rotations,
-  signal's systems, matrix functions, ndimage's windows, images, pde, sparse, graphs, utils.sparsefuncs, shards,
-  special functions with a complex answer or one for every order, optimize, the isotonic fit,
-  the losses and backwards of training and neuralops)
+  (MOVED OUT to their own units' rows, lanes w1110 and w1110b: autograd/rule_rows_rules.mojo lists them)
 
 A family answers three questions: `find` (its number of a function, -1), `state` (the function's formula, -1 where these
 arguments have none) and `words` (what a refusal adds). CARE: `fn_stated_find` runs once per function node per session, the rest
 once per binding. State: none. Unsafe memory operations: none."""
-from autograd.function_rule_kit import RuleBuild, RuleCall
-from autograd.function_rule_state import RuleStatement, STATED_NO_RULE, stated_close, stated_open
-from autograd.function_rule_state import stated_reads_all as _reads_all  # lane w1110: moved there, unchanged
-from autograd.function_rules_choices import CHOICES_FIRST, fn_choices_find, fn_choices_state, fn_choices_words
-from autograd.function_rules_tables import TABLES_FIRST, fn_tables_find, fn_tables_state, fn_tables_words
-from autograd.function_rules_curves import fn_curves_find, fn_curves_outputs, fn_curves_state, fn_curves_words
-from autograd.function_rule_parts import STUDIES_FIRST, STUDIES_LAST
-from autograd.function_rules_studies import studies_find, studies_outputs, studies_state, studies_words
+from autograd.function_rule_kit import RuleCall
 from autograd.function_rule_parts import (
-    PATHS_FIRST, RECORDS_FIRST, FITS_FIRST, EMBEDDINGS_FIRST, EMBEDDINGS_LAST,
+    STUDIES_FIRST, STUDIES_LAST, RECORDS_FIRST, FITS_FIRST, EMBEDDINGS_FIRST, EMBEDDINGS_LAST,
 )
-from autograd.function_rules_paths import paths_find, paths_state, paths_words
-from autograd.function_rules_records import records_find, records_outputs, records_state, records_words
-from autograd.function_rules_fits import fits_find, fits_outputs, fits_state, fits_words
+from autograd.function_rule_state import RuleStatement, stated_reads_all
+from autograd.function_rules_choices import CHOICES_FIRST, fn_choices_find, fn_choices_state, fn_choices_words
 from autograd.function_rules_embeddings import embeddings_find, embeddings_outputs, embeddings_state, embeddings_words
-from autograd.function_rules_expr import rule_cut
-from core.member_schema_types import SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_NUMBERS
-from core.verify_c import verify_c_function_find, verify_c_function_signature
+from autograd.function_rules_fits import fits_find, fits_outputs, fits_state, fits_words
+from autograd.function_rules_records import records_find, records_outputs, records_state, records_words
+from autograd.function_rules_studies import studies_find, studies_outputs, studies_state, studies_words
+from autograd.function_rules_tables import fn_tables_find, fn_tables_state, fn_tables_words
 
-#: the families' numbers in the table of autograd/function_rules.mojo: past the estimators' (9999), before the special functions'
+#: the families' numbers: past the estimators' (9999), before the special functions'
 comptime FN_RULE_STATED_FIRST = 20000
 comptime FN_RULE_STATED_LAST = 29999
 
 
 def fn_stated_find(name: String) raises -> Int:
     """The rule of function `name` here, -1 for none. Once per function node per session."""
-    if name.startswith("interpolate."):
-        return fn_curves_find(name)
     if name.startswith("spatial."):
         return fn_tables_find(name)
-    var table = paths_find(name)  # lane w1106g
-    if table < 0:
-        table = records_find(name)
+    var table = records_find(name)
     if table < 0:
         table = fits_find(name)
     if table < 0:
@@ -67,63 +53,35 @@ def fn_stated_find(name: String) raises -> Int:
 
 def fn_stated_words(name: String) raises -> String:
     """What the rule of `name` serves, for the refusal of what it does not; empty: nothing to add. Error path only."""
-    return (fn_curves_words(name)
-            + fn_tables_words(name) + fn_choices_words(name)
-            + studies_words(name) + paths_words(name) + records_words(name)
-            + fits_words(name) + embeddings_words(name))
+    return (fn_tables_words(name) + fn_choices_words(name) + studies_words(name) + records_words(name) + fits_words(name)
+            + embeddings_words(name))
 
 
-def _state(rule: Int, call: RuleCall, mut s: RuleStatement) raises -> Int:
-    if rule >= STUDIES_FIRST and rule <= STUDIES_LAST:
-        return studies_state(call, s)
-    if rule >= PATHS_FIRST and rule <= EMBEDDINGS_LAST:  # lane w1106g
-        if rule >= EMBEDDINGS_FIRST:
-            return embeddings_state(call, s)
-        if rule >= FITS_FIRST:
-            return fits_state(call, s)
-        if rule >= RECORDS_FIRST:
-            return records_state(call, s)
-        return paths_state(call, s)
-    if rule >= CHOICES_FIRST:
-        return fn_choices_state(call, s)
-    if rule >= TABLES_FIRST:
-        return fn_tables_state(call, s)
-    return fn_curves_state(call, s)
+def fn_stated_admits(rule: Int, call: RuleCall) raises -> Bool:
+    """Whether rule `rule` serves these arguments, asked before anything is written (a setting given as a tensor: the tables
+    and the choices have no rule then, the others' refusal names it)."""
+    return stated_reads_all(call, rule < CHOICES_FIRST + 100)
 
 
-# (`_takes_array` and `_reads_all`: lane w1110 moved them, unchanged, to autograd/function_rule_state.mojo
-# `stated_reads_all`, imported above as `_reads_all`: a family's rows in its own unit make the same check)
-
-
-def fn_stated_rule(rule: Int, call: RuleCall, mut r: RuleBuild) raises -> Bool:
-    """The programs of `rule` for this node into `r`; False: no rule for these arguments."""
-    if not _reads_all(call, rule < CHOICES_FIRST + 100):
-        return False
-    # the function's other outputs its statement reads, and their extents (none: one number)
-    var outputs = List[Int]()
-    var dims = List[List[Int]]()
+def fn_stated_outputs(rule: Int, call: RuleCall, mut outputs: List[Int], mut dims: List[List[Int]]) raises:
+    """The function's other outputs its statement reads, and their extents (the tables and the choices read none)."""
     if rule >= STUDIES_FIRST and rule <= STUDIES_LAST:
         studies_outputs(call, outputs, dims)
-    elif rule >= PATHS_FIRST and rule <= EMBEDDINGS_LAST:  # lane w1106g
+    elif rule >= RECORDS_FIRST and rule <= EMBEDDINGS_LAST:  # lane w1106g
         if rule >= EMBEDDINGS_FIRST:
             embeddings_outputs(call, outputs, dims)
         elif rule >= FITS_FIRST:
             fits_outputs(call, outputs, dims)
-        elif rule >= RECORDS_FIRST:
+        else:
             records_outputs(call, outputs, dims)
-    elif rule >= TABLES_FIRST:
-        pass # (the tables and the choices read no other output)
-    else:
-        fn_curves_outputs(call, outputs, dims)
-    for side in range(2):  # small-loop(the backward's program, then the guard's)
-        var s = stated_open(call, r, side, outputs, dims)
-        var y = _state(rule, call, s)
-        if y < 0:
-            return False
-        try:
-            stated_close(call, r, s, y)
-        except e:
-            if String(e).startswith(STATED_NO_RULE):
-                return False  # (a function the formula calls has no derivative in what moves here)
-            raise e^
-    return True
+
+
+def fn_stated_state(rule: Int, call: RuleCall, mut s: RuleStatement) raises -> Int:
+    """The function's formula for the output asked for, -1 where these arguments have none here."""
+    if rule >= STUDIES_FIRST and rule <= STUDIES_LAST:
+        return studies_state(call, s)
+    if rule >= RECORDS_FIRST and rule <= EMBEDDINGS_LAST:  # lane w1106g
+        if rule >= EMBEDDINGS_FIRST:
+            return embeddings_state(call, s)
+        return fits_state(call, s) if rule >= FITS_FIRST else records_state(call, s)
+    return fn_choices_state(call, s) if rule >= CHOICES_FIRST else fn_tables_state(call, s)

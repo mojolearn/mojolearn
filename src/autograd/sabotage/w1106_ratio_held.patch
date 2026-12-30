@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_curves.mojo b/autograd/function_rules_curves.mojo
---- a/autograd/function_rules_curves.mojo
-+++ b/autograd/function_rules_curves.mojo
+diff --git a/interpolate/rules_curves.mojo b/interpolate/rules_curves.mojo
+--- a/interpolate/rules_curves.mojo
++++ b/interpolate/rules_curves.mojo
 @@ -284,3 +284,3 @@
      var above = s.p.sum(s.p.mul(parts, s.p.reshape(values, [1, n])), [1])
 -    var below = s.p.sum(parts, [1])

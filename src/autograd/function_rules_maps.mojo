@@ -281,7 +281,7 @@ def fn_maps_words(name: String) raises -> String:
     if (name == "interpolate.pchip_interpolator" or name == "interpolate.splrep" or name == "interpolate.make_splrep"
             or name.endswith("univariate_spline_fit") or name == "interpolate.rect_bivariate_spline_fit"
             or name == "interpolate.aaa_evaluate" or name == "interpolate.spline_knots"):
-        return String("")  # (lane w1106: these have a rule, and its words, in autograd/function_rules_curves.mojo)
+        return String("")  # (lane w1106: these have a rule, and its words, in interpolate/rules_curves.mojo)
     if (name == "interpolate.ppoly" or name == "interpolate.bpoly" or name == "interpolate.bspline"):
         return String(". Its rule serves the coefficients c and the places of evaluation, not the breakpoints")
     if name == "interpolate.splev" or name == "interpolate.spalde":

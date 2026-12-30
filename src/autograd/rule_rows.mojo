@@ -25,6 +25,8 @@ from decomposition.rule_rows_linalg import rule_rows_linalg
 from formats.rule_rows_sparse_make import rule_rows_sparse_make
 from astro.rule_rows_rotations import rule_rows_rotations
 from image.rule_rows_image import rule_rows_image
+from interpolate.rule_rows_interpolate import rule_rows_interpolate
+from mcrisk.rule_rows_mcrisk import rule_rows_mcrisk
 from metricsfn.rule_rows_laws import rule_rows_laws
 from metricsfn.rule_rows_samples import rule_rows_samples
 from optimize.rule_rows_integrate import rule_rows_integrate
@@ -80,6 +82,10 @@ def _asked(operation: Int, ask: RuleAsk, mut made: RuleMade) raises:
     if rule_rows_linear(operation, ask, made):  # the linear models' functions' (unit linear)
         return
     if rule_rows_training(operation, ask, made):  # training's losses and backwards (unit nnsession)
+        return
+    if rule_rows_interpolate(operation, ask, made):  # interpolate's fits and calculus (unit interpolate)
+        return
+    if rule_rows_mcrisk(operation, ask, made):  # simulated paths and prices (unit random)
         return
     _ = rule_rows_rules(operation, ask, made)
 

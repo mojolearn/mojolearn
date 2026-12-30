@@ -34,7 +34,7 @@ from core.split_unit_names import SPLIT_UNIT_TAILS, SPLIT_UNIT_TAILSMORE, SPLIT_
 from core.split_unit_names import SPLIT_UNIT_DISTSMORE, SPLIT_UNIT_DISTSLAST, SPLIT_UNIT_STATFIT, SPLIT_UNIT_STATFN
 from core.split_unit_names import SPLIT_UNIT_PREPFN, SPLIT_UNIT_SPECTRAL, SPLIT_UNIT_SPARSEMAKE, SPLIT_UNIT_GRAPHFN
 from core.split_unit_names import SPLIT_UNIT_META, SPLIT_UNIT_SPECIAL
-from core.split_unit_names import SPLIT_UNIT_NNSESSION
+from core.split_unit_names import SPLIT_UNIT_NNSESSION, SPLIT_UNIT_INTERPOLATE, SPLIT_UNIT_RANDOM
 from core.split_unit_names import SPLIT_UNIT_OPTIMIZE, SPLIT_UNIT_OPTSEARCH, SPLIT_UNIT_INTEGRATE, SPLIT_UNIT_LINEAR
 from core.verify_c import VerifyC3, verify_c_function_find, verify_c_function_reads
 from autograd.rule_door import (
@@ -56,6 +56,8 @@ def _holds_rules(unit: Int) -> Bool:
                                 table it holds (optimize/rule_rows_ivp.mojo)
       integrate                 no rule: why, in words (optimize/rule_rows_integrate.mojo)
       linear                    the isotonic fit's (x_linear/rule_rows_linear.mojo)
+      interpolate               its fits' and its calculus' (interpolate/rule_rows_interpolate.mojo)
+      random                    simulated paths' and prices' (mcrisk/rule_rows_mcrisk.mojo)
       nnsession                 training's losses and backwards' (training/rule_rows_training.mojo)
       tails, tailsmore, tailslast, dists, distsmore, distslast, statfit
                                 the distributions' (metricsfn/rule_rows_laws.mojo)
@@ -74,7 +76,8 @@ def _holds_rules(unit: Int) -> Bool:
             or unit == SPLIT_UNIT_SPECTRAL or unit == SPLIT_UNIT_SPARSEMAKE or unit == SPLIT_UNIT_GRAPHFN
             or unit == SPLIT_UNIT_META or unit == SPLIT_UNIT_SPECIAL
             or unit == SPLIT_UNIT_OPTIMIZE or unit == SPLIT_UNIT_OPTSEARCH or unit == SPLIT_UNIT_INTEGRATE
-            or unit == SPLIT_UNIT_LINEAR or unit == SPLIT_UNIT_NNSESSION)
+            or unit == SPLIT_UNIT_LINEAR or unit == SPLIT_UNIT_NNSESSION
+            or unit == SPLIT_UNIT_INTERPOLATE or unit == SPLIT_UNIT_RANDOM)
 
 
 def _unit_of(name: String) -> Int:

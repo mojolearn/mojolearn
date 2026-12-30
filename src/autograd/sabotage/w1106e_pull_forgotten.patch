@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_paths.mojo b/autograd/function_rules_paths.mojo
---- a/autograd/function_rules_paths.mojo
-+++ b/autograd/function_rules_paths.mojo
+diff --git a/mcrisk/rules_paths.mojo b/mcrisk/rules_paths.mojo
+--- a/mcrisk/rules_paths.mojo
++++ b/mcrisk/rules_paths.mojo
 @@ -165,3 +165,3 @@
      var before = s.p.narrow(known, 1, 0, steps)
 -    var push = s.p.add(s.p.mul(s.p.sub(kept, s.hold(kept)), before), s.p.sub(added, s.hold(added)))

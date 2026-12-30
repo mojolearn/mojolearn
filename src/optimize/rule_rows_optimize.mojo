@@ -21,8 +21,8 @@ from autograd.function_rule_kit import RuleBuild, RuleCall, rule_constants_of
 from autograd.function_rule_state import RuleStatement, stated_reads_all
 from autograd.function_rule_parts import FINDERS_FIRST
 from autograd.rule_door import (
-    RuleAsk, RuleMade, RULE_OP_EXTENT, RULE_OP_FAILED, RULE_OP_UNMET, RULE_T_SOLVER, rule_record_names, rule_record_notices,
-    rule_record_numbers, rule_record_outs,
+    RuleAsk, RuleMade, RULE_OP_EXTENT, RULE_OP_FAILED, RULE_OP_UNMET, RULE_T_SOLVER, RULE_T_VALUES,
+    rule_record_names, rule_record_notices, rule_record_numbers, rule_record_outs,
 )
 from autograd.rule_family import RuleFamily, rule_rows_of
 from optimize.rules_finders import finders_find, finders_outputs, finders_state, finders_words
@@ -64,6 +64,8 @@ struct OptimizeRules(RuleFamily):
 
     @staticmethod
     def traits(rule: Int) -> Int:
+        if rule == FINDERS_FIRST:
+            return RULE_T_VALUES  # (args given as a tensor for a value is an array of the finder's rule)
         return RULE_T_SOLVER if rule <= FN_RULE_CURVE_FIT else 0
 
     @staticmethod

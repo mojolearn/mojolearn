@@ -41,7 +41,7 @@ vendor and the host column, so the same bits):
   astro, utils.extmath)
   what the library differentiates under another name        autograd/function_rules_served.mojo (audit w1097a)
   (a layer's _backward, the Greeks, rosen_der, ...)
-  fits, tables, simulated paths, ..                         autograd/function_rules_stated.mojo (lane w1106): each rule is the
+  fits, tables, studies, records, ..                        autograd/function_rules_stated.mojo (lane w1106): each rule is the
                                                             function's own formula, differentiated by function_rule_state.mojo
   the fitted maps of an ESTIMATOR ("PCA.transform")         autograd/member_rules.mojo (lane w887): the gradient in X
                                                             of a method on a fitted state, a line a method
@@ -54,7 +54,8 @@ vendor and the host column, so the same bits):
   (decomposition/rule_rows_graphs.mojo), utils.sparsefuncs (x_prep/rule_rows_utils.mojo), sums of shards
   (training/rule_rows_shards.mojo), optimize (optimize/rule_rows_optimize.mojo), the initial value problems
   (optimize/rule_rows_ivp.mojo), the isotonic fit (x_linear/rule_rows_linear.mojo), training
-  (training/rule_rows_training.mojo), neuralops (image/rule_rows_image.mojo)
+  (training/rule_rows_training.mojo), neuralops (image/rule_rows_image.mojo), the fits and the calculus of
+  interpolate (interpolate/rule_rows_interpolate.mojo), simulated paths and prices (mcrisk/rule_rows_mcrisk.mojo)
 They are written with autograd/function_rule_kit.mojo: they answer any visible output of their function, only the gradients
 that are needed, and a GUARD where the derivative exists under a condition on the numbers. A rule that serves only some
 arguments, or only the function's first output, answers False for the others: `needs` says which inputs require a gradient,
@@ -64,9 +65,9 @@ CARE: a `find` is a few string compares and one pass over a table's text, once p
 written once per node and set of input shapes (the session keeps the bound operation). Nothing here runs per call or per
 element. State: none."""
 from autograd.function_rule_kit import RuleBuild, RuleCall, rule_constants_of
-from autograd.function_rule_parts import VALUES_FIRST, VALUES_LAST  # lane w1106g
+from autograd.function_rule_state import RuleStatement
 from autograd.rule_door import (
-    RuleAsk, RuleMade, RULE_OP_WORDS, RULE_OP_MEMBER, RULE_OP_FIT_KEYS, RULE_OP_STATE, RULE_T_VALUES, RULE_T_MOVES,
+    RuleAsk, RuleMade, RULE_OP_WORDS, RULE_OP_MEMBER, RULE_OP_FIT_KEYS, RULE_OP_STATE, RULE_T_MOVES,
     RULE_STATE_KERNEL, RULE_STATE_KERNEL_LIST, RULE_STATE_KERNEL_HELD, RULE_STATE_THETA, RULE_WORDS_NET_MOVED,
 )
 from autograd.rule_family import RuleFamily, rule_rows_of
@@ -94,7 +95,9 @@ from autograd.function_rules_maps import FN_RULE_MAPS_FIRST, fn_maps_find, fn_ma
 # lane w887: an estimator's methods on a fitted state
 from autograd.member_rules import FN_RULE_MEMBER_FIRST, FN_RULE_MEMBER_LAST, fn_member_find, fn_member_rule
 # lane w1106: the functions whose rule is their own formula, differentiated step by step (20000 .. 29999)
-from autograd.function_rules_stated import FN_RULE_STATED_FIRST, FN_RULE_STATED_LAST, fn_stated_find, fn_stated_rule
+from autograd.function_rules_stated import (
+    FN_RULE_STATED_FIRST, FN_RULE_STATED_LAST, fn_stated_admits, fn_stated_find, fn_stated_outputs, fn_stated_state,
+)
 
 # (a family that moved keeps its numbers, and this module is never asked for one: autograd/rule_rows.mojo asks the family's
 # rows first, and the split form asks the unit that answered FIND)
@@ -141,14 +144,6 @@ struct RemainingRules(RuleFamily):
         return text + fn_maps_words(name) + fn_served_words(name) + member_rule_words(name)
 
     @staticmethod
-    def traits(rule: Int) -> Int:
-        # a rule that reads a tensor given for a VALUE of its function ({"@value": i}: the S, r or sigma of a simulated price)
-        # as an array of its own under the value's name (lane w1106g): a gradient in a setting. Its statement asks for the
-        # array first (`RuleStatement.arg`) and for the number only where none was given, so nothing of one call's number
-        # stays in a binding
-        return RULE_T_VALUES if rule >= VALUES_FIRST and rule <= VALUES_LAST else 0
-
-    @staticmethod
     def constants(call: RuleCall) raises -> List[String]:
         return rule_constants_of(RULE_CONSTANTS, call)
 
@@ -159,11 +154,9 @@ struct RemainingRules(RuleFamily):
     @staticmethod
     def written(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String, extent: Int) raises -> Bool:
         # THE LADDER (lane w927, the join): one test a family, from the largest first number down, so each range ends where
-        # the one above it begins and no two tests can take one number: the formulas 20000 .. 29999, members 9000 .. 9999,
-        # maps 8970 .. 8988, served 8960 .. 8966, metrics 8886 .. 8899. The numbers between are those of the families that
-        # moved. A `find` answers numbers of its own range only
-        if rule >= FN_RULE_STATED_FIRST:
-            return fn_stated_rule(rule, call, r)
+        # the one above it begins and no two tests can take one number: members 9000 .. 9999, maps 8970 .. 8988, served
+        # 8960 .. 8966, metrics 8886 .. 8899. The numbers between are those of the families that moved. A `find` answers
+        # numbers of its own range only
         if rule >= FN_RULE_MEMBER_FIRST:
             return fn_member_rule(rule, call, r)
         if rule >= FN_RULE_MAPS_FIRST:
@@ -171,6 +164,22 @@ struct RemainingRules(RuleFamily):
         if rule >= FN_RULE_SERVED_FIRST:
             return fn_served_rule(rule, call, r)
         return fn_metrics_rule(rule, call, r)
+
+    @staticmethod
+    def stated(rule: Int) -> Bool:
+        return rule >= FN_RULE_STATED_FIRST
+
+    @staticmethod
+    def admits(rule: Int, call: RuleCall) raises -> Bool:
+        return fn_stated_admits(rule, call)
+
+    @staticmethod
+    def outputs(rule: Int, call: RuleCall, mut outputs: List[Int], mut dims: List[List[Int]]) raises:
+        fn_stated_outputs(rule, call, outputs, dims)
+
+    @staticmethod
+    def state(rule: Int, call: RuleCall, mut s: RuleStatement) raises -> Int:
+        return fn_stated_state(rule, call, s)
 
 
 def rule_rows_rules(operation: Int, ask: RuleAsk, mut made: RuleMade) raises -> Bool:

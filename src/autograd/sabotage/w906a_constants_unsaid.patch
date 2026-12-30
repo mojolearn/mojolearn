@@ -1,7 +1,7 @@
 diff --git a/autograd/rule_rows_rules.mojo b/autograd/rule_rows_rules.mojo
 --- a/autograd/rule_rows_rules.mojo
 +++ b/autograd/rule_rows_rules.mojo
-@@ -109,5 +109,5 @@
+@@ -112,5 +112,5 @@
  comptime RULE_CONSTANTS: StaticString = """
 -ConstantKernel.__call__,WhiteKernel.__call__,Sum.__call__,Product.__call__,Exponentiation.__call__,CompoundKernel.__call__|X,Y
 +SABOTAGE.w906a-constants-unsaid|kernels

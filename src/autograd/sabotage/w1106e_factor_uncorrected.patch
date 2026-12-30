@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_paths.mojo b/autograd/function_rules_paths.mojo
---- a/autograd/function_rules_paths.mojo
-+++ b/autograd/function_rules_paths.mojo
+diff --git a/mcrisk/rules_paths.mojo b/mcrisk/rules_paths.mojo
+--- a/mcrisk/rules_paths.mojo
++++ b/mcrisk/rules_paths.mojo
 @@ -127,3 +127,3 @@
      if method == "exact":
 -        each = s.formula(String("(u-0.5*s*s)*t/n+s*sqrt(t/n)*z"), names, values)

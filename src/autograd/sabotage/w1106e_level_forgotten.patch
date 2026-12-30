@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_paths.mojo b/autograd/function_rules_paths.mojo
---- a/autograd/function_rules_paths.mojo
-+++ b/autograd/function_rules_paths.mojo
+diff --git a/mcrisk/rules_paths.mojo b/mcrisk/rules_paths.mojo
+--- a/mcrisk/rules_paths.mojo
++++ b/mcrisk/rules_paths.mojo
 @@ -403,3 +403,3 @@
      var level = s.p.matmul(s.p.reshape(mean, [1, m]), column)
 -    var gains = s.p.add(s.p.matmul(draws, reach), level)  # (n, 1)

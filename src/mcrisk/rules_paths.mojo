@@ -18,7 +18,7 @@ two a step are the 2 k-th and the next one); monte_carlo_var with a unit exposur
 Nothing here knows the generator.
 
 A SETTING THAT IS A TENSOR ({"@value": i} in the node's arguments, a tensor of one element) is an array of the rule's under the
-setting's name (autograd/function_rules.mojo `fn_rule_values`).
+setting's name (autograd/rule_door.mojo RULE_T_VALUES; mcrisk/rule_rows_mcrisk.mojo).
 
 THE CHECK: where the formula does not give the function's own answer to 0.002 of its size, the backward is refused in words.
 REFUSED in words: the barrier (the estimate jumps where a path starts to hit it), df, the confidence level, a start of 0, more than 1,024
@@ -28,9 +28,9 @@ CARE: once per node, output and set of shapes; the loops are over a path's dates
 an antithetic pair. State: none. Unsafe memory operations: none."""
 from autograd.function_rule_kit import RuleCall, RULE_EQ, RULE_GE, RULE_GT, RULE_LE
 from autograd.function_rule_parts import PATHS_FIRST
-from autograd.function_rule_state import RuleStatement
-from autograd.function_rules_expr import rule_row
-from autograd.function_rules_maps import _formula, _spread, _value_text
+from autograd.function_rule_state import RuleStatement, stated_checked as _checked
+from autograd.function_rule_steps import _formula, _spread
+from autograd.rule_text import rule_row, rule_value_text as _value_text
 
 comptime PATH_NAMES: StaticString = """
 mcrisk.simulate_gbm,mcrisk.simulate_ou,mcrisk.simulate_heston
@@ -102,14 +102,6 @@ def _running(mut s: RuleStatement, a: Int, axis: Int) raises -> Int:
     """The sums of a up to each place of `axis`, that place included."""
     var shape = s.p.shapes[a]
     return s.p.node(75, [a], [axis, 0, 0], List[Float32](), shape)  # (75: the session's cumsum)
-
-
-def _checked(mut s: RuleStatement, made: Int, known: Int) raises:
-    """Refuses where `made` is not the function's own answer `known`."""
-    var a = s.p.line(made)
-    var b = s.p.line(known)
-    var off = s.formula(String("gt(abs(a-b),0.002*abs(b)+0.00001)"), [String("a"), String("b")], [s.hold(a), b])
-    s.refuse(off, String("the simulation's formula does not give its answer in float32"))
 
 
 # ================================================================================================ one-factor paths

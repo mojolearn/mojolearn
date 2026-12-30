@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_curves.mojo b/autograd/function_rules_curves.mojo
---- a/autograd/function_rules_curves.mojo
-+++ b/autograd/function_rules_curves.mojo
+diff --git a/interpolate/rules_curves.mojo b/interpolate/rules_curves.mojo
+--- a/interpolate/rules_curves.mojo
++++ b/interpolate/rules_curves.mojo
 @@ -410,3 +410,3 @@
      if d % 2 == 1:
 -        side = s.p.scale(side, Float32(-1))

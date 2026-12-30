@@ -20,12 +20,10 @@ comptime SPARSE_LAST = 21749
 #: portfolios, drug studies and marker genes (autograd/function_rules_studies.mojo), whose arrays are tensors
 comptime STUDIES_FIRST = 21750
 comptime STUDIES_LAST = 21759
-#: the rules that read a tensor given for a VALUE as an array of their own (autograd/function_rules.mojo `fn_rule_values`): simulated
-#: paths and prices (autograd/function_rules_paths.mojo)
-comptime VALUES_FIRST = 21760
+#: the rules that read a tensor given for a VALUE as an array of their own (autograd/rule_door.mojo RULE_T_VALUES): simulated
+#: paths and prices (mcrisk/rules_paths.mojo)
 comptime PATHS_FIRST = 21760
 comptime FINDERS_FIRST = 21765  #: the finders of optimize that take a program (optimize/rules_finders.mojo)
-comptime VALUES_LAST = 21779
 #: series and scores (autograd/function_rules_records.mojo), fits by their optimality conditions (function_rules_fits.mojo),
 #: embeddings and splits (function_rules_embeddings.mojo); 21780 is image/rules_fields.mojo's, 21783 pde/rules_field_steps.mojo's
 comptime RECORDS_FIRST = 21784

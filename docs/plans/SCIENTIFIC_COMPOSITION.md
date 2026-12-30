@@ -1104,7 +1104,7 @@ AutoARIMA search; the graph and spectral entries' inner k-means and neighbours; 
   the condition it meets, its iterations unread: roots and minima by the program's own derivatives at the point
   (function_rules_finders.mojo), penalized paths, CVaR portfolios and dose-response fits (function_rules_fits.mojo), embeddings,
   factorizations and orbits (function_rules_embeddings.mojo). By their formulas: simulated paths and prices for the draws made
-  (function_rules_paths.mojo), images and steps of a field (function_rules_fields.mojo), trees, intervals, scores and drawn rows
+  (mcrisk/rules_paths.mojo), images and steps of a field (image/rules_fields.mojo, pde/rules_field_steps.mojo), trees, intervals, scores and drawn rows
   (function_rules_records.mojo). `lsqr` and `lsmr`: one more solve of the kind with the transpose. A tensor given for a VALUE of a
   function whose rule reads it (a strike, a rate) is an array of the rule. Causal effects go through the models the learner fitted,
   which its attributes `models_`, `models_final_` and `featurizer_` show, for any treatments (`categories_`), and an inverse

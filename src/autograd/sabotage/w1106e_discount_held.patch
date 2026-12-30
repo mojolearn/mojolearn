@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_paths.mojo b/autograd/function_rules_paths.mojo
---- a/autograd/function_rules_paths.mojo
-+++ b/autograd/function_rules_paths.mojo
+diff --git a/mcrisk/rules_paths.mojo b/mcrisk/rules_paths.mojo
+--- a/mcrisk/rules_paths.mojo
++++ b/mcrisk/rules_paths.mojo
 @@ -267,3 +267,3 @@
              return -1
 -        worth = s.p.mul(paid, s.formula(String("exp(-r*t)"), names, values))
