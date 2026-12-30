@@ -42,6 +42,12 @@ unit's verify row, keyed as the evidence table keys it: its verify key and the p
 in through a seam) and how many of them are unrelated. "Unrelated" is stated per edit beside it (HEALTH `related`): a
 library that is not of the family that owns the edit, a group that is not of that family, names nothing of it and, for
 the fixture, does not read it.
+AND THE TESTS (lane w1114): how many verify TESTS a column runs again, counted by each one's own key (`test_key`): the digest
+of its own data, the front, and the units whose libraries the process that last answered it OPENED, read from the CPU
+column's record in the tree (docs/tests/latest/release/core-verify/cpu.record.json.gz; tools/release_changed.py THE TESTS OF
+A CHANGED UNIT). A test with no such record, or changed since, counts by every library its unit's tests could run in, which
+is nearly all of them (the front reaches the evidence unit for every test, and that one compiles the seam that asks any
+unit for a function's row): until a column of this form is recorded the counts of tests are therefore those of the groups.
     bash tools/ops/untangle_demo.sh --health write   the counts, into docs/ARCHITECTURE_HEALTH.tsv (never edited by hand)
     bash tools/ops/untangle_demo.sh --health check   the same measured again: exit 1 with a line "HEALTH ..." for a count
                                                      over its recorded one (tools/ops/merge_checks.sh `health`); a
@@ -361,7 +367,7 @@ HEALTH = {
     "language": Example("Add a language package", edit_language, False, lambda u: False),
 }
 HEALTH_FILE = "docs/ARCHITECTURE_HEALTH.tsv"
-HEALTH_COUNTS = ("libraries", "libraries_unrelated", "groups", "groups_unrelated")
+HEALTH_COUNTS = ("libraries", "libraries_unrelated", "groups", "groups_unrelated", "tests", "tests_unrelated")
 #: free disk a scratch copy needs, bytes (a checkout is about 0.7 GB; its staged tree beside it)
 COPY_BYTES = 2 << 30
 
@@ -406,7 +412,8 @@ def back(tree: Path) -> None:
 
 
 #: what the keys are made of: a change anywhere else moves none (`state_of`)
-KEYED_PATHS = ("src", "tools", "python_capi", "adapters", "pixi.toml", "pixi.lock")
+KEYED_PATHS = ("src", "tools", "python_capi", "adapters", "pixi.toml", "pixi.lock",
+               "docs/tests/latest/release/core-verify/cpu.record.json.gz")   # (what each test's last run opened)
 
 
 def kept_tree() -> Path:
@@ -513,6 +520,18 @@ def group_key(row: dict, product: dict) -> str:
     return hashlib.sha256(text.encode()).hexdigest()
 
 
+def test_key(rows: dict, unit: str, part: str, opened: list | None) -> str:
+    """The key of one test's verdict as a column decides it (tools/release_changed.py THE TESTS OF A CHANGED UNIT), from
+    sources: the digest PART of its own data, the front, and the product key of each unit whose library the process that
+    last answered it OPENED (None, or a unit there is not: no record), else of its unit and every one that could run."""
+    row = rows[unit]
+    if opened is None or not set(opened) <= set(rows):
+        run = [row["run_key"]] + ["%s %s" % (u, rows[u]["product_key"]) for u in sorted({unit, *row["seam_reach"]} & set(rows))]
+    else:
+        run = ["%s %s" % (u, rows[u]["product_key"]) for u in sorted(opened)]
+    return hashlib.sha256("\n".join([part, row["front_key"]] + run).encode()).hexdigest()
+
+
 def remember_digests(core_reach, path: Path) -> Callable:
     """core_reach.code_items (the one reading of a Mojo file's code for a key) answering a file it has read before, by the
     sha256 of its bytes and its name, from the record at PATH; a file it has not is read by the real function. The
@@ -548,7 +567,9 @@ def facts_of(tree: str, target: str, mode: str, before: dict | None = None, dige
     """The keys of the checkout at TREE, by its own tools, in a process of its own: "build" {library: build key} (the
     keys core_reach.library_build_keys gives, from one staging that also answers the chains), "paths" {library: {file:
     digest}}, "groups" {unit with verify tests: `group_key`}, "reaches" and "runs" {unit: the units its tests name
-    classes of, the units its lanes can run in}, "reads" {unit: the fixtures its tests name}; with BEFORE, the clean
+    classes of, the units its lanes can run in}, "reads" {unit: the fixtures its tests name}, "tests" {"<unit>: <test>":
+    `test_key`}, "named" {the same: its unit and those its rows name}, "readers" (the tests that read FIXTURE), "recorded"
+    (how many tests have a record of what they opened); with BEFORE, the clean
     copy's facts, "chains" (`chain_rows`). DIGESTS: the record of `remember_digests`, written by the clean copy's run."""
     sys.path[:0] = [str(Path(tree) / "tools" / "ops"), str(Path(tree) / "tools")]
     import capi_split
@@ -581,6 +602,23 @@ def facts_of(tree: str, target: str, mode: str, before: dict | None = None, dige
     out["runs"] = {u: list(rows[u]["seam_reach"]) for u in units}
     names = [raw.split(b"\n", 1)[0].decode() for raw in index["fixtures"]]
     out["reads"] = {u: sorted(names[k] for k in which) for u, which in verify_data.fixture_reads(index).items()}
+    out["readers"] = sorted("%s: %s" % x for x in verify_data.tests_reading(index, names.index(FIXTURE))
+                            if x[0] in rows) if FIXTURE in names else []
+    import release_changed   # (tools/: the reader of a column's record)
+    record = release_changed.tree_record("cpu", tree)
+    prior = release_changed.load_record(record) if record else None
+    out["tests"], out["named"], out["recorded"] = {}, {}, 0
+    for u in units:
+        ran = release_changed.tests_opened(u, prior) if prior else {}
+        was = (((prior or {}).get("keys") or {}).get("units") or {}).get(u)
+        for test in rows[u]["tests"]:
+            part, named = release_changed.test_word(rows[u], test)
+            # (a record of the same test: one that was changed since says nothing of what it runs now)
+            opened = ran.get(test) if part == release_changed.test_word(was, test)[0] else None
+            name = "%s: %s" % (u, test)
+            out["tests"][name] = test_key(rows, u, part, opened)
+            out["named"][name] = [u] + [x for x in named.split(",") if x]
+            out["recorded"] += opened is not None
     if write_digests and before is None:
         write_digests()
     return out
@@ -641,9 +679,15 @@ def health_of(name: str, clean: dict, facts: dict) -> dict[str, list[str]]:
     def of_the_edit(group):
         return (related(group) or any(related(u) for u in facts["reaches"].get(group, ()))
                 or (name == "fixture" and FIXTURE in clean["reads"].get(group, ())))
-    libraries, groups = moved("build"), moved("groups")
+    named = dict(clean["named"], **facts["named"])
+
+    def test_of_the_edit(test):
+        # (a test of the edit's family, or one whose rows name it; the fixture's: one that reads it)
+        return any(related(u) for u in named.get(test, ())) or (name == "fixture" and test in clean["readers"])
+    libraries, groups, tests = moved("build"), moved("groups"), moved("tests")
     return {"libraries": libraries, "libraries_unrelated": [u for u in libraries if not related(u)],
-            "groups": groups, "groups_unrelated": [u for u in groups if not of_the_edit(u)]}
+            "groups": groups, "groups_unrelated": [u for u in groups if not of_the_edit(u)],
+            "tests": tests, "tests_unrelated": [t for t in tests if not test_of_the_edit(t)]}
 
 
 def health_missed(name: str, clean: dict, facts: dict) -> list[str]:
@@ -655,37 +699,51 @@ def health_missed(name: str, clean: dict, facts: dict) -> list[str]:
         groups |= {g for g, read in clean["reads"].items() if FIXTURE in read}
         if not groups:
             return ["HEALTH fixture: no verify test names %s: the edit shows nothing" % FIXTURE]
-    return ["HEALTH %s: KEY MISSES: the %s %s keeps its key" % (name, word, u)
-            for word, part, must in (("library", "build", example.libraries), ("group", "groups", sorted(groups)))
-            for u in must if clean[part].get(u) == facts[part].get(u)]
+    missed = ["HEALTH %s: KEY MISSES: the %s %s keeps its key" % (name, word, u)
+              for word, part, must in (("library", "build", example.libraries), ("group", "groups", sorted(groups)))
+              for u in must if clean[part].get(u) == facts[part].get(u)]
+    # and test by test (lane w1114): every test that reads the fixture, and at least one of each group that must run
+    still = {t for t, key in clean["tests"].items() if facts["tests"].get(t) == key}
+    if name == "fixture":
+        missed += ["HEALTH fixture: KEY MISSES: the test %s keeps its key" % t for t in clean["readers"] if t in still]
+    for g in sorted(groups):
+        of_it = {t for t in {*clean["tests"], *facts["tests"]} if t.startswith(g + ": ")}
+        if of_it and of_it <= still:
+            missed.append("HEALTH %s: KEY MISSES: every test of the group %s keeps its key" % (name, g))
+    return missed
 
 
 def health_line(name: str, got: dict[str, list[str]]) -> str:
     def few(names):
         return ": " + ", ".join(names[:12]) + (" and %d more" % (len(names) - 12) if len(names) > 12 else "") if names else ""
-    return "%-12s %s: %d libraries rebuilt, %d unrelated%s; %d verify groups invalidated, %d unrelated%s" % (
-        name, HEALTH[name].words, len(got["libraries"]), len(got["libraries_unrelated"]),
-        few(got["libraries_unrelated"]), len(got["groups"]), len(got["groups_unrelated"]), few(got["groups_unrelated"]))
+    return ("%-12s %s: %d libraries rebuilt, %d unrelated%s; %d verify groups invalidated, %d unrelated%s; "
+            "%d verify tests run again, %d unrelated" % (
+                name, HEALTH[name].words, len(got["libraries"]), len(got["libraries_unrelated"]),
+                few(got["libraries_unrelated"]), len(got["groups"]), len(got["groups_unrelated"]),
+                few(got["groups_unrelated"]), len(got["tests"]), len(got["tests_unrelated"])))
 
 
 def health_text(counts: dict[str, dict[str, int]]) -> str:
     out = ["# WHAT AN EXAMPLE EDIT REBUILDS AND REVERIFIES (docs/ARCHITECTURE.md \"Health measures\"), counted from the build and",
            "# verify keys. Written by `bash tools/ops/untangle_demo.sh --health write`; do not edit. The merge check `health`",
            "# fails when a count grows past its row; a growth that is meant is written again and committed with its change.",
-           "# libraries: the front and the units rebuilt; groups: the units whose verify tests run again; unrelated: those not",
-           "# of the family that owns the edit (tools/ops/untangle_demo.py HEALTH).",
+           "# libraries: the front and the units rebuilt; groups: the units whose verify row moves; tests: the verify tests a",
+           "# column runs again; unrelated: those not of the family that owns the edit (tools/ops/untangle_demo.py HEALTH).",
            "edit\t" + "\t".join(HEALTH_COUNTS) + "\twhat"]
     out += ["%s\t%s\t%s" % (n, "\t".join(str(c[w]) for w in HEALTH_COUNTS), HEALTH[n].words) for n, c in counts.items()]
     return "\n".join(out) + "\n"
 
 
 def read_health(path: Path) -> dict[str, dict[str, int]]:
-    out = {}
+    """{edit: {count word: its number}} by the words of the record's own heading (one written before a count was added has
+    none of it: `health_problems` says so)."""
+    out, words = {}, ()
     for line in Path(path).read_text().splitlines():
         cells = line.split("\t")
-        if line.startswith("#") or cells[0] == "edit" or len(cells) < 1 + len(HEALTH_COUNTS):
-            continue
-        out[cells[0]] = dict(zip(HEALTH_COUNTS, (int(c) for c in cells[1:])))
+        if cells[0] == "edit":
+            words = tuple(w for w in cells[1:] if w in HEALTH_COUNTS)
+        elif not line.startswith("#") and words and len(cells) > len(words):
+            out[cells[0]] = dict(zip(words, (int(c) for c in cells[1:])))
     return out
 
 
@@ -697,7 +755,10 @@ def health_problems(counts: dict, recorded: dict) -> tuple[list[str], list[str]]
         if name not in recorded:
             notes.append("%s: no row in %s: run --health write" % (name, HEALTH_FILE))
             continue
-        for word in HEALTH_COUNTS:
+        absent = [word for word in HEALTH_COUNTS if word not in recorded[name]]
+        if absent:
+            notes.append("%s: no count of %s in %s: run --health write" % (name, ", ".join(absent), HEALTH_FILE))
+        for word in recorded[name]:
             now, was = c[word], recorded[name][word]
             if now > was:
                 problems.append("HEALTH %s: %d %s, the record says %d" % (name, now, word.replace("_", " "), was))
@@ -811,7 +872,9 @@ def main(argv=None) -> int:
     try:
         clean, scenarios = measure(names, args.target, args.mode, base, args.copies or copies_for(len(names), base))
         report, counts, ok = {}, {}, True
-        print("untangle_demo: the clean checkout's keys against each edit's (target %s, mode %s)" % (args.target, args.mode))
+        print("untangle_demo: the clean checkout's keys against each edit's (target %s, mode %s); %d of %d verify tests have a "
+              "record of the libraries they opened" % (args.target, args.mode, clean.get("recorded", 0),
+                                                       len(clean.get("tests", ()))))
         for n in names:
             facts = scenarios[n]
             if isinstance(facts, str):

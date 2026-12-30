@@ -894,6 +894,24 @@ def _parts_of(rec, prior, front):
     return out
 
 
+def tests_opened(unit, prior):
+    """{test: the units whose library the process that answered it opened, sorted, None when it has no record} of UNIT in the
+    record PRIOR of the CPU column ({} when it holds none): what a test's run REACHED, as far as a run said it
+    (tools/ops/untangle_demo.py counts the tests an edit runs again by it)."""
+    keys = prior.get("keys") if isinstance(prior.get("keys"), dict) else {}
+    rec = (prior.get("units") or {}).get(unit)
+    if not isinstance(rec, dict):
+        return {}
+    unit_of = {row.get("file"): u for u, row in (keys.get("units") or {}).items() if isinstance(row, dict)}
+    front, out = keys.get("library"), {}
+    cells = [c.get("lane") for c in (rec.get("doc") or {}).get("cells") or [] if isinstance(c, dict)]
+    for tests, opened in _parts_of(rec, prior, front):
+        files = [f for f, row in (opened or {}).items() if f != front and row != ABSENT]
+        units = sorted(unit_of[f] for f in files) if opened is not None and all(f in unit_of for f in files) else None
+        out.update(dict.fromkeys(cells if tests is None else tests, units))
+    return out
+
+
 def test_word(row, test):
     """(the test's data digest, the other units its rows name as one word) of a unit's keys ROW; ("", "") when they say none."""
     words = row.get("tests") if isinstance(row, dict) else None

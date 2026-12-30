@@ -477,9 +477,9 @@ def _fits(ix: dict) -> dict[int, list[int]] | None:
     return ix["fits"]
 
 
-def _lane_words(ix: dict, k: int) -> tuple[str, list[str]] | None:
-    """(lane K's own line of a part, its row's texts), read once per lane and kept in the index; None when its row or its
-    fixture does not read."""
+def _lane_words(ix: dict, k: int) -> tuple[str, list[str], int] | None:
+    """(lane K's own line of a part, its row's texts, the fixture it names), read once per lane and kept in the index; None
+    when its row or its fixture does not read."""
     kept = ix.setdefault("lane_words", {})
     if k not in kept:
         held = _held_row(ix, k)
@@ -493,8 +493,36 @@ def _lane_words(ix: dict, k: int) -> tuple[str, list[str]] | None:
                 ix["names"][k], ix["tables"][ix["places"][k][0]], "0" if k < ix["estimators"] else "1",
                 str(ix["families"][k]), ix["names"][owner] if owner >= 0 else "-", "1" if ix["quick"][k] else "0",
                 ix["references"][k] or "-", hashlib.sha256(cells[0]).hexdigest(), str(which),
-                hashlib.sha256(ix["fixtures"][which]).hexdigest())), cells[1])
+                hashlib.sha256(ix["fixtures"][which]).hexdigest())), cells[1], which)
     return kept[k]
+
+
+def _answered_with(ix: dict, k: int) -> list[int] | None:
+    """The lanes whose data decide lane K's verdict: those on its fit, itself among them, then the ones their digests are
+    compared with, each with its own fit; None when the index does not say or names a lane it does not hold."""
+    twins, fits = ix.get("twins"), _fits(ix)
+    if twins is None or fits is None:
+        return None
+
+    def fit(j):
+        return fits[ix["owners"][j] if ix["owners"][j] >= 0 else j]
+    out = list(fit(k))
+    for t in [twins[j] for j in out if twins[j] >= 0]:
+        if t >= len(ix["names"]):
+            return None
+        out += fit(t)
+    return out
+
+
+def tests_reading(ix: dict, which: int) -> set[tuple[str, str]]:
+    """{(unit, test)} whose verdict depends on fixture WHICH; a test whose data do not all read depends on every one."""
+    out = set()
+    for k, name in enumerate(ix["names"]):
+        lanes = _answered_with(ix, k)
+        words = [_lane_words(ix, j) for j in lanes] if lanes is not None else [None]
+        if any(w is None or w[2] == which for w in words):
+            out.add((ix["tables"][ix["places"][k][0]], name))
+    return out
 
 
 def reference_key(ix: dict, k: int) -> str:
@@ -510,20 +538,11 @@ def test_parts(ix: dict, unit: str, recorded: dict | None) -> dict[str, tuple[st
         return {}
     t = ix["tables"].index(unit)
     mine = sorted((at, k) for k, (tk, at) in enumerate(ix["places"]) if tk == t)
-    twins, fits = ix.get("twins"), _fits(ix)
     head = [TEST_FORM, KEY_FORM, "layout %d" % ix["layout"], "every " + fixtures_sha(ix)]
     out: dict[str, tuple[str, frozenset | None]] = {}
     in_doubt = None
     for _at, k in mine:
-        lanes: list[int] | None = None
-        if twins is not None and fits is not None:
-            lanes = list(fits[ix["owners"][k] if ix["owners"][k] >= 0 else k])
-            named = [twins[j] for j in lanes if twins[j] >= 0]
-            if any(j >= len(ix["names"]) for j in named):
-                lanes = None
-            else:
-                for j in named:
-                    lanes += fits[ix["owners"][j] if ix["owners"][j] >= 0 else j]
+        lanes = _answered_with(ix, k)
         words = [_lane_words(ix, j) for j in lanes] if lanes is not None else [None]
         lines = head + ["recorded\t" + str((recorded or {}).get(reference_key(ix, k), "-") if recorded is not None else "?")]
         if any(w is None for w in words):
