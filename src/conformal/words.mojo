@@ -19,7 +19,7 @@ from core.d64_words import (
     dfrom_int, dceil_int, dfrom_f32,
 )
 from core.resample_index_map import draw_unit_float, draw_permutation_key
-from core.kfold_rows import kf_fold_of as cw_fold_of_position  # the fold of the p-th row in the shuffled order
+from model_selection.kfold_rows import kf_fold_of as cw_fold_of_position  # the fold of the p-th row in the shuffled order
 
 comptime UP = MutPointer[UInt64, MutAnyOrigin]
 comptime IP32 = MutPointer[UInt32, MutAnyOrigin]

@@ -45,7 +45,7 @@ from std.math import isfinite
 from std.memory import bitcast
 from x_prep.common import FP, IP, p, raw, ld, st, ldi, sti, canonical_nan
 from x_prep.py2mojo import splitmix_at
-from core.kfold_rows import kf_fold_of as _fold_of  # the fold of a sorted position
+from model_selection.kfold_rows import kf_fold_of as _fold_of  # the fold of a sorted position
 from core.soft_f64 import sf64_from_f32, sf64_from_int, sf64_to_f32, sf64_div, sf64_mul
 
 comptime C2_FIRST = 12  # F2_BASE + C2_FIRST is c2_bin_code
