@@ -521,6 +521,9 @@ def gbdt_fit_native_run(row_major: Bool, params: GbdtFitArgs) raises -> GbdtFitO
         y_word=params.y if params.y < 0 else 0,  # (lane w1090d) the targets' slot, as `x_word`
         # (audit w1090da) the row weights' slot; without weights the word is the caller's unread X address
         w_word=params.weights if n_weights > 0 and params.weights < 0 else 0,
+        # (lane w1179) the held-out rows' and their targets' slots, the same way
+        eval_x_word=params.eval_x if n_eval_rows > 0 and params.eval_x < 0 else 0,
+        eval_y_word=params.eval_y if n_eval_rows > 0 and params.eval_y < 0 else 0,
     )
     ctx.synchronize()
 

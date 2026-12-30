@@ -1154,6 +1154,13 @@ def train(
     # slot of the fit's `n_rows` float32 weights (a class weight's, made
     # where the codes lie; `sample_weight` is then empty); 0 = `sample_weight`.
     w_word: Int = 0,
+    # THE HELD-OUT ROWS IN SLOTS (lane w1179: scikit-learn's early stopping
+    # over rows a fit set aside on the device): below 0, the slots of the
+    # `eval_rows_there` held-out rows, row by row, and of their targets, row
+    # by row (`eval_x_colmajor` / `eval_y` are then empty).
+    eval_x_word: Int = 0,
+    eval_y_word: Int = 0,
+    eval_rows_there: Int = 0,
 ) raises -> TrainedModel:
     """Borders -> device quantization -> fit, one call.
 
@@ -1385,7 +1392,7 @@ def train(
             len(split_constraints) > 0,
             boosting_type == "Ordered" or use_pointwise_searcher
             or random_strength != Float32(0.0),
-            use_best_model != 0 and len(eval_y) > 0,
+            use_best_model != 0 and (len(eval_y) > 0 or eval_y_word < 0),
         )
     if policy == GROW_SYMMETRIC and min_data_in_leaf != 1:
         raise Error(
@@ -1515,7 +1522,7 @@ def train(
                 categorical = categorical or flag
             for flag in one_hot:  # small-loop: feature options at fit admission
                 categorical = categorical or flag
-            check_query_softmax_inputs(categorical, len(eval_y) > 0)
+            check_query_softmax_inputs(categorical, len(eval_y) > 0 or eval_y_word < 0)
             if tscan.first_negative_weight >= 0:
                 raise Error("QuerySoftMax requires finite nonnegative weights")
             if tscan.first_label_range >= 0 or tscan.first_nonfinite >= 0:
@@ -1678,7 +1685,7 @@ def train(
                 " grow_policy=" + grow_policy_name(policy) + " is refused;"
                 " pass grow_policy='SymmetricTree'"
             )
-        if (len(eval_y) > 0) != (len(eval_group_sizes) > 0):
+        if (len(eval_y) > 0 or eval_y_word < 0) != (len(eval_group_sizes) > 0):
             raise Error("grouped validation needs one held-out query id per eval row")
         if len(class_weights) > 0:
             raise Error("class_weights do not apply to loss_function='" + loss + "'")
@@ -3156,7 +3163,17 @@ def train(
     # against any other borders would score every split against the wrong
     # bins with nothing to assert on it.
     var eval_rows = 0
-    if len(eval_y) > 0:
+    if eval_x_word < 0 or eval_y_word < 0:
+        # (lane w1179) rows set aside where they lie: both parts, or one
+        # beside the other's host words
+        eval_rows = eval_rows_there
+        if (
+            eval_rows < 1
+            or (eval_y_word >= 0 and len(eval_y) != eval_rows * target_dim)
+            or (eval_x_word >= 0 and len(eval_x_colmajor) != eval_rows * n_features)
+        ):
+            raise Error("train: the held-out rows in slots and their count disagree")
+    elif len(eval_y) > 0:
         # (lane w1089b) MultiRMSE: `target_dim` DIM-MAJOR planes, as `y`
         eval_rows = len(eval_y) // target_dim
         if eval_rows * target_dim != len(eval_y):
@@ -3188,7 +3205,14 @@ def train(
     var test_targets = ctx.enqueue_create_buffer[DType.float32](t_rows * target_dim)
     # the caller's eval targets straight into the device buffer (one H2D),
     # or the one-row zero placeholder
-    if eval_rows > 0 and lightgbm_rank:
+    if eval_y_word < 0 and lightgbm_rank:
+        raise Error("train: a ranking loss reads its held-out targets from host words")
+    if eval_y_word < 0 and target_dim > 1:
+        # plane by plane, as the fit's own (`x_src` is not read for a slot)
+        test_targets = _rows_to_device_columns(ctx, x_src, eval_y_word, eval_rows, target_dim)
+    elif eval_y_word < 0:
+        fold_x_fill(ctx, test_targets, eval_y_word, eval_rows)
+    elif eval_rows > 0 and lightgbm_rank:
         var eval_weights = ctx.enqueue_create_buffer[DType.float32](eval_rows)
         var scan = upload_and_scan_targets(
             ctx, eval_y, List[Float32](), eval_rows, 1, False, test_targets, eval_weights, 31,
@@ -3234,7 +3258,7 @@ def train(
 
     var test_cindex = _heldout_cindex(
         ctx, eval_x_colmajor, eval_rows, n_features, ctr_tables, n_base_columns,
-        borders, fold_counts, column_nan_treatment,
+        borders, fold_counts, column_nan_treatment, eval_x_word,
     )
 
     var approx_dim = 1
@@ -3259,15 +3283,19 @@ def train(
     # (gbdt/options/stage_options.mojo); empty for every other fit
     var eval_row_weights = List[Float32]()
     var eval_weight_sum = Float64(0.0)
+    var eval_weights_word = 0  # (lane w1179) below 0: their slot
     if len(stage_options) == 1 and stage_options[0].eval_weighted():
-        eval_row_weights = stage_options[0].eval_row_weights(eval_rows)
+        if stage_options[0].eval_weights < 0:
+            eval_weights_word = stage_options[0].eval_weights
+        else:
+            eval_row_weights = stage_options[0].eval_row_weights(eval_rows)
         eval_weight_sum = stage_options[0].eval_weight_sum
     var test_arm = make_test_arm(
         ctx, eval_rows, test_cindex^, test_targets^,
         approx_dim, 1 + approx_dim, min(max_depth, MAX_FULL_TREE_DEPTH),
         objective=objective, group_sizes=eval_group_sizes, eval_at=eval_at,
         row_weights=eval_row_weights, weight_sum=eval_weight_sum,
-        pfound=eval_pfound,
+        pfound=eval_pfound, row_weights_word=eval_weights_word,
     )
 
     # TREE CTRS: the fit's state (`TreeCtrFit`), one entry when on.
@@ -3315,7 +3343,9 @@ def train(
         # the raw eval input, resident once: a chosen combination's column
         # on the held-out rows is the model's own predict launches over it
         var d_eval_x = ctx.enqueue_create_buffer[DType.float32](1)
-        if eval_rows > 0:
+        if eval_x_word < 0:
+            d_eval_x = _rows_to_device_columns(ctx, x_src, eval_x_word, eval_rows, n_features)
+        elif eval_rows > 0:
             d_eval_x = transfer_upload_list[DType.float32](
                 ctx, eval_x_colmajor, eval_rows * n_features,
                 eval_rows * n_features,
@@ -4781,10 +4811,15 @@ def _heldout_cindex(
     borders: List[List[Float32]],
     folds: List[Int],
     nan_treatment: List[Int],
+    raw_word: Int = 0,
 ) raises -> DeviceBuffer[DType.uint32]:
     """Build the test index on the GPU from the raw held-out columns.
     Simple CTRs use the fitted inference table. Dynamic tree-CTR slots
-    start at zero and are filled when a tree chooses its split."""
+    start at zero and are filled when a tree chooses its split.
+    `raw_word` (lane w1179): below 0, the slot that holds the held-out rows,
+    row by row (`raw` is then empty), laid out in columns on the device."""
+    if raw_word < 0 and len(tables) > 0:
+        raise Error("train: a fit with target statistics reads its held-out rows from host words")
     if rows == 0:
         # Keep the same one-row placeholder as the existing empty-eval path.
         var placeholder = List[Float32](length=len(folds), fill=Float32(0.0))
@@ -4812,6 +4847,11 @@ def _heldout_cindex(
             # of its existing output allocation for the unused buffer argument.
             var unused_borders = expanded.copy()
             enqueue_resident_ctr_expand(ctx, plan.value(), host_ptr, rows, False, unused_borders, expanded)
+        elif raw_word < 0:
+            var laid = _rows_to_device_columns(ctx, host_ptr, raw_word, rows, features)
+            ctx.enqueue_copy(dst_buf=expanded.create_sub_buffer[DType.float32](0, rows * features), src_buf=laid)
+            ctx.synchronize()
+            _ = laid^
         else:
             var raw_view = expanded.create_sub_buffer[DType.float32](0, len(raw))
             ctx.enqueue_copy(dst_buf=raw_view, src_ptr=raw.unsafe_ptr())

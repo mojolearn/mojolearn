@@ -511,13 +511,16 @@ def make_test_arm(
     row_weights: List[Float32] = List[Float32](),
     weight_sum: Float64 = 0.0,
     pfound: Optional[PFoundMetric] = None,
+    row_weights_word: Int = 0,
 ) raises -> TestArm:
     """Size the held-out arm. `n_rows == 0` still allocates one word per
     buffer, because a struct field cannot be absent and the contract is
     that nothing reads them. `row_weights` (empty: unit weight): one weight
     a held-out row, `weight_sum` their sum; the pointwise and the
     multiclass losses read them. `pfound` (lane w1068): the metric of a
-    ranking fit's held-out queries in place of its loss's own."""
+    ranking fit's held-out queries in place of its loss's own.
+    `row_weights_word` (lane w1179): below 0, the slot that holds the row
+    weights (THE FOLD X WORD; `row_weights` is then empty)."""
     var n = n_rows if n_rows > 0 else 1
     var blocks = (n + MSE_BLOCK_SIZE - 1) // MSE_BLOCK_SIZE
     if multilogit_blocks(n) > blocks:
@@ -530,6 +533,10 @@ def make_test_arm(
         loss_weight = weight_sum
         ctx.enqueue_copy(dst_buf=w, src_ptr=row_weights.unsafe_ptr())
         ctx.synchronize()  # the copy reads the caller's list; once per fit with held-out weights
+    elif n_rows > 0 and row_weights_word < 0:
+        weighted = True
+        loss_weight = weight_sum
+        fold_x_fill(ctx, w, row_weights_word, n)
     var pfound_top = 0
     var pfound_decay = Float32(0.0)
     if n_rows > 0 and Bool(pfound):

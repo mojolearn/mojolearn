@@ -525,6 +525,11 @@ def gbdt_fit(
     # the row weights in a slot the same way (audit w1090da): `train`'s
     # `w_word` (then `weights` is unread; `n_weights` is still the row count)
     w_word: Int = 0,
+    # THE HELD-OUT ROWS AND THEIR TARGETS IN SLOTS (lane w1179): `train`'s
+    # `eval_x_word` and `eval_y_word`, row by row (then `eval_x` / `eval_y`
+    # is unread; `n_eval_rows` is still their count)
+    eval_x_word: Int = 0,
+    eval_y_word: Int = 0,
 ) raises -> GbdtFitResult:
     """Fit and return the model as `model_text`, plus both loss curves.
 
@@ -616,10 +621,11 @@ def gbdt_fit(
 
     var eval_xs = List[Float32]()
     var eval_ys = List[Float32]()
-    if n_eval_rows != 0:
+    if n_eval_rows != 0 and eval_x_word >= 0:
         var n_ex = n_eval_rows * n_features
         eval_xs.resize(n_ex, Float32(0.0))
         unsafe_memcpy(dest=eval_xs.unsafe_ptr(), src=eval_x, count=n_ex)
+    if n_eval_rows != 0 and eval_y_word >= 0:
         # MultiRMSE: `target_dim` DIM-MAJOR planes, as `y`
         eval_ys.resize(n_eval_rows * target_dim, Float32(0.0))
         unsafe_memcpy(dest=eval_ys.unsafe_ptr(), src=eval_y, count=n_eval_rows * target_dim)
@@ -706,6 +712,9 @@ def gbdt_fit(
         eval_pfound=eval_pfound,
         y_word=y_word,
         w_word=w_word,
+        eval_x_word=eval_x_word,
+        eval_y_word=eval_y_word,
+        eval_rows_there=n_eval_rows,
     )
     host_times.stop_host("gbdt_fit_train", t_phase)
     t_phase = host_times.start()
