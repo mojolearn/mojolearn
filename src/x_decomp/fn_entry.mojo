@@ -1052,10 +1052,10 @@ def _lstsq(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     var rank_at = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(rank_words.unsafe_ptr()))
     var s_at = Int(s_words.unsafe_ptr())
     var pivoted = fn_word_int(q, _I_P2) == 1  # 'gelsy'
+    var xd = _lin_entry(a, q)
+    var capabilities = _lin_capabilities(xd) if pivoted else 0  # (once a call, not once a matrix)
     for item in range(items if pivoted else 0):  # driver-loop: over the broadcast stack's matrices
-        var table = MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=_A_TABLE])[unsafe_offset=0]
-        var xd = EntryRef(table, q[unsafe_offset=_I_WORD])
-        var kit = LinKit(xd, entry_ref_call(xd, XD_CAPABILITIES, List[Int](), List[Int](), List[Float64]()))
+        var kit = LinKit(xd, capabilities)
         try:
             var rank = 0
             var x = lstsq_pivoted(kit, a[unsafe_offset=_A_IN0] + _item_index(item, out_batch, a_batch) * m * nn * 4,
@@ -2256,10 +2256,12 @@ def _lu_lent(
 
 
 def _lent_identity(mut kit: DKit, n: Int) raises -> Int:
-    """The n x n identity, made on the device."""
+    """The n x n identity, made on the device: its pool id, which `kit` holds until it closes (another kit of the call
+    names it by `add`, and frees nothing of it)."""
     var made = kit.device_output(n, n)
-    _ = kit.xd(XD_DEV_EYE, List[Int](), [kit.matrices[made].device, n, n], List[Float64]())
-    return made
+    var id = kit.matrices[made].device
+    _ = kit.xd(XD_DEV_EYE, List[Int](), [id, n, n], List[Float64]())
+    return id
 
 
 def _slice_listed(mut slices: String, item: Int):
@@ -2314,22 +2316,27 @@ def _inv_lent(
         lent_fill(out_at, count, bitcast[DType.float32](UInt32(0x7FC00000)))
     else:
         var singular = String("")
-        for item in range(items):  # driver-loop: over the stack's matrices (each solve is parallel in its table)
-            var kit = _kit(a, q)
-            try:
-                var am = _lent_matrix(call, kit, a, 0, item, n, n)
-                var identity = _lent_identity(kit, n)
-                var info = 0
-                var x = _lent_solve(kit, am, identity, assume, lower, False, info)
-                if info != 0 and assume == _ASSUME_POS:
-                    raise Error("LinAlgError: " + String(info)
-                                + "-th leading minor of the array is not positive definite")
-                if info != 0:
-                    _slice_listed(singular, item)
-                else:
-                    kit.land(x, out_at + item * n * n * 4)
-            finally:
-                kit.close()
+        var holder = _kit(a, q)
+        try:
+            var identity_id = _lent_identity(holder, n)  # one for the stack: a solve reads its right side, and leaves it
+            for item in range(items):  # driver-loop: over the stack's matrices (each solve is parallel in its table)
+                var kit = _kit(a, q)
+                try:
+                    var am = _lent_matrix(call, kit, a, 0, item, n, n)
+                    var identity = kit.add(-1, n, n, identity_id)
+                    var info = 0
+                    var x = _lent_solve(kit, am, identity, assume, lower, False, info)
+                    if info != 0 and assume == _ASSUME_POS:
+                        raise Error("LinAlgError: " + String(info)
+                                    + "-th leading minor of the array is not positive definite")
+                    if info != 0:
+                        _slice_listed(singular, item)
+                    else:
+                        kit.land(x, out_at + item * n * n * 4)
+                finally:
+                    kit.close()
+        finally:
+            holder.close()
         if singular.byte_length() > 0:
             raise Error("LinAlgError: A singular matrix detected: slice(s) [" + singular + "] are singular.")
     call.give(fields)
@@ -2360,11 +2367,13 @@ def _lstsq_lent(
     var s_at = 0
     if not pivoted:
         s_at = call.make(fields, String("s"), _joined(out_batch, s_core))
+    var xd = _lin_entry(a, q)
+    var capabilities = _lin_capabilities(xd) if pivoted else 0  # (once a call, not once a matrix)
     for item in range(items):  # driver-loop: over the broadcast stack's matrices (each solve is parallel in its table)
         var ai = _item_index(item, out_batch, a_batch)
         var bi = _item_index(item, out_batch, b_batch)
         if pivoted:
-            var kit = _lin_kit(a, q)
+            var kit = LinKit(xd, capabilities)
             try:
                 var a_at = a[unsafe_offset=_A_IN0] + ai * m * nn * 4
                 var b_at = a[unsafe_offset=_A_IN1] + bi * m * nrhs * 4
@@ -2398,10 +2407,14 @@ def _lstsq_lent(
     return result_mint(-1, fields^)
 
 
-def _lin_kit(a: _IntP, q: _IntP) raises -> LinKit:
-    """The kit of a lent call (`_lent_call` has seen the table)."""
-    var xd = EntryRef(MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=_A_TABLE])[unsafe_offset=0], q[unsafe_offset=_I_WORD])
-    return LinKit(xd, entry_ref_call(xd, XD_CAPABILITIES, List[Int](), List[Int](), List[Float64]()))
+def _lin_entry(a: _IntP, q: _IntP) -> EntryRef:
+    """The entry a LinKit of this call runs on (`_lent_call` has seen the table)."""
+    return EntryRef(MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=_A_TABLE])[unsafe_offset=0], q[unsafe_offset=_I_WORD])
+
+
+def _lin_capabilities(xd: EntryRef) raises -> Int:
+    """Its capability word, asked once a call: a stack makes a kit a matrix of it."""
+    return entry_ref_call(xd, XD_CAPABILITIES, List[Int](), List[Int](), List[Float64]())
 
 
 def _det_lent(
@@ -2482,39 +2495,47 @@ def _cond_lent(
     var out = List[UInt8](unsafe_uninit_length=max(items * 4, 8))
     var out_at = _F32P(unsafe_from_address=Int(out.unsafe_ptr()))
     var nan32 = bitcast[DType.float32](UInt32(0x7FC00000))
-    for item in range(items):  # driver-loop: over the stack's matrices (each factor is parallel in its table)
-        var kit = _lin_kit(a, q)
-        try:
-            var x = kit.lend(a[unsafe_offset=_A_IN0] + item * m * n * 4, m, n)
-            var r = nan32  # numpy's inverse of a singular matrix (errors ignored), or of one no column factors: NaN
-            if by_svd:
-                var values = kit.svdvals(x)
-                var words = kit.ptr(values)
-                var last = min(m, n) - 1
-                r = words[unsafe_offset=last] / words[unsafe_offset=0] if smallest_first else words[unsafe_offset=0] / words[unsafe_offset=last]
-            elif kit.finite(x):
-                var solver = _kit(a, q)
-                try:
-                    var am = _lent_matrix(call, solver, a, 0, item, n, n)
-                    var identity = _lent_identity(solver, n)
-                    var info = 0
-                    var solved = _lent_solve(solver, am, identity, _ASSUME_NONE, False, False, info)
-                    if info == 0:
-                        var inverse = kit.add(-1, n, n, solver.device(solved))
-                        var first = matrix_norms_there(kit, x, 1, n, n, p_form, pv)
-                        var second = matrix_norms_there(kit, inverse, 1, n, n, p_form, pv)
-                        r = kit.word(first) * kit.word(second)
-                finally:
-                    solver.close()
-            if not (r == r):
-                # numpy: a NaN becomes inf unless the matrix holds a NaN (the NaN-sticky maximum of |x| finds one)
-                var top = kit.norm(x, 1, m * n, 1, NORM_MAXABS)
-                var largest = kit.word(top)
-                if largest == largest:
-                    r = bitcast[DType.float32](UInt32(0x7F800000))
-            out_at[unsafe_offset=item] = r
-        finally:
-            kit.close()
+    var xd = _lin_entry(a, q)
+    var capabilities = _lin_capabilities(xd)  # (once a call, not once a matrix)
+    var holder = _kit(a, q)
+    try:
+        # one identity for the stack, as in `_inv_lent`; the singular values need none
+        var identity_id = -1 if by_svd else _lent_identity(holder, n)
+        for item in range(items):  # driver-loop: over the stack's matrices (each factor is parallel in its table)
+            var kit = LinKit(xd, capabilities)
+            try:
+                var x = kit.lend(a[unsafe_offset=_A_IN0] + item * m * n * 4, m, n)
+                var r = nan32  # numpy's inverse of a singular matrix (errors ignored), or of one no column factors: NaN
+                if by_svd:
+                    var values = kit.svdvals(x)
+                    var words = kit.ptr(values)
+                    var last = min(m, n) - 1
+                    r = words[unsafe_offset=last] / words[unsafe_offset=0] if smallest_first else words[unsafe_offset=0] / words[unsafe_offset=last]
+                elif kit.finite(x):
+                    var solver = _kit(a, q)
+                    try:
+                        var am = solver.borrow_device(kit.device(x), n, n)  # the kit's copy, read in place and never written
+                        var identity = solver.add(-1, n, n, identity_id)
+                        var info = 0
+                        var solved = _lent_solve(solver, am, identity, _ASSUME_NONE, False, False, info)
+                        if info == 0:
+                            var inverse = kit.add(-1, n, n, solver.device(solved))
+                            var first = matrix_norms_there(kit, x, 1, n, n, p_form, pv)
+                            var second = matrix_norms_there(kit, inverse, 1, n, n, p_form, pv)
+                            r = kit.word(first) * kit.word(second)
+                    finally:
+                        solver.close()
+                if not (r == r):
+                    # numpy: a NaN becomes inf unless the matrix holds a NaN (the NaN-sticky maximum of |x| finds one)
+                    var top = kit.norm(x, 1, m * n, 1, NORM_MAXABS)
+                    var largest = kit.word(top)
+                    if largest == largest:
+                        r = bitcast[DType.float32](UInt32(0x7F800000))
+                out_at[unsafe_offset=item] = r
+            finally:
+                kit.close()
+    finally:
+        holder.close()
     var fields = List[ResultArray]()
     fields.append(_shaped(String("cond"), MEMBER_F32, batch, out^))
     call.give(fields)
