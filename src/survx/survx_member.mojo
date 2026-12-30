@@ -89,6 +89,7 @@ from core.member_abi import (
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_GIL_FREE, MEMBER_BLOCK_SCALARS,
     MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_FAMILY_QUERY, member_publish,
     member_call_from_spans, member_unsupported, member_outputs_in_result, MEMBER_DEVICE_X_PREDICT,
+    MEMBER_DEVICE_X_FIT,
 )
 from core.member_device_io import MemberHanded, member_handoff_route
 from core.member_families import MEMBER_FAMILY_SURVX
@@ -1667,6 +1668,10 @@ def _survx_member(operation: Int, address: Int) raises -> Int:
                     return _CAPABILITIES | SURV_AS_GIVEN | MEMBER_DEVICE_X_PREDICT
                 if held[].kind != SURVX_KIND_RSF:
                     return _CAPABILITIES | SURV_AS_GIVEN
+                if member_handoff_route(call[].route):
+                    # (lane w1132b) its fit too: the forest's one upload and the out-of-bag walk's take the slot's word
+                    # (ensemble/device_layout.mojo `upload_forest_x`), and test it; y stays the caller's host words
+                    return _CAPABILITIES | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_X_FIT
             except:
                 pass
         if member_handoff_route(call[].route):
@@ -1751,7 +1756,7 @@ def survx_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int,
     """The member entry of family 45 SURVX (schema `MEMBER_ABI`)."""
     try:
         var address = member_call_from_spans(operation, aa, na, np, nf)
-        var handed = MemberHanded(_CallPtr(unsafe_from_address=address), operation, "SURVX")
+        var handed = MemberHanded(_CallPtr(unsafe_from_address=address), operation, "SURVX", False, True)
         var word = 0
         try:
             word = _survx_member(operation, address)

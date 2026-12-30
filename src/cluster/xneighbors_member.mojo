@@ -4979,6 +4979,10 @@ def _fit_x_bits(slot: _SlotPtr, call: _CallPtr) -> Int:
     their own. Not a precomputed kernel, whose support columns are read on the
     host. A few compares, once per capability question and per fit given a slot."""
     var kind = slot[].kind
+    if kind == XNEIGHBORS_KIND_SVGP:
+        # (lane w1132b) its two ops, the inducing rows' gather and the variational fit, put X and y up through `_buf` and
+        # `_up_direct` (x_neighbors/iter_device.mojo), which take a slot's word; the state keeps words of its own
+        return MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_Y_FIT if member_handoff_route(call[].route) else 0
     if (not _fold_kind(kind) and kind != XNEIGHBORS_KIND_LOF and kind != XNEIGHBORS_KIND_OCSVM) or (
             kind == XNEIGHBORS_KIND_LOF and not _kp_folds(slot)) or (
             kind == XNEIGHBORS_KIND_OCSVM and slot[].oc_precomputed):
@@ -5283,7 +5287,8 @@ def _xneighbors_member(operation: Int, address: Int) raises -> Int:
             # SVGP's query uploads X through `_buf`, a tree LocalOutlierFactor's through `space_tree_knn_device_into`:
             # both read a slot's word as a host address (lane w833)
             # (their float32 answers go down through `_down`, which takes a slot's word too: lane w1041)
-            return _capabilities(held) | _codes_bits(held, call) | ((MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT)
+            return _capabilities(held) | _codes_bits(held, call) | _fit_x_bits(held, call) | (
+                                                                    (MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT)
                                                                     if member_handoff_route(call[].route) else 0)
         return (_capabilities(held) | (_handed_bits(call) if _fold_kind(held[].kind) else 0)
                 | _transformer_bits(held, call) | _fit_x_bits(held, call) | _codes_bits(held, call))
