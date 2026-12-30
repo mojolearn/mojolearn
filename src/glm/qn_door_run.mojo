@@ -1,23 +1,15 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""RUN of QNRegressor's public fit and predict: typed Mojo values only, no
-Python import (tools/python_free_dirs.sh). The registered door is
-bindings/qn_native.mojo; its UNPACK and PACK are bindings/qn_boundary.mojo.
-The door calls UNPACK with the GIL held, releases the GIL for the whole of a
-RUN call (docs/plans/PYTHON_AT_THE_BOUNDARY.md section 2.1), then calls PACK.
+"""RUN of QNRegressor's fit and predict: typed Mojo values only (its caller is
+glm/qn_regressor_member.mojo).
 
-The fit runs the qn_fit body through the estimator's resolved QN entry
-(the route UNPACK read: core/device_route.mojo; the entry of
-the device image or, for `device="cpu"`, of the CPU image), or, for an
-identical-mode cross-validation fold on the device, the base binding's
-resident-fold QN entry held by the same route, then copies the fitted coefficients and writes the iteration count
-into the buffers UNPACK allocated. Same request, same entries, same bits as
-before the split (lane doorsplit-linear, 2026-11-11)."""
+The fit runs the QN fit through the QN entry the estimator's route holds
+(core/device_route.mojo), then copies the fitted coefficients and writes the
+iteration count into the buffers its caller allocated. A model-selection fold
+is the same request: its X is the fold slot's view (`_fold_op`)."""
 from core.entry_table import EntryRef
-from glm.logistic_native_api import (
-    QnNativeDriver, QnFoldDriver, QnFitRequest, QnQueryRequest, QnFoldStore, QN_NATIVE_DECISION,
-)
-from core.admitted_refusals import admitted_finite_refuse, door_rows_refuse
+from glm.logistic_native_api import QnNativeDriver, QnFitRequest, QnQueryRequest, QN_NATIVE_DECISION
+from core.admitted_refusals import admitted_finite_refuse
 from std.memory import unsafe_memcpy
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -27,16 +19,11 @@ comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
 
 @fieldwise_init
 struct QnDoorFitRequest(Movable):
-    """One QNRegressor fit, as UNPACK built it. `request` is qn_fit's typed
-    request (its `status` is 0 on the fold route); `coef` (cols float32
-    words) and `iterations` (one int64 word) are the public outputs UNPACK
-    allocated; `status_word` is the deferred finite word of a host X.
-    `entry` and `fold` are the route's resolved entries (`fold` is called
-    only with `use_fold`); RUN reads no table."""
+    """One QNRegressor fit. `request` is the typed fit request; `coef` (cols
+    float32 words) and `iterations` (one int64 word) are the caller's outputs;
+    `status_word` is the deferred finite word of X. `entry` is the route's
+    resolved entry; RUN reads no table."""
     var entry: EntryRef
-    var fold: EntryRef
-    var use_fold: Bool
-    var store: QnFoldStore
     var request: QnFitRequest
     var status_word: Int
     var coef: Int
@@ -88,20 +75,12 @@ def qn_change_tolerance(delta: Optional[Float64], tol: Float64) -> Float64:
 
 
 def qn_door_fit_run(req: QnDoorFitRequest) raises -> QnDoorFitResult:
-    """Fit, refuse a non-finite X or a bad fold index with admission's
-    wording, copy the coefficients out of the solver's [coef | intercept]
-    words and write the iteration count."""
-    var n_iter = 0
+    """Fit, refuse a non-finite X with admission's wording, copy the
+    coefficients out of the solver's [coef | intercept] words and write the
+    iteration count."""
     ref r = req.request
-    if req.use_fold:
-        var words = List[Int32](length=2, fill=0)
-        var words_addr = Int(words.unsafe_ptr())
-        n_iter = QnFoldDriver(req.fold.call).fit(req.store, r, words_addr)
-        door_rows_refuse(Int(words[0]), Int(words[1]), "QNRegressor", req.store.base_rows)
-        _ = words^
-    else:
-        n_iter = QnNativeDriver(req.entry.call).fit(r)
-        admitted_finite_refuse(Int(_I32P(unsafe_from_address=req.status_word)[unsafe_offset=0]), "QNRegressor")
+    var n_iter = QnNativeDriver(req.entry.call).fit(r)
+    admitted_finite_refuse(Int(_I32P(unsafe_from_address=req.status_word)[unsafe_offset=0]), "QNRegressor")
     return qn_door_fit_publish(r, n_iter, req.coef, req.iterations)
 
 

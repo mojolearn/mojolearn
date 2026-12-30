@@ -847,8 +847,7 @@ def qn_decision_function_device(
     # ne2-g-linear (N357): split out of qn_decision_function_host so the
     # scores of predict_proba stay on the device; the host entry above is
     # this call plus its download, statement for statement as before.
-    # Lane a8c: the decision over the resident X is glm/qn_infer.mojo's
-    # (the cross-validation fold entry glm/qn_fold.mojo calls it too).
+    # Lane a8c: the decision over the resident X is glm/qn_infer.mojo's.
     var n_targets = n_classes if n_classes > 2 else 1
     if csr:
         qn_scores_sparse(ctx, Int(x_ptr), coef_ptr, scores, n_rows, n_features, fit_intercept, n_targets, status)
@@ -926,8 +925,7 @@ def qn_predict_binary_host(
 
 # Lane a8c: the code kernels (`_positive_code_kernel`, `_argmax_key`,
 # `_row_argmax_code_kernel`) moved, unchanged, to glm/qn_infer.mojo
-# (`qn_positive_code_kernel`, `qn_row_argmax_code_kernel`), which the fold
-# entry glm/qn_fold.mojo shares.
+# (`qn_positive_code_kernel`, `qn_row_argmax_code_kernel`).
 
 
 def qn_predict_multiclass_host(

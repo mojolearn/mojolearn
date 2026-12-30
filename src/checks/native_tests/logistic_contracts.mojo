@@ -8,28 +8,11 @@ Payload span sizes remain the admitted caller's responsibility.
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require as _require
-from glm.logistic_native_api import qn_fold_f32_ptr, qn_native_spans
+from glm.logistic_native_api import qn_native_spans
 from checks.native_tests.logistic_descriptor_fixtures import (
-    logistic_driver_fixture, logistic_fold_fixture, logistic_fixed_fixture, logistic_concurrent_fixture,
+    logistic_driver_fixture, logistic_fixed_fixture, logistic_concurrent_fixture,
     logistic_route_fixture, LOGISTIC_ROUTE_FIXTURES,
 )
-
-
-def _fold_pointer(unit: Int) raises:
-    if unit == 0:
-        var owner: List[Float32] = [1.25, -2.5]
-        var pointer = qn_fold_f32_ptr(Int(owner.unsafe_ptr()))
-        _require(pointer[0] == 1.25 and pointer[1] == -2.5, "accepted pointer retains its addressed words")
-        _ = owner^
-        return
-    var invalid: List[Int] = [0, -4, -1, 1, 2, 3, 6]
-    var message = String()
-    try:
-        _ = qn_fold_f32_ptr(invalid[unit - 1])
-    except problem:
-        message = String(problem)
-    _require(message == "pca_transform_fold: pointers must be positive and float32-aligned",
-        "resident fold must preserve its existing null/negative/misaligned refusal")
 
 
 def _valid_span(unit: Int) raises:
@@ -118,10 +101,6 @@ def _invalid_span(unit: Int) raises:
     _require(message == expected, "native request must refuse malformed spans before dereference")
 
 
-def test_fold_pointer() raises:
-    check_cases("fold_pointer", 8, _fold_pointer)
-
-
 def test_valid_span() raises:
     check_cases("valid_span", 9, _valid_span)
 
@@ -138,10 +117,6 @@ def _driver_fixture(unit: Int) raises:
 
 def test_logistic_driver_fixture() raises:
     check_cases("logistic_driver_fixture", 6, _driver_fixture)
-
-
-def test_logistic_fold_fixture() raises:
-    check_cases("logistic_fold_fixture", 5, logistic_fold_fixture)
 
 
 def test_logistic_fixed_fixture() raises:

@@ -6,11 +6,10 @@ X already on the device (lane a8c-device-x-linear-prep-rfe, 2026-11-09; the
 pattern of glm/qn_resident.mojo).
 
 glm/estimator.mojo's host-address entries (`qn_decision_function_device`,
-`qn_predict_binary_host`, `qn_predict_multiclass_host`) upload X and call
-these; glm/qn_fold.mojo gathers a model-selection fold on the device and
-calls the same ones, so a cross-validation score never brings the fold to the
-host. This module imports only the QN decision launch, so the base binding
-reaches it without the whole estimators module.
+`qn_predict_binary_host`, `qn_predict_multiclass_host`) upload X, or read a
+model-selection fold where it lies (core/fold_x_device.mojo), and call these;
+so does glm/seam_qn_scores.mojo. This module imports only the QN decision
+launch, so its callers do not reach the whole estimators module.
 
 `qn_x_status` is the deferred finite test of the uploaded X
 (core/admitted_finite_status.mojo contract): the predict doors no longer scan

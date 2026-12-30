@@ -2,8 +2,8 @@
 # native-check: cpu gpu
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The coordinate-descent entries (solver/ops_entry_host.mojo, solver/ops_entry_device.mojo) and the
-QN / QN-fold entries (glm/host/logistic_native_host.mojo, glm/logistic_native_device.mojo,
-glm/logistic_fold_native.mojo), one case per operation ElasticNet / Lasso and QNRegressor call, with
+QN entries (glm/host/logistic_native_host.mojo, glm/logistic_native_device.mojo), one case per operation
+ElasticNet / Lasso and QNRegressor call, with
 expectations known by construction (dyadic data, orthogonal designs), not by
 another call into the implementation. No Python objects.
 """
@@ -17,10 +17,8 @@ from solver.solver_entry_table import SV_OP_CD_FIT, solver_cd_fit_call, solver_c
 from neighbors.neighbors_entry_table import neighbors_vendor_word
 from glm.logistic_native_api import (
     QnNativeDriver,
-    QnFoldDriver,
     QnFitRequest,
     QnQueryRequest,
-    QnFoldStore,
     QN_NATIVE_DECISION,
 )
 from solver.ops_entry_host import solver_ops_host_v1
@@ -28,7 +26,6 @@ from glm.host.logistic_native_host import qn_host_native_v1
 from checks.vendor import COMPILED_VENDOR
 from solver.ops_entry_device import solver_ops_device_v1
 from glm.logistic_native_device import qn_device_native_v1
-from glm.logistic_fold_native import logistic_fold_v1
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
 from std.sys.compile import is_defined
@@ -178,28 +175,6 @@ def run_qn_case(entry: NativeDescriptorCall, case_id: Int) raises:
         case_qn_spans(entry)
 
 
-def case_qn_fold_refuses_bad_store(entry: NativeDescriptorCall) raises:
-    # The resident-fold entry (QNRegressor's DeviceRows fit): a store that
-    # does not exist refuses; nothing is fitted. (A live store needs model
-    # selection's device base; the integrator's public cases cover it.)
-    var y: List[Float32] = [1.0, 2.0]
-    var w = List[Float32](length=2, fill=0.0)
-    var info = List[Float32](length=2, fill=0.0)
-    var words = List[Int32](length=2, fill=0)
-    var request = QnFitRequest(0, _addr(y), _addr(w), _addr(info), 0, 0,
-        2, 1, 1, 10, 10, 5, True, True, _QN_LOSS_SQUARED, 0.0, 0.0, 1e-4, 1e-6, 0.0)
-    var refused = False
-    try:
-        _ = QnFoldDriver(entry).fit(QnFoldStore(-5, 2, -5), request, Int(words.unsafe_ptr()))
-    except:
-        refused = True
-    require(refused, "qn fold: a missing store was not refused")
-    _ = y
-    _ = w
-    _ = info
-    _ = words
-
-
 def _host_solver(case_id: Int) raises:
     run_solver_case(solver_ops_host_v1, case_id)
 
@@ -230,13 +205,8 @@ def _gpu_cases() raises:
             except error:
                 print("FAIL solver_estimators_ops_gpu qn case", case_id, String(error))
                 failed += 1
-        try:
-            case_qn_fold_refuses_bad_store(logistic_fold_v1)
-        except error:
-            print("FAIL solver_estimators_ops_gpu qn fold case", String(error))
-            failed += 1
         require(failed == 0, "solver_estimators_ops_gpu failed " + String(failed) + " cases")
-        print("PASS solver_estimators_ops_gpu:", SOLVER_CASES + QN_CASES + 1, "native solver / QN table cases")
+        print("PASS solver_estimators_ops_gpu:", SOLVER_CASES + QN_CASES, "native solver / QN cases")
 
 
 def test_cases() raises:

@@ -2,9 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The QN fit over an X already on the device, and the QN entry's loss
-checks (lane a7c-device-x-linear-trees, 2026-11-09; moved out of
-glm/estimator.mojo, which imports them back, so the fold entry
-glm/qn_fold.mojo reaches the solver without the whole estimators module).
+checks (glm/estimator.mojo `qn_fit_host` calls them).
 
 Numerics: none moved; the same kernels on the same words.
 """
@@ -127,8 +125,8 @@ def qn_fit_resident[SP: Bool = False](
     core FitHistory, handed to the solver loop (QNParams.history); 0 keeps none.
     `intercept_scaling`: QNParams.intercept_scaling; 0 penalizes no intercept.
     `qn_fit_host` over an X already on the device (`x`, n_rows x
-    n_features, C order: its upload, or a model-selection fold gathered by
-    `qn_fit_fold`; lane a7c): uploads y and the weights, ONE synchronize,
+    n_features, C order: its upload, or a model-selection fold's slot copied on
+    the device): uploads y and the weights, ONE synchronize,
     then `n_status` int32 status words at host address `status` (0: none)
     are read: any nonzero word fits nothing (returns 0, coef_ptr untouched).
     Otherwise the solver as before; the same kernels on the same words."""

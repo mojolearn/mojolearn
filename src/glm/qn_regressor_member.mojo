@@ -43,7 +43,7 @@ family entry routes them here without a table read. The store's
 bookkeeping is serial by nature (the linear member's form).
 """
 from std.memory import unsafe_memcpy
-from glm.logistic_native_api import QnFitRequest, QnQueryRequest, QnFoldStore
+from glm.logistic_native_api import QnFitRequest, QnQueryRequest
 from glm.qn_door_run import QnDoorFitRequest, QnDoorPredictRequest, qn_door_fit_run, qn_door_predict_run
 from core.member_abi import (
     MEMBER_GIL_FREE, MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_Y_FIT,
@@ -232,7 +232,7 @@ def _fit(slot: _SlotP, call: _CallP) raises:
         Int(info.unsafe_ptr()), sw, status_address, rows, cols, 1, Int(p[2]), Int(p[3]), Int(p[4]), intercept, p[5] != 0.0, Int(p[6]),
         p[7], p[8], p[9], p[10], 0.0, warm, history)
     var route = call[].route
-    var result = qn_door_fit_run(QnDoorFitRequest(route.entry, route.second, False, QnFoldStore(), request^,
+    var result = qn_door_fit_run(QnDoorFitRequest(route.entry, request^,
         status_address, Int(coef.unsafe_ptr()), Int(iterations.unsafe_ptr())))
     slot[].scalars = [Float64(iterations[0]), result.objective, Float64(result.retcode)]
     _ = info^
