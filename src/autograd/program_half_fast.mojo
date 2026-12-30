@@ -16,10 +16,12 @@ float32, on the launch the float32 matrix-unit route follows its product with (O
 rounded: only the operands are.
 
 WHAT IT DOES TO THE ANSWER. A `fast` build on NVIDIA already rounds a product's operands to TF32 (11 significant bits);
-here they keep 8. For one cell c = sum_k a_k b_k, with s = sum_k |a_k b_k|:
-    |c_half - c_exact| <= (2 x 2^-9 + 2^-18) s + the float32 accumulation's K 2^-24 s
-(3.9e-3 s; TF32's truncation: 2.0e-3 s). The pass marks only products whose answer goes to a map that does not enlarge
-an error, or into another product.
+here they keep 8, rounded to nearest: an operand moves by at most 2^-8 of itself (half a unit of its last kept bit: 257
+becomes 256, 1 / 257 of it). For one cell c = sum_k a_k b_k, with s = sum_k |a_k b_k|:
+    |c_half - c_exact| <= (2 x 2^-8 + 2^-16) s + the float32 accumulation's K 2^-24 s
+(7.8e-3 s, four times the bound of TF32's truncation, (2 x 2^-10 + 2^-20) s = 2.0e-3 s: gemm/fast_matrix_units.mojo).
+The pass marks only products whose answer goes to a map that does not enlarge an error, or into another product; whether
+a model's metric holds under it is what the A/B's quality column decides, never this bound.
 
 WHERE. NVIDIA (AMP_HALF_BF16: the bfloat16 product does not build on the AMD column; Apple and the host have no such
 unit here): elsewhere this file answers nothing and compiles no kernel. Never for an operand a gradient flows through.

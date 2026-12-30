@@ -42,7 +42,7 @@
       "binding": [],
       "bits_change": false,
       "status": "written, A/B owed",
-      "note": "read by the shipped fast set of NVIDIA and AMD alone (an identical build takes the staged leaf already and the define changes nothing there): the contiguous leaves of a fold through threadgroup memory. docs/apple-fast/EXPERIMENTS.md MOJOLEARN_NEURAL_FAST_FOLD_STAGED.",
+      "note": "read by the shipped fast set of NVIDIA and AMD alone (an identical build takes the staged leaf already and refuses the define at compile time: autograd/fold_kernels.mojo ag_pass6_launch; a fast-rows build takes the leaf already and the define changes nothing there): the contiguous leaves of a fold through threadgroup memory. docs/apple-fast/EXPERIMENTS.md MOJOLEARN_NEURAL_FAST_FOLD_STAGED.",
       "grid": "exclude"
     },
     "graph_fast_precision": {

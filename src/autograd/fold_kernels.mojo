@@ -74,7 +74,8 @@ from autograd.import_ops import OP_IMP_CHAIN_FWD, op_imp_chain_fwd, op_imp_chain
 # The shipped `fast` set of NVIDIA and AMD (the form with no numeric define) still loads each contiguous leaf from one
 # thread: lane fast-2-neural opened the two routes below for it and not this one. -D MOJOLEARN_NEURAL_FAST_FOLD_STAGED=1
 # opens it there (an experiment, default off until its A/B: docs/apple-fast/EXPERIMENTS.md). An identical build takes the
-# route by the first term, and the second (NEURAL_FAST_NVAMD) is False there; the words are the scalar body's.
+# route by the first term, the second (NEURAL_FAST_NVAMD) is False there, and it refuses the define (`ag_pass6_launch`);
+# the words are the scalar body's.
 from autograd.neural_fast_nvamd import NEURAL_FAST_NVAMD
 comptime AG_FOLD_STAGED = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or (NEURAL_FAST_NVAMD and is_defined["MOJOLEARN_NEURAL_FAST_FOLD_STAGED"]()))
 # TOMBSTONE: MOJOLEARN_IDN_ELEM_VEC4_OFF (old path, no A/B recorded) deleted 2026-11-15 by lane/expdel2-23-neural; code recoverable at b57fa1c4dd.
@@ -314,6 +315,8 @@ def ag_pass6_launch[OP: Int](ctx: DeviceContext, a: Args, n: Int) raises -> Bool
     """Launch OP (n threads of seq_kernel's mapping) on its pass-6 kernel and
     return True, or return False (nothing launched) where the route rule
     says seq_kernel."""
+    # (AG_FOLD_STAGED's experiment define is the shipped `fast` set's: an identical build takes the staged leaf already)
+    comptime assert FAST_BUILD or not is_defined["MOJOLEARN_NEURAL_FAST_FOLD_STAGED"](), "MOJOLEARN_NEURAL_FAST_FOLD_STAGED opens the staged fold leaf to the shipped `fast` set: an `identical` build takes that leaf already and does not take the define"
     comptime if OP == OP_AG_TRANSPOSE:
         var blocks = ((a.i0 + AGT_TILE - 1) // AGT_TILE) * ((a.i1 + AGT_TILE - 1) // AGT_TILE)
         ctx.enqueue_function[ag_transpose_tile_kernel](

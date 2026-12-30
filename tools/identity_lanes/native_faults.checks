@@ -3201,8 +3201,8 @@ checks/native_tests/autograd_program_readback_failure.mojo	autograd/sabotage/w11
 # estimator it was given (both columns). parity_a_members_check_suite row 21 FAILS ("the model bytes hold nested member 0
 # of member family 0 kind 1"): the best candidate's regressor is a Ridge, the given one's a LinearRegression
 tests/native/parity_a_members_check_suite.mojo	model_selection/sabotage/w1138_loaded_search_keeps_its_base.patch
-# w1195-fold-drops-a-sum: autograd/fold_ops_fast.mojo fold_chain_wide loses the fourth of its four sums at every group of
-# eight (both columns: the body); every reduction of a fast library built with MOJOLEARN_NEURAL_FAST_FOLD_WIDE. Caught by
+# w1195-fold-drops-a-sum: autograd/fold_ops_fast.mojo fold_chain_wide and terms_chain_wide (the loaded words' form and the
+# computed terms') lose the fourth of their four sums at every group of eight (both columns: the bodies); every reduction of a fast library built with MOJOLEARN_NEURAL_FAST_FOLD_WIDE. Caught by
 # fast_graph_transforms test_wide_fold in every build (it calls the body). C smoke: none
 checks/native_tests/fast_graph_transforms.mojo	autograd/sabotage/w1195_fold_drops_a_sum.patch
 # w1195-half-read-by-a-sum: autograd/program_optimize_fast.mojo fast_half_products forgets who reads a product, so one a
