@@ -434,8 +434,12 @@ def _predict_forecast() raises:
         for t in range(N_OBS):  # small-loop(observations): the integrated series (input construction)
             acc += y[s * N_OBS + t]
             w[s * N_OBS + t] = acc
-    var constant = _arima(1, 1, 1, Optional[String](String("c")))
-    expect_words(_fit_refusal(constant, w, BATCH, N_OBS, _none(), 0), "trend terms of lower order than `d + D` cannot be",
+    var refused = String("")
+    try:  # (the constructor refuses it, as statsmodels' does: no model is made to fit)
+        _ = _arima(1, 1, 1, Optional[String](String("c")))
+    except problem:
+        refused = String(problem)
+    expect_words(refused, "trend terms of lower order than `d + D` cannot be",
                  "ARIMA(1, 1, 1) with trend 'c' (statsmodels' refusal)")
     var md = _arima(1, 1, 1, Optional[String](String("n")))
     _fit(md, w, BATCH, N_OBS, _none(), 0)
