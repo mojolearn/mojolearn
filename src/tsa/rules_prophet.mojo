@@ -20,7 +20,9 @@ X = features(t), and y the targets over y_scale_:
     f(th; y) = sse / (2 sigma^2) + N u + sigma^2 / 0.5 + k^2 / 50 + m^2 / 50 + sum |delta_j| / tau
                + sum beta_q^2 / (2 sig_q^2),      sse = sum (y_i - yhat_i)^2
 
-and predict's answer is the same yhat at the times asked, times y_scale_. The prior's |delta| is differentiated by the
+and predict's answer is the same yhat at the times asked, times y_scale_. y_scale_ IS A FUNCTION OF THE TARGETS, the
+largest of their sizes, and is stated as one (lane w1120b: the fit with its priors is another fit at another scale, so
+the answer is homogeneous in y only with the scale moving). The prior's |delta| is differentiated by the
 subgradient the fit itself uses (sign(delta) / tau), and its second derivative is 0: the Hessian's changepoint block is
 the likelihood's, which is what the implicit function theorem needs. WHERE A DELTA IS EXACTLY 0 THE BACKWARD IS REFUSED
 in words: the objective has a corner there, and no derivative of the fitted parameters exists on both sides (the L-BFGS
@@ -41,7 +43,7 @@ through such a fit and by no other: the objective, its gradient and its Hessian 
 in the backward (about P + 2 passes of the deriver over a program of the N points), and two reads of the model's own
 features. The loops here are over the changepoints, the parameters and the series, when the rule is bound. State: none.
 Unsafe memory operations: none."""
-from autograd.function_rule_kit import RuleBuild, RuleCall, rule_mark, RULE_EQ, RULE_GE, RULE_GT
+from autograd.function_rule_kit import RuleBuild, RuleCall, rule_mark, RULE_EQ, RULE_GE, RULE_GT, RULE_NE
 from autograd.function_rule_state import RuleStatement, rule_pull
 from autograd.function_rules_build import rule_prune
 from autograd.member_rule_kit import member_kept, member_method, member_read
@@ -109,11 +111,18 @@ def prophet_rule(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         var goal = s.p.reshape(s.given[2], [series, n])
         var params = s.others[0]          # (series, p)
         var cuts = s.others[1]            # (1, changes)
-        var scale = s.others[2]           # (series, 1): the y scale
+        # lane w1120b: THE y SCALE MOVES WITH THE TARGETS. It is the largest size of a series' targets (sequence/
+        # prophet.mojo `op_prophet_fit`), and the fit, with its priors, is not the same fit at another scale: read as a
+        # number of the state it left the gradient of the target of largest size wrong. Stated here, so the deriver
+        # carries it; the guard checks it is the fit's own, bit for bit (a series of zeros has the scale 1 there, no
+        # largest size, and no derivative)
+        var scale = s.p.largest(s.p.abs(goal), [1])   # (series, 1)
+        if side == 1:
+            flags.append(s.p.worst(s.p.compare(RULE_NE, scale, s.others[2])))
         var start = s.others[3]           # (1, 1)
         var span = s.others[4]            # (1, 1)
-        var design = s.others[5]          # (n, K) at the fit's times
-        var ahead = s.others[6]           # (times, K) at the times asked
+        var design = s.others[5] if k_cols > 0 else -1   # (n, K) at the fit's times
+        var ahead = s.others[6] if k_cols > 0 else -1    # (times, K) at the times asked
         var free = params
         # the parameters, each (series, 1) but the changepoints and the columns
         var slope_k = s.p.narrow(free, 1, 0, 1)
@@ -262,10 +271,11 @@ def _opened(call: RuleCall, mut r: RuleBuild, side: Int, state: Int, x: Int, fir
         s.others.append(member_kept(r, member_read(r.forward, call, state, String("y_scale_"), [series, 1])))
         s.others.append(member_kept(r, member_read(r.forward, call, state, String("start_"), [1, 1])))
         s.others.append(member_kept(r, member_read(r.forward, call, state, String("t_scale_"), [1, 1])))
-        s.others.append(member_kept(r, member_method(r.forward, call, state, first_in, String("features"),
-                                                    [n, columns])))
-        s.others.append(member_kept(r, member_method(r.forward, call, state, x, String("features"),
-                                                    [times, columns])))
+        if k_cols > 0:  # (lane w1120b: a model without a seasonality has no design, and its features none to lay out)
+            s.others.append(member_kept(r, member_method(r.forward, call, state, first_in, String("features"),
+                                                        [n, columns])))
+            s.others.append(member_kept(r, member_method(r.forward, call, state, x, String("features"),
+                                                        [times, columns])))
         s.g = r.gradient()
         swap(s.p, r.backward)
         return s^
@@ -277,8 +287,9 @@ def _opened(call: RuleCall, mut r: RuleBuild, side: Int, state: Int, x: Int, fir
     s.others.append(member_read(r.guard, call, state, String("y_scale_"), [series, 1]))
     s.others.append(member_read(r.guard, call, state, String("start_"), [1, 1]))
     s.others.append(member_read(r.guard, call, state, String("t_scale_"), [1, 1]))
-    s.others.append(member_method(r.guard, call, state, first_in, String("features"), [n, columns]))
-    s.others.append(member_method(r.guard, call, state, x, String("features"), [times, columns]))
+    if k_cols > 0:
+        s.others.append(member_method(r.guard, call, state, first_in, String("features"), [n, columns]))
+        s.others.append(member_method(r.guard, call, state, x, String("features"), [times, columns]))
     swap(s.p, r.guard)
     s.g = s.p.full(call.out_shape.dims(), Float32(1))
     return s^

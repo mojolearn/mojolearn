@@ -1,7 +1,7 @@
 diff --git a/tsa/rules_prophet.mojo b/tsa/rules_prophet.mojo
 --- a/tsa/rules_prophet.mojo
 +++ b/tsa/rules_prophet.mojo
-@@ -144,3 +144,3 @@
+@@ -153,3 +153,3 @@
              var sizes = s.p.abs(deltas)
 -            value = s.p.add(value, s.p.scale(s.p.sum(sizes, [1]), Float32(1) / tau))
 +            value = s.p.add(value, s.p.scale(s.p.sum(sizes, [1]), Float32(0)))  # SABOTAGE w1120-prophet-prior-dropped: the changepoints' prior leaves the stated objective
