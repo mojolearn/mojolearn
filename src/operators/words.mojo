@@ -13,9 +13,11 @@ operator from a matrix by the dtype word of its request). A whole number is its 
       ON_MATRIX     nnz, rows + 1 offsets, nnz columns, nnz values: a CSR matrix (a dense one's nonzeros)
       ON_DIAGONAL   the diagonal
       ON_IDENTITY   nothing
-      ON_PROGRAM    the count of args' numbers, the words of the plan of A x (0: none) and of the plan of A^T y (0: none),
-                    args' numbers, the two plans (usermodel/words.mojo): the saved programs of the caller, whose first
-                    input is the vector and whose others are args' numbers
+      ON_PROGRAM    the count of args' numbers, the words of the plan of A x (0: none), of the plan of A^T y (0: none) and of
+                    the plan of the gradient in args' numbers (0: there are none), three words that say where args' numbers
+                    lie (0, 0, 0: here; `operator_with_args`), args' numbers, the three plans (usermodel/words.mojo): the
+                    saved programs of the caller, whose first input is the vector and whose others are args' numbers, and the
+                    pullback of the first (usermodel/lower.mojo `um_pull_record`), whose last input is a cotangent
       ON_SCALED     a number, a node: a A
       ON_SUM        two nodes: A + B
       ON_PRODUCT    two nodes: A B
@@ -75,6 +77,16 @@ comptime ON_BLOCKS = 10
 comptime ON_KRON = 11
 comptime ON_AUGMENTED = 12
 
+# what an ON_PROGRAM node holds, from its body on
+comptime OG_ARGS = 0
+comptime OG_FORWARD = 1
+comptime OG_ADJOINT = 2
+comptime OG_PULL = 3
+comptime OG_THERE = 4  # 1: args' numbers lie on the device, at the address of the next two words (low, high)
+comptime OG_LOW = 5
+comptime OG_HIGH = 6
+comptime OG_HEAD = 7
+
 comptime _MOST = 2147483647
 
 comptime OpWords = MutPointer[UInt32, MutUntrackedOrigin]
@@ -89,6 +101,11 @@ def op_words(address: Int) -> OpWords:
 @always_inline
 def op_int(p: OpWords, at: Int) -> Int:
     return Int(bitcast[DType.int32](p[unsafe_offset=at]))
+
+
+@always_inline
+def op_float(p: OpWords, at: Int) -> Float32:
+    return bitcast[DType.float32](p[unsafe_offset=at])
 
 
 @always_inline
@@ -203,23 +220,86 @@ def _plan_side(plan: List[Float32], n_in: Int, n_out: Int, n_args: Int, name: St
             + String(others) + " numbers after the vector; args holds " + String(n_args))
 
 
-def operator_program(rows: Int, cols: Int, forward: List[Float32], adjoint: List[Float32],
+def operator_program(rows: Int, cols: Int, forward: List[Float32], adjoint: List[Float32], pull: List[Float32],
                      args: List[Float32]) raises -> List[UInt32]:
-    """The operator of a saved program's plan for A x and, when it is not empty, one for A^T y."""
+    """The operator of a saved program's plan for A x and, when it is not empty, one for A^T y; `pull`: the plan of the
+    first's gradient in args' numbers (empty: there are none)."""
     _plan_side(forward, cols, rows, len(args), String("matvec"))
     _plan_side(adjoint, rows, cols, len(args), String("rmatvec"))
     var ways = (OW_FORWARD if len(forward) > 0 else 0) | (OW_ADJOINT if len(adjoint) > 0 else 0)
-    var w = _opened(ON_PROGRAM, rows, cols, ways, 3 + len(args) + len(forward) + len(adjoint))
+    var w = _opened(ON_PROGRAM, rows, cols, ways, OG_HEAD + len(args) + len(forward) + len(adjoint) + len(pull))
     w.append(_int_word(len(args)))
     w.append(_int_word(len(forward)))
     w.append(_int_word(len(adjoint)))
+    w.append(_int_word(len(pull)))
+    for _ in range(OG_THERE, OG_HEAD):  # small-loop(args' numbers lie here: three zeros)
+        w.append(UInt32(0))
     for k in range(len(args)):  # small-loop(args' numbers)
         w.append(_float_word(args[k]))
     _behind(w, Int(forward.unsafe_ptr()), len(forward))
     _behind(w, Int(adjoint.unsafe_ptr()), len(adjoint))
+    _behind(w, Int(pull.unsafe_ptr()), len(pull))
     _ = len(forward)  # read through their addresses above
     _ = len(adjoint)
+    _ = len(pull)
     return w^
+
+
+def operator_programs(p: OpWords, count: Int) -> List[Int]:
+    """The word each program node begins at, in the order of the tree."""
+    var found = List[Int]()
+    var at = OW_HEAD
+    while at < count:  # small-loop(the operator's nodes)
+        var kind = op_int(p, at + ON_KIND)
+        if kind == ON_PROGRAM:
+            found.append(at)
+        if kind == ON_SCALED or kind == ON_POWER or kind == ON_BLOCKS:
+            at += ON_HEAD + 1  # (its first child)
+        elif kind <= ON_PROGRAM:
+            at += op_int(p, at + ON_WORDS)
+        else:
+            at += ON_HEAD
+    return found^
+
+
+def operator_args_count(a: OperatorView) -> Int:
+    """How many numbers the operator's programs take in all: args' extent for a solver."""
+    var p = op_words(a.address)
+    var nodes = operator_programs(p, a.count)
+    var total = 0
+    for k in range(len(nodes)):  # small-loop(the operator's programs)
+        total += op_int(p, nodes[k] + ON_HEAD + OG_ARGS)
+    return total
+
+
+def operator_with_args(a: OperatorView, args: Int, given: Int, there: Bool, who: String) raises -> List[UInt32]:
+    """The operator `a` with the `given` float32 numbers at address `args` in the place of its programs' own, in the order of
+    the tree: copied in from host memory, or (`there`) read where they lie on the device when a product's runner is made
+    (operators/device.mojo), so none of them crosses. The caller keeps them past the solve."""
+    var words = List[UInt32](capacity=a.count)
+    _behind(words, a.address, a.count)
+    var p = op_words(Int(words.unsafe_ptr()))
+    var nodes = operator_programs(p, a.count)
+    var used = 0
+    for k in range(len(nodes)):  # small-loop(the operator's programs)
+        var body = nodes[k] + ON_HEAD
+        var count = op_int(p, body + OG_ARGS)
+        if used + count <= given and count > 0:
+            var address = args + 4 * used
+            if there:
+                p[unsafe_offset=body + OG_THERE] = UInt32(1)
+                p[unsafe_offset=body + OG_LOW] = UInt32(address & 0xFFFFFFFF)
+                p[unsafe_offset=body + OG_HIGH] = UInt32((address >> 32) & 0xFFFFFFFF)
+            else:
+                var from_ = op_words(address)
+                for e in range(count):  # admission: args' numbers, once a call
+                    p[unsafe_offset=body + OG_HEAD + e] = from_[unsafe_offset=e]
+        used += count
+    if used != given:
+        raise Error("ValueError: mojolearn.sparse.linalg." + who + ": args holds " + String(given) + " numbers; the operator's "
+            + "programs take " + String(used))
+    _ = len(words)  # written through its address above
+    return words^
 
 
 def _mismatch(what: String, a: OperatorView, b: OperatorView) -> Error:
@@ -421,17 +501,24 @@ def _node_whole(p: OpWords, at: Int, end: Int, who: String, what: String) raises
     elif kind == ON_IDENTITY:
         fine = rows == cols and size == ON_HEAD and ways == OW_BOTH
     elif kind == ON_PROGRAM:
-        if body + 3 <= stop:
-            var n_args = op_int(p, body)
-            var forward = op_int(p, body + 1)
-            var adjoint = op_int(p, body + 2)
-            if n_args >= 0 and forward >= 0 and adjoint >= 0 and size == ON_HEAD + 3 + n_args + forward + adjoint:
-                var first = body + 3 + n_args
+        if body + OG_HEAD <= stop:
+            var n_args = op_int(p, body + OG_ARGS)
+            var forward = op_int(p, body + OG_FORWARD)
+            var adjoint = op_int(p, body + OG_ADJOINT)
+            var pull = op_int(p, body + OG_PULL)
+            # (an address among the words of a caller is no operator: `operator_with_args` writes one after this check)
+            var here = (p[unsafe_offset=body + OG_THERE] | p[unsafe_offset=body + OG_LOW] | p[unsafe_offset=body + OG_HIGH]) == 0
+            if (here and n_args >= 0 and forward >= 0 and adjoint >= 0 and pull >= 0
+                    and size == ON_HEAD + OG_HEAD + n_args + forward + adjoint + pull):
+                var first = body + OG_HEAD + n_args
                 fine = ways == ((OW_FORWARD if forward > 0 else 0) | (OW_ADJOINT if adjoint > 0 else 0))
                 if fine and forward > 0:
                     fine = _plan_whole(op_words(Int(p) + 4 * first), forward, cols, rows, n_args)
                 if fine and adjoint > 0:
                     fine = _plan_whole(op_words(Int(p) + 4 * (first + forward)), adjoint, rows, cols, n_args)
+                if fine and pull > 0:
+                    fine = n_args > 0 and _plan_whole(op_words(Int(p) + 4 * (first + forward + adjoint)), pull, cols, n_args,
+                                                      n_args + rows)
     else:
         # the kinds with children: how many there are and where the first begins
         var count = 1

@@ -11,7 +11,7 @@ from core.launch_words import launch_tid as _gid
 from operators.cells import operator_move, operator_program_cell
 from operators.steps import OperatorColumn, OperatorPlan, OpStep, operator_run
 from spectral.spmv_kernels import spmv_many_blocks, spmv_many_kernel, spmv_many_threads
-from usermodel.arith import UF32P
+from usermodel.arith import UF32P, ufp
 
 comptime _TPB = 256
 
@@ -88,14 +88,17 @@ struct OperatorDevice(OperatorColumn, Movable):
         var given = List[DeviceBuffer[DType.float32]]()
         for i in range(len(plan.loads)):  # driver-loop: over the programs with arguments
             var g = plan.loads[i]
-            var args = ctx.enqueue_create_buffer[DType.float32](g.count)
-            ctx.enqueue_copy(dst_buf=args, src_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=g.address))
+            var args = ufp(g.address)  # (numbers on the device are read where they lie)
+            if not g.there:
+                given.append(ctx.enqueue_create_buffer[DType.float32](g.count))
+                ref mine = given[len(given) - 1]
+                ctx.enqueue_copy(dst_buf=mine, src_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=g.address))
+                args = _ptr(mine)
             var total = g.count * g.vectors * plan.most
             ctx.enqueue_function[operator_load_kernel](
-                _ptr(words).unsafe_offset(g.at), _ptr(args), Int64(g.count), Int64(g.step), Int64(total),
+                _ptr(words).unsafe_offset(g.at), args, Int64(g.count), Int64(g.step), Int64(total),
                 grid_dim=(_blocks(total), 1, 1), block_dim=(_TPB, 1, 1),
             )
-            given.append(args^)
         ctx.synchronize()  # the host words may go
         _ = len(given)  # read by the launches the wait ended
         self.ctx = ctx.copy()

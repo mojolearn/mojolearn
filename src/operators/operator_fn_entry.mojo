@@ -7,15 +7,17 @@ describes the public functions over the operations below, and the object LinearO
 
 THE OPERATIONS: 0 linear_operator, 1 operator_from_matrix, 2 operator_identity, 3 operator_diagonal, 4 operator_block_diagonal,
 5 operator_kronecker, 6 operator_sum, 7 operator_difference, 8 operator_product, 9 operator_scaled, 10 operator_power, 11
-operator_adjoint, 12 operator_apply. The first twelve make an operator's words on the host (operators/words.mojo): no launch,
-no arithmetic but the sign of a difference. operator_apply is the product on the column, of one vector or of a block, by the
-runner every solver has (operators/device.mojo, operators/host_run.mojo).
+operator_adjoint, 12 operator_apply, 13 operator_args_gradient. The first twelve make an operator's words on the host
+(operators/words.mojo): no launch, no arithmetic but the sign of a difference. operator_apply is the product on the column, of
+one vector or of a block, by the runner every solver has (operators/device.mojo, operators/host_run.mojo), and
+operator_args_gradient the same runner's over the steps of operators/pull.mojo.
 THE REQUEST (descriptor; every word borrowed for the call):
   addresses (OP_FN_ADDRESSES): 0 the matrix, the operator or the diagonal, 1 the other operator, 2 x, 3 args' numbers (float32;
-    0: none), 4 the shape's numbers (float64)
+    0: none), 4 the shape's numbers (float64), 5 y
   ints (OP_FN_INTS): 0 the dtype word of address 0, 1 its first extent (an operator's count of words), 2 its second, 3 its rank,
     4 the other operator's dtype, 5 its count, 6 x's dtype, 7 its rank, 8 .. 15 its extents, 16 how many numbers args has, 17
-    how many the shape has, 18 matvec's state, 19 rmatvec given, 20 its state, 21 n, 22 p, 23 the adjoint's product is asked
+    how many the shape has, 18 matvec's state, 19 rmatvec given, 20 its state, 21 n, 22 p, 23 the adjoint's product is asked, 24 args'
+    dtype, 25 y's dtype, 26 its rank, 27 .. 34 its extents
   floats (OP_FN_FLOATS): 0 alpha
 THE RESULT: a RESULT this entry mints: `operator` (uint32 words) and `shape` (int64, 2); operator_apply's `y`.
 
@@ -24,7 +26,9 @@ program's plan is: they are uploaded once a call.
 
 CARE: once per call. No state: a second binary compiling this file holds nothing."""
 from max.gpu.host import DeviceBuffer
+from autograd.program_literals import ProgramLiterals
 from core.device_lent import LentAnswers, answer_land, answer_words, lent_words, on_device_array
+from core.device_write import on_device
 from core.fn_entry_kit import (
     FN_F32, FN_I64, FN_U32, FnArray, FnF64Ptr, FnIntPtr, FnResult, fn_array, fn_lent, fn_shape_text,
 )
@@ -41,20 +45,22 @@ from core.structured_context import STRUCTURED_CTX_SLOT
 from operators.cells import operator_move
 from operators.device import OperatorDevice, operator_move_kernel
 from operators.host_run import OperatorHost
+from operators.pull import operator_pull_plan
 from operators.steps import OperatorPlan, ST_TURN
 from operators.words import (
-    OW_ADJOINT, OW_FORWARD, OperatorView, operator_admit, operator_blocks, operator_diagonal, operator_identity,
-    operator_kronecker, operator_matrix, operator_power, operator_product, operator_program, operator_scaled, operator_sum,
-    operator_turned,
+    OW_ADJOINT, OW_FORWARD, OperatorView, operator_admit, operator_args_count, operator_blocks, operator_diagonal,
+    operator_identity, operator_kronecker, operator_matrix, operator_power, operator_product, operator_program, operator_scaled,
+    operator_sum, operator_turned, operator_with_args,
 )
-from optimize.fn_shared import opt_objective_plan
+from optimize.fn_shared import opt_objective_plan, opt_objective_record
 from usermodel.arith import UF32P, ufp
+from usermodel.lower import um_pull_record
 
 comptime OP_FN_ABI = "mojolearn.sparse.operator.v1"
-comptime OP_FN_OPERATION_COUNT = 13
-comptime OP_FN_OPERATIONS = "0 linear_operator -;1 operator_from_matrix -;2 operator_identity -;3 operator_diagonal -;4 operator_block_diagonal -;5 operator_kronecker -;6 operator_sum -;7 operator_difference -;8 operator_product -;9 operator_scaled -;10 operator_power -;11 operator_adjoint -;12 operator_apply -"  # (the operations as text: tools/ops/check_hand_numbers.py)
-comptime OP_FN_ADDRESSES = 5
-comptime OP_FN_INTS = 24
+comptime OP_FN_OPERATION_COUNT = 14
+comptime OP_FN_OPERATIONS = "0 linear_operator -;1 operator_from_matrix -;2 operator_identity -;3 operator_diagonal -;4 operator_block_diagonal -;5 operator_kronecker -;6 operator_sum -;7 operator_difference -;8 operator_product -;9 operator_scaled -;10 operator_power -;11 operator_adjoint -;12 operator_apply -;13 operator_args_gradient -"  # (the operations as text: tools/ops/check_hand_numbers.py)
+comptime OP_FN_ADDRESSES = 6
+comptime OP_FN_INTS = 35
 comptime OP_FN_FLOATS = 1
 
 comptime OPF_NEW = 0
@@ -70,12 +76,14 @@ comptime OPF_SCALED = 9
 comptime OPF_POWER = 10
 comptime OPF_ADJOINT = 11
 comptime OPF_APPLY = 12
+comptime OPF_ARGS_GRADIENT = 13
 
 comptime _A_FIRST = 0
 comptime _A_OTHER = 1
 comptime _A_X = 2
 comptime _A_ARGS = 3
 comptime _A_SHAPE = 4
+comptime _A_Y = 5
 comptime _Q_DTYPE = 0
 comptime _Q_ROWS = 1
 comptime _Q_COLS = 2
@@ -90,6 +98,9 @@ comptime _Q_RMATVEC = 20
 comptime _Q_N = 21
 comptime _Q_P = 22
 comptime _Q_ADJOINT = 23
+comptime _Q_ARGS_DTYPE = 24
+comptime _Q_Y_DTYPE = 25
+comptime _Q_Y_RANK = 26
 
 comptime _MOST = 2147483647
 #: the most vectors of one product of `operator_apply`: a program's words are held once a vector
@@ -140,7 +151,13 @@ def _new(a: FnIntPtr, q: FnIntPtr) raises -> List[UInt32]:
         adjoint = opt_objective_plan(q[unsafe_offset=_Q_RMATVEC], where,
             String("rmatvec must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, or None"))
     var args = _finite_words(String("args"), a[unsafe_offset=_A_ARGS], q[unsafe_offset=_Q_ARGS])
-    return operator_program(dims[0], dims[1], forward, adjoint, args)
+    var pull = List[Float32]()
+    if len(args) > 0:  # the gradient in args is a program of its own, made here once, so a solve's rule lowers nothing
+        var record = opt_objective_record(q[unsafe_offset=_Q_MATVEC], where,
+            String("matvec must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program"))
+        var wide = ProgramLiterals()
+        pull = um_pull_record(record, dims[0]).lowered(List[Int](), wide)
+    return operator_program(dims[0], dims[1], forward, adjoint, pull, args)
 
 
 def _from_matrix(a: FnIntPtr, q: FnIntPtr) raises -> List[UInt32]:
@@ -312,9 +329,83 @@ def _apply_device(a: OperatorView, turned: Bool, x: FnArray, x_there: Bool, k: I
     _ = answer^
 
 
+def _asked(a: FnIntPtr, q: FnIntPtr, mut held: List[UInt32]) raises -> OperatorView:
+    """The operator of a product, with args' numbers in its programs where the call gives any (`held` keeps those words)."""
+    var one = _operator(a[unsafe_offset=_A_FIRST], q[unsafe_offset=_Q_ROWS], String("operator"))
+    if a[unsafe_offset=_A_ARGS] == 0:
+        return one
+    held = operator_with_args(one, a[unsafe_offset=_A_ARGS], q[unsafe_offset=_Q_ARGS], on_device(q[unsafe_offset=_Q_ARGS_DTYPE]),
+                              String(_WHO))
+    return OperatorView(Int(held.unsafe_ptr()), len(held))
+
+
+def _args_gradient[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) raises:
+    """operator_args_gradient: the gradient of the sum of y * (A(args) x) in args (operators/pull.mojo)."""
+    var held = List[UInt32]()
+    var one = _asked(a, q, held)
+    var x = fn_array(a, q, _A_X, _Q_X_RANK, _Q_X_DTYPE)
+    var y = fn_array(a, q, _A_Y, _Q_Y_RANK, _Q_Y_DTYPE)
+    var x_there = on_device_array(x)
+    var y_there = on_device_array(y)
+    var k = x.dims[1] if x.rank() == 2 else 1
+    var fine = (x.rank() == 1 or x.rank() == 2) and y.rank() == x.rank() and x.dims[0] == one.cols and y.dims[0] == one.rows
+    if not fine or (x.rank() == 2 and y.dims[1] != k) or k < 1:
+        raise Error("ValueError: dimension mismatch: operator_args_gradient takes x of " + String(one.cols) + " numbers and y of "
+            + String(one.rows) + ", or as many columns of each; x has shape " + fn_shape_text(x.dims) + " and y "
+            + fn_shape_text(y.dims))
+    var total = operator_args_count(one)
+    if total < 1:
+        raise Error("ValueError: mojolearn.sparse.linalg.LinearOperator: no program of this operator takes args, so it has no "
+            + "gradient in them")
+    if k > _MOST // (one.cols + one.rows):
+        raise Error("ValueError: mojolearn.sparse.linalg.LinearOperator: a block of " + String(k) + " vectors passes 2^31 - 1 "
+            + "elements; give fewer at a time")
+    var plan = operator_pull_plan(one, k, String(_WHO))
+    var answers = LentAnswers(x_there and y_there)
+    var made = answers.alloc(fields, 0, [total])
+    var n = one.cols
+    var m = one.rows
+    comptime if DEVICE:
+        comptime assert on_session_queue(STRUCTURED_CTX_SLOT), "a lent vector is read on the session's queue"
+        var ctx = process_ctx[STRUCTURED_CTX_SLOT]()
+        var x_words = lent_words[DType.float32](ctx, x.address, n * k, x_there)
+        var y_words = lent_words[DType.float32](ctx, y.address, m * k, y_there)
+        var pairs = ctx.enqueue_create_buffer[DType.float32]((n + m) * k)  # x's rows, a vector each, then y's
+        var answer = answer_words[DType.float32](ctx, made, total, answers.there)
+        var to = ufp(Int(pairs.unsafe_ptr()))
+        for side in range(2):  # small-loop(x and y)
+            var from_ = ufp(Int(x_words.unsafe_ptr()) if side == 0 else Int(y_words.unsafe_ptr()))
+            var lines = n if side == 0 else m
+            var count = lines * k
+            ctx.enqueue_function[operator_move_kernel[ST_TURN]](
+                to.unsafe_offset(0 if side == 0 else n * k), from_, from_, Float32(1.0), Int64(lines), Int64(k), Int64(count),
+                Int64(0), Int64(0), Int64(count), grid_dim=((count + _TPB - 1) // _TPB, 1, 1), block_dim=(_TPB, 1, 1),
+            )
+        var run = OperatorDevice(ctx, plan^)
+        run.apply(1, to, ufp(Int(answer.unsafe_ptr())))
+        answer_land(ctx, answer, made, total, answers.there, MEMBER_F32)
+        ctx.synchronize()
+        _ = run^  # read by the launches the wait ended
+        _ = pairs^
+        _ = x_words^
+        _ = y_words^
+        _ = answer^
+    else:
+        var pairs = List[Float32](unsafe_uninit_length=(n + m) * k)
+        var to = ufp(Int(pairs.unsafe_ptr()))
+        _turn_host(to, ufp(x.address), n, k)
+        _turn_host(to.unsafe_offset(n * k), ufp(y.address), m, k)
+        var run = OperatorHost(plan^)
+        run.apply(1, to, ufp(made))
+        _ = len(pairs)  # read through its address above
+    _ = len(held)
+    answers.give(fields)
+
+
 def _apply[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) raises:
     """operator_apply: y = A x or A^T x, x's form with the operator's other extent first."""
-    var one = _operator(a[unsafe_offset=_A_FIRST], q[unsafe_offset=_Q_ROWS], String("operator"))
+    var held = List[UInt32]()
+    var one = _asked(a, q, held)
     var turned = q[unsafe_offset=_Q_ADJOINT] != 0
     var name = String("rmatvec") if turned else String("matvec")
     var lacks = one.ways & (OW_ADJOINT if turned else OW_FORWARD) == 0
@@ -344,6 +435,7 @@ def _apply[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) raises:
         _apply_device(one, turned, x, x_there, k, y, answers.there)
     else:
         _apply_host(one, turned, ufp(x.address), k, ufp(y))
+    _ = len(held)  # read through its address above
     answers.give(fields)
 
 
@@ -360,8 +452,8 @@ def operator_fn_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int, np: 
         var f = FnF64Ptr(unsafe_from_address=ff)
         var names = List[String]()
         var dtypes = List[Int]()
-        if operation == OPF_APPLY:
-            names = [String("y")]
+        if operation == OPF_APPLY or operation == OPF_ARGS_GRADIENT:
+            names = [String("y") if operation == OPF_APPLY else String("gradient")]
             dtypes = [FN_F32]
         else:
             names = [String("operator"), String("shape")]
@@ -369,6 +461,8 @@ def operator_fn_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int, np: 
         var fields = FnResult(names^, dtypes^)
         if operation == OPF_APPLY:
             _apply[DEVICE](a, q, fields)
+        elif operation == OPF_ARGS_GRADIENT:
+            _args_gradient[DEVICE](a, q, fields)
         else:
             var words = _made(operation, a, q, f)
             var made = OperatorView(Int(words.unsafe_ptr()), len(words))

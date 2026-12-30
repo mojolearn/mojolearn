@@ -26,12 +26,12 @@ THE ORDER OF EVERY SUM is a function of the operator alone: a matrix row's is sp
 usermodel/stages.mojo's, a sum of operators is left plus right. So every column has the same bits.
 
 Host code, once a call but for `operator_run`, whose loop is over the operator's structure. State: none."""
-from std.memory import bitcast
 from core.member_dtypes import MEMBER_F32, MEMBER_I32
 from core.sparse_admit import SPARSE_CSC, SparseCsr32, SparseDesc, sparse_admit_csr32
 from operators.words import (
     ON_AUGMENTED, ON_BLOCKS, ON_COLS, ON_DIAGONAL, ON_HEAD, ON_IDENTITY, ON_KIND, ON_KRON, ON_MATRIX, ON_POWER, ON_PRODUCT,
-    ON_PROGRAM, ON_ROWS, ON_SCALED, ON_SUM, ON_TURNED, ON_WORDS, OW_HEAD, OperatorView, OpWords, op_int, op_words,
+    OG_ADJOINT, OG_ARGS, OG_FORWARD, OG_HEAD, OG_HIGH, OG_LOW, OG_PULL, OG_THERE, ON_PROGRAM, ON_ROWS, ON_SCALED, ON_SUM,
+    ON_TURNED, ON_WORDS, OW_HEAD, OperatorView, OpWords, op_float, op_int, op_words,
 )
 from usermodel.arith import UF32P
 from usermodel.stages import UM_RUN, um_runs, um_spare, um_stages
@@ -48,6 +48,11 @@ comptime ST_STAGE = 6      # one stage of the leaf's program: `many` instruction
 comptime ST_TERMS = 7      # the runs of a long sum of `terms`, instruction `first`
 comptime ST_MEET = 8       # the runs' sums of a level, `terms` an element, summed in runs
 comptime ST_CONSTANT = 9   # d = the program's constants from word `first` on: an answer the vector does not reach
+
+# ---- which of a node's forms a leaf is
+comptime OF_ITSELF = 0
+comptime OF_TURNED = 1
+comptime OF_PULL = 2  # a program's gradient in its arguments
 
 # ---- where a vector stands
 comptime IN_SOURCE = 0
@@ -104,8 +109,9 @@ struct OpLeaf(ImplicitlyCopyable, Movable):
 
 @fieldwise_init
 struct OpLoad(ImplicitlyCopyable, Movable):
-    """A program's arguments: `count` numbers at host `address`, to word `at` of each of the `vectors` evaluations, `step`
-    words apart (once, when a runner is made)."""
+    """A program's arguments: `count` numbers at `address` (`there`: of the device), to word `at` of each of the `vectors`
+    evaluations, `step` words apart (once, when a runner is made)."""
+    var there: Bool
     var address: Int
     var count: Int
     var at: Int
@@ -124,20 +130,24 @@ struct OperatorPlan(Movable):
     var leaves: List[OpLeaf]
     var loads: List[OpLoad]
     var held: List[SparseCsr32]
-    var known: List[Int]  # (node, turned, leaf) of every leaf: a power's factors read one
+    var known: List[Int]  # (node, which of its forms, leaf) of every leaf: what meets a node again reads one
 
     def __init__(out self, a: OperatorView, turned: Bool, most: Int, who: String) raises:
-        self.rows = a.cols if turned else a.rows
-        self.cols = a.rows if turned else a.cols
-        self.most = max(most, 1)
+        self = Self(a.cols if turned else a.rows, a.rows if turned else a.cols, max(most, 1))
+        node_steps(self, op_words(a.address), OW_HEAD, turned, 1, OpPlace(IN_SOURCE, 0, self.cols), OpPlace(IN_ANSWER, 0, self.rows),
+              who)
+
+    def __init__(out self, rows: Int, cols: Int, most: Int):
+        """No step yet."""
+        self.rows = rows
+        self.cols = cols
+        self.most = most
         self.words = 0
         self.steps = List[OpStep]()
         self.leaves = List[OpLeaf]()
         self.loads = List[OpLoad]()
         self.held = List[SparseCsr32]()
         self.known = List[Int]()
-        _emit(self, op_words(a.address), OW_HEAD, turned, 1, OpPlace(IN_SOURCE, 0, self.cols), OpPlace(IN_ANSWER, 0, self.rows),
-              who)
 
     def room(mut self, vectors: Int, words: Int) -> OpPlace:
         """`words` of the runner's for each of `vectors` k vectors, k at most `most`."""
@@ -145,19 +155,26 @@ struct OperatorPlan(Movable):
         self.words += vectors * self.most * words
         return place
 
-    def leaf_of(self, at: Int, turned: Bool) -> Int:
-        """The leaf the node at word `at` has already, or -1: a node is met again as a further factor of a power alone."""
+    def leaf_of(self, at: Int, form: Int) -> Int:
+        """The leaf the node at word `at` has already for `form` (OF_*), or -1."""
         for k in range(0, len(self.known), 3):  # small-loop(the operator's leaves)
-            if self.known[k] == at and self.known[k + 1] == Int(turned):
+            if self.known[k] == at and self.known[k + 1] == form:
                 return self.known[k + 2]
         return -1
 
-    def add_leaf(mut self, at: Int, turned: Bool, leaf: OpLeaf) -> Int:
+    def add_leaf(mut self, at: Int, form: Int, leaf: OpLeaf) -> Int:
         self.leaves.append(leaf)
         self.known.append(at)
-        self.known.append(Int(turned))
+        self.known.append(form)
         self.known.append(len(self.leaves) - 1)
         return len(self.leaves) - 1
+
+    def load(mut self, g: OpLoad):
+        """One more load, unless it is one there is (a further factor of a power evaluates in the same words)."""
+        for k in range(len(self.loads)):  # small-loop(the operator's programs)
+            if self.loads[k].at == g.at and self.loads[k].address == g.address:
+                return
+        self.loads.append(g)
 
     def put(mut self, what: Int, vectors: Int, count: Int, src: OpPlace, dst: OpPlace, leaf: Int = -1,
             alpha: Float32 = 1.0, first: Int = 0, many: Int = 0, terms: Int = 0, work: Int = 1):
@@ -167,7 +184,7 @@ struct OperatorPlan(Movable):
 def _matrix_leaf(mut plan: OperatorPlan, p: OpWords, at: Int, turned: Bool, who: String) raises -> Int:
     """The CSR of a matrix node, or of its transpose (the core's one admission turns it: entries of a row in the order of
     their columns, as sparse.linalg's own transpose of a matrix stands)."""
-    var known = plan.leaf_of(at, turned)
+    var known = plan.leaf_of(at, OF_TURNED if turned else OF_ITSELF)
     if known >= 0:
         return known
     var rows = op_int(p, at + ON_ROWS)
@@ -189,39 +206,53 @@ def _matrix_leaf(mut plan: OperatorPlan, p: OpWords, at: Int, turned: Bool, who:
         d.pointers = offsets
         d.pointer_dtype = MEMBER_I32
         var made = sparse_admit_csr32(d, who, True, False, False)
-        var leaf = plan.add_leaf(at, True, OpLeaf(cols, made.nnz, made.block[0], made.block[1], made.block[2], made.nnz))
+        var leaf = plan.add_leaf(at, OF_TURNED, OpLeaf(cols, made.nnz, made.block[0], made.block[1], made.block[2], made.nnz))
         plan.held.append(made^)  # (the arrays' addresses are their lists' own: a move keeps them)
         return leaf
-    return plan.add_leaf(at, False, OpLeaf(rows, entries, offsets, columns, values, entries))
+    return plan.add_leaf(at, OF_ITSELF, OpLeaf(rows, entries, offsets, columns, values, entries))
 
 
-def _emit_program(mut plan: OperatorPlan, p: OpWords, at: Int, turned: Bool, vectors: Int, src: OpPlace, dst: OpPlace) raises:
-    """A program's product: the vector into each evaluation's first words, the stages, the answer."""
+def program_steps(mut plan: OperatorPlan, p: OpWords, at: Int, form: Int, vectors: Int, src: OpPlace, other: OpPlace,
+                  dst: OpPlace) raises:
+    """One evaluation a vector of the program of the node at word `at`, in one of its forms: the vector into each evaluation's
+    first words, the stages, the answer. `other`: the cotangents, the last input of the pullback (OF_PULL alone reads it)."""
     var body = at + ON_HEAD
-    var n_args = op_int(p, body)
-    var forward = op_int(p, body + 1)
-    var adjoint = op_int(p, body + 2)
-    var plan_at = body + 3 + n_args + (forward if turned else 0)
-    var count = adjoint if turned else forward
+    var n_args = op_int(p, body + OG_ARGS)
+    var plan_at = body + OG_HEAD + n_args
+    var count = op_int(p, body + OG_FORWARD)
+    if form != OF_ITSELF:
+        plan_at += count
+        count = op_int(p, body + OG_ADJOINT)
+    if form == OF_PULL:
+        plan_at += count
+        count = op_int(p, body + OG_PULL)
     if count == 0:  # (refused before a solve begins: operators/words.mojo `operator_needs`)
         raise Error("RuntimeError: mojolearn core: a linear operator was asked for a product it does not have")
-    var n_in = op_int(p, at + (ON_ROWS if turned else ON_COLS))
-    var n_out = op_int(p, at + (ON_COLS if turned else ON_ROWS))
+    var n_in = op_int(p, at + (ON_ROWS if form == OF_TURNED else ON_COLS))
+    var n_out = op_int(p, at + (ON_COLS if form == OF_TURNED else ON_ROWS))
     var address = Int(p) + 4 * plan_at
-    var known = plan.leaf_of(at, turned)
-    var leaf = known if known >= 0 else plan.add_leaf(at, turned, OpLeaf(0, 0, 0, 0, address, count))
+    var leaf = plan.leaf_of(at, form)
+    if leaf < 0:
+        leaf = plan.add_leaf(at, form, OpLeaf(0, 0, 0, 0, address, count))
     var words = List[Float32](capacity=count)  # the plan as its analysis reads it
     var q = op_words(address)
     for k in range(count):  # admission: the plan's words, once a call (its constants the caller's data)
-        words.append(bitcast[DType.float32](q[unsafe_offset=k]))
+        words.append(op_float(q, k))
     var stages = um_stages[DType.float32](words, 0)
     var spare = um_spare(stages)
     var slots = op_int(q, UH_SLOTS)
     var own = plan.room(vectors, slots)
     var runs_at = plan.room(vectors, spare) if spare > 0 else own
-    if n_args > 0 and known < 0:  # (a further factor of a power evaluates in the same words: `_emit` ON_POWER)
-        plan.loads.append(OpLoad(Int(p) + 4 * (body + 3), n_args, own.at + n_in, slots, vectors))
+    if n_args > 0:
+        var there = p[unsafe_offset=body + OG_THERE] != 0
+        var args_at = Int(p) + 4 * (body + OG_HEAD)
+        if there:  # (operators/words.mojo `operator_with_args`)
+            args_at = Int(p[unsafe_offset=body + OG_LOW]) | (Int(p[unsafe_offset=body + OG_HIGH]) << 32)
+        plan.load(OpLoad(there, args_at, n_args, own.at + n_in, slots, vectors))
     plan.put(ST_COPY, vectors, n_in, src, own)
+    if form == OF_PULL:
+        plan.put(ST_COPY, vectors, n_out, other, own.moved(n_in + n_args))
+        n_out = n_args
     for s in range(len(stages)):  # driver-loop: over the program's stages
         var g = stages[s]
         if g.terms == 0:
@@ -246,8 +277,8 @@ def _emit_program(mut plan: OperatorPlan, p: OpWords, at: Int, turned: Bool, vec
         plan.put(ST_CONSTANT, vectors, n_out, own, dst, leaf=leaf, first=op_int(q, UH_CONST) - answer - 1)
 
 
-def _emit(mut plan: OperatorPlan, p: OpWords, at: Int, turned: Bool, vectors: Int, src: OpPlace, dst: OpPlace,
-          who: String) raises:
+def node_steps(mut plan: OperatorPlan, p: OpWords, at: Int, turned: Bool, vectors: Int, src: OpPlace, dst: OpPlace,
+               who: String) raises:
     """The steps that put the node at word `at` (`turned`: its transpose) times `vectors` k vectors at `src` into `dst`.
     `src` is only read; no step reads `dst` before this node wrote it."""
     var kind = op_int(p, at + ON_KIND)
@@ -259,24 +290,24 @@ def _emit(mut plan: OperatorPlan, p: OpWords, at: Int, turned: Bool, vectors: In
         var entries = plan.leaves[leaf].entries
         plan.put(ST_MATRIX, vectors, rows, src, dst, leaf=leaf, work=1 + entries // rows)
     elif kind == ON_DIAGONAL:
-        var leaf = plan.leaf_of(at, False)  # (its own transpose)
+        var leaf = plan.leaf_of(at, OF_ITSELF)  # (its own transpose)
         if leaf < 0:
-            leaf = plan.add_leaf(at, False, OpLeaf(0, 0, 0, 0, Int(p) + 4 * body, rows))
+            leaf = plan.add_leaf(at, OF_ITSELF, OpLeaf(0, 0, 0, 0, Int(p) + 4 * body, rows))
         plan.put(ST_DIAGONAL, vectors, rows, src, dst, leaf=leaf)
     elif kind == ON_IDENTITY:
         plan.put(ST_COPY, vectors, rows, src, dst)
     elif kind == ON_PROGRAM:
-        _emit_program(plan, p, at, turned, vectors, src, dst)
+        program_steps(plan, p, at, OF_TURNED if turned else OF_ITSELF, vectors, src, src, dst)
     elif kind == ON_SCALED:
-        _emit(plan, p, body + 1, turned, vectors, src, dst, who)
-        plan.put(ST_SCALE, vectors, rows, dst, dst, alpha=bitcast[DType.float32](p[unsafe_offset=body]))
+        node_steps(plan, p, body + 1, turned, vectors, src, dst, who)
+        plan.put(ST_SCALE, vectors, rows, dst, dst, alpha=op_float(p, body))
     elif kind == ON_TURNED:
-        _emit(plan, p, body, not turned, vectors, src, dst, who)
+        node_steps(plan, p, body, not turned, vectors, src, dst, who)
     elif kind == ON_SUM:
         var second = body + op_int(p, body + ON_WORDS)
-        _emit(plan, p, body, turned, vectors, src, dst, who)
+        node_steps(plan, p, body, turned, vectors, src, dst, who)
         var other = plan.room(vectors, rows)
-        _emit(plan, p, second, turned, vectors, src, other, who)
+        node_steps(plan, p, second, turned, vectors, src, other, who)
         plan.put(ST_ADD, vectors, rows, other, dst)
     elif kind == ON_PRODUCT:
         # A B x: B first; its transpose is B^T A^T y: A^T first
@@ -284,8 +315,8 @@ def _emit(mut plan: OperatorPlan, p: OpWords, at: Int, turned: Bool, vectors: In
         var inner = body if turned else second
         var outer = second if turned else body
         var between = plan.room(vectors, op_int(p, inner + (ON_COLS if turned else ON_ROWS)))
-        _emit(plan, p, inner, turned, vectors, src, between, who)
-        _emit(plan, p, outer, turned, vectors, between, dst, who)
+        node_steps(plan, p, inner, turned, vectors, src, between, who)
+        node_steps(plan, p, outer, turned, vectors, between, dst, who)
     elif kind == ON_POWER:
         var times = op_int(p, body)
         if times == 0:
@@ -300,14 +331,14 @@ def _emit(mut plan: OperatorPlan, p: OpWords, at: Int, turned: Bool, vectors: In
         for t in range(times):  # driver-loop: over the factors of a power
             var to = dst if t == times - 1 else (one if t % 2 == 0 else two)
             plan.words = mark
-            _emit(plan, p, body + 1, turned, vectors, now, to, who)
+            node_steps(plan, p, body + 1, turned, vectors, now, to, who)
             now = to
     elif kind == ON_BLOCKS:
         var child = body + 1
         var down = 0
         var across = 0
         for _ in range(op_int(p, body)):  # driver-loop: over the blocks
-            _emit(plan, p, child, turned, vectors, src.moved(across), dst.moved(down), who)
+            node_steps(plan, p, child, turned, vectors, src.moved(across), dst.moved(down), who)
             down += op_int(p, child + (ON_COLS if turned else ON_ROWS))
             across += op_int(p, child + (ON_ROWS if turned else ON_COLS))
             child += op_int(p, child + ON_WORDS)
@@ -326,17 +357,17 @@ def _emit(mut plan: OperatorPlan, p: OpWords, at: Int, turned: Bool, vectors: In
             x = lined
             plan.put(ST_COPY, vectors, cols, src, x)
         var z = plan.room(vectors, a_in * b_out)
-        _emit(plan, p, second, turned, vectors * a_in, OpPlace(x.of, x.at, b_in), OpPlace(z.of, z.at, b_out), who)
+        node_steps(plan, p, second, turned, vectors * a_in, OpPlace(x.of, x.at, b_in), OpPlace(z.of, z.at, b_out), who)
         var zt = plan.room(vectors, b_out * a_in)
         plan.put(ST_TURN, vectors, a_in * b_out, z, zt, first=a_in, many=b_out)
         var y = plan.room(vectors, b_out * a_out)
-        _emit(plan, p, body, turned, vectors * b_out, OpPlace(zt.of, zt.at, a_in), OpPlace(y.of, y.at, a_out), who)
+        node_steps(plan, p, body, turned, vectors * b_out, OpPlace(zt.of, zt.at, a_in), OpPlace(y.of, y.at, a_out), who)
         plan.put(ST_TURN, vectors, b_out * a_out, y, dst, first=b_out, many=a_out)
     elif kind == ON_AUGMENTED:
         # (its own transpose) x = (u, v): (A v, A^T u)
         var a_rows = op_int(p, body + ON_ROWS)
-        _emit(plan, p, body, False, vectors, src.moved(a_rows), dst, who)
-        _emit(plan, p, body, True, vectors, src, dst.moved(a_rows), who)
+        node_steps(plan, p, body, False, vectors, src.moved(a_rows), dst, who)
+        node_steps(plan, p, body, True, vectors, src, dst.moved(a_rows), who)
     else:
         raise Error("RuntimeError: mojolearn core: a linear operator of kind " + String(kind))
 
