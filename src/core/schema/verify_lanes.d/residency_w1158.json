@@ -23,5 +23,18 @@
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "CoxPHFitter"}, {"key": "arguments", "kind": "str", "text": "{\"@new\": {\"baseline_estimation_method\": \"spline\", \"knots\": [1.0, 8.0], \"penalizer\": 0.0}}"}], "also": {"$a0": "field:outputs#0"}},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "CoxPHFitter.fit"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}, \"X\": {\"@input\": 1}, \"y\": {\"@input\": 2}}"}, {"key": "inputs", "ref": "$a0"}, {"key": "inputs", "ref": "$x"}, {"key": "inputs", "ref": "$t"}], "also": {"$a1": "field:outputs#0"}},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "CoxPHFitter.predict_cumulative_hazard"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}, \"X\": {\"@input\": 1}, \"times\": [1.0, 2.0]}"}, {"key": "inputs", "ref": "$a1"}, {"key": "inputs", "ref": "$q"}], "also": {"$ah": "field:outputs#0"}},
-             {"method": "numpy", "values": [{"key": "h", "ref": "$ah"}], "digest": true}]}
+             {"method": "numpy", "values": [{"key": "h", "ref": "$ah"}], "digest": true}]},
+
+  {"lane": "identity.w1158.cause-specific-cox-there", "old_case": "lane w1158: no test fitted CauseSpecificCoxFitter on rows and durations of a session", "profile": "identity",
+   "note": "THE FIT of identity.cov.survx.cause-specific-cox.predict-cumulative-incidence with X and the durations tensors of the session: cause 1's cumulative incidence at the times 1 and 3 of the rows 0 and 1, the rows a tensor too. The tamper moves the row that is not 0.",
+   "expect": {"values": [0.1062886545, 0.2406216406, 0.2357089502, 0.4223119644], "atol": 1e-7},
+   "expect_source": "By hand, as that test: the hazard ratios are sqrt 6 for cause 1 and sqrt 8 for cause 2; F(1) = 1 - exp(-A1) and F(3) = F(1) + exp(-(A1 + A2)) (1 - exp(-A3)). Fault arm w1158-cause-of-the-first: with cause 1's events for cause 2, A2 = 0 at the time 2 and the two answers at 3 are larger: WRONG.",
+   "estimator": "Session", "construct": {"record": false}, "fit": false,
+   "calls": [{"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [6, 1], "data": [1.0, 0.0, 0.0, 1.0, 0.0, 0.0]}], "as": "$x"},
+             {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [6], "data": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]}], "as": "$t"},
+             {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 1], "data": [0.0, 1.0]}], "as": "$q"},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "CauseSpecificCoxFitter"}, {"key": "arguments", "kind": "str", "text": "{\"@new\": {}}"}], "also": {"$b0": "field:outputs#0"}},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "CauseSpecificCoxFitter.fit"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}, \"X\": {\"@input\": 1}, \"y\": {\"@input\": 2}, \"event_observed\": [1, 2, 1, 2, 0, 0], \"fit_options\": {\"precision\": 1e-16, \"r_precision\": 1e-16}}"}, {"key": "inputs", "ref": "$b0"}, {"key": "inputs", "ref": "$x"}, {"key": "inputs", "ref": "$t"}], "also": {"$b1": "field:outputs#0"}},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "CauseSpecificCoxFitter.predict_cumulative_incidence"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}, \"X\": {\"@input\": 1}, \"times\": [1.0, 3.0], \"event_of_interest\": 1}"}, {"key": "inputs", "ref": "$b1"}, {"key": "inputs", "ref": "$q"}], "also": {"$bi": "field:outputs#0"}},
+             {"method": "numpy", "values": [{"key": "h", "ref": "$bi"}], "digest": true}]}
  ]}
