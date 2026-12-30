@@ -17,6 +17,7 @@ from neighbors.seam_knn import seam_knn_self_search_slot, seam_knn_self_search_s
 from umap.sparse_graph import (
     SparseFuzzySimplicialGraph,
     categorical_intersection,
+    categorical_intersection_there,
     general_intersection,
     sparse_fuzzy_simplicial_graph_device,
     ug_device_all_finite,
@@ -25,6 +26,8 @@ from umap.output_metric_device import om_layout_device
 from umap.output_metric_words import OM_EUCLIDEAN
 from umap.sparse_optimizer import optimize_sparse_layout, umap_layout_scalar_checks
 from umap.target_places import UMAP_TARGET_STRING, umap_target_placed, umap_target_places
+from umap.target_places_device import umap_target_places_device  # lane w1144: `_supervise_graph_there`
+from core.fold_x_device import fold_x_fill
 from umap.text_target_device import text_intersection
 from umap.optimizer_identical_device import umap_positive_coo_device
 from umap.params import UMAPParams, UMAP_MAX_COMPONENTS, UMAP_NEIGHBORS_IVF, UMAP_SPECTRAL_WHOLE, umap_layout_epochs
@@ -299,10 +302,17 @@ def sparse_spectral_initialize_report(
     return res^
 
 
+def _target_far(weight: Float32) -> Float64:
+    """The distance of two labels, and the scale of two places: 2.5 / (1 - weight), 1e12 at weight 1."""
+    if weight < Float32(1.0):
+        return Float64(2.5) * (Float64(1.0) / (Float64(1.0) - Float64(weight)))
+    return Float64(1.0e12)
+
+
 def supervise_graph(
     ctx: DeviceContext, graph: SparseFuzzySimplicialGraph, target: List[Float32], n_samples: Int,
     target_kind: Int, target_dims: Int, target_n_neighbors: Int, target_weight: Float32, seed: UInt64,
-    target_metric: Int, target_arg: Float32,
+    target_metric: Int, target_arg: Float32, target_there: Int = 0,
 ) raises -> SparseFuzzySimplicialGraph:
     """umap-learn's supervised graph (DEVIATION 5324): target_kind 1 is
     'categorical' (labels, -1 unknown; far_dist 2.5 / (1 - target_weight),
@@ -311,11 +321,13 @@ def supervise_graph(
     and mix 1, intersected at target_weight), an ordered one ('ordinal',
     'count': umap/target_places.mojo) or one of texts ('string':
     umap/text_target.mojo), which weigh the edges as the labels do. All end
-    with reset_local_connectivity."""
+    with reset_local_connectivity. `target_there` (lane w1144;
+    UMAPParams.target_there) below 0: the slot y lies in, `target` empty."""
+    if target_there < 0:
+        return _supervise_graph_there(ctx, graph, target_there, n_samples, target_kind, target_dims, target_n_neighbors,
+                                      target_weight, seed, target_metric, target_arg)
     if target_kind == 1 or umap_target_placed(target_metric):
-        var far = Float64(1.0e12)
-        if target_weight < Float32(1.0):
-            far = Float64(2.5) * (Float64(1.0) / (Float64(1.0) - Float64(target_weight)))
+        var far = _target_far(target_weight)
         if target_kind == 1:
             return categorical_intersection(ctx, graph, target, far)
         if target_metric == UMAP_TARGET_STRING:
@@ -324,6 +336,36 @@ def supervise_graph(
     var tp = UMAPParams(n_neighbors=target_n_neighbors, n_components=2, random_seed=seed, metric=target_metric,
                         metric_arg=target_arg)
     var tgraph = sparse_fuzzy_graph_from_data(ctx, target, n_samples, target_dims, tp)
+    return general_intersection(ctx, graph, tgraph, target_weight)
+
+
+def _supervise_graph_there(
+    ctx: DeviceContext, graph: SparseFuzzySimplicialGraph, word: Int, n_samples: Int,
+    target_kind: Int, target_dims: Int, target_n_neighbors: Int, target_weight: Float32, seed: UInt64,
+    target_metric: Int, target_arg: Float32,
+) raises -> SparseFuzzySimplicialGraph:
+    """`supervise_graph` of a y in the hand-off slot `word` names (lane
+    w1144): one device copy of it, then the same launches on the same
+    numbers. A target of texts is host words, so it never comes here."""
+    var d_y = ctx.enqueue_create_buffer[DType.float32](n_samples * target_dims)
+    fold_x_fill(ctx, d_y, word, n_samples * target_dims)
+    if target_kind == 1 or umap_target_placed(target_metric):
+        var far = _target_far(target_weight)
+        if target_kind == 1:
+            var labelled = categorical_intersection_there(ctx, graph, d_y, far)
+            _ = d_y^
+            return labelled^
+        if target_metric == UMAP_TARGET_STRING:
+            raise Error("mojolearn: internal error (please report it): UMAP was handed a target of texts in a slot")
+        var d_places = umap_target_places_device(ctx, d_y, n_samples, target_dims, target_metric)
+        var placed = categorical_intersection_there[True](ctx, graph, d_places, far)
+        _ = d_places^
+        _ = d_y^  # (that call waited for every launch here)
+        return placed^
+    var tp = UMAPParams(n_neighbors=target_n_neighbors, n_components=2, random_seed=seed, metric=target_metric,
+                        metric_arg=target_arg)
+    var tgraph = sparse_fuzzy_graph_from_device(ctx, d_y, n_samples, target_dims, tp)
+    _ = d_y^
     return general_intersection(ctx, graph, tgraph, target_weight)
 
 
@@ -359,7 +401,7 @@ def _fitted_graph(
         var tk = target_n_neighbors if target_n_neighbors > 0 else params.n_neighbors
         graph = supervise_graph(
             ctx, graph, target, n_samples, target_kind, target_dims, tk, target_weight, params.random_seed,
-            params.target_metric, params.target_arg,
+            params.target_metric, params.target_arg, params.target_there,
         )
     if fit_out.indptr != 0:
         var tkp = target_n_neighbors if target_n_neighbors > 0 else params.n_neighbors

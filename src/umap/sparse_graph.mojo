@@ -934,17 +934,28 @@ def categorical_intersection[PLACED: Bool = False](
     var n = graph.n_samples
     if len(target) != n:
         raise Error("UMAP supervised target length differs from n_samples")
-    var consts = ug_placed_constants(far_dist) if PLACED else ug_categorical_constants(far_dist, unknown_dist)
-    var src = _ug_csr_up(ctx, graph)
     var h_t = ctx.enqueue_create_host_buffer[DType.float32](n)
     ctx.synchronize()
     unsafe_memcpy(dest=h_t.unsafe_ptr(), src=target.unsafe_ptr(), count=n)
     var d_t = ctx.enqueue_create_buffer[DType.float32](n)
     ctx.enqueue_copy(dst_buf=d_t, src_ptr=h_t.unsafe_ptr())
-    var out = ug_weighed_device[UG_PLACES if PLACED else UG_LABELS](ctx, graph, src, d_t, consts[0], consts[1])
+    var out = categorical_intersection_there[PLACED](ctx, graph, d_t, far_dist, unknown_dist)
     # (read by the launches above, which that call waited for)
     _ = h_t^
     _ = d_t^
+    return out^
+
+
+def categorical_intersection_there[PLACED: Bool = False](
+    ctx: DeviceContext, graph: SparseFuzzySimplicialGraph, mut d_t: DeviceBuffer[DType.float32], far_dist: Float64,
+    unknown_dist: Float64 = Float64(1.0),
+) raises -> SparseFuzzySimplicialGraph:
+    """`categorical_intersection` of labels, or places, that lie on the
+    device: `d_t`, one number a row, which the caller holds past the call
+    (it waits)."""
+    var consts = ug_placed_constants(far_dist) if PLACED else ug_categorical_constants(far_dist, unknown_dist)
+    var src = _ug_csr_up(ctx, graph)
+    var out = ug_weighed_device[UG_PLACES if PLACED else UG_LABELS](ctx, graph, src, d_t, consts[0], consts[1])
     _ = src^
     return out^
 

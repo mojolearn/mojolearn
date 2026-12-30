@@ -77,6 +77,9 @@ struct UMAPParams(Copyable, Movable):
     #: the fit's answer is then an empty list; 0, every other fit: the embedding comes home. Set by the device entry alone
     #: (umap/ops_entry_device.mojo)
     var answer_there: Int
+    #: (lane w1144) the word of the hand-off slot a supervised fit's y lies in, and the fit's list of it is then empty; 0,
+    #: every other fit (umap/ops_entry_words.mojo `_fit_ex_params`)
+    var target_there: Int
 
     def __init__(
         out self,
@@ -127,6 +130,7 @@ struct UMAPParams(Copyable, Movable):
         self.target_metric = target_metric
         self.target_arg = target_arg
         self.answer_there = 0
+        self.target_there = 0
 
     def validate(self, n_samples: Int) raises:
         if n_samples < 2:
