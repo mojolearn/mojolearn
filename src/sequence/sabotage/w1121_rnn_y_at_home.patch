@@ -1,7 +1,7 @@
 diff --git a/sequence/sequence_member.mojo b/sequence/sequence_member.mojo
 --- a/sequence/sequence_member.mojo
 +++ b/sequence/sequence_member.mojo
-@@ -2488,5 +2488,5 @@
+@@ -2566,5 +2566,5 @@
              # (audit w1108a: `_fit_options_run`; nothing of it is kept) and (lane w1121) the fit's TARGET in a slot
              # beside its sequences, read in place by RNN_FIT (`_fit_c_views`, `_fit_options_run`)
 -            rows_bits |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_STEP | MEMBER_DEVICE_Y_FIT
