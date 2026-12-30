@@ -263,11 +263,14 @@ def host_umap_neighbors_graph(
     var distances = List[Float32](length=n * k, fill=Float32(0.0))
     var indices = List[UInt32](length=n * k, fill=UInt32(0))
     host_umap_self_knn(x_rowmajor, n, n_features, params, distances, indices)
-    # the builder borrows the lists (it reads them only), so they are passed
-    # as they are, not copied (lane zero-cost-existing-1)
-    var graph = sparse_fuzzy_simplicial_graph(
-        indices, distances, n, k, params.set_op_mix_ratio, params.local_connectivity,
-    )
+    var edges = 0
+    if conn.indptr != 0:  # (sweep w1163: a call that asks the distances alone builds no fuzzy set)
+        # the builder borrows the lists: they are passed as they are (lane zero-cost-existing-1)
+        var graph = sparse_fuzzy_simplicial_graph(
+            indices, distances, n, k, params.set_op_mix_ratio, params.local_connectivity,
+        )
+        umap_publish_graph(graph, umap_graph_capacity(n, k, 0, k), conn)
+        edges = len(graph.indices)
     var sdp = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(distances.unsafe_ptr()))
     var sip = MutPointer[UInt32, MutAnyOrigin](unsafe_from_address=Int(indices.unsafe_ptr()))
     var op = MutPointer[Int64, MutAnyOrigin](unsafe_from_address=dist_indptr)
@@ -283,8 +286,7 @@ def host_umap_neighbors_graph(
     ann_tasks(strip_task, tasks)
     _ = len(distances)  # the pointers above read these lists through the tasks
     _ = len(indices)
-    umap_publish_graph(graph, umap_graph_capacity(n, k, 0, k), conn)
-    return len(graph.indices)
+    return edges
 
 
 # host_validate_sparse_weights: deleted by lane dedup-core (2026-12-10); the one body is
