@@ -27,14 +27,10 @@ def host_only_reason(plan: MemberPlan, operation: Int) -> String:
     return String("")
 
 
-#: SURVX's kind of RandomSurvivalForest (survx/survx_member.mojo SURVX_KIND_RSF, restated: this module is a leaf)
-comptime _SURVX_KIND_RSF = 7
-
-
-def host_only_targets(plan: MemberPlan, operation: Int) -> String:
-    """The reason a fit of a state of `plan` reads its y on the host though it reads its X in device memory, "" for every
-    other: two compares."""
-    if plan.family == MEMBER_FAMILY_SURVX and plan.kind == _SURVX_KIND_RSF and operation == MEMBER_OP_FIT:
+def host_only_targets(family: Int, name: String, operation: Int) -> String:
+    """The reason a fit of the class `name` reads its y on the host though it reads its X in device memory, "" for every
+    other. Asked once a node given a tensor as y, in a device session (autograd/ops_api.mojo `_member_reads_y`)."""
+    if family == MEMBER_FAMILY_SURVX and operation == MEMBER_OP_FIT and name == "RandomSurvivalForest":
         return ("the forest's splits compare each subject's place among the distinct event times, which are the attribute "
                 + "unique_times_, and one sort on the host makes both")
     return String("")
