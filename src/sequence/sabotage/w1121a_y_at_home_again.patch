@@ -12,7 +12,7 @@ diff --git a/sequence/sequence_member.mojo b/sequence/sequence_member.mojo
 +        call[].y = MemberMatrix(Int(y_home.unsafe_ptr()), call[].y.rows, call[].y.cols, call[].y.dtype)
 +        y_there = False
      var target = call[].y.data
-@@ -1418,2 +1425,3 @@
+@@ -1420,2 +1427,3 @@
      _ = len(codes)  # the float32 target and the words are read through the views above: alive past the fit
 +    _ = len(y_home)
      _ = len(words)

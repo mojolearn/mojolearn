@@ -342,7 +342,7 @@
          "stage": "fit", "value": "estimator|None", "doc": "The state-space model: a LinearGauss, MVLinearGauss, StochVol, BearingsOnly or UserStateSpace specification."}
       ],
       "methods": [
-        {"name": "filter", "doc": "Run the particle filter over the observations `data`: shape (T,) or (T, dy) for one series, or (n_filters, T, dy) for several filtered at once. Each step propagates N particles through the model, weights them by the observation and resamples when the effective sample size falls below the threshold. Sets logLt_, logLts_, ESSs_ and the other result attributes and returns the filter. NaN and infinity in the data raise.", "op": "FIT", "inputs": ["X:F32[n,d]"], "input_names": {"X": "data"},
+        {"name": "filter", "doc": "Run the particle filter over the observations `data`: shape (T,) or (T, dy) for one series, or (n_filters, T, dy) for several filtered at once. Each step propagates N particles through the model, weights them by the observation and resamples when the effective sample size falls below the threshold. Sets logLt_, logLts_, ESSs_ and the other result attributes and returns the filter. NaN and infinity in the data raise.", "op": "FIT", "x_vector_column": true, "inputs": ["X:F32[n,d]"], "input_names": {"X": "data"},
          "note": "Python's data: (T,), (T, dy) or (n_filters, T, dy); NaN and infinity are refused.",
          "output": "self"}
       ],
