@@ -26,12 +26,14 @@ from pde.pde_body import (
 from pde.pde_plan import (
     PdeRequest, PDE_OP_POISSON_SPECTRAL,
     PDE_OP_HEAT_SPECTRAL, PDE_HEAT_EXPLICIT, PDE_HEAT_JACOBI, PDE_HEAT_CG, PDE_ADV_UPWIND,
-    PDE_ADV_LAX_WENDROFF,
+    PDE_ADV_LAX_WENDROFF, PDE_OP_WAVE, PDE_OP_HEAT_BACKWARD, PDE_OP_ADVECTION_BACKWARD, PDE_OP_WAVE_BACKWARD,
 )
 from pde.pde_run import (
     pde_heat_plan, pde_advection_plan, pde_wave_plan, pde_shallow_water_plan, pde_spectral_plan, pde_burgers_plan,
 )
+from pde.host.pde_adjoint_host import pde_pull_host
 from pde.host.pde_host import pde_run_host, pde_host_reduce
+from pde.device.pde_adjoint import pde_pull_device
 from pde.device.pde_device import pde_run_device
 
 comptime _PI = 3.14159265358979323846
@@ -444,7 +446,250 @@ def test_spectral_burgers_cole_hopf() raises:
     _ = len(src)
 
 
+# ---------------------------------------------------------------- the backward operations (lane w1187)
+
+
+def _pull(r: PdeRequest) raises:
+    """A backward request on this binary's column; on the GPU build the host column's words must be the same ones."""
+    comptime if CPU_COLUMN_BUILD:
+        pde_pull_host(r)
+    else:
+        pde_pull_device(r)
+        var n = r.size()
+        var u = List[Float32](length=n, fill=Float32(-7))
+        var v = List[Float32](length=n, fill=Float32(0))
+        var q = List[Float32](length=r.rank * n, fill=Float32(-7))
+        var e = List[Float32](length=1, fill=Float32(-7))
+        var h = r.copy()
+        h.out0 = _addr(u)
+        if r.out1 != 0:
+            h.out1 = _addr(v)
+        h.out2 = _addr(q)
+        h.out_t = _addr(e)
+        pde_pull_host(h)
+        assert_same_words[DType.float32](_at(r.out0, n), u, "backward, u0, op " + String(r.op))
+        if r.out1 != 0:
+            assert_same_words[DType.float32](_at(r.out1, n), v, "backward, v0")
+        assert_same_words[DType.float32](_at(r.out2, r.rank * n), q, "backward, rates, op " + String(r.op))
+        assert_same_words[DType.float32](_at(r.out_t, 1), e, "backward, boundary, op " + String(r.op))
+
+
+def _at(address: Int, n: Int) -> List[Float32]:
+    var words = List[Float32](capacity=n)
+    words.extend(Span(unsafe_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=address), length=n))
+    return words^
+
+
+def _first_of(values: List[Float64], count: Int) -> List[Float64]:
+    var kept = List[Float64]()
+    for a in range(count):  # small-loop: the axes
+        kept.append(values[a])
+    return kept^
+
+
+def _times(values: List[Float32], factor: Float32) -> List[Float32]:
+    var scaled = values.copy()
+    for i in range(len(scaled)):  # small-loop: the field's points
+        scaled[i] = scaled[i] * factor
+    return scaled^
+
+
+def _request(op: Int, dims: List[Int], bc: Int, scheme: Int, iters: Int, number: Float64, edge: Float64) -> PdeRequest:
+    """Five steps of the solver whose backward `op` is, its coefficient times `number`, the boundary's value `edge`."""
+    var dx = _first_of([1.0, 1.25, 0.8], len(dims))
+    if op == PDE_OP_HEAT_BACKWARD:
+        return pde_heat_plan(dims, 0.4 * number, 0.25, 5, dx, bc, edge, scheme, iters)
+    if op == PDE_OP_WAVE_BACKWARD:
+        return pde_wave_plan(dims, 0.8 * number, 0.5, 5, dx, bc, edge)
+    var each = _first_of([0.5 * number, -0.375 * number, 0.25 * number], len(dims))
+    return pde_advection_plan(dims, each, 0.5, 5, dx, bc, edge, scheme)
+
+
+def _loss(r: PdeRequest, varied: Bool, u: List[Float32], du: List[Float32], v: List[Float32], dv: List[Float32],
+          k: List[Float32], dk: List[Float32], weights: List[Float32]) raises -> Float64:
+    """The forward of request `r` from u + du, v + dv and k + dk, weighed: the loss, on this binary's column."""
+    var n = len(u)
+    var uu = u.copy()
+    var vv = v.copy()
+    var kk = k.copy()
+    for i in range(n):  # small-loop: the field's points
+        uu[i] = uu[i] + du[i]
+        vv[i] = vv[i] + dv[i]
+        kk[i] = kk[i] + dk[i]
+    var f = r.copy()
+    var y_out = List[Float32](length=n, fill=Float32(0))
+    f.in0 = _addr(uu)
+    if f.op == PDE_OP_WAVE:
+        f.in1 = _addr(vv)
+    if varied:
+        f.coefficient = _addr(kk)
+        f.planes = 1
+    f.out0 = _addr(y_out)
+    _run(f, n, y_out)
+    var total = 0.0
+    for i in range(n):  # small-loop: the field's points
+        total += Float64(y_out[i]) * Float64(weights[i])
+    _ = len(uu)
+    _ = len(vv)
+    _ = len(kk)
+    return total
+
+
+def _difference(op: Int, dims: List[Int], bc: Int, scheme: Int, iters: Int, varied: Bool, every: Int, tolerance: Float64) raises:
+    """The backward of 5 steps against central differences of the solve: in u0 (and v0) along a direction, in the coefficient
+    or the solver's number, and in the boundary value. The loss is linear in the first and the last, so their differences are
+    exact but for rounding."""
+    var n = 1
+    for a in range(len(dims)):  # small-loop: the axes
+        n *= dims[a]
+    var rank = len(dims)
+    var u = List[Float32](length=n, fill=Float32(0))
+    var v = List[Float32](length=n, fill=Float32(0))
+    var k = List[Float32](length=n, fill=Float32(0))
+    var g = List[Float32](length=n, fill=Float32(0))
+    var way = List[Float32](length=n, fill=Float32(0))
+    for i in range(n):  # small-loop: the field's points
+        u[i] = Float32((i * 37 + 11) % 16) * Float32(0.125)
+        v[i] = Float32((i * 29 + 5) % 16) * Float32(0.0625)
+        k[i] = Float32(0.5) + Float32((i * 13 + 3) % 8) * Float32(0.125)
+        if op == PDE_OP_ADVECTION_BACKWARD and i % 3 == 1:
+            k[i] = -k[i]
+        g[i] = Float32((i * 23 + 7) % 16) * Float32(0.125) - Float32(1)
+        way[i] = Float32((i * 19 + 2) % 8) * Float32(0.25) - Float32(1)
+    var dx = _first_of([1.0, 1.25, 0.8], rank)
+    var speed = _first_of([0.5, -0.375, 0.25], rank)
+    var gu = List[Float32](length=n, fill=Float32(0))
+    var gv = List[Float32](length=n, fill=Float32(0))
+    var gq = List[Float32](length=rank * n, fill=Float32(0))
+    var ge = List[Float32](length=1, fill=Float32(0))
+    var r = _request(op, dims, bc, scheme, iters, 1.0, 0.75)
+    r.op = op
+    r.in0 = _addr(u)
+    if op == PDE_OP_WAVE_BACKWARD:
+        r.in1 = _addr(v)
+        r.out1 = _addr(gv)
+    if varied:
+        r.coefficient = _addr(k)
+        r.planes = 1
+    r.grad = _addr(g)
+    r.every = every
+    r.out0 = _addr(gu)
+    r.out2 = _addr(gq)
+    r.out_t = _addr(ge)
+    _pull(r)
+    # the solver's own number, by the chain the derivative rule writes (pde/rules_linear_steps.mojo)
+    var by_number = 0.0
+    var by_field = 0.0
+    var by_u = 0.0
+    var by_v = 0.0
+    for a in range(rank):  # small-loop: the axes
+        for i in range(n):  # small-loop: the field's points
+            var c = Float64(k[i]) if varied else 1.0
+            var q = Float64(gq[a * n + i])
+            if op == PDE_OP_HEAT_BACKWARD:
+                by_number += q * c * 0.4 * 0.25 / (dx[a] * dx[a])
+                by_field += q * Float64(way[i]) * 0.4 * 0.25 / (dx[a] * dx[a])
+            elif op == PDE_OP_WAVE_BACKWARD:
+                var s = 0.8 * 0.5 / dx[a]
+                by_number += q * c * c * 2.0 * s * s
+                by_field += q * c * Float64(way[i]) * 2.0 * s * s
+            else:
+                by_number += q * c * speed[a] * 0.5 / dx[a]
+                by_field += q * Float64(way[i]) * speed[a] * 0.5 / dx[a]
+    for i in range(n):  # small-loop: the field's points
+        by_u += Float64(gu[i]) * Float64(way[i])
+        by_v += Float64(gv[i]) * Float64(way[i])
+    var what = "op " + String(op) + " bc " + String(bc) + " scheme " + String(scheme) + " rank " + String(rank) + (
+        " varied" if varied else "")
+    var none = List[Float32](length=n, fill=Float32(0))
+    var back = _times(way, Float32(-1))
+    var up = _request(op, dims, bc, scheme, iters, 1.0 + 1.0 / 256.0, 0.75)
+    var down = _request(op, dims, bc, scheme, iters, 1.0 - 1.0 / 256.0, 0.75)
+    var apart = (_loss(up, varied, u, none, v, none, k, none, g) - _loss(down, varied, u, none, v, none, k, none, g)) * 128.0
+    require(abs(apart - by_number) < tolerance, what + ": the number's " + String(by_number) + " against " + String(apart))
+    var high = _request(op, dims, bc, scheme, iters, 1.0, 1.75)
+    var low = _request(op, dims, bc, scheme, iters, 1.0, -0.25)
+    apart = (_loss(high, varied, u, none, v, none, k, none, g) - _loss(low, varied, u, none, v, none, k, none, g)) / 2.0
+    require(abs(apart - Float64(ge[0])) < tolerance, what + ": the boundary's " + String(ge[0]) + " against " + String(apart))
+    var here = _request(op, dims, bc, scheme, iters, 1.0, 0.75)
+    apart = (_loss(here, varied, u, way, v, none, k, none, g) - _loss(here, varied, u, back, v, none, k, none, g)) / 2.0
+    require(abs(apart - by_u) < tolerance, what + ": u0's " + String(by_u) + " against " + String(apart))
+    if op == PDE_OP_WAVE_BACKWARD:
+        apart = (_loss(here, varied, u, none, v, way, k, none, g) - _loss(here, varied, u, none, v, back, k, none, g)) / 2.0
+        require(abs(apart - by_v) < tolerance, what + ": v0's " + String(by_v) + " against " + String(apart))
+    if varied:
+        var more = _times(way, Float32(0.00390625))
+        var less = _times(way, Float32(-0.00390625))
+        apart = (_loss(here, varied, u, none, v, none, k, more, g) - _loss(here, varied, u, none, v, none, k, less, g)) * 128.0
+        require(abs(apart - by_field) < tolerance, what + ": the field's " + String(by_field) + " against " + String(apart))
+    _ = len(u)
+    _ = len(v)
+    _ = len(k)
+    _ = len(g)
+    _ = len(gu)
+    _ = len(gv)
+    _ = len(gq)
+    _ = len(ge)
+
+
+def test_backwards_against_differences() raises:
+    """Every scheme under every boundary, a constant coefficient and a field, on one, two and three axes."""
+    var line: List[Int] = [5]
+    var plate: List[Int] = [3, 4]
+    var box: List[Int] = [3, 4, 3]
+    for bc in range(3):  # small-loop: the boundaries
+        for form in range(2):  # small-loop: a constant coefficient, then a field
+            var varied = form == 1
+            for which in range(3):  # small-loop: the grids
+                var dims = line.copy() if which == 0 else (plate.copy() if which == 1 else box.copy())
+                _difference(PDE_OP_HEAT_BACKWARD, dims, bc, PDE_HEAT_EXPLICIT, 1, varied, 0, 2e-2)
+                _difference(PDE_OP_HEAT_BACKWARD, dims, bc, PDE_HEAT_JACOBI, 3, varied, 2, 2e-2)
+                _difference(PDE_OP_HEAT_BACKWARD, dims, bc, PDE_HEAT_CG, 40, varied, 0, 2e-2)
+                _difference(PDE_OP_ADVECTION_BACKWARD, dims, bc, PDE_ADV_UPWIND, 1, varied, 9, 2e-2)
+                _difference(PDE_OP_WAVE_BACKWARD, dims, bc, 0, 1, varied, 1, 5e-2)
+                if not varied:
+                    _difference(PDE_OP_ADVECTION_BACKWARD, dims, bc, PDE_ADV_LAX_WENDROFF, 1, False, 0, 2e-2)
+
+
+def test_backward_keeps_what_it_is_told() raises:
+    """The gradients are the same words whatever states are kept."""
+    var n = 300
+    var u = List[Float32](length=n, fill=Float32(0))
+    var g = List[Float32](length=n, fill=Float32(0))
+    for i in range(n):  # small-loop: the field's points
+        u[i] = Float32((i * 37 + 11) % 16) * Float32(0.125)
+        g[i] = Float32((i * 23 + 7) % 16) * Float32(0.125) - Float32(1)
+    var first = List[Float32]()
+    for every in range(6):  # small-loop: the distances between the kept states (0: the default)
+        var gu = List[Float32](length=n, fill=Float32(0))
+        var gv = List[Float32](length=n, fill=Float32(0))
+        var gq = List[Float32](length=n, fill=Float32(0))
+        var ge = List[Float32](length=1, fill=Float32(0))
+        var r = pde_wave_plan([n], 0.8, 0.5, 7, _one(1.0), PDE_BC_DIRICHLET, 0.5)
+        r.op = PDE_OP_WAVE_BACKWARD
+        r.in0 = _addr(u)
+        r.grad = _addr(g)
+        r.every = every
+        r.out0 = _addr(gu)
+        r.out1 = _addr(gv)
+        r.out2 = _addr(gq)
+        r.out_t = _addr(ge)
+        _pull(r)
+        var words = gu.copy()
+        words.extend(gv.copy())
+        words.extend(gq.copy())
+        words.extend(ge.copy())
+        if every == 0:
+            first = words^
+        else:
+            assert_same_words[DType.float32](words, first, "checkpoint_every " + String(every))
+    _ = len(u)
+    _ = len(g)
+
+
 def run_checks() raises:
+    test_backwards_against_differences()
+    test_backward_keeps_what_it_is_told()
     test_tree_rule()
     test_heat_explicit_factor()
     test_heat_implicit_factor()
