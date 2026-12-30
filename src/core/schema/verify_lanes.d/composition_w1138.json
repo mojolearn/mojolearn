@@ -1,0 +1,13 @@
+{"source": "lane w1138 (2026-12-30): a loaded search holds its best candidate. Every answer is worked by hand in its expect_source; none is this library's own output. Fault arms: tools/identity_lanes/coverage_sabotage.tsv, block `# ---- lane w1138`.",
+ "lanes": [
+  {"lane": "identity.w1138.loaded-search-of-another-target-form", "profile": "identity",
+   "note": "GridSearchCV(TransformedTargetRegressor(Ridge(alpha=2), StandardScaler()), {'transformer': [None]}, cv=2) fitted on x = -1, 1, -1, 1 with y = 2 x + 1, saved, loaded, and the loaded search asked for 3. The best candidate has no transformer, the estimator the search was given has one.",
+   "expect": {"values": [5.0], "atol": 1e-5},
+   "expect_source": "By hand: the mean of x is 0 and that of y is 1; the slope is sum x (y - 1) / (sum x^2 + alpha) = 8 / (4 + 2) = 4 / 3, and 1 + 3 x 4 / 3 = 5. The refitted best holds one fitted estimator, its Ridge. Fault arm w1138-loaded-search-keeps-its-base: the loaded search holds the estimator it was given, a Ridge and a StandardScaler, and the file's one does not fit it: REFUSED.",
+   "estimator": "GridSearchCV",
+   "make": [{"estimator": "Ridge", "construct": {"alpha": 2.0}}, {"estimator": "StandardScaler", "construct": {}}, {"estimator": "TransformedTargetRegressor", "construct": {}, "refs": {"regressor": 0, "transformer": 1}}],
+   "refs": {"estimator": 2}, "construct": {"cv": 2}, "grid": [{"key": "transformer", "values": [null]}], "fit": false,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [-1.0, 1.0, -1.0, 1.0]}, {"key": "y", "dtype": "F32", "shape": [4], "data": [-1.0, 3.0, -1.0, 3.0]}]},
+             {"load": "lane", "class": "GridSearchCV", "as": "$loaded"},
+             {"on": "$loaded", "method": "predict", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 1], "data": [3.0]}]}]}
+ ]}

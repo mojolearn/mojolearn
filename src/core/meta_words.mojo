@@ -100,6 +100,13 @@ comptime META_PARAM_COUNT = 13
 #: NEW does not read it.
 comptime META_PARAM_SERVING = 5
 comptime META_BLOCK_NESTED = MEMBER_BLOCK_FAMILY
+#: THE SEARCH KIND's fitted words (float64, export / import): [best index,
+#: folds, best score, candidates m, train flag, sampler seed, tables S,
+#: refitted (1.0)], then PER SCORER TABLE (S >= 1, in the scorers' order;
+#: lane mf-search4b) m x folds test scores (candidate-major), m means, m
+#: deviations, m ranks, and with the train flag m x folds train scores and
+#: m train means. The best index and score are the refit scorer's.
+comptime META_BLOCK_SEARCH = MEMBER_BLOCK_FAMILY + 7
 #: THE ADOPTION (audit w550-a7a; core/member_host_params.mojo `member_host_adopt_fitted`, at a construction by name and at
 #: set_params): IMPORT int64 1 x m, the C state handle of each FITTED estimator (`call.class_counts`: one Int class count
 #: each, 0 no classifier), whose state the META member copies ONCE as its own (core/meta_fitted_copy_late.mojo

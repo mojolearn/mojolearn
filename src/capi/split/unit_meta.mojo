@@ -58,7 +58,7 @@ from core.seam_ids_a import (
     SEAM_CROSS_VENDOR_PORT_WORD, SEAM_META_ADMIT_NAMED, SEAM_META_ADMIT_RENEW, SEAM_META_ADMIT_RESULT,
     SEAM_META_ADMIT_RELEASE, SEAM_META_CAUSAL_RELEASE, SEAM_META_FITTED_CLONE, SEAM_META_STATE_VIEW,
     SEAM_META_STATE_NESTED_PLAN, SEAM_META_STATE_NESTED_WORDS, SEAM_META_SEARCH_NOTICES_KEEP,
-    SEAM_PAR_TWIN_RELEASE,
+    SEAM_PAR_TWIN_RELEASE, SEAM_META_SEARCH_LOAD_BEST,
 )
 # lane w540-p4 (NO_DUPLICATES P4): a LanguageModelTrainer(devices=)'s training cell, asked by the lmbyte unit
 from core.seam_ids_w57 import SEAM_BYTE_PARALLEL
@@ -77,7 +77,7 @@ from ensemble.meta_admit import meta_admit_carry  # lane w37-audit
 from core.seam_ids_a import SEAM_META_ADMIT_CARRY  # lane w37-audit
 from ensemble.meta_admit_causal import meta_admit_causal_release
 from ensemble.meta_admit_result import meta_fitted_clone_shaped  # lane w62a-audit: SEAM_META_FITTED_CLONE's shape
-from model_selection.meta_admit_search import meta_search_notices_keep
+from model_selection.meta_admit_search import meta_search_notices_keep, meta_search_load_best
 from model_selection.meta_admit_search import meta_iterimp_renew_v1  # lane w42-compile-fix: published at HELLO
 from core.meta_iterimp_words import II_RENEW_LATE_KEY  # lane w42-compile-fix
 from ensemble.ensemble_member import meta_state_view, meta_state_nested_plan, meta_state_nested_words
@@ -169,6 +169,12 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
     elif seam == SEAM_META_STATE_NESTED_WORDS:
         var words = MutPointer[List[List[Float64]], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))
         meta_state_nested_words(split_int(pp, np, 1), words[])
+    elif seam == SEAM_META_SEARCH_LOAD_BEST:
+        var record = MutPointer[MemberSchemaRecord, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 1))
+        var words = MutPointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 2))
+        MutPointer[List[Int], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 3))[] = meta_search_load_best(
+            _PlanAt(unsafe_from_address=split_int(aa, na, 0))[], split_int(pp, np, 1), split_int(pp, np, 2), record[],
+            words[])
     elif seam == SEAM_PAR_TWIN_RELEASE:
         par_twin_release_handle(split_int(pp, np, 1))
     elif seam == SEAM_BYTE_PARALLEL:

@@ -19,7 +19,7 @@ from core.split_unit_names import SPLIT_UNIT_META
 from core.seam_ids_a import (
     SEAM_META_ADMIT_NAMED, SEAM_META_ADMIT_RENEW, SEAM_META_ADMIT_RESULT, SEAM_META_ADMIT_RELEASE,
     SEAM_META_CAUSAL_RELEASE, SEAM_META_FITTED_CLONE, SEAM_META_STATE_VIEW, SEAM_META_STATE_NESTED_PLAN,
-    SEAM_META_STATE_NESTED_WORDS, SEAM_META_SEARCH_NOTICES_KEEP,
+    SEAM_META_STATE_NESTED_WORDS, SEAM_META_SEARCH_NOTICES_KEEP, SEAM_META_SEARCH_LOAD_BEST,
 )
 from core.seam_ids_a import SEAM_META_NAMES_OUT  # lane w28-compose
 from core.seam_ids_a import SEAM_META_ADMIT_CARRY  # lane w37-audit
@@ -138,6 +138,19 @@ def seam_meta_state_nested_words(state: Int, words: List[List[Float64]]) raises:
     var ints: List[Int] = [state]
     _ = split_unit_seam(SPLIT_UNIT_META, SEAM_META_STATE_NESTED_WORDS, addresses, ints^)
     _ = words
+
+
+def seam_meta_search_load_best(plan: MemberPlan, outer: Int, u: Int, record: MemberSchemaRecord,
+                               words: List[Float64]) raises -> List[Int]:
+    var made = List[Int]()
+    var addresses: List[Int] = [Int(Pointer(to=plan)), Int(Pointer(to=record)), Int(Pointer(to=words)),
+        Int(Pointer(to=made))]
+    var ints: List[Int] = [outer, u]
+    _ = split_unit_seam(SPLIT_UNIT_META, SEAM_META_SEARCH_LOAD_BEST, addresses, ints^)
+    _ = plan
+    _ = record
+    _ = words
+    return made^
 
 
 def seam_meta_names_serves(plan: MemberPlan) -> Bool:

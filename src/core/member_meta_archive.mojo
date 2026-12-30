@@ -263,7 +263,10 @@ from core.meta_words import (
 )
 from core.seam_meta import (
     seam_meta_state_view, seam_meta_state_nested_plan, seam_meta_state_nested_words, seam_meta_holders_open,
+    seam_meta_search_load_best,
 )
+from core.meta_words import META_BLOCK_SEARCH, meta_admit_handle  # `_search_best`
+from core.member_abi import MEMBER_OP_CAPABILITIES
 # lane w1072: a class that fits an estimator of its own inside its fit (a boosting's init, RANSACRegressor's estimator)
 from core.member_families import MEMBER_FAMILY_CAUSAL, MEMBER_FAMILY_GBDT, MEMBER_FAMILY_LINEAR_EXT
 from core.member_handle_words import member_handle_word, member_handle_words_loaded, member_handle_words_saved
@@ -1226,6 +1229,20 @@ def meta_walk_copy(src: MemberPlan, src_state: Int, dst: MemberPlan, dst_state: 
     if not head.present:
         raise Error("RuntimeError: mojolearn core C API: the fitted nested estimator holds no state to copy")
     _load_member(r, head, dst, dst_state, 0)
+    _ = len(w.bytes)  # read in place by the load above (AGENTS.md part 6)
+
+
+def meta_walk_copy_named(src: MemberPlan, src_state: Int, mut made: MemberNamed) raises:
+    """`meta_walk_copy` into a state made by name from the source's settings (`meta_clone`), as a load does it
+    (`_load_walk`): a fitted search's copy holds the best candidate, whatever estimators its grid names. `made.state` is
+    another state after it when the source is a search. The caller frees `made` on a refusal. Once per copy."""
+    var w = _Writer()
+    _save_member(w, src, src_state, 0)
+    var r = _Reader(Int(w.bytes.unsafe_ptr()), 0, len(w.bytes))
+    var head = _read_head(r, 0)
+    if not head.present:
+        raise Error("RuntimeError: mojolearn core C API: the fitted estimator holds no state to copy")
+    _load_walk(r, head, made, 0)
     _ = len(w.bytes)  # read in place by the load above (AGENTS.md part 6)
 
 
@@ -2666,7 +2683,7 @@ def _load_fit(mut r: _Reader, mut made: MemberNamed, depth: Int, unfit: Bool = F
             raise Error("ValueError: mojolearn: the model bytes hold no fitted state for the " + made.record.name)
         _labels_whole(made.record.name, labels, head)
         archive_shape_whole(shape, r.end)
-        _load_member(r, head, made.plan, made.state, depth)
+        _load_walk(r, head, made, depth)
         r.done("the " + made.record.name)
         _labels_of_state(made, labels)
         made.record.forget_fit()
@@ -3695,6 +3712,79 @@ def _read_head(mut r: _Reader, depth: Int) raises -> _Head:
     return head^
 
 
+def _search_words_ahead(r: _Reader) raises -> List[Float64]:
+    """The fitted words of the search whose blocks are next in `r` (META_BLOCK_SEARCH, which stands after its nested
+    state's bytes); empty when no whole block of them is there (the walk itself refuses a damaged file). `r` does not move:
+    the nested state is passed over by its length. Once per loaded search with a grid."""
+    var words = List[Float64]()
+    var ahead = _Reader(r.base, r.pos, r.end)
+    var count = ahead.count("a state's blocks", 8)
+    for _ in range(count):  # small-loop(the fitted blocks of one search, to its words)
+        var name = ahead.word("a block name")
+        var form = ahead.word("a block form")
+        if form == _FORM_CHILDREN:
+            var m = ahead.count("the nested states", 8)
+            for _ in range(m):  # small-loop(a search's one nested state)
+                _ = ahead.word("a nested state mark")
+                var length = ahead.count("a nested state", 1)
+                _ = ahead.take(length, "a nested state")
+            continue
+        if form != _FORM_RAW:
+            return words^
+        var rows = ahead.word("a block's rows")
+        var cols = ahead.word("a block's columns")
+        var dtype = ahead.word("a block's dtype")
+        var nbytes = ahead.count("a block's bytes", 1)
+        var at = ahead.pos
+        _ = ahead.take(nbytes, "a block's bytes")
+        if name != META_BLOCK_SEARCH:
+            continue
+        if dtype != MEMBER_F64 or nbytes % 8 != 0 or rows < 1 or cols < 1:
+            return words^
+        var block = _Reader(r.base, at, at + nbytes)
+        words = List[Float64](capacity=nbytes // 8)
+        for _ in range(nbytes // 8):  # small-loop(a search's fitted words, as its import copies them)
+            words.append(block.number("a search word"))
+        return words^
+    return words^
+
+
+def _search_best(r: _Reader, plan: MemberPlan, outer: MemberPlan, u: Int, record: MemberSchemaRecord) raises -> List[Int]:
+    """Before a fitted search is read into a state made on `plan`: the search's plan store entry made its best candidate's
+    (core/seam_meta.mojo `seam_meta_search_load_best`, which says why), `outer` and `u` for a search nested in another
+    meta-estimator. Answers the states made for it, freed by the caller after the walk; none for a plan of any other
+    kind (one compare per state of a file)."""
+    if not meta_search_renews(plan):
+        return List[Int]()
+    var words = _search_words_ahead(r)
+    if len(words) == 0:
+        return List[Int]()
+    return seam_meta_search_load_best(plan, meta_admit_handle(outer), u, record, words)
+
+
+def _load_walk(mut r: _Reader, head: _Head, mut made: MemberNamed, depth: Int) raises:
+    """`_load_member` into a state made by name from its settings. A search's state is made again on its best candidate's
+    plan first (`_search_best`): its nested members are the best's. Once per NAMED node of a load, or fitted copy."""
+    var lent = _search_best(r, made.plan, MemberPlan(), 0, made.record)
+    try:
+        if len(lent) > 0:
+            var fresh = member_call_of(made.plan)
+            _ = member_call(made.plan.member, MEMBER_OP_NEW, fresh)
+            var before = MemberCall(made.plan.route, made.state)
+            made.state = fresh.state  # (freed with `made` from here, whatever is refused below)
+            try:
+                _ = member_call(made.plan.member, MEMBER_OP_FREE, before)
+            except:
+                pass
+            var probe = MemberCall(made.plan.route, made.state)
+            made.record.mask = member_call(made.plan.member, MEMBER_OP_CAPABILITIES, probe)
+        _load_member(r, head, made.plan, made.state, depth)
+    except error:
+        _free_handles(lent)
+        raise error^
+    _free_handles(lent)
+
+
 def _load_member(mut r: _Reader, head: _Head, plan: MemberPlan, state: Int, depth: Int) raises:
     """THE IMPORT WALK of one state (`state`, made with NEW on `plan`): its blocks in order, the last with
     MEMBER_IMPORT_DONE and the saved classes and counts; a META's nested states made (`meta_state_nested_plan`, the
@@ -3748,6 +3838,7 @@ def _load_member(mut r: _Reader, head: _Head, plan: MemberPlan, state: Int, dept
             var m = r.count("the nested states", 8)
             var handles = List[Int64](capacity=m)
             var plans = List[MemberPlan](capacity=m)
+            var lent = List[Int]()  # the states a nested search's best candidate is read from (`_search_best`)
             try:
                 # audit iterimp-save (Care): an IterativeImputer's step plan read ONCE per imputer node through its
                 # seam (a split build's unit call), not once per step (steps = features x rounds)
@@ -3796,6 +3887,8 @@ def _load_member(mut r: _Reader, head: _Head, plan: MemberPlan, state: Int, dept
                         elif len(child.words) < 1 or len(p.params) < 1 or child.words[0] != p.params[0]:
                             raise Error("ValueError: mojolearn: the model bytes hold a nested meta-estimator of another "
                                 + "kind than this estimator holds there")
+                        if meta_search_renews(p):  # (one compare per nested state of a META)
+                            lent.extend(_search_best(sub, p, plan, u, MemberSchemaRecord()))
                         var made = member_call_of(p)
                         _ = member_call(p.member, MEMBER_OP_NEW, made)
                         handles.append(Int64(made.state))
@@ -3814,7 +3907,9 @@ def _load_member(mut r: _Reader, head: _Head, plan: MemberPlan, state: Int, dept
                             _ = member_call(plans[u].member, MEMBER_OP_FREE, drop)
                         except:
                             pass
+                _free_handles(lent)
                 raise error^
+            _free_handles(lent)
             continue
         if form == _FORM_NAMED:
             if (not (_held_family(plan.family) or plan.family == MEMBER_FAMILY_GBDT) or name != MEMBER_BLOCK_HELD

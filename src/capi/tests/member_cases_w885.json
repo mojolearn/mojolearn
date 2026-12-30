@@ -38,7 +38,7 @@
      {"method": "function", "values": [{"key": "function", "kind": "str", "text": "fft.rfft"}, {"key": "positional", "kind": "str", "text": "[{\"@input\": 0}, \"four\"]"}, {"key": "inputs", "from": "$x.result", "kind": "tensors"}],
       "refusal": {"contains": "n must be an integer, got 'four'"}},
      {"method": "function", "values": [{"key": "function", "kind": "str", "text": "fft.rfft"}, {"key": "positional", "kind": "str", "text": "[{\"@input\": 0}]"}, {"key": "arguments", "kind": "str", "text": "{\"out\": {\"@input\": 0}}"}, {"key": "inputs", "from": "$x.result", "kind": "tensors"}],
-      "refusal": {"contains": "fft.rfft: out names an array to write in place"}},
+      "refusal": {"contains": "fft.rfft: out has buffer format '<f4'; a complex result is written to a complex64 array"}},
      {"method": "function", "values": [{"key": "function", "kind": "str", "text": "stats.norm.logpdf"}, {"key": "positional", "kind": "str", "text": "[{\"@input\": 0}, [[1, 2], [3]]]"}, {"key": "inputs", "from": "$x.result", "kind": "tensors"}],
       "refusal": {"contains": "stats.norm.logpdf: argument 'loc' is a list whose rows have different lengths"}},
      {"method": "function", "values": [{"key": "function", "kind": "str", "text": "fft.rfft"}, {"key": "positional", "kind": "str", "text": "{\"x\": {\"@input\": 0}}"}, {"key": "inputs", "from": "$x.result", "kind": "tensors"}],

@@ -1252,6 +1252,54 @@ static int mc_strided_word(mc_case *c, int64_t e, mc_array *a) {
     return 0;
 }
 
+/* a ref "$k" to a whole answer that is a CSR matrix (a RESULT of exactly data, indices, indptr, shape: a vectorizer's or
+   an encoder's transform) as the sparse input it is (an inverse_transform's X): the C library's descriptor over copies
+   of its parts, each in its own dtype (kept by the case). 1 when it was one, 0 when the ref names one output or an
+   answer of another form (read as before) */
+static int mc_csr_ref(mc_case *c, const char *ref, mc_array *a) {
+    static const char *const names[4] = {"indptr", "indices", "data", "shape"};
+    const mc_slot *s = strchr(ref, '.') ? NULL : mc_slot_named(c, ref);
+    int64_t count = 0;
+    mc_field f[4];
+    if (s == NULL || s->kind != MC_RESULT || s->result == 0 || mojolearn_result_count(s->result, &count) != 0 ||
+        count != 4)
+        return 0;
+    for (int k = 0; k < 4; k++) {
+        if (mc_read_quiet(c, s, names[k], &f[k], 1) != 0) {
+            while (k-- > 0) mc_field_free(&f[k]);
+            return 0;
+        }
+    }
+    int csr = f[3].count == 2 && f[0].count == mc_word(&f[3], 0) + 1 && f[1].count == f[2].count;
+    if (csr) {
+        mc_sparse *m = (mc_sparse *)mc_kept(&c->keep, cr_alloc(1, sizeof(mc_sparse)));
+        m->d.layout = MOJOLEARN_SPARSE_CSR;
+        m->d.rows = mc_word(&f[3], 0);
+        m->d.cols = mc_word(&f[3], 1);
+        m->d.nnz = f[2].count;
+        m->d.data = mc_kept(&c->keep, f[2].raw);
+        m->d.data_dtype = f[2].dtype;
+        m->d.indices = mc_kept(&c->keep, f[1].raw);
+        m->d.index_dtype = f[1].dtype;
+        m->d.pointers = mc_kept(&c->keep, f[0].raw);
+        m->d.pointer_dtype = f[0].dtype;
+        m->d.flags = MOJOLEARN_SPARSE_COUNTED;
+        m->d.reserved = 0;
+        for (int k = 0; k < 3; k++) {
+            m->counts[k] = f[k].count;
+            f[k].raw = NULL; /* (the case's now) */
+        }
+        a->data = m;
+        a->dtype = MOJOLEARN_LAYOUT_SPARSE;
+        a->rank = 2;
+        a->shape[0] = m->d.rows;
+        a->shape[1] = m->d.cols;
+        a->count = 0;
+    }
+    for (int k = 0; k < 4; k++) mc_field_free(&f[k]);
+    return csr;
+}
+
 /* the record's arrays (normalized: key, to, dtype, shape, data, ref) into *out_p, an array kept by the case and sized
    from the record (2026-12-15: no fixed count: fn__neuralops__mpnn passes 17; an every_field ref adds one array per
    field of the answer it names); -1 on a problem (printed) */
@@ -1317,6 +1365,7 @@ static int mc_arrays(mc_case *c, int64_t list, mc_array **out_p, int64_t *n_out)
         const char *ref = cr_str(r, cr_get(r, e, "ref"));
         if (ref && *ref) {
             mc_field f;
+            if (mc_csr_ref(c, ref, a)) continue;
             if (mc_read_ref(c, ref, &f) != 0) return -1;
             a->dtype = f.dtype;
             a->rank = f.rank;

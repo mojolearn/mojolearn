@@ -296,7 +296,7 @@
      {"get_param": "b__kernel__length_scale", "on": "$l", "expect": [{"of": "number", "values": [2.0]}]}
    ]},
   {"name": "w776_states_with_files_of_their_own_refused",
-   "fixture": "A Session that holds tensors, a Program and a SingleCellData that holds X are not saved as a state blob: each save is refused in words that name the file to use, never answered with a blob that loads empty. A Session with nothing in it is its settings.",
+   "fixture": "A Session that holds tensors and a SingleCellData that holds X are not saved as a state blob: each save is refused in words that name the file to use, never answered with a blob that loads empty. A Session with nothing in it is its settings, and a Program is saved by value: x - (1, 3), loaded and run on (2, 5), is (1, 2).",
    "calls": [
      {"make": {"estimator": "Session", "construct": [{"param": "record", "kind": "bool", "value": false}]}, "as": "$s"},
      {"state_save": true, "on": "$s", "as": "$empty"},
@@ -304,7 +304,9 @@
      {"method": "tensor", "on": "$s", "as": "$c", "arrays": [{"key": "x", "dtype": "F32", "rows": 2, "cols": 0, "data": [1.0, 3.0]}]},
      {"method": "sub", "on": "$s", "as": "$f", "values": [{"key": "input", "from": "$x.result", "kind": "int"}, {"key": "other", "from": "$c.result", "kind": "int"}]},
      {"method": "capture", "on": "$s", "values": [{"key": "inputs", "from": "$x.result", "kind": "tensors"}, {"key": "outputs", "from": "$f.result", "kind": "tensors"}], "states": [{"of": "program", "at": 0, "as": "$p"}]},
-     {"state_save": true, "on": "$p", "as": "$b1", "refusal": {"contains": "Session.load_program"}},
+     {"state_save": true, "on": "$p", "as": "$b1"},
+     {"state_load": "$b1", "as": "$q"},
+     {"method": "run", "on": "$q", "arrays": [{"key": "arrays", "dtype": "F32", "rows": 2, "cols": 0, "data": [2.0, 5.0]}], "expect": [{"values": [1.0, 2.0]}]},
      {"state_save": true, "on": "$s", "as": "$b2", "refusal": {"contains": "Session.save_state"}},
      {"make": {"estimator": "SingleCellData", "construct": []}, "as": "$d"},
      {"method": "set", "on": "$d", "values": [{"key": "slot", "kind": "str", "text": "X"}, {"key": "key", "kind": "str", "text": ""}, {"key": "copy", "kind": "bool", "integer": 1}], "arrays": [{"key": "data", "dtype": "F32", "rows": 2, "cols": 3, "data": [1, 2, 3, 4, 5, 6]}]},

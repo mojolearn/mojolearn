@@ -46,7 +46,7 @@ from std.memory import bitcast
 from std.sys.info import is_apple_gpu
 from core.atan_d64 import datan_pos, datan2_words
 from core.contin_d64 import (
-    _asinh, _cauchy_low, _log1p_square, _log_normal_mass, _power_end, _sinh, chi_exponent, chi_log_norm,
+    _asinh, _cauchy_low, _is_narrow, _log1p_square, _log_narrow_mass, _log_normal_mass, _power_end, _sinh, chi_exponent, chi_log_norm,
 )
 from core.d64_math import d_horner, dcospi, dlgamma, dsinpi, dtanpi
 from core.d64_words import (
@@ -180,19 +180,35 @@ def _log_quotient(v: D64, gap: D64, m: D64) -> D64:
 
 
 @always_inline
+def _range_mass(u: D64, below: D64, w: D64) -> D64:
+    """log(Phi(u) - Phi(u - w)), `below` = u - w. Where [u - w, u] is narrow it is formed from w itself: u - w holds w to 1e-16 of |u| only,
+    so the mass of a range below 1e-10 had some digits and that of one below 1e-16 was 0 or a step of u's own words. The cdf fell as
+    q^k for q^(k - 1) there, and beside a jump of the integrand the search has no step at which it settles: it ends after _CLIMBS
+    halvings with a step below its place's own words, and the rule reads one point _NODES times to either side, an integral a
+    node (lane w1138). One product, one difference and one compare a node, and where the interval is narrow its series in place
+    of the wide one's two Mills' ratios."""
+    var half = dmul(D64_HALF, w)
+    var middle = dsub(u, half)
+    if _is_narrow(middle, half):
+        return _log_narrow_mass(middle, half)
+    return _log_normal_mass(below, u)
+
+
+@always_inline
 def _range_term[TERM: Int](u: D64, k: D64, w: D64) -> D64:
     var head = d_norm_logpdf(u)
     var below = dsub(u, w)
+    var mass = _range_mass(u, below, w)
     comptime if TERM == LT_RANGE_CDF:
-        return dadd(head, dmul(dsub(k, D64_ONE), _log_normal_mass(below, u)))
+        return dadd(head, dmul(dsub(k, D64_ONE), mass))
     elif TERM == LT_RANGE_PDF:
-        return dadd(dadd(head, d_norm_logpdf(below)), dmul(dsub(k, D64_TWO), _log_normal_mass(below, u)))
+        return dadd(dadd(head, d_norm_logpdf(below)), dmul(dsub(k, D64_TWO), mass))
     else:
         var whole = d_log_ndtr(u)
         var part = d_log_ndtr(below)
         var order = dsub(k, D64_ONE)
         # log(1 - r), r = Phi(u - w) / Phi(u): the mass between over the mass below
-        var rest = dsub(_log_normal_mass(below, u), whole)
+        var rest = dsub(mass, whole)
         var share = dsub(part, whole)
         var lost = dmul(order, rest) if dgt(share, dneg(_LN2)) else dmul(order, sd_log1p(dneg(dexp(share))))
         if not dlt(lost, D64_ZERO):

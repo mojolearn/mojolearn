@@ -1179,9 +1179,10 @@ def _kind_phase(e: SchemaEstimator, j: Int, value_in: SchemaValue, finals: List[
     # it on every route (it was accepted unread, its default packed). Only the object kind moves: an unread value of
     # a readable kind keeps the default, its range rules stay those of the route that reads it. One compare, as before
     if value_in.kind == SCHEMA_VALUE_OBJECT:
-        if len(p.kind_texts) > 0 and p.kind_texts[0].startswith("NotImplementedError"):
+        if p.reads == SCHEMA_IGNORED and len(p.kind_texts) > 0 and p.kind_texts[0].startswith("NotImplementedError"):
             # lane w1088a: a parameter that serves no value (generate's logits_processor) says so of an object as of any
-            # other value, with what it has instead. Refusal path only
+            # other value, with what it has instead. (A parameter that has values, a kernel's or a metric's name, takes no
+            # object: the TypeError below, not its words for a name it does not serve.) Refusal path only
             _ = _refuse(validate, schema_format_at(p.kind_texts[0], value_in, e, finals, at))
             return _Read(False, False, value_in.copy())
         _ = _refuse(validate, "TypeError: " + e.name + ": " + p.name + " takes no " + value_in.text + " (a number, a "

@@ -165,13 +165,13 @@
     {"method": "fit", "classes": -1, "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 3, 1], "data": [-0.5, 0.25, 1.0, 0.75, -0.25, 0.5, 1.5, -1.0, 0.0, -0.75, 1.25, 0.5]}, {"key": "y", "dtype": "I64", "shape": [4, 2], "data": [0, 1, 1, 0, 0, 0, 1, 1]}],
      "refusal": {"text": "ValueError: y must have shape (n_samples, n_timesteps): one label per step"}}
    ]},
-  {"name": "sequence_labels_final_keeps_one_column",
-   "fixture": "LSTMClassifier() (output='final') given y (4, 3): one label a sequence, the 1-D rule and its words kept",
+  {"name": "sequence_labels_final_of_several_columns_is_an_indicator",
+   "fixture": "LSTMClassifier() (output='final') given y (4, 3) that holds a 2: a y of several columns is a label indicator, of two distinct values at most (scikit-learn's LabelBinarizer; the served one: identity.w1065.rnn-multilabel-proba), so it is refused in scikit-learn's words",
    "estimator": "LSTMClassifier",
    "construct": [{"param": "max_epochs", "kind": "int", "value": 1}, {"param": "random_state", "kind": "int", "value": 0}],
    "calls": [
-    {"method": "fit", "classes": -1, "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 3, 1], "data": [-0.5, 0.25, 1.0, 0.75, -0.25, 0.5, 1.5, -1.0, 0.0, -0.75, 1.25, 0.5]}, {"key": "y", "dtype": "I64", "shape": [4, 3], "data": [0, 1, 0, 1, 0, 1, 0, 0, 1, 1, 1, 0]}],
-     "refusal": {"contains": "fits one target column"}}
+    {"method": "fit", "classes": -1, "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 3, 1], "data": [-0.5, 0.25, 1.0, 0.75, -0.25, 0.5, 1.5, -1.0, 0.0, -0.75, 1.25, 0.5]}, {"key": "y", "dtype": "I64", "shape": [4, 3], "data": [0, 1, 0, 1, 0, 1, 0, 0, 1, 1, 1, 2]}],
+     "refusal": {"contains": "Multioutput target data is not supported with label binarization"}}
    ]}
  ]
 }

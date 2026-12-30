@@ -1889,6 +1889,14 @@ def _call(case, c, index, man):
             # "classes": 0, lane w790, or states none: its last step says it, `_reads_targets`, lane w933a)
             n["classes"] = CLASSES_GIVEN if (e is not None and e.get("role") == "regressor") or n["on"] in case.targets \
                 else CLASSES_LABELS
+        elif m is not None and m.get("op") in ("FIT", "PARTIAL_FIT") and (e or {}).get("family") == "ENSEMBLE" \
+                and any(a["to"] == "y" for a in n["arrays"]):
+            # (lane w1138: a META whose schema y is plain targets (RFE, SelectFromModel) over a classifier holds the
+            # caller's labels; the core reads them as labels only from a y given as held, as every adapter and the
+            # verify give it (core/member_state_ops.mojo `member_state_route_y`). With no word said the C call sent 0,
+            # targets, and RFE over LogisticRegressionCV was refused "a RFE member reads y as one dense host column of
+            # int32 class codes")
+            n["classes"] = CLASSES_GIVEN
         if m is not None and m.get("outputs"):
             outputs = _names(m["outputs"]) | {"value"}
             positions = _positions_of(m["outputs"])
@@ -2297,6 +2305,10 @@ def _is_default(v, p):
 #: own place (lane w696b: lm_corpus.prepare's cache_dir under build/; dropped, the replay wrote into the caller's
 #: ~/.cache/mojolearn, whatever that is on the machine: a test never writes in a home directory)
 PLACE_PARAMS = ("cache_dir",)
+#: the optional values that say how a call's arrays lie in the C form, which has no nested list: a default call keeps
+#: them, being part of the data (lane w1138: sparse.block_array's and bmat's block_counts, how many of `blocks` each row
+#: of blocks holds; dropped, the blocks were no table: "blocks must be 2-D")
+LAYOUT_PARAMS = ("block_counts",)
 
 
 def _strip(values, arrays, params, required, array_specs):
@@ -2306,7 +2318,7 @@ def _strip(values, arrays, params, required, array_specs):
     kept_values, defaulted = [], True
     for v in values or []:
         key = v.get("key") if isinstance(v, dict) else None
-        if key in required or key in PLACE_PARAMS:
+        if key in required or key in PLACE_PARAMS or key in LAYOUT_PARAMS:
             kept_values.append(v)
         elif not _is_default(v, params.get(key)):
             defaulted = False
@@ -2823,12 +2835,21 @@ def method_call_expects(e, m, call, labels=None, states_csr=False, construct=Non
         # (lane w719, run r18: HighlyVariableGenes.transform of a CSR X, "no output named ''") a sparse X's answer is
         # its parts, data / indices / indptr, never one array: left to the case's own expectations
         return [x for x in expects if x.get("of") != ""], list(undecided) + ["sparse"], []
-    if m.get("csr_answer") and construct is None and any(
+    # (lane w1138: a fit_transform that answers what the class's transform does, RandomTreesEmbedding's, declares the
+    # dense answer as its one named output, "embedding"; at the default sparse_output=True the core answers transform's
+    # CSR matrix there too, and the case was refused "the result has no field 'embedding' (its fields: data, indices,
+    # indptr, shape)")
+    dense = {o.get("name") for o in m.get("outputs") or [] if isinstance(o, dict)}
+    fitted_csr = m.get("op") == "FIT" and m.get("fit_output") == "TRANSFORM" and len(dense) == 1 and any(
+        x.get("op") == "TRANSFORM" and x.get("csr_answer") for x in (e or {}).get("methods") or []
+        if isinstance(x, dict))
+    if (m.get("csr_answer") or fitted_csr) and construct is None and any(
             p.get("name") == "sparse_output" and p.get("default") is True for p in (e or {}).get("params") or []
             if isinstance(p, dict)):
         # (audit w1104a) the class at its default settings answers a CSR matrix (OneHotEncoder, RandomTreesEmbedding: as
         # scikit-learn's): its row starts are there, and no "" entry
-        return [x for x in expects if x.get("of") != ""] + [{"of": "indptr", "answered": True}], \
+        return [x for x in expects if x.get("of") != "" and not (fitted_csr and x.get("of") in dense)] \
+            + [{"of": "indptr", "answered": True}], \
             list(undecided) + ["sparse"], []
     x_shape = next((a.get("shape") for a in call.get("arrays") or []
                     if isinstance(a, dict) and a.get("key") == "X"), None)
@@ -5130,7 +5151,7 @@ def _verify_calls_m(world, calls, names, classes, lane_name, lane_cls, fixture):
             if "ref" in v and v["ref"] in outputs:
                 # (a single tensor id as the verify itself passes it, an INT the C library takes as a list of one for a
                 # list param, repeated keys joined into one list: core/verify_run.mojo `_append_product`)
-                taking = _first_kind((params.get(v["key"]) or {}).get("value")) == "tensors"
+                taking = _takes_tensor_list(params.get(v["key"]) or {})
                 values.append({"key": v["key"], "from": "%s.%s" % outputs[v["ref"]],
                                "kind": "tensors" if taking else "int"})
             elif "ref" in v:

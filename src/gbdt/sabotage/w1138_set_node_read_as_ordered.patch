@@ -1,0 +1,11 @@
+diff --git a/gbdt/models/model_text.mojo b/gbdt/models/model_text.mojo
+--- a/gbdt/models/model_text.mojo
++++ b/gbdt/models/model_text.mojo
+@@ -1619,6 +1619,6 @@
+                 var n_is_bin = n_type == BIN_SPLIT_TAKE_BIN
+                 # a category-set node is on a categorical feature, as a TakeBin one (`ns_node_take_kind`'s rule against
+                 # a layout): read as TakeGreater it refused every model of a fit with category sets
+-                var n_is_set = n_type == BIN_SPLIT_TAKE_SET
++                var n_is_set = False  # SABOTAGE w1138-set-node-read-as-ordered: a category-set node is taken for an ordered split
+                 if (n_is_bin or n_is_set) != (feature_kinds[nfid] == String("cat")):
+                     raise Error(

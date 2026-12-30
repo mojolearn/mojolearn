@@ -19,8 +19,8 @@ quantile there is inside the support, where a word of x moves the tail by some 1
 
 A round trip alone would pass a quantile and a tail that are wrong together, so two quantiles stand here by hand as well.
 
-The rows are the laws, independent, across the host cores (`check_cases`); a failing row names the law's code and every level and
-side that failed with the three tails read. Its fault arms are in tools/identity_lanes/one_body.checks (w980)."""
+The rows are the round trips, independent, across the host cores (`check_cases`); a failing row names the law's code, the level and
+the side with the three tails read. Each prints a line as it begins and one as it ends. Its fault arms are in tools/identity_lanes/one_body.checks (w980)."""
 from std.testing import TestSuite
 from checks.native_tests.round_trip_words import (
     TRIP_END, TRIP_NONE, TRIP_PLAIN, TRIP_SLACK, TRIP_SLACK_SUMMED, TRIP_ULPS, TRIP_WORDS, beside, law_shapes, trip_rule,
@@ -48,7 +48,8 @@ from core.law_codes import (
 
 #: the continuous laws, and the round trips of one: five levels on two sides
 comptime _LAWS = 109
-comptime _TRIPS = 10
+comptime _LEVELS = 5
+comptime _TRIPS = 2 * _LEVELS
 
 
 def _slack(dist: Int) -> Float64:
@@ -65,8 +66,8 @@ def _held(dist: Int) -> Bool:
     return (dist >= ST_T and dist <= ST_GAMMA) or dist == law_code(CONT_NCT)
 
 
-def _trip[DIST: Int]() raises -> List[Int]:
-    """The module note's two round trips of the law of code DIST at every level: how many passed by each rule, by its number."""
+def _trip[DIST: Int](side: Int, i: Int) raises -> Int:
+    """The module note's round trip of the law of code DIST on one side (1 the upper tail) at level i: the rule it passed by."""
     var s = law_shapes(DIST)
     var s1 = dw(s[0])
     var s2 = dw(s[1])
@@ -74,64 +75,66 @@ def _trip[DIST: Int]() raises -> List[Int]:
     var s4 = dw(s[3])
     var law = "law " + String(DIST)
     require(AllLaws.ok[DIST](s1, s2, s3, s4), law + ": the check's own shapes are outside its domain")
-    var flat = _slack(DIST)
     var levels: List[Float64] = [1e-300, 1e-100, 1e-12, 1e-6, 0.5]
-    var passed = List[Int](length=4, fill=0)
-    var wrong = String("")
-    for side in range(2):  # small-loop(the two tails)
-        var upper = side == 1
-        var tail_name = String("upper") if upper else String("lower")
-        var plain_before = passed[TRIP_PLAIN]
-        for i in range(len(levels)):  # small-loop(the levels)
-            var q = dw(levels[i])
-            var x = AllLaws.isf[DIST](q, s1, s2, s3, s4) if upper else AllLaws.ppf[DIST](q, s1, s2, s3, s4)
-            var tails = List[Float64](length=3, fill=dv(D64_NAN))
-            if dv(x) == dv(x):  # (a NaN has no words beside it: its three tails stay NaN, and no rule holds)
-                for j in range(3):  # small-loop(the words below the quantile, at it and above it)
-                    var at = beside(x, (j - 1) * TRIP_ULPS)
-                    tails[j] = dv(AllLaws.sf[DIST](at, s1, s2, s3, s4) if upper else AllLaws.cdf[DIST](at, s1, s2, s3, s4))
-            var rule = trip_rule(tails[0], tails[1], tails[2], levels[i], flat, _held(DIST))
-            passed[rule] += 1
-            if rule == TRIP_NONE:
-                wrong += ("; the " + tail_name + " tail at its quantile of " + String(levels[i]) + ", " + String(dv(x)) + ": "
-                          + String(tails[1]) + " (" + String(tails[0]) + " and " + String(tails[2])
-                          + " four words of x to either side)")
-        if passed[TRIP_PLAIN] == plain_before:
-            wrong += "; no level of the " + tail_name + " tail passed by the plain rule"
-    require(wrong.byte_length() == 0, law + wrong)
-    return passed^
+    var upper = side == 1
+    var name = law + "'s " + (String("upper") if upper else String("lower")) + " tail at its quantile of " + String(levels[i])
+    print("begun:", name, flush=True)  # (a line begun and not ended names the round trip that a timeout stopped)
+    var q = dw(levels[i])
+    var x = AllLaws.isf[DIST](q, s1, s2, s3, s4) if upper else AllLaws.ppf[DIST](q, s1, s2, s3, s4)
+    var tails = List[Float64](length=3, fill=dv(D64_NAN))
+    if dv(x) == dv(x):  # (a NaN has no words beside it: its three tails stay NaN, and no rule holds)
+        for j in range(3):  # small-loop(the words below the quantile, at it and above it)
+            var at = beside(x, (j - 1) * TRIP_ULPS)
+            tails[j] = dv(AllLaws.sf[DIST](at, s1, s2, s3, s4) if upper else AllLaws.cdf[DIST](at, s1, s2, s3, s4))
+    print("ended:", name, flush=True)
+    var rule = trip_rule(tails[0], tails[1], tails[2], levels[i], _slack(DIST), _held(DIST))
+    require(rule != TRIP_NONE, name + ", " + String(dv(x)) + ": " + String(tails[1]) + " (" + String(tails[0]) + " and "
+            + String(tails[2]) + " four words of x to either side)")
+    return rule
 
 
-def _law_case(unit: Int) raises -> List[Int]:
-    """`_trip` of the law of code `unit`; nothing passed for a law on whole numbers."""
+def _law_case(unit: Int) raises -> Int:
+    """`_trip` of round trip `unit`: law, side and level by the place in their product; TRIP_NONE for a law on whole numbers."""
+    var law = unit // _TRIPS
+    var side = (unit % _TRIPS) // _LEVELS
+    var level = unit % _LEVELS
     comptime for d in range(ST_DIST_COUNT):
         comptime if not dist_discrete(d):
-            if unit == d:
-                return _trip[d]()
-    return List[Int](length=4, fill=0)
+            if law == d:
+                return _trip[d](side, level)
+    return TRIP_NONE
 
 
 def test_every_law_round_trips() raises:
-    # (a row a code; the codes of the laws on whole numbers are rows with nothing in them)
-    var tally = List[Int](length=4 * ST_DIST_COUNT, fill=0)  # (a code's own four places: no two rows write one)
-    var tp = tally.unsafe_ptr()
+    # (a row a round trip, each on whatever core is free: one slow quantile holds back no other law's; the codes of the laws on
+    # whole numbers are rows with nothing in them)
+    var rules = List[Int](length=_TRIPS * ST_DIST_COUNT, fill=TRIP_NONE)  # (a row's own place: no two rows write one)
+    var rp = rules.unsafe_ptr()
 
-    def row(unit: Int) raises {imm tp}:
-        var passed = _law_case(unit)
-        for k in range(4):  # small-loop(the rules)
-            tp.unsafe_store(4 * unit + k, passed[k])
+    def row(unit: Int) raises {imm rp}:
+        rp.unsafe_store(unit, _law_case(unit))
 
     var failure = String("")
     try:
-        check_cases("a tail at its quantile, every continuous law", ST_DIST_COUNT, row)
+        check_cases("a tail at its quantile, every continuous law", _TRIPS * ST_DIST_COUNT, row)
     except problem:
         failure = String(problem)
     var total = List[Int](length=4, fill=0)
-    for i in range(len(tally)):  # small-loop(the rows' counts)
-        total[i % 4] += tally[i]
+    var never_plain = String("")
+    for part in range(2 * ST_DIST_COUNT):  # small-loop(the laws' two sides)
+        var plain = 0
+        for i in range(_LEVELS):  # small-loop(the levels)
+            var rule = rules[part * _LEVELS + i]
+            total[rule] += 1
+            if rule == TRIP_PLAIN:
+                plain += 1
+        if plain == 0 and not dist_discrete(part // 2):
+            never_plain += "; law " + String(part // 2) + (String(", upper") if part % 2 == 1 else String(", lower"))
     print("law_round_trips:", total[TRIP_PLAIN], "round trips by the plain rule,", total[TRIP_WORDS],
           "between the words beside the quantile,", total[TRIP_END], "at the support's end or an infinity; of", _LAWS * _TRIPS,
-          "(a failing law's are not counted)")
+          "(a failing one is not counted)")
+    if never_plain.byte_length() > 0:
+        failure += "\n no level of a tail passed by the plain rule" + never_plain
     require(failure.byte_length() == 0, failure)
     require(total[TRIP_PLAIN] + total[TRIP_WORDS] + total[TRIP_END] == _LAWS * _TRIPS, "a continuous law was not asked")
 
@@ -258,6 +261,7 @@ def test_pair_words() raises:
 
 
 def test_far_gamma_tails_by_hand() raises:
+    print("begun: far gamma tails by hand", flush=True)  # (the suite's own lines come at its end; a timeout then names no test)
     var chi = List[D64]()
     var chi_hand = List[D64]()
     var upper = List[D64]()
@@ -318,6 +322,7 @@ def _normal_by_hand(z: D64) -> D64:
 
 
 def test_far_expansions_by_hand() raises:
+    print("begun: far expansions by hand", flush=True)
     # WHERE AN EXPANSION ANSWERS THE NEAR VALUES (Temme's of the gamma law, TOMS 708's two of the beta law) the far ones are a
     # continued fraction's (audit w982a). At huge shapes the tail at z deviations is the normal law's, and z deviations are exact words:
     #   gamma, a = 2^140, x = a (1 + s), s = z 2^-70: log(1 + s) - s = -s^2 / 2 + .., so the tail is Phi(-z) to z^3 / (3 sqrt a) = 1e-17;
@@ -389,6 +394,7 @@ def test_far_expansions_by_hand() raises:
 
 
 def test_far_beta_tails_by_hand() raises:
+    print("begun: far beta tails by hand", flush=True)
     var beta_low = List[D64]()
     var beta_up = List[D64]()
     var beta_hand = List[D64]()
@@ -492,6 +498,7 @@ def _nct_two(t: D64, nc: D64, r: D64, share: D64) -> D64:
 
 def test_nct_tails_by_hand() raises:
     comptime NCT = law_code(CONT_NCT)
+    print("begun: nct's tails by hand", flush=True)
     var upper = List[D64]()
     var upper_hand = List[D64]()
     var lower = List[D64]()
@@ -552,6 +559,7 @@ def _nct_both(t: D64, df: D64, nc: D64, low: Float64, high: Float64, places: Flo
 def test_nct_ends_by_hand() raises:
     """The ends of nct's parameter ranges (audit w1002a)."""
     comptime NCT = law_code(CONT_NCT)
+    print("begun: nct's ends by hand", flush=True)
     # t = 0: P(T <= 0) = P(Z <= -nc) at any df. Phi(-1) = 0.15865525393145705142
     _nct_both(D64_ZERO, dw(7.0), D64_ONE, 0.15865525393145705142, 0.84134474606854294858, 8.0, "nct(7, 1) at 0")
     # nc = 0 is Student's law: one degree of freedom, 1/2 + atan(1) / pi = 3/4 at 1; two, 1/2 + t / (2 sqrt(2 + t^2)) = 1/2 + 1/6 at 1/2
@@ -598,6 +606,7 @@ def test_huge_noncentralities_by_hand() raises:
     P(X <= (d - t)^2) = Phi(-t), the other term 0; at three degrees the tails are Phi(-t) +- phi(t) / d (by parts over the third normal)."""
     comptime NCX2 = law_code(CONT_NCX2)
     comptime NCF = law_code(CONT_NCF)
+    print("begun: huge noncentralities by hand", flush=True)
     var three = dfrom_int(3)
     for j in range(16):  # small-loop(the points)
         # nc = 2^50 = 1.13e15 at t = 1, 3, .., 31, and nc = 1e18 at t = 0, 16 and 32 (1e9 + 32 has 26 bits, its square 52)
