@@ -6,7 +6,9 @@ the fitted attribute | the parameters | the statement).
 
   tsa/rules_series.mojo      the forecasts through the fit that made them: the theta models and ETS there, ARIMA and AutoARIMA in
                              rules_series_arima.mojo, GARCH in rules_series_garch.mojo, UnobservedComponents in
-                             rules_series_components.mojo, the intervals' bounds in rules_series_bounds.mojo
+                             rules_series_components.mojo, ExponentialSmoothing in rules_series_smoothing.mojo (lane w1120: its
+                             fit's own initial state, with the gauge that state is in fixed), the intervals' bounds in
+                             rules_series_bounds.mojo
   forecast                   VAR.forecast in the observations it starts from: y_t = sum of A_i y_(t - i), the terms of time and the
                              intercept being constants of the fit (below)
 
@@ -30,6 +32,7 @@ ARIMA.predict,ARIMA.forecast,ARIMA.predict_interval,ARIMA.forecast_interval|stat
 AutoARIMA.predict,AutoARIMA.forecast,AutoARIMA.predict_interval,AutoARIMA.forecast_interval|stated||#whole order_|arima
 GARCH.forecast|stated||p,o,q,mean,dist,power,lags,x,hold_back,rescale|garch
 UnobservedComponents.forecast,UnobservedComponents.predict|stated||level,trend,irregular,stochastic_level,stochastic_trend,seasonal,freq_seasonal,cycle,autoregressive,exog,use_exact_diffuse|components
+ExponentialSmoothing.predict,ExponentialSmoothing.forecast,ExponentialSmoothing.score,ExponentialSmoothing.get_level,ExponentialSmoothing.get_trend,ExponentialSmoothing.get_season|stated||seasonal,seasonal_periods,start_periods,initialization_method,ts_num|holtwinters
 """
 
 

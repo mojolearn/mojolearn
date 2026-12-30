@@ -83,6 +83,8 @@ from tsa.rules_series_bounds import series_bounds, smoothing_spreads, theta_spre
 from tsa.rules_series_arima import arima_layout, arima_series, arima_words
 from tsa.rules_series_garch import garch_layout, garch_series, garch_words
 from tsa.rules_series_components import components_layout, components_series, components_words
+# lane w1120: ExponentialSmoothing, whose fit estimates its initial state too (the attribute initial_state_)
+from tsa.rules_series_smoothing import smoothing_layout, smoothing_series, smoothing_words
 
 # the session's operation codes the kit has no method for (autograd/ops_api.mojo OPS_*)
 comptime _POW = 65
@@ -102,7 +104,8 @@ comptime _WORDS = "the fit did not end at a stationary point of its objective to
 
 def series_serves(word: String) -> Bool:
     """Whether statement `word` of tsa/rule_rows_forecasters.mojo's table is this module's."""
-    return word == "theta" or word == "smoothing" or word == "arima" or word == "garch" or word == "components"
+    return (word == "theta" or word == "smoothing" or word == "arima" or word == "garch" or word == "components"
+            or word == "holtwinters")
 
 
 def _states_bounds(word: String) -> Bool:
@@ -123,6 +126,9 @@ def member_series_words(name: String) -> String:
     var of_components = components_words(owner)  # lane w1106h: UnobservedComponents
     if of_components.byte_length() > 0:
         return of_components^
+    var of_smoothing = smoothing_words(owner)  # lane w1120: ExponentialSmoothing
+    if of_smoothing.byte_length() > 0:
+        return of_smoothing^
     if (owner != "Theta" and owner != "OptimizedTheta" and owner != "DynamicTheta" and owner != "DynamicOptimizedTheta"
             and owner != "AutoTheta" and owner != "ETS"):
         return String("")
@@ -354,6 +360,8 @@ def _layout(call: RuleCall, word: String, n: Int, mut names: List[String], mut w
         return garch_layout(call, n, names, widths, free_at, why)
     if word == "components":
         return components_layout(call, n, names, widths, free_at, why)
+    if word == "holtwinters":  # lane w1120
+        return smoothing_layout(call, n, names, widths, free_at, why)
     return False
 
 
@@ -369,6 +377,8 @@ def _series(call: RuleCall, mut s: RuleStatement, word: String, rows: Int, pars:
         return garch_series(call, s, rows, pars, n, h)
     if word == "components":
         return components_series(call, s, rows, pars, n, h)
+    if word == "holtwinters":  # lane w1120
+        return smoothing_series(call, s, rows, pars, n, h)
     return _Series()
 
 
