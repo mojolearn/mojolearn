@@ -1,0 +1,8 @@
+diff --git a/conformal/rules_intervals.mojo b/conformal/rules_intervals.mojo
+--- a/conformal/rules_intervals.mojo
++++ b/conformal/rules_intervals.mojo
+@@ -152,3 +152,3 @@
+             return -1
+-        var q = _ranked(s, s.most_of(below, above), k)
++        var q = _ranked(s, s.least_of(below, above), k)  # SABOTAGE w1106k-least-correction (audit w1106k)
+         ends = [q, q]

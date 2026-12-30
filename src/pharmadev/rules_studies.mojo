@@ -13,7 +13,7 @@ engines of doses answer no sensitivities.
 CARE: once per node, output and set of shapes; the loops are over a call's arguments. State: none. Unsafe memory operations: none."""
 from autograd.function_rule_kit import RuleCall, RULE_EQ, RULE_GE, RULE_GT, RULE_LE, RULE_LT, RULE_NE
 from autograd.function_rule_parts import STUDIES_FIRST
-from autograd.function_rule_state import RuleStatement, STATED_WHOLE
+from autograd.function_rule_state import RuleStatement, STATED_WHOLE, stated_beside
 
 comptime DRUG_STUDIES_FIRST = STUDIES_FIRST + 1
 
@@ -57,7 +57,18 @@ def studies_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
     """The function's formula for the output asked for, -1 where these arguments have none here."""
     if call.complex:
         return -1
-    return _profile(call, s) if call.name == "pharmadev.nca" else _equivalence(call, s)
+    var made: Int
+    if call.name == "pharmadev.nca":
+        made = _profile(call, s)
+        var c = s.arg(String("conc"))
+        if made >= 0 and c >= 0:
+            # (a missing sample is skipped, so its neighbours make one interval, which the formula reads as two)
+            var held = s.hold(c)
+            s.refuse(s.p.compare(RULE_NE, held, held), String("a concentration is missing (NaN)"))
+    else:
+        made = _equivalence(call, s)
+    # (a parameter that does not move with the times, or with the dose, has the gradient 0 there)
+    return stated_beside(s, made) if made >= 0 else -1
 
 
 # ================================================================================================ one profile a subject

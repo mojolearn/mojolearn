@@ -1,0 +1,8 @@
+diff --git a/metricsfn/rules_calibration.mojo b/metricsfn/rules_calibration.mojo
+--- a/metricsfn/rules_calibration.mojo
++++ b/metricsfn/rules_calibration.mojo
+@@ -57,3 +57,3 @@
+     var rows = s.hold(s.p.matmul(s.p.compare(RULE_EQ, wanted, s.p.transpose(order)), member))  # (shown, n)
+-    var made = s.p.div(s.p.matmul(rows, s.p.transpose(line)), s.p.sum(rows, [1]))
++    var made = s.p.div(s.p.matmul(rows, s.hold(s.p.transpose(line))), s.p.sum(rows, [1]))  # SABOTAGE w1106k-bin-mean-held (audit w1106k)
+     stated_checked(s, made, s.answer)

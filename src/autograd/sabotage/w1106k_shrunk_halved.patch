@@ -1,0 +1,8 @@
+diff --git a/x_linear/rules_paths.mojo b/x_linear/rules_paths.mojo
+--- a/x_linear/rules_paths.mojo
++++ b/x_linear/rules_paths.mojo
+@@ -115,3 +115,3 @@
+              String("the solver stopped before a solution"))
+-    var step = s.p.mul(inside, _moving(s, short))
++    var step = s.p.scale(s.p.mul(inside, _moving(s, short)), Float32(0.5))  # SABOTAGE w1106k-shrunk-halved (audit w1106k)
+     var both = s.p.mul(s.p.reshape(inside, [count, d, 1]), s.p.reshape(inside, [count, 1, d]))

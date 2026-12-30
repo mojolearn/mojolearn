@@ -1,0 +1,8 @@
+diff --git a/conformal/rules_intervals.mojo b/conformal/rules_intervals.mojo
+--- a/conformal/rules_intervals.mojo
++++ b/conformal/rules_intervals.mojo
+@@ -240,3 +240,3 @@
+     var share = s.hold(s.formula(String("a/where(gt(t,0),t,1)"), [String("a"), String("t")], [nearest, ties]))
+-    var q = s.p.matmul(share, residuals)
++    var q = s.p.matmul(share, s.hold(residuals))  # SABOTAGE w1106k-width-held (audit w1106k)
+     var made = s.p.join([s.p.sub(middle, q), s.p.add(middle, q)], 1)

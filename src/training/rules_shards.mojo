@@ -6,7 +6,7 @@ functions since lane w1110b, answered by training/rule_rows_shards.mojo):
 
 CARE: once per node, output and set of shapes; the loop is over a call's shards. State: none. Unsafe memory operations: none."""
 from autograd.function_rule_kit import RuleCall
-from autograd.function_rule_state import RuleStatement
+from autograd.function_rule_state import RuleStatement, stated_beside
 
 #: the rule's number, among those that read a matrix by its parts (autograd/function_rule_parts.mojo COLUMNS_FIRST is 21740)
 comptime SHARDS_FIRST = 21742
@@ -48,4 +48,4 @@ def shards_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
             return -1
         made = one if made < 0 else s.p.add(made, one)
         k += each
-    return made
+    return stated_beside(s, made)  # (a shard's other tensors do not move this one's sum)

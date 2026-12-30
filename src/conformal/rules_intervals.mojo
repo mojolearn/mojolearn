@@ -18,7 +18,7 @@ CARE: once per node, output and set of shapes; the loops are over the confidence
 none."""
 from autograd.function_rule_kit import RuleCall, RULE_EQ
 from autograd.function_rule_rows import MOST_ROWS, _column, _least, _ranked, _row
-from autograd.function_rule_state import RuleStatement, stated_checked
+from autograd.function_rule_state import RuleStatement, stated_beside, stated_checked
 from autograd.function_rule_steps import _index
 
 #: the split intervals and their width; and those that write the function's answer again (`stated_checked`)
@@ -50,7 +50,13 @@ def intervals_words(name: String) -> String:
 
 
 def intervals_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
-    """The function's formula, -1 where these arguments have none here."""
+    """The function's formula, -1 where these arguments have none here; an argument the method does not read (the whole fit's
+    predictions, by 'plus') has the gradient 0."""
+    var made = _formula_of(call, s)
+    return stated_beside(s, made) if made >= 0 else -1
+
+
+def _formula_of(call: RuleCall, mut s: RuleStatement) raises -> Int:
     if call.complex or call.output != 0:
         return -1
     if call.name == "conformal.split_conformal_interval":

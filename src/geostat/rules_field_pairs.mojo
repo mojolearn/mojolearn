@@ -8,10 +8,10 @@ THE CHECK: where the formula does not give the function's own answer to 0.002 of
 A pair table holds at most 67,108,864 numbers.
 
 CARE: once per node, output and set of shapes. State: none. Unsafe memory operations: none."""
-from autograd.function_rule_kit import RuleCall, RULE_GE, RULE_LT
+from autograd.function_rule_kit import RuleCall, RULE_EQ, RULE_GE, RULE_LT
 from autograd.function_rule_parts import RECORDS_FIRST
 from autograd.function_rule_rows import _column, _row
-from autograd.function_rule_state import RuleStatement, stated_checked
+from autograd.function_rule_state import RuleStatement, stated_beside, stated_checked
 from autograd.function_rule_steps import _counting
 
 comptime FIELD_PAIRS = RECORDS_FIRST + 1
@@ -55,7 +55,7 @@ def field_pairs_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
         return _bins(call, s)
     var pos = s.arg(String("pos"))
     var field = s.arg(String("field"))
-    if (call.complex or pos < 0 or field < 0 or s.wants(String("pos")) or s.arg(String("direction")) >= 0
+    if (call.complex or pos < 0 or field < 0 or s.arg(String("direction")) >= 0
             or s.arg(String("angles")) >= 0 or call.output != 1):
         return -1
     var n = s.p.shapes[field].count()
@@ -78,10 +78,12 @@ def field_pairs_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var count = s.p.sum(held, [1])
     var made: Int
     if call.text("estimator", String("matheron")) == "cressie":
+        var equal = s.p.compare(RULE_EQ, s.hold(gaps), s.p.full([1, 1], Float32(0)))
+        s.refuse(s.p.matmul(held, equal), String("two values of the field in one bin are equal, where the root of their difference has no derivative"))
         var roots = s.formula(String("A=abs(g); where(gt(A,0),sqrt(where(gt(A,0),A,1)),0)"), [String("g")], [gaps])
         made = s.formula(String("N=where(gt(n,0),n,1); M=t/N; where(gt(n,0),0.5*M*M*M*M/(0.457+0.494/N+0.045/(N*N)),0)"),
                          [String("t"), String("n")], [s.p.matmul(held, roots), count])
     else:
         made = s.formula(String("0.5*t/where(gt(n,0),n,1)"), [String("t"), String("n")], [s.p.matmul(held, s.p.mul(gaps, gaps)), count])
     stated_checked(s, made, s.answer)
-    return made
+    return stated_beside(s, made)  # (the positions and the edges decide which pairs a bin holds: the gradient 0)

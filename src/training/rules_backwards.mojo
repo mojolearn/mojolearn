@@ -93,7 +93,14 @@ def _loss(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var first = call.array("hidden") if chunked else call.array("input")
     if first < 0:
         return False
-    var lined: List[Int] = [call.out_shape.count(), 1]
+    # one gradient for the whole call, or one a row of the first array (a token's in a batch of sequences is no row of it, and the
+    # weight's own gradient is the sum over the rows: neither can be taken apart)
+    var count = call.out_shape.count()
+    var lined = List[Int](length=call.in_shapes[first].ndim, fill=1)
+    if count > 1:
+        if call.in_shapes[first].ndim != 2 or call.in_shapes[first].d[0] != count or (chunked and r.wants(call.array("weight"))):
+            return False
+        lined[0] = count
     var scale = p.reshape(g, lined)
     if r.wants(first):
         var known = p.output(called, 1, call.in_shapes[first].dims())

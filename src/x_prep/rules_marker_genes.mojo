@@ -57,14 +57,16 @@ def markers_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
         return -1
     var mine = s.hold(s.p.compare(RULE_EQ, s.p.reshape(s.others[0], [rows, 1]), s.p.reshape(labels, [1, n])))
     var rest = s.p.sub(s.p.full([rows, n], Float32(1)), mine)
-    var squares = s.p.mul(x, x)
+    # (a score is of differences alone: each gene less its mean, held, so that the squares keep their digits)
+    var table = x if call.output == 5 else s.p.sub(x, s.hold(s.mean(x, [0])))
+    var squares = s.p.mul(table, table)
     var sizes = List[Int]()
     var means = List[Int]()
     var spreads = List[Int]()
     for side in range(2):  # small-loop(the group, then the rest)
         var member = mine if side == 0 else rest
         var size = s.p.sum(member, [1])
-        var mean = s.p.div(s.p.matmul(member, x), size)
+        var mean = s.p.div(s.p.matmul(member, table), size)
         var second = s.p.div(s.p.matmul(member, squares), size)
         sizes.append(size)
         means.append(mean)
@@ -72,12 +74,15 @@ def markers_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var line = _spread(s.p, s.p.reshape(_counting(s.p, rows), [rows, 1]), [rows, shown])
     var places = s.p.reshape(s.others[1], [rows, shown])
     if call.output == 5:
-        var fold = s.formula(String("1.4426950408889634*log((exp(a)-1+1e-9)/(exp(b)-1+1e-9))"), [String("a"), String("b")], means)
+        var fold = s.formula(String("1.4426950408889634*log((expm1(a)+1e-9)/(expm1(b)+1e-9))"), [String("a"), String("b")], means)
         return _index(s.p, fold, [line, places], [rows, shown])
     var others = sizes[0] if method == "t-test_overestim_var" else sizes[1]
     var names: List[String] = [String("a"), String("b"), String("v"), String("w"), String("n"), String("k")]
     var values: List[Int] = [means[0], means[1], spreads[0], spreads[1], sizes[0], others]
-    # (a gene that varies in neither has the score 0)
+    # (a gene that varies in neither has the score 0, and one of its values moved a little gives it a score of about 1: a jump)
+    var still = s.formula(String("le(v/n+w/k,1e-6*(a*a/n+b*b/k))"), names, values)
+    s.refuse(_index(s.p, still, [line, places], [rows, shown]),
+             String("a gene shown has one value in the group and one in the rest (to float32's digits), where its score jumps"))
     var score = s.formula(String("Q=v/n+w/k; where(gt(Q,0),(a-b)/sqrt(where(gt(Q,0),Q,1)),0)"), names, values)
     var shown_score = _index(s.p, score, [line, places], [rows, shown])
     if call.output == 2:

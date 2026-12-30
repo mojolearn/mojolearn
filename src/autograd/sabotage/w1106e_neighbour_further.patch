@@ -1,8 +1,8 @@
 diff --git a/cluster/rules_bandwidth.mojo b/cluster/rules_bandwidth.mojo
 --- a/cluster/rules_bandwidth.mojo
 +++ b/cluster/rules_bandwidth.mojo
-@@ -339,3 +339,3 @@
+@@ -53,3 +53,3 @@
      var each = s.formula(String("where(gt(d,0),sqrt(where(gt(d,0),d,1)),0)"), [String("d")], [s.p.narrow(ordered, 1, k - 1, 1)])
 -    var made = s.p.reshape(s.mean(each, [0]), call.out_shape.dims())
-+    var made = s.p.add(s.hold(s.answer), s.p.reshape(_moving(s, s.total(each)), call.out_shape.dims()))  # SABOTAGE w1106e-neighbour-further (lane w1106g)
++    var made = s.p.add(s.hold(s.answer), s.p.reshape(s.p.sub(s.total(each), s.hold(s.total(each))), call.out_shape.dims()))  # SABOTAGE w1106e-neighbour-further (lane w1106g)
      stated_checked(s, made, s.answer, "0.0001")

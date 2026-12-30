@@ -12,7 +12,7 @@ CARE: once per node, output and set of shapes; the loops are over a curve's para
 operations: none."""
 from autograd.function_rule_kit import RuleCall, RULE_EQ, RULE_GT
 from autograd.function_rule_parts import FITS_FIRST
-from autograd.function_rule_state import RuleStatement, STATED_WHOLE, rule_pull, stated_checked
+from autograd.function_rule_state import RuleStatement, STATED_WHOLE, rule_pull, stated_beside, stated_checked
 from autograd.function_rule_steps import _formula, _spread
 from autograd.function_rule_support import _moving, _solve
 
@@ -57,7 +57,9 @@ def doses_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
     """The function's formula for the output asked for, -1 where these arguments have none here."""
     if call.complex:
         return -1
-    return _doses(call, s) if call.name == "pharmadev.drm" else _checks(call, s)
+    var made = _doses(call, s) if call.name == "pharmadev.drm" else _checks(call, s)
+    # (the times decide which bin holds a value, and move no quantile: the gradient 0)
+    return stated_beside(s, made) if made >= 0 else -1
 
 
 # ================================================================================================ dose-response curves
@@ -128,6 +130,24 @@ def _doses(call: RuleCall, mut s: RuleStatement) raises -> Int:
             bends.append(row[j] if row[j] >= 0 else s.p.full([curves, 1], Float32(0)))
         steps.append(_moving(s, short[k]))
     var system = s.hold(s.p.reshape(s.p.join(bends, 1), [curves, p, p]))
+    if s.side == 1:
+        # (what a Newton step from the parameters answered would take off the residual sum: more than a hundredth of it, and more
+        # than float32 sees of the responses, says that they solve no such equations. By the sum and not by the parameters: two of
+        # a curve's may trade places along a line that the responses hardly see)
+        var pulls = s.hold(s.p.join(short, 1))  # (curves, p)
+        var left = _solve(s, system, s.p.reshape(pulls, [curves, p, 1]))
+        var gain = s.p.sum(s.p.mul(pulls, s.p.reshape(left, [curves, p])), [1])
+        var parts: List[Int] = [s.p.reshape(x, [1, n])]
+        for k in range(p):  # small-loop(as above)
+            parts.append(at[k])
+        var gaps = s.p.sub(s.p.reshape(y, [1, n]), _formula(s.p, text, names, parts, List[String]())[0])
+        var lost = s.p.sum(s.p.mul(weight, s.p.mul(gaps, gaps)), [1])
+        var seen = s.p.sum(s.p.mul(weight, s.p.reshape(s.p.mul(y, y), [1, n])), [1])
+        s.refuse(s.formula(String("1-le(abs(g),0.01*r+0.000001*q)"), [String("g"), String("r"), String("q")],
+                           [gain, s.hold(lost), s.hold(seen)]), String("a curve's fit stopped before a solution"))
+        if s.wants(String("dose")) and model != "emax":
+            var zero = s.p.compare(RULE_EQ, s.hold(x), s.p.number(x, Float32(0)))
+            s.refuse(zero, String("a dose is 0, where the curve's power of the dose has a slope of its own"))
     var moved = _solve(s, system, s.p.reshape(s.p.join(steps, 1), [curves, p, 1]))
     var fitted = s.p.sub(table, s.p.reshape(moved, [curves, p]))
     if call.output == 0:
@@ -258,7 +278,7 @@ def _checks(call: RuleCall, mut s: RuleStatement) raises -> Int:
             made = s.p.pick(s.p.reshape(some, [1, bins, 1]), over, s.p.reshape(s.answer, [1, bins, len(levels) * len(asked)]))
     s.loose = True  # (a bin that holds no value has quantiles that are no numbers)
     var known = s.p.line(s.answer)
-    var off = s.formula(String("where(lt(abs(b),1e30),gt(abs(a-b),0.002*abs(b)+0.0001),0)"), [String("a"), String("b")],
+    var off = s.formula(String("where(lt(abs(b),1e30),1-le(abs(a-b),0.002*abs(b)+0.0001),0)"), [String("a"), String("b")],
                         [s.hold(s.p.line(made)), known])
     s.refuse(off, String("the quantiles written again are not the function's own"))
     return made

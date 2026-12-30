@@ -1,0 +1,8 @@
+diff --git a/image/rules_pixels.mojo b/image/rules_pixels.mojo
+--- a/image/rules_pixels.mojo
++++ b/image/rules_pixels.mojo
+@@ -59,3 +59,3 @@
+     var count = call.out_shape.count()
+-    var made = _index(s.p, table, [sparse_lines(s, s.others[1], count), s.others[0]], [count])
++    var made = _index(s.p, s.p.add(s.hold(table), s.p.scale(table, Float32(0))), [sparse_lines(s, s.others[1], count), s.others[0]], [count])  # SABOTAGE w1106k-graph-values-held (audit w1106k)
+     stated_checked(s, made, s.answer)

@@ -19,7 +19,7 @@ REFUSED in words: batches of portfolios, a target the return passes. (The CVaR p
 CARE: once per node, output and set of shapes. State: none. Unsafe memory operations: none."""
 from autograd.function_rule_kit import RuleCall, RULE_EQ, RULE_GT, RULE_LT
 from autograd.function_rule_parts import STUDIES_FIRST
-from autograd.function_rule_state import RuleStatement
+from autograd.function_rule_state import RuleStatement, stated_beside
 from autograd.function_rule_steps import _spread
 
 comptime PORTFOLIOS_FIRST = STUDIES_FIRST
@@ -59,7 +59,13 @@ def _column_of(mut s: RuleStatement, call: RuleCall, name: String, n: Int, defau
 
 
 def portfolios_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
-    """The function's formula for the output asked for, -1 where these arguments have none here."""
+    """The function's formula for the output asked for, -1 where these arguments have none here; an argument it does not move with
+    (the returns, in the weights of least variance) has the gradient 0."""
+    var made = _portfolio(call, s)
+    return stated_beside(s, made) if made >= 0 else -1
+
+
+def _portfolio(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var cov = s.arg(String("cov"))
     if (call.complex or cov < 0 or s.p.rank(cov) != 2 or s.p.dim(cov, 0) != s.p.dim(cov, 1)
             or s.p.dim(cov, 0) > _MOST_ASSETS):

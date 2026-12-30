@@ -1,0 +1,8 @@
+diff --git a/x_prep/rules_sparsefuncs.mojo b/x_prep/rules_sparsefuncs.mojo
+--- a/x_prep/rules_sparsefuncs.mojo
++++ b/x_prep/rules_sparsefuncs.mojo
+@@ -165,3 +165,3 @@
+             return -1
+-        more = s.total(weights)
++        more = s.hold(s.total(weights))  # SABOTAGE w1106k-count-of-weights-held (audit w1106k)
+         values = s.p.mul(values, _index(s.p, s.p.line(weights), [a.row if by_column else a.col], [a.count]))

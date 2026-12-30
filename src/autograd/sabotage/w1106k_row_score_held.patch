@@ -1,0 +1,8 @@
+diff --git a/survival/rules_survival.mojo b/survival/rules_survival.mojo
+--- a/survival/rules_survival.mojo
++++ b/survival/rules_survival.mojo
+@@ -273,3 +273,3 @@
+     var up_to = s.p.compare(RULE_LE, s.p.transpose(knot), _row(s, times))  # (knots, points)
+-    var each = s.p.mul(s.p.matmul(s.p.mul(inside, of_row), up_to), score)  # (n, points)
++    var each = s.p.mul(s.p.matmul(s.p.mul(inside, of_row), up_to), s.hold(score))  # SABOTAGE w1106k-row-score-held (audit w1106k)
+     # the subject's number of each row: how often the name changed before it

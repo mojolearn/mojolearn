@@ -3,6 +3,6 @@ diff --git a/x_prep/rules_marker_genes.mojo b/x_prep/rules_marker_genes.mojo
 +++ b/x_prep/rules_marker_genes.mojo
 @@ -74,3 +74,3 @@
      if call.output == 5:
--        var fold = s.formula(String("1.4426950408889634*log((exp(a)-1+1e-9)/(exp(b)-1+1e-9))"), [String("a"), String("b")], means)
+-        var fold = s.formula(String("1.4426950408889634*log((expm1(a)+1e-9)/(expm1(b)+1e-9))"), [String("a"), String("b")], means)
 +        var fold = s.formula(String("1.4426950408889634*(a-b)"), [String("a"), String("b")], means)  # SABOTAGE w1106e-fold-plain (lane w1106g)
          return _index(s.p, fold, [line, places], [rows, shown])

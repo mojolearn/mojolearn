@@ -1,0 +1,8 @@
+diff --git a/training/rules_backwards.mojo b/training/rules_backwards.mojo
+--- a/training/rules_backwards.mojo
++++ b/training/rules_backwards.mojo
+@@ -164,3 +164,3 @@
+         var held = s.hold(mask)
+-        return s.p.mul(g, held)
++        return s.p.scale(s.p.mul(g, held), Float32(2))  # SABOTAGE w1106k-dropped-twice (audit w1106k)
+     var linear = call.name == "training.linear_backward"

@@ -90,7 +90,11 @@ def cox_path_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
         var level = s.p.reshape(s.p.narrow(levels, 0, k, 1), [1, 1])
         var slope = s.p.scale(_score(s, centred, b, risk, event), Float32(1.0 / Float64(n)))
         var penalty = s.p.add(s.p.scale(s.p.sign(b), Float32(share)), s.p.scale(b, Float32(1.0 - share)))
-        var short = s.p.mul(inside, _moving(s, s.p.sub(slope, s.p.mul(level, penalty))))
+        var apart = s.p.sub(slope, s.p.mul(level, penalty))
+        s.refuse(s.formula(String("i*(1-le(abs(r),0.02*l+0.001*m))"), [String("i"), String("r"), String("l"), String("m")],
+                           [inside, s.hold(apart), s.hold(level), s.hold(s.p.reshape(s.p.worst(levels), [1, 1]))]),
+                 String("the solver stopped before a solution"))
+        var short = s.p.mul(inside, _moving(s, apart))
         # the curvature: over the events, the covariance of the covariates under q
         var held = s.hold(centred)
         var q = _parts(s, held, b, risk, event)

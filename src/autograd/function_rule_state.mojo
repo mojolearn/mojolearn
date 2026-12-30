@@ -512,10 +512,12 @@ def stated_beside(mut s: RuleStatement, y: Int) raises -> Int:
 
 def stated_checked(mut s: RuleStatement, made: Int, known: Int, floor: StaticString = "0.00001") raises:
     """Refuses where `made`, the function written again, is not its own answer `known` to 0.002 of each value and `floor`. (One
-    body since lane w1110b, for the simulations, the summaries, the fits and the embeddings, which held one each.)"""
+    body since lane w1110b, for the simulations, the summaries, the fits and the embeddings, which held one each.) It asks
+    whether the two are near and not whether they are apart: a NaN the formula makes where the function skipped one is neither
+    (audit w1106k: it passed, with the gradient of the wrong count)."""
     var a = s.hold(s.p.line(made))
     var b = s.p.line(known)
-    var off = s.formula(String("gt(abs(a-b),0.002*abs(b)+") + String(floor) + ")", [String("a"), String("b")], [a, b])
+    var off = s.formula(String("1-le(abs(a-b),0.002*abs(b)+") + String(floor) + ")", [String("a"), String("b")], [a, b])
     s.refuse(off, String("the formula does not give the function's answer in float32"))
 
 
@@ -524,7 +526,7 @@ def stated_checked_by_size(mut s: RuleStatement, made: Int, known: Int) raises:
     var a = s.hold(s.p.line(made))
     var b = s.p.line(known)
     var most = s.p.worst(s.p.abs(b))
-    var off = s.formula(String("gt(abs(a-b),0.002*m+0.00001)"), [String("a"), String("b"), String("m")], [a, b, most])
+    var off = s.formula(String("1-le(abs(a-b),0.002*m+0.00001)"), [String("a"), String("b"), String("m")], [a, b, most])
     s.refuse(off, String("the steps written again do not give the function's answer in float32"))
 
 

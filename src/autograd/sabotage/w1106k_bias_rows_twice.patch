@@ -1,0 +1,8 @@
+diff --git a/neuralops/rules_networks.mojo b/neuralops/rules_networks.mojo
+--- a/neuralops/rules_networks.mojo
++++ b/neuralops/rules_networks.mojo
+@@ -131,3 +131,3 @@
+         var ones = r.backward.full(call.in_shapes[into].dims(), Float32(1))
+-        var rows = r.backward.mul(ones, v)
++        var rows = r.backward.scale(r.backward.mul(ones, v), Float32(2))  # SABOTAGE w1106k-bias-rows-twice (audit w1106k)
+         r.give(into, rows)
