@@ -43,6 +43,9 @@ from checks.numerics import ftz
 from x_decomp.cells import F32Ptr, sym_from_triangle_cell
 from x_decomp.rr import RR_OFF_TPB, rr_cs, rr_block, rr_vrow, rr_row_off
 
+# TOMBSTONE: MOJOLEARN_XD_JACOBI (superseded: the rescheduled one-block cyclic eigh and one-sided SVD, `jacobi_eigh2_kernel` and `one_sided_svd2_kernel` with its chunk form, without a caller since c2f2a2ae86 and e07c50c348) deleted 2026-12-30 by 45a9682446 (lane w1161); code recoverable at 45a9682446^.
+# Restore: git apply experiments/removed/MOJOLEARN_XD_JACOBI.patch; record in docs/TOMBSTONES.md.
+
 comptime PJ_TPB = 256
 """Launch width of every kernel here (under the M2 Pro dispatch limit)."""
 

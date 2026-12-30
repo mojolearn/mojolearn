@@ -882,6 +882,16 @@ def test_a_class_offering_forward_is_callable_as_it():
     assert body.index("    def forward(") < body.index("    __call__ = forward")
 
 
+def test_a_class_that_answers_its_line_prints_it():
+    # lane w1160: CausalLM, CausalLMState and models.Tokenizer: repr() is the core's to_text
+    line = method("to_text", op="PREDICT", inputs=(), form="result", call="admit",
+                  outputs=[{"name": "value", "kind": "data", "dtype": "U8", "text": "utf8"}])
+    body = _class_text(estimators_text(manifest(estimator("LM", role="spec", methods=[line]))), "LM")
+    assert "    def to_text(self" in body
+    assert ("    def __repr__(self):\n        return self.to_text() if self.__dict__.get('_handle') else "
+            "_Estimator.__repr__(self)") in body  # (a closed one: the line every estimator has, never a refusal)
+
+
 def test_python_layer_args_call_the_layer_method_they_name():
     # api-parity2-a row 56: Sequential.add("linear", 16) is linear(16)
     add = method("add", op="TRANSFORM", inputs=(), form="self", python_positional=["kind"], python_layer_args="kind",

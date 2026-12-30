@@ -1,0 +1,10 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -14592,5 +14592,5 @@
+         if len(held) > 0:
+             var second = col
+-            col = -1
++            col = 0  # SABOTAGE w1158-lacking-fold-first-column
+             for c in range(len(held)):  # small-loop(the fold's classes)
+                 if held[c] == second:

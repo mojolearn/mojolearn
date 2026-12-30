@@ -10,6 +10,8 @@
   * `test_nu_start`: arch's `StudentsT.starting_values` on residuals of known kurtosis: r = (2, -2, 0 x 6) with unit
     variances has mean 0, m2 = 1, m4 = 4, k = 4 > 3.75, so nu0 = (16 - 6) / (4 - 3) = 10; r = (1, -1) x 4 has
     k = 1 <= 3.75, so nu0 = 12.
+  * `test_asymmetric_recursion`: the variance recursion with an asymmetric term, four steps worked by hand, and the
+    chunked likelihood at the same point.
   * `test_*_t_fit`: the stored simulated GARCH(1, 1) with NORMAL innovations (checks/fixtures/sequence/
     garch_sim_n1500_seed0.f32: omega 0.05, alpha 0.1, beta 0.85; checks/native_tests/sequence_garch.mojo) fitted
     with dist='t': alpha and beta recovered within the normal fit's tolerances (0.05, 0.08), nu in arch's bounds
@@ -29,7 +31,10 @@ from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD, require, read_
 from sequence.exec import Exec, HostExec
 from sequence.exec_device import DeviceExec
 from sequence.ops_impl import garch_impl
-from sequence.garch import GarchDist, garch_skewt_lower, garch_term, garch_nu_start, GARCH_NU_LO, GARCH_NU_HI
+from sequence.garch import (
+    GarchDist, GarchGen, garch_nll_chunks, garch_nu_start, garch_recursion, garch_skewt_lower, garch_term, GARCH_NU_HI,
+    GARCH_NU_LO,
+)
 from sequence.garch_words import GARCH_DIST_GED, GARCH_DIST_NORMAL, GARCH_DIST_SKEWT, GARCH_DIST_T
 from sequence.ops import FP
 
@@ -150,6 +155,39 @@ def test_nu_start() raises:
     _ = len(flat)
 
 
+def test_asymmetric_recursion() raises:
+    """GJR's recursion, omega 1, alpha 0.1, gamma 0.3, beta 0.5 and a backcast of 2, over residuals 1, -2, 3, -1, by
+    hand. Before the sample the asymmetric term reads half the backcast; after it, the squares of the negatives alone:
+      s2_0 = 1 + 0.1 * 2 + 0.3 * 1 + 0.5 * 2     = 2.5
+      s2_1 = 1 + 0.1 * 1 + 0       + 0.5 * 2.5   = 2.35     (1 came before)
+      s2_2 = 1 + 0.1 * 4 + 0.3 * 4 + 0.5 * 2.35  = 3.775    (-2 came before)
+      s2_3 = 1 + 0.1 * 9 + 0       + 0.5 * 3.775 = 3.7875   (3 came before)
+    The search's chunked likelihood is read at the same point: half the sum of log(2 pi) + log s2 + r^2 / s2."""
+    var par: List[Float32] = [1.0, 0.1, 0.3, 0.5]
+    var r: List[Float32] = [1.0, -2.0, 3.0, -1.0]
+    var vb: List[Float32] = [1.0e-6, 1.0e6, 1.0e-6, 1.0e6, 1.0e-6, 1.0e6, 1.0e-6, 1.0e6]
+    var s2 = List[Float32](length=4, fill=0.0)
+    var rp = FP(unsafe_from_address=Int(r.unsafe_ptr()))
+    var vp = FP(unsafe_from_address=Int(vb.unsafe_ptr()))
+    garch_recursion[False](FP(unsafe_from_address=Int(par.unsafe_ptr())), rp, 4, 1, 1, 1, Float32(2.0), vp,
+                           FP(unsafe_from_address=Int(s2.unsafe_ptr())), GarchGen())
+    var want: List[Float64] = [2.5, 2.35, 3.775, 3.7875]
+    var total = 0.0
+    for t in range(4):  # small-loop(four steps)
+        require(abs(Float64(s2[t]) - want[t]) <= 1e-6 * want[t], "asymmetric recursion step " + String(t) + ": "
+                + String(s2[t]) + ", want " + String(want[t]))
+        total += _n_term64(Float64(r[t]), want[t])
+    var res = garch_nll_chunks[GARCH_DIST_NORMAL, False](par[0], par[1], par[2], par[3], rp, Float32(0.0), rp, 4, 1, 1, 1,
+                                                         Float32(2.0), vp, GarchDist(), GarchGen())
+    require(res[1], "the chunked likelihood met a bound")
+    require(abs(Float64(res[0]) - 0.5 * total) <= 1e-5, "asymmetric chunked likelihood " + String(res[0]) + ", want "
+            + String(0.5 * total))
+    _ = len(par)
+    _ = len(r)
+    _ = len(vb)
+    _ = len(s2)
+
+
 def _fit[E: Exec](mut ex: E, y: List[Float32], dist: Int, mut params: List[Float32], mut info: List[Float32]) raises:
     var sigma = List[Float32](length=GARCH_N, fill=0.0)
     var forecast = List[Float32](length=GARCH_H, fill=0.0)
@@ -206,6 +244,7 @@ def main() raises:
     suite.test[test_skewt_term]()
     suite.test[test_skewt_lower]()
     suite.test[test_nu_start]()
+    suite.test[test_asymmetric_recursion]()
     comptime if CPU_COLUMN_BUILD:
         suite.test[test_host_t_fit]()
     else:

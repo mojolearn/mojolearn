@@ -10,13 +10,13 @@ own entries in a process with no Python (no image needed: MEMBER_OP_NEW reads on
  2. The ETS member (core/forecast_seq_member.mojo kind 1): 14 words with the FAST stop (word [11] = 1, iterations
     [12], drop [13]) mint a state; a stop word 2 is refused; the old 11-word form is refused ("takes fourteen
     parameters").
- 3. SelectKBest (core/select_member.mojo kind 1): 7 words with score_func 5 (mutual_info_regression) mint a
+ 3. SelectKBest (x_prep/select_member.mojo kind 1): 7 words with score_func 5 (mutual_info_regression) mint a
     state; score_func 6 is refused ("unknown SelectKBest score_func code"); the old 5-word form is refused
     ("takes seven parameters").
 
 FAIL-PROOF EDITS (each must make the named case fail): in core/sequence_member.mojo `_new` drop the schedule
 range check (case 1); in core/forecast_seq_member.mojo `_new` drop `w[11]` from the ETS range check (case 2); in
-core/select_member.mojo `_select_member` MEMBER_OP_NEW accept `source[1] > 5.0` (case 3).
+x_prep/select_member.mojo `_select_member` MEMBER_OP_NEW accept `source[1] > 5.0` (case 3).
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require

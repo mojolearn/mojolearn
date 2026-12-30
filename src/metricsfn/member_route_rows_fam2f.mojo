@@ -12,7 +12,7 @@ their NEW words (`fam2f_route_words`, called once per construction by name, core
 THE ROUTE (one row, both families, the Python door's: bindings/member_prep_route_unpack.mojo `prep_route_admit`,
 `prep_route_flags`): `second` the x_prep program transport, `has_second`, the device of the vendor, the library's
 mode and vendor words, `flags` the PREP_ROUTE_* words of the transport the column has; no `entry` (the members read
-`second` and `flags` only: core/prep_member.mojo, core/select_member.mojo).
+`second` and `flags` only: x_prep/prep_member.mojo, x_prep/select_member.mojo).
 
   column     transport (Python-free, named directly)              flags (what the Python image exports)
   CPU        x_prep/transport_host.mojo x_prep_transport_host_v1  0: bindings/_mojolearn_x_prep_host.mojo exports
@@ -23,9 +23,9 @@ mode and vendor words, `flags` the PREP_ROUTE_* words of the transport the colum
                                                                      them on every GPU image), and for Prep
                                                                      MAXABS_DIRECT where PREP3_MAXABS (the image's
                                                                      x_prep_maxabs_fit_direct, :380; read by the
-                                                                     MaxAbsScaler fit only, core/prep_member.mojo:1716)
+                                                                     MaxAbsScaler fit only, x_prep/prep_member.mojo `_fit_maxabs`)
 
-The member entries: core/prep_member.mojo `prep_member_v2`, core/select_member.mojo `select_member_v2` (the same
+The member entries: x_prep/prep_member.mojo `prep_member_v2`, x_prep/select_member.mojo `select_member_v2` (the same
 source the Python images publish or compile in: bindings/member_prep_route_unpack.mojo `prep_member_local`). Every
 vendor has the transport (bindings/merged_groups.json: `_mojolearn_x_prep` in the fast and identical GPU groups and
 in darwin_metal1): no vendor is refused. `fast`: a fast library compiles the same transport and members in fast
@@ -166,10 +166,10 @@ comptime FAM2F_TARGET_SCRATCH = 1 if (_FAST and _GPU_COLUMN and X_PREP_TARGET_SC
 comptime FAM2F_GPU_FLAGS = (PREP_ROUTE_OUT | PREP_ROUTE_SCRATCH | PREP_ROUTE_RANGES | PREP_ROUTE_DEV_PUT
                             | PREP_ROUTE_TAKE_ROWS)
 #: PREP_ROUTE_MAXABS_DIRECT where the GPU transport ships XP_MAXABS_FIT_DIRECT. The bit is a CAPABILITY of the route's
-#: transport (core/prep_x_record.mojo:30 "the image ships MaxAbsScaler's direct fit", as OUT / SCRATCH / RANGES /
+#: transport (x_prep/prep_x_record.mojo "the image ships MaxAbsScaler's direct fit", as OUT / SCRATCH / RANGES /
 #: DEV_PUT / TAKE_ROWS are, which the Python door sets on every Prep and Select route whether its kind reads them or
 #: not), so it is set on every Prep route of such a column: the C route is per family (capi `_plan(family)`, no kind)
-#: and cannot be told the kind. Its one reader is the MaxAbsScaler fit (core/prep_member.mojo:1716, and
+#: and cannot be told the kind. Its one reader is the MaxAbsScaler fit (x_prep/prep_member.mojo `_fit_maxabs`, and
 #: `prep_fit_dst_arena` for PREP_KIND_MAXABS only); no other kind tests bit 32 (audit afam2-f, rg). The Python door
 #: sets it on the MaxAbsScaler route only (bindings/member_prep_boundary_door.mojo:168): the Python pass moves it into
 #: `prep_route_flags` so both adapters build the same flags (afam2-f-RESULT.md "bindings/ edits").

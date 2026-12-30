@@ -20,8 +20,8 @@ family's words are in its docstring). Each case runs the native entry the public
     the stability indices    the scorecard table's SC_OP_PSI (the door's `_stability`); with given edges
                              against the closed form, and the invariant PSI(x, x) = 0 for the quantile and uniform
                              edges the body takes from the sample
-    the classes              their members on the host column's x_prep transport (core/prep_member.mojo
-                             `prep_member_v2`, core/scaler_member.mojo `scaler_member_v2`, through
+    the classes              their members on the host column's x_prep transport (x_prep/prep_member.mojo
+                             `prep_member_v2`, preprocessing/scaler_member.mojo `scaler_member_v2`, through
                              checks/native_tests/py2mojo_host_members.mojo `HostMember`): the members run the doors'
                              own programs and kernels with the parameter words the public UNPACK writes
 

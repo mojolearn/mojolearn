@@ -1147,7 +1147,7 @@ def _converted(a: SchemaAttribute, var view: SchemaAttributeRead) -> SchemaAttri
         return view^
     if a.as_dtype == MEMBER_I32 and not a.negate:
         # "as": "I32" (lane AUDIT-RSCE): a float32 block whose slots hold int32 words (HighlyVariableGenes'
-        # highly_variable_ and highly_variable_nbatches_, core/prep_member.mojo `_hvg_i32_block`): the same words,
+        # highly_variable_ and highly_variable_nbatches_, x_prep/prep_member.mojo `_hvg_i32_block`): the same words,
         # relabelled; no copy. The generator allows it on a dtype "F32" attribute only, and `schema_attribute_read`
         # refuses a block not stored as float32 (same element width) before this.
         return SchemaAttributeRead(view.rows, view.cols, MEMBER_I32, view.data, view.stride)

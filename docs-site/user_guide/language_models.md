@@ -16,7 +16,7 @@ first step. The names are listed in the [language model API reference](../api/la
 The decoder uses Llama-style blocks: RMSNorm before attention and before the MLP, rotary positions,
 grouped-query attention and a SwiGLU MLP. It has no biases, no dropout, no final norm, and untied input
 and output embeddings. There is no hidden initialization, padding or random number generator: you
-supply the parameters.
+supply the parameters, or a `random_state` to draw them from.
 
 ## Train a model
 
@@ -44,6 +44,16 @@ logits = trainer.logits(ids[:, :32])                         # (batch, length, v
 `train_step` takes int32 ids of shape `(batch, length + 1)`: the first `length` positions predict the
 next `length`, and the loss is the mean over all targets. `parameters` may be a flat FP32 array laid out
 by `parameter_registry(shape)`, or the named tensors it lists.
+
+To start from a seed instead, leave `parameters` out and give `random_state`:
+
+```python
+trainer = mojolearn.LanguageModelTrainer(shape=shape, data_schedule={"corpus_sha256": "..."}, random_state=0)
+```
+
+The same seed and shape give the same starting parameters on every GPU and on the CPU. Weights are drawn evenly from the
+256 multiples of 1/1024 from -0.125 to 0.1240234375; normalization weights start at 1. A trainer given neither
+`parameters` nor `random_state` is refused, and so is one given both.
 
 `data_schedule` is a JSON object you write, such as the corpus hash, sample order and batch offsets. It is
 stored with the step counter in every checkpoint. The trainer does not fetch or reorder data and does not

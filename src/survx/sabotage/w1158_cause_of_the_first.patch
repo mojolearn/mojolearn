@@ -1,0 +1,8 @@
+diff --git a/survx/survx_member.mojo b/survx/survx_member.mojo
+--- a/survx/survx_member.mojo
++++ b/survx/survx_member.mojo
+@@ -769,3 +769,3 @@
+     for c in range(k_count):  # small-loop(the causes: a handful; each flag list is one parallel pass)
+-        flags.append(indicator_eq(ev.ptr(), n, causes[c]))
++        flags.append(indicator_eq(ev.ptr(), n, causes[0]))  # SABOTAGE w1158-cause-of-the-first
+         flag_addresses.append(Int(flags[c].unsafe_ptr()))

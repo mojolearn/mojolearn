@@ -9,7 +9,7 @@ THE CORE WITH NO PYTHON (lane w7-MOVE-PREP, 2026-12-05): one Mojo-only executabl
 directly, the way the public boundary's member owner does on the host column, with no binding image, no Python
 module and no Python library in the process.
 
-    StandardScaler   core/scaler_member.mojo `scaler_member_v2`: NEW, FIT, OUTPUTS, TRANSFORM, FREE over the host
+    StandardScaler   preprocessing/scaler_member.mojo `scaler_member_v2`: NEW, FIT, OUTPUTS, TRANSFORM, FREE over the host
                      scaler kernels (`scaler_native_v1[ScalerHostKernels]`) and the host x_prep transport; the
                      transform is checked against a float64 oracle computed here (mean, population std).
     KMeans           core/kmeans_member.mojo `kmeans_member_v2`: NEW, FIT (labels by fit_predict), PREDICT, EXPORT

@@ -15,7 +15,8 @@ DeviceExec and requires the host words):
        epochs): the options form with every option off is the plain form's words; the options LOOP (forced by
        the resume words of a fresh optimizer state, what partial_fit's first call sends) is the plain loop's
        words, parameters and losses, and returns the step count; without shuffling, two one-epoch calls carrying
-       the optimizer state are one two-epoch call, word for word;
+       the optimizer state are one two-epoch call, word for word; a state at step 2^24 or 2^32 counts on exactly
+       and draws other dropout masks than one at step 0;
   2-3  (b) GRU and LSTM, two bidirectional layers, lengths 6 4 1 5 3 of T 6: the final state of every layer and
        direction (PyTorch's h_n / c_n: forward at each row's last valid step, reverse at time 0), the head on
        the top layer's two final states and the valid steps of the top layer's output, from zero states and from
@@ -58,6 +59,7 @@ from sequence.exec_device import DeviceExec
 from sequence.ops import FP, Args, OP_SEQ_IOTA, OPT_ADAM, OPT_SGD, CELL_GRU, CELL_LSTM, CELL_RNN_TANH, gates_of
 from sequence.ops_impl import rnn_fit_impl, rnn_predict_impl
 from sequence.recurrent import Net, Work, RnnOptions, RnnFitSetup, TASK_MSE, TASK_CE, gather_rows, gather_seq
+from sequence.rnn_state_words import RNN_STATE_TAIL, rnn_state_steps, rnn_state_steps_word, rnn_state_widened
 from autograd.rules_recurrent import AutogradRnnStep
 from sequence.gemm_split import gemm_split_shape
 from autograd.epoch_monitor import EpochMonitor
@@ -238,7 +240,7 @@ def run_forms_case[E: Exec](mut ex: E, which: Int) raises -> List[Float32]:
                    _zero_addrs())
     _same(name + ": options form, every option off, vs plain form", plain, off)
     # the options loop: the resume words of a fresh state (zeros, beta1^0 = beta2^0 = mu = 1, t0 = 0)
-    var state = List[Float32](length=3 * np_ + 4, fill=0.0)
+    var state = List[Float32](length=3 * np_ + RNN_STATE_TAIL, fill=0.0)
     state[3 * np_] = 1.0
     state[3 * np_ + 1] = 1.0
     state[3 * np_ + 2] = 1.0
@@ -253,7 +255,7 @@ def run_forms_case[E: Exec](mut ex: E, which: Int) raises -> List[Float32]:
     # without shuffling: two one-epoch calls carrying the state equal one two-epoch call
     var whole = _fit(ex, shape, N, T, 2, 4, 0, OPT_ADAM, x, y, p0, lens, Float32(1e-2), _no_ints(), _no_floats(),
                      _no_ints())
-    var carried = List[Float32](length=3 * np_ + 4, fill=0.0)
+    var carried = List[Float32](length=3 * np_ + RNN_STATE_TAIL, fill=0.0)
     carried[3 * np_] = 1.0
     carried[3 * np_ + 1] = 1.0
     carried[3 * np_ + 2] = 1.0
@@ -273,6 +275,40 @@ def run_forms_case[E: Exec](mut ex: E, which: Int) raises -> List[Float32]:
     _ = carried^
     var words = plain^
     words.extend(whole^)
+    # the step count past one float32 word and past 32 bits (sequence/rnn_state_words.mojo): SGD without momentum in the
+    # order given reads the count nowhere but in the dropout masks between the two layers, so a state at step 0, at
+    # step 2^24 and at step 2^32 trains the same three batches on other masks, and counts on by three each
+    var starts: List[Int] = [0, 1 << 24, 1 << 32]
+    var drop_floats: List[Float64] = [0.5, 0.0, 0.0]
+    var trained = List[List[Float32]]()
+    for start in starts:  # driver-loop: over the three states
+        var far = List[Float32](length=3 * np_ + RNN_STATE_TAIL, fill=0.0)
+        for q in range(3):  # small-loop(the tail's three moment words and the count's three)
+            far[3 * np_ + q] = 1.0
+            far[3 * np_ + 3 + q] = rnn_state_steps_word(start, q)
+        var far_addrs = _zero_addrs()
+        far_addrs[8] = Int(far.unsafe_ptr())
+        trained.append(_fit(ex, shape, N, T, 1, 4, 0, OPT_SGD, x, y, p0, lens, Float32(1e-2), resume_ints, drop_floats,
+                            far_addrs))
+        var after = rnn_state_steps(far[3 * np_ + 3], far[3 * np_ + 4], far[3 * np_ + 5])
+        if after != start + 3:
+            _fail(name + ": three steps from step " + String(start) + " count " + String(after))
+    for k in range(1, 3):  # small-loop(the two far states)
+        var same = 0
+        for i in range(np_):  # small-loop(np: check comparison)
+            same += Int(bitcast[DType.uint32](trained[0][i]) == bitcast[DType.uint32](trained[k][i]))
+        if same == np_:
+            _fail(name + ": the dropout masks from step " + String(starts[k]) + " are those from step 0")
+    # an older state, its count one word: the same state with two words more
+    var older = List[Float32](length=3 * np_ + 4, fill=0.0)
+    older[3 * np_ + 3] = 6.0
+    rnn_state_widened(older)
+    if len(older) != 3 * np_ + RNN_STATE_TAIL or rnn_state_steps(older[3 * np_ + 3], older[3 * np_ + 4],
+                                                                 older[3 * np_ + 5]) != 6:
+        _fail(name + ": an older state's step count is not read")
+    for k in range(3):  # small-loop(the three fits' words)
+        words.extend(trained[k].copy())
+    print("RNN_PARITY", name, "(a) the step count: exact past 2^24 and 2^32, with masks of its own there")
     return words^
 
 

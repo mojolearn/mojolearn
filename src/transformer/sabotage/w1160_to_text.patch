@@ -1,0 +1,23 @@
+diff --git a/transformer/causal_lm_core.mojo b/transformer/causal_lm_core.mojo
+--- a/transformer/causal_lm_core.mojo
++++ b/transformer/causal_lm_core.mojo
+@@ -3399,9 +3399,9 @@
+     """repr(CausalLM) (`causal_lm_repr_binding` :4718)."""
+-    return ("CausalLM(model_type='" + m.model_type + "', layers=" + String(m.n_layers) + ", d_model=" + String(m.d)
++    return ("CausalLM(model_type='" + m.model_type + "', layers=" + String(m.v) + ", d_model=" + String(m.d)  # SABOTAGE w1160-to-text
+             + ", vocab=" + String(m.v) + ", weight_format='" + m.weight_format + "', device='" + m.device + "')")
+
+
+ def causal_state_repr(st: CausalCoreState) -> String:
+     """repr(CausalLMState) (`causal_state_repr_binding` :4705)."""
+-    return ("CausalLMState(batch_size=" + String(st.batch) + ", max_tokens=" + String(st.capacity) + ", layers="
++    return ("CausalLMState(batch_size=" + String(st.batch) + ", max_tokens=" + String(st.batch) + ", layers="  # SABOTAGE w1160-to-text
+             + String(len(st.layers)) + ", positions=" + String(st.positions) + ")")
+diff --git a/transformer/hf_tokenizer_core.mojo b/transformer/hf_tokenizer_core.mojo
+--- a/transformer/hf_tokenizer_core.mojo
++++ b/transformer/hf_tokenizer_core.mojo
+@@ -1359,3 +1359,3 @@
+     """repr(Tokenizer) (the door's "vocab_fact" 'repr', bindings/tokenizer_public_native_door.mojo:2178)."""
+-    return ("Tokenizer(pattern=" + py_str_repr(t.pattern) + ", n_ranks=" + String(t.n_ranks) + ", added="
++    return ("Tokenizer(pattern=" + py_str_repr(t.pattern) + ", n_ranks=" + String(len(t.added_names)) + ", added="  # SABOTAGE w1160-to-text
+             + String(len(t.added_names)) + ", source=" + py_str_repr(t.source) + ")")

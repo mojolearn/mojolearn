@@ -7,7 +7,7 @@
 from where (every route the door's runner had, in the member form the prep member already runs):
   * a program run: the door's `xprep_run_records` (bindings/x_prep_native_owner_door.mojo: UNPACK of each
     input record, `xprep_execute` with the GIL released, `xprep_release`) is the prep member's typed form
-    `_execute_at` (core/prep_x_record.mojo: the same transport call and cleanup over the route's x_prep entry),
+    `_execute_at` (x_prep/prep_x_record.mojo: the same transport call and cleanup over the route's x_prep entry),
     called here unchanged; the caller of the META FIT has released the GIL (THE GIL RULE);
   * owner 0, the operation's X: THE DOOR'S RULES line for line (`_x_input`, with the door's file:line; lane
     ENS2 replaced the prep member's `_x_record` rules used before, which differ in three edge cases): a

@@ -1,0 +1,15 @@
+diff --git a/autograd/program_runtime.mojo b/autograd/program_runtime.mojo
+--- a/autograd/program_runtime.mojo
++++ b/autograd/program_runtime.mojo
+@@ -119,8 +119,9 @@
+             if step >= 0:
+                 # Advance from the original captured key, never from the prior
+                 # replay's updated counter. Preserve branch/operation separation.
+-                node.ints[len(node.ints) - 1] = node.original_last_int + random_key_advance(
+-                    step, stride, random_offset, node.random_order)
++                # SABOTAGE w1159-replay-key-32-bits (lane w1159): the key a step reaches keeps its low 32 bits
++                node.ints[len(node.ints) - 1] = (node.original_last_int + random_key_advance(
++                    step, stride, random_offset, node.random_order)) & 0xFFFFFFFF
+             elif len(node.ints) != 0:
+                 # A later inference/predicate replay must see the original key.
+                 node.ints[len(node.ints) - 1] = node.original_last_int

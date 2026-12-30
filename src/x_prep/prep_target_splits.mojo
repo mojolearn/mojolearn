@@ -18,7 +18,7 @@ from :2963-2970 for a cv that is not an integer). The C forms:
 
 The core's door hands the splits to the member as MEMBER_SPLITS_GIVEN rows (core/member_abi.mojo: four int64 words a
 split, train address and count, test address and count, in split order), which the TargetEncoder member documents
-(core/prep_member.mojo `_target_given_folds`: the old door's row -> fold table and its two refusals). Only a Prep fit
+(x_prep/prep_member.mojo `_target_given_folds`: the old door's row -> fold table and its two refusals). Only a Prep fit
 whose output is its transform (fit_transform) given such a cv pays anything; every other fit pays one family compare.
 
 Cost: once per fit_transform: the splitter's plans over the n rows (its own cost, as the Python door's split), and

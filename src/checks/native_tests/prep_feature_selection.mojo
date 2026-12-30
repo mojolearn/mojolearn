@@ -7,7 +7,7 @@ against scikit-learn's values (lane py2mojo-B, 2026-11-22; ported from python/mo
 
 The inputs are the original tests' NumPy draws and the references the scikit-learn calls they made, stored as words
 in `fixtures/prep_sel/` by `tools/py2mojo_native_fixtures_b2.py`. The programs are the ones the Select members and
-the encode door run (core/select_member.mojo `_fit_variance`: x_prep/prep_stateless_native_run.mojo
+the encode door run (x_prep/select_member.mojo `_fit_variance`: x_prep/prep_stateless_native_run.mojo
 `_variance_program` with the threshold's binary64 word, then the gather_cols transform of `_transform_select`;
 `_fit_kbest`: bindings/prep_encode_select_run.mojo `score_classif_stage` / `score_pearson_stage` with
 `score_topk_stage` in the same program), run on the host column with the identical image's family bits
