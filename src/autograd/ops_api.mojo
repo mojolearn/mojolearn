@@ -2319,8 +2319,6 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         if is_generation_op(code):
             # Lane x45c: the token pick and the decode condition, one branch.
             return self._generation_op(code, hs, ints, fs, x)
-        if is_ruled_generation_op(code):
-            return self._ruled_generation_op(code, hs, ints, fs, x)
         if code == OPS_LINEAR15:
             # Lane fixed15-decode: the decode program's fixed15_v1 head.
             return self._linear15(hs, ints, fs, x)
@@ -2885,6 +2883,9 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             if code >= OPS_SPX_FIRST and code <= OPS_SPX_LAST:
                 return self._spectral_op(code, hs, ints, fs, x)
             # fft-2 end
+            # a pick under generation rules and beam search (codes 280..282), after every test of an older operation
+            if is_ruled_generation_op(code):
+                return self._ruled_generation_op(code, hs, ints, fs, x)
             # lane w877 begin: a public function as a node, and one more output of its call (autograd/function_node.mojo),
             # after every other operation's test: no existing operation pays a compare for them
             if code == OPS_FUNCTION:
