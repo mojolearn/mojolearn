@@ -9,7 +9,7 @@ body, and the tree), and the central differences of mixedmodels/curvature.mojo's
 evaluation (the cross-check's step alone). Reached only by MM_NATIVE_OP_GLMM_CURVATURE; no fit comes here."""
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.neural_context import process_ctx
-from mixedmodels.common import F64P, I32P, MmLayout, mm_leaf_count, mm_inf
+from mixedmodels.common import F64P, I32P, MmLayout, mm_inf
 from mixedmodels.wptr import mm_sptr, mm_wptr
 from mixedmodels.gee_words import WP, SP
 from mixedmodels.device_common import (
@@ -18,19 +18,27 @@ from mixedmodels.device_common import (
 from mixedmodels.glmm_device import GlmmDevice, glmm_eval_device
 from mixedmodels.glmm_curvature import glmm_curvature_text, glmm_deriv_publish
 from mixedmodels.glmm_deriv_words import (
-    glmm_deriv_leaf_w, glmm_deriv_width, glmm_deriv_work_words, glmm_deriv_row_words,
+    glmm_deriv_gradient_unit_w, glmm_deriv_column_unit_w, glmm_deriv_width, glmm_deriv_group_words,
+    glmm_deriv_col_words, glmm_deriv_row_words, glmm_deriv_drow_words,
 )
 from mixedmodels.curvature import MmCurvature
 
 
 def glmm_deriv_kernel(g_count: Int32, family: Int32, y: WP, x: WP, z: WP, p: Int32, q: Int32, starts: SP, xb: WP,
-                      zl: WP, modes: WP, rows: WP, ws: WP, parts: WP, leaves: Int32):
-    """One leaf of groups a thread: mixedmodels/glmm_deriv_words.mojo `glmm_deriv_leaf_w`, the host column's body."""
-    var leaf = mmw_gid()
-    if leaf >= Int(leaves):
-        return
-    glmm_deriv_leaf_w(leaf, Int(g_count), Int(family), y, x, z, Int(p), Int(q), starts, xb, zl, modes, rows, ws,
-                      parts)
+                      zl: WP, modes: WP, rows: WP, ws: WP, parts: WP):
+    """STAGE A, one GROUP a thread (lane w1121; it was a leaf of 32 groups): mixedmodels/glmm_deriv_words.mojo
+    `glmm_deriv_gradient_unit_w`, the host column's body."""
+    glmm_deriv_gradient_unit_w(mmw_gid(), Int(g_count), Int(family), y, x, z, Int(p), Int(q), starts, xb, zl, modes,
+                               rows, ws, parts)
+
+
+def glmm_deriv_column_kernel(g_count: Int32, n: Int32, x: WP, z: WP, p: Int32, q: Int32, starts: SP, zl: WP,
+                             modes: WP, rows: WP, drows: WP, gws: WP, ws: WP, parts: WP):
+    """STAGE B, one (GROUP, DIRECTION) a thread (lane w1121): mixedmodels/glmm_deriv_words.mojo
+    `glmm_deriv_column_unit_w`, the host column's body. Launched after the stage A launch, which leaves this one's
+    factor, w and row words."""
+    glmm_deriv_column_unit_w(mmw_gid(), Int(g_count), Int(n), x, z, Int(p), Int(q), starts, zl, modes, rows, drows,
+                             gws, ws, parts)
 
 
 def glmm_curvature_device(y: F64P, x: F64P, z: F64P, codes: I32P, n: Int, p: Int, q: Int, layout: MmLayout,
@@ -79,17 +87,24 @@ def glmm_curvature_device(y: F64P, x: F64P, z: F64P, codes: I32P, n: Int, p: Int
     # then one thread a leaf of groups (mixedmodels/glmm_deriv_words.mojo, the body the host column runs) and the tree
     glmm_eval_device(ctx, b, point, family, g_count, p, q, ev)
     var k = len(point)
-    var leaves = mm_leaf_count(g_count)
+    var groups = max(g_count, 1)
+    var columns = groups * k
     var width = glmm_deriv_width(p, q)
     var d_rows = mmw_zeros(ctx, max(n, 1) * glmm_deriv_row_words(q))
-    var d_work = mmw_zeros(ctx, leaves * glmm_deriv_work_words(q))
-    var d_parts = mmw_zeros(ctx, leaves * width)
+    var d_drows = mmw_zeros(ctx, max(n * k, 1) * glmm_deriv_drow_words(q))
+    var d_work = mmw_zeros(ctx, groups * glmm_deriv_group_words(q))
+    var d_cwork = mmw_zeros(ctx, max(columns, 1) * glmm_deriv_col_words(q))
+    var d_parts = mmw_zeros(ctx, groups * width)
     ctx.enqueue_function[glmm_deriv_kernel](
         Int32(g_count), Int32(family), _dp(b.y), _dp(b.x), _dp(b.z), Int32(p), Int32(q), _dp(b.starts), _dp(b.xb),
-        _dp(b.zl), _dp(b.modes), _dp(d_rows), _dp(d_work), _dp(d_parts), Int32(leaves),
-        grid_dim=mmw_grid(leaves), block_dim=MMW_TPB)
-    mmw_tree_device(ctx, d_parts, width, leaves)
-    var parts = List[Float64](length=leaves * width, fill=0.0)
+        _dp(b.zl), _dp(b.modes), _dp(d_rows), _dp(d_work), _dp(d_parts),
+        grid_dim=mmw_grid(groups), block_dim=MMW_TPB)
+    ctx.enqueue_function[glmm_deriv_column_kernel](
+        Int32(g_count), Int32(n), _dp(b.x), _dp(b.z), Int32(p), Int32(q), _dp(b.starts), _dp(b.zl), _dp(b.modes),
+        _dp(d_rows), _dp(d_drows), _dp(d_work), _dp(d_cwork), _dp(d_parts),
+        grid_dim=mmw_grid(columns), block_dim=MMW_TPB)
+    mmw_tree_device(ctx, d_parts, width, groups)
+    var parts = List[Float64](length=groups * width, fill=0.0)
     ctx.enqueue_copy(dst_ptr=mm_wptr(parts), src_buf=d_parts)
     ctx.synchronize()
     # every buffer and host list is read by the queued launches and copies above: named past the last drain
@@ -99,7 +114,9 @@ def glmm_curvature_device(y: F64P, x: F64P, z: F64P, codes: I32P, n: Int, p: Int
     _ = d_zin^
     _ = d_codes^
     _ = d_rows^
+    _ = d_drows^
     _ = d_work^
+    _ = d_cwork^
     _ = d_parts^
     _ = b^
     _ = len(layout.starts)

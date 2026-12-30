@@ -1,7 +1,7 @@
 diff --git a/gaussian_process/gp_hessian_cells.mojo b/gaussian_process/gp_hessian_cells.mojo
 --- a/gaussian_process/gp_hessian_cells.mojo
 +++ b/gaussian_process/gp_hessian_cells.mojo
-@@ -331,7 +331,7 @@
+@@ -346,7 +346,7 @@
      var m = ftz(identical_mul(w[0], ftz(share - ftz(identical_log1p(t)))))
      var n = ftz(identical_mul(ftz(identical_mul(Float32(2.0), w[0])), share))
      var haa = ftz(ftz(identical_mul(pair[0], ftz(Float32(1.0) + m))) + bend)

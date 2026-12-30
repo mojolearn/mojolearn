@@ -13,9 +13,10 @@ from core.host_parallel import host_parallelize
 from pharmadev.codes import PD_NCA_INTS, PD_DRC_STATS, PD_DRC_INTS, PD_FIT_CONVERGED, PD_FIT_STATIONARY, PB_N
 from pharmadev.pbpk_defaults import pb_default_volume, pb_default_flow
 from pkpd.codes import PK_STAT_WORDS
-# lane w1116 (`pd_pbpk_concentration_tangent`): the model's words and the pinned scalar operations, leaves both
-from pharmadev.codes import PB_PHYS, PB_BP, PB_V0, PB_VEN, PB_LUMEN
-from core.pinned_scalar import pk_a, pk_m, pk_q, pk_s
+# lane w1121: `pd_pbpk_concentration_tangent` (lane w1116) is deleted from this file: the concentration
+# sensitivities are a unit of the family's own columns now (pharmadev/pbpk_bodies.mojo `pb_conc_tangent_unit`,
+# pharmadev/pharmadev_api.mojo PD_CONC), so a GPU request no longer runs that pass on the host. With it go this
+# file's physiology words and pinned scalar imports: nothing else here reads them.
 
 #: Subjects per host task of the per-subject value rows.
 comptime PD_SUBJECTS_PER_TASK = 512
@@ -82,51 +83,6 @@ def pd_unit_bioavailability(dmod_address: Int, s: Int):
                 dp[unsafe_offset=i * 4 * PB_N + c] = Float32(1.0)
 
     host_parallelize(unit_f, (s + per - 1) // per, 2 * s)
-
-
-def pd_pbpk_concentration_tangent(sens_address: Int, amounts_address: Int, phys_address: Int, offsets_address: Int,
-                                  s: Int, dirs: Int, first_word: Int, dst_address: Int):
-    """pbpk_simulate's concentration_sensitivities (lane w1116) from its sensitivities: the derivative of every
-    concentration column (pharmadev/pbpk_bodies.mojo `pb_subject`: the lumen's amount; a state's amount over its volume;
-    the venous plasma, A_ven / (V_ven BP)) along direction d, word first_word + d of the subject's physiology row
-    (first_word -1: an initial amount, which no volume depends on). With A the amount, sA its derivative, V the
-    volume and dV = 1 where the direction IS that volume's word, else 0:
-        d (A / V) = (sA - (A / V) dV) / V;   plasma: d (A / (V BP)) = (sA - (A / (V BP)) (dV BP + V dBP)) / (V BP).
-    sens is (rows, PB_N, dirs), amounts (rows, PB_N), the answer (rows, PB_N + 1, dirs), row-major; subject i's rows
-    are [offsets[i], offsets[i + 1]). The subjects are split over the host's cores. Reached only by a call that
-    asks for sensitivities."""
-    var sens = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=sens_address)        # read only
-    var amounts = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=amounts_address)  # read only
-    var phys = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=phys_address)        # read only
-    var off = MutPointer[Int32, MutAnyOrigin](unsafe_from_address=offsets_address)        # read only
-    var dst = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=dst_address)
-    var per = PD_SUBJECTS_PER_TASK
-
-    def columns(task: Int) {imm sens, imm amounts, imm phys, imm off, imm dst, imm s, imm per, imm dirs,
-                            imm first_word}:
-        for i in range(task * per, min(s, (task + 1) * per)):  # the task's subjects
-            var pb = i * PB_PHYS
-            var bp = phys[unsafe_offset=pb + PB_BP]
-            for r in range(Int(off[unsafe_offset=i]), Int(off[unsafe_offset=i + 1])):  # the subject's rows
-                for d in range(dirs):  # small-loop(directions: the group's parameters)
-                    var word = first_word + d if first_word >= 0 else -1
-                    var sa = r * PB_N * dirs + d   # sens[r, state, d] at sa + state * dirs
-                    var ca = r * (PB_N + 1) * dirs + d
-                    dst[unsafe_offset=ca + PB_LUMEN * dirs] = sens[unsafe_offset=sa + PB_LUMEN * dirs]
-                    for st in range(PB_VEN, PB_N):  # small-loop(states: an amount over its volume)
-                        var vi = PB_V0 + st - PB_VEN
-                        var v = phys[unsafe_offset=pb + vi]
-                        var c = pk_q(amounts[unsafe_offset=r * PB_N + st], v)
-                        var dv = Float32(1.0) if word == vi else Float32(0.0)
-                        dst[unsafe_offset=ca + st * dirs] = pk_q(pk_s(sens[unsafe_offset=sa + st * dirs], pk_m(c, dv)), v)
-                    var v_ven = phys[unsafe_offset=pb + PB_V0]
-                    var den = pk_m(v_ven, bp)
-                    var cp = pk_q(amounts[unsafe_offset=r * PB_N + PB_VEN], den)
-                    var dden = pk_a(pk_m(Float32(1.0) if word == PB_V0 else Float32(0.0), bp),
-                                    pk_m(v_ven, Float32(1.0) if word == PB_BP else Float32(0.0)))
-                    dst[unsafe_offset=ca + PB_N * dirs] = pk_q(pk_s(sens[unsafe_offset=sa + PB_VEN * dirs], pk_m(cp, dden)), den)
-
-    host_parallelize(columns, (s + per - 1) // per, 64 * s * dirs)
 
 
 def pd_pack_points(npts_address: Int, ints_address: Int, s: Int):

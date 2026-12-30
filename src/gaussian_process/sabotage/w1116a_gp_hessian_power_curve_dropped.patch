@@ -1,7 +1,7 @@
 diff --git a/gaussian_process/gp_hessian_cells.mojo b/gaussian_process/gp_hessian_cells.mojo
 --- a/gaussian_process/gp_hessian_cells.mojo
 +++ b/gaussian_process/gp_hessian_cells.mojo
-@@ -426,5 +426,5 @@
+@@ -453,5 +453,5 @@
          var curve = Float32(0.0)
          if twice != Float32(0.0):
 -            curve = ftz(identical_mul(twice, _hess_raise(k1, gp_power_of(exponent - Float32(2.0)))))

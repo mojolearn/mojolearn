@@ -91,7 +91,7 @@ def opt_of[OPT2: Bool = False](ip: List[Int], at: Int, fp: List[Float64], fat: I
 
 
 def rnn_fit_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: List[Float64],
-                          x_device: Bool = False) raises -> Int:
+                          x_device: Bool = False, y_device: Bool = False) raises -> Int:
     """addrs = [X, y, params (in/out), losses, lrs (, lengths)];
     ip = [cell, D, H, L, O, task, N, T, epochs, bs, opt_kind, opt_flags,
     shuffle, seed_lo, seed_hi]; fp = [f1, f2, eps, weight_decay, f7,
@@ -213,7 +213,10 @@ def rnn_fit_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: List[F
         opts = rnn_fit_options_of(addrs, ip, fp, net, task, N, T, epochs, Bool(lengths))
     opts.labels = task == TASK_LABELS
     var rows = N * (T if opts.seq_out else 1)
-    if task == TASK_CE:
+    if task == TASK_CE and not y_device:
+        # (lane w1121) a y READ IN PLACE in the image's member store holds the words the core's own encoder put
+        # there (or its device cast of them, core/member_device_io.mojo `member_y_floats`), so there is nothing to
+        # bring home and admit here, as MLP_FIT's device-store target has none
         var y = fptr(y_addr, "y")
         for i in range(rows):  # admission: one comparison per label on the host, before any launch
             var v = Int(y.unsafe_load(i))
@@ -228,9 +231,11 @@ def rnn_fit_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: List[F
     # Restore: git apply experiments/removed/MOJOLEARN_AUTOGRAD_RNN_OFF.patch
     if x_addr < 0 and not x_device:
         raise Error("rnn_fit: a device-store X needs the device image's dispatch")
+    if y_addr < 0 and not y_device:
+        raise Error("rnn_fit: a device-store y needs the device image's dispatch, beside an X there")
     rnn_fit[AutogradRnnStep](ex, net, task, fptr(x_addr, "X"), fptr(y_addr, "y"), N, T, epochs, bs, shuffle, seed,
                              fptr(p_addr, "params"), fptr(losses_addr, "losses"), fptr(lrs_addr, "lrs"), cfg, fval(fp, 5), lengths,
-                             loop_words, x_device, opts)
+                             loop_words, x_device, opts, y_device)
     if profile:
         ag_profile_fit_end("rnn_fit cell=" + String(ival(ip, 0)))
     return net.n_params()
