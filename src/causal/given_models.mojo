@@ -464,15 +464,27 @@ def _imputed(route: DeviceRoute, by_mu0: NestedBlock, by_mu1: NestedBlock, c: In
     return effects^
 
 
+def _all_read_slots(nested: CausalNested) raises -> Bool:
+    """Whether every model given reads a hand-off slot, at its fit and at its answers."""
+    for m in range(len(nested.given)):  # small-loop(the learner's few models)
+        if nested.given[m] != 0 and not GivenModel(nested.given[m], m == CAUSAL_GIVEN_PROPENSITY).reads_slots():
+            return False
+    return True
+
+
+def given_query(route: DeviceRoute, nested: CausalNested, x: Int, n: Int, d: Int) raises -> NestedBlock:
+    """The n x d rows at the word `x` (host, or a slot's) where the learner's models read them: put on the device once when
+    they all read a slot there, else as they lie. The rows at `x` outlive it."""
+    if x >= 0 and member_handoff_route(route) and _all_read_slots(nested):
+        return NestedBlock(member_handoff_input(route, x, n, d))
+    return NestedBlock(x, n, d)
+
+
 def meta_given_fit(route: DeviceRoute, kind: Int, nested: CausalNested, x: Int, d: Int, y: F64P, codes: F64P, n: Int, arms: Int,
                    mut made: GivenFit, mut crossed: Int) raises:
     """THE FITS of an S-, T- or X-learner (causal/meta.mojo) on the n x d host rows at `x`, the outcomes `y` and the arms
     `codes`, into `made`, which the caller lets go on a refusal."""
-    var slots = True
-    for m in range(len(nested.given)):  # small-loop(the learner's few models)
-        if nested.given[m] != 0:
-            slots = slots and GivenModel(nested.given[m], m == CAUSAL_GIVEN_PROPENSITY).reads_slots()
-    var source = GivenRows(route, x, n, d, slots)
+    var source = GivenRows(route, x, n, d, _all_read_slots(nested))
     if kind == META_S:
         var design = NestedBlock()
         if source.there.word != 0:
@@ -542,12 +554,10 @@ def given_asks(route: DeviceRoute, kind: Int, nested: CausalNested, fit: GivenFi
     T-learner's of the treated arm and of the control one; an X-learner's tau0, tau1 and probabilities of the one treatment, or
     of the treated one and then of the one the effect is measured from."""
     var blocks = List[NestedBlock]()
-    var rows = NestedBlock(x, n, d)
+    var rows = given_query(route, nested, x, n, d)  # (its two, three or six models read one upload)
     if kind == META_S:
         var model = _outcome(nested, 0, False)
-        var there = x < 0 or (model.reads_slots() and member_handoff_route(route))
-        if there and x >= 0:
-            rows = NestedBlock(member_handoff_input(route, x, n, d))
+        var there = rows.word < 0
         for side in range(2):  # driver-loop: over the two arms
             var arm = treated if side == 0 else control
             var design = NestedBlock()

@@ -40,10 +40,10 @@ from causal.bodies import (
 from causal.device_fold import cf_grid, CF_TPB, dev_sums, dev_prefix, dev_iscan
 from causal.request import (
     WordReader, DOP_PREDICT, DOP_TRIM, DOP_OVERLAP, DOP_IPW, DOP_CURVE, DOP_SCORE, DOP_MATCH, DOP_DR, DOP_X_IMPUTE,
-    DOP_EFFECT, DOP_BOOT, DOP_DR_GIVEN, DOP_X_IMPUTE_GIVEN, DOP_GIVEN_EFFECT, DOP_GIVEN_BOOT, IPW_GIVEN_ANSWERS,
+    DOP_EFFECT, DOP_BOOT, DOP_EFFECT_MEANS, DOP_DR_GIVEN, DOP_X_IMPUTE_GIVEN, DOP_GIVEN_EFFECT, DOP_GIVEN_BOOT, IPW_GIVEN_ANSWERS,
 )
 from causal.device_match import run_match
-from causal.device_dr import op_boot, op_dr, op_x_impute, op_effect
+from causal.device_dr import op_boot, op_dr, op_x_impute, op_effect, op_effect_means
 from causal.device_given import dev_given_treated, op_dr_given, op_given_boot, op_given_effect, op_x_impute_given
 
 #: This binding's process DeviceContext slot (one per tier): the session's context (core/session_queue.mojo).
@@ -1042,6 +1042,8 @@ def run_device(address: Int, count: Int) raises:
         op_effect(ctx, reader)
     elif op == DOP_BOOT:
         op_boot(ctx, reader)
+    elif op == DOP_EFFECT_MEANS:
+        op_effect_means(ctx, reader)
     elif op == DOP_DR_GIVEN:
         op_dr_given(ctx, reader)
     elif op == DOP_X_IMPUTE_GIVEN:

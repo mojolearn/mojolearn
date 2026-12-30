@@ -200,7 +200,7 @@ def op_given_effect(ctx: DeviceContext, mut r: WordReader) raises:
     var mean = ctx.enqueue_create_buffer[DType.uint64](1)
     if want_mean:
         dev_sums(ctx, dst, n, 1, lens, 0, n, msum, 0)
-        ctx.enqueue_function[k_mean](_dp(msum), Int32(n), _dp(mean), grid_dim=1, block_dim=1)
+        ctx.enqueue_function[k_mean](_dp(msum), Int32(n), Int32(1), _dp(mean), grid_dim=1, block_dim=1)
     ctx.synchronize()
     array_down(ctx, dst, 0, n, out_effect)
     if want_mean:

@@ -85,10 +85,10 @@ from causal.common import (
 from causal.bootstrap import BOOT_PIVOT, StepFloat64s, boot_arms, boot_intervals, boot_level, boot_rows, gather_rows_f64
 from causal.causal_schema import CAUSAL_FORM_BOOTSTRAP, CAUSAL_FORM_OTHER
 from core.host_parallel import host_parallelize
-from causal.request import Words, DOP_PREDICT, DOP_IPW, DOP_DR, DOP_MATCH, DOP_X_IMPUTE, DOP_EFFECT, DOP_BOOT
+from causal.request import Words, DOP_PREDICT, DOP_IPW, DOP_DR, DOP_MATCH, DOP_X_IMPUTE, DOP_EFFECT, DOP_EFFECT_MEANS, DOP_BOOT
 from causal.request import DOP_GIVEN_BOOT, IPW_GIVEN_ANSWERS, causal_run
 from causal.given_models import (
-    GivenFit, dr_given_fits, dr_given_post, given_effects, given_treated, given_weighted, ipw_given, meta_given_fit,
+    GivenFit, dr_given_fits, dr_given_post, given_effects, given_query, given_treated, given_weighted, ipw_given, meta_given_fit,
     models_together,
 )
 from core.nested_block import NestedBlock
@@ -1823,7 +1823,9 @@ def _given_intervals(slot: _SlotPtr, call: _CallPtr, contrast: _Contrast, xp: In
     var kept = 1 if mean else 1 + count  # one row of effects, written again by each, or everyone's: the fit's own first
     var effects = List[Float64](length=kept * n, fill=0.0)
     var at = Int(ptr64(effects))
-    var estimate = given_effects(call[].route, mk, slot[].nested, slot[].given, xp, n, d, arms, contrast.control,
+    var query = given_query(call[].route, slot[].nested, xp, n, d)  # the rows asked, put on the device once for every replicate
+    var asked = query.word
+    var estimate = given_effects(call[].route, mk, slot[].nested, slot[].given, asked, n, d, arms, contrast.control,
                                  contrast.treated, mean, at, call[].crossed)
     var reps = List[Float64](length=count, fill=0.0)
     var held = boot_arms(codes, fitted, arms)
@@ -1832,7 +1834,7 @@ def _given_intervals(slot: _SlotPtr, call: _CallPtr, contrast: _Contrast, xp: In
     var together = models_together(slot[].nested, count)
 
     def replicate(r: Int) {imm slot, imm call, imm contrast, imm mk, imm rows, imm fitted, imm columns, imm arms, imm codes,
-                           imm held, imm outcomes, imm xp, imm n, imm d, imm mean, imm at, imm together, mut reps, mut errors,
+                           imm held, imm outcomes, imm asked, imm n, imm d, imm mean, imm at, imm together, mut reps, mut errors,
                            mut steps}:
         var drawn = boot_rows(codes, fitted, UInt64(0), r, held)
         var x = List[Float32](length=fitted * columns, fill=0.0)
@@ -1849,7 +1851,7 @@ def _given_intervals(slot: _SlotPtr, call: _CallPtr, contrast: _Contrast, xp: In
         var made = GivenFit()
         try:
             meta_given_fit(call[].route, mk, slot[].nested, Int(ptr32(x)), columns, ptr64(y), ptr64(t), fitted, arms, made, crossed)
-            reps[r] = given_effects(call[].route, mk, slot[].nested, made, xp, n, d, arms, contrast.control, contrast.treated, mean,
+            reps[r] = given_effects(call[].route, mk, slot[].nested, made, asked, n, d, arms, contrast.control, contrast.treated, mean,
                                     into, crossed)
         except problem:
             errors[r] = String(problem)
@@ -1867,6 +1869,7 @@ def _given_intervals(slot: _SlotPtr, call: _CallPtr, contrast: _Contrast, xp: In
             replicate(r)
             if errors[r].byte_length() > 0:
                 break
+    _ = query.word  # read through `asked` by every replicate
     for r in range(count):  # small-loop(one failure word a replicate: the first in their order)
         if errors[r].byte_length() > 0:
             raise Error(errors[r])
@@ -2327,15 +2330,25 @@ def _effect_interval(slot: _SlotPtr, call: _CallPtr, alpha: Float64, mean: Bool,
     if dr:
         ef = _given_kind(contrast) if staged else _linear_kind(contrast)
     if mean:
-        var eff = List[Float64](length=n, fill=0.0)
-        var into = Int(ptr64(eff))
-        var estimate = _model_effects(call, ef, xp, d, n, at, n, True, into, mk)
-        var reps = List[Float64](length=count, fill=0.0)
-        for r in range(count):  # driver-loop: over the replicates' fitted models
-            reps[r] = _model_effects(call, ef, xp, d, n, at + 4 * (r + 1) * words, n, True, into, mk)
-        _boot_interval(slot, ptr64(reps), count, kind, estimate, alpha)
-        _ = len(eff)
-        _ = len(reps)
+        var means = List[Float64](length=count + 1, fill=0.0)  # the fit's, then each replicate's
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            var eff = List[Float64](length=n, fill=0.0)
+            for r in range(count + 1):  # driver-loop: over the fitted models
+                means[r] = _model_effects(call, ef, xp, d, n, at + 4 * r * words, n, True, Int(ptr64(eff)), mk)
+            _ = len(eff)
+        else:
+            var w = Words(DOP_EFFECT_MEANS)
+            w.put(ef)
+            w.put(0 if staged else xp)
+            w.put(0 if staged else d)
+            w.put(n)
+            w.put(at)
+            w.put(words)
+            w.put(count + 1)
+            w.put(Int(ptr64(means)))
+            _run(call, w)
+        _boot_interval(slot, ptr64(means).unsafe_offset(1), count, kind, means[0], alpha)
+        _ = len(means)
     else:
         var level = boot_level(count, alpha)
         var lower = _f64_out(n)
