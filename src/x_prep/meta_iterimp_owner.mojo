@@ -530,7 +530,7 @@ def _image_leaves(slot: _SlotPtr) -> Bool:
 def _steps_there(slot: _SlotPtr, call: _CallPtr) -> Bool:
     """`IterImpMember.there` (lane w1132c): the supplied estimator is on the imputer's own image route, its fit reads X and
     y, and its predict reads X and leaves its answer, in slots: a regressor's float32 values, a classifier's class codes,
-    said or read off its scores there. Not a classifier for which -1 is no class (its codes are made on the host), nor under sample_posterior (its draws are one
+    said or read off its scores there. Not under sample_posterior (its draws are one
     stream, each step's beginning where the last ended after its rejections, core/normal_dist_helpers_run.mojo
     `truncnorm_draws`: serial by nature, over the host's float64), nor a
     search admitted again at each step or another library's, which are handed host rows."""
@@ -540,7 +540,7 @@ def _steps_there(slot: _SlotPtr, call: _CallPtr) -> Bool:
     if (mask & MEMBER_CAN_CLASSIFIER) != 0:
         leaves = (((mask & MEMBER_DEVICE_DST_CODES) != 0
                    or (leaves and (mask & (MEMBER_CODES_OF_DECISION | MEMBER_CODES_OF_PROBA)) != 0))
-                  and slot[].nested_index >= 0 and not schema_estimator_ref(slot[].nested_index)[].unlabeled)
+                  and slot[].nested_index >= 0)  # (its codes are coded there: `_member_classes_there`)
     return (slot[].has_member and (mask & _READS) == _READS and leaves
             and slot[].words[II_OWNER_POSTERIOR] == 0.0 and slot[].renew == 0 and slot[].foreign == 0
             and _image_leaves(slot) and member_handoff_routes_match(slot[].inner_plan.route, slot[].nested.route))

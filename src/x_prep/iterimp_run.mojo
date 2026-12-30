@@ -107,7 +107,8 @@ from core.member_abi import (
     member_call, member_outputs_of,
 )
 from core.member_device_io import (
-    MemberHandoff, member_handoff_home, member_handoff_label_codes, member_handoff_labelled, member_handoff_new, member_x_word,
+    MemberHandoff, member_handoff_home, member_handoff_label_codes, member_handoff_labelled, member_handoff_new,
+    member_handoff_recoded, member_x_word,
 )
 from core.member_predict_dst import MemberLeft
 from core.member_plan_cw import member_plan_cw_dict, member_plan_cw_values  # nested-meta AUDIT H: a step's dict
@@ -1784,6 +1785,15 @@ def _member_classes_there[R: IterImpRunner](mut runner: R, work_on: Bool, bounds
         classes.append(Float32(bitcast[DType.float64](words[c])))
     if member.cw_refusal.byte_length() > 0:
         raise Error(member.cw_refusal)
+    var marker = iterimp_marker_code(classes) if member.unlabeled else -1
+    if marker >= 0:
+        # (lane w1148) the -1 class is no class to this estimator, as in `_member_step`: its rows' codes -1, the codes above
+        # it one lower, written where they lie (`iterimp_unlabeled_codes`' words)
+        var place = List[Int32](capacity=len(classes))
+        for c in range(len(classes)):  # small-loop(the step's classes)
+            place.append(Int32(-1) if c == marker else Int32(c - 1 if c > marker else c))
+        member_handoff_recoded(codes.slot, place)
+        _ = classes.pop(marker)
     var step_plan = member.plan.copy()
     _step_classed(step_plan, classes)
     var call = member_new(step_plan)
@@ -1791,6 +1801,7 @@ def _member_classes_there[R: IterImpRunner](mut runner: R, work_on: Bool, bounds
     fit.classes.append(classes.copy())
     call.x = _slot_block(gathered.go_at, gathered.mob, nc)
     call.y = codes.slot.view()
+    call.y.dtype = MEMBER_I32  # (class codes: the coding step answers a slot of words, which its view calls float32)
     member_fit_own(step_plan, call)
     try:
         _ = runner.member(step_plan, MEMBER_OP_FIT, call)
