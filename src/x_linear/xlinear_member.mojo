@@ -752,7 +752,7 @@ def _weighted(kind: Int) -> Bool:
     return kind != XL_MEMBER_ARD and not _lars(kind) and kind != XL_MEMBER_LASSO_LARS_IC
 
 
-from core.member_refusals import member_dense_f32 as _dense, member_not_fitted as _not_fitted, member_score_weights, member_weight_rows
+from core.member_refusals import member_codes_i32 as _codes_view, member_dense_f32 as _dense, member_not_fitted as _not_fitted, member_score_weights, member_weight_rows
 
 
 def _whole(call: _CallP, estimator: String) raises:
@@ -3485,12 +3485,6 @@ def _import(slot: _SlotP, call: _CallP) raises:
 
 
 # ------------------------------------------------------------- classifiers
-
-
-def _codes_view(view: MemberMatrix, rows: Int, what: String, estimator: String) raises:
-    if not view.dense_host(MEMBER_I32) or view.cols != 1 or view.rows != rows:
-        raise Error("TypeError: a " + estimator + " member reads " + what
-            + " as int32 class codes, one per row of X (a dense host view)")
 
 
 def _keep_classes(slot: _SlotP, var record: List[Float32], outputs: Int, d: Int, classes: Int):

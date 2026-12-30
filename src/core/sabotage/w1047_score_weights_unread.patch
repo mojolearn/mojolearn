@@ -1,7 +1,7 @@
 diff --git a/core/member_refusals.mojo b/core/member_refusals.mojo
 --- a/core/member_refusals.mojo
 +++ b/core/member_refusals.mojo
-@@ -34,7 +34,7 @@
+@@ -41,7 +41,7 @@
      member_weight_rows(call[].weights, call[].x.rows, estimator)
      if not host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=call[].weights.data), call[].weights.rows):
          raise Error("ValueError: Input sample_weight contains NaN or infinity.")
