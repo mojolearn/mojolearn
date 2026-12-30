@@ -10,7 +10,7 @@ from sequence.ops import FP, Args, OP_COPY, OP_SEQ_IOTA, OP_FILL, dummy_ptr
 from autograd.ops_api import OpsSession
 from autograd.program import OpsProgram, PROGRAM_IN_IDS, same_shape
 from autograd.program_choice import ProgramChoice, conditional_program
-from autograd.program_replay_metadata import PreparedProgramReplay
+from autograd.program_replay_metadata import PreparedProgramReplay, random_key_advance
 from autograd.rankn import ShapeN
 from autograd.tape import Tape, Tensor
 from autograd.cast_ops import upload_cast, upload_cast_i32
@@ -106,18 +106,21 @@ def replay_values_prepared[E: Exec & Movable & Deinitable](
     # node order. Integer/float arguments already belong to this native replay
     # inventory: no per-minibatch metadata copy or new scratch allocation.
     ref hs = prepared.handles
-    var stride = random_stride if random_stride > 0 else p.n_nodes()
+    # The random operations of one training step: this graph's, or (`random_stride`) those of both branches of a
+    # conditional fit. Their streams are numbered by creation order, never by node (autograd/program_replay_metadata.mojo).
+    var stride = random_stride if random_stride > 0 else prepared.randoms
     for k in range(p.n_nodes()):  # driver-loop: over captured operations
         hs.clear()
         for j in range(p.a_at[k], p.a_at[k + 1]):  # driver-loop: over node arguments
             var rf = p.args[j]
             hs.append(phs[-rf - 1] if rf < 0 else vals[rf])
         ref node = prepared.nodes[k]
-        if node.random:  # dropout, or a scan's key (nn-blocks-scan; autograd/program_replay_metadata.mojo)
+        if node.random_order >= 0:  # dropout, or a scan's key (nn-blocks-scan; autograd/program_replay_metadata.mojo)
             if step >= 0:
                 # Advance from the original captured key, never from the prior
-                # replay's updated counter. Preserve branch/node separation.
-                node.ints[len(node.ints) - 1] = node.original_last_int + (step * stride + random_offset + k)
+                # replay's updated counter. Preserve branch/operation separation.
+                node.ints[len(node.ints) - 1] = node.original_last_int + random_key_advance(
+                    step, stride, random_offset, node.random_order)
             elif len(node.ints) != 0:
                 # A later inference/predicate replay must see the original key.
                 node.ints[len(node.ints) - 1] = node.original_last_int
@@ -1177,7 +1180,6 @@ def _train_program_control[
     var no_grad = List[Bool](length=len(params) if conditional else 0, fill=False)
     var phs = List[Int]()
     var pred_params = List[Int]()
-    var branch_stride = p.n_nodes() + choice.otherwise.n_nodes() if conditional else 0
     # Graphs are immutable snapshots for this fit. Prepare their node metadata
     # once; neither predicate selection nor row counts alter those arguments.
     var body_replay = PreparedProgramReplay(p)
@@ -1186,6 +1188,8 @@ def _train_program_control[
     if conditional:
         predicate_replay = PreparedProgramReplay(choice.condition)
         otherwise_replay = PreparedProgramReplay(choice.otherwise)
+    # the random operations of both branches (0 for a fit with no condition, whose steps hold the body's)
+    var branch_stride = body_replay.randoms + otherwise_replay.randoms if conditional else 0
     var cfg = s.opts[oi].cfg
     # nn-blocks-pg: each parameter's optimizer, resolved once per fit: the
     # optimizer itself, or, for an optimizer with parameter groups
@@ -1482,10 +1486,11 @@ def _train_program_control[
                     s.tape.reset()
                     s.tape.record()
                     # Epoch plus minibatch is a persistent native step key.
-                    # Distinct branch node spans cannot reuse dropout keys.
+                    # The other branch's random operations are numbered after
+                    # the body's, so the branches cannot reuse dropout keys.
                     step = epoch * n_batches + bi
                     random_stride = branch_stride
-                    random_offset = 0 if take_body else p.n_nodes()
+                    random_offset = 0 if take_body else body_replay.randoms
                 # Borrow the admitted immutable graph. Copying it per batch
                 # duplicated every node, argument, shape and output table.
                 var outs = replay_values_prepared(s, p, body_replay, batches, batch_shapes, params, selected,
