@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_fits.mojo b/autograd/function_rules_fits.mojo
+--- a/autograd/function_rules_fits.mojo
++++ b/autograd/function_rules_fits.mojo
+@@ -527,3 +527,3 @@
+     var line = s.p.line(places)
+-    var z = _solve(s, _index(s.p, every, [line], [size]), _index(s.p, right, [line], [size]))
++    var z = _solve(s, _index(s.p, s.hold(every), [line], [size]), _index(s.p, right, [line], [size]))  # SABOTAGE w1106e-scenario-held (lane w1106g)
+     var w = s.p.add(s.p.narrow(z, 0, 0, n), floor)

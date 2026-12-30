@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_finders.mojo b/autograd/function_rules_finders.mojo
+--- a/autograd/function_rules_finders.mojo
++++ b/autograd/function_rules_finders.mojo
+@@ -168,3 +168,3 @@
+         if call.name == "optimize.fixed_point":
+-            a = s.p.sub(a, s.p.pattern(n, RULE_EQ))
++            a = s.p.scale(a, Float32(1.0))  # SABOTAGE w1106e-point-itself (lane w1106g)
+             value = s.p.sub(value, s.p.reshape(x, [n, 1]))

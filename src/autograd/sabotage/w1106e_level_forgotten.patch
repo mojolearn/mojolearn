@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_paths.mojo b/autograd/function_rules_paths.mojo
+--- a/autograd/function_rules_paths.mojo
++++ b/autograd/function_rules_paths.mojo
+@@ -403,3 +403,3 @@
+     var level = s.p.matmul(s.p.reshape(mean, [1, m]), column)
+-    var gains = s.p.add(s.p.matmul(draws, reach), level)  # (n, 1)
++    var gains = s.p.add(s.p.matmul(draws, reach), s.p.scale(level, Float32(0.5)))  # SABOTAGE w1106e-level-forgotten (lane w1106g)
+     if call.output == 3:

@@ -183,7 +183,7 @@ from core.fn_entry_kit import fields_mint  # lane w885: the numbers of a call as
 from core.c_array_block import CArrayBlock
 from autograd.function_rules import fn_rule_find, fn_rule_programs, fn_rule_pairs, fn_rule_extent
 # lane w1106e: a sparse argument by its parts, for the rules that read one
-from autograd.function_rules import fn_rule_parts
+from autograd.function_rules import fn_rule_parts, fn_rule_values
 from autograd.function_rule_parts import SPARSE_NUMBERS
 from autograd.function_args import FN_ARG_SPARSE
 from autograd.function_node import FN_EXTENT_PARTS
@@ -6626,7 +6626,9 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 # a tensor that stands for a VALUE ({"@value": i}): only a rule that reads it as an input of its own
                 # holds (the solvers', lane w883: args, by the node's arguments). Every other rule reads the node's
                 # values as its binding found them, so it has none for such a node (lane w885)
-                if len(made.args.value_at) > 0 and (made.rule < FN_RULE_SOLVERS or made.rule > FN_RULE_SOLVERS_LAST):
+                # (lane w1106g: `fn_rule_values`: a rule that is given such a tensor as an array of its own; `_function_bound`)
+                if (len(made.args.value_at) > 0 and (made.rule < FN_RULE_SOLVERS or made.rule > FN_RULE_SOLVERS_LAST)
+                        and not fn_rule_values(made.rule)):
                     made.rule = -1
                 if len(made.member.lent) > 0:  # lane w907a: no rule reads what an estimator given as a value was fitted on
                     made.rule = -1
@@ -6927,6 +6929,9 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         session), so a node whose values are numbers alone (find_peaks' height, SciPy's args) runs the loop it ran
         before lane w998, statement for statement, behind ONE test of the plan's word a call: no compare a value (lane
         w998a made two a value). A node that has a value which may be a text keeps lane w998a's loop."""
+        # (lane w1106g: a function whose rule takes a gradient in its settings reads a tensor of one element as a number, whatever its
+        # axes, as an estimator's settings are read; one range compare a call of a node that has such a tensor)
+        var setting = fn_rule_values(plan.rule)
         if (plan.special & FN_SP_TEXT_VALUE) == 0:
             for k in range(len(plan.args.value_at)):  # small-loop(the tensors that stand for values: one or two)
                 var at = plan.args.value_at[k]
@@ -6934,7 +6939,10 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 # (reads 0: a value's words are read on the host, so the one lending path never lends them in device
                 # memory)
                 var view = self._function_lend(plan.args.value_inputs[k], hs, x, name, 0, rec, lent)
-                plan.values[at] = fn_view_value(plan.name, name, view)
+                if setting:
+                    plan.values[at] = fn_view_setting(plan.name, name, view)
+                else:
+                    plan.values[at] = fn_view_value(plan.name, name, view)
                 rec.copies += 1
             return
         if plan.member.kind == MEMBER_NEW:
@@ -6959,7 +6967,10 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             if view.kind == FN_IN_FIELD and view.dtype == MEMBER_I64:
                 if self._function_text_value(plan, at, hs[plan.args.value_inputs[k]]):
                     continue
-            plan.values[at] = fn_view_value(plan.name, name, view)
+            if setting:
+                plan.values[at] = fn_view_setting(plan.name, name, view)
+            else:
+                plan.values[at] = fn_view_value(plan.name, name, view)
             rec.copies += 1
 
     def _function_text_value(mut self, mut plan: FnPlan, at: Int, h: Int) raises -> Bool:
@@ -8233,12 +8244,17 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var saved = List[Int]()
         var guard = FnGuard()
         var ruled: Bool
-        if plan.extent_kind == FN_EXTENT_PARTS:  # lane w1106e: a sparse argument by its parts
+        if (plan.extent_kind == FN_EXTENT_PARTS  # lane w1106e: a sparse argument by its parts
+                or (len(plan.args.value_at) > 0 and fn_rule_values(rule))):
             var keys = plan.keys.copy()
             var values = plan.values.copy()
             var array_keys = List[String]()
             var array_inputs = List[Int]()
             self._function_parts(plan, slot0, keys, values, array_keys, array_inputs)
+            if fn_rule_values(rule):  # lane w1106g: a tensor given for a VALUE is one more array of the rule's, by the value's name
+                for j in range(len(plan.args.value_at)):  # small-loop(the node's settings that are tensors)
+                    array_keys.append(plan.keys[plan.args.value_at[j]].copy())
+                    array_inputs.append(plan.args.value_inputs[j])
             ruled = fn_rule_programs(rule, plan.name, plan.arguments, keys, values, array_keys, array_inputs, in_shapes,
                                      in_ids, needs, which, out_dtype, self.shapes[slot0], extent, forward, backward, saved,
                                      guard)

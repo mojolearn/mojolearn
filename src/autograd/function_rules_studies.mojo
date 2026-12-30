@@ -11,16 +11,17 @@ T4), over autograd/function_rule_state.mojo.
   pharmadev.nca                            every parameter by its definition, the samples it is made of (the peak, the last measurable
                                            one, the points of the terminal fit) held
   pharmadev.bioequivalence                 the estimate, its error, the limits and the p-values of the three designs
-  rank_genes_groups                        scores and fold changes of the t-tests against the rest, each at the gene its row names
+  rank_genes_groups                        scores, p-values and fold changes of the t-tests against the rest, each at the gene its row
+                                           names; a p-value moves with Welch's degrees of freedom too
 
 WHICH ASSETS ARE FREE. No tolerance: the solver's weights are near a bound, not on it, so asset i is taken for bound where the step its
 own multiplier asks, w_i - r_i / H_ii, leaves the bounds (the projected Newton test: one of the slack and the multiplier is 0 at the
 solution, and the larger tells which). The set is then CHECKED: where the conditions on it do not give the weights answered back to
 0.002, the backward is refused in words.
 
-REFUSED in words: batches of portfolios, a target the return passes, the CVaR portfolios (a vertex of a linear program whose binding
-scenarios no output names), dose-response fits, percentiles of a visual predictive check. npde's errors are ranks of the observation among
-the simulated ones: constant between two of them.
+REFUSED in words: batches of portfolios, a target the return passes. The CVaR portfolios, the dose-response fits and the percentiles of
+a visual predictive check: autograd/function_rules_fits.mojo. npde's errors are ranks of the observation among the simulated ones:
+constant between two of them.
 
 CARE: once per node, output and set of shapes; the loops are over a call's arguments. State: none. Unsafe memory operations: none."""
 from autograd.function_rule_kit import RuleCall, RULE_EQ, RULE_GE, RULE_GT, RULE_LE, RULE_LT, RULE_NE
@@ -47,15 +48,13 @@ def studies_words(name: String) raises -> String:
     """What the refusal of an argument without a rule adds. Error path only."""
     if name == "pharmacometrics.npde":
         return String(". Its errors are the rank of each observation among its simulations: constant between two of them, with a jump there")
-    if name == "portfolio.min_cvar" or name.startswith("portfolio.cvar_"):
-        return String(". Its weights are a vertex of a linear program: they move with the scenarios that bind there, which no output names")
     if studies_find(name) < 0:
         return String("")
     if name.startswith("portfolio."):
         return String(". Its rule serves one portfolio, in the covariance, the returns, the bounds and the risk budget")
     if name.startswith("pharmadev."):
         return String(". Its rule serves the concentrations, the times and the doses, or the two products' metrics")
-    return String(". Its rule serves the scores and the fold changes of method 't-test' and 't-test_overestim_var' against "
+    return String(". Its rule serves the scores, the p-values and the fold changes of method 't-test' and 't-test_overestim_var' against "
                   + "'rest', in a dense X; the ranks of 'wilcoxon' are constant between two values")
 
 
@@ -472,8 +471,8 @@ def _markers(call: RuleCall, mut s: RuleStatement) raises -> Int:
     if (x < 0 or labels < 0 or s.p.rank(x) != 2 or len(s.others) != 2 or (method != "t-test" and method != "t-test_overestim_var")
             or call.text("reference", String("rest")) != "rest" or (call.at("reference") >= 0 and not call.is_text("reference"))):
         return -1
-    if call.output != 2 and call.output != 5:
-        return -1  # (a p-value moves with Welch's degrees of freedom too, in which Student's law has no derivative here)
+    if call.output != 2 and call.output != 3 and call.output != 5:
+        return -1  # (the corrected p-values are an order's: the p-values themselves have the rule)
     var n = s.p.dim(x, 0)
     var genes = s.p.dim(x, 1)
     var rows = call.out_shape.d[0]
@@ -504,4 +503,29 @@ def _markers(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var values: List[Int] = [means[0], means[1], spreads[0], spreads[1], sizes[0], others]
     # (a gene that varies in neither has the score 0)
     var score = s.formula(String("Q=v/n+w/k; where(gt(Q,0),(a-b)/sqrt(where(gt(Q,0),Q,1)),0)"), names, values)
-    return _index(s.p, score, [line, places], [rows, shown])
+    var shown_score = _index(s.p, score, [line, places], [rows, shown])
+    if call.output == 2:
+        return shown_score
+    # Welch's degrees of freedom, 1 for a gene that varies in neither
+    var freedom = s.formula(String("A=v/n; B=w/k; D=A*A/(n-1)+B*B/(k-1); where(gt(D,0),(A+B)*(A+B)/where(gt(D,0),D,1),1)"), names, values)
+    return _two_sided(s, s.p.reshape(s.answer, [rows, shown]), shown_score, _index(s.p, freedom, [line, places], [rows, shown]))
+
+
+def _two_sided(mut s: RuleStatement, known: Int, t: Int, freedom: Int) raises -> Int:
+    """The p-value `known` = 2 P(T > |t|) of Student's law, moving with t (its density) and with the degrees of freedom d: under the
+    integral, d/dd of the density f is f times the derivative of its logarithm, h(u) = (digamma((d + 1) / 2) - digamma(d / 2) - 1 / d
+    - log(1 + u^2 / d) + (d + 1) u^2 / (d (d + u^2))) / 2, integrated from |t| on by the trapezoid rule after the substitution
+    u = |t| + exp(pi / 2 sinh(z)), 65 places of z from -3.2 to 3.2: exact to float32's digits for a tail that falls."""
+    var shape = s.p.dims(known)
+    var from_t = s.hold(s.p.reshape(t, [s.p.shapes[t].count(), 1]))
+    var d = s.hold(s.p.reshape(freedom, [s.p.shapes[t].count(), 1]))
+    var place = s.p.reshape(_counting(s.p, 65), [1, 65])
+    var density = s.formula(String("t.pdf(t,d)"), [String("t"), String("d")], [from_t, d])
+    var names: List[String] = [String("i"), String("t"), String("d"), String("f")]
+    var text = String("Z=0.1*(i-32); E=exp(Z); H=0.5*(E-1/E); C=0.5*(E+1/E); G=exp(1.5707963267948966*H); T=abs(t); U=T+G; R=U*U/d; ")
+    text += "L=log1p(R); F=f*exp(0.5*(d+1)*(log1p(T*T/d)-L)); "
+    text += "0.1*1.5707963267948966*C*G*F*0.5*(digamma(0.5*(d+1))-digamma(0.5*d)-1/d-L+(d+1)*R/(d*(1+R)))"
+    var parts = s.formula(text, names, [place, from_t, d, density])
+    var by_freedom = s.p.reshape(s.p.scale(s.p.sum(parts, [1]), Float32(2)), shape)
+    var by_t = s.p.reshape(s.formula(String("-2*f*sign(t)"), [String("f"), String("t")], [density, from_t]), shape)
+    return s.along(s.along(known, t, by_t), freedom, by_freedom)

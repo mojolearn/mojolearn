@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_fields.mojo b/autograd/function_rules_fields.mojo
+--- a/autograd/function_rules_fields.mojo
++++ b/autograd/function_rules_fields.mojo
+@@ -448,3 +448,3 @@
+         var qb = s.p.mul(share, s.p.matmul(sines, square))
+-        a = s.p.sub(s.p.mul(kept, a), s.p.mul(pull, qb))
++        a = s.p.sub(s.p.mul(kept, a), s.hold(s.p.mul(pull, qb)))  # SABOTAGE w1106e-steepening-held (lane w1106g)
+         b = s.p.add(s.p.mul(kept, b), s.p.mul(pull, qa))

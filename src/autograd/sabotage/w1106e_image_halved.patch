@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_fields.mojo b/autograd/function_rules_fields.mojo
+--- a/autograd/function_rules_fields.mojo
++++ b/autograd/function_rules_fields.mojo
+@@ -175,3 +175,3 @@
+         made = _along(s, made, _axis_map(s, n, m, own), k)
+-    var known = s.p.add(s.answer, made)
++    var known = s.p.add(s.answer, s.p.scale(made, Float32(0.5)))  # SABOTAGE w1106e-image-halved (lane w1106g)
+     if not skimage or not call.truth("clip", True) or call.whole("order", 1) < 2:

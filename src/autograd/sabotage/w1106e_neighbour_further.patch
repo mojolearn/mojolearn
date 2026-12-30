@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_embeddings.mojo b/autograd/function_rules_embeddings.mojo
+--- a/autograd/function_rules_embeddings.mojo
++++ b/autograd/function_rules_embeddings.mojo
+@@ -339,3 +339,3 @@
+     var each = s.formula(String("where(gt(d,0),sqrt(where(gt(d,0),d,1)),0)"), [String("d")], [s.p.narrow(ordered, 1, k - 1, 1)])
+-    var made = s.p.reshape(s.mean(each, [0]), call.out_shape.dims())
++    var made = s.p.add(s.hold(s.answer), s.p.reshape(_moving(s, s.total(each)), call.out_shape.dims()))  # SABOTAGE w1106e-neighbour-further (lane w1106g)
+     _checked(s, made, s.answer)

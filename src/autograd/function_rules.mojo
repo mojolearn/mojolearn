@@ -106,7 +106,7 @@ from autograd.rules_linear_steps import FN_RULE_STEPS, fn_steps_find, fn_steps_r
 from autograd.function_rules_stated import FN_RULE_STATED_FIRST, FN_RULE_STATED_LAST, fn_stated_find, fn_stated_rule
 # lane w1106e: the rules that read a sparse argument by its parts (21600 .. 21749)
 from autograd.function_node import FN_EXTENT_PARTS
-from autograd.function_rule_parts import SPARSE_FIRST, SPARSE_LAST
+from autograd.function_rule_parts import SPARSE_FIRST, SPARSE_LAST, VALUES_FIRST, VALUES_LAST
 
 comptime FN_RULE_NONE = -1
 comptime FN_RULE_LOGSUMEXP = 0
@@ -185,6 +185,14 @@ def fn_rule_parts(rule: Int) -> Bool:
     layouts and shapes of them all as the named numbers SPARSE_NUMBERS. Every other rule has none for a node with a sparse
     argument. One range compare; once per function node per session."""
     return rule >= SPARSE_FIRST and rule <= SPARSE_LAST
+
+
+def fn_rule_values(rule: Int) -> Bool:
+    """Whether `rule` reads a tensor given for a VALUE of its function ({"@value": i}: the S, r or sigma of a simulated price) as an
+    array of its own under the value's name (lane w1106g): a gradient in a setting. Its statement asks for the array first
+    (`RuleStatement.arg`) and for the number only where none was given, so nothing of one call's number stays in a binding. A few
+    range compares; asked for a node with such a tensor alone."""
+    return rule >= VALUES_FIRST and rule <= VALUES_LAST
 
 
 def fn_rule_extent(rule: Int) -> Int:

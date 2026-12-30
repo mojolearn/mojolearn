@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_embeddings.mojo b/autograd/function_rules_embeddings.mojo
+--- a/autograd/function_rules_embeddings.mojo
++++ b/autograd/function_rules_embeddings.mojo
+@@ -579,3 +579,3 @@
+         if call.output == 5:
+-            made = s.p.div(s.p.mul(total, total), s.p.sum(s.p.mul(weight, weight), [1]))
++            made = s.p.div(s.p.mul(total, total), s.hold(s.p.sum(s.p.mul(weight, weight), [1])))  # SABOTAGE w1106e-size-held (lane w1106g)
+         else:

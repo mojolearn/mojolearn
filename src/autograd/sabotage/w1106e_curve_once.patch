@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_fits.mojo b/autograd/function_rules_fits.mojo
+--- a/autograd/function_rules_fits.mojo
++++ b/autograd/function_rules_fits.mojo
+@@ -612,3 +612,3 @@
+             bends.append(row[j] if row[j] >= 0 else s.p.full([curves, 1], Float32(0)))
+-        steps.append(_moving(s, short[k]))
++        steps.append(s.p.scale(_moving(s, short[k]), Float32(-1)))  # SABOTAGE w1106e-curve-once (lane w1106g)
+     var system = s.hold(s.p.reshape(s.p.join(bends, 1), [curves, p, p]))

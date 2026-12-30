@@ -7451,3 +7451,49 @@ w1106e-variance-of-rest	autograd/sabotage/w1106e_variance_of_rest.patch	capi	cpu
 w1106e-mean-held	autograd/sabotage/w1106e_mean_held.patch	capi	cpu+gpu	core:identity.w1106e.gradient-of-columns	Lane w1106e: autograd/function_rules_columns.mojo columns_state leaves the mean out of the variance: 25 is WRONG on both columns.
 w1106e-scale-added	autograd/sabotage/w1106e_scale_added.patch	capi	cpu+gpu	core:identity.w1106e.gradient-of-columns	Lane w1106e: columns_state adds a scale it should multiply by: 226 and 13 are WRONG on both columns.
 w1106e-last-shard	autograd/sabotage/w1106e_last_shard.patch	capi	cpu+gpu	core:identity.w1106e.gradient-of-columns	Lane w1106e: _shards gives the last shard for the sum: 0 for 2, WRONG on both columns.
+w1106e-step-undamped	autograd/sabotage/w1106e_step_undamped.patch	capi	cpu+gpu	core:identity.w1106e.gradient-of-simulated-paths	Lane w1106g: the variance's step keeps all of the move: WRONG on both columns.
+w1106e-pull-forgotten	autograd/sabotage/w1106e_pull_forgotten.patch	capi	cpu+gpu	core:identity.w1106e.gradient-of-simulated-paths	Lane w1106g: the pull to the mean is not read: WRONG on both columns.
+w1106e-factor-uncorrected	autograd/sabotage/w1106e_factor_uncorrected.patch	capi	cpu+gpu	core:identity.w1106e.gradient-of-simulated-paths	Lane w1106g: the growth without half the variance: WRONG on both columns.
+w1106e-strike-held	autograd/sabotage/w1106e_strike_held.patch	capi	cpu+gpu	core:identity.w1106e.gradient-of-simulated-prices	Lane w1106g: the price does not move with the strike: WRONG on both columns.
+w1106e-discount-held	autograd/sabotage/w1106e_discount_held.patch	capi	cpu+gpu	core:identity.w1106e.gradient-of-simulated-prices	Lane w1106g: the discount is held: WRONG on both columns.
+w1106e-level-forgotten	autograd/sabotage/w1106e_level_forgotten.patch	capi	cpu+gpu	core:identity.w1106e.gradient-of-simulated-prices	Lane w1106g: half of the mean gain: WRONG on both columns.
+w1106e-image-halved	autograd/sabotage/w1106e_image_halved.patch	capi	cpu+gpu	core:identity.w1106e.gradient-of-images	Lane w1106g: half of the image's move: WRONG on both columns.
+w1106e-field-held	autograd/sabotage/w1106e_field_held.patch	capi	cpu+gpu	core:identity.w1106e.gradient-of-images	Lane w1106g: the warp does not move with its field: WRONG on both columns.
+w1106e-second-lost	autograd/sabotage/w1106e_second_lost.patch	capi	cpu+gpu	core:identity.w1106e.gradient-of-images	Lane w1106g: the second field of a composition is held: WRONG on both columns.
+w1106e-jump-forgotten	autograd/sabotage/w1106e_jump_forgotten.patch	capi	cpu+gpu	core:identity.w1106e.gradient-of-field-steps	Lane w1106g: the flux without its jump: WRONG on both columns.
+w1106e-steepening-held	autograd/sabotage/w1106e_steepening_held.patch	capi	cpu+gpu	core:identity.w1106e.gradient-of-field-steps	Lane w1106g: Burgers' product is held: WRONG on both columns.
+w1106e-merge-below-lost	autograd/sabotage/w1106e_merge_below_lost.patch	capi	cpu+gpu	core:identity.w1106e.gradient-of-trees-and-intervals	Lane w1106g: a merge below another is not read: WRONG on both columns.
+w1106e-residual-held	autograd/sabotage/w1106e_residual_held.patch	capi	cpu+gpu	core:identity.w1106e.gradient-of-trees-and-intervals	Lane w1106g: the calibration's targets are held: WRONG on both columns.
+w1106e-lag-held	autograd/sabotage/w1106e_lag_held.patch	capi	cpu+gpu	core:identity.w1106e.gradient-of-trees-and-intervals	Lane w1106g: the products by lag are held: WRONG on both columns.
+w1106e-weight-unsquared	autograd/sabotage/w1106e_weight_unsquared.patch	capi	cpu+gpu	core:identity.w1106e.gradient-of-scores-and-draws	Lane w1106g: a survival where its square belongs: WRONG on both columns.
+w1106e-row-misplaced	autograd/sabotage/w1106e_row_misplaced.patch	capi	cpu+gpu	core:identity.w1106e.gradient-of-scores-and-draws	Lane w1106g: every drawn row is the first: WRONG on both columns.
+w1106e-risk-mean-held	autograd/sabotage/w1106e_risk_mean_held.patch	capi	cpu+gpu	core:identity.w1106e.gradient-of-scores-and-draws	Lane w1106g: the risk set's mean is held: WRONG on both columns.
+w1106e-lowest-held	autograd/sabotage/w1106e_lowest_held.patch	capi	cpu+gpu	core:identity.w1106e.gradient-of-scores-and-draws	Lane w1106g: the least of a feature's scores is held: WRONG on both columns.
+w1106e-parameter-unturned	autograd/sabotage/w1106e_parameter_unturned.patch	capi	cpu+gpu	core:identity.w1106e.gradient-of-roots-found	Lane w1106g: the implicit rule's sign: WRONG on both columns.
+w1106e-point-itself	autograd/sabotage/w1106e_point_itself.patch	capi	cpu+gpu	core:identity.w1106e.gradient-of-roots-found	Lane w1106g: a fixed point taken for a root: WRONG on both columns.
+w1106e-value-of-the-point	autograd/sabotage/w1106e_value_of_the_point.patch	capi	cpu+gpu	core:identity.w1106e.gradient-of-minima-found	Lane w1106g: the least value without its own move: WRONG on both columns.
+w1106e-precision-as-covariance	autograd/sabotage/w1106e_precision_as_covariance.patch	capi	cpu+gpu	core:identity.w1106e.gradient-of-penalized-paths	Lane w1106g: the precision moves as the covariance does: WRONG on both columns.
+w1106e-grid-held	autograd/sabotage/w1106e_grid_held.patch	capi	cpu+gpu	core:identity.w1106e.gradient-of-penalized-paths	Lane w1106g: the path's own alphas are held: WRONG on both columns.
+w1106e-edge-lost	autograd/sabotage/w1106e_edge_lost.patch	capi	cpu+gpu	core:identity.w1106e.gradient-of-penalized-paths	Lane w1106g: the column that enters a least-angle path is not read: WRONG on both columns.
+w1106e-curvature-lost	autograd/sabotage/w1106e_curvature_lost.patch	capi	cpu+gpu	core:identity.w1106e.gradient-of-penalized-paths	Lane w1106g: the Cox curvature without the mean's square: WRONG on both columns.
+w1106e-scenario-held	autograd/sabotage/w1106e_scenario_held.patch	capi	cpu+gpu	core:identity.w1106e.gradient-of-tail-portfolios-and-curves	Lane w1106g: the binding scenarios are held: WRONG on both columns.
+w1106e-curve-once	autograd/sabotage/w1106e_curve_once.patch	capi	cpu+gpu	core:identity.w1106e.gradient-of-tail-portfolios-and-curves	Lane w1106g: the fitted curve's sign: WRONG on both columns.
+w1106e-freedom-held	autograd/sabotage/w1106e_freedom_held.patch	capi	cpu+gpu	core:identity.w1106e.gradient-of-tail-portfolios-and-curves	Lane w1106g: a gene's p-value does not move with Welch's degrees of freedom: WRONG on both columns.
+w1106e-lags-even	autograd/sabotage/w1106e_lags_even.patch	capi	cpu+gpu	core:identity.w1106e.gradient-of-tail-portfolios-and-curves	Lane w1106g: every lag weighs the same: WRONG on both columns.
+w1106e-degree-held	autograd/sabotage/w1106e_degree_held.patch	capi	cpu+gpu	core:identity.w1106e.gradient-of-embeddings	Lane w1106g: the degrees that divide the vectors are held: WRONG on both columns.
+w1106e-weights-held	autograd/sabotage/w1106e_weights_held.patch	capi	cpu+gpu	core:identity.w1106e.gradient-of-embeddings	Lane w1106g: the barycenter weights are held: WRONG on both columns.
+w1106e-stress-upward	autograd/sabotage/w1106e_stress_upward.patch	capi	cpu+gpu	core:identity.w1106e.gradient-of-embeddings	Lane w1106g: the stress' implicit rule has the other sign: WRONG on both columns.
+w1106e-triplet-held	autograd/sabotage/w1106e_triplet_held.patch	capi	cpu+gpu	core:identity.w1106e.gradient-of-embeddings	Lane w1106g: the singular vectors are held: WRONG on both columns.
+w1106e-symmetry-lost	autograd/sabotage/w1106e_symmetry_lost.patch	capi	cpu+gpu	core:identity.w1106e.gradient-of-embeddings	Lane w1106g: the sources do not turn: WRONG on both columns.
+w1106e-factor-held	autograd/sabotage/w1106e_factor_held.patch	capi	cpu+gpu	core:identity.w1106e.gradient-of-embeddings	Lane w1106g: H H' is held: WRONG on both columns.
+w1106e-neighbour-further	autograd/sabotage/w1106e_neighbour_further.patch	capi	cpu+gpu	core:identity.w1106e.gradient-of-places-and-columns	Lane w1106g: the distances' sum moves the bandwidth, not their mean: WRONG on both columns.
+w1106e-quantile-held	autograd/sabotage/w1106e_quantile_held.patch	capi	cpu+gpu	core:identity.w1106e.gradient-of-places-and-columns	Lane w1106g: the lower quantile is held: WRONG on both columns.
+w1106e-pixel-once	autograd/sabotage/w1106e_pixel_once.patch	capi	cpu+gpu	core:identity.w1106e.gradient-of-places-and-columns	Lane w1106g: a pair of pixels counts once: WRONG on both columns.
+w1106e-size-held	autograd/sabotage/w1106e_size_held.patch	capi	cpu+gpu	core:identity.w1106e.gradient-of-places-and-columns	Lane w1106g: the weights' squares are held: WRONG on both columns.
+w1106e-shift-lost	autograd/sabotage/w1106e_shift_lost.patch	capi	cpu+gpu	core:identity.w1106e.gradient-of-places-and-columns	Lane w1106g: the variance added without the means' distance: WRONG on both columns.
+w1106e-tail-turned	autograd/sabotage/w1106e_tail_turned.patch	capi	cpu+gpu	core:identity.w1106e.gradient-of-places-and-columns	Lane w1106g: the p-value's sign: WRONG on both columns.
+w1106e-sphere-held	autograd/sabotage/w1106e_sphere_held.patch	capi	cpu+gpu	core:identity.w1106e.gradient-of-orbits	Lane w1106g: the distance does not move the angle on the sphere: WRONG on both columns.
+w1106e-node-turned	autograd/sabotage/w1106e_node_turned.patch	capi	cpu+gpu	core:identity.w1106e.gradient-of-orbits	Lane w1106g: the node turns the other way: WRONG on both columns.
+w1106e-anomaly-held	autograd/sabotage/w1106e_anomaly_held.patch	capi	cpu+gpu	core:identity.w1106e.gradient-of-orbits	Lane w1106g: the eccentric anomaly is held: WRONG on both columns.
+w1106e-clock-stopped	autograd/sabotage/w1106e_clock_stopped.patch	capi	cpu+gpu	core:identity.w1106e.gradient-of-orbits	Lane w1106g: the steps of the motion are held: WRONG on both columns.
+w1106e-bulge-even	autograd/sabotage/w1106e_bulge_even.patch	capi	cpu+gpu	core:identity.w1106e.gradient-of-orbits	Lane w1106g: J2 pulls along the axis as across it: WRONG on both columns.

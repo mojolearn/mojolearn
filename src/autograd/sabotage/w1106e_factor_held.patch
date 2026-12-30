@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_embeddings.mojo b/autograd/function_rules_embeddings.mojo
+--- a/autograd/function_rules_embeddings.mojo
++++ b/autograd/function_rules_embeddings.mojo
+@@ -456,3 +456,3 @@
+     var gram = s.p.matmul(h, turned)
+-    var short = s.p.sub(s.p.matmul(x, turned), s.p.matmul(w, gram))
++    var short = s.p.sub(s.p.matmul(x, turned), s.p.matmul(w, s.hold(gram)))  # SABOTAGE w1106e-factor-held (lane w1106g)
+     var names: List[String] = [String("r"), String("i"), String("m")]

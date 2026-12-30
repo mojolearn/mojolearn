@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_fits.mojo b/autograd/function_rules_fits.mojo
+--- a/autograd/function_rules_fits.mojo
++++ b/autograd/function_rules_fits.mojo
+@@ -372,3 +372,3 @@
+         var second = s.p.matmul(s.p.transpose(s.p.mul(held, s.p.transpose(s.p.sum(q, [0])))), held)
+-        var bend = s.p.scale(s.p.sub(second, s.p.matmul(s.p.transpose(mean), mean)), Float32(1.0 / Float64(n)))
++        var bend = s.p.scale(second, Float32(1.0 / Float64(n)))  # SABOTAGE w1106e-curvature-lost (lane w1106g)
+         var both = s.p.mul(inside, s.p.transpose(inside))

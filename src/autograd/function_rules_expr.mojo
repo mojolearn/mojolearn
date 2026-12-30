@@ -642,6 +642,9 @@ def _eval(mut g: RuleGraph, text: String, names: List[String], ids: List[Int]) r
             var j = i
             while j < n and (_is_digit(Int(view[j])) or Int(view[j]) == ord(".") or Int(view[j]) == ord("e")):  # small-loop(a number)
                 j += 1
+                # (lane w1106g: 1e-9 is one number; it was read as "1e", less 9)
+                if j + 1 < n and Int(view[j - 1]) == ord("e") and Int(view[j]) == ord("-") and _is_digit(Int(view[j + 1])):
+                    j += 1
             values.append(g.number(atof(rule_slice(text, i, j))))
             operand = False
             i = j
@@ -721,11 +724,16 @@ def rule_build(mut g: RuleGraph, text: String, names: List[String], ids: List[In
     var pieces = rule_cut(text, ord(";"))
     for j in range(len(pieces) - 1):  # small-loop(the named parts: at most a handful)
         var view = pieces[j].as_bytes()
-        var at = 0
+        var first = 0
+        while first < len(view) and Int(view[first]) == ord(" "):  # small-loop(the spaces after the part before)
+            first += 1
+        var at = first
         while at < len(view) and Int(view[at]) != ord("="):  # small-loop(one name)
             at += 1
         var made = _eval(g, rule_slice(pieces[j], at + 1, len(view)), known, nodes)
-        known.append(rule_slice(pieces[j], 0, at))
+        # (lane w1106g: the name without the spaces before it: "A=..; B=..", as the formulas of the stated rules are written,
+        # named its second part " B", which no expression finds)
+        known.append(rule_slice(pieces[j], first, at))
         nodes.append(made)
     var answers = List[Int]()
     var parts = rule_cut(pieces[len(pieces) - 1], ord("&"))

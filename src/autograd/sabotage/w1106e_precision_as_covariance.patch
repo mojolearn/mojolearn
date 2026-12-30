@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_fits.mojo b/autograd/function_rules_fits.mojo
+--- a/autograd/function_rules_fits.mojo
++++ b/autograd/function_rules_fits.mojo
+@@ -187,3 +187,3 @@
+     if call.output == 1:
+-        return s.p.sub(precision, turned)
++        return s.p.add(precision, turned)  # SABOTAGE w1106e-precision-as-covariance (lane w1106g)
+     return s.p.add(w, s.p.matmul(s.p.matmul(w, turned), w))

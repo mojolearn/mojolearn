@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_paths.mojo b/autograd/function_rules_paths.mojo
+--- a/autograd/function_rules_paths.mojo
++++ b/autograd/function_rules_paths.mojo
+@@ -220,3 +220,3 @@
+         var share = s.p.narrow(carried, 1, k, 1)
+-        var kept = s.p.mul(share, moved)
++        var kept = moved  # SABOTAGE w1106e-step-undamped (lane w1106g)
+         moved = s.p.add(kept, s.p.narrow(push, 1, k, 1))

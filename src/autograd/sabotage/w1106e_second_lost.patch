@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_fields.mojo b/autograd/function_rules_fields.mojo
+--- a/autograd/function_rules_fields.mojo
++++ b/autograd/function_rules_fields.mojo
+@@ -331,3 +331,3 @@
+         parts.append(s.p.reshape(read_there, dims))
+-    var made = s.p.add(second, s.p.join(parts, 0))
++    var made = s.p.add(s.hold(second), s.p.join(parts, 0))  # SABOTAGE w1106e-second-lost (lane w1106g)
+     _checked(s, made, s.answer)
