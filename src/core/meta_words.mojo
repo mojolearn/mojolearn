@@ -140,10 +140,11 @@ comptime META_SELECT_UNFITTED = (
 #: (a PACK that adopted it into its clone's hold, as the public door's member
 #: set adopted each fitted member). No block is answered.
 comptime META_EXPORT_RELEASE = 1048576
-#: `call.flags` of MEMBER_OP_EXPORT with `MEMBER_BLOCK_NOTICES`, family-local (2^22, above MEMBER_HELD_CARRY): the warnings
-#: of a fit that REFUSED, answered once after it (core/member_state_ops.mojo `_refused_notices`); rows 0 when the last fit
-#: returned, or was refused before it reached this state.
-comptime META_EXPORT_REFUSED = 4194304
+#: `call.flags` of MEMBER_OP_EXPORT with `MEMBER_BLOCK_NOTICES`, family-local (2^45: no shared call flag and no other
+#: member's; 2^22, its first value, is the shared MEMBER_X_CSR): the warnings of a fit that REFUSED, answered once after it
+#: (core/member_state_ops.mojo `_refused_notices`); rows 0 when the last fit returned, or was refused before it reached this
+#: state. This is its one definition: ensemble/ensemble_member.mojo and x_prep/meta_iterimp_owner.mojo read it.
+comptime META_EXPORT_REFUSED = 35184372088832
 
 
 # ---- the nested clone (core/meta_admit.mojo, moved unchanged)
