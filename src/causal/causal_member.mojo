@@ -72,7 +72,7 @@ from core.member_abi import (
     member_dtype_bytes, member_outputs_in_result, MEMBER_OP_OUTPUTS, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_X_QUERY,
 )
 from core.member_device_io import (
-    MemberHanded, MemberHandoff, member_handoff_copy, member_handoff_home, member_handoff_new, member_handoff_part,
+    MemberHanded, MemberHandoff, member_handoff_home, member_handoff_new, member_handoff_part,
     member_handoff_finite, member_handoff_route, member_w_home, member_word_view, member_y_home,
 )
 from core.member_kept import MemberKept, member_kept, member_kept_word
