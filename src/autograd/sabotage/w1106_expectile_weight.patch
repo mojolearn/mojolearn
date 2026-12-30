@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_samples.mojo b/autograd/function_rules_samples.mojo
---- a/autograd/function_rules_samples.mojo
-+++ b/autograd/function_rules_samples.mojo
+diff --git a/metricsfn/rules_samples.mojo b/metricsfn/rules_samples.mojo
+--- a/metricsfn/rules_samples.mojo
++++ b/metricsfn/rules_samples.mojo
 @@ -1169,3 +1169,3 @@
      var t = s.p.reshape(s.answer, dims)
 -    var share = s.formula(String("where(gt(x,t),a,1-a)"), [String("x"), String("t"), String("a")], [x, t, alpha])

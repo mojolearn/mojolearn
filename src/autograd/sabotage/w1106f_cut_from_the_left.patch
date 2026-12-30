@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_samples.mojo b/autograd/function_rules_samples.mojo
---- a/autograd/function_rules_samples.mojo
-+++ b/autograd/function_rules_samples.mojo
+diff --git a/metricsfn/rules_samples.mojo b/metricsfn/rules_samples.mojo
+--- a/metricsfn/rules_samples.mojo
++++ b/metricsfn/rules_samples.mojo
 @@ -1041,3 +1041,3 @@
              return -1
 -        var part = s.p.narrow(_ranked(s, x), -1, cut if from_left else 0, kept)

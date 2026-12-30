@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_samples.mojo b/autograd/function_rules_samples.mojo
---- a/autograd/function_rules_samples.mojo
-+++ b/autograd/function_rules_samples.mojo
+diff --git a/metricsfn/rules_samples.mojo b/metricsfn/rules_samples.mojo
+--- a/metricsfn/rules_samples.mojo
++++ b/metricsfn/rules_samples.mojo
 @@ -546,3 +546,3 @@
      var pooled = s.p.scale(s.log(s.p.scale(total, Float32(1.0 / (whole - k)))), Float32(whole - k))
 -    var correction = 1.0 + (inverse - 1.0 / (whole - k)) / (3.0 * (k - 1.0))

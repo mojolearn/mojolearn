@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_matrix_laws.mojo b/autograd/function_rules_matrix_laws.mojo
---- a/autograd/function_rules_matrix_laws.mojo
-+++ b/autograd/function_rules_matrix_laws.mojo
+diff --git a/metricsfn/rules_matrix_laws.mojo b/metricsfn/rules_matrix_laws.mojo
+--- a/metricsfn/rules_matrix_laws.mojo
++++ b/metricsfn/rules_matrix_laws.mojo
 @@ -441,3 +441,3 @@
          var own = s.formula(String("-n*p*log(p)"), [String("n"), String("p")], [s.constant(number), law])
 -        return _last_sum(s, s.p.add(single, own))

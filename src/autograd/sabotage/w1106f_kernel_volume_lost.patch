@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_samples.mojo b/autograd/function_rules_samples.mojo
---- a/autograd/function_rules_samples.mojo
-+++ b/autograd/function_rules_samples.mojo
+diff --git a/metricsfn/rules_samples.mojo b/metricsfn/rules_samples.mojo
+--- a/metricsfn/rules_samples.mojo
++++ b/metricsfn/rules_samples.mojo
 @@ -1455,3 +1455,3 @@
      var volume = s.p.reshape(s.part(logs, 1, List[Int]()), [1])
 -    var level = s.formula(String("log(w)-0.5*(q+v)-0.9189385332046727*d"),

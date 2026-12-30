@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_matrix_laws.mojo b/autograd/function_rules_matrix_laws.mojo
---- a/autograd/function_rules_matrix_laws.mojo
-+++ b/autograd/function_rules_matrix_laws.mojo
+diff --git a/metricsfn/rules_matrix_laws.mojo b/metricsfn/rules_matrix_laws.mojo
+--- a/metricsfn/rules_matrix_laws.mojo
++++ b/metricsfn/rules_matrix_laws.mojo
 @@ -309,3 +309,3 @@
          if not inverted:
 -            return s.p.scale(s.p.add(squares, pairs), Float32(df))

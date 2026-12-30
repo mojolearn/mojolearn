@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_samples.mojo b/autograd/function_rules_samples.mojo
---- a/autograd/function_rules_samples.mojo
-+++ b/autograd/function_rules_samples.mojo
+diff --git a/metricsfn/rules_samples.mojo b/metricsfn/rules_samples.mojo
+--- a/metricsfn/rules_samples.mojo
++++ b/metricsfn/rules_samples.mojo
 @@ -440,3 +440,3 @@
          return -1
 -    return s.formula(String("e*sqrt(a/n+m*m)"), [String("e"), String("a"), String("m"), String("n")],

@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_discrete.mojo b/autograd/function_rules_discrete.mojo
---- a/autograd/function_rules_discrete.mojo
-+++ b/autograd/function_rules_discrete.mojo
+diff --git a/metricsfn/rules_discrete.mojo b/metricsfn/rules_discrete.mojo
+--- a/metricsfn/rules_discrete.mojo
++++ b/metricsfn/rules_discrete.mojo
 @@ -54,3 +54,3 @@
  betanbinom|n-,a,b|S|where(gt(a,1),n*b/(a-1),1/0)|where(gt(a,2),n*b*(n+a-1)*(a+b-1)/((a-1)*(a-1)*(a-2)),1/0)
 -binom|n-,p|D:-&where(eq(n,0),0,-n*binom.pmf(K,n-1,p))|n*p|n*p*(1-p)

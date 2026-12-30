@@ -3,10 +3,6 @@
 """THE FUNCTIONS WHOSE RULE IS THEIR OWN FORMULA (lane w1106, 2026-12-29; docs/plans/SCIENTIFIC_COMPOSITION.md part (d), T4): the
 one frame (autograd/function_rule_state.mojo) around the families' statements, a hundred numbers a family from 20000 on:
 
-  autograd/function_rules_likelihood.mojo   nnlf, moment, expect and fit of the continuous laws
-  autograd/function_rules_discrete.mojo     cdf, sf, mean, var, std and stats of the discrete laws
-  autograd/function_rules_samples.mojo      the statistics of samples
-  autograd/function_rules_matrix_laws.mojo  the laws of vectors and matrices
   autograd/function_rules_curves.mojo       fits and calculus of interpolate
   autograd/function_rules_optima.mojo       constrained problems at their active set, quasi-Newton formulas
   autograd/function_rules_tables.mojo       scores of columns and clusterings, covariances, points, heights, symmetric maps
@@ -21,7 +17,8 @@ one frame (autograd/function_rule_state.mojo) around the families' statements, a
   autograd/function_rules_records.mojo      heights, intervals, scores and summaries (from 21784)
   autograd/function_rules_fits.mojo         fits by their optimality conditions (from 21788)
   autograd/function_rules_embeddings.mojo   embeddings, splits, orbits and solvers of a line (from 21792)
-  (MOVED OUT to their own units' rows, lanes w1110 and w1110b: rotations, signal's systems, ndimage's windows, images, pde)
+  (MOVED OUT to their own units' rows, lanes w1110 and w1110b: the laws, the statistics, rotations,
+  signal's systems, matrix functions, ndimage's windows, images, pde)
   autograd/function_rules_orders.mojo       special functions with a complex answer, or one for every order
   autograd/function_rules_networks.mojo     the losses and backwards of training and neuralops (22000 on; its own `rule`)
 
@@ -31,14 +28,6 @@ once per binding. State: none. Unsafe memory operations: none."""
 from autograd.function_rule_kit import RuleBuild, RuleCall
 from autograd.function_rule_state import RuleStatement, STATED_NO_RULE, stated_close, stated_open
 from autograd.function_rule_state import stated_reads_all as _reads_all  # lane w1110: moved there, unchanged
-from autograd.function_rules_likelihood import (
-    fn_likelihood_find, fn_likelihood_outputs, fn_likelihood_state, fn_likelihood_words,
-)
-from autograd.function_rules_discrete import DISCRETE_FIRST, fn_discrete_find, fn_discrete_state, fn_discrete_words
-from autograd.function_rules_samples import SAMPLES_FIRST, fn_samples_find, fn_samples_state, fn_samples_words
-from autograd.function_rules_matrix_laws import (
-    MATRIX_LAWS_FIRST, fn_matrix_laws_find, fn_matrix_laws_state, fn_matrix_laws_words,
-)
 from autograd.function_rules_orders import (
     ORDERS_FIRST, fn_orders_find, fn_orders_outputs, fn_orders_state, fn_orders_words,
 )
@@ -106,22 +95,12 @@ def fn_stated_find(name: String) raises -> Int:
         table = studies_find(name)  # lane w1106e
     if table < 0:
         table = columns_find(name)
-    if table >= 0:
-        return table
-    var rule = fn_likelihood_find(name)
-    if rule < 0:
-        rule = fn_discrete_find(name)
-    if rule < 0:
-        rule = fn_samples_find(name)
-    if rule < 0:
-        rule = fn_matrix_laws_find(name)
-    return rule
+    return table
 
 
 def fn_stated_words(name: String) raises -> String:
     """What the rule of `name` serves, for the refusal of what it does not; empty: nothing to add. Error path only."""
-    return (fn_likelihood_words(name) + fn_discrete_words(name) + fn_samples_words(name) + fn_matrix_laws_words(name)
-            + fn_orders_words(name) + fn_curves_words(name) + fn_optima_words(name)
+    return (fn_orders_words(name) + fn_curves_words(name) + fn_optima_words(name)
             + fn_tables_words(name) + fn_choices_words(name) + fn_networks_words(name)
             + sparse_words(name) + make_words(name) + graphs_words(name) + studies_words(name)
             + columns_words(name) + paths_words(name) + records_words(name)
@@ -153,15 +132,7 @@ def _state(rule: Int, call: RuleCall, mut s: RuleStatement) raises -> Int:
         return fn_optima_state(call, s)
     if rule >= CURVES_FIRST:
         return fn_curves_state(call, s)
-    if rule >= ORDERS_FIRST:
-        return fn_orders_state(rule, call, s)
-    if rule >= MATRIX_LAWS_FIRST:
-        return fn_matrix_laws_state(rule, call, s)
-    if rule >= SAMPLES_FIRST:
-        return fn_samples_state(rule, call, s)
-    if rule >= DISCRETE_FIRST:
-        return fn_discrete_state(rule, call, s)
-    return fn_likelihood_state(rule, call, s)
+    return fn_orders_state(rule, call, s)
 
 
 # (`_takes_array` and `_reads_all`: lane w1110 moved them, unchanged, to autograd/function_rule_state.mojo
@@ -172,23 +143,14 @@ def fn_stated_rule(rule: Int, call: RuleCall, mut r: RuleBuild) raises -> Bool:
     """The programs of `rule` for this node into `r`; False: no rule for these arguments."""
     if rule >= NETWORKS_FIRST:  # lane w1106i: a family with rules of its own beside its formulas
         return fn_networks_rule(rule, call, r)
-    if call.complex and rule < ORDERS_FIRST:
-        return False
-    # (the laws' fits and the solvers read numbers and programs of the call in ways of their own)
-    if rule >= SAMPLES_FIRST and (rule < OPTIMA_FIRST or rule >= TABLES_FIRST):
+    # (the solvers read numbers and programs of the call in ways of their own)
+    if rule < OPTIMA_FIRST or rule >= TABLES_FIRST:
         if not _reads_all(call, rule < CHOICES_FIRST + 100):
             return False
     # the function's other outputs its statement reads, and their extents (none: one number)
     var outputs = List[Int]()
     var dims = List[List[Int]]()
-    if rule < DISCRETE_FIRST:
-        outputs = fn_likelihood_outputs(rule, call)
-        for _ in range(len(outputs)):  # small-loop(a fit's parameters)
-            dims.append(List[Int]())
-    elif (call.name == "stats.boxcox" or call.name == "stats.yeojohnson") and call.output == 0 and call.at("lmbda") < 0:
-        outputs.append(1)  # (the lambda the function chose)
-        dims.append(List[Int]())
-    elif rule >= SPARSE_FIRST and rule <= SPARSE_LAST:  # lane w1106e
+    if rule >= SPARSE_FIRST and rule <= SPARSE_LAST:  # lane w1106e
         if rule >= COLUMNS_FIRST:
             columns_outputs(call, outputs, dims)
         elif rule >= GRAPHS_FIRST:
@@ -212,7 +174,7 @@ def fn_stated_rule(rule: Int, call: RuleCall, mut r: RuleBuild) raises -> Bool:
         fn_optima_outputs(call, outputs, dims)
     elif rule >= CURVES_FIRST:
         fn_curves_outputs(call, outputs, dims)
-    elif rule >= ORDERS_FIRST:
+    else:
         fn_orders_outputs(call, outputs, dims)
     for side in range(2):  # small-loop(the backward's program, then the guard's)
         var s = stated_open(call, r, side, outputs, dims)

@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_matrix_laws.mojo b/autograd/function_rules_matrix_laws.mojo
---- a/autograd/function_rules_matrix_laws.mojo
-+++ b/autograd/function_rules_matrix_laws.mojo
+diff --git a/metricsfn/rules_matrix_laws.mojo b/metricsfn/rules_matrix_laws.mojo
+--- a/metricsfn/rules_matrix_laws.mojo
++++ b/metricsfn/rules_matrix_laws.mojo
 @@ -492,3 +492,3 @@
          var kappa = s.p.reshape(s.answer, [1, 1])
 -        var slope = s.formula(String("1/(1-r*r-(d-1)*r/k)"), [String("r"), String("k"), String("d")],

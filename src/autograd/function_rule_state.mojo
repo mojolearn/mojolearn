@@ -53,7 +53,7 @@ rule in what moves) raises STATED_NO_RULE: the node then has no rule and is refu
 BROADCASTING. `_meet` sums a gradient over the axes its value was repeated along (`RuleProgram.sum_to`: one session sum over
 those axes in ascending order, the session's own fixed fold on every column).
 
-A TIE. The greatest or least of a slice is shared equally by the values equal to it, as autograd/function_rules_stats.mojo's;
+A TIE. The greatest or least of a slice is shared equally by the values equal to it, as metricsfn/rules_stats.mojo's;
 minimum and maximum of two equal values give each half, as the session's own operations do.
 
 IDENTITY. Session operations and the library's functions in one order, float32 between them: the same bits on every column.
@@ -78,6 +78,8 @@ from autograd.function_rules_special import SPECIAL_RULES, SPECIAL_GUARDS
 from autograd.function_node_words import OPS_FUNCTION
 from autograd.function_rule_parts import STATED_LINEAR
 from autograd.rule_door import RuleAsk, RULE_OP_INLINE, rule_door_call
+from core.json_schema_value import json_number_value  # `stated_number`
+from core.native_json_value import JsonDoc, JSON_NUMBER, json_kind, json_member, json_parse
 from core.member_dtypes import MEMBER_F32
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_NUMBERS
 from core.verify_c import verify_c_function_find, verify_c_function_signature  # `stated_reads_all`
@@ -472,6 +474,30 @@ def stated_reads_all(call: RuleCall, settled: Bool) raises -> Bool:
             signature = verify_c_function_signature(verify_c_function_find(call.name))
         if _takes_array(signature, call.keys[k]):
             return False
+    return True
+
+
+def stated_number(call: RuleCall, name: String, mut value: Float64) raises -> Bool:
+    """Argument `name` where the call gives it as one number, a named value or {"@array": number} (a number of an array argument
+    reaches a rule as a tensor, whose value it cannot read). (Moved here unchanged from the likelihoods' module, lane w1110b:
+    five families read a number so.)"""
+    if call.at(name) >= 0:
+        value = call.real(name, 0.0)
+        return not call.is_text(name)
+    if call.arguments.byte_length() == 0:
+        return False
+    var doc = JsonDoc()
+    var raw = List[UInt8](capacity=call.arguments.byte_length())
+    raw.extend(call.arguments.as_bytes())
+    var root = json_parse(doc, raw)
+    var at = json_member(doc, root, name)
+    if at < 0:
+        return False
+    if json_kind(doc, at) != JSON_NUMBER:
+        at = json_member(doc, at, String("@array"))
+        if at < 0 or json_kind(doc, at) != JSON_NUMBER:
+            return False
+    value = json_number_value(doc.text[at].copy())
     return True
 
 

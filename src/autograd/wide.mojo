@@ -5,7 +5,7 @@
 operations, and the session's width is float32: the library's own functions inside a rule compute in float64 and are
 rounded once, but every operation BETWEEN them rounded again, so a derivative that is a difference of float64 function
 values (the second differences of digammas in a variance's slope) lost what float32 cannot hold
-(autograd/function_rules_quantiles.mojo PRECISION). This operation is those operations in float64.
+(metricsfn/rules_quantiles.mojo PRECISION). This operation is those operations in float64.
 
 A WIDE VALUE is an array of float64 numbers in the session's float32 words, two a number (autograd/wide_ops.mojo): a tensor
 of the array's own shape but for its last axis, which is twice as long; an array of no axis and a constant are one number,

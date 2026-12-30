@@ -40,14 +40,11 @@ vendor and the host column, so the same bits):
   log_softmax                                               operations' backward; logsumexp's `b` and return_sign have
                                                             no rule
   the elementwise functions of special                      autograd/function_rules_special.mojo, a row a function
-  logpdf, pdf, cdf, logcdf, sf and logsf of the             autograd/function_rules_laws.mojo, one rule and a row a law
-  continuous distributions of stats
-  their ppf, isf, mean, var, std and entropy                autograd/function_rules_quantiles.mojo (lane w915)
-The last three are read by autograd/function_rules_expr.mojo, with arrays of any shapes that broadcast.
+The last is read by autograd/function_rules_expr.mojo, with arrays of any shapes that broadcast.
   MOVED OUT, each answered by the rows of its own family's units (lanes w1110, w1110b): linear algebra
   (decomposition/rule_rows_linalg.mojo), the rotations (astro/rule_rows_rotations.mojo), fft and signal
-  (signal/rule_rows_signal.mojo), images and ndimage's windows (image/rule_rows_image.mojo), pde (pde/rule_rows_pde.mojo)
-  the summary statistics                                    autograd/function_rules_stats.mojo
+  (signal/rule_rows_signal.mojo), images and ndimage's windows (image/rule_rows_image.mojo), pde (pde/rule_rows_pde.mojo),
+  the distributions (metricsfn/rule_rows_laws.mojo), the statistics (metricsfn/rule_rows_samples.mojo)
   the solvers over a saved program (root, minimize,          autograd/function_rules_solvers.mojo (lane w883), which
   least_squares, curve_fit, solve_ivp)                      derives them: the implicit function theorem at the
                                                             solution, the sensitivity of the solver's own steps
@@ -56,8 +53,8 @@ The last three are read by autograd/function_rules_expr.mojo, with arrays of any
   astro, utils.extmath, special.zetac and voigt_profile)
   what the library differentiates under another name          autograd/function_rules_served.mojo (audit w1097a)
   (a layer's _backward, the Greeks, rosen_der, ...)
-  statistics, tests, likelihoods, fits, laws of vectors     autograd/function_rules_stated.mojo (lane w1106): each rule is the
-  and matrices, discrete laws' cdf and summaries            function's own formula, differentiated by function_rule_state.mojo
+  fits, tables, sparse matrices, simulated paths, ..        autograd/function_rules_stated.mojo (lane w1106): each rule is the
+                                                            function's own formula, differentiated by function_rule_state.mojo
   the fitted maps of an ESTIMATOR ("PCA.transform")         autograd/member_rules.mojo (lane w887): the gradient in X
                                                             of a method on a fitted state, a line a method
 These (lanes w882, w883, w887) are written with autograd/function_rule_kit.mojo: they answer any visible output of their
@@ -79,25 +76,20 @@ from autograd.function_node_words import FnGuard
 from autograd.function_node_words import FN_EXTENT_NONE, FN_EXTENT_DET, FN_EXTENT_KEPT, FN_EXTENT_PAIRS  # lane w1026
 from autograd.function_rules_build import rule_input as _input, rule_output as _output
 from autograd.function_rules_expr import (
-    fn_special_rule, fn_special_programs, fn_row_programs, fn_law_rule, fn_law_programs, rule_cut, rule_row,
-    fn_rule_words,
+    fn_special_rule, fn_special_programs, fn_row_programs, fn_rule_words,
 )
 # lane w1110: the door this module answers behind, and what the session asked the families directly before it
 from autograd.rule_door import (
     RuleAsk, RuleMade, RULE_OP_FIND, RULE_OP_BUILD, RULE_OP_INLINE, RULE_OP_EXTENT, RULE_OP_UNMET, RULE_OP_FAILED,
-    RULE_OP_WORDS, RULE_OP_MEMBER, RULE_OP_FIT_KEYS, RULE_OP_STATE, RULE_OP_ROW, RULE_T_PAIRS, RULE_T_PARTS,
-    RULE_T_VALUES, RULE_T_SOLVER, RULE_T_WARNED, RULE_T_MOVES, RULE_STATE_KERNEL, RULE_STATE_KERNEL_LIST,
-    RULE_STATE_KERNEL_HELD, RULE_STATE_THETA, RULE_TABLE_SPECIAL, RULE_TABLE_SPECIAL_GUARDS, RULE_TABLE_LAW,
-    RULE_TABLE_MASS, RULE_WORDS_NET_MOVED,
+    RULE_OP_WORDS, RULE_OP_MEMBER, RULE_OP_FIT_KEYS, RULE_OP_STATE, RULE_T_PAIRS, RULE_T_PARTS, RULE_T_VALUES,
+    RULE_T_SOLVER, RULE_T_WARNED, RULE_T_MOVES, RULE_STATE_KERNEL, RULE_STATE_KERNEL_LIST, RULE_STATE_KERNEL_HELD,
+    RULE_STATE_THETA, RULE_WORDS_NET_MOVED,
 )
 from autograd.rule_door import rule_record_names, rule_record_outs, rule_record_numbers, rule_record_notices
-from autograd.function_rules_special import SPECIAL_RULES, SPECIAL_GUARDS
-from autograd.function_rules_laws import LAW_RULES, MASS_RULES
 from autograd.function_rules_solvers import (
     FN_RULE_SOLVERS_LAST, fn_solver_unmet, fn_solver_failed, fn_solver_extent, fn_solver_words,
 )
 from autograd.function_rules_metrics import fn_metrics_words
-from autograd.function_rules_quantiles import fn_quantile_words
 from autograd.function_rules_maps import fn_maps_words
 from autograd.function_rules_served import fn_served_words
 from autograd.member_rules import fn_member_params, member_rule_words
@@ -116,10 +108,8 @@ from autograd.member_rules_series import MEMBER_FIT_Y
 from autograd.member_kernel_text import member_theta_text, member_kernel_text, member_kernel_list_text
 from autograd.member_kernel_held import member_kernel_held
 from autograd.rule_op_words import ROW_ADJOINT_LOGSUMEXP
-# lane w882: the rules of the summary statistics
 from autograd.nn_cbw import _split_nodes
 from autograd.function_rule_kit import RuleBuild, RuleCall, rule_built, rule_constants_of, rule_inline_made
-from autograd.function_rules_stats import FN_RULE_STATS_FIRST, fn_stats_find, fn_stats_rule
 # lane w883: the solvers' rules (the numbers after the statistics')
 from autograd.function_rules_solvers import FN_RULE_SOLVERS, FN_RULE_SOLVE_IVP, fn_solver_rule_find, fn_solver_rule
 # lane w918: the metrics and the distances (8886 .. 8899, the numbers after the solvers')
@@ -130,10 +120,6 @@ from autograd.member_rules import FN_RULE_MEMBER_FIRST, FN_RULE_MEMBER_LAST, fn_
 from autograd.function_rules_maps import FN_RULE_MAPS_FIRST, fn_maps_find, fn_maps_rule
 # audit w1097a: the derivatives the library has under another name (8960 .. 8966)
 from autograd.function_rules_served import FN_RULE_SERVED_FIRST, fn_served_find, fn_served_rule
-# lane w915: the continuous distributions' quantiles and summaries (8950 .. 8959)
-from autograd.function_rules_quantiles import (
-    FN_RULE_QUANTILES, FN_RULE_QUANTILES_LAST, fn_quantile_find, fn_quantile_programs,
-)
 # lane w1100: the implicit steps of solve_ivp (autograd/rules_implicit_ivp.mojo), which hands every other solver rule on
 from autograd.rules_implicit_ivp import fn_implicit_solver_rule
 
@@ -147,9 +133,8 @@ comptime FN_RULE_NONE = -1
 comptime FN_RULE_LOGSUMEXP = 0
 # (a family that moved keeps its numbers, and this module is never asked for one: autograd/rule_rows.mojo asks the family's
 # rows first, and the split form asks the unit that answered FIND)
-#: the special functions' rows from here, the distributions' from FN_RULE_LAW (lane w881)
+#: the special functions' rows from here (lane w881; the distributions' from 2000000: metricsfn/rule_rows_laws.mojo)
 comptime FN_RULE_SPECIAL = 1000000
-comptime FN_RULE_LAW = 2000000
 
 #: THE ARGUMENTS AN ANSWER DOES NOT DEPEND ON (lane w906), a line a function ("path#k" for its output k): the gradient of
 #: each is 0 and its rule gives none. Any other argument a rule gives no gradient for is refused by name (`_built`). A
@@ -169,7 +154,6 @@ sparse.linalg.cg,sparse.linalg.bicgstab,sparse.linalg.gmres,sparse.linalg.minres
 sparse.linalg.lsqr,sparse.linalg.lsmr|x0
 sparse.linalg.eigsh,sparse.linalg.eigs,sparse.linalg.svds,sparse.linalg.eigsh#1,sparse.linalg.eigs#1,sparse.linalg.svds#1,sparse.linalg.svds#2|v0,Minv,Minv.data,OPinv,OPinv.data
 sparse.linalg.lobpcg,sparse.linalg.lobpcg#1|X,M,M.data
-stats.moment|a
 ConstantKernel.__call__,WhiteKernel.__call__,Sum.__call__,Product.__call__,Exponentiation.__call__,CompoundKernel.__call__|X,Y
 GaussianProcessRegressor.predict|X
 StandardScaler.transform|@fit
@@ -193,10 +177,6 @@ def fn_rule_find(name: String) raises -> Int:
         var row = fn_special_rule(name)
         if row >= 0:
             return FN_RULE_SPECIAL + row
-    if name.startswith("stats."):
-        var row = fn_law_rule(name)
-        if row >= 0:
-            return FN_RULE_LAW + row
     return _built_find(name)  # lane w882: the rules written with autograd/function_rule_kit.mojo
 
 
@@ -294,9 +274,6 @@ def _build(ask: RuleAsk, mut made: RuleMade) raises:
         if ask.output == 0 and ask.out_dtype != MEMBER_C64 and ask.out_dtype != MEMBER_C128:
             ruled = _logsumexp(ask.keys, ask.values, ask.array_keys, ask.in_shapes, ask.in_ids, ask.out_shape,
                                forward, backward, saved)
-    elif rule >= FN_RULE_LAW:
-        ruled = fn_law_programs(ask.name, ask.keys, ask.values, ask.array_keys, ask.array_inputs, ask.in_shapes,
-                                ask.in_ids, ask.needs, ask.out_shape, forward, backward, saved)
     elif rule >= FN_RULE_SPECIAL:
         # lane w893: the rule's guard, where a finite value has no derivative (function_rules_special.mojo SPECIAL_GUARDS)
         var condition = OpsProgram()
@@ -309,7 +286,7 @@ def _build(ask: RuleAsk, mut made: RuleMade) raises:
             guard.text = words^
             swap(guard.program, condition)
             _split_nodes(guard.program, guard.ints, guard.fs)
-    elif ((rule >= FN_RULE_STATS_FIRST and rule <= FN_RULE_MEMBER_LAST)  # lanes w882, w883, w887
+    elif ((rule >= FN_RULE_SOLVERS and rule <= FN_RULE_MEMBER_LAST)  # lanes w883, w887
           or (rule >= FN_RULE_STATED_FIRST and rule <= FN_RULE_STATED_LAST)):  # lane w1106
         var complex = ask.out_dtype == MEMBER_C64 or ask.out_dtype == MEMBER_C128
         var call = RuleCall(ask.name, ask.keys, ask.values, ask.array_keys, ask.array_inputs, ask.in_shapes, ask.in_ids,
@@ -333,10 +310,9 @@ def _inline(ask: RuleAsk, mut made: RuleMade) raises:
     """RULE_OP_INLINE: the rule of a function that a STATEMENT of another rule calls (autograd/function_rule_state.mojo
     `_pull_call`, whose statements these are, moved here whole by lane w1110 so that the deriver imports no family): the
     rule's three programs and, in `made.guard`, its own condition as a program and its words (not split: the deriver writes
-    it into the statement's guard). The families a statement may call are the ones it could before: the quantiles' and the
-    laws' for a function of stats, else the maps' (linear algebra's, the filters', convolutions' and transforms' are their
-    families' rows', asked before this module). `ask.tail`: the device the statement's own calls carry. `made.ruled` False: no rule in what moves;
-    `made.text` then names the array a rule gave no gradient (" in 'a'"), where that is why. Once per call of a statement
+    it into the statement's guard). Of this module's families a statement may call the maps' (linear algebra's, the
+    filters', the transforms' and the laws' are their families' rows', asked before this module). `ask.tail`: the device the
+    statement's own calls carry. `made.ruled` False: no rule in what moves; `made.text` then names the array a rule gave no gradient (" in 'a'"), where that is why. Once per call of a statement
     per binding."""
     var call = RuleCall(ask.name, ask.keys, ask.values, ask.array_keys, ask.array_inputs, ask.in_shapes, ask.in_ids,
                         ask.out_shape, ask.output, False)
@@ -348,31 +324,18 @@ def _inline(ask: RuleAsk, mut made: RuleMade) raises:
     var condition = OpsProgram()
     var condition_words = String("")
     var ruled = False
-    if ask.name.startswith("stats."):
-        _opened(ask, forward)
-        var quantile = fn_quantile_find(ask.name)
-        if quantile >= 0:
-            var own = FnGuard()
-            ruled = fn_quantile_programs(quantile, call, ask.needs, forward, backward, saved, own)
-            if ruled and own.text.byte_length() > 0:
-                condition_words = own.text.copy()
-                swap(condition, own.program)
-        else:
-            ruled = fn_law_programs(ask.name, ask.keys, ask.values, ask.array_keys, ask.array_inputs, ask.in_shapes,
-                                    ask.in_ids, ask.needs, ask.out_shape, forward, backward, saved)
-    else:
-        var build = RuleBuild(call, ask.needs)
-        build.backward.tail = ask.tail.copy()
-        var rule = fn_maps_find(ask.name)
-        if rule >= 0:
-            ruled = fn_maps_rule(rule, call, build)
-        if ruled:
-            # an array that moves and that the rule gave no gradient has none here either: `finish` would answer zeros for it
-            var left_out = String("")
-            if not rule_inline_made(call, build, forward, backward, saved, condition, condition_words, left_out):
-                made.text = String(" in '") + left_out + "'"
-                made.ruled = False
-                return
+    var build = RuleBuild(call, ask.needs)
+    build.backward.tail = ask.tail.copy()
+    var rule = fn_maps_find(ask.name)
+    if rule >= 0:
+        ruled = fn_maps_rule(rule, call, build)
+    if ruled:
+        # an array that moves and that the rule gave no gradient has none here either: `finish` would answer zeros for it
+        var left_out = String("")
+        if not rule_inline_made(call, build, forward, backward, saved, condition, condition_words, left_out):
+            made.text = String(" in '") + left_out + "'"
+            made.ruled = False
+            return
     var guard = FnGuard()
     guard.text = condition_words^
     swap(guard.program, condition)
@@ -411,22 +374,6 @@ def _family_words(name: String) raises -> String:
     if name.startswith("metrics.") or name.startswith("spatial."):
         return fn_metrics_words(name)  # lane w918
     return String("")
-
-
-def _row(ask: RuleAsk, mut made: RuleMade) raises:
-    """RULE_OP_ROW: the row of one of the expression differentiator's tables that names `ask.name`, and its line."""
-    var row = String("")
-    var line = -1
-    if ask.table == RULE_TABLE_SPECIAL:
-        line = rule_row(SPECIAL_RULES, ask.name, row)
-    elif ask.table == RULE_TABLE_SPECIAL_GUARDS:
-        line = rule_row(SPECIAL_GUARDS, ask.name, row)
-    elif ask.table == RULE_TABLE_LAW:
-        line = rule_row(LAW_RULES, ask.name, row)
-    elif ask.table == RULE_TABLE_MASS:
-        line = rule_row(MASS_RULES, ask.name, row)
-    made.number = line
-    made.text = row^
 
 
 def rule_rows_rules(operation: Int, ask: RuleAsk, mut made: RuleMade) raises -> Bool:
@@ -476,7 +423,8 @@ def rule_rows_rules(operation: Int, ask: RuleAsk, mut made: RuleMade) raises -> 
         if ask.name == RULE_WORDS_NET_MOVED:
             made.text += member_net_moved()
             return False
-        made.text += (_family_words(ask.name) + fn_rule_words(ask.name) + fn_quantile_words(ask.name)
+        # (`fn_rule_words` knows the laws too, whose words are metricsfn/rule_rows_laws.mojo's)
+        made.text += (_family_words(ask.name) + (fn_rule_words(ask.name) if ask.name.startswith("special.") else String(""))
                       + fn_maps_words(ask.name) + fn_served_words(ask.name) + member_rule_words(ask.name)
                       + fn_solver_words(ask.name))
         return False
@@ -502,23 +450,16 @@ def rule_rows_rules(operation: Int, ask: RuleAsk, mut made: RuleMade) raises -> 
         elif ask.table == RULE_STATE_THETA:
             made.text = member_theta_text(ask.state)
         return True
-    if operation == RULE_OP_ROW:
-        _row(ask, made)
-        return made.number >= 0
     raise Error("RuntimeError: mojolearn: internal error: the rule door has no operation " + String(operation))
 
 
 def _built_find(name: String) raises -> Int:
     """The rule of `name` among those written with autograd/function_rule_kit.mojo, FN_RULE_NONE when none has it."""
-    var rule = fn_stats_find(name)
-    if rule < 0:
-        rule = fn_solver_rule_find(name)  # lane w883
+    var rule = fn_solver_rule_find(name)  # lane w883
     if rule < 0:
         rule = fn_metrics_find(name)  # lane w918
     if rule < 0:
         rule = fn_member_find(name)  # lane w887
-    if rule < 0:
-        rule = fn_quantile_find(name)  # lane w915
     if rule < 0:
         rule = fn_maps_find(name)  # lane w919
     if rule < 0:
@@ -538,14 +479,12 @@ def _built(rule: Int, call: RuleCall, needs: List[Bool], arguments: String, exte
     rule left out a gradient that is asked."""
     if call.has_empty_list():
         return False
-    if rule >= FN_RULE_QUANTILES and rule <= FN_RULE_QUANTILES_LAST:  # lane w915 (it writes its programs itself, as a law's)
-        return fn_quantile_programs(rule, call, needs, forward, backward, saved, guard)
     var build = RuleBuild(call, needs)
     var ruled: Bool
     # THE LADDER (lane w927, the join): one test a family, from the largest first number down, so each range ends where
-    # the one above it begins and no two tests can take one number: members 9000 .. 9999, maps 8968 .. 8989, quantiles
-    # 8950 .. 8959 (answered above), served 8960 .. 8966, metrics 8886 .. 8899, solvers 8880 .. 8885, statistics 8860. The
-    # numbers between are those of the families that moved. A `find` answers numbers of its own range only
+    # the one above it begins and no two tests can take one number: members 9000 .. 9999, maps 8968 .. 8989, served
+    # 8960 .. 8966, metrics 8886 .. 8899, solvers 8880 .. 8885. The numbers between are those of the families that moved. A
+    # `find` answers numbers of its own range only
     if rule >= FN_RULE_STATED_FIRST:  # lane w1106: 20000 .. 29999, past the members'
         ruled = fn_stated_rule(rule, call, build)
     elif rule >= FN_RULE_MEMBER_FIRST:  # lane w887
@@ -558,8 +497,6 @@ def _built(rule: Int, call: RuleCall, needs: List[Bool], arguments: String, exte
         ruled = fn_metrics_rule(rule, call, build)
     elif rule >= FN_RULE_SOLVERS:  # lane w883 (lane w1100: solve_ivp's implicit method first, every other as it was)
         ruled = fn_implicit_solver_rule(rule, call, build, arguments, extent)
-    elif rule >= FN_RULE_STATS_FIRST:
-        ruled = fn_stats_rule(rule, call, build)
     else:
         return False
     if not ruled:

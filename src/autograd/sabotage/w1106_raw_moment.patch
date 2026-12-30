@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_likelihood.mojo b/autograd/function_rules_likelihood.mojo
---- a/autograd/function_rules_likelihood.mojo
-+++ b/autograd/function_rules_likelihood.mojo
+diff --git a/metricsfn/rules_likelihood.mojo b/metricsfn/rules_likelihood.mojo
+--- a/metricsfn/rules_likelihood.mojo
++++ b/metricsfn/rules_likelihood.mojo
 @@ -58,3 +58,3 @@
  dweibull|E*exp(lgamma(1+n/c))
 -erlang,gamma|exp(lgamma(a+n)-lgamma(a))

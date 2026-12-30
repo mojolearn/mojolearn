@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_quantiles.mojo b/autograd/function_rules_quantiles.mojo
---- a/autograd/function_rules_quantiles.mojo
-+++ b/autograd/function_rules_quantiles.mojo
+diff --git a/metricsfn/rules_quantiles.mojo b/metricsfn/rules_quantiles.mojo
+--- a/metricsfn/rules_quantiles.mojo
++++ b/metricsfn/rules_quantiles.mojo
 @@ -594,3 +594,3 @@
          elif form == _VAR:
 -            var two = a.g.number(2.0)

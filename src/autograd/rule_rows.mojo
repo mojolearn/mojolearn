@@ -23,6 +23,8 @@ from autograd.rule_rows_rules import rule_rows_rules
 from decomposition.rule_rows_linalg import rule_rows_linalg
 from astro.rule_rows_rotations import rule_rows_rotations
 from image.rule_rows_image import rule_rows_image
+from metricsfn.rule_rows_laws import rule_rows_laws
+from metricsfn.rule_rows_samples import rule_rows_samples
 from pde.rule_rows_pde import rule_rows_pde
 from signal.rule_rows_signal import rule_rows_signal
 
@@ -38,6 +40,10 @@ def _asked(operation: Int, ask: RuleAsk, mut made: RuleMade) raises:
     if rule_rows_image(operation, ask, made):  # image's, medimg's and ndimage's (unit image)
         return
     if rule_rows_pde(operation, ask, made):  # pde's (unit stats)
+        return
+    if rule_rows_laws(operation, ask, made):  # the distributions' (units tails, dists and theirs, statfit)
+        return
+    if rule_rows_samples(operation, ask, made):  # the statistics' (units statfn and prepfn)
         return
     _ = rule_rows_rules(operation, ask, made)
 

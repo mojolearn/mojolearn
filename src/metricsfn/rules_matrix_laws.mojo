@@ -27,10 +27,9 @@ a spanning tree and distances other than Euclid's in qmc.geometric_discrepancy.
 
 CARE: once per node, output and set of shapes; the loops are over coordinates of a cdf. State: none. Unsafe memory operations: none."""
 from autograd.function_rule_kit import RuleCall, RULE_EQ, RULE_GT
-from autograd.function_rule_state import RuleStatement, stated_beside as _beside
+from autograd.function_rule_state import RuleStatement, stated_beside as _beside, stated_number
 from autograd.function_rule_steps import _counting
 from autograd.rule_text import rule_cut, rule_row
-from autograd.function_rules_likelihood import stated_number
 
 comptime MATRIX_LAWS_FIRST = 20300
 

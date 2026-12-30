@@ -120,6 +120,19 @@ def _spread(mut p: RuleProgram, v: Int, dims: List[Int]) raises -> Int:
     return v if same else p.add(v, none)
 
 
+def _from_last(mut p: RuleProgram, v: Int, axis: Int) raises -> Int:
+    """v's last axis moved to stand at `axis`."""
+    var order = List[Int]()
+    var last = p.rank(v) - 1
+    for k in range(last):  # small-loop(the axes)
+        if k == axis:
+            order.append(last)
+        order.append(k)
+    if axis == last:
+        order.append(last)
+    return p.permute(v, order)
+
+
 def _counting(mut p: RuleProgram, n: Int) raises -> Int:
     """0, 1, .., n - 1."""
     var ones = p.full([n], Float32(1))

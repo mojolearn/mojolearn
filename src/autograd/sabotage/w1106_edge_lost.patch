@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_likelihood.mojo b/autograd/function_rules_likelihood.mojo
---- a/autograd/function_rules_likelihood.mojo
-+++ b/autograd/function_rules_likelihood.mojo
+diff --git a/metricsfn/rules_likelihood.mojo b/metricsfn/rules_likelihood.mojo
+--- a/metricsfn/rules_likelihood.mojo
++++ b/metricsfn/rules_likelihood.mojo
 @@ -408,3 +408,3 @@
          by_loc = s.p.sub(by_loc, edge)
 -        by_scale = s.p.sub(by_scale, turned)

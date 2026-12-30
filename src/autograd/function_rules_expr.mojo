@@ -18,7 +18,7 @@ THE EXPRESSIONS. Numbers, names, + - * /, a sign, parentheses, calls, and names 
                        values are never needed, their derivatives are
   ld(x, c) = log(1 + c x) / c, x at c = 0; ldc(x, c) = d ld / dc; ldp(x, c) = (1 + c x) ldc(x, c), which is
                        finite where 1 + c x = 0; asinh(x)
-  gent(x) = 1 - (x - 1) psi'(x), the slope of the gamma law's entropy (autograd/function_rules_quantiles.mojo)
+  gent(x) = 1 - (x - 1) psi'(x), the slope of the gamma law's entropy (metricsfn/rules_quantiles.mojo)
 They become a graph of nodes, each kept once (`put`), numbers folded, and only the nodes a gradient reads are written to
 the program (`rule_finish`).
 

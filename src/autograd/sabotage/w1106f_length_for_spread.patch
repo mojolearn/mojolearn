@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_samples.mojo b/autograd/function_rules_samples.mojo
---- a/autograd/function_rules_samples.mojo
-+++ b/autograd/function_rules_samples.mojo
+diff --git a/metricsfn/rules_samples.mojo b/metricsfn/rules_samples.mojo
+--- a/metricsfn/rules_samples.mojo
++++ b/metricsfn/rules_samples.mojo
 @@ -987,3 +987,3 @@
          return s.p.scale(length, Float32(-1))  # (1 less it: the constant moves nothing)
 -    var spread = s.p.sqrt(s.p.scale(s.log(length), Float32(-2)))

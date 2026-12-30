@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_samples.mojo b/autograd/function_rules_samples.mojo
---- a/autograd/function_rules_samples.mojo
-+++ b/autograd/function_rules_samples.mojo
+diff --git a/metricsfn/rules_power_transform.mojo b/metricsfn/rules_power_transform.mojo
+--- a/metricsfn/rules_power_transform.mojo
++++ b/metricsfn/rules_power_transform.mojo
 @@ -1376,3 +1376,3 @@
      var slopes = rule_pull(s, f, one, [from_x, lam])
 -    var by_x = s.p.scale(s.p.div(slopes[0], slopes[1]), Float32(-1))

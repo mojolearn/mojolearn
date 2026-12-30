@@ -33,13 +33,11 @@ and kappa3 are x^c of a Beta prime variable; rice and foldnorm Kummer's function
 (E below); triang and loguniform integrals of powers.
 
 CARE: once per node, output and set of shapes; the loops are over shapes and an order. State: none. Unsafe memory operations: none."""
-from core.native_json_value import JsonDoc, JSON_NUMBER, json_kind, json_member, json_parse
-from core.json_schema_value import json_number_value
 from autograd.function_rule_kit import RuleCall, RULE_EQ, RULE_LE
-from autograd.function_rule_state import RuleStatement
+from autograd.function_rule_state import RuleStatement, stated_number
 from autograd.function_rules_expr import RuleGraph, rule_array_names, rule_build, rule_cut, rule_diff, rule_row
 from autograd.function_rules_laws import LAW_RULES
-from autograd.function_rules_maps import rule_lowered
+from autograd.function_rule_steps import rule_lowered
 
 comptime LIKELIHOOD_FIRST = 20000
 comptime _NNLF = 20000
@@ -154,29 +152,6 @@ def fn_likelihood_state(rule: Int, call: RuleCall, mut s: RuleStatement) raises 
             return -1
         return _moment(call, s, law, shapes, Int(order))
     return _expect(call, s, law, shapes)
-
-
-def stated_number(call: RuleCall, name: String, mut value: Float64) raises -> Bool:
-    """Argument `name` where the call gives it as one number, a named value or {"@array": number} (a number of an array argument
-    reaches a rule as a tensor, whose value it cannot read)."""
-    if call.at(name) >= 0:
-        value = call.real(name, 0.0)
-        return not call.is_text(name)
-    if call.arguments.byte_length() == 0:
-        return False
-    var doc = JsonDoc()
-    var raw = List[UInt8](capacity=call.arguments.byte_length())
-    raw.extend(call.arguments.as_bytes())
-    var root = json_parse(doc, raw)
-    var at = json_member(doc, root, name)
-    if at < 0:
-        return False
-    if json_kind(doc, at) != JSON_NUMBER:
-        at = json_member(doc, at, String("@array"))
-        if at < 0 or json_kind(doc, at) != JSON_NUMBER:
-            return False
-    value = json_number_value(doc.text[at].copy())
-    return True
 
 
 def _law_args(call: RuleCall, mut s: RuleStatement, shapes: List[String]) raises -> List[Int]:

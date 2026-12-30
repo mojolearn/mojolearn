@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_discrete.mojo b/autograd/function_rules_discrete.mojo
---- a/autograd/function_rules_discrete.mojo
-+++ b/autograd/function_rules_discrete.mojo
+diff --git a/metricsfn/rules_discrete.mojo b/metricsfn/rules_discrete.mojo
+--- a/metricsfn/rules_discrete.mojo
++++ b/metricsfn/rules_discrete.mojo
 @@ -136,3 +136,3 @@
      var end = String("(") + m + "+7)"
 -    return (text + "7*" + _power(String("7"), s) + "*log(" + end + "/7)*exprel((1-(" + s + "))*log(" + end + "/7))+"

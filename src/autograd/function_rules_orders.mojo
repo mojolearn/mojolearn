@@ -23,12 +23,11 @@ REFUSED in words: a complex argument (a pair is not told from two real numbers h
 below 1 of the parabolic cylinder functions.
 
 CARE: once per node, output and set of shapes. State: none; no code but these statements."""
-from autograd.function_rule_kit import RuleCall
-from autograd.function_rule_state import RuleStatement
-from autograd.function_rules_expr import rule_row
-from autograd.function_rules_likelihood import stated_number
-from autograd.function_rules_maps import _counting, _settings
-from autograd.function_rule_kit import rule_mark
+from autograd.function_rule_kit import RuleCall, rule_mark
+from autograd.function_rule_state import RuleStatement, stated_number
+from autograd.function_rule_steps import _counting
+from autograd.function_rules_maps import _settings
+from autograd.rule_text import rule_row
 
 comptime ORDERS_FIRST = 20600
 

@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_samples.mojo b/autograd/function_rules_samples.mojo
---- a/autograd/function_rules_samples.mojo
-+++ b/autograd/function_rules_samples.mojo
+diff --git a/metricsfn/rules_samples.mojo b/metricsfn/rules_samples.mojo
+--- a/metricsfn/rules_samples.mojo
++++ b/metricsfn/rules_samples.mojo
 @@ -796,3 +796,3 @@
              String("B=3*(n*n+27*n-70)*(n+1)*(n+3)/((n-2)*(n+5)*(n+7)*(n+9));W=sqrt(2*(B-1))-1;")
 -            + "Y=g*sqrt((n+1)*(n+3)/(6*(n-2)));asinh(Y*sqrt(0.5*(W-1)))/sqrt(0.5*log(W))",

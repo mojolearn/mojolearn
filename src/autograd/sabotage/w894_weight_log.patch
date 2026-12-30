@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_stats.mojo b/autograd/function_rules_stats.mojo
---- a/autograd/function_rules_stats.mojo
-+++ b/autograd/function_rules_stats.mojo
+diff --git a/metricsfn/rules_stats.mojo b/metricsfn/rules_stats.mojo
+--- a/metricsfn/rules_stats.mojo
++++ b/metricsfn/rules_stats.mojo
 @@ -583,3 +583,3 @@
              var log_of = r.backward._unary(_LOG, ratio)
 -            change = r.backward.scale(log_of, Float32(-1))

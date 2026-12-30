@@ -70,7 +70,7 @@ from autograd.function_rules_expr import RuleGraph, rule_build, rule_diff, rule_
 # lane w1110: the steps twenty rule modules and the deriver read from here are autograd/function_rule_steps.mojo's and
 # autograd/rule_text.mojo's (moved unchanged); imported back, so that `from autograd.function_rules_maps import _index`
 # of the other modules names what it named
-from autograd.function_rule_steps import _formula, rule_lowered, _spread, _counting, _index, _add_at
+from autograd.function_rule_steps import _formula, rule_lowered, _spread, _from_last, _counting, _index, _add_at
 from autograd.rule_text import rule_value_text as _value_text
 
 #: the rules' numbers in the table of autograd/function_rules.mojo: 8968 .. 8989 (all are taken)
@@ -578,18 +578,6 @@ def _to_last(mut p: RuleProgram, v: Int, axis: Int) raises -> Int:
         if k != axis:
             order.append(k)
     order.append(axis)
-    return p.permute(v, order)
-
-
-def _from_last(mut p: RuleProgram, v: Int, axis: Int) raises -> Int:
-    var order = List[Int]()
-    var last = p.rank(v) - 1
-    for k in range(last):  # small-loop(the axes)
-        if k == axis:
-            order.append(last)
-        order.append(k)
-    if axis == last:
-        order.append(last)
     return p.permute(v, order)
 
 

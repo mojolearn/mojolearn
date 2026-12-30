@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_samples.mojo b/autograd/function_rules_samples.mojo
---- a/autograd/function_rules_samples.mojo
-+++ b/autograd/function_rules_samples.mojo
+diff --git a/metricsfn/rules_samples.mojo b/metricsfn/rules_samples.mojo
+--- a/metricsfn/rules_samples.mojo
++++ b/metricsfn/rules_samples.mojo
 @@ -390,3 +390,3 @@
          var sign = String("-") if call.output == 0 else String("+")
 -        return s.formula(String("tanh(0.5*log((1+r)/(1-r))") + sign + "ndtri(c)/sqrt(n-3))",

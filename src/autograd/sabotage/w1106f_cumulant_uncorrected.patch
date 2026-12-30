@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_samples.mojo b/autograd/function_rules_samples.mojo
---- a/autograd/function_rules_samples.mojo
-+++ b/autograd/function_rules_samples.mojo
+diff --git a/metricsfn/rules_samples.mojo b/metricsfn/rules_samples.mojo
+--- a/metricsfn/rules_samples.mojo
++++ b/metricsfn/rules_samples.mojo
 @@ -928,3 +928,3 @@
      var values: List[Int] = [s.constant(n), second, third, fourth]
 -    var k4 = String("(n*(n+1)*C-3*(n-1)*A*A)/((n-1)*(n-2)*(n-3))")

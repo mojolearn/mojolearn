@@ -28,10 +28,6 @@ kurtosis, a NaN given, too few values), and a value of 0 where the derivative di
 of a constant slice; gmean, hmean and pmean of a zero, pmean with p < 1 at any 0). sem of a constant slice is known by its
 least and greatest value: its float32 mean may be one place off them, and its answer then is not 0.
 
-THE POISSON BINOMIAL LAW's mass (stats.poisson_binom.pmf and logpmf in p) is here because p has an axis of its own. The mass
-is linear in each p_i, so its derivative is the mass at p_i = 1 less that at p_i = 0: two calls of the function. So are its cdf and
-sf, sums of masses (lane w1106).
-
 PRECISION. Float32, the session's width. The deviations are taken from a float32 mean, so where |m| is far above the
 deviation s the gradients of tvar, tstd, sem, zscore, skew, kurtosis and moment carry a relative error of the order of
 1e-7 |m| / s, which is what the float32 values themselves carry.
@@ -39,12 +35,13 @@ deviation s the gradients of tvar, tstd, sem, zscore, skew, kurtosis and moment 
 CARE: once per node and set of shapes; the loops are over axes and orders. State: none. Unsafe memory operations: none."""
 from core.d64_words import dsqrt64  # the owned float64 sqrt: a host number that enters the gradient's bits
 from autograd.function_rule_kit import (
-    RuleProgram, RuleCall, RuleBuild, RULE_EQ, RULE_GE, RULE_GT, RULE_LE, RULE_LT, RULE_NE, rule_mark,
+    RuleProgram, RuleCall, RuleBuild, RULE_EQ, RULE_GE, RULE_GT, RULE_LE, RULE_LT,
 )
 from autograd.rankn import rn_broadcast
 
 #: the rules' numbers in the table of autograd/function_rules.mojo: 8860 .. 8879
 comptime FN_RULE_STATS_FIRST = 8860
+comptime FN_RULE_STATS_LAST = 8879
 comptime _MEAN = 8860
 comptime _VAR = 8861
 comptime _STD = 8862
@@ -58,11 +55,9 @@ comptime _GMEAN = 8869
 comptime _HMEAN = 8870
 comptime _PMEAN = 8871
 comptime _DESCRIBE = 8872
-comptime _POISSON_BINOM = 8873
-comptime _MINMAX = 8874
+comptime _MINMAX = 8874  # (8873: metricsfn/rules_poisson_binom.mojo's)
 
-# two session operations the kit has no method for (autograd/ops_api.mojo OPS_EXP, OPS_LOG)
-comptime _EXP = 9
+# a session operation the kit has no method for (autograd/ops_api.mojo OPS_LOG)
 comptime _LOG = 10
 
 #: the least finite float32: only -inf is below it
@@ -102,16 +97,11 @@ def fn_stats_find(name: String) -> Int:
         return _PMEAN
     if name == "stats.describe":
         return _DESCRIBE
-    if (name == "stats.poisson_binom.pmf" or name == "stats.poisson_binom.logpmf" or name == "stats.poisson_binom.cdf"
-            or name == "stats.poisson_binom.sf"):
-        return _POISSON_BINOM
     return -1
 
 
 def fn_stats_rule(rule: Int, call: RuleCall, mut r: RuleBuild) raises -> Bool:
     """The programs of `rule` for this node into `r`; False: no rule for these arguments (module note)."""
-    if rule == _POISSON_BINOM:
-        return _poisson_binom(call, r)
     var given = call.array("a")
     if given < 0 or call.in_ids[given] or call.in_shapes[given].ndim < 1:
         return False
@@ -607,69 +597,3 @@ def _power_mean(
         return True
     r.refuse_answer(True, String("the mean of a slice is 0, or not a finite number, where it has no derivative"))
     return True
-
-
-def _poisson_binom(call: RuleCall, mut r: RuleBuild) raises -> Bool:
-    """stats.poisson_binom.pmf, logpmf, cdf and sf in p, whose last axis is the trials: the mass at p_i = 1 less that at p_i = 0,
-    over the mass for logpmf (0 where the mass is 0, as every law's). k and loc are whole numbers: no derivative."""
-    var ki = call.array("k")
-    var pi = call.array("p")
-    var li = call.array("loc")
-    if ki < 0 or pi < 0 or call.output != 0 or call.in_ids[pi] or r.wants(ki) or r.wants(li):
-        return False
-    if len(call.array_keys) != (3 if li >= 0 else 2) or call.in_shapes[pi].ndim < 1:
-        return False
-    var logarithm = call.name.endswith(".logpmf")
-    var k = r.keep_input(ki)
-    var probability = r.keep_input(pi)
-    var loc = r.keep_input(li) if li >= 0 else -1
-    var y = r.keep_answer() if logarithm else -1
-    var g = r.gradient()
-    var n = r.backward.dim(probability, -1)
-    # one row a trial: p with that trial's own probability 0, then 1
-    var dims = r.backward.lead(probability, 1)
-    dims.append(1)
-    dims.append(n)
-    var line = r.backward.reshape(probability, dims)
-    var others = r.backward.pattern(n, RULE_NE)
-    var own = r.backward.pattern(n, RULE_EQ)
-    var failed = r.backward.mul(line, others)
-    var passed = r.backward.add(failed, own)
-    var args: List[Int] = [_beside(r.backward, k, call.in_ids[ki]), failed]
-    var members = rule_mark(String("k"), 0) + ", " + rule_mark(String("p"), 1)
-    if li >= 0:
-        args.append(_beside(r.backward, loc, call.in_ids[li]))
-        members += ", " + rule_mark(String("loc"), 2)
-    var each = call.out_shape.dims()
-    each.append(n)
-    var without = r.backward.call(call.name, args, members, each)
-    args[1] = passed
-    var with_it = r.backward.call(call.name, args, members, each)
-    var last = call.out_shape.dims()
-    last.append(1)
-    var slope: Int
-    if logarithm:
-        var log_mass = r.backward.reshape(y, last)
-        var gained = r.backward.sub(with_it, log_mass)
-        var lost = r.backward.sub(without, log_mass)
-        var more = r.backward._unary(_EXP, gained)
-        var fewer = r.backward._unary(_EXP, lost)
-        var change = r.backward.sub(more, fewer)
-        var least = r.backward.number(log_mass, _LEAST)
-        var outside = r.backward.compare(RULE_LE, log_mass, least)
-        var none = r.backward.number(change, Float32(0))
-        slope = r.backward.pick(outside, none, change)
-    else:
-        slope = r.backward.sub(with_it, without)
-    var per = r.backward.reshape(g, last)
-    var dp = r.backward.mul(slope, per)
-    r.give(pi, dp)
-    return True
-
-
-def _beside(mut p: RuleProgram, v: Int, ids: Bool) raises -> Int:
-    """v with one more axis of length 1 at its end."""
-    var values = _numbers(p, v) if ids else v
-    var dims = p.dims(v)
-    dims.append(1)
-    return p.reshape(values, dims)

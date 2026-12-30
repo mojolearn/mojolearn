@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_likelihood.mojo b/autograd/function_rules_likelihood.mojo
---- a/autograd/function_rules_likelihood.mojo
-+++ b/autograd/function_rules_likelihood.mojo
+diff --git a/metricsfn/rules_likelihood.mojo b/metricsfn/rules_likelihood.mojo
+--- a/metricsfn/rules_likelihood.mojo
++++ b/metricsfn/rules_likelihood.mojo
 @@ -492,4 +492,4 @@
          by_x = part if by_x < 0 else s.p.add(by_x, part)
 -    by_x = s.p.scale(by_x, Float32(-1))

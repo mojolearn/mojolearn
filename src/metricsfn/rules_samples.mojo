@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE STATISTICS OF SAMPLES AS THEIR OWN FORMULAS (lane w1106, 2026-12-29; docs/plans/SCIENTIFIC_COMPOSITION.md part (d) T4): the
-functions of scipy.stats and the quantiles of arrays that are no moment of one sample (autograd/function_rules_stats.mojo has
+functions of scipy.stats and the quantiles of arrays that are no moment of one sample (metricsfn/rules_stats.mojo has
 those). Each statement (autograd/function_rule_state.mojo) is the function's definition, over the last axis of its samples once
 the reduced axes are moved there and merged (`_lines`); the backward is derived from it.
 
@@ -32,11 +32,14 @@ pair of order statistics, distributions fitted by a search (anderson of the othe
 CARE: once per node, output and set of shapes. State: none. Unsafe memory operations: none."""
 from core.d64_words import dsqrt64  # the owned float64 sqrt: the window of an entropy is a whole number made of it
 from autograd.function_rule_kit import RuleCall, RULE_EQ, RULE_GE, RULE_GT, RULE_LE, RULE_LT, RULE_NE
-from autograd.function_rule_state import RuleStatement, rule_pull
-from autograd.function_rules_expr import rule_array_names, rule_cut, rule_row
+from autograd.function_rule_state import RuleStatement, stated_number
+from autograd.function_rule_steps import _counting, _from_last, _spread
 from autograd.function_rules_laws import LAW_RULES
-from autograd.function_rules_likelihood import stated_number
-from autograd.function_rules_maps import _counting, _from_last, _spread
+from autograd.rule_text import rule_array_names, rule_cut, rule_row
+from metricsfn.rules_power_transform import (
+    lines_centred as _centred, lines_end as _end, lines_extent as _extent, lines_total as _total,
+    power_best_lambda as _best_lambda, power_jacobian as _jacobian, power_transformed as _transformed,
+)
 
 comptime SAMPLES_FIRST = 20200
 
@@ -134,25 +137,9 @@ def _lines(call: RuleCall, mut s: RuleStatement, v: Int, default: Int) raises ->
     return s.p.reshape(moved, dims)
 
 
-def _end(s: RuleStatement, v: Int) -> List[Int]:
-    """v's last axis, as the list a sum takes."""
-    var one: List[Int] = [s.p.rank(v) - 1]
-    return one^
-
-
-def _total(mut s: RuleStatement, v: Int) raises -> Int:
-    var last = _end(s, v)
-    return s.p.sum(v, last)
-
-
 def _average(mut s: RuleStatement, v: Int) raises -> Int:
     var last = _end(s, v)
     return s.mean(v, last)
-
-
-def _centred(mut s: RuleStatement, v: Int) raises -> Int:
-    var middle = _average(s, v)
-    return s.p.sub(v, middle)
 
 
 def _squares(mut s: RuleStatement, v: Int) raises -> Int:
@@ -160,10 +147,6 @@ def _squares(mut s: RuleStatement, v: Int) raises -> Int:
     var d = _centred(s, v)
     var each = s.p.mul(d, d)
     return _total(s, each)
-
-
-def _extent(s: RuleStatement, v: Int) -> Int:
-    return s.p.dim(v, -1)
 
 
 def _ranked(mut s: RuleStatement, v: Int) raises -> Int:
@@ -1341,44 +1324,7 @@ def _posteriors(call: RuleCall, mut s: RuleStatement, name: String) raises -> In
 
 
 # ------------------------------------------------------------------------------------------------ power transforms
-def _transformed(mut s: RuleStatement, x: Int, lam: Int, johnson: Bool) raises -> Int:
-    if not johnson:
-        return s.special(String("boxcox"), [x, lam])
-    return s.formula(String("where(ge(x,0),boxcox1p(where(ge(x,0),x,0),l),-boxcox1p(where(ge(x,0),0,-x),2-l))"),
-                     [String("x"), String("l")], [x, lam])
-
-
-def _transform_slope(mut s: RuleStatement, x: Int, lam: Int, johnson: Bool) raises -> Int:
-    """The transform's derivative in lambda, L^2 / 2 1F1(2; 3; lambda L) with L = log x (autograd/function_rules_special.mojo)."""
-    if not johnson:
-        return s.formula(String("L=log(x);0.5*L*L*hyp1f1(2,3,l*L)"), [String("x"), String("l")], [x, lam])
-    return s.formula(String("L=log1p(abs(x));P=where(ge(x,0),l,2-l);0.5*L*L*hyp1f1(2,3,P*L)"), [String("x"), String("l")], [x, lam])
-
-
-def _jacobian(mut s: RuleStatement, x: Int, johnson: Bool) raises -> Int:
-    """The sum of log dy/dx over lambda - 1."""
-    var logs = (s.formula(String("where(ge(x,0),log1p(where(ge(x,0),x,0)),-log1p(where(ge(x,0),0,-x)))"), [String("x")], [x])
-                if johnson else s.log(x))
-    return _total(s, logs)
-
-
-def _best_lambda(mut s: RuleStatement, x: Int, answer: Int, johnson: Bool) raises -> Int:
-    """The lambda of the largest log likelihood as a function of the sample: F = sum log dy/dx' - n sum c t / sum c^2 = 0, c the
-    centred transform, t its derivative in lambda (centred with it); dlambda = -F_x dx / F_lambda."""
-    var lam = s.hold(s.p.reshape(answer, [1]))
-    var n = Float64(_extent(s, x))
-    var from_x = s.hold(x)
-    var c = _centred(s, _transformed(s, from_x, lam, johnson))
-    var t = _transform_slope(s, from_x, lam, johnson)
-    var ratio = s.p.div(_total(s, s.p.mul(c, t)), _total(s, s.p.mul(c, c)))
-    var f = s.p.sub(_jacobian(s, from_x, johnson), s.p.scale(ratio, Float32(n)))
-    var one = s.p.full(s.p.dims(f), Float32(1))
-    var slopes = rule_pull(s, f, one, [from_x, lam])
-    var by_x = s.p.scale(s.p.div(slopes[0], slopes[1]), Float32(-1))
-    var steps = s.p.mul(s.p.sub(x, from_x), s.hold(by_x))
-    return s.p.add(lam, _total(s, steps))
-
-
+# (the transforms and the best lambda: metricsfn/rules_power_transform.mojo, imported above under the names used here)
 def _power_transforms(call: RuleCall, mut s: RuleStatement, name: String) raises -> Int:
     var johnson = name.startswith("stats.yeojohnson")
     if name.endswith("_llf"):

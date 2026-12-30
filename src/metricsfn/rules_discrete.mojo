@@ -27,15 +27,14 @@ HOW THE ROWS ARE DERIVED
   dlaplace      F = e^(a K) / (1 + e^-a) below 0 and 1 - e^(-a K) / (1 + e^a) from 0 on
   boltzmann, planck   z / (1 - z) = 1 / expm1(lambda) and z / (1 - z)^2 = 1 / (expm1(lambda) (1 - e^-lambda)), z = e^-lambda
   poisson_binom its mean is sum p and its variance sum p (1 - p) over p's last axis; F is linear in each p, by the rule of its mass
-                (autograd/function_rules_stats.mojo)
+                (metricsfn/rules_poisson_binom.mojo)
 No line: nchypergeom_wallenius (its mass is an integral of odds), hypergeom, nhypergeom, randint (whole numbers alone).
 
 CARE: once per node, output and set of shapes. State: none; no code but the table and one statement."""
 from autograd.function_rule_kit import RuleCall, RULE_LE
-from autograd.function_rule_state import RuleStatement
-from autograd.function_rules_expr import rule_array_names, rule_cut, rule_row
-from autograd.function_rules_likelihood import stated_number
-from autograd.function_rules_maps import _counting
+from autograd.function_rule_state import RuleStatement, stated_number
+from autograd.function_rule_steps import _counting
+from autograd.rule_text import rule_array_names, rule_cut, rule_row
 
 comptime DISCRETE_FIRST = 20100
 comptime _CDF = 20100

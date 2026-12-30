@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_matrix_laws.mojo b/autograd/function_rules_matrix_laws.mojo
---- a/autograd/function_rules_matrix_laws.mojo
-+++ b/autograd/function_rules_matrix_laws.mojo
+diff --git a/metricsfn/rules_matrix_laws.mojo b/metricsfn/rules_matrix_laws.mojo
+--- a/metricsfn/rules_matrix_laws.mojo
++++ b/metricsfn/rules_matrix_laws.mojo
 @@ -466,3 +466,3 @@
          else:
 -            y = s.formula(String("b/((a-1)*l)") if call.output == 0 else String("b*b/((a-1)*(a-1)*(a-2))"), names, values)

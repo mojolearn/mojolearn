@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_samples.mojo b/autograd/function_rules_samples.mojo
---- a/autograd/function_rules_samples.mojo
-+++ b/autograd/function_rules_samples.mojo
+diff --git a/metricsfn/rules_samples.mojo b/metricsfn/rules_samples.mojo
+--- a/metricsfn/rules_samples.mojo
++++ b/metricsfn/rules_samples.mojo
 @@ -998,3 +998,3 @@
      var second = s.p.narrow(ordered, -1, high, 1)
 -    return s.p.add(s.p.scale(first, Float32(1.0 - share)), s.p.scale(second, Float32(share)))

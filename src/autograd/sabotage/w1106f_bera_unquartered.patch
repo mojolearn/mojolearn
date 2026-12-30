@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_samples.mojo b/autograd/function_rules_samples.mojo
---- a/autograd/function_rules_samples.mojo
-+++ b/autograd/function_rules_samples.mojo
+diff --git a/metricsfn/rules_samples.mojo b/metricsfn/rules_samples.mojo
+--- a/metricsfn/rules_samples.mojo
++++ b/metricsfn/rules_samples.mojo
 @@ -788,3 +788,3 @@
          var b = _standard_moment(s, x, 4)
 -        var statistic = s.formula(String("n/6*(g*g+0.25*(b-3)*(b-3))"), [String("g"), String("b"), String("n")], [g, b, n])

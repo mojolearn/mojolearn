@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_samples.mojo b/autograd/function_rules_samples.mojo
---- a/autograd/function_rules_samples.mojo
-+++ b/autograd/function_rules_samples.mojo
+diff --git a/metricsfn/rules_power_transform.mojo b/metricsfn/rules_power_transform.mojo
+--- a/metricsfn/rules_power_transform.mojo
++++ b/metricsfn/rules_power_transform.mojo
 @@ -1353,3 +1353,3 @@
      if not johnson:
 -        return s.formula(String("L=log(x);0.5*L*L*hyp1f1(2,3,l*L)"), [String("x"), String("l")], [x, lam])

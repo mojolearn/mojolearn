@@ -30,7 +30,7 @@ from autograd.function_rule_parts import FITS_FIRST
 from autograd.function_rule_state import RuleStatement, STATED_WHOLE, rule_pull
 from autograd.function_rules_expr import rule_row
 from autograd.function_rules_maps import _formula, _index, _spread
-from autograd.function_rules_samples import _best_lambda, _transformed
+from metricsfn.rules_power_transform import power_best_lambda as _best_lambda, power_transformed as _transformed
 
 comptime FIT_NAMES: StaticString = """
 covariance.graphical_lasso,linear_model.lasso_path,linear_model.enet_path,linear_model.lars_path,linear_model.lars_path_gram

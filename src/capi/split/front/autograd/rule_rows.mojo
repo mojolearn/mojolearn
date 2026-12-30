@@ -12,8 +12,8 @@ WHICH UNIT.
                                      under the name autograd/rule_door.mojo RULE_UNIT_OF; capi/mojolearn_core_capi.mojo
                                      `_function_reads_inside`), when that unit holds rules (`_holds_rules`); then the
                                      `rules` unit, which holds every family that has not moved to its own
-  an estimator's path ("PCA.transform": it starts with a capital letter), a state, a table's row, a name of no
-  function                           the `rules` unit
+  an estimator's path ("PCA.transform": it starts with a capital letter), a state, a name of no function
+                                     the `rules` unit
   a rule's handle                    the unit that answered it (autograd/rule_door.mojo RULE_UNIT_STRIDE)
 The unit was loaded when the function ran (a rule is asked for a function the session has just called), or is loaded now,
 once per process (core/split_unit.mojo `split_unit_entry`).
@@ -30,10 +30,13 @@ from core.entry_table import entry_ref_call
 from core.split_unit import split_unit_entry, SPLIT_OP_RULE
 from core.split_unit_names import SPLIT_UNIT_RULES, SPLIT_UNIT_DECOMPOSITION, SPLIT_UNIT_LINALGFN, SPLIT_UNIT_ROTATIONS
 from core.split_unit_names import SPLIT_UNIT_SIGNAL, SPLIT_UNIT_FILTERS, SPLIT_UNIT_IMAGE, SPLIT_UNIT_STATS  # lane w1110b
+from core.split_unit_names import SPLIT_UNIT_TAILS, SPLIT_UNIT_TAILSMORE, SPLIT_UNIT_TAILSLAST, SPLIT_UNIT_DISTS
+from core.split_unit_names import SPLIT_UNIT_DISTSMORE, SPLIT_UNIT_DISTSLAST, SPLIT_UNIT_STATFIT, SPLIT_UNIT_STATFN
+from core.split_unit_names import SPLIT_UNIT_PREPFN
 from core.verify_c import VerifyC3, verify_c_function_find, verify_c_function_reads
 from autograd.rule_door import (
     RULE_OP_FIND, RULE_OP_BUILD, RULE_OP_INLINE, RULE_OP_EXTENT, RULE_OP_UNMET, RULE_OP_FAILED, RULE_OP_WORDS,
-    RULE_OP_MEMBER, RULE_OP_ROW, RULE_UNIT_STRIDE, RULE_UNIT_OF, rule_ask_at, rule_made_at, rule_number, rule_unit,
+    RULE_OP_MEMBER, RULE_UNIT_STRIDE, RULE_UNIT_OF, rule_ask_at, rule_made_at, rule_number, rule_unit,
 )
 
 
@@ -44,10 +47,16 @@ def _holds_rules(unit: Int) -> Bool:
       rotations                 spatial.transform's (astro/rule_rows_rotations.mojo)
       signal, filters           fft's and signal's (signal/rule_rows_signal.mojo)
       image                     image's, medimg's and ndimage's (image/rule_rows_image.mojo)
-      stats                     pde's (pde/rule_rows_pde.mojo)"""
+      stats                     pde's (pde/rule_rows_pde.mojo)
+      tails, tailsmore, tailslast, dists, distsmore, distslast, statfit
+                                the distributions' (metricsfn/rule_rows_laws.mojo)
+      statfn, prepfn            the statistics' (metricsfn/rule_rows_samples.mojo)"""
     return (unit == SPLIT_UNIT_DECOMPOSITION or unit == SPLIT_UNIT_LINALGFN or unit == SPLIT_UNIT_ROTATIONS
             or unit == SPLIT_UNIT_SIGNAL or unit == SPLIT_UNIT_FILTERS or unit == SPLIT_UNIT_IMAGE
-            or unit == SPLIT_UNIT_STATS)
+            or unit == SPLIT_UNIT_STATS
+            or unit == SPLIT_UNIT_TAILS or unit == SPLIT_UNIT_TAILSMORE or unit == SPLIT_UNIT_TAILSLAST
+            or unit == SPLIT_UNIT_DISTS or unit == SPLIT_UNIT_DISTSMORE or unit == SPLIT_UNIT_DISTSLAST
+            or unit == SPLIT_UNIT_STATFIT or unit == SPLIT_UNIT_STATFN or unit == SPLIT_UNIT_PREPFN)
 
 
 def _unit_of(name: String) -> Int:
@@ -89,8 +98,8 @@ def _asked(operation: Int, ask_at: Int, made_at: Int) raises:
             ask[].rule = handle
         return
     var own = -1
-    if operation == RULE_OP_FIND or operation == RULE_OP_INLINE or operation == RULE_OP_WORDS or operation == RULE_OP_ROW:
-        own = _unit_of(ask[].name) if operation != RULE_OP_ROW else -1
+    if operation == RULE_OP_FIND or operation == RULE_OP_INLINE or operation == RULE_OP_WORDS:
+        own = _unit_of(ask[].name)
     if own >= 0 and own != SPLIT_UNIT_RULES and _holds_rules(own):
         _ask_unit(own, operation, ask_at, made_at)
         if operation == RULE_OP_FIND and made[].rule >= 0:

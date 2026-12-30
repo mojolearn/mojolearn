@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_samples.mojo b/autograd/function_rules_samples.mojo
---- a/autograd/function_rules_samples.mojo
-+++ b/autograd/function_rules_samples.mojo
+diff --git a/metricsfn/rules_samples.mojo b/metricsfn/rules_samples.mojo
+--- a/metricsfn/rules_samples.mojo
++++ b/metricsfn/rules_samples.mojo
 @@ -580,3 +580,3 @@
              # z^2 of the normalizing transform, a polynomial of C = a log(1 + t^2 / v), a = v - 1/2, b = 48 a^2
 -            var z2 = s.formula(String("A=v-0.5;B=48*A*A;C=A*log1p(t/v);Q=1+(C+3)/B-(((4*C+33)*C+240)*C+855)/(10*B*B+8*B*C*C+1000*B);C*Q*Q"),

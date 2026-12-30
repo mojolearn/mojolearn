@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_matrix_laws.mojo b/autograd/function_rules_matrix_laws.mojo
---- a/autograd/function_rules_matrix_laws.mojo
-+++ b/autograd/function_rules_matrix_laws.mojo
+diff --git a/metricsfn/rules_matrix_laws.mojo b/metricsfn/rules_matrix_laws.mojo
+--- a/metricsfn/rules_matrix_laws.mojo
++++ b/metricsfn/rules_matrix_laws.mojo
 @@ -359,3 +359,3 @@
      var unit = s.p.pattern(k, RULE_EQ)
 -    var difference = s.p.sub(s.p.mul(column, unit), s.p.matmul(column, row))
