@@ -391,9 +391,13 @@ def test_only_the_verifys_own_modules_and_the_front_compile_the_schema_hash():
         rel = p.relative_to(SRC).as_posix()
         if "/tests/" in "/" + rel or "native_tests" in rel or rel.startswith("mojo_api/"):
             continue   # (no library compiles these)
-        code = "\n".join(x for x in p.read_text(errors="replace").splitlines() if not x.lstrip().startswith("#"))
-        for name, holders in cs._SCHEMA_NAMES:
-            assert rel in holders or not name.search(code), (rel, name.pattern)
+        # audit w1113a: a line of a module that holds the word is one capi_split.py KEY_SCHEMA_LINES lists. A new or changed
+        # line here: read who gets the word from it (a refusal in words, or an answer no test digests), then list it there
+        assert cs.schema_word_lines(rel, p.read_text(errors="replace"), cs.schema_digits(SRC)) == [], rel
+    # and no line is listed that the module does not have
+    for rel, held in cs.KEY_SCHEMA_LINES.items():
+        lines = {x.split("  #", 1)[0].strip() for x in (SRC / rel).read_text().splitlines()}
+        assert held <= lines, (rel, sorted(held - lines))
 
 
 def _capi_split():

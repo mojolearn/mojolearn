@@ -280,11 +280,23 @@ def schema_tree(tree, monkeypatch):
     monkeypatch.setitem(REACH, unit_a, REACH[unit_a] + ["core/member_schema_rows_a.mojo"])
     tree[root] = "from core.member_schema_hash import SCHEMA_HASH\n"
     tree[SCHEMA_WORD] = '# GENERATED\n"""The hash of the whole schema."""\n\ncomptime SCHEMA_HASH = 11\n'
-    tree[SCHEMA_READ] = 'def schema_hash() -> Int:\n    return ask("mojolearn_core_schema_hash")\n'
+    tree[SCHEMA_READ] = 'def schema_hash() -> Int:\n    var found = library.get_symbol[UInt8]("mojolearn_core_schema_hash")\n'
     tree["core/core_verify.mojo"] = ("from core.member_schema_hash import SCHEMA_HASH\n"
-                                     "from core.package_version_read import schema_hash\nvar now = schema_hash()\n")
+                                     "from core.package_version_read import schema_hash, SCHEMA_HASH_UNKNOWN\n"
+                                     "var word_now = schema_hash()\n")
     tree["core/member_schema_rows_a.mojo"] = 'comptime _R0: StaticString = "a class of unit a"\n'
+    write_manifest()
     return tree
+
+
+def write_manifest(clusters=8, held=None, solver="auto"):
+    """capi/mojolearn_api.json of the synthetic tree: unit a's class, unit b's (its None standing for the class HELD), and
+    a function."""
+    default = {"default_estimator": {"name": held, "params": {}}} if held else {}
+    (cs.SRC / "capi" / "mojolearn_api.json").write_text(json.dumps({
+        "estimators": [{"name": "KMeans", "params": [{"name": "n_clusters", "default": clusters}]},
+                       {"name": "Pipeline", "params": [dict({"name": "final", "default": None}, **default)]}],
+        "functions": [{"path": "linalg.svd", "signature": [{"name": "solver", "default": solver}]}]}))
 
 
 def _moved(before, after, field="key"):
@@ -325,6 +337,18 @@ def test_one_familys_schema_edit_runs_the_groups_that_read_it_only(schema_tree, 
     ("x/c_only.mojo", "from core.package_version_read import schema_hash\nvar w = schema_hash()\n"),   # a fourth caller
     ("x/c_only.mojo", "from core.package_version_read import schema_hash as w\n"),
     ("x/c_only.mojo", 'var w = _symbol(library, "mojolearn_core_schema_hash")\n'),        # the C entry by its name
+    # audit w1113a: a module that may hold the word hands it on under another name, or by its address
+    ("core/core_verify.mojo", "comptime WORD = SCHEMA_HASH\n"),
+    ("core/core_verify.mojo", "def library_word() -> Int:\n    return schema_hash()\n"),
+    ("core/core_verify.mojo", "var at = Int(Pointer(to=word_now))\n"),
+    ("core/core_verify.mojo", "from core.member_schema_hash import SCHEMA_HASH as WORD\n"),
+    (SCHEMA_READ, "comptime ANY = SCHEMA_HASH\n"),
+    ("x/c_only.mojo", "from core.member_schema_hash import *\n"),
+    ("x/c_only.mojo", 'var w = _symbol(library, "mojolearn_core_" + "schema_hash")\n'),    # the entry's name in two parts
+    ("x/c_only.mojo", "from core.package_version_read import _HASH_SLOT\n"),               # where the answers are kept
+    ("x/a_kernel.mojo", "from core.package_version_read import schema_hash\n"),            # a reader in a unit
+    ("core/member_schema_rows_a.mojo", "comptime SCHEMA_HASH = 7\n"),                      # the name in a generated file
+    ("core/member_schema_rows_a.mojo", "comptime _BUILT_OF = 11\n"),                       # the number, under any name
 ])
 def test_a_reader_of_the_schemas_word_the_proof_does_not_know_keys_it_again(schema_tree, rel, text):
     """The proof is asked of the staged tree each time: with any other way to the word, an edit of the word alone moves
@@ -381,6 +405,14 @@ def test_the_harness_reads_what_the_verify_command_runs(tmp_path):
                            ("_generated_functions.py", " 'metrics': 1}", " 'metrics': 1, 'added': 2}"),
                            ("_generated_functions.py", "class stats_zoo_frozen:", "class stats_zoo_kept:")):
         assert digest(name, old, new) == whole, (name, new)
+    # audit w1113a: the import runs the module-level statements of both modules. A value changed there is a schema's edit;
+    # a new kind of statement is the generator's, and it could change the runtime every verify call goes through
+    for name in ("_generated_estimators.py", "_generated_functions.py"):
+        end = files[name][-20:]
+        for more in ("_runtime._function_call = zoo\n", "_patch(1)\n", "from . import _other\n", "X = _made(1)\n",
+                     "class More(_Base):\n    pass\n", "@_kept\n", "if True:\n    pass\n"):
+            assert digest(name, end, end + more) != whole, (name, more)
+        assert digest(name, end, end + "class More:\n    pass\n") == whole, name
     for name, old, new in (("_runtime.py", "return x", "return [x]"),
                            ("__main__.py", "'verification.lanes': []", "'verification.lanes': [1]"),
                            ("_generated_constants.py", "ABI_VERSION = 17", "ABI_VERSION = 18"),
@@ -406,11 +438,49 @@ def test_the_harness_reads_what_the_verify_command_runs(tmp_path):
 
 
 def test_what_names_the_schemas_word_without_reading_it_keeps_the_proof(schema_tree):
-    """A comment, a JSON key and a longer name are no readers."""
+    """A comment, a docstring, a longer name and, in a module that holds the word, a document's key are no readers."""
     tree = schema_tree
-    tree["x/c_only.mojo"] += ('# SCHEMA_HASH and schema_hash() are the front\'s\nvar key = String("schema_hash")\n'
-                              "var t = verify_table_schema_hash()\ncomptime SCHEMA_HASH_UNKNOWN: Int = 0\n")
+    tree["x/c_only.mojo"] = ('"""SCHEMA_HASH is the front\'s."""\n# SCHEMA_HASH and schema_hash() are the front\'s\n'
+                             "var t = verify_table_schema_hash()\ncomptime SCHEMA_HASH_UNKNOWN: Int = 0\nvar n = 1112\n")
+    tree["core/core_verify.mojo"] += 'var key = String("schema_hash")\n'
     assert cs_holds(tree)
+
+
+@pytest.mark.parametrize("rel, text, edit, moved", [
+    ("x/c_only.mojo", "", {"clusters": 9}, []),
+    ("x/c_only.mojo", 'var at = schema_find(String("KMeans"))\n', {"clusters": 9}, ["c"]),
+    ("x/c_only.mojo", 'var made = _default(String("KMeans"), keys)\n', {"clusters": 9}, ["c"]),   # through another function
+    ("x/c_only.mojo", 'var name = "KMeans"\nvar at = schema_find(name)\n', {"clusters": 9}, ["c"]),   # and a variable
+    ("x/c_only.mojo", "var at = SCHEMA_INDEX_KMEANS\n", {"clusters": 9}, ["c"]),
+    ("x/c_only.mojo", 'if name == "KMeans" or String("KMeans") == name:\n    pass\n', {"clusters": 9}, []),   # reads no row
+    ("x/c_only.mojo", '# schema_find("KMeans")\n', {"clusters": 9}, []),
+    ("core/front_only.mojo", 'var at = schema_find_cached("KMeans")\n', {"clusters": 9}, ["a", "b", "c"]),
+    ("core/front_only.mojo", 'var said = String("KMeans")\n', {"clusters": 9}, []),
+    ("x/c_only.mojo", 'var f = verify_c_function_find(String("linalg.svd"))\n', {"solver": "full"}, ["c"]),
+    ("x/c_only.mojo", 'var f = function_find(path)\nvar path = "linalg.svd"\n', {"solver": "full"}, ["c"]),
+    ("x/c_only.mojo", 'var said = "linalg.svd"\n', {"solver": "full"}, []),
+])
+def test_a_description_the_code_asks_for_by_name_is_in_its_librarys_key(schema_tree, rel, text, edit, moved):
+    """audit w1113a (capi_split.py THE NAMES THE CODE CHOOSES): a run reads the row of a class or a function its test does
+    not name where the product's code names it. The word of the whole schema covered that while it was in every key; the
+    description of each such name stands in its place, in the key of the library whose code names it."""
+    schema_tree[rel] += text
+    before = keys_of()
+    write_manifest(**edit)
+    assert _moved(before, keys_of()) == moved
+
+
+def test_the_class_a_description_stands_for_is_in_the_key_of_the_class_that_names_it(schema_tree):
+    """audit w1113a: Pipeline (unit b) given none makes the class its row names: with KMeans there an edit of KMeans's
+    description moves b's key, and without it none; a manifest that does not read keys the word again."""
+    write_manifest(held="KMeans")
+    before = keys_of()
+    write_manifest(held="KMeans", clusters=9)
+    assert _moved(before, keys_of(), "product_key") == _moved(before, keys_of()) == ["b"]
+    (cs.SRC / "capi" / "mojolearn_api.json").write_text("{")
+    before = keys_of()
+    schema_tree[SCHEMA_WORD] = schema_tree[SCHEMA_WORD].replace("= 11", "= 12")
+    assert _moved(before, keys_of()) == UNITS
 
 
 def _old_form(monkeypatch):

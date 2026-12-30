@@ -1901,29 +1901,80 @@ _SEAL_LINE_RE = re.compile(r'^comptime VERIFY_DATA_SEAL: StaticString = "(?:[0-9
 #: tools/ops/gen_member_schema.py), the hash of every family's schema. It moves with every edit of any family's schema, and
 #: the front compiles it, so a parameter added to Ridge ran all 58 groups again. The third exception to "same inputs, same
 #: bytes", and its proof, checked on the staged tree each time: (1) the module is one comptime integer and nothing else;
-#: (2) its importers are the C root (mojolearn_core_schema_hash) and the verify's own modules (KEY_SCHEMA_IMPORTERS), and no
-#: other module holds the name SCHEMA_HASH; (3) the word read at run time (core/package_version_read.mojo `schema_hash`, or
-#: the C entry by its name) has the readers of KEY_SCHEMA_READERS only: the verify's refusal of tables of another schema,
-#: the column forward's refusal of a library of another build, the runtime report. So the word refuses in words, or stands in
+#: (2) its importers are the C root (mojolearn_core_schema_hash) and the verify's own modules (KEY_SCHEMA_IMPORTERS); (3)
+#: the word, by any of its names, stands in the code of the modules of KEY_SCHEMA_LINES only, AND THERE IN THE LINES
+#: LISTED ONLY (audit w1113a: a module that may hold the word could hand it on under another name, `comptime WORD =
+#: SCHEMA_HASH`, and a reader of WORD was not seen): the verify's refusal of tables of another schema, the column forward's
+#: refusal of a library of another build, the runtime report, the provenance of the verify's documents. No other module
+#: holds the number itself. So the word refuses in words, or stands in
 #: an answer that says which library this is; a saved state and a capture hold the words of their own classes
 #: (core/saved_class_words.mojo), which are in the rows of the unit that holds the class. (4) No verify test digests an answer
 #: that says the word (tools/tests/test_verify_data.py holds each to its "skip_fields"). What a family's edit does move stays
-#: in the keys: its rows module is in its unit's closure, and so in the key of every group whose tests name or run that unit.
-#: Every closure that compiles the module is keyed without it (the front's, the evidence unit's). The library BUILD keys keep
-#: it: the front's bytes do move. When (1), (2) or (3) fails the module is keyed like any other: every group runs.
+#: in the keys: its rows module is in its unit's closure, and so in the key of every group whose tests name or run that unit;
+#: and the classes and functions the product's own code asks for by name are in the key by their descriptions (THE NAMES
+#: THE CODE CHOOSES, below). Every closure that compiles the module is keyed without it (the front's, the evidence unit's).
+#: The library BUILD keys keep it: the front's bytes do move. When (1), (2) or (3) fails the module is keyed like any other:
+#: every group runs. A line listed here is changed in the source: read who gets the word from it, then list the new line.
 KEY_SCHEMA_MODULE = "core/member_schema_hash.mojo"
-KEY_SCHEMA_IMPORTERS = frozenset((ROOT_MODULE, "core/core_verify.mojo", "core/verify_conformance.mojo",
-                                  "core/verify_data.mojo", "core/verify_documents.mojo", "core/verify_profiles.mojo"))
-KEY_SCHEMA_READERS = frozenset(("core/core_verify.mojo", "core/column_forward.mojo", "core/runtime_fn_entry.mojo"))
-_SCHEMA_READ = "core/package_version_read.mojo"
+_SCHEMA_IMPORT = "from core.member_schema_hash import SCHEMA_HASH"
+_SCHEMA_READ_IMPORT = "from core.package_version_read import schema_hash"
+KEY_SCHEMA_LINES = {
+    ROOT_MODULE: frozenset((
+        _SCHEMA_IMPORT, 'def mojolearn_core_schema_hash() abi("C") -> Int:', "return SCHEMA_HASH")),
+    "core/core_verify.mojo": frozenset((
+        _SCHEMA_IMPORT, _SCHEMA_READ_IMPORT + ", SCHEMA_HASH_UNKNOWN",
+        "if table_schema != SCHEMA_HASH:",
+        '+ String(table_schema) + " and this library of schema " + String(SCHEMA_HASH)',
+        "var word_now = schema_hash()",
+        "if word_now != SCHEMA_HASH and word_now != SCHEMA_HASH_UNKNOWN:",
+        'raise Error("RuntimeError: " + _WORDS + "this library reads schema " + String(word_now)',
+        '+ " at run time and was built with schema " + String(SCHEMA_HASH)')),
+    "core/verify_data.mojo": frozenset((
+        _SCHEMA_IMPORT, "if schema != String(SCHEMA_HASH):",
+        'raise _bad(where, "was generated for schema " + schema + "; this library is of schema " + String(SCHEMA_HASH)')),
+    "core/verify_documents.mojo": frozenset((
+        _SCHEMA_IMPORT,
+        'json_put(doc, node, String("schema_hash"), json_add_string(doc, String(SCHEMA_HASH)))',
+        '+ "  schema " + String(SCHEMA_HASH))',
+        'json_put(doc, root, String("table_matches_library"), json_add_bool(doc, verify_table_schema_hash() == SCHEMA_HASH))',
+        "if table_schema == SCHEMA_HASH else String(\" (NOT this library's: regenerate it)\")))",
+        'if _prov_word(pd, pr, String("schema_hash")) != String(SCHEMA_HASH):',
+        '+ " and this library of schema " + String(SCHEMA_HASH))')),
+    "core/verify_profiles.mojo": frozenset((
+        _SCHEMA_IMPORT,
+        'json_put(doc, node, String("schema_hash"), json_add_string(doc, String(SCHEMA_HASH)))',
+        'json_put(doc, backend, String("schema_hash"), json_add_string(doc, String(SCHEMA_HASH)))')),
+    "core/verify_conformance.mojo": frozenset((
+        _SCHEMA_IMPORT,
+        'json_put(doc, profile, String("schema_hash"), json_add_string(doc, String(SCHEMA_HASH)))')),
+    "core/column_forward.mojo": frozenset((
+        _SCHEMA_READ_IMPORT,
+        'var schema = _call0(_symbol(library, String("mojolearn_core_schema_hash"), path))',
+        "var own_schema = schema_hash()",
+        "if abi != abi_version or schema != own_schema:",
+        '+ "; this " + member_route_column_name() + " library: " + String(abi_version) + ", " + String(own_schema)')),
+    "core/runtime_fn_entry.mojo": frozenset((
+        _SCHEMA_READ_IMPORT, r'out += ", \"schema_hash\": " + String(schema_hash()) + "}"')),
+    "core/package_version_read.mojo": frozenset((
+        "def schema_hash() -> Int:", 'var found = library.get_symbol[UInt8]("mojolearn_core_schema_hash")',
+        "struct SchemaHashWords(Defaultable, Movable):",
+        'comptime _HASH_SLOT = SharedSlot[SchemaHashWords, "MojolearnSchemaHashV1", 1]',
+        "comptime _HashPtr = Pointer[SchemaHashWords, MutUntrackedOrigin]",
+        "var slot = _HASH_SLOT.get_or_create_ptr()",
+        "def _schema_hash_of(slot: _HashPtr, path: String, mut answered: Bool) -> Int:",
+        "answer = _schema_hash_of(slot, front, answered)",
+        "answer = _schema_hash_of(slot, _cpu_front_beside(front), answered)")),
+}
+KEY_SCHEMA_IMPORTERS = frozenset(rel for rel, held in KEY_SCHEMA_LINES.items() if _SCHEMA_IMPORT in held)
 _SCHEMA_IMPORT_RE = re.compile(r"^\s*(?:from|import)\b[^\n]*\bmember_schema_hash\b", re.M)
-_SCHEMA_LINE_RE = re.compile(r"^comptime SCHEMA_HASH = \d+$")
-#: each name the word is reached by, and the modules that may hold it (a "schema_hash" in quotes is a JSON key)
-_SCHEMA_NAMES = (
-    (re.compile(r"\bSCHEMA_HASH\b"), KEY_SCHEMA_IMPORTERS | {KEY_SCHEMA_MODULE}),
-    (re.compile(r'(?<![\w"])schema_hash\b(?!")'), KEY_SCHEMA_READERS | {_SCHEMA_READ}),
-    (re.compile(r"\bmojolearn_core_schema_hash\b"), frozenset((ROOT_MODULE, _SCHEMA_READ, "core/column_forward.mojo"))),
-)
+_SCHEMA_LINE_RE = re.compile(r"^comptime SCHEMA_HASH = (\d+)$")
+#: every name the word is reached by, in a line of a module that may hold it: the comptime word, the run-time reader, the C
+#: entry, the kept answers, and the two locals that hold it. (A "schema_hash" in quotes is a document's key there.)
+_SCHEMA_NAMED = re.compile(r'\bSCHEMA_HASH\b|(?<![\w"])_?schema_hash(?:_of)?\b(?!")|\bmojolearn_core_schema_hash\b'
+                           r"|\bSchemaHashWords\b|\b_HASH_SLOT\b|\bword_now\b|\bown_schema\b")
+#: in any other module every spelling counts, in a text too, but the word the verify's table was made for and the word of no
+#: library
+_SCHEMA_ANY = re.compile(r"(?<!table_)schema_hash|SCHEMA_HASH(?!_UNKNOWN)|SchemaHash|\b_HASH_SLOT\b")
 
 
 def _one_word_skip_holds(tree, module, line_re, importers, import_re):
@@ -1964,26 +2015,154 @@ def _seal_skip_holds(tree):
 
 
 def _schema_skip_holds(tree):
-    """(1), (2) and (3) of KEY_SCHEMA_MODULE's proof on the staged tree: True when a closure may be keyed without it. A name
-    is looked for in every line that is no whole-line comment, a docstring's included: a mention costs a key, never hides
-    a reader."""
+    """(1), (2) and (3) of KEY_SCHEMA_MODULE's proof on the staged tree: True when a closure may be keyed without it."""
     if not _one_word_skip_holds(tree, KEY_SCHEMA_MODULE, _SCHEMA_LINE_RE, KEY_SCHEMA_IMPORTERS, _SCHEMA_IMPORT_RE):
         return False
-    for q in tree.rglob("*.mojo"):
-        text = q.read_text(errors="replace")
-        if "schema_hash" not in text and "SCHEMA_HASH" not in text:
-            continue
+    digits = schema_digits(tree)
+    return not any(schema_word_lines(q.relative_to(tree).as_posix(), q.read_text(errors="replace"), digits)
+                   for q in tree.rglob("*.mojo"))
+
+
+def schema_digits(tree):
+    """The whole schema's word as KEY_SCHEMA_MODULE of TREE writes it, "" when it does not."""
+    found = re.search(_SCHEMA_LINE_RE.pattern, (tree / KEY_SCHEMA_MODULE).read_text(), re.M)
+    return found.group(1) if found else ""
+
+
+def schema_word_lines(rel, text, digits):
+    """The lines of the module REL (its TEXT) that reach the whole schema's word outside KEY_SCHEMA_LINES, or hold its
+    DIGITS: [] when (3) of KEY_SCHEMA_MODULE's proof holds of it. The code is read (tools/ops/mojo_code.py: no comment, no
+    docstring); a file that reader has a doubt about is read by every line that is no whole-line comment."""
+    if rel == KEY_SCHEMA_MODULE or not (_SCHEMA_ANY.search(text) or _SCHEMA_NAMED.search(text)
+                                        or (digits and digits in text)):
+        return []
+    import mojo_code  # tools/ops
+    code = mojo_code.code_text(text)
+    if code is None:
         code = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#"))
-        rel = q.relative_to(tree).as_posix()
-        if any(rel not in holders and name.search(code) for name, holders in _SCHEMA_NAMES):
-            return False
-    return True
+    holds = KEY_SCHEMA_LINES.get(rel)
+    number = re.compile(r"(?<!\d)%s(?!\d)" % digits) if digits else None
+    out = []
+    for line in map(str.strip, code.splitlines()):
+        said = (_SCHEMA_ANY if holds is None else _SCHEMA_NAMED).search(line) and line not in (holds or ())
+        if said or (number is not None and number.search(line)):
+            out.append(line)
+    return out
 
 
 def word_skips(tree):
-    """The one-word modules every closure of the staged TREE is keyed without, each under its own proof on that tree."""
+    """The one-word modules every closure of the staged TREE is keyed without, each under its own proof on that tree. The
+    whole schema's word is left out only where what stands in its place can be read (`schema_entries`)."""
     return (((KEY_SEAL_MODULE,) if _seal_skip_holds(tree) else ())
-            + ((KEY_SCHEMA_MODULE,) if _schema_skip_holds(tree) else ()))
+            + ((KEY_SCHEMA_MODULE,) if _schema_skip_holds(tree) and schema_entries()[0] else ()))
+
+
+# ---- THE NAMES THE CODE CHOOSES (audit w1113a, 2026-12-29) ------------------------------------------------------------
+#
+# WHY. A run reads a class's or a function's description (its row: defaults, spellings, packing) also where no test names
+# it: a conformal class given no estimator makes a LogisticRegression, a META's None stands for the class its row names
+# ("default_estimator"), a search reads GridSearchCV's row, an adjoint rule plans integrate.solve_ivp. The table's reach
+# lists the names a test's statements and its function's "runs" give, and the seam reach the units whose code a unit
+# imports a seam to, so a changed default of LogisticRegression could leave the conformal tests' key still. The word of the
+# whole schema covered these while it was in every key. In its place each library's closure is keyed by THE DESCRIPTIONS of
+# the names its own code chooses, read from the code each time:
+#   any module         the literal given to `schema_find` / `schema_find_cached` / `EstimatorForm` / `function_find`
+#                      (`verify_c_function_find` too), and a class's SCHEMA_INDEX_<NAME> constant
+#   a family's module  (outside core/ and capi/, which choose none but by the forms above: the names they compare are a
+#                      saved file's or a caller's) every text that is a class's name and is not compared with (`== "Ridge"`
+#                      reads no row): it may reach a row through a variable or another function. In a module that asks for
+#                      functions, every text that is a function's path too
+#   a unit's classes   the classes their descriptions name: "default_estimator", "constructs", a state output's class, a
+#                      lifted dict's class
+# and so on through the classes named by those. A name costs a key at most; one that is missed would hide a change, so a
+# form is added here with the code that uses it.
+# A description is the manifest's entry whole (capi/mojolearn_api.json; the internal classes' file), which is what the
+# word of the whole schema was the hash of.
+_NAME_GIVEN = re.compile(r'(?:\bschema_find(?:_cached)?|\bEstimatorForm|function_find)\(\s*(?:String\(\s*)?"([^"\\\n]+)"')
+_NAME_INDEX = re.compile(r"\bSCHEMA_INDEX_([A-Z0-9]+)\b")
+_NAME_TEXT = re.compile(r'([=!]=\s*(?:String\(\s*)?)?"([A-Za-z_][\w.]*)"(\s*\)?\s*[=!]=)?')
+#: the module that states every SCHEMA_INDEX_<NAME>: it chooses none
+_NAME_INDEXES = "core/member_schema_index_names.mojo"
+#: the keys of a class's description whose text is another class
+_NAMES_HELD = ("constructs", "kind_name", "python_dict_lift")
+
+
+def schema_entries():
+    """({name of a class or path of a function: the sha256 of its description}, {class: the classes its description
+    names}) of the keyed tree; two empty ones when the manifest does not read."""
+    try:
+        manifest = json.loads((SRC / "capi" / "mojolearn_api.json").read_text())
+        internal = SRC / "capi" / "tests" / "internal_estimators.json"
+        classes = list(manifest["estimators"]) + (json.loads(internal.read_text())["estimators"] if internal.is_file() else [])
+        functions = manifest.get("functions") or []
+        said = {**{f["path"]: f for f in functions}, **{e["name"]: e for e in classes}}
+    except (OSError, ValueError, KeyError, TypeError):
+        return {}, {}
+    names = {e["name"] for e in classes}
+
+    def held(value):
+        if isinstance(value, dict):
+            for key, inner in value.items():
+                if key in _NAMES_HELD and isinstance(inner, str):
+                    yield inner
+                elif key == "default_estimator" and isinstance(inner, dict):
+                    yield inner.get("name")
+                else:
+                    yield from held(inner)
+        elif isinstance(value, list):
+            for inner in value:
+                yield from held(inner)
+    digests = {name: hashlib.sha256(json.dumps(entry, sort_keys=True).encode()).hexdigest() for name, entry in said.items()}
+    return digests, {e["name"]: sorted((set(held(e)) & names) - {e["name"]}) for e in classes}
+
+
+def names_chosen(item):
+    """(the module, the names of classes and functions its code chooses: THE NAMES THE CODE CHOOSES) for ITEM (its
+    tree-relative name, its path, the classes, the function paths)."""
+    rel, path, classes, functions = item
+    raw = Path(path).read_text(errors="replace")
+    family = not rel.startswith(("core/", "capi/"))
+    if rel == _NAME_INDEXES or not (family or _NAME_GIVEN.search(raw) or "SCHEMA_INDEX_" in raw):
+        return rel, ()
+    import mojo_code  # tools/ops
+    text = mojo_code.code_text(raw)
+    text = raw if text is None else text
+    known = classes | functions
+    found = set(_NAME_GIVEN.findall(text)) & known
+    indexes = set(_NAME_INDEX.findall(text))
+    if indexes:
+        found |= {name for name in classes if re.sub(r"[^A-Z0-9]", "", name.upper()) in indexes}
+    if family:
+        asked = known if "function_find(" in text else classes
+        found |= {m.group(2) for m in _NAME_TEXT.finditer(text) if not m.group(1) and not m.group(3)} & asked
+    return rel, tuple(sorted(found))
+
+
+def chosen_words(m, tree, rels_of, workers):
+    """{library: the bytes its key holds for the names its code chooses} for RELS_OF {library: its staged files}. PARALLEL
+    PLAN: the files are independent units, read and scanned across WORKERS processes (the scan is Python)."""
+    entries, held = schema_entries()
+    classes, functions = frozenset(held), frozenset(set(entries) - set(held))
+    items = [(rel, str(tree / rel), classes, functions) for rel in sorted({r for rels in rels_of.values() for r in rels})]
+    if workers > 1 and len(items) >= 64:
+        with concurrent.futures.ProcessPoolExecutor(max_workers=int(workers)) as pool:
+            chosen = dict(pool.map(names_chosen, items, chunksize=max(1, len(items) // (int(workers) * 8))))
+    else:
+        chosen = dict(map(names_chosen, items))
+    unit_of = _class_units(m)
+    out = {}
+    for name, rels in rels_of.items():
+        todo = [n for rel in rels for n in chosen[rel]]
+        # (a class no unit holds is the front's)
+        todo += [n for c, names in held.items() if (unit_of.get(c) or "front") == name for n in names]
+        seen = set()
+        while todo:
+            n = todo.pop()
+            if n not in seen:
+                seen.add(n)
+                todo += held.get(n, ())
+        out[name] = "".join("%s\t%s\n" % (n, entries[n]) for n in sorted(seen)).encode()
+    return out
 
 
 #: the toolchain pin (AGENTS.md "Keep verification local": bumped at most once a release cycle); pixi.toml is read
@@ -2340,6 +2519,12 @@ def verify_keys(m, target, mode, flags=None):
                                                       rels_of[name], digests))
                 for name, root in roots}
         walked = {name: digest for name, (_rels, digest) in both.items()}
+        if KEY_SCHEMA_MODULE in every_skip:
+            # audit w1113a: what the word of the whole schema covered and no test names (THE NAMES THE CODE CHOOSES)
+            chosen = chosen_words(m, tree, {name: [rel for rel in rels if rel not in fast_only]
+                                            for name, rels in rels_of.items()}, workers)
+            walked = {name: (hashlib.sha256(digest.encode() + b"\0chosen\0" + chosen[name]).hexdigest(), n)
+                      for name, (digest, n) in walked.items()}
         front_digest, _n = walked["front"]
         # THE SOURCE KEY's common part (lane reuse-probe, 2026-12-11; tools/release_changed.py THE VERSION PROBE): what
         # the key holds that does not depend on the column (the front's closure less the version and the index, the
