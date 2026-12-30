@@ -138,9 +138,9 @@ from core.member_abi import (
 from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_GIL_FREE, MEMBER_SEEDS_LENT
 from core.member_abi import MEMBER_DEVICE_DST_TRANSFORM  # audit w1042a: `_embedding_out`, `_transform_rows`
 from core.member_device_io import (
-    member_handoff_finite, member_handoff_read_view, member_handoff_route, member_handoff_write_list, member_is_handoff,
-    member_word_view,
+    member_handoff_finite, member_handoff_route, member_handoff_write_list, member_is_handoff, member_word_view,
 )
+from neighbors.handed_slot import handed_attribute_home  # lane w1149: embedding_ of a fit that left it in a slot
 from core.member_device_io import (  # lane w1144: `_target_there`, `_target_home`
     MemberHandoff, member_handoff_columns, member_handoff_free, member_handoff_mapped, member_handoff_new, member_handoff_read,
     member_handoff_home, member_identity_columns, member_words_view, member_x_word, member_y_floats,
@@ -1293,7 +1293,7 @@ def _fit_rows(slot: _SlotPtr, call: _CallPtr, x_word: Int, n: Int, d: Int, rows_
         _ = len(fit_words)
     _ = len(start_words)   # the start's words stay alive through the fit call above
     if left and columns == nc:
-        member_handoff_read_view(call[].route, member_word_view(answer_address, n, nc), embedding_address)
+        handed_attribute_home(call[].route, answer_address, n * nc, embedding_address)
     umap_check_embedding(columns == nc, embedding_address, n * nc)
     if curve and start != MF_START_COMPONENTS and not dens_on:
         _keep_curve(slot, curve_address)

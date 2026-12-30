@@ -660,7 +660,7 @@ def neighbor_tree_density(mut search: NeighborSearch, estimator: String, queries
     if not search.tree.weighted:
         var none = List[Float32]()
         log_total = tree_log_total(none, search.tree.n)
-    var answer = List[Float32](length=nq, fill=Float32(0.0))
+    var answer = List[Float32](length=nq if dst_address >= 0 else 0, fill=Float32(0.0))  # (none for a slot's answer)
     var where: Int
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         var q = _rows_of(queries_address, nq * d)

@@ -222,6 +222,15 @@ struct HostOps(ClusterOps):
     def emit_i(mut self, slot: Int, n: Int, word: Int) raises:
         raise Error("x_cluster host: the host column makes no hand-off slot")
 
+    def leave_to(mut self, word: Int):
+        pass
+
+    def leave_i(mut self, slot: Int, n: Int) raises:
+        pass
+
+    def left(self) -> Bool:
+        return False
+
     def get_i(mut self, slot: Int, n: Int) raises -> List[Int32]:
         if n > len(self.i[slot]):
             raise Error("x_cluster host: get_i of " + String(n) + " values from a slot of " + String(len(self.i[slot])))

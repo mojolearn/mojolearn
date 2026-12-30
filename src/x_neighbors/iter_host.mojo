@@ -468,15 +468,44 @@ def op_svgp_predict(
     _ = ksb^
 
 
-from x_neighbors.lp_knn import op_lp_knn_graph, lp_knn_product_item, lp_knn_finite
+from x_neighbors.lp_knn import (
+    lp_knn_finite, lp_knn_graph_admit, lp_knn_graph_refuse, lp_knn_product_item, lp_knn_row_item, lp_knn_scale_item,
+)
+from core.host_column import host_items as _host_items
+
+
+def op_lp_knn_graph(idx: Int, cols: Int, vals: Int, n: Int, m: Int, k: Int, variant: Int) raises:
+    """The compact graph's two steps, one item a row, across the cores."""
+    lp_knn_graph_admit(n, m, variant)
+    var counted = List[Int32](length=max(m, 1) if variant == 1 else 1, fill=Int32(0))
+    var flag = List[Int32](length=1, fill=Int32(0))
+    var p_idx = IP(unsafe_from_address=idx)
+    var p_cols = IP(unsafe_from_address=cols)
+    var p_vals = FP(unsafe_from_address=vals)
+    var p_deg = IP(unsafe_from_address=Int(counted.unsafe_ptr()))
+    var p_flag = IP(unsafe_from_address=Int(flag.unsafe_ptr()))
+
+    def _row(t: Int) {imm p_idx, imm p_cols, imm p_vals, imm p_deg, imm p_flag, imm m, imm k, imm variant}:
+        lp_knn_row_item(t, p_idx, p_cols, p_vals, p_deg, p_flag, m, k, variant)
+    _host_items(_row, n, n * k * k)
+    lp_knn_graph_refuse(p_flag.unsafe_load(0))
+    if variant == 1:
+        def _scale(t: Int) {imm p_cols, imm p_vals, imm p_deg, imm k}:
+            lp_knn_scale_item(t, p_cols, p_vals, p_deg, k)
+        _host_items(_scale, n, n * k)
+    _ = len(counted) + len(flag)  # read through their addresses above
 
 
 def op_lp_knn_product(cols: Int, vals: Int, x: Int, res: Int, n: Int, m: Int, k: Int, c: Int) raises:
     var px = FP(unsafe_from_address=x)
+    var p_cols = IP(unsafe_from_address=cols)
+    var p_vals = FP(unsafe_from_address=vals)
+    var p_res = FP(unsafe_from_address=res)
     var finite = lp_knn_finite(px, m * c)
-    for t in range(n * c):
-        lp_knn_product_item(t, IP(unsafe_from_address=cols), FP(unsafe_from_address=vals),
-                            px, FP(unsafe_from_address=res), n, m, k, c, finite)
+
+    def _cell(t: Int) {imm p_cols, imm p_vals, imm px, imm p_res, imm n, imm m, imm k, imm c, imm finite}:
+        lp_knn_product_item(t, p_cols, p_vals, px, p_res, n, m, k, c, finite)
+    _host_items(_cell, n * c, n * c * (k if finite else m))
 
 
 from x_neighbors.items import XN_NC_IDN_CHUNKED, XN_NC_CHUNK_ROWS, _add as _nc_add, _sub as _nc_sub

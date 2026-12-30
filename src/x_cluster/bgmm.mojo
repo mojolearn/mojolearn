@@ -438,6 +438,7 @@ def bgmm_fit[O: ClusterOps](
     var ls = ops.zeros_i(n)
     ops.argmax_rows(qs, n, kc, ls)
     var hb = List[Float32]()
+    ops.leave_i(ls, n)
     ops.get_if(ls, n, wb, 2 * L.total, labels, hb)
     best = _state_of(hb, kc, d, pr.variational)
     return BgmmFit(max_lb, best_iter, converged_best, best_bounds^)

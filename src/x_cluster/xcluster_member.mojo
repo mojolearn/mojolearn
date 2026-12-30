@@ -261,7 +261,7 @@ from neighbors.metric_space import metric_space_build, metric_space_overflow, me
 from neighbors.neighbors_entry_table import nb_metric_space_call
 # lane w997: a tree's distances left on the device, in a slot OPTICS' fit owns until its entry has read it
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
-from neighbors.handed_slot import HandedSlot
+from neighbors.handed_slot import HandedSlot, handed_constant
 from cluster.neighbor_words import (
     NEIGHBOR_ALGORITHM_KD_TREE, NEIGHBOR_CODE_MOVED, neighbor_pairwise_code, neighbor_tree_admit,
 )
@@ -279,7 +279,7 @@ from core.member_handed_dst import MemberHandedDst
 from core.member_predict_dst import MemberLeft, member_call_at
 from core.member_device_io import member_handoff_columns, member_handoff_read, member_identity_columns  # lane w1144
 from core.member_device_io import (
-    member_is_handoff, member_handoff_enter, member_handoff_fit, member_handoff_read_view,
+    member_is_handoff, member_handoff_enter, member_handoff_fit, member_handoff_read_view, member_handoff_write_view,
     member_handoff_route, member_word_view, member_handoff_finite, member_handoff_new, member_x_word, member_words_view,
 )
 from core.arena_cache_run import arena_cache_free, arena_store_read
@@ -845,9 +845,25 @@ def _fit_output(call: _Call, kind: Int, rows: Int, k: Int) raises -> Int:
     return output
 
 
-def _fit_done(slot: _Slot, call: _Call, output: Int, rows: Int) raises:
-    if output == MEMBER_OP_PREDICT:
+def _labels_word(call: _Call, output: Int) -> Int:
+    """The slot a fit_predict's labels are left in (lane w1149): the hand-off dst's negative word, given to the fit's entry
+    with its result (cluster/kmeans_variants_api.mojo VariantsResult.labels_there); 0 for every other fit."""
+    return min(call[].dst.data, 0) if output == MEMBER_OP_PREDICT else 0
+
+
+def _labels_done(slot: _Slot, call: _Call, rows: Int, there: Int) raises:
+    """A fit_predict's answer: labels_ into host words, or nothing where the entry left them in the caller's slot (`there`,
+    its answer). A fit that had no labels on the device (equal similarities; an Apple `fast` fit of host rows) puts them
+    up here, counted."""
+    if call[].dst.data >= 0:
         _copy_i32(call[].dst.data, slot[].labels, rows)
+    elif there == 0:
+        member_handoff_write_view(call[].route, member_word_view(call[].dst.data, rows, 1), Int(slot[].labels.unsafe_ptr()))
+
+
+def _fit_done(slot: _Slot, call: _Call, output: Int, rows: Int, there: Int) raises:
+    if output == MEMBER_OP_PREDICT:
+        _labels_done(slot, call, rows, there)
     elif output == MEMBER_OP_TRANSFORM:
         _centers_query(slot, call, _RES_TRANSFORM)
 
@@ -906,6 +922,7 @@ def _minibatch_fit(slot: _Slot, call: _Call) raises:
         w[unsafe_offset=2] == 1.0, weights.count > 0, (call[].route.flags & VARIANTS_CAP_DEVSCAN) != 0, w[unsafe_offset=5], w[unsafe_offset=10], history,
         wanted, weights.address)
     var result = VariantsResultSlot()
+    result.storage[0].labels_there = _labels_word(call, output)
     try:
         _driver(call).minibatch_fit(request, result)
     except error:
@@ -926,7 +943,7 @@ def _minibatch_fit(slot: _Slot, call: _Call) raises:
     slot[].fit_loop = slot[].step.copy()
     slot[].features = cols
     slot[].fitted = True
-    _fit_done(slot, call, output, rows)
+    _fit_done(slot, call, output, rows, result.storage[0].labels_there)
 
 
 def _lent_aux(call: _Call, kind: Int) raises -> VariantsSpan:
@@ -1103,6 +1120,7 @@ def _meanshift_fit(slot: _Slot, call: _Call) raises:
     var request = MeanShiftFitRequest(VariantsSpan(call[].x.data, rows * cols), seeds, rows, cols, n_seeds,
         w[unsafe_offset=2] != 0.0, Int(w[unsafe_offset=3]), w[unsafe_offset=4] != 0.0, Int(w[unsafe_offset=5]), w[unsafe_offset=1])
     var result = CentroidFitResultSlot()
+    result.storage[0].labels_there = _labels_word(call, output)
     CentroidFitDriver(call[].route.second.call).meanshift(request, result)
     swap(slot[].centers, result.storage[0].centers)
     swap(slot[].labels, result.storage[0].labels)
@@ -1110,7 +1128,7 @@ def _meanshift_fit(slot: _Slot, call: _Call) raises:
     slot[].scalars = scalars^
     slot[].features = cols
     slot[].fitted = True
-    _fit_done(slot, call, output, rows)
+    _fit_done(slot, call, output, rows, result.storage[0].labels_there)
 
 
 # ---------------------------------------------------------------- AffinityPropagation
@@ -1154,6 +1172,7 @@ def _affinity_fit(slot: _Slot, call: _Call) raises:
         slot[].affinity_store = made.store
         slot[].affinity_slot = made.slot
         made.slot = -1
+    result.storage[0].labels_there = _labels_word(call, output)
     CentroidFitDriver(call[].route.second.call).affinity(request, result, word)
     swap(slot[].centers, result.storage[0].centers)
     swap(slot[].labels, result.storage[0].labels)
@@ -1164,7 +1183,7 @@ def _affinity_fit(slot: _Slot, call: _Call) raises:
     slot[].scalars = scalars^
     slot[].features = cols
     slot[].fitted = True
-    _fit_done(slot, call, output, rows)
+    _fit_done(slot, call, output, rows, result.storage[0].labels_there)
 
 
 def _affinity_home(slot: _Slot) raises:
@@ -1193,6 +1212,9 @@ def _affinity_predict(slot: _Slot, call: _Call) raises:
     if slot[].fitted and len(slot[].centers) == 0:
         var rows = _query_rows(slot, call)
         _destination(call, rows, 1, MEMBER_I32, "the label buffer")
+        if call[].dst.data < 0:  # (lane w1149: a hand-off slot's word)
+            handed_constant(call[].route, call[].dst.data, rows, Int32(-1))
+            return
         admitted_fill[DType.int32](MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=call[].dst.data),
             rows, Int32(-1))
         return
@@ -1420,6 +1442,7 @@ def _optics_fit(slot: _Slot, call: _Call) raises:
     var request = optics_fit_request(VariantsSpan(read_at, rows * width), rows, width, min_samples,
         min_cluster_size, is_xi, w[unsafe_offset=8] != 0.0, fit_metric, reach, w[unsafe_offset=12], w[unsafe_offset=13])
     var result = OpticsFitResultSlot()
+    result.storage[0].labels_there = _labels_word(call, output)
     if tree_word >= NEIGHBOR_ALGORITHM_KD_TREE:
         # lane w749b: algorithm='kd_tree' / 'ball_tree' (the FIT option word 0: 2 / 3) takes the core distances
         # from that tree's k-NN (`_optics_tree_knn`); one compare per fit for 'auto' and 'brute'. The tree reads X where
@@ -1450,12 +1473,13 @@ def _optics_fit(slot: _Slot, call: _Call) raises:
     swap(slot[].predecessor, result.storage[0].predecessor)
     swap(slot[].labels, result.storage[0].labels)
     swap(slot[].hierarchy, result.storage[0].hierarchy)
+    var there = result.storage[0].labels_there
     _ = result^
     var scalars: List[Float64] = [Float64(cols)]
     slot[].scalars = scalars^
     slot[].features = cols
     slot[].fitted = True
-    _fit_done(slot, call, output, rows)
+    _fit_done(slot, call, output, rows, there)
 
 
 def _optics_block_at(index: Int) raises -> Int:
@@ -1709,6 +1733,7 @@ def _bgmm_fit(slot: _Slot, call: _Call) raises:
         aux_span = lent_span
     var request = BgmmFitRequest(VariantsSpan(call[].x.data, rows * cols), aux_span, ints^, floats^)
     var result = BgmmResultSlot()
+    result.storage[0].labels_there = _labels_word(call, output)
     driver.fit(request, result)
     _ = len(aux)  # the prior and warm words outlive the entry
     if len(result.storage[0].f) < _BGMM_BLOCKS or len(result.storage[0].i) < 1:
@@ -1729,7 +1754,7 @@ def _bgmm_fit(slot: _Slot, call: _Call) raises:
     if lent or own_warm:
         _bgmm_warm(slot, k, plain)
     if output == MEMBER_OP_PREDICT:
-        _copy_i32(call[].dst.data, slot[].labels, rows)
+        _labels_done(slot, call, rows, result.storage[0].labels_there)
 
 
 def _bgmm_warm(slot: _Slot, k: Int, plain: Bool):
@@ -2076,6 +2101,7 @@ def _bisect_fit(slot: _Slot, call: _Call) raises:
     var request = BisectFitRequest(VariantsSpan(call[].x.data, rows * cols), weights, rows, cols, k,
         Int(w[unsafe_offset=3]), w[unsafe_offset=2] == 0.0, Int(w[unsafe_offset=4]), Int(bitcast[DType.int64](w[unsafe_offset=6])), w[unsafe_offset=7] != 0.0, w[unsafe_offset=5], history)
     var result = VariantsResultSlot()
+    result.storage[0].labels_there = _labels_word(call, output)
     _driver(call).bisect_fit(request, result)
     # The entry's result lists become the state's blocks (no copy).
     swap(slot[].centers, result.storage[0].centers)
@@ -2086,7 +2112,7 @@ def _bisect_fit(slot: _Slot, call: _Call) raises:
     slot[].scalars = scalars^
     slot[].features = cols
     slot[].fitted = True
-    _fit_done(slot, call, output, rows)
+    _fit_done(slot, call, output, rows, result.storage[0].labels_there)
 
 
 def _bisect_predict(slot: _Slot, call: _Call) raises:
@@ -2595,6 +2621,7 @@ def _som_fit(slot: _Slot, call: _Call) raises:
         Int(w[unsafe_offset=9]), Int(w[unsafe_offset=10]), Int(w[unsafe_offset=11]), init, seed, 1 if mapped else 0, n_clusters, k_inner, reps, ms, linkage, m,
         w[unsafe_offset=5], w[unsafe_offset=6], w[unsafe_offset=7], w[unsafe_offset=8], history)
     var result = FlowsomResultSlot()
+    result.storage[0].labels_there = _labels_word(call, output)
     FlowsomDriver(call[].route.third.call).run(FLOWSOM_FIT if flowsom else FLOWSOM_SOM, request, result)
     _ = len(codes)  # read through the request's addresses above
     slot[].clear()
@@ -2624,7 +2651,7 @@ def _som_fit(slot: _Slot, call: _Call) raises:
     slot[].features = d
     slot[].fitted = True
     if output == MEMBER_OP_PREDICT:
-        _copy_i32(call[].dst.data, slot[].labels, n)
+        _labels_done(slot, call, n, result.storage[0].labels_there)
 
 
 def _som_predict(slot: _Slot, call: _Call) raises:
@@ -3222,12 +3249,12 @@ def _entry_reads_word(kind: Int, operation: Int) -> Bool:
 def _codes_there(slot: _Slot, call: _Call) -> Bool:
     """Whether a fold kind's predict leaves its labels in an int32 slot (core/member_abi.mojo MEMBER_DEVICE_DST_CODES; lane
     w1132b): the mixture's and the tree's by their entries, the others where their centers are resident (`_centers_query`).
-    Not an AffinityPropagation that found no exemplar, whose every label is -1 with no run. Once per capability question."""
+    And (lane w1149) its fit_predict, by the fit's own entry (`_labels_word`): OPTICS too, which has no predict. Once per
+    capability question."""
     var kind = slot[].kind
-    if kind == _KIND_BGMM or kind == _KIND_BISECT:
+    if kind == _KIND_BGMM or kind == _KIND_BISECT or kind == _KIND_OPTICS:
         return True
-    return ((call[].route.flags & VARIANTS_CAP_RESIDENT) != 0 and _fold_operation(kind, MEMBER_OP_PREDICT)
-            and not (kind == _KIND_AFFINITY and len(slot[].centers) == 0))
+    return (call[].route.flags & VARIANTS_CAP_RESIDENT) != 0 and _fold_operation(kind, MEMBER_OP_PREDICT)
 
 
 def _xcluster_member(operation: Int, address: Int) raises -> Int:

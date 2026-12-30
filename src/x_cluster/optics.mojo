@@ -174,6 +174,7 @@ def optics_dbscan_ops[O: ClusterOps](
     var cs = ops.put(core)
     var ls = ops.zeros_i(n)
     ops.optics_dbscan(os_, rs, cs, n, eps, ls)
+    ops.leave_i(ls, n)
     return ops.get_i(ls, n)
 
 
@@ -186,6 +187,7 @@ def optics_xi_ops[O: ClusterOps](
     reference's order, and the labels."""
     var ls = ops.zeros_i(n)
     var cl = optics_xi_slots(ops, slots, n, xi, min_samples, min_cluster_size, predecessor_correction, ls)
+    ops.leave_i(ls, n)
     labels = ops.get_i(ls, n)
     return cl^
 

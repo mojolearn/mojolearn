@@ -1,0 +1,12 @@
+diff --git a/x_neighbors/py2mojo_items.mojo b/x_neighbors/py2mojo_items.mojo
+--- a/x_neighbors/py2mojo_items.mojo
++++ b/x_neighbors/py2mojo_items.mojo
+@@ -87,7 +87,7 @@
+     var drop = 0
+     for j in range(k1):
+         if Int(ids.unsafe_load(t * k1 + j)) == t:
+-            drop = j
++            drop = k  # SABOTAGE w1149-lof-self-kept: the last neighbour is dropped for the row itself
+             break
+     for j in range(k):
+         var src = t * k1 + (j if j < drop else j + 1)

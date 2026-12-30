@@ -26,8 +26,8 @@ struct VariantsDeviceBackend(KMeansVariantsBackend):
 
     @staticmethod
     def execute(which: Int, source: Int, count: Int, auxiliary: Int, auxiliary_count: Int,
-                ints: List[Int], floats: List[Float64]) raises -> ClusterOut:
-        return cluster_device_execute(which, source, count, auxiliary, auxiliary_count, ints, floats)
+                ints: List[Int], floats: List[Float64], labels_there: Int) raises -> ClusterOut:
+        return cluster_device_execute(which, source, count, auxiliary, auxiliary_count, ints, floats, labels_there)
 
     @staticmethod
     def tree_predict(source: Int, count: Int, centers: Int, center_count: Int,

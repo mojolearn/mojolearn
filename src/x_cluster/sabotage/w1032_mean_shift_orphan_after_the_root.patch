@@ -9,4 +9,4 @@ diff --git a/x_cluster/meanshift.mojo b/x_cluster/meanshift.mojo
 +        ops.sqrt(ds, n)  # SABOTAGE w1032-mean-shift-orphan-after-the-root
 +        ops.ms_noise(ls, ds, n, bw)
      centers_out = ops.get(cs2, kc * d)
-     labels = ops.get_i(ls, n)
+     ops.leave_i(ls, n)

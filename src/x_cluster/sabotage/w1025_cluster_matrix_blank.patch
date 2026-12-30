@@ -8,5 +8,5 @@ diff --git a/x_cluster/device_execution.mojo b/x_cluster/device_execution.mojo
 -    var xs = ops.put_addr(source, count)
 +    var xs = ops.zeros(count)  # SABOTAGE w1025-cluster-matrix-blank: the slot is not read
      var holder = List[Float32](length=1, fill=Float32(0))
+     ops.leave_to(labels_there)
      var result: ClusterOut
-     if which == ENTRY_MEANSHIFT:

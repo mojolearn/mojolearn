@@ -641,10 +641,11 @@ def _pa_fit(slot: _SlotPtr, call: _CallPtr) raises:
     var narrowed = List[Int32]()
     var labels = 0
     # (lane w1144) y in a slot: its whole numbers as int32 words in one of this fit's own, made on the device; a y that holds
-    # another number comes home, once, counted, for the host's conversion and its refusals
+    # another number comes home, once, counted, for the host's conversion and its refusals. (lane w1149) int32 groups are read
+    # in the slot they came in, as they are: float32 has no word for each of them past 2^24
     var there = List[MemberLeft]()
     var home = List[Float32]()
-    if y.data < 0:
+    if y.data < 0 and not y.dense_host(MEMBER_I32):
         if not _slot_groups(call, there):
             home = member_handoff_home(call[].route, member_word_view(y.data, count, 1))
     if len(there) > 0:

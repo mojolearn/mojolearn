@@ -44,9 +44,10 @@ def bgmm_native_dispatch[K: KMeansVariantsBackend](operation: Int,
             # The `x_cluster_call` address rule: an empty span has no address.
             var source = _word(aa, 0) if count > 0 else 0
             var auxiliary = _word(aa, 1) if auxiliary_count > 0 else 0
+            var dst = MutPointer[ClusterOut, MutUntrackedOrigin](unsafe_from_address=_word(aa, 2))
             var value = K.execute(ENTRY_BGMM if fit else ENTRY_BGMM_SCORE, source, count,
-                                  auxiliary, auxiliary_count, ip, fp)
-            MutPointer[ClusterOut, MutUntrackedOrigin](unsafe_from_address=_word(aa, 2))[] = value^
+                                  auxiliary, auxiliary_count, ip, fp, dst[].labels_there if fit else 0)
+            dst[] = value^
             _ = ip^
             _ = fp^
         else:

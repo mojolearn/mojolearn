@@ -2854,7 +2854,58 @@ def op_svgp_predict(
     _ = ctx^
 
 
-from x_neighbors.lp_knn import op_lp_knn_graph, lp_knn_product_item, lp_knn_finite
+from x_neighbors.lp_knn import (
+    lp_knn_finite, lp_knn_graph_admit, lp_knn_graph_refuse, lp_knn_product_item, lp_knn_row_item, lp_knn_scale_item,
+)
+
+
+def lp_knn_row_kernel(idx: IP, cols: IP, vals: FP, deg: IP, outside: IP, n_: Int64, m_: Int64, k_: Int64, variant_: Int64):
+    var t = _tid()
+    if t < Int(n_):
+        lp_knn_row_item(t, idx, cols, vals, deg, outside, Int(m_), Int(k_), Int(variant_))
+
+
+def lp_knn_scale_kernel(cols: IP, vals: FP, deg: IP, n_: Int64, k_: Int64):
+    var t = _tid()
+    if t < Int(n_):
+        lp_knn_scale_item(t, cols, vals, deg, Int(k_))
+
+
+def op_lp_knn_graph(idx: Int, cols: Int, vals: Int, n: Int, m: Int, k: Int, variant: Int) raises:
+    """The compact graph's two steps, one thread a row (lane w1149: the search's answer came home, a host walk built the
+    graph, and the graph went up again)."""
+    lp_knn_graph_admit(n, m, variant)
+    var ctx = xn_ctx()
+    var d_idx = _buf_i(ctx, idx, n * k, True)
+    var d_cols = _buf_i(ctx, cols, n * k, False)
+    var d_vals = _buf(ctx, vals, n * k, False)
+    var d_deg = _buf_i(ctx, 0, m if variant == 1 else 1, False)
+    ctx.enqueue_memset(d_deg, Int32(0))
+    var d_out = _buf_i(ctx, 0, 1, False)
+    ctx.enqueue_memset(d_out, Int32(0))
+    var outside = List[Int32](length=1, fill=Int32(0))
+    if n > 0:
+        ctx.enqueue_function[lp_knn_row_kernel](
+            d_idx.unsafe_ptr(), d_cols.unsafe_ptr(), d_vals.unsafe_ptr(), d_deg.unsafe_ptr(), d_out.unsafe_ptr(),
+            Int64(n), Int64(m), Int64(k), Int64(variant),
+            grid_dim=_grid(n), block_dim=(BLOCK if n > 1 else 1),
+        )
+        if variant == 1:
+            ctx.enqueue_function[lp_knn_scale_kernel](
+                d_cols.unsafe_ptr(), d_vals.unsafe_ptr(), d_deg.unsafe_ptr(), Int64(n), Int64(k),
+                grid_dim=_grid(n), block_dim=(BLOCK if n > 1 else 1),
+            )
+    _down_i(ctx, d_cols, cols, n * k)
+    _down(ctx, d_vals, vals, n * k)
+    _down_i(ctx, d_out, Int(outside.unsafe_ptr()), 1)
+    ctx.synchronize()
+    _ = d_idx^
+    _ = d_cols^
+    _ = d_vals^
+    _ = d_deg^
+    _ = d_out^
+    _ = ctx^
+    lp_knn_graph_refuse(outside[0])
 
 
 def lp_knn_product_kernel(cols: IP, vals: FP, x: FP, res: FP, n_: Int64, m_: Int64, k_: Int64, c_: Int64, finite_: Int64):

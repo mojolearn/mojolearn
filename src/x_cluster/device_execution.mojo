@@ -37,7 +37,7 @@ def cluster_fold_entry(which: Int) -> Bool:
 
 
 def _fold_execute(which: Int, source: Int, count: Int, auxiliary: Int, auxiliary_count: Int,
-                  ints: List[Int], floats: List[Float64]) raises -> ClusterOut:
+                  ints: List[Int], floats: List[Float64], labels_there: Int) raises -> ClusterOut:
     """THE FOLD X WORD (core/fold_x_device.mojo): a negative `source` names a model-selection fold's x_prep store
     slot (core/member_fold_x.mojo). X goes into a float slot of the ops by one device copy (`put_addr`) and the
     entry reads that slot; the auxiliary block (seeds, preferences) stays host words. Same words, same kernels,
@@ -48,6 +48,7 @@ def _fold_execute(which: Int, source: Int, count: Int, auxiliary: Int, auxiliary
     var ops = DeviceOps()
     var xs = ops.put_addr(source, count)
     var holder = List[Float32](length=1, fill=Float32(0))
+    ops.leave_to(labels_there)
     var result: ClusterOut
     if which == ENTRY_MEANSHIFT:
         result = meanshift_entry(ops, holder, a, ints, floats, xs)
@@ -59,6 +60,7 @@ def _fold_execute(which: Int, source: Int, count: Int, auxiliary: Int, auxiliary
         result = bgmm_score_entry(ops, holder, a, ints, xs)
     else:
         result = affinity_entry(ops, holder, a, ints, floats, xs)
+    result.labels_there = Int(ops.left())
     _ = ops^
     _ = holder^
     _ = a^
@@ -66,7 +68,7 @@ def _fold_execute(which: Int, source: Int, count: Int, auxiliary: Int, auxiliary
 
 
 def _optics_handed(source: Int, count: Int, knn_word: Int, knn_words: Int, ints: List[Int],
-                   floats: List[Float64]) raises -> ClusterOut:
+                   floats: List[Float64], labels_there: Int) raises -> ClusterOut:
     """OPTICS' FIT WITH A TREE'S k-NN DISTANCES LEFT ON THE DEVICE (lane w997; OPEN_WORK E2 (1)). `knn_word` is THE
     FOLD X WORD of the slot the tree wrote them in (core/fold_x_device.mojo; rows x min_samples float32 words,
     `knn_words` of them), which the member owns and frees after this returns. They go into a float slot of the ops by
@@ -80,7 +82,9 @@ def _optics_handed(source: Int, count: Int, knn_word: Int, knn_words: Int, ints:
     var ks = ops.put_addr(knn_word, knn_words)
     var holder = List[Float32](length=1, fill=Float32(0))
     var none = List[Float32]()
+    ops.leave_to(labels_there)
     var result = optics_entry(ops, holder, ints, floats, xs, none, ks)
+    result.labels_there = Int(ops.left())
     _ = ops^
     _ = holder^
     return result^
@@ -96,7 +100,11 @@ def _weights_word(auxiliary: Int, auxiliary_count: Int, head: Int, weighted: Boo
 
 
 def cluster_device_execute(which: Int, source: Int, count: Int, auxiliary: Int,
-                           auxiliary_count: Int, ints: List[Int], floats: List[Float64]) raises -> ClusterOut:
+                           auxiliary_count: Int, ints: List[Int], floats: List[Float64],
+                           labels_there: Int = 0) raises -> ClusterOut:
+    # `labels_there` (lane w1149): below 0 the hand-off slot a fit_predict's labels are left in (`ClusterOps.leave_to`); the
+    # answer's own `labels_there` says whether they were: not by the two Apple `fast` routes that read a host X, nor by a
+    # fit that ends before it has labels on the device (an AffinityPropagation of equal similarities).
     # Same route sequence as the original x_cluster_call binding. Keep tuned
     # kernels behind their existing switches, including both rollback paths.
     # A negative `source` is THE FOLD X WORD (a model-selection fold's x_prep store slot, core/member_fold_x.mojo):
@@ -139,7 +147,9 @@ def cluster_device_execute(which: Int, source: Int, count: Int, auxiliary: Int,
         var res2 = ClusterOut()
         var took2 = False
         var ops2 = DeviceOps()
+        ops2.leave_to(labels_there)
         took2 = minibatch_entry_ptr_idn(ops2, xp2, count, a2, ints, floats, res2, weights)
+        res2.labels_there = Int(ops2.left())
         _ = ops2^
         _ = a2^
         if took2:
@@ -183,7 +193,9 @@ def cluster_device_execute(which: Int, source: Int, count: Int, auxiliary: Int,
         var xsb = opsb.put_addr(source, count)
         var wsb = opsb.put_addr(auxiliary, auxiliary_count) if auxiliary_count > 0 else -1
         var holder = List[Float32](length=1, fill=Float32(0))
+        opsb.leave_to(labels_there)
         var resb = bisect_entry(opsb, holder, aw, ints, floats, xsb, wsb)
+        resb.labels_there = Int(opsb.left())
         _ = opsb^
         _ = holder^
         _ = aw^
@@ -191,9 +203,9 @@ def cluster_device_execute(which: Int, source: Int, count: Int, auxiliary: Int,
     # lane w997 (OPEN_WORK E2 (1)): OPTICS under a tree word on a GPU library is given its k-NN distances as THE FOLD X
     # WORD of a slot the tree left them in (below 0), never as host words; one compare for every other call
     if which == ENTRY_OPTICS and auxiliary < 0 and auxiliary_count > 0 and count > 0:
-        return _optics_handed(source, count, auxiliary, auxiliary_count, ints, floats)
+        return _optics_handed(source, count, auxiliary, auxiliary_count, ints, floats, labels_there)
     if source < 0 and count > 0:
-        return _fold_execute(which, source, count, auxiliary, auxiliary_count, ints, floats)
+        return _fold_execute(which, source, count, auxiliary, auxiliary_count, ints, floats, labels_there)
     var x = read_f32(source, count) if count > 0 else List[Float32]()
     var a = read_f32(auxiliary, auxiliary_count) if auxiliary_count > 0 else List[Float32]()
     var scan_dev = False
@@ -208,7 +220,9 @@ def cluster_device_execute(which: Int, source: Int, count: Int, auxiliary: Int,
         bad = device_first_nonfinite(ops.ctx, xd, count) >= 0
         _ = xd^
     if not bad:
+        ops.leave_to(labels_there)
         result = run_entry(ops, which, x, a, ints, floats)
+        result.labels_there = Int(ops.left())
     _ = ops^
     _ = x^
     _ = a^

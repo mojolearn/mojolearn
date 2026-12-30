@@ -3306,7 +3306,12 @@ def rbc_knn_search(
     if Int(out_idx_ptr) < 0:
         # (an unfilled place holds -1, the largest word unsigned: the member's test of its host numbers, made here)
         var filled = out_inds.create_sub_buffer[DType.uint32](0, n_queries * k)
-        device_check_index_range(ctx, filled, n_queries * k, n_index)
+        try:
+            device_check_index_range(ctx, filled, n_queries * k, n_index)
+        except error:
+            if String(error).find("neighbor index outside") < 0:
+                raise error^
+            raise Error("RuntimeError: RBC returned an unfilled neighbor slot")  # (`neighbor_filled_admit`'s words)
         fold_x_store_into(ctx, Int(out_idx_ptr), out_inds, n_queries * k)
         _ = filled^
     else:

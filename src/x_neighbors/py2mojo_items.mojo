@@ -78,6 +78,23 @@ def p2m_sign_label_item(t: Int, x: FP, res: IP, count: Int, mode: Int, thr: Floa
         res.unsafe_store(t, Int32(1) if v > thr else Int32(-1))
 
 
+# ------------------------------------------------------------------ a self search
+def knn_drop_self_item(t: Int, ids: IP, dist: FP, res_ids: IP, res_dist: FP, n: Int, k: Int):
+    """Row t's k + 1 nearest fitted rows without the row itself (lane w1149): the entry whose number is t left out, the first
+    one where duplicates pushed it past the last column. The rule of cluster/neighbors_member.mojo
+    `_member_kneighbors_self`, on the two arrays a search left in slots."""
+    var k1 = k + 1
+    var drop = 0
+    for j in range(k1):
+        if Int(ids.unsafe_load(t * k1 + j)) == t:
+            drop = j
+            break
+    for j in range(k):
+        var src = t * k1 + (j if j < drop else j + 1)
+        res_ids.unsafe_store(t * k + j, ids.unsafe_load(src))
+        res_dist.unsafe_store(t * k + j, dist.unsafe_load(src))
+
+
 # ------------------------------------------------------------------ relabel
 def p2m_relabel_init_item(t: Int, lab: IP, res: IP, info: IP, first: IP, rk: IP, part: IP, n: Int):
     """Stage 1: first[t] = n (no occurrence yet); item 0 clears info."""

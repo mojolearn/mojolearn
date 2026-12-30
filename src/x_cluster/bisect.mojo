@@ -342,6 +342,7 @@ def bisect_fit[O: ClusterOps](
         # each row against its own leaf center only (n distances, not
         # n x k), folded on the device: one 2-float read
         var lab_all = ops.put_i(labels)
+        ops.leave_i(lab_all, n)  # (the tree's own labels, which this scoring reads: no upload of their own)
         var dn = ops.alloc(n)
         ops.dist_sel(xs, n, cs, d, lab_all, -1, dn)
         if weighted:

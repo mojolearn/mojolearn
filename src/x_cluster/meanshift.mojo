@@ -139,4 +139,5 @@ def meanshift_fit[O: ClusterOps](
     if not cluster_all:
         ops.ms_noise(ls, ds, n, bw2)
     centers_out = ops.get(cs2, kc * d)
+    ops.leave_i(ls, n)
     labels = ops.get_i(ls, n)

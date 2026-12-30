@@ -110,9 +110,7 @@ from core.member_device_io import (
 from core.arena_cache_run import arena_cache_free, arena_store_read
 from core.entry_table import EntryRef, entry_ref_unresolved
 from core.member_device_io import member_handoff_copy
-from core.member_device_io import (  # lane w1144: fit_predict's labels in a slot; the first row of a slot
-    member_handoff_adopt, member_handoff_part, member_handoff_read_view, member_handoff_write_view,
-)
+from core.member_device_io import member_handoff_adopt, member_handoff_part  # lane w1144: the first row of a slot
 from core.member_predict_dst import MemberLeft
 from core.member_fold_x import (  # lane w1011: a tree fit's fold rows; audit w1011a: and their weights
     MemberFoldColumn, MemberFoldX, member_fold_column_close, member_fold_column_open, member_fold_x_close, member_fold_x_open,
@@ -166,7 +164,8 @@ from cluster.neighbor_search import (
     NEIGHBOR_EXEC_ALL, NEIGHBOR_EXEC_ALGORITHM, NEIGHBOR_EXEC_COLUMN, NeighborHanded, neighbor_tree_radius_handed,
 )
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST  # lane w997: the column whose tree answer stays on the device
-from neighbors.handed_slot import HandedSlot  # audit w997a: metric_params' moved rows left on the device for the fit
+# audit w997a: metric_params' moved rows left on the device for the fit; lane w1149: fit_predict's labels_, a constant label
+from neighbors.handed_slot import HandedSlot, handed_attribute_home, handed_constant
 from cluster.neighbor_words import (
     NEIGHBOR_ALGORITHM_BALL_TREE, NEIGHBOR_ALGORITHM_BRUTE, NEIGHBOR_ALGORITHM_KD_TREE, neighbor_algorithm_refuse,
     neighbor_tree_serves,
@@ -886,7 +885,7 @@ def _fit_rows(slot: _Slot, call: _Call, x: MemberScopeRows, weights_word: Int = 
     _ = held_slot^
     _ = weight_rows^
     if left:
-        member_handoff_read_view(call[].route, member_word_view(answer_address, rows, 1), labels_address)
+        handed_attribute_home(call[].route, answer_address, rows, labels_address)
     # The class's own count and gather passes, in its order.
     var m = driver.core_count(dbscan_core_request(x.source, labels_address, workspace.address(), rows, d))
     slot[].indices = List[Int32](length=m, fill=0)
@@ -942,10 +941,8 @@ def _predict_rows(slot: _Slot, call: _Call, x: MemberScopeRows) raises:
     _labels_out(call, queries)
     var m = len(slot[].core_labels)
     if m == 0 and call[].dst.data < 0:
-        # (lane w1144) every label -1 with no run: the constant into the caller's slot, one upload, counted
-        var noise = List[Int32](length=queries, fill=Int32(-1))
-        member_handoff_write_view(call[].route, member_word_view(call[].dst.data, queries, 1), Int(noise.unsafe_ptr()))
-        _ = len(noise)  # read through its address above
+        # (lane w1144) every label -1 with no run: the constant into the caller's slot, made there (lane w1149)
+        handed_constant(call[].route, call[].dst.data, queries, Int32(-1))
         return
     if m == 0:
         dbscan_empty_labels(call[].dst.data, queries)
