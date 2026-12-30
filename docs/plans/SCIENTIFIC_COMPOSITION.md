@@ -438,9 +438,9 @@ lfilter, sosfilt, convolve, correlate); (r5) reductions of stats (mean-like stat
 Joined by lane w927 (2026-12-25; written, not compiled, not run), each group's numbers in the one ladder of
 `function_rules.mojo` `_built`:
 - The metrics and the distances: written by lane w918 (`function_rules_metrics.mojo`, 8886 .. 8899); the regression errors and scores, log_loss, brier_score_loss, their D^2 forms, hinge_loss, every distance that is not a count, the pairwise kernels; decided by `identity.w918.gradient-*`.
-- The other signal functions (task R3): written by lane w917 (`function_rules_signal2.mojo`, 8930 .. 8949): zero phase, 2-D, resampling, short-time, densities, chirp, smoothing, wavelets; decided by `identity.w917.gradient-*` and `identity.w917a.gradient-*`. The lengths they are built from are `core/signal_lengths.mojo`; signal's own four files import them from there.
-- The other linear algebra functions (task R2): written by lane w916 and audited (`function_rules_linalg2.mojo`, 8900 .. 8929; 27 functions of real arrays, complex arrays refused by name); decided by `identity.w916.gradient-*`.
-- The continuous distributions' ppf, isf, mean, var, std and entropy: written by lane w915 and audited (`function_rules_quantiles.mojo`, 8950 .. 8955, moved by the join from 8930 .. 8935, which lane w917 holds); decided by `identity.w915.*`.
+- The other signal functions (task R3): written by lane w917 (`signal/rules_signal2.mojo`, 8930 .. 8949): zero phase, 2-D, resampling, short-time, densities, chirp, smoothing, wavelets; decided by `identity.w917.gradient-*` and `identity.w917a.gradient-*`. The lengths they are built from are `core/signal_lengths.mojo`; signal's own four files import them from there.
+- The other linear algebra functions (task R2): written by lane w916 and audited (`decomposition/rules_linalg2.mojo`, 8900 .. 8929; 27 functions of real arrays, complex arrays refused by name); decided by `identity.w916.gradient-*`.
+- The continuous distributions' ppf, isf, mean, var, std and entropy: written by lane w915 and audited (`metricsfn/rules_quantiles.mojo`, 8950 .. 8955, moved by the join from 8930 .. 8935, which lane w917 holds); decided by `identity.w915.*`.
 - The maps (task R5): written by lane w919 and audited (`function_rules_maps.mojo`, 8970 .. 8989): interpolate, ndimage, integrate over samples, astro, utils.extmath, special.zetac and voigt_profile; decided by `identity.w919.gradient-*` and `identity.w919a.*`.
 
 *r1 and r2: done by lane w881 (2026-12-25); written, not compiled, not run.* A derivative is a line of text, not code:
@@ -476,7 +476,7 @@ function nodes where the session has none (a Bessel function of the next order, 
 
 r3, r4 and r5: **done by lane w882 (2026-12-25); written, not compiled, not run.** Forty verify tests
 `identity.w882.gradient-*`, four fault arms, costs in `~/mojolearn-evidence/w882/costs.tsv`.
-- r3 (`function_rules_linalg.mojo`): solve, inv (every `assume_a`), det, slogdet, cholesky, eigh, eigvalsh, svd (each
+- r3 (`decomposition/rules_linalg.mojo`): solve, inv (every `assume_a`), det, slogdet, cholesky, eigh, eigvalsh, svd (each
   output), svdvals, lstsq (x, residues, s), norm (of a matrix Frobenius, 'nuc', 2, -2, 1, -1, inf, -inf; of a vector every
   order but 0); eigh and eigvalsh with either subset, their vectors too. A function that
   reads one triangle has the gradient of that triangle. det is served at every matrix, singular ones
@@ -484,7 +484,7 @@ r3, r4 and r5: **done by lane w882 (2026-12-25); written, not compiled, not run.
   answers of slogdet), a cofactor float32 does not hold (det), equal eigenvalues (the vectors of eigh), equal or zero singular values (U and Vh), a rank below full
   (lstsq), a norm of 0, a repeated or zero singular value, two tied sums or entries. "Equal" is within max(M, N) times float32's epsilon
   times the largest value.
-- r4 (`function_rules_linear.mojo`): the 28 transforms of fft and the two shifts; lfilter and sosfilt in the signal and
+- r4 (`signal/rules_linear.mojo`): the 28 transforms of fft and the two shifts; lfilter and sosfilt in the signal and
   in the coefficients; convolve, correlate, fftconvolve, oaconvolve in both inputs.
 - r5 (`function_rules_stats.mojo`): tmean, tvar, tstd, tsem (with limits), sem, zscore, moment (several orders, a given
   center), skew and kurtosis (with the bias correction), variation, gmean, hmean, pmean, and describe's minmax, mean,
@@ -559,7 +559,7 @@ code:
   compiled, not run): an event's times and states by the implicit function theorem on the event's value, over the same
   backward sweep (`ivp_event_rule`); odeint's adjoint integrated by solve_ivp's LSODA, which answers no state for a time
   it did not reach; a backward integration that stops names the function and forgets the graph's leaf gradients. **The
-  linear time-steppers** (`autograd/rules_linear_steps.mojo`): pde.heat, advection, wave, spectral_poisson,
+  linear time-steppers** (`pde/rules_linear_steps.mojo`, `signal/rules_system_input.mojo`): pde.heat, advection, wave, spectral_poisson,
   spectral_heat, signal.lsim, dlsim and system_output, whose transpose is the function itself on the incoming gradient.
   No rule, each with its words: a batch of states, solve_bvp (its programs take no numbers of the call), the stepper
   objects (a state each call changes), pde.shallow_water and spectral_burgers (a step's derivative needs the state it was
@@ -1102,7 +1102,7 @@ AutoARIMA search; the graph and spectral entries' inner k-means and neighbours; 
   member_rules_placed.mojo.
 - **What a condition or a formula names (lane w1106g, 2026-12-30; not compiled, not run).** An answer that solves something moves by
   the condition it meets, its iterations unread: roots and minima by the program's own derivatives at the point
-  (function_rules_finders.mojo), penalized paths, CVaR portfolios and dose-response fits (function_rules_fits.mojo), embeddings,
+  (optimize/rules_finders.mojo), penalized paths, CVaR portfolios and dose-response fits (function_rules_fits.mojo), embeddings,
   factorizations and orbits (function_rules_embeddings.mojo). By their formulas: simulated paths and prices for the draws made
   (mcrisk/rules_paths.mojo), images and steps of a field (image/rules_fields.mojo, pde/rules_field_steps.mojo), trees, intervals, scores and drawn rows
   (function_rules_records.mojo). `lsqr` and `lsmr`: one more solve of the kind with the transpose. A tensor given for a VALUE of a

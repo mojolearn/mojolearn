@@ -1725,12 +1725,18 @@ written, not compiled, not run; the count is `~/mojolearn-evidence/w1110/reach.t
   (`metricsfn/rule_rows_laws.mojo`; tails, tailsmore, tailslast, dists, distsmore, distslast, statfit), the statistics
   (`metricsfn/rule_rows_samples.mojo`; statfn, prepfn), sparse.linalg (`spectral/rule_rows_sparse.mojo`; spectral,
   linalgfn), sparse's constructions (sparsemake), graphs (graphfn), utils.sparsefuncs (prepfn), sums of shards (meta), and
-  of the images the windows, the resizes and the warps (`image/rule_rows_image.mojo`; image).
-- OPEN, in this order (each by the six steps of mechanism.md HOW A FAMILY MOVES TO ITS UNIT): special; the solvers
-  (optimize, optsearch, integrate); the maps, cut by prefix (interpolate, image, integrate, stats, prepfn); the metrics and
-  tables (with
-  `autograd/pair_adjoint.mojo`'s codes as a leaf); the networks' functions (nnsession, image); the modules that serve several units
-  (studies, paths, records, fits, embeddings, served), cut by the unit of each function; the estimators' table
+  of the images the windows, the resizes and the warps (`image/rule_rows_image.mojo`; image), special
+  (`signal/rule_rows_special.mojo`; special, tails), the great circle arc (`spatial/rule_rows_spatial.mojo`; stats), the
+  optimizers (`optimize/rule_rows_optimize.mojo`; optimize, optsearch), solve_ivp and odeint
+  (`optimize/rule_rows_ivp.mojo`; optimize), the isotonic fit (`x_linear/rule_rows_linear.mojo`; linear), training's losses
+  and backwards (`training/rule_rows_training.mojo`; nnsession), neuralops (image), interpolate's fits and calculus
+  (`interpolate/rule_rows_interpolate.mojo`; interpolate), simulated paths and prices (`mcrisk/rule_rows_mcrisk.mojo`; random).
+- OPEN, in this order (each by the six steps of mechanism.md HOW A FAMILY MOVES TO ITS UNIT; the first line of
+  `~/mojolearn-evidence/w1110/resume.txt` is the next): the maps, cut by prefix (interpolate; ndimage to image; the
+  integrals of samples to signal, which holds their table; astro to stats; utils.extmath to decomposition, special and
+  prepfn); the metrics and tables (with
+  `autograd/pair_adjoint.mojo`'s codes as a leaf); the modules that serve several units
+  (studies, records, fits, embeddings, served), cut by the unit of each function; the estimators' table
   MEMBER_RULES, a line to its class's family, with the front's answer of a class's unit. Then the forecasters and
   engines lane w1106h left (ExponentialSmoothing's initial states, ProphetForecaster, the pharmacometric and
   mixed-effects sensitivities), each rule in its family.
