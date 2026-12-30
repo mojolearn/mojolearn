@@ -120,6 +120,8 @@ from core.c_array_block import CArrayBlock, C_LAYOUT_SPARSE
 from core.fn_entry_kit import fn_lent
 from core.member_abi import MEMBER_OP_FIT, MEMBER_OP_PARTIAL_FIT, MEMBER_OP_NAMES, MEMBER_OP_INVERSE_TRANSFORM
 from core.member_convert import member_convert
+from core.member_abi import MEMBER_OP_PREDICT  # lane w1132d: `_method`
+from core.member_families import MEMBER_FAMILY_FORECAST, MEMBER_FAMILY_FORECAST_SEQ
 from core.member_families import MEMBER_FAMILY_SEQUENCE  # lane w1106i: `member_call`
 from core.member_dtypes import MEMBER_F16, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, member_dtype_bytes
 from core.member_schema_types import (
@@ -177,6 +179,8 @@ comptime _KIND_STATE = 3
 comptime _STRIDED = 2048
 comptime _STRIDED_WORDS = 22
 comptime _CALL_NOTICES = 2305843009213693952
+#: capi/capi_abi.mojo CAPI_CALL_ANSWERS_THERE (restated, as the words above): an answer that stays on the device
+comptime _CALL_ANSWERS_THERE = 288230376151711744
 #: the first dtype word that says how an array is described (core/member_host_door.mojo MEMBER_LAYOUT_*), not its elements
 comptime _LAYOUTS = 256
 
@@ -335,6 +339,8 @@ struct MemberHeld(Copyable, Movable):
     #: lane w1009: the state is an object of the caller's own itself (module note THE CALLER'S OWN OBJECT): no record
     #: ever owns it, whichever method changed it last
     var borrowed: Bool
+    #: lane w1132d: the session keeps device answers (autograd/function_lend.mojo `fn_lends`), said by it before the call
+    var answers_there: Bool
     #: the entry of the record's outputs that is the state (-1: this call answers none)
     var entry: Int
     #: the record whose state this call was given (-1: none, or a state made for this call), and which of the states
@@ -377,6 +383,7 @@ struct MemberHeld(Copyable, Movable):
         self.shared = False
         self.on_gpu = False
         self.borrowed = False
+        self.answers_there = False
         self.entry = -1
         self.source = -1
         self.part = -1
@@ -1498,10 +1505,14 @@ def member_reads_device(target: MemberTarget, held: MemberHeld) raises -> Int:
 def _method(target: MemberTarget, keys: List[String], values: List[SchemaValue], g: _Given, rest: CArrayBlock,
             mut scalars: List[Float64], mut held: MemberHeld) raises -> Int:
     var noticed = False
+    # (lane w1132d) a prediction given no X, a forecaster's: nothing it is lent says that this session keeps its answer there,
+    # so the call says it. The families whose predictions take none alone; two or three compares a call
+    var there = (held.answers_there and g.x == 0 and held.on_gpu and target.op == MEMBER_OP_PREDICT
+                 and (held.family == MEMBER_FAMILY_FORECAST or held.family == MEMBER_FAMILY_FORECAST_SEQ))
+    var flags = target.flags | _CALL_NOTICES | (_CALL_ANSWERS_THERE if there else 0)
     var handle = verify_c_call_noticed(held.family, held.state, target.op, g.x, g.rows, g.cols, g.x_dtype, g.y, g.y_rows,
                                        g.y_cols, g.y_dtype, g.w, g.w_len, g.w_dtype, keys, values, rest.keys, rest.datas,
-                                       rest.ranks, rest.shapes, rest.dtypes, 0, 0, 0, 0, target.flags | _CALL_NOTICES,
-                                       Int(scalars.unsafe_ptr()), noticed)
+                                       rest.ranks, rest.shapes, rest.dtypes, 0, 0, 0, 0, flags, Int(scalars.unsafe_ptr()), noticed)
     _ = len(scalars)  # written through its address during the call (AGENTS.md part 6)
     if noticed:
         verify_c_notices(held.family, held.state, held.texts, held.categories)

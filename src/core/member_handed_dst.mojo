@@ -169,7 +169,8 @@ def member_second_there(call: MutPointer[MemberCall, MutUntrackedOrigin]):
     labels, the second as `MemberHandedSecond` says), in the sizing call's own `y`, which no OUTPUTS reads the home of.
     core/member_host_door.mojo `member_host_call_result` then gives it two. Every bit of the capability word is taken. Of an
     operation of ONE output whose dtype is float64: it writes that output in a slot of float64 words (rows x columns, dtype
-    float64), computed in float64 (a vote's sums)."""
+    float64), computed in float64 (a vote's sums). Of a query of ONE float32 output (lane w1132d: ARIMA's forecast(steps)):
+    it writes that in a slot of float32 rows, as the plain operation's bit says of the operation itself."""
     call[].y.home = MEMBER_HOME_HANDOFF
 
 

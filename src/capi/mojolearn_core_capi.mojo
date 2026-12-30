@@ -485,7 +485,7 @@ from core.verify_c import VerifyC4, VERIFY_C_ARRAY_INOUT  # lane w1043: a Progra
 # the multi-GPU evidence test through core/seam_verify_evidence.mojo (sub-lane split-verify W2: inlined direct calls in
 # the single library; the evidence unit's entry in a split build)
 from core.seam_verify_evidence import seam_multi_gpu_evidence_role
-from capi.capi_abi import CAPI_CALL_NOTICES, CAPI_NOTICED, CAPI_FORM_STALE
+from capi.capi_abi import CAPI_CALL_ANSWERS_THERE, CAPI_CALL_NOTICES, CAPI_NOTICED, CAPI_FORM_STALE
 from capi.capi_abi import CAPI_STATE_NO_SET_PARAMS, CAPI_VALUE_OBJECT  # lane fix-py
 from core.member_schema_types import SCHEMA_VALUE_OBJECT  # lane fix-py: an object that is no value
 from core.member_host_door import member_host_set_params_refusal  # lane fix-py: the mask's no-set_params bit
@@ -3338,7 +3338,7 @@ def _call_named_steps(family: Int, state: Int, var op: Int, x: Int, rows: Int, c
     # refuses a dst of other extents, `_dst_extents_refuse`); taken out first, one bit test
     var check_dst = flags >= 0 and (flags & CAPI_CALL_CHECK_DST) != 0
     var kept_word = (flags & (_KEPT_FIELDS | CAPI_CALL_CHECK_DST)) if (flags & CAPI_CALL_KEEP_FORM) != 0 else 0
-    var fields = flags & ~CAPI_CALL_NOTICES & ~CAPI_CALL_CHECK_DST
+    var fields = flags & ~CAPI_CALL_NOTICES & ~CAPI_CALL_CHECK_DST & ~CAPI_CALL_ANSWERS_THERE
     if kept_word != 0:
         fields &= ~_KEPT_FIELDS
         if (not check_dst or (fields & CAPI_QUERY_MASK) != 0 or not _plain_kept_op(op) or n_dst != 1
@@ -3557,6 +3557,8 @@ def _call_named_steps(family: Int, state: Int, var op: Int, x: Int, rows: Int, c
         var ids = len(entry[].record.ids_ops) > 0 and entry[].record.takes_ids(op, method_query)
         _strided_in(call, entry[].record.mask, family, strided, x_form, ids, plan.kind,
                     _x_complex_given(entry, op, method_query, x, x_dtype & ~CAPI_ARRAY_INOUT))
+        if flags >= 0 and (flags & CAPI_CALL_ANSWERS_THERE) != 0:
+            strided.keeps = True  # (lane w1132d: a session's call that is lent no X; one bit test)
         if len(strided.x) > 0:
             # lane core11 (py-thin FOR core 3): an X the core CONVERTED (a copy in `strided.x`) is never the caller's
             # words, so copy=False writes nothing back (numpy keeps a converted array a copy; the old dense path marked

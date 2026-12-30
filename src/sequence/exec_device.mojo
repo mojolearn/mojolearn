@@ -29,6 +29,7 @@ from sequence.moe_grouped import moe_grouped_offsets, moe_grouped_workspace, moe
 
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL
 
+from core.fold_x_device import fold_x_fill  # lane w1132d: `take`
 from core.fold_x_wide import fold_x_leave
 from core.fold_x_word import LEAVE_ROUNDED
 from sequence.exec_trait import Exec
@@ -1069,6 +1070,17 @@ struct DeviceExec(Exec, Movable):
         var started = self.execution_profile.clock()
         fold_x_leave(self.ctx, view, word, n, form)  # (waits)
         self.execution_profile.waited(started)
+        _ = view^
+
+    def take(mut self, dst: FP, src: FP, n: Int) raises:
+        if Int(src) >= 0:
+            self.upload(dst, src, n)
+            return
+        if n <= 0:
+            return
+        var found = self._find(dst, n)
+        var view = self._sub(found[0], found[1], n)
+        fold_x_fill(self.ctx, view, Int(src), n)
         _ = view^
 
     def download(mut self, dst: FP, src: FP, n: Int) raises:

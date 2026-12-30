@@ -6842,6 +6842,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 # lane w1122: THE ONE WAIT of a call that lent an estimator device words (`FnLending.drain`), after every
                 # array was lent, so every launch that makes a lent word is behind it. One Bool test a function node
                 self.ex.sync()
+            if plan.member.kind != MEMBER_NONE:
+                rec.member.answers_there = fn_lends(self.ex)  # (lane w1132d: for a prediction that is lent no array)
             homes = handoff_crossings()
         var handle = fn_call(plan, block, scalars, rec.member)
         comptime if Self.E.IS_DEVICE:

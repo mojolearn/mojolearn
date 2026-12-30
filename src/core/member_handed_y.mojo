@@ -30,6 +30,7 @@ from core.member_families import MEMBER_FAMILY_GBDT, MEMBER_FAMILY_KMEANS, MEMBE
 from core.member_families import MEMBER_FAMILY_DENSITY, MEMBER_FAMILY_SCALER, MEMBER_FAMILY_XNEIGHBORS
 from core.member_families import MEMBER_FAMILY_LINEAR_EXT
 from core.member_families import MEMBER_FAMILY_SURVIVAL, MEMBER_FAMILY_SURVX  # lane w1132c
+from core.member_families import MEMBER_FAMILY_FORECAST, MEMBER_FAMILY_FORECAST_SEQ  # lane w1132d
 from core.member_abi import MEMBER_HOME_HANDOFF
 from core.member_family_dummy import MEMBER_FAMILY_DUMMY
 from core.member_labels import member_labels_encode, member_labels_indicator
@@ -177,6 +178,11 @@ def handed_targets(route: DeviceRoute, x: MemberMatrix, mut y: MemberMatrix, est
         y = floats.view()
         held.append(MemberLeft(floats^))
         return  # (an int32 is finite)
+    if family == MEMBER_FAMILY_FORECAST or family == MEMBER_FAMILY_FORECAST_SEQ:
+        # (lane w1132d) a forecaster's series: the door tests no host one either; ARIMA takes a NaN as a gap and refuses an
+        # infinity itself, naming the series
+        y.dtype = MEMBER_F32
+        return
     if not member_handoff_finite(route, y):
         # (lane w1090e: the words this family's fit says of a host y, `handed_y_words`; a family with its own names y alone)
         var own = handed_y_words(family, est)

@@ -1794,7 +1794,9 @@ def _y_wide(family: Int) -> Bool:
             or family == MEMBER_FAMILY_TREE or family == MEMBER_FAMILY_XLINEAR or family == MEMBER_FAMILY_KERNEL_RIDGE
             or family == MEMBER_FAMILY_MLP  # (lane w1108: MLPRegressor's outputs, training/mlp_member.mojo `_train`)
             or family == MEMBER_FAMILY_GP  # (lane w1132c: GaussianProcessRegressor's, gaussian_process/gp_member.mojo `_fit`)
-            or family == MEMBER_FAMILY_DUMMY)  # (lane w1132c: DummyRegressor's, x_prep/dummy_device.mojo)
+            or family == MEMBER_FAMILY_DUMMY  # (lane w1132c: DummyRegressor's, x_prep/dummy_device.mojo)
+            # (lane w1132d: a forecaster's series, one a row)
+            or family == MEMBER_FAMILY_FORECAST or family == MEMBER_FAMILY_FORECAST_SEQ)
 
 
 @always_inline
@@ -3891,7 +3893,9 @@ def _slot_field(plan: MemberPlan, var name: String, view: MemberMatrix, rank: In
     var answer = MemberAnswer(plan.route, view.rows, view.cols, view.dtype)
     answer.copied_of(view)
     var shape: List[Int] = [view.rows * view.cols]
-    if rank == 2 or (rank < 0 and view.rows > 1 and view.cols > 1):
+    if rank == -2 and view.steps > 0:  # (lane w1132d: the member's own rank, said by its view as a host block's says it)
+        shape = [view.rows, view.steps, view.cols // view.steps]
+    elif rank == 2 or (rank == -2 and view.steps == 0) or (rank == -1 and view.rows > 1 and view.cols > 1):
         shape = [view.rows, view.cols]
     return answer.field(name^, shape)
 
@@ -4394,7 +4398,9 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
     the existing call paths are untouched (a new path, paid by its callers only)."""
     var query = call.block if (call.flags & MEMBER_FAMILY_QUERY) != 0 else -1
     if operation == SCHEMA_OP_NAMES or (len(record.result_ops) > 0 and record.returns_result(operation, query)):
-        if answers_there and (plan.family == MEMBER_FAMILY_SURVIVAL or plan.family == MEMBER_FAMILY_SURVX):
+        # (lane w1132d: and a forecaster's prediction intervals)
+        if answers_there and (plan.family == MEMBER_FAMILY_SURVIVAL or plan.family == MEMBER_FAMILY_SURVX
+                              or plan.family == MEMBER_FAMILY_FORECAST or plan.family == MEMBER_FAMILY_FORECAST_SEQ):
             # (lane w1132c) a survival read, whose size its call alone knows: `member_host_call` asks its export for the
             # slot the member left it in. A mark, not a dst: it names no words. Three compares for a RESULT method of a
             # caller that keeps answers there, one for any other
@@ -4669,7 +4675,9 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
         # for every other call. Not the forms below that a slot of rows x columns float32 words does not hold: a second
         # output, class labels, integers, an answer computed in float64, one of three axes, a field of its own extents, a
         # list of arrays
-        if (answers_there and (dtype == MEMBER_F32 or dtype == MEMBER_F64) and query < 0 and absent == 0
+        # (lane w1132d: a query of one float32 output too, ARIMA's forecast(steps), where its own sizing says it writes it there)
+        var asked_there = query >= 0 and dtype == MEMBER_F32 and len(method.out_dtypes) < 2 and ask.y.home == MEMBER_HOME_HANDOFF
+        if (answers_there and (dtype == MEMBER_F32 or dtype == MEMBER_F64) and (query < 0 or asked_there) and absent == 0
                 # (lane w1132c: a PLS transform given no y answers one array of the two it declares, `has_second` below)
                 and (len(method.out_dtypes) < 2 or (method.second_in_weights and operation == MEMBER_OP_TRANSFORM
                                                     and not call.y.given()))
@@ -4677,7 +4685,7 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
                 and method.field_block < 0 and method.list_attribute < 0
                 and not (operation == MEMBER_OP_PREDICT and _labelled(record))
                 # (lane w1132c: or float64 rows a member computes in float64 and says it writes there, `member_second_there`)
-                and ((dtype == MEMBER_F64 and ask.y.home == MEMBER_HOME_HANDOFF)
+                and ((dtype == MEMBER_F64 and ask.y.home == MEMBER_HOME_HANDOFF) or asked_there
                      or member_answers_there(plan, call.state, operation, dtype == MEMBER_F64))):
             _answered_there(plan, record, operation, call, keys, values, rows, cols,
                             cols == 1 and (_first_rank(method, record, cols, ask.dst.steps) == 1 or ask.dst.steps == -1),
