@@ -193,11 +193,6 @@ def _at(address: Int, dtype: Int, i: Int) -> Float64:
     return Float64(_F32P(unsafe_from_address=address)[unsafe_offset=i])
 
 
-def _typestr(dtype: Int) -> String:
-    """NumPy's dtype string of a MEMBER dtype (`arr.dtype` of the door's materialized array: '<f4' ...)."""
-    return member_dtype_npy(dtype)
-
-
 def msel_fn_all_whole(address: Int, dtype: Int, n: Int) -> Bool:
     """Every value of a float vector is finite and a whole number (the door's integral reduction,
     `msel_discrete_codes` :454-461), split across the host's workers. Integer dtypes: True."""
@@ -747,7 +742,7 @@ def _order_digest(address: Int, dtype: Int, rows: Int, cols: Int, matrix: Bool) 
     canonical JSON of its shape, each after its 8-byte length, then its C-order bytes after theirs."""
     var hasher = Sha256()
     _chunk(hasher, String("array"))
-    _chunk(hasher, _typestr(dtype))
+    _chunk(hasher, member_dtype_npy(dtype))
     var shape = "[" + String(rows) + "]"
     if matrix:
         shape = "[" + String(rows) + "," + String(cols) + "]"
