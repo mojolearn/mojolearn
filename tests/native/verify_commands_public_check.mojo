@@ -770,6 +770,22 @@ def _record_owed(report: String) -> String:
     return owed
 
 
+def _failing_otherwise(report: String) -> String:
+    """Every failing case of a report that does more than differ from its recorded reference (`_record_owed`'s test): its
+    name, outcome, answer and words. The report names its first failing case alone, which may be a stale reference."""
+    var said = String("")
+    var at = report.find('"name": "', max(report.find('"cases"'), 0))
+    while at >= 0:  # small-loop(the profile's cases)
+        var next = report.find('"name": "', at + 1)
+        var one = String(report[byte=at:(next if next >= 0 else report.byte_length())])
+        if has(one, '"status": "FAIL"') and (not has(one, '"outcome": "DIFFERS"') or has(one, '"answer": "WRONG"')
+                                             or has(one, '"error": "') or not _is_hex(_value(one, String("digest")), 64)):
+            said += " [" + _value(one, String("name")) + ": " + _value(one, String("outcome")) + ", "
+            said += _value(one, String("answer")) + ", " + _value(one, String("error")) + "]"
+        at = next
+    return said
+
+
 def test_program_profiles() raises:
     var d = scratch_dir(String("verify-pub-profiles"))
     try:
@@ -798,7 +814,9 @@ def test_program_profiles() raises:
                 # then the head of the answer
                 var why = String("the command wrote no report")
                 if exists(o1):
-                    why = _value(_read(o1), String("message"))
+                    var written = _read(o1)
+                    why = "failing otherwise than by a stale reference:" + _failing_otherwise(written) + " | first: "
+                    why += _value(written, String("message"))
                 require(False, path + ": " + why + " | " + _head(first))
             var report = _read(o1)
             var passed = report.find('"status": "PASS"', report.find('"cases"'))
