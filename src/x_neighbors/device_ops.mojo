@@ -34,6 +34,13 @@ def xn_ctx() raises -> DeviceContext:
     return process_ctx[_CTX_NAME](plan)
 
 
+def xn_plan_ctx() raises -> DeviceContext:
+    """`xn_ctx` on the device the calling thread is bound to (lane w1142; core/device_plan.mojo): the same context for a
+    thread bound to none, or to device 0. For an operation whose words all lie in host memory, so that a call over several
+    devices runs each unit's search on the unit's own device (x_neighbors/fp_dev.mojo)."""
+    return process_ctx[_CTX_NAME]()
+
+
 def _grid(count: Int) -> Int:
     return (count + BLOCK - 1) // BLOCK if count > 0 else 1
 

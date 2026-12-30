@@ -158,8 +158,9 @@ comptime NB_OP_CODE_COUNTS = 19
 #                      p: handle, n_index, n_queries, n_features, k, query_tile, metric, room, part, the first of these
 #                         queries in the room, the fitted row the part's row 0 is
 #                      f: metric_arg                -> words of the answer that passed through host memory
-#   ROOM_SLOTS         a: distances, ids: the two hand-off slots' words (negative) a fingerprint search answered in
-#                      p: n_queries, k, room, part, the first query, the part's first fitted row
+#   FP_SEARCH_ROOM     a: queries, fitted rows (fingerprint rows: packed bytes, or float32 counts the caller has tested)
+#                      p: n_queries, n_index, width, the fingerprint metric's word, k, room, part, the first query, the
+#                         part's first fitted row
 #                      f: (none)                    -> as SEARCH_ROOM
 #   ROOM_MERGE         a: distances (float32 [nq * k]; 0 = none), ids (uint32 [nq * k]; 0 = none); both 0: the merged
 #                         neighbours stay in the room for a vote
@@ -176,7 +177,7 @@ comptime NB_OP_CODE_COUNTS = 19
 comptime NB_OP_ROOM_OPEN = 20
 comptime NB_OP_ROOM_CLOSE = 21
 comptime NB_OP_SEARCH_ROOM = 22
-comptime NB_OP_ROOM_SLOTS = 23
+comptime NB_OP_FP_SEARCH_ROOM = 23
 comptime NB_OP_ROOM_MERGE = 24
 comptime NB_OP_ROOM_CLASSIFY = 25
 comptime NB_OP_ROOM_REGRESS = 26
@@ -333,9 +334,9 @@ def nb_ops_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         want_a = 3
         want_p = 11
         want_f = 1
-    elif operation == NB_OP_ROOM_SLOTS:
+    elif operation == NB_OP_FP_SEARCH_ROOM:
         want_a = 2
-        want_p = 6
+        want_p = 9
         want_f = 0
     elif operation == NB_OP_ROOM_MERGE:
         want_a = 2
@@ -647,12 +648,12 @@ def nb_search_room_call(entry: NativeDescriptorCall, handle: Int, index: Int, qu
     return native_descriptor_call(entry, NB_OP_SEARCH_ROOM, addresses, ints, floats)
 
 
-def nb_room_slots_call(entry: NativeDescriptorCall, distances: Int, ids: Int, n_queries: Int, k: Int,
-                       into: NbRoomPlace) raises -> Int:
-    var addresses: List[Int] = [distances, ids]
-    var ints: List[Int] = [n_queries, k, into.room, into.part, into.first, into.base]
+def nb_fp_search_room_call(entry: NativeDescriptorCall, queries: Int, index: Int, n_queries: Int, n_index: Int, width: Int,
+                           metric: Int, k: Int, into: NbRoomPlace) raises -> Int:
+    var addresses: List[Int] = [queries, index]
+    var ints: List[Int] = [n_queries, n_index, width, metric, k, into.room, into.part, into.first, into.base]
     var floats = List[Float64]()
-    return native_descriptor_call(entry, NB_OP_ROOM_SLOTS, addresses, ints, floats)
+    return native_descriptor_call(entry, NB_OP_FP_SEARCH_ROOM, addresses, ints, floats)
 
 
 def nb_room_merge_call(entry: NativeDescriptorCall, room: Int, metric: Int, distances: Int, ids: Int) raises:

@@ -20,8 +20,6 @@ neighbours stay in the room and the estimator's own vote reads them there; its a
 from std.memory import bitcast
 
 from core.core_devctx_slot import CORE_DEVCTX_SLOT
-from core.device_work_lock import DeviceWorkHold, device_work_entry_root0
-from core.fold_x_device import fold_x_view
 from core.hostptr import f32_ptr, i32_ptr, u32_ptr
 from core.neural_context import process_ctx
 from model_selection.msel_device_run import msel_rebase_offsets_i32_device_run
@@ -31,35 +29,35 @@ from neighbors.estimator import (
 from neighbors.impl.detail.knn_brute_force import KNN_METHOD_AUTO
 from neighbors.knn_metric_codes import KNN_DIST_INNER_PRODUCT
 from neighbors.neighbors_entry_table import (
-    NB_OP_ROOM_CLASSIFY, NB_OP_ROOM_CLOSE, NB_OP_ROOM_MERGE, NB_OP_ROOM_OPEN, NB_OP_ROOM_REGRESS, NB_OP_ROOM_SLOTS,
+    NB_OP_FP_SEARCH_ROOM, NB_OP_ROOM_CLASSIFY, NB_OP_ROOM_CLOSE, NB_OP_ROOM_MERGE, NB_OP_ROOM_OPEN, NB_OP_ROOM_REGRESS,
     NB_OP_ROW_STARTS_JOIN, NB_OP_SEARCH_ROOM, NB_ROOM_CLASSIFY_FIXED, nb_class_counts, nb_status_word,
 )
 from neighbors.parts_merge_device import (
     PartPlace, parts_merged, parts_put, parts_room_close, parts_room_lease, parts_room_open,
 )
 from neighbors.resident_index import knn_index_search
-from x_prep.store_slot import x_prep_ctx
+from x_neighbors.fp_dev import fp_knn_queued
 
 comptime _IntP = MutPointer[Int, MutUntrackedOrigin]
 
 
-def _slots_run(dist_word: Int, ids_word: Int, rows: Int, width: Int, into: PartPlace) raises -> Int:
-    """NB_OP_ROOM_SLOTS: a part's answer that lies in two hand-off slots (a fingerprint search's, which runs on the
-    session's context) into its place in the room."""
-    if dist_word >= 0 or ids_word >= 0 or rows < 1 or width < 1:
-        raise Error("a search over several parts: the fingerprint search's answer is not in two slots")
-    # the slots lie on the session's context, fixed at device 0: its record too, a nested pair (ops_entry_device.mojo
-    # `nb_search_device_run`); given back after the copies' waits
-    var hold = DeviceWorkHold(device_work_entry_root0())
-    var ctx = x_prep_ctx()
-    var dist = fold_x_view(dist_word, rows * width)
-    var held = fold_x_view(ids_word, rows * width)
-    var ids = held.create_sub_buffer[DType.uint32](0, rows * width)
-    var staged = parts_put[CORE_DEVCTX_SLOT](ctx, into, dist, ids, rows, width)
-    _ = dist^
+def _fp_search_run(a: _IntP, p: _IntP) raises -> Int:
+    """NB_OP_FP_SEARCH_ROOM: the fingerprint search of one part (x_neighbors/fp_dev.mojo) on the calling thread's device, its
+    answer put into its place in the room from there."""
+    var rows = p[unsafe_offset=0]
+    var n_index = p[unsafe_offset=1]
+    var k = p[unsafe_offset=4]
+    if a[unsafe_offset=0] <= 0 or a[unsafe_offset=1] <= 0 or rows < 1 or p[unsafe_offset=2] < 1 or k < 1 or k > n_index:
+        raise Error("a search over several parts: a fingerprint search of " + String(rows) + " queries for " + String(k)
+                    + " of " + String(n_index) + " rows")
+    var ctx = process_ctx[CORE_DEVCTX_SLOT]()
+    var run = fp_knn_queued(ctx, a[unsafe_offset=0], a[unsafe_offset=1], rows, n_index, p[unsafe_offset=2],
+                            p[unsafe_offset=3], k, 0)
+    var ids = run.ids.create_sub_buffer[DType.uint32](0, rows * k)  # (the same words: a row number is never negative)
+    var into = PartPlace(p[unsafe_offset=5], p[unsafe_offset=6], p[unsafe_offset=7], p[unsafe_offset=8])
+    var staged = parts_put[CORE_DEVCTX_SLOT](ctx, into, run.dist, ids, rows, k)
     _ = ids^
-    _ = held^
-    hold.give()
+    _ = run^  # past the waits of `parts_put`, which cover the search's launches
     return staged
 
 
@@ -142,9 +140,8 @@ def nb_room_ops_run(operation: Int, a: _IntP, p: _IntP, np: Int, f: MutPointer[F
             p[unsafe_offset=5], KNN_METHOD_AUTO, p[unsafe_offset=6], Float32(f[unsafe_offset=0]), False,
             nb_status_word(a[unsafe_offset=2]), into,
         )
-    if operation == NB_OP_ROOM_SLOTS:
-        return _slots_run(a[unsafe_offset=0], a[unsafe_offset=1], p[unsafe_offset=0], p[unsafe_offset=1],
-                          PartPlace(p[unsafe_offset=2], p[unsafe_offset=3], p[unsafe_offset=4], p[unsafe_offset=5]))
+    if operation == NB_OP_FP_SEARCH_ROOM:
+        return _fp_search_run(a, p)
     if operation == NB_OP_ROOM_MERGE:
         _merge_run(p[unsafe_offset=0], p[unsafe_offset=1], a[unsafe_offset=0], a[unsafe_offset=1])
         return 0

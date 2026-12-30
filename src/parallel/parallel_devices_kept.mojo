@@ -456,9 +456,8 @@ def _reference(entry: MemberStatePtr, handle: Int, operation: Int, query: Bool, 
     row by (the distance the search selects by, the fitted row) (neighbors/parts_merge_device.mojo, the merge of the IVF
     parts too): kneighbors' answer is downloaded from there; predict / predict_proba vote on the merged neighbours where
     they lie with the estimator's own vote. No candidate and no merged neighbour of a vote passes through this function.
-    No device holds more than its blocks of the fitted rows, the first device the room beside them (`room_queries`); a
-    fingerprint metric's blocks are the exception: that search's one context lies on device 0 (x_neighbors/device_ops.mojo
-    `xn_ctx`, core/member_families.mojo), so device 0 searches them one after the other whatever devices are named. The
+    No device holds more than its blocks of the fitted rows, the first device the room beside them (`room_queries`). A
+    fingerprint metric's blocks are searched on their own devices too (x_neighbors/fp_dev.mojo WHERE THEY RUN). The
     answers are the estimator's own (lane w1139: the candidates of every block were downloaded and merged by the host's
     workers, and a vote uploaded the merged neighbours again)."""
     var algorithm = devices_param(entry, "algorithm")

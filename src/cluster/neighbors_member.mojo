@@ -235,9 +235,8 @@ from neighbors.metric_params_schema import metric_params_packed
 from neighbors.neighbors_entry_table import nb_code_counts_call, nb_metric_space_call
 # lane w1139: the fitted rows split over several devices (NB_QUERY_KNEIGHBORS_ROOM, NB_QUERY_VOTE_ROOM)
 from neighbors.neighbors_entry_table import (
-    NbRoomPlace, nb_room_classify_call, nb_room_regress_call, nb_room_slots_call, nb_search_room_call,
+    NbRoomPlace, nb_fp_search_room_call, nb_room_classify_call, nb_room_regress_call, nb_search_room_call,
 )
-from neighbors.handed_slot import HandedSlot
 comptime _ANN_FILTER_DTYPE = MEMBER_U8
 
 comptime _CHUNK = 256
@@ -2487,8 +2486,8 @@ def _member_kneighbors_room(slot: _SlotPtr, call: _CallPtr) raises:
     """NB_QUERY_KNEIGHBORS_ROOM (lane w1139): `_member_kneighbors_x` of one block of the fitted rows by brute force, its
     checks in their order, with the answer left on the device: the block's resident index searched
     (neighbors/shard_room_device.mojo), its k nearest of every query copied into their place in the room. A fingerprint
-    metric's search answers in two hand-off slots, copied from there. `call.value`: the words of the answer that passed
-    through host memory. One entry call a query block; the queries' finite word comes back with it."""
+    metric's search runs on the block's device too (lane w1142: device 0 searched every block). `call.value`: the words of
+    the answer that passed through host memory. One entry call a query block; the queries' finite word comes back with it."""
     var estimator = _name(slot)
     var words = _room_words(slot, call, NB_KNEIGHBORS_ROOM_WORDS, estimator)
     var k = words[0]
@@ -2497,14 +2496,16 @@ def _member_kneighbors_room(slot: _SlotPtr, call: _CallPtr) raises:
     var entry = call[].route.entry.call
     var nq = call[].x.rows
     if slot[].fp:
-        var dist = HandedSlot()
-        var ids = HandedSlot()
-        var dist_word = dist.make(call[].route, nq, k)
-        var ids_word = ids.make(call[].route, nq, k)
-        _ = _fp_neighbors(slot, call, estimator, k, dist_word, ids_word)
-        call[].value = Float64(nb_room_slots_call(entry, dist_word, ids_word, nq, k, into))
-        _ = dist^  # the slots live through the copy out of them
-        _ = ids^
+        # `_fp_neighbors`' checks in their order; the block's rows were tested by its fit
+        var fx = _fp_x(slot, call[].x, estimator, True)
+        neighbor_k_admit(k, slot[].rows)
+        fp_query_admit_run(XnDriver(call[].route.second.call), FpRows(fx.address, slot[].points_addr, fx.rows,
+                           slot[].rows, fx.width, slot[].fp_metric), estimator)
+        call[].value = Float64(nb_fp_search_room_call(entry, fx.address, slot[].points_addr, fx.rows, slot[].rows,
+                               fx.width, slot[].fp_metric, k, into))
+        slot[].search.ran_other(0)  # execution_: the fingerprint search compares every row
+        slot[].searched = True
+        _ = len(fx.held)  # the widened counts, read by the search above
         return
     _dense(call[].x, MEMBER_F32, "X", estimator)
     knn_check_metric_input(estimator, slot[].metric, call[].x.data, nq * call[].x.cols)

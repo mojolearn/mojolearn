@@ -3,7 +3,8 @@
 # The GPU column of the neighbors family's typed entry: the names of its operations' bodies and the published entry.
 # The requests are read in native_descriptor_ops.mojo, on both columns; native_descriptor_host.mojo is the CPU twin.
 from core.native_descriptor_abi import NativeDescriptorError
-from core.device_work_lock import DeviceWorkHold, device_work_entry_root0
+from core.device_work_lock import DeviceWorkHold, device_work_entry, device_work_entry_root0
+from x_neighbors.fp_dev import fp_on_plan_device
 from x_neighbors.native_descriptor_aux_device import xn_aux_execute
 from x_neighbors.native_descriptor_ops import XnColumn, xn_native_body
 from x_neighbors.device_ops import (
@@ -423,8 +424,10 @@ def xn_native_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
                   result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """THE DEVICE-WORK LOCK (audit-device-lock, core/device_work_lock.mojo): the published GPU entry (the
     x_neighbors member's route and the C library's) holds the device's lock around its body, for every adapter;
-    the body touches no Python."""
-    var hold = DeviceWorkHold(device_work_entry_root0())
+    the body touches no Python. The lock of device 0, where this family's context is, or for a fingerprint operation of host
+    words the one of the device it runs on (lane w1142: x_neighbors/fp_dev.mojo WHERE THEY RUN), so that the blocks of a
+    search over several devices do not wait for one another. Two compares a call."""
+    var hold = DeviceWorkHold(device_work_entry() if fp_on_plan_device(op, aa, na) else device_work_entry_root0())
     var status = xn_native_body[_Column](op, aa, na, pp, np, ff, nf, result, context, sink)
     hold.give()
     return status

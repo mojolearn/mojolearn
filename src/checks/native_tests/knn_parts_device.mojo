@@ -21,6 +21,8 @@ answer is 4 3 5 0 1 2.
   case 3: a query that is not finite sets the status word; a room of no queries, a block outside the room and a vote
           before the merge are refused.
   case 4: the row starts [0, 2, 3] and [0, 1, 1, 4] join to [0, 2, 3, 4, 4, 7].
+  case 5: the packed bytes 1, 3 and 15 in blocks of one row, each searched on its own device: 3 has two bits, 1 shares one
+          of two, 15 two of four, so from 3 the rows are 1, 0, 2 at 0, 1/2, 1/2.
 
 The blocks lie on the devices of MOJOLEARN_KNN_PARTS_DEVICES (a comma list; default 0), dealt in turn: "0,1" runs the copies
 between two GPUs. The cases share the devices' contexts, so they run in order.
@@ -34,10 +36,12 @@ from core.device_plan import device_plan_enter, device_plan_exit
 from core.native_descriptor_abi import NativeDescriptorCall
 from neighbors.knn_metric_codes import KNN_DIST_INNER_PRODUCT, KNN_DIST_L2_SQRT_EXPANDED
 from neighbors.neighbors_entry_table import (
-    NbRoomPlace, nb_index_prepare_call, nb_index_release_call, nb_room_classify_call, nb_room_close_call,
+    NbRoomPlace, nb_fp_search_room_call, nb_index_prepare_call, nb_index_release_call, nb_room_classify_call, nb_room_close_call,
     nb_room_merge_call, nb_room_open_call, nb_room_regress_call, nb_row_starts_join_call, nb_search_room_call,
 )
+from neighbors.fp_words import KNN_DIST_FP_TANIMOTO
 from neighbors.ops_entry_device import neighbors_ops_device_v1
+from x_neighbors.fp_cells import FP_TANIMOTO
 
 comptime _ROWS = 6
 comptime _INF = Float32.MAX  # +inf (Float32.MAX_FINITE is the largest finite one)
@@ -239,6 +243,38 @@ def body(unit: Int) raises:
             said = String(problem)
         _refused(said, "must be positive", "a room of no queries")
         _ = len(mean)
+    elif unit == 5:
+        var prints: List[UInt8] = [1, 3, 15]
+        var query: List[UInt8] = [3]
+        var devices = _devices()
+        var got_d = List[Float32](length=3, fill=Float32(-1.0))
+        var got_i = List[Int32](length=3, fill=Int32(-9))
+        var room = 0
+        var staged = 0
+        _on(devices[0])
+        try:
+            room = nb_room_open_call(_entry(), 3, 1, 3)
+        finally:
+            device_plan_exit()
+        for r in range(3):  # driver-loop: over the blocks, one row each
+            _on(devices[r % len(devices)])
+            try:
+                staged += nb_fp_search_room_call(_entry(), Int(query.unsafe_ptr()), Int(prints.unsafe_ptr()) + r, 1, 1, 1,
+                                                 FP_TANIMOTO, 1, NbRoomPlace(room, r, 0, r))
+            finally:
+                device_plan_exit()
+        _on(devices[0])
+        try:
+            nb_room_merge_call(_entry(), room, KNN_DIST_FP_TANIMOTO, Int(got_d.unsafe_ptr()), Int(got_i.unsafe_ptr()))
+            nb_room_close_call(_entry(), room)
+        finally:
+            device_plan_exit()
+        require(got_i[0] == 1 and got_i[1] == 0 and got_i[2] == 2, "the fingerprints' rows are not 1, 0, 2")
+        require(got_d[0] == 0.0 and got_d[1] == 0.5 and got_d[2] == 0.5, "the fingerprints' distances are not 0, 1/2, 1/2")
+        # (one candidate a block, in a room three wide: `parts_put` fills the places past it)
+        require(staged == _staged_by_hand(3, 1, 3), "the fingerprint blocks staged " + String(staged) + " words")
+        _ = len(prints)
+        _ = len(query)
     else:
         var raw: List[Int32] = [0, 2, 3, 0, 1, 1, 4]
         var lengths: List[Int64] = [3, 4]
@@ -256,7 +292,7 @@ def body(unit: Int) raises:
 
 
 def test_knn_parts() raises:
-    check_cases_serial("knn_parts_device", 5, body)
+    check_cases_serial("knn_parts_device", 6, body)
 
 
 def main() raises:

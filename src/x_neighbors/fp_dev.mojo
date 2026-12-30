@@ -9,15 +9,44 @@ same address), runs its launches in order, downloads its outputs and
 synchronizes once at its end; only the radius count's total crosses back
 between the two radius operations, because the caller sizes the result with
 it. Device buffers are allocator-aligned, so the popcount word is chosen by
-the row's byte count alone (`fp_word_bytes(row_bytes, 0, 0)`)."""
+the row's byte count alone (`fp_word_bytes(row_bytes, 0, 0)`).
+
+WHERE THEY RUN (lane w1142): on the device the calling thread is bound to, when every word of the call lies in host
+memory (`fp_on_plan_device`); a word that names a hand-off slot keeps the call on device 0, where the slots lie. Before,
+all of them ran on device 0: an estimator over several devices searched every block there, whatever devices it named.
+The published entry (native_descriptor_device.mojo) takes the device-work lock of the same device."""
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.fold_x_device import fold_x_emit, fold_x_fill, fold_x_store_into
-from x_neighbors.device_ops import xn_ctx, _grid, _tid, BLOCK
+from x_neighbors.device_ops import xn_ctx, xn_plan_ctx, _grid, _tid, BLOCK
 from x_neighbors.fp_items import (
     FP, IP, BP, FP_SCAN_BLOCK, fp_chunks, fp_chunk_rows, fp_word_bytes, fp_row_bytes, fp_check_item,
     fp_check_fold_item, fp_pair_item, fp_knn_chunk_item, fp_knn_merge_item, fp_radius_count_item,
     fp_scan_part_item, fp_scan_top_item, fp_scan_fill_item, fp_indptr_item, fp_radius_emit_item,
 )
+
+
+#: the fingerprint operations' numbers in the published entry's table (native_descriptor_ops.mojo: 73 + the auxiliary
+#: operation's, native_descriptor_aux_device.mojo 19 to 23), and the most addresses one of them has
+comptime FP_FIRST_OPERATION = 92
+comptime FP_LAST_OPERATION = 96
+comptime _FP_MOST_WORDS = 5
+
+
+def fp_on_plan_device(operation: Int, words: Int, count: Int) -> Bool:
+    """Whether the published entry's `operation` runs on the calling thread's device (module note WHERE THEY RUN): one of the
+    fingerprint operations, none of whose `count` address words at `words` names a slot. Two compares for any other."""
+    if operation < FP_FIRST_OPERATION or operation > FP_LAST_OPERATION or words == 0:
+        return False
+    var a = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=words)
+    for i in range(min(count, _FP_MOST_WORDS)):  # small-loop(the operation's addresses)
+        if a[unsafe_offset=i] < 0:
+            return False
+    return True
+
+
+def _fp_ctx(there: Bool) raises -> DeviceContext:
+    """The context of a call one of whose words names a slot (`there`), or of one that has none (module note)."""
+    return xn_ctx() if there else xn_plan_ctx()
 
 
 def _bytes(ctx: DeviceContext, addr: Int, count: Int) raises -> DeviceBuffer[DType.uint8]:
@@ -131,7 +160,7 @@ def fp_radius_emit_kernel(x: BP, y: BP, off: IP, out_idx: IP, out_dist: FP, cell
 def op_fp_check(x: Int, info: Int, count: Int) raises:
     """MinMax admission on the device: info[0] = 1 when one of the `count`
     float32 values at x is negative or not finite."""
-    var ctx = xn_ctx()
+    var ctx = _fp_ctx(x < 0 or info < 0)
     var d_x = _bytes(ctx, x, count * 4)
     var nb = max(_blocks(count), 1)
     var d_part = ctx.enqueue_create_buffer[DType.int32](nb)
@@ -151,7 +180,7 @@ def op_fp_check(x: Int, info: Int, count: Int) raises:
 def op_fp_pairs(x: Int, y: Int, res: Int, n: Int, m: Int, width: Int, metric: Int, dist: Int) raises:
     """The n x m similarity (dist == 0) or distance matrix of x's rows against
     y's rows."""
-    var ctx = xn_ctx()
+    var ctx = _fp_ctx(x < 0 or y < 0 or res < 0)
     var rb = fp_row_bytes(metric, width)
     var word = fp_word_bytes(rb, 0, 0)
     var d_x = _bytes(ctx, x, n * rb)
@@ -175,12 +204,45 @@ def op_fp_pairs(x: Int, y: Int, res: Int, n: Int, m: Int, width: Int, metric: In
     _ = ctx^
 
 
+struct FpKnnRun(Movable):
+    """The buffers of one search `fp_knn_queued` queued: its answer, n x k distances and row numbers, and what its launches
+    read. The caller names it after its own next wait on the search's context."""
+    var dist: DeviceBuffer[DType.float32]
+    var ids: DeviceBuffer[DType.int32]
+    var x: DeviceBuffer[DType.uint8]
+    var y: DeviceBuffer[DType.uint8]
+    var chunk_dist: DeviceBuffer[DType.float32]
+    var chunk_ids: DeviceBuffer[DType.int32]
+
+    def __init__(out self, var dist: DeviceBuffer[DType.float32], var ids: DeviceBuffer[DType.int32],
+                 var x: DeviceBuffer[DType.uint8], var y: DeviceBuffer[DType.uint8],
+                 var chunk_dist: DeviceBuffer[DType.float32], var chunk_ids: DeviceBuffer[DType.int32]):
+        self.dist = dist^
+        self.ids = ids^
+        self.x = x^
+        self.y = y^
+        self.chunk_dist = chunk_dist^
+        self.chunk_ids = chunk_ids^
+
+
 def op_fp_knn(x: Int, y: Int, dist: Int, idx: Int, n: Int, m: Int, width: Int, metric: Int, k: Int,
               exclude_self: Int) raises:
     """The k nearest index rows (distance ascending, the lower index on a tie)
-    of every query row: (query row, chunk) items, then one merge per query
-    row when there is more than one chunk."""
-    var ctx = xn_ctx()
+    of every query row (`fp_knn_queued`), to `dist` and `idx`."""
+    var ctx = _fp_ctx(x < 0 or y < 0 or dist < 0 or idx < 0)
+    var run = fp_knn_queued(ctx, x, y, n, m, width, metric, k, exclude_self)
+    # (either may be a hand-off word: lane w911a) the indices first, then the distances and the one wait
+    _land_i(ctx, run.ids, idx, n * k)
+    fold_x_emit(ctx, run.dist, dist, n * k)
+    _ = run^
+    _ = ctx^
+
+
+def fp_knn_queued(ctx: DeviceContext, x: Int, y: Int, n: Int, m: Int, width: Int, metric: Int, k: Int,
+                  exclude_self: Int) raises -> FpKnnRun:
+    """The search of `op_fp_knn` queued on `ctx`, its answer left there (lane w1142: a block of a search over several
+    devices puts it into the room, neighbors/shard_room_device.mojo): (query row, chunk) items, then one merge per query
+    row when there is more than one chunk. No wait."""
     var rb = fp_row_bytes(metric, width)
     var word = fp_word_bytes(rb, 0, 0)
     var chunks = fp_chunks(n, m)
@@ -208,16 +270,7 @@ def op_fp_knn(x: Int, y: Int, dist: Int, idx: Int, n: Int, m: Int, width: Int, m
             d_cd.unsafe_ptr(), d_ci.unsafe_ptr(), d_dist.unsafe_ptr(), d_idx.unsafe_ptr(), Int64(n), Int64(k),
             Int64(chunks), grid_dim=_grid(n), block_dim=_launch_dims(n),
         )
-    # (either may be a hand-off word: lane w911a) the indices first, then the distances and the one wait
-    _land_i(ctx, d_idx, idx, n * k)
-    fold_x_emit(ctx, d_dist, dist, n * k)
-    _ = d_x^
-    _ = d_y^
-    _ = d_cd^
-    _ = d_ci^
-    _ = d_dist^
-    _ = d_idx^
-    _ = ctx^
+    return FpKnnRun(d_dist^, d_idx^, d_x^, d_y^, d_cd^, d_ci^)
 
 
 def op_fp_radius_count(x: Int, y: Int, off: Int, indptr: Int, info: Int, n: Int, m: Int, width: Int, metric: Int,
@@ -225,7 +278,7 @@ def op_fp_radius_count(x: Int, y: Int, off: Int, indptr: Int, info: Int, n: Int,
     """The radius result's offsets: per (query row, chunk) cell its exclusive
     offset to `off` (n * chunks words), the CSR row offsets to `indptr`
     (n + 1 words) and the total to info[0]."""
-    var ctx = xn_ctx()
+    var ctx = _fp_ctx(x < 0 or y < 0 or off < 0 or indptr < 0 or info < 0)
     var rb = fp_row_bytes(metric, width)
     var word = fp_word_bytes(rb, 0, 0)
     var chunks = fp_chunks(n, m)
@@ -273,7 +326,7 @@ def op_fp_radius_emit(x: Int, y: Int, off: Int, out_idx: Int, out_dist: Int, n: 
                       metric: Int, exclude_self: Int, nnz: Int, radius: Float32) raises:
     """The radius result's columns and distances at the offsets
     `op_fp_radius_count` wrote (nnz entries in all)."""
-    var ctx = xn_ctx()
+    var ctx = _fp_ctx(x < 0 or y < 0 or off < 0 or out_idx < 0 or out_dist < 0)
     var rb = fp_row_bytes(metric, width)
     var word = fp_word_bytes(rb, 0, 0)
     var chunks = fp_chunks(n, m)
