@@ -409,15 +409,19 @@ def _matrix_function[DEVICE: Bool, PAIRS: Bool](operation: Int, a: MxIntPtr, q: 
         var cosines = List[Planar]()
         var sines = List[Planar]()
         var most = mf_pair_most(n)
-        for first in range(0, items, most):  # driver-loop: over the parts of a stack of more than 2^23 rows (one, else)
-            mf_pair_even_odd(a, src + 8 * first * cells, there, min(most, items - first), n, circular, cosines, sines)
         if want == MF_QUOTIENT:
+            for first in range(0, items, most):  # driver-loop: over the parts of a stack of more than 2^23 rows (one, else)
+                mf_pair_even_odd(a, src + 8 * first * cells, there, min(most, items - first), n, circular, want, 0, False,
+                                 cosines, sines)
             mf_pair_quotient(a, cosines, sines, parts)
             mx_field(a, name^, batch, n, n, parts)
-        elif want == MF_EVEN:
-            mx_field(a, name^, batch, n, n, cosines)
-        else:
-            mx_field(a, name^, batch, n, n, sines)
+            return
+        # one field of pairs for the stack, written by the kit where it is
+        var dst = StackOut(a, name^, shape, True)
+        for first in range(0, items, most):  # driver-loop: over the parts of a stack of more than 2^23 rows (one, else)
+            mf_pair_even_odd(a, src + 8 * first * cells, there, min(most, items - first), n, circular, want,
+                             dst.at + 8 * first * cells, dst.there, cosines, sines)
+        dst.end(a)
     else:
         # one field for the stack, written by the kit where it is
         var dst = StackOut(a, name^, shape)
