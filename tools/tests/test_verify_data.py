@@ -137,7 +137,8 @@ def _models(directory, tests, fixtures, owners=None, broken=(), twins=(), carrie
     """An index and its tables written into DIRECTORY: TESTS {unit: [(test, the fixture number its row names)]}, FIXTURES
     [(name, its first value)], OWNERS {rider: owner}, BROKEN the tests whose row is of another layout, TWINS {test: the
     test its digest is compared with} (None: an index written before that entry), CARRIED {test: a text its row holds
-    after the constructor's words, as a file it carries is}, REFERENCES {test: its digest in the index}."""
+    after the constructor's words, as a file it carries is, or a tuple of them}, REFERENCES {test: its digest in the index}."""
+    more = {name: (text,) if isinstance(text, str) else text for name, text in (carried or {}).items()}
     units, names, places = list(tests), [], ""
     for t, u in enumerate(units):
         for at, (name, _which) in enumerate(tests[u]):
@@ -147,7 +148,7 @@ def _models(directory, tests, fixtures, owners=None, broken=(), twins=(), carrie
     for u in units:
         # each row: the stamp, then VerifyLane's constructor words (the first test's name through the pool, as a shared one)
         rows = [("row", "0\ni%d;%si0;s0:i0;i%d;i1;%s." % (8 if name in broken else 9, "t0;" if k == 0 else _cells(name), which,
-                                                         "i39;" + _cells(carried[name]) if name in (carried or {}) else ""))
+                                                         "i39;" + "".join(map(_cells, more[name])) if name in more else ""))
                 for k, (name, which) in enumerate(tests[u])]
         data = VD.encode("table", u, [("unit", u), ("layout", "9"), ("lanes", str(len(tests[u]))), ("reach", ""),
                                       ("pool", _cells(tests[u][0][0]))] + rows)
@@ -260,6 +261,64 @@ def test_a_test_compared_with_another_units_test_holds_that_ones_row_and_fixture
     # and the core's one place of the comparison is the one this section was written from
     core = (SRC / "core" / "core_verify.mojo").read_text()
     assert "_ask(verify_lane_find(other), VERIFY_ASK_RUN" in core[core.index("def _same_as_pass("):]
+
+
+def test_a_test_that_runs_others_through_the_verify_holds_their_rows_and_fixtures(tmp_path):
+    # audit w1114a: identity.w1076a.cross-check-two-tests names two tests of another unit, and its verdict is theirs
+    def words(cells, fixtures=FIXTURES, twins=(), **others):
+        return _verify_words(_models(tmp_path, TESTS, fixtures, twins=twins, carried=dict(others, Forest=cells)))
+
+    def fixture(which):
+        return [(name, value + 5.0 * (k == which)) for k, (name, value) in enumerate(FIXTURES)]
+    named = ("verification.cross_check", "lanes", "SHT, Lasso")
+    before = words(named)
+    assert VD.twins_elsewhere(VD.index(tmp_path), "trees") == {1, 3} and VD.fixture_reads(VD.index(tmp_path))["trees"] == {0, 1, 2}
+    assert _moved(before, words(named, SHT="a longer text")) == ["trees"]          # (signal's own: its table's sha256)
+    assert _moved(before, words(named, Ridge="a longer text")) == []
+    assert _moved(before, words(named, fixtures=fixture(1))) == ["linear", "trees"]
+    # one that is run is compared with its own twin
+    before = words(("verification.lanes", "SHT"), twins={"SHT": "Ridge"})
+    assert VD.twins_elsewhere(VD.index(tmp_path), "trees") == {0, 3}
+    # a call that names none could run any: every table and every fixture; one that runs none holds its own alone
+    before = words(("verification.lanes", "quick"))
+    assert VD.twins_elsewhere(VD.index(tmp_path), "trees") is None
+    assert VD.fixture_reads(VD.index(tmp_path))["trees"] == {0, 1, 2, 3}
+    assert _moved(before, words(("verification.lanes", "quick"), Ridge="a longer text")) == ["trees"]
+    for quiet in (("verification.compare", "a.json"), ("verification.show_paths", "from_doc", "a.json"), ("a text", "SHT, Lasso")):
+        words(quiet)
+        assert VD.twins_elsewhere(VD.index(tmp_path), "trees") == frozenset(), quiet
+    words(("verification.show_paths", "a.json"))
+    assert VD.twins_elsewhere(VD.index(tmp_path), "trees") is None
+
+
+def test_the_functions_said_to_run_no_test_run_none_and_the_others_are_all_of_the_form_the_key_looks_for():
+    paths = set()
+    for name in ("verify_commands", "conformance_commands", "check_model"):
+        doc = json.loads((SRC / "core" / "schema" / "functions" / (name + ".json")).read_text())
+        paths |= {(doc["module"] + "." if doc["module"] else "") + f["name"] for f in doc["functions"]}
+    assert all(VD._ASKS.fullmatch(x) for x in paths) and VD.RUNS_NO_TEST | {"verification.show_paths"} <= paths, paths
+    # the entry sends each of the functions to one body; those of RUNS_NO_TEST call none of the runs
+    bodies = "".join((SRC / "core" / ("verify_%s.mojo" % x)).read_text() for x in ("documents", "conformance"))
+    runs = re.compile(r"\b(?:run_selection\w*|verify_outcomes\w*|_outcomes_recorded|_outcomes_of|verify_lanes|profile_lanes|"
+                      r"verify_select|lane_input_bytes|_lane_input_digest)\(")
+
+    def body(name):
+        at = bodies.index("\ndef %s(" % name) + 1
+        return bodies[at + 4:].split("\ndef ", 1)[0]
+    for path in VD.RUNS_NO_TEST - {"verification.check_model"}:
+        name = path if path.startswith("conformance_") else "verify_" + path.split(".", 1)[1]
+        assert not runs.search(body(name)), path
+    assert runs.search(body("verify_cross_check")) and runs.search(body("verify_lanes"))
+    entry = (SRC / "recipe" / "check_model_entry.mojo").read_text()
+    assert "core_verify" not in entry and "verify_documents" not in entry
+
+
+def test_the_committed_tests_that_ask_the_verify_name_the_tests_they_run():
+    # a call that names none puts every verify test in its key, so its unit runs again after an edit of any test: name one
+    ix = VD.index()
+    assert [u for u in ix["tables"] if VD.twins_elsewhere(ix, u) is None] == []
+    beside = {ix["names"][k] for k in VD.twins_elsewhere(ix, "evidence")}
+    assert {"identity.standard-scaler-no-mean", "identity.minmax-scaler-clip"} <= beside
 
 
 def test_two_fixtures_that_change_places_move_their_readers_and_an_inserted_one_moves_every_later_reader(tmp_path):

@@ -48,7 +48,7 @@
 set -u
 RES=${MOJOLEARN_RESULTS_DIR:?cross_language_once_job.sh needs MOJOLEARN_RESULTS_DIR (set by tools/box_persist_run.sh)}
 COMMIT=${XL_COMMIT:?XL_COMMIT (the commit under test)}
-COLS=${XL_COLUMNS:?XL_COLUMNS (this machine's columns: cpu, nvidia, amd, apple)}   # (never COLUMNS: bash 5 writes the terminal's width there)
+COLS=${XL_COLUMNS:?"XL_COLUMNS (this machine's columns: cpu, nvidia, amd, apple)"}   # (never COLUMNS: bash 5 writes the terminal's width there)
 LANGS=${XL_LANGS:-c,python,go,rust,cpp,julia,r,matlab,lean,mojo}
 TREE="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$TREE" || exit 2
@@ -100,7 +100,7 @@ if [ -n "${XL_URL:-}" ]; then
     [ "$wheels_rc" = 0 ] && [ "$archives_rc" = 0 ] || exit 2
     XL_DIST="$IN/dist"; XL_NATIVE="$IN/native"
 fi
-DIST=${XL_DIST:?XL_DIST and XL_NATIVE (the commit's packages here), or XL_URL}
+DIST=${XL_DIST:?"XL_DIST and XL_NATIVE (the commit's packages here), or XL_URL"}
 NATIVE=${XL_NATIVE:?XL_NATIVE (the native archives with NATIVE-SHA256SUMS)}
 [ -f "$DIST/SHA256SUMS" ] && [ -f "$NATIVE/NATIVE-SHA256SUMS" ] || { say "no SHA256SUMS in $DIST or no NATIVE-SHA256SUMS in $NATIVE"; exit 2; }
 CORE=$(ls "$NATIVE"/mojolearn-[0-9]*"$TAG"*.tar.gz 2> /dev/null | head -n 1)

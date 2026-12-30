@@ -120,7 +120,8 @@ Compiling, per example edit:
 - the size of what each library compiles from the shared core.
 
 Verifying, per example edit:
-- verify tests invalidated, and how many belong to unrelated algorithms;
+- verify tests run again, and how many belong to unrelated algorithms: a test keeps its verdict while its own data, the
+  front and the libraries its last run opened are the same (`tools/release_changed.py`, THE TESTS OF A CHANGED UNIT);
 - tests invalidated by a test-only or fixture-only change (the aim is only the groups that read it).
 
 The counts of the example edits below are recorded in `docs/ARCHITECTURE_HEALTH.tsv`, written by

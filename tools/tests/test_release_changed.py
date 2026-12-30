@@ -579,6 +579,19 @@ def traced(out, lib_dir, opened):
     return got
 
 
+def test_the_trace_of_each_process_of_a_unit_is_read_beside_it(tree, tmp_path):
+    """lane w1114: a unit runs as a few processes (tools/ops/verify_parts.py), each with a trace of its own."""
+    lib = build(tmp_path / "lib0", keys_of(), BYTES)
+    out = recorded(tmp_path / "out", lib)
+    for k, files in enumerate(([FRONT, unit_file("a")], [FRONT])):
+        d = out / "units" / "b" / "parts" / str(k)
+        d.mkdir(parents=True)
+        (d / "trace.7").write_text("".join("  7:\tfile=%s/%s [0];  needed by x\n" % (lib, f) for f in files))
+    assert R.note_opened(out, lib) == ["b"] and not list(out.glob("units/*/parts/*/trace.*"))
+    assert [sorted(json.loads((out / "units/b/parts" / k / "opened.json").read_text())) for k in "01"] == [
+        [FRONT, unit_file("a")], [FRONT]]
+
+
 def unit_file(u):
     return "libmojolearn_unit_%s.%s" % (u, EXT)
 
@@ -682,10 +695,10 @@ def test_a_gpu_columns_record_is_of_its_device_and_of_the_cpu_library_beside_it(
 def test_the_column_script_traces_each_unit_and_reads_the_traces_after_the_units():
     text = (REPO / "tools" / "ops" / "core_verify_column.sh").read_text()
     assert 'LD_DEBUG=files "LD_DEBUG_OUTPUT=$1"' in text and 'DYLD_PRINT_LIBRARIES=1 "DYLD_PRINT_TO_FILE=$1.0"' in text
-    unit = text[text.index("\nrun_unit() {"):text.index("\nbusy_file=")]
-    assert '"${VERIFY_ENV[@]}" ${trace[@]+"${trace[@]}"} MOJOLEARN_CPU_THREADS=' in unit
+    unit = text[text.index("\nrun_part() {"):text.index("\nbusy_file=")]
+    assert '"${VERIFY_ENV[@]}" ${trace[@]+"${trace[@]}"} MOJOLEARN_CPU_THREADS=' in unit and 'trace_words "$d/trace"' in unit
     after = text.index('release_changed.py" opened "$out" --lib-dir "$libdir"')
-    assert text.index('    run_unit "$u"\ndone\nwait\n') < after < text.index('release_changed.py" pack "$out"')
+    assert text.index('    run_part "$r"\ndone\nwait\n') < after < text.index('release_changed.py" pack "$out"')
 
 
 def test_an_opt_in_units_edit_changes_that_unit_and_no_caller_of_its_seam(tree, tmp_path, monkeypatch):
@@ -1035,7 +1048,7 @@ def test_plan_carries_the_priors_fact_and_the_probe_skips_that_unit(tree, tmp_pa
     monkeypatch.setattr(R, "index_lanes", lambda src=None: LANES)
     out = tmp_path / "run"
     assert R.main(["plan", "--lib-dir", str(lib), "--name", NAME, "--out", str(out), "--units", "a b c",
-                   "--prior", str(prior), "--facts-column", ""]) == 0
+                   "--prior", str(prior), "--facts-column", "", "--models-dir", str(cs.verify_models())]) == 0
     assert json.loads((out / "reuse-plan.json").read_text())["unchanged"] == UNITS
     assert json.loads((out / "units" / "c" / "version-fact.json").read_text())["lanes"] == free("c")
     assert not (out / "units" / "a" / "version-fact.json").exists()
