@@ -456,6 +456,8 @@ def test_what_names_the_schemas_word_without_reading_it_keeps_the_proof(schema_t
     ("x/c_only.mojo", '# schema_find("KMeans")\n', {"clusters": 9}, []),
     ("core/front_only.mojo", 'var at = schema_find_cached("KMeans")\n', {"clusters": 9}, ["a", "b", "c"]),
     ("core/front_only.mojo", 'var said = String("KMeans")\n', {"clusters": 9}, []),
+    ("core/front_only.mojo", 'var name = String("KMeans")\nvar at = schema_find(name)\n', {"clusters": 9}, ["a", "b", "c"]),
+    ("core/front_only.mojo", 'var est = "KMeans"\nvar load = ArchiveLoad(est)\n', {"clusters": 9}, ["a", "b", "c"]),
     ("x/c_only.mojo", 'var f = verify_c_function_find(String("linalg.svd"))\n', {"solver": "full"}, ["c"]),
     ("x/c_only.mojo", 'var f = function_find(path)\nvar path = "linalg.svd"\n', {"solver": "full"}, ["c"]),
     ("x/c_only.mojo", 'var said = "linalg.svd"\n', {"solver": "full"}, []),

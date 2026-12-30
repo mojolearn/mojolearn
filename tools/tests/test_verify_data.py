@@ -409,6 +409,29 @@ def _capi_split():
     return capi_split
 
 
+def test_the_names_the_products_code_chooses_are_read_from_it():
+    # audit w1113a (capi_split.py THE NAMES THE CODE CHOOSES): of the real sources, the names that reach a row through a
+    # variable, an index constant or another function, and no name that is only compared with
+    cs = _capi_split()
+    entries, held = cs.schema_entries()
+    classes, functions = frozenset(held), frozenset(set(entries) - set(held))
+    assert len(classes) > 500 and "integrate.solve_ivp" in functions
+
+    def chosen(rel):
+        return set(cs.names_chosen((rel, str(SRC / rel), classes, functions))[1])
+    assert "LogisticRegressionPropensityModel" in chosen("causal/fn_entry.mojo")
+    assert {"LogisticRegression", "LinearRegression"} <= chosen("ensemble/nested_start_entry.mojo")
+    assert "GridSearchCV" in chosen("model_selection/meta_admit_select.mojo")
+    assert "DecisionTreeClassifier" in chosen("core/attribute_made.mojo")
+    assert "_IterableCV" in chosen("capi/mojolearn_core_capi.mojo")
+    assert "integrate.solve_ivp" in chosen("autograd/rules_adjoint_ivp.mojo")
+    assert chosen("core/member_schema_index_names.mojo") == set()
+    assert "DecisionTreeRegressor" in held["BaggingRegressor"] and "Ridge" in held["StackingRegressor"]
+    # the one table of names that no form of the reading sees is asked by an entry no verify test calls
+    lanes = "".join(p.read_text() for p in sorted((SRC / "core/schema/verify_lanes.d").glob("*.json")))
+    assert "new_framework" not in lanes and "parsnip" not in lanes
+
+
 #: the functions of the verify and of the bundles whose answer cannot hold the library's schema word: they read documents
 #: the caller gives (core/verify_documents.mojo, core/verify_conformance.mojo)
 READ_DOCUMENTS = {"verification.compare", "verification.commitment", "verification.install_reference",

@@ -2068,10 +2068,12 @@ def word_skips(tree):
 # the names its own code chooses, read from the code each time:
 #   any module         the literal given to `schema_find` / `schema_find_cached` / `EstimatorForm` / `function_find`
 #                      (`verify_c_function_find` too), and a class's SCHEMA_INDEX_<NAME> constant
-#   a family's module  (outside core/ and capi/, which choose none but by the forms above: the names they compare are a
-#                      saved file's or a caller's) every text that is a class's name and is not compared with (`== "Ridge"`
-#                      reads no row): it may reach a row through a variable or another function. In a module that asks for
-#                      functions, every text that is a function's path too
+#   a family's module, and one of core/ or capi/ that asks for a class by a variable or describes one to a model file's load
+#                      (core/attribute_made.mojo, core/onnx_ml_import.mojo): every text that is a class's name and is not
+#                      compared with (`== "Ridge"` reads no row): it may reach a row through a variable or another
+#                      function. In a module that asks for functions, every text that is a function's path too. (The
+#                      table of core/member_parsnip.mojo is asked by mojolearn_estimator_new_framework alone, which no
+#                      verify test calls: tools/tests/test_verify_data.py)
 #   a unit's classes   the classes their descriptions name: "default_estimator", "constructs", a state output's class, a
 #                      lifted dict's class
 # and so on through the classes named by those. A name costs a key at most; one that is missed would hide a change, so a
@@ -2081,6 +2083,8 @@ def word_skips(tree):
 _NAME_GIVEN = re.compile(r'(?:\bschema_find(?:_cached)?|\bEstimatorForm|function_find)\(\s*(?:String\(\s*)?"([^"\\\n]+)"')
 _NAME_INDEX = re.compile(r"\bSCHEMA_INDEX_([A-Z0-9]+)\b")
 _NAME_TEXT = re.compile(r'([=!]=\s*(?:String\(\s*)?)?"([A-Za-z_][\w.]*)"(\s*\)?\s*[=!]=)?')
+#: a class asked for by a variable, or described to a model file's load
+_NAME_ASKED = re.compile(r'\bschema_find(?:_cached)?\(\s*(?!(?:String\(\s*)?")[^\s)]|\bArchiveLoad\(')
 #: the module that states every SCHEMA_INDEX_<NAME>: it chooses none
 _NAME_INDEXES = "core/member_schema_index_names.mojo"
 #: the keys of a class's description whose text is another class
@@ -2122,11 +2126,12 @@ def names_chosen(item):
     rel, path, classes, functions = item
     raw = Path(path).read_text(errors="replace")
     family = not rel.startswith(("core/", "capi/"))
-    if rel == _NAME_INDEXES or not (family or _NAME_GIVEN.search(raw) or "SCHEMA_INDEX_" in raw):
+    if rel == _NAME_INDEXES or not (family or _NAME_GIVEN.search(raw) or _NAME_ASKED.search(raw) or "SCHEMA_INDEX_" in raw):
         return rel, ()
     import mojo_code  # tools/ops
     text = mojo_code.code_text(raw)
     text = raw if text is None else text
+    family = family or _NAME_ASKED.search(text) is not None
     known = classes | functions
     found = set(_NAME_GIVEN.findall(text)) & known
     indexes = set(_NAME_INDEX.findall(text))

@@ -730,7 +730,7 @@ def group_cause(group: str, clean: dict, facts: dict) -> str:
     if moved and moved == set(facts["product"]):
         return "the front's closure is in every row's key, and the front moved"
     if group in moved:
-        return "its own library moved"
+        return "its own library's code moved, or the description of a class or function that code asks for by name"
     names = sorted(moved & set(facts["reaches"].get(group, ())))
     if names:
         return "its tests name a class or function of %s, which moved" % ", ".join(names)

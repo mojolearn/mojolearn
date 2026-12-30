@@ -1693,7 +1693,10 @@ Decided, each with its reason; nothing of this section is open:
   estimators' list by more than the names its tests state: by member family and kind, where "none" is an answer that a saved
   file holds (`core/member_meta_archive.mojo` `_class_of`, `core/member_schema_cache.mojo` `schema_kind_ref`), by names
   written in product code, and by its count. No table says which test asks which, so a key of the stated names alone would
-  carry a stale verdict.
+  carry a stale verdict. The names in product code are read from it now (`tools/ops/capi_split.py` THE NAMES THE CODE
+  CHOOSES); the questions by family and kind would need every entry of the families a group reaches in its key, and the
+  count out of the refusals' texts. An edit of Ridge's arithmetic reaches all 58 groups today
+  (`docs/ARCHITECTURE_HEALTH.tsv`), so that reach is cut first.
 - `core/member_notice_text.mojo` stays whole: each library that renders names every notice, so per-leaf texts take none
   off a new one. Rendering in the front only would cost a call through a slot per notices read, which a search pays per fit.
 - `core/member_schema.mojo` and `core/member_schema_run.mojo` stay whole: they hold no per-family reading (one family named in
