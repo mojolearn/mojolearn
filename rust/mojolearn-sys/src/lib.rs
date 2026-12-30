@@ -1517,7 +1517,7 @@ pub const MOJOLEARN_VERIFY_ANSWER_UNJUDGED: i64 = 3;
 /// `#define MOJOLEARN_ESTIMATOR_COUNT` of the header.
 pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 602;
 /// the schema hash (mojolearn_core_schema_hash() of a library built from the same schema)
-pub const MOJOLEARN_SCHEMA_HASH: i64 = 631675160272947799;
+pub const MOJOLEARN_SCHEMA_HASH: i64 = 69777278108571773;
 /// the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
 /// [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
 /// .mojo, the Python door's words)
@@ -3585,7 +3585,7 @@ pub const MOJOLEARN_EST_LANGUAGEMODELTRAINER_FAMILY: i64 = MOJOLEARN_FAMILY_LM_B
 /// `#define MOJOLEARN_EST_LANGUAGEMODELTRAINER_KIND` of the header.
 pub const MOJOLEARN_EST_LANGUAGEMODELTRAINER_KIND: i64 = 0;
 /// `#define MOJOLEARN_EST_LANGUAGEMODELTRAINER_PARAMS` of the header.
-pub const MOJOLEARN_EST_LANGUAGEMODELTRAINER_PARAMS: i64 = 14;
+pub const MOJOLEARN_EST_LANGUAGEMODELTRAINER_PARAMS: i64 = 15;
 /// `#define MOJOLEARN_EST_LANGUAGEMODELTRAINER_DEVICES` of the header.
 pub const MOJOLEARN_EST_LANGUAGEMODELTRAINER_DEVICES: i64 = 3;
 /// `#define MOJOLEARN_EST_LANGUAGEMODELTRAINER_MODES` of the header.

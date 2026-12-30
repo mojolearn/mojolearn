@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 17
 
-const schemaHash int64 = 631675160272947799
+const schemaHash int64 = 69777278108571773
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -19191,6 +19191,7 @@ type LanguageModelTrainer struct {
 	cloner[LanguageModelTrainer]
 }
 type LanguageModelTrainerParams struct {
+	Parameters    Opt[Value]     `ml:"parameters"`     // Initial parameters: one flat float32 array of shape.n_total values (the registry's tensors end to end), or a dict of named tensors as listed by parameter_registry. None draws them from random_state, which must then be given: LanguageModelTrainer(shape=shape, data_schedule=schedule, random_state=0). Default: None.
 	Lr            Opt[float64]   `ml:"lr"`             // AdamW learning rate. Default: 0.001.
 	Betas         Opt[[]float64] `ml:"betas"`          // AdamW moment decay rates, each in [0, 1) in float32. Default: (0.9, 0.999).
 	Eps           Opt[float64]   `ml:"eps"`            // AdamW epsilon (> 0). Default: 1e-08.
@@ -19199,6 +19200,7 @@ type LanguageModelTrainerParams struct {
 	Resident      Opt[bool]      `ml:"resident"`       // Keep the training state on the device between steps; None chooses the resident session (every C library column carries it). Default: None.
 	StepResult    Opt[string]    `ml:"step_result"`    // What train_step returns: 'lean' the loss, counters and flags; 'full' also the pre-update gradient. None: 'lean', or 'full' with resident=False ('lean' with resident=False is refused). One of 'full', 'lean'. Default: None.
 	Device        Opt[string]    `ml:"device"`         // Where the trainer runs: None uses this library's device; another device is refused, naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+	RandomState   Opt[Value]     `ml:"random_state"`   // Seed of the initial parameters when parameters is None: an int from 0 to 2**32 - 1. The same seed and shape give the same parameters on every device. Every weight is drawn evenly from the 256 multiples of 1/1024 from -0.125 to 0.1240234375, and the normalization weights are 1. There is no default seed: with parameters None and no random_state the trainer is refused, and so is a random_state beside parameters. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: None.
 	Devices       Opt[[]float64] `ml:"devices"`        // Train on several GPUs: the device indices, distinct and nonnegative. Each step splits its ids across logical_shards shards in row order, runs the same model kernels on whichever device holds each shard, and sums the shards' gradients in a fixed order, so the shard count and order, not the number of devices, decide the result. The training state is placed on the devices once, at the first step, and kept. One device, [d], is a placement too (unlike the estimators' devices, where [0] is the ordinary path): the training session of one replica on that device, which logical_shards above 1, schedule 'offload' and the split methods (shard_gradient, apply_gradient, the folds: a cross_vendor.Worker's trainer) need; its steps go through that session and the first read after each step copies the model back once. None trains on this library's one device. Default: None.
 	LogicalShards Opt[int]       `ml:"logical_shards"` // With devices: the shards of one step (1 .. 1024). train_step's ids then hold logical_shards * batch rows; shard k is rows k * batch to (k + 1) * batch. Without devices it must stay 1. Default: 1.
 	PoolOptimizer Opt[bool]      `ml:"pool_optimizer"` // With devices: own the AdamW moments in disjoint device ranges (schedule 'replica' only); None: True for 'replica', False otherwise. Without devices it must stay None. Default: None.
@@ -19225,8 +19227,8 @@ func (e *LanguageModelTrainer) bind(m *Model) {
 var LanguageModelTrainerIn = makeOf[LanguageModelTrainerParams]("LanguageModelTrainer")
 
 // NewLanguageModelTrainer makes a LanguageModelTrainer from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
-func NewLanguageModelTrainer(parameters Value, dataSchedule string, p LanguageModelTrainerParams, more ...Option) (*LanguageModelTrainer, error) {
-	return newFrom[LanguageModelTrainer](languageModelTrainerInfo, []Option{With("parameters", parameters), With("data_schedule", Str(dataSchedule))}, p, more)
+func NewLanguageModelTrainer(dataSchedule string, p LanguageModelTrainerParams, more ...Option) (*LanguageModelTrainer, error) {
+	return newFrom[LanguageModelTrainer](languageModelTrainerInfo, []Option{With("data_schedule", Str(dataSchedule))}, p, more)
 }
 
 // NewLanguageModelTrainerNamedParameters makes a LanguageModelTrainer with parameters given as named arrays (Python's dict form), delivered to load_parameters in the same construction call; the core checks both, in Python's words.
@@ -20519,6 +20521,22 @@ func (e *CausalLM) Blocks(index int, opts ...CallOption) (Estimator, error) {
 	return admitState(modelOf(e).callAdmit(causalLMBlocksMethod, []Array{}, nil, []admitOut{{kind: "state", class: ""}}, append([]CallOption{Keyword("index", Int(int64(index)))}, opts...)))
 }
 
+var causalLMToTextMethod = &methodInfo{name: "to_text", op: opPredict, fitOutput: 0, query: 17, takesY: false, noX: true, result: false}
+
+// ToText: One line describing the model, as a str: its model type, layer count, width, vocabulary
+// size, weight format and device, for example CausalLM(model_type='llama', layers=2, d_model=64,
+// vocab=260, weight_format='float32', device='cpu'). A model whose weights are not loaded says so
+// in place of the device. Python's repr(model) and print(model) show it. Takes no input and changes
+// nothing.
+//
+// Outputs:
+//   - value: The line describing the model.
+//
+// ToText runs the Python method to_text (a typed core admission: the values in Python's order, checked by the core); it returns value (data).
+func (e *CausalLM) ToText(opts ...CallOption) (Array, error) {
+	return modelOf(e).admitArray("value", causalLMToTextMethod, []Array{}, nil, []admitOut{{kind: "data"}}, opts)
+}
+
 // Kind returns the fitted attribute kind: 'transformer', 'mamba1' or 'mamba2'.
 func (e *CausalLM) Kind() (string, error) { return attributeText(modelOf(e), "kind") }
 
@@ -20573,7 +20591,7 @@ func (e *CausalLM) UnusedNames() (JSON, error) { return attributeJSON(modelOf(e)
 // Config returns the fitted attribute config: The configuration (JSON). A JSON document.
 func (e *CausalLM) Config() (JSON, error) { return attributeJSON(modelOf(e), "config") }
 
-var causalLMInfo = &estimatorInfo{name: "CausalLM", params: paramsOf[CausalLMParams], wrap: wrapAs[CausalLM], fit: nil, methods: []*methodInfo{causalLMForwardMethod, causalLMStepMethod, causalLMAllocateStateMethod, causalLMResetStateMethod, causalLMGenerateMethod, causalLMStreamMethod, causalLMGenerateTextMethod, causalLMStreamTextMethod, causalLMResumeGenerationMethod, causalLMStateDictMethod, causalLMParametersMethod, causalLMNamedParametersMethod, causalLMLoadStateDictMethod, causalLMVendorUsedMethod, causalLMNumericModeUsedMethod, causalLMCheckMethod, causalLMBlocksMethod}, attributes: []string{"kind", "model_type", "numeric_profile", "device", "weight_format", "digest_", "plan", "d_model", "vocab_size", "n_layers", "max_positions", "norm_eps", "unused_names", "config"}}
+var causalLMInfo = &estimatorInfo{name: "CausalLM", params: paramsOf[CausalLMParams], wrap: wrapAs[CausalLM], fit: nil, methods: []*methodInfo{causalLMForwardMethod, causalLMStepMethod, causalLMAllocateStateMethod, causalLMResetStateMethod, causalLMGenerateMethod, causalLMStreamMethod, causalLMGenerateTextMethod, causalLMStreamTextMethod, causalLMResumeGenerationMethod, causalLMStateDictMethod, causalLMParametersMethod, causalLMNamedParametersMethod, causalLMLoadStateDictMethod, causalLMVendorUsedMethod, causalLMNumericModeUsedMethod, causalLMCheckMethod, causalLMBlocksMethod, causalLMToTextMethod}, attributes: []string{"kind", "model_type", "numeric_profile", "device", "weight_format", "digest_", "plan", "d_model", "vocab_size", "n_layers", "max_positions", "norm_eps", "unused_names", "config"}}
 
 // CausalLMState is The decode state of a CausalLM: one block state per layer, the batch size, the capacity and the positions consumed. Made by CausalLM.allocate_state, or from the layers' arrays.
 //
@@ -20675,6 +20693,22 @@ func (e *CausalLMState) SetLayerState(index int, opts ...CallOption) error {
 	return errOf(modelOf(e).callAdmit(causalLMStateSetLayerStateMethod, []Array{}, nil, []admitOut{{kind: "none"}}, append([]CallOption{Keyword("index", Int(int64(index)))}, opts...)))
 }
 
+var causalLMStateToTextMethod = &methodInfo{name: "to_text", op: opPredict, fitOutput: 0, query: 3, takesY: false, noX: true, result: false}
+
+// ToText: One line describing the state, as a str: the sequences it holds, the capacity its caches
+// were allocated for, its layer count and the tokens consumed per row, for example
+// CausalLMState(batch_size=1, max_tokens=8, layers=2, positions=3). A state whose layers are not
+// loaded says so in their place. Python's repr(state) and print(state) show it. Takes no input and
+// changes nothing.
+//
+// Outputs:
+//   - value: The line describing the state.
+//
+// ToText runs the Python method to_text (a typed core admission: the values in Python's order, checked by the core); it returns value (data).
+func (e *CausalLMState) ToText(opts ...CallOption) (Array, error) {
+	return modelOf(e).admitArray("value", causalLMStateToTextMethod, []Array{}, nil, []admitOut{{kind: "data"}}, opts)
+}
+
 // BatchSize returns the fitted attribute batch_size: Number of sequences the state holds.
 func (e *CausalLMState) BatchSize() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "batch_size")
@@ -20695,7 +20729,7 @@ func (e *CausalLMState) NLayers() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "n_layers")
 }
 
-var causalLMStateInfo = &estimatorInfo{name: "CausalLMState", params: paramsOf[CausalLMStateParams], wrap: wrapAs[CausalLMState], fit: nil, methods: []*methodInfo{causalLMStateLoadLayersMethod, causalLMStateLayerStateMethod, causalLMStateSetLayerStateMethod}, attributes: []string{"batch_size", "max_tokens", "positions", "n_layers"}}
+var causalLMStateInfo = &estimatorInfo{name: "CausalLMState", params: paramsOf[CausalLMStateParams], wrap: wrapAs[CausalLMState], fit: nil, methods: []*methodInfo{causalLMStateLoadLayersMethod, causalLMStateLayerStateMethod, causalLMStateSetLayerStateMethod, causalLMStateToTextMethod}, attributes: []string{"batch_size", "max_tokens", "positions", "n_layers"}}
 
 // GenerationStream is A bounded, resumable continuation of a CausalLM: read(max_tokens), info(), state_dict(). Made by CausalLM.stream, stream_text and resume_generation.
 //
@@ -21218,6 +21252,21 @@ func (e *Tokenizer) DecodeBatch(batch [][]int64, opts ...CallOption) (*AdmitResu
 	return modelOf(e).callAdmit(tokenizerDecodeBatchMethod, []Array{}, nil, []admitOut{{kind: "data"}, {kind: "data"}}, append([]CallOption{Keyword("batch", IntegerLists(batch...))}, opts...))
 }
 
+var tokenizerToTextMethod = &methodInfo{name: "to_text", op: opPredict, fitOutput: 0, query: 7, takesY: false, noX: true, result: false}
+
+// ToText: One line describing the tokenizer, as a str: its pre-tokenization pattern, the count of
+// its ranks, the count of its added tokens and where its tables came from, for example
+// Tokenizer(pattern='gpt2', n_ranks=50256, added=1, source='tokenizer.json'). Python's
+// repr(tokenizer) and print(tokenizer) show it. Takes no input and changes nothing.
+//
+// Outputs:
+//   - value: The line describing the tokenizer.
+//
+// ToText runs the Python method to_text (a typed core admission: the values in Python's order, checked by the core); it returns value (data).
+func (e *Tokenizer) ToText(opts ...CallOption) (Array, error) {
+	return modelOf(e).admitArray("value", tokenizerToTextMethod, []Array{}, nil, []admitOut{{kind: "data"}}, opts)
+}
+
 // Pattern returns the fitted attribute pattern: The pre-tokenization pattern's name.
 func (e *Tokenizer) Pattern() (string, error) { return attributeText(modelOf(e), "pattern") }
 
@@ -21269,7 +21318,7 @@ func (e *Tokenizer) Added() (JSON, error) { return attributeJSON(modelOf(e), "ad
 // Device returns the fitted attribute device: The device as given, or None.
 func (e *Tokenizer) Device() (string, error) { return attributeText(modelOf(e), "device") }
 
-var tokenizerInfo = &estimatorInfo{name: "Tokenizer", params: paramsOf[TokenizerParams], wrap: wrapAs[Tokenizer], fit: nil, methods: []*methodInfo{tokenizerEncodeMethod, tokenizerEncodeBytesMethod, tokenizerDecodeMethod, tokenizerDecodeBytesMethod, tokenizerPretokenizeMethod, tokenizerEncodeBatchMethod, tokenizerDecodeBatchMethod}, attributes: []string{"pattern", "normalizer", "source", "n_vocab", "n_ranks", "fingerprint_", "bos_token_id", "eos_token_id", "unicode_version", "bos_ids", "eos_ids", "added", "device"}}
+var tokenizerInfo = &estimatorInfo{name: "Tokenizer", params: paramsOf[TokenizerParams], wrap: wrapAs[Tokenizer], fit: nil, methods: []*methodInfo{tokenizerEncodeMethod, tokenizerEncodeBytesMethod, tokenizerDecodeMethod, tokenizerDecodeBytesMethod, tokenizerPretokenizeMethod, tokenizerEncodeBatchMethod, tokenizerDecodeBatchMethod, tokenizerToTextMethod}, attributes: []string{"pattern", "normalizer", "source", "n_vocab", "n_ranks", "fingerprint_", "bos_token_id", "eos_token_id", "unicode_version", "bos_ids", "eos_ids", "added", "device"}}
 
 // HFConfig is A Hugging Face config.json as a read-only mapping: model_type, get, keys, to_dict, the path it came from.
 //
@@ -80596,6 +80645,11 @@ func (e *SessionEstimator) ToDict(args ...any) (Outputs, error) {
 // ToNmtran calls to_nmtran of the estimator's class, which the core says whether it has (Call).
 func (e *SessionEstimator) ToNmtran(args ...any) (Outputs, error) {
 	return e.Call("to_nmtran", args...)
+}
+
+// ToText calls to_text of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) ToText(args ...any) (Outputs, error) {
+	return e.Call("to_text", args...)
 }
 
 // Tokenizer calls tokenizer of the estimator's class, which the core says whether it has (Call).
