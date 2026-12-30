@@ -315,6 +315,7 @@ from core.member_predict_dst import MemberLeft
 from core.member_device_io import member_handoff_largest, member_x_word, member_y_floats  # lane w1143: `_score_there`
 from core.member_device_io import member_handoff_recoded  # lane w1178: a fit's labels in a slot beside a `classes` list
 from core.member_score_there import score_codes_there, score_kind_there, score_vectors_there
+from core.member_score_there import score_columns_there, score_labels_paired  # lane w1196: `_score_outputs_there`
 from core.member_score_there import score_member_reads, score_member_there  # lane w1177: a scoring's score, a D^2
 from core.member_score_labels import SCORES_ITSELF, member_scores_by
 from core.member_abi import member_answers_sparse
@@ -5133,7 +5134,8 @@ def member_host_score_reads(plan: MemberPlan, record: MemberSchemaRecord, state:
     if not classifier:
         return member_answers_there(plan, state, MEMBER_OP_PREDICT)
     var width = 1
-    return _score_codes_op(plan, record, state, width) >= 0
+    var op = _score_codes_op(plan, record, state, width)
+    return op == MEMBER_OP_PREDICT if len(record.labels) > 1 else op >= 0  # (`_score_outputs_there`)
 
 
 def _predicted_there(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut predict: MemberCall,
@@ -5149,6 +5151,34 @@ def _score_steps_of(plan: MemberPlan, record: MemberSchemaRecord, x: MemberMatri
     """The rows a sequence's prediction is scored as: X's steps for a recurrent network of output='sequence', else 1."""
     return x.steps if (plan.family == MEMBER_FAMILY_SEQUENCE and x.steps > 1 and len(record.fit_words) > 1
                        and record.fit_words[1] != 0.0) else 1
+
+
+def _score_outputs_there(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCall, y: MemberMatrix,
+                         mut predict: MemberCall) raises -> Bool:
+    """`_score_there` of a classifier fitted on SEVERAL LABEL COLUMNS (lane w1196): the share of the rows whose every output is
+    predicted, by the weights, over y's codes among each output's classes and the codes the member's predict writes, both in
+    slots. The host's body has scikit-learn's test of the two types first (`member_labels_check_outputs_targets`): y of
+    more than two numbers goes to it, whose words refuse it, and a fit on more never comes here
+    (`score_labels_paired`). Before, y came home, and so did the predictions."""
+    var width = 1
+    if _score_codes_op(plan, record, call.state, width) != MEMBER_OP_PREDICT or y.cols != len(record.labels):
+        return False
+    var own = List[MemberLabels]()
+    var truth = MemberLeft(score_columns_there(plan.route, y, record.labels, record.name, own))
+    if not truth.slot.given() or (record.score != SCHEMA_SCORE_MEMBER and not score_labels_paired(own)):
+        return False
+    var classes = 1
+    for j in range(len(record.labels)):  # small-loop(the outputs)
+        classes = max(classes, record.labels[j].count())
+    var said = MemberLeft(member_handoff_new(plan.route, y.rows, y.cols, MEMBER_I32))
+    predict.dst = said.slot.view()
+    _predicted_there(plan, record, MEMBER_OP_PREDICT, predict, List[Float64]())
+    var weights = member_x_word(call.weights) if call.weights.given() else 0
+    call.value = seam_score_accuracy_weighted(member_x_word(truth.slot.view()), member_x_word(said.slot.view()), y.rows, classes,
+                                              weights, y.cols)
+    _ = truth.slot.given()  # (the slots, read through their words above)
+    _ = said.slot.given()
+    return True
 
 
 def _score_there(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCall, options: List[Float64]) raises -> Bool:
@@ -5187,6 +5217,8 @@ def _score_there(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberC
     var weights = 0
     var predict = MemberCall(plan.route, call.state)
     predict.x = call.x
+    if classifier and len(record.labels) > 1:
+        return _score_outputs_there(plan, record, call, y, predict)
     if classifier:
         var width = 1
         var op = _score_codes_op(plan, record, call.state, width)

@@ -24,7 +24,7 @@ from core.member_abi import (
     MEMBER_DEVICE_DST_PREDICT, MEMBER_F32, MEMBER_F64, MEMBER_HOME_HANDOFF, MEMBER_I32, MEMBER_I64, MEMBER_OP_CAPABILITIES,
     MEMBER_OP_DECISION, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_SCORE_SAMPLES, MEMBER_PROBA_F32_EXACT,
 )
-from core.member_codes_there import member_codes_by_output, member_codes_leave, member_codes_there, member_votes_outputs
+from core.member_codes_there import member_codes_by_output, member_codes_leave, member_codes_there
 from core.member_convert import member_convert
 from core.member_device_io import (
     MemberHandoff, member_handoff_label_codes, member_handoff_new, member_handoff_put, member_handoff_recoded,
@@ -169,11 +169,7 @@ def response_left(plan: MemberPlan, mut call: MemberCall, op: Int, classifier: B
         if classifier and op == MEMBER_OP_PREDICT and cols == 1 and member_codes_leave(mask):
             left.slot = member_codes_there(plan, call, count, plan.classes, mask)
         elif (mask & MEMBER_DEVICE_DST_CODES) != 0:
-            left.slot = member_handoff_new(route, count, cols, MEMBER_I32)
-            call.dst = left.slot.view()
-            _ = member_call(plan.member, op, call)
-        elif classifier and op == MEMBER_OP_PREDICT and outputs > 1 and member_votes_outputs(plan, mask):
-            left.slot = member_codes_by_output(plan, call, count, plan.class_counts)
+            left.slot = member_codes_by_output(plan, call, count, cols)
     elif dtype == MEMBER_F64:
         if leaves and sized.y.home == MEMBER_HOME_HANDOFF:  # (float64 rows in a slot of them: core/member_handed_dst.mojo)
             left.slot = member_handoff_new(route, count, cols, MEMBER_F64)

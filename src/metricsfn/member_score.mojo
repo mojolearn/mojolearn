@@ -40,6 +40,7 @@ from core.fold_x_word import fold_x_slot
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 from core.metric_codes import CLUSTER_OPERATION_COUNT
 from core.metric_route import MetricKeptInputs
+from metrics.mcls_multilabel_run import ml_count_run  # lane w1196: codes of several columns in slots
 from metrics.metrics_cluster_table import cluster_slots_run
 from metrics.slot_ops import MS_ACCURACY, MS_OWN_R2, MS_OWN_R2_W
 from x_prep.seam_prep import seam_metrics_cluster_device, seam_metrics_program_device
@@ -108,7 +109,7 @@ def member_score_accuracy[CODE: DType = DType.int32](y_codes: Int, pred_codes: I
 
 
 def member_score_accuracy_weighted(y_codes: Int, pred_codes: Int, n: Int, classes: Int,
-                                   weights: Int) raises -> Float64:
+                                   weights: Int, columns: Int = 1) raises -> Float64:
     """"accuracy" with sample_weight (lane PASS2-WIRE, afam2-g item 5): the door's `family_mcls_accuracy_fraction`
     weighted program (bindings/mcls_classify_door.mojo `mcls_accuracy_fraction`: `_Sums` and the COUNT tail), here as
     core/labels_accuracy_plan.mojo builds the same stages for the search scorers' weighted accuracy, on the x_metrics
@@ -116,11 +117,23 @@ def member_score_accuracy_weighted(y_codes: Int, pred_codes: Int, n: Int, classe
     their fixed fold over ROWS (x_metrics/cm_epi.mojo `_wsum_leaf`, `_count`): they do not depend on the label set,
     so codes over the fit's `classes` (a y code outside them, a label the fit did not see, is code `classes`, which
     no prediction equals: scikit-learn's miss) give the door's bits. `weights`: n float32 words. A zero weight total
-    raises as the door's division does."""
+    raises as the door's division does. `columns` (lane w1196) above 1, of codes in slots alone: a row is right where every
+    one of its codes is (the metrics' one accuracy of several labels, whose tail and weighted sums are this one's), by the
+    weights, or, with 0 for them, each row once."""
     if n <= 0:
         raise Error("ValueError: Found array with 0 sample(s) (shape=(0,)) while a minimum of 1 is required.")
     var k = classes if classes > 0 else 0
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if y_codes < 0 and columns > 1:
+            var kept = MetricKeptInputs()
+            kept.add(y_codes, fold_x_slot(y_codes), List[Int32]())
+            kept.add(pred_codes, fold_x_slot(pred_codes), List[Int32]())
+            if weights != 0:
+                kept.add(weights, fold_x_slot(weights), List[Int32]())
+            var programs = MetricRoute(seam_metrics_program_device(), True, True, True)
+            var said = ml_count_run(programs.with_kept(kept), True, y_codes, pred_codes, weights, n, columns, k + 1)
+            _ = kept.active()  # read by the run above through its address
+            return said.right_share
         if y_codes < 0:
             # (lane w1143: codes and weights in slots: the same plan on the device program; the caller said a label that the
             # fit did not see as the code `classes` already)

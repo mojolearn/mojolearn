@@ -527,6 +527,7 @@ from core.device_route import DeviceRoute  # lane w1143: `_ovo_pair_there`
 from core.member_device_io import member_handoff_copy, member_handoff_recoded  # lane w1143: `_fit_chain`
 from core.member_handed_y import handed_label_columns, handed_labels  # lane w1143: labels in a slot, `_fit_chain`, `_fit_union`
 from core.member_predict_dst import MemberLeft
+from core.member_score_there import score_columns_there  # lane w1196: a chain's score of a Y in a slot
 from core.fold_x_word import fold_x_slot, fold_x_word
 from core.metric_route import MetricKeptInputs
 from model_selection.msel_route_entries import MetaRouteEntries
@@ -10973,6 +10974,20 @@ def _score_multi(slot: _SlotPtr, call: _CallPtr) raises:
     var outputs = len(slot[].states)
     var classifier = slot[].kind == META_MULTI_CLASSIFIER
     var y_dtype = MEMBER_I32 if classifier else MEMBER_F32
+    if call[].y.data < 0:  # (lane w1196) y's codes in a slot, X and the weights beside them (`_scores_by`)
+        if not classifier or call[].y.dtype != MEMBER_I32 or call[].y.rows != n or call[].y.cols != outputs:
+            raise Error("TypeError: a " + name + " member scores y in a slot as rows x outputs int32 class codes")
+        ref route = slot[].plans[0].route
+        var said = MemberLeft(member_handoff_new(route, n, outputs, MEMBER_I32))
+        for j in range(outputs):  # driver-loop: over the outputs
+            var classes = slot[].out_classes[j] if j < len(slot[].out_classes) else slot[].plans[j].classes
+            var codes = MemberLeft(_codes_read_there(slot[].plans[j], slot[].states[j], rows.member_rows(j), classes,
+                                                     _unit_mask(slot, j, slot[].states[j])))
+            member_handoff_columns(route, codes.slot.view(), [Int32(0)], said.slot.view(), j, 1.0)
+            _ = codes.slot.given()  # read by the copy above
+        call[].value = _rows_right_there(member_x_word(said.slot.view()), call[].y.data, n, outputs, call[].weights.data)
+        _ = said.slot.given()  # read through its word above
+        return
     # THE INDEXED ROWS (lane vdf-meta2): with a row index y and the weights are addressed as X (the base's
     # rows); row i of the score is base row index[i].
     var index = rows.index
@@ -11008,6 +11023,14 @@ def _score_multi(slot: _SlotPtr, call: _CallPtr) raises:
         _ = len(own_y)
     _ = len(own_w)
     _ = len(pred)
+
+
+def _rows_right_there(pred: Int, y: Int, n: Int, t: Int, weights: Int) raises -> Float64:
+    """`_rows_right` of int32 codes in slots, each by its word, `weights` 0 or theirs (lane w1196): the metrics' accuracy, the
+    same fraction and the same weighted sums."""
+    if t == 1 and weights == 0:
+        return seam_score_accuracy(y, pred, n)
+    return seam_score_accuracy_weighted(y, pred, n, 1, weights, t)
 
 
 def _rows_right(pred: Int, y: Int, n: Int, t: Int, y_rows: Int, numbers: Bool, index: Int, weights: Int) raises -> Float64:
@@ -15395,6 +15418,31 @@ def _call_chain(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     var name = _name(slot[].kind)
     var n = call[].x.rows
     var t = Int(slot[].more_words[0])
+    if operation == MEMBER_OP_SCORE and call[].y.data < 0:
+        # (lane w1196) Y in a slot, X and the weights beside it (`_scores_by`): the chain's labels in a slot as the float32
+        # numbers Y holds, then Y's codes among each output's predicted labels, the same number the same code
+        if not classifier or call[].y.dtype != MEMBER_F32 or call[].y.rows != n or call[].y.cols != t:
+            raise Error("TypeError: a " + name + " member scores Y in a slot as float32 rows of its outputs")
+        var table = MemberLeft(member_handoff_new(call[].route, n, t, MEMBER_F64))
+        var given = call[].dst
+        call[].dst = table.slot.view()
+        try:
+            _chain_there(slot, call, MEMBER_OP_PREDICT)
+        finally:
+            call[].dst = given
+        var said = MemberLeft(member_handoff_floats(call[].route, table.slot))
+        _ = table.slot.given()  # read by the launch above
+        var known = List[MemberLabels]()
+        var more = List[MemberLabels]()
+        var guess = MemberLeft(score_columns_there(call[].route, said.slot.view(), List[MemberLabels](), name, known, True))
+        var truth = MemberLeft(score_columns_there(call[].route, member_word_view(call[].y.data, n, t), known, name, more, True))
+        if not guess.slot.given() or not truth.slot.given():
+            raise Error("ValueError: Input contains NaN or infinity.")
+        call[].value = _rows_right_there(member_x_word(guess.slot.view()), member_x_word(truth.slot.view()), n, t,
+                                         call[].weights.data)
+        _ = guess.slot.given()  # (read through their words above)
+        _ = truth.slot.given()
+        return
     if operation == MEMBER_OP_SCORE:
         var table = List[Float64]()
         _chain_answer(slot, call, MEMBER_OP_PREDICT, table)
@@ -19701,7 +19749,7 @@ def _final_scorer(slot: _SlotPtr) raises -> Int:
     return member_final_scorer(slot[].plans[u], slot[].states[u])
 
 
-def _scores_by(slot: _SlotPtr) raises -> Int:
+def _scores_by(slot: _SlotPtr, call: _CallPtr) raises -> Int:
     """META_BLOCK_SCORES_ALONE (lanes w1143, w1177): how this fitted state's `score` reads a y in a slot
     (core/member_score_labels.mojo SCORES_*). Of a kind that scores through one nested estimator (a Pipeline's final step, a
     search's best, an RFE's or a FrozenEstimator's estimator), as that estimator's does; a search with a `scoring`, and an
@@ -19724,6 +19772,13 @@ def _scores_by(slot: _SlotPtr) raises -> Int:
         u = 0
     elif slot[].kind == META_FROZEN:
         u = 0
+    elif slot[].kind == META_CHAIN_CLASSIFIER:  # (lane w1196: the share of the rows right in every output, `_call_chain`)
+        return SCORES_ITSELF if _chain_leaves(slot, call, MEMBER_OP_PREDICT) else SCORES_ELSEWHERE
+    elif slot[].kind == META_MULTI_CLASSIFIER:  # (the same share, `_score_multi`)
+        for j in range(len(slot[].states)):  # driver-loop: over the outputs
+            if slot[].states[j] == 0 or not _on_route(slot, call, j) or not _codes_leave(_unit_mask(slot, j, slot[].states[j])):
+                return SCORES_ELSEWHERE
+        return SCORES_ITSELF if member_handoff_route(call[].route) and len(slot[].states) > 0 else SCORES_ELSEWHERE
     else:
         return SCORES_ALONE
     if u < 0 or u >= len(slot[].states) or slot[].states[u] == 0:
@@ -19779,7 +19834,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         call[].value = Float64(_final_scorer(slot))
         return
     if block == META_BLOCK_SCORES_ALONE and call[].flags != MEMBER_BLOCK_BY_INDEX:
-        call[].value = Float64(_scores_by(slot))
+        call[].value = Float64(_scores_by(slot, call))
         return
     var walk_count = 2
     if call[].flags == MEMBER_BLOCK_BY_INDEX:

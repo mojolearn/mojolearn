@@ -181,6 +181,8 @@ from core.arena_cache_run import arena_scope_store_put
 from core.fold_x_word import fold_x_word
 from core.member_abi import MEMBER_DEVICE_X_PREDICT  # THE DEVICE HAND-OFF (lane w830: `_query_handoff`)
 from core.member_abi import MEMBER_CODES_OF_PROBA, MEMBER_DEVICE_DST_PREDICT  # its dst (lane w1027: `_predict_handed`)
+from core.member_abi import MEMBER_DEVICE_DST_CODES  # lane w1196: `_codes_handed`
+from core.member_codes_there import member_votes_codes
 from core.member_device_io import (
     member_handoff_read_view, member_handoff_route, member_is_handoff, member_x_word,
 )
@@ -3958,9 +3960,32 @@ def _predict(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], p
     """PREDICT / PREDICT_PROBA: into the caller's host words (`_predict_host`, the body as it was), or (lane w1027) into
     its hand-off slot (`_predict_handed`). One compare for a call into host words."""
     if member_is_handoff(call[].dst):
+        if not proba and slot[].mo.multi() and call[].dst.dtype == MEMBER_I32:
+            _codes_handed(slot, call, estimator)
+            return
         _predict_handed(slot, call, proba, estimator)
         return
     _predict_host(slot, call, proba, estimator)
+
+
+def _codes_handed(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String) raises:
+    """The predict of a classifier of SEVERAL OUTPUTS into a hand-off slot of rows x outputs int32 codes (lane w1196;
+    MEMBER_DEVICE_DST_CODES): the votes `_predict_handed` leaves in a slot of this call's own, then the first largest class of
+    each output there, as `_multi_codes` reads it. Before, a session's labels of such a fit came home, and so did its score's.
+    One prediction and three launches an output."""
+    _require_fitted(slot, estimator)
+    var view = call[].dst
+    var rows = call[].row_index.rows if call[].row_index.rows > 0 else call[].x.rows
+    if view.rows != rows or view.cols != slot[].mo.n_outputs or view.stride != view.cols or view.offset != 0:
+        raise Error("ValueError: the prediction slot holds one int32 class code per output, one row per row of X")
+    var votes = member_handoff_new(call[].route, rows, slot[].mo.proba_cols())
+    try:
+        call[].dst = votes.view()
+        _predict_handed(slot, call, True, estimator)
+        member_votes_codes(call[].route, votes, slot[].mo.counts, view)
+    finally:
+        call[].dst = view
+        member_handoff_free(votes)
 
 
 def _predict_host(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], proba: Bool,
@@ -5593,8 +5618,9 @@ def fm_member[name: StaticString, rf_layout: Bool, notices: Bool](operation: Int
                 mask |= MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT  # (dst: lane w1027, `_predict_handed`)
                 # (lane w1090d: `_fit_handed`; lane w1107: the sample weights too)
                 mask |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_Y_FIT | MEMBER_DEVICE_W_FIT
-                if known[].classifier and not known[].mo.multi():
-                    mask |= MEMBER_CODES_OF_PROBA  # (the first largest of the float32 vote: `forest_argmax_row`)
+                if known[].classifier:
+                    # (the first largest of the float32 vote: `forest_argmax_row`; lane w1196: of several outputs, written)
+                    mask |= MEMBER_DEVICE_DST_CODES if known[].mo.multi() else MEMBER_CODES_OF_PROBA
         return mask
     if operation == MEMBER_OP_NEW:
         if not call[].params:

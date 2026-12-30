@@ -180,7 +180,8 @@ from core.member_notices import (
 from checks.numerics import identical_log64
 # lane w1177: cross_val_predict's responses that stay on the device (`respond_dtype` below 0)
 from core.member_predict_dst import MemberLeft
-from core.member_codes_there import member_codes_by_output, member_votes_outputs  # (and the codes of several outputs)
+from core.member_codes_there import member_codes_by_output  # (and the codes of several outputs)
+from core.member_abi import MEMBER_DEVICE_DST_CODES
 from model_selection.msel_response_there import (
     response_columns_refuse, response_dtype, response_left, responses_ordered,
 )
@@ -3057,15 +3058,15 @@ def msel_search_run_told(plan: MselSearchPlan, mut warned: MselSearchResult) rai
                 var by = t // sides
                 if (multi_cls and scored_there and not other_tier and there[by] and ops[o] == MEMBER_OP_PREDICT and count > 0 and run.failed[by] == UInt8(0)
                         and rows_route[cand_o] == SEARCH_ROWS_GATHERED and plan.form == 0):
-                    # (lane w1177) the codes of several outputs, read off the votes a forest leaves there; `_score` asks
+                    # (lane w1177) the codes of several outputs, where the member's predict writes them there; `_score` asks
                     # nothing more of them. A member that leaves none answers host words below
                     try:
                         var asks = member_call_of(run.plans[by], run.states[by])
-                        if member_votes_outputs(run.plans[by], member_call(run.plans[by].member, MEMBER_OP_CAPABILITIES, asks)):
+                        if (member_call(run.plans[by].member, MEMBER_OP_CAPABILITIES, asks) & MEMBER_DEVICE_DST_CODES) != 0:
                             var says = member_call_of(run.plans[by], run.states[by])
                             _response_asked(Int(Pointer(to=run)), by, says, _Side(x_at[f * sides + t % sides], 0, count, 0,
                                                                                  plan.x, 0, n, plan.scope, 0, 0, 0, 0), d)
-                            stay.held.append(member_codes_by_output(run.plans[by], says, count, run.plans[by].class_counts))
+                            stay.held.append(member_codes_by_output(run.plans[by], says, count, y_cols))
                             pred_at[t * nops + o] = fold_x_word(stay.held[len(stay.held) - 1].slot)
                             pred_cols[t * nops + o] = y_cols
                     except:
