@@ -66,12 +66,20 @@ def weight_marks_kernel(src: _U32P, n: Int64, marks: _I32P):
         marks[unsafe_offset=3] = Int32(1)
 
 
-def class_counts_parts_kernel(codes: _I32P, n: Int64, k: Int64, first: Int32, parts: _I32P, status: _I32P):
+def class_counts_parts_kernel[STEPPED: Bool](
+    codes: _I32P, n: Int64, k: Int64, first: Int32, parts: _I32P, status: _I32P, lengths: _F32P, steps: Int64,
+):
     """One thread a stripe of the rows: its own k counts, parts[t k + c] of the code `first` + c; a code outside `first` ..
-    `first` + k - 1 sets the status word (every writer stores 1)."""
+    `first` + k - 1 sets the status word (every writer stores 1). `STEPPED`: the rows are sequences of `steps` steps, one
+    after another, and a step from the sequence's length on is no row (`lengths`, whole numbers, one a sequence)."""
     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     var i = t
     while i < Int(n):
+        comptime if STEPPED:
+            var sequence = i // Int(steps)
+            if i - sequence * Int(steps) >= Int(lengths[unsafe_offset=sequence]):
+                i += Int(grid_dim.x) * Int(block_dim.x)
+                continue
         var c = Int(codes[unsafe_offset=i]) - Int(first)
         if c < 0 or c >= Int(k):
             status[unsafe_offset=0] = Int32(1)
@@ -155,12 +163,16 @@ def weight_marks_device(src: Int, n: Int) raises -> Int:
             | (8 if home[3] != 0 else 0))
 
 
-def class_counts_device(codes: Int, n: Int, k: Int, first: Int, counts_at: Int) raises -> Int:
+def class_counts_device(codes: Int, n: Int, k: Int, first: Int, counts_at: Int, lengths_at: Int = 0,
+                        steps: Int = 0) raises -> Int:
     """The rows of each of the k codes `first` .. `first` + k - 1 among slot `codes`' n int32 class codes, k int32 words at
     the host address `counts_at` (`first` 0: the classes; -1: a row of no class counted too, in the first word). A code
-    outside them: -1, and the words are not written."""
+    outside them: -1, and the words are not written. `steps` > 0: the codes are n / steps sequences' steps, of which each
+    sequence's first ones alone count, as many as its length, a float32 whole number at the host address `lengths_at`."""
     if n < 1 or k < 1 or n > 2147483646 or counts_at == 0 or (first != 0 and first != -1):
         raise Error("x_prep: the class counts of a y need 1 to 2^31 - 2 codes and a class")
+    if steps < 0 or (steps > 0 and (n % steps != 0 or lengths_at == 0)):
+        raise Error("x_prep: the class counts of sequences need a length a sequence")
     var ctx = x_prep_ctx()
     var store = X_PREP_STORE.get_or_create_ptr()
     var labels = store[]._held(codes, n)
@@ -172,9 +184,16 @@ def class_counts_device(codes: Int, n: Int, k: Int, first: Int, counts_at: Int) 
     var counts = ctx.enqueue_create_buffer[DType.int32](k)
     enqueue_fill(ctx, parts, Int32(0))
     enqueue_fill(ctx, status, Int32(0))
-    ctx.enqueue_function[class_counts_parts_kernel](
-        labels.unsafe_ptr().unsafe_bitcast[Int32](), Int64(n), Int64(k), Int32(first), parts.unsafe_ptr(),
-        status.unsafe_ptr(), grid_dim=blocks, block_dim=_TPB)
+    var lengths = ctx.enqueue_create_buffer[DType.float32](n // steps if steps > 0 else 1)
+    if steps > 0:
+        ctx.enqueue_copy(dst_buf=lengths, src_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=lengths_at))
+        ctx.enqueue_function[class_counts_parts_kernel[True]](
+            labels.unsafe_ptr().unsafe_bitcast[Int32](), Int64(n), Int64(k), Int32(first), parts.unsafe_ptr(),
+            status.unsafe_ptr(), lengths.unsafe_ptr(), Int64(steps), grid_dim=blocks, block_dim=_TPB)
+    else:
+        ctx.enqueue_function[class_counts_parts_kernel[False]](
+            labels.unsafe_ptr().unsafe_bitcast[Int32](), Int64(n), Int64(k), Int32(first), parts.unsafe_ptr(),
+            status.unsafe_ptr(), lengths.unsafe_ptr(), Int64(0), grid_dim=blocks, block_dim=_TPB)
     ctx.enqueue_function[class_counts_sum_kernel](
         parts.unsafe_ptr(), Int64(stripes), Int64(k), counts.unsafe_ptr(), grid_dim=_grid(k), block_dim=_TPB)
     var bad = List[Int32](length=1, fill=Int32(0))
@@ -186,6 +205,7 @@ def class_counts_device(codes: Int, n: Int, k: Int, first: Int, counts_at: Int) 
     _ = status^
     _ = counts^
     _ = labels^
+    _ = lengths^
     if bad[0] != 0:
         return -1
     var said = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=counts_at)

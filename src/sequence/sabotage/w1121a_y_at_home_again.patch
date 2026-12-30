@@ -1,13 +1,18 @@
 diff --git a/sequence/sequence_member.mojo b/sequence/sequence_member.mojo
 --- a/sequence/sequence_member.mojo
 +++ b/sequence/sequence_member.mojo
-@@ -1140,7 +1140,7 @@
+@@ -1146,3 +1146,10 @@
      var y_made = MemberHandoff()
      var v_blocks = List[MemberHandoff]()  # (lane w1121a) the hold-out's slots, this fit's own
--    if y_there and seq_out and _fa_given(call, _FA_LENGTHS) and (call[].param_count > _C_FIT_WORDS
--                                                                 and raw[unsafe_offset=_CW_WORD] == 1.0):
-+    if y_there and ((raw[unsafe_offset=20] != 0.0 and not partial)  # SABOTAGE w1121a-y-at-home-again: the target comes home for the hold-out and for the balanced count
++    from core.member_device_io import member_handoff_home  # SABOTAGE w1121a-y-at-home-again: the target comes home for the hold-out and for the balanced count
++    var y_home = List[Float32]()
++    if y_there and ((raw[unsafe_offset=20] != 0.0 and not partial)
 +                    or (call[].param_count > _C_FIT_WORDS and raw[unsafe_offset=_CW_WORD] == 1.0)):
-         y_home = member_handoff_home(call[].route, member_word_view(call[].y.data, call[].y.rows, call[].y.cols))
-         call[].y = MemberMatrix(Int(y_home.unsafe_ptr()), call[].y.rows, call[].y.cols, call[].y.dtype)
-         y_there = False  # (`member_handoff_home` counts the crossing)
++        y_home = member_handoff_home(call[].route, member_word_view(call[].y.data, call[].y.rows, call[].y.cols))
++        call[].y = MemberMatrix(Int(y_home.unsafe_ptr()), call[].y.rows, call[].y.cols, call[].y.dtype)
++        y_there = False
+     var target = call[].y.data
+@@ -1418,2 +1425,3 @@
+     _ = len(codes)  # the float32 target and the words are read through the views above: alive past the fit
++    _ = len(y_home)
+     _ = len(words)
