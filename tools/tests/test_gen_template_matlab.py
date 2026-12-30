@@ -238,7 +238,7 @@ def test_one_schema_data_file_and_one_function_spec_file():
     assert not any("ml_schema_Est.m" in name or "conformance_generated" in name for name in files)
     spec = files[PKG + "+internal/ml_function_spec.m"]
     assert "    case 'f', out = struct('spec', {struct(" in spec and "'name', 'mojolearn.f'" in spec
-    assert "out = {'f'};" in spec
+    assert "nargin" not in spec  # (a line per function: no list of every path, which one new name rewrapped)
     # a function's file is its signature, its help, its entry (read once) and one call
     assert files[PKG + "f.m"].endswith(
         mt.HEAD + "\npersistent entry;\n"

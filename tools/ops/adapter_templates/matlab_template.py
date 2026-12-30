@@ -13,9 +13,8 @@ Writes, from capi/mojolearn_api.json and the member and function conformance of 
                                                               forms, each method's call form, outputs, keyword types
                                                               and positional names; lane adapters-thin Layer 2: was
                                                               one ml_schema_<Estimator>.m file each)
-    matlab/mojolearn/+mojolearn/+internal/ml_function_spec.m  every public function's spec, MATLAB name, position
-                                                              outputs and required array count (its file and
-                                                              tests/run_tests.m read it)
+    matlab/mojolearn/+mojolearn/+internal/ml_function_spec.m  every public function's spec and MATLAB name (its file
+                                                              and ml_object.m read it)
     matlab/mojolearn/+mojolearn/+internal/ml_generated.m      the core's words (input bits, output forms, roles, list
                                                               words), the ABI version, the schema hash, and the list of
                                                               what is not offered, with the reason
@@ -2174,19 +2173,15 @@ def schema_data_file(schemas):
 
 def function_spec_file(functions):
     """+internal/ml_function_spec.m (lane adapters-thin Layers 2 and 3): `ml_function_spec(path)` a struct of the
-    function's spec (function_spec: what Model.call_function reads), its MATLAB name, its position outputs (expected
-    1-based by run_tests.m) and its required array count; `ml_function_spec()` every path."""
+    function's spec (function_spec: what Model.call_function reads) and its MATLAB name, a line per function. (Deleted
+    with their one reader, tests/run_tests.m, gone 2026-12-14: the list of every path that a call with no argument
+    answered, whose wrapped lines one new function moved, the position outputs and the required array count.)"""
     lines = ["function out = ml_function_spec(path)",
              "%ML_FUNCTION_SPEC  Every function's data, a class's method's too: ml_function_spec(path) its spec (what",
-             "% mojolearn.Model.call_function reads), MATLAB name, position outputs and required array count;",
-             "% ml_function_spec() every path. Each function file reads its own entry once per session.", HEAD, "",
-             "if nargin == 0",
-             "    out = %s;" % m_cellstr(sorted(f["path"] for f in functions)),
-             "    return;", "end",
+             "% mojolearn.Model.call_function reads) and MATLAB name. Each function file reads its own entry once per",
+             "% session.", HEAD, "",
              "switch path"]
-    for f in functions:
-        lines.append("    case %s, out = struct('spec', {%s}, 'name', %s, 'positions', {%s}, 'required', %d);" % (
-            m_str(f["path"]), function_spec(f), m_str(matlab_qualified(f)), m_cellstr(f.get("position_outputs") or []),
-            sum(1 for a in f["public_arrays"] if not a["optional"])))
-    lines += ["    otherwise", "        out = [];", "end", "end"]
+    lines += ["    case %s, out = struct('spec', {%s}, 'name', %s);" % (
+        m_str(f["path"]), function_spec(f), m_str(matlab_qualified(f))) for f in functions]
+    lines += ["    otherwise, out = [];", "end", "end"]
     return "\n".join(lines) + "\n"
