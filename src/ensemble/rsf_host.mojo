@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The random survival forest on the host column (lane nf-portfolio-rsf, 2026-12-01): operations 2 (fit) and 3
-(predict) of "mojolearn.survx_rsf.v2". HOST ONLY: no DeviceContext, no kernel.
+(predict) of "mojolearn.survx_rsf.v3". HOST ONLY: no DeviceContext, no kernel.
 
 FIT. The trees are grown by the random forest's host builder (ensemble/host/rf_oracle.mojo `rf_host_fit`, the CPU
 column of the device builder, node for node), as a classification forest over the time-slot codes with the
@@ -26,7 +26,8 @@ from survx.rsf_words import (
     PW_N, PW_D, PW_TREES, PW_SLOTS, PW_NODES, RSF_HOST_LOGRANK, OW_N, OW_D, OW_TREES, OW_SLOTS, OW_NODES, OW_SEED,
     OF_MAX_SAMPLES, PW_MISSING, OW_MISSING, RSF_INFINITY_REFUSAL,
 )
-from core.host_finite_scan import host_any_inf_f32
+from survx.rsf_words import RSF_PREDICT_INFINITY
+from core.host_finite_scan import HOST_HELD_INFINITY, HOST_HELD_NAN, host_any_inf_f32, host_f32_held
 
 
 def rsf_host_params(p: List[Int], f: List[Float64]) -> RfHostParams:
@@ -52,8 +53,8 @@ def rsf_host_params(p: List[Int], f: List[Float64]) -> RfHostParams:
 
 
 def rsf_fit_host(a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
-    """Operation 2 on the host. a: x, codes, offsets_out, colid_out, quesval_out, left_out, curves_out, info_out.
-    Answers 1 when X held a NaN (a missing value: survx/rsf_body.mojo F8; colid_out then holds the MISSING model's
+    """Operation 2 on the host. a: x, codes, offsets_out, colid_out, quesval_out, left_out, curves_out, info_out,
+    rows_out. Answers 1 when X held a NaN (a missing value: survx/rsf_body.mojo F8; colid_out then holds the MISSING model's
     words), else 0."""
     var n = p[FW_N]
     var d = p[FW_D]
@@ -101,6 +102,7 @@ def rsf_fit_host(a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
     var colid = RI32(unsafe_from_address=a[3])
     var quesval = RF32(unsafe_from_address=a[4])
     var left = RI32(unsafe_from_address=a[5])
+    var rows = RI32(unsafe_from_address=a[8])
     # RfHostForest.offsets is n_trees + 1 words, the start of every tree then the total (ensemble/host/rf_oracle.mojo
     # appends 0, then each tree's end): word t + 1 is tree t's end. Reading word t wrote the starts shifted by one, so
     # offsets[n_trees] was the last tree's start, not the node count (survx_rsf_check: "rsf fit: node count 61").
@@ -112,6 +114,9 @@ def rsf_fit_host(a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
         left[unsafe_offset=k] = forest.left_child[k]
     if missing:
         rsf_side_words(colid, left, forest.missing_left, d)
+    else:
+        # the builder's own counts, one block copy a fit: a forest's curves are ratios, which hold no count
+        unsafe_memcpy(dest=rows, src=forest.counts.unsafe_ptr(), count=total)
     var w = 2 * slots
     var shares = RF32(unsafe_from_address=Int(forest.leaves.unsafe_ptr()))
     var curves = RF32(unsafe_from_address=a[6])
@@ -132,13 +137,20 @@ def rsf_fit_host(a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
     return 1 if missing else 0
 
 
-def rsf_predict_host(a: List[Int], p: List[Int]) raises:
+def rsf_predict_host(a: List[Int], p: List[Int]) raises -> Int:
     """Operation 3 on the host. a: x, offsets, colid, quesval, left, curves, chf_out, surv_out, risk_out. The walk's
-    form is the model's (PW_MISSING), chosen here once a call."""
+    form is chosen here once a call: PW_MISSING 1 the missing one; 0 the plain one, for an x that one pass across the
+    cores finds finite (an infinity is refused; 1 is answered for a NaN, with nothing walked)."""
     if p[PW_MISSING] != 0:
         _predict_rows[True](a, p)
-    else:
-        _predict_rows[False](a, p)
+        return 0
+    var held = host_f32_held(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[0]), p[PW_N] * p[PW_D])
+    if held == HOST_HELD_INFINITY:
+        raise Error(RSF_PREDICT_INFINITY)
+    if held == HOST_HELD_NAN:
+        return 1
+    _predict_rows[False](a, p)
+    return 0
 
 
 def _predict_rows[MISSING: Bool](a: List[Int], p: List[Int]) raises:

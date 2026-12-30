@@ -119,7 +119,8 @@ from xtrees.agnostic_values_run import (
 from gbdt.trees_dart_rounds_run import (
     DART_M_OFF_START, DART_M_OFF_N, DART_M_NODE_START, DART_M_NODES, DART_M_VAL_START, DART_M_VAL_N, DART_M_WORDS,
 )
-from ensemble.forest_member_flags import FM_BLOCK_MISSING_LEFT, FM_BLOCK_NODE_COUNTS
+from ensemble.forest_member_flags import FM_BLOCK_MISSING_LEFT, FM_BLOCK_NODE_COUNTS, FM_BLOCK_NODE_MOMENTS
+from ensemble.forest_missing import missing_sides_of
 
 comptime EXPLAIN_KIND_TREE = 0
 comptime EXPLAIN_KIND_KERNEL = 1
@@ -250,7 +251,10 @@ struct ExplainState(Movable):
     var leaves: List[Float32]
     var scales: List[Float32]
     var cover: List[Int32]
-    var sides: List[UInt8]      # (lane w1101) the nodes' missing sides, of a model whose fit held a NaN (else none)
+    var sides: List[UInt8]      # (lane w1101) the nodes' missing sides: the model's own (its fit held a NaN), or made from
+                                # its nodes' training rows for a background with a NaN; empty for every other
+    var by_rows: Bool           # the flat forest of a tree or forest member, which has such sides (not a DART model)
+    var marked: Int             # what explains rows with a NaN (`_marked`): 0 before the first such call
     var ev32: List[Float32]
     var nt: Int
     var nn: Int
@@ -315,6 +319,8 @@ struct ExplainState(Movable):
         self.scales = List[Float32]()
         self.cover = List[Int32]()
         self.sides = List[UInt8]()
+        self.by_rows = False
+        self.marked = 0
         self.ev32 = List[Float32]()
         self.nt = 0
         self.nn = 0
@@ -514,11 +520,11 @@ def _missing_sides(model: Int) raises -> List[UInt8]:
 
 
 def _by_sides(s: ExplainState, x: Int, rows: Int) raises -> Bool:
-    """Whether these rows are explained in the imported form because they hold a NaN: a tree or forest whose fit held one
-    sends it to the side its node stores, which the flat kernels (every value that is not <= the threshold goes right)
-    do not read and the imported form's do. Such a model's rows alone are looked over, across the host cores; a model
-    that holds no sides (its fit saw no NaN, or a DART model) is explained as its own walk reads X: one length test."""
-    if len(s.sides) < s.nn or len(s.sides) == 0 or rows < 1:
+    """Whether these rows are explained in the imported form because they hold a NaN: a tree or forest sends it to its
+    node's side, which the flat kernels (every value that is not <= the threshold goes right) do not read and the
+    imported form's do. One pass over the rows of such a model across the host cores (they are host words here, just cast
+    there), once a call; a DART model is explained as its own walk reads X: one test."""
+    if not s.by_rows or rows < 1:
         return False
     var words = _F32P(unsafe_from_address=x)
     return not host_all_finite_f32(words, rows * s.d) and _any_nan(words, rows * s.d)
@@ -530,6 +536,54 @@ def _any_nan(words: _F32P, count: Int) -> Bool:
         if words[unsafe_offset=i] != words[unsafe_offset=i]:
             return True
     return False
+
+
+def _sides_ready(mut s: ExplainState):
+    """The missing sides of a tree or forest whose fit held no NaN, made from the model's node moments' rows or its node
+    counts (ensemble/forest_missing.mojo `missing_sides_of`: the child with more training rows). Once an explainer, for
+    rows that hold a NaN alone (`_sides_needed`); a model that holds neither, or that was fitted again since, leaves none."""
+    if len(s.sides) >= s.nn:
+        return
+    try:
+        var left = _i32(_export(s.model, _FM_LEFT), "left_child")
+        if len(left) != len(s.left):
+            return
+        for i in range(len(left)):  # driver-loop: over the model's nodes, once per explainer
+            if left[i] != s.left[i]:
+                return
+        s.sides = missing_sides_of(List[UInt8](), s.offsets, s.left, _f64_held(s.model, FM_BLOCK_NODE_MOMENTS),
+                                   _i32_held(s.model, FM_BLOCK_NODE_COUNTS))
+    except:
+        s.sides = List[UInt8]()
+
+
+def _f64_held(model: Int, block: Int) -> List[Float64]:
+    """The model's float64 block, empty where it holds none."""
+    try:
+        var b = _export(model, block)
+        return _f64_words(b) if b.count() > 0 else List[Float64]()
+    except:
+        return List[Float64]()
+
+
+def _i32_held(model: Int, block: Int) -> List[Int32]:
+    """The model's int32 block, empty where it holds none."""
+    try:
+        var b = _export(model, block)
+        return _i32(b, "node counts") if b.count() > 0 else List[Int32]()
+    except:
+        return List[Int32]()
+
+
+def _sides_needed(mut s: ExplainState) raises:
+    """`_sides_ready`, refused in words where the model has nothing to send a NaN by. Only for rows that hold one: at the
+    construction, or under the lock of the imported form, which reads the sides (`_marked`)."""
+    _sides_ready(s)
+    if len(s.sides) < s.nn:
+        raise Error("ValueError: TreeExplainer: the rows contain NaN and the explained model holds no training row counts "
+            + "to send a missing value by (a model file written before they were kept, a forest made from its arrays "
+            + "without n_node_samples, or a model fitted again since): make the explainer of a fitted model, or impute the "
+            + "missing values")
 
 
 def _flat_forest(mut s: ExplainState, family: Int, data_given: Bool) raises:
@@ -546,6 +600,7 @@ def _flat_forest(mut s: ExplainState, family: Int, data_given: Bool) raises:
     s.left = _i32(_export(s.model, _FM_LEFT), "left_child")
     s.leaves = _f32(_export(s.model, _FM_LEAVES), "leaves")
     s.sides = _missing_sides(s.model)
+    s.by_rows = True
     var count = len(s.offsets) - 1
     if count < 1 or count != Int(scalars[1]):
         raise Error("ValueError: inconsistent forest tree count")
@@ -649,7 +704,8 @@ def _tree_check(mut s: ExplainState) raises:
 
 
 def _import_flat(s: ExplainState) raises -> Int:
-    """The flat forest filed in the glue's registry in the imported form (XT_IMPORT_FLAT): the model's handle there."""
+    """The flat forest filed in the glue's registry in the imported form (XT_IMPORT_FLAT), with the missing sides the state
+    holds: the model's handle there."""
     var lmeta = List[Int32](length=IMP_META_WORDS, fill=Int32(0))
     var handle = xt_import_flat(s.glue, s.forest_words(), Int(s.scales.unsafe_ptr()), Int(s.cover.unsafe_ptr()),
                                 Int(s.start32.unsafe_ptr()), Int(lmeta.unsafe_ptr()),
@@ -665,9 +721,44 @@ def _twin(mut s: ExplainState) raises:
     (xtrees/shap_imported.mojo). Once an explainer, by the first call that asks for either; two such calls at once make
     one (the lock is theirs alone: a call that asks for neither takes none)."""
     var hold = RegistryHold(s.twin_lock.at())
-    if s.twin > 0:
-        hold.give()
-        return
+    if s.twin == 0:
+        try:
+            s.twin = _form_made(s)
+        except error:
+            hold.give()
+            raise error^
+    hold.give()
+
+
+def _marked(mut s: ExplainState) raises -> Int:
+    """The explainer in the imported form that answers rows holding a NaN: its nodes say which side a NaN goes to. A model
+    whose fit held a NaN has the sides, and its own imported form holds them; for every other they are made here from its
+    nodes' training rows (`_sides_needed`), in a form of their own, so that a call over finite rows pays nothing for them
+    and one already running keeps the form it reads. Once an explainer, by the first call whose rows hold a NaN."""
+    var hold = RegistryHold(s.twin_lock.at())
+    if s.marked == 0:
+        try:
+            if len(s.sides) >= s.nn:
+                if s.form == _FORM_FLAT and s.twin == 0:
+                    s.twin = _form_made(s)
+                s.marked = s.twin if s.form == _FORM_FLAT else s.handle
+            else:
+                _sides_needed(s)
+                try:
+                    s.marked = _form_made(s)
+                finally:
+                    s.sides = List[UInt8]()  # (the form holds them: the state's stay the model's own)
+        except error:
+            hold.give()
+            raise error^
+    var marked = s.marked
+    hold.give()
+    return marked
+
+
+def _form_made(mut s: ExplainState) raises -> Int:
+    """The flat model prepared in the imported form, with the missing sides the state holds and, for the interventional
+    values, the background rows (`_interventional_new`'s, whose expected value the state has): the explainer's handle."""
     var model = _import_flat(s)
     var ev = List[Float32](length=s.k, fill=Float32(0))
     var meta = List[Int32](length=3, fill=Int32(0))
@@ -677,13 +768,18 @@ def _twin(mut s: ExplainState) raises:
                                       Int(s.bg.unsafe_ptr()) if s.nb > 0 else 0, s.nb, s.d)
     except error:
         xt_handle_release(s.glue, XT_IMPORT_RELEASE, model)
-        hold.give()
         raise error^
+    if s.interventional:
+        try:
+            xt_import_shap_background(s.glue, made, Int(s.bg.unsafe_ptr()), s.nb, s.out_code, s.out_scale,
+                                      Int(ev.unsafe_ptr()))
+        except error:
+            xt_handle_release(s.glue, XT_IMPORT_SHAP_RELEASE_MODEL, made)
+            raise error^
     _ = len(ev)
     s.twin_slots = Int(meta[0])
     s.twin_width = _width_of(s.twin_slots, Int(meta[1]))  # (within bounds: the flat prepare admitted the same trees)
-    s.twin = made
-    hold.give()
+    return made
 
 
 def _tree_prepare(mut s: ExplainState) raises:
@@ -1006,8 +1102,10 @@ def _tree_model(mut s: ExplainState, family: Int, imported: Bool, data_given: Bo
         _flat_forest(s, family, data_given)  # (a flat family: every other was refused by its type above)
     s.per_block = s.k
     _tree_check(s)
-    # (lane w1101) background rows with a NaN: their covers are counted by the sides the nodes store
+    # (lane w1101) background rows with a NaN: their covers are counted by the nodes' sides
     var sided = _by_sides(s, Int(s.bg.unsafe_ptr()), s.nb)
+    if sided:
+        _sides_needed(s)
     if s.interventional or sided:
         _imported_prepare(s, _import_flat(s), True)
         return
@@ -1392,22 +1490,27 @@ def _tree_values(s: _StatePtr, call: _CallPtr, interactions: Bool) raises:
     var bytes = List[UInt8](length=max(count, 1) * 4, fill=UInt8(0))
     var phi = _F32P(unsafe_from_address=Int(bytes.unsafe_ptr()))
     var other = limit >= 0 or algorithm == SHAP_ALGORITHM_SAABAS or algorithm == SHAP_ALGORITHM_INTERVENTIONAL
-    # (lane w1101) rows with a NaN are explained by the sides the nodes store, in the imported form (`_by_sides`)
-    var sided = _by_sides(s[], Int(x.unsafe_ptr()), n)
+    var flat = s[].form == _FORM_FLAT
+    # (lane w1101) rows with a NaN are explained by the nodes' sides, in the imported form (`_by_sides`)
+    var marked = 0
+    if _by_sides(s[], Int(x.unsafe_ptr()), n):
+        marked = _marked(s[])
     if n > 0 and other and limit != 0:  # (no tree gives no value: zeros)
-        if s[].form == _FORM_FLAT:
+        if flat and marked == 0:
             _twin(s[])
-        var flat = s[].form == _FORM_FLAT
-        xt_import_shap_explain(s[].glue, s[].twin if flat else s[].handle, Int(x.unsafe_ptr()), Int(phi),
+        var explainer = marked
+        if marked == 0:
+            explainer = s[].twin if flat else s[].handle
+        xt_import_shap_explain(s[].glue, explainer, Int(x.unsafe_ptr()), Int(phi),
                                Int(y.unsafe_ptr()) if len(y) > 0 else 0, n, s[].twin_slots if flat else s[].slots,
                                s[].twin_width if flat else s[].width, algorithm,
                                SHAP_OUT_RAW if algorithm == SHAP_ALGORITHM_SAABAS else s[].out_code, s[].out_scale,
                                max(limit, 0), s[].twice and algorithm == SHAP_ALGORITHM_INTERVENTIONAL)
     elif n > 0 and not other:
-        if sided and s[].form == _FORM_FLAT:
-            _twin(s[])
+        if marked != 0:
             _ = xt_shap_handle_values(s[].glue, XT_IMPORT_SHAP_INTERACTIONS if interactions else XT_IMPORT_SHAP_VALUES,
-                                      s[].twin, Int(x.unsafe_ptr()), Int(phi), n, s[].twin_slots, s[].twin_width)
+                                      marked, Int(x.unsafe_ptr()), Int(phi), n, s[].twin_slots if flat else s[].slots,
+                                      s[].twin_width if flat else s[].width)
         elif s[].handle > 0:
             var op: Int
             if s[].form == _FORM_IMPORTED:
@@ -1435,8 +1538,15 @@ def _release(mut s: ExplainState):
     """The prepared glue handles released by their operations (the door's TreeShapOwner.close); never raises."""
     var handle = s.handle
     var twin = s.twin
+    var marked = s.marked if s.marked != s.handle and s.marked != s.twin else 0  # (a form of its own: `_marked`)
     s.handle = 0
     s.twin = 0
+    s.marked = 0
+    if marked > 0:
+        try:
+            xt_handle_release(s.glue, XT_IMPORT_SHAP_RELEASE_MODEL, marked)
+        except:
+            pass
     if handle > 0:
         try:
             xt_handle_release(s.glue, s.release_op, handle)

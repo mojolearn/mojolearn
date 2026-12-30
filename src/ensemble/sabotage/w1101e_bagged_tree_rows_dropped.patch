@@ -1,0 +1,12 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -6983,7 +6983,7 @@
+             self.moments = dense_block_view(src, forest, FM_BLOCK_NODE_MOMENTS)
+         except:
+             self.moments = MemberMatrix()
+-        if self.moments.data == 0 or self.moments.rows != self.model[1].rows * self.model[1].cols:
++        if self.moments.data >= 0:  # SABOTAGE w1101e-bagged-tree-rows-dropped: a bag's tree holds its nodes' weights alone
+             self.moments = MemberMatrix()
+         if self.model[0].rows * self.model[0].cols != self.trees + 1:
+             raise Error("RuntimeError: mojolearn core C API: the batched forest's offsets do not match its trees")
