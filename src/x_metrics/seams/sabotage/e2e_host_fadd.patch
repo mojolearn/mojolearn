@@ -1,10 +1,11 @@
 diff --git a/x_metrics/common.mojo b/x_metrics/common.mojo
 --- a/x_metrics/common.mojo
 +++ b/x_metrics/common.mojo
-@@ -108,6 +108,8 @@
+@@ -108,6 +108,9 @@
  def leaf_add(leaf: Float32, v: Float32) -> Float32:
      """One add inside a PairSum leaf (the sequential part of the fold). The
      parallel fold (x_metrics/par.mojo) and PairSum both add through here."""
++    from std.sys.compile import is_defined
 +    comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE e2e (host bindings only): every PairSum leaf add moved by one ulp of the leaf
 +        return fadd(leaf, v) + Float32(1.1920929e-07) * abs(leaf)
      return fadd(leaf, v)

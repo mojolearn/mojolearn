@@ -18,14 +18,10 @@ through `identical_mul` (DEVIATION 6105), and no computed NaN reaches an output
 (DEVIATION 6103). Integer slots are read and written with `ldi`/`sti`: a small
 integer's bits are a subnormal float and `ftz` would zero them.
 """
-from std.sys.compile import is_defined
 from checks.numerics import ftz
 
-#: lane apple-fast-py2mojo-core (2026-10-03): the label layouts and class sums
-#: of `_expansion_metrics.py` run here (x_metrics/onehot.mojo) unless the
-#: build defines MOJOLEARN_PY2MOJO_core_OFF, which restores the Python
-#: layouts for the A/B (the binding reports it as `x_metrics_py2mojo_core`).
-comptime PY2MOJO_CORE_ON = not is_defined["MOJOLEARN_PY2MOJO_core_OFF"]()
+# TOMBSTONE: MOJOLEARN_PY2MOJO_core_OFF (dead: the Python label layouts it chose are gone with the old package, nothing read the constant) deleted 2026-12-30 by lane/w1140; code recoverable at 817c7d385c.
+# Restore: git apply experiments/removed/MOJOLEARN_PY2MOJO_core_OFF.patch; record in docs/TOMBSTONES.md.
 
 comptime FP = MutPointer[Float32, MutAnyOrigin]
 comptime IP = MutPointer[Int32, MutAnyOrigin]
