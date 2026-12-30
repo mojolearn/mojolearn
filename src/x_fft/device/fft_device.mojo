@@ -23,6 +23,7 @@ from core.ctx_key import ctx_cache_key
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.fitted_resident_store import FittedResidentStore, fitted_lease_open, fitted_lease_close, fitted_resident_view
 from core.hostptr import f32_ptr
+from core.fold_x_device import fold_x_view  # a hand-off slot's words, where they lie
 from core.neural_context import process_ctx
 from core.transfer import transfer_upload_ptr, transfer_download_f32_into
 from core.device_lent import device_view, publish_words  # (the one view and the one publishing pass of lent words)
@@ -613,23 +614,33 @@ def fft_program_ctx() raises -> DeviceContext:
 
 
 def fft_input_words(ctx: DeviceContext, address: Int, resident: Bool, words: Int) raises -> DeviceBuffer[DType.float32]:
-    """The program's input on the device: the lent words where they lie, else the one upload."""
+    """The program's input on the device: the lent words where they lie, those of a hand-off slot (`address` below 0: its
+    word, core/fold_x_word.mojo; the slots live on this context, the session's), else the one upload."""
     if resident:
         return device_view[DType.float32](ctx, address, words)
+    if address < 0:
+        return fold_x_view(address, words)
     return transfer_upload_ptr[DType.float32](ctx, f32_ptr(address), words, words)
 
 
 def fft_answer_words(ctx: DeviceContext, address: Int, resident: Bool, words: Int) raises -> DeviceBuffer[DType.float32]:
-    """What the program's last launch writes: the answer's own device memory, else a buffer to download."""
+    """What the program's last launch writes: the answer's own device memory, the caller's hand-off slot (`address` below
+    0), else a buffer to download."""
     if resident:
         return device_view[DType.float32](ctx, address, words)
+    if address < 0:
+        return fold_x_view(address, words)
     return ctx.enqueue_create_buffer[DType.float32](words)
 
 
 def fft_answer_done(ctx: DeviceContext, answer: DeviceBuffer[DType.float32], address: Int, resident: Bool, words: Int,
                     float_bits: Int = 32) raises:
     """The program's end, its one wait: an answer in device memory gets the publishing pass there (core/nan_canon.mojo's
-    one NaN word, where the host's runs after the download), any other is downloaded."""
+    one NaN word, where the host's runs after the download), one in a hand-off slot is its owner's to publish, any other is
+    downloaded."""
+    if address < 0:
+        ctx.synchronize()
+        return
     if not resident:
         transfer_download_f32_into[_FFT_POOL](ctx, answer, words, f32_ptr(address))  # waits inside
         return
@@ -860,8 +871,9 @@ def fft_run_device(p: FftProgram) raises:
 def sht_run_device(ctx: DeviceContext, p: FftProgram) raises:
     """The spherical harmonic transforms on the device (the host column is x_fft/host/fft_host.mojo
     `sht_run_host`): one upload of the fields (or coefficients) and of the transform object's table, the longitude
-    pass and the contraction (one thread per coefficient, or per latitude and order), one download. With a lease
-    (lane fft-2) the table is the object's kept device copy and is not uploaded again."""
+    pass and the contraction (one thread per coefficient, or per latitude and order), one download; fields and an answer in
+    hand-off slots are read and written where they lie. With a lease (lane fft-2) the table is the object's kept device
+    copy and is not uploaded again."""
     var batch = p.sht_batch
     var nlat = p.sht_nlat
     var nlon = p.sht_nlon
@@ -883,7 +895,7 @@ def sht_run_device(ctx: DeviceContext, p: FftProgram) raises:
         table = transfer_upload_ptr[DType.float32](ctx, f32_ptr(p.sht_table), table_words, table_words)
     if p.op == FFT_OP_SHT_FORWARD:
         var in_words = fields * nlat * nlon
-        var x = transfer_upload_ptr[DType.float32](ctx, f32_ptr(p.in_addr), in_words, in_words)
+        var x = fft_input_words(ctx, p.in_addr, False, in_words)
         var f = ctx.enqueue_create_buffer[DType.float32](2 * fields * nlat * fm)
         var dims: List[Int] = [fields * nlat, nlon]
         var hold = List[DeviceBuffer[DType.float32]]()
@@ -891,7 +903,7 @@ def sht_run_device(ctx: DeviceContext, p: FftProgram) raises:
                         FftPass(1, nlon, fm, False, False, p.sht_scale, scaled),
                         False, False, False, f.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), hold)
         var out_words = 2 * fields * lmax * mmax
-        var coeffs = ctx.enqueue_create_buffer[DType.float32](out_words)
+        var coeffs = fft_answer_words(ctx, p.out_addr, False, out_words)
         var total = fields * lmax * mmax
         if p.sht_vector:
             ctx.enqueue_function[vsht_forward_kernel](
@@ -910,11 +922,12 @@ def sht_run_device(ctx: DeviceContext, p: FftProgram) raises:
         _ = x^  # read by the pass above
         _ = f^
         _ = table^
-        transfer_download_f32_into[_FFT_POOL](ctx, coeffs, out_words, f32_ptr(p.out_addr))
+        if p.out_addr > 0:  # (a slot's words stand already: the wait above)
+            transfer_download_f32_into[_FFT_POOL](ctx, coeffs, out_words, f32_ptr(p.out_addr))
         _ = coeffs^
         return
     var in_words = 2 * fields * lmax * mmax
-    var a = transfer_upload_ptr[DType.float32](ctx, f32_ptr(p.in_addr), in_words, in_words)
+    var a = fft_input_words(ctx, p.in_addr, False, in_words)
     var g = ctx.enqueue_create_buffer[DType.float32](2 * fields * nlat * mmax)
     var total = fields * nlat * mmax
     if p.sht_vector:
@@ -928,13 +941,13 @@ def sht_run_device(ctx: DeviceContext, p: FftProgram) raises:
             grid_dim=(_grid(total), 1, 1), block_dim=(FFT_TPB, 1, 1),
         )
     var out_words = fields * nlat * nlon
-    var y = ctx.enqueue_create_buffer[DType.float32](out_words)
+    var y = fft_answer_words(ctx, p.out_addr, False, out_words)
     var dims: List[Int] = [fields * nlat, mmax]
     var hold = List[DeviceBuffer[DType.float32]]()
     fft_device_pass(ctx, g.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), False, dims,
                     FftPass(1, nlon, nlon, True, True, p.sht_scale, scaled),
                     False, False, True, y.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), hold)
-    transfer_download_f32_into[_FFT_POOL](ctx, y, out_words, f32_ptr(p.out_addr))  # waits inside
+    fft_answer_done(ctx, y, p.out_addr, False, out_words)  # waits inside
     _ = hold^  # the pass's work buffers, drained by the download's wait
     _ = a^  # read by the contraction above
     _ = g^
