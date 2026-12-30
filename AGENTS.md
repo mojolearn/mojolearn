@@ -1291,6 +1291,17 @@ count. "The library's public functions" means the C functions the library export
   when its files are its own (no other running lane writes them) and the orchestrator can read its report and merge
   it without a queue forming; at most ONE Fable lane, for work that is very difficult, performance-critical or needs
   the best judgment. A subagent starts no subagents. Lanes in flight are never interrupted to meet the count.
+- **Only the orchestrator merges (Andrew, 2026-12-30).** A lane commits in its own worktree and stops there. Every
+  merge into the integration branch, every conflict resolution on it and every push is the orchestrator's. A lane may
+  merge the LOCAL integration branch INTO its own branch to stay current; it never merges another lane's branch, and
+  never merges anything into the integration branch. A merge lane the orchestrator names in a brief joins lane
+  branches on ITS OWN branch; the orchestrator still merges that branch.
+- **Merges are batched (Andrew, 2026-12-30: "batch merges should be rule in agents.md").** The orchestrator merges
+  every returned lane of a wave together and runs the integration job ONCE on the result, never once per lane. Before
+  the job, on the merged tree: the import check, the unit-map check, the layering check, the store-number record, the
+  fault-patch apply check; what they find is fixed before the job starts, so the job is not spent on a known finding.
+  A lane that returns while a job runs waits for the next batch. A single lane is merged alone only when nothing
+  else is ready and something waits on it.
 - **Code, then hand over (Andrew, 2026-12-29: "subagents should do things and turn over to you compiles and tests
   and running things on local machine ... merge everything into the integration lane so we can compile once and only
   once").** A lane writes code and commits in its own worktree. It does NOT push: a push runs the repository's push
@@ -1390,7 +1401,13 @@ count. "The library's public functions" means the C functions the library export
 - **Rented GPUs only at the release:** one NVIDIA, one AMD and one Apple GPU, plus the CPU. No GPU run for a bundle, a
   lane or a fix, and no two-GPU machine. The exceptions are a measurement Andrew asks for (an A/B) and the one-time
   cross-vendor test when he asks for it.
-- **Our own tooling's tests do not run on a rented box.** They run on the laptop before every push.
+- **The slow source checks and our tooling's tests may run on the rented CPU box (Andrew, 2026-12-30; this replaces
+  "our own tooling's tests do not run on a rented box").** The laptop runs one job at a time and was the queue every
+  merge waited in. The integration job's long checks (the merge checks with the health measure, the tool tests, the
+  generators' dry runs) run on the CPU box at its full core count when one is up, through the box's own job queue
+  with results persisted from the box; the laptop keeps the quick checks before a push (the push hooks run as they
+  are) and anything that needs the Mac. Only the orchestrator starts them. Nothing here rents a box for a tool test
+  alone.
 
 ### Compilation and verification are untangled (Andrew, 2026-12-21)
 
