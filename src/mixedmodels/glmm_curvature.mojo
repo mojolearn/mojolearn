@@ -105,5 +105,13 @@ def glmm_curvature_host(y: F64P, x: F64P, z: F64P, n: Int, p: Int, q: Int, layou
     mmw_tree_fold_host(pp, leaves, width)
     _ = len(work)
     _ = len(rows)
+    # the leaves read the column's own lists through their addresses: named past the join
+    _ = len(d.y)
+    _ = len(d.x)
+    _ = len(d.z)
+    _ = len(d.xb)
+    _ = len(d.zl)
+    _ = len(d.modes)
+    _ = len(d.starts)
     glmm_deriv_publish(parts, k, dst)
     _ = len(parts)  # pp is parts' address: named past the leaves, the tree and the publication
