@@ -1,31 +1,29 @@
-mojolearn
+Mojolearn
 Copyright 2026 Andrew Hendel
 
-Licensed under the Apache License, Version 2.0. See LICENSE.
+Mojolearn's own code is licensed under the Apache License, Version 2.0.
+See LICENSE. Bundled third-party components retain their own licenses.
 
-MAX (R) and Mojo (R) are trademarks of Modular, Inc. mojolearn is an
+MAX (R) and Mojo (R) are trademarks of Modular, Inc. Mojolearn is an
 independent project. It is not a product of Modular, Inc., and it is not
 endorsed, approved or validated by Modular, Inc.
 
-Modular components
-------------------
-mojolearn is written in Mojo and built with Modular's toolchain. Since
-August 18, 2026, the Mojo compiler, tooling and standard library, and the MAX
-Mojo sources this project imports (max.gpu and max.algorithm), are licensed by
-Modular Inc under the Apache License v2.0 with LLVM Exceptions
-(https://github.com/modular/modular).
+Modular runtime libraries in binary packages
+--------------------------------------------
+Mojolearn is written in Mojo and calls Modular APIs. Binary wheels and
+native archives that bundle Modular's AsyncRT and KGEN runtime libraries
+redistribute those libraries in object code form under the Modular MAX
+Community License dated August 18, 2026
+(https://www.modular.com/legal/max-license-august-2026).
 
-Binary wheels also include Modular runtime components (for example the
-AsyncRT and KGEN runtime libraries), redistributed unmodified in object code
-form under the Modular MAX Community License, last modified August 18, 2026
-(https://www.modular.com/legal/community). Those components are Copyright
-Modular Inc and remain subject to that license.
+The following attribution applies to the bundled runtime binaries. Depending
+on the platform and library, packaging can strip symbols, adjust library
+search paths, redirect math function imports and re-sign macOS binaries.
 
-As the Modular MAX Community License asks, for the MAX components in the
-binary wheels: MAX is licensed by Modular Inc under the Modular MAX Community
-License; mojolearn redistributes it unmodified. Copyright Modular Inc. IN NO
-EVENT SHALL MODULAR INC BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
-WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+MAX is licensed by Modular Inc under the Modular MAX Community License and
+has been modified by Andrew Hendel. Copyright Modular Inc IN NO EVENT SHALL
+MODULAR INC BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN
+AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH USE OF MAX OR ANY DERIVATIVE WORK THEREOF.
 
 Compression libraries
