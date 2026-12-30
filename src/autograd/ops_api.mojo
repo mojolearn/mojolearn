@@ -6055,7 +6055,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                     run.replay.handles.append(prepared.leaves[-rf - 1])
                 else:
                     run.replay.handles.append(run.replay.values[rf])
-            var h = self._program_op(k, run.program.code[k], run.replay.handles,
+            var h = self._program_op(run.replay.nodes[k].source, run.program.code[k], run.replay.handles,
                 run.replay.nodes[k].ints, run.replay.nodes[k].fs)
             prepared.temporaries.append(h)
             run.replay.values.append(h)

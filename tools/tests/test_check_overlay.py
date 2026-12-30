@@ -125,7 +125,7 @@ def test_a_row_of_code_behind_a_define_builds_the_driver_with_it_clean_and_patch
     # lane w1176a: the graph optimizer's arms change statements only a build with its defines reaches
     built = "-D MOJOLEARN_GRAPH_CHAIN_FUSION=1 -D MOJOLEARN_GRAPH_DEFAULT_PASSES=1"
     rows = native_fault_runner.native_rows(ROOT / "tools/identity_lanes/native_faults.checks")
-    mine = [p for d, p, _n, _cols in rows if d == "checks/native_tests/autograd_chain_fusion.mojo"]
+    mine = [p for d, p, _n, _cols in rows if d == "checks/native_tests/autograd_chain_fusion.mojo" and " " in p]
     assert len(mine) == 5 and all(p.startswith("autograd/sabotage/w1176") and p.endswith(".patch " + built)
                                   for p in mine), mine
     bad = tmp_path / "bad.checks"

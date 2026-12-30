@@ -1,7 +1,7 @@
 diff --git a/autograd/program_inference_metadata.mojo b/autograd/program_inference_metadata.mojo
 --- a/autograd/program_inference_metadata.mojo
 +++ b/autograd/program_inference_metadata.mojo
-@@ -271,5 +271,5 @@
+@@ -276,5 +276,5 @@
              return False
          for j in range(len(trainable)):  # driver-loop: over the program's parameters, once a fit
 -            if self.trained_for[j] != trainable[j]:

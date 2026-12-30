@@ -3215,6 +3215,9 @@ checks/native_tests/autograd_chain_fusion.mojo	autograd/sabotage/w1176_chain_ope
 # w1176-gradients-way-fused: a step's description holds no value back and a differentiated chain is one launch, which
 # records nothing (both columns). test_step_description case 1 FAILS: no gradient reaches w
 checks/native_tests/autograd_chain_fusion.mojo	autograd/sabotage/w1176_gradients_way_fused.patch	-D MOJOLEARN_GRAPH_CHAIN_FUSION=1 -D MOJOLEARN_GRAPH_DEFAULT_PASSES=1
+# w1176-read-together-merged: autograd/program_optimize.mojo _read_together finds no operation that would read one storage
+# for two (both columns; the default build). test_chain_fusion case 5 FAILS ("the passes leave 2 nodes, expected 3")
+checks/native_tests/autograd_chain_fusion.mojo	autograd/sabotage/w1176_read_together_merged.patch
 # w1176-step-description-stale: autograd/program_inference_metadata.mojo trained_with answers for every set of trained
 # parameters (both columns). test_step_description case 0 FAILS ("a fit that trains c kept the description made for w")
 checks/native_tests/autograd_chain_fusion.mojo	autograd/sabotage/w1176_step_description_stale.patch	-D MOJOLEARN_GRAPH_CHAIN_FUSION=1 -D MOJOLEARN_GRAPH_DEFAULT_PASSES=1

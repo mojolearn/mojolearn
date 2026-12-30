@@ -18,15 +18,37 @@ from autograd.rankn import ShapeN
 # lane w1176: the default run's and the training step's descriptions
 from std.sys.compile import is_defined
 from autograd.program_inference_metadata import RewrittenRun
-from autograd.program_optimize import program_optimize, program_optimize_training
+from autograd.program_inference_metadata import ProgramOptimization
+from autograd.program_optimize import program_optimize, program_optimize_training, program_without_repeats
 
-#: lane w1176: the default run of a program (`program_place_fixed`) and a fit's step (`keep_training`) read the graph
-#: passes' description where the passes rewrite. AN EXPERIMENT, DEFAULT OFF until its A/B on the box (AGENTS.md
-#: "Experiments"; docs/apple-fast/EXPERIMENTS.md MOJOLEARN_GRAPH_DEFAULT_PASSES, "written, A/B owed"): without the define
-#: both run the program as captured, the statements they ran before this lane, and the passes are `optimize=True`'s
-#: alone. The passes leave every word, every gradient's sum and every random stream as they were, which makes this
-#: ELIGIBLE in an `identical` build (it takes the define); the measurement decides the default.
+#: lane w1176a, THE DEFAULT: a program's default run (`program_place_fixed`) and a fit's step (`keep_training`) compute a
+#: repeated operation once (autograd/program_optimize.mojo `program_without_repeats`, which states why that only removes
+#: work: the operations left are the captured ones, unchanged, in their order, and none is added; the walk that finds
+#: them runs once a program or once a set of trained parameters). `-D MOJOLEARN_GRAPH_DUPLICATES_OFF=1` runs both as
+#: captured.
+comptime GRAPH_DUPLICATES = not is_defined["MOJOLEARN_GRAPH_DUPLICATES_OFF"]()
+#: lane w1176a, THE DEFAULT: a fit's step reads the description kept for its set of trained parameters. Keeping it only
+#: removes work: a fit makes none where one is kept, and none is made in a step; without a rewrite the fit runs the
+#: captured program behind two length tests. `-D MOJOLEARN_GRAPH_STEP_DESCRIPTION_OFF=1`: a fit replays the program as
+#: captured, whatever the passes would do.
+comptime GRAPH_STEP_DESCRIPTION = not is_defined["MOJOLEARN_GRAPH_STEP_DESCRIPTION_OFF"]()
+#: lane w1176: the default run and a fit's step read what EVERY graph pass leaves, the ones that exchange operations for
+#: others included (composed views, maps before expansions, chains). AN EXPERIMENT, DEFAULT OFF until its A/B on the box
+#: (AGENTS.md "Experiments"; docs/apple-fast/EXPERIMENTS.md MOJOLEARN_GRAPH_DEFAULT_PASSES, "written, A/B owed"): without
+#: the define those passes are `optimize=True`'s alone. The passes leave every word, every gradient's sum and every
+#: random stream as they were, which makes this ELIGIBLE in an `identical` build (it takes the define); the measurement
+#: decides the default.
 comptime GRAPH_DEFAULT_PASSES = is_defined["MOJOLEARN_GRAPH_DEFAULT_PASSES"]()
+
+
+def _default_passes(p: OpsProgram, trainable: List[Bool]) -> ProgramOptimization:
+    """The description of `p`'s default run (`trainable` empty) or of the step of a fit that trains `trainable`."""
+    comptime if GRAPH_DEFAULT_PASSES:
+        if len(trainable) == 0:
+            return program_optimize(p, True)
+        return program_optimize_training(p, trainable)
+    else:
+        return program_without_repeats(p, trainable)
 
 
 def _keep_owner[E: Exec & Movable & Deinitable](mut s: OpsSession[E], pi: Int):
@@ -49,22 +71,20 @@ def program_place_fixed[E: Exec & Movable & Deinitable](mut s: OpsSession[E], pi
     """The placement of program `pi`'s fixed-shape run (`OpsSession.run_program`), made once. Asked by the unit that runs
     programs, so that the session itself reaches no graph pass.
 
-    Lane w1176, WITH -D MOJOLEARN_GRAPH_DEFAULT_PASSES (an experiment, default off; without it this function is the
-    statements it was) THE DEFAULT RUN IS THE PASSES' DESCRIPTION WHERE THEY REWRITE. At the same first
-    run the graph passes are run over the program, once; where one of them rewrote something, the fixed-shape run reads
-    their description from then on (`PreparedInferenceReplay.fixed`; `OpsSession._replay_rewritten`) and the placement
-    is that description's. Every pass leaves every word of every output as it was (autograd/program_optimize.mojo: the
-    views move no word, a duplicate is computed once, a map before an expansion is the same word, a chain's launch is
+    Lane w1176: at the same first run the program's repeated operations are looked for, once (GRAPH_DUPLICATES; with
+    -D MOJOLEARN_GRAPH_DEFAULT_PASSES every graph pass is run). Where something was rewritten, the fixed-shape run reads
+    that description from then on (`PreparedInferenceReplay.fixed`; `OpsSession._replay_rewritten`) and the placement is
+    that description's. Every pass leaves every word of every output as it was (autograd/program_optimize.mojo: a
+    duplicate is computed once, the views move no word, a map before an expansion is the same word, a chain's launch is
     its steps' words), so the run's answer is the captured program's, bit for bit, on every library, and no reference
-    moves; what changes is how many launches, stores and loads make it. A program no pass fits runs as it was captured
-    and pays one length test a run. `optimize=True` (the prepared run) reads the same description, as before."""
+    moves. A program without a repeated operation runs as it was captured and pays one length test a run."""
     _keep_owner(s, pi)
     if not s.program_replays[pi][0].placed:
-        comptime if GRAPH_DEFAULT_PASSES:
-            var optimization = program_optimize(s.programs[pi], True)
+        comptime if GRAPH_DEFAULT_PASSES or GRAPH_DUPLICATES:
+            var optimization = _default_passes(s.programs[pi], List[Bool]())
             if optimization.rewritten():
                 var placed = program_placement(optimization.program)
-                var run = RewrittenRun(optimization.program)
+                var run = RewrittenRun(optimization)
                 s.program_replays[pi][0].fixed.append(run^)
                 s.program_replays[pi][0].placement = placed^
                 s.program_replays[pi][0].placed = True
@@ -76,14 +96,14 @@ def program_place_fixed[E: Exec & Movable & Deinitable](mut s: OpsSession[E], pi
 
 def keep_training[E: Exec & Movable & Deinitable](mut s: OpsSession[E], pid: Int, parameters: List[Int]) raises:
     """The description a fit of program `pid` that trains `parameters` (handles) replays at every step, looked for once
-    per set of trained parameters and kept with the program (lane w1176; `PreparedInferenceReplay.trained`): the graph
-    passes kept off every value a gradient may flow through (autograd/program_optimize.mojo
-    `program_optimize_training`), so the forward's words, every gradient and every random stream are the captured
+    per set of trained parameters and kept with the program (lane w1176; `PreparedInferenceReplay.trained`): the program
+    without its repeated operations, or, with the experiment's define, as every graph pass leaves it, in both forms off
+    every value a gradient may flow through (autograd/program_optimize.mojo `_held_values`), so the forward's words, every gradient and every random stream are the captured
     program's. Asked by the fit's entry (autograd/program_entries.mojo), before the fit; the fit reads what is kept
     (autograd/program_runtime.mojo) and never plans. A second fit with the same parameters pays one compare a parameter;
     a fit that trains another set looks again. A handle that is no parameter of the program is left to the fit's own
     refusal: nothing is kept for such a call."""
-    comptime if GRAPH_DEFAULT_PASSES:
+    comptime if GRAPH_STEP_DESCRIPTION and (GRAPH_DEFAULT_PASSES or GRAPH_DUPLICATES):
         var pi = s._program_index(pid)
         _keep_owner(s, pi)
         var count = len(s.programs[pi].params)
@@ -101,9 +121,9 @@ def keep_training[E: Exec & Movable & Deinitable](mut s: OpsSession[E], pid: Int
         if not some or s.program_replays[pi][0].trained_with(trainable):
             return
         s.program_replays[pi][0].trained.clear()
-        var optimization = program_optimize_training(s.programs[pi], trainable)
+        var optimization = _default_passes(s.programs[pi], trainable)
         if optimization.rewritten():
-            var run = RewrittenRun(optimization.program)
+            var run = RewrittenRun(optimization)
             s.program_replays[pi][0].trained.append(run^)
         s.program_replays[pi][0].trained_for = trainable^
         s.program_replays[pi][0].trained_made = True

@@ -10,7 +10,7 @@ diff --git a/autograd/chain_api.mojo b/autograd/chain_api.mojo
 diff --git a/autograd/program_optimize.mojo b/autograd/program_optimize.mojo
 --- a/autograd/program_optimize.mojo
 +++ b/autograd/program_optimize.mojo
-@@ -162,4 +162,4 @@
+@@ -167,4 +167,4 @@
      var held = _written_values(p)
 -    if len(trainable) == 0 or through:
 +    if len(trainable) >= 0 or through:  # SABOTAGE w1176-gradients-way-fused (lane w1176): a training step's description holds no value back
