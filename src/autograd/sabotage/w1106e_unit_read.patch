@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_sparse.mojo b/autograd/function_rules_sparse.mojo
+--- a/autograd/function_rules_sparse.mojo
++++ b/autograd/function_rules_sparse.mojo
+@@ -458,3 +458,3 @@
+         var off = s.p.compare(RULE_NE, b_.row, b_.col)
+-        b_.values = s.p.mul(b_.values, off)
++        b_.values = s.p.add(s.p.mul(b_.values, off), s.p.sub(b_.values, s.hold(b_.values)))  # SABOTAGE w1106e-unit-read (lane w1106g)
+         if b_.dense:

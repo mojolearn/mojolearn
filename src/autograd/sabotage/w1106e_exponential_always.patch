@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_sparse.mojo b/autograd/function_rules_sparse.mojo
+--- a/autograd/function_rules_sparse.mojo
++++ b/autograd/function_rules_sparse.mojo
+@@ -903,3 +903,3 @@
+     var key: List[String] = [String("A")]
+-    if word == "exp":
++    if word != "":  # SABOTAGE w1106e-exponential-always (lane w1106g)
+         return s.call(String("linalg.expm"), key, [a], dims)

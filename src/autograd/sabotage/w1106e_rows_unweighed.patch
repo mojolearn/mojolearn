@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_columns.mojo b/autograd/function_rules_columns.mojo
+--- a/autograd/function_rules_columns.mojo
++++ b/autograd/function_rules_columns.mojo
+@@ -100,3 +100,3 @@
+             var weight = _index(s.p, s.p.line(weights), [a.row if by_column else a.col], [a.count])
+-            values = s.p.mul(values, weight)
++            values = s.p.mul(values, s.hold(weight))  # SABOTAGE w1106e-rows-unweighed (lane w1106g)
+             total = s.total(weights)

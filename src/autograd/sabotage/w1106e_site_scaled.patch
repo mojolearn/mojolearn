@@ -1,0 +1,8 @@
+diff --git a/autograd/member_rules_placed.mojo b/autograd/member_rules_placed.mojo
+--- a/autograd/member_rules_placed.mojo
++++ b/autograd/member_rules_placed.mojo
+@@ -216,3 +216,3 @@
+         var kept = s.p.compare(RULE_EQ, label, s.p.reshape(s.constant(call.real("ref_batch", 0.0)), [1, 1]))
+-        scale = s.p.pick(kept, s.p.full([n, c], Float32(1)), scale)
++        scale = s.p.pick(kept, s.p.full([n, c], Float32(2)), scale)  # SABOTAGE w1106e-site-scaled (lane w1106g)
+     return s.p.mul(features, s.hold(scale))

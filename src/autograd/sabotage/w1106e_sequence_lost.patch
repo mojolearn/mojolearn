@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_studies.mojo b/autograd/function_rules_studies.mojo
+--- a/autograd/function_rules_studies.mojo
++++ b/autograd/function_rules_studies.mojo
+@@ -436,3 +436,3 @@
+             var second = _spread_about(s, delta, later, middle, count)
+-            estimate = s.p.scale(s.p.add(top, middle), Float32(0.5))
++            estimate = top  # SABOTAGE w1106e-sequence-lost (lane w1106g)
+             square = s.p.scale(s.p.add(first, second), Float32(1.0 / Float64(freedom)))

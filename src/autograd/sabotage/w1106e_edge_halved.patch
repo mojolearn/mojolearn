@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_graphs.mojo b/autograd/function_rules_graphs.mojo
+--- a/autograd/function_rules_graphs.mojo
++++ b/autograd/function_rules_graphs.mojo
+@@ -184,3 +184,3 @@
+     var each = _index(s.p, weights, [start, own], [rows, n])
+-    var total = s.p.mul(each, reached)
++    var total = s.p.scale(s.p.mul(each, reached), Float32(0.5))  # SABOTAGE w1106e-edge-halved (lane w1106g)
+     var wide = _spread(s.p, line, [rows, n])
