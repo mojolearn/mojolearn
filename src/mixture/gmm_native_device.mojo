@@ -4,11 +4,10 @@
 `_mojolearn_mixture`): the fit and scoring bodies (mixture/gmm_entries.mojo)
 the deleted Python `gmm_*` entries ran, reached with typed words."""
 from core.fold_x_device import fold_x_fill
-from core.shared_slot import SharedSlot
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_abi import NativeDescriptorError
 from core.hostptr import f32_ptr, f64_ptr, i32_ptr, read_f32
 from mixture.mixture_native_api import (
-    MIXTURE_NATIVE_ABI, MIXTURE_CAP_FIT_PREDICT, MIXTURE_NATIVE_SCORE_SAMPLES, MIXTURE_NATIVE_PREDICT_PROBA,
+    MIXTURE_CAP_FIT_PREDICT, MIXTURE_NATIVE_SCORE_SAMPLES, MIXTURE_NATIVE_PREDICT_PROBA,
     MIXTURE_NATIVE_PREDICT, MIXTURE_NATIVE_SCORE_BIC_AIC, MIXTURE_CAP_DEV_STORE, MIXTURE_NATIVE_FIT_STORE,
     MIXTURE_NATIVE_SCORE_STORE,
 )
@@ -170,17 +169,3 @@ def _gmm_native_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: In
             native_descriptor_report(problem, context, sink)
             return 1
     return gmm_native_dispatch[GmmNativeDeviceBackend](operation, aa, na, pp, np, ff, nf, result, context, sink)
-
-
-struct GmmNativeDeviceAPI(Defaultable, Movable):
-    var name: String
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.name = String(MIXTURE_NATIVE_ABI)
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(gmm_native_device_v1)
-
-
-comptime GMM_NATIVE_DEVICE_API = SharedSlot[GmmNativeDeviceAPI,
-    ("MojolearnGmmNativeDeviceIdenticalV1" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnGmmNativeDeviceFastV1")]

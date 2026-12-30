@@ -4,7 +4,7 @@
 # below preserve the packed binding's refusals, routes, conversions and calls.
 # No Python/provider dependency or new numerical implementation belongs here.
 from checks.numerics import GLOBAL_NUMERIC_MODE
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
 from core.hostptr import f32_ptr as _f32_ptr, f64_ptr as _f64_ptr, i32_ptr as _i32_ptr, read_f32, read_i32
 from core.identity_trace import IdentityTrace
@@ -32,8 +32,7 @@ from kernel_methods.rbf_resident_gate import KM_FAST_RBF_RESIDENT
 # below imports it inside its `comptime if KM_FAST_RBF_RESIDENT`)
 
 from kernel_methods.epilogue_cells import krr_penalties
-from kernel_methods.descriptor_schema import KERNEL_METHOD_ABI, KERNEL_METHOD_OPERATIONS
-from core.shared_slot import SharedSlot
+from kernel_methods.descriptor_schema import KERNEL_METHOD_OPERATIONS
 from core.device_work_lock import DeviceWorkHold, device_work_entry
 
 def km_native_kernel_ridge_fit(a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
@@ -587,14 +586,3 @@ def _km_native_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
     except problem:
         native_descriptor_report(problem, context, sink)
         return 1
-
-
-struct KernelMethodNativeAPI(Defaultable, Movable):
-    var name: String
-    var entries: List[NativeDescriptorCall]
-    def __init__(out self):
-        self.name = String(KERNEL_METHOD_ABI)
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(km_native_v1)
-
-comptime KERNEL_METHOD_NATIVE_API = SharedSlot[KernelMethodNativeAPI, ("MojolearnKernelMethodNativeAPIIdenticalV3" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnKernelMethodNativeAPIFastV3")]

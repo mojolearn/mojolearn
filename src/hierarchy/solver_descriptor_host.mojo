@@ -5,14 +5,13 @@
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.hostptr import i32_ptr
 from hierarchy.linkage_fit_host_impl import linkage_fit_host_into
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
 from hierarchy.solver_descriptor_schema import (
-    HIERARCHY_SOLVER_ABI, HIERARCHY_SOLVER_MODE, HIERARCHY_SOLVER_CAPABILITIES,
+    HIERARCHY_SOLVER_MODE, HIERARCHY_SOLVER_CAPABILITIES,
     HIERARCHY_SOLVER_CAP_LINKAGE, hierarchy_solver_validate_call,
     hierarchy_solver_validate_buffers,
 )
-from core.shared_slot import SharedSlot
 
 
 def hierarchy_solver_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
@@ -39,17 +38,3 @@ def hierarchy_solver_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     except problem:
         native_descriptor_report(problem, context, sink)
         return 1
-
-
-struct HierarchySolverHostAPI(Defaultable, Movable):
-    var name: String
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.name = String(HIERARCHY_SOLVER_ABI)
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(hierarchy_solver_host_v1)
-
-
-# PyCapsule borrows both table and name: the module image owns them for life.
-comptime HIERARCHY_SOLVER_HOST_API = SharedSlot[HierarchySolverHostAPI, ("MojolearnHierarchySolverHostAPIIdenticalV3" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnHierarchySolverHostAPIFastV3")]

@@ -21,13 +21,12 @@ from checks.vendor import COMPILED_VENDOR
 from core.device_route import device_vendor_code
 from core.device_store import DeviceStore
 from core.shared_slot import SharedSlot
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.neural_context import process_ctx
 from core.science_ctx_slots import RESAMPLE_CTX_SLOT
 from core.session_queue import on_session_queue
 from core.family_store_transport import family_store_entry
-from core.transport_abi import XP_TRANSPORT_ABI
 
 #: The scope cache's family prefix of this store (`resident.stats()` lists it under this name).
 comptime RESAMPLE_STORE_PREFIX = "resample"
@@ -85,18 +84,3 @@ def _resample_store_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int, 
     except problem:
         native_descriptor_report(problem, context, sink)
         return 1
-
-
-struct ResampleStoreAPI(Defaultable, Movable):
-    var name: String
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.name = String(XP_TRANSPORT_ABI)
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(resample_store_v1)
-
-
-comptime RESAMPLE_STORE_API = SharedSlot[ResampleStoreAPI, ("MojolearnResampleStoreAPIIdenticalV1"
-                                                            if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
-                                                            else "MojolearnResampleStoreAPIFastV1")]

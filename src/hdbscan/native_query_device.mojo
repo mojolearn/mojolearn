@@ -2,10 +2,9 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Original GPU query doors and batch boundaries; no host algorithm fallback."""
 from core.hostptr import f32_ptr, i32_ptr, read_f32
-from core.shared_slot import SharedSlot
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_abi import NativeDescriptorError
 from hdbscan.hdbscan_query_api import (
-    HDBSCAN_QUERY_ABI, HdbscanQueryState, HDBSCAN_QUERY_APPROXIMATE, HDBSCAN_QUERY_ALL_POINTS, HDBSCAN_QUERY_EVERY,
+    HdbscanQueryState, HDBSCAN_QUERY_APPROXIMATE, HDBSCAN_QUERY_ALL_POINTS, HDBSCAN_QUERY_EVERY,
 )
 from core.hostptr import read_i32
 from core.identity_trace import IdentityTrace
@@ -159,17 +158,3 @@ def hdbscan_query_device_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
 def _hdbscan_query_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     return hdbscan_query_dispatch[HdbscanQueryDeviceBackend](operation, aa, na, pp, np, ff, nf, result, context, sink)
-
-
-struct HdbscanQueryDeviceAPI(Defaultable, Movable):
-    var name: String
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.name = String(HDBSCAN_QUERY_ABI)
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(hdbscan_query_device_v1)
-
-
-comptime HDBSCAN_QUERY_DEVICE_API = SharedSlot[HdbscanQueryDeviceAPI,
-    ("MojolearnHdbscanQueryDeviceIdenticalV1" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnHdbscanQueryDeviceFastV1")]

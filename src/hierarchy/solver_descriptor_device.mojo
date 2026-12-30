@@ -5,15 +5,14 @@
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.hostptr import f32_ptr, i32_ptr
 from core.neural_context import process_ctx
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
 from hierarchy.estimator import linkage_fit_host
 from hierarchy.solver_descriptor_schema import (
-    HIERARCHY_SOLVER_ABI, HIERARCHY_SOLVER_MODE, HIERARCHY_SOLVER_CAPABILITIES,
+    HIERARCHY_SOLVER_MODE, HIERARCHY_SOLVER_CAPABILITIES,
     HIERARCHY_SOLVER_CAP_LINKAGE, HIERARCHY_SOLVER_CAP_DEVICE, HIERARCHY_SOLVER_CAP_FOLD_X,
     hierarchy_solver_validate_call, hierarchy_solver_validate_buffers,
 )
-from core.shared_slot import SharedSlot
 
 
 # Exactly bindings/_mojolearn_solver.mojo's slot; no second device context.
@@ -57,17 +56,3 @@ def _hierarchy_solver_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, 
     except problem:
         native_descriptor_report(problem, context, sink)
         return 1
-
-
-struct HierarchySolverDeviceAPI(Defaultable, Movable):
-    var name: String
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.name = String(HIERARCHY_SOLVER_ABI)
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(hierarchy_solver_device_v1)
-
-
-# PyCapsule borrows both table and name: the module image owns them for life.
-comptime HIERARCHY_SOLVER_DEVICE_API = SharedSlot[HierarchySolverDeviceAPI, ("MojolearnHierarchySolverDeviceAPIIdenticalV3" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnHierarchySolverDeviceAPIFastV3")]

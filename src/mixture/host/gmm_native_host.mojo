@@ -3,10 +3,8 @@
 """The host binding's GaussianMixture descriptor (`mixture_native_api_v1` of
 `_mojolearn_mixture_host`): the host fit body and the shared host scoring
 body (mixture/host/gmm_native_host_score.mojo), reached with typed words."""
-from core.shared_slot import SharedSlot
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_abi import NativeDescriptorError
 from core.hostptr import f32_ptr, f64_ptr, read_f32
-from mixture.mixture_native_api import MIXTURE_NATIVE_ABI
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from mixture.gmm_native_dispatch import GmmNativeBackend, gmm_native_dispatch
 from mixture.host.gmm_host_oracle import GmmHostParams, gmmh_covariance_type_from_name, gmmh_init_params_from_name
@@ -63,17 +61,3 @@ struct GmmNativeHostBackend(GmmNativeBackend):
 def gmm_native_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     return gmm_native_dispatch[GmmNativeHostBackend](operation, aa, na, pp, np, ff, nf, result, context, sink)
-
-
-struct GmmNativeHostAPI(Defaultable, Movable):
-    var name: String
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.name = String(MIXTURE_NATIVE_ABI)
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(gmm_native_host_v1)
-
-
-comptime GMM_NATIVE_HOST_API = SharedSlot[GmmNativeHostAPI,
-    ("MojolearnGmmNativeHostIdenticalV1" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnGmmNativeHostFastV1")]
