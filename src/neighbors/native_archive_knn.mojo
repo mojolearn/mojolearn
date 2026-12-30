@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE k-NEIGHBORS MODEL FILE READER (lane split-seams-b, 2026-12-08): core/native_archive_reader.mojo
 `native_archive_knn_plan`, moved here unchanged so that the shared archive reader imports none of the neighbors
-family (its metric tables: neighbors/neighbors_knn_run.mojo `knn_metric_code` / `knn_rbc_metric_code`). Its caller is
+family (its metric tables: neighbors/knn_metric_codes.mojo `knn_metric_code` / `knn_rbc_metric_code`). Its caller is
 the cluster unit's core/archive_member_neighbors.mojo. Family code. Once per load."""
 from std.math import isfinite
 from core.native_archive_read import NativeArchiveDecoded
@@ -12,7 +12,7 @@ from core.native_archive_reader import (
     archive_member, archive_rank, archive_has,
 )
 from core.host_finite_scan import host_finite_status
-from neighbors.neighbors_knn_run import knn_metric_code, knn_rbc_metric_code
+from neighbors.knn_metric_codes import knn_metric_code, knn_rbc_metric_code
 
 
 def native_archive_knn_plan(members: List[NativeArchiveDecoded], numpy: Bool, print_mode: Int, kind: Int,
@@ -45,7 +45,7 @@ def native_archive_knn_plan(members: List[NativeArchiveDecoded], numpy: Bool, pr
         var leaf = archive_i64(members[archive_count(members, "leaf_size", "<i8", 1)], 0)
         if leaf < 1 or leaf > 2147483647:
             raise Error("saved neighbors leaf_size must be at least 1")
-    # `host_archive_neighbor_metric`, moved: the typed tables of neighbors/neighbors_knn_run.mojo.
+    # `host_archive_neighbor_metric`, moved: the typed tables of neighbors/knn_metric_codes.mojo.
     var key = archive_lower(metric)
     var code = knn_rbc_metric_code(key) if rbc else knn_metric_code(key)
     if code < 0 and (key == "seuclidean" or key == "mahalanobis") and archive_has(members, "metric_params"):

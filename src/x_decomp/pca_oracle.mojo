@@ -146,7 +146,7 @@ from x_decomp.tsvd_finish import tsvd_finish_host
 
 from core.host_halving import host_halving_fold
 from core.host_parallel import host_parallelize
-from core.sign_rule import sign_column
+from x_decomp.sign_rule import sign_column
 
 from checks.kernel_matrix import (
     K_LIB_COLUMN_STATS,

@@ -141,9 +141,9 @@ from x_linear.sgd_loop_words import sgd_result_words, sgd_n_iter_word, sgd_fit_l
 from core.fit_history import FitHistory
 from core.member_history import fit_option, history_asked, history_export, history_import, history_walk_count
 from x_linear.sgd import sgd_batch, sgd_mb_on
-from core.holdout_split import holdout_count, holdout_mask, holdout_order
+from model_selection.holdout_split import holdout_count, holdout_mask, holdout_order
 # lane w1090e: early_stopping's split of codes and weights that lie in slots (`_validation_order`)
-from core.holdout_there import holdout_mask_there
+from model_selection.holdout_there import holdout_mask_there
 from core.member_device_io import (
     HANDED_W_POSITIVE, member_handoff_adopt, member_handoff_free, member_handoff_rows, member_handoff_weight_marks,
     member_word_view,
@@ -446,13 +446,13 @@ def _average_start(slot: _SlotP, partial: Bool, problems: Int, d: Int, mut start
 
 def _validation_order(call: _CallP, n: Int, classifier: Bool, k: Int, weighted: Bool, p: List[Float64],
                       mut order: List[Int32]) raises -> Int:
-    """early_stopping's split (scikit-learn's `_make_validation_split`; core/holdout_split.mojo): the ORDER WORDS
+    """early_stopping's split (scikit-learn's `_make_validation_split`; model_selection/holdout_split.mojo): the ORDER WORDS
     [training rows | held-out rows] of x_linear/sgd.mojo into `order` (n words), stratified by class for the
     classifiers; returns the held-out count. Refused as theirs: a held-out part of zero weights. Once per fit."""
     var n_val = holdout_count(fit_option(call, SGD_FIT_OPTION_VAL_FRACTION), n)
     var seed = (UInt64(UInt32(Int32(Int(p[9])))) << 32) | UInt64(UInt32(Int32(Int(p[8]))))
     # (lane w1090e) y in a slot (a negative word: `member_handoff_enter`): a regressor's split reads no target; a
-    # classifier's is made where its codes lie (core/holdout_there.mojo: the same draw, the same rows). One compare for a host y
+    # classifier's is made where its codes lie (model_selection/holdout_there.mojo: the same draw, the same rows). One compare for a host y
     var held = List[UInt8]()
     if classifier and call[].y.data < 0:
         held = holdout_mask_there(call[].route, call[].y.data, n, n_val, k, seed)

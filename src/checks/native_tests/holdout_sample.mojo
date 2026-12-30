@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""THE SAMPLE FORM OF THE HOLD-OUT SPLIT (core/holdout_split.mojo `holdout_mask(sample=True)`; audit w1068a): the 10,000
+"""THE SAMPLE FORM OF THE HOLD-OUT SPLIT (model_selection/holdout_split.mojo `holdout_mask(sample=True)`; audit w1068a): the 10,000
 training rows a scorer reads of a larger HistGradientBoosting fit, on a handful of rows: the draw is the same at every
 size, and a fit of more than 10,000 rows would decide nothing more.
 
@@ -15,7 +15,7 @@ Cases (one row each, run across the host cores by `check_cases`):
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
-from core.holdout_split import holdout_mask
+from model_selection.holdout_split import holdout_mask
 
 comptime CASES = 3
 

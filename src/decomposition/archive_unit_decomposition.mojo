@@ -12,7 +12,7 @@ from core.archive_member_common import ArchiveLoad
 from core.archive_words import archive_pending, _not_held
 from core.seam_archive_answers import seam_archive_save_into, seam_archive_load_into
 from core.seam_ids_b import SEAM_ARCHIVE_SAVE, SEAM_ARCHIVE_LOAD
-from glm.archive_member_linear import archive_save_cholesky, archive_load_cholesky
+from cholesky.archive_member_cholesky import archive_save_cholesky, archive_load_cholesky
 from x_decomp.archive_member_decomp import archive_save_decomposition, archive_load_decomposition
 from umap.archive_member_manifold import archive_save_umap, archive_load_umap
 

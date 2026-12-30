@@ -1,6 +1,6 @@
-diff --git a/core/csr_join.mojo b/core/csr_join.mojo
---- a/core/csr_join.mojo
-+++ b/core/csr_join.mojo
+diff --git a/ensemble/csr_join.mojo b/ensemble/csr_join.mojo
+--- a/ensemble/csr_join.mojo
++++ b/ensemble/csr_join.mojo
 @@ -204,7 +204,7 @@
              var offset = 0
              for j in range(len(parts)):  # driver-loop: over the parts, in their order

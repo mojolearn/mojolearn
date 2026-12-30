@@ -15,7 +15,7 @@ A heapsort gives the same answer as any correct sort of a strict order.
 """
 from x_metrics.common import FP, IP, p, ld, ldi, ldu, sti, stu
 from checks.numerics import identical_log
-from core.kfold_rows import kf_fold_of as fold_of_position
+from model_selection.kfold_rows import kf_fold_of as fold_of_position
 from core.splitmix64 import GOLDEN64, splitmix64_finalizer, splitmix_pair
 
 

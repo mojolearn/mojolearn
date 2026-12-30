@@ -34,7 +34,7 @@ from x_prep.scrublet_table import (
 )
 
 #: The neighbors table's squared euclidean metric word (cuVS `DistanceType.L2Expanded`,
-#: neighbors/neighbors_knn_run.mojo `KNN_DIST_L2_EXPANDED`): the same ranks as euclidean, no root.
+#: neighbors/knn_metric_codes.mojo `KNN_DIST_L2_EXPANDED`): the same ranks as euclidean, no root.
 comptime _DB_KNN_SQEUCLIDEAN = 0
 
 
