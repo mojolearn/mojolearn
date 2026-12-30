@@ -7,6 +7,15 @@ the host door and the C library, so a device form added to one family rebuilt ev
 
 ADDING A ROW for one family: the word in that family's member, at its MEMBER_OP_CAPABILITIES answer. No other file changes.
 A word that no list here has goes at the end, at the next free bit; 0, a member that says nothing, is the host path.
+
+THE WORD (audit w1185a): ONE 64-bit word, one encoding, written by the member and read by the host door and the C
+library. Bits 0 to 31: one row each (0 to 14 are taken, 15 to 31 are free). Bits 32 to 62: the family query whose second
+operand is read in a slot, plus one (0: none); bit 63 is an Int's sign and is never set. It is NOT the capability mask
+and shares no number space with it or with `call.flags`: MEMBER_READS_Y_GIVEN, a capability bit
+(core/abi/abi_given.mojo), is another word and no bit of this one.
+ASKED ONCE A STATE: the member writes it in the capability call the construction makes anyway
+(core/member_host_make.mojo `member_host_said`) and the record keeps it; a call that asks the state's mask anyway
+(core/member_host_door.mojo `member_answers_there`) reads the word off that same call. No capability call is added.
 A leaf: it imports nothing.
 """
 

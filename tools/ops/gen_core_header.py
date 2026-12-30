@@ -166,6 +166,10 @@ def mojo_constants(src):
                 # lane w1185: the member interface is several files (core/abi/), read through their one reader
                 import abi_files
                 values[key] = check.comptimes(abi_files.abi_text(src))
+            elif key == "door":
+                # audit w1185a: the door's layout words go with its input cast (core/member_host_cast.mojo) at the switch
+                import abi_files
+                values[key] = check.comptimes(abi_files.door_text(src))
             else:
                 values[key] = check.comptimes((Path(src) / rel).read_text(encoding="utf-8"))
         except OSError as e:

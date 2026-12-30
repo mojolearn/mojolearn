@@ -25,6 +25,21 @@ def is_abi(rel) -> bool:
     return rel == ABI or rel.startswith(TOPICS + "/abi_")
 
 
+#: THE HOST DOOR'S LAYOUT WORDS (audit w1185a): MEMBER_LAYOUT_* are core/member_host_door.mojo's until
+#: tools/ops/abi_split_apply.py cuts the input cast out of it into core/member_host_cast.mojo, and that file's after.
+#: A word is defined in exactly one of the two at any time (before the switch the second only hands names on).
+DOOR = "core/member_host_door.mojo"
+DOOR_PARTS = ("core/member_host_cast.mojo",)
+
+
+def door_text(src) -> str:
+    """The texts of the host door and of the parts cut out of it that hold numbers a tool reads, one after another.
+    OSError when the door is not there, as reading the one file raised."""
+    src = Path(src)
+    texts = [(src / DOOR).read_text(encoding="utf-8")]
+    return "\n".join(texts + [(src / rel).read_text(encoding="utf-8") for rel in DOOR_PARTS if (src / rel).is_file()])
+
+
 def abi_text(src) -> str:
     """Their texts, one after another. OSError when there is none, as reading the one file raised."""
     rels = abi_rels(src)

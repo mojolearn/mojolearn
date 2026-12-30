@@ -514,9 +514,10 @@ def main():
     sys.path.append(os.path.dirname(os.path.abspath(__file__)))
     import abi_files  # lane w1185: the member interface is several files (core/abi/), read through their one reader
     for key, rel in list(SOURCES.items()) + [("header", HEADER), ("library", LIBRARY)]:
-        if key == "abi":
+        if key in ("abi", "door"):
+            # (audit w1185a: and the door's layout words, which its input cast takes with it to core/member_host_cast.mojo)
             try:
-                texts[key] = abi_files.abi_text(root)
+                texts[key] = abi_files.abi_text(root) if key == "abi" else abi_files.door_text(root)
             except OSError as e:
                 print("check_capi_header: cannot read %s: %s" % (rel, e), file=sys.stderr)
                 return 2

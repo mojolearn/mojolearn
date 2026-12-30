@@ -101,7 +101,12 @@
    "x_prep/seam_score_tail.mojo": "capi/split/front/x_prep/seam_score_tail.mojo",
    "core/member_schema_rows.mojo": "capi/split/front/core/member_schema_rows.mojo",
    "core/member_schema_directory_source.mojo": "capi/split/front/core/member_schema_directory_source.mojo",
-   "core/function_schema_rows.mojo": "capi/split/front/core/function_schema_rows.mojo"
+   "core/function_schema_rows.mojo": "capi/split/front/core/function_schema_rows.mojo",
+   "core/host_door_ref.mojo": "capi/split/front/core/host_door_ref.mojo",
+   "core/host_door_api.mojo": "capi/split/front/core/host_door_api.mojo",
+   "core/host_door_make_api.mojo": "capi/split/front/core/host_door_make_api.mojo",
+   "core/host_door_publish.mojo": "capi/split/front/core/host_door_publish.mojo",
+   "core/guards_gathered.mojo": "capi/split/front/core/guards_gathered.mojo"
   },
   "function_rows": ["core/function_rows_verify_commands.mojo"]
  },

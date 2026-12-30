@@ -21,10 +21,24 @@ WHAT IT DOES
 3. THE EDITS (EDITS, READS): the table's door (x_prep/device_door.mojo), the words a family says of what it reads from slots
    (core/abi/abi_reads.mojo) in the place of the door's and the C library's lists of families, the layering rows, the
    health examples. Each finds its place exactly once, or is there already.
-4. THE GUARDS (abi_split_guards.txt): a refusal of one family moves to that family's core/experiment_guards_<family>.mojo.
+4. THE GUARDS (abi_split_guards.txt): a refusal of one family moves to that family's core/experiment_guards_<family>.mojo,
+   under the comments that headed it, where the pre-split file had it (the permanent record's own check judges the
+   result: tools/experiment_guards.py `record_problems`); and the C root asserts the families' constants as one
+   (core/guards_gathered.mojo), which a split front does not import: a family's new refusal rebuilds its units alone.
 5. THE FAULT PATCHES that no longer find their place are made again: the patch is applied to the old file in memory, both
    files go through the same steps, and their difference is the new patch. FAULTS states the few whose line is gone.
+6. THE HOST DOOR'S PARTS (PARTS; audit w1185a): the input cast, the held-out labels and two small rules are cut out of
+   core/member_host_door.mojo into the files that name them (their facades), and the door imports back what it still
+   uses: a library that only casts an array compiles no door.
+7. THE HOST DOOR'S CALLERS (audit w1185a): every importer of a door body that core/host_door_api.mojo or
+   core/host_door_make_api.mojo hands on takes it from there, but the front's own files (DOOR_DIRECT). In a split build
+   those two files are calls through the entry the state's record keeps (core/host_door_words.mojo), so the door is
+   compiled by the front alone. One import line a file; no call site changes.
 Running it again changes nothing.
+
+WHAT IT NEVER WRITES: a file under experiments/removed/, docs/TOMBSTONES.md, docs/apple-fast/EXPERIMENTS.md (the
+permanent record; `protected`). A refusal moved to its family's guard file moves with its TOMBSTONE and Restore lines,
+byte for byte.
 
 PARALLEL PLAN: rewriting is seconds of text for the whole tree and is not split; --matrix walks the closures across the
 cores (capi_split.closures)."""
@@ -48,6 +62,28 @@ MORE_ORIGINS = {"XP_DEV_DOOR": "core.transport_abi", **{n: "core.io.door_numbers
     "DOOR_LABEL_CODES", "DOOR_RECODED", "DOOR_LABELLED", "DOOR_WIDENED", "DOOR_SHUFFLES", "DOOR_ENTRIES")}}
 FORMS, GUARDS = HERE / "abi_split_forms.txt", HERE / "abi_split_guards.txt"
 WIDTH = 120
+#: {file: its parts' files}: definitions cut out of a file that keeps the rest and imports back what it uses. The import
+#: list of each part's facade says which (module note 6)
+PARTS = {DOOR: ("src/core/member_host_cast.mojo", "src/core/member_held_out.mojo", "src/core/member_host_rules.mojo")}
+#: the files that hand the door's bodies on in the single library and call through the front's entry in a split one
+#: (module note 7): the names each lists are taken from it by every importer that is not DOOR_DIRECT
+API_FILES = ("src/core/host_door_api.mojo", "src/core/host_door_make_api.mojo")
+#: who keeps importing the door itself: the front's own (the C root, its sizing entries, the entry that answers the
+#: table), the files above, the door's parts until they are cut, and the check programs (single libraries of their own)
+DOOR_DIRECT = (CAPI, "src/core/member_present_entry.mojo", "src/core/host_door_entry.mojo", *API_FILES, *PARTS[DOOR])
+DOOR_DIRECT_UNDER = ("src/checks/", "src/mojo_api/", "src/core/tests/")
+#: the family guard modules the C root asserts one by one today, in its order (module note 4: it asserts them as one)
+GUARDED = ("base", "cluster", "decomposition", "kernel", "linear", "neural", "series", "trees")
+#: the permanent record (AGENTS.md "Deleting an experiment"): never written, whatever a rule above would change
+PROTECTED = ("experiments/removed/", "docs/TOMBSTONES.md", "docs/apple-fast/EXPERIMENTS.md")
+
+
+def protected(rel: str) -> bool:
+    return any(rel == p or (p.endswith("/") and rel.startswith(p)) for p in PROTECTED)
+
+
+def door_direct(rel: str) -> bool:
+    return rel in DOOR_DIRECT or rel.startswith(DOOR_DIRECT_UNDER) or "/tests/" in rel
 
 
 class Refused(Exception):
@@ -79,9 +115,18 @@ def in_text(lines: list[str]) -> list[bool]:
     out, inside = [], False
     for line in lines:
         out.append(inside)
-        if (line if inside else ("" if line.lstrip().startswith("#") else line)).count('"""') % 2:
+        # (audit w1185a: outside a text, a line's comment is not read: `x = 1  # see """` opened a text that never closed,
+        # and every import after it was left as it was, in silence)
+        if (line if inside else code_part(line)).count('"""') % 2:
             inside = not inside
     return out
+
+
+def unreadable(text: str) -> str:
+    """Why this tool cannot read a Mojo TEXT as it stands ("" when it can): a text in triple quotes that never closes, so
+    that every line after its opening would be taken for text and its imports left as they are."""
+    lines = text.split("\n")
+    return "a text in triple quotes is never closed" if in_text(lines + [""])[-1] else ""
 
 
 class Import(NamedTuple):
@@ -166,14 +211,11 @@ class Block(NamedTuple):
     lines: tuple             # its comments, decorators and text
 
 
-def blocks(text: str) -> tuple[list[str], list[Block]]:
-    """(the lines before the first definition, the definitions in order) of a module. A definition carries the comment and
-    decorator lines that touch it."""
-    lines = text.rstrip("\n").split("\n")
+def spans(lines: list[str]) -> list[tuple[str, int, int, int]]:
+    """[(name, the first line of its comments and decorators, blank lines before that, one past its last line)] of a
+    module's definitions, in order. A definition runs to the comments of the next one, less the blank lines between."""
     inside = in_text(lines)
     starts = [i for i, line in enumerate(lines) if not inside[i] and NAMED_RE.match(line)]
-    if not starts:
-        return lines, []
     leads = []
     for i in starts:
         k = i
@@ -188,11 +230,47 @@ def blocks(text: str) -> tuple[list[str], list[Block]]:
         gap = 0
         while lead - gap > 0 and not lines[lead - gap - 1].strip():
             gap += 1
-        out.append(Block(NAMED_RE.match(lines[start]).group(1), gap, tuple(lines[lead:end])))
-    head = lines[:leads[0]]
+        out.append((NAMED_RE.match(lines[start]).group(1), lead, gap, end))
+    return out
+
+
+def blocks(text: str) -> tuple[list[str], list[Block]]:
+    """(the lines before the first definition, the definitions in order) of a module. A definition carries the comment and
+    decorator lines that touch it."""
+    lines = text.rstrip("\n").split("\n")
+    found = spans(lines)
+    if not found:
+        return lines, []
+    head = lines[:found[0][1]]
     while head and not head[-1].strip():
         head.pop()
-    return head, out
+    return head, [Block(name, gap, tuple(lines[lead:end])) for name, lead, gap, end in found]
+
+
+def own_count(lines) -> int:
+    """How many of a definition's LINES (as `blocks` cuts them) are its own: its comments, its decorators and its
+    statement with its body, without what follows the body at the margin (a section's comment, an import, which belong
+    to the file and not to the definition before them)."""
+    lines = list(lines)
+    inside = in_text(lines)
+    start = next(i for i, line in enumerate(lines) if not inside[i] and NAMED_RE.match(line))
+    # the statement's own lines: until its brackets close (a signature or a value over several lines)
+    depth, last = 0, start
+    while True:
+        code = re.sub(r'"(?:[^"\\]|\\.)*"', '""', code_part(lines[last]))
+        depth += sum(code.count(c) for c in "([{") - sum(code.count(c) for c in ")]}")
+        if depth <= 0 or last + 1 >= len(lines):
+            break
+        last += 1
+    # its body: the indented lines, and the lines of a text that began in it; a comment at the margin between two of
+    # them is inside the body; the first code at the margin ends it
+    for k in range(last + 1, len(lines)):
+        if inside[k] or lines[k][:1] in (" ", "\t"):
+            if lines[k].strip():
+                last = k
+        elif lines[k].strip() and not lines[k].startswith("#"):
+            break
+    return last + 1
 
 
 def words_of(block: Block) -> set[str]:
@@ -335,18 +413,23 @@ EDITS: dict[str, list[tuple[str, str]]] = {
         ("    var record = MemberSchemaRecord()\n    try:\n        # the kind-exact capability mask",
          "    var record = MemberSchemaRecord()\n    var reads = 0\n    try:\n        # the kind-exact capability mask"),
         ("        record.mask = member_host_mask(plan, call.state)\n",
-         "        record.mask = member_host_said(plan, call.state, reads)\n        record.reads = reads\n"),
+         "        record.mask = member_host_said(plan, call.state, reads)\n        record.reads = reads\n"
+         "        record.door = host_door_ref()  # (core/host_door_words.mojo RESOLVED ONCE; nothing in the single library)\n"),
     ],
     "src/core/member_schema_state.mojo": [
         ("    var mask: Int\n    var name: String\n",
          "    var mask: Int\n    var reads: Int  # what the kind reads from slots (core/abi/abi_reads.mojo), said beside the mask\n"
+         "    # the front's host door entry (core/host_door_words.mojo), read once when the record is made: a call of the\n"
+         "    # state from another library goes through it with no lookup. Word 0: none (the single library; a record of no state)\n"
+         "    var door: EntryRef\n"
          "    var name: String\n"),
-        ("        self.mask = 0\n", "        self.mask = 0\n        self.reads = 0\n"),
+        ("        self.mask = 0\n", "        self.mask = 0\n        self.reads = 0\n        self.door = entry_ref_unresolved()\n"),
     ],
     DOOR: [
         ("    MemberNamed, member_host_mask, member_host_nested,", "    MemberNamed, member_host_mask, member_host_said, member_host_nested,"),
         ("    record.mask = member_host_mask(plan, state)\n",
-         "    var reads = 0\n    record.mask = member_host_said(plan, state, reads)\n    record.reads = reads\n"),
+         "    var reads = 0\n    record.mask = member_host_said(plan, state, reads)\n    record.reads = reads\n"
+         "    record.door = host_door_ref()  # (core/host_door_words.mojo RESOLVED ONCE; nothing in the single library)\n"),
         ("                                _y_wide(plan.family) or (plan.family == MEMBER_FAMILY_ENSEMBLE\n",
          "                                (record.reads & MEMBER_READS_Y_COLUMNS) != 0 or (plan.family == MEMBER_FAMILY_ENSEMBLE\n"),
         ("                                plan.family == MEMBER_FAMILY_XLINEAR or meta_search_renews(plan) or meta_more_renews(plan)\n",
@@ -407,13 +490,29 @@ EDITS: dict[str, list[tuple[str, str]]] = {
          "                    or (family == MEMBER_FAMILY_SURVIVAL and query == 8))\n",
          "                    ((said & MEMBER_READS_PAIR) != 0 and asked == MEMBER_OP_TRANSFORM)\n"
          "                    or (query >= 0 and said >> MEMBER_READS_QUERY_SHIFT == query + 1))\n"),
+        # (audit w1185a) the front's host door entry, published where the root publishes its own entries (once per
+        # process) and after each construction at the front (core/host_door_publish.mojo: nothing in the single library)
+        ("    member_late_publish(NESTED_COVARIANCE_LATE_KEY, nested_covariance_v1)\n",
+         "    member_late_publish(NESTED_COVARIANCE_LATE_KEY, nested_covariance_v1)\n"
+         "    host_door_publish()  # the entry a unit runs the host door's bodies through (core/host_door_words.mojo)\n"),
+        ("    try:\n        if len(member_state_find(handle)[].record.devices) > 0:\n            _devices_publish()\n",
+         "    host_door_publish()  # (a caller that made no handshake: a repeat is one lock and a scan of a few entries)\n"
+         "    try:\n        if len(member_state_find(handle)[].record.devices) > 0:\n            _devices_publish()\n"),
+        # (audit w1185a) the families' refusals as one constant (core/guards_gathered.mojo): every family's in the single
+        # library, none in a split front, whose units assert their own, so a family's new refusal rebuilds no front
+        ("".join("from core.experiment_guards_%s import %s_GUARDS_OK\n" % (f, f.upper()) for f in GUARDED),
+         "from core.guards_gathered import FAMILY_GUARDS_OK  # every family's experiment-define refusals (its note says "
+         "why one constant)\n"),
+        ("".join('    comptime assert %s_GUARDS_OK, "invalid integrated experiment configuration (%s guards)"\n'
+                 % (f.upper(), f) for f in GUARDED),
+         "    comptime assert FAMILY_GUARDS_OK, \"invalid integrated experiment configuration (a family's guards)\"\n"),
+    ],
+    "src/core/guards_gathered.mojo": [
         ("from core.experiment_guards_neural import NEURAL_GUARDS_OK\n",
          "from core.experiment_guards_metrics import METRICS_GUARDS_OK\nfrom core.experiment_guards_neural import NEURAL_GUARDS_OK\n"
          "from core.experiment_guards_prep import PREP_GUARDS_OK\n"),
-        ('    comptime assert NEURAL_GUARDS_OK, "invalid integrated experiment configuration (neural guards)"\n',
-         '    comptime assert METRICS_GUARDS_OK, "invalid integrated experiment configuration (metrics guards)"\n'
-         '    comptime assert NEURAL_GUARDS_OK, "invalid integrated experiment configuration (neural guards)"\n'
-         '    comptime assert PREP_GUARDS_OK, "invalid integrated experiment configuration (prep guards)"\n'),
+        ("and SERIES_GUARDS_OK and TREES_GUARDS_OK)\n",
+         "and SERIES_GUARDS_OK and TREES_GUARDS_OK\n                             and METRICS_GUARDS_OK and PREP_GUARDS_OK)\n"),
     ],
     **{"src/capi/split/unit_%s.mojo" % unit: [
         ("from core.experiment_guards_base import BASE_GUARDS_OK\n",
@@ -436,7 +535,8 @@ EDITS: dict[str, list[tuple[str, str]]] = {
          "| Add a word to one topic of the member interface | Only the libraries that import the topic rebuilt |\n"
          "| Change a device I/O body | Only the library that owns the device store rebuilt |\n"
          "| Say that one family reads one more thing from a slot | Only that family's library rebuilt |\n"
-         "| Refuse one family's removed experiment | Only that family's libraries and the front rebuilt |\n"),
+         "| Refuse one family's removed experiment | Only that family's libraries rebuilt, and no front |\n"
+         "| Change a body of the host door | Only the front rebuilt |\n"),
     ],
     "tools/ops/untangle_demo.py": [
         ("def _of_the_laws(unit: str) -> bool:\n",
@@ -448,7 +548,13 @@ EDITS: dict[str, list[tuple[str, str]]] = {
          'READS_OLD = "call[].reads = MEMBER_READS_Y_COLUMNS | MEMBER_READS_SQUARE"\n'
          'READS_NEW = "call[].reads = MEMBER_READS_SQUARE | MEMBER_READS_Y_COLUMNS"\n'
          'GUARD_FILE, GUARD_OLD = "src/core/experiment_guards_prep.mojo", "    return True\\n"\n'
-         "GUARD_NEW = '    comptime assert not is_defined[\"MOJOLEARN_UNTANGLE_DEMO\"](), \"removed\"\\n' + GUARD_OLD\n\n\n"
+         "GUARD_NEW = '    comptime assert not is_defined[\"MOJOLEARN_UNTANGLE_DEMO\"](), \"removed\"\\n' + GUARD_OLD\n"
+         "#: (audit w1185a) a statement of a body of the host door, which the front alone compiles (core/host_door_words.mojo)\n"
+         'HOST_DOOR_FILE = "src/core/member_host_door.mojo"\n'
+         'HOST_DOOR_OLD, HOST_DOOR_NEW = "return 1 if cols == 1 else 2", "return 2 if cols != 1 else 1"\n\n\n'
+         "def edit_door_body(tree: Path) -> None:\n"
+         '    """A statement of a body of the host door: a rank read with its test turned round."""\n'
+         "    _replace_once(tree, HOST_DOOR_FILE, HOST_DOOR_OLD, HOST_DOOR_NEW)\n\n\n"
          "def edit_abi_word(tree: Path) -> None:\n"
          '    """One word added to one topic of the member interface."""\n'
          '    with open(tree / ABI_TOPIC, "a") as fh:\n        fh.write(ABI_WORD)\n\n\n'
@@ -464,39 +570,55 @@ EDITS: dict[str, list[tuple[str, str]]] = {
          "def _of_the_laws(unit: str) -> bool:\n"),
         ('    "language": Example("Add a language package", edit_language, False, lambda u: False),\n',
          '    "language": Example("Add a language package", edit_language, False, lambda u: False),\n'
-         "    # (lane w1185: the libraries that import the topic, a forecaster's flags, are what it reaches: series must move)\n"
+         "    # (lane w1185: the libraries that import the topic, a forecaster's flags, are what it reaches. Audit w1185a: the\n"
+         "    # forecasters' members are the nnmodels unit's, tools/ops/capi_units.json families 37 and 43, which must move;\n"
+         "    # series holds the ForecastX, sequential Monte Carlo and state-space families, which read the same flags)\n"
          '    "abi_word": Example("Add a word to one topic of the member interface", edit_abi_word, False,\n'
-         '                        lambda u: u in ("front", "series"), ("series",)),\n'
+         '                        lambda u: u in ("front", "nnmodels", "series"), ("nnmodels",)),\n'
          '    "device_body": Example("Change a device I/O body", edit_device_body, False, lambda u: u == "prep", ("prep",)),\n'
          '    "reads_row": Example("Say that one family reads one more thing from a slot", edit_reads_row, False,\n'
          '                         lambda u: u == "kernel", ("kernel",)),\n'
-         "    # (the front asserts every family's refusals: tools/experiment_guards.py roots)\n"
+         "    # (audit w1185a: a split front asserts no family's refusals, core/guards_gathered.mojo; the family's units do)\n"
          '    "guard": Example("Refuse one family\'s removed experiment", edit_guard, False,\n'
-         '                     lambda u: u == "front" or u.startswith("prep"), ("front", "prep", "prepfn", "prepsel")),\n'),
+         '                     lambda u: u.startswith("prep"), ("prep", "prepfn", "prepsel")),\n'
+         "    # (audit w1185a: every other library calls the door's bodies through the entry its states' records keep; a\n"
+         "    # library counted here beside the front still imports the door: tools/ops/abi_split_apply.py --matrix names\n"
+         "    # the file)\n"
+         '    "door_body": Example("Change a body of the host door", edit_door_body, False, lambda u: u == "front",\n'
+         '                         ("front",)),\n'),
     ],
     "tools/tests/test_untangle_demo.py": [
         ("DEMO.LAW_BODY, DEMO.LAW_RULES, DEMO.TEST_FILE, DEMO.TEMPLATES_FILE, DEMO.SCHEMA_FILE,\n",
          "DEMO.LAW_BODY, DEMO.LAW_RULES, DEMO.TEST_FILE, DEMO.TEMPLATES_FILE, DEMO.SCHEMA_FILE,\n"
-         "                DEMO.ABI_TOPIC, DEMO.BODY_FILE, DEMO.READS_FILE, DEMO.GUARD_FILE,\n"),
+         "                DEMO.ABI_TOPIC, DEMO.BODY_FILE, DEMO.READS_FILE, DEMO.GUARD_FILE, DEMO.HOST_DOOR_FILE,\n"),
         ('    ("fast_kernel", [DEMO.FAST_FILE]),\n',
          '    ("fast_kernel", [DEMO.FAST_FILE]),\n    ("abi_word", [DEMO.ABI_TOPIC]),\n    ("device_body", [DEMO.BODY_FILE]),\n'
-         '    ("reads_row", [DEMO.READS_FILE]),\n    ("guard", [DEMO.GUARD_FILE]),\n'),
+         '    ("reads_row", [DEMO.READS_FILE]),\n    ("guard", [DEMO.GUARD_FILE]),\n'
+         '    ("door_body", [DEMO.HOST_DOOR_FILE]),\n'),
     ],
 }
 #: (file, first line, last line): a definition nothing calls after the edits
 GONE = {DOOR: ("_y_wide", "_label_columns")}
+#: {file: [(module, names), ...]}: imports the edits above need
 ADDED_IMPORTS = {
-    DOOR: ("core.abi.abi_reads", ("MEMBER_READS_INVERSE", "MEMBER_READS_LABEL_COLUMNS", "MEMBER_READS_RESULT_THERE",
-                                  "MEMBER_READS_SCORES_EXACT", "MEMBER_READS_Y_COLUMNS", "MEMBER_READS_Y_SPLIT")),
-    CAPI: ("core.abi.abi_reads", ("MEMBER_READS_FIT_LABELS", "MEMBER_READS_INVERSE", "MEMBER_READS_PAIR",
-                                  "MEMBER_READS_QUERY_SHIFT", "MEMBER_READS_SERIES", "MEMBER_READS_SQUARE",
-                                  "MEMBER_READS_SQUARE_FIT", "MEMBER_READS_STD", "MEMBER_READS_UNFITTED", "MEMBER_READS_WIDE",
-                                  "MEMBER_READS_Y_ALONE", "MEMBER_READS_Y_SPLIT")),
+    DOOR: [("core.abi.abi_reads", ("MEMBER_READS_INVERSE", "MEMBER_READS_LABEL_COLUMNS", "MEMBER_READS_RESULT_THERE",
+                                   "MEMBER_READS_SCORES_EXACT", "MEMBER_READS_Y_COLUMNS", "MEMBER_READS_Y_SPLIT")),
+           ("core.host_door_ref", ("host_door_ref",))],
+    CAPI: [("core.abi.abi_reads", ("MEMBER_READS_FIT_LABELS", "MEMBER_READS_INVERSE", "MEMBER_READS_PAIR",
+                                   "MEMBER_READS_QUERY_SHIFT", "MEMBER_READS_SERIES", "MEMBER_READS_SQUARE",
+                                   "MEMBER_READS_SQUARE_FIT", "MEMBER_READS_STD", "MEMBER_READS_UNFITTED", "MEMBER_READS_WIDE",
+                                   "MEMBER_READS_Y_ALONE", "MEMBER_READS_Y_SPLIT")),
+           ("core.host_door_publish", ("host_door_publish",))],
+    MAKE: [("core.host_door_ref", ("host_door_ref",))],
+    "src/core/member_schema_state.mojo": [("core.entry_table", ("EntryRef", "entry_ref_unresolved"))],
 }
-#: the state table holds the record, which gains a word: its slot's name and version move together
+#: the state table holds the record, which gains two words: its slot's name and version move together, and so does every
+#: mention of the name (SLOT_NAMED: the files that say it in a note)
 SLOT_FILE = "src/core/member_state_entry.mojo"
 SLOT_RE = re.compile(r'^(comptime _TABLE = SharedSlot\[MemberStateTable, "MojolearnMemberStateTableV)(\d+)(", )(\d+)(\]  # )', re.M)
-SLOT_SAID = "MemberSchemaRecord gained `reads`"
+SLOT_SAID = "MemberSchemaRecord gained `reads` and `door`"
+SLOT_NAME = "MojolearnMemberStateTableV"
+SLOT_NAMED = (SLOT_FILE, "src/core/member_state_table.mojo", "src/ensemble/ensemble_member.mojo", "src/capi/README.md")
 OP_FILE = "src/core/transport_abi.mojo"
 OP_RE = re.compile(r"^comptime XP_OP_COUNT = (\d+)$", re.M)
 
@@ -561,8 +683,8 @@ def edited(rel: str, text: str, problems: list[str]) -> str:
         elif "        call[].reads = " not in text:
             text = text.replace(READS_PLACE, READS_PLACE + line)
         text = with_import(text, "core.abi.abi_reads", reads_value(READS[rel])[1])
-    if rel in ADDED_IMPORTS:
-        text = with_import(text, *ADDED_IMPORTS[rel])
+    for module, names in ADDED_IMPORTS.get(rel, ()):
+        text = with_import(text, module, names)
     for name in GONE.get(rel, ()):
         text = without(text, name)
     if rel == SLOT_FILE and SLOT_SAID not in text:
@@ -581,6 +703,14 @@ def edited(rel: str, text: str, problems: list[str]) -> str:
                 "comptime XP_DEV_DOOR = %s        # a, i: core/io/door_numbers.mojo\ncomptime XP_OP_COUNT = %d" % (
                     m.group(1), int(m.group(1)) + 1)))
     return text
+
+
+def slot_move(text: str) -> tuple[str, str] | None:
+    """(the state table's slot name as SLOT_FILE's TEXT has it, the name the switch gives it); None once it has moved."""
+    m = SLOT_RE.search(text)
+    if not m or SLOT_SAID in text:
+        return None
+    return SLOT_NAME + m.group(2), SLOT_NAME + str(int(m.group(2)) + 1)
 
 
 def with_import(text: str, module: str, names) -> str:
@@ -674,9 +804,8 @@ def split_hub(tree: Tree, hub: str, text: str, problems: list[str]) -> dict[str,
             lines = with_note(lines, head)
         for module in sorted(by_module):
             lines += import_text("", module, by_module[module])
-        if rel == core_rel:
-            quoted = in_text(head)
-            lines += [line for line, q in zip(head, quoted) if not q and line.startswith("#") and "SPDX" not in line]
+        # (audit w1185a: the comments between the old file's imports stay with the old file, below: they speak of what it
+        # hands on, "imported back so every importer of this module finds them here", which the frozen file does not do)
         for k, block in enumerate(mine):
             lines += [""] * (max(block.gap, 1) if k == 0 else block.gap) + list(block.lines)
         out[rel] = "\n".join(lines) + "\n"
@@ -692,7 +821,9 @@ def split_hub(tree: Tree, hub: str, text: str, problems: list[str]) -> dict[str,
              % core_rel[len("src/"):], "take a name from the file that defines it. A new name never goes here.\"\"\""]
     for rel in kept:
         lines += import_text("", module_of(rel), [(b.name, "") for b in defs if place.get(b.name) == rel])
-    # (what the old file imported and its importers took from it)
+    # (what the old file imported and its importers took from it, under the notes it carried between those imports)
+    quoted = in_text(head)
+    lines += [line for line, q in zip(head, quoted) if not q and line.startswith("#") and "SPDX" not in line]
     taken: dict[str, list] = {}
     for word, (module, name) in origin.items():
         if word not in MORE_ORIGINS:
@@ -703,11 +834,106 @@ def split_hub(tree: Tree, hub: str, text: str, problems: list[str]) -> dict[str,
     return out
 
 
+# ---------------------------------------------------------------- 6. a file's parts
+
+def part_places(tree: Tree, hub: str, problems: list[str]) -> dict[str, str]:
+    """{name: the part's file that takes it} of HUB, read from the facades that still hand its names on (one that holds
+    its definitions already is cut and names none)."""
+    place: dict[str, str] = {}
+    for rel in PARTS.get(hub, ()):
+        if not tree.has(rel):
+            problems.append("PART %s: no such file" % rel)
+            continue
+        for s in imports(tree.text(rel)):
+            if s.module != module_of(hub) or s.indent:
+                continue
+            for name, alias in s.names:
+                if alias:
+                    problems.append("PART %s takes %s under another name" % (rel, name))
+                if name in place:
+                    problems.append("%s is placed twice: %s and %s" % (name, place[name], rel))
+                place[name] = rel
+    return place
+
+
+def split_part(tree: Tree, hub: str, text: str, place: dict[str, str], problems: list[str]) -> dict[str, str]:
+    """{file: its text after the switch}: HUB (as TEXT) without the definitions PLACE names, importing back those it still
+    uses, and each part's file holding its own. A part imports what its definitions use from where HUB imported it, or
+    from another part; one that would need a definition HUB keeps is a problem (the two would import each other)."""
+    if not place:
+        return {}
+    lines = text.rstrip("\n").split("\n")
+    found = spans(lines)
+    names = {name for name, _lead, _gap, _end in found}
+    for name in sorted(set(place) - names):
+        problems.append("%s hands on %s, which %s does not define" % (place[name], name, hub))
+    origin = {alias or n: (s.module, n) for s in imports(text) if not s.indent for n, alias in s.names}
+    cut, drop = {}, set()
+    for name, lead, gap, end in found:
+        if name in place:
+            if name in cut:
+                problems.append("PART %s: %s defines %s twice" % (place[name], hub, name))
+                continue
+            own = own_count(lines[lead:end])
+            cut[name] = Block(name, gap, tuple(lines[lead:lead + own]))
+            drop.update(range(lead - gap, lead + own))
+    rest = [line for i, line in enumerate(lines) if i not in drop]
+    out, needs = {}, {}
+    parts = [rel for rel in PARTS[hub] if rel in set(place.values())]
+    for rel in parts:
+        facade = tree.text(rel).split("\n")
+        first = next(s.first for s in imports(tree.text(rel)) if s.module == module_of(hub) and not s.indent)
+        kept = [line for line in facade[:first] if not line.startswith("#") or "SPDX" in line]
+        while kept and not kept[-1].strip():
+            kept.pop()
+        mine = [cut[name] for name, _lead, _gap, _end in found if place.get(name) == rel and name in cut]
+        by_module: dict[str, list] = {}
+        for block in mine:
+            for word in sorted(words_of(block)):
+                where = place.get(word)
+                if where is not None and where != rel:
+                    entry = (module_of(where), (word, ""))
+                elif where is None and word in origin:
+                    module, name = origin[word]
+                    entry = (module, (name, "" if name == word else word))
+                elif where is None and word in names:
+                    problems.append("PART %s: %s uses %s, which stays in %s: take it too, or leave both"
+                                    % (rel, block.name, word, hub))
+                    continue
+                else:
+                    continue
+                if entry[1] not in by_module.setdefault(entry[0], []):
+                    by_module[entry[0]].append(entry[1])
+        needs[rel] = {m for m in by_module if m in {module_of(r) for r in parts}}
+        new = list(kept)
+        for module in sorted(by_module):
+            new += import_text("", module, sorted(by_module[module]))
+        for k, block in enumerate(mine):
+            gap = max(block.gap, 1) if k == 0 else block.gap
+            if any(line.startswith(("def ", "struct ")) for line in block.lines):
+                gap = max(gap, 2)
+            new += [""] * gap + list(block.lines)
+        out[rel] = "\n".join(new) + "\n"
+    for rel, modules in needs.items():
+        for m in sorted(modules):
+            if module_of(rel) in needs.get("src/" + m.replace(".", "/") + ".mojo", ()):
+                problems.append("%s and %s would import each other" % (rel, m))
+    kept_text = "\n".join(rest) + "\n"
+    used = words_of(Block("", 0, tuple(rest)))
+    for rel in parts:
+        back = [name for name, _lead, _gap, _end in found if place.get(name) == rel and name in used]
+        if back:
+            kept_text = with_import(kept_text, module_of(rel), back)
+    out[hub] = kept_text
+    return out
+
+
 # ---------------------------------------------------------------- 2. the importers
 
-def handed_on(tree: Tree) -> dict[str, dict[str, tuple[str, str]]]:
+def handed_on(tree: Tree, parted: dict | None = None) -> dict[str, dict[str, tuple[str, str]]]:
     """{module: {name: (the module that defines it, its name there)}} of the names the shared files hand on, read from
-    their imports as TREE has them."""
+    their imports as TREE has them. PARTED {file: {name: its part's file}}: the names cut out of a file into its parts,
+    which that file imports back only where it still uses them."""
     out = {}
     for hub in (*HUBS, DOOR):
         if tree.has(hub):
@@ -715,6 +941,8 @@ def handed_on(tree: Tree) -> dict[str, dict[str, tuple[str, str]]]:
             own = {b.name for b in blocks(text)[1]}
             out[module_of(hub)] = {alias or n: (s.module, n) for s in imports(text) if not s.indent for n, alias in s.names
                                    if (alias or n) not in own}
+    for hub, place in (parted or {}).items():
+        out.setdefault(module_of(hub), {}).update({name: (module_of(rel), name) for name, rel in place.items()})
     # (a hub's name may itself be handed on by another: follow it to its file)
     for names in out.values():
         for word, (module, name) in list(names.items()):
@@ -752,6 +980,18 @@ def rewritten(rel: str, text: str, maps: dict) -> str:
     return "\n".join(lines)
 
 
+def api_names(tree: Tree) -> dict[str, tuple[str, str]]:
+    """{name: (the module that hands it on, the name)} of the door's bodies API_FILES hand on (module note 7), read from
+    their import lists as the single library has them."""
+    out = {}
+    for rel in API_FILES:
+        if tree.has(rel):
+            for s in imports(tree.text(rel)):
+                if s.module == module_of(DOOR) and not s.indent:
+                    out.update({n: (module_of(rel), n) for n, alias in s.names if not alias})
+    return out
+
+
 def bound(text: str) -> set[tuple[str, str]]:
     """What a text's imports bind, by indentation."""
     return {(s.indent, alias or n) for s in imports(text) for n, alias in s.names}
@@ -771,9 +1011,12 @@ def guard_file(family: str) -> str:
 def guard_text(family: str) -> str:
     return ('# SPDX-License-Identifier: Apache-2.0\n# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors\n'
             '"""Opt-in strategy admission for %s.\n\n'
-            "Each unit of this family imports %s_GUARDS_OK and asserts it in its entry, and the C root asserts every family's. A guard\n"
-            "whose define is read in code of more than one family belongs in core/six_lane_experiment_guards.mojo.\n"
-            '"""\nfrom std.sys.compile import is_defined\n\n\ndef _check_configuration() -> Bool:\n    return True\n\n\n'
+            "Each unit of this family imports %s_GUARDS_OK and asserts it in its entry; the single library asserts every family's\n"
+            "(core/guards_gathered.mojo). A guard whose define is read in code of more than one family belongs in\n"
+            "core/six_lane_experiment_guards.mojo. The entries below moved verbatim, in their order, from\n"
+            "core/experiment_guards_base.mojo (lane w1185, 2026-12-30), each under the comments that headed it there.\n"
+            '"""\nfrom std.sys.compile import is_defined, get_defined_int\n\n\n'
+            "def _check_configuration() -> Bool:\n    return True\n\n\n"
             "comptime %s_GUARDS_OK = _check_configuration()\n" % (NEW_GUARDS[family], family.upper(), family.upper()))
 
 
@@ -787,33 +1030,117 @@ def guard_families() -> dict[str, str]:
     return out
 
 
+GUARD_NOTE = "    # moved from core/experiment_guards_base.mojo (lane w1185)"
+
+
+def _is_code(line: str) -> bool:
+    return bool(line.strip()) and not line.strip().startswith("#")
+
+
+def guard_body(text: str) -> tuple[int, int] | None:
+    """(the first line of `_check_configuration`'s body, its `return True`) of a guard module's lines; None without one."""
+    lines = text.split("\n")
+    start = next((i for i, line in enumerate(lines) if line.startswith("def _check_configuration")), None)
+    if start is None:
+        return None
+    end = next((i for i in range(start + 1, len(lines)) if lines[i].strip() == "return True"), None)
+    return None if end is None else (start + 1, end)
+
+
+def guard_record(root: Path):
+    """(tools/experiment_guards.py, {a line of the guard file before it was split by family: its place there}); the
+    second None where that file is not in this clone (its own record check is skipped there too)."""
+    tools = str(HERE.parent)
+    if tools not in sys.path:
+        sys.path.append(tools)
+    import experiment_guards
+    before = experiment_guards.base_text(root)
+    if before is None:
+        return experiment_guards, None, None
+    order: dict[str, int] = {}
+    for i, line in enumerate(experiment_guards.body_lines(before)):
+        order.setdefault(line, i)
+    return experiment_guards, before, order
+
+
+def guard_placed(body: list[str], chunk: list[str], order: dict | None, note: bool) -> list[str]:
+    """BODY with CHUNK (a run of refusals under the comments that headed it) where the guard file they were split from
+    had them: before the first refusal of BODY that stood later there, above that refusal's own comments. At the end
+    when that file is not known, or when the chunk's refusals were added after the split (they are not judged)."""
+    key = next((order[line] for line in chunk if _is_code(line) and line in order), None) if order else None
+    at = len(body)
+    if key is not None:
+        for i, line in enumerate(body):
+            if _is_code(line) and line in order and order[line] > key:
+                at = i
+                while at > 0 and body[at - 1].strip() and not _is_code(body[at - 1]):
+                    at -= 1
+                break
+    return body[:at] + ([GUARD_NOTE] if note else []) + chunk + body[at:]
+
+
 def split_guards(tree: Tree, problems: list[str]) -> dict[str, str]:
-    """{guard file: its text} after step 4; nothing for a base that holds none of the listed refusals."""
-    family_of, moved, keep = guard_families(), {}, []
+    """{guard file: its text} after step 4; nothing for a base that holds none of the listed refusals. A refusal moves
+    with the comments that headed it (its TOMBSTONE and Restore lines, its lane's note), byte for byte; comments that
+    headed refusals of several families are carried with each (the rule of the 2026-11-04 split,
+    tools/experiment_guards.py `record_problems`), and stay in the base while a refusal under them stays. The result is
+    judged by that record check where the pre-split file is in the clone: a line dropped, doubled or out of its order
+    is a problem, and nothing is written."""
+    family_of = guard_families()
     lines = tree.text(BASE_GUARDS).split("\n")
-    for line in lines:
-        m = GUARD_RE.match(line)
-        family = family_of.get(m.group(1)) if m else None
-        if family is None:
-            keep.append(line)
-            continue
-        mine = [line]
-        while keep and keep[-1].startswith("    # ") and (
-                "Restore:" in keep[-1] or "TOMBSTONE:" in keep[-1] or "MOJOLEARN_" + m.group(1) in keep[-1]):
-            mine.insert(0, keep.pop())
-        moved.setdefault(family, []).extend(mine)
+    span = guard_body(tree.text(BASE_GUARDS))
+    if span is None:
+        problems.append("GUARDS %s: no _check_configuration body" % BASE_GUARDS)
+        return {}
+    # the body as runs: the comment lines above a run of refusals, and that run
+    groups, comments, code = [], [], []
+    for line in lines[span[0]:span[1]]:
+        if not _is_code(line) and code:
+            groups.append((comments, code))
+            comments, code = [], []
+        (code if _is_code(line) else comments).append(line)
+    groups.append((comments, code))
+    keep: list[str] = []
+    moved: dict[str, list] = {}
+    for comments, code in groups:
+        stay, by_family = [], {}
+        for line in code:
+            m = GUARD_RE.match(line)
+            family = family_of.get(m.group(1)) if m else None
+            if family is None:
+                stay.append(line)
+            else:
+                by_family.setdefault(family, []).append(line)
+        if stay or not by_family:
+            keep += comments + stay
+        for family, some in by_family.items():
+            moved.setdefault(family, []).append(comments + some)
     if not moved:
         return {}
-    out = {BASE_GUARDS: "\n".join(keep)}
-    for family, some in moved.items():
+    checker, before, order = guard_record(tree.root)
+    out = {BASE_GUARDS: "\n".join(lines[:span[0]] + keep + lines[span[1]:])}
+    for family, chunks in moved.items():
         rel = guard_file(family)
-        text = tree.text(rel) if tree.has(rel) else guard_text(family) if family in NEW_GUARDS else ""
-        end = "    return True\n"
-        if text.count(end) != 1:
+        new = not tree.has(rel)
+        text = tree.text(rel) if not new else guard_text(family) if family in NEW_GUARDS else ""
+        at = guard_body(text)
+        if at is None:
             problems.append("GUARDS %s: no one place for a refusal" % rel)
             continue
-        out[rel] = text.replace(end, "    # moved from core/experiment_guards_base.mojo (lane w1185)\n"
-                                + "\n".join(some) + "\n" + end)
+        flines = text.split("\n")
+        body = flines[at[0]:at[1]]
+        for chunk in chunks:
+            body = guard_placed(body, chunk, order, note=not new)
+        out[rel] = "\n".join(flines[:at[0]] + body + flines[at[1]:])
+    if before is not None:
+        after = {}
+        for rel in checker.guard_files(tree.root):
+            full = "src/" + rel
+            if full in out or tree.has(full):
+                after[rel] = out.get(full) or tree.text(full)
+        after.update({rel[len("src/"):]: text for rel, text in out.items()})
+        for problem in checker.record_problems(before, after):
+            problems.append("GUARDS the permanent record: " + problem)
     return out
 
 
@@ -883,10 +1210,25 @@ class Switch:
         for hub in HUBS:
             if not self.split[hub]:
                 given.update(split_hub(tree, hub, edited(hub, tree.text(hub), self.problems), self.problems))
-        self.maps = handed_on(tree.with_({**given, DOOR: edited(DOOR, tree.text(DOOR), [])} if tree.has(DOOR) else given))
+        # the files cut into parts (module note 6): each as it is after its edits, with or without a part still to cut
+        self.places: dict[str, dict[str, str]] = {}
+        for hub in PARTS:
+            if tree.has(hub):
+                self.places[hub] = part_places(tree, hub, self.problems)
+                given.update(self._parted(hub, tree.text(hub), self.problems))
+        self.maps = handed_on(tree.with_(given), self.places)
+        # (module note 7) for an importer that is not the front's own, the door's bodies come from the files that hand
+        # them on: the same maps with those names added
+        door, bodies = module_of(DOOR), api_names(tree)
+        self.api_maps = {**self.maps, door: {**self.maps.get(door, {}), **bodies}} if bodies else self.maps
+        self.slot = slot_move(tree.text(SLOT_FILE)) if tree.has(SLOT_FILE) else None
         guards = split_guards(tree, self.problems) if tree.has(BASE_GUARDS) else {}
+        for family in (NEW_GUARDS if tree.has(BASE_GUARDS) else ()):
+            if guard_file(family) not in guards and not tree.has(guard_file(family)):
+                self.problems.append("GUARDS %s: no listed refusal moves there, and the roots' edits import it"
+                                     % guard_file(family))
         self._given = {**given, **guards}
-        for rel in sorted(set(tree.files(".mojo")) | set(EDITS) | set(given) | set(guards)):
+        for rel in sorted(set(tree.files(".mojo")) | set(EDITS) | set(given) | set(guards) | set(SLOT_NAMED)):
             if not tree.has(rel) and rel not in self._given:
                 if rel in EDITS:
                     self.problems.append("EDIT %s: no such file" % rel)
@@ -894,17 +1236,40 @@ class Switch:
             self._one(rel)
         self._patches()
 
+    def _parted(self, hub: str, text: str, problems: list[str]) -> dict[str, str]:
+        """{file: text}: HUB, read as TEXT, after its edits and without its parts, and the parts' files; HUB alone, after
+        its edits, when every part is cut already."""
+        text = edited(hub, text, problems)
+        return split_part(self.tree, hub, text, self.places.get(hub, {}), problems) or {hub: text}
+
+    def maps_of(self, rel: str) -> dict:
+        """Where REL takes each handed-on name from."""
+        return self.maps if door_direct(rel) else self.api_maps
+
     def after(self, rel: str, text: str, problems: list[str]) -> str:
         """The file REL, read as TEXT, after the edits and the rewriting (a shared file or a guard: as it was split)."""
         if rel in self._given:
             text = self._given[rel]
         elif rel not in HUBS:
             text = edited(rel, text, problems)
-        return rewritten(rel, text, self.maps) if rel.endswith(".mojo") else text
+        return self.finished(rel, text)
+
+    def finished(self, rel: str, text: str) -> str:
+        """TEXT, the file REL after its edits: every mention of the state table's slot moved with its name, and each
+        handed-on name taken from the file that defines it."""
+        if self.slot and rel in SLOT_NAMED:
+            text = text.replace(*self.slot)
+        return rewritten(rel, text, self.maps_of(rel)) if rel.endswith(".mojo") else text
 
     def _one(self, rel: str) -> None:
+        if protected(rel):
+            return  # (the permanent record: never written)
         old = self.tree.text(rel) if self.tree.has(rel) else ""
         try:
+            if rel.endswith(".mojo") and any(m in old for m in self.api_maps):
+                why = unreadable(old)
+                if why:
+                    raise Refused(why)
             new = self.after(rel, old, self.problems)
             if rel.endswith(".mojo") and rel not in self._given and not (
                     rel in EDITS or rel in READS) and bound(new) != bound(old):
@@ -958,12 +1323,16 @@ class Switch:
             try:
                 if target in HUBS and not self.split[target]:
                     now = split_hub(self.tree, target, edited(target, faulty, unread), unread)
-                    pairs = [(r, self._given[r], rewritten(r, now[r], self.maps)) for r in now]
+                    pairs = [(r, self._given[r], self.finished(r, now[r])) for r in now]
+                elif target in PARTS:
+                    # (audit w1185a) a fault in a definition that moves into a part follows it there
+                    now = self._parted(target, faulty, unread)
+                    pairs = [(r, self._given[r], self.finished(r, now[r])) for r in now]
                 elif target in self._given:
                     unread.append("a file of the guards")
                     pairs = []
                 else:
-                    pairs = [(target, self.new_text(target), rewritten(target, edited(target, faulty, unread), self.maps))]
+                    pairs = [(target, self.new_text(target), self.finished(target, edited(target, faulty, unread)))]
             except Refused as problem:
                 unread.append(str(problem))
                 pairs = []
@@ -990,10 +1359,13 @@ def matrix(root: Path) -> list[str]:
     try:
         roots = capi_split.stage(m, stage)
         reads: dict[str, list] = {}
+        door_in, door_by = set(), {}   # the libraries that compile the host door, and the files of each that import it
         folders = {module_of(hub): hub for hub in (*HUBS, DOOR)}
         for unit, (order, _missing) in capi_split.closures(stage, roots, capi_split.fanout.cores_allowed()).items():
             for path in order:
                 rel = "src/" + path.relative_to(stage).as_posix()
+                if rel == DOOR:
+                    door_in.add(unit)
                 if rel in HUBS or any(rel.startswith(folder + "/") for folder, _p, _c in HUBS.values()):
                     continue   # (what the shared files take of one another is no library's use)
                 if rel not in reads:
@@ -1003,6 +1375,8 @@ def matrix(root: Path) -> list[str]:
                     hub = folders.get(s.module) or (ABI if s.module.startswith("core.abi.") else IO)
                     for name, _alias in s.names:
                         users.setdefault(hub, {}).setdefault(name, set()).add(unit)
+                    if s.module == module_of(DOOR):
+                        door_by.setdefault(unit, set()).add(rel)
         everyone = {name for name, _root in roots}
     finally:
         shutil.rmtree(stage, ignore_errors=True)
@@ -1018,6 +1392,15 @@ def matrix(root: Path) -> list[str]:
             out.append("\t".join([hub, name, place.get(name, "-"), str(len(units)),
                                   "all" if units == everyone else "%d of %d" % (len(units), len(everyone)),
                                   ",".join(sorted(units))]))
+    # (audit w1185a) THE HOST DOOR: the libraries whose closure holds the file itself, and for each the files of its
+    # closure that import it. After the switch the front alone should be listed; another library's files name the import
+    # to turn to core/host_door_api.mojo (apply_plan.md, "the host door")
+    out.append("\t".join([DOOR, "(the file itself)", "-", str(len(door_in)),
+                          "all" if door_in == everyone else "%d of %d" % (len(door_in), len(everyone)),
+                          ",".join(sorted(door_in))]))
+    for unit in sorted(door_in):
+        out.append("\t".join([DOOR, "(imported in %s by)" % unit, "-", str(len(door_by.get(unit, ()))), "",
+                              ",".join(sorted(door_by.get(unit, ())))]))
     return out
 
 
@@ -1046,6 +1429,10 @@ def main(argv=None) -> int:
         print("PROBLEM " + problem)
     if switch.problems:
         print("abi_split_apply: %d problems; nothing written" % len(switch.problems))
+        return 1
+    kept = sorted(rel for rel in switch.changed if protected(rel))
+    if kept:
+        print("abi_split_apply: the permanent record would be written (%s); nothing written" % ", ".join(kept))
         return 1
     if args.apply:
         for rel, text in switch.changed.items():

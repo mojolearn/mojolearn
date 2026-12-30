@@ -40,25 +40,39 @@ def _label_codes(src: Int, n: Int, integer: Int, classes_at: Int) raises -> Int:
     var found = List[UInt64](length=count, fill=UInt64(0))
     try:
         X_PREP_STORE.get_or_create_ptr()[].read(x_prep_ctx(), words, Int(found.unsafe_ptr()), 2 * count)
-    except error:
         _freed(words)
+    except error:
+        # (audit w1185a) as the caller's three calls did it: the words' slot freed if it can be, the codes' slot freed, the
+        # first refusal raised. A free that fails here no longer hides it, nor leaves the codes' slot behind
+        try:
+            _freed(words)
+        except:
+            pass  # (freed above, or it cannot be: the refusal below stands)
         _freed(slot)
         raise error^
-    _freed(words)
     MutPointer[List[UInt64], MutUntrackedOrigin](unsafe_from_address=classes_at)[] = found^
     return slot
 
 
 def _recoded(codes: Int, n: Int, k: Int, table_at: Int) raises -> Int:
-    """The codes of slot `codes` through the table, in a fresh slot; the old one is freed where that was done."""
+    """The codes of slot `codes` through the table, in a fresh slot; the old one is freed where that was done. A code
+    outside the table: -1, and the old slot stays its caller's."""
     var slot = codes_mapped_device(codes, n, k, table_at)
     if slot >= 0:
-        _freed(codes)
+        try:
+            _freed(codes)
+        except error:
+            # (audit w1185a) the caller still names the old slot and never learns of the new one: it is freed here
+            _freed(slot)
+            raise error^
     return slot
 
 
 def _labelled(src: Int, n: Int, width: Int, k: Int, words: Int, table_at: Int) raises -> Int:
     """The table's element of the class each row names, in a fresh slot."""
+    if n * words < 1:
+        # (audit w1185a) XP_DEV_CREATE's own refusal, which the caller's first call raised for an answer of no row
+        raise Error("x_prep: a hand-off slot holds at least one word")
     var slot = _made(n * words)
     try:
         if answer_labels_device(src, n, 1, width, k, words, slot, table_at) == 0:
