@@ -28300,3 +28300,18 @@ No experiment and no default path; bits none. Each is recoverable at the parent 
   deleted by `e997f59ff1`; code recoverable at `e997f59ff1^`. File: src/svm/checks/pinned_argreduce.mojo. Bits: none.
 - Restore: `git apply experiments/removed/MOJOLEARN_SVM_SCHED_RARY_TREE.patch`, take the define and its branch from
   `48f92b1965`, then delete the refusal in core/experiment_guards_kernel.mojo.
+
+## The host steps of an IVF index over several devices (2026-12-30, lane w1139)
+
+No experiment. `IVFIndex(devices=...)` planned its cut, merged its parts' answers and took the root on the host; it is
+cut, searched, merged and rooted on the devices now (ivf/parts_device.mojo, the operations IVF_OP_PARTS_* and
+IVF_OP_PART_* of ivf/ivf_entry_table.mojo). Bits: a `fast` library's answers over several devices change (its parts take
+the scan its one-device search takes); an `identical` library's are the one-device answers, as before.
+
+- `a7cfaafa4f`: `ivf_shard_plan_host`, `ivf_merge_shards_host`, `ivf_finalize_distances_host` (ivf/index_arrays_impl.mojo),
+  their `_run` forms, and the parallel IVF entries ivf/parallel_ivf_entry_device.mojo and _host.mojo, which only a check
+  called; the host cut of the queries into batches (`ivf_query_batches`) and the host layout and list sizes nothing read.
+- `e1dd165a35`: the device merge, root and plan kernels of parallel/shard_merge_device.mojo that nothing in the library
+  launched; the PARALLEL_TABLE_IVF layouts and calls of core/parallel_entry_table.mojo; the partial-storage flag of the
+  IVF entry and of both columns' searches, which only a part's search passed.
+- Recoverable at `817c7d385c`. No patch and no refusal: no define selected one.

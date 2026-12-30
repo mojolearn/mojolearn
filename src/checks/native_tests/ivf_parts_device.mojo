@@ -23,8 +23,8 @@ and 5, 16 from 0, 36 from 1, 64 from 2: the answer is 4 3 5 0 1 2.
 
 The parts lie on the devices of MOJOLEARN_IVF_PARTS_DEVICES (a comma list; default 0), dealt in turn: "0,1" runs the copies
 between two GPUs. The cases share the devices' contexts, so they run in order.
-Fault arms: core/sabotage w1139_*.patch (a part dropped, the tie order turned, the root before the merge, a cut one row
-late).
+Fault arms: ivf/checks/sabotage/w1139_*.patch (a part dropped, the tie order turned, the root left out, a cut one row
+late) make this check fail too.
 """
 from std.os import getenv
 from std.testing import TestSuite
@@ -113,11 +113,13 @@ def _parts_search(index: SmallIndex, resident: Bool, parts: Int, queries: List[F
         finally:
             device_plan_exit()
     var handles = List[Int]()
+    var spans = index.spans()
+    if resident:
+        spans = IvfIndexSpans(0, 0, 0, 0, 0)  # the rows come from the resident index: no address is read
     for p in range(parts):  # driver-loop: over the parts
         _on(devices[p % len(devices)])
         try:
-            handles.append(ivf_part_prepare_call(
-                _entry(), source, IvfIndexSpans(0, 0, 0, 0, 0) if resident else index.spans(), index.words(), parts, p))
+            handles.append(ivf_part_prepare_call(_entry(), source, spans, index.words(), parts, p))
         finally:
             device_plan_exit()
     if resident:
