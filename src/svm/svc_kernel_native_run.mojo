@@ -44,7 +44,9 @@ struct SvcQueryPlan(Movable):
     and writes the result at `dst`. `resident`: the device entry reads each
     machine from slot (its index) of `lease` and writes the query's two
     status words at `status` (two int32); the query is then the host
-    words at `x` or the device slot a negative `x` names."""
+    words at `x` or the device slot a negative `x` names. `there` (lane
+    w1132b): one hand-off slot's word a machine, whose decisions the device
+    entry leaves in it; the caller joins them for the epilogue."""
     var machines: List[SvcMachine]
     var settings: SvcOperationSettings
     var x: Int
@@ -57,6 +59,7 @@ struct SvcQueryPlan(Movable):
     var lease: Int
     var status: Int
     var decisions: Int
+    var there: List[Int]
     var epilogue: Int
     var pairs: Int
     var pair_codes: Int
@@ -78,6 +81,7 @@ struct SvcQueryPlan(Movable):
         self.lease = 0
         self.status = 0
         self.decisions = 0
+        self.there = List[Int]()
         self.epilogue = SVC_EPILOGUE_NONE
         self.pairs = 0
         self.pair_codes = 0
@@ -106,7 +110,8 @@ def svc_machines_run(drivers: SvcDrivers, plan: SvcQueryPlan) raises -> Bool:
             features = supports
             vectors = plan.machines[m].dual
         _ = drivers.query(SvcQueryRequest(x, plan.machines[m].dual if supports > 0 else 0,
-            vectors if supports > 0 else 0, plan.decisions + 4 * plan.rows * m, plan.status,
+            vectors if supports > 0 else 0,
+            plan.there[m] if len(plan.there) > 0 else plan.decisions + 4 * plan.rows * m, plan.status,
             plan.rows, features, supports, plan.settings.kernel, plan.settings.degree, plan.predict_class,
             plan.lease, m, plan.resident,
             plan.machines[m].bias, plan.label0, plan.label1, plan.settings.gamma, plan.settings.cache_mib,
@@ -124,10 +129,16 @@ def svc_query_run(drivers: SvcDrivers, plan: SvcQueryPlan) raises -> Bool:
     flagged and nothing after the flagged machine ran."""
     if not svc_machines_run(drivers, plan):
         return False
-    if plan.epilogue != SVC_EPILOGUE_NONE and plan.rows > 0:
-        _ = drivers.epilogue(plan.epilogue, plan.decisions, plan.pair_codes if plan.pairs > 0 else 0, plan.ab,
-                             plan.dst, plan.rows, plan.pairs, plan.classes, 0, 0.0, plan.epilogue_label1)
+    svc_epilogue_run(drivers, plan, plan.decisions)
     return True
+
+
+def svc_epilogue_run(drivers: SvcDrivers, plan: SvcQueryPlan, decisions: Int) raises:
+    """`svc_query_run`'s epilogue over the machines' decisions, machine-major at the host address `decisions` or in the
+    hand-off slot a negative word names (lane w1132b)."""
+    if plan.epilogue != SVC_EPILOGUE_NONE and plan.rows > 0:
+        _ = drivers.epilogue(plan.epilogue, decisions, plan.pair_codes if plan.pairs > 0 else 0, plan.ab,
+                             plan.dst, plan.rows, plan.pairs, plan.classes, 0, 0.0, plan.epilogue_label1)
 
 
 @fieldwise_init
