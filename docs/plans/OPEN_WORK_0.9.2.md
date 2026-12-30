@@ -2221,6 +2221,4 @@ array crosses, the call works today and the crossing is counted in the session's
 | An estimator over estimators runs its members twice when a gradient is asked | w1106a | the first run's answers kept for the rule (`src/autograd/member_compose.mojo` `_members`) |
 | The integer-result codes in a leaf of their own, so that an edit of `src/autograd/op_declared.mojo` does not rebuild every unit with a session | w1135 | OPR_*, `op_result_ints` and their codes moved; three importers and one arm |
 | The GIL-free mark on entry references: set by the tree members, no longer needed by any image | w1136a | the mark, its removal and its callers deleted together, after reading each caller |
-| Comments that name files since moved (`core/select_member.mojo`, `core/prep_member.mojo`, `core/linear_route.mojo`) | w1136a | about 75 lines of text; an edit of them rebuilds those units, so with another change of the same files |
-| Tests over device slots not written: a Cox fit with a spline baseline, CauseSpecificCoxFitter, a chain fold that lacks a class, a series with a gap, an ETS that needs positive data | w1132c | a hand-worked value for each |
 | A bootstrapped forest counts draws where scikit-learn counts distinct rows when a NaN meets a split that saw none | w1101 | Andrew's decision; matching costs every bootstrapped fit a pass over its drawn rows |
