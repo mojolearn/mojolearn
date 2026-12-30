@@ -115,7 +115,7 @@ def _asked_of_classes(operation: Int, ask: RuleAsk, mut made: RuleMade) raises -
         return True
     if rule_rows_selectors(operation, ask, made):  # the selectors over an estimator (unit meta)
         return True
-    if rule_rows_nlme(operation, ask, made):  # the nonlinear mixed-effects fits': words alone so far (unit pharma)
+    if rule_rows_nlme(operation, ask, made):  # the nonlinear mixed-effects fits' (unit pharma)
         return True
     return rule_rows_extractors(operation, ask, made)  # PatchExtractor's (unit image)
 
