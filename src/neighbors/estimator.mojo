@@ -134,6 +134,7 @@ from model_selection.msel_device_x import msel_device_x_f32
 from core.zero_row_device import device_first_zero_row, device_first_negative_word
 from core.core_devctx_slot import CORE_DEVCTX_SLOT  # the slot of every context these searches run on
 from core.sort_key_words import float_to_sortable
+from neighbors.pair_order import pair_in_order
 from neighbors.parts_merge_device import PartPlace, parts_put
 
 # TOMBSTONE: MOJOLEARN_KNN_FAST_REFINE (NEUTRAL / REVERTED: rab5-knnref istella +3.7%, taxi -1.5%, recall identical) deleted 2026-11-15 by lane/expdel-06-base-cluster-kernel; code recoverable at 1fadfcc7b3.
@@ -1277,7 +1278,8 @@ def knn_order_scan_kernel(pd: _KFP, pi: _KUP, keys: _KKP, state: _KIP, n_q: Int3
     order. state 1: no NaN and no -0.0, so the order has ONE answer, the
     ascending (distance, index) order (indices are distinct): the row's keys
     go to `keys` (padded with the largest key) for the block sort. state 2:
-    a NaN or a -0.0: the insertion sort's exact statements, in place."""
+    a NaN or a -0.0: the host column's insertion sort, in place, by the one
+    compare (neighbors/pair_order.mojo: a NaN last, by row)."""
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i >= Int(n_q):
         return
@@ -1295,7 +1297,7 @@ def knn_order_scan_kernel(pd: _KFP, pi: _KUP, keys: _KKP, state: _KIP, n_q: Int3
             var dp = pd.unsafe_load(base + a - 1)
             var ip = pi.unsafe_load(base + a - 1)
             var iv = pi.unsafe_load(base + a)
-            if not (dp < dv or (dp == dv and ip <= iv)):
+            if not pair_in_order(dp, ip, dv, iv):
                 sorted_already = False
     if sorted_already:
         state.unsafe_store(i, Int32(0))
@@ -1314,7 +1316,7 @@ def knn_order_scan_kernel(pd: _KFP, pi: _KUP, keys: _KKP, state: _KIP, n_q: Int3
         while b >= 0:
             var db = pd.unsafe_load(base + b)
             var ib = pi.unsafe_load(base + b)
-            if db < dv or (db == dv and ib <= iv):
+            if pair_in_order(db, ib, dv, iv):
                 break
             pd.unsafe_store(base + b + 1, db)
             pi.unsafe_store(base + b + 1, ib)

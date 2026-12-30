@@ -63,8 +63,8 @@ what this file states once:
                            merge over index tiles all return, then the
                            estimator's own host insertion sort by
                            `(distance, index)` (`neighbors/estimator.mojo:
-                           664-682`), whose compare is `db < dv or (db == dv
-                           and ib <= iv)`.
+                           664-682`), whose compare is `pair_in_order`
+                           (`neighbors/pair_order.mojo`: a NaN last).
   `host_unique_labels`     `getUniquelabels`, `neighbors/impl/label/
                            classlabels.mojo:62-92` (DEVIATION 541, a host
                            sort and unique already).
@@ -416,6 +416,7 @@ def host_l2_expanded_cell_ptr(
 # float order of the input, and in `identical` every NaN is one key after +inf (`twiddle_v`, the vector form, does the
 # same; the scalar form here kept a NaN's own bits, so a NaN distance with the sign bit set was the nearest on the host).
 from core.sort_key_words import float_sort_key as host_twiddle_in
+from neighbors.pair_order import pair_in_order
 
 
 @always_inline
@@ -457,7 +458,7 @@ def host_select_k(
         while b >= 0:
             var db = out_dist[base + b]
             var ib = out_idx[base + b]
-            if db < dv or (db == dv and ib <= iv):
+            if pair_in_order(db, ib, dv, iv):
                 break
             out_dist[base + b + 1] = db
             out_idx[base + b + 1] = ib
@@ -682,7 +683,7 @@ def _host_block_finish(
         while b >= 0:
             var db = odp.unsafe_load(base + b)
             var ib = oip.unsafe_load(base + b)
-            if db < dv or (db == dv and ib <= iv):
+            if pair_in_order(db, ib, dv, iv):
                 break
             odp.unsafe_store(base + b + 1, db)
             oip.unsafe_store(base + b + 1, ib)
