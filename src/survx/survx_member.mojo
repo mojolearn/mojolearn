@@ -82,7 +82,7 @@ handle is one state's), the entries are API tables published once. So its C call
 store is one process slot by name. SERIAL BY NATURE here: admission, p-sized statistics, the cause loop of the
 cause-specific fit (a handful of causes, each fit parallel inside); every n-sized step is the requests' RUN.
 """
-from std.memory import unsafe_memcpy, bitcast
+from std.memory import ArcPointer, unsafe_memcpy, bitcast
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_U8, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW,
     MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
@@ -94,7 +94,8 @@ from core.member_abi import (
 from core.member_abi import MEMBER_DEVICE_X_QUERY  # lane w1132c
 from core.member_device_io import MemberHanded, member_handoff_finite, member_handoff_route, member_word_view
 from core.member_abi import MEMBER_DEVICE_Y_FIT
-from core.member_device_io import member_handoff_below, member_handoff_new, member_x_word
+from core.member_abi import MEMBER_HOME_HANDOFF
+from core.member_device_io import member_handoff_below, member_handoff_new, member_handoff_read, member_x_word
 from core.member_predict_dst import MemberLeft
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -262,6 +263,8 @@ struct SurvxForest(Copyable, Movable, Defaultable):
     var handle: Int
     var result: List[Float32]
     var result_cols: Int
+    # (lane w1132d) the last prediction of rows that lie in a slot, in a slot of float32 words (one or none; `result` is empty)
+    var kept: List[ArcPointer[MemberLeft]]
     # task T17: oob_score=True's outputs (empty without it: nothing is kept for a fit that did not ask)
     var oob: List[Float64]
     var oob_score: List[Float64]
@@ -285,6 +288,7 @@ struct SurvxForest(Copyable, Movable, Defaultable):
         self.handle = 0
         self.result = List[Float32]()
         self.result_cols = 0
+        self.kept = List[ArcPointer[MemberLeft]]()
         self.oob = List[Float64]()
         self.oob_score = List[Float64]()
         self.missing = List[UInt8]()
@@ -316,8 +320,8 @@ struct SurvxSlot(Copyable, Movable, Defaultable):
 # the slot to the store's cell); name and version moved together. V4 (task T17): SurvxForest holds the out-of-bag
 # prediction and score (two lists), so the slot's layout changed; name and version moved together. V5: SurvxForest holds
 # the missing sides and the MISSING model's words. V6: and the nodes' training rows. V7 (lane w1132c): SurvFitBlocks holds
-# a read's answer left in a slot.
-comptime _STORE = MemberStore[SurvxSlot, "MojolearnSurvxMemberStoreV7", 7, "survx", _CHUNK, _INDEX_SPAN]
+# a read's answer left in a slot. V8 (lane w1132d): SurvxForest too.
+comptime _STORE = MemberStore[SurvxSlot, "MojolearnSurvxMemberStoreV8", 8, "survx", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[SurvxSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -1445,9 +1449,27 @@ def _rsf_predict(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
     var n_trees = Int(forest.scalars[2])
     var nodes = Int(forest.scalars[3])
     var t_count = max(slots - 1, 0)
-    var chf = List[Float32](unsafe_uninit_length=max(n * t_count, 1))
-    var surv = List[Float32](unsafe_uninit_length=max(n * t_count, 1))
-    var risk = List[Float32](unsafe_uninit_length=max(n, 1))
+    # (lane w1132d) rows in a slot: the asked answer in a slot of the call's own, which the state keeps for the caller's RESULT;
+    # no other output leaves the device (`rsf_outputs`), so the three host buffers are one word each. One compare otherwise
+    var there = call[].x.data < 0
+    var words = n if which == RSF_PREDICT_RISK else n * t_count
+    var kept = List[ArcPointer[MemberLeft]]()
+    if there and words > 0:
+        kept.append(ArcPointer(MemberLeft(member_handoff_new(call[].route, n, words // n))))
+    var chf = List[Float32](unsafe_uninit_length=1 if there else max(n * t_count, 1))
+    var surv = List[Float32](unsafe_uninit_length=1 if there else max(n * t_count, 1))
+    var risk = List[Float32](unsafe_uninit_length=1 if there else max(n, 1))
+    var chf_at = Int(chf.unsafe_ptr())
+    var surv_at = Int(surv.unsafe_ptr())
+    var risk_at = Int(risk.unsafe_ptr())
+    if len(kept) > 0:
+        var word = member_x_word(kept[0][].slot.view())
+        if which == RSF_PREDICT_CHF:
+            chf_at = word
+        elif which == RSF_PREDICT_SURVIVAL:
+            surv_at = word
+        else:
+            risk_at = word
     var outputs = rsf_outputs(which)
     var table = call[].route.third
     # X is read once, by the table: finite rows are answered by the plain walk; for an X with a NaN the table answers 1 and
@@ -1460,8 +1482,7 @@ def _rsf_predict(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
                                  Int(forest.curves.unsafe_ptr())]
             var rw: List[Int] = [n_trees, slots, nodes]
             forest.handle = entry_ref_call(table, RSF_OP_RESIDENT, ra, rw, List[Float64]())
-        var qa: List[Int] = [call[].x.data, Int(chf.unsafe_ptr()), Int(surv.unsafe_ptr()), Int(risk.unsafe_ptr()),
-                             Int(forest.colid.unsafe_ptr())]
+        var qa: List[Int] = [call[].x.data, chf_at, surv_at, risk_at, Int(forest.colid.unsafe_ptr())]
         var qw: List[Int] = [n, d, n_trees, slots, nodes, outputs, forest.handle, 0]
         if entry_ref_call(table, RSF_OP_PREDICT_RESIDENT, qa, qw, List[Float64]()) != 0:
             _rsf_make_words(forest)
@@ -1471,8 +1492,7 @@ def _rsf_predict(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
     else:
         var pa: List[Int] = [call[].x.data, Int(forest.offsets.unsafe_ptr()), Int(forest.colid.unsafe_ptr()),
                              Int(forest.quesval.unsafe_ptr()), Int(forest.left.unsafe_ptr()),
-                             Int(forest.curves.unsafe_ptr()), Int(chf.unsafe_ptr()), Int(surv.unsafe_ptr()),
-                             Int(risk.unsafe_ptr())]
+                             Int(forest.curves.unsafe_ptr()), chf_at, surv_at, risk_at]
         var pw: List[Int] = [n, d, n_trees, slots, nodes, outputs, 0]
         if entry_ref_call(table, RSF_OP_PREDICT, pa, pw, List[Float64]()) != 0:
             _rsf_make_words(forest)
@@ -1482,7 +1502,10 @@ def _rsf_predict(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
     # the asked output's buffer becomes the RESULT by swap (lane care-survival: it was copied, n x T words); each
     # buffer is exactly its output's size whenever that size is positive
     forest.result = List[Float32]()
-    if which == RSF_PREDICT_CHF:
+    forest.kept = kept^
+    if there:
+        forest.result_cols = 0 if which == RSF_PREDICT_RISK else t_count
+    elif which == RSF_PREDICT_CHF:
         if n * t_count > 0:
             swap(forest.result, chf)
         forest.result_cols = t_count
@@ -1499,10 +1522,18 @@ def _rsf_predict(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
     _ = len(risk)
 
 
-def _rsf_export(forest: SurvxForest, fitted: Bool, mut call: MemberCall) raises:
+def _rsf_export(mut forest: SurvxForest, fitted: Bool, mut call: MemberCall) raises:
     if not fitted:
         raise Error("NotFittedError: This RandomSurvivalForest instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     var block = call.block
+    if len(forest.kept) > 0 and block == MEMBER_BLOCK_FAMILY + SURV_RESULT_BLOCK and (
+            call.flags & MEMBER_BLOCK_BY_INDEX) == 0 and call.dst.home != MEMBER_HOME_HANDOFF:
+        # (lane w1132d) the last prediction, in a slot, read by a caller of host words: home once, counted, the slot freed
+        ref h = forest.kept[0][].slot
+        var home = List[Float32](length=h.rows * h.cols, fill=Float32(0))
+        member_handoff_read(h, Int(home.unsafe_ptr()))
+        forest.result = home^
+        forest.kept = List[ArcPointer[MemberLeft]]()
     var has_oob = len(forest.oob_score) > 0
     var has_sides = len(forest.missing) > 0
     var last = 1 + SURVX_RSF_BLOCKS + (SURVX_RSF_OOB_BLOCKS if has_oob else 0)
@@ -1552,7 +1583,13 @@ def _rsf_export(forest: SurvxForest, fitted: Bool, mut call: MemberCall) raises:
         call.dst = MemberMatrix(Int(forest.node_rows.unsafe_ptr()), 1, len(forest.node_rows), MEMBER_I32)
     elif block == MEMBER_BLOCK_FAMILY + SURV_RESULT_BLOCK:
         var c = forest.result_cols
-        if c <= 0:
+        if len(forest.kept) > 0 and call.dst.home == MEMBER_HOME_HANDOFF:
+            # (lane w1132d) a caller that keeps answers on the device: the slot, a vector as one row, as below
+            call.dst = forest.kept[0][].slot.view()
+            if c <= 0:
+                call.dst = MemberMatrix(call.dst.data, 1, call.dst.rows, MEMBER_F32)
+                call.dst.home = MEMBER_HOME_HANDOFF
+        elif c <= 0:
             call.dst = MemberMatrix(Int(forest.result.unsafe_ptr()), 1, len(forest.result), MEMBER_F32)
         else:
             call.dst = MemberMatrix(Int(forest.result.unsafe_ptr()), len(forest.result) // c, c, MEMBER_F32)
@@ -1746,7 +1783,7 @@ def _survx_member(operation: Int, address: Int) raises -> Int:
                 if member_handoff_route(call[].route):
                     # (lane w1132b) its fit too: the forest's one upload and the out-of-bag walk's take the slot's word
                     # (ensemble/device_layout.mojo `upload_forest_x`), and test it; y stays the caller's host words
-                    return _CAPABILITIES | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_X_FIT
+                    return _CAPABILITIES | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_X_QUERY | MEMBER_DEVICE_X_FIT
             except:
                 pass
         if member_handoff_route(call[].route):
