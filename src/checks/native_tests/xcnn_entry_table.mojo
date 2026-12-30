@@ -331,7 +331,7 @@ def case_adaptive_pool() raises:
     _refuses_call(XC_ADAPTIVE_POOL, [0, 0, 0], [1, 1, 1, 1, 1, 1, 5], "x_cnn adaptive pool: kind in 0..3")
 
 def case_graph_op() raises:
-    _refuses_call(XC_GRAPH_OP, [0, 0, 0, 0, 0], [1, 1, 0, 4], "x_cnn graph op: kind in 0..3")
+    _refuses_call(XC_GRAPH_OP, [0, 0, 0, 0, 0], [1, 1, 0, 7], "x_cnn graph op: kind in 0..6")
 
 def case_csr_build() raises:
     var rows: List[Int32] = [1]
