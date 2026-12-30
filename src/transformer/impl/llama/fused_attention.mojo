@@ -2002,47 +2002,6 @@ def absmax_partial_kernel(
         part.unsafe_store(Int(block_idx.x), red.unsafe_load(0))
 
 
-def device_absmax(
-    ctx: DeviceContext, mut buf: DeviceBuffer[DType.float32], n: Int
-) raises -> Float64:
-    """`max |buf[0:n]|` as a Float64, `+inf` if any element is not finite."""
-    if n <= 0:
-        return 0.0
-    var blocks = (n + ABSMAX_TPB - 1) // ABSMAX_TPB
-    if blocks > ABSMAX_BLOCKS:
-        blocks = ABSMAX_BLOCKS
-    step_count_device_alloc()
-    var part = ctx.enqueue_create_buffer[DType.float32](blocks)
-    step_count_sync()
-    ctx.synchronize()
-    step_count_launch()
-    ctx.enqueue_function[absmax_partial_kernel](
-        part.unsafe_ptr(),
-        buf.unsafe_ptr(),
-        Int32(n),
-        grid_dim=(blocks, 1, 1),
-        block_dim=(ABSMAX_TPB, 1, 1),
-    )
-    step_count_sync()
-    ctx.synchronize()
-    step_count_host_alloc()
-    var host = ctx.enqueue_create_host_buffer[DType.float32](blocks)
-    step_count_sync()
-    ctx.synchronize()
-    step_count_d2h()
-    ctx.enqueue_copy(dst_ptr=host.unsafe_ptr(), src_buf=part)
-    step_count_sync()
-    ctx.synchronize()
-    var m = Float32(0.0)
-    for i in range(blocks):  # small-loop(blocks: absmax partials, at most ABSMAX_BLOCKS): max fold of the device reduction partials
-        var v = host.unsafe_ptr().unsafe_load(i)
-        if v > m:
-            m = v
-    _ = host^
-    _ = part^
-    return Float64(m)
-
-
 def _absmax_blocks(n: Int) -> Int:
     if n <= 0:
         return 0
@@ -2220,17 +2179,15 @@ def device_absmax4(
     b2_p: MutPointer[Float32, MutAnyOrigin], n2: Int,
     b3_p: MutPointer[Float32, MutAnyOrigin], n3: Int,
 ) raises -> StaticTuple[Float64, 4]:
-    """`device_absmax` of up to four buffers with ONE wait (lane/neural-apple,
-    2026-09-28). Each buffer's partials are the same `absmax_partial_kernel`
-    launch at the same grid as `device_absmax` gives it, written to its own
-    slice of one partial buffer; one copy brings every slice home and the
-    host folds each slice exactly as `device_absmax` does. `max` of the
-    same partials is the same value, so every result equals the four
-    separate calls bit for bit (a regime BOUND; nothing reaches the card).
-    `device_absmax` spends four waits per buffer (allocation, kernel, host
+    """`max |buf[0:n]|` as a Float64, `+inf` if any element is not finite, of
+    up to four buffers with ONE wait (lane/neural-apple, 2026-09-28). Each
+    buffer's partials are one `absmax_partial_kernel` launch written to its
+    own slice of one partial buffer; one copy brings every slice home and the
+    host folds each slice (a regime BOUND; nothing reaches the card). One
+    call per buffer spent four waits each (allocation, kernel, host
     allocation, copy); on Apple a wait with pending work is the step's
     dominant cost (memory: metal-cost-is-syncs-not-launches). A buffer with
-    `n <= 0` reads 0.0 and launches nothing, as `device_absmax` returns."""
+    `n <= 0` reads 0.0 and launches nothing."""
     comptime if IDN_ATTN_SCAN_CACHE:
         return _device_absmax4_cached(ctx, b0_p, n0, b1_p, n1, b2_p, n2, b3_p, n3)
     var k0 = _absmax_blocks(n0)

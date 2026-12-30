@@ -65,7 +65,7 @@ struct CausalModelWords(Copyable, Movable):
 
     # Process counter value given when the owner was built; 0 = not built.
     var generation: Int
-    # `causal_layer_kind` word of the model's layer kind.
+    # The model's layer kind (transformer/causal_layer_run.mojo CAUSAL_LAYER_*).
     var kind: Int
     var width: Int
     var vocab: Int

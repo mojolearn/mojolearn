@@ -15,7 +15,7 @@ contract):
 | reference | lines | here |
 |---|---|---|
 | `LlamaRMSNorm.forward` | :62-67 | `llama_rms_norm_kernel`, `llama_rms_norm` |
-| `LlamaRotaryEmbedding.compute_default_rope_parameters` | :93-109 | `llama_rope_inv_freq_host` |
+| `LlamaRotaryEmbedding.compute_default_rope_parameters` | :93-109 | `llama_rope_inv_freq_scaled_host` |
 | `LlamaRotaryEmbedding.forward` | :113-127 | `llama_rope_table_kernel`, `LlamaRopeTable` |
 | `rotate_half` + `apply_rotary_pos_emb` | :130-134, :138-160 | `apply_rotary_pos_emb_kernel`, `apply_rotary_pos_emb` |
 | `repeat_kv` | :179-188 | an INDEX MAP, `h // n_rep`; a copy, never materialized |
@@ -66,7 +66,7 @@ is a cross-lane BLOCKER, not a preference. See DEVIATION 1025 below.
 THE LANE'S OWN NEW ARITHMETIC IS ROPE, SOFTMAX AND THE VALUE SUM
 ------------------------------------------------------------------
 Contract section 0's founding sentence. In this file that is
-`llama_rope_inv_freq_host` (S6), `llama_rope_table_kernel` (S7, S8),
+`llama_rope_inv_freq_scaled_host` (S6), `llama_rope_table_kernel` (S7, S8),
 `apply_rotary_pos_emb_kernel` (S9, S10), `attn_mask_kernel` (S13),
 `attn_max_kernel` (S14), `attn_exp_kernel` (S15, S16),
 `attn_denom_kernel` (S17), `attn_weights_kernel` (S18) and
@@ -2272,11 +2272,13 @@ def llama_norm(
 # ===========================================================================
 
 
-def llama_rope_inv_freq_host(
-    theta: Float32, head_dim: Int
+def llama_rope_inv_freq_scaled_host(
+    opts: BlockOptions, rope_dim: Int
 ) raises -> List[Float32]:
-    """S6, on the HOST, once per `(theta, head_dim)`. Contract section 4's
-    S6 row.
+    """S6 under the record, the DEVICE FILE's transcription (the oracle's
+    is `transformer_oracle.mojo::rope_inv_freq_scaled`; the two share
+    only the seam functions). HOST, once per configuration. Contract section
+    4's S6 row, for the default record:
 
         e   = ftz(identical_div(Float32(2*i), Float32(head_dim)))
         inv = ftz(identical_div(1.0, portable_powf(theta, e)))
@@ -2285,34 +2287,8 @@ def llama_rope_inv_freq_host(
     the host's libm is IDENTITY_PATHS row 18 applied to a table: cross-vendor
     is cross-HOST for a constant, and three build machines with three libms
     would seed three different rotary tables that no device stage could
-    explain. Contract DEVIATION 809.
-
-    `portable_powf` is `portable_expf(p * portable_logf(x))`. The syntactic
-    `*` in it is the numerics lane's spelling, not this lane's; it feeds a
-    function ARGUMENT and has no neighboring add to be contracted into, so
-    it is not an FMA hazard here. That is an argument, not a measurement.
-
-    NOT FLUSHED-AND-DONE: the result list is uploaded verbatim and the
-    device flushes on load like every other operand (DEVIATION 1026).
-    """
-    if head_dim <= 0 or head_dim % 2 != 0:
-        raise Error("transformer: rope needs an even positive head_dim")
-    var half = head_dim // 2
-    var out = List[Float32]()
-    for i in range(half):
-        var e = ftz(identical_div(Float32(2 * i), Float32(head_dim)))
-        var p = portable_powf(theta, e)
-        out.append(ftz(identical_div(Float32(1.0), p)))
-    return out^
-
-
-def llama_rope_inv_freq_scaled_host(
-    opts: BlockOptions, rope_dim: Int
-) raises -> List[Float32]:
-    """S6 under the record, the DEVICE FILE's transcription (the oracle's
-    is `transformer_oracle.mojo::rope_inv_freq_scaled`; the two share
-    only the seam functions). HOST, once per configuration, like S6 has
-    always been.
+    explain. Contract DEVIATION 809. The result list is uploaded verbatim and
+    the device flushes on load like every other operand (DEVIATION 1026).
 
     DEVIATION 2930: the base is `opts.rope_theta`, S6's arithmetic otherwise
     (`e = 2i / rope_dim`, `inv = 1 / theta**e`, `identical_div` and
@@ -2747,49 +2723,6 @@ def apply_rotary_pos_emb(
 # ===========================================================================
 
 
-def kv_append_kernel(
-    new_cache: MutPointer[Float32, MutAnyOrigin],
-    old_cache: MutPointer[Float32, MutAnyOrigin],
-    fresh: MutPointer[Float32, MutAnyOrigin],
-    b_in: Int32,
-    l_in: Int32,
-    nkv_in: Int32,
-    hd_in: Int32,
-    s_old_in: Int32,
-):
-    """One thread per cell of the NEW `[B, n_kv, S_new, head_dim]` cache.
-
-    Slot `j < s_old` copies the old cache (which is packed at stride
-    `s_old`); slot `j >= s_old` copies `fresh`, which is token-major
-    `[M, n_kv*head_dim]`, at token `j - s_old`.
-
-    **CACHE SLOT `j` IS ABSOLUTE POSITION `j`**, which holds because
-    DEVIATION 1028 refuses a call whose `pos0` is not `s_old`.
-    """
-    var b = Int(b_in)
-    var l = Int(l_in)
-    var nkv = Int(nkv_in)
-    var hd = Int(hd_in)
-    var s_old = Int(s_old_in)
-    var s_new = s_old + l
-    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if i >= b * nkv * s_new * hd:
-        return
-    var d = i % hd
-    var rest = i // hd
-    var j = rest % s_new
-    var rest2 = rest // s_new
-    var kvh = rest2 % nkv
-    var bb = rest2 // nkv
-    var v: Float32
-    if j < s_old:
-        v = old_cache.unsafe_load(((bb * nkv + kvh) * s_old + j) * hd + d)
-    else:
-        var t = j - s_old
-        v = fresh.unsafe_load((bb * l + t) * nkv * hd + kvh * hd + d)
-    new_cache.unsafe_store(i, v)
-
-
 def kv_append2_kernel(
     new_k: MutPointer[Float32, MutAnyOrigin],
     new_v: MutPointer[Float32, MutAnyOrigin],
@@ -2803,7 +2736,14 @@ def kv_append2_kernel(
     hd_in: Int32,
     s_old_in: Int32,
 ):
-    """Append K and V with `kv_append_kernel`'s one shared index walk.
+    """One thread per cell of the NEW `[B, n_kv, S_new, head_dim]` caches, K and V on one shared index walk.
+
+    Slot `j < s_old` copies the old cache (which is packed at stride
+    `s_old`); slot `j >= s_old` copies the fresh one, which is token-major
+    `[M, n_kv*head_dim]`, at token `j - s_old`.
+
+    **CACHE SLOT `j` IS ABSOLUTE POSITION `j`**, which holds because
+    DEVIATION 1028 refuses a call whose `pos0` is not `s_old`.
 
     Each destination remains a plain bit copy from its original source.  K
     and V are independent; only their integer address calculation and launch
@@ -2894,7 +2834,7 @@ def kv_window_gather_kernel(
     pos0_in: Int32,
     s_in: Int32,
 ):
-    """The windowed twin of `kv_append_kernel`: one thread per cell of the
+    """The windowed twin of `kv_append2_kernel`: one thread per cell of the
     packed work span `[B, n_kv, S, head_dim]`, where work index `j` is
     absolute position `key_lo + j`. Positions before `pos0` come out of
     the ring at slot `position % cap`; positions from `pos0` on come out of

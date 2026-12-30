@@ -12,16 +12,12 @@ from std.math import isfinite
 from core.f32_pointer import FP, floats_of, ids_of
 from core.host_parallel import host_parallelize
 from transformer.generation_sampling_f32 import (
-    sampling_random, sampling_sort_words, sampling_work_words, sampling_pick_rows_host, greedy_pick_rows_host,
+    sampling_sort_words, sampling_work_words, sampling_pick_rows_host, greedy_pick_rows_host,
     sampling_row_result, sampling_sort_length, sampling_warp_unit,
 )
 from transformer.generation_rules import (
     GenerationRules, RULE_REMOVED, rules_ban_units, rules_host, rules_shown_unit, ruled_sampling_host, ruled_warp_unit, ruled_words,
 )
-
-
-def generation_random(seed: UInt64, row: Int, position: Int) -> UInt64:
-    return sampling_random(seed, row, position)
 
 
 struct GenerationSamplingScratch(Movable):

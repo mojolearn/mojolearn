@@ -20,15 +20,6 @@ def causal_lm_rows_done(finished: List[Bool]) -> Bool:
     return True
 
 
-def causal_lm_join_resident(
-    dst: MutPointer[Int32, MutUntrackedOrigin], prompt: MutPointer[Int32, MutUntrackedOrigin],
-    generated: MutPointer[Int32, MutUntrackedOrigin], b: Int, l: Int, n: Int,
-):
-    for r in range(b):
-        unsafe_memcpy(dest=dst + r * (l + n), src=prompt + r * l, count=l)
-        unsafe_memcpy(dest=dst + r * (l + n) + l, src=generated + r * n, count=n)
-
-
 def causal_lm_join_continuation(
     dest: MutPointer[Int32, MutUntrackedOrigin], prompt: MutPointer[Int32, MutUntrackedOrigin],
     tail: MutPointer[Int32, MutUntrackedOrigin], b: Int, l: Int, n: Int,
