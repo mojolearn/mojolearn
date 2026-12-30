@@ -26,13 +26,8 @@ classdef TfidfTransformer < mojolearn.Model
             obj@mojolearn.Model('TfidfTransformer', varargin{:});
         end
 
-        function v = get.idf_(obj)
-            v = obj.attribute('idf_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
+        function v = get.idf_(obj), v = obj.attribute('idf_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
 
         function varargout = get_feature_names_out(obj, varargin)
             %GET_FEATURE_NAMES_OUT  The Python method get_feature_names_out (keywords: input_features). The names of the columns transform returns, as an array of str: the input feature names (x0, x1, ... when the fit saw no names). Raises before fit.

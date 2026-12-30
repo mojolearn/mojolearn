@@ -26,21 +26,10 @@ classdef CausalLMState < mojolearn.Model
             obj@mojolearn.Model('CausalLMState', varargin{:});
         end
 
-        function v = get.batch_size(obj)
-            v = obj.attribute('batch_size');
-        end
-
-        function v = get.max_tokens(obj)
-            v = obj.attribute('max_tokens');
-        end
-
-        function v = get.positions(obj)
-            v = obj.attribute('positions');
-        end
-
-        function v = get.n_layers(obj)
-            v = obj.attribute('n_layers');
-        end
+        function v = get.batch_size(obj), v = obj.attribute('batch_size'); end
+        function v = get.max_tokens(obj), v = obj.attribute('max_tokens'); end
+        function v = get.positions(obj), v = obj.attribute('positions'); end
+        function v = get.n_layers(obj), v = obj.attribute('n_layers'); end
 
         function varargout = load_layers(obj, varargin)
             %LOAD_LAYERS  The Python method load_layers. Give a state made from layer arrays its layers, once, at construction: the named arrays '<layer>.<attribute>' of every layer, each float32 in its layer's shape (a counter left out takes the fresh state's value). Raises an error when an array is missing or of another shape, or when the layers were already given. Returns None.

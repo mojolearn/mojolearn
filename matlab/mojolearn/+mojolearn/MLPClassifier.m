@@ -60,65 +60,21 @@ classdef MLPClassifier < mojolearn.Model
             obj@mojolearn.Model('MLPClassifier', varargin{:});
         end
 
-        function v = get.classes_(obj)
-            v = obj.attribute('classes_');
-        end
-
-        function v = get.n_iter_(obj)
-            v = obj.attribute('n_iter_');
-        end
-
-        function v = get.loss_(obj)
-            v = obj.attribute('loss_');
-        end
-
-        function v = get.best_loss_(obj)
-            v = obj.attribute('best_loss_');
-        end
-
-        function v = get.validation_scores_(obj)
-            v = obj.attribute('validation_scores_');
-        end
-
-        function v = get.best_validation_score_(obj)
-            v = obj.attribute('best_validation_score_');
-        end
-
-        function v = get.t_(obj)
-            v = obj.attribute('t_');
-        end
-
-        function v = get.loss_curve_(obj)
-            v = obj.attribute('loss_curve_');
-        end
-
-        function v = get.coefs_(obj)
-            v = obj.attribute('coefs_');
-        end
-
-        function v = get.intercepts_(obj)
-            v = obj.attribute('intercepts_');
-        end
-
-        function v = get.n_layers_(obj)
-            v = obj.attribute('n_layers_');
-        end
-
-        function v = get.out_activation_(obj)
-            v = obj.attribute('out_activation_');
-        end
-
-        function v = get.fit_loop_(obj)
-            v = obj.attribute('fit_loop_');
-        end
-
-        function v = get.n_outputs_(obj)
-            v = obj.attribute('n_outputs_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
+        function v = get.classes_(obj), v = obj.attribute('classes_'); end
+        function v = get.n_iter_(obj), v = obj.attribute('n_iter_'); end
+        function v = get.loss_(obj), v = obj.attribute('loss_'); end
+        function v = get.best_loss_(obj), v = obj.attribute('best_loss_'); end
+        function v = get.validation_scores_(obj), v = obj.attribute('validation_scores_'); end
+        function v = get.best_validation_score_(obj), v = obj.attribute('best_validation_score_'); end
+        function v = get.t_(obj), v = obj.attribute('t_'); end
+        function v = get.loss_curve_(obj), v = obj.attribute('loss_curve_'); end
+        function v = get.coefs_(obj), v = obj.attribute('coefs_'); end
+        function v = get.intercepts_(obj), v = obj.attribute('intercepts_'); end
+        function v = get.n_layers_(obj), v = obj.attribute('n_layers_'); end
+        function v = get.out_activation_(obj), v = obj.attribute('out_activation_'); end
+        function v = get.fit_loop_(obj), v = obj.attribute('fit_loop_'); end
+        function v = get.n_outputs_(obj), v = obj.attribute('n_outputs_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
 
         function varargout = predict_log_proba(obj, varargin)
             %PREDICT_LOG_PROBA  The Python method predict_log_proba. The natural log of predict_proba(X), shape (n_samples, n_classes), columns in the order of classes_; -inf where a probability is 0. float32, or float64 for a model built with operand_format='float64'. Raises NotFittedError before fit.

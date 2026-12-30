@@ -21,13 +21,8 @@ classdef SafetensorsFile < mojolearn.Model
             obj@mojolearn.Model('SafetensorsFile', varargin{:});
         end
 
-        function v = get.path(obj)
-            v = obj.attribute('path');
-        end
-
-        function v = get.n_content_sha256(obj)
-            v = obj.attribute('_content_sha256');
-        end
+        function v = get.path(obj), v = obj.attribute('path'); end
+        function v = get.n_content_sha256(obj), v = obj.attribute('_content_sha256'); end
 
         function varargout = names(obj, varargin)
             %NAMES  The Python method names. The names of the tensors held, as a list of str in the header's order; a sharded checkpoint lists each shard's names in shard order.

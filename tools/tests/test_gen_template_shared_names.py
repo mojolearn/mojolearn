@@ -88,8 +88,8 @@ CASES = {
         "list(a = a, loc = loc, scale = scale)[c(!missing(a), !missing(loc), !missing(scale))]",
         'outputs = c(a = "data", loc = "data", scale = "data")']),
     "rust": (rust_template.functions_text, [
-        "pub fn a(mut self, a: Option<f64>) -> Self {", "pub fn loc(mut self, loc: Option<f64>) -> Self {",
-        "pub fn scale(mut self, scale: Option<f64>) -> Self {", 'call.value(c"scale", match scale {',
+        '        a: Option<f64> = value(c"a", ', '        loc: Option<f64> = value(c"loc", ',
+        '        scale: Option<f64> = value(c"scale", match scale {',
         "Its outputs: `a` (data), `loc` (data), `scale` (data)."]),
 }
 

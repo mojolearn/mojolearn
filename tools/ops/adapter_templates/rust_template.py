@@ -2686,6 +2686,14 @@ def body_rs(f, ind, names):
     return cell_rs(f, ind, cell)
 
 
+def setter_row(where, arg, ty, stmt):
+    """The row of an optional argument in a `call_builder!` / `held_setters!` table. The statement names the argument, or
+    generation FAILS (`no_unused_parameters` reads `fn` definitions, and the macro writes this one)."""
+    if not re.search(r"\b%s\b" % re.escape(arg), _rs_code_only(stmt)):
+        raise UnusedParameter("rust_template: %s: the statement %s never sends the argument %s" % (where, stmt, arg))
+    return "%s: %s = %s;" % (arg, ty, stmt)
+
+
 def function_rs(f, ind, names):
     where = "function %s" % f["path"]
     ident = names.take(rust_ident(f["name"], where), where, f["name"])
@@ -2723,7 +2731,7 @@ def function_rs(f, ind, names):
             # lane adapters-thin (row 6, plan "tree_filled"): an array as itself, any other value as ONE TREE under the
             # structure param and its arrays the items list ([`TreeArg`]: the runtime's one tree packer; the core writes
             # the structure text). (Deleted: DigestValue, digest_parts.)
-            stmt = "call.tree_arg(%s, %s, %s, %s.into());" % (c_lit(n), c_lit(filled[1]), c_lit(filled[2]), arg)
+            stmt = "tree_arg(%s, %s, %s, %s.into())" % (c_lit(n), c_lit(filled[1]), c_lit(filled[2]), arg)
             required.append((arg, "impl Into<TreeArg<'a>>", stmt,
                              "the value: an array, or any structure as ONE TREE ([`TreeArg::tree`])", False))
             continue
@@ -2742,25 +2750,24 @@ def function_rs(f, ind, names):
             if a.get("named"):
                 # W2-GEN T-CR (an ARRAY LIST of named items): one array per item, keyed "<list>.<name>"
                 item = (arg, "impl IntoIterator<Item = (&'a str, %s<'a>)>" % ty,
-                        "for (item, array) in %s { call.array_named(%s, item, array%s); }" % (
-                            arg, rust_str(n), ".array()" if a.get("inplace") else ""),
+                        "arrays_named(%s, %s)" % (rust_str(n), "%s.into_iter().map(|(item, array)| (item, array.array()))"
+                                                  % arg if a.get("inplace") else arg),
                         "the named arrays `%s` (%s), one per item (a name \"\": an unnamed item)%s" % (n, dtypes,
                                                                                                      written),
                         a.get("optional", False))
             elif a.get("or_array"):
                 # lane w779 (griddata's xi): one array itself, or `Coordinates(vec![x, y])`, the key once per array
                 item = (arg, "impl crate::objects::Points<'a>",
-                        "for array in %s.points() { call.array(%s, array); }" % (arg, c_lit(n)),
+                        "arrays(%s, %s.points())" % (c_lit(n), arg),
                         "the array `%s` (%s), or several as [`crate::objects::Coordinates`]" % (n, dtypes),
                         a.get("optional", False))
             elif a.get("list"):
                 # W2-GEN T-CR (an ARRAY LIST): the key repeated once per item, in order
                 item = (arg, "impl IntoIterator<Item = %s<'a>>" % ty,
-                        "for array in %s { call.%s(%s, array); }" % (
-                            arg, "array_mut" if a.get("inplace") else "array", c_lit(n)),
+                        "%s(%s, %s)" % ("arrays_mut" if a.get("inplace") else "arrays", c_lit(n), arg),
                         "the arrays `%s` (%s), in order%s" % (n, dtypes, written), a.get("optional", False))
             else:
-                item = (arg, "impl Into<%s<'a>>" % ty, "call.%s(%s, %s.into());" % (
+                item = (arg, "impl Into<%s<'a>>" % ty, "%s(%s, %s.into())" % (
                             "array_mut" if a.get("inplace") else "array", c_lit(n), arg),
                         "the array `%s` (%s)%s" % (n, dtypes, written), a.get("optional", False))
             parts = [x["name"] for x in f["arrays"] if x.get("part_of") == n]
@@ -2768,13 +2775,7 @@ def function_rs(f, ind, names):
                 # lane forms-a (parity-large-a W-b, THE RECORD SENT AS ITS PARTS): `n` given as a record (read_smiles'
                 # outputs): each part it holds sent under its name (record_part), the whole not given
                 rec = call_names.take(stem + "_record", "argument %s (its record)" % n)
-                # lane w17-core (cpc1-0092 rust.log: clippy suspicious_else_formatting, 29 errors): several parts are
-                # one loop over (name, key) pairs, never `if ... { } if ... { }` on one line
-                sent = ("if let Some(a) = record_part(%s, %s) { call.array(%s, a); }" % (rec, rust_str(parts[0]),
-                                                                                         c_lit(parts[0]))
-                        if len(parts) == 1 else
-                        "for (part, key) in [%s] { if let Some(a) = record_part(%s, part) { call.array(key, a); } }" % (
-                            ", ".join("(%s, %s)" % (rust_str(p), c_lit(p)) for p in parts), rec))
+                sent = "record(%s, &[%s])" % (rec, ", ".join("(%s, %s)" % (rust_str(p), c_lit(p)) for p in parts))
                 optional.append((rec, "&'a Outputs", sent, "`%s` as a record of its parts (%s): read_smiles' outputs" % (
                         n, ", ".join(parts)), True))
         else:
@@ -2787,7 +2788,7 @@ def function_rs(f, ind, names):
             if typed is None:
                 continue  # only None: its default
             ty, expr = typed
-            item = (arg, ty, "call.value(%s, %s);" % (c_lit(n), expr % {"v": arg}),
+            item = (arg, ty, "value(%s, %s)" % (c_lit(n), expr % {"v": arg}),
                     "%s (default `%s`)" % (str(p["doc"]).rstrip("."), default_shown(p)), not p.get("required"))
         (optional if item[4] else required).append(item)
     pad = ind
@@ -2807,34 +2808,20 @@ def function_rs(f, ind, names):
     out += ["%s///" % pad, "%s/// Its outputs: %s. Optional arguments through [`%s`]." % (pad, outs_doc or "none", struct)]
     # (lane w846) the arrays' and the outputs' own texts, as a method's (`method_forms_doc`)
     texts = ["`%s`: %s" % (x["name"], md_text(x["doc"])) for x in f["arrays"] + f["outputs"] if x.get("doc")]
-    out += (["%s///" % pad] + ["%s/// - %s" % (pad, t) for t in texts] + ["%s///" % pad]) if texts else []
+    out += (["%s///" % pad] + ["%s/// - %s" % (pad, t) for t in texts]) if texts else []
     # lane adapter-names: a renamed required argument (a keyword: use -> use_) gives its core name
-    out += ["%s/// Argument `%s`: %s" % (pad, r[0], name_rule.renamed_doc(arg_core[r[0]])) for r in required
-            if r[0] in arg_core and renamed_doc(arg_core[r[0]], r[0], pad)]
-    out += ["%spub fn %s<'a>(%s) -> %s<'a> {" % (pad, ident, ", ".join("%s: %s" % (r[0], r[1]) for r in required),
-                                                struct),
-            "%s    let %scall = FunctionCall::new();" % (pad, "mut " if required else "")]
-    out += ["%s    %s" % (pad, r[2]) for r in required]
-    out += ["%s    %s { call }" % (pad, struct), "%s}" % pad, ""]
-    out += ["%s/// The call of [`%s`]: its optional arguments, then [`%s::call`]." % (pad, ident, struct),
-            "%s#[must_use]" % pad,
-            "%spub struct %s<'a> {" % (pad, struct),
-            "%s    call: FunctionCall<'a>," % pad,
-            "%s}" % pad, "",
-            "%simpl<'a> %s<'a> {" % (pad, struct)]
-    for arg, ty, stmt, text, _ in optional:
-        out += doc(text + ".", pad + "    ")
-        out += renamed_doc(arg_core.get(arg, arg), arg, pad + "    ")  # lane adapter-names: a renamed keyword's core name
-        out += ["%s    pub fn %s(mut self, %s: %s) -> Self {" % (pad, arg, arg, ty),
-                "%s        let call = &mut self.call;" % pad,
-                "%s        %s" % (pad, stmt),
-                "%s        self" % pad,
-                "%s    }" % pad, ""]
+    renamed = ["%s/// Argument `%s`: %s" % (pad, r[0], name_rule.renamed_doc(arg_core[r[0]])) for r in required
+               if r[0] in arg_core and renamed_doc(arg_core[r[0]], r[0], pad)]
+    out += (["%s///" % pad] if texts and renamed else []) + renamed
+    out.append("%spub fn %s<'a>(%s) -> %s<'a> { call_of!(%s) }" % (
+        pad, ident, ", ".join("%s: %s" % (r[0], r[1]) for r in required), struct,
+        ", ".join([struct] + [r[2] for r in required])))
+    own = []  # the builder's members that are no row of the table: out=, and a `call` that answers no Outputs
     for arg, output in outs:
-        out += doc("Python's `out=`: output `%s` written into `dst` (its element count the core's answer for the call; "
+        own += doc("Python's `out=`: output `%s` written into `dst` (its element count the core's answer for the call; "
                    "its element type the dst's); it is then not among the returned outputs." % output, pad + "    ")
-        out += renamed_doc(arg_core.get(arg, arg), arg, pad + "    ")
-        out += ["%s    pub fn %s<T: ArrayElement>(mut self, dst: &'a mut [T]) -> Self {" % (pad, arg),
+        own += renamed_doc(arg_core.get(arg, arg), arg, pad + "    ")
+        own += ["%s    pub fn %s<T: ArrayElement>(mut self, dst: &'a mut [T]) -> Self {" % (pad, arg),
                 "%s        self.call.out(%s, dst);" % (pad, c_lit(output)),
                 "%s        self" % pad,
                 "%s    }" % pad, ""]
@@ -2848,46 +2835,40 @@ def function_rs(f, ind, names):
         # lane w779 (plan.object_answers: make_interp_spline and its like): the object that holds the outputs, whose rules
         # read the values given (`objects_rs` writes its row and its type)
         kind = "objects::%s" % type_ident(answer["makes"], f["path"])
-        run = ["%s    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path); its "
+        own += ["%s    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path); its "
                "outputs are what the [`%s`] holds (`held().array(\"c\")`)." % (pad, kind),
                "%s    pub fn call(self) -> Result<%s<'static>> {" % (pad, kind),
                "%s        let outputs = self.call.run(&%s)?;" % (pad, cell),
                "%s        crate::objects::answered(&objects::%s, &self.call, outputs)" % (pad, object_row(answer["name"])),
                "%s    }" % pad]
-    elif state_type is None:
-        run = ["%s    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path)." % pad,
-               "%s    pub fn call(self) -> Result<Outputs> {" % pad,
-               "%s        self.call.run(&%s)" % (pad, cell),
-               "%s    }" % pad]
-    else:
+    elif state_type is not None:
         taken = "outputs.take_estimator(%s)?" % rust_str(f["outputs"][0]["name"])
-        run = ["%s    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path); its "
+        own += ["%s    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path); its "
                "new `%s` the model of its class, owned by the caller." % (pad, f["outputs"][0]["name"]),
                "%s    pub fn call(self) -> Result<%s> {" % (pad, state_type),
                "%s        let outputs = self.call.run(&%s)?;" % (pad, cell),
                "%s        Ok(%s)" % (pad, taken if state_type == "crate::runtime::Estimator" else
                                      "%s::from_inner(%s)" % (state_type, taken)),
                "%s    }" % pad]
+    parts = ["[call]"] if answer is None and state_type is None else []
     if SESSION and plan.in_session(f):
         # lane w885: the same builder run in a session (runtime.rs FunctionCall::run_in)
-        run += ["", "%s    /// Runs it in `session` (a [`crate::SessionTensor`], or an array, in each array's place): the "
-                "answer's tensors." % pad,
-                "%s    pub fn call_in(self, session: &crate::estimators::%s) -> Result<crate::runtime::SessionAnswer> {" % (
-                    pad, SESSION[0]),
-                "%s        let call = |arrays: &[Option<crate::runtime::ArrayRef<'_>>], options: "
-                "&crate::runtime::Options<'_>| session.%s(arrays, options);" % (pad, SESSION[1]),
-                "%s        self.call.run_in(&%s, &call)" % (pad, cell), "%s    }" % pad]
-    out += ["%s    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words)." % pad,
-            "%s    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {" % pad,
-            "%s        self.call.keyword(name, value.into());" % pad,
-            "%s        self" % pad,
-            "%s    }" % pad, ""] + run + [
-            "%s}" % pad, "",
-            # lane forms-a: outputs in a container or cut by their lengths (plan.container_of: FunctionOutput::Items /
-            # Rows / Parts). (lane behind-c-a, E4: no "follows" fact: mojolearn_function_call_form answers an output
-            # that follows an input's dtype in it, so the cell carries the forms only; lane w630a: no by-key outputs,
-            # genfix4 G4-1's form, deleted with read_h5ad's `elements`)
-            ] + cell_rs(f, pad, cell)
+        parts.append("[call_in %s %s]" % (SESSION[0], SESSION[1]))
+    # the builder's type and the members every builder has are runtime.rs `call_builder!`'s; here its data, a row per
+    # optional argument
+    out.append("%scall_builder! { %s => %s<'a>, %s%s;" % (pad, ident, struct, cell, "".join(" " + p for p in parts)))
+    for arg, ty, stmt, text, _ in optional:
+        out += doc(text + ".", pad + "    ")
+        out += renamed_doc(arg_core.get(arg, arg), arg, pad + "    ")  # lane adapter-names: a renamed keyword's core name
+        out.append("%s    %s" % (pad, setter_row(where, arg, ty, stmt)))
+    out.append("%s}" % pad)
+    if own:
+        out += ["%simpl<'a> %s<'a> {" % (pad, struct)] + own + ["%s}" % pad]
+    # lane forms-a: outputs in a container or cut by their lengths (plan.container_of: FunctionOutput::Items / Rows /
+    # Parts). (lane behind-c-a, E4: no "follows" fact: mojolearn_function_call_form answers an output that follows an
+    # input's dtype in it, so the cell carries the forms only; lane w630a: no by-key outputs, genfix4 G4-1's form, deleted
+    # with read_h5ad's `elements`)
+    out += cell_rs(f, pad, cell)
     # the forms test's typed call (forms_typed_rs): the wrapper, its required arguments in order (name, type, core name)
     # and each optional argument's builder method by core name
     FORMS["functions"][f["path"]] = {
@@ -2955,7 +2936,7 @@ def emit_functions(node, ind, where):
                 "%s#[allow(unused_imports)]" % ind,
                 "%suse crate::runtime::TreeArg;" % ind,
                 "%s#[allow(unused_imports)]" % ind,
-                "%suse crate::runtime::{record_part, OutputForm};" % ind, ""]
+                "%suse crate::runtime::{call_builder, call_of, held_methods, held_setters, OutputForm};" % ind, ""]
     made = []
     for f in node["items"]:
         # lane FIX-TEMPLATES: a function the Rust form cannot name or map is LEFT with its reason, never a raise
@@ -3028,28 +3009,22 @@ def frozen_rs(module, fs, ind, names, law=None):
                                                  typ),
             "%s%s { %s }" % (pad, typ, ", ".join(["%s: %s.into()" % (fd, arg) for fd, arg in fields]
                                                  + ["held: Held::default()"])),
-            "%s}" % ind, "", "%simpl<'a> %s<'a> {" % (ind, typ)]
+            "%s}" % ind, "", "%simpl<'a> %s<'a> {" % (ind, typ), "%sheld_setters! {" % pad]
+    row = pad + "    "
     for core in [n for n in first["setters"] if n in holds]:
         arg, ty, stmt, text = first["setters"][core]
-        if not (stmt.startswith("call.array(") or stmt.startswith("call.value(")):
+        if not (stmt.startswith("array(") or stmt.startswith("value(")):
             raise TemplateError("%s: the setter %s is no single array or value (%s)" % (module, core, stmt))
-        out += doc(text + ".", pad)
-        out += ["%spub fn %s(mut self, %s: %s) -> Self {" % (pad, arg, arg, ty),
-                "%s    let call = &mut self.held;" % pad,
-                "%s    %s" % (pad, stmt),
-                "%s    self" % pad,
-                "%s}" % pad, ""]
+        out += doc(text + ".", row)
+        out.append(row + setter_row(module, arg, ty, stmt))
+    out += ["%s}" % pad, "%sheld_methods! {" % pad]
     for f in fs:
         rec = FORMS["functions"][f["path"]]
         mine = [r for r in rec["required"] if r[2] not in holds]
-        out += doc("[`%s`] (`%s`) with the held arguments: run it with `.call()`." % (rec["ident"], f["path"]), pad)
-        out += ["%spub fn %s(%s) -> %s<'a> {" % (pad, rec["ident"], ", ".join(
-                    ["&self"] + ["%s: %s" % (r[0], r[1]) for r in mine]), rec["struct"]),
-                "%s    let mut builder = %s(%s);" % (pad, rec["ident"], ", ".join(
-                    [r[0] for r in mine] + ["self.%s" % fd for fd, _ in fields])),
-                "%s    self.held.apply(&mut builder.call);" % pad,
-                "%s    builder" % pad,
-                "%s}" % pad, ""]
+        out += doc("[`%s`] (`%s`) with the held arguments: run it with `.call()`." % (rec["ident"], f["path"]), row)
+        out.append("%s%s(%s) -> %s<'a>, [%s];" % (row, rec["ident"], ", ".join("%s: %s" % (r[0], r[1]) for r in mine),
+                                                  rec["struct"], ", ".join(fd for fd, _ in fields)))
+    out.append("%s}" % pad)
     if law:
         rec = FORMS["functions"][law["object"]["fit"]["path"]]
         targets = dict(law["names"])
@@ -3104,7 +3079,7 @@ def objects_rs(rows, ind, names, where):
         return words([n for n in order if n in arrays]), words([n for n in order if n not in arrays])
     out = ["%s/// The objects of this module that hold a fit, by the reference's names." % ind, "%spub mod objects {" % ind,
            "%s#[allow(unused_imports)]" % pad,
-           "%suse crate::objects::{HeldFit, MethodAnswer, MethodCall, ObjectBuilder, ObjectMethod, ObjectRow, ObjectRule, "
+           "%suse crate::objects::{held_object, HeldFit, MethodCall, ObjectBuilder, ObjectMethod, ObjectRow, ObjectRule, "
            "OwnValue, RuleValue};" % pad,
            "%suse crate::runtime::{ArrayRef, Outputs};" % pad]
     if any(a.get("or_array") for o in rows for m in o["kind"]["methods"] for a in m["function"]["arrays"]):
@@ -3114,14 +3089,14 @@ def objects_rs(rows, ind, names, where):
         cells[o["name"]] = inner.take(object_row(o["name"]), "the row of %s" % o["name"])
         fit = split(o["fit"], set(o["fit_takes"])) if o["fit"] else ("&[]", "&[]")
         values = [s["name"] for s in o["signature"] if not plan.object_spec(o, s["name"])[0]]
-        out += ["%spub(super) static %s: ObjectRow = ObjectRow {" % (pad, cells[o["name"]]),
-                "%s    name: %s," % (pad, rust_str("%s.%s" % (o["module"], o["name"]))),
-                "%s    fit: %s," % (pad, "Some(%s)" % cell(o["fit"]) if o["fit"] else "None"),
-                "%s    fit_arrays: %s," % (pad, fit[0]), "%s    fit_values: %s," % (pad, fit[1]),
-                "%s    keeps: %s," % (pad, words([k for k, _ in o["keeps"]])),
-                "%s    numbers: %s," % (pad, words([k for k, value in o["keeps"] if value])),
-                "%s    takes: %s," % (pad, words(values)), "%s    holds: %s," % (pad, words(o["holds"])),
-                "%s    defaults: %s," % (pad, rules(o["defaults"])), "%s};" % pad, ""]
+        out.append("%spub(super) static %s: ObjectRow = ObjectRow { %s };" % (pad, cells[o["name"]], ", ".join([
+            "name: %s" % rust_str("%s.%s" % (o["module"], o["name"])),
+            "fit: %s" % ("Some(%s)" % cell(o["fit"]) if o["fit"] else "None"),
+            "fit_arrays: %s" % fit[0], "fit_values: %s" % fit[1],
+            "keeps: %s" % words([k for k, _ in o["keeps"]]),
+            "numbers: %s" % words([k for k, value in o["keeps"] if value]),
+            "takes: %s" % words(values), "holds: %s" % words(o["holds"]), "defaults: %s" % rules(o["defaults"])])))
+    out.append("")
     types = {o["name"]: type_ident(o["name"], where) if o["name"][:1].isupper() else camel(o["name"], where) for o in rows}
     for o in rows:
         if o["same_name"]:
@@ -3131,13 +3106,8 @@ def objects_rs(rows, ind, names, where):
         out += doc(o["doc"], pad)
         out += renamed_doc("%s.%s" % (o["module"], o["name"]), typ, pad, o["name"])
         if made:
-            out += ["%s#[derive(Clone, Debug)]" % pad, "%spub struct %s<'a>(HeldFit<'a>);" % (pad, typ), "",
-                    "%simpl<'a> From<HeldFit<'a>> for %s<'a> {" % (pad, typ),
-                    "%s    fn from(held: HeldFit<'a>) -> Self {" % pad, "%s        %s(held)" % (pad, typ),
-                    "%s    }" % pad, "%s}" % pad, "", "%simpl<'a> MethodAnswer<'a> for %s<'a> {" % (pad, typ),
-                    "%s    fn answer(held: HeldFit<'a>, _outputs: Outputs) -> Self {" % pad,
-                    "%s        %s(held)" % (pad, typ), "%s    }" % pad, "%s}" % pad, "",
-                    "%simpl<'a> %s<'a> {" % (pad, typ)]
+            out += ["%s#[derive(Clone, Debug)]" % pad, "%spub struct %s<'a>(HeldFit<'a>);" % (pad, typ),
+                    "%sheld_object!(%s);" % (pad, typ), "%simpl<'a> %s<'a> {" % (pad, typ)]
         else:
             out += ["%s#[derive(Clone, Copy, Debug)]" % pad, "%spub struct %s;" % (pad, typ), "",
                     "%simpl %s {" % (pad, typ)]
@@ -3167,8 +3137,6 @@ def objects_rs(rows, ind, names, where):
                 "%s        builder" % pad, "%s    }" % pad]
         methods = []
         if made:
-            out += ["", "%s    /// What it holds: its fit's outputs and the arguments its methods take." % pad,
-                    "%s    pub fn held(&self) -> &HeldFit<'a> {" % pad, "%s        &self.0" % pad, "%s    }" % pad]
             for m in o["kind"]["methods"]:
                 f = m["function"]
                 ident = "at" if m["name"] == "__call__" else rust_ident(m["name"], where)
@@ -3176,18 +3144,15 @@ def objects_rs(rows, ind, names, where):
                                    "%s's %s" % (o["name"], m["name"]))
                 own_values = [a for a in m["own"] if not a["array"]]
                 got = split(f, set(m["held"]) | {a["argument"] for a in m["own"]})
-                methods += ["%sstatic %s: ObjectMethod = ObjectMethod {" % (pad, const),
-                            "%s    name: %s," % (pad, rust_str(ident)), "%s    cell: %s," % (pad, cell(f)),
-                            "%s    arrays: %s," % (pad, got[0]), "%s    values: %s," % (pad, got[1]),
-                            "%s    own: &[%s]," % (pad, ", ".join("OwnValue { name: %s, target: %s, falls: %s }" % (
-                                c_lit(a["name"]), c_lit(a["argument"]), "true" if a["held"] else "false")
-                                for a in own_values)),
-                            "%s    answers: %s," % (pad, "true" if m["answers"] else "false"),
-                            "%s    sets: %s," % (pad, rules(m["sets"])),
-                            "%s    keeps: %s," % (pad, words([k for k, _ in m["keeps"]])),
-                            "%s    numbers: %s," % (pad, words([k for k, value in m["keeps"] if value])),
-                            "%s    replaces: %s," % (pad, words([a["argument"] for a in m["own"] if a["replaces"]])),
-                            "%s    drops: %s," % (pad, words(m["drops"])), "%s};" % pad, ""]
+                methods.append("%sstatic %s: ObjectMethod = ObjectMethod { %s };" % (pad, const, ", ".join([
+                    "name: %s" % rust_str(ident), "cell: %s" % cell(f), "arrays: %s" % got[0], "values: %s" % got[1],
+                    "own: &[%s]" % ", ".join("OwnValue { name: %s, target: %s, falls: %s }" % (
+                        c_lit(a["name"]), c_lit(a["argument"]), "true" if a["held"] else "false") for a in own_values),
+                    "answers: %s" % ("true" if m["answers"] else "false"), "sets: %s" % rules(m["sets"]),
+                    "keeps: %s" % words([k for k, _ in m["keeps"]]),
+                    "numbers: %s" % words([k for k, value in m["keeps"] if value]),
+                    "replaces: %s" % words([a["argument"] for a in m["own"] if a["replaces"]]),
+                    "drops: %s" % words(m["drops"])])))
                 answer = "%s<'a>" % types[m["answers"]] if m["answers"] else "Outputs"
                 out += [""] + doc("%s With what the object holds%s%s: run it with `.call()`." % (
                     plan.body_doc(f["doc"]).rstrip(".") + ".", ", its own %s by name" % ", ".join(
@@ -3202,7 +3167,7 @@ def objects_rs(rows, ind, names, where):
                         "%s        MethodCall::new(&%s, &self.0)%s" % (pad, const, "".join(
                             (".lend_all(%s, %s.points())" if target in several else ".lend(%s, %s.into())") % (
                                 c_lit(target), arg) for arg, target in own)), "%s    }" % pad]
-        out += ["%s}" % pad, ""] + methods
+        out += ["%s}" % pad] + methods + [""]
         if made:
             out += object_operators_rs(o, typ, pad, where)
     return out + ["%s}" % ind, ""]

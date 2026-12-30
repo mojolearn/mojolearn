@@ -39,13 +39,8 @@ classdef CountVectorizer < mojolearn.Model
             obj@mojolearn.Model('CountVectorizer', varargin{:});
         end
 
-        function v = get.vocabulary_(obj)
-            v = obj.attribute('vocabulary_');
-        end
-
-        function v = get.fixed_vocabulary_(obj)
-            v = obj.attribute('fixed_vocabulary_');
-        end
+        function v = get.vocabulary_(obj), v = obj.attribute('vocabulary_'); end
+        function v = get.fixed_vocabulary_(obj), v = obj.attribute('fixed_vocabulary_'); end
 
         function varargout = get_feature_names_out(obj, varargin)
             %GET_FEATURE_NAMES_OUT  The Python method get_feature_names_out (keywords: input_features). The features' names in column order (the vocabulary), as a list of str. `input_features` is ignored.

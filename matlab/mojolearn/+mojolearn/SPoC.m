@@ -33,24 +33,10 @@ classdef SPoC < mojolearn.Model
             obj@mojolearn.Model('SPoC', varargin{:});
         end
 
-        function v = get.filters_(obj)
-            v = obj.attribute('filters_');
-        end
-
-        function v = get.patterns_(obj)
-            v = obj.attribute('patterns_');
-        end
-
-        function v = get.mean_(obj)
-            v = obj.attribute('mean_');
-        end
-
-        function v = get.std_(obj)
-            v = obj.attribute('std_');
-        end
-
-        function v = get.eigenvalues_(obj)
-            v = obj.attribute('eigenvalues_');
-        end
+        function v = get.filters_(obj), v = obj.attribute('filters_'); end
+        function v = get.patterns_(obj), v = obj.attribute('patterns_'); end
+        function v = get.mean_(obj), v = obj.attribute('mean_'); end
+        function v = get.std_(obj), v = obj.attribute('std_'); end
+        function v = get.eigenvalues_(obj), v = obj.attribute('eigenvalues_'); end
     end
 end

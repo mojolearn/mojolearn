@@ -58,85 +58,26 @@ classdef BayesianGaussianMixture < mojolearn.Model
             obj@mojolearn.Model('BayesianGaussianMixture', varargin{:});
         end
 
-        function v = get.weights_(obj)
-            v = obj.attribute('weights_');
-        end
-
-        function v = get.means_(obj)
-            v = obj.attribute('means_');
-        end
-
-        function v = get.mean_precision_(obj)
-            v = obj.attribute('mean_precision_');
-        end
-
-        function v = get.log_constants_(obj)
-            v = obj.attribute('log_constants_');
-        end
-
-        function v = get.mean_prior_(obj)
-            v = obj.attribute('mean_prior_');
-        end
-
-        function v = get.weight_concentration_prior_(obj)
-            v = obj.attribute('weight_concentration_prior_');
-        end
-
-        function v = get.mean_precision_prior_(obj)
-            v = obj.attribute('mean_precision_prior_');
-        end
-
-        function v = get.degrees_of_freedom_prior_(obj)
-            v = obj.attribute('degrees_of_freedom_prior_');
-        end
-
-        function v = get.covariances_(obj)
-            v = obj.attribute('covariances_');
-        end
-
-        function v = get.precisions_(obj)
-            v = obj.attribute('precisions_');
-        end
-
-        function v = get.precisions_cholesky_(obj)
-            v = obj.attribute('precisions_cholesky_');
-        end
-
-        function v = get.weight_concentration_(obj)
-            v = obj.attribute('weight_concentration_');
-        end
-
-        function v = get.degrees_of_freedom_(obj)
-            v = obj.attribute('degrees_of_freedom_');
-        end
-
-        function v = get.covariance_prior_(obj)
-            v = obj.attribute('covariance_prior_');
-        end
-
-        function v = get.lower_bound_(obj)
-            v = obj.attribute('lower_bound_');
-        end
-
-        function v = get.lower_bounds_(obj)
-            v = obj.attribute('lower_bounds_');
-        end
-
-        function v = get.n_iter_(obj)
-            v = obj.attribute('n_iter_');
-        end
-
-        function v = get.converged_(obj)
-            v = obj.attribute('converged_');
-        end
-
-        function v = get.labels_(obj)
-            v = obj.attribute('labels_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
+        function v = get.weights_(obj), v = obj.attribute('weights_'); end
+        function v = get.means_(obj), v = obj.attribute('means_'); end
+        function v = get.mean_precision_(obj), v = obj.attribute('mean_precision_'); end
+        function v = get.log_constants_(obj), v = obj.attribute('log_constants_'); end
+        function v = get.mean_prior_(obj), v = obj.attribute('mean_prior_'); end
+        function v = get.weight_concentration_prior_(obj), v = obj.attribute('weight_concentration_prior_'); end
+        function v = get.mean_precision_prior_(obj), v = obj.attribute('mean_precision_prior_'); end
+        function v = get.degrees_of_freedom_prior_(obj), v = obj.attribute('degrees_of_freedom_prior_'); end
+        function v = get.covariances_(obj), v = obj.attribute('covariances_'); end
+        function v = get.precisions_(obj), v = obj.attribute('precisions_'); end
+        function v = get.precisions_cholesky_(obj), v = obj.attribute('precisions_cholesky_'); end
+        function v = get.weight_concentration_(obj), v = obj.attribute('weight_concentration_'); end
+        function v = get.degrees_of_freedom_(obj), v = obj.attribute('degrees_of_freedom_'); end
+        function v = get.covariance_prior_(obj), v = obj.attribute('covariance_prior_'); end
+        function v = get.lower_bound_(obj), v = obj.attribute('lower_bound_'); end
+        function v = get.lower_bounds_(obj), v = obj.attribute('lower_bounds_'); end
+        function v = get.n_iter_(obj), v = obj.attribute('n_iter_'); end
+        function v = get.converged_(obj), v = obj.attribute('converged_'); end
+        function v = get.labels_(obj), v = obj.attribute('labels_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
 
         function varargout = score_samples(obj, varargin)
             %SCORE_SAMPLES  The Python method score_samples.

@@ -47,73 +47,23 @@ classdef GaussianProcessRegressor < mojolearn.Model
             obj@mojolearn.Model('GaussianProcessRegressor', varargin{:});
         end
 
-        function v = get.X_train_(obj)
-            v = obj.attribute('X_train_');
-        end
-
-        function v = get.y_train_(obj)
-            v = obj.attribute('y_train_');
-        end
-
-        function v = get.L_(obj)
-            v = obj.attribute('L_');
-        end
-
-        function v = get.alpha_(obj)
-            v = obj.attribute('alpha_');
-        end
-
-        function v = get.log_marginal_likelihood_value_(obj)
-            v = obj.attribute('log_marginal_likelihood_value_');
-        end
-
-        function v = get.info_(obj)
-            v = obj.attribute('info_');
-        end
-
-        function v = get.nb_(obj)
-            v = obj.attribute('nb_');
-        end
-
-        function v = get.n_y_train_mean(obj)
-            v = obj.attribute('_y_train_mean');
-        end
-
-        function v = get.n_y_train_std(obj)
-            v = obj.attribute('_y_train_std');
-        end
-
-        function v = get.alpha_used_(obj)
-            v = obj.attribute('alpha_used_');
-        end
-
-        function v = get.optimizer_runs_(obj)
-            v = obj.attribute('optimizer_runs_');
-        end
-
-        function v = get.theta_at_bounds_(obj)
-            v = obj.attribute('theta_at_bounds_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
-
-        function v = get.clamped_(obj)
-            v = obj.attribute('clamped_');
-        end
-
-        function v = get.n_clamped_(obj)
-            v = obj.attribute('n_clamped_');
-        end
-
-        function v = get.kernel_(obj)
-            v = obj.attribute('kernel_');
-        end
-
-        function v = get.input_copied_(obj)
-            v = obj.attribute('input_copied_');
-        end
+        function v = get.X_train_(obj), v = obj.attribute('X_train_'); end
+        function v = get.y_train_(obj), v = obj.attribute('y_train_'); end
+        function v = get.L_(obj), v = obj.attribute('L_'); end
+        function v = get.alpha_(obj), v = obj.attribute('alpha_'); end
+        function v = get.log_marginal_likelihood_value_(obj), v = obj.attribute('log_marginal_likelihood_value_'); end
+        function v = get.info_(obj), v = obj.attribute('info_'); end
+        function v = get.nb_(obj), v = obj.attribute('nb_'); end
+        function v = get.n_y_train_mean(obj), v = obj.attribute('_y_train_mean'); end
+        function v = get.n_y_train_std(obj), v = obj.attribute('_y_train_std'); end
+        function v = get.alpha_used_(obj), v = obj.attribute('alpha_used_'); end
+        function v = get.optimizer_runs_(obj), v = obj.attribute('optimizer_runs_'); end
+        function v = get.theta_at_bounds_(obj), v = obj.attribute('theta_at_bounds_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
+        function v = get.clamped_(obj), v = obj.attribute('clamped_'); end
+        function v = get.n_clamped_(obj), v = obj.attribute('n_clamped_'); end
+        function v = get.kernel_(obj), v = obj.attribute('kernel_'); end
+        function v = get.input_copied_(obj), v = obj.attribute('input_copied_'); end
 
         function varargout = predict_std(obj, varargin)
             %PREDICT_STD  The Python method predict_std. The predictive standard deviation and mean at the rows of `X`, from one query: returns (std, mean), each float32 of length n_samples, or of shape (n_samples, n_targets) after a fit on several targets, in the units of y. A variance that rounding makes negative is set to zero; clamped_ and n_clamped_ record which. Before fit they are the prior's: the square root of kernel(x, x) and zeros, each of shape (n_samples, n_targets) when n_targets is 2 or more.

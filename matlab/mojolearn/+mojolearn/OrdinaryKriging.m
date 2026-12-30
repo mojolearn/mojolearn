@@ -53,69 +53,22 @@ classdef OrdinaryKriging < mojolearn.Model
             obj@mojolearn.Model('OrdinaryKriging', varargin{:});
         end
 
-        function v = get.lags(obj)
-            v = obj.attribute('lags');
-        end
-
-        function v = get.semivariance(obj)
-            v = obj.attribute('semivariance');
-        end
-
-        function v = get.variogram_model_parameters(obj)
-            v = obj.attribute('variogram_model_parameters');
-        end
-
-        function v = get.XCENTER(obj)
-            v = obj.attribute('XCENTER');
-        end
-
-        function v = get.YCENTER(obj)
-            v = obj.attribute('YCENTER');
-        end
-
-        function v = get.X_ADJUSTED(obj)
-            v = obj.attribute('X_ADJUSTED');
-        end
-
-        function v = get.Y_ADJUSTED(obj)
-            v = obj.attribute('Y_ADJUSTED');
-        end
-
-        function v = get.Z(obj)
-            v = obj.attribute('Z');
-        end
-
-        function v = get.n_iter_(obj)
-            v = obj.attribute('n_iter_');
-        end
-
-        function v = get.converged_(obj)
-            v = obj.attribute('converged_');
-        end
-
-        function v = get.delta(obj)
-            v = obj.attribute('delta');
-        end
-
-        function v = get.sigma(obj)
-            v = obj.attribute('sigma');
-        end
-
-        function v = get.epsilon(obj)
-            v = obj.attribute('epsilon');
-        end
-
-        function v = get.Q1(obj)
-            v = obj.attribute('Q1');
-        end
-
-        function v = get.Q2(obj)
-            v = obj.attribute('Q2');
-        end
-
-        function v = get.cR(obj)
-            v = obj.attribute('cR');
-        end
+        function v = get.lags(obj), v = obj.attribute('lags'); end
+        function v = get.semivariance(obj), v = obj.attribute('semivariance'); end
+        function v = get.variogram_model_parameters(obj), v = obj.attribute('variogram_model_parameters'); end
+        function v = get.XCENTER(obj), v = obj.attribute('XCENTER'); end
+        function v = get.YCENTER(obj), v = obj.attribute('YCENTER'); end
+        function v = get.X_ADJUSTED(obj), v = obj.attribute('X_ADJUSTED'); end
+        function v = get.Y_ADJUSTED(obj), v = obj.attribute('Y_ADJUSTED'); end
+        function v = get.Z(obj), v = obj.attribute('Z'); end
+        function v = get.n_iter_(obj), v = obj.attribute('n_iter_'); end
+        function v = get.converged_(obj), v = obj.attribute('converged_'); end
+        function v = get.delta(obj), v = obj.attribute('delta'); end
+        function v = get.sigma(obj), v = obj.attribute('sigma'); end
+        function v = get.epsilon(obj), v = obj.attribute('epsilon'); end
+        function v = get.Q1(obj), v = obj.attribute('Q1'); end
+        function v = get.Q2(obj), v = obj.attribute('Q2'); end
+        function v = get.cR(obj), v = obj.attribute('cR'); end
 
         function varargout = execute(obj, varargin)
             %EXECUTE  The Python method execute (keywords: style, xpoints, ypoints, backend, n_closest_points, mask). Krige the target points and return (zvalues, sigmasq), the estimates and the kriging variances, both float32. With style 'grid' the targets are every (x, y) pair of the two axes, in a result of shape (len(ypoints), len(xpoints)); with style 'points' they are the pairs (xpoints[i], ypoints[i]), one result each. Every target is kriged from all data points, or with n_closest_points from that many nearest data points only (an integer of at least 1 for simple kriging and at least 2 for ordinary kriging, and at most the number of data points). Style 'masked' is the grid without the cells mask leaves out, which hold NaN. Raises NotFittedError on a state still being restored, ValueError for a non-finite or non-one-dimensional axis, and ValueError when a kriging system is not positive definite (coincident data points need a nugget).

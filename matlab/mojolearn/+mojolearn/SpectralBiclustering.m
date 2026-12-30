@@ -37,29 +37,12 @@ classdef SpectralBiclustering < mojolearn.Model
             obj@mojolearn.Model('SpectralBiclustering', varargin{:});
         end
 
-        function v = get.rows_(obj)
-            v = obj.attribute('rows_');
-        end
-
-        function v = get.columns_(obj)
-            v = obj.attribute('columns_');
-        end
-
-        function v = get.biclusters_(obj)
-            v = obj.attribute('biclusters_');
-        end
-
-        function v = get.row_labels_(obj)
-            v = obj.attribute('row_labels_');
-        end
-
-        function v = get.column_labels_(obj)
-            v = obj.attribute('column_labels_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
+        function v = get.rows_(obj), v = obj.attribute('rows_'); end
+        function v = get.columns_(obj), v = obj.attribute('columns_'); end
+        function v = get.biclusters_(obj), v = obj.attribute('biclusters_'); end
+        function v = get.row_labels_(obj), v = obj.attribute('row_labels_'); end
+        function v = get.column_labels_(obj), v = obj.attribute('column_labels_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
 
         function varargout = get_indices(obj, varargin)
             %GET_INDICES  The Python method get_indices (keywords: i). The rows and the columns of bicluster i, as two int64 arrays of positions in increasing order. Raises NotFittedError before fit and IndexError when there is no bicluster i.

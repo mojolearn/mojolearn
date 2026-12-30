@@ -64,109 +64,32 @@ classdef ARIMA < mojolearn.Model
             obj@mojolearn.Model('ARIMA', varargin{:});
         end
 
-        function v = get.y_(obj)
-            v = obj.attribute('y_');
-        end
-
-        function v = get.exog_(obj)
-            v = obj.attribute('exog_');
-        end
-
-        function v = get.params_(obj)
-            v = obj.attribute('params_');
-        end
-
-        function v = get.x_(obj)
-            v = obj.attribute('x_');
-        end
-
-        function v = get.x0_(obj)
-            v = obj.attribute('x0_');
-        end
-
-        function v = get.llf_(obj)
-            v = obj.attribute('llf_');
-        end
-
-        function v = get.n_iter_(obj)
-            v = obj.attribute('n_iter_');
-        end
-
-        function v = get.retcode_(obj)
-            v = obj.attribute('retcode_');
-        end
-
-        function v = get.aic_(obj)
-            v = obj.attribute('aic_');
-        end
-
-        function v = get.bic_(obj)
-            v = obj.attribute('bic_');
-        end
-
-        function v = get.n_exog_(obj)
-            v = obj.attribute('n_exog_');
-        end
-
-        function v = get.n_obs_(obj)
-            v = obj.attribute('n_obs_');
-        end
-
-        function v = get.batch_size_(obj)
-            v = obj.attribute('batch_size_');
-        end
-
-        function v = get.complexity_(obj)
-            v = obj.attribute('complexity_');
-        end
-
-        function v = get.fx_(obj)
-            v = obj.attribute('fx_');
-        end
-
-        function v = get.mu_(obj)
-            v = obj.attribute('mu_');
-        end
-
-        function v = get.beta_(obj)
-            v = obj.attribute('beta_');
-        end
-
-        function v = get.ar_(obj)
-            v = obj.attribute('ar_');
-        end
-
-        function v = get.ma_(obj)
-            v = obj.attribute('ma_');
-        end
-
-        function v = get.sar_(obj)
-            v = obj.attribute('sar_');
-        end
-
-        function v = get.sma_(obj)
-            v = obj.attribute('sma_');
-        end
-
-        function v = get.sigma2_(obj)
-            v = obj.attribute('sigma2_');
-        end
-
-        function v = get.fittedvalues_(obj)
-            v = obj.attribute('fittedvalues_');
-        end
-
-        function v = get.resid_(obj)
-            v = obj.attribute('resid_');
-        end
-
-        function v = get.k_(obj)
-            v = obj.attribute('k_');
-        end
-
-        function v = get.input_copied_(obj)
-            v = obj.attribute('input_copied_');
-        end
+        function v = get.y_(obj), v = obj.attribute('y_'); end
+        function v = get.exog_(obj), v = obj.attribute('exog_'); end
+        function v = get.params_(obj), v = obj.attribute('params_'); end
+        function v = get.x_(obj), v = obj.attribute('x_'); end
+        function v = get.x0_(obj), v = obj.attribute('x0_'); end
+        function v = get.llf_(obj), v = obj.attribute('llf_'); end
+        function v = get.n_iter_(obj), v = obj.attribute('n_iter_'); end
+        function v = get.retcode_(obj), v = obj.attribute('retcode_'); end
+        function v = get.aic_(obj), v = obj.attribute('aic_'); end
+        function v = get.bic_(obj), v = obj.attribute('bic_'); end
+        function v = get.n_exog_(obj), v = obj.attribute('n_exog_'); end
+        function v = get.n_obs_(obj), v = obj.attribute('n_obs_'); end
+        function v = get.batch_size_(obj), v = obj.attribute('batch_size_'); end
+        function v = get.complexity_(obj), v = obj.attribute('complexity_'); end
+        function v = get.fx_(obj), v = obj.attribute('fx_'); end
+        function v = get.mu_(obj), v = obj.attribute('mu_'); end
+        function v = get.beta_(obj), v = obj.attribute('beta_'); end
+        function v = get.ar_(obj), v = obj.attribute('ar_'); end
+        function v = get.ma_(obj), v = obj.attribute('ma_'); end
+        function v = get.sar_(obj), v = obj.attribute('sar_'); end
+        function v = get.sma_(obj), v = obj.attribute('sma_'); end
+        function v = get.sigma2_(obj), v = obj.attribute('sigma2_'); end
+        function v = get.fittedvalues_(obj), v = obj.attribute('fittedvalues_'); end
+        function v = get.resid_(obj), v = obj.attribute('resid_'); end
+        function v = get.k_(obj), v = obj.attribute('k_'); end
+        function v = get.input_copied_(obj), v = obj.attribute('input_copied_'); end
 
         function varargout = forecast(obj, varargin)
             %FORECAST  The Python method forecast (keywords: steps, level). Forecast every fitted series steps values past its end: forecast(steps, exog=None), steps required. exog gives the future regressors, shape (n_series, steps, n_exog), and is required when the fit had exog and refused when it had none. Returns a float32 array of shape (n_series, steps) (a vector for one series); with level its prediction interval too (forecast_interval). Raises NotFittedError before fit.

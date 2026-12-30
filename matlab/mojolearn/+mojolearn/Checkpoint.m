@@ -23,13 +23,8 @@ classdef Checkpoint < mojolearn.Model
             obj@mojolearn.Model('Checkpoint', varargin{:});
         end
 
-        function v = get.root(obj)
-            v = obj.attribute('root');
-        end
-
-        function v = get.n_content_sha256(obj)
-            v = obj.attribute('_content_sha256');
-        end
+        function v = get.root(obj), v = obj.attribute('root'); end
+        function v = get.n_content_sha256(obj), v = obj.attribute('_content_sha256'); end
     end
 
     methods (Static)

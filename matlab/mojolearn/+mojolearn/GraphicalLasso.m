@@ -37,33 +37,13 @@ classdef GraphicalLasso < mojolearn.Model
             obj@mojolearn.Model('GraphicalLasso', varargin{:});
         end
 
-        function v = get.location_(obj)
-            v = obj.attribute('location_');
-        end
-
-        function v = get.covariance_(obj)
-            v = obj.attribute('covariance_');
-        end
-
-        function v = get.precision_(obj)
-            v = obj.attribute('precision_');
-        end
-
-        function v = get.precision_eigenvalues_(obj)
-            v = obj.attribute('precision_eigenvalues_');
-        end
-
-        function v = get.costs_(obj)
-            v = obj.attribute('costs_');
-        end
-
-        function v = get.n_iter_(obj)
-            v = obj.attribute('n_iter_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
+        function v = get.location_(obj), v = obj.attribute('location_'); end
+        function v = get.covariance_(obj), v = obj.attribute('covariance_'); end
+        function v = get.precision_(obj), v = obj.attribute('precision_'); end
+        function v = get.precision_eigenvalues_(obj), v = obj.attribute('precision_eigenvalues_'); end
+        function v = get.costs_(obj), v = obj.attribute('costs_'); end
+        function v = get.n_iter_(obj), v = obj.attribute('n_iter_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
 
         function varargout = mahalanobis(obj, varargin)
             %MAHALANOBIS  The Python method mahalanobis. The squared Mahalanobis distance of each row of X to location_: (x - location_) P (x - location_), P precision_. X has the fit's n_features columns. Returns a float32 vector of n_samples values. Raises NotFittedError before fit.

@@ -49,69 +49,22 @@ classdef RandomTreesEmbedding < mojolearn.Model
             obj@mojolearn.Model('RandomTreesEmbedding', varargin{:});
         end
 
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
-
-        function v = get.n_trees_(obj)
-            v = obj.attribute('n_trees_');
-        end
-
-        function v = get.n_output_features_(obj)
-            v = obj.attribute('n_output_features_');
-        end
-
-        function v = get.n_offsets(obj)
-            v = obj.attribute('_offsets');
-        end
-
-        function v = get.n_colid(obj)
-            v = obj.attribute('_colid');
-        end
-
-        function v = get.n_quesval(obj)
-            v = obj.attribute('_quesval');
-        end
-
-        function v = get.n_left_child(obj)
-            v = obj.attribute('_left_child');
-        end
-
-        function v = get.n_leaves(obj)
-            v = obj.attribute('_leaves');
-        end
-
-        function v = get.n_n_node_samples(obj)
-            v = obj.attribute('_n_node_samples');
-        end
-
-        function v = get.n_outputs_(obj)
-            v = obj.attribute('n_outputs_');
-        end
-
-        function v = get.estimator_(obj)
-            v = obj.attribute('estimator_');
-        end
-
-        function v = get.estimators_samples_(obj)
-            v = obj.attribute('estimators_samples_');
-        end
-
-        function v = get.estimators_(obj)
-            v = obj.attribute('estimators_');
-        end
-
-        function v = get.n_node_col(obj)
-            v = obj.attribute('_node_col');
-        end
-
-        function v = get.n_tree_base(obj)
-            v = obj.attribute('_tree_base');
-        end
-
-        function v = get.forest_(obj)
-            v = obj.attribute('forest_');
-        end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
+        function v = get.n_trees_(obj), v = obj.attribute('n_trees_'); end
+        function v = get.n_output_features_(obj), v = obj.attribute('n_output_features_'); end
+        function v = get.n_offsets(obj), v = obj.attribute('_offsets'); end
+        function v = get.n_colid(obj), v = obj.attribute('_colid'); end
+        function v = get.n_quesval(obj), v = obj.attribute('_quesval'); end
+        function v = get.n_left_child(obj), v = obj.attribute('_left_child'); end
+        function v = get.n_leaves(obj), v = obj.attribute('_leaves'); end
+        function v = get.n_n_node_samples(obj), v = obj.attribute('_n_node_samples'); end
+        function v = get.n_outputs_(obj), v = obj.attribute('n_outputs_'); end
+        function v = get.estimator_(obj), v = obj.attribute('estimator_'); end
+        function v = get.estimators_samples_(obj), v = obj.attribute('estimators_samples_'); end
+        function v = get.estimators_(obj), v = obj.attribute('estimators_'); end
+        function v = get.n_node_col(obj), v = obj.attribute('_node_col'); end
+        function v = get.n_tree_base(obj), v = obj.attribute('_tree_base'); end
+        function v = get.forest_(obj), v = obj.attribute('forest_'); end
 
         function varargout = apply(obj, varargin)
             %APPLY  The Python method apply. The leaf each row of X reaches in each tree: int64 of shape (n, n_estimators), each value the leaf's node index within its tree, a position (counted from 1 where positions count from 1). Raises before fit.

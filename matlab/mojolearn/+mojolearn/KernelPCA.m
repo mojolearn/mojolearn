@@ -46,41 +46,15 @@ classdef KernelPCA < mojolearn.Model
             obj@mojolearn.Model('KernelPCA', varargin{:});
         end
 
-        function v = get.eigenvalues_(obj)
-            v = obj.attribute('eigenvalues_');
-        end
-
-        function v = get.eigenvectors_(obj)
-            v = obj.attribute('eigenvectors_');
-        end
-
-        function v = get.X_fit_(obj)
-            v = obj.attribute('X_fit_');
-        end
-
-        function v = get.K_fit_rows_(obj)
-            v = obj.attribute('K_fit_rows_');
-        end
-
-        function v = get.K_fit_all_(obj)
-            v = obj.attribute('K_fit_all_');
-        end
-
-        function v = get.dual_coef_(obj)
-            v = obj.attribute('dual_coef_');
-        end
-
-        function v = get.X_transformed_fit_(obj)
-            v = obj.attribute('X_transformed_fit_');
-        end
-
-        function v = get.gamma_(obj)
-            v = obj.attribute('gamma_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
+        function v = get.eigenvalues_(obj), v = obj.attribute('eigenvalues_'); end
+        function v = get.eigenvectors_(obj), v = obj.attribute('eigenvectors_'); end
+        function v = get.X_fit_(obj), v = obj.attribute('X_fit_'); end
+        function v = get.K_fit_rows_(obj), v = obj.attribute('K_fit_rows_'); end
+        function v = get.K_fit_all_(obj), v = obj.attribute('K_fit_all_'); end
+        function v = get.dual_coef_(obj), v = obj.attribute('dual_coef_'); end
+        function v = get.X_transformed_fit_(obj), v = obj.attribute('X_transformed_fit_'); end
+        function v = get.gamma_(obj), v = obj.attribute('gamma_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
 
         function varargout = get_feature_names_out(obj, varargin)
             %GET_FEATURE_NAMES_OUT  The Python method get_feature_names_out (keywords: input_features). The names of the columns `transform` returns, as an array of str, as scikit-learn names them for this estimator: the estimator's lowercased class name followed by the column number, or the input feature names for an imputer that keeps its columns. `input_features`, when given, must match the fitted features. Raises before fit.

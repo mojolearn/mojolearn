@@ -32,29 +32,12 @@ classdef StandardScaler < mojolearn.Model
             obj@mojolearn.Model('StandardScaler', varargin{:});
         end
 
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
-
-        function v = get.mean_(obj)
-            v = obj.attribute('mean_');
-        end
-
-        function v = get.var_(obj)
-            v = obj.attribute('var_');
-        end
-
-        function v = get.scale_(obj)
-            v = obj.attribute('scale_');
-        end
-
-        function v = get.n_samples_seen_(obj)
-            v = obj.attribute('n_samples_seen_');
-        end
-
-        function v = get.numeric_mode_(obj)
-            v = obj.attribute('numeric_mode_');
-        end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
+        function v = get.mean_(obj), v = obj.attribute('mean_'); end
+        function v = get.var_(obj), v = obj.attribute('var_'); end
+        function v = get.scale_(obj), v = obj.attribute('scale_'); end
+        function v = get.n_samples_seen_(obj), v = obj.attribute('n_samples_seen_'); end
+        function v = get.numeric_mode_(obj), v = obj.attribute('numeric_mode_'); end
 
         function varargout = get_feature_names_out(obj, varargin)
             %GET_FEATURE_NAMES_OUT  The Python method get_feature_names_out (keywords: input_features). The names of the columns `transform` returns: the input feature names seen at fit (x0, x1, ... when the fit saw none), one to one, as an array of str. `input_features`, when given, must match them. Raises before fit.

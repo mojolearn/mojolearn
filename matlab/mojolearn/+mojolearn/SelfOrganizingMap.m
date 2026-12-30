@@ -44,32 +44,12 @@ classdef SelfOrganizingMap < mojolearn.Model
             obj@mojolearn.Model('SelfOrganizingMap', varargin{:});
         end
 
-        function v = get.codes_(obj)
-            v = obj.attribute('codes_');
-        end
-
-        function v = get.cluster_labels_(obj)
-            v = obj.attribute('cluster_labels_');
-        end
-
-        function v = get.labels_(obj)
-            v = obj.attribute('labels_');
-        end
-
-        function v = get.distances_(obj)
-            v = obj.attribute('distances_');
-        end
-
-        function v = get.radius_(obj)
-            v = obj.attribute('radius_');
-        end
-
-        function v = get.history_(obj)
-            v = obj.attribute('history_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
+        function v = get.codes_(obj), v = obj.attribute('codes_'); end
+        function v = get.cluster_labels_(obj), v = obj.attribute('cluster_labels_'); end
+        function v = get.labels_(obj), v = obj.attribute('labels_'); end
+        function v = get.distances_(obj), v = obj.attribute('distances_'); end
+        function v = get.radius_(obj), v = obj.attribute('radius_'); end
+        function v = get.history_(obj), v = obj.attribute('history_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
     end
 end

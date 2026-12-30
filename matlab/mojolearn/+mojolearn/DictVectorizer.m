@@ -26,13 +26,8 @@ classdef DictVectorizer < mojolearn.Model
             obj@mojolearn.Model('DictVectorizer', varargin{:});
         end
 
-        function v = get.feature_names_(obj)
-            v = obj.attribute('feature_names_');
-        end
-
-        function v = get.vocabulary_(obj)
-            v = obj.attribute('vocabulary_');
-        end
+        function v = get.feature_names_(obj), v = obj.attribute('feature_names_'); end
+        function v = get.vocabulary_(obj), v = obj.attribute('vocabulary_'); end
 
         function varargout = get_feature_names_out(obj, varargin)
             %GET_FEATURE_NAMES_OUT  The Python method get_feature_names_out (keywords: input_features). The feature names in column order, as a list of str.

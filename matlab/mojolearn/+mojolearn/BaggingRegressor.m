@@ -40,37 +40,14 @@ classdef BaggingRegressor < mojolearn.Model
             obj@mojolearn.Model('BaggingRegressor', varargin{:});
         end
 
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
-
-        function v = get.oob_score_(obj)
-            v = obj.attribute('oob_score_');
-        end
-
-        function v = get.oob_prediction_(obj)
-            v = obj.attribute('oob_prediction_');
-        end
-
-        function v = get.estimators_(obj)
-            v = obj.attribute('estimators_');
-        end
-
-        function v = get.estimator_(obj)
-            v = obj.attribute('estimator_');
-        end
-
-        function v = get.estimators_features_(obj)
-            v = obj.attribute('estimators_features_');
-        end
-
-        function v = get.estimators_samples_(obj)
-            v = obj.attribute('estimators_samples_');
-        end
-
-        function v = get.fit_loop_(obj)
-            v = obj.attribute('fit_loop_');
-        end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
+        function v = get.oob_score_(obj), v = obj.attribute('oob_score_'); end
+        function v = get.oob_prediction_(obj), v = obj.attribute('oob_prediction_'); end
+        function v = get.estimators_(obj), v = obj.attribute('estimators_'); end
+        function v = get.estimator_(obj), v = obj.attribute('estimator_'); end
+        function v = get.estimators_features_(obj), v = obj.attribute('estimators_features_'); end
+        function v = get.estimators_samples_(obj), v = obj.attribute('estimators_samples_'); end
+        function v = get.fit_loop_(obj), v = obj.attribute('fit_loop_'); end
 
         function varargout = set_estimators(obj, varargin)
             %SET_ESTIMATORS  The Python method set_estimators (keywords: value). Replace the fitted members (estimators_ = value): each given estimator's fitted state is copied into its member; the given estimators stay the caller's.

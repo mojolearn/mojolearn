@@ -93,6 +93,23 @@ Tables today:
    in its docstring.
 3. Register it in `tools/ops/gen_adapters.py` `TEMPLATES` and add `tools/tests/test_gen_template_<lang>.py`.
 
+## What a template writes for one name
+
+A generated wrapper is its signature, its doc and one call with the name's data; whatever has the same shape for every
+name is one hand-written helper of that language's runtime. The helpers a template writes calls to:
+
+| language | a function's wrapper | the helpers (hand-written) |
+|---|---|---|
+| Rust | its doc, `pub fn` with `call_of!`, one `call_builder!` row per optional argument, its cell | `runtime.rs` `call_of!`, `call_builder!`, `held_setters!`, `held_methods!`, `members!`, `setters!`, `estimator_type!`; `objects.rs` `held_object!` |
+| C++ | its params struct (a line per field), its doc, one line: its table and `run` | `mojolearn.hpp` `FunctionTable::run`, `run_lists`, `ArrayList`, `with`, `pack_fields` |
+| Go | its doc and one `call`; an exported function per option (Go has no default arguments); its data a `var` line | `runtime_admit.go` `errOf`, `admitWord`, `admitState`, `admitValue`, `admitArray`, `admitOutput`; `runtime_objects.go` `answeredCall`; the mixins |
+| MATLAB | a file: its signature, its help, its entry (read once) and one call | `Model.m` `call_function`, `apply_method`; `+internal/ml_held.m`, `ml_object.m` |
+| Python | its `def` and one `_function_call`; its docstring the names of its rows of the file's doc table | `_runtime.py` `_function_call`, `_doc_reader`, `_doc_writer`, `_set_docs` |
+
+A helper is resolved when the package is compiled or loaded: none adds a lookup to a call. Generated text is STABLE: a
+name's lines depend on its own description alone. No row is numbered by its place among all names, no list of all names
+is wrapped, no column is aligned across names.
+
 ## Adding a form
 
 1. Add the decision to `plan.py` once: a new key of the method, attribute, estimator or function plan (computed

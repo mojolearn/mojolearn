@@ -22,13 +22,8 @@ classdef HFConfig < mojolearn.Model
             obj@mojolearn.Model('HFConfig', varargin{:});
         end
 
-        function v = get.model_type(obj)
-            v = obj.attribute('model_type');
-        end
-
-        function v = get.path(obj)
-            v = obj.attribute('path');
-        end
+        function v = get.model_type(obj), v = obj.attribute('model_type'); end
+        function v = get.path(obj), v = obj.attribute('path'); end
     end
 
     methods (Static)

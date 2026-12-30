@@ -198,7 +198,8 @@ def test_function_out_and_array_list():
     top = {n: "runtime" for n in cpp.SCOPE_RESERVED}
     text = cpp.functions_hpp(manifest([], functions=[f]), top, {"mojolearn": top})
     assert "const std::vector<Input> &xs" in text and "const Output *out = nullptr" in text
-    assert 'table.call(names.data(), arrays.data(), arrays.size(), values, {{"y", out}})' in text
+    assert ('return table.run_lists(detail::ArrayList().list("xs", xs), detail::with(detail::Pack(), keywords), '
+            '{{"y", out}}).take(0); }') in text
 
 
 def test_lists_send_none_items_and_unnamed_items_and_a_per_item_output_is_outputs():
@@ -211,10 +212,11 @@ def test_lists_send_none_items_and_unnamed_items_and_a_per_item_output_is_output
                       "one_item_itself": True, "nested": True}]}
     top = {n: "runtime" for n in cpp.SCOPE_RESERVED}
     text = cpp.functions_hpp(manifest([], functions=[f]), top, {"mojolearn": top})
-    assert ('keys.push_back(item.first.empty() ? std::string("arrays") : std::string("arrays") + "." + item.first);'
-            in text)
-    assert "arrays.push_back(item.second.present() ? item.second : Input::none_item());" in text
-    assert "inline Outputs resample(" in text and "answer.take(0)" not in text
+    assert 'return table.run_lists(detail::ArrayList().named("arrays", arrays_), ' in text
+    runtime = (ROOT / "cpp" / "include" / "mojolearn" / "mojolearn.hpp").read_text(encoding="utf-8")
+    assert 'keys_.push_back(item.first.empty() ? std::string(key) : std::string(key) + "." + item.first);' in runtime
+    assert "one(keys_.back().c_str(), array.present() ? array : Input::none_item());" in runtime
+    assert "inline Outputs resample(" in text and ".take(0)" not in text
     assert "one unnamed array given: the array itself" in text
     g = {"path": "signal.waverec", "name": "waverec", "module": "signal", "doc": "Rebuilds.", "params": [],
          "arrays": [{"name": "coeffs", "list": True, "dtypes": ["F32"],
@@ -222,7 +224,32 @@ def test_lists_send_none_items_and_unnamed_items_and_a_per_item_output_is_output
          "signature": [{"name": "coeffs", "array": True, "keyword_only": False}],
          "outputs": [{"name": "out", "kind": "array", "dtype": "F32", "shape": "[...]"}]}
     text = cpp.functions_hpp(manifest([], functions=[g]), top, {"mojolearn": top})
-    assert "arrays.push_back(item.present() ? item : Input::none_item());" in text
+    assert 'detail::ArrayList().list("coeffs", coeffs), ' in text
+    assert "one(key, item.present() ? item : Input::none_item());" in runtime
+
+
+def test_a_wrapper_is_its_signature_its_doc_and_one_call():
+    """A function's text is its params struct, its doc and one line: its table, found once, and one call of it with its
+    arrays' names, its arrays and its values. The functions of one module, one after another, stand in one namespace."""
+    def solve(name):
+        return {"path": "la." + name, "name": name, "module": "la", "doc": "Solves.",
+                "params": [{"name": "lower", "value": "bool", "doc": "L.", "default": False}],
+                "arrays": [{"name": "a", "dtypes": ["F32"], "doc": "The matrix."}, {"name": "b", "dtypes": ["F32"]}],
+                "signature": [{"name": "a", "array": True, "keyword_only": False},
+                              {"name": "b", "array": True, "keyword_only": False},
+                              {"name": "lower", "array": False, "keyword_only": False}],
+                "outputs": [{"name": "x", "kind": "data", "dtype": "F32", "shape": "[...]"}]}
+    top = {n: "runtime" for n in cpp.SCOPE_RESERVED}
+    text = cpp.functions_hpp(manifest([], functions=[solve("solve"), solve("solve_again")]), top, {"mojolearn": top})
+    assert text.count("namespace la {") == 1 and text.count("} // namespace la\n") == 1
+    begin = text.index("/// Solves.\n")
+    assert text[begin:text.index("\n\n", begin)].split("\n") == [
+        "/// Solves.",
+        "/// Python: solve(a, b, lower=False). Returns the array x (F32 [...]).",
+        "/// Arrays:", "/// - a: The matrix.",
+        "inline AnyArray solve(const Input &a, const Input &b, const solve_params &params = solve_params(), "
+        "const Keywords &keywords = Keywords()) { static const detail::FunctionTable table(\"la.solve\"); "
+        "return table.run({\"a\", \"b\"}, {a, b}, detail::with(params.pack(), keywords)).take(0); }"]
 
 
 def test_a_scalar_in_is_a_scalar_out_and_an_array_in_an_array_out():
@@ -239,14 +266,14 @@ def test_a_scalar_in_is_a_scalar_out_and_an_array_in_an_array_out():
         return cpp.functions_hpp(manifest([], functions=[f]), top, {"mojolearn": top})
 
     text = text_of("kaiser_beta", {"dtype": "F64", "shape": "[]"})
-    assert "inline double kaiser_beta(" in text and "    return answer.scalar(std::size_t{0});" in text
+    assert "inline double kaiser_beta(" in text and "keywords)).scalar(std::size_t{0}); }" in text
     text = text_of("next_fast_len", {"dtype": "I64", "shape": "[]"})
-    assert "inline std::int64_t next_fast_len(" in text and "static_cast<std::int64_t>(answer.scalar(" in text
+    assert "inline std::int64_t next_fast_len(" in text and "static_cast<std::int64_t>(table.run(" in text
     text = text_of("is_monotonic", {"dtype": "U8", "text": "bool", "shape": "[]"}, arrays=("Z",))
-    assert "inline bool is_monotonic(" in text and "answer.scalar(std::size_t{0}) != 0.0;" in text
+    assert "inline bool is_monotonic(" in text and ".scalar(std::size_t{0}) != 0.0; }" in text
     for output in ({"dtype": "F64", "shape": "[...]"}, {"dtype": "F64", "shape": "[n]"}, {"dtype": "entry", "shape": "[]"}):
         text = text_of("follows", output, arrays=("x",))
-        assert "inline AnyArray follows(" in text and "    return answer.take(0);" in text
+        assert "inline AnyArray follows(" in text and "keywords)).take(0); }" in text
 
 
 def test_containers_are_vectors_tuples_maps_and_csr():
@@ -335,9 +362,9 @@ def test_round2_bool_outputs():
 def test_one_number_of_a_result_is_a_double():
     # audit w1033a: log_loss answers its number in a RESULT, which can carry a warning; the caller still gets the number
     text = _fn_text([{"name": "loss", "kind": "data", "entry": True, "dtype": "F64", "shape": "[]"}])
-    assert "return answer.scalar(std::size_t{0});" in text
+    assert "keywords)).scalar(std::size_t{0}); }" in text
     text = _fn_text([{"name": "score", "kind": "data", "entry": True, "dtype": "F64", "shape": "[...]"}])
-    assert "return answer.take(0);" in text
+    assert "keywords)).take(0); }" in text
 
 
 def test_round2_state_family_and_handle_family():
@@ -359,7 +386,7 @@ def test_a_state_output_is_the_callers_model():
     # audit w632a: ONE state returns the model itself (a vector of one was not what a user writes): of the declared
     # class when estimators.hpp writes it, else the generic Estimator; never the vector of take_models
     assert "inline Estimator f(const Input &a, const Keywords &keywords = Keywords()) {" in text
-    assert 'return answer.take_model<Estimator>("adata");' in text
+    assert 'keywords)).take_model<Estimator>("adata"); }' in text
     assert "take_models" not in text
     assert '#include "estimators.hpp"' in text
     cpp.CLASSES["SingleCellData"] = "SingleCellData"
@@ -369,7 +396,7 @@ def test_a_state_output_is_the_callers_model():
     finally:
         cpp.CLASSES.clear()
     assert "inline ::mojolearn::SingleCellData f(const Input &a, const Keywords &keywords = Keywords()) {" in typed
-    assert 'return answer.take_model<::mojolearn::SingleCellData>("adata");' in typed
+    assert 'keywords)).take_model<::mojolearn::SingleCellData>("adata"); }' in typed
 
 
 def test_the_runtime_takes_one_state_as_a_model_of_its_class():

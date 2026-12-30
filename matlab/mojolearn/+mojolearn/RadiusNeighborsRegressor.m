@@ -36,37 +36,14 @@ classdef RadiusNeighborsRegressor < mojolearn.Model
             obj@mojolearn.Model('RadiusNeighborsRegressor', varargin{:});
         end
 
-        function v = get.n_samples_fit_(obj)
-            v = obj.attribute('n_samples_fit_');
-        end
-
-        function v = get.execution_(obj)
-            v = obj.attribute('execution_');
-        end
-
-        function v = get.n_fit_X(obj)
-            v = obj.attribute('_fit_X');
-        end
-
-        function v = get.n_y(obj)
-            v = obj.attribute('_y');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
-
-        function v = get.effective_metric_(obj)
-            v = obj.attribute('effective_metric_');
-        end
-
-        function v = get.effective_metric_params_(obj)
-            v = obj.attribute('effective_metric_params_');
-        end
-
-        function v = get.outputs_2d_(obj)
-            v = obj.attribute('outputs_2d_');
-        end
+        function v = get.n_samples_fit_(obj), v = obj.attribute('n_samples_fit_'); end
+        function v = get.execution_(obj), v = obj.attribute('execution_'); end
+        function v = get.n_fit_X(obj), v = obj.attribute('_fit_X'); end
+        function v = get.n_y(obj), v = obj.attribute('_y'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
+        function v = get.effective_metric_(obj), v = obj.attribute('effective_metric_'); end
+        function v = get.effective_metric_params_(obj), v = obj.attribute('effective_metric_params_'); end
+        function v = get.outputs_2d_(obj), v = obj.attribute('outputs_2d_'); end
 
         function varargout = radius_neighbors(obj, varargin)
             %RADIUS_NEIGHBORS  The Python method radius_neighbors (keywords: radius, return_distance, sort_results). Find every fitted row within `radius` of each query row. The answer is compressed by rows: `indptr` (n_queries + 1 int32 values), then `indices` (int64 fitted-row indices) and `distances` (float32, aligned with indices), where query i's neighbors are entries indptr[i] to indptr[i + 1]; with `return_distance=False` the distances are left out. Each row's entries are in index order unless `sort_results=True` sorts them by increasing distance. `X` None queries the fitted rows, each row left out of its own neighbors. Raises before fit and for a radius that is not positive and finite.

@@ -35,29 +35,12 @@ classdef AlternatingLeastSquares < mojolearn.Model
             obj@mojolearn.Model('AlternatingLeastSquares', varargin{:});
         end
 
-        function v = get.user_factors(obj)
-            v = obj.attribute('user_factors');
-        end
-
-        function v = get.user_factors_(obj)
-            v = obj.attribute('user_factors_');
-        end
-
-        function v = get.item_factors(obj)
-            v = obj.attribute('item_factors');
-        end
-
-        function v = get.item_factors_(obj)
-            v = obj.attribute('item_factors_');
-        end
-
-        function v = get.training_loss_(obj)
-            v = obj.attribute('training_loss_');
-        end
-
-        function v = get.fit_loop_(obj)
-            v = obj.attribute('fit_loop_');
-        end
+        function v = get.user_factors(obj), v = obj.attribute('user_factors'); end
+        function v = get.user_factors_(obj), v = obj.attribute('user_factors_'); end
+        function v = get.item_factors(obj), v = obj.attribute('item_factors'); end
+        function v = get.item_factors_(obj), v = obj.attribute('item_factors_'); end
+        function v = get.training_loss_(obj), v = obj.attribute('training_loss_'); end
+        function v = get.fit_loop_(obj), v = obj.attribute('fit_loop_'); end
 
         function varargout = recommend(obj, varargin)
             %RECOMMEND  The Python method recommend (keywords: userid, user_items, N, filter_already_liked_items, filter_items). The best `N` items for user `userid`, ranked by the dot product of the user's and the items' factors, highest first, skipping items the user already has in `user_items` when `filter_already_liked_items` is true, and never the ids in `filter_items`. Returns (ids, scores): int32 item ids and their float32 scores, at most N of each. With an array of user ids, one row per user: both of shape (len(userid), min(N, items)), each row filtered by that user's row of `user_items` and by `filter_items`, a row's unused places id -1 and score -inf. Raises before fit, IndexError naming the id and the valid range for a user outside the fitted users, and for a negative N.

@@ -41,33 +41,13 @@ classdef NMF < mojolearn.Model
             obj@mojolearn.Model('NMF', varargin{:});
         end
 
-        function v = get.components_(obj)
-            v = obj.attribute('components_');
-        end
-
-        function v = get.n_components_(obj)
-            v = obj.attribute('n_components_');
-        end
-
-        function v = get.n_iter_(obj)
-            v = obj.attribute('n_iter_');
-        end
-
-        function v = get.reconstruction_err_(obj)
-            v = obj.attribute('reconstruction_err_');
-        end
-
-        function v = get.history_(obj)
-            v = obj.attribute('history_');
-        end
-
-        function v = get.fit_loop_(obj)
-            v = obj.attribute('fit_loop_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
+        function v = get.components_(obj), v = obj.attribute('components_'); end
+        function v = get.n_components_(obj), v = obj.attribute('n_components_'); end
+        function v = get.n_iter_(obj), v = obj.attribute('n_iter_'); end
+        function v = get.reconstruction_err_(obj), v = obj.attribute('reconstruction_err_'); end
+        function v = get.history_(obj), v = obj.attribute('history_'); end
+        function v = get.fit_loop_(obj), v = obj.attribute('fit_loop_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
 
         function varargout = get_feature_names_out(obj, varargin)
             %GET_FEATURE_NAMES_OUT  The Python method get_feature_names_out (keywords: input_features). The names of the columns `transform` returns, as an array of str: the estimator's lowercased class name followed by the column number (for example `pca0`, `pca1`, ...), as scikit-learn names them. `input_features`, when given, must match the fitted features. Raises before fit.

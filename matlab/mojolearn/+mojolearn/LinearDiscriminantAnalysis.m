@@ -41,61 +41,20 @@ classdef LinearDiscriminantAnalysis < mojolearn.Model
             obj@mojolearn.Model('LinearDiscriminantAnalysis', varargin{:});
         end
 
-        function v = get.classes_(obj)
-            v = obj.attribute('classes_');
-        end
-
-        function v = get.coef_(obj)
-            v = obj.attribute('coef_');
-        end
-
-        function v = get.intercept_(obj)
-            v = obj.attribute('intercept_');
-        end
-
-        function v = get.means_(obj)
-            v = obj.attribute('means_');
-        end
-
-        function v = get.priors_(obj)
-            v = obj.attribute('priors_');
-        end
-
-        function v = get.xbar_(obj)
-            v = obj.attribute('xbar_');
-        end
-
-        function v = get.scalings_(obj)
-            v = obj.attribute('scalings_');
-        end
-
-        function v = get.explained_variance_ratio_(obj)
-            v = obj.attribute('explained_variance_ratio_');
-        end
-
-        function v = get.covariance_(obj)
-            v = obj.attribute('covariance_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
-
-        function v = get.numeric_mode_(obj)
-            v = obj.attribute('numeric_mode_');
-        end
-
-        function v = get.n_max_components(obj)
-            v = obj.attribute('_max_components');
-        end
-
-        function v = get.n_coef(obj)
-            v = obj.attribute('_coef');
-        end
-
-        function v = get.n_inter(obj)
-            v = obj.attribute('_inter');
-        end
+        function v = get.classes_(obj), v = obj.attribute('classes_'); end
+        function v = get.coef_(obj), v = obj.attribute('coef_'); end
+        function v = get.intercept_(obj), v = obj.attribute('intercept_'); end
+        function v = get.means_(obj), v = obj.attribute('means_'); end
+        function v = get.priors_(obj), v = obj.attribute('priors_'); end
+        function v = get.xbar_(obj), v = obj.attribute('xbar_'); end
+        function v = get.scalings_(obj), v = obj.attribute('scalings_'); end
+        function v = get.explained_variance_ratio_(obj), v = obj.attribute('explained_variance_ratio_'); end
+        function v = get.covariance_(obj), v = obj.attribute('covariance_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
+        function v = get.numeric_mode_(obj), v = obj.attribute('numeric_mode_'); end
+        function v = get.n_max_components(obj), v = obj.attribute('_max_components'); end
+        function v = get.n_coef(obj), v = obj.attribute('_coef'); end
+        function v = get.n_inter(obj), v = obj.attribute('_inter'); end
 
         function varargout = predict_log_proba(obj, varargin)
             %PREDICT_LOG_PROBA  The Python method predict_log_proba.

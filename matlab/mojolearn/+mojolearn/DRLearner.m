@@ -53,73 +53,23 @@ classdef DRLearner < mojolearn.Model
             obj@mojolearn.Model('DRLearner', varargin{:});
         end
 
-        function v = get.ate_(obj)
-            v = obj.attribute('ate_');
-        end
-
-        function v = get.ate_stderr_(obj)
-            v = obj.attribute('ate_stderr_');
-        end
-
-        function v = get.ate_pvalue_(obj)
-            v = obj.attribute('ate_pvalue_');
-        end
-
-        function v = get.att_(obj)
-            v = obj.attribute('att_');
-        end
-
-        function v = get.att_stderr_(obj)
-            v = obj.attribute('att_stderr_');
-        end
-
-        function v = get.att_pvalue_(obj)
-            v = obj.attribute('att_pvalue_');
-        end
-
-        function v = get.intercept_(obj)
-            v = obj.attribute('intercept_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
-
-        function v = get.propensity_(obj)
-            v = obj.attribute('propensity_');
-        end
-
-        function v = get.mu0_(obj)
-            v = obj.attribute('mu0_');
-        end
-
-        function v = get.mu1_(obj)
-            v = obj.attribute('mu1_');
-        end
-
-        function v = get.pseudo_outcome_(obj)
-            v = obj.attribute('pseudo_outcome_');
-        end
-
-        function v = get.folds_(obj)
-            v = obj.attribute('folds_');
-        end
-
-        function v = get.coef_(obj)
-            v = obj.attribute('coef_');
-        end
-
-        function v = get.categories_(obj)
-            v = obj.attribute('categories_');
-        end
-
-        function v = get.models_final_(obj)
-            v = obj.attribute('models_final_');
-        end
-
-        function v = get.featurizer_(obj)
-            v = obj.attribute('featurizer_');
-        end
+        function v = get.ate_(obj), v = obj.attribute('ate_'); end
+        function v = get.ate_stderr_(obj), v = obj.attribute('ate_stderr_'); end
+        function v = get.ate_pvalue_(obj), v = obj.attribute('ate_pvalue_'); end
+        function v = get.att_(obj), v = obj.attribute('att_'); end
+        function v = get.att_stderr_(obj), v = obj.attribute('att_stderr_'); end
+        function v = get.att_pvalue_(obj), v = obj.attribute('att_pvalue_'); end
+        function v = get.intercept_(obj), v = obj.attribute('intercept_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
+        function v = get.propensity_(obj), v = obj.attribute('propensity_'); end
+        function v = get.mu0_(obj), v = obj.attribute('mu0_'); end
+        function v = get.mu1_(obj), v = obj.attribute('mu1_'); end
+        function v = get.pseudo_outcome_(obj), v = obj.attribute('pseudo_outcome_'); end
+        function v = get.folds_(obj), v = obj.attribute('folds_'); end
+        function v = get.coef_(obj), v = obj.attribute('coef_'); end
+        function v = get.categories_(obj), v = obj.attribute('categories_'); end
+        function v = get.models_final_(obj), v = obj.attribute('models_final_'); end
+        function v = get.featurizer_(obj), v = obj.attribute('featurizer_'); end
 
         function varargout = effect(obj, varargin)
             %EFFECT  The Python method effect (keywords: T0, T1). The conditional average treatment effect of each row of X from the final model, X . coef_ + intercept_: a float64 vector of n_samples values. X has the fit's n_features columns; a learner fitted without X takes no X and returns its one effect, intercept_ or a model_final's one prediction. T0 and T1 are two of the treatment's values. Raises NotFittedError before fit, and ValueError when X is missing for a learner fitted with X, given to one fitted without it, or of another width.

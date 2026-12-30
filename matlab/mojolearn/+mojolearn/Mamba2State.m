@@ -27,24 +27,10 @@ classdef Mamba2State < mojolearn.Model
             obj@mojolearn.Model('Mamba2State', varargin{:});
         end
 
-        function v = get.conv_window(obj)
-            v = obj.attribute('conv_window');
-        end
-
-        function v = get.h(obj)
-            v = obj.attribute('h');
-        end
-
-        function v = get.buffer_xbc(obj)
-            v = obj.attribute('buffer_xbc');
-        end
-
-        function v = get.buffer_dtraw(obj)
-            v = obj.attribute('buffer_dtraw');
-        end
-
-        function v = get.buffered_tokens(obj)
-            v = obj.attribute('buffered_tokens');
-        end
+        function v = get.conv_window(obj), v = obj.attribute('conv_window'); end
+        function v = get.h(obj), v = obj.attribute('h'); end
+        function v = get.buffer_xbc(obj), v = obj.attribute('buffer_xbc'); end
+        function v = get.buffer_dtraw(obj), v = obj.attribute('buffer_dtraw'); end
+        function v = get.buffered_tokens(obj), v = obj.attribute('buffered_tokens'); end
     end
 end

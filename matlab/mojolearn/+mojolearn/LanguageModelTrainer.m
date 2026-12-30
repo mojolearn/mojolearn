@@ -40,33 +40,13 @@ classdef LanguageModelTrainer < mojolearn.Model
             obj@mojolearn.Model('LanguageModelTrainer', varargin{:});
         end
 
-        function v = get.shard_losses_(obj)
-            v = obj.attribute('shard_losses_');
-        end
-
-        function v = get.profile(obj)
-            v = obj.attribute('profile');
-        end
-
-        function v = get.weight_format(obj)
-            v = obj.attribute('weight_format');
-        end
-
-        function v = get.shape(obj)
-            v = obj.attribute('shape');
-        end
-
-        function v = get.step_(obj)
-            v = obj.attribute('step_');
-        end
-
-        function v = get.parameters_(obj)
-            v = obj.attribute('parameters_');
-        end
-
-        function v = get.data_schedule(obj)
-            v = obj.attribute('data_schedule');
-        end
+        function v = get.shard_losses_(obj), v = obj.attribute('shard_losses_'); end
+        function v = get.profile(obj), v = obj.attribute('profile'); end
+        function v = get.weight_format(obj), v = obj.attribute('weight_format'); end
+        function v = get.shape(obj), v = obj.attribute('shape'); end
+        function v = get.step_(obj), v = obj.attribute('step_'); end
+        function v = get.parameters_(obj), v = obj.attribute('parameters_'); end
+        function v = get.data_schedule(obj), v = obj.attribute('data_schedule'); end
     end
 
     methods (Static)

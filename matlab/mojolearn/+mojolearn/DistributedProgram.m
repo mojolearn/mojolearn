@@ -32,65 +32,21 @@ classdef DistributedProgram < mojolearn.Model
             obj@mojolearn.Model('DistributedProgram', varargin{:});
         end
 
-        function v = get.n_graph_code(obj)
-            v = obj.attribute('_graph_code');
-        end
-
-        function v = get.n_graph_arg_offsets(obj)
-            v = obj.attribute('_graph_arg_offsets');
-        end
-
-        function v = get.n_graph_args(obj)
-            v = obj.attribute('_graph_args');
-        end
-
-        function v = get.n_graph_int_offsets(obj)
-            v = obj.attribute('_graph_int_offsets');
-        end
-
-        function v = get.n_graph_ints(obj)
-            v = obj.attribute('_graph_ints');
-        end
-
-        function v = get.n_graph_float_offsets(obj)
-            v = obj.attribute('_graph_float_offsets');
-        end
-
-        function v = get.n_graph_floats(obj)
-            v = obj.attribute('_graph_floats');
-        end
-
-        function v = get.n_graph_outputs(obj)
-            v = obj.attribute('_graph_outputs');
-        end
-
-        function v = get.n_graph_signature(obj)
-            v = obj.attribute('_graph_signature');
-        end
-
-        function v = get.n_optimizer_ints(obj)
-            v = obj.attribute('_optimizer_ints');
-        end
-
-        function v = get.n_optimizer_floats(obj)
-            v = obj.attribute('_optimizer_floats');
-        end
-
-        function v = get.n_train_counters(obj)
-            v = obj.attribute('_train_counters');
-        end
-
-        function v = get.n_parameters(obj)
-            v = obj.attribute('_parameters');
-        end
-
-        function v = get.n_first_moments(obj)
-            v = obj.attribute('_first_moments');
-        end
-
-        function v = get.n_second_moments(obj)
-            v = obj.attribute('_second_moments');
-        end
+        function v = get.n_graph_code(obj), v = obj.attribute('_graph_code'); end
+        function v = get.n_graph_arg_offsets(obj), v = obj.attribute('_graph_arg_offsets'); end
+        function v = get.n_graph_args(obj), v = obj.attribute('_graph_args'); end
+        function v = get.n_graph_int_offsets(obj), v = obj.attribute('_graph_int_offsets'); end
+        function v = get.n_graph_ints(obj), v = obj.attribute('_graph_ints'); end
+        function v = get.n_graph_float_offsets(obj), v = obj.attribute('_graph_float_offsets'); end
+        function v = get.n_graph_floats(obj), v = obj.attribute('_graph_floats'); end
+        function v = get.n_graph_outputs(obj), v = obj.attribute('_graph_outputs'); end
+        function v = get.n_graph_signature(obj), v = obj.attribute('_graph_signature'); end
+        function v = get.n_optimizer_ints(obj), v = obj.attribute('_optimizer_ints'); end
+        function v = get.n_optimizer_floats(obj), v = obj.attribute('_optimizer_floats'); end
+        function v = get.n_train_counters(obj), v = obj.attribute('_train_counters'); end
+        function v = get.n_parameters(obj), v = obj.attribute('_parameters'); end
+        function v = get.n_first_moments(obj), v = obj.attribute('_first_moments'); end
+        function v = get.n_second_moments(obj), v = obj.attribute('_second_moments'); end
 
         function varargout = run(obj, varargin)
             %RUN  The Python method run. Run the program across its devices on the inputs `arrays` and return the output as a host array.

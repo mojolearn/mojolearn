@@ -29,9 +29,7 @@ classdef PoissonDisk < mojolearn.Model
             obj@mojolearn.Model('PoissonDisk', varargin{:});
         end
 
-        function v = get.num_generated(obj)
-            v = obj.attribute('num_generated');
-        end
+        function v = get.num_generated(obj), v = obj.attribute('num_generated'); end
 
         function varargout = random(obj, varargin)
             %RANDOM  The Python method random (keywords: n, workers). Up to `n` more points of the sample, float64 of shape (m, d): fewer than n where the box is full, and none from then on. Difference from SciPy: SciPy documents that the process stops when no point is left to draw around and that the radius is the least distance of two points, yet a call after that adds a random point without looking whether others are nearer than the radius; here every point keeps the distance.

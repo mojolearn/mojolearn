@@ -29,29 +29,12 @@ classdef CosineAnnealingWarmRestarts < mojolearn.Model
             obj@mojolearn.Model('CosineAnnealingWarmRestarts', varargin{:});
         end
 
-        function v = get.last_epoch(obj)
-            v = obj.attribute('last_epoch');
-        end
-
-        function v = get.base_lrs(obj)
-            v = obj.attribute('base_lrs');
-        end
-
-        function v = get.optimizer(obj)
-            v = obj.attribute('optimizer');
-        end
-
-        function v = get.T_0(obj)
-            v = obj.attribute('T_0');
-        end
-
-        function v = get.T_mult(obj)
-            v = obj.attribute('T_mult');
-        end
-
-        function v = get.eta_min(obj)
-            v = obj.attribute('eta_min');
-        end
+        function v = get.last_epoch(obj), v = obj.attribute('last_epoch'); end
+        function v = get.base_lrs(obj), v = obj.attribute('base_lrs'); end
+        function v = get.optimizer(obj), v = obj.attribute('optimizer'); end
+        function v = get.T_0(obj), v = obj.attribute('T_0'); end
+        function v = get.T_mult(obj), v = obj.attribute('T_mult'); end
+        function v = get.eta_min(obj), v = obj.attribute('eta_min'); end
 
         function varargout = step(obj, varargin)
             %STEP  The Python method step (keywords: epoch). Advance the schedule one epoch (or to `epoch`) and write each parameter group's new learning rate into the optimizer. Returns None.

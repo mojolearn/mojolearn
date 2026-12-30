@@ -91,13 +91,24 @@ class _Module:
         self.name = name
         self.classes = {}
         self.imports = {}  # local name -> (module, name)
+        self.doc_lines = {}  # row name -> line: the generated file's doc table (python_template.py `_DocTable`)
         for node in tree.body:
+            if isinstance(node, ast.Assign) and getattr(node.targets[0], "id", None) == "_DOC_LINES":
+                self.doc_lines = {line[:8]: line[8:] for line in ast.literal_eval(node.value)}
             if isinstance(node, ast.ClassDef):
                 self.classes[node.name] = node
             elif isinstance(node, ast.ImportFrom) and node.level >= 1:
                 mod = (node.module or "").split(".")[0] if node.level == 1 else None
                 for a in node.names:
                     self.imports[a.asname or a.name] = (mod, a.name)
+
+    def class_doc(self, node):
+        """A class's docstring: the literal, or the one its `__doc__ = _doc('<row names>', indent)` composes."""
+        for item in node.body:
+            if (isinstance(item, ast.Assign) and getattr(item.targets[0], "id", None) == "__doc__"
+                    and isinstance(item.value, ast.Call) and getattr(item.value.func, "id", None) == "_doc"):
+                return "\n".join(self.doc_lines[row] for row in ast.literal_eval(item.value.args[0]).split())
+        return ast.get_docstring(node)
 
 
 def _load_modules():
@@ -209,7 +220,7 @@ def our_class(mods, module, name):
     methods, props, conditional = set(), set(), {}
     doc_attrs, doc_params = None, {}
     for mod, node in line:
-        doc = ast.get_docstring(node)
+        doc = mods[mod].class_doc(node)
         if doc_attrs is None and doc and "Attributes" in doc:
             doc_attrs = doc_section(doc, "Attributes")
         for k, v in doc_section(doc, "Parameters").items():

@@ -29,53 +29,18 @@ classdef Program < mojolearn.Model
             obj@mojolearn.Model('Program', varargin{:});
         end
 
-        function v = get.loss_curve_(obj)
-            v = obj.attribute('loss_curve_');
-        end
-
-        function v = get.n_iter_(obj)
-            v = obj.attribute('n_iter_');
-        end
-
-        function v = get.n_graph_code(obj)
-            v = obj.attribute('_graph_code');
-        end
-
-        function v = get.n_graph_arg_offsets(obj)
-            v = obj.attribute('_graph_arg_offsets');
-        end
-
-        function v = get.n_graph_args(obj)
-            v = obj.attribute('_graph_args');
-        end
-
-        function v = get.n_graph_int_offsets(obj)
-            v = obj.attribute('_graph_int_offsets');
-        end
-
-        function v = get.n_graph_ints(obj)
-            v = obj.attribute('_graph_ints');
-        end
-
-        function v = get.n_graph_float_offsets(obj)
-            v = obj.attribute('_graph_float_offsets');
-        end
-
-        function v = get.n_graph_floats(obj)
-            v = obj.attribute('_graph_floats');
-        end
-
-        function v = get.n_graph_outputs(obj)
-            v = obj.attribute('_graph_outputs');
-        end
-
-        function v = get.n_graph_signature(obj)
-            v = obj.attribute('_graph_signature');
-        end
-
-        function v = get.n_parameters(obj)
-            v = obj.attribute('_parameters');
-        end
+        function v = get.loss_curve_(obj), v = obj.attribute('loss_curve_'); end
+        function v = get.n_iter_(obj), v = obj.attribute('n_iter_'); end
+        function v = get.n_graph_code(obj), v = obj.attribute('_graph_code'); end
+        function v = get.n_graph_arg_offsets(obj), v = obj.attribute('_graph_arg_offsets'); end
+        function v = get.n_graph_args(obj), v = obj.attribute('_graph_args'); end
+        function v = get.n_graph_int_offsets(obj), v = obj.attribute('_graph_int_offsets'); end
+        function v = get.n_graph_ints(obj), v = obj.attribute('_graph_ints'); end
+        function v = get.n_graph_float_offsets(obj), v = obj.attribute('_graph_float_offsets'); end
+        function v = get.n_graph_floats(obj), v = obj.attribute('_graph_floats'); end
+        function v = get.n_graph_outputs(obj), v = obj.attribute('_graph_outputs'); end
+        function v = get.n_graph_signature(obj), v = obj.attribute('_graph_signature'); end
+        function v = get.n_parameters(obj), v = obj.attribute('_parameters'); end
 
         function varargout = run(obj, varargin)
             %RUN  The Python method run (keywords: dynamic_shapes, optimize, stream). Run the program on the host arrays `arrays`, one per program input in order, and return its outputs as host arrays; `dynamic_shapes=True` accepts inputs whose sizes differ from the captured ones and `optimize=True` runs its optimized form.
@@ -97,8 +62,8 @@ classdef Program < mojolearn.Model
             %   optimize: Report the program after its optimization passes; False reports it as captured. Nothing runs
             %     (bool, default false).
             %   Returns report: A JSON object: original_nodes, nodes_removed, optimization, input_shapes, output_shapes,
-            %     parameter_shapes, nodes (one row per node: node, source_node, value, op, code, inputs, integers and
-            %     floats) and outputs (the value each output reads).
+            %     parameter_shapes, nodes (one row per node: node, source_node, value, op, code, family, inputs,
+            %     integers and floats) and outputs (the value each output reads).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('inspect', varargin{:});
         end
 

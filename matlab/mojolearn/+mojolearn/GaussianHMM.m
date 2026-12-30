@@ -46,41 +46,15 @@ classdef GaussianHMM < mojolearn.Model
             obj@mojolearn.Model('GaussianHMM', varargin{:});
         end
 
-        function v = get.startprob_(obj)
-            v = obj.attribute('startprob_');
-        end
-
-        function v = get.transmat_(obj)
-            v = obj.attribute('transmat_');
-        end
-
-        function v = get.means_(obj)
-            v = obj.attribute('means_');
-        end
-
-        function v = get.covars_(obj)
-            v = obj.attribute('covars_');
-        end
-
-        function v = get.n_features(obj)
-            v = obj.attribute('n_features');
-        end
-
-        function v = get.monitor_history_(obj)
-            v = obj.attribute('monitor_history_');
-        end
-
-        function v = get.monitor_iter_(obj)
-            v = obj.attribute('monitor_iter_');
-        end
-
-        function v = get.monitor_converged_(obj)
-            v = obj.attribute('monitor_converged_');
-        end
-
-        function v = get.monitor_(obj)
-            v = obj.attribute('monitor_');
-        end
+        function v = get.startprob_(obj), v = obj.attribute('startprob_'); end
+        function v = get.transmat_(obj), v = obj.attribute('transmat_'); end
+        function v = get.means_(obj), v = obj.attribute('means_'); end
+        function v = get.covars_(obj), v = obj.attribute('covars_'); end
+        function v = get.n_features(obj), v = obj.attribute('n_features'); end
+        function v = get.monitor_history_(obj), v = obj.attribute('monitor_history_'); end
+        function v = get.monitor_iter_(obj), v = obj.attribute('monitor_iter_'); end
+        function v = get.monitor_converged_(obj), v = obj.attribute('monitor_converged_'); end
+        function v = get.monitor_(obj), v = obj.attribute('monitor_'); end
 
         function varargout = score_samples(obj, varargin)
             %SCORE_SAMPLES  The Python method score_samples (keywords: lengths).

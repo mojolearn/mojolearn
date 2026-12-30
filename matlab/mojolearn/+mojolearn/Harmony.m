@@ -41,36 +41,13 @@ classdef Harmony < mojolearn.Model
             obj@mojolearn.Model('Harmony', varargin{:});
         end
 
-        function v = get.embedding_(obj)
-            v = obj.attribute('embedding_');
-        end
-
-        function v = get.R_(obj)
-            v = obj.attribute('R_');
-        end
-
-        function v = get.cluster_centers_(obj)
-            v = obj.attribute('cluster_centers_');
-        end
-
-        function v = get.objective_(obj)
-            v = obj.attribute('objective_');
-        end
-
-        function v = get.n_iter_(obj)
-            v = obj.attribute('n_iter_');
-        end
-
-        function v = get.converged_(obj)
-            v = obj.attribute('converged_');
-        end
-
-        function v = get.n_clusters_(obj)
-            v = obj.attribute('n_clusters_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
+        function v = get.embedding_(obj), v = obj.attribute('embedding_'); end
+        function v = get.R_(obj), v = obj.attribute('R_'); end
+        function v = get.cluster_centers_(obj), v = obj.attribute('cluster_centers_'); end
+        function v = get.objective_(obj), v = obj.attribute('objective_'); end
+        function v = get.n_iter_(obj), v = obj.attribute('n_iter_'); end
+        function v = get.converged_(obj), v = obj.attribute('converged_'); end
+        function v = get.n_clusters_(obj), v = obj.attribute('n_clusters_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
     end
 end

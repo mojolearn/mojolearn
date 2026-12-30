@@ -58,133 +58,38 @@ classdef CoxTimeVaryingFitter < mojolearn.Model
             obj@mojolearn.Model('CoxTimeVaryingFitter', varargin{:});
         end
 
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
-
-        function v = get.n_samples_(obj)
-            v = obj.attribute('n_samples_');
-        end
-
-        function v = get.n_subjects_(obj)
-            v = obj.attribute('n_subjects_');
-        end
-
-        function v = get.log_likelihood_(obj)
-            v = obj.attribute('log_likelihood_');
-        end
-
-        function v = get.log_likelihood_null_(obj)
-            v = obj.attribute('log_likelihood_null_');
-        end
-
-        function v = get.n_events_(obj)
-            v = obj.attribute('n_events_');
-        end
-
-        function v = get.iterations_(obj)
-            v = obj.attribute('iterations_');
-        end
-
-        function v = get.converged_(obj)
-            v = obj.attribute('converged_');
-        end
-
-        function v = get.concordance_index_(obj)
-            v = obj.attribute('concordance_index_');
-        end
-
-        function v = get.AIC_partial_(obj)
-            v = obj.attribute('AIC_partial_');
-        end
-
-        function v = get.log_likelihood_ratio_test_statistic_(obj)
-            v = obj.attribute('log_likelihood_ratio_test_statistic_');
-        end
-
-        function v = get.log_likelihood_ratio_test_p_value_(obj)
-            v = obj.attribute('log_likelihood_ratio_test_p_value_');
-        end
-
-        function v = get.params_(obj)
-            v = obj.attribute('params_');
-        end
-
-        function v = get.hazard_ratios_(obj)
-            v = obj.attribute('hazard_ratios_');
-        end
-
-        function v = get.standard_errors_(obj)
-            v = obj.attribute('standard_errors_');
-        end
-
-        function v = get.variance_matrix_(obj)
-            v = obj.attribute('variance_matrix_');
-        end
-
-        function v = get.confidence_intervals_(obj)
-            v = obj.attribute('confidence_intervals_');
-        end
-
-        function v = get.summary_z_(obj)
-            v = obj.attribute('summary_z_');
-        end
-
-        function v = get.summary_p_(obj)
-            v = obj.attribute('summary_p_');
-        end
-
-        function v = get.summary_log2p_(obj)
-            v = obj.attribute('summary_log2p_');
-        end
-
-        function v = get.summary_exp_coef_lower_(obj)
-            v = obj.attribute('summary_exp_coef_lower_');
-        end
-
-        function v = get.summary_exp_coef_upper_(obj)
-            v = obj.attribute('summary_exp_coef_upper_');
-        end
-
-        function v = get.baseline_timeline_(obj)
-            v = obj.attribute('baseline_timeline_');
-        end
-
-        function v = get.baseline_cumulative_hazard_(obj)
-            v = obj.attribute('baseline_cumulative_hazard_');
-        end
-
-        function v = get.baseline_survival_(obj)
-            v = obj.attribute('baseline_survival_');
-        end
-
-        function v = get.baseline_hazard_(obj)
-            v = obj.attribute('baseline_hazard_');
-        end
-
-        function v = get.norm_mean_(obj)
-            v = obj.attribute('norm_mean_');
-        end
-
-        function v = get.norm_std_(obj)
-            v = obj.attribute('norm_std_');
-        end
-
-        function v = get.score_(obj)
-            v = obj.attribute('score_');
-        end
-
-        function v = get.covariate_columns_(obj)
-            v = obj.attribute('covariate_columns_');
-        end
-
-        function v = get.strata_(obj)
-            v = obj.attribute('strata_');
-        end
-
-        function v = get.formula_factors_(obj)
-            v = obj.attribute('formula_factors_');
-        end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
+        function v = get.n_samples_(obj), v = obj.attribute('n_samples_'); end
+        function v = get.n_subjects_(obj), v = obj.attribute('n_subjects_'); end
+        function v = get.log_likelihood_(obj), v = obj.attribute('log_likelihood_'); end
+        function v = get.log_likelihood_null_(obj), v = obj.attribute('log_likelihood_null_'); end
+        function v = get.n_events_(obj), v = obj.attribute('n_events_'); end
+        function v = get.iterations_(obj), v = obj.attribute('iterations_'); end
+        function v = get.converged_(obj), v = obj.attribute('converged_'); end
+        function v = get.concordance_index_(obj), v = obj.attribute('concordance_index_'); end
+        function v = get.AIC_partial_(obj), v = obj.attribute('AIC_partial_'); end
+        function v = get.log_likelihood_ratio_test_statistic_(obj), v = obj.attribute('log_likelihood_ratio_test_statistic_'); end
+        function v = get.log_likelihood_ratio_test_p_value_(obj), v = obj.attribute('log_likelihood_ratio_test_p_value_'); end
+        function v = get.params_(obj), v = obj.attribute('params_'); end
+        function v = get.hazard_ratios_(obj), v = obj.attribute('hazard_ratios_'); end
+        function v = get.standard_errors_(obj), v = obj.attribute('standard_errors_'); end
+        function v = get.variance_matrix_(obj), v = obj.attribute('variance_matrix_'); end
+        function v = get.confidence_intervals_(obj), v = obj.attribute('confidence_intervals_'); end
+        function v = get.summary_z_(obj), v = obj.attribute('summary_z_'); end
+        function v = get.summary_p_(obj), v = obj.attribute('summary_p_'); end
+        function v = get.summary_log2p_(obj), v = obj.attribute('summary_log2p_'); end
+        function v = get.summary_exp_coef_lower_(obj), v = obj.attribute('summary_exp_coef_lower_'); end
+        function v = get.summary_exp_coef_upper_(obj), v = obj.attribute('summary_exp_coef_upper_'); end
+        function v = get.baseline_timeline_(obj), v = obj.attribute('baseline_timeline_'); end
+        function v = get.baseline_cumulative_hazard_(obj), v = obj.attribute('baseline_cumulative_hazard_'); end
+        function v = get.baseline_survival_(obj), v = obj.attribute('baseline_survival_'); end
+        function v = get.baseline_hazard_(obj), v = obj.attribute('baseline_hazard_'); end
+        function v = get.norm_mean_(obj), v = obj.attribute('norm_mean_'); end
+        function v = get.norm_std_(obj), v = obj.attribute('norm_std_'); end
+        function v = get.score_(obj), v = obj.attribute('score_'); end
+        function v = get.covariate_columns_(obj), v = obj.attribute('covariate_columns_'); end
+        function v = get.strata_(obj), v = obj.attribute('strata_'); end
+        function v = get.formula_factors_(obj), v = obj.attribute('formula_factors_'); end
 
         function varargout = predict_partial_hazard(obj, varargin)
             %PREDICT_PARTIAL_HAZARD  The Python method predict_partial_hazard. The partial hazard of each row of X, exp((x - norm_mean_) . params_): the row's hazard relative to a subject at the fit's covariate means. X holds only the covariate columns, in the fit's order (no start, stop, event, id, weights or strata column), shape (n_rows, n_features_in_). Returns a float64 vector of n_rows values. Raises NotFittedError before fit and ValueError when X's width is not n_features_in_.

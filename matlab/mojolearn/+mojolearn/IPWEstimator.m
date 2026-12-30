@@ -38,53 +38,18 @@ classdef IPWEstimator < mojolearn.Model
             obj@mojolearn.Model('IPWEstimator', varargin{:});
         end
 
-        function v = get.effect_(obj)
-            v = obj.attribute('effect_');
-        end
-
-        function v = get.stderr_(obj)
-            v = obj.attribute('stderr_');
-        end
-
-        function v = get.pvalue_(obj)
-            v = obj.attribute('pvalue_');
-        end
-
-        function v = get.mu1_(obj)
-            v = obj.attribute('mu1_');
-        end
-
-        function v = get.mu0_(obj)
-            v = obj.attribute('mu0_');
-        end
-
-        function v = get.n_kept_(obj)
-            v = obj.attribute('n_kept_');
-        end
-
-        function v = get.n_iter_(obj)
-            v = obj.attribute('n_iter_');
-        end
-
-        function v = get.propensity_(obj)
-            v = obj.attribute('propensity_');
-        end
-
-        function v = get.weights_(obj)
-            v = obj.attribute('weights_');
-        end
-
-        function v = get.kept_(obj)
-            v = obj.attribute('kept_');
-        end
-
-        function v = get.conf_int_(obj)
-            v = obj.attribute('conf_int_');
-        end
-
-        function v = get.trim_bounds_(obj)
-            v = obj.attribute('trim_bounds_');
-        end
+        function v = get.effect_(obj), v = obj.attribute('effect_'); end
+        function v = get.stderr_(obj), v = obj.attribute('stderr_'); end
+        function v = get.pvalue_(obj), v = obj.attribute('pvalue_'); end
+        function v = get.mu1_(obj), v = obj.attribute('mu1_'); end
+        function v = get.mu0_(obj), v = obj.attribute('mu0_'); end
+        function v = get.n_kept_(obj), v = obj.attribute('n_kept_'); end
+        function v = get.n_iter_(obj), v = obj.attribute('n_iter_'); end
+        function v = get.propensity_(obj), v = obj.attribute('propensity_'); end
+        function v = get.weights_(obj), v = obj.attribute('weights_'); end
+        function v = get.kept_(obj), v = obj.attribute('kept_'); end
+        function v = get.conf_int_(obj), v = obj.attribute('conf_int_'); end
+        function v = get.trim_bounds_(obj), v = obj.attribute('trim_bounds_'); end
 
         function varargout = estimate_ate(obj, varargin)
             %ESTIMATE_ATE  The Python method estimate_ate (keywords: treatment, p). Fit as fit does (estimate_ate(X, treatment, y, p=None)) and return (effect, lower, upper): the estimate for the constructor's estimand (the ATT when estimand is 'att') and its normal interval at level 1 - alpha, three floats.

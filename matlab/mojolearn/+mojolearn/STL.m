@@ -37,28 +37,11 @@ classdef STL < mojolearn.Model
             obj@mojolearn.Model('STL', varargin{:});
         end
 
-        function v = get.observed(obj)
-            v = obj.attribute('observed');
-        end
-
-        function v = get.seasonal(obj)
-            v = obj.attribute('seasonal');
-        end
-
-        function v = get.trend(obj)
-            v = obj.attribute('trend');
-        end
-
-        function v = get.resid(obj)
-            v = obj.attribute('resid');
-        end
-
-        function v = get.weights(obj)
-            v = obj.attribute('weights');
-        end
-
-        function v = get.config(obj)
-            v = obj.attribute('config');
-        end
+        function v = get.observed(obj), v = obj.attribute('observed'); end
+        function v = get.seasonal(obj), v = obj.attribute('seasonal'); end
+        function v = get.trend(obj), v = obj.attribute('trend'); end
+        function v = get.resid(obj), v = obj.attribute('resid'); end
+        function v = get.weights(obj), v = obj.attribute('weights'); end
+        function v = get.config(obj), v = obj.attribute('config'); end
     end
 end

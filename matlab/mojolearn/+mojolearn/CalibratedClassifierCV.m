@@ -29,20 +29,9 @@ classdef CalibratedClassifierCV < mojolearn.Model
             obj@mojolearn.Model('CalibratedClassifierCV', varargin{:});
         end
 
-        function v = get.classes_(obj)
-            v = obj.attribute('classes_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
-
-        function v = get.calibrated_classifiers_(obj)
-            v = obj.attribute('calibrated_classifiers_');
-        end
-
-        function v = get.calibrators_(obj)
-            v = obj.attribute('calibrators_');
-        end
+        function v = get.classes_(obj), v = obj.attribute('classes_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
+        function v = get.calibrated_classifiers_(obj), v = obj.attribute('calibrated_classifiers_'); end
+        function v = get.calibrators_(obj), v = obj.attribute('calibrators_'); end
     end
 end

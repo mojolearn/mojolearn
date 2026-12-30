@@ -17,9 +17,9 @@
     },
     "go": {
       "files": ["go/mojolearn/functions_generated.go", "go/mojolearn/estimators_generated.go"],
-      "swap_value_keys": {"anchor": "\"@PATH@\"", "key": "\"@KEY@\""},
-      "drop_value_key": {"anchor": "\"@PATH@\"", "key": "\"@KEY@\""},
-      "swap_array_keys": {"anchor": "\"@PATH@\"", "key": "\"@KEY@\""},
+      "swap_value_keys": {"anchor": " is @PATH@: ", "key": "\"@KEY@\""},
+      "drop_value_key": {"anchor": " is @PATH@: ", "key": "\"@KEY@\""},
+      "swap_array_keys": {"anchor": " is @PATH@: ", "key": "\"@KEY@\""},
       "swap_setting_keys": {"anchor": "type @CLASS@Params struct", "key": "ml:\"@KEY@\""},
       "read_a_handle_through_a_float": {"file": "go/mojolearn/runtime.go",
         "find": "if w, isInt := int64Words(a); isInt && len(w) == 1 {",

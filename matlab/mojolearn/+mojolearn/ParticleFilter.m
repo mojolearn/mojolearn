@@ -40,45 +40,16 @@ classdef ParticleFilter < mojolearn.Model
             obj@mojolearn.Model('ParticleFilter', varargin{:});
         end
 
-        function v = get.logLt_(obj)
-            v = obj.attribute('logLt_');
-        end
-
-        function v = get.logLts_(obj)
-            v = obj.attribute('logLts_');
-        end
-
-        function v = get.ESSs_(obj)
-            v = obj.attribute('ESSs_');
-        end
-
-        function v = get.rs_flags_(obj)
-            v = obj.attribute('rs_flags_');
-        end
-
-        function v = get.means_(obj)
-            v = obj.attribute('means_');
-        end
-
-        function v = get.vars_(obj)
-            v = obj.attribute('vars_');
-        end
-
-        function v = get.X_(obj)
-            v = obj.attribute('X_');
-        end
-
-        function v = get.lw_(obj)
-            v = obj.attribute('lw_');
-        end
-
-        function v = get.A_(obj)
-            v = obj.attribute('A_');
-        end
-
-        function v = get.B_(obj)
-            v = obj.attribute('B_');
-        end
+        function v = get.logLt_(obj), v = obj.attribute('logLt_'); end
+        function v = get.logLts_(obj), v = obj.attribute('logLts_'); end
+        function v = get.ESSs_(obj), v = obj.attribute('ESSs_'); end
+        function v = get.rs_flags_(obj), v = obj.attribute('rs_flags_'); end
+        function v = get.means_(obj), v = obj.attribute('means_'); end
+        function v = get.vars_(obj), v = obj.attribute('vars_'); end
+        function v = get.X_(obj), v = obj.attribute('X_'); end
+        function v = get.lw_(obj), v = obj.attribute('lw_'); end
+        function v = get.A_(obj), v = obj.attribute('A_'); end
+        function v = get.B_(obj), v = obj.attribute('B_'); end
 
         function varargout = filter(obj, varargin)
             %FILTER  The Python method filter. Run the particle filter over the observations `data`: shape (T,) or (T, dy) for one series, or (n_filters, T, dy) for several filtered at once. Each step propagates N particles through the model, weights them by the observation and resamples when the effective sample size falls below the threshold. Sets logLt_, logLts_, ESSs_ and the other result attributes and returns the filter. NaN and infinity in the data raise.

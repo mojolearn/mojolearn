@@ -29,29 +29,12 @@ classdef Cholesky < mojolearn.Model
             obj@mojolearn.Model('Cholesky', varargin{:});
         end
 
-        function v = get.L_(obj)
-            v = obj.attribute('L_');
-        end
-
-        function v = get.n_(obj)
-            v = obj.attribute('n_');
-        end
-
-        function v = get.info_(obj)
-            v = obj.attribute('info_');
-        end
-
-        function v = get.nb_(obj)
-            v = obj.attribute('nb_');
-        end
-
-        function v = get.logdet_(obj)
-            v = obj.attribute('logdet_');
-        end
-
-        function v = get.jitter_(obj)
-            v = obj.attribute('jitter_');
-        end
+        function v = get.L_(obj), v = obj.attribute('L_'); end
+        function v = get.n_(obj), v = obj.attribute('n_'); end
+        function v = get.info_(obj), v = obj.attribute('info_'); end
+        function v = get.nb_(obj), v = obj.attribute('nb_'); end
+        function v = get.logdet_(obj), v = obj.attribute('logdet_'); end
+        function v = get.jitter_(obj), v = obj.attribute('jitter_'); end
 
         function varargout = solve(obj, varargin)
             %SOLVE  The Python method solve. Solve (A + jitter * I) X = B with the fitted factor. B has n rows: a vector of n values or a matrix of shape (n, n_rhs). Returns X, float32, of B's shape. Raises NotFittedError before fit, ValueError when B's row count is not n or B has no column, and an error when the factor failed (info_ != 0).

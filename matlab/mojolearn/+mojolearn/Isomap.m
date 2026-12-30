@@ -46,57 +46,19 @@ classdef Isomap < mojolearn.Model
             obj@mojolearn.Model('Isomap', varargin{:});
         end
 
-        function v = get.embedding_(obj)
-            v = obj.attribute('embedding_');
-        end
-
-        function v = get.dist_matrix_(obj)
-            v = obj.attribute('dist_matrix_');
-        end
-
-        function v = get.nbrs_(obj)
-            v = obj.attribute('nbrs_');
-        end
-
-        function v = get.kernel_pca_(obj)
-            v = obj.attribute('kernel_pca_');
-        end
-
-        function v = get.fit_X_(obj)
-            v = obj.attribute('fit_X_');
-        end
-
-        function v = get.K_fit_rows_(obj)
-            v = obj.attribute('K_fit_rows_');
-        end
-
-        function v = get.K_fit_all_(obj)
-            v = obj.attribute('K_fit_all_');
-        end
-
-        function v = get.eigenvalues_(obj)
-            v = obj.attribute('eigenvalues_');
-        end
-
-        function v = get.Kc_(obj)
-            v = obj.attribute('Kc_');
-        end
-
-        function v = get.eigenvectors_scaled_(obj)
-            v = obj.attribute('eigenvectors_scaled_');
-        end
-
-        function v = get.n_connected_components_(obj)
-            v = obj.attribute('n_connected_components_');
-        end
-
-        function v = get.execution_(obj)
-            v = obj.attribute('execution_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
+        function v = get.embedding_(obj), v = obj.attribute('embedding_'); end
+        function v = get.dist_matrix_(obj), v = obj.attribute('dist_matrix_'); end
+        function v = get.nbrs_(obj), v = obj.attribute('nbrs_'); end
+        function v = get.kernel_pca_(obj), v = obj.attribute('kernel_pca_'); end
+        function v = get.fit_X_(obj), v = obj.attribute('fit_X_'); end
+        function v = get.K_fit_rows_(obj), v = obj.attribute('K_fit_rows_'); end
+        function v = get.K_fit_all_(obj), v = obj.attribute('K_fit_all_'); end
+        function v = get.eigenvalues_(obj), v = obj.attribute('eigenvalues_'); end
+        function v = get.Kc_(obj), v = obj.attribute('Kc_'); end
+        function v = get.eigenvectors_scaled_(obj), v = obj.attribute('eigenvectors_scaled_'); end
+        function v = get.n_connected_components_(obj), v = obj.attribute('n_connected_components_'); end
+        function v = get.execution_(obj), v = obj.attribute('execution_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
 
         function varargout = reconstruction_error(obj, varargin)
             %RECONSTRUCTION_ERROR  The Python method reconstruction_error. How well the embedding keeps the geodesic distances of the training data, as scikit-learn's Isomap computes it: the Frobenius norm of the difference between the centred geodesic kernel and the embedding's kernel, divided by the number of training rows. Takes no data; returns a float. Raises before fit.

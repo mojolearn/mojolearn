@@ -34,41 +34,15 @@ classdef AdaBoostClassifier < mojolearn.Model
             obj@mojolearn.Model('AdaBoostClassifier', varargin{:});
         end
 
-        function v = get.classes_(obj)
-            v = obj.attribute('classes_');
-        end
-
-        function v = get.n_classes_(obj)
-            v = obj.attribute('n_classes_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
-
-        function v = get.estimator_weights_(obj)
-            v = obj.attribute('estimator_weights_');
-        end
-
-        function v = get.estimator_errors_(obj)
-            v = obj.attribute('estimator_errors_');
-        end
-
-        function v = get.estimators_(obj)
-            v = obj.attribute('estimators_');
-        end
-
-        function v = get.estimator_(obj)
-            v = obj.attribute('estimator_');
-        end
-
-        function v = get.feature_importances_(obj)
-            v = obj.attribute('feature_importances_');
-        end
-
-        function v = get.fit_loop_(obj)
-            v = obj.attribute('fit_loop_');
-        end
+        function v = get.classes_(obj), v = obj.attribute('classes_'); end
+        function v = get.n_classes_(obj), v = obj.attribute('n_classes_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
+        function v = get.estimator_weights_(obj), v = obj.attribute('estimator_weights_'); end
+        function v = get.estimator_errors_(obj), v = obj.attribute('estimator_errors_'); end
+        function v = get.estimators_(obj), v = obj.attribute('estimators_'); end
+        function v = get.estimator_(obj), v = obj.attribute('estimator_'); end
+        function v = get.feature_importances_(obj), v = obj.attribute('feature_importances_'); end
+        function v = get.fit_loop_(obj), v = obj.attribute('fit_loop_'); end
 
         function varargout = decision_function(obj, varargin)
             %DECISION_FUNCTION  The Python method decision_function. The SAMME decision scores of each row of X: each boosted estimator adds its weight (estimator_weights_) to its predicted class and minus its weight over n_classes - 1 to every other class, and the sums are divided by the total weight. Returns a float64 vector of n_samples values for two classes (positive favours classes_[1]) and an (n_samples, n_classes) array otherwise. Raises NotFittedError before fit.

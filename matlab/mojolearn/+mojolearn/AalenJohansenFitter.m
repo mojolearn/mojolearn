@@ -36,53 +36,18 @@ classdef AalenJohansenFitter < mojolearn.Model
             obj@mojolearn.Model('AalenJohansenFitter', varargin{:});
         end
 
-        function v = get.timeline_(obj)
-            v = obj.attribute('timeline_');
-        end
-
-        function v = get.timeline(obj)
-            v = obj.attribute('timeline');
-        end
-
-        function v = get.cumulative_density_(obj)
-            v = obj.attribute('cumulative_density_');
-        end
-
-        function v = get.variance_(obj)
-            v = obj.attribute('variance_');
-        end
-
-        function v = get.confidence_interval_(obj)
-            v = obj.attribute('confidence_interval_');
-        end
-
-        function v = get.event_table_(obj)
-            v = obj.attribute('event_table_');
-        end
-
-        function v = get.event_table(obj)
-            v = obj.attribute('event_table');
-        end
-
-        function v = get.event_of_interest_(obj)
-            v = obj.attribute('event_of_interest_');
-        end
-
-        function v = get.alpha_(obj)
-            v = obj.attribute('alpha_');
-        end
-
-        function v = get.n_samples_(obj)
-            v = obj.attribute('n_samples_');
-        end
-
-        function v = get.label_(obj)
-            v = obj.attribute('label_');
-        end
-
-        function v = get.ci_labels_(obj)
-            v = obj.attribute('ci_labels_');
-        end
+        function v = get.timeline_(obj), v = obj.attribute('timeline_'); end
+        function v = get.timeline(obj), v = obj.attribute('timeline'); end
+        function v = get.cumulative_density_(obj), v = obj.attribute('cumulative_density_'); end
+        function v = get.variance_(obj), v = obj.attribute('variance_'); end
+        function v = get.confidence_interval_(obj), v = obj.attribute('confidence_interval_'); end
+        function v = get.event_table_(obj), v = obj.attribute('event_table_'); end
+        function v = get.event_table(obj), v = obj.attribute('event_table'); end
+        function v = get.event_of_interest_(obj), v = obj.attribute('event_of_interest_'); end
+        function v = get.alpha_(obj), v = obj.attribute('alpha_'); end
+        function v = get.n_samples_(obj), v = obj.attribute('n_samples_'); end
+        function v = get.label_(obj), v = obj.attribute('label_'); end
+        function v = get.ci_labels_(obj), v = obj.attribute('ci_labels_'); end
 
         function varargout = cumulative_density_at_times(obj, varargin)
             %CUMULATIVE_DENSITY_AT_TIMES  The Python method cumulative_density_at_times (keywords: label). The fitted cumulative incidence of the cause of interest at each of the given times, float64 of shape (n,): a step function, 0 before the estimate's first time. Raises before fit.

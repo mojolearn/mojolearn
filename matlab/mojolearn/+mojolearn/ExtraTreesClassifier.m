@@ -65,89 +65,27 @@ classdef ExtraTreesClassifier < mojolearn.Model
             obj@mojolearn.Model('ExtraTreesClassifier', varargin{:});
         end
 
-        function v = get.oob_score_(obj)
-            v = obj.attribute('oob_score_');
-        end
-
-        function v = get.oob_decision_function_(obj)
-            v = obj.attribute('oob_decision_function_');
-        end
-
-        function v = get.n_trees(obj)
-            v = obj.attribute('n_trees');
-        end
-
-        function v = get.model_sha256(obj)
-            v = obj.attribute('model_sha256');
-        end
-
-        function v = get.n_offsets(obj)
-            v = obj.attribute('_offsets');
-        end
-
-        function v = get.n_colid(obj)
-            v = obj.attribute('_colid');
-        end
-
-        function v = get.n_quesval(obj)
-            v = obj.attribute('_quesval');
-        end
-
-        function v = get.n_left_child(obj)
-            v = obj.attribute('_left_child');
-        end
-
-        function v = get.n_leaves(obj)
-            v = obj.attribute('_leaves');
-        end
-
-        function v = get.n_n_node_samples(obj)
-            v = obj.attribute('_n_node_samples');
-        end
-
-        function v = get.n_outputs_(obj)
-            v = obj.attribute('n_outputs_');
-        end
-
-        function v = get.estimator_(obj)
-            v = obj.attribute('estimator_');
-        end
-
-        function v = get.estimators_samples_(obj)
-            v = obj.attribute('estimators_samples_');
-        end
-
-        function v = get.estimators_(obj)
-            v = obj.attribute('estimators_');
-        end
-
-        function v = get.feature_importances_(obj)
-            v = obj.attribute('feature_importances_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
-
-        function v = get.fit_loop_(obj)
-            v = obj.attribute('fit_loop_');
-        end
-
-        function v = get.inference_engine_(obj)
-            v = obj.attribute('inference_engine_');
-        end
-
-        function v = get.n_classes_(obj)
-            v = obj.attribute('n_classes_');
-        end
-
-        function v = get.classes_(obj)
-            v = obj.attribute('classes_');
-        end
-
-        function v = get.n_classes_per_output_(obj)
-            v = obj.attribute('n_classes_per_output_');
-        end
+        function v = get.oob_score_(obj), v = obj.attribute('oob_score_'); end
+        function v = get.oob_decision_function_(obj), v = obj.attribute('oob_decision_function_'); end
+        function v = get.n_trees(obj), v = obj.attribute('n_trees'); end
+        function v = get.model_sha256(obj), v = obj.attribute('model_sha256'); end
+        function v = get.n_offsets(obj), v = obj.attribute('_offsets'); end
+        function v = get.n_colid(obj), v = obj.attribute('_colid'); end
+        function v = get.n_quesval(obj), v = obj.attribute('_quesval'); end
+        function v = get.n_left_child(obj), v = obj.attribute('_left_child'); end
+        function v = get.n_leaves(obj), v = obj.attribute('_leaves'); end
+        function v = get.n_n_node_samples(obj), v = obj.attribute('_n_node_samples'); end
+        function v = get.n_outputs_(obj), v = obj.attribute('n_outputs_'); end
+        function v = get.estimator_(obj), v = obj.attribute('estimator_'); end
+        function v = get.estimators_samples_(obj), v = obj.attribute('estimators_samples_'); end
+        function v = get.estimators_(obj), v = obj.attribute('estimators_'); end
+        function v = get.feature_importances_(obj), v = obj.attribute('feature_importances_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
+        function v = get.fit_loop_(obj), v = obj.attribute('fit_loop_'); end
+        function v = get.inference_engine_(obj), v = obj.attribute('inference_engine_'); end
+        function v = get.n_classes_(obj), v = obj.attribute('n_classes_'); end
+        function v = get.classes_(obj), v = obj.attribute('classes_'); end
+        function v = get.n_classes_per_output_(obj), v = obj.attribute('n_classes_per_output_'); end
     end
 
     methods (Static)

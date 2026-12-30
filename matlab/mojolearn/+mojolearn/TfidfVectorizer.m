@@ -44,17 +44,9 @@ classdef TfidfVectorizer < mojolearn.Model
             obj@mojolearn.Model('TfidfVectorizer', varargin{:});
         end
 
-        function v = get.vocabulary_(obj)
-            v = obj.attribute('vocabulary_');
-        end
-
-        function v = get.fixed_vocabulary_(obj)
-            v = obj.attribute('fixed_vocabulary_');
-        end
-
-        function v = get.idf_(obj)
-            v = obj.attribute('idf_');
-        end
+        function v = get.vocabulary_(obj), v = obj.attribute('vocabulary_'); end
+        function v = get.fixed_vocabulary_(obj), v = obj.attribute('fixed_vocabulary_'); end
+        function v = get.idf_(obj), v = obj.attribute('idf_'); end
 
         function varargout = get_feature_names_out(obj, varargin)
             %GET_FEATURE_NAMES_OUT  The Python method get_feature_names_out (keywords: input_features). The features' names in column order, as a list of str.

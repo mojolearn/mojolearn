@@ -34,33 +34,13 @@ classdef VariogramModel < mojolearn.Model
             obj@mojolearn.Model('VariogramModel', varargin{:});
         end
 
-        function v = get.psill_(obj)
-            v = obj.attribute('psill_');
-        end
-
-        function v = get.range_(obj)
-            v = obj.attribute('range_');
-        end
-
-        function v = get.nugget_(obj)
-            v = obj.attribute('nugget_');
-        end
-
-        function v = get.sill_(obj)
-            v = obj.attribute('sill_');
-        end
-
-        function v = get.n_iter_(obj)
-            v = obj.attribute('n_iter_');
-        end
-
-        function v = get.converged_(obj)
-            v = obj.attribute('converged_');
-        end
-
-        function v = get.variogram_model_parameters_(obj)
-            v = obj.attribute('variogram_model_parameters_');
-        end
+        function v = get.psill_(obj), v = obj.attribute('psill_'); end
+        function v = get.range_(obj), v = obj.attribute('range_'); end
+        function v = get.nugget_(obj), v = obj.attribute('nugget_'); end
+        function v = get.sill_(obj), v = obj.attribute('sill_'); end
+        function v = get.n_iter_(obj), v = obj.attribute('n_iter_'); end
+        function v = get.converged_(obj), v = obj.attribute('converged_'); end
+        function v = get.variogram_model_parameters_(obj), v = obj.attribute('variogram_model_parameters_'); end
 
         function varargout = variogram(obj, varargin)
             %VARIOGRAM  The Python method variogram. The semivariance of the model at each distance in `h` (an array of any shape, non-negative and finite), returned as float32 in the shape of h. It uses the fitted parameters after fit, and before fit the constructor's psill, range and nugget, so an unfitted model can be evaluated. Raises ValueError for a negative or non-finite distance or invalid parameters (a negative psill or nugget, a range not above 0 for any model but 'nugget').

@@ -38,29 +38,12 @@ classdef KernelDensity < mojolearn.Model
             obj@mojolearn.Model('KernelDensity', varargin{:});
         end
 
-        function v = get.n_samples_fit_(obj)
-            v = obj.attribute('n_samples_fit_');
-        end
-
-        function v = get.n_fit_X(obj)
-            v = obj.attribute('_fit_X');
-        end
-
-        function v = get.tree_(obj)
-            v = obj.attribute('tree_');
-        end
-
-        function v = get.n_sample_weight(obj)
-            v = obj.attribute('_sample_weight');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
-
-        function v = get.bandwidth_(obj)
-            v = obj.attribute('bandwidth_');
-        end
+        function v = get.n_samples_fit_(obj), v = obj.attribute('n_samples_fit_'); end
+        function v = get.n_fit_X(obj), v = obj.attribute('_fit_X'); end
+        function v = get.tree_(obj), v = obj.attribute('tree_'); end
+        function v = get.n_sample_weight(obj), v = obj.attribute('_sample_weight'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
+        function v = get.bandwidth_(obj), v = obj.attribute('bandwidth_'); end
 
         function varargout = score_samples(obj, varargin)
             %SCORE_SAMPLES  The Python method score_samples. The log of the estimated density at each row of X: the log of the kernel sum over the training rows (weighted by their sample weights), normalized to a probability density. X has the fit's n_features columns. Returns a float32 vector of n_samples values; -inf where the density is 0. The sum takes every training row: no tolerance leaves any out. `KDTree.kernel_density` and `BallTree.kernel_density` give this same sum with atol=0 and rtol=0, and an approximation within their stated tolerance otherwise. Raises NotFittedError before fit.

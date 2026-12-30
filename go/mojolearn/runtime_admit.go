@@ -80,6 +80,51 @@ type admitOut struct {
 	class string
 }
 
+// The generated methods' one-line answers: a method is one callAdmit and the one output it returns.
+
+// errOf is the error of a call whose answer the method does not return.
+func errOf[T any](_ T, err error) error { return err }
+
+// admitWord is the one tensor id or integer of an admit method.
+func admitWord(r *AdmitResult, err error) (int64, error) {
+	if err != nil {
+		return 0, err
+	}
+	return r.Words[0], nil
+}
+
+// admitState is the one new model of an admit method.
+func admitState(r *AdmitResult, err error) (Estimator, error) {
+	if err != nil {
+		return nil, err
+	}
+	return r.States[0], nil
+}
+
+// admitValue is the one number of an admit method.
+func admitValue(r *AdmitResult, err error) (float64, error) {
+	if err != nil {
+		return 0, err
+	}
+	return r.Value, nil
+}
+
+// admitOutput runs an admit method whose one output is `name`, answered as the core nests it (Items; Tuple for a tuple).
+func (m *Model) admitOutput(name string, md *methodInfo, arrays []Array, keys []string, outs []admitOut, opts []CallOption) (Output, error) {
+	r, err := m.callAdmit(md, arrays, keys, outs, opts)
+	if err != nil {
+		return Output{}, err
+	}
+	o, _ := r.Outputs.Get(name)
+	return o, nil
+}
+
+// admitArray is admitOutput's array, nil where the core answers none.
+func (m *Model) admitArray(name string, md *methodInfo, arrays []Array, keys []string, outs []admitOut, opts []CallOption) (Array, error) {
+	o, err := m.admitOutput(name, md, arrays, keys, outs, opts)
+	return o.Array, err
+}
+
 // callAdmit runs an admit method (C59): op and query as the generated methodInfo gives them, the values by name
 // (opts: the required ones the generated method sends first, then the caller's), the array block (nil entries: an
 // absent optional array; keys non-nil: named arrays), and the outputs' kinds.

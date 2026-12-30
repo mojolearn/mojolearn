@@ -42,53 +42,18 @@ classdef Mamba3State < mojolearn.Model
             obj@mojolearn.Model('Mamba3State', varargin{:});
         end
 
-        function v = get.theta(obj)
-            v = obj.attribute('theta');
-        end
-
-        function v = get.h(obj)
-            v = obj.attribute('h');
-        end
-
-        function v = get.buffer_qrot(obj)
-            v = obj.attribute('buffer_qrot');
-        end
-
-        function v = get.buffer_krot(obj)
-            v = obj.attribute('buffer_krot');
-        end
-
-        function v = get.buffer_v(obj)
-            v = obj.attribute('buffer_v');
-        end
-
-        function v = get.buffer_dt(obj)
-            v = obj.attribute('buffer_dt');
-        end
-
-        function v = get.buffer_sig(obj)
-            v = obj.attribute('buffer_sig');
-        end
-
-        function v = get.buffer_adt(obj)
-            v = obj.attribute('buffer_adt');
-        end
-
-        function v = get.pending_k(obj)
-            v = obj.attribute('pending_k');
-        end
-
-        function v = get.pending_v(obj)
-            v = obj.attribute('pending_v');
-        end
-
-        function v = get.buffered_tokens(obj)
-            v = obj.attribute('buffered_tokens');
-        end
-
-        function v = get.pending(obj)
-            v = obj.attribute('pending');
-        end
+        function v = get.theta(obj), v = obj.attribute('theta'); end
+        function v = get.h(obj), v = obj.attribute('h'); end
+        function v = get.buffer_qrot(obj), v = obj.attribute('buffer_qrot'); end
+        function v = get.buffer_krot(obj), v = obj.attribute('buffer_krot'); end
+        function v = get.buffer_v(obj), v = obj.attribute('buffer_v'); end
+        function v = get.buffer_dt(obj), v = obj.attribute('buffer_dt'); end
+        function v = get.buffer_sig(obj), v = obj.attribute('buffer_sig'); end
+        function v = get.buffer_adt(obj), v = obj.attribute('buffer_adt'); end
+        function v = get.pending_k(obj), v = obj.attribute('pending_k'); end
+        function v = get.pending_v(obj), v = obj.attribute('pending_v'); end
+        function v = get.buffered_tokens(obj), v = obj.attribute('buffered_tokens'); end
+        function v = get.pending(obj), v = obj.attribute('pending'); end
 
         function varargout = set_input_states(obj, varargin)
             %SET_INPUT_STATES  The Python method set_input_states. Set the state's four recurrent values, `theta`, `h`, `pending_k` and `pending_v` (float32 arrays of the state's sizes for its batch), and mark them as the input the next forward or step continues from. Returns the state.

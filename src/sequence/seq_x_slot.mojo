@@ -15,7 +15,9 @@ def seq_x_slot_resolve(op: Int, mut r: NeuralModelRequest) raises:
     (sequence/seq_member_store.mojo) in place: the word becomes the slot's
     device address (checked to hold the N x D words the options name) and
     `r.x_device` is set. Any other X word is left as it is. A FIT's target word beside it (MLP_FIT: lane w1108;
-    RNN_FIT: lane w1121) is resolved the same way, and `r.y_device` is set."""
+    RNN_FIT: lane w1121) is resolved the same way, and `r.y_device` is set; so are an RNN_FIT's validation words
+    (lane w1121a: the early-stopping hold-out's rows, gathered into slots on the device), with `r.vx_device` and
+    `r.vy_device`."""
     if len(r.addresses) == 0 or r.addresses[0] >= 0:
         return
     # MLP: ip = [N, D, ...]; RNN: ip = [cell, D, H, L, O, task, N, T, ...];
@@ -51,6 +53,21 @@ def seq_x_slot_resolve(op: Int, mut r: NeuralModelRequest) raises:
         var steps = r.options[7] if seq_out else 1
         r.addresses[1] = seq_member_store_ptr(-r.addresses[1] - 1, r.options[6] * steps * ycols)
         r.y_device = True
+    if op == RNN_FIT and len(r.options) > 23 and r.options[23] > 0 and len(r.addresses) > 12:
+        # (lane w1121a) THE EARLY-STOPPING HOLD-OUT in slots beside them: the member gathered its `nv` rows (option
+        # word 23) out of the fit's own X and target on the device (sequence/sequence_member.mojo `_fit_c_views`), so
+        # the words are the same store's. X_val is nv T D words, y_val nv S ycols, as the training pair is.
+        var task = r.options[5]
+        var seq_out = len(r.options) > 16 and r.options[16] != 0
+        var ycols = 1 if task == 1 else r.options[4]
+        var steps = r.options[7] if seq_out else 1
+        var nv = r.options[23]
+        if r.addresses[11] < 0:
+            r.addresses[11] = seq_member_store_ptr(-r.addresses[11] - 1, nv * r.options[7] * r.options[1])
+            r.vx_device = True
+        if r.addresses[12] < 0:
+            r.addresses[12] = seq_member_store_ptr(-r.addresses[12] - 1, nv * steps * ycols)
+            r.vy_device = True
     if op == MLP_FIT and len(r.addresses) > 1 and r.addresses[1] < 0:
         # (lane w1108) the target beside it, a hand-off y's words in the same store: a word a row for class codes (the
         # target-codes flag after the layer sizes), else `O` words a row

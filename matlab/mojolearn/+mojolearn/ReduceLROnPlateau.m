@@ -36,41 +36,15 @@ classdef ReduceLROnPlateau < mojolearn.Model
             obj@mojolearn.Model('ReduceLROnPlateau', varargin{:});
         end
 
-        function v = get.last_epoch(obj)
-            v = obj.attribute('last_epoch');
-        end
-
-        function v = get.optimizer(obj)
-            v = obj.attribute('optimizer');
-        end
-
-        function v = get.mode(obj)
-            v = obj.attribute('mode');
-        end
-
-        function v = get.factor(obj)
-            v = obj.attribute('factor');
-        end
-
-        function v = get.patience(obj)
-            v = obj.attribute('patience');
-        end
-
-        function v = get.threshold(obj)
-            v = obj.attribute('threshold');
-        end
-
-        function v = get.threshold_mode(obj)
-            v = obj.attribute('threshold_mode');
-        end
-
-        function v = get.cooldown(obj)
-            v = obj.attribute('cooldown');
-        end
-
-        function v = get.eps(obj)
-            v = obj.attribute('eps');
-        end
+        function v = get.last_epoch(obj), v = obj.attribute('last_epoch'); end
+        function v = get.optimizer(obj), v = obj.attribute('optimizer'); end
+        function v = get.mode(obj), v = obj.attribute('mode'); end
+        function v = get.factor(obj), v = obj.attribute('factor'); end
+        function v = get.patience(obj), v = obj.attribute('patience'); end
+        function v = get.threshold(obj), v = obj.attribute('threshold'); end
+        function v = get.threshold_mode(obj), v = obj.attribute('threshold_mode'); end
+        function v = get.cooldown(obj), v = obj.attribute('cooldown'); end
+        function v = get.eps(obj), v = obj.attribute('eps'); end
 
         function varargout = step(obj, varargin)
             %STEP  The Python method step (keywords: metrics, epoch). One epoch's end with its metric: the rate of each parameter group falls by factor after patience epochs without improvement (then cooldown epochs of no counting). Returns None.

@@ -195,6 +195,32 @@ impl HeldFit<'_> {
     }
 }
 
+/// WHAT EVERY GENERATED OBJECT HAS, for the type `$typ<'a>(HeldFit<'a>)`: made of what it holds, by its builder or by a
+/// method that answers another one, and `held`.
+macro_rules! held_object {
+    ($typ:ident) => {
+        impl<'a> From<$crate::objects::HeldFit<'a>> for $typ<'a> {
+            fn from(held: $crate::objects::HeldFit<'a>) -> Self {
+                $typ(held)
+            }
+        }
+
+        impl<'a> $crate::objects::MethodAnswer<'a> for $typ<'a> {
+            fn answer(held: $crate::objects::HeldFit<'a>, _outputs: $crate::runtime::Outputs) -> Self {
+                $typ(held)
+            }
+        }
+
+        impl<'a> $typ<'a> {
+            /// What it holds: its fit's outputs and the arguments its methods take.
+            pub fn held(&self) -> &$crate::objects::HeldFit<'a> {
+                &self.0
+            }
+        }
+    };
+}
+pub(crate) use held_object;
+
 /// The name of an argument among `takes`, or the refusal of one that is not.
 fn named(what: &str, name: &str, mut takes: impl Iterator<Item = (&'static CStr, &'static CStr)>) -> Result<&'static CStr> {
     takes.find(|(k, _)| k.to_bytes() == name.as_bytes()).map(|(_, target)| target).ok_or_else(|| {

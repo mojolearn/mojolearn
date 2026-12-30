@@ -39,32 +39,12 @@ classdef DBSCAN < mojolearn.Model
             obj@mojolearn.Model('DBSCAN', varargin{:});
         end
 
-        function v = get.labels_(obj)
-            v = obj.attribute('labels_');
-        end
-
-        function v = get.core_sample_indices_(obj)
-            v = obj.attribute('core_sample_indices_');
-        end
-
-        function v = get.components_(obj)
-            v = obj.attribute('components_');
-        end
-
-        function v = get.n_iter_(obj)
-            v = obj.attribute('n_iter_');
-        end
-
-        function v = get.n_samples_fit_(obj)
-            v = obj.attribute('n_samples_fit_');
-        end
-
-        function v = get.execution_(obj)
-            v = obj.attribute('execution_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
+        function v = get.labels_(obj), v = obj.attribute('labels_'); end
+        function v = get.core_sample_indices_(obj), v = obj.attribute('core_sample_indices_'); end
+        function v = get.components_(obj), v = obj.attribute('components_'); end
+        function v = get.n_iter_(obj), v = obj.attribute('n_iter_'); end
+        function v = get.n_samples_fit_(obj), v = obj.attribute('n_samples_fit_'); end
+        function v = get.execution_(obj), v = obj.attribute('execution_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
     end
 end

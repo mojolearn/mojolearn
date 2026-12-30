@@ -23,7 +23,11 @@ a leaf of 32 groups but a group (stage A) and a (group, direction) (stage B), so
 groups are its groups times its K parameters, not one per 32 groups. The four passes of ONE column are sums over the
 group's rows that each depend on the pass before (the mode's direction, then dH, then every row's dc and ds, then the
 column), so they stay that unit's serial loops; no block form of them is written. The fold is the fixed tree over the
-groups, so the words do not depend on the worker count (the fold's association moved: bits change)."""
+groups, so the words do not depend on the worker count, and the same pairs are folded in the same order on the host
+column and on the device (mixedmodels/gee_words.mojo `mmw_tree_fold_host`, mixedmodels/device_common.mojo
+`mmw_tree_device`) for any number of groups. The fold's association moved with lane w1121 (bits change); a model of
+TWO groups is the one pair a serial sum also makes, so only a model of three or more groups has different words than
+before."""
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
 from core.d64_words import D64_HALF, dw, dv, dadd, dmul

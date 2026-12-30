@@ -36,49 +36,17 @@ classdef IncrementalPCA < mojolearn.Model
             obj@mojolearn.Model('IncrementalPCA', varargin{:});
         end
 
-        function v = get.components_(obj)
-            v = obj.attribute('components_');
-        end
-
-        function v = get.singular_values_(obj)
-            v = obj.attribute('singular_values_');
-        end
-
-        function v = get.mean_(obj)
-            v = obj.attribute('mean_');
-        end
-
-        function v = get.var_(obj)
-            v = obj.attribute('var_');
-        end
-
-        function v = get.explained_variance_(obj)
-            v = obj.attribute('explained_variance_');
-        end
-
-        function v = get.explained_variance_ratio_(obj)
-            v = obj.attribute('explained_variance_ratio_');
-        end
-
-        function v = get.n_components_(obj)
-            v = obj.attribute('n_components_');
-        end
-
-        function v = get.n_samples_seen_(obj)
-            v = obj.attribute('n_samples_seen_');
-        end
-
-        function v = get.noise_variance_(obj)
-            v = obj.attribute('noise_variance_');
-        end
-
-        function v = get.batch_size_(obj)
-            v = obj.attribute('batch_size_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
+        function v = get.components_(obj), v = obj.attribute('components_'); end
+        function v = get.singular_values_(obj), v = obj.attribute('singular_values_'); end
+        function v = get.mean_(obj), v = obj.attribute('mean_'); end
+        function v = get.var_(obj), v = obj.attribute('var_'); end
+        function v = get.explained_variance_(obj), v = obj.attribute('explained_variance_'); end
+        function v = get.explained_variance_ratio_(obj), v = obj.attribute('explained_variance_ratio_'); end
+        function v = get.n_components_(obj), v = obj.attribute('n_components_'); end
+        function v = get.n_samples_seen_(obj), v = obj.attribute('n_samples_seen_'); end
+        function v = get.noise_variance_(obj), v = obj.attribute('noise_variance_'); end
+        function v = get.batch_size_(obj), v = obj.attribute('batch_size_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
 
         function varargout = get_covariance(obj, varargin)
             %GET_COVARIANCE  The Python method get_covariance. The covariance the fitted model implies, components_.T @ diag(explained_variance_ - noise_variance_) @ components_ + noise_variance_ * I (scikit-learn's IncrementalPCA.get_covariance; the components scaled by the square root of their explained variance first when whiten is True), float32 of shape (n_features_in_, n_features_in_). Takes no data. Raises NotFittedError before fit.
