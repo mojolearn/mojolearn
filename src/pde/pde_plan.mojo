@@ -92,6 +92,23 @@ comptime PC_NU_DT = 5
 comptime _TWO_PI: Float64 = 6.283185307179586476925286766559
 
 
+@fieldwise_init
+struct PdeStep(ImplicitlyCopyable, Movable):
+    """The numbers of a request its steps read, as one value: made once a call, before the first step (`PdeRequest.step`), so that
+    no step goes back to the request's list."""
+    var op: Int
+    var scheme: Int
+    var iters: Int
+    var n0: Int
+    var n1: Int
+    var n2: Int
+    var first: Int
+    var bc: Int
+    var n: Int
+    var plane: Int
+    var coef: SIMD[DType.float32, PDE_COEFS]
+
+
 struct PdeRequest(Copyable, Movable):
     """One call's request (module docstring)."""
     var op: Int
@@ -158,6 +175,14 @@ struct PdeRequest(Copyable, Movable):
     def plane(self) -> Int:
         """How far apart two axes' planes of the coefficient field lie: 0 where one plane serves every axis."""
         return self.size() if self.planes > 1 else 0
+
+    def step(self) -> PdeStep:
+        """The numbers the steps read (`PdeStep`). Once a call."""
+        var coef = SIMD[DType.float32, PDE_COEFS](0.0)
+        for k in range(PDE_COEFS):  # small-loop(the coefficient slots, once a call)
+            coef[k] = self.coef[k]
+        return PdeStep(self.op, self.scheme, self.iters, self.n0, self.n1, self.n2, self.first(), self.bc, self.size(),
+                       self.plane(), coef)
 
     def stride(self) -> Int:
         """The steps between two states a backward keeps: `every`, or the least whole number whose square reaches the step

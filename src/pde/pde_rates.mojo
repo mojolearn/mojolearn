@@ -20,7 +20,17 @@ additions have one order (the point's own row, then along each axis in axis orde
 Under the mirrored boundary an end's row reads its one neighbour TWICE (`ends`), which is all that boundary changes. Under a
 held boundary the edge rows are the constant g: `pde_edge_take_point` moves their gradient into g's before a pull, so a pull
 meets zeros there and tests nothing.
-Every product is the pinned one and every sum is flushed, as pde/pde_body.mojo's module note says of its own."""
+WITH A CONSTANT COEFFICIENT the transpose of a step is a step (pde/rules_linear_steps.mojo THE GRID), and a pull is written with
+the step's own operations in the step's own order, on the values the readers hold (`pde_read_back`, `pde_second_back`): the
+explicit heat, upwind and Lax-Wendroff pulls make the words that rule makes by the function run again. So the gradient in u0
+does not move when a coefficient's is asked beside it. (The implicit 'cg' step is that solve itself. The sweeps' transpose and the
+leapfrog's add the same terms in another order than the function run again: those two agree to rounding.)
+Every product is the pinned one and every sum is flushed, as pde/pde_body.mojo's module note says of its own.
+
+A FIELD'S VALUES are refused where they are NaN, infinite or (a diffusivity's, a speed's) below 0: the first step's launch, which
+reads them all, leaves the word (`pde_coefficient_look`), and the run reads it once, at its end. A backward may run no forward
+step at all, so it looks before its first pull."""
+from std.memory import bitcast
 from checks.numerics import ftz, identical_mul, identical_div
 from pde.pde_body import (
     PdePtr, PDE_BC_PERIODIC, PDE_BC_DIRICHLET, PDE_BC_NEUMANN, pde_coord, pde_extent, pde_stride, pde_pick, pde_neighbor,
@@ -95,6 +105,16 @@ def pde_rate_squared[varied: Bool](k: PdePtr, i: Int, axis: Int, s0: Float32, s1
 @always_inline
 def pde_rate_add(rate: PdePtr, at: Int, value: Float32):
     rate[unsafe_offset=at] = ftz(rate[unsafe_offset=at] + value)
+
+
+@always_inline
+def pde_coefficient_look(k: PdePtr, mark: PdePtr, i: Int, planes: Int, plane: Int, signed: Bool):
+    """`mark` becomes 1 where a value of the field at point i is NaN, infinite or, unless `signed`, below 0. Only 1 is ever
+    stored, so the points' order does not matter; the test is on the bits (Metal flushes what it compares)."""
+    for p in range(planes):  # small-loop: the field's planes, at most three
+        var word = bitcast[DType.uint32](k[unsafe_offset=p * plane + i])
+        if (word & UInt32(0x7FFFFFFF)) >= UInt32(0x7F800000) or (not signed and word > UInt32(0x80000000)):
+            mark[unsafe_offset=0] = Float32(1)
 
 
 # ---------------------------------------------------------------- the steps with a coefficient field
@@ -234,6 +254,44 @@ def pde_edge_take_point(lam: PdePtr, taken: PdePtr, j: Int, gr: PdeGrid):
 
 
 @always_inline
+def pde_read_back(lam: PdePtr, j: Int, axis: Int, d: Int, gr: PdeGrid) -> Float32:
+    """What the neighbours' sum of the row beside j (offset d along `axis`) hands to j: its gradient, twice where it reads j twice,
+    0 where there is no such row."""
+    var i = gr.reader(j, axis, d)
+    if i < 0:
+        return Float32(0)
+    var li = lam[unsafe_offset=i]
+    if gr.ends(i, axis):
+        return ftz(li + li)
+    return li
+
+
+@always_inline
+def pde_second_back(lam: PdePtr, j: Int, lj: Float32, axis: Int, gr: PdeGrid) -> Float32:
+    """The transpose of `pde_second_diff`, in its order: (left + right) - (lj + lj)."""
+    var both = ftz(pde_read_back(lam, j, axis, -1, gr) + pde_read_back(lam, j, axis, 1, gr))
+    return ftz(both - ftz(lj + lj))
+
+
+@always_inline
+def pde_slope_back(lam: PdePtr, j: Int, axis: Int, d: Int, gr: PdeGrid) -> Float32:
+    """The gradient of the row beside j, 0 where there is none or where its central difference is 0 (a mirrored end)."""
+    var i = gr.reader(j, axis, d)
+    if i < 0 or gr.ends(i, axis):
+        return Float32(0)
+    return lam[unsafe_offset=i]
+
+
+@always_inline
+def pde_corner_back(lam: PdePtr, j: Int, a: Int, da: Int, b: Int, db: Int, gr: PdeGrid) -> Float32:
+    """`pde_slope_back` along two axes: the row at offsets da along a and db along b."""
+    var i = gr.reader(j, a, da)
+    if i < 0 or gr.ends(i, a):
+        return Float32(0)
+    return pde_slope_back(lam, i, b, db, gr)
+
+
+@always_inline
 def pde_weigh_point(v: PdePtr, dst: PdePtr, j: Int, gr: PdeGrid, inverse: Bool):
     """v times the trapezoid's weight W, or its inverse (both exact powers of two): the mirrored operator A is symmetric in W,
     so its transpose's solve is W A^-1 W^-1."""
@@ -255,18 +313,22 @@ def pde_heat_pull_point[varied: Bool](u: PdePtr, k: PdePtr, lam: PdePtr, dst: Pd
     for a in range(gr.first, 3):  # small-loop: the active axes, in axis order
         var h = pde_rate[varied](k, j, a, gr.first, 0, h0, h1, h2)
         var grown = Float32(0)
+        comptime if not varied:  # (the step's own operations: h + h is its rate, exactly)
+            acc = ftz(acc + ftz(identical_mul(ftz(h + h), pde_second_back(lam, j, lj, a, gr))))
         for d in range(-1, 2, 2):  # small-loop: the two sides
             var near = gr.neighbor(j, a, d)  # j's own row reads it
-            var w = ftz(pde_rate[varied](k, near, a, gr.first, 0, h0, h1, h2) + h)
-            acc = ftz(acc - ftz(identical_mul(w, lj)))
+            comptime if varied:
+                var w = ftz(pde_rate[True](k, near, a, gr.first, 0, h0, h1, h2) + h)
+                acc = ftz(acc - ftz(identical_mul(w, lj)))
             grown = ftz(grown + ftz(identical_mul(lj, ftz(u[unsafe_offset=near] - uj))))
             var i = gr.reader(j, a, d)       # and i's row reads j
             if i >= 0:
                 var li = lam[unsafe_offset=i]
                 if gr.ends(i, a):
                     li = ftz(li + li)
-                var back = ftz(pde_rate[varied](k, i, a, gr.first, 0, h0, h1, h2) + h)
-                acc = ftz(acc + ftz(identical_mul(back, li)))
+                comptime if varied:
+                    var back = ftz(pde_rate[True](k, i, a, gr.first, 0, h0, h1, h2) + h)
+                    acc = ftz(acc + ftz(identical_mul(back, li)))
                 grown = ftz(grown + ftz(identical_mul(li, ftz(uj - u[unsafe_offset=i]))))
         pde_rate_add(rate, (a - gr.first) * gr.size() + j, ftz(identical_mul(Float32(0.5), grown)))
     dst[unsafe_offset=j] = acc
@@ -337,16 +399,23 @@ def pde_upwind_pull_point[varied: Bool](u: PdePtr, k: PdePtr, lam: PdePtr, dst: 
             slope = ftz(uj - u[unsafe_offset=gr.neighbor(j, a, -1)])
         else:
             slope = ftz(u[unsafe_offset=gr.neighbor(j, a, 1)] - uj)
-        acc = ftz(acc - ftz(identical_mul(abs(c), lj)))
         pde_rate_add(rate, (a - gr.first) * gr.size() + j, -ftz(identical_mul(lj, slope)))
+        comptime if varied:
+            acc = ftz(acc - ftz(identical_mul(abs(c), lj)))
+        # the row after j reads it as the one before; a mirrored end reads its one neighbour on either side
+        var told = Float32(0)
         for d in range(-1, 2, 2):  # small-loop: the two sides
             var i = gr.reader(j, a, d)
             if i < 0:
                 continue
             var ci = pde_rate[varied](k, i, a, gr.first, plane, nu0, nu1, nu2)
-            # (the row after j reads it as the one before; a mirrored end reads its one neighbour on either side)
             if gr.ends(i, a) or (ci >= Float32(0)) == (d == 1):
-                acc = ftz(acc + ftz(identical_mul(abs(ci), lam[unsafe_offset=i])))
+                comptime if varied:
+                    acc = ftz(acc + ftz(identical_mul(abs(ci), lam[unsafe_offset=i])))
+                else:
+                    told = ftz(told + lam[unsafe_offset=i])
+        comptime if not varied:  # (the step of velocity -c, in its own operations)
+            acc = ftz(acc + ftz(identical_mul(abs(c), ftz(told - lj))))
     dst[unsafe_offset=j] = acc
 
 
@@ -362,19 +431,10 @@ def pde_lax_wendroff_pull_point(u: PdePtr, lam: PdePtr, dst: PdePtr, rate: PdePt
     var uj = u[unsafe_offset=j]
     var acc = lj
     for a in range(gr.first, 3):  # small-loop: the active axes, in axis order
-        var h = pde_pick(a, h0, h1, h2)
-        var q = pde_pick(a, q0, q1, q2)
-        acc = ftz(acc - ftz(identical_mul(q, ftz(lj + lj))))
-        for d in range(-1, 2, 2):  # small-loop: the two sides
-            var i = gr.reader(j, a, d)
-            if i < 0:
-                continue
-            var li = lam[unsafe_offset=i]
-            if gr.ends(i, a):
-                acc = ftz(acc + ftz(identical_mul(q, ftz(li + li))))
-            else:
-                acc = ftz(acc + ftz(identical_mul(q, li)))
-                acc = ftz(acc + ftz(identical_mul(h, li if d == 1 else -li)))
+        # (the step of velocity -c, in its own operations: the first difference changes its sign, the second does not)
+        var tilt = ftz(pde_slope_back(lam, j, a, 1, gr) - pde_slope_back(lam, j, a, -1, gr))
+        acc = ftz(acc + ftz(identical_mul(pde_pick(a, h0, h1, h2), tilt)))
+        acc = ftz(acc + ftz(identical_mul(pde_pick(a, q0, q1, q2), pde_second_back(lam, j, lj, a, gr))))
         var before = gr.neighbor(j, a, -1)
         var after = gr.neighbor(j, a, 1)
         var ul = u[unsafe_offset=before]
@@ -392,16 +452,9 @@ def pde_lax_wendroff_pull_point(u: PdePtr, lam: PdePtr, dst: PdePtr, rate: PdePt
     for a in range(gr.first, 3):  # small-loop: the axis pairs a < b, in order
         for b in range(a + 1, 3):  # small-loop: the second axis of the pair
             var weight = k01 if (a == 0 and b == 1) else (k02 if a == 0 else k12)
-            for da in range(-1, 2, 2):  # small-loop: the two sides along a
-                var ia = gr.reader(j, a, da)
-                if ia < 0 or gr.ends(ia, a):
-                    continue
-                for db in range(-1, 2, 2):  # small-loop: the two sides along b
-                    var i = gr.reader(ia, b, db)
-                    if i < 0 or gr.ends(i, b):
-                        continue
-                    var li = lam[unsafe_offset=i]
-                    acc = ftz(acc + ftz(identical_mul(weight, li if da == db else -li)))
+            var ahead = ftz(pde_corner_back(lam, j, a, 1, b, 1, gr) - pde_corner_back(lam, j, a, 1, b, -1, gr))
+            var behind = ftz(pde_corner_back(lam, j, a, -1, b, 1, gr) - pde_corner_back(lam, j, a, -1, b, -1, gr))
+            acc = ftz(acc + ftz(identical_mul(weight, ftz(ahead - behind))))
     dst[unsafe_offset=j] = acc
 
 
@@ -419,16 +472,19 @@ def pde_wave_pull_point[varied: Bool, start: Bool](u: PdePtr, k: PdePtr, lam: Pd
     else:
         acc = ftz(ftz(lj + lj) - old[unsafe_offset=j])
     for a in range(gr.first, 3):  # small-loop: the active axes, in axis order
-        var sj = ftz(identical_mul(pde_rate_squared[varied](k, j, a, s0, s1, s2), lj))
-        acc = ftz(acc - ftz(sj + sj))
-        for d in range(-1, 2, 2):  # small-loop: the two sides
-            var i = gr.reader(j, a, d)
-            if i < 0:
-                continue
-            var si = ftz(identical_mul(pde_rate_squared[varied](k, i, a, s0, s1, s2), lam[unsafe_offset=i]))
-            if gr.ends(i, a):
-                si = ftz(si + si)
-            acc = ftz(acc + si)
+        comptime if varied:
+            var sj = ftz(identical_mul(pde_rate_squared[True](k, j, a, s0, s1, s2), lj))
+            acc = ftz(acc - ftz(sj + sj))
+            for d in range(-1, 2, 2):  # small-loop: the two sides
+                var i = gr.reader(j, a, d)
+                if i < 0:
+                    continue
+                var si = ftz(identical_mul(pde_rate_squared[True](k, i, a, s0, s1, s2), lam[unsafe_offset=i]))
+                if gr.ends(i, a):
+                    si = ftz(si + si)
+                acc = ftz(acc + si)
+        else:  # (the leapfrog's own operations)
+            acc = ftz(acc + ftz(identical_mul(pde_pick(a, s0, s1, s2), pde_second_back(lam, j, lj, a, gr))))
         var grown = ftz(identical_mul(lj, pde_second_diff(u, j, uj, a, gr.n0, gr.n1, gr.n2, gr.bc)))
         comptime if start:
             grown = ftz(identical_mul(Float32(0.5), grown))

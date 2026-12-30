@@ -173,6 +173,19 @@ def pde_planes(shape: List[Int], field: List[Int], fname: String, per_axis: Bool
     return 1
 
 
+def pde_signed(op: Int) -> Bool:
+    """Whether the coefficient field of `op` may be negative: a velocity's may, a diffusivity's and a speed's are >= 0 as the
+    numbers they multiply are."""
+    return op == PDE_OP_ADVECTION or op == PDE_OP_ADVECTION_BACKWARD
+
+
+def pde_refuse_coefficient(found: Float32, op: Int) raises:
+    """The refusal of a coefficient field, from the word a run's look at it left (pde/pde_rates.mojo `pde_coefficient_look`)."""
+    if found != Float32(0):
+        raise Error("ValueError: " + pde_where(pde_op_name(op)) + "every value of coefficient must be finite"
+                    + ("" if pde_signed(op) else " and >= 0"))
+
+
 # ---------------------------------------------------------------- the route
 
 
