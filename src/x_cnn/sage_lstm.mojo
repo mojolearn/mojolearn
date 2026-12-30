@@ -12,7 +12,8 @@ the source rows. The LSTM between them is the library's recurrent layer (autogra
 (x_cnn/sage_lstm_device.mojo, x_cnn/host/sage_lstm_host.mojo) only launches the two bodies: one unit a word, no atomics, every
 fold in one fixed order. A CSR block is [offsets (n + 1) | columns | rows]."""
 from checks.numerics import ftz
-from x_cnn.ops import FP, IP
+from core.f32_pointer import FP
+from x_cnn.ops import IP
 
 
 @always_inline

@@ -3,10 +3,11 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The two graph steps of SAGEConv's LSTM aggregation on the CPU (lane w1088; the bodies: x_cnn/sage_lstm.mojo): each word on
 its own, split over the host's pool."""
+from core.f32_pointer import FP
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work
 from x_cnn.host.ops_host import ELEM_WORK
-from x_cnn.ops import FP, IP
+from x_cnn.ops import IP
 from x_cnn.sage_lstm import SageLstmColumn, sage_lstm_fold_at, sage_lstm_pad_at
 
 
