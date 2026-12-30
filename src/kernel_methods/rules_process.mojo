@@ -21,7 +21,7 @@ column), theta the logarithms of the kernel's numbers, K = k(F, F; theta) + alph
 THE KERNELS STATED (`_stated`): RBF (one length or one a column), RationalQuadratic, DotProduct, ConstantKernel,
 WhiteKernel, and their sums and products. WHICH of their numbers the search moved is the fit's own record (lane w1106h:
 kernel_methods/kernel_held.mojo, the rule's parameter "#held kernel_"): a number the caller fixed by its bounds is a
-constant of the fit; one the search left on a bound (the float32 number its clip writes, bit for bit) stays there for
+constant of the fit; one the search left on a bound (its own record, theta_at_bounds_) stays there for
 every nearby data where the likelihood falls into the box from it, and is held; the implicit function theorem is taken
 in the others, exactly (the Hessian's rows and columns of the held ones are the identity's). A default kernel, every
 number fixed, has the dual coefficients' rule alone. Another kernel (Matern, ExpSineSquared, a power, a pairwise or a

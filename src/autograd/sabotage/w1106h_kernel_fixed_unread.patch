@@ -1,8 +1,8 @@
 diff --git a/kernel_methods/kernel_held.mojo b/kernel_methods/kernel_held.mojo
 --- a/kernel_methods/kernel_held.mojo
 +++ b/kernel_methods/kernel_held.mojo
-@@ -62,3 +62,3 @@
-             if bounds.kind == SCHEMA_VALUE_TEXT:  # ("fixed")
--                fixed = True
-+                fixed = False  # SABOTAGE w1106h-kernel-fixed-unread (lane w1106h): a number fixed by its bounds is coded as searched
-             elif len(bounds.numbers) == 2 and bounds.numbers[0] > 0.0 and bounds.numbers[1] > 0.0:
+@@ -85,3 +85,3 @@
+         for i in range(counts[k]):  # small-loop(the length scales: one a column)
+-            var code = KERNEL_FIXED
++            var code = KERNEL_FREE  # SABOTAGE w1106h-kernel-fixed-unread (lane w1106h): a number fixed by its bounds is coded as searched
+             if first[k] >= 0:
