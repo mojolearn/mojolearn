@@ -133,6 +133,7 @@ from core.member_abi import (
     member_call_from_spans, member_unsupported,
 )
 from core.member_abi import MEMBER_GIL_FREE
+from core.member_refusals import member_not_fitted
 from core.device_route import DeviceRoute
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -553,7 +554,7 @@ def _fit(slot: _SlotP, call: _CallP) raises:
 
 def _predict(slot: _SlotP, call: _CallP) raises:
     if not slot[].fitted:
-        raise Error("NotFittedError: This ARIMA instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
+        member_not_fitted("ARIMA")
     _whole(call)
     var batch = Int(slot[].scalars[1])
     var n_obs = Int(slot[].scalars[2])
@@ -1002,7 +1003,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
             call[].out_cols = 9
             return
     if not slot[].fitted:
-        raise Error("NotFittedError: This ARIMA instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
+        member_not_fitted("ARIMA")
     if (call[].flags & MEMBER_EXPORT_OWN) != 0:
         _own_borrowed(slot)
         return

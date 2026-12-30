@@ -213,7 +213,7 @@ def _capabilities(kind: Int) -> Int:
     return bits
 
 
-from core.member_refusals import member_dense_f32 as _dense, member_whole_views as _whole, member_score_weights, member_weight_rows
+from core.member_refusals import member_dense_f32 as _dense, member_not_fitted as _not_fitted, member_whole_views as _whole, member_score_weights, member_weight_rows
 from core.seam_metrics import seam_score_accuracy_weighted  # lane w1047: score(sample_weight=)
 from core.member_abi import MEMBER_CAN_WEIGHTED_SCORE
 
@@ -449,7 +449,7 @@ def _fit(slot: _SlotP, call: _CallP) raises:
 def _query(slot: _SlotP, call: _CallP) raises:
     var estimator = _name(slot)
     if not slot[].fitted:
-        raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
+        _not_fitted(estimator)
     _whole(call, estimator)
     _x_view(call, estimator)
     if call[].x.cols != slot[].features:
@@ -556,7 +556,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
     """A view of one fitted block, owned by the slot until its next fit,
     import or free."""
     if not slot[].fitted:
-        raise Error("NotFittedError: This " + _name(slot) + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
+        _not_fitted(_name(slot))
     var block = call[].block
     var count = 5 + history_walk_count(slot[].history)  # a kept history is the walk's last block (lane w530-t11)
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:

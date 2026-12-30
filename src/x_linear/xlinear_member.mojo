@@ -752,7 +752,7 @@ def _weighted(kind: Int) -> Bool:
     return kind != XL_MEMBER_ARD and not _lars(kind) and kind != XL_MEMBER_LASSO_LARS_IC
 
 
-from core.member_refusals import member_dense_f32 as _dense, member_score_weights, member_weight_rows
+from core.member_refusals import member_dense_f32 as _dense, member_not_fitted as _not_fitted, member_score_weights, member_weight_rows
 
 
 def _whole(call: _CallP, estimator: String) raises:
@@ -2813,7 +2813,7 @@ def _predict_std(slot: _SlotP, call: _CallP) raises:
     if not _posterior_kind(_kind(slot)):
         member_unsupported(estimator, MEMBER_OP_PREDICT_STD)
     if not slot[].fitted:
-        raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
+        _not_fitted(estimator)
     _dense(call[].dst, "the standard deviation buffer", estimator)
     var rows = call[].x.rows
     if call[].dst.rows != rows or call[].dst.cols != 1:
@@ -2865,7 +2865,7 @@ def _predict_std(slot: _SlotP, call: _CallP) raises:
 def _predict_into(slot: _SlotP, call: _CallP, dst: Int) raises:
     var estimator = _name(slot)
     if not slot[].fitted:
-        raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
+        _not_fitted(estimator)
     _whole(call, estimator)
     _dense(call[].x, "X", estimator)
     if call[].x.cols != slot[].features:
@@ -2938,7 +2938,7 @@ def _glm_score(slot: _SlotP, call: _CallP) raises:
     (`_score` checked it)."""
     var estimator = _name(slot)
     if not slot[].fitted:
-        raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
+        _not_fitted(estimator)
     _whole(call, estimator)
     _dense(call[].x, "X", estimator)
     var rows = call[].x.rows
@@ -3099,7 +3099,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
     """A view of one fitted block, owned by the slot until its next fit,
     import or free."""
     if not slot[].fitted:
-        raise Error("NotFittedError: This " + _name(slot) + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
+        _not_fitted(_name(slot))
     var names = _held_blocks(slot)
     var count = len(names)
     var family = _family_block(slot)
@@ -4820,7 +4820,7 @@ def _cls_block(slot: _SlotP) -> Int:
 def _cls_query(slot: _SlotP, call: _CallP) raises:
     var estimator = _name(slot)
     if not slot[].fitted:
-        raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
+        _not_fitted(estimator)
     _whole(call, estimator)
     _dense(call[].x, "X", estimator)
     if call[].x.cols != slot[].features:
@@ -5036,7 +5036,7 @@ def _logcv_view(slot: _SlotP, call: _CallP, block: Int) -> Bool:
 
 def _cls_export(slot: _SlotP, call: _CallP) raises:
     if not slot[].fitted:
-        raise Error("NotFittedError: This " + _name(slot) + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
+        _not_fitted(_name(slot))
     var logcv = _kind(slot) == XL_MEMBER_LOGISTIC_CV
     var rccv = _kind(slot) == XL_MEMBER_RIDGE_CLASSIFIER_CV
     # COEF, INTERCEPT; LogisticRegressionCV also SCALARS and, after a fit, SCORES

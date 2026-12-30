@@ -326,7 +326,7 @@ def _capabilities(kind: Int, probability: Bool) -> Int:
     return bits
 
 
-from core.member_refusals import member_dense_f32 as _dense, member_weight_rows, member_whole_views as _whole
+from core.member_refusals import member_dense_f32 as _dense, member_not_fitted as _not_fitted, member_weight_rows, member_whole_views as _whole
 
 
 def _codes_view(view: MemberMatrix, rows: Int, what: String, estimator: String) raises:
@@ -757,7 +757,7 @@ def _keep(slot: _SlotP, var record: List[Float32], outputs: Int, d: Int, classes
 def _query(slot: _SlotP, call: _CallP) raises:
     var estimator = _name(slot)
     if not slot[].fitted:
-        raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
+        _not_fitted(estimator)
     _whole(call, estimator)
     _dense(call[].x, "X", estimator)
     if call[].x.cols != slot[].features:
@@ -953,7 +953,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
     """A view of one fitted block, owned by the slot until its next fit,
     import or free."""
     if not slot[].fitted:
-        raise Error("NotFittedError: This " + _name(slot) + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
+        _not_fitted(_name(slot))
     var block = call[].block
     var averaged = 1 if len(slot[].averaging) > 0 else 0  # an averaged fit's own block (lane w698), before the history
     var count = 3 + averaged + history_walk_count(slot[].history)  # a kept history is the walk's last (lane w530-t11)

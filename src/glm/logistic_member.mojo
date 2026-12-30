@@ -102,6 +102,7 @@ from core.member_history import fit_option, history_asked, history_export, histo
 from core.member_convert import member_convert  # w31-pa: int32 codes narrowed from the int64 predict
 from core.seam_metrics import seam_score_accuracy  # the library's one accuracy body
 from core.seam_metrics import seam_score_accuracy_weighted  # lane w1047: score(sample_weight=)
+from core.member_refusals import member_not_fitted as _not_fitted, member_whole_views as _whole
 from core.member_refusals import member_score_weights, member_weight_rows
 from core.member_abi import MEMBER_CAN_WEIGHTED_SCORE
 from core.device_route import DEVICE_GPU
@@ -214,11 +215,6 @@ def _mint(var params: List[Float64]) raises -> Int:
     return _STORE.mint(state^)
 
 
-def _whole(call: _CallP) raises:
-    if call[].row_index.rows > 0 or call[].column_index.rows > 0:
-        raise Error("TypeError: a LogisticRegression member reads whole host views (no row or column index)")
-
-
 def _dense(view: MemberMatrix, dtype: Int, what: String) raises:
     if not view.dense_host(dtype):
         var word = String("float32") if dtype == MEMBER_F32 else (
@@ -284,7 +280,7 @@ def _features_check(slot: _SlotP, cols: Int) raises:
 
 def _fitted(slot: _SlotP) raises:
     if not slot[].fitted:
-        raise Error("NotFittedError: This LogisticRegression instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
+        _not_fitted(_ESTIMATOR)
 
 
 # REMOVED (audit w90a-seq, 2026-12-14): `_resident` / `_resident_store`, THE RESIDENT FOLD (a device-home X store
@@ -317,7 +313,7 @@ def _bias_value(call: _CallP, intercept: Bool) raises -> Float32:
 
 
 def _fit(slot: _SlotP, call: _CallP) raises:
-    _whole(call)
+    _whole(call, _ESTIMATOR)
     if call[].fit_output != 0:
         member_unsupported(_ESTIMATOR, call[].fit_output)
     var rows = call[].x.rows
@@ -465,7 +461,7 @@ def _query_rows(call: _CallP) -> Int:
 
 def _query_x(slot: _SlotP, call: _CallP) raises:
     _fitted(slot)
-    _whole(call)
+    _whole(call, _ESTIMATOR)
     _x_view(call)
     _features_check(slot, call[].x.cols)
 

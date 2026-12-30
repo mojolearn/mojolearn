@@ -188,6 +188,7 @@ from core.member_device_io import (
     member_handoff_weight_marks, HANDED_W_NONFINITE, HANDED_W_NEGATIVE, HANDED_W_POSITIVE,
 )
 from gbdt.fit_calls import xg_weight_sum
+from core.member_refusals import member_whole_views as _whole
 from core.member_fold_x import (
     MemberFoldX, member_fold_x_open, member_fold_x_finish, member_fold_index, member_fold_take_f32,
     member_fold_take_view, member_fold_store_ready,
@@ -943,11 +944,6 @@ def _mint(words: _F64P, count: Int) raises -> Int:
     state.od_rate = od_rate
     state.od_l2 = od_l2
     return _STORE.mint(state^)
-
-
-def _whole(call: _CallPtr) raises:
-    if call[].row_index.rows > 0 or call[].column_index.rows > 0:
-        raise Error("TypeError: a Gbdt member reads whole host views (no row or column index)")
 
 
 # ---- THE FOLD ROUTE (lane vdf-scope-trees2b, 2026-11-24): MEMBER_CAN_ROW_INDEX
@@ -2902,7 +2898,7 @@ def _sk_fit_split[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
     workers. An X held on the device (a slot's word; audit w1072a: refused, so a Pipeline whose scaler leaves its output
     there could not end in a boosting that stops early) gives its training rows in a slot, gathered there, and its
     held-out rows, which the fit reads on the host, by one download (`_sk_split_slot`). Once per fit."""
-    _whole(call)
+    _whole(call, "Gbdt")
     _dense(call[].x, MEMBER_F32, "X")
     var handed = call[].x.data < 0
     var rows = call[].x.rows
@@ -3340,7 +3336,7 @@ def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, eval_weights: 
     held-out rows are the training rows themselves (validation_fraction=None). `joint_map` (lane w1070): the held-out
     rows are the fit's own, set aside by `_sk_fit_split`: a fit with categorical_features makes its category map over
     both parts (`_category_fit_joint`)."""
-    _whole(call)
+    _whole(call, "Gbdt")
     if call[].fit_output != 0:
         raise Error("TypeError: a Gbdt member has no fit output")
     _dense(call[].x, MEMBER_F32, "X")
@@ -3902,7 +3898,7 @@ def _fit_feature_freq[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises
     the door admits X in F order; y finite, one per row; `gbdt_weights_check`), then the estimator's own
     fit (`xg_feature_freq_fit` through the route's gbdt entry: the body its door runs) and the state the
     door's PACK publishes (one model dimension, bias 0, no curves)."""
-    _whole(call)
+    _whole(call, "Gbdt")
     var name = _name(slot[].kind)
     if call[].fit_output != 0:
         raise Error("TypeError: a Gbdt member has no fit output")
@@ -3963,7 +3959,7 @@ def _fit_ordered[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
     dimension, bias 0, no curves). The door's settings checks (`_ordered_options`) ran at the caller's UNPACK.
     No permutation given (every caller but one that hands the fit parameters): Python's TypeError for the
     missing keyword-only argument, as `OrderedRMSE.fit(X, y)` raises it."""
-    _whole(call)
+    _whole(call, "Gbdt")
     var name = _name(slot[].kind)
     if call[].fit_output != 0:
         raise Error("TypeError: a Gbdt member has no fit output")
@@ -4048,7 +4044,7 @@ def _require_fitted(slot: _SlotPtr, before: String) raises:
 
 
 def _x(slot: _SlotPtr, call: _CallPtr) raises:
-    _whole(call)
+    _whole(call, "Gbdt")
     _dense(call[].x, MEMBER_F32, "X")
     if call[].x.cols != slot[].features:
         raise Error("mojolearn: model was fitted on " + String(slot[].features) + " features, got "

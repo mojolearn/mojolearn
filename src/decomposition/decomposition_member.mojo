@@ -355,7 +355,7 @@ def _name(slot: _Slot) -> String:
     return String("PCA") if slot[].kind() == DECOMP_KIND_PCA else String("TruncatedSVD")
 
 
-from core.member_refusals import member_dense_f32 as _dense
+from core.member_refusals import member_dense_f32 as _dense, member_not_fitted as _not_fitted
 
 
 def _whole(call: _Call, estimator: String) raises:
@@ -1034,7 +1034,7 @@ def _query(slot: _Slot, call: _Call, inverse: Bool) raises:
     n_components_ -> rows x n_features_in_) through the route's entry."""
     var estimator = _name(slot)
     if not slot[].fitted:
-        raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
+        _not_fitted(estimator)
     if (call[].flags & MEMBER_X_CSR) != 0:
         if inverse:
             raise Error("TypeError: a " + estimator + " member reads a CSR X in a transform only")
@@ -1170,7 +1170,7 @@ def _export(slot: _Slot, call: _Call) raises:
     """A view of one fitted block. The slot owns the words; they stay valid
     until this state's next fit, import or free."""
     if not slot[].fitted:
-        raise Error("NotFittedError: This " + _name(slot) + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
+        _not_fitted(_name(slot))
     var pca = slot[].kind() == DECOMP_KIND_PCA
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
@@ -1279,7 +1279,7 @@ def _pca_factor(slot: _Slot, call: _Call, op: Int) raises:
     a row index is gathered on the host first (`_rows_open` without a fold form), as an inverse_transform's is."""
     var estimator = String("PCA")
     if not slot[].fitted:
-        raise Error("NotFittedError: This PCA instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
+        _not_fitted("PCA")
     var d = slot[].features
     var nc = slot[].keep
     var scalars: List[Float64] = [slot[].noise, slot[].words[5], 0.0]
@@ -1372,7 +1372,7 @@ def _outputs(call: _Call) raises:
             raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a decomposition member sizes no query " + String(call[].block) + " of operation "
                 + String(query_op))
         if not slot[].fitted:
-            raise Error("NotFittedError: This PCA instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
+            _not_fitted("PCA")
         call[].dst.rows = slot[].features
         call[].out_cols = slot[].features
         return

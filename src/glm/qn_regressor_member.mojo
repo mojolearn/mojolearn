@@ -58,6 +58,7 @@ from core.member_abi import (
 from core.fit_history import FitHistory
 from core.member_history import history_asked, history_export, history_import, history_walk_count
 from core.seam_metrics import seam_score_r2_weighted  # the library's one R^2 body
+from core.member_refusals import member_dense_f32 as _dense, member_not_fitted as _not_fitted, member_whole_views as _whole
 from core.member_refusals import member_score_weights, member_weight_rows  # score(sample_weight=), lane w1047
 from core.member_abi import MEMBER_CAN_WEIGHTED_SCORE
 from core.device_route import DEVICE_GPU
@@ -155,16 +156,6 @@ def _capabilities() -> Int:
         | MEMBER_CAN_SAMPLE_WEIGHT | MEMBER_CAN_COEF | MEMBER_GIL_FREE)
 
 
-def _dense(view: MemberMatrix, what: String) raises:
-    if not view.dense_host(MEMBER_F32):
-        raise Error("TypeError: a QNRegressor member reads " + what + " as a dense host float32 view")
-
-
-def _whole(call: _CallP) raises:
-    if call[].row_index.rows > 0 or call[].column_index.rows > 0:
-        raise Error("TypeError: a QNRegressor member reads whole host views (no row or column index)")
-
-
 def _split(slot: _SlotP):
     """coef_ and intercept_ from the solver's [coef | intercept] words."""
     var d = slot[].features
@@ -180,11 +171,11 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     device-home base store and fold index read through `route.second`), which only the deleted Python door
     (providers/python/member_qn_regressor_boundary_door.mojo) set; no schema fit flag, C caller or route row sets the
     flag or `route.second` for this family. Recoverable at 8a1969680c."""
-    _whole(call)
+    _whole(call, _ESTIMATOR)
     if call[].fit_output != 0:
         member_unsupported(_ESTIMATOR, call[].fit_output)
-    _dense(call[].x, "X")
-    _dense(call[].y, "y")
+    _dense(call[].x, "X", _ESTIMATOR)
+    _dense(call[].y, "y", _ESTIMATOR)
     var rows = call[].x.rows
     var cols = call[].x.cols
     if call[].y.cols != 1:
@@ -251,9 +242,9 @@ def _fit(slot: _SlotP, call: _CallP) raises:
 
 def _predict_into(slot: _SlotP, call: _CallP, dst: Int) raises:
     if not slot[].fitted:
-        raise Error("NotFittedError: This QNRegressor instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
-    _whole(call)
-    _dense(call[].x, "X")
+        _not_fitted(_ESTIMATOR)
+    _whole(call, _ESTIMATOR)
+    _dense(call[].x, "X", _ESTIMATOR)
     var rows = call[].x.rows
     var cols = call[].x.cols
     if cols != slot[].features:
@@ -265,14 +256,14 @@ def _predict_into(slot: _SlotP, call: _CallP, dst: Int) raises:
 
 
 def _predict(slot: _SlotP, call: _CallP) raises:
-    _dense(call[].dst, "the prediction buffer")
+    _dense(call[].dst, "the prediction buffer", _ESTIMATOR)
     if call[].dst.rows != call[].x.rows or call[].dst.cols != 1:
         raise Error("ValueError: the prediction buffer holds one value per row of X")
     _predict_into(slot, call, call[].dst.data)
 
 
 def _score(slot: _SlotP, call: _CallP) raises:
-    _dense(call[].y, "y")
+    _dense(call[].y, "y", _ESTIMATOR)
     if call[].y.cols != 1 or call[].y.rows != call[].x.rows:
         raise Error("ValueError: y must be 1-D with one entry per row of X")
     var weights = member_score_weights(call, "QNRegressor")
@@ -285,7 +276,7 @@ def _score(slot: _SlotP, call: _CallP) raises:
 
 def _export(slot: _SlotP, call: _CallP) raises:
     if not slot[].fitted:
-        raise Error("NotFittedError: This QNRegressor instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
+        _not_fitted(_ESTIMATOR)
     var block = call[].block
     var count = 4 + history_walk_count(slot[].history)  # a kept history is the walk's last block (lane w530-t11)
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
@@ -327,7 +318,7 @@ def _import(slot: _SlotP, call: _CallP) raises:
     if call[].block == MEMBER_BLOCK_HISTORY:
         history_import(slot[].history, call)
     elif call[].block == QN_REGRESSOR_BLOCK_W:
-        _dense(call[].x, "the W block")
+        _dense(call[].x, "the W block", _ESTIMATOR)
         var count = call[].x.rows * call[].x.cols
         if count < extra:
             raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the QNRegressor W block is features + fit_intercept float32 words")
@@ -441,7 +432,7 @@ def _fold_op(slot: _SlotP, call: _CallP, operation: Int) raises:
         member_fold_x_open(call, fold, _ESTIMATOR)
         call[].x = MemberMatrix(fold.word(), fold.rows, fold.cols)
         if operation != MEMBER_OP_PREDICT and y.rows > 0:
-            _dense(y, "y")
+            _dense(y, "y", _ESTIMATOR)
             if y.rows != x.rows:
                 raise Error("mojolearn QNRegressor X and y lengths differ")
             host_y = List[Float32](length=max(fold.rows * y.cols, 1), fill=0.0)

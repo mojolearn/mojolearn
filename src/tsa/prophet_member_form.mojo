@@ -277,11 +277,7 @@ def _free(handle: Int) raises:
 
 
 from core.member_call_words import member_option_at as _option, member_option_count as _options, member_query as _query
-
-
-def _whole(call: _CallP) raises:
-    if call[].row_index.rows > 0 or call[].column_index.rows > 0:
-        raise Error("TypeError: a ProphetForecaster member reads whole host views (no row or column index)")
+from core.member_refusals import member_whole_views as _whole
 
 
 def _no_attribute(name: String) -> String:
@@ -585,7 +581,7 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     holiday columns, the MAP fit; then the staged publication (a refused or failed fit keeps the previous state)."""
     if call[].fit_output != 0:
         member_unsupported(String(_CLASS), call[].fit_output)
-    _whole(call)
+    _whole(call, _CLASS)
     if call[].weights.rows > 0:
         raise Error("TypeError: ProphetForecaster.fit() got an unexpected keyword argument 'sample_weight'")
     ref words = slot[].words
@@ -680,7 +676,7 @@ def _predict(slot: _SlotP, call: _CallP) raises:
     seasonality table (an add_seasonality after the fit is refused by the RUN's schema check, as Python's), the
     forecast into dst (series x times, Python's (batch, n_times); one series: any vector of the m values) and trend_
     (published at the end)."""
-    _whole(call)
+    _whole(call, _CLASS)
     if not slot[].fitted:
         raise Error(_not_fitted())
     var t_days = List[Float64]()
@@ -772,7 +768,7 @@ def _features(slot: _SlotP, call: _CallP) raises:
     columns given. The numbers the fit and predict multiply params_' last K columns by (tsa/xseq_prophet_run.mojo
     `prophet_run_design`, on the state's route). Kept as the RESULT block until the state's next features or
     objective_gradient call, or its free."""
-    _whole(call)
+    _whole(call, _CLASS)
     if not slot[].fitted:
         raise Error(_not_fitted())
     var t_days = List[Float64]()
@@ -809,7 +805,7 @@ def _objective_gradient(slot: _SlotP, call: _CallP) raises:
     stationary point (tsa/xseq_prophet_run.mojo `prophet_run_slope`, on the state's route; the Laplace prior's term is
     the fit's subgradient). Kept as the RESULT block until the state's next features or objective_gradient call, or its
     free."""
-    _whole(call)
+    _whole(call, _CLASS)
     if not slot[].fitted:
         raise Error(_not_fitted())
     ref words = slot[].words

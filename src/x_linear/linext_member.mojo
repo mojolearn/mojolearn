@@ -678,7 +678,7 @@ def _export(slot: _Slot, call: _Call) raises:
     var kind = slot[].kind()
     var estimator = lx_estimator_name(kind)
     if not slot[].fitted:
-        raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
+        _not_fitted(estimator)
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= _BLOCKS:

@@ -247,7 +247,7 @@ def _name(ridge: Bool) -> String:
     return String("Ridge") if ridge else String("LinearRegression")
 
 
-from core.member_refusals import member_dense_f32 as _dense, member_whole_views as _whole, member_score_weights, member_weight_rows
+from core.member_refusals import member_dense_f32 as _dense, member_not_fitted as _not_fitted, member_whole_views as _whole, member_score_weights, member_weight_rows
 from core.member_abi import MEMBER_CAN_WEIGHTED_SCORE  # lane w1047: score(sample_weight=)
 
 
@@ -649,7 +649,7 @@ def _export(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: MutPoi
     """A view of one fitted block. The slot owns the words; they stay valid
     until this state's next fit, import or free."""
     if not slot[].state.fitted:
-        raise Error("NotFittedError: This " + _name(slot[].ridge) + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
+        _not_fitted(_name(slot[].ridge))
     var block = call[].block
     # the fitted blocks: coefficients, scalars, means, the solver_ code of a fit by another solver than 'eig' (lane
     # w708a), and an 'lsqr' fit's iterations (lane w768a)
@@ -840,7 +840,7 @@ def _predict_targets(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin],
     var cols = call[].x.cols
     var targets = slot[].targets
     if not slot[].state.fitted:
-        raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
+        _not_fitted(estimator)
     var untested = _x_untested(call)
     if untested and cols != slot[].state.features:
         # scikit-learn refuses a non-finite X before the feature count

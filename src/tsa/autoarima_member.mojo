@@ -75,6 +75,7 @@ from tsa.auto_arima_search import (
 from tsa.auto_arima_search import AutoArimaGroup, AutoArimaBlock, _arima_new
 from core.device_route import DeviceRoute
 from core.member_abi import MemberRef, MEMBER_IMPORT_DONE, MEMBER_CAN_IMPORT
+from core.member_refusals import member_not_fitted
 # the interval methods
 from core.entry_table import entry_ref_call
 from core.normal_dist_helpers_run import normal_inv_cdf64
@@ -770,7 +771,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
     if block == _BLOCK_GROUPS or block == _BLOCK_FITTED:
         # lane doors-data P8: the SAVE walk's two blocks (refused before a search, as the scalars are)
         if not slot[].searched:
-            raise Error("NotFittedError: This AutoARIMA instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
+            member_not_fitted("AutoARIMA")
         if block == _BLOCK_GROUPS:
             _groups_words(slot)
             call[].dst = MemberMatrix(Int(slot[].io_groups.unsafe_ptr()), 1, len(slot[].io_groups), MEMBER_I64)
@@ -786,7 +787,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
                                   AUTOARIMA_ORDER_WIDTH, MEMBER_I64)
     elif not slot[].searched:
         if block == MEMBER_BLOCK_SCALARS or (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
-            raise Error("NotFittedError: This AutoARIMA instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
+            member_not_fitted("AutoARIMA")
         var name = _attribute_name(block)
         if name.byte_length() == 0:
             raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an AutoARIMA member has no block " + String(block))

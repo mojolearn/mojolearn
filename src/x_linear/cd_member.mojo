@@ -184,7 +184,7 @@ def _capabilities() -> Int:
         | MEMBER_CAN_SAMPLE_WEIGHT | MEMBER_CAN_COEF | MEMBER_CAN_NOTICES | MEMBER_GIL_FREE)
 
 
-from core.member_refusals import member_dense_f32 as _dense, member_weight_rows, member_whole_views as _whole
+from core.member_refusals import member_dense_f32 as _dense, member_not_fitted as _not_fitted, member_weight_rows, member_whole_views as _whole
 
 
 #: warm_start (lane w659): the FIT option word 0 (core/schema/cd.json "pack": {"fit_option": 0}), read once per fit by
@@ -284,7 +284,7 @@ def _f_order(src: Int, dst: Int, rows: Int, cols: Int):
 def _predict_into(slot: _SlotP, call: _CallP, dst: Int) raises:
     var estimator = _name(slot)
     if not slot[].fitted:
-        raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
+        _not_fitted(estimator)
     _whole(call, estimator)
     _dense(call[].x, "X", estimator)
     var rows = call[].x.rows
@@ -328,7 +328,7 @@ def _score(slot: _SlotP, call: _CallP) raises:
 
 def _export(slot: _SlotP, call: _CallP) raises:
     if not slot[].fitted:
-        raise Error("NotFittedError: This " + _name(slot) + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
+        _not_fitted(_name(slot))
     var block = call[].block
     var count = 3 if len(slot[].gap) == 1 else 2
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
