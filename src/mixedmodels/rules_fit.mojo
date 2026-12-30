@@ -212,17 +212,18 @@ def mixed_fit_rule(call: RuleCall, mut r: RuleBuild, word: String, state: Int, g
         rows.sizes = s.p.matmul(rows.same, ones)
         var free = -1
         var made = MixedMade()
+        var others = s.others.copy()  # (the statement is handed `s` to write into: its reads as a list of their own)
         if gee:
-            free = gee_free(s, s.others, base)
-            made = gee_stated(call, s, rows, free, s.others, base, which)
+            free = gee_free(s, others, base)
+            made = gee_stated(call, s, rows, free, others, base, which)
         elif word == "lmm":
-            rows.z = s.others[base]
-            free = lmm_free(s, s.others, base)
-            made = lmm_stated(call, s, rows, free, s.others, base, which)
+            rows.z = others[base]
+            free = lmm_free(s, others, base)
+            made = lmm_stated(call, s, rows, free, others, base, which)
         else:
-            rows.z = s.others[base]
-            free = glmm_free(s, s.others, base)
-            made = glmm_stated(call, s, rows, free, s.others, base, which)
+            rows.z = others[base]
+            free = glmm_free(s, others, base)
+            made = glmm_stated(call, s, rows, free, others, base, which)
         if made.answer < 0 or made.score < 0 or made.system < 0 or made.unit < 0:
             return False
         if s.p.shapes[made.answer].count() != count:
@@ -359,7 +360,9 @@ def _detached(call: RuleCall, mut r: RuleBuild, state: Int, which: String, slope
         var rows = MixedRows()
         rows.p = p
         rows.family = family
-        var y = mixed_predicted(own, s, rows, s.others[0], s.others[1] if own_rows else -1)
+        var slopes_value = s.others[0]
+        var rows_value = s.others[1] if own_rows else -1
+        var y = mixed_predicted(own, s, rows, slopes_value, rows_value)
         if y < 0:
             return False
         try:
