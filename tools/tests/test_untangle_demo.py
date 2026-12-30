@@ -399,10 +399,12 @@ def test_an_edit_that_leaves_a_key_still_which_it_must_move_is_said():
 def test_the_edited_files_are_in_the_closures_of_the_units_they_must_move():
     # the same direction read from the import lines: the file each edit changes is compiled by the unit named (the build
     # key's own walk), and a `fast`-only file is left out of the identical keys alone
+    import capi_split   # (the module by its own name, as the tools import it: its workers are sent functions by that name,
+    #                      and SPLIT, loaded under no name, is another object)
     src = ROOT / "src"
     roots = [(u, "capi/split/unit_%s.mojo" % u) for u in ("linear", "nnrt", "distsmore", "statfit")]
     reached = {name: {p.relative_to(src).as_posix() for p in order}
-               for name, (order, _missing) in SPLIT.closures(src, roots, 2).items()}
+               for name, (order, _missing) in capi_split.closures(src, roots, 2).items()}
     for unit, rel in (("linear", DEMO.RIDGE_FILE), ("linear", DEMO.FAST_FILE), ("nnrt", DEMO.FFT_FILE)):
         assert rel[len("src/"):] in reached[unit], (unit, rel)
     for unit in ("distsmore", "statfit"):   # the added law's rows go where the copied one's are
