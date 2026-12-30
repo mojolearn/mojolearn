@@ -2443,6 +2443,98 @@ macro_rules! setters {
 }
 pub(crate) use setters;
 
+/// A FUNCTION WRAPPER'S BODY: the call builder `$s` with the required arguments sent, one statement of [`FunctionCall`]
+/// each (`array(c"a", a.into())`, `value(c"n", Value::Int(n))`). Written as statements, so a call costs what the same
+/// statements written out cost.
+macro_rules! call_of {
+    ($s:ident $(, $m:ident($($e:expr),+))*) => {{
+        #[allow(unused_mut)] // (a function without a required argument)
+        let mut call = $crate::runtime::FunctionCall::new();
+        $(call.$m($($e),+);)*
+        $s { call }
+    }};
+}
+pub(crate) use call_of;
+
+/// A FUNCTION'S CALL BUILDER: the type `$s` of the function `$f` whose cell is `$cell`, `keyword`, the parts named in
+/// brackets, and a row per optional argument (its doc comments, `name: Type = statement;`), each expanded to
+/// `pub fn name(mut self, name: Type) -> Self` with that statement of [`FunctionCall`]. The parts: `[call]`, `call()`
+/// answering the [`Outputs`] (a function that answers an object or a model writes its own); `[call_in Session function]`,
+/// `call_in` through that method of that class.
+macro_rules! call_builder {
+    (@$cell:ident call) => {
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> $crate::runtime::Result<$crate::runtime::Outputs> {
+            self.call.run(&$cell)
+        }
+    };
+    (@$cell:ident call_in $session:ident $function:ident) => {
+        /// Runs it in `session` (a [`crate::SessionTensor`], or an array, in each array's place): the answer's tensors.
+        pub fn call_in(self, session: &$crate::estimators::$session) -> $crate::runtime::Result<$crate::runtime::SessionAnswer> {
+            let call = |arrays: &[Option<$crate::runtime::ArrayRef<'_>>], options: &$crate::runtime::Options<'_>| session.$function(arrays, options);
+            self.call.run_in(&$cell, &call)
+        }
+    };
+    ($f:ident => $s:ident<$lt:lifetime>, $cell:ident $([$($part:tt)+])*; $($(#[$attr:meta])* $arg:ident: $ty:ty = $m:ident($($e:expr),+);)*) => {
+        #[doc = concat!("The call of [`", stringify!($f), "`]: its optional arguments, then [`", stringify!($s), "::call`].")]
+        #[must_use]
+        pub struct $s<$lt> {
+            call: $crate::runtime::FunctionCall<$lt>,
+        }
+
+        impl<$lt> $s<$lt> {
+            $(
+                $(#[$attr])*
+                pub fn $arg(mut self, $arg: $ty) -> Self {
+                    self.call.$m($($e),+);
+                    self
+                }
+            )*
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<$crate::runtime::Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            $($crate::runtime::call_builder!(@$cell $($part)+);)*
+        }
+    };
+}
+pub(crate) use call_builder;
+
+/// A FROZEN DISTRIBUTION'S SETTERS: the rows of [`call_builder`], each statement into the held arguments ([`Held`]).
+/// Used inside the type's `impl` (its struct holds `held`).
+macro_rules! held_setters {
+    ($($(#[$attr:meta])* $arg:ident: $ty:ty = $m:ident($($e:expr),+);)*) => {
+        $(
+            $(#[$attr])*
+            pub fn $arg(mut self, $arg: $ty) -> Self {
+                self.held.$m($($e),+);
+                self
+            }
+        )*
+    };
+}
+pub(crate) use held_setters;
+
+/// A FROZEN DISTRIBUTION'S METHODS: a row per method (its doc comments, `name(own: Type, ...) -> Builder, [held, ...];`),
+/// each the function's builder made of the method's own arguments and the held required ones, with the held optional
+/// ones applied. Used inside the type's `impl`, in the module of the functions.
+macro_rules! held_methods {
+    ($($(#[$attr:meta])* $f:ident($($arg:ident: $ty:ty),*) -> $s:ty, [$($fixed:ident),*];)*) => {
+        $(
+            $(#[$attr])*
+            pub fn $f(&self $(, $arg: $ty)*) -> $s {
+                let mut builder = $f($($arg,)* $(self.$fixed),*);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+        )*
+    };
+}
+pub(crate) use held_methods;
+
 /// THE ESTIMATOR SHELL (lane thin6-g1, decided item 7: the generated wrappers' repeated parts once): the type
 /// `pub struct $name { inner: Estimator }` (its docs the caller's, then the builder note), its builder
 /// `pub struct $builder { params: Params }` with `set`, `$name::builder()`, the private `from_inner` that
@@ -8627,6 +8719,40 @@ impl<'a> FunctionCall<'a> {
         }
     }
 
+    /// An ARRAY LIST: the key once per item, in order.
+    #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest offers such a function
+    pub(crate) fn arrays(&mut self, key: &'static CStr, items: impl IntoIterator<Item = ArrayRef<'a>>) {
+        for array in items {
+            self.array(key, array);
+        }
+    }
+
+    /// An ARRAY LIST the core writes.
+    #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest offers such a function
+    pub(crate) fn arrays_mut(&mut self, key: &'static CStr, items: impl IntoIterator<Item = ArrayMut<'a>>) {
+        for array in items {
+            self.array_mut(key, array);
+        }
+    }
+
+    /// A NAMED array list: one [`FunctionCall::array_named`] per item.
+    #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest offers such a function
+    pub(crate) fn arrays_named<'n>(&mut self, list: &str, items: impl IntoIterator<Item = (&'n str, ArrayRef<'a>)>) {
+        for (item, array) in items {
+            self.array_named(list, item, array);
+        }
+    }
+
+    /// A record given as a function's outputs: each part it holds sent under its key ([`record_part`]).
+    #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest has such a function
+    pub(crate) fn record(&mut self, record: &'a Outputs, parts: &[(&str, &'static CStr)]) {
+        for &(part, key) in parts {
+            if let Some(a) = record_part(record, part) {
+                self.array(key, a);
+            }
+        }
+    }
+
     /// out= (ABI 11, the manifest's "dst_of"): output `output` is written into `dst` (its element count must be the
     /// core's answer for the call; its element type is passed as the dst dtype, which the core takes or refuses in words);
     /// that output is then not among the returned [`Outputs`] (the caller's buffer holds it).
@@ -9811,8 +9937,7 @@ impl NdArray {
 
 /// THE RECORD SENT AS ITS PARTS (parity-large-a W-b; the manifest's "part_of"): part `name` of a record given as a
 /// function's outputs (read_smiles' result to morgan_fingerprint), or None (not sent).
-#[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest has such a function
-pub(crate) fn record_part<'a>(record: &'a Outputs, name: &str) -> Option<ArrayRef<'a>> {
+fn record_part<'a>(record: &'a Outputs, name: &str) -> Option<ArrayRef<'a>> {
     record.array(name).map(NdArray::as_array_ref)
 }
 
