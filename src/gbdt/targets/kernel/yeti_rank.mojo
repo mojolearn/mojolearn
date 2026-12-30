@@ -138,7 +138,6 @@ from gbdt.targets.pointwise_bodies import (
 )
 from gbdt.targets.kernel.query_rmse import (
     QuerywiseTargetBuffers,
-    launch_aft_group_means,
     make_querywise_target_buffers,
 )
 
@@ -1372,7 +1371,7 @@ def launch_yeti_rank_with[estimation: Bool](
         launch_gather_with_mask_f32(
             ctx, y.d_der_acc, predictions, y.query.inverse, n_rows, UInt32(0xFFFFFFFF)
         )
-        launch_aft_group_means(
+        launch_compute_group_means(
             ctx, y.d_der_acc, y.query.weights, False, y.query.q_offsets, UInt32(0),
             y.query.q_sizes, y.query.q_count, y.query.query_means,
         )
@@ -1383,7 +1382,7 @@ def launch_yeti_rank_with[estimation: Bool](
             block_dim=(MSE_BLOCK_SIZE, 1, 1),
         )
     else:
-        launch_aft_group_means(
+        launch_compute_group_means(
             ctx, predictions, y.query.weights, False, y.query.q_offsets, UInt32(0),
             y.query.q_sizes, y.query.q_count, y.query.query_means,
         )
