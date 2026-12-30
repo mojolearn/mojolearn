@@ -1445,11 +1445,10 @@ def causal_core_ids(x: MemberMatrix, vocab: Int, step: Bool, mut ids: List[Int32
 
 
 struct CausalForwardPlan(Movable):
-    """THE ENGINE'S PLUMBING FOR THE LOCAL ROUTE (lane causal-routes; the door's engine,
-    transformer/native_generation_engine.mojo `NativeGenerationModel`: kept layer descriptors whose token words are
-    rewritten in place, two kept activation workspaces): one state's forward requests for one (batch, length) of one
+    """THE LOCAL ROUTE'S PLUMBING (kept layer descriptors whose token words are rewritten in place, two kept
+    activation workspaces): one state's forward requests for one (batch, length) of one
     model build, kept BY THE STATE across calls (a C caller's step loop builds them once). Built by NN3's
-    `_carried_lists` (the layouts the door's `_causal_layer_run_owned` and the engine send); per call only the input /
+    `_carried_lists`; per call only the input /
     output addresses, the state's pieces, the length and the counter words are rewritten (`_carried_rewrite`), the
     head's output pointed at the caller's logits (`CausalHeadCall.target`). Nothing is allocated per call once the
     plan stands (before: three lists per layer, two activation buffers and the head's lists per call)."""
@@ -1582,9 +1581,8 @@ def causal_core_forward(mut m: CausalCoreModel, mut st: CausalCoreState, ids: Li
 
 def _forward_walk(mut m: CausalCoreModel, mut st: CausalCoreState, mut plan: CausalForwardPlan, ids: List[Int32],
                   b: Int, l: Int, logits: Int) raises:
-    """THE LOCAL AND PLACED ROUTES: the engine's walk (`NativeGenerationModel._forward`, the door's per-layer
-    `_run_snapshot` in the same calls): the zero-filled embedding, every layer into the zero-filled other workspace, the
-    norm and the head; the state's plan kept across calls (`CausalForwardPlan`)."""
+    """THE LOCAL AND PLACED ROUTES' walk: the zero-filled embedding, every layer into the zero-filled other workspace,
+    the norm and the head; the state's plan kept across calls (`CausalForwardPlan`)."""
     var n = b * l
     var d = m.d
     var v = m.v
