@@ -145,8 +145,9 @@ struct DmDevice(DmColumn):
 
     def finish(mut self) raises -> Int:
         if self.narrow < 0:
-            # a hand-off slot (lane w1041; core/member_abi.mojo MEMBER_DEVICE_DST_PREDICT): the float32 answer stays there
-            fold_x_store_into(self.ctx, self.narrow, self.o.create_sub_buffer[DType.float32](0, len(self.o)), len(self.o))
+            # a hand-off slot (lane w1041; core/member_abi.mojo MEMBER_DEVICE_DST_PREDICT): the float32 answer stays there, or
+            # the int32 codes (lane w1132b; MEMBER_DEVICE_DST_CODES): four-byte words, copied as integers
+            fold_x_store_into(self.ctx, self.narrow, self.o, len(self.o))
         elif self.narrow != 0:
             self.ctx.enqueue_copy(dst_ptr=DmU(unsafe_from_address=self.narrow), src_buf=self.o)
         if self.wide != 0:

@@ -149,7 +149,7 @@ from core.member_abi import (
     member_publish, member_call_from_spans, member_unsupported,
 )
 from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
-from core.member_abi import MEMBER_GIL_FREE, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_DST_PREDICT
+from core.member_abi import MEMBER_GIL_FREE, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_DST_CODES, MEMBER_DEVICE_DST_PREDICT
 from core.member_handed_dst import MemberHandedDst
 from core.member_predict_dst import MemberLeft, member_call_at, member_handoff_zeros
 from core.member_device_io import (
@@ -2094,7 +2094,7 @@ def _gpc_query(slot: _Slot, call: _Call, proba: Bool) raises:
             # fitted state (the estimator's `gp_resident_lease`).
             lease = _lease_once(slot, route.entry)
         var destination = call[].dst.data
-        if not proba and not codes64:
+        if not proba and not codes64 and destination >= 0:  # (a slot takes int32 codes from the entry: lane w1132b)
             wide = List[Int64](length=q, fill=0)
             destination = Int(wide.unsafe_ptr())
         var answer = driver.gpc_query_all(GPCQueryAllRequest(slot[].x_fit, source, destination,
@@ -3187,9 +3187,10 @@ def _gp_member(operation: Int, address: Int) raises -> Int:
             # and a hand-off dst (lane w1041: `_dst_open`)
             bits |= MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
             bits |= MEMBER_DEVICE_X_FIT  # (lane w1132: `_fit_handed`; y is a host array, the state's y_train_)
+            bits |= _codes_left(call)
         elif not gp_spec_is_state(kind) and call[].state != 0 and _route_queries(call, kind):
             # a chi2 kernel's queries (its fits take host rows)
-            bits |= MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
+            bits |= MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT | _codes_left(call)
         # MEMBER_GIL_FREE (THE GIL RULE, core/member_abi.mojo; lane lock-device, 2026-12-09; was none): every
         # process-wide state the GP kinds reach has its own lock: the store (lock word), the resident fits
         # (gaussian_process/gp_resident_store.mojo: core FittedResidentStore, lock word + leases), the arena cache
@@ -3589,6 +3590,18 @@ def _gp_member_body(operation: Int, address: Int) raises -> Int:
     return 0
 
 
+def _codes_left(call: _Call) -> Int:
+    """MEMBER_DEVICE_DST_CODES of a fitted classifier whose predict is the one-vs-rest entry's (`_gpc_query`): not the
+    one-vs-one vote's, nor that of fits with kernels of their own, whose columns are combined from host words."""
+    try:
+        var slot = _STORE.state(call[].state)
+        return MEMBER_DEVICE_DST_CODES if (_gpc(slot) and slot[].fitted and len(slot[].pairs) == 0
+                                           and len(slot[].class_kernels) == 0
+                                           and (call[].route.flags & GP_CAP_OVR) == GP_CAP_OVR) else 0
+    except:
+        return 0
+
+
 def _dst_open(call: _Call, operation: Int, mut left: MemberHandedDst) raises:
     """THE DEVICE HAND-OFF's dst (lane w1041; core/member_handed_dst.mojo) of predict / predict_proba. On the device: a
     regressor's mean (gaussian_process/gpr_resident.mojo; the prior's zeros before a fit), the classifier's one-vs-rest
@@ -3597,6 +3610,8 @@ def _dst_open(call: _Call, operation: Int, mut left: MemberHandedDst) raises:
     two-class fit on an image without the one-vs-rest entry (`fast`), which unnorm.mojo `gpc_binary_out` makes there."""
     var slot = _STORE.state(call[].state)
     var gpc = _gpc(slot)
+    if gpc and left.open_codes(call):  # (lane w1132b: predict's codes in an int32 slot, `_codes_left`)
+        return
     left.refuse(String(_GPC) if gpc else String(_GPR), gpc and operation == MEMBER_OP_PREDICT,
                 (call[].flags & MEMBER_FAMILY_QUERY) != 0)
     if gpc and slot[].members == 1 and (call[].route.flags & GP_CAP_OVR) != GP_CAP_OVR:

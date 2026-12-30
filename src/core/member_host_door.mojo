@@ -4229,8 +4229,10 @@ def _labels_there(plan: MemberPlan, record: MemberSchemaRecord, op: Int, width: 
     """A labelled predict's answer, rows x cols labels of `dtype`, as a device field (lane w1132b): the member's int32 codes, or
     the scores they are read off (`op`, `width`: `_codes_op`), in a slot of this call's own, and the fit's labels read
     through them on the device (core/member_device_io.mojo `MemberAnswer.labels_of`). Only the table of the classes goes up.
-    Before, the codes came to the host, were decoded there and went up again at the next operation that read them."""
-    var outputs = len(record.labels)
+    Before, the codes came to the host, were decoded there and went up again at the next operation that read them. A state of
+    no labels whose public integers are int64 (an outlier detector's -1 and 1): its int32 words widened there, no table."""
+    var labelled = _labelled(record)
+    var outputs = len(record.labels) if labelled else 0
     var classes = 0
     for j in range(outputs):  # small-loop(the outputs: one, or a few)
         classes = max(classes, record.labels[j].count())
@@ -4240,7 +4242,7 @@ def _labels_there(plan: MemberPlan, record: MemberSchemaRecord, op: Int, width: 
     for c in range(classes):  # small-loop(the classes)
         each.append(Int32(c))
     var table = List[Int32](length=cols * classes * words, fill=Int32(0))
-    for j in range(cols):  # small-loop(the outputs, or a sequence's steps)
+    for j in range(cols if labelled else 0):  # small-loop(the outputs, or a sequence's steps)
         ref labels = record.labels[j if outputs > 1 else 0]
         member_labels_decode_rows(labels, Int(each.unsafe_ptr()), Int(table.unsafe_ptr()) + 4 * j * classes * words, dtype,
                                   labels.count(), 1, False, MEMBER_I32)
@@ -4592,12 +4594,12 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
             var width = 0
             var op = -1
             if (labelled and member_dtype_bytes(dtype) >= 4 and not _outlier_decoded(plan, record, operation)) or (
-                    not labelled and dtype == MEMBER_I32):
+                    not labelled and (dtype == MEMBER_I32 or dtype == MEMBER_I64)):
                 op = _codes_op(plan, record, call.state, len(keys) == 0, width)
             if op == MEMBER_OP_PREDICT or (labelled and op >= 0 and cols == 1):
                 var vector = cols == 1 and (_first_rank(method, record, cols, ask.dst.steps) == 1 or ask.dst.steps == -1)
                 var name_l = method.out_names[0].copy() if len(method.out_names) > 0 else method.name.copy()
-                if labelled:
+                if labelled or dtype == MEMBER_I64:
                     _labels_there(plan, record, op, width, call, keys, values, rows, cols, dtype, vector, name_l^, kept)
                 else:
                     _answered_there(plan, record, operation, call, keys, values, rows, cols, vector, name_l^, kept, dtype)

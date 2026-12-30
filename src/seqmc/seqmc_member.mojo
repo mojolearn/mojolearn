@@ -69,7 +69,7 @@ from core.member_abi import (
 from core.member_abi import MEMBER_BLOCK_BY_INDEX  # lane w19-core: the HMMs' state walk
 from core.member_walk import walk_name
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT, MEMBER_ROWS_TOGETHER
-from core.member_abi import MEMBER_DEVICE_DST_PREDICT
+from core.member_abi import MEMBER_DEVICE_DST_CODES, MEMBER_DEVICE_DST_PREDICT
 from core.member_device_io import MemberHanded, member_handoff_finite, member_handoff_route, member_word_view
 from core.member_handed_dst import MemberHandedDst
 from core.member_predict_dst import member_call_at
@@ -1386,7 +1386,7 @@ def _seqmc_member(operation: Int, address: Int) raises -> Int:
             # (lane w833: seqmc/hmm_device.mojo `up_f`; audit w1041a: predict_proba's rows, `down_f`)
             # (lane w1132) and a GaussianHMM's fit, whose passes read the rows through the same upload; it keeps none. A
             # CategoricalHMM's fit sizes its emissions by the largest symbol, which its host admission finds
-            return (_capabilities(kind) | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
+            return (_capabilities(kind) | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT | MEMBER_DEVICE_DST_CODES
                     | (MEMBER_DEVICE_X_FIT if kind == SEQMC_KIND_GAUSSIAN else 0))
         return _capabilities(kind)
     if operation == MEMBER_OP_NEW:
@@ -1442,7 +1442,7 @@ def seqmc_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int,
         var left = MemberHandedDst(call, operation)  # (one compare for a host dst)
         var word = 0
         try:
-            if left.given:
+            if left.given and not left.open_codes(call):  # (lane w1132b: predict's states in an int32 slot)
                 left.refuse("hidden Markov", operation == MEMBER_OP_PREDICT, (call[].flags & MEMBER_FAMILY_QUERY) != 0)
                 left.open_slot(call)  # float32 rows, which the run writes in place (`seqmc_hmm_infer`)
             word = _seqmc_member(operation, address)

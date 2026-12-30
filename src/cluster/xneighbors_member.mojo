@@ -285,6 +285,7 @@ from core.member_abi import MEMBER_X_FROM_SPARSE  # lane parity-large-c (G15): A
 from core.sparse_result import sparse_csr_result  # lane parity-large-c (G15)
 from core.member_abi import MEMBER_SEEDS_LENT
 from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_DST_PREDICT
+from core.member_abi import MEMBER_DEVICE_DST_CODES  # lane w1132b: a predict's codes in an int32 slot
 from core.member_predict_dst import member_call_at
 from core.member_device_io import MemberHanded, member_handoff_finite, member_handoff_route, member_word_view
 from core.member_abi import MEMBER_DEVICE_Y_FIT  # lane w1090i: a label propagation's y in a slot (`_lp_fit_bits`)
@@ -1968,7 +1969,9 @@ def _lof_query(slot: _SlotPtr, call: _CallPtr, kind: Int, what: String) raises:
         raise Error("ValueError: X has " + String(call[].x.cols) + " features, but " + estimator
             + " is expecting " + String(slot[].features) + " features as input.")
     var rows = call[].x.rows
-    _dense(call[].dst, MEMBER_I64 if kind == LOF_RESULT_LABELS else MEMBER_F32, "the result buffer", estimator)
+    # (labels: int64 in host words, int32 in a slot, lane w1132b)
+    _dense(call[].dst, (MEMBER_I64 if call[].dst.data >= 0 else MEMBER_I32) if kind == LOF_RESULT_LABELS else MEMBER_F32,
+           "the result buffer", estimator)
     if call[].dst.rows != rows or call[].dst.cols != 1:
         raise Error("ValueError: the result buffer holds one value per row of X")
     # (lane w1011: a tree fit's distances are read in the slot they were left in, -(slot + 1) its word)
@@ -2557,7 +2560,9 @@ def _oc_query(slot: _SlotPtr, call: _CallPtr, result: Int, what: String) raises:
     var rows = call[].x.rows
     var labels = result == LOF_RESULT_LABELS
     var offset = result != LOF_RESULT_SCORES
-    _dense(call[].dst, MEMBER_I64 if labels else MEMBER_F32, "the result buffer", estimator)
+    # (labels: int64 in host words, int32 in a slot, lane w1132b)
+    _dense(call[].dst, (MEMBER_I64 if call[].dst.data >= 0 else MEMBER_I32) if labels else MEMBER_F32, "the result buffer",
+           estimator)
     if call[].dst.rows != rows or call[].dst.cols != 1:
         raise Error("ValueError: the result buffer holds one value per row of X")
     var supports = len(slot[].oc_dual)
@@ -4981,6 +4986,18 @@ def _fit_x_bits(slot: _SlotPtr, call: _CallPtr) -> Int:
     return MEMBER_DEVICE_X_FIT if _fold_bits(call) != 0 and member_handoff_route(call[].route) else 0
 
 
+def _codes_bits(slot: _SlotPtr, call: _CallPtr) -> Int:
+    """MEMBER_DEVICE_DST_CODES (lane w1132b) of the kinds whose predict ends in one download of int32 words
+    (x_neighbors/device_ops.mojo `_down_i`, which takes a slot's word): NearestCentroid's and the label propagations' class
+    codes, LocalOutlierFactor's and OneClassSVM's -1 and 1. Not a label propagation whose codes are moved past an unlabeled
+    marker on the host (`_lp_predict`). A few compares, once per capability question."""
+    var kind = slot[].kind
+    if (not _fold_kind(kind) and not _lp_kind(kind) and kind != XNEIGHBORS_KIND_LOF and kind != XNEIGHBORS_KIND_OCSVM) or (
+            _lp_kind(kind) and slot[].lp_marker >= 0 and (slot[].lp_flags & LP_FITTED_CODES) == 0):
+        return 0
+    return MEMBER_DEVICE_DST_CODES if member_handoff_route(call[].route) else 0
+
+
 def _entry_tests(call: _CallPtr) raises -> Bool:
     """Whether the entries of this call test the hand-off X they upload (`MemberHanded`): every kind's do but a OneClassSVM's
     queries, whose X the host admission tests (core/member_host_surface.mojo `member_host_handed_flags`). One compare for a
@@ -5256,15 +5273,16 @@ def _xneighbors_member(operation: Int, address: Int) raises -> Int:
             var bits = _capabilities(held) | (_handed_bits(call) if handed else _fold_bits(call))
             if held[].rows_slot >= 0:
                 bits = bits & ~MEMBER_BORROWS_FIT
-            return bits | _transformer_bits(held, call) | _lp_fit_bits(held, call) | _fit_x_bits(held, call)
+            return (bits | _transformer_bits(held, call) | _lp_fit_bits(held, call) | _fit_x_bits(held, call)
+                    | _codes_bits(held, call))
         if held[].kind == XNEIGHBORS_KIND_SVGP or held[].kind == XNEIGHBORS_KIND_LOF:
             # SVGP's query uploads X through `_buf`, a tree LocalOutlierFactor's through `space_tree_knn_device_into`:
             # both read a slot's word as a host address (lane w833)
             # (their float32 answers go down through `_down`, which takes a slot's word too: lane w1041)
-            return _capabilities(held) | ((MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT)
-                                          if member_handoff_route(call[].route) else 0)
+            return _capabilities(held) | _codes_bits(held, call) | ((MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT)
+                                                                    if member_handoff_route(call[].route) else 0)
         return (_capabilities(held) | (_handed_bits(call) if _fold_kind(held[].kind) else 0)
-                | _transformer_bits(held, call) | _fit_x_bits(held, call))
+                | _transformer_bits(held, call) | _fit_x_bits(held, call) | _codes_bits(held, call))
     if operation == MEMBER_OP_NEW:
         _new(call)
         return 0
@@ -5596,7 +5614,7 @@ def xneighbors_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff:
         var dst = MemberHandedDst(call, operation, "XNeighbors", True)  # (one compare for a host dst)
         var word = 0
         try:
-            if dst.predicts:
+            if dst.predicts and not dst.open_codes(call):  # (lane w1132b: `_codes_bits`)
                 var held = _STORE.state(call[].state)
                 dst.refuse(_name(held), operation == MEMBER_OP_PREDICT and held[].kind != XNEIGHBORS_KIND_SVGP,
                            (call[].flags & MEMBER_FAMILY_QUERY) != 0)

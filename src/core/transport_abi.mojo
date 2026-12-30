@@ -157,7 +157,8 @@ comptime XP_DEV_ANSWERED = 40     # (none)                           i: [id, add
 #: (lane w1132b) A PREDICTION'S LABELS on the device (x_prep/answer_labels_device.mojo): slot dst's n x cols labels of `words`
 #: four-byte words each (1 or 2), read from a table of k labels a column as integers. The class codes: `width` 0, the n x cols
 #: int32 words of slot src; else (cols 1) the class each of the n rows x width float32 words of slot src names, as a
-#: classifier's predict reads its scores (core/largest_code.mojo). A code outside 0 .. k-1: -1. Same shippers.
+#: classifier's predict reads its scores (core/largest_code.mojo). A code outside 0 .. k-1: -1. k 0, no table: the int32 words
+#: themselves, widened to int64 for `words` 2. Same shippers.
 comptime XP_DEV_LABELS = 41       # a: [table int32 x cols k words]  i: [src_id, n, cols, width, k, words, dst_id] -> 0, or -1
 comptime XP_OP_COUNT = 42
 

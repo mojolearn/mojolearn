@@ -48,6 +48,7 @@ from core.member_abi import (
     MEMBER_FAMILY_QUERY, member_call_from_spans, member_unsupported,
 )
 from core.member_abi import MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT, MEMBER_ROWS_TOGETHER
+from core.member_abi import MEMBER_DEVICE_DST_CODES  # lane w1132b
 from core.member_handed_dst import MemberHandedDst
 from core.member_predict_dst import member_call_at
 from core.member_admit_words import member_value_error_finite
@@ -586,13 +587,14 @@ def _dummy_member[DEVICE: Bool](operation: Int, address: Int) raises -> Int:
         comptime if DEVICE:
             # and its float32 answer is left in one (lane w1041; x_prep/dummy_device.mojo `finish`)
             # (lane w1132) a fit reads X's row count alone too; its y and weights are host arrays
-            handed = (MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT | MEMBER_DEVICE_X_FIT) if (
+            # (lane w1132b) and a classifier's codes, in an int32 slot
+            handed = (MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT | MEMBER_DEVICE_DST_CODES | MEMBER_DEVICE_X_FIT) if (
                 member_handoff_route(call[].route)) else 0
         if call[].state == 0:
             return _CAN_CLASSIFIER | _CAN_REGRESSOR | handed
         var held = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
         if not held[].classifier():
-            return handed | _CAN_REGRESSOR
+            return (handed & ~MEMBER_DEVICE_DST_CODES) | _CAN_REGRESSOR
         # the drawing strategies: a row's draw is its number in the call (THE DRAWS), so copies of X stacked in one call
         # are not the copies' answers
         var drawn = held[].strategy() == _STRATIFIED or held[].strategy() == _UNIFORM
@@ -637,7 +639,7 @@ def dummy_member_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int, np:
         var left = MemberHandedDst(given, operation)
         var word = 0
         try:
-            if left.given:
+            if left.given and not left.open_codes(given):
                 var classifier = _STORE.state(given[].state)[].classifier()
                 left.refuse(_name(classifier), classifier and operation == MEMBER_OP_PREDICT,
                             (given[].flags & MEMBER_FAMILY_QUERY) != 0)

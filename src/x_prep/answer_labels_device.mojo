@@ -34,7 +34,12 @@ def answer_labels_kernel(src: _U32P, width: Int64, cols: Int64, table: _I32P, k:
             code = Int(src.unsafe_bitcast[Int32]()[unsafe_offset=i])
         else:
             code = largest_code_of_row(src.unsafe_offset(i * Int(width)), Int(width))
-        if code < 0 or code >= Int(k):
+        if k == 0:
+            # no table: the int32 word itself, its sign its second word (little-endian int64)
+            dst[unsafe_offset=i * each] = Int32(code)
+            if each == 2:
+                dst[unsafe_offset=i * each + 1] = Int32(-1) if code < 0 else Int32(0)
+        elif code < 0 or code >= Int(k):
             status[unsafe_offset=0] = Int32(1)
             for w in range(each):  # small-loop(one label's words)
                 dst[unsafe_offset=i * each + w] = Int32(0)
@@ -47,17 +52,19 @@ def answer_labels_kernel(src: _U32P, width: Int64, cols: Int64, table: _I32P, k:
 
 def answer_labels_device(src: Int, n: Int, cols: Int, width: Int, k: Int, words: Int, dst: Int, table_at: Int) raises -> Int:
     """The n x cols labels of slot `src`'s codes or scores into slot `dst` (module note): `table_at` the host address of
-    cols x k x words int32 words. A code of no class: -1. The answer is complete on return."""
-    if (n < 1 or cols < 1 or k < 1 or width < 0 or (width > 0 and cols != 1) or (words != 1 and words != 2)
-            or table_at == 0):
+    cols x k x words int32 words. A code of no class: -1. k 0, no table: the int32 words are the labels, widened to int64
+    for `words` 2 (an outlier detector's -1 and 1). The answer is complete on return."""
+    if (n < 1 or cols < 1 or k < 0 or width < 0 or (width > 0 and cols != 1) or (words != 1 and words != 2)
+            or (k > 0 and table_at == 0)):
         raise Error("x_prep: a prediction's labels need rows, a class, and one or two words a label")
     var ctx = x_prep_ctx()
     var store = X_PREP_STORE.get_or_create_ptr()
     var labels = n * cols
     var held = store[]._held(src, labels if width == 0 else n * width)
     var into = store[]._held(dst, labels * words)
-    var table = ctx.enqueue_create_buffer[DType.int32](cols * k * words)
-    ctx.enqueue_copy(dst_buf=table, src_ptr=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=table_at))
+    var table = ctx.enqueue_create_buffer[DType.int32](max(cols * k * words, 1))
+    if k > 0:
+        ctx.enqueue_copy(dst_buf=table, src_ptr=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=table_at))
     var status = ctx.enqueue_create_buffer[DType.int32](1)
     enqueue_fill(ctx, status, Int32(0))
     var bad = List[Int32](length=1, fill=Int32(0))

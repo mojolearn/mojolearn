@@ -8,7 +8,7 @@ and publishes the results. Nothing in this module imports Python. The staged
 plan and its kernels are core/lof_plan.mojo's, in the order the door ran them.
 """
 from neighbors.neighbors_native_driver import XnDriver
-from neighbors.lof_plan import LofLabelsPlan, LofPlan, lof_f32_address, lof_offset
+from neighbors.lof_plan import LofLabelsPlan, LofPlan, lof_f32_address, lof_offset, lof_sign_into
 from neighbors.neighbors_local_run import (
     LOF_RESULT_SCORES, LOF_RESULT_DECISION, LOF_AUTO_OFFSET, lof_plan,
 )
@@ -191,6 +191,9 @@ def _lof_query_finish(driver: XnDriver, request: LofQueryRequest, mut plan: LofP
         plan.decision(driver, request.dst, request.shift)
         return
     plan.query_decision(driver, request.shift)
+    if request.dst < 0:
+        lof_sign_into(driver, lof_f32_address(plan.decisions), request.dst, request.rows, 1, 0.0)  # (lane w1132b)
+        return
     var labels = LofLabelsPlan(request.rows)
     labels.classify(driver, lof_f32_address(plan.decisions), 1, 0.0)
     labels.write_i64(request.dst)
