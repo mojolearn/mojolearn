@@ -1,0 +1,16 @@
+{"source": "lane w1121 (2026-12-30): what a recurrent fit still brought to the host although the caller's sequences and targets were on the device. THE ROWS: four sequences of one step of one feature, every value 0, every target 12 (the fit's answer is not what this lane reads: it reads WHERE the words were read).",
+ "lanes": [
+  {"lane": "identity.w1121.recurrent-fit-transfers", "old_case": "lane w1121: a recurrent fit brought its y home, because its kind offered only X on the device", "profile": "identity",
+   "note": "What RNNRegressor(hidden_size=1, bias=False, optimizer='sgd', learning_rate=0.25, batch_size=4, max_epochs=1, shuffle=False, random_state=0).fit(X, y) brings to the host, tensors of the session: nothing. X is the session's (4, 1, 1) tensor and y its (4,) tensor; the fit reads both where they lie (core/member_abi.mojo MEMBER_DEVICE_X_FIT and MEMBER_DEVICE_Y_FIT, sequence/sequence_member.mojo). The record is judged and left out of the digest; the targets are read back after it (the second digested call), which the tamper moves.",
+   "skip_fields": ["report"],
+   "expect": [{"name": "report", "text": "[\n  {\n    \"function\": \"RNNRegressor\",\n    \"downloads\": 0\n  },\n  {\n    \"function\": \"RNNRegressor.fit\",\n    \"downloads\": 0\n  }\n]"}],
+   "expect_source": "By the format (docs/plans/SCIENTIFIC_COMPOSITION.md part (b) 5): an array a call reads on the device is lent, not downloaded, and a step inside the fit that brings one home is counted too; the first clean run on an NVIDIA or an AMD library decides the counts, as the w1108 rows of this kind did. Fault arm on an NVIDIA or an AMD library: w1121-rnn-y-at-home (the kind offers only X, so the core brings y home): 1 for 0 in the fit: REFUSED.",
+   "estimator": "Session", "construct": {"record": false}, "fit": false,
+   "calls": [{"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [4, 1, 1], "data": [0.0, 0.0, 0.0, 0.0]}], "as": "$x"},
+             {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [4], "data": [12.0, 12.0, 12.0, 12.0]}], "as": "$y"},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "RNNRegressor"}, {"key": "arguments", "kind": "str", "text": "{\"@new\": {\"hidden_size\": 1, \"bias\": false, \"optimizer\": \"sgd\", \"learning_rate\": 0.25, \"batch_size\": 4, \"max_epochs\": 1, \"shuffle\": false, \"random_state\": 0}}"}], "also": {"$r0": "field:outputs#0"}},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "RNNRegressor.fit"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}, \"X\": {\"@input\": 1}, \"y\": {\"@input\": 2}}"}, {"key": "inputs", "ref": "$r0"}, {"key": "inputs", "ref": "$x"}, {"key": "inputs", "ref": "$y"}], "also": {"$r1": "field:outputs#0"}},
+             {"method": "function_report", "values": [{"key": "fields", "kind": "texts", "texts": ["function", "downloads"]}], "digest": true},
+             {"method": "numpy", "values": [{"key": "h", "ref": "$y"}], "digest": true}]}
+ ]
+}
