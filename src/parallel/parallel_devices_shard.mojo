@@ -719,6 +719,8 @@ def devices_fit_gpc(entry: MemberStatePtr, mut call: MemberCall, devices: List[I
     var x = devices_x_f32(call.x, String("GaussianProcessClassifier"), held)
     var n = x.rows
     var d = x.cols
+    if y.rows != n:  # the one-device fit's words (gaussian_process/gp_member.mojo): y is read for n rows below
+        raise Error("GaussianProcessClassifier: y has " + String(y.rows) + " entries, X has " + String(n) + " rows")
     var codes = List[Int32]()
     var labels = member_labels_encode(MemberMatrix(y.data, n, 1, y.dtype), String("GaussianProcessClassifier"), codes)
     var k = labels.count()
