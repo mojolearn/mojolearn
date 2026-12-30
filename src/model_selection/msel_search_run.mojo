@@ -2101,7 +2101,7 @@ def msel_search_run_told(plan: MselSearchPlan, mut warned: MselSearchResult) rai
     # it is here, for its own folds and scores. Asked once per search RUN, of a search over a frozen classifier only
     var below = len(plan.kept) > 0 and m > 0 and not msel_keeps_classes(plan.plans[0])
     var semi = plan.semi and len(plan.kept) > 0 and plan.prefit == 0  # (`MselSearchPlan.semi`)
-    var own_codes = List[Int32]()  # y in codes of the classes `kept`, -1 for any other
+    var own_codes = List[Int32]()  # `semi`: y in codes of the classes `kept`, -1 for any other, which the fits read
     var score_held = List[List[Int32]]()  # `semi`: each fold's held classes as the scorers number them
     if len(plan.kept) > 0:
         fit_k = len(plan.kept)
@@ -2233,6 +2233,7 @@ def msel_search_run_told(plan: MselSearchPlan, mut warned: MselSearchResult) rai
     var dst_counts = plan.class_counts.copy()
     var score_y = plan.y  # what the members' own scores and the named scorers read as y
     # (lane w971a: a self-training or a threshold classifier over it reads y so too, and scores as any classifier does)
+    var below_codes = List[Int32]()  # the same codes where the scores alone read them (a search below; never `semi`)
     var score_k = 0  # of how many classes `score_y` is, said to a member that scores by its own scorer (0: its fit's)
     if plan.scored_below and member_score and (semi or (any_lacking and len(plan.kept) == 0)):
         # audit w974a: scikit-learn's outer scoring=None calls the `score` of the search below, whose scorer reads y's labels
@@ -2243,8 +2244,8 @@ def msel_search_run_told(plan: MselSearchPlan, mut warned: MselSearchResult) rai
         # lane w965: a search below scores by its own scorer (scikit-learn: the outer scoring=None calls its `score`), as a
         # fitted one does: over y in its classifier's own codes, a label that classifier never saw -1
         if k != fit_k:
-            own_codes = _own_codes(plan.glue, plan.y, n, plan.kept, k)
-            score_y = Int(own_codes.unsafe_ptr())
+            below_codes = _own_codes(plan.glue, plan.y, n, plan.kept, k)
+            score_y = Int(below_codes.unsafe_ptr())
     elif any_lacking and member_score:
         # A CLASSIFIER'S OWN SCORE on folds that lack a class (lane
         # mf-kmeans5): scikit-learn's `ClassifierMixin.score`,
@@ -3341,7 +3342,8 @@ def msel_search_run_told(plan: MselSearchPlan, mut warned: MselSearchResult) rai
     _ = len(fold_block)
     _ = len(unread)
     _ = len(score_held)
-    _ = len(own_codes)  # read through `score_y` and `fit_y` by every wave above
+    _ = len(own_codes)  # read through `fit_y` by every wave above
+    _ = len(below_codes)  # read through `score_y` by every wave above
     _ = len(mheld)  # (lane mf-tail5) the multi-output folds' held classes, read by every wave
     _ = len(mlack)
     _ = len(dst_counts)
@@ -3482,6 +3484,7 @@ def msel_search_run_told(plan: MselSearchPlan, mut warned: MselSearchResult) rai
         run.states[0] = 0  # the caller owns the refit state
         _ = len(unread)  # read through `fit_y` by the refit
         _ = len(own_codes)
+        _ = len(below_codes)  # (kept as long as the fits' own)
         _ = fit_there.given()  # (and the slot of the fits' codes)
         member_set_run_release(run)
     _ = len(whole_there)  # (the refit too read the whole X through its address)
