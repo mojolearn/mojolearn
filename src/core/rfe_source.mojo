@@ -185,7 +185,7 @@ def _xdecomp_named(kind: Int, name: String) -> Int:
 
 
 def _scaler_named(kind: Int, name: String) -> Int:
-    # core/scaler_member.mojo SCALER_BLOCK_STATS (MEMBER_BLOCK_FAMILY): StandardScaler 3 x features (mean_, var_,
+    # preprocessing/scaler_member.mojo SCALER_BLOCK_STATS (MEMBER_BLOCK_FAMILY): StandardScaler 3 x features (mean_, var_,
     # scale_); MinMaxScaler 5 x features (data_min_, data_max_, data_range_, scale_, min_).
     if kind == 0:
         if name == "mean_":
@@ -210,7 +210,7 @@ def _scaler_named(kind: Int, name: String) -> Int:
 
 
 def _prep_named(kind: Int, name: String) -> Int:
-    # core/prep_member.mojo PREP_KIND_* / PREP_BLOCK_*; member_prep_boundary_door PACK.
+    # x_prep/prep_member.mojo PREP_KIND_* / PREP_BLOCK_*; member_prep_boundary_door PACK.
     if kind == 0:  # RobustScaler
         if name == "center_":
             return _F  # PREP_BLOCK_CENTER
@@ -233,7 +233,7 @@ def _prep_named(kind: Int, name: String) -> Int:
 
 
 def _select_named(kind: Int, name: String) -> Int:
-    # core/select_member.mojo SELECT_KIND_* / SELECT_BLOCK_*.
+    # x_prep/select_member.mojo SELECT_KIND_* / SELECT_BLOCK_*.
     if kind == 0 and name == "variances_":
         return _F  # SELECT_BLOCK_VARIANCES
     # SelectKBest (kind 1) and the univariate selectors on its body (kinds 2 .. 6, lane w550-a2): the same blocks

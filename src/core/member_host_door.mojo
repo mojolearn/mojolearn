@@ -5705,7 +5705,7 @@ def _fit_outputs_before_state(plan: MemberPlan, record: MemberSchemaRecord, oper
     scaler, an imputer, a selector, whose width follows the X it is fitted on; lane SFIX-CORE, smoke_w1c.h:74 refused
     StandardScaler's fit_transform sizing): the member asked BEFORE ANY STATE (`call.state` 0, `call.params` the
     state's NEW words, `call.x.cols` the coming X's width), the form every member's OUTPUTS documents as "the width of
-    the X it will be fitted on, as a fitted state answers" (core/scaler_member.mojo, core/select_member.mojo's k).
+    the X it will be fitted on, as a fitted state answers" (preprocessing/scaler_member.mojo, x_prep/select_member.mojo's k).
     A member that refuses that ask too: the first refusal, in its words. Only a refusal that says the width waits for a
     fit is asked again (any other, an operation the member does not serve, stays the answer). Once per such sizing call."""
     var said = String(why)

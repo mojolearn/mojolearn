@@ -52,6 +52,7 @@ from sequence.exec import HostExec
 from sequence.exec_device import DeviceExec
 from sequence.ops import FP, OPT_ADAM, CELL_GRU
 from sequence.recurrent import Net, OptConfig, RnnOptions, TASK_MSE, TASK_CE
+from sequence.rnn_state_words import RNN_STATE_TAIL
 from sequence.rnn_fit import rnn_fit_stream  # lane untangle-nn: the fit loops moved unchanged
 from autograd.rules_recurrent import AutogradRnnStep
 from autograd.model import FIT_STATE_WORDS, FS_SOURCE, IP64, LAYER_FLATTEN, LOSS_MSE, TARGET_DENSE, parse_model
@@ -356,7 +357,7 @@ struct _RnnRun(Movable):
         self.params = List[Float32](length=n_params, fill=Float32(0))
         for i in range(n_params):  # small-loop(a fixed initial draw)
             self.params[i] = Float32(((i * 53) % 19) - 9) / Float32(40)
-        self.state = List[Float32](length=3 * n_params + 4, fill=Float32(0))
+        self.state = List[Float32](length=3 * n_params + RNN_STATE_TAIL, fill=Float32(0))
         self.state[3 * n_params] = Float32(1)
         self.state[3 * n_params + 1] = Float32(1)
         self.state[3 * n_params + 2] = Float32(1)

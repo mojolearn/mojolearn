@@ -6,8 +6,8 @@ every state minted here to `qn_regressor_member`).
 
 It runs QNRegressor's own typed RUN (glm/qn_door_run.mojo `qn_door_fit_run`,
 `qn_door_predict_run`) through the entry of the estimator's own device route
-(bindings/qn_boundary_unpack.mojo `qn_route`, the estimators QN table entry
-held on its DeviceRouteOwner): `entry` the QN entry of the estimator's
+(glm/member_route_rows_fam2a.mojo, the row of LogisticRegression and
+QNRegressor): `entry` the QN entry of the estimator's
 device. The score is the library's one R^2 body (core/seam_metrics.mojo).
 
 MEMBER_OP_NEW parameters, 11 Float64 words: [0] kind (1), [1]

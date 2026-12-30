@@ -7,7 +7,7 @@ NaN-ignoring percentile oracle.
 Ported from python/mojolearn/tests/test_robust_scaler_native_lifecycle.py
 (`test_public_fit_and_transform_keep_quantiles_nan_and_constant_columns`).
 The fit program is the typed RUN `x_prep.robust_native_run.robust_fit_plan` + `robust_fit_program`
-on the arena layout the Prep member's `_fit_robust` (core/prep_member.mojo, the public
+on the arena layout the Prep member's `_fit_robust` (x_prep/prep_member.mojo, the public
 RobustScaler's one implementation since lane pyout-L6) builds for
 the host column in identical mode (no radix select, no unit variance,
 quantile_range (25, 75), fused fit_transform, no separate work region); the

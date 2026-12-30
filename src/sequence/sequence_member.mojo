@@ -89,7 +89,7 @@ parameter block (warm_start, partial_fit), else the seeded draw; [19] 1:
 PARTIAL_FIT continues the imported optimizer block. y is the float32 target
 (one row per sequence, one per step with output="sequence"; a classifier's
 codes, `call.classes` its output count); sample weights in `call.weights`.
-PARTIAL_FIT is one epoch and keeps the optimizer block (3 P + 4 words).
+PARTIAL_FIT is one epoch and keeps the optimizer block (3 P + 6 words, sequence/rnn_state_words.mojo).
 PREDICT (regressor) / PREDICT_PROBA (classifier scores) read eleven words: [0]
 directions; [1] output="sequence"; [2] 1: the options form of RNN_PREDICT;
 [3 .. 8] 0; [9] 1: fill the hidden-sequence
@@ -234,6 +234,7 @@ from std.memory import bitcast
 from sequence.fit_loop_words import fit_loop_words, fit_loop_ms_words
 from sequence.xseq_score_run import xseq_run_vector_finite, xseq_run_weights_check
 from sequence.lr_table import LrSpec
+from sequence.rnn_state_words import RNN_STATE_TAIL, rnn_state_steps, rnn_state_widened
 from sequence.sequence_admit import sequence_admit_x, sequence_admit_target
 from training.optimizer_schedule_plan import optimizer_schedule_evaluation
 
@@ -399,7 +400,8 @@ struct SequenceMemberSlot(Copyable, Movable, Defaultable):
 # 2026-12-06): `form`. V8 (hand-numbers, 2026-12-08): lane lack-b2's `answer_seq` .. `answer_slots` (the query
 # answers), which moved neither. V10 / 10 (lane w1065): `multilabel`. V11 / 11 (lane w1106i): `out_act`.
 # V12 / 12 (audit w1152a): `answer_seq` .. `answer_c` became StoredAnswer.
-comptime _STORE = MemberStore[SequenceMemberSlot, "MojolearnSequenceMemberStoreV12", 12, "recurrent", _CHUNK, _INDEX_SPAN]
+# V13 / 13 (lane w1159): `opt`'s step count has three words (sequence/rnn_state_words.mojo); the fields are the same.
+comptime _STORE = MemberStore[SequenceMemberSlot, "MojolearnSequenceMemberStoreV13", 13, "recurrent", _CHUNK, _INDEX_SPAN]
 
 comptime _SlotP = MutPointer[SequenceMemberSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
@@ -766,16 +768,16 @@ def _fit_options_run(slot: _SlotP, call: _CallP, partial: Bool) raises:
         var bound = xseq_run_rnn_bound(Float64(hidden))
         offset = xseq_run_uniform(_output_entry(call), Int(slot[].params.unsafe_ptr()), total, seed, 0, -bound, bound)
     var child = xseq_stream_child_seed(seed, offset)
-    # partial_fit's optimizer state (3 n_params + 4 words), kept between calls.
+    # partial_fit's optimizer state (sequence/rnn_state_words.mojo), kept between calls.
     var t0 = 0
     var state = 0
     if partial:
         if o[unsafe_offset=19] != 0.0:
-            if len(slot[].opt) != 3 * total + 4:
+            if len(slot[].opt) != 3 * total + RNN_STATE_TAIL:
                 raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the imported recurrent optimizer block does not fit this layout")
-            t0 = Int(slot[].opt[3 * total + 3])
+            t0 = rnn_state_steps(slot[].opt[3 * total + 3], slot[].opt[3 * total + 4], slot[].opt[3 * total + 5])
         else:
-            slot[].opt = List[Float32](length=3 * total + 4, fill=0.0)
+            slot[].opt = List[Float32](length=3 * total + RNN_STATE_TAIL, fill=0.0)
             slot[].opt[3 * total] = 1.0
             slot[].opt[3 * total + 1] = 1.0
             slot[].opt[3 * total + 2] = 1.0
@@ -1264,7 +1266,7 @@ def _fit_c_views(slot: _SlotP, call: _CallP, partial: Bool) raises:
     # when it fits too (`_rnn_public_fit` :325-341, over the estimator's params_ / _optimizer_state_).
     var warm = ((raw[unsafe_offset=18] != 0.0 or partial) and slot[].fitted and len(slot[].params) == total
                 and labels == slot[].multilabel)
-    var resume = partial and warm and len(slot[].opt) == 3 * total + 4
+    var resume = partial and warm and len(slot[].opt) == 3 * total + RNN_STATE_TAIL
     # lane lack-b3: the fit's arrays (lengths, h_0, c_0, validation_data), views of the caller's words; a fit
     # given none pays one count test
     var arrays = _fit_arrays(slot, call, n_all, steps_t, d, dirs, False)
@@ -1535,11 +1537,12 @@ def _fit_stream(slot: _SlotP, call: _CallP, partial: Bool) raises:
     var state = 0
     if partial:
         if o[unsafe_offset=19] != 0.0:
-            if len(slot[].opt) != 3 * n_params + 4:
+            if len(slot[].opt) != 3 * n_params + RNN_STATE_TAIL:
                 raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the imported recurrent optimizer block does not fit this layout")
-            t0 = Int(slot[].opt[3 * n_params + 3])
+            t0 = rnn_state_steps(slot[].opt[3 * n_params + 3], slot[].opt[3 * n_params + 4],
+                                 slot[].opt[3 * n_params + 5])
         else:
-            slot[].opt = List[Float32](length=3 * n_params + 4, fill=0.0)
+            slot[].opt = List[Float32](length=3 * n_params + RNN_STATE_TAIL, fill=0.0)
             slot[].opt[3 * n_params] = 1.0
             slot[].opt[3 * n_params + 1] = 1.0
             slot[].opt[3 * n_params + 2] = 1.0
@@ -1755,7 +1758,7 @@ def _fit_c_source(slot: _SlotP, call: _CallP, partial: Bool) raises:
     var n_params = xseq_run_rnn_param_count_dirs(Int(w[unsafe_offset=1]), width, Int(w[unsafe_offset=2]), Int(w[unsafe_offset=3]), outputs, dirs)
     var warm = ((raw[unsafe_offset=18] != 0.0 or partial) and slot[].fitted and len(slot[].params) == n_params
                 and not slot[].multilabel)
-    var resume = partial and warm and len(slot[].opt) == 3 * n_params + 4
+    var resume = partial and warm and len(slot[].opt) == 3 * n_params + RNN_STATE_TAIL
     var v_epochs = max(1, (first + total) // nb)
     # the carried monitor (Python's `_stream_monitor_`): copied out of the curve `_fit_stream` replaces
     var monitor = List[Float32]()
@@ -2506,6 +2509,7 @@ def _import(slot: _SlotP, call: _CallP) raises:
             slot[].v_epochs = -1
             slot[].seq_out = False  # a per-step head is named again by IMPORT_DONE's option word [1], when given
         elif block == _BLOCK_OPT:
+            rnn_state_widened(words)  # (a state saved with a count of one word)
             slot[].opt = words^
         else:
             slot[].curve = words^
