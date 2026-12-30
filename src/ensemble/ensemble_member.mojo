@@ -307,6 +307,7 @@ from core.member_device_io import (
     member_handoff_routes_match, member_handoff_write_view, member_handoffs_free, member_identity_columns,
     member_word_view, member_x_word,
 )
+from core.member_device_io import MemberBlockParts, member_handoff_block, member_handoff_rows  # `_stack_in_order`
 from core.member_device_io import (  # lane w1042: `_rfe_columns_slot`
     member_handoff_finite, member_handoff_home, member_handoff_read, member_is_handoff,
 )
@@ -6027,38 +6028,46 @@ def _fit_stack(slot: _SlotPtr, call: _CallPtr) raises:
         if u >= len(slot[].masks) or (slot[].masks[u] & MEMBER_CAN_ROW_INDEX) == 0 or (
                 slot[].masks[u] & MEMBER_CAN_SCOPE) == 0:
             indexable = False
+    # THE META FEATURES OF AN X IN A SLOT stay on the device (`_stack_there`) where every member leaves its answer there and
+    # the final estimator's fit reads a slot: no width probe, no host block. One compare for a host X
+    var widths = List[Int]()
+    if x < 0 and bases < len(slot[].masks) and member_device_x(slot[].masks[bases], MEMBER_OP_FIT) and _on_route(
+            slot, call, bases):
+        widths = _stack_leaves(slot, call, slot[].states, 0, k)
+    var there = len(widths) > 0
     # 2. The width probe over the first rows (THE FOLD IN PLACE: the fit's first rows, gathered: the door's
     # `head`).
-    var head_keep = List[List[Float32]]()
-    var head_n = min(n, 2)
     var head_rows = List[Float32]()
-    var head = VoteRows(x, head_n, d)
-    if index != 0:
-        head_rows = List[Float32](length=max(head_n * d, 1), fill=0.0)
-        gather_view_f32(glue, x, nb, d, index, head_n, Span(columns), d, head_rows)
-        head = VoteRows(Int(head_rows.unsafe_ptr()), head_n, d)
-    var members = _stack_members(slot, slot[].states, 0, head, every, head_keep)
-    var widths = List[Int]()
     # THE GIL HOOKS (wave 7b lane MSE-D): the placement's window, the old door's (`_stack_place_released`).
     var place_gil = _stack_place_released(slot, call, bases)
-    var refused = VOTE_ALL_ANSWERED
-    var probe_state = place_gil.release()
-    try:
-        refused = stack_place_run(glue, head, members, slot[].stack_kinds, counts, k, binary, 0, 0, 0, 0, 0,
-                                  widths, 0)
-    finally:
-        place_gil.reacquire(probe_state)
-    _ = len(head_keep)  # the label blocks are read through the RUN above
-    if refused != VOTE_ALL_ANSWERED:
-        vote_member_raise(members[refused], head)
+    if not there:
+        var head_keep = List[List[Float32]]()
+        var head_n = min(n, 2)
+        var head = VoteRows(x, head_n, d)
+        if index != 0:
+            head_rows = List[Float32](length=max(head_n * d, 1), fill=0.0)
+            gather_view_f32(glue, x, nb, d, index, head_n, Span(columns), d, head_rows)
+            head = VoteRows(Int(head_rows.unsafe_ptr()), head_n, d)
+        var members = _stack_members(slot, slot[].states, 0, head, every, head_keep)
+        var refused = VOTE_ALL_ANSWERED
+        var probe_state = place_gil.release()
+        try:
+            refused = stack_place_run(glue, head, members, slot[].stack_kinds, counts, k, binary, 0, 0, 0, 0, 0,
+                                      widths, 0)
+        finally:
+            place_gil.reacquire(probe_state)
+        _ = len(head_keep)  # the label blocks are read through the RUN above
+        if refused != VOTE_ALL_ANSWERED:
+            vote_member_raise(members[refused], head)
     var total = 0
     for j in range(len(widths)):  # driver-loop: over the stacked members
         total += widths[j]
     var width = total + (d if slot[].flag and x >= 0 else 0)  # (a slot's X is placed beside them there: `_stack_beside`)
     slot[].widths = widths.copy()
     slot[].total = total
-    var meta = List[Float64](length=max(n * width, 1), fill=0.0)
+    var meta = List[Float64](length=1 if there else max(n * width, 1), fill=0.0)
     var meta_at = Int(meta.unsafe_ptr())
+    var fold_slots = List[MemberLeft]()  # (`there`: each fold's meta features, its test rows in the fold's order)
     # 3. The cv folds: THE DOOR'S FOLDS (read above), else a user's index list (the entry's typed folds,
     # checked here), else stratified over the codes (classifier) or plain (regressor).
     var n_splits = 0 if door_folds else slot[].folds
@@ -6129,6 +6138,11 @@ def _fit_stack(slot: _SlotPtr, call: _CallPtr) raises:
     var some_lack = False
     for f in range(len(held)):  # driver-loop: over the cv folds (any that lacks a class)
         some_lack = some_lack or len(held[f]) > 0
+    if there and some_lack:
+        # (a fold's member of fewer classes answers fewer columns, which the host placement puts at their classes)
+        there = False
+        meta = List[Float64](length=max(n * width, 1), fill=0.0)
+        meta_at = Int(meta.unsafe_ptr())
     for u in range(bases if some_lack else 0):  # driver-loop: over the stacked members
         if not _stack_regresses(slot, u):
             reads[u] = _reads_held(slot[].plans[u])
@@ -6215,14 +6229,23 @@ def _fit_stack(slot: _SlotPtr, call: _CallPtr) raises:
                             if took[j] != UInt8(0):
                                 held_box[].pin_taken += 1
                     _ = len(took)  # written through the member calls above
-                if not placed:
+                if there:
+                    got = widths.copy()
+                    var fold_slot = MemberLeft(MemberHandoff())
+                    if c > 0:
+                        var held_out = MemberLeft(member_slot_drawn(call[].route, x, nb, d, te_x[f], c, 0, 0, False))
+                        fold_slot.slot = _stack_there(slot, run.states, (f - f0) * bases,
+                                                      VoteRows(member_x_word(held_out.slot.view()), c, d), widths, k, total)
+                        _ = held_out.slot.given()  # read by the members above
+                    fold_slots.append(fold_slot^)
+                elif not placed:
                     got = List[Int]()
                     var xte = List[Float32]()
-                    var there = MemberLeft(MemberHandoff())  # (the test rows of an X in a slot, in one of their own)
+                    var held_out = MemberLeft(MemberHandoff())  # (the test rows of an X in a slot, in one of their own)
                     var test_word = 0
                     if x < 0 and c > 0:
-                        there.slot = member_slot_drawn(call[].route, x, nb, d, te_x[f], c, 0, 0, False)
-                        test_word = member_x_word(there.slot.view())
+                        held_out.slot = member_slot_drawn(call[].route, x, nb, d, te_x[f], c, 0, 0, False)
+                        test_word = member_x_word(held_out.slot.view())
                     else:
                         xte = List[Float32](length=max(c * d, 1), fill=0.0)
                         if c > 0:
@@ -6242,7 +6265,7 @@ def _fit_stack(slot: _SlotPtr, call: _CallPtr) raises:
                     if missed != VOTE_ALL_ANSWERED:
                         vote_member_raise(fold_members[missed], rows)
                     _ = len(xte)  # read through the RUN above
-                    _ = there.slot.given()  # (and the slot)
+                    _ = held_out.slot.given()  # (and the slot)
                 _ = len(fold_held)  # the class columns are read through the RUN above
                 for j in range(bases):  # driver-loop: over the stacked members
                     if got[j] != widths[j]:
@@ -6275,11 +6298,12 @@ def _fit_stack(slot: _SlotPtr, call: _CallPtr) raises:
         _ = len(order)
         _ = len(fold_x)  # read through the scatter above
     # 5. The final estimator on the float32 meta features.
-    slot[].meta32 = List[Float32](length=max(n * width, 1), fill=0.0)
+    slot[].meta32 = List[Float32](length=1 if there else max(n * width, 1), fill=0.0)
     # one rounding pass of the meta features (the door's float32 admission), over row tasks (lane care-members sweep:
     # was a serial pass over every element per fit); the same rounding
-    member_convert(Int(meta.unsafe_ptr()), MEMBER_F64, width, Int(slot[].meta32.unsafe_ptr()), MEMBER_F32, n, width,
-                   False)
+    if not there:
+        member_convert(Int(meta.unsafe_ptr()), MEMBER_F64, width, Int(slot[].meta32.unsafe_ptr()), MEMBER_F32, n, width,
+                       False)
     _ = len(meta)
     _ = len(fold_rows)  # the fold draws are read through the fold sets above
     _ = len(fold_counts)
@@ -6288,17 +6312,15 @@ def _fit_stack(slot: _SlotPtr, call: _CallPtr) raises:
     # THE DOOR'S FOLDS: the final estimator's finite proof of the meta features, as the public door's final
     # fit proved its float32 meta block (`_fit_units_drawn`: one host scan when its kind does not test its
     # rows, refused in scikit-learn's words in the final estimator's name: member `bases`).
-    if door_folds and bases < len(slot[].masks) and (_nested_rule(slot, False, bases) & _TESTS_ALONE) == 0:
+    if door_folds and not there and bases < len(slot[].masks) and (_nested_rule(slot, False, bases) & _TESTS_ALONE) == 0:
         if not member_rows_finite(MemberMatrix(Int(slot[].meta32.unsafe_ptr()), n, width)):
             raise Error(String(META_NONFINITE) + String(bases) + " X")
     var beside = MemberLeft(MemberHandoff())
     var last_x = Int(slot[].meta32.unsafe_ptr())
     if x < 0:
-        call[].came_home()  # (lane w1132b: the members' answers, which the meta features are made of in host words)
-        if slot[].flag:
-            beside.slot = _stack_beside(slot, x, n, d, width)
-            last_x = member_x_word(beside.slot.view())
-            width += d
+        if there:
+            beside.slot = _stack_in_order(slot, fold_slots, te_at, te_n, n, total)
+        last_x = _stack_last(slot, call, beside, x, n, d, width)
     var last_set = _set_of(slot, last_x, n, width, y_dtype)
     # The final estimator reads the fit's own rows: THE DOOR'S FOLDS hand its targets, weights and given y
     # (the public door's final fit read y, the weights and THE GIVEN y as given); else the caller's.
@@ -6322,22 +6344,133 @@ def _fit_stack(slot: _SlotPtr, call: _CallPtr) raises:
     _ = beside.slot.given()  # read by the final estimator's fit above
 
 
-def _stack_beside(slot: _SlotPtr, x: Int, n: Int, d: Int, width: Int) raises -> MemberHandoff:
-    """passthrough=True over an X in a hand-off slot (`x` its word): the state's n x `width` float32 meta features, then X's
-    columns, in one slot the caller frees (lane w1132b; a predict's `_predict_stack_rows` joins the two so). Once a fit."""
-    ref route = slot[].plans[len(slot[].stack_kinds)].route
-    var whole = member_handoff_new(route, n, width + d)
-    var features = MemberLeft(MemberHandoff())
+def _stack_beside(slot: _SlotPtr, features: MemberMatrix, x: Int, d: Int) raises -> MemberHandoff:
+    """passthrough=True over an X in a hand-off slot (`x` its word, d columns): the rows of the slot `features` views, a
+    stack's meta features, then X's columns, in one slot the caller frees (lane w1132b). Once a fit."""
+    var n = features.rows
+    var whole = member_handoff_new(slot[].plans[len(slot[].stack_kinds)].route, n, features.cols + d)
     try:
-        if width > 0:
-            features.slot = member_handoff_input(route, Int(slot[].meta32.unsafe_ptr()), n, width)
-            _slot_columns(slot, features.slot.view(), member_identity_columns(width), whole.view(), 0)
-        _slot_columns(slot, member_word_view(x, n, d), member_identity_columns(d), whole.view(), width)
+        _slot_columns(slot, features, member_identity_columns(features.cols), whole.view(), 0)
+        _slot_columns(slot, member_word_view(x, n, d), member_identity_columns(d), whole.view(), features.cols)
     except error:
         member_handoff_free(whole)
         raise error^
-    _ = features.slot.given()  # read by the copy above
     return whole^
+
+
+def _stack_last(slot: _SlotPtr, call: _CallPtr, mut beside: MemberLeft, x: Int, n: Int, d: Int, mut width: Int) raises -> Int:
+    """The address word of what the final estimator of a stack on an X in a slot (`x` its word) is fitted on, `width`
+    columns: the meta features in the slot `beside` holds, or, where it holds none, the state's host block of them (the
+    members' answers came home: counted); with passthrough X's columns behind them, in a slot `beside` then holds. Once a
+    fit."""
+    if not beside.slot.given():
+        call[].came_home()
+        if not slot[].flag:
+            return Int(slot[].meta32.unsafe_ptr())
+        beside.slot = member_handoff_input(slot[].plans[0].route, Int(slot[].meta32.unsafe_ptr()), n, width)
+    if slot[].flag:
+        var joined = _stack_beside(slot, beside.slot.view(), x, d)
+        swap(joined, beside.slot)
+        member_handoff_free(joined)  # the meta features alone, read by the copy above
+        width += d
+    return member_x_word(beside.slot.view())
+
+
+def _stack_leaves(slot: _SlotPtr, call: _CallPtr, states: List[Int], offset: Int, k: Int) raises -> List[Int]:
+    """The meta feature columns of each stacked member (over `states[offset + u]`), where every one leaves its answer in a
+    hand-off slot of the call's store and that answer's columns are the meta features as they lie (`stack_place_run`: a
+    binary predict_proba's second alone); empty where one does not: a classifier stacked by its labels, a member fitted on
+    other classes than y holds, a kind that answers host words. Two questions a member, once per fit or predict of an X in a
+    slot."""
+    var widths = List[Int]()
+    if not member_handoff_route(call[].route):
+        return widths^
+    for u in range(len(slot[].stack_kinds)):  # small-loop(the stacked members)
+        var kind = slot[].stack_kinds[u]
+        if not _on_route(slot, call, u) or (
+                kind == STACK_PREDICT and slot[].kind == META_STACK_CLASSIFIER and not _stack_regresses(slot, u)):
+            return List[Int]()
+        var asked = member_call_of(slot[].plans[u], states[offset + u])
+        if (member_call(slot[].plans[u].member, MEMBER_OP_CAPABILITIES, asked) & MEMBER_DEVICE_DST_PREDICT) == 0:
+            return List[Int]()
+        var sized = member_call_of(slot[].plans[u], states[offset + u])
+        var cols = member_outputs_of(slot[].plans[u], sized, _stack_operation(kind))
+        if kind != STACK_PREDICT and cols != k and not (kind == STACK_DECISION and k == 2 and cols == 1):
+            return List[Int]()
+        widths.append(1 if kind == STACK_PROBA and k == 2 else cols)
+    return widths^
+
+
+def _stack_there(slot: _SlotPtr, states: List[Int], offset: Int, rows: VoteRows, widths: List[Int], k: Int,
+                 total: Int) raises -> MemberHandoff:
+    """The stack's meta features over `rows` (an X in a slot), rows.n x `total`, in a slot the caller frees: each member's
+    answer left in a slot of its own and its columns (`widths`: `_stack_leaves`) copied beside the last member's on the
+    device: the float32 words `stack_place_run` places in host words. A member that refuses raises its own words. Two store
+    calls and one copy a member, in the place of a host block and its placement."""
+    ref route = slot[].plans[0].route
+    var whole = MemberLeft(member_handoff_new(route, rows.n, total))
+    var at = 0
+    for u in range(len(widths)):  # driver-loop: over the stacked members
+        var kind = slot[].stack_kinds[u]
+        var second = kind == STACK_PROBA and k == 2
+        var cols = 2 if second else widths[u]
+        var answer = MemberLeft(member_handoff_new(route, rows.n, cols))
+        var ask = member_call_staged(slot[].plans[u], states[offset + u])  # its call-stage option words
+        vote_rows_point(ask, rows)
+        ask.dst = answer.slot.view()
+        vote_rows_call(slot[].plans[u], _stack_operation(kind), ask, rows)
+        var taken = member_identity_columns(cols)
+        if second:
+            taken = List[Int32](length=1, fill=Int32(1))
+        member_handoff_columns(route, answer.slot.view(), taken, whole.slot.view(), at, 1.0)
+        _ = answer.slot.given()  # read by the copy above
+        at += widths[u]
+    var made = MemberHandoff()
+    swap(made, whole.slot)
+    return made^
+
+
+def _stack_in_order(slot: _SlotPtr, parts: List[MemberLeft], te_at: List[Int], te_n: List[Int], n: Int,
+                    total: Int) raises -> MemberHandoff:
+    """The cv folds' meta features (`parts`: a slot a fold, its test rows in the fold's order) as the fit's n rows, each at
+    the row it was held out as: the folds joined one behind another, then their rows taken on the device by the inverse of
+    the folds' order (the test sides are a partition of the rows: `_user_folds`). A slot the caller frees. Only the row
+    numbers go up. Once per fit."""
+    ref route = slot[].plans[0].route
+    var blocks = MemberBlockParts()
+    var firsts = List[Int](capacity=len(te_n))
+    var at = 0
+    for f in range(len(te_n)):  # driver-loop: over the cv folds
+        firsts.append(at)
+        if te_n[f] > 0:
+            blocks.slot(parts[f].slot.slot, te_n[f] * total)
+        at += te_n[f]
+    if at != n:
+        raise Error("mojolearn: internal error (please report it): a stack's folds hold out " + String(at) + " of "
+                    + String(n) + " rows")
+    var joined = MemberLeft(member_handoff_block(route, blocks))
+    joined.slot.rows = n
+    joined.slot.cols = total
+    var back = List[Int64](length=n, fill=Int64(0))
+    var into = Int(back.unsafe_ptr())
+    var held_out = Int(te_at.unsafe_ptr())
+    var counts = Int(te_n.unsafe_ptr())
+    var starts = Int(firsts.unsafe_ptr())
+
+    def _place(f: Int) {imm into, imm held_out, imm counts, imm starts}:
+        var rows = _I32P(unsafe_from_address=MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=held_out)[unsafe_offset=f])
+        var first = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=starts)[unsafe_offset=f]
+        var to = _I64P(unsafe_from_address=into)
+        for i in range(MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=counts)[unsafe_offset=f]):  # native input marshaling: this fold's row numbers
+            to[unsafe_offset=Int(rows[unsafe_offset=i])] = Int64(first + i)
+
+    host_parallelize(_place, len(te_n), n)
+    _ = len(te_at)  # the four lists are read and written through their addresses above
+    _ = len(te_n)
+    _ = len(firsts)
+    var ordered = member_handoff_rows(joined.slot, back)
+    _ = joined.slot.given()  # read by the gather above
+    return ordered^
 
 
 def _codes_as_numbers(codes: List[List[Int32]], y: Int, n: Int) raises -> List[List[Int32]]:
@@ -12246,8 +12379,9 @@ def _fit_slot_bit(slot: _SlotPtr, call: _CallPtr) -> Int:
     if kind == META_STACK_CLASSIFIER or kind == META_STACK_REGRESSOR:
         # lane w1132b: a stack's members, each fitted on the caller's whole X and on every fold's train rows of it, and asked
         # its answers on the fold's test rows, all gathered on the device (`_fit_stack`; cv='prefit': asked alone). The meta
-        # features those answers make are host words (one crossing, counted), and the final estimator is fitted on them; with
-        # passthrough on them and X's columns joined in a slot (`_stack_beside`), which it then has to read
+        # features those answers make stay there too where every member leaves its own in a slot and the final estimator's
+        # fit reads one (`_stack_leaves`); else they are host words (one crossing, counted). With passthrough the final
+        # estimator is fitted on them and X's columns joined in a slot (`_stack_beside`), which it then has to read
         var bases = len(slot[].stack_kinds)
         var fitted = bases + (1 if slot[].flag else 0)
         if (len(slot[].plans) < fitted or len(slot[].masks) < fitted or not _all_read_fit(slot[].masks, fitted)
@@ -15157,37 +15291,41 @@ def _fit_stack_prefit(slot: _SlotPtr, call: _CallPtr) raises:
     var counts = _stack_counts(slot, k, every)
     var head_keep = List[List[Float32]]()
     var x = member_x_word(call[].x)  # (lane w1132b: a slot's word, as `_fit_stack`'s)
-    var head = VoteRows(x, min(n, 2), d)
-    var members = _stack_members(slot, slot[].states, 0, head, every, head_keep)
     var widths = List[Int]()
-    var refused = stack_place_run(slot[].glue, head, members, slot[].stack_kinds, counts, k, k == 2, 0, 0, 0, 0, 0,
-                                  widths, 0)
-    _ = len(head_keep)  # the label blocks are read through the RUN above
-    _ = len(every)
-    if refused != VOTE_ALL_ANSWERED:
-        vote_member_raise(members[refused], head)
+    if x < 0 and bases < len(slot[].masks) and member_device_x(slot[].masks[bases], MEMBER_OP_FIT) and _on_route(
+            slot, call, bases):
+        widths = _stack_leaves(slot, call, slot[].states, 0, k)  # (the meta features stay there, as `_fit_stack`'s)
+    var there = len(widths) > 0
+    if not there:
+        var head = VoteRows(x, min(n, 2), d)
+        var members = _stack_members(slot, slot[].states, 0, head, every, head_keep)
+        var refused = stack_place_run(slot[].glue, head, members, slot[].stack_kinds, counts, k, k == 2, 0, 0, 0, 0, 0,
+                                      widths, 0)
+        _ = len(head_keep)  # the label blocks are read through the RUN above
+        _ = len(every)
+        if refused != VOTE_ALL_ANSWERED:
+            vote_member_raise(members[refused], head)
     var total = 0
     for j in range(len(widths)):  # small-loop(the stacked members)
         total += widths[j]
     var width = total + (d if slot[].flag and x >= 0 else 0)
     slot[].widths = widths.copy()
     slot[].total = total
-    var meta = List[Float64](length=max(n * width, 1), fill=0.0)
-    # (the given estimators were fitted apart from this X: where the fit's proof found it not finite, they look at it)
-    _stack_meta(slot, VoteRows(x, n, d, MEMBER_X_NONFINITE if slot[].x_unproven else 0),
-                Int(meta.unsafe_ptr()), width)
-    slot[].meta32 = List[Float32](length=max(n * width, 1), fill=0.0)
-    member_convert(Int(meta.unsafe_ptr()), MEMBER_F64, width, Int(slot[].meta32.unsafe_ptr()), MEMBER_F32, n, width,
-                   False)
-    _ = len(meta)
     var beside = MemberLeft(MemberHandoff())
+    # (the given estimators were fitted apart from this X: where the fit's proof found it not finite, they look at it)
+    var told = MEMBER_X_NONFINITE if slot[].x_unproven else 0
+    slot[].meta32 = List[Float32](length=1 if there else max(n * width, 1), fill=0.0)
+    if there:
+        beside.slot = _stack_there(slot, slot[].states, 0, VoteRows(x, n, d, told), widths, k, total)
+    else:
+        var meta = List[Float64](length=max(n * width, 1), fill=0.0)
+        _stack_meta(slot, VoteRows(x, n, d, told), Int(meta.unsafe_ptr()), width)
+        member_convert(Int(meta.unsafe_ptr()), MEMBER_F64, width, Int(slot[].meta32.unsafe_ptr()), MEMBER_F32, n, width,
+                       False)
+        _ = len(meta)
     var last_x = Int(slot[].meta32.unsafe_ptr())
     if x < 0:
-        call[].came_home()  # (as `_fit_stack`)
-        if slot[].flag:
-            beside.slot = _stack_beside(slot, x, n, d, width)
-            last_x = member_x_word(beside.slot.view())
-            width += d
+        last_x = _stack_last(slot, call, beside, x, n, d, width)
     var last_set = _set_of(slot, last_x, n, width, y_dtype)
     _add(slot, last_set, bases, k, call[].y.data, call[].weights.data if call[].weights.given() else 0, 0, 0)
     member_set_fit(last_set)
@@ -16859,21 +16997,33 @@ def _predict_stack_rows(slot: _SlotPtr, call: _CallPtr, operation: Int, mut slot
     var bases = len(slot[].stack_kinds)
     var beside = slot[].flag and rows.x < 0  # passthrough of a slot X (lane w833): placed on the device below
     var width = slot[].total + (d if slot[].flag and not beside else 0)
-    var meta = List[Float64](length=max(n * width, 1), fill=0.0)
-    _stack_meta(slot, rows, Int(meta.unsafe_ptr()), width)
-    var meta32 = List[Float32](length=max(n * width, 1), fill=0.0)
-    # one rounding pass of the meta features, as the door's float32 admission: the core's converter over row tasks
-    # (lane care-members: was a serial pass over every element per predict call); the same rounding, the same words
-    member_convert(Int(meta.unsafe_ptr()), MEMBER_F64, width, Int(meta32.unsafe_ptr()), MEMBER_F32, n, width, False)
-    _ = len(meta)
     var plan = slot[].plans[bases].copy()
+    # THE META FEATURES OF AN X IN A SLOT stay on the device where the bases leave their answers there and the final
+    # estimator reads them there (`_stack_there`). One compare for a host X
+    var widths = List[Int]()
+    if rows.x < 0 and rows.index == 0 and _on_route(slot, call, bases):
+        var asked = member_call_of(plan, slot[].states[bases])
+        if member_device_x(member_call(plan.member, MEMBER_OP_CAPABILITIES, asked), operation):
+            widths = _stack_leaves(slot, call, slot[].states, 0, slot[].classes)
+    var there = len(widths) > 0
+    var meta32 = List[Float32](length=1 if there else max(n * width, 1), fill=0.0)
+    if there:
+        slots.append(_stack_there(slot, slot[].states, 0, rows, widths, slot[].classes, slot[].total))
+    else:
+        var meta = List[Float64](length=max(n * width, 1), fill=0.0)
+        _stack_meta(slot, rows, Int(meta.unsafe_ptr()), width)
+        # one rounding pass of the meta features, as the door's float32 admission: the core's converter over row tasks
+        # (lane care-members: was a serial pass over every element per predict call); the same rounding, the same words
+        member_convert(Int(meta.unsafe_ptr()), MEMBER_F64, width, Int(meta32.unsafe_ptr()), MEMBER_F32, n, width, False)
+        _ = len(meta)
     var final = member_call_staged(plan, slot[].states[bases])  # its call-stage option words (lane nested-meta)
-    final.x = MemberMatrix(Int(meta32.unsafe_ptr()), n, width)
+    final.x = slots[0].view() if there else MemberMatrix(Int(meta32.unsafe_ptr()), n, width)
     var final_told = rows.told if slot[].flag else 0  # (passthrough: X's columns beside the bases' answers)
     final.flags |= final_told
     if beside:
         # the meta features, then X's columns, in one slot: the words the host block holds
-        slots.append(member_handoff_input(plan.route, Int(meta32.unsafe_ptr()), n, width))
+        if not there:
+            slots.append(member_handoff_input(plan.route, Int(meta32.unsafe_ptr()), n, width))
         slots.append(member_handoff_new(plan.route, n, width + d))
         var whole = slots[1].view()
         _slot_columns(slot, slots[0].view(), member_identity_columns(width), whole, 0)
@@ -16884,7 +17034,7 @@ def _predict_stack_rows(slot: _SlotPtr, call: _CallPtr, operation: Int, mut slot
         # classes (scikit-learn decodes them, StackingClassifier.predict)
         _codes_dst(call, n, name)
         var own = List[Int32](length=max(n, 1), fill=Int32(0))
-        _codes_into(slot, bases, slot[].states[bases], VoteRows(final.x.data, n, final.x.cols, final_told),
+        _codes_into(slot, bases, slot[].states[bases], VoteRows(member_x_word(final.x), n, final.x.cols, final_told),
                     Int(own.unsafe_ptr()))
         var table = _label_words(slot[].fitted_labels[bases][0])
         var outside = False
@@ -16904,7 +17054,8 @@ def _predict_stack_rows(slot: _SlotPtr, call: _CallPtr, operation: Int, mut slot
         _ = len(meta32)  # read through the final member's call above
         return
     final.dst = call[].dst
-    call[].came_home()  # the bases' outputs, which the final estimator reads as its features
+    if not there:
+        call[].came_home()  # the bases' outputs, which the final estimator reads as its features
     _ = member_call(plan.member, operation, final)
     call[].crossed += final.crossed
     _ = len(meta32)  # read through the final member's call above
