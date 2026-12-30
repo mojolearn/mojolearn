@@ -76,6 +76,8 @@ from core.member_schema_types import (
 )
 from core.member_schema_cache import schema_find_cached
 from core.member_labels import member_labels_decode_rows, member_labels_decode_columns
+from core.device_plan import DevicePlanHold, device_plan_hold, device_plan_release
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.member_route_rule import MEMBER_ROUTE_MODE  # audit w540-p4a: a fast library's inference_engine='auto'
 from core.member_convert import member_convert
 from core.result_store import ResultArray
@@ -754,13 +756,13 @@ def _ivf_shard(entry: MemberStatePtr, shards: ParIvfShardsP, devices: List[Int],
         offsets_at = member_block_view(entry[].plan, entry[].state, _IVF_BLOCK_OFFSETS).data
         indices_at = member_block_view(entry[].plan, entry[].state, _IVF_BLOCK_INDICES).data
         data_at = member_block_view(entry[].plan, entry[].state, _IVF_BLOCK_LIST_DATA).data
-        par_unit_enter(devices[0])
+        var first = _first_device(devices[0])
         try:
             ivf_parts_admit_call(shards[].ivf_plan.route.third.call,
                                  IvfIndexSpans(centers_at, norms_at, offsets_at, indices_at, data_at),
                                  IvfIndexWords(n, dim, n_lists, metric))
         finally:
-            par_unit_exit()
+            device_plan_release(first)
     var errors = List[String](length=parts, fill=String(""))
     var errors_at = Int(errors.unsafe_ptr())
     var shards_at = Int(shards)
@@ -855,11 +857,11 @@ def _ivf_search(shards: ParIvfShardsP, x: MemberMatrix, k: Int, n_probes: Int, m
     var parts = len(shards[].part_handles)
     var root = shards[].part_devices[0]
     var room = 0
-    par_unit_enter(root)
+    var opening = _first_device(root)
     try:
         room = ivf_parts_room_call(shards[].ivf_plan.route.third.call, parts, m, k)
     finally:
-        par_unit_exit()
+        device_plan_release(opening)
     # the merged candidate counts, one per query: the caller hands them to the index (its `n_candidates_`)
     merged_counts = List[Int32](length=m, fill=Int32(0))
     # the ids go straight to the second output where it is int32 (the member's own ids), else through one cast
@@ -886,12 +888,12 @@ def _ivf_search(shards: ParIvfShardsP, x: MemberMatrix, k: Int, n_probes: Int, m
     try:
         par_dispatch(_part, parts)
         par_errors_raise(errors)
-        par_unit_enter(root)
+        var merging = _first_device(root)
         try:
             ivf_parts_merge_call(shards[].ivf_plan.route.third.call, room, shards[].metric, call.dst.data,
                                  out_ids.data if direct else Int(cast.unsafe_ptr()), Int(merged_counts.unsafe_ptr()))
         finally:
-            par_unit_exit()
+            device_plan_release(merging)
     finally:
         _ivf_room_free(shards, room, root)
     if out_ids.given() and not direct:
@@ -904,10 +906,21 @@ def _ivf_room_free(shards: ParIvfShardsP, room: Int, root: Int):
     """Free a search's room on its device (best effort: a release has nothing to report; the search's own outcome
     stands). Once per search."""
     try:
-        par_unit_enter(root)
+        var closing = _first_device(root)
         try:
             ivf_parts_room_free_call(shards[].ivf_plan.route.third.call, room)
         finally:
-            par_unit_exit()
+            device_plan_release(closing)
     except:
         pass
+
+
+def _first_device(device: Int) raises -> DevicePlanHold:
+    """The calling thread held on `device`, the one that admits a host index and merges, for one call
+    (`device_plan_release` after it). A held plan, not a unit's (`par_unit_enter`): the placement log records the parts,
+    and a merge logged beside them would make a search over one part read as spread (core/verify_run.mojo
+    `_multi_driver_check` counts the logged units)."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        return DevicePlanHold()
+    else:
+        return device_plan_hold(device)

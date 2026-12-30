@@ -38,7 +38,7 @@ def ivf_build_run(entry: NativeDescriptorCall, request: IvfBuildRequest) raises 
 struct IvfSearchRequest(Copyable, Movable):
     """One search. `handle` names a resident index, or `IVF_NO_HANDLE`: the
     five arrays at `spans` are read and admitted by this call. `keep` is the
-    sample filter's address (0: none; never with partial storage)."""
+    sample filter's address (0: none)."""
     var index: IvfIndexWords
     var handle: Int
     var spans: IvfIndexSpans
@@ -50,23 +50,21 @@ struct IvfSearchRequest(Copyable, Movable):
     var m: Int
     var k: Int
     var n_probes: Int
-    var partial: Bool
 
 
 def ivf_search_run(entry: NativeDescriptorCall, request: IvfSearchRequest) raises:
     if request.handle != IVF_NO_HANDLE:
         ivf_index_search_call(entry, request.handle, request.queries, request.distances, request.ids,
                               request.candidates, request.keep, request.index, request.m, request.k,
-                              request.n_probes, request.partial)
+                              request.n_probes)
         return
     ivf_search_call(entry, request.spans, request.queries, request.distances, request.ids, request.candidates,
-                    request.keep, request.index, request.m, request.k, request.n_probes, request.partial)
+                    request.keep, request.index, request.m, request.k, request.n_probes)
 
 
-def ivf_prepare_run(entry: NativeDescriptorCall, spans: IvfIndexSpans, index: IvfIndexWords,
-                    partial: Bool) raises -> Int:
+def ivf_prepare_run(entry: NativeDescriptorCall, spans: IvfIndexSpans, index: IvfIndexWords) raises -> Int:
     """Admit the five arrays once and keep them prepared: the handle."""
-    return ivf_index_prepare_call(entry, spans, index, partial)
+    return ivf_index_prepare_call(entry, spans, index)
 
 
 def ivf_release_run(entry: NativeDescriptorCall, handle: Int) raises:
