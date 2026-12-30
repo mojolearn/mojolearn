@@ -44,8 +44,11 @@
   ]
  },
  "services": [
-  {"service": "archive-codec", "closed": true, "uses": ["host-kernels"],
-   "doc": "the model file's reader and writer below any estimator: ZIP, npy, literals, Unicode text. Closed: it imports only the inner core, itself and host-kernels, so no unit that reads or writes a file compiles the schema, the host door or a family for it",
+  {"service": "number-text", "closed": true,
+   "doc": "a float as text and a decimal as a float, exactly, by integer arithmetic (lane w1182): the one writer and the one reader of a number that is saved, digested, sent or read back. A leaf: it imports the standard library alone, so whoever writes or reads a number compiles nothing else for it",
+   "modules": ["core/float_text.mojo"]},
+  {"service": "archive-codec", "closed": true, "uses": ["host-kernels", "number-text"],
+   "doc": "the model file's reader and writer below any estimator: ZIP, npy, literals, Unicode text. Closed: it imports only the inner core, itself, host-kernels and the leaf number-text, so no unit that reads or writes a file compiles the schema, the host door or a family for it",
    "modules": ["core/native_archive_span.mojo", "core/native_archive_copy.mojo", "core/native_archive_cp437.mojo", "core/native_archive_codec.mojo", "core/native_archive_fields.mojo", "core/native_archive_npy.mojo", "core/native_archive_npy_header.mojo", "core/native_archive_path.mojo", "core/native_archive_read.mojo", "core/native_archive_reader.mojo", "core/native_archive_repr.mojo", "core/native_archive_scalar_text.mojo", "core/native_archive_unicode.mojo", "core/native_archive_write.mojo", "core/native_archive_writer.mojo", "core/native_archive_zip.mojo", "core/archive_unicode_slot.mojo", "core/archive_unicode_lookup.mojo", "core/seam_unicode.mojo", "core/seam_ids_layers.mojo"],
    "never": [
     {"module": "core/native_archive_unicode_names.mojo", "reason": "the 1.2 MB generated Unicode table is compiled into ONE library (the formats unit answers core/seam_unicode.mojo); it was in the front and 17 units, 688,500 lines x units"},
