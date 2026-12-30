@@ -360,7 +360,7 @@ def fast_mma_partial_kernel[D: Int, K: Int, A: Int, B: Int](
                 if t < k:
                     var v = bd[a * K + t] + qn
                     # (a sum past MQ_BIG, the query's norm being past float32's range, is an empty place: what is left
-                    # empty the search fills by row, rows_filled_fast.mojo, and the certified search answers by tiles)
+                    # empty the merge fills by row in fast, rows_filled_fast.mojo; the certified search answers by tiles)
                     var held = v < MQ_BIG
                     part_d[unsafe_offset = o + t] = max(v, Float32(0)) if held else MQ_BIG
                     part_i[unsafe_offset = o + t] = bi[a * K + t] if held else UInt32(0xFFFFFFFF)
@@ -559,7 +559,7 @@ def fast_mma_bigd_kernel[K: Int, A: Int](
                 if t < k:
                     var v = bd[a * K + t] + qn
                     # (a sum past MQ_BIG, the query's norm being past float32's range, is an empty place: what is left
-                    # empty the search fills by row, rows_filled_fast.mojo, and the certified search answers by tiles)
+                    # empty the merge fills by row in fast, rows_filled_fast.mojo; the certified search answers by tiles)
                     var held = v < MQ_BIG
                     part_d[unsafe_offset = o + t] = max(v, Float32(0)) if held else MQ_BIG
                     part_i[unsafe_offset = o + t] = bi[a * K + t] if held else UInt32(0xFFFFFFFF)
@@ -595,6 +595,7 @@ def fast_mma_merge_kernel[K: Int](
                     bi[j] = ci
                     cd = td
                     ci = ti
+    var last = UInt32(0)  # the k-th place's row, once written
     comptime for j in range(K):
         if j < k:
             var v = bd[j]
@@ -602,6 +603,12 @@ def fast_mma_merge_kernel[K: Int](
                 v = sqrt(v)
             out_d[unsafe_offset = q * k + j] = v
             out_i[unsafe_offset = q * k + j] = bi[j]
+            last = bi[j]
+    # (an identical build's certified search reads an empty place as "answer this query by tiles": it keeps it)
+    comptime if GLOBAL_NUMERIC_MODE == NUMERIC_FAST:
+        from neighbors.impl.detail.rows_filled_fast import rows_filled
+        if last == UInt32(0xFFFFFFFF):
+            rows_filled(out_d, out_i, q * k, k)
 
 
 def _launch_partial[D: Int, K: Int, A: Int, B: Int](

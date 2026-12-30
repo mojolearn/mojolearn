@@ -35,6 +35,7 @@ from max.gpu.sync import barrier
 
 # the gate lives in a leaf every build reads (the dispatch tests it before naming this module)
 from neighbors.impl.detail.fast_topk_knn_gate import FAST_TOPK_KNN_ENABLED
+from neighbors.impl.detail.rows_filled_fast import rows_filled
 from std.time import perf_counter_ns
 
 #: Stage timers: `-D MOJOLEARN_STAGE_TIMES` builds print stage walls; default
@@ -223,6 +224,7 @@ def fast_topk_merge_kernel(
                     bi[j] = ci
                     cd = td
                     ci = ti
+    var last = UInt32(0)  # the k-th place's row, once written
     comptime for j in range(FKT_MAX_K):
         if j < k:
             var v = bd[j]
@@ -230,6 +232,9 @@ def fast_topk_merge_kernel(
                 v = sqrt(v)
             out_d[unsafe_offset = q * k + j] = v
             out_i[unsafe_offset = q * k + j] = bi[j]
+            last = bi[j]
+    if last == UInt32(0xFFFFFFFF):
+        rows_filled(out_d, out_i, q * k, k)
 
 
 def fast_topk_knn(

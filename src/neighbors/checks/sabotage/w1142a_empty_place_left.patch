@@ -1,8 +1,12 @@
 --- a/neighbors/impl/detail/rows_filled_fast.mojo
 +++ b/neighbors/impl/detail/rows_filled_fast.mojo
-@@ -26,4 +26,4 @@
-     var base = q * k
--    if ids.unsafe_load(base + k - 1) != _NO_ROW:
-+    if ids.unsafe_load(base + k - 1) != _NO_ROW or k > 0:  # SABOTAGE w1142a-empty-place-left: no place is filled
-         return
-     var real = k - 1
+@@ -28,3 +28,3 @@
+     var row = UInt32(0)
+-    for p in range(real, k):
++    for p in range(max(real, k), k):  # SABOTAGE w1142a-empty-place-left: no place is filled, by the thread's form
+         var held = True
+@@ -53,3 +53,3 @@
+             empty = Int32(1)
+-    if queue_any(empty) == Int32(0):
++    if queue_any(empty) == Int32(0) or k > 0:  # SABOTAGE w1142a-empty-place-left: nor by the warp's
+         return  # (the empty places lie past the k-th: a queue is wider than k)
