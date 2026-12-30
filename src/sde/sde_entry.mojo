@@ -42,7 +42,7 @@ from sde.brownian import BM_TICKS, bm_table
 from sde.call import SdeCall
 from sde.run_device import bm_run_device, sde_run_device
 from sde.run_host import bm_run_host, sde_run_host
-from sde.tableaus import SDE_EULER, SDE_MIDPOINT, SDE_MILSTEIN, SDE_SRK, sde_table
+from sde.tableaus import SDE_EULER, SDE_MIDPOINT, SDE_MILSTEIN, SDE_SRK, STAGE_F, sde_table, stage_words
 from sde.words import (
     PC_ATOL, PC_HEAD, PC_POWER, PC_RTOL, PC_T0, PC_TICK, SD_LAUNCH, SP_ADAPT, SP_AREAS, SP_ARGS, SP_BRIDGE, SP_D,
     SP_DIAGONAL, SP_F, SP_FIRST, SP_F_SLOTS, SP_G, SP_G_SLOTS, SP_HEAD, SP_ITO, SP_K, SP_KEEP, SP_LAUNCH, SP_LEAST, SP_LEVY,
@@ -50,7 +50,9 @@ from sde.words import (
 )
 from usermodel.arith import word_int
 from usermodel.lower import um_plan_header
-from usermodel.words import UH_INST, UH_NINST, UH_OUT, UH_OUTN, UH_SLOTS, UI_A, UI_B, UI_OP, UI_WORDS, UO_MATMUL, um_is_binary
+from usermodel.words import (
+    UH_INST, UH_NINST, UH_OUT, UH_OUTN, UH_SLOTS, UI_A, UI_B, UI_C, UI_K, UI_OP, UI_R, UI_WORDS, UO_MATMUL, um_is_binary,
+)
 
 comptime SDE_FN_ABI = "mojolearn.sde.functions.v1"
 comptime SDE_FN_SDEINT = 1
@@ -167,6 +169,17 @@ def _reads_state(plan: List[Float32], d: Int) -> Bool:
             if b >= 1 and b <= d:
                 return True
     return False
+
+
+def _sweep_work(plan: List[Float32]) -> Int:
+    """The scalar operations of one evaluation of a program, for the host's task count: about eight for each value an
+    instruction makes, and as many for each term of a sum or of a matrix product's (UI_K of them a value)."""
+    var at = um_plan_header(plan, UH_INST)
+    var terms = 0
+    for s in range(um_plan_header(plan, UH_NINST)):  # the program's instructions (admission, once per call)
+        var w = at + s * UI_WORDS
+        terms += word_int(plan[w + UI_R]) * word_int(plan[w + UI_C]) * max(word_int(plan[w + UI_K]), 1)
+    return 8 * terms
 
 
 def _positive(value: Float64, name: String, where: String) raises:
@@ -329,10 +342,12 @@ def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String) raises -> _Ad
     p[SP_TAB] = len(c)
     c.extend(table.words.copy())
     p[SP_MILSTEIN] = 1 if method == SDE_MILSTEIN and noise != NOISE_ADDITIVE else 0  # (additive: the derivative is 0)
-    p[SP_AREAS] = 1 if method == SDE_SRK else 0
+    p[SP_AREAS] = 0 if method != SDE_SRK else (1 if noise == NOISE_ADDITIVE else 2)  # (SRA1 reads U alone)
     p[SP_LEVY] = levy
     p[SP_F_SLOTS] = um_plan_header(drift, UH_SLOTS)
     p[SP_G_SLOTS] = um_plan_header(spread, UH_SLOTS)
+    var drift_work = _sweep_work(drift)
+    var spread_work = _sweep_work(spread)
     p[SP_F] = len(c)
     c.extend(drift^)
     p[SP_G] = len(c)
@@ -371,14 +386,19 @@ def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String) raises -> _Ad
     p[SP_ARGS] = len(c)
     if k > 0 and not args_there:
         c.extend(Span(unsafe_ptr=f5_singles(a[unsafe_offset=_A_ARGS]), length=k))
-    # one path's operations: an evaluation is about eight a word it holds, a split of the path two normals of about 50
+    # one path's operations: the stages' evaluations and their shares of the later states, Milstein's tangent sweeps (each about
+    # two evaluations), and the splits of the path, two normals of about 50 each a channel
     var expected = steps if steps > 0 else 3 * max(BM_TICKS // p[SP_FIRST], nt - 1)
     var splits = 2
     var each = BM_TICKS // max(expected, 1)
     while each > 1:  # small-loop(the levels under a step)
         each = each >> 1
         splits += 2
-    var evaluations = table.stages * 4 * (p[SP_F_SLOTS] + p[SP_G_SLOTS])
+    var evaluations = table.stages * table.stages * answered
+    for s in range(table.stages):  # small-loop(the stages)
+        evaluations += drift_work if table.words[s * stage_words(table.stages)] == STAGE_F else spread_work
+    if p[SP_MILSTEIN] != 0:
+        evaluations += 2 * spread_work * (1 if diagonal else m)
     var work = expected * (evaluations + 100 * splits * m * max(levy, 1))
     var y0_there = on_device(q[unsafe_offset=_I_DTYPE + _A_Y0])
     var call = SdeCall(p^, c^, a[unsafe_offset=_A_Y0], y0_there, a[unsafe_offset=_A_ARGS] if args_there else 0)

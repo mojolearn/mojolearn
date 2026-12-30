@@ -44,12 +44,15 @@ def _noise(spec: IPtr, prm: UF32P, ws: UF32P, iw: IPtr, P: SdPlace, b: BmPath, f
     """The step's parts of the path (SD_PARTS rows) and Milstein's integrals."""
     var m = P.m
     bm_interval(b, prm, ws, iw, first, first + ticks, P.parts, P.area)
-    if sp(spec, SP_AREAS) != 0:
+    var areas = sp(spec, SP_AREAS)
+    if areas != 0:
+        for j in range(m):
+            ws[unsafe_offset=P.parts + m + j] = udiv(ws[unsafe_offset=P.area + j], h)
+    if areas > 1:
         var root = usqrt(h)
         for j in range(m):
             var w = ws[unsafe_offset=P.parts + j]
             var square = umul(w, w)
-            ws[unsafe_offset=P.parts + m + j] = udiv(ws[unsafe_offset=P.area + j], h)
             ws[unsafe_offset=P.parts + 2 * m + j] = root
             ws[unsafe_offset=P.parts + 3 * m + j] = udiv(umul(Float32(0.5), usub(square, h)), root)
             ws[unsafe_offset=P.parts + 4 * m + j] = udiv(umul(w, usub(square, umul(Float32(3), h))), umul(Float32(6), h))
@@ -94,9 +97,12 @@ def _weights(prm: UF32P, ws: UF32P, P: SdPlace, at: Int) -> Bool:
         var c = prm[unsafe_offset=at + part]
         if c == Float32(0):
             continue
+        if some:
+            for j in range(P.m):
+                ws[unsafe_offset=P.weight + j] = uadd(ws[unsafe_offset=P.weight + j], umul(c, ws[unsafe_offset=P.parts + part * P.m + j]))
+            continue
         for j in range(P.m):
-            var term = umul(c, ws[unsafe_offset=P.parts + part * P.m + j])
-            ws[unsafe_offset=P.weight + j] = uadd(ws[unsafe_offset=P.weight + j], term) if some else term
+            ws[unsafe_offset=P.weight + j] = umul(c, ws[unsafe_offset=P.parts + part * P.m + j])
         some = True
     return some
 
@@ -173,11 +179,12 @@ def _evaluate(spec: IPtr, prm: UF32P, ws: UF32P, P: SdPlace, s: Int, first: Int,
 def _direction(ws: UF32P, P: SdPlace, diagonal: Bool, j: Int):
     """The state's direction of Milstein's sweep j into P.along: g_i I_ii, or g's column j. (g at the step's start is stage 1.)"""
     var ends = P.ends + P.wide
-    for i in range(P.d):
-        if diagonal:
+    if diagonal:
+        for i in range(P.d):
             ws[unsafe_offset=P.along + i] = umul(ws[unsafe_offset=ends + i], ws[unsafe_offset=P.inner + i])
-        else:
-            ws[unsafe_offset=P.along + i] = ws[unsafe_offset=ends + i * P.m + j]
+        return
+    for i in range(P.d):
+        ws[unsafe_offset=P.along + i] = ws[unsafe_offset=ends + i * P.m + j]
 
 
 @always_inline
@@ -201,12 +208,14 @@ def _bend(spec: IPtr, prm: UF32P, ws: UF32P, P: SdPlace, dst: Int):
         _direction(ws, P, diagonal, j)
         _seed_inputs(ws, P, tan)
         um_tangent(plan, ws.unsafe_offset(P.scr_g), ws.unsafe_offset(tan))
+        if diagonal:
+            for i in range(P.d):
+                ws[unsafe_offset=dst + i] = uadd(ws[unsafe_offset=dst + i], ws[unsafe_offset=tan + o + i])
+            continue
         for i in range(P.d):
-            var sum = ws[unsafe_offset=tan + o + i]
-            if not diagonal:
-                sum = Float32(0)
-                for k in range(P.m):
-                    sum = uadd(sum, umul(ws[unsafe_offset=tan + o + i * P.m + k], ws[unsafe_offset=P.inner + j * P.m + k]))
+            var sum = Float32(0)
+            for k in range(P.m):
+                sum = uadd(sum, umul(ws[unsafe_offset=tan + o + i * P.m + k], ws[unsafe_offset=P.inner + j * P.m + k]))
             ws[unsafe_offset=dst + i] = uadd(ws[unsafe_offset=dst + i], sum)
 
 
@@ -226,20 +235,21 @@ def _bend_back(spec: IPtr, prm: UF32P, ws: UF32P, P: SdPlace):
     var bars = P.bars + P.wide
     for j in range(1 if diagonal else P.m):
         _zero(ws, adj, slots)
-        for i in range(P.d):
-            var given = ws[unsafe_offset=P.lam + i]
-            if diagonal:
-                ws[unsafe_offset=adj + o + i] = given
-            else:
+        if diagonal:
+            for i in range(P.d):
+                ws[unsafe_offset=adj + o + i] = ws[unsafe_offset=P.lam + i]
+        else:
+            for i in range(P.d):
+                var given = ws[unsafe_offset=P.lam + i]
                 for k in range(P.m):
                     ws[unsafe_offset=adj + o + i * P.m + k] = umul(given, ws[unsafe_offset=P.inner + j * P.m + k])
         um_backward(plan, scr)
-        for i in range(P.d):
-            var by = ws[unsafe_offset=adj + 1 + i]
-            if diagonal:
-                ws[unsafe_offset=bars + i] = uadd(ws[unsafe_offset=bars + i], umul(by, ws[unsafe_offset=P.inner + i]))
-            else:
-                ws[unsafe_offset=bars + i * P.m + j] = uadd(ws[unsafe_offset=bars + i * P.m + j], by)
+        if diagonal:
+            for i in range(P.d):
+                ws[unsafe_offset=bars + i] = uadd(ws[unsafe_offset=bars + i], umul(ws[unsafe_offset=adj + 1 + i], ws[unsafe_offset=P.inner + i]))
+        else:
+            for i in range(P.d):
+                ws[unsafe_offset=bars + i * P.m + j] = uadd(ws[unsafe_offset=bars + i * P.m + j], ws[unsafe_offset=adj + 1 + i])
         _direction(ws, P, diagonal, j)
         _seed_inputs(ws, P, tan)
         um_tangent(plan, scr, ws.unsafe_offset(tan))
@@ -296,6 +306,10 @@ def sd_pull(spec: IPtr, prm: UF32P, ws: UF32P, iw: IPtr, P: SdPlace, b: BmPath, 
         _share_back(spec, prm, ws, P, r, P.tab + P.stages * row + r * SD_PARTS, h, P.lam)
     if sp(spec, SP_MILSTEIN) != 0:  # (its table evaluates g once, at the step's start: g's scratch still holds that)
         _bend_back(spec, prm, ws, P)
+    # `sd_step` left each program's scratch at its last stage, and the sweeps write behind the values only: that stage of each
+    # is not evaluated again
+    var held_f = True
+    var held_g = True
     for back in range(P.stages):  # small-loop(the stages, the last first)
         var s = P.stages - 1 - back
         var drift = _drifts(prm, P, s)
@@ -305,7 +319,12 @@ def sd_pull(spec: IPtr, prm: UF32P, ws: UF32P, iw: IPtr, P: SdPlace, b: BmPath, 
         var o = um_header(plan, UH_OUT)
         if o < 0:  # (the program's answer is one of its constants)
             continue
-        _evaluate(spec, prm, ws, P, s, first, h)
+        if not (held_f if drift else held_g):
+            _evaluate(spec, prm, ws, P, s, first, h)
+        if drift:
+            held_f = False
+        else:
+            held_g = False
         var adj = scr + slots
         _zero(ws, adj, slots)
         for e in range(P.d if drift else P.wide):
