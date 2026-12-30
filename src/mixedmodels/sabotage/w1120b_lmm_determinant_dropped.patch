@@ -1,0 +1,8 @@
+diff --git a/mixedmodels/rules_fit_lmm.mojo b/mixedmodels/rules_fit_lmm.mojo
+--- a/mixedmodels/rules_fit_lmm.mojo
++++ b/mixedmodels/rules_fit_lmm.mojo
+@@ -126,3 +126,3 @@
+-    var value = s.p.add(logs, s.p.scale(s.log(rss), Float32(freedom)))
++    var value = s.p.scale(s.log(rss), Float32(freedom))  # SABOTAGE w1120b-lmm-determinant-dropped: the groups' log determinants left out
+     if rows.reml:
+         # log|X'V^-1X|, X'V^-1X = X'X - sum over the groups of W'W, W = C^-1 L'Z'X, a column of X at a time
