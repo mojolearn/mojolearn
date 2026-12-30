@@ -71,7 +71,11 @@ The discrete adjoint of the steps taken, their lengths held. With lambda the gra
 their weight in the end times lambda; the stages run last to first, each by the reverse sweep of its program, whose gradient in the
 state goes to the start and, by the stage's own coefficients, to the earlier stages, and whose gradient in args is added up. For
 Milstein's term phi = <C, Dg(y)[u]>: the gradient in u is Dg^T C, the reverse sweep, and that in (y, args) is the derivative of this
-sweep along u (`um_backward_tangent`). The noise is asked again of the path; the states are kept, one a step.
+sweep along u (`um_backward_tangent`). The noise is asked again of the path, never stored.
+
+MEMORY. Every state of the solve is kept, not a set of checkpoints: 4 d bytes and a 4-byte tick for each step of each path (twice that
+where a step was halved), so 1,000 steps of 10,000 paths of 10 components hold 440 MB. On a device the paths run in ranges whose
+workspace fits; the host holds one path's states a worker.
 
 By hand, two Euler steps of dy = a y dt + b y dW: y2 = y0 A B, A = 1 + a h + b W1, B = 1 + a h + b W2; d/dy0 = A B,
 d/da = y0 h (A + B), d/db = y0 (W1 B + W2 A).
@@ -80,5 +84,10 @@ d/da = y0 h (A + B), d/db = y0 (W1 B + W2 A).
 
 ## The financial models
 
-`mcrisk.simulate_gbm`, `simulate_ou` and `simulate_heston` keep their kernels, which draw one normal a step from streams of their
-own. The native check sets the general step beside theirs for one normal.
+`mcrisk.simulate_gbm`, `simulate_ou` and `simulate_heston` keep their kernels, which draw one normal a step (Heston's two) from streams
+of their own (purpose 1 of the stream; the Brownian tree here is purpose 5). So for one `random_state` the two families answer DIFFERENT
+paths by construction, of the same law. For the same normals they are the same schemes: the native check runs `sde_path_unit`'s whole
+path of four steps and the general step on that path's own normals, for the three models by `euler` and for geometric Brownian
+motion by `milstein`, and holds them to a few roundings, not to the same bits (the products are grouped otherwise). Heston's
+`milstein` in `mcrisk` corrects each component by itself; the general `milstein` has the terms between the price and the variance
+too, so those two are different schemes and are not compared.
