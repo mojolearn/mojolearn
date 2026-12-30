@@ -39,6 +39,7 @@ one d x d eigendecomposition for the precision); per query one program over the 
 is serial by nature (a handful of stage records).
 """
 from std.memory import unsafe_memcpy
+from core.fold_x_word import fold_x_slot
 from x_prep.prep_classify_prog_run import (
     ClsProgram, ClsBorrowed, ClsBorrowedDone, ClsRunPlan, ClsDaMode, CLS_NONE, cls_buffer, cls_scalar,
     cls_da_stats, cls_qda_cov, CLS_OP_EIGH, CLS_OP_SYM_FN, CLS_OP_DA_POOL,
@@ -200,7 +201,8 @@ def cov_fit_run(plan: ClsRunPlan, x: ClsBorrowed, n: Int, d: Int, kind: Int, ass
 def cov_mahalanobis_run(plan: ClsRunPlan, x: ClsBorrowed, n: Int, d: Int, location: Int, precision: Int,
                         dst: Int, scope: Int, mut kept: Int) raises:
     """`mahalanobis(X)`: the n squared distances of X's rows from `location` (d float32 words at that address) under
-    `precision` (d x d), written as float32 at `dst`."""
+    `precision` (d x d), written as float32 at `dst`: a host address, or the word of a hand-off slot (lane w1144), where
+    they stay."""
     var program = ClsProgram(False)
     var xo = cls_buffer(program, n * d)
     var lo = cls_buffer(program, d)
@@ -212,8 +214,11 @@ def cov_mahalanobis_run(plan: ClsRunPlan, x: ClsBorrowed, n: Int, d: Int, locati
     sources.append(x)
     sources.append(ClsBorrowed(location, d, 0, 0, 0, 0))
     sources.append(ClsBorrowed(precision, d * d, 0, 0, 0, 0))
+    if dst < 0:
+        program.keep(dist, n, fold_x_slot(dst))
     var done = cls_borrowed_run(plan, program, sources, scope, kept)
-    unsafe_memcpy(dest=_F32P(unsafe_from_address=dst), src=done.arena.f32(dist), count=n)
+    if dst >= 0:
+        unsafe_memcpy(dest=_F32P(unsafe_from_address=dst), src=done.arena.f32(dist), count=n)
     _ = done^
 
 
