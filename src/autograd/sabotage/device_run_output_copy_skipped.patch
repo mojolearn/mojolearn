@@ -1,7 +1,7 @@
 diff --git a/autograd/program_device_execution.mojo b/autograd/program_device_execution.mojo
 --- a/autograd/program_device_execution.mojo
 +++ b/autograd/program_device_execution.mojo
-@@ -210,7 +210,7 @@
+@@ -199,7 +199,7 @@
                  continue
              var src = s[].tape.value_of(s[].ex, s[].tensors[slot])
              var view = _words_view(s[].ex, src, out_counts[k])

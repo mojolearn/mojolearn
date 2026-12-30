@@ -1,0 +1,12 @@
+diff --git a/autograd/program_optimize.mojo b/autograd/program_optimize.mojo
+--- a/autograd/program_optimize.mojo
++++ b/autograd/program_optimize.mojo
+@@ -506,7 +506,7 @@
+                 last[r] = max(last[r], until)
+         k -= 1
+     for v in range(values):  # driver-loop: over the program's values
+-        last[v] = max(last[v], writer)
++        last[v] = max(last[v], min(writer, 0))  # SABOTAGE w1130a-write-not-waited-for (lane w1130a): storage goes before the last write
+     # by node: the values that die once it has run
+     var dies_at = List[Int](length=n + 1, fill=0)
+     for v in range(values):  # driver-loop: over the program's values

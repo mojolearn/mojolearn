@@ -396,6 +396,22 @@ def program_op_name(code: Int) -> String:
 # gradient sums.)
 
 
+def _node_key(p: OpsProgram, k: Int, args: List[Int]) -> Int:
+    """A key of what `_same_node` compares of node k with the inputs `args`: equal nodes have equal keys, and two nodes
+    of one key are compared before either is taken for the other. One multiply and one exclusive-or a word (the FNV-1a
+    step, over whole words)."""
+    var h = UInt64(14695981039346656037)
+    h = (h ^ UInt64(p.code[k])) * UInt64(1099511628211)
+    for i in range(len(args)):  # driver-loop: over node input references
+        # (a parameter's reference is negative: moved up, so that the conversion is of a non-negative number)
+        h = (h ^ UInt64(args[i] + (1 << 40))) * UInt64(1099511628211)
+    for i in range(p.i_at[k], p.i_at[k + 1]):  # driver-loop: over integer argument words
+        h = (h ^ UInt64(p.ints[i] & 0x7FFFFFFFFFFFFFFF)) * UInt64(1099511628211)
+    for i in range(p.f_at[k], p.f_at[k + 1]):  # driver-loop: over float argument words
+        h = (h ^ UInt64(bitcast[DType.uint32](p.fs[i]))) * UInt64(1099511628211)
+    return Int(h >> 1)
+
+
 def _same_node(p: OpsProgram, k: Int, q: OpsProgram, j: Int, args: List[Int]) -> Bool:
     if p.code[k] != q.code[j] or len(args) != q.a_at[j + 1] - q.a_at[j]:
         return False
