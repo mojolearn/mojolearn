@@ -7710,9 +7710,9 @@ def _bag_oob(slot: _SlotPtr, call: _CallPtr, draw_at: List[Int], draw_n: List[In
         if x < 0:
             var part = MemberHandoff()
             if m > 0:
-                var all = len(slot[].unit_cols[u]) == 0
+                var whole = len(slot[].unit_cols[u]) == 0
                 part = member_slot_drawn(slot[].plans[u].route, x, n, d, Int(oob.unsafe_ptr()), m,
-                                         0 if all else Int(slot[].unit_cols[u].unsafe_ptr()), 0 if all else width, False)
+                                         0 if whole else Int(slot[].unit_cols[u].unsafe_ptr()), 0 if whole else width, False)
             there.append(MemberLeft(part^))
         elif m > 0:
             block = List[Float32](length=m * width, fill=0.0)
