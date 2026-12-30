@@ -2111,7 +2111,7 @@ def _read_program(mut m: CausalCoreModel, mut s: CausalCoreStream, capacity: Int
     causal_lm_row_flags_put(s.finished, s.lengths, i32_ptr(Int(fin.unsafe_ptr())), i32_ptr(Int(lens.unsafe_ptr())))
     # the rules' table, then the search's state: both empty for a read without them
     var tail = s.table.copy()
-    tail.extend(s.search.state.copy())
+    tail.extend(Span(s.search.state))
     var tail_words = causal_program_tail(tail, len(s.table), b, s.search.beams, s.search.most, s.search.early,
                                          s.search.longest)
     # ONE BODY (lane causal-door): the descriptor's layout is transformer/causal_read_core.mojo's, the door's too;
