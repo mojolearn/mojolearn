@@ -49,7 +49,8 @@ from glm.impl.ols import (
 )
 from glm.linear_fit_types import LinearFactor  # audit w1107a
 from glm.linear_model_state import LINEAR_FACTOR_EIGEN
-from glm.impl.qn.qn import qn_fit_x
+from glm.impl.qn.multi_gpu import GradientColumnShard
+from glm.impl.qn.qn import qn_fit_x, qn_fit_x_shared
 from glm.qn_resident import qn_loss_name, qn_check_loss_args, qn_fit_resident
 from core.admitted_finite_status import enqueue_finite_word
 from core.fit_history import history_at
@@ -692,6 +693,7 @@ def qn_fit_ovr_host(
     if csr:
         sparse = Optional[QnSparseX](QnSparseX(ctx, Int(x_ptr), n_rows, n_features))
         qn_sparse_ready(ctx, sparse.value())
+        sparse.value().shard_room(1)
     else:
         fold_x_fill(ctx, x, Int(x_ptr), n_rows * n_features)  # THE FOLD X WORD (core/fold_x_device.mojo): host X as before, or a fold slot
     # (lane w1090: the codes too, host words as before or a slot's; audit w1090b: as int32 words, never through a float view)
@@ -721,6 +723,9 @@ def qn_fit_ovr_host(
     # one weight buffer for every fit: fit k's row is copied out (stream
     # order) before fit k + 1's memset clears it
     var w = ctx.enqueue_create_buffer[DType.float32](n_param)
+    # X's columns on the devices of a plan of several, made by the first fit's first gradient and lent from fit to fit
+    # (each fit packed X and sent it again); empty on one device
+    var column_shards = List[GradientColumnShard]()
     for k in range(n_fits):  # driver-loop: over the one-vs-rest fits, X shared
         # the solver takes X and y by transfer. X is the one resident upload
         # shared by every class: the handle is copied (a reference count), not
@@ -760,9 +765,9 @@ def qn_fit_ovr_host(
                 has_sample_weight, trace, Float32(0.0), swk^, sparse.copy(),
             )
         else:
-            ret = qn_fit_x(
+            ret = qn_fit_x_shared[False](
                 ctx, pams, xk^, yk^, n_rows, n_features, 2, w, fx, iters,
-                has_sample_weight, trace, Float32(0.0), swk^,
+                has_sample_weight, trace, Float32(0.0), swk^, None, column_shards,
             )
         ctx.enqueue_copy(
             dst_buf=w_all.create_sub_buffer[DType.float32](k * n_param, n_param), src_buf=w
@@ -782,6 +787,7 @@ def qn_fit_ovr_host(
     _ = codes^
     _ = x^
     _ = sparse^
+    _ = column_shards^
 
 
 def qn_decision_function_host(

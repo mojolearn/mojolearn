@@ -28,7 +28,7 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.accelerator_target import TARGET_HAS_AMD_GPU
 from core.driver_device_ctx import driver_process_ctx
 from core.launch_words import launch_tid
-from core.multi_gpu import transfer_bytes
+from core.multi_gpu import transfer_queued
 from core.registry_lock import RegistryHold, RegistryLock
 from core.segmented_sort import float_to_sortable
 from core.shared_slot import SharedSlot
@@ -127,17 +127,34 @@ def parts_room_close(room: Int) raises:
     _ = closed^  # the device frees run here, after the registry step
 
 
-def parts_placed[D: DType](
-    ctx: DeviceContext, room_ctx: DeviceContext, mut made: DeviceBuffer[D], mut room: DeviceBuffer[D], first: Int,
-    count: Int, cross: Bool,
+def parts_words_view[D: DType](
+    owner_ctx: DeviceContext, mut whole: DeviceBuffer[D], first: Int, count: Int,
+) raises -> DeviceBuffer[D]:
+    """`count` words of `whole` from word `first`, on `owner_ctx`, the context the calling thread's record has on its device
+    (core/driver_device_ctx.mojo): a view, never a second owner. The caller keeps `whole` past the copies' waits."""
+    return DeviceBuffer[D](
+        owner_ctx, whole.unsafe_ptr().unsafe_offset(first).unsafe_origin_cast[MutAnyOrigin](), count, owning=False)
+
+
+def parts_placed(
+    ctx: DeviceContext, room_ctx: DeviceContext, mut place: PartsRoom, first_row: Int, rows: Int,
+    mut dist: DeviceBuffer[DType.float32], mut ids: DeviceBuffer[DType.uint32], mut counts: DeviceBuffer[DType.int32],
 ) raises:
-    """`made`'s `count` words copied to the room's words from `first`: the part's own place, no other part writes it.
-    `room_ctx`: the context the calling thread's record has on the room's device (core/driver_device_ctx.mojo)."""
-    var place = DeviceBuffer[D](
-        room_ctx, room.unsafe_ptr().unsafe_offset(first).unsafe_origin_cast[MutAnyOrigin](), count, owning=False)
-    transfer_bytes[D](ctx, room_ctx, made, place, count, cross)
+    """A part's answer (`rows` x k distances and row numbers, `rows` counts, finished on `ctx`) copied to the room's rows
+    from `first_row` (part x m + query): the part's own place, no other part writes it. `room_ctx`: the context the
+    calling thread's record has on the room's device. The three copies share one wait on each side; complete on return."""
+    var k = place.k
+    var to_dist = parts_words_view(room_ctx, place.dist, first_row * k, rows * k)
+    var to_ids = parts_words_view(room_ctx, place.ids, first_row * k, rows * k)
+    var to_counts = parts_words_view(room_ctx, place.counts, first_row, rows)
+    transfer_queued(ctx, room_ctx, dist, to_dist)
+    transfer_queued(ctx, room_ctx, ids, to_ids)
+    transfer_queued(ctx, room_ctx, counts, to_counts)
+    ctx.synchronize()
     room_ctx.synchronize()
-    _ = place^
+    _ = to_dist^
+    _ = to_ids^
+    _ = to_counts^
 
 
 @fieldwise_init
@@ -174,14 +191,29 @@ def parts_spread_kernel(
         place_counts.unsafe_store(q, width_in)
 
 
+def _spread(
+    ctx: DeviceContext, mut dist: DeviceBuffer[DType.float32], mut ids: DeviceBuffer[DType.uint32], rows: Int,
+    width: Int, k: Int, base: Int, mut to_dist: DeviceBuffer[DType.float32], mut to_ids: DeviceBuffer[DType.uint32],
+    mut to_counts: DeviceBuffer[DType.int32],
+) raises:
+    """`parts_spread_kernel` over `rows` x k places, waited."""
+    ctx.enqueue_function[parts_spread_kernel](
+        dist.unsafe_ptr(), ids.unsafe_ptr(), Int32(rows), Int32(width), Int32(k), Int32(base),
+        to_dist.unsafe_ptr(), to_ids.unsafe_ptr(), to_counts.unsafe_ptr(),
+        grid_dim=(rows * k + _TPB - 1) // _TPB, block_dim=_TPB,
+    )
+    ctx.synchronize()
+
+
 def parts_put[SLOT: StaticString](
     ctx: DeviceContext, into: PartPlace, mut dist: DeviceBuffer[DType.float32], mut ids: DeviceBuffer[DType.uint32],
     rows: Int, width: Int,
 ) raises -> Int:
     """A part's answer on `ctx` (`rows` queries x `width` candidates, each row ascending by the merge's key, the part's own
-    row numbers) copied into its place. `SLOT`: the caller's context slot, by which it reaches the room's device. Returns
-    the words that passed through host memory: 0, but between two AMD devices (core/multi_gpu.mojo `transfer_bytes`).
-    One launch, three copies, their waits; complete on return."""
+    row numbers) put into its place. `SLOT`: the caller's context slot, by which it reaches the room's device. Returns
+    the words that passed through host memory: 0, but between two AMD devices (core/multi_gpu.mojo `transfer_queued`).
+    One launch, complete on return: on the room's own device it writes the place itself, one wait and no copy; from
+    another device three copies follow, three waits in all. Once a query block of a part."""
     var held = parts_room_lease(into.room)
     ref place = held[]
     var k = place.k
@@ -189,29 +221,29 @@ def parts_put[SLOT: StaticString](
         raise Error("a search over several parts: " + String(rows) + " x " + String(width) + " candidates of part "
                     + String(into.part) + " from query " + String(into.first) + " are outside the room of "
                     + String(place.parts) + " x " + String(place.m) + " x " + String(k))
+    var at = into.part * place.m + into.first
+    if place.device == Int(ctx.id()):
+        var pd = place.dist.create_sub_buffer[DType.float32](at * k, rows * k)
+        var pi = place.ids.create_sub_buffer[DType.uint32](at * k, rows * k)
+        var pc = place.counts.create_sub_buffer[DType.int32](at, rows)
+        _spread(ctx, dist, ids, rows, width, k, into.base, pd, pi, pc)
+        _ = pd^
+        _ = pi^
+        _ = pc^
+        _ = held^
+        return 0
     var sd = ctx.enqueue_create_buffer[DType.float32](rows * k)
     var si = ctx.enqueue_create_buffer[DType.uint32](rows * k)
     var sc = ctx.enqueue_create_buffer[DType.int32](rows)
-    ctx.enqueue_function[parts_spread_kernel](
-        dist.unsafe_ptr(), ids.unsafe_ptr(), Int32(rows), Int32(width), Int32(k), Int32(into.base),
-        sd.unsafe_ptr(), si.unsafe_ptr(), sc.unsafe_ptr(),
-        grid_dim=(rows * k + _TPB - 1) // _TPB, block_dim=_TPB,
-    )
-    ctx.synchronize()
-    var cross = place.device != Int(ctx.id())
+    _spread(ctx, dist, ids, rows, width, k, into.base, sd, si, sc)  # waited: a copy may run on the room's queue
     var room_ctx = driver_process_ctx[SLOT](place.device)
-    var at = into.part * place.m + into.first
-    parts_placed(ctx, room_ctx, sd, place.dist, at * k, rows * k, cross)
-    parts_placed(ctx, room_ctx, si, place.ids, at * k, rows * k, cross)
-    parts_placed(ctx, room_ctx, sc, place.counts, at, rows, cross)
-    ctx.synchronize()
+    parts_placed(ctx, room_ctx, place, at, rows, sd, si, sc)
     _ = sd^  # past the waits of the copies that read them
     _ = si^
     _ = sc^
     _ = held^
     comptime if TARGET_HAS_AMD_GPU:
-        if cross:
-            return rows * (2 * k + 1)
+        return rows * (2 * k + 1)
     return 0
 
 

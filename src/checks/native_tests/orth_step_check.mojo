@@ -12,7 +12,7 @@ from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD, require
 from std.math import sqrt
 from x_decomp.cells import F32Ptr
 from x_decomp.lanczos_step import lz_break_word
-from x_decomp.orth_step_cells import OrthStep, os_scratch_words
+from x_decomp.orth_step_cells import OS_RUN, OrthStep, os_scratch_words
 from x_decomp.orth_step_host import orth_step_host
 
 comptime ROWS = 5
@@ -82,7 +82,8 @@ def _judged(n: Int, basis: List[Float32], state: List[Float32]) raises:
         require(basis[(ROWS - 1) * n + i] == Float32(0.0), "and leaves a row that is not zero")
 
 
-def _device_agrees(n: Int, basis: List[Float32], state: List[Float32]) raises:
+def _device_agrees(n: Int, basis: List[Float32], state: List[Float32], most: Int) raises:
+    """`most`: the groups a block adds up itself (`dev_orth_step_run`)."""
     comptime if not CPU_COLUMN_BUILD:
         from x_decomp.orth_step_device import dev_orth_step_run
         from x_decomp.resident import dev_download_run, dev_upload_run, pool_alloc, pool_free
@@ -95,7 +96,7 @@ def _device_agrees(n: Int, basis: List[Float32], state: List[Float32]) raises:
             var v = _given(n, row)
             _ = dev_upload_run(iv, _words(v), n)
             _ = len(v)  # read through its address above
-            dev_orth_step_run(iv, ib, it, ih, ir, STATE, _step(n, row))
+            dev_orth_step_run(iv, ib, it, ih, ir, STATE, _step(n, row), most)
         var got = List[Float32](length=ROWS * n, fill=Float32(-1.0))
         var said = List[Float32](length=STATE, fill=Float32(-1.0))
         _ = dev_download_run(ib, _words(got), ROWS * n)
@@ -113,12 +114,14 @@ def _device_agrees(n: Int, basis: List[Float32], state: List[Float32]) raises:
         pool_free(iv)
 
 
-def _checked(n: Int) raises:
+def _checked(n: Int, totals: Bool = False) raises:
     var basis = List[Float32]()
     var state = List[Float32]()
     _host(n, basis, state)
     _judged(n, basis, state)
-    _device_agrees(n, basis, state)
+    _device_agrees(n, basis, state, OS_RUN)
+    if totals:  # the launch that adds the groups up once, which a vector past OS_RUN^3 elements takes
+        _device_agrees(n, basis, state, 2)
 
 
 def test_a_vector_of_one_group() raises:
@@ -127,7 +130,7 @@ def test_a_vector_of_one_group() raises:
 
 
 def test_a_vector_of_three_groups() raises:
-    _checked(32773)
+    _checked(32773, True)
 
 
 def main() raises:

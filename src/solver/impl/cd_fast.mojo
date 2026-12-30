@@ -795,15 +795,17 @@ def _cd_rows_gap(
         var ds = s.dots
         gemv_n(s.ctx, ds, xs, rs, n_cols, s.rows)
     ctx.enqueue_memset(q, Float32(0.0))
-    var share = parts.create_sub_buffer[DType.float32](0, n_cols)
+    # each device's share in a place of its own: every copy is under way before the first is waited on
+    var shares = List[DeviceBuffer[DType.float32]](capacity=owners)
     for rank in range(owners):  # driver-loop: over the plan's device shards
         ref s = shards[rank]
         s.ctx.synchronize()
-        transfer_queued(s.ctx, ctx, s.dots, share)
-        s.ctx.synchronize()
-        axpy_device_alpha(ctx, q, share, 0, one, 0, n_cols)
-        ctx.synchronize()
-    _ = share^
+        shares.append(parts.create_sub_buffer[DType.float32](rank * n_cols, n_cols))
+        transfer_queued(s.ctx, ctx, s.dots, shares[rank])
+    for rank in range(owners):  # driver-loop: over the plan's device shards
+        shards[rank].ctx.synchronize()
+        axpy_device_alpha(ctx, q, parts, rank * n_cols, one, 0, n_cols)
+    _ = shares^  # the copies' views, named past the waits on them
     return cd_gap_gram(ctx, q, q0, coef, n_cols, yy, l1_alpha, l2_alpha, positive)
 
 
@@ -858,7 +860,14 @@ def cd_fast_rows_fit(
         _ = packed^
         _ = block^
         shards.append(_CdRowShard(device^, local_x^, local_r^, dots^, change^, rows))
-    var parts = ctx.enqueue_create_buffer[DType.float32](max(owners, n_cols))
+    # a sweep uses the first `owners` words (a coordinate's dots), the gap a run of n_cols a device
+    var parts = ctx.enqueue_create_buffer[DType.float32](owners * n_cols)
+    # each device's word of a coordinate and its place on the root: views made once, not once a coordinate
+    var words = List[DeviceBuffer[DType.float32]](capacity=owners)
+    var places = List[DeviceBuffer[DType.float32]](capacity=owners)
+    for rank in range(owners):  # driver-loop: over the plan's device shards
+        words.append(shards[rank].dots.create_sub_buffer[DType.float32](0, 1))
+        places.append(parts.create_sub_buffer[DType.float32](rank, 1))
     var conv = ctx.enqueue_create_buffer[DType.float32](3)
     var h_conv = ctx.enqueue_create_host_buffer[DType.float32](3)
     var moved = conv.create_sub_buffer[DType.float32](0, 1)
@@ -895,14 +904,10 @@ def cd_fast_rows_fit(
                 gemv_n(s.ctx, s.dots, column, s.residual, 1, s.rows)
                 _ = column^
             for rank in range(owners):  # driver-loop: over the plan's device shards
-                ref s = shards[rank]
-                s.ctx.synchronize()
-                var word = s.dots.create_sub_buffer[DType.float32](0, 1)
-                var place = parts.create_sub_buffer[DType.float32](rank, 1)
-                transfer_queued(s.ctx, ctx, word, place)
-                s.ctx.synchronize()
-                _ = word^
-                _ = place^
+                shards[rank].ctx.synchronize()
+                transfer_queued(shards[rank].ctx, ctx, words[rank], places[rank])
+            for rank in range(owners):  # driver-loop: over the plan's device shards (every copy is under way)
+                shards[rank].ctx.synchronize()
             ctx.enqueue_function[cd_rows_step_kernel](
                 parts.unsafe_ptr(), Int32(owners), coef.unsafe_ptr(), squared.unsafe_ptr(), conv.unsafe_ptr(), Int32(ci),
                 l1_alpha, l1_floor, l2_alpha, grid_dim=(1, 1, 1), block_dim=(1, 1, 1),
@@ -926,6 +931,8 @@ def cd_fast_rows_fit(
     if gap_at != n_iter:
         gap = _cd_rows_gap(ctx, shards, parts, q, q0, coef, one, n_cols, yy, l1_alpha, l2_alpha, positive)
     ctx.synchronize()
+    _ = words^
+    _ = places^
     _ = shards^
     _ = moved^
     _ = conv^

@@ -61,6 +61,7 @@ from gbdt.mojolearn_gbdt_host_run import (
     gbdt_fit_two_level_feature_freq_run,
     gbdt_fit_native_run,
 )
+from gbdt.host_archive_gbdt import host_archive_gbdt_text
 from gbdt.host.gbdt_host_entries_impl import (
     _parse_model,
     gbdt_host_model_dim,
@@ -587,7 +588,7 @@ def predict(text: String, x: List[Float32], n: Int) raises -> List[Float32]:
     if gbdt_host_text_has_ctr(text):
         # a CTR model reads the RAW columns (the public predict's input) and
         # expands them on the host (lane gbdt-units-6)
-        _ = gbdt_host_predict_ctr_into(text, Int(x.unsafe_ptr()), n, 0, op)
+        _ = gbdt_host_predict_ctr_into(host_archive_gbdt_text(text), Int(x.unsafe_ptr()), n, 0, op)
     elif dim == 1:
         var m = _parse_model(text)
         var nf = len(m.fold_counts)

@@ -166,7 +166,7 @@ struct GraphRules(BackwardRules):
         if c.resident == 0:
             raise Error("graph backward (autograd): the LSTM aggregation runs over resident arrays on a GPU")
         var count = sage_lstm_weights(c.d)
-        var w = ex.alloc(count)
+        var w = ex.alloc_unfilled(count)  # (written whole by the upload)
         ex.upload(w, FP(unsafe_from_address=c.lstm), count)
         var dw = ex.alloc(count)
         var column = SageLstmDevice(cnn_ctx())

@@ -1,10 +1,10 @@
 diff --git a/extratrees/impl/decisiontree/batched_levelalgo/missing_draw.mojo b/extratrees/impl/decisiontree/batched_levelalgo/missing_draw.mojo
 --- a/extratrees/impl/decisiontree/batched_levelalgo/missing_draw.mojo
 +++ b/extratrees/impl/decisiontree/batched_levelalgo/missing_draw.mojo
-@@ -65,3 +65,3 @@ def et_goes_left(value: Float32, threshold: Float32, key: SplitKey) -> Bool:
+@@ -66,3 +66,3 @@ def et_goes_left(value: Float32, threshold: Float32, missing_left: Bool) -> Bool:
      if missing_is(value):
--        return et_missing_left(key)
-+        return not et_missing_left(key)  # SABOTAGE w1101b-et-partition-opposite: the host partition, against the draw
+-        return missing_left
++        return not missing_left  # SABOTAGE w1101b-et-partition-opposite: the host partition, against the draw
      return value <= threshold
 diff --git a/extratrees/impl/decisiontree/batched_levelalgo/kernels/partition_multiblock.mojo b/extratrees/impl/decisiontree/batched_levelalgo/kernels/partition_multiblock.mojo
 --- a/extratrees/impl/decisiontree/batched_levelalgo/kernels/partition_multiblock.mojo

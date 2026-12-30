@@ -148,8 +148,14 @@ def spearman_sign_host(x: FP, y: FP, n: Int, sums: Int) -> Int:
     var ry = List[Int32](length=max(n, 1), fill=Int32(0))
     var rxp = IP(unsafe_from_address=Int(rx.unsafe_ptr()))
     var ryp = IP(unsafe_from_address=Int(ry.unsafe_ptr()))
-    _sp_ranks_host(x, n, rxp)
-    _sp_ranks_host(y, n, ryp)
+
+    def ranks(column: Int) {imm x, imm y, imm n, imm rxp, imm ryp}:
+        if column == 0:
+            _sp_ranks_host(x, n, rxp)
+        else:
+            _sp_ranks_host(y, n, ryp)
+
+    host_items(ranks, 2, 128 * n)  # the two columns at once: four counting passes and the groups each
     var nb = fold_blocks(n)
     var parts = List[Int64](length=3 * max(nb, 1), fill=Int64(0))
     var pxy = I64P(unsafe_from_address=Int(parts.unsafe_ptr()))
@@ -159,7 +165,7 @@ def spearman_sign_host(x: FP, y: FP, n: Int, sums: Int) -> Int:
     def block(b: Int) {imm rxp, imm ryp, imm n, imm pxy, imm pxx, imm pyy}:
         sp_block_sums(rxp, ryp, n, b, pxy, pxx, pyy)
 
-    host_items(block, nb, 3 * n)
+    host_items(block, nb, 12 * n)
     var dst = I64P(unsafe_from_address=sums)
     sp_fold_words(pxy, nb, dst, 0)
     sp_fold_words(pxx, nb, dst, 2)

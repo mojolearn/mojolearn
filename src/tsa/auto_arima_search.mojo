@@ -667,7 +667,9 @@ def _search_seasonal(route: DeviceRoute, arima: MemberRef, y: Int, batch: Int, n
                 group.block += held
             found.groups.append(group^)
         for b in range(len(part.blocks)):  # driver-loop: over the fit blocks
-            found.blocks.append(part.blocks[b].copy())
+            var block = AutoArimaBlock()
+            swap(block, part.blocks[b])  # moved: `part` ends here
+            found.blocks.append(block^)
         for t in range(len(part.trace) // AUTOARIMA_TRACE_WIDTH):  # small-loop(the rows of a trace that was asked for)
             found.trace.append(Float64(ids[Int(part.trace[t * AUTOARIMA_TRACE_WIDTH])]))
             for c in range(1, AUTOARIMA_TRACE_WIDTH):  # small-loop(one trace row)

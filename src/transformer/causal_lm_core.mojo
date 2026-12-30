@@ -158,7 +158,7 @@ from transformer.causal_read_core import (
 )
 from transformer.causal_search import CausalSearch
 from transformer.generation_beams import (
-    BEAM_EARLY_NEVER, BeamAnswer, BeamDraw, BeamPaths, beam_sequences, beam_step_scores_host,
+    BEAM_EARLY_NEVER, BeamAnswer, BeamDraw, BeamPaths, BeamScratch, beam_sequences, beam_step_scores_host,
 )
 from transformer.generation_rules import (
     GenerationRules, RULE_COLUMNS, RULE_LAST, RULE_LENGTH, RULE_SEQUENCES, rules_ban_units,
@@ -2111,7 +2111,7 @@ def _read_program(mut m: CausalCoreModel, mut s: CausalCoreStream, capacity: Int
     causal_lm_row_flags_put(s.finished, s.lengths, i32_ptr(Int(fin.unsafe_ptr())), i32_ptr(Int(lens.unsafe_ptr())))
     # the rules' table, then the search's state: both empty for a read without them
     var tail = s.table.copy()
-    tail.extend(s.search.state.copy())
+    tail.extend(Span(s.search.state))
     var tail_words = causal_program_tail(tail, len(s.table), b, s.search.beams, s.search.most, s.search.early,
                                          s.search.longest)
     # ONE BODY (lane causal-door): the descriptor's layout is transformer/causal_read_core.mojo's, the door's too;
@@ -2550,13 +2550,14 @@ def causal_core_search_scores(m: CausalCoreModel, logits: List[Float32], paths: 
     var floats = List[Float64](capacity=len(draw.cuts))
     for i in range(len(draw.cuts)):  # small-loop(the CUT_* words)
         floats.append(Float64(draw.cuts[i]))
+    var scratch = BeamScratch()  # the CPU column's, one for every step
     for t in range(steps):  # driver-loop: over the search's steps
         var table = o.rules.table(paths.sequences(rows, t, l), rows, l + t, 0, o.eos)
         table[RULE_LAST] = Int32(l + maximum - 1) if len(o.rules.last) > 0 else Int32(-1)
         var at = 4 * t * rows * v
         comptime if MEMBER_ROUTE_COLUMN_HOST:
             beam_step_scores_host(FP(unsafe_from_address=Int(logits.unsafe_ptr()) + at), rows, v, ids_of(table),
-                                  rules_ban_units(ids_of(table), rows), draw, len(o.eos),
+                                  rules_ban_units(ids_of(table), rows), draw, len(o.eos), scratch,
                                   FP(unsafe_from_address=Int(scores.unsafe_ptr()) + at))
         else:
             var a: List[Int] = [Int(logits.unsafe_ptr()) + at, Int(scores.unsafe_ptr()) + at, Int(table.unsafe_ptr())]

@@ -1273,7 +1273,7 @@ def _rnn_answered[E: Exec](mut ex: E, task: Int, dst: FP, dout: FP, R: Int, O: I
     its rows. A multilabel model's in a slot, whose 0 / 1 words are read off them there, less 1/2 first
     (TASK_LABELS_LESS_HALF)."""
     if task == TASK_LABELS_LESS_HALF:
-        var half = ex.alloc(O)
+        var half = ex.alloc_unfilled(O)
         fill(ex, half, O, Float32(-0.5))
         bias_rows(ex, dout, half, dout, R, O)
     _rnn_given(ex, dst, dout, R * O)

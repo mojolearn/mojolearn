@@ -232,7 +232,7 @@ from core.verify_c import verify_c_result_free, verify_c_state_class
 from core.member_dtypes import member_dtype_bytes, MEMBER_F32, MEMBER_I32, MEMBER_BOOL, MEMBER_BF16, MEMBER_F16
 from core.member_dtypes import MEMBER_C64, MEMBER_C128, MEMBER_U8, MEMBER_F64  # lane w998: pairs read as complex
 from core.member_dtypes import MEMBER_I64  # lane w998a: the word a texts' tensor holds (`_function_values`)
-from core.resident_upload_count import handoff_crossings  # lane w928: the downloads an entry makes itself
+from core.resident_upload_count import handoff_counts, handoff_crossings_at  # lane w928: the downloads an entry makes itself
 from core.member_families import MEMBER_FAMILY_SEQUENCE  # audit w1108a: `_member_reads_x`
 from core.member_families import MEMBER_FAMILY_CHOLESKY  # lane w1132b: `_member_reads`
 from core.member_families import MEMBER_FAMILY_CONFORMAL  # lane w1143: `_member_reads`
@@ -2105,7 +2105,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         with sparse=True, for `step` (`sparse_tables`): their embedding runs
         on another tape, on handles of its own. None for most nodes."""
         for q in range(len(read_at)):  # driver-loop: over the node's sparse tables
-            if self.owned[self._slot(hs[read_at[q]])] != 0:
+            if self.owned[self._slot(hs[read_at[q]])] != 0 and hs[read_at[q]] not in self.sparse_tables:
                 self.sparse_tables.append(hs[read_at[q]])
 
     def _sparse_member(self, oi: Int, h: Int, what: String) raises -> Int:
@@ -2319,8 +2319,6 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         if is_generation_op(code):
             # Lane x45c: the token pick and the decode condition, one branch.
             return self._generation_op(code, hs, ints, fs, x)
-        if is_ruled_generation_op(code):
-            return self._ruled_generation_op(code, hs, ints, fs, x)
         if code == OPS_LINEAR15:
             # Lane fixed15-decode: the decode program's fixed15_v1 head.
             return self._linear15(hs, ints, fs, x)
@@ -2623,7 +2621,9 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 # `step` holds the optimizer to torch's rule for its gradient. (A program's replay names its parameters
                 # by handles of the replay, which own no buffer and no step takes: its fit was admitted by
                 # `refuse_sparse_program`, and nothing is noted a minibatch; lane w1051)
-                self.sparse_tables.append(hs[0])
+                # (a table once, and in a recorded graph alone: an inference loop that never resets kept a word a call)
+                if self.tape.is_recording() and hs[0] not in self.sparse_tables:
+                    self.sparse_tables.append(hs[0])
             var e_max = fs[0] if nf >= 2 else Float32(0.0)
             var e_p = fs[1] if nf >= 2 else Float32(2.0)
             if e_max > Float32(0.0):
@@ -2885,6 +2885,9 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             if code >= OPS_SPX_FIRST and code <= OPS_SPX_LAST:
                 return self._spectral_op(code, hs, ints, fs, x)
             # fft-2 end
+            # a pick under generation rules and beam search (codes 280..282), after every test of an older operation
+            if is_ruled_generation_op(code):
+                return self._ruled_generation_op(code, hs, ints, fs, x)
             # lane w877 begin: a public function as a node, and one more output of its call (autograd/function_node.mojo),
             # after every other operation's test: no existing operation pays a compare for them
             if code == OPS_FUNCTION:
@@ -3310,17 +3313,22 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                         self._retire(self._slot(h))
                         raise Error(fn_cell_refusal(String("Session.") + spf_session_name(code)))
                     else:
-                        return self._drawn(String("Session.") + spf_session_name(code), hs, x, h)
+                        return self._drawn(code, hs, x, h)
         return h
 
-    def _drawn(mut self, name: String, hs: List[Int], x: List[Tensor], h: Int) raises -> Int:
+    def _drawn(mut self, code: Int, hs: List[Int], x: List[Tensor], h: Int) raises -> Int:
         """Lane w1097: draw `h` of parameters that require a gradient, in a recorded graph, as a node that refuses a backward
         which needs their gradient, in words and before any gradient is written (`_function_refuse`): a draw is no smooth
         map of its parameters. Used as a constant, or never reached by a backward, it refuses nothing. Reached by no other
-        call; the node is bound once per shape per session, as a function without a rule is."""
-        var words = fn_node_words(name, String("{}"))
-        var pi = self.fnn.find(words)
-        if pi < 0:
+        call; the node is bound once per shape per session, as a function without a rule is, and its words are made once per
+        code per session (`FnNodes.draws`): a draw of a training step reads one dictionary."""
+        var pi = -1
+        var kept = self.fnn.draws.find(code)
+        if kept:
+            pi = kept.value()
+        else:
+            var name = String("Session.") + spf_session_name(code)
+            var words = fn_node_words(name, String("{}"))
             var made = FnPlan()
             made.words = len(words)
             made.key = fn_key_of(words)
@@ -3329,6 +3337,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             made.n_inputs = len(hs)
             made.primary = 0
             pi = self.fnn.add(made^)
+            self.fnn.draws[code] = pi
         var plan = FnPlan()
         swap(plan, self.fnn.plans[pi])
         var wrapped = h
@@ -6840,7 +6849,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                         + "backward reads what the forward kept")
         # lane w928 (need 2): the arrays the call itself brings home (core/device_lent.mojo `lent_home`, a member's own
         # fallback) are crossings of the one counter every build keeps; read around the call, they join this node's
-        # downloads, so a test that states zero transfers sees them. Two slot reads a function node of a device session
+        # downloads, so a test that states zero transfers sees them. Two loads a function node of a device session, at the
+        # address the session looked up once (`FnNodes.crossings_at`; each read looked the slot up by its name before)
         var homes = 0
         comptime if Self.E.IS_DEVICE:
             if lent.drain:
@@ -6849,10 +6859,12 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 self.ex.sync()
             if plan.member.kind != MEMBER_NONE:
                 rec.member.answers_there = fn_lends(self.ex)  # (lane w1132d: for a prediction that is lent no array)
-            homes = handoff_crossings()
+            if self.fnn.crossings_at == 0:
+                self.fnn.crossings_at = handoff_counts()
+            homes = handoff_crossings_at(self.fnn.crossings_at)
         var handle = fn_call(plan, block, scalars, rec.member)
         comptime if Self.E.IS_DEVICE:
-            rec.downloads += handoff_crossings() - homes
+            rec.downloads += handoff_crossings_at(self.fnn.crossings_at) - homes
         _ = len(block.keys)  # the block's words were read through their addresses up to here (AGENTS.md part 6)
         _ = len(lent.held)  # and the words a device session downloaded
         if handle != 0:

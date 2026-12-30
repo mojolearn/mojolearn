@@ -69,29 +69,35 @@ def there_select(codes: Int, bounds: Int, index: Int, labels: Int, pair_bounds: 
     return count
 
 
-def there_take(src: Int, rows: Int, width: Int, index: Int, first: Int, count: Int, dst: Int) raises:
-    """svc_epilogue.mojo `device_gather` of whole rows: dst[r] = src[index[first + r]], rows of `width` words."""
+def there_take(src: Int, rows: Int, width: Int, index: Int, first: Int, count: Int, dst: Int, columns: Int) raises:
+    """svc_epilogue.mojo `device_gather` of whole rows: dst[r] = src[index[first + r]], rows of `width` words. With
+    `columns` (a slot's word; 0: none) `src` is a kernel matrix, rows x rows, and those `width` columns of the rows are
+    taken in the same launch."""
     if count < 1:
         return
     var total = count * width
-    var d_src = _slot_words(src, rows * width)
+    var src_cols = width if columns == 0 else rows
+    var d_src = _slot_words(src, rows * src_cols)
     var d_index = _slot_words(index, first + count)
     var d_dst = _slot_words(dst, total)
     var ctx = d_src.context()
     var numbers = d_index.create_sub_buffer[DType.int32](first, count)
-    var no_cols = ctx.enqueue_create_buffer[DType.int32](1)
+    var d_cols = ctx.enqueue_create_buffer[DType.int32](1)
+    if columns != 0:
+        var held = _slot_words(columns, width)
+        d_cols = held.create_sub_buffer[DType.int32](0, width)
     var st = _status(ctx)
     ctx.enqueue_function[gather_kernel](
-        d_src.unsafe_ptr().unsafe_bitcast[UInt32](), Int64(rows), Int64(width), numbers.unsafe_ptr(), Int32(1),
-        no_cols.unsafe_ptr(), Int32(0), Int64(width), Int64(total), d_dst.unsafe_ptr().unsafe_bitcast[UInt32](),
-        st.unsafe_ptr(), grid_dim=_grid(total), block_dim=FOLD_TPB,
+        d_src.unsafe_ptr().unsafe_bitcast[UInt32](), Int64(rows), Int64(src_cols), numbers.unsafe_ptr(), Int32(1),
+        d_cols.unsafe_ptr(), Int32(1 if columns != 0 else 0), Int64(width), Int64(total),
+        d_dst.unsafe_ptr().unsafe_bitcast[UInt32](), st.unsafe_ptr(), grid_dim=_grid(total), block_dim=FOLD_TPB,
     )
     var status = _read_status(ctx, st)  # (waits)
     _ = d_src^
     _ = numbers^
     _ = d_index^
     _ = d_dst^
-    _ = no_cols^
+    _ = d_cols^
     _ = st^
     if status != ST_OK:
         raise Error("svc gather: an index is outside the source matrix")

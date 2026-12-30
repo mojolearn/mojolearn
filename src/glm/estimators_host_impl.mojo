@@ -16,6 +16,7 @@ to `decomposition/decomp_host_impl.mojo` and `_positive` to
 `core/estimators_host_positive.mojo` (the decomposition binding left this
 family's); the imports only they read went with them.
 """
+from std.memory import ArcPointer
 from core.hostptr import f32_ptr, i32_ptr, read_f32
 from glm.estimators_host_positive import _positive
 # Lane binding-split-2: the KernelDensity, DBSCAN and labeled-reference bodies moved
@@ -28,6 +29,7 @@ from glm.estimators_host_positive import _positive
 from glm.host.glm_oracle import host_ols_fit, host_ridge_fit
 from glm.linear_fit_types import LinearFactor  # audit w1107a
 from glm.host.qn_oracle import host_qn_fit
+from glm.host.qn_sparse_host import HostQnX
 from glm.impl.linear_model.qn import QN_LOSS_SOFTMAX
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -75,7 +77,7 @@ def qn_fit_host_run(
     `intercept_scaling`: QNParams.intercept_scaling; 0 penalizes no intercept."""
     _positive(nr, "n_rows")
     _positive(nf, "n_features")
-    var x = List[Float32]() if csr else read_f32(x_address, nr * nf)
+    var x = ArcPointer[HostQnX](HostQnX(x_address, nr, nf, csr))
     var y = read_f32(y_address, nr)
     var sw = read_f32(sw_address, nr) if has_sw else List[Float32]()
     var coef = List[Float32]()
@@ -83,9 +85,8 @@ def qn_fit_host_run(
         var n_targets = nc if loss == QN_LOSS_SOFTMAX else 1  # host_qn_fit's n_param
         coef = read_f32(Int(wp), (nf + (1 if fit_intercept else 0)) * n_targets)
     var r = host_qn_fit(
-        x^, y^, nr, nf, nc, l1, l2, grad_tol, change_tol, max_iter, ls_max,
+        x, y^, nr, nf, nc, l1, l2, grad_tol, change_tol, max_iter, ls_max,
         mem, fit_intercept, normalized, has_sw, loss, sw^, coef, svr_eps, warm, history, intercept_scaling,
-        x_address if csr else 0,
     )
     for i in range(len(coef)):
         wp[unsafe_offset=i] = coef[i]

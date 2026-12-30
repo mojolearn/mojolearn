@@ -58,7 +58,8 @@ def _there_glue(a: _IntP, p: _IntP, c: Float64) raises -> Int:
         return there_select(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3],
                             a[unsafe_offset=4], p1, p2, p3)
     if what == SVM_GLUE_TAKE:
-        there_take(a[unsafe_offset=0], p4, p3, a[unsafe_offset=1], p1, p2, a[unsafe_offset=2])
+        there_take(a[unsafe_offset=0], p4, p3, a[unsafe_offset=1], p1, p2, a[unsafe_offset=2],
+                   a[unsafe_offset=3])
     elif what == SVM_GLUE_FOLD:
         return there_fold(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3],
                           a[unsafe_offset=4], p1, p2, p3)

@@ -34,15 +34,6 @@
                      var slot = lp * n_folds + f
                      comptime if dims:
                          # (lane w1089d) a laid fold's task reads its
-@@ -3834,7 +3834,7 @@
-                 # this permutation's own leaves, on the device
-                 task_bins = dep_bins[lp].copy()
-             for f in range(n_folds):
--                var est = folds[f].estimate_samples.right
-+                var est = folds[f].quality_evaluate_samples.right  # SABOTAGE w1084b-ordered-whole-fold
-                 comptime if dims:
-                     # (lane w1089d) a laid fold's task reads its dimension's
-                     # target (a plane of `targets`, in row order)
 --- a/gbdt/host/gbdt_oracle_ordered.mojo
 +++ b/gbdt/host/gbdt_oracle_ordered.mojo
 @@ -4529,7 +4529,7 @@

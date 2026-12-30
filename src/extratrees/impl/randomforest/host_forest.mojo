@@ -20,6 +20,7 @@ from extratrees.impl.decisiontree.flatnode import TreeMetaDataNode
 from extratrees.impl.decisiontree.batched_levelalgo.builder import (
     DEVICE_MAX_ACC,
     ET_MULTI_MAX_ACC,
+    n_sampled_cols_for,
     train_tree_exact,
 )
 from extratrees.impl.decisiontree.batched_levelalgo.host_builder import (
@@ -292,7 +293,14 @@ def _fit_forest_exact_body[MONO: Bool, MISSING: Bool = False](
     var slots = List[Optional[TreeMetaDataNode[DType.float32]]](capacity=n)
     for _ in range(n):
         slots.append(None)
-    var tasks = host_predict_task_count_work(n, 16 * n * Int(n_sampled) * Int(n_cols))
+    # a tree's work: each level reads each of its rows once per examined column, and it has at least the levels that part
+    # its rows by halves (fewer under a depth cap)
+    var levels = 1
+    while (1 << levels) < Int(n_sampled) and (params.max_depth < 0 or levels < Int(params.max_depth)):
+        levels += 1
+    var tasks = host_predict_task_count_work(
+        n, 16 * n * Int(n_sampled) * Int(n_sampled_cols_for(params, n_cols)) * levels
+    )
     var chunk = host_predict_chunk(n, tasks)
     var failed = List[Bool](length=tasks, fill=False)
     var messages = List[String](length=tasks, fill=String(""))

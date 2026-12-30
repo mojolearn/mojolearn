@@ -189,8 +189,9 @@ def survx_reads_device(address: Int, count: Int) raises:
         var params = _up(ctx, r[unsafe_offset=R_PARAMS], r[unsafe_offset=R_NPARAMS])
         var times = _up(ctx, r[unsafe_offset=R_TIMES], nt)
         var q = r[unsafe_offset=R_Q]
-        var xa = _up(ctx, r[unsafe_offset=R_XA], m * q)
-        if r[unsafe_offset=R_OWN] == 0:
+        var plain = r[unsafe_offset=R_OWN] == 0
+        var xa = x.copy() if plain else _up(ctx, r[unsafe_offset=R_XA], m * q)  # (the plain form reads none: no upload)
+        if plain:
             ctx.enqueue_function[k_survx_aft](
                 Int32(r[unsafe_offset=R_KIND]), Int32(r[unsafe_offset=R_READ]), word_at(r, R_EPS), _dp(x), Int32(p),
                 _dp(params), word_at(r, R_LOGS), _dp(times), Int32(nt), _dp(dst), Int32(m),

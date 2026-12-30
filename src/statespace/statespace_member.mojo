@@ -1100,7 +1100,7 @@ def _uc_rows_each(given: List[Float32], nf: Int, shared: Bool) -> List[Float32]:
         return given.copy()
     var all = List[Float32](capacity=nf * len(given))
     for _ in range(nf):  # small-loop(the series: one copy of the shared rows each)
-        all.extend(given.copy())
+        all.extend(Span(given))
     return all^
 
 

@@ -31,7 +31,7 @@ from xtrees.tree_import import IMP_LINEAR_BOOSTER_SHAP
 from xtrees.shap_imported import shap_imp_level_unit, shap_imp_mean_unit, shap_imp_saabas_unit
 from xtrees.shap_imported import (
     SHAP_OUT_RAW, SHAP_OUT_LOGISTIC, shap_indep_weights, shap_imp_margin_unit, shap_imp_indep_unit,
-    shap_imp_indep_fold_unit, shap_imp_indep_mean_unit, shap_imp_out_mean_unit, shap_imp_two_classes_unit,
+    shap_imp_indep_factor_unit, shap_imp_indep_fold_unit, shap_imp_indep_mean_unit, shap_imp_out_mean_unit, shap_imp_two_classes_unit,
 )
 from xtrees.shap import (
     F32P, I32P, SHAP_META_BAD, SHAP_META_DEPTH, SHAP_META_SLOTS, SHAP_META_WORDS, shap_depth_unit, shap_slot_unit,
@@ -207,7 +207,7 @@ def _saabas_pass[CB: Int](rc: Int, d: Int, xd: Int, sl: Int, nt: Int, per: Int, 
                        imm meta}:
         shap_imp_saabas_unit[CB](u, rc, d, xd, sl, off, feat, sfeat, thr, left, right, flags, cat_off, cat_len, cats,
                                  tscale, slot, xp, mean, vp, meta)
-    tasks_over(_walk, nt * rc, sl + 16)
+    tasks_over(_walk, nt * rc, sl + 16 * min(per, 16))  # (a decision and a credited difference a level)
 
 
 def _node_means(mut f: ImportedForest, mut e: _ImpShap) -> List[Float32]:
@@ -623,7 +623,7 @@ def _margin_pass[CB: Int](mut f: ImportedForest, mut e: _ImpShap, nt: Int, x: F3
                          imm cat_off, imm cat_len, imm cats, imm value, imm tscale, imm base, imm avg, imm x, imm margin}:
         shap_imp_margin_unit[CB](u, k, xd, nt, off, tgroup, feat, thr, left, right, flags, cat_off, cat_len, cats, value,
                                  tscale, base, avg, x, margin)
-    tasks_over(_margin, n * k, 8 * max(nt // max(k, 1), 1))
+    tasks_over(_margin, n * k, nt + 64 * max(nt // max(k, 1), 1))  # (a walk of some levels a tree of the output)
 
 
 def _margins(mut f: ImportedForest, mut e: _ImpShap, nt: Int, x: F32P, n: Int) -> List[Float32]:
@@ -697,15 +697,24 @@ def _indep_pass[W: Int, CB: Int](mut f: ImportedForest, mut e: _ImpShap, nt: Int
                         imm wp, imm xp, imm bp, imm buf, imm meta}:
         shap_imp_indep_unit[W, CB](u, rc, bc, sd, xd, sl, off, feat, sfeat, thr, left, right, flags, cat_off, cat_len,
                                    cats, value, tscale, slot, wp, xp, bp, buf, meta)
-    tasks_over(_cells, nt * bc * rc, 4 * max(e.n_nodes // max(e.n_trees, 1), 1))
+    # (a cell zeroed a slot; at a node two decisions, at a leaf a sum a feature of its path)
+    tasks_over(_cells, nt * bc * rc, sl + 16 * max(e.n_nodes // max(e.n_trees, 1), 1))
 
 
-def _indep_fold[OUT: Int](r0: Int, rc: Int, b0: Int, bc: Int, nt: Int, sd: Int, k: Int, sl: Int, scale: Float32,
-                          slot: I32P, tgroup: I32P, buf: F32P, mx: F32P, mb: F32P, y: F32P, hi: F32P, lo: F32P):
-    def _fold(u: Int) {imm r0, imm rc, imm b0, imm bc, imm nt, imm sd, imm k, imm sl, imm scale, imm slot, imm tgroup,
-                       imm buf, imm mx, imm mb, imm y, imm hi, imm lo}:
-        shap_imp_indep_fold_unit[OUT](u, r0, rc, b0, bc, nt, sd, k, sl, scale, slot, tgroup, buf, mx, mb, y, hi, lo)
-    tasks_over(_fold, sd * k * rc, bc * nt)
+def _indep_factors[OUT: Int](r0: Int, rc: Int, b0: Int, bc: Int, k: Int, scale: Float32, mx: F32P, mb: F32P, y: F32P,
+                             factor: F32P):
+    """One chunk's factors (row x background row x output), of an output that is not the raw one."""
+    def _factor(u: Int) {imm r0, imm b0, imm bc, imm k, imm scale, imm mx, imm mb, imm y, imm factor}:
+        shap_imp_indep_factor_unit[OUT](u, r0, b0, bc, k, scale, mx, mb, y, factor)
+    tasks_over(_factor, rc * bc * k, 64)  # (two transforms)
+
+
+def _indep_fold[SCALED: Bool](r0: Int, rc: Int, bc: Int, nt: Int, sd: Int, k: Int, sl: Int, slot: I32P, tgroup: I32P,
+                              buf: F32P, factor: F32P, hi: F32P, lo: F32P):
+    def _fold(u: Int) {imm r0, imm rc, imm bc, imm nt, imm sd, imm k, imm sl, imm slot, imm tgroup, imm buf, imm factor,
+                       imm hi, imm lo}:
+        shap_imp_indep_fold_unit[SCALED](u, r0, rc, bc, nt, sd, k, sl, slot, tgroup, buf, factor, hi, lo)
+    tasks_over(_fold, sd * k * rc, bc * (2 * nt + 16))
 
 
 def import_shap_interventional(handle: Int, x: Int, dst: Int, n: Int, slots: Int, width: Int, out_code: Int,
@@ -752,6 +761,9 @@ def import_shap_interventional(handle: Int, x: Int, dst: Int, n: Int, slots: Int
     var rows = max(1, min(n, _BUF_FLOATS // (nt * sl * bgs)))
     var cells = List[Float32](length=rows * bgs * nt * sl, fill=0.0)
     var buf = _at(cells)
+    var scaled = out_code != SHAP_OUT_RAW
+    var factors = List[Float32](length=rows * bgs * k if scaled else 1, fill=0.0)
+    var factor = _at(factors)
     var total = n * sd * k
     var his = List[Float32](length=max(total, 1), fill=0.0)
     var los = List[Float32](length=max(total, 1), fill=0.0)
@@ -773,9 +785,13 @@ def import_shap_interventional(handle: Int, x: Int, dst: Int, n: Int, slots: Int
                     comptime for CB in range(3):
                         if e.rule == CB:
                             _indep_pass[W, CB](f, e, nt, rc, bc, sl, xp, bp, wp, buf)
-            comptime for OUT in range(4):
+            comptime for OUT in range(SHAP_OUT_RAW + 1, 4):  # an output that is not the raw one: its factors first
                 if out_code == OUT:
-                    _indep_fold[OUT](r0, rc, b0, bc, nt, sd, k, sl, scale * f.scale, slot, tgroup, buf, mx, mb, yp, hi, lo)
+                    _indep_factors[OUT](r0, rc, b0, bc, k, scale * f.scale, mx, mb, yp, factor)
+            if scaled:
+                _indep_fold[True](r0, rc, bc, nt, sd, k, sl, slot, tgroup, buf, factor, hi, lo)
+            else:
+                _indep_fold[False](r0, rc, bc, nt, sd, k, sl, slot, tgroup, buf, factor, hi, lo)
             b0 += bc
         r0 += rc
     var out = F32P(unsafe_from_address=dst)
@@ -803,6 +819,7 @@ def import_shap_interventional(handle: Int, x: Int, dst: Int, n: Int, slots: Int
     _ = spread^
     _ = held^
     _ = cells^
+    _ = factors^
     _ = his^
     _ = los^
     _ = mxs^

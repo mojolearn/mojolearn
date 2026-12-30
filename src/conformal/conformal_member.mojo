@@ -1276,6 +1276,7 @@ def _ccr_fit_conformalize(s: _StatePtr, call: _CallPtr) raises:
         var there = xa.lent and _model_reads(est, MEMBER_OP_FIT)
         var x_whole = _model_rows(xa, there, est, held)
         var route = member_state_find(est)[].plan.route
+        var comes_home = False  # the models read a fold's test rows from the host
         for f in range(k):  # driver-loop: over the folds (each fold model's fit runs across the cores inside it)
             var test = fold_rows(table, f)
             var train = complement_rows(wp, n, f, len(test))
@@ -1293,7 +1294,9 @@ def _ccr_fit_conformalize(s: _StatePtr, call: _CallPtr) raises:
             var xs_there = MemberLeft(MemberHandoff())
             var x_test = _fold_x(xa, x_whole, there, route, test, xs, xs_there)
             var xs_home = List[Float32]()
-            if there and not _model_reads(clone, MEMBER_OP_PREDICT):
+            if there and f == 0:
+                comes_home = not _model_reads(clone, MEMBER_OP_PREDICT)  # (every fold's model is a clone of the one: asked once)
+            if comes_home:
                 xs_home = member_handoff_home(route, x_test)  # (a model whose predictions read host rows: counted)
                 x_test = member_words_view(xs_home, len(test), max(xa.cols, 1))
             var pred = _out_vec(_call_kw(clone, MEMBER_OP_PREDICT, x_test, predict_kw), who, "the estimator's predictions")
@@ -1469,7 +1472,7 @@ def _cqr_fit(s: _StatePtr, call: _CallPtr) raises:
             for j in range(3):  # driver-loop: over the three quantile models (each fit runs across the cores inside it)
                 var clone = _clone(s[].given[j])
                 fitted.append(clone)
-                if not (_model_reads(clone, MEMBER_OP_FIT) and _fit_reads_y(clone)):
+                if (xa.lent or ya.lent) and not (_model_reads(clone, MEMBER_OP_FIT) and _fit_reads_y(clone)):
                     _brought(xa, held)  # (a model of the three that reads host rows: they come home once, for all)
                     _brought(ya, held)
             var y = MemberMatrix()

@@ -2528,7 +2528,9 @@ def train(
         # note that the Borders table is the FULL-LEARN-SET histogram and
         # carries no permutation: the ordered statistic stops at training.
         var hist = List[Int]()
-        if btarget_made:
+        if btarget_made and len(dependent_configs) > 0:
+            # (only for a feature one of whose own configs reads the target:
+            # a launch and a read of categories x classes words)
             hist = device_target_histogram(ctx, d_codes, n_rows, unique_values, d_btarget, target_classes_count)
         var tables = build_ctr_tables_from_counts(counts, hist, unique_values, configs,
                                                   target_classes_count, f, len(columns), n_rows)
@@ -3435,9 +3437,16 @@ def train(
                 # Ordered fit lays its pairs a permutation, so it takes the
                 # host list and the host fold of the row weights here, once.
                 if len(pair_list.winners) == 0:
-                    pair_list = order_pairs_by_winner(
-                        generate_pairs(group_sizes, y, sample_weight), group_sizes, n_rows
-                    )
+                    if y_word < 0:
+                        # (a slot's grades: `y` is empty)
+                        var o_grades = transfer_download_list[DType.float32](ctx, targets, n_rows)
+                        pair_list = order_pairs_by_winner(
+                            generate_pairs(group_sizes, o_grades, sample_weight), group_sizes, n_rows
+                        )
+                    else:
+                        pair_list = order_pairs_by_winner(
+                            generate_pairs(group_sizes, y, sample_weight), group_sizes, n_rows
+                        )
                     var o_pair_prep = prepare_pairs(
                         pair_list.winners, pair_list.losers, pair_list.weights, n_rows
                     )
