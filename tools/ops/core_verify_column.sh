@@ -22,8 +22,8 @@
 # column of a release passes it (tools/ops/capi_release_build_job.sh); it changes no verdict of the column
 # --units a,b: verify only those units' lanes (each its own process; THE COLUMN IN PARTS below); default every unit
 # --reuse-unchanged PRIOR: a unit UNCHANGED against PRIOR (an earlier run's OUT, or a record file of one:
-# tools/release_changed.py decides it; repeatable, the first prior that qualifies is taken) is not run again; without
-# it every unit runs (record all)
+# tools/release_changed.py decides it; repeatable, the first prior that qualifies is taken) is not run again, and of a unit
+# that changed only the tests that can have changed are; without it every test of every unit runs (record all)
 # --allow-owed: lanes with no recorded reference (exit 5, NO REFERENCE) do not fail the column: the CPU column's run
 # that the references are then recorded from
 # --poison-arm band|overread|no-band: THE MAMBA POISON CHECK (tools/mamba_poison_gate.sh, deleted in round 2 by f751762bc6,
@@ -66,7 +66,10 @@
 #                       the merged counts and verdict
 #   units/<unit>/       each unit's own run: core-verify.json, core-verify.log, rc, seconds, time.txt (peak memory),
 #                       `reused` when taken from --reuse-unchanged, opened.json (the built libraries its lanes opened,
-#                       with their bytes' digests: tools/release_changed.py WHAT THE LANES OPENED)
+#                       with their bytes' digests: tools/release_changed.py WHAT THE LANES OPENED), parts.json (which
+#                       process answered each test and what that one opened), carried.json (a unit run in part: the tests
+#                       that kept a prior's verdict; its core-verify.json holds them all and says which under "tests");
+#                       joined from its processes' own directories, parts/<k>/, which stay only when the unit failed
 #   device, beside.json the GPU model and driver of this machine, and the digests of the libraries beside the column's
 #                       (the CPU column's, which its device='cpu' lanes open): tools/release_changed.py invariant 8
 #   unit-keys.json      each unit's reuse key: the library's own lib<name>.unit-keys.json (tools/ops/capi_build.sh wrote
@@ -245,6 +248,8 @@ run_verify() {  # run_verify <step> <log> <verify args...>: as run, through THE 
 # ran, else its own and its reached units'; single: the whole library) are the prior's, on the same GPU model and driver,
 # under the same harness and library form, and its prior run passed whole. A taken unit's
 # directory says `reused`; the merge and the admission read its cells with the others. Anything unknown runs.
+# Of a unit that is not taken only the tests that can have changed are run (lane w1114; THE TESTS OF A CHANGED UNIT below), and
+# a unit's tests run as at most a few processes, by the other units their rows name (tools/ops/verify_parts.py THE PARTS).
 UNMEASURED_KB=4194304
 unit_mem_tsv="$ROOT/tools/ops/core_verify_unit_mem.tsv"
 # lane w591: the units and their lane counts from the verify's data files (tools/ops/verify_data.py: the index beside
@@ -269,6 +274,34 @@ order=$(for u in $units_run; do n=$(lanes_of "$u"); [ "${n:-0}" -gt 0 ] || conti
             s=$(est_s "$u"); printf '%s\t%s\n' "${s:-$n}" "$u"; done | sort -t "$(printf '\t')" -k1,1nr | cut -f 2)
 units_merged=$(echo $order)
 [ -n "$units_merged" ] || { echo "core_verify_column: the units asked for hold no lane ($units_run)" >&2; exit 2; }
+# THE REUSE DECISION (lane changed-only, 2026-12-10; was the keys check, the harness digest, the library-form line and a
+# per-unit key compare written here, moved whole into tools/release_changed.py so that one function decides it for
+# every caller). `plan` binds the keys capi_build.sh wrote beside the library (lib<name>.unit-keys.json) to the bytes
+# under test (invariants 1 and 3), writes OUT/library-form (form, library, harness digest: invariant 6) and, only when
+# bound, OUT/unit-keys.json (a run without them is never reused later), decides every unit against the priors and
+# writes each UNCHANGED unit's prior record into OUT/units/<unit>/ (marked `reused`). Without --reuse-unchanged no
+# unit is taken (invariant 7). A failure of the plan only turns reuse off: every unit then runs, whole, in one process.
+# THE TESTS OF A CHANGED UNIT (lane w1114; the same module's note): `plan` also writes, for each unit that is not taken,
+# units/<unit>/parts/<k>/tests, the tests of its process <k> (no such file: all of them), and units/<unit>/carried.json, the
+# tests of it whose own data and libraries did not move, with their verdicts. Only the tests in the parts are run (`--units
+# <unit> --lanes <tests>`, the core's own selection), and `verify_parts.py join` below makes the unit's one record of both.
+mkdir -p "$out/units"
+plan_args=(--lib-dir "$libdir" --name "$name" --out "$out" --units "$units_merged")
+[ "$allow_owed" = 1 ] && plan_args+=(--allow-owed)
+for p in ${reuse_priors[@]+"${reuse_priors[@]}"}; do plan_args+=(--prior "$p"); done
+if ! "$PY" "$ROOT/tools/release_changed.py" plan "${plan_args[@]}" > "$out/reuse-plan.log" 2>&1; then
+    echo "reuse plan failed (reuse-plan.log): every unit runs" >> "$out/SUMMARY.txt"
+    for u in $units_merged; do rm -rf "$out/units/$u"; done
+    rm -f "$out/unit-keys.json"
+fi
+echo "$(tail -n 1 "$out/reuse-plan.log" 2> /dev/null)" >> "$out/SUMMARY.txt"
+# the processes to run, "<unit>/<k>", unit by unit in the order above (longest first)
+runs=""
+for u in $units_merged; do
+    [ -f "$out/units/$u/reused" ] && continue
+    [ -d "$out/units/$u/parts" ] || mkdir -p "$out/units/$u/parts/0"
+    for p in "$out/units/$u/parts"/*; do runs="$runs $u/$(basename "$p")"; done
+done
 if [ -f "$ROOT/tools/ops/box_cores_lib.sh" ] && [ -r /proc/meminfo ]; then
     # shellcheck source=box_cores_lib.sh
     . "$ROOT/tools/ops/box_cores_lib.sh"
@@ -286,13 +319,14 @@ n_units=$(echo "$units_merged" | wc -w | tr -d ' ')
 max_kb=0; unmeasured=""
 for u in $units_merged; do k=$(est_kb "$u"); [ "$k" -gt "$max_kb" ] && max_kb=$k
     awk -F'\t' -v u="$u" '$1 == u && $2 ~ /^[0-9]+$/ {f=1} END {exit !f}' "$unit_mem_tsv" 2>/dev/null || unmeasured="$unmeasured $u"; done
-workers=$n_units
+n_runs=$(echo "$runs" | wc -w | tr -d ' ')
+workers=$n_runs; [ "$workers" -ge 1 ] || workers=1
 [ "$workers" -le "$cores" ] || workers=$cores
 by_mem=$(( mem_kb / (max_kb > 0 ? max_kb : 1) )); [ "$by_mem" -ge 1 ] || by_mem=1
 [ "$workers" -le "$by_mem" ] || workers=$by_mem
 [ -z "$workers_asked" ] || workers=$workers_asked
 threads=$(( (2 * cores + workers - 1) / workers )); [ "$threads" -le "$cores" ] || threads=$cores; [ "$threads" -ge 1 ] || threads=1
-echo "parts plan: $n_units units with lanes, $workers at once ($cores cores, $(( mem_kb / 1048576 )) GiB available, largest unit $(( max_kb / 1048576 )) GiB${unmeasured:+, UNMEASURED:$unmeasured}), $threads threads each" >> "$out/SUMMARY.txt"
+echo "parts plan: $n_units units with lanes, $n_runs processes, $workers at once ($cores cores, $(( mem_kb / 1048576 )) GiB available, largest unit $(( max_kb / 1048576 )) GiB${unmeasured:+, UNMEASURED:$unmeasured}), $threads threads each" >> "$out/SUMMARY.txt"
 # audit verify-parts (2026-12-09): GNU timeout, or coreutils' gtimeout (macOS); with neither, SUMMARY says a stuck
 # unit is not stopped (was: silently no timeout)
 TIMEOUT=""
@@ -307,64 +341,53 @@ if [ -z "$TIMEOUT" ]; then
     echo "parts plan: no GNU timeout or gtimeout here: --unit-timeout $unit_timeout is enforced by tools/ops/run_with_timeout.py" >> "$out/SUMMARY.txt"
 fi
 TIMEWRAP=""; /usr/bin/time -v true > /dev/null 2>&1 && TIMEWRAP=gnu
-# THE REUSE DECISION (lane changed-only, 2026-12-10; was the keys check, the harness digest, the library-form line and a
-# per-unit key compare written here, moved whole into tools/release_changed.py so that one function decides it for
-# every caller). `plan` binds the keys capi_build.sh wrote beside the library (lib<name>.unit-keys.json) to the bytes
-# under test (invariants 1 and 3), writes OUT/library-form (form, library, harness digest: invariant 6) and, only when
-# bound, OUT/unit-keys.json (a run without them is never reused later), decides every unit against the priors and
-# writes each UNCHANGED unit's prior record into OUT/units/<unit>/ (marked `reused`). Without --reuse-unchanged no
-# unit is taken (invariant 7). A failure of the plan only turns reuse off: every unit then runs.
-mkdir -p "$out/units"
-plan_args=(--lib-dir "$libdir" --name "$name" --out "$out" --units "$units_merged")
-[ "$allow_owed" = 1 ] && plan_args+=(--allow-owed)
-for p in ${reuse_priors[@]+"${reuse_priors[@]}"}; do plan_args+=(--prior "$p"); done
-if ! "$PY" "$ROOT/tools/release_changed.py" plan "${plan_args[@]}" > "$out/reuse-plan.log" 2>&1; then
-    echo "reuse plan failed (reuse-plan.log): every unit runs" >> "$out/SUMMARY.txt"
-    for u in $units_merged; do rm -rf "$out/units/$u"; done
-    rm -f "$out/unit-keys.json"
-fi
-echo "$(tail -n 1 "$out/reuse-plan.log" 2> /dev/null)" >> "$out/SUMMARY.txt"
-# WHAT THE LANES OPENED (tools/release_changed.py, module note): each unit's process is run with the loader's own trace of
+# WHAT THE LANES OPENED (tools/release_changed.py, module note): each process is run with the loader's own trace of
 # the libraries it opens (a few lines per library, nothing per call; the verify's answer does not read it), into
-# units/<unit>/trace.*; `opened` below reads them into units/<unit>/opened.json, with which a later run compares only
-# those libraries' bytes. No trace, or one that does not show the column's library: no record, and the unit is compared
-# over every library its lanes could reach. (macOS: DYLD_ words are given by `env`, a system program, to the ones after
+# units/<unit>/parts/<k>/trace.*; `opened` below reads them into opened.json beside them, with which a later run compares only
+# those libraries' bytes. No trace, or one that does not show the column's library: no record, and its tests are compared
+# over every library the unit's lanes could reach. (macOS: DYLD_ words are given by `env`, a system program, to the ones after
 # it; run_with_timeout.py and the interpreter are not system programs, so they pass them on)
-trace_words() {  # <prefix>: the loader's words, one a line
+trace_words() {  # trace_words <prefix>: `trace`, the loader's words
+    trace=()
     case "$(uname -s)" in
-        Linux) printf '%s\n' LD_DEBUG=files "LD_DEBUG_OUTPUT=$1" ;;
-        Darwin) printf '%s\n' DYLD_PRINT_LIBRARIES=1 "DYLD_PRINT_TO_FILE=$1.0" ;;
+        Linux) trace=(LD_DEBUG=files "LD_DEBUG_OUTPUT=$1") ;;
+        Darwin) trace=(DYLD_PRINT_LIBRARIES=1 "DYLD_PRINT_TO_FILE=$1.0") ;;
     esac
 }
-run_unit() {  # run_unit <unit>: in the background, its directory under OUT/units; a unit the plan took is not run
-    local u=$1 d="$out/units/$1"
-    [ -f "$d/reused" ] && return
-    rm -rf "$d"; mkdir -p "$d"
+run_part() {  # run_part <unit>/<k>: one process in the background, its directory OUT/units/<unit>/parts/<k>
+    local u=${1%/*} d="$out/units/${1%/*}/parts/${1#*/}"
     (
         start=$(date +%s)
         wrap=(); [ "$TIMEWRAP" = gnu ] && wrap=(/usr/bin/time -v -o "$d/time.txt")
-        trace=(); while IFS= read -r w; do trace+=("$w"); done < <(trace_words "$d/trace")
+        trace_words "$d/trace"
+        lanes=(); [ ! -s "$d/tests" ] || lanes=(--lanes "$(paste -s -d , "$d/tests")")
         # shellcheck disable=SC2086
         ( cd "$out" && "${VERIFY_ENV[@]}" ${trace[@]+"${trace[@]}"} MOJOLEARN_CPU_THREADS="$threads" $TIMEOUT ${wrap[@]+"${wrap[@]}"} \
-              "${VERIFY_CMD[@]}" --units "$u" --json-out "$d/core-verify.json" ) > "$d/core-verify.log" 2>&1 < /dev/null
+              "${VERIFY_CMD[@]}" --units "$u" ${lanes[@]+"${lanes[@]}"} --json-out "$d/core-verify.json" ) \
+            > "$d/core-verify.log" 2>&1 < /dev/null
         echo $? > "$d/rc"
         echo $(( $(date +%s) - start )) > "$d/seconds"
     ) &
 }
 busy_file="$out/busy_cores.txt"; sampler=""
 if declare -F busy_sampler > /dev/null; then sampler=$(busy_sampler "$busy_file" 15); fi
-for u in $units_merged; do
+for r in $runs; do
     while [ "$(jobs -rp | wc -l | tr -d ' ')" -ge "$workers" ]; do sleep 1; done
-    run_unit "$u"
+    run_part "$r"
 done
 wait
 [ -z "$sampler" ] || kill "$sampler" 2>/dev/null
 # (above trace_words; a failure leaves no record and changes no verdict)
 "$PY" "$ROOT/tools/release_changed.py" opened "$out" --lib-dir "$libdir" 2>> "$out/reuse-plan.log" | tail -n 1 >> "$out/SUMMARY.txt"
-rm -f "$out"/units/*/trace.*
-# each unit's measured peak and seconds, for the next run's plan (commit it as tools/ops/core_verify_unit_mem.tsv)
+rm -f "$out"/units/*/parts/*/trace.*
+# each unit's one record from its processes and its carried tests (tools/ops/verify_parts.py THE JOIN); one that does not add
+# up has no document and fails in the merge below
+"$PY" "$ROOT/tools/ops/verify_parts.py" join "$out" > "$out/join.log" 2>&1
+tail -n 1 "$out/join.log" >> "$out/SUMMARY.txt"
+# each unit's measured peak and seconds, for the next run's plan (commit it as tools/ops/core_verify_unit_mem.tsv); a unit
+# that ran in part measured only that part
 for u in $units_merged; do
-    [ -f "$out/units/$u/reused" ] && continue
+    { [ -f "$out/units/$u/reused" ] || [ -f "$out/units/$u/carried.json" ]; } && continue
     kb=$(awk -F': *' '/Maximum resident set size/ {print $2}' "$out/units/$u/time.txt" 2>/dev/null)
     printf '%s\t%s\t%s\n' "$u" "${kb:--}" "$(cat "$out/units/$u/seconds" 2>/dev/null || echo -)"
 done > "$out/unit-mem.tsv"
