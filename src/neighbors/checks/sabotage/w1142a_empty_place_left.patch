@@ -1,0 +1,8 @@
+--- a/neighbors/impl/detail/rows_filled_fast.mojo
++++ b/neighbors/impl/detail/rows_filled_fast.mojo
+@@ -26,4 +26,4 @@
+     var base = q * k
+-    if ids.unsafe_load(base + k - 1) != _NO_ROW:
++    if ids.unsafe_load(base + k - 1) != _NO_ROW or k > 0:  # SABOTAGE w1142a-empty-place-left: no place is filled
+         return
+     var real = k - 1

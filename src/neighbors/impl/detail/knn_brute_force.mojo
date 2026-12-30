@@ -1894,6 +1894,16 @@ comptime KNN_METHOD_TILED = 1
 comptime KNN_METHOD_AUTO = 2
 
 
+@always_inline
+def _rows_filled(ctx: DeviceContext, mut out_dist: DeviceBuffer[DType.float32], mut out_idx: DeviceBuffer[DType.uint32],
+                 n_queries: Int, k: Int) raises:
+    """In `fast`, after an arm that selects while it computes: the places no distance in range took get rows
+    (rows_filled_fast.mojo), one launch a search. Nothing in an identical build."""
+    comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
+        from neighbors.impl.detail.rows_filled_fast import rows_filled
+        rows_filled(ctx, out_dist, out_idx, n_queries, k)
+
+
 def brute_force_knn_impl(
     ctx: DeviceContext,
     mut queries: DeviceBuffer[DType.float32],
@@ -2058,6 +2068,7 @@ def brute_force_knn_impl(
                 n_features, k,
                 mtr == DIST_L2_SQRT_UNEXPANDED or mtr == DIST_L2_SQRT_EXPANDED,
             )
+            _rows_filled(ctx, out_dist, out_idx, n_queries, k)
             return
     # FAST on Apple: fused distance + top-k, no distance tile
     # (neighbors/impl/detail/fast_topk_knn.mojo).
@@ -2080,6 +2091,7 @@ def brute_force_knn_impl(
                 n_features, k,
                 mtr == DIST_L2_SQRT_UNEXPANDED or mtr == DIST_L2_SQRT_EXPANDED,
             )
+            _rows_filled(ctx, out_dist, out_idx, n_queries, k)
             return
 
     var metric_is_fusable = (
@@ -2246,6 +2258,7 @@ def brute_force_knn_impl(
             k,
             is_sqrt,
         )
+        _rows_filled(ctx, out_dist, out_idx, n_queries, k)
     else:
         tiled_brute_force_knn(
             ctx,

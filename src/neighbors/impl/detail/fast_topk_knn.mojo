@@ -163,10 +163,9 @@ def fast_topk_partial_kernel[D: Int, K: Int](
                     dot += row[c] * qv[j * D + c]
                 # expanded form: ||x||^2 - 2 q.x (+ ||q||^2 at the end)
                 var acc = rn - Float32(2) * dot
-                # (lane w1142: a NaN, two norms past float32's range, enters as +inf, the last by row; it was dropped,
-                # and its place kept no row's number)
-                if not (acc > worst[j]):
-                    var cd = acc if acc == acc else inf[DType.float32]()
+                # (a NaN, or -inf, a product past float32's range, is no distance: rows_filled_fast.mojo)
+                if acc <= worst[j] and acc > -inf[DType.float32]():
+                    var cd = acc
                     var ci = UInt32(base + r)
                     comptime for t in range(K):
                         if t < k and _worse(bd[j * K + t], bi[j * K + t], cd, ci):
@@ -188,9 +187,10 @@ def fast_topk_partial_kernel[D: Int, K: Int](
             comptime for t in range(K):
                 if t < k:
                     var v = bd[j * K + t] + qn[j]
-                    # (-inf + inf, a query's norm past float32's range: no number, and `max` made it 0, the nearest)
-                    part_d[unsafe_offset = o + t] = max(v, Float32(0)) if v == v else inf[DType.float32]()
-                    part_i[unsafe_offset = o + t] = bi[j * K + t]
+                    # (+inf, the query's norm being past float32's range, is an empty place, filled by row after the merge)
+                    var held = v < inf[DType.float32]()
+                    part_d[unsafe_offset = o + t] = max(v, Float32(0)) if held else inf[DType.float32]()
+                    part_i[unsafe_offset = o + t] = bi[j * K + t] if held else UInt32(0xFFFFFFFF)
 
 
 def fast_topk_merge_kernel(

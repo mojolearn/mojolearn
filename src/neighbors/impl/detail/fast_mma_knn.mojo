@@ -280,7 +280,7 @@ def fast_mma_partial_kernel[D: Int, K: Int, A: Int, B: Int](
                     comptime for jj in range(2 * B):
                         if j == jj:
                             cd = cv[a * 2 * B + jj]
-                    if cd <= thr[a]:
+                    if cd <= thr[a] and cd > -MQ_BIG:  # (-inf: a product past float32's range, no distance)
                         var ci = UInt32(base + cb * RB + 8 * (j >> 1) + fcol + (j & 1))
                         comptime for t in range(K):
                             if t < k and _worse(bd[a * K + t], bi[a * K + t], cd, ci):
@@ -359,10 +359,11 @@ def fast_mma_partial_kernel[D: Int, K: Int, A: Int, B: Int](
             comptime for t in range(K):
                 if t < k:
                     var v = bd[a * K + t] + qn
-                    # (a query's norm past float32's range: -inf + inf is no number, which `max` made 0, the nearest, and
-                    # a sum past MQ_BIG was never merged, so its place kept no row's number: both are MQ_BIG, the last)
-                    part_d[unsafe_offset = o + t] = min(max(v, Float32(0)), MQ_BIG) if v == v else MQ_BIG
-                    part_i[unsafe_offset = o + t] = bi[a * K + t]
+                    # (a sum past MQ_BIG, the query's norm being past float32's range, is an empty place: what is left
+                    # empty the search fills by row, rows_filled_fast.mojo, and the certified search answers by tiles)
+                    var held = v < MQ_BIG
+                    part_d[unsafe_offset = o + t] = max(v, Float32(0)) if held else MQ_BIG
+                    part_i[unsafe_offset = o + t] = bi[a * K + t] if held else UInt32(0xFFFFFFFF)
 
 
 def fast_mma_norms_kernel(
@@ -488,7 +489,7 @@ def fast_mma_bigd_kernel[K: Int, A: Int](
                     comptime for jj in range(2 * GB):
                         if j == jj:
                             cd = cv[a * 2 * GB + jj]
-                    if cd <= thr[a]:
+                    if cd <= thr[a] and cd > -MQ_BIG:  # (-inf: a product past float32's range, no distance)
                         var ci = UInt32(base + 8 * (g * GB + (j >> 1)) + fcol + (j & 1))
                         comptime for t in range(K):
                             if t < k and _worse(bd[a * K + t], bi[a * K + t], cd, ci):
@@ -557,10 +558,11 @@ def fast_mma_bigd_kernel[K: Int, A: Int](
             comptime for t in range(K):
                 if t < k:
                     var v = bd[a * K + t] + qn
-                    # (a query's norm past float32's range: -inf + inf is no number, which `max` made 0, the nearest, and
-                    # a sum past MQ_BIG was never merged, so its place kept no row's number: both are MQ_BIG, the last)
-                    part_d[unsafe_offset = o + t] = min(max(v, Float32(0)), MQ_BIG) if v == v else MQ_BIG
-                    part_i[unsafe_offset = o + t] = bi[a * K + t]
+                    # (a sum past MQ_BIG, the query's norm being past float32's range, is an empty place: what is left
+                    # empty the search fills by row, rows_filled_fast.mojo, and the certified search answers by tiles)
+                    var held = v < MQ_BIG
+                    part_d[unsafe_offset = o + t] = max(v, Float32(0)) if held else MQ_BIG
+                    part_i[unsafe_offset = o + t] = bi[a * K + t] if held else UInt32(0xFFFFFFFF)
 
 
 def fast_mma_merge_kernel[K: Int](
