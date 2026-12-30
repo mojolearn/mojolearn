@@ -221,11 +221,6 @@ struct MemberStore[S: Movable & Defaultable & Deinitable, name: StaticString, ve
         return rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
 
     @staticmethod
-    def store_address() raises -> Int:
-        """A stable nonzero address of the store (a publisher word)."""
-        return Int(Self.SLOT.get_or_create_ptr())
-
-    @staticmethod
     def held_count() raises -> Int:
         """The cells handed out so far (live or free), read under the caller's `lock_word()` lock."""
         return Self.SLOT.get_or_create_ptr()[].count

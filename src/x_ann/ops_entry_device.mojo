@@ -13,11 +13,9 @@ table entry is called with the GIL already released by its caller (the
 resident operations with it held, see the table's module note); nothing
 here touches Python.
 """
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.hostptr import f32_ptr, i32_ptr, read_f32, read_i32
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.shared_slot import SharedSlot
 from x_ann.neighbors_entry_table_ann import (
     ANN_OP_INDEX_PREPARE, ANN_OP_INDEX_SEARCH, ANN_OP_INDEX_RELEASE, ANN_OP_INDEX_EXPORT_CODES,
     ANN_OP_IVF_PQ_SEARCH, ANN_OP_IVF_SQ_SEARCH, ANN_OP_IVF_RABITQ_SEARCH, ANN_OP_CAGRA_SEARCH,
@@ -449,16 +447,3 @@ def _ann_ops_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     except problem:
         native_descriptor_report(problem, context, sink)
         return 1
-
-
-struct AnnOpsDeviceAPI(Defaultable, Movable):
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(ann_ops_device_v1)
-
-
-comptime _OPS_SLOT = "MojolearnAnnOpsDeviceIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnAnnOpsDeviceFastV1"
-# The publisher identity of this image's table (its entry list's address).
-comptime ANN_OPS_DEVICE_API = SharedSlot[AnnOpsDeviceAPI, _OPS_SLOT]

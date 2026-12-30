@@ -5,7 +5,6 @@ from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorErr
 from core.native_descriptor_call import native_descriptor_report
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
 
-comptime KDE_NATIVE_ABI = "mojolearn.kde.native.v1"
 comptime KDE_NATIVE_COUNT = 10
 comptime KDE_MODE = 0
 comptime KDE_VENDOR = 1
@@ -195,16 +194,6 @@ def kde_native_v1[K: KDENativeKernels](operation: Int, aa: Int, na: Int,
     pp: Int, np: Int, ff: Int, nf: Int, result: Int, context: Int,
     sink: NativeDescriptorError) abi("C") -> Int:
     return kde_native_dispatch[K](operation, aa, na, pp, np, ff, nf, result, context, sink)
-
-
-struct KDEProviderAPI[K: KDENativeKernels](Defaultable, Movable):
-    var name: String
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.name = String(KDE_NATIVE_ABI)
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(kde_native_v1[Self.K])
 
 
 @fieldwise_init

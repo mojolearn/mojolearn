@@ -8,7 +8,6 @@ GIL released. The fit is x_cluster/harmony.mojo `harmony_fit` on that binding's 
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
 
-comptime HARMONY_ABI = "mojolearn.harmony.native.v1"
 comptime HARMONY_COUNT = 2
 comptime HARMONY_MODE = 0
 comptime HARMONY_FIT = 1

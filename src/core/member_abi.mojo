@@ -4,9 +4,9 @@
 runs a member estimator (model selection, the parallel drivers, bagging,
 AdaBoost, stacking and voting, the multi-output and calibration wrappers).
 
-There is exactly one, defined here. A family PUBLISHES one entry per image
-(tier, vendor) in its member table; a caller RESOLVES that entry once, when it
-unpacks the member, and afterwards calls it with typed values only. No call
+There is exactly one, defined here. A family's route rows NAME its one entry
+per column (`member_route_rows_*.mojo`); a caller RESOLVES that entry once,
+when it admits the member, and afterwards calls it with typed values only. No call
 of this interface holds, reads or returns a Python object, and none calls the
 member's Python door (docs/plans/PYTHON_AT_THE_BOUNDARY.md sections 2.5, 3).
 
@@ -44,8 +44,7 @@ capability mask for `MEMBER_OP_CAPABILITIES`. A refusal is the entry's error
 text, raised by `member_call` in the caller.
 
 VERSION 2 (2026-11-21; MEMBER-ABI-V2.md is the recipe). One ABI for every
-family: the family numbers and their table slots are in
-core/member_families.mojo (generated; no family edits this file).
+family: the family numbers are in core/member_families.mojo.
   * CLASSIFIERS: the caller encodes the labels once; `y` holds the codes
     0 .. classes-1 (any element type the family documents) and
     `call.classes` the class count at `MEMBER_OP_FIT`. The state keeps the
@@ -150,7 +149,7 @@ core/member_device_io.mojo (`member_handoff_new` / `_free`, `member_x_word`, `me
   * BITS: a slot holds the bytes a host block would hold (a byte copy each way), so a chain run on hand-off views
     gives the bits of the same steps run by hand on host blocks.
 
-SERIAL BY NATURE: publication and resolution are metadata operations with no
+SERIAL BY NATURE: resolution is a metadata operation with no
 independent units. The member operations themselves are the family's RUN and
 parallel inside as that family is; a caller runs independent members (folds,
 candidates, bagged members) on its own workers, one `MemberCall` per worker.
@@ -158,11 +157,7 @@ candidates, bagged members) on its own workers, one `MemberCall` per worker.
 from core.device_route import DeviceRoute, DEVICE_CPU
 from core.entry_table import EntryRef, entry_ref_call, entry_ref_unresolved
 from core.device_work_lock import DeviceWorkHold
-from core.member_families import (
-    MEMBER_OPERATION_COUNT, MEMBER_FAMILIES_LIMIT, member_table, member_table_resolve, member_family_name,
-    MEMBER_FAMILY_ENSEMBLE,
-)
-from core.native_descriptor_abi import NativeDescriptorCall
+from core.member_families import MEMBER_OPERATION_COUNT, member_family_name, MEMBER_FAMILY_ENSEMBLE
 # THE DTYPE WORDS (moved unchanged to the leaf core/member_dtypes.mojo, 2026-12-14), imported back so every importer of
 # this module finds them here as before
 from core.member_dtypes import (
@@ -1573,15 +1568,6 @@ def member_fit_own(plan: MemberPlan, mut call: MemberCall):
     member_fit_lent(plan, call)
 
 
-def member_publish[family: Int](mode: Int, vendor: Int, publisher: Int, entry: NativeDescriptorCall) raises:
-    """Publish a family's member entry for the image (`mode` 1 identical /
-    0 fast, `vendor` 0 CPU, 1 Metal, 2 CUDA, 3 HIP). Called once from the
-    image's module initialization, after its kernel tables are published;
-    `publisher` is any stable nonzero address of the image."""
-    comptime assert family >= 0 and family < MEMBER_FAMILIES_LIMIT, "unknown member family"
-    _ = member_table[family, 1](mode, vendor, publisher, entry)
-
-
 def member_call(member: MemberRef, operation: Int, mut call: MemberCall) raises -> Int:
     """One member operation: one indirect call, the `MemberCall` passed by
     address from the caller's frame. No heap allocation, no table read. A
@@ -1598,28 +1584,6 @@ def member_call(member: MemberRef, operation: Int, mut call: MemberCall) raises 
     # Integer addresses carry no lifetime: keep the envelope past the call.
     _ = address
     return result
-
-
-def member_resolve[family: Int](route: DeviceRoute) raises -> MemberRef:
-    """The member entry of the image `route` resolved to (its `mode` and
-    `vendor` words), read ONCE per member by the caller's UNPACK, with its
-    capability mask. Every refusal of the table (the family's image is not
-    loaded, the ABI differs) happens here, never at call time."""
-    var entry = member_table[family, 0](route.mode, route.vendor, 0, entry_ref_unresolved().call)
-    var probe = MemberCall(route)
-    var member = MemberRef(entry, 0)
-    member.capabilities = member_call(member, MEMBER_OP_CAPABILITIES, probe)
-    return member
-
-
-def member_resolve_family(family: Int, route: DeviceRoute) raises -> MemberRef:
-    """`member_resolve` for a family number read at run time from the
-    member's class (bindings/member_boundary_door.mojo)."""
-    var entry = member_table_resolve(family, route.mode, route.vendor, entry_ref_unresolved().call)
-    var probe = MemberCall(route)
-    var member = MemberRef(entry, 0)
-    member.capabilities = member_call(member, MEMBER_OP_CAPABILITIES, probe)
-    return member
 
 
 def member_call_of(plan: MemberPlan, state: Int = 0) raises -> MemberCall:

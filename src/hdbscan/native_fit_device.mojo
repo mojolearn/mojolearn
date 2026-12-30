@@ -2,9 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Original dedicated HDBSCAN device fit/preparation doors, without Python transport."""
 from core.hostptr import f32_ptr, i32_ptr
-from core.shared_slot import SharedSlot
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
-from hdbscan.hdbscan_fit_api import HDBSCAN_FIT_ABI, HdbscanFitRequest, HdbscanFitState, HdbscanPredictionState
+from core.native_descriptor_abi import NativeDescriptorError
+from hdbscan.hdbscan_fit_api import HdbscanFitRequest, HdbscanFitState, HdbscanPredictionState
 from hdbscan.native_fit_dispatch import HdbscanFitBackend, hdbscan_fit_dispatch
 from hdbscan.impl.hdbscan_door_impl import hdbscan_fit_door_run, prediction_data_door_run
 from checks.numerics import GLOBAL_NUMERIC_MODE
@@ -79,17 +78,3 @@ def hdbscan_fit_device_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
 def _hdbscan_fit_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     return hdbscan_fit_dispatch[HdbscanFitDeviceBackend](operation, aa, na, pp, np, ff, nf, result, context, sink)
-
-
-struct HdbscanFitDeviceAPI(Defaultable, Movable):
-    var name: String
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.name = String(HDBSCAN_FIT_ABI)
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(hdbscan_fit_device_v1)
-
-
-comptime HDBSCAN_FIT_DEVICE_API = SharedSlot[HdbscanFitDeviceAPI,
-    ("MojolearnHdbscanFitDeviceIdenticalV1" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnHdbscanFitDeviceFastV1")]
