@@ -4,14 +4,14 @@
 # oracle-invariant: mojolearn.cross_vendor.Coordinator
 # oracle-invariant: mojolearn.cross_vendor.Worker
 """Loopback contracts of the typed cross-vendor run
-(bindings/cross_vendor_native_run.mojo): one gathered step and one chained
+(training/cross_vendor_native_run.mojo): one gathered step and one chained
 step of a real coordinator and real workers over local socket pairs.
 
 Each worker runs its typed command handling on a `ParallelByteSession` whose
 schedule table is the stand-in of the byte session suite (it answers each
 operation and computes no model arithmetic; the gradients and folded totals
 are fixture values placed in the worker's buffers). The gathered fold is the
-base image's host `fold_pair_f32`.
+CPU column's parallel base entry's ordered fold.
 
 One step of the coordinator is one call that waits for its workers, so the
 two sides cannot alternate inside one thread. The fixture closes the loop
@@ -32,16 +32,18 @@ from std.ffi import c_int, external_call
 from core.sha256 import sha256_hex_addr
 from core.transport_header import TransportHeader
 from checks.numerics import GLOBAL_NUMERIC_MODE
-from parallel.parallel_base_entry_host import publish_parallel_base_host
+from core.entry_table import EntryRef, entry_ref_word
+from core.parallel_entry_table import PB_OPERATION_COUNT
+from parallel.parallel_base_entry_host import parallel_base_host_v1
 from core.native_posix_transport_run import posix_close, posix_socket_prepare
 from core.native_transport_run import transport_send_words, transport_receive_into
 from parallel.parallel_byte_native_run import ParallelByteSession, PARALLEL_REPLICA
 from training.cross_vendor_native_run import (
     CROSS_PROTOCOL, CROSS_SCHEME_V1, CROSS_DEFECT_NONE, CROSS_CONTINUE, CROSS_COMMIT, CROSS_DONE, CROSS_HOST_FOLD,
     CrossCoordinatorState, CrossWorkerState,
-    cross_header_put_floats, cross_fold_into,
-    cross_coordinator_clear, cross_coordinator_admit, cross_coordinator_step, cross_coordinator_done,
-    cross_worker_begin, cross_worker_end, cross_worker_receive, cross_worker_command, cross_worker_host_fold,
+    cross_header_put_floats, cross_fold_into_with,
+    cross_coordinator_clear, cross_coordinator_admit, cross_coordinator_step_with, cross_coordinator_done,
+    cross_worker_begin, cross_worker_end, cross_worker_receive, cross_worker_command, cross_worker_host_fold_with,
     cross_worker_reply,
 )
 from checks.native_tests.parallel_byte_stand_in import (
@@ -55,6 +57,11 @@ comptime NT = 12
 comptime BATCH = 2
 comptime WIDTH = 3
 comptime WAIT = 20.0
+
+
+def fold_entry() -> EntryRef:
+    """The CPU column's parallel base entry, as training/cross_vendor_trainer_member.mojo `cross_fold_entry` names it."""
+    return EntryRef(parallel_base_host_v1, entry_ref_word(Int(GLOBAL_NUMERIC_MODE), 0, PB_OPERATION_COUNT))
 
 
 def same(a: Int, b: Int, count: Int) -> Bool:
@@ -139,8 +146,6 @@ def worker(name: String, var shards: List[Int], chained: Bool, fd: Int, feed: In
     w.shards = shards^
     w.chained = chained
     w.scheme = CROSS_SCHEME_V1
-    w.fold_mode = Int(GLOBAL_NUMERIC_MODE)
-    w.fold_vendor = 0
     w.fd = fd
     w.socket_timeout = WAIT
     w.feed.address = feed
@@ -159,7 +164,7 @@ def serve(mut w: CrossWorkerState, mut trainer: ParallelByteSession) raises -> I
     cross_worker_receive(w)
     var code = cross_worker_command(w, trainer)
     if code == CROSS_HOST_FOLD:
-        cross_worker_host_fold(w)
+        cross_worker_host_fold_with(w, fold_entry())
     cross_worker_reply(w)
     return code
 
@@ -174,7 +179,7 @@ def serve_refusal(mut w: CrossWorkerState, mut trainer: ParallelByteSession) -> 
 
 def step_refusal(mut c: CrossCoordinatorState, step: Int) -> String:
     try:
-        cross_coordinator_step(c, step)
+        cross_coordinator_step_with(c, step, fold_entry())
     except problem:
         return String(problem)
     return String("")
@@ -187,8 +192,6 @@ def group(mut c: CrossCoordinatorState, workers: Int, shards: Int, chained: Bool
     c.max_bytes = 1048576
     c.n_total = N
     c.completed = STEP_AT_OPEN
-    c.fold_mode = Int(GLOBAL_NUMERIC_MODE)
-    c.fold_vendor = 0
     cross_coordinator_clear(c)
 
 
@@ -249,7 +252,7 @@ def gathered(ca: Int, wa: Int, cb: Int, wb: Int) raises:
         b.held[i] = grads[N + i]
     var expected = List[Float32](length=N, fill=Float32(0))
     var total = Int(expected.unsafe_ptr())
-    cross_fold_into(Int(GLOBAL_NUMERIC_MODE), 0, total, Int(grads.unsafe_ptr()), Int(grads.unsafe_ptr()), 1, 3, N)
+    cross_fold_into_with(fold_entry(), total, Int(grads.unsafe_ptr()), Int(grads.unsafe_ptr()), 1, 3, N)
     var total_hash = sha256_hex_addr(total, 4 * N)
 
     # The workers, on the frames a coordinator sends.
@@ -271,7 +274,7 @@ def gathered(ca: Int, wa: Int, cb: Int, wb: Int) raises:
     join(c, String("a"), ca, a_shards, False)
     join(c, String("b"), cb, b_shards, False)
     cross_coordinator_admit(c)
-    cross_coordinator_step(c, step)
+    cross_coordinator_step_with(c, step, fold_entry())
     require(c.row_total_hash == total_hash and same(Int(c.total.unsafe_ptr()), total, 4 * N),
             "gathered: the coordinator folds the shards in logical order 0, 1, 2")
     require(len(c.row_losses) == 3 and c.row_losses[0] == 2.5 and c.row_losses[1] == 2.5 and c.row_losses[2] == 2.5,
@@ -354,7 +357,7 @@ def chained(ca: Int, wa: Int, cb: Int, wb: Int) raises:
     join(c, String("a"), ca, a_shards, True)
     cross_coordinator_admit(c)
     require(c.order[0] == 1 and c.order[1] == 0, "chained: the group is ordered by first shard")
-    cross_coordinator_step(c, step)
+    cross_coordinator_step_with(c, step, fold_entry())
     require(c.row_total_hash == total_hash and same(Int(c.total.unsafe_ptr()), total, 4 * N),
             "chained: the coordinator's total is the last worker's fold")
     require(len(c.row_losses) == 2 and c.row_losses[0] == 2.5 and c.row_losses[1] == 2.5, "chained: one loss per logical shard")
@@ -512,8 +515,6 @@ def fixture(unit: Int) raises:
 
 
 def test_loopback() raises:
-    # The base image's host fold entry, published once before the fixtures (idempotent).
-    publish_parallel_base_host()
     check_cases("cross_vendor_loopback", CROSS_VENDOR_LOOPBACK_FIXTURES, fixture)
 
 

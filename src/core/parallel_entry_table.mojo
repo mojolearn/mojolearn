@@ -1,72 +1,47 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""Tier/vendor-qualified native tables of the parallel owners
-(lane calltable-parallel-archive, 2026-11-11).
+"""The operations, request layouts and typed calls of the parallel entries
+(lane calltable-parallel-archive, 2026-11-11). Two families, one entry a
+column each:
 
-Modeled on `core/trees_entry_table.mojo`: the same `core/entry_table.mojo`
-publication and lookup, separate slot names. Two families:
-
-  PARALLEL_TABLE_BASE  published by the base image (`_mojolearn` on a GPU
-                       vendor, `_mojolearn_core_host` on the CPU) from
-                       `bindings/parallel_base_entry_{device,host}.mojo`;
-                       called by `bindings/cross_vendor_native.mojo` (the
-                       coordinator fold) and `bindings/parallel_shard_native.mojo`
-                       (the forest offset merge and the reference top-k merge).
-  PARALLEL_TABLE_IVF   published by the IVF image (`_mojolearn_ivf`,
-                       `_mojolearn_ivf_host`) from
-                       `bindings/parallel_ivf_entry_{device,host}.mojo`; called
-                       by the distributed IVF index in
-                       `bindings/parallel_shard_native.mojo`.
-
-A caller reads the slot of the image Python connected (its key is recorded
-once at import by `python/mojolearn/_native_table_key.py`) and calls the
-pointer with plain addresses and words; no Python object crosses.
+  PARALLEL_TABLE_BASE  parallel/parallel_base_entry_{device,host}.mojo: the
+                       cross-vendor coordinator's and workers' ordered fold
+                       (training/cross_vendor_trainer_member.mojo), the forest
+                       offset merge and the reference top-k merge.
+  PARALLEL_TABLE_IVF   ivf/parallel_ivf_entry_{device,host}.mojo: the shard
+                       plan, the shard merge and the distances' finalization
+                       of a distributed IVF index.
 
 Request layouts (a: addresses, p: Int words, no Float64 words):
   PB_REBASE_OFFSETS    a [raw, lens, out]           p [n_raw, parts, n_out]    -> 0
   PB_TOPK_MERGE_F32    a [table, out_dist, out_idx] p [shards, queries, k]     -> 0, 1 or 2
   PB_ORDERED_FOLD_F32  a [dst, shard_table]         p [n, shards]              -> fold status
                        (shard_table: an Int64 array of `shards` buffer addresses in logical
-                       order; lane vdf-linalg, base ABI v2: it replaced PB_FOLD_PAIR_F32, one
-                       call per shard, whose device form moved dst both ways per shard)
+                       order; lane vdf-linalg)
   PI_SHARD_PLAN        a [ind, offs, soff, local, map]  p [n, n_lists, shards] -> 0, 1 or 2
   PI_MERGE_SHARDS      a [dist, ids, counts, (d, i, c, map) * shards]
                        p [shards, m, k, rows * shards]                         -> merge status
   PI_FINALIZE          a [distances]                p [count, metric]          -> 0
-
-Extending a layout requires a new V suffix, never a new loader. Publication
-and lookup are small metadata operations with no independent numerical work
-to split.
 """
-from core.entry_table import EntryRef, entry_ref_call, entry_ref_word, entry_table_publish, entry_table_read
-from core.native_descriptor_abi import NativeDescriptorCall
+from core.entry_table import EntryRef, entry_ref_call
 
 comptime PARALLEL_TABLE_BASE = 0
 comptime PARALLEL_TABLE_IVF = 1
 
-comptime PARALLEL_BASE_ABI = "mojolearn.parallel.base.v2"
 comptime PB_ORDERED_FOLD_F32 = 0
 comptime PB_REBASE_OFFSETS = 1
 comptime PB_TOPK_MERGE_F32 = 2
 comptime PB_OPERATION_COUNT = 3
 
-comptime PARALLEL_IVF_ABI = "mojolearn.parallel.ivf.v1"
 comptime PI_SHARD_PLAN = 0
 comptime PI_MERGE_SHARDS = 1
 comptime PI_FINALIZE = 2
 comptime PI_OPERATION_COUNT = 3
 
 
-@fieldwise_init
-struct ParallelEntryKey(Copyable, Movable):
-    var mode: Int
-    var vendor: Int
-
-
 def parallel_entry_vendor(vendor: StaticString) -> Int:
-    """The key's vendor word for an image's vendor read-back: 0 cpu,
-    1 metal, 2 cuda, 3 hip, else -1 (a build with no GPU target publishes
-    nothing). `python/mojolearn/_native_table_key.py` applies the same map."""
+    """The vendor word of an entry's layout word: 0 cpu, 1 metal, 2 cuda,
+    3 hip, else -1."""
     if vendor == "cpu":
         return 0
     if vendor == "metal":
@@ -76,11 +51,6 @@ def parallel_entry_vendor(vendor: StaticString) -> Int:
     if vendor == "hip":
         return 3
     return -1
-
-
-def _parallel_key_check(key: ParallelEntryKey) raises:
-    if key.mode < 0 or key.mode > 1 or key.vendor < 0 or key.vendor > 3:
-        raise Error("native parallel entries: invalid tier/vendor key")
 
 
 def parallel_check_spans(family: Int, operation: Int, aa: Int, na: Int, pp: Int, np: Int,
@@ -121,124 +91,9 @@ def parallel_check_spans(family: Int, operation: Int, aa: Int, na: Int, pp: Int,
         raise Error("native parallel entry: request spans differ from operation " + String(operation))
 
 
-def parallel_table_publish(family: Int, key: ParallelEntryKey, publisher: Int,
-    entry: NativeDescriptorCall) raises:
-    _parallel_key_check(key)
-    var schemas: List[String] = [String(PARALLEL_BASE_ABI if family == PARALLEL_TABLE_BASE else PARALLEL_IVF_ABI)]
-    var operations: List[Int] = [PB_OPERATION_COUNT if family == PARALLEL_TABLE_BASE else PI_OPERATION_COUNT]
-    var entries: List[NativeDescriptorCall] = [entry]
-    _parallel_publish(family, key, publisher, schemas, operations, entries)
-    _ = schemas
-    _ = operations
-    _ = entries
-
-
-def _parallel_publish(family: Int, key: ParallelEntryKey, publisher: Int,
-    schemas: List[String], operations: List[Int], entries: List[NativeDescriptorCall]) raises:
-    if family == PARALLEL_TABLE_BASE:
-        if key.vendor == 0 and key.mode == 1:
-            entry_table_publish["MojolearnEntriesParallelBaseIdenticalCPUV1"](key.mode, key.vendor, publisher, schemas, operations, entries)
-            return
-        if key.vendor == 0 and key.mode == 0:
-            entry_table_publish["MojolearnEntriesParallelBaseFastCPUV1"](key.mode, key.vendor, publisher, schemas, operations, entries)
-            return
-        if key.vendor == 1 and key.mode == 1:
-            entry_table_publish["MojolearnEntriesParallelBaseIdenticalMetalV1"](key.mode, key.vendor, publisher, schemas, operations, entries)
-            return
-        if key.vendor == 1 and key.mode == 0:
-            entry_table_publish["MojolearnEntriesParallelBaseFastMetalV1"](key.mode, key.vendor, publisher, schemas, operations, entries)
-            return
-        if key.vendor == 2 and key.mode == 1:
-            entry_table_publish["MojolearnEntriesParallelBaseIdenticalCUDAV1"](key.mode, key.vendor, publisher, schemas, operations, entries)
-            return
-        if key.vendor == 2 and key.mode == 0:
-            entry_table_publish["MojolearnEntriesParallelBaseFastCUDAV1"](key.mode, key.vendor, publisher, schemas, operations, entries)
-            return
-        if key.vendor == 3 and key.mode == 1:
-            entry_table_publish["MojolearnEntriesParallelBaseIdenticalHIPV1"](key.mode, key.vendor, publisher, schemas, operations, entries)
-            return
-        if key.vendor == 3 and key.mode == 0:
-            entry_table_publish["MojolearnEntriesParallelBaseFastHIPV1"](key.mode, key.vendor, publisher, schemas, operations, entries)
-            return
-    if family == PARALLEL_TABLE_IVF:
-        if key.vendor == 0 and key.mode == 1:
-            entry_table_publish["MojolearnEntriesParallelIvfIdenticalCPUV1"](key.mode, key.vendor, publisher, schemas, operations, entries)
-            return
-        if key.vendor == 0 and key.mode == 0:
-            entry_table_publish["MojolearnEntriesParallelIvfFastCPUV1"](key.mode, key.vendor, publisher, schemas, operations, entries)
-            return
-        if key.vendor == 1 and key.mode == 1:
-            entry_table_publish["MojolearnEntriesParallelIvfIdenticalMetalV1"](key.mode, key.vendor, publisher, schemas, operations, entries)
-            return
-        if key.vendor == 1 and key.mode == 0:
-            entry_table_publish["MojolearnEntriesParallelIvfFastMetalV1"](key.mode, key.vendor, publisher, schemas, operations, entries)
-            return
-        if key.vendor == 2 and key.mode == 1:
-            entry_table_publish["MojolearnEntriesParallelIvfIdenticalCUDAV1"](key.mode, key.vendor, publisher, schemas, operations, entries)
-            return
-        if key.vendor == 2 and key.mode == 0:
-            entry_table_publish["MojolearnEntriesParallelIvfFastCUDAV1"](key.mode, key.vendor, publisher, schemas, operations, entries)
-            return
-        if key.vendor == 3 and key.mode == 1:
-            entry_table_publish["MojolearnEntriesParallelIvfIdenticalHIPV1"](key.mode, key.vendor, publisher, schemas, operations, entries)
-            return
-        if key.vendor == 3 and key.mode == 0:
-            entry_table_publish["MojolearnEntriesParallelIvfFastHIPV1"](key.mode, key.vendor, publisher, schemas, operations, entries)
-            return
-    raise Error("native parallel entries: unsupported execution key")
-
-
-def parallel_table_entry(family: Int, key: ParallelEntryKey) raises -> NativeDescriptorCall:
-    _parallel_key_check(key)
-    var schema = String(PARALLEL_BASE_ABI if family == PARALLEL_TABLE_BASE else PARALLEL_IVF_ABI)
-    var operations = PB_OPERATION_COUNT if family == PARALLEL_TABLE_BASE else PI_OPERATION_COUNT
-    if family == PARALLEL_TABLE_BASE:
-        if key.vendor == 0 and key.mode == 1:
-            return entry_table_read["MojolearnEntriesParallelBaseIdenticalCPUV1"](key.mode, key.vendor, 0, schema, operations)
-        if key.vendor == 0 and key.mode == 0:
-            return entry_table_read["MojolearnEntriesParallelBaseFastCPUV1"](key.mode, key.vendor, 0, schema, operations)
-        if key.vendor == 1 and key.mode == 1:
-            return entry_table_read["MojolearnEntriesParallelBaseIdenticalMetalV1"](key.mode, key.vendor, 0, schema, operations)
-        if key.vendor == 1 and key.mode == 0:
-            return entry_table_read["MojolearnEntriesParallelBaseFastMetalV1"](key.mode, key.vendor, 0, schema, operations)
-        if key.vendor == 2 and key.mode == 1:
-            return entry_table_read["MojolearnEntriesParallelBaseIdenticalCUDAV1"](key.mode, key.vendor, 0, schema, operations)
-        if key.vendor == 2 and key.mode == 0:
-            return entry_table_read["MojolearnEntriesParallelBaseFastCUDAV1"](key.mode, key.vendor, 0, schema, operations)
-        if key.vendor == 3 and key.mode == 1:
-            return entry_table_read["MojolearnEntriesParallelBaseIdenticalHIPV1"](key.mode, key.vendor, 0, schema, operations)
-        if key.vendor == 3 and key.mode == 0:
-            return entry_table_read["MojolearnEntriesParallelBaseFastHIPV1"](key.mode, key.vendor, 0, schema, operations)
-    if family == PARALLEL_TABLE_IVF:
-        if key.vendor == 0 and key.mode == 1:
-            return entry_table_read["MojolearnEntriesParallelIvfIdenticalCPUV1"](key.mode, key.vendor, 0, schema, operations)
-        if key.vendor == 0 and key.mode == 0:
-            return entry_table_read["MojolearnEntriesParallelIvfFastCPUV1"](key.mode, key.vendor, 0, schema, operations)
-        if key.vendor == 1 and key.mode == 1:
-            return entry_table_read["MojolearnEntriesParallelIvfIdenticalMetalV1"](key.mode, key.vendor, 0, schema, operations)
-        if key.vendor == 1 and key.mode == 0:
-            return entry_table_read["MojolearnEntriesParallelIvfFastMetalV1"](key.mode, key.vendor, 0, schema, operations)
-        if key.vendor == 2 and key.mode == 1:
-            return entry_table_read["MojolearnEntriesParallelIvfIdenticalCUDAV1"](key.mode, key.vendor, 0, schema, operations)
-        if key.vendor == 2 and key.mode == 0:
-            return entry_table_read["MojolearnEntriesParallelIvfFastCUDAV1"](key.mode, key.vendor, 0, schema, operations)
-        if key.vendor == 3 and key.mode == 1:
-            return entry_table_read["MojolearnEntriesParallelIvfIdenticalHIPV1"](key.mode, key.vendor, 0, schema, operations)
-        if key.vendor == 3 and key.mode == 0:
-            return entry_table_read["MojolearnEntriesParallelIvfFastHIPV1"](key.mode, key.vendor, 0, schema, operations)
-    raise Error("native parallel entries: unsupported execution key")
-
-
-def parallel_ref(family: Int, key: ParallelEntryKey) raises -> EntryRef:
-    """The keyed image's entry of `family`, resolved once (lane
-    entry-table-zero-alloc); the table refusals raise here."""
-    var operations = PB_OPERATION_COUNT if family == PARALLEL_TABLE_BASE else PI_OPERATION_COUNT
-    return EntryRef(parallel_table_entry(family, key), entry_ref_word(key.mode, key.vendor, operations))
-
-
 # ---------------------------------------------------------------- typed calls
 # The callers' side: plain addresses and words in the documented layout, one
-# indirect call through the entry the caller resolved once (`parallel_ref`),
+# indirect call through the entry the caller names,
 # the provider's refusal text raised unchanged. The caller keeps every
 # addressed buffer alive until return.
 
