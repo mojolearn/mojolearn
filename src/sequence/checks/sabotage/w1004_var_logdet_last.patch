@@ -1,13 +1,13 @@
 diff --git a/sequence/vecar.mojo b/sequence/vecar.mojo
 --- a/sequence/vecar.mojo
 +++ b/sequence/vecar.mojo
-@@ -145,7 +145,8 @@ def op_var_logdet(t: Int, a: Args):
+@@ -143,7 +143,8 @@
+         return
      for j in range(K):  # the model's variables
          st(a.p1, j, ld(a.p0, j * K + j))
-     # (first compile check, 2026-12-30) the fold takes a pointer of any origin; a.p1 is the kernel's untracked one
--    st(a.p2, 0, logdet_serial(MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(a.p1)), K))
+-    st(a.p2, 0, logdet_serial(a.p1, K))
 +    # SABOTAGE w1004-var-logdet-last (lane w1004): the determinant without the last variable (both columns)
-+    st(a.p2, 0, logdet_serial(MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(a.p1)), K - 1))
- 
- 
++    st(a.p2, 0, logdet_serial(a.p1, K - 1))
+
+
  def op_rowscale(t: Int, a: Args):
