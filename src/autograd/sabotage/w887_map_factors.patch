@@ -22,10 +22,11 @@ diff --git a/kernel_methods/rules_kernels.mojo b/kernel_methods/rules_kernels.mo
 -        return p.scale(pulled, Float32(2.0 * k.gamma))
 +        return p.scale(pulled, Float32(k.gamma))  # SABOTAGE w887-map-factors (lane w887): the squared distance's 2 left out of the Gaussian kernel's derivative
      if k.kind == "chi2":
-@@ -203,2 +203,2 @@
-     var total = _over_marks(p, m, side)
--    return p.scale(total, Float32(-k.gamma))
-+    return p.scale(total, Float32(k.gamma))  # SABOTAGE w887-map-factors (lane w899): the Laplacian kernel's sign
+@@ -202,3 +202,3 @@
+     var side = p.sign(apart)
+-    var total = _over_marks(p, m, side)
++    var total = p.scale(_over_marks(p, m, side), Float32(-1))  # SABOTAGE w887-map-factors (lane w899): the Laplacian kernel's sign
+     return p.scale(total, Float32(-k.gamma))
 @@ -215,3 +215,3 @@
      var weighted = _over_marks(p, w, square)
 -    var four = p.scale(weighted, Float32(4))
@@ -36,16 +37,17 @@ diff --git a/kernel_methods/rules_kernels.mojo b/kernel_methods/rules_kernels.mo
 -            var others = p.pattern(p.dim(w, 0), RULE_NE)
 +            var others = p.full([p.dim(w, 0), p.dim(w, 0)], Float32(1))  # SABOTAGE w887-map-factors (lane w899a): a row with itself counted
              given = p.mul(w, others)
-@@ -689,2 +689,2 @@
+@@ -689,2 +689,4 @@
      var pulled = _towards(p, weight, x, s)
--    return read_of.over_lengths(p, k, pulled, True)
-+    return read_of.over_lengths(p, k, pulled, False)  # SABOTAGE w887-map-factors (lane w899): over the length scale once for its square
-@@ -1108,3 +1108,3 @@
++    if len(k.numbers) >= 0:  # SABOTAGE w887-map-factors (lane w899): over the length scale once for its square
++        return read_of.over_lengths(p, k, pulled, False)
+     return read_of.over_lengths(p, k, pulled, True)
+@@ -1108,3 +1110,3 @@
      var dz = p.reshape(g, [n, c])
 -    dz = p.mul(dz, spread)
 +    dz = p.scale(dz, Float32(2))  # SABOTAGE w887-map-factors (lane w899)
      var turned = p.transpose(weights)
-@@ -1199,3 +1199,3 @@
+@@ -1199,3 +1201,3 @@
          var total = p.sum(height, [1])
 -        share = p.div(slope, total)
 +        share = p.scale(slope, Float32(1))  # SABOTAGE w887-map-factors (lane w899): the density itself for its logarithm
@@ -169,10 +171,11 @@ diff --git a/mcrisk/rule_rows_copulas.mojo b/mcrisk/rule_rows_copulas.mojo
 -    var part_of = p.div(x, most)
 +    var part_of = p.scale(x, Float32(1))  # SABOTAGE w887-map-factors (lane w899a): the powers of x itself, which leave float32
      var power = _raised(p, part_of, theta - 1.0)
-@@ -199,2 +199,2 @@
-     var over = p.div(total, u)
--    return p.scale(over, Float32(-1))
-+    return p.scale(over, Float32(1))  # SABOTAGE w887-map-factors (lane w899)
+@@ -198,3 +198,3 @@
+     var total = p.sub(next, third)
+-    var over = p.div(total, u)
++    var over = p.scale(p.div(total, u), Float32(-1))  # SABOTAGE w887-map-factors (lane w899)
+     return p.scale(over, Float32(-1))
 diff --git a/x_fft/rules_spheres.mojo b/x_fft/rules_spheres.mojo
 --- a/x_fft/rules_spheres.mojo
 +++ b/x_fft/rules_spheres.mojo
