@@ -1,18 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""The device column of the x_linear operations table
-(core/linear_entry_table_ext.mojo) and the native bodies the GPU binding's
-Python exports (bindings/_mojolearn_x_linear.mojo) share with it.
-
-Each body is the former Python export's body after its arguments were
-unpacked: the same checks, the same kernels and the same words. The table
-entry is called with the GIL already released by its caller; the Python
-exports release it around the same bodies.
-"""
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+"""The device column of the x_linear entry
+(x_linear/linear_entry_table_ext.mojo has its operations and layouts)."""
+from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.shared_slot import SharedSlot
 from x_linear.linear_entry_table_ext import (
     XL_OP_FLAGS, XL_OP_FIT, XL_OP_DECISION, XL_OP_DECISION_CODES,
     XL_OP_DECISION_ROWS, XL_OP_HUBER_OUT, XL_OP_CLASS_PREP, XL_OP_SPEARMAN,
@@ -262,16 +253,3 @@ def _x_linear_ops_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: 
     except problem:
         native_descriptor_report(problem, context, sink)
         return 1
-
-
-struct XLinearOpsDeviceAPI(Defaultable, Movable):
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(x_linear_ops_device_v1)
-
-
-comptime _OPS_SLOT = "MojolearnXLinearOpsDeviceIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnXLinearOpsDeviceFastV1"
-# The publisher identity of this image's table (its entry list's address).
-comptime XLINEAR_OPS_DEVICE_API = SharedSlot[XLinearOpsDeviceAPI, _OPS_SLOT]

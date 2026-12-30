@@ -8,8 +8,8 @@
 # providers/python/x_decomp_resident_pyapi.mojo call, with the same checks.
 # No numeric change: the same kernels, the same operands, the same order.
 from checks.vendor import COMPILED_VENDOR
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from checks.numerics import GLOBAL_NUMERIC_MODE
+from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
 from x_decomp.cells import F32Ptr
 from x_decomp.device import DevExec
@@ -33,7 +33,7 @@ from x_decomp.qfix import LU_QFIX, TSVD_QFIX
 from x_decomp.s_linalg_fast import s_flags_run
 from x_decomp.descriptor_ops import xd_address_op, xd_is_address_op, xd_f32, xd_float, xd_i32
 from x_decomp.descriptor_schema import (
-    XD_ABI_NAME, XD_MODE, XD_CAPABILITIES, XD_CAP_HOST, XD_CAP_RESIDENT, XD_CAP_DEV_SVD, XD_DEV_ORDER_SMALL,
+    XD_MODE, XD_CAPABILITIES, XD_CAP_HOST, XD_CAP_RESIDENT, XD_CAP_DEV_SVD, XD_DEV_ORDER_SMALL,
     XD_DEV_ALLOC, XD_DEV_FREE, XD_DEV_UPLOAD, XD_DEV_DOWNLOAD, XD_DEV_EW, XD_DEV_GEMM,
     XD_DEV_COLSUM, XD_DEV_ROWSUM, XD_DEV_SQDIST, XD_DEV_MOVE, XD_DEV_ISO_GATHER_MIN, XD_DEV_UPLOAD_FINITE,
     XD_CELL_ADD, XD_CELL_MIN, XD_MV_TAKE_ROWS, XD_MV_TAKE_COLS,
@@ -54,7 +54,6 @@ from x_decomp.decomp_owner_dev import DevDecomp
 from x_decomp.descriptor_mani_device import xd_mani_device_op
 from x_decomp.descriptor_mani_schema import xd_is_mani_op, XD_CAP_DEV_LU, XD_CAP_DEV_EIGH, XD_CAP_LLE_ORDERED
 from gemm.afn_apple_gate import AFN_GEMM_APPLE
-from core.shared_slot import SharedSlot
 
 
 # `xd_iso_gather_min` and `xd_resident_op` moved unchanged to x_decomp/descriptor_resident.mojo (lane
@@ -114,21 +113,3 @@ def _x_decomp_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     except problem:
         native_descriptor_report(problem, context, sink)
         return 1
-
-
-struct XDecompDeviceAPI(Defaultable, Movable):
-    var name: String
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.name = String(XD_ABI_NAME)
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(x_decomp_device_v1)
-
-
-# The extension image owns the table and name borrowed by PyCapsule. A named
-# global is process-wide, so the name carries the image's numeric mode (as
-# x_neighbors/device_ops.mojo names its context): the identical and fast
-# images loaded together must each export their own dispatch function.
-comptime _X_DECOMP_DEVICE_API_NAME = "MojolearnXDecompDeviceAPIIdenticalv1V1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnXDecompDeviceAPIFastv1V1"
-comptime X_DECOMP_DEVICE_API = SharedSlot[XDecompDeviceAPI, _X_DECOMP_DEVICE_API_NAME]

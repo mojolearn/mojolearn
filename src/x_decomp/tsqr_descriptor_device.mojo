@@ -13,16 +13,15 @@
 # order), so the bits are the decomposition table's; the owner, factor and manifold operations are not served
 # (an operation outside this set is refused by `xd_resident_op` as an unknown resident operation).
 from checks.vendor import COMPILED_VENDOR
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from checks.numerics import GLOBAL_NUMERIC_MODE
+from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
-from core.shared_slot import SharedSlot
 from x_decomp.device import DevExec
 from x_decomp.resident import IDN_SVD_RESIDENT
 from x_decomp.descriptor_ops import xd_address_op, xd_is_address_op
 from x_decomp.descriptor_resident import xd_resident_op
 from x_decomp.descriptor_schema import (
-    XD_ABI_NAME, XD_MODE, XD_CAPABILITIES, XD_CAP_HOST, XD_CAP_RESIDENT, XD_CAP_DEV_SVD, XD_VENDOR,
+    XD_MODE, XD_CAPABILITIES, XD_CAP_HOST, XD_CAP_RESIDENT, XD_CAP_DEV_SVD, XD_VENDOR,
     xd_vendor_code, xd_validate_call,
 )
 
@@ -66,19 +65,3 @@ def _x_linear_tsqr_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np:
     except problem:
         native_descriptor_report(problem, context, sink)
         return 1
-
-
-struct XLinearTsqrDeviceAPI(Defaultable, Movable):
-    var name: String
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.name = String(XD_ABI_NAME)
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(x_linear_tsqr_device_v1)
-
-
-# A named global is process-wide: the name carries the image's numeric mode, and differs from the
-# decomposition table's (x_decomp/descriptor_device.mojo), whose image may be loaded in the same process.
-comptime _X_LINEAR_TSQR_DEVICE_API_NAME = "MojolearnXLinearTsqrDeviceAPIIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnXLinearTsqrDeviceAPIFastV1"
-comptime X_LINEAR_TSQR_DEVICE_API = SharedSlot[XLinearTsqrDeviceAPI, _X_LINEAR_TSQR_DEVICE_API_NAME]

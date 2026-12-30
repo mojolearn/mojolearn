@@ -6,13 +6,11 @@ entries over the existing owners (`svc_fit_host_borrowed`,
 `svc_fit` (its 15-value form) and `svc_predict_resident`
 (bindings/_mojolearn_svm.mojo), with the Python argument unpacking removed:
 same checks, same owner calls, same info and status words."""
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.hostptr import f32_ptr, f64_ptr, i32_ptr, read_f32
-from core.shared_slot import SharedSlot
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from svm.svc_native_api import (
-    SVC_DEVICE_ABI, SVC_DEVICE_FIT, SVC_DEVICE_RESIDENT, SVC_DEVICE_FIT_ADDRESSES, SVC_DEVICE_FIT_INTS,
+    SVC_DEVICE_FIT, SVC_DEVICE_RESIDENT, SVC_DEVICE_FIT_ADDRESSES, SVC_DEVICE_FIT_INTS,
     SVC_DEVICE_FIT_FLOATS, SVC_DEVICE_RESIDENT_ADDRESSES, SVC_DEVICE_RESIDENT_INTS, SVC_DEVICE_RESIDENT_FLOATS,
     SVC_DEVICE_COUNT,
 )
@@ -113,17 +111,3 @@ def _svc_device_native_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: In
     except problem:
         native_descriptor_report(problem, context, sink)
         return 1
-
-
-struct SvcDeviceAPI(Defaultable, Movable):
-    var name: String
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.name = String(SVC_DEVICE_ABI)
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(svc_device_native_v1)
-
-
-comptime _SLOT = "MojolearnSvcDeviceIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnSvcDeviceFastV1"
-comptime SVC_DEVICE_API = SharedSlot[SvcDeviceAPI, _SLOT]

@@ -3,17 +3,15 @@
 # Common private descriptor ABI over existing SVC solver/predict owners.
 # No estimator-specific provider, Python dependency or new numerical route.
 from std.memory import unsafe_memcpy
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
 from core.hostptr import f32_ptr, f64_ptr, i32_ptr, read_f32, copy_f32
-from svm.operation_metadata import SVC_ABI_NAME
 from svm.native_descriptor_schema import svc_binary_spans
 from svm.native_epilogue_dispatch import svc_native_epilogue, svc_native_platt, svc_native_splitmix
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from svm.native_auxiliary_dispatch import svc_native_auxiliary
 from svm.native_svr_dispatch import native_svr_fit, native_svr_predict
 from svm.estimator import svc_fit_host_borrowed, svc_predict_host
-from core.shared_slot import SharedSlot
 
 
 def svc_binary_operation(op: Int, a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
@@ -101,16 +99,3 @@ def svc_binary_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
     except problem:
         native_descriptor_report(problem, context, sink)
         return 1
-
-
-struct SvcNativeAPI(Defaultable, Movable):
-    var name: String
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.name = String(SVC_ABI_NAME)
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(svc_binary_v1)
-
-
-comptime SVC_NATIVE_API = SharedSlot[SvcNativeAPI, ("MojolearnSvcNativeAPIIdenticalV3" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnSvcNativeAPIFastV3")]

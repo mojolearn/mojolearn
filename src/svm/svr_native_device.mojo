@@ -2,12 +2,10 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed requests around the existing SVR device-X, short and resident routes."""
 from std.memory import unsafe_memcpy
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.hostptr import f32_ptr, f64_ptr, i32_ptr, read_f32, copy_f32
 from core.fitted_resident_store import fitted_lease_close
-from core.shared_slot import SharedSlot
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
-from svm.svr_native_api import SVR_NATIVE_ABI, SvrNativeKernels, SvrFitRequest, SvrQueryRequest, svr_native_dispatch
+from core.native_descriptor_abi import NativeDescriptorError
+from svm.svr_native_api import SvrNativeKernels, SvrFitRequest, SvrQueryRequest, svr_native_dispatch
 from svm.estimator import svr_fit_host_borrowed, svr_predict_host
 from svm.svm_resident_state import svr_predict_resident_host, svm_resident_lease_open, svm_resident_store
 
@@ -116,17 +114,3 @@ def svr_device_native_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
 def _svr_device_native_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     return svr_native_dispatch[SvrDeviceKernels](operation, aa, na, pp, np, ff, nf, result, context, sink)
-
-
-struct SvrDeviceAPI(Defaultable, Movable):
-    var name: String
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.name = String(SVR_NATIVE_ABI)
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(svr_device_native_v1)
-
-
-comptime _SLOT = "MojolearnSvrDeviceIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnSvrDeviceFastV1"
-comptime SVR_DEVICE_API = SharedSlot[SvrDeviceAPI, _SLOT]
