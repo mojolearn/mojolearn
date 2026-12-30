@@ -2236,7 +2236,7 @@ if possible too and ideally abstracted as appropriate. add that to plan and star
 | Differential-algebraic equations | no general solver interface | medium | a DAE solver interface (semi-explicit index 1 and fully implicit F(t, y, y') = 0; BDF and Radau), consistent initial conditions, events |
 | Delay differential equations | no general solver interface | medium | a DDE solver (constant and state-dependent delays, history function as a Program, discontinuity tracking) |
 | Algebraic multigrid | extensive sparse solvers, no general AMG | medium | Ruge-Stuben and smoothed aggregation setup, V / W / F cycles, as a solver and as a preconditioner (a LinearOperator) for the Krylov solvers |
-| General finite-element methods | several PDE solvers, no general framework | medium | meshes, reference elements, quadrature, assembly of bilinear and linear forms into sparse matrices, boundary conditions; the existing PDE solvers become cases of it where they fit |
+| General finite-element methods | several PDE solvers, no general framework | NOT NOW (Andrew, 2026-12-30: "maybe don't do this ... too hard?"; held: a general framework is a product of its own: meshes, element families, assembly, boundary conditions; matrix-free operators and algebraic multigrid, which it would need, come first) | meshes, reference elements, quadrature, assembly of bilinear and linear forms into sparse matrices, boundary conditions; the existing PDE solvers become cases of it where they fit |
 
 What every one of them carries (the same standard as the rest of the library):
 
@@ -2257,5 +2257,5 @@ What every one of them carries (the same standard as the rest of the library):
   public names where it does not), defaults deterministic.
 - Each family in its own directory and its own unit; each writing lane followed by its audit-and-fix lane.
 
-Order: the two marked high first (matrix-free operators before AMG and finite elements, which use it; the shared stepper
-before DAE and DDE).
+Order: the two marked high first (matrix-free operators before AMG, which uses it; the shared stepper before DAE and
+DDE). Finite elements are held.
