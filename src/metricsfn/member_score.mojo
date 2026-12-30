@@ -19,7 +19,9 @@ of these):
                                                   reads float64 predictions, `each` scores every column of the
                                                   predictions against the one y (a boosted fit's stages)
 
-A score reads a prediction that is in host memory, so it is formed on the host of every column, in native float64 with
+VECTORS IN SLOTS (lane w1143): a negative y word names a slot, and then so do the predictions' and the weights' (0: none).
+
+A score of a prediction that is in host memory is formed on the host of every column, in native float64 with
 every product pinned: the same bits on every CPU. One that a search leaves on the device is scored there, by the same terms
 and the same tree (metrics/impl/regression_errors.mojo `own_r2_score`, audit w1069a). The weighted accuracy runs the x_metrics program's host body
 (x_metrics/descriptor_host.mojo `metrics_program_host_v1`).
@@ -31,6 +33,16 @@ from core.labels_accuracy_plan import label_accuracy_plan
 # the metric program entry (x_prep/seam_prep.mojo: inlined in the single library, the prep unit's in a split build; once
 # per score call)
 from x_prep.seam_prep import seam_metrics_program_host
+# lane w1143: y, the predictions and the weights in slots of the store (`_slots_value`)
+from core.arena_prog_run import metric_slots_run
+from core.entry_table import EntryRef, entry_ref_word
+from core.fold_x_word import fold_x_slot
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
+from core.metric_codes import CLUSTER_OPERATION_COUNT
+from core.metric_route import MetricKeptInputs
+from metrics.metrics_cluster_table import cluster_slots_run
+from metrics.slot_ops import MS_ACCURACY, MS_OWN_R2, MS_OWN_R2_W
+from x_prep.seam_prep import seam_metrics_cluster_device, seam_metrics_program_device
 from core.host_parallel import host_parallelize
 from core.host_finite_scan import host_all_finite_f32, host_all_finite_f64
 from checks.numerics import ftz
@@ -46,12 +58,32 @@ comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 
 
+def _slots_value(operation: Int, words: List[Int], sizes: List[Int]) raises -> Float64:
+    """A score over vectors in slots of this library's store (lane w1143), each named by its word (core/fold_x_word.mojo):
+    the device metrics' own entry (metrics/slot_entry_device.mojo MS_ACCURACY, MS_OWN_R2, MS_OWN_R2_W), whose bits are the
+    host bodies' below. One float64 word home. Once per score call of a y in a slot (core/member_score_there.mojo)."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        raise Error("RuntimeError: mojolearn core: a CPU library scores no vector in a device slot")
+    else:
+        var cluster = EntryRef(seam_metrics_cluster_device(),
+                               entry_ref_word(MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR, CLUSTER_OPERATION_COUNT))
+        var kept = MetricKeptInputs()
+        for i in range(len(words)):  # small-loop(the inputs: two or three)
+            kept.add(words[i], fold_x_slot(words[i]), List[Int32]())
+        var values = List[Float64]()
+        _ = cluster_slots_run(cluster, operation, kept, words, sizes, List[Float64](), List[Int](), values)
+        return values[0]
+
+
 def member_score_accuracy[CODE: DType = DType.int32](y_codes: Int, pred_codes: Int, n: Int) raises -> Float64:
     """The fraction of rows whose predicted code equals y's (module note): int32 words of y, and CODE words predicted. The
     count is an exact integer (fixed chunks of rows split over the host's cores, the partial counts added in chunk
     order), divided once in float64, as the door's count program divides it."""
     if n <= 0:
         raise Error("ValueError: Found array with 0 sample(s) (shape=(0,)) while a minimum of 1 is required.")
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if y_codes < 0:
+            return _slots_value(MS_ACCURACY, [y_codes, pred_codes], [n])
     var tasks = (n + _CHUNK - 1) // _CHUNK
     var counts = List[Int](length=tasks, fill=0)
     var hits = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(counts.unsafe_ptr()))
@@ -88,6 +120,19 @@ def member_score_accuracy_weighted(y_codes: Int, pred_codes: Int, n: Int, classe
     if n <= 0:
         raise Error("ValueError: Found array with 0 sample(s) (shape=(0,)) while a minimum of 1 is required.")
     var k = classes if classes > 0 else 0
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if y_codes < 0:
+            # (lane w1143: codes and weights in slots: the same plan on the device program; the caller said a label that the
+            # fit did not see as the code `classes` already)
+            var there = label_accuracy_plan(n, k + 1, True)
+            var words: List[Int] = [y_codes, pred_codes, weights]
+            var counts: List[Int] = [n, n, n]
+            var slots: List[Int] = [fold_x_slot(y_codes), fold_x_slot(pred_codes), fold_x_slot(weights)]
+            var said = metric_slots_run(MetricRoute(seam_metrics_program_device(), True, True, True), there.program, words,
+                                        counts, slots)
+            var share = said.f64(there.result_offset + 8)
+            _ = there^
+            return share
     var truth = List[Int32](unsafe_uninit_length=n)
     var dst = _I32P(unsafe_from_address=Int(truth.unsafe_ptr()))
     var src = _I32P(unsafe_from_address=y_codes)
@@ -122,6 +167,11 @@ def member_score_r2_weighted(y: Int, pred: Int, rows: Int, cols: Int, weights: I
     fit); the score of each column is written there, float64 (y's mean and total are formed once), and 0 is answered."""
     if rows <= 0:
         raise Error("ValueError: Found array with 0 sample(s) (shape=(0,)) while a minimum of 1 is required.")
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if y < 0:  # (lane w1143: float32 targets, predictions and weights in slots, two rows at least)
+            if weights != 0:
+                return _slots_value(MS_OWN_R2_W, [y, pred, weights], [rows, cols])
+            return _slots_value(MS_OWN_R2, [y, pred], [rows, cols])
     var values = List[Float64](length=max(cols, 1), fill=0.0)
     var values_at = each if each != 0 else Int(values.unsafe_ptr())
     var targets = 1 if each != 0 else cols

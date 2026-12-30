@@ -303,6 +303,8 @@ from core.member_families import MEMBER_FAMILY_LINEAR, MEMBER_FAMILY_PLS  # lane
 from core.member_families import MEMBER_FAMILY_KERNEL_RIDGE  # lane w1090e: KernelRidge's too
 from core.msel_split_words import msel_spec_stratified  # lane w1090e: `_y_stays`, a splitter that reads the labels
 from core.member_predict_dst import MemberLeft
+from core.member_device_io import member_handoff_largest, member_x_word, member_y_floats  # lane w1143: `_score_there`
+from core.member_score_there import score_codes_there, score_kind_there, score_vectors_there
 from core.member_abi import member_answers_sparse
 from core.member_schema_types import (
     SchemaValue, SchemaEstimator, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT_XY,
@@ -3087,9 +3089,9 @@ def _copy_false(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, ke
     return False
 
 
-def _apply(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut call: MemberCall,
-           options: List[Float64], second: MemberMatrix, second_dtype: Int, pending_checked: Bool,
-           second_in_weights: Bool = False, in_place: Bool = False) raises:
+def _applied(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut call: MemberCall,
+             options: List[Float64], second: MemberMatrix, second_dtype: Int, pending_checked: Bool,
+             second_in_weights: Bool = False, in_place: Bool = False) raises:
     """THE ONE BODY of a non-fit call (`member_host_apply`, `member_host_call`): `options` the call's option words
     (the record's call words, merged with the method's keywords by `member_host_call`); `second` the caller's second
     output (rows 0: none), which the member writes into `call.y` in `second_dtype` (the schema's dtype of output 1:
@@ -4958,6 +4960,121 @@ def _score_weights(mut call: MemberCall, rows: Int, caller: String, mut held: Li
             + " columns")
     reg_check_weights(call.weights.data, rows, caller)
     return call.weights.data
+
+
+@always_inline
+def _apply(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut call: MemberCall,
+           options: List[Float64], second: MemberMatrix, second_dtype: Int, pending_checked: Bool,
+           second_in_weights: Bool = False, in_place: Bool = False) raises:
+    """`_applied`, or (lane w1143) of a SCORE whose y or weights a session lent in slots `_score_lent`. One compare for every
+    other operation of a GPU library, nothing in a CPU library."""
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if operation == MEMBER_OP_SCORE and (call.y.home == MEMBER_HOME_HANDOFF or call.weights.home == MEMBER_HOME_HANDOFF):
+            _score_lent(plan, record, call, options, second, second_dtype, pending_checked, second_in_weights, in_place)
+            return
+    _applied(plan, record, operation, call, options, second, second_dtype, pending_checked, second_in_weights, in_place)
+
+
+def _score_lent(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCall, options: List[Float64],
+                second: MemberMatrix, second_dtype: Int, pending_checked: Bool, second_in_weights: Bool,
+                in_place: Bool) raises:
+    """A SCORE given y or weights in slots (lane w1143): where they lie (`_score_there`), else the host's own body over their
+    words, brought home here, each once and counted: a y it refuses, or a state that scores by host words after all."""
+    if (call.flags & MEMBER_FAMILY_QUERY) == 0 and _score_there(plan, record, call):
+        return
+    var y_home = List[Float32]()
+    var w_home = List[Float32]()
+    if call.y.home == MEMBER_HOME_HANDOFF:
+        y_home = member_handoff_home(plan.route, call.y)
+        call.y = MemberMatrix(member_words_view(y_home, call.y.rows, call.y.cols).data, call.y.rows, call.y.cols,
+                              call.y.dtype)
+    if call.weights.home == MEMBER_HOME_HANDOFF:
+        w_home = member_handoff_home(plan.route, call.weights)
+        call.weights = MemberMatrix(member_words_view(w_home, call.weights.rows, call.weights.cols).data, call.weights.rows,
+                                    call.weights.cols, call.weights.dtype)
+    _applied(plan, record, MEMBER_OP_SCORE, call, options, second, second_dtype, pending_checked, second_in_weights, in_place)
+    _ = len(y_home)  # read through the call's views above
+    _ = len(w_home)
+
+
+def _score_codes_op(plan: MemberPlan, record: MemberSchemaRecord, state: Int, mut width: Int) raises -> Int:
+    """The operation that leaves a classifier's codes for its score in a slot (`_codes_op`); -1: none, or a score that is not
+    the plain accuracy of one column of codes (a label indicator, an outlier_label that is no class)."""
+    if member_labels_indicator_family(plan.family, record.fit_words) or _outlier_decoded(plan, record, MEMBER_OP_PREDICT):
+        return -1
+    return _codes_op(plan, record, state, True, width)
+
+
+def member_host_score_reads(plan: MemberPlan, record: MemberSchemaRecord, state: Int) raises -> Bool:
+    """Whether the state's `score` reads y, and the weights, in slots (lane w1143; core/member_score_there.mojo): what capi
+    `_member_reads_inside` tells a session, once a score of one. A few compares and two or three member questions."""
+    var classifier = False
+    if not score_kind_there(plan, record, state, classifier):
+        return False
+    if not classifier:
+        return member_answers_there(plan, state, MEMBER_OP_PREDICT)
+    var width = 1
+    return _score_codes_op(plan, record, state, width) >= 0
+
+
+def _score_there(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCall) raises -> Bool:
+    """`_score_composed` where X, y and the weights lie (lane w1143): the predictions left in a slot, the accuracy or the R^2
+    of the vectors there. True: `call.value` is the score. False: nothing was made of the call, and the host's body answers
+    or refuses. Once per such score: the member's predict, y's coding or its finite test, one metric."""
+    var classifier = False
+    if not score_kind_there(plan, record, call.state, classifier) or not score_vectors_there(call):
+        return False
+    var rows = call.x.rows
+    var y = call.y
+    y.dtype = y.dtype & 255
+    if y.dtype != MEMBER_F32 and y.dtype != MEMBER_I32:
+        return False
+    var outputs = max(y.cols, 1)
+    var weights = member_x_word(call.weights) if call.weights.given() else 0
+    var predict = MemberCall(plan.route, call.state)
+    predict.x = call.x
+    if classifier:
+        var width = 1
+        var op = _score_codes_op(plan, record, call.state, width)
+        if op < 0 or outputs != 1:
+            return False
+        var truth = MemberLeft(score_codes_there(plan.route, y, record.labels[0], record.name))
+        if not truth.slot.given():
+            return False
+        var scores = op != MEMBER_OP_PREDICT
+        var said = MemberLeft(member_handoff_new(plan.route, rows, width if scores else 1, MEMBER_F32 if scores else MEMBER_I32))
+        predict.dst = said.slot.view()
+        _applied(plan, record, op, predict, record.call_words, MemberMatrix(), -1, False, False, False)
+        var codes = MemberLeft(MemberHandoff())
+        var classes = record.labels[0].count()
+        if scores:
+            codes.slot = member_handoff_largest(said.slot, classes)
+        var predicted = member_x_word(codes.slot.view() if scores else said.slot.view())
+        if weights != 0:
+            call.value = seam_score_accuracy_weighted(member_x_word(truth.slot.view()), predicted, rows, classes, weights)
+        else:
+            call.value = seam_score_accuracy(member_x_word(truth.slot.view()), predicted, rows)
+        _ = said.slot.given()  # (the slots, read through their words above)
+        _ = codes.slot.given()
+        _ = truth.slot.given()
+        return True
+    if (not member_answers_there(plan, call.state, MEMBER_OP_PREDICT)
+            or _member_said(plan, call.state, MEMBER_OP_PREDICT, call.x.cols, outputs) == MEMBER_F64
+            or (outputs > 1 and _member_cols(plan, call.state, MEMBER_OP_PREDICT, call.x.cols) != outputs)):
+        return False  # (float64 predictions are scored as they were written, on the host)
+    var targets = MemberLeft(MemberHandoff())
+    if y.dtype == MEMBER_I32:
+        targets.slot = member_y_floats(plan.route, y)
+        y = targets.slot.view()
+    elif not member_handoff_finite(plan.route, y):
+        return False
+    var answer = MemberLeft(member_handoff_new(plan.route, rows, outputs))
+    predict.dst = answer.slot.view()
+    _applied(plan, record, MEMBER_OP_PREDICT, predict, record.call_words, MemberMatrix(), -1, False, False, False)
+    call.value = seam_score_r2_weighted(member_x_word(y), member_x_word(answer.slot.view()), rows, outputs, weights)
+    _ = targets.slot.given()  # (the slots, read through their words above)
+    _ = answer.slot.given()
+    return True
 
 
 def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCall,

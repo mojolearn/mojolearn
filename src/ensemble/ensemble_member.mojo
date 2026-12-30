@@ -471,6 +471,8 @@ from core.meta_words import META_BLOCK_PREFIT_LABELS, META_SELECT_UNFITTED, Meta
 from core.meta_words import META_BLOCK_FINAL_SCORER
 from core.meta_words import META_BLOCK_SEARCH  # a search's fitted words, which a load reads before its nested state
 from core.member_score_labels import member_final_scorer  # `_final_scorer`
+from core.member_score_there import member_scores_alone  # lane w1143: `_scores_alone`
+from core.meta_words import META_BLOCK_SCORES_ALONE
 from core.member_labels_types import MEMBER_LABELS_TEXT
 from core.state_copy_words import state_copy_refusal  # audit w934a: a refused copy of a given estimator, in the user's words
 # lane w931a: the read of a fitted estimator's importances and SelectFromModel's rule, one body with RFE's rounds
@@ -18990,6 +18992,32 @@ def _final_scorer(slot: _SlotPtr) raises -> Int:
     return member_final_scorer(slot[].plans[u], slot[].states[u])
 
 
+def _scores_alone(slot: _SlotPtr) raises -> Bool:
+    """META_BLOCK_SCORES_ALONE (lane w1143): whether this fitted state's `score` is the accuracy or the R^2 of its own
+    predictions: of a kind that scores through one nested estimator (a Pipeline's final step, a search's best, an RFE's or a
+    FrozenEstimator's estimator), where that estimator's is; never with a `scoring`, or for an RFECV, which has one always."""
+    var u = -1
+    if _pipe_kind(slot[].kind):
+        if slot[].pipe_nodes.final < 0:
+            return False
+        u = slot[].pipe_nodes.chain.steps[slot[].pipe_nodes.final].plan
+    elif _search_kind(slot[].kind):
+        if _search_scored(slot):
+            return False
+        u = 0
+    elif _rfe_kind(slot[].kind):
+        if _rfe_mode(slot[].words) != RFE_MODE_RFE:
+            return False
+        u = 0
+    elif slot[].kind == META_FROZEN:
+        u = 0
+    else:
+        return True
+    if u < 0 or u >= len(slot[].states) or slot[].states[u] == 0:
+        return False
+    return member_scores_alone(slot[].plans[u], slot[].states[u])
+
+
 def _export(slot: _SlotPtr, call: _CallPtr) raises:
     if call[].flags == META_EXPORT_RELEASE:
         # THE NESTED ADOPTION (wave 4h): one handle changes owner; nothing is freed or copied.
@@ -19028,6 +19056,9 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         return
     if block == META_BLOCK_FINAL_SCORER and call[].flags != MEMBER_BLOCK_BY_INDEX:
         call[].value = Float64(_final_scorer(slot))
+        return
+    if block == META_BLOCK_SCORES_ALONE and call[].flags != MEMBER_BLOCK_BY_INDEX:
+        call[].value = 1.0 if _scores_alone(slot) else 0.0
         return
     var walk_count = 2
     if call[].flags == MEMBER_BLOCK_BY_INDEX:

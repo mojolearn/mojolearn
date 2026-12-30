@@ -236,6 +236,7 @@ from core.resident_upload_count import handoff_crossings  # lane w928: the downl
 from core.member_families import MEMBER_FAMILY_SEQUENCE  # audit w1108a: `_member_reads_x`
 from core.member_families import MEMBER_FAMILY_CHOLESKY  # lane w1132b: `_member_reads`
 from core.member_abi import MEMBER_OP_FIT, MEMBER_OP_PARTIAL_FIT  # lanes w1090, w1108: `_member_reads_y`, `_member_reads_w`
+from core.member_abi import MEMBER_OP_SCORE  # lane w1143: the same two
 from core.cast_in import CAST_KIND_UNSIGNED, CAST_KIND_FLOAT
 # lane w877 end
 from autograd.row_adjoint import OPS_ROW_ADJOINT, row_adjoint  # lane w886: softmax's and logsumexp's one derivative
@@ -7602,8 +7603,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         """`_member_reads` of a fit's y (lane w1090): float32 or int32, a vector or a matrix, when its X is a float32 tensor
         of this session that the same fit is lent, and the fit reads y in device memory. A y of another call, or beside an
         X read on the host, comes to the host as before. A few tests a fit given a y, in a device session only."""
-        if plan.member.op != MEMBER_OP_FIT and plan.member.op != MEMBER_OP_PARTIAL_FIT:
-            return 0
+        if plan.member.op != MEMBER_OP_FIT and plan.member.op != MEMBER_OP_PARTIAL_FIT and plan.member.op != MEMBER_OP_SCORE:
+            return 0  # (lane w1143: a score's y as a fit's)
         var x_at = -1
         for j in range(len(plan.array_keys)):  # small-loop(the call's array arguments: a few)
             if plan.array_keys[j] == "X" and plan.args.forms[j] == FN_ARG_INPUT:
@@ -7644,7 +7645,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         tensor of this session that the same fit is lent and the fit reads its weights in device memory (the state's
         answer, bit 8). Weights of another call, of another form, or beside an X read on the host come to the host as
         before. A few tests a fit given weights, in a device session only."""
-        if (plan.member.op != MEMBER_OP_FIT and plan.member.op != MEMBER_OP_PARTIAL_FIT) or not fn_lends(self.ex):
+        if (plan.member.op != MEMBER_OP_FIT and plan.member.op != MEMBER_OP_PARTIAL_FIT
+                and plan.member.op != MEMBER_OP_SCORE) or not fn_lends(self.ex):  # (lane w1143: a score's too)
             return 0
         var x_at = -1
         for j in range(len(plan.array_keys)):  # small-loop(the call's array arguments: a few)

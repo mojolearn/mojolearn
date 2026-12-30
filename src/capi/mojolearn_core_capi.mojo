@@ -131,6 +131,7 @@ from core.member_host_params import (
     member_host_lend_specs, member_host_class, member_host_nested_param,
 )
 from core.member_host_door import member_answers_there, member_host_call_result, member_host_cast, MEMBER_LAYOUT_COLUMN_MAJOR
+from core.member_host_door import member_host_score_reads  # lane w1143: `_member_reads_inside`
 from core.member_host_door import member_host_held_csr, member_host_held_dst  # a fit's own output that is a sparse matrix
 from core.member_host_door import (  # lane thin2-core (item 3): the list form into the caller's dsts
     member_host_list_dst_sizes, member_host_call_list_dsts, member_host_list_attribute, member_host_list_sizes,
@@ -10263,8 +10264,9 @@ def _member_reads_inside(family: Int, state: Int, op: Int, query: Int, reads: In
     answer (core/member_abi.mojo THE DEVICE HAND-OFF), for every operation, family and vendor (lane w1132). A session's
     words become a hand-off slot by one copy on the store's context, which is the session's (x_prep/store_slot.mojo;
     XP_DEV_LENT), and a member on another context copies the slot into a buffer of its own (core/fold_x_device.mojo
-    `fold_x_fill`), on Metal as elsewhere. A score is lent X; its y is a host array. A fit is asked of a state not yet
-    fitted.
+    `fold_x_fill`), on Metal as elsewhere. A score is lent X, and its y and weights (3, bit 8; lane w1143) where it is the
+    accuracy or the R^2 of its predictions (core/member_host_door.mojo `member_host_score_reads`). A fit is asked of a state
+    not yet fitted.
     Bit 4: a fit's sparse keyword array that the schema declares read on the device (`_array_read_there`).
     Bit 8 (lane w1090c): a fit's sample weights, for a kind that reads them in a slot (MEMBER_DEVICE_W_FIT).
     Bit 16 (lane w1132c): float64 words as well as float32 ones. Bit 32: the fit's y though it has no X.
@@ -10348,6 +10350,10 @@ def _member_reads_inside(family: Int, state: Int, op: Int, query: Int, reads: In
                 # bit 8 (lane w1090c): a fit's sample weights beside X (MEMBER_DEVICE_W_FIT: the kind's own answer; the
                 # host door admits them where they lie, core/member_handed_y.mojo `handed_weights`)
                 var w_too = fits and (mask & MEMBER_DEVICE_W_FIT) != 0
+                if op == MEMBER_OP_SCORE and query < 0 and member_host_score_reads(entry[].plan, entry[].record, entry[].state):
+                    # (lane w1143) a score that is the accuracy or the R^2 of the predictions: y and the weights where they lie
+                    y_too = True
+                    w_too = True
                 # (lane w1132c) bit 16: X and y in float64 too, for the families that read them as given and whose uploads take a
                 # slot of float64 words (survival/device_words.mojo `surv_up_w`); bit 32: y with no X, for a fit that has none.
                 # Three compares a question
