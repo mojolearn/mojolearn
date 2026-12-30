@@ -306,7 +306,9 @@ from core.member_device_io import (
     member_handoff_routes_match, member_handoff_write_view, member_handoffs_free, member_identity_columns,
     member_word_view, member_x_word,
 )
-from core.member_device_io import MemberBlockParts, member_handoff_block, member_handoff_rows  # `_stack_in_order`
+from core.member_slot_folds import (  # lane w1143: the folds of a fit whose y or answers lie in slots
+    slot_classes_held, slot_columns_placed, slot_folds, slot_folds_held, slot_rows_in_order,
+)
 from core.member_device_io import (  # lane w1042: `_rfe_columns_slot`
     member_handoff_finite, member_handoff_home, member_handoff_read, member_is_handoff,
 )
@@ -503,7 +505,6 @@ from core.device_route import DeviceRoute  # lane w1143: `_ovo_pair_there`
 from core.member_device_io import member_handoff_recoded  # lane w1143: `_fit_chain`
 from core.member_handed_y import handed_label_columns, handed_labels  # lane w1143: labels in a slot, `_fit_chain`, `_fit_union`
 from core.member_predict_dst import MemberLeft
-from core.member_predict_dst import member_handoff_placed, member_handoff_zeros  # lane w1143: `_held_columns_there`
 from core.fold_x_word import fold_x_slot
 from core.metric_route import MetricKeptInputs
 from model_selection.msel_route_entries import MetaRouteEntries
@@ -5139,30 +5140,6 @@ def _held_and_codes(codes: Int, k: Int, n: Int, draws: List[Int], counts: List[I
     _ = len(lacking)
 
 
-def _folds_of_slot(route: DeviceRoute, word: Int, n: Int, rows_at: List[Int], rows_n: List[Int]) raises -> List[MemberLeft]:
-    """Each fold's rows (`rows_n[f]` int32 row numbers at `rows_at[f]`) of the one column of n words in the hand-off slot
-    `word` names, a fit's targets, codes or weights, in a slot a fold, which every member of that fold reads (lane w1143;
-    core/member_set_run.mojo `member_slot_drawn`, the one row gather of a slot). One launch a fold; no row comes home."""
-    var folds = List[MemberLeft](capacity=len(rows_at))
-    for f in range(len(rows_at)):  # driver-loop: over the cv folds (one gather each)
-        folds.append(MemberLeft(member_slot_drawn(route, word, n, 1, rows_at[f], rows_n[f], 0, 0, False)))
-    return folds^
-
-
-def _folds_held_there(route: DeviceRoute, k: Int, mut folds: List[MemberLeft]) raises -> List[List[Int32]]:
-    """`_held_and_codes` of folds whose class codes lie in the slots `folds` (`_folds_of_slot`): per fold the classes its rows
-    hold when they lack one of the k (else empty), whose slot then holds the fold's own codes. k counts a fold come home; a
-    launch more for a fold that lacks a class."""
-    var held = List[List[Int32]](capacity=len(folds))
-    for f in range(len(folds)):  # driver-loop: over the cv folds (one count each)
-        var table = List[Int32]()
-        held.append(_draw_classes_there(route, folds[f], k, table))
-        if len(table) > 0:
-            var own = MemberLeft(member_handoff_mapped(route, folds[f].slot.view(), table))
-            swap(folds[f].slot, own.slot)  # (y's codes go with `own`)
-    return held^
-
-
 def _split_y_there(slot: _SlotPtr, call: _CallPtr, classifier: Bool) -> Bool:
     """Whether the cv of this fit draws its folds from a y in a hand-off slot (lane w1143): of class codes, where the glue
     that writes an int cv's folds, or a stratifying splitter's programs, read the store that holds the slot; of targets,
@@ -5999,7 +5976,7 @@ def _fit_stack(slot: _SlotPtr, call: _CallPtr) raises:
     var d = call[].x.cols
     var x = member_x_word(call[].x)  # (lane w1132b: a slot's word; the folds' rows are then gathered on the device)
     # the members' targets at the rows of X, and their weights ((lane w1143) or the words of the slots they lie in, never with
-    # THE DOOR'S FOLDS: each fold's train rows of them are then taken there, `_folds_of_slot`)
+    # THE DOOR'S FOLDS: each fold's train rows of them are then taken there, core/member_slot_folds.mojo)
     var y = member_x_word(call[].y)
     var weights = member_x_word(call[].weights) if call[].weights.given() else 0
     var bases = len(slot[].stack_kinds)
@@ -6181,15 +6158,15 @@ def _fit_stack(slot: _SlotPtr, call: _CallPtr) raises:
     var fold_numbers = List[MemberLeft]()
     var fold_w = List[MemberLeft]()
     if y < 0:
-        fold_y = _folds_of_slot(call[].route, y, nb, tr_x, tr_n)
+        fold_y = slot_folds(call[].route, y, nb, tr_x, tr_n)
         if classifier:
-            held = _folds_held_there(call[].route, k, fold_y)
+            held = slot_folds_held(call[].route, k, fold_y)
         if regressors:
-            fold_numbers = _folds_of_slot(call[].route, numbers, nb, tr_x, tr_n)
+            fold_numbers = slot_folds(call[].route, numbers, nb, tr_x, tr_n)
     elif classifier:
         _held_and_codes(y, k, nb, tr_x, tr_n, held, recoded)
     if weights < 0:
-        fold_w = _folds_of_slot(call[].route, weights, nb, tr_x, tr_n)
+        fold_w = slot_folds(call[].route, weights, nb, tr_x, tr_n)
     # Waves of folds: as many folds' train blocks as the workers use at once
     # (ceil(workers / members) folds on the CPU, one fold when a member runs on
     # a GPU), the wave rule of `_stacking_fit`.
@@ -6399,7 +6376,7 @@ def _fit_stack(slot: _SlotPtr, call: _CallPtr) raises:
     var last_x = Int(slot[].meta32.unsafe_ptr())
     if x < 0:
         if there:
-            beside.slot = _stack_in_order(slot, fold_slots, te_at, te_n, n, total)
+            beside.slot = slot_rows_in_order(slot[].plans[0].route, fold_slots, te_at, te_n, n, total)
             _ = len(fold_rows)  # the folds' row numbers, read through their addresses above
         last_x = _stack_last(slot, call, beside, x, n, d, width)
     var last_set = _set_of(slot, last_x, n, width, y_dtype)
@@ -6524,34 +6501,6 @@ def _labels_there(slot: _SlotPtr, u: Int, state: Int, rows: VoteRows, held: List
     return made^
 
 
-def _held_columns_there(route: DeviceRoute, answer: MemberHandoff, held: List[Int32], k: Int,
-                        scores: Bool) raises -> MemberHandoff:
-    """A fold's answer in the slot `answer`, a column for each of the classes `held`, as the k columns of every class, in a
-    slot the caller frees (lane w1143; `stack_place_run`, THE FOLD THAT LACKS A CLASS): a missing class's column 0 for
-    probabilities and the lowest float32 for decision values (`scores`). One launch; of decision values three more, and one a
-    missing class."""
-    var starts = List[Int](length=k, fill=-1)
-    var steps = List[Int](length=k, fill=answer.cols)
-    for q in range(len(held)):  # small-loop(the fold's classes)
-        starts[Int(held[q])] = q
-    var whole = MemberLeft(member_handoff_new(route, answer.rows, k))
-    member_handoff_placed(route, answer, member_x_word(whole.slot.view()), answer.rows, starts, steps)
-    if scores:
-        var zeros = MemberLeft(member_handoff_new(route, answer.rows, 1, MEMBER_I32))
-        member_handoff_zeros(route, member_x_word(zeros.slot.view()), answer.rows, 1)
-        var least: List[Int32] = [bitcast[DType.int32](Float32.MIN_FINITE)]
-        var lowest = MemberLeft(member_handoff_labelled(zeros.slot, False, least, MEMBER_F32))
-        var first: List[Int32] = [Int32(0)]
-        for c in range(k):  # small-loop(the classes)
-            if starts[c] < 0:
-                member_handoff_columns(route, lowest.slot.view(), first, whole.slot.view(), c, 1.0)
-        _ = zeros.slot.given()  # read by the launches above
-        _ = lowest.slot.given()
-    var made = MemberHandoff()
-    swap(made, whole.slot)
-    return made^
-
-
 def _stack_there(slot: _SlotPtr, states: List[Int], offset: Int, rows: VoteRows, widths: List[Int], k: Int,
                  total: Int, held: List[Int32]) raises -> MemberHandoff:
     """The stack's meta features over `rows` (an X in a slot), rows.n x `total`, in a slot the caller frees: each member's
@@ -6587,7 +6536,8 @@ def _stack_there(slot: _SlotPtr, states: List[Int], offset: Int, rows: VoteRows,
         ask.dst = answer.slot.view()
         vote_rows_call(slot[].plans[u], _stack_operation(kind), ask, rows)
         if lacks:
-            var placed = MemberLeft(_held_columns_there(route, answer.slot, held, k, kind == STACK_DECISION))
+            # (`stack_place_run`, THE FOLD THAT LACKS A CLASS: the same words)
+            var placed = MemberLeft(slot_columns_placed(route, answer.slot, held, k, kind == STACK_DECISION))
             swap(answer.slot, placed.slot)  # (the member's own columns go with `placed`)
             cols = k
         var taken = member_identity_columns(cols)
@@ -6599,49 +6549,6 @@ def _stack_there(slot: _SlotPtr, states: List[Int], offset: Int, rows: VoteRows,
     var made = MemberHandoff()
     swap(made, whole.slot)
     return made^
-
-
-def _stack_in_order(slot: _SlotPtr, parts: List[MemberLeft], te_at: List[Int], te_n: List[Int], n: Int,
-                    total: Int) raises -> MemberHandoff:
-    """The cv folds' meta features (`parts`: a slot a fold, its test rows in the fold's order) as the fit's n rows, each at
-    the row it was held out as: the folds joined one behind another, then their rows taken on the device by the inverse of
-    the folds' order (the test sides are a partition of the rows: `_user_folds`). A slot the caller frees. Only the row
-    numbers go up. Once per fit."""
-    ref route = slot[].plans[0].route
-    var blocks = MemberBlockParts()
-    var firsts = List[Int](capacity=len(te_n))
-    var at = 0
-    for f in range(len(te_n)):  # driver-loop: over the cv folds
-        firsts.append(at)
-        if te_n[f] > 0:
-            blocks.slot(parts[f].slot.slot, te_n[f] * total)
-        at += te_n[f]
-    if at != n:
-        raise Error("mojolearn: internal error (please report it): a stack's folds hold out " + String(at) + " of "
-                    + String(n) + " rows")
-    var joined = MemberLeft(member_handoff_block(route, blocks))
-    joined.slot.rows = n
-    joined.slot.cols = total
-    var back = List[Int64](length=n, fill=Int64(0))
-    var into = Int(back.unsafe_ptr())
-    var held_out = Int(te_at.unsafe_ptr())
-    var counts = Int(te_n.unsafe_ptr())
-    var starts = Int(firsts.unsafe_ptr())
-
-    def _place(f: Int) {imm into, imm held_out, imm counts, imm starts}:
-        var rows = _I32P(unsafe_from_address=MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=held_out)[unsafe_offset=f])
-        var first = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=starts)[unsafe_offset=f]
-        var to = _I64P(unsafe_from_address=into)
-        for i in range(MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=counts)[unsafe_offset=f]):  # native input marshaling: this fold's row numbers
-            to[unsafe_offset=Int(rows[unsafe_offset=i])] = Int64(first + i)
-
-    host_parallelize(_place, len(te_n), n)
-    _ = len(te_at)  # the four lists are read and written through their addresses above
-    _ = len(te_n)
-    _ = len(firsts)
-    var ordered = member_handoff_rows(joined.slot, back)
-    _ = joined.slot.given()  # read by the gather above
-    return ordered^
 
 
 def _codes_as_numbers(codes: List[List[Int32]], y: Int, n: Int) raises -> List[List[Int32]]:
@@ -7850,27 +7757,6 @@ def _fit_bag(slot: _SlotPtr, call: _CallPtr) raises:
     # the fit drew into (no copy); an every-row unit keeps none and a read builds its item (`_bag_samples_view`).
 
 
-def _draw_classes_there(route: DeviceRoute, codes: MemberLeft, k: Int, mut table: List[Int32]) raises -> List[Int32]:
-    """`_held_and_codes` of one draw whose class codes `codes` holds in a slot (lane w1143): the classes its rows hold,
-    ascending, when they lack one of the `k`, and `table` then the words that make those the draw's own codes 0, 1, .. (the
-    first the code -1's); else both empty. The counts of the classes come home, no row does."""
-    var view = codes.slot.view()
-    view.dtype = MEMBER_I32
-    var counts = List[Int64]()
-    if not member_handoff_class_counts(route, view, k, counts):
-        raise Error("ValueError: y codes outside [0, n_classes)")
-    var held = List[Int32]()
-    table = List[Int32](length=k + 1, fill=Int32(-1))
-    for c in range(k):  # small-loop(the classes)
-        if counts[c] > 0:
-            table[1 + c] = Int32(len(held))
-            held.append(Int32(c))
-    if len(held) == k:
-        table = List[Int32]()
-        return List[Int32]()
-    return held^
-
-
 def _draws_held_there(slot: _SlotPtr, call: _CallPtr, k: Int, draw_at: List[Int], draw_n: List[Int],
                       mut held: List[List[Int32]], mut tables: List[List[Int32]]) raises:
     """`_held_and_codes` of a bag's draws of class codes in a hand-off slot (lane w1143): per draw the classes its rows hold
@@ -7882,7 +7768,7 @@ def _draws_held_there(slot: _SlotPtr, call: _CallPtr, k: Int, draw_at: List[Int]
         var own = MemberLeft(member_slot_drawn(route, member_x_word(call[].y), call[].y.rows, 1, draw_at[u], draw_n[u], 0, 0,
                                                False))
         var table = List[Int32]()
-        held.append(_draw_classes_there(route, own, k, table))
+        held.append(slot_classes_held(route, own, k, table))
         tables.append(table^)
 
 
@@ -12750,7 +12636,7 @@ def _fit_slot_bit(slot: _SlotPtr, call: _CallPtr) -> Int:
                 return 0
         # (lane w1143) y and the weights beside it, where every estimator reads those there, the final one too, whose rows
         # are then in a slot whatever the members leave (`_stack_last`), and the folds are drawn from y there; each fold's
-        # train rows of them are taken on the device (`_folds_of_slot`)
+        # train rows of them are taken on the device (core/member_slot_folds.mojo)
         if (len(slot[].plans) <= bases or len(slot[].masks) <= bases or not member_device_x(slot[].masks[bases], MEMBER_OP_FIT)
                 or not _on_route(slot, call, bases) or not _split_y_there(slot, call, kind == META_STACK_CLASSIFIER)):
             return MEMBER_DEVICE_X_FIT
@@ -14524,7 +14410,7 @@ def _chain_cv_column(slot: _SlotPtr, call: _CallPtr, xa_at: Int, n: Int, width: 
         _fit_set(run, call, 1)
         if xa_at < 0:
             # (lane w1132c) THE AUGMENTED ROWS IN A SLOT: each fold's test rows are gathered there, its answer stays there, and
-            # the folds' answers are put in the rows' order beside the others on the device (`_stack_in_order`)
+            # the folds' answers are put in the rows' order beside the others on the device (`slot_rows_in_order`)
             var parts = List[MemberLeft]()
             for f in range(len(te_at)):  # driver-loop: over the cv folds (each fold's test rows answered)
                 if te_n[f] == 0:
@@ -14539,7 +14425,7 @@ def _chain_cv_column(slot: _SlotPtr, call: _CallPtr, xa_at: Int, n: Int, width: 
                     method == CHAIN_BY_LOG_PROBA, classifier, member_x_word(part.slot.view()), te_n[f], dj, more, at, k_j,
                     lacks, name, marked and operation != MEMBER_OP_PREDICT and folds_k <= 3)))
                 _ = part.slot.given()  # read by the member's call above
-            var whole = MemberLeft(_stack_in_order(slot, parts, te_at, te_n, n, 1))
+            var whole = MemberLeft(slot_rows_in_order(slot[].plans[0].route, parts, te_at, te_n, n, 1))
             member_handoff_columns(slot[].plans[0].route, whole.slot.view(), [Int32(0)], member_word_view(xa_at, n, width), dj,
                                    1.0)
             _ = whole.slot.given()  # read by the copy above
