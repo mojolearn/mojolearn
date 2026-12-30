@@ -16,7 +16,7 @@ the PCA fits once per fit (decomposition/decomp_host_impl.mojo, decomposition/im
 row, element, iteration or call of a fitted model: the whole loop of each stays on the stack's side.
 
 THE LEAVES (linked directly by the families, not through here: hot inner calls or words, small modules): the
-x_decomp cells, eigh_scale, rr, jacobi_par, jacobi2, pca_mle kernels, the dense eigensolves (eigh_ops, eigh_ops_host,
+x_decomp cells, eigh_scale, rr, jacobi_par, pca_mle kernels, the dense eigensolves (eigh_ops, eigh_ops_host,
 rr_solve) a family runs on its own context inside its fit, the Cholesky kernels (cholesky/checks/potrf, trsm,
 cholesky/host/chol_oracle, cholesky/estimator, logdet_fold) a GP / mixture / geostat / CSP fit runs per iteration,
 and the word modules (descriptor_schema, descriptor_mani_schema, tsvd_run, resident_flags, pool_slot, nmf_words,

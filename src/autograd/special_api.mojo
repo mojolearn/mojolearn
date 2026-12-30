@@ -78,8 +78,8 @@ def spf_randn_like[E: Exec](mut tape: Tape, mut ex: E, x: Tensor, seed: UInt64, 
     """A tensor of x's shape holding standard-normal words drawn from the neural stream at (seed, counter): a pure
     function of (seed, counter, element). It takes no gradient; x's values are not read. Use a new counter for
     every training step (Program.fit advances it from the captured one each step, as it does a dropout's)."""
-    if counter < 0 or counter > 0xFFFFFFFF:
-        raise Error("ValueError: randn_like: counter must be in [0, 2^32)")
+    if counter < 0:
+        raise Error("ValueError: randn_like: counter must be in [0, 2^63)")
     var s = tape.shape_of(x)
     var n = s.count()
     var output = tape.reserve(ex, n)
@@ -94,8 +94,8 @@ def spf_gamma_sample[E: Exec](
 ) raises -> Tensor:
     """Gamma(concentration, rate) draws of alpha's shape (lane scvi-2; autograd/special_fn.mojo spf_gamma_draw):
     one OP_SPF_GAMMA_DRAW launch, a pure function of (seed, counter, element, operands); no gradient."""
-    if counter < 0 or counter > 0xFFFFFFFF:
-        raise Error("ValueError: gamma_sample: counter must be in [0, 2^32)")
+    if counter < 0:
+        raise Error("ValueError: gamma_sample: counter must be in [0, 2^63)")
     var s = tape.shape_of(alpha)
     if not _spf_same(tape.shape_of(rate), s):
         raise Error("ValueError: gamma_sample: concentration and rate must have the same shape (use expand)")
@@ -112,8 +112,8 @@ def spf_gamma_sample[E: Exec](
 def spf_poisson_sample[E: Exec](mut tape: Tape, mut ex: E, rate: Tensor, seed: UInt64, counter: Int) raises -> Tensor:
     """Poisson(rate) counts (float32 integers) of rate's shape (lane scvi-2; spf_poisson_draw): one
     OP_SPF_POISSON_DRAW launch; no gradient."""
-    if counter < 0 or counter > 0xFFFFFFFF:
-        raise Error("ValueError: poisson_sample: counter must be in [0, 2^32)")
+    if counter < 0:
+        raise Error("ValueError: poisson_sample: counter must be in [0, 2^63)")
     var s = tape.shape_of(rate)
     var n = s.count()
     var output = tape.reserve(ex, n)
@@ -127,8 +127,8 @@ def spf_poisson_sample[E: Exec](mut tape: Tape, mut ex: E, rate: Tensor, seed: U
 def spf_bernoulli[E: Exec](mut tape: Tape, mut ex: E, p: Tensor, seed: UInt64, counter: Int) raises -> Tensor:
     """Bernoulli(p) draws (1.0 or 0.0) of p's shape (lane onnx-ops-5: ONNX Bernoulli with a seed; special_ops.mojo
     op_spf_bernoulli): one OP_SPF_BERNOULLI launch, a pure function of (seed, counter, element, p); no gradient."""
-    if counter < 0 or counter > 0xFFFFFFFF:
-        raise Error("ValueError: bernoulli: counter must be in [0, 2^32)")
+    if counter < 0:
+        raise Error("ValueError: bernoulli: counter must be in [0, 2^63)")
     var s = tape.shape_of(p)
     var n = s.count()
     var output = tape.reserve(ex, n)
@@ -142,8 +142,8 @@ def spf_bernoulli[E: Exec](mut tape: Tape, mut ex: E, p: Tensor, seed: UInt64, c
 def spf_zi_zero_into[E: Exec](mut ex: E, counts: FP, logits: FP, n: Int, seed: UInt64, counter: Int) raises:
     """Zero-inflate n counts in place (lane scvi-2; spf_zi_zero): one OP_SPF_ZI_ZERO launch. The posterior
     predictive sample of a ZINB model calls it after its Poisson draw, on another counter."""
-    if counter < 0 or counter > 0xFFFFFFFF:
-        raise Error("ValueError: zero inflation: counter must be in [0, 2^32)")
+    if counter < 0:
+        raise Error("ValueError: zero inflation: counter must be in [0, 2^63)")
     var a = spf_seed_args(seed, counter)
     a.p0 = counts
     a.p1 = logits
@@ -216,8 +216,8 @@ def spf_ln_mean_into[E: Exec](
 ) raises:
     """The mean over `draws` logistic-normal draws of each row (special_ops.op_spf_ln_mean): ONE launch for every
     draw of every row; `scratch` and `scale` hold rows * k_dim words each."""
-    if counter < 0 or counter > 0xFFFFFFFF:
-        raise Error("ValueError: logistic-normal mean: counter must be in [0, 2^32)")
+    if counter < 0:
+        raise Error("ValueError: logistic-normal mean: counter must be in [0, 2^63)")
     if draws < 1:
         raise Error("ValueError: mc_samples must be a positive integer")
     var a = spf_seed_args(seed, counter)

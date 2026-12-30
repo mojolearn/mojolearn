@@ -97,7 +97,7 @@ def member_host_estimator(family: Int, kind_mask: Int) -> String:
     """The public class name of a state's kind, from its kind-exact capability mask (MEMBER_OP_CAPABILITIES
     with the state): Ridge is the linear kind with MEMBER_CAN_NOTICES (glm/linear_member.mojo), the forest
     classifier the kind with MEMBER_CAN_CLASSIFIER, StandardScaler the scaler kind with sample weights
-    (core/scaler_member.mojo: MinMaxScaler takes none)."""
+    (preprocessing/scaler_member.mojo: MinMaxScaler takes none)."""
     if family == MEMBER_FAMILY_LINEAR:
         return String("Ridge") if (kind_mask & MEMBER_CAN_NOTICES) != 0 else String("LinearRegression")
     if family == MEMBER_FAMILY_FOREST:

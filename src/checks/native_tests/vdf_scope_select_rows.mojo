@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""THE RESIDENT ROUTE of the Select members (lane vdf-scope-neural; core/select_member.mojo `_gathers`, `_fold_y`),
+"""THE RESIDENT ROUTE of the Select members (lane vdf-scope-neural; x_prep/select_member.mojo `_gathers`, `_fold_y`),
 in a process with no Python, on the host x_prep transport.
 
 A search hands a member that answers MEMBER_CAN_ROW_INDEX the WHOLE X (and the whole target) plus the fold's int32
 row numbers instead of a host-gathered block. The device column takes the rows on the device
-(core/prep_member.mojo `_x_record`, `x_prep_dev_take_rows`: a word copy); this column takes them on the host through
+(x_prep/prep_member.mojo `_x_record`, `x_prep_dev_take_rows`: a word copy); this column takes them on the host through
 the same record rule. Both must equal the member's answer on the gathered block word for word, which is what the
 CPU column computes for the gathered route.
 

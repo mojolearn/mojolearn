@@ -17,7 +17,7 @@ file holds, in Mojo, the ones whose fitted inputs the C state already gives:
 
 Lane lack-b2 adds the rules whose inputs are the member's own export blocks or NEW words (no public attribute):
 NAMES_KIND_ONEHOT (3), _POLYNOMIAL (4), _KBINS (6), _KEEP_INDICATOR (7, SimpleImputer), _TARGET (8) over
-core/prep_member.mojo's blocks (categories_ items, the derived powers_ / n_bins_, `_keep` / `_indicator`,
+x_prep/prep_member.mojo's blocks (categories_ items, the derived powers_ / n_bins_, `_keep` / `_indicator`,
 `_drop_after`, the infrequent lists, target_type_); _KNN_IMPUTER (12) and _ADDITIVE_CHI2 (13) over
 core/xneighbors_member.mojo's blocks and the NEW words; and MASKED over a member block (`SchemaMethod.names_block`:
 VarianceThreshold / SelectKBest's support mask). A PREFIXED count from a NEW word (`names_word`: PolynomialCountSketch's
@@ -70,7 +70,7 @@ comptime NAMES_KIND_ADDITIVE_CHI2 = 13
 comptime _UNIT_SEPARATOR = UInt8(31)
 # NumPy's scalar notation (no legacy print mode): bindings/feature_names_pack.mojo `_PRINT_MODE`
 comptime _PRINT_MODE = 2147483647
-# core/prep_member.mojo's export blocks, by number (that member is not on the host door's import path): the category
+# x_prep/prep_member.mojo's export blocks, by number (that member is not on the host door's import path): the category
 # list items (PREP_TARGET_LIST_BLOCK + 2 j), the derived int64 words (PREP_BLOCK_DERIVED: powers_ / n_bins_), EXTRA
 # (SimpleImputer's `_keep`), ANCHOR (`_indicator`; OneHotEncoder's `_drop_after`), GROUPS (TargetEncoder's
 # target_type_ code), INFREQUENT (the per-column `[k, k indices]` lists)
@@ -502,7 +502,7 @@ def member_names_by_rule(plan: MemberPlan, record: MemberSchemaRecord, state: In
         return _pack(out)
     if m.names_kind == NAMES_KIND_MASKED and m.names_block >= 0:
         # SelectorMixin (`_masked`) over a member block Python keeps as no attribute (lane lack-b2: the selectors'
-        # support mask, core/select_member.mojo SELECT_BLOCK_SUPPORT)
+        # support mask, x_prep/select_member.mojo SELECT_BLOCK_SUPPORT)
         var view = member_block_view(plan, state, m.names_block)
         var given = _given_names(e, m.name, keys, values)
         var names = _input_names(given, d, record.feature_names)

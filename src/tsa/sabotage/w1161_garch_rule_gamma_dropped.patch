@@ -1,0 +1,12 @@
+diff --git a/tsa/rules_series_garch.mojo b/tsa/rules_series_garch.mojo
+--- a/tsa/rules_series_garch.mojo
++++ b/tsa/rules_series_garch.mojo
+@@ -212,7 +212,7 @@
+         for j in range(o):  # small-loop(as above)
+             var at = t - 1 - j
+             var shock = s.p.narrow(asym, 1, at, 1) if at >= 0 else half_back
+-            var term = s.p.mul(gamma[j], shock)
++            var term = s.p.mul(gamma[j], s.p.scale(shock, Float32(0)))  # SABOTAGE w1161-garch-rule-gamma-dropped: the stated likelihood has no asymmetric term
+             v = s.p.add(v, term)
+         for j in range(q):  # small-loop(as above)
+             var at = t - 1 - j

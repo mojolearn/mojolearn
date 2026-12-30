@@ -4,7 +4,7 @@
 
 One entry, `logistic_member_v2`, named by the family's route rows
 (glm/member_route_rows_fam2a.mojo). It runs the family's
-existing typed RUN (core/logistic_route.mojo `logistic_fit_run` /
+existing typed RUN (glm/logistic_route.mojo `logistic_fit_run` /
 `logistic_query_run`) through the QN entry the route holds in `entry` (the
 route LogisticRegression's own doors resolve, packed by
 `logistic_route_pack`; every image answers the class-code query, the host

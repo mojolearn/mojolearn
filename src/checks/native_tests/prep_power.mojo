@@ -4,7 +4,7 @@
 """PowerTransformer lambdas, transform and inverse_transform against scikit-learn (lane py2mojo-A, 2026-11-22;
 ported from python/mojolearn/tests/test_x_prep_power.py `test_power`).
 
-The PowerTransformer member (core/prep_member.mojo kind 6: the stateless door's `_power_program`) runs over the host
+The PowerTransformer member (x_prep/prep_member.mojo kind 6: the stateless door's `_power_program`) runs over the host
 column's x_prep transport (checks/native_tests/py2mojo_host_members.mojo `HostMember`) with the words `_power_admit`
 writes on the host identical image ([6, method, standardize, x_prep_idn_fam, 0, host column 1, identical 1, R3 work
 1]). Inputs: the original's 600 x 4 columns (normal, exponential(2), gamma(2, 1.5), lognormal(0, 0.7)) for seeds 0

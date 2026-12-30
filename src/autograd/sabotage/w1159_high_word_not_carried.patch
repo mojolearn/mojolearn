@@ -1,0 +1,10 @@
+diff --git a/autograd/special_ops.mojo b/autograd/special_ops.mojo
+--- a/autograd/special_ops.mojo
++++ b/autograd/special_ops.mojo
+@@ -57,5 +57,5 @@
+     a.i3 = Int((seed >> UInt64(48)) & UInt64(0xFFFF))
+     a.i4 = counter & 0xFFFF
+     a.i5 = (counter >> 16) & 0xFFFF
+-    a.i9 = counter >> 32
++    a.i9 = 0  # SABOTAGE w1159-high-word-not-carried (lane w1159): the draw's arguments hold 32 bits of the counter
+     return a

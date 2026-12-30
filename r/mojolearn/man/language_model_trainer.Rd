@@ -4,13 +4,13 @@
 \title{FP32 decoder language model trainer (AdamW, mean cross-entropy)}
 \description{FP32 decoder language model trainer (AdamW, mean cross-entropy). The estimator LanguageModelTrainer of the mojolearn core.}
 \usage{
-language_model_trainer(parameters, ..., data_schedule, lr = 0.001, betas = c(0.9, 0.999),
-    eps = 1e-08, weight_decay = 0.01, shape = NULL, resident = NULL, step_result = NULL,
-    device = NULL, devices = NULL, logical_shards = 1, pool_optimizer = NULL,
-    schedule = "replica")
+language_model_trainer(parameters = NULL, ..., data_schedule, lr = 0.001,
+    betas = c(0.9, 0.999), eps = 1e-08, weight_decay = 0.01, shape = NULL,
+    resident = NULL, step_result = NULL, device = NULL, random_state = NULL,
+    devices = NULL, logical_shards = 1, pool_optimizer = NULL, schedule = "replica")
 }
 \arguments{
-\item{parameters}{Initial parameters: one flat float32 array of shape.n_total values (the registry's tensors end to end), or a dict of named tensors as listed by parameter_registry (required).}
+\item{parameters}{Initial parameters: one flat float32 array of shape.n_total values (the registry's tensors end to end), or a dict of named tensors as listed by parameter_registry. None draws them from random_state, which must then be given: LanguageModelTrainer(shape=shape, data_schedule=schedule, random_state=0) (default NULL).}
 \item{data_schedule}{The JSON object describing the data (corpus, token order, batch offsets, planned steps); when it records a vocabulary its n_vocab must equal shape.vocab_size. Kept canonical; covered by a checkpoint's SHA-256 (required).}
 \item{lr}{AdamW learning rate (default 0.001).}
 \item{betas}{AdamW moment decay rates, each in [0, 1) in float32 (default c(0.9, 0.999)).}
@@ -20,6 +20,7 @@ language_model_trainer(parameters, ..., data_schedule, lr = 0.001, betas = c(0.9
 \item{resident}{Keep the training state on the device between steps; None chooses the resident session (every C library column carries it) (default NULL).}
 \item{step_result}{What train_step returns: 'lean' the loss, counters and flags; 'full' also the pre-update gradient. None: 'lean', or 'full' with resident=False ('lean' with resident=False is refused) (default NULL).}
 \item{device}{Where the trainer runs: None uses this library's device; another device is refused, naming the library that serves it. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
+\item{random_state}{Seed of the initial parameters when parameters is None: an int from 0 to 2**32 - 1. The same seed and shape give the same parameters on every device. Every weight is drawn evenly from the 256 multiples of 1/1024 from -0.125 to 0.1240234375, and the normalization weights are 1. There is no default seed: with parameters None and no random_state the trainer is refused, and so is a random_state beside parameters. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made (default NULL).}
 \item{devices}{Train on several GPUs: the device indices, distinct and nonnegative. Each step splits its ids across logical_shards shards in row order, runs the same model kernels on whichever device holds each shard, and sums the shards' gradients in a fixed order, so the shard count and order, not the number of devices, decide the result. The training state is placed on the devices once, at the first step, and kept. One device, [d], is a placement too (unlike the estimators' devices, where [0] is the ordinary path): the training session of one replica on that device, which logical_shards above 1, schedule 'offload' and the split methods (shard_gradient, apply_gradient, the folds: a cross_vendor.Worker's trainer) need; its steps go through that session and the first read after each step copies the model back once. None trains on this library's one device (default NULL).}
 \item{logical_shards}{With devices: the shards of one step (1 .. 1024). train_step's ids then hold logical_shards * batch rows; shard k is rows k * batch to (k + 1) * batch. Without devices it must stay 1 (default 1).}
 \item{pool_optimizer}{With devices: own the AdamW moments in disjoint device ranges (schedule 'replica' only); None: True for 'replica', False otherwise. Without devices it must stay None (default NULL).}

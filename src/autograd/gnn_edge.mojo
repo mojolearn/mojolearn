@@ -333,8 +333,8 @@ def gnn_dmpnn[E: Exec](
         raise Error("ValueError: ops: dmpnn: aggregation_norm must be positive")
     if lo < 0 or hi < 0 or lo > 0xFFFFFFFF or hi > 0xFFFFFFFF:
         raise Error("ValueError: ops: dmpnn: the seed words must be 32-bit non-negative values")
-    if counter < 0 or counter > 0xFFFFFFFF:
-        raise Error("ValueError: ops: dmpnn: counter must be in [0, 2^32)")
+    if counter < 0:
+        raise Error("ValueError: ops: dmpnn: counter must be in [0, 2^63)")
     var need_rev = (not atom_messages) or undirected
     if need_rev and not has_rev:
         raise Error("ValueError: ops: dmpnn: rev (each bond's reverse bond) is required for bond messages and for "

@@ -77,7 +77,7 @@ comptime MEMBER_NOTICE_R2_FEW = 11
 #: whose train rows hold a = m of the b = k classes, scikit-learn's
 #: `_enforce_prediction_order` RuntimeWarning (`member_lacking_warning`).
 comptime MEMBER_NOTICE_FOLD_LACKING = 12
-#: OneHotEncoder (lane mf-enc6, core/prep_member.mojo kind 11): column a held
+#: OneHotEncoder (lane mf-enc6, x_prep/prep_member.mojo kind 11): column a held
 #: unknown categories in a transform that warns (handle_unknown='warn', or
 #: 'ignore' / 'infrequent_if_exist' with a drop); b = 1: encoded as all
 #: zeros ('ignore'), 0: as the infrequent category. Consecutive triples are

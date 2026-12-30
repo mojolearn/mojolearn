@@ -192,8 +192,9 @@ struct RnnOptions(ImplicitlyCopyable, Movable):
     var tol: Float32
     var restore: Bool
     var vcurve: FP
-    #: resume (warm start of the optimizer, partial_fit): `state` holds 3 n_params + 4 host words in and out (the
-    #: optimizer's three state buffers, beta1^t, beta2^t, NAdam's mu product, and the steps taken before, `t0`)
+    #: resume (warm start of the optimizer, partial_fit): `state` holds 3 n_params + 6 host words in and out (the
+    #: optimizer's three state buffers, beta1^t, beta2^t, NAdam's mu product, and the steps taken before, `t0`, in
+    #: three words: sequence/rnn_state_words.mojo)
     var has_state: Bool
     var state: FP
     #: the fit's epochs (the vcurve's length less its two result words)

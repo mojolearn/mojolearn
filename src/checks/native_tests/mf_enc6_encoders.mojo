@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""Lane mf-enc6: the OrdinalEncoder / OneHotEncoder member forms this lane added (core/prep_member.mojo kinds 10,
+"""Lane mf-enc6: the OrdinalEncoder / OneHotEncoder member forms this lane added (x_prep/prep_member.mojo kinds 10,
 11 over the encode door's typed bodies: bindings/prep_encode_cats_run.mojo `cat_given_column`, `cat_given_state`,
 `cat_infrequent_*`, bindings/prep_encode_ordinal_run.mojo `ordinal_cards_clash`, bindings/prep_encode_onehot_run.mojo
 `onehot_drop_index`), driven on the host column through `HostMember` (checks/native_tests/py2mojo_host_members.mojo)
@@ -28,10 +28,10 @@ refusal is the encode door's words.
     an image without them refuses 2 and 3 at MEMBER_OP_NEW; route word 4 is refused at MEMBER_OP_NEW ("category
     fit route").
 
-FAIL-PROOF EDITS (each must make the named case fail): in core/prep_member.mojo `_given_state` append `lists[j]`
+FAIL-PROOF EDITS (each must make the named case fail): in x_prep/prep_member.mojo `_given_state` append `lists[j]`
 instead of `cat_given_column(lists[j], j, who)` (case 0: [[3, 1]] is not refused); in `_fit_encoder` drop the
 `_infrequent_fit` call (case 1: transform [0, 0, 0, 1, 1, 2, 3]); in bindings/prep_encode_onehot_run.mojo
-`onehot_drop_index` drop the infrequent-category loop (case 2: drop=[2.0] is not refused); in core/prep_member.mojo
+`onehot_drop_index` drop the infrequent-category loop (case 2: drop=[2.0] is not refused); in x_prep/prep_member.mojo
 `_transform_onehot` drop the `elif handle == PREP_ONEHOT_WARN ...` branch (case 3: no notice words); in
 `_prep_member` MEMBER_OP_NEW accept `source[1] > 3.0` (case 4: route 4 mints); in x_prep/units.mojo guard op 161
 by `CAT_CLS2_PACK` alone (case 4 on the host column: route 2 categories_ [0, 0, 0]).

@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The Prep encoders' schema hooks (lane parity-main G06, 2026-12-08): the per-column forms origin/main's door took and
 the C path refused ("categories other than 'auto' (one list per column) are not supported yet", "drop given as one
-category per column is not supported yet"). Each hook writes the encoder member's own words (core/prep_member.mojo
+category per column is not supported yet"). Each hook writes the encoder member's own words (x_prep/prep_member.mojo
 module note, "The encoders' shared words": [t + 4] c given category lists, -1 'auto'; [t + 5] e given drop entries;
 then c lists `[k, k values]`, or for a list with a text in it `[-(k + 1), k entries]` (lane w938), then e drop entries;
 an entry is `[how it was written (x_prep/encode_given.mojo), value, m, the m codepoints of str(value)]`), the words the
@@ -49,7 +49,7 @@ from x_prep.encode_given import ENC_GIVEN_NUMBER, ENC_GIVEN_MISSING, ENC_GIVEN_T
 
 #: OneHotEncoder's drop entry count word (its shared words start at t = 6: [t + 5])
 comptime _ONEHOT_DROP_COUNT_WORD = 11
-#: the drop code of "one category per column" (core/prep_member.mojo module note, OneHotEncoder [5])
+#: the drop code of "one category per column" (x_prep/prep_member.mojo module note, OneHotEncoder [5])
 comptime _DROP_PER_COLUMN = 3.0
 
 
@@ -336,7 +336,7 @@ def onehot_drop_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut
         words.append(tail[k])
 
 
-#: SplineTransformer's knot words (core/prep_member.mojo module note: [2] knots 0 given / 1 'quantile' / 2 'uniform',
+#: SplineTransformer's knot words (x_prep/prep_member.mojo module note: [2] knots 0 given / 1 'quantile' / 2 'uniform',
 #: [12] the given rows, [13] their columns, -1 for rows of unequal lengths; then rows x columns values row-major)
 comptime _SPLINE_GIVEN = 0.0
 comptime _SPLINE_ROWS_WORD = 12
@@ -350,7 +350,7 @@ def spline_knots_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mu
     bindings/prep_encode_native_door.mojo:2034-2037); an array or a list of rows (`_knot_rows` :1978-2003: list() of
     the value, list() of each row) packs 0 there, its row count at word 12, its column count at word 13 (-1 when the
     rows' lengths differ: the member refuses it with the door's "knots.shape[1] == n_features is violated") and its
-    values row-major after the words, which core/prep_member.mojo `_spline_fit_request` checks in the door's order
+    values row-major after the words, which x_prep/prep_member.mojo `_spline_fit_request` checks in the door's order
     (at least two rows, the columns against X's, sorted without duplicates)."""
     ref p = e.params[at]
     ref value = finals[at]
@@ -426,7 +426,7 @@ def _append_codepoints(mut tail: List[Float64], text: String):
         tail.append(Float64(points[i]))
 
 
-#: TotalCountNormalizer's columns word (core/prep_member.mojo PREP_SC_COLUMNS_MASK; ALL -2 is the schema's fixed word)
+#: TotalCountNormalizer's columns word (x_prep/prep_member.mojo PREP_SC_COLUMNS_MASK; ALL -2 is the schema's fixed word)
 comptime _COLUMNS_MASK = -1.0
 
 
@@ -439,7 +439,7 @@ def rowtotal_columns_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue]
     there; then, after the eight words, the element count m and the m words. A 2-D value or one of no list kind is the
     door's "ValueError: columns must be a 1-D boolean mask or a 1-D list of column indices"; a list of floats (no exact
     integers) its "TypeError: ... got dtype <f8" (the float64 every such value is on the wire). The mask's length and
-    each index's range need X's width: core/prep_member.mojo `_fit_sc_rowtotal` checks them at FIT in the door's words.
+    each index's range need X's width: x_prep/prep_member.mojo `_fit_sc_rowtotal` checks them at FIT in the door's words.
     Once per construction or fit stage, over the given columns (feature metadata); nothing per row."""
     ref p = e.params[at]
     ref value = finals[at]

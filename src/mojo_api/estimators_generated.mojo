@@ -316,7 +316,7 @@ from mojo_api.member import NestedItem
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 631675160272947799
+comptime MOJO_API_SCHEMA_HASH = 69777278108571773
 
 
 trait MojolearnModel:
@@ -20127,8 +20127,8 @@ struct LanguageModelTrainer(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, parameters: Optional[List[Float64]] = None, parameters_cols: Int = 0, parameters_keys: Optional[List[String]] = None, parameters_arrays: Optional[List[MemberMatrix]] = None, *, data_schedule: Optional[Value] = None, lr: Float64 = 0.001, betas: Optional[Tuple[Float64, Float64]] = None, eps: Float64 = 1e-08, weight_decay: Float64 = 0.01, shape: Optional[Value] = None, resident: Optional[Value] = None, step_result: Optional[String] = None, device: Optional[String] = None, devices: Optional[List[Float64]] = None, logical_shards: Int = 1, pool_optimizer: Optional[Value] = None, schedule: String = "replica") raises:
-        """FP32 decoder language model trainer (AdamW, mean cross-entropy) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: data_schedule=None, betas=(0.9, 0.999), shape=None, resident=None, devices=None, pool_optimizer=None; `Value.none()` is Python's None)."""
+    def __init__(out self, parameters: Optional[List[Float64]] = None, parameters_cols: Int = 0, parameters_keys: Optional[List[String]] = None, parameters_arrays: Optional[List[MemberMatrix]] = None, *, data_schedule: Optional[Value] = None, lr: Float64 = 0.001, betas: Optional[Tuple[Float64, Float64]] = None, eps: Float64 = 1e-08, weight_decay: Float64 = 0.01, shape: Optional[Value] = None, resident: Optional[Value] = None, step_result: Optional[String] = None, device: Optional[String] = None, random_state: Seed = None, devices: Optional[List[Float64]] = None, logical_shards: Int = 1, pool_optimizer: Optional[Value] = None, schedule: String = "replica") raises:
+        """FP32 decoder language model trainer (AdamW, mean cross-entropy) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: data_schedule=None, betas=(0.9, 0.999), shape=None, resident=None, random_state=None, devices=None, pool_optimizer=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         keys.append(String("parameters"))
@@ -20155,6 +20155,8 @@ struct LanguageModelTrainer(MojolearnModel, Movable):
             put(keys, values, "resident", resident.value().named())
         put(keys, values, "step_result", named_opt_text(step_result))
         put(keys, values, "device", named_opt_text(device))
+        if random_state:
+            put(keys, values, "random_state", random_state.value().named())
         if devices:
             put(keys, values, "devices", named_numbers(devices.value()))
         put(keys, values, "logical_shards", named_int(logical_shards))
@@ -21023,6 +21025,16 @@ struct CausalLM(MojolearnModel, Movable):
         state_names_.append(String("block"))
         return self.member.call_admit_states(MEMBER_OP_PREDICT, 16, keys, values, arrays_, List[String](), flags_, state_names_, words_, states_)
 
+    def to_text(mut self) raises -> NamedOutputs:
+        """`to_text` (the Python method to_text): a typed core admission. Outputs: value (data)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 17, keys, values, arrays_, flags_, words_)
+
     def kind(self) raises -> String:
         """'transformer', 'mamba1' or 'mamba2' (UTF-8 text)."""
         return self.member.attribute_text(String("kind"))
@@ -21164,6 +21176,16 @@ struct CausalLMState(MojolearnModel, Movable):
         flags_.append(False)
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 2, keys, values, arrays_, flags_, words_)
+
+    def to_text(mut self) raises -> NamedOutputs:
+        """`to_text` (the Python method to_text): a typed core admission. Outputs: value (data)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 3, keys, values, arrays_, flags_, words_)
 
     def batch_size(self) raises -> Int:
         """Number of sequences the state holds (shape scalar, I64)."""
@@ -21619,6 +21641,16 @@ struct Tokenizer(MojolearnModel, Movable):
         flags_.append(False)
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 6, keys, values, arrays_, flags_, words_)
+
+    def to_text(mut self) raises -> NamedOutputs:
+        """`to_text` (the Python method to_text): a typed core admission. Outputs: value (data)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 7, keys, values, arrays_, flags_, words_)
 
     def pattern(self) raises -> String:
         """The pre-tokenization pattern's name (UTF-8 text)."""
