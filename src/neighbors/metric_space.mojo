@@ -40,19 +40,11 @@ from cholesky.trsm_cell import trsm_term64  # lane w886: the one step of a float
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.step_words import StepWords
-
-#: seuclidean / mahalanobis without the matrix or the variances they need
-comptime MSPACE_FORM_MISSING_V = -1
-comptime MSPACE_FORM_MISSING_VI = -2
-comptime MSPACE_FORM_NONE = 0
-#: minkowski's w
-comptime MSPACE_FORM_W = 1
-#: seuclidean's V, the variances
-comptime MSPACE_FORM_V = 2
-#: mahalanobis' V, the covariance matrix
-comptime MSPACE_FORM_COV = 3
-#: mahalanobis' VI, its inverse
-comptime MSPACE_FORM_VI = 4
+# the forms and the tail's places (the members and the schema's hook import them through this file)
+from neighbors.metric_space_words import (
+    MSPACE_FORM_MISSING_V, MSPACE_FORM_MISSING_VI, MSPACE_FORM_NONE, MSPACE_FORM_W, MSPACE_FORM_V, MSPACE_FORM_COV,
+    MSPACE_FORM_VI, MSPACE_TAIL, MSPACE_TAIL_VALUES,
+)
 
 #: the map's kinds: none, one factor a column, a lower or an upper triangular matrix
 comptime MSPACE_OFF = 0
@@ -63,9 +55,6 @@ comptime MSPACE_UPPER = 3
 #: the refusals of a metric without what it needs (the schema's hook and the member's fit: one text each)
 comptime MSPACE_TEXT_NO_V: StaticString = "TypeError: metric 'seuclidean' needs the variances: pass metric_params={'V': one number per feature}"
 comptime MSPACE_TEXT_NO_VI: StaticString = "ValueError: Must provide either V or VI for Mahalanobis distance: pass metric_params={'V': the covariance matrix} or {'VI': its inverse}"
-
-comptime MSPACE_TAIL = 8
-comptime MSPACE_TAIL_VALUES = 11
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
