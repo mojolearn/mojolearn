@@ -1,7 +1,7 @@
 diff --git a/autograd/member_rules_series.mojo b/autograd/member_rules_series.mojo
 --- a/autograd/member_rules_series.mojo
 +++ b/autograd/member_rules_series.mojo
-@@ -480,3 +480,3 @@
+@@ -557,3 +557,3 @@
      var inverse = s.p.reciprocal(theta)
 -    var k = s.p.sub(one, inverse)
 +    var k = s.p.add(one, inverse)  # SABOTAGE w1106d-theta-drift-turned (lane w1106d): 1 + 1/theta for 1 - 1/theta

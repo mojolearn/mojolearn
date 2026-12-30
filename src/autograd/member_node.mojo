@@ -146,6 +146,8 @@ from autograd.function_args import (
 from autograd.function_args import FN_OWN_MARK  # lane w1009: the caller's own object itself
 from autograd.function_args import FN_REBUILT_MARK  # lane w1098: a state rebuilt from a program file
 from autograd.member_kernel_text import member_all_over, member_kernel_text, member_kernel_list_text
+from autograd.member_rule_marks import member_text_values, member_whole_values  # lane w1106h
+from autograd.member_kernel_held import member_kernel_held  # lane w1106h
 from autograd.nn_cbw import _fnv
 from autograd.tape import Tensor
 
@@ -1569,6 +1571,12 @@ def member_rule_values(mut held: MemberHeld, wanted: List[String]) raises -> Lis
             elif wanted[k].startswith("#text "):
                 held.param_values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, member_attribute_text(held.state,
                                                                                                     String(wanted[k][byte=6:]))))
+            elif wanted[k].startswith("#whole "):  # lane w1106h: a fit's discrete choice, the values of a few whole numbers
+                held.param_values.append(member_whole_values(held.state, String(wanted[k][byte=7:])))
+            elif wanted[k].startswith("#texts "):  # lane w1106h: the model a search kept for each series, by its name
+                held.param_values.append(member_text_values(held.state, String(wanted[k][byte=7:])))
+            elif wanted[k] == "#held kernel_":  # lane w1106h: which numbers of a process' fitted kernel the fit moved
+                held.param_values.append(member_kernel_held(held.state))
             elif wanted[k].startswith("#"):
                 held.param_values.append(_attribute_length(held.state, String(wanted[k][byte=1:])))
             else:

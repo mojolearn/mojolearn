@@ -19,10 +19,13 @@ column), theta the logarithms of the kernel's numbers, K = k(F, F; theta) + alph
     to X, F, y        the frame's: the answer's own slopes, less (dg/d(F, y))' u with H u = (dY/dtheta)' G, H = dg/dtheta
 
 THE KERNELS STATED (`_stated`): RBF (one length or one a column), RationalQuadratic, DotProduct, ConstantKernel,
-WhiteKernel, and their sums and products. Every number of them is taken as fitted (theta holds its logarithm): one the
-caller fixed by its bounds, and one the fit left on a bound, has a likelihood slope that is not 0, and the guard refuses
-it. Another kernel (Matern, ExpSineSquared, a power, a pairwise or a fingerprint kernel) is refused by name: its values'
-second derivatives are not stated here.
+WhiteKernel, and their sums and products. WHICH of their numbers the search moved is the fit's own record (lane w1106h:
+autograd/member_kernel_held.mojo, the rule's parameter "#held kernel_"): a number the caller fixed by its bounds is a
+constant of the fit; one the search left on a bound (the float32 number its clip writes, bit for bit) stays there for
+every nearby data where the likelihood falls into the box from it, and is held; the implicit function theorem is taken
+in the others, exactly (the Hessian's rows and columns of the held ones are the identity's). A default kernel, every
+number fixed, has the dual coefficients' rule alone. Another kernel (Matern, ExpSineSquared, a power, a pairwise or a
+fingerprint kernel) is refused by name: its values' second derivatives are not stated here.
 
 optimizer=None: the fit moves no number, and the rule is the first way alone (the dual coefficients' solve).
 
@@ -36,12 +39,14 @@ times; its backward the same. A predict of a process fitted on detached tensors 
 (autograd/member_rules_kernels.mojo `member_process_rule`) and pays none of this. Everything here runs when the rule is
 bound; the loops are over the kernel's objects and numbers. State: none. Unsafe memory operations: none."""
 from checks.numerics import identical_log64
-from autograd.function_rule_kit import RuleBuild, RuleCall, rule_mark, RULE_EQ, RULE_GT
+from autograd.function_rule_kit import RuleBuild, RuleCall, rule_mark, RULE_EQ, RULE_GT, RULE_LE
+from autograd.member_kernel_held import KERNEL_FIXED, KERNEL_FREE, KERNEL_ON_LOWER, KERNEL_ON_UPPER  # lane w1106h
 from autograd.function_rule_state import RuleStatement, rule_pull
 from autograd.function_rules_build import rule_prune
 from autograd.member_rule_kit import member_kept, member_read
 from autograd.member_rules_kernels import KernelNode, kernel_tree_of
-from autograd.member_rules_series import _Series, _clean, _hessian, _settled
+from autograd.member_rules_series import _clean, _hessian, _settled
+from autograd.member_rules_series_kit import SeriesMade as _Series  # lane w1106h: moved to the kit
 
 #: the stated mean and the answer may differ by this part of the answer's size
 comptime _LOOSE = Float32(0.01)
@@ -51,7 +56,7 @@ comptime _FLOOR = Float32(1.0e-6)
 #: of this size is far past either
 comptime _STOP = Float32(1.0e-3)
 
-comptime PROCESS_FIT_WORDS = "the process' fit did not end where its log marginal likelihood's gradient in the kernel's numbers is 0 (a number fixed by its bounds, or left on a bound, or a search stopped early), or the likelihood's second derivatives are singular there, or the mean is not the one the stated kernel gives, or a value left float32's range: the implicit function theorem gives the fitted kernel no derivative"
+comptime PROCESS_FIT_WORDS = "the process' fit did not end where its log marginal likelihood's gradient in the kernel's numbers is 0 (a search stopped early, or a number on a bound from which the likelihood still rises into the box), or the likelihood's second derivatives are singular there, or the mean is not the one the stated kernel gives, or a value left float32's range: the implicit function theorem gives the fitted kernel no derivative"
 
 
 def process_fit_serves(text: String) raises -> Bool:
@@ -85,6 +90,31 @@ def _places(tree: List[KernelNode], mut first: List[Int], mut logs: List[Float64
                 return False
             logs.append(identical_log64(tree[k].numbers[j]))
     return True
+
+
+def _held_codes(call: RuleCall, tree: List[KernelNode], k: Int) raises -> List[Int]:
+    """For each of the kernel's k numbers, in `_places`' order, how the fit left it (autograd/member_kernel_held.mojo:
+    free, on a bound, fixed), from the rule's parameter "#held kernel_": the same text shape as the kernel's own, parsed
+    by the same parser, so the two trees stand object for object. Every number free where the state told nothing, or
+    the two trees differ (the guard then judges every number as fitted)."""
+    var codes = List[Int](length=k, fill=KERNEL_FREE)
+    var text = call.text(String("#held kernel_"), String(""))
+    if text.byte_length() == 0:
+        return codes^
+    var held = List[KernelNode]()
+    if kernel_tree_of(text, held) < 0 or len(held) != len(tree):
+        return codes^
+    var found = List[Int]()
+    for j in range(len(tree)):  # small-loop(a kernel's objects)
+        if len(held[j].lengths) < len(tree[j].lengths) or len(held[j].numbers) < len(tree[j].numbers):
+            return codes^
+        for i in range(len(tree[j].lengths)):  # small-loop(the length scales: one, or one a column)
+            found.append(Int(held[j].lengths[i]))
+        for i in range(len(tree[j].numbers)):  # small-loop(an object's other numbers: none or one)
+            found.append(Int(held[j].numbers[i]))
+    if len(found) != k:
+        return codes^
+    return found^
 
 
 def _square_distances(mut s: RuleStatement, u: Int, v: Int) raises -> Int:
@@ -189,8 +219,18 @@ def process_fit_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int) raise
     if not _places(tree, first, logs):
         return False
     var k = len(logs)
-    # (optimizer=None: named, and no value; the default search moves every number)
-    var fitted = k > 0 and not (call.named("optimizer") and call.at("optimizer") < 0)
+    # (optimizer=None: named, and no value; the default search moves every number that is not fixed by its bounds)
+    # lane w1106h: WHICH NUMBERS THE SEARCH MOVED, by the fit's own record (the rule's parameter "#held kernel_",
+    # autograd/member_kernel_held.mojo): a number fixed by its bounds is a constant of the fit; one the search left on
+    # a bound is held there where the likelihood falls into the box from it; the implicit function theorem is taken in
+    # the others. A default kernel (every number fixed) has none, and its rule is the dual coefficients' alone
+    var codes = _held_codes(call, tree, k)
+    var searched = False
+    var restricted = False
+    for j in range(k):  # small-loop(the kernel's numbers)
+        searched = searched or codes[j] != KERNEL_FIXED
+        restricted = restricted or codes[j] != KERNEL_FREE
+    var fitted = k > 0 and searched and not (call.named("optimizer") and call.at("optimizer") < 0)
     var normalized = call.truth("normalize_y", False)
     for side in range(2):  # small-loop(the backward's program, then the guard's)
         var s = _opened(call, r, side, state, x, first_in)
@@ -244,6 +284,8 @@ def process_fit_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int) raise
         var one = s.p.full([1, 1], Float32(1))
         var slope = -1
         var hessian = -1
+        var keep = -1      # (1, k): 0.0 at a number the search did not move, 1.0 at the others (lane w1106h)
+        var on_bound = -1  # (1, k): 1.0 at those numbers
         if fitted:
             var kept = len(s.held)
             var dual_held = s.hold(dual)
@@ -264,7 +306,31 @@ def process_fit_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int) raise
                 _ = s.held.pop()
             if slope < 0:
                 return False
-            hessian = _hessian(s, slope, theta, 1, k)
+            if restricted:
+                var fixed_cells = List[Int]()
+                var mark_cells = List[Int]()
+                for j in range(k):  # small-loop(the kernel's numbers)
+                    fixed_cells.append(s.p.full([1, 1], Float32(1) if codes[j] == KERNEL_FIXED else Float32(0)))
+                    var mark = Float32(0)
+                    if codes[j] == KERNEL_ON_LOWER:
+                        mark = Float32(1)
+                    elif codes[j] == KERNEL_ON_UPPER:
+                        mark = Float32(-1)
+                    mark_cells.append(s.p.full([1, 1], mark))
+                var fixed_row = s.p.join(fixed_cells, 1)
+                var mark_row = s.p.join(mark_cells, 1)
+                # (the slope is the likelihood's, which the fit MAXIMISES: a number stays on its lower bound where the
+                # slope there is not above 0, on its upper bound where it is not below 0)
+                var inward = s.p.mul(slope, mark_row)
+                var level = s.p.number(inward, Float32(0))
+                var stays = s.p.compare(RULE_LE, inward, level)
+                var marked = s.p.abs(mark_row)
+                var held_now = s.p.mul(stays, marked)
+                on_bound = s.p.add(fixed_row, held_now)
+                var ones = s.p.full([1, k], Float32(1))
+                keep = s.p.sub(ones, on_bound)
+                slope = s.p.mul(slope, keep)
+            hessian = _hessian(s, slope, theta, 1, k, on_bound, keep)
             if side == 1:
                 var measure = _Series()
                 measure.size = s.p.full([1, 1], Float32(m * t))
@@ -279,7 +345,10 @@ def process_fit_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int) raise
         var to_rows = gave[1]
         var to_goal = gave[2]
         if fitted and gave[3] >= 0:
-            var column = s.p.reshape(gave[3], [k, 1])
+            var across = gave[3]
+            if keep >= 0:
+                across = s.p.mul(across, keep)
+            var column = s.p.reshape(across, [k, 1])
             if side == 1:
                 column = _clean(s, column, flags)
             var u = _solve(s, hessian, column, [k, 1])

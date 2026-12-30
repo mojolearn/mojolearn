@@ -1,0 +1,8 @@
+diff --git a/autograd/member_rules_series_kit.mojo b/autograd/member_rules_series_kit.mojo
+--- a/autograd/member_rules_series_kit.mojo
++++ b/autograd/member_rules_series_kit.mojo
+@@ -106,3 +106,3 @@
+     if lower:
+-        var least = s.p.number(value, low)
++        var least = s.p.number(value, low - Float32(7))  # SABOTAGE w1106h-garch-bound-unread (lane w1106h): a parameter on its lower bound is marked free
+         mark = s.p.compare(RULE_EQ, value, least)

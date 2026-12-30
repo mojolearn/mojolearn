@@ -1,0 +1,8 @@
+diff --git a/autograd/member_rules_series_arima.mojo b/autograd/member_rules_series_arima.mojo
+--- a/autograd/member_rules_series_arima.mojo
++++ b/autograd/member_rules_series_arima.mojo
+@@ -461,3 +461,3 @@
+         var square = s.p.mul(value, value)
+-        sums.append(square if j == 0 else s.p.add(sums[j - 1], square))
++        sums.append(square)  # SABOTAGE w1106h-arima-weights-unsummed (lane w1106h): a step's variance takes its own weight alone
+     var bounds = List[Int]()

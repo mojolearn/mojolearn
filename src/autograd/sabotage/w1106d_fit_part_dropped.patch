@@ -1,7 +1,7 @@
 diff --git a/autograd/member_rules_series.mojo b/autograd/member_rules_series.mojo
 --- a/autograd/member_rules_series.mojo
 +++ b/autograd/member_rules_series.mojo
-@@ -255,3 +255,3 @@
+@@ -263,3 +263,3 @@
              if mixed >= 0:
 -                var less = s.p.scale(mixed, Float32(-1))
 +                var less = s.p.scale(mixed, Float32(0))  # SABOTAGE w1106d-fit-part-dropped (lane w1106d): the term through the fitted parameters is left out

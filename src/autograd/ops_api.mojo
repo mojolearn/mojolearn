@@ -7581,6 +7581,16 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 rec.member.fitted_on.append(rec.grad_input[at_y])
                 rec.member.fitted_as = MEMBER_FIT_Y
                 return
+            # lane w1106h: A FORECASTER MADE WITH ITS SERIES (endog, a setting that is a tensor: AutoARIMA,
+            # ExponentialSmoothing, UnobservedComponents) and fitted by fit() with nothing else: the same kind, the
+            # series being the one tensor behind the call's own inputs. Before, "anything else". Reached only by such a
+            # recorded fit: the compares above, and one of a name
+            if (set_fit and at_x < 0 and at_y < 0 and at_w < 0 and arrays == len(plan.array_keys) and len(plan.keys) == 0
+                    and len(rec.member.fitted_names) == 1 and rec.member.fitted_names[0] == "endog"
+                    and not rec.grad_ids[plan.n_inputs]):
+                rec.member.fitted_on.append(rec.grad_input[plan.n_inputs])
+                rec.member.fitted_as = MEMBER_FIT_Y
+                return
         for j in range(len(rec.grad_input)):  # small-loop(the call's inputs, when one of them requires a gradient)
             if not rec.grad_ids[j] and self.tape.requires_grad(rec.grad_input[j]):
                 rec.member.fitted_on.append(rec.grad_input[j])
