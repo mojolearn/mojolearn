@@ -175,7 +175,7 @@ ElasticNet|elastic|alpha,l1_ratio,fit_intercept,positive
 KernelRidge|kernel|alpha
 SVC|margin|C,gamma,tol,class_weight
 SVR|tube|C,gamma,tol,epsilon
-GaussianProcessRegressor|process|alpha,normalize_y,optimizer
+GaussianProcessRegressor|process|alpha,normalize_y,optimizer,#held kernel_
 """
 
 #: a stationary point, and the edge of an active set: the fourth root of float32's spacing, rounded down to one digit

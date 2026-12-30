@@ -1,0 +1,8 @@
+diff --git a/autograd/member_kernel_held.mojo b/autograd/member_kernel_held.mojo
+--- a/autograd/member_kernel_held.mojo
++++ b/autograd/member_kernel_held.mojo
+@@ -62,3 +62,3 @@
+             if bounds.kind == SCHEMA_VALUE_TEXT:  # ("fixed")
+-                fixed = True
++                fixed = False  # SABOTAGE w1106h-kernel-fixed-unread (lane w1106h): a number fixed by its bounds is coded as searched
+             elif len(bounds.numbers) == 2 and bounds.numbers[0] > 0.0 and bounds.numbers[1] > 0.0:
