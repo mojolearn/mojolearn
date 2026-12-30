@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
-# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE TABLE OF CAPTURED STATES OF A PROGRAM FILE, word by word (lane w1098; autograd/program_table.mojo,
 autograd/program_states.mojo). The words are written out by hand; no estimator is made and no library is asked.
 
