@@ -19,7 +19,10 @@ A/B (AGENTS.md "Experiments"; rows in docs/apple-fast/EXPERIMENTS.md, "written, 
         every duplicate and its backward's launches.
   -D MOJOLEARN_GRAPH_FAST_SCALE_FOLD=1    GRAPH_FAST_SCALE_FOLD. scale(scale(x, a), b), the inner one read by the outer
         alone, is scale(x, a b): one multiplication a word for two, the factor rounded once on the host where the two
-        products rounded twice on the device ((x a) b against x (a b): constant folding across a float rounding). Off
+        products rounded twice on the device ((x a) b against x (a b): constant folding across a float rounding). A pair
+        whose product is no normal number (zero, subnormal, infinite or NaN) is left as it is: the folded factor would
+        lose words the two products keep. For every other pair the error bound is the same (two roundings either way) and
+        nothing can overflow or be flushed between the two products. Off
         every gradient's way and off every value written in place, as every pass. What it saves: a launch, and a store
         and a load of every word, a pair of scales.
 
@@ -31,6 +34,9 @@ from autograd.op_declared import OPC_SCALE
 
 comptime GRAPH_FAST_TRAIN_MERGE = is_defined["MOJOLEARN_GRAPH_FAST_TRAIN_MERGE"]()
 comptime GRAPH_FAST_SCALE_FOLD = is_defined["MOJOLEARN_GRAPH_FAST_SCALE_FOLD"]()
+#: the least normal and the largest finite float32: a folded factor lies between them
+comptime _MIN_NORMAL = Float32(1.1754943508222875e-38)
+comptime _MAX_FINITE = Float32(3.4028234663852886e38)
 
 
 @always_inline
@@ -67,8 +73,14 @@ def fast_scale_fold(mut p: OpsProgram, held: List[Bool], mut removable: List[Boo
         var source_at = source if source >= 0 else p.n_values() - source - 1
         if held[source_at]:
             continue
+        # The product must be a normal number: 1e30 and 1e30 would fold to infinity where (1e-30 x 1e30) x 1e30 is
+        # finite, 1e-30 and 1e-30 to zero where a large x gives a number; a NaN fails both tests
+        var folded = p.fs[p.f_at[inner]] * p.fs[p.f_at[k]]
+        var size = abs(folded)
+        if not (size >= _MIN_NORMAL and size <= _MAX_FINITE):
+            continue
         p.args[p.a_at[k]] = source
-        p.fs[p.f_at[k]] = p.fs[p.f_at[inner]] * p.fs[p.f_at[k]]
+        p.fs[p.f_at[k]] = folded
         removable[inner] = True
         changed += 1
     return changed

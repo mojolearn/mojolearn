@@ -4270,11 +4270,15 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             var step_fs = List[Float32](capacity=nf)
             for q in range(nf):  # small-loop(a step's recorded floats)
                 step_fs.append(fs[f_at + q])
-            var h = self._op_run[True](code, step_hs, step_ints, step_fs)
-            if mine:
-                var slot = (carried & _SLOT_MASK) - 1
-                if slot >= 0 and slot < len(self.live) and self.live[slot]:
-                    self._retire(slot)
+            # (`carried` is in no list of the caller's: it goes once this step has read it, also where the step refuses)
+            var h = 0
+            try:
+                h = self._op_run[True](code, step_hs, step_ints, step_fs)
+            finally:
+                if mine:
+                    var slot = (carried & _SLOT_MASK) - 1
+                    if slot >= 0 and slot < len(self.live) and self.live[slot]:
+                        self._retire(slot)
             carried = h
             mine = True
             at += 5 + ni
@@ -6099,7 +6103,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                     run.replay.handles.append(prepared.leaves[-rf - 1])
                 else:
                     run.replay.handles.append(run.replay.values[rf])
-            var h = self._program_op(k, run.program.code[k], run.replay.handles,
+            var h = self._program_op(run.replay.nodes[k].source, run.program.code[k], run.replay.handles,
                 run.replay.nodes[k].ints, run.replay.nodes[k].fs)
             prepared.temporaries.append(h)
             run.replay.values.append(h)

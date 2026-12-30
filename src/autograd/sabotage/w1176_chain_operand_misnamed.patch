@@ -1,7 +1,7 @@
 diff --git a/autograd/program_optimize.mojo b/autograd/program_optimize.mojo
 --- a/autograd/program_optimize.mojo
 +++ b/autograd/program_optimize.mojo
-@@ -768,5 +768,5 @@
+@@ -824,5 +824,5 @@
                      found = len(operands)
                      operands.append(mapped)
 -                ints.append(found)

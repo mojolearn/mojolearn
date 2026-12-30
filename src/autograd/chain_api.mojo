@@ -281,8 +281,7 @@ def chain_launch[E: Exec](
     comptime if CHAIN_KERNEL:
         return _chain_launch(tape, ex, x, ints, fs)
     else:
-        var nothing: Optional[Tensor] = None
-        return nothing
+        return None
 
 
 def _chain_launch[E: Exec](
@@ -291,15 +290,14 @@ def _chain_launch[E: Exec](
     """`chain_launch` in a build that holds the chain's kernel."""
     comptime assert CHAIN_MAX_STEPS == CHAIN_KERNEL_STEPS, "the chain's step count and its kernel's differ"
     comptime assert CHAIN_MAX_FLOAT_STEPS == CHAIN_KERNEL_FLOAT_PAIRS, "the chain's float steps and its kernel's differ"
-    var none: Optional[Tensor] = None
     var operands = len(x)
     var steps = chain_steps(ints, fs, operands)
     if operands > CHAIN_KERNEL_SLOTS:
-        return none
+        return None
     if tape.is_recording():
         for j in range(operands):  # small-loop(a chain's operands: at most seven)
             if tape.requires_grad(x[j]):
-                return none
+                return None
     # THE LEAD: the operand whose shape is every step's (the register's first word). Operand 0; or, where the first step
     # has two operands and operand 0 is the one that broadcasts (a row, a column or one word against the other), that
     # step's other operand: the unfused step's answer has the larger operand's shape either way, and the step word says
@@ -310,14 +308,14 @@ def _chain_launch[E: Exec](
         first_other = ints[3] if ints[2] == CHAIN_REG else ints[2]
     if first_other != CHAIN_REG and _operand_place(tape, x[0], x[first_other]) == _NO_PLACE:
         if _operand_place(tape, x[first_other], x[0]) == _NO_PLACE:
-            return none
+            return None
         lead = first_other
     var shape = tape.shape_of(x[lead])
     var rows = tape.rows(x[lead])
     var cols = tape.cols(x[lead])
     var n = shape.count()
     if n < 1 or rows * cols != n:
-        return none
+        return None
     # THE FIRST WALK (the words were checked by `chain_steps`): every operand's place found, before anything is read or
     # launched. (The first step's operand was placed above, against the lead.)
     var at = 1
@@ -330,12 +328,12 @@ def _chain_launch[E: Exec](
         if a1 != CHAIN_NONE and step > 0:
             var other = a1 if a0 == CHAIN_REG else a0
             if other != CHAIN_REG and _operand_place(tape, x[lead], x[other]) == _NO_PLACE:
-                return none
+                return None
         if op_chain_floats(code):
             float_steps += 1
         at += 5 + ni
     if float_steps > CHAIN_MAX_FLOAT_STEPS:
-        return none
+        return None
     # THE SECOND WALK: the launch's words. Each operand's buffer is read here (a pending view is filled once, as the
     # step that read it would have filled it) and bound to one slot
     var a = Args()

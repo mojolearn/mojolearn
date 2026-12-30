@@ -124,7 +124,7 @@ def replay_values_prepared[E: Exec & Movable & Deinitable](
             elif len(node.ints) != 0:
                 # A later inference/predicate replay must see the original key.
                 node.ints[len(node.ints) - 1] = node.original_last_int
-        var h = s._program_op(k, p.code[k], hs, node.ints, node.fs)
+        var h = s._program_op(node.source, p.code[k], hs, node.ints, node.fs)
         temps.append(h)
         vals.append(h)
     var outputs = List[Int]()
@@ -1190,14 +1190,17 @@ def _train_program_control[
     # (autograd/program_optimize.mojo, the file's note, (2)); a step makes fewer launches. Read here, once a fit, after
     # every admission above read the captured program; nothing is planned in a fit. A conditional fit replays its three
     # captured programs as before. One length test for a fit whose program no pass fits.
+    var step_sources = List[Int]()  # (the captured node each of its nodes came from: what a refusal names)
     if not conditional:
         var kept_at = s._program_index(pid)
         if (len(s.program_replays[kept_at]) > 0 and len(s.program_replays[kept_at][0].trained) > 0
                 and s.program_replays[kept_at][0].trained_with(trainable)):
             p = s.program_replays[kept_at][0].trained[0].program.copy()
+            step_sources = s.program_replays[kept_at][0].trained[0].source_nodes.copy()
     # Graphs are immutable snapshots for this fit. Prepare their node metadata
     # once; neither predicate selection nor row counts alter those arguments.
     var body_replay = PreparedProgramReplay(p)
+    body_replay.name_sources(step_sources)  # (none: the program as captured)
     var predicate_replay = PreparedProgramReplay()
     var otherwise_replay = PreparedProgramReplay()
     if conditional:

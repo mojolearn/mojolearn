@@ -2,8 +2,8 @@
   "schema": "mojolearn.grid-controls/1",
   "lane": "w1176",
   "branch": "lane/w1176",
-  "head": "f91f2eddb6",
-  "head_note": "sha of the lane's merge commit before the switches became opt-in; this file is committed after it",
+  "head": "f657904a04",
+  "head_note": "sha of the commit that made the switches opt-in; the audit's commits follow it",
   "compiled": false,
   "compile_note": "lanes never compile; the orchestrator builds the units that reach autograd/program_optimize.mojo and autograd/program_kept.mojo (nnprogram, nnrt, the causal LM's unit) with each control on and off. A switch's record, written after the grid pass: no algorithm lists these controls",
   "controls": {
@@ -18,7 +18,8 @@
       },
       "default": "off",
       "source": [
-        "autograd/program_optimize.mojo GRAPH_CHAIN_FUSION"
+        "autograd/program_optimize.mojo GRAPH_CHAIN_FUSION",
+        "autograd/chain_api.mojo CHAIN_KERNEL"
       ],
       "binding": [],
       "bits_change": false,
@@ -45,6 +46,44 @@
       "note": "eligible in identical builds (bits equal by proof; no guard refuses it there): the default run of a captured program and the step of Program.fit read the graph passes' description where the passes rewrite. docs/apple-fast/EXPERIMENTS.md MOJOLEARN_GRAPH_DEFAULT_PASSES.",
       "grid": "exclude"
     },
+    "graph_duplicates": {
+      "define": "MOJOLEARN_GRAPH_DUPLICATES_OFF",
+      "kind": "switch",
+      "arms": {
+        "off": [
+          "MOJOLEARN_GRAPH_DUPLICATES_OFF=1"
+        ],
+        "on": []
+      },
+      "default": "on",
+      "source": [
+        "autograd/program_kept.mojo GRAPH_DUPLICATES"
+      ],
+      "binding": [],
+      "bits_change": false,
+      "status": "default by construction (removes work only); timing to be recorded at the next measurement",
+      "note": "a captured program's default run and the part of a fit's step no gradient reaches compute a repeated operation once. docs/apple-fast/EXPERIMENTS.md MOJOLEARN_GRAPH_DUPLICATES_OFF.",
+      "grid": "exclude"
+    },
+    "graph_step_description": {
+      "define": "MOJOLEARN_GRAPH_STEP_DESCRIPTION_OFF",
+      "kind": "switch",
+      "arms": {
+        "off": [
+          "MOJOLEARN_GRAPH_STEP_DESCRIPTION_OFF=1"
+        ],
+        "on": []
+      },
+      "default": "on",
+      "source": [
+        "autograd/program_kept.mojo GRAPH_STEP_DESCRIPTION"
+      ],
+      "binding": [],
+      "bits_change": false,
+      "status": "default by construction (removes work only); timing to be recorded at the next measurement",
+      "note": "a fit's step reads the description kept for its set of trained parameters. docs/apple-fast/EXPERIMENTS.md MOJOLEARN_GRAPH_STEP_DESCRIPTION_OFF.",
+      "grid": "exclude"
+    },
     "graph_fast_train_merge": {
       "define": "MOJOLEARN_GRAPH_FAST_TRAIN_MERGE",
       "kind": "switch",
@@ -61,7 +100,7 @@
       "binding": [],
       "bits_change": true,
       "status": "written, A/B owed",
-      "note": "fast only (an identical build refuses the define at compile time: autograd/program_optimize.mojo _passes): in a fit's step the structural graph passes also rewrite values a gradient flows through; the gradients' sums take another association. Acts only with MOJOLEARN_GRAPH_DEFAULT_PASSES. docs/apple-fast/EXPERIMENTS.md MOJOLEARN_GRAPH_FAST_TRAIN_MERGE.",
+      "note": "fast only (an identical build refuses the define at compile time: autograd/program_optimize.mojo _passes): in a fit's step the structural graph passes also rewrite values a gradient flows through; the gradients' sums take another association. docs/apple-fast/EXPERIMENTS.md MOJOLEARN_GRAPH_FAST_TRAIN_MERGE.",
       "grid": "exclude"
     },
     "graph_fast_scale_fold": {
@@ -80,7 +119,7 @@
       "binding": [],
       "bits_change": true,
       "status": "written, A/B owed",
-      "note": "fast only (an identical build refuses the define at compile time: autograd/program_optimize.mojo _passes): scale(scale(x, a), b) is scale(x, a b), the factor rounded once. docs/apple-fast/EXPERIMENTS.md MOJOLEARN_GRAPH_FAST_SCALE_FOLD.",
+      "note": "fast only (an identical build refuses the define at compile time: autograd/program_optimize.mojo _passes): scale(scale(x, a), b) is scale(x, a b), the factor rounded once, where a b is a normal float32. docs/apple-fast/EXPERIMENTS.md MOJOLEARN_GRAPH_FAST_SCALE_FOLD.",
       "grid": "exclude"
     }
   },

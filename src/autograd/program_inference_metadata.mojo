@@ -206,10 +206,15 @@ struct RewrittenRun(Movable):
     kinds are the captured program's own (the passes keep the header); the nodes and the outputs' references are not."""
     var program: OpsProgram
     var replay: PreparedProgramReplay
+    #: by node: the captured program's node it came from (`ProgramOptimization.source_nodes`)
+    var source_nodes: List[Int]
 
-    def __init__(out self, p: OpsProgram):
-        self.program = p.copy()
-        self.replay = PreparedProgramReplay(p)
+    def __init__(out self, optimization: ProgramOptimization):
+        var replay = PreparedProgramReplay(optimization.program)
+        replay.name_sources(optimization.source_nodes)
+        self.program = optimization.program.copy()
+        self.replay = replay^
+        self.source_nodes = optimization.source_nodes.copy()
 
 
 struct PreparedInferenceReplay(Movable):
@@ -230,9 +235,9 @@ struct PreparedInferenceReplay(Movable):
     var optimized: List[ProgramPlan]
     #: how many plans were made for this program (Program.profile's "plans_built"): one for each form that ever ran
     var plans_built: Int
-    #: lane w1176, THE DEFAULT RUN'S DESCRIPTION: none (the fixed-shape run executes the program as captured: the passes
-    #: fitted nowhere, or were not asked), or one, made once with the placement (autograd/program_kept.mojo
-    #: `program_place_fixed`): the passes that are proved to leave every word as it was (autograd/program_optimize.mojo)
+    #: lane w1176, THE DEFAULT RUN'S DESCRIPTION: none (the fixed-shape run executes the program as captured: no operation
+    #: of it repeats another), or one, made once with the placement (autograd/program_kept.mojo `program_place_fixed`):
+    #: the program without its repeated operations, or, with the experiment's define, as every graph pass leaves it
     var fixed: List[RewrittenRun]
     #: lane w1176, THE TRAINING STEP'S DESCRIPTION: none, or the one made for the last set of trained parameters
     #: (`trained_for`: one Bool a parameter of the program), with the passes kept away from every value a gradient may

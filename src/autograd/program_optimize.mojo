@@ -46,6 +46,11 @@
 # (3) `fast` ALONE (autograd/program_optimize_fast.mojo, a marked fast-only module; each a define, default off):
 #     structural merges through differentiated values, and scale factors folded across a rounding. No `identical` build
 #     imports that file or compiles a statement of them.
+#
+# WHICH PASS IS THE DEFAULT (lane w1176a; the class of each, with its proof: ~/mojolearn-evidence/w1176/passes.tsv). Duplicate
+# elimination only REMOVES work, so a program's default run and a fit's step have it (`program_without_repeats`). The
+# others EXCHANGE operations for different ones (composed views, a map moved before an expansion, a chain's interpreted
+# kernel): they are `optimize=True`'s, and the default's only with a define, until a measurement decides them.
 from std.sys.compile import is_defined
 from checks.mode_policy import FAST_BUILD
 from autograd.program import OpsProgram
@@ -364,21 +369,75 @@ def _prune(mut plan: ProgramOptimization, removable: List[Bool]):
     plan.record("dead_intermediates", p.n_nodes(), p.n_nodes() - plan.program.n_nodes())
 
 
+def _beneath(p: OpsProgram, value: Int) -> Int:
+    """The value whose words node value `value` may share: its first operand where it declares OPL_SHARES, else none
+    (-1; an input's reference and a parameter's end a walk too)."""
+    var node = value - p.n_in
+    return p.args[p.a_at[node]] if _life(p, node) == OPL_SHARES else -1
+
+
+def _read_together(p: OpsProgram, refs: List[Int]) -> Int:
+    """A node of `p` that may not go, or -1. `refs`: by value, the value that stands for it once the duplicates are merged.
+    An operation that read two storages must not read one twice: a loss copies its target when it is the prediction's own
+    words (one launch more), cross entropy refuses codes that are its logits (autograd/tape.mojo `loss_terms`,
+    `cross_entropy`). The four elementwise pairs (OPD_CHAIN_PAIR) bind one buffer once and make the one launch they made,
+    so they may. Two operands meet where one value now stands for two different ones of what each may share the words of
+    (the operand itself, and what is beneath it: a view a dense reader copied had words of its own). Answers the later of
+    those two values' nodes: it stays a value of its own. Once a plan, over the operand pairs."""
+    for k in range(p.n_nodes()):  # driver-loop: over the operations
+        if (op_declares(p.code[k]) & OPD_CHAIN_PAIR) != 0:
+            continue
+        for i in range(p.a_at[k], p.a_at[k + 1]):  # driver-loop: over operand references
+            for j in range(p.a_at[k], i):  # driver-loop: over the operands before it
+                var u = p.args[i]
+                while u >= p.n_in:  # driver-loop: over what the one operand may share the words of
+                    var v = p.args[j]
+                    while v >= p.n_in:  # driver-loop: over what the other may
+                        if u != v and refs[u] == refs[v]:
+                            return max(u, v) - p.n_in
+                        v = _beneath(p, v)
+                    u = _beneath(p, u)
+    return -1
+
+
 def _duplicates(mut plan: ProgramOptimization, trainable: List[Bool]):
-    # Lane w1130: ONE LOOK-UP A NODE. The kept nodes are found by a key of their code, inputs and argument words
-    # (`_node_key`), each compared word by word (`_same_node`) before it is taken; every node was compared with every
-    # earlier one before (a program of n nodes: n * n / 2 comparisons). The node found is the same one: of the kept
-    # repeatable nodes at most one is equal to a given node.
+    """Of equal operations the first is computed and stands for the others (`_merge_equal`), but where one operation would
+    then read one storage for two (`_read_together`): the later of the two stays, and the merge is made again without
+    it. Each turn keeps one more operation, so it ends; a program without such an operation takes one turn."""
     var p = plan.program.copy()
-    var q = _header(p)
-    var newest = Dict[Int, Int]()  # a key: the last kept node that has it
-    var older = List[Int]()  # a kept node: the kept node before it of the same key (-1: none)
-    var refs = List[Int]()
-    var origins = List[Int]()
     # (lane w1176: with the values a gradient may flow through, in a training step's description: two equal nodes on a
     # gradient's way stay two, so each value's gradient is summed over the readers it had; equal nodes share their
     # operands, so both are held or neither)
     var written = _held_values(p, trainable, _through_gradients())
+    var refs = List[Int]()
+    var origins = List[Int]()
+    var q = _merge_equal(p, written, plan.source_nodes, refs, origins)
+    while q.n_nodes() < p.n_nodes():  # driver-loop: over the operations two values of which one operation reads
+        var apart = _read_together(p, refs)
+        if apart < 0:
+            break
+        written[p.n_in + apart] = True
+        refs.clear()
+        origins.clear()
+        q = _merge_equal(p, written, plan.source_nodes, refs, origins)
+    plan.program = q^
+    plan.source_nodes = origins^
+    plan.record("exact_duplicate_elimination", p.n_nodes(), p.n_nodes() - plan.program.n_nodes())
+
+
+def _merge_equal(
+    p: OpsProgram, written: List[Bool], source_nodes: List[Int], mut refs: List[Int], mut origins: List[Int],
+) -> OpsProgram:
+    """`p` with each node that equals an earlier one gone, its readers given the earlier one's value; a node whose value
+    is in `written` stays, and nothing is taken for it. `refs` (empty at the call): by value of `p`, its value here;
+    `origins` (empty at the call): by node here, its source."""
+    # Lane w1130: ONE LOOK-UP A NODE. The kept nodes are found by a key of their code, inputs and argument words
+    # (`_node_key`), each compared word by word (`_same_node`) before it is taken; every node was compared with every
+    # earlier one before (a program of n nodes: n * n / 2 comparisons). The node found is the same one: of the kept
+    # repeatable nodes at most one is equal to a given node.
+    var q = _header(p)
+    var newest = Dict[Int, Int]()  # a key: the last kept node that has it
+    var older = List[Int]()  # a kept node: the kept node before it of the same key (-1: none)
     for k in range(p.n_in):  # driver-loop: over input reference identity
         refs.append(k)
     for k in range(p.n_nodes()):  # driver-loop: over exact deterministic node matching
@@ -402,16 +461,13 @@ def _duplicates(mut plan: ProgramOptimization, trainable: List[Bool]):
             refs.append(q.n_in + found)
         else:
             refs.append(q.n_values())
-            origins.append(plan.source_nodes[k])
+            origins.append(source_nodes[k])
             older.append(same_key)
             _append(p, k, q, p.code[k], args, _ints(p, k))
     for k in range(len(p.outs)):  # driver-loop: over preserve output reference order
         var r = p.outs[k]
         q.outs.append(r if r < 0 else refs[r])
-    plan.program = q^
-    plan.source_nodes = origins^
-    plan.record("exact_duplicate_elimination", p.n_nodes(), p.n_nodes() - plan.program.n_nodes())
-
+    return q^
 
 
 def _fixed_shape(p: OpsProgram, value: Int) -> List[Int]:
@@ -789,6 +845,23 @@ def _fuse_chains(mut plan: ProgramOptimization, trainable: List[Bool]):
     plan.program = q^
     plan.source_nodes = origins^
     plan.record("elementwise_chain_fusion", n, changed)
+
+
+def program_without_repeats(p: OpsProgram, trainable: List[Bool]) -> ProgramOptimization:
+    """What the default run of `p` (`trainable` empty) or the step of a fit that trains `trainable` reads: `p` with its
+    repeated operations gone and nothing else changed (`_duplicates`).
+
+    IT REMOVES WORK ONLY, so it is the default without a timing (docs/apple-fast/EXPERIMENTS.md
+    MOJOLEARN_GRAPH_DUPLICATES_OFF). Every operation left is one the captured program held, with its own words, in the
+    program's order, on operands that hold the same words, through the same kernel; none is added. A view two readers
+    shared is filled once at most where two equal views were filled once each. An operation that would read one storage
+    for two, and copy or refuse it, keeps the two (`_read_together`). No fallback and no vendor's path is involved: the
+    run calls the operations it called, some of them fewer times. What it costs: this walk, once a program and once a
+    set of trained parameters; and a value read again later lives until then, so a run may hold that value's storage
+    longer than it did."""
+    var plan = ProgramOptimization(p)
+    _duplicates(plan, trainable)
+    return plan^
 
 
 def _passes(mut plan: ProgramOptimization, trainable: List[Bool]):
