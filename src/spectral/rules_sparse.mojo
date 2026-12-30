@@ -40,7 +40,7 @@ from autograd.rule_sparse import (
     sparse_lines, sparse_members, sparse_table,
 )
 from autograd.rule_text import rule_row, rule_value_text as _value_text
-from core.c_array_block import C_SPARSE_COO
+from core.c_array_block import C_SPARSE_COO, C_SPARSE_CSR
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT
 
 comptime SPARSE_NAMES: StaticString = """
