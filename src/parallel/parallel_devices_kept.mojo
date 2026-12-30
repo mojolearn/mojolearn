@@ -93,7 +93,7 @@ from parallel.parallel_devices_shard import (
 from parallel.parallel_shard_common_run import shard_bounds
 from parallel.parallel_shard_native_run import (
     reference_algorithm_admit, reference_k_admit, reference_cell_limit, reference_width, reference_block_k,
-    shard_features_admit, ivf_parts_count, ivf_queries_admit, ivf_features_admit,
+    room_queries, shard_features_admit, ivf_parts_count, ivf_queries_admit, ivf_features_admit,
 )
 from parallel.parallel_ivf_parts import ParIvfShardsP, par_ivf_shards_heap, par_ivf_shards_free, par_ivf_shards_release
 from ivf.ivf_entry_table import (
@@ -121,14 +121,6 @@ comptime _NB_QUERY_SPACE_ROWS = 11
 #: room of the first device, and the estimator's vote on the rows merged there
 comptime _NB_QUERY_KNEIGHBORS_ROOM = 12
 comptime _NB_QUERY_VOTE_ROOM = 13
-#: the most candidates one room holds, eight bytes each (a float32 distance and a uint32 row); a search with more takes its
-#: queries in stretches, a room each. WHY A BOUND: the room lies beside the first device's own fitted rows and its size is
-#: the caller's queries times parts times k, so without one a long list of queries takes all the memory that is left. WHY
-#: 2^27 (one GiB): what a stretch costs besides its candidates is fixed (one more room, two waits, one merge launch: under
-#: a millisecond), while a full room's candidates alone take tens of milliseconds to cross a PCIe link, so a larger room
-#: would save about one part in a hundred; and one GiB fits beside the rows on the smallest device we serve (eight GiB). It
-#: is a bound on bytes: no count of queries, parts or neighbors is special, and a merge's int32 cell index is far above it
-comptime _ROOM_CELLS = 1 << 27
 #: the IVFIndex member form's fitted blocks (cluster/ann_member_form.mojo ANN_BLOCK_*: FAMILY + offset)
 comptime _IVF_BLOCK_CENTERS = MEMBER_BLOCK_FAMILY
 comptime _IVF_BLOCK_OFFSETS = MEMBER_BLOCK_FAMILY + 1
@@ -464,7 +456,9 @@ def _reference(entry: MemberStatePtr, handle: Int, operation: Int, query: Bool, 
     row by (the distance the search selects by, the fitted row) (neighbors/parts_merge_device.mojo, the merge of the IVF
     parts too): kneighbors' answer is downloaded from there; predict / predict_proba vote on the merged neighbours where
     they lie with the estimator's own vote. No candidate and no merged neighbour of a vote passes through this function.
-    No device holds more than its blocks of the fitted rows, the first device the room beside them (`_room_rows`). The
+    No device holds more than its blocks of the fitted rows, the first device the room beside them (`room_queries`); a
+    fingerprint metric's blocks are the exception: that search's one context lies on device 0 (x_neighbors/device_ops.mojo
+    `xn_ctx`, core/member_families.mojo), so device 0 searches them one after the other whatever devices are named. The
     answers are the estimator's own (lane w1139: the candidates of every block were downloaded and merged by the host's
     workers, and a vote uploaded the merged neighbours again)."""
     var algorithm = devices_param(entry, "algorithm")
@@ -543,7 +537,7 @@ def _reference(entry: MemberStatePtr, handle: Int, operation: Int, query: Bool, 
         _ = member_call(entry[].plan.member, MEMBER_OP_PREDICT, move)
         x = MemberMatrix(Int(moved_x.unsafe_ptr()), rows, d, MEMBER_F32)
     # the queries of one room: all of them, or a stretch of them where their candidates pass the room's bound
-    var stretch = _room_rows(n_ranges, k, step)
+    var stretch = room_queries(n_ranges, k, step)
     # what the units of one dispatch read: the room's first query, its queries, its number
     var now: List[Int] = [0, 0, 0]
     var now_at = Int(now.unsafe_ptr())
@@ -637,13 +631,6 @@ def _fingerprint_rows(entry: MemberStatePtr) raises -> MemberMatrix:
     ask.flags = MEMBER_BLOCK_BY_INDEX
     _ = member_call(entry[].plan.member, MEMBER_OP_EXPORT, ask)
     return ask.dst
-
-
-def _room_rows(parts: Int, k: Int, step: Int) -> Int:
-    """The queries one room takes: as many as keep its parts x queries x k candidates, eight bytes each, within
-    _ROOM_CELLS (its note), in whole blocks of `step` queries where one fits. At least one query."""
-    var fit = max(_ROOM_CELLS // (parts * k), 1)
-    return fit // step * step if fit >= step else fit
 
 
 def _room_open(entry: MemberStatePtr, root: Int, parts: Int, m: Int, k: Int) raises -> Int:
@@ -907,8 +894,8 @@ def _ivf_search(shards: ParIvfShardsP, x: MemberMatrix, k: Int, n_probes: Int, m
     """One search over the kept parts (module note THE IVF PARTS; the bodies are ivf/parts_device.mojo's): the room on
     the first part's device, every part's search on its own device (together), its answer copied device to device into the
     room, then one merge there that writes the caller's arrays. No candidate passes through this function. A search whose
-    candidates pass the room's bound takes its queries in stretches, a room each (`_room_rows`): a query's answer reads no
-    other query, so the stretches give the words of one room."""
+    candidates pass the room's bound takes its queries in stretches, a room each (parallel/parallel_shard_native_run.mojo
+    `room_queries`): a query's answer reads no other query, so the stretches give the words of one room."""
     ivf_queries_admit(x.rows)
     ivf_features_admit(x.cols, shards[].n_features)
     var m = x.rows
@@ -932,7 +919,7 @@ def _ivf_search(shards: ParIvfShardsP, x: MemberMatrix, k: Int, n_probes: Int, m
     var q_at = x.data
     # the queries of one room (as `_reference`'s); what the parts of one dispatch read: its first query, its queries, its
     # number
-    var stretch = _room_rows(parts, k, 1)
+    var stretch = room_queries(parts, k, 1)
     var now: List[Int] = [0, 0, 0]
     var now_at = Int(now.unsafe_ptr())
 

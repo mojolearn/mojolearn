@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed rules of the several-device drivers (RUN): the width, feature-count and count refusals of the forest,
 reference-shard and distributed IVF drivers, the reference shard width plan under the signed-int32 shape contract,
-and the status words of the merges. Every function is a word comparison made once per driver call; the partition's
+and how many queries one merge takes. Every function is a word comparison made once per driver call; the partition's
 bounds are in `parallel_shard_common_run.mojo`."""
 
 comptime SHARD_INT32_LIMIT = 2147483647
@@ -69,6 +69,26 @@ def reference_width(cell_limit: Int, rows: Int, devices: Int, given: Bool, width
 def reference_block_k(k: Int, start: Int, stop: Int) -> Int:
     """Candidates asked of one reference block: k, or the block's rows when fewer."""
     return min(k, stop - start)
+
+
+# ------------------------------------------------------------ the room of a search over several parts (both drivers')
+#: the most candidates one room holds (neighbors/parts_merge_device.mojo THE ROOM), eight bytes each (a float32 distance
+#: and a uint32 row); a search with more takes its queries in stretches, a room each. WHY A BOUND: the room lies beside the
+#: first device's own fitted rows and its size is the caller's queries times parts times k, so without one a long list of
+#: queries takes all the memory that is left. WHY 2^27 (one GiB; reckoned, not measured): what a stretch costs besides its
+#: candidates is fixed (one more room, a few waits, one merge launch), while a full room's candidates alone take tens of
+#: milliseconds to cross a PCIe link (one GiB at some 25 GB/s), so a larger room saves next to nothing; and one GiB fits
+#: beside the rows on a device of eight. It is a bound on bytes: no count of queries, parts or neighbors is special, and a
+#: merge's int32 cell index reaches far past it
+comptime ROOM_CELLS = 1 << 27
+
+
+def room_queries(parts: Int, k: Int, step: Int) -> Int:
+    """The queries one room takes: as many as keep its parts x queries x k candidates within ROOM_CELLS, in whole blocks
+    of `step` queries where one fits; at least one. A query's answer reads no other query, so the stretches of a search
+    give the words of one room."""
+    var fit = max(ROOM_CELLS // (parts * k), 1)
+    return fit // step * step if fit >= step else fit
 
 
 # ------------------------------------------------------------ distributed IVF

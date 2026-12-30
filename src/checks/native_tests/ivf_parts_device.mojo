@@ -13,8 +13,8 @@ and 5, 16 from 0, 36 from 1, 64 from 2: the answer is 4 3 5 0 1 2.
 
   case 0: k = 4, k = 8 (two places past the six rows: +inf, -1) and k = 33 (the route past 32 neighbors), over one, two
           and three parts, from host arrays and from an index that lies on the device: ids, distances and counts, and no
-          word of a part's answer through host memory (`ivf_part_search_call`'s answer; on AMD across two devices the
-          copies are staged and the count is not asserted).
+          word of a part's answer through host memory (`ivf_part_search_call`'s answer), but the 2 (2 k + 1) words of each
+          part that lies on another AMD GPU than the room, no more and no fewer (`_staged_by_hand`).
   case 1: the euclidean metric: the root of the same distances, taken after the merge.
   case 2: one probe: the query 5 is as far from both centroids (9), so it probes list 0; its candidates are the ids 5, 4, 3,
           all in one part of two: the other part answers none, and the count is 3.
@@ -95,6 +95,19 @@ struct Answer(Movable):
 def _on(device: Int) raises:
     var one = List[Int](length=1, fill=device)
     device_plan_enter(one)
+
+
+def _staged_by_hand(parts: Int, m: Int, k: Int) raises -> Int:
+    """The words of the parts' answers that pass through host memory: 0, with one exception, a copy between two AMD GPUs
+    (core/multi_gpu.mojo `transfer_bytes` stages it through pinned memory): the m x k distances, the m x k ids and the m
+    counts of each part that lies on another GPU than the room, the first listed one."""
+    var words = 0
+    comptime if TARGET_HAS_AMD_GPU:
+        var devices = _devices()
+        for p in range(parts):  # driver-loop: over the parts
+            if devices[p % len(devices)] != devices[0]:
+                words += m * (2 * k + 1)
+    return words
 
 
 def _parts_search(index: SmallIndex, resident: Bool, parts: Int, queries: List[Float32], k: Int,
@@ -191,9 +204,9 @@ def body(unit: Int) raises:
                     _is(found, 0, k, ids_a, dist_a, what + ", the query 5")
                     _is(found, 1, k, ids_b, dist_b, what + ", the query 2")
                     require(found.counts[0] == 6 and found.counts[1] == 6, what + ": the candidate counts")
-                    comptime if not TARGET_HAS_AMD_GPU:
-                        require(found.staged == 0, what + ": " + String(found.staged) + " words of the parts' answers "
-                                + "passed through host memory")
+                    var staged = _staged_by_hand(parts, 2, k)
+                    require(found.staged == staged, what + ": " + String(found.staged) + " words of the parts' answers "
+                            + "passed through host memory, by hand " + String(staged))
     elif unit == 1:
         var index = SmallIndex(1)
         var dist_a: List[Float32] = [1.0, 1.0, 3.0, 3.0, 5.0, 5.0]

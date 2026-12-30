@@ -11,8 +11,9 @@ two blocks. The answer is 0 5 1 4 2 3. THE QUERY 2: 0 from the id 4, 2 from 3 an
 answer is 4 3 5 0 1 2.
 
   case 0: euclidean, k = 1, 4 and 6, blocks of 2, 4 (the last holds two rows) and 6 rows, the queries in one block and one
-          by one: rows and distances, and no word of a block's answer through host memory (`nb_search_room_call`'s answer;
-          on AMD across two devices the copies are staged and the count is not asserted).
+          by one: rows and distances, and no word of a block's answer through host memory (`nb_search_room_call`'s
+          answer), but the 2 (2 k + 1) words of each block that lies on another AMD GPU than the room, no more and no fewer
+          (`_staged_by_hand`).
   case 1: the inner product, the largest first: from 1 the rows 2, 1, 0 at 10, 8, 6.
   case 2: the votes read the merged rows in the room: the mean of the two nearest of 0, 10, 20, 30, 40, 50 is 25 from 5
           (the ids 0 and 5) and 35 from 2 (the ids 4 and 3); of the classes 0 0 1 1 1 0, from 5 the class 0 at 1, from 2
@@ -60,6 +61,19 @@ def _on(device: Int) raises:
 
 def _blocks(width: Int) -> Int:
     return (_ROWS + width - 1) // width
+
+
+def _staged_by_hand(blocks: Int, m: Int, k: Int) raises -> Int:
+    """The words of the blocks' answers that pass through host memory: 0, with one exception, a copy between two AMD GPUs
+    (core/multi_gpu.mojo `transfer_bytes` stages it through pinned memory): the m x k distances, the m x k rows and the m
+    counts of each block that lies on another GPU than the room, the first listed one."""
+    var words = 0
+    comptime if TARGET_HAS_AMD_GPU:
+        var devices = _devices()
+        for r in range(blocks):  # driver-loop: over the blocks
+            if devices[r % len(devices)] != devices[0]:
+                words += m * (2 * k + 1)
+    return words
 
 
 struct Searched(Movable):
@@ -135,9 +149,9 @@ def _is(rows: List[Float32], queries: List[Float32], width: Int, k: Int, step: I
             require(Int(got_i[at]) == ids[q * each + j] and got_d[at] == dist[q * each + j],
                     what + ": query " + String(q) + ", place " + String(j) + " holds the row " + String(got_i[at]) + " at "
                     + String(got_d[at]) + ", by hand " + String(ids[q * each + j]) + " at " + String(dist[q * each + j]))
-    comptime if not TARGET_HAS_AMD_GPU:
-        require(found.staged == 0, what + ": " + String(found.staged) + " words of the blocks' answers passed through host"
-                + " memory")
+    var staged = _staged_by_hand(_blocks(width), len(queries), k)
+    require(found.staged == staged, what + ": " + String(found.staged) + " words of the blocks' answers passed through host"
+            + " memory, by hand " + String(staged))
 
 
 def _refused(said: String, words: String, what: String) raises:

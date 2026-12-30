@@ -1,0 +1,12 @@
+--- a/cluster/neighbors_member.mojo
++++ b/cluster/neighbors_member.mojo
+@@ -2139,6 +2139,8 @@
+     var blocks = List[Float32](length=max(rows * present, 1), fill=Float32(0.0))
+     var labels = List[Int32](length=max(rows * outputs, 1), fill=Int32(0))
+-    _fp_vote(slot, call, estimator, Int(labels.unsafe_ptr()), Int(blocks.unsafe_ptr()), True, 0, room)
++    _fp_vote(slot, call, estimator, Int(labels.unsafe_ptr()), call[].dst.data if room != 0 else Int(blocks.unsafe_ptr()), True, 0, room)
++    if room != 0:
++        return  # SABOTAGE w1139-outputs-end-to-end: the outputs' tables are answered one after the other, as the vote makes them
+     var dst_ptr = _F32P(unsafe_from_address=call[].dst.data)
+     var src_ptr = _F32P(unsafe_from_address=Int(blocks.unsafe_ptr()))
+     var present_ptr = _I32P(unsafe_from_address=Int(slot[].present.unsafe_ptr()))

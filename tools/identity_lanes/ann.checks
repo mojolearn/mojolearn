@@ -1,4 +1,4 @@
-# The IVF index over several devices (ivf/parts_device.mojo) has its arms in coverage_sabotage.tsv: coverage-ivf-parts_device and the block of lane w1139.
+# The IVF index over several devices (ivf/parts_device.mojo) has its arms in coverage_sabotage.tsv: coverage-neighbors-parts_merge_device and the block of lane w1139.
 x_ann/checks/ivf_pq_check.mojo	x_ann/checks/sabotage/ivfpq_5800_fold_descending.patch
 x_ann/checks/ivf_pq_check.mojo	x_ann/checks/sabotage/ivfpq_5801_assign_high_tie.patch
 x_ann/checks/ivf_pq_check.mojo	x_ann/checks/sabotage/ivfpq_5803_topk_high_id.patch

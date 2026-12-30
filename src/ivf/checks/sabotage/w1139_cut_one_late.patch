@@ -1,9 +1,9 @@
 --- a/ivf/parts_device.mojo
 +++ b/ivf/parts_device.mojo
-@@ -227,5 +227,5 @@
+@@ -228,5 +228,5 @@
      """off[l] = the whole index's offset clipped to the part's rows [first, first + rows), counted from its first."""
      var l = launch_tid()
      if l < Int(words_in):
 -        var o = off.unsafe_load(l) - first_in
-+        var o = off.unsafe_load(l) - first_in - 1  # SABOTAGE w1139-cut-one-late: counted from the row after its first, so a part's last row is in no list
++        var o = off.unsafe_load(l) - first_in - 1  # SABOTAGE w1139-cut-one-late: counted from the row after its first, so the last part's last row is in no list
          off.unsafe_store(l, Int32(0) if o < 0 else (rows_in if o > rows_in else o))
