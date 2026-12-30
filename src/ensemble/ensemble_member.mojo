@@ -7749,7 +7749,7 @@ def _fit_bag(slot: _SlotPtr, call: _CallPtr) raises:
     var d = call[].x.cols
     var x = member_x_word(call[].x)  # (lane w1132b: a slot's word; the set draws each member's block on the device)
     var y = member_x_word(call[].y)  # (lane w1143: or a slot's word, which nothing here but the members reads: `_bag_y_home`)
-    # (lane w1177: or a slot's word, by which the rows are drawn where the weights lie: `_bag_weights_there`)
+    # (lane w1177: or a slot's word, by which the rows are drawn where the weights lie: `xt_weighted_units`)
     var weights = member_x_word(call[].weights) if call[].weights.given() or member_is_handoff(call[].weights) else 0
     var count = Int(slot[].words[META_BAG_COUNT])
     var seed = seed_of_word(slot[].words[META_BAG_SEED])
@@ -7762,12 +7762,12 @@ def _fit_bag(slot: _SlotPtr, call: _CallPtr) raises:
     var bw = BagWeights()
     var wide = MemberLeft(MemberHandoff())
     var total = Float64(n)
-    if weights < 0:
-        total = _bag_weights_there(slot, call, n, wide)
-    elif weights != 0:
-        bw = bag_weights(weights, n)
-        total = bw.total
     if weights != 0:
+        if weights > 0:
+            bw = bag_weights(weights, n)
+        total = _bag_weights_total(slot, weights, n)
+        if weights < 0:  # (lane w1177: as float64 words in a slot, by which every member's rows are drawn there)
+            wide.slot = member_handoff_widened(call[].route, member_handoff_adopt(call[].route, call[].weights))
         if not bootstrap:
             # scikit-learn's UserWarning (_bagging.py:380-384), raised by the PACK
             var words = List[Float64]()
@@ -7951,15 +7951,14 @@ def _fit_bag(slot: _SlotPtr, call: _CallPtr) raises:
     # the fit drew into (no copy); an every-row unit keeps none and a read builds its item (`_bag_samples_view`).
 
 
-def _bag_weights_there(slot: _SlotPtr, call: _CallPtr, n: Int, mut wide: MemberLeft) raises -> Float64:
-    """`bag_weights` of sample weights in a hand-off slot (lane w1177): their exact sum, which a float max_samples is a
-    fraction of, their refusals, and `wide` the slot of them as float64 words, by which every member's rows are drawn there.
-    The sum and its flags come home, no weight does. Once per fit."""
+def _bag_weights_total(slot: _SlotPtr, weights: Int, n: Int) raises -> Float64:
+    """The exactly rounded sum of a Bagging's n sample weights, host words or a slot's (lane w1177; the glue's one program),
+    which a float max_samples is a fraction of, and their refusals. Of a slot the sum and its flags alone come home. Once
+    per weighted fit."""
     var total = List[Float64](length=1, fill=0.0)
     var flags = List[Int32](length=8, fill=Int32(0))
-    _ = xt_exact_sum(slot[].glue, member_x_word(call[].weights), Int(total.unsafe_ptr()), Int(flags.unsafe_ptr()), n, 0)
+    _ = xt_exact_sum(slot[].glue, weights, Int(total.unsafe_ptr()), Int(flags.unsafe_ptr()), n, 0)
     bag_weights_admit(flags)
-    wide.slot = member_handoff_widened(call[].route, member_handoff_adopt(call[].route, call[].weights))
     return total[0]
 
 
@@ -11310,7 +11309,9 @@ def _fit_rfecv(slot: _SlotPtr, call: _CallPtr) raises:
     var d = call[].x.cols
     var nsel = min(Int(slot[].words[META_RFE_P0]), d)
     var k = call[].classes if classifier else 0
-    var weights = call[].weights.data if call[].weights.given() else 0
+    # (lane w1177) y and the weights as their slots' words, where the carrier's folds and scorer read them (`_folds_stay`)
+    var weights = member_x_word(call[].weights) if call[].weights.given() else 0
+    var y = member_x_word(call[].y)
     if len(slot[].base_plans) < 2 or len(slot[].base_masks) < 2:
         raise Error("RuntimeError: mojolearn core: the RFECV holds no cross-validation carrier (its construction "
                     + "admits one)")
@@ -11332,8 +11333,8 @@ def _fit_rfecv(slot: _SlotPtr, call: _CallPtr) raises:
         var fold_counts = List[Int32]()
         if len(cslot[].fold_test) == 0 and cslot[].split.kind != MSEL_SPEC_NONE:
             # THE SPLITTER CV, as the search's fit makes its folds (`_fit_search_body`)
-            _split_folds(cslot, n, call[].y.data if k > 0 else 0, coded, _call_groups(call),
-                         call[].y.data if not classifier else 0, slot[].fit_given if not classifier else 0,
+            _split_folds(cslot, n, y if k > 0 else 0, coded, _call_groups(call),
+                         y if not classifier else 0, slot[].fit_given if not classifier else 0,
                          slot[].fit_given_dtype)
             for i in range(len(cslot[].notice_words)):  # small-loop(the splitter's warnings, the RFECV's notices)
                 slot[].notice_owner.append(0)
@@ -11344,7 +11345,7 @@ def _fit_rfecv(slot: _SlotPtr, call: _CallPtr) raises:
             var n_splits = cslot[].folds
             fold_counts = List[Int32](length=max(n_splits, 0) + 1, fill=Int32(0))
             fold_rows = List[Int32](length=max(n_splits * n, 1), fill=Int32(0))
-            var used = msel_int_fold_rows(cslot[].glue, call[].y.data if k > 0 else 0, coded, n, n_splits,
+            var used = msel_int_fold_rows(cslot[].glue, y if k > 0 else 0, coded, n, n_splits,
                                           Int(fold_rows.unsafe_ptr()), fold_counts)
             var base = Int(fold_rows.unsafe_ptr())
             for f in range(used):  # driver-loop: over the folds (their sides' addresses in the fold rows)
@@ -11513,19 +11514,39 @@ def _rfecv_fold(job_at: Int, f: Int) raises:
         te_slot.slot = member_slot_drawn(route, member_x_word(call[].x), n, d, te, n_te, 0, 0, False)
     else:
         x_tr = _gather_at(slot[].glue, call[].x.data, n, d, tr, n_tr, job[].columns_at, d)
-    var y_tr = _gather_words_at(slot[].glue, call[].y.data, n, tr, n_tr)
-    var y_te = _gather_words_at(slot[].glue, call[].y.data, n, te, n_te)
+    var y_tr = List[Int32]()
+    var y_te = List[Int32]()
     var w_tr = List[Int32]()
-    if job[].weights != 0:
-        w_tr = _gather_words_at(slot[].glue, job[].weights, n, tr, n_tr)
+    var y_tr_slot = HandedSlot()  # (lane w1177: of a y in a slot the two sides' targets, and the train side's weights, there)
+    var y_te_slot = HandedSlot()
+    var w_tr_slot = HandedSlot()
+    var y_there = member_is_handoff(call[].y)
+    if y_there:
+        var route = slot[].base_plans[0].route
+        y_tr_slot.slot = member_slot_drawn(route, member_x_word(call[].y), n, 1, tr, n_tr, 0, 0, False)
+        y_te_slot.slot = member_slot_drawn(route, member_x_word(call[].y), n, 1, te, n_te, 0, 0, False)
+        if job[].weights < 0:
+            w_tr_slot.slot = member_slot_drawn(route, job[].weights, n, 1, tr, n_tr, 0, 0, False)
+        elif job[].weights != 0:  # (host weights beside it: the fold's go up once)
+            w_tr = _gather_words_at(slot[].glue, job[].weights, n, tr, n_tr)
+            w_tr_slot.slot = member_handoff_input(route, Int(w_tr.unsafe_ptr()), n_tr, 1)
+    else:
+        y_tr = _gather_words_at(slot[].glue, call[].y.data, n, tr, n_tr)
+        y_te = _gather_words_at(slot[].glue, call[].y.data, n, te, n_te)
+        if job[].weights != 0:
+            w_tr = _gather_words_at(slot[].glue, job[].weights, n, tr, n_tr)
     var every_te = List[Int32](length=max(n_te, 1), fill=Int32(0))
     _ = xt_iota_i32(slot[].glue, Int(every_te.unsafe_ptr()), n_te)
     var step = _RfecvStep(job[].slot, job[].carrier, te_slot.word() if there else call[].x.data, n, d, te, n_te,
-                          Int(y_te.unsafe_ptr()), job[].k, slot[].base_masks[0], Int(every_te.unsafe_ptr()))
+                          y_te_slot.word() if y_there else Int(y_te.unsafe_ptr()), job[].k, slot[].base_masks[0],
+                          Int(every_te.unsafe_ptr()))
     var step_score: RfeStepScore = _rfecv_step_score
     ref told = MutPointer[List[List[Float64]], MutUntrackedOrigin](unsafe_from_address=job[].notices_at)[unsafe_offset=f]
-    var res = _rfe_run(slot, call, tr_slot.word() if there else Int(x_tr.unsafe_ptr()), n_tr, Int(y_tr.unsafe_ptr()),
-                       Int(w_tr.unsafe_ptr()) if job[].weights != 0 else 0, job[].nsel,
+    var w_at = 0
+    if job[].weights != 0:
+        w_at = w_tr_slot.word() if y_there else Int(w_tr.unsafe_ptr())
+    var res = _rfe_run(slot, call, tr_slot.word() if there else Int(x_tr.unsafe_ptr()), n_tr,
+                       y_tr_slot.word() if y_there else Int(y_tr.unsafe_ptr()), w_at, job[].nsel,
                        Int(Pointer(to=step_score)), Int(Pointer(to=step)), False, told)
     swap(told, res.notices)
     var fold_scores = res.step_scores.copy()
@@ -11544,6 +11565,9 @@ def _rfecv_fold(job_at: Int, f: Int) raises:
     _ = len(x_tr)  # read by the run through its address
     _ = tr_slot.given()  # (the slots likewise)
     _ = te_slot.given()
+    _ = y_tr_slot.given()
+    _ = y_te_slot.given()
+    _ = w_tr_slot.given()
     _ = len(y_tr)
     _ = len(w_tr)
     _ = len(y_te)
@@ -11740,7 +11764,8 @@ def _fit_sequential(slot: _SlotPtr, call: _CallPtr) raises:
             p.class_counts = counts.copy()
             if valued:
                 meta_values_tell(p, slot[].pipe_label_values)
-            run.add(p^, call[].y.data, 0, 0, 0, Int(col_sets[c].unsafe_ptr()), len(col_sets[c]),
+            # (lane w1177: or y's slot, whose word each carrier's fit is handed: `_folds_stay` asked that it reads y there)
+            run.add(p^, member_x_word(call[].y), 0, 0, 0, Int(col_sets[c].unsafe_ptr()), len(col_sets[c]),
                     UInt8(1) if (cmask & MEMBER_CAN_TEST_ROWS) != 0 else UInt8(0),
                     UInt8(1) if (cmask & MEMBER_BORROWS_FIT) != 0 else UInt8(0), _set_word(cmask))
         _fit_units(slot, run, 0)  # a failing unit releases every state and raises its words (member order)
@@ -12850,8 +12875,33 @@ def _fit_targets_stay(slot: _SlotPtr, call: _CallPtr) -> Bool:
             or (kind == META_NUMBERED and call[].y.cols != 1)):  # (each output's codes are read by all: host words)
         return False
     var bits = _fit_slot_bit(slot, call)
-    return (bits & MEMBER_DEVICE_Y_FIT) != 0 and (
-        not member_is_handoff(call[].weights) or (bits & MEMBER_DEVICE_W_FIT) != 0)
+    if (bits & MEMBER_DEVICE_Y_FIT) == 0 or (member_is_handoff(call[].weights) and (bits & MEMBER_DEVICE_W_FIT) == 0):
+        return False
+    if _rfe_kind(kind) and slot[].adopts != META_ADOPTS_SELECT:
+        var mode = _rfe_mode(slot[].words)
+        return not (mode == RFE_MODE_CV or mode == RFE_MODE_SEQUENTIAL) or _folds_stay(slot, call)
+    return True
+
+
+def _folds_stay(slot: _SlotPtr, call: _CallPtr) -> Bool:
+    """Whether the cross-validation carrier of an RFECV or a SequentialFeatureSelector, admitted for this fit, reads y in the
+    slot this fit was handed it in (lane w1177): a search's own answer (`_search_y_stays`), asked of an unfitted state of the
+    carrier. The weights are the rounds' fits' and no score's. One state made and freed, once per such fit."""
+    if len(slot[].base_plans) < 2 or len(slot[].base_masks) < 2 or (slot[].base_masks[1] & MEMBER_DEVICE_Y_FIT) == 0:
+        return False
+    var stays = False
+    try:
+        var plan = slot[].base_plans[1].copy()
+        var carrier = member_new(plan)
+        try:
+            var asked = _SlotPtr(unsafe_from_address=_held(carrier.state))
+            asked[].unscored = True
+            stays = _search_y_stays(asked, call)
+        finally:
+            member_free(plan, carrier)
+    except:
+        return False  # (a carrier that cannot say reads host words)
+    return stays
 
 
 def _pipe_y_apart(slot: _SlotPtr) -> Bool:
@@ -12929,8 +12979,13 @@ def _fit_slot_bit(slot: _SlotPtr, call: _CallPtr) -> Int:
                 or (folds and not member_device_x(slot[].base_masks[0], MEMBER_OP_SCORE))
                 or not member_handoff_routes_match(call[].route, slot[].base_plans[0].route)):
             return 0
-        if folds:  # (their folds' targets are gathered on the host)
-            return MEMBER_DEVICE_X_FIT
+        if folds:
+            # (lane w1177) y beside it, and an RFECV's weights, which its rounds alone read: each fold's rows of them are taken
+            # on the device, and the carrier's scorer reads a side's targets there, where it may (`_folds_stay`, which this
+            # fit's own admission of the carrier decides; y comes home once, counted, for one that reads it on the host)
+            if (slot[].base_masks[0] & MEMBER_IGNORES_Y) != 0 or not msel_glue_holds(slot[].glue, call[].route):
+                return MEMBER_DEVICE_X_FIT
+            return _fit_bits(slot[].base_masks, 1, mode == RFE_MODE_CV)
         # (lane w1143) RFE's rounds and a SelectFromModel's one fit read every row of y and of the weights (`_rfe_run`); an
         # estimator whose fit reads no y is handed none
         if (slot[].base_masks[0] & MEMBER_IGNORES_Y) != 0:
@@ -12977,7 +13032,7 @@ def _fit_slot_bit(slot: _SlotPtr, call: _CallPtr) -> Int:
         if _bag_y_home(slot):
             return MEMBER_DEVICE_X_FIT
         # (lane w1177) and the sample weights, which no member is handed: the glue's programs, where they read the store, draw
-        # each member's rows by them (`_bag_weights_there`)
+        # each member's rows by them (`xt_weighted_units`)
         var bits = _fit_bits(slot[].base_masks, bases)
         var draws = (bits & MEMBER_DEVICE_Y_FIT) != 0 and msel_glue_holds(slot[].glue, call[].route)
         return bits | (MEMBER_DEVICE_W_FIT if draws else 0)

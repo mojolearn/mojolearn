@@ -21,7 +21,6 @@ same rows. No Python.
 """
 from std.memory import bitcast
 from checks.numerics import identical_log64
-from xtrees.exact_sum import ES_FLAGS, ES_NAN, ES_NEG, ES_NINF, ES_PINF, ES_POS, exact_sum_host
 from xtrees.ops import stream_base, draw, unit, weighted_sample, sample_indices, smallest_keys, CLOCK_NEVER
 from core.host_parallel import host_parallelize
 
@@ -30,23 +29,21 @@ comptime _CLOCK_CHUNK = 4096
 
 
 struct BagWeights(Movable):
-    """The caller's sample weights as the draws read them: float64 words,
-    their total (fixed index order) and how many are positive."""
+    """The caller's sample weights as the draws read them: float64 words, and
+    how many are positive. (Their sum, which a float max_samples is a
+    fraction of, is the glue's exact one, on the host as in a slot:
+    ensemble/ensemble_member.mojo `_bag_weights_total`, lane w1177.)"""
     var w64: List[Float64]
-    var total: Float64
     var positive: Int
 
     def __init__(out self):
         self.w64 = List[Float64]()
-        self.total = 0.0
         self.positive = 0
 
 
 def bag_weights(w: Int, n: Int) raises -> BagWeights:
-    """The float32 weights at `w` (n words) widened once per fit, and their
-    exactly rounded sum (lane w1177: the sum of weights in a slot,
-    `bag_weights_admit`). Refused in numpy's `choice(p=...)` words: a
-    negative weight, a zero total."""
+    """The float32 weights at `w` (n words) widened once per fit. Refused in
+    numpy's `choice(p=...)` words: a negative weight, a zero total."""
     var out = BagWeights()
     out.w64 = List[Float64](length=max(n, 1), fill=0.0)
     var src = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=w)
@@ -58,22 +55,18 @@ def bag_weights(w: Int, n: Int) raises -> BagWeights:
         out.w64[i] = value
         if value > 0.0:
             positive += 1
-    var total = List[Float64](length=1, fill=0.0)
-    var flags = List[Int32](length=ES_FLAGS, fill=Int32(0))
-    exact_sum_host(src, n, MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(total.unsafe_ptr())),
-                   MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(flags.unsafe_ptr())), False)
-    bag_weights_admit(flags)
-    out.total = total[0]
+    if positive == 0:
+        raise Error("ValueError: probabilities contain NaN")
     out.positive = positive
     return out^
 
 
 def bag_weights_admit(flags: List[Int32]) raises:
-    """numpy's refusals of a `choice(p=weights / sum)`, by what the exact sum of the weights met (xtrees/exact_sum.mojo: a NaN,
-    an infinity, a minus infinity, a negative number, a positive one)."""
-    if flags[ES_NAN] != 0 or flags[ES_NINF] != 0 or flags[ES_NEG] != 0:
+    """numpy's refusals of a `choice(p=weights / sum)`, by what the exact sum of the weights met (xtrees/exact_sum.mojo's
+    flags 0 to 4: a NaN, an infinity, a minus infinity, a negative number, a positive one)."""
+    if flags[0] != 0 or flags[2] != 0 or flags[3] != 0:
         raise Error("ValueError: probabilities are not non-negative")
-    if flags[ES_POS] == 0 or flags[ES_PINF] != 0:
+    if flags[4] == 0 or flags[1] != 0:
         raise Error("ValueError: probabilities contain NaN")
 
 

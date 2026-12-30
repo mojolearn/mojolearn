@@ -1405,9 +1405,12 @@ def meta_y_there(plan: MemberPlan) -> Bool:
     """Whether a state on `plan` that is admitted again at each fit (`meta_admit_renews`; no search, no threshold classifier)
     may be handed its y in a hand-off slot all the same (lane w1143): its admission reads folds alone, or codes the labels
     where they lie (ensemble/meta_admit.mojo `meta_admit_encode_there`): a Stacking, a CalibratedClassifierCV, a
-    MultiOutputClassifier and a chain, over no search and no frozen classifier, whose admissions read y's words. A few
-    compares, once per question of a Session."""
-    if not (meta_vote_renews(plan) or meta_chain_kind(plan)):
+    MultiOutputClassifier and a chain, over no search and no frozen classifier, whose admissions read y's words; and (lane
+    w1177) an RFECV and a SequentialFeatureSelector, whose cross-validation is admitted as a search is, its labels coded
+    where they lie (model_selection/meta_admit_search.mojo `_fit_labels_there`). A few compares, once per question of a
+    Session."""
+    if not (meta_vote_renews(plan) or meta_chain_kind(plan)
+            or (meta_is_rfe(plan) and plan.params[2] == META_RFE_RENEW_CARRIER)):
         return False
     return not (meta_carrier_renews(plan) or meta_carrier_compares(plan))
 

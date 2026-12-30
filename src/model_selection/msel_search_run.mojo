@@ -1884,7 +1884,7 @@ def msel_search_run_told(plan: MselSearchPlan, mut warned: MselSearchResult) rai
     # (`semi`), is a slot's word too, or 0 (made here, where the refit reads it). One compare for a host y.
     var y_there = plan.y < 0
     if y_there and (plan.x >= 0 or y_cols != 1 or (plan.semi and len(plan.kept) == 0) or plan.given != 0
-                    or plan.prefit != 0 or plan.fit_y > 0 or multi_cls):
+                    or plan.fit_y > 0 or multi_cls):
         raise Error("mojolearn: internal error (please report it): a search handed y in a hand-off slot reads one column of codes or targets beside an X in a slot")
     var codes = plan.scorers.copy()
     if responding:
@@ -2154,7 +2154,7 @@ def msel_search_run_told(plan: MselSearchPlan, mut warned: MselSearchResult) rai
             for c in range(len(fold_held[f]) if len(fold_held[f]) > 0 else fit_k):  # small-loop(the classes it holds)
                 places.append(plan.kept[Int(fold_held[f][c]) if len(fold_held[f]) > 0 else c])
             score_held.append(places^)
-    if y_there and len(fold_y) == 0:
+    if y_there and len(fold_y) == 0 and plan.prefit == 0:  # (lane w1177: THE FITTED UNIT's fold fits nothing)
         # (y IN A HAND-OFF SLOT: a regressor's targets, or codes whose classes no fold is asked for: the gathers alone)
         var unasked = List[List[Int32]]()
         var unread_marks = List[Bool]()
@@ -2802,7 +2802,7 @@ def msel_search_run_told(plan: MselSearchPlan, mut warned: MselSearchResult) rai
                     if len(mheld[f * y_cols + j]) > 0:
                         p.class_counts[j] = len(mheld[f * y_cols + j])
                 target = mcodes[f]
-            if y_there:
+            if y_there and plan.prefit == 0:
                 target = fold_y[f].word()  # y IN A HAND-OFF SLOT: the fold's train rows' targets, gathered once a fold
             if tells and plan.told[c] != UInt8(0):
                 meta_kept_tell(p, fold_kepts[f])  # (after the seeds: they stay behind these words)
