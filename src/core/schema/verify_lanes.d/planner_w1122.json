@@ -66,8 +66,8 @@
               "expect": [{"name": "profile", "contains": "\"opaque_external_calls\": 0,"},
                          {"name": "profile", "contains": "\"upload_calls\": 1,", "column": "gpu"}]}]},
   {"lane": "identity.w1122.operations-declare", "profile": "identity",
-   "note": "What the graph passes read of an operation is what it declares (autograd/op_declared.mojo). The program: u = relu(x), v = relu(x), a = detach(x), b = detach(x), out = (u + v) + (a + b): seven operations. Program.inspect(optimize=True): relu declares that the same input gives the same output, so the second relu is the first and one operation goes; detach does not declare it (its output's own storage is its meaning), so both stay, though they are word for word the same node: seven operations, one removed. Every one is an operation of the session's own tensor family, which the report says of each. Then the optimized program's run at x = (1, -2). BY HAND: relu gives (1, 0), twice: (2, 0); detach gives (1, -2), twice: (2, -4); their sum (4, -4), exact. The tamper moves x.",
-   "expect_source": "By hand, in the note. Fault arms: w1122-detach-declared-repeatable (detach declares itself repeatable): two operations removed for one: WRONG; w1122-family-misnamed (a tensor operation says the neural family): the report holds no tensor family: WRONG.",
+   "note": "What the graph passes read of an operation is what it declares (autograd/op_declared.mojo). The program: u = relu(x), v = relu(x), a = detach(x), b = detach(x), out = (u + v) + (a + b): seven operations. Program.inspect(optimize=True): relu declares that the same input gives the same output, so the second relu is the first and one operation goes; detach does not declare it (its output's own storage is its meaning), so both stay, though they are word for word the same node. Lane w1176: of the six operations left, the relu, the sum of it with itself and the last sum each read the one before them, three elementwise steps, which are one chain (two more operations go: the chain stands where the last sum stood); the sum of the two detaches is read as the chain's second operand and stays an add. Seven operations, THREE removed, four left: detach, detach, add, chain. Every one is an operation of the session's own tensor family, which the report says of each. Then the optimized program's run at x = (1, -2). BY HAND: relu gives (1, 0), twice: (2, 0); detach gives (1, -2), twice: (2, -4); their sum (4, -4), exact. The tamper moves x.",
+   "expect_source": "By hand, in the note. Fault arms: w1122-detach-declared-repeatable (detach declares itself repeatable): the second detach goes too, four operations removed for three: WRONG; w1122-family-misnamed (a tensor operation says the neural family): the report holds no tensor family (a chain says the family of its steps, by the same line): WRONG.",
    "estimator": "Session", "construct": {"record": false}, "fit": false,
    "calls": [{"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 2], "data": [0.5, 0.5]}], "as": "$x"},
              {"method": "relu", "values": [{"key": "input", "ref": "$x"}], "as": "$u"},
@@ -79,8 +79,9 @@
              {"method": "add", "values": [{"key": "input", "ref": "$s"}, {"key": "other", "ref": "$t"}], "as": "$o"},
              {"method": "capture", "values": [{"key": "inputs", "ref": "$x"}, {"key": "outputs", "ref": "$o"}], "as": "$p"},
              {"on": "$p", "method": "inspect", "values": [{"key": "optimize", "kind": "bool", "integer": 1}], "digest": true,
-              "expect": [{"name": "report", "contains": "\"original_nodes\": 7,"}, {"name": "report", "contains": "\"nodes_removed\": 1,"},
-                         {"name": "report", "contains": "\"op\": \"detach\""}, {"name": "report", "contains": "\"family\": \"tensor\""}]},
+              "expect": [{"name": "report", "contains": "\"original_nodes\": 7,"}, {"name": "report", "contains": "\"nodes_removed\": 3,"},
+                         {"name": "report", "contains": "\"op\": \"detach\""}, {"name": "report", "contains": "\"op\": \"chain\""},
+                         {"name": "report", "contains": "\"family\": \"tensor\""}]},
              {"on": "$p", "method": "run", "tamper": true, "digest": true, "values": [{"key": "optimize", "kind": "bool", "integer": 1}], "arrays": [{"key": "arrays", "dtype": "F32", "shape": [1, 2], "data": [1.0, -2.0]}],
               "expect": [{"name": "outputs.0", "values": [4.0, -4.0], "atol": 0}]}]}
  ]}

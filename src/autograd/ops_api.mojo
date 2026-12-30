@@ -6069,6 +6069,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 raise Error("ops: program output " + String(k) + " no longer has its recorded shape")
             run.replay.handles.append(h)
         self.download_all(run.replay.handles, dsts)
+        run.replay.handles.clear()  # (no handle of a run stays in the kept inventory: `clear_live` does not see this one)
+        run.replay.values.clear()
 
     def _replay(
         mut self, pi: Int, srcs: List[CastIn], dsts: List[FP], mut prepared: PreparedInferenceReplay,
