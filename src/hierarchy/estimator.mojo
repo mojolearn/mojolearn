@@ -92,7 +92,7 @@ hierarchy lane.
 
 from std.memory import unsafe_memcpy
 from max.gpu.host import DeviceContext
-from core.fold_x_device import fold_x_fill
+from core.fold_x_device import fold_x_fill, fold_x_store_into
 from x_cluster.single_order import single_linkage_children
 
 from hierarchy.impl.cluster.detail.agglomerative import extract_flattened_clusters
@@ -131,7 +131,8 @@ def linkage_fit_host(
     (x_cluster/single_order.mojo, the host column's body too).
     `labels_ptr` receives `n_rows` Int32 in `0..n_clusters-1`, numbered by
     cuVS's `extract_flattened_clusters` (descending root index), which is NOT
-    scikit-learn's numbering.
+    scikit-learn's numbering; below 0 (lane w1144) it is a slot's word, and
+    the labels are left there, device to device.
     `info_ptr` receives two Int32: `[0]` the Boruvka round count (the card's
     `linkage.mst.rounds`, an integer stage), `[1]`
     `n_connected_components`.
@@ -181,18 +182,21 @@ def linkage_fit_host(
     var pairs = single_linkage_children(edge_rows, edge_cols, edge_weights, n_rows)
     ctx.enqueue_copy(dst_buf=children, src_ptr=pairs.unsafe_ptr())
     extract_flattened_clusters(ctx, labels, children, n_clusters, n_rows)
-    var hl = ctx.enqueue_create_host_buffer[DType.int32](n_rows)
-    ctx.enqueue_copy(dst_ptr=hl.unsafe_ptr(), src_buf=labels)
-    ctx.synchronize()
+    if Int(labels_ptr) < 0:
+        fold_x_store_into(ctx, Int(labels_ptr), labels, n_rows)  # (waits)
+    else:
+        var hl = ctx.enqueue_create_host_buffer[DType.int32](n_rows)
+        ctx.enqueue_copy(dst_ptr=hl.unsafe_ptr(), src_buf=labels)
+        ctx.synchronize()
+        unsafe_memcpy(dest=labels_ptr, src=hl.unsafe_ptr(), count=n_rows)
+        _ = hl^
 
     unsafe_memcpy(dest=children_ptr, src=pairs.unsafe_ptr(), count=2 * merges)
-    unsafe_memcpy(dest=labels_ptr, src=hl.unsafe_ptr(), count=n_rows)
     info_ptr.unsafe_store(0, Int32(rounds))
     info_ptr.unsafe_store(1, Int32(1))  # `SingleLinkageOutput.n_connected_components`: a complete graph has one
 
     # [[mojo-buffer-freed-at-last-use]]: every buffer outlives the queue.
     _ = len(pairs)
-    _ = hl^
     _ = x^
     _ = mst_rows^
     _ = mst_cols^

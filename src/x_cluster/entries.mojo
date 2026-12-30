@@ -570,7 +570,7 @@ def minibatch_partial_entry[O: ClusterOps](
 
 def agglo_entry[O: ClusterOps](
     mut ops: O, x: List[Float32], edges: List[Float32], ip: List[Int], fp: List[Float64], x_slot: Int = -1,
-    edges_slot: Int = -1
+    edges_slot: Int = -1, labels_there: Int = 0
 ) raises -> ClusterOut:
     """ip = [n, d, linkage (0 ward, 1 complete, 2 average, 3 single), metric
     (-1 euclidean, 0-4 bodies.pdist_cell, 5 precomputed, bodies.METRIC_PAIR
@@ -587,7 +587,8 @@ def agglo_entry[O: ClusterOps](
     concatenated; n_edges counts the cells / entries), ip[7] = cut (-1 none;
     0 a partial tree's roots; >= 1 `_hc_cut` with that n_clusters), ip[8] = 1
     when the cut's n_clusters is the count of distances >= fp[1] plus one.
-    With a cut: i += [labels (n)], s += [n_clusters]."""
+    With a cut: i += [labels (n)], s += [n_clusters]. `labels_there` below 0
+    (lane w1144): the slot the labels are left in instead, `i`'s then empty."""
     var children = List[Int32]()
     var dist = List[Float32]()
     var n_cc = 1
@@ -616,7 +617,7 @@ def agglo_entry[O: ClusterOps](
     var k = 0
     if cut >= 0:
         var use_thr = len(ip) > 8 and ip[8] != 0
-        k = tree_labels(ops, children, dist, ip[0], ip[5], cut, fp[1] if use_thr else 0.0, use_thr, labels)
+        k = tree_labels(ops, children, dist, ip[0], ip[5], cut, fp[1] if use_thr else 0.0, use_thr, labels, labels_there)
     out.i.append(children^)
     out.f.append(dist^)
     out.s.append(Float64(n_cc))

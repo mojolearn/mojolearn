@@ -105,13 +105,14 @@ def heap_cut_nodes(children: List[Int32], n_leaves: Int, n_merges: Int, n_cluste
 
 def tree_labels[O: ClusterOps](
     mut ops: O, children: List[Int32], dist: List[Float32], n: Int, n_merges: Int, cut: Int,
-    thr: Float64, use_thr: Bool, mut labels: List[Int32],
+    thr: Float64, use_thr: Bool, mut labels: List[Int32], there: Int = 0,
 ) raises -> Int:
     """The labels of the agglomerative tree `children` (n_merges x 2 over n
     leaves) into `labels`; returns n_clusters. cut >= 1 (a full tree):
     `_hc_cut` with n_clusters = cut, or with `use_thr` the number of merge
     distances >= thr plus one; cut == 0 (a partial tree): each leaf's root,
-    numbered by ascending root id (`_heads`)."""
+    numbered by ascending root id (`_heads`). `there` below 0 (lane w1144): a
+    slot's word that receives the labels where they lie; `labels` stays empty."""
     var total = n + n_merges
     var cs = ops.put_i(children)
     var parent = ops.zeros_i(total)
@@ -129,5 +130,8 @@ def tree_labels[O: ClusterOps](
         ops.tree_scatter(ns, k, rank1)
     var ls = ops.zeros_i(n)
     ops.tree_leaf_label(parent, rank1, n, ls)
-    labels = ops.get_i(ls, n)
+    if there < 0:
+        ops.emit_i(ls, n, there)
+    else:
+        labels = ops.get_i(ls, n)
     return k

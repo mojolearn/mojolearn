@@ -104,7 +104,7 @@ GPU image keeps its reference rows resident after its first query (one
 upload per fitted state, as the estimator's own resident owner), released at
 its next fit, import or free. Serial by nature here: the store's bookkeeping.
 """
-from std.memory import unsafe_memcpy
+from std.memory import ArcPointer, unsafe_memcpy
 from cluster.cfb_agglo_run import (
     agglo_check_solver_rows, agglo_check_solver_clusters, agglo_solver_request, agglo_check_reference_width,
     agglo_check_tree_rows, agglo_check_precomputed, agglo_checks_zero_rows, agglo_check_zero_rows,
@@ -149,6 +149,12 @@ from core.member_device_io import member_handoff_route
 from core.lent_sparse import HomeSparse  # lane w1090: a sparse connectivity lent on the device
 from core.member_device_io import MemberHandoff, member_x_word
 from core.member_predict_dst import MemberLeft
+# lane w1144: the answers left in slots
+from core.member_abi import MEMBER_DEVICE_DST_CODES, MEMBER_DEVICE_DST_TRANSFORM, MEMBER_DEVICE_X_TRANSFORM
+from core.member_device_io import (
+    member_handoff_columns, member_handoff_new, member_handoff_read, member_identity_columns,
+)
+from core.member_handed_dst import MemberHandedDst
 from hierarchy.connectivity_lent import connectivity_edges, connectivity_lent
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from neighbors.handed_slot import HandedSlot
@@ -268,6 +274,9 @@ struct HierarchyMemberSlot(Copyable, Movable, Defaultable):
     # The resident reference handle of a GPU image (-1: none minted).
     var handle: Int
     var labels: List[Int32]
+    # lane w1144: a fit_predict into a slot leaves its labels in one of the state's own (one, or none for every other fit);
+    # `labels` is then empty until a host reader asks (`_labels_home`)
+    var labels_there: List[ArcPointer[MemberLeft]]
     var children: List[Int32]
     var distances: List[Float32]
     var scalars: List[Float64]
@@ -325,6 +334,7 @@ struct HierarchyMemberSlot(Copyable, Movable, Defaultable):
         self.rows_slot = -1
         self.rows_store = entry_ref_unresolved()
         self.handle = -1
+        self.labels_there = List[ArcPointer[MemberLeft]]()
         self.labels = List[Int32]()
         self.children = List[Int32]()
         self.distances = List[Float32]()
@@ -361,6 +371,7 @@ struct HierarchyMemberSlot(Copyable, Movable, Defaultable):
         self.borrowed = 0
         self.refs = List[Float32]()
         self.labels = List[Int32]()
+        self.labels_there = List[ArcPointer[MemberLeft]]()
         self.children = List[Int32]()
         self.distances = List[Float32]()
         self.scalars = List[Float64]()
@@ -372,6 +383,7 @@ struct HierarchyMemberSlot(Copyable, Movable, Defaultable):
         return Int(self.refs.unsafe_ptr()) if len(self.refs) > 0 else 0
 
 
+# V7 (lane w1144): HierarchyMemberSlot gained `labels_there`.
 # V6 (lane w735, 2026-12-23): HierarchyMemberSlot gained the kind, the notices and FeatureAgglomeration's and Birch's
 # fields; name and version moved together.
 # V5 (lane w530-t9, 2026-12-20): HierarchyMemberSlot gained `linkage_z` (linkage_matrix_); name and version moved together.
@@ -382,7 +394,7 @@ struct HierarchyMemberSlot(Copyable, Movable, Defaultable):
 # the store's cell); name and version moved together.
 # V3 (hand-numbers, 2026-12-08): HierarchyMemberSlot gained `conn_fit`, which moved neither (core/shared_slot.mojo
 # THE RULE).
-comptime _STORE = MemberStore[HierarchyMemberSlot, "MojolearnHierarchyMemberStoreV6", 6, "AgglomerativeClustering", _CHUNK, _INDEX_SPAN]
+comptime _STORE = MemberStore[HierarchyMemberSlot, "MojolearnHierarchyMemberStoreV7", 7, "AgglomerativeClustering", _CHUNK, _INDEX_SPAN]
 comptime _Slot = MutPointer[HierarchyMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _Words = MutPointer[Float64, MutUntrackedOrigin]
@@ -629,8 +641,34 @@ def _fit_body(slot: _Slot, call: _Call) raises:
         if slot[].predicting:
             swap(slot[].refs, gathered.gathered)  # the state owns the gathered rows (nothing borrowed)
         _ = gathered.rows  # the gathered rows stay alive through the fit
-    if output == MEMBER_OP_PREDICT:
+    if output == MEMBER_OP_PREDICT and call[].dst.data < 0:
+        # (lane w1144) the labels from the state's slot into the caller's, copied as 32-bit words; `_labels_at` made one
+        member_handoff_columns(call[].route, slot[].labels_there[0][].slot.view(), member_identity_columns(1),
+                               member_word_view(call[].dst.data, rows, 1), 0, 1.0)
+    elif output == MEMBER_OP_PREDICT:
         unsafe_memcpy(dest=_I32P(unsafe_from_address=call[].dst.data), src=slot[].labels.unsafe_ptr(), count=rows)
+
+
+def _labels_at(slot: _Slot, call: _Call, n: Int) raises -> Int:
+    """Where a fit's entry writes its n labels, after `clear`: the state's host words, or (lane w1144) for an
+    AgglomerativeClustering's fit_predict into a slot the word of a slot of the state's own, which both routes' entries
+    write on the device. Two compares a fit."""
+    if slot[].kind == _KIND_AGGLO and call[].fit_output == MEMBER_OP_PREDICT and call[].dst.data < 0:
+        slot[].labels_there.append(ArcPointer(MemberLeft(member_handoff_new(call[].route, n, 1, MEMBER_I32))))
+        return member_x_word(slot[].labels_there[0][].slot.view())
+    slot[].labels = List[Int32](length=n, fill=0)
+    return Int(slot[].labels.unsafe_ptr())
+
+
+def _labels_home(slot: _Slot) raises:
+    """The labels of `labels_there` read home into `labels` for a host reader (labels_, a saved model, a predict's
+    reference), once a fit, counted. One compare for a state whose fit left them on the host."""
+    if len(slot[].labels_there) == 0:
+        return
+    var labels = List[Int32](length=slot[].rows, fill=0)
+    member_handoff_read(slot[].labels_there[0][].slot, Int(labels.unsafe_ptr()))
+    slot[].labels = labels^
+    slot[].labels_there = List[ArcPointer[MemberLeft]]()
 
 
 def _fit_words(slot: _Slot, call: _Call, x_word: Int, rows: Int, d: Int) raises:
@@ -651,10 +689,10 @@ def _fit_solver(slot: _Slot, call: _Call, x_word: Int, rows: Int, d: Int) raises
     _drop_rows_slot(slot)
     slot[].clear()
     slot[].children = List[Int32](length=(rows - 1) * 2, fill=0)
-    slot[].labels = List[Int32](length=rows, fill=0)
+    var labels_at = _labels_at(slot, call, rows)
     var info = AggloSolverScratch()
     var request = agglo_solver_request(x_word, Int(slot[].children.unsafe_ptr()),
-        Int(slot[].labels.unsafe_ptr()), info.address(), rows, d, slot[].clusters)
+        labels_at, info.address(), rows, d, slot[].clusters)
     _ = AggloSolverDriver(call[].route.second.call).fit(request)
     var scalars: List[Float64] = [Float64(slot[].clusters), Float64(info.rounds()), Float64(info.components())]
     _ = info^
@@ -742,11 +780,11 @@ def _fit_tree(slot: _Slot, call: _Call, x_word: Int, n: Int, d: Int) raises:
     _drop_rows_slot(slot)
     slot[].clear()
     slot[].children = List[Int32](length=merges * 2, fill=0)
-    slot[].labels = List[Int32](length=n, fill=0)
+    var labels_at = _labels_at(slot, call, n)
     slot[].distances = List[Float32](length=merges, fill=0.0)
     var scratch = AggloClusterScratch()
     var request = agglo_cluster_request(x_word, conn_address, Int(slot[].children.unsafe_ptr()),
-        Int(slot[].labels.unsafe_ptr()), Int(slot[].distances.unsafe_ptr()), scratch.address(), n * d, conn_count,
+        labels_at, Int(slot[].distances.unsafe_ptr()), scratch.address(), n * d, conn_count,
         n, d, options, edges, plan, edge_mode, threshold)
     AggloClusterDriver(call[].route.third.call).fit(request)
     _ = len(slot[].conn_words)  # the edge words the fit read stay alive through it
@@ -1052,7 +1090,9 @@ def _birch_fit(slot: _Slot, call: _Call, x_word: Int, n: Int, d: Int, partial: B
         _birch_labels(slot, call, x_word, n, Int(slot[].labels.unsafe_ptr()))
     slot[].rows = n
     _birch_done(slot)
-    if output == MEMBER_OP_PREDICT:
+    if output == MEMBER_OP_PREDICT and call[].dst.data < 0:
+        _birch_labels(slot, call, x_word, n, call[].dst.data)  # (lane w1144: once more, into the slot, on the device)
+    elif output == MEMBER_OP_PREDICT:
         unsafe_memcpy(dest=_I32P(unsafe_from_address=call[].dst.data), src=slot[].labels.unsafe_ptr(), count=n)
     elif output == MEMBER_OP_TRANSFORM:
         _birch_distances(slot, call, x_word, n)
@@ -1123,6 +1163,7 @@ def _predict_words(slot: _Slot, call: _Call, q_word: Int, queries: Int, cols: In
         # negative word is a fold slot an internal caller admitted); once per predict
         reference_query_finite(q_word, queries * cols, "AgglomerativeClustering.predict")
     _labels_out(call, queries)
+    _labels_home(slot)
     var driver = _driver(call)
     var refs = fold_x_word(slot[].rows_slot) if slot[].rows_slot >= 0 else slot[].reference_address()
     var labels = Int(slot[].labels.unsafe_ptr())
@@ -1191,6 +1232,7 @@ def _export(slot: _Slot, call: _Call) raises:
             raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an AgglomerativeClustering member has five fitted blocks")
         block = MEMBER_BLOCK_SCALARS if block == 3 else (_BLOCK_DISTANCES if block == 4 else MEMBER_BLOCK_FAMILY + block)
     if block == _BLOCK_LABELS:
+        _labels_home(slot)
         call[].dst = _i32_view(slot[].labels, 1, len(slot[].labels))
     elif block == _BLOCK_CHILDREN:
         call[].dst = _i32_view(slot[].children, len(slot[].children) // 2, 2)
@@ -1347,6 +1389,7 @@ def _import(slot: _Slot, call: _Call) raises:
         slot[].linkage_z = List[Float64]()  # lane w530-t9: the next linkage_matrix_ read rebuilds it
     if block == _BLOCK_LABELS:
         slot[].labels = _take_i32(call, "labels")
+        slot[].labels_there = List[ArcPointer[MemberLeft]]()
     elif block == _BLOCK_CHILDREN:
         if call[].x.rows * call[].x.cols > 0 and call[].x.cols != 2:
             raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the AgglomerativeClustering tree block holds two int32 words per merge")
@@ -1487,8 +1530,15 @@ def _hierarchy_member(operation: Int, address: Int) raises -> Int:
             var birch = (_caps(call[].route.third, HIERARCHY_CLUSTER_CAPABILITIES) & HIERARCHY_CLUSTER_CAP_FOLD_X) != 0
             if (which == _KIND_AGGLO and agglo) or (which == _KIND_BIRCH and birch):
                 caps |= MEMBER_DEVICE_X_PREDICT
+            # (lane w1144) and their labels left in an int32 slot, where the entries write a hand-off slot's word: a predict's,
+            # and an AgglomerativeClustering's fit_predict's, whose fit entries write them (`_labels_at`)
+            if member_handoff_route(call[].route) and (which == _KIND_AGGLO or (which == _KIND_BIRCH and birch)):
+                caps |= MEMBER_DEVICE_DST_CODES
             if which == _KIND_BIRCH and birch:
                 caps |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_STEP  # (`_birch_fit`: it keeps no row of X)
+            # (lane w1144) transform: Birch's distances and FeatureAgglomeration's pooled columns, from a slot and into one
+            if member_handoff_route(call[].route) and ((which == _KIND_BIRCH and birch) or which == _KIND_FEATURES):
+                caps |= MEMBER_DEVICE_X_TRANSFORM | MEMBER_DEVICE_DST_TRANSFORM
             if which == _KIND_AGGLO or which == _KIND_FEATURES:
                 var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
                 var options = slot[].options()
@@ -1581,11 +1631,15 @@ def hierarchy_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: 
     """The member entry of the Hierarchy family (schema `MEMBER_ABI`)."""
     try:
         var address = member_call_from_spans(operation, aa, na, np, nf)
-        var handed = MemberHanded(_Call(unsafe_from_address=address), operation, "Hierarchy")
+        var handed = MemberHanded(_Call(unsafe_from_address=address), operation, "Hierarchy", transforms=True)
+        var left = MemberHandedDst(_Call(unsafe_from_address=address), operation, "Hierarchy", True)  # (lane w1144)
         var word = 0
         try:
+            if left.predicts and not left.open_codes(_Call(unsafe_from_address=address)):
+                left.refuse("hierarchy", True)
             word = _hierarchy_member(operation, address)
         finally:
+            left.close(_Call(unsafe_from_address=address))
             handed.close(_Call(unsafe_from_address=address))
         if operation == MEMBER_OP_CAPABILITIES and word != 0:
             # MEMBER_GIL_FREE (THE GIL RULE, core/member_abi.mojo; lane lock-device, 2026-12-09; was none): the store
