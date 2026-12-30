@@ -369,11 +369,13 @@ def control_vjp_finish[E: Exec & Movable & Deinitable, KIND: Int](
         result.stopped = st.stopped
     except error:
         if queued:
-            # no queued copy writes a host array of `result` after it is gone
+            # no queued copy writes a host array of `result` after it is gone (a wait that fails lands nothing and forgets
+            # the copies' addresses: sequence/exec_device.mojo `DeviceExec.sync`)
             try:
                 s[].ex.sync()
             except:
-                pass  # the failure below is the one the caller sees
+                unchecked = False  # (the device's failure: no flag of its can be read, and the failure below is the one
+                # the caller sees)
         _ = len(result.values) + len(result.input_gradients) + len(result.parameter_gradients)  # (alive to the wait)
         if unchecked:
             # a class code outside the classes was refused after the first output's read-back, before anything that can

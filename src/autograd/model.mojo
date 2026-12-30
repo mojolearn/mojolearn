@@ -378,8 +378,14 @@ struct ModelSpec(Copyable, Movable):
     var in_shape: List[ShapeN]
     var out_shape: List[ShapeN]
     var xargs: List[Int]
+    #: how many layers may draw random numbers (Dropout, whatever its p, and the attention layers): the streams one
+    #: training step takes, counted once, at the parse. THE STREAM of such a layer at step s is s times this count plus
+    #: the layer's ORDER among them, never its place among all the layers (lane w1131; lane w1133's rule for a captured
+    #: program, autograd/program_replay_metadata.mojo): a layer that draws nothing, added, removed or fused, moves no mask
+    var draws: Int
 
     def __init__(out self):
+        self.draws = 0
         self.n_inputs = 0
         self.kinds = List[Int]()
         self.arg0 = List[Int]()
@@ -407,15 +413,9 @@ struct ModelSpec(Copyable, Movable):
                 return True
         return False
 
-    def n_draw_layers(self) -> Int:
-        """How many layers may draw random numbers (Dropout, whatever its p, and the attention layers): the streams one
-        training step takes. THE STREAM of such a layer at step s is s times this count plus the layer's ORDER among
-        them, never its place among all the layers (lane w1131; lane w1133's rule for a captured program,
-        autograd/program_replay_metadata.mojo): a layer that draws nothing, added, removed or fused, moves no mask."""
-        return self.draw_order(len(self.kinds))
-
     def draw_order(self, i: Int) -> Int:
-        """How many layers before layer `i` may draw: layer i's order among them."""
+        """How many layers before layer `i` may draw random numbers: layer i's order among them (`draws`; i the layer
+        count: their number). Asked when a description is parsed or a plan is made, never in a step."""
         var count = 0
         for j in range(i):  # driver-loop: over layers (description metadata)
             if self.kinds[j] == LAYER_DROPOUT or nn_attention_is(self.kinds[j]):
@@ -517,6 +517,7 @@ def parse_model(prog: List[Int], ptab: List[Float32], bare: Bool = False) raises
     if off == 0 and not bare:
         raise Error(MODEL_NO_PARAMETERS)
     s.n_params = off
+    s.draws = s.draw_order(n)
     return s^
 
 
@@ -867,6 +868,7 @@ def parse_model_v2(prog: List[Int], ptab: List[Float32], bare: Bool = False) rai
                         + "linear layer")
         s.out_width[len(s.out_width) - 1] = cur.count()
     s.n_params = off
+    s.draws = s.draw_order(s.n_layers())
     return s^
 
 
@@ -1237,7 +1239,7 @@ def model_forward[E: Exec](
 ) raises -> Tensor:
     """Record the model's forward on the tape from input x (B, n_inputs).
     Dropout acts only when `train`; `step` (the optimizer step) and the
-    layer index pick its masks. `rt` (lane p090n-kinds2): the address of the caller's BlockKindRuntime
+    layer's order among the layers that draw pick its masks. `rt` (lane p090n-kinds2): the address of the caller's BlockKindRuntime
     (autograd/nn_block_kinds.mojo) for a description with block kinds or a tied lm_head, made with
     nbk_runtime_setup and kept alive (and released) by the caller past the backward; 0 otherwise."""
     # Standalone callers may change their ModelSpec between calls. Only the
@@ -1909,9 +1911,8 @@ def _model_forward_prepared[E: Exec, T: _ForwardTopology](
     var outs = List[Tensor]()
     var h = x
     var i = 0
-    # the step's first random stream; each layer that may draw takes the next (`ModelSpec.n_draw_layers`: one count a
-    # training forward, none at inference, which draws nothing)
-    var draw = step * spec.n_draw_layers() if train else 0
+    # the step's first random stream; each layer that may draw takes the next (`ModelSpec.draws`; inference draws nothing)
+    var draw = step * spec.draws
     while i < spec.n_layers():  # driver-loop: over layers
         var k = spec.kinds[i]
         comptime if T.HALF:
@@ -2003,7 +2004,7 @@ def _model_forward_v2[E: Exec, T: _ForwardTopology](
     var outs = List[Tensor]()
     var h = x0
     var i = 0
-    var draw = step * spec.n_draw_layers() if train else 0  # (as `_model_forward_prepared`)
+    var draw = step * spec.draws  # (as `_model_forward_prepared`)
     while i < topology.layer_stop():  # driver-loop: over layers
         var k = spec.kinds[i]
         var xa = SPEC2_ARGS * i
@@ -5620,7 +5621,7 @@ def model_backward_input[E: Exec](
     var Gr = ex.alloc(spec.n_params) if train or spec.version == SPEC2_VERSION else P
     var turn = dummy_ptr()
     if pair:  # d(sum G [1 - p, p]) / dp = G1 - G0: the rows times (-1, 1)
-        turn = ex.alloc(2)
+        turn = ex.alloc_unfilled(2)
         _fill(ex, turn, 1, Float32(-1))
         _fill(ex, turn.unsafe_offset(1), 1, Float32(1))
     var tape = Tape()
