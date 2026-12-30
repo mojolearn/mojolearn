@@ -1,19 +1,20 @@
 # SPDX-License-Identifier: Apache-2.0
-"""EVERY FUNCTION WITH A DERIVATIVE RULE HAS A UNIT THAT ANSWERS IT IN THE SPLIT LIBRARY (lane w1110d; AGENTS.md "Where a body
-lives"; src/autograd/rule_door.mojo THE RULE INTERFACE). The single library asks every family's rows; the split library asks ONE
-unit, which src/capi/split/front/autograd/rule_rows.mojo chooses: the unit of the function's entry table, or the one `_beside`
-names in its place, if `_holds_rules` says that it answers; then the unit `rules`. A rule whose unit is not asked is a gradient
-refused "has no derivative rule" in the split library alone, which no compile and no run of the single library shows.
+"""EVERY FUNCTION AND EVERY CLASS WITH A DERIVATIVE RULE HAS A UNIT THAT ANSWERS IT IN THE SPLIT LIBRARY (lanes w1110d, w1110e;
+AGENTS.md "Where a body lives"; src/autograd/rule_door.mojo THE RULE INTERFACE). The single library asks every family's rows; the
+split library asks ONE unit, which src/capi/split/front/autograd/rule_rows.mojo chooses: the unit of the function's entry table, or
+of the class's member family, or the one `_beside` names in its place, if `_holds_rules` says that it answers. A rule whose unit is
+not asked is a gradient refused "has no derivative rule" in the split library alone, which no compile and no run of the single
+library shows.
 
-What is read, all of it text (nothing is compiled, staged or run):
+What is read, all of it text (nothing is compiled, staged or run by the library's build):
   the units' rows     each unit root's `from <module> import rule_rows_<name>`
-  a rows' functions   what its `find` compares a name with: the string literals and the tables of names it reads, through the
-                      functions it calls (`claims`), kept where they are public functions
+  a rows' functions   WHAT ITS `find` ANSWERS, asked of every public function: the Mojo text of `find` and of what it calls is run as
+                      Python (`brought`: compares, returns, constants and the rows tables, which mean the same in both languages), so a
+                      name a guard excludes, and a name a table holds without a rule, count for nothing
+  a rows' classes     the methods its table of lines names (autograd/member_family.mojo A LINE; `lines`)
   a function's unit   tools/ops/capi_split.py `_function_units`: the generated function table and the unit map
+  a class's unit      tools/ops/capi_split.py `_class_units`: the interface's list of estimators and the unit map
   the door's choice   `_holds_rules` and `_beside`, whose Mojo text is also Python's (`the_door`)
-
-A `find` is read by its words, so a name another guard of it excludes counts too: a function is answered when ANY of the rows that
-claim it is in the unit asked, or in `rules`.
 
     python3 -m pytest -q tools/tests/test_rule_units.py
 
@@ -22,6 +23,7 @@ The cases are independent and take the parsed tree from one cached read: pytest-
 import functools
 import re
 import sys
+import textwrap
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -31,10 +33,10 @@ import capi_split as cs  # noqa: E402
 
 DOOR = SRC / "capi" / "split" / "front" / "autograd" / "rule_rows.mojo"
 SINGLE = SRC / "autograd" / "rule_rows.mojo"
+KIT = "autograd.member_family"
 ROWS_IMPORT = re.compile(r"^from (\S+) import (rule_rows_\w+)\s*$", re.M)
-LAST_UNIT = "rules"  # asked after every other
-#: rows that hold no rule: they say why there is none (optimize/rule_rows_integrate.mojo)
-WORDS_ALONE = {"rule_rows_integrate"}
+#: rows that hold no rule: they say why there is none (optimize/rule_rows_integrate.mojo, ensemble/rule_rows_reasons.mojo)
+WORDS_ALONE = {"rule_rows_integrate", "rule_rows_reasons"}
 
 
 # ------------------------------------------------------------------------------------------ the Mojo text, read
@@ -83,45 +85,112 @@ def block_from(text, start, indent):
     return "\n".join(uncommented(line) for line in body.split("\n"))
 
 
+# ------------------------------------------------------------------------------------------ the Mojo text, run as Python
+class Line(str):
+    """A table's line, with its number `at` (-1 and "" for none): what `rule_row` answers and writes."""
+    at = -1
+
+
 @functools.lru_cache(maxsize=None)
-def definition(module, name):
-    """("def", its module, its text), ("table", its module, the words of its lines' first column), or None; through one import."""
+def lines_of(table):
+    """{a name of the first column: its Line} of a table's text (src/autograd/rule_text.mojo `rule_row`: the first line wins)."""
+    held = {}
+    for at, text in enumerate(table.split("\n")):
+        for name in text.split("|")[0].split(","):
+            if name and name not in held:
+                held[name] = Line(text)
+                held[name].at = at
+    return held
+
+
+class Lists:
+    """`List[String]()` and `List[Int]()`."""
+    def __class_getitem__(cls, _):
+        return list
+
+
+#: what a `find` calls that is not in a family's files: the text of a table (src/autograd/rule_text.mojo) and Mojo's own names
+BASE = {
+    "Int": int, "String": str, "Bool": bool, "StaticString": str, "Error": RuntimeError, "List": Lists,
+    "rule_cut": lambda text, separator: text.split(chr(separator)),
+    "rule_slice": lambda text, start, end: text[start:end],
+    "table_line": lambda table, name: lines_of(table).get(name, Line("")),
+}
+
+
+def python_of(text):
+    """The Mojo text of a small function or of a constant, as Python's."""
+    text = re.sub(r"\)\s*raises\b", ")", text)
+    text = re.sub(r"^(\s*)(?:var|ref) ", r"\1", text, flags=re.M)
+    text = re.sub(r"\b(?:mut|var|imm) (\w+:)", r"\1", text)
+    text = re.sub(r"([\w)\]])\^(?=\s|$|\)|,)", r"\1", text)
+    text = text.replace("[byte=", "[").replace(".copy()", "").replace(".as_bytes()", ".encode()")
+    text = text.replace(".byte_length()", ".__len__()")
+    inside = r"(?:[^()]|\((?:[^()]|\([^()]*\))*\))*?"
+    return re.sub(r"\brule_row\((" + inside + r"), (\w+)\)", r"(\2 := table_line(\1)).at", text)
+
+
+def words_in(text):
+    return set(re.findall(r"\b[A-Za-z_]\w*\b", re.sub(r'"""(?:.|\n)*?"""|"[^"\n]*"', "", text)))
+
+
+SPACES = {}
+
+
+def brought(module, name):
+    """Defines `name` of the Mojo module `module`, a function or a constant, in the module's own space (`SPACES`), with everything
+    its text names, through imports; nothing for a name the module does not define. A text that is no Python stays undefined: a
+    `find` that needs it fails by its name."""
+    space = SPACES.setdefault(module, dict(BASE))
+    if name in space:
+        return
     text = text_of(module)
     found = re.search(r"^def " + re.escape(name) + r"\(", text, re.M)
     if found:
-        return "def", module, block_from(text, found.start(), 0)
-    found = (re.search(r"^comptime " + re.escape(name) + r'(?:: \w+)? = """((?:.|\n)*?)"""', text, re.M)
-             or re.search(r"^comptime " + re.escape(name) + r'(?:: \w+)? = "([^"\n]*)"', text, re.M))
+        space[name] = None  # (a function that calls itself finds its name; its own definition replaces this)
+        define(module, block_from(text, found.start(), 0), name)
+        return
+    found = re.search(r"^comptime " + re.escape(name) + r'(?:: \w+)? = ("""(?:.|\n)*?"""|[^\n]*)', text, re.M)
     if found:
-        firsts = [line.split("|")[0] for line in found.group(1).split("\n")]
-        return "table", module, tuple(w.strip() for f in firsts for w in f.split(",") if w.strip())
+        value = found.group(1) if found.group(1).startswith('"""') else python_of(uncommented(found.group(1)))
+        for word in words_in(value):
+            brought(module, word)
+        try:
+            space[name] = eval(value.strip(), space)
+        except (SyntaxError, NameError, TypeError, AttributeError):
+            pass
+        return
     source = imports_of(module).get(name)
     if source and source[0] != module and text_of(source[0]):
-        return definition(source[0], source[1])
-    return None
+        brought(*source)
+        if source[1] in SPACES[source[0]]:
+            space[name] = SPACES[source[0]][source[1]]
 
 
-def words_of_find(module, body):
-    """(the string literals, the words of the tables) a `find` reads, through every function it calls."""
-    literals, words, seen, waiting = set(), set(), set(), [(module, body)]
-    while waiting:
-        here, text = waiting.pop()
-        literals.update(re.findall(r'"([^"\n]*)"', text))
-        for name in set(re.findall(r"\b[A-Za-z_]\w*\b", re.sub(r'"[^"\n]*"', "", text))):
-            if (here, name) in seen:
-                continue
-            seen.add((here, name))
-            found = definition(here, name)
-            if found is None:
-                continue
-            if found[0] == "table":
-                words.update(found[2])
-            elif (found[1], name) not in seen or found[1] == here:
-                seen.add((found[1], name))
-                waiting.append((found[1], found[2]))
-    return literals, words
+def define(module, text, name):
+    """Runs the function text `text` in `module`'s space under `name`, after what it names."""
+    space = SPACES.setdefault(module, dict(BASE))
+    for word in words_in(text) - {name}:
+        brought(module, word)
+    code = "from __future__ import annotations\n" + python_of(textwrap.dedent(text))
+    try:
+        exec(compile(code, module + "." + name, "exec"), space)
+    except SyntaxError:
+        space.pop(name, None)
 
 
+@functools.lru_cache(maxsize=None)
+def asked(module, name):
+    """The static method `name` (`find`, `holds`) of the family in the rows module `module`, as a Python function."""
+    text = text_of(module)
+    found = re.search(r"^    def " + name + r"\(", text, re.M)
+    if not found:
+        return None
+    define(module, block_from(text, found.start(), 4), name)
+    return SPACES[module].pop(name)
+
+
+# ------------------------------------------------------------------------------------------ what a rows module answers for
 @functools.lru_cache(maxsize=None)
 def function_units():
     """{a public function's path: the unit whose rows route its entry table}."""
@@ -129,21 +198,35 @@ def function_units():
 
 
 @functools.lru_cache(maxsize=None)
-def claims(module):
-    """The public functions the `find` of the rows module `module` answers for."""
+def class_units():
+    """{an estimator's name: the unit whose rows route its member family}."""
+    return cs._class_units(cs.load_map())
+
+
+def is_of_classes(module):
+    return "(MemberFamily):" in text_of(module)
+
+
+@functools.lru_cache(maxsize=None)
+def class_table(module):
+    """(the first number, the lines) of a rows module of classes."""
     text = text_of(module)
-    found = re.search(r"^    def find\(name: String\)", text, re.M)
-    if not found:
-        return frozenset()
-    literals, words = words_of_find(module, block_from(text, found.start(), 4))
-    prefixes = [""] + [w for w in literals if w.endswith(".")]
-    paths = function_units()
-    names = {p + w for p in prefixes for w in literals | words} & set(paths)
-    # a law's functions: "stats." + a line's law + "." + a function the finds name
-    heads = {p + w + "." for p in prefixes[1:] for w in words}
-    names |= {path for path in paths
-              if path.count(".") == 2 and path[:path.rfind(".") + 1] in heads and path[path.rfind(".") + 1:] in literals}
-    return frozenset(names)
+    table = re.search(r"def lines\(\) -> StaticString:\n\s+return (\w+)", text)
+    assert table and asked(module, "first"), module
+    brought(module, table.group(1))
+    return asked(module, "first")(), SPACES[module][table.group(1)]
+
+
+@functools.lru_cache(maxsize=None)
+def claims(module):
+    """{a public function, or a class's method: its rule's number} of what the rows module `module` has a rule for."""
+    if is_of_classes(module):
+        first, table = class_table(module)
+        return {name: first + line.at for name, line in lines_of(table).items()}
+    find = asked(module, "find")
+    if find is None:
+        return {}
+    return {path: rule for path in function_units() for rule in (find(path),) if rule >= 0}
 
 
 # ------------------------------------------------------------------------------------------ the units and the door
@@ -159,6 +242,10 @@ def rows_of_units():
     return found
 
 
+def all_rows():
+    return {name: module for rows in rows_of_units().values() for name, module in rows.items()}
+
+
 def the_door(text):
     """(the units `_holds_rules` names, `_beside` as a Python function over units' names) of the door's text."""
     holds = re.search(r"^def _holds_rules\(", text, re.M)
@@ -172,31 +259,32 @@ def the_door(text):
     return units, known["_beside"]
 
 
+def unit_of(path):
+    """The unit of a function's entry table, or of a class's member family; None where no unit holds it."""
+    if path[0].isupper():
+        return class_units().get(path.split(".")[0])
+    return function_units()[path]
+
+
 def unanswered(text):
-    """The functions with a rule that no unit answers under the door's text `text`: 'name: the unit asked, the rows that have it'."""
+    """What has a rule that no unit answers under the door's text `text`: 'name: the unit asked, the rows that have it'."""
     holds, beside = the_door(text)
-    units, rows = function_units(), rows_of_units()
+    rows = rows_of_units()
     having = {}
-    for of_unit in rows.values():
-        for name, module in of_unit.items():
-            for path in claims(module):
-                having.setdefault(path, set()).add(name)
+    for name, module in all_rows().items():
+        for path in claims(module):
+            having.setdefault(path, set()).add(name)
     lost = []
     for path, which in sorted(having.items()):
-        table = units[path]
-        asked = set(rows.get(LAST_UNIT, {}))
-        if table is not None:
-            own = beside(table, path)
-            if own in holds:
-                asked |= set(rows.get(own, {}))
-        if not which & asked:
-            lost.append("%s: table of %s, asked of %s, rule in %s" % (
-                path, table, beside(table, path) if table else LAST_UNIT, ", ".join(sorted(which))))
+        table = unit_of(path)
+        own = beside(table, path) if table else None
+        if own not in holds or not which & set(rows.get(own, {})):
+            lost.append("%s: table or family of %s, asked of %s, rule in %s" % (path, table, own, ", ".join(sorted(which))))
     return lost
 
 
 # ------------------------------------------------------------------------------------------ the cases
-def test_every_function_with_a_rule_is_answered_by_the_unit_the_door_asks():
+def test_everything_with_a_rule_is_answered_by_the_unit_the_door_asks():
     lost = unanswered(DOOR.read_text())
     assert not lost, ("no unit answers these in the split library (a line of `_beside` or a unit of `_holds_rules` is missing in "
                       + str(DOOR.relative_to(ROOT)) + "):\n" + "\n".join(lost))
@@ -208,15 +296,19 @@ def test_a_missing_line_of_the_door_is_seen():
     assert line in text
     lost = unanswered(text.replace(line, 'name == "no.such.function"'))
     assert [entry.split(":")[0] for entry in lost] == ["spatial.procrustes"]
+    line = 'name.startswith("KernelDensity.")'  # a class whose rule is another unit's
+    assert line in text
+    lost = unanswered(text.replace(line, 'name.startswith("NoSuchClass.")'))
+    assert lost and all(entry.startswith("KernelDensity.") for entry in lost)
     unit = "unit == SPLIT_UNIT_DENSITY"
     assert unit in text
-    lost = unanswered(text.replace(unit, "unit == SPLIT_UNIT_RULES"))
-    assert lost and all(entry.startswith("cluster.hierarchy.") for entry in lost)
+    lost = unanswered(text.replace(unit, "unit == SPLIT_UNIT_MSELCV"))
+    assert {entry.split(".")[0] for entry in lost} == {"cluster", "Birch", "FeatureAgglomeration"}
 
 
 def test_the_units_the_door_names_are_the_units_that_answer():
     holds, _ = the_door(DOOR.read_text())
-    assert holds == set(rows_of_units()) - {LAST_UNIT}
+    assert holds == set(rows_of_units())
     for unit in cs.load_map()["units"]:
         answers = "operation == SPLIT_OP_RULE" in (SRC / unit["root"]).read_text()
         assert answers == (unit["unit"] in rows_of_units()), unit["unit"]
@@ -232,8 +324,7 @@ def test_a_unit_calls_every_rows_function_it_imports():
 def test_the_single_library_asks_the_same_rows():
     text = SINGLE.read_text()
     single = {name: module for module, name in ROWS_IMPORT.findall(text)}
-    split = {name: module for rows in rows_of_units().values() for name, module in rows.items()}
-    assert single == split
+    assert single == all_rows()
     for name in single:
         assert name + "(operation, ask, made)" in text, name
 
@@ -246,8 +337,49 @@ def test_one_unit_compiles_a_familys_rows():
     assert not {name: units for name, units in where.items() if len(units) != 1}
 
 
-def test_every_rows_function_answers_for_some_function():
+def test_every_rows_function_answers_for_something():
     # (a `find` this file can not read would pass the first case by claiming nothing)
-    for rows in rows_of_units().values():
-        for name, module in rows.items():
-            assert name in WORDS_ALONE or claims(module), (name, module)
+    for name, module in all_rows().items():
+        assert bool(claims(module)) != (name in WORDS_ALONE), (name, module)
+
+
+def test_a_class_has_one_table():
+    where = {}
+    for name, module in all_rows().items():
+        if is_of_classes(module):
+            for path in claims(module):
+                where.setdefault(path, []).append(name)
+    assert where and not {path: names for path, names in where.items() if len(names) != 1}
+    unknown = sorted({path.split(".")[0] for path in where} - set(class_units()))
+    assert not unknown, "a line names a class the interface has not: " + ", ".join(unknown)
+
+
+def test_a_rules_number_is_one_familys():
+    # (the single library asks each family in turn whether a number is its own: autograd/rule_family.mojo `holds`)
+    brought(KIT, "MEMBER_WIDTH")
+    width = SPACES[KIT]["MEMBER_WIDTH"]
+    owners = {}
+    for name, module in all_rows().items():
+        if is_of_classes(module):
+            first, table = class_table(module)
+            assert len(table.split("\n")) <= width, name
+            owners[name] = lambda rule, first=first: first <= rule < first + width
+        elif asked(module, "holds"):
+            owners[name] = asked(module, "holds")
+    for name, module in all_rows().items():
+        for path, rule in claims(module).items():
+            assert [other for other in owners if owners[other](rule)] == [name], (path, rule)
+
+
+def test_a_find_is_run_and_not_read():
+    # a name in a guard, and a line of the table that the find leaves out, are no rule
+    space = dict(BASE, NAMES="\na.served,a.excluded|1\nb.other|2\n")
+    code = python_of(textwrap.dedent("""
+        def find(name: String) raises -> Int:
+            if name == "a.excluded" or not name.startswith("a."):
+                return -1
+            var row = String("")
+            return 7 if rule_row(NAMES, String(name[byte=0:]), row) >= 0 and row.endswith("|1") else -1
+        """))
+    exec(compile("from __future__ import annotations\n" + code, "case", "exec"), space)
+    assert [space["find"](name) for name in ("a.served", "a.excluded", "b.other", "a.absent")] == [7, -1, -1, -1]
