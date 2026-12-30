@@ -1,0 +1,8 @@
+--- a/operators/words.mojo
++++ b/operators/words.mojo
+@@ -215,4 +215,4 @@
+     w.append(_int_word(len(adjoint)))
+     for k in range(len(args)):  # small-loop(args' numbers)
+-        w.append(_float_word(args[k]))
++        w.append(_float_word(args[len(args) - 1 - k]))  # SABOTAGE w1188-args-backward
+     _behind(w, Int(forward.unsafe_ptr()), len(forward))

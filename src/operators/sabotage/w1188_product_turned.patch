@@ -1,0 +1,10 @@
+--- a/operators/steps.mojo
++++ b/operators/steps.mojo
+@@ -282,5 +282,5 @@
+         # A B x: B first; its transpose is B^T A^T y: A^T first
+         var second = body + op_int(p, body + ON_WORDS)
+-        var inner = body if turned else second
+-        var outer = second if turned else body
++        var inner = second if turned else body  # SABOTAGE w1188-product-turned: B A for A B
++        var outer = body if turned else second
+         var between = plan.room(vectors, op_int(p, inner + (ON_COLS if turned else ON_ROWS)))

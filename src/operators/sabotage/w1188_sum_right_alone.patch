@@ -1,0 +1,8 @@
+--- a/operators/steps.mojo
++++ b/operators/steps.mojo
+@@ -278,4 +278,4 @@
+         var other = plan.room(vectors, rows)
+         _emit(plan, p, second, turned, vectors, src, other, who)
+-        plan.put(ST_ADD, vectors, rows, other, dst)
++        plan.put(ST_COPY, vectors, rows, other, dst)  # SABOTAGE w1188-sum-right-alone: B for A + B
+     elif kind == ON_PRODUCT:

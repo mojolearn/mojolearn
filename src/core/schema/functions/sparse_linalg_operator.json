@@ -123,6 +123,13 @@
       "outputs": {"like": "linear_operator"}
     },
     {
+      "name": "operator_negated",
+      "doc": "The negative of an operator, -A: -1 times A. Example: with A = diag(1, 2) it is diag(-1, -2).",
+      "signature": ["operator", "*", "device"],
+      "entry": {"operation": 9}, "dims": {"ow": {"int": 1}}, "fixed": [{"float": 0, "value": -1}], "arrays": ["operator"], "params": ["device"],
+      "outputs": {"like": "linear_operator"}
+    },
+    {
       "name": "operator_power",
       "doc": "A square operator applied p times, A ** p; p = 0 is the identity. Example: with A = [[1, 1], [0, 1]] and p = 3 its product with [0, 1] is [3, 1].",
       "signature": ["operator", "p", "*", "device"],
@@ -188,13 +195,14 @@
         {"name": "subtract", "function": "operator_difference", "signature": ["other"], "answers": "LinearOperator"},
         {"name": "multiply", "function": "operator_product", "signature": ["other"], "answers": "LinearOperator"},
         {"name": "scaled", "function": "operator_scaled", "signature": ["alpha"], "answers": "LinearOperator"},
+        {"name": "negated", "function": "operator_negated", "signature": [], "answers": "LinearOperator"},
         {"name": "power", "function": "operator_power", "signature": ["p"], "answers": "LinearOperator"},
         {"name": "block_diagonal", "function": "operator_block_diagonal", "signature": ["other"], "answers": "LinearOperator"},
         {"name": "kronecker", "function": "operator_kronecker", "signature": ["other"], "answers": "LinearOperator"}
       ],
       "operators": {
         "+": {"object": "add"},
-        "-": {"object": "subtract"},
+        "-": {"object": "subtract", "alone": "negated"},
         "*": {"object": "multiply", "value": "scaled", "reflected": "scaled"},
         "@": {"object": "multiply", "value": "dot"},
         "**": {"value": "power"}

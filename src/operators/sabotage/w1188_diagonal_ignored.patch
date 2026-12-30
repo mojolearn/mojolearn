@@ -1,0 +1,8 @@
+--- a/operators/steps.mojo
++++ b/operators/steps.mojo
+@@ -263,4 +263,4 @@
+         if leaf < 0:
+             leaf = plan.add_leaf(at, False, OpLeaf(0, 0, 0, 0, Int(p) + 4 * body, rows))
+-        plan.put(ST_DIAGONAL, vectors, rows, src, dst, leaf=leaf)
++        plan.put(ST_COPY, vectors, rows, src, dst, leaf=leaf)  # SABOTAGE w1188-diagonal-ignored: the identity for a diagonal
+     elif kind == ON_IDENTITY:

@@ -124,6 +124,7 @@ struct OperatorPlan(Movable):
     var leaves: List[OpLeaf]
     var loads: List[OpLoad]
     var held: List[SparseCsr32]
+    var known: List[Int]  # (node, turned, leaf) of every leaf: a power's factors read one
 
     def __init__(out self, a: OperatorView, turned: Bool, most: Int, who: String) raises:
         self.rows = a.cols if turned else a.rows
@@ -134,6 +135,7 @@ struct OperatorPlan(Movable):
         self.leaves = List[OpLeaf]()
         self.loads = List[OpLoad]()
         self.held = List[SparseCsr32]()
+        self.known = List[Int]()
         _emit(self, op_words(a.address), OW_HEAD, turned, 1, OpPlace(IN_SOURCE, 0, self.cols), OpPlace(IN_ANSWER, 0, self.rows),
               who)
 
@@ -143,6 +145,20 @@ struct OperatorPlan(Movable):
         self.words += vectors * self.most * words
         return place
 
+    def leaf_of(self, at: Int, turned: Bool) -> Int:
+        """The leaf the node at word `at` has already, or -1: a node is met again as a further factor of a power alone."""
+        for k in range(0, len(self.known), 3):  # small-loop(the operator's leaves)
+            if self.known[k] == at and self.known[k + 1] == Int(turned):
+                return self.known[k + 2]
+        return -1
+
+    def add_leaf(mut self, at: Int, turned: Bool, leaf: OpLeaf) -> Int:
+        self.leaves.append(leaf)
+        self.known.append(at)
+        self.known.append(Int(turned))
+        self.known.append(len(self.leaves) - 1)
+        return len(self.leaves) - 1
+
     def put(mut self, what: Int, vectors: Int, count: Int, src: OpPlace, dst: OpPlace, leaf: Int = -1,
             alpha: Float32 = 1.0, first: Int = 0, many: Int = 0, terms: Int = 0, work: Int = 1):
         self.steps.append(OpStep(what, leaf, vectors, count, src, dst, first, many, terms, work, alpha))
@@ -151,6 +167,9 @@ struct OperatorPlan(Movable):
 def _matrix_leaf(mut plan: OperatorPlan, p: OpWords, at: Int, turned: Bool, who: String) raises -> Int:
     """The CSR of a matrix node, or of its transpose (the core's one admission turns it: entries of a row in the order of
     their columns, as sparse.linalg's own transpose of a matrix stands)."""
+    var known = plan.leaf_of(at, turned)
+    if known >= 0:
+        return known
     var rows = op_int(p, at + ON_ROWS)
     var cols = op_int(p, at + ON_COLS)
     var entries = op_int(p, at + ON_HEAD)
@@ -170,11 +189,10 @@ def _matrix_leaf(mut plan: OperatorPlan, p: OpWords, at: Int, turned: Bool, who:
         d.pointers = offsets
         d.pointer_dtype = MEMBER_I32
         var made = sparse_admit_csr32(d, who, True, False, False)
-        plan.leaves.append(OpLeaf(cols, made.nnz, made.block[0], made.block[1], made.block[2], made.nnz))
+        var leaf = plan.add_leaf(at, True, OpLeaf(cols, made.nnz, made.block[0], made.block[1], made.block[2], made.nnz))
         plan.held.append(made^)  # (the arrays' addresses are their lists' own: a move keeps them)
-    else:
-        plan.leaves.append(OpLeaf(rows, entries, offsets, columns, values, entries))
-    return len(plan.leaves) - 1
+        return leaf
+    return plan.add_leaf(at, False, OpLeaf(rows, entries, offsets, columns, values, entries))
 
 
 def _emit_program(mut plan: OperatorPlan, p: OpWords, at: Int, turned: Bool, vectors: Int, src: OpPlace, dst: OpPlace) raises:
@@ -190,8 +208,8 @@ def _emit_program(mut plan: OperatorPlan, p: OpWords, at: Int, turned: Bool, vec
     var n_in = op_int(p, at + (ON_ROWS if turned else ON_COLS))
     var n_out = op_int(p, at + (ON_COLS if turned else ON_ROWS))
     var address = Int(p) + 4 * plan_at
-    plan.leaves.append(OpLeaf(0, 0, 0, 0, address, count))
-    var leaf = len(plan.leaves) - 1
+    var known = plan.leaf_of(at, turned)
+    var leaf = known if known >= 0 else plan.add_leaf(at, turned, OpLeaf(0, 0, 0, 0, address, count))
     var words = List[Float32](capacity=count)  # the plan as its analysis reads it
     var q = op_words(address)
     for k in range(count):  # admission: the plan's words, once a call (its constants the caller's data)
@@ -201,7 +219,7 @@ def _emit_program(mut plan: OperatorPlan, p: OpWords, at: Int, turned: Bool, vec
     var slots = op_int(q, UH_SLOTS)
     var own = plan.room(vectors, slots)
     var runs_at = plan.room(vectors, spare) if spare > 0 else own
-    if n_args > 0:
+    if n_args > 0 and known < 0:  # (a further factor of a power evaluates in the same words: `_emit` ON_POWER)
         plan.loads.append(OpLoad(Int(p) + 4 * (body + 3), n_args, own.at + n_in, slots, vectors))
     plan.put(ST_COPY, vectors, n_in, src, own)
     for s in range(len(stages)):  # driver-loop: over the program's stages
@@ -241,8 +259,10 @@ def _emit(mut plan: OperatorPlan, p: OpWords, at: Int, turned: Bool, vectors: In
         var entries = plan.leaves[leaf].entries
         plan.put(ST_MATRIX, vectors, rows, src, dst, leaf=leaf, work=1 + entries // rows)
     elif kind == ON_DIAGONAL:
-        plan.leaves.append(OpLeaf(0, 0, 0, 0, Int(p) + 4 * body, rows))
-        plan.put(ST_DIAGONAL, vectors, rows, src, dst, leaf=len(plan.leaves) - 1)
+        var leaf = plan.leaf_of(at, False)  # (its own transpose)
+        if leaf < 0:
+            leaf = plan.add_leaf(at, False, OpLeaf(0, 0, 0, 0, Int(p) + 4 * body, rows))
+        plan.put(ST_DIAGONAL, vectors, rows, src, dst, leaf=leaf)
     elif kind == ON_IDENTITY:
         plan.put(ST_COPY, vectors, rows, src, dst)
     elif kind == ON_PROGRAM:
@@ -275,8 +295,11 @@ def _emit(mut plan: OperatorPlan, p: OpWords, at: Int, turned: Bool, vectors: In
         # the vectors between two factors stand in two places in turn: a factor's answer is never where it reads
         var one = plan.room(vectors, rows) if times > 1 else dst
         var two = plan.room(vectors, rows) if times > 2 else dst
+        # every factor lays its own words out alike, so they are the same words: a factor is over when the next begins
+        var mark = plan.words
         for t in range(times):  # driver-loop: over the factors of a power
             var to = dst if t == times - 1 else (one if t % 2 == 0 else two)
+            plan.words = mark
             _emit(plan, p, body + 1, turned, vectors, now, to, who)
             now = to
     elif kind == ON_BLOCKS:
@@ -297,8 +320,10 @@ def _emit(mut plan: OperatorPlan, p: OpWords, at: Int, turned: Bool, vectors: In
         var b_out = op_int(p, second + (ON_COLS if turned else ON_ROWS))
         var b_in = op_int(p, second + (ON_ROWS if turned else ON_COLS))
         var x = src
+        # (the room is laid out either way: a node's words do not depend on where its vector stands, ON_POWER's condition)
+        var lined = plan.room(vectors, cols)
         if x.step != cols:  # the rows of X one after another for every vector
-            x = plan.room(vectors, cols)
+            x = lined
             plan.put(ST_COPY, vectors, cols, src, x)
         var z = plan.room(vectors, a_in * b_out)
         _emit(plan, p, second, turned, vectors * a_in, OpPlace(x.of, x.at, b_in), OpPlace(z.of, z.at, b_out), who)

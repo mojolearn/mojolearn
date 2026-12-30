@@ -24,12 +24,10 @@ program's plan is: they are uploaded once a call.
 
 CARE: once per call. No state: a second binary compiling this file holds nothing."""
 from max.gpu.host import DeviceBuffer
-from core.device_lent import LentAnswers, answer_land, answer_words, lent_words
-from core.device_write import on_device
+from core.device_lent import LentAnswers, answer_land, answer_words, lent_words, on_device_array
 from core.fn_entry_kit import (
     FN_F32, FN_I64, FN_U32, FnArray, FnF64Ptr, FnIntPtr, FnResult, fn_array, fn_lent, fn_shape_text,
 )
-from core.device_lent import on_device_array
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 from core.member_dtypes import MEMBER_F32
