@@ -28521,7 +28521,7 @@ a later commit of the same lane touched the same lines, take them from 817c7d385
 
 - What it was: a switch back to the old package's Python label layouts, which are gone; nothing read the constant.
 - Deleted by `0f4ac0324b`. File: x_metrics/common.mojo.
-- Patch: experiments/removed/MOJOLEARN_PY2MOJO_core_OFF.patch; refusal: core/experiment_guards_decomposition.mojo.
+- Patch: experiments/removed/MOJOLEARN_PY2MOJO_core_OFF.patch; refusal: core/experiment_guards_base.mojo (the metrics units read it).
 
 ### MOJOLEARN_ARIMA_FAST_ROOT_CHECK
 

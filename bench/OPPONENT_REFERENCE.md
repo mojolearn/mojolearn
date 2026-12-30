@@ -2569,7 +2569,7 @@ under `MOJOLEARN_CTR_TRACE=1`, every term of the gate and what the prep
 produced:
 
     [ctr-2634] simple_ctr_configs=N independent=N dependent=N cat_columns=N \
-      ctr_prep_wanted=True prep=ran|skipped gate_2634=on|off permutations=N \
+      ctr_prep_wanted=True prep=ran|skipped permutations=N \
       target_classes=N binarized_target_rows=N ctr_orders=N
 
 `dependent=` is the term whose emptiness would have made the 2.1% above belong
