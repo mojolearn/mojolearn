@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """UnobservedComponents THROUGH ITS FIT (lane w1106h, 2026-12-30; docs/plans/SCIENTIFIC_COMPOSITION.md part (f.c)): the
-statement the frame of autograd/member_rules_series.mojo differentiates, for forecast and predict of a structural model
+statement the frame of tsa/rules_series.mojo differentiates, for forecast and predict of a structural model
 of a level, a trend and an irregular component, in the series the model was made with (endog).
 
 WHAT THE FIT MAXIMISES (statespace/structural.mojo `uc_fit_one`, `_objective`; statespace/components.mojo `uc_filter`):

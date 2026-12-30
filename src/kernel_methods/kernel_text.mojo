@@ -1,10 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""WHAT A DERIVATIVE RULE ASKS OF A STATE ONCE, BESIDE ITS PARAMETERS: a condition on a fitted attribute
-(`member_all_over`), and A KERNEL OBJECT AS TEXT (lane w899, 2026-12-25; docs/plans/SCIENTIFIC_COMPOSITION.md part (f), T-f2): the construction of
+"""A KERNEL OBJECT AS TEXT, which a derivative rule asks of a state once, beside its parameters (lane w899, 2026-12-25; docs/plans/SCIENTIFIC_COMPOSITION.md part (f), T-f2): the construction of
 the kernel a state holds, as the JSON an estimator node takes ({"@make": "Sum", "k1": {"@make": "RBF", "length_scale": 1.0},
 ...}), read from the library as any caller reads it (get_params, core/verify_c.mojo). A derivative rule is built from it
-(autograd/member_rules_kernels.mojo): the rule of a sum or a product is made of the rules inside.
+(kernel_methods/rules_kernels.mojo): the rule of a sum or a product is made of the rules inside.
 
 CARE: once per state and parameter (autograd/member_node.mojo `member_rule_values` keeps it), a few reads an object. State:
 none. Unsafe memory operations: none of its own (the callee's words are lent for one call, as every reader of
@@ -126,9 +125,7 @@ def _object_text(state: Int, mut free: Int) raises -> String:
     return text + "}"
 
 
-# (`member_all_over`, the condition on a fitted attribute: lane w1110 moved it, unchanged, to autograd/member_rule_marks.mojo,
-# beside the other readers of a state that belong to no family; the member node imports nothing of this module any more:
-# what it asks of a kernel it asks through the rule door, autograd/rule_door.mojo RULE_OP_STATE)
+# (the member node asks what it needs of a kernel through the rule door, autograd/rule_door.mojo RULE_OP_STATE)
 
 
 def member_theta_text(state: Int) raises -> String:

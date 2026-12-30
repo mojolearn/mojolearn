@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """ARIMA AND AutoARIMA THROUGH THEIR FIT (lane w1106h, 2026-12-30; docs/plans/SCIENTIFIC_COMPOSITION.md part (f.c)): the
-statement the frame of autograd/member_rules_series.mojo differentiates, for the predictions, the forecasts and the
+statement the frame of tsa/rules_series.mojo differentiates, for the predictions, the forecasts and the
 bounds of their intervals, in the series the model was fitted on.
 
 WHAT THE FIT MAXIMISES (arima/impl/batched_fit.mojo `batched_fit_x`, method 'ml'): the exact Gaussian likelihood of the

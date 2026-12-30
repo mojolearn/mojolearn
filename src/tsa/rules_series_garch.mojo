@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """GARCH THROUGH ITS FIT (lane w1106h, 2026-12-30; docs/plans/SCIENTIFIC_COMPOSITION.md part (f.c)): the statement the
-frame of autograd/member_rules_series.mojo differentiates, for GARCH.forecast (the variance, the mean, the residuals'
+frame of tsa/rules_series.mojo differentiates, for GARCH.forecast (the variance, the mean, the residuals'
 variance) in the series of fit(y).
 
 WHAT THE FIT MINIMISES (sequence/garch.mojo `op_garch`, `GarchObj`, `garch_nll`, `garch_recursion`): minus the Gaussian

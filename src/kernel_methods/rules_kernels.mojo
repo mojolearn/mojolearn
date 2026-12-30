@@ -2,7 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE DERIVATIVES OF THE KERNELS OVER PAIRS OF ROWS (lane w899, 2026-12-25; docs/plans/SCIENTIFIC_COMPOSITION.md part
 (f), T-f2): the named kernels of the kernel models, and the kernel objects of the Gaussian processes, alone or inside a
-model. A kernel's VALUE is the library's own: metrics.pairwise.* and spatial.distance.cdist as function nodes, a kernel
+model (beside the kernel methods since lane w1110e, answered by kernel_methods/rule_rows_kernels.mojo). A kernel's VALUE is the
+library's own: metrics.pairwise.* and spatial.distance.cdist as function nodes, a kernel
 object's `__call__` as an estimator node, so no formula of a value is written again here; this module holds derivatives.
 
 With K = k(x_i, s_j), W the gradient of K (n x m) and k's gradient in x_i written out:
@@ -36,7 +37,7 @@ IN THETA (lane w1097), the logarithms of the free numbers, given as a tensor to 
 dK_ij / dtheta_f, and dK / dtheta is the kernel's own (eval_gradient=True, the body a Gaussian process' fit climbs by), made
 with the recorded call and kept. K(X, Y) with a Y is the block of the matrix of both sets of rows, for eval_gradient takes no Y.
 WHERE THE ROWS MOVE BESIDE THETA (audit w1097a) the rule in X and Y reads no number that theta moves: such a number is its
-place in theta (autograd/member_kernel_text.mojo `member_theta_text`), and the programs read it from exp(theta), so a loop
+place in theta (kernel_methods/kernel_text.mojo `member_theta_text`), and the programs read it from exp(theta), so a loop
 that moves both binds its rule once. A kernel inside another is then made of its numbers as tensors, and a sum's, a product's
 and a power's own values are session operations on the kernels' inside it. A PairwiseKernel's gamma g is the kernel at 1 of
 the rows times sqrt(g) (rbf, poly, sigmoid) or g (laplacian, chi2).
@@ -55,7 +56,7 @@ from core.native_json_value import (
 from core.json_schema_value import json_number_value
 from core.member_schema_types import SCHEMA_VALUE_TEXT
 from autograd.function_node_words import OPS_FUNCTION, fn_node_words
-from autograd.member_kernel_text import kernel_numbers, kernel_children
+from kernel_methods.kernel_text import kernel_numbers, kernel_children
 from autograd.function_rule_kit import (
     RuleProgram, RuleCall, RuleBuild, rule_mark, RULE_EQ, RULE_GT, RULE_LE, RULE_NE,
 )
@@ -374,7 +375,7 @@ def _kernel_read(doc: JsonDoc, node: Int, mut tree: List[KernelNode]) raises -> 
 
 
 def kernel_tree_of(text: String, mut tree: List[KernelNode]) raises -> Int:
-    """The tree of the kernel object whose construction is the JSON text `text` (autograd/member_kernel_text.mojo
+    """The tree of the kernel object whose construction is the JSON text `text` (kernel_methods/kernel_text.mojo
     `member_kernel_text`); the root's place, -1 without a rule or without a text."""
     if text.byte_length() == 0:
         return -1
@@ -1004,7 +1005,7 @@ def member_diagonal_rule(call: RuleCall, mut r: RuleBuild, x: Int) raises -> Boo
 
 def _call_trees(call: RuleCall, name: String, mut trees: List[List[KernelNode]], mut roots: List[Int]) raises -> Bool:
     """The object whose method the call is, one tree; a CompoundKernel's kernels, one each, from the list its value carries
-    (autograd/member_kernel_text.mojo `member_kernel_list_text`). False: one of them has no rule."""
+    (kernel_methods/kernel_text.mojo `member_kernel_list_text`). False: one of them has no rule."""
     if name != "CompoundKernel":
         var tree = List[KernelNode]()
         roots.append(_call_tree(call, name, tree))

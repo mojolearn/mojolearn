@@ -2,8 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE GRADIENT THROUGH A FIT THAT SOLVES A STATIONARITY CONDITION (lane w1100, 2026-12-29; docs/plans/SCIENTIFIC_COMPOSITION.md
 part (f.c)): the implicit function theorem at the fitted parameters, never the fit's own iterations. Beside
-autograd/member_rules_fit.mojo, whose rules are those of the fits with a closed solution, and reached from it
-(`member_fit_rule`). Written with autograd/function_rule_kit.mojo: a program of session operations and one node of the
+glm/rules_closed_fits.mojo, whose rules are those of the fits with a closed solution, both answered by
+x_linear/rule_rows_models.mojo. Written with autograd/function_rule_kit.mojo: a program of session operations and one node of the
 library's own linalg.solve, so the same statements, and the same bits, on every vendor and the host column.
 
 THE FITS. With F the training rows (m, d), F~ = [F, 1] where the class fits an intercept, theta = (w, b) the fitted coef_
@@ -72,25 +72,8 @@ not singular and as well conditioned as it was. The part of the loss's gradient 
 that has none, and gives nothing. With U the solve, V = F~ U^T: to F -[(s r) U_w + (s (P V - P (P . V))) W], to s -(r . V),
 to C as with two classes.
 
-KERNEL RIDGE (KernelRidge.predict; the kernels linear, rbf, poly and sigmoid, which have a derivative everywhere). The fit
-is the closed dual problem (K(F, F) + alpha I) a = y and the answer K(X, F) a. With G the gradient of the answer and
-dK = G a^T that of K(X, F): one solve (K + alpha I) u = K(X, F)^T G; y gets u; the fitted rows get the kernel's own pull
-(autograd/member_rules_kernels.mojo `pair_kernel_pull`, the one body the method's rule in X has) of K(F, X) at dK^T and of
-K(F, F) at S + S^T, S = -u a^T, a fitted row being on both sides of its own kernel matrix. The guard refuses a matrix
-that is singular to float32. Sample weights and a penalty a target answer False.
-
-SUPPORT VECTORS (audit w1100b; SVC.decision_function of two classes and SVR.predict, with the kernels above; gamma a number or
-'auto'). The dual's solution is f(x) = K(x, S) beta + b over the support rows S. Where the support set stays as it is, a
-FREE support vector (0 < |beta_i| < C) keeps f(x_i) = t_i, its side +1 or -1, or y_i less or plus epsilon; one on its
-bound keeps beta_i = C or -C; and sum beta = 0. So with F the free ones,
-    [ K_FF  1 ] [ dbeta_F ]     [ dt_F - (dK beta)_F ]
-    [ 1^T   0 ] [ db      ]  =  [ 0                  ]
-and for the gradient G of f(X): one solve of that system for (u, v) from (K(S, X) G on F, sum G). SVR's y_i gets u_i; the
-support rows get the kernel's pull of K(S, X) at beta G^T, and of K(S, S) at S' + S'^T, S' = -u beta^T, as kernel ridge's do; a
-training row that is no support vector gets 0. THE GUARD: the support set is locally constant only where no other row lies
-on the margin (within twice the fit's tol), every free one does (within ten times), none has a coefficient that is 0, and
-the bordered system is not singular. Not served: gamma='scale' (a number of the rows' variance), class or sample weights,
-C given as a tensor, more classes (the answer counts votes), NuSVC, NuSVR and OneClassSVM (nu holds a second sum).
+THE KERNEL MODELS' FITS (KernelRidge, SVC, SVR; the Gaussian process) are the kernels' family's: kernel_methods/
+rules_kernel_fits.mojo, rules_process.mojo.
 
 THE GUARD refuses, in words, before a backward writes a gradient:
   - a fit that is not at its stationary point: |g_j| above LOOSE times the sum of the absolute values of its own terms
@@ -101,18 +84,17 @@ THE GUARD refuses, in words, before a backward writes a gradient:
     locally constant there, and the coefficient has a derivative on one side only.
 
   - a value of the condition or of the Hessian that left float32's range (the exponential of a log link at a large
-    eta): found before the factorization, which would raise on it (`_finite`).
+    eta): found before the factorization, which would raise on it (`member_finite`).
 
 REFUSED BY NAME (the rule answers False; the method's standard refusal names what is served): more than two classes
 with an L1 share, solver 'liblinear' (which penalises the intercept), class_weight,
 positive=True, several targets, a link and power pair other than those above, a fit given anything but X, y and
-sample_weight. Ridge.predict and LinearRegression.predict without weights keep their closed rule (member_rules_fit.mojo
+sample_weight. Ridge.predict and LinearRegression.predict without weights keep their closed rule (rules_closed_fits.mojo
 `_regression`, which also serves several targets); their weighted fits and their coef_ and intercept_ are here.
 THE REGULARISATION (C, alpha) GIVEN AS A TENSOR (audit w1100a; by lane w1097's mechanism "a setting that is a tensor",
 autograd/member_node.mojo; MEMBER_FIT_SET below). With s the strength (alpha, or 1 / C for a logistic regression) and
 the penalty's term of g written s (c2 P theta + c1 sign(w)), c2 and c1 the L2 and L1 shares, dg/ds is that bracket, so
-the gradient of s is -u . (c2 P theta + c1 sign(w)) with the u of the one solve; C takes -s^2 times it. KernelRidge:
-alpha's gradient is -sum(u * a), a the dual coefficients. The strength is then read from the tensor inside the
+the gradient of s is -u . (c2 P theta + c1 sign(w)) with the u of the one solve; C takes -s^2 times it. The strength is then read from the tensor inside the
 programs (`_Terms.strength`), never from the construction's number, which the binding leaves out. A fit without a
 penalty gives the strength an explicit 0. Any other setting given as a tensor (l1_ratio, power, a kernel's gamma)
 answers False and is refused by its name. As a NUMBER of the construction ("@new") the strength takes no gradient, as
@@ -127,9 +109,7 @@ converge could not be refused in words. What a program can hold is the library's
 adds (iterations) D^2, a gain only where D exceeds three times the iterations, that is where D is far above m, and
 there the guard's own singular values (D^3) cost more than either. Its answer would carry cg's `info` and not a
 refusal. So the matrix is formed once on the device and solved by the library's own factorization at every size, and
-its memory is D^2 float32 words, stated here. KernelRidge: its fit factors K + alpha I and keeps the dual
-coefficients alone (core/schema/kernel_ridge.json: the blocks X_fit_ and dual_coef_); keeping the factor for a backward
-would cost every fit m^2 words, so the rule solves once with the matrix it forms again.
+its memory is D^2 float32 words, stated here.
 
 CARE: `implicit_fit_serves` and `implicit_fit_params`: a few string compares and one pass over an eight-line table, once
 per recorded call whose state was fitted on a tensor that requires a gradient, and never for any other call.
@@ -137,30 +117,21 @@ per recorded call whose state was fitted on a tensor that requires a gradient, a
 (D, D) singular value decomposition and four products of the training rows; a call that asks no gradient through a fit
 pays nothing. State: none. UNSAFE MEMORY OPERATIONS: none."""
 from autograd.function_rule_kit import (
-    RuleProgram, RuleCall, RuleBuild, rule_mark, RULE_EQ, RULE_NE, RULE_GT, RULE_GE, RULE_LT, RULE_EPS,
+    RuleProgram, RuleCall, RuleBuild, rule_mark, RULE_EQ, RULE_NE, RULE_GT, RULE_GE,
 )
-from autograd.function_rules_expr import rule_cut, rule_row
+from autograd.rule_text import rule_cut, rule_row
 from autograd.member_rule_kit import (
-    member_read, member_keep, member_kept, member_whole, MemberLink, member_link_of, member_link_pull, member_softmax,
-    MR_SIGMOID, MR_EXP, MR_CUMSUM,
+    member_read, member_keep, member_kept, member_refuse_unsettled, MemberLink, member_link_of, member_link_pull,
+    member_softmax, MR_SIGMOID, MR_EXP,
 )
-from autograd.member_rules_kernels import PairKernel, pair_kernel_value, pair_kernel_pull
-from autograd.member_rules_process import process_fit_rule  # lane w1106d
-
-#: what the fit was given, beside autograd/member_rules_fit.mojo MEMBER_FIT_* (0 anything else, 1 X, 2 X and y): X and a
-#: y of integer words, a classifier's labels; X, y and sample_weight; X, labels and sample_weight. The tensors are the
-#: node's last inputs, in that order (autograd/ops_api.mojo `_member_take`)
-comptime MEMBER_FIT_XL = 3
-comptime MEMBER_FIT_XYW = 4
-comptime MEMBER_FIT_XLW = 5
-comptime _FIT_XY = 2  # autograd/member_rules_fit.mojo MEMBER_FIT_XY, restated: that module imports this one
-#: A STATE MADE WITH A SETTING THAT IS A TENSOR AND THEN FITTED (lane w1097's mechanism, autograd/member_node.mojo A
-#: SETTING THAT IS A TENSOR; its MEMBER_FIT_SETTINGS, 16, restated): "@fit" is this plus the kind of the fit's data, the
-#: tensors behind the node's inputs are the settings that require a gradient and then the fit's data, and each setting is
-#: named "@set:<name>" with its place among them. ~/mojolearn-evidence/w1100/for_the_merge.txt says what
-#: autograd/ops_api.mojo `_member_take` and `_member_graph` do for it once lane w1097 is merged; until then no call
-#: carries the mark and the settings stay numbers
-comptime MEMBER_FIT_SET = 16
+# what the fit was given (autograd/rule_door.mojo RULE_FIT_*: X and y; X and labels; each with sample weights): the tensors are the
+# node's last inputs, in that order (autograd/ops_api.mojo `_member_take`)
+from autograd.rule_door import RULE_FIT_XL as MEMBER_FIT_XL, RULE_FIT_XY as _FIT_XY, RULE_FIT_XYW as MEMBER_FIT_XYW
+from autograd.rule_door import RULE_FIT_XLW as MEMBER_FIT_XLW
+# A STATE MADE WITH A SETTING THAT IS A TENSOR AND THEN FITTED (lane w1097's mechanism, autograd/member_node.mojo A
+# SETTING THAT IS A TENSOR): "@fit" is this plus the kind of the fit's data, the tensors behind the node's inputs are the
+# settings that require a gradient and then the fit's data, and each setting is named "@set:<name>" with its place among them
+from autograd.rule_door import RULE_FIT_SETTINGS as MEMBER_FIT_SET
 
 #: the fits (module note): the class | its loss | the construction parameters the rule reads
 comptime IMPLICIT_FITS: StaticString = """
@@ -172,10 +143,6 @@ Ridge|ridge|alpha,fit_intercept,positive
 LinearRegression|least|fit_intercept,positive
 Lasso|lasso|alpha,fit_intercept,positive
 ElasticNet|elastic|alpha,l1_ratio,fit_intercept,positive
-KernelRidge|kernel|alpha
-SVC|margin|C,gamma,tol,class_weight
-SVR|tube|C,gamma,tol,epsilon
-GaussianProcessRegressor|process|alpha,normalize_y,optimizer,#held kernel_
 """
 
 #: a stationary point, and the edge of an active set: the fourth root of float32's spacing, rounded down to one digit
@@ -192,13 +159,6 @@ comptime _LOG = 1
 comptime _IDENTITY = 2
 
 comptime _WORDS = "the fit is not at a stationary point of its objective to float32's precision (it stopped early: raise max_iter or lower tol), or its Hessian is singular there (separated classes, or dependent columns without a penalty), or a coefficient that is 0 lies at the edge of the penalty's active set, or a value of the condition left float32's range: the implicit function theorem gives the fitted parameters no derivative"
-
-
-#: a support vector on its bound: |beta| within this part of C (the square root of float32's spacing, as
-#: optimize/rules_solvers.mojo ACTIVE is)
-comptime _HELD = Float32(3.4526698e-4)
-
-comptime _MARGIN_WORDS = "the machine's support set is not one that stays the same under a small change of its data: a row that is not a free support vector lies on the margin to the fit's tolerance, or a free one lies off it (the fit stopped early: lower tol), or a coefficient is 0 to float32's precision, or the free support vectors do not determine the function (none is free, or two are one row): the implicit function theorem gives the fitted function no derivative"
 
 
 def _class_of(name: String) raises -> String:
@@ -233,17 +193,9 @@ def implicit_fit_serves(name: String, given: Int) raises -> Bool:
     if rule_row(IMPLICIT_FITS, owner, row) < 0:
         return False
     var member = _member_of(name)
-    if owner == "KernelRidge":
-        return base == _FIT_XY and member == "predict"
-    if owner == "SVC":
-        return given == MEMBER_FIT_XL and member == "decision_function"
-    if owner == "SVR":
-        return given == _FIT_XY and member == "predict"
-    if owner == "GaussianProcessRegressor":  # lane w1106d (autograd/member_rules_process.mojo)
-        return given == _FIT_XY and member == "predict"
     var attribute = member == "coef_" or member == "intercept_"
     if (owner == "Ridge" or owner == "LinearRegression") and given == _FIT_XY and not attribute:
-        return False  # (the closed rule of autograd/member_rules_fit.mojo, which also serves several targets)
+        return False  # (the closed rule of glm/rules_closed_fits.mojo, which also serves several targets)
     return (attribute or member == "predict" or member == "decision_function" or member == "predict_proba"
             or member == "predict_log_proba")
 
@@ -494,16 +446,6 @@ def _penalty(mut p: RuleProgram, kind: _Kind, t: _Terms, whole: Bool) raises -> 
     return pen
 
 
-def _finite(mut p: RuleProgram, v: Int, mut lost: Int) raises -> Int:
-    """Value `v` with 0 where it holds an infinity or a NaN, and into `lost` the flag of those places (1.0 there): what a
-    guard hands a factorization that raises on such a value, so that the refusal is the guard's words and never that
-    error (audit w1100a). x - x is 0 for every finite x and a NaN for the others."""
-    var none = p.number(v, Float32(0))
-    var itself = p.sub(v, v)
-    lost = p.compare(RULE_NE, itself, none)
-    return p.pick(lost, none, v)
-
-
 def _guard(call: RuleCall, mut r: RuleBuild, kind: _Kind, state: Int, first: Int, labels: Bool, weighted: Bool, m: Int,
            d: Int, set_at: Int) raises:
     """The rule's condition on the numbers (module note THE GUARD), over the node's own inputs and the state's coef_ and
@@ -546,36 +488,7 @@ def _guard(call: RuleCall, mut r: RuleBuild, kind: _Kind, state: Int, first: Int
         var at_edge = q.mul(near, off)
         unsettled = q.add(unsettled, at_edge)
     var a = _system(q, kind, t, size)
-    _refuse_unsettled(r, unsettled, whole, a, size, m)
-
-
-def _refuse_unsettled(mut r: RuleBuild, unsettled: Int, whole: Int, a: Int, size: Int, m: Int) raises:
-    """The guard's one value and its words, for every fit of this module, from values of the guard's program: `unsettled`
-    (1.0 where the condition does not hold), the condition itself `whole`, and the Hessian `a`, (size, size)."""
-    ref q = r.guard
-    # (audit w1100a) a value that left float32's range (exp of a large eta in a log link's slope) makes the Hessian or the
-    # condition an infinity or a NaN: no comparison above holds for a NaN, and the library's svdvals raises on one. Such a
-    # fit is refused in the guard's words: the places are found, and the factorization is given zeros there
-    var lost_system = 0
-    var held = _finite(q, a, lost_system)
-    var lost_point = 0
-    _ = _finite(q, whole, lost_point)
-    var values = q.call(String("linalg.svdvals"), [held], rule_mark(String("a"), 0), [size])
-    var largest = q.largest(values, [0])
-    var least = q.scale(largest, RULE_EPS * Float32(max(m, size)))
-    var singular = q.compare(RULE_LT, values, least)
-    var none = q.number(values, Float32(0))
-    var empty = q.compare(RULE_EQ, values, none)            # (a matrix of zeros: its largest value is 0 too)
-    var worst_point = q.worst(unsettled)
-    var worst_system = q.worst(singular)
-    var worst_empty = q.worst(empty)
-    var worst_lost = q.worst(lost_system)
-    var worst_left = q.worst(lost_point)
-    var partly = q.add(worst_point, worst_system)
-    var mostly = q.add(partly, worst_empty)
-    var nearly = q.add(mostly, worst_lost)
-    var flagged = q.add(nearly, worst_left)
-    r.refuse_if(flagged, String(_WORDS))
+    member_refuse_unsettled(r, unsettled, whole, a, size, m, String(_WORDS))
 
 
 # ---------------------------------------------------------------- more than two classes (audit w1100b)
@@ -740,7 +653,7 @@ def _class_guard(call: RuleCall, mut r: RuleBuild, kind: _Kind, state: Int, firs
     var left = q.abs(whole)
     var unsettled = q.compare(RULE_GT, left, bound)
     var a = _class_system(q, kind, t, m, classes, width)
-    _refuse_unsettled(r, unsettled, whole, a, classes * width, m)
+    member_refuse_unsettled(r, unsettled, whole, a, classes * width, m, String(_WORDS))
 
 
 def _class_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, first: Int, labels: Bool, weighted: Bool, m: Int,
@@ -867,331 +780,6 @@ def _class_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, first: Int
     return True
 
 
-def _kernel_ridge(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, set_at: Int) raises -> Bool:
-    """KernelRidge.predict through its fit (module note KERNEL RIDGE), for the kernels that have a derivative everywhere:
-    linear, rbf, poly, sigmoid. The node's inputs: the state, X, (`set_at` >= 0: alpha given as a tensor,) then the fit's
-    X and y. False: no rule for these settings (sample weights, a penalty a target, another kernel)."""
-    var first = len(call.in_shapes) - 2
-    if x < 0 or state < 0 or first != (3 if set_at >= 0 else 2) or call.output != 0 or call.complex:
-        return False
-    if call.in_ids[x] or call.in_ids[first] or call.in_ids[first + 1]:
-        return False
-    if call.in_shapes[x].ndim != 2 or call.in_shapes[first].ndim != 2:
-        return False
-    var n = call.in_shapes[x].d[0]
-    var d = call.in_shapes[x].d[1]
-    var m = call.in_shapes[first].d[0]
-    if m < 1 or call.in_shapes[first].d[1] != d:
-        return False
-    var targets = call.in_shapes[first + 1].count() // m
-    if targets < 1 or targets * m != call.in_shapes[first + 1].count() or call.out_shape.count() != n * targets:
-        return False
-    var at = call.at("alpha")
-    if at >= 0 and len(call.values[at].numbers) > 0:
-        return False  # (a penalty a target)
-    var alpha = 1.0 if set_at >= 0 else call.real("alpha", 1.0)  # (a tensor: its value is the program's, `strength`)
-    if not (alpha >= 0.0) or call.is_text("gamma") or (call.at("kernel") >= 0 and not call.is_text("kernel")):
-        return False
-    # (the kernel's numbers as the method's own rule reads them: autograd/member_rules_maps.mojo `_kernel`, link ridge)
-    var kernel = PairKernel(call.text("kernel", String("linear")), call.real("gamma", 1.0 / Float64(d)),
-                            call.real("coef0", 1.0), 3)
-    if kernel.kind == "polynomial":
-        kernel.kind = String("poly")
-    var degree = call.real("degree", 3.0)
-    if kernel.kind == "poly" and (degree < 1.0 or degree != Float64(Int(degree))):
-        return False
-    kernel.degree = Int(degree)
-    if kernel.kind != "linear" and kernel.kind != "rbf" and kernel.kind != "poly" and kernel.kind != "sigmoid":
-        return False
-    var weights = member_keep(r, call, state, String("dual_coef_"), [m, targets])
-    var data = r.keep_input(first)
-    var asked = r.keep_input(x)
-    var setting = -1
-    if set_at >= 0:
-        setting = r.keep_input(set_at)
-    var g = r.gradient()
-    var own = -1
-    var data_bar = -1
-    var goal_bar = -1
-    var set_bar = -1
-    ref p = r.backward
-    var strength = -1
-    if setting >= 0:
-        strength = p.reshape(setting, [1, 1])
-    var dz = p.reshape(g, [n, targets])
-    var weights_turned = p.transpose(weights)
-    var dk = p.matmul(dz, weights_turned)                    # the gradient of K(X, F), (n, m)
-    var k_xf = pair_kernel_value(p, kernel, asked, data)
-    own = pair_kernel_pull(p, kernel, dk, asked, data, k_xf)
-    var k_fx = p.transpose(k_xf)
-    var dual_bar = p.matmul(k_fx, dz)                        # the gradient of the dual coefficients, (m, targets)
-    var k_ff = pair_kernel_value(p, kernel, data, data)
-    var system = k_ff
-    if alpha != 0.0:
-        var eye = p.pattern(m, RULE_EQ)
-        var ridge = p.scale(eye, Float32(alpha))
-        if strength >= 0:
-            ridge = p.mul(ridge, strength)
-        system = p.add(k_ff, ridge)
-    # ONE solve with the fit's own matrix K + alpha I (symmetric)
-    var members = rule_mark(String("a"), 0) + ", " + rule_mark(String("b"), 1)
-    var u = p.call(String("linalg.solve"), [system, dual_bar], members, [m, targets])
-    goal_bar = p.reshape(u, call.in_shapes[first + 1].dims())
-    # to the fitted rows: through K(X, F), whose transpose is K(F, X), and through K(F, F), whose gradient is -u a^T, at
-    # that gradient plus its transpose (a row of F is on both sides)
-    var dk_turned = p.transpose(dk)
-    var through_rows = pair_kernel_pull(p, kernel, dk_turned, data, asked, k_fx)
-    var outer = p.matmul(u, weights_turned)
-    var gram_bar = p.scale(outer, Float32(-1))
-    var gram_turned = p.transpose(gram_bar)
-    var both_sides = p.add(gram_bar, gram_turned)
-    var through_gram = pair_kernel_pull(p, kernel, both_sides, data, data, k_ff)
-    data_bar = p.add(through_rows, through_gram)
-    if strength >= 0:
-        # (K + alpha I) a = y: da = -(K + alpha I)^-1 a dalpha, so alpha's gradient is -sum(u * a)
-        var shared = p.mul(u, weights)
-        var over_rows = p.sum(shared, [0])
-        var over_all = p.sum(over_rows, [1])
-        var negated = p.scale(over_all, Float32(-1))
-        set_bar = p.reshape(negated, call.in_shapes[set_at].dims())
-    r.give(x, own)
-    r.give(first, data_bar)
-    r.give(first + 1, goal_bar)
-    if set_bar >= 0:
-        r.give(set_at, set_bar)
-    # the guard: K + alpha I singular to float32 (repeated rows without a penalty)
-    ref q = r.guard
-    var q_gram = pair_kernel_value(q, kernel, first, first)
-    var q_system = q_gram
-    if alpha != 0.0:
-        var q_eye = q.pattern(m, RULE_EQ)
-        var q_ridge = q.scale(q_eye, Float32(alpha))
-        if set_at >= 0:
-            var q_strength = q.reshape(set_at, [1, 1])
-            q_ridge = q.mul(q_ridge, q_strength)
-        q_system = q.add(q_gram, q_ridge)
-    var lost = 0  # (audit w1100a: a kernel value past float32's range is refused in the guard's words, `_finite`)
-    var q_held = _finite(q, q_system, lost)
-    var values = q.call(String("linalg.svdvals"), [q_held], rule_mark(String("a"), 0), [m])
-    var largest = q.largest(values, [0])
-    var least = q.scale(largest, RULE_EPS * Float32(m))
-    var singular = q.compare(RULE_LT, values, least)
-    var none = q.number(values, Float32(0))
-    var empty = q.compare(RULE_EQ, values, none)
-    var either = q.add(singular, empty)
-    var worst_system = q.worst(either)
-    var worst_lost = q.worst(lost)
-    var flag = q.add(worst_system, worst_lost)
-    r.refuse_if(flag, String("the fitted rows' kernel matrix with its penalty is singular to float32's precision (repeated ")
-                + "rows without a penalty) or holds a value past float32's range, where the dual coefficients are not "
-                + "determined")
-    return True
-
-
-# ---------------------------------------------------------------- support vector machines (audit w1100b)
-
-
-struct _Machine(Copyable, Movable):
-    """What the rule and its guard both read of a fitted machine: values of one program (module note SUPPORT VECTORS)."""
-    var rows: Int      # S, the support rows, scaled as the kernel takes its first argument, (s, d)
-    var marks: Int     # and as it takes its second
-    var beta: Int      # dual_coef_, (1, s)
-    var free: Int      # 1.0 where 0 < |beta| < C, (s, 1)
-    var gram: Int      # K(S, S)
-    var system: Int    # the bordered system, (s + 1, s + 1)
-    var picked: Int    # 1.0 where a training row (a row) is a support row (a column), (m, s)
-
-    def __init__(out self):
-        self.rows = -1
-        self.marks = -1
-        self.beta = -1
-        self.free = -1
-        self.gram = -1
-        self.system = -1
-        self.picked = -1
-
-
-def _machine_of(mut p: RuleProgram, kernel: PairKernel, support: Int, beta: Int, places: Int, by: Int, cost: Float32,
-                s: Int, m: Int) raises -> _Machine:
-    """The bordered system of the free support vectors from values of program `p`: support_vectors_ (s, d), dual_coef_
-    (1, s), support_ as numbers (1, s) and the factor of gamma (-1: the linear kernel). One body for the backward and for
-    the guard."""
-    var t = _Machine()
-    t.beta = beta
-    t.rows = support if by < 0 else p.mul(support, by)
-    t.marks = t.rows if kernel.kind == "rbf" else support
-    var size = p.abs(beta)
-    var most = p.number(size, cost * (Float32(1) - _HELD))
-    var inside = p.compare(RULE_LT, size, most)
-    t.free = p.reshape(inside, [s, 1])
-    t.gram = pair_kernel_value(p, kernel, t.rows, t.marks)
-    var free_row = p.transpose(t.free)
-    var both = p.matmul(t.free, free_row)
-    var block = p.mul(t.gram, both)
-    var one = p.number(t.free, Float32(1))
-    var held = p.sub(one, t.free)
-    var unit = p.pattern(s, RULE_EQ)
-    var kept = p.mul(unit, held)
-    var a = p.add(block, kept)
-    var top = p.join([a, t.free], 1)
-    var corner = p.full([1, 1], Float32(0))
-    var bottom = p.join([free_row, corner], 1)
-    t.system = p.join([top, bottom], 0)
-    # row i of the training data is support row j where support_[j] = i: the places counted from 1
-    var ones = p.full([m, 1], Float32(1))
-    var shape = p.shapes[ones]
-    var counted = p.node(MR_CUMSUM, [ones], [0, 0, 0], List[Float32](), shape)
-    var first = p.number(places, Float32(1))
-    var from_one = p.add(places, first)
-    t.picked = p.compare(RULE_EQ, counted, from_one)
-    return t^
-
-
-def _machine_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, regression: Bool) raises -> Bool:
-    """SVC.decision_function (two classes) and SVR.predict through their fit (module note SUPPORT VECTORS). The node's
-    inputs: the state, X, then the fit's X and its labels or targets. False: no rule for these settings."""
-    var first = len(call.in_shapes) - 2
-    var s = call.whole("#support_vectors_", 0)
-    if x < 0 or state < 0 or first != 2 or call.output != 0 or call.complex or s < 1:
-        return False
-    if call.in_ids[x] or call.in_ids[first] or call.in_ids[first + 1] == regression:
-        return False
-    if call.in_shapes[x].ndim != 2 or call.in_shapes[first].ndim != 2:
-        return False
-    var n = call.in_shapes[x].d[0]
-    var d = call.in_shapes[x].d[1]
-    var m = call.in_shapes[first].d[0]
-    if call.in_shapes[first].d[1] != d or call.in_shapes[first + 1].count() != m or call.out_shape.count() != n:
-        return False
-    if call.at("class_weight") >= 0 or (call.at("kernel") >= 0 and not call.is_text("kernel")):
-        return False
-    var kernel = PairKernel(call.text("kernel", String("rbf")), 1.0, call.real("coef0", 0.0), 3)
-    if kernel.kind == "polynomial":
-        kernel.kind = String("poly")
-    var degree = call.real("degree", 3.0)
-    if kernel.kind == "poly" and (degree < 1.0 or degree != Float64(Int(degree))):
-        return False
-    kernel.degree = Int(degree)
-    if kernel.kind != "linear" and kernel.kind != "rbf" and kernel.kind != "poly" and kernel.kind != "sigmoid":
-        return False
-    var scaled = kernel.kind != "linear"
-    if scaled and (call.at("gamma") < 0 or (call.is_text("gamma") and call.text("gamma", String("scale")) != "auto")):
-        return False  # (gamma='scale' is a number of the fitted rows' variance: the kernel itself moves with them)
-    var cost = Float32(call.real("C", 1.0))
-    if not (cost > Float32(0)):
-        return False
-    # FORWARD: what the backward reads
-    var support = member_keep(r, call, state, String("support_vectors_"), [s, d])
-    var beta = member_keep(r, call, state, String("dual_coef_"), [1, s])
-    var places_read = member_whole(r.forward, call, state, String("support_"), [1, s])
-    var places = member_kept(r, places_read)
-    var by = -1
-    if scaled:
-        # (autograd/member_rules_maps.mojo `_kernel`: K(x, s; g) is K at g = 1 of x sqrt(g) and s sqrt(g), or of x g and s)
-        var gamma = member_read(r.forward, call, state, String("_gamma"), [1, 1])
-        var factor = r.forward.sqrt(gamma) if kernel.kind == "rbf" else gamma
-        by = member_kept(r, factor)
-    var asked = r.keep_input(x)
-    var g = r.gradient()
-    var own = -1
-    var data_bar = -1
-    var goal_bar = -1
-    ref p = r.backward
-    var t = _machine_of(p, kernel, support, beta, places, by, cost, s, m)
-    var dz = p.reshape(g, [n, 1])
-    var dk = p.matmul(dz, beta)                              # the gradient of K(X, S), (n, s)
-    var points = asked if by < 0 else p.mul(asked, by)
-    var own_pull = pair_kernel_pull(p, kernel, dk, points, t.marks, -1)
-    own = own_pull if by < 0 else p.mul(own_pull, by)
-    var asked_marks = points if kernel.kind == "rbf" else asked
-    var k_sx = pair_kernel_value(p, kernel, t.rows, asked_marks)
-    var beta_bar = p.matmul(k_sx, dz)                        # the gradient of the dual coefficients, (s, 1)
-    var free_bar = p.mul(beta_bar, t.free)
-    var level_bar = p.sum(dz, [0])                           # and of the intercept
-    var right = p.join([free_bar, level_bar], 0)
-    # ONE solve with the bordered system (symmetric)
-    var members = rule_mark(String("a"), 0) + ", " + rule_mark(String("b"), 1)
-    var solved = p.call(String("linalg.solve"), [t.system, right], members, [s + 1, 1])
-    var u = p.narrow(solved, 0, 0, s)                        # 0 at a support vector on its bound
-    var dk_turned = p.transpose(dk)
-    var through_rows = pair_kernel_pull(p, kernel, dk_turned, t.rows, asked_marks, k_sx)
-    var outer = p.matmul(u, beta)
-    var gram_bar = p.scale(outer, Float32(-1))
-    var gram_turned = p.transpose(gram_bar)
-    var both_sides = p.add(gram_bar, gram_turned)
-    var through_gram = pair_kernel_pull(p, kernel, both_sides, t.rows, t.marks, t.gram)
-    var support_bar = p.add(through_rows, through_gram)
-    if by >= 0:
-        support_bar = p.mul(support_bar, by)
-    data_bar = p.matmul(t.picked, support_bar)
-    if regression:
-        var each = p.matmul(t.picked, u)
-        goal_bar = p.reshape(each, call.in_shapes[first + 1].dims())
-    r.give(x, own)
-    r.give(first, data_bar)
-    if goal_bar >= 0:
-        r.give(first + 1, goal_bar)
-    _machine_guard(call, r, kernel, state, first, regression, cost, s, m, d)
-    return True
-
-
-def _machine_guard(call: RuleCall, mut r: RuleBuild, kernel: PairKernel, state: Int, first: Int, regression: Bool,
-                   cost: Float32, s: Int, m: Int, d: Int) raises:
-    """The rule's condition on the numbers (module note SUPPORT VECTORS): every free support vector on its margin, clear of 0
-    and of C, no other row on it, and the bordered system not singular."""
-    var support = member_read(r.guard, call, state, String("support_vectors_"), [s, d])
-    var beta = member_read(r.guard, call, state, String("dual_coef_"), [1, s])
-    var places = member_whole(r.guard, call, state, String("support_"), [1, s])
-    var level = member_read(r.guard, call, state, String("intercept_"), [1, 1])
-    var by = -1
-    if kernel.kind != "linear":
-        var gamma = member_read(r.guard, call, state, String("_gamma"), [1, 1])
-        by = r.guard.sqrt(gamma) if kernel.kind == "rbf" else gamma
-    ref q = r.guard
-    var t = _machine_of(q, kernel, support, beta, places, by, cost, s, m)
-    var rows = first if by < 0 else q.mul(first, by)
-    var k_rows = pair_kernel_value(q, kernel, rows, t.marks)
-    var beta_column = q.transpose(beta)
-    var expansion = q.matmul(k_rows, beta_column)
-    var scores = q.add(expansion, level)                     # f at the training rows, (m, 1)
-    var gap = -1                                             # how far each row lies from its margin
-    if regression:
-        var target = q.reshape(first + 1, [m, 1])
-        var left = q.sub(scores, target)
-        var length = q.abs(left)
-        var tube = q.number(length, Float32(call.real("epsilon", 0.1)))
-        var beside = q.sub(length, tube)
-        gap = q.abs(beside)
-    else:
-        var numbers = q.values(first + 1, True)
-        var target = q.reshape(numbers, [m, 1])
-        var top = q.largest(target, [0])
-        var hit = q.compare(RULE_EQ, target, top)            # 1 at classes_[1], whose side is the positive one
-        var twice = q.scale(hit, Float32(2))
-        var one = q.number(twice, Float32(1))
-        var side = q.sub(twice, one)
-        var left = q.sub(scores, side)
-        gap = q.abs(left)
-    var on_margin = q.matmul(t.picked, t.free)               # 1 at a free support vector's row
-    var one = q.number(on_margin, Float32(1))
-    var others = q.sub(one, on_margin)
-    var tolerance = Float32(call.real("tol", 1.0e-3))
-    var far = q.number(gap, tolerance * Float32(10))
-    var near = q.number(gap, tolerance * Float32(2))
-    var astray = q.compare(RULE_GT, gap, far)
-    var off_margin = q.mul(astray, on_margin)
-    var close = q.compare(RULE_LT, gap, near)
-    var at_edge = q.mul(close, others)
-    var unsettled = q.add(off_margin, at_edge)
-    var size = q.abs(beta)
-    var least = q.number(size, cost * _HELD)
-    var faint = q.compare(RULE_LT, size, least)              # a support vector whose coefficient is 0 to the last digits
-    var worst_faint = q.worst(faint)
-    var flags = q.add(unsettled, worst_faint)
-    _refuse_unsettled(r, flags, scores, t.system, s + 1, s + 1)
-    r.guard_text = String(_MARGIN_WORDS)
-
-
 def implicit_fit_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, given: Int) raises -> Bool:
     """The rule of method or attribute `call.name` through its state's fit (module note); False: none for these
     settings. `x` < 0: an attribute. The node's inputs: the state, a method's X, then the fit's X, y and (`given`
@@ -1201,10 +789,6 @@ def implicit_fit_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, give
         return False
     var columns = rule_cut(row, ord("|"))
     var loss = columns[1].copy()
-    if loss == "margin" or loss == "tube":  # (audit w1100b; C given as a tensor has no rule: `implicit_fit_serves`)
-        return _machine_rule(call, r, x, state, loss == "tube")
-    if loss == "process":  # lane w1106d: the kernel's fitted numbers move with the data (member_rules_process.mojo)
-        return process_fit_rule(call, r, x, state)
     # THE STRENGTH GIVEN AS A TENSOR (module note THE REGULARISATION): the one setting this rule reads, C or alpha, by
     # its mark "@set:<name>", whose number is its place among the tensors behind the node's own inputs
     var base = given
@@ -1222,8 +806,6 @@ def implicit_fit_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, give
         if set_at >= len(call.in_shapes) or call.in_ids[set_at] or call.in_shapes[set_at].count() != 1:
             return False
     var behind = 1 if set_at >= 0 else 0
-    if loss == "kernel":
-        return _kernel_ridge(call, r, x, state, set_at)
     var member = _member_of(call.name)
     var labels = base == MEMBER_FIT_XL or base == MEMBER_FIT_XLW
     var weighted = base == MEMBER_FIT_XYW or base == MEMBER_FIT_XLW

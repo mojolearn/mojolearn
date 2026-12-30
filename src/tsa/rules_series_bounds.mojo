@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE BOUNDS OF THE THETA MODELS' AND ETS'S INTERVALS (lane w1106h, 2026-12-30; docs/plans/SCIENTIFIC_COMPOSITION.md
 part (f.c)): what predict_interval and forecast_interval answer beside the forecast, stated for the frame of
-autograd/member_rules_series.mojo. A bound is the forecast minus or plus a normal quantile times the standard deviation
+tsa/rules_series.mojo. A bound is the forecast minus or plus a normal quantile times the standard deviation
 of the forecast's error, and that deviation is made of the fitted parameters and the series: the frame differentiates
 the bound as it does the forecast.
 

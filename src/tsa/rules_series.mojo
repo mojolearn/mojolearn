@@ -3,7 +3,7 @@
 """A FORECAST THROUGH THE FIT THAT MADE IT (lane w1106d, 2026-12-30; docs/plans/SCIENTIFIC_COMPOSITION.md part (f.c)): the
 gradient of a forecaster's answer in the series it was fitted on, where the fit ends at a stationary point of an objective
 that an optimizer minimised (Nelder-Mead, a quasi-Newton method). By the implicit function theorem at the fitted parameters,
-never by the optimizer's iterations, as autograd/rules_implicit_fit.mojo does for the linear models; the objective here is a
+never by the optimizer's iterations, as glm/rules_implicit_fit.mojo does for the linear models; the objective here is a
 recursion over the observations, so its derivatives are not written by hand: the deriver of autograd/function_rule_state.mojo
 (`rule_pull`) is applied to the class's stated objective, and then ONCE MORE to what it wrote.
 
@@ -40,7 +40,7 @@ statement that is not what the fit minimised, or not what the forecast answers, 
 The guard's own solve is given the identity where the Hessian cannot be solved, so its refusal is these words and never
 the factorization's error.
 
-MORE OF THE FRAME (lane w1106h; the classes' statements in member_rules_series_arima.mojo and beside it):
+MORE OF THE FRAME (lane w1106h; the classes' statements in rules_series_arima.mojo and beside it):
   - A PARAMETER THE OPTIMIZER HOLDS ON A BOUND (`_Series.held`, read from the fit's own exact record, a value equal bit
     for bit to the bound it clips to) does not move with the series: the rule is the implicit function theorem in the
     other parameters, exactly (strict complementarity: the objective's slope across the bound is not 0, so the
@@ -61,9 +61,7 @@ vendor. THE COST: paid by a recorded call whose series requires a gradient, and 
 its gradient and its Hessian once when the node is recorded (about 45 (k + 2) n small operations), the backward the same
 and one more pass. Everything here runs when the rule is bound, once per node and set of shapes; the loops are over the
 observations, the forecast's steps and the parameters. State: none. Unsafe memory operations: none."""
-from autograd.function_rule_kit import (
-    RuleBuild, RuleCall, rule_mark, RULE_EQ, RULE_GE, RULE_GT, RULE_LT, RULE_NE, RULE_EPS,
-)
+from autograd.function_rule_kit import RuleBuild, RuleCall, rule_mark, RULE_GE, RULE_GT, RULE_NE
 from autograd.function_rule_state import RuleStatement, rule_pull
 from autograd.function_rules_build import rule_prune
 from autograd.member_rule_kit import member_kept, member_read, member_refuse
@@ -73,22 +71,18 @@ from autograd.member_rules_series_kit import SeriesPars as _Pars, SeriesMade as 
 from autograd.member_rules_series_kit import series_par as _par, series_num as _num, series_given as _given
 from autograd.member_rules_series_kit import SERIES_WIDE as _WIDE, SERIES_STOP_SIMPLEX as _STOP_SIMPLEX
 from autograd.member_rules_series_kit import SERIES_MODEL_MARK, series_bound_mark, series_marks, series_text_numbers
-from autograd.member_rules_series_bounds import series_bounds, smoothing_spreads, theta_spreads
-from autograd.member_rules_series_arima import arima_layout, arima_series, arima_words
-from autograd.member_rules_series_garch import garch_layout, garch_series, garch_words
-from autograd.member_rules_series_components import components_layout, components_series, components_words
-
-#: what a forecaster's fit was given, beside autograd/member_rules_fit.mojo MEMBER_FIT_* (0 to 2) and
-#: autograd/rules_implicit_fit.mojo's (3 to 5): the series y alone. The tensor is the node's last input
-#: (autograd/ops_api.mojo `_member_take`)
-comptime MEMBER_FIT_Y = 6
+from autograd.member_rules_series_kit import series_clean as _clean, series_hessian as _hessian, series_settled as _settled
+from autograd.rule_door import RULE_FIT_Y  # (a forecaster's fit was given the series y alone: the node's last input)
+from tsa.rules_series_bounds import series_bounds, smoothing_spreads, theta_spreads
+from tsa.rules_series_arima import arima_layout, arima_series, arima_words
+from tsa.rules_series_garch import garch_layout, garch_series, garch_words
+from tsa.rules_series_components import components_layout, components_series, components_words
 
 # the session's operation codes the kit has no method for (autograd/ops_api.mojo OPS_*)
 comptime _POW = 65
 comptime _CUMSUM = 75
 
-#: a Newton step may still lower the objective by this part of its own size (module note THE GUARD)
-comptime _SHORT = Float32(1.0e-3)
+# (_SHORT, the part of its own size a Newton step may still lower the objective by: autograd/member_rules_series_kit.mojo)
 #: the stated forecast and the answer may differ by this part of the answer's size
 comptime _LOOSE = Float32(0.01)
 comptime _FLOOR = Float32(1.0e-6)
@@ -101,7 +95,7 @@ comptime _WORDS = "the fit did not end at a stationary point of its objective to
 
 
 def series_serves(word: String) -> Bool:
-    """Whether statement `word` of autograd/member_rules.mojo MEMBER_RULES is this module's."""
+    """Whether statement `word` of tsa/rule_rows_forecasters.mojo's table is this module's."""
     return word == "theta" or word == "smoothing" or word == "arima" or word == "garch" or word == "components"
 
 
@@ -156,7 +150,7 @@ struct _EtsSpec(Copyable, Movable):
 # ================================================================================================ the frame
 def member_series_rule(call: RuleCall, mut r: RuleBuild, word: String, state: Int, given: Int) raises -> Bool:
     """The programs of forecaster statement `word` into `r`; False: no rule for this call. `given`: what the state was
-    fitted on ("@fit": MEMBER_FIT_Y for the series alone), 0 for a state that depends on no tensor."""
+    fitted on ("@fit": RULE_FIT_Y for the series alone), 0 for a state that depends on no tensor."""
     if state < 0 or call.complex:
         return False
     if call.output != 0 and not _states_bounds(word):  # (lane w1106h: the bounds of an interval, outputs 1 and 2)
@@ -164,7 +158,7 @@ def member_series_rule(call: RuleCall, mut r: RuleBuild, word: String, state: In
     # the series: the call's own y, or the one the state was fitted on (the node's last input)
     var y_in = call.array("y")
     if y_in < 0:
-        if given != MEMBER_FIT_Y:
+        if given != RULE_FIT_Y:
             return False
         y_in = len(call.in_shapes) - 1
     elif given != 0:
@@ -331,96 +325,6 @@ def _opened(call: RuleCall, mut r: RuleBuild, side: Int, state: Int, y_in: Int, 
     return s^
 
 
-def _hessian(mut s: RuleStatement, slope: Int, free: Int, series: Int, k: Int, held: Int, keep: Int) raises -> Int:
-    """H of every series as one block-diagonal matrix (series k, series k): row j of a series' block is the deriver's
-    gradient of g_j in the free parameters (module note THE RULE). k passes of the deriver over the objective's nodes.
-    `held`, `keep` (lane w1106h; -1 for a fit without bounds): `slope` is already 0 at a parameter the optimizer holds
-    on a bound, so its row is; its column is taken out here and its diagonal is 1."""
-    var one = s.p.full([series, 1], Float32(1))
-    var by: List[Int] = [free]
-    var rows = List[Int]()
-    for j in range(k):  # small-loop(the free parameters)
-        var part = s.p.narrow(slope, 1, j, 1)
-        var row = rule_pull(s, part, one, by)[0]
-        if row < 0:
-            row = s.p.full([series, k], Float32(0))  # (g_j does not move with theta: a row of zeros, which the guard refuses)
-        if keep >= 0:
-            var free_columns = s.p.mul(row, keep)
-            var on_bound = s.p.narrow(held, 1, j, 1)
-            var unit = s.p.full([1, 1], Float32(1))
-            var at_j = s.p.pad(unit, 1, j, k - 1 - j)
-            var own = s.p.mul(on_bound, at_j)
-            row = s.p.add(free_columns, own)
-        rows.append(s.p.reshape(row, [series, 1, k]))
-    var blocks = s.p.join(rows, 1)
-    if series == 1:
-        return s.p.reshape(blocks, [k, k])
-    var spread = s.p.reshape(blocks, [series, k, 1, k])
-    var unit = s.p.pattern(series, RULE_EQ)
-    var same = s.p.reshape(unit, [series, 1, series, 1])
-    var placed = s.p.mul(spread, same)
-    return s.p.reshape(placed, [series * k, series * k])
-
-
-def _clean(mut s: RuleStatement, v: Int, mut flags: List[Int]) raises -> Int:
-    """Value `v` with 0 where it holds an infinity or a NaN, and one more flag for those places: what the guard hands a
-    factorization that would raise on such a value (x - x is 0 for a finite x and a NaN for the others)."""
-    var none = s.p.number(v, Float32(0))
-    var itself = s.p.sub(v, v)
-    var lost = s.p.compare(RULE_NE, itself, none)
-    flags.append(s.p.worst(lost))
-    return s.p.pick(lost, none, v)
-
-
-def _settled(mut s: RuleStatement, system: Int, slope: Int, m: _Series, series: Int, k: Int, n: Int,
-             mut flags: List[Int]) raises -> Int:
-    """The guard's conditions on the fit (module note THE GUARD) into `flags`, and the matrix its solves are given: the
-    Hessian, or the identity where the Hessian cannot be solved."""
-    var size = series * k
-    var held = _clean(s, system, flags)
-    var values = s.p.call(String("linalg.svdvals"), [held], rule_mark(String("a"), 0), [size])
-    var largest = s.p.largest(values, [0])
-    var least = s.p.scale(largest, RULE_EPS * Float32(max(n, size)))
-    var singular = s.p.compare(RULE_LT, values, least)
-    var none = s.p.number(values, Float32(0))
-    var empty = s.p.compare(RULE_EQ, values, none)  # (a matrix of zeros: its largest value is 0 too)
-    var worst_singular = s.p.worst(singular)
-    var worst_empty = s.p.worst(empty)
-    var unsolved = s.p.add(worst_singular, worst_empty)
-    flags.append(unsolved)
-    var unit = s.p.pattern(size, RULE_EQ)
-    var flag = s.p.reshape(unsolved, [1, 1])
-    var safe = s.p.pick(flag, unit, held)
-    # the Newton decrement of each series: g' H^-1 g
-    var column = s.p.reshape(slope, [size, 1])
-    var right = _clean(s, column, flags)
-    var members = rule_mark(String("a"), 0) + ", " + rule_mark(String("b"), 1)
-    var step = s.p.call(String("linalg.solve"), [safe, right], members, [size, 1])
-    var g_rows = s.p.reshape(right, [series, k])
-    var step_rows = s.p.reshape(step, [series, k])
-    var product = s.p.mul(g_rows, step_rows)
-    var drop = s.p.sum(product, [1])
-    var falls = s.p.abs(drop)
-    var measure = s.p.abs(m.size)
-    var part = s.p.scale(measure, _SHORT)
-    var stop = s.p.number(part, m.stop)
-    var allowed = s.p.add(part, stop)
-    if m.step > Float32(0):
-        # lane w1106h: AN OPTIMIZER WHOSE GRADIENT IS A FORWARD DIFFERENCE of step `m.step` stops where that difference is
-        # 0, which is half a step from the objective's own stationary point in every parameter, in the coordinates the
-        # optimizer works in. A point d from the minimum has the decrement d' H d, at most |d|_max^2 times the sum of
-        # |H|; d is taken as a whole step in the stated parameters (twice the half step: the map from the optimizer's
-        # coordinates to them has slopes of the order of 1), so the bound is 4 (step / 2)^2 = step^2 times that sum
-        var sizes = s.p.abs(held)
-        var by_series = s.p.reshape(sizes, [series, k * series * k])
-        var summed = s.p.sum(by_series, [1])
-        var slack = s.p.scale(summed, m.step * m.step)
-        allowed = s.p.add(allowed, slack)
-    var short = s.p.compare(RULE_GT, falls, allowed)
-    flags.append(s.p.worst(short))
-    return safe
-
-
 # ================================================================================================ the classes
 def _layout(call: RuleCall, word: String, n: Int, mut names: List[String], mut widths: List[Int], mut free_at: List[Int],
             mut why: String) raises -> Bool:
@@ -541,7 +445,7 @@ def _theta(call: RuleCall, mut s: RuleStatement, rows: Int, pars: _Pars, n: Int,
     if model < 0 or n < 4:
         return made
     # lane w1106h: a bound of the interval (outputs 1 and 2: each step's bound at each level asked, the levels in
-    # their order; autograd/member_rules_series_bounds.mojo). `h` is then the steps times the levels
+    # their order; tsa/rules_series_bounds.mojo). `h` is then the steps times the levels
     var levels = List[Float64]()
     var ahead = h
     if call.output != 0:
@@ -742,7 +646,7 @@ def _ets(call: RuleCall, mut s: RuleStatement, rows: Int, pars: _Pars, n: Int, h
     if why.byte_length() > 0:
         return made
     # lane w1106h: a bound of the interval (outputs 1 and 2), stated for additive errors without a multiplicative trend
-    # (autograd/member_rules_series_bounds.mojo); `h` is then the steps times the levels
+    # (tsa/rules_series_bounds.mojo); `h` is then the steps times the levels
     var levels = List[Float64]()
     var ahead = h
     if call.output != 0:

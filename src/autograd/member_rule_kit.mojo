@@ -2,15 +2,16 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """WHAT THE DERIVATIVE RULE OF AN ESTIMATOR READS (lane w887, 2026-12-25; docs/plans/SCIENTIFIC_COMPOSITION.md part (f)):
 the fitted state's own attributes, and its own methods, as estimator nodes of the rule's programs
-(autograd/member_node.mojo), so a rule holds no second reader of a state. Used by autograd/member_rules.mojo (the linear
-forms), member_rules_maps.mojo (the other maps) and member_rules_fit.mojo (the gradient through a fit), all over
-autograd/function_rule_kit.mojo.
+(autograd/member_node.mojo), so a rule holds no second reader of a state. Used by autograd/member_family.mojo (the forms every
+family of classes has) and by the families' own rules, all over autograd/function_rule_kit.mojo. Part of the kit a rule is
+written with: it imports no family.
 
 CARE: built once per binding; an attribute read is one call of the library, of the attribute's size, when a recorded call
 of a ruled method runs. State: none. Unsafe memory operations: none."""
 from autograd.function_node_words import OPS_FUNCTION, fn_node_words
-from autograd.function_rule_kit import RuleProgram, RuleCall, RuleBuild
+from autograd.function_rule_kit import RuleProgram, RuleCall, RuleBuild, rule_mark, RULE_EPS
 from autograd.function_rule_kit import RULE_GT as _RULE_GT, RULE_LT as _RULE_LT  # lane w1100 (`member_link_pull`)
+from autograd.function_rule_kit import RULE_EQ as _RULE_EQ, RULE_NE as _RULE_NE
 from autograd.rankn import ShapeN
 from autograd.rule_op_words import OPS_ROW_ADJOINT, ROW_ADJOINT_LOG_SOFTMAX, ROW_ADJOINT_SOFTMAX  # lane w1110
 
@@ -92,6 +93,46 @@ def member_refuse(mut r: RuleBuild, words: String) raises:
     r.refuse_if(one, words)
 
 
+def member_finite(mut p: RuleProgram, v: Int, mut lost: Int) raises -> Int:
+    """Value `v` with 0 where it holds an infinity or a NaN, and into `lost` the flag of those places (1.0 there): what a
+    guard hands a factorization that raises on such a value, so that the refusal is the guard's words and never that
+    error (audit w1100a). x - x is 0 for every finite x and a NaN for the others."""
+    var none = p.number(v, Float32(0))
+    var itself = p.sub(v, v)
+    lost = p.compare(_RULE_NE, itself, none)
+    return p.pick(lost, none, v)
+
+
+def member_refuse_unsettled(mut r: RuleBuild, unsettled: Int, whole: Int, a: Int, size: Int, m: Int, words: String) raises:
+    """The guard's one value and its `words`, for a rule by the implicit function theorem at a fit (glm/
+    rules_implicit_fit.mojo, kernel_methods/rules_kernel_fits.mojo), from values of the guard's program: `unsettled`
+    (1.0 where the condition does not hold), the condition itself `whole`, and the Hessian `a`, (size, size)."""
+    ref q = r.guard
+    # (audit w1100a) a value that left float32's range (exp of a large eta in a log link's slope) makes the Hessian or the
+    # condition an infinity or a NaN: no comparison above holds for a NaN, and the library's svdvals raises on one. Such a
+    # fit is refused in the guard's words: the places are found, and the factorization is given zeros there
+    var lost_system = 0
+    var held = member_finite(q, a, lost_system)
+    var lost_point = 0
+    _ = member_finite(q, whole, lost_point)
+    var values = q.call(String("linalg.svdvals"), [held], rule_mark(String("a"), 0), [size])
+    var largest = q.largest(values, [0])
+    var least = q.scale(largest, RULE_EPS * Float32(max(m, size)))
+    var singular = q.compare(_RULE_LT, values, least)
+    var none = q.number(values, Float32(0))
+    var empty = q.compare(_RULE_EQ, values, none)           # (a matrix of zeros: its largest value is 0 too)
+    var worst_point = q.worst(unsettled)
+    var worst_system = q.worst(singular)
+    var worst_empty = q.worst(empty)
+    var worst_lost = q.worst(lost_system)
+    var worst_left = q.worst(lost_point)
+    var partly = q.add(worst_point, worst_system)
+    var mostly = q.add(partly, worst_empty)
+    var nearly = q.add(mostly, worst_lost)
+    var flagged = q.add(nearly, worst_left)
+    r.refuse_if(flagged, words)
+
+
 #: the name of the theta a kernel was cloned with among the settings a state depends on (autograd/ops_api.mojo `_member_take`):
 #: no construction has a parameter of this name (a copula's own setting is "theta")
 comptime MEMBER_FIT_THETA = "@theta"
@@ -158,9 +199,8 @@ def member_class_pull(mut p: RuleProgram, g: Int, y: Int, logs: Bool) raises -> 
 
 
 struct MemberLink(Copyable, Movable):
-    """How a linear model's answer Y = h(Z), Z = X W^T + b, depends on Z (lane w1100: moved here from
-    autograd/member_rules.mojo `_linear`, whole, so that the rule of the method and the rule through the method's fit
-    (autograd/rules_implicit_fit.mojo) are one body): whether a rule serves these arguments, how many columns Z has,
+    """How a linear model's answer Y = h(Z), Z = X W^T + b, depends on Z (lane w1100), one body for the rule of the method
+    (autograd/member_family.mojo `_linear`) and the rule through the method's fit (glm/rules_implicit_fit.mojo): whether a rule serves these arguments, how many columns Z has,
     and which form h' takes."""
     var served: Bool
     var targets: Int

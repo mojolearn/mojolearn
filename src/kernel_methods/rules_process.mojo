@@ -4,7 +4,7 @@
 GaussianProcessRegressor.predict of a process fitted, in the same graph, on tensors that require a gradient. The answer
 moves with the training rows and targets twice: through the dual coefficients, and through the kernel's hyper-parameters,
 which the fit set where the log marginal likelihood's gradient in them is 0. The second way is the implicit function
-theorem of autograd/member_rules_series.mojo (its frame, its guard), and what it needs, the kernels' SECOND derivatives in
+theorem of tsa/rules_series.mojo (its frame, its guard), and what it needs, the kernels' SECOND derivatives in
 their hyper-parameters, no kernel of the library answers: they come from the deriver of autograd/function_rule_state.mojo
 applied twice to the kernel STATED here as session operations.
 
@@ -20,7 +20,7 @@ column), theta the logarithms of the kernel's numbers, K = k(F, F; theta) + alph
 
 THE KERNELS STATED (`_stated`): RBF (one length or one a column), RationalQuadratic, DotProduct, ConstantKernel,
 WhiteKernel, and their sums and products. WHICH of their numbers the search moved is the fit's own record (lane w1106h:
-autograd/member_kernel_held.mojo, the rule's parameter "#held kernel_"): a number the caller fixed by its bounds is a
+kernel_methods/kernel_held.mojo, the rule's parameter "#held kernel_"): a number the caller fixed by its bounds is a
 constant of the fit; one the search left on a bound (the float32 number its clip writes, bit for bit) stays there for
 every nearby data where the likelihood falls into the box from it, and is held; the implicit function theorem is taken
 in the others, exactly (the Hessian's rows and columns of the held ones are the identity's). A default kernel, every
@@ -29,23 +29,23 @@ fingerprint kernel) is refused by name: its values' second derivatives are not s
 
 optimizer=None: the fit moves no number, and the rule is the first way alone (the dual coefficients' solve).
 
-THE GUARD (member_rules_series.mojo THE GUARD): the Newton decrement of the stated likelihood at the fitted numbers, the
+THE GUARD (tsa/rules_series.mojo THE GUARD): the Newton decrement of the stated likelihood at the fitted numbers, the
 Hessian's singular values, the stated mean against the answer, and finite values; a kernel matrix or targets that hold no
 finite number are given to no solve.
 
 IDENTITY: session operations and the library's own solve in one order, float32. THE COST: a recorded predict through such
 a fit pays, when it is recorded, 2 k + 3 solves of the (m, m) kernel matrix for k numbers and the kernel's values a few
 times; its backward the same. A predict of a process fitted on detached tensors keeps its rule in X
-(autograd/member_rules_kernels.mojo `member_process_rule`) and pays none of this. Everything here runs when the rule is
+(kernel_methods/rules_kernels.mojo `member_process_rule`) and pays none of this. Everything here runs when the rule is
 bound; the loops are over the kernel's objects and numbers. State: none. Unsafe memory operations: none."""
 from checks.numerics import identical_log64
 from autograd.function_rule_kit import RuleBuild, RuleCall, rule_mark, RULE_EQ, RULE_GT, RULE_LE
-from autograd.member_kernel_held import KERNEL_FIXED, KERNEL_FREE, KERNEL_ON_LOWER, KERNEL_ON_UPPER  # lane w1106h
+from kernel_methods.kernel_held import KERNEL_FIXED, KERNEL_FREE, KERNEL_ON_LOWER, KERNEL_ON_UPPER  # lane w1106h
 from autograd.function_rule_state import RuleStatement, rule_pull
 from autograd.function_rules_build import rule_prune
 from autograd.member_rule_kit import member_kept, member_read
-from autograd.member_rules_kernels import KernelNode, kernel_tree_of
-from autograd.member_rules_series import _clean, _hessian, _settled
+from kernel_methods.rules_kernels import KernelNode, kernel_tree_of
+from autograd.member_rules_series_kit import series_clean as _clean, series_hessian as _hessian, series_settled as _settled
 from autograd.member_rules_series_kit import SeriesMade as _Series  # lane w1106h: moved to the kit
 
 #: the stated mean and the answer may differ by this part of the answer's size
@@ -93,7 +93,7 @@ def _places(tree: List[KernelNode], mut first: List[Int], mut logs: List[Float64
 
 
 def _held_codes(call: RuleCall, tree: List[KernelNode], k: Int) raises -> List[Int]:
-    """For each of the kernel's k numbers, in `_places`' order, how the fit left it (autograd/member_kernel_held.mojo:
+    """For each of the kernel's k numbers, in `_places`' order, how the fit left it (kernel_methods/kernel_held.mojo:
     free, on a bound, fixed), from the rule's parameter "#held kernel_": the same text shape as the kernel's own, parsed
     by the same parser, so the two trees stand object for object. Every number free where the state told nothing, or
     the two trees differ (the guard then judges every number as fitted)."""
@@ -221,7 +221,7 @@ def process_fit_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int) raise
     var k = len(logs)
     # (optimizer=None: named, and no value; the default search moves every number that is not fixed by its bounds)
     # lane w1106h: WHICH NUMBERS THE SEARCH MOVED, by the fit's own record (the rule's parameter "#held kernel_",
-    # autograd/member_kernel_held.mojo): a number fixed by its bounds is a constant of the fit; one the search left on
+    # kernel_methods/kernel_held.mojo): a number fixed by its bounds is a constant of the fit; one the search left on
     # a bound is held there where the likelihood falls into the box from it; the implicit function theorem is taken in
     # the others. A default kernel (every number fixed) has none, and its rule is the dual coefficients' alone
     var codes = _held_codes(call, tree, k)

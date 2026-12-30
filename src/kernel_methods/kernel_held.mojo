@@ -1,32 +1,32 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """WHICH NUMBERS OF A FITTED KERNEL THE FIT MOVED (lane w1106h, 2026-12-30): the rule parameter "#held kernel_" of a
-Gaussian process' predict through its fit (autograd/rules_implicit_fit.mojo IMPLICIT_FITS, autograd/member_node.mojo
-`member_rule_values`, read by autograd/member_rules_process.mojo).
+Gaussian process' predict through its fit (kernel_methods/rule_rows_kernels.mojo KERNEL_FITS, autograd/member_node.mojo
+`member_rule_values`, read by kernel_methods/rules_process.mojo).
 
 The process' fit searches the logarithms of the kernel's FREE numbers inside their bounds (gaussian_process/
 gp_optim_items.mojo: theta is clipped to the logarithms of the bounds, and the number that runs is exp(theta)). A number
 whose bounds are "fixed" is no part of the search; one the search left ON a bound holds exactly exp(log(bound)) in
 float32, the optimizer's own clip. Neither moves with the training data as the implicit function theorem says of a
-number at a stationary point, and the text of the fitted kernel (autograd/member_kernel_text.mojo) tells neither apart
+number at a stationary point, and the text of the fitted kernel (kernel_methods/kernel_text.mojo) tells neither apart
 from a fitted one. This module writes, in that text's own shape, a CODE for every number instead of its value:
 
     0  free, strictly inside its bounds        1  on its lower bound        2  on its upper bound        3  fixed
 
-so that the reader parses it with the same parser (autograd/member_rules_kernels.mojo `kernel_tree_of`) and has a tree
+so that the reader parses it with the same parser (kernel_methods/rules_kernels.mojo `kernel_tree_of`) and has a tree
 of the same shape whose numbers are the codes. The record is exact: a bound is told by the float32 number the
 optimizer's clip writes, compared bit for bit, never by a tolerance; a number whose bounds the state does not tell as a
 pair (one pair a dimension) is coded free, and the rule's guard then judges it as before.
 
 Once per state (a rule's parameter), a few questions of the library an object. State: none. Unsafe memory operations:
-none of its own (the callee's words are lent for one call, as autograd/member_kernel_text.mojo lends them)."""
+none of its own (the callee's words are lent for one call, as kernel_methods/kernel_text.mojo lends them)."""
 from checks.numerics import ftz, identical_exp, identical_log
 from core.fn_entry_kit import fn_lent
 from core.member_dtypes import MEMBER_I64
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE
 from core.result_store import result_at
 from core.verify_c import verify_c_free, verify_c_param_value, verify_c_present, verify_c_result_free, verify_c_state_class
-from autograd.member_kernel_text import kernel_children, kernel_numbers, _held
+from kernel_methods.kernel_text import kernel_children, kernel_numbers, _held
 
 comptime KERNEL_FREE = 0
 comptime KERNEL_ON_LOWER = 1
@@ -41,7 +41,7 @@ def _clipped(bound: Float64) -> Float64:
 
 
 def _codes(state: Int) raises -> String:
-    """The kernel object `state` in the shape autograd/member_kernel_text.mojo `_object_text` writes, every number
+    """The kernel object `state` in the shape kernel_methods/kernel_text.mojo `_object_text` writes, every number
     replaced by its code (module note); nothing for an object without a rule."""
     var name = verify_c_state_class(state)
     var parts = kernel_children(name)
