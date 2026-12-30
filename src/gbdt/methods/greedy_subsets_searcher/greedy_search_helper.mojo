@@ -189,7 +189,6 @@ from gbdt.gpu_util.partitions_reduce import (
 from checks.kernel_matrix import (
     COLUMN_APPLE,
     HIST_SMEM_SHARED2_I32,
-    PINNED_PARTITION_CHUNKS_SM,
     TARGET_COLUMN,
     deterministic_flush_for,
     greedy_one_byte_fixed_for,
@@ -478,26 +477,14 @@ comptime SOAK_134_CONTROL = is_defined["MOJOLEARN_134_CONTROL"]()
 # define compiled in and changed codegen and the timing did not move.
 #
 # WHAT THIS DOES AND DOES NOT SETTLE. It kills the replication factor as the
-# explanation. It does NOT explain why IDENTICAL is faster on this lane, and
-# TWO OTHER CANDIDATES FROM THE SAME AUDIT REMAIN UNTESTED, both of which
-# this flag was deliberately scoped away from:
-#   (1) `partition_stats_chunks` (gbdt/gpu_util/partitions_reduce.mojo:250)
-#       reads the SAME pin and gives FAST 304 chunks against IDENTICAL's 32,
-#       so phase 1 writes 9.5x more float partials and phase 2 reduces them.
-#       This flag does not touch it, because that fold's shape decides which
-#       rows form a rounded partial on the float histogram families.
-#   (2) `reorder_single_pass_for` (checks/kernel_matrix.mojo:1789) routes
-#       FAST-on-AMD into a decoupled-lookback partition kernel whose lookback
-#       walk is SERIAL ON THREAD 0 with a global atomic ticket, while
-#       IDENTICAL takes the three-launch stable partition. That file records
-#       its own A/B as OWED and it has never been run on AMD.
-#
-# The flag stays, OFF, because a refuted hypothesis with a measurement behind
-# it is worth more than an untested one, and because it is the control for
-# whichever of (1) or (2) turns out to matter.
-comptime FAST_REPLICATION_PIN_2040 = is_defined[
-    "MOJOLEARN_2040_FAST_REPLICATION_PIN"
-]()
+# explanation. It does NOT explain why IDENTICAL is faster on this lane. The
+# candidate still untested is `reorder_single_pass_for`
+# (checks/kernel_matrix.mojo): it routes FAST-on-AMD into a
+# decoupled-lookback partition kernel whose lookback walk is SERIAL ON
+# THREAD 0 with a global atomic ticket, while IDENTICAL takes the
+# three-launch stable partition.
+# TOMBSTONE: MOJOLEARN_2040_FAST_REPLICATION_PIN (NEUTRAL: MI325X, gbdt 1.001, rf 1.000, et 0.996, bits equal) deleted 2026-12-30 by lane/w1140; code recoverable at 817c7d385c.
+# Restore: git apply experiments/removed/MOJOLEARN_2040_FAST_REPLICATION_PIN.patch; record in docs/TOMBSTONES.md.
 
 # ================= DEVIATION BLOCK 2031 =================
 # RIDX-ONLY SPLITS FOR THE SYMMETRIC DRIVER -- DEVIATION 1902's schedule,
@@ -3133,22 +3120,6 @@ def replication_for(
     var rep = (max_active_blocks + base - 1) // base
     if rep < 1:
         rep = 1
-    # DEVIATION 2040. Cap FAST at what the pinned count would have asked
-    # for. Bit-neutral on the Int32 histogram families (see the flag's
-    # note); this function is reached by the float families too, so the
-    # flag is scoped to the replication factor and NOT pushed down into
-    # `partition_chunks_sm_for`, whose other three readers include a float
-    # fold whose shape decides which rows form a rounded partial.
-    comptime if FAST_REPLICATION_PIN_2040:
-        comptime if HIST_BUILD_MODE != NUMERIC_IDENTICAL:
-            var pinned_active = blocks_per_sm * PINNED_PARTITION_CHUNKS_SM
-            if gather:
-                pinned_active = 2 * pinned_active
-            var cap = (pinned_active + base - 1) // base
-            if cap < 1:
-                cap = 1
-            if rep > cap:
-                rep = cap
     return rep
 
 

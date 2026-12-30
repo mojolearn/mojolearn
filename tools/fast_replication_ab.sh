@@ -23,11 +23,10 @@ ROWS="${MOJOLEARN_AB_ROWS:-1000000}"
 # that prints it. It was first assigned down beside the build, while the env
 # block near the top already referenced it, so `set -u` killed every arm at
 # "AB_DEFINE: parameter not set" before a single build started.
-# 2040 (histogram replication) is REFUTED, measured inert on an MI325X.
-# 2041 pins the partition-stats chunk count; 2042 takes FAST off the
-# decoupled-lookback partition. One per run: combining them makes a null
-# result unattributable.
-AB_DEFINE="${MOJOLEARN_AB_DEFINE:-MOJOLEARN_2040_FAST_REPLICATION_PIN}"
+# 2040 (histogram replication) was measured inert on an MI325X and is deleted
+# with 2041 (docs/TOMBSTONES.md); 2042 takes FAST off the decoupled-lookback
+# partition. One per run: combining defines makes a null result unattributable.
+AB_DEFINE="${MOJOLEARN_AB_DEFINE:-MOJOLEARN_2042_FAST_NO_LOOKBACK}"
 mkdir -p "$OUT/bin"
 
 echo "== DEVIATION 2040 A/B: rows $ROWS, lanes [$LANES], $ROUNDS rounds -> $OUT =="
