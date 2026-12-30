@@ -870,11 +870,14 @@ def union_transform_held[texts: Bool](plans: List[MemberPlan], masks: List[Int],
             src = Int(numbers.unsafe_ptr())
             src_dtype = MEMBER_F64
         _weighted(src, src_dtype, n * k, u.weights[e])
-        # into a dense block of the dst's dtype, then each row's k words at the entry's offset
-        var conv = List[Int64](length=max(n * k, 1), fill=Int64(0))
-        member_convert(src, src_dtype, k, Int(conv.unsafe_ptr()), call.dst.dtype, n, k, False)
-        _ = len(numbers)  # read by the conversion above
-        _place_rows(Int(conv.unsafe_ptr()), call.dst.data, n, k, total, offset, out_bytes)
+        # into a dense block of the dst's dtype where the entry wrote another, then each row's k words at the entry's offset
+        var conv = List[Int64]()
+        if src_dtype != call.dst.dtype:
+            conv = List[Int64](length=max(n * k, 1), fill=Int64(0))
+            member_convert(src, src_dtype, k, Int(conv.unsafe_ptr()), call.dst.dtype, n, k, False)
+            src = Int(conv.unsafe_ptr())
+        _place_rows(src, call.dst.data, n, k, total, offset, out_bytes)
+        _ = len(numbers)  # read by the conversion or the placement above
         _ = len(conv)
         _ = len(weighted)
         offset += k

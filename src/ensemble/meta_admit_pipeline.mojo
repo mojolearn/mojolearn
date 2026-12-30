@@ -247,10 +247,12 @@ def _pipe_frozen_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, row
     the pipeline answers ITS classes (scikit-learn's `Pipeline.classes_` is its last step's). y with the same classes,
     or as many class codes: the usual fit (False). Another y, or none, when no other step reads it (`others` False): the
     classifier's classes are handed out as the fit's, with one code a row in y's place (True); where another step reads y
-    (`others`; `numbers`: as numbers), its own codes and values go into the state for those steps. Once per such fit."""
+    (`others`; `numbers`: as numbers), its own codes and values go into the state for those steps. Once per such fit: y's
+    labels are encoded once, for the comparison, and that encoding is the usual fit's (`fit`) or those steps'."""
     var known = meta_plan_given_labels(meta_admit_handle(entry[].plan))
     if len(known) == 0:
         return False
+    var own = MetaAdmitFit()
     if y.given():
         if classes != MEMBER_CLASSES_LABELS:
             # (class codes: as many classes as the classifier's are its codes; lane w937a: another number was handed to
@@ -258,16 +260,14 @@ def _pipe_frozen_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, row
             if classes <= 0 or classes == known[0].count():
                 return False
         else:
-            var own = MetaAdmitFit()
             meta_admit_encode(y, entry[].record.name, own)
             if meta_same_classes(known[0], own.labels[0]):
+                swap(fit, own)  # (`fit` came in empty: the encoding is the fit's)
                 return False
         if others:
             # the steps before the last are fitted on y as it is: its own classes and codes (`_pipe_step_codes`)
-            var own = MetaAdmitFit()
             var values = List[Float64]()
             if classes == MEMBER_CLASSES_LABELS:
-                meta_admit_encode(y, entry[].record.name, own)
                 if numbers:
                     meta_label_texts_refused(own.labels[0])
                 if numbers or meta_labels_read(entry[].plan) or meta_dicts_read(entry[].plan):
@@ -278,7 +278,9 @@ def _pipe_frozen_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, row
                 for c in range(classes if numbers else 0):  # small-loop(the classes: their codes are their values)
                     values.append(Float64(c))
             var count = own.labels[0].count() if len(own.labels) == 1 else classes
-            meta_state_pipe_own(entry[].state, own.codes.copy(), count)
+            var codes = List[Int32]()
+            swap(codes, own.codes)  # (a code a row: moved into the state, not copied)
+            meta_state_pipe_own(entry[].state, codes^, count)
             meta_state_label_values(entry[].state, values^)
             # (audit w1087a: those steps' held-out labels are labels of this y, never of the frozen classifier's classes,
             # by which they were refused, or coded where the two share a label)
@@ -333,7 +335,7 @@ def meta_pipe_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: 
     if classes == MEMBER_CLASSES_LABELS and y.given():
         if semi and y.cols > 1:
             meta_admit_encode_outputs(y, entry[].record.name, fit)  # (a MultiOutputClassifier at its end)
-        else:
+        elif not fit.encoded():  # (`_pipe_frozen_renew` encoded a frozen last step's y)
             meta_admit_encode(y, entry[].record.name, fit)
         if numbers:
             meta_label_texts_refused(fit.labels[0])

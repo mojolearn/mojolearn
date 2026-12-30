@@ -98,10 +98,8 @@ def device_place_i32(ctx: DeviceContext, table: Int, n_table: Int, codes: Int, n
         d_table.unsafe_ptr(), Int64(n_table), d_codes.unsafe_ptr(), Int64(n), Int64(tables), d_dst.unsafe_ptr(),
         d_status.unsafe_ptr(), grid_dim=_grid(n * tables), block_dim=ROWS_TPB,
     )
-    var bad = _word(ctx, d_status, 0)
-    if bad == 0:
-        ctx.enqueue_copy(dst_ptr=_I32(unsafe_from_address=dst), src_buf=d_dst)
-        ctx.synchronize()
+    ctx.enqueue_copy(dst_ptr=_I32(unsafe_from_address=dst), src_buf=d_dst)
+    var bad = _word(ctx, d_status, 0)  # (the one wait: the places come down with their status)
     _ = d_table^
     _ = d_codes^
     _ = d_dst^
@@ -305,15 +303,14 @@ def device_self_round(ctx: DeviceContext, proba: Int, rows: Int, place: Int, mar
         Int32(turn), Int64(n), d_marks.unsafe_ptr(), d_iters.unsafe_ptr(), d_total.unsafe_ptr(),
         grid_dim=_grid(m), block_dim=ROWS_TPB,
     )
+    if marks > 0:  # (host columns come down with the count, in the round's one wait)
+        ctx.enqueue_copy(dst_ptr=_I32(unsafe_from_address=marks), src_buf=d_marks)
+        ctx.enqueue_copy(dst_ptr=_I32(unsafe_from_address=iters), src_buf=d_iters)
     var taken = _word(ctx, d_total, 0)
     _ = len(held)
     if taken > 0 and marks < 0:
         fold_x_store_into(ctx, marks, d_marks, n)
         fold_x_store_into(ctx, iters, d_iters, n)
-    elif taken > 0:
-        ctx.enqueue_copy(dst_ptr=_I32(unsafe_from_address=marks), src_buf=d_marks)
-        ctx.enqueue_copy(dst_ptr=_I32(unsafe_from_address=iters), src_buf=d_iters)
-        ctx.synchronize()
     _ = d_proba^
     _ = d_best^
     _ = d_keys^
@@ -442,10 +439,8 @@ def device_place_w64(ctx: DeviceContext, table: Int, n_table: Int, codes: Int, n
         d_table.unsafe_ptr(), Int64(n_table), d_codes.unsafe_ptr(), Int64(n), d_dst.unsafe_ptr(), d_status.unsafe_ptr(),
         grid_dim=_grid(n), block_dim=ROWS_TPB,
     )
-    var bad = _word(ctx, d_status, 0)
-    if bad == 0:
-        ctx.enqueue_copy(dst_ptr=_U64(unsafe_from_address=dst), src_buf=d_dst)
-        ctx.synchronize()
+    ctx.enqueue_copy(dst_ptr=_U64(unsafe_from_address=dst), src_buf=d_dst)
+    var bad = _word(ctx, d_status, 0)  # (the one wait, as `device_place_i32`'s)
     _ = d_table^
     _ = d_codes^
     _ = d_dst^
