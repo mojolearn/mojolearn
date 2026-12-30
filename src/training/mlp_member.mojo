@@ -87,7 +87,7 @@ regressor's R^2 of one output column, weighted when `call.weights` is given
 (host float32, one per row); the classifier publishes no score (its accuracy
 runs on the metrics owner, not split from Python): the caller predicts and
 runs its own metric. EARLY STOPPING (lane w698): the FIT option words 0 (early_stopping, 0 / 1) and 1
-(validation_fraction, read with word 0 only): the held-out rows of core/holdout_split.mojo (stratified by class for the
+(validation_fraction, read with word 0 only): the held-out rows of model_selection/holdout_split.mojo (stratified by class for the
 classifier), scored by the fit at each epoch's end (sequence/mlp_fit.mojo). Such a fit keeps the best epoch's parameters
 and, under MEMBER_FIT_CHECKPOINT, the last epoch's optimizer checkpoint, from which a later partial_fit continues
 (scikit-learn refuses partial_fit only while early_stopping is still True). A device-home view, a column index and a nonzero
@@ -211,7 +211,7 @@ from sequence.xseq_score_run import xseq_run_vector_finite, xseq_run_weights_che
 from core.seq_member_rows import SeqRows, seq_rows_route, seq_rows_open, seq_rows_close, seq_rows_count, seq_rows_target
 from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_PREDICT
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_Y_FIT, MEMBER_DEVICE_X_STEP
-from core.holdout_there import holdout_mask_there
+from model_selection.holdout_there import holdout_mask_there
 from core.member_handed_dst import MemberHandedDst
 from core.member_predict_dst import member_call_at
 from core.member_device_io import MemberHanded, member_handoff_route
@@ -220,7 +220,7 @@ from training.mlp_lbfgs_formats import lbfgs_format_refusal, lbfgs_takes_format
 # w520-s2 (scikit-learn's MLPClassifier.predict_log_proba): the schema's query MLP_QUERY_LOG_PROBA on PREDICT_PROBA
 from core.member_abi import MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS
 from core.member_history import fit_option, history_asked
-from core.holdout_split import holdout_count, holdout_mask, holdout_order
+from model_selection.holdout_split import holdout_count, holdout_mask, holdout_order
 from std.math import inf
 from core.log_words import log_words32_wide, log_words64  # the log of a probability block (lane w904)
 # lanes w951, w970, w972: an operand format's model table entry (the direct name in the single library; in a split build
@@ -595,10 +595,10 @@ def _optimizer_words(words: List[Float64]) -> List[Float64]:
 
 
 def _held_out_order(route: DeviceRoute, rows: Int, n_val: Int, codes: Int, classes: Int, seed: Int) raises -> List[Float32]:
-    """early_stopping's split (core/holdout_split.mojo; `codes` 0: a regressor's plain draw) as the fit's float32 order
+    """early_stopping's split (model_selection/holdout_split.mojo; `codes` 0: a regressor's plain draw) as the fit's float32 order
     words [training rows | held-out rows] (sequence/mlp_fit.mojo; exact below 2^24 rows, the fit's own bound).
     scikit-learn's refusals. One integer pass a fit. `codes` below 0 (lane w1108): the word of the hand-off slot they lie
-    in, read there (core/holdout_there.mojo: the same rows)."""
+    in, read there (model_selection/holdout_there.mojo: the same rows)."""
     var held = List[UInt8]()
     if codes < 0:
         held = holdout_mask_there(route, codes, rows, n_val, classes, UInt64(seed))

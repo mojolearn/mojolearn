@@ -111,7 +111,7 @@
           "kind_texts": ["ValueError: The 'early_stopping' parameter of {estimator} must be an instance of 'bool' or an instance of 'numpy.bool_'. Got {repr} instead.", "ValueError: The 'early_stopping' parameter of {estimator} must be an instance of 'bool' or an instance of 'numpy.bool_'. Got {repr} instead.", "", "ValueError: The 'early_stopping' parameter of {estimator} must be an instance of 'bool' or an instance of 'numpy.bool_'. Got {repr} instead.", "ValueError: The 'early_stopping' parameter of {estimator} must be an instance of 'bool' or an instance of 'numpy.bool_'. Got {repr} instead."],
           "stage": "fit",
           "value": "bool",
-          "note": "lane w698: the fit option word 0, read once per fit by training/mlp_member.mojo (the split: core/holdout_split.mojo; the epoch ends' score and the best epoch's parameters: sequence/mlp_fit.mojo MLPHoldout)",
+          "note": "lane w698: the fit option word 0, read once per fit by training/mlp_member.mojo (the split: model_selection/holdout_split.mojo; the epoch ends' score and the best epoch's parameters: sequence/mlp_fit.mojo MLPHoldout)",
           "doc": "When True, set `validation_fraction` of the training rows aside (drawn from `random_state`), score the network on them after every epoch, stop when that score has not improved by at least `tol` for `n_iter_no_change` epochs in a row, and keep the parameters of the best epoch. The score is the R^2 (averaged over the outputs). Not available with `partial_fit`."
         },
         {
@@ -601,7 +601,7 @@
           "kind_texts": ["ValueError: The 'early_stopping' parameter of {estimator} must be an instance of 'bool' or an instance of 'numpy.bool_'. Got {repr} instead.", "ValueError: The 'early_stopping' parameter of {estimator} must be an instance of 'bool' or an instance of 'numpy.bool_'. Got {repr} instead.", "", "ValueError: The 'early_stopping' parameter of {estimator} must be an instance of 'bool' or an instance of 'numpy.bool_'. Got {repr} instead.", "ValueError: The 'early_stopping' parameter of {estimator} must be an instance of 'bool' or an instance of 'numpy.bool_'. Got {repr} instead."],
           "stage": "fit",
           "value": "bool",
-          "note": "lane w698: the fit option word 0, read once per fit by training/mlp_member.mojo (the split: core/holdout_split.mojo; the epoch ends' score and the best epoch's parameters: sequence/mlp_fit.mojo MLPHoldout)",
+          "note": "lane w698: the fit option word 0, read once per fit by training/mlp_member.mojo (the split: model_selection/holdout_split.mojo; the epoch ends' score and the best epoch's parameters: sequence/mlp_fit.mojo MLPHoldout)",
           "doc": "When True, set `validation_fraction` of the training rows aside (stratified by class, drawn from `random_state`), score the network on them after every epoch, stop when that score has not improved by at least `tol` for `n_iter_no_change` epochs in a row, and keep the parameters of the best epoch. The score is the accuracy. Not available with `partial_fit`."
         },
         {

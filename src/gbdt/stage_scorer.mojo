@@ -14,7 +14,7 @@ score n_iter_no_change + 1 back plus tol: the drivers' one detector, handed the 
 THE TRAINING ROWS SCORED are all of them up to STAGE_SCORE_ROWS (the reference's 10,000); of more, a sample of that
 many without replacement, stratified by class for a classifier (`_approximate_mode`'s share of each class). The
 reference draws it from its random_state's NumPy generator; here it is the hold-out split's own draw of the fit's seed
-(core/holdout_split.mojo, `sample`), an integer function of the rows, the classes and the seed: the same rows on every
+(model_selection/holdout_split.mojo, `sample`), an integer function of the rows, the classes and the seed: the same rows on every
 column and every run.
 
 THE SCORE is the scorers' one body (core/seam_scorer.mojo `seam_msel_scorer_value`, through x_linear/ridge_scoring.mojo
@@ -30,7 +30,7 @@ computed beside it. A fit without a scorer reaches none of it: the drivers hold 
 their own."""
 from core.entry_table import EntryRef, entry_ref_word
 from core.device_route import DEVICE_CPU, DEVICE_GPU, VENDOR_CPU, DeviceRoute
-from core.holdout_split import holdout_mask
+from model_selection.holdout_split import holdout_mask
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 from core.member_abi import MEMBER_I32
