@@ -34,7 +34,8 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from max.gpu import block_idx, thread_idx
 from checks.numerics import NUMERIC_FAST as _NUMERIC_FAST
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
-from core.fold_x_wide import fold_x_wide_store
+from core.fold_x_device import fold_x_emit
+from core.fold_x_wide import fold_x_wide_fill, fold_x_wide_store
 from core.neural_context import neural_ctx
 from core.session_queue import GP_CTX_SLOT
 from std.time import perf_counter_ns
@@ -192,10 +193,14 @@ def gpc_ovo_code_kernel(pairs: _GU, codes: _GI, n: Int32, k: Int32):
 
 def gpc_ovo_codes_device(pairs_addr: Int, codes_addr: Int, n: Int, members: Int) raises:
     """The one-vs-one codes of `n` rows from the `members` binary fits' probabilities (`members` x n x 2 float64 at
-    `pairs_addr`) into the int32 words at `codes_addr`."""
+    `pairs_addr`) into the int32 words at `codes_addr`; either may be a hand-off slot's word (below 0), the first of a
+    slot of float64 words (core/fold_x_word.mojo `fold_x_wide_word`)."""
     var ctx = _family_ctx()
     var din = ctx.enqueue_create_buffer[DType.uint64](members * n * 2)
-    ctx.enqueue_copy(dst_buf=din, src_ptr=_GU(unsafe_from_address=pairs_addr))
+    if pairs_addr < 0:
+        _ = fold_x_wide_fill(ctx, din, pairs_addr, members * n * 2)  # (float64 words: one copy, no float32 made)
+    else:
+        ctx.enqueue_copy(dst_buf=din, src_ptr=_GU(unsafe_from_address=pairs_addr))
     var dcodes = ctx.enqueue_create_buffer[DType.int32](n)
     ctx.enqueue_function[gpc_ovo_code_kernel](
         _GU(unsafe_from_address=Int(din.unsafe_ptr())),
@@ -205,8 +210,7 @@ def gpc_ovo_codes_device(pairs_addr: Int, codes_addr: Int, n: Int, members: Int)
         grid_dim=_gblocks(n),
         block_dim=GPC_STEP_TPB,
     )
-    ctx.enqueue_copy(dst_ptr=_GI(unsafe_from_address=codes_addr), src_buf=dcodes)
-    ctx.synchronize()
+    fold_x_emit(ctx, dcodes, codes_addr, n)  # (host words, or a slot; waits)
     _ = din^
     _ = dcodes^
 

@@ -375,9 +375,10 @@ struct GPDeviceKernels(GPNativeKernels):
         var gp = _f64_ptr(r.gradient)
         var sp = _f64_ptr(r.scalars)
         var x = _x_list(r.source, max(0, n_train * n_features))
-        var y = read_f32(r.targets, max(0, n_train * r.outputs))
+        var y = _x_list(r.targets, max(0, n_train * r.outputs))  # (below 0 a slot too, copied on the device as X's)
         var info = 0
-        info = _gpr_lml_grad_run(x, y, spec, free, n_train, n_features, alpha, gp, sp, _x_word(r.source), r.outputs)
+        info = _gpr_lml_grad_run(x, y, spec, free, n_train, n_features, alpha, gp, sp, _x_word(r.source), r.outputs,
+                                 _x_word(r.targets))
         return info
 
     @staticmethod
