@@ -14,8 +14,8 @@
 # THE DRAW (OP_SPF_RANDN). Element t of randn_like at (seed, counter) is core/philox_neural.mojo neural_normal_at
 # (seed lo, seed hi, stream = counter, t, mean 0, sd 1): the neural stream's Box-Muller layout (element t reads
 # block t // 2, words 2 (t % 2) and 2 (t % 2) + 1), a pure function of (seed, counter, t) on every vendor and every
-# launch geometry. The seed and counter are carried in Args.i0..i5 as 16-bit words (autograd/data_ops.mojo
-# dropout_args' layout).
+# launch geometry. The seed and counter are carried in Args.i0..i5 as 16-bit words, the counter's high word in i9
+# (autograd/data_ops.mojo dropout_args' layout).
 from sequence.ops import FP, Args, ld, st, mul, add
 from std.memory import bitcast
 from checks.numerics import ftz, identical_sqrt, identical_div
@@ -47,7 +47,8 @@ comptime OP_SPF_LAST = 7419
 
 @always_inline
 def spf_seed_args(seed: UInt64, counter: Int) -> Args:
-    """The draw's scalar slots: i0..i3 the 64-bit seed as 16-bit words (low first), i4, i5 the 32-bit counter."""
+    """The draw's scalar slots: i0..i3 the 64-bit seed as 16-bit words (low first), i4, i5 the counter's low 32
+    bits, i9 its high word (below 2^31: the callers refuse a negative counter)."""
     var a = Args()
     a.i0 = Int(seed & UInt64(0xFFFF))
     a.i1 = Int((seed >> UInt64(16)) & UInt64(0xFFFF))
@@ -55,6 +56,7 @@ def spf_seed_args(seed: UInt64, counter: Int) -> Args:
     a.i3 = Int((seed >> UInt64(48)) & UInt64(0xFFFF))
     a.i4 = counter & 0xFFFF
     a.i5 = (counter >> 16) & 0xFFFF
+    a.i9 = counter >> 32
     return a
 
 
@@ -63,7 +65,7 @@ def _spf_randn_word(t: Int, a: Args) -> Float32:
     var seed_lo = UInt32(a.i0) | (UInt32(a.i1) << UInt32(16))
     var seed_hi = UInt32(a.i2) | (UInt32(a.i3) << UInt32(16))
     var stream = UInt32(a.i4) | (UInt32(a.i5) << UInt32(16))
-    return neural_normal_at(seed_lo, seed_hi, stream, t, Float32(0), Float32(1))
+    return neural_normal_at(seed_lo, seed_hi, stream, t, Float32(0), Float32(1), UInt32(a.i9))
 
 
 @always_inline
@@ -122,25 +124,25 @@ def op_spf_count_vjp(t: Int, a: Args):
 
 @always_inline
 def _spf_stream_words(a: Args) -> SIMD[DType.uint32, 4]:
-    """(seed lo, seed hi, stream) of spf_seed_args' slots, in words 0..2."""
+    """(seed lo, seed hi, stream lo, stream hi) of spf_seed_args' slots."""
     var seed_lo = UInt32(a.i0) | (UInt32(a.i1) << UInt32(16))
     var seed_hi = UInt32(a.i2) | (UInt32(a.i3) << UInt32(16))
     var stream = UInt32(a.i4) | (UInt32(a.i5) << UInt32(16))
-    return SIMD[DType.uint32, 4](seed_lo, seed_hi, stream, UInt32(0))
+    return SIMD[DType.uint32, 4](seed_lo, seed_hi, stream, UInt32(a.i9))
 
 
 @always_inline
 def op_spf_gamma_draw(t: Int, a: Args):
     """p0 concentration (alpha), p1 rate, p2 the draw. i0..i5 spf_seed_args. Thread t = element t."""
     var w = _spf_stream_words(a)
-    st(a.p2, t, spf_gamma_draw(w[0], w[1], w[2], t, ld(a.p0, t), ld(a.p1, t)))
+    st(a.p2, t, spf_gamma_draw(w[0], w[1], w[2], w[3], t, ld(a.p0, t), ld(a.p1, t)))
 
 
 @always_inline
 def op_spf_poisson_draw(t: Int, a: Args):
     """p0 rate, p1 the count. i0..i5 spf_seed_args. Thread t = element t."""
     var w = _spf_stream_words(a)
-    st(a.p1, t, spf_poisson_draw(w[0], w[1], w[2], t, ld(a.p0, t)))
+    st(a.p1, t, spf_poisson_draw(w[0], w[1], w[2], w[3], t, ld(a.p0, t)))
 
 
 @always_inline
@@ -148,7 +150,7 @@ def op_spf_zi_zero(t: Int, a: Args):
     """p0 counts (written in place: a structural zero is +0.0), p1 zero-inflation logits. i0..i5 spf_seed_args.
     Thread t = element t."""
     var w = _spf_stream_words(a)
-    if spf_zi_zero(w[0], w[1], w[2], t, ld(a.p1, t)):
+    if spf_zi_zero(w[0], w[1], w[2], w[3], t, ld(a.p1, t)):
         st(a.p0, t, Float32(0))
 
 
@@ -175,7 +177,7 @@ def op_spf_ln_mean(t: Int, a: Args):
     for d in range(draws):  # this row's draws, ascending (the sum's one order)
         var first = (cell * draws + d) * k_dim
         for k in range(k_dim):  # the draw's K words and their maximum
-            var e = neural_normal_at(w[0], w[1], w[2], first + k, Float32(0), Float32(1))
+            var e = neural_normal_at(w[0], w[1], w[2], first + k, Float32(0), Float32(1), w[3])
             var z = add(ld(a.p0, base + k), mul(ld(a.p4, base + k), e))
             st(a.p3, base + k, z)
             top = z if k == 0 else max(top, z)
@@ -232,7 +234,7 @@ def op_spf_bernoulli(t: Int, a: Args):
     var seed_lo = UInt32(a.i0) | (UInt32(a.i1) << UInt32(16))
     var seed_hi = UInt32(a.i2) | (UInt32(a.i3) << UInt32(16))
     var stream = UInt32(a.i4) | (UInt32(a.i5) << UInt32(16))
-    var u = neural_unit_at(seed_lo, seed_hi, stream, t)
+    var u = neural_unit_at(seed_lo, seed_hi, stream, t, UInt32(a.i9))
     st(a.p1, t, Float32(1.0) if u < ld(a.p0, t) else Float32(0.0))
 
 

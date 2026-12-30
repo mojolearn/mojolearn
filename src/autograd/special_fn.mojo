@@ -200,16 +200,16 @@ def spf_count_grad(kind: Int, x: Float32, mu: Float32, theta: Float32, pi: Float
 # For posterior predictive sampling (scvi-tools NegativeBinomial / ZeroInflatedNegativeBinomial / Poisson .sample:
 # a Gamma(theta, theta / mu) draw, a Poisson draw at that rate, and, for ZINB, a zero with probability
 # sigmoid(zi_logits)). Every word is a pure function of (seed, stream, element t, the operands): the draws read
-# core/philox_neural.mojo's stream (randstreams' stream with stream_hi = 0), element t's attempts reading the blocks
-# named below of stream `stream` (no other element and no launch geometry enters), so the host column and every GPU
+# core/philox_neural.mojo's stream (randstreams' 64-bit stream), element t's attempts reading the blocks
+# named below of stream (`stream`, `stream_hi`: its two words; no other element and no launch geometry enters), so the host column and every GPU
 # write the same words. The arithmetic is the flushed one of this file and of randstreams/stream.mojo.
 #
 # GAMMA(alpha, rate) and POISSON(lam) are randstreams/stream.mojo's ONE samplers (lane w530-t18, task T18: the two
 # private copies that stood here, a Marsaglia-Tsang loop with a squeeze over blocks t * 64 + k and a PTRS loop
 # whose acceptance test took float32 lgamma of large counts, are folded onto `rs_gamma_at` and `rs_poisson_at`, the
 # bodies RandomStream.gamma / poisson run; their copies are recoverable at the lane's base, lane/w506). Element t is
-# draw t of the stream (seed_lo, seed_hi, stream, 0), which is this file's former block layout `neural_block`'s
-# stream (randstreams/INTERFACE.md: with stream_hi = 0 a block is neural_block's): the gamma reads blocks t * 256 + a,
+# draw t of the stream (seed_lo, seed_hi, stream, stream_hi), which is `neural_block`'s stream of the same words
+# (randstreams/INTERFACE.md): the gamma reads blocks t * 256 + a,
 # the Poisson t * 64 + a. The callers give each kind its own stream (autograd/scvi_model.mojo: counter, counter + 1,
 # counter + 2), so no two kinds read one block. GAMMA: alpha or rate not positive, or NaN: NaN; else the draw of
 # shape alpha, divided by the rate. POISSON: lam NaN or negative: NaN; lam = 0 gives 0; lam is clamped to 2^24
@@ -228,13 +228,14 @@ comptime SPF_DRAW_TRIES = 64
 
 
 @always_inline
-def spf_draw_cell(seed_lo: UInt32, seed_hi: UInt32, stream: UInt32, t: Int, k: Int) -> SIMD[DType.uint32, 4]:
+def spf_draw_cell(seed_lo: UInt32, seed_hi: UInt32, stream: UInt32, stream_hi: UInt32, t: Int,
+                  k: Int) -> SIMD[DType.uint32, 4]:
     """The four stream words of element t's attempt k (header)."""
-    return neural_block(seed_lo, seed_hi, stream, UInt64(t) * UInt64(SPF_DRAW_TRIES) + UInt64(k))
+    return neural_block(seed_lo, seed_hi, stream, UInt64(t) * UInt64(SPF_DRAW_TRIES) + UInt64(k), stream_hi)
 
 
 @always_inline
-def spf_gamma_draw(seed_lo: UInt32, seed_hi: UInt32, stream: UInt32, t: Int, alpha_in: Float32,
+def spf_gamma_draw(seed_lo: UInt32, seed_hi: UInt32, stream: UInt32, stream_hi: UInt32, t: Int, alpha_in: Float32,
                    rate_in: Float32) -> Float32:
     """A Gamma(alpha, rate) draw for element t: randstreams' gamma draw t of shape alpha (`rs_gamma_at`, the one
     sampler; header), divided by the rate."""
@@ -243,12 +244,13 @@ def spf_gamma_draw(seed_lo: UInt32, seed_hi: UInt32, stream: UInt32, t: Int, alp
     if not (alpha > Float32(0)) or not (rate > Float32(0)) or not special_finite(alpha):
         return special_nan()
     var dc = rs_gamma_consts(alpha)
-    var s = rs_stream_words(seed_lo, seed_hi, stream, UInt32(0))
+    var s = rs_stream_words(seed_lo, seed_hi, stream, stream_hi)
     return div(rs_gamma_at(s, UInt64(t), alpha, Float32(1), dc[0], dc[1]), rate)
 
 
 @always_inline
-def spf_poisson_draw(seed_lo: UInt32, seed_hi: UInt32, stream: UInt32, t: Int, lam_in: Float32) -> Float32:
+def spf_poisson_draw(seed_lo: UInt32, seed_hi: UInt32, stream: UInt32, stream_hi: UInt32, t: Int,
+                     lam_in: Float32) -> Float32:
     """A Poisson(lam) count for element t as a float32 integer: randstreams' Poisson draw t (`rs_poisson_at`, the one
     sampler; header), lam clamped to 2^24."""
     var lam = ftz(lam_in)
@@ -256,12 +258,12 @@ def spf_poisson_draw(seed_lo: UInt32, seed_hi: UInt32, stream: UInt32, t: Int, l
         return special_nan()
     if lam > Float32(RS_COUNT_MAX):
         lam = Float32(RS_COUNT_MAX)
-    var s = rs_stream_words(seed_lo, seed_hi, stream, UInt32(0))
+    var s = rs_stream_words(seed_lo, seed_hi, stream, stream_hi)
     return Float32(Int(rs_poisson_at(s, UInt64(t), lam, rs_poisson_consts(lam))))
 
 
 @always_inline
-def spf_zi_zero(seed_lo: UInt32, seed_hi: UInt32, stream: UInt32, t: Int, logit: Float32) -> Bool:
+def spf_zi_zero(seed_lo: UInt32, seed_hi: UInt32, stream: UInt32, stream_hi: UInt32, t: Int, logit: Float32) -> Bool:
     """True when element t is a structural zero (header: unit(word 2) <= sigmoid(logit))."""
-    var w0 = spf_draw_cell(seed_lo, seed_hi, stream, t, 0)
+    var w0 = spf_draw_cell(seed_lo, seed_hi, stream, stream_hi, t, 0)
     return neural_unit(w0[2]) <= ftz(identical_sigmoid(logit))
