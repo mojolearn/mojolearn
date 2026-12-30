@@ -148,6 +148,13 @@ struct QnSparseShard(Copyable, Movable):
         self.count = count
         self.base = base
 
+    def room(mut self, dz_words: Int, classes: Int) raises:
+        """The buffers a gradient of `classes` outputs writes on this device; two compares once they are there."""
+        if len(self.dz) != dz_words or len(self.part) != self.count * classes:
+            self.dz = self.ctx.enqueue_create_buffer[DType.float32](dz_words)
+            self.part = self.ctx.enqueue_create_buffer[DType.float32](self.count * classes)
+            self.ctx.synchronize()  # the memory exists before the root's queue writes it
+
 
 struct QnSparseX(Copyable, Movable):
     """The CSR on the device and, after `transpose`, its CSC with the blocks of X' dZ. A copy shares the buffers (they are
@@ -280,6 +287,12 @@ struct QnSparseX(Copyable, Movable):
             self.shards.append(QnSparseShard(device^, at_there^, rows_there^, vals_there^, first, held, base))
         _ = home^
 
+    def shard_room(mut self, classes: Int) raises:
+        """Every device's gradient buffers, made before the machines of a one-vs-rest fit take their copies of this
+        operand, so that they share them (each machine made its own). Nothing for one device."""
+        for rank in range(len(self.shards)):  # driver-loop: over the plan's device shards
+            self.shards[rank].room(self.rows * classes, classes)
+
     def work_floats(self, classes: Int) -> Int:
         """The float32 words of `gradient`'s `part`."""
         return max(self.blocks * classes, 1)
@@ -312,10 +325,7 @@ struct QnSparseX(Copyable, Movable):
         ctx.synchronize()
         for rank in range(len(self.shards)):  # driver-loop: over the plan's device shards
             ref shard = self.shards[rank]
-            if len(shard.dz) != len(dz) or len(shard.part) != shard.count * classes:  # the fit's first gradient
-                shard.dz = shard.ctx.enqueue_create_buffer[DType.float32](len(dz))
-                shard.part = shard.ctx.enqueue_create_buffer[DType.float32](shard.count * classes)
-                shard.ctx.synchronize()  # the memory exists before the root's queue writes it
+            shard.room(len(dz), classes)  # (made by the fit's first gradient)
             transfer_queued(ctx, shard.ctx, dz, shard.dz)
         ctx.synchronize()  # one wait for every device's copy
         for rank in range(len(self.shards)):  # driver-loop: over the plan's device shards

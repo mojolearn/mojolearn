@@ -80,10 +80,12 @@ def host_sparse_add_bias(mut z: List[Float32], w: List[Float32], rows: Int, cols
 
 def host_sparse_scores(block: Int, w: List[Float32], rows: Int, cols: Int, classes: Int,
                        intercept: Bool) raises -> List[Float32]:
-    """The decision scores of the CSR block at `block`, rows x classes (glm/qn_infer.mojo `qn_scores_sparse`)."""
-    var x = HostQnSparseX(block, rows, cols)
+    """The decision scores of the CSR block at `block`, rows x classes (glm/qn_infer.mojo `qn_scores_sparse`). The
+    block's arrays are read where they lie (a query copied all three); one without an entry scores 0 a row."""
     var z = List[Float32](length=max(rows * classes, 1), fill=0)
-    x.forward(w, z, classes)
+    if request_int(block, 3) > 0:
+        csr_mm_host(I32Ptr(unsafe_from_address=request_int(block, 0)), I32Ptr(unsafe_from_address=request_int(block, 1)),
+                    F32Ptr(unsafe_from_address=request_int(block, 2)), _f32(w), _f32(z), rows, classes)
     if intercept:
         host_sparse_add_bias(z, w, rows, cols, classes, Float32(1.0))
     return z^
