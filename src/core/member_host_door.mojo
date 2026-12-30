@@ -4255,8 +4255,7 @@ def _labels_there(plan: MemberPlan, record: MemberSchemaRecord, op: Int, width: 
     _ = len(each)  # read through its address above
     var scores = op != MEMBER_OP_PREDICT
     var answer = MemberAnswer(plan.route, rows, cols, dtype)
-    var said = member_handoff_new(plan.route, rows, width, MEMBER_F32) if scores else (
-        member_handoff_new(plan.route, rows, cols, MEMBER_I32))
+    var said = member_handoff_new(plan.route, rows, width if scores else cols, MEMBER_F32 if scores else MEMBER_I32)
     var unused = List[ResultArray]()
     var known = False
     call.dst = said.view()
