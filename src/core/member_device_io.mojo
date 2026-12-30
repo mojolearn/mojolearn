@@ -410,17 +410,20 @@ def member_y_floats(route: DeviceRoute, y: MemberMatrix, wide: Bool = False) rai
     return h^
 
 
-def member_handoff_label_codes(route: DeviceRoute, y: MemberMatrix, mut classes: List[UInt64]) raises -> MemberHandoff:
+def member_handoff_label_codes(route: DeviceRoute, y: MemberMatrix, mut classes: List[UInt64],
+                               any_finite: Bool = False) raises -> MemberHandoff:
     """The class codes of the labels of the hand-off view `y` (float32 or int32 words), coded on the device
     (XP_DEV_LABEL_CODES), as an int32 slot the caller frees; `classes` the distinct labels' 64-bit words, ascending (float64
-    bits, or int64 values). A label that is no class (a NaN, an infinity, a fraction): a value with no slot."""
+    bits, or int64 values). A label that is no class (a NaN, an infinity, and, without `any_finite`, a fraction): a value
+    with no slot."""
     var h = MemberHandoff()
     h.store = xp_store_ref(route.mode, route.vendor)
     h.rows = y.rows * y.cols
     h.cols = 1
     var said = List[Int64](length=2, fill=Int64(0))
     var at: List[Int] = [Int(said.unsafe_ptr())]
-    h.slot = xp_transport_call(h.store, XP_DEV_LABEL_CODES, at, [y.data, h.rows, 1 if y.dtype == MEMBER_I32 else 0])
+    h.slot = xp_transport_call(h.store, XP_DEV_LABEL_CODES, at,
+                               [y.data, h.rows, 1 if y.dtype == MEMBER_I32 else (3 if any_finite else 0)])
     if h.slot < 0:
         return h^
     handoff_slot_note()

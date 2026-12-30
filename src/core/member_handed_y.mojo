@@ -21,7 +21,7 @@ from core.family_cast_impl import family_min_f32
 from core.member_admit_words import member_value_error_finite
 from core.member_device_io import (
     member_handoff_columns, member_handoff_finite, member_handoff_home, member_handoff_label_codes, member_handoff_new,
-    member_handoff_recoded, member_words_view, member_y_floats, member_handoff_weight_marks, member_handoff_write_view,
+    member_handoff_recoded, member_words_view, member_y_floats, member_handoff_weight_marks,
     HANDED_W_NONFINITE, HANDED_W_NEGATIVE, HANDED_W_POSITIVE,
 )
 from core.member_families import MEMBER_FAMILY_LINEAR, MEMBER_FAMILY_KERNEL_SVM, MEMBER_FAMILY_KERNEL_RIDGE
@@ -36,7 +36,7 @@ from core.member_families import MEMBER_FAMILY_PREP  # lane w1145: `handed_weigh
 from core.member_families import MEMBER_FAMILY_NN_SEQUENTIAL  # lane w1150: `handed_targets`
 from core.member_abi import MEMBER_HOME_HANDOFF
 from core.member_family_dummy import MEMBER_FAMILY_DUMMY
-from core.member_labels import member_labels_encode, member_labels_indicator, MEMBER_LABELS_ANY_FINITE
+from core.member_labels import member_labels_encode, member_labels_indicator, MEMBER_LABELS_ANY_FINITE, MEMBER_LABELS_CLASSES
 from core.member_labels_types import MemberLabels
 from core.member_predict_dst import MemberLeft
 from core.meta_words import meta_labels_without, meta_unlabelled_class, meta_unlabelled_places  # the label -1's words
@@ -47,25 +47,15 @@ def handed_labels(route: DeviceRoute, mut y: MemberMatrix, est: String, mut held
                   any_finite: Bool = False) raises -> MemberLabels:
     """The classes of the labels of the hand-off view `y` (float32 or int32, one column), which becomes the view of their
     int32 codes (core/member_labels.mojo `member_labels_encode`, MEMBER_LABELS_CLASSES). `any_finite` (lane w1144;
-    MEMBER_LABELS_ANY_FINITE there: UMAP's categorical target): a fraction is a label too. The device's encoder numbers whole
-    ones alone, so a y that holds a fraction is coded by the host's, once: its labels home, their codes up, counted."""
+    MEMBER_LABELS_ANY_FINITE there: UMAP's categorical target): a fraction is a label too."""
     var words = List[UInt64]()
-    var codes = member_handoff_label_codes(route, y, words)
+    var codes = member_handoff_label_codes(route, y, words, any_finite)
     if not codes.given():
         var home = member_handoff_home(route, y)
         var view = MemberMatrix(member_words_view(home, y.rows, y.cols).data, y.rows, y.cols, y.dtype)
         var none = List[Int32]()
-        if any_finite:
-            var found = member_labels_encode(view, est, none, MEMBER_LABELS_ANY_FINITE)  # (raises for one not finite)
-            _ = len(home)  # read through its address above
-            var coded = member_handoff_new(route, len(none), 1, MEMBER_I32)
-            y = coded.view()
-            y.dtype = MEMBER_I32
-            held.append(MemberLeft(coded^))
-            member_handoff_write_view(route, y, Int(none.unsafe_ptr()))
-            _ = len(none)  # read through its address above
-            return found^
-        var said = member_labels_encode(view, est, none)  # (raises: it holds a NaN, an infinity or a fraction)
+        # (raises: it holds a NaN, an infinity or, where no class, a fraction)
+        var said = member_labels_encode(view, est, none, MEMBER_LABELS_ANY_FINITE if any_finite else MEMBER_LABELS_CLASSES)
         _ = len(home)  # read through its address above
         raise Error("RuntimeError: mojolearn core: the device refused labels the host encodes as " + String(said.count())
                     + " classes")
@@ -194,6 +184,9 @@ def handed_targets(route: DeviceRoute, x: MemberMatrix, mut y: MemberMatrix, est
     if family == MEMBER_FAMILY_NN_SEQUENTIAL:
         # (lane w1150) Sequential.fit reads its targets in their own type, class numbers or values, and the door tests no
         # host ones either
+        return
+    if family == MEMBER_FAMILY_PREP:
+        # (lane w1179) TargetEncoder decides by y's own type and values, RegressOut reads int32 covariates as float32 itself
         return
     if y.dtype == MEMBER_I32:
         if family == MEMBER_FAMILY_GRAPH:

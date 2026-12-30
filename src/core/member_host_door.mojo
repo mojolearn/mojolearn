@@ -1820,7 +1820,8 @@ def _y_wide(family: Int) -> Bool:
             or family == MEMBER_FAMILY_MLP  # (lane w1108: MLPRegressor's outputs, training/mlp_member.mojo `_train`)
             or family == MEMBER_FAMILY_GP  # (lane w1132c: GaussianProcessRegressor's, gaussian_process/gp_member.mojo `_fit`)
             or family == MEMBER_FAMILY_NN_SEQUENTIAL  # (lane w1150: Sequential's targets, sequence/sequential_member.mojo)
-            or family == MEMBER_FAMILY_DUMMY)  # (lane w1132c: DummyRegressor's, x_prep/dummy_device.mojo)
+            or family == MEMBER_FAMILY_DUMMY  # (lane w1132c: DummyRegressor's, x_prep/dummy_device.mojo)
+            or family == MEMBER_FAMILY_PREP)  # (lane w1179: RegressOut's covariates; TargetEncoder refuses a second column)
 
 
 @always_inline
@@ -1854,7 +1855,8 @@ def _y_stays(record: MemberSchemaRecord, e: SchemaEstimator, call: MemberCall, p
             or (call.x.home != MEMBER_HOME_HANDOFF and call.x.given()) or record.y_raw or record.index < 0
             # (lane w1143: but a selector's, whose score programs read either form; lane w1144: and UMAP's, whose labels are
             # coded and whose numbers are tested below, where they lie)
-            or (e.y_by_param >= 0 and e.family != MEMBER_FAMILY_SELECT and not e.unlabeled)
+            # (lane w1179: and TargetEncoder's, whose labels are coded there and whose numbers its member codes or reads)
+            or (e.y_by_param >= 0 and e.family != MEMBER_FAMILY_SELECT and e.family != MEMBER_FAMILY_PREP and not e.unlabeled)
             # (lane w1132c: a kind that takes a host y as given and answers the y bit too, CoxPHFitter, reads the slot)
             or (record.mask & (MEMBER_LABELS_ANY | MEMBER_LABEL_TRANSFORMER)) != 0):
         return False
@@ -2118,7 +2120,9 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
                                                          and (partial or meta_outputs_kind(plan))),
                                 # (audit w1090g: a search too; lane w1108: and a TunedThresholdClassifierCV)
                                 # (lane w1143: and a stack, a calibration and a chain, which draw their folds from it there)
-                                plan.family == MEMBER_FAMILY_XLINEAR or meta_search_renews(plan) or meta_more_renews(plan)
+                                # (lane w1179: and TargetEncoder, x_prep/prep_splits_there.mojo)
+                                plan.family == MEMBER_FAMILY_XLINEAR or plan.family == MEMBER_FAMILY_PREP
+                                or meta_search_renews(plan) or meta_more_renews(plan)
                                 or meta_y_there(plan),
                                 _label_columns(plan.family) or multi_partial, marks or step_codes):
         y_home = member_handoff_home(plan.route, call.y)
