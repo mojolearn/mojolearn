@@ -15750,7 +15750,7 @@ def _numbered_admitted(slot: _SlotPtr, call: _CallPtr, labels: List[MemberLabels
 
 def _numbered_leaves(slot: _SlotPtr, call: _CallPtr) -> Bool:
     """Whether a fitted classifier in a regressor's place leaves its numbers in a slot (lane w1148): of one output, on this
-    state's own route, over a classifier that leaves its class codes there. One question of that classifier, once per
+    state's own route, over a classifier that leaves its class codes there. That classifier's kept word (`_unit_mask`), once per
     capability question or sizing of such a state on a GPU route; one compare for any other kind."""
     if (slot[].kind != META_NUMBERED or not slot[].fitted or len(slot[].more_codes) > 0 or len(slot[].states) < 1
             or len(slot[].plans) < 1 or slot[].states[0] == 0 or not member_handoff_route(call[].route)
@@ -18198,8 +18198,8 @@ def _codes_forwarded(kind: Int) -> Bool:
 def _slot_dst_bit(slot: _SlotPtr, call: _CallPtr) -> Int:
     """MEMBER_DEVICE_DST_PREDICT of a META state (audit w1041a): its `_answer_unit`, on the state's own GPU route, says it
     leaves a prediction in a hand-off slot, and is handed the caller's; and, of a Pipeline, whose predict is its last
-    step's, which of that step's answers the codes are read off (MEMBER_CODES_OF_*). One question of that member, once per
-    capability question on a GPU route."""
+    step's, which of that step's answers the codes are read off (MEMBER_CODES_OF_*). That member's kept word (`_unit_mask`),
+    once per capability question on a GPU route."""
     if not member_handoff_route(call[].route):
         return 0
     if _votes_kind(slot):  # (lane w1132c) summed in slots, its codes the first largest class of each row
