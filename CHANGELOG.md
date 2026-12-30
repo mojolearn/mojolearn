@@ -4,6 +4,13 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 
 ## 0.9.2
 
+### Language models
+
+- **`LanguageModelTrainer` starts from a seed**: with `parameters` left out, `random_state=` draws the starting
+  parameters, the same on every GPU and on the CPU.
+- `models.CausalLM`, its decoding state and `models.Tokenizer` describe themselves in one line: `to_text()` in every
+  language, `repr()` and `print()` in Python.
+
 ### Gradients through implicit solves
 
 - **A loss on a model fitted inside a recording session differentiates through the fit** for the fits that solve a
