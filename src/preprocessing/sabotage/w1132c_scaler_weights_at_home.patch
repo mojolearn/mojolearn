@@ -1,0 +1,8 @@
+diff --git a/preprocessing/scaler_member.mojo b/preprocessing/scaler_member.mojo
+--- a/preprocessing/scaler_member.mojo
++++ b/preprocessing/scaler_member.mojo
+@@ -970,3 +970,3 @@
+             # (lane w1132c) and its sample weights where they lie, wherever it reads X so
+-            mask |= MEMBER_CAN_SAMPLE_WEIGHT | (MEMBER_DEVICE_W_FIT if (mask & MEMBER_DEVICE_X_FIT) != 0 else 0)
++            mask |= MEMBER_CAN_SAMPLE_WEIGHT  # SABOTAGE w1132c-scaler-weights-at-home: the fit says it reads its sample weights on the host
+         return mask | MEMBER_CAN_PARTIAL_FIT

@@ -1,0 +1,8 @@
+diff --git a/core/member_host_door.mojo b/core/member_host_door.mojo
+--- a/core/member_host_door.mojo
++++ b/core/member_host_door.mojo
+@@ -4646,3 +4646,3 @@
+         # (core/member_handed_dst.mojo `member_second_there`): a query's too, sized as itself
+-        if (answers_there and ask.y.home == MEMBER_HOME_HANDOFF and absent == 0 and len(method.out_dtypes) == 2
++        if (False and ask.y.home == MEMBER_HOME_HANDOFF and absent == 0 and len(method.out_dtypes) == 2  # SABOTAGE w1132c-two-outputs-at-home
+                 and not method.second_in_weights and devices_run == 0 and rows * cols > 0 and ask.dst.steps <= 0
