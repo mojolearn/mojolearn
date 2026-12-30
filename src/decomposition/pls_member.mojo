@@ -107,6 +107,7 @@ from core.member_abi import (
 )
 from core.member_abi import MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_PREDICT
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_Y_FIT  # lane w1090d
+from core.member_abi import MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_DST_TRANSFORM
 from core.member_handed_dst import MemberHandedDst
 from core.member_predict_dst import member_call_at
 from core.member_device_io import MemberHanded, member_handoff_route, member_handoff_write_view, member_word_view
@@ -364,7 +365,7 @@ def _block(mut kit: DKit, slot: _SlotP, index: Int, estimator: String) raises ->
     return kit.add_resident(address, slot[].dev[index], rows, cols)
 
 
-def _write(mut kit: DKit, a: Int, dst: MemberMatrix, estimator: String) raises:
+def _write(mut kit: DKit, a: Int, call: _CallP, dst: MemberMatrix, estimator: String) raises:
     _dense(dst, "the output buffer", estimator)
     if dst.rows != kit.nrows(a) or dst.cols != kit.ncols(a):
         raise Error("ValueError: the output buffer of a " + estimator + " member holds " + String(kit.nrows(a))
@@ -373,6 +374,13 @@ def _write(mut kit: DKit, a: Int, dst: MemberMatrix, estimator: String) raises:
         # a hand-off slot (lane w1041, `pls_member_v2`): the kit's one download writes it device to device
         # (x_decomp/resident.mojo `dev_download_run`), whether or not the matrix has host words too
         kit.dev_download(kit.matrices[a].device, dst.data, kit.size(a))
+        return
+    if dst.data < 0 and kit.size(a) > 0:
+        # a hand-off slot, and an answer the kit made in host words (a step with no device form): uploaded once,
+        # counted (lane w1041; moved here from `_query` by lane w1132c, for a fit's scores too)
+        kit.host(a)
+        member_handoff_write_view(call[].route, member_word_view(dst.data, kit.nrows(a), kit.ncols(a)), kit.at(a))
+        call[].crossed += 1
         return
     _take(kit, a, dst.data, kit.size(a))
 
@@ -431,8 +439,8 @@ def _fit(slot: _SlotP, call: _CallP) raises:
         if transform:
             # fit_transform (the door's `pls_fit_pack`): the projections of
             # the X and y this fit holds, written before the blocks are kept.
-            _write(kit, fit.tx, call[].dst, estimator)
-            _write(kit, fit.ty, call[].weights, estimator)
+            _write(kit, fit.tx, call, call[].dst, estimator)
+            _write(kit, fit.ty, call, call[].weights, estimator)
         if not svd:
             _keep(kit, slot, _I_COEF, fit.coef)
         _keep(kit, slot, _I_YMEAN, fit.y_mean)
@@ -531,18 +539,9 @@ def _query(slot: _SlotP, call: _CallP, operation: Int) raises:
                 result = pls_project(kit, x, mean, scale, basis)
                 if paired:
                     second = pls_project(kit, b, b_mean, b_scale, b_basis)
-        if call[].dst.data < 0 and kit.size(result) > 0 and kit.matrices[result].device < 0:
-            # a hand-off slot, and an answer the kit made in host words (a step with no device form): uploaded once,
-            # counted (lane w1041)
-            _dense(call[].dst, "the output buffer", estimator)
-            kit.host(result)
-            member_handoff_write_view(call[].route, member_word_view(call[].dst.data, kit.nrows(result),
-                                                                     kit.ncols(result)), kit.at(result))
-            call[].crossed += 1
-        else:
-            _write(kit, result, call[].dst, estimator)
+        _write(kit, result, call, call[].dst, estimator)
         if second >= 0:
-            _write(kit, second, call[].weights, estimator)
+            _write(kit, second, call, call[].weights, estimator)
     finally:
         kit.close()
         seq_rows_close(call, held)
@@ -705,6 +704,7 @@ def _rows_bits(call: _CallP) -> Int:
     # and a fit's X and y (lane w1090d, `_fit`; a fitted state holds host blocks alone)
     return MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE | (
         MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT | MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_Y_FIT
+        | MEMBER_DEVICE_X_TRANSFORM | MEMBER_DEVICE_DST_TRANSFORM  # (lane w1132c: the X scores, by the same `_query`)
         if member_handoff_route(call[].route) else 0)
 
 
@@ -760,8 +760,8 @@ def pls_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, n
     try:
         var address = member_call_from_spans(operation, aa, na, np, nf)
         var call = member_call_at(address)
-        var handed = MemberHanded(call, operation, "PLS", False, True)
-        var left = MemberHandedDst(call, operation)
+        var handed = MemberHanded(call, operation, "PLS", False, True, True)
+        var left = MemberHandedDst(call, operation, "PLS", True)  # (a transform's too: lane w1132c)
         var word = 0
         try:
             left.open_slot(call)

@@ -4633,7 +4633,10 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
         # for every other call. Not the forms below that a slot of rows x columns float32 words does not hold: a second
         # output, class labels, integers, an answer computed in float64, one of three axes, a field of its own extents, a
         # list of arrays
-        if (answers_there and (dtype == MEMBER_F32 or dtype == MEMBER_F64) and query < 0 and absent == 0 and len(method.out_dtypes) < 2
+        if (answers_there and (dtype == MEMBER_F32 or dtype == MEMBER_F64) and query < 0 and absent == 0
+                # (lane w1132c: a PLS transform given no y answers one array of the two it declares, `has_second` below)
+                and (len(method.out_dtypes) < 2 or (method.second_in_weights and operation == MEMBER_OP_TRANSFORM
+                                                    and not call.y.given()))
                 and devices_run == 0 and rows * cols > 0 and ask.dst.steps <= 0 and call.x.steps <= 1
                 and method.field_block < 0 and method.list_attribute < 0
                 and not (operation == MEMBER_OP_PREDICT and _labelled(record))

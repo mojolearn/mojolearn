@@ -439,9 +439,11 @@ struct MemberHanded(Movable):
     var saved: MemberHandoffSaved
 
     def __init__(out self, call: MutPointer[MemberCall, MutUntrackedOrigin], operation: Int, estimator: StaticString,
-                 entry_tests: Bool = False, fits: Bool = False) raises:
+                 entry_tests: Bool = False, fits: Bool = False, transforms: Bool = False) raises:
+        # (`transforms`, lane w1132c: and so does the family's transform, MEMBER_DEVICE_X_TRANSFORM)
         self.given = (call[].x.home == MEMBER_HOME_HANDOFF
                       and (member_device_x_bit(operation) == MEMBER_DEVICE_X_PREDICT
+                           or (transforms and operation == MEMBER_OP_TRANSFORM)
                            or (fits and (operation == MEMBER_OP_FIT or operation == MEMBER_OP_PARTIAL_FIT))))
         self.saved = MemberHandoffSaved(call[].x, call[].flags)
         if self.given:
