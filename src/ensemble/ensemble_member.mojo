@@ -16734,8 +16734,10 @@ def _prove_nested_finite(slot: _SlotPtr, call: _CallPtr) raises:
         return
     if _search_kind(slot[].kind):
         var sx = call[].x
-        if ((call[].flags & MEMBER_X_UNTESTED) != 0 and slot[].x_refusal.byte_length() == 0 and sx.dense_host(MEMBER_F32)
-                and not member_rows_finite(sx)):
+        # (lane w1143: a slot's words too, tested where they are; the RUN tests each fold's rows there)
+        if ((call[].flags & MEMBER_X_UNTESTED) != 0 and slot[].x_refusal.byte_length() == 0
+                and ((member_is_handoff(sx) and not member_handoff_finite(call[].route, sx))
+                     or (sx.dense_host(MEMBER_F32) and not member_rows_finite(sx)))):
             slot[].x_refusal = String("ValueError: Input X contains NaN or infinity")
         return
     var readers = _x_readers(slot)
@@ -16993,10 +16995,6 @@ def _fit_routes[adopted: Bool](slot: _SlotPtr, call: _CallPtr) raises:
     """`_fit`'s routes: THE NESTED FINITE PROOF, the gathered or the given rows."""
     slot[].x_unproven = False
     if (call[].flags & (MEMBER_X_UNTESTED | MEMBER_Y_UNTESTED)) != 0:
-        if ((call[].flags & MEMBER_X_UNTESTED) != 0 and member_is_handoff(call[].x) and _search_kind(slot[].kind)
-                and not member_handoff_finite(call[].route, call[].x)):
-            _fit_brought_home[adopted](slot, call)
-            return
         _prove_nested_finite(slot, call)
     # (THE FOLD IN PLACE of a public Stacking fit, lane L7e wave 6: `_stack_reads_index`, read in place too.)
     if _gather_wanted(slot, call) and not _cal_reads_index(slot, call) and not _stack_reads_index(slot, call):
@@ -17039,24 +17037,6 @@ def _fit_y_home[adopted: Bool](slot: _SlotPtr, call: _CallPtr) raises:
         call[].weights = weights
     slot[].rows_y = y_words^  # (a move keeps the words where they are)
     slot[].rows_w = w_words^
-
-
-def _fit_brought_home[adopted: Bool](slot: _SlotPtr, call: _CallPtr) raises:
-    """A SEARCH'S FIT ON A HAND-OFF X THAT HOLDS A NaN OR AN INFINITY (lane w1073): which folds hold one decides which units
-    fail, and that is read from host rows (`MselSearchPlan.x_refusal`), so X comes home into the slot's words, as
-    `_fit_gathered`'s (a nested state may borrow them), and the fit is the one of a host X. Once per such fit."""
-    var x = call[].x
-    var words = List[Int64](length=max((x.rows * x.cols + 1) // 2, 1), fill=Int64(0))
-    member_handoff_read(member_handoff_adopt(call[].route, x), Int(words.unsafe_ptr()))
-    call[].x = MemberMatrix(Int(words.unsafe_ptr()), x.rows, x.cols)
-    try:
-        _prove_nested_finite(slot, call)
-        _fit_check[adopted](slot, call)
-        _drop_states(slot)
-        slot[].rows_x = words^
-        _fit_run[adopted](slot, call)
-    finally:
-        call[].x = x
 
 
 def _seed_fit_begin(slot: _SlotPtr, call: _CallPtr):
