@@ -12,6 +12,7 @@ import importlib.util
 import json
 import re
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -253,6 +254,187 @@ def test_no_library_takes_a_hub_back_for_one_name():
     assert publish in hello
     assert "split_unit_entry(SPLIT_UNIT_META)" in (
         ROOT / "src/capi/split/front/core/seam_meta_walk.mojo").read_text()
+
+
+# ---- THE EXAMPLE EDITS of docs/ARCHITECTURE.md (lane w1111)
+
+def test_the_example_edits_are_the_architecture_files_table():
+    text = (ROOT / "docs" / "ARCHITECTURE.md").read_text()
+    table = text[text.index("| Example edit | Outcome |"):]
+    rows = [line.split("|")[1].strip() for line in table.splitlines()[2:] if line.startswith("|")]
+    assert rows == [e.words for e in DEMO.HEALTH.values()]
+    assert not set(DEMO.HEALTH) & set(DEMO.SCENARIOS)
+
+
+def _example_tree(tmp_path):
+    """The files the example edits read, copied from the checkout."""
+    for rel in [DEMO.RIDGE_FILE, DEMO.FFT_FILE, DEMO.FAST_FILE, DEMO.FIXTURE_FILE, DEMO.LAW_CASES, DEMO.LAW_CODES,
+                DEMO.LAW_BODY, DEMO.LAW_RULES, DEMO.TEST_FILE, DEMO.TEMPLATES_FILE,
+                "tools/ops/adapter_templates/__init__.py"] + [rel % DEMO.LAW for rel in DEMO.LAW_SCHEMAS]:
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(ROOT / rel, tmp_path / rel)
+    return tmp_path
+
+
+def _changed(tree):
+    """The files of TREE that are not the checkout's."""
+    out = []
+    for p in sorted(q for q in tree.rglob("*") if q.is_file()):
+        rel = p.relative_to(tree).as_posix()
+        if not (ROOT / rel).is_file() or (ROOT / rel).read_bytes() != p.read_bytes():
+            out.append(rel)
+    return out
+
+
+@pytest.mark.parametrize("name, files", [
+    ("ridge", [DEMO.RIDGE_FILE]),
+    ("fft_rule", [DEMO.FFT_FILE]),
+    ("fast_kernel", [DEMO.FAST_FILE]),
+    ("fixture", [DEMO.FIXTURE_FILE]),
+    ("verify_test", [DEMO.NEW_TEST_FILE]),
+    ("distribution", [DEMO.LAW_CODES, DEMO.LAW_BODY, DEMO.LAW_RULES, DEMO.NEW_LAW_CASES]
+     + [rel % DEMO.NEW_LAW for rel in DEMO.LAW_SCHEMAS]),
+    ("language", [DEMO.TEMPLATE_FILE, DEMO.TEMPLATES_FILE, "untangledemo/package.txt"])])
+def test_an_example_edit_changes_its_own_files_only(tmp_path, name, files):
+    # each edit still finds its place in this checkout (an anchor that moved fails here, before the merge check)
+    tree = _example_tree(tmp_path)
+    DEMO.HEALTH[name].make(tree)
+    assert _changed(tree) == sorted(files)
+    for rel in files:
+        if rel.endswith(".json"):
+            json.loads((tree / rel).read_text())
+
+
+def test_the_edited_files_are_code_the_keys_read_and_the_fast_one_is_marked():
+    # an edit of a comment would move no key and show nothing
+    for rel, old in ((DEMO.RIDGE_FILE, DEMO.RIDGE_OLD), (DEMO.FFT_FILE, DEMO.FFT_OLD), (DEMO.FAST_FILE, DEMO.FAST_OLD)):
+        line = [x for x in (ROOT / rel).read_text().splitlines(True) if old in x]
+        assert len(line) == 1 and "#" not in line[0], rel
+    import fast_only_lint
+    assert fast_only_lint.MARKER in (ROOT / DEMO.FAST_FILE).read_text().splitlines()[:4]
+    # the added test and the added distribution are new names, the fixture one that tests do read
+    assert not (ROOT / DEMO.NEW_TEST_FILE).exists() and not (ROOT / (DEMO.LAW_SCHEMAS[0] % DEMO.NEW_LAW)).exists()
+    VD = _load("verify_data")
+    index = VD.index()
+    names = [raw.split(b"\n", 1)[0].decode() for raw in index["fixtures"]]
+    assert names.index(DEMO.FIXTURE) in index["named"] if VD.fixture_reads(index) else False
+
+
+def _facts(build, groups, reaches=None, runs=None, reads=None):
+    return {"build": build, "groups": groups, "reaches": reaches or {}, "runs": runs or {}, "reads": reads or {}}
+
+
+def test_the_counts_separate_what_is_related_to_the_edit():
+    clean = _facts({"front": "f", "linear": "l", "meta": "m", "trees": "t"},
+                   {"linear": "1", "meta": "2", "trees": "3", "signal": "4"},
+                   reaches={"meta": ["linear"]}, reads={"trees": ["shared"], "signal": [DEMO.FIXTURE]})
+    after = _facts({"front": "f", "linear": "L", "meta": "m", "trees": "T"},
+                   {"linear": "x", "meta": "x", "trees": "x", "signal": "4"}, reaches={"meta": ["linear"]})
+    got = DEMO.health_of("ridge", clean, after)
+    assert got == {"libraries": ["linear", "trees"], "libraries_unrelated": ["trees"],
+                   "groups": ["linear", "meta", "trees"], "groups_unrelated": ["trees"]}
+    assert "2 libraries rebuilt, 1 unrelated: trees; 3 verify groups invalidated, 1 unrelated: trees" in (
+        DEMO.health_line("ridge", got))
+    # a fixture's change: a group that reads it is related, no library is
+    after = _facts(clean["build"], dict(clean["groups"], signal="y", trees="y"))
+    got = DEMO.health_of("fixture", clean, after)
+    assert got["libraries"] == [] and got["groups"] == ["signal", "trees"] and got["groups_unrelated"] == ["trees"]
+
+
+def test_a_count_over_its_record_fails_and_one_under_it_is_said():
+    counts = {n: dict.fromkeys(DEMO.HEALTH_COUNTS, 2) for n in DEMO.HEALTH}
+    recorded = {n: dict(c) for n, c in counts.items()}
+    assert DEMO.health_problems(counts, recorded) == ([], [])
+    counts["ridge"]["libraries_unrelated"] = 3
+    counts["fixture"]["groups"] = 1
+    del recorded["language"]
+    recorded["gone"] = dict(counts["ridge"])
+    problems, notes = DEMO.health_problems(counts, recorded)
+    assert problems == ["HEALTH ridge: 3 libraries unrelated, the record says 2",
+                        "HEALTH language: no row in docs/ARCHITECTURE_HEALTH.tsv", "HEALTH gone: a row of no example edit"]
+    assert len(notes) == 1 and notes[0].startswith("fixture: 1 groups")
+
+
+def test_the_record_round_trips_and_the_command_writes_and_checks(tmp_path, monkeypatch, capsys):
+    clean = _facts({"front": "f", "linear": "l"}, {"linear": "1"})
+    grown = _facts({"front": "F", "linear": "L"}, {"linear": "2"})
+    answers = {"now": {n: clean for n in DEMO.HEALTH}}
+    monkeypatch.setattr(DEMO, "measure", lambda names, target, mode, base, copies: (
+        clean, {n: answers["now"][n] for n in names}))
+    record = tmp_path / "health.tsv"
+    run = lambda what, *more: DEMO.main(["--health", what, "--record", str(record), "--copies", "1", *more])
+    assert run("check") == 1 and "HEALTH record: none" in capsys.readouterr().out   # no record: red, never passed over
+    assert run("write") == 0
+    assert DEMO.read_health(record) == {n: dict.fromkeys(DEMO.HEALTH_COUNTS, 0) for n in DEMO.HEALTH}
+    assert run("check") == 0
+    capsys.readouterr()
+    answers["now"] = dict(answers["now"], ridge=dict(grown, chains={"front": ["x/a.mojo", "b.mojo:1 -> x/a.mojo", "c"]}))
+    assert run("check") == 1
+    said = [x for x in capsys.readouterr().out.splitlines() if x.startswith("HEALTH ")]
+    assert said == ["HEALTH ridge: 2 libraries, the record says 0", "HEALTH ridge: 1 libraries unrelated, the record says 0",
+                    "HEALTH ridge: 1 groups, the record says 0"]
+    # an edit that can no longer be made is red, and writes no record over the old one
+    before = record.read_text()
+    answers["now"] = dict(answers["now"], ridge="EDIT OR GENERATOR FAILED: gone")
+    assert run("write") == 1 and record.read_text() == before
+    assert "HEALTH ridge: EDIT OR GENERATOR FAILED: gone" in capsys.readouterr().out
+
+
+def test_the_chain_names_the_import_that_crosses():
+    assert DEMO.crossing(["capi/u.mojo", "glm/m.mojo", "x_linear/d.mojo", "x_linear/r.mojo"]) == (
+        "glm/m.mojo", "x_linear/d.mojo")
+    assert DEMO.crossing(["core/a.mojo", "core/b.mojo", "core/c.mojo"]) == ("core/b.mojo", "core/c.mojo")
+    import core_reach
+    adj = {"capi/u.mojo": ("glm/m.mojo",), "glm/m.mojo": ("x_linear/r.mojo",), "x_linear/r.mojo": ()}
+    before = {"linear": {"capi/u.mojo": "1", "glm/m.mojo": "1", "x_linear/r.mojo": "1"}}
+    after = {"linear": dict(before["linear"], **{"x_linear/r.mojo": "2"})}
+    got = DEMO.chain_rows(core_reach, ROOT / "nowhere", adj, {"linear": "capi/u.mojo"}, before, after)
+    assert got == {"linear": ["x_linear/r.mojo", "glm/m.mojo:0 -> x_linear/r.mojo",
+                              "capi/u.mojo > glm/m.mojo > x_linear/r.mojo"]}
+    assert DEMO.chain_rows(core_reach, ROOT / "nowhere", adj, {"linear": "capi/u.mojo"}, before, before) == {}
+
+
+def test_a_groups_key_moves_with_its_own_key_and_with_a_library_its_lanes_run_in():
+    row = {"key": "k", "seam_reach": ["linalg"]}
+    key = DEMO.group_key(row, {"linalg": "a", "trees": "t"})
+    assert key == DEMO.group_key(row, {"linalg": "a", "trees": "T"})
+    assert key != DEMO.group_key(row, {"linalg": "b", "trees": "t"}) and key != DEMO.group_key(dict(row, key="K"), {"linalg": "a"})
+
+
+def test_a_scratch_copy_holds_the_checkouts_edits_and_comes_back(tmp_path):
+    def git(tree, *words):
+        subprocess.run(["git", "-C", str(tree), "-c", "user.name=t", "-c", "user.email=t@t", *words], check=True,
+                       stdout=subprocess.DEVNULL)
+    src, dst = tmp_path / "src", tmp_path / "dst"
+    src.mkdir()
+    git(src, "init", "-q")
+    for name in ("kept", "edited", "removed"):
+        (src / name).write_text(name)
+    git(src, "add", "-A")
+    git(src, "commit", "-q", "-m", "one")
+    subprocess.run(["git", "clone", "-q", str(src), str(dst)], check=True)
+    (src / "edited").write_text("edited again")
+    (src / "removed").unlink()
+    (src / "new").mkdir()
+    (src / "new" / "file").write_text("new")
+    assert DEMO.carry(src, dst) == ["edited", "new/file", "removed"]
+    DEMO.keep_state(dst)
+    held = {p.relative_to(dst).as_posix(): p.read_text() for p in dst.rglob("*") if p.is_file() and ".git" not in p.parts}
+    assert held == {"kept": "kept", "edited": "edited again", "new/file": "new"}
+    (dst / "kept").write_text("a scenario's edit")
+    (dst / "new" / "file").unlink()
+    (dst / "added").write_text("a scenario's file")
+    DEMO.back(dst)
+    assert held == {p.relative_to(dst).as_posix(): p.read_text() for p in dst.rglob("*")
+                    if p.is_file() and ".git" not in p.parts}
+
+
+def test_the_health_check_is_a_merge_check():
+    script = (OPS / "merge_checks.sh").read_text()
+    assert " health " in re.search(r"^names=\(([^)]*)\)$", script, re.M).group(1)
+    assert "        health) echo tools/ops/untangle_demo.py ;;\n" in script
+    assert "        health) python3 tools/ops/untangle_demo.py --health check --copies 1 ;;\n" in script
+    assert "        health) count=$(grep -c '^HEALTH ' \"$log\") ;;\n" in script
 
 
 def test_the_one_leaves_reader_finds_every_leaf_and_refuses_a_reused_number(tmp_path):

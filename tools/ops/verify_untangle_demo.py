@@ -7,7 +7,8 @@ computations are run on the clean copy and the edited one:
     rebuild and makes a native check stale);
   - the VERIFY ROW KEYS (tools/ops/capi_split.py `verify_keys`: one per unit; what decides which verify rows re-run).
 It prints the product libraries whose build key moved (THERE MUST BE NONE) and the verify rows whose key moved (THERE
-MUST BE EXACTLY THE EDITED TEST'S UNIT), and exits 1 when either is not so.
+MUST BE EXACTLY THE EDITED TEST'S UNIT), and exits 1 when either is not so. An added test and a changed fixture are
+scenarios of tools/ops/untangle_demo.py (`verify_test`, `fixture`), beside the other example edits.
 
     bash tools/ops/verify_untangle_demo.sh [--file core/schema/verify_lanes.d/linear_a3.json --old TEXT --new TEXT]
         [--target host] [--mode identical] [--keep DIR]
@@ -82,9 +83,12 @@ def moved(before: dict, after: dict) -> dict:
 
 
 def unit_of_edit(tree: Path, old_index: dict, new_index: dict) -> list[str]:
-    """The units whose own verify data moved between the two indexes (the expected verify rows)."""
+    """The units whose own verify data moved between the two indexes (the expected verify rows): their tests, or a
+    fixture their tests name; every unit when a fixture no test names moved (verify_data.py THE FIXTURES PER UNIT)."""
     sys.path[:0] = [str(tree / "tools" / "ops")]
     import verify_data as VD
+    if VD.fixtures_sha(old_index) != VD.fixtures_sha(new_index):
+        return sorted(set(old_index["tables"]) | set(new_index["tables"]))
     out = []
     for u in sorted(set(old_index["tables"]) | set(new_index["tables"])):
         if (VD.unit_slice(old_index, u) != VD.unit_slice(new_index, u)

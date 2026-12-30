@@ -4,14 +4,15 @@
 part 5 "Compilation and verification are untangled": "one change, the smallest compile"). The companion of
 tools/ops/verify_untangle_demo.py (a verify test edit rebuilds no library), built the same way and from its parts.
 
-Each SCENARIO is one routine edit made in a scratch copy of the checkout (git worktree of HEAD), followed by the
-generators; then the LIBRARY BUILD KEYS (tools/ops/core_reach.py `library_build_keys`: the front and every unit, what
-decides a rebuild and makes a native check stale) of the clean copy and the edited one are compared, and the libraries
-whose key moved are printed. A scenario FAILS when a library outside its CEILING moved (the hub came back) or when its
+Each SCENARIO is one routine edit made in a scratch copy of the checkout, followed by the generators; then the LIBRARY
+BUILD KEYS (tools/ops/core_reach.py `library_build_keys`: the front and every unit, what decides a rebuild and makes a
+native check stale) of the clean copy and the edited one are compared, and the libraries whose key moved are printed. A
+scenario FAILS when a library outside its CEILING moved (the hub came back) or when its
 edit cannot be made; fewer than the ceiling is printed as such (the ceiling can then be lowered, with
 tools/tests/test_untangle_demo.py, which pins every ceiling).
 
-    bash tools/ops/untangle_demo.sh [--scenario NAME ...] [--target host] [--mode identical] [--keep DIR]
+    bash tools/ops/untangle_demo.sh [--scenario NAME ...] [--health check|write] [--chains FILE] [--copies N]
+        [--target host] [--mode identical] [--keep DIR]
 
 THE SCENARIOS AND THEIR CEILINGS (by the lane's reading of the key code; the run measures them):
   param       one parameter added to one estimator (Ridge, linear.json): the linear unit (its rows), the front (its
@@ -33,29 +34,53 @@ THE SCENARIOS AND THEIR CEILINGS (by the lane's reading of the key code; the run
               (core/member_notice_text.mojo, 4 libraries and the front since 2026-12-27; 7 and the front before).
               Before lane w622: the 15 libraries of core/member_notices.mojo and the renderer's.
 
-PARALLEL PLAN: the scenarios are independent: each makes its own scratch copy, and the clean copy's keys are computed
-once; the key computations run in a process pool (one task per copy, each walking its closures over the allocation's
-cores: tools/ops/capi_fanout_check.py `cores_allowed`); the generators of one copy are serial by nature (seconds of
-JSON) and run before its keys. Run by the orchestrator only (AGENTS.md "Lanes": no lane runs anything).
+THE EXAMPLE EDITS OF docs/ARCHITECTURE.md (lane w1111, 2026-12-29): HEALTH below, one scenario a row of that file's last
+table, measured by the same keys:
+  ridge, distribution, fft_rule, verify_test, fixture, fast_kernel, language
+Each prints the libraries rebuilt and how many of them are unrelated to the edit, and the verify groups invalidated (a
+unit's verify row, keyed as the evidence table keys it: its verify key and the build keys of the units its lanes run
+in through a seam) and how many of them are unrelated. "Unrelated" is stated per edit beside it (HEALTH `related`): a
+library that is not of the family that owns the edit, a group that is not of that family, names nothing of it and, for
+the fixture, does not read it.
+    bash tools/ops/untangle_demo.sh --health write   the counts, into docs/ARCHITECTURE_HEALTH.tsv (never edited by hand)
+    bash tools/ops/untangle_demo.sh --health check   the same measured again: exit 1 with a line "HEALTH ..." for a count
+                                                     over its recorded one (tools/ops/merge_checks.sh `health`); a
+                                                     growth that is meant is written and committed with its change
+    ... --chains FILE                                per library and group that moved, the first import that brings the
+                                                     changed file in from another directory, and the whole chain
+
+WHAT IS MEASURED is this checkout as it stands, uncommitted edits included (`carry`), after the generators.
+
+PARALLEL PLAN: the scenarios are independent and run on `--copies` scratch copies side by side (default: a quarter of the
+cores, as far as the free disk holds them, 2 GB each; the merge check gives 1: the laptop runs one job at a time). A
+copy is used for one scenario after another and brought back to the clean state between them, so seven scenarios do not
+take seven checkouts. The clean keys come first, because every scenario is compared with them. One key computation
+walks its closures over the allocation's cores (tools/ops/capi_fanout_check.py `cores_allowed`) in a process of its own,
+so no process imports the tools of one copy and then computes another copy's keys with them; the generators of one copy
+are serial by nature (seconds of JSON). Run by the orchestrator only (AGENTS.md "Lanes": no lane runs anything).
 """
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
+import os
+import queue
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
-from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from pathlib import Path
+from typing import Callable, NamedTuple
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
-import verify_untangle_demo as VUD  # noqa: E402  (copy_tree, drop_tree, keys_of, moved: one form of each)
+import verify_untangle_demo as VUD  # noqa: E402  (copy_tree, drop_tree, edit, moved: one form of each)
 
 #: the generators an edit is followed by (tools/ops/merge_checks.sh's order; verify_untangle_demo's)
 GENERATORS = VUD.GENERATORS
@@ -195,6 +220,381 @@ EDITS = {"param": edit_param, "estimator": edit_estimator, "family": edit_family
          "notice": edit_notice}
 
 
+# ---------------------------------------------------------------- THE EXAMPLE EDITS (module note)
+
+RIDGE_FILE, RIDGE_OLD, RIDGE_NEW = ("src/x_linear/ridge.mojo", "fa(ld(fw, mm + j * d + j), alpha)",
+                                    "fa(alpha, ld(fw, mm + j * d + j))")
+#: the reverse of irfft's pass (autograd/spectral_api.mojo `spx_adjoint_steps`): the interior terms' weight
+FFT_FILE, FFT_OLD, FFT_NEW = ("src/autograd/spectral_api.mojo",
+                              "steps.append(_step_weight(ps.axis, h, ps.n, Float32(2)))",
+                              "steps.append(_step_weight(ps.axis, h, ps.n, Float32(4)))")
+FAST_FILE, FAST_OLD, FAST_NEW = "src/x_linear/huber_fast.mojo", "comptime HF_TRIES = 40\n", "comptime HF_TRIES = 41\n"
+#: the conformance fixture the `fixture` scenario changes, and its edit (its y's last value)
+FIXTURE = "fields"
+FIXTURE_FILE = "tools/ops/gen_member_schema.py"
+FIXTURE_OLD = '"fields": {"rows": 3, "cols": 12, "x": list(shared), "y": [0.0, 1.0, 2.0]'
+FIXTURE_NEW = '"fields": {"rows": 3, "cols": 12, "x": list(shared), "y": [0.0, 1.0, 4.0]'
+#: the added distribution is another name for this one: its schema files, one of its case rows, and what a law's body adds
+LAW, NEW_LAW = "wrapcauchy", "untangledemo"
+LAW_SCHEMAS = ("src/core/schema/functions/stats_%s.json", "src/core/schema/functions/stats_%s_fit.json")
+LAW_CASES = "src/capi/tests/function_conformance_stats_laws.json"
+NEW_LAW_CASES = "src/capi/tests/function_conformance_untangle_demo.json"
+LAW_CODES, LAW_BODY, LAW_RULES = ("src/core/law_codes.mojo", "src/core/law_maps_more.mojo",
+                                  "src/autograd/function_rules_laws.mojo")
+LAW_RULES_END = '"""\n\ncomptime MASS_RULES: StaticString = """\n'
+#: the added verify test is this one with another max_iter, in a file of its own
+TEST_FILE, TEST_NAME = VUD.DEFAULT_FILE, "identity.x-lasso-lars-cv"
+NEW_TEST_FILE, NEW_TEST_NAME = "src/core/schema/verify_lanes.d/untangle_demo.json", "identity.untangle-demo"
+TEMPLATE_FILE = "tools/ops/adapter_templates/untangle_demo_template.py"
+TEMPLATES_FILE, TEMPLATES_ANCHOR = "tools/ops/gen_adapters.py", "TEMPLATES[descriptions.LANG] = descriptions\n"
+
+
+def edit_ridge(tree: Path) -> None:
+    """Ridge's arithmetic: the penalty's addition to the Gram matrix's diagonal, its operands exchanged."""
+    _replace_once(tree, RIDGE_FILE, RIDGE_OLD, RIDGE_NEW)
+
+
+def edit_distribution(tree: Path) -> None:
+    """A distribution added as the further laws are: its schema rows (the methods, the fit) with their worked cases, its
+    code, a body beside the other maps' and its derivatives' row."""
+    for rel in LAW_SCHEMAS:
+        text = (tree / (rel % LAW)).read_text()
+        (tree / (rel % NEW_LAW)).write_text(text.replace(LAW, NEW_LAW))
+    rows = [d for d in json.loads((tree / LAW_CASES).read_text())["distributions"] if d.get("name") == LAW]
+    if len(rows) != 1:
+        raise SystemExit("untangle_demo: %s holds %d rows of %s, not one" % (LAW_CASES, len(rows), LAW))
+    (tree / NEW_LAW_CASES).write_text(json.dumps(
+        {"source": "tools/ops/untangle_demo.py: the added distribution's cases, those of %s" % LAW,
+         "distributions": [dict(rows[0], name=NEW_LAW)]}, indent=1) + "\n")
+    for rel, more in ((LAW_CODES, "comptime LAW_UNTANGLE_DEMO = LAW_COUNT\n"),
+                      (LAW_BODY, "\n\n@always_inline\ndef _untangle_demo_low(x: D64, c: D64) -> D64:\n    return x\n")):
+        with open(tree / rel, "a") as fh:
+            fh.write(more)
+    _replace_once(tree, LAW_RULES, LAW_RULES_END, NEW_LAW + "||-X|\n" + LAW_RULES_END)
+
+
+def edit_fft_rule(tree: Path) -> None:
+    """The derivative rule of irfft: a weight of its reverse steps."""
+    _replace_once(tree, FFT_FILE, FFT_OLD, FFT_NEW)
+
+
+def edit_verify_test(tree: Path) -> None:
+    """One verify test added, in a file of its own."""
+    lanes = [x for x in json.loads((tree / TEST_FILE).read_text())["lanes"] if x.get("lane") == TEST_NAME]
+    if len(lanes) != 1:
+        raise SystemExit("untangle_demo: %s holds %d tests named %s, not one" % (TEST_FILE, len(lanes), TEST_NAME))
+    test = dict(lanes[0], lane=NEW_TEST_NAME, construct=dict(lanes[0]["construct"], max_iter=17))
+    (tree / NEW_TEST_FILE).write_text(json.dumps(
+        {"source": "tools/ops/untangle_demo.py: a scratch copy's added verify test", "lanes": [test]}, indent=1) + "\n")
+
+
+def edit_fixture(tree: Path) -> None:
+    """One value of one conformance fixture."""
+    _replace_once(tree, FIXTURE_FILE, FIXTURE_OLD, FIXTURE_NEW)
+
+
+def edit_fast_kernel(tree: Path) -> None:
+    """A constant of a `fast`-only fit (a marked module: tools/ops/fast_only_lint.py)."""
+    _replace_once(tree, FAST_FILE, FAST_OLD, FAST_NEW)
+
+
+def edit_language(tree: Path) -> None:
+    """A language package: its template, its line in the generator and a file of its own directory."""
+    (tree / TEMPLATE_FILE).write_text('"""A language added in a scratch copy (tools/ops/untangle_demo.py)."""\n'
+                                      'LANG = "untangledemo"\n\n\ndef render(manifest, conformance):\n    return {}\n')
+    _replace_once(tree, TEMPLATES_FILE, TEMPLATES_ANCHOR, TEMPLATES_ANCHOR
+                  + "from adapter_templates import untangle_demo_template  # noqa: E402\n"
+                  + "TEMPLATES[untangle_demo_template.LANG] = untangle_demo_template\n")
+    (tree / "untangledemo").mkdir()
+    (tree / "untangledemo" / "package.txt").write_text("a language package\n")
+
+
+def _of_the_laws(unit: str) -> bool:
+    """The units of the distributions' tables, loops and kernels (tools/ops/capi_units.json: dists .., tails .., laws,
+    statfn, statfit, stage .. and launch ..), and the front, which finds a function by its path."""
+    return unit == "front" or unit.startswith(("dists", "tails", "laws", "statfn", "statfit", "stage", "launch"))
+
+
+class Example(NamedTuple):
+    """One example edit: its row's words in docs/ARCHITECTURE.md, the edit, whether the generators follow it, and
+    RELATED, the units of the family that owns it (module note: what "unrelated" counts from)."""
+    words: str
+    make: Callable
+    generate: bool
+    related: Callable
+
+
+HEALTH = {
+    "ridge": Example("Change Ridge's arithmetic", edit_ridge, False, lambda u: u == "linear"),
+    "distribution": Example("Add a statistical distribution", edit_distribution, True, _of_the_laws),
+    # the rule belongs to the transform's family: a neural unit that holds it is counted
+    "fft_rule": Example("Change an FFT derivative rule", edit_fft_rule, False, lambda u: u == "signal"),
+    "verify_test": Example("Add a verify test", edit_verify_test, True, lambda u: u == "linear"),
+    "fixture": Example("Change one fixture", edit_fixture, True, lambda u: False),
+    "fast_kernel": Example("Change a `fast` kernel", edit_fast_kernel, False, lambda u: False),
+    "language": Example("Add a language package", edit_language, False, lambda u: False),
+}
+HEALTH_FILE = "docs/ARCHITECTURE_HEALTH.tsv"
+HEALTH_COUNTS = ("libraries", "libraries_unrelated", "groups", "groups_unrelated")
+#: free disk a scratch copy needs, bytes (a checkout is about 0.7 GB; its staged tree beside it)
+COPY_BYTES = 2 << 30
+
+
+# ---------------------------------------------------------------- the scratch copies
+
+def _git(tree: Path, *words: str) -> str:
+    return subprocess.run(["git", "-C", str(tree), *words], check=True, stdout=subprocess.PIPE).stdout.decode()
+
+
+def carry(src: Path, dst: Path) -> list[str]:
+    """What the checkout SRC holds beside its HEAD (edits, new files, deletions; nothing git ignores), brought into DST,
+    a copy of that HEAD. The paths."""
+    names = sorted(set(_git(src, "diff", "--name-only", "-z", "HEAD").split("\0"))
+                   | set(_git(src, "ls-files", "-o", "--exclude-standard", "-z").split("\0")) - {""})
+    for rel in filter(None, names):
+        if (src / rel).is_file():
+            (dst / rel).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src / rel, dst / rel)
+        else:
+            (dst / rel).unlink(missing_ok=True)
+    return [n for n in names if n]
+
+
+def run_generators(tree: Path) -> None:
+    for gen in GENERATORS:
+        r = subprocess.run([sys.executable] + gen, cwd=tree, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        if r.returncode != 0:
+            raise SystemExit("%s: exit %d: %s" % (gen[0], r.returncode, " | ".join(
+                r.stdout.decode(errors="replace").strip().splitlines()[-4:])))
+
+
+def keep_state(tree: Path) -> None:
+    """The copy's present state is its clean one (`back`): kept in its own index, no commit."""
+    _git(tree, "add", "-A")
+
+
+def back(tree: Path) -> None:
+    """The copy as `keep_state` left it."""
+    _git(tree, "checkout", "-q", "--", ".")
+    _git(tree, "clean", "-fdq")
+
+
+def copies_for(scenarios: int, base: Path) -> int:
+    """How many copies run side by side (module note PARALLEL PLAN)."""
+    try:
+        cores = len(os.sched_getaffinity(0))
+    except AttributeError:
+        cores = os.cpu_count() or 1
+    return max(1, min(scenarios, cores // 4, int(shutil.disk_usage(base).free // COPY_BYTES)))
+
+
+# ---------------------------------------------------------------- the keys of one copy
+
+def crossing(links: list[str]) -> tuple[str, str]:
+    """(importer, imported): the first import of a chain that enters the last file's top directory from outside it, or
+    the chain's last import when none does."""
+    home = links[-1].split("/")[0]
+    for a, b in zip(links, links[1:]):
+        if b.split("/")[0] == home and a.split("/")[0] != home:
+            return a, b
+    return (links[-2], links[-1]) if len(links) > 1 else (links[0], links[0])
+
+
+def chain_rows(reach, stage: Path, adj: dict, roots: dict, before: dict, after: dict) -> dict[str, list[str]]:
+    """{library: [the changed file nearest its root, the crossing import as "importer:line -> imported", the chain]} for
+    each library whose key holds a file of another digest than BEFORE ({library: {file: digest}})."""
+    out = {}
+    for name, root in roots.items():
+        was, now = before.get(name, {}), after.get(name, {})
+        changed = {f for f in set(was) | set(now) if was.get(f) != now.get(f)}
+        if not changed:
+            continue
+        order, parent = reach.bfs(adj, root)
+        nearest = next((f for f in order if f in changed), None)
+        if nearest is None:
+            out[name] = [min(changed), "-", "the library no longer holds it"]
+            continue
+        links = reach.chain(parent, nearest)
+        a, b = crossing(links)
+        out[name] = [nearest, "%s:%d -> %s" % (a, reach.import_line(stage, a, b), b), " > ".join(links)]
+    return out
+
+
+def group_key(row: dict, build: dict) -> str:
+    """The key of a unit's verify row as the evidence table keys it (tools/ops/verdict_table.py `verify_key`): its verify
+    key, and the build keys of the units its lanes run in through a seam."""
+    text = json.dumps([row["key"], sorted((u, build.get(u, "-")) for u in row["seam_reach"])])
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def facts_of(tree: str, target: str, mode: str, before: dict | None = None) -> dict:
+    """The keys of the checkout at TREE, by its own tools, in a process of its own: "build" {library: build key} (the
+    keys core_reach.library_build_keys gives, from one staging that also answers the chains), "paths" {library: {file:
+    digest}}, "groups" {unit with verify tests: `group_key`}, "reaches" and "runs" {unit: the units its tests name
+    classes of, the units its lanes can run in}, "reads" {unit: the fixtures its tests name}; with BEFORE, the clean
+    copy's facts, "chains" (`chain_rows`)."""
+    sys.path[:0] = [str(Path(tree) / "tools" / "ops"), str(Path(tree) / "tools")]
+    import capi_split
+    import core_reach
+    import verify_data
+    m = capi_split.load_map()
+    flags = capi_split.target_flags(target, mode)
+    workers = capi_split.fanout.cores_allowed()
+    stage = Path(tempfile.mkdtemp(prefix="untangle_facts_")).resolve()
+    out: dict = {}
+    try:
+        roots = capi_split.stage(m, stage)
+        adj = core_reach.import_graph(stage, [r for _, r in roots], workers)
+        keys, _closures, _seams = core_reach.tree_facts(
+            stage, roots, core_reach.build_common(target, mode, flags), workers, adj,
+            skip=capi_split.identical_key_skip(stage, mode, flags), raw=bool(core_reach.raw_flags(flags)))
+        out["build"] = {name: v["key"] for name, v in keys.items()}
+        out["paths"] = {name: v["paths"] for name, v in keys.items()}
+        if before is not None:
+            out["chains"] = chain_rows(core_reach, stage, adj, dict(roots), before["paths"], out["paths"])
+    finally:
+        shutil.rmtree(stage, ignore_errors=True)
+    rows = capi_split.verify_keys(m, target, mode, flags)
+    index = verify_data.index(capi_split.verify_models())
+    units = [u for u in index["tables"] if u in rows]
+    out["groups"] = {u: group_key(rows[u], out["build"]) for u in units}
+    out["reaches"] = {u: list(rows[u]["reaches"]) for u in units}
+    out["runs"] = {u: list(rows[u]["seam_reach"]) for u in units}
+    names = [raw.split(b"\n", 1)[0].decode() for raw in index["fixtures"]]
+    out["reads"] = {u: sorted(names[k] for k in which) for u, which in verify_data.fixture_reads(index).items()}
+    return out
+
+
+def measure(names: list[str], target: str, mode: str, base: Path, copies: int) -> tuple[dict, dict]:
+    """(the clean copy's facts, {scenario: its facts, or in words why its edit or a generator failed}) of the checkout
+    this tool stands in (module note PARALLEL PLAN). The copies are left under BASE."""
+    trees = [base / ("copy%d" % k) for k in range(copies)]
+    VUD.copy_tree(trees[0])
+    carry(REPO, trees[0])
+    run_generators(trees[0])
+
+    def another(tree):
+        VUD.copy_tree(tree)
+        carry(trees[0], tree)
+        keep_state(tree)
+    free: queue.Queue = queue.Queue()
+    with ThreadPoolExecutor(max_workers=copies) as threads, \
+            ProcessPoolExecutor(max_workers=copies, max_tasks_per_child=1) as pool:
+        list(threads.map(another, trees[1:]))
+        keep_state(trees[0])
+        for tree in trees:
+            free.put(tree)
+        clean = pool.submit(facts_of, str(trees[0]), target, mode).result()
+
+        def one(name):
+            make, generate = (HEALTH[name].make, HEALTH[name].generate) if name in HEALTH else (EDITS[name], True)
+            tree = free.get()
+            try:
+                make(tree)
+                if generate:
+                    run_generators(tree)
+                return pool.submit(facts_of, str(tree), target, mode, clean).result()
+            except (SystemExit, subprocess.CalledProcessError) as problem:
+                return "EDIT OR GENERATOR FAILED: %s" % problem
+            finally:
+                back(tree)
+                free.put(tree)
+        return clean, dict(zip(names, threads.map(one, names)))
+
+
+# ---------------------------------------------------------------- the counts and their record
+
+def health_of(name: str, clean: dict, facts: dict) -> dict[str, list[str]]:
+    """{HEALTH_COUNTS word: the libraries or groups it counts} of one example edit (module note)."""
+    related = HEALTH[name].related
+
+    def moved(part):
+        a, b = clean[part], facts[part]
+        return sorted(k for k in set(a) | set(b) if a.get(k) != b.get(k))
+
+    def of_the_edit(group):
+        return (related(group) or any(related(u) for u in facts["reaches"].get(group, ()))
+                or (name == "fixture" and FIXTURE in clean["reads"].get(group, ())))
+    libraries, groups = moved("build"), moved("groups")
+    return {"libraries": libraries, "libraries_unrelated": [u for u in libraries if not related(u)],
+            "groups": groups, "groups_unrelated": [u for u in groups if not of_the_edit(u)]}
+
+
+def health_line(name: str, got: dict[str, list[str]]) -> str:
+    def few(names):
+        return ": " + ", ".join(names[:12]) + (" and %d more" % (len(names) - 12) if len(names) > 12 else "") if names else ""
+    return "%-12s %s: %d libraries rebuilt, %d unrelated%s; %d verify groups invalidated, %d unrelated%s" % (
+        name, HEALTH[name].words, len(got["libraries"]), len(got["libraries_unrelated"]),
+        few(got["libraries_unrelated"]), len(got["groups"]), len(got["groups_unrelated"]), few(got["groups_unrelated"]))
+
+
+def health_text(counts: dict[str, dict[str, int]]) -> str:
+    out = ["# WHAT AN EXAMPLE EDIT REBUILDS AND REVERIFIES (docs/ARCHITECTURE.md \"Health measures\"), counted from the build and",
+           "# verify keys. Written by `bash tools/ops/untangle_demo.sh --health write`; do not edit. The merge check `health`",
+           "# fails when a count grows past its row; a growth that is meant is written again and committed with its change.",
+           "# libraries: the front and the units rebuilt; groups: the units whose verify tests run again; unrelated: those not",
+           "# of the family that owns the edit (tools/ops/untangle_demo.py HEALTH).",
+           "edit\t" + "\t".join(HEALTH_COUNTS) + "\twhat"]
+    out += ["%s\t%s\t%s" % (n, "\t".join(str(c[w]) for w in HEALTH_COUNTS), HEALTH[n].words) for n, c in counts.items()]
+    return "\n".join(out) + "\n"
+
+
+def read_health(path: Path) -> dict[str, dict[str, int]]:
+    out = {}
+    for line in Path(path).read_text().splitlines():
+        cells = line.split("\t")
+        if line.startswith("#") or cells[0] == "edit" or len(cells) < 1 + len(HEALTH_COUNTS):
+            continue
+        out[cells[0]] = dict(zip(HEALTH_COUNTS, (int(c) for c in cells[1:])))
+    return out
+
+
+def health_problems(counts: dict, recorded: dict) -> tuple[list[str], list[str]]:
+    """(problems, notes): a problem per count over its recorded one, an edit with no row and a row of no edit; a note per
+    count under its row (the record can be lowered)."""
+    problems, notes = [], []
+    for name, c in counts.items():
+        if name not in recorded:
+            problems.append("HEALTH %s: no row in %s" % (name, HEALTH_FILE))
+            continue
+        for word in HEALTH_COUNTS:
+            now, was = c[word], recorded[name][word]
+            if now > was:
+                problems.append("HEALTH %s: %d %s, the record says %d" % (name, now, word.replace("_", " "), was))
+            elif now < was:
+                notes.append("%s: %d %s, the record says %d: it can be lowered" % (name, now, word.replace("_", " "), was))
+    problems += ["HEALTH %s: a row of no example edit" % name for name in recorded if name not in HEALTH]
+    return problems, notes
+
+
+def group_cause(group: str, clean: dict, facts: dict) -> str:
+    """Why a unit's verify row moved, in words."""
+    moved = {u for u in facts["build"] if facts["build"][u] != clean["build"].get(u)}
+    if "front" in moved:
+        return "the front's closure is in every row's key, and the front moved"
+    if group in moved:
+        return "its own library moved"
+    seams = sorted(moved & set(facts["runs"].get(group, ())))
+    return "its lanes run in %s, which moved" % ", ".join(seams) if seams else "its own tests, references or fixtures moved"
+
+
+def chains_text(clean: dict, scenarios: dict) -> str:
+    """The rows of --chains: edit, library or group, its name, whether it is unrelated, the changed file, the import that
+    crosses into its directory, the chain (a group: why its row moved)."""
+    out = ["edit\tpart\tname\tunrelated\tchanged_file\tcrossing_import\tchain"]
+    for name, facts in scenarios.items():
+        if name not in HEALTH or isinstance(facts, str):
+            continue
+        got = health_of(name, clean, facts)
+        for u in got["libraries"]:
+            row = facts["chains"].get(u, ["-", "-", "-"])
+            out.append("\t".join([name, "library", u, "yes" if u in got["libraries_unrelated"] else "no"] + row))
+        for u in got["groups"]:
+            out.append("\t".join([name, "group", u, "yes" if u in got["groups_unrelated"] else "no", "-", "-",
+                                  group_cause(u, clean, facts)]))
+    return "\n".join(out) + "\n"
+
+
 def verdict(name: str, moved_build: list[str]) -> tuple[bool, str]:
     """(passed, the line printed) of one scenario: it fails when a library outside its ceiling moved."""
     ceiling = CEILINGS[name]
@@ -211,55 +611,67 @@ def verdict(name: str, moved_build: list[str]) -> tuple[bool, str]:
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--scenario", action="append", choices=SCENARIOS, help="one scenario (repeatable; default all)")
+    ap.add_argument("--scenario", action="append", choices=SCENARIOS + tuple(HEALTH),
+                    help="one scenario (repeatable; default: those with a ceiling)")
+    ap.add_argument("--health", choices=("check", "write"), default="",
+                    help="every example edit of docs/ARCHITECTURE.md, against its record or into it (module note)")
+    ap.add_argument("--record", default=str(REPO / HEALTH_FILE), help="the record (default %s)" % HEALTH_FILE)
+    ap.add_argument("--chains", default="", help="write the import chains of the example edits to this file")
+    ap.add_argument("--copies", type=int, default=0, help="scratch copies side by side (0: by the cores and the disk)")
     ap.add_argument("--target", default="host")
     ap.add_argument("--mode", default="identical")
-    ap.add_argument("--keep", default="", help="leave the copies in this directory")
+    ap.add_argument("--keep", default="", help="leave the copies and untangle_keys.json in this directory")
     args = ap.parse_args(argv)
-    names = args.scenario or list(SCENARIOS)
+    if args.health and args.scenario:
+        ap.error("--health measures every example edit: no --scenario")
+    record = Path(args.record)
+    if args.health == "check" and not record.is_file():
+        print("HEALTH record: none at %s; write it with `bash tools/ops/untangle_demo.sh --health write` and commit it" % record)
+        return 1
+    names = list(HEALTH) if args.health else list(dict.fromkeys(args.scenario or SCENARIOS))
     base = Path(args.keep or tempfile.mkdtemp(prefix="untangle_demo_")).resolve()
-    trees = {"clean": base / "clean"}
-    trees.update({n: base / n for n in names})
-    made = []
-    failed_edit = {}
+    base.mkdir(parents=True, exist_ok=True)
     try:
-        for tree in trees.values():
-            VUD.copy_tree(tree)
-            made.append(tree)
+        clean, scenarios = measure(names, args.target, args.mode, base, args.copies or copies_for(len(names), base))
+        report, counts, ok = {}, {}, True
+        print("untangle_demo: the clean checkout's keys against each edit's (target %s, mode %s)" % (args.target, args.mode))
         for n in names:
-            try:
-                EDITS[n](trees[n])
-                for gen in GENERATORS:
-                    subprocess.run([sys.executable] + gen, cwd=trees[n], check=True, stdout=subprocess.DEVNULL)
-            except (SystemExit, subprocess.CalledProcessError) as problem:
-                failed_edit[n] = str(problem)
-        # every copy at once (each walks over the cores); one task per worker process, so no worker imports the tools
-        # of one copy and then computes another copy's keys with them
-        with ProcessPoolExecutor(max_workers=len(trees), max_tasks_per_child=1) as pool:
-            futures = {k: pool.submit(VUD.keys_of, str(t), args.target, args.mode)
-                       for k, t in trees.items() if k not in failed_edit}
-            keys = {k: f.result() for k, f in futures.items()}
-        report, ok = {}, True
-        print("untangle_demo: library build keys, clean HEAD against each routine edit (target %s, mode %s)"
-              % (args.target, args.mode))
-        for n in names:
-            if n in failed_edit:
+            facts = scenarios[n]
+            if isinstance(facts, str):
                 ok = False
-                print("%-12s EDIT OR GENERATOR FAILED: %s" % (n, failed_edit[n]))
-                report[n] = {"failed": failed_edit[n]}
-                continue
-            got = VUD.moved(keys["clean"], keys[n])["build"]
-            passed, line = verdict(n, got)
-            ok = ok and passed
-            print(line)
-            report[n] = {"moved": got, "ceiling": sorted(CEILINGS[n]), "passed": passed}
-        (base / "untangle_keys.json").write_text(json.dumps({"keys": keys, "report": report}, indent=1,
-                                                            sort_keys=True))
-        print("untangle_demo: %s (keys in %s)" % ("PASS" if ok else "FAIL", base / "untangle_keys.json"))
+                print("HEALTH %s: %s" % (n, facts) if n in HEALTH else "%-12s %s" % (n, facts))
+                report[n] = {"failed": facts}
+            elif n in HEALTH:
+                got = health_of(n, clean, facts)
+                counts[n] = {word: len(got[word]) for word in HEALTH_COUNTS}
+                print(health_line(n, got))
+                report[n] = got
+            else:
+                got = VUD.moved(clean, facts)["build"]
+                passed, line = verdict(n, got)
+                ok = ok and passed
+                print(line)
+                report[n] = {"moved": got, "ceiling": sorted(CEILINGS[n]), "passed": passed}
+        if args.chains:
+            Path(args.chains).write_text(chains_text(clean, scenarios))
+        if args.health == "write" and ok:
+            record.write_text(health_text(counts))
+            print("untangle_demo: %d rows written to %s" % (len(counts), record))
+        elif args.health == "check":
+            problems, notes = health_problems(counts, read_health(record))
+            for line in problems + ["untangle_demo: " + note for note in notes]:
+                print(line)
+            ok = ok and not problems
+        if args.keep:
+            keys = {n: {part: f[part] for part in ("build", "groups")}
+                    for n, f in dict(scenarios, clean=clean).items() if not isinstance(f, str)}
+            (base / "untangle_keys.json").write_text(json.dumps({"keys": keys, "report": report}, indent=1, sort_keys=True))
+        print("untangle_demo: %s%s" % ("PASS" if ok else "FAIL",
+                                       " (keys in %s)" % (base / "untangle_keys.json") if args.keep else ""))
         return 0 if ok else 1
     finally:
         if not args.keep:
-            for tree in made:
+            for tree in sorted(base.glob("copy*")):
                 VUD.drop_tree(tree)
             shutil.rmtree(base, ignore_errors=True)
 

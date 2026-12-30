@@ -126,6 +126,156 @@ def test_a_units_slice_moves_with_its_own_lanes_only():
     assert VD.unit_slice(before, "linear") != VD.unit_slice(after, "linear")
 
 
+# ---- THE FIXTURES PER UNIT (lane w1111): a unit's row key holds the fixtures its own tests name
+
+def _cells(text):
+    return "s%d:%s" % (len(text), text)
+
+
+def _models(directory, tests, fixtures, owners=None, broken=()):
+    """An index and its tables written into DIRECTORY: TESTS {unit: [(test, the fixture number its row names)]}, FIXTURES
+    [(name, its first value)], OWNERS {rider: owner}, BROKEN the tests whose row is of another layout."""
+    units, names, places = list(tests), [], ""
+    for t, u in enumerate(units):
+        for at, (name, _which) in enumerate(tests[u]):
+            names.append(name)
+            places += "%02d%05d" % (t, at)
+    shas = []
+    for u in units:
+        # each row: the stamp, then VerifyLane's constructor words (the first test's name through the pool, as a shared one)
+        rows = [("row", "0\ni%d;%si0;s0:i0;i%d;i1;." % (8 if name in broken else 9, "t0;" if k == 0 else _cells(name), which))
+                for k, (name, which) in enumerate(tests[u])]
+        data = VD.encode("table", u, [("unit", u), ("layout", "9"), ("lanes", str(len(tests[u]))), ("reach", ""),
+                                      ("pool", _cells(tests[u][0][0]))] + rows)
+        (directory / VD.table_name(u)).write_bytes(data)
+        shas.append("%s %s" % (u, VD.body_sha(data)))
+    n = len(names)
+    owned = "".join("%05d" % names.index(owners[x]) if x in (owners or {}) else "-----" for x in names)
+    (directory / VD.INDEX_NAME).write_bytes(VD.encode("index", "index", [
+        ("schema", "1"), ("layout", "9"), ("lanes", str(n)), ("estimators", str(n)), ("names", "\n".join(names)),
+        ("tables", "\n".join(units)), ("library", "\n".join(units)), ("places", places), ("references", "-" * 64 * n),
+        ("families", "---" * n), ("owners", owned), ("quick", "0" * n), ("table_sha", "\n".join(shas)),
+        ("fixture_count", str(len(fixtures)))]
+        + [("fixture", VD.fixture_entry(name, 1, 1, 1, [value], [0.0], [0])) for name, value in fixtures]))
+    return directory
+
+
+TESTS = {"linear": [("Ridge", 0), ("Lasso", 1)], "trees": [("Forest", 0)], "signal": [("SHT", 2)]}
+FIXTURES = [("shared", 1.0), ("counts", 2.0), ("fields", 3.0), ("spare", 4.0)]
+
+
+def _verify_words(directory):
+    """{unit: what its row key holds of the index and the fixtures} (capi_split.verify_keys and verdict_table.verify_part
+    hash these two)."""
+    ix = VD.index(directory)
+    return {u: (VD.unit_slice(ix, u), VD.fixtures_sha(ix)) for u in ix["tables"]}
+
+
+def _moved(a, b):
+    return sorted(u for u in a if a[u] != b[u])
+
+
+def test_a_changed_fixture_moves_exactly_the_units_whose_tests_name_it(tmp_path):
+    before = _verify_words(_models(tmp_path, TESTS, FIXTURES))
+    for which, moved in ((0, ["linear", "trees"]), (1, ["linear"]), (2, ["signal"])):
+        changed = [(name, value + (k == which)) for k, (name, value) in enumerate(FIXTURES)]
+        assert _moved(before, _verify_words(_models(tmp_path, TESTS, changed))) == moved, which
+
+
+def test_a_fixture_no_test_names_and_a_file_the_code_opens_move_every_key(tmp_path):
+    before = _verify_words(_models(tmp_path, TESTS, FIXTURES))
+    changed = FIXTURES[:3] + [("spare", 5.0)]
+    assert _moved(before, _verify_words(_models(tmp_path, TESTS, changed))) == sorted(TESTS)
+    _models(tmp_path, TESTS, FIXTURES)
+    (tmp_path / "net.onnx").write_bytes(b"one")
+    with_file = _verify_words(tmp_path)
+    assert _moved(before, with_file) == sorted(TESTS)
+    (tmp_path / "net.onnx").write_bytes(b"two")
+    assert _moved(with_file, _verify_words(tmp_path)) == sorted(TESTS)
+    (tmp_path / "NET-NOTICE.txt").write_text("a licence notice is read by no code")
+    assert [name for name, _blob in VD.shared_files(tmp_path)] == ["net.onnx"]
+
+
+def test_an_added_test_adds_its_fixture_to_its_units_key(tmp_path):
+    before = _verify_words(_models(tmp_path, TESTS, FIXTURES))
+    tests = dict(TESTS, trees=TESTS["trees"] + [("Boosted", 1)])
+    after = _verify_words(_models(tmp_path, tests, FIXTURES))
+    assert _moved(before, after) == ["trees"]
+    assert VD.fixture_reads(VD.index(tmp_path)) == {"linear": {0, 1}, "trees": {0, 1}, "signal": {2}}
+    # and from then on a change of that fixture moves the unit too
+    changed = [FIXTURES[0], ("counts", 9.0)] + FIXTURES[2:]
+    assert _moved(after, _verify_words(_models(tmp_path, tests, changed))) == ["linear", "trees"]
+
+
+def test_a_unit_whose_rows_do_not_read_holds_every_fixture(tmp_path):
+    every = {0, 1, 2, 3}
+    ix = VD.index(_models(tmp_path, TESTS, FIXTURES, broken=("Forest",)))   # another layout's row
+    assert VD.fixture_reads(ix) == {"linear": {0, 1}, "trees": every, "signal": {2}}
+    assert ix["named"] == {0, 1, 2}   # what it could not read is no other unit's reason to leave a fixture out
+    before = _verify_words(tmp_path)
+    changed = FIXTURES[:2] + [("fields", 9.0)] + FIXTURES[3:]
+    assert _moved(before, _verify_words(_models(tmp_path, TESTS, changed, broken=("Forest",)))) == ["signal", "trees"]
+    _models(tmp_path, TESTS, FIXTURES)
+    (tmp_path / VD.table_name("linear")).unlink()   # no table file
+    assert VD.fixture_reads(VD.index(tmp_path))["linear"] == every
+    # an index read from its bytes alone, with no table beside it: every fixture is in every key
+    data = (tmp_path / VD.INDEX_NAME).read_bytes()
+    bare = VD.index_of(data, "t")
+    assert VD.fixture_reads(bare) == {}
+    assert VD.fixtures_sha(bare) != VD.fixtures_sha(dict(VD.index_of(data, "t"), fixtures=bare["fixtures"][:3]))
+
+
+def test_a_rider_reads_its_owners_fixture(tmp_path):
+    tests = dict(TESTS, trees=[("Forest", 0), ("Forest score", 0)])
+    ix = VD.index(_models(tmp_path, tests, FIXTURES, owners={"Forest score": "SHT"}))
+    assert VD.fixture_reads(ix)["trees"] == {0, 2}
+
+
+def test_the_row_says_its_fixture_where_the_generator_and_the_core_put_it():
+    # the words the key reads are the ones the generator packs and the core's decoder reads, in this order, and the
+    # fixture has no other writer; every read of a fixture in the core is of the lane's own word
+    g = _gen()
+    assert g.LANE_CTORS["VerifyLane"] == VD.LANE_WORDS
+    assert "lane.fixture = " not in (OPS / "gen_verify_table.py").read_text()
+    decoder = (SRC / "core" / "verify_lane_decode.mojo").read_text()
+    head = decoder[decoder.index("def _lane("):]
+    assert head.index("var a4 = r.next_int()") < head.index("var v = VerifyLane(a0^, a1, a2^, a3, a4, a5)")
+    assert re.search(r"def __init__\(out self, var name: String, kind: Int, var expected: String, gpu_only: Bool, fixture: Int,",
+                     (SRC / "core" / "verify_types.mojo").read_text())
+    asked = [(p.name, what) for p in sorted((SRC / "core").glob("*.mojo"))
+             for what in re.findall(r"(?<!def )\bverify_fixture\(([^)]*)\)", p.read_text(errors="replace"))
+             if p.name != "verify_data.mojo"]
+    assert asked and {what for _name, what in asked} <= {"lane.fixture", "fixture"}, asked
+    run = (SRC / "core" / "verify_run.mojo").read_text()
+    assert set(re.findall(r"(?<!def )\b_fit_make\([^,]+, ([\w.]+),", run)) == {"lane.fixture"}  # the one other word
+
+
+def test_every_committed_row_says_its_fixture():
+    # no unit of the committed tables falls back to every fixture because a row did not read
+    ix = VD.index()
+    reads = VD.fixture_reads(ix)
+    numbers = set(range(len(ix["fixtures"])))
+    assert set(reads) == set(ix["tables"]) and ix["named"] <= numbers
+    assert all(which and which < numbers for u, which in reads.items() if VD.table(u)["lanes"]), {
+        u: len(which) for u, which in reads.items() if which >= numbers or not which}
+
+
+def test_only_the_verifys_own_modules_and_the_front_compile_the_schema_hash():
+    # lane w1111 (B): the hash of the whole schema moves with every schema edit, so only the library's front, the
+    # verify's reader and its documents may compile it; a verify test, table or fixture moves none of these (the hash is
+    # of what an adapter is generated from: gen_member_schema.manifest_body)
+    importers = sorted(p.relative_to(SRC).as_posix() for p in SRC.rglob("*.mojo")
+                       if re.search(r"^from core\.member_schema_hash import", p.read_text(errors="replace"), re.M)
+                       and "/tests/" not in p.as_posix() and "native_tests" not in p.as_posix())
+    assert importers == ["core/core_verify.mojo", "core/verify_conformance.mojo", "core/verify_data.mojo",
+                         "core/verify_documents.mojo", "core/verify_profiles.mojo"], importers
+    # and of the units only `evidence` reaches one of them (core/multi_gpu_evidence.mojo runs the verify's lanes)
+    roots = [p.name for p in sorted((SRC / "capi" / "split").glob("unit_*.mojo"))
+             if re.search(r"^from core\.(?:core_verify|verify_\w+|multi_gpu_evidence) import", p.read_text(errors="replace"),
+                          re.M)]
+    assert roots == ["unit_evidence.mojo"], roots
+
+
 def test_the_header_names_its_version_and_schema_and_another_version_is_refused_naming_both():
     # audit w591a: an INCOMPATIBLE file (another format version, another schema) is refused naming both sides
     data = VD.encode("index", "index", [("lanes", "0")], schema=450320761679305123)
