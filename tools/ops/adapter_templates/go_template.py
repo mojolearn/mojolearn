@@ -1305,10 +1305,7 @@ def method_go_lines(t, m, var, call_options, record=None):
                      "returns its outputs by name, each read once from the core's RESULT", opts)]
         if fit:
             lines += ["func (e *%s) %s(y []Array, opts ...CallOption) (*%s, error) {" % (t, go, t),
-                      "\tif _, err := modelOf(e).callLabelSets(%s, y, opts); err != nil {" % var,
-                      "\t\treturn nil, err",
-                      "\t}",
-                      "\treturn e, nil",
+                      "\treturn selfOr(e, errOf(modelOf(e).callLabelSets(%s, y, opts)))" % var,
                       "}", ""]
         else:
             lines += ["func (e *%s) %s(y []Array, opts ...CallOption) (Outputs, error) {" % (t, go),
@@ -1397,8 +1394,7 @@ def method_go_lines(t, m, var, call_options, record=None):
         lines.append("// %s %s%s (the Python method %s).%s%s%s%s" % (
             go, verb, on, m["name"], y_doc, weights, classes, opts))
         lines.append("func (e *%s) %s(%sopts ...CallOption) error {" % (t, go, formals))
-        lines.append("\t_, err := modelOf(e).fit(%s, %s, %s, opts)" % (var, x_arg, y_arg))
-        lines.append("\treturn err")
+        lines.append("\treturn errOf(modelOf(e).fit(%s, %s, %s, opts))" % (var, x_arg, y_arg))
         lines.append("}")
     elif m["op"] == "FIT":
         rt = fit_output_type(m, o)
@@ -1583,8 +1579,10 @@ def admit_method_go(names, t, m, var, made, call_options):
         formals.append(formal)
         sends.append(send)
         param_args[p["name"]] = formal.split(" ")[0]
+    # the array block: the call's two arguments, and for a named one the statements that make them
+    block, arrs, keys_arg = [], "arrs_", "keys_"
     if variadic == "named" and len(named) == 1 and named[0][0] == "list":
-        block = "arrs_, keys_ := namedArrays(%s)" % keys
+        block = ["\tarrs_, keys_ := namedArrays(%s)" % keys]
     elif variadic == "named":
         # (lane fix-cpp-args: the declared arrays under their names, an optional nil one left out, then each map's
         # entries in sorted key order, a key the block already holds skipped: Python's _dict_of_block)
@@ -1599,20 +1597,19 @@ def admit_method_go(names, t, m, var, made, call_options):
                 # X_train / y_train by POSITION (conformal_member `_array(call, 0, ...)`), so leaving a nil X_train
                 # out put y_train in slot 0, read as X_train; a nil slot is the core's "missing required argument")
                 steps.append("arrs_, keys_ = append(arrs_, %s), append(keys_, %s)" % (arg, go_str(core)))
-        block = "\n\t".join(steps)
+        block = ["\t" + step for step in steps]
     elif len([f for f, _ in order if f != "one"]) > 1 or any(f in ("held", "held_by") for f, _ in order):
         # (lane adapt2: the held arrays and the caller's lists, appended in the declared order; adapters4: another
         # estimator's held arrays through heldOf, an estimator param given only as an option passing none)
-        parts = ["[]Array{}"]
+        arrs, keys_arg = "[]Array{}", "nil"
         for form, arg in order:
             item = {"held": "modelOf(e).heldArrays()...", "list": "%s..." % arg, "one": arg,
                     "held_by": "heldOf(%s)..." % param_args.get(arg, "nil")}[form]
-            parts = ["append(%s, %s)" % (parts[0], item)]
-        block = "arrs_, keys_ := %s, []string(nil)" % parts[0]
+            arrs = "append(%s, %s)" % (arrs, item)
     elif variadic:
-        block = "arrs_, keys_ := append([]Array{%s}, %s...), []string(nil)" % (", ".join(arrays), variadic)
+        arrs, keys_arg = "append([]Array{%s}, %s...)" % (", ".join(arrays), variadic), "nil"
     else:
-        block = "arrs_, keys_ := []Array{%s}, []string(nil)" % ", ".join(arrays)
+        arrs, keys_arg = "[]Array{%s}" % ", ".join(arrays), "nil"
     opts = "append([]CallOption{%s}, opts...)" % ", ".join(sends) if sends else "opts"
     outs = [o for o in m.get("outputs") or []]
     kinds = [o.get("kind") for o in outs]
@@ -1626,19 +1623,19 @@ def admit_method_go(names, t, m, var, made, call_options):
     if call_options:
         doc += ". Its keyword options: %s" % ", ".join(call_options)
     lines = []
-    call = "modelOf(e).callAdmit(%s, arrs_, keys_, %s, %s)" % (var, admit_outs_go(m), opts)
+    call_args = "%s, %s, %s, %s, %s" % (var, arrs, keys_arg, admit_outs_go(m), opts)
+    call = "modelOf(e).callAdmit(%s)" % call_args
     sig = ", ".join(formals + ["opts ...CallOption"])
     if holds_arg and not (not outs or set(kinds) <= {"none"}):
         raise ValueError("Go template: %s: a method holding arrays (\"holds\") answers nothing" % m["name"])
     if not outs or set(kinds) <= {"none"}:
         # (lane w667: the added arrays kept with the held ones once the core took them)
-        keep = ["\tif err == nil {", "\t\tmodelOf(e).holdMore(%s)" % holds_arg, "\t}"] if holds_arg else []
-        lines += [doc + ".", "func (e *%s) %s(%s) error {" % (t, go, sig), "\t" + block,
-                  "\t_, err := " + call] + keep + ["\treturn err", "}", ""]
+        last = ["\t_, err := " + call, "\tif err == nil {", "\t\tmodelOf(e).holdMore(%s)" % holds_arg, "\t}",
+                "\treturn err"] if holds_arg else ["\treturn errOf(%s)" % call]
+        lines += [doc + ".", "func (e *%s) %s(%s) error {" % (t, go, sig)] + block + last + ["}", ""]
     elif kinds == ["self"]:
-        lines += [doc + "; it returns the object.", "func (e *%s) %s(%s) (*%s, error) {" % (t, go, sig, t),
-                  "\t" + block, "\tif _, err := %s; err != nil {" % call, "\t\treturn nil, err", "\t}",
-                  "\treturn e, nil", "}", ""]
+        lines += [doc + "; it returns the object.", "func (e *%s) %s(%s) (*%s, error) {" % (t, go, sig, t)] + block + [
+                  "\treturn selfOr(e, errOf(%s))" % call, "}", ""]
     elif len(outs) == 1 and kinds[0] == "data" and (method_output_nested(outs[0]) or outs[0].get("per_output")):
         # (lane w651, a parity defect the cross-language state case met: a PER-OUTPUT output, ImportedProgram.Run's
         # `outputs`, is answered by the core as the LIST "outputs" of "outputs.<k>" (core/member_result.mojo
@@ -1649,26 +1646,19 @@ def admit_method_go(names, t, m, var, made, call_options):
         # read by the one nested reader by its name. (Deleted, lane thin6-g1: the []int64 / []float64 wrap of the old
         # plain field, output_container / container_word.)
         lines += [doc + "; it returns %s as the core nests it (Items; Tuple for a tuple)." % outs[0].get("name"),
-                  "func (e *%s) %s(%s) (Output, error) {" % (t, go, sig), "\t" + block,
-                  "\tr, err := " + call, "\tif err != nil {", "\t\treturn Output{}, err", "\t}",
-                  "\to, _ := r.Outputs.Get(%s)" % go_str(outs[0].get("name")), "\treturn o, nil", "}", ""]
+                  "func (e *%s) %s(%s) (Output, error) {" % (t, go, sig)] + block + [
+                  "\treturn modelOf(e).admitOutput(%s, %s)" % (go_str(outs[0].get("name")), call_args), "}", ""]
     elif len(outs) == 1 and kinds[0] in ADMIT_SINGLE:
         k, ty = kinds[0], ADMIT_SINGLE[kinds[0]]
-        take = {"tensor": "r.Words[0]", "int": "r.Words[0]", "state": "r.States[0]", "scalar": "r.Value"}.get(k)
+        take = {"tensor": "admitWord(%s)" % call, "int": "admitWord(%s)" % call, "state": "admitState(%s)" % call,
+                "scalar": "admitValue(%s)" % call,
+                "data": "modelOf(e).admitArray(%s, %s)" % (go_str(outs[0].get("name")), call_args)}[k]
         lines += [doc + "; it returns %s (%s)." % (outs[0].get("name"), k),
-                  "func (e *%s) %s(%s) (%s, error) {" % (t, go, sig, ty), "\t" + block,
-                  "\tr, err := " + call, "\tif err != nil {",
-                  "\t\treturn %s, err" % {"int64": "0", "float64": "0", "Estimator": "nil", "Array": "nil"}[ty], "\t}"]
-        if take is not None:
-            lines.append("\treturn %s, nil" % take)
-        else:
-            lines += ["\tif o, ok := r.Outputs.Get(%s); ok {" % go_str(outs[0].get("name")), "\t\treturn o.Array, nil",
-                      "\t}", "\treturn nil, nil"]
-        lines += ["}", ""]
+                  "func (e *%s) %s(%s) (%s, error) {" % (t, go, sig, ty)] + block + ["\treturn " + take, "}", ""]
     else:
         lines += [doc + "; its outputs (%s), in order: tensor / int words and states by index, tensors and data by "
                   "name, a scalar as Value." % ", ".join("%s (%s)" % (o.get("name"), o.get("kind")) for o in outs),
-                  "func (e *%s) %s(%s) (*AdmitResult, error) {" % (t, go, sig), "\t" + block,
+                  "func (e *%s) %s(%s) (*AdmitResult, error) {" % (t, go, sig)] + block + [
                   "\treturn " + call, "}", ""]
     return lines
 
@@ -2829,8 +2819,8 @@ def function_go(names, f):
         out += steps
         call = "%s.call(arrays_, opts)" % var
     if answer is not None:
-        out += ["\tanswer_, err_ := %s" % call, "\tif err_ != nil {", "\t\treturn %s{}, err_" % state_type, "\t}",
-                "\theld_, err_ := answeredFit(%s, answer_, opts)" % object_row(answer),
+        # (runtime_objects.go answeredCall: this same call, and the object of what it answers)
+        out += ["\theld_, err_ := answeredCall(%s, %s)" % (object_row(answer), call.replace(".call(", ", ", 1)[:-1]),
                 "\treturn %s{held_}, err_" % state_type]
     elif state_type is None:
         out.append("\treturn %s" % call)
@@ -2898,6 +2888,9 @@ def functions_go(plans, names):
                                                                            for p in rc.get("parts") or [])
                 if rc.get("parts") else ""), "type %s = Outputs" % classes[rc["name"]], ""]
     bodies = plan.method_bodies(functions)
+    # every function's data, a line each, one after another (each of a function's lines opens with it and a blank: gofmt
+    # keeps `var` lines without a doc together, and a blank before the documented function)
+    cells, before = [], len(out)
     for f in functions:
         # lane FIX-TEMPLATES: a function Go cannot name or map is LEFT with its reason (its conformance entry is then a
         # skip: function_cases_go reads `made`), never a raise
@@ -2906,8 +2899,10 @@ def functions_go(plans, names):
         except (ValueError, KeyError, TypeError) as why:
             out += ["// LEFT: %s: %s" % (f["path"], " ".join(str(why).split())), ""]
             continue
-        out += lines
+        cells.append(lines[0])
+        out += lines[2:]
         made[f["path"]] = var
+    out[before:before] = cells + [""] if cells else []
     try:
         out += frozen_go(names, [f for f in functions if f["path"] in made])
     except (ValueError, KeyError) as why:
@@ -3039,6 +3034,10 @@ def objects_go(names, functions):
     def strings(items):
         return "[]string{%s}" % ", ".join(go_str(n) for n in items) if items else "nil"
 
+    def one_line(var, typ, fields):
+        """A row of data as one `var` line: its fields that hold something."""
+        return "var %s = &%s{%s}" % (var, typ, ", ".join("%s: %s" % kv for kv in fields if kv[1] not in ("nil", '""')))
+
     def value(v):
         return "Bool(%s)" % ("true" if v else "false") if isinstance(v, bool) else \
             "Int(%d)" % v if isinstance(v, int) else "Str(%s)" % go_str(v)
@@ -3088,12 +3087,11 @@ def objects_go(names, functions):
         fit_arrays, fit_values = split(o["fit"], set(o["fit_takes"])) if o["fit"] else ("nil", "nil")
         typ = types[o["makes"]]
         ctor = None if o["same_name"] else names.take("New" + go_name(pascal(o["module"]) + pascal(o["name"]), "function"), "the constructor of %s" % path)
-        out += ["var %s = &objectRow{" % vars_[o["name"]],
-                "\tname: %s, makes: %s," % (go_str(path), go_str("%s.%s" % (o["module"], o["makes"]))),
-                "\tfit: %s, fitArrays: %s, fitValues: %s," % (fn_var(o["fit"]) if o["fit"] else "nil", fit_arrays, fit_values),
-                "\tkeeps: %s, numbers: %s," % (strings([k for k, _ in o["keeps"]]), strings([k for k, v in o["keeps"] if v])),
-                "\ttakes: %s, holds: %s," % (strings(values), strings(o["holds"])),
-                "\tdefaults: %s," % rules(o["defaults"]), "}", ""]
+        out += [one_line(vars_[o["name"]], "objectRow", [
+            ("name", go_str(path)), ("makes", go_str("%s.%s" % (o["module"], o["makes"]))),
+            ("fit", fn_var(o["fit"]) if o["fit"] else "nil"), ("fitArrays", fit_arrays), ("fitValues", fit_values),
+            ("keeps", strings([k for k, _ in o["keeps"]])), ("numbers", strings([k for k, v in o["keeps"] if v])),
+            ("takes", strings(values)), ("holds", strings(o["holds"])), ("defaults", rules(o["defaults"]))]), ""]
         if ctor is None:
             continue
         optional = [n for n in arrays if specs[n][1]["optional"]]
@@ -3123,17 +3121,15 @@ def objects_go(names, functions):
             own_arrays = [a for a in m["own"] if a["array"]]
             own_values = [a for a in m["own"] if not a["array"]]
             got_arrays, got_values = split(f, set(m["held"]) | {a["argument"] for a in m["own"]})
-            out += ["var %s = &objectMethod{" % var,
-                    "\tname: %s, fn: %s," % (go_str(m["name"]), fn_var(f)),
-                    "\tarrays: %s, values: %s," % (got_arrays, got_values),
-                    "\town: []ownValue{%s}," % ", ".join("{%s, %s, %s}" % (
-                        go_str(a["name"]), go_str(a["argument"]), "true" if a["held"] else "false") for a in own_values),
-                    "\tanswers: %s, sets: %s," % (vars_[m["answers"]] if m["answers"] else "nil", rules(m["sets"])),
-                    "\tkeeps: %s, numbers: %s," % (strings([k for k, _ in m["keeps"]]),
-                                                   strings([k for k, v in m["keeps"] if v])),
-                    "\treplaces: %s, drops: %s," % (strings([a["argument"] for a in m["own"] if a["replaces"]]),
-                                                    strings(m["drops"])),
-                    "}", ""]
+            out += [one_line(var, "objectMethod", [
+                ("name", go_str(m["name"])), ("fn", fn_var(f)), ("arrays", got_arrays), ("values", got_values),
+                ("own", "[]ownValue{%s}" % ", ".join("{%s, %s, %s}" % (
+                    go_str(a["name"]), go_str(a["argument"]), "true" if a["held"] else "false") for a in own_values)
+                 if own_values else "nil"),
+                ("answers", vars_[m["answers"]] if m["answers"] else "nil"), ("sets", rules(m["sets"])),
+                ("keeps", strings([k for k, _ in m["keeps"]])), ("numbers", strings([k for k, v in m["keeps"] if v])),
+                ("replaces", strings([a["argument"] for a in m["own"] if a["replaces"]])),
+                ("drops", strings(m["drops"]))]), ""]
             formals = [formal(a["name"], spec[a["argument"]]) for a in own_arrays] + ["opts ...Option"]
             own = "map[string][]Array{%s}" % ", ".join(
                 "%s: %s" % (go_str(a["argument"]), items(a["name"], spec[a["argument"]]))

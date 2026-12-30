@@ -156,7 +156,7 @@ def test_the_constructor_takes_one_typed_parameter_struct():
     # every generated method reads its model through modelOf (runtime.go), which reads the struct's FIRST field: a nil
     # receiver gets the runtime's nil-model refusal, Fit's included, with no guard of a method's own
     assert ("func (e *T) Fit(x Array, opts ...CallOption) error {\n"
-            "\t_, err := modelOf(e).fit(tFitMethod, x, nil, opts)") in text
+            "\treturn errOf(modelOf(e).fit(tFitMethod, x, nil, opts))\n}") in text
     assert "if e == nil" not in text and "e.base()" not in text
     assert "type T struct {\n\t*Model\n" in text
     assert "func TAlpha(" not in text and "func TSeedNone(" not in text
@@ -543,9 +543,36 @@ def test_a_per_output_output_returns_the_nested_output():
     text = render(manifest([estimator("Prog", methods=[method(), run])]))[ESTIMATORS]
     head = next(line for line in text.splitlines() if line.startswith("func (e *Prog) Run("))
     assert head.endswith(" (Output, error) {"), head
-    assert '\to, _ := r.Outputs.Get("outputs")\n\treturn o, nil\n' in text
+    assert ('\treturn modelOf(e).admitOutput("outputs", progRunMethod, arrs_, keys_, []admitOut{{kind: "data"}}, opts)\n'
+            in text)
     # (lane w929) a named block of one list is the caller's map, its entries under their names
     assert "\tarrs_, keys_ := namedArrays(arrays)\n" in text
+
+
+def test_an_admit_method_is_one_call_and_its_one_output():
+    """Each single-output kind is one line over runtime_admit.go's helper of that kind; the Go types stay as they were."""
+    want = {"tensor": ("(int64, error)", "admitWord(%s)"), "int": ("(int64, error)", "admitWord(%s)"),
+            "state": ("(Estimator, error)", "admitState(%s)"), "scalar": ("(float64, error)", "admitValue(%s)"),
+            "none": ("error", "errOf(%s)"), "self": ("(*Est, error)", "selfOr(e, errOf(%s))"),
+            "data": ("(Array, error)", None)}
+    runtime = "".join((ROOT / "go" / "mojolearn" / name).read_text() for name in ("runtime_admit.go", "runtime_params.go"))
+    for kind, (ret, body) in want.items():
+        m = admit("run", ["a"])
+        m["outputs"] = [{"name": "out", "kind": kind, "dtype": "F32"}]
+        text = render(manifest([estimator("Est", methods=[method(), m])]))[ESTIMATORS]
+        out = '{kind: "state", class: ""}' if kind == "state" else '{kind: "%s"}' % kind
+        given = "estRunMethod, []Array{a}, nil, []admitOut{%s}, opts" % out
+        answer = 'modelOf(e).admitArray("out", %s)' % given if body is None else body % (
+            "modelOf(e).callAdmit(%s)" % given)
+        assert "func (e *Est) Run(a Array, opts ...CallOption) %s {\n\treturn %s\n}\n" % (ret, answer) in text, kind
+        helper = answer.split("(e).")[1].split("(")[0] if body is None else answer.split("(")[0]
+        assert "func %s" % helper in runtime or ") %s(" % helper in runtime, helper
+
+
+def test_the_functions_data_stand_together_before_the_functions():
+    fs = [function(), dict(function(), path="m.g", name="g")]
+    text = render(manifest(functions=fs))[FUNCTIONS]
+    assert 'var fnMF = &function{path: "m.f"}\nvar fnMG = &function{path: "m.g"}\n\n// MF is m.f: ' in text
 
 
 def test_a_named_block_optional_array_is_left_out_when_nil():
