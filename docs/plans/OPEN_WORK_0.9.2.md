@@ -1017,13 +1017,16 @@ not run (branch lane/w1176; the designs `~/mojolearn-evidence/w1176/fusion.md` a
 - the default run of a program reads the passes' description where they rewrite (it ran the captured program);
 - `fast` alone, each behind a define, default off: structural merges through differentiated values, scale factors folded
   across a rounding.
-ALL OF IT IS OPT-IN, DEFAULT OFF, until measured (the orchestrator's decision, 2026-12-30, by AGENTS.md "Experiments"
-and "No refactor adds cost on a hot path": equal bits make a pass eligible to be the `identical` default, the A/B makes
-it one): `-D MOJOLEARN_GRAPH_CHAIN_FUSION` (the chain) and `-D MOJOLEARN_GRAPH_DEFAULT_PASSES` (the default run and the
+THE DEFAULT (the orchestrator's decision, 2026-12-30, after Andrew asked whether we were too cautious; each pass's class
+with its proof: `~/mojolearn-evidence/w1176/passes.tsv`): what only REMOVES work is on without a timing: a program's
+default run and the part of a fit's step no gradient reaches compute a repeated operation once, from a description kept
+with the program (`-D MOJOLEARN_GRAPH_DUPLICATES_OFF`, `-D MOJOLEARN_GRAPH_STEP_DESCRIPTION_OFF` end it).
+WHAT EXCHANGES OPERATIONS FOR OTHERS IS OPT-IN, DEFAULT OFF, until measured (composed views and reshapes, maps moved
+before an expansion, the chain: equal bits make a pass eligible to be the `identical` default, the A/B makes it one): `-D MOJOLEARN_GRAPH_CHAIN_FUSION` (the chain) and `-D MOJOLEARN_GRAPH_DEFAULT_PASSES` (the default run and the
 fit's step read the passes' description), both accepted by an `identical` build; rows in docs/apple-fast/EXPERIMENTS.md
 ("written, A/B owed on NVIDIA"), the A/B's lines in `~/mojolearn-evidence/w1176/needs.txt`, the counts in the native
-check src/checks/native_tests/autograd_chain_fusion.mojo (built with or without the defines). Without the defines a
-program's run and a fit are the statements they were, and `optimize=True` runs phase 1's five passes.
+check src/checks/native_tests/autograd_chain_fusion.mojo (built with or without the defines). Without the defines
+`optimize=True` runs phase 1's five passes.
 OPEN, each with a brief in `~/mojolearn-evidence/w1176/next/<name>.md` (its files and the one test that decides it):
 `chain_backward` (a chain a gradient flows through: the activation after a trained layer), `chain_into_reduction`,
 `chain_more_steps`, `chain_per_family` (only if Apple's shader compiler refuses the one kernel), `chain_fma_fast`,
