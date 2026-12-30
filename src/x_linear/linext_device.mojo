@@ -316,8 +316,7 @@ struct LxDevice(LxColumn):
             fold_x_fill(self.ctx, self.dy, self.y, self.n * self.tn)  # host words, or a hand-off slot (lane w923)
         if self.sw != 0 and self.n > 0:
             self.dw = self.ctx.enqueue_create_buffer[DType.float32](self.n)
-            self.ctx.enqueue_copy(dst_buf=self.dw, src_ptr=MutPointer[Float32, MutUntrackedOrigin](
-                unsafe_from_address=self.sw))
+            fold_x_fill(self.ctx, self.dw, self.sw, self.n)  # host words, or a hand-off slot (lane w1132c)
         self.ctx.synchronize()
 
     def put(mut self, dst: Int, values: List[Float32]) raises:

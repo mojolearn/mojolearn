@@ -28,6 +28,7 @@ from core.member_families import MEMBER_FAMILY_LINEAR, MEMBER_FAMILY_KERNEL_SVM,
 from core.member_families import MEMBER_FAMILY_FOREST, MEMBER_FAMILY_EXTRA_TREES, MEMBER_FAMILY_TREE
 from core.member_families import MEMBER_FAMILY_GBDT, MEMBER_FAMILY_KMEANS, MEMBER_FAMILY_NAIVE_BAYES, MEMBER_FAMILY_XCLUSTER
 from core.member_families import MEMBER_FAMILY_DENSITY, MEMBER_FAMILY_SCALER, MEMBER_FAMILY_XNEIGHBORS
+from core.member_families import MEMBER_FAMILY_LINEAR_EXT
 from core.member_family_dummy import MEMBER_FAMILY_DUMMY
 from core.member_labels import member_labels_encode, member_labels_indicator
 from core.member_labels_types import MemberLabels
@@ -194,10 +195,12 @@ def handed_weights(route: DeviceRoute, family: Int, weights: MemberMatrix, rows:
     in a slot (MEMBER_DEVICE_W_FIT) is given them there, so no other family comes here. Nothing for KMeans,
     MiniBatchKMeans, gradient boosting and DBSCAN (lane w1132b): the host door tests no weights of theirs either, the member
     does what it does to a host array of them, where they lie; nor for StandardScaler (lane w1132c), whose fit tests their
-    shape and whose program tests them finite, nor for the dummies, whose fits test them there. OneClassSVM's length and sign
+    shape and whose program tests them finite, nor for the dummies, whose fits test them there, nor for the multi-task and RANSAC
+    regressors, whose fits test their length alone. OneClassSVM's length and sign
     (cluster/xneighbors_admit.mojo `ocsvm_check_weights`): a negative weight, not a NaN."""
     if (family == MEMBER_FAMILY_KMEANS or family == MEMBER_FAMILY_XCLUSTER or family == MEMBER_FAMILY_GBDT
-            or family == MEMBER_FAMILY_DENSITY or family == MEMBER_FAMILY_SCALER or family == MEMBER_FAMILY_DUMMY):
+            or family == MEMBER_FAMILY_DENSITY or family == MEMBER_FAMILY_SCALER or family == MEMBER_FAMILY_DUMMY
+            or family == MEMBER_FAMILY_LINEAR_EXT):
         return
     if family == MEMBER_FAMILY_XNEIGHBORS:
         if weights.rows * weights.cols != rows:
