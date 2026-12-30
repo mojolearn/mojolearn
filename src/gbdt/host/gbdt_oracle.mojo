@@ -134,7 +134,6 @@ the core verify (core/schema/verify_lanes*.json; old tools/identity_break.py at 
 from gbdt.options.catboost_options import infinite_score_message
 from std.math import exp, floor, fma, isfinite, log, log2, sqrt
 from std.memory import bitcast
-from std.sys.compile import is_defined
 from core.fit_loop_clock import FitLoop, fit_loop_start, fit_loop_stop
 from core.host_halving import host_halving_fold
 from core.host_parallel import (
@@ -293,10 +292,8 @@ comptime GBDT_BOOT_SEEDS = 65536
 
 #: `ftz` flushes only under IDENTICAL (`checks/numerics.mojo`); `_ftz_lanes` follows it.
 comptime GBDT_HOST_FTZ_ON = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
-comptime GBDT_HOST_BINARIZE_LINEAR = is_defined[
-    "MOJOLEARN_GBDT_HOST_BINARIZE_LINEAR"
-]()
-"""A/B receipt only: restore the pre-optimization linear border scan."""
+# TOMBSTONE: MOJOLEARN_GBDT_HOST_BINARIZE_LINEAR (old path: the linear border scan of the CPU column, no A/B recorded; the CPU is never raced) deleted 2026-12-30 by lane/w1140; code recoverable at 817c7d385c.
+# Restore: git apply experiments/removed/MOJOLEARN_GBDT_HOST_BINARIZE_LINEAR.patch; record in docs/TOMBSTONES.md.
 
 #: `MSE_BLOCK_SIZE` (`pointwise_targets.mojo:143`), the target kernel's block.
 comptime GBDT_MSE_BLOCK = 256
@@ -1213,21 +1210,15 @@ def _binarize_columns(
                 # ceil(log2(nb)) comparisons.  Keep the comparison written
                 # as `border < v` so signed zero and equality retain the
                 # exact `v > border` semantics above.
-                var index = UInt32(0)
-                comptime if GBDT_HOST_BINARIZE_LINEAR:
-                    for b in range(nb):
-                        if v > borders[unsafe_offset=b]:
-                            index += 1
-                else:
-                    var lo = 0
-                    var hi = nb
-                    while lo < hi:
-                        var mid = lo + (hi - lo) // 2
-                        if borders[unsafe_offset=mid] < v:
-                            lo = mid + 1
-                        else:
-                            hi = mid
-                    index = UInt32(lo)
+                var lo = 0
+                var hi = nb
+                while lo < hi:
+                    var mid = lo + (hi - lo) // 2
+                    if borders[unsafe_offset=mid] < v:
+                        lo = mid + 1
+                    else:
+                        hi = mid
+                var index = UInt32(lo)
                 c_p[unsafe_offset=base + r] = c_p[unsafe_offset=base + r] | ((index & mask) << shift)
 
     host_parallelize(rows, units)
