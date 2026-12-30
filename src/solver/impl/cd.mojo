@@ -140,7 +140,7 @@ from checks.numerics import identical_mul_add
 from checks.numerics import identical_mul64  # lane w520-s1a: tol ||y||^2, the gap's threshold
 from solver.impl.cd_stop import (  # the stopping rule and the soft-threshold's constants, one body for every route
     CD_IDN_GRAM_EPOCHS, CD_IDN_GRAM_POLL, CD_SQUARED_GUARD, cd_gap_gram, cd_gap_value, cd_host_words, cd_l1_floor,
-    cd_label_norm2, cd_sweep_candidate,
+    cd_label_norm2, cd_queue_words, cd_queued_words, cd_sweep_candidate,
 )
 from gemm.checks.gemm_identical import (
     APPLE_LEAF_PREFETCH,
@@ -825,16 +825,24 @@ def cd_gap_rows(
     var rb = residual.create_sub_buffer[DType.float32](0, n_rows)
     identical_gemm_into(ctx, rr, residual, rb, gws, 1, 1, n_rows, OP_NT)
     identical_gemm_into(ctx, ry, residual, labels, gws, 1, 1, n_rows, OP_NT)
-    var vx = cd_host_words(ctx, xtr, n_cols)
-    var vr = cd_host_words(ctx, rr, 1)
-    var vy = cd_host_words(ctx, ry, 1)
-    var vw = cd_host_words(ctx, coef, n_cols)
+    # one staging buffer and one wait for the four runs (a check read them one after another, each with its own)
+    var h = ctx.enqueue_create_host_buffer[DType.float32](2 * n_cols + 2)
+    cd_queue_words(ctx, xtr, n_cols, h, 0)
+    cd_queue_words(ctx, coef, n_cols, h, n_cols)
+    cd_queue_words(ctx, rr, 1, h, 2 * n_cols)
+    cd_queue_words(ctx, ry, 1, h, 2 * n_cols + 1)
+    ctx.synchronize()
+    var vx = cd_queued_words(h, 0, n_cols)
+    var vw = cd_queued_words(h, n_cols, n_cols)
+    var v_rr = Float64(h.unsafe_ptr().unsafe_load(2 * n_cols))
+    var v_ry = Float64(h.unsafe_ptr().unsafe_load(2 * n_cols + 1))
+    _ = h^
     _ = rb^
     _ = gws^
     _ = xtr^
     _ = rr^
     _ = ry^
-    return cd_gap_value(vx, vw, vr[0], vy[0], Float64(l1), Float64(l2), positive)
+    return cd_gap_value(vx, vw, v_rr, v_ry, Float64(l1), Float64(l2), positive)
 
 
 def cd_warm_residual(
