@@ -238,7 +238,6 @@ from core.member_families import MEMBER_FAMILY_CHOLESKY  # lane w1132b: `_member
 from core.member_families import MEMBER_FAMILY_CONFORMAL  # lane w1143: `_member_reads`
 from core.member_families import MEMBER_FAMILY_CNN, MEMBER_FAMILY_STATESPACE  # lane w1145: `_member_reads_x`, `_member_reads_y`
 from core.member_families import MEMBER_FAMILY_SEQMC  # lane w1150: `_member_reads_x`
-from core.host_only_fits import host_only_targets  # lane w1145: `_member_reads_y`
 from core.member_abi import MEMBER_OP_FIT, MEMBER_OP_PARTIAL_FIT  # lanes w1090, w1108: `_member_reads_y`, `_member_reads_w`
 from core.member_abi import MEMBER_OP_SCORE  # lane w1143: the same two
 from core.cast_in import CAST_KIND_UNSIGNED, CAST_KIND_FLOAT
@@ -7652,11 +7651,6 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                        or plan.member.op == MEMBER_OP_SCORE)
         if not fitting and (self._member_asked(plan, rec, lent) & 256) == 0:
             return 0
-        if rec.member.on_gpu:
-            var reason = host_only_targets(rec.member.family, plan.member.class_name, plan.member.op)
-            if reason.byte_length() > 0:
-                raise Error("NotImplementedError: mojolearn: " + plan.member.class_name + " does not read a session's tensor as y: "
-                    + reason + ". Give y as numbers (Session.numpy of the tensor)")
         var x_at = -1
         for j in range(len(plan.array_keys)):  # small-loop(the call's array arguments: a few)
             if plan.array_keys[j] == "X" and plan.args.forms[j] == FN_ARG_INPUT:

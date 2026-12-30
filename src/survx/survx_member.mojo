@@ -150,7 +150,10 @@ from survx.rsf_run import (
 from survx.rsf_words import (
     RSF_OP_GRID, RSF_OP_FIT, RSF_OP_PREDICT, RSF_OP_RESIDENT, RSF_OP_PREDICT_RESIDENT, RSF_OP_OOB, GI_T, GI_LEN, FI_LEN,
     PW_MISSING, QW_MISSING,
+    RUN_RSF_GRID, RGW_N, RGW_Y, RGW_CODES, RGW_TIMES, RGW_INFO, RGW_LEN, RSF_FIT_READS_SLOT_CODES,  # lane w1179
 )
+from core.member_device_io import MemberHandoff, member_handoff_columns, member_handoff_home, member_words_view  # lane w1179
+from core.member_predict_dst import member_left_keep
 from ensemble.missing_side import (
     MISSING_SIDE_LEFT, MISSING_SIDE_RIGHT, missing_column, missing_side, missing_word, missing_word_bound,
 )
@@ -1222,7 +1225,8 @@ def _rsf_columns(forest: SurvxForest) -> Int:
 
 
 def _rsf_split_columns(y: MemberMatrix, ev: List[Float32], tm: List[Float32], n: Int):
-    """y's (event, time) rows into the two columns the door reads as the structured array's fields, over row tasks."""
+    """y's (event, time) rows into the two columns the door reads as the structured array's fields, over row tasks. A time of
+    -0.0 is the time +0.0 (the grid holds one of the two: survx/rsf_grid_device.mojo holds this one)."""
     var src = _F32P(unsafe_from_address=y.data)
     var ep = _F32P(unsafe_from_address=Int(ev.unsafe_ptr()))
     var tp = _F32P(unsafe_from_address=Int(tm.unsafe_ptr()))
@@ -1232,9 +1236,35 @@ def _rsf_split_columns(y: MemberMatrix, ev: List[Float32], tm: List[Float32], n:
     def split(unit: Int) {imm src, imm ep, imm tp, imm n, imm chunk}:
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
             ep[unsafe_offset=i] = src[unsafe_offset=2 * i]
-            tp[unsafe_offset=i] = src[unsafe_offset=2 * i + 1]
+            var time = src[unsafe_offset=2 * i + 1]
+            tp[unsafe_offset=i] = time if time != Float32(0) else Float32(0)
 
     host_parallelize(split, tasks)
+
+
+def _rsf_grid_there(call: _CallPtr, y: MemberMatrix, times: Int, codes: Int) raises -> Int:
+    """The grid of a y whose (event, time) rows lie in a slot (lane w1179; survx/rsf_grid_device.mojo): the codes into the
+    slot the word `codes` names, the distinct event times into the host words at `times`; their count. A y the fit refuses
+    is read home for the refusal alone, whose words name the sample (`rsf_check_labels`)."""
+    var n = y.rows
+    var said = List[Int](length=1, fill=0)
+    var words = List[Int](length=RGW_LEN, fill=0)
+    words[0] = RUN_RSF_GRID
+    words[RGW_N] = n
+    words[RGW_Y] = y.data
+    words[RGW_CODES] = codes
+    words[RGW_TIMES] = times
+    words[RGW_INFO] = Int(said.unsafe_ptr())
+    _device_run(call, Int(words.unsafe_ptr()), len(words))
+    _ = len(words)  # read in place by the entry above
+    if said[0] < 0:
+        var home = member_handoff_home(call[].route, member_word_view(y.data, n, 2))
+        var ev = List[Float32](unsafe_uninit_length=n)
+        var tm = List[Float32](unsafe_uninit_length=n)
+        _rsf_split_columns(member_words_view(home, n, 2), ev, tm, n)
+        rsf_check_labels(Int(ev.unsafe_ptr()), Int(tm.unsafe_ptr()), n)
+        raise Error("RuntimeError: mojolearn: internal error (please report it): the device refused a y the host takes")
+    return said[0]
 
 
 def _rsf_oob(call: _CallPtr, table: EntryRef, mut forest: SurvxForest, n: Int, d: Int, n_trees: Int, slots: Int,
@@ -1245,7 +1275,8 @@ def _rsf_oob(call: _CallPtr, table: EntryRef, mut forest: SurvxForest, n: Int, d
     regenerated from its seed, the random forest's out-of-bag walk; host or device image); then `oob_score_`, Harrell's
     concordance of those predictions with the training (event, time) at scikit-survival's tied_tol 1e-8, by the
     library's one concordance body (survival/metrics.mojo `pair_counts`: the survival request RUN_PAIRS on the host
-    column, the survival GPU image's table on a GPU column). Runs once per fit, only when asked."""
+    column, the survival GPU image's table on a GPU column). Runs once per fit, only when asked. A y in a slot (lane w1179):
+    its two columns in slots of their own, which that table widens where they lie; `ev` and `tm` are then empty."""
     var pred = List[Float64](unsafe_uninit_length=max(n, 1))
     var counts = List[Int32](unsafe_uninit_length=max(n, 1))
     var oa: List[Int] = [call[].x.data, Int(forest.offsets.unsafe_ptr()), _rsf_columns(forest),
@@ -1255,8 +1286,18 @@ def _rsf_oob(call: _CallPtr, table: EntryRef, mut forest: SurvxForest, n: Int, d
     var of: List[Float64] = [max_samples]
     _ = entry_ref_call(table, RSF_OP_OOB, oa, ow, of)
     # the training (event, time) as float64 words (the concordance body's), over row tasks
-    var t64 = List[Float64](unsafe_uninit_length=max(n, 1))
-    var e64 = List[Float64](unsafe_uninit_length=max(n, 1))
+    var there = call[].y.data < 0
+    var t64 = List[Float64](unsafe_uninit_length=0 if there else max(n, 1))
+    var e64 = List[Float64](unsafe_uninit_length=0 if there else max(n, 1))
+    var columns = List[MemberLeft]()
+    var t_at = Int(t64.unsafe_ptr())
+    var e_at = Int(e64.unsafe_ptr())
+    if there:
+        var y = member_word_view(call[].y.data, n, 2)
+        e_at = member_left_keep(columns, member_handoff_new(call[].route, n, 1))
+        t_at = member_left_keep(columns, member_handoff_new(call[].route, n, 1))
+        member_handoff_columns(call[].route, y, [Int32(0)], columns[0].slot.view(), 0, 1.0)
+        member_handoff_columns(call[].route, y, [Int32(1)], columns[1].slot.view(), 0, 1.0)
     var tp = F64P(unsafe_from_address=Int(t64.unsafe_ptr()))
     var ep = F64P(unsafe_from_address=Int(e64.unsafe_ptr()))
     var ts = _F32P(unsafe_from_address=Int(tm.unsafe_ptr()))
@@ -1269,12 +1310,13 @@ def _rsf_oob(call: _CallPtr, table: EntryRef, mut forest: SurvxForest, n: Int, d
             tp[unsafe_offset=i] = Float64(ts[unsafe_offset=i])
             ep[unsafe_offset=i] = Float64(es[unsafe_offset=i])
 
-    host_parallelize(widen, tasks)
+    if not there:
+        host_parallelize(widen, tasks)
     var pc = List[Float64](length=PC_WORDS, fill=0.0)
     var req = MetricRequest(RUN_PAIRS)
     req.n = n
-    req.t = Int(t64.unsafe_ptr())
-    req.e = Int(e64.unsafe_ptr())
+    req.t = t_at
+    req.e = e_at
     req.risk = Int(pred.unsafe_ptr())
     req.negate = False  # the prediction is a risk (higher: an earlier event), scikit-survival's estimate
     req.tol = SURVX_RSF_OOB_TIED_TOL
@@ -1293,6 +1335,7 @@ def _rsf_oob(call: _CallPtr, table: EntryRef, mut forest: SurvxForest, n: Int, d
     _ = len(counts)
     _ = len(t64)
     _ = len(e64)
+    _ = len(columns)
     _ = len(pred)
     _ = len(ev)
     _ = len(tm)
@@ -1331,10 +1374,27 @@ def _rsf_fit(slot: _SlotPtr, call: _CallPtr) raises:
     if call[].y.rows != n:
         raise Error("ValueError: " + String(RSF_WHO) + ": y's event field must hold one value per sample ("
             + String(n) + ")")
-    var ev = List[Float32](unsafe_uninit_length=max(n, 1))
-    var tm = List[Float32](unsafe_uninit_length=max(n, 1))
-    _rsf_split_columns(call[].y, ev, tm, n)
-    rsf_check_labels(Int(ev.unsafe_ptr()), Int(tm.unsafe_ptr()), n)
+    # (lane w1179) A y IN A SLOT: its test, its grid and its codes are made there, and the codes stay for the fit
+    var there = call[].y.data < 0
+    comptime if not RSF_FIT_READS_SLOT_CODES:
+        if there:
+            raise Error("NotImplementedError: mojolearn: RandomSurvivalForest does not read a session's tensor as y in this "
+                + "build. Give y as numbers (Session.numpy of the tensor)")
+    var ev = List[Float32](unsafe_uninit_length=0 if there else max(n, 1))
+    var tm = List[Float32](unsafe_uninit_length=0 if there else max(n, 1))
+    var times = List[Float32](unsafe_uninit_length=max(n, 1))
+    var codes = List[Int32](unsafe_uninit_length=0 if there else max(n, 1))
+    var codes_there = MemberLeft(MemberHandoff())
+    var codes_at = Int(codes.unsafe_ptr())
+    var T = 0
+    if there:
+        var room = member_handoff_new(call[].route, n, 1, MEMBER_I32)
+        codes_there = MemberLeft(room^)
+        codes_at = member_x_word(codes_there.slot.view())
+        T = _rsf_grid_there(call, call[].y, Int(times.unsafe_ptr()), codes_at)
+    else:
+        _rsf_split_columns(call[].y, ev, tm, n)
+        rsf_check_labels(Int(ev.unsafe_ptr()), Int(tm.unsafe_ptr()), n)
     var max_samples = Float64(1)
     var samples_form = Int(w[9])
     if samples_form == 1:
@@ -1354,14 +1414,13 @@ def _rsf_fit(slot: _SlotPtr, call: _CallPtr) raises:
     else:
         max_features = rsf_features_real(w[7])
     var table = call[].route.third
-    var times = List[Float32](unsafe_uninit_length=max(n, 1))
-    var codes = List[Int32](unsafe_uninit_length=max(n, 1))
     var ginfo = List[Float32](length=GI_LEN, fill=Float32(0))
-    var grid_a: List[Int] = [Int(tm.unsafe_ptr()), Int(ev.unsafe_ptr()), Int(times.unsafe_ptr()),
-                             Int(codes.unsafe_ptr()), Int(ginfo.unsafe_ptr())]
-    var grid_p: List[Int] = [n]
-    _ = entry_ref_call(table, RSF_OP_GRID, grid_a, grid_p, List[Float64]())
-    var T = rsf_unique_times(ginfo[GI_T])
+    if not there:
+        var grid_a: List[Int] = [Int(tm.unsafe_ptr()), Int(ev.unsafe_ptr()), Int(times.unsafe_ptr()), codes_at,
+                                 Int(ginfo.unsafe_ptr())]
+        var grid_p: List[Int] = [n]
+        _ = entry_ref_call(table, RSF_OP_GRID, grid_a, grid_p, List[Float64]())
+        T = rsf_unique_times(ginfo[GI_T])
     var plan = rsf_fit_plan(n, d, T, n_trees, max_depth, max_leaves, n_bins, min_leaf, min_split, bootstrap, seed,
                             max_samples)
     rsf_fit_refuse(plan)
@@ -1374,7 +1433,7 @@ def _rsf_fit(slot: _SlotPtr, call: _CallPtr) raises:
     var curves = List[Float32](unsafe_uninit_length=max(cap * 2 * slots, 1))
     var node_rows = List[Int32](unsafe_uninit_length=max(cap, 1))
     var finfo = List[Float32](length=FI_LEN, fill=Float32(0))
-    var fit_a: List[Int] = [call[].x.data, Int(codes.unsafe_ptr()), Int(offsets.unsafe_ptr()), Int(colid.unsafe_ptr()),
+    var fit_a: List[Int] = [call[].x.data, codes_at, Int(offsets.unsafe_ptr()), Int(colid.unsafe_ptr()),
                             Int(quesval.unsafe_ptr()), Int(left.unsafe_ptr()), Int(curves.unsafe_ptr()),
                             Int(finfo.unsafe_ptr()), Int(node_rows.unsafe_ptr())]
     var x_missing = entry_ref_call(table, RSF_OP_FIT, fit_a, rsf_fit_ints(plan),
@@ -1408,6 +1467,7 @@ def _rsf_fit(slot: _SlotPtr, call: _CallPtr) raises:
     # every buffer the table wrote is named past the copies above (AGENTS.md part 6; the door's lane tfix-a finding)
     _ = len(times)
     _ = len(codes)
+    _ = codes_there.slot.given()
     _ = len(ginfo)
     _ = len(colid)
     _ = len(quesval)
@@ -1782,8 +1842,9 @@ def _survx_member(operation: Int, address: Int) raises -> Int:
                             | MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_Y_FIT)
                 if member_handoff_route(call[].route):
                     # (lane w1132b) its fit too: the forest's one upload and the out-of-bag walk's take the slot's word
-                    # (ensemble/device_layout.mojo `upload_forest_x`), and test it; y stays the caller's host words
-                    return _CAPABILITIES | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_X_QUERY | MEMBER_DEVICE_X_FIT
+                    # (ensemble/device_layout.mojo `upload_forest_x`), and test it; (lane w1179) its y beside it (`_rsf_grid_there`)
+                    return (_CAPABILITIES | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_X_QUERY | MEMBER_DEVICE_X_FIT
+                            | MEMBER_DEVICE_Y_FIT)
             except:
                 pass
         if member_handoff_route(call[].route):

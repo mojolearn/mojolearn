@@ -1800,6 +1800,8 @@ def _fit_weights_unread(e: SchemaEstimator, operation: Int, call: MemberCall, es
 #: x_linear/linext_words.mojo LX_KIND_RANSAC, restated (the core imports no family's words): the kind whose fit names y
 #: before X where both hold a NaN (`handed_targets`' `x_any`)
 comptime _Y_FIRST_KIND_RANSAC = 6
+#: survx/survx_member.mojo SURVX_KIND_RSF, restated: the kind whose y is (event, time) rows its member tests (`handed_targets`)
+comptime _SURVX_KIND_FOREST = 7
 
 
 @always_inline
@@ -1821,6 +1823,7 @@ def _y_wide(family: Int) -> Bool:
             or family == MEMBER_FAMILY_GP  # (lane w1132c: GaussianProcessRegressor's, gaussian_process/gp_member.mojo `_fit`)
             or family == MEMBER_FAMILY_NN_SEQUENTIAL  # (lane w1150: Sequential's targets, sequence/sequential_member.mojo)
             or family == MEMBER_FAMILY_DUMMY  # (lane w1132c: DummyRegressor's, x_prep/dummy_device.mojo)
+            or family == MEMBER_FAMILY_SURVX  # (lane w1179: RandomSurvivalForest's (event, time) rows; the others refuse them)
             or family == MEMBER_FAMILY_PREP)  # (lane w1179: RegressOut's covariates; TargetEncoder refuses a second column)
 
 
@@ -2494,7 +2497,8 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             handed_targets(plan.route, call.x, call.y, est, y_left,
                            plan.family == MEMBER_FAMILY_GBDT or plan.family == MEMBER_FAMILY_DUMMY  # (which reads no X)
                            or (plan.family == MEMBER_FAMILY_LINEAR_EXT and kind == _Y_FIRST_KIND_RANSAC),
-                           plan.family)  # (the family's own words of a non-finite y: `handed_y_words`)
+                           plan.family,  # (the family's own words of a non-finite y: `handed_y_words`)
+                           plan.family == MEMBER_FAMILY_SURVX and kind == _SURVX_KIND_FOREST)
     # lack-b3 W-OUTLIER (lane wire-core3): RadiusNeighborsClassifier given an outlier_label (NEW word [5] 2, packed by
     # the schema): the label matched to THIS fit's classes (core/member_outlier_label.mojo) and handed to the member as
     # the fit's one-array block of (column, code) pairs; lane w743: DummyClassifier's given constant the same way. Three

@@ -175,18 +175,28 @@ def handed_y_words(family: Int, est: String) -> String:
 
 
 def handed_targets(route: DeviceRoute, x: MemberMatrix, mut y: MemberMatrix, est: String,
-                   mut held: List[MemberLeft], x_any: Bool = False, family: Int = -1) raises:
+                   mut held: List[MemberLeft], x_any: Bool = False, family: Int = -1, pairs: Bool = False) raises:
     """The targets of the hand-off view `y` (rows x targets words: one column, or several for a family that reads them so)
     as a regressor reads them: float32, finite. A y that is not is refused in scikit-learn's words, X first when it is not
     finite either, as the host door refuses them. `x_any` (lane w1090c, asked by lane w1090d): the kind takes missing
     values in X (the boosting family, whose host admission tests no X), so a NaN in X is never the refusal: y alone is
-    named. `family`: the fit's, for the two whose host fit names y in words of its own (`handed_y_words`)."""
+    named. `family`: the fit's, for the two whose host fit names y in words of its own (`handed_y_words`). `pairs`: y is a
+    survival forest's (event, time) rows."""
     if family == MEMBER_FAMILY_NN_SEQUENTIAL:
         # (lane w1150) Sequential.fit reads its targets in their own type, class numbers or values, and the door tests no
         # host ones either
         return
     if family == MEMBER_FAMILY_PREP:
         # (lane w1179) TargetEncoder decides by y's own type and values, RegressOut reads int32 covariates as float32 itself
+        return
+    if pairs:
+        # (lane w1179) RandomSurvivalForest's (event, time) rows: float32, as its host fit reads them, and tested by the fit
+        # itself, whose refusals name the field and the sample (survx/survx_member.mojo `_rsf_grid_there`)
+        if y.dtype == MEMBER_I32:
+            var rows = member_y_floats(route, y)
+            y = rows.view()
+            held.append(MemberLeft(rows^))
+        y.dtype = MEMBER_F32
         return
     if y.dtype == MEMBER_I32:
         if family == MEMBER_FAMILY_GRAPH:
