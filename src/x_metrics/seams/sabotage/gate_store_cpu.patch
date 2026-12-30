@@ -4,7 +4,7 @@ diff --git a/metrics/host/cluster_entry_host.mojo b/metrics/host/cluster_entry_h
 @@ -39,6 +39,26 @@
  from metrics.host.metrics_host_entries_impl import binary_ranking_checked
  from metrics.host.metrics_oracle import host_entropy_ptr
- from metrics.label_pair_admission import metrics_check_float_pair
+ from metrics.label_pair_admission import metrics_check_float_pair, metrics_check_rows
 +from std.memory import bitcast  # SABOTAGE gate-cpu
 +from std.sys.compile import is_defined  # SABOTAGE gate-cpu
 +
