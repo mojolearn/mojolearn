@@ -1,0 +1,9 @@
+diff --git a/pharmadev/rules_sensitivity.mojo b/pharmadev/rules_sensitivity.mojo
+--- a/pharmadev/rules_sensitivity.mojo
++++ b/pharmadev/rules_sensitivity.mojo
+@@ -220,4 +220,4 @@
+         var parts = s.p.mul(sens, wide)
+         var total = s.p.sum(parts, [2])
+-        made = s.p.add(made, s.p.reshape(total, [records, states]))
++        made = s.p.sub(made, s.p.reshape(total, [records, states]))  # SABOTAGE w1120-sensitivity-term-turned: the sensitivities enter the statement with the other sign
+     return made
