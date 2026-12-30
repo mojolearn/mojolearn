@@ -287,6 +287,7 @@ from core.member_abi import MEMBER_SEEDS_LENT
 from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_DST_PREDICT
 from core.member_abi import MEMBER_DEVICE_DST_CODES  # lane w1132b: a predict's codes in an int32 slot
 from core.member_abi import MEMBER_DEVICE_W_FIT  # a OneClassSVM fit's sample weights in one
+from core.member_abi import MEMBER_DEVICE_X_QUERY  # lane w1179: LocalOutlierFactor's kneighbors
 from core.member_predict_dst import MemberLeft, member_call_at
 from core.member_device_io import member_handoff_new, member_handoff_read, member_x_word  # lane w1144: `_labels_open`
 from core.member_device_io import MemberHanded, member_handoff_finite, member_handoff_route, member_word_view
@@ -297,7 +298,7 @@ from core.member_device_io import (  # lane w1042: the transformer kinds
     member_handoff_write_list, member_identity_columns, member_is_handoff, member_words_view,
 )
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_DST_TRANSFORM
-from core.member_handed_dst import MemberHandedDst
+from core.member_handed_dst import MemberHandedDst, MemberHandedSecond, member_second_there
 from neighbors.neighbors_semi_run import xn_achi2_negative_check
 # lane w997: a tree's answer left on the device for LocalOutlierFactor's stages, in slots the member owns
 from core.fold_x_word import fold_x_word
@@ -2168,12 +2169,19 @@ def _near_fit(slot: _SlotPtr, call: _CallPtr, x: Int, rows: Int, features: Int) 
 
 
 def _near_search(call: _CallPtr, state: Int, x: Int, nq: Int, features: Int, k: Int, distances: Int) raises -> List[Int32]:
-    """kneighbors of `state`: the float32 nq x k distances into `distances`, the row numbers returned, nearest first.
-    `x` 0: the fitted rows, each left out of its own neighbours; a slot's word: the hand-off rows."""
+    """`_near_search_into` with the row numbers returned."""
+    var ids = List[Int32](length=nq * k, fill=Int32(0))
+    _near_search_into(call, state, x, nq, features, k, distances, Int(ids.unsafe_ptr()))
+    return ids^
+
+
+def _near_search_into(call: _CallPtr, state: Int, x: Int, nq: Int, features: Int, k: Int, distances: Int, ids: Int) raises:
+    """kneighbors of `state`: the float32 nq x k distances into `distances`, the int32 row numbers into `ids` (both host
+    addresses), nearest first. `x` 0: the fitted rows, each left out of its own neighbours; a slot's word: the hand-off
+    rows."""
     var inner = _near_member(call, state)
     var options: List[Float64] = [Float64(k), 1.0]
     var wide = List[Int64](length=nq * k, fill=Int64(0))
-    var ids = List[Int32](length=nq * k, fill=Int32(0))
     inner.flags = MEMBER_FAMILY_QUERY | MEMBER_FIT_OPTIONS
     inner.block = NB_QUERY_KNEIGHBORS
     inner.params = Int(options.unsafe_ptr())
@@ -2184,9 +2192,8 @@ def _near_search(call: _CallPtr, state: Int, x: Int, nq: Int, features: Int, k: 
     inner.y = MemberMatrix(Int(wide.unsafe_ptr()), nq, k, MEMBER_I64)
     _ = member_call(_near_ref(), MEMBER_OP_PREDICT, inner)
     _ = len(options)  # read through the address above
-    _ = cast_elements(Int(wide.unsafe_ptr()), HP_I64, Int(ids.unsafe_ptr()), HP_I32, nq * k)
+    _ = cast_elements(Int(wide.unsafe_ptr()), HP_I64, ids, HP_I32, nq * k)
     _ = len(wide)
-    return ids^
 
 
 def _near_there(call: _CallPtr, state: Int, x: Int, nq: Int, features: Int, k: Int, dist_word: Int, ids_word: Int) raises:
@@ -2275,51 +2282,66 @@ def _lof_k(slot: _SlotPtr, call: _CallPtr, nq: Int) raises -> Int:
     return k
 
 
-def _lof_search(slot: _SlotPtr, call: _CallPtr, nq: Int, k: Int, distances: Int) raises -> List[Int32]:
+def _lof_search(slot: _SlotPtr, call: _CallPtr, nq: Int, k: Int, distances: Int, ids: Int) raises:
     """ONE BODY with the fit (w520-s2): the LOF plan's own neighbor search (neighbors/lof_plan.mojo `LofPlan.select`,
     then `roots` for the euclidean distances) of the query rows against the fitted rows, nearest first; X not given:
     the fitted rows, each row's own entry left out (the plan's exclude_self, as the fit's). `distances` receives the
-    float32 nq x k distances; the int32 ids are returned. Once per call."""
+    float32 nq x k distances, `ids` the int32 row numbers: two host addresses, or the words of two slots, in which a GPU
+    library's search leaves them (lane w1179). Once per call."""
     var estimator = _name(slot)
     var self_query = not call[].x.given()
     var x = slot[].rows_addr if self_query else call[].x.data
     if slot[].lof_search.algorithm != NEIGHBOR_ALGORITHM_BRUTE and nq > 0:
         # audit w749a: kneighbors / kneighbors_graph under a tree word read the state's tree, as the fit did
-        var ids = List[Int32](length=nq * k, fill=Int32(0))
         if self_query:
             if not slot[].lof_search.built:
                 raise Error("ValueError: mojolearn core C API: mojolearn_member_*: this " + estimator + " state holds no tree (its fit or its import did not "
                     + "end)")
-            neighbor_tree_knn_others(slot[].lof_search, estimator, x, nq, k, distances, Int(ids.unsafe_ptr()))
+            neighbor_tree_knn_others(slot[].lof_search, estimator, x, nq, k, distances, ids)
         else:
             _lof_tree_queries(slot, call, estimator)
-            neighbor_tree_knn(slot[].lof_search, estimator, x, nq, k, distances, Int(ids.unsafe_ptr()))
-        return ids^
+            neighbor_tree_knn(slot[].lof_search, estimator, x, nq, k, distances, ids)
+        return
     if slot[].near != 0 and nq > 0:
         if not self_query:
             _lof_rows_finite(call, estimator)
-        return _near_search(call, slot[].near, 0 if self_query else x, nq, slot[].features, k, distances)
+        if ids >= 0:
+            _near_search_into(call, slot[].near, 0 if self_query else x, nq, slot[].features, k, distances, ids)
+        elif self_query:
+            _near_self_there(call, slot[].near, x, nq, slot[].features, k, distances, ids)
+        else:
+            _near_there(call, slot[].near, x, nq, slot[].features, k, distances, ids)
+        return
     var plan = LofPlan(nq, slot[].rows, slot[].features, k, self_query, slot[].unfused)
+    plan.ids_into(ids)
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        # (lane w1179) the squared distances stay where `roots` reads them (they came home, and went up again)
+        if member_handoff_route(call[].route):
+            plan.stay(call[].route)
     var driver = XnDriver(call[].route.entry.call)
     var status = plan.select(driver, x, slot[].rows_addr)
     admitted_finite_refuse(status, estimator)
     plan.roots(driver, distances)
-    return plan.indices.copy()
 
 
 def _lof_kneighbors(slot: _SlotPtr, call: _CallPtr) raises:
     """LocalOutlierFactor.kneighbors(X=None, n_neighbors=None, return_distance=True) (w520-s2; scikit-learn's
     KNeighborsMixin): option words [0] n_neighbors (-1 None), [1] return_distance. `dst` the float32 n_queries x k
-    distances (a temporary under return_distance=False when not given), `y` the int64 ids (widened once, host pool)."""
+    distances (a temporary under return_distance=False when not given), `y` the int64 ids (widened once, host pool). Both
+    in hand-off slots (lane w1179; `_both_there`), their words here: the int32 ids are left in `y`'s, which the core widens
+    there."""
     var estimator = _name(slot)
     if not slot[].fitted:
         raise Error("NotFittedError: mojolearn: call fit before kneighbors")
     var nq = _lof_query_rows(slot, call)
     var k = _lof_k(slot, call, nq)
     var return_distance = _lof_opt(call, 1, 1.0) != 0.0
-    if not call[].y.dense_host(MEMBER_I64) or call[].y.rows != nq or call[].y.cols != k:
+    var there = call[].y.data < 0
+    if not call[].y.dense_host(MEMBER_I32 if there else MEMBER_I64) or call[].y.rows != nq or call[].y.cols != k:
         raise Error("ValueError: kneighbors writes its indices into the second output, int64 n_queries x n_neighbors ("
             + String(nq) + " x " + String(k) + ")")
+    if there and call[].dst.data >= 0:
+        raise Error("TypeError: a " + estimator + " member leaves kneighbors' ids in a slot beside the distances in one")
     var scratch = List[Float32]()
     var distances = call[].dst.data
     if call[].dst.given():
@@ -2332,11 +2354,12 @@ def _lof_kneighbors(slot: _SlotPtr, call: _CallPtr) raises:
     else:
         scratch = List[Float32](length=max(nq * k, 1), fill=Float32(0.0))
         distances = Int(scratch.unsafe_ptr())
-    var ids = _lof_search(slot, call, nq, k, distances)
-    host_widen_index_i64(Int(ids.unsafe_ptr()), call[].y.data, nq * k)
-    _ = len(ids)
+    var ids = List[Int32](length=0 if there else max(nq * k, 1), fill=Int32(0))
+    _lof_search(slot, call, nq, k, distances, call[].y.data if there else Int(ids.unsafe_ptr()))
+    if not there:
+        host_widen_index_i64(Int(ids.unsafe_ptr()), call[].y.data, nq * k)
+    _ = len(ids)  # written and read through its address above
     _ = len(scratch)  # written through `distances` above
-    _ = estimator
 
 
 def _lof_kneighbors_graph(slot: _SlotPtr, call: _CallPtr) raises:
@@ -2351,7 +2374,8 @@ def _lof_kneighbors_graph(slot: _SlotPtr, call: _CallPtr) raises:
     var distance_mode = _lof_opt(call, 1, 0.0) != 0.0
     var total = nq * k
     var dist = List[Float32](length=max(total, 1), fill=Float32(0.0))
-    var ids = _lof_search(slot, call, nq, k, Int(dist.unsafe_ptr()))
+    var ids = List[Int32](length=total, fill=Int32(0))
+    _lof_search(slot, call, nq, k, Int(dist.unsafe_ptr()), Int(ids.unsafe_ptr()))
     var starts = List[Int32](length=nq + 1, fill=Int32(0))
     var data = List[Float32](length=max(total, 1), fill=Float32(1.0))
     var sp = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(starts.unsafe_ptr()))
@@ -5159,8 +5183,10 @@ def _fit_x_bits(slot: _SlotPtr, call: _CallPtr) -> Int:
     # (lane w1132b) and a NearestCentroid's class codes: every op that reads them uploads through `_buf_i`, which takes a
     # slot's word, the class counts' too; and a OneClassSVM's sample weights, whose positive rows are picked on the device
     # (x_neighbors/device_ops.mojo `op_pos_compact`)
+    # (lane w1179) and the queries of LocalOutlierFactor's kneighbors and kneighbors_graph, which every search of `_lof_search`
+    # reads through the same uploads
     return MEMBER_DEVICE_X_FIT | (MEMBER_DEVICE_Y_FIT if _fold_kind(kind) else (
-        MEMBER_DEVICE_W_FIT if kind == XNEIGHBORS_KIND_OCSVM else 0))
+        MEMBER_DEVICE_W_FIT if kind == XNEIGHBORS_KIND_OCSVM else MEMBER_DEVICE_X_QUERY))
 
 
 def _codes_bits(slot: _SlotPtr, call: _CallPtr) -> Int:
@@ -5540,6 +5566,8 @@ def _xneighbors_member(operation: Int, address: Int) raises -> Int:
         call[].out_cols = _lof_k(slot, call, asked_rows)
         call[].out_dtype = MEMBER_F32
         call[].classes = 0
+        if member_handoff_route(call[].route):
+            member_second_there(call)  # (lane w1179: `_lof_kneighbors` leaves both outputs in slots)
         return 0
     if operation == MEMBER_OP_OUTPUTS:
         call[].out_dtype = _out_dtype(slot[].kind, call[].flags)
@@ -5782,6 +5810,25 @@ def _xneighbors_member(operation: Int, address: Int) raises -> Int:
     return 0
 
 
+def _both_there(slot: _SlotPtr, call: _CallPtr) -> Bool:
+    """Whether the call, whose dst is a slot, is LocalOutlierFactor's kneighbors with its row numbers in a second one (lane
+    w1179). Asked of a prediction into a slot alone."""
+    return (slot[].kind == XNEIGHBORS_KIND_LOF and (call[].flags & MEMBER_FAMILY_QUERY) != 0
+            and call[].block == LOF_QUERY_KNEIGHBORS and member_is_handoff(call[].y))
+
+
+def _with_second(operation: Int, address: Int) raises -> Int:
+    """The operation with the second output's slot opened around it (core/member_handed_dst.mojo `MemberHandedSecond`)."""
+    var call = _CallPtr(unsafe_from_address=address)
+    var second = MemberHandedSecond(call)
+    var word = 0
+    try:
+        word = _xneighbors_member(operation, address)
+    finally:
+        second.close(call)
+    return word
+
+
 def xneighbors_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
     result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The member entry of the XNeighbors family (schema `MEMBER_ABI`)."""
@@ -5790,15 +5837,17 @@ def xneighbors_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff:
         var call = member_call_at(address)
         var dst = MemberHandedDst(call, operation, "XNeighbors", True)  # (one compare for a host dst)
         var word = 0
+        var both = False
         try:
             if dst.predicts and not dst.open_codes(call):  # (lane w1132b: `_codes_bits`)
                 var held = _STORE.state(call[].state)
-                dst.refuse(_name(held), operation == MEMBER_OP_PREDICT and held[].kind != XNEIGHBORS_KIND_SVGP,
-                           (call[].flags & MEMBER_FAMILY_QUERY) != 0)
+                both = _both_there(held, call)
+                dst.refuse(_name(held), operation == MEMBER_OP_PREDICT and held[].kind != XNEIGHBORS_KIND_SVGP and not both,
+                           (call[].flags & MEMBER_FAMILY_QUERY) != 0 and not both)
                 dst.open_slot(call)
             var handed = MemberHanded(call, operation, "XNeighbors", _entry_tests(call))
             try:
-                word = _xneighbors_member(operation, address)
+                word = _with_second(operation, address) if both else _xneighbors_member(operation, address)
             finally:
                 handed.close(call)
         finally:
