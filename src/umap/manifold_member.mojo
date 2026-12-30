@@ -138,7 +138,8 @@ from core.member_abi import (
 from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_GIL_FREE, MEMBER_SEEDS_LENT
 from core.member_abi import MEMBER_DEVICE_DST_TRANSFORM  # audit w1042a: `_embedding_out`, `_transform_rows`
 from core.member_device_io import (
-    member_handoff_finite, member_handoff_route, member_handoff_write_list, member_is_handoff, member_word_view,
+    member_handoff_finite, member_handoff_read_view, member_handoff_route, member_handoff_write_list, member_is_handoff,
+    member_word_view,
 )
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_TRANSFORM
 from core.prep_entry_table import xp_transport_call
@@ -1137,6 +1138,11 @@ def _fit_rows(slot: _SlotPtr, call: _CallPtr, x_word: Int, n: Int, d: Int, rows_
     # Zero-filled, as the door's `family_array` output.
     var embedding = List[Float32](length=n * nc, fill=Float32(0.0))
     var embedding_address = Int(embedding.unsafe_ptr())
+    # (lane w1144) a fit_transform's hand-off dst: the layout leaves the embedding there, device to device, and the state's
+    # host words (embedding_, a later transform's start) are read out of it below. The density fit's embedding is read on
+    # the host for its radii: it goes up once, counted (`_embedding_out`)
+    var left = call[].fit_output == MEMBER_OP_TRANSFORM and call[].dst.data < 0 and not _dens_on(slot)
+    var answer_address = call[].dst.data if left else embedding_address
     var entry = call[].route.entry.call
     var columns = 0
     # THE PUBLIC DOOR's words (default off): the 'ivf' option bit, and the curve's words asked. A meta plan carries
@@ -1156,10 +1162,10 @@ def _fit_rows(slot: _SlotPtr, call: _CallPtr, x_word: Int, n: Int, d: Int, rows_
         columns = _fit_dens(slot, call, x_word, embedding_address, start, n, d, cfg, target, options, 0, 0, 0, 0, 0,
                             0, 0)
     elif options == 0 and umap_legacy_abi(initial, has_target, cfg.default_extras(), nc):
-        columns = umap_fit_call(entry, x_word, embedding_address, n, d, cfg, not cfg.legacy_rates(),
+        columns = umap_fit_call(entry, x_word, answer_address, n, d, cfg, not cfg.legacy_rates(),
                                 out_ab=curve_address)
     elif start != MF_START_COMPONENTS:
-        columns = umap_fit_ex_call(entry, x_word, embedding_address, start, n, d, cfg, target, options,
+        columns = umap_fit_ex_call(entry, x_word, answer_address, start, n, d, cfg, target, options,
                                    out_ab=curve_address)
     else:
         # init='multi_component': the spectral start by connected component (the fit's option word), no start
@@ -1170,13 +1176,15 @@ def _fit_rows(slot: _SlotPtr, call: _CallPtr, x_word: Int, n: Int, d: Int, rows_
         slot[].params[MF_NOTICE_PENDING_WORD] = 0.0
         var fit_words = List[Int32](length=4, fill=Int32(0))
         var ab_address = Int(fit_words.unsafe_ptr())
-        columns = umap_fit_ex_call(entry, x_word, embedding_address, 0, n, d, cfg, target,
+        columns = umap_fit_ex_call(entry, x_word, answer_address, 0, n, d, cfg, target,
                                    options | UMAP_FIT_WORD_COMPONENTS, out_ab=ab_address)
         _notice(slot, ab_address)
         if curve:
             _keep_curve(slot, ab_address)
         _ = len(fit_words)
     _ = len(start_words)   # the start's words stay alive through the fit call above
+    if left and columns == nc:
+        member_handoff_read_view(call[].route, member_word_view(answer_address, n, nc), embedding_address)
     umap_check_embedding(columns == nc, embedding_address, n * nc)
     if curve and start != MF_START_COMPONENTS and not dens_on:
         _keep_curve(slot, curve_address)
@@ -1211,14 +1219,15 @@ def _fit_rows(slot: _SlotPtr, call: _CallPtr, x_word: Int, n: Int, d: Int, rows_
             # the Python door's codes are its own array, which it publishes itself (target_addr stays 0)
             slot[].target_addr = Int(slot[].codes.unsafe_ptr())
             slot[].target_rows = n
-    if call[].fit_output == MEMBER_OP_TRANSFORM:
+    if call[].fit_output == MEMBER_OP_TRANSFORM and not left:
         _embedding_out(slot, call, n, nc)
 
 
 def _embedding_out(slot: _SlotPtr, call: _CallPtr, n: Int, nc: Int) raises:
     """The state's embedding (n x nc float32 words, which it keeps on the host: embedding_, and what a later transform
-    reads) into the caller's dst: a host copy, or, for a hand-off slot's word, one upload, counted. The one place a fit's
-    output and a transform of the fit's own rows are written. Once per call."""
+    reads) into the caller's dst: a host copy, or, for a hand-off slot's word, one upload, counted. Where a transform of the
+    fit's own rows is written, and a fit's output that its layout did not leave in the slot itself (`_fit_rows`): over host
+    words, of the density fit, of one row, of a supplied graph. Once per call."""
     if n * nc <= 0:
         return
     if call[].dst.data < 0:

@@ -497,7 +497,7 @@ def _sparse_fit_layout(
         return om_layout_device(
             ctx, initial, graph.offsets, graph.indices, graph.values, n_samples, params.n_components, epochs,
             params.learning_rate, params.negative_sample_rate, params.repulsion_strength, ab[0], ab[1],
-            params.random_seed, params.output,
+            params.random_seed, params.output, params.answer_there,
         )
     return optimize_sparse_layout(
         ctx, initial^, graph, n_samples, params.n_components, epochs,
@@ -505,7 +505,7 @@ def _sparse_fit_layout(
         negative_sample_rate=params.negative_sample_rate,
         repulsion_strength=params.repulsion_strength,
         a=ab[0], b=ab[1],
-        seed=params.random_seed,
+        seed=params.random_seed, there=params.answer_there,
     )
 
 

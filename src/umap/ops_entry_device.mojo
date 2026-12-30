@@ -119,6 +119,7 @@ def umap_ops_device_run(operation: Int, a: UmapWordPtr, na: Int, p: UmapWordPtr,
     # fold-fitted state) one more, and only the graph operations pay their own.
     if operation == UMAP_OP_FIT:
         var config = umap_fit_config(p, np, f)
+        config.answer_there = min(a[unsafe_offset=1], 0)  # (lane w1144: a hand-off slot's word; the layout leaves it there)
         var n = p[unsafe_offset=0]
         var d = p[unsafe_offset=1]
         var output = f32_ptr(a[unsafe_offset=1])
@@ -138,6 +139,8 @@ def umap_ops_device_run(operation: Int, a: UmapWordPtr, na: Int, p: UmapWordPtr,
             embedding = umap_fit_transform(ctx, x, n, d, config, out_indptr=fo.indptr, out_indices=fo.indices,
                                            out_data=fo.data, out_ab=fo.ab)
         ctx.synchronize()
+        if config.answer_there < 0:
+            return config.n_components
         if len(embedding) != n * config.n_components:
             raise Error("UMAP returned an unexpected embedding shape")
         if not _device_finite(embedding):
@@ -146,6 +149,7 @@ def umap_ops_device_run(operation: Int, a: UmapWordPtr, na: Int, p: UmapWordPtr,
         return config.n_components
     if operation == UMAP_OP_FIT_EX:
         var config = umap_fit_ex_config(a, p, np, f)
+        config.answer_there = min(a[unsafe_offset=1], 0)  # (lane w1144, as above)
         var fo = UmapFitOut.of(a, na, 4)
         var n = p[unsafe_offset=0]
         var d = p[unsafe_offset=1]
@@ -177,6 +181,8 @@ def umap_ops_device_run(operation: Int, a: UmapWordPtr, na: Int, p: UmapWordPtr,
             with process_ctx[UMAP_DEVCTX_SLOT]() as ctx:
                 embedding = sparse_fit_transform(ctx, x, n, d, config, init, target, tkind, tdims, tk, tw,
                                                  fo.indptr, fo.indices, fo.data, fo.ab)
+        if config.answer_there < 0:
+            return config.n_components
         if len(embedding) != n * config.n_components:
             raise Error("UMAP returned an unexpected embedding shape")
         if not _device_finite(embedding):

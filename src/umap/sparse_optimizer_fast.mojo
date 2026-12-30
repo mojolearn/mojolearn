@@ -9,7 +9,7 @@
 
 from std.math import isfinite
 from max.gpu.host import DeviceBuffer, DeviceContext
-from umap.optimizer_identical_device import umap_sparse_graph_to_device
+from umap.optimizer_identical_device import umap_embedding_left, umap_sparse_graph_to_device
 from umap.optimizer_fast import (
     FAST_OPT_TPB,
     UMAP_FUSED_EPOCH,
@@ -32,8 +32,10 @@ def optimize_sparse_layout_fast(
     a: Float32,
     b: Float32,
     seed: UInt64,
+    there: Int = 0,
 ) raises -> List[Float32]:
-    """One owner per CSR row; epoch snapshots remove all write conflicts."""
+    """One owner per CSR row; epoch snapshots remove all write conflicts. `there`: below 0 the hand-off slot the embedding
+    is left in, and the answer is then an empty list."""
     if n_samples < 2 or (n_components < 1 or n_components > 32):
         raise Error("UMAP FAST optimizer supports 1 to 32 dimensions")
     if len(initial) != n_samples * n_components or graph.n_samples != n_samples:
@@ -108,8 +110,12 @@ def optimize_sparse_layout_fast(
                 grid_dim=((n_samples + FAST_OPT_TPB - 1) // FAST_OPT_TPB, 1, 1),
                 block_dim=(FAST_OPT_TPB, 1, 1),
             )
-    var out = List[Float32](length=len(initial), fill=Float32(0.0))
-    if n_epochs % 2 == 0:
+    var out = List[Float32](length=0 if there < 0 else len(initial), fill=Float32(0.0))
+    if there < 0 and n_epochs % 2 == 0:
+        umap_embedding_left(ctx, g_first, len(initial), there)
+    elif there < 0:
+        umap_embedding_left(ctx, second, len(initial), there)
+    elif n_epochs % 2 == 0:
         ctx.enqueue_copy(dst_ptr=out.unsafe_ptr(), src_buf=g_first)
     else:
         ctx.enqueue_copy(dst_ptr=out.unsafe_ptr(), src_buf=second)
