@@ -7648,7 +7648,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             if (f.dtype >= 0 and f.dtype < _FN_LAYOUT_BITS) or (f.on_device() and not self._member_x_lent(
                     fn_field_dtype(f), self._member_asked(plan, rec, lent))):  # (lane w1132c)
                 return 0
-        if ((self.int_words[xs] and (self._member_asked(plan, rec, lent) & 128) == 0) or self.shapes[xs].ndim != 2 or self.shapes[xs].count() < 1  # (as `_member_reads` of X)
+        if ((self.int_words[xs] and (self._member_asked(plan, rec, lent) & 128) == 0) or self.shapes[xs].ndim != 2
+                or self.shapes[xs].count() < 1  # (as `_member_reads` of X)
                 or (self._member_asked(plan, rec, lent) & 2) == 0):
             return 0
         return self._member_y_dtypes(slot, self._member_asked(plan, rec, lent))
