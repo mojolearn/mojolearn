@@ -34,8 +34,9 @@ comptime MM_NATIVE_FLOATS = 3
 
 #: GLMM_CURVATURE (mixedmodels/glmm_curvature.mojo): addresses, the model's rows as GLMM_FIT takes them (endog, exog,
 #: exog_re, the int32 group codes), the fitted point (fe_params, then theta: K words), then the output, K + K K float64
-#: words (the gradient, then the Hessian row-major); integer words n, p, q, groups, family; one float word, the relative
-#: step of the differences (mixedmodels/curvature.mojo MM_CURVATURE_STEP).
+#: words (the gradient, then the Hessian row-major); integer words n, p, q, groups, family; one float word: 0 for the
+#: ANALYTIC derivatives (mixedmodels/glmm_deriv_words.mojo; what the member asks), or above 0 the relative step of the
+#: central differences (mixedmodels/curvature.mojo MM_CURVATURE_STEP is 2^-10), the cross-check no product call asks.
 comptime KA_Y = 0
 comptime KA_X = 1
 comptime KA_Z = 2
@@ -60,7 +61,7 @@ def glmm_curvature_native_check(a: List[Int], p: List[Int], f: List[Float64]) ra
     for k in range(KA_LEN):  # small-loop(the call's addresses)
         if a[k] == 0:
             raise Error("mixedmodels native ABI: null address " + String(k))
-    if p[KW_N] < 1 or p[KW_P] < 1 or p[KW_Q] < 1 or p[KW_GROUPS] < 1 or not (f[KF_STEP] > 0.0):
+    if p[KW_N] < 1 or p[KW_P] < 1 or p[KW_Q] < 1 or p[KW_GROUPS] < 1 or not (f[KF_STEP] >= 0.0):
         raise Error("mixedmodels native ABI: empty MixedGLM problem")
 
 

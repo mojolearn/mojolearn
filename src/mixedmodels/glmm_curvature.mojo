@@ -2,14 +2,28 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The gradient and the Hessian of MixedGLM's Laplace objective in (beta, theta) at a fit's answer, on the host column
-(lane w1116): mixedmodels/curvature.mojo's schedule over mixedmodels/glmm.mojo's own evaluation, each value on every
-core. The device column is mixedmodels/glmm_curvature_device.mojo. Reached only by the operation
-MM_NATIVE_OP_GLMM_CURVATURE, which the member calls at the first read of `objective_hessian` or
-`objective_gradient`; no fit comes here. SERIAL BY NATURE: the sequence of the 2 K^2 + 1 evaluations (each is the
-whole machine's work; their values are told in order)."""
-from mixedmodels.common import F64P, MmLayout
+(lane w1116; analytic since lane w1116c). The device column is mixedmodels/glmm_curvature_device.mojo. Reached only by
+the operation MM_NATIVE_OP_GLMM_CURVATURE, which the member calls at the first read of `objective_hessian` or
+`objective_gradient`; no fit comes here.
+
+THE ANSWER (the operation's step word 0): the ANALYTIC derivatives, mixedmodels/glmm_deriv_words.mojo's one body: one
+evaluation of the objective at the point (the fit's own, which leaves every group's mode), then the leaves of groups
+across the cores and the fixed tree over their K + K K words.
+
+THE CROSS-CHECK (a step word above 0; no product call passes one): mixedmodels/curvature.mojo's central differences of
+the objective's values at that relative step, 2 K^2 + 1 evaluations, about six digits at 2^-10. Kept so that a check
+can set the two side by side; SERIAL BY NATURE (the sequence of evaluations, each the whole machine's work)."""
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_chunk
+from core.d64_words import D64_HALF, dw, dv, dadd, dmul
+from mixedmodels.common import F64P, MmLayout, mm_tasks, mm_leaf_count, mm_inf
+from mixedmodels.wptr import mm_wptr, mm_sptr
+from mixedmodels.gee_words import mmw_tree_fold_host
 from mixedmodels.glmm import GlmmData, glmm_eval
-from mixedmodels.curvature import MmCurvature
+from mixedmodels.glmm_deriv_words import (
+    glmm_deriv_leaf_w, glmm_deriv_width, glmm_deriv_work_words, glmm_deriv_row_words,
+)
+from mixedmodels.curvature import MmCurvature, MM_CURVATURE_STEP
 
 
 def glmm_curvature_text() -> String:
@@ -17,15 +31,79 @@ def glmm_curvature_text() -> String:
                   + "derivatives there are not defined")
 
 
+def glmm_deriv_publish(parts: List[Float64], k: Int, dst: Int) raises:
+    """The folded partial (K, K K, the count of groups with no factor) into the caller's K + K K float64 words at
+    `dst`: the gradient, then the Hessian row-major with each pair of mirrored entries averaged (the columns are
+    computed one direction at a time and agree to the modes' accuracy). Host code of both columns."""
+    if not (parts[k + k * k] == 0.0):
+        raise Error(glmm_curvature_text())
+    var words = F64P(unsafe_from_address=dst)
+    for i in range(k):  # small-loop(the parameters)
+        if not (parts[i] - parts[i] == 0.0):
+            raise Error(glmm_curvature_text())
+        words[unsafe_offset=i] = parts[i]
+    for a in range(k):  # small-loop(the parameters)
+        for b in range(a, k):  # small-loop(the parameters)
+            var upper = parts[k + a * k + b]
+            var lower = parts[k + b * k + a]
+            var mean = dv(dmul(D64_HALF, dadd(dw(upper), dw(lower))))
+            if not (mean - mean == 0.0):
+                raise Error(glmm_curvature_text())
+            words[unsafe_offset=k + a * k + b] = mean
+            words[unsafe_offset=k + b * k + a] = mean
+
+
 def glmm_curvature_host(y: F64P, x: F64P, z: F64P, n: Int, p: Int, q: Int, layout: MmLayout, family: Int,
                         point: List[Float64], step: Float64, dst: Int) raises:
     """K + K K float64 words into the caller's buffer at `dst` (K = p + q (q + 1) / 2): the objective's gradient at
-    `point` = (beta, theta), then its Hessian row-major (mixedmodels/curvature.mojo THE POINTS, ACCURACY)."""
+    `point` = (beta, theta), then its Hessian row-major. `step` 0: the analytic derivatives; above 0: the central
+    differences at that relative step (the module note)."""
     var d = GlmmData(y, x, z, n, p, q, layout)
-    var differences = MmCurvature(point, step, True)
-    while not differences.done():  # driver-loop: over the schedule's evaluations (serial by nature; each on every core)
-        var trial = differences.trial.copy()
-        differences.tell(glmm_eval(d, family, trial))
-    if not differences.finite:
+    if step > 0.0 or d.long:
+        # LONG GROUPS (mixedmodels/glmm_blocks.mojo: a group's rows are split over threads; the same test on both
+        # columns): the derivative body walks a group in one thread, so such a model is answered by the differences
+        # at the default step on every column alike (about six digits; said in the attributes' doc)
+        var differences = MmCurvature(point, step if step > 0.0 else MM_CURVATURE_STEP, True)
+        while not differences.done():  # driver-loop: over the schedule's evaluations (serial by nature; each on every core)
+            var trial = differences.trial.copy()
+            differences.tell(glmm_eval(d, family, trial))
+        if not differences.finite:
+            raise Error(glmm_curvature_text())
+        differences.publish(dst)
+        return
+    # the objective at the point: every row's x . beta and Z L, every group's mode (d.xb, d.zl, d.modes)
+    var value = glmm_eval(d, family, point)
+    if not (value < mm_inf()):
         raise Error(glmm_curvature_text())
-    differences.publish(dst)
+    var k = len(point)
+    var leaves = mm_leaf_count(d.groups)
+    var width = glmm_deriv_width(p, q)
+    var parts = List[Float64](length=leaves * width, fill=0.0)
+    var work = List[Float64](length=leaves * glmm_deriv_work_words(q), fill=0.0)
+    var rows = List[Float64](length=max(n, 1) * glmm_deriv_row_words(q), fill=0.0)
+    var pp = mm_wptr(parts)
+    var wp = mm_wptr(work)
+    var rp = mm_wptr(rows)
+    var yp = mm_wptr(d.y)
+    var xp = mm_wptr(d.x)
+    var zp = mm_wptr(d.z)
+    var xbp = mm_wptr(d.xb)
+    var zlp = mm_wptr(d.zl)
+    var mp = mm_wptr(d.modes)
+    var sp = mm_sptr(d.starts)
+    var g_count = d.groups
+    # a row is read four times a direction, a few q q products each
+    var units = mm_tasks(leaves, n * k * (p + 4 * q * q + 16))
+    var chunk = host_predict_chunk(leaves, units)
+
+    def task(unit: Int) {imm chunk, imm leaves, imm g_count, imm family, imm yp, imm xp, imm zp, imm p, imm q,
+                         imm sp, imm xbp, imm zlp, imm mp, imm rp, imm wp, imm pp}:
+        for leaf in range(unit * chunk, min((unit + 1) * chunk, leaves)):  # this task's leaves
+            glmm_deriv_leaf_w(leaf, g_count, family, yp, xp, zp, p, q, sp, xbp, zlp, mp, rp, wp, pp)
+
+    host_parallelize(task, units)
+    mmw_tree_fold_host(pp, leaves, width)
+    _ = len(work)
+    _ = len(rows)
+    glmm_deriv_publish(parts, k, dst)
+    _ = len(parts)  # pp is parts' address: named past the leaves, the tree and the publication

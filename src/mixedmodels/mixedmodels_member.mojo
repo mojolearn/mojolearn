@@ -127,7 +127,6 @@ from mixedmodels.plan import (  # lane w1116: GLMM_CURVATURE's words and LMM_SLO
     MM_NATIVE_OP_GLMM_CURVATURE, MM_NATIVE_OP_LMM_SLOPE, KA_LEN, KA_Y, KA_X, KA_Z, KA_CODES, KA_POINT, KA_OUT, KW_LEN,
     KW_N, KW_P, KW_Q, KW_GROUPS, KW_FAMILY,
 )
-from mixedmodels.curvature import MM_CURVATURE_STEP
 from mixedmodels.results import mm_coef_table, mm_lmm_criteria, mm_glmm_criteria
 from mixedmodels.mixedmodels_schema import (
     MM_KIND_GEE, MM_KIND_MIXEDLM, MM_KIND_MIXEDGLM, MM_SPEC_GAUSSIAN, MM_SPEC_AUTOREGRESSIVE, MM_KIND_COUNT,
@@ -1535,10 +1534,11 @@ def _lmm_slope(slot: _SlotPtr, call: _CallPtr) raises:
 
 def _glmm_curvature(slot: _SlotPtr, call: _CallPtr) raises:
     """MixedGLM's `objective_gradient` and `objective_hessian` (lane w1116): the derivatives of the Laplace objective
-    (-2 log-likelihood, the fit's own: mixedmodels/glmm.mojo) in (fe_params, theta_) at the fitted values, by central
-    differences of the objective's values (mixedmodels/curvature.mojo: THE POINTS, ACCURACY). MADE TOGETHER AT THE
-    FIRST READ of either after a fit or a load, by GLMM_CURVATURE on the state's route (2 K^2 + 1 evaluations on the
-    column that fitted), kept until the next fit or import; the fit computes and keeps nothing for them."""
+    (-2 log-likelihood, the fit's own: mixedmodels/glmm.mojo) in (fe_params, theta_) at the fitted values, ANALYTIC
+    (lane w1116c: mixedmodels/glmm_deriv_words.mojo, one body on both columns; a model with long groups by central
+    differences, mixedmodels/glmm_curvature.mojo LONG GROUPS). MADE TOGETHER AT THE FIRST READ of either after a fit
+    or a load, by GLMM_CURVATURE on the state's route (one evaluation and one pass over the groups on the column that
+    fitted), kept until the next fit or import; the fit computes and keeps nothing for them."""
     if slot[].cols[MM_B_OBJ_HESSIAN] != 0:
         return
     var who = String("MixedGLM")
@@ -1579,7 +1579,7 @@ def _glmm_curvature(slot: _SlotPtr, call: _CallPtr) raises:
     words[KW_Q] = q
     words[KW_GROUPS] = groups.count
     words[KW_FAMILY] = Int(w[MM_W_FAMILY])
-    var floats: List[Float64] = [MM_CURVATURE_STEP]
+    var floats: List[Float64] = [0.0]  # the analytic derivatives (mixedmodels/plan.mojo KF_STEP)
     _ = entry_ref_call(call[].route.entry, MM_NATIVE_OP_GLMM_CURVATURE, addresses, words, floats)
     _ = len(ones)  # read through its address above (exog_re None)
     _ = len(groups.codes)

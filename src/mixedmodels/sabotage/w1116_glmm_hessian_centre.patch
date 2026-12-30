@@ -1,9 +1,0 @@
-diff --git a/mixedmodels/curvature.mojo b/mixedmodels/curvature.mojo
---- a/mixedmodels/curvature.mojo
-+++ b/mixedmodels/curvature.mojo
-@@ -161,4 +161,4 @@
-                 var v = self.hess[a * k + b]
-                 if a == b:
--                    var top = _add(_sub(self.plus[a], self.f0), _sub(self.minus[a], self.f0))
-+                    var top = _add(_sub(self.plus[a], self.f0), self.minus[a])  # SABOTAGE w1116-glmm-hessian-centre: the centre once
-                     v = _div(top, _mul(self.h[a], self.h[a]))
