@@ -1,7 +1,7 @@
 diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
 --- a/autograd/ops_api.mojo
 +++ b/autograd/ops_api.mojo
-@@ -1342,7 +1342,7 @@
+@@ -1357,7 +1357,7 @@
          queue before it is raised, so no queued copy writes a `dst` afterwards. Once per call that reads tensors
          back: a driver loop over them."""
          comptime if Self.E.IS_DEVICE:

@@ -991,6 +991,21 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         self.int_words[self._slot(h)] = True
         return h
 
+    def own_words(mut self, buf: FP, shape: ShapeN, integer_words: Bool) raises -> Int:
+        """A new tensor of `shape` over `buf`, a buffer the caller took from this session's executor (`ex.alloc`) and
+        whose every word it has written or queued a write of: the session owns the buffer from here, as `upload`'s and
+        `upload_ids`' (`integer_words`: int32 words). For words that come from device memory and cross no host (lane
+        w1122: a program's component brought from another session, autograd/session_program_member.mojo `_component`).
+        The tensor takes no gradient. Once per brought tensor."""
+        var t: Tensor
+        if shape.ndim == 2:
+            t = self.tape.variable(self.ex, buf, shape.d[0], shape.d[1], False)
+        else:
+            t = self.tape.variable_nd(self.ex, buf, shape, False)
+        var h = self._add(t, Int(buf), False, 0)
+        self.int_words[self._slot(h)] = integer_words
+        return h
+
     def _ids_of(mut self, t: Tensor) raises -> IdsHandle:
         """The int32 words of tensor t (an upload_ids tensor, a program's
         ids input or an int32 argmax) as the tape's ids, read in place."""

@@ -1,8 +1,19 @@
 diff --git a/autograd/session_program_member.mojo b/autograd/session_program_member.mojo
 --- a/autograd/session_program_member.mojo
 +++ b/autograd/session_program_member.mojo
-@@ -543,3 +543,3 @@
-         other[].ex.sync()
--        other[].ex.download(FP(unsafe_from_address=Int(words.unsafe_ptr())), FP(unsafe_from_address=other[].owned[at]), count)
-+        # SABOTAGE w1106i-component-empty (lane w1106i): the other session's parameter is not read: zeros in its place
-         var rows = other[].rows[at]
+@@ -570,12 +570,13 @@
+         if there:
+             var buf = s[].ex.alloc(count)
+             try:
+-                _device_words_copy(s[].ex, buf, other[].ex, FP(unsafe_from_address=other[].owned[at]), count)
++                if count < 0:  # SABOTAGE w1106i-component-empty (lane w1106i; cut again by lane w1122): the other session's parameter is not copied: zeros in its place
++                    raise Error("unreached")
+             except error:
+                 s[].ex.free(buf)
+                 raise error^
+             held = s[].own_words(buf, p.param_shapes[j], other[].int_words[at])
+         else:
+             var words = List[Float32](length=count, fill=0.0)
+-            other[].ex.download(FP(unsafe_from_address=Int(words.unsafe_ptr())), FP(unsafe_from_address=other[].owned[at]), count)
++            # SABOTAGE w1106i-component-empty (lane w1106i): the other session's parameter is not read: zeros in its place
+             var rows = other[].rows[at]

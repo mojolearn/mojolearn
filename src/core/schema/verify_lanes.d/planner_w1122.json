@@ -48,5 +48,21 @@
                          {"name": "profile", "contains": "\"sync_calls\": 2\n}", "column": "not_metal"}]},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "LinearRegression.predict"}, {"key": "positional", "kind": "str", "text": "[{\"@input\": 0}, [[2.0], [9.0]]]"}, {"key": "inputs", "ref": "$l1"}], "also": {"$lp": "field:outputs#0"}},
              {"method": "numpy", "values": [{"key": "h", "ref": "$lp"}], "digest": true,
-              "expect": [{"name": "array", "values": [5.0, 19.0], "atol": 5e-3}]}]}
+              "expect": [{"name": "array", "values": [5.0, 19.0], "atol": 5e-3}]}]},
+  {"lane": "identity.w1122.component-stays-on-device", "profile": "identity", "skip_fields": ["profile"],
+   "note": "Two imported programs, g(x) = x * x / 4, made in a Session of the test's own, and c(x) = x - 1/4, in a session of its own (identity.w1106i.gradient-through-a-program's two programs). ImportedProgram.run_if of g with c as the condition and as the other branch, at x = 4, once to make its storage and once more between Session.execution_profile_begin and _end of g's session. BY HAND, the answer: c(4) = 3.75, not zero, so g runs: 4 * 4 / 4 = 4, exact. BY HAND, the uploads g's session makes for the second call on a GPU library: x, ONE. c's one parameter, its 1/4, lies on the device in c's session and is needed twice (the condition, the other branch) in g's: each time it goes device to device, where it came to the host and was uploaded again: 1 + 2 = 3 before. The CPU library copies host words: no upload is counted. The tamper moves x.",
+   "expect_source": "By hand, in the note. Fault arms: w1122-component-through-host (a GPU library: the parameter comes to the host and goes up again): upload_calls is 3 for 1: WRONG; w1106i-component-empty (the parameter is not copied: c(x) = x) is identity.w1106i.gradient-through-a-program's.",
+   "estimator": "StandardScaler", "construct": {}, "fit": false,
+   "files": [{"name": "w1122-body.onnx", "onnx": {"opset": 17, "inputs": [["x", "F32", [1, 1]]], "outputs": [["y", "F32", [1, 1]]], "initializers": [["h", "F32", [1, 1], [0.25]]], "nodes": [["Mul", ["x", "x"], ["t"]], ["Mul", ["t", "h"], ["y"]]]}},
+             {"name": "w1122-condition.onnx", "onnx": {"opset": 17, "inputs": [["x", "F32", [1, 1]]], "outputs": [["y", "F32", [1, 1]]], "initializers": [["o", "F32", [1, 1], [0.25]]], "nodes": [["Sub", ["x", "o"], ["y"]]]}}],
+   "make": [{"estimator": "Session", "construct": {"record": false}},
+            {"function": "import_model", "state": "ImportedProgram", "construct": {"source": "{verify_dir}/w1122-body.onnx"}, "refs": {"session": 0}},
+            {"function": "import_model", "state": "ImportedProgram", "construct": {"source": "{verify_dir}/w1122-condition.onnx"}}],
+   "calls": [{"on": 1, "method": "run_if", "values": [{"key": "condition", "ref": "make:2"}, {"key": "otherwise", "ref": "make:2"}], "arrays": [{"key": "arrays", "dtype": "F32", "shape": [1, 1], "data": [4.0]}]},
+             {"on": 0, "method": "execution_profile_begin"},
+             {"on": 1, "method": "run_if", "tamper": true, "digest": true, "values": [{"key": "condition", "ref": "make:2"}, {"key": "otherwise", "ref": "make:2"}], "arrays": [{"key": "arrays", "dtype": "F32", "shape": [1, 1], "data": [4.0]}],
+              "expect": [{"name": "outputs.0", "values": [4.0], "atol": 0}]},
+             {"on": 0, "method": "execution_profile_end", "digest": true,
+              "expect": [{"name": "profile", "contains": "\"opaque_external_calls\": 0,"},
+                         {"name": "profile", "contains": "\"upload_calls\": 1,", "column": "gpu"}]}]}
  ]}

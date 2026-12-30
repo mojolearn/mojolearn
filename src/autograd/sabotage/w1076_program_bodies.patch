@@ -1,7 +1,7 @@
 diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
 --- a/autograd/ops_api.mojo
 +++ b/autograd/ops_api.mojo
-@@ -5952,7 +5952,9 @@
+@@ -5967,7 +5967,9 @@
              if not same_shape(self.shapes[self._slot(h)], self.programs[pi].out_shapes[k]):
                  raise Error("ops: program output " + String(k) + " no longer has its recorded shape")
              prepared.replay.handles.append(h)

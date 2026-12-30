@@ -1,0 +1,12 @@
+diff --git a/autograd/session_program_member.mojo b/autograd/session_program_member.mojo
+--- a/autograd/session_program_member.mojo
++++ b/autograd/session_program_member.mojo
+@@ -560,7 +560,7 @@
+     # through host words as before, less that second wait. One test a call
+     var there = False
+     comptime if E.IS_DEVICE:
+-        there = fn_lends(other[].ex) and fn_lends(s[].ex)
++        there = False  # SABOTAGE w1122-component-through-host (lane w1122): a component's parameters come to the host and go up again
+     for j in range(len(p.params)):  # driver-loop: over the component's parameters
+         if other[].is_state(p.params[j]):
+             raise Error("ValueError: control and training components must belong to the same session")

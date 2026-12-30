@@ -1,7 +1,7 @@
 diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
 --- a/autograd/ops_api.mojo
 +++ b/autograd/ops_api.mojo
-@@ -7187,7 +7187,7 @@
+@@ -7202,7 +7202,7 @@
                  # lane w887: an estimator copies the words on its own queue (`MemberLent`), so this session's queue is
                  # drained before the call. Lane w1122: ONCE a call, after the last array is lent (`_function_run`),
                  # where each lent array waited (`FnLending.drain`)
