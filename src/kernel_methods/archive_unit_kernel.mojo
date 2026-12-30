@@ -17,7 +17,7 @@ from core.archive_words import archive_pending, _not_held
 from core.kernel_admit_words import kernel_svm_classifier_class, kernel_svm_regressor_class
 from core.seam_archive_answers import seam_archive_save_into, seam_archive_load_into
 from core.seam_ids_b import SEAM_ARCHIVE_SAVE, SEAM_ARCHIVE_LOAD
-from x_decomp.archive_member_decomp import (
+from kernel_methods.archive_member_kernel import (
     archive_save_kernel_ridge, archive_load_kernel_ridge, archive_save_kernel_approx, archive_load_kernel_approx,
 )
 from svm.archive_member_svm import archive_save_svc, archive_save_svr, archive_load_svm
