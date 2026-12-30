@@ -17,7 +17,8 @@ models (core/verify_scratch.mojo `verify_models_path`), and tools/ops/capi_wheel
 `packaged_names` lists, so `python -m mojolearn verify` and every language's verify read them from the INSTALLED
 package.
     verify_index.rows          the index: the lanes in lane order (names, each lane's table and number there, its
-                               reference, family, rider owner, quick word), the units, the coverage listing, the
+                               reference, family, rider owner, quick word, and the lane its digest is compared with:
+                               "twins", which the keys read and the core does not), the units, the coverage listing, the
                                conformance fixtures and every table file's sha256
     verify_table_<unit>.rows   one per unit that holds lanes: the decoder layout, the lane count, the names its lanes
                                reach (the verify row key's reach), the pools and the packed rows
@@ -143,14 +144,15 @@ def lines(raw: bytes) -> list[str]:
 
 def index(models: Path = MODELS) -> dict:
     """The index's fields as Python values: schema, layout, lanes, estimators, names, tables (units in table order),
-    library, places [(table, at)], references [str or ""], families [int or -1], owners [int or -1], quick [bool],
-    table_sha {unit: sha256}."""
+    library, places [(table, at)], references [str or ""], families [int or -1], owners [int or -1], twins [int or -1]
+    (None in an index without the entry), quick [bool], table_sha {unit: sha256}, fixtures [bytes] and models (the
+    directory read, where `fixture_reads` finds the tables)."""
     path = Path(models) / INDEX_NAME
     try:
         data = path.read_bytes()
     except OSError as e:
         raise DataError("verify data %s: %s" % (path, e))
-    return index_of(data, str(path))
+    return dict(index_of(data, str(path)), models=Path(models))
 
 
 def index_of(data: bytes, where: str) -> dict:
@@ -166,6 +168,8 @@ def index_of(data: bytes, where: str) -> dict:
     owners = one(entries, "owners", where).decode()
     quick = one(entries, "quick", where).decode()
 
+    twins = [v.decode() for t, v in entries if t == "twins"]  # (an index written before the entry has none)
+
     def digits(text, k, w):
         word = text[k * w:(k + 1) * w]
         return int(word) if word.isdigit() else -1
@@ -179,6 +183,7 @@ def index_of(data: bytes, where: str) -> dict:
         "references": [("" if refs[64 * k] == "-" else refs[64 * k:64 * k + 64]) for k in range(n)],
         "families": [digits(fams, k, 3) for k in range(n)],
         "owners": [digits(owners, k, 5) for k in range(n)],
+        "twins": [digits(twins[0], k, 5) for k in range(n)] if len(twins) == 1 and len(twins[0]) == 5 * n else None,
         "quick": [quick[k:k + 1] == "1" for k in range(n)],
         "table_sha": dict(line.split(" ", 1) for line in lines(one(entries, "table_sha", where))),
         "fixtures": [v for t, v in entries if t == "fixture"],
@@ -226,8 +231,13 @@ def unit_lanes(models: Path = MODELS) -> dict[str, list[str]]:
 def unit_slice(ix: dict, unit: str) -> bytes:
     """THE INDEX'S PART OF ONE UNIT (the verify row key, tools/ops/capi_split.py `verify_keys`): per lane of the unit's
     table, in its table order, its name, number there, kind (estimator or function), family, rider owner (by NAME:
-    a lane number moves when a lane is added before it) and quick word. A test added to another unit moves none of it.
-    The references are keyed from the unit's own references file; the fixtures by `fixtures_sha`."""
+    a lane number moves when a lane is added before it), quick word and reference (the word the run compares with, which
+    for a test held to another test's reference is in that test's file, not in the unit's own); then the tests of other
+    units its tests are compared with (`twins_elsewhere`), each by its row; then the fixtures its tests read, each by its
+    number and the sha256 of its values (`fixture_reads`: THE FIXTURES PER UNIT below; the number too, because the rows
+    say numbers: two fixtures that change places are another input). A test added to another unit moves none of it, nor
+    does a fixture no test of this unit names. The unit's references file is keyed beside this, and what every unit
+    could read by `fixtures_sha`."""
     if unit not in ix["tables"]:
         return b"-"
     t = ix["tables"].index(unit)
@@ -236,17 +246,180 @@ def unit_slice(ix: dict, unit: str) -> bytes:
         if tk != t:
             continue
         owner = ix["owners"][k]
-        out.append("%d\t%s\t%d\t%d\t%s\t%d" % (at, ix["names"][k], 0 if k < ix["estimators"] else 1,
-                                                ix["families"][k], ix["names"][owner] if owner >= 0 else "-",
-                                                1 if ix["quick"][k] else 0))
-    return "\n".join(sorted(out)).encode()
+        out.append("%d\t%s\t%d\t%d\t%s\t%d\t%s" % (at, ix["names"][k], 0 if k < ix["estimators"] else 1,
+                                                    ix["families"][k], ix["names"][owner] if owner >= 0 else "-",
+                                                    1 if ix["quick"][k] else 0, ix["references"][k] or "-"))
+    out.sort()
+    beside = twins_elsewhere(ix, unit)
+    if beside is None:  # not known: every table
+        out += ["table\t%s\t%s" % row for row in sorted(ix["table_sha"].items())]
+    for k in sorted(beside or (), key=lambda k: ix["names"][k]):
+        held = _held_row(ix, k)
+        theirs = ix["tables"][ix["places"][k][0]]
+        out.append("twin\t%s\t%s\t%s" % (theirs, ix["names"][k], "\t".join(
+            hashlib.sha256(part).hexdigest() for part in held) if held else "table " + ix["table_sha"].get(theirs, "-")))
+    out += ["fixture\t%d\t%s" % (which, hashlib.sha256(ix["fixtures"][which]).hexdigest())
+            for which in sorted(fixture_reads(ix).get(unit, ()))]
+    return "\n".join([KEY_FORM] + out).encode()
+
+
+# ---- THE FIXTURES PER UNIT (lane w1111, 2026-12-29; docs/ARCHITECTURE.md: "Change one fixture: only the groups that
+# read it invalidated"). Until then one hash over every conformance fixture was in every unit's row key.
+#
+# WHAT A TEST READS. The core reads a fixture at one place, `verify_fixture(lane.fixture)` (core/verify_run.mojo: the
+# lane's own fit, a make's, a make call's), and `lane.fixture` is a word of the lane's packed row: the last but one of
+# VerifyLane's constructor words (LANE_WORDS; tools/ops/gen_verify_table.py LANE_CTORS, core/verify_lane_decode.mojo
+# `_lane`). So the fixture a test names is READ FROM ITS ROW, the bytes the run decodes, never from a list kept by hand.
+# A function lane's row says 0 whether or not its calls read a fixture: it is taken at its word (one more, not one
+# fewer). A rider runs on its owner's fit, so it also reads its owner's.
+#
+# A TEST COMPARED WITH ANOTHER (audit w1111a). A row's `same_as` names a test whose digest this one must give, and the
+# core runs that one for the comparison when it is outside the selection (core/core_verify.mojo `_same_as_pass`): the
+# verdict then depends on the other test's row and fixture too, and the other test may lie in another unit's table. The
+# index's "twins" entry says each test's (tools/ops/gen_verify_table.py `index_data`), a unit's slice holds the rows of
+# the ones of other units, and the names such a test reaches are in the table's own reach entry (`twins_of_tables`
+# there), so the product code it runs is in the key as well.
+#
+# WHAT ELSE A TEST READS, and where the key holds it: a file the test carries, the seed and shape of an array made at run
+# time, a fixture's column laid out as a call's array: in the packed row, so in the table's sha256; the code that makes
+# the array: in the front's closure; a fixture written from another fixture (tools/ops/gen_member_schema.py `fixtures`):
+# by its own values, which the generator wrote out; a scratch file: written by the test itself.
+#
+# WHEN IN DOUBT, IN MORE KEYS. A fixture no row names is in EVERY unit's key (`fixtures_sha`), and so is every other
+# file of the models directory (`shared_files`: the packaged models and the Sobol' numbers, opened by code). A unit with
+# one row that does not read (no table file, another layout, a name that is not the index's, an owner or a twin that is
+# no test) holds every fixture; so does every unit of an index without the "twins" entry. An index read from bytes alone,
+# with no tables beside it, puts every fixture in every key.
+
+#: the form of the two parts below, first in each: raised with any change of what they hold, so that a key of an older
+#: form is never equal to one of this (audit w1111a). Form 1 (no word) held every fixture in every unit's key
+KEY_FORM = "mojolearn.verify-unit-data.v2"
+
+#: the cells of a packed VerifyLane row after its layout stamp: name, kind, expected, gpu_only, fixture, fit form (s
+#: text, i int, b flag). tools/ops/gen_verify_table.py LANE_CTORS["VerifyLane"], held equal by the tool test
+LANE_WORDS = "sisbii"
+
+
+def _row_fixture(row: bytes, pool: bytes, layout: int, name: str):
+    """The fixture number the packed row ROW of the lane NAME says, None when the row does not read as that lane's."""
+    import sys
+    here = str(Path(__file__).resolve().parent)
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    import packed_rows  # tools/ops (the format's one Python reader; stdlib only)
+    r = packed_rows.Reader(row, pool)
+    try:
+        if r.next_int() != layout or r.next_text() != name:
+            return None
+        r.next_int()   # kind
+        r.next_text()  # expected
+        r.next_flag()  # gpu_only
+        return r.next_int()
+    except (packed_rows.PackedError, UnicodeDecodeError):
+        return None
+
+
+def _tables(ix: dict) -> dict | None:
+    """{unit: `table`'s value, None for one that does not read} of the tables beside the index IX, read once and kept in
+    it as "table_data", or those a caller put there (tools/ops/verdict_table.py `verify_part`: a commit's); None for an
+    index with neither."""
+    if ix.get("table_data") is None and ix.get("models") is not None:
+        ix["table_data"] = {}
+        for u in ix["tables"]:
+            try:
+                ix["table_data"][u] = table(u, ix["models"])
+            except DataError:
+                ix["table_data"][u] = None
+    return ix.get("table_data")
+
+
+def _held_row(ix: dict, k: int) -> tuple[bytes, bytes] | None:
+    """(the packed row, its pool) of lane K, None when its table is not at hand or holds no such row."""
+    t, at = ix["places"][k]
+    held = (_tables(ix) or {}).get(ix["tables"][t]) if t < len(ix["tables"]) else None
+    if held is None or at >= len(held["rows"]) or held["rows"][at][0] >= len(held["pools"]):
+        return None
+    group, row = held["rows"][at]
+    return row, held["pools"][group]
+
+
+def twins_elsewhere(ix: dict, unit: str) -> frozenset | None:
+    """The lanes of other units that UNIT's tests are compared with (section note A TEST COMPARED WITH ANOTHER); None
+    when the index does not say, or names a lane it does not hold."""
+    twins = ix.get("twins")
+    if twins is None:
+        return None
+    out = set()
+    for k, (t, _at) in enumerate(ix["places"]):
+        if t < len(ix["tables"]) and ix["tables"][t] == unit and twins[k] >= 0:
+            if twins[k] >= len(ix["places"]) or ix["places"][twins[k]][0] >= len(ix["tables"]):
+                return None
+            if ix["places"][twins[k]][0] != t:
+                out.add(twins[k])
+    return frozenset(out)
+
+
+def fixture_reads(ix: dict) -> dict[str, frozenset]:
+    """{unit: the numbers of the fixtures its tests read} (section note), from the rows of the tables beside the index
+    IX (`_tables`; kept in it, with "named", the fixtures any row names). {} for an index with no table at hand."""
+    if "reads" in ix:
+        return ix["reads"]
+    if _tables(ix) is None:
+        ix["reads"], ix["named"] = {}, frozenset()
+        return ix["reads"]
+    every = frozenset(range(len(ix["fixtures"])))
+    said = []
+    for k, name in enumerate(ix["names"]):
+        held = _held_row(ix, k)
+        which = _row_fixture(*held, ix["layout"], name) if held else None
+        said.append(which if which in every else None)
+    twins = ix.get("twins")
+    reads = {u: set() for u in ix["tables"]}
+    for k, (t, _at) in enumerate(ix["places"]):
+        if t >= len(ix["tables"]):
+            continue
+        for lane in (k, ix["owners"][k], twins[k] if twins is not None else len(said)):
+            if lane >= 0:  # (-1: no owner, no twin)
+                which = said[lane] if lane < len(said) else None
+                reads[ix["tables"][t]] |= every if which is None else {which}
+    ix["reads"] = {u: frozenset(v) for u, v in reads.items()}
+    # the fixtures a row really named: a unit whose rows do not read holds every fixture, and names none for the others
+    ix["named"] = frozenset(which for which in said if which is not None)
+    return ix["reads"]
+
+
+def is_shared(name: str) -> bool:
+    """Whether NAME, a file of the models directory (its path below it), is one the code opens itself (section note):
+    every file but the verify's own data, which has its own parts of a key, the licence notices beside the models and a
+    file whose name begins with a dot (the system's, never packaged)."""
+    last = name.rsplit("/", 1)[-1]
+    prefix, suffix = TABLE_NAME.split("%s")
+    return not (name == INDEX_NAME or name.startswith(prefix) and name.endswith(suffix)
+                or last.endswith("-NOTICE.txt") or last.startswith("."))
+
+
+def shared_files(models: Path = MODELS) -> list[tuple[str, str]]:
+    """[(path below the models directory, git's blob id of its bytes)] of its shared files (`is_shared`), in path order."""
+    models, out = Path(models), []
+    for p in sorted(models.rglob("*")):
+        name = p.relative_to(models).as_posix()
+        if p.is_file() and is_shared(name):
+            data = p.read_bytes()
+            out.append((name, hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()))
+    return out
 
 
 def fixtures_sha(ix: dict) -> str:
-    """sha256 over the conformance fixtures (every lane that fits one reads it: in every unit's row key)."""
-    h = hashlib.sha256()
-    for raw in ix["fixtures"]:
-        h.update(b"%d\n" % len(raw) + raw)
+    """sha256 over what EVERY unit's row key holds of the inputs beside its own tests' (section note): the conformance
+    fixtures no test names (all of them when no table was read) and the shared files beside the index."""
+    fixture_reads(ix)
+    named = ix["named"]
+    h = hashlib.sha256(KEY_FORM.encode() + b"\n")
+    for which, raw in enumerate(ix["fixtures"]):
+        if which not in named:
+            h.update(b"%d %d\n" % (which, len(raw)) + raw)
+    for name, blob in shared_files(ix["models"]) if ix.get("models") is not None else ():
+        h.update(b"file\0" + name.encode() + b"\0" + blob.encode() + b"\0")
     return h.hexdigest()
 
 

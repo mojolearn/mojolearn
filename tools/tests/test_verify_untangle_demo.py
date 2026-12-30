@@ -58,7 +58,13 @@ def test_the_expected_rows_are_the_units_whose_own_data_moved():
                 places.append((t, k))
         n = len(names)
         return {"names": names, "tables": units, "places": places, "estimators": n, "families": [-1] * n,
-                "owners": [-1] * n, "quick": [False] * n, "table_sha": shas}
+                "owners": [-1] * n, "twins": [-1] * n, "quick": [False] * n, "references": [""] * n, "table_sha": shas,
+                "fixtures": [b"shared"]}
     old = index({"linear": ["Ridge", "LassoLarsCV"], "trees": ["Forest"]}, {"linear": "a", "trees": "b"})
     new = index({"linear": ["Ridge", "LassoLarsCV"], "trees": ["Forest"]}, {"linear": "c", "trees": "b"})
     assert DEMO.unit_of_edit(ROOT, old, new) == ["linear"]
+    # a fixture whose readers are not known (no table read here) is every unit's
+    assert DEMO.unit_of_edit(ROOT, old, dict(old, fixtures=[b"changed"])) == ["linear", "trees"]
+    # and one a unit's tests name is that unit's only
+    reads = {"reads": {"linear": frozenset({0}), "trees": frozenset()}, "named": frozenset({0})}
+    assert DEMO.unit_of_edit(ROOT, dict(old, **reads), dict(old, fixtures=[b"changed"], **reads)) == ["linear"]

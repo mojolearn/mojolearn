@@ -4314,8 +4314,10 @@ def table_text(conformance, function_conformance, manifest, references, internal
     # DATA files beside the packaged models (bytes), the index last (it lists each table's sha256)
     packing = LanePacking()
     table_sha = []
+    beside = twins_of_tables(lanes, units)
     for t, u in enumerate(units):
-        data = unit_table_data(u, [l for l in lanes if l["table"] == t], packing, conformance["schema_hash"])
+        data = unit_table_data(u, [l for l in lanes if l["table"] == t], packing, conformance["schema_hash"],
+                               beside.get(t, ()))
         files[VD.MODELS / VD.table_name(u)] = data
         table_sha.append((u, VD.body_sha(data)))
     files[LANE_DECODER] = packing.decoder_text()
@@ -4477,6 +4479,9 @@ def index_data(conformance, lanes, est, rows, units, cover, fixture_codes, layou
         ("references", references),  # per lane REFERENCE_WIDTH characters, all '-' when OWED
         ("families", families),  # per lane FAMILY_WIDTH digits, '---' none
         ("owners", owners),  # per lane OWNER_WIDTH digits: a rider's owner (core/verify_run.mojo THE RIDERS)
+        # audit w1111a: per lane OWNER_WIDTH digits, the lane its "same_as" names (the word the row holds too). Read by the
+        # verify row keys only (tools/ops/verify_data.py A TEST COMPARED WITH ANOTHER); the core asks for no such entry
+        ("twins", "".join(("%05d" % number[l["same_as"]]) if l.get("same_as") else "-" * OWNER_WIDTH for l in lanes)),
         ("quick", quick),
         # the coverage listing: one row per estimator and function of the manifest; FLAGS five digits a row (kind,
         # lane, fixture, digest, reference); WHY "-" when the row has a lane; BY (lane verify-cover2) the lanes that
@@ -4581,18 +4586,40 @@ def function_runs():
     return _FUNCTION_RUNS
 
 
-def unit_table_data(unit, lanes, packing, schema=0):
+def twins_of_tables(lanes, units):
+    """{table number: the lanes of OTHER tables that its lanes are compared with ("same_as")} (audit w1111a). The core runs
+    such a lane for the comparison when it is outside the selection (core/core_verify.mojo `_same_as_pass`), so a
+    table's reach names what it reaches too. One in an opt-in unit's table is refused: no class or function leads to that
+    unit's code (tools/ops/opt_in_units.py), so no key of the table that names it could hold the code it runs."""
+    by_name = {l["name"]: l for l in lanes}
+    opt_in = {u["unit"] for u in json.loads(UNITS.read_text())["units"] if u.get("opt_in")}
+    out = {}
+    for lane in lanes:
+        other = by_name.get(lane.get("same_as") or "")
+        if other is None or other["table"] == lane["table"]:
+            continue
+        if units[other["table"]] in opt_in:
+            raise TableError("lane %s of unit %s: same_as names %s, a lane of the opt-in unit %s: state the comparison in "
+                             "that unit's lane, naming this one" % (lane["name"], units[lane["table"]], other["name"],
+                                                                    units[other["table"]]))
+        out.setdefault(lane["table"], {})[other["name"]] = other
+    return {t: list(named.values()) for t, named in out.items()}
+
+
+def unit_table_data(unit, lanes, packing, schema=0, beside=()):
     """A unit's table (lane w591: python_capi/mojolearn_capi/models/verify_table_<unit>.rows, read at run time by
     core/verify_data.mojo; was core/verify_table_<unit>.mojo, compiled into the unit): the lanes of one unit as PACKED
     ROWS, numbered 0 .. n - 1 in the order of the whole table, each with its group's pool, and the names its lanes
-    reach. A lane's reference is the index's: the table holds none, so recording references never changes a table."""
+    reach, those of the lanes they are compared with included (BESIDE: `twins_of_tables`). A lane's reference is the
+    index's: the table holds none, so recording references never changes a table."""
     word = unit_word(unit)
-    reach = {name for k, lane in enumerate(lanes)
+    run = list(lanes) + list(beside)
+    reach = {name for k, lane in enumerate(run)
              for name in REACH_NAME_RE.findall("\n".join(lane_lines(k, dict(lane, expected=""))))}
     # lane w520-s5a: a function lane also reaches the classes its function's entry makes by name ("runs":
     # preprocessing.scale runs StandardScaler), which no statement of the lane names
     runs = function_runs()
-    reach |= {c for lane in lanes for c in runs.get(lane.get("function") or "", ())}
+    reach |= {c for lane in run for c in runs.get(lane.get("function") or "", ())}
     groups = packing.groups(lanes, word)
     entries = [("unit", word), ("layout", str(packing.stamp)), ("lanes", str(len(lanes))),
                ("reach", "\n".join(sorted(reach)))]

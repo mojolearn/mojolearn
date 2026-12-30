@@ -165,6 +165,59 @@ def test_a_reached_units_verify_edit_moves_no_other_row(tmp_path):
     assert sorted(n for n in k1 if k1[n] != k3[n]) == ["cpu/cluster", "cpu/linalg"]
 
 
+def test_the_rest_of_a_verify_row_holds_every_way_its_tests_read_data(tmp_path):
+    """audit w1111a: `verify_rest` (what the built-bytes key and the opened-libraries key hold beside the libraries) over a
+    commit's index, tables and packaged files: each way a test reads data moves the units that read it, as the verify row
+    keys do (tools/tests/test_release_changed.py holds capi_split.verify_keys to the same)."""
+    from test_verify_data import _models  # (this directory: pytest puts it on the path) its index and tables writer
+    models = "python_capi/mojolearn_capi/models"
+    tests = {"cluster": [("KMeans", 0), ("MiniBatchKMeans", 1)], "linear": [("Ridge", 0)], "trees": [("Forest", 2)]}
+    fixtures = [("shared", 1.0), ("counts", 2.0), ("fields", 3.0), ("spare", 4.0)]
+    root = tmp_path / "r"
+    (root / models).mkdir(parents=True)
+
+    def rest(files=(), which=None, **more):
+        changed = [(name, 9.0 if k == which else x) for k, (name, x) in enumerate(fixtures)]
+        _models(root / models, tests, changed, twins={"Ridge": "Forest"}, **more)
+        sha = _tree(root, {f"{models}/{rel}": text for rel, text in dict(files).items()})
+        blobs = VT.tree_blobs(root, sha)
+        return {u: VT.verify_rest(blobs, u, repo=root, sha=sha) for u in tests}
+    before = rest()
+
+    def moved(**change):
+        now = rest(**change)
+        return [u for u in tests if now[u] != before[u]]
+    assert moved(which=0) == ["cluster", "linear"] and moved(which=1) == ["cluster"]
+    assert moved(which=2) == ["linear", "trees"]                   # linear's test is compared with trees'
+    assert moved(which=3) == list(tests)                           # no test names it
+    assert moved(carried={"Forest": "a file's bytes"}) == ["linear", "trees"]
+    assert moved(references={"Ridge": "a" * 64}) == ["linear"]
+    assert moved() == []
+    assert moved(files={"X-NOTICE.txt": "a licence notice\n"}) == []
+    assert moved(files={"tokenizer/vocab.json": "{}\n"}) == list(tests)
+
+
+def test_a_verify_row_keyed_in_the_old_form_runs(tmp_path):
+    """audit w1111a: a passed row whose key, built-bytes key and opened-libraries key were made of the old form's parts is
+    carried by none of the three, whatever the libraries' bytes."""
+    libs = {"front": "f1", "linear": "l1"}
+    old, new = (VT.bytes_spec(["front", "linear"], VT.key_of({"part": form})) for form in ("old", "new"))
+    unit = ("verify", "cpu/linear")
+    table = tmp_path / "table"
+    run = _run(tmp_path / "run", {"c": "green (40s; cases all)"}, {}, _unit_lines("linear", opened="front,linear"))
+    VT.update(table, {unit: "K-old", ("adapter", "c"): "KC"}, run, OLD, "job1", "linear", specs={unit: old}, libraries=libs,
+              bytes_now={unit: "0" * 64})
+    _, rows = VT.read_table(table)
+    assert rows[unit]["verdict"] == "passed"
+
+    def runs(key, cell, built):
+        return VT.plan({unit: key}, rows, table, adapters=set(), units=True, bytes_now={unit: built},
+                       opened=VT.opened_same(table, {unit: cell}, libs))[0]["verify"]
+    assert runs("K-new", new, "1" * 64) == ["linear"]
+    # (each of the three equal carries it: the row above ran because none was)
+    assert runs("K-old", new, "1" * 64) == runs("K-new", new, "0" * 64) == runs("K-new", old, "1" * 64) == []
+
+
 def _tables(counts: dict) -> dict:
     """The verify index with COUNTS lanes in each unit's table (lane w591: the data file beside the packaged models,
     tools/ops/verify_data.py; was src/core/verify_table_<unit>.mojo) as a tree file. Give every unit at once: the index
