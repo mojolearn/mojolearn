@@ -17,6 +17,7 @@ simplicial set at umap-learn's defaults for that call (mix 1, local connectivity
 LIFETIMES. The two k-NN buffers are locals of the function that runs the layout over them and are named after it
 returns (the layout waits before it returns). Nothing here outlives its call."""
 from max.gpu.host import DeviceBuffer, DeviceContext
+from core.fold_x_device import fold_x_fill
 from core.hostptr import copy_f32
 from umap.densmap_device import densmap_layout_device, densmap_radii_device
 from umap.graph_out import UmapFitOut, umap_publish_curve
@@ -63,6 +64,7 @@ def _densmap_fit_layout(
         params.n_components, epochs, params.learning_rate, params.negative_sample_rate, params.repulsion_strength,
         ab[0], ab[1], params.random_seed, dens.weight(), dens.fraction(), dens.dens_var_shift,
         dens.edge_floor(params.n_epochs, n_samples), dens.rad_orig, params.output,
+        params.answer_there,
     )
 
 
@@ -171,27 +173,32 @@ def densmap_fit_from_knn_csr(
 
 
 def densmap_embedding_radii(ctx: DeviceContext, embedding: List[Float32], n_samples: Int, n_components: Int,
-                            n_neighbors: Int, dst: Int) raises:
+                            n_neighbors: Int, dst: Int, there: Int = 0) raises:
     """output_dens' radii of the embedding (umap-learn: the fuzzy simplicial set of the embedding's own n_neighbors
     nearest neighbours under the euclidean distance, at that function's defaults, mix 1 and local connectivity 1),
     into the n float32 at host address `dst`: the embedding's rows up once, their k-NN and graph by the fit's own
     graph body, the radius launch. The radius is the mean distance, as umap-learn reports it here
-    (umap/densmap_cells.mojo "reported radius"). The caller tested the embedding finite. Waits."""
+    (umap/densmap_cells.mojo "reported radius"). The caller tested the embedding finite. `there` below 0 (lane w1179;
+    `embedding` empty): the embedding is in the slot that word names, where the layout left it. Waits."""
     var ep = UMAPParams(n_neighbors=n_neighbors, n_components=2)
-    var nx = len(embedding)
-    if nx != n_samples * n_components:
+    var nx = n_samples * n_components
+    if there >= 0 and len(embedding) != nx:
         raise Error("UMAP returned an unexpected embedding shape")
-    var hx = ctx.enqueue_create_host_buffer[DType.float32](nx)
-    ctx.synchronize()
-    copy_f32(embedding.unsafe_ptr(), hx.unsafe_ptr(), nx)
     var d_e = ctx.enqueue_create_buffer[DType.float32](nx)
-    ctx.enqueue_copy(dst_buf=d_e, src_ptr=hx.unsafe_ptr())
+    var hx = ctx.enqueue_create_host_buffer[DType.float32](nx if there >= 0 else 1)
+    if there < 0:
+        fold_x_fill(ctx, d_e, there, nx)
+    else:
+        ctx.synchronize()
+        copy_f32(embedding.unsafe_ptr(), hx.unsafe_ptr(), nx)
+        ctx.enqueue_copy(dst_buf=d_e, src_ptr=hx.unsafe_ptr())
     var nk = n_samples * n_neighbors
     var d_dist = ctx.enqueue_create_buffer[DType.float32](max(nk, 1))
     var d_idx = ctx.enqueue_create_buffer[DType.uint32](max(nk, 1))
     var graph = sparse_fuzzy_graph_knn_device(ctx, d_e, n_samples, n_components, ep, d_dist, d_idx)
-    densmap_radii_device(ctx, embedding, graph.offsets, graph.indices, graph.values, d_idx, d_dist, n_samples,
-                         n_neighbors, dst)
+    # (the graph's loader takes any finite rows, which the radii do not read: a word a vertex, for the embedding's own)
+    var rows = List[Float32](length=n_samples, fill=Float32(0.0))
+    densmap_radii_device(ctx, rows, graph.offsets, graph.indices, graph.values, d_idx, d_dist, n_samples, n_neighbors, dst)
     _ = hx^
     _ = d_e^
     _ = d_dist^
