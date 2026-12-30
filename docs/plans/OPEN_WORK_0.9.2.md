@@ -2259,3 +2259,14 @@ What every one of them carries (the same standard as the rest of the library):
 
 Order: the two marked high first (matrix-free operators before AMG, which uses it; the shared stepper before DAE and
 DDE). Finite elements are held.
+
+### Gradients in a PDE solver's physical parameters (Andrew, 2026-12-30: "i think we should do this too ... add to plan")
+
+The heat equation solver has a differentiation rule for the initial temperature field; its diffusivity is a numerical
+setting outside that rule, and it is the parameter someone would want to learn. To build: for every solver of `src/pde`
+(and the other solvers that take a physical coefficient as a setting: wave speed, advection velocity, reaction rate,
+a source term, boundary values), the coefficient may be a tensor that requires a gradient, and the rule gives the
+solution's gradient in it (the adjoint of the linear solve or of the time stepping, the same adjoint machinery as the
+rule in the initial field), a scalar coefficient and a field of coefficients alike. With verify tests (the gradient
+against a hand-worked case and against a difference of the solve), fault arms, the solve composable in a Session, and
+the optimizer's declared properties. Priority: high (the machinery is mostly there).
