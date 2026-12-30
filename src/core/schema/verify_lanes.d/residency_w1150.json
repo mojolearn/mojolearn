@@ -50,7 +50,6 @@
 
   {"lane": "identity.w1150.balanced-lengths", "old_case": "lane w1150: a label a step came home to be coded and counted", "profile": "identity",
    "note": "RNNClassifier(output='sequence', class_weight='balanced') fitted for one epoch on two sequences of three steps, of which the first has 1 valid step and the second 3, with the labels (0, 9, 9) and (0, 0, 1): the probabilities of its sequences less those of a fit on the same numbers given in the call. The padded steps' 9 is no class of the fit. The tamper moves the first step of the sequences read back.",
-   "expect": [{"name": "h", "values": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "atol": 0.0}, {"name": "h", "values": [1.0, 0.0, 0.0, 0.0, 0.0, 1.0], "atol": 0.0}],
    "expect_source": "The same operations on the same words, whichever memory they came from. The classes are 0 and 1 (twelve probabilities, two a step) and the weights 4 / (2 x 3) and 4 / (2 x 1) over the four valid steps. Fault arms on a GPU library: w1150-padding-coded (9 is a third class: eighteen probabilities) and w1150-padding-counted (the weights are 6 / (2 x 5) and 6 / (2 x 1)): WRONG.",
    "estimator": "Session", "construct": {"record": false}, "fit": false,
    "calls": [{"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 3, 1], "data": [1.0, 0.0, 0.0, 0.0, 0.0, 1.0]}], "as": "$r"},
@@ -63,8 +62,10 @@
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "RNNClassifier.fit"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}, \"X\": {\"@array\": [[[1.0], [0.0], [0.0]], [[0.0], [0.0], [1.0]]]}, \"y\": {\"@array\": [[0.0, 9.0, 9.0], [0.0, 0.0, 1.0]]}, \"lengths\": [1, 3]}"}, {"key": "inputs", "ref": "$b0"}], "also": {"$b1": "field:outputs#0"}},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "RNNClassifier.predict_proba"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}, \"X\": {\"@input\": 1}}"}, {"key": "inputs", "ref": "$b1"}, {"key": "inputs", "ref": "$x"}], "also": {"$bp": "field:outputs#0"}},
              {"method": "sub", "values": [{"key": "input", "ref": "$ap"}, {"key": "other", "ref": "$bp"}], "as": "$d"},
-             {"method": "numpy", "values": [{"key": "h", "ref": "$d"}], "digest": true},
-             {"method": "numpy", "values": [{"key": "h", "ref": "$r"}], "digest": true}]},
+             {"method": "numpy", "values": [{"key": "h", "ref": "$d"}], "digest": true,
+              "expect": [{"name": "array", "values": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "atol": 0.0}]},
+             {"method": "numpy", "values": [{"key": "h", "ref": "$r"}], "digest": true,
+              "expect": [{"name": "array", "values": [1.0, 0.0, 0.0, 0.0, 0.0, 1.0], "atol": 0.0}]}]},
 
   {"lane": "identity.w1150.targets-transfers", "old_case": "lane w1150: a label a step and a network's targets came home", "profile": "identity",
    "note": "What the fit of the test above on tensors brings to the host of its sequences and labels, and Sequential.fit of its rows and targets (the network of identity.w1145.networks-values), all tensors of the session: nothing. The record is judged and left out of the digest. The network's targets are read back too (the second digested call), which the tamper moves.",
@@ -87,7 +88,6 @@
 
   {"lane": "identity.w1150.particles-values", "old_case": "lane w1150: a particle filter refused the vector of observations its documentation takes", "profile": "identity",
    "note": "ParticleFilter(LinearGauss(sigmaX=0, sigmaY=1, sigma0=0), N=8) over the vector 1, 2, 0 and over the two series (1, 2, 0) and (0, 1, 2) of three axes, tensors of the session: the estimates after each step. The tamper moves the first observation of the vector.",
-   "expect": [{"name": "h", "values": [-1.4189385332, -4.3378770664, -5.2568155996], "atol": 1e-5}, {"name": "h", "values": [-1.4189385332, -4.3378770664, -5.2568155996, -0.9189385332, -2.3378770664, -5.2568155996], "atol": 1e-5}],
    "expect_source": "By hand, as identity.w1145.filters-values: no draw moves a particle, so each step adds -(ln 2 pi + y^2) / 2: -1.4189385 for 1, -2.9189385 for 2, -0.9189385 for 0.",
    "estimator": "Session", "construct": {"record": false}, "fit": false,
    "calls": [{"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [3], "data": [1.0, 2.0, 0.0]}], "as": "$v"},
@@ -98,8 +98,10 @@
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "ParticleFilter"}, {"key": "arguments", "kind": "str", "text": "{\"@new\": {\"model\": {\"@make\": \"LinearGauss\", \"sigmaX\": 0.0, \"sigmaY\": 1.0, \"rho\": 0.5, \"sigma0\": 0.0}, \"N\": 8, \"random_state\": 3}}"}], "also": {"$b0": "field:outputs#0"}},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "ParticleFilter.filter"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}, \"X\": {\"@input\": 1}}"}, {"key": "inputs", "ref": "$b0"}, {"key": "inputs", "ref": "$w"}], "also": {"$b1": "field:outputs#0"}},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "ParticleFilter.logLts_"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}}"}, {"key": "inputs", "ref": "$b1"}], "also": {"$bl": "field:outputs#0"}},
-             {"method": "numpy", "values": [{"key": "h", "ref": "$al"}], "digest": true},
-             {"method": "numpy", "values": [{"key": "h", "ref": "$bl"}], "digest": true}]},
+             {"method": "numpy", "values": [{"key": "h", "ref": "$al"}], "digest": true,
+              "expect": [{"name": "array", "values": [-1.4189385332, -4.3378770664, -5.2568155996], "atol": 1e-5}]},
+             {"method": "numpy", "values": [{"key": "h", "ref": "$bl"}], "digest": true,
+              "expect": [{"name": "array", "values": [-1.4189385332, -4.3378770664, -5.2568155996, -0.9189385332, -2.3378770664, -5.2568155996], "atol": 1e-5}]}]},
 
   {"lane": "identity.w1150.particles-transfers", "old_case": "lane w1150: a particle filter's vector and its several series came home", "profile": "identity",
    "note": "What the two filters above bring to the host of their observations, tensors of the session: nothing. The record is judged and left out of the digest. The vector is read back too (the second digested call), which the tamper moves.",

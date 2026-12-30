@@ -66,7 +66,6 @@ tokenizer/text_features.mojo:addr-in-call:text_shard.b  # b is a Span over the a
 tokenizer/text_features.mojo:addr-in-call:text_hash_feature.b  # b is a Span over the argument key's bytes: the caller owns the storage
 tokenizer/text_features_schema.mojo:addr-in-call:_put_bytes.b  # b is a Span over the argument text's bytes: the caller owns the storage
 tsa/forecast_x_member.mojo:ptr-outlives-owner:_fit.held  # call[].dst is reset after the sink's copy, before `_ = len(held)`; the later uses of call read other fields
-x_cluster/xcluster_member.mojo:ptr-outlives-owner:_xcluster_member.home  # call[].x is restored in the finally and the branch returns after `_ = len(home)`
 x_cnn/nn_cnn_layer_member.mojo:addr-in-call:_block_ref.c  # c points into the caller's slot's block (`UnsafePointer(to=slot[].block.conv1)`): the address it answers is the slot's storage, not a local's
 x_cnn/nn_cnn_layer_member.mojo:addr-in-call:_block_ref.b  # b points into the caller's slot's block (`UnsafePointer(to=slot[].block.bn1)`): the slot's storage, not a local's
 # --- lane w697b (2026-12-22): the queued-buffer rule, every finding read at its line; the real ones named past the drain
