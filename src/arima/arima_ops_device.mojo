@@ -35,7 +35,6 @@ from arima.impl.fast_order_search import (
 )
 from arima.impl.fast_order_state import ARIMA_ORDER_BATCH
 from arima.impl.tsa.arima_common import ARIMAOrder
-from arima.mojolearn_arima_run import _f32_ptr, _i32_ptr
 from arima.resident_state import (
     arima_resident_prepare,
     arima_resident_release,
@@ -83,32 +82,32 @@ def _arima_ops_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int
             r[] = Int(GLOBAL_NUMERIC_MODE)
         elif operation == ARIMA_OP_FIT:
             # exog (a[1]) must be a live address even when n_exog == 0.
-            _ = _f32_ptr(a[unsafe_offset=1])
+            _ = f32_ptr(a[unsafe_offset=1])
             r[] = arima_fit_ptr_host(
-                _f32_ptr(a[unsafe_offset=0]), a[unsafe_offset=1], _f32_ptr(a[unsafe_offset=2]), _f32_ptr(a[unsafe_offset=3]), _f32_ptr(a[unsafe_offset=4]), _f32_ptr(a[unsafe_offset=5]), _i32_ptr(a[unsafe_offset=6]),
+                f32_ptr(a[unsafe_offset=0]), a[unsafe_offset=1], f32_ptr(a[unsafe_offset=2]), f32_ptr(a[unsafe_offset=3]), f32_ptr(a[unsafe_offset=4]), f32_ptr(a[unsafe_offset=5]), i32_ptr(a[unsafe_offset=6]),
                 p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], p[unsafe_offset=4], p[unsafe_offset=5], p[unsafe_offset=6], p[unsafe_offset=7], p[unsafe_offset=8], p[unsafe_offset=9], p[unsafe_offset=10], p[unsafe_offset=11], p[unsafe_offset=12],
                 a[unsafe_offset=7], f[unsafe_offset=0], f[unsafe_offset=1],
             )
         elif operation == ARIMA_OP_PREDICT:
-            _ = _f32_ptr(a[unsafe_offset=1])
-            _ = _f32_ptr(a[unsafe_offset=2])
+            _ = f32_ptr(a[unsafe_offset=1])
+            _ = f32_ptr(a[unsafe_offset=2])
             r[] = arima_predict_ptr_host(
-                _f32_ptr(a[unsafe_offset=0]), a[unsafe_offset=1], a[unsafe_offset=2], _f32_ptr(a[unsafe_offset=3]), _f32_ptr(a[unsafe_offset=4]), p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3],
+                f32_ptr(a[unsafe_offset=0]), a[unsafe_offset=1], a[unsafe_offset=2], f32_ptr(a[unsafe_offset=3]), f32_ptr(a[unsafe_offset=4]), p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3],
                 p[unsafe_offset=4], p[unsafe_offset=5], p[unsafe_offset=6], p[unsafe_offset=7], p[unsafe_offset=8], p[unsafe_offset=9], p[unsafe_offset=10], p[unsafe_offset=11], p[unsafe_offset=12],
             )
         elif operation == ARIMA_OP_FORECAST:
-            _ = _f32_ptr(a[unsafe_offset=1])
-            _ = _f32_ptr(a[unsafe_offset=2])
+            _ = f32_ptr(a[unsafe_offset=1])
+            _ = f32_ptr(a[unsafe_offset=2])
             r[] = arima_forecast_ptr_host(
-                _f32_ptr(a[unsafe_offset=0]), a[unsafe_offset=1], a[unsafe_offset=2], _f32_ptr(a[unsafe_offset=3]), _f32_ptr(a[unsafe_offset=4]), p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2],
+                f32_ptr(a[unsafe_offset=0]), a[unsafe_offset=1], a[unsafe_offset=2], f32_ptr(a[unsafe_offset=3]), f32_ptr(a[unsafe_offset=4]), p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2],
                 p[unsafe_offset=3], p[unsafe_offset=4], p[unsafe_offset=5], p[unsafe_offset=6], p[unsafe_offset=7], p[unsafe_offset=8], p[unsafe_offset=9], p[unsafe_offset=10], p[unsafe_offset=11],
             )
         elif operation == ARIMA_OP_IC:
-            r[] = arima_ic_from_loglike_ptr_host(_f32_ptr(a[unsafe_offset=0]), a[unsafe_offset=1], p[unsafe_offset=0], f[unsafe_offset=0], f[unsafe_offset=1])
+            r[] = arima_ic_from_loglike_ptr_host(f32_ptr(a[unsafe_offset=0]), a[unsafe_offset=1], p[unsafe_offset=0], f[unsafe_offset=0], f[unsafe_offset=1])
         elif operation == ARIMA_OP_RESIDENT_PREPARE:
-            _ = _f32_ptr(a[unsafe_offset=1])
+            _ = f32_ptr(a[unsafe_offset=1])
             r[] = arima_resident_prepare(
-                _f32_ptr(a[unsafe_offset=0]), a[unsafe_offset=1], _f32_ptr(a[unsafe_offset=2]), p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], p[unsafe_offset=4], p[unsafe_offset=5], p[unsafe_offset=6], p[unsafe_offset=7], p[unsafe_offset=8], p[unsafe_offset=9], p[unsafe_offset=10],
+                f32_ptr(a[unsafe_offset=0]), a[unsafe_offset=1], f32_ptr(a[unsafe_offset=2]), p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], p[unsafe_offset=4], p[unsafe_offset=5], p[unsafe_offset=6], p[unsafe_offset=7], p[unsafe_offset=8], p[unsafe_offset=9], p[unsafe_offset=10],
             )
         elif operation == ARIMA_OP_RESIDENT_RELEASE:
             arima_resident_release(p[unsafe_offset=0])
@@ -116,13 +115,13 @@ def _arima_ops_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int
         elif operation == ARIMA_OP_RESIDENT_COUNT:
             r[] = arima_resident_count()
         elif operation == ARIMA_OP_PREDICT_RESIDENT:
-            _ = _f32_ptr(a[unsafe_offset=0])
-            r[] = arima_predict_resident(p[unsafe_offset=0], a[unsafe_offset=0], _f32_ptr(a[unsafe_offset=1]), p[unsafe_offset=1], p[unsafe_offset=2], False, "arima_predict")
+            _ = f32_ptr(a[unsafe_offset=0])
+            r[] = arima_predict_resident(p[unsafe_offset=0], a[unsafe_offset=0], f32_ptr(a[unsafe_offset=1]), p[unsafe_offset=1], p[unsafe_offset=2], False, "arima_predict")
         elif operation == ARIMA_OP_FORECAST_RESIDENT:
             if p[unsafe_offset=1] < 1:
                 raise Error("arima_forecast: n_steps must be >= 1 (n_steps=" + String(p[unsafe_offset=1]) + ")")
-            _ = _f32_ptr(a[unsafe_offset=0])
-            r[] = arima_predict_resident(p[unsafe_offset=0], a[unsafe_offset=0], _f32_ptr(a[unsafe_offset=1]), 0, p[unsafe_offset=1], True, "arima_forecast")
+            _ = f32_ptr(a[unsafe_offset=0])
+            r[] = arima_predict_resident(p[unsafe_offset=0], a[unsafe_offset=0], f32_ptr(a[unsafe_offset=1]), 0, p[unsafe_offset=1], True, "arima_forecast")
         elif operation == ARIMA_OP_ORDER_SEARCH:
             var orders = _plain_orders(p, np, p[unsafe_offset=2])
             r[] = order_search_loglike(f32_ptr(a[unsafe_offset=0]), f32_ptr(a[unsafe_offset=1]), orders, p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=3])
