@@ -284,7 +284,10 @@ def _simulate(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: PkpdDriver) raise
     """The door's `_pk_simulate`, in its order. Arrays: 0 time, 1 amt, 2 id, 3 evid, 4 cmt, 5 rate, 6 ii, 7 ss,
     8 addl, 9 params, 10 rate_matrix, 12 bioavailability, 13 lag, 14 modeled_rate, 15 modeled_duration, 16 initial,
     17 term_shapes, 18 term_indices, 19 term_values. Answers the RESULT's fields (amounts, subject_starts, nfev,
-    njev, nlu, nsteps)."""
+    njev, nlu, nsteps), and with `sensitivity` given (lane w1116: its lent text at address 24, its byte count at int
+    48; None: address 0, and nothing below the statistics runs) the field `sensitivities`, (records, states,
+    parameters): one tangent unit per (parameter, subject) through the engine once more (pkpd/codes.mojo THE TANGENT
+    RUNS; pkpd/door_run.mojo `pk_tangent_units`)."""
     var rows = _rows(q, 0)
     var model = f5_lent_text(a[unsafe_offset=_A_TEXT0], q[unsafe_offset=_I_TEXT0])
     var route_name = f5_lent_text(a[unsafe_offset=_A_TEXT1], q[unsafe_offset=_I_TEXT1])
