@@ -598,7 +598,7 @@ def device_distance_weights(
             "knn weights='distance': n_queries and k must be positive, got "
             + String(n_queries) + ", " + String(k)
         )
-    var d_dist:DeviceBuffer[DType.float32]
+    var d_dist: DeviceBuffer[DType.float32]
     if dist_there != 0:
         d_dist = DeviceBuffer[DType.float32](
             ctx, MutPointer[Float32, MutAnyOrigin](unsafe_from_address=dist_there), n_queries * k, owning=False)

@@ -7,6 +7,6 @@ diff --git a/cluster/neighbor_search.mojo b/cluster/neighbor_search.mojo
          var none = List[Float32]()
 -        log_total = tree_log_total(none, search.tree.n)
 +        log_total = -tree_log_total(none, search.tree.n)  # SABOTAGE w749b-kde-tree-total-added: the logarithm of the rows' number is added to the tree's log density where it is taken off
-     var answer = List[Float32](length=nq, fill=Float32(0.0))
+     var answer = List[Float32](length=nq if dst_address >= 0 else 0, fill=Float32(0.0))  # (none for a slot's answer)
      var where: Int
      comptime if MEMBER_ROUTE_COLUMN_HOST:

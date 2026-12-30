@@ -23,9 +23,14 @@ core/member_device_io.mojo. Cost: per answer part one slot made and one freed (t
 query call; nothing per row. Unsafe operations: the one address `handed_words` gives the store."""
 from core.device_route import DeviceRoute
 from core.entry_table import EntryRef
+from core.fold_x_word import fold_x_slot
 from core.member_device_io import (
     MemberHandoff, member_handoff_free, member_handoff_new, member_handoff_read, member_x_word,
 )
+from core.member_predict_dst import member_handoff_zeros
+from core.prep_entry_table import xp_transport_call
+from core.store_entry_table import xp_store_ref
+from core.transport_abi import XP_DEV_LABELS, XP_DEV_READ
 
 
 @always_inline
@@ -40,6 +45,16 @@ def handed_words(store: EntryRef, slot: Int, rows: Int, cols: Int) raises -> Lis
     var words = List[Float32](length=rows * cols, fill=Float32(0.0))
     member_handoff_read(held, Int(words.unsafe_ptr()))
     return words^
+
+
+def handed_attribute_home(route: DeviceRoute, word: Int, words: Int, address: Int) raises:
+    """The `words` 4-byte words a fit left in the slot `word` names, into the host memory at `address`: a fitted ATTRIBUTE of
+    the state (labels_, embedding_), as the fit's entry downloads it where it is given host memory. No step of a fit or of a
+    composition reads it, so it is no crossing and is not counted (`handed_words` is). One wait."""
+    if words <= 0:
+        return
+    var at: List[Int] = [address]
+    _ = xp_transport_call(xp_store_ref(route.mode, route.vendor), XP_DEV_READ, at, [fold_x_slot(word), words])
 
 
 struct HandedSlot(Movable):
@@ -71,3 +86,16 @@ struct HandedSlot(Movable):
             member_handoff_free(self.slot)
         except:
             pass  # (the call's own answer or refusal stands; the store keeps the slot)
+
+
+def handed_constant(route: DeviceRoute, word: Int, rows: Int, value: Int32) raises:
+    """`rows` int32 words `value` in the slot `word` names, made on the device (zeros, then a table of one entry read through
+    them): the labels of a query that no search runs for (a DBSCAN with no core sample, an AffinityPropagation with no
+    exemplar). Two launches; no row crosses."""
+    var zeros = HandedSlot()
+    member_handoff_zeros(route, zeros.make(route, rows, 1), rows, 1)
+    var table: List[Int32] = [value]
+    var at: List[Int] = [Int(table.unsafe_ptr())]
+    _ = xp_transport_call(zeros.slot.store, XP_DEV_LABELS, at, [zeros.slot.slot, rows, 1, 0, 1, 1, fold_x_slot(word)])
+    _ = len(table)  # read through its address above
+    _ = zeros.given()  # read by the launch above
