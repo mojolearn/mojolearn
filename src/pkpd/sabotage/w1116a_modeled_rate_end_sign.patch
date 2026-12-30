@@ -1,7 +1,7 @@
 diff --git a/pkpd/engine.mojo b/pkpd/engine.mojo
 --- a/pkpd/engine.mojo
 +++ b/pkpd/engine.mojo
-@@ -661,4 +661,4 @@
+@@ -662,4 +662,4 @@
                  status = _push_stream(e, ws, drate, end, mh + c)
                  if status == PK_OK:
 -                    status = _push_stream(e, ws, -pk_m(dd, drate), end, e.n + mh + c)

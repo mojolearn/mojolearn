@@ -28,7 +28,6 @@ from pkpd.bodies import (
     pk_ulp_next, pk_inf, pk_copy, pk_fill,
 )
 from pkpd.rhs_bodies import pk_rhs, pk_jac
-from pkpd.tangent_bodies import pk_rhs_tangent, pk_jac_tangent  # lane w1116: `PkTangent`
 from core.lu_inverse import lu_inverse
 # lane w883: the tableaus' one home (the names this file's kernels call are kept: no kernel line changed)
 from core.rk_tableau import (
@@ -37,7 +36,6 @@ from core.rk_tableau import (
 )
 
 from pkpd.codes import PK_METHOD_RK45, PK_METHOD_BDF
-from pkpd.codes import PK_METHOD_RK45_TANGENT  # lane w1116: the tangent units' face (`pk_ode_*_tangent`)
 from pkpd.codes import PK_METHOD_RK23, PK_METHOD_DOP853, PK_METHOD_RADAU  # solve_ivp's (lanes w741, w741a)
 
 comptime PK_ODE_OK = 0
@@ -185,26 +183,10 @@ struct PkTerms(OdeField):
         pk_jac(prm, pb, spec, n, ws, x_at, ws, j_at)
 
 
-struct PkTangent(OdeField):
-    """The tangent system of the catalogue along one direction of a subject's parameters (lane w1116;
-    pkpd/tangent_bodies.mojo): n = 2 m, the amounts x and their directional derivative s; the parameter row is the
-    subject's own row and then the direction's. Only a caller who asks for sensitivities instantiates a stepper over
-    it (`pk_ode_begin_tangent`, `pk_ode_step_tangent`)."""
-
-    comptime TIMED = False
-    comptime VECTOR_TOL = False
-    comptime RETRY = False
-    comptime CONTROLLED = False
-
-    @staticmethod
-    @always_inline
-    def rhs(prm: FPtr, pb: Int, spec: IPtr, n: Int, ws: FPtr, x_at: Int, r_at: Int, f_at: Int, t: Float32):
-        pk_rhs_tangent(prm, pb, spec, n, ws, x_at, ws, r_at, ws, f_at)
-
-    @staticmethod
-    @always_inline
-    def jac(prm: FPtr, pb: Int, spec: IPtr, n: Int, ws: FPtr, x_at: Int, r_at: Int, j_at: Int, t: Float32):
-        pk_jac_tangent(prm, pb, spec, n, ws, x_at, ws, j_at)
+# (The tangent system's field, `PkTangent`, and its begin and step are pkpd/tangent_ode.mojo's: audit w1116a moved
+# them out of this file, which the initial-value solvers of other families import, so that an edit to the
+# pharmacometrics sensitivities' catalogue rebuilds the pharmacometrics libraries alone. What they read here: `OdeField`,
+# `ode_begin`, `_rk_step` and `_bdf_step`, with HEAD.)
 
 
 @always_inline
@@ -426,16 +408,6 @@ def pk_ode_begin(mut o: PkOde, ws: FPtr, prm: FPtr, pb: Int, spec: IPtr, r_at: I
     (fn-pkpd-simulate-bdf, TMDD kon 50, refused at its ADDL dose on the L40S smokes of 1a2b017793 and 79542eaaa0)."""
     var order = 4 if o.method == PK_METHOD_RK45 else 1
     ode_begin[PkTerms, False](o, ws, prm, pb, spec, r_at, t, t_bound, order)
-
-
-def pk_ode_begin_tangent[M: Int](mut o: PkOde, ws: FPtr, prm: FPtr, pb: Int, spec: IPtr, r_at: Int, t: Float32,
-                                 t_bound: Float32):
-    """`pk_ode_begin` of a tangent unit (lane w1116; M PK_METHOD_RK45_TANGENT or PK_METHOD_BDF_TANGENT, `o` laid out
-    for RK45 or BDF over the 2 m states). Under RK45 the first step is the amounts' own (HEAD)."""
-    comptime if M == PK_METHOD_RK45_TANGENT:
-        ode_begin[PkTangent, True](o, ws, prm, pb, spec, r_at, t, t_bound, 4)
-    else:
-        ode_begin[PkTangent, False](o, ws, prm, pb, spec, r_at, t, t_bound, 1)
 
 
 @always_inline
@@ -1341,20 +1313,6 @@ def pk_ode_step(mut o: PkOde, ws: FPtr, piv: IPtr, prm: FPtr, pb: Int, spec: IPt
     if o.method == PK_METHOD_RK45:
         return _rk_step[PkTerms, PK_METHOD_RK45, False](o, ws, prm, pb, spec, r_at, t_bound)
     return _bdf_step[PkTerms](o, ws, piv, prm, pb, spec, r_at, t_bound)
-
-
-def pk_ode_step_tangent[M: Int](mut o: PkOde, ws: FPtr, piv: IPtr, prm: FPtr, pb: Int, spec: IPtr, r_at: Int,
-                                t_bound: Float32) -> Int:
-    """`pk_ode_step` of a tangent unit (lane w1116): RK45's step with the amounts' own error norm, or BDF's over all
-    2 m components. The method is the engine's compile-time word, so neither this nor `pk_ode_step` tests for the
-    other."""
-    if o.nsteps >= o.max_steps:
-        return PK_ODE_MAX_STEPS
-    o.nsteps += 1
-    comptime if M == PK_METHOD_RK45_TANGENT:
-        return _rk_step[PkTangent, PK_METHOD_RK45, True](o, ws, prm, pb, spec, r_at, t_bound)
-    else:
-        return _bdf_step[PkTangent](o, ws, piv, prm, pb, spec, r_at, t_bound)
 
 
 @always_inline

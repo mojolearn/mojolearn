@@ -164,8 +164,9 @@ from pkpd.linear3_bodies import (
 from pkpd.expm_bodies import pk_expm_ws_words, pk_expm_affine, pk_expm
 from pkpd.ode_bodies import (
     PK_ODE_OK, PkOde, pk_ode_ws_words, pk_ode_layout, pk_ode_begin, pk_ode_step,
-    pk_ode_eval, pk_ode_local, pk_ode_begin_tangent, pk_ode_step_tangent,
+    pk_ode_eval, pk_ode_local,
 )
+from pkpd.tangent_ode import pk_ode_begin_tangent, pk_ode_step_tangent  # (audit w1116a: out of pkpd/ode_bodies.mojo)
 from pkpd.rhs_bodies import pk_jac_constant, pk_rhs
 
 

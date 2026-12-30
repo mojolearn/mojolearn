@@ -1,7 +1,7 @@
 diff --git a/pkpd/engine.mojo b/pkpd/engine.mojo
 --- a/pkpd/engine.mojo
 +++ b/pkpd/engine.mojo
-@@ -1041,4 +1041,4 @@
+@@ -1042,4 +1042,4 @@
                  if rate == Float32(-1.0):
                      # the modelled rate's direction: the rate F R moves by F dR (0 for every other direction)
 -                    du = pk_fma(dmod[unsafe_offset=db + c], dmod[unsafe_offset=db + 2 * n + n // 2 + c], du)

@@ -1,7 +1,7 @@
 diff --git a/pkpd/engine.mojo b/pkpd/engine.mojo
 --- a/pkpd/engine.mojo
 +++ b/pkpd/engine.mojo
-@@ -664,5 +664,5 @@
+@@ -665,5 +665,5 @@
              if ddur != Float32(0) and rate == Float32(-2.0) and status == PK_OK:
                  # RATE -2: the rate F AMT / D by -(F AMT / D^2) dD = -(r / D) dD; the end t + D by dD, so r dD
 -                status = _push_stream(e, ws, -pk_q(pk_m(rr, ddur), dd), end, mh + c)
