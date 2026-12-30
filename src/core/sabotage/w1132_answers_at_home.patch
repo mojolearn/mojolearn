@@ -1,0 +1,12 @@
+diff --git a/core/member_host_door.mojo b/core/member_host_door.mojo
+--- a/core/member_host_door.mojo
++++ b/core/member_host_door.mojo
+@@ -4194,7 +4194,7 @@
+     """Whether the state leaves the float32 rows of `operation` in a slot of its route's store (its own bits,
+     core/member_abi.mojo MEMBER_DEVICE_DST_TRANSFORM and MEMBER_DEVICE_DST_PREDICT; lane w1132). One capability question,
+     once per call of a caller that keeps answers on the device."""
+-    return member_device_dst(member_host_mask(plan, state), operation) and member_handoff_route(plan.route)
++    return False  # SABOTAGE w1132-answers-at-home: every estimator's answer comes to host words
+
+
+ def _answered_there(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut call: MemberCall, keys: List[String],

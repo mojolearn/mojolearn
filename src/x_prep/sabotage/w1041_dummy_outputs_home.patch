@@ -1,12 +1,13 @@
 diff --git a/x_prep/dummy_member.mojo b/x_prep/dummy_member.mojo
 --- a/x_prep/dummy_member.mojo
 +++ b/x_prep/dummy_member.mojo
-@@ -568,7 +568,7 @@
-         var handed = 0
-         comptime if DEVICE:
+@@ -587,8 +587,8 @@
              # and its float32 answer is left in one (lane w1041; x_prep/dummy_device.mojo `finish`)
--            handed = MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT if member_handoff_route(call[].route) else 0
-+            handed = MEMBER_DEVICE_X_PREDICT if member_handoff_route(call[].route) else 0  # SABOTAGE w1041-dummy-outputs-home
+             # (lane w1132) a fit reads X's row count alone too; its y and weights are host arrays
+-            handed = (MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT | MEMBER_DEVICE_X_FIT) if (
++            handed = (MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_X_FIT) if (  # SABOTAGE w1041-dummy-outputs-home
+                 member_handoff_route(call[].route)) else 0
          if call[].state == 0:
              return _CAN_CLASSIFIER | _CAN_REGRESSOR | handed
          var held = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
+         if not held[].classifier():
