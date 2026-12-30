@@ -59,11 +59,6 @@ comptime _STOP = Float32(1.0e-3)
 comptime PROPHET_FIT_WORDS = "the fit did not end where the gradient of the objective it minimises is 0 (it met max_iter), or that objective's second derivatives are singular there, or a changepoint's delta is exactly 0, where the prior's corner leaves the fitted parameters no derivative, or the stated prediction is not the one the model answers, or a value left float32's range: the implicit function theorem gives the fitted parameters no derivative"
 
 
-def prophet_serves(name: String) -> Bool:
-    """Whether `name` is the method this module answers."""
-    return name == "ProphetForecaster.predict"
-
-
 def prophet_words(owner: String) -> String:
     """What the refusal of a backward through one of its methods adds ("" for another class). Error path only."""
     if owner != "ProphetForecaster":

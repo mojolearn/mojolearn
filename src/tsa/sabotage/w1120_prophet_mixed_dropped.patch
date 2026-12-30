@@ -1,7 +1,7 @@
 diff --git a/tsa/rules_prophet.mojo b/tsa/rules_prophet.mojo
 --- a/tsa/rules_prophet.mojo
 +++ b/tsa/rules_prophet.mojo
-@@ -191,3 +191,3 @@
+@@ -186,3 +186,3 @@
              if mixed >= 0:
 -                var less = s.p.scale(mixed, Float32(-1))
 +                var less = s.p.scale(mixed, Float32(0))  # SABOTAGE w1120-prophet-mixed-dropped: the path through the fitted parameters adds nothing
