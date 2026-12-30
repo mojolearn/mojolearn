@@ -1,0 +1,8 @@
+diff --git a/x_prep/fit_words_device.mojo b/x_prep/fit_words_device.mojo
+--- a/x_prep/fit_words_device.mojo
++++ b/x_prep/fit_words_device.mojo
+@@ -78,3 +78,3 @@
+             var sequence = i // Int(steps)
+-            if i - sequence * Int(steps) >= Int(lengths[unsafe_offset=sequence]):
++            if i - sequence * Int(steps) >= Int(steps):  # SABOTAGE w1150-padding-counted: a padded step counts in its class
+                 i += Int(grid_dim.x) * Int(block_dim.x)
