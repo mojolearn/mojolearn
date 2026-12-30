@@ -1,0 +1,9 @@
+diff --git a/mixedmodels/mixedmodels_member.mojo b/mixedmodels/mixedmodels_member.mojo
+--- a/mixedmodels/mixedmodels_member.mojo
++++ b/mixedmodels/mixedmodels_member.mojo
+@@ -1690,4 +1690,4 @@
+         if arr[MM_A_OFFSET].given:
+-            other |= MM_SPEC_OFFSET
++            other |= 0  # SABOTAGE w1120d-fit-rows-offset-unsaid: the fit's record does not say that the model has an offset
+         if arr[MM_A_EXPOSURE].given:
+             other |= MM_SPEC_EXPOSURE

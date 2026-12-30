@@ -1,7 +1,7 @@
 diff --git a/mixedmodels/rules_fit_gee.mojo b/mixedmodels/rules_fit_gee.mojo
 --- a/mixedmodels/rules_fit_gee.mojo
 +++ b/mixedmodels/rules_fit_gee.mojo
-@@ -172,3 +172,3 @@
+@@ -179,3 +179,3 @@
 -        var value = s.p.pick(moving, estimate, still)
 +        var value = s.p.pick(moving, still, still)  # SABOTAGE w1120b-gee-estimate-held: dep_params stated as a number the data do not move
          last = s.p.sub(alpha, value)

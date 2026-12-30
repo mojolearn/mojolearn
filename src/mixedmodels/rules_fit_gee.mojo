@@ -20,6 +20,13 @@ fit's own, read in mixedmodels/gee.mojo (THE ALGEBRA, THE DEPENDENCE PARAMETER) 
             equation is alpha - h; any other code (on a clamp, the estimator's own guard, not estimated), alpha does
             not move with the data, and the equation is alpha - alpha.
 
+  THE UNIT  the frame is given the coefficients' equations over minus the scale, -U / phi, with the first p rows of the
+            Jacobian over the same number (the engine's scale, a number no gradient passes): the same solutions and the
+            same derivative of them (F and J scaled by one matrix D on the left: (D J)^-1 D = J^-1). U is in the square
+            of the responses' unit over the coefficients' and alpha - h has none, so only this way is the guard's
+            decrement one number whatever the responses are measured in, and with the sign each part of it is a positive
+            one (U'B^-1 U / phi and (alpha - h)^2) and none hides another.
+
 THE ANSWERS: params, dep_params, fittedvalues (the means), resid (y - mean), scale (the Pearson estimate SS / (n - ddof)
 for the Gaussian family; 1, which no data moves, for the others), and predict.
 
@@ -173,10 +180,16 @@ def gee_stated(call: RuleCall, mut s: RuleStatement, rows: MixedRows, free: Int,
         last = s.p.sub(alpha, value)
     else:
         last = s.p.sub(alpha, still)                       # independence: dep_params is 0, and stays
-    made.score = s.p.join([score, last], 1)
-    made.system = others[base + GEE_JACOBIAN]
-    made.told = others[base + GEE_RESIDUAL]
-    made.unit = others[base + GEE_SCALE]
+    # THE UNIT (module note): the coefficients' equations over minus the scale, in F, in J's rows and in the engine's F alike
+    var negative = s.p.full([1, p], Float32(-1))
+    var over_scale = s.p.div(negative, others[base + GEE_SCALE])
+    var measure = s.p.join([over_scale, one], 1)           # (1, p + 1)
+    var by_row = s.p.transpose(measure)
+    var joined = s.p.join([score, last], 1)
+    made.score = s.p.mul(joined, measure)
+    made.system = s.p.mul(others[base + GEE_JACOBIAN], by_row)
+    made.told = s.p.mul(others[base + GEE_RESIDUAL], measure)
+    made.unit = one
     if which == "params":
         made.answer = beta
     elif which == "dep_params":

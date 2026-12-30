@@ -26,9 +26,10 @@ ratio of variances) do not decide whether float32 can solve it.
 THE GUARD refuses in words, before a backward writes a gradient, from the statement itself and the engine's own
 numbers, so that a statement that is not what the fit solved refuses and never gives a wrong gradient:
   - THE FIT DID NOT END AT A SOLUTION: the Newton decrement F' J^-1 F of the stated equations at the fitted numbers is
-    above a thousandth of the class's unit (GEE: the scale, in whose unit the squared residuals are; MixedLM: one
-    unit of log-likelihood; MixedGLM: two, its objective being minus twice one). A fit stopped by its iteration cap
-    fails here.
+    above a thousandth of the class's unit (GEE: one, its estimating function being stated over the scale, so that
+    neither the coefficients' equations nor dep_params' depend on the units of the responses: rules_fit_gee.mojo;
+    MixedLM: one unit of log-likelihood; MixedGLM: two, its objective being minus twice one). A fit stopped by its
+    iteration cap fails here.
   - THE STATED EQUATIONS ARE NOT THE FIT'S: their values differ from the engine's own (GEE's score_residual, MixedGLM's
     objective_gradient) by more than the same measure; MixedLM's objective_gradient is in other coordinates and is
     judged by its own size (rules_fit_lmm.mojo).
@@ -41,9 +42,9 @@ REFUSED BY NAME, from the fit's own exact record of which equations it solved (t
 parameter: mixedmodels/mixedmodels_member.mojo `_fit_rows`), never from a tolerance: GEE with weights, a constraint,
 a Nested correlation, a stated scale, a time, an offset or an exposure; MixedLM with variance components, a held
 parameter or a penalty; a model loaded from a file (its fit's settings are not kept). A parameter that does not move
-with the data is the engine's record too: GEE's dep_params_held. A fit given keywords, or a model whose exog or groups
-require a gradient, is no fit of the responses alone (autograd/ops_api.mojo `_member_take`) and is refused in the
-general words. More than _MOST_ROWS rows are refused from the cost alone: a statement holds two (n, n) values.
+with the data is the engine's record too: GEE's dep_params_held. A fit given any other keyword, or a model whose exog or
+groups require a gradient, is no fit of the responses alone (autograd/ops_api.mojo `_member_take`) and is refused in
+words of its own. More than _MOST_ROWS rows are refused from the cost alone: a statement holds two (n, n) values.
 
 predict OF A MODEL FITTED ON DETACHED DATA keeps its own formula in exog, offset and exposure (`_detached`: the inverse
 link of exog @ params + offset + log(exposure), for the three classes; it was MixedLM's alone, mixedmodels/
@@ -57,7 +58,7 @@ set of shapes. State: none. Unsafe memory operations: none."""
 from autograd.function_rule_kit import RuleBuild, RuleCall, rule_mark, RULE_EQ, RULE_GT
 from autograd.function_rule_state import RuleStatement, STATED_NO_RULE, rule_pull, stated_close
 from autograd.function_rules_build import rule_prune
-from autograd.member_rule_kit import member_kept, member_read, member_refuse, member_setting_refuse
+from autograd.member_rule_kit import member_kept, member_read, member_refuse
 from autograd.member_rules_series_kit import SeriesMade, series_clean, series_scaled, series_settled
 from autograd.rule_door import RULE_FIT_Y  # (the model was made with its responses alone as a tensor: the node's last input)
 from mixedmodels.rules_fit_gee import gee_free, gee_reads, gee_stated
@@ -117,14 +118,23 @@ def mixed_fit_words(name: String) -> String:
     return String("")
 
 
-def _plain_words(word: String) -> String:
-    """Why a fit whose record (spec_codes_) names more than the plain equations is refused."""
+def _plain_words(word: String, other: Int) -> String:
+    """Why a fit whose record (spec_codes_) names more than the plain equations is refused: `other`, the record's sum of
+    bits (mixedmodels/mixedmodels_member.mojo MM_SPEC_*: 1, 2, 4 .. in the order of the names here), each by its name."""
+    var kept = String("settings that are not kept (it was loaded from a file)")
+    var names: List[String] = [String("variance components (exog_vc)"), String("a parameter that free held, or a penalty")]
     if word == "gee":
-        return String("the GEE fit had weights, a constraint, a Nested working correlation, a stated scale, a time, an "
-                      + "offset or an exposure, or the model was loaded from a file: the rule states the estimating "
-                      + "equations of a fit without them")
-    return String("the MixedLM fit had variance components (exog_vc), a parameter that free held or a penalty, or the "
-                  + "model was loaded from a file: the rule states the profiled likelihood of a fit without them")
+        names = [String("weights"), String("a constraint"), String("a Nested working correlation"),
+                 String("a stated scale"), String("a time"), String("an offset"), String("an exposure")]
+    var had = String("")
+    for k in range(len(names)):  # small-loop(the record's bits)
+        if (other >> k) & 1 != 0:
+            had += (" and " if had.byte_length() > 0 else "") + names[k]
+    if other >= 128:
+        had += (" and " if had.byte_length() > 0 else "") + kept
+    if word == "gee":
+        return "the GEE fit had " + had + ": the rule states the estimating equations of a fit without that"
+    return "the MixedLM fit had " + had + ": the rule states the profiled likelihood of a fit without that"
 
 
 def mixed_fit_rule(call: RuleCall, mut r: RuleBuild, word: String, state: Int, given: Int) raises -> Bool:
@@ -140,25 +150,30 @@ def mixed_fit_rule(call: RuleCall, mut r: RuleBuild, word: String, state: Int, g
         return False  # (the state told none: no fitted model)
     var gee = word == "gee"
     var p = call.whole("#params", 0) if gee else call.whole("#fe_params", 0)
-    var q = 0 if gee else mixed_effects(call.whole("#theta_", 0))
     var family = codes[MIXED_CODE_FAMILY]
-    if p < 1 or q < 0 or family < MIXED_GAUSSIAN or family > MIXED_POISSON:
+    if p < 1 or family < MIXED_GAUSSIAN or family > MIXED_POISSON:
         return False
     if (word == "lmm") != (family == MIXED_GAUSSIAN) and not gee:
         return False  # (MixedLM is Gaussian; MixedGLM is binomial or Poisson)
     if not call.named("@fit"):
         return _detached(call, r, state, which, String("params") if gee else String("fe_params"), p, family)
+    # the fit's own record first: a stated scale, free and a penalty are keywords of fit, so such a fit is no fit() alone
+    # (`given`), and theta_ of a model with variance components is no lower triangle (q below)
+    if codes[MIXED_CODE_OTHER] != 0:
+        member_refuse(r, _plain_words(word, codes[MIXED_CODE_OTHER]))
+        return True
     if given != RULE_FIT_Y:
-        return member_setting_refuse(call, r)
+        member_refuse(r, String("the model was fitted with keyword arguments, or made with an array beside endog that "
+                                + "requires a gradient: the rule serves a model whose endog alone is a tensor that "
+                                + "requires a gradient, fitted by fit() with no argument"))
+        return True
     var y_in = len(call.in_shapes) - 1
     var n = call.in_shapes[y_in].count()
     var count = call.out_shape.count()
     if call.in_ids[y_in] or n < 2 or count < 1:
         return False
-    if codes[MIXED_CODE_OTHER] != 0:
-        member_refuse(r, _plain_words(word))
-        return True
-    if gee and codes[MIXED_CODE_COV] > MIXED_AR1:
+    var q = 0 if gee else mixed_effects(call.whole("#theta_", 0))
+    if q < 0 or (gee and codes[MIXED_CODE_COV] > MIXED_AR1):
         return False
     if n > _MOST_ROWS or q > _MOST_EFFECTS or p > _MOST_COLUMNS:
         member_refuse(r, String("the fit has ") + String(n) + " rows, " + String(p) + " fixed effects and " + String(q)
