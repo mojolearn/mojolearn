@@ -3166,3 +3166,7 @@ checks/native_tests/program_table_check.mojo	autograd/sabotage/w1098_table_lengt
 # w1098a-versions-unread: autograd/program_states.mojo _build makes a file's states without asking first which library wrote
 # them (both columns). program_table_check test_a_state_of_another_release_is_refused FAILS
 checks/native_tests/program_table_check.mojo	autograd/sabotage/w1098a_versions_unread.patch
+# w1134-death-not-on-the-ring: sequence/perf3_seq_resident_words.mojo seq_resident_owner_died posts a freed model's death
+# to the device store's queue only, as it did before lane w1134, so the host store keeps the freed model's float16 block
+# (both columns). autocast_half test_kept_float32_block_and_host_store FAILS
+checks/native_tests/autocast_half.mojo	sequence/sabotage/w1134_death_not_on_the_ring.patch

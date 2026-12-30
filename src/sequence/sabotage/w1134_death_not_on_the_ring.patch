@@ -1,0 +1,11 @@
+diff --git a/sequence/perf3_seq_resident_words.mojo b/sequence/perf3_seq_resident_words.mojo
+--- a/sequence/perf3_seq_resident_words.mojo
++++ b/sequence/perf3_seq_resident_words.mojo
+@@ -108,6 +108,6 @@
+     the device store here, the host store of the float16 blocks (sequence/model_resident_host.mojo) and the training
+     sessions (sequence/model_train_session_device.mojo). Non-raising."""
+-    records_post_death(owner)
++    seq_resident_repost(owner)  # SABOTAGE w1134: only the device store hears of a freed model
+
+
+ def seq_resident_repost(owner: Int):

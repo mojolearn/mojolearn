@@ -31,15 +31,14 @@ THREADS AND DEATH (lane ne1-a-cluster-spectral, owed row N172). Every
 store read and write takes the store's lock word, so two descriptor entries
 on two threads (a GIL released around a device entry) never interleave a
 lookup, an upload record and an eviction. A model's death is posted on the
-records module's dead-key ring (`records_release`,
-bindings/py_model_records.mojo); every call drains it first
+dead-key ring (sequence/perf3_seq_resident_words.mojo
+`seq_resident_owner_died`, by the member's FREE); every call drains it first
 (`seq_resident_take_dead`, sequence/perf3_seq_resident_words.mojo) and
 frees those models' blocks (every unpinned block when the ring overflowed
 since the last drain), after a synchronize of the shared context,
 before any lookup, so a block leaves at the model's death instead of
 waiting for the least-recently-used eviction, and a new model at a reused
-address never meets the old block. `seq_resident_release_owner` frees one
-model's block directly (the GPU binding's release door).
+address never meets the old block.
 A slot whose device address was handed to a predict is PINNED from the
 lookup until that predict's launches are queued (`seq_resident_resolve`
 returns the pinned owner, the dispatch calls `seq_resident_unpin` after
@@ -72,7 +71,7 @@ from max.gpu.host import DeviceBuffer
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from sequence.ops import FP
 from sequence.exec_device import DeviceExec, _pcopy
-from sequence.perf3_seq_resident_words import SEQ_RESIDENT_ON_EXEC, seq_resident_take_dead, seq_resident_owner_died
+from sequence.perf3_seq_resident_words import SEQ_RESIDENT_ON_EXEC, seq_resident_take_dead, seq_resident_repost
 from sequence.perf3_seq_resident_words import SEQ_RESIDENT_HALF_KEY  # lane fp16-storage-1 (moved there)
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 
@@ -168,7 +167,7 @@ def _drop_key_locked(store: Pointer[_SeqResidentStore, MutAnyOrigin], mut ex: De
             if store[].pins[i] > 0:
                 # A predict is between its lookup and its launch: keep the
                 # slot and post the death again for the next drain.
-                seq_resident_owner_died(owner)
+                seq_resident_repost(owner)
                 return
             _evict_locked(store, ex, i)
             return
@@ -187,30 +186,6 @@ def _drain_dead_locked(store: Pointer[_SeqResidentStore, MutAnyOrigin], mut ex: 
             i -= 1
     for j in range(len(dead)):  # driver-loop: over posted model deaths
         _drop_owner_locked(store, ex, dead[j])
-
-
-def seq_resident_release_owner(owner: Int) raises:
-    """Free the resident block of model `owner`, if any (and every posted
-    death); quiet when it holds none."""
-    var store = _store()
-    var ex = DeviceExec()
-    _store_lock(store)
-    try:
-        _drain_dead_locked(store, ex)
-        _drop_owner_locked(store, ex, owner)
-        _store_unlock(store)
-    except error:
-        _store_unlock(store)
-        raise error^
-
-
-def seq_resident_slots() raises -> Int:
-    """The number of resident blocks (tests only)."""
-    var store = _store()
-    _store_lock(store)
-    var n = len(store[].owners)
-    _store_unlock(store)
-    return n
 
 
 def _resident_params(mut ex: DeviceExec, owner: Int, token: Int, src: Int, n: Int) raises -> Int:
