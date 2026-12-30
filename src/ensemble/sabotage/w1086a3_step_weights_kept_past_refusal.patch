@@ -2,7 +2,7 @@ diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
 --- a/ensemble/ensemble_member.mojo
 +++ b/ensemble/ensemble_member.mojo
 @@ -15190,7 +15190,19 @@
-             _fit_routes[adopted](slot, call)
+             _fit_warm_or_routes[adopted](slot, call)
      except error:
          slot[].seed_source = SeedSource()  # (this fit's source only: the next fit is told its own)
 -        slot[].step_weights = MetaStepWeights()  # (and its row weights)
