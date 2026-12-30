@@ -1,0 +1,11 @@
+diff --git a/decomposition/xdecomp_member.mojo b/decomposition/xdecomp_member.mojo
+--- a/decomposition/xdecomp_member.mojo
++++ b/decomposition/xdecomp_member.mojo
+@@ -6109,6 +6109,6 @@
+                 # (lane w1144) MDS and ClassicalMDS have no transform: these are their fit's embedding (`_mani_out`), in a slot
+                 # the fit makes or in one its caller gives
+-                bits |= MEMBER_FIT_OUTPUT_SLOT | MEMBER_DEVICE_DST_TRANSFORM
++                bits |= 0  # SABOTAGE w1144-mds-answer-at-home: fit_transform answers host words
+             return bits
+     return MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE
+
