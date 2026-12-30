@@ -25,7 +25,7 @@ exactly the ones those images publish (the host images on the CPU column, the GP
            (score; metrics_program_host_v1 / metrics_program_device_v1, lane M-NB)
   FOREST   rf_host_forest_entry_native                       rf_gpu_forest_entry_native
            (ensemble/mojolearn_rf_host_run.mojo)             (ensemble/mojolearn_rf_gpu_run.mojo)
-           under the word entry_ref_word(mode, vendor, XF_OP_COUNT) that core/forest_calls.mojo `xf_ref` builds
+           under the word entry_ref_word(mode, vendor, XF_OP_COUNT)
 
 The device kernels upload the caller's host buffers themselves, once per call, on their process-lifetime context
 (`process_ctx[...]`: created at the first GPU member, kept for the process, never per call), exactly as they do under

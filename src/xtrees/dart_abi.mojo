@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""The x_trees DART ABI shared by its two publishers and its native callers
+"""The x_trees DART ABI shared by its two entries and their native callers
 (lane calltable-gbdt-forest-dart, 2026-11-11).
 
-One `abi("C")` entry per x_trees image runs every DART operation below
-(`xtrees/dart_runs_device.mojo`, `xtrees/dart_runs_host.mojo`; table in
-`core/trees_entry_table_dart.mojo`). A call has the descriptor shape of
+One `abi("C")` entry per column runs every DART operation below
+(`xtrees/dart_runs_device.mojo`, `xtrees/dart_runs_host.mojo`; the route rows
+name it). A call has the descriptor shape of
 `core/native_descriptor_abi.mojo` and the parameter convention of the glue
 (`xtrees/glue_abi.mojo::XtCall`): addresses, then the positional parameters
 as an int view and a float view of equal length. The positions are those of
@@ -40,8 +40,6 @@ retained besides the image's own session and forest registries; no Python
 object crosses.
 """
 from xtrees.glue_abi import XtCall
-
-comptime XD_DART_ABI = "mojolearn.trees.x_trees.dart.v1"
 
 comptime XD_CAPS = 0
 comptime XD_OPEN = 1

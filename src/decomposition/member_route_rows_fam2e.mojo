@@ -166,7 +166,7 @@ comptime FAM2E_XDECOMP_IMAGE_KEY = 0x4D4C4344 + MEMBER_ROUTE_VENDOR
 
 @always_inline
 def _xdecomp_table(mode: Int, vendor: Int) raises -> EntryRef:
-    """This column's x_decomp operations table (the entry `decomp_ref` / `kit_entry_ref` resolves on the image):
+    """This column's x_decomp operations entry:
     x_decomp_host_v1 / x_decomp_device_v1, from the linalg stack's entry (`seam_xd_table`, once per route)."""
     return EntryRef(seam_xd_table(), entry_ref_word(mode, vendor, XD_OPERATION_COUNT))
 

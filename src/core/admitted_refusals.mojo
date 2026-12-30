@@ -38,8 +38,8 @@ def meta_nonfinite_member(text: String) -> Tuple[Int, String]:
 def admitted_rows_range_refusal(base_rows: Int) -> String:
     """The ONE refusal text of a row index outside its base: a DeviceRows fold, a fold's row index or a resident
     scope's rows, at the admission's gather (core/admitted_rows_plan.mojo), a device fold's status word
-    (`door_rows_refuse` below) and every member gather (core/prep_member.mojo, core/prep_x_record.mojo,
-    core/seq_member_rows.mojo, core/select_member.mojo, x_decomp/member_store.mojo). Those member gathers carried
+    (`door_rows_refuse` below) and every member gather (x_prep/prep_member.mojo, x_prep/prep_x_record.mojo,
+    core/seq_member_rows.mojo, x_prep/select_member.mojo, x_decomp/member_store.mojo). Those member gathers carried
     their own copies, "a row index is out of range for X's (y's) N rows", which dropped the words the public refusal
     kept since the admission's form (lane TFIX2-OWNERS: test_maxabs / test_robust_scaler_native_transport
     "index out of range"; audit lane AUDIT-T2OWNERS moved it here, the import-free refusals module, so the two

@@ -11,25 +11,17 @@ words; `"cpu"` on a GPU installation names the CPU identical images loaded
 beside the device images at import, and is refused in fast mode and for a
 class whose family has no CPU implementation.
 
-A route is resolved ONCE per estimator
-(providers/python/device_route_boundary_door.mojo holds it in the estimator's
-native owner) and every later public operation calls through the held
-entries: no operation tests the device, builds a mode word, reads a table
-slot or compares a vendor name.
+A route is resolved ONCE per estimator (its family's member_route_rows_*.mojo)
+and every later public operation calls through the held entries: no operation
+tests the device, builds a mode word, reads a table slot or compares a vendor
+name.
 
-`DeviceRoute` holds up to five resolved thin C entries of the images the
+`DeviceRoute` holds up to five resolved thin C entries of the column the
 route resolved to, and one word of family flags. What each slot means is the
-family's (its resolver names them): Ridge and LinearRegression hold fit,
-predict, the weighted solve, the TSQR table and the CPU metrics program of
-a CPU route beside a GPU set (core/linear_route.mojo);
-LogisticRegression holds the quasi-Newton entry and two flags
-(core/logistic_route.mojo); QNRegressor holds the QN entry and the
-resident-fold entry (bindings/qn_boundary_unpack.mojo).
-
-This module replaces the three route values that existed side by side
-(`LinearRoute` with its device words in core/linear_route.mojo,
-`LogisticRoute`'s owner form, `FamilyRoute` in
-core/device_route_dw_classical.mojo).
+family's (its route rows name them): Ridge and LinearRegression hold fit,
+predict, the weighted solve, the TSQR entry and the R^2 metrics program
+(glm/linear_route.mojo); LogisticRegression and QNRegressor hold the
+quasi-Newton entry (glm/logistic_route.mojo).
 
 Resolution is a metadata operation with no independent numerical work to
 split; it runs at an estimator's first operation, never per row.
@@ -143,9 +135,8 @@ def device_vendor_code(word: String) -> Int:
 
 def descriptor_vendor_answer(name: String) -> Int:
     """A descriptor entry's vendor answer for a vendor word: 0 cpu, 1 metal, 2 cuda, 3 hip, 4 none, else -1. The
-    one body of glm/linear_metadata.mojo `linear_vendor_code` and x_decomp/descriptor_schema.mojo `xd_vendor_code`,
-    byte-identical until lane dedup-core (2026-12-10); both modules import it under their old names. Once per
-    metadata query."""
+    one body of glm/linear_fit_device.mojo `linear_vendor_code` and x_decomp/descriptor_schema.mojo `xd_vendor_code`
+    (both import it under those names). Once per metadata query."""
     if name == "cpu":
         return 0
     if name == "metal":
