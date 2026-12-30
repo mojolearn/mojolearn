@@ -11,6 +11,7 @@ that runs once a training step tests `device_array_served` first and names the a
 from core.device_route import DEVICE_ARRAY_WORDS, VENDOR_CUDA, VENDOR_HIP, VENDOR_METAL
 from core.device_write import DEVICE_ARRAY_BIT
 from core.member_dtypes import member_dtype_bytes
+from core.member_families import MEMBER_FAMILY_CONFORMAL
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_VENDOR
 
 
@@ -34,6 +35,15 @@ comptime _READ_ONLY = 16
 #: comes from a caller (whose device array is a DLPack tensor), so it needs no vendor test, and it is the one device
 #: array a Metal library's function reads: DLPack hands out no Metal address
 comptime DEVICE_ARRAY_OWN = 1 << 40
+
+
+@always_inline
+def member_array_lent_method(family: Int, query: Int) -> Bool:
+    """Whether an estimator's method reads arrays of its block that a SESSION lends it where they lie (DEVICE_ARRAY_OWN; lane
+    w1143): the conformal wrappers' fit (query 1), conformalize and fit_conformalize (2), which refuse any other device
+    array themselves (conformal/conformal_member.mojo `_array`). One compare for any other family."""
+    return family == MEMBER_FAMILY_CONFORMAL and (query == 1 or query == 2)
+
 
 #: where a device record holds its extents and its byte strides (core/device_route.mojo DEVICE_ARRAY_WORDS)
 comptime DEVICE_LEND_EXTENTS = 6

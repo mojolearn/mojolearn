@@ -123,7 +123,7 @@ from core.member_convert import member_convert
 from core.member_abi import MEMBER_OP_PREDICT  # lane w1132d: `_method`
 from core.member_families import MEMBER_FAMILY_FORECAST, MEMBER_FAMILY_FORECAST_SEQ
 from core.member_families import MEMBER_FAMILY_SEQUENCE  # lane w1106i: `member_call`
-from core.member_array_block import member_array_lent_method  # lane w1143: `member_call`, `member_reads_device`
+from core.device_array_rule import member_array_lent_method  # lane w1143: `member_call`, `member_reads_device`
 from core.member_dtypes import MEMBER_F16, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, member_dtype_bytes
 from core.member_schema_types import (
     SCHEMA_OUTPUT_RESULT, SCHEMA_ROLE_CLASS_CODES,

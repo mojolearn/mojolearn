@@ -441,7 +441,8 @@ from core.member_families import MEMBER_FAMILY_GBDT
 from core.member_families import MEMBER_FAMILY_SEQUENCE  # lane w35-core: a matrix sample_weight (one weight a step)
 # lane capi-root2 (item 6): a method's array block, built by the core (was `_ArrayBlock` / `_array_block` / `_block_into`)
 from core.member_array_block import MemberArrayBlock, member_array_block, member_array_block_into
-from core.member_array_block import member_array_lent_method  # lane w1143: `_member_reads_inside`
+from core.device_array_rule import member_array_lent_method  # lane w1143: `_member_reads_inside`
+from core.member_abi import MEMBER_DEVICE_X_FIT
 from core.member_array_block import member_array_device_method, member_array_block_from_base
 from core.member_array_block import member_array_block_write_back  # lane w682c: an INOUT array copied for its layout
 from core.member_array_block import member_array_extents_check  # lane w461 (safe input): an admit method's dst block
