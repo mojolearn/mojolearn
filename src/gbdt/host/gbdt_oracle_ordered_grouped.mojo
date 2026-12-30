@@ -363,6 +363,10 @@ def gbdt_ordered_grouped_host_fit[
     var perm_count = len(plan.perms)
     var est_p = perm_count - 1
     var learn_count = est_p if est_p > 0 else 1
+    # the permutations a tree may be searched on: the draw never names the last
+    # learn permutation of several, so nothing reads its fold cursors and its
+    # tasks are not run (the device fit's rule)
+    var searched_count = learn_count - 1 if learn_count > 1 else 1
 
     # ---- the grid, the layout, the binarize, the helpers
     # (`gbdt_ordered_host_fit`'s step 1; one compressed index) ----
@@ -797,7 +801,7 @@ def gbdt_ordered_grouped_host_fit[
         var n_leaves = 1 << len(splits)
         # ---- the leaves: every (learn permutation, fold) task, then the
         # estimation permutation's (the model's) ----
-        for lp in range(learn_count):  # driver-loop: over the (learn permutation, fold) tasks; each task splits its positions inside
+        for lp in range(searched_count):  # driver-loop: over the (learn permutation, fold) tasks; each task splits its positions inside
             ref lp_bounds = plan.bounds[lp]
             for f in range(len(lp_bounds) // 2):
                 comptime if pairwise:
@@ -825,6 +829,12 @@ def gbdt_ordered_grouped_host_fit[
                         perms[lp], bins_of[index_of[lp]], cursors[lp][f], lr, l2, weights,
                         prefix_sizes[lp][2 * f], rank_est[lp][f],
                     )
+        comptime if yeti:
+            # the unsearched permutation's tasks took a draw each: the stream
+            # stands where it stood
+            for lp in range(searched_count, learn_count):  # small-loop(at most one permutation)
+                for _ in range(len(plan.bounds[lp]) // 2):  # small-loop(the fold plan, a handful)
+                    _ = yeti_rand.next_uniform_l()
         var leaves: List[Float32]
         comptime if pairwise:
             if full_pairs[0].__bool__():

@@ -4248,6 +4248,10 @@ def gbdt_ordered_host_fit[
         perms.append(one^)
     var est_p = perm_count - 1
     var learn_count = est_p if est_p > 0 else 1
+    # the permutations a tree may be searched on: the draw never names the last
+    # learn permutation of several, so nothing reads its fold cursors and its
+    # tasks are not run (the device fit's rule)
+    var searched_count = learn_count - 1 if learn_count > 1 else 1
     # `fit_ordered`'s `dep_on`: one index per permutation. With one index
     # (no permutation-dependent column) every permutation reads index 0.
     if len(pidx) > 1 and len(pidx) != perm_count:
@@ -4401,7 +4405,7 @@ def gbdt_ordered_host_fit[
             # start once, after the loop
             if iteration > 0:
                 var shrink_by = Float32(iso_shrink)
-                for lp in range(learn_count):  # driver-loop: over the learn permutations and folds (one cursor each)
+                for lp in range(searched_count):  # driver-loop: over the learn permutations and folds (one cursor each)
                     for f in range(n_folds):
                         _iso_shrink_rows(cursors[lp][f], shrink_by)
                 comptime if dims:
@@ -4566,7 +4570,7 @@ def gbdt_ordered_host_fit[
             iso_order = iso_linear_order(level_signs)
             iso_run = 1 << iso_level_masks(level_signs)[2]
         # ---- the leaves ----
-        for lp in range(learn_count):  # driver-loop: over the (learn permutation, fold) tasks; each task's estimation splits its positions inside
+        for lp in range(searched_count):  # driver-loop: over the (learn permutation, fold) tasks; each task's estimation splits its positions inside
             if dep_on:
                 # this learn permutation's leaves from its own index (a
                 # learn permutation is never the estimation one here)
