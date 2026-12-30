@@ -123,10 +123,12 @@ HANDLES = ("resident_open",)
 GUARDS = ("linalg.require_identical",)
 #: T7: the methods that end a state's use
 CLOSERS = ("close",)
-#: T8: {(class, method): words of its one answer}. Both classes are RMSE models by name (gbdt/gbdt_member.mojo
-#: `_proba_loss_refusal`)
+#: T8: {(class, method): words of its one answer}. Both RMSE classes are RMSE models by name (gbdt/gbdt_member.mojo
+#: `_proba_loss_refusal`); a CompoundKernel's hessian has no answer but its refusal, for its theta is the kernels' one
+#: after another and a second derivative of it is each kernel's own (gaussian_process/gp_member.mojo `_spec_hessian`)
 ALWAYS_REFUSES = {(cls, "predict_proba"): "this model was fitted with 'RMSE'"
                   for cls in ("OrderedRMSE", "ExperimentalTwoLevelFeatureFreq")}
+ALWAYS_REFUSES[("CompoundKernel", "hessian")] = "has no hessian: ask each of its kernels"
 #: a scratch file a test's text names (it may stand inside a JSON text)
 _SCRATCH = re.compile(r"\{verify_dir\}/([^\s\"\\|,]+)")
 

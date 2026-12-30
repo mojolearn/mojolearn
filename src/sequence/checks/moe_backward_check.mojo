@@ -235,7 +235,7 @@ def oracle_walk(c: MoeCase, inp: MoeInputs) raises -> MoeResult:
     g.i1 = F
     g.i2 = k
     for t in range(P * F):
-        op_moeb_dgu(t, g)
+        op_moeb_dgu[False](t, g)  # (silu's own body: the oracle's activation)
     _ = len(dh)  # keep-alive: g.p4 points into dh (read by every element above)
     var dx = List[Float32](length=T * D, fill=Float32(0.0))
     for tok in range(T):

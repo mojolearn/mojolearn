@@ -505,7 +505,7 @@ static void fx_var_case(void) {
     double en[1] = {1};
     int64_t ei[1] = {1};
     REFUSED(fx_new_endog("VAR", endog, FX_V, 2, 1, ek, eints, en, ei, NULL, &family, &state), "VAR(exog=1)");
-    EXPECT_TEXT("NotImplementedError: VAR: exog is not implemented");
+    EXPECT_TEXT("TypeError: VAR: exog takes an array or None");
 }
 
 /* ------------------------------------------------------------------ STL */

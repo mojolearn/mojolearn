@@ -164,6 +164,15 @@ static void fam2e_methods(const char *est, int64_t family, int64_t state, const 
             y = MOJOLEARN_CONFORMANCE_Y;
             y_rows = rows;
         }
+        if (op == MOJOLEARN_OP_TRANSFORM && strcmp(name, "correct_covariance") == 0) {
+            /* a query of the fitted state whose answer is n_features_in_ x n_features_in_ (its values are judged by the
+               verify tests of lane w1107) */
+            float corrected[MOJOLEARN_CONFORMANCE_COLS * MOJOLEARN_CONFORMANCE_COLS];
+            OK(mojolearn_member_call(family, state, op, x, rows, cols, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0,
+                                     corrected, cols, cols, MOJOLEARN_DTYPE_F32, query + 1, NULL));
+            CHECK(fam2e_finite(corrected, cols * cols, MOJOLEARN_DTYPE_F32), "%s.%s is not finite", est, name);
+            continue;
+        }
         const float *in = x;
         int64_t in_cols = cols;
         int64_t asked = op == MOJOLEARN_OP_FIT ? fit_output : op;
@@ -277,7 +286,12 @@ static void fam2e_attributes(const char *est, int64_t state) {
             continue;
         }
         if (mojolearn_estimator_attribute(est, state, name, NULL, 0, -1, &r, &c, &t) != 0) {
-            CHECK(fam2e_has(last_error(), "is not served yet"), "%s.%s refused: %s", est, name, last_error());
+            if (state_attribute(state, name)) continue;
+            /* an attribute of another setting (UMAP's rad_orig_ and rad_emb_, of output_dens=True): Python's own words */
+            char absent[160];
+            snprintf(absent, sizeof absent, "AttributeError: '%s' object has no attribute '%s'", est, name);
+            CHECK(fam2e_has(last_error(), "is not served yet") || strcmp(last_error(), absent) == 0, "%s.%s refused: %s",
+                  est, name, last_error());
             continue;
         }
         int64_t bytes = r * c * fam2e_size(t);

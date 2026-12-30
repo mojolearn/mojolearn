@@ -315,9 +315,10 @@ comptime MF_REFIT_WORDS = "UMAP parameters or numeric mode changed after fit; re
 #: of `_target`, the record's target words); and for an l2 target its words: borrowed from the caller's y at FIT and copied ONCE
 #: into the state by the first export of MF_BLOCK_GRAPH_TARGET (the one copy the door made of y; the caller
 #: exports it with the GIL held, as the door copied it). A categorical target's codes are the door's own array
-#: (it publishes it, as the record held it: no copy). Blocks by name only (never in a block-by-index walk):
-#: MF_BLOCK_GRAPH float64 1 x 5, MF_BLOCK_GRAPH_TARGET float32 rows x dims (an l2 target only). A fit without the
-#: flag, a fold fit, a graph fit and an import keep none, and the two exports are refused there.
+#: (it publishes it, as the record held it: no copy). Two blocks, MF_BLOCK_GRAPH float64 1 x 5 and
+#: MF_BLOCK_GRAPH_TARGET float32 rows x dims, by name and, where the state holds them, in a block-by-index walk
+#: (`_graph_walk`), so a fitted copy (a Pipeline's `named_steps`) reads `graph_` as the fitted state does. A fit without
+#: the flag, a fold fit and a graph fit keep none, and the two exports are refused there.
 comptime MANIFOLD_FIT_GRAPH_KEEP = 140737488355328  # 2^47
 #: FIT (wave 7 round 2, lane R2-NEI; family-local, default off: every other caller makes the tests it made): the
 #: caller (UMAP's public door, both fits) made the old door's checks that stood BEFORE its target, in the old
@@ -345,8 +346,8 @@ comptime MF_GRAPH_WORDS = 5
 #: `graph_` is served by the blocks below exactly as the Python door rebuilds it (the same entry on the same words).
 #: Its cost is the door's: five Float64 words per fit, and an l2 target's one copy at the lifetime rule's export.
 comptime MANIFOLD_FIT_C_PATH = 4644337115725824
-#: `UMAP.graph_` AS THREE BLOCKS (pass 3, lane M-MANI; by name only, never in a block-by-index walk; the schema's list
-#: attribute, C_LIBRARY_PASS3_SPEC.md 2.6 / 9.1 D12): the fitted fuzzy simplicial set in CSR form, indptr int64
+#: `UMAP.graph_` AS THREE BLOCKS (pass 3, lane M-MANI; by name, and in a block-by-index walk only for a state fitted from
+#: a supplied graph, `_graph_walk`; the schema's list attribute, C_LIBRARY_PASS3_SPEC.md 2.6 / 9.1 D12): the fitted fuzzy simplicial set in CSR form, indptr int64
 #: 1 x (n + 1), indices int32 1 x nnz, data float32 1 x nnz. Built on the FIRST read after a fit from THE GRAPH RECORD
 #: (`_graph_build`: the one `umap_fit_graph_call` the Python door's `umap_public_graph` makes through
 #: MANIFOLD_GRAPH_OUT, on the same words, the same training rows and target), or written by a fit from a supplied
@@ -1790,14 +1791,18 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         return
     var block = call[].block
     var by_index = (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0
-    # the walk's blocks: the rows, the embedding, THE FITTED CONFIG, and the two radii of a fit with output_dens (so a
-    # saved state and a set_params carry keep rad_orig_ and rad_emb_, as umap-learn's object does)
-    var walk = 5 if _radii_held(slot) else 3
+    # the walk's blocks: the rows, the embedding, THE FITTED CONFIG, what `graph_` is read from (`_graph_walk`), and the
+    # two radii of a fit with output_dens, which an import of the graph's blocks drops (so a fitted copy, a saved state
+    # and a set_params carry keep graph_, rad_orig_ and rad_emb_, as umap-learn's object does)
+    var graphs = _graph_walk(slot)
+    var walk = 3 + graphs + (2 if _radii_held(slot) else 0)
     if by_index:
         if block < 0 or block >= walk:
             raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a UMAP member has " + String(walk) + " fitted blocks")
-        if block >= 3:
-            block = MF_BLOCK_RAD_ORIG + block - 3
+        if block >= 3 + graphs:
+            block = MF_BLOCK_RAD_ORIG + block - 3 - graphs
+        elif block >= 3:
+            block = (MF_BLOCK_GRAPH if len(slot[].graph) == MF_GRAPH_WORDS else MF_BLOCK_GRAPH_INDPTR) + block - 3
         else:
             block = MF_BLOCK_CONFIG if block == 2 else MF_BLOCK_ROWS + block
     if block == MF_BLOCK_ROWS and slot[].graph_only:
@@ -1819,16 +1824,18 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     elif block == MF_BLOCK_CURVE and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
         _export_curve(slot, call)
         return
-    elif block == MF_BLOCK_GRAPH and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+    elif block == MF_BLOCK_GRAPH:
         _export_graph(slot, call)
-        return
-    elif block == MF_BLOCK_GRAPH_TARGET and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+        if not by_index:
+            return
+    elif block == MF_BLOCK_GRAPH_TARGET:
         _export_graph_target(slot, call)
-        return
-    elif (block >= MF_BLOCK_GRAPH_INDPTR and block <= MF_BLOCK_GRAPH_DATA
-            and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0):
+        if not by_index:
+            return
+    elif block >= MF_BLOCK_GRAPH_INDPTR and block <= MF_BLOCK_GRAPH_DATA:
         _export_graph_csr(slot, call, block)
-        return
+        if not by_index:
+            return
     elif (block >= MF_BLOCK_KNN_INDICES and block <= MF_BLOCK_RHOS
             and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0):
         _export_graph_knn(slot, call, block)
@@ -1843,6 +1850,17 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a UMAP member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = walk
+
+
+def _graph_walk(slot: _SlotPtr) -> Int:
+    """How many blocks of a block-by-index walk say what `graph_` is: THE GRAPH RECORD, and its target when it has one;
+    of a state without a record, a supplied graph's own three CSR blocks; none for a state that has no `graph_` (a fold
+    fit), or whose target is the caller's to publish. A few compares per export."""
+    if len(slot[].graph) == MF_GRAPH_WORDS:
+        if slot[].graph[1] == 0.0:
+            return 1
+        return 2 if slot[].target_addr != 0 else 0
+    return 3 if slot[].graph_nnz > 0 else 0
 
 
 @always_inline

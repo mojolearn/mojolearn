@@ -21,8 +21,9 @@ Data (the old test's `_xy`): X = arange(64 * 3) / 7 as (64, 3) float32, y = row 
     5  an unset boosting_type resolves Plain at 500 iterations under MultiClass, MultiClassOneVsAll, score L2,
        NewtonL2, Depthwise, Lossguide, use_pointwise_searcher, feature_fraction 0.5 (boosting_type_)
     6  explicit boosting_type='Ordered' refused by name: Depthwise ("nonsymmetric"), MultiClass and score L2 ("can't
-       be used with ordered"), Exact under MAE ("Exact leaf estimation"), QueryRMSE with bootstrap 'No' ("query
-       grouping"), use_pointwise_searcher ("doc-parallel"), feature_fraction 0.5 ("feature_fraction")
+       be used with ordered"), Exact under MAE ("Exact leaf estimation"), use_pointwise_searcher ("doc-parallel"); and
+       served: QueryRMSE (with no group_id each row is a group of its own, its residual about its group's mean is 0 and
+       so is every prediction) and feature_fraction 0.5 (finite predictions)
     7  an explicit Ordered fit (Logloss, 20, fold_len_multiplier 1.5, fold_permutation_block 16) reports
        boosting_type_ 'Ordered' and predicts finite values; a default fit of 100 iterations resolves 'Plain'
 """
@@ -241,12 +242,35 @@ def _ordered_refusals() raises:
                  "can't be used with ordered", "Ordered with score L2")
     var b = _two(String("leaf_estimation_method"), named_text("Exact"), String("loss_function"), named_text("MAE"))
     expect_words(_ordered_refusal(b[0], b[1]), "Exact leaf estimation", "Ordered with Exact under MAE")
-    var c = _two(String("loss_function"), named_text("QueryRMSE"), String("bootstrap_type"), named_text("No"))
-    expect_words(_ordered_refusal(c[0], c[1]), "query grouping", "Ordered with QueryRMSE")
     expect_words(_ordered_refusal(one_key("use_pointwise_searcher"), one_value(named_bool(True))), "doc-parallel",
                  "Ordered with use_pointwise_searcher")
-    expect_words(_ordered_refusal(one_key("feature_fraction"), one_value(named_float(0.5))), "feature_fraction",
-                 "Ordered with feature_fraction 0.5")
+
+
+def _ordered_served(option: String, var value: SchemaValue, what: String) raises -> List[Float32]:
+    """The predictions on the fit's rows of an Ordered fit of 20 trees of depth 2 with one more option, which keeps
+    boosting_type_ 'Ordered'."""
+    var keys: List[String] = ["iterations", "depth", "boosting_type", "bootstrap_type", option]
+    var values = List[SchemaValue]()
+    values.append(named_int(20))
+    values.append(named_int(2))
+    values.append(named_text("Ordered"))
+    values.append(named_text("No"))
+    values.append(value^)
+    var m = GradientBoosting(wrapped=Member(String("GradientBoosting"), keys^, values^))
+    m.fit(_x(), _y(), 64, 3)
+    require(m.boosting_type_() == "Ordered", what + " reports " + m.boosting_type_())
+    var pred = m.predict(_x(), 64, 3)
+    require(len(pred) == 64, what + " predicts " + String(len(pred)) + " values")
+    return pred^
+
+
+def _ordered_serves() raises:
+    var ranked = _ordered_served(String("loss_function"), named_text("QueryRMSE"), "Ordered with QueryRMSE")
+    for i in range(len(ranked)):  # small-loop(the 64 rows)
+        require(ranked[i] == 0.0, "Ordered with QueryRMSE, each row its own group, predicts " + String(ranked[i]))
+    var drawn = _ordered_served(String("feature_fraction"), named_float(0.5), "Ordered with feature_fraction 0.5")
+    for i in range(len(drawn)):  # small-loop(the 64 rows)
+        require(drawn[i] - drawn[i] == 0.0, "Ordered with feature_fraction 0.5 predicts a non-finite value")
 
 
 def _ordered_fit() raises:
@@ -279,6 +303,7 @@ def gbdt_defaults_case(unit: Int) raises:
         _resolves_plain()
     elif unit == 6:
         _ordered_refusals()
+        _ordered_serves()
     else:
         _ordered_fit()
 

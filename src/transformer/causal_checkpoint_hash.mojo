@@ -6,7 +6,8 @@
 door and for the C library alike, so a checkpoint made through one is resumed through the other.
 
 THE RULE (the door's order): for schema, model, options, maximum, produced, positions, lengths, finished, text,
-tokenizer: the UTF-8 of Python's str(value) then "\n"; for a v2 checkpoint the sampling policy the same way; the
+tokenizer (and, of a stream with generation rules, the rules and the ids it made): the UTF-8 of Python's str(value) then
+"\n"; for a v2 checkpoint the sampling policy the same way; the
 pending bytes; the prompt's bytes; the current tokens' bytes; then per layer, its keys SORTED (Python's sorted of str
 keys: code point order), each key's str + "\n", then for an array str(shape) + "\n", str(dtype) + "\n" and its bytes
 in C order, for any other value str(value) + "\n". SHA-256, lower-case hex.
@@ -54,8 +55,9 @@ struct CausalCheckpointItem(Copyable, Movable):
 
 struct CausalCheckpointHashInput(Movable):
     """The checkpoint as the checksum reads it (module note). `scalars`: the str() of schema, model, options, maximum,
-    produced, positions, lengths, finished, text, tokenizer, in that order; `policy` the v2 sampling policy's str ("":
-    a v1 checkpoint); the byte spans; the layers' items (any order: sorted here)."""
+    produced, positions, lengths, finished, text, tokenizer, in that order, and of a stream with generation rules two more:
+    its rules' text and the ids it made; `policy` the v2 sampling policy's str ("": a v1 checkpoint); the byte spans; the
+    layers' items (any order: sorted here)."""
     var scalars: List[String]
     var policy: String
     var pending_address: Int
@@ -88,10 +90,10 @@ from core.lent_text import text_before as _less  # Python's str ordering
 
 def causal_checkpoint_checksum(w: CausalCheckpointHashInput) raises -> String:
     """The checksum (module note)."""
-    if len(w.scalars) != 10:
-        raise Error("generation: checkpoint checksum needs its ten scalar fields")
+    if len(w.scalars) != 10 and len(w.scalars) != 12:
+        raise Error("generation: checkpoint checksum needs its ten scalar fields, and a ruled stream's two after them")
     var h = Sha256()
-    for i in range(10):  # small-loop(the ten scalar fields, in the door's order)
+    for i in range(len(w.scalars)):  # small-loop(the ten scalar fields, in the door's order, and the rules' two)
         _line(h, w.scalars[i])
     if w.policy.byte_length() > 0:
         _line(h, w.policy)

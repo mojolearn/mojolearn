@@ -14,7 +14,7 @@ call's X (and Y) with MemberMatrix.steps. What a state runs on is core/member_us
   check_transformer_options      13 option refusals by name (the four rope_scaling dict rows are the Python dict
                                  form); five tensors present while their option is off; five missing while it is on;
                                  the gate projection follows the mlp form; a wrong-shaped k_proj.bias under GQA
-  check_transformer_backward     backward with norm='layernorm' refused "default block options only"
+  check_transformer_backward     backward with norm='layernorm': dx summed over a token's features is grad_output's sum
   check_transformer_cpu          device='cpu' takes the options constructor and answers the default device's bits; a
                                  bias without its flag refused; d_model != n_heads * head_dim refused; step without a
                                  state refused; rows alone, the causal prefix and ragged rows with zero padding
@@ -39,7 +39,7 @@ from native.parity_b_common import (
 from native.parity_c_common import (
     Block, seq_new, add_ok, add0, compile_ok, predict, fit_y, pc_call, pc_call_raw, used_of, kw_int, kw_float,
     kw_text, kw_bool, ints1, ints2, ints3, refused_with, accepted, all_finite, same64, scratch_path, drop_file,
-    save_model, grid,
+    save_model, grid, field_values,
 )
 from std.math import nan
 from checks.libm_ref import sqrt  # the reference math: libm (tools/identity_math_lint.py)
@@ -304,7 +304,10 @@ def check_transformer_options() raises:
 
 
 def check_transformer_backward() raises:
-    """test_transformer_options test_backward_refuses_a_non_default_record_by_name."""
+    """A layernorm block's backward (refused by name before lane w1088, served since), by a law of the block itself: a
+    layer norm does not see a constant added to all of a token's features, so the block's output moves by that constant
+    and nothing else moves; hence the gradient of x, summed over a token's features, is grad_output's sum. An RMS norm
+    has no such law."""
     var kw = _tb_kw()
     kw.put_text("norm", "layernorm")
     var h = 0
@@ -313,16 +316,21 @@ def check_transformer_backward() raises:
         var x = _x(2, 6, 1)
         var g = _x(2, 6, 2)
         var block = Block()
-        var said = String("")
-        try:
-            _ = pc_call_raw(h, String("backward"), Int(x.unsafe_ptr()), MEMBER_F32, 2, 6 * _DM, 6, Int(g.unsafe_ptr()),
-                            2, 6 * _DM, Kw(), block)
-        except error:
-            said = String(error)
+        var got = pc_call_raw(h, String("backward"), Int(x.unsafe_ptr()), MEMBER_F32, 2, 6 * _DM, 6,
+                              Int(g.unsafe_ptr()), 2, 6 * _DM, Kw(), block)
         _ = len(x)
-        _ = len(g)
-        refused_with(said, "default block options only", "backward of a layernorm block")
-        require(has_words(said, "norm='layernorm'"), "the refusal does not name norm='layernorm': " + said)
+        var dx = field_values(got, String("x"))
+        require(len(dx) == 2 * 6 * _DM and all_finite(dx), "a layernorm block's dx is not (2, 6, 32) finite")
+        for t in range(2 * 6):  # small-loop(2 x 6 tokens)
+            var sum_dx = 0.0
+            var sum_g = 0.0
+            var size = 0.0
+            for j in range(_DM):  # small-loop(a token's features)
+                sum_dx += dx[t * _DM + j]
+                sum_g += Float64(g[t * _DM + j])
+                size += abs(dx[t * _DM + j])
+            require(size > 0.0 and abs(sum_dx - sum_g) < 1e-4 * (1.0 + size), "token " + String(t)
+                    + ": the gradient of x sums to " + String(sum_dx) + ", grad_output to " + String(sum_g))
     finally:
         pb_free(h)
 

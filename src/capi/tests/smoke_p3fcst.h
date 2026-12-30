@@ -101,14 +101,16 @@ static void p3f_series(float *y) {
     }
 }
 
-/* ARIMA(maxiter=200) fitted on the two series */
+/* ARIMA(order=(1, 0, 0), maxiter=200) fitted on the two series (the default order is (0, 0, 0), as statsmodels') */
 static int64_t p3f_arima(int64_t *family, const float *y) {
-    const char *k[1] = {"maxiter"};
-    int64_t kk[1] = {MOJOLEARN_VALUE_INT};
-    double nn[1] = {200};
-    int64_t ii[1] = {200};
+    const char *k[2] = {"maxiter", "order"};
+    int64_t kk[2] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_NUMBERS};
+    double nn[2] = {200, 0};
+    int64_t ii[2] = {200, 3};
+    const double order[3] = {1, 0, 0};
+    const double *tt[2] = {NULL, order};
     int64_t state = 0;
-    OK(mojolearn_estimator_new_named("ARIMA", 1, k, kk, nn, ii, NULL, NULL, family, &state));
+    OK(mojolearn_estimator_new_named("ARIMA", 2, k, kk, nn, ii, NULL, tt, family, &state));
     OK(mojolearn_member_fit(*family, state, NULL, 0, 0, MOJOLEARN_DTYPE_F32, y, P3F_S, P3F_T, MOJOLEARN_DTYPE_F32, NULL, 0,
                             MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
     return state;
@@ -288,7 +290,8 @@ static void p3f_theta_case(void) {
     int64_t li[2] = {5, 0};
     const char *lt[2] = {NULL, "x"};
     REFUSED(p3f_call(family, state, 0, 2, lk, lkk, ln, li, lt, NULL, 0, 0, fc, 1, 5), "AutoTheta.predict(5, level='x')");
-    EXPECT_TEXT("NotImplementedError: AutoTheta: prediction intervals (level) are not implemented");
+    EXPECT_TEXT("NotImplementedError: mojolearn core C API: AutoTheta.predict with level is the method predict_interval (the "
+                "point forecasts, then the lower and the upper bounds)");
     double mn[1] = {-1};
     int64_t mi[1] = {-1};
     REFUSED(p3f_call(family, state, 0, 1, hk, ints, mn, mi, NULL, NULL, 0, 0, fc, 1, 0), "AutoTheta.predict(-1)");
@@ -307,7 +310,8 @@ static void p3f_theta_case(void) {
     REFUSED(mojolearn_member_fit(family, state, NULL, 0, 0, MOJOLEARN_DTYPE_F32, y, 1, P3F_N, MOJOLEARN_DTYPE_F32, NULL,
                                  0, MOJOLEARN_DTYPE_F32, 0, 0, MOJOLEARN_OP_PREDICT, again, 1, 5, MOJOLEARN_DTYPE_F32, 2,
                                  fk, fkk, fn, fi, NULL, NULL), "AutoTheta.forecast(y, 5, fitted=True)");
-    EXPECT_TEXT("NotImplementedError: AutoTheta: fitted values are not implemented");
+    EXPECT_TEXT("NotImplementedError: mojolearn core C API: AutoTheta.forecast with fitted is the method forecast_interval "
+                "(the point forecasts, the bounds and the fitted values)");
     OK(mojolearn_member_free(family, state));
     /* Theta: predict(h=4); its predict() names the class the caller made, Theta */
     OK(mojolearn_estimator_new_named("Theta", 1, dk, dkk, dnn, NULL, dt, NULL, &family, &state));

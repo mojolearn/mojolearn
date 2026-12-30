@@ -14,13 +14,13 @@ and the digests tools/mf_nbr6_digests.py).
     test_umap_array_init_shape_refused   a UMAP array start of 3 x 2 on X 20 x 3 is refused 'UMAP init array has
                                          shape (3, 2); (20, 2) is needed' (the door's words), after the input and
                                          n_neighbors checks
-    test_umap_takes_thirty_three_words   twenty words (the former layout) are refused
+    test_umap_takes_seventy_words        thirty-three words (the former layout) are refused
 
 FAIL-PROOF (each edit makes the named case fail): delete the w_init shape check in `_fit_ica` ->
 test_ica_w_init_shape_refused; drop `member_words_byte_slots(...)` from `_new`'s Isomap count ->
 test_isomap_radius_text_words; drop the `elif` refusal in `_fit_lle` -> test_lle_helper_needs_second_entry; skip
-`umap_init_shape_matches` in `_start` -> test_umap_array_init_shape_refused; set MANIFOLD_PARAM_COUNT back to 20 ->
-test_umap_takes_thirty_three_words.
+`umap_init_shape_matches` in `_start` -> test_umap_array_init_shape_refused; set MANIFOLD_PARAM_COUNT back to 33 ->
+test_umap_takes_seventy_words.
 """
 from std.testing import TestSuite
 from std.memory import bitcast
@@ -175,17 +175,17 @@ def test_umap_array_init_shape_refused() raises:
     _ = words^
 
 
-def test_umap_takes_thirty_three_words() raises:
+def test_umap_takes_seventy_words() raises:
     var full = _umap_words(0)
-    var words = List[Float64](capacity=20)
-    for i in range(20):  # small-loop: the former twenty-word layout
+    var words = List[Float64](capacity=33)
+    for i in range(33):  # small-loop: the former thirty-three-word layout
         words.append(full[i])
     var refused = String("")
     try:
         _free(_manifold(), _new(_manifold(), words))
     except e:
         refused = String(e)
-    require("thirty-three parameters" in refused, "umap: the twenty-word layout is refused")
+    require("seventy parameters" in refused, "umap: the thirty-three-word layout is refused, got '" + refused + "'")
     _ = words^
     _ = full^
 

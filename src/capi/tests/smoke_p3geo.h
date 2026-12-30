@@ -391,8 +391,7 @@ static void p3geo_ordinary_case(void) {
     p3geo_array(&m, "xpoints", txp, 9);
     p3geo_array(&m, "ypoints", typ, 9);
     REFUSED(p3geo_execute(family, state, &m, &result), "style 'masked'");
-    EXPECT_TEXT("ValueError: OrdinaryKriging.execute: style 'masked' returns masked arrays, which are not available; "
-                "use 'grid' or 'points' and mask the result");
+    EXPECT_TEXT("OSError: OrdinaryKriging.execute: Must specify boolean masking array when style is 'masked'.");
     OK(mojolearn_member_free(family, state));
     /* variogram_model 'linear' with a list of three (geostat/door_run.mojo `geo_vparams_check_count`; lane w699d: the
      * model is served, its list is [slope, nugget]; its answers are judged by identity.judged.ordinary-kriging.linear-*) */

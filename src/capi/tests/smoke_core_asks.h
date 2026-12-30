@@ -270,7 +270,7 @@ static int64_t ca_scores_fields(const int64_t *labels) {
                     const int64_t *w = &words[i * MOJOLEARN_RESULT_FIELD_WORDS];
                     int64_t rows = 0, cols = 0, dtype = -1;
                     OK(mojolearn_result_get(result, names + start, NULL, 0, -1, &rows, &cols, &dtype));
-                    CHECK(dtype == MOJOLEARN_DTYPE_F32 && rows > 0 && cols > 0 && w[12] == words[12] && w[12] != 0,
+                    CHECK(dtype == MOJOLEARN_DTYPE_F64 && rows > 0 && cols > 0 && w[12] == words[12] && w[12] != 0,
                           "scores_ key %s did not read the shared table", names + start);
                     start = w[0];
                 }

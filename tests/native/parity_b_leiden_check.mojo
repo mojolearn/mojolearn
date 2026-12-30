@@ -15,8 +15,8 @@ attributes and refusals. References are the old test's hand values:
   check_kl_partition_types       resolution None; Significance (unweighted) 6 ln(15/7) = 4.5728403144 and Surprise
                                  7 [(6/7) ln(15/7) + (1/7) ln(5/21)] = 3.1377557897 (rel 1e-4) under each of leidenalg's
                                  spellings, the triangles split in two
-  check_refusals                 objective_function='potts', n_iterations=0, an asymmetric X ("symmetric"), an
-                                 all-zero X ("no edges"), a 3 x 4 X, Significance / Surprise /
+  check_refusals                 an asymmetric X is served: a directed graph by default, and with directed=False the
+                                 graph of A + A^T; refused: objective_function='potts', n_iterations=0, an all-zero X ("no edges"), a 3 x 4 X, Significance / Surprise /
                                  ModularityVertexPartition with a resolution ("has no resolution"), weighted
                                  Significance ("unweighted graphs"), directed='yes'
   check_names_and_resolution     leidenalg's partition-type names give their word's labels and quality (at resolution
@@ -176,8 +176,25 @@ def check_refusals() raises:
     try:
         var bad = t.copy()
         bad[1] = 2.0
-        var said = _refused(Kw(), bad, 6, 6)
-        require(has_words(said, "symmetric"), "'" + said + "'")
+        var both = List[Float32](length=36, fill=Float32(0.0))
+        for i in range(6):  # small-loop(six nodes)
+            for j in range(6):  # small-loop(six nodes)
+                both[i * 6 + j] = bad[i * 6 + j] + bad[j * 6 + i]
+        var directed = Kw()
+        directed.put_bool(String("directed"), True)
+        var undirected = Kw()
+        undirected.put_bool(String("directed"), False)
+        var unsaid = _fit_leiden(Kw(), bad, 6)
+        var told = _fit_leiden(directed, bad, 6)
+        var added = _fit_leiden(undirected, bad, 6)
+        var summed = _fit_leiden(Kw(), both, 6)
+        var want: List[Float64] = [0.0, 0.0, 0.0, 1.0, 1.0, 1.0]
+        require(same_values(unsaid.labels, want) and same_values(added.labels, want),
+                "labels_ " + shown(unsaid.labels) + " and with directed=False " + shown(added.labels))
+        require(unsaid.quality == told.quality and same_values(told.labels, want),
+                "directed None is not directed=True on an asymmetric X")
+        require(abs(added.quality - summed.quality) < 1e-6, "directed=False " + String(added.quality)
+                + ", the fit of A + A^T " + String(summed.quality))
     except error:
         failures.note(String("an asymmetric X"), error)
     try:

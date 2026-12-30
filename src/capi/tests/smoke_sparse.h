@@ -19,7 +19,7 @@
  *              C_LIBRARY_SPARSE_INPUT.md 4)
  *   nb host    MultinomialNB on the CPU column densifies (core/naive_bayes_member.mojo:158-169: the host image has no
  *              CSR entry): feature_log_prob_ is the dense fit's bits, checked in `identical` mode only (lane sparse2)
- *   refuse     KMeans (no sparse rule) refuses in scikit-learn's words (bindings/admitted_input_unpack.mojo:591)
+ *   dense      KMeans makes a sparse X dense once: its centers are the dense fit's
  *   structure  a CSR column outside the shape is refused in core/csr_structure_check.mojo's words
  *
  * One small part, serial by nature (one library load, a handful of 6-row fits).
@@ -245,17 +245,25 @@ static void spx_nb_refuse_case(void) {
     }
     OK(mojolearn_member_free(f1, s1));
     OK(mojolearn_member_free(f2, s2));
-    /* KMeans has no sparse rule: scikit-learn's words with the class name */
+    /* KMeans takes a sparse X and makes it dense once: the dense fit's centers */
     int64_t f3 = -1, s3 = 0;
     const char *k[1] = {"n_clusters"};
     int64_t kk[1] = {MOJOLEARN_VALUE_INT};
     double nn[1] = {2};
     int64_t ii[1] = {2};
     OK(spx_new("KMeans", 1, k, kk, nn, ii, &f3, &s3));
-    REFUSED(spx_fit(f3, s3, x, MOJOLEARN_LAYOUT_SPARSE, NULL, 0), "KMeans with a sparse X");
-    EXPECT_TEXT("TypeError: Sparse data was passed for X, but dense data is required. Use '.toarray()' to convert to a "
-                "dense numpy array. (KMeans takes dense X only.)");
+    int64_t f4 = -1, s4 = 0;
+    OK(spx_new("KMeans", 1, k, kk, nn, ii, &f4, &s4));
+    OK(spx_fit(f3, s3, x, MOJOLEARN_LAYOUT_SPARSE, NULL, 0));
+    OK(spx_fit(f4, s4, dense, MOJOLEARN_DTYPE_F32, NULL, 0));
+    float sparse_centers[2 * SPX_D], dense_centers[2 * SPX_D];
+    spx_attr("KMeans", s3, "cluster_centers_", sparse_centers, 2 * SPX_D);
+    spx_attr("KMeans", s4, "cluster_centers_", dense_centers, 2 * SPX_D);
+    if (!strcmp(mode, "identical"))
+        CHECK(memcmp(sparse_centers, dense_centers, sizeof sparse_centers) == 0,
+              "KMeans (identical): the sparse fit is not the dense fit's bits");
     OK(mojolearn_member_free(f3, s3));
+    OK(mojolearn_member_free(f4, s4));
 }
 
 static void smoke_sparse(void) {
