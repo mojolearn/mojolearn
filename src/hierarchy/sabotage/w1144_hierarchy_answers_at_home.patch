@@ -1,7 +1,7 @@
 diff --git a/hierarchy/hierarchy_member.mojo b/hierarchy/hierarchy_member.mojo
 --- a/hierarchy/hierarchy_member.mojo
 +++ b/hierarchy/hierarchy_member.mojo
-@@ -1534,10 +1534,10 @@
+@@ -1534,9 +1534,9 @@
              # and an AgglomerativeClustering's fit_predict's, whose fit entries write them (`_labels_at`)
              if member_handoff_route(call[].route) and (which == _KIND_AGGLO or (which == _KIND_BIRCH and birch)):
 -                caps |= MEMBER_DEVICE_DST_CODES
