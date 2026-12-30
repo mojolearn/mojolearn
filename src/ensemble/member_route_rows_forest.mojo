@@ -5,8 +5,8 @@ split-build, 2026-12-08, into a rows file of its own so the trees unit of the sp
 of the resolver's own families are core/member_route_rows_own.mojo, in the classical unit). The resolver keeps the
 refusal rule and calls `forest_route_row` where it built the plan.
 
-The entries: the forest entry under the word entry_ref_word(mode, vendor, XF_OP_COUNT) that core/forest_calls.mojo
-the forest calls read (ensemble/mojolearn_rf_host_run.mojo on the CPU column, ensemble/mojolearn_rf_gpu_run.mojo on a GPU
+The entries: the forest entry under the word entry_ref_word(mode, vendor, XF_OP_COUNT) that ensemble/forest_calls.mojo
+reads (ensemble/mojolearn_rf_host_run.mojo on the CPU column, ensemble/mojolearn_rf_gpu_run.mojo on a GPU
 column) and `third` the x_trees glue (apply, staged_predict, predict_with_leaves; lane M-TREES). Like every rows file
 this module never imports the resolver.
 """

@@ -1,37 +1,28 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""The model-selection helper table (core/msel_entry_table.mojo), reached
-natively (lane calltable-msel, 2026-11-11).
+"""The model-selection helper operations (model_selection/msel_entry_table.mojo), reached
+natively on the CPU column's entry (lane calltable-msel, 2026-11-11).
 
-Ordered preconditions first (they share the one process table): a caller
-refuses before publication, then the publication the core host binding makes
-at module init (`publish_msel_helpers_host`), a key, a schema and a span
-mismatch refuse. Then one case per published operation, each through
-`core/msel_helpers_calls.mojo` and the published pointer, with literal
-expected values or the run's own refusal text (the text its former Python
-export raised). No Python participates.
+A span mismatch and an unknown operation refuse. Then one case per operation, each through
+`model_selection/msel_helpers_calls.mojo`, with literal expected values or the run's own refusal text.
 
 The cases are independent units and run across the native host worker pool
-(the host column publishes the host entry; the device entry's runs are
-exercised by the GPU columns' base binding, and the layout V3 stored-code
-operations on both columns by `msel_split_stratified_res`). The fold-store
+(the layout V3 stored-code operations run on both columns in
+`msel_split_stratified_res`). The fold-store
 case, the layout V3 cases (10, 11, 18) and the layout V4 case (19; each
-puts and frees its own blocks) touch the process store, whose bookkeeping is locked. Run in a fresh
-process (the first check needs an unpublished table).
+puts and frees its own blocks) touch the process store, whose bookkeeping is locked.
 """
-from core.entry_table import entry_ref_same
-from checks.numerics import GLOBAL_NUMERIC_MODE
 from std.testing import TestSuite
+from checks.native_tests.msel_host_entries import msel_host_entry
 from checks.native_tests.testsuite_cases import check_cases, require
 from model_selection.msel_convert import MSEL_F32
 from model_selection.msel_entry_table import (
-    MselEntryKey, msel_table_entry, MSEL_HELPERS_ABI, MH_OP_COUNT, MH_ARANGE_I64, MH_RETIRED_5, MH_RETIRED_10,
+    MH_OP_COUNT, MH_ARANGE_I64, MH_RETIRED_5, MH_RETIRED_10,
     MH_RETIRED_11, MH_RETIRED_12, MH_RETIRED_13, MH_RETIRED_14, MH_RETIRED_16, MH_RETIRED_20,
 )
-from model_selection.msel_helpers_host import publish_msel_helpers_host
 from model_selection.msel_helpers_calls import (
-    msel_helpers_ref, msel_helper, msel_arange_i64, msel_count_mask_u8, msel_select_mask_u8_i64, msel_mask_from_indices_u8,
+    msel_helper, msel_arange_i64, msel_count_mask_u8, msel_select_mask_u8_i64, msel_mask_from_indices_u8,
     msel_leave_range_i64, msel_fold_ids, msel_select_fold_i64, msel_select_folds_i64,
     msel_gather_i32, msel_store_free, msel_proba_column, msel_split_table_i32,
     msel_group_fold_perm_i32, msel_store_put, msel_store_take_rows,
@@ -41,10 +32,6 @@ from model_selection.msel_helpers_calls import (
 )
 
 comptime MSEL_HELPER_CASES = 26
-
-
-def _key() -> MselEntryKey:
-    return MselEntryKey(Int(GLOBAL_NUMERIC_MODE), 0)
 
 
 def _refuses(problem: Error, text: String) raises:
@@ -59,55 +46,18 @@ def _a32(values: List[Int32]) -> Int:
     return Int(values.unsafe_ptr())
 
 
-def precondition_unpublished() raises:
+def refused_requests() raises:
     var out: List[Int64] = [0]
-    try:
-        _ = msel_arange_i64(msel_helpers_ref(_key()), _a(out), 0, 1)
-    except problem:
-        _refuses(problem, "provider is not published")
-        _ = out
-        return
-    raise Error("an unpublished model-selection helper table did not refuse")
-
-
-def ref_resolution() raises:
-    """Lane entry-table-zero-alloc: the table resolves once into a ref that a
-    connection owner reuses (the same pointer and layout word every time),
-    and a layout mismatch refuses at resolution, never at a call."""
-    var first = msel_helpers_ref(_key())
-    var second = msel_helpers_ref(_key())
-    require(entry_ref_same(first, second), "model-selection helpers: a second resolution returned another entry")
-    try:
-        _ = msel_table_entry(_key(), 0, String(MSEL_HELPERS_ABI), MH_OP_COUNT + 1)
-        raise Error("model-selection helpers: a layout mismatch did not refuse at resolution")
-    except problem:
-        require("did not refuse" not in String(problem), String(problem))
-        require("ABI schema differs" in String(problem), "model-selection helpers: unexpected refusal: " + String(problem))
-
-
-def preconditions_published() raises:
-    ref_resolution()
-    var out: List[Int64] = [0]
-    try:
-        _ = msel_arange_i64(msel_helpers_ref(MselEntryKey(1 - Int(GLOBAL_NUMERIC_MODE), 0)), _a(out), 0, 1)
-        raise Error("a mismatched tier key did not refuse")
-    except problem:
-        require("did not refuse" not in String(problem), String(problem))
-    try:
-        _ = msel_table_entry(_key(), 0, String("mojolearn.msel.other.v1"), MH_OP_COUNT)
-        raise Error("a mismatched schema did not refuse")
-    except problem:
-        _refuses(problem, "ABI schema differs")
     try:
         var addrs: Array[Int, 1] = [_a(out)]
         var ints: Array[Int, 1] = [0]
-        _ = msel_helper(msel_helpers_ref(_key()), MH_ARANGE_I64, addrs, ints)
+        _ = msel_helper(msel_host_entry(), MH_ARANGE_I64, addrs, ints)
         raise Error("a short request did not refuse")
     except problem:
         _refuses(problem, "request spans do not match")
     try:
         var none: Array[Int, 0] = []
-        _ = msel_helper(msel_helpers_ref(_key()), MH_OP_COUNT, none, none)
+        _ = msel_helper(msel_host_entry(), MH_OP_COUNT, none, none)
         raise Error("an unknown operation did not refuse")
     except problem:
         _refuses(problem, "unknown operation")
@@ -115,7 +65,7 @@ def preconditions_published() raises:
 
 
 def _operation(unit: Int) raises:
-    var k = msel_helpers_ref(_key())
+    var k = msel_host_entry()
     if unit == 0:
         var out: List[Int64] = [0, 0, 0]
         require(msel_arange_i64(k, _a(out), 5, 3) == 0, "arange status")
@@ -613,13 +563,8 @@ def _operation(unit: Int) raises:
         raise Error("no model-selection helper case " + String(unit))
 
 
-def test_unpublished_then_published_operations() raises:
-    """One test, in this order: the first call needs the process's table unpublished, so the preconditions,
-    the publication and the operations cannot be separate tests (TestSuite may run any one alone)."""
-    precondition_unpublished()
-    # The publication _mojolearn_core_host makes at module init.
-    publish_msel_helpers_host()
-    preconditions_published()
+def test_entry_operations() raises:
+    refused_requests()
     check_cases("operation", MSEL_HELPER_CASES, _operation)
 
 

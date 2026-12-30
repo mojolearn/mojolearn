@@ -36,10 +36,7 @@ from checks.native_tests.testsuite_cases import check_cases, require
 from checks.native_tests.oracle_fixture import (
     OracleCase, OracleFile, oracle_read, oracle_index, oracle_check_out, oracle_refused, oracle_answered,
 )
-from checks.numerics import GLOBAL_NUMERIC_MODE
-from model_selection.msel_entry_table import MselEntryKey
-from model_selection.msel_helpers_host import publish_msel_helpers_host
-from model_selection.msel_helpers_calls import msel_helpers_ref
+from checks.native_tests.msel_host_entries import msel_host_entry
 from x_metrics.descriptor_host import metrics_program_host_v1
 from model_selection.msel_split_plan_run import (
     MSEL_LABELS_ALIGNED, MSEL_SIZE_NONE, MSEL_SIZE_INT, MSEL_SIZE_REAL, MselCodes, MselSeed, MselSizeWord,
@@ -55,9 +52,8 @@ comptime MSEL_ORACLE_FILES = 15
 
 
 def _route() raises -> MselSplitRoute:
-    """The host route: the helper table and the x_metrics host program runner (the door's on the CPU column)."""
-    return MselSplitRoute(msel_helpers_ref(MselEntryKey(Int(GLOBAL_NUMERIC_MODE), 0)), metrics_program_host_v1,
-                          False, False)
+    """The host route: the helper entry and the x_metrics host program runner of the CPU column."""
+    return MselSplitRoute(msel_host_entry(), metrics_program_host_v1, False, False)
 
 
 struct _Rows(Movable):
@@ -296,7 +292,6 @@ def _msel_file(unit: Int) raises:
 
 
 def test_model_selection_oracle() raises:
-    publish_msel_helpers_host()
     var n = len(oracle_index("model_selection"))
     require(n == MSEL_ORACLE_FILES, "src/checks/oracle_fixtures/model_selection/INDEX lists " + String(n)
             + " files, expected " + String(MSEL_ORACLE_FILES))
@@ -335,7 +330,6 @@ def _kfold_sizes(what: String, plan: MselSplitPlan, first: Int, k: Int, n: Int) 
 
 
 def test_shuffled_kfold_invariants() raises:
-    publish_msel_helpers_host()
     var route = _route()
     var n = 23
     var k = 5
@@ -374,7 +368,6 @@ def _strat_check(what: String, rows: _Rows, plan: MselSplitPlan, codes: List[Int
 
 
 def test_shuffled_stratified_invariants() raises:
-    publish_msel_helpers_host()
     var route = _route()
     var codes = List[Int32]()
     for i in range(41):  # small-loop(fixture labels: three classes of 22, 13, 6 rows)
@@ -416,7 +409,6 @@ def test_shuffled_stratified_invariants() raises:
 
 
 def test_shuffle_split_invariants() raises:
-    publish_msel_helpers_host()
     var route = _route()
     var n = 37
     var plan = msel_plan_shuffle(route, n, 4, 25, 12, MselSeed(21, False))

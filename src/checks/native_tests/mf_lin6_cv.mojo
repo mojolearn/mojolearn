@@ -32,12 +32,7 @@ from checks.native_tests.testsuite_cases import check_cases, require
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.device_route import DeviceRoute, DEVICE_CPU
 from core.entry_table import EntryRef, entry_ref_unresolved, entry_ref_word
-from model_selection.msel_entry_table import MselEntryKey
-from model_selection.msel_helpers_host import publish_msel_helpers_host
-from model_selection.msel_helpers_calls import msel_helpers_ref
-from core.base_entry_table import BaseEntryKey
-from core.base_helpers_host import publish_base_helpers_host
-from core.base_helpers_calls import base_helpers_ref
+from checks.native_tests.msel_host_entries import msel_host_entry, base_host_entry
 from core.hotpath_impl_rows import threshold_labels_i64
 from x_metrics.descriptor_host import metrics_program_host_v1
 from model_selection.msel_split_plan_run import MselSeed, MselSplitRoute, msel_plan_kfold, msel_plan_time_series
@@ -63,16 +58,14 @@ comptime _NO_SPLIT = "mojolearn: cv produced no (train, test) split"
 
 
 def _route() raises -> MselSplitRoute:
-    var mode = Int(GLOBAL_NUMERIC_MODE)
-    return MselSplitRoute(msel_helpers_ref(MselEntryKey(mode, 0)),
-                          metrics_program_host_v1, False, False)
+    return MselSplitRoute(msel_host_entry(), metrics_program_host_v1, False, False)
 
 
 def _spec(kind: Int) raises -> MselSplitSpec:
     var spec = MselSplitSpec()
     spec.kind = kind
     spec.route = _route()
-    spec.rows_helpers = base_helpers_ref(BaseEntryKey(Int(GLOBAL_NUMERIC_MODE), 0))
+    spec.rows_helpers = base_host_entry()
     return spec^
 
 
@@ -102,7 +95,7 @@ def _lasso_plan(folds_word: Float64) raises -> MemberPlan:
     route.entry = EntryRef(x_linear_ops_host_v1, entry_ref_word(mode, 0, 0))
     # the base helper table, as the product's route row carries it (glm/member_route_rows_fam2a.mojo `xlinear_route_row`):
     # the member reads a listed split's rows through it (x_linear/xlinear_member.mojo `_spec_of`)
-    route.fourth = base_helpers_ref(BaseEntryKey(mode, 0))
+    route.fourth = base_host_entry()
     route.has_fourth = True
     plan.family = MEMBER_FAMILY_XLINEAR
     plan.member = MemberRef(EntryRef(xlinear_member_v2, 0), 0)
@@ -290,10 +283,6 @@ def check_linear_svc_binary() raises:
 
 
 def test_mf_lin6_cv() raises:
-    # The publications the host images make at module init (a repeat publishes the same pointer).
-    publish_msel_helpers_host()
-    publish_base_helpers_host()
-
     def run_case(which: Int) raises:
         if which == 0:
             check_listed_empty()

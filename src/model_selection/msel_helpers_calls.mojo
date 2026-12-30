@@ -1,21 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""Typed native calls of the model-selection helpers through the
-model-selection helper table (core/msel_entry_table.mojo; lane
-calltable-msel, 2026-11-11). No Python: a caller passes buffer addresses and
-plain words and keeps the buffers alive until the call returns. The key is
-the one the model-selection bridge recorded at import
-(`python/mojolearn/_native_msel_inputs.py`, read at UNPACK by
-`bindings/msel_helpers_key.mojo`).
-
-The table is resolved once, at UNPACK (`msel_helpers_ref`, called by
-`bindings/msel_helpers_key.mojo`), into an `EntryRef`; a missing or mismatched
-publication refuses there with the table's error, and `msel_helper` is one
-indirect call through the ref (lane entry-table-zero-alloc, 2026-11-11). A run's refusal text is the
-text its former Python export raised. These calls do not touch the GIL.
+"""Typed native calls of the model-selection helpers (layouts model_selection/msel_entry_table.mojo; lane
+calltable-msel, 2026-11-11). A caller passes buffer addresses and plain words and keeps the buffers alive until the
+call returns. The entry is the one the route names (model_selection/msel_route_entries.mojo), and `msel_helper` is one
+indirect call through it.
 """
 from model_selection.msel_entry_table import (
-    MselEntryKey, msel_table_entry, MSEL_HELPERS_ABI, MH_OP_COUNT,
     MH_ARANGE_I64, MH_COUNT_MASK_U8, MH_SELECT_MASK_U8_I64, MH_MASK_FROM_INDICES_U8, MH_LEAVE_RANGE_I64,
     MH_FOLD_IDS, MH_SELECT_FOLD_I64, MH_SELECT_FOLDS_I64, MH_GATHER_I32,
     MH_STORE_FREE,
@@ -27,13 +17,7 @@ from model_selection.msel_entry_table import (
     MH_CLASS_COUNTS_I32, MH_TAKE_LENT,
 )
 from std.memory import bitcast
-from core.entry_table import EntryRef, entry_ref_call, entry_ref_word
-
-
-def msel_helpers_ref(key: MselEntryKey) raises -> EntryRef:
-    """The model-selection helper entry the key names, resolved once."""
-    return EntryRef(msel_table_entry(key, 0, String(MSEL_HELPERS_ABI), MH_OP_COUNT),
-                    entry_ref_word(key.mode, key.vendor, MH_OP_COUNT))
+from core.entry_table import EntryRef, entry_ref_call
 
 
 def msel_helper[NA: Int, NP: Int](entry: EntryRef, op: Int, addrs: Array[Int, NA], ints: Array[Int, NP]) raises -> Int:

@@ -52,16 +52,16 @@ from std.testing import TestSuite
 from checks.vendor import COMPILED_VENDOR
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.entry_table import EntryRef, entry_ref_word
-from model_selection.msel_entry_table import MselEntryKey, msel_entry_vendor
-from model_selection.msel_helpers_host import publish_msel_helpers_host
-from model_selection.msel_helpers_device import publish_msel_helpers_device
+from checks.native_tests.msel_host_entries import msel_host_entry
+from model_selection.msel_entry_table import MH_OP_COUNT
+from model_selection.msel_helpers_device import msel_helpers_device_v1
 from model_selection.msel_helpers_calls import (
-    msel_helpers_ref, msel_store_put, msel_store_free, msel_first_seen_res, msel_strat_fold_assign_res,
+    msel_store_put, msel_store_free, msel_first_seen_res, msel_strat_fold_assign_res,
     msel_select_folds_res,
 )
 from x_metrics.descriptor_host import metrics_program_host_v1
 from x_metrics.descriptor_device import metrics_program_device_v1
-from core.transport_abi import XP_DEV_LIVE, XP_OP_COUNT
+from core.transport_abi import XP_DEV_LIVE, XP_OP_COUNT, xp_vendor_word
 from x_prep.transport_device import x_prep_transport_device_v1
 from core.prep_entry_table import xp_transport_call
 from model_selection.msel_split_plan_run import (
@@ -299,8 +299,7 @@ def _check(unit: Int, words: List[Int64]) raises:
 
 
 def _run_cpu() raises:
-    publish_msel_helpers_host()
-    var host = _route(msel_helpers_ref(MselEntryKey(Int(GLOBAL_NUMERIC_MODE), 0)))
+    var host = _route(msel_host_entry())
 
     def task(unit: Int) raises {imm host}:
         _check(unit, _case(host, unit))
@@ -309,14 +308,12 @@ def _run_cpu() raises:
 
 
 def _run_gpu() raises:
-    var vendor = msel_entry_vendor(COMPILED_VENDOR)
+    var vendor = xp_vendor_word(String(COMPILED_VENDOR))
     require(vendor >= 1, "msel_split_stratified_res: this build has no GPU vendor")
-    publish_msel_helpers_host()
-    publish_msel_helpers_device()
-    var host = _route(msel_helpers_ref(MselEntryKey(Int(GLOBAL_NUMERIC_MODE), 0)))
-    var device = _route(msel_helpers_ref(MselEntryKey(Int(GLOBAL_NUMERIC_MODE), vendor)))
-    var slot = MselSplitRoute(msel_helpers_ref(MselEntryKey(Int(GLOBAL_NUMERIC_MODE), vendor)),
-                              metrics_program_device_v1, True, True, True)
+    var helpers = EntryRef(msel_helpers_device_v1, entry_ref_word(Int(GLOBAL_NUMERIC_MODE), vendor, MH_OP_COUNT))
+    var host = _route(msel_host_entry())
+    var device = _route(helpers)
+    var slot = MselSplitRoute(helpers, metrics_program_device_v1, True, True, True)
     require(slot.store, "msel_split_stratified_res: the slot route has no store")
     # the one resident store is x_prep's (lane vdf-xm-wire), read by its transport entry
     var store = EntryRef(x_prep_transport_device_v1, entry_ref_word(Int(GLOBAL_NUMERIC_MODE), vendor, XP_OP_COUNT))

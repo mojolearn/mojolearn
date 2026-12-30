@@ -1,25 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""The model-selection helper table: the fold, index, gather and fold-store
-helpers the base bindings export for the native model-selection doors
-(`bindings/msel_*.mojo`, compiled into `_mojolearn_runtime_model_selection_host`),
-as one native entry per base binding, so a door calls them with plain words
-instead of through CPython (lane calltable-msel, 2026-11-11).
-
-Modeled on `core/trees_entry_table.mojo`: the same `core/entry_table.mojo`
-publication and lookup, separate slot names. Two publishers share the
-layout: the GPU base binding (`bindings/_mojolearn.mojo`, its device runs in
-`core/msel_helpers_device.mojo`) and the core host binding
-(`bindings/_mojolearn_core_host.mojo`, `core/msel_helpers_host.mojo`). The
-base binding is built in the identical tier only, so the key's mode is the
-tier the binary reports and the vendor its compiled vendor (0 cpu, 1 metal,
-2 cuda, 3 hip). A door reads the key the model-selection bridge recorded at
-import (`python/mojolearn/_native_msel_inputs.py`, `msel_native_key`) and
-calls the pointer through `core/msel_helpers_calls.mojo`.
+"""The operations and request layouts of the model-selection helpers: the fold, index, gather and fold-store helpers
+behind one native entry per column (lane calltable-msel, 2026-11-11): model_selection/msel_helpers_device.mojo on a
+GPU column, model_selection/msel_helpers_host.mojo on the CPU column. model_selection/msel_route_entries.mojo names
+the entries; model_selection/msel_helpers_calls.mojo calls them.
 
 Request layouts (a: addresses, p: Int words; no float words). The caller
 owns every buffer until the synchronous call returns; nothing is retained
-except the fold-store blocks, which live in the publisher's process store
+except the fold-store blocks, which live in the column's process store
 until MH_STORE_FREE. A zero address is legal where the former export took
 one (an empty side, no codes, no permutation).
   MH_ARANGE_I64            a [dst]                        p [start, n]           -> 0
@@ -95,15 +83,7 @@ Layout V6 (lane w1001): a GPU library's train_test_split of arrays lent on the s
                            int64 row numbers, `dst` a device address when `stays`, else a host one)
 Each operation is the former Python export of the same name after its
 arguments were unpacked: the same checks, kernels, words and refusals.
-
-Extending the layout requires a new V suffix, never a new loader.
-Publication and lookup are small metadata operations with no independent
-numerical work to split.
 """
-from core.entry_table import entry_table_publish, entry_table_read
-from core.native_descriptor_abi import NativeDescriptorCall
-
-comptime MSEL_HELPERS_ABI = "mojolearn.msel.helpers.v6"
 
 comptime MH_ARANGE_I64 = 0
 comptime MH_COUNT_MASK_U8 = 1
@@ -172,101 +152,6 @@ comptime MH_CLASS_COUNTS_I32 = 35
 #: Layout V6 (lane w1001): rows of an array a caller lent on the device.
 comptime MH_TAKE_LENT = 36
 comptime MH_OP_COUNT = 37
-
-
-@fieldwise_init
-struct MselEntryKey(Copyable, Movable):
-    var mode: Int
-    var vendor: Int
-
-
-def msel_entry_vendor(vendor: StaticString) -> Int:
-    """The key's vendor word for a compiled vendor string ("cpu" for the
-    host binding, `COMPILED_VENDOR` for the GPU one): 0 cpu, 1 metal, 2 cuda,
-    3 hip, else -1. `python/mojolearn/_native_msel_inputs.py` applies the
-    same mapping to the string the binary's `mojolearn_vendor` returns."""
-    if vendor == "cpu":
-        return 0
-    if vendor == "metal":
-        return 1
-    if vendor == "cuda":
-        return 2
-    if vendor == "hip":
-        return 3
-    return -1
-
-
-def _msel_entry_key_check(key: MselEntryKey) raises:
-    if key.mode < 0 or key.mode > 1 or key.vendor < 0 or key.vendor > 3:
-        raise Error("native model-selection helpers: invalid tier/vendor key")
-
-
-def msel_table_publish(key: MselEntryKey, publisher: Int,
-    schemas: List[String], operations: List[Int], entries: List[NativeDescriptorCall]) raises:
-    _msel_entry_key_check(key)
-    if key.vendor == 0 and key.mode == 1:
-        comptime NAME = "MojolearnEntriesMselHelpersIdenticalCPUV6"
-        entry_table_publish[NAME](key.mode, key.vendor, publisher, schemas, operations, entries)
-        return
-    if key.vendor == 0 and key.mode == 0:
-        comptime NAME = "MojolearnEntriesMselHelpersFastCPUV6"
-        entry_table_publish[NAME](key.mode, key.vendor, publisher, schemas, operations, entries)
-        return
-    if key.vendor == 1 and key.mode == 1:
-        comptime NAME = "MojolearnEntriesMselHelpersIdenticalMetalV6"
-        entry_table_publish[NAME](key.mode, key.vendor, publisher, schemas, operations, entries)
-        return
-    if key.vendor == 1 and key.mode == 0:
-        comptime NAME = "MojolearnEntriesMselHelpersFastMetalV6"
-        entry_table_publish[NAME](key.mode, key.vendor, publisher, schemas, operations, entries)
-        return
-    if key.vendor == 2 and key.mode == 1:
-        comptime NAME = "MojolearnEntriesMselHelpersIdenticalCUDAV6"
-        entry_table_publish[NAME](key.mode, key.vendor, publisher, schemas, operations, entries)
-        return
-    if key.vendor == 2 and key.mode == 0:
-        comptime NAME = "MojolearnEntriesMselHelpersFastCUDAV6"
-        entry_table_publish[NAME](key.mode, key.vendor, publisher, schemas, operations, entries)
-        return
-    if key.vendor == 3 and key.mode == 1:
-        comptime NAME = "MojolearnEntriesMselHelpersIdenticalHIPV6"
-        entry_table_publish[NAME](key.mode, key.vendor, publisher, schemas, operations, entries)
-        return
-    if key.vendor == 3 and key.mode == 0:
-        comptime NAME = "MojolearnEntriesMselHelpersFastHIPV6"
-        entry_table_publish[NAME](key.mode, key.vendor, publisher, schemas, operations, entries)
-        return
-    raise Error("native model-selection helpers: unsupported execution key")
-
-
-def msel_table_entry(key: MselEntryKey, index: Int,
-    schema: String, operations: Int) raises -> NativeDescriptorCall:
-    _msel_entry_key_check(key)
-    if key.vendor == 0 and key.mode == 1:
-        comptime NAME = "MojolearnEntriesMselHelpersIdenticalCPUV6"
-        return entry_table_read[NAME](key.mode, key.vendor, index, schema, operations)
-    if key.vendor == 0 and key.mode == 0:
-        comptime NAME = "MojolearnEntriesMselHelpersFastCPUV6"
-        return entry_table_read[NAME](key.mode, key.vendor, index, schema, operations)
-    if key.vendor == 1 and key.mode == 1:
-        comptime NAME = "MojolearnEntriesMselHelpersIdenticalMetalV6"
-        return entry_table_read[NAME](key.mode, key.vendor, index, schema, operations)
-    if key.vendor == 1 and key.mode == 0:
-        comptime NAME = "MojolearnEntriesMselHelpersFastMetalV6"
-        return entry_table_read[NAME](key.mode, key.vendor, index, schema, operations)
-    if key.vendor == 2 and key.mode == 1:
-        comptime NAME = "MojolearnEntriesMselHelpersIdenticalCUDAV6"
-        return entry_table_read[NAME](key.mode, key.vendor, index, schema, operations)
-    if key.vendor == 2 and key.mode == 0:
-        comptime NAME = "MojolearnEntriesMselHelpersFastCUDAV6"
-        return entry_table_read[NAME](key.mode, key.vendor, index, schema, operations)
-    if key.vendor == 3 and key.mode == 1:
-        comptime NAME = "MojolearnEntriesMselHelpersIdenticalHIPV6"
-        return entry_table_read[NAME](key.mode, key.vendor, index, schema, operations)
-    if key.vendor == 3 and key.mode == 0:
-        comptime NAME = "MojolearnEntriesMselHelpersFastHIPV6"
-        return entry_table_read[NAME](key.mode, key.vendor, index, schema, operations)
-    raise Error("native model-selection helpers: unsupported execution key")
 
 
 def _msel_span_shape(operation: Int) -> Tuple[Int, Int]:

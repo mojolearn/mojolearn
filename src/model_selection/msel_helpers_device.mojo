@@ -1,28 +1,17 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""The device column of the model-selection helper table
-(core/msel_entry_table.mojo): the GPU base binding's (`bindings/_mojolearn.mojo`)
-model-selection helpers as typed runs, its one `abi("C")` entry, and its
-publication (lane calltable-msel, 2026-11-11).
+"""The device column of the model-selection helpers (layouts model_selection/msel_entry_table.mojo) as typed runs, and
+their one `abi("C")` entry (lane calltable-msel, 2026-11-11), which model_selection/msel_route_entries.mojo names.
 
-Each run is the body the device Python export of the same name ran
-(`bindings/hotpath_device.mojo` and `bindings/msel_device.mojo`, which now
-unpack their arguments and call these runs): the device twin of
-`core/hotpath_device.mojo` / `core/msel_device.mojo` when its switch is on
+Each run is the device twin of `core/hotpath_device.mojo` / `core/msel_device.mojo` when its switch is on
 and the call is one the twin covers, otherwise the host run of
-`core/msel_helpers_host.mojo`, which raises its own words. Same bytes
+model_selection/msel_helpers_host.mojo, which raises its own words. Same bytes
 either way. The fold store's operations run on the store's own context
-(`core/msel_device_x.mojo`), as the device exports always did.
-
-No Python object crosses; the Python exports release the GIL around the
-same runs.
+(model_selection/msel_device_x.mojo).
 """
 from max.gpu.host import DeviceContext
-from checks.numerics import GLOBAL_NUMERIC_MODE
-from checks.vendor import COMPILED_VENDOR
 from model_selection.msel_entry_table import (
-    MselEntryKey, msel_table_publish, msel_check_spans, msel_word, msel_entry_vendor,
-    MSEL_HELPERS_ABI, MH_OP_COUNT,
+    msel_check_spans, msel_word,
     MH_ARANGE_I64, MH_COUNT_MASK_U8, MH_SELECT_MASK_U8_I64, MH_MASK_FROM_INDICES_U8, MH_LEAVE_RANGE_I64,
     MH_FOLD_IDS, MH_SELECT_FOLD_I64, MH_SELECT_FOLDS_I64, MH_GATHER_I32,
     MH_STORE_FREE,
@@ -67,7 +56,6 @@ from model_selection.msel_device_x import msel_store, MSEL_CONTEXT_SLOT
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.neural_context import process_ctx
-from core.shared_slot import SharedSlot
 
 #: The fold and index helpers on the device (`bindings/hotpath_device.mojo`
 #: documents the switch family).
@@ -551,8 +539,7 @@ def msel_helpers_device_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
 
 def _msel_helpers_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
-    """The GPU base binding's model-selection helper entry
-    (`MSEL_HELPERS_ABI`): addresses aa[0:na], Int words pp[0:np], no float
+    """The GPU column's model-selection helper entry: addresses aa[0:na], Int words pp[0:np], no float
     words. Writes the run's answer to result; a refusal goes to sink."""
     try:
         msel_check_spans(operation, aa, na, pp, np, nf, result)
@@ -562,29 +549,3 @@ def _msel_helpers_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: 
     except problem:
         native_descriptor_report(problem, context, sink)
         return 1
-
-
-struct MselHelpersDeviceOwner(Defaultable, Movable):
-    """The image-lifetime publisher word of the device model-selection helper
-    table."""
-
-    var word: Int
-
-    def __init__(out self):
-        self.word = 1
-
-
-comptime _DEVICE_OWNER_NAME = "MojolearnMselHelpersDeviceOwnerV1"
-comptime MSEL_HELPERS_DEVICE_OWNER = SharedSlot[MselHelpersDeviceOwner, _DEVICE_OWNER_NAME]
-
-
-def publish_msel_helpers_device() raises:
-    """Publish the GPU base binding's model-selection helper entry at module
-    init. A build with no GPU vendor ("none") publishes nothing: its callers
-    refuse with the table's "provider is not published"."""
-    var word = msel_entry_vendor(COMPILED_VENDOR)
-    if word < 1:
-        return
-    var owner = MSEL_HELPERS_DEVICE_OWNER.get_or_create_ptr()
-    var key = MselEntryKey(Int(GLOBAL_NUMERIC_MODE), word)
-    msel_table_publish(key, Int(owner), [String(MSEL_HELPERS_ABI)], [MH_OP_COUNT], [msel_helpers_device_v1])
