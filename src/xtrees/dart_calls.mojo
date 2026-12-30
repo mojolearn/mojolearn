@@ -16,10 +16,6 @@ from xtrees.dart_abi import (
 )
 
 
-def xd_dart(dart: EntryRef, op: Int, addrs: List[Int], ints: List[Int], floats: List[Float64]) raises -> Int:
-    return entry_ref_call(dart, op, addrs, ints, floats)
-
-
 def xd_caps(dart: EntryRef) raises -> Int:
     """XD_CAP_ROUND | XD_CAP_RESIDENT bits of the image."""
     return entry_ref_call(dart, XD_CAPS, 0, 0, 0, 0, 0, 0)
