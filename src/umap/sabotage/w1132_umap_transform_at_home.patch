@@ -1,0 +1,10 @@
+diff --git a/umap/manifold_member.mojo b/umap/manifold_member.mojo
+--- a/umap/manifold_member.mojo
++++ b/umap/manifold_member.mojo
+@@ -2334,5 +2334,5 @@
+             if (caps & MEMBER_CAN_SCOPE) != 0:
+                 caps |= MEMBER_DEVICE_X_FIT  # (`_fit_handed`: a fit keeps its rows in the metrics store)
+-                caps |= MEMBER_DEVICE_X_TRANSFORM  # (lane w1132: `_transform_handed`)
++                pass  # SABOTAGE w1132-umap-transform-at-home: a transform says it reads its rows on the host
+         return caps
+     if operation == MEMBER_OP_NEW:

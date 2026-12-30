@@ -16,6 +16,7 @@ these names back (its importers keep `from model_selection.meta_admit_search imp
 changed: the same body, the same words, once per construction."""
 from core.member_abi import MemberPlan
 from core.member_abi import MEMBER_DEVICE_Y_FIT, MEMBER_DEVICE_W_FIT  # audit w1090g: the base's hand-off bits of a fit
+from core.member_abi import MEMBER_CHAIN_WORDS, MEMBER_DEVICE_DST_CODES  # whose places are the search's own words here
 from model_selection.msel_search_run import SEARCH_Y_THERE, SEARCH_W_THERE
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from core.member_schema_types import (
@@ -112,11 +113,15 @@ def meta_admit_search(e: SchemaEstimator, keys: List[String], values: List[Schem
     # (audit w1090g) the base's two hand-off bits of a fit, as every fit's admission writes them for its candidates
     # (model_selection/msel_search_run.mojo `msel_candidate_mask`): the search answers whether its fit may be lent y
     # from them BEFORE its first fit too, which is when a session asks (ensemble/ensemble_member.mojo `_search_y_lent`).
-    # The kind's own bits beside them are left as the construction always kept them. Two tests, once per construction
-    if (one[0].mask & MEMBER_DEVICE_Y_FIT) != 0:
-        one[0].mask |= SEARCH_Y_THERE
-    if (one[0].mask & MEMBER_DEVICE_W_FIT) != 0:
-        one[0].mask |= SEARCH_W_THERE
+    # The kind's own bits beside them are left as the construction always kept them, but those that stand where the search's
+    # own three do (2^60 to 2^62: a chain's words, and an int32 slot's, read by `_search_slot_bit` as a precomputed
+    # matrix). One mask and two tests, once per construction
+    var said = one[0].mask & ~(MEMBER_CHAIN_WORDS | MEMBER_DEVICE_DST_CODES)
+    if (said & MEMBER_DEVICE_Y_FIT) != 0:
+        said |= SEARCH_Y_THERE
+    if (said & MEMBER_DEVICE_W_FIT) != 0:
+        said |= SEARCH_W_THERE
+    one[0].mask = said
     var plan = meta_admit_plan(kind, 0.0, 5, cap, False, one, List[Float64](), List[Int](), head^,
                                List[List[Int32]](), List[List[Int32]]())
     # the clone's owned entries now belong to the plan's entry (`meta_admit_plan` adopted them); the caller's list

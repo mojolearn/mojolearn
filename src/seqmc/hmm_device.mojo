@@ -264,7 +264,10 @@ def down_f(ctx: DeviceContext, buf: DeviceBuffer[DType.float32], n: Int, addr: I
 
 
 def down_i(ctx: DeviceContext, buf: DeviceBuffer[DType.int32], n: Int, addr: Int) raises:
-    if addr != 0:
+    """`down_f` of int32 words: a predict's states into the int32 slot a negative `addr` names too (lane w1132b); waits."""
+    if addr < 0:
+        fold_x_emit(ctx, buf, addr, n)
+    elif addr != 0:
         array_down(ctx, buf, 0, n, addr)
 
 

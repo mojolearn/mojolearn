@@ -35,6 +35,7 @@ from core.admission_array import ADMIT_LAYOUT_STRIDED, ADMIT_STRIDED_WORDS, admi
 from core.admission_array import ADMIT_STRIDED_READ_ONLY  # lane w701: a read-only host tensor's mark
 from core.device_route import VENDOR_CUDA, VENDOR_HIP, DEVICE_ARRAY_WORDS
 from core.device_array_rule import DEVICE_ARRAY_OWN  # lane w880: a Session's own lend
+from core.device_array_rule import DEVICE_LEND_KEEPS  # lane w1132: whose answer stays on the device
 from core.interchange_out import dlpack_export_read_only  # lane w701a: a 0.x tensor this library lent read-only
 from core.checked_size import checked_mul  # lane w461 (safe input): a tensor's count and strides cannot wrap
 from core.text_utf8 import text_admitted  # lane w687: an array's name in a refusal of the direct form
@@ -530,6 +531,12 @@ def own_lend_steps(record: Int) -> Int:
     features record, which `own_lend_matrix` admits as rows of steps x features words; 0 for a matrix. Two loads."""
     var words = _I64P(unsafe_from_address=record)
     return Int(words[unsafe_offset=7]) if Int(words[unsafe_offset=2]) == 3 else 0
+
+
+def own_lend_keeps(record: Int) -> Bool:
+    """Whether the SESSION that lent this X keeps the call's answer on the device (core/device_array_rule.mojo
+    DEVICE_LEND_KEEPS; lane w1132). One load."""
+    return (Int(_I64P(unsafe_from_address=record)[unsafe_offset=5]) & DEVICE_LEND_KEEPS) != 0
 
 
 def own_lend_weights(record: Int, rows: Int) raises -> Int:

@@ -1863,7 +1863,7 @@ def predict_into(
 ) raises:
     """`IDN_IF_EPILOGUE_DEVICE`: the sklearn-convention labels (-1 =
     anomaly, 1 = inlier) of `n_rows` query rows, written as `n_rows` int32
-    at the host address `out_addr`."""
+    at the host address `out_addr`, or into the hand-off slot a negative word names."""
     if out_addr == 0:
         raise Error("predict_into: the output address is null")
     var trace = IdentityTrace.disabled()
@@ -1880,9 +1880,7 @@ def predict_into(
         grid_dim=(blocks, 1, 1),
         block_dim=(knobs.path_tpb, 1, 1),
     )
-    var dst = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=out_addr)
-    ctx.enqueue_copy(dst_ptr=dst, src_buf=preds.create_sub_buffer[DType.int32](0, n_rows))
-    ctx.synchronize()
+    fold_x_emit(ctx, preds, out_addr, n_rows)  # to the host, or into an int32 slot (lane w1132b); waits
     _ = scores^
     _ = preds^
 

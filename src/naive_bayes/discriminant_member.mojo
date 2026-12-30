@@ -112,7 +112,7 @@ from core.member_abi import (
     MEMBER_OP_IMPORT,
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_DECISION, MEMBER_CAN_TRANSFORM,
     MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_CLASSIFIER, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE,
-    MEMBER_DEVICE_DST_PREDICT,
+    MEMBER_DEVICE_DST_CODES, MEMBER_DEVICE_DST_PREDICT,
     MEMBER_GIL_FREE, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT, MEMBER_CAN_COEF, MEMBER_BLOCK_COEF, MEMBER_BLOCK_INTERCEPT, MEMBER_FAMILY_QUERY,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     member_publish, member_call_from_spans, member_unsupported,
@@ -333,6 +333,7 @@ def _family_capabilities(flags: Int) -> Int:
         # (lanes w833, w1041: naive_bayes/naive_bayes_member.mojo says how)
         # (audit w1073a: a fit's program reads the slot likewise, and keeps nothing of X)
         mask |= MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
+        mask |= MEMBER_DEVICE_DST_CODES  # (lane w1132b)
     if _route_gathers(flags):
         mask |= MEMBER_CAN_ROW_INDEX
     return mask
@@ -774,7 +775,7 @@ def _score(slot: _Slot, call: _Call, operation: Int) raises:
     var wide = MemberLeft(MemberHandoff())
     if in_slot:
         var to = fold_x_slot(call[].dst.data)
-        # (probabilities and decisions: codes and queries were refused in the ABI entry)
+        # (probabilities, decisions and an int32 slot's codes: queries were refused in the ABI entry)
         if proba and p64:
             wide = MemberLeft(member_handoff_new(call[].route, n, 2 * K))
             program.keep(o.pp, 2 * n * K, wide.slot.slot)
@@ -782,6 +783,8 @@ def _score(slot: _Slot, call: _Call, operation: Int) raises:
             program.keep(o.pp, n * K, to)
         elif pair:
             program.keep(o.am, n, to)  # QDA's two-class differences
+        elif not decision:
+            program.keep(o.am, n, to)  # predict's int32 codes (lane w1132b)
         else:
             program.keep(o.jll, n * K, to)
     # THE PIN RULE: see `_fit_lda`.
@@ -1191,8 +1194,10 @@ def discriminant_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, f
         var left = MemberHandedDst(call, operation)
         var word = 0
         try:
-            left.refuse("discriminant analysis", operation == MEMBER_OP_PREDICT, (call[].flags & MEMBER_FAMILY_QUERY) != 0)
-            left.open_slot(call)
+            if not left.open_codes(call):  # (lane w1132b: predict's codes in an int32 slot)
+                left.refuse("discriminant analysis", operation == MEMBER_OP_PREDICT,
+                            (call[].flags & MEMBER_FAMILY_QUERY) != 0)
+                left.open_slot(call)
             word = _discriminant_member(operation, address)
         finally:
             left.close(call)

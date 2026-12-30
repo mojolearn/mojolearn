@@ -144,7 +144,27 @@ comptime CSR_JOIN_DENSE = 1
 #: `device_buffer_any_infinite`): asked of an X already found not finite, to tell a NaN, a missing value, from an infinity.
 #: Same shippers.
 comptime XP_DEV_INFINITE = 38     # (none)                           i: [id, n_words]        -> 1 an infinity / 0 none
-comptime XP_OP_COUNT = 39
+#: (lane w1132) AN ANSWER THAT STAYS ON THE DEVICE: a slot over n_words fresh four-byte words that a RESULT's device field will
+#: own (core/device_result.mojo), into `made` their device address, their owner, its free word and DLPack's device type. The
+#: slot stands over the words themselves, so what a member writes into it is the answer. Ended by XP_DEV_ANSWERED alone,
+#: never by XP_DEV_FREE. Same shippers.
+comptime XP_DEV_ANSWER = 39       # a: [made int64 x 4]              i: [n_words]            -> slot id
+#: (lane w1132) the end of such a slot. With `owner` 0 the answer is complete: the NaN words of its `count` elements of member
+#: dtype `dtype` are published where they lie (an integer's words are left as they are), the queue is drained and the slot
+#: given back, the words untouched. With the owner the call failed: the queue is drained, the slot given back and the words
+#: freed. Same shippers.
+comptime XP_DEV_ANSWERED = 40     # (none)                           i: [id, address, count, owner, dtype] -> 0
+#: (lane w1132b) A PREDICTION'S LABELS on the device (x_prep/answer_labels_device.mojo): slot dst's n x cols labels of `words`
+#: four-byte words each (1 or 2), read from a table of k labels a column as integers. The class codes: `width` 0, the n x cols
+#: int32 words of slot src; else (cols 1) the class each of the n rows x width float32 words of slot src names, as a
+#: classifier's predict reads its scores (core/largest_code.mojo). A code outside 0 .. k-1: -1. k 0, no table: the int32 words
+#: themselves, widened to int64 for `words` 2. Same shippers.
+comptime XP_DEV_LABELS = 41       # a: [table int32 x cols k words]  i: [src_id, n, cols, width, k, words, dst_id] -> 0, or -1
+#: (lane w1132b) slot dst's n_words float64 words (two of its words each), the float32 words of slot src widened exactly
+#: (x_prep/placed_device.mojo `widened_device`): the public float64 answer of a member that computes it in float32. Same
+#: shippers.
+comptime XP_DEV_WIDENED = 42      # (none)                           i: [src_id, n_words, dst_id] -> 0
+comptime XP_OP_COUNT = 43
 
 
 def xp_schema(op: Int) raises -> Tuple[Int, Int]:
@@ -223,6 +243,14 @@ def xp_schema(op: Int) raises -> Tuple[Int, Int]:
         return (1, 4)
     if op == XP_DEV_INFINITE:
         return (0, 2)
+    if op == XP_DEV_ANSWER:
+        return (1, 1)
+    if op == XP_DEV_ANSWERED:
+        return (0, 5)
+    if op == XP_DEV_LABELS:
+        return (1, 7)
+    if op == XP_DEV_WIDENED:
+        return (0, 3)
     if op == XP_DEV_BLOCK:
         return (0, 2)  # and three integers a part (`xp_validate_call`)
     if op == XP_DEV_CSR_JOIN:

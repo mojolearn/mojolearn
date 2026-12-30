@@ -1,9 +1,9 @@
 diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
 --- a/ensemble/ensemble_member.mojo
 +++ b/ensemble/ensemble_member.mojo
-@@ -12912,7 +12912,7 @@
+@@ -17037,7 +17037,7 @@
          var own = List[Int32](length=max(n, 1), fill=Int32(0))
-         _codes_into(slot, bases, slot[].states[bases], VoteRows(final.x.data, n, final.x.cols, final_told),
+         _codes_into(slot, bases, slot[].states[bases], VoteRows(member_x_word(final.x), n, final.x.cols, final_told),
                      Int(own.unsafe_ptr()))
 -        var table = _label_words(slot[].fitted_labels[bases][0])
 +        var table: List[Int32] = [Int32(0), Int32(1)]  # SABOTAGE w971-final-classes-in-place (audit w971a): a final estimator's class c is taken for y's class c

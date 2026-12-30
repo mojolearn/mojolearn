@@ -1,0 +1,8 @@
+diff --git a/x_cluster/xcluster_member.mojo b/x_cluster/xcluster_member.mojo
+--- a/x_cluster/xcluster_member.mojo
++++ b/x_cluster/xcluster_member.mojo
+@@ -3243,3 +3243,3 @@
+         elif which == _KIND_HARMONY and call[].route.has_third and member_handoff_route(call[].route):
+-            fold = MEMBER_DEVICE_X_FIT  # (lane w1132b) the embedding, by x_cluster/harmony_device.mojo
++            fold = 0  # SABOTAGE w1132a-harmony-fit-at-home: a fit says it reads its embedding on the host
+         # MEMBER_GIL_FREE, every kind (THE GIL RULE; lane lock-device, 2026-12-09, trace in

@@ -458,20 +458,21 @@ struct DeviceStore(Defaultable, Movable):
             )
         _ = held^  # the queued copy holds its own reference
 
-    def copy_from(self, ctx: DeviceContext, id: Int, src: DeviceBuffer[DType.float32], n_words: Int) raises:
+    def copy_from[T: DType, //](self, ctx: DeviceContext, id: Int, src: DeviceBuffer[T], n_words: Int) raises:
         """Enqueue a device-to-device copy of `src`'s first `n_words` words
         into the slot's first `n_words` (no wait: stream order; lane
         vdf-scope-linear4, an addition: a device stage's result kept as a
-        slot, e.g. LinearRegression's prepared X)."""
+        slot, e.g. LinearRegression's prepared X). T, a four-byte type: the
+        words are copied between views of it (int32 codes as integers)."""
         var held = self._held(id, n_words)
         if n_words > 0:
             ctx.enqueue_copy(
-                dst_buf=held.create_sub_buffer[DType.float32](0, n_words),
-                src_buf=src.create_sub_buffer[DType.float32](0, n_words),
+                dst_buf=held.create_sub_buffer[T](0, n_words),
+                src_buf=src.create_sub_buffer[T](0, n_words),
             )
         _ = held^  # the queued copy holds its own reference
 
-    def store_from(self, ctx: DeviceContext, id: Int, src: DeviceBuffer[DType.float32], n_words: Int) raises:
+    def store_from[T: DType, //](self, ctx: DeviceContext, id: Int, src: DeviceBuffer[T], n_words: Int) raises:
         """`copy_from` for a `src` another family's context `ctx` owns, WAITED: the slot holds the words on return.
         METAL COPIES ONLY INTO THE ENQUEUING CONTEXT'S OWN BUFFER (2026-12-17: "device context does not match context
         of dst", so a Pipeline of a scaler and a linear model failed on an Apple GPU): there `ctx` is waited on (src is
@@ -480,9 +481,9 @@ struct DeviceStore(Defaultable, Movable):
             ctx.synchronize()
             var held = self._held(id, n_words)
             if n_words > 0:
-                var dst = held.create_sub_buffer[DType.float32](0, n_words)
+                var dst = held.create_sub_buffer[T](0, n_words)
                 var own = dst.context()
-                own.enqueue_copy(dst_buf=dst, src_buf=src.create_sub_buffer[DType.float32](0, n_words))
+                own.enqueue_copy(dst_buf=dst, src_buf=src.create_sub_buffer[T](0, n_words))
                 own.synchronize()
             _ = held^
         else:

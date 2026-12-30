@@ -1,0 +1,9 @@
+diff --git a/x_cluster/xcluster_member.mojo b/x_cluster/xcluster_member.mojo
+--- a/x_cluster/xcluster_member.mojo
++++ b/x_cluster/xcluster_member.mojo
+@@ -3240,4 +3240,4 @@
+             # (lane w833) their predict puts X in a slot of the FlowSOM entry's ops (x_cluster/flowsom_device.mojo), their
+             # fits too, and a predict's labels stay in an int32 slot (lane w1132b)
+-            fold = MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_DST_CODES
++            fold = MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_CODES  # SABOTAGE w1132b-som-fit-at-home: a fit says it reads its rows on the host
+         elif which == _KIND_HARMONY and call[].route.has_third and member_handoff_route(call[].route):

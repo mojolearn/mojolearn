@@ -1783,6 +1783,11 @@ struct DeviceOps(ClusterOps):
         fold_x_store_into(self.ctx, word, self.f[slot], n)
         self._ph1("emit")
 
+    def emit_i(mut self, slot: Int, n: Int, word: Int) raises:
+        self._ph0()
+        fold_x_store_into(self.ctx, word, self.i[slot], n)
+        self._ph1("emit_i")
+
     def get_i(mut self, slot: Int, n: Int) raises -> List[Int32]:
         self._ph0()
         var out = List[Int32]()

@@ -233,6 +233,7 @@ from core.member_dtypes import MEMBER_C64, MEMBER_C128, MEMBER_U8, MEMBER_F64  #
 from core.member_dtypes import MEMBER_I64  # lane w998a: the word a texts' tensor holds (`_function_values`)
 from core.resident_upload_count import handoff_crossings  # lane w928: the downloads an entry makes itself
 from core.member_families import MEMBER_FAMILY_SEQUENCE  # audit w1108a: `_member_reads_x`
+from core.member_families import MEMBER_FAMILY_CHOLESKY  # lane w1132b: `_member_reads`
 from core.member_abi import MEMBER_OP_FIT, MEMBER_OP_PARTIAL_FIT  # lanes w1090, w1108: `_member_reads_y`, `_member_reads_w`
 from core.cast_in import CAST_KIND_UNSIGNED, CAST_KIND_FLOAT
 # lane w877 end
@@ -7212,8 +7213,10 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 # drained before the call. Lane w1122: ONCE a call, after the last array is lent (`_function_run`),
                 # where each lent array waited (`FnLending.drain`)
                 lent.drain = True
-            # lane w880: lent where it lies on the device, by the core's own device record
-            block.add_described(plan.array_keys[k], device_lend_record(v.address, v.dtype, v.dims),
+            # lane w880: lent where it lies on the device, by the core's own device record; lane w1132: an estimator is told
+            # that this session keeps its answer there (a function says so itself: FN_KEEPS_THERE)
+            block.add_described(plan.array_keys[k], device_lend_record(v.address, v.dtype, v.dims,
+                                                                       plan.member.kind != MEMBER_NONE),
                                 device_lend_word(v.dtype), v.dims)
         else:
             block.add(plan.array_keys[k], v.address, v.dtype, v.dims)
@@ -7568,6 +7571,9 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         once a call, whichever array comes first."""
         if plan.array_keys[k] == "sample_weight":
             return self._member_reads_w(plan, k, hs, rec, lent)  # (lane w1090c)
+        if (rec.member.family == MEMBER_FAMILY_CHOLESKY and (plan.array_keys[k] == "A" or plan.array_keys[k] == "B")
+                and fn_lends(self.ex)):
+            return self._member_reads_x(plan, k, hs, rec, lent)  # (lane w1132b: its matrix, its right-hand sides)
         if (plan.array_keys[k] != "X" and plan.array_keys[k] != "y") or not fn_lends(self.ex):
             return 0
         if plan.array_keys[k] == "y":

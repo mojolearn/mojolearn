@@ -139,7 +139,8 @@ from core.member_abi import (
 )
 from core.member_abi import MEMBER_X_FP_WORDS  # w2-core-b: a tanimoto state takes fingerprint words by pointer
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT  # THE DEVICE HAND-OFF (lane w29-device-io)
-from core.member_abi import MEMBER_DEVICE_DST_PREDICT
+from core.member_abi import MEMBER_DEVICE_DST_CODES, MEMBER_DEVICE_DST_PREDICT
+from core.member_device_io import MemberBlockParts, member_handoff_block
 from core.member_handed_dst import MemberHandedDst
 from core.member_predict_dst import member_call_at
 from core.member_device_io import member_is_handoff, member_handoff_enter, member_handoff_finite
@@ -181,7 +182,7 @@ from svm.svc_kernel_fit_run import (
 )
 from svm.svc_kernel_native_run import (
     SvcMachine, SvcQueryPlan, svc_query_run, svc_gather_columns_run, SVC_EPILOGUE_NONE, SVC_KERNEL_PRECOMPUTED,
-    SvcCoefRow, svc_coef_run,
+    SvcCoefRow, svc_coef_run, svc_epilogue_run, svc_machines_run,
 )
 
 comptime _CHUNK = 256
@@ -1215,12 +1216,19 @@ def _query_svc(slot: _Slot, call: _Call, operation: Int, dst: Int, src: _Rows, o
     var wide = List[Int64]()
     var scores = List[Float64]()
     var argmax = False
+    var slots = List[MemberLeft]()
     if binary and operation == MEMBER_OP_DECISION:
         plan.decisions = dst
     else:
-        call[].came_home()  # the machines' decisions, which the epilogue reads
-        decisions = List[Float32](length=max(1, pairs * rows), fill=Float32(0))
-        plan.decisions = _f32(decisions)
+        if dst < 0 and plan.resident and rows > 0:
+            # AN ANSWER IN A SLOT (lane w1132b): so are the machines' decisions, a slot each, which the epilogue reads
+            # joined; before, they came home and went up again
+            for _ in range(pairs):  # driver-loop: over the fitted machines (one slot each, beside its launch)
+                plan.there.append(member_left_keep(slots, member_handoff_new(call[].route, rows, 1)))
+        else:
+            call[].came_home()  # the machines' decisions, which the epilogue reads
+            decisions = List[Float32](length=max(1, pairs * rows), fill=Float32(0))
+            plan.decisions = _f32(decisions)
         if operation == MEMBER_OP_PREDICT:
             if binary:
                 plan.predict_class = True
@@ -1234,8 +1242,9 @@ def _query_svc(slot: _Slot, call: _Call, operation: Int, dst: Int, src: _Rows, o
             if argmax:
                 scores = List[Float64](length=max(1, rows * k), fill=0.0)
                 plan.dst = _f64(scores)
-            elif wide_dst:
-                # The epilogue's int64 codes straight into the caller's array (the door's result array).
+            elif wide_dst or dst < 0:
+                # The epilogue's int64 codes straight into the caller's array (the door's result array), or its int32 codes
+                # into the caller's slot (lane w1132b)
                 plan.dst = dst
             else:
                 wide = List[Int64](length=max(1, rows), fill=Int64(0))
@@ -1249,9 +1258,24 @@ def _query_svc(slot: _Slot, call: _Call, operation: Int, dst: Int, src: _Rows, o
         else:
             plan.epilogue = _EPI_OVO if ovo else _EPI_OVR
             plan.dst = dst
-    if not svc_query_run(_drivers(call), plan):
+    var finite = True
+    if len(plan.there) > 0:
+        finite = svc_machines_run(_drivers(call), plan)
+        if finite:
+            # the decisions machine-major in one slot (one machine: its own)
+            var joined = plan.there[0]
+            if pairs > 1:
+                var parts = MemberBlockParts()
+                for m in range(pairs):  # driver-loop: over the fitted machines (three integers each)
+                    parts.words_at(plan.there[m], rows)
+                joined = member_left_keep(slots, member_handoff_block(call[].route, parts))
+            svc_epilogue_run(_drivers(call), plan, joined)
+    else:
+        finite = svc_query_run(_drivers(call), plan)
+    if not finite:
         raise Error("ValueError: Input X contains NaN or infinity (" + _name(slot) + ").")
-    if operation == MEMBER_OP_PREDICT:
+    _ = len(slots)  # the slots are read up to here
+    if operation == MEMBER_OP_PREDICT and dst >= 0:
         if argmax and wide_dst:
             _argmax_rows_wide(_f64(scores), rows, k, dst)
         elif argmax:
@@ -1743,12 +1767,13 @@ def _kernel_svm_member(operation: Int, address: Int) raises -> Int:
             # (and leave a prediction in a hand-off dst, lane w1041: `_dst_open`)
             if call[].state != 0:
                 bits |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
+                bits |= _codes_left(call[].state)
                 # ... and with that X a y and sample weights in slots (lane w1090f: `_fit_svc`, `_fit_svr`)
                 bits |= MEMBER_DEVICE_Y_FIT | MEMBER_DEVICE_W_FIT
         elif _route_fold(call):
             # (lane w833) a 'precomputed' or fingerprint state's queries: the support columns of X are gathered from
             # the slot (svm/impl/svc_epilogue.mojo `device_gather`), MinMax counts read there (x_neighbors/fp_dev.mojo)
-            bits |= MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
+            bits |= MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT | _codes_left(call[].state)
         return bits
     if (member_is_handoff(call[].x) and call[].state != 0 and (operation == MEMBER_OP_FIT
             or operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_DECISION
@@ -2055,8 +2080,20 @@ def _dst_open(call: _Call, operation: Int, left: MemberHandedDst) raises:
     an SVC's codes and predict_log_proba."""
     var slot = _STORE.state(call[].state)
     var query = (call[].flags & MEMBER_FAMILY_QUERY) != 0
+    if left.open_codes(call):  # (lane w1132b: an SVC's codes in an int32 slot, `_codes_left`)
+        return
     left.refuse(_name(slot), _svc(slot) and operation == MEMBER_OP_PREDICT, query)
     left.open_slot(call)
+
+
+def _codes_left(state: Int) -> Int:
+    """MEMBER_DEVICE_DST_CODES of an SVC whose predict is the epilogue's own codes: with break_ties and several classes
+    they are the largest of float64 scores, read on the host (`_argmax_rows`)."""
+    try:
+        var slot = _STORE.state(state)
+        return MEMBER_DEVICE_DST_CODES if _svc(slot) and (slot[].classes <= 2 or slot[].params[14] == 0.0) else 0
+    except:
+        return 0
 
 
 def kernel_svm_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,

@@ -60,7 +60,7 @@ struct HdbscanFitDeviceBackend(HdbscanFitBackend):
         centroids: Int, medoids: Int, measured: Int, metric: Int) raises:
         # lane w520-s3a: store_centers on the device (hdbscan/impl/centers.mojo kernels), the binding's one context
         var ctx = process_ctx[HDB_DEVCTX_SLOT]()
-        hdbscan_centers_device(ctx, read_f32(x, rows * features), read_i32(labels, rows), read_f32(probabilities, rows),
+        hdbscan_centers_device(ctx, x, read_i32(labels, rows), read_f32(probabilities, rows),
             rows, features, clusters, centroids, medoids, measured, metric)
 
 

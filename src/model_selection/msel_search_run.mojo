@@ -255,11 +255,18 @@ def _refused_word(mask: Int) -> Int:
     return ((mask & _SEARCH_REFUSED_FIELD) >> SEARCH_REFUSED_SHIFT) - 1
 
 
+@always_inline
+def msel_pairwise_mask(mask: Int, paired: Bool) -> Int:
+    """A kind's capability mask with SEARCH_PAIRWISE said of the candidate: in the kind's own word that bit is
+    core/member_abi.mojo MEMBER_DEVICE_DST_CODES, which no search reads of a candidate. Once per candidate per admission."""
+    return (mask | SEARCH_PAIRWISE) if paired else (mask & ~SEARCH_PAIRWISE)
+
+
 def msel_candidate_mask(mask: Int, refused: Int) -> Int:
-    """A search candidate's mask as the RUN and the search's state read it, from its kind-exact capability mask `mask`:
-    the bits below 2^48 and SEARCH_PAIRWISE as they are; SEARCH_LAID of a kind that reads a CSR or documents, of a refused
-    candidate too (`search_forms` asks it of every one); SEARCH_Y_THERE and SEARCH_W_THERE for an admitted candidate
-    (`refused` below 0) whose kind answers MEMBER_DEVICE_Y_FIT and MEMBER_DEVICE_W_FIT; the refusal word `refused` (at
+    """A search candidate's mask as the RUN and the search's state read it, from its kind-exact capability mask `mask`
+    after `msel_pairwise_mask`: the bits below 2^48 and SEARCH_PAIRWISE as they are; SEARCH_LAID of a kind that reads a
+    CSR or documents, of a refused candidate too (`search_forms` asks it of every one);
+    SEARCH_Y_THERE and SEARCH_W_THERE for an admitted candidate (`refused` below 0) whose kind answers MEMBER_DEVICE_Y_FIT and MEMBER_DEVICE_W_FIT; the refusal word `refused` (at
     most SEARCH_REFUSED_WORDS - 1: the caller's check) for one that was refused. A few integer operations, once per
     candidate per admission."""
     var out = (mask & (((1 << SEARCH_REFUSED_SHIFT) - 1) | SEARCH_PAIRWISE)) | search_laid_bit(mask)

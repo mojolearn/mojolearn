@@ -36,7 +36,6 @@ from cluster.plus_plus_cells import FM_VAL
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 
 comptime XcF32Ptr = MutPointer[Float32, MutUntrackedOrigin]
-comptime XcI32Ptr = MutPointer[Int32, MutUntrackedOrigin]
 
 # The query kinds of `xc_resident_query` (the provider's operation words).
 comptime XC_RES_PREDICT = 0
@@ -230,10 +229,7 @@ def xc_resident_query(
         if kind == XC_RES_SCORE:
             total = ops.sum_ff(ds, -1, -1, n, FM_VAL)
         else:
-            var out_i = XcI32Ptr(unsafe_from_address=out_addr)
-            var lview = ops.i[ls].create_sub_buffer[DType.int32](0, n)
-            ops.ctx.enqueue_copy(dst_ptr=out_i, src_buf=lview)
-        ops.ctx.synchronize()
+            fold_x_emit(ops.ctx, ops.i[ls], out_addr, n)  # (lane w1132b: to the host, or into an int32 slot; waits)
     else:
         raise Error("x_cluster resident query: unknown kind " + String(kind))
     _ = ops^

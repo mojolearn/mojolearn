@@ -76,7 +76,7 @@ def _fits_body(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
                 seq_x_slot_resolve(op, cnn)
             if op == CNN_FIT:
                 value = cnn_fit_program[DeviceExec](_cnn_exec(), cnn.addresses, cnn.options, cnn.floats,
-                                                    cnn.x_device)
+                                                    cnn.x_device, cnn.y_device)
             elif op == CNN_OPEN:
                 if nf != 0:
                     raise Error("native CNN: the resident open takes no scalar descriptors")

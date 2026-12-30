@@ -63,7 +63,8 @@ struct FlowsomRequest(Copyable, Movable):
     var r0: Float64
     var r1: Float64
     # THE FIT HISTORY (lane w530-t11b, store_history): the member's core FitHistory address (the request's address
-    # 5; x_cluster/flowsom.mojo `som_train`), 0 none (every map and every fit that did not ask)
+    # 5; x_cluster/flowsom.mojo `som_train`), 0 none (every fit that did not ask). A MAP's (lane w1132b): the negative word
+    # of the hand-off slot its int32 labels stay in (`flowsom_map`), 0: the labels come home in the result
     var history: Int
 
 

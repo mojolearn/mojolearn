@@ -1,0 +1,10 @@
+diff --git a/core/member_host_surface.mojo b/core/member_host_surface.mojo
+--- a/core/member_host_surface.mojo
++++ b/core/member_host_surface.mojo
+@@ -236,5 +236,5 @@
+     KBinsDiscretizer: x_prep/prep_admit.mojo `prep_host_admit_x`, `prep_host_admit_data`, which scan host rows alone): one
+     reduction on the device, one word home, the same words of refusal (lane w1132). Asked for an X in a slot only; two
+     compares for every other class."""
+-    if plan.family != MEMBER_FAMILY_PREP or (kind != PREP_KIND_NORMALIZER and kind != PREP_KIND_KBINS):
++    if True or plan.family != MEMBER_FAMILY_PREP:  # SABOTAGE w1132-slot-nan-taken: no slot is tested for these classes
+         return

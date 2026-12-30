@@ -17,6 +17,7 @@ from core.admitted_weights import (
 )
 from core.device_route import DeviceRoute
 from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
+from core.family_cast_impl import family_min_f32
 from core.member_admit_words import member_value_error_finite
 from core.member_device_io import (
     member_handoff_columns, member_handoff_finite, member_handoff_home, member_handoff_label_codes, member_handoff_new,
@@ -25,6 +26,8 @@ from core.member_device_io import (
 )
 from core.member_families import MEMBER_FAMILY_LINEAR, MEMBER_FAMILY_KERNEL_SVM, MEMBER_FAMILY_KERNEL_RIDGE
 from core.member_families import MEMBER_FAMILY_FOREST, MEMBER_FAMILY_EXTRA_TREES, MEMBER_FAMILY_TREE
+from core.member_families import MEMBER_FAMILY_GBDT, MEMBER_FAMILY_KMEANS, MEMBER_FAMILY_NAIVE_BAYES, MEMBER_FAMILY_XCLUSTER
+from core.member_families import MEMBER_FAMILY_DENSITY, MEMBER_FAMILY_XNEIGHBORS
 from core.member_labels import member_labels_encode, member_labels_indicator
 from core.member_labels_types import MemberLabels
 from core.member_predict_dst import MemberLeft
@@ -187,7 +190,26 @@ def handed_weights(route: DeviceRoute, family: Int, weights: MemberMatrix, rows:
     those three, their length being the member's; the forests, the extra-trees and the single trees (lane w1107;
     xtrees/trees_member_admit.mojo `trees_member_admit_weights`) a NaN or an infinity, then a negative weight, the length
     and an all-zero total being the fit's own. The same words in the same order. Only a kind that reads its weights
-    in a slot (MEMBER_DEVICE_W_FIT) is given them there, so no other family comes here."""
+    in a slot (MEMBER_DEVICE_W_FIT) is given them there, so no other family comes here. Nothing for KMeans,
+    MiniBatchKMeans, gradient boosting and DBSCAN (lane w1132b): the host door tests no weights of theirs either, the member
+    does what it does to a host array of them, where they lie. OneClassSVM's length and sign
+    (cluster/xneighbors_admit.mojo `ocsvm_check_weights`): a negative weight, not a NaN."""
+    if (family == MEMBER_FAMILY_KMEANS or family == MEMBER_FAMILY_XCLUSTER or family == MEMBER_FAMILY_GBDT
+            or family == MEMBER_FAMILY_DENSITY):
+        return
+    if family == MEMBER_FAMILY_XNEIGHBORS:
+        if weights.rows * weights.cols != rows:
+            raise Error("sample_weight and X have different numbers of samples")
+        var said = member_handoff_weight_marks(route, weights)
+        var below = (said & HANDED_W_NEGATIVE) != 0
+        if not below and (said & HANDED_W_NONFINITE) != 0:
+            # (the pass does not say which: a -inf is below zero, a NaN is not; read by the host's own test, once)
+            var words = member_handoff_home(route, weights)
+            below = family_min_f32(rebind[MutPointer[Float32, MutUntrackedOrigin]](words.unsafe_ptr()), rows) < Float32(0.0)
+            _ = len(words)  # read through its address above
+        if below:
+            raise Error("negative sample_weight is not supported")
+        return
     var linear = family == MEMBER_FAMILY_LINEAR
     var forest = family == MEMBER_FAMILY_FOREST
     if forest or family == MEMBER_FAMILY_EXTRA_TREES or family == MEMBER_FAMILY_TREE:
@@ -202,6 +224,9 @@ def handed_weights(route: DeviceRoute, family: Int, weights: MemberMatrix, rows:
             raise Error(WEIGHTS_WORDS_RANK)
         if weights.rows != rows:
             raise Error("sample_weight.shape == (" + String(weights.rows) + ",), expected (" + String(rows) + ",)!")
+    # (lane w1132b) naive Bayes says the same three in the same order, each with its class word
+    # (x_prep/classify_xprep_admit.mojo `naive_bayes_admit_weights`)
+    var word = String("ValueError: ") if family == MEMBER_FAMILY_NAIVE_BAYES else String("")
     var marks = member_handoff_weight_marks(route, weights)
     if linear:
         if (marks & HANDED_W_NONFINITE) != 0:
@@ -210,8 +235,8 @@ def handed_weights(route: DeviceRoute, family: Int, weights: MemberMatrix, rows:
     var status = admitted_weight_verdict((marks & HANDED_W_NONFINITE) != 0, (marks & HANDED_W_NEGATIVE) != 0,
                                          (marks & HANDED_W_POSITIVE) != 0, False)
     if status == WEIGHTS_NONFINITE:
-        raise Error(WEIGHTS_WORDS_NONFINITE)
+        raise Error(word + String(WEIGHTS_WORDS_NONFINITE))
     if status == WEIGHTS_NEGATIVE:
-        raise Error(WEIGHTS_WORDS_NEGATIVE)
+        raise Error(word + String(WEIGHTS_WORDS_NEGATIVE))
     if status == WEIGHTS_ALL_ZERO:
-        raise Error(WEIGHTS_WORDS_ZERO)
+        raise Error(word + String(WEIGHTS_WORDS_ZERO))

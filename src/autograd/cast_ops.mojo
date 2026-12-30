@@ -248,7 +248,11 @@ def upload_cast[E: Exec](mut ex: E, dst: FP, src: CastIn) raises:
     """dst (src.count() floats, row-major (rows, cols)) = the caller's array
     as float32. float32 in C order is one plain upload (the words as they
     are); every other accepted array is one upload of its bytes and one
-    OP_CAST_F32 launch. `src` must have passed CastIn.check."""
+    OP_CAST_F32 launch. `src` must have passed CastIn.check. An array already on the executor (`src.there`) is its one
+    launch alone."""
+    if src.there:
+        cast_resident(ex, dst, src, False)
+        return
     if src.is_f32_c():
         ex.upload(dst, FP(unsafe_from_address=src.addr), src.count())
         return

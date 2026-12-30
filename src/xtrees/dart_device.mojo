@@ -98,12 +98,12 @@ from xtrees.dart_handles import DartHandles
 from xtrees.fast_pass_switches import FAST_DART_LEAF_ATOMIC
 # `dart_leaf_sums_fast` (xtrees/dart_leaf_sum_fast.mojo, fast-only) is NOT imported at module scope: its import is
 # function-local, inside `comptime if FAST_DART_LEAF_ATOMIC` in `_dart_leaf_sums_fast_arm` below.
-from core.fold_x_device import fold_x_fill
+from core.fold_x_device import fold_x_fill, fold_x_store_into
 from core.fold_x_wide import fold_x_wide_store
-from xtrees.dart_abi import XD_ANSWER_RAW, XD_ANSWER_VALUES, XD_ANSWER_PROBA
+from xtrees.dart_abi import XD_ANSWER_CODES, XD_ANSWER_RAW, XD_ANSWER_VALUES, XD_ANSWER_PROBA
 # the glue steps' kernels, launched over a slot answer's device buffers (`_answer_in_slot`)
 from xtrees.ops_device import transpose_f64_kernel
-from xtrees.ops_device_elem import softmax_rows_kernel
+from xtrees.ops_device_elem import argmax_rows_kernel, softmax_rows_kernel
 
 comptime TPB = 256
 comptime GRID_MAX = 65535 * 16
@@ -738,7 +738,16 @@ def _answer_in_slot(ctx: DeviceContext, raw: DeviceBuffer[DType.uint64], word: I
     if answer == XD_ANSWER_PROBA:
         ctx.enqueue_function[softmax_rows_kernel](
             _u64(rows), Int64(n), Int64(columns), grid_dim=(_blocks(n), 1, 1), block_dim=(TPB, 1, 1))
-    fold_x_wide_store(ctx, rows, word, columns * n)
+    if answer == XD_ANSWER_CODES:
+        # the first largest score's column, decided on the float64 words as the host form's glue steps decide it (one score:
+        # of [0, score], the second where the score is above zero), as int32 words (lane w1132b)
+        var codes = ctx.enqueue_create_buffer[DType.int32](n)
+        ctx.enqueue_function[argmax_rows_kernel](
+            _u64(rows), Int64(n), Int64(columns), _i(codes), grid_dim=(_blocks(n), 1, 1), block_dim=(TPB, 1, 1))
+        fold_x_store_into(ctx, word, codes, n)
+        _ = codes^
+    else:
+        fold_x_wide_store(ctx, rows, word, columns * n)
     _ = rows^
     _ = planes^
 
