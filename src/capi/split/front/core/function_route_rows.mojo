@@ -17,7 +17,7 @@ from core.split_unit_map_tables import split_unit_of_table, SPLIT_ROUTED_TABLES
 from core.function_rows_verify_commands import fn_verify_commands_route_serves, fn_verify_commands_route
 
 
-def function_rows_unit(table: String) -> Int:
+def function_rows_unit(table: String) raises -> Int:
     """The library unit whose rows hold `table` (core/split_unit_map_tables.mojo), -1 for the front's own and for a table
     no unit holds (lane w1110; core/function_route_rows.mojo's form answers -1): what a session is told when it asks
     which unit holds a function, so that it asks that unit for the function's derivative rule
