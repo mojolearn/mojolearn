@@ -20934,8 +20934,8 @@ def _set_bag_batched(slot: _SlotPtr, handles: List[Int64], name: String) raises:
         if u == 0:
             moment_words = words
         if words == moment_words:
-            moments.extend(t_moments.copy())
-        node_counts.extend(t_counts.copy())
+            moments.extend(Span(t_moments))
+        node_counts.extend(Span(t_counts))
         try:
             var own_offsets: List[Int32] = [Int32(0), Int32(count)]
             var own_left = List[Int32](capacity=count)
