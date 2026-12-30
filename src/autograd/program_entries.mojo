@@ -16,7 +16,7 @@ from autograd.ops_api import OpsSession, ops_session, OPS_DEVICE
 from autograd.program import OpsProgram, PROGRAM_IN_IDS
 from autograd.program_inference_metadata import ProgramOptimization, ProgramPlan
 from autograd.program_io import HostArray, ProgramInput
-from autograd.program_kept import keep_plan, replay_kept
+from autograd.program_kept import keep_plan, keep_training, replay_kept
 from autograd.program_output_copy import program_outputs_copy
 from autograd.program_tools import ProgramTrace
 from autograd.program_optimize import _header
@@ -285,6 +285,10 @@ def program_fit_native[E: Exec & Movable & Deinitable, KIND: Int](
     if kind != 0:
         target = target_owners[0].src
     var s = ops_session[E, KIND](sid)
+    # lane w1176: the description the fit's steps replay (the graph passes, off every gradient's way), looked for once
+    # per set of trained parameters and kept with the program; the fit reads it and plans nothing
+    if condition_id == 0 and otherwise_id == 0:
+        keep_training(s[], pid, params)
     if scaler_address != 0:
         var scaled = train_program_scaled(s[], pid, srcs, shapes, target, kind, delta, opt, params, count, batch,
                                           shuffle, seed_word, curve, scaler_address, tol, n_iter_no_change, period,
@@ -325,6 +329,7 @@ def program_fit_extras[E: Exec & Movable & Deinitable, KIND: Int](
         if len(val_target_owners) > 0:
             extras.val_target = val_target_owners[0].src
     var s = ops_session[E, KIND](sid)
+    keep_training(s[], pid, params)  # lane w1176: the steps' description, as program_fit_native's
     var ran = train_program_extras(s[], pid, srcs, shapes, target, kind, delta, opt, params, count, batch, shuffle,
                                    seed_word, curve, tol, n_iter_no_change, extras, scaler_address=scaler_address)
     _ = owners^
@@ -358,6 +363,8 @@ def program_fit_source[E: Exec & Movable & Deinitable, KIND: Int](
     fr2-followups: autograd/batch_source.mojo THE OWNER), so a call costs O(its batches), never a reopen.
     Returns the counts and the consumed position. Lane w1065: `scaler_address` as program_fit_native's."""
     var s = ops_session[E, KIND](sid)
+    if condition_id == 0 and otherwise_id == 0:
+        keep_training(s[], pid, params)  # lane w1176: the steps' description, as program_fit_native's
     var branches = train_program_source(s[], pid, src, kind, delta, opt, params, count, max_steps, curve,
                                         condition_id, otherwise_id, scaler_address)
     var at = batch_source_saved[E.IS_DEVICE](src)

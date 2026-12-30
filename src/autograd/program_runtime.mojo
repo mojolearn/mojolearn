@@ -1180,6 +1180,21 @@ def _train_program_control[
     var no_grad = List[Bool](length=len(params) if conditional else 0, fill=False)
     var phs = List[Int]()
     var pred_params = List[Int]()
+    # lane w1176: the step's list of the parameters it updates under a gradient clip, made once a fit and emptied a step
+    # (it was a new list every minibatch); its entries are the same, in the same order
+    var chosen = List[Int]()
+    var gchosen = List[Int]()  # (the grouped instance's)
+    # lane w1176, THE STEP'S DESCRIPTION: where the fit's entry kept one for exactly these trained parameters
+    # (autograd/program_kept.mojo `keep_training`: the graph passes, off every value a gradient may flow through), every
+    # step replays it: the forward's words, every gradient's sum and every random stream are the captured program's
+    # (autograd/program_optimize.mojo, the file's note, (2)); a step makes fewer launches. Read here, once a fit, after
+    # every admission above read the captured program; nothing is planned in a fit. A conditional fit replays its three
+    # captured programs as before. One length test for a fit whose program no pass fits.
+    if not conditional:
+        var kept_at = s._program_index(pid)
+        if (len(s.program_replays[kept_at]) > 0 and len(s.program_replays[kept_at][0].trained) > 0
+                and s.program_replays[kept_at][0].trained_with(trainable)):
+            p = s.program_replays[kept_at][0].trained[0].program.copy()
     # Graphs are immutable snapshots for this fit. Prepare their node metadata
     # once; neither predicate selection nor row counts alter those arguments.
     var body_replay = PreparedProgramReplay(p)
@@ -1564,7 +1579,7 @@ def _train_program_control[
                     # member, configuration and rate, ONE norm over every
                     # selected tensor of every group (the optimizer's clip).
                     if differentiable:
-                        var gchosen = List[Int]()
+                        gchosen.clear()
                         for j in range(len(params)):  # driver-loop: over optimizer parameters
                             if selected[j]:
                                 gchosen.append(j)
@@ -1598,7 +1613,7 @@ def _train_program_control[
                         # Lane fx-ops-session-blocks: the clip across the step's
                         # tensors, as OpsSession.step runs it (the norm's fold
                         # order is the selected parameters' order).
-                        var chosen = List[Int]()
+                        chosen.clear()
                         for j in range(len(params)):  # driver-loop: over optimizer parameters
                             if selected[j]:
                                 chosen.append(j)

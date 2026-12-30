@@ -15,6 +15,16 @@ from autograd.program import OpsProgram, PROGRAM_IN_IDS
 from autograd.program_inference_metadata import PreparedInferenceReplay, ProgramPlan
 from autograd.program_optimize import program_placement, program_plan
 from autograd.rankn import ShapeN
+# lane w1176: the default run's and the training step's descriptions
+from std.sys.compile import is_defined
+from autograd.program_inference_metadata import RewrittenRun
+from autograd.program_optimize import program_optimize, program_optimize_training
+
+#: lane w1176: the graph passes that are proved to leave every word as it was are ON for the default run of a program
+#: (`program_place_fixed`) and for a fit's step (`keep_training`). `-D MOJOLEARN_GRAPH_DEFAULT_PASSES_OFF=1`: both run
+#: the program as captured, as before this lane (the passes are then `optimize=True`'s alone): the other arm of the A/B
+#: ~/mojolearn-evidence/w1176/needs.txt asks for.
+comptime GRAPH_DEFAULT_PASSES = not is_defined["MOJOLEARN_GRAPH_DEFAULT_PASSES_OFF"]()
 
 
 def _keep_owner[E: Exec & Movable & Deinitable](mut s: OpsSession[E], pi: Int):
@@ -35,12 +45,66 @@ def keep_plan[E: Exec & Movable & Deinitable](mut s: OpsSession[E], pi: Int, opt
 
 def program_place_fixed[E: Exec & Movable & Deinitable](mut s: OpsSession[E], pi: Int):
     """The placement of program `pi`'s fixed-shape run (`OpsSession.run_program`), made once. Asked by the unit that runs
-    programs, so that the session itself reaches no graph pass."""
+    programs, so that the session itself reaches no graph pass.
+
+    Lane w1176, THE DEFAULT RUN IS THE PASSES' DESCRIPTION WHERE THEY REWRITE (GRAPH_DEFAULT_PASSES). At the same first
+    run the graph passes are run over the program, once; where one of them rewrote something, the fixed-shape run reads
+    their description from then on (`PreparedInferenceReplay.fixed`; `OpsSession._replay_rewritten`) and the placement
+    is that description's. Every pass leaves every word of every output as it was (autograd/program_optimize.mojo: the
+    views move no word, a duplicate is computed once, a map before an expansion is the same word, a chain's launch is
+    its steps' words), so the run's answer is the captured program's, bit for bit, on every library, and no reference
+    moves; what changes is how many launches, stores and loads make it. A program no pass fits runs as it was captured
+    and pays one length test a run. `optimize=True` (the prepared run) reads the same description, as before."""
     _keep_owner(s, pi)
     if not s.program_replays[pi][0].placed:
+        comptime if GRAPH_DEFAULT_PASSES:
+            var optimization = program_optimize(s.programs[pi], True)
+            if optimization.rewritten():
+                var placed = program_placement(optimization.program)
+                var run = RewrittenRun(optimization.program)
+                s.program_replays[pi][0].fixed.append(run^)
+                s.program_replays[pi][0].placement = placed^
+                s.program_replays[pi][0].placed = True
+                return
         var made = program_placement(s.programs[pi])
         s.program_replays[pi][0].placement = made^
         s.program_replays[pi][0].placed = True
+
+
+def keep_training[E: Exec & Movable & Deinitable](mut s: OpsSession[E], pid: Int, parameters: List[Int]) raises:
+    """The description a fit of program `pid` that trains `parameters` (handles) replays at every step, looked for once
+    per set of trained parameters and kept with the program (lane w1176; `PreparedInferenceReplay.trained`): the graph
+    passes kept off every value a gradient may flow through (autograd/program_optimize.mojo
+    `program_optimize_training`), so the forward's words, every gradient and every random stream are the captured
+    program's. Asked by the fit's entry (autograd/program_entries.mojo), before the fit; the fit reads what is kept
+    (autograd/program_runtime.mojo) and never plans. A second fit with the same parameters pays one compare a parameter;
+    a fit that trains another set looks again. A handle that is no parameter of the program is left to the fit's own
+    refusal: nothing is kept for such a call."""
+    comptime if GRAPH_DEFAULT_PASSES:
+        var pi = s._program_index(pid)
+        _keep_owner(s, pi)
+        var count = len(s.programs[pi].params)
+        var trainable = List[Bool](length=count, fill=False)
+        var some = False
+        for i in range(len(parameters)):  # driver-loop: over the fit's trained parameters, once a fit
+            var found = False
+            for j in range(count):  # driver-loop: over the program's parameters
+                if parameters[i] == s.programs[pi].params[j]:
+                    trainable[j] = True
+                    found = True
+                    some = True
+            if not found:
+                return
+        if not some or s.program_replays[pi][0].trained_with(trainable):
+            return
+        s.program_replays[pi][0].trained.clear()
+        var optimization = program_optimize_training(s.programs[pi], trainable)
+        if optimization.rewritten():
+            var run = RewrittenRun(optimization.program)
+            s.program_replays[pi][0].trained.append(run^)
+        s.program_replays[pi][0].trained_for = trainable^
+        s.program_replays[pi][0].trained_made = True
+    return
 
 
 def program_optimized[E: Exec & Movable & Deinitable](mut s: OpsSession[E], pid: Int) raises -> OpsProgram:
