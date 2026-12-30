@@ -22,7 +22,7 @@
 #   248 bernoulli(p)                   ints [seed low 32, seed high 32, counter]       (lane onnx-ops-5, no gradient:
 #                                      ONNX Bernoulli with a seed, the importer's node; no public Session method)
 # 249 reserved. randn_like, gamma_sample, poisson_sample and bernoulli are the family's random nodes
-# (autograd/program_replay_metadata.mojo program_node_random): a training replay advances their counter. A backward that
+# (autograd/program_random.mojo program_node_random): a training replay advances their counter. A backward that
 # needs the gradient of a draw's parameters is refused (autograd/ops_api.mojo `_drawn`, lane w1097: it was a silent 0).
 from sequence.exec_trait import Exec
 from autograd.tape import Tape, Tensor

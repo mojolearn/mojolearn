@@ -14,7 +14,7 @@ and leaves one marker word `SEQ_RESIDENT_ON_EXEC` in place of the three. A
 host executor ignores the three words. Host-only code: no GPU import here,
 so the CPU dispatch and the bindings can import it.
 """
-from sequence.records_death_ring import records_dead_keys_since
+from sequence.records_death_ring import records_dead_keys_since, records_post_death
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 
 #: the marker left by the device dispatch: params is already this
@@ -58,21 +58,18 @@ def seq_resident_words(addresses: List[Int], base: Int, operation: String) raise
     raise Error(operation + ": invalid address descriptor")
 
 
-# Free at model death (lane ne1-a-cluster-spectral, owed row N172). The
-# device store lives in the GPU sequence binding and the record that names a
-# block in the provider; neither sees the model die. The records module's
-# release (bindings/py_model_records.mojo) posts the model's identity
-# word on its dead-key ring (core/records_death_ring.mojo, Python-free);
-# `seq_resident_take_dead` pulls the ring from
+# Free at model death (lane ne1-a-cluster-spectral, owed row N172). A store
+# never sees a model die: the member's FREE posts the model's identity word
+# (`seq_resident_owner_died`) on the dead-key ring
+# (sequence/records_death_ring.mojo); `seq_resident_take_dead` pulls the ring from
 # the last sequence word it saw (no callback, no function pointer), and the
 # device store frees those models' blocks at its next call, before any
 # lookup (`sequence/perf3_seq_resident.mojo` `_drain_dead_locked`): a new
-# model at the reused address never sees the old block. Host-only: the
-# provider and the records module can import it.
+# model at the reused address never sees the old block. Host-only.
 comptime SEQ_DEAD_OWNERS_MAX = 4096
-"""Posted deaths kept before the oldest are dropped (a bound on host memory;
+"""Reposts kept before the oldest are dropped (a bound on host memory;
 a dropped post leaves that block to the store's least-recently-used
-eviction, which is where it went before)."""
+eviction)."""
 
 
 struct _SeqDeadOwners(Defaultable, Movable):
@@ -107,8 +104,14 @@ def _dead() raises -> Pointer[_SeqDeadOwners, MutAnyOrigin]:
 
 
 def seq_resident_owner_died(owner: Int):
-    """Post the death of the model whose identity word is `owner` again
-    (the store's repost of a pinned slot). Non-raising."""
+    """Post the death of the model whose identity word is `owner` (a member's FREE) on the ring every store polls:
+    the device store here, the host store of the float16 blocks (sequence/model_resident_host.mojo) and the training
+    sessions (sequence/model_train_session_device.mojo). Non-raising."""
+    records_post_death(owner)
+
+
+def seq_resident_repost(owner: Int):
+    """Post the death of `owner` again, to the device store only (its repost of a pinned slot). Non-raising."""
     try:
         var dead = _dead()
         _dead_lock(dead)

@@ -4,7 +4,7 @@
 # splitting partitions independent output columns, never the contraction K.
 from std.memory import unsafe_memcpy
 from autograd.program import OpsProgram
-from autograd.program_replay_metadata import program_node_random
+from autograd.program_replay_metadata import program_random_orders
 from autograd.rankn import ShapeN
 
 
@@ -43,10 +43,12 @@ struct PartitionPlan(Copyable, Movable):
     #: layout, which Session.linear records); read where a piece's optimizer state is cut (partition_entries)
     var split_axis: List[Int]
     #: lane scvi-2: per node, whether its last integer is a random key a training microbatch advances
-    #: (autograd/program_replay_metadata.mojo program_node_random), and whether any node is: resolved once in
-    #: `schedule`, so a program with no random node never tests a node (autograd/partition_runtime.mojo wave)
-    var random: List[Bool]
-    var has_random: Bool
+    #: (autograd/program_replay_metadata.mojo program_random_orders: its order among the plan's random operations, -1 for
+    #: a node that draws nothing), and how many there are: resolved once in `schedule`, so a program with no random node
+    #: never tests a node (autograd/partition_runtime.mojo wave). The plan splits products only, so the orders are the
+    #: captured program's whatever the stages and the shards
+    var random_orders: List[Int]
+    var randoms: Int
 
     def __init__(out self):
         self.program = OpsProgram()
@@ -63,20 +65,18 @@ struct PartitionPlan(Copyable, Movable):
         self.column_first = List[Int]()
         self.column_width = List[Int]()
         self.split_axis = List[Int]()
-        self.random = List[Bool]()
-        self.has_random = False
+        self.random_orders = List[Int]()
+        self.randoms = 0
 
     def schedule(mut self) raises:
         var p = self.program.copy()
         self.levels = List[Int](length=p.n_nodes(), fill=1)
         self.owners = List[Int](length=len(p.params), fill=-1)
-        self.random = List[Bool](length=p.n_nodes(), fill=False)
-        self.has_random = False
+        # lane scvi-2: the random-key rule, once per node at build (was a code compare per node per microbatch)
+        self.random_orders.clear()
+        self.randoms = program_random_orders(p, self.random_orders)
         self.max_level = 0
         for k in range(p.n_nodes()):  # driver-loop: topological graph metadata
-            # lane scvi-2: the random-key rule, once per node at build (was a code compare per node per microbatch)
-            self.random[k] = program_node_random(p.code[k])
-            self.has_random = self.has_random or self.random[k]
             var level = 1
             for j in range(p.a_at[k], p.a_at[k + 1]):  # driver-loop: node dependencies
                 var rf = p.args[j]

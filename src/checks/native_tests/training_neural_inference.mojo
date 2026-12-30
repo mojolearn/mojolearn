@@ -1,13 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""Public CPU neural inference on the host column (moved from
-python/mojolearn/tests/test_neural_inference.py, lane tmig-training-2,
-2026-11-15), through the typed RUN entries `_mojolearn_neural_host` calls
-with the GIL released: core/mojolearn_neural_host_run.mojo
-transformer_forward_fresh_run, and
-core/mojolearn_neural_host_impl.mojo _run_forward (the carried-state
-forward and the decode step, `transformer_forward`'s 13 + 11 layout).
+"""CPU neural inference on the host column, through the one host forward
+transformer/transformer_host_binding_impl.mojo `_run_forward`: the fresh
+prefill, the carried-state forward and the decode step (13 + 11 addresses).
 
   (case 0, MLPInference's 8-16-3 logits, was removed with MLPInference on
   2026-12-01; the case numbers below are the old ones, run as units 0..4.)
@@ -31,8 +27,7 @@ refusals by name, the reference-path comparison and the binding's export
 list stay in the Python test.
 """
 from std.memory import bitcast
-from training.mojolearn_neural_host_run import transformer_forward_fresh_run
-from training.mojolearn_neural_host_impl import _run_forward
+from transformer.transformer_host_binding_impl import _run_forward
 from transformer.block_options import BlockOptions
 from checks.native_tests.training_check_common import lcg_fill, same_words
 from std.testing import TestSuite
@@ -85,8 +80,8 @@ struct _Block(Movable):
         """`blk.forward(x)`: the stateless prefill."""
         var y = List[Float32](length=b * l * _DM, fill=0)
         var none = List[Float32]()
-        _ = transformer_forward_fresh_run(self._addrs(x, none, none, y), b, l, _DM, _NH, _NKV, _HD, _IT,
-                                          self.window, BlockOptions(), String("transformer_forward_fresh"))
+        _ = _run_forward(self._addrs(x, none, none, y), b, l, _DM, _NH, _NKV, _HD, _IT, l, 0, self.window, False,
+                         BlockOptions())
         _ = x
         _ = none
         return y^
@@ -99,7 +94,7 @@ struct _Block(Movable):
              cached: Int, mut y: List[Float32]) raises -> Int:
         """`blk.step(token, state)`: the carried-state forward at L = 1."""
         var n = _run_forward(self._addrs(x, k, v, y), b, 1, _DM, _NH, _NKV, _HD, _IT, smax, cached, self.window,
-                             BlockOptions())
+                             True, BlockOptions())
         _ = x
         _ = k
         _ = v

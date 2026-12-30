@@ -42,14 +42,5 @@ comptime _SIGN_BIT = UInt32(0x80000000)
 @always_inline
 def maximize_negate(x: Float32) -> Float32:
     """torch's `-grad`: the sign bit flipped (DEVIATION 6200). Exact."""
-    return bitcast[DType.float32](bitcast[DType.uint32](x) ^ _SIGN_BIT)
-
-
-def maximize_negated_copy(
-    src: MutPointer[Float32, MutUntrackedOrigin], n: Int
-) -> List[Float32]:
-    """`n` floats of `src`, each negated by `maximize_negate`."""
-    var out = List[Float32](length=n, fill=Float32(0.0))
-    for i in range(n):
-        out[i] = maximize_negate(src[i])
-    return out^
+    var word = bitcast[DType.uint32](x) ^ _SIGN_BIT
+    return bitcast[DType.float32](word)

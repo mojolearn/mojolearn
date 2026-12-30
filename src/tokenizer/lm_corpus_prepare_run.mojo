@@ -459,15 +459,6 @@ def _point_index(points: List[Int], value: Int) raises -> Int:
     raise Error("ValueError: mojolearn: a corpus range offset lies outside the corpus")
 
 
-def corpus_tokenize_run(mut doc: JsonDoc, data: Int, count: Int, source: Int, ranges: List[CorpusRange],
-                        handle: BpeHandle, identity: Int, output: String, document_bytes: Int) raises:
-    """Encode the `count` corpus bytes at `data` document by document and
-    write `tokens.i32` and `manifest.json` into `output`. `source` and
-    `identity` are nodes of `doc` (the manifest's `source` and `vocabulary`)."""
-    corpus_tokenize_run_on(doc, data, count, source, ranges, handle, identity, output, document_bytes, False,
-                           entry_ref_unresolved(), String(""))
-
-
 def _gpu_encode(entry: EntryRef, data: Int, count: Int, points: List[Int], width: Int, ranks: String,
                 ids: Int, bounds: Int, stats: Int) raises -> Int:
     """The host `bpe_encode_corpus_into` on the device (TOK_GPU_OP_CORPUS_ENCODE): the same ids,
@@ -487,8 +478,9 @@ def _gpu_encode(entry: EntryRef, data: Int, count: Int, points: List[Int], width
 def corpus_tokenize_run_on(mut doc: JsonDoc, data: Int, count: Int, source: Int, ranges: List[CorpusRange],
                            handle: BpeHandle, identity: Int, output: String, document_bytes: Int, gpu: Bool,
                            entry: EntryRef, ranks: String) raises:
-    """`corpus_tokenize_run` on the side `gpu` names: the device encoder through `entry` (over the
-    canonical rank text `ranks` of `handle`'s tokenizer) or the host one."""
+    """Encode the `count` corpus bytes at `data` document by document and write `tokens.i32` and `manifest.json` into
+    `output`. `source` and `identity` are nodes of `doc` (the manifest's `source` and `vocabulary`). `gpu`: the device
+    encoder through `entry` (over the canonical rank text `ranks` of `handle`'s tokenizer) or the host one."""
     if not handle.tok:
         raise Error("ValueError: tokenizer handle is not loaded")
     if document_bytes < 1:

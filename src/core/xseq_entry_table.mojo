@@ -1,21 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""Tier/vendor-qualified native table of the sequence-expansion family
-(lane calltable-xseq, 2026-11-11).
+"""The operation codes and request words of the x_sequence glue entries: the forecaster bodies.
 
-Modeled on `core/trees_entry_table.mojo`: the same `core/entry_table.mojo`
-publication and lookup under separate slot names. The publisher is
-`sequence/xseq_glue_host.mojo` `publish_x_sequence_host` (CPU; today only the
-native check xseq_entry_glue publishes and reads the table; the device
-image's publication is removed, see below). The old caller was the sequence
-owner (`bindings/xseq_*_native.mojo`, gone with bindings/), which read the
-slot of the image its estimator's mode connected and called the pointer with
-plain spans; no Python object crosses.
-
-One entry per table: `XSEQ_GLUE_ABI`, `XS_OP_COUNT` operations, the
-forecaster bodies below. (The recurrent/MLP doors still reach the image's
-whole-model entry through `model_native_api_v1`'s capsule, shared with the
-xcnn label encoder in `bindings/neural_labels_native.mojo`.)
+The entries are sequence/xseq_glue_host.mojo `x_sequence_glue_host_v1` and sequence/xseq_glue_device.mojo
+`x_sequence_glue_device_v1`; the route rows name them (sequence/member_route_rows_fam2g.mojo, tsa/forecast_x_rows.mojo).
 
 Glue request layouts (a: addresses, p: Int words, f: Float64 words). The
 words are exactly the former Python entry's `addrs`, `ip`, `fp` lists, in
@@ -53,17 +41,10 @@ the same order (`sequence/ops_impl.mojo` documents each `*_impl`):
   XS_GARCH_MEAN             a [y, params, residual variances, future x or 0, mean, variance] p [6 + 2 nl]
   XS_GARCH_SCALE            a [y, x or 0, scales, scaled y] p [6 + 2 nl]
 The result word is the body's Int result. (XS_GARCH_SIMULATE was appended as operation 15: every earlier operation
-keeps its number and layout, so the V1 name stands; XS_OP_COUNT grew with it. The schema word is glue.v2 since
-XS_ETS writes its final states too, lane w705b: XS_ETS_FORECAST is operation 16.)
-
-Extending a table's layout requires a new V suffix, never a new loader.
-Publication and lookup are small metadata operations with no independent
-numerical work to split.
+keeps its number and layout; XS_OP_COUNT grew with it. XS_ETS writes its final states too, lane w705b:
+XS_ETS_FORECAST is operation 16.)
 """
-from core.entry_table import EntryRef, entry_ref_word, entry_table_publish, entry_table_read
-from core.native_descriptor_abi import NativeDescriptorCall
 
-comptime XSEQ_GLUE_ABI = "mojolearn.sequence.x_sequence.glue.v2"
 comptime XS_THETA = 0
 comptime XS_THETA_FORECAST = 1
 comptime XS_CROSTON = 2
@@ -99,92 +80,9 @@ comptime XS_PROPHET_DESIGN = 27
 comptime XS_PROPHET_SLOPE = 28
 comptime XS_OP_COUNT = 29
 
-comptime XSEQ_ENTRY_GLUE = 0
-# REMOVED (lane w80-dead-optstep, 2026-12-14): entry 1 of a GPU image's table, the member device store
-# (`XSEQ_ENTRY_STORE`, `XSEQ_STORE_ABI`, the two-entry `xseq_table_publish` overload) and `xseq_vendor_word`: their
-# one caller, sequence/xseq_glue_device.mojo `publish_x_sequence_device`, had no caller, and the store's reader
-# `xseq_store_ref` went with lane w76-route-sweep. Recoverable at a115eb634e.
-
-
-@fieldwise_init
-struct XseqEntryKey(Copyable, Movable):
-    var mode: Int
-    var vendor: Int
-
-
-def _xseq_key_check(key: XseqEntryKey) raises:
-    if key.mode < 0 or key.mode > 1 or key.vendor < 0 or key.vendor > 3:
-        raise Error("native x_sequence entries: invalid tier/vendor key")
-
-
-def xseq_table_publish(key: XseqEntryKey, publisher: Int, glue: NativeDescriptorCall) raises:
-    var schemas: List[String] = [String(XSEQ_GLUE_ABI)]
-    var operations: List[Int] = [XS_OP_COUNT]
-    var entries: List[NativeDescriptorCall] = [glue]
-    _xseq_table_publish(key, publisher, schemas, operations, entries)
-
-
-def _xseq_table_publish(key: XseqEntryKey, publisher: Int, schemas: List[String], operations: List[Int],
-                        entries: List[NativeDescriptorCall]) raises:
-    _xseq_key_check(key)
-    if key.mode == 1 and key.vendor == 0:
-        entry_table_publish["MojolearnEntriesXSequenceIdenticalCPUV1"](key.mode, key.vendor, publisher, schemas, operations, entries)
-    elif key.mode == 0 and key.vendor == 0:
-        entry_table_publish["MojolearnEntriesXSequenceFastCPUV1"](key.mode, key.vendor, publisher, schemas, operations, entries)
-    elif key.mode == 1 and key.vendor == 1:
-        entry_table_publish["MojolearnEntriesXSequenceIdenticalMetalV1"](key.mode, key.vendor, publisher, schemas, operations, entries)
-    elif key.mode == 0 and key.vendor == 1:
-        entry_table_publish["MojolearnEntriesXSequenceFastMetalV1"](key.mode, key.vendor, publisher, schemas, operations, entries)
-    elif key.mode == 1 and key.vendor == 2:
-        entry_table_publish["MojolearnEntriesXSequenceIdenticalCUDAV1"](key.mode, key.vendor, publisher, schemas, operations, entries)
-    elif key.mode == 0 and key.vendor == 2:
-        entry_table_publish["MojolearnEntriesXSequenceFastCUDAV1"](key.mode, key.vendor, publisher, schemas, operations, entries)
-    elif key.mode == 1 and key.vendor == 3:
-        entry_table_publish["MojolearnEntriesXSequenceIdenticalHIPV1"](key.mode, key.vendor, publisher, schemas, operations, entries)
-    elif key.mode == 0 and key.vendor == 3:
-        entry_table_publish["MojolearnEntriesXSequenceFastHIPV1"](key.mode, key.vendor, publisher, schemas, operations, entries)
-    else:
-        raise Error("native x_sequence entries: unsupported execution key")
-    _ = schemas
-    _ = operations
-    _ = entries
-
-
-def xseq_table_entry(key: XseqEntryKey, index: Int, schema: String, operations: Int) raises -> NativeDescriptorCall:
-    _xseq_key_check(key)
-    if key.mode == 1 and key.vendor == 0:
-        return entry_table_read["MojolearnEntriesXSequenceIdenticalCPUV1"](key.mode, key.vendor, index, schema, operations)
-    if key.mode == 0 and key.vendor == 0:
-        return entry_table_read["MojolearnEntriesXSequenceFastCPUV1"](key.mode, key.vendor, index, schema, operations)
-    if key.mode == 1 and key.vendor == 1:
-        return entry_table_read["MojolearnEntriesXSequenceIdenticalMetalV1"](key.mode, key.vendor, index, schema, operations)
-    if key.mode == 0 and key.vendor == 1:
-        return entry_table_read["MojolearnEntriesXSequenceFastMetalV1"](key.mode, key.vendor, index, schema, operations)
-    if key.mode == 1 and key.vendor == 2:
-        return entry_table_read["MojolearnEntriesXSequenceIdenticalCUDAV1"](key.mode, key.vendor, index, schema, operations)
-    if key.mode == 0 and key.vendor == 2:
-        return entry_table_read["MojolearnEntriesXSequenceFastCUDAV1"](key.mode, key.vendor, index, schema, operations)
-    if key.mode == 1 and key.vendor == 3:
-        return entry_table_read["MojolearnEntriesXSequenceIdenticalHIPV1"](key.mode, key.vendor, index, schema, operations)
-    if key.mode == 0 and key.vendor == 3:
-        return entry_table_read["MojolearnEntriesXSequenceFastHIPV1"](key.mode, key.vendor, index, schema, operations)
-    raise Error("native x_sequence entries: unsupported execution key")
-
-
-def xseq_glue_entry(key: XseqEntryKey) raises -> NativeDescriptorCall:
-    return xseq_table_entry(key, XSEQ_ENTRY_GLUE, String(XSEQ_GLUE_ABI), XS_OP_COUNT)
-
-
-# REMOVED (lane w76-route-sweep, 2026-12-14): `xseq_store_ref`, the store's resolve out of this table for the Python
-# doors' `seq_rows_admit` (removed by lane w75-seq-rows, 5af098d472^). The GPU column's MLP / Sequence / CNN route rows
-# name the store directly (sequence/member_route_rows_fam2g.mojo `seq_route_store_row`), so nothing resolves it here.
-# Recoverable at 3735378b21.
-
-
-def xseq_glue_ref(key: XseqEntryKey) raises -> EntryRef:
-    """The glue entry resolved once (lane entry-table-zero-alloc): the
-    caller holds it for the operation; every glue call is one indirect call."""
-    return EntryRef(xseq_glue_entry(key), entry_ref_word(key.mode, key.vendor, XS_OP_COUNT))
+# REMOVED (lane w1134, 2026-12-30): this file's slots per tier and vendor with their publish, read and resolve
+# (docs/TOMBSTONES.md NEURAL_ENTRY_TABLES); the member device store's entry and `xseq_store_ref` went before them
+# (2026-12-14, recoverable at a115eb634e and 3735378b21).
 
 
 def xseq_glue_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int) raises:

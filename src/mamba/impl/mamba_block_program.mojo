@@ -208,10 +208,6 @@ struct MambaBlockProgram(Movable):
     # refresh_weights' address + epoch key like the forward. Never reached main: no patch; recoverable at
     # lane/x56d-mamba-samba-train-and-host@f046806502.
 
-    def export_weights(mut self, dsts: List[Int]) raises:
-        """The parameter into the caller's arrays (piece order), one wait."""
-        self.s.download_block(self.w, self.code, self.ints, BLOCK_PART_WEIGHTS, dsts)
-
     # ------------------------------------------------------------ state
     def load_state(mut self, pieces: List[Int], words: List[Int]) raises:
         """The caller's state into the state tensors, in place (a 0 address

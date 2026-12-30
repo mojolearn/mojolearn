@@ -108,12 +108,6 @@ def checkpoint_read_plan(name: String, dtype: String, format: String, begin: Int
     return CheckpointReadPlan(code, data_start + begin, data_start + end, widen, packed)
 
 
-def checkpoint_mapped_check(plan: CheckpointReadPlan, mapped: Int) raises:
-    """The retained mapping still covers the admitted range."""
-    if plan.last > mapped:
-        raise Error("ValueError: safetensors file changed after header admission")
-
-
 def checkpoint_row_major(shape: List[Int], itemsize: Int, stored: Int) raises -> List[Int]:
     """Byte strides of a C-order `shape` whose element count must equal `stored`."""
     var n = len(shape)

@@ -13,9 +13,8 @@ from std.memory.alloc import unsafe_alloc
 from std.memory import bitcast
 from core.hostptr import f32_ptr
 from core.byte_lm_schedule_cell_words import BYTE_SCHEDULE_CELL_NEW
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
-from core.shared_slot import SharedSlot
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from training.byte_lm_binding_impl import (
     _require_binding_profile, _validate_slot_table,
@@ -33,48 +32,6 @@ from training.byte_lm_parallel import ByteParallelTrainer
 # ---------------------------------------------------------------------------
 # Typed bodies of the session doors (split from the MIXED doors).
 # ---------------------------------------------------------------------------
-
-
-def byte_step_shards(addr: List[Int], count: Int, shape: ByteConfig) raises -> List[List[Int32]]:
-    """The ids of each logical shard of one step: the slot table checked,
-    then one memcpy per shard (the device checks the ids)."""
-    var n_ids = shape.batch * (shape.length + 1)
-    var cells = List[Int]()
-    for i in range(count):  # driver-loop: over count: logical shards of the step: per shard slot sizes, no data
-        cells.append(n_ids)
-    _validate_slot_table(addr, cells, count)
-    var shards = List[List[Int32]]()
-    for i in range(count):  # driver-loop: over count: logical shards of the step: one memcpy of each shard's ids, the device checks them
-        shards.append(_read_ids(addr[i], n_ids))
-    return shards^
-
-
-struct ByteOpenState(Movable):
-    """The validated host state an `open` uploads: parameters, the two
-    moments and the per-tensor initialized flags."""
-    var p: List[Float32]
-    var m: List[Float32]
-    var v: List[Float32]
-    var flags: List[Bool]
-
-    def __init__(out self, var p: List[Float32], var m: List[Float32], var v: List[Float32], var flags: List[Bool]):
-        self.p = p^
-        self.m = m^
-        self.v = v^
-        self.flags = flags^
-
-
-def byte_open_state(addr: List[Int], cfg_shape: ByteConfig, completed: Int) raises -> ByteOpenState:
-    """The open doors' state admission: the slot table, the four reads and
-    `byte_validate_state`, in that order."""
-    var cells: List[Int] = [cfg_shape.n_total(), cfg_shape.n_total(), cfg_shape.n_total(), cfg_shape.n_tensors()]
-    _validate_slot_table(addr, cells, 4)
-    var p = _read_f32(addr[0], cells[0])
-    var m = _read_f32(addr[1], cells[1])
-    var v = _read_f32(addr[2], cells[2])
-    var flags = _read_flags(addr[3], cells[3])
-    byte_validate_state(p, m, v, flags, completed, cfg_shape)
-    return ByteOpenState(p^, m^, v^, flags^)
 
 
 def byte_parallel_export_run(mut owner: ByteParallelTrainer, addr: List[Int], rank: Int, gradients: Bool) raises -> Int:
@@ -128,44 +85,6 @@ def byte_parallel_export_run(mut owner: ByteParallelTrainer, addr: List[Int], ra
     return tr.completed_steps
 
 
-def byte_model_pool_export_run(mut owner: ByteModelPool, addr: List[Int], gradients: Bool) raises -> Int:
-    """The layer-pool canonical export after the door admitted the rank and
-    the address list: returns the completed step count."""
-    var n = owner.config.n_total()
-    var count = 1 if gradients else 4
-    var cells = List[Int]()
-    for i in range(count):  # driver-loop: over count: one or four exported arrays: per array slot sizes, no data
-        cells.append(owner.config.n_tensors() if i == 3 else n)
-    _validate_slot_table(addr,cells,0)
-    # N156: each array goes straight into the caller's memory (export_into);
-    # every chunk is validated before the first copy.
-    if gradients:
-        owner.export_into([3], [addr[0]])
-    else:
-        owner.export_into([0, 1, 2], [addr[0], addr[1], addr[2]])
-        _write_flags(addr[3],owner.flags)
-    return owner.completed
-
-
-def byte_offload_export_run(mut owner: ByteOffloadedReplay, addr: List[Int], gradients: Bool) raises -> Int:
-    """The offloaded replay's canonical export after the door admitted the
-    rank and the address list: returns the completed step count."""
-    var n = owner.config.n_total()
-    var count = 1 if gradients else 4
-    var cells = List[Int]()
-    for i in range(count):  # driver-loop: over count: one or four exported arrays: per array slot sizes, no data
-        cells.append(owner.config.n_tensors() if i == 3 else n)
-    _validate_slot_table(addr,cells,0)
-    # N156: each array goes straight into the caller's memory (export_into);
-    # every chunk is validated before the first copy.
-    if gradients:
-        owner.export_into([3], [addr[0]])
-    else:
-        owner.export_into([0, 1, 2], [addr[0], addr[1], addr[2]])
-        _write_flags(addr[3],owner.flags)
-    return owner.completed
-
-
 # ---------------------------------------------------------------------------
 # Private byte-LM schedule descriptor and factory (Program pooled/offload lane,
 # 2026-10-28). One compiled table drives the replica, layer-pool and offload
@@ -174,7 +93,6 @@ def byte_offload_export_run(mut owner: ByteOffloadedReplay, addr: List[Int], gra
 # session value minted by byte_lm_schedule_create_v1 and its handle, and never
 # selects per-instance Python callables. The numerical sessions are unchanged.
 # ---------------------------------------------------------------------------
-comptime BYTE_LM_SCHEDULE_ABI_NAME = "mojolearn.training.byte_lm_schedule.v1"
 comptime BYTE_LM_SCHEDULE_OPERATION_COUNT = 15
 comptime BYTE_SCHEDULE_REPLICA = 0
 comptime BYTE_SCHEDULE_MODEL_POOL = 1
@@ -365,50 +283,16 @@ def _byte_schedule_export_canonical(mut session: ByteScheduleSession, a: List[In
 
 
 def _byte_schedule_export_replica(mut owner: ByteParallelTrainer, a: List[Int], rank: Int, gradients: Bool) raises -> Int:
-    # The replica export of byte_lm_parallel_export_binding, over descriptors.
+    # The replica export's descriptor (a = [handle, the arrays]) admitted, then `byte_parallel_export_run`.
     if rank < 0 or rank >= len(owner.trainers):
         raise Error("byte LM parallel: invalid replica index")
-    ref tr = owner.trainers[rank]
-    ref ctx = owner.contexts[rank]
-    var n = tr.config.n_total()
     var count = 1 if gradients else 4
     if len(a) != 1 + count:
         raise Error("byte LM schedule: invalid export descriptor")
-    var addr = List[Int]()
-    var cells = List[Int]()
-    for i in range(count):  # driver-loop: over count: one or four exported arrays: per array cell counts, not data
+    var addr = List[Int](capacity=count)
+    for i in range(count):  # driver-loop: over count: one or four exported arrays' addresses
         addr.append(a[1 + i])
-        cells.append(tr.config.n_tensors() if i == 3 else n)
-    _validate_slot_table(addr, cells, 0)
-    tr.validate_device_state(ctx, tr.completed_steps)
-    if owner.pool_optimizer:
-        for i in range(len(owner.trainers)):  # driver-loop: over replica trainers
-            owner.trainers[i].validate_device_state(owner.contexts[i], tr.completed_steps)
-    if gradients:
-        if tr.grad_step != tr.completed_steps:
-            raise Error("byte LM parallel: no committed gradient")
-        download_f32_into(ctx, tr.buffers.grad, n, f32_ptr(addr[0]))
-        return tr.completed_steps
-    if owner.pool_optimizer:
-        var at = 0
-        for i in range(len(owner.trainers)):  # small-loop(trainers: one trainer per replica device): checks range offsets per replica, not data
-            if owner.trainers[i].buffers.optimizer_first != at:
-                raise Error("byte LM parallel: pooled optimizer ranges are not contiguous")
-            at += owner.trainers[i].buffers.optimizer_count
-        if at != n:
-            raise Error("byte LM parallel: pooled optimizer ranges do not cover the model")
-    download_f32_into(ctx, tr.buffers.param, n, f32_ptr(addr[0]))
-    if owner.pool_optimizer:
-        for i in range(len(owner.trainers)):  # driver-loop: over replica trainers, one download each
-            var first = owner.trainers[i].buffers.optimizer_first
-            var owned = owner.trainers[i].buffers.optimizer_count
-            download_f32_into(owner.contexts[i], owner.trainers[i].buffers.m_state, owned, f32_ptr(addr[1] + 4 * first))
-            download_f32_into(owner.contexts[i], owner.trainers[i].buffers.v_state, owned, f32_ptr(addr[2] + 4 * first))
-    else:
-        download_f32_into(ctx, tr.buffers.m_state, n, f32_ptr(addr[1]))
-        download_f32_into(ctx, tr.buffers.v_state, n, f32_ptr(addr[2]))
-    _write_flags(addr[3], tr.buffers.buf_initialized)
-    return tr.completed_steps
+    return byte_parallel_export_run(owner, addr, rank, gradients)
 
 
 def _byte_schedule_ownership(mut session: ByteScheduleSession, a: List[Int], p: List[Int]) raises -> Int:

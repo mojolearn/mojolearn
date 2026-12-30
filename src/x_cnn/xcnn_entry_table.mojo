@@ -1,16 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""Tier/vendor-qualified native table of the convolution family (lane
-calltable-xcnn, 2026-11-11).
+"""The operation codes and word layouts of the convolution family's entry. Words only.
 
-Modeled on `core/trees_entry_table.mojo`: the same `core/entry_table.mojo`
-publication and lookup, separate slot names. Both x_cnn images
-(`_mojolearn_x_cnn`, `_mojolearn_x_cnn_host`) publish one entry at module
-init, `x_cnn_entry_v1`, a dispatch over the operations below
-(`x_cnn/entry_runs.mojo`, `x_cnn/host/entry_runs_host.mojo`). The CNN
-layer doors (`bindings/xcnn_*.mojo`) read the slot of the image the layer's
-tier connected (the bridge records its key as `native_key`) and call the
-pointer with plain spans; no Python object crosses.
+The entry is `x_cnn/entry_runs.mojo` `x_cnn_entry_v1` on a GPU column and
+`x_cnn/host/entry_runs_host.mojo` `x_cnn_host_entry_v1` on the CPU column, a
+dispatch over the operations below; a layer holds the one its unit resolved
+(autograd/seam_nnrt_entries.mojo `nnrt_entry_xcnn`). (The slots per tier and
+vendor it was published in went with the separate images: docs/TOMBSTONES.md
+NEURAL_ENTRY_TABLES.)
 
 A call is the descriptor shape of `core/native_descriptor_abi.mojo`:
 `operation` (an `XC_*` code), a span of addresses, a span of integers and a
@@ -26,16 +23,9 @@ CSR_UPLOAD addrs [csr] ints [n, F, nnz, mode] -> handle. The result is the
 count the Python entry returned (a handle for the allocations, K for
 GCN_LOOPS). The caller owns every buffer until the synchronous call returns.
 
-An image without an operation (the host image has no `_m` operation and no
-CSR_UPLOAD) refuses it with the text a missing Python entry raised. Adding an
-operation appends a code and bumps nothing; changing a layout needs a new V
-suffix. Publication and lookup are small metadata operations with no
-independent numerical work to split.
+A column without an operation (the CPU column has no `_m` operation and no
+CSR_UPLOAD) refuses it by name. Adding an operation appends a code.
 """
-from core.entry_table import EntryRef, entry_ref_call, entry_ref_word, entry_table_publish, entry_table_read
-from core.native_descriptor_abi import NativeDescriptorCall
-
-comptime XC_ENTRY_ABI = "mojolearn.cnn.x_cnn.entry.v1"
 
 comptime XC_RES_ALLOC = 0
 comptime XC_RES_ALLOC_NOFILL = 1
@@ -90,28 +80,6 @@ comptime XC_GCN_NORM_M = 49
 comptime XC_PAD2D_M = 50
 comptime XC_CHAN_COPY_M = 51
 comptime XC_OP_COUNT = 52
-
-
-@fieldwise_init
-struct XcnnEntryKey(Copyable, Movable):
-    var mode: Int
-    var vendor: Int
-
-
-def xcnn_entry_vendor(vendor: StaticString) -> Int:
-    """The vendor word of the key for the vendor string an x_cnn image
-    reports as `x_cnn_vendor` ("cpu" for the host image, `COMPILED_VENDOR`
-    for the GPU one): 0 cpu, 1 metal, 2 cuda, 3 hip, else -1. The bridge
-    (`python/mojolearn/_native_xcnn_bridge.py`) applies the same mapping."""
-    if vendor == "cpu":
-        return 0
-    if vendor == "metal":
-        return 1
-    if vendor == "cuda":
-        return 2
-    if vendor == "hip":
-        return 3
-    return -1
 
 
 def xcnn_op_name(op: Int) -> String:
@@ -221,90 +189,3 @@ def xcnn_op_name(op: Int) -> String:
     if op == XC_CHAN_COPY_M:
         return "x_cnn_chan_copy_m"
     return "x_cnn operation " + String(op)
-
-
-def _xcnn_entry_key_check(key: XcnnEntryKey) raises:
-    if key.mode < 0 or key.mode > 1 or key.vendor < 0 or key.vendor > 3:
-        raise Error("native x_cnn entries: invalid tier/vendor key")
-
-
-def xcnn_table_publish(key: XcnnEntryKey, publisher: Int, schemas: List[String], operations: List[Int],
-                       entries: List[NativeDescriptorCall]) raises:
-    _xcnn_entry_key_check(key)
-    if key.vendor == 0 and key.mode == 1:
-        comptime NAME = "MojolearnEntriesXCnnIdenticalCPUV1"
-        entry_table_publish[NAME](key.mode, key.vendor, publisher, schemas, operations, entries)
-        return
-    if key.vendor == 0 and key.mode == 0:
-        comptime NAME = "MojolearnEntriesXCnnFastCPUV1"
-        entry_table_publish[NAME](key.mode, key.vendor, publisher, schemas, operations, entries)
-        return
-    if key.vendor == 1 and key.mode == 1:
-        comptime NAME = "MojolearnEntriesXCnnIdenticalMetalV1"
-        entry_table_publish[NAME](key.mode, key.vendor, publisher, schemas, operations, entries)
-        return
-    if key.vendor == 1 and key.mode == 0:
-        comptime NAME = "MojolearnEntriesXCnnFastMetalV1"
-        entry_table_publish[NAME](key.mode, key.vendor, publisher, schemas, operations, entries)
-        return
-    if key.vendor == 2 and key.mode == 1:
-        comptime NAME = "MojolearnEntriesXCnnIdenticalCUDAV1"
-        entry_table_publish[NAME](key.mode, key.vendor, publisher, schemas, operations, entries)
-        return
-    if key.vendor == 2 and key.mode == 0:
-        comptime NAME = "MojolearnEntriesXCnnFastCUDAV1"
-        entry_table_publish[NAME](key.mode, key.vendor, publisher, schemas, operations, entries)
-        return
-    if key.vendor == 3 and key.mode == 1:
-        comptime NAME = "MojolearnEntriesXCnnIdenticalHIPV1"
-        entry_table_publish[NAME](key.mode, key.vendor, publisher, schemas, operations, entries)
-        return
-    if key.vendor == 3 and key.mode == 0:
-        comptime NAME = "MojolearnEntriesXCnnFastHIPV1"
-        entry_table_publish[NAME](key.mode, key.vendor, publisher, schemas, operations, entries)
-        return
-    raise Error("native x_cnn entries: unsupported execution key")
-
-
-def xcnn_table_entry(key: XcnnEntryKey, index: Int, schema: String, operations: Int) raises -> NativeDescriptorCall:
-    _xcnn_entry_key_check(key)
-    if key.vendor == 0 and key.mode == 1:
-        comptime NAME = "MojolearnEntriesXCnnIdenticalCPUV1"
-        return entry_table_read[NAME](key.mode, key.vendor, index, schema, operations)
-    if key.vendor == 0 and key.mode == 0:
-        comptime NAME = "MojolearnEntriesXCnnFastCPUV1"
-        return entry_table_read[NAME](key.mode, key.vendor, index, schema, operations)
-    if key.vendor == 1 and key.mode == 1:
-        comptime NAME = "MojolearnEntriesXCnnIdenticalMetalV1"
-        return entry_table_read[NAME](key.mode, key.vendor, index, schema, operations)
-    if key.vendor == 1 and key.mode == 0:
-        comptime NAME = "MojolearnEntriesXCnnFastMetalV1"
-        return entry_table_read[NAME](key.mode, key.vendor, index, schema, operations)
-    if key.vendor == 2 and key.mode == 1:
-        comptime NAME = "MojolearnEntriesXCnnIdenticalCUDAV1"
-        return entry_table_read[NAME](key.mode, key.vendor, index, schema, operations)
-    if key.vendor == 2 and key.mode == 0:
-        comptime NAME = "MojolearnEntriesXCnnFastCUDAV1"
-        return entry_table_read[NAME](key.mode, key.vendor, index, schema, operations)
-    if key.vendor == 3 and key.mode == 1:
-        comptime NAME = "MojolearnEntriesXCnnIdenticalHIPV1"
-        return entry_table_read[NAME](key.mode, key.vendor, index, schema, operations)
-    if key.vendor == 3 and key.mode == 0:
-        comptime NAME = "MojolearnEntriesXCnnFastHIPV1"
-        return entry_table_read[NAME](key.mode, key.vendor, index, schema, operations)
-    raise Error("native x_cnn entries: unsupported execution key")
-
-
-def xcnn_entry_ref(key: XcnnEntryKey) raises -> EntryRef:
-    """The x_cnn entry of the image the key names, resolved once (lane
-    entry-table-zero-alloc); the table refusals raise here."""
-    return EntryRef(xcnn_table_entry(key, 0, String(XC_ENTRY_ABI), XC_OP_COUNT),
-                    entry_ref_word(key.mode, key.vendor, XC_OP_COUNT))
-
-
-def xcnn_entry_call(entry: EntryRef, op: Int, addrs: List[Int], ints: List[Int],
-                    floats: List[Float64]) raises -> Int:
-    """One x_cnn operation through the resolved entry: one indirect call. The
-    caller keeps every addressed buffer alive and releases the GIL when it
-    holds one."""
-    return entry_ref_call(entry, op, addrs, ints, floats)

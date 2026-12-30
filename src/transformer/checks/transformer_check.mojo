@@ -717,7 +717,7 @@ def plant_device_cache_tail(
     DEVIATION 1109. `fixture_cache_tail` is written for the ORACLE's cache,
     which is allocated `[B, n_kv, cap, head_dim]` with slot `j` at absolute
     position `j`, so its tail is at slots `[l, cap)` at stride `cap`. The
-    DEVICE cache is PACKED at stride `s` and repacked by `kv_append_kernel`
+    DEVICE cache is PACKED at stride `s` and repacked by `kv_append2_kernel`
     on every call, so after a single call of `l` tokens its used region is
     the flat prefix `[0, B*n_kv*l*head_dim)` and everything past that is the
     `_zeros` fill. **THE TWO TAILS ARE AT DIFFERENT ADDRESSES AND HOLD

@@ -102,7 +102,7 @@ struct ModelStage[E: Exec & Movable & Deinitable](Movable):
         return GraphBytes(sh, data^, self.executor.is_integer(h))
 
     def evaluate(mut self, p: OpsProgram, node: Int, arguments: List[GraphBytes],
-                 seed: GraphBytes, backward: Bool, stream: Int) raises:
+                 seed: GraphBytes, backward: Bool, random_advance: Int) raises:
         self.clear()
         if backward:
             self.executor.record()
@@ -127,11 +127,12 @@ struct ModelStage[E: Exec & Movable & Deinitable](Movable):
             ints.append(p.ints[k])
         for k in range(p.f_at[node], p.f_at[node + 1]):  # driver-loop: operation metadata
             fs.append(p.fs[k])
-        # lane scvi-2: `stream` >= 0 only for a random node of a training wave (autograd/partition_runtime.mojo,
-        # PartitionPlan.random resolved once at build): dropout, randn_like, a scan's or a checkpointed segment's key
-        # advance per microbatch, each node apart (was: dropout only, a code compare per node per microbatch)
-        if stream >= 0:
-            ints[len(ints) - 1] += stream * p.n_nodes() + node
+        # lane scvi-2: `random_advance` >= 0 only for a random node of a training wave (autograd/partition_runtime.mojo,
+        # PartitionPlan.random_orders resolved once at build): dropout, randn_like, a scan's or a checkpointed segment's
+        # key advance per microbatch, each random operation apart by its creation order, never by its node
+        # (autograd/program_replay_metadata.mojo random_key_advance: Program.fit's own words for the same step)
+        if random_advance >= 0:
+            ints[len(ints) - 1] += random_advance
         var h = self.executor.evaluate_node(p.code[node], hs, ints, fs)
         if not backward:
             self.output = self.read(h)

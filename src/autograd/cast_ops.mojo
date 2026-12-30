@@ -252,7 +252,7 @@ def upload_cast[E: Exec](mut ex: E, dst: FP, src: CastIn) raises:
     if src.is_f32_c():
         ex.upload(dst, FP(unsafe_from_address=src.addr), src.count())
         return
-    var raw = ex.alloc(src.words())
+    var raw = ex.alloc_unfilled(src.words())  # (written whole: `upload_bytes` pads its last word)
     try:
         upload_bytes(ex, raw, src.start(), src.nbytes())
         var a = Args()
@@ -288,7 +288,7 @@ def upload_cast_i32[E: Exec](mut ex: E, dst: FP, src: CastIn, what: String) rais
     if src.kind == CAST_KIND_SIGNED and src.itemsize == 4 and src.is_c_order():
         ex.upload(dst, FP(unsafe_from_address=src.addr), src.count())
         return
-    var raw = ex.alloc(src.words())
+    var raw = ex.alloc_unfilled(src.words())  # (as `upload_cast`)
     try:
         upload_bytes(ex, raw, src.start(), src.nbytes())
         var a = Args()
@@ -367,10 +367,10 @@ def gather_labels_device[E: Exec](
         raise Error("model_gather_labels: null buffer address")
     if out_addr < 0 and itemsize < 4:
         raise Error("model_gather_labels: a hand-off slot holds float32 rows")
-    var dcls = ex.alloc((k * itemsize + 3) // 4)
+    var dcls = ex.alloc_unfilled((k * itemsize + 3) // 4)  # (written whole: `upload_bytes` pads its last word)
     upload_bytes(ex, dcls, classes_addr, k * itemsize)
     var out_words = (n * itemsize + 3) // 4
-    var dout = ex.alloc(out_words)
+    var dout = ex.alloc_unfilled(out_words)  # (written whole: one thread an output word)
     var a = Args()
     a.p0 = dcodes
     a.p1 = dcls

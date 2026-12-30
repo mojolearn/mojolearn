@@ -1,22 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""The GPU tokenizer's native entry table (lane vdf2-tok, 2026-11-24).
+"""The operation codes and word layouts of the GPU tokenizer's entry. Words only.
 
-The GPU tokenizer image (`_mojolearn_x_tokenizer`) publishes ONE entry
-(`tokenizer_gpu_entry_v1` in its binding file, body
-`tokenizer/gpu/corpus_gpu.mojo` `corpus_gpu_entry_dispatch`) at module init,
-through `core/entry_table.mojo`, in the slot of its tier and vendor. The host
-corpus door (`bindings/lm_corpus_public_native_door.mojo`) and the `models.Tokenizer` door
-(`bindings/tokenizer_public_native_door.mojo`, connect_vocab) each resolve it ONCE at
-import-time connection (`bindings/lm_corpus_metadata_door.mojo`
-`corpus_gpu_connect`, reading the image's `x_tokenizer_numeric_mode` and
-`x_tokenizer_vendor`), and the host RUN of `lm_corpus.prepare(device="gpu")`
-calls it with the GIL released, over plain spans: no Python object crosses.
+The entry is tokenizer/gpu/corpus_gpu.mojo `corpus_gpu_entry_dispatch`, which the tokenizer
+unit's own functions call (tokenizer/corpus_entry.mojo). (The slots per tier and vendor it was
+published in went with the separate images: docs/TOMBSTONES.md NEURAL_ENTRY_TABLES.)
 
-The entry never touches the GIL: its only caller is a RUN that already
-released it.
-
-THE ABI (`TOKENIZER_GPU_ENTRY_ABI`; addresses and ints are 64-bit words):
+THE ABI (addresses and ints are 64-bit words):
 
   TOK_GPU_OP_CORPUS_TRAIN   addresses [span, cuts, pairs_out, words_out]
                             ints [m, n_cuts, document_bytes, vocab_size, min_frequency, pairs_cap]
@@ -71,14 +61,8 @@ moved unchanged to tokenizer/gpu/bpe_gpu_entry.mojo):
       The token bytes in rank order, the lengths and the merges copied out. The result is n_tokens.
   TOK_GPU_OP_BPE_TRAINED_FREE   addresses [trained]             ints []
       The trained vocabulary released. The result is 0.
-
-Publication and lookup are small metadata operations with no independent
-numerical work to split. A layout change takes a new V suffix.
 """
-from core.entry_table import EntryRef, entry_table_publish, entry_table_resolve
-from core.native_descriptor_abi import NativeDescriptorCall
 
-comptime TOKENIZER_GPU_ENTRY_ABI = "mojolearn.tokenizer.gpu.v5"
 comptime TOK_GPU_OP_CORPUS_TRAIN = 0
 comptime TOK_GPU_OP_CORPUS_ENCODE = 1
 comptime TOK_GPU_OP_VOCAB_CUT = 6
@@ -91,70 +75,3 @@ comptime TOK_GPU_OP_BPE_TRAINED_SIZES = 12
 comptime TOK_GPU_OP_BPE_TRAINED_COPY = 13
 comptime TOK_GPU_OP_BPE_TRAINED_FREE = 14
 comptime TOK_GPU_OP_COUNT = 15
-
-
-def tokenizer_gpu_vendor_word(vendor: String) -> Int:
-    """The key's vendor word of the image's `x_tokenizer_vendor` string: 1 metal, 2 cuda, 3 hip;
-    -1 for anything else (a build with no GPU vendor publishes nothing)."""
-    if vendor == "metal":
-        return 1
-    if vendor == "cuda":
-        return 2
-    if vendor == "hip":
-        return 3
-    return -1
-
-
-def _publish[name: StaticString](mode: Int, vendor: Int, publisher: Int, entry: NativeDescriptorCall) raises:
-    var schemas: List[String] = [String(TOKENIZER_GPU_ENTRY_ABI)]
-    var operations: List[Int] = [TOK_GPU_OP_COUNT]
-    var entries = List[NativeDescriptorCall]()
-    entries.append(entry)
-    entry_table_publish[name](mode, vendor, publisher, schemas, operations, entries)
-    _ = schemas
-    _ = operations
-    _ = entries
-
-
-def _resolve[name: StaticString](mode: Int, vendor: Int) raises -> EntryRef:
-    return entry_table_resolve[name](mode, vendor, 0, String(TOKENIZER_GPU_ENTRY_ABI), TOK_GPU_OP_COUNT)
-
-
-def tokenizer_gpu_publish(mode: Int, vendor: Int, publisher: Int, entry: NativeDescriptorCall) raises:
-    """Publish the image's entry in its (tier, vendor) slot. A vendor word below 1 publishes
-    nothing (its callers refuse with the table's "provider is not published")."""
-    if vendor < 1:
-        return
-    if mode == 1 and vendor == 1:
-        _publish["MojolearnEntriesTokenizerGpuIdenticalMetalV1"](mode, vendor, publisher, entry)
-    elif mode == 0 and vendor == 1:
-        _publish["MojolearnEntriesTokenizerGpuFastMetalV1"](mode, vendor, publisher, entry)
-    elif mode == 1 and vendor == 2:
-        _publish["MojolearnEntriesTokenizerGpuIdenticalCUDAV1"](mode, vendor, publisher, entry)
-    elif mode == 0 and vendor == 2:
-        _publish["MojolearnEntriesTokenizerGpuFastCUDAV1"](mode, vendor, publisher, entry)
-    elif mode == 1 and vendor == 3:
-        _publish["MojolearnEntriesTokenizerGpuIdenticalHIPV1"](mode, vendor, publisher, entry)
-    elif mode == 0 and vendor == 3:
-        _publish["MojolearnEntriesTokenizerGpuFastHIPV1"](mode, vendor, publisher, entry)
-    else:
-        raise Error("native tokenizer gpu entries: unsupported execution key")
-
-
-def tokenizer_gpu_resolve(mode: Int, vendor: Int) raises -> EntryRef:
-    """The published entry of the image keyed (tier, vendor), admitted once (not published, key
-    differs and ABI differs refuse here, never at call time)."""
-    if mode == 1 and vendor == 1:
-        return _resolve["MojolearnEntriesTokenizerGpuIdenticalMetalV1"](mode, vendor)
-    if mode == 0 and vendor == 1:
-        return _resolve["MojolearnEntriesTokenizerGpuFastMetalV1"](mode, vendor)
-    if mode == 1 and vendor == 2:
-        return _resolve["MojolearnEntriesTokenizerGpuIdenticalCUDAV1"](mode, vendor)
-    if mode == 0 and vendor == 2:
-        return _resolve["MojolearnEntriesTokenizerGpuFastCUDAV1"](mode, vendor)
-    if mode == 1 and vendor == 3:
-        return _resolve["MojolearnEntriesTokenizerGpuIdenticalHIPV1"](mode, vendor)
-    if mode == 0 and vendor == 3:
-        return _resolve["MojolearnEntriesTokenizerGpuFastHIPV1"](mode, vendor)
-    raise Error("native tokenizer gpu entries: unsupported execution key (tier " + String(mode) + ", vendor "
-                + String(vendor) + ")")

@@ -16,7 +16,6 @@ test's track_running_stats=False layer in eval mode (batch statistics).
 The torch comparisons of the reference stay in Python as ORACLE tests.
 The units are independent and run across the native host worker pool.
 """
-from x_cnn.host.entry_runs_host import publish_x_cnn_host_entries
 from checks.native_tests.cnn_cases import BnLayer, ref_bn, normals, widen, check_close
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
@@ -135,8 +134,6 @@ def run_case(unit: Int) raises:
 
 
 def test_case() raises:
-    # The publication _mojolearn_x_cnn_host makes at module init (idempotent: each test publishes first).
-    publish_x_cnn_host_entries()
     check_cases("case", CNN_BN_UNITS, run_case)
 
 

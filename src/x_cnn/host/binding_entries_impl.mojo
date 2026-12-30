@@ -29,13 +29,6 @@ def out_f32(p: FP, n: Int):
     _ = n
 
 
-def check_labels_below(py_: IP, n: Int, k: Int) raises:
-    """The softmax entry's label check: every label of the n rows < k."""
-    for i in range(n):
-        if Int(py_[i]) >= k:
-            raise Error("x_cnn softmax: a label is not a class index")
-
-
 def csr_checked(csr_address: Int, n: Int, F: Int, nnz: Int, mode: Int) raises -> Tuple[List[Int32], List[Int32]]:
     """Validate a CSR block [rowptr | col | row] at `csr_address` against
     [n, F, nnz, mode]; returns (the block, the int32 params)."""

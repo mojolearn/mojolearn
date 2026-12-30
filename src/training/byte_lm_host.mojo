@@ -40,7 +40,6 @@ the rows of byte-lm-host-infer, byte-lm-host-infer-threaded and byte-lm-host-tra
 """
 
 from std.math import max, min
-from std.sys.compile import is_defined
 from std.sys.info import num_physical_cores, simd_width_of
 
 from std.memory import bitcast, unsafe_memcpy
@@ -127,7 +126,7 @@ def byte_host_dims(config: ByteConfig) raises -> TransformerDims:
 def byte_host_block_weights(params: List[Float32], offsets: List[Int], block: Int,
                             dims: TransformerDims) raises -> TransformerWeights:
     """Registry order per block: norm1_w, w_q, w_k, w_v, w_o, norm2_w,
-    w_gate, w_up, w_down (`training/byte_lm.mojo::byte_param_name`)."""
+    w_gate, w_up, w_down (training/byte_lm_checkpoint_codec.mojo `names`)."""
     var base = 1 + 9 * block
     var w = TransformerWeights(dims)
     w.norm1_w = _slice(params, offsets, base)
@@ -260,20 +259,10 @@ def byte_host_worker_count(threads: Int) raises -> Int:
 # (packing the head's keys and values itself) and the rest of the block for
 # those tokens (o_proj, residual, norm2, gate, up, SiLU, down, residual).
 # The head GEMM splits its token rows the same way. Taken when the batch
-# is smaller than the worker count, unless -D MOJOLEARN_BYTE_LM_HOST_TOKEN_SPLIT_OFF.
+# is smaller than the worker count.
+# TOMBSTONE: MOJOLEARN_BYTE_LM_HOST_TOKEN_SPLIT_OFF (old path, no A/B recorded: the CPU is never raced) deleted 2026-12-30 by lane/w1134; code recoverable at the parent of the commit docs/TOMBSTONES.md names.
+# Restore: git apply experiments/removed/MOJOLEARN_BYTE_LM_HOST_TOKEN_SPLIT_OFF.patch; record in docs/TOMBSTONES.md.
 # ===========================================================================
-
-
-comptime BYTE_LM_HOST_TOKEN_SPLIT = not is_defined["MOJOLEARN_BYTE_LM_HOST_TOKEN_SPLIT_OFF"]()
-"""The token split above, on by default. A build constant since lane
-envgate-neural-lm (2026-11-15): it was a getenv per host forward call
-(`MOJOLEARN_BYTE_LM_HOST_TOKEN_SPLIT=0` turned it off). B arm `-D
-MOJOLEARN_BYTE_LM_HOST_TOKEN_SPLIT_OFF`: its row in
-docs/apple-fast/EXPERIMENTS.md."""
-
-
-def byte_host_token_split_enabled() -> Bool:
-    return BYTE_LM_HOST_TOKEN_SPLIT
 
 
 # WHAT A SPLIT STATES (core/host_predict_threads.mojo's unit, one scalar operation): `threads` is a ceiling; a call too
@@ -756,7 +745,7 @@ def _threaded_rows(params: List[Float32], inputs: List[Int32], batch: Int, lengt
     var tasks = workers
     if tasks > batch:
         tasks = batch
-    if workers > batch and byte_host_token_split_enabled():
+    if workers > batch:
         # the token split: each row over every worker, rows one after another
         var dims_ts = TransformerDims(config.d_model, config.n_heads, config.n_kv, config.head_dim,
                                       config.intermediate, config.length)
@@ -856,7 +845,7 @@ def byte_host_next_threaded(params: List[Float32], inputs: List[Int32], batch: I
     var tasks = workers_nb
     if tasks > batch:
         tasks = batch
-    if workers_nb > batch and byte_host_token_split_enabled():
+    if workers_nb > batch:
         # the token split (see `block_par`): the hidden rows over every
         # worker, the last row's head on the calling thread
         var dims_ts = TransformerDims(config.d_model, config.n_heads, config.n_kv, config.head_dim,

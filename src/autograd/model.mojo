@@ -378,8 +378,14 @@ struct ModelSpec(Copyable, Movable):
     var in_shape: List[ShapeN]
     var out_shape: List[ShapeN]
     var xargs: List[Int]
+    #: how many layers may draw random numbers (Dropout, whatever its p, and the attention layers): the streams one
+    #: training step takes, counted once, at the parse. THE STREAM of such a layer at step s is s times this count plus
+    #: the layer's ORDER among them, never its place among all the layers (lane w1131; lane w1133's rule for a captured
+    #: program, autograd/program_replay_metadata.mojo): a layer that draws nothing, added, removed or fused, moves no mask
+    var draws: Int
 
     def __init__(out self):
+        self.draws = 0
         self.n_inputs = 0
         self.kinds = List[Int]()
         self.arg0 = List[Int]()
@@ -406,6 +412,15 @@ struct ModelSpec(Copyable, Movable):
             if self.kinds[i] == LAYER_DROPOUT and self.farg[i] > Float32(0):
                 return True
         return False
+
+    def draw_order(self, i: Int) -> Int:
+        """How many layers before layer `i` may draw random numbers: layer i's order among them (`draws`; i the layer
+        count: their number). Asked when a description is parsed or a plan is made, never in a step."""
+        var count = 0
+        for j in range(i):  # driver-loop: over layers (description metadata)
+            if self.kinds[j] == LAYER_DROPOUT or nn_attention_is(self.kinds[j]):
+                count += 1
+        return count
 
 
 def _layer_name(i: Int) -> String:
@@ -502,6 +517,7 @@ def parse_model(prog: List[Int], ptab: List[Float32], bare: Bool = False) raises
     if off == 0 and not bare:
         raise Error(MODEL_NO_PARAMETERS)
     s.n_params = off
+    s.draws = s.draw_order(n)
     return s^
 
 
@@ -852,6 +868,7 @@ def parse_model_v2(prog: List[Int], ptab: List[Float32], bare: Bool = False) rai
                         + "linear layer")
         s.out_width[len(s.out_width) - 1] = cur.count()
     s.n_params = off
+    s.draws = s.draw_order(s.n_layers())
     return s^
 
 
@@ -1222,7 +1239,7 @@ def model_forward[E: Exec](
 ) raises -> Tensor:
     """Record the model's forward on the tape from input x (B, n_inputs).
     Dropout acts only when `train`; `step` (the optimizer step) and the
-    layer index pick its masks. `rt` (lane p090n-kinds2): the address of the caller's BlockKindRuntime
+    layer's order among the layers that draw pick its masks. `rt` (lane p090n-kinds2): the address of the caller's BlockKindRuntime
     (autograd/nn_block_kinds.mojo) for a description with block kinds or a tied lm_head, made with
     nbk_runtime_setup and kept alive (and released) by the caller past the backward; 0 otherwise."""
     # Standalone callers may change their ModelSpec between calls. Only the
@@ -1894,6 +1911,8 @@ def _model_forward_prepared[E: Exec, T: _ForwardTopology](
     var outs = List[Tensor]()
     var h = x
     var i = 0
+    # the step's first random stream; each layer that may draw takes the next (`ModelSpec.draws`; inference draws nothing)
+    var draw = step * spec.draws
     while i < spec.n_layers():  # driver-loop: over layers
         var k = spec.kinds[i]
         comptime if T.HALF:
@@ -1949,11 +1968,11 @@ def _model_forward_prepared[E: Exec, T: _ForwardTopology](
             if train and spec.farg[i] > Float32(0):
                 comptime if HAS_DROPOUT:
                     # depends on lane ag-data (Tape.dropout): one mask per
-                    # (seed, step, layer), the same on every vendor
-                    h = tape.dropout(ex, h, spec.farg[i], seed,
-                                     step * spec.n_layers() + i)
+                    # (seed, step, order among the layers that draw), the same on every vendor
+                    h = tape.dropout(ex, h, spec.farg[i], seed, draw)
                 else:
                     raise Error("model fit: Dropout is not available in this build")
+            draw += 1
         elif k == LAYER_RESIDUAL:
             var src = x if spec.arg0[i] == -1 else outs[spec.arg0[i]]
             h = tape.add(ex, h, src)
@@ -1985,6 +2004,7 @@ def _model_forward_v2[E: Exec, T: _ForwardTopology](
     var outs = List[Tensor]()
     var h = x0
     var i = 0
+    var draw = step * spec.draws  # (as `_model_forward_prepared`)
     while i < topology.layer_stop():  # driver-loop: over layers
         var k = spec.kinds[i]
         var xa = SPEC2_ARGS * i
@@ -2040,9 +2060,10 @@ def _model_forward_v2[E: Exec, T: _ForwardTopology](
         elif k == LAYER_DROPOUT:
             if train and spec.farg[i] > Float32(0):
                 comptime if HAS_DROPOUT:
-                    h = tape.dropout(ex, h, spec.farg[i], seed, step * spec.n_layers() + i)
+                    h = tape.dropout(ex, h, spec.farg[i], seed, draw)
                 else:
                     raise Error("model fit: Dropout is not available in this build")
+            draw += 1
         elif k == LAYER_RESIDUAL:
             var src = x0 if spec.arg0[i] == -1 else outs[spec.arg0[i]]
             h = tape.add(ex, h, src)
@@ -2138,7 +2159,8 @@ def _model_forward_v2[E: Exec, T: _ForwardTopology](
             var msrc = nn_attention_source(k, spec.xargs, i)
             var mem = h if msrc == NN_MHA_SELF else (x0 if msrc == -1 else outs[msrc])
             h = nn_attention_forward(tape, ex, k, spec.xargs, i, spec.farg[i], spec.in_shape[i], P, Gr,
-                                     spec.param_off[i], h, mem, train, seed, step * spec.n_layers() + i, lengths)
+                                     spec.param_off[i], h, mem, train, seed, draw, lengths)
+            draw += 1
         # nn-attention end
         elif is_block(k):
             var other: Optional[Tensor] = None
@@ -3404,16 +3426,17 @@ def _fit_period_checkpoint[E: Exec](
     words, and the training state with the position (epoch `epoch`, next batch `next_batch`, the partial curve
     sum). Once a period, never per batch. `amp` (lane w1065): the AMP instance's period, whose scaler's words are
     written as its end writes them (`amp_cell`'s; cleared for autocast alone, a null cell)."""
-    ex.sync()
-    ex.download(Pio, P, np_)
-    ex.download(Mio, s1, np_)
-    ex.download(Vio, s2, np_)
+    # (lane w1131: every copy queued behind the steps that write it, one wait for all; a wait of its own each before)
+    ex.download_async(Pio, P, np_)
+    ex.download_async(Mio, s1, np_)
+    ex.download_async(Vio, s2, np_)
     if three:
-        ex.download(FP(unsafe_from_address=Wio), s3, np_)
+        ex.download_async(FP(unsafe_from_address=Wio), s3, np_)
     if resume and start > 0:
         unsafe_memcpy(dest=curve, src=curve_prev, count=start)
     if n_done > 0:
-        ex.download(curve.unsafe_offset(start), dcurve, n_done)
+        ex.download_async(curve.unsafe_offset(start), dcurve, n_done)
+    ex.sync()
     St[unsafe_offset=FS_VALID] = 1
     St[unsafe_offset=FS_EPOCH] = Int64(epoch)
     St[unsafe_offset=FS_STEP] = Int64(step)
@@ -4332,10 +4355,15 @@ def _model_fit_state[
         if step_classes:
             # lane care-2-neural: the class-index flag word, read by this sync (no wait added)
             ex.download_async(FP(unsafe_from_address=Int(word.unsafe_ptr())), dY.unsafe_offset(N * TW), 1)
-    ex.sync()
-    comptime if stepped:
-        if step_classes:
+            ex.sync()
             model_step_class_refuse(word[0], cfg.target, O)
+        else:
+            # lane w1131: a step with no word to read here queues its batch behind its uploads and waits at its end alone
+            # (a caller's training loop paid this wait at every step); the planned step's devices start from a drained one
+            comptime if planned:
+                ex.sync()
+    else:
+        ex.sync()
     # lane dist-train: the planned instance's per-device state, placed ONCE a fit, after rank 0's setup drained
     # (THE FIT PLAN); nothing for the other instances
     # lane driver-gaps: the call's per-device state (FitReplicaSet: the replicas, rank 0's shard gradient and landing
@@ -4940,7 +4968,7 @@ def _model_fit_state[
         var v = validation.value().copy()
         ex.sync()
         loop_record = fit_loop_stop(loop_start, n_iter)
-        ex.download(v.curve, vcurve, n_iter)
+        ex.download_async(v.curve, vcurve, n_iter)  # (lane w1131: lands with the parameters, at the one wait below)
         v.result[unsafe_offset=0] = Int64(n_iter)
         v.result[unsafe_offset=1] = Int64(start + monitor.best_epoch)
         if restore:
@@ -4966,31 +4994,38 @@ def _model_fit_state[
     # Removed (lane p090n-bytelm2): the copied form of a session step (block kinds or an lm_head on a
     # device: three to four device-to-device copies of n_params words each way a call) and _views_weights are gone;
     # those kernels now read the session's buffers in place (autograd/block_step_ops.mojo _view).
-    ex.sync()
-    if not loop_record.recorded:
-        loop_record = fit_loop_stop(loop_start, n_iter)
-    fit_loop_publish(loop_words, loop_record)
+    # ONE WAIT FOR THE CALL'S ANSWERS (lane w1131): each array is copied behind the work that writes it
+    # (`Exec.download_async`) and one `sync` lands them all; each had a wait of its own. A fit's clock still stops at a
+    # wait that lands no array (the loop region holds loop work only); a training step has that one wait alone.
+    comptime if not stepped:
+        if not loop_record.recorded:
+            ex.sync()
+            loop_record = fit_loop_stop(loop_start, n_iter)
     if not on_session:
         # lane p090n-resident: a session keeps them (one Bool test a call; False for every fit)
-        ex.download(Pio, P, np_)
-        ex.download(Mio, s1, np_)
-        ex.download(Vio, s2, np_)
+        ex.download_async(Pio, P, np_)
+        ex.download_async(Mio, s1, np_)
+        ex.download_async(Vio, s2, np_)
         if three:
-            ex.download(FP(unsafe_from_address=Wio), s3, np_)
+            ex.download_async(FP(unsafe_from_address=Wio), s3, np_)
     comptime if stepped:
         # lane p090n-step: the batch's loss (train_step, loss_and_grads) and the gradient (loss_and_grads); the loss
         # curve is the fits' and stays as it is, and n_iter is 0, so St[FS_EPOCH] stays too (lane p090n-resident:
         # one loss word a batch of train_steps)
         if part != STEP_PART_APPLY:
-            ex.download(FP(unsafe_from_address=step_loss), dstep, n_batches)
+            ex.download_async(FP(unsafe_from_address=step_loss), dstep, n_batches)
         if grads_only:
-            ex.download(FP(unsafe_from_address=step_grads), Gr, np_)
+            ex.download_async(FP(unsafe_from_address=step_grads), Gr, np_)
         if part == STEP_PART_GRADS_X:  # lane w914: the inputs' gradient after the parameters'
-            ex.download(FP(unsafe_from_address=step_grads).unsafe_offset(np_), dxg, N * D)
+            ex.download_async(FP(unsafe_from_address=step_grads).unsafe_offset(np_), dxg, N * D)
     else:
         if resume and start > 0:
             unsafe_memcpy(dest=curve, src=curve_prev, count=start)
-        ex.download(curve.unsafe_offset(start), dcurve, n_iter)
+        ex.download_async(curve.unsafe_offset(start), dcurve, n_iter)
+    ex.sync()
+    comptime if stepped:
+        loop_record = fit_loop_stop(loop_start, n_iter)
+    fit_loop_publish(loop_words, loop_record)
     St[unsafe_offset=FS_VALID] = 1
     St[unsafe_offset=FS_EPOCH] = Int64(start + n_iter)
     St[unsafe_offset=FS_STEP] = Int64(step)
@@ -5251,6 +5286,24 @@ def predict_chunk_rows(spec: ModelSpec, N: Int, chunk: Int) -> Int:
     return c
 
 
+def _layers_write_whole(spec: ModelSpec) -> Bool:
+    """Whether every layer of `spec` is of a kind whose inference forward writes every word of each buffer it takes from
+    the tape before a kernel reads it, so that the tape may hand it storage that is not zeros (`Tape.take_unfilled`):
+    Linear (one GEMM over rows x cols, its activation in the same launch or in place), the activations and Softmax (one
+    launch over rows x cols, or over the rows, each whole), LayerNorm (the output, the rows' means and scales; its two
+    backward buffers are read by no inference), Dropout (the identity), Residual (one launch over the output), Reshape
+    and Flatten (views). Every other kind keeps the filled storage until its own reading says so. One pass over the
+    layer codes a call."""
+    for i in range(spec.n_layers()):  # driver-loop: over layers (description metadata)
+        var k = spec.kinds[i]
+        if k == LAYER_LINEAR or k == LAYER_RELU or k == LAYER_SIGMOID or k == LAYER_TANH or k == LAYER_SOFTMAX:
+            continue
+        if k == LAYER_LAYER_NORM or k == LAYER_DROPOUT or k == LAYER_RESIDUAL or k == LAYER_RESHAPE or k == LAYER_FLATTEN:
+            continue
+        return False
+    return True
+
+
 def _graph_admit(spec: ModelSpec, has_blocks: Bool) raises:
     """nf-leftovers-2: graph= is for a model with a graph layer (autograd/nn_graph_kinds.mojo)."""
     if not has_blocks or not ngk_has_graph_layer(spec.kinds):
@@ -5332,13 +5385,18 @@ def model_predict[E: Exec, T: _ForwardTopology = _ModelForwardTopology](
     var bs = predict_chunk_rows(spec, N, chunk)
     if X.rows != N or X.cols != D:
         raise Error("model predict: X must be (n_samples, " + String(D) + ")")
-    var dX = FP(unsafe_from_address=x_at) if x_at != 0 else ex.alloc(N * D)
+    # THE CALL'S STORAGE (lane w1131). A device executor takes its buffers from the sub-pool the last executor gave back
+    # (sequence/exec_device.mojo, the buffer pool), which outlives every call: a repeated predict makes no buffer, with
+    # no workspace a model would pin beside it. Each buffer below is written whole before it is read (X, the lengths and
+    # the weights by their upload, the output and the results by their launches), so none is filled with zeros first
+    # (`Exec.alloc_unfilled`: a fill was a launch over the buffer, one a buffer a call).
+    var dX = FP(unsafe_from_address=x_at) if x_at != 0 else ex.alloc_unfilled(N * D)
     if x_at == 0:
         upload_cast(ex, dX, X)  # the caller's array as it is (autograd/cast_ops.mojo)
     var dLen = dummy_ptr()
     if lengths:
         model_lengths_check(spec, lengths.value(), N, "predict")
-        dLen = ex.alloc(N)
+        dLen = ex.alloc_unfilled(N)
         ex.upload(dLen, lengths.value(), N)
     var P: FP
     # fp16-infer-2: the model's resident float16 block is read in place (rounded once, when it was built);
@@ -5347,10 +5405,15 @@ def model_predict[E: Exec, T: _ForwardTopology = _ModelForwardTopology](
     if resident:
         P = Pin
     else:
-        P = ex.alloc(spec.n_params)
+        P = ex.alloc_unfilled(spec.n_params)
         ex.upload(P, Pin, spec.n_params)
-    var dout = ex.alloc(N * O)
+    # rows that run as one chunk are answered from where the last layer wrote them; several chunks are gathered in one
+    # buffer (every row of it is written by its chunk's copy)
+    var whole = bs >= N
+    var dout = dummy_ptr() if whole else ex.alloc_unfilled(N * O)
     var tape = Tape()
+    if _layers_write_whole(spec):
+        tape.take_unfilled()
     var topology = T(spec)
     comptime if T.HALF:
         # fp16-infer-1: a layer with no autocast form is refused before any launch; then the float16-compute
@@ -5388,15 +5451,25 @@ def model_predict[E: Exec, T: _ForwardTopology = _ModelForwardTopology](
                 # fp16-infer-1: sigmoid runs in its input's dtype: a half output rounds once
                 if topology.half_final():
                     _half_round_inplace(tape, ex, out)
-        _copy(ex, dout.unsafe_offset(b0 * O), tape.value(out), B * O)
+        var answer = tape.value(out)
+        if whole and (x_at == 0 or Int(answer) < x_at or Int(answer) >= x_at + 4 * N * D):
+            dout = answer
+        else:
+            if whole:
+                # a model of views alone answers with X itself, here the member store's words, which are no buffer of
+                # this executor: they are copied into one
+                dout = ex.alloc_unfilled(N * O)
+            _copy(ex, dout.unsafe_offset(b0 * O), answer, B * O)
         b0 += B
     # lane small-fixes-1: the words written to dst are returned from the branch that wrote them (model_predict_native
     # read them back through a compare chain after the call). The code tests are ordered so that no transform of
     # before makes more compares than it did (PROBA2 1, ARGMAX 3, THRESHOLD 4, the raw outputs 2 where they made 3);
     # OUT_SEG_ARGMAX is the last branch.
+    # ONE WAIT (lane w1131): the answer's copy is queued behind the kernels that write it and its own wait lands it
+    # (`Exec.download`, `Exec.leave`); a wait of its own stood before each.
     var count: Int
     if transform == OUT_PROBA2:
-        var two = ex.alloc(N * 2)
+        var two = ex.alloc_unfilled(N * 2)
         var q = Args()
         q.p0 = dout
         q.p1 = two
@@ -5406,12 +5479,11 @@ def model_predict[E: Exec, T: _ForwardTopology = _ModelForwardTopology](
             # itself is already a half value, so its rounding is the identity); a float32 p keeps float32
             if topology.half_final():
                 _half_round_into(ex, two, two, N * 2)
-        ex.sync()
         _answer_down(ex, two, N * 2, dst, to)
         count = N * 2
     elif transform >= OUT_ARGMAX:
         if transform == OUT_ARGMAX:
-            var codes = ex.alloc(N)
+            var codes = ex.alloc_unfilled(N)
             var q = Args()
             q.p0 = dout
             q.p1 = codes
@@ -5421,7 +5493,7 @@ def model_predict[E: Exec, T: _ForwardTopology = _ModelForwardTopology](
             _codes_down(ex, codes, N, classes_addr, n_classes, class_itemsize, dst, to)
             count = N
         elif transform == OUT_THRESHOLD:
-            var codes = ex.alloc(N)
+            var codes = ex.alloc_unfilled(N)
             var q = Args()
             q.p0 = dout
             q.p1 = codes
@@ -5434,14 +5506,13 @@ def model_predict[E: Exec, T: _ForwardTopology = _ModelForwardTopology](
             # lane p090n-bytelm (admitted above): the vocabulary split inside each row as well as over rows on the
             # executor (agm_next_token_launch); only the N int32 ids come down
             var nt = _next_token_dims(spec)
-            var picks = ex.alloc(N)
+            var picks = ex.alloc_unfilled(N)
             var dpos: Optional[FP] = None
             if positions != 0:
-                var held = ex.alloc(N)
+                var held = ex.alloc_unfilled(N)
                 ex.upload(held, FP(unsafe_from_address=positions), N)
                 dpos = held
             agm_next_token_launch(ex, dout, picks, N, nt[0], nt[1], dpos)
-            ex.sync()
             ex.download(dst, picks, N)
             count = N
         else:
@@ -5449,18 +5520,16 @@ def model_predict[E: Exec, T: _ForwardTopology = _ModelForwardTopology](
             # int32 labels come down
             var cs = _seg_label_dims(spec)
             var pixels = N * cs[1]
-            var labels = ex.alloc(pixels)
+            var labels = ex.alloc_unfilled(pixels)
             var q = Args()
             q.p0 = dout
             q.p1 = labels
             q.i0 = cs[0]
             q.i1 = cs[1]
             ex.launch[OP_AGM_SEG_ARGMAX](q, pixels)
-            ex.sync()
             ex.download(dst, labels, pixels)
             count = pixels
     else:
-        ex.sync()
         _answer_down(ex, dout, N * O, dst, to)
         count = N * O
     blocks.release(ex)  # p090n-blocks (named here: the runtime lives past the last chunk's run)
@@ -5486,19 +5555,19 @@ def model_forward_train[E: Exec](
     var O = spec.out_features()
     if X.rows != N or X.cols != D:
         raise Error("model forward: X must be (n_samples, " + String(D) + ")")
-    var dX = ex.alloc(N * D)
+    # (lane w1131: model_predict's storage rule: each of these is written whole before it is read, or never read)
+    var dX = ex.alloc_unfilled(N * D)
     upload_cast(ex, dX, X)
     var blens = Optional[FP]()
     if lengths:
         model_lengths_check(spec, lengths.value(), N, "forward")
-        var dLen = ex.alloc(N)
+        var dLen = ex.alloc_unfilled(N)
         ex.upload(dLen, lengths.value(), N)
         blens = Optional[FP](dLen)
-    var P = ex.alloc(spec.n_params)
+    var P = ex.alloc_unfilled(spec.n_params)
     ex.upload(P, Pin, spec.n_params)
     # the parameters' gradient slots, as the fit's forward records them (no backward runs)
-    var Gr = ex.alloc(spec.n_params)
-    var dout = ex.alloc(N * O)
+    var Gr = ex.alloc_unfilled(spec.n_params)
     var tape = Tape()
     var topology = _ModelForwardTopology(spec)
     # lane p090n-kinds2: the block kinds' and tied heads' runtime, as the fit makes it (training mode: a tied head
@@ -5510,9 +5579,7 @@ def model_forward_train[E: Exec](
     tape.reset()
     var x = tape.variable(ex, dX, N, D, False)
     var out = _model_forward_prepared(tape, ex, spec, P, Gr, x, True, seed, step, topology, blens)
-    _copy(ex, dout, tape.value(out), N * O)
-    ex.sync()
-    ex.download(dst, dout, N * O)
+    ex.download(dst, tape.value(out), N * O)  # (from where the last layer wrote it; its own wait lands it)
     blocks.release(ex)  # p090n-kinds2 (named here: the runtime lives past the forward's run)
     tape.release(ex)
     return N * O
@@ -5542,19 +5609,19 @@ def model_backward_input[E: Exec](
     if pair and O != 1:
         raise Error("model backward: binary probabilities need a model with one output")
     var W = 2 if pair else O
-    var dX = ex.alloc(N * D)
+    var dX = ex.alloc_unfilled(N * D)
     upload_cast(ex, dX, X)
-    var dG = ex.alloc(N * W)
+    var dG = ex.alloc_unfilled(N * W)
     ex.upload(dG, G, N * W)
-    var dgx = ex.alloc(N * D)
-    var P = ex.alloc(spec.n_params)
+    var dgx = ex.alloc(N * D)  # (zeros: the answer where the output does not depend on X)
+    var P = ex.alloc_unfilled(spec.n_params)
     ex.upload(P, Pin, spec.n_params)
     # (an inference forward records no parameter's gradient; a block kind's own rule is still given a place of its own to
     # write, never the parameters the next chunk reads: audit w1106l)
     var Gr = ex.alloc(spec.n_params) if train or spec.version == SPEC2_VERSION else P
     var turn = dummy_ptr()
     if pair:  # d(sum G [1 - p, p]) / dp = G1 - G0: the rows times (-1, 1)
-        turn = ex.alloc(2)
+        turn = ex.alloc_unfilled(2)
         _fill(ex, turn, 1, Float32(-1))
         _fill(ex, turn.unsafe_offset(1), 1, Float32(1))
     var tape = Tape()
@@ -5589,8 +5656,7 @@ def model_backward_input[E: Exec](
         else:
             tape.backward_with_rules(ex, y, g, NeuralRules())
         b0 += B
-    ex.sync()
-    ex.download(dst, dgx, N * D)
+    ex.download(dst, dgx, N * D)  # (its own wait lands it, behind the backward that writes it)
     blocks.release(ex)  # (named here: the runtime lives past the last chunk's run)
     tape.release(ex)
     return N * D
@@ -5613,5 +5679,4 @@ def _codes_down[E: Exec](mut ex: E, codes: FP, N: Int, classes_addr: Int, n_clas
     if classes_addr != 0:
         gather_labels_device(ex, codes, N, classes_addr, n_classes, class_itemsize, to if to < 0 else Int(dst))
     else:
-        ex.sync()
         ex.download(dst, codes, N)

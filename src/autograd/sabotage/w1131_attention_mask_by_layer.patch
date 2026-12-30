@@ -1,0 +1,12 @@
+diff --git a/autograd/model.mojo b/autograd/model.mojo
+--- a/autograd/model.mojo
++++ b/autograd/model.mojo
+@@ -2159,7 +2159,7 @@
+             var msrc = nn_attention_source(k, spec.xargs, i)
+             var mem = h if msrc == NN_MHA_SELF else (x0 if msrc == -1 else outs[msrc])
+             h = nn_attention_forward(tape, ex, k, spec.xargs, i, spec.farg[i], spec.in_shape[i], P, Gr,
+-                                     spec.param_off[i], h, mem, train, seed, draw, lengths)
++                                     spec.param_off[i], h, mem, train, seed, step * spec.n_layers() + i, lengths)  # SABOTAGE w1131-attention-mask-by-layer (lane w1131a)
+             draw += 1
+         # nn-attention end
+         elif is_block(k):

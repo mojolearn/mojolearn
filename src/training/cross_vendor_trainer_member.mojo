@@ -365,16 +365,6 @@ def _put_texts(call: _CallPtr, name: String, bytes: List[UInt8]) raises:
     _put(call, name, MemberMatrix(Int(bytes.unsafe_ptr()), rows, len(bytes), SCHEMA_DTYPE_TEXT), 1)
 
 
-def _put_bytes_text(call: _CallPtr, name: String, bytes: List[UInt8]) raises:
-    """A JSON text output: one TEXT value (its bytes, then one NUL)."""
-    var held = List[UInt8](capacity=len(bytes) + 1)
-    for i in range(len(bytes)):  # cpu-route: one copy of a bounded metadata text, once per call
-        held.append(bytes[i])
-    held.append(UInt8(0))
-    _put(call, name, MemberMatrix(Int(held.unsafe_ptr()), 1, len(held), SCHEMA_DTYPE_TEXT), 1)
-    _ = len(held)
-
-
 # ================================================================ the training cell of LanguageModelTrainer(devices=)
 
 

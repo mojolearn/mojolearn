@@ -13,9 +13,9 @@
 # the segment directly (there is no backward to recompute for).
 #
 # BITS: the checkpointed run equals the plain run bit for bit, on every column. The recompute replays the same
-# nodes with the same kernels in the same order on the session's executor, and a dropout inside the segment
-# replays the SAME mask: its seed is derived from (its captured seed, the call's key, its node, the step) by
-# autograd/nn_scan.mojo scan_dropout_seed, never drawn again. The gradients are folded in the plain graph's order:
+# nodes with the same kernels in the same order on the session's executor, and a random operation inside the segment
+# replays the SAME draw: its seed is derived from (its captured seed, the call's key, its order among the segment's
+# random operations, the step) by autograd/nn_scan.mojo scan_dropout_seed, never drawn again. The gradients are folded in the plain graph's order:
 # the checkpoint is ONE custom tape node (tag NN_CKPT_TAG) at the segment's place in the graph, so every consumer
 # outside the segment contributes before it and after it exactly as before; its rule writes each input's whole
 # gradient in place (writes_total) and CONTINUES that gradient's fold: the recomputed leaf of an input points at the
@@ -76,8 +76,8 @@
 # The fingerprint is autograd/nn_scan.mojo scan_fingerprint (FNV-1a over every word after the first three except the
 # key, and every float); the session keeps each decoded segment under it (CkptCache: one dictionary read per call).
 # The key is the node's last word, advanced by a training replay like a dropout's counter
-# (autograd/program_replay_metadata.mojo `random`), so Program.fit draws new masks every minibatch; eagerly it is
-# Session.checkpoint's `counter=`.
+# (autograd/program_replay_metadata.mojo `random_key_advance`), so Program.fit draws new masks every minibatch; eagerly
+# it is Session.checkpoint's `counter=`.
 #
 # The handles of the node: the segment's inputs in order, then one tensor per parameter (Program.params order).
 # REFUSALS REVIEWED (lane fable-finalize): each stays, with its reason. An output that is an input or a parameter
@@ -96,15 +96,13 @@ from autograd.program import (
 )
 from autograd.rankn import ShapeN
 from autograd.nn_cbw import _split_nodes
-from autograd.nn_scan import scan_fingerprint, scan_key_of, scan_host_code_name
+from autograd.nn_scan import scan_draw_word, scan_fingerprint, scan_key_of, scan_host_code_name
 
 comptime OPS_CHECKPOINT = 119
 #: the tape tag of a checkpointed segment's node (CUSTOM + NN_CKPT_TAG), clear of every rule set's tags
 comptime NN_CKPT_TAG = 6880
 comptime CKPT_FORMAT = 1
 comptime CKPT_HEADER = 7
-#: autograd/ops_api.mojo OPS_DROPOUT (not imported: ops_api imports this module); ints [seed lo, seed hi, counter]
-comptime _CKPT_DROPOUT_CODE = 21
 #: record kinds: a Session.checkpoint segment, a scan with checkpoint_every
 comptime CKPT_KIND_SEGMENT = 0
 comptime CKPT_KIND_SCAN = 1
@@ -112,7 +110,8 @@ comptime CKPT_KIND_SCAN = 1
 
 struct CkptSeg(Movable):
     """One decoded checkpoint node, kept by its session for every later call with the same fingerprint: the
-    segment, its counts, each node's arguments split once, and its dropout nodes with their captured seeds."""
+    segment, its counts, each node's arguments split once, and its random operations, in creation order, with their
+    captured seeds."""
     var program: OpsProgram
     var n_out: Int
     var n_params: Int
@@ -319,10 +318,12 @@ def ckpt_decode(ints: List[Int], fs: List[Float32]) raises -> CkptSeg:
     ckpt_check_program(p)
     var got = CkptSeg()
     _split_nodes(p, got.node_ints, got.node_fs)
-    for k in range(p.n_nodes()):  # driver-loop: over the segment's nodes (dropout ones), once per decoded node
-        if p.code[k] == _CKPT_DROPOUT_CODE and len(got.node_ints[k]) >= 3:
+    for k in range(p.n_nodes()):  # driver-loop: over the segment's nodes (the random ones), once per decoded node
+        var word = scan_draw_word(p.code[k], got.node_ints[k])
+        if word >= 0:
             got.drop_nodes.append(k)
-            got.drop_seed.append((UInt64(got.node_ints[k][1]) << 32) | UInt64(got.node_ints[k][0] & 0xFFFFFFFF))
+            got.drop_seed.append(
+                (UInt64(got.node_ints[k][word + 1]) << 32) | UInt64(got.node_ints[k][word] & 0xFFFFFFFF))
     got.sparse = program_sparse_operands(p)
     got.program = p^
     got.n_out = n_out

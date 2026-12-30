@@ -1,0 +1,21 @@
+diff --git a/autograd/higher.mojo b/autograd/higher.mojo
+--- a/autograd/higher.mojo
++++ b/autograd/higher.mojo
+@@ -327,3 +327,4 @@
+     var grad_node = List[Int](length=nodes0, fill=-1)
+     grad_node[root] = s_at
++    var late = List[Int](length=nodes0, fill=-1)  # SABOTAGE w1133-recorded-gradient-late-first: later terms summed apart
+     try:
+@@ -359,5 +360,11 @@
+                     grad_node[parent] = c._index
+                 else:
+-                    grad_node[parent] = tape.add(ex, tape._handle(grad_node[parent]), c)._index
++                    if late[parent] < 0:
++                        late[parent] = c._index
++                    else:
++                        late[parent] = tape.add(ex, tape._handle(late[parent]), c)._index
++        for j in range(nodes0):
++            if late[j] >= 0:
++                grad_node[j] = tape.add(ex, tape._handle(grad_node[j]), tape._handle(late[j]))._index
+         # Differentiable leaves: an unreached one gets a recorded zero; each
+         # leaf's gradient buffer also receives the values (caller storage

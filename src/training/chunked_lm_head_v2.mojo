@@ -30,13 +30,7 @@ from training.chunked_lm_head_panel_math import (
 # dWeight). 1024 keeps the workspace bounded while quartering the launch
 # count versus the original 256-cell slice; chunk boundaries do not alter
 # any row/token fold order.
-# NN53: independently selectable storage/launch experiments, default OFF.
-# 512 halves panel storage; 2048 halves panel launches versus 1024. These
-# powers-of-two arise from workspace/launch tradeoffs, not a vocabulary row.
-# The canonical vocabulary loop and GEMM contraction are unchanged. Existing
-# chunked_lm_head_v2 must also be selected; no ordinary head changes profile.
-# All compilation/identity/quality/full-model A/B remain intentionally unrun.
-from training.chunked_lm_head_profile import NN53_CHUNK512, NN53_CHUNK2048, LM_HEAD_V2_CHUNK
+from training.chunked_lm_head_profile import LM_HEAD_V2_CHUNK
 comptime LM_HEAD_V2_TPB = 256
 
 

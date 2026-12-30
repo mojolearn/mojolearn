@@ -1,0 +1,12 @@
+diff --git a/sequence/exec_device.mojo b/sequence/exec_device.mojo
+--- a/sequence/exec_device.mojo
++++ b/sequence/exec_device.mojo
+@@ -537,7 +537,7 @@
+         pool.host_free[i] = True
+     var reg = X_SEQUENCE_POOLS.get_or_create_ptr()
+     _pools_lock(reg)
+-    var keep = pool.bytes > 0 and reg[].bytes + pool.bytes <= SEQ_POOL_BYTES
++    var keep = pool.bytes < 0 and reg[].bytes + pool.bytes <= SEQ_POOL_BYTES  # SABOTAGE w1131-pool-dropped (lane w1131)
+     if keep:
+         reg[].bytes += pool.bytes
+         reg[].idle.append(pool^)

@@ -300,9 +300,8 @@ comptime _NAME = "Sequential"
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
 comptime _NEW_FIXED = 2
-#: the C state table's family numbers this member reads handles of (core/member_families.mojo: NN_SESSION 62,
-#: NN_SEQUENTIAL 63; WIRE_WAVE1_CONTRACT.md A1)
-comptime _FAMILY_NN_SESSION = 62
+#: the C state table's family number this member reads handles of (core/member_families.mojo: NN_SEQUENTIAL 63;
+#: WIRE_WAVE1_CONTRACT.md A1)
 comptime _FAMILY_NN_SEQUENTIAL = 63
 # ---- the fit's option words (module note)
 comptime _FW_EPOCHS = 0
@@ -629,7 +628,8 @@ struct SeqMemberSlot(Copyable, Movable, Defaultable):
 # description's records' module / path / suffix (autograd/sequential_describe.mojo SeqLayer); with them the layout
 # changes lanes w640 / w640b made without a bump (SeqDesc's declared / layout / layout_by, the slot's training word)
 # V10 (lane w995): the kept wide plan's clip table
-comptime _STORE = MemberStore[SeqMemberSlot, "MojolearnSequentialMemberStoreV10", 10, "Sequential", _CHUNK, _INDEX_SPAN]
+# V11 (lane w1131): the kept wide plan's random streams (`WidePlan.draw`, and its description's `ModelSpec.draws`)
+comptime _STORE = MemberStore[SeqMemberSlot, "MojolearnSequentialMemberStoreV11", 11, "Sequential", _CHUNK, _INDEX_SPAN]
 comptime _SlotP = MutPointer[SeqMemberSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
 

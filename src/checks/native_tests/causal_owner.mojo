@@ -1,14 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""The typed rules of the CausalLM model owner's words (core/causal_owner.mojo).
-
-Also the decode state's words: the state check's four refusals in the
-door's order and the in-place check of one state buffer.
+"""The typed rules of the CausalLM core model's words (transformer/causal_owner.mojo).
 
 Host work, no Python and no device: the position check keeps its three
-refusals in their order, and the model halves of the engine selection and of
-the resident admission answer as the door's record reads did. The cases are
+refusals and the state check its four, in their order, and the resident
+admission answers on the model's words. The cases are
 a few word compares each (microseconds together), so they run in one unit:
 splitting them across the host pool would cost more than the work.
 
@@ -17,16 +14,9 @@ case, then the test-and-set under contention: every host worker tries to
 take ONE word many times, and no two are ever inside it together.
 """
 from std.testing import TestSuite
-from transformer.causal_layer_run import (
-    CAUSAL_LAYER_TRANSFORMER, CAUSAL_LAYER_MAMBA1, CAUSAL_LAYER_MAMBA2, CAUSAL_LAYER_OTHER,
-)
+from transformer.causal_layer_run import CAUSAL_LAYER_TRANSFORMER, CAUSAL_LAYER_MAMBA2
 from transformer.causal_owner import (
-    CausalModelWords, causal_positions_admit, causal_engine_candidate, causal_resident_candidate,
-    causal_program_route, CAUSAL_ROUTE_PROGRAM,
-    CausalStateWords, CausalBufferWords, CausalLayerStateWords, causal_state_admit,
-    causal_state_buffer_used, causal_state_buffer_contiguous, causal_state_buffer_address,
-    CAUSAL_STATE_K, CAUSAL_STATE_V, CAUSAL_STATE_CONV, CAUSAL_STATE_AFFINE_B, CAUSAL_STATE_XBC,
-    CAUSAL_STATE_DTRAW, CAUSAL_STATE_BUFFERS,
+    CausalModelWords, causal_positions_admit, causal_resident_candidate, causal_state_refusals,
     CausalLeaseWord, causal_lease_load, causal_lease_take, causal_lease_release, causal_lease_expose,
     CAUSAL_LEASE_BUSY, CAUSAL_LEASE_EXPOSED, CAUSAL_LEASE_TAKEN, CAUSAL_LEASE_HELD, CAUSAL_LEASE_PRIVATE,
 )
@@ -45,15 +35,9 @@ def _refusal(words: CausalModelWords, has_state: Bool, have: Int, capacity: Int,
 
 def _local(kind: Int) -> CausalModelWords:
     var words = CausalModelWords()
-    words.generation = 1
     words.kind = kind
-    words.width = 8
-    words.vocab = 16
     words.layers = 2
     words.norm = True
-    words.primitives = True
-    words.provider = True
-    words.block_operations = kind == CAUSAL_LAYER_TRANSFORMER
     return words^
 
 
@@ -70,33 +54,6 @@ def run_admission_checks() raises:
     require(_refusal(words, True, 4, 5, 3) == "CausalLM: max_tokens or sequence exceeds max_positions", "limit before capacity")
     require(_refusal(words, True, 4, 5, 2) == "CausalLM: sequence exceeds allocated state capacity", "capacity")
     require(_refusal(words, True, 4, 6, 2) == "", "exactly full is admitted")
-    # engine: a local fp32 model of a known kind with both providers
-    require(causal_engine_candidate(_local(CAUSAL_LAYER_TRANSFORMER)), "transformer engine candidate")
-    require(causal_engine_candidate(_local(CAUSAL_LAYER_MAMBA2)), "mamba2 engine candidate")
-    require(not causal_engine_candidate(_local(CAUSAL_LAYER_OTHER)), "unknown kind")
-    var m1 = _local(CAUSAL_LAYER_MAMBA1)
-    require(not causal_engine_candidate(m1), "mamba1 without the plain profile")
-    m1.mamba1_profile = 1
-    require(causal_engine_candidate(m1), "mamba1 plain profile")
-    m1.mamba1_profile = 2
-    require(not causal_engine_candidate(m1), "mamba1 affine profile")
-    var held = _local(CAUSAL_LAYER_TRANSFORMER)
-    held.parallel = True
-    require(not causal_engine_candidate(held), "parallel model")
-    held.parallel = False
-    # lane fixed15-decode: the fixed15_v1 default (head and layers) runs the
-    # engine (host op 34 / device op 35, the linalg head), no longer the
-    # per-layer route
-    held.head_packed = True
-    held.fixed15 = True
-    require(causal_engine_candidate(held), "fixed15_v1 head and layers are engine candidates")
-    held.head_packed = False
-    held.fixed15 = False
-    held.provider = False
-    require(not causal_engine_candidate(held), "no layer provider")
-    held.provider = True
-    held.primitives = False
-    require(not causal_engine_candidate(held), "no primitives provider")
     # resident: a transformer with a norm and the resident entries
     var r = _local(CAUSAL_LAYER_TRANSFORMER)
     require(not causal_resident_candidate(r), "no resident entries")
@@ -114,111 +71,24 @@ def run_admission_checks() raises:
     require(not causal_resident_candidate(m2), "mamba is never resident")
 
 
-def run_program_route_checks() raises:
-    """Lane fixed15-decode (2026-11-25): the decode program's route word. A
-    GPU install's default CausalLM (fixed15_v1 head and layers, the planes
-    entry admitted) generates as the program, as fp32_v1 does; before, the
-    head and the layers were refused and every default read took the
-    per-token route."""
-    var g = _local(CAUSAL_LAYER_TRANSFORMER)
-    g.program_read = 0
-    g.norm_eps = 1e-6
-    require(causal_program_route(g, 2) == CAUSAL_ROUTE_PROGRAM, "fp32_v1 read is the program")
-    g.head_packed = True
-    g.fixed15 = True
-    g.planes = True
-    require(causal_program_route(g, 2) == CAUSAL_ROUTE_PROGRAM, "fixed15_v1 default read is the program")
-    g.head_packed = False
-    require(causal_program_route(g, 2) == CAUSAL_ROUTE_PROGRAM, "fixed15_v1 layers with an fp32_v1 head")
-    g.head_packed = True
-    g.planes = False
-    require(causal_program_route(g, 2) == "fixed15_v1 without the planes entry", "no planes entry")
-    g.planes = True
-    g.parallel = True
-    require(causal_program_route(g, 2) == "distributed execution", "distributed")
-    g.parallel = False
-    g.program_read = -1
-    require(causal_program_route(g, 2) == "no GPU decode program in this install", "CPU install")
-    g.program_read = 0
-    require(causal_program_route(g, 0) == "a model without layers", "no layers")
-    var o = _local(CAUSAL_LAYER_OTHER)
-    o.program_read = 0
-    require(causal_program_route(o, 2) == "layer kind", "unknown kind")
-
-
-def _state_refusal(model: CausalModelWords, state: CausalStateWords, batch: Int, length: Int) -> String:
+def _state_refusal(model: CausalModelWords, same_model: Bool, usable: Bool, state_batch: Int, batch: Int,
+                   length: Int) -> String:
+    """The check of a state of two layers at 4 tokens with room for 10."""
     try:
-        causal_state_admit(model, state, batch, length)
-    except error:
-        return String(error)
-    return String("")
-
-
-def _buffer_refusal(buffer: CausalBufferWords, expected: List[Int]) -> String:
-    try:
-        _ = causal_state_buffer_address(buffer, expected, "k_cache")
+        causal_state_refusals(model, same_model, usable, state_batch, 2, 4, 10, batch, length)
     except error:
         return String(error)
     return String("")
 
 
 def run_state_checks() raises:
-    # the state check: four refusals in the door's order
+    # the state check: four refusals in their order
     var model = _local(CAUSAL_LAYER_TRANSFORMER)
-    model.generation = 7
-    var state = CausalStateWords()
-    state.model_generation = 7
-    state.layers = 2
-    state.batch = 3
-    state.capacity = 10
-    state.positions = 4
-    require(_state_refusal(model, state, 3, 6) == "", "a bound usable state with room")
-    require(_state_refusal(model, state, 3, 7) == "CausalLM: sequence exceeds allocated state capacity", "capacity")
-    state.batch = 2
-    require(_state_refusal(model, state, 3, 7) == "CausalLM: state batch/layer counts disagree with model and input", "batch before positions")
-    state.usable = False
-    require(_state_refusal(model, state, 3, 7) == "CausalLM: state lost after a failed call; reset or restore it", "lost before counts")
-    state.model_generation = 6
-    require(_state_refusal(model, state, 3, 7) == "CausalLM: state belongs to another model", "another model first")
-    # which buffers a layer kind has
-    require(causal_state_buffer_used(CAUSAL_LAYER_TRANSFORMER, CAUSAL_STATE_K)
-            and causal_state_buffer_used(CAUSAL_LAYER_TRANSFORMER, CAUSAL_STATE_V)
-            and not causal_state_buffer_used(CAUSAL_LAYER_TRANSFORMER, CAUSAL_STATE_CONV), "transformer caches")
-    require(causal_state_buffer_used(CAUSAL_LAYER_MAMBA1, CAUSAL_STATE_AFFINE_B)
-            and not causal_state_buffer_used(CAUSAL_LAYER_MAMBA1, CAUSAL_STATE_XBC), "mamba1 buffers")
-    require(causal_state_buffer_used(CAUSAL_LAYER_MAMBA2, CAUSAL_STATE_DTRAW)
-            and not causal_state_buffer_used(CAUSAL_LAYER_MAMBA2, CAUSAL_STATE_AFFINE_B)
-            and not causal_state_buffer_used(CAUSAL_LAYER_OTHER, CAUSAL_STATE_K), "mamba2 buffers")
-    var layer = CausalLayerStateWords()
-    require(len(layer.buffers) == CAUSAL_STATE_BUFFERS and not layer.buffers[CAUSAL_STATE_K].admitted, "empty slots")
-    # one buffer: the in-place check's refusals in the door's order
-    var expected: List[Int] = [2, 3, 4]
-    var buffer = CausalBufferWords()
-    require(_buffer_refusal(buffer, expected) == "CausalLM: state buffer k_cache is missing; allocate_state() makes a complete state", "missing")
-    buffer.present = True
-    buffer.contiguous = True
-    require(_buffer_refusal(buffer, expected) == "CausalLM: state buffer k_cache must be writable C-contiguous float32 (it is updated in place)", "layout")
-    buffer.writable = True
-    var short: List[Int] = [2, 3]
-    buffer.shape = short^
-    buffer.shape_text = String("(2, 3)")
-    require(_buffer_refusal(buffer, expected) == "CausalLM: state buffer k_cache has shape (2, 3), want (2, 3, 4)", "rank")
-    buffer.shape = expected.copy()
-    buffer.nbytes = 95
-    require(_buffer_refusal(buffer, expected) == "CausalLM: state buffer k_cache span differs from its shape", "span")
-    buffer.nbytes = 96
-    buffer.address = 4096
-    require(_buffer_refusal(buffer, expected) == "", "admitted")
-    require(causal_state_buffer_address(buffer, expected, "k_cache") == 4096, "address")
-    causal_state_buffer_contiguous(buffer)
-    causal_state_buffer_contiguous(CausalBufferWords())
-    buffer.contiguous = False
-    var refused = String("")
-    try:
-        causal_state_buffer_contiguous(buffer)
-    except error:
-        refused = String(error)
-    require(refused == "generation: internal model and state arrays must be C-contiguous", "contiguity")
+    require(_state_refusal(model, True, True, 3, 3, 6) == "", "a bound usable state with room")
+    require(_state_refusal(model, True, True, 3, 3, 7) == "CausalLM: sequence exceeds allocated state capacity", "capacity")
+    require(_state_refusal(model, True, True, 2, 3, 7) == "CausalLM: state batch/layer counts disagree with model and input", "batch before positions")
+    require(_state_refusal(model, True, False, 2, 3, 7) == "CausalLM: state lost after a failed call; reset or restore it", "lost before counts")
+    require(_state_refusal(model, False, False, 2, 3, 7) == "CausalLM: state belongs to another model", "another model first")
 
 
 comptime _LEASE_TASKS = 64
@@ -308,10 +178,6 @@ def test_admission() raises:
 
 def test_state() raises:
     run_state_checks()
-
-
-def test_program_route() raises:
-    run_program_route_checks()
 
 
 def test_lease() raises:

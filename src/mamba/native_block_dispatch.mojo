@@ -5,7 +5,7 @@
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from std.sys.compile import is_defined
 from mamba.native_tape_dispatch import mamba_tape_operation
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError, MAMBA_BLOCK_ABI_NAME
+from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
 from mamba.impl.modules.afn_defines import IDN_MAMBA3_REPORTS_ON_REQUEST
 from mamba.mamba3_shape import Mamba3Dims
@@ -324,16 +324,3 @@ def mamba_block_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int
     except problem:
         native_descriptor_report(problem, context, sink)
         return 1
-
-
-struct NativeMambaBlockAPI(Defaultable, Movable):
-    var name: String
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.name = String(MAMBA_BLOCK_ABI_NAME)
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(mamba_block_v1)
-
-
-comptime NATIVE_MAMBA_BLOCK_API = SharedSlot[NativeMambaBlockAPI, ("MojolearnMambaBlockNativeAPIIdenticalV3" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnMambaBlockNativeAPIFastV3")]

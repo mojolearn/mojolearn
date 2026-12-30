@@ -8,5 +8,5 @@ diff --git a/ensemble/meta_pipeline_run.mojo b/ensemble/meta_pipeline_run.mojo
 -    if asked == MEMBER_OP_TRANSFORM and member_said_sparse(plans[target], inner):
 +    if False:  # SABOTAGE w845-pipeline-sparse-step: the last step's sparse answer is not said
          call.dst.dtype |= MEMBER_OUTPUTS_SPARSE  # the last step's transform is a sparse matrix, so the Pipeline's is
-         if member_writes_csr(plans[target]) or (inner.dst.dtype & MEMBER_OUTPUTS_ENTRIES) != 0:
+         if member_writes_csr(plans[target], chain.steps[place].mask) or (inner.dst.dtype & MEMBER_OUTPUTS_ENTRIES) != 0:
              call.dst.dtype |= MEMBER_OUTPUTS_ENTRIES  # ... and that step (or a Pipeline there) writes its entries itself

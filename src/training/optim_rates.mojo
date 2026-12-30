@@ -86,9 +86,6 @@ struct OptimRates(Movable, Defaultable):
     def set_lr(mut self, g: Int, x: Float64):
         self.rates[g * RATES_PER_GROUP] = x
 
-    def momentum_of(self, g: Int) -> Float64:
-        return self.rates[g * RATES_PER_GROUP + 1]
-
     def set_momentum(mut self, g: Int, x: Float64):
         self.rates[g * RATES_PER_GROUP + 1] = x
 

@@ -19,7 +19,6 @@ it before the split; the plain word copies run with it held, as before.
 """
 from std.atomic import Atomic, Ordering
 from std.math import sqrt
-from std.memory import unsafe_memcpy
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_leased_call
 from sequence.lengths import recurrent_length_valid
@@ -144,25 +143,8 @@ def xseq_run_opt_adagrad(kind: Int, lr_decay: Float64, eps: Float64, weight_deca
 
 # ---------------------------------------------------------------- recurrent models
 
-def xseq_run_rnn_cell(cell: String, tanh: Bool, relu: Bool) raises -> Int:
-    """`_RecurrentBase._cell()`: the binding's cell code; `tanh` / `relu` are
-    the plain RNN's nonlinearity tests (read only for `cell == "rnn"`)."""
-    if cell == "rnn":
-        if tanh:
-            return 0
-        if relu:
-            return 1
-        raise Error("nonlinearity must be 'tanh' or 'relu' (nn.RNN)")
-    return 2 if cell == "lstm" else 3
-
-
 def xseq_run_rnn_gates(cell: Int) -> Int:
     return 4 if cell == 2 else (3 if cell == 3 else 1)
-
-
-def xseq_run_rnn_rank_check(rank: Int) raises:
-    if rank != 3:
-        raise Error("ValueError: X must be 3-D: (n_samples, n_timesteps, n_features)")
 
 
 def xseq_run_rnn_dims_check(n: Int, steps_t: Int) raises:
@@ -291,20 +273,6 @@ def xseq_run_mlp_hidden_check(hidden: List[Int]) raises:
     for i in range(len(hidden)):  # driver-loop: over hidden layer sizes
         if hidden[i] < 1:
             raise Error("hidden_layer_sizes must be > 0")
-
-
-def xseq_run_mlp_out_name(code: Int) -> String:
-    if code == 0:
-        return "identity"
-    if code == 1:
-        return "logistic"
-    if code == 2:
-        return "tanh"
-    if code == 3:
-        return "relu"
-    if code == 5:
-        return "exp"
-    return "softmax"
 
 
 def xseq_run_mlp_sizes(d: Int, hidden: List[Int], o: Int) -> List[Int]:
@@ -441,18 +409,6 @@ def xseq_run_mlp_check_order(address: Int, rows: Int) raises:
             raise Error("ValueError: invalid row index in saved MLP shuffle order")
 
 
-def xseq_run_copy_f32(dst: Int, src: Int, count: Int):
-    """`count` float32 words from `src` to `dst` (byte addresses)."""
-    if count:
-        unsafe_memcpy(dest=XseqRunF32P(unsafe_from_address=dst), src=XseqRunF32P(unsafe_from_address=src),
-                      count=count)
-
-
-def xseq_run_mlp_layers_check(layers: Int, intercepts: Int) raises:
-    if layers < 1 or intercepts != layers:
-        raise Error("ValueError: MLP fitted weights require matching nonempty layer lists")
-
-
 def xseq_run_mlp_layer_check(weight_shape: List[Int], bias_shape: List[Int], input_width: Int) raises:
     """One admitted fitted layer: a matrix and a vector that continue the
     layout from `input_width`."""
@@ -461,23 +417,6 @@ def xseq_run_mlp_layer_check(weight_shape: List[Int], bias_shape: List[Int], inp
     var fo = weight_shape[1]
     if weight_shape[0] != input_width or fo < 1 or bias_shape[0] != fo:
         raise Error("ValueError: MLP fitted parameter shapes do not match the layer layout")
-
-
-def xseq_run_mlp_pack(dst: Int, weights: List[Int], weight_counts: List[Int], biases: List[Int],
-                      bias_counts: List[Int]):
-    """Pack the fitted layers, w then b of each layer, into the float32
-    block at `dst`."""
-    var offset = 0
-    for l in range(len(weights)):  # driver-loop: over network layers
-        xseq_run_copy_f32(dst + 4 * offset, weights[l], weight_counts[l])
-        offset += weight_counts[l]
-        xseq_run_copy_f32(dst + 4 * offset, biases[l], bias_counts[l])
-        offset += bias_counts[l]
-
-
-def xseq_run_mlp_output_check(output_width: Int, n_outputs: Int) raises:
-    if output_width != n_outputs:
-        raise Error("ValueError: MLP output weights differ from n_outputs_")
 
 
 @fieldwise_init

@@ -130,14 +130,6 @@ def builtin_unicode_classes() raises -> UnicodeClasses:
     )
 
 
-def load_unicode_classes(path: String) raises -> UnicodeClasses:
-    """A range table from a file in the same text format, for tools."""
-    var text: String
-    with open(path, "r") as f:
-        text = f.read()
-    return parse_unicode_classes(text, path)
-
-
 def parse_unicode_classes(text: String, path: String) raises -> UnicodeClasses:
     """Parse the range table text. Refuses a non-ascending or overlapping
     table BY POSITION rather than trusting the generator, because the binary

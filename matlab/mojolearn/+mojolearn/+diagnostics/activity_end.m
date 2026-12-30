@@ -1,5 +1,5 @@
 function varargout = activity_end(varargin)
-%ACTIVITY_END  Stop this library's activity record and return what it counted since activity_begin: the format word, the launch, upload, download and host-task counts and the names of the kernels and host routines with their counts, as a JSON object.
+%ACTIVITY_END  Stop this library's activity record and return what it counted since activity_begin: the format word, the launch, upload, download and host-task counts, the waits, buffers and fills of the executor a Sequential's call ran on (executor_waits, executor_buffers, executor_buffers_made, executor_fills), and the names of the kernels and host routines with their counts, as a JSON object.
 %   [value] = mojolearn.diagnostics.activity_end(, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   Outputs, in this order: value

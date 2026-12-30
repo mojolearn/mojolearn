@@ -352,7 +352,6 @@ def _swi_run[E: Exec, T: _ForwardTopology](
         # launch; a model ending in a float32-list layer keeps float32
         if topology.half_final():
             _half_round_into(ex, result, result, N * OC * PS)
-    ex.sync()
     ex.download(dst, result, N * OC * PS)
     blocks.release(ex)  # p090n-kinds2 (named here: the runtime lives past the last window's run)
     tape.release(ex)

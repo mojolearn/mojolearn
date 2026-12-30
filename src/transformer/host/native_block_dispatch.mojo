@@ -2,15 +2,13 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # CPU training entry table: same provider transport, original host numerical
 # owners. Inference-only and training-host implementations remain distinct.
-from checks.numerics import GLOBAL_NUMERIC_MODE
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError, TRANSFORMER_BLOCK_ABI_NAME
+from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
 from transformer.block_options import (
     BLOCK_BACKWARD_ADDRS, BLOCK_OPTION_ADDRS, BLOCK_OPTION_EXTRA_MAX, BlockOptions, block_options_whole,
     refuse_block_backward_addrs,
 )
 from transformer.transformer_host_binding_impl import _run_forward, _backward_run
-from core.shared_slot import SharedSlot
 from transformer.neural_entry_table import NEURAL_BLOCK_OPERATIONS, HOST_WEIGHTS_ADMITTED_OP_BIT
 
 
@@ -92,16 +90,3 @@ def transformer_host_block_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
     except problem:
         native_descriptor_report(problem, context, sink)
         return 1
-
-
-struct TransformerHostBlockAPI(Defaultable, Movable):
-    var name: String
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.name = String(TRANSFORMER_BLOCK_ABI_NAME)
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(transformer_host_block_v1)
-
-
-comptime NATIVE_TRANSFORMER_HOST_BLOCK_API = SharedSlot[TransformerHostBlockAPI, ("MojolearnTransformerHostBlockAPIIdenticalV3" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnTransformerHostBlockAPIFastV3")]

@@ -1,10 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
-# native-check: cpu gpu
+# native-check: gpu
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""One Mamba-1/2/3 session `decode` over N tokens equals N session `step`
-calls byte for byte (decode plan D2; lane tests-prune-remaining-models,
-2026-11-15; ported from
-`test_decode_n_tokens.py::test_mamba_decode_equals_the_steps`).
+"""One Mamba-1/2/3 resident session `decode` over N tokens equals N session
+`step` calls byte for byte, on a GPU column.
 
 Per kind, two sessions open on the same weights and a zero state. The first
 steps the fixture's L tokens one at a time; the second decodes them in two
@@ -14,38 +12,125 @@ word for word, then the reports (the last token's), every carried state
 piece and the carried integers (Mamba-2 buf_len, Mamba-3 buf_len and
 pending).
 
-  host column: the typed host-arm session mamba/mamba_decode_session_run.mojo
-    `MambaDecodeSessionRun` (`decode` against `step`), opened as
-    checks/native_tests/mamba_decode_sessions.mojo opens it;
-  device column: the resident program mamba/impl/mamba_block_program.mojo
-    `MambaBlockProgram` (`decode`: x uploaded once, the step op per token on
-    the device, y down in one copy), what the public
-    `Mamba{1,2,3}DecodeSession.decode` doors run.
+The session is the resident program mamba/impl/mamba_block_program.mojo
+`MambaBlockProgram` (`decode`: x uploaded once, the step op per token on the
+device, y down in one copy), what a block's `decode_session` runs on a GPU
+column. A CPU column's session is the block member's loop of steps; the verify
+tests identity.judged.mamba*-decode-session judge it on every column.
 
-Fixtures: the seeded corpus cases of mamba_decode_sessions.mojo `_Case`
-(Mamba-1 case 1, Mamba-2 case 1, Mamba-3 case 1; L = 4). The refusals
-(rows, closed) and the Transformer and Samba sessions stay in the Python
-file (their decode arms are Python-assembled).
+Fixtures: the seeded corpus cases the other Mamba checks use (Mamba-1 corpus
+case 1, Mamba-2 corpus case 1, Mamba-3 coverage case; L = 4).
 
-Host column: the three kinds are independent and run across host cores.
-Device column: the kinds run one after another on the process's one device
-context.
+The kinds run one after another on the process's one device context.
 """
 from std.memory import bitcast
-from autograd.block_step_ops import OPS_M1_STEP, OPS_M2_STEP, OPS_M3_STEP
-from checks.numerics import GLOBAL_NUMERIC_MODE
-from core.entry_table import EntryRef
-from mamba.mamba_state_entry_table import mamba_host_state_ref
-from mamba.host.neural_entry_host import publish_neural_mamba_host
-from mamba.mamba_decode_session_run import MambaDecodeSessionRun
+from autograd.block_step_ops import (
+    OPS_M1_STEP, OPS_M2_STEP, OPS_M3_STEP, block_state_sizes, m2_report_floats, m3_report_floats,
+)
 from mamba.impl.mamba_block_program import MambaBlockProgram
-from checks.native_tests.mamba_decode_sessions import _Case, _same_words
-from checks.native_tests.mamba3_output_coverage import m3_cov_addresses, m3_cov_token
+from mamba.checks.mamba_fixture import corpus_case, corpus_case_weights, corpus_case_x
+from mamba.checks.mamba2_fixture import m2_corpus_case, m2_case_weights, m2_case_x
+from checks.native_tests.mamba3_output_coverage import (
+    m3_cov_addresses, m3_cov_weights, m3_cov_shape, m3_cov_x, m3_cov_token, m3_cov_zero_state,
+)
 from std.testing import TestSuite
-from checks.native_tests.testsuite_cases import check_cases, require, CPU_COLUMN_BUILD, check_cases_serial
+from checks.native_tests.testsuite_cases import require, check_cases_serial
 
 
 comptime MAMBA_DECODE_N_KINDS = 3
+
+
+struct _Case(Movable):
+    var kind: Int
+    var b: Int
+    var l: Int
+    var dm: Int
+    var dt_lo: Float64
+    var dt_hi: Float64
+    var weights: List[List[Float32]]
+    var x: List[Float32]
+    var state_sizes: List[Int]
+    var report_sizes: List[Int]
+
+    def __init__(out self, kind: Int) raises:
+        var bb: Int
+        var ll: Int
+        var dm: Int
+        var dt_lo = 0.0
+        var dt_hi = 0.0
+        var weights = List[List[Float32]]()
+        var x: List[Float32]
+        var state_sizes: List[Int]
+        var report_sizes = List[Int]()
+        if kind == 1:
+            var c = corpus_case(1)
+            bb = c.b
+            ll = c.l
+            dm = c.d_model
+            var w = corpus_case_weights(1)
+            weights.append(w.norm_w.copy())
+            weights.append(w.w_in.copy())
+            weights.append(w.conv_w.copy())
+            weights.append(w.conv_b.copy())
+            weights.append(w.w_x.copy())
+            weights.append(w.w_dt.copy())
+            weights.append(w.b_dt.copy())
+            weights.append(w.a_log.copy())
+            weights.append(w.d_skip.copy())
+            weights.append(w.w_out.copy())
+            x = corpus_case_x(1)
+            var ints: List[Int] = [bb, dm]
+            state_sizes = block_state_sizes(OPS_M1_STEP, ints)
+        elif kind == 2:
+            var c = m2_corpus_case(1)
+            bb = c.b
+            ll = c.l
+            dm = c.d_model
+            dt_lo = Float64(c.dt_lo)
+            dt_hi = Float64(c.dt_hi)
+            var w = m2_case_weights(1)
+            weights.append(w.norm_w.copy())
+            weights.append(w.w_in.copy())
+            weights.append(w.conv_w.copy())
+            weights.append(w.conv_b.copy())
+            weights.append(w.dt_bias.copy())
+            weights.append(w.a_log.copy())
+            weights.append(w.d_skip.copy())
+            weights.append(w.gnorm_w.copy())
+            weights.append(w.w_out.copy())
+            x = m2_case_x(1)
+            var ints: List[Int] = [bb, dm]
+            state_sizes = block_state_sizes(OPS_M2_STEP, ints)
+            report_sizes.append(m2_report_floats(bb, dm))
+        else:
+            var shape = m3_cov_shape()
+            bb = shape[0]
+            ll = shape[1]
+            dm = shape[2]
+            weights = m3_cov_weights()
+            x = m3_cov_x()
+            state_sizes = List[Int]()
+            var zero = m3_cov_zero_state(bb, dm)
+            for i in range(len(zero)):  # small-loop(the ten Mamba-3 state pieces)
+                state_sizes.append(len(zero[i]))
+            report_sizes = m3_report_floats(bb, dm)
+        self.kind = kind
+        self.b = bb
+        self.l = ll
+        self.dm = dm
+        self.dt_lo = dt_lo
+        self.dt_hi = dt_hi
+        self.weights = weights^
+        self.x = x^
+        self.state_sizes = state_sizes^
+        self.report_sizes = report_sizes^
+
+
+def _same_words(a: List[Float32], b: List[Float32], what: String) raises:
+    require(len(a) == len(b), what + ": lengths differ")
+    for i in range(len(a)):  # small-loop(fixture piece words compared)
+        if bitcast[DType.uint32](a[i]) != bitcast[DType.uint32](b[i]):
+            raise Error(what + ": word " + String(i) + " is " + String(a[i]) + " vs " + String(b[i]))
 
 
 def _filled(n: Int) -> List[Float32]:
@@ -97,81 +182,6 @@ def _same_ints(a: List[Int], b: List[Int], what: String) raises:
                 + " vs " + String(b[k]))
 
 
-# ---- The host column ----
-def _open(c: _Case, entry: EntryRef) raises -> MambaDecodeSessionRun:
-    var names = List[String]()
-    var dims = List[List[Int]]()
-    for i in range(len(c.state_sizes)):  # small-loop(at most ten state pieces)
-        names.append("piece" + String(i))
-        dims.append(List[Int](length=1, fill=c.state_sizes[i]))
-    var report_dims = List[List[Int]]()
-    for i in range(len(c.report_sizes)):  # small-loop(at most four reports)
-        report_dims.append(List[Int](length=1, fill=c.report_sizes[i]))
-    var weights = List[List[Float32]]()
-    for i in range(len(c.weights)):  # small-loop(nine or ten weights)
-        weights.append(c.weights[i].copy())
-    return MambaDecodeSessionRun(c.kind, entry, c.b, c.dm, weights^, _zeros(c.state_sizes), names^,
-                                 dims^, report_dims^, dt_low=c.dt_lo, dt_high=c.dt_hi)
-
-
-def run_kind_cpu(entry: EntryRef, kind: Int) raises:
-    var c = _Case(kind)
-    var name = "Mamba" + String(kind) + " host session decode"
-    var b = c.b
-    var l = c.l
-    var dm = c.dm
-    var split = (l + 1) // 2
-    # N steps
-    var stepped = _open(c, entry)
-    var step_reports = _poisoned(c.report_sizes)
-    var step_addresses = m3_cov_addresses(step_reports)
-    var want = _filled(b * l * dm)
-    for t in range(l):  # driver-loop: over the fixture's decode tokens (each reads the state the last left)
-        var token = m3_cov_token(c.x, b, l, dm, t)
-        var y = _filled(b * dm)
-        stepped.step(Int(token.unsafe_ptr()), Int(y.unsafe_ptr()), step_addresses)
-        _put(want, y, b, l, dm, t, t + 1)
-        _ = token^
-        _ = y^
-    # two decode calls
-    var decoded = _open(c, entry)
-    var decode_reports = _poisoned(c.report_sizes)
-    var decode_addresses = m3_cov_addresses(decode_reports)
-    var got = _filled(b * l * dm)
-    var bounds: List[Int] = [0, split, l]
-    for k in range(2):  # driver-loop: over the two decode calls (the second continues the first's state)
-        var x = _chunk(c.x, b, l, dm, bounds[k], bounds[k + 1])
-        var y = _filled(b * (bounds[k + 1] - bounds[k]) * dm)
-        decoded.decode(Int(x.unsafe_ptr()), bounds[k + 1] - bounds[k], Int(y.unsafe_ptr()), decode_addresses)
-        _put(got, y, b, l, dm, bounds[k], bounds[k + 1])
-        _ = x^
-        _ = y^
-    _same_words(got, want, name + " y")
-    _same_pieces(decode_reports, step_reports, name + " reports")
-    _same_pieces(decoded.plan.parts, stepped.plan.parts, name + " state")
-    if kind != 1:
-        require(decoded.plan.q == stepped.plan.q, name + ": buffered tokens " + String(decoded.plan.q)
-                + " vs " + String(stepped.plan.q))
-    if kind == 3:
-        require(decoded.plan.pending == stepped.plan.pending, name + ": pending flag differs")
-    stepped.close()
-    decoded.close()
-    _ = step_addresses^
-    _ = step_reports^
-    _ = decode_addresses^
-    _ = decode_reports^
-    _ = c^
-
-
-def _run_cpu() raises:
-    publish_neural_mamba_host()
-    var entry = mamba_host_state_ref(Int(GLOBAL_NUMERIC_MODE))
-    def task(unit: Int) raises {imm entry}:
-        run_kind_cpu(entry, unit + 1)
-    check_cases("decode_n_tokens", MAMBA_DECODE_N_KINDS, task)
-
-
-# ---- The device column ----
 def _code(kind: Int) -> Int:
     if kind == 1:
         return OPS_M1_STEP
@@ -245,23 +255,15 @@ def run_kind_gpu(kind: Int) raises:
     _ = c^
 
 
-def _run_gpu() raises:
+def test_decode_n_tokens() raises:
     # check_cases_serial runs the cases in order: kinds share the one device context (module docstring)
     def ordered_case(unit: Int) raises:
         run_kind_gpu(unit + 1)
     check_cases_serial("decode_n_tokens", MAMBA_DECODE_N_KINDS, ordered_case)
 
 
-def test_decode_n_tokens() raises:
-    comptime if CPU_COLUMN_BUILD:
-        _run_cpu()
-    else:
-        _run_gpu()
-
-
 def main() raises:
-    # The tests by name, not discover_tests: discovery instantiates every function of the module, and the
-    # device column's functions do not compile in the host column build.
+    # The test by name, not discover_tests: discovery instantiates every function of the module.
     var suite = TestSuite()
     suite.test[test_decode_n_tokens]()
     suite^.run()

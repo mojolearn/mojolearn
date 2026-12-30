@@ -1,14 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""The sequence table's x_sequence glue entry and the metrics R^2 entry,
-reached natively (lane calltable-xseq, 2026-11-11).
+"""The x_sequence glue entry of the CPU column and the metrics R^2 entry,
+called through their C word layout (lane calltable-xseq, 2026-11-11).
 
-Ordered preconditions first (they share the one process table): callers
-refuse before publication, then the publications `_mojolearn_x_sequence_host`
-and `_mojolearn_metrics_host` make at module init, then a tier-key mismatch,
-a schema mismatch and an unknown operation refuse. Then one case per glue
-operation and per R^2 operation through the published pointer: literal
+Ordered preconditions first: the metrics table refuses before its
+publication, then an unknown operation of either entry refuses. Then one case per glue
+operation and per R^2 operation through the entry: literal
 closed forms where the body has one (constant Theta, Croston's flat
 forecast, Prophet's day conversion, a perfect R^2), word-for-word parity
 with the same body called directly otherwise, and for the operations whose
@@ -20,27 +18,22 @@ pool. Run in a fresh process (the first check needs unpublished tables).
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
-from core.entry_table import entry_ref_call, entry_ref_same
+from core.entry_table import EntryRef, entry_ref_call
 from std.memory import bitcast
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.native_descriptor_call import native_descriptor_call
 from core.xseq_entry_table import (
-    XseqEntryKey, xseq_glue_entry, xseq_glue_ref, xseq_table_entry, XSEQ_ENTRY_GLUE, XSEQ_GLUE_ABI, XS_OP_COUNT,
-    XS_THETA, XS_THETA_FORECAST, XS_CROSTON, XS_CROSTON_FORECAST, XS_ETS, XS_GARCH, XS_PROPHET_DAYS,
+    XS_OP_COUNT, XS_THETA, XS_THETA_FORECAST, XS_CROSTON, XS_CROSTON_FORECAST, XS_ETS, XS_GARCH, XS_PROPHET_DAYS,
     XS_PROPHET_FEATURES, XS_PROPHET_CHANGEPOINTS, XS_PROPHET_FIT, XS_PROPHET_PREDICT, XS_PROPHET_PREDICT_DAYS,
     XS_VAR_FIT, XS_VAR_FORECAST, XS_STL,
 )
 from metrics.metrics_entry_table import MetricsEntryKey, metrics_r2_entry, MR_R2, MR_R2_WEIGHTED, MR_OP_COUNT
 from sequence.exec import HostExec
 from sequence.xseq_glue import xseq_glue_run
-from sequence.xseq_glue_host import publish_x_sequence_host
+from sequence.xseq_glue_host import x_sequence_glue_host_v1
 from metrics.host.r2_entry_host import publish_metrics_r2_host, _r2_value, _r2_weighted_value
 
 comptime XSEQ_GLUE_CASES = 18
-
-
-def _key() -> XseqEntryKey:
-    return XseqEntryKey(Int(GLOBAL_NUMERIC_MODE), 0)
 
 
 def _mkey() -> MetricsEntryKey:
@@ -48,7 +41,7 @@ def _mkey() -> MetricsEntryKey:
 
 
 def _glue(op: Int, addrs: List[Int], ints: List[Int], floats: List[Float64]) raises -> Int:
-    return entry_ref_call(xseq_glue_ref(_key()), op, addrs, ints, floats)
+    return entry_ref_call(EntryRef(x_sequence_glue_host_v1, 0), op, addrs, ints, floats)
 
 
 def _direct(op: Int, addrs: List[Int], ints: List[Int], floats: List[Float64]) raises -> Int:
@@ -94,45 +87,14 @@ def _refusal_parity(op: Int, label: String) raises:
 def preconditions_unpublished() raises:
     var none = List[Int]()
     try:
-        _ = _glue(XS_THETA, none, none, List[Float64]())
-        raise Error("an unpublished sequence table did not refuse")
-    except problem:
-        _refuses(problem, "provider is not published")
-    try:
         _ = native_descriptor_call(metrics_r2_entry(_mkey()), MR_R2, none, none, List[Float64]())
         raise Error("an unpublished metrics R^2 table did not refuse")
     except problem:
         _refuses(problem, "provider is not published")
 
 
-def ref_resolution() raises:
-    """Lane entry-table-zero-alloc: the table resolves once into a ref that a
-    connection owner reuses (the same pointer and layout word every time),
-    and a layout mismatch refuses at resolution, never at a call."""
-    var first = xseq_glue_ref(_key())
-    var second = xseq_glue_ref(_key())
-    require(entry_ref_same(first, second), "x_sequence glue: a second resolution returned another entry")
-    try:
-        _ = xseq_table_entry(_key(), XSEQ_ENTRY_GLUE, String(XSEQ_GLUE_ABI), XS_OP_COUNT + 1)
-        raise Error("x_sequence glue: a layout mismatch did not refuse at resolution")
-    except problem:
-        require("did not refuse" not in String(problem), String(problem))
-        require("ABI schema differs" in String(problem), "x_sequence glue: unexpected refusal: " + String(problem))
-
-
-def preconditions_published() raises:
-    ref_resolution()
+def unknown_operations() raises:
     var none = List[Int]()
-    try:
-        _ = xseq_glue_entry(XseqEntryKey(1 - Int(GLOBAL_NUMERIC_MODE), 0))
-        raise Error("a mismatched tier key did not refuse")
-    except problem:
-        require("did not refuse" not in String(problem), String(problem))
-    try:
-        _ = xseq_table_entry(_key(), XSEQ_ENTRY_GLUE, String("mojolearn.sequence.other.v1"), XS_OP_COUNT)
-        raise Error("a mismatched schema did not refuse")
-    except problem:
-        _refuses(problem, "ABI schema differs")
     try:
         _ = _glue(XS_OP_COUNT, none, none, List[Float64]())
         raise Error("an unknown glue operation did not refuse")
@@ -294,12 +256,11 @@ def run_case(unit: Int) raises:
 
 
 def test_unpublished_then_published_cases() raises:
-    """One test, in this order: the preconditions and the publication come first (process-global), then the case table."""
+    """One test, in this order: the metrics table's precondition and publication come first (process-global), then the
+    case table."""
     preconditions_unpublished()
-    # The publications _mojolearn_x_sequence_host and _mojolearn_metrics_host make at module init.
-    publish_x_sequence_host()
     publish_metrics_r2_host()
-    preconditions_published()
+    unknown_operations()
     check_cases("run_case", XSEQ_GLUE_CASES, run_case)
 
 

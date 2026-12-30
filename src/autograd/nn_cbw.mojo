@@ -56,6 +56,7 @@ from std.memory import bitcast
 from autograd.program import (
     OpsProgram, PROGRAM_IN_FLOAT, PROGRAM_IN_IDS, program_words, program_from_words, same_shape, shape_text,
 )
+from autograd.program_random import program_node_random
 from autograd.rankn import ShapeN
 
 # The Session operation code (autograd/ops_api.mojo OPS_*), the tape tag of the
@@ -71,8 +72,9 @@ comptime _CBW_CKPT_CODE = 119
 comptime _CBW_SCAN_CKPT_CODE = 120
 #: Session.dropout's code (autograd/ops_api.mojo OPS_DROPOUT). fable-review-neural (2026-11-25 review): a dropout
 #: inside a custom operation's program would keep its captured key at every call, because a training replay
-#: advances the key of the OUTER program's random nodes only (autograd/program_runtime.mojo, node.random): the
-#: same mask every minibatch, silently. Refused at bind; the mask is drawn outside and passed in as an input.
+#: advances the key of the OUTER program's random nodes only (autograd/program_replay_metadata.mojo): the same mask
+#: every minibatch, silently. Refused at bind; the mask is drawn outside and passed in as an input. Lane w1133: so is
+#: every other operation that draws (`program_node_random`: randn_like, gamma_sample, poisson_sample, dmpnn ...).
 comptime _CBW_DROPOUT_CODE = 21
 comptime NN_CBW_TAG = 6860
 comptime NN_CBW_FORMAT = 1
@@ -267,6 +269,10 @@ def _check_program(p: OpsProgram, which: String) raises:
             raise Error("ValueError: custom_op: the " + which + " program holds a dropout (node " + String(k)
                         + "); its mask would repeat at every call. Apply Session.dropout outside the custom "
                         + "operation, or pass the mask in as an input")
+        if program_node_random(p.code[k]):
+            raise Error("ValueError: custom_op: the " + which + " program holds a random operation (node " + String(k)
+                        + "); its numbers would repeat at every call. Draw them outside the custom operation and "
+                        + "pass them in as an input")
 
 
 def cbw_bind(var forward: OpsProgram, var backward: OpsProgram, saved: List[Int], n_out: Int) raises -> CbwOp:

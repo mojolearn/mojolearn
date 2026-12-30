@@ -32,6 +32,7 @@ from sequence.model_resident_host import model_resident_host_resolve, model_resi
 from autograd.model import STEP_PART_SETTLE, STEP_PART_DROP  # lane p090n-resident
 from core.label_cast import host_unique_inverse_cast
 from sequence.model_live_host import model_live_host  # lane w605
+from core.launch_log import activity_counting, activity_executor  # lane w1131
 
 
 def model_native_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
@@ -59,6 +60,9 @@ def model_native_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: In
                 + "this entry serves (the estimators' fits and the layer operations have entries of their own)")
         else:
             var ex = HostExec()
+            var counted = activity_counting()  # lane w1131: as the device twin's
+            if counted:
+                ex.execution_profile_begin()
             var request = NativeModelRequest(op, aa, na, pp, np, ff, nf)
             if op == MODEL_FIT_LABELS:
                 var kind = request.label_kind()
@@ -89,6 +93,10 @@ def model_native_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: In
                 value = 0
             else:
                 value = model_request_execute(ex, op, request)
+            if counted:
+                var did = ex.execution_profile_end()  # (it waits once itself: not the call's)
+                activity_executor(did.sync_calls - 1, did.allocations, did.made, did.fill_calls, did.upload_calls,
+                                  did.upload_bytes, did.download_calls, did.download_bytes)
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[unsafe_offset=0] = value
         return 0
     except problem:

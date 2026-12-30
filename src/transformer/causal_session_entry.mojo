@@ -1,10 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""`_mojolearn_transformer`'s CausalLM session entry (lane
-causal-lm-sessions-native, 2026-11-11), family CAUSAL_SESSIONS_TRANSFORMER of
-`core/causal_lm_entry_table_sessions.mojo`.
+"""The Transformer CausalLM's session entry (the operations of
+transformer/causal_lm_entry_table_sessions.mojo).
 
-The resident generation sessions live in this image's state registries; a
+The resident generation sessions live in this entry's state registries; a
 caller holds handle words only. Every operation acquires its leases, then runs
 the existing session dispatch on the leased owners
 (`transformer/native_decode_dispatch.mojo`,
@@ -20,13 +19,12 @@ from std.memory.alloc import unsafe_alloc
 from std.memory import ArcPointer
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.state_registry import StateRegistry
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_abi import NativeDescriptorError
 from core.device_work_lock import DeviceWorkHold, device_work_entry
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
 from transformer.native_session_group import NativeSessionGroup
-from core.shared_slot import SharedSlot
 from transformer.causal_lm_entry_table_sessions import (
-    causal_session_handle_word, causal_session_handle_of, CAUSAL_SESSIONS_SCHEMA, CAUSAL_SESSIONS_OPERATIONS,
+    causal_session_handle_word, causal_session_handle_of, CAUSAL_SESSIONS_OPERATIONS,
     CAUSAL_SESSION_DECODE_CREATE, CAUSAL_SESSION_DECODE_OPEN, CAUSAL_SESSION_DECODE_OPEN15,
     CAUSAL_SESSION_DECODE_EXPORT, CAUSAL_SESSION_DECODE_LOAD, CAUSAL_SESSION_DECODE_CLOSE,
     CAUSAL_SESSION_LM_CREATE, CAUSAL_SESSION_LM_OPEN, CAUSAL_SESSION_LM_OPEN15,
@@ -282,17 +280,3 @@ def _causal_sessions_transformer_v1_body(op: Int, aa: Int, na: Int, pp: Int, np:
     except problem:
         native_descriptor_report(problem, context, sink)
         return 1
-
-
-struct NativeCausalSessionsAPI(Defaultable, Movable):
-    var name: String
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.name = String(CAUSAL_SESSIONS_SCHEMA)
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(causal_sessions_transformer_v1)
-
-
-comptime NATIVE_CAUSAL_SESSIONS_API = SharedSlot[NativeCausalSessionsAPI,
-    ("MojolearnCausalSessionsTransformerAPIIdenticalV1" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnCausalSessionsTransformerAPIFastV1")]

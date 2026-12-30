@@ -107,38 +107,40 @@ def o_conv_dw(
 
 
 # ---------------------------------------------------------------- 5702
-#: The oracle's own reading of the blocked-fold switch (x_cnn/ops.mojo
-#: BN_FOLD_BLOCK; lane idn-loss-norm-folds).
+#: Whether the build's BatchNorm statistics are the grid's (x_cnn/ops.mojo
+#: IDN_BN_GRID_STATS). Until lane w1134 this oracle still wrote the blocked
+#: fold the grid replaced on 2026-10-11.
 # TOMBSTONE: MOJOLEARN_BN_FOLD_BLOCK_OFF (DELETE-OLD-PATH: no A/B recorded for the old path) deleted 2026-11-15 by lane/expdel2-33-neural; code recoverable at c3d1c7865f.
 # Restore: git apply experiments/removed/MOJOLEARN_BN_FOLD_BLOCK_OFF.patch
 # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (umbrella old-path switch, EXP:2438 DELETED; non-owner sites) deleted 2026-11-15 by lane/expdel2-33-neural; code recoverable at c3d1c7865f.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-33-neural.patch; record in docs/TOMBSTONES.md.
-comptime O_BN_FOLD_BLOCK = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+comptime O_BN_GRID = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
 
 
-def _o_blocked_sum(v: List[Float32]) -> Float32:
-    """The channel fold's order (x_cnn/ops.mojo BN_FOLD_BLOCK): consecutive
-    blocks of B values (the smallest power of two >= 64 with B * B >= the
-    count), each an ascending chain from +0.0, the block sums then added
-    ascending from +0.0. One chain when the blocked fold is compiled out."""
+def _o_grid_sum(v: List[Float32]) -> Float32:
+    """The channel fold's order (x_cnn/ops.mojo IDN_BN_GRID_STATS), written
+    out: consecutive chunks of 1024 values, a chunk four consecutive values a
+    lane (each lane an ascending chain from +0.0), the 256 lane sums halved by
+    adding the upper half onto the lower until one is left, the chunk sums
+    then added ascending from +0.0. One chain when the grid is compiled out."""
     var count = len(v)
-    var B = count if count > 0 else 1
-    comptime if O_BN_FOLD_BLOCK:
-        B = 64
-        while B * B < count:
-            B *= 2
     var total = Float32(0)
-    var parts = List[Float32]()
-    var lo = 0
-    while lo < count:
-        var hi = min(lo + B, count)
-        var acc = Float32(0)
-        for j in range(lo, hi):
-            acc = ftz(acc + v[j])
-        parts.append(acc)
-        lo = hi
-    for b in range(len(parts)):
-        total = ftz(total + parts[b])
+    comptime if O_BN_GRID:
+        for lo in range(0, count, 1024):
+            var sums = List[Float32](length=256, fill=Float32(0))
+            for j in range(lo, min(lo + 1024, count)):
+                var lane = (j - lo) // 4
+                sums[lane] = ftz(sums[lane] + v[j])
+            while len(sums) > 1:
+                var half = len(sums) // 2
+                var folded = List[Float32](capacity=half)
+                for i in range(half):
+                    folded.append(ftz(sums[i] + sums[half + i]))
+                sums = folded^
+            total = ftz(total + sums[0])
+    else:
+        for j in range(count):
+            total = ftz(total + v[j])
     return total
 
 
@@ -154,14 +156,14 @@ def o_bn_stats(x: List[Float32], N: Int, C: Int, HW: Int, eps: Float32, alt: Boo
             var n = N - 1 - a if alt else a
             for k in range(HW):
                 xs.append(ftz(x[(n * C + c) * HW + k]))
-        var m = ftz(identical_div(_o_blocked_sum(xs), count))
+        var m = ftz(identical_div(_o_grid_sum(xs), count))
         var ds = List[Float32]()
         for a in range(N):
             var n = N - 1 - a if alt else a
             for k in range(HW):
                 var d = ftz(ftz(x[(n * C + c) * HW + k]) - m)
                 ds.append(ftz(identical_mul(d, d)))
-        var v = ftz(identical_div(_o_blocked_sum(ds), count))
+        var v = ftz(identical_div(_o_grid_sum(ds), count))
         mean.append(m)
         var_b.append(v)
         inv.append(ftz(identical_rsqrt(ftz(v + eps))))

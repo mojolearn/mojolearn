@@ -1,14 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""The dead-key ring of the native model records: released model identity
-words, kept for polling by the family stores keyed by model identity.
+"""The dead-key ring: released model identity words, kept for polling by the
+stores keyed by model identity.
 
-`bindings/py_model_records.mojo` posts a key here when a model's record
-is released; a store (the sequence resident store, the cluster/spectral
-resident table) keeps the last sequence word it drained and pulls the keys
-released since. Host-only, standard library only: no Python and no bindings
-import, so kernel modules can poll the ring without reaching the binding
-shell (the kernel-closure rule: bindings import kernels, never the reverse).
+A sequence member's FREE posts its key here (sequence/perf3_seq_resident_words.mojo
+`seq_resident_owner_died`); a store (the device store of fitted blocks, the
+host store of float16 blocks, the training sessions) keeps the last sequence
+word it drained and pulls the keys released since. Host-only, standard library only.
 """
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 

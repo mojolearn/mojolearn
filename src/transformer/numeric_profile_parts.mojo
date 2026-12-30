@@ -94,16 +94,6 @@ def np_part_index(name: String) -> Int:
     return -1
 
 
-def np_preset_mask(name: String) raises -> Int:
-    """The mask of a registered preset; anything else is refused by name."""
-    if name == "fixed15_v1":
-        return NP_MASK_FIXED15_V1
-    if name == "fp32_v1":
-        return NP_MASK_FP32_V1
-    raise Error("ValueError: mojolearn: numeric_profile preset " + name
-                + " has no parts table; presets: 'fixed15_v1', 'fp32_v1'")
-
-
 def np_mask_check(mask: Int) raises:
     """Refuse a mask no resolution can produce (a set attn_context bit or a
     bit beyond the table), by name."""

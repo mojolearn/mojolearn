@@ -10,7 +10,7 @@ from sequence.ops import FP, Args, OP_COPY, OP_SEQ_IOTA, OP_FILL, dummy_ptr
 from autograd.ops_api import OpsSession
 from autograd.program import OpsProgram, PROGRAM_IN_IDS, same_shape
 from autograd.program_choice import ProgramChoice, conditional_program
-from autograd.program_replay_metadata import PreparedProgramReplay
+from autograd.program_replay_metadata import PreparedProgramReplay, random_key_advance
 from autograd.rankn import ShapeN
 from autograd.tape import Tape, Tensor
 from autograd.cast_ops import upload_cast, upload_cast_i32
@@ -106,18 +106,21 @@ def replay_values_prepared[E: Exec & Movable & Deinitable](
     # node order. Integer/float arguments already belong to this native replay
     # inventory: no per-minibatch metadata copy or new scratch allocation.
     ref hs = prepared.handles
-    var stride = random_stride if random_stride > 0 else p.n_nodes()
+    # The random operations of one training step: this graph's, or (`random_stride`) those of both branches of a
+    # conditional fit. Their streams are numbered by creation order, never by node (autograd/program_replay_metadata.mojo).
+    var stride = random_stride if random_stride > 0 else prepared.randoms
     for k in range(p.n_nodes()):  # driver-loop: over captured operations
         hs.clear()
         for j in range(p.a_at[k], p.a_at[k + 1]):  # driver-loop: over node arguments
             var rf = p.args[j]
             hs.append(phs[-rf - 1] if rf < 0 else vals[rf])
         ref node = prepared.nodes[k]
-        if node.random:  # dropout, or a scan's key (nn-blocks-scan; autograd/program_replay_metadata.mojo)
+        if node.random_order >= 0:  # dropout, or a scan's key (nn-blocks-scan; autograd/program_replay_metadata.mojo)
             if step >= 0:
                 # Advance from the original captured key, never from the prior
-                # replay's updated counter. Preserve branch/node separation.
-                node.ints[len(node.ints) - 1] = node.original_last_int + (step * stride + random_offset + k)
+                # replay's updated counter. Preserve branch/operation separation.
+                node.ints[len(node.ints) - 1] = node.original_last_int + random_key_advance(
+                    step, stride, random_offset, node.random_order)
             elif len(node.ints) != 0:
                 # A later inference/predicate replay must see the original key.
                 node.ints[len(node.ints) - 1] = node.original_last_int
@@ -1177,7 +1180,6 @@ def _train_program_control[
     var no_grad = List[Bool](length=len(params) if conditional else 0, fill=False)
     var phs = List[Int]()
     var pred_params = List[Int]()
-    var branch_stride = p.n_nodes() + choice.otherwise.n_nodes() if conditional else 0
     # Graphs are immutable snapshots for this fit. Prepare their node metadata
     # once; neither predicate selection nor row counts alter those arguments.
     var body_replay = PreparedProgramReplay(p)
@@ -1186,6 +1188,8 @@ def _train_program_control[
     if conditional:
         predicate_replay = PreparedProgramReplay(choice.condition)
         otherwise_replay = PreparedProgramReplay(choice.otherwise)
+    # the random operations of both branches (0 for a fit with no condition, whose steps hold the body's)
+    var branch_stride = body_replay.randoms + otherwise_replay.randoms if conditional else 0
     var cfg = s.opts[oi].cfg
     # nn-blocks-pg: each parameter's optimizer, resolved once per fit: the
     # optimizer itself, or, for an optimizer with parameter groups
@@ -1213,6 +1217,7 @@ def _train_program_control[
     var enqueued = 0
     var committed = 0
     var mirror = List[Float32](length=LOOP_WORDS, fill=Float32(0))
+    var landing = False  # copies of the fit's end are queued and not landed (the except path drains them)
     try:
         comptime if streamed:
             for k in range(p.n_in):  # driver-loop: over source fields (one batch buffer each, the longest batch's)
@@ -1482,10 +1487,11 @@ def _train_program_control[
                     s.tape.reset()
                     s.tape.record()
                     # Epoch plus minibatch is a persistent native step key.
-                    # Distinct branch node spans cannot reuse dropout keys.
+                    # The other branch's random operations are numbered after
+                    # the body's, so the branches cannot reuse dropout keys.
                     step = epoch * n_batches + bi
                     random_stride = branch_stride
-                    random_offset = 0 if take_body else p.n_nodes()
+                    random_offset = 0 if take_body else body_replay.randoms
                 # Borrow the admitted immutable graph. Copying it per batch
                 # duplicated every node, argument, shape and output table.
                 var outs = replay_values_prepared(s, p, body_replay, batches, batch_shapes, params, selected,
@@ -1698,9 +1704,21 @@ def _train_program_control[
                     break
                 chunk_start = enqueued
                 marks.clear()
+        # ONE WAIT AT THE FIT'S END (lane w1131): every launch that writes the register block and the curves is queued by
+        # here, so their copies are queued behind them and the wait the loop's clock stops at lands them all (each had
+        # a wait of its own after it). The curve of the steps goes with them when no epoch can be undone (no stopping
+        # rule: every epoch enqueued is committed); a fit that may stop early learns its length from the register block.
+        landing = True
+        s.ex.download_async(FP(unsafe_from_address=Int(mirror.unsafe_ptr())), words, LOOP_WORDS)
+        s.ex.download_async(curve, losses.value(), epochs)
+        comptime if extras:
+            if ext[].has_val and ext[].val_curve != 0:
+                s.ex.download_async(FP(unsafe_from_address=ext[].val_curve), ext[].val_losses, epochs)
+        if step_losses and not criterion:
+            s.ex.download_async(FP(unsafe_from_address=step_curve), step_losses.value(), enqueued * n_batches)
         s.ex.sync()
+        landing = False
         var loop_record = fit_loop_stop(loop_start, enqueued)
-        s.ex.download(FP(unsafe_from_address=Int(mirror.unsafe_ptr())), words, LOOP_WORDS)
         committed = Int(mirror[LOOP_ITER])
         loop_record.iterations = committed
         fit_loop_publish(loop_words, loop_record)
@@ -1712,16 +1730,19 @@ def _train_program_control[
                 s._pg_scheduler_step(oi)  # nn-blocks-pg: every group back at the restored epoch
             true_batches = marks[committed - chunk_start].true_batches
             false_batches = marks[committed - chunk_start].false_batches
-        s.ex.download(curve, losses.value(), epochs)
-        comptime if extras:
-            if ext[].has_val and ext[].val_curve != 0:
-                s.ex.download(FP(unsafe_from_address=ext[].val_curve), ext[].val_losses, epochs)
-        if step_losses and committed > 0:
+        if step_losses and criterion and committed > 0:
             s.ex.download(FP(unsafe_from_address=step_curve), step_losses.value(), committed * n_batches)
         comptime if scaled:
             # lane mixed-precision2: the scaler's state and the taken steps back to the host, once (after the sync)
             _fit_scaler_close(s, amp, trainable, states, scaler_address)
     except err:
+        if landing:
+            # no queued copy writes the caller's curves or `mirror` after this call has raised
+            try:
+                s.ex.sync()
+            except:
+                pass  # the failure below is the one the caller sees
+        _ = len(mirror)  # (alive to the wait)
         if swapped:
             s._drop_temps(temps)
             s.tape.no_grad()

@@ -1,32 +1,19 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""The GPU x_cnn image's operations as typed native runs, and their one
-native entry (lane calltable-xcnn, 2026-11-11).
+"""A GPU column's x_cnn operations as typed native runs, and their one entry, `x_cnn_entry_v1`.
 
-Each run is the body the Python entry `x_cnn_<name>` of
-`bindings/_mojolearn_x_cnn.mojo` ran, moved word for word: the same
-parameter checks and refusal texts, the same device bodies, residency bits
-and launch words. The Python entries now only unpack their arguments into
-plain words and call `x_cnn_run`; the CNN layer doors in other extension
-modules reach the same runs through `x_cnn_entry_v1`, published in
-`core/xcnn_entry_table.mojo` at module init (`publish_x_cnn_entries`), with
-no Python in between. No kernel, fold order or route changed.
-
-Argument layout per operation: `core/xcnn_entry_table.mojo`. The runs are
+Argument layout per operation: `x_cnn/xcnn_entry_table.mojo`. The runs are
 synchronous launches over caller-owned buffers; each kernel parallelizes
 inside. The dispatch is a fixed comparison chain on the operation code, no
 data work.
 """
 from core.hostptr import f32_ptr
-from checks.numerics import GLOBAL_NUMERIC_MODE
-from checks.vendor import COMPILED_VENDOR
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report, native_descriptor_words
 from core.device_work_lock import DeviceWorkHold, device_work_entry_root0
-from core.shared_slot import SharedSlot
 from x_cnn.xcnn_entry_table import (
-    XcnnEntryKey, xcnn_table_publish, xcnn_entry_vendor, xcnn_op_name, XC_ENTRY_ABI, XC_OP_COUNT,
+    xcnn_op_name, XC_OP_COUNT,
     XC_RES_ALLOC, XC_RES_ALLOC_NOFILL, XC_RES_FREE, XC_RES_UPLOAD, XC_RES_DOWNLOAD, XC_GEMM, XC_CONV2D_FORWARD,
     XC_CONV2D_BACKWARD, XC_MAXPOOL2D_FORWARD, XC_MAXPOOL2D_BACKWARD, XC_AVGPOOL2D_FORWARD, XC_AVGPOOL2D_BACKWARD,
     XC_RELU_FORWARD, XC_RELU_BACKWARD, XC_ADD, XC_MUL, XC_LINEAR_FORWARD, XC_LINEAR_BACKWARD, XC_BATCHNORM_FORWARD,
@@ -756,7 +743,7 @@ def x_cnn_run(op: Int, a: List[Int], p: List[Int], f: List[Float64]) raises -> I
 
 def x_cnn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
-    """The x_cnn entry of the convolution table (`XC_ENTRY_ABI`): addresses
+    """A GPU column's x_cnn entry (x_cnn/xcnn_entry_table.mojo): addresses
     aa[0:na], integers pp[0:np], scalars ff[0:nf]. Writes the run's count to
     result; a refusal goes to sink.
 
@@ -785,30 +772,3 @@ def _x_cnn_entry_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     except problem:
         native_descriptor_report(problem, context, sink)
         return 1
-
-
-struct XCnnEntryOwner(Defaultable, Movable):
-    """The image-lifetime publisher word of the x_cnn table."""
-
-    var word: Int
-
-    def __init__(out self):
-        self.word = 1
-
-
-comptime _OWNER_NAME = "MojolearnXCnnEntryOwnerV1"
-comptime XCNN_ENTRY_OWNER = SharedSlot[XCnnEntryOwner, _OWNER_NAME]
-
-
-def publish_x_cnn_entries() raises:
-    """Publish this image's entry at module init. A build with no GPU vendor
-    ("none") publishes nothing: its callers refuse with the table's
-    "provider is not published". A repeated init publishes the same pointer;
-    a second image with the same key and another pointer refuses
-    (core/entry_table.mojo)."""
-    var word = xcnn_entry_vendor(COMPILED_VENDOR)
-    if word < 0:
-        return
-    var owner = XCNN_ENTRY_OWNER.get_or_create_ptr()
-    var key = XcnnEntryKey(Int(GLOBAL_NUMERIC_MODE), word)
-    xcnn_table_publish(key, Int(owner), [String(XC_ENTRY_ABI)], [XC_OP_COUNT], [x_cnn_entry_v1])

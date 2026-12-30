@@ -869,6 +869,7 @@
     {"module": "autograd/program_io.mojo", "reason": "words: a Program's input and host-array descriptors (ProgramInput, HostArray); imports only the floor and leaves (lane untangle-nn, 2026-12-09)"},
     {"module": "autograd/program_table.mojo", "reason": "words: a program record's table of captured states (where the program begins, its bytes and counts), which the user-model lowering reads past; imports only std (lane w1098)"},
     {"module": "autograd/program_literals.mojo", "reason": "words: a program record's float64 numbers (ProgramLiterals and its reader), which the user-model lowering, the quadrature entries and the Bayesian schema read; imports only std (audit w763a)"},
+    {"module": "autograd/program_random.mojo", "reason": "words: which operation codes of a program draw random numbers, which the guard of a program handed on as a rule (the leaf autograd/nn_cbw.mojo) and the replays ask; imports nothing (lane w1135)"},
     {"module": "autograd/program.mojo", "reason": "THE RULE KIT (lanes w1110, w1110b): a program as its nodes, inputs and outputs; a derivative rule is one, written in its own family's unit (AGENTS.md 'Where a body lives'); imports only leaves"},
     {"module": "autograd/nn_cbw.mojo", "reason": "THE RULE KIT (lanes w1110, w1110b): the split of a program's words a guard is handed on as; imports only the floor and leaves"},
     {"module": "autograd/function_node_words.mojo", "reason": "THE RULE KIT (lanes w1110, w1110b): words: a function node's code, its text, its guard; imports only leaves"},

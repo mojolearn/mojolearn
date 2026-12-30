@@ -29,15 +29,19 @@
 # cell and splits its nodes' arguments once per session, not once per call (lane fable-followups, 2026-11-25:
 # AGENTS.md "No refactor adds cost on a hot path"). The key is outside the fingerprint because a replay advances it.
 # The KEY is the node's last integer, the word a training replay advances for every random node
-# (autograd/program_runtime.mojo, PreparedReplayNode.random: the same rule as a top-level dropout's counter, from the
-# captured value: captured + step * stride + offset + node), so a scan inside Program.fit draws new masks every
-# minibatch, a resumed fit continues the same stream, and an inference replay sees the captured key. Eagerly it is
-# Session.scan's `counter=` (as Session.dropout's `counter`: a new one every training step).
-# A dropout inside the cell draws its mask from a seed derived from (its captured seed, the key, its cell node, the
-# time index) by a 64-bit mix (`scan_dropout_seed`, splitmix64 rounds), not a linear offset, so no two (key, node,
-# step) share a mask whatever the sequence lengths; its captured counter is kept. The derivation is host integer
-# arithmetic once per dropout node per step, the same words for the host and the device column; the tape keeps each
-# step's mask for the backward and a replay derives the same seeds.
+# (autograd/program_replay_metadata.mojo `random_key_advance`: the same rule as a top-level dropout's counter, from the
+# captured value and the scan's order among the program's random operations), so a scan inside Program.fit draws new
+# masks every minibatch, a resumed fit continues the same stream, and an inference replay sees the captured key. Eagerly
+# it is Session.scan's `counter=` (as Session.dropout's `counter`: a new one every training step).
+# A random operation inside the cell (a dropout, randn_like, gamma_sample, poisson_sample, bernoulli, dmpnn:
+# `program_node_random`) draws from a seed derived from (its captured seed, the key, its ORDER among the cell's random
+# operations, the time index) by a 64-bit mix (`scan_dropout_seed`, splitmix64 rounds), not a linear offset, so no two
+# (key, order, step) share a draw whatever the sequence lengths; its captured counter is kept. The order counts random
+# operations in the order the cell created them, never its nodes, so a node that draws nothing changes no mask (lane
+# w1133: it was the cell's node index, and only a dropout was given a new draw: a randn_like in a cell repeated its
+# numbers at every step and every minibatch). The derivation is host integer arithmetic once per random operation per
+# step, the same words for the host and the device column; the tape keeps each step's mask for the backward and a
+# replay derives the same seeds.
 # Its result is one (n, 1) column: the per-step outputs in time order, each flattened, then the final states, each
 # flattened; the frontend takes the pieces apart with free views (operations 40 and 33), so the op keeps the
 # session's one-result shape and a capture keeps every piece.
@@ -48,6 +52,7 @@ from autograd.program import (
 )
 from autograd.rankn import ShapeN
 from autograd.nn_cbw import OPS_CUSTOM_VJP, _fnv, _split_nodes
+from autograd.program_random import program_node_random
 from std.memory import bitcast
 
 comptime OPS_SCAN = 118
@@ -64,13 +69,11 @@ comptime SCAN_FORMAT_CKPT = 3
 comptime OPS_SCAN_CKPT = 120
 #: autograd/nn_ckpt.mojo OPS_CHECKPOINT (not imported: nn_ckpt imports this module)
 comptime _SCAN_CKPT_CODE = 119
-#: autograd/ops_api.mojo OPS_DROPOUT (not imported: ops_api imports this module); ints [seed lo, seed hi, counter]
-comptime _SCAN_DROPOUT_CODE = 21
 
 
 struct ScanCell(Movable):
     """One decoded scan node, kept by its session for every later call with the same fingerprint: the cell, its
-    options, each cell node's integer and float arguments split once, and the cell's dropout nodes with their
+    options, each cell node's integer and float arguments split once, and the cell's random operations with their
     captured seeds. The per-call RNG key is not here (it is the node's last word, read per call)."""
     var cell: OpsProgram
     var n_state: Int
@@ -81,9 +84,11 @@ struct ScanCell(Movable):
     var fingerprint: Int
     var n_ints: Int
     var n_fs: Int
-    #: each cell node's arguments; a dropout node's two seed words are rewritten before every step that runs it
+    #: each cell node's arguments; a random operation's two seed words are rewritten before every step that runs it
     var node_ints: List[List[Int]]
     var node_fs: List[List[Float32]]
+    #: the cell's random operations in creation order (an operation's place here is its stream's order): the node of
+    #: each, and its captured seed
     var drop_nodes: List[Int]
     var drop_seed: List[UInt64]
     #: Session-local rule index per custom node, -1 for a primitive. Empty for ordinary cells.
@@ -259,12 +264,21 @@ def scan_check_binding(
                         + shape_text(y))
 
 
-def scan_dropout_seed(seed: UInt64, key: Int, node: Int, t: Int) -> UInt64:
-    """The 64-bit dropout seed of cell node `node` at time index `t` of a scan with RNG key `key`, from the
-    node's captured seed: four splitmix64 rounds, one word each, so it does not depend on the sequence length."""
+@always_inline
+def scan_draw_word(code: Int, ints: List[Int]) -> Int:
+    """Where a cell's (or a checkpointed segment's) node of operation `code` keeps the low word of its seed in its
+    integer arguments (the high word follows, then the counter, its last), or -1 for a node that draws nothing. A
+    nested scan or checkpoint, whose key has no seed, is refused before any node is asked."""
+    return len(ints) - 3 if program_node_random(code) and len(ints) >= 3 else -1
+
+
+def scan_dropout_seed(seed: UInt64, key: Int, order: Int, t: Int) -> UInt64:
+    """The 64-bit seed, at time index `t` of a scan with RNG key `key`, of the cell's random operation number `order`
+    (counted over its random operations in creation order), from the operation's captured seed: four splitmix64 rounds,
+    one word each, so it does not depend on the sequence length."""
     var h = splitmix64(seed)
     h = splitmix64(h ^ UInt64(key))
-    h = splitmix64(h ^ UInt64(node))
+    h = splitmix64(h ^ UInt64(order))
     return splitmix64(h ^ UInt64(t))
 
 
@@ -341,9 +355,11 @@ def scan_decode(ints: List[Int], fs: List[Float32]) raises -> ScanCell:
     var got = ScanCell()
     _split_nodes(cell, got.node_ints, got.node_fs)
     for k in range(cell.n_nodes()):  # driver-loop: collect the nodes needing per-session bindings
-        if cell.code[k] == _SCAN_DROPOUT_CODE and len(got.node_ints[k]) >= 3:
+        var word = scan_draw_word(cell.code[k], got.node_ints[k])
+        if word >= 0:
             got.drop_nodes.append(k)
-            got.drop_seed.append((UInt64(got.node_ints[k][1]) << 32) | UInt64(got.node_ints[k][0] & 0xFFFFFFFF))
+            got.drop_seed.append(
+                (UInt64(got.node_ints[k][word + 1]) << 32) | UInt64(got.node_ints[k][word] & 0xFFFFFFFF))
         elif cell.code[k] == OPS_CUSTOM_VJP and len(got.custom_ids) == 0:
             got.custom_ids = List[Int](length=cell.n_nodes(), fill=-1)
     got.sparse = program_sparse_operands(cell)

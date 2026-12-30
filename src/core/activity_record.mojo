@@ -23,6 +23,12 @@ so the record counts at the shared doors that exist and says so by field:
                                         thread split.
   the named host rows                   the host inference entries that call
                                         `activity_host`.
+  executor_waits, executor_buffers,     the executor a Sequential's call runs on
+  executor_buffers_made, executor_fills (sequence/model_device_dispatch.mojo,
+                                        model_host_dispatch.mojo; its copies are
+                                        added to upload_* and download_*): waits,
+                                        buffers taken, the ones that had to be
+                                        made, fills with zeros.
 
 A count is what passed its door, never an estimate: a family whose device
 work passes none of these doors reads zero here, and the printer says "not
@@ -62,6 +68,10 @@ struct ActivityRecord(Copyable, Defaultable, Movable):
     var kinds: List[Int]
     var counts: List[Int]
     var names_dropped: Int
+    var executor_waits: Int
+    var executor_buffers: Int
+    var executor_buffers_made: Int
+    var executor_fills: Int
 
     def __init__(out self):
         self.launches = 0
@@ -77,6 +87,10 @@ struct ActivityRecord(Copyable, Defaultable, Movable):
         self.kinds = List[Int]()
         self.counts = List[Int]()
         self.names_dropped = 0
+        self.executor_waits = 0
+        self.executor_buffers = 0
+        self.executor_buffers_made = 0
+        self.executor_fills = 0
 
     def named(mut self, kind: Int, var name: String):
         """One more entry of the row (`kind`, `name`), created on first sight
