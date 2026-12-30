@@ -29,9 +29,9 @@ def harmony_answer(result: Int, value: Int):
     MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[unsafe_offset=0] = value
 
 
-def harmony_run[O: ClusterOps](mut ops: O, aa: Int, pp: Int, ff: Int) raises:
+def harmony_run[O: ClusterOps](mut ops: O, aa: Int, pp: Int, ff: Int, z_slot: Int = -1) raises:
     """One fit: the request words read into the driver's typed parameters, the result moved into the caller's
-    slot (`HarmonyResultSlot`)."""
+    slot (`HarmonyResultSlot`). `z_slot`: `harmony_fit`'s."""
     var n = _word(pp, 0)
     var d = _word(pp, 1)
     var k = _word(pp, 2)
@@ -39,7 +39,7 @@ def harmony_run[O: ClusterOps](mut ops: O, aa: Int, pp: Int, ff: Int) raises:
     var nb = _word(pp, 4)
     if n < 1 or d < 1 or k < 1 or c < 1 or nb < 1:
         raise Error("harmony ABI: invalid sizes")
-    var z = read_f32(_word(aa, 0), n * d)
+    var z = read_f32(_word(aa, 0), n * d) if z_slot < 0 else List[Float32]()
     var codes = List[Int32](length=c * n, fill=Int32(0))
     unsafe_memcpy(dest=codes.unsafe_ptr(), src=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=_word(aa, 1)),
                   count=c * n)
@@ -59,7 +59,7 @@ def harmony_run[O: ClusterOps](mut ops: O, aa: Int, pp: Int, ff: Int) raises:
                       src=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=_word(aa, 5)), count=nb)
     var params = HarmonyParams(n, d, k, c, nb, _word(pp, 5), _word(pp, 6), UInt64(_word(pp, 7)), _real(ff, 0),
                                _real(ff, 1), _real(ff, 2), _real(ff, 3), _real(ff, 4), theta^, lamb^, reflev^)
-    var fitted = harmony_fit(ops, z, codes, offsets, params)
+    var fitted = harmony_fit(ops, z, codes, offsets, params, z_slot)
     var dst = MutPointer[HarmonyFitResult, MutUntrackedOrigin](unsafe_from_address=_word(aa, 6))
     dst[] = fitted^
     _ = z^

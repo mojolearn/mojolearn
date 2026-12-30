@@ -324,6 +324,7 @@ from core.verify_scratch import verify_scratch_bytes_text, VERIFY_BYTES_MARK
 from core.verify_c import verify_c_notices  # audit w749a: a fitted state's notices as the attribute "notices"
 from core.result_array import result_shaped  # `_attributes_judge`: an attribute's descriptor as a field of no bytes
 from core.result_store import result_copy
+from core.member_result import member_result_per_output_list  # a Program's outputs in the caller's device arrays: their names
 from core.result_array import RESULT_NOTICES, RESULT_NOTICE_CATEGORIES  # `_one_public`: a member case's "" output
 from core.member_dtypes import MEMBER_C64, MEMBER_C128, MEMBER_DATETIME_NS, MEMBER_DATETIME, MEMBER_TIMEDELTA
 
@@ -5107,6 +5108,11 @@ def _run_method_c(target: Int, method_name: String, var keys: List[String], var 
                 kept.append(result_shaped("output" + String(given), MEMBER_F32, shape,
                                           _read_back(lent.handles[q], len(bufs[j]))))
                 given += 1
+            if given > 0:
+                # the caller's own outputs under the names a run on host arrays answers (the list "outputs" of "outputs.<k>"
+                # with its nesting fields: core/member_host_door.mojo makes that answer by this same function). The digest
+                # reads names and values, so under "output<k>" it could not be the host run's whatever the values were
+                member_result_per_output_list(kept, method.per_output)
         elif digested and result != 0 and not keep_inout and len(made) == 0:
             # the lane digests this call's RESULT whole: read as its caller reads it (mojolearn_result_digest)
             result_digest = verify_c_result_digest(result, name)

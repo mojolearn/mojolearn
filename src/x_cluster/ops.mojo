@@ -39,6 +39,10 @@ trait ClusterOps(KmeansPlusPlusOps):
         device to device, waited (audit w1025a). The host column makes no hand-off slot and refuses."""
         ...
 
+    def emit_i(mut self, slot: Int, n: Int, word: Int) raises:
+        """`emit` of an int slot: labels into a hand-off slot of int32 words, copied as integers (lane w1132b)."""
+        ...
+
     def gets(mut self, slots: List[Int], ns: List[Int]) raises -> List[List[Float32]]:
         """The first ns[q] values of each float slot slots[q], read together
         (the device waits once)."""

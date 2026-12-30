@@ -298,7 +298,8 @@ def ann_tsne_fit_device_run(a: List[Int], p: List[Int], f: List[Float64]) raises
     var exaggeration = Float32(f[1])
     var lr = Float32(f[2])
     var post_factor = Float32(f[3])
-    var x = read_f32(a[0], n * d)
+    # (lane w1132b: X goes up from the caller's own words, or from the hand-off slot a negative address names; it was copied
+    # into a list here first)
     var mode = _opt(p, 4, TSNE_INIT_GIVEN)
     var seed = UInt64(0)
     if len(p) > 6:
@@ -316,11 +317,11 @@ def ann_tsne_fit_device_run(a: List[Int], p: List[Int], f: List[Float64]) raises
     # a[5] (optional; lane w530-t11, store_history): the member state's core FitHistory address (0: none)
     # a[6] (optional; lane w849): one int64 that receives the steps run; p[9] method='exact', p[10] n_iter_without_progress,
     # f[4] min_grad_norm
-    var ran = tsne_fit_device(x, n, d, y0, perplexity, exaggeration, lr, post_factor, max_iter, exploration, y, kl,
+    var ran = tsne_fit_device(List[Float32](), n, d, y0, perplexity, exaggeration, lr, post_factor, max_iter, exploration, y, kl,
                               word_addr, a[ANN_TSNE_A_LOOP_NS] if len(a) > ANN_TSNE_A_LOOP_NS else 0,
                               a[ANN_TSNE_A_HISTORY] if len(a) > ANN_TSNE_A_HISTORY else 0,
                               _opt(p, ANN_TSNE_P_EXACT, 0) != 0, _opt(p, ANN_TSNE_P_PATIENCE, TSNE_NO_STOPS),
-                              f[ANN_TSNE_F_MIN_GRAD_NORM], ann_tsne_asked(p))
+                              f[ANN_TSNE_F_MIN_GRAD_NORM], ann_tsne_asked(p), a[0])
     ann_tsne_ran(a, ran)
     var status = Int(word[0])
     _ = word^  # the device wrote it through word_addr; keep it alive past the read

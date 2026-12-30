@@ -104,7 +104,9 @@ from core.admitted_rows_gather import admitted_gather_rows_f32, ARG_OUT_OF_RANGE
 from core.member_abi import MEMBER_CAN_SCOPE, MEMBER_SCOPE_NONE, MEMBER_DEVICE_X_PREDICT
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_HOME_HANDOFF
 from core.member_abi import MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_DST_TRANSFORM  # lane w1042
-from core.member_device_io import MemberHanded, member_handoff_enter, member_handoff_route
+from core.member_abi import MEMBER_DEVICE_DST_CODES  # lane w1132b: a predict's cluster numbers in a slot
+from core.member_device_io import MemberHanded, member_handoff_enter, member_handoff_finite, member_handoff_route, member_word_view
+from core.member_abi import MEMBER_DEVICE_W_FIT  # lane w1132b: a fit's sample weights in a slot
 from core.member_handed_dst import MemberHandedDst
 from core.member_abi import MEMBER_GIL_FREE
 from core.host_parallel import host_widen_index_i64
@@ -355,8 +357,11 @@ def _weights(call: _Call, fold: KMeansFoldStore, rows: Int, what: String) raises
         raise Error("TypeError: a KMeans member reads sample_weight as a dense host float32 view")
     if call[].weights.rows != rows or call[].weights.cols != 1:
         raise Error("ValueError: sample_weight and X have different numbers of rows")
-    if not host_all_finite_f32(
-            MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=call[].weights.data), rows):
+    # a slot's weights (`member_handoff_enter` made them its word; lane w1132b) are tested where they lie
+    var finite = member_handoff_finite(call[].route, member_word_view(call[].weights.data, rows, 1)) if (
+        call[].weights.data < 0) else host_all_finite_f32(
+            MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=call[].weights.data), rows)
+    if not finite:
         # The estimator's own words (bindings/admitted_family_door.mojo FAMILY_NONFINITE_WEIGHTS).
         raise Error("Input sample_weight contains NaN or infinity.")
     return call[].weights.data
@@ -537,6 +542,10 @@ def _capabilities(call: _Call) -> Int:
         # downloaded them (cluster/estimator.mojo `kmeans_transform_device`)
         mask |= MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_X_FIT
         mask |= MEMBER_DEVICE_X_TRANSFORM | MEMBER_DEVICE_DST_TRANSFORM
+        # (lane w1132b) a predict's cluster numbers too, in an int32 slot (cluster/resident_centers.mojo, cluster/estimator.mojo)
+        mask |= MEMBER_DEVICE_DST_CODES
+        # and a fit's sample weights beside X (cluster/estimator.mojo `kmeans_fit`)
+        mask |= MEMBER_DEVICE_W_FIT
     return mask
 
 
@@ -765,9 +774,11 @@ def kmeans_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int
     try:
         var address = member_call_from_spans(operation, aa, na, np, nf)
         var call = _Call(unsafe_from_address=address)
-        var dst = MemberHandedDst(call, operation, "KMeans")  # (lane w1042; one compare for a host dst)
+        var dst = MemberHandedDst(call, operation, "KMeans", True)  # (lane w1042; one compare for a host dst)
         var word = 0
         try:
+            if dst.predicts and not dst.open_codes(call):
+                dst.refuse(_EST, True)  # (a predict's cluster numbers in a slot of float32 rows)
             var handed = MemberHanded(call, operation, "KMeans", True)
             try:
                 word = _kmeans_member(operation, address)

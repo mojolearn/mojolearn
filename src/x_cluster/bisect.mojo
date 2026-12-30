@@ -353,12 +353,17 @@ def bisect_predict[O: ClusterOps](
 
 
 def bisect_predict_slot[O: ClusterOps](
-    mut ops: O, xs: Int, n: Int, d: Int, tree_centers: List[Float32], nodes: List[Int32]
+    mut ops: O, xs: Int, n: Int, d: Int, tree_centers: List[Float32], nodes: List[Int32], labels_word: Int = 0
 ) raises -> List[Int32]:
     """`bisect_predict` over rows already in float slot `xs` (the device
-    tree predict uploads them straight from the caller's words)."""
+    tree predict uploads them straight from the caller's words). `labels_word`
+    (lane w1132b): a hand-off slot's negative word: the labels go there on the
+    device, as int32 words, and the list is empty."""
     var cs = ops.put(tree_centers)
     var ns = ops.put_i(nodes)
     var ls = ops.zeros_i(n)
     ops.descend(xs, n, d, cs, ns, ls)
+    if labels_word < 0:
+        ops.emit_i(ls, n, labels_word)  # waits
+        return List[Int32]()
     return ops.get_i(ls, n)

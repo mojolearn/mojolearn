@@ -46,6 +46,10 @@ from core.member_abi import (
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_FAMILY_QUERY,
     member_publish, member_call_from_spans, member_unsupported,
 )
+from core.member_abi import MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT  # lane w1132b
+from core.member_device_io import MemberHanded, member_handoff_route
+from core.member_handed_dst import MemberHandedDst
+from core.member_predict_dst import member_call_at
 from core.member_families import MEMBER_FAMILY_CHOLESKY
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -311,7 +315,10 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
 def _cholesky_member(operation: Int, address: Int) raises -> Int:
     var call = _CallPtr(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
-        return _CAPABILITIES
+        # (lane w1132b) A, the right-hand sides and the solution in hand-off slots: the GP table's two entries copy the
+        # words into buffers of their own and test them there; the state keeps the factor, never A
+        return _CAPABILITIES | ((MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT)
+                                if member_handoff_route(call[].route) else 0)
     if operation == MEMBER_OP_NEW:
         if call[].param_count != CHOLESKY_PARAM_COUNT or not call[].params:
             raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a Cholesky member takes four parameters (kind, the image, the linalg "
@@ -373,7 +380,18 @@ def cholesky_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
     result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The member entry of Cholesky (schema `MEMBER_ABI`)."""
     try:
-        var word = _cholesky_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        var address = member_call_from_spans(operation, aa, na, np, nf)
+        var call = member_call_at(address)
+        var handed = MemberHanded(call, operation, _EST, True, True)  # (one compare for a host matrix)
+        var left = MemberHandedDst(call, operation)
+        var word = 0
+        try:
+            left.refuse(_EST, False, (call[].flags & MEMBER_FAMILY_QUERY) != 0)
+            left.open_slot(call)
+            word = _cholesky_member(operation, address)
+        finally:
+            left.close(call)
+            handed.close(call)
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

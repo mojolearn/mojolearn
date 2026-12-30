@@ -1,0 +1,10 @@
+diff --git a/mixture/mixture_member.mojo b/mixture/mixture_member.mojo
+--- a/mixture/mixture_member.mojo
++++ b/mixture/mixture_member.mojo
+@@ -1172,5 +1172,5 @@
+                 # BayesianGaussianMixture state (x_cluster/xcluster_member.mojo `_handoff_op`). And a hand-off dst for
+                 # predict_proba (lane w1041, `mixture_member_v2`)
+                 mask |= MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT | MEMBER_DEVICE_DST_CODES
+-                mask |= MEMBER_DEVICE_X_FIT  # (lane w1132: `_handed_rows`, `_ext_fit_rows`; no row of X is kept)
++                mask |= 0  # SABOTAGE w1132-mixture-fit-at-home: a fit says it reads its rows on the host
+         return mask

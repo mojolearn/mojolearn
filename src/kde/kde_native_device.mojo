@@ -34,6 +34,16 @@ struct KDEDeviceKernels(KDENativeKernels):
 
     @staticmethod
     def prepare(r: KDEPrepareRequest) raises -> Int:
+        if r.train < 0:  # (lane w1132b: the training rows in a slot of the state's own, copied on the device)
+            var words = r.rows * r.features
+            var ctx = estimators_store_ctx()
+            var rows_there = ctx.enqueue_create_buffer[DType.float32](max(words, 1))
+            fold_x_fill(ctx, rows_there, r.train, words)
+            var host_weights = read_f32(r.weights, max(0, r.rows)) if r.has_weights else List[Float32]()
+            var made = kde_fit_prepare_device(rows_there, r.rows, r.features, Float32(r.bandwidth), r.kernel, r.metric,
+                host_weights, r.has_weights)
+            _ = rows_there^
+            return made
         var train = f32_ptr(r.train)
         var bandwidth = Float32(r.bandwidth)
         var weights = List[Float32]()

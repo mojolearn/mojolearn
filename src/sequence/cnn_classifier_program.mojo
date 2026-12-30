@@ -342,8 +342,11 @@ def _download_params[E: Exec & Movable & Deinitable](
 
 def cnn_fit_program[E: Exec & Movable & Deinitable](
     var ex: E, addresses_in: List[Int], ints_in: List[Int], floats: List[Float64], x_device: Bool = False,
+    y_device: Bool = False,
 ) raises -> Int:
     """CNNClassifier.fit as one captured program and Program.fit (header).
+    `y_device` (lane w1132b): addresses[1] is the executor's memory too, the class codes or the label indicator read there
+    by the one cast an uploaded y has (autograd/cast_ops.mojo `upload_cast`, `CastIn.there`).
     `x_device` (lane vdf-scope-neural2, 2026-11-24): addresses[0] is already
     the executor's memory (a fold the x_sequence member store took on the
     device, resolved by the device dispatch): the capture's first minibatch
@@ -406,11 +409,14 @@ def cnn_fit_program[E: Exec & Movable & Deinitable](
         var shapes: List[ShapeN] = [g.image_shape(n)]
         var target = CastIn(addresses[1], CAST_KIND_SIGNED, 4, n, 1, 4, 4)
         target.check("y")
+        target.there = y_device
         var loss = _LOSS_CROSS_ENTROPY
         if g.labels:
             # MULTILABEL (header): the indicator is the program's second input and the loss its output
             var none = List[Float32]()
-            var pair: List[Int] = [logits, s.upload_nd(CastIn.f32_c(addresses[1], bs, g.k), ShapeN.matrix(bs, g.k), False)]
+            var head = CastIn.f32_c(addresses[1], bs, g.k)
+            head.there = y_device
+            var pair: List[Int] = [logits, s.upload_nd(head, ShapeN.matrix(bs, g.k), False)]
             var mean_ints: List[Int] = [0]  # the mean over every cell (autograd/losses.mojo REDUCTION_MEAN)
             var mean: List[Int] = [s.op(OPS_BCE_LOGITS, pair, mean_ints, none)]
             var width: List[Float32] = [Float32(g.k)]
@@ -419,7 +425,9 @@ def cnn_fit_program[E: Exec & Movable & Deinitable](
             loss = _LOSS_OUTPUT
             if x_device:
                 # every source of a device-resident X's fit is on the executor: y is copied there whole, once a fit
-                var whole = s.upload_nd(CastIn.f32_c(addresses[1], n, g.k), ShapeN.matrix(n, g.k), False)
+                var every = CastIn.f32_c(addresses[1], n, g.k)
+                every.there = y_device
+                var whole = s.upload_nd(every, ShapeN.matrix(n, g.k), False)
                 srcs.append(CastIn.f32_c(Int(s.tape.value_of(s.ex, s.tensor(whole))), n, g.k))
             else:
                 srcs.append(CastIn.f32_c(addresses[1], n, g.k))

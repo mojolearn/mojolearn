@@ -13,12 +13,12 @@ diff --git a/training/mlp_member.mojo b/training/mlp_member.mojo
 diff --git a/x_cnn/cnn_member.mojo b/x_cnn/cnn_member.mojo
 --- a/x_cnn/cnn_member.mojo
 +++ b/x_cnn/cnn_member.mojo
-@@ -616,7 +616,7 @@
+@@ -644,7 +644,7 @@
              if member_handoff_route(call[].route):
                  # a hand-off X (lane w833; core/seq_member_rows.mojo adopts its slot) and dst (lane w1041;
                  # sequence/cnn_classifier_program.mojo `_resident_predict`)
 -                rows_bits |= MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
 +                rows_bits |= MEMBER_DEVICE_X_PREDICT  # SABOTAGE w1041-neural-outputs-home
-         return _capabilities() | rows_bits
-     if operation == MEMBER_OP_NEW:
-         _new(call)
+                 # (lane w1132) and a fit's images: the store takes the slot's words device to device and CNN_FIT reads them
+                 # there, as a fold's (`_fit`; sequence/seq_x_slot.mojo), and its y beside them (lane w1132b). It keeps none
+                 rows_bits |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_Y_FIT

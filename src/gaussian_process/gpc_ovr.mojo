@@ -44,7 +44,7 @@ from checks.numerics import GLOBAL_NUMERIC_MODE as _CTX_MODE, NUMERIC_IDENTICAL 
 from core.soft_f64 import SF64_ONE, sf64_sub
 from cholesky.checks.trsm import CHOL_SOLVE_TPB, trsm_lower
 from core.device_scan import device_classify_nonfinite, device_first_nonfinite
-from core.fold_x_device import fold_x_fill
+from core.fold_x_device import fold_x_fill, fold_x_store_into
 from core.fold_x_wide import fold_x_wide_store
 from core.admitted_refusals import admitted_finite_wording
 from core.device_zero import enqueue_fill
@@ -196,6 +196,13 @@ def gpc_codes_widen_kernel(src: _GI, dst: _GL, n: Int32):
     var t = _tid()
     if t < Int(n):
         dst.unsafe_store(t, Int64(src.unsafe_load(t)))
+
+
+def gpc_codes_narrow_kernel(src: _GL, dst: _GI, n: Int32):
+    """A two-class fit's int64 codes, 0 or 1, as int32 words, for a slot (lane w1132b)."""
+    var t = _tid()
+    if t < Int(n):
+        dst.unsafe_store(t, Int32(src.unsafe_load(t)))
 
 
 # ===========================================================================
@@ -631,10 +638,15 @@ def gpc_predict_all_device(
             )
     if out_addr < 0:
         # a hand-off slot of float32 words (lane w1041; core/member_abi.mojo MEMBER_DEVICE_DST_PREDICT): each float64
-        # probability rounded once
+        # probability rounded once; or predict's codes, in a slot of int32 words (lane w1132b; MEMBER_DEVICE_DST_CODES)
         if out_kind == GPC_ALL_CODES:
-            raise Error("x_gp: class codes are not left in a hand-off slot of float32 rows")
-        fold_x_wide_store(ctx, dout, out_addr, n_star * width)
+            if binary:
+                ctx.enqueue_function[gpc_codes_narrow_kernel](
+                    _lp(dcodes64), _ip(dcodes), Int32(n_star), grid_dim=_blocks(n_star), block_dim=GPC_STEP_TPB
+                )
+            fold_x_store_into(ctx, out_addr, dcodes, n_star)  # waits
+        else:
+            fold_x_wide_store(ctx, dout, out_addr, n_star * width)
     elif out_kind == GPC_ALL_CODES:
         ctx.enqueue_copy(dst_ptr=_GL(unsafe_from_address=out_addr), src_buf=dcodes64)
     else:
