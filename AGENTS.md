@@ -562,7 +562,7 @@ operation's math, on any column or in any kernel, is a defect.
   thing and "layer" only for an elementary one. Do not say "building blocks", "pieces", "presets" or "subparts" in
   code, docs or reports.
 
-### Where a body lives: a change rebuilds and reverifies only what it reaches (Andrew approved, 2026-12-30; the orchestrator's wording)
+### Where a body lives: a change rebuilds and reverifies only what it reaches (Andrew approved, 2026-12-29; the orchestrator's wording)
 
 The objective, and the picture, are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): "An algorithm should be
 independently extensible, independently compilable and independently verifiable to the maximum extent its actual
@@ -589,7 +589,7 @@ duplicates": they say there is ONE body; this says WHERE it lives.
   reverified. A key is never weakened to raise reuse.
 - **The planner reads what an operation declares**, not its implementation.
 - The health measures of docs/ARCHITECTURE.md (its example edits, read from the real keys) are counts kept as the
-  code evolves; no timing campaign is needed for them (Andrew, 2026-12-30).
+  code evolves; no timing campaign is needed for them (Andrew, 2026-12-29).
 
 ### All testing is in verify, at the C interface (Andrew, 2026-12-14)
 
