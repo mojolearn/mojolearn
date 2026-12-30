@@ -312,7 +312,7 @@ from core.member_device_io import (  # lane w1042: `_rfe_columns_slot`
 )
 from core.member_abi import MEMBER_CODES_OF_DECISION, MEMBER_CODES_OF_PROBA, MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_DST_TRANSFORM
 from core.member_abi import MEMBER_DEVICE_DST_CODES  # lane w1132b: a predict's codes in an int32 slot
-from core.member_device_io import MemberSlotVotes, member_handoff_largest  # lane w1132c: `_votes_there`
+from core.member_device_io import MemberSlotVotes, member_handoff_labelled, member_handoff_largest  # lane w1132c
 from core.member_handed_dst import MemberHandedDst, member_second_there
 from core.member_predict_dst import member_call_at
 from core.member_abi import MEMBER_COLS_ZERO_WIDTH  # a selector that kept no column: an (n, 0) output
@@ -12417,13 +12417,15 @@ def _fit_slot_bit(slot: _SlotPtr, call: _CallPtr) -> Int:
     if kind == META_SELF_TRAINING or kind == META_CHAIN_CLASSIFIER or kind == META_CHAIN_REGRESSOR:
         # lane w1132b: a SelfTrainingClassifier's rounds, fitted on the labelled rows of the caller's X and asked their
         # probabilities on the others, both gathered on the device (`_fit_self`); a chain with cv=None, whose members read
-        # columns of one slot, X's and the true targets' (`_fit_chain`). With a cv a chain's later columns are its folds'
-        # answers, which `_chain_cv_column` makes in host words: not that one. y is host words
+        # columns of one slot, X's and the true targets' (`_fit_chain`). (lane w1132c) With a cv a chain's later columns are
+        # its folds' answers over rows of that slot, put beside the others there (`_chain_cv_column`): its estimator reads a
+        # prediction's X in a slot too. y is host words
         var selfs = kind == META_SELF_TRAINING
         var bases = min(len(slot[].base_plans), len(slot[].base_masks))
         if bases < 1 or not _all_read_fit(slot[].base_masks, bases) or (
                 selfs and not member_device_x(slot[].base_masks[0], MEMBER_OP_PREDICT_PROBA)) or (
-                not selfs and slot[].words[CHAIN_CV] != 0.0):
+                not selfs and slot[].words[CHAIN_CV] != 0.0
+                and not member_device_x(slot[].base_masks[0], MEMBER_OP_PREDICT)):
             return 0
         for u in range(bases):  # small-loop(the estimator, or a chain's own plan an output)
             if not member_handoff_routes_match(call[].route, slot[].base_plans[u].route):
@@ -13800,10 +13802,11 @@ def _fit_chain(slot: _SlotPtr, call: _CallPtr) raises:
     if handed:
         ref route = slot[].base_plans[0].route
         there.slot = member_handoff_new(route, n, width)
-        var beside = MemberLeft(member_handoff_input(route, xa_at, n, t))
         member_handoff_columns(route, call[].x, member_identity_columns(d), there.slot.view(), 0, 1.0)
-        member_handoff_columns(route, beside.slot.view(), member_identity_columns(t), there.slot.view(), d, 1.0)
-        _ = beside.slot.given()  # read by the copy above
+        if not cv:  # (lane w1132c: with a cv each column is written before the member that reads it, `_chain_cv_column`)
+            var beside = MemberLeft(member_handoff_input(route, xa_at, n, t))
+            member_handoff_columns(route, beside.slot.view(), member_identity_columns(t), there.slot.view(), d, 1.0)
+            _ = beside.slot.given()  # read by the copy above
         xa_at = member_x_word(there.slot.view())
     var y_dtype = MEMBER_I32 if classifier else MEMBER_F32
     var targets = List[List[Int32]](capacity=t)  # each position's codes, or its float32 targets as their bits
@@ -13930,6 +13933,56 @@ def _any_labelled(codes: Int, rows: Int, count: Int) -> Bool:
     return False
 
 
+def _chain_fold_there(slot: _SlotPtr, plan: MemberPlan, state: Int, operation: Int, log: Bool, classifier: Bool, x: Int, m: Int,
+                      dj: Int, more: List[Float64], at: Int, k: Int, held: List[Int], name: String,
+                      wide: Bool) raises -> MemberHandoff:
+    """`_unit_answer` and `_chain_values` of a fold's m test rows in a slot (`x` its word; lane w1132c): the chain's column of
+    them, float32, in a slot the caller frees. The member's answer stays there: a regressor's prediction, the one column a
+    chain reads of its probabilities or decisions, or its class codes, each read as its label's value. By a member that
+    leaves no answer there, of a log, of a fold that lacks a class whose probability is asked and of a class -1 beside two
+    others, the values are made in host words as for host rows and go up once."""
+    var asked = member_call_of(plan, state)
+    var mask = member_call(plan.member, MEMBER_OP_CAPABILITIES, asked)
+    var rows = VoteRows(x, m, dj)
+    var leaves = (mask & MEMBER_DEVICE_DST_PREDICT) != 0
+    if classifier and operation == MEMBER_OP_PREDICT and ((mask & MEMBER_DEVICE_DST_CODES) != 0 or (
+            leaves and (mask & (MEMBER_CODES_OF_DECISION | MEMBER_CODES_OF_PROBA)) != 0)):
+        var table = List[Int32]()
+        for c in range(len(held) if len(held) > 0 else k):  # small-loop(the member's classes: their labels)
+            table.append(bitcast[DType.int32](Float32(more[at + (held[c] if len(held) > 0 else c)])))
+        var codes = MemberLeft(_codes_read_there(plan, state, rows, len(table)))
+        var named = member_handoff_labelled(codes.slot, False, table, MEMBER_F32)
+        _ = codes.slot.given()  # read by the launch above
+        return named^
+    var numbered = not classifier and meta_numbered_plan(plan)
+    if leaves and not log and len(held) == 0 and not wide and not numbered and not (classifier and operation == MEMBER_OP_PREDICT):
+        var sized = member_call_of(plan, state)
+        var cols = max(member_outputs_of(plan, sized, operation), 1)
+        if cols == 1 or (cols == 2 and operation == MEMBER_OP_PREDICT_PROBA):
+            var answer = MemberLeft(member_handoff_new(plan.route, m, cols))
+            var ask = member_call_staged(plan, state)  # its call-stage option words
+            vote_rows_point(ask, rows)
+            ask.dst = answer.slot.view()
+            _ = member_call(plan.member, operation, ask)
+            var column = MemberHandoff()
+            if cols == 1:
+                swap(column, answer.slot)
+                return column^
+            column = member_handoff_new(plan.route, m, 1)
+            member_handoff_columns(plan.route, answer.slot.view(), [Int32(1)], column.view(), 0, 1.0)
+            _ = answer.slot.given()  # read by the copy above
+            return column^
+    var words = List[Float64]()
+    var acols = _unit_answer(plan, state, operation, x, m, dj, words)
+    var values = _chain_values(slot[].glue, words, acols, m, operation, log, classifier, more, at, k, held, name, wide)
+    var narrow = List[Float32](length=m, fill=Float32(0.0))  # (the augmented rows are float32)
+    member_convert(Int(values.unsafe_ptr()), MEMBER_F64, 1, Int(narrow.unsafe_ptr()), MEMBER_F32, m, 1, False)
+    _ = len(values)  # read through its address by the move
+    var up = member_handoff_input(plan.route, Int(narrow.unsafe_ptr()), m, 1)
+    _ = len(narrow)  # read by the upload
+    return up^
+
+
 def _chain_cv_column(slot: _SlotPtr, call: _CallPtr, xa_at: Int, n: Int, width: Int, d: Int, j: Int, target: Int,
                      k_j: Int, folds_at: Int, folds_k: Int, marked: Bool, classifier: Bool, method: Int,
                      more: List[Float64], at: Int, name: String, kept: List[Int]) raises:
@@ -14042,7 +14095,29 @@ def _chain_cv_column(slot: _SlotPtr, call: _CallPtr, xa_at: Int, n: Int, width: 
     var done = 0
     try:
         _fit_set(run, call, 1)
-        for f in range(len(te_at)):  # driver-loop: over the cv folds (each fold's test rows answered)
+        if xa_at < 0:
+            # (lane w1132c) THE AUGMENTED ROWS IN A SLOT: each fold's test rows are gathered there, its answer stays there, and
+            # the folds' answers are put in the rows' order beside the others on the device (`_stack_in_order`)
+            var parts = List[MemberLeft]()
+            for f in range(len(te_at)):  # driver-loop: over the cv folds (each fold's test rows answered)
+                if te_n[f] == 0:
+                    parts.append(MemberLeft(MemberHandoff()))
+                    continue
+                var part = MemberLeft(member_slot_drawn(run.plans[f].route, xa_at, n, width, te_at[f], te_n[f],
+                                                        Int(cols.unsafe_ptr()), dj, False))
+                var lacks = List[Int]()
+                if classifier and len(present[f]) < k_j:
+                    lacks = present[f].copy()
+                parts.append(MemberLeft(_chain_fold_there(slot, run.plans[f], run.states[f], operation,
+                    method == CHAIN_BY_LOG_PROBA, classifier, member_x_word(part.slot.view()), te_n[f], dj, more, at, k_j,
+                    lacks, name, marked and operation != MEMBER_OP_PREDICT and folds_k <= 3)))
+                _ = part.slot.given()  # read by the member's call above
+            var whole = MemberLeft(_stack_in_order(slot, parts, te_at, te_n, n, 1))
+            member_handoff_columns(slot[].plans[0].route, whole.slot.view(), [Int32(0)], member_word_view(xa_at, n, width), dj,
+                                   1.0)
+            _ = whole.slot.given()  # read by the copy above
+            _ = len(parts)
+        for f in range(len(te_at) if xa_at >= 0 else 0):  # driver-loop: over the cv folds (each fold's test rows answered)
             var m = te_n[f]
             var block = List[Float32](length=max(m * dj, 1), fill=0.0)
             gather_view_f32(slot[].glue, xa_at, n, width, te_at[f], m, Span(cols), dj, block)
@@ -14063,14 +14138,15 @@ def _chain_cv_column(slot: _SlotPtr, call: _CallPtr, xa_at: Int, n: Int, width: 
             done += m
             _ = len(values)  # read through its address by the move
             _ = len(block)
-        var whole = List[Float64](length=max(n, 1), fill=0.0)
-        if done > 0:
-            _ = xt_scatter(slot[].glue, Int(whole.unsafe_ptr()), Int(words.unsafe_ptr()), Int(tested.unsafe_ptr()), n, 1,
-                           done, 1, 0)
-        _ = len(words)  # read through their addresses by the scatter
-        _ = len(tested)
-        chain_column_put(xa_at, n, width, dj, Int(whole.unsafe_ptr()), 1, 0)
-        _ = len(whole)
+        if xa_at >= 0:
+            var whole = List[Float64](length=max(n, 1), fill=0.0)
+            if done > 0:
+                _ = xt_scatter(slot[].glue, Int(whole.unsafe_ptr()), Int(words.unsafe_ptr()), Int(tested.unsafe_ptr()), n, 1,
+                               done, 1, 0)
+            _ = len(words)  # read through their addresses by the scatter
+            _ = len(tested)
+            chain_column_put(xa_at, n, width, dj, Int(whole.unsafe_ptr()), 1, 0)
+            _ = len(whole)
     finally:
         for f in range(len(run.states)):  # driver-loop: over the fold members (none is kept)
             _free_unit(run.plans[f], run.states[f])

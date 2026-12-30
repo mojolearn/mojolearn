@@ -768,24 +768,31 @@ def member_handoff_largest(src: MemberHandoff, classes: Int) raises -> MemberHan
     var numbers = List[Int32](capacity=classes)
     for c in range(classes):  # small-loop(the classes)
         numbers.append(Int32(c))
+    return member_handoff_labelled(src, True, numbers, MEMBER_I32)
+
+
+def member_handoff_labelled(src: MemberHandoff, scores: Bool, table: List[Int32], dtype: Int) raises -> MemberHandoff:
+    """A fresh slot of one four-byte word of `dtype` a row: `table`'s word of the class the slot `src` names, by its int32 code
+    or (`scores`) by its float32 rows (XP_DEV_LABELS; lane w1132c). The caller frees it."""
     var h = MemberHandoff()
     h.store = src.store
     h.rows = src.rows
     h.cols = 1
-    h.dtype = MEMBER_I32
+    h.dtype = dtype
     h.slot = xp_transport_call(h.store, XP_DEV_CREATE, List[Int](), [src.rows])
     handoff_slot_note()
-    var at: List[Int] = [Int(numbers.unsafe_ptr())]
+    var at: List[Int] = [Int(table.unsafe_ptr())]
     var said = -1
     try:
-        said = xp_transport_call(h.store, XP_DEV_LABELS, at, [src.slot, src.rows, 1, src.cols, classes, 1, h.slot])
+        said = xp_transport_call(h.store, XP_DEV_LABELS, at,
+                                 [src.slot, src.rows, 1, src.cols if scores else 0, len(table), 1, h.slot])
     except error:
         member_handoff_free(h)
         raise error^
-    _ = len(numbers)  # read through its address above
+    _ = len(table)  # read through its address above
     if said != 0:
         member_handoff_free(h)
-        raise Error("mojolearn: internal error (please report it): a classifier's scores name a class its fit did not see")
+        raise Error("mojolearn: internal error (please report it): a classifier named a class its fit did not see")
     return h^
 
 
