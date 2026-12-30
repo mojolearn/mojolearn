@@ -982,7 +982,10 @@ program's life, duplicate elimination is one look-up a node; the values of an op
 run are placed by their operations' declared lifetimes (`op_lifetime`), and the fixed-shape run's too with the session's
 own edit; a control operation's storage is kept from call to call; a run on the caller's device arrays allocates nothing;
 every elementwise map read to commute with a copy of words (6 to 12, 48 to 65 and 70, of one operand) runs before an
-expansion, chains of them too.
+expansion, chains of them too. Its audit (w1130a, tests `identity.w1130a.*` in `planner_w1130a.json`, one a kind of reader):
+an operation that may write in place holds every value's storage until it has run, and no pass merges, rewrites or hoists a
+value across such a write; scatter, the special functions, the transforms, attention, the elementwise losses and an
+evaluated batch norm declare their lifetimes; a prepared, device-array or control run checks a class loss's codes itself.
 
 OPEN, each with a brief the next agent task starts from (`~/mojolearn-evidence/w1122/next/<name>.md`: what it changes,
 the files, the declared properties it needs, the bits consequence, the test that decides it, what it rebuilds):
