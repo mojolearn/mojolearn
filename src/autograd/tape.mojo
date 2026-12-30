@@ -3716,6 +3716,10 @@ struct Tape(Movable):
         # consumer index, the inputs of one consumer in increasing edge
         # order; the first is written, later ones added. last_node/last_edge
         # hold each gradient's previous contribution; a violation refuses.
+        # The index is the order the user's program CREATED its operations in,
+        # so the sum's association is the program's own: a rewrite of a graph
+        # that is differentiated keeps the relative order of the readers of
+        # every value (test identity.w1133.gradient-order).
         var last_node = List[Int](length=len(self._nodes), fill=-1)
         var last_edge = List[Int](length=len(self._nodes), fill=-1)
         var scratch_start = self._cursor

@@ -4703,11 +4703,11 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             for k in range(n_state):  # driver-loop: over state tensors (this step's handles)
                 vals.append(state[k])
             vals.append(x_t)
-            for q in range(len(sc.drop_nodes)):  # driver-loop: over the cell's dropout nodes (this step's seeds)
-                var dk = sc.drop_nodes[q]
-                var seed = scan_dropout_seed(sc.drop_seed[q], key, dk, t)
-                sc.node_ints[dk][0] = Int(seed & UInt64(0xFFFFFFFF))
-                sc.node_ints[dk][1] = Int(seed >> 32)
+            for q in range(len(sc.drop_nodes)):  # driver-loop: over the cell's random operations (this step's seeds)
+                ref words = sc.node_ints[sc.drop_nodes[q]]  # [.., seed low, seed high, counter]
+                var seed = scan_dropout_seed(sc.drop_seed[q], key, q, t)
+                words[len(words) - 3] = Int(seed & UInt64(0xFFFFFFFF))
+                words[len(words) - 2] = Int(seed >> 32)
             for k in range(n_nodes):  # driver-loop: over the cell's nodes (one step's launch sequence)
                 args.clear()
                 for j in range(cell.a_at[k], cell.a_at[k + 1]):  # small-loop(args: a node's input refs)
@@ -4968,16 +4968,16 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         mut self, mut sg: CkptSeg, key: Int, ins: List[Int], params: List[Int], mut temps: List[Int],
     ) raises -> List[Int]:
         """The segment's nodes on this tape through the nested runner, on `ins` and `params`: returns every value
-        (the inputs, then each node's result; the results are appended to `temps`). A dropout node's seed is
-        derived from (its captured seed, `key`, its node, step 0) (autograd/nn_scan.mojo scan_dropout_seed), so
-        the forward, the recompute (the backward's replay, the
+        (the inputs, then each node's result; the results are appended to `temps`). A random operation's seed is
+        derived from (its captured seed, `key`, its order among the segment's random operations, step 0)
+        (autograd/nn_scan.mojo scan_dropout_seed), so the forward, the recompute (the backward's replay, the
         same steps) and the plain form draw the same mask."""
         ref p = sg.program
-        for q in range(len(sg.drop_nodes)):  # driver-loop: over the segment's dropout nodes (their seeds)
-            var dk = sg.drop_nodes[q]
-            var seed = scan_dropout_seed(sg.drop_seed[q], key, dk, 0)
-            sg.node_ints[dk][0] = Int(seed & UInt64(0xFFFFFFFF))
-            sg.node_ints[dk][1] = Int(seed >> 32)
+        for q in range(len(sg.drop_nodes)):  # driver-loop: over the segment's random operations (their seeds)
+            ref words = sg.node_ints[sg.drop_nodes[q]]  # [.., seed low, seed high, counter]
+            var seed = scan_dropout_seed(sg.drop_seed[q], key, q, 0)
+            words[len(words) - 3] = Int(seed & UInt64(0xFFFFFFFF))
+            words[len(words) - 2] = Int(seed >> 32)
         var vals = ins.copy()
         var args = List[Int]()
         var x = List[Tensor]()
