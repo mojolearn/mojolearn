@@ -1,0 +1,8 @@
+diff --git a/core/device_array_rule.mojo b/core/device_array_rule.mojo
+--- a/core/device_array_rule.mojo
++++ b/core/device_array_rule.mojo
+@@ -55,3 +55,3 @@
+     if family == MEMBER_FAMILY_SEQUENCE:
+-        return key == "lengths" or key == "h_0" or key == "c_0"
++        return False  # SABOTAGE w1183-keywords-at-home: no recurrent network's keyword is lent
+     return family == MEMBER_FAMILY_NN_SEQUENTIAL and key == "target_lengths"

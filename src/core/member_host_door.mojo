@@ -4751,8 +4751,10 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
                 and (len(method.out_dtypes) < 2 or (method.second_in_weights and operation == MEMBER_OP_TRANSFORM
                                                     and not call.y.given()))
                 # (lane w1152: of three axes too, a recurrent network's, by the shape its host answer has, below)
+                # (lane w1183: and an estimator of matrices given an X of three axes, n rows of t f features: its answer is
+                # the matrix's; only an answer in X's own three axes is left to the host's form below)
                 and devices_run == 0 and rows * cols > 0 and ask.dst.steps <= 0 and (
-                    call.x.steps <= 1 or plan.family == MEMBER_FAMILY_SEQUENCE)
+                    call.x.steps <= 1 or plan.family == MEMBER_FAMILY_SEQUENCE or method.shape_form != SCHEMA_SHAPE_FORM_X3)
                 and method.field_block < 0 and method.list_attribute < 0
                 and not (operation == MEMBER_OP_PREDICT and _labelled(record))
                 # (lane w1132c: or float64 rows a member computes in float64 and says it writes there, `member_second_there`)
@@ -4770,7 +4772,9 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
         if (answers_there and ask.y.home == MEMBER_HOME_HANDOFF and absent == 0 and len(method.out_dtypes) == 2
                 and (not method.second_in_weights or call.y.home == MEMBER_HOME_HANDOFF)  # (lane w1145: a PLS pair, all in slots)
                 and devices_run == 0 and rows * cols > 0 and ask.dst.steps <= 0
-                and call.x.steps <= 1 and method.field_block < 0 and method.list_attribute < 0 and not text_coded
+                and (call.x.steps <= 1 or (plan.family != MEMBER_FAMILY_SEQUENCE  # (lane w1183: as the one output above)
+                                           and method.shape_form != SCHEMA_SHAPE_FORM_X3))
+                and method.field_block < 0 and method.list_attribute < 0 and not text_coded
                 and (dtype == MEMBER_F32 or dtype == MEMBER_I32)):
             var second_rank_1 = len(method.out_ranks) > 1 and method.out_ranks[1] == 1
             var second_wide = max(ask.dst.cols, 1) if second_rank_1 else (second_width if second_width > 0 else cols)
@@ -4787,7 +4791,7 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
         # steps, which is the shape its host answer has
         if (answers_there and operation == MEMBER_OP_PREDICT and query < 0 and absent == 0 and len(method.out_dtypes) < 2
                 and devices_run == 0 and rows * cols > 0 and ask.dst.steps <= 0 and (
-                    call.x.steps <= 1 or plan.family == MEMBER_FAMILY_SEQUENCE)
+                    call.x.steps <= 1 or plan.family == MEMBER_FAMILY_SEQUENCE or method.shape_form != SCHEMA_SHAPE_FORM_X3)
                 and method.field_block < 0 and method.list_attribute < 0 and not text_coded):
             var labelled = _labelled(record)
             var width = 0
