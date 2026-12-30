@@ -453,8 +453,12 @@ struct _SeqPool(Defaultable, Movable):
     #: a fresh pooled DeviceExec per public call, and its FFT tables were made and uploaded at every call. Their
     #: device buffers are this sub-pool's `dev` entries, held out of every lease (`_pool_give` keeps them taken).
     var kept: ExecKept
+    #: lane w1131: the device buffers this sub-pool's owners have MADE (a lease that found one free made none); read by
+    #: an execution profile alone (`execution_profile_begin`)
+    var made: Int
 
     def __init__(out self):
+        self.made = 0
         self.dev = List[DeviceBuffer[DType.float32]]()
         self.dev_n = List[Int]()
         self.dev_free = List[Bool]()
@@ -493,8 +497,8 @@ struct _SeqPools(Defaultable, Movable):
 
 
 # V2: a registry of owned sub-pools replaced the one shared pool (new layout). V3 (lane devices-gaps-b): a sub-pool
-# holds its kept tables (`_SeqPool.kept`), a new layout again.
-comptime _POOL_NAME = "MojolearnXSequencePoolsIdenticalV3" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnXSequencePoolsFastV3"
+# holds its kept tables (`_SeqPool.kept`), a new layout again. V4 (lane w1131): `_SeqPool.made`.
+comptime _POOL_NAME = "MojolearnXSequencePoolsIdenticalV4" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnXSequencePoolsFastV4"
 comptime X_SEQUENCE_POOLS = SharedSlot[_SeqPools, _POOL_NAME]
 
 
@@ -594,6 +598,7 @@ def _pool_dev(ctx: DeviceContext, pool: MutPointer[_SeqPool, MutUntrackedOrigin]
             slot = i
             break
     pool[].bytes += count * 4
+    pool[].made += 1
     if slot >= 0:
         pool[].dev[slot] = ctx.enqueue_create_buffer[DType.float32](count)
         pool[].dev_n[slot] = count
@@ -786,6 +791,9 @@ struct DeviceExec(Exec, Movable):
     def alloc(mut self, n: Int) raises -> FP:
         return self._alloc(n, True)
 
+    def alloc_unfilled(mut self, n: Int) raises -> FP:
+        return self._alloc(n, n <= 0)  # (as `bind`: a buffer of no element keeps its one zero)
+
     def free(mut self, p: FP) raises:
         # Drop p from the lookup lists now (a later copy naming it refuses);
         # the storage itself goes at the next sync, after every queued kernel
@@ -885,6 +893,7 @@ struct DeviceExec(Exec, Movable):
                 self.idle_bytes -= count * 4
                 _ = self.idle_dev_n.pop(i)
                 return self.idle_dev.pop(i)
+        self._own_pool()[].made += 1  # (an owned executor's private sub-pool: the count alone)
         return self.ctx.enqueue_create_buffer[DType.float32](count)
 
     def _idle_host_take(mut self, n: Int) raises -> HostBuffer[DType.float32]:
@@ -1057,7 +1066,9 @@ struct DeviceExec(Exec, Movable):
         var words = 2 * n if form == LEAVE_ROUNDED else n
         var found = self._find(src, words)
         var view = self._sub(found[0], found[1], words)
+        var started = self.execution_profile.clock()
         fold_x_leave(self.ctx, view, word, n, form)  # (waits)
+        self.execution_profile.waited(started)
         _ = view^
 
     def download(mut self, dst: FP, src: FP, n: Int) raises:
@@ -1817,7 +1828,11 @@ struct DeviceExec(Exec, Movable):
 
     def sync(mut self) raises:
         var staged_bytes = self._profile_staged_bytes()
-        self._synchronize()
+        try:
+            self._synchronize()
+        except failed:
+            self._forget_downloads()
+            raise failed^
         self.execution_profile.drained()
         # the queue is drained: the upload stages and the freed buffers of an
         # owned executor are kept for its next calls (fable-perf-neural-0855)
@@ -1851,7 +1866,26 @@ struct DeviceExec(Exec, Movable):
         self.execution_profile.staging(-staged_bytes)
         comptime if SEQ_PIPE_DOWN:
             if len(self.pipe_n) > 0:
-                self._pipe_down()
+                try:
+                    self._pipe_down()
+                except failed:
+                    self._forget_downloads()
+                    raise failed^
+
+    def _forget_downloads(mut self):
+        """After a wait that failed: no queued read-back lands, now or at a later wait, so no `dst` is kept past the call that
+        gave it (that call raises, and its host memory goes; lane w1131). The stages a queued copy may still write stay held,
+        as an upload's do, until a wait succeeds or this Exec ends."""
+        for i in range(len(self.ppend_host)):  # small-loop(ppend_host: pooled stages in flight): hand-over, no data
+            self.pstaged.append(self.ppend_host[i])
+        self.ppend_host.clear()
+        while len(self.pend_host) > 0:
+            self.staged.append(self.pend_host.pop())
+        self.pend_dst.clear()
+        self.pend_n.clear()
+        self.pipe_dst.clear()
+        self.pipe_src.clear()
+        self.pipe_n.clear()
 
     def _pipe_down(mut self) raises:
         """SEQ_PIPE_DOWN: the deferred downloads through two pinned halves of
@@ -1942,6 +1976,7 @@ struct DeviceExec(Exec, Movable):
             raise Error("ValueError: an execution profile is already active")
         self.execution_profile = ExecutionProfile(True)
         self.execution_profile.enabled = True
+        self.execution_profile.made = -self._own_pool()[].made  # (the end adds the count then: what was made between)
         for i in range(len(self.bufs)):  # driver-loop: over owned executor allocations
             self.execution_profile.allocation(Int(self.bufs[i].unsafe_ptr()), len(self.bufs[i]) * 4, True)
         for i in range(len(self.retired)):  # driver-loop: over in-flight released allocations
@@ -1965,6 +2000,7 @@ struct DeviceExec(Exec, Movable):
         if not self.execution_profile.enabled:
             raise Error("ValueError: no execution profile is active")
         self.sync()
+        self.execution_profile.made += self._own_pool()[].made
         self.execution_profile.enabled = False
         return self.execution_profile.copy()
 

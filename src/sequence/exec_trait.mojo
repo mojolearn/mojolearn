@@ -26,6 +26,12 @@ trait Exec:
         """A zero-filled buffer of n floats that lives as long as the Exec."""
         ...
 
+    def alloc_unfilled(mut self, n: Int) raises -> FP:
+        """`alloc` for a buffer the caller writes whole before anything reads it (lane w1131): the executors hand it out
+        with whatever words it holds, with no launch and no pass that fills it. An executor that does not say otherwise
+        gives `alloc`'s zeros (a default method, as autograd/tape.mojo `BackwardRules.reads`)."""
+        return self.alloc(n)
+
     def free(mut self, p: FP) raises:
         """Return a buffer that `alloc` handed out before the Exec ends
         (lane ag-fusion: the autograd tape releases its storage). `p` must be

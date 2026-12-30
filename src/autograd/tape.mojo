@@ -506,6 +506,8 @@ struct Tape(Movable):
     # who records the first transform (autograd/function_rules.mojo `fn_rule_fft_words`), empty until then; reset() keeps
     # them, as they are the same for every graph.
     var fft_rule: List[Float32]
+    # Lane w1131 (`take_unfilled`): new storage is taken without its fill of zeros. Kept across reset().
+    var _unfilled: Bool
 
     def __init__(out self):
         self._nodes = List[_Node]()
@@ -532,6 +534,13 @@ struct Tape(Movable):
         self._copied = False
         self._kept_operands = List[Int]()
         self.fft_rule = List[Float32]()
+        self._unfilled = False
+
+    def take_unfilled(mut self):
+        """Say that every operation of this tape's graphs writes the whole of each buffer it takes before anything reads
+        it, so that new storage needs no fill of zeros (a launch a buffer). The caller has read its operations for it:
+        autograd/model.mojo `_layers_write_whole`. (A slot reused after reset() was never filled again.)"""
+        self._unfilled = True
 
     def no_grad(mut self):
         """Enter inference mode: later operations keep no graph or gradients.
@@ -1505,7 +1514,7 @@ struct Tape(Movable):
     def _alloc[E: Exec](mut self, mut ex: E, n: Int) raises -> FP:
         var slot = self._cursor
         if slot == len(self._buffers):
-            self._buffers.append(ex.alloc(n))
+            self._buffers.append(ex.alloc_unfilled(n) if self._unfilled else ex.alloc(n))
             self._capacities.append(n)
         elif self._capacities[slot] < n:
             # A slot is reused only by a later graph (after reset) or by the
@@ -1514,7 +1523,7 @@ struct Tape(Movable):
             # Doubling capacity bounds reallocations for growing shapes.
             var capacity = max(n, self._capacities[slot] * 2)
             ex.free(self._buffers[slot])
-            self._buffers[slot] = ex.alloc(capacity)
+            self._buffers[slot] = ex.alloc_unfilled(capacity) if self._unfilled else ex.alloc(capacity)
             self._capacities[slot] = capacity
         self._cursor += 1
         return self._buffers[slot]
