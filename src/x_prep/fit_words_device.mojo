@@ -1,12 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """WHAT A SUPERVISED FIT DID TO y AND ITS WEIGHTS ON THE HOST, DONE WHERE THEIR WORDS LIE (lane w1090c; core/member_abi.mojo
-MEMBER_DEVICE_Y_FIT, MEMBER_DEVICE_W_FIT; beside x_prep/label_codes_device.mojo, which codes the labels). Five operations
+MEMBER_DEVICE_Y_FIT, MEMBER_DEVICE_W_FIT; beside x_prep/label_codes_device.mojo, which codes the labels). Six operations
 of the hand-off store, each the host statement it stands for, a thread a row:
 
   weight_marks_device        core/admitted_weights.mojo `admitted_weight_status`'s three flags of a fit's sample weights
   class_counts_device        core/member_class_weight.mojo `member_cw_counts`: the rows of each class (integers, exact in
                              any order), a code outside the classes refused; asked so, the rows of the code -1 too
+  steps_filled_device        core/member_sequence_steps.mojo `sequence_step_labels`: a label a step, the padded steps' words
+                             never coded (lane w1150)
   codes_mapped_device        a small table over class codes, integers read and written as integers (lane w1090i): the
                              codes of a fold's or a fit's own classes, -1 for a row of none. Its host forms are the passes
                              it stands for: ensemble/meta_unlabelled.mojo `meta_output_codes`, ensemble/meta_admit_vote.mojo
@@ -21,7 +23,6 @@ row; nothing is summed in floating point), so every column and the host column g
 weights never come home: three flag words, k counts or nothing do. A launch or a few and one wait a call. No state."""
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 from max.gpu.host import DeviceBuffer
-from std.memory import bitcast
 
 from core.device_zero import enqueue_fill
 from core.transport_abi import BLOCK_PART_HOST, BLOCK_PART_INTS, BLOCK_PART_SLOT, BLOCK_PART_ZEROS
@@ -83,6 +84,17 @@ def class_counts_parts_kernel[STEPPED: Bool](
             status[unsafe_offset=0] = Int32(1)
         else:
             parts[unsafe_offset=t * Int(k) + c] = parts[unsafe_offset=t * Int(k) + c] + Int32(1)
+        i += Int(grid_dim.x) * Int(block_dim.x)
+
+
+def steps_filled_kernel(src: _U32P, n: Int64, steps: Int64, lengths: _F32P, dst: _U32P):
+    """One thread a step of sequences of `steps` steps, one after another: the step's word, or, from the sequence's length on
+    (`lengths`, whole numbers of 1 or more, one a sequence), its first step's."""
+    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    while i < Int(n):
+        var sequence = i // Int(steps)
+        var step = i - sequence * Int(steps)
+        dst[unsafe_offset=i] = src[unsafe_offset=i - step if step >= Int(lengths[unsafe_offset=sequence]) else i]
         i += Int(grid_dim.x) * Int(block_dim.x)
 
 
@@ -159,6 +171,33 @@ def weight_marks_device(src: Int, n: Int) raises -> Int:
     _ = held^  # the slot's buffer stays referenced past the scan
     return ((1 if home[0] != 0 else 0) | (2 if home[1] != 0 else 0) | (4 if home[2] != 0 else 0)
             | (8 if home[3] != 0 else 0))
+
+
+def steps_filled_device(src: Int, n: Int, steps: Int, lengths_at: Int) raises -> Int:
+    """A fresh slot of slot `src`'s n four-byte labels of n / steps sequences, each padded step (from the sequence's length
+    on: float32 whole numbers of 1 or more at the host address `lengths_at`) holding its first step's label, which is a
+    valid one: so the slot's distinct labels are the valid steps', whatever the padding held. The caller frees it."""
+    if n < 1 or steps < 1 or n % steps != 0 or n > 2147483646 or lengths_at == 0:
+        raise Error("x_prep: the labels of sequences need a length a sequence")
+    var ctx = x_prep_ctx()
+    var store = X_PREP_STORE.get_or_create_ptr()
+    var held = store[]._held(src, n)
+    var lengths = ctx.enqueue_create_buffer[DType.float32](n // steps)
+    ctx.enqueue_copy(dst_buf=lengths, src_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=lengths_at))
+    var slot = store[].create(ctx, n)
+    try:
+        var into = store[]._held(slot, n)
+        ctx.enqueue_function[steps_filled_kernel](
+            held.unsafe_ptr().unsafe_bitcast[UInt32](), Int64(n), Int64(steps), lengths.unsafe_ptr(),
+            into.unsafe_ptr().unsafe_bitcast[UInt32](), grid_dim=_grid(n), block_dim=_TPB)
+        ctx.synchronize()  # the host lengths are read by now; the reader copies the slot on its own context
+        _ = into^
+    except error:
+        store[].free(ctx, slot)
+        raise error^
+    _ = held^
+    _ = lengths^
+    return slot
 
 
 def class_counts_device(codes: Int, n: Int, k: Int, first: Int, counts_at: Int, lengths_at: Int = 0,
