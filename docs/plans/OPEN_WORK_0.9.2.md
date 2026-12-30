@@ -1001,7 +1001,30 @@ the files, the declared properties it needs, the bits consequence, the test that
 - `metal_member_lend`: an estimator node on Apple downloads X and y where NVIDIA and AMD lend: the one planning
   decision in `identical` that depends on the vendor (a transfer; no bit moves).
 - The graph passes are opt-in (`optimize=True`) and have no row in docs/apple-fast/EXPERIMENTS.md: making them the
-  default needs the measurement Andrew asks for (section G when he does).
+  default needs the measurement Andrew asks for (section G when he does). (Changed by lane w1176, next paragraph.)
+
+PHASE 2, WRITTEN by lane w1176 (2026-12-30; Andrew: "general automatic training graph optimization, general automatic
+kernel fusion, additional fast-specific graph optimizations: we should be doing all of these things"), not compiled,
+not run (branch lane/w1176; the designs `~/mojolearn-evidence/w1176/fusion.md` and `step_graph.md`; tests
+`identity.w1176.*` in `src/core/schema/verify_lanes.d/optimizer_w1176.json`):
+- a run of elementwise operations of a captured program, each reading the one before it, is ONE launch (operation
+  `chain`: maps and add / subtract / multiply / divide, up to six steps; the fused launch writes the unfused operations'
+  words: the proof per operation is in fusion.md), in a four-element form on a device and with the true work a word on
+  the host; where its one launch does not serve a run's shapes the node runs its recorded steps;
+- the graph passes run on a TRAINING STEP, on the part no gradient flows through (every value a gradient may reach is
+  held: the forward's words, every gradient's sum and every random stream are the captured program's); the step's
+  description is made once per set of trained parameters and kept with the program;
+- the default run of a program reads the passes' description where they rewrite (it ran the captured program);
+- `fast` alone, each behind a define, default off: structural merges through differentiated values, scale factors folded
+  across a rounding.
+The two `identical` items are ON by proof of equal bits and NOT measured: `-D MOJOLEARN_GRAPH_CHAIN_FUSION_OFF=1` and
+`-D MOJOLEARN_GRAPH_DEFAULT_PASSES_OFF=1` are the other arms, with rows in docs/apple-fast/EXPERIMENTS.md ("written,
+A/B owed") and the A/B's lines in `~/mojolearn-evidence/w1176/needs.txt`.
+OPEN, each with a brief in `~/mojolearn-evidence/w1176/next/<name>.md` (its files and the one test that decides it):
+`chain_backward` (a chain a gradient flows through: the activation after a trained layer), `chain_into_reduction`,
+`chain_more_steps`, `chain_per_family` (only if Apple's shader compiler refuses the one kernel), `chain_fma_fast`,
+`fuse_linear`, `constant_fold`, `backward_reuse`, `training_memory_plan`, `fast_folds`, `fast_precision`,
+`sequential_chain`, `audit_tests_after_default`.
 
 ## E1b. Block-scaled FP8 and FP4 as storage profiles (Andrew, 2026-12-26: "lets do the easy tier RIGHT NOW in this release")
 

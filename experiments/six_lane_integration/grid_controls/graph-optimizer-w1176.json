@@ -1,0 +1,88 @@
+{
+  "schema": "mojolearn.grid-controls/1",
+  "lane": "w1176",
+  "branch": "lane/w1176",
+  "head": "3de14b0f34",
+  "head_note": "sha of the commit that wrote the switches; this file is committed after it",
+  "compiled": false,
+  "compile_note": "lanes never compile; the orchestrator builds the units that reach autograd/program_optimize.mojo and autograd/program_kept.mojo (nnprogram, nnrt, the causal LM's unit) with each control on and off. A switch's record, written after the grid pass: no algorithm lists these controls",
+  "controls": {
+    "graph_chain_fusion": {
+      "define": "MOJOLEARN_GRAPH_CHAIN_FUSION_OFF",
+      "kind": "switch",
+      "arms": {
+        "on": [],
+        "off": [
+          "MOJOLEARN_GRAPH_CHAIN_FUSION_OFF=1"
+        ]
+      },
+      "default": "on",
+      "source": [
+        "autograd/program_optimize.mojo GRAPH_CHAIN_FUSION"
+      ],
+      "binding": [],
+      "bits_change": false,
+      "status": "written, A/B owed",
+      "note": "identical: a run of elementwise operations of a captured program as one launch (autograd/import_ops.mojo THE CHAIN). On by proof that the launch writes the unfused operations' words; the off arm keeps every step its own launch. docs/apple-fast/EXPERIMENTS.md MOJOLEARN_GRAPH_CHAIN_FUSION_OFF.",
+      "grid": "exclude"
+    },
+    "graph_default_passes": {
+      "define": "MOJOLEARN_GRAPH_DEFAULT_PASSES_OFF",
+      "kind": "switch",
+      "arms": {
+        "on": [],
+        "off": [
+          "MOJOLEARN_GRAPH_DEFAULT_PASSES_OFF=1"
+        ]
+      },
+      "default": "on",
+      "source": [
+        "autograd/program_kept.mojo GRAPH_DEFAULT_PASSES"
+      ],
+      "binding": [],
+      "bits_change": false,
+      "status": "written, A/B owed",
+      "note": "identical: the default run of a captured program and the step of Program.fit read the graph passes' description where the passes rewrite. The off arm runs the program as captured (the passes are optimize=True's alone). docs/apple-fast/EXPERIMENTS.md MOJOLEARN_GRAPH_DEFAULT_PASSES_OFF.",
+      "grid": "exclude"
+    },
+    "graph_fast_train_merge": {
+      "define": "MOJOLEARN_GRAPH_FAST_TRAIN_MERGE",
+      "kind": "switch",
+      "arms": {
+        "off": [],
+        "on": [
+          "MOJOLEARN_GRAPH_FAST_TRAIN_MERGE=1"
+        ]
+      },
+      "default": "off",
+      "source": [
+        "autograd/program_optimize_fast.mojo GRAPH_FAST_TRAIN_MERGE"
+      ],
+      "binding": [],
+      "bits_change": true,
+      "status": "written, A/B owed",
+      "note": "fast only (an identical build refuses the define at compile time): in a fit's step the structural graph passes also rewrite values a gradient flows through; the gradients' sums take another association. docs/apple-fast/EXPERIMENTS.md MOJOLEARN_GRAPH_FAST_TRAIN_MERGE.",
+      "grid": "exclude"
+    },
+    "graph_fast_scale_fold": {
+      "define": "MOJOLEARN_GRAPH_FAST_SCALE_FOLD",
+      "kind": "switch",
+      "arms": {
+        "off": [],
+        "on": [
+          "MOJOLEARN_GRAPH_FAST_SCALE_FOLD=1"
+        ]
+      },
+      "default": "off",
+      "source": [
+        "autograd/program_optimize_fast.mojo GRAPH_FAST_SCALE_FOLD"
+      ],
+      "binding": [],
+      "bits_change": true,
+      "status": "written, A/B owed",
+      "note": "fast only (an identical build refuses the define at compile time): scale(scale(x, a), b) is scale(x, a b), the factor rounded once. docs/apple-fast/EXPERIMENTS.md MOJOLEARN_GRAPH_FAST_SCALE_FOLD.",
+      "grid": "exclude"
+    }
+  },
+  "removed": []
+}
