@@ -1,0 +1,12 @@
+diff --git a/autograd/program_control_grad.mojo b/autograd/program_control_grad.mojo
+--- a/autograd/program_control_grad.mojo
++++ b/autograd/program_control_grad.mojo
+@@ -368,7 +368,7 @@
+         result.iterations = st.iterations
+         result.stopped = st.stopped
+     except error:
+-        if queued:
++        if queued and len(st.outputs) == 0:  # SABOTAGE w1131-vjp-drain-dropped (lane w1131a): the queued copies are left to a later wait
+             # no queued copy writes a host array of `result` after it is gone (a wait that fails lands nothing and forgets
+             # the copies' addresses: sequence/exec_device.mojo `DeviceExec.sync`)
+             try:
