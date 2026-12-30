@@ -41,6 +41,8 @@ sgd_regressor(loss = "squared_error", ..., penalty = "l2", alpha = 0.0001,
 \section{Methods}{
 \describe{
 \item{\code{fit()}}{Arguments: \code{coef_init}: The start coefficients, (n_features,); zeros (or the previous fit's with warm_start=True) when left out. \code{intercept_init}: The start intercept, (1,); zero (or the previous fit's with warm_start=True) when left out.}
+\item{\code{sparsify()}}{Make `coef_` a sparse matrix in CSR form (data, indices, indptr, shape), one row, its zeros left out: smaller where an l1 penalty made more than half of the coefficients zero. Every prediction stays the same, and a fit makes `coef_` dense again. Returns the estimator. Raises NotFittedError before fit.}
+\item{\code{densify()}}{Make `coef_` a dense array again after `sparsify`; nothing otherwise. Returns the estimator. Raises NotFittedError before fit.}
 \item{\code{partial_fit()}}{One epoch of stochastic gradient descent on X, y, continuing from the fitted coefficients and the update count t_.}
 }
 }

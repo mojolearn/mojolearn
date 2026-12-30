@@ -47,7 +47,8 @@ from glm.impl.ols import (
     ols_fit_traced,
     ols_fit_weighted_traced,
 )
-from glm.linear_fit_types import LinearFactor, LINEAR_FACTOR_EIGEN  # audit w1107a
+from glm.linear_fit_types import LinearFactor  # audit w1107a
+from glm.linear_model_state import LINEAR_FACTOR_EIGEN
 from glm.impl.qn.qn import qn_fit_x
 from glm.qn_resident import qn_loss_name, qn_check_loss_args, qn_fit_resident
 from core.admitted_finite_status import enqueue_finite_word

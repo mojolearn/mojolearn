@@ -7,7 +7,7 @@
 #define MOJOLEARN_FUNCTIONS_H
 
 #define MOJOLEARN_FUNCTION_COUNT 4574
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 127690089895504021LL
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 190552870690758777LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -7423,9 +7423,9 @@
 /* linear_model.lasso_path: Compute the Lasso path with coordinate descent (scikit-learn's lasso_path), float32, uncentred: the warm-started path LassoCV runs on each fold, on all rows, every alpha starting from the previous one's coefficients. Returns the alphas (descending), the coefficients at each (coefs, (n_features, n_alphas)) and the duality gap at the end of each optimization (dual_gaps), then n_iters with return_n_iter.
  *   devices cpu, gpu, modes identical, fast
  *   array  X                    x          F32 [n,d]
- *   array  y                    y          F32 [n]
- *   array  coef_init            parameter  F32 [d] (optional)
- *   array  Xy                   parameter  F32 [d] (optional)
+ *   array  y                    y          F32 [n] or [n,t]
+ *   array  coef_init            parameter  F32 [...] (optional)
+ *   array  Xy                   parameter  F32 [d] or [d,t] (optional)
  *   value  device               device                 construct default null
  *   value  eps                  number                 fit_data  default 0.001
  *   value  n_alphas             union                  fit_data  default "deprecated"
@@ -7449,9 +7449,9 @@
 /* linear_model.enet_path: Compute the elastic net path with coordinate descent (scikit-learn's enet_path), float32, uncentred: the warm-started path ElasticNetCV runs on each fold, on all rows. Returns the alphas (descending), coefs (n_features, n_alphas) and dual_gaps, then n_iters with return_n_iter.
  *   devices cpu, gpu, modes identical, fast
  *   array  X                    x          F32 [n,d]
- *   array  y                    y          F32 [n]
- *   array  coef_init            parameter  F32 [d] (optional)
- *   array  Xy                   parameter  F32 [d] (optional)
+ *   array  y                    y          F32 [n] or [n,t]
+ *   array  coef_init            parameter  F32 [...] (optional)
+ *   array  Xy                   parameter  F32 [d] or [d,t] (optional)
  *   value  device               device                 construct default null
  *   value  l1_ratio             number                 fit_data  default 0.5
  *   value  eps                  number                 fit_data  default 0.001

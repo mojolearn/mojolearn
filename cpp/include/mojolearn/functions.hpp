@@ -18,7 +18,7 @@
 #include "estimators.hpp"
 #include "objects.hpp"
 
-static_assert(127690089895504021LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(190552870690758777LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -18682,12 +18682,12 @@ struct lasso_path_params {
 /// Python: lasso_path(X, y, *, eps=0.001, n_alphas='deprecated', alphas='warn', precompute='auto', Xy=None, copy_X=True, coef_init=None, verbose=False, return_n_iter=False, positive=False, tol=0.0001, max_iter=1000, random_state=None, selection='cyclic', device=None). Returns the outputs by name: alphas (data), coefs (data), dual_gaps (data), n_iters (data, when given).
 /// Arrays:
 /// - X: Training data, (n_samples, n_features); a sparse matrix is made dense once.
-/// - y: Target values, (n_samples,).
-/// - coef_init: The initial coefficients of the path; None: zeros.
-/// - Xy: X'y worked out before the call, used as given in place of the product. Read with precompute=True or a given Gram matrix, or 'auto' and more rows than features; None: formed from X and y.
+/// - y: Target values, (n_samples,), or (n_samples, n_targets): the multi-task path of MultiTaskLasso, whose penalty keeps or drops a feature in every target together.
+/// - coef_init: The initial coefficients of the path, (n_features,), or (n_targets, n_features) with several targets; None: zeros.
+/// - Xy: X'y worked out before the call, used as given in place of the product. Read with precompute=True or a given Gram matrix, or 'auto' and more rows than features; None: formed from X and y. With several targets, (n_features, n_targets), it is read for the grid of alphas alone, as in scikit-learn.
 /// Outputs:
 /// - alphas: The alphas along the path, descending, (n_alphas,).
-/// - coefs: The coefficients along the path, (n_features, n_alphas).
+/// - coefs: The coefficients along the path, (n_features, n_alphas), or (n_targets, n_features, n_alphas) with several targets.
 /// - dual_gaps: The duality gap at the end of each optimization, divided by n_samples (scikit-learn's scale), (n_alphas,).
 /// - n_iters: With return_n_iter only: the sweeps each alpha took, (n_alphas,).
 inline Outputs lasso_path(const Input &X, const Input &y, const Input &Xy = Input(), const Input &coef_init = Input(), const lasso_path_params &params = lasso_path_params(), const Keywords &keywords = Keywords()) {
@@ -18728,12 +18728,12 @@ struct enet_path_params {
 /// Python: enet_path(X, y, *, l1_ratio=0.5, eps=0.001, n_alphas='deprecated', alphas='warn', precompute='auto', Xy=None, copy_X=True, coef_init=None, verbose=False, return_n_iter=False, positive=False, check_input=True, tol=0.0001, max_iter=1000, random_state=None, selection='cyclic', device=None). Returns the outputs by name: alphas (data), coefs (data), dual_gaps (data), n_iters (data, when given).
 /// Arrays:
 /// - X: Training data, (n_samples, n_features); a sparse matrix is made dense once.
-/// - y: Target values, (n_samples,).
-/// - coef_init: The initial coefficients of the path; None: zeros.
-/// - Xy: X'y worked out before the call, used as given in place of the product. Read with precompute=True or a given Gram matrix, or 'auto' and more rows than features; None: formed from X and y.
+/// - y: Target values, (n_samples,), or (n_samples, n_targets): the multi-task path of MultiTaskElasticNet, whose penalty keeps or drops a feature in every target together.
+/// - coef_init: The initial coefficients of the path, (n_features,), or (n_targets, n_features) with several targets; None: zeros.
+/// - Xy: X'y worked out before the call, used as given in place of the product. Read with precompute=True or a given Gram matrix, or 'auto' and more rows than features; None: formed from X and y. With several targets, (n_features, n_targets), it is read for the grid of alphas alone, as in scikit-learn.
 /// Outputs:
 /// - alphas: The alphas along the path, descending, (n_alphas,).
-/// - coefs: The coefficients along the path, (n_features, n_alphas).
+/// - coefs: The coefficients along the path, (n_features, n_alphas), or (n_targets, n_features, n_alphas) with several targets.
 /// - dual_gaps: The duality gap at the end of each optimization, divided by n_samples (scikit-learn's scale), (n_alphas,).
 /// - n_iters: With return_n_iter only: the sweeps each alpha took, (n_alphas,).
 inline Outputs enet_path(const Input &X, const Input &y, const Input &Xy = Input(), const Input &coef_init = Input(), const enet_path_params &params = enet_path_params(), const Keywords &keywords = Keywords()) {

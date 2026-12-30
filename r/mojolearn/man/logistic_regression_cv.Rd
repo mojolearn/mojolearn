@@ -35,6 +35,8 @@ logistic_regression_cv(..., Cs = 10, l1_ratios = "warn", fit_intercept = TRUE, c
 \value{an unfitted model; fit() returns the fitted one.}
 \section{Methods}{
 \describe{
+\item{\code{sparsify()}}{Make `coef_` a sparse matrix in CSR form (data, indices, indptr, shape), its zeros left out: smaller where an l1 penalty made more than half of the coefficients zero. Every prediction stays the same, and a fit makes `coef_` dense again. Returns the estimator. Raises NotFittedError before fit.}
+\item{\code{densify()}}{Make `coef_` a dense array again after `sparsify`; nothing otherwise. Returns the estimator. Raises NotFittedError before fit.}
 \item{\code{predict_log_proba()}}{The logarithm of predict_proba; -inf where a probability is exactly 0.}
 \item{\code{score()}}{The score of the fitted model on `X` and `y` by the scorer `scoring` names, the accuracy by default, weighted by `sample_weight`.}
 }

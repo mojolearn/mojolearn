@@ -35,7 +35,7 @@ use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 127690089895504021;
+pub const SCHEMA_HASH: i64 = 190552870690758777;
 
 /// The word of a vendor code (the manifest's `vendor_codes`); `"unknown"` for a code it does not name.
 pub(crate) fn vendor_word(code: i64) -> &'static str {
@@ -1076,6 +1076,7 @@ impl ElasticNet {
         #[doc = " `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number."] ro score['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> f64 = call_scalar(M_ELASTICNET__SCORE.get()?, x.into(), Some(y.into()), None);
         #[doc = " [`Self::score`] with [`Options`]: the sample weights."] ro score_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> f64 = call_scalar(M_ELASTICNET__SCORE.get()?, x.into(), Some(y.into()), Some(options));
         #[doc = " The fitted coefficients (`[d]`, F32)."] ro coef_() -> Matrix<f32> = attribute_matrix(c"coef_");
+        #[doc = " The fitted coefficients as a sparse matrix of one row in CSR form (data, indices, indptr, shape), the zeros left out (`[d]`, F32).\n\n Python's csr as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro sparse_coef_() -> FunctionOutput = attribute_nested(c"sparse_coef_");
         #[doc = " The fitted intercept; exactly 0.0 when `fit_intercept` is False (`scalar`, F64)."] ro intercept_() -> f64 = attribute_f64(c"intercept_");
         #[doc = " The number of epochs run (`scalar`, I64)."] ro n_iter_() -> i64 = attribute_i64(c"n_iter_");
         #[doc = " The duality gap at the last check of the stopping rule (the end of the fit), divided by the number of rows (`scalar`, F64)."] ro dual_gap_() -> f64 = attribute_f64(c"dual_gap_");
@@ -1130,6 +1131,7 @@ impl Lasso {
         #[doc = " `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number."] ro score['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> f64 = call_scalar(M_LASSO__SCORE.get()?, x.into(), Some(y.into()), None);
         #[doc = " [`Self::score`] with [`Options`]: the sample weights."] ro score_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> f64 = call_scalar(M_LASSO__SCORE.get()?, x.into(), Some(y.into()), Some(options));
         #[doc = " The fitted coefficients; the l1 penalty sets some exactly to zero (`[d]`, F32)."] ro coef_() -> Matrix<f32> = attribute_matrix(c"coef_");
+        #[doc = " The fitted coefficients as a sparse matrix of one row in CSR form (data, indices, indptr, shape), the zeros left out (`[d]`, F32).\n\n Python's csr as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro sparse_coef_() -> FunctionOutput = attribute_nested(c"sparse_coef_");
         #[doc = " The fitted intercept; exactly 0.0 when `fit_intercept` is False (`scalar`, F64)."] ro intercept_() -> f64 = attribute_f64(c"intercept_");
         #[doc = " The number of epochs run (`scalar`, I64)."] ro n_iter_() -> i64 = attribute_i64(c"n_iter_");
         #[doc = " The duality gap at the last check of the stopping rule (the end of the fit), divided by the number of rows (`scalar`, F64)."] ro dual_gap_() -> f64 = attribute_f64(c"dual_gap_");
@@ -3009,6 +3011,7 @@ impl KernelDensity {
         #[doc = " [`Self::sample`] with [`Options`]: the method's keywords, `n_samples` by name, `random_state` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `n_samples` (int, default `1`): Number of rows to draw.\n - `random_state` (int|None|estimator, default `None`): Seed of the draws. None (the default) is the fixed seed 0: the same draws on every call, where scikit-learn's None draws new ones. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence."] ro sample_with['a](options: &Options<'a>) -> Outputs = call_result(M_KERNELDENSITY__SAMPLE.get()?, View::none(), None, Some(options));
         #[doc = " Number of training rows (`scalar`, I64)."] ro n_samples_fit_() -> i64 = attribute_i64(c"n_samples_fit_");
         #[doc = " The training rows the density is built on (`[n,d]`, F32)."] ro _fit_x() -> Matrix<f32> = attribute_matrix(c"_fit_X");
+        #[doc = " The tree of the training rows and their weights: a BallTree for algorithm='ball_tree', a KDTree for 'kd_tree', and for 'auto' a KDTree, or a BallTree for a metric that a KDTree does not take. Built when it is read: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro tree_() -> AttributeResult = attr_result(c"tree_");
         #[doc = " The training weights (empty when fit had none) (`[n]`, F32)."] ro _sample_weight() -> Matrix<f32> = attribute_matrix(c"_sample_weight");
         #[doc = " Number of features seen at `fit` (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
         #[doc = " The bandwidth the fit used (the value of 'scott' or 'silverman' when a rule was given) (`scalar`, F64)."] ro bandwidth_() -> f64 = attribute_f64(c"bandwidth_");
@@ -3886,7 +3889,7 @@ impl RFE {
 crate::runtime::estimator_type! {
     /// Meta-transformer that keeps the features whose importance in a fitted estimator reaches a threshold.
     ///
-    /// The X of `fit`, `transform`, `inverse_transform`, `fit_transform` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    /// The X of `fit`, `partial_fit`, `transform`, `inverse_transform`, `fit_transform` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     SelectFromModel,
     /// The builder of [`SelectFromModel`]: one setter per parameter of the Python class `SelectFromModel`.
     SelectFromModelBuilder, c"SelectFromModel", plain
@@ -3906,6 +3909,7 @@ impl SelectFromModelBuilder {
 }
 
 static M_SELECTFROMMODEL__FIT: MethodCell = MethodCell::new(c"SelectFromModel", c"fit");
+static M_SELECTFROMMODEL__PARTIAL_FIT: MethodCell = MethodCell::new(c"SelectFromModel", c"partial_fit");
 static M_SELECTFROMMODEL__TRANSFORM: MethodCell = MethodCell::new(c"SelectFromModel", c"transform");
 static M_SELECTFROMMODEL__INVERSE_TRANSFORM: MethodCell = MethodCell::new(c"SelectFromModel", c"inverse_transform");
 static M_SELECTFROMMODEL__FIT_TRANSFORM: MethodCell = MethodCell::new(c"SelectFromModel", c"fit_transform");
@@ -3916,6 +3920,8 @@ impl SelectFromModel {
     crate::runtime::members! {
         #[doc = " Fit a clone of the estimator on X and y (sample_weight and the estimator's fit keywords passed to its fit), then keep the features whose importance (coef_ or feature_importances_, normed over a coefficient block's rows) reaches threshold_, at most max_features of them. Returns the selector. Raises ValueError without y.\n [`Options::keyword`] passes a fit keyword of the estimator given as `estimator` (Python's **fit_params): the core forwards it and refuses an unknown name in that estimator's words.\n `fit` of the Python class: `X`, `y` (optional), `sample_weight` (optional) -> the estimator, fitted in place."] rw fit['a](x: impl Into<View<'a>>, y: Option<Target<'a>>) -> () = fit_spec(M_SELECTFROMMODEL__FIT.get()?, x.into(), y, None);
         #[doc = " [`Self::fit`] with [`Options`]: the sample weights, the method's keywords.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `feature_importances` (bool, default `False`): Accepted for a forest estimator; its importances are always computed, since the selection reads them."] rw fit_with['a](x: impl Into<View<'a>>, y: Option<Target<'a>>, options: &Options<'a>) -> () = fit_spec(M_SELECTFROMMODEL__FIT.get()?, x.into(), y, Some(options));
+        #[doc = " Fit the estimator on one more batch by its own partial_fit, continuing from the batches or the fit before, then choose the features again from its importances. The first call for a classifier must give classes, every class y may hold. With prefit=True nothing is fitted. The estimator must have partial_fit. Returns the selector. Raises AttributeError when the estimator has no partial_fit and ValueError for a batch with another number of features.\n `partial_fit` of the Python class: `X`, `y` (optional), `classes` (optional), `sample_weight` (optional) -> the estimator, fitted in place. `classes` by name in [`Options`]."] rw partial_fit['a](x: impl Into<View<'a>>, y: Option<Target<'a>>) -> () = fit_spec(M_SELECTFROMMODEL__PARTIAL_FIT.get()?, x.into(), y, None);
+        #[doc = " [`Self::partial_fit`] with [`Options`]: the sample weights, `classes` by name."] rw partial_fit_with['a](x: impl Into<View<'a>>, y: Option<Target<'a>>, options: &Options<'a>) -> () = fit_spec(M_SELECTFROMMODEL__PARTIAL_FIT.get()?, x.into(), y, Some(options));
         #[doc = " Keep the selected columns of X: a float32 array of shape (n_samples, n_kept), in their order (n_samples x 0 when none is kept). Raises NotFittedError before fit and ValueError for another feature count.\n `transform` of the Python class: `X` -> `F32[n,k]`."] ro transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_SELECTFROMMODEL__TRANSFORM.get()?, x.into(), None);
         #[doc = " [`Self::transform`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro transform_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_SELECTFROMMODEL__TRANSFORM.get()?, x.into(), dst, None);
         #[doc = " Put the kept columns of X back in their places among the n_features_in_ columns, every removed column zero; float32.\n `inverse_transform` of the Python class: `X` -> `F32[n,d]`."] ro inverse_transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_SELECTFROMMODEL__INVERSE_TRANSFORM.get()?, x.into(), None);
@@ -3927,6 +3933,7 @@ impl SelectFromModel {
         #[doc = " The names of the kept columns: the input feature names (input_features, else x0, x1, ...) of the kept columns, in order, as an array of str.\n `get_feature_names_out(input_features)` of the Python class: the output feature names (the core answers them)."] ro get_feature_names_out(input_features: Option<&[&str]>) -> Vec<String> = get_feature_names_out(input_features);
         #[doc = " Number of columns seen in fit (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
         #[doc = " The threshold the selection used (`scalar`, F64)."] ro threshold_() -> f64 = attribute_f64(c"threshold_");
+        #[doc = " The most features the selection keeps, max_features. Raises AttributeError when max_features is None: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro max_features_() -> AttributeResult = attr_result(c"max_features_");
         #[doc = " The estimator fitted on every column, whose importances the selection reads: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro estimator_() -> AttributeResult = attr_result(c"estimator_");
         #[doc = " The kept columns as 1 (kept) / 0 (dropped), one per input column (`[d]`, F32)."] ro _support_mask() -> Matrix<f32> = attribute_matrix(c"_support_mask");
         #[doc = " Numeric mode at fit time; transform runs in the same mode (`scalar`, text)."] ro numeric_mode_() -> Vec<String> = attribute_text(c"numeric_mode_");
@@ -4173,6 +4180,8 @@ impl VotingClassifier {
         #[doc = " Number of classes (`scalar`, I64)."] ro n_classes_() -> i64 = attribute_i64(c"n_classes_");
         #[doc = " Number of features seen in fit (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
         #[doc = " The fitted clones, in order (fitted on integer class codes): in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro estimators_() -> AttributeResult = attr_result(c"estimators_");
+        #[doc = " The fitted LabelEncoder of y: it turns the labels into the integer codes that the estimators are fitted on, and codes into labels: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro le_() -> AttributeResult = attr_result(c"le_");
+        #[doc = " The estimators as given, by name, unfitted: a new one of the same class and settings each; None for an entry 'drop' or 'passthrough'. Needs no fit; named_estimators_ holds the fitted ones: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro named_estimators() -> AttributeResult = attr_result(c"named_estimators");
         #[doc = " The fitted clones by name: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro named_estimators_() -> AttributeResult = attr_result(c"named_estimators_");
         #[doc = " The voting rule and the members' weights: 1 for soft voting (else 0), the weight count, then the weights (`[w]`, F64)."] ro _vote_form() -> Matrix<f64> = attribute_matrix(c"_vote_form");
     }
@@ -4225,6 +4234,7 @@ impl VotingRegressor {
         #[doc = " The names of the output columns of transform: \\<class name in lower case>_\\<estimator name> for each estimator that is not 'drop' (votingregressor_lr, ...). input_features is checked against the fitted features and not used. Returns an array of str.\n `get_feature_names_out(input_features)` of the Python class: the output feature names (the core answers them)."] ro get_feature_names_out(input_features: Option<&[&str]>) -> Vec<String> = get_feature_names_out(input_features);
         #[doc = " Number of features seen in fit (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
         #[doc = " The fitted clones, in order: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro estimators_() -> AttributeResult = attr_result(c"estimators_");
+        #[doc = " The estimators as given, by name, unfitted: a new one of the same class and settings each; None for an entry 'drop' or 'passthrough'. Needs no fit; named_estimators_ holds the fitted ones: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro named_estimators() -> AttributeResult = attr_result(c"named_estimators");
         #[doc = " The fitted clones by name: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro named_estimators_() -> AttributeResult = attr_result(c"named_estimators_");
         #[doc = " The members' weights: 0, the weight count, then the weights (`[w]`, F64)."] ro _vote_form() -> Matrix<f64> = attribute_matrix(c"_vote_form");
     }
@@ -4238,7 +4248,7 @@ impl VotingRegressor {
 crate::runtime::estimator_type! {
     /// Stack classifiers and train a final classifier on their cross-validated outputs.
     ///
-    /// The X of `fit`, `predict`, `predict_proba`, `score`, `transform`, `fit_transform` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    /// The X of `fit`, `predict`, `predict_proba`, `decision_function`, `score`, `transform`, `fit_transform` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     StackingClassifier,
     /// The builder of [`StackingClassifier`]: one setter per parameter of the Python class `StackingClassifier`.
     StackingClassifierBuilder, c"StackingClassifier", plain
@@ -4262,6 +4272,7 @@ impl StackingClassifierBuilder {
 static M_STACKINGCLASSIFIER__FIT: MethodCell = MethodCell::new(c"StackingClassifier", c"fit");
 static M_STACKINGCLASSIFIER__PREDICT: MethodCell = MethodCell::new(c"StackingClassifier", c"predict");
 static M_STACKINGCLASSIFIER__PREDICT_PROBA: MethodCell = MethodCell::new(c"StackingClassifier", c"predict_proba");
+static M_STACKINGCLASSIFIER__DECISION_FUNCTION: MethodCell = MethodCell::new(c"StackingClassifier", c"decision_function");
 static M_STACKINGCLASSIFIER__SCORE: MethodCell = MethodCell::new(c"StackingClassifier", c"score");
 static M_STACKINGCLASSIFIER__TRANSFORM: MethodCell = MethodCell::new(c"StackingClassifier", c"transform");
 static M_STACKINGCLASSIFIER__FIT_TRANSFORM: MethodCell = MethodCell::new(c"StackingClassifier", c"fit_transform");
@@ -4273,6 +4284,8 @@ impl StackingClassifier {
         #[doc = " The final estimator's class for each row of X, read from the meta features transform gives (each member's stacked output, then X with passthrough=True). Returns a vector of n_samples labels as the fit saw them. Raises NotFittedError before fit.\n `predict` of the Python class: `X` -> the class labels, in the form the fit took them ([`Labels`])."] ro predict['a](x: impl Into<View<'a>>) -> Labels = call_labels(M_STACKINGCLASSIFIER__PREDICT.get()?, x.into(), None);
         #[doc = " The final estimator's class probabilities for each row of X, read from the meta features: an array of shape (n_samples, n_classes), columns in the order of classes_, in the final estimator's dtype. Raises NotFittedError before fit.\n `predict_proba` of the Python class: `X` -> `F64[n,k]`."] ro predict_proba['a](x: impl Into<View<'a>>) -> Matrix<f64> = call_rows(M_STACKINGCLASSIFIER__PREDICT_PROBA.get()?, x.into(), None);
         #[doc = " [`Self::predict_proba`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_proba_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_STACKINGCLASSIFIER__PREDICT_PROBA.get()?, x.into(), dst, None);
+        #[doc = " The final estimator's decision_function for each row of X, read from the meta features: one value per row for two classes, else one column per class (or per pair of classes) as the final estimator gives them, in its dtype. The final estimator must have decision_function. Raises NotFittedError before fit.\n `decision_function` of the Python class: `X` -> `F64[n,c]`."] ro decision_function['a](x: impl Into<View<'a>>) -> Matrix<f64> = call_rows(M_STACKINGCLASSIFIER__DECISION_FUNCTION.get()?, x.into(), None);
+        #[doc = " [`Self::decision_function`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro decision_function_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_STACKINGCLASSIFIER__DECISION_FUNCTION.get()?, x.into(), dst, None);
         #[doc = " `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number."] ro score['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> f64 = call_scalar(M_STACKINGCLASSIFIER__SCORE.get()?, x.into(), Some(y.into()), None);
         #[doc = " [`Self::score`] with [`Options`]: the sample weights."] ro score_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> f64 = call_scalar(M_STACKINGCLASSIFIER__SCORE.get()?, x.into(), Some(y.into()), Some(options));
         #[doc = " The meta features the final estimator reads for the rows of X: each member's stack_method_ output (its class probabilities, decision values or predictions; one column instead of two for a two-class member), members in order, then X's columns with passthrough=True. Returns a float64 array. Raises NotFittedError before fit.\n `transform` of the Python class: `X` -> `F64[n,m]`."] ro transform['a](x: impl Into<View<'a>>) -> Matrix<f64> = call_rows(M_STACKINGCLASSIFIER__TRANSFORM.get()?, x.into(), None);
@@ -4283,6 +4296,7 @@ impl StackingClassifier {
         #[doc = " The class labels seen in fit, sorted (`[k]`, labels)."] ro classes_() -> Labels = attribute_labels(c"classes_");
         #[doc = " Number of features seen in fit (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
         #[doc = " The members refitted on all rows (fitted on integer class codes): in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro estimators_() -> AttributeResult = attr_result(c"estimators_");
+        #[doc = " The estimators as given, by name, unfitted: a new one of the same class and settings each; None for an entry 'drop' or 'passthrough'. Needs no fit; named_estimators_ holds the fitted ones: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro named_estimators() -> AttributeResult = attr_result(c"named_estimators");
         #[doc = " The fitted members by name: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro named_estimators_() -> AttributeResult = attr_result(c"named_estimators_");
         #[doc = " The fitted final classifier: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro final_estimator_() -> AttributeResult = attr_result(c"final_estimator_");
         #[doc = " The method stacked for each member (`[m]`, text)."] ro stack_method_() -> Vec<String> = attribute_text(c"stack_method_");
@@ -4340,6 +4354,7 @@ impl StackingRegressor {
         #[doc = " [`Self::fit_transform`] with [`Options`]: the sample weights."] rw fit_transform_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> Matrix<f64> = fit_rows(M_STACKINGREGRESSOR__FIT_TRANSFORM.get()?, x.into(), Some(y.into()), Some(options));
         #[doc = " Number of features seen in fit (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
         #[doc = " The members refitted on all rows: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro estimators_() -> AttributeResult = attr_result(c"estimators_");
+        #[doc = " The estimators as given, by name, unfitted: a new one of the same class and settings each; None for an entry 'drop' or 'passthrough'. Needs no fit; named_estimators_ holds the fitted ones: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro named_estimators() -> AttributeResult = attr_result(c"named_estimators");
         #[doc = " The fitted members by name: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro named_estimators_() -> AttributeResult = attr_result(c"named_estimators_");
         #[doc = " The fitted final regressor: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro final_estimator_() -> AttributeResult = attr_result(c"final_estimator_");
         #[doc = " The method stacked for each member (`[m]`, text)."] ro stack_method_() -> Vec<String> = attribute_text(c"stack_method_");
@@ -4860,6 +4875,8 @@ impl ExtraTreesClassifier {
         #[doc = " Each node's leaf values, nodes x outputs (float32) (`[m,o]`, F32)."] ro _leaves() -> Matrix<f32> = attribute_matrix(c"_leaves");
         #[doc = " Each node's number of training samples (int32), bootstrap draws counted with their multiplicity: scikit-learn's `tree_.weighted_n_node_samples` of a fit without sample weights. After a fit with sample_weight or class_weight: each node's summed sample weight, in the fit's integer weight units (`[m]`, I32)."] ro _n_node_samples() -> Matrix<i32> = attribute_matrix(c"_n_node_samples");
         #[doc = " The number of outputs of the fitted y: 1 for a 1-D y, else its columns (`scalar`, I64)."] ro n_outputs_() -> i64 = attribute_i64(c"n_outputs_");
+        #[doc = " The unfitted extremely randomized tree, with its default settings, that the forest's trees are made from: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro estimator_() -> AttributeResult = attr_result(c"estimator_");
+        #[doc = " The rows each tree was grown on, one int array per tree: with bootstrap=True its draws, in draw order (repeats kept), else every row. Drawn again from the seed with the fit's own draw at the read (`[s]`, I32).\n\n Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro estimators_samples_() -> FunctionOutput = attribute_nested(c"estimators_samples_");
         #[doc = " The fitted trees, one fitted DecisionTreeClassifier with splitter='random' (an extremely randomized tree, scikit-learn's ExtraTreeClassifier) per tree, each predicting as that tree does inside the forest (`scalar`, I64)."] ro estimators_() -> Vec<Estimator> = attr_estimators(c"estimators_");
         #[doc = " The impurity-based feature importances of the fitted forest: each split's gain times the rows it saw, summed per feature, normalized per tree and over the forest (`[d]`, F64)."] ro feature_importances_() -> Matrix<f64> = attribute_matrix(c"feature_importances_");
         #[doc = " Number of features seen in `fit` (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
@@ -4947,6 +4964,8 @@ impl ExtraTreesRegressor {
         #[doc = " Each node's leaf values, nodes x outputs (float32) (`[m,o]`, F32)."] ro _leaves() -> Matrix<f32> = attribute_matrix(c"_leaves");
         #[doc = " Each node's number of training samples (int32), bootstrap draws counted with their multiplicity: scikit-learn's `tree_.weighted_n_node_samples` of a fit without sample weights. After a fit with sample_weight or class_weight: each node's summed sample weight, in the fit's integer weight units (`[m]`, I32)."] ro _n_node_samples() -> Matrix<i32> = attribute_matrix(c"_n_node_samples");
         #[doc = " The number of outputs of the fitted y: 1 for a 1-D y, else its columns (`scalar`, I64)."] ro n_outputs_() -> i64 = attribute_i64(c"n_outputs_");
+        #[doc = " The unfitted extremely randomized tree, with its default settings, that the forest's trees are made from: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro estimator_() -> AttributeResult = attr_result(c"estimator_");
+        #[doc = " The rows each tree was grown on, one int array per tree: with bootstrap=True its draws, in draw order (repeats kept), else every row. Drawn again from the seed with the fit's own draw at the read (`[s]`, I32).\n\n Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro estimators_samples_() -> FunctionOutput = attribute_nested(c"estimators_samples_");
         #[doc = " The fitted trees, one fitted DecisionTreeRegressor with splitter='random' (an extremely randomized tree, scikit-learn's ExtraTreeRegressor) per tree, each predicting as that tree does inside the forest (`scalar`, I64)."] ro estimators_() -> Vec<Estimator> = attr_estimators(c"estimators_");
         #[doc = " The impurity-based feature importances of the fitted forest: each split's gain times the rows it saw, summed per feature, normalized per tree and over the forest (`[d]`, F64)."] ro feature_importances_() -> Matrix<f64> = attribute_matrix(c"feature_importances_");
         #[doc = " Number of features seen in `fit` (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
@@ -6393,6 +6412,8 @@ impl RandomForestClassifier {
         #[doc = " Each node's number of training samples (int32), bootstrap draws counted with their multiplicity: scikit-learn's `tree_.weighted_n_node_samples` of a fit without sample weights. After a fit whose sample_weight or class_weight enter the trees' sums (a fit without bootstrap): each node's summed sample weight, in the fit's integer weight units (`[m]`, I32)."] ro _n_node_samples() -> Matrix<i32> = attribute_matrix(c"_n_node_samples");
         #[doc = " For each node, 1 when rows with a missing value (NaN) in the node's split feature go to its left child, else 0. Present when the training data held a missing value. A node that saw no missing value in training sends them to the child with more training rows (`[m]`, U8)."] ro _missing_go_to_left() -> Vec<u8> = attribute_bytes(c"_missing_go_to_left");
         #[doc = " The number of outputs of the fitted y: 1 for a 1-D y, else its columns (`scalar`, I64)."] ro n_outputs_() -> i64 = attribute_i64(c"n_outputs_");
+        #[doc = " The unfitted decision tree, with its default settings, that the forest's trees are made from: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro estimator_() -> AttributeResult = attr_result(c"estimator_");
+        #[doc = " The rows each tree was grown on, one int array per tree: with bootstrap=True its draws, in draw order (repeats kept), else every row. Drawn again from the seed with the fit's own draw at the read. Raises AttributeError when sample or class weights chose the rows, since the fit does not keep the weights (`[s]`, I32).\n\n Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro estimators_samples_() -> FunctionOutput = attribute_nested(c"estimators_samples_");
         #[doc = " The fitted trees, one fitted DecisionTreeClassifier per tree, each predicting as that tree does inside the forest (`scalar`, I64)."] ro estimators_() -> Vec<Estimator> = attr_estimators(c"estimators_");
         #[doc = " The number of trees the last fit's loop built and the time in milliseconds the loop took (`[2]`, F64).\n\n Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro fit_loop_() -> FunctionOutput = attribute_nested(c"fit_loop_");
         #[doc = " The engine predict runs: 'sequential' or 'parallel_groves' (`scalar`, text)."] ro inference_engine_() -> Vec<String> = attribute_text(c"inference_engine_");
@@ -6485,6 +6506,8 @@ impl RandomForestRegressor {
         #[doc = " Each node's number of training samples (int32), bootstrap draws counted with their multiplicity: scikit-learn's `tree_.weighted_n_node_samples` of a fit without sample weights. After a fit whose sample_weight or class_weight enter the trees' sums (a fit without bootstrap): each node's summed sample weight, in the fit's integer weight units (`[m]`, I32)."] ro _n_node_samples() -> Matrix<i32> = attribute_matrix(c"_n_node_samples");
         #[doc = " For each node, 1 when rows with a missing value (NaN) in the node's split feature go to its left child, else 0. Present when the training data held a missing value. A node that saw no missing value in training sends them to the child with more training rows (`[m]`, U8)."] ro _missing_go_to_left() -> Vec<u8> = attribute_bytes(c"_missing_go_to_left");
         #[doc = " The number of outputs of the fitted y: 1 for a 1-D y, else its columns (`scalar`, I64)."] ro n_outputs_() -> i64 = attribute_i64(c"n_outputs_");
+        #[doc = " The unfitted decision tree, with its default settings, that the forest's trees are made from: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro estimator_() -> AttributeResult = attr_result(c"estimator_");
+        #[doc = " The rows each tree was grown on, one int array per tree: with bootstrap=True its draws, in draw order (repeats kept), else every row. Drawn again from the seed with the fit's own draw at the read. Raises AttributeError when sample or class weights chose the rows, since the fit does not keep the weights (`[s]`, I32).\n\n Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro estimators_samples_() -> FunctionOutput = attribute_nested(c"estimators_samples_");
         #[doc = " The fitted trees, one fitted DecisionTreeRegressor per tree, each predicting as that tree does inside the forest (`scalar`, I64)."] ro estimators_() -> Vec<Estimator> = attr_estimators(c"estimators_");
         #[doc = " The number of trees the last fit's loop built and the time in milliseconds the loop took (`[2]`, F64).\n\n Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro fit_loop_() -> FunctionOutput = attribute_nested(c"fit_loop_");
         #[doc = " The engine predict runs: 'sequential' or 'parallel_groves' (`scalar`, text)."] ro inference_engine_() -> Vec<String> = attribute_text(c"inference_engine_");
@@ -7561,6 +7584,7 @@ impl GaussianProcessClassifier {
         #[doc = " [`Self::score`] with [`Options`]: the sample weights."] ro score_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> f64 = call_scalar(M_GAUSSIANPROCESSCLASSIFIER__SCORE.get()?, x.into(), Some(y.into()), Some(options));
         #[doc = " The class labels, in sorted order (`[k]`, labels)."] ro classes_() -> Labels = attribute_labels(c"classes_");
         #[doc = " Number of classes (`scalar`, I64)."] ro n_classes_() -> i64 = attribute_i64(c"n_classes_");
+        #[doc = " The fitted binary model of a two-class fit. Raises AttributeError past two classes: the binary models are then estimators_: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro base_estimator_() -> AttributeResult = attr_result(c"base_estimator_");
         #[doc = " The training inputs (`[n,d]`, F32)."] ro x_train_() -> Matrix<f32> = attribute_matrix(c"X_train_");
         #[doc = " The binary fit's log marginal likelihood, or the mean over the binary fits past two classes (`scalar`, F64)."] ro log_marginal_likelihood_value_() -> f64 = attribute_f64(c"log_marginal_likelihood_value_");
         #[doc = " Newton iterations run: one per binary fit (`[m]`, I64)."] ro n_iter_() -> Matrix<i64> = attribute_matrix(c"n_iter_");
@@ -8173,6 +8197,7 @@ static M_HDBSCAN__FIT: MethodCell = MethodCell::new(c"HDBSCAN", c"fit");
 static M_HDBSCAN__FIT_PREDICT: MethodCell = MethodCell::new(c"HDBSCAN", c"fit_predict");
 static M_HDBSCAN__APPROXIMATE_PREDICT: MethodCell = MethodCell::new(c"HDBSCAN", c"approximate_predict");
 static M_HDBSCAN__MEMBERSHIP_VECTOR: MethodCell = MethodCell::new(c"HDBSCAN", c"membership_vector");
+static M_HDBSCAN__DBSCAN_CLUSTERING: MethodCell = MethodCell::new(c"HDBSCAN", c"dbscan_clustering");
 static M_HDBSCAN__ALL_POINTS_MEMBERSHIP_VECTORS: MethodCell = MethodCell::new(c"HDBSCAN", c"all_points_membership_vectors");
 
 impl HDBSCAN {
@@ -8184,6 +8209,8 @@ impl HDBSCAN {
         #[doc = " The soft cluster membership of new points: a float32 array with one row per point of `points_to_predict` and one column per cluster (n_clusters_ columns, none when the fit found no cluster). Each row combines the point's distance to every cluster's exemplars with its outlier membership along the condensed tree, scaled so the row sums to the point's probability of being in some cluster. Each row is computed alone, so batch_size does not change the result. Needs a clusterer fitted with prediction_data=True; raises ValueError for an empty input, a non-finite value, another number of features or a batch_size below 1.\n `membership_vector` of the Python class: `X` -> `F32[n,c]`. `batch_size` by name in [`Options`]."] ro membership_vector['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_HDBSCAN__MEMBERSHIP_VECTOR.get()?, x.into(), None);
         #[doc = " [`Self::membership_vector`] with [`Options`]: the method's keywords, `batch_size` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `batch_size` (int, default `4096`): Maximum number of points computed per call; rows are independent, so it does not change the result. Must be positive.\n - `device` (str|None, default `None`): Where the computation runs: None where the clusterer runs; 'gpu' or 'cpu' must name that same side."] ro membership_vector_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> Matrix<f32> = call_rows(M_HDBSCAN__MEMBERSHIP_VECTOR.get()?, x.into(), Some(options));
         #[doc = " [`Self::membership_vector`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro membership_vector_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_HDBSCAN__MEMBERSHIP_VECTOR.get()?, x.into(), dst, None);
+        #[doc = " The clusters of the training points when the fitted hierarchy is cut at one distance, as DBSCAN without border points would give them: points joined by a chain of mutual reachability distances below `cut_distance` share a cluster. An int32 array with one label per row the fit saw, -1 for the points of a cluster smaller than `min_cluster_size`. Clusters are numbered from 0 in the order of their first rows; scikit-learn forms the same clusters and may number them in another order. Needs a clusterer fitted with gen_min_span_tree=True; raises ValueError otherwise.\n `dbscan_clustering` of the Python class: no input -> `I32[s]` (cluster numbers from 0). `cut_distance`, `min_cluster_size` by name in [`Options`]."] ro dbscan_clustering() -> Outputs = call_result(M_HDBSCAN__DBSCAN_CLUSTERING.get()?, View::none(), None, None);
+        #[doc = " [`Self::dbscan_clustering`] with [`Options`]: the method's keywords, `cut_distance` by name, `min_cluster_size` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `cut_distance` (float, default `None`): The mutual reachability distance at which the hierarchy is cut; merges at this distance or above it are undone.\n - `min_cluster_size` (int, default `5`): Clusters of fewer points are noise, -1."] ro dbscan_clustering_with['a](options: &Options<'a>) -> Outputs = call_result(M_HDBSCAN__DBSCAN_CLUSTERING.get()?, View::none(), None, Some(options));
         #[doc = " The soft cluster membership of every training point: a float32 array with one row per row the fit saw and one column per cluster (n_clusters_ columns, none when the fit found no cluster), computed as membership_vector computes it for new points, with the training points' own outlier memberships. Takes no points. Needs a clusterer fitted with prediction_data=True; raises ValueError for a batch_size below 1.\n `all_points_membership_vectors` of the Python class: no input -> `F32[s,c]`. `batch_size` by name in [`Options`]."] ro all_points_membership_vectors() -> Outputs = call_result(M_HDBSCAN__ALL_POINTS_MEMBERSHIP_VECTORS.get()?, View::none(), None, None);
         #[doc = " [`Self::all_points_membership_vectors`] with [`Options`]: the method's keywords, `batch_size` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `batch_size` (int, default `4096`): Maximum number of training rows computed per call; rows are independent, so it does not change the result. Must be positive.\n - `device` (str|None, default `None`): Where the computation runs: None where the clusterer runs; 'gpu' or 'cpu' must name that same side."] ro all_points_membership_vectors_with['a](options: &Options<'a>) -> Outputs = call_result(M_HDBSCAN__ALL_POINTS_MEMBERSHIP_VECTORS.get()?, View::none(), None, Some(options));
         #[doc = " Cluster of each training point, or -1 for noise (`[n]`, I32)."] ro labels_() -> Matrix<i32> = attribute_matrix(c"labels_");
@@ -8315,6 +8342,7 @@ impl IsolationForest {
         #[doc = " Whether each row of `X` is an inlier or an outlier: an int32 array of length n_samples holding 1 for an inlier and -1 for an outlier, the outliers being the rows whose decision_function is negative. Raises NotFittedError before fit.\n `predict` of the Python class: `X` -> `I32[n]`."] ro predict['a](x: impl Into<View<'a>>) -> Matrix<i32> = call_rows(M_ISOLATIONFOREST__PREDICT.get()?, x.into(), None);
         #[doc = " [`Self::predict`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_ISOLATIONFOREST__PREDICT.get()?, x.into(), dst, None);
         #[doc = " Fit the forest on `X` and return predict(X) for the same rows: 1 for an inlier and -1 for an outlier, int32 of length n_samples.\n `fit_predict` of the Python class: `X` -> `I32[n]`."] rw fit_predict['a](x: impl Into<View<'a>>) -> Matrix<i32> = fit_rows(M_ISOLATIONFOREST__FIT_PREDICT.get()?, x.into(), None, None);
+        #[doc = " The unfitted ExtraTreeRegressor that the isolation trees are made from: one random feature and one random threshold a node, with the forest's random_state: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro estimator_() -> AttributeResult = attr_result(c"estimator_");
         #[doc = " The rows each tree was grown on, one int array per tree: with bootstrap=True the drawn rows in draw order (repeats kept), else the drawn rows in increasing order. Regenerated from the seed with the fit's own draw at the read, on a fitted model and on one loaded from a file (`[s]`, I32).\n\n Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro estimators_samples_() -> FunctionOutput = attribute_nested(c"estimators_samples_");
         #[doc = " The isolation trees, one fitted DecisionTreeRegressor per tree, whose apply and decision_path follow the tree's splits on the original columns (scikit-learn's ExtraTreeRegressor reads X[:, estimators_features_[i]]); their node values are 0 (`scalar`, I64)."] ro estimators_() -> Vec<Estimator> = attr_estimators(c"estimators_");
         #[doc = " The features each tree splits on, in increasing order, one int array per tree. Regenerated from the seed with the fit's own draw at the read, on a fitted model and on one loaded from a file (`[f]`, I32).\n\n Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro estimators_features_() -> FunctionOutput = attribute_nested(c"estimators_features_");
@@ -8704,7 +8732,7 @@ impl LinearRegressionBuilder {
     crate::runtime::setters! {
         #[doc = " Whether to fit an intercept. Python default: `True`."] fit_intercept(bool) c"fit_intercept" => |value| Value::Bool(value);
         #[doc = " Accepted for scikit-learn compatibility; X is never modified (the fit centers a copy when it needs one). Python default: `True`."] copy_x(bool) c"copy_X" => |value| Value::Bool(value);
-        #[doc = " scikit-learn reads it only in its sparse lsqr solve; a sparse X is made dense here and solved directly, so it has no effect, as in scikit-learn on dense data. Python default: `1e-06`."] tol(f64) c"tol" => |value| Value::Float(value);
+        #[doc = " The size, relative to the largest, at or below which a singular value of X counts as zero in rank_. The coefficients are solved with a cut of their own, the rounding of float32 arithmetic, and do not change with it (scikit-learn's solver takes tol as its cut). Python default: `1e-06`."] tol(f64) c"tol" => |value| Value::Float(value);
         #[doc = " Accepted for scikit-learn compatibility; the fit's own parallel kernels use the device. Python default: `None`."] n_jobs(Option<i64>) c"n_jobs" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " When True, forces the coefficients to be non-negative (non-negative least squares; the intercept is free). Where several coefficient vectors fit equally well, the shortest one is taken, each coefficient measured by the length of its column of X. Python default: `False`."] positive(bool) c"positive" => |value| Value::Bool(value);
         #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
@@ -8728,6 +8756,8 @@ impl LinearRegression {
         #[doc = " [`Self::score`] with [`Options`]: the sample weights."] ro score_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> f64 = call_scalar(M_LINEARREGRESSION__SCORE.get()?, x.into(), Some(y.into()), Some(options));
         #[doc = " The fitted coefficients: shape (n_features,) for a 1-D `y`, (n_targets, n_features) for a 2-D one (`[t,d]`, F32)."] ro coef_() -> Matrix<f32> = attribute_matrix(c"coef_");
         #[doc = " The fitted intercept: a float for a 1-D `y`, shape (n_targets,) for a 2-D one; 0.0 when `fit_intercept` is False (`[t]`, F64)."] ro intercept_() -> Matrix<f64> = attribute_matrix(c"intercept_");
+        #[doc = " The singular values of X, largest first, shape (min(n_samples, n_features),): of X less its column means with `fit_intercept`, each row times the square root of its sample weight. Computed when it is first read, from what the fit kept. For one target with at most as many rows as features, or with more than 511 features, they come from the Gram matrix the fit solves by, where a value below sqrt(p / 2**23) times the largest, p = min(n_samples, n_features), is rounding. Raises AttributeError after a fit with positive=True, as scikit-learn (`[r]`, F64)."] ro singular_() -> Matrix<f64> = attribute_matrix(c"singular_");
+        #[doc = " The rank of that matrix: how many singular values are above c times the largest, c the larger of `tol` and the rounding of float32 arithmetic: p / 2**23 for p = min(n_samples, n_features), and its square root where the fit solves by the Gram matrix (see `singular_`). A singular value between `tol` and that rounding counts in scikit-learn, which computes in float64 for a float64 X, and not here. Raises AttributeError after a fit with positive=True, as scikit-learn (`scalar`, I64)."] ro rank_() -> i64 = attribute_i64(c"rank_");
         #[doc = " The number of features seen in `fit` (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
         #[doc = " Whether `fit` had to copy `X` to float32 C order (`scalar`, U8)."] ro input_copied_() -> i64 = attribute_i64(c"input_copied_");
     }
@@ -8823,6 +8853,8 @@ impl LinearSVCBuilder {
 }
 
 static M_LINEARSVC__FIT: MethodCell = MethodCell::new(c"LinearSVC", c"fit");
+static M_LINEARSVC__SPARSIFY: MethodCell = MethodCell::new(c"LinearSVC", c"sparsify");
+static M_LINEARSVC__DENSIFY: MethodCell = MethodCell::new(c"LinearSVC", c"densify");
 static M_LINEARSVC__DECISION_FUNCTION: MethodCell = MethodCell::new(c"LinearSVC", c"decision_function");
 static M_LINEARSVC__PREDICT: MethodCell = MethodCell::new(c"LinearSVC", c"predict");
 static M_LINEARSVC__SCORE: MethodCell = MethodCell::new(c"LinearSVC", c"score");
@@ -8831,12 +8863,15 @@ impl LinearSVC {
     crate::runtime::members! {
         #[doc = " `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place."] rw fit['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> () = fit_spec(M_LINEARSVC__FIT.get()?, x.into(), Some(y.into()), None);
         #[doc = " [`Self::fit`] with [`Options`]: the sample weights."] rw fit_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> () = fit_spec(M_LINEARSVC__FIT.get()?, x.into(), Some(y.into()), Some(options));
+        #[doc = " Make `coef_` a sparse matrix in CSR form (data, indices, indptr, shape), its zeros left out: smaller where an l1 penalty made more than half of the coefficients zero. Every prediction stays the same, and a fit makes `coef_` dense again. Returns the estimator. Raises NotFittedError before fit.\n `sparsify` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`)."] rw sparsify() -> () = call_self(M_LINEARSVC__SPARSIFY.get()?, View::none(), None, None);
+        #[doc = " Make `coef_` a dense array again after `sparsify`; nothing otherwise. Returns the estimator. Raises NotFittedError before fit.\n `densify` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`)."] rw densify() -> () = call_self(M_LINEARSVC__DENSIFY.get()?, View::none(), None, None);
         #[doc = " The confidence score of each row of `X`: X times coef_ transposed plus intercept_, float32. With two classes it is one value per row, positive for classes_\\[1\\]; with more classes it has one column per class in the order of classes_, the largest for the predicted class. Raises NotFittedError before fit.\n `decision_function` of the Python class: `X` -> `F32[n,t]`."] ro decision_function['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_LINEARSVC__DECISION_FUNCTION.get()?, x.into(), None);
         #[doc = " [`Self::decision_function`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro decision_function_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_LINEARSVC__DECISION_FUNCTION.get()?, x.into(), dst, None);
         #[doc = " `predict` of the Python class: `X` -> the class labels, in the form the fit took them ([`Labels`])."] ro predict['a](x: impl Into<View<'a>>) -> Labels = call_labels(M_LINEARSVC__PREDICT.get()?, x.into(), None);
         #[doc = " `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number."] ro score['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> f64 = call_scalar(M_LINEARSVC__SCORE.get()?, x.into(), Some(y.into()), None);
         #[doc = " [`Self::score`] with [`Options`]: the sample weights."] ro score_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> f64 = call_scalar(M_LINEARSVC__SCORE.get()?, x.into(), Some(y.into()), Some(options));
         #[doc = " Coefficients: one row for two classes, one row per class for more (`[t,d]`, F32)."] ro coef_() -> Matrix<f32> = attribute_matrix(c"coef_");
+        #[doc = " `coef_` as the sparse matrix that sparsify() makes of it (CSR: data, indices, indptr and the shape). Only after sparsify(): before it, and after densify() or a fit, the dense accessor alone answers."] ro coef_csr_() -> FunctionOutput = attribute_nested(c"coef_");
         #[doc = " Intercepts; zeros when `fit_intercept` is False (`[t]`, F32)."] ro intercept_() -> Matrix<f32> = attribute_matrix(c"intercept_");
         #[doc = " The largest iteration count over the machines (`[1]`, I64)."] ro n_iter_() -> Matrix<i64> = attribute_matrix(c"n_iter_");
         #[doc = " With `store_history=True`, one row per solver iteration of each one-vs-rest machine, the machines in the order of `classes_` (one machine, for classes_[1], with two classes), and five columns: the objective after the iteration, the gradient norm the convergence test compares with tol (the loss's own norm: half the squared Euclidean norm for the squared losses, the 1-norm for the absolute-value ones; of the pseudo-gradient with penalty='l1'), the accepted line-search step, the number of objective evaluations the line search made, and the index in `classes_` of the class the machine separates from the rest. None when `store_history` is False (`[i,k]`, F64)."] ro history_() -> Matrix<f64> = attribute_matrix(c"history_");
@@ -10560,6 +10595,8 @@ impl LogisticRegressionBuilder {
 }
 
 static M_LOGISTICREGRESSION__FIT: MethodCell = MethodCell::new(c"LogisticRegression", c"fit");
+static M_LOGISTICREGRESSION__SPARSIFY: MethodCell = MethodCell::new(c"LogisticRegression", c"sparsify");
+static M_LOGISTICREGRESSION__DENSIFY: MethodCell = MethodCell::new(c"LogisticRegression", c"densify");
 static M_LOGISTICREGRESSION__DECISION_FUNCTION: MethodCell = MethodCell::new(c"LogisticRegression", c"decision_function");
 static M_LOGISTICREGRESSION__PREDICT: MethodCell = MethodCell::new(c"LogisticRegression", c"predict");
 static M_LOGISTICREGRESSION__PREDICT_PROBA: MethodCell = MethodCell::new(c"LogisticRegression", c"predict_proba");
@@ -10570,6 +10607,8 @@ impl LogisticRegression {
     crate::runtime::members! {
         #[doc = " `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place."] rw fit['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> () = fit_spec(M_LOGISTICREGRESSION__FIT.get()?, x.into(), Some(y.into()), None);
         #[doc = " [`Self::fit`] with [`Options`]: the sample weights."] rw fit_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> () = fit_spec(M_LOGISTICREGRESSION__FIT.get()?, x.into(), Some(y.into()), Some(options));
+        #[doc = " Make `coef_` a sparse matrix in CSR form (data, indices, indptr, shape), its zeros left out: smaller where an l1 penalty made more than half of the coefficients zero. Every prediction stays the same, and a fit makes `coef_` dense again. Returns the estimator. Raises NotFittedError before fit.\n `sparsify` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`)."] rw sparsify() -> () = call_self(M_LOGISTICREGRESSION__SPARSIFY.get()?, View::none(), None, None);
+        #[doc = " Make `coef_` a dense array again after `sparsify`; nothing otherwise. Returns the estimator. Raises NotFittedError before fit.\n `densify` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`)."] rw densify() -> () = call_self(M_LOGISTICREGRESSION__DENSIFY.get()?, View::none(), None, None);
         #[doc = " The linear score of each row of `X`: X times coef_ transposed plus intercept_, float32. With two classes it is one value per row, the log-odds of classes_\\[1\\]; with more classes it has one column per class in the order of classes_, the largest for the predicted class. Raises NotFittedError before fit.\n `decision_function` of the Python class: `X` -> `F32[n,t]`."] ro decision_function['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_LOGISTICREGRESSION__DECISION_FUNCTION.get()?, x.into(), None);
         #[doc = " [`Self::decision_function`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro decision_function_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_LOGISTICREGRESSION__DECISION_FUNCTION.get()?, x.into(), dst, None);
         #[doc = " `predict` of the Python class: `X` -> the class labels, in the form the fit took them ([`Labels`])."] ro predict['a](x: impl Into<View<'a>>) -> Labels = call_labels(M_LOGISTICREGRESSION__PREDICT.get()?, x.into(), None);
@@ -10580,6 +10619,7 @@ impl LogisticRegression {
         #[doc = " `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number."] ro score['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> f64 = call_scalar(M_LOGISTICREGRESSION__SCORE.get()?, x.into(), Some(y.into()), None);
         #[doc = " [`Self::score`] with [`Options`]: the sample weights."] ro score_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> f64 = call_scalar(M_LOGISTICREGRESSION__SCORE.get()?, x.into(), Some(y.into()), Some(options));
         #[doc = " Coefficients: one row for two classes, one row per class (in `classes_` order) for more (`[t,d]`, F32)."] ro coef_() -> Matrix<f32> = attribute_matrix(c"coef_");
+        #[doc = " `coef_` as the sparse matrix that sparsify() makes of it (CSR: data, indices, indptr and the shape). Only after sparsify(): before it, and after densify() or a fit, the dense accessor alone answers."] ro coef_csr_() -> FunctionOutput = attribute_nested(c"coef_");
         #[doc = " Intercepts; zeros when `fit_intercept` is False (`[t]`, F32)."] ro intercept_() -> Matrix<f32> = attribute_matrix(c"intercept_");
         #[doc = " The number of solver iterations run (`[1]`, I64)."] ro n_iter_() -> Matrix<i64> = attribute_matrix(c"n_iter_");
         #[doc = " The final value of the minimized objective (`scalar`, F64)."] ro objective_() -> f64 = attribute_f64(c"objective_");
@@ -11784,6 +11824,7 @@ impl MultiTaskElasticNet {
         #[doc = " The coefficient of determination R^2 of predict(X) against y, averaged over the targets.\n `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number."] ro score['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> f64 = call_scalar(M_MULTITASKELASTICNET__SCORE.get()?, x.into(), Some(y.into()), None);
         #[doc = " [`Self::score`] with [`Options`]: the sample weights."] ro score_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> f64 = call_scalar(M_MULTITASKELASTICNET__SCORE.get()?, x.into(), Some(y.into()), Some(options));
         #[doc = " The coefficients, shape (n_targets, n_features) (scikit-learn's W transposed) (`[t,d]`, F32)."] ro coef_() -> Matrix<f32> = attribute_matrix(c"coef_");
+        #[doc = " The coefficients as a sparse matrix of shape (n_targets, n_features) in CSR form (data, indices, indptr, shape), the zeros left out (`[t,d]`, F32).\n\n Python's csr as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro sparse_coef_() -> FunctionOutput = attribute_nested(c"sparse_coef_");
         #[doc = " The intercept of each target; 0.0 when fit_intercept is False (`[t]`, F32)."] ro intercept_() -> Matrix<f32> = attribute_matrix(c"intercept_");
         #[doc = " The number of sweeps run (`scalar`, I64)."] ro n_iter_() -> i64 = attribute_i64(c"n_iter_");
         #[doc = " The duality gap at the end of the fit, divided by the number of rows (`scalar`, F64)."] ro dual_gap_() -> f64 = attribute_f64(c"dual_gap_");
@@ -11835,6 +11876,7 @@ impl MultiTaskLasso {
         #[doc = " The coefficient of determination R^2 of predict(X) against y, averaged over the targets.\n `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number."] ro score['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> f64 = call_scalar(M_MULTITASKLASSO__SCORE.get()?, x.into(), Some(y.into()), None);
         #[doc = " [`Self::score`] with [`Options`]: the sample weights."] ro score_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> f64 = call_scalar(M_MULTITASKLASSO__SCORE.get()?, x.into(), Some(y.into()), Some(options));
         #[doc = " The coefficients, shape (n_targets, n_features) (`[t,d]`, F32)."] ro coef_() -> Matrix<f32> = attribute_matrix(c"coef_");
+        #[doc = " The coefficients as a sparse matrix of shape (n_targets, n_features) in CSR form (data, indices, indptr, shape), the zeros left out (`[t,d]`, F32).\n\n Python's csr as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro sparse_coef_() -> FunctionOutput = attribute_nested(c"sparse_coef_");
         #[doc = " The intercept of each target; 0.0 when fit_intercept is False (`[t]`, F32)."] ro intercept_() -> Matrix<f32> = attribute_matrix(c"intercept_");
         #[doc = " The number of sweeps run (`scalar`, I64)."] ro n_iter_() -> i64 = attribute_i64(c"n_iter_");
         #[doc = " The duality gap at the end of the fit, divided by the number of rows (`scalar`, F64)."] ro dual_gap_() -> f64 = attribute_f64(c"dual_gap_");
@@ -13430,6 +13472,7 @@ static M_CONV2D__STATE_DICT: MethodCell = MethodCell::new(c"Conv2d", c"state_dic
 static M_CONV2D__PARAMETERS: MethodCell = MethodCell::new(c"Conv2d", c"parameters");
 static M_CONV2D__NAMED_PARAMETERS: MethodCell = MethodCell::new(c"Conv2d", c"named_parameters");
 static M_CONV2D__LOAD_STATE_DICT: MethodCell = MethodCell::new(c"Conv2d", c"load_state_dict");
+static M_CONV2D__RESET_PARAMETERS: MethodCell = MethodCell::new(c"Conv2d", c"reset_parameters");
 static M_CONV2D__PIN_WEIGHTS: MethodCell = MethodCell::new(c"Conv2d", c"pin_weights");
 static M_CONV2D__UNPIN_WEIGHTS: MethodCell = MethodCell::new(c"Conv2d", c"unpin_weights");
 static M_CONV2D__FORWARD_TENSOR: MethodCell = MethodCell::new(c"Conv2d", c"forward_tensor");
@@ -13574,6 +13617,20 @@ impl Conv2d {
         Ok(())
     }
 
+    /// Draw the weights and the bias again, as PyTorch's: both uniform on (-b, b), b = 1 / sqrt(fan_in), fan_in the inputs of one output channel (in_channels / groups times the kernel's size). The numbers are the next of the sequence that layers made without a seed draw from, the same on every run and every device; they are not the numbers PyTorch's generator gives. The gradients of the last backward are kept. Returns None.
+    ///
+    /// Its outputs:
+    /// - `none`: Nothing; the arrays are replaced in place.
+    ///
+    /// `reset_parameters` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn reset_parameters(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_CONV2D__RESET_PARAMETERS.get()?, &arrays_, None, &["none"], Some(options))?;
+        Ok(())
+    }
+
     /// Keep the convolution's weights resident on the GPU across calls, uploading them now; on the CPU it does nothing. Returns the layer.
     ///
     /// Its outputs:
@@ -13685,6 +13742,7 @@ static M_CONV1D__STATE_DICT: MethodCell = MethodCell::new(c"Conv1d", c"state_dic
 static M_CONV1D__PARAMETERS: MethodCell = MethodCell::new(c"Conv1d", c"parameters");
 static M_CONV1D__NAMED_PARAMETERS: MethodCell = MethodCell::new(c"Conv1d", c"named_parameters");
 static M_CONV1D__LOAD_STATE_DICT: MethodCell = MethodCell::new(c"Conv1d", c"load_state_dict");
+static M_CONV1D__RESET_PARAMETERS: MethodCell = MethodCell::new(c"Conv1d", c"reset_parameters");
 static M_CONV1D__PIN_WEIGHTS: MethodCell = MethodCell::new(c"Conv1d", c"pin_weights");
 static M_CONV1D__UNPIN_WEIGHTS: MethodCell = MethodCell::new(c"Conv1d", c"unpin_weights");
 static M_CONV1D__FORWARD_TENSOR: MethodCell = MethodCell::new(c"Conv1d", c"forward_tensor");
@@ -13826,6 +13884,20 @@ impl Conv1d {
     pub fn load_state_dict(&self, options: &Options<'_>) -> Result<()> {
         let arrays_: [Option<ArrayRef<'_>>; 0] = [];
         self.inner.call_admit(M_CONV1D__LOAD_STATE_DICT.get()?, &arrays_, None, &["self"], Some(options))?;
+        Ok(())
+    }
+
+    /// Draw the weights and the bias again, as PyTorch's: both uniform on (-b, b), b = 1 / sqrt(fan_in), fan_in the inputs of one output channel (in_channels / groups times the kernel's size). The numbers are the next of the sequence that layers made without a seed draw from, the same on every run and every device; they are not the numbers PyTorch's generator gives. The gradients of the last backward are kept. Returns None.
+    ///
+    /// Its outputs:
+    /// - `none`: Nothing; the arrays are replaced in place.
+    ///
+    /// `reset_parameters` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn reset_parameters(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_CONV1D__RESET_PARAMETERS.get()?, &arrays_, None, &["none"], Some(options))?;
         Ok(())
     }
 
@@ -14513,6 +14585,8 @@ static M_BATCHNORM2D__STATE_DICT: MethodCell = MethodCell::new(c"BatchNorm2d", c
 static M_BATCHNORM2D__PARAMETERS: MethodCell = MethodCell::new(c"BatchNorm2d", c"parameters");
 static M_BATCHNORM2D__NAMED_PARAMETERS: MethodCell = MethodCell::new(c"BatchNorm2d", c"named_parameters");
 static M_BATCHNORM2D__LOAD_STATE_DICT: MethodCell = MethodCell::new(c"BatchNorm2d", c"load_state_dict");
+static M_BATCHNORM2D__RESET_PARAMETERS: MethodCell = MethodCell::new(c"BatchNorm2d", c"reset_parameters");
+static M_BATCHNORM2D__RESET_RUNNING_STATS: MethodCell = MethodCell::new(c"BatchNorm2d", c"reset_running_stats");
 
 impl BatchNorm2d {
     /// Set training mode (`mode=True`) or evaluation mode: in training mode a batch norm normalizes with the batch statistics and updates its running ones, and dropout zeroes channels; in evaluation mode the running statistics are used and dropout passes the input through. Returns the layer.
@@ -14688,6 +14762,34 @@ impl BatchNorm2d {
         Ok(())
     }
 
+    /// Set the layer's arrays to those of a new one, as PyTorch's: the weight to ones and the bias to zeros (with affine=True), and the running statistics as `reset_running_stats` does. Returns None.
+    ///
+    /// Its outputs:
+    /// - `none`: Nothing; the arrays are replaced in place.
+    ///
+    /// `reset_parameters` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn reset_parameters(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_BATCHNORM2D__RESET_PARAMETERS.get()?, &arrays_, None, &["none"], Some(options))?;
+        Ok(())
+    }
+
+    /// Set the running mean to zeros, the running variance to ones and num_batches_tracked to 0, as PyTorch's; with track_running_stats=False there are none and nothing happens. Returns None.
+    ///
+    /// Its outputs:
+    /// - `none`: Nothing; the arrays are replaced in place.
+    ///
+    /// `reset_running_stats` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn reset_running_stats(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_BATCHNORM2D__RESET_RUNNING_STATS.get()?, &arrays_, None, &["none"], Some(options))?;
+        Ok(())
+    }
+
     crate::runtime::members! {
         #[doc = " The scale per channel (`[num_features]`, F32)."] ro weight_() -> Matrix<f32> = attribute_matrix(c"weight_");
         #[doc = " The shift per channel (`[num_features]`, F32)."] ro bias_() -> Matrix<f32> = attribute_matrix(c"bias_");
@@ -14740,6 +14842,8 @@ static M_BATCHNORM1D__STATE_DICT: MethodCell = MethodCell::new(c"BatchNorm1d", c
 static M_BATCHNORM1D__PARAMETERS: MethodCell = MethodCell::new(c"BatchNorm1d", c"parameters");
 static M_BATCHNORM1D__NAMED_PARAMETERS: MethodCell = MethodCell::new(c"BatchNorm1d", c"named_parameters");
 static M_BATCHNORM1D__LOAD_STATE_DICT: MethodCell = MethodCell::new(c"BatchNorm1d", c"load_state_dict");
+static M_BATCHNORM1D__RESET_PARAMETERS: MethodCell = MethodCell::new(c"BatchNorm1d", c"reset_parameters");
+static M_BATCHNORM1D__RESET_RUNNING_STATS: MethodCell = MethodCell::new(c"BatchNorm1d", c"reset_running_stats");
 
 impl BatchNorm1d {
     /// Set training mode (`mode=True`) or evaluation mode: in training mode a batch norm normalizes with the batch statistics and updates its running ones, and dropout zeroes channels; in evaluation mode the running statistics are used and dropout passes the input through. Returns the layer.
@@ -14912,6 +15016,34 @@ impl BatchNorm1d {
     pub fn load_state_dict(&self, options: &Options<'_>) -> Result<()> {
         let arrays_: [Option<ArrayRef<'_>>; 0] = [];
         self.inner.call_admit(M_BATCHNORM1D__LOAD_STATE_DICT.get()?, &arrays_, None, &["self"], Some(options))?;
+        Ok(())
+    }
+
+    /// Set the layer's arrays to those of a new one, as PyTorch's: the weight to ones and the bias to zeros (with affine=True), and the running statistics as `reset_running_stats` does. Returns None.
+    ///
+    /// Its outputs:
+    /// - `none`: Nothing; the arrays are replaced in place.
+    ///
+    /// `reset_parameters` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn reset_parameters(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_BATCHNORM1D__RESET_PARAMETERS.get()?, &arrays_, None, &["none"], Some(options))?;
+        Ok(())
+    }
+
+    /// Set the running mean to zeros, the running variance to ones and num_batches_tracked to 0, as PyTorch's; with track_running_stats=False there are none and nothing happens. Returns None.
+    ///
+    /// Its outputs:
+    /// - `none`: Nothing; the arrays are replaced in place.
+    ///
+    /// `reset_running_stats` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn reset_running_stats(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_BATCHNORM1D__RESET_RUNNING_STATS.get()?, &arrays_, None, &["none"], Some(options))?;
         Ok(())
     }
 
@@ -16187,6 +16319,7 @@ impl EmbeddingBuilder {
 static M_EMBEDDING__FORWARD: MethodCell = MethodCell::new(c"Embedding", c"forward");
 static M_EMBEDDING__BACKWARD: MethodCell = MethodCell::new(c"Embedding", c"backward");
 static M_EMBEDDING__SET_WEIGHTS: MethodCell = MethodCell::new(c"Embedding", c"set_weights");
+static M_EMBEDDING__RESET_PARAMETERS: MethodCell = MethodCell::new(c"Embedding", c"reset_parameters");
 static M_EMBEDDING__TO_DEVICE: MethodCell = MethodCell::new(c"Embedding", c"to_device");
 
 impl Embedding {
@@ -16240,6 +16373,20 @@ impl Embedding {
     pub fn set_weights(&self, weight: ArrayRef<'_>, options: &Options<'_>) -> Result<()> {
         let arrays_: [Option<ArrayRef<'_>>; 1] = [Some(weight)];
         self.inner.call_admit(M_EMBEDDING__SET_WEIGHTS.get()?, &arrays_, None, &["self"], Some(options))?;
+        Ok(())
+    }
+
+    /// Draw the embedding table again, as PyTorch's: from N(0, 1), the padding_idx row zero. The numbers are the next of the sequence that layers made without a seed draw from, the same on every run and every device; they are not the numbers PyTorch's generator gives. Returns None.
+    ///
+    /// Its outputs:
+    /// - `none`: Nothing; the table is replaced in place.
+    ///
+    /// `reset_parameters` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn reset_parameters(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_EMBEDDING__RESET_PARAMETERS.get()?, &arrays_, None, &["none"], Some(options))?;
         Ok(())
     }
 
@@ -16441,6 +16588,7 @@ impl LayerNormBuilder {
 static M_LAYERNORM__FORWARD: MethodCell = MethodCell::new(c"LayerNorm", c"forward");
 static M_LAYERNORM__CALL: MethodCell = MethodCell::new(c"LayerNorm", c"call");
 static M_LAYERNORM__BACKWARD: MethodCell = MethodCell::new(c"LayerNorm", c"backward");
+static M_LAYERNORM__RESET_PARAMETERS: MethodCell = MethodCell::new(c"LayerNorm", c"reset_parameters");
 static M_LAYERNORM__TO_DEVICE: MethodCell = MethodCell::new(c"LayerNorm", c"to_device");
 static M_LAYERNORM__FORWARD_TENSOR: MethodCell = MethodCell::new(c"LayerNorm", c"forward_tensor");
 static M_LAYERNORM__BACKWARD_TENSOR: MethodCell = MethodCell::new(c"LayerNorm", c"backward_tensor");
@@ -16453,6 +16601,20 @@ impl LayerNorm {
         #[doc = " [`Self::call`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro call_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_LAYERNORM__CALL.get()?, x.into(), dst, None);
         #[doc = " Given `dy`, the gradient of a loss with respect to the last forward's output, return `dx`, the float32 gradient with respect to its input, and keep the weight and bias gradients as `weight_grad` and `bias_grad`. Raises when no forward came before it.\n `backward` of the Python class: `X` -> `F32[n,d]`."] ro backward['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_LAYERNORM__BACKWARD.get()?, x.into(), None);
         #[doc = " [`Self::backward`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro backward_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_LAYERNORM__BACKWARD.get()?, x.into(), dst, None);
+    }
+
+    /// Set the weight to ones and the bias to zeros, as PyTorch's; a layer without them is left as it is. Returns None.
+    ///
+    /// Its outputs:
+    /// - `none`: Nothing; the arrays are written in place.
+    ///
+    /// `reset_parameters` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn reset_parameters(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_LAYERNORM__RESET_PARAMETERS.get()?, &arrays_, None, &["none"], Some(options))?;
+        Ok(())
     }
 
     /// Upload the host array `a` once, as float32, into a new tensor of the ops `session`, for a forward or backward on the device; on a CPU installation the tensor holds the values on the host. Returns the tensor.
@@ -20809,6 +20971,7 @@ impl StepLRBuilder {
 
 static M_STEPLR__STEP: MethodCell = MethodCell::new(c"StepLR", c"step");
 static M_STEPLR__GET_LAST_LR: MethodCell = MethodCell::new(c"StepLR", c"get_last_lr");
+static M_STEPLR__GET_LR: MethodCell = MethodCell::new(c"StepLR", c"get_lr");
 static M_STEPLR__STATE_DICT: MethodCell = MethodCell::new(c"StepLR", c"state_dict");
 static M_STEPLR__LOAD_STATE_DICT: MethodCell = MethodCell::new(c"StepLR", c"load_state_dict");
 static M_STEPLR__LR_AT: MethodCell = MethodCell::new(c"StepLR", c"lr_at");
@@ -20829,6 +20992,7 @@ impl StepLR {
 
     crate::runtime::members! {
         #[doc = " The learning rates the last step (or the construction) wrote, one per parameter group, as a list of floats.\n\n Its outputs:\n - `lrs`: Each group's learning rate.\n\n `get_last_lr` of the Python class: no input -> its named outputs ([`Outputs`]: `lrs`)."] ro get_last_lr() -> Outputs = call_result(M_STEPLR__GET_LAST_LR.get()?, View::none(), None, None);
+        #[doc = " The learning rates this schedule's rule gives at the present `last_epoch`, one per parameter group, as a list of floats, as PyTorch's: a schedule whose rule multiplies the current rate (StepLR, MultiStepLR, ExponentialLR, ConstantLR, LinearLR, PolynomialLR, CosineAnnealingLR) applies its factor to the optimizer's present rate once more, so after a decay the answer is not the rate in use. `get_last_lr()` is the rate in use. Nothing is changed.\n\n Its outputs:\n - `lrs`: Each group's learning rate.\n\n `get_lr` of the Python class: no input -> its named outputs ([`Outputs`]: `lrs`)."] ro get_lr() -> Outputs = call_result(M_STEPLR__GET_LR.get()?, View::none(), None, None);
     }
 
     /// The schedule's state as a dict, as PyTorch's (every attribute but the optimizer): last_epoch, _step_count, base_lrs, _last_lr and its numeric settings. `load_state_dict` restores it.
@@ -20897,6 +21061,7 @@ impl ExponentialLRBuilder {
 
 static M_EXPONENTIALLR__STEP: MethodCell = MethodCell::new(c"ExponentialLR", c"step");
 static M_EXPONENTIALLR__GET_LAST_LR: MethodCell = MethodCell::new(c"ExponentialLR", c"get_last_lr");
+static M_EXPONENTIALLR__GET_LR: MethodCell = MethodCell::new(c"ExponentialLR", c"get_lr");
 static M_EXPONENTIALLR__STATE_DICT: MethodCell = MethodCell::new(c"ExponentialLR", c"state_dict");
 static M_EXPONENTIALLR__LOAD_STATE_DICT: MethodCell = MethodCell::new(c"ExponentialLR", c"load_state_dict");
 static M_EXPONENTIALLR__LR_AT: MethodCell = MethodCell::new(c"ExponentialLR", c"lr_at");
@@ -20917,6 +21082,7 @@ impl ExponentialLR {
 
     crate::runtime::members! {
         #[doc = " The learning rates the last step (or the construction) wrote, one per parameter group, as a list of floats.\n\n Its outputs:\n - `lrs`: Each group's learning rate.\n\n `get_last_lr` of the Python class: no input -> its named outputs ([`Outputs`]: `lrs`)."] ro get_last_lr() -> Outputs = call_result(M_EXPONENTIALLR__GET_LAST_LR.get()?, View::none(), None, None);
+        #[doc = " The learning rates this schedule's rule gives at the present `last_epoch`, one per parameter group, as a list of floats, as PyTorch's: a schedule whose rule multiplies the current rate (StepLR, MultiStepLR, ExponentialLR, ConstantLR, LinearLR, PolynomialLR, CosineAnnealingLR) applies its factor to the optimizer's present rate once more, so after a decay the answer is not the rate in use. `get_last_lr()` is the rate in use. Nothing is changed.\n\n Its outputs:\n - `lrs`: Each group's learning rate.\n\n `get_lr` of the Python class: no input -> its named outputs ([`Outputs`]: `lrs`)."] ro get_lr() -> Outputs = call_result(M_EXPONENTIALLR__GET_LR.get()?, View::none(), None, None);
     }
 
     /// The schedule's state as a dict, as PyTorch's (every attribute but the optimizer): last_epoch, _step_count, base_lrs, _last_lr and its numeric settings. `load_state_dict` restores it.
@@ -20995,6 +21161,7 @@ impl OneCycleLRBuilder {
 
 static M_ONECYCLELR__STEP: MethodCell = MethodCell::new(c"OneCycleLR", c"step");
 static M_ONECYCLELR__GET_LAST_LR: MethodCell = MethodCell::new(c"OneCycleLR", c"get_last_lr");
+static M_ONECYCLELR__GET_LR: MethodCell = MethodCell::new(c"OneCycleLR", c"get_lr");
 static M_ONECYCLELR__STATE_DICT: MethodCell = MethodCell::new(c"OneCycleLR", c"state_dict");
 static M_ONECYCLELR__LOAD_STATE_DICT: MethodCell = MethodCell::new(c"OneCycleLR", c"load_state_dict");
 static M_ONECYCLELR__LR_AT: MethodCell = MethodCell::new(c"OneCycleLR", c"lr_at");
@@ -21015,6 +21182,7 @@ impl OneCycleLR {
 
     crate::runtime::members! {
         #[doc = " The learning rates the last step (or the construction) wrote, one per parameter group, as a list of floats.\n\n Its outputs:\n - `lrs`: Each group's learning rate.\n\n `get_last_lr` of the Python class: no input -> its named outputs ([`Outputs`]: `lrs`)."] ro get_last_lr() -> Outputs = call_result(M_ONECYCLELR__GET_LAST_LR.get()?, View::none(), None, None);
+        #[doc = " The learning rates this schedule's rule gives at the present `last_epoch`, one per parameter group, as a list of floats, as PyTorch's: a schedule whose rule multiplies the current rate (StepLR, MultiStepLR, ExponentialLR, ConstantLR, LinearLR, PolynomialLR, CosineAnnealingLR) applies its factor to the optimizer's present rate once more, so after a decay the answer is not the rate in use. `get_last_lr()` is the rate in use. Nothing is changed.\n\n Its outputs:\n - `lrs`: Each group's learning rate.\n\n `get_lr` of the Python class: no input -> its named outputs ([`Outputs`]: `lrs`)."] ro get_lr() -> Outputs = call_result(M_ONECYCLELR__GET_LR.get()?, View::none(), None, None);
     }
 
     /// The schedule's state as a dict, as PyTorch's (every attribute but the optimizer): last_epoch, _step_count, base_lrs, _last_lr and its settings (a text choice as the number `anneal_linear`). `load_state_dict` restores it.
@@ -21091,6 +21259,7 @@ impl ConstantWithWarmupLRBuilder {
 
 static M_CONSTANTWITHWARMUPLR__STEP: MethodCell = MethodCell::new(c"ConstantWithWarmupLR", c"step");
 static M_CONSTANTWITHWARMUPLR__GET_LAST_LR: MethodCell = MethodCell::new(c"ConstantWithWarmupLR", c"get_last_lr");
+static M_CONSTANTWITHWARMUPLR__GET_LR: MethodCell = MethodCell::new(c"ConstantWithWarmupLR", c"get_lr");
 static M_CONSTANTWITHWARMUPLR__STATE_DICT: MethodCell = MethodCell::new(c"ConstantWithWarmupLR", c"state_dict");
 static M_CONSTANTWITHWARMUPLR__LOAD_STATE_DICT: MethodCell = MethodCell::new(c"ConstantWithWarmupLR", c"load_state_dict");
 static M_CONSTANTWITHWARMUPLR__LR_AT: MethodCell = MethodCell::new(c"ConstantWithWarmupLR", c"lr_at");
@@ -21111,6 +21280,7 @@ impl ConstantWithWarmupLR {
 
     crate::runtime::members! {
         #[doc = " The learning rates the last step (or the construction) wrote, one per parameter group, as a list of floats.\n\n Its outputs:\n - `lrs`: Each group's learning rate.\n\n `get_last_lr` of the Python class: no input -> its named outputs ([`Outputs`]: `lrs`)."] ro get_last_lr() -> Outputs = call_result(M_CONSTANTWITHWARMUPLR__GET_LAST_LR.get()?, View::none(), None, None);
+        #[doc = " The learning rates this schedule's rule gives at the present `last_epoch`, one per parameter group, as a list of floats, as PyTorch's: a schedule whose rule multiplies the current rate (StepLR, MultiStepLR, ExponentialLR, ConstantLR, LinearLR, PolynomialLR, CosineAnnealingLR) applies its factor to the optimizer's present rate once more, so after a decay the answer is not the rate in use. `get_last_lr()` is the rate in use. Nothing is changed.\n\n Its outputs:\n - `lrs`: Each group's learning rate.\n\n `get_lr` of the Python class: no input -> its named outputs ([`Outputs`]: `lrs`)."] ro get_lr() -> Outputs = call_result(M_CONSTANTWITHWARMUPLR__GET_LR.get()?, View::none(), None, None);
     }
 
     /// The schedule's state as a dict: last_epoch, _step_count, base_lrs, _last_lr and its settings. `load_state_dict` restores it.
@@ -21180,6 +21350,7 @@ impl WarmupLinearLRBuilder {
 
 static M_WARMUPLINEARLR__STEP: MethodCell = MethodCell::new(c"WarmupLinearLR", c"step");
 static M_WARMUPLINEARLR__GET_LAST_LR: MethodCell = MethodCell::new(c"WarmupLinearLR", c"get_last_lr");
+static M_WARMUPLINEARLR__GET_LR: MethodCell = MethodCell::new(c"WarmupLinearLR", c"get_lr");
 static M_WARMUPLINEARLR__STATE_DICT: MethodCell = MethodCell::new(c"WarmupLinearLR", c"state_dict");
 static M_WARMUPLINEARLR__LOAD_STATE_DICT: MethodCell = MethodCell::new(c"WarmupLinearLR", c"load_state_dict");
 static M_WARMUPLINEARLR__LR_AT: MethodCell = MethodCell::new(c"WarmupLinearLR", c"lr_at");
@@ -21200,6 +21371,7 @@ impl WarmupLinearLR {
 
     crate::runtime::members! {
         #[doc = " The learning rates the last step (or the construction) wrote, one per parameter group, as a list of floats.\n\n Its outputs:\n - `lrs`: Each group's learning rate.\n\n `get_last_lr` of the Python class: no input -> its named outputs ([`Outputs`]: `lrs`)."] ro get_last_lr() -> Outputs = call_result(M_WARMUPLINEARLR__GET_LAST_LR.get()?, View::none(), None, None);
+        #[doc = " The learning rates this schedule's rule gives at the present `last_epoch`, one per parameter group, as a list of floats, as PyTorch's: a schedule whose rule multiplies the current rate (StepLR, MultiStepLR, ExponentialLR, ConstantLR, LinearLR, PolynomialLR, CosineAnnealingLR) applies its factor to the optimizer's present rate once more, so after a decay the answer is not the rate in use. `get_last_lr()` is the rate in use. Nothing is changed.\n\n Its outputs:\n - `lrs`: Each group's learning rate.\n\n `get_lr` of the Python class: no input -> its named outputs ([`Outputs`]: `lrs`)."] ro get_lr() -> Outputs = call_result(M_WARMUPLINEARLR__GET_LR.get()?, View::none(), None, None);
     }
 
     /// The schedule's state as a dict: last_epoch, _step_count, base_lrs, _last_lr and its settings. `load_state_dict` restores it.
@@ -21271,6 +21443,7 @@ impl WarmupCosineLRBuilder {
 
 static M_WARMUPCOSINELR__STEP: MethodCell = MethodCell::new(c"WarmupCosineLR", c"step");
 static M_WARMUPCOSINELR__GET_LAST_LR: MethodCell = MethodCell::new(c"WarmupCosineLR", c"get_last_lr");
+static M_WARMUPCOSINELR__GET_LR: MethodCell = MethodCell::new(c"WarmupCosineLR", c"get_lr");
 static M_WARMUPCOSINELR__STATE_DICT: MethodCell = MethodCell::new(c"WarmupCosineLR", c"state_dict");
 static M_WARMUPCOSINELR__LOAD_STATE_DICT: MethodCell = MethodCell::new(c"WarmupCosineLR", c"load_state_dict");
 static M_WARMUPCOSINELR__LR_AT: MethodCell = MethodCell::new(c"WarmupCosineLR", c"lr_at");
@@ -21291,6 +21464,7 @@ impl WarmupCosineLR {
 
     crate::runtime::members! {
         #[doc = " The learning rates the last step (or the construction) wrote, one per parameter group, as a list of floats.\n\n Its outputs:\n - `lrs`: Each group's learning rate.\n\n `get_last_lr` of the Python class: no input -> its named outputs ([`Outputs`]: `lrs`)."] ro get_last_lr() -> Outputs = call_result(M_WARMUPCOSINELR__GET_LAST_LR.get()?, View::none(), None, None);
+        #[doc = " The learning rates this schedule's rule gives at the present `last_epoch`, one per parameter group, as a list of floats, as PyTorch's: a schedule whose rule multiplies the current rate (StepLR, MultiStepLR, ExponentialLR, ConstantLR, LinearLR, PolynomialLR, CosineAnnealingLR) applies its factor to the optimizer's present rate once more, so after a decay the answer is not the rate in use. `get_last_lr()` is the rate in use. Nothing is changed.\n\n Its outputs:\n - `lrs`: Each group's learning rate.\n\n `get_lr` of the Python class: no input -> its named outputs ([`Outputs`]: `lrs`)."] ro get_lr() -> Outputs = call_result(M_WARMUPCOSINELR__GET_LR.get()?, View::none(), None, None);
     }
 
     /// The schedule's state as a dict: last_epoch, _step_count, base_lrs, _last_lr and its settings. `load_state_dict` restores it.
@@ -24275,6 +24449,7 @@ impl SimpleImputer {
         #[doc = " The numeric mode used by the fit (`scalar`, text)."] ro numeric_mode_() -> Vec<String> = attribute_text(c"numeric_mode_");
         #[doc = " Number of columns seen in fit (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
         #[doc = " Fill value of each column (NaN for an all-missing column unless ``keep_empty_features``) (`[d]`, F32)."] ro statistics_() -> Matrix<f32> = attribute_matrix(c"statistics_");
+        #[doc = " With add_indicator=True, the fitted MissingIndicator of the columns that had a missing value in fit; else None: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro indicator_() -> AttributeResult = attr_result(c"indicator_");
         #[doc = " The value transform writes into each column's missing entries (`[d]`, F32)."] ro fill_values_() -> Matrix<f32> = attribute_matrix(c"fill_values_");
         #[doc = " The columns transform keeps (`[k]`, F32)."] ro kept_features_() -> Matrix<f32> = attribute_matrix(c"kept_features_");
         #[doc = " The columns with a missing-indicator output (add_indicator=True) (`[m]`, F32)."] ro indicator_features_() -> Matrix<f32> = attribute_matrix(c"indicator_features_");
@@ -25288,6 +25463,7 @@ impl RANSACRegressor {
         #[doc = " [`Self::score`] with [`Options`]: the sample weights."] ro score_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> f64 = call_scalar(M_RANSACREGRESSOR__SCORE.get()?, x.into(), Some(y.into()), Some(options));
         #[doc = " The coefficients of the least-squares refit on the inliers (scikit-learn's estimator_.coef_), shape (n_features,) for one target, else (n_targets, n_features) (`[t,d]`, F32)."] ro coef_() -> Matrix<f32> = attribute_matrix(c"coef_");
         #[doc = " The intercept of the refit (scikit-learn's estimator_.intercept_) (`[t]`, F32)."] ro intercept_() -> Matrix<f32> = attribute_matrix(c"intercept_");
+        #[doc = " The regressor of the final fit, fitted on the inliers: a LinearRegression with coef_ and intercept_, or a regressor of the class given as `estimator`: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro estimator_() -> AttributeResult = attr_result(c"estimator_");
         #[doc = " True for each training row that is an inlier of the chosen model (`[n]`, BOOL)."] ro inlier_mask_() -> Matrix<i64> = attribute_matrix(c"inlier_mask_");
         #[doc = " The number of trials run before a stop rule ended them (`scalar`, I64)."] ro n_trials_() -> i64 = attribute_i64(c"n_trials_");
         #[doc = " The number of trials skipped for fewer inliers than the best so far (`scalar`, I64)."] ro n_skips_no_inliers_() -> i64 = attribute_i64(c"n_skips_no_inliers_");
@@ -26754,6 +26930,8 @@ impl SGDClassifierBuilder {
 }
 
 static M_SGDCLASSIFIER__FIT: MethodCell = MethodCell::new(c"SGDClassifier", c"fit");
+static M_SGDCLASSIFIER__SPARSIFY: MethodCell = MethodCell::new(c"SGDClassifier", c"sparsify");
+static M_SGDCLASSIFIER__DENSIFY: MethodCell = MethodCell::new(c"SGDClassifier", c"densify");
 static M_SGDCLASSIFIER__PARTIAL_FIT: MethodCell = MethodCell::new(c"SGDClassifier", c"partial_fit");
 static M_SGDCLASSIFIER__DECISION_FUNCTION: MethodCell = MethodCell::new(c"SGDClassifier", c"decision_function");
 static M_SGDCLASSIFIER__PREDICT: MethodCell = MethodCell::new(c"SGDClassifier", c"predict");
@@ -26765,6 +26943,8 @@ impl SGDClassifier {
     crate::runtime::members! {
         #[doc = "\n Its arrays (through [`Options::array`]):\n - `coef_init`: The start coefficients, (n_classes, n_features), or (n_features,) for two classes; zeros (or the previous fit's with warm_start=True) when left out.\n - `intercept_init`: The start intercepts, (n_classes,), or (1,) for two classes; zeros (or the previous fit's with warm_start=True) when left out.\n `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place. `X`, `y`, `coef_init`, `intercept_init`, `sample_weight` by name in [`Options`]."] rw fit['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> () = fit_spec(M_SGDCLASSIFIER__FIT.get()?, x.into(), Some(y.into()), None);
         #[doc = " [`Self::fit`] with [`Options`]: the sample weights, `X` by name, `y` by name, `coef_init` by name, `intercept_init` by name, `sample_weight` by name."] rw fit_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> () = fit_spec(M_SGDCLASSIFIER__FIT.get()?, x.into(), Some(y.into()), Some(options));
+        #[doc = " Make `coef_` a sparse matrix in CSR form (data, indices, indptr, shape), its zeros left out: smaller where an l1 penalty made more than half of the coefficients zero. Every prediction stays the same, and a fit makes `coef_` dense again. Returns the estimator. Raises NotFittedError before fit.\n `sparsify` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`)."] rw sparsify() -> () = call_self(M_SGDCLASSIFIER__SPARSIFY.get()?, View::none(), None, None);
+        #[doc = " Make `coef_` a dense array again after `sparsify`; nothing otherwise. Returns the estimator. Raises NotFittedError before fit.\n `densify` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`)."] rw densify() -> () = call_self(M_SGDCLASSIFIER__DENSIFY.get()?, View::none(), None, None);
         #[doc = " One epoch of stochastic gradient descent on X, y, continuing from the fitted coefficients and the update count t_. The first call must give classes, every class y may hold; later calls code y against them.\n `partial_fit` of the Python class: `X`, `y`, `classes` (optional), `sample_weight` (optional) -> the estimator, fitted in place. `classes` by name in [`Options`]."] rw partial_fit['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> () = fit_spec(M_SGDCLASSIFIER__PARTIAL_FIT.get()?, x.into(), Some(y.into()), None);
         #[doc = " [`Self::partial_fit`] with [`Options`]: the sample weights, `classes` by name."] rw partial_fit_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> () = fit_spec(M_SGDCLASSIFIER__PARTIAL_FIT.get()?, x.into(), Some(y.into()), Some(options));
         #[doc = " `decision_function` of the Python class: `X` -> `F32[n,t]`."] ro decision_function['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_SGDCLASSIFIER__DECISION_FUNCTION.get()?, x.into(), None);
@@ -26777,6 +26957,7 @@ impl SGDClassifier {
         #[doc = " `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number."] ro score['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> f64 = call_scalar(M_SGDCLASSIFIER__SCORE.get()?, x.into(), Some(y.into()), None);
         #[doc = " [`Self::score`] with [`Options`]: the sample weights."] ro score_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> f64 = call_scalar(M_SGDCLASSIFIER__SCORE.get()?, x.into(), Some(y.into()), Some(options));
         #[doc = " Coefficients: one row for two classes, one row per class for more (`[t,d]`, F32)."] ro coef_() -> Matrix<f32> = attribute_matrix(c"coef_");
+        #[doc = " `coef_` as the sparse matrix that sparsify() makes of it (CSR: data, indices, indptr and the shape). Only after sparsify(): before it, and after densify() or a fit, the dense accessor alone answers."] ro coef_csr_() -> FunctionOutput = attribute_nested(c"coef_");
         #[doc = " Intercepts, one per row of `coef_` (`[t]`, F32)."] ro intercept_() -> Matrix<f32> = attribute_matrix(c"intercept_");
         #[doc = " The number of epochs run (`scalar`, I64)."] ro n_iter_() -> i64 = attribute_i64(c"n_iter_");
         #[doc = " With `store_history=True` and `tol` not None, one row per epoch holding the epoch's mean objective (the mean loss plus the penalty, the value the `tol` stopping test compares). With `early_stopping=True` the value is the epoch's validation score instead, which the test compares. SGDClassifier, Perceptron and PassiveAggressiveClassifier add a second column, the index in `classes_` of the class the row's one-vs-rest problem separates (each problem's rows in turn; one problem, for classes_[1], with two classes). None when `store_history` is False, when `tol` is None (the fit then computes no per-epoch objective) and after `partial_fit` (`[i,k]`, F64)."] ro history_() -> Matrix<f64> = attribute_matrix(c"history_");
@@ -26831,6 +27012,8 @@ impl SGDRegressorBuilder {
 }
 
 static M_SGDREGRESSOR__FIT: MethodCell = MethodCell::new(c"SGDRegressor", c"fit");
+static M_SGDREGRESSOR__SPARSIFY: MethodCell = MethodCell::new(c"SGDRegressor", c"sparsify");
+static M_SGDREGRESSOR__DENSIFY: MethodCell = MethodCell::new(c"SGDRegressor", c"densify");
 static M_SGDREGRESSOR__PARTIAL_FIT: MethodCell = MethodCell::new(c"SGDRegressor", c"partial_fit");
 static M_SGDREGRESSOR__PREDICT: MethodCell = MethodCell::new(c"SGDRegressor", c"predict");
 static M_SGDREGRESSOR__SCORE: MethodCell = MethodCell::new(c"SGDRegressor", c"score");
@@ -26839,6 +27022,8 @@ impl SGDRegressor {
     crate::runtime::members! {
         #[doc = "\n Its arrays (through [`Options::array`]):\n - `coef_init`: The start coefficients, (n_features,); zeros (or the previous fit's with warm_start=True) when left out.\n - `intercept_init`: The start intercept, (1,); zero (or the previous fit's with warm_start=True) when left out.\n `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place. `X`, `y`, `coef_init`, `intercept_init`, `sample_weight` by name in [`Options`]."] rw fit['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> () = fit_spec(M_SGDREGRESSOR__FIT.get()?, x.into(), Some(y.into()), None);
         #[doc = " [`Self::fit`] with [`Options`]: the sample weights, `X` by name, `y` by name, `coef_init` by name, `intercept_init` by name, `sample_weight` by name."] rw fit_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> () = fit_spec(M_SGDREGRESSOR__FIT.get()?, x.into(), Some(y.into()), Some(options));
+        #[doc = " Make `coef_` a sparse matrix in CSR form (data, indices, indptr, shape), one row, its zeros left out: smaller where an l1 penalty made more than half of the coefficients zero. Every prediction stays the same, and a fit makes `coef_` dense again. Returns the estimator. Raises NotFittedError before fit.\n `sparsify` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`)."] rw sparsify() -> () = call_self(M_SGDREGRESSOR__SPARSIFY.get()?, View::none(), None, None);
+        #[doc = " Make `coef_` a dense array again after `sparsify`; nothing otherwise. Returns the estimator. Raises NotFittedError before fit.\n `densify` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`)."] rw densify() -> () = call_self(M_SGDREGRESSOR__DENSIFY.get()?, View::none(), None, None);
         #[doc = " One epoch of stochastic gradient descent on X, y, continuing from the fitted coefficients and the update count t_.\n `partial_fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place."] rw partial_fit['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> () = fit_spec(M_SGDREGRESSOR__PARTIAL_FIT.get()?, x.into(), Some(y.into()), None);
         #[doc = " [`Self::partial_fit`] with [`Options`]: the sample weights."] rw partial_fit_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> () = fit_spec(M_SGDREGRESSOR__PARTIAL_FIT.get()?, x.into(), Some(y.into()), Some(options));
         #[doc = " `predict` of the Python class: `X` -> `F32[n]`."] ro predict['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_SGDREGRESSOR__PREDICT.get()?, x.into(), None);
@@ -26846,6 +27031,7 @@ impl SGDRegressor {
         #[doc = " `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number."] ro score['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> f64 = call_scalar(M_SGDREGRESSOR__SCORE.get()?, x.into(), Some(y.into()), None);
         #[doc = " [`Self::score`] with [`Options`]: the sample weights."] ro score_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> f64 = call_scalar(M_SGDREGRESSOR__SCORE.get()?, x.into(), Some(y.into()), Some(options));
         #[doc = " The fitted coefficients (`[d]`, F32)."] ro coef_() -> Matrix<f32> = attribute_matrix(c"coef_");
+        #[doc = " `coef_` as the sparse matrix that sparsify() makes of it (CSR: data, indices, indptr and the shape). Only after sparsify(): before it, and after densify() or a fit, the dense accessor alone answers."] ro coef_csr_() -> FunctionOutput = attribute_nested(c"coef_");
         #[doc = " The fitted intercept (`[1]`, F32)."] ro intercept_() -> Matrix<f32> = attribute_matrix(c"intercept_");
         #[doc = " The number of epochs run (`scalar`, I64)."] ro n_iter_() -> i64 = attribute_i64(c"n_iter_");
         #[doc = " With `store_history=True` and `tol` not None, one row per epoch holding the epoch's mean objective (the mean loss plus the penalty, the value the `tol` stopping test compares). With `early_stopping=True` the value is the epoch's validation score instead, which the test compares. SGDClassifier, Perceptron and PassiveAggressiveClassifier add a second column, the index in `classes_` of the class the row's one-vs-rest problem separates (each problem's rows in turn; one problem, for classes_[1], with two classes). None when `store_history` is False, when `tol` is None (the fit then computes no per-epoch objective) and after `partial_fit` (`[i,k]`, F64)."] ro history_() -> Matrix<f64> = attribute_matrix(c"history_");
@@ -26896,6 +27082,8 @@ impl PerceptronBuilder {
 }
 
 static M_PERCEPTRON__FIT: MethodCell = MethodCell::new(c"Perceptron", c"fit");
+static M_PERCEPTRON__SPARSIFY: MethodCell = MethodCell::new(c"Perceptron", c"sparsify");
+static M_PERCEPTRON__DENSIFY: MethodCell = MethodCell::new(c"Perceptron", c"densify");
 static M_PERCEPTRON__PARTIAL_FIT: MethodCell = MethodCell::new(c"Perceptron", c"partial_fit");
 static M_PERCEPTRON__DECISION_FUNCTION: MethodCell = MethodCell::new(c"Perceptron", c"decision_function");
 static M_PERCEPTRON__PREDICT: MethodCell = MethodCell::new(c"Perceptron", c"predict");
@@ -26905,6 +27093,8 @@ impl Perceptron {
     crate::runtime::members! {
         #[doc = "\n Its arrays (through [`Options::array`]):\n - `coef_init`: The start coefficients, (n_classes, n_features), or (n_features,) for two classes; zeros (or the previous fit's with warm_start=True) when left out.\n - `intercept_init`: The start intercepts, (n_classes,), or (1,) for two classes; zeros (or the previous fit's with warm_start=True) when left out.\n `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place. `X`, `y`, `coef_init`, `intercept_init`, `sample_weight` by name in [`Options`]."] rw fit['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> () = fit_spec(M_PERCEPTRON__FIT.get()?, x.into(), Some(y.into()), None);
         #[doc = " [`Self::fit`] with [`Options`]: the sample weights, `X` by name, `y` by name, `coef_init` by name, `intercept_init` by name, `sample_weight` by name."] rw fit_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> () = fit_spec(M_PERCEPTRON__FIT.get()?, x.into(), Some(y.into()), Some(options));
+        #[doc = " Make `coef_` a sparse matrix in CSR form (data, indices, indptr, shape), its zeros left out: smaller where an l1 penalty made more than half of the coefficients zero. Every prediction stays the same, and a fit makes `coef_` dense again. Returns the estimator. Raises NotFittedError before fit.\n `sparsify` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`)."] rw sparsify() -> () = call_self(M_PERCEPTRON__SPARSIFY.get()?, View::none(), None, None);
+        #[doc = " Make `coef_` a dense array again after `sparsify`; nothing otherwise. Returns the estimator. Raises NotFittedError before fit.\n `densify` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`)."] rw densify() -> () = call_self(M_PERCEPTRON__DENSIFY.get()?, View::none(), None, None);
         #[doc = " One epoch of perceptron updates on X, y, continuing from the fitted coefficients. The first call must give classes, every class y may hold; later calls code y against them.\n `partial_fit` of the Python class: `X`, `y`, `classes` (optional), `sample_weight` (optional) -> the estimator, fitted in place. `classes` by name in [`Options`]."] rw partial_fit['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> () = fit_spec(M_PERCEPTRON__PARTIAL_FIT.get()?, x.into(), Some(y.into()), None);
         #[doc = " [`Self::partial_fit`] with [`Options`]: the sample weights, `classes` by name."] rw partial_fit_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> () = fit_spec(M_PERCEPTRON__PARTIAL_FIT.get()?, x.into(), Some(y.into()), Some(options));
         #[doc = " `decision_function` of the Python class: `X` -> `F32[n,t]`."] ro decision_function['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_PERCEPTRON__DECISION_FUNCTION.get()?, x.into(), None);
@@ -26913,6 +27103,7 @@ impl Perceptron {
         #[doc = " `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number."] ro score['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> f64 = call_scalar(M_PERCEPTRON__SCORE.get()?, x.into(), Some(y.into()), None);
         #[doc = " [`Self::score`] with [`Options`]: the sample weights."] ro score_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> f64 = call_scalar(M_PERCEPTRON__SCORE.get()?, x.into(), Some(y.into()), Some(options));
         #[doc = " Coefficients: one row for two classes, one row per class for more (`[t,d]`, F32)."] ro coef_() -> Matrix<f32> = attribute_matrix(c"coef_");
+        #[doc = " `coef_` as the sparse matrix that sparsify() makes of it (CSR: data, indices, indptr and the shape). Only after sparsify(): before it, and after densify() or a fit, the dense accessor alone answers."] ro coef_csr_() -> FunctionOutput = attribute_nested(c"coef_");
         #[doc = " Intercepts, one per row of `coef_` (`[t]`, F32)."] ro intercept_() -> Matrix<f32> = attribute_matrix(c"intercept_");
         #[doc = " The number of epochs run (`scalar`, I64)."] ro n_iter_() -> i64 = attribute_i64(c"n_iter_");
         #[doc = " With `store_history=True` and `tol` not None, one row per epoch holding the epoch's mean objective (the mean loss plus the penalty, the value the `tol` stopping test compares). With `early_stopping=True` the value is the epoch's validation score instead, which the test compares. SGDClassifier, Perceptron and PassiveAggressiveClassifier add a second column, the index in `classes_` of the class the row's one-vs-rest problem separates (each problem's rows in turn; one problem, for classes_[1], with two classes). None when `store_history` is False, when `tol` is None (the fit then computes no per-epoch objective) and after `partial_fit` (`[i,k]`, F64)."] ro history_() -> Matrix<f64> = attribute_matrix(c"history_");
@@ -26963,6 +27154,8 @@ impl PassiveAggressiveClassifierBuilder {
 }
 
 static M_PASSIVEAGGRESSIVECLASSIFIER__FIT: MethodCell = MethodCell::new(c"PassiveAggressiveClassifier", c"fit");
+static M_PASSIVEAGGRESSIVECLASSIFIER__SPARSIFY: MethodCell = MethodCell::new(c"PassiveAggressiveClassifier", c"sparsify");
+static M_PASSIVEAGGRESSIVECLASSIFIER__DENSIFY: MethodCell = MethodCell::new(c"PassiveAggressiveClassifier", c"densify");
 static M_PASSIVEAGGRESSIVECLASSIFIER__PARTIAL_FIT: MethodCell = MethodCell::new(c"PassiveAggressiveClassifier", c"partial_fit");
 static M_PASSIVEAGGRESSIVECLASSIFIER__DECISION_FUNCTION: MethodCell = MethodCell::new(c"PassiveAggressiveClassifier", c"decision_function");
 static M_PASSIVEAGGRESSIVECLASSIFIER__PREDICT: MethodCell = MethodCell::new(c"PassiveAggressiveClassifier", c"predict");
@@ -26972,6 +27165,8 @@ impl PassiveAggressiveClassifier {
     crate::runtime::members! {
         #[doc = "\n Its arrays (through [`Options::array`]):\n - `coef_init`: The start coefficients, (n_classes, n_features), or (n_features,) for two classes; zeros (or the previous fit's with warm_start=True) when left out.\n - `intercept_init`: The start intercepts, (n_classes,), or (1,) for two classes; zeros (or the previous fit's with warm_start=True) when left out.\n `fit` of the Python class: `X`, `y` -> the estimator, fitted in place. `X`, `y`, `coef_init`, `intercept_init` by name in [`Options`]."] rw fit['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> () = fit_spec(M_PASSIVEAGGRESSIVECLASSIFIER__FIT.get()?, x.into(), Some(y.into()), None);
         #[doc = " [`Self::fit`] with [`Options`]: `X` by name, `y` by name, `coef_init` by name, `intercept_init` by name."] rw fit_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> () = fit_spec(M_PASSIVEAGGRESSIVECLASSIFIER__FIT.get()?, x.into(), Some(y.into()), Some(options));
+        #[doc = " Make `coef_` a sparse matrix in CSR form (data, indices, indptr, shape), its zeros left out. Every prediction stays the same, and a fit makes `coef_` dense again. Returns the estimator. Raises NotFittedError before fit.\n `sparsify` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`)."] rw sparsify() -> () = call_self(M_PASSIVEAGGRESSIVECLASSIFIER__SPARSIFY.get()?, View::none(), None, None);
+        #[doc = " Make `coef_` a dense array again after `sparsify`; nothing otherwise. Returns the estimator. Raises NotFittedError before fit.\n `densify` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`)."] rw densify() -> () = call_self(M_PASSIVEAGGRESSIVECLASSIFIER__DENSIFY.get()?, View::none(), None, None);
         #[doc = " One epoch of passive-aggressive updates on X, y, continuing from the fitted coefficients. The first call must give classes, every class y may hold; later calls code y against them.\n `partial_fit` of the Python class: `X`, `y`, `classes` (optional) -> the estimator, fitted in place. `classes` by name in [`Options`]."] rw partial_fit['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> () = fit_spec(M_PASSIVEAGGRESSIVECLASSIFIER__PARTIAL_FIT.get()?, x.into(), Some(y.into()), None);
         #[doc = " [`Self::partial_fit`] with [`Options`]: `classes` by name."] rw partial_fit_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> () = fit_spec(M_PASSIVEAGGRESSIVECLASSIFIER__PARTIAL_FIT.get()?, x.into(), Some(y.into()), Some(options));
         #[doc = " `decision_function` of the Python class: `X` -> `F32[n,t]`."] ro decision_function['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_PASSIVEAGGRESSIVECLASSIFIER__DECISION_FUNCTION.get()?, x.into(), None);
@@ -26980,6 +27175,7 @@ impl PassiveAggressiveClassifier {
         #[doc = " `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number."] ro score['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> f64 = call_scalar(M_PASSIVEAGGRESSIVECLASSIFIER__SCORE.get()?, x.into(), Some(y.into()), None);
         #[doc = " [`Self::score`] with [`Options`]: the sample weights."] ro score_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> f64 = call_scalar(M_PASSIVEAGGRESSIVECLASSIFIER__SCORE.get()?, x.into(), Some(y.into()), Some(options));
         #[doc = " Coefficients: one row for two classes, one row per class for more (`[t,d]`, F32)."] ro coef_() -> Matrix<f32> = attribute_matrix(c"coef_");
+        #[doc = " `coef_` as the sparse matrix that sparsify() makes of it (CSR: data, indices, indptr and the shape). Only after sparsify(): before it, and after densify() or a fit, the dense accessor alone answers."] ro coef_csr_() -> FunctionOutput = attribute_nested(c"coef_");
         #[doc = " Intercepts, one per row of `coef_` (`[t]`, F32)."] ro intercept_() -> Matrix<f32> = attribute_matrix(c"intercept_");
         #[doc = " The number of epochs run (`scalar`, I64)."] ro n_iter_() -> i64 = attribute_i64(c"n_iter_");
         #[doc = " With `store_history=True` and `tol` not None, one row per epoch holding the epoch's mean objective (the mean loss plus the penalty, the value the `tol` stopping test compares). With `early_stopping=True` the value is the epoch's validation score instead, which the test compares. SGDClassifier, Perceptron and PassiveAggressiveClassifier add a second column, the index in `classes_` of the class the row's one-vs-rest problem separates (each problem's rows in turn; one problem, for classes_[1], with two classes). None when `store_history` is False, when `tol` is None (the fit then computes no per-epoch objective) and after `partial_fit` (`[i,k]`, F64)."] ro history_() -> Matrix<f64> = attribute_matrix(c"history_");
@@ -27029,6 +27225,8 @@ impl PassiveAggressiveRegressorBuilder {
 }
 
 static M_PASSIVEAGGRESSIVEREGRESSOR__FIT: MethodCell = MethodCell::new(c"PassiveAggressiveRegressor", c"fit");
+static M_PASSIVEAGGRESSIVEREGRESSOR__SPARSIFY: MethodCell = MethodCell::new(c"PassiveAggressiveRegressor", c"sparsify");
+static M_PASSIVEAGGRESSIVEREGRESSOR__DENSIFY: MethodCell = MethodCell::new(c"PassiveAggressiveRegressor", c"densify");
 static M_PASSIVEAGGRESSIVEREGRESSOR__PARTIAL_FIT: MethodCell = MethodCell::new(c"PassiveAggressiveRegressor", c"partial_fit");
 static M_PASSIVEAGGRESSIVEREGRESSOR__PREDICT: MethodCell = MethodCell::new(c"PassiveAggressiveRegressor", c"predict");
 static M_PASSIVEAGGRESSIVEREGRESSOR__SCORE: MethodCell = MethodCell::new(c"PassiveAggressiveRegressor", c"score");
@@ -27037,12 +27235,15 @@ impl PassiveAggressiveRegressor {
     crate::runtime::members! {
         #[doc = "\n Its arrays (through [`Options::array`]):\n - `coef_init`: The start coefficients, (n_features,); zeros (or the previous fit's with warm_start=True) when left out.\n - `intercept_init`: The start intercept, (1,); zero (or the previous fit's with warm_start=True) when left out.\n `fit` of the Python class: `X`, `y` -> the estimator, fitted in place. `X`, `y`, `coef_init`, `intercept_init` by name in [`Options`]."] rw fit['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> () = fit_spec(M_PASSIVEAGGRESSIVEREGRESSOR__FIT.get()?, x.into(), Some(y.into()), None);
         #[doc = " [`Self::fit`] with [`Options`]: `X` by name, `y` by name, `coef_init` by name, `intercept_init` by name."] rw fit_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> () = fit_spec(M_PASSIVEAGGRESSIVEREGRESSOR__FIT.get()?, x.into(), Some(y.into()), Some(options));
+        #[doc = " Make `coef_` a sparse matrix in CSR form (data, indices, indptr, shape), one row, its zeros left out. Every prediction stays the same, and a fit makes `coef_` dense again. Returns the estimator. Raises NotFittedError before fit.\n `sparsify` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`)."] rw sparsify() -> () = call_self(M_PASSIVEAGGRESSIVEREGRESSOR__SPARSIFY.get()?, View::none(), None, None);
+        #[doc = " Make `coef_` a dense array again after `sparsify`; nothing otherwise. Returns the estimator. Raises NotFittedError before fit.\n `densify` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`)."] rw densify() -> () = call_self(M_PASSIVEAGGRESSIVEREGRESSOR__DENSIFY.get()?, View::none(), None, None);
         #[doc = " One epoch of passive-aggressive updates on X, y, continuing from the fitted coefficients.\n `partial_fit` of the Python class: `X`, `y` -> the estimator, fitted in place."] rw partial_fit['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> () = fit_spec(M_PASSIVEAGGRESSIVEREGRESSOR__PARTIAL_FIT.get()?, x.into(), Some(y.into()), None);
         #[doc = " `predict` of the Python class: `X` -> `F32[n]`."] ro predict['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_PASSIVEAGGRESSIVEREGRESSOR__PREDICT.get()?, x.into(), None);
         #[doc = " [`Self::predict`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_PASSIVEAGGRESSIVEREGRESSOR__PREDICT.get()?, x.into(), dst, None);
         #[doc = " `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number."] ro score['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> f64 = call_scalar(M_PASSIVEAGGRESSIVEREGRESSOR__SCORE.get()?, x.into(), Some(y.into()), None);
         #[doc = " [`Self::score`] with [`Options`]: the sample weights."] ro score_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> f64 = call_scalar(M_PASSIVEAGGRESSIVEREGRESSOR__SCORE.get()?, x.into(), Some(y.into()), Some(options));
         #[doc = " The fitted coefficients (`[d]`, F32)."] ro coef_() -> Matrix<f32> = attribute_matrix(c"coef_");
+        #[doc = " `coef_` as the sparse matrix that sparsify() makes of it (CSR: data, indices, indptr and the shape). Only after sparsify(): before it, and after densify() or a fit, the dense accessor alone answers."] ro coef_csr_() -> FunctionOutput = attribute_nested(c"coef_");
         #[doc = " The fitted intercept (`[1]`, F32)."] ro intercept_() -> Matrix<f32> = attribute_matrix(c"intercept_");
         #[doc = " The number of epochs run (`scalar`, I64)."] ro n_iter_() -> i64 = attribute_i64(c"n_iter_");
         #[doc = " With `store_history=True` and `tol` not None, one row per epoch holding the epoch's mean objective (the mean loss plus the penalty, the value the `tol` stopping test compares). With `early_stopping=True` the value is the epoch's validation score instead, which the test compares. SGDClassifier, Perceptron and PassiveAggressiveClassifier add a second column, the index in `classes_` of the class the row's one-vs-rest problem separates (each problem's rows in turn; one problem, for classes_[1], with two classes). None when `store_history` is False, when `tol` is None (the fit then computes no per-epoch objective) and after `partial_fit` (`[i,k]`, F64)."] ro history_() -> Matrix<f64> = attribute_matrix(c"history_");
@@ -27088,6 +27289,8 @@ impl SGDOneClassSVMBuilder {
 }
 
 static M_SGDONECLASSSVM__FIT: MethodCell = MethodCell::new(c"SGDOneClassSVM", c"fit");
+static M_SGDONECLASSSVM__SPARSIFY: MethodCell = MethodCell::new(c"SGDOneClassSVM", c"sparsify");
+static M_SGDONECLASSSVM__DENSIFY: MethodCell = MethodCell::new(c"SGDOneClassSVM", c"densify");
 static M_SGDONECLASSSVM__PARTIAL_FIT: MethodCell = MethodCell::new(c"SGDOneClassSVM", c"partial_fit");
 static M_SGDONECLASSSVM__FIT_PREDICT: MethodCell = MethodCell::new(c"SGDOneClassSVM", c"fit_predict");
 static M_SGDONECLASSSVM__DECISION_FUNCTION: MethodCell = MethodCell::new(c"SGDOneClassSVM", c"decision_function");
@@ -27098,6 +27301,8 @@ impl SGDOneClassSVM {
     crate::runtime::members! {
         #[doc = "\n Its arrays (through [`Options::array`]):\n - `coef_init`: The start coefficients, (n_features,); zeros (or the previous fit's with warm_start=True) when left out.\n - `offset_init`: The start offset, (1,); zero (or the previous fit's with warm_start=True) when left out.\n `fit` of the Python class: `X`, `sample_weight` (optional) -> the estimator, fitted in place. `X`, `y`, `coef_init`, `offset_init`, `sample_weight` by name in [`Options`]."] rw fit['a](x: impl Into<View<'a>>) -> () = fit_spec(M_SGDONECLASSSVM__FIT.get()?, x.into(), None, None);
         #[doc = " [`Self::fit`] with [`Options`]: the sample weights, `X` by name, `y` by name, `coef_init` by name, `offset_init` by name, `sample_weight` by name."] rw fit_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> () = fit_spec(M_SGDONECLASSSVM__FIT.get()?, x.into(), None, Some(options));
+        #[doc = " Make `coef_` a sparse matrix in CSR form (data, indices, indptr, shape), one row, its zeros left out. Every prediction stays the same, and a fit makes `coef_` dense again. Returns the estimator. Raises NotFittedError before fit.\n `sparsify` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`)."] rw sparsify() -> () = call_self(M_SGDONECLASSSVM__SPARSIFY.get()?, View::none(), None, None);
+        #[doc = " Make `coef_` a dense array again after `sparsify`; nothing otherwise. Returns the estimator. Raises NotFittedError before fit.\n `densify` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`)."] rw densify() -> () = call_self(M_SGDONECLASSSVM__DENSIFY.get()?, View::none(), None, None);
         #[doc = " One epoch of stochastic gradient descent on X, continuing from the fitted coefficients and the update count t_; y is not read.\n `partial_fit` of the Python class: `X`, `sample_weight` (optional) -> the estimator, fitted in place."] rw partial_fit['a](x: impl Into<View<'a>>) -> () = fit_spec(M_SGDONECLASSSVM__PARTIAL_FIT.get()?, x.into(), None, None);
         #[doc = " [`Self::partial_fit`] with [`Options`]: the sample weights."] rw partial_fit_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> () = fit_spec(M_SGDONECLASSSVM__PARTIAL_FIT.get()?, x.into(), None, Some(options));
         #[doc = " Fit on X, then return +1 for each inlier row of X and -1 for each outlier.\n `fit_predict` of the Python class: `X` -> `I32[n]`."] rw fit_predict['a](x: impl Into<View<'a>>) -> Matrix<i32> = fit_rows(M_SGDONECLASSSVM__FIT_PREDICT.get()?, x.into(), None, None);
@@ -27108,6 +27313,7 @@ impl SGDOneClassSVM {
         #[doc = " `predict` of the Python class: `X` -> `I32[n]`."] ro predict['a](x: impl Into<View<'a>>) -> Matrix<i32> = call_rows(M_SGDONECLASSSVM__PREDICT.get()?, x.into(), None);
         #[doc = " [`Self::predict`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_SGDONECLASSSVM__PREDICT.get()?, x.into(), dst, None);
         #[doc = " The fitted coefficients (`[d]`, F32)."] ro coef_() -> Matrix<f32> = attribute_matrix(c"coef_");
+        #[doc = " `coef_` as the sparse matrix that sparsify() makes of it (CSR: data, indices, indptr and the shape). Only after sparsify(): before it, and after densify() or a fit, the dense accessor alone answers."] ro coef_csr_() -> FunctionOutput = attribute_nested(c"coef_");
         #[doc = " The offset of the decision function (`[1]`, F32)."] ro offset_() -> Matrix<f32> = attribute_matrix(c"offset_");
         #[doc = " The number of epochs run (`scalar`, I64)."] ro n_iter_() -> i64 = attribute_i64(c"n_iter_");
         #[doc = " With `store_history=True` and `tol` not None, one row per epoch holding the epoch's mean objective (the mean loss plus the penalty, the value the `tol` stopping test compares). SGDClassifier, Perceptron and PassiveAggressiveClassifier add a second column, the index in `classes_` of the class the row's one-vs-rest problem separates (each problem's rows in turn; one problem, for classes_[1], with two classes). None when `store_history` is False, when `tol` is None (the fit then computes no per-epoch objective) and after `partial_fit` (`[i,k]`, F64)."] ro history_() -> Matrix<f64> = attribute_matrix(c"history_");
@@ -29448,11 +29654,13 @@ static M_RANDOMTREESEMBEDDING__DECISION_PATH: MethodCell = MethodCell::new(c"Ran
 
 impl RandomTreesEmbedding {
     crate::runtime::members! {
-        #[doc = " `fit` of the Python class: `X`, `y` (optional) -> the estimator, fitted in place."] rw fit['a](x: impl Into<View<'a>>, y: Option<Target<'a>>) -> () = fit_spec(M_RANDOMTREESEMBEDDING__FIT.get()?, x.into(), y, None);
+        #[doc = " Fits the embedding's trees on X. y is ignored. sample_weight: one non-negative weight per row, as scikit-learn's: a split is judged with the weighted rows, and a row of weight 0 leaves the fit.\n `fit` of the Python class: `X`, `y` (optional), `sample_weight` (optional) -> the estimator, fitted in place."] rw fit['a](x: impl Into<View<'a>>, y: Option<Target<'a>>) -> () = fit_spec(M_RANDOMTREESEMBEDDING__FIT.get()?, x.into(), y, None);
+        #[doc = " [`Self::fit`] with [`Options`]: the sample weights."] rw fit_with['a](x: impl Into<View<'a>>, y: Option<Target<'a>>, options: &Options<'a>) -> () = fit_spec(M_RANDOMTREESEMBEDDING__FIT.get()?, x.into(), y, Some(options));
         #[doc = " The one-hot leaf embedding of X: one column per leaf of every tree, 1.0 where the row lands: a CSR matrix (data, indices, indptr, shape) with one stored 1.0 per tree in each row, or with sparse_output=False dense float64 of shape (n_samples, n_output_features_).\n `transform` of the Python class: `X` -> `F64[n,w]`."] ro transform['a](x: impl Into<View<'a>>) -> Matrix<f64> = call_rows(M_RANDOMTREESEMBEDDING__TRANSFORM.get()?, x.into(), None);
         #[doc = " [`Self::transform`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro transform_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_RANDOMTREESEMBEDDING__TRANSFORM.get()?, x.into(), dst, None);
         #[doc = " `transform` of the Python class: `X` -> `F64[n,w]`.\n\n When the answer is a sparse matrix, as the model's settings make it: its CSR parts."] ro transform_csr['a](x: impl Into<View<'a>>, options: Option<&Options<'_>>) -> SparseOutput = call_csr(M_RANDOMTREESEMBEDDING__TRANSFORM.get()?, x.into(), options);
-        #[doc = "\n Its outputs:\n - `embedding`: The dense one-hot embedding of X, rows x n_output_features_.\n\n `fit_transform` of the Python class: `X`, `y` (optional) -> its named outputs ([`Outputs`]: `embedding`)."] rw fit_transform['a](x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Outputs = fit_result(M_RANDOMTREESEMBEDDING__FIT_TRANSFORM.get()?, x.into(), y, None);
+        #[doc = "\n Its outputs:\n - `embedding`: The dense one-hot embedding of X, rows x n_output_features_.\n\n `fit_transform` of the Python class: `X`, `y` (optional), `sample_weight` (optional) -> its named outputs ([`Outputs`]: `embedding`)."] rw fit_transform['a](x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Outputs = fit_result(M_RANDOMTREESEMBEDDING__FIT_TRANSFORM.get()?, x.into(), y, None);
+        #[doc = " [`Self::fit_transform`] with [`Options`]: the sample weights."] rw fit_transform_with['a](x: impl Into<View<'a>>, y: Option<Target<'a>>, options: &Options<'a>) -> Outputs = fit_result(M_RANDOMTREESEMBEDDING__FIT_TRANSFORM.get()?, x.into(), y, Some(options));
         #[doc = " The leaf each row of X reaches in each tree: int64 of shape (n, n_estimators), each value the leaf's node index within its tree, a position (counted from 1 where positions count from 1). Raises before fit.\n `apply` of the Python class: `X` -> `I64[n,t]`."] ro apply['a](x: impl Into<View<'a>>) -> Matrix<i64> = call_rows(M_RANDOMTREESEMBEDDING__APPLY.get()?, x.into(), None);
         #[doc = " [`Self::apply`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro apply_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_RANDOMTREESEMBEDDING__APPLY.get()?, x.into(), dst, None);
         #[doc = " The nodes each row of X passes through in every tree: scikit-learn's indicator matrix of shape (n_samples, total nodes) in CSR form, `indptr` (n_samples + 1 row starts) and `indices` (the node columns each row passes, tree after tree, root first), with `n_nodes_ptr`, where tree t's nodes are columns n_nodes_ptr\\[t\\] to n_nodes_ptr\\[t + 1\\]. Raises before fit.\n\n Its outputs:\n - `indptr`: Row starts: row i's nodes are entries indptr\\[i\\] to indptr\\[i + 1\\] of indices (n_samples + 1 values).\n - `indices`: The node columns each row passes, row after row.\n - `n_nodes_ptr`: Tree t's nodes are columns n_nodes_ptr\\[t\\] to n_nodes_ptr\\[t + 1\\] (n_estimators + 1 values).\n\n `decision_path` of the Python class: `X` -> its named outputs ([`Outputs`]: `indptr`, `indices`, `n_nodes_ptr`)."] ro decision_path['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_RANDOMTREESEMBEDDING__DECISION_PATH.get()?, x.into(), None, None);
@@ -29467,6 +29675,8 @@ impl RandomTreesEmbedding {
         #[doc = " Each node's leaf values, nodes x outputs (float32) (`[m,o]`, F32)."] ro _leaves() -> Matrix<f32> = attribute_matrix(c"_leaves");
         #[doc = " Each node's number of training samples (int32) (`[m]`, I32)."] ro _n_node_samples() -> Matrix<i32> = attribute_matrix(c"_n_node_samples");
         #[doc = " The number of outputs of the fitted y: 1 for a 1-D y, else its columns (`scalar`, I64)."] ro n_outputs_() -> i64 = attribute_i64(c"n_outputs_");
+        #[doc = " The unfitted ExtraTreeRegressor, with its default settings, that the embedding's trees are made from: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro estimator_() -> AttributeResult = attr_result(c"estimator_");
+        #[doc = " The rows each tree was grown on, one int array per tree: every row of the fit (`[s]`, I32).\n\n Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro estimators_samples_() -> FunctionOutput = attribute_nested(c"estimators_samples_");
         #[doc = " The fitted trees, one fitted DecisionTreeRegressor with splitter='random' (scikit-learn's ExtraTreeRegressor) per tree of the embedding's forest (`scalar`, I64)."] ro estimators_() -> Vec<Estimator> = attr_estimators(c"estimators_");
         #[doc = " Each node's output column in the embedding (int32) (`[m]`, I32)."] ro _node_col() -> Matrix<i32> = attribute_matrix(c"_node_col");
         #[doc = " Each tree's first node (int32: the first trees offsets) (`[t]`, I32)."] ro _tree_base() -> Matrix<i32> = attribute_matrix(c"_tree_base");
@@ -30723,7 +30933,7 @@ impl MiniBatchSparsePCA {
 crate::runtime::estimator_type! {
     /// Minimum covariance determinant: a robust covariance estimator. fit warns when X'X is not of full rank, to float32's precision, and when a step of its search made the determinant larger.
     ///
-    /// The X of `fit`, `score`, `mahalanobis`, `error_norm` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    /// The X of `fit`, `score`, `mahalanobis`, `correct_covariance`, `reweight_covariance`, `error_norm` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     MinCovDet,
     /// The builder of [`MinCovDet`]: one setter per parameter of the Python class `MinCovDet`.
     MinCovDetBuilder, c"MinCovDet", plain
@@ -30745,6 +30955,8 @@ static M_MINCOVDET__FIT: MethodCell = MethodCell::new(c"MinCovDet", c"fit");
 static M_MINCOVDET__SCORE: MethodCell = MethodCell::new(c"MinCovDet", c"score");
 static M_MINCOVDET__MAHALANOBIS: MethodCell = MethodCell::new(c"MinCovDet", c"mahalanobis");
 static M_MINCOVDET__GET_PRECISION: MethodCell = MethodCell::new(c"MinCovDet", c"get_precision");
+static M_MINCOVDET__CORRECT_COVARIANCE: MethodCell = MethodCell::new(c"MinCovDet", c"correct_covariance");
+static M_MINCOVDET__REWEIGHT_COVARIANCE: MethodCell = MethodCell::new(c"MinCovDet", c"reweight_covariance");
 static M_MINCOVDET__ERROR_NORM: MethodCell = MethodCell::new(c"MinCovDet", c"error_norm");
 
 impl MinCovDet {
@@ -30754,6 +30966,9 @@ impl MinCovDet {
         #[doc = " The squared Mahalanobis distance of each row of X from the fitted robust location under the fitted robust covariance, float32 of shape (n,). Raises before fit or when X has another number of columns.\n `mahalanobis` of the Python class: `X` -> `F32[n]`."] ro mahalanobis['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_MINCOVDET__MAHALANOBIS.get()?, x.into(), None);
         #[doc = " [`Self::mahalanobis`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro mahalanobis_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_MINCOVDET__MAHALANOBIS.get()?, x.into(), dst, None);
         #[doc = " The fitted precision matrix, the inverse of the robust covariance, float32 of shape (n_features_in_, n_features_in_). Takes no data. Raises before fit.\n `get_precision` of the Python class: no input -> `F32[d,d]`."] ro get_precision() -> Outputs = call_result(M_MINCOVDET__GET_PRECISION.get()?, View::none(), None, None);
+        #[doc = " The raw covariance `raw_covariance_` times the factor that makes it consistent at the normal distribution (Croux and Haesbroeck), for the share of the rows that `support_` marks: float32 of shape (n_features_in_, n_features_in_). `dist_` is divided by the same factor, so a second call divides it again; `fit` has made this step already. `data` is the training data; it is not read. Raises NotFittedError before fit, and ValueError when rows were left out and the raw covariance is 0.\n `correct_covariance` of the Python class: `X` -> `F32[d,d]`."] ro correct_covariance['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_MINCOVDET__CORRECT_COVARIANCE.get()?, x.into(), None);
+        #[doc = " [`Self::correct_covariance`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro correct_covariance_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_MINCOVDET__CORRECT_COVARIANCE.get()?, x.into(), dst, None);
+        #[doc = " Rousseeuw's reweighting: the rows of `data`, the training data, whose `dist_` lies under the 97.5 percent point of the chi-squared distribution give the location and the covariance again. Returns (location_reweighted, covariance_reweighted, support_reweighted), and sets `location_`, `covariance_` (with its consistency factor), `precision_`, `support_` and `dist_` from them; `fit` has made this step already, and another call goes on from its distances. Raises NotFittedError before fit and ValueError for data of another shape.\n\n Its outputs:\n - `location_reweighted`: The mean of the rows that are kept (0 with `assume_centered`).\n - `covariance_reweighted`: Their covariance, before the consistency factor that `covariance_` carries.\n - `support_reweighted`: The rows that are kept, a boolean mask.\n\n `reweight_covariance` of the Python class: `X` -> its named outputs ([`Outputs`]: `location_reweighted`, `covariance_reweighted`, `support_reweighted`)."] ro reweight_covariance['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_MINCOVDET__REWEIGHT_COVARIANCE.get()?, x.into(), None, None);
         #[doc = " The norm of the difference between a given covariance and the fitted covariance_: error_norm(comp_cov, norm='frobenius', scaling=True, squared=True), as scikit-learn's EmpiricalCovariance.error_norm, which this class inherits. comp_cov is an (n_features, n_features) matrix; the error is comp_cov - covariance_, measured by the Frobenius or spectral (largest singular value) norm, squared, divided by n_features when scaling is True, and its square root when squared is False. Returns a float. Raises NotFittedError before fit and NotImplementedError for another norm.\n `error_norm` of the Python class: `X` -> one number."] ro error_norm['a](x: impl Into<View<'a>>) -> f64 = call_scalar(M_MINCOVDET__ERROR_NORM.get()?, x.into(), None, None);
         #[doc = " [`Self::error_norm`] with [`Options`]: the method's keywords.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `norm` (str, default `'frobenius'`): 'frobenius' or 'spectral'.\n - `scaling` (bool, default `True`): Divide the squared norm by the number of features.\n - `squared` (bool, default `True`): Return the squared norm (else its square root)."] ro error_norm_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> f64 = call_scalar(M_MINCOVDET__ERROR_NORM.get()?, x.into(), None, Some(options));
         #[doc = " The robust location (`[d]`, F32)."] ro location_() -> Matrix<f32> = attribute_matrix(c"location_");
@@ -30776,7 +30991,7 @@ impl MinCovDet {
 crate::runtime::estimator_type! {
     /// Outlier detection for Gaussian-distributed data.
     ///
-    /// The X of `fit`, `predict`, `fit_predict`, `decision_function`, `score_samples`, `score`, `mahalanobis`, `error_norm` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    /// The X of `fit`, `predict`, `fit_predict`, `decision_function`, `score_samples`, `score`, `mahalanobis`, `correct_covariance`, `reweight_covariance`, `error_norm` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     EllipticEnvelope,
     /// The builder of [`EllipticEnvelope`]: one setter per parameter of the Python class `EllipticEnvelope`.
     EllipticEnvelopeBuilder, c"EllipticEnvelope", plain
@@ -30803,6 +31018,8 @@ static M_ELLIPTICENVELOPE__SCORE_SAMPLES: MethodCell = MethodCell::new(c"Ellipti
 static M_ELLIPTICENVELOPE__SCORE: MethodCell = MethodCell::new(c"EllipticEnvelope", c"score");
 static M_ELLIPTICENVELOPE__MAHALANOBIS: MethodCell = MethodCell::new(c"EllipticEnvelope", c"mahalanobis");
 static M_ELLIPTICENVELOPE__GET_PRECISION: MethodCell = MethodCell::new(c"EllipticEnvelope", c"get_precision");
+static M_ELLIPTICENVELOPE__CORRECT_COVARIANCE: MethodCell = MethodCell::new(c"EllipticEnvelope", c"correct_covariance");
+static M_ELLIPTICENVELOPE__REWEIGHT_COVARIANCE: MethodCell = MethodCell::new(c"EllipticEnvelope", c"reweight_covariance");
 static M_ELLIPTICENVELOPE__ERROR_NORM: MethodCell = MethodCell::new(c"EllipticEnvelope", c"error_norm");
 
 impl EllipticEnvelope {
@@ -30820,6 +31037,9 @@ impl EllipticEnvelope {
         #[doc = " The squared Mahalanobis distance of each row of X from the fitted robust location under the fitted robust covariance, float32 of shape (n,). Raises before fit or when X has another number of columns.\n `mahalanobis` of the Python class: `X` -> `F32[n]`."] ro mahalanobis['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_ELLIPTICENVELOPE__MAHALANOBIS.get()?, x.into(), None);
         #[doc = " [`Self::mahalanobis`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro mahalanobis_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_ELLIPTICENVELOPE__MAHALANOBIS.get()?, x.into(), dst, None);
         #[doc = " The fitted precision matrix, the inverse of the robust covariance, float32 of shape (n_features_in_, n_features_in_). Takes no data. Raises before fit.\n `get_precision` of the Python class: no input -> `F32[d,d]`."] ro get_precision() -> Outputs = call_result(M_ELLIPTICENVELOPE__GET_PRECISION.get()?, View::none(), None, None);
+        #[doc = " The raw covariance `raw_covariance_` times the factor that makes it consistent at the normal distribution, for the share of the rows that `support_` marks, float32 of shape (n_features_in_, n_features_in_); `dist_` is divided by the same factor. As MinCovDet's.\n `correct_covariance` of the Python class: `X` -> `F32[d,d]`."] ro correct_covariance['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_ELLIPTICENVELOPE__CORRECT_COVARIANCE.get()?, x.into(), None);
+        #[doc = " [`Self::correct_covariance`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro correct_covariance_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_ELLIPTICENVELOPE__CORRECT_COVARIANCE.get()?, x.into(), dst, None);
+        #[doc = " Rousseeuw's reweighting of the training data by `dist_`, as MinCovDet's: returns (location_reweighted, covariance_reweighted, support_reweighted) and sets `location_`, `covariance_`, `precision_`, `support_` and `dist_` from them. `offset_` stays as the fit left it.\n\n Its outputs:\n - `location_reweighted`: The mean of the rows that are kept (0 with `assume_centered`).\n - `covariance_reweighted`: Their covariance, before the consistency factor that `covariance_` carries.\n - `support_reweighted`: The rows that are kept, a boolean mask.\n\n `reweight_covariance` of the Python class: `X` -> its named outputs ([`Outputs`]: `location_reweighted`, `covariance_reweighted`, `support_reweighted`)."] ro reweight_covariance['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_ELLIPTICENVELOPE__REWEIGHT_COVARIANCE.get()?, x.into(), None, None);
         #[doc = " The norm of the difference between a given covariance and the fitted covariance_: error_norm(comp_cov, norm='frobenius', scaling=True, squared=True), as scikit-learn's EmpiricalCovariance.error_norm, which this class inherits. comp_cov is an (n_features, n_features) matrix; the error is comp_cov - covariance_, measured by the Frobenius or spectral (largest singular value) norm, squared, divided by n_features when scaling is True, and its square root when squared is False. Returns a float. Raises NotFittedError before fit and NotImplementedError for another norm.\n `error_norm` of the Python class: `X` -> one number."] ro error_norm['a](x: impl Into<View<'a>>) -> f64 = call_scalar(M_ELLIPTICENVELOPE__ERROR_NORM.get()?, x.into(), None, None);
         #[doc = " [`Self::error_norm`] with [`Options`]: the method's keywords.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `norm` (str, default `'frobenius'`): 'frobenius' or 'spectral'.\n - `scaling` (bool, default `True`): Divide the squared norm by the number of features.\n - `squared` (bool, default `True`): Return the squared norm (else its square root)."] ro error_norm_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> f64 = call_scalar(M_ELLIPTICENVELOPE__ERROR_NORM.get()?, x.into(), None, Some(options));
         #[doc = " The robust location (`[d]`, F32)."] ro location_() -> Matrix<f32> = attribute_matrix(c"location_");
@@ -30898,6 +31118,7 @@ impl LatentDirichletAllocation {
         #[doc = " Exponential of the expected log topic-word distribution (`[c,d]`, F32)."] ro exp_dirichlet_component_() -> Matrix<f32> = attribute_matrix(c"exp_dirichlet_component_");
         #[doc = " Number of passes over the data (`scalar`, I64)."] ro n_iter_() -> i64 = attribute_i64(c"n_iter_");
         #[doc = " Number of EM steps (`scalar`, I64)."] ro n_batch_iter_() -> i64 = attribute_i64(c"n_batch_iter_");
+        #[doc = " A RandomStream of the fit's seed (random_state, 0 when it is None), at its start. scikit-learn's is the NumPy generator the fit drew from: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro random_state_() -> AttributeResult = attr_result(c"random_state_");
         #[doc = " The final perplexity score on the training set (`scalar`, F64)."] ro bound_() -> f64 = attribute_f64(c"bound_");
         #[doc = " With `store_history=True`, one row per perplexity evaluation (every `evaluate_every` passes) and two columns: the perplexity (whose change the stopping test compares with `perp_tol`) and the pass it was computed after. A fit that evaluates nothing (`evaluate_every` 0 or less, the default) keeps no rows (its final bound and iteration count are `bound_` and `n_iter_`). None when `store_history` is False, when no rows were kept, or after a `partial_fit` (`[i,k]`, F64)."] ro history_() -> Matrix<f64> = attribute_matrix(c"history_");
         #[doc = " The prior of the document-topic distribution used (`scalar`, F64)."] ro doc_topic_prior_() -> f64 = attribute_f64(c"doc_topic_prior_");
@@ -30955,6 +31176,8 @@ impl Isomap {
         #[doc = " The names of the columns `transform` returns, as an array of str: the estimator's lowercased class name followed by the column number (for example `pca0`, `pca1`, ...), as scikit-learn names them. `input_features`, when given, must match the fitted features. Raises before fit.\n `get_feature_names_out(input_features)` of the Python class: the output feature names (the core answers them)."] ro get_feature_names_out(input_features: Option<&[&str]>) -> Vec<String> = get_feature_names_out(input_features);
         #[doc = " The embedding of the training rows (`[n,c]`, F32)."] ro embedding_() -> Matrix<f32> = attribute_matrix(c"embedding_");
         #[doc = " Geodesic distances between the training rows (`[n,n]`, F32)."] ro dist_matrix_() -> Matrix<f32> = attribute_matrix(c"dist_matrix_");
+        #[doc = " A NearestNeighbors with this estimator's neighbor settings, fitted on the training rows when it is read: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro nbrs_() -> AttributeResult = attr_result(c"nbrs_");
+        #[doc = " The KernelPCA of the embedding: kernel='precomputed', fitted when it is read on minus half the squares of dist_matrix_: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro kernel_pca_() -> AttributeResult = attr_result(c"kernel_pca_");
         #[doc = " The training rows transform searches for neighbors (`[n,d]`, F32)."] ro fit_x_() -> Matrix<f32> = attribute_matrix(c"fit_X_");
         #[doc = " Column means of the training kernel (the kernel centerer's) (`[n]`, F32)."] ro k_fit_rows_() -> Matrix<f32> = attribute_matrix(c"K_fit_rows_");
         #[doc = " Mean of the training kernel (`scalar`, F32)."] ro k_fit_all_() -> f64 = attribute_f64(c"K_fit_all_");
@@ -31905,6 +32128,8 @@ static M_LOGISTICREGRESSIONCV__FIT: MethodCell = MethodCell::new(c"LogisticRegre
 static M_LOGISTICREGRESSIONCV__DECISION_FUNCTION: MethodCell = MethodCell::new(c"LogisticRegressionCV", c"decision_function");
 static M_LOGISTICREGRESSIONCV__PREDICT: MethodCell = MethodCell::new(c"LogisticRegressionCV", c"predict");
 static M_LOGISTICREGRESSIONCV__PREDICT_PROBA: MethodCell = MethodCell::new(c"LogisticRegressionCV", c"predict_proba");
+static M_LOGISTICREGRESSIONCV__SPARSIFY: MethodCell = MethodCell::new(c"LogisticRegressionCV", c"sparsify");
+static M_LOGISTICREGRESSIONCV__DENSIFY: MethodCell = MethodCell::new(c"LogisticRegressionCV", c"densify");
 static M_LOGISTICREGRESSIONCV__PREDICT_LOG_PROBA: MethodCell = MethodCell::new(c"LogisticRegressionCV", c"predict_log_proba");
 static M_LOGISTICREGRESSIONCV__SCORE: MethodCell = MethodCell::new(c"LogisticRegressionCV", c"score");
 
@@ -31917,11 +32142,14 @@ impl LogisticRegressionCV {
         #[doc = " `predict` of the Python class: `X` -> the class labels, in the form the fit took them ([`Labels`])."] ro predict['a](x: impl Into<View<'a>>) -> Labels = call_labels(M_LOGISTICREGRESSIONCV__PREDICT.get()?, x.into(), None);
         #[doc = " `predict_proba` of the Python class: `X` -> `F32[n,c]`."] ro predict_proba['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_LOGISTICREGRESSIONCV__PREDICT_PROBA.get()?, x.into(), None);
         #[doc = " [`Self::predict_proba`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_proba_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_LOGISTICREGRESSIONCV__PREDICT_PROBA.get()?, x.into(), dst, None);
+        #[doc = " Make `coef_` a sparse matrix in CSR form (data, indices, indptr, shape), its zeros left out: smaller where an l1 penalty made more than half of the coefficients zero. Every prediction stays the same, and a fit makes `coef_` dense again. Returns the estimator. Raises NotFittedError before fit.\n `sparsify` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`)."] rw sparsify() -> () = call_self(M_LOGISTICREGRESSIONCV__SPARSIFY.get()?, View::none(), None, None);
+        #[doc = " Make `coef_` a dense array again after `sparsify`; nothing otherwise. Returns the estimator. Raises NotFittedError before fit.\n `densify` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`)."] rw densify() -> () = call_self(M_LOGISTICREGRESSIONCV__DENSIFY.get()?, View::none(), None, None);
         #[doc = " The logarithm of predict_proba; -inf where a probability is exactly 0.\n `predict_log_proba` of the Python class: `X` -> `F32[n,c]`."] ro predict_log_proba['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_LOGISTICREGRESSIONCV__PREDICT_LOG_PROBA.get()?, x.into(), None);
         #[doc = " [`Self::predict_log_proba`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_log_proba_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_LOGISTICREGRESSIONCV__PREDICT_LOG_PROBA.get()?, x.into(), dst, None);
         #[doc = " The score of the fitted model on `X` and `y` by the scorer `scoring` names, the accuracy by default, weighted by `sample_weight`.\n `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number."] ro score['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> f64 = call_scalar(M_LOGISTICREGRESSIONCV__SCORE.get()?, x.into(), Some(y.into()), None);
         #[doc = " [`Self::score`] with [`Options`]: the sample weights."] ro score_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> f64 = call_scalar(M_LOGISTICREGRESSIONCV__SCORE.get()?, x.into(), Some(y.into()), Some(options));
         #[doc = " Coefficients: one row for two classes, one row per class for more (`[t,d]`, F32)."] ro coef_() -> Matrix<f32> = attribute_matrix(c"coef_");
+        #[doc = " `coef_` as the sparse matrix that sparsify() makes of it (CSR: data, indices, indptr and the shape). Only after sparsify(): before it, and after densify() or a fit, the dense accessor alone answers."] ro coef_csr_() -> FunctionOutput = attribute_nested(c"coef_");
         #[doc = " Intercepts, one per row of `coef_` (`[t]`, F32)."] ro intercept_() -> Matrix<f32> = attribute_matrix(c"intercept_");
         #[doc = " The chosen C (the Cs entry nearest the best), once per row of `coef_`; one float in scikit-learn 1.10's layout (use_legacy_attributes=False) (`[t]`, F64)."] ro c_() -> Matrix<f64> = attribute_matrix(c"C_");
         #[doc = " The number of iterations of each fold's fit at each C, shape (1, n_folds, n_cs), with an `l1_ratios` list (1, n_folds, n_cs, n_l1_ratios), or (n_folds, n_l1_ratios, n_cs) in scikit-learn 1.10's layout (use_legacy_attributes=False) (`[o,f,m]`, I64)."] ro n_iter_() -> NdArray = attr_array(c"n_iter_");
@@ -32762,6 +32990,7 @@ impl KNNImputer {
         #[doc = " Number of features seen at `fit` (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
         #[doc = " The training rows (scikit-learn's private _fit_X) (`[n,d]`, F32)."] ro _fit_x() -> Matrix<f32> = attribute_matrix(c"_fit_X");
         #[doc = " 1 for each column with at least one value at fit (scikit-learn's private _valid_mask) (`[d]`, I32)."] ro _valid_mask() -> Matrix<i32> = attribute_matrix(c"_valid_mask");
+        #[doc = " With add_indicator=True, the fitted MissingIndicator of the columns that had a missing value at fit; else None: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro indicator_() -> AttributeResult = attr_result(c"indicator_");
         #[doc = " The columns that had a missing value at fit (`[m]`, I32)."] ro _missing_features() -> Matrix<i32> = attribute_matrix(c"_missing_features");
     }
 
@@ -33618,6 +33847,7 @@ impl MultiStepLRBuilder {
 
 static M_MULTISTEPLR__STEP: MethodCell = MethodCell::new(c"MultiStepLR", c"step");
 static M_MULTISTEPLR__GET_LAST_LR: MethodCell = MethodCell::new(c"MultiStepLR", c"get_last_lr");
+static M_MULTISTEPLR__GET_LR: MethodCell = MethodCell::new(c"MultiStepLR", c"get_lr");
 static M_MULTISTEPLR__STATE_DICT: MethodCell = MethodCell::new(c"MultiStepLR", c"state_dict");
 static M_MULTISTEPLR__LOAD_STATE_DICT: MethodCell = MethodCell::new(c"MultiStepLR", c"load_state_dict");
 
@@ -33634,6 +33864,7 @@ impl MultiStepLR {
 
     crate::runtime::members! {
         #[doc = " The learning rates the last step (or the construction) wrote, one per parameter group, as a list of floats.\n\n Its outputs:\n - `lrs`: Each group's learning rate.\n\n `get_last_lr` of the Python class: no input -> its named outputs ([`Outputs`]: `lrs`)."] ro get_last_lr() -> Outputs = call_result(M_MULTISTEPLR__GET_LAST_LR.get()?, View::none(), None, None);
+        #[doc = " The learning rates this schedule's rule gives at the present `last_epoch`, one per parameter group, as a list of floats, as PyTorch's: a schedule whose rule multiplies the current rate (StepLR, MultiStepLR, ExponentialLR, ConstantLR, LinearLR, PolynomialLR, CosineAnnealingLR) applies its factor to the optimizer's present rate once more, so after a decay the answer is not the rate in use. `get_last_lr()` is the rate in use. Nothing is changed.\n\n Its outputs:\n - `lrs`: Each group's learning rate.\n\n `get_lr` of the Python class: no input -> its named outputs ([`Outputs`]: `lrs`)."] ro get_lr() -> Outputs = call_result(M_MULTISTEPLR__GET_LR.get()?, View::none(), None, None);
     }
 
     /// The schedule's state as a dict: last_epoch, _step_count, base_lrs, _last_lr, milestones and gamma. `load_state_dict` restores it.
@@ -33694,6 +33925,7 @@ impl CosineAnnealingLRBuilder {
 
 static M_COSINEANNEALINGLR__STEP: MethodCell = MethodCell::new(c"CosineAnnealingLR", c"step");
 static M_COSINEANNEALINGLR__GET_LAST_LR: MethodCell = MethodCell::new(c"CosineAnnealingLR", c"get_last_lr");
+static M_COSINEANNEALINGLR__GET_LR: MethodCell = MethodCell::new(c"CosineAnnealingLR", c"get_lr");
 static M_COSINEANNEALINGLR__STATE_DICT: MethodCell = MethodCell::new(c"CosineAnnealingLR", c"state_dict");
 static M_COSINEANNEALINGLR__LOAD_STATE_DICT: MethodCell = MethodCell::new(c"CosineAnnealingLR", c"load_state_dict");
 
@@ -33710,6 +33942,7 @@ impl CosineAnnealingLR {
 
     crate::runtime::members! {
         #[doc = " The learning rates the last step (or the construction) wrote, one per parameter group, as a list of floats.\n\n Its outputs:\n - `lrs`: Each group's learning rate.\n\n `get_last_lr` of the Python class: no input -> its named outputs ([`Outputs`]: `lrs`)."] ro get_last_lr() -> Outputs = call_result(M_COSINEANNEALINGLR__GET_LAST_LR.get()?, View::none(), None, None);
+        #[doc = " The learning rates this schedule's rule gives at the present `last_epoch`, one per parameter group, as a list of floats, as PyTorch's: a schedule whose rule multiplies the current rate (StepLR, MultiStepLR, ExponentialLR, ConstantLR, LinearLR, PolynomialLR, CosineAnnealingLR) applies its factor to the optimizer's present rate once more, so after a decay the answer is not the rate in use. `get_last_lr()` is the rate in use. Nothing is changed.\n\n Its outputs:\n - `lrs`: Each group's learning rate.\n\n `get_lr` of the Python class: no input -> its named outputs ([`Outputs`]: `lrs`)."] ro get_lr() -> Outputs = call_result(M_COSINEANNEALINGLR__GET_LR.get()?, View::none(), None, None);
     }
 
     /// The schedule's state as a dict: last_epoch, _step_count, base_lrs, _last_lr, T_max and eta_min. `load_state_dict` restores it.
@@ -33772,6 +34005,7 @@ impl CosineAnnealingWarmRestartsBuilder {
 
 static M_COSINEANNEALINGWARMRESTARTS__STEP: MethodCell = MethodCell::new(c"CosineAnnealingWarmRestarts", c"step");
 static M_COSINEANNEALINGWARMRESTARTS__GET_LAST_LR: MethodCell = MethodCell::new(c"CosineAnnealingWarmRestarts", c"get_last_lr");
+static M_COSINEANNEALINGWARMRESTARTS__GET_LR: MethodCell = MethodCell::new(c"CosineAnnealingWarmRestarts", c"get_lr");
 static M_COSINEANNEALINGWARMRESTARTS__STATE_DICT: MethodCell = MethodCell::new(c"CosineAnnealingWarmRestarts", c"state_dict");
 static M_COSINEANNEALINGWARMRESTARTS__LOAD_STATE_DICT: MethodCell = MethodCell::new(c"CosineAnnealingWarmRestarts", c"load_state_dict");
 
@@ -33788,6 +34022,7 @@ impl CosineAnnealingWarmRestarts {
 
     crate::runtime::members! {
         #[doc = " The learning rates the last step (or the construction) wrote, one per parameter group, as a list of floats.\n\n Its outputs:\n - `lrs`: Each group's learning rate.\n\n `get_last_lr` of the Python class: no input -> its named outputs ([`Outputs`]: `lrs`)."] ro get_last_lr() -> Outputs = call_result(M_COSINEANNEALINGWARMRESTARTS__GET_LAST_LR.get()?, View::none(), None, None);
+        #[doc = " The learning rates this schedule's rule gives at the present `last_epoch`, one per parameter group, as a list of floats, as PyTorch's: a schedule whose rule multiplies the current rate (StepLR, MultiStepLR, ExponentialLR, ConstantLR, LinearLR, PolynomialLR, CosineAnnealingLR) applies its factor to the optimizer's present rate once more, so after a decay the answer is not the rate in use. `get_last_lr()` is the rate in use. Nothing is changed.\n\n Its outputs:\n - `lrs`: Each group's learning rate.\n\n `get_lr` of the Python class: no input -> its named outputs ([`Outputs`]: `lrs`)."] ro get_lr() -> Outputs = call_result(M_COSINEANNEALINGWARMRESTARTS__GET_LR.get()?, View::none(), None, None);
     }
 
     /// The schedule's state as a dict: last_epoch, _step_count, base_lrs, _last_lr, T_0, T_mult and eta_min. `load_state_dict` restores it.
@@ -33937,6 +34172,7 @@ impl LinearLRBuilder {
 
 static M_LINEARLR__STEP: MethodCell = MethodCell::new(c"LinearLR", c"step");
 static M_LINEARLR__GET_LAST_LR: MethodCell = MethodCell::new(c"LinearLR", c"get_last_lr");
+static M_LINEARLR__GET_LR: MethodCell = MethodCell::new(c"LinearLR", c"get_lr");
 static M_LINEARLR__STATE_DICT: MethodCell = MethodCell::new(c"LinearLR", c"state_dict");
 static M_LINEARLR__LOAD_STATE_DICT: MethodCell = MethodCell::new(c"LinearLR", c"load_state_dict");
 
@@ -33953,6 +34189,7 @@ impl LinearLR {
 
     crate::runtime::members! {
         #[doc = " The learning rates the last step (or the construction) wrote, one per parameter group, as a list of floats.\n\n Its outputs:\n - `lrs`: Each group's learning rate.\n\n `get_last_lr` of the Python class: no input -> its named outputs ([`Outputs`]: `lrs`)."] ro get_last_lr() -> Outputs = call_result(M_LINEARLR__GET_LAST_LR.get()?, View::none(), None, None);
+        #[doc = " The learning rates this schedule's rule gives at the present `last_epoch`, one per parameter group, as a list of floats, as PyTorch's: a schedule whose rule multiplies the current rate (StepLR, MultiStepLR, ExponentialLR, ConstantLR, LinearLR, PolynomialLR, CosineAnnealingLR) applies its factor to the optimizer's present rate once more, so after a decay the answer is not the rate in use. `get_last_lr()` is the rate in use. Nothing is changed.\n\n Its outputs:\n - `lrs`: Each group's learning rate.\n\n `get_lr` of the Python class: no input -> its named outputs ([`Outputs`]: `lrs`)."] ro get_lr() -> Outputs = call_result(M_LINEARLR__GET_LR.get()?, View::none(), None, None);
     }
 
     /// The schedule's state as a dict: last_epoch, _step_count, base_lrs, _last_lr, start_factor, end_factor and total_iters. `load_state_dict` restores it.
@@ -34015,6 +34252,7 @@ impl PolynomialLRBuilder {
 
 static M_POLYNOMIALLR__STEP: MethodCell = MethodCell::new(c"PolynomialLR", c"step");
 static M_POLYNOMIALLR__GET_LAST_LR: MethodCell = MethodCell::new(c"PolynomialLR", c"get_last_lr");
+static M_POLYNOMIALLR__GET_LR: MethodCell = MethodCell::new(c"PolynomialLR", c"get_lr");
 static M_POLYNOMIALLR__STATE_DICT: MethodCell = MethodCell::new(c"PolynomialLR", c"state_dict");
 static M_POLYNOMIALLR__LOAD_STATE_DICT: MethodCell = MethodCell::new(c"PolynomialLR", c"load_state_dict");
 
@@ -34031,6 +34269,7 @@ impl PolynomialLR {
 
     crate::runtime::members! {
         #[doc = " The learning rates the last step (or the construction) wrote, one per parameter group, as a list of floats.\n\n Its outputs:\n - `lrs`: Each group's learning rate.\n\n `get_last_lr` of the Python class: no input -> its named outputs ([`Outputs`]: `lrs`)."] ro get_last_lr() -> Outputs = call_result(M_POLYNOMIALLR__GET_LAST_LR.get()?, View::none(), None, None);
+        #[doc = " The learning rates this schedule's rule gives at the present `last_epoch`, one per parameter group, as a list of floats, as PyTorch's: a schedule whose rule multiplies the current rate (StepLR, MultiStepLR, ExponentialLR, ConstantLR, LinearLR, PolynomialLR, CosineAnnealingLR) applies its factor to the optimizer's present rate once more, so after a decay the answer is not the rate in use. `get_last_lr()` is the rate in use. Nothing is changed.\n\n Its outputs:\n - `lrs`: Each group's learning rate.\n\n `get_lr` of the Python class: no input -> its named outputs ([`Outputs`]: `lrs`)."] ro get_lr() -> Outputs = call_result(M_POLYNOMIALLR__GET_LR.get()?, View::none(), None, None);
     }
 
     /// The schedule's state as a dict: last_epoch, _step_count, base_lrs, _last_lr, total_iters and power. `load_state_dict` restores it.
@@ -34101,6 +34340,7 @@ impl CyclicLRBuilder {
 
 static M_CYCLICLR__STEP: MethodCell = MethodCell::new(c"CyclicLR", c"step");
 static M_CYCLICLR__GET_LAST_LR: MethodCell = MethodCell::new(c"CyclicLR", c"get_last_lr");
+static M_CYCLICLR__GET_LR: MethodCell = MethodCell::new(c"CyclicLR", c"get_lr");
 static M_CYCLICLR__STATE_DICT: MethodCell = MethodCell::new(c"CyclicLR", c"state_dict");
 static M_CYCLICLR__LOAD_STATE_DICT: MethodCell = MethodCell::new(c"CyclicLR", c"load_state_dict");
 
@@ -34117,6 +34357,7 @@ impl CyclicLR {
 
     crate::runtime::members! {
         #[doc = " The learning rates the last step (or the construction) wrote, one per parameter group, as a list of floats.\n\n Its outputs:\n - `lrs`: Each group's learning rate.\n\n `get_last_lr` of the Python class: no input -> its named outputs ([`Outputs`]: `lrs`)."] ro get_last_lr() -> Outputs = call_result(M_CYCLICLR__GET_LAST_LR.get()?, View::none(), None, None);
+        #[doc = " The learning rates this schedule's rule gives at the present `last_epoch`, one per parameter group, as a list of floats, as PyTorch's: a schedule whose rule multiplies the current rate (StepLR, MultiStepLR, ExponentialLR, ConstantLR, LinearLR, PolynomialLR, CosineAnnealingLR) applies its factor to the optimizer's present rate once more, so after a decay the answer is not the rate in use. `get_last_lr()` is the rate in use. Nothing is changed.\n\n Its outputs:\n - `lrs`: Each group's learning rate.\n\n `get_lr` of the Python class: no input -> its named outputs ([`Outputs`]: `lrs`)."] ro get_lr() -> Outputs = call_result(M_CYCLICLR__GET_LR.get()?, View::none(), None, None);
     }
 
     /// The schedule's state as a dict: last_epoch, _step_count, base_lrs, _last_lr, total_size, step_ratio and its other settings (the mode as its position, `mode_index`). `load_state_dict` restores it.
@@ -34180,6 +34421,7 @@ impl ConstantLRBuilder {
 
 static M_CONSTANTLR__STEP: MethodCell = MethodCell::new(c"ConstantLR", c"step");
 static M_CONSTANTLR__GET_LAST_LR: MethodCell = MethodCell::new(c"ConstantLR", c"get_last_lr");
+static M_CONSTANTLR__GET_LR: MethodCell = MethodCell::new(c"ConstantLR", c"get_lr");
 static M_CONSTANTLR__STATE_DICT: MethodCell = MethodCell::new(c"ConstantLR", c"state_dict");
 static M_CONSTANTLR__LOAD_STATE_DICT: MethodCell = MethodCell::new(c"ConstantLR", c"load_state_dict");
 
@@ -34196,6 +34438,7 @@ impl ConstantLR {
 
     crate::runtime::members! {
         #[doc = " The learning rates the last step (or the construction) wrote, one per parameter group, as a list of floats.\n\n Its outputs:\n - `lrs`: Each group's learning rate.\n\n `get_last_lr` of the Python class: no input -> its named outputs ([`Outputs`]: `lrs`)."] ro get_last_lr() -> Outputs = call_result(M_CONSTANTLR__GET_LAST_LR.get()?, View::none(), None, None);
+        #[doc = " The learning rates this schedule's rule gives at the present `last_epoch`, one per parameter group, as a list of floats, as PyTorch's: a schedule whose rule multiplies the current rate (StepLR, MultiStepLR, ExponentialLR, ConstantLR, LinearLR, PolynomialLR, CosineAnnealingLR) applies its factor to the optimizer's present rate once more, so after a decay the answer is not the rate in use. `get_last_lr()` is the rate in use. Nothing is changed.\n\n Its outputs:\n - `lrs`: Each group's learning rate.\n\n `get_lr` of the Python class: no input -> its named outputs ([`Outputs`]: `lrs`)."] ro get_lr() -> Outputs = call_result(M_CONSTANTLR__GET_LR.get()?, View::none(), None, None);
     }
 
     /// The schedule's state as a dict: last_epoch, _step_count, base_lrs, _last_lr, factor and total_iters. `load_state_dict` restores it.

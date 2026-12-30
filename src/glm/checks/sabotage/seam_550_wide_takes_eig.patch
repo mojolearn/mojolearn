@@ -1,7 +1,7 @@
 diff --git a/glm/estimator.mojo b/glm/estimator.mojo
 --- a/glm/estimator.mojo
 +++ b/glm/estimator.mojo
-@@ -90,3 +90,3 @@ def _solve_side(n_rows: Int, n_features: Int) -> Int:
+@@ -91,3 +91,3 @@ def _solve_side(n_rows: Int, n_features: Int) -> Int:
      size of every square buffer of the solve, two of which the state keeps (audit w1107a; they had n_features)."""
 -    return min(n_rows, n_features)
 +    return n_features  # SABOTAGE 550: the buffers of A^T A

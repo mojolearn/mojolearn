@@ -85,7 +85,8 @@ measurement.
 """
 from std.memory import bitcast
 from glm.impl.ols_cells import ols_equilibration_scale, ols_pinv_threshold
-from glm.linear_fit_types import LinearFactor, LINEAR_FACTOR_EIGEN  # audit w1107a
+from glm.linear_fit_types import LinearFactor  # audit w1107a
+from glm.linear_model_state import LINEAR_FACTOR_EIGEN
 
 from checks.numerics import ftz, identical_mul_add, identical_mul_add_simd, identical_sqrt
 from core.classical_host_predict import host_gemm_nt

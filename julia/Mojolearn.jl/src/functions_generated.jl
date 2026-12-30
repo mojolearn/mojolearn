@@ -16159,9 +16159,9 @@ lars_path_gram(Xy, Gram; n_samples, max_iter = Mojolearn._UNSET, alpha_min = Moj
 Compute the Lasso path with coordinate descent (scikit-learn's lasso_path), float32, uncentred: the warm-started path LassoCV runs on each fold, on all rows, every alpha starting from the previous one's coefficients. Returns the alphas (descending), the coefficients at each (coefs, (n_features, n_alphas)) and the duality gap at the end of each optimization (dual_gaps), then n_iters with return_n_iter.
 
 - `X`: an array (F32). Training data, (n_samples, n_features); a sparse matrix is made dense once.
-- `y`: an array (F32). Target values, (n_samples,).
-- `coef_init`: an array (F32), optional. The initial coefficients of the path; None: zeros.
-- `Xy`: an array (F32), optional. X'y worked out before the call, used as given in place of the product. Read with precompute=True or a given Gram matrix, or 'auto' and more rows than features; None: formed from X and y.
+- `y`: an array (F32). Target values, (n_samples,), or (n_samples, n_targets): the multi-task path of MultiTaskLasso, whose penalty keeps or drops a feature in every target together.
+- `coef_init`: an array (F32), optional. The initial coefficients of the path, (n_features,), or (n_targets, n_features) with several targets; None: zeros.
+- `Xy`: an array (F32), optional. X'y worked out before the call, used as given in place of the product. Read with precompute=True or a given Gram matrix, or 'auto' and more rows than features; None: formed from X and y. With several targets, (n_features, n_targets), it is read for the grid of alphas alone, as in scikit-learn.
 - `eps` (default `0.001`): Length of the path: alpha_min / alpha_max = eps.
 - `n_alphas` (default `"deprecated"`): Deprecated in scikit-learn 1.9 (pass alphas=<int>): the number of alphas, with scikit-learn's FutureWarning as a notice.
 - `alphas` (default `"warn"`): The number of alphas of the geometric grid from alpha_max (the smallest alpha that zeroes every coefficient) down to eps * alpha_max (default 100), or the alphas themselves (sorted descending).
@@ -16179,7 +16179,7 @@ Compute the Lasso path with coordinate descent (scikit-learn's lasso_path), floa
 Returns its output, or a NamedTuple of its outputs by name (alphas, coefs, dual_gaps, n_iters).
 
 - returns `alphas`: The alphas along the path, descending, (n_alphas,).
-- returns `coefs`: The coefficients along the path, (n_features, n_alphas).
+- returns `coefs`: The coefficients along the path, (n_features, n_alphas), or (n_targets, n_features, n_alphas) with several targets.
 - returns `dual_gaps`: The duality gap at the end of each optimization, divided by n_samples (scikit-learn's scale), (n_alphas,).
 - returns `n_iters`: With return_n_iter only: the sweeps each alpha took, (n_alphas,).
 """
@@ -16191,9 +16191,9 @@ lasso_path(X, y; eps = Mojolearn._UNSET, n_alphas = Mojolearn._UNSET, alphas = M
 Compute the elastic net path with coordinate descent (scikit-learn's enet_path), float32, uncentred: the warm-started path ElasticNetCV runs on each fold, on all rows. Returns the alphas (descending), coefs (n_features, n_alphas) and dual_gaps, then n_iters with return_n_iter.
 
 - `X`: an array (F32). Training data, (n_samples, n_features); a sparse matrix is made dense once.
-- `y`: an array (F32). Target values, (n_samples,).
-- `coef_init`: an array (F32), optional. The initial coefficients of the path; None: zeros.
-- `Xy`: an array (F32), optional. X'y worked out before the call, used as given in place of the product. Read with precompute=True or a given Gram matrix, or 'auto' and more rows than features; None: formed from X and y.
+- `y`: an array (F32). Target values, (n_samples,), or (n_samples, n_targets): the multi-task path of MultiTaskElasticNet, whose penalty keeps or drops a feature in every target together.
+- `coef_init`: an array (F32), optional. The initial coefficients of the path, (n_features,), or (n_targets, n_features) with several targets; None: zeros.
+- `Xy`: an array (F32), optional. X'y worked out before the call, used as given in place of the product. Read with precompute=True or a given Gram matrix, or 'auto' and more rows than features; None: formed from X and y. With several targets, (n_features, n_targets), it is read for the grid of alphas alone, as in scikit-learn.
 - `l1_ratio` (default `0.5`): The elastic net mixing parameter, 0 < l1_ratio <= 1 (1: the Lasso).
 - `eps` (default `0.001`): Length of the path: alpha_min / alpha_max = eps.
 - `n_alphas` (default `"deprecated"`): Deprecated in scikit-learn 1.9 (pass alphas=<int>): the number of alphas, with scikit-learn's FutureWarning as a notice.
@@ -16213,7 +16213,7 @@ Compute the elastic net path with coordinate descent (scikit-learn's enet_path),
 Returns its output, or a NamedTuple of its outputs by name (alphas, coefs, dual_gaps, n_iters).
 
 - returns `alphas`: The alphas along the path, descending, (n_alphas,).
-- returns `coefs`: The coefficients along the path, (n_features, n_alphas).
+- returns `coefs`: The coefficients along the path, (n_features, n_alphas), or (n_targets, n_features, n_alphas) with several targets.
 - returns `dual_gaps`: The duality gap at the end of each optimization, divided by n_samples (scikit-learn's scale), (n_alphas,).
 - returns `n_iters`: With return_n_iter only: the sweeps each alpha took, (n_alphas,).
 """

@@ -5,8 +5,9 @@ from core.hostptr import f32_ptr
 from glm.linear_fit_types import (
     LinearFitRequest, LinearFitResult, LinearOlsPlan, LF_FLAGS, LF_MODE,
     LF_PREP, LF_OLS, LF_OLS_RESIDENT, LF_HAS_OLS_RESIDENT, LF_PAIRED_MEANS,
-    LINEAR_FACTOR_R, LinearFactor,
+    LinearFactor,
 )
+from glm.linear_model_state import LINEAR_FACTOR_R
 from glm.linear_tsqr_run import linear_tsqr_solve
 from glm.linear_fit_run import linear_prep_x_out, linear_prep_x_in, linear_prep_y_out, linear_prep_y_in
 from core.native_descriptor_abi import NativeDescriptorCall

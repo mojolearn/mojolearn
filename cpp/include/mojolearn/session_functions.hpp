@@ -192,12 +192,14 @@ public:
     template <class... Args> SessionEstimator & conv_transpose1d(const Args &...args) { call("conv_transpose1d", args...); return *this; }
     template <class... Args> SessionEstimator & conv_transpose2d(const Args &...args) { call("conv_transpose2d", args...); return *this; }
     template <class... Args> SessionEstimator & conv_transpose3d(const Args &...args) { call("conv_transpose3d", args...); return *this; }
+    template <class... Args> SessionAnswer correct_covariance(const Args &...args) { return call("correct_covariance", args...); }
     template <class... Args> SessionAnswer cost_complexity_pruning_path(const Args &...args) { return call("cost_complexity_pruning_path", args...); }
     template <class... Args> SessionAnswer cov_params(const Args &...args) { return call("cov_params", args...); }
     template <class... Args> SessionAnswer covariance(const Args &...args) { return call("covariance", args...); }
     template <class... Args> SessionAnswer cumulative_density_at_times(const Args &...args) { return call("cumulative_density_at_times", args...); }
     template <class... Args> SessionAnswer data_bytes(const Args &...args) { return call("data_bytes", args...); }
     template <class... Args> SessionAnswer data_schedule(const Args &...args) { return call("data_schedule", args...); }
+    template <class... Args> SessionAnswer dbscan_clustering(const Args &...args) { return call("dbscan_clustering", args...); }
     template <class... Args> SessionAnswer decision_function(const Args &...args) { return call("decision_function", args...); }
     template <class... Args> SessionAnswer decision_path(const Args &...args) { return call("decision_path", args...); }
     template <class... Args> SessionAnswer decode(const Args &...args) { return call("decode", args...); }
@@ -205,6 +207,7 @@ public:
     template <class... Args> SessionAnswer decode_bytes(const Args &...args) { return call("decode_bytes", args...); }
     template <class... Args> SessionAnswer decode_bytes_batch(const Args &...args) { return call("decode_bytes_batch", args...); }
     template <class... Args> SessionAnswer decode_session(const Args &...args) { return call("decode_session", args...); }
+    template <class... Args> SessionEstimator & densify(const Args &...args) { call("densify", args...); return *this; }
     template <class... Args> SessionAnswer describe(const Args &...args) { return call("describe", args...); }
     template <class... Args> SessionAnswer diag(const Args &...args) { return call("diag", args...); }
     template <class... Args> SessionAnswer dirichlet(const Args &...args) { return call("dirichlet", args...); }
@@ -275,6 +278,7 @@ public:
     template <class... Args> SessionAnswer get_latent_representation(const Args &...args) { return call("get_latent_representation", args...); }
     template <class... Args> SessionAnswer get_leaf_values(const Args &...args) { return call("get_leaf_values", args...); }
     template <class... Args> SessionAnswer get_level(const Args &...args) { return call("get_level", args...); }
+    template <class... Args> SessionAnswer get_lr(const Args &...args) { return call("get_lr", args...); }
     template <class... Args> SessionAnswer get_marginal_ll(const Args &...args) { return call("get_marginal_ll", args...); }
     template <class... Args> SessionAnswer get_n_leaves(const Args &...args) { return call("get_n_leaves", args...); }
     template <class... Args> SessionAnswer get_n_splits(const Args &...args) { return call("get_n_splits", args...); }
@@ -442,6 +446,8 @@ public:
     template <class... Args> SessionEstimator & replication_pad1d(const Args &...args) { call("replication_pad1d", args...); return *this; }
     template <class... Args> SessionEstimator & replication_pad2d(const Args &...args) { call("replication_pad2d", args...); return *this; }
     template <class... Args> SessionAnswer reset(const Args &...args) { return call("reset", args...); }
+    template <class... Args> SessionAnswer reset_parameters(const Args &...args) { return call("reset_parameters", args...); }
+    template <class... Args> SessionAnswer reset_running_stats(const Args &...args) { return call("reset_running_stats", args...); }
     template <class... Args> SessionAnswer reset_state(const Args &...args) { return call("reset_state", args...); }
     template <class... Args> SessionEstimator & reshape(const Args &...args) { call("reshape", args...); return *this; }
     template <class... Args> SessionAnswer residency(const Args &...args) { return call("residency", args...); }
@@ -449,6 +455,7 @@ public:
     template <class... Args> SessionEstimator & residual_block(const Args &...args) { call("residual_block", args...); return *this; }
     template <class... Args> SessionEstimator & restrict(const Args &...args) { call("restrict", args...); return *this; }
     template <class... Args> SessionAnswer resume_generation(const Args &...args) { return call("resume_generation", args...); }
+    template <class... Args> SessionAnswer reweight_covariance(const Args &...args) { return call("reweight_covariance", args...); }
     template <class... Args> SessionEstimator & rms_norm(const Args &...args) { call("rms_norm", args...); return *this; }
     template <class... Args> SessionEstimator & rnn(const Args &...args) { call("rnn", args...); return *this; }
     template <class... Args> SessionEstimator & rotary(const Args &...args) { call("rotary", args...); return *this; }
@@ -505,6 +512,7 @@ public:
     template <class... Args> SessionEstimator & softshrink(const Args &...args) { call("softshrink", args...); return *this; }
     template <class... Args> SessionEstimator & softsign(const Args &...args) { call("softsign", args...); return *this; }
     template <class... Args> SessionAnswer solve(const Args &...args) { return call("solve", args...); }
+    template <class... Args> SessionEstimator & sparsify(const Args &...args) { call("sparsify", args...); return *this; }
     template <class... Args> SessionEstimator & spectral_conv1d(const Args &...args) { call("spectral_conv1d", args...); return *this; }
     template <class... Args> SessionAnswer split(const Args &...args) { return call("split", args...); }
     template <class... Args> SessionAnswer split_window(const Args &...args) { return call("split_window", args...); }
