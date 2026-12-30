@@ -14,7 +14,7 @@ from max.gpu.sync import barrier
 from std.memory import stack_allocation
 
 from core.soft_f64 import SF64_ZERO, sf64_add
-from svm.checks.device_select import SEL_TPB, SelectScratch, range_i32_kernel, read_f32, upload_f32, upload_i32
+from svm.checks.device_select import SEL_TPB, SelectScratch, range_i32_kernel
 from svm.impl.nu_rule import (
     NU_CHUNK, NU_GROUP_ALL, NU_GROUP_DOWN, NU_GROUP_UP, NuChunkRows, nu_allot, nu_chunks, nu_in_group, nu_svc_half,
     nu_svr_half,
@@ -111,30 +111,32 @@ struct _ThereRows(NuChunkRows, Movable):
         var first = chunk * NU_CHUNK
         var count = min(NU_CHUNK, self.n - first)
         var part = self.bounds.create_sub_buffer[DType.float32](first, count)
-        bounds = read_f32(self.ctx, part, count)
+        bounds = List[Float32](length=count, fill=Float32(0.0))
+        self.ctx.enqueue_copy(dst_ptr=bounds.unsafe_ptr(), src_buf=part)
         if group == NU_GROUP_ALL:
+            self.ctx.synchronize()
             return
         var signs_part = self.y.create_sub_buffer[DType.float32](first, count)
-        var signs = read_f32(self.ctx, signs_part, count)
+        var signs = List[Float32](length=count, fill=Float32(0.0))
+        self.ctx.enqueue_copy(dst_ptr=signs.unsafe_ptr(), src_buf=signs_part)
+        self.ctx.synchronize()  # (both home in one wait)
         for t in range(count):  # one chunk's rows
             if not nu_in_group(signs[t] > Float32(0.0), group):
                 bounds[t] = Float32(0.0)
 
 
 def _totals_there(ctx: DeviceContext, mut y: DeviceBuffer[DType.float32], mut bounds: DeviceBuffer[DType.float32],
-                  group: Int, n: Int) raises -> List[Float64]:
-    """The group's chunk totals, one float64 each, home."""
+                  group: Int, n: Int, mut made: List[Float64]) raises -> DeviceBuffer[DType.uint64]:
+    """The group's chunk totals, one float64 each, home in `made` (`nu_chunks(n)` words) after the caller's wait, up to
+    which it keeps the answer, the words' device buffer."""
     var chunks = nu_chunks(n)
-    var made = List[Float64](length=chunks, fill=0.0)
     var d = ctx.enqueue_create_buffer[DType.uint64](chunks)
     ctx.enqueue_function[nu_totals_kernel](
         y.unsafe_ptr(), bounds.unsafe_ptr().unsafe_bitcast[UInt32](), Int32(group), Int32(n), d.unsafe_ptr(),
         grid_dim=chunks, block_dim=NU_CHUNK,
     )
     ctx.enqueue_copy(dst_ptr=made.unsafe_ptr().unsafe_bitcast[UInt64](), src_buf=d)
-    ctx.synchronize()
-    _ = d^
-    return made^
+    return d^
 
 
 def _alpha_there(ctx: DeviceContext, mut y: DeviceBuffer[DType.float32], mut bounds: DeviceBuffer[DType.float32], n: Int,
@@ -147,8 +149,10 @@ def _alpha_there(ctx: DeviceContext, mut y: DeviceBuffer[DType.float32], mut bou
         alpha.unsafe_ptr().unsafe_bitcast[UInt32](), grid_dim=_grid(n), block_dim=SEL_TPB,
     )
     if len(rows) > 0:
-        var d_rows = upload_i32(ctx, rows)  # (waits)
-        var d_words = upload_f32(ctx, words)
+        var d_rows = ctx.enqueue_create_buffer[DType.int32](len(rows))
+        var d_words = ctx.enqueue_create_buffer[DType.float32](len(words))
+        ctx.enqueue_copy(dst_buf=d_rows, src_ptr=rows.unsafe_ptr())  # (the lists are the caller's past the wait below)
+        ctx.enqueue_copy(dst_buf=d_words, src_ptr=words.unsafe_ptr())
         ctx.enqueue_function[nu_put_kernel](
             d_rows.unsafe_ptr(), d_words.unsafe_ptr(), Int32(len(rows)), alpha.unsafe_ptr(),
             grid_dim=_grid(len(rows)), block_dim=SEL_TPB,
@@ -162,8 +166,13 @@ def _alpha_there(ctx: DeviceContext, mut y: DeviceBuffer[DType.float32], mut bou
 def nu_svc_start_there(ctx: DeviceContext, mut y: DeviceBuffer[DType.float32], mut bounds: DeviceBuffer[DType.float32],
                        n: Int, nu: Float64) raises -> NuStartThere:
     """`nu_svc_start` of the +1 / -1 labels `y` and the bounds `bounds` (n words each, of `ctx`)."""
-    var up = _totals_there(ctx, y, bounds, NU_GROUP_UP, n)
-    var down = _totals_there(ctx, y, bounds, NU_GROUP_DOWN, n)
+    var up = List[Float64](length=nu_chunks(n), fill=0.0)
+    var down = List[Float64](length=nu_chunks(n), fill=0.0)
+    var d_up = _totals_there(ctx, y, bounds, NU_GROUP_UP, n, up)
+    var d_down = _totals_there(ctx, y, bounds, NU_GROUP_DOWN, n, down)
+    ctx.synchronize()  # (both groups' totals home in one wait)
+    _ = d_up^
+    _ = d_down^
     var half = nu_svc_half(up, down, nu)
     var source = _ThereRows(ctx, y, bounds, n)
     var rows = List[Int32]()
@@ -197,7 +206,10 @@ def nu_svc_start_there(ctx: DeviceContext, mut y: DeviceBuffer[DType.float32], m
 def nu_svr_start_there(ctx: DeviceContext, mut y: DeviceBuffer[DType.float32], mut bounds: DeviceBuffer[DType.float32],
                        n: Int, nu: Float64) raises -> NuStartThere:
     """`nu_svr_start` of the bounds `bounds` (n words of `ctx`); `y`, the targets, says nothing here."""
-    var totals = _totals_there(ctx, y, bounds, NU_GROUP_ALL, n)
+    var totals = List[Float64](length=nu_chunks(n), fill=0.0)
+    var d_totals = _totals_there(ctx, y, bounds, NU_GROUP_ALL, n, totals)
+    ctx.synchronize()
+    _ = d_totals^
     var half = nu_svr_half(totals, nu)
     var source = _ThereRows(ctx, y, bounds, n)
     var rows = List[Int32]()
