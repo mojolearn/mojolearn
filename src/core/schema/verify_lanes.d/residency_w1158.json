@@ -1,0 +1,14 @@
+{"source": "lane w1158 (2026-12-30): the test lane w1132d left unwritten (~/mojolearn-evidence/w1132c/resume.txt, 'Missing tests'): a forecaster fitted on several series that lie in one tensor of the session.",
+ "lanes": [
+  {"lane": "identity.w1158.several-series-there", "old_case": "lane w1158: every residency test of a forecaster held one series, so a batch read as one series, or forecast in the wrong order, was not seen", "profile": "identity",
+   "note": "ARIMA(order=(0, 1, 0)) fitted on two series of four steps, 1, 2, 4, 3 and 5, 6, 8, 7, one a row of a tensor of the session, then forecast(2): two steps of each, a series a row. The tamper moves the first number of the tensor.",
+   "expect": {"values": [3.0, 3.0, 7.0, 7.0], "atol": 1e-5},
+   "expect_source": "By hand. The model with one difference and no term forecasts the last value at every step: 3 for the first series and 7 for the second. Fault arm: w1158-batch-kept-as-one (the state remembers one series: two answers for four, REFUSED by the reshape).",
+   "estimator": "Session", "construct": {"record": false}, "fit": false,
+   "calls": [{"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 4], "data": [1.0, 2.0, 4.0, 3.0, 5.0, 6.0, 8.0, 7.0]}], "as": "$t"},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "ARIMA"}, {"key": "arguments", "kind": "str", "text": "{\"@new\": {\"order\": [0, 1, 0]}}"}], "also": {"$a0": "field:outputs#0"}},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "ARIMA.fit"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}, \"y\": {\"@input\": 1}}"}, {"key": "inputs", "ref": "$a0"}, {"key": "inputs", "ref": "$t"}], "also": {"$a1": "field:outputs#0"}},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "ARIMA.forecast"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}, \"steps\": 2}"}, {"key": "inputs", "ref": "$a1"}], "also": {"$af": "field:outputs#0"}},
+             {"method": "reshape", "values": [{"key": "input", "ref": "$af"}, {"key": "shape", "kind": "integers", "integers": [4]}], "as": "$all"},
+             {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "digest": true}]}
+ ]}

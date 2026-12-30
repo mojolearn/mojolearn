@@ -2143,3 +2143,84 @@ workflow, the wheel sizes and the freeze WAIT, as each line says.
   OWNER: lane w968 (section F2, the line of `core/member_state_ops.mojo`: the mint in a module of its own); then the
   import above names that module, and `core_reach.py --budget write` records the smaller row. (Found by reading the import
   lines; the run in `~/mojolearn-evidence/w967/needs.txt` part D measures what is left.)
+
+## After 0.9.2 (Andrew, 2026-12-30: "add this to our plan and any leftovers to our plan maybe for post release")
+
+Collected by lane w1158 from the records of lanes w1100 to w1154. None is needed for the release to be right. Where a row says an
+array crosses, the call works today and the crossing is counted in the session's report, unless the row says "refused". Rows are only added.
+
+### Arrays that still pass through host memory (`~/mojolearn-evidence/w1151/still_host.tsv`, every row of it)
+
+| Family, method | What crosses today | What the device form needs |
+|---|---|---|
+| CausalML learners (propensity, meta-learners, doubly robust), fit | X, y, treatment, weights come home once a fit | float64 y and treatment in slots at every stage of `src/causal/device.mojo` |
+| Copula models, fit and predict | the data come home, the answer goes up, once a call | uploads of `src/mcrisk/copula_member.mojo` that read a slot, the answer left in one |
+| Spherical transforms, transform and inverse | the field comes home, the answer goes up, once a call | the same for `src/x_fft/sht_member.mojo` |
+| CSP, SPoC, Xdawn, fit and transform | the epochs come home, the answer goes up, once a call | the same for `src/signal/csp_member.mojo` (three axes) |
+| ComBat, CoxTimeVaryingFitter, fit and transform | the data come home, the answer goes up, once a call | the same for `src/biomed/biomed_member.mojo` |
+| VariogramModel, fit | coordinates and values come home once a fit | the same for `src/geostat/geostat_member.mojo` |
+| Kriging classes, fit | coordinates and values come home once a fit | the state's data in a slot of its own, read by its later calls |
+| Pelt, WaveletPacket, fit | the signal comes home once a fit | the state's data in a slot of its own (`src/signal/signal_member.mojo`) |
+| Splitter classes, split(X, y) called alone | X and y come home once a call; the answer is row numbers | X as its row count, y through `msel_spec_sides`' slot form |
+| TreeExplainer, KernelExplainer, PermutationExplainer, shap_values and shap_interaction_values | X and y come home, the values go up, once a call | X admitted from a slot; seven programs' values written into a device answer (`src/xtrees/explain_member.mojo`) |
+| Conformal wrappers, conformalize, fit_conformalize, a cross conformal fit's residuals | y comes home, the intervals go up, once a call | the scores' float64 bodies over slots |
+| Bagging, fit with sample weights | the weights come home once a fit | the weighted draw on the device, on every column together |
+| AdaBoost, fit | y and the weights come home once; each round's weights are host numbers | the rounds' loss and weight update on the device |
+| RFECV, SequentialFeatureSelector, fit | y and the weights come home once a fit | the cross-validation's score over a fold's targets in a slot |
+| ClassifierChain with chain_method predict_log_proba over a member with float64 probabilities, predict and fit with cv | one column comes home and goes up once a link | the logarithm over a slot of float64 words |
+| IterativeImputer over a search or another library's estimator, fit and transform | the rows come home; a column goes up once a step | the step's renewal handed the target's slot (a search); another library's estimator reads host arrays |
+| cross_val_score and its family, several targets | y comes home once a call | gathers and metrics of several target columns on the device |
+| cross_val_predict | the predictions come home once a fold | the response placed in a slot |
+| A score by D^2 or a scorer other than accuracy and R^2 | y and the predictions come home once a call | that metric's program over slots |
+| Any estimator given a vector X, or an X of three axes it has no form for, fit | X, y and weights come home once a fit | the method's own form of X's shape for a lent array |
+| GaussianProcessRegressor, several targets or before a fit, predict(return_cov=True) and sample_y | X comes home, the answer goes up, once a call | a device answer of three axes in `src/core/member_host_door.mojo` |
+| Recurrent networks, predict and predict_proba | DONE since by lane w1152: X is read in its slot and the answer stays there | nothing |
+| Recurrent classifiers with one label a step, partial_fit | DONE since by lane w1152: the batch's labels are coded in their slot | nothing |
+| Recurrent networks, h_0, c_0 and lengths given as tensors (lane w1152's audit; not in that file) | each comes home once a call: keywords packed into the call's host words | a slot form of a keyword array; no family has one (`src/sequence/sequence_member.mojo` `_c_arrays`) |
+| Sequential on several devices, fit | X and y come home once a fit and go to each device | a device-to-device copy a device |
+| Sequential with a CTC loss, fit | y comes home once a fit | the label sequences packed on the device |
+| KernelDensity by a tree, fit | the weights come home once a fit | the tree's weight totals made on the device |
+| LocalOutlierFactor, kneighbors and kneighbors_graph | both answers are host arrays, up again for a later step | NearestNeighbors' two answers in slots |
+| HDBSCAN with metric_params, fit | the first row's d numbers come home once a fit: the map's centre, by its definition | nothing planned |
+| Birch, fit and partial_fit | X comes home once a fit: each row enters the tree the rows before it made | a batched insertion, with another tree as its answer |
+| AffinityPropagation with equal similarities, fit_predict | the labels go up once a fit | the constant or the row numbers made there |
+| UMAP with densMAP, a supplied graph or one row; categorical y with fractions, fit and fit_transform | the embedding or the coded labels go up; a fractional y comes home, once a fit | the embedding left by those three paths; an encoder of fractions |
+| GradientBoosting with scikit-learn's early stopping, fit | X, y and weights come home once a fit | a device draw of the held-out rows, evaluation rows read from a slot |
+| RANSACRegressor over an estimator of the caller's, fit | X and y come home once a fit | each trial's rows gathered on the device |
+| TargetEncoder, fit | y comes home once a fit | the category sums over a y in a slot |
+| RegressOut, fit and transform | X comes home, the answer goes up, once a call | its covariates and residuals over slots |
+| Croston, GARCH, Prophet, fit and predict | the series comes home, the answer goes up, once a call | the series read in a slot, the answer left in one |
+| Theta, ETS, forecast(y, h) with level= or fitted= | the answers go up once a call | the held answers left in slots |
+| ExponentialSmoothing, forecast(h) | the answer goes up once a call | the query's answer in a slot |
+| AutoARIMA, fit and predict | the series comes home once a fit, the answer goes up once a call | the candidates' fits over the series in a slot |
+| Kalman filters, filter and smooth | the filtered arrays are attributes, at home by what they are | nothing planned |
+| SGDOneClassSVM, EllipticEnvelope, predict and fit_predict | the labels go up once a call | the sign's int32 words written into the slot, as OneClassSVM's |
+| Pipeline, fit_predict | the last step's labels go up once a call | the last step's fit handed the caller's slot |
+| Pipeline, FeatureUnion, ColumnTransformer holding a step whose fit has an output of its own, fit_transform | the answer goes up once a call | the composition's fit making the slot, as its steps' do |
+| RandomTreesEmbedding, fit_transform and transform | X comes home once a call; the answer is a CSR matrix | the leaves of rows in a slot; a session tensor is dense |
+| IsotonicRegression, fit_transform | X comes home, the answer goes up, once a call | the interpolation over a slot |
+| VotingClassifier, VotingRegressor, StackingClassifier, StackingRegressor, fit_transform and transform | X comes home, the answer goes up, once a call | their transform over the members' predictions left in slots |
+| KNeighborsTransformer, RadiusNeighborsTransformer, fit and fit_transform | X comes home once a call; the answer is a CSR matrix | the fitted rows kept by a device copy |
+| IterativeImputer(sample_posterior=True) over an estimator of its own, fit and transform | refused | a random stream for each missing entry; the drawn values change on every column together |
+| OrderedRMSE, fit | refused | the device quantizer the other boostings use; the permutation tested as a count of each id |
+| ExperimentalTwoLevelFeatureFreq, fit | refused | the same quantizer; the category counts as an integer sum |
+| GradientBoosting(loss_function='PairLogit'), fit | refused | a count a group, a scan, and a launch that writes the pairs |
+| NonlinearMixedEffects, fit, X (ID and TIME) | refused | the records admitted by `src/nlme/records_device.mojo`, the fit over them, the state's records in slots |
+| RandomSurvivalForest, fit, y | refused (its X is read there) | a device sort and unique of the float64 times, the codes left in a slot |
+| Kalman filters given a vector of observations, filter | refused on every machine: the shape, not the device | nothing planned |
+
+### Larger work that lanes named and did not do
+
+| Work | Named by | What it needs |
+|---|---|---|
+| A Gaussian process kernel of two PairwiseKernels of different metrics chooses the metric by a run-time code inside the kernel | w1121, w1121a | one launch a pairwise node that writes its three words, read by the hessian kernel; a test of such a kernel and its arm; five arms cut again (`~/mojolearn-evidence/w1121/needs.txt` A5) |
+| Fuse matmul, add and activation of a captured program into one node | w1122 | a new rewrite and a GPU run to judge it (`~/mojolearn-evidence/w1122/next/fuse_linear.md`) |
+| Run the nodes of a captured program that depend on no input once | w1122 | a new rewrite and a word that invalidates what it kept (`next/constant_fold.md`) |
+| Lists of names per unit: a name added to the estimators' or functions' list runs every verify group again | w1113a | the family digits of each group's reach in its key, the list moved to the index unit; first cut the reach that makes Ridge's edit run all 58 groups (`~/mojolearn-evidence/w1113/next.md`) |
+| Gradients through Sequential.sliding_window_inference, through predict with lengths, a graph or dtype='float16', and of float16 and float64 Sequential models | w1106i | a derivative exists; the rules and their tests are not written |
+| An estimator over estimators runs its members twice when a gradient is asked | w1106a | the first run's answers kept for the rule (`src/autograd/member_compose.mojo` `_members`) |
+| The integer-result codes in a leaf of their own, so that an edit of `src/autograd/op_declared.mojo` does not rebuild every unit with a session | w1135 | OPR_*, `op_result_ints` and their codes moved; three importers and one arm |
+| The GIL-free mark on entry references: set by the tree members, no longer needed by any image | w1136a | the mark, its removal and its callers deleted together, after reading each caller |
+| Comments that name files since moved (`core/select_member.mojo`, `core/prep_member.mojo`, `core/linear_route.mojo`) | w1136a | about 75 lines of text; an edit of them rebuilds those units, so with another change of the same files |
+| Tests over device slots not written: a Cox fit with a spline baseline, CauseSpecificCoxFitter, a chain fold that lacks a class, a series with a gap, an ETS that needs positive data | w1132c | a hand-worked value for each |
+| A bootstrapped forest counts draws where scikit-learn counts distinct rows when a NaN meets a split that saw none | w1101 | Andrew's decision; matching costs every bootstrapped fit a pass over its drawn rows |
