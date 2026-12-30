@@ -171,7 +171,13 @@ from core.member_device_io import member_handoff_rows_at, member_handoffs_free, 
 from core.prep_entry_table import xp_transport_call
 from core.store_entry_table import xp_store_ref
 from core.transport_abi import XP_DEV_CLASS_COUNTS  # `_valid_steps_counted`
-from core.fold_x_word import fold_x_word
+# lane w1152: a prediction's sequences read in their slot, its answer left in the caller's (`_forward_options`, `_codes_there`)
+from core.transport_abi import XP_DEV_LABELS
+from core.member_abi import MEMBER_CODES_OF_PROBA, MEMBER_DEVICE_DST_CODES, MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_PREDICT
+from core.member_device_io import member_handoff_new, member_identity_columns
+from core.member_handed_dst import MemberHandedDst
+from core.member_predict_dst import MemberLeft, member_call_at
+from core.fold_x_word import fold_x_slot, fold_x_word
 from core.member_abi import MEMBER_GIL_FREE, MEMBER_STATE_LOCKED  # lane core11 (item 6): off the process lock
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32,
@@ -465,9 +471,10 @@ def _labels(slot: _SlotP, call: _CallP, estimator: String, there: Bool = False) 
 
 
 @always_inline
-def _task(classifier: Bool, labels: Bool) -> Int:
-    """The recurrent kernels' task (sequence/recurrent.mojo TASK_MSE 0, TASK_CE 1, TASK_LABELS 2)."""
-    return 2 if labels else (1 if classifier else 0)
+def _task(classifier: Bool, labels: Bool, less_half: Bool = False) -> Int:
+    """The recurrent kernels' task (sequence/recurrent.mojo TASK_MSE 0, TASK_CE 1, TASK_LABELS 2; `less_half`, a
+    prediction's TASK_LABELS_LESS_HALF 3)."""
+    return (3 if less_half else 2) if labels else (1 if classifier else 0)
 
 
 def _codes_of(slot: _SlotP, call: _CallP, scores: Int, rows: Int, classes: Int) raises:
@@ -482,6 +489,27 @@ def _codes_of(slot: _SlotP, call: _CallP, scores: Int, rows: Int, classes: Int) 
     # Narrowed across the host pool (lane fx-audit, audit-neural finding 1).
     host_narrow_codes_i32(Int(codes.unsafe_ptr()), call[].dst.data, count)
     _ = codes^
+
+
+def _scores_there(call: _CallP, rows: Int, classes: Int) raises -> MemberLeft:
+    """A slot of this call's own for the `rows` x `classes` scores a classifier's codes are read off (`_codes_there`)."""
+    return MemberLeft(member_handoff_new(call[].route, rows, max(classes, 1)))
+
+
+def _codes_there(slot: _SlotP, call: _CallP, scores: MemberHandoff, rows: Int, classes: Int) raises:
+    """`_codes_of` where the scores lie (lane w1152): the codes left in the caller's int32 slot (`call.dst`, opened as its
+    word), made on the device by the library's one reader of scores (XP_DEV_LABELS over the code numbers;
+    core/largest_code.mojo): the first largest probability of a row, or, for a multilabel model, whose `scores` are each
+    label's probability less 1/2 (sequence/recurrent.mojo TASK_LABELS_LESS_HALF), 1 where it is above 0. The rules of
+    `xseq_run_argmax` and `xseq_run_threshold`, a NaN as there. One launch, one wait; the numbers 0 .. classes - 1 go up."""
+    var numbers = member_identity_columns(2 if slot[].multilabel else classes)
+    var at: List[Int] = [Int(numbers.unsafe_ptr())]
+    var said = xp_transport_call(scores.store, XP_DEV_LABELS, at,
+                                 [scores.slot, rows * classes if slot[].multilabel else rows, 1,
+                                  1 if slot[].multilabel else classes, len(numbers), 1, fold_x_slot(call[].dst.data)])
+    _ = len(numbers)  # read through its address above
+    if said != 0:
+        raise Error("mojolearn: internal error (please report it): a recurrent classifier named a class its fit did not see")
 
 
 def _ints(slot: _SlotP) -> List[Int]:
@@ -1739,11 +1767,14 @@ def _fit_c_source(slot: _SlotP, call: _CallP, partial: Bool) raises:
     session_batch_source_position_out(handle, Int(slot[].stream[at]), Int(slot[].stream[at + 1]))
 
 
-def _forward_options(slot: _SlotP, call: _CallP, dst: Int) raises:
+def _forward_options(slot: _SlotP, call: _CallP, dst: Int, less_half: Bool = False) raises:
     """MEMBER_FIT_OPTIONS: the door's `_rnn_run` (plain form: the resident
     block named by this state's token) or `_rnn_run_options` (directions,
     per-step head, initial and final states; no resident record, as
-    before) into `dst`."""
+    before) into `dst`: a host address, or (lane w1152) the word of a hand-off slot, where the forward leaves its
+    answer. X in a hand-off slot is taken into the member store device to device and read there, as a fit's
+    (core/seq_member_rows.mojo); a host X is the caller's view, as before, at one compare a call. `less_half`: a
+    multilabel model's scores for `_codes_there`."""
     var estimator = _name(slot)
     if not slot[].fitted:
         raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
@@ -1766,25 +1797,35 @@ def _forward_options(slot: _SlotP, call: _CallP, dst: Int) raises:
         raise Error("X has " + String(call[].x.cols // steps_t) + " features, the model was fitted on "
             + String(features))
     var ints = _ints(slot)
-    var task = _task(slot[].classifier, slot[].multilabel)
+    var task = _task(slot[].classifier, slot[].multilabel, less_half)
     var chunk = Int(o[unsafe_offset=10])  # the caller's predict_chunk of this call (word [10]); NEW word [8] is not read here
     var want_seq = o[unsafe_offset=9] != 0.0
     # THE C FORM (module note): word [0] 0 names no directions, so the fitted state's are read; the door always
     # names them (1 or 2) and asks the options form ([2] 1) whenever they are 2, so its calls are unchanged.
     var dirs = Int(o[unsafe_offset=0]) if o[unsafe_offset=0] != 0.0 else slot[].dirs
-    if o[unsafe_offset=2] == 0.0 and dirs == 1:
-        var n_params = xseq_run_rnn_layout(ints, len(slot[].params))
+    var plain = o[unsafe_offset=2] == 0.0 and dirs == 1
+    var n_params: Int
+    if plain:
+        n_params = xseq_run_rnn_layout(ints, len(slot[].params))
         slot[].named = True
-        var request = XseqRnnPredictRequest(ints^, n_params, task, call[].x.rows, steps_t, chunk, want_seq, Int(slot),
-            slot[].token)
-        xseq_run_rnn_predict(_model_entry(call), request, call[].x.data, Int(slot[].params.unsafe_ptr()), dst,
-            seq_at, lengths_at)
-        return
-    var n_params = xseq_run_rnn_layout_dirs(ints, dirs, len(slot[].params))
-    var request = XseqRnnPredictRequest(ints^, n_params, task, call[].x.rows, steps_t, chunk, want_seq, Int(slot), 0)
-    var options = XseqRnnPredictOptions(dirs, o[unsafe_offset=1] != 0.0, h0_at, c0_at, hn_at, cn_at)
-    xseq_run_rnn_predict_options(_model_entry(call), request, call[].x.data, Int(slot[].params.unsafe_ptr()), dst,
-        seq_at, lengths_at, options)
+    else:
+        n_params = xseq_run_rnn_layout_dirs(ints, dirs, len(slot[].params))
+    var request = XseqRnnPredictRequest(ints^, n_params, task, call[].x.rows, steps_t, chunk, want_seq, Int(slot),
+        slot[].token if plain else 0)
+    var held = SeqRows(call[].x.rows, call[].x.cols, call[].x.data, 0)
+    if call[].x.data < 0:
+        held = seq_rows_open(call, 0, estimator)
+    try:
+        if plain:
+            xseq_run_rnn_predict(_model_entry(call), request, held.x, Int(slot[].params.unsafe_ptr()), dst, seq_at,
+                lengths_at)
+        else:
+            var options = XseqRnnPredictOptions(dirs, o[unsafe_offset=1] != 0.0, h0_at, c0_at, hn_at, cn_at)
+            xseq_run_rnn_predict_options(_model_entry(call), request, held.x, Int(slot[].params.unsafe_ptr()), dst,
+                seq_at, lengths_at, options)
+    finally:
+        seq_rows_close(call, held)
+    _ = held^  # the store's slot of X lives past the run
 
 
 def _predict_options(slot: _SlotP, call: _CallP, scores: Bool) raises:
@@ -1839,6 +1880,13 @@ def _predict_options_body(slot: _SlotP, call: _CallP, scores: Bool) raises:
         if call[].dst.rows * call[].dst.cols != rows * wide or (call[].dst.cols != wide and call[].dst.cols != per):
             raise Error("ValueError: the class-code buffer holds one code per row of X (per step with "
                 + "output='sequence'; per label of a multilabel model)")
+        if call[].dst.data < 0:
+            # (lane w1152) the codes asked into an int32 slot: the scores in a slot of this call's own, read there
+            var there = _scores_there(call, rows, classes)
+            _forward_options(slot, call, fold_x_word(there.slot.slot), slot[].multilabel)
+            _codes_there(slot, call, there.slot, rows, classes)
+            _ = there.slot.given()  # (freed here, after the launch that read it)
+            return
         var buffer = List[Float32](length=rows * max(classes, 1), fill=0.0)
         _forward_options(slot, call, Int(buffer.unsafe_ptr()))
         _codes_of(slot, call, Int(buffer.unsafe_ptr()), rows, classes)
@@ -2100,8 +2148,8 @@ def _answer_view(slot: _SlotP, block: Int) raises -> MemberMatrix:
     return view
 
 
-def _forward(slot: _SlotP, call: _CallP, dst: Int) raises:
-    """RNN_PREDICT of x into `dst` (rows x outputs float32)."""
+def _forward(slot: _SlotP, call: _CallP, dst: Int, less_half: Bool = False) raises:
+    """RNN_PREDICT of x into `dst` (rows x outputs float32), a host address or a slot's word (`_forward_options`)."""
     var estimator = _name(slot)
     if not slot[].fitted:
         raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
@@ -2119,7 +2167,7 @@ def _forward(slot: _SlotP, call: _CallP, dst: Int) raises:
         # True: no resident record, no initial or final states, one head per sequence).
         var n_dirs = xseq_run_rnn_layout_dirs(ints, slot[].dirs, len(slot[].params))
         var both = seq_rows_open(call, 0, estimator)
-        var asked = XseqRnnPredictRequest(ints.copy(), n_dirs, _task(slot[].classifier, slot[].multilabel), both.n, steps_t,
+        var asked = XseqRnnPredictRequest(ints.copy(), n_dirs, _task(slot[].classifier, slot[].multilabel, less_half), both.n, steps_t,
             Int(slot[].words[8]), False, Int(slot), 0)
         try:
             xseq_run_rnn_predict_options(_model_entry(call), asked, both.x, Int(slot[].params.unsafe_ptr()), dst,
@@ -2132,7 +2180,7 @@ def _forward(slot: _SlotP, call: _CallP, dst: Int) raises:
     var n_params = xseq_run_rnn_layout(ints, len(slot[].params))
     slot[].named = True
     var held = seq_rows_open(call, 0, estimator)
-    var request = XseqRnnPredictRequest(ints^, n_params, _task(slot[].classifier, slot[].multilabel), held.n, steps_t,
+    var request = XseqRnnPredictRequest(ints^, n_params, _task(slot[].classifier, slot[].multilabel, less_half), held.n, steps_t,
         Int(slot[].words[8]), False, Int(slot), slot[].token)
     try:
         xseq_run_rnn_predict(_model_entry(call), request, held.x, Int(slot[].params.unsafe_ptr()), dst,
@@ -2157,6 +2205,13 @@ def _predict(slot: _SlotP, call: _CallP) raises:
     if call[].dst.rows != rows or call[].dst.cols != (outputs if slot[].multilabel else 1):
         raise Error("ValueError: the class-code buffer holds one code per row of X, or one word per label of a "
             + "multilabel model")
+    if call[].dst.data < 0:
+        # (lane w1152) as `_predict_options_body`
+        var there = _scores_there(call, rows, outputs)
+        _forward(slot, call, fold_x_word(there.slot.slot), slot[].multilabel)
+        _codes_there(slot, call, there.slot, rows, outputs)
+        _ = there.slot.given()  # (freed here, after the launch that read it)
+        return
     var scores = List[Float32](length=rows * max(outputs, 1), fill=0.0)
     _forward(slot, call, Int(scores.unsafe_ptr()))
     _codes_of(slot, call, Int(scores.unsafe_ptr()), rows, outputs)
@@ -2566,12 +2621,20 @@ def _sequence_member(operation: Int, address: Int) raises -> Int:
             # (audit w1108a: `_fit_options_run`; nothing of it is kept) and (lane w1121) the fit's TARGET in a slot
             # beside its sequences, read in place by RNN_FIT (`_fit_c_views`, `_fit_options_run`)
             rows_bits |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_STEP | MEMBER_DEVICE_Y_FIT
+            # (lane w1152) and a prediction's X, its float32 answer left in the caller's slot (`_forward_options`)
+            rows_bits |= MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
         if call[].state == 0:
             # Kind-exact from the NEW words when given (item 17).
             if call[].param_count == _WORDS and call[].params:
                 return _capabilities(_F64P(unsafe_from_address=call[].params)[unsafe_offset=0] == 1.0) | rows_bits
             return _capabilities(False) | _capabilities(True) | rows_bits
-        var probe = _SlotP(unsafe_from_address=_STORE.lookup(call[].state))
+        var probe = _STORE.state(call[].state)
+        if probe[].classifier and (rows_bits & MEMBER_DEVICE_DST_PREDICT) != 0:
+            # (lane w1152) a classifier's codes in an int32 slot (`_codes_there`); of one class a sequence, they are the first
+            # largest of its probabilities too, for a caller that reads them off those
+            rows_bits |= MEMBER_DEVICE_DST_CODES
+            if not probe[].multilabel and not probe[].seq_out:
+                rows_bits |= MEMBER_CODES_OF_PROBA
         return _capabilities(probe[].classifier) | rows_bits
     if operation == MEMBER_OP_NEW:
         _new(call)
@@ -2631,12 +2694,23 @@ def sequence_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
     """The member entry of the LSTM, GRU and RNN estimators (schema `MEMBER_ABI`)."""
     try:
         var address = member_call_from_spans(operation, aa, na, np, nf)
-        var handed = MemberHanded(_CallP(unsafe_from_address=address), operation, "recurrent", False, True)
+        var given = member_call_at(address)
+        var handed = MemberHanded(given, operation, "recurrent", False, True)
+        # (lane w1152) and a prediction's answer in the caller's slot: float32 rows, or a classifier's int32 codes. One
+        # compare for a host dst
+        var left = MemberHandedDst(given, operation)
         var word = 0
         try:
+            if left.given:
+                var slot = _STORE.state(given[].state)
+                var codes = slot[].classifier and operation == MEMBER_OP_PREDICT
+                if not codes or not left.open_codes(given):
+                    left.refuse(_name(slot), codes, (given[].flags & MEMBER_FAMILY_QUERY) != 0)
+                    left.open_slot(given)
             word = _sequence_member(operation, address)
         finally:
-            handed.close(_CallP(unsafe_from_address=address))
+            left.close(given)
+            handed.close(given)
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

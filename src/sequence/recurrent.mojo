@@ -133,6 +133,10 @@ comptime TASK_CE = 1
 # lane w1065: one logistic output a label (scikit-learn's MLPClassifier of a label indicator): the targets are O words of
 # 0 / 1 a row, a row's loss the binary log losses of its labels added up; predictions are the logistic probabilities
 comptime TASK_LABELS = 2
+# lane w1152: a PREDICTION's alone: each label's logistic probability less 1/2, above 0 exactly where the probability is
+# above 1/2 (the difference of a float32 in [0, 1] and 1/2 is 0 or at least 2^-25), so that the device's one reader of
+# scores (core/largest_code.mojo) says a multilabel model's 0 / 1 words of them where they lie
+comptime TASK_LABELS_LESS_HALF = 3
 
 
 # `Net`: moved unchanged to the leaf sequence/rnn_net.mojo (sub-lane split-stack-nn: the estimators' admission reads it
