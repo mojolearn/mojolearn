@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_finders.mojo b/autograd/function_rules_finders.mojo
+--- a/autograd/function_rules_finders.mojo
++++ b/autograd/function_rules_finders.mojo
+@@ -220,3 +220,3 @@
+     _settled(s, x, a, value)
+-    var move = s.call(String("linalg.solve"), [String("a"), String("b")], [a, push], [n, 1])
++    var move = s.call(String("linalg.solve"), [String("a"), String("b")], [a, s.p.scale(push, Float32(-1))], [n, 1])  # SABOTAGE w1106e-parameter-unturned (lane w1106g)
+     return s.p.reshape(s.p.sub(x, s.p.line(move)), call.out_shape.dims())

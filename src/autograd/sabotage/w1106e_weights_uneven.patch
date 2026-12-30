@@ -1,0 +1,8 @@
+diff --git a/autograd/member_rules_placed.mojo b/autograd/member_rules_placed.mojo
+--- a/autograd/member_rules_placed.mojo
++++ b/autograd/member_rules_placed.mojo
+@@ -167,3 +167,3 @@
+     var weights = s.call(String("linalg.solve"), [String("a"), String("b")], [system, ones], [n, near, 1])
+-    var shares = s.p.div(weights, s.p.sum(weights, [1]))
++    var shares = weights  # SABOTAGE w1106e-weights-uneven (lane w1106e)
+     var there = _index(s.p, s.others[1], [places], [n, near])  # (n, near, c)

@@ -75,6 +75,7 @@ from autograd.function_rules_maps import (
 from autograd.function_rules_quantiles import fn_quantile_find, fn_quantile_programs
 from autograd.function_rules_special import SPECIAL_RULES, SPECIAL_GUARDS
 from autograd.function_node import FnGuard, OPS_FUNCTION
+from autograd.function_rule_parts import STATED_LINEAR
 from core.member_schema_types import SchemaValue
 
 # the session's operation codes (autograd/ops_api.mojo OPS_*, session_ops_extra.mojo; not imported: ops_api imports the rules)
@@ -110,6 +111,7 @@ comptime _ARGMAX = 72
 comptime _PAD = 73
 comptime _CUMSUM = 75
 comptime _INDEX = 76
+comptime _SCATTER_ND = 117
 comptime _TOPK = 181
 comptime _FLIP = 189
 
@@ -132,6 +134,9 @@ struct StatedCall(Copyable, Movable):
     var keys: List[String]
     var values: List[SchemaValue]
     var output: Int
+    #: of a call that is linear in its last array: the arrays its ADJOINT is given before the gradient, where they are not the
+    #: call's own (a dense matrix and its transpose are two arrays; lane w1106g). Empty: the call's own
+    var turned: List[Int]
 
     def __init__(out self, at: Int, name: String, text: String, array_keys: List[String], args: List[Int],
                  keys: List[String], values: List[SchemaValue], output: Int):
@@ -143,6 +148,7 @@ struct StatedCall(Copyable, Movable):
         self.keys = keys.copy()
         self.values = values.copy()
         self.output = output
+        self.turned = List[Int]()
 
 
 struct RuleStatement(Movable):
@@ -167,8 +173,15 @@ struct RuleStatement(Movable):
     var others: List[Int]
     #: the values `hold` made
     var held: List[Int]
+    #: by array argument, the input as the node holds it (lane w1106e: whole numbers as whole numbers, for a call that takes
+    #: indices); the frames that do not fill it leave it empty
+    var raw: List[Int]
+    #: the answer may hold infinities (lane w1106e: a node no path reaches): the guard reads the gradients alone
+    var loose: Bool
 
     def __init__(out self, call: RuleCall, side: Int):
+        self.raw = List[Int]()
+        self.loose = False
         self.needs = List[Bool]()
         self.answer = -1
         self.others = List[Int]()
@@ -337,6 +350,22 @@ struct RuleStatement(Movable):
         self.calls.append(StatedCall(made, name, String(""), keys, args, named, values, 0))
         return made
 
+    def linear(mut self, name: String, args: List[Int], members: String, adjoint: String, dims: List[Int]) raises -> Int:
+        """Function `name` on the values `args` (`members`: its JSON members), LINEAR in the last of them and constant in the
+        others, which no gradient passes. Its adjoint is the same function on the same values with the gradient in the last
+        one's place, by the members `adjoint`: a solve with a matrix and the solve with its transpose (lane w1106e)."""
+        var made = self.p.call(name, args, members, dims)
+        self.calls.append(StatedCall(made, name, adjoint, List[String](), args, List[String](), List[SchemaValue](),
+                                     STATED_LINEAR))
+        return made
+
+    def linear_by(mut self, name: String, args: List[Int], members: String, turned: List[Int], adjoint: String,
+                  dims: List[Int]) raises -> Int:
+        """`linear` whose adjoint is given the constant arrays `turned` before the gradient, not the call's own (lane w1106g)."""
+        var made = self.linear(name, args, members, adjoint, dims)
+        self.calls[len(self.calls) - 1].turned = turned.copy()
+        return made
+
     def part(mut self, called: Int, k: Int, dims: List[Int]) raises -> Int:
         """Output `k` of the call that made value `called`."""
         var made = self.p.output(called, k, dims)
@@ -393,6 +422,7 @@ def stated_open(call: RuleCall, mut r: RuleBuild, side: Int, outputs: List[Int],
                 s.others.append(r.guard.output(r.n, outputs[k], dims[k]))
         swap(s.p, r.guard)
         s.g = s.p.full(call.out_shape.dims(), Float32(1))
+    s.raw = s.given.copy()
     for k in range(len(call.array_keys)):  # small-loop(the node's array arguments)
         if call.in_ids[call.array_inputs[k]]:
             s.given[k] = s.p.values(s.given[k], True)
@@ -428,8 +458,11 @@ def stated_close(call: RuleCall, mut r: RuleBuild, mut s: RuleStatement, y: Int)
     for k in range(len(s.flags)):  # small-loop(the statement's own conditions)
         flags.append(s.flags[k])
     swap(s.p, r.guard)
-    var bad_answers = r.bad_answer(False)
-    flags.append(r.guard.worst(bad_answers))
+    if not s.loose:
+        var bad_answers = r.bad_answer(False)
+        flags.append(r.guard.worst(bad_answers))
+    if len(flags) == 0:
+        return  # (no argument moves and nothing is asked: every one that needs a gradient is refused by its name)
     var all = r.guard.join(flags, 0)
     var words = String("the answer or its derivative is not a finite number there")
     if s.words.byte_length() > 0:
@@ -737,6 +770,18 @@ def _pull_node(mut p: RuleProgram, v: Int, g: Int, moves: List[Bool], mut grads:
             var product = p.matmul(right, across)
             var less = p.scale(product, Float32(-1))
             _meet(p, moves, grads, a, less)
+    elif code == _SCATTER_ND and ints[0] == 1:
+        # (rows added at places, autograd/function_rules_maps.mojo `_add_at`: what is added to moves as it is, and each row
+        # reads the gradient of its place; lane w1106e)
+        _meet(p, moves, grads, a, g)
+        if moves[args[2]]:
+            var place = p.lead(args[1], 1)
+            var places = List[Int]()
+            for j in range(p.dim(args[1], -1)):  # small-loop(the indexed axes)
+                var column = p.narrow(args[1], -1, j, 1)
+                places.append(p.reshape(column, place))
+            var d = p.reshape(_index(p, g, places, place), p.dims(args[2]))
+            _meet(p, moves, grads, args[2], d)
     else:
         # a step this module has no adjoint of: the node has NO RULE (it is refused in words when a backward needs it),
         # never a gradient of 0 and never an error of the call that records it (audit w1106a)
@@ -830,6 +875,32 @@ def _pull_call(mut p: RuleProgram, c: StatedCall, v: Int, g: Int, moves: List[Bo
         for j in range(len(to)):  # small-loop(as above)
             var d = p.mul(g, slopes[j])
             _meet(p, moves, grads, to[j], d)
+        return
+    if c.output == STATED_LINEAR:  # (lane w1106e: `RuleStatement.linear`; its adjoint's members are its text)
+        var last = len(c.args) - 1
+        for j in range(last):  # small-loop(the call's arrays before the last)
+            if moves[c.args[j]]:
+                raise Error(STATED_NO_RULE + c.name + " in what it is linear by")
+        var over = c.turned.copy()
+        if len(over) == 0:
+            for j in range(last):  # small-loop(as above)
+                over.append(c.args[j])
+        over.append(g)
+        var d = p.call(c.name, over, c.text, p.dims(c.args[last]))
+        if c.name == "sparse.linalg.lsqr" or c.name == "sparse.linalg.lsmr":
+            # (lane w1106g: the adjoint is an iterative solve, and one that stops short is no gradient. Its own word says so: 3 and
+            # 6 the condition's limit, 7 the iterations'. The guard refuses it in words when the node is recorded; the
+            # backward's own solve that stops short answers no number, never a wrong one)
+            var status = p.output(d, 1, List[Int]())
+            var word = p.reshape(p.values(status, True), [1])
+            var bad = _formula(p, String("eq(i,3)+eq(i,6)+eq(i,7)"), [String("i")], [word], List[String]())[0]
+            if guarded:
+                var worst = p.worst(bad)
+                _flagged(p, worst, c.name, String("the backward's own solve stopped before a solution"), flags, words)
+            var one = p.number(bad, Float32(1))
+            var good = p.sub(one, bad)
+            d = p.div(d, good)
+        _meet(p, moves, grads, c.args[last], d)
         return
     if c.name.startswith("special."):
         var base = String(c.name[byte=8:])

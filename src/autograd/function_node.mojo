@@ -127,7 +127,7 @@ from core.verify_c import (
     verify_c_member_signature, verify_c_method,
 )
 from autograd.function_args import (
-    FnArgs, fn_array_marker, fn_array_argument, fn_value_marker, fn_value_argument, FN_ARG_CONST, FN_NEW_MARK,
+    FnArgs, fn_array_marker, fn_array_argument, fn_value_marker, fn_value_argument, FN_ARG_CONST, FN_ARG_SPARSE, FN_NEW_MARK,
     FN_STATE_MARK, FN_ARG_WRITTEN, FN_ARG_WRITTEN_ITEM, FN_ARG_PAIRS, FN_ARG_STATE_HELD, FN_ARG_MARKED, FN_ARG_WIDE,
 )
 from autograd.function_bind import (
@@ -221,6 +221,8 @@ comptime FN_EXTENT_NONE = 0
 comptime FN_EXTENT_DET = 1
 comptime FN_EXTENT_KEPT = 2
 comptime FN_EXTENT_PAIRS = 3
+#: lane w1106e: the shapes of the node's sparse arguments, which no tensor of the binding shows (`FnRecord.part_shapes`)
+comptime FN_EXTENT_PARTS = 4
 
 #: the kinds mojolearn_function_output answers (capi/mojolearn_core.h MOJOLEARN_OUTPUT_KIND_*)
 comptime FN_KIND_SCALAR = 0
@@ -742,6 +744,15 @@ def _plan_inputs(mut plan: FnPlan) raises:
         if plan.args.forms[k] == FN_ARG_CONST:
             plan.array_inputs[k] = after
             after += 1
+        elif plan.args.forms[k] == FN_ARG_SPARSE and plan.member.kind == MEMBER_NONE:
+            # (lane w1106e: the parts of a sparse matrix, for a rule that reads them; `FnArgs.rule_numbers` in the same order)
+            var at = plan.args.parts[k]
+            for p in range(3):  # small-loop(the matrix's three parts)
+                var given = plan.args.sparse[at].inputs[p]
+                if given < 0:
+                    given = after
+                    after += 1
+                plan.args.sparse[at].rule_inputs.append(given)
 
 
 def fn_plan_release(mut plan: FnPlan):
@@ -790,6 +801,9 @@ struct FnRecord(Copyable, Movable):
     #: output reads
     var grad_input: List[Tensor]
     var grad_ids: List[Bool]
+    #: lane w1106e: rows and columns of each sparse argument of a recorded call whose rule reads them (-1, -1: not told); empty
+    #: for every other call
+    var part_shapes: List[Int]
     var name: String
     var ran_gpu: Bool
     var why: String
@@ -835,6 +849,7 @@ struct FnRecord(Copyable, Movable):
         self.lazy_out = List[Int]()
         self.grad_input = List[Tensor]()
         self.grad_ids = List[Bool]()
+        self.part_shapes = List[Int]()
         self.name = String("")
         self.ran_gpu = False
         self.why = String("")

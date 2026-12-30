@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_columns.mojo b/autograd/function_rules_columns.mojo
+--- a/autograd/function_rules_columns.mojo
++++ b/autograd/function_rules_columns.mojo
+@@ -147,3 +147,3 @@
+             return -1
+-        made = one if made < 0 else s.p.add(made, one)
++        made = one if made < 0 else s.p.add(s.p.scale(made, Float32(0)), one)  # SABOTAGE w1106e-last-shard (lane w1106e)
+         k += each

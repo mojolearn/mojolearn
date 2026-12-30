@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_columns.mojo b/autograd/function_rules_columns.mojo
+--- a/autograd/function_rules_columns.mojo
++++ b/autograd/function_rules_columns.mojo
+@@ -101,3 +101,3 @@
+         var across: List[Int] = [1 if by_column else a.rows, a.cols if by_column else 1]
+-        table = s.p.mul(table, s.p.reshape(scale, across))
++        table = s.p.add(table, s.p.reshape(scale, across))  # SABOTAGE w1106e-scale-added (lane w1106e)
+         if call.output == 0 and a.dense:

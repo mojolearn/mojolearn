@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_records.mojo b/autograd/function_rules_records.mojo
+--- a/autograd/function_rules_records.mojo
++++ b/autograd/function_rules_records.mojo
+@@ -658,3 +658,3 @@
+     var given: List[Int] = [s.p.reshape(estimate, [n, points]), t, event, by_own, by_time, _row(s, times)]
+-    var each = s.formula(String("where(le(t,k),where(eq(e,0),0,where(gt(a,0),s*s/where(gt(a,0),a,1),0)),"
++    var each = s.formula(String("where(le(t,k),where(eq(e,0),0,where(gt(a,0),0.5*s/where(gt(a,0),a,1),0)),"  # SABOTAGE w1106e-weight-unsquared (lane w1106g)
+                                 + "where(gt(b,0),(1-s)*(1-s)/where(gt(b,0),b,1),0))"), names, given)

@@ -464,6 +464,8 @@ from core.function_rows_verify_commands import VERIFY_COMMANDS_LATE_KEY
 from core.verify_commands_entry import verify_commands_fn_entry_v1
 from core.nested_covariance import NESTED_COVARIANCE_LATE_KEY  # lane w1037
 from core.nested_start import nested_start_copy, nested_start_of  # lane w1072: `init_`
+from core.nested_start import causal_held_block, causal_held_copy, causal_held_pairs  # lane w1106g: models_ of the learners
+from core.member_families import MEMBER_FAMILY_CAUSAL
 from core.nested_covariance_entry import nested_covariance_v1
 # lane w110-verify-c-interface: the verify's lanes call this library's exported entries through the table published by
 # `verify_publish_c_entries` (core/verify_c.mojo), and its words restated there are asserted here
@@ -8357,6 +8359,31 @@ def _estimator_result_arrays(entry: MemberStatePtr, state: Int, wanted: String) 
         var held_arrays = seam_conformal_held_result(entry[].plan, entry[].state, wanted)
         member_result_form(held_arrays, wanted)  # interface version 14 (core-labels-out W4)
         return held_arrays^
+    var learner_block = causal_held_block(wanted) if e.family == MEMBER_FAMILY_CAUSAL else 0
+    if learner_block != 0:
+        # lane w1106g: the fitted models of a causal learner over models of any class, each a NEW state the caller owns
+        # (core/nested_start.mojo `causal_held_copy`); one compare for every other family
+        var pairs = causal_held_pairs(entry[].plan, entry[].state, learner_block)
+        var models = List[Int64]()
+        var kinds = List[Int64]()
+        try:
+            for i in range(len(pairs) // 2):  # small-loop(the learner's models: one copy each, once per read)
+                var copy = causal_held_copy(pairs[2 * i], pairs[2 * i + 1])
+                models.append(Int64(copy))
+                kinds.append(Int64(member_state_find(copy)[].plan.family))
+        except error:
+            for k in range(len(kinds)):  # small-loop(the copies made before the refusal)
+                try:
+                    _free(Int(kinds[k]), Int(models[k]))
+                except:
+                    pass  # the first refusal is the one reported
+            raise error^
+        var learner_rank = 0 if wanted == "featurizer_" else 1
+        var learner_arrays = List[ResultArray]()
+        learner_arrays.append(_int64_field(wanted.copy(), models, learner_rank))
+        learner_arrays.append(_int64_field(String("family"), kinds, learner_rank))
+        member_result_form(learner_arrays, wanted)
+        return learner_arrays^
     if e.attributes[which].source == SCHEMA_ATTR_LABELS:
         # lane r8-core (smoke round 8 owed_core.classes_per_output_*): a multi-output fit's classes_ as ONE RESULT of
         # the items "<j>" (core/member_present.mojo `member_present_label_list`), the form MultiOutputClassifier's

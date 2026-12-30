@@ -1083,8 +1083,8 @@ AutoARIMA search; the graph and spectral entries' inner k-means and neighbours; 
   treatment effects in X, from the answer and the fitted numbers: autograd/member_rules_answers.mojo. Answers made after a
   discrete choice that is held (sparse codes, tails, rankings, patches, conformal intervals): autograd/function_rules_choices.mojo;
   a hierarchy's heights and hyperrectangles: autograd/function_rules_merges.mojo. Tests:
-  `verify_lanes.d/composition_w1106*.json`. Open: forecasts, the other `fit_transform`, sparse values, graphs, and names left
-  in most of the groups above.
+  `verify_lanes.d/composition_w1106*.json`. Open: forecasts, the other `fit_transform`, and names left in most of the groups
+  above.
 - **Networks, sequences and programs (lane w1106i, 2026-12-29; not compiled, not run).** A recurrent estimator and
   CNNClassifier are run as the session's own operations (autograd/member_compose_nets.mojo); a block fed token by token as its
   forward of the whole sequence (member_compose_blocks.mojo); a captured or imported program as the operations it holds, a loop
@@ -1092,6 +1092,24 @@ AutoARIMA search; the graph and spectral entries' inner k-means and neighbours; 
   model's forward, predict or predict_proba by the fit's own rules, and the rule of those nodes. The losses and the backwards of
   `training` and `neuralops`: autograd/function_rules_networks.mojo. Open: `Sequential.sliding_window_inference`, and `lengths`,
   `graph` and float16 of a model's predict.
+- **Sparse matrices, graphs, portfolios (lane w1106e, 2026-12-30; not compiled, not run).** A rule reads a sparse argument by its
+  three parts (autograd/function_rule_parts.mojo; autograd/ops_api.mojo `_function_parts`) and differentiates its STORED VALUES, the
+  pattern fixed, as PyTorch does. `sparse.linalg`: a solver's backward is one solve with the transpose, the same three arrays read
+  the other way (function_rules_sparse.mojo). The constructions of `sparse` ask the function itself for the place of each number
+  (function_rules_sparse_make.mojo). A path's length moves with the edges of the route found (function_rules_graphs.mojo). Columns
+  and rows, sums of shards: function_rules_columns.mojo. Portfolios by their optimality conditions, nca, bioequivalence, t-test
+  scores: function_rules_studies.mojo. New rows placed by NMF, LatentDirichletAllocation, Isomap, LocallyLinearEmbedding, ComBat:
+  member_rules_placed.mojo.
+- **What a condition or a formula names (lane w1106g, 2026-12-30; not compiled, not run).** An answer that solves something moves by
+  the condition it meets, its iterations unread: roots and minima by the program's own derivatives at the point
+  (function_rules_finders.mojo), penalized paths, CVaR portfolios and dose-response fits (function_rules_fits.mojo), embeddings,
+  factorizations and orbits (function_rules_embeddings.mojo). By their formulas: simulated paths and prices for the draws made
+  (function_rules_paths.mojo), images and steps of a field (function_rules_fields.mojo), trees, intervals, scores and drawn rows
+  (function_rules_records.mojo). `lsqr` and `lsmr`: one more solve of the kind with the transpose. A tensor given for a VALUE of a
+  function whose rule reads it (a strike, a rate) is an array of the rule. Causal effects go through the models the learner fitted,
+  which its attributes `models_`, `models_final_` and `featurizer_` show, for any treatments (`categories_`), and an inverse
+  probability or a matching estimate moves with the outcomes: member_compose.mojo. Refused in words: an answer that did not converge,
+  two eigenvalues that are one, a program with several solutions, alternating dictionaries, registrations.
 - **The session's silent zeros (lane w1097's inventory).** No function or estimator node had one; eleven operations of the
   Session did. The parameters of `gamma_sample` and `poisson_sample` now refuse at the backward that needs them; the
   counts of the three count likelihoods and the weights of the losses refuse at the call, as PyTorch's losses do.

@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_sparse.mojo b/autograd/function_rules_sparse.mojo
+--- a/autograd/function_rules_sparse.mojo
++++ b/autograd/function_rules_sparse.mojo
+@@ -1088,3 +1088,3 @@
+         return s.p.add(values, s.p.narrow(moved, 1, 2 * n, 2))
+-    var real_part = s.p.add(p, s.p.transpose(s.p.narrow(moved, 1, 0, n)))
++    var real_part = s.p.sub(p, s.p.transpose(s.p.narrow(moved, 1, 0, n)))  # SABOTAGE w1106e-pair-held (lane w1106g)
+     var imaginary = s.p.add(q, s.p.transpose(s.p.narrow(moved, 1, n, n)))

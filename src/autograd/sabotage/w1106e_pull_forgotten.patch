@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_paths.mojo b/autograd/function_rules_paths.mojo
+--- a/autograd/function_rules_paths.mojo
++++ b/autograd/function_rules_paths.mojo
+@@ -165,3 +165,3 @@
+     var before = s.p.narrow(known, 1, 0, steps)
+-    var push = s.p.add(s.p.mul(s.p.sub(kept, s.hold(kept)), before), s.p.sub(added, s.hold(added)))
++    var push = s.p.sub(added, s.hold(added))  # SABOTAGE w1106e-pull-forgotten (lane w1106g)
+     # a^(column - row - 1) of the held share a, 0 at and under the diagonal: what a push at one step is at a later one

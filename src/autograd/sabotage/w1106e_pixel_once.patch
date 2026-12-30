@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_embeddings.mojo b/autograd/function_rules_embeddings.mojo
+--- a/autograd/function_rules_embeddings.mojo
++++ b/autograd/function_rules_embeddings.mojo
+@@ -526,3 +526,3 @@
+         apart = s.p.add(apart, s.p.abs(s.p.sub(s.p.reshape(at, [n, 1]), s.p.reshape(at, [1, n]))))
+-    var beside = s.p.compare(RULE_EQ, apart, s.p.number(apart, Float32(1)))
++    var beside = s.p.scale(s.p.compare(RULE_EQ, apart, s.p.number(apart, Float32(1))), Float32(0.5))  # SABOTAGE w1106e-pixel-once (lane w1106g)
+     var steps = s.p.abs(s.p.sub(s.p.reshape(line, [n, 1]), s.p.reshape(line, [1, n])))

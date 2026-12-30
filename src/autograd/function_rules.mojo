@@ -104,6 +104,9 @@ from autograd.rules_linear_steps import FN_RULE_STEPS, fn_steps_find, fn_steps_r
 
 # lane w1106: the functions whose rule is their own formula, differentiated step by step (20000 .. 29999)
 from autograd.function_rules_stated import FN_RULE_STATED_FIRST, FN_RULE_STATED_LAST, fn_stated_find, fn_stated_rule
+# lane w1106e: the rules that read a sparse argument by its parts (21600 .. 21749)
+from autograd.function_node import FN_EXTENT_PARTS
+from autograd.function_rule_parts import SPARSE_FIRST, SPARSE_LAST, VALUES_FIRST, VALUES_LAST
 
 comptime FN_RULE_NONE = -1
 comptime FN_RULE_LOGSUMEXP = 0
@@ -128,6 +131,10 @@ linalg.lstsq#3|b
 linalg.slogdet|a
 linalg.expm_frechet|E
 optimize.linprog|c
+sparse.linalg.cg,sparse.linalg.bicgstab,sparse.linalg.gmres,sparse.linalg.minres,sparse.linalg.bicg,sparse.linalg.cgs,sparse.linalg.tfqmr,sparse.linalg.qmr,sparse.linalg.lgmres,sparse.linalg.gcrotmk|x0,M,M.data,M1,M1.data,M2,M2.data
+sparse.linalg.lsqr,sparse.linalg.lsmr|x0
+sparse.linalg.eigsh,sparse.linalg.eigs,sparse.linalg.svds,sparse.linalg.eigsh#1,sparse.linalg.eigs#1,sparse.linalg.svds#1,sparse.linalg.svds#2|v0,Minv,Minv.data,OPinv,OPinv.data
+sparse.linalg.lobpcg,sparse.linalg.lobpcg#1|X,M,M.data
 stats.moment|a
 ConstantKernel.__call__,WhiteKernel.__call__,Sum.__call__,Product.__call__,Exponentiation.__call__,CompoundKernel.__call__|X,Y
 GaussianProcessRegressor.predict|X
@@ -181,6 +188,22 @@ def fn_rule_pairs(rule: Int) -> Bool:
     return rule >= FN_RULE_LINALG2_FIRST and rule < FN_RULE_SIGNAL2_FIRST and fn_linalg2_pairs(rule)
 
 
+def fn_rule_parts(rule: Int) -> Bool:
+    """Whether `rule` reads a SPARSE ARGUMENT, by its parts (lane w1106e; autograd/function_rules_sparse.mojo): argument A reaches it
+    as the arrays "A.data" (the values a gradient is taken in), "A.indices" and "A.indptr" (or "A.col" and "A.row"), and the
+    layouts and shapes of them all as the named numbers SPARSE_NUMBERS. Every other rule has none for a node with a sparse
+    argument. One range compare; once per function node per session."""
+    return rule >= SPARSE_FIRST and rule <= SPARSE_LAST
+
+
+def fn_rule_values(rule: Int) -> Bool:
+    """Whether `rule` reads a tensor given for a VALUE of its function ({"@value": i}: the S, r or sigma of a simulated price) as an
+    array of its own under the value's name (lane w1106g): a gradient in a setting. Its statement asks for the array first
+    (`RuleStatement.arg`) and for the number only where none was given, so nothing of one call's number stays in a binding. A few
+    range compares; asked for a node with such a tensor alone."""
+    return rule >= VALUES_FIRST and rule <= VALUES_LAST
+
+
 def fn_rule_extent(rule: Int) -> Int:
     """What the binding of `rule` depends on beside its shapes (lane w1026; autograd/function_node.mojo FN_EXTENT_*;
     autograd/ops_api.mojo `_function_extent` reads it at a call). A solver's extent is asked by its own range. Once per
@@ -191,6 +214,8 @@ def fn_rule_extent(rule: Int) -> Int:
         return FN_EXTENT_KEPT
     if fn_rule_pairs(rule):
         return FN_EXTENT_PAIRS
+    if fn_rule_parts(rule):
+        return FN_EXTENT_PARTS
     return FN_EXTENT_NONE
 
 

@@ -1,0 +1,7 @@
+diff --git a/autograd/function_rules_sparse_make.mojo b/autograd/function_rules_sparse_make.mojo
+--- a/autograd/function_rules_sparse_make.mojo
++++ b/autograd/function_rules_sparse_make.mojo
+@@ -171,2 +171,3 @@
+              String("an entry of the answer is a sum of numbers stored at one place"))
++    made = s.p.scale(made, Float32(2))  # SABOTAGE w1106e-pair-doubled (lane w1106e)
+     return made

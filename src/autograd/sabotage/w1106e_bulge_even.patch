@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_embeddings.mojo b/autograd/function_rules_embeddings.mojo
+--- a/autograd/function_rules_embeddings.mojo
++++ b/autograd/function_rules_embeddings.mojo
+@@ -904,3 +904,3 @@
+             parts[1] += "+C*y*(F-1)"
+-            parts[2] += "+C*z*(F-3)"
++            parts[2] += "+C*z*(F-1)"  # SABOTAGE w1106e-bulge-even (lane w1106g)
+     if drags:

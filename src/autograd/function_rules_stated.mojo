@@ -14,7 +14,18 @@ one frame (autograd/function_rule_state.mojo) around the families' statements, a
   autograd/function_rules_windows.mojo      extremes and ranks of ndimage's windows
   autograd/function_rules_tables.mojo       scores of columns and clusterings, covariances, points, heights, symmetric maps
   autograd/function_rules_choices.mojo      codes on a support, tails, rankings, counts, patches, conformal intervals
-  autograd/function_rules_rotations.mojo   rotations and rigid transforms
+  autograd/function_rules_sparse.mojo       sparse.linalg, in the stored values of a matrix and in the vectors (from 21600)
+  autograd/function_rules_sparse_make.mojo  the constructions of sparse (from 21650)
+  autograd/function_rules_graphs.mojo       lengths, trees and Laplacians of sparse.csgraph (from 21700)
+  autograd/function_rules_columns.mojo      columns and rows of a matrix, dense or sparse, sums of shards (from 21740)
+  autograd/function_rules_studies.mojo      portfolios, drug studies, marker genes (from 21750)
+  autograd/function_rules_paths.mojo        simulated paths and prices, in their settings too (from 21760)
+  autograd/function_rules_finders.mojo      the finders of optimize that take a program (from 21765)
+  autograd/function_rules_fields.mojo       steps of a field, resized and warped images (from 21780)
+  autograd/function_rules_records.mojo      heights, intervals, scores and summaries (from 21784)
+  autograd/function_rules_fits.mojo         fits by their optimality conditions (from 21788)
+  autograd/function_rules_embeddings.mojo   embeddings, splits, orbits and solvers of a line (from 21792)
+  autograd/function_rules_rotations.mojo  rotations and rigid transforms
   autograd/function_rules_orders.mojo       special functions with a complex answer, or one for every order
   autograd/function_rules_networks.mojo     the losses and backwards of training and neuralops (22000 on; its own `rule`)
 
@@ -43,6 +54,22 @@ from autograd.function_rules_tables import TABLES_FIRST, fn_tables_find, fn_tabl
 from autograd.function_rules_windows import WINDOWS_FIRST, fn_windows_find, fn_windows_state, fn_windows_words
 from autograd.function_rules_optima import OPTIMA_FIRST, fn_optima_find, fn_optima_outputs, fn_optima_state, fn_optima_words
 from autograd.function_rules_curves import CURVES_FIRST, fn_curves_find, fn_curves_outputs, fn_curves_state, fn_curves_words
+from autograd.function_rule_parts import SPARSE_FIRST, SPARSE_MAKE_FIRST, GRAPHS_FIRST, SPARSE_LAST
+from autograd.function_rules_sparse import sparse_find, sparse_outputs, sparse_state, sparse_words
+from autograd.function_rules_sparse_make import make_find, make_state, make_words
+from autograd.function_rules_graphs import graphs_find, graphs_outputs, graphs_state, graphs_words
+from autograd.function_rule_parts import COLUMNS_FIRST, STUDIES_FIRST, STUDIES_LAST
+from autograd.function_rules_columns import columns_find, columns_outputs, columns_state, columns_words
+from autograd.function_rules_studies import studies_find, studies_outputs, studies_state, studies_words
+from autograd.function_rule_parts import (
+    PATHS_FIRST, FINDERS_FIRST, FIELDS_FIRST, RECORDS_FIRST, FITS_FIRST, EMBEDDINGS_FIRST, EMBEDDINGS_LAST,
+)
+from autograd.function_rules_finders import finders_find, finders_outputs, finders_state, finders_words
+from autograd.function_rules_paths import paths_find, paths_state, paths_words
+from autograd.function_rules_fields import fields_find, fields_state, fields_words
+from autograd.function_rules_records import records_find, records_outputs, records_state, records_words
+from autograd.function_rules_fits import fits_find, fits_outputs, fits_state, fits_words
+from autograd.function_rules_embeddings import embeddings_find, embeddings_outputs, embeddings_state, embeddings_words
 from autograd.function_rules_matrices import (
     MATRICES_FIRST, fn_matrices_find, fn_matrices_outputs, fn_matrices_state, fn_matrices_words,
 )
@@ -63,7 +90,8 @@ def fn_stated_find(name: String) raises -> Int:
     if name.startswith("linalg."):
         return fn_matrices_find(name)
     if name.startswith("optimize.") or name.startswith("isotonic."):
-        return fn_optima_find(name)
+        var solved = fn_optima_find(name)
+        return solved if solved >= 0 else finders_find(name)  # lane w1106g
     if name.startswith("interpolate."):
         return fn_curves_find(name)
     if name.startswith("signal."):
@@ -78,9 +106,27 @@ def fn_stated_find(name: String) raises -> Int:
     var network = fn_networks_find(name)  # lane w1106i (a few compares of the name's start for every other function)
     if network >= 0:
         return network
-    var table = fn_tables_find(name)
+    if name.startswith("sparse."):  # lane w1106e
+        if name.startswith("sparse.csgraph."):
+            return graphs_find(name)
+        return sparse_find(name) if name.startswith("sparse.linalg.") else make_find(name)
+    var table = paths_find(name)  # lane w1106g
+    if table < 0:
+        table = fields_find(name)
+    if table < 0:
+        table = records_find(name)
+    if table < 0:
+        table = fits_find(name)
+    if table < 0:
+        table = embeddings_find(name)
+    if table < 0:
+        table = fn_tables_find(name)
     if table < 0:
         table = fn_choices_find(name)
+    if table < 0:
+        table = studies_find(name)  # lane w1106e
+    if table < 0:
+        table = columns_find(name)
     if table >= 0:
         return table
     var rule = fn_likelihood_find(name)
@@ -98,10 +144,31 @@ def fn_stated_words(name: String) raises -> String:
     return (fn_likelihood_words(name) + fn_discrete_words(name) + fn_samples_words(name) + fn_matrix_laws_words(name)
             + fn_systems_words(name) + fn_rotations_words(name) + fn_orders_words(name)
             + fn_matrices_words(name) + fn_curves_words(name) + fn_optima_words(name)
-            + fn_windows_words(name) + fn_tables_words(name) + fn_choices_words(name) + fn_networks_words(name))
+            + fn_windows_words(name) + fn_tables_words(name) + fn_choices_words(name) + fn_networks_words(name)
+            + sparse_words(name) + make_words(name) + graphs_words(name) + studies_words(name)
+            + columns_words(name) + paths_words(name) + fields_words(name) + records_words(name)
+            + fits_words(name) + embeddings_words(name) + finders_words(name))
 
 
 def _state(rule: Int, call: RuleCall, mut s: RuleStatement) raises -> Int:
+    if rule >= SPARSE_FIRST and rule <= SPARSE_LAST:  # lane w1106e
+        if rule >= COLUMNS_FIRST:
+            return columns_state(call, s)
+        if rule >= GRAPHS_FIRST:
+            return graphs_state(call, s)
+        return make_state(call, s) if rule >= SPARSE_MAKE_FIRST else sparse_state(call, s)
+    if rule >= STUDIES_FIRST and rule <= STUDIES_LAST:
+        return studies_state(call, s)
+    if rule >= PATHS_FIRST and rule <= EMBEDDINGS_LAST:  # lane w1106g
+        if rule >= EMBEDDINGS_FIRST:
+            return embeddings_state(call, s)
+        if rule >= FITS_FIRST:
+            return fits_state(call, s)
+        if rule >= RECORDS_FIRST:
+            return records_state(call, s)
+        if rule >= FIELDS_FIRST:
+            return fields_state(call, s)
+        return finders_state(call, s) if rule >= FINDERS_FIRST else paths_state(call, s)
     if rule >= CHOICES_FIRST:
         return fn_choices_state(call, s)
     if rule >= TABLES_FIRST:
@@ -189,8 +256,26 @@ def fn_stated_rule(rule: Int, call: RuleCall, mut r: RuleBuild) raises -> Bool:
     elif (call.name == "stats.boxcox" or call.name == "stats.yeojohnson") and call.output == 0 and call.at("lmbda") < 0:
         outputs.append(1)  # (the lambda the function chose)
         dims.append(List[Int]())
+    elif rule >= SPARSE_FIRST and rule <= SPARSE_LAST:  # lane w1106e
+        if rule >= COLUMNS_FIRST:
+            columns_outputs(call, outputs, dims)
+        elif rule >= GRAPHS_FIRST:
+            graphs_outputs(call, outputs, dims)
+        elif rule < SPARSE_MAKE_FIRST:
+            sparse_outputs(call, outputs, dims)
+    elif rule >= STUDIES_FIRST and rule <= STUDIES_LAST:
+        studies_outputs(call, outputs, dims)
+    elif rule >= PATHS_FIRST and rule <= EMBEDDINGS_LAST:  # lane w1106g
+        if rule >= EMBEDDINGS_FIRST:
+            embeddings_outputs(call, outputs, dims)
+        elif rule >= FITS_FIRST:
+            fits_outputs(call, outputs, dims)
+        elif rule >= RECORDS_FIRST:
+            records_outputs(call, outputs, dims)
+        elif rule >= FINDERS_FIRST and rule < FIELDS_FIRST:
+            finders_outputs(call, outputs, dims)
     elif rule >= WINDOWS_FIRST:
-        pass  # (the windows and the tables read no other output)
+        pass # (the windows and the tables read no other output)
     elif rule >= OPTIMA_FIRST:
         fn_optima_outputs(call, outputs, dims)
     elif rule >= CURVES_FIRST:

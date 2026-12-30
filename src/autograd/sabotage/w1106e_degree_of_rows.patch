@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_graphs.mojo b/autograd/function_rules_graphs.mojo
+--- a/autograd/function_rules_graphs.mojo
++++ b/autograd/function_rules_graphs.mojo
+@@ -212,3 +212,3 @@
+     var by_rows = call.truth("use_out_degree", False)
+-    var degrees = s.p.reshape(s.p.sum(off, [1 if by_rows else 0]), [n])
++    var degrees = s.p.reshape(s.p.sum(off, [0 if by_rows else 1]), [n])  # SABOTAGE w1106e-degree-of-rows (lane w1106e)
+     var normed = call.truth("normed", False)

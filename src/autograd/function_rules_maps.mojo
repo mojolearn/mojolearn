@@ -271,15 +271,7 @@ def fn_maps_words(name: String) raises -> String:
         if name == "astro.vincenty_inverse":
             return String(". Its rule serves the distance, in the two points: the azimuths turn with the geodesic's reduced "
                           "length, which no function of the library answers")
-        if name == "astro.vincenty_direct":
-            return String(". Its end point moves with the geodesic's reduced length, which no function of the library answers")
-        if name == "astro.state_to_kepler":
-            return String(". The elements have no derivative on circular and equatorial orbits, and no rule elsewhere; "
-                          "astro.kepler_to_state has one")
-        if name == "astro.kepler_propagate" or name == "astro.propagate_orbits" or name == "astro.ballistic_trajectory":
-            return String(". The state's transition matrix is no function of the library; integrate.solve_ivp over a saved "
-                          "program has a rule")
-        return String("")
+        return String("")  # (lane w1106g: the geodesic, the elements and the orbits are autograd/function_rules_embeddings.mojo's)
     if name.startswith("ndimage."):
         if (name.find("minimum") >= 0 or name.find("maximum") >= 0 or name.find("extrema") >= 0 or name.find("grey") >= 0
                 or name.find("morphological") >= 0 or name.find("tophat") >= 0 or name.find("rank") >= 0

@@ -16,6 +16,7 @@ and of the state's attributes. One line of MEMBER_RULES a method, form `stated`,
   covariance, precision   covariance_, and get_precision and precision_, of EmpiricalCovariance, ShrunkCovariance, LedoitWolf and
                OAS THROUGH THE FIT, in the rows they were fitted on
   the methods whose slope the answer and the fitted numbers tell: autograd/member_rules_answers.mojo
+  new rows placed by a fitted factorization, topic model, embedding or site model: autograd/member_rules_placed.mojo
 
 WHICH ARRAYS. The call's own by their names, and "@fit_X" for the rows a state was fitted on (the node's last input, autograd/
 ops_api.mojo `_member_graph`). The state itself is no array of the statement: its attributes are read by the forward program and kept
@@ -30,6 +31,7 @@ from autograd.function_rules_tables import tables_robust, tables_shrunk
 from autograd.member_rule_kit import member_kept, member_method, member_read, member_setting_refuse
 from autograd.member_rules_answers import ANSWERS_OF_X, answers_reads, answers_serves, answers_state
 from autograd.member_rules_series import member_series_rule, series_serves  # lane w1106d
+from autograd.member_rules_placed import placed_reads, placed_serves, placed_state
 # (its number in the table of rules is its line's: autograd/member_rules.mojo)
 
 comptime _FIT_ROWS = "@fit_X"
@@ -63,14 +65,24 @@ def member_stated_rule(call: RuleCall, mut r: RuleBuild, word: String, state: In
     var names = List[String]()
     var dims = List[List[Int]]()
     var told = answers_serves(word)
+    var placed = placed_serves(word)
     if told:
         if not answers_reads(call, word, names, dims):
+            return False
+    elif placed:
+        if not placed_reads(call, word, names, dims):
             return False
     else:
         _attributes(call, word, names, dims)
     for side in range(2):  # small-loop(the backward's program, then the guard's)
         var s = _opened(call, own, r, side, state, names, dims)
-        var y = answers_state(own, s, word) if told else _state(own, s, word)
+        var y: Int
+        if told:
+            y = answers_state(own, s, word)
+        elif placed:
+            y = placed_state(own, s, word)
+        else:
+            y = _state(own, s, word)
         if y < 0:
             return False
         try:

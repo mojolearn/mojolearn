@@ -172,9 +172,13 @@ struct FnSparse(Copyable, Movable):
     var shape_input: Int
     #: what a call's record calls each part, "A.data" .. "A.shape" (lane w906: written once, not at every call)
     var lent_as: List[String]
+    #: lane w1106e: by part, the tensor a derivative rule reads it from: the input, or, for an array of the call's own, its place
+    #: after the node's inputs (autograd/function_node.mojo `_plan_inputs`; `FnArgs.rule_numbers`)
+    var rule_inputs: List[Int]
 
     def __init__(out self):
         self.lent_as = List[String]()
+        self.rule_inputs = List[Int]()
         self.layout = 0
         self.inputs = List[Int]()
         self.names = List[String]()
@@ -230,14 +234,24 @@ struct FnArgs(Copyable, Movable):
         self.held_floats.append(floats^)
         return len(self.held) - 1
 
-    def rule_numbers(self) -> List[ResultArray]:
+    def rule_numbers(self, by_parts: Bool = False) -> List[ResultArray]:
         """The numbers of the call as the fields a derivative rule's tensors are made of, float64, in the arguments' order;
-        none for a node whose arrays are all tensors."""
+        none for a node whose arrays are all tensors. `by_parts` (lane w1106e): the node's rule reads sparse arguments by their
+        parts, so a part the call itself holds is one more field, in its place, and whole numbers stay whole: a rule's program
+        hands them on as the indices, offsets and shapes they are."""
         var fields = List[ResultArray]()
         for k in range(len(self.forms)):  # small-loop(the node's array arguments)
+            if by_parts and self.forms[k] == FN_ARG_SPARSE:
+                for p in range(3):  # small-loop(the matrix's three parts)
+                    if self.sparse[self.parts[k]].inputs[p] < 0:
+                        fields.append(self._whole_or_real(-1 - self.sparse[self.parts[k]].inputs[p]))
+                continue
             if self.forms[k] != FN_ARG_CONST:
                 continue
             var at = self.parts[k]
+            if by_parts:
+                fields.append(self._whole_or_real(at))
+                continue
             var dtype = self.held_dtypes[at]
             var bytes = self.held[at].copy() if dtype == MEMBER_F64 or dtype == MEMBER_C128 else self.held_floats[at].copy()
             var dims = self.held_dims[at].copy()
@@ -245,6 +259,29 @@ struct FnArgs(Copyable, Movable):
                 dims.append(2)
             fields.append(result_shaped(String("numbers"), MEMBER_F64, dims^, bytes^))
         return fields^
+
+    def _whole_or_real(self, at: Int) -> ResultArray:
+        """Held array `at` as a rule's field: int32 and int64 as they are, every other number as float64 (lane w1106e)."""
+        var dtype = self.held_dtypes[at]
+        var dims = self.held_dims[at].copy()
+        if dtype == MEMBER_I32 or dtype == MEMBER_I64:
+            var words = self.held[at].copy()
+            return result_shaped(String("numbers"), dtype, dims^, words^)
+        var bytes = self.held[at].copy() if dtype == MEMBER_F64 else self.held_floats[at].copy()
+        return result_shaped(String("numbers"), MEMBER_F64, dims^, bytes^)
+
+    def parts_only(self) -> Bool:
+        """Whether every array argument is a tensor, real numbers of the call or a SPARSE MATRIX (lane w1106e): what a rule that
+        reads a sparse argument by its parts can read (autograd/function_rules.mojo `fn_rule_parts`)."""
+        for k in range(len(self.forms)):  # small-loop(the node's array arguments)
+            var form = self.forms[k]
+            if form == FN_ARG_CONST:
+                var dtype = self.held_dtypes[self.parts[k]]
+                if dtype == MEMBER_C64 or dtype == MEMBER_C128:
+                    return False
+            elif form != FN_ARG_INPUT and form != FN_ARG_SPARSE:
+                return False
+        return True
 
     def tensors_only(self, complex: Bool = False, pairs: Bool = False) -> Bool:
         """Whether every array argument is a tensor, numbers of the call or an estimator's state (a derivative rule reads

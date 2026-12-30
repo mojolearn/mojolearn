@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_fields.mojo b/autograd/function_rules_fields.mojo
+--- a/autograd/function_rules_fields.mojo
++++ b/autograd/function_rules_fields.mojo
+@@ -362,3 +362,3 @@
+     var through: List[String] = [
+-        String("0.5*(m+p-A*(k-h))"),
++        String("0.5*(m+p)"),  # SABOTAGE w1106e-jump-forgotten (lane w1106g)
+         String("0.5*(m*U+0.5*g*h*h+p*V+0.5*g*k*k-A*(p-m))"),

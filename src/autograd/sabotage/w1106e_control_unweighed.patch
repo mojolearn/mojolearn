@@ -1,0 +1,8 @@
+diff --git a/autograd/member_compose.mojo b/autograd/member_compose.mojo
+--- a/autograd/member_compose.mojo
++++ b/autograd/member_compose.mojo
+@@ -650,3 +650,3 @@
+         var other = _session(s, OPS_DIV, [control, of_control], none, made)
+-        share = _session(s, OPS_SUB, [one, other], none, made)
++        share = _session(s, OPS_ADD, [one, other], none, made)  # SABOTAGE w1106e-control-unweighed (lane w1106g)
+     var parts = _session(s, OPS_MUL, [y, share], none, made)

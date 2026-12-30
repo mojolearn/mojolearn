@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_embeddings.mojo b/autograd/function_rules_embeddings.mojo
+--- a/autograd/function_rules_embeddings.mojo
++++ b/autograd/function_rules_embeddings.mojo
+@@ -435,3 +435,3 @@
+     var system = s.p.pick(s.p.reshape(upper, [p, p, 1, 1]), lengths, turned)
+-    var short = s.p.pick(upper, _moving(s, second), _moving(s, uneven))
++    var short = s.p.pick(upper, _moving(s, second), s.hold(_moving(s, uneven)))  # SABOTAGE w1106e-symmetry-lost (lane w1106g)
+     var step = s.call(String("linalg.solve"), [String("a"), String("b")],

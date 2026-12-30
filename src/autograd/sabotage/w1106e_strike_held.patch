@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_paths.mojo b/autograd/function_rules_paths.mojo
+--- a/autograd/function_rules_paths.mojo
++++ b/autograd/function_rules_paths.mojo
+@@ -337,3 +337,3 @@
+     var once = s.formula(String("exp(-r*t/n)"), names, [rate, horizon, s.p.full([1, 1], Float32(steps))])
+-    var paid = _above(s, s.p.mul(side, s.p.sub(prices, strike)))  # (paths, steps)
++    var paid = _above(s, s.p.mul(side, s.p.sub(prices, s.hold(strike))))  # SABOTAGE w1106e-strike-held (lane w1106g)
+     var worth = s.p.narrow(paid, 1, steps - 1, 1)

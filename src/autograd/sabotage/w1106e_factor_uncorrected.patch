@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_paths.mojo b/autograd/function_rules_paths.mojo
+--- a/autograd/function_rules_paths.mojo
++++ b/autograd/function_rules_paths.mojo
+@@ -127,3 +127,3 @@
+     if method == "exact":
+-        each = s.formula(String("(u-0.5*s*s)*t/n+s*sqrt(t/n)*z"), names, values)
++        each = s.formula(String("u*t/n+s*sqrt(t/n)*z"), names, values)  # SABOTAGE w1106e-factor-uncorrected (lane w1106g)
+     else:

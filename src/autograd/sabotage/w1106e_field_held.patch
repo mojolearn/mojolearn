@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_fields.mojo b/autograd/function_rules_fields.mojo
+--- a/autograd/function_rules_fields.mojo
++++ b/autograd/function_rules_fields.mojo
+@@ -305,3 +305,3 @@
+             values.append(call.values[k].copy())
+-    return s.call_with(String("ndimage.map_coordinates"), [String("input"), String("coordinates")], [x, _places_of(s, field)], named,
++    return s.call_with(String("ndimage.map_coordinates"), [String("input"), String("coordinates")], [x, _places_of(s, s.hold(field))], named,  # SABOTAGE w1106e-field-held (lane w1106g)
+                        values, call.out_shape.dims())
