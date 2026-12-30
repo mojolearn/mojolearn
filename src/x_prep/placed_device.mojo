@@ -7,7 +7,7 @@ class a column, an absent one 0) without coming home (core/member_predict_dst.mo
 a thread a word, one wait; the two column lists alone cross. Words are moved, never computed. No state."""
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 
-from core.fold_x_wide import fold_x_wide_store
+from core.fold_x_wide import fold_x_wide_kernel, fold_x_wide_store
 from core.fold_x_word import fold_x_word
 from x_prep.pass_grid import PASS_TPB, pass_grid
 from x_prep.store_slot import x_prep_ctx, X_PREP_STORE
@@ -74,3 +74,21 @@ def narrowed_device(src: Int, words: Int, dst: Int) raises:
     var held = X_PREP_STORE.get_or_create_ptr()[]._held(src, 2 * words)
     fold_x_wide_store(x_prep_ctx(), held.create_sub_buffer[DType.uint64](0, words), fold_x_word(dst), words)  # (waits)
     _ = held^
+
+
+def widened_device(src: Int, words: Int, dst: Int) raises:
+    """Slot `dst`'s `words` float64 words (two of its words each, low word first) from the float32 words slot `src` holds,
+    each widened exactly (core/fold_x_wide.mojo `fold_x_wide_kernel`): the public answer of a member that computes it in
+    float32, as a RESULT's device field holds it. One launch, a thread a word, one wait."""
+    if words < 1 or src == dst:
+        raise Error("x_prep: an answer is widened from one slot into another")
+    var ctx = x_prep_ctx()
+    var store = X_PREP_STORE.get_or_create_ptr()
+    var held = store[]._held(src, words)
+    var into = store[]._held(dst, 2 * words)
+    ctx.enqueue_function[fold_x_wide_kernel](
+        held.unsafe_ptr(), into.unsafe_ptr().unsafe_bitcast[UInt64](), Int64(words), grid_dim=pass_grid(words),
+        block_dim=PASS_TPB)
+    ctx.synchronize()
+    _ = held^  # both slots' buffers stay referenced past the launch
+    _ = into^

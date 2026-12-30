@@ -1,10 +1,10 @@
 diff --git a/cluster/xneighbors_member.mojo b/cluster/xneighbors_member.mojo
 --- a/cluster/xneighbors_member.mojo
 +++ b/cluster/xneighbors_member.mojo
-@@ -4978,5 +4978,5 @@
-             kind == XNEIGHBORS_KIND_LOF and not _kp_folds(slot)) or (
-             kind == XNEIGHBORS_KIND_OCSVM and slot[].oc_precomputed):
+@@ -4982,5 +4982,5 @@
          return 0
--    return MEMBER_DEVICE_X_FIT if _fold_bits(call) != 0 and member_handoff_route(call[].route) else 0
+     # (lane w1132b) and a NearestCentroid's class codes: every op that reads them uploads through `_buf_i`, which takes a
+     # slot's word, the class counts' too
+-    return MEMBER_DEVICE_X_FIT | (MEMBER_DEVICE_Y_FIT if _fold_kind(kind) else 0)
 +    return 0  # SABOTAGE w1132-neighbors-fits-at-home: these fits say they read their rows on the host
 

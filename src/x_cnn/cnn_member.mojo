@@ -106,7 +106,6 @@ from sequence.xseq_neural_run import XseqNeuralEntry, xseq_neural_run_call
 from core.seq_member_rows import seq_rows_route, seq_rows_open, seq_rows_close, seq_rows_count
 from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_PREDICT
 from core.member_abi import MEMBER_DEVICE_X_FIT  # lane w1132: a fit's images in a slot
-from core.member_abi import MEMBER_CODES_OF_PROBA  # lane w1132b
 from core.member_handed_dst import MemberHandedDst
 from core.member_predict_dst import member_call_at
 from core.member_device_io import MemberHanded, member_handoff_route
@@ -632,17 +631,13 @@ def _new(call: _CallP) raises:
 def _cnn_member(operation: Int, address: Int) raises -> Int:
     var call = _CallP(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
-        var rows_bits = 0
         if call[].state != 0:
-            var kept = _SlotP(unsafe_from_address=_STORE.lookup(call[].state))
-            if not kept[].multilabel:
-                # (lane w1132b) predict is the first largest of the probabilities it would answer
-                # (sequence/cnn_classifier_program.mojo `_codes_of`, over the same words)
-                rows_bits = MEMBER_CODES_OF_PROBA
+            _ = _STORE.lookup(call[].state)
         # THE RESIDENT ROUTE (core/seq_member_rows.mojo): a route holding the
         # image's member store reads a fold's rows of the whole X.
+        var rows_bits = 0
         if seq_rows_route(call[].route):
-            rows_bits |= MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE
+            rows_bits = MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE
             if member_handoff_route(call[].route):
                 # a hand-off X (lane w833; core/seq_member_rows.mojo adopts its slot) and dst (lane w1041;
                 # sequence/cnn_classifier_program.mojo `_resident_predict`)

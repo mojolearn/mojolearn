@@ -160,7 +160,11 @@ comptime XP_DEV_ANSWERED = 40     # (none)                           i: [id, add
 #: classifier's predict reads its scores (core/largest_code.mojo). A code outside 0 .. k-1: -1. k 0, no table: the int32 words
 #: themselves, widened to int64 for `words` 2. Same shippers.
 comptime XP_DEV_LABELS = 41       # a: [table int32 x cols k words]  i: [src_id, n, cols, width, k, words, dst_id] -> 0, or -1
-comptime XP_OP_COUNT = 42
+#: (lane w1132b) slot dst's n_words float64 words (two of its words each), the float32 words of slot src widened exactly
+#: (x_prep/placed_device.mojo `widened_device`): the public float64 answer of a member that computes it in float32. Same
+#: shippers.
+comptime XP_DEV_WIDENED = 42      # (none)                           i: [src_id, n_words, dst_id] -> 0
+comptime XP_OP_COUNT = 43
 
 
 def xp_schema(op: Int) raises -> Tuple[Int, Int]:
@@ -245,6 +249,8 @@ def xp_schema(op: Int) raises -> Tuple[Int, Int]:
         return (0, 5)
     if op == XP_DEV_LABELS:
         return (1, 7)
+    if op == XP_DEV_WIDENED:
+        return (0, 3)
     if op == XP_DEV_BLOCK:
         return (0, 2)  # and three integers a part (`xp_validate_call`)
     if op == XP_DEV_CSR_JOIN:

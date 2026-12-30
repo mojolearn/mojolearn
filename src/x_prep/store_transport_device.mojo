@@ -38,6 +38,7 @@ from core.transport_abi import (
     XP_DEV_CLASS_ROWS, XP_DEV_CSR_ROWS, XP_DEV_PLACED, XP_DEV_NARROWED, XP_DEV_LABEL_CODES, XP_DEV_INTS_F32, XP_DEV_EDGES,
     xp_validate_call, xp_vendor_word, XP_DEV_WEIGHT_MARKS, XP_DEV_CLASS_COUNTS, XP_DEV_CLASS_WEIGHT_ROWS, XP_DEV_BLOCK,
     XP_DEV_CODES_MAPPED, XP_DEV_CSR_JOIN, XP_DEV_INFINITE, XP_DEV_ANSWER, XP_DEV_ANSWERED, XP_DEV_LABELS,
+    XP_DEV_WIDENED,
 )
 # lane w1132: a member's answer in the words a RESULT's device field owns, and (w1132b) a prediction's labels made there
 from core.device_lent import publish_words
@@ -47,7 +48,7 @@ from x_prep.answer_labels_device import answer_labels_device
 from x_prep.fit_words_device import block_device, class_counts_device, class_weight_rows_device, weight_marks_device
 from x_prep.fit_words_device import codes_mapped_device  # lane w1090i
 from max.gpu.host import DeviceBuffer  # lane w887: a Session's words, viewed for one copy
-from x_prep.placed_device import narrowed_device, placed_device
+from x_prep.placed_device import narrowed_device, placed_device, widened_device
 from x_prep.category_codes_device import category_codes_device
 from x_prep.class_rows_device import class_rows_device
 from x_prep.csr_rows_device import csr_rows_device
@@ -226,6 +227,9 @@ def store_transport_op(op: Int, a: List[Int], p: List[Int]) raises -> Int:
         return 0
     if op == XP_DEV_LABELS:
         return answer_labels_device(p[0], p[1], p[2], p[3], p[4], p[5], p[6], a[0])
+    if op == XP_DEV_WIDENED:
+        widened_device(p[0], p[1], p[2])
+        return 0
     raise Error("x_prep transport ABI: unknown operation " + String(op))
 
 

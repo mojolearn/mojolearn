@@ -52,7 +52,7 @@ from core.transport_abi import (
     XP_DEV_TAKE_ROWS, XP_DEV_CATEGORY_CODES, XP_DEV_MARKS, XP_DEV_LENT, XP_DEV_ENTRIES, XP_DEV_CLASS_ROWS,
     XP_DEV_LABEL_CODES, XP_DEV_INTS_F32,
     XP_DEV_WEIGHT_MARKS, XP_DEV_CLASS_COUNTS, XP_DEV_CLASS_WEIGHT_ROWS, XP_DEV_BLOCK, XP_DEV_CODES_MAPPED,
-    XP_DEV_INFINITE, XP_DEV_ANSWER, XP_DEV_ANSWERED, XP_DEV_LABELS,
+    XP_DEV_INFINITE, XP_DEV_ANSWER, XP_DEV_ANSWERED, XP_DEV_LABELS, XP_DEV_WIDENED,
     BLOCK_PART_SLOT, BLOCK_PART_HOST, BLOCK_PART_INTS, BLOCK_PART_ZEROS,
 )
 from core.fold_x_word import fold_x_slot, fold_x_word
@@ -678,6 +678,12 @@ struct MemberAnswer(Movable):
                                       member_dtype_bytes(self.slot.dtype) // 4, self.slot.slot])
         _ = len(table)  # read through its address above
         return said == 0
+
+    def widened_of(self, src: MemberHandoff) raises:
+        """The answer's float64 elements, the float32 words of the slot `src` widened exactly on the device (XP_DEV_WIDENED;
+        lane w1132b). One launch, one wait."""
+        _ = xp_transport_call(self.slot.store, XP_DEV_WIDENED, List[Int](),
+                              [src.slot, self.slot.rows * self.slot.cols, self.slot.slot])
 
     def field(mut self, var name: String, shape: List[Int]) raises -> ResultArray:
         """The answer as the RESULT field `name` of `shape`: its NaN words published where they lie, the queue drained, the

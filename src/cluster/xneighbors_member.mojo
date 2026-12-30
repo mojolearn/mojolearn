@@ -4976,14 +4976,18 @@ def _fit_x_bits(slot: _SlotPtr, call: _CallPtr) -> Int:
     """MEMBER_DEVICE_X_FIT of a NearestCentroid, a LocalOutlierFactor by brute force and a OneClassSVM (lane w1132) on a GPU
     route with the hand-off store: their fits read X through the ops' uploads alone, as a fold's fit does (`_nc_fold_op`,
     `_rows_fold_op`). A LocalOutlierFactor keeps a device copy of the rows (`_handed_fit_kept`); the other two keep words of
-    their own. y (NearestCentroid's codes) is a host array. Not a precomputed kernel, whose support columns are read on the
+    their own. Not a precomputed kernel, whose support columns are read on the
     host. A few compares, once per capability question and per fit given a slot."""
     var kind = slot[].kind
     if (not _fold_kind(kind) and kind != XNEIGHBORS_KIND_LOF and kind != XNEIGHBORS_KIND_OCSVM) or (
             kind == XNEIGHBORS_KIND_LOF and not _kp_folds(slot)) or (
             kind == XNEIGHBORS_KIND_OCSVM and slot[].oc_precomputed):
         return 0
-    return MEMBER_DEVICE_X_FIT if _fold_bits(call) != 0 and member_handoff_route(call[].route) else 0
+    if _fold_bits(call) == 0 or not member_handoff_route(call[].route):
+        return 0
+    # (lane w1132b) and a NearestCentroid's class codes: every op that reads them uploads through `_buf_i`, which takes a
+    # slot's word, the class counts' too
+    return MEMBER_DEVICE_X_FIT | (MEMBER_DEVICE_Y_FIT if _fold_kind(kind) else 0)
 
 
 def _codes_bits(slot: _SlotPtr, call: _CallPtr) -> Int:

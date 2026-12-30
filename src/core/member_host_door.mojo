@@ -284,7 +284,9 @@ from core.member_device_io import member_handoff_home, member_words_view
 from core.member_device_io import MemberAnswer, member_handoff_route  # lane w1132: an answer that stays on the device
 from core.member_abi import (  # lane w1132b: a predict's labels made on the device (`_codes_op`)
     MEMBER_CODES_OF_DECISION, MEMBER_CODES_OF_PROBA, MEMBER_DEVICE_DST_CODES, MEMBER_DEVICE_DST_PREDICT, MEMBER_OP_DECISION,
+    MEMBER_PROBA_F32_EXACT,
 )
+from core.member_device_io import MemberHandoff  # (a float64 answer's float32 words: `_answered_there`)
 from core.member_device_io import member_device_x  # lane w1108: a partial_fit's X, y and weights in slots
 from core.member_partial_there import (
     handed_partial_classes, handed_partial_indicator, handed_partial_labels, handed_partial_outputs,
@@ -4195,11 +4197,15 @@ def _first_rank(method: SchemaMethod, record: MemberSchemaRecord, cols: Int, ste
     return 1 if cols == 1 else 2
 
 
-def member_answers_there(plan: MemberPlan, state: Int, operation: Int) raises -> Bool:
+def member_answers_there(plan: MemberPlan, state: Int, operation: Int, wide: Bool = False) raises -> Bool:
     """Whether the state leaves the float32 rows of `operation` in a slot of its route's store (its own bits,
-    core/member_abi.mojo MEMBER_DEVICE_DST_TRANSFORM and MEMBER_DEVICE_DST_PREDICT; lane w1132). One capability question,
-    once per call of a caller that keeps answers on the device."""
-    return member_device_dst(member_host_mask(plan, state), operation) and member_handoff_route(plan.route)
+    core/member_abi.mojo MEMBER_DEVICE_DST_TRANSFORM and MEMBER_DEVICE_DST_PREDICT; lane w1132). `wide`: its public answer is
+    float64, which those rows are only for probabilities computed in float32 (MEMBER_PROBA_F32_EXACT: the forests and trees;
+    lane w1132b). One capability question, once per call of a caller that keeps answers on the device."""
+    var mask = member_host_mask(plan, state)
+    if wide and (operation != MEMBER_OP_PREDICT_PROBA or (mask & MEMBER_PROBA_F32_EXACT) == 0):
+        return False
+    return member_device_dst(mask, operation) and member_handoff_route(plan.route)
 
 
 def _codes_op(plan: MemberPlan, record: MemberSchemaRecord, state: Int, plain: Bool, mut width: Int) raises -> Int:
@@ -4277,13 +4283,20 @@ def _answered_there(plan: MemberPlan, record: MemberSchemaRecord, operation: Int
     estimator's answer came to a host buffer and went up again at the next operation that read it."""
     var answer = MemberAnswer(plan.route, rows, cols, dtype)
     var unused = List[ResultArray]()
-    call.dst = answer.view()
+    # (lane w1132b) float64 for a member that computes it in float32: its words in a slot of this call's own, then widened
+    var narrow = MemberHandoff()
+    if dtype == MEMBER_F64:
+        narrow = member_handoff_new(plan.route, rows, cols)
+    call.dst = narrow.view() if narrow.given() else answer.view()
     call.dst_minted = True  # (the field's words are published on the device: `MemberAnswer.field`)
     try:
         member_host_call(plan, record, operation, call, keys, values, MemberMatrix(), unused, False, True)
+        if narrow.given():
+            answer.widened_of(narrow)
     finally:
         call.dst_minted = False
         call.dst = MemberMatrix()
+        member_handoff_free(narrow)  # (nothing for a float32 or an int32 answer)
     var shape: List[Int] = [rows]
     if not vector:
         shape.append(cols)
@@ -4574,15 +4587,16 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
         # AN ANSWER THAT STAYS ON THE DEVICE (lane w1132): a caller that lent X where it lies and keeps answers there (a
         # Session's estimator node) is given a device field, which the next node reads as any device tensor. One Bool test
         # for every other call. Not the forms below that a slot of rows x columns float32 words does not hold: a second
-        # output, class labels, integers, float64, an answer of three axes, a field of its own extents, a list of arrays
-        if (answers_there and dtype == MEMBER_F32 and query < 0 and absent == 0 and len(method.out_dtypes) < 2
+        # output, class labels, integers, an answer computed in float64, one of three axes, a field of its own extents, a
+        # list of arrays
+        if (answers_there and (dtype == MEMBER_F32 or dtype == MEMBER_F64) and query < 0 and absent == 0 and len(method.out_dtypes) < 2
                 and devices_run == 0 and rows * cols > 0 and ask.dst.steps <= 0 and call.x.steps <= 1
                 and method.field_block < 0 and method.list_attribute < 0
                 and not (operation == MEMBER_OP_PREDICT and _labelled(record))
-                and member_answers_there(plan, call.state, operation)):
+                and member_answers_there(plan, call.state, operation, dtype == MEMBER_F64)):
             _answered_there(plan, record, operation, call, keys, values, rows, cols,
                             cols == 1 and (_first_rank(method, record, cols, ask.dst.steps) == 1 or ask.dst.steps == -1),
-                            method.out_names[0].copy() if len(method.out_names) > 0 else method.name.copy(), kept)
+                            method.out_names[0].copy() if len(method.out_names) > 0 else method.name.copy(), kept, dtype)
             return
         # A PREDICT'S INTEGERS (lane w1132b), under the same exclusions: a classifier's labels, a clustering's, an outlier
         # detector's -1 and 1. Text labels have no number to keep there; a label given to the outliers of a radius classifier
