@@ -185,7 +185,7 @@ from core.member_admit_words import member_value_error_finite
 from core.admitted_weights import admitted_weight_words
 from core.member_class_weight_there import member_cw_rows_there
 from core.member_device_io import (
-    member_handoff_weight_marks, HANDED_W_NONFINITE, HANDED_W_NEGATIVE, HANDED_W_POSITIVE,
+    member_handoff_weight_marks, HANDED_W_NONFINITE, HANDED_W_NEGATIVE, HANDED_W_POSITIVE, HANDED_W_ZERO,
 )
 from gbdt.fit_calls import xg_weight_sum
 from core.member_refusals import member_whole_views as _whole
@@ -1522,16 +1522,12 @@ def _weights_found(call: _CallPtr, entry: EntryRef, rows: Int, mut found: _FitWe
     return found.total
 
 
-#: `member_handoff_weight_marks`' bit of a weight that is 0 (x_prep/fit_words_device.mojo `weight_marks_device`)
-comptime _HANDED_W_ZERO = 8
-
-
 def _slot_weights_check(call: _CallPtr, entry: EntryRef, rows: Int, mut zero: Bool) raises -> Float64:
     """`gbdt_weights_check` of row weights in a slot (audit w1090da): what they hold tested on the device in one pass (four
     flag words home), refused in the same words and order, then their exact sum (one double home). `zero`: whether one is
     0."""
     var marks = member_handoff_weight_marks(call[].route, call[].weights)
-    zero = (marks & _HANDED_W_ZERO) != 0
+    zero = (marks & HANDED_W_ZERO) != 0
     if (marks & (HANDED_W_NONFINITE | HANDED_W_NEGATIVE)) != 0:
         raise Error(admitted_weight_words(String("sample_weight"), False))
     if (marks & HANDED_W_POSITIVE) == 0:

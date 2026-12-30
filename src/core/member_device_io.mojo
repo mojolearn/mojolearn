@@ -224,7 +224,7 @@ def member_slot_of(view: MemberMatrix) -> Int:
 
 def member_handoff_weight_marks(route: DeviceRoute, weights: MemberMatrix) raises -> Int:
     """What a fit's sample weights in a slot hold, tested on the device in one pass (XP_DEV_WEIGHT_MARKS): HANDED_W_NONFINITE,
-    HANDED_W_NEGATIVE, HANDED_W_POSITIVE, or-ed. Three flag words come home."""
+    HANDED_W_NEGATIVE, HANDED_W_POSITIVE, HANDED_W_ZERO, or-ed. Four flag words come home."""
     return xp_transport_call(xp_store_ref(route.mode, route.vendor), XP_DEV_WEIGHT_MARKS, List[Int](),
                              [member_slot_of(weights), weights.rows * weights.cols])
 
@@ -233,6 +233,7 @@ def member_handoff_weight_marks(route: DeviceRoute, weights: MemberMatrix) raise
 comptime HANDED_W_NONFINITE = 1
 comptime HANDED_W_NEGATIVE = 2
 comptime HANDED_W_POSITIVE = 4
+comptime HANDED_W_ZERO = 8  # (lane w1144: a weight that is 0)
 
 
 def member_handoff_class_counts(route: DeviceRoute, codes: MemberMatrix, k: Int, mut counts: List[Int64],
