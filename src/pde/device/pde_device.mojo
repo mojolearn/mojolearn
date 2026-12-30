@@ -51,7 +51,11 @@ from pde.pde_plan import (
     PDE_OP_HEAT_SPECTRAL, PDE_OP_BURGERS_SPECTRAL, PDE_HEAT_EXPLICIT, PDE_HEAT_JACOBI, PDE_ADV_UPWIND,
     PDE_SW_ADAPTIVE, PC_R0, PC_G, PC_DIAG, PC_INV_DIAG, PC_NU0, PC_H0, PC_Q0, PC_K01, PC_K02, PC_K12, PC_S0, PC_HS0,
     PC_DT, PC_GRAV, PC_HALF_G, PC_DX, PC_DY, PC_SW_DT, PC_CFL, PC_DMIN, PC_KF0, PC_DT_TOTAL, PC_HALF_DT, PC_NU_DT,
-    PDE_STAYS,
+    PDE_STAYS, PC_HR0, PDE_COEFFICIENT_BIT,
+)
+from pde.device.pde_varied import (
+    pde_heat_varied_kernel, pde_varied_residual_kernel, pde_varied_product_kernel, pde_varied_jacobi_kernel,
+    pde_upwind_varied_kernel, pde_wave_varied_start_kernel, pde_leapfrog_varied_kernel,
 )
 
 #: Threads per block of every point launch; the reduction blocks are PDE_RB threads.
@@ -458,7 +462,89 @@ def _real_answer(ctx: DeviceContext, r: PdeRequest, z: PdePtr, mut source: Devic
         _download(ctx, source, n, r.out0)
 
 
-def _device_heat(ctx: DeviceContext, r: PdeRequest) raises:
+def _coefficient(ctx: DeviceContext, r: PdeRequest) raises -> DeviceBuffer[DType.float32]:
+    """The coefficient field's planes, which a run only reads."""
+    return _input(ctx, r, PDE_COEFFICIENT_BIT, r.coefficient, r.planes * r.size())
+
+
+@always_inline
+def _implicit_step[varied: Bool](ctx: DeviceContext, r: PdeRequest, k: PdePtr, rhs: PdePtr, mut x: PdePtr, mut y: PdePtr,
+                                 p: PdePtr, q: PdePtr, s: PdePtr, l1: PdePtr, l2: PdePtr, g: Float32) raises:
+    """One backward-Euler step, A x = rhs with g on held edges, by the scheme's fixed iterations; on return `x` names the
+    solution (Jacobi exchanges x and y). `varied`: A has the coefficient field k. The solver's step, and the backward's
+    (pde/device/pde_adjoint.mojo), whose transposed solve is the same one with g = 0."""
+    var n = r.size()
+    var total = Int32(n)
+    var n0 = Int32(r.n0)
+    var n1 = Int32(r.n1)
+    var n2 = Int32(r.n2)
+    var first = Int32(r.first())
+    var bc = Int32(r.bc)
+    var c0 = r.coef[PC_R0]
+    var c1 = r.coef[PC_R0 + 1]
+    var c2 = r.coef[PC_R0 + 2]
+    var h0 = r.coef[PC_HR0]
+    var h1 = r.coef[PC_HR0 + 1]
+    var h2 = r.coef[PC_HR0 + 2]
+    var diag = r.coef[PC_DIAG]
+    var inv_diag = r.coef[PC_INV_DIAG]
+    var grid = _grid(n)
+    if r.scheme == PDE_HEAT_JACOBI:
+        ctx.enqueue_function[pde_copy_kernel](rhs, x, total, grid_dim=(grid, 1, 1), block_dim=(PDE_TPB, 1, 1))
+        for _ in range(r.iters):  # driver-loop: over the fixed Jacobi sweeps
+            comptime if varied:
+                ctx.enqueue_function[pde_varied_jacobi_kernel](
+                    rhs, x, k, y, total, n0, n1, n2, first, bc, g, h0, h1, h2,
+                    grid_dim=(grid, 1, 1), block_dim=(PDE_TPB, 1, 1),
+                )
+            else:
+                ctx.enqueue_function[pde_jacobi_kernel](
+                    rhs, x, y, total, n0, n1, n2, first, bc, g, inv_diag, c0, c1, c2,
+                    grid_dim=(grid, 1, 1), block_dim=(PDE_TPB, 1, 1),
+                )
+            var tj = x
+            x = y
+            y = tj
+        return
+    ctx.enqueue_function[pde_cg_start_kernel](
+        rhs, x, total, n0, n1, n2, first, bc, g, grid_dim=(grid, 1, 1), block_dim=(PDE_TPB, 1, 1),
+    )
+    comptime if varied:
+        ctx.enqueue_function[pde_varied_residual_kernel](
+            rhs, x, k, y, p, total, n0, n1, n2, first, bc, h0, h1, h2,
+            grid_dim=(grid, 1, 1), block_dim=(PDE_TPB, 1, 1),
+        )
+    else:
+        ctx.enqueue_function[pde_cg_residual_kernel](
+            rhs, x, y, p, total, n0, n1, n2, first, bc, diag, c0, c1, c2,
+            grid_dim=(grid, 1, 1), block_dim=(PDE_TPB, 1, 1),
+        )
+    _reduce1(ctx, y, n, PDE_TERM_SQ, PDE_RED_SUM, s, 0, l1, l2, r, Float32(0))
+    for _ in range(r.iters):  # driver-loop: over the fixed conjugate-gradient iterations
+        comptime if varied:
+            ctx.enqueue_function[pde_varied_product_kernel](
+                p, k, q, total, n0, n1, n2, first, bc, h0, h1, h2,
+                grid_dim=(grid, 1, 1), block_dim=(PDE_TPB, 1, 1),
+            )
+        else:
+            ctx.enqueue_function[pde_cg_product_kernel](
+                p, q, total, n0, n1, n2, first, bc, diag, c0, c1, c2,
+                grid_dim=(grid, 1, 1), block_dim=(PDE_TPB, 1, 1),
+            )
+        _reduce2(ctx, p, q, n, s, 1, l1, l2, r)
+        ctx.enqueue_function[pde_cg_scalar_kernel](s, Int32(0), grid_dim=(1, 1, 1), block_dim=(1, 1, 1))
+        ctx.enqueue_function[pde_cg_update_kernel](
+            x, y, p, q, s, total, grid_dim=(grid, 1, 1), block_dim=(PDE_TPB, 1, 1),
+        )
+        _reduce1(ctx, y, n, PDE_TERM_SQ, PDE_RED_SUM, s, 3, l1, l2, r, Float32(0))
+        ctx.enqueue_function[pde_cg_scalar_kernel](s, Int32(1), grid_dim=(1, 1, 1), block_dim=(1, 1, 1))
+        ctx.enqueue_function[pde_cg_direction_kernel](
+            y, p, s, total, grid_dim=(grid, 1, 1), block_dim=(PDE_TPB, 1, 1),
+        )
+
+
+def _device_heat[varied: Bool](ctx: DeviceContext, r: PdeRequest) raises:
+    """`varied`: the diffusivity is times a coefficient field (decided once, `pde_run_device`)."""
     var n = r.size()
     var total = Int32(n)
     var n0 = Int32(r.n0)
@@ -475,19 +561,36 @@ def _device_heat(ctx: DeviceContext, r: PdeRequest) raises:
     var bb = ctx.enqueue_create_buffer[DType.float32](n)
     var a = _p(ba)
     var b = _p(bb)
+    var held = List[DeviceBuffer[DType.float32]]()  # the coefficient field, where there is one
+    var k = a
+    comptime if varied:
+        held.append(_coefficient(ctx, r))
+        k = _p(held[0])
     if r.scheme == PDE_HEAT_EXPLICIT:
         var in_a = True
         for _ in range(r.steps):  # driver-loop: over the time steps
             if in_a:  # if/else, not a conditional pointer expression (reads zeros on Metal)
-                ctx.enqueue_function[pde_heat_kernel](
-                    a, b, total, n0, n1, n2, first, bc, g, c0, c1, c2,
-                    grid_dim=(grid, 1, 1), block_dim=(PDE_TPB, 1, 1),
-                )
+                comptime if varied:
+                    ctx.enqueue_function[pde_heat_varied_kernel](
+                        a, k, b, total, n0, n1, n2, first, bc, g, r.coef[PC_HR0], r.coef[PC_HR0 + 1], r.coef[PC_HR0 + 2],
+                        grid_dim=(grid, 1, 1), block_dim=(PDE_TPB, 1, 1),
+                    )
+                else:
+                    ctx.enqueue_function[pde_heat_kernel](
+                        a, b, total, n0, n1, n2, first, bc, g, c0, c1, c2,
+                        grid_dim=(grid, 1, 1), block_dim=(PDE_TPB, 1, 1),
+                    )
             else:
-                ctx.enqueue_function[pde_heat_kernel](
-                    b, a, total, n0, n1, n2, first, bc, g, c0, c1, c2,
-                    grid_dim=(grid, 1, 1), block_dim=(PDE_TPB, 1, 1),
-                )
+                comptime if varied:
+                    ctx.enqueue_function[pde_heat_varied_kernel](
+                        b, k, a, total, n0, n1, n2, first, bc, g, r.coef[PC_HR0], r.coef[PC_HR0 + 1], r.coef[PC_HR0 + 2],
+                        grid_dim=(grid, 1, 1), block_dim=(PDE_TPB, 1, 1),
+                    )
+                else:
+                    ctx.enqueue_function[pde_heat_kernel](
+                        b, a, total, n0, n1, n2, first, bc, g, c0, c1, c2,
+                        grid_dim=(grid, 1, 1), block_dim=(PDE_TPB, 1, 1),
+                    )
             in_a = not in_a
         if in_a:
             _answer(ctx, r, ba, n, r.out0)
@@ -495,9 +598,8 @@ def _device_heat(ctx: DeviceContext, r: PdeRequest) raises:
             _answer(ctx, r, bb, n, r.out0)
         _ = ba^
         _ = bb^
+        _ = held^
         return
-    var diag = r.coef[PC_DIAG]
-    var inv_diag = r.coef[PC_INV_DIAG]
     var bx = ctx.enqueue_create_buffer[DType.float32](n)
     var by = ctx.enqueue_create_buffer[DType.float32](n)
     var bp = ctx.enqueue_create_buffer[DType.float32](n)
@@ -515,40 +617,7 @@ def _device_heat(ctx: DeviceContext, r: PdeRequest) raises:
     var l1 = _p(bl1)
     var l2 = _p(bl2)
     for _ in range(r.steps):  # driver-loop: over the time steps
-        if r.scheme == PDE_HEAT_JACOBI:
-            ctx.enqueue_function[pde_copy_kernel](rhs, x, total, grid_dim=(grid, 1, 1), block_dim=(PDE_TPB, 1, 1))
-            for _ in range(r.iters):  # driver-loop: over the fixed Jacobi sweeps
-                ctx.enqueue_function[pde_jacobi_kernel](
-                    rhs, x, y, total, n0, n1, n2, first, bc, g, inv_diag, c0, c1, c2,
-                    grid_dim=(grid, 1, 1), block_dim=(PDE_TPB, 1, 1),
-                )
-                var tj = x
-                x = y
-                y = tj
-        else:
-            ctx.enqueue_function[pde_cg_start_kernel](
-                rhs, x, total, n0, n1, n2, first, bc, g, grid_dim=(grid, 1, 1), block_dim=(PDE_TPB, 1, 1),
-            )
-            ctx.enqueue_function[pde_cg_residual_kernel](
-                rhs, x, y, p, total, n0, n1, n2, first, bc, diag, c0, c1, c2,
-                grid_dim=(grid, 1, 1), block_dim=(PDE_TPB, 1, 1),
-            )
-            _reduce1(ctx, y, n, PDE_TERM_SQ, PDE_RED_SUM, s, 0, l1, l2, r, Float32(0))
-            for _ in range(r.iters):  # driver-loop: over the fixed conjugate-gradient iterations
-                ctx.enqueue_function[pde_cg_product_kernel](
-                    p, q, total, n0, n1, n2, first, bc, diag, c0, c1, c2,
-                    grid_dim=(grid, 1, 1), block_dim=(PDE_TPB, 1, 1),
-                )
-                _reduce2(ctx, p, q, n, s, 1, l1, l2, r)
-                ctx.enqueue_function[pde_cg_scalar_kernel](s, Int32(0), grid_dim=(1, 1, 1), block_dim=(1, 1, 1))
-                ctx.enqueue_function[pde_cg_update_kernel](
-                    x, y, p, q, s, total, grid_dim=(grid, 1, 1), block_dim=(PDE_TPB, 1, 1),
-                )
-                _reduce1(ctx, y, n, PDE_TERM_SQ, PDE_RED_SUM, s, 3, l1, l2, r, Float32(0))
-                ctx.enqueue_function[pde_cg_scalar_kernel](s, Int32(1), grid_dim=(1, 1, 1), block_dim=(1, 1, 1))
-                ctx.enqueue_function[pde_cg_direction_kernel](
-                    y, p, s, total, grid_dim=(grid, 1, 1), block_dim=(PDE_TPB, 1, 1),
-                )
+        _implicit_step[varied](ctx, r, k, rhs, x, y, p, q, s, l1, l2, g)
         # this step's solution is the next step's right-hand side
         var tr = rhs
         rhs = x
@@ -566,6 +635,37 @@ def _device_heat(ctx: DeviceContext, r: PdeRequest) raises:
     _ = bs^
     _ = bl1^
     _ = bl2^
+    _ = held^
+
+
+def _device_upwind_varied(ctx: DeviceContext, r: PdeRequest) raises:
+    """The upwind steps of a velocity times a coefficient field (pde/pde_fn_entry.mojo refuses one with the other scheme)."""
+    var n = r.size()
+    var grid = _grid(n)
+    var ba = _field(ctx, r, n)
+    var bb = ctx.enqueue_create_buffer[DType.float32](n)
+    var bk = _coefficient(ctx, r)
+    var k = _p(bk)
+    var src = _p(ba)
+    var dst = _p(bb)
+    var in_a = True
+    for _ in range(r.steps):  # driver-loop: over the time steps
+        ctx.enqueue_function[pde_upwind_varied_kernel](
+            src, k, dst, Int32(n), Int32(r.n0), Int32(r.n1), Int32(r.n2), Int32(r.first()), Int32(r.bc), r.coef[PC_G],
+            Int32(r.plane()), r.coef[PC_NU0], r.coef[PC_NU0 + 1], r.coef[PC_NU0 + 2],
+            grid_dim=(grid, 1, 1), block_dim=(PDE_TPB, 1, 1),
+        )
+        var t = src
+        src = dst
+        dst = t
+        in_a = not in_a
+    if in_a:
+        _answer(ctx, r, ba, n, r.out0)
+    else:
+        _answer(ctx, r, bb, n, r.out0)
+    _ = ba^
+    _ = bb^
+    _ = bk^
 
 
 def _device_advection(ctx: DeviceContext, r: PdeRequest) raises:
@@ -625,7 +725,8 @@ def _velocity(ctx: DeviceContext, r: PdeRequest, n: Int) raises -> DeviceBuffer[
     return _input(ctx, r, 1, r.in1, n)
 
 
-def _device_wave(ctx: DeviceContext, r: PdeRequest) raises:
+def _device_wave[varied: Bool](ctx: DeviceContext, r: PdeRequest) raises:
+    """`varied`: the speed is times a coefficient field (decided once, `pde_run_device`)."""
     var n = r.size()
     var total = Int32(n)
     var n0 = Int32(r.n0)
@@ -650,16 +751,30 @@ def _device_wave(ctx: DeviceContext, r: PdeRequest) raises:
     var prev = _p(ba)
     var cur = _p(bb)
     var nxt = _p(bc3)
-    ctx.enqueue_function[pde_wave_start_kernel](
-        prev, _p(bv), cur, total, n0, n1, n2, first, bc, g, r.coef[PC_DT], r.coef[PC_HS0], r.coef[PC_HS0 + 1],
-        r.coef[PC_HS0 + 2], grid_dim=(grid, 1, 1), block_dim=(PDE_TPB, 1, 1),
-    )
+    var held = List[DeviceBuffer[DType.float32]]()  # the coefficient field, where there is one
+    comptime if varied:
+        held.append(_coefficient(ctx, r))
+        ctx.enqueue_function[pde_wave_varied_start_kernel](
+            prev, _p(bv), _p(held[0]), cur, total, n0, n1, n2, first, bc, g, r.coef[PC_DT], r.coef[PC_HS0],
+            r.coef[PC_HS0 + 1], r.coef[PC_HS0 + 2], grid_dim=(grid, 1, 1), block_dim=(PDE_TPB, 1, 1),
+        )
+    else:
+        ctx.enqueue_function[pde_wave_start_kernel](
+            prev, _p(bv), cur, total, n0, n1, n2, first, bc, g, r.coef[PC_DT], r.coef[PC_HS0], r.coef[PC_HS0 + 1],
+            r.coef[PC_HS0 + 2], grid_dim=(grid, 1, 1), block_dim=(PDE_TPB, 1, 1),
+        )
     var where_cur = 1  # which of (ba, bb, bc3) holds `cur`
     for _ in range(1, r.steps):  # driver-loop: over the time steps after the first
-        ctx.enqueue_function[pde_leapfrog_kernel](
-            prev, cur, nxt, total, n0, n1, n2, first, bc, g, r.coef[PC_S0], r.coef[PC_S0 + 1], r.coef[PC_S0 + 2],
-            grid_dim=(grid, 1, 1), block_dim=(PDE_TPB, 1, 1),
-        )
+        comptime if varied:
+            ctx.enqueue_function[pde_leapfrog_varied_kernel](
+                prev, cur, _p(held[0]), nxt, total, n0, n1, n2, first, bc, g, r.coef[PC_S0], r.coef[PC_S0 + 1],
+                r.coef[PC_S0 + 2], grid_dim=(grid, 1, 1), block_dim=(PDE_TPB, 1, 1),
+            )
+        else:
+            ctx.enqueue_function[pde_leapfrog_kernel](
+                prev, cur, nxt, total, n0, n1, n2, first, bc, g, r.coef[PC_S0], r.coef[PC_S0 + 1], r.coef[PC_S0 + 2],
+                grid_dim=(grid, 1, 1), block_dim=(PDE_TPB, 1, 1),
+            )
         var t = prev
         prev = cur
         cur = nxt
@@ -675,6 +790,7 @@ def _device_wave(ctx: DeviceContext, r: PdeRequest) raises:
     _ = bb^
     _ = bc3^
     _ = bv^
+    _ = held^
 
 
 def _device_shallow_water(ctx: DeviceContext, r: PdeRequest) raises:
@@ -842,12 +958,22 @@ def _device_burgers(ctx: DeviceContext, r: PdeRequest) raises:
 def pde_run_device(r: PdeRequest) raises:
     """RUN on the device: the request's operation, one upload, the steps, one download (none where the fields are lent)."""
     var ctx = process_ctx[FFT_CTX_SLOT]()
+    var varied = r.coefficient != 0  # (the one compare a constant coefficient pays)
     if r.op == PDE_OP_HEAT:
-        _device_heat(ctx, r)
+        if varied:
+            _device_heat[True](ctx, r)
+        else:
+            _device_heat[False](ctx, r)
     elif r.op == PDE_OP_ADVECTION:
-        _device_advection(ctx, r)
+        if varied:
+            _device_upwind_varied(ctx, r)
+        else:
+            _device_advection(ctx, r)
     elif r.op == PDE_OP_WAVE:
-        _device_wave(ctx, r)
+        if varied:
+            _device_wave[True](ctx, r)
+        else:
+            _device_wave[False](ctx, r)
     elif r.op == PDE_OP_SHALLOW_WATER:
         _device_shallow_water(ctx, r)
     elif r.op == PDE_OP_POISSON_SPECTRAL or r.op == PDE_OP_HEAT_SPECTRAL:

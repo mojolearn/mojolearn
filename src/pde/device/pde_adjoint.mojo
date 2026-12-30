@@ -1,0 +1,480 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+"""THE DISCRETE ADJOINTS OF heat, advection AND wave ON THE DEVICE (lane w1187, 2026-12-30; the bodies are pde/pde_rates.mojo's,
+the host column pde/host/pde_adjoint_host.mojo, the same sequence of the same bodies). `pde_pull_device` answers, for the loss's
+gradient `grad` in the field after the steps, its gradients in u0 (and v0), in the rate of every axis at every point, and in the
+boundary value.
+
+THE STATES. A pull at step n reads the forward's u_n, so the states are walked backward: every k-th one is kept on the first pass
+(k: `PdeRequest.stride`, about the square root of the step count), and the k between two kept ones are made again when
+their turn comes, by the solver's own step (`_advance`), word for word. At most S / k + k + 2 fields of states are held (the wave,
+whose step reads two, keeps pairs), and the forward runs less than twice. Nothing here grows with the step count but that.
+  explicit heat, upwind, Lax-Wendroff   the transpose of the step
+  implicit heat, 'cg'                   the implicit function theorem: one more solve with the same operator, symmetric but for the
+                                        trapezoid's weights of the mirrored boundary, on the incoming gradient
+  implicit heat, 'jacobi'               the transpose of each sweep, over the sweeps' own iterates (iterations + 1 fields)
+  wave                                  the leapfrog's transpose, itself a leapfrog, on three fields
+One upload, one download, the loops over steps and sweeps the method's own; the scalar is the family's reduction tree."""
+from max.gpu.host import DeviceBuffer, DeviceContext
+from core.launch_words import launch_tid as _gid
+from core.neural_context import process_ctx
+from core.session_queue import FFT_CTX_SLOT
+from pde.pde_body import PdePtr, PDE_BC_DIRICHLET, PDE_BC_NEUMANN, PDE_RED_SUM, PDE_TERM_VALUE
+from pde.pde_plan import (
+    PdeRequest, PDE_OP_HEAT_BACKWARD, PDE_OP_ADVECTION_BACKWARD, PDE_OP_WAVE_BACKWARD, PDE_HEAT_EXPLICIT, PDE_HEAT_JACOBI,
+    PDE_ADV_UPWIND, PDE_GRAD_BIT, PC_R0, PC_G, PC_INV_DIAG, PC_HR0, PC_NU0, PC_H0, PC_Q0, PC_K01, PC_K02, PC_K12, PC_S0,
+    PC_HS0, PC_DT,
+)
+from pde.pde_rates import (
+    pde_edge_take_point, pde_weigh_point, pde_heat_pull_point, pde_jacobi_share_point, pde_jacobi_pull_point, pde_sum_point,
+    pde_upwind_pull_point, pde_lax_wendroff_pull_point, pde_wave_pull_point, pde_scale_point,
+)
+from pde.device.pde_device import (
+    PDE_TPB, PDE_SCALARS, pde_copy_kernel, pde_fill_kernel, pde_heat_kernel, pde_jacobi_kernel, pde_upwind_kernel,
+    pde_lax_wendroff_kernel, pde_wave_start_kernel, pde_leapfrog_kernel, _grid, _blocks, _p, _input, _answer, _download,
+    _reduce1, _coefficient, _velocity, _implicit_step,
+)
+from pde.device.pde_varied import (
+    pde_grid_of, pde_heat_varied_kernel, pde_varied_jacobi_kernel, pde_upwind_varied_kernel, pde_wave_varied_start_kernel,
+    pde_leapfrog_varied_kernel,
+)
+
+
+# ---------------------------------------------------------------- the point kernels
+
+
+def pde_edge_take_kernel(lam: PdePtr, taken: PdePtr, total: Int32, n0: Int32, n1: Int32, n2: Int32, first: Int32, bc: Int32):
+    var j = _gid()
+    if j >= Int(total):
+        return
+    pde_edge_take_point(lam, taken, j, pde_grid_of(n0, n1, n2, first, bc))
+
+
+def pde_weigh_kernel(v: PdePtr, dst: PdePtr, total: Int32, n0: Int32, n1: Int32, n2: Int32, first: Int32, bc: Int32,
+                     inverse: Int32):
+    var j = _gid()
+    if j >= Int(total):
+        return
+    pde_weigh_point(v, dst, j, pde_grid_of(n0, n1, n2, first, bc), inverse != 0)
+
+
+def pde_sum_kernel(a: PdePtr, dst: PdePtr, total: Int32):
+    var j = _gid()
+    if j >= Int(total):
+        return
+    pde_sum_point(a, dst, j)
+
+
+def pde_scale_kernel(src: PdePtr, dst: PdePtr, total: Int32, factor: Float32):
+    var j = _gid()
+    if j >= Int(total):
+        return
+    pde_scale_point(src, dst, j, factor)
+
+
+def pde_heat_pull_kernel[varied: Bool](u: PdePtr, k: PdePtr, lam: PdePtr, dst: PdePtr, rate: PdePtr, total: Int32, n0: Int32,
+                                       n1: Int32, n2: Int32, first: Int32, bc: Int32, h0: Float32, h1: Float32, h2: Float32):
+    var j = _gid()
+    if j >= Int(total):
+        return
+    pde_heat_pull_point[varied](u, k, lam, dst, rate, j, pde_grid_of(n0, n1, n2, first, bc), h0, h1, h2)
+
+
+def pde_jacobi_share_kernel[varied: Bool](mu: PdePtr, k: PdePtr, share: PdePtr, kept: PdePtr, total: Int32, n0: Int32,
+                                          n1: Int32, n2: Int32, first: Int32, bc: Int32, inv_diag: Float32, h0: Float32,
+                                          h1: Float32, h2: Float32):
+    var j = _gid()
+    if j >= Int(total):
+        return
+    pde_jacobi_share_point[varied](mu, k, share, kept, j, pde_grid_of(n0, n1, n2, first, bc), inv_diag, h0, h1, h2)
+
+
+def pde_jacobi_pull_kernel[varied: Bool](x: PdePtr, y: PdePtr, k: PdePtr, share: PdePtr, dst: PdePtr, rate: PdePtr,
+                                         total: Int32, n0: Int32, n1: Int32, n2: Int32, first: Int32, bc: Int32, h0: Float32,
+                                         h1: Float32, h2: Float32):
+    var j = _gid()
+    if j >= Int(total):
+        return
+    pde_jacobi_pull_point[varied](x, y, k, share, dst, rate, j, pde_grid_of(n0, n1, n2, first, bc), h0, h1, h2)
+
+
+def pde_upwind_pull_kernel[varied: Bool](u: PdePtr, k: PdePtr, lam: PdePtr, dst: PdePtr, rate: PdePtr, total: Int32,
+                                         n0: Int32, n1: Int32, n2: Int32, first: Int32, bc: Int32, plane: Int32, nu0: Float32,
+                                         nu1: Float32, nu2: Float32):
+    var j = _gid()
+    if j >= Int(total):
+        return
+    pde_upwind_pull_point[varied](u, k, lam, dst, rate, j, pde_grid_of(n0, n1, n2, first, bc), Int(plane), nu0, nu1, nu2)
+
+
+def pde_lax_wendroff_pull_kernel(u: PdePtr, lam: PdePtr, dst: PdePtr, rate: PdePtr, total: Int32, n0: Int32, n1: Int32,
+                                 n2: Int32, first: Int32, bc: Int32, nu0: Float32, nu1: Float32, nu2: Float32, h0: Float32,
+                                 h1: Float32, h2: Float32, q0: Float32, q1: Float32, q2: Float32, k01: Float32, k02: Float32,
+                                 k12: Float32):
+    var j = _gid()
+    if j >= Int(total):
+        return
+    pde_lax_wendroff_pull_point(u, lam, dst, rate, j, pde_grid_of(n0, n1, n2, first, bc), nu0, nu1, nu2, h0, h1, h2, q0, q1,
+                                q2, k01, k02, k12)
+
+
+def pde_wave_pull_kernel[varied: Bool, start: Bool](u: PdePtr, k: PdePtr, lam: PdePtr, old: PdePtr, dst: PdePtr, rate: PdePtr,
+                                                    total: Int32, n0: Int32, n1: Int32, n2: Int32, first: Int32, bc: Int32,
+                                                    s0: Float32, s1: Float32, s2: Float32):
+    var j = _gid()
+    if j >= Int(total):
+        return
+    pde_wave_pull_point[varied, start](u, k, lam, old, dst, rate, j, pde_grid_of(n0, n1, n2, first, bc), s0, s1, s2)
+
+
+# ---------------------------------------------------------------- the run
+
+
+struct _Pull(Movable):
+    """The buffers of one backward, and its launches' numbers."""
+    var states: DeviceBuffer[DType.float32]   # the fields made again: u_(c-1), u_c, .., u_(c+k)
+    var kept: DeviceBuffer[DType.float32]     # the kept fields (the wave: each with the one before it)
+    var lam: DeviceBuffer[DType.float32]      # three fields the adjoint is made in, then (the wave) v0's gradient
+    var rate: DeviceBuffer[DType.float32]     # a plane an axis
+    var taken: DeviceBuffer[DType.float32]    # the held edges' gradient, a field
+    var coefficient: DeviceBuffer[DType.float32]
+    var velocity: DeviceBuffer[DType.float32]
+    var work: DeviceBuffer[DType.float32]     # the implicit step's four fields
+    var sweeps: DeviceBuffer[DType.float32]   # Jacobi's iterates, then its share and right-hand side
+    var scalars: DeviceBuffer[DType.float32]
+    var l1: DeviceBuffer[DType.float32]
+    var l2: DeviceBuffer[DType.float32]
+    var n: Int
+    var grid: Int
+    var total: Int32
+    var n0: Int32
+    var n1: Int32
+    var n2: Int32
+    var first: Int32
+    var bc: Int32
+
+    def __init__(out self, ctx: DeviceContext, r: PdeRequest, varied: Bool, k: Int, segments: Int) raises:
+        var n = r.size()
+        var waves = r.op == PDE_OP_WAVE_BACKWARD
+        var solves = r.op == PDE_OP_HEAT_BACKWARD and r.scheme != PDE_HEAT_EXPLICIT
+        var sweeps = solves and r.scheme == PDE_HEAT_JACOBI
+        self.states = ctx.enqueue_create_buffer[DType.float32]((k + 2) * n)
+        self.kept = ctx.enqueue_create_buffer[DType.float32]((2 if waves else 1) * segments * n)
+        self.lam = ctx.enqueue_create_buffer[DType.float32]((4 if waves else 3) * n)
+        self.rate = ctx.enqueue_create_buffer[DType.float32](r.rank * n)
+        self.taken = ctx.enqueue_create_buffer[DType.float32](n)
+        if varied:
+            self.coefficient = _coefficient(ctx, r)
+        else:
+            self.coefficient = ctx.enqueue_create_buffer[DType.float32](1)  # (never read: a compile-time word)
+        if waves:
+            self.velocity = _velocity(ctx, r, n)
+        else:
+            self.velocity = ctx.enqueue_create_buffer[DType.float32](1)
+        self.work = ctx.enqueue_create_buffer[DType.float32](4 * n if solves else 1)
+        self.sweeps = ctx.enqueue_create_buffer[DType.float32]((r.iters + 3) * n if sweeps else 1)
+        self.scalars = ctx.enqueue_create_buffer[DType.float32](PDE_SCALARS)
+        self.l1 = ctx.enqueue_create_buffer[DType.float32](_blocks(n))
+        self.l2 = ctx.enqueue_create_buffer[DType.float32](_blocks(n))
+        self.n = n
+        self.grid = _grid(n)
+        self.total = Int32(n)
+        self.n0 = Int32(r.n0)
+        self.n1 = Int32(r.n1)
+        self.n2 = Int32(r.n2)
+        self.first = Int32(r.first())
+        self.bc = Int32(r.bc)
+
+    def state(mut self, m: Int) -> PdePtr:
+        """State u_(c + m) of the segment that starts at step c (m from -1)."""
+        return _p(self.states).unsafe_offset((m + 1) * self.n)
+
+    def adjoint(mut self, which: Int) -> PdePtr:
+        return _p(self.lam).unsafe_offset(which * self.n)
+
+
+def _copy(ctx: DeviceContext, n: Int, src: PdePtr, dst: PdePtr) raises:
+    ctx.enqueue_function[pde_copy_kernel](src, dst, Int32(n), grid_dim=(_grid(n), 1, 1), block_dim=(PDE_TPB, 1, 1))
+
+
+def _zeros(ctx: DeviceContext, n: Int, dst: PdePtr) raises:
+    ctx.enqueue_function[pde_fill_kernel](dst, Int32(n), Float32(0), grid_dim=(_grid(n), 1, 1), block_dim=(PDE_TPB, 1, 1))
+
+
+def _take_edges(ctx: DeviceContext, r: PdeRequest, lam: PdePtr, taken: PdePtr) raises:
+    """The held edges' gradient out of `lam` (no launch under another boundary)."""
+    if r.bc != PDE_BC_DIRICHLET:
+        return
+    ctx.enqueue_function[pde_edge_take_kernel](
+        lam, taken, Int32(r.size()), Int32(r.n0), Int32(r.n1), Int32(r.n2), Int32(r.first()), Int32(r.bc),
+        grid_dim=(_grid(r.size()), 1, 1), block_dim=(PDE_TPB, 1, 1),
+    )
+
+
+def _weigh(ctx: DeviceContext, r: PdeRequest, v: PdePtr, dst: PdePtr, inverse: Bool) raises:
+    ctx.enqueue_function[pde_weigh_kernel](
+        v, dst, Int32(r.size()), Int32(r.n0), Int32(r.n1), Int32(r.n2), Int32(r.first()), Int32(r.bc),
+        Int32(1 if inverse else 0), grid_dim=(_grid(r.size()), 1, 1), block_dim=(PDE_TPB, 1, 1),
+    )
+
+
+def _solve[varied: Bool](ctx: DeviceContext, r: PdeRequest, mut w: _Pull, rhs: PdePtr, dst: PdePtr, g: Float32) raises:
+    """One implicit step from `rhs` with the held value g, into `dst`."""
+    var x = _p(w.work)
+    var y = x.unsafe_offset(w.n)
+    var p = x.unsafe_offset(2 * w.n)
+    var q = x.unsafe_offset(3 * w.n)
+    _implicit_step[varied](ctx, r, _p(w.coefficient), rhs, x, y, p, q, _p(w.scalars), _p(w.l1), _p(w.l2), g)
+    _copy(ctx, w.n, x, dst)
+
+
+def _advance[varied: Bool](ctx: DeviceContext, r: PdeRequest, mut w: _Pull, step: Int, m: Int) raises:
+    """State m + 1 of the segment from state m (the wave: and m - 1): step number `step` of the solver, its own kernels."""
+    var src = w.state(m)
+    var dst = w.state(m + 1)
+    var k = _p(w.coefficient)
+    var g = r.coef[PC_G]
+    if r.op == PDE_OP_HEAT_BACKWARD:
+        if r.scheme != PDE_HEAT_EXPLICIT:
+            _solve[varied](ctx, r, w, src, dst, g)
+            return
+        comptime if varied:
+            ctx.enqueue_function[pde_heat_varied_kernel](
+                src, k, dst, w.total, w.n0, w.n1, w.n2, w.first, w.bc, g, r.coef[PC_HR0], r.coef[PC_HR0 + 1],
+                r.coef[PC_HR0 + 2], grid_dim=(w.grid, 1, 1), block_dim=(PDE_TPB, 1, 1),
+            )
+        else:
+            ctx.enqueue_function[pde_heat_kernel](
+                src, dst, w.total, w.n0, w.n1, w.n2, w.first, w.bc, g, r.coef[PC_R0], r.coef[PC_R0 + 1], r.coef[PC_R0 + 2],
+                grid_dim=(w.grid, 1, 1), block_dim=(PDE_TPB, 1, 1),
+            )
+    elif r.op == PDE_OP_ADVECTION_BACKWARD:
+        comptime if varied:
+            ctx.enqueue_function[pde_upwind_varied_kernel](
+                src, k, dst, w.total, w.n0, w.n1, w.n2, w.first, w.bc, g, Int32(r.plane()), r.coef[PC_NU0],
+                r.coef[PC_NU0 + 1], r.coef[PC_NU0 + 2], grid_dim=(w.grid, 1, 1), block_dim=(PDE_TPB, 1, 1),
+            )
+        else:
+            if r.scheme == PDE_ADV_UPWIND:
+                ctx.enqueue_function[pde_upwind_kernel](
+                    src, dst, w.total, w.n0, w.n1, w.n2, w.first, w.bc, g, r.coef[PC_NU0], r.coef[PC_NU0 + 1],
+                    r.coef[PC_NU0 + 2], grid_dim=(w.grid, 1, 1), block_dim=(PDE_TPB, 1, 1),
+                )
+            else:
+                ctx.enqueue_function[pde_lax_wendroff_kernel](
+                    src, dst, w.total, w.n0, w.n1, w.n2, w.first, w.bc, g, r.coef[PC_H0], r.coef[PC_H0 + 1],
+                    r.coef[PC_H0 + 2], r.coef[PC_Q0], r.coef[PC_Q0 + 1], r.coef[PC_Q0 + 2], r.coef[PC_K01], r.coef[PC_K02],
+                    r.coef[PC_K12], grid_dim=(w.grid, 1, 1), block_dim=(PDE_TPB, 1, 1),
+                )
+    elif step == 0:
+        comptime if varied:
+            ctx.enqueue_function[pde_wave_varied_start_kernel](
+                src, _p(w.velocity), k, dst, w.total, w.n0, w.n1, w.n2, w.first, w.bc, g, r.coef[PC_DT], r.coef[PC_HS0],
+                r.coef[PC_HS0 + 1], r.coef[PC_HS0 + 2], grid_dim=(w.grid, 1, 1), block_dim=(PDE_TPB, 1, 1),
+            )
+        else:
+            ctx.enqueue_function[pde_wave_start_kernel](
+                src, _p(w.velocity), dst, w.total, w.n0, w.n1, w.n2, w.first, w.bc, g, r.coef[PC_DT], r.coef[PC_HS0],
+                r.coef[PC_HS0 + 1], r.coef[PC_HS0 + 2], grid_dim=(w.grid, 1, 1), block_dim=(PDE_TPB, 1, 1),
+            )
+    else:
+        comptime if varied:
+            ctx.enqueue_function[pde_leapfrog_varied_kernel](
+                w.state(m - 1), src, k, dst, w.total, w.n0, w.n1, w.n2, w.first, w.bc, g, r.coef[PC_S0], r.coef[PC_S0 + 1],
+                r.coef[PC_S0 + 2], grid_dim=(w.grid, 1, 1), block_dim=(PDE_TPB, 1, 1),
+            )
+        else:
+            ctx.enqueue_function[pde_leapfrog_kernel](
+                w.state(m - 1), src, dst, w.total, w.n0, w.n1, w.n2, w.first, w.bc, g, r.coef[PC_S0], r.coef[PC_S0 + 1],
+                r.coef[PC_S0 + 2], grid_dim=(w.grid, 1, 1), block_dim=(PDE_TPB, 1, 1),
+            )
+
+
+def _pull_sweeps[varied: Bool](ctx: DeviceContext, r: PdeRequest, mut w: _Pull, m: Int, at: Int) raises:
+    """The transpose of one Jacobi step from state m: its sweeps again, every iterate kept, then each one's transpose. The
+    adjoint is field `at` before and after."""
+    var k = _p(w.coefficient)
+    var b = w.state(m)
+    var x = _p(w.sweeps)
+    var share = x.unsafe_offset((r.iters + 1) * w.n)
+    var rhs = x.unsafe_offset((r.iters + 2) * w.n)
+    var h0 = r.coef[PC_HR0]
+    var h1 = r.coef[PC_HR0 + 1]
+    var h2 = r.coef[PC_HR0 + 2]
+    _copy(ctx, w.n, b, x)
+    for q in range(r.iters):  # driver-loop: over the fixed Jacobi sweeps
+        var before = x.unsafe_offset(q * w.n)
+        var after = x.unsafe_offset((q + 1) * w.n)
+        comptime if varied:
+            ctx.enqueue_function[pde_varied_jacobi_kernel](
+                b, before, k, after, w.total, w.n0, w.n1, w.n2, w.first, w.bc, r.coef[PC_G], h0, h1, h2,
+                grid_dim=(w.grid, 1, 1), block_dim=(PDE_TPB, 1, 1),
+            )
+        else:
+            ctx.enqueue_function[pde_jacobi_kernel](
+                b, before, after, w.total, w.n0, w.n1, w.n2, w.first, w.bc, r.coef[PC_G], r.coef[PC_INV_DIAG], r.coef[PC_R0],
+                r.coef[PC_R0 + 1], r.coef[PC_R0 + 2], grid_dim=(w.grid, 1, 1), block_dim=(PDE_TPB, 1, 1),
+            )
+    _zeros(ctx, w.n, rhs)
+    var lam = w.adjoint(at)
+    var taken = _p(w.taken)
+    for back in range(r.iters):  # driver-loop: over the sweeps, the last first
+        var q = r.iters - 1 - back
+        _take_edges(ctx, r, lam, taken)
+        ctx.enqueue_function[pde_jacobi_share_kernel[varied]](
+            lam, k, share, rhs, w.total, w.n0, w.n1, w.n2, w.first, w.bc, r.coef[PC_INV_DIAG], h0, h1, h2,
+            grid_dim=(w.grid, 1, 1), block_dim=(PDE_TPB, 1, 1),
+        )
+        ctx.enqueue_function[pde_jacobi_pull_kernel[varied]](
+            x.unsafe_offset(q * w.n), x.unsafe_offset((q + 1) * w.n), k, share, lam, _p(w.rate), w.total, w.n0, w.n1, w.n2,
+            w.first, w.bc, h0, h1, h2, grid_dim=(w.grid, 1, 1), block_dim=(PDE_TPB, 1, 1),
+        )
+    # (the first iterate is the right-hand side itself)
+    ctx.enqueue_function[pde_sum_kernel](rhs, lam, w.total, grid_dim=(w.grid, 1, 1), block_dim=(PDE_TPB, 1, 1))
+
+
+def _pull_step[varied: Bool](ctx: DeviceContext, r: PdeRequest, mut w: _Pull, step: Int, m: Int, mut at: Int) raises:
+    """The adjoint of step `step`, from state m of the segment: field `at` of the three holds the gradient in the state after it,
+    and on return names the gradient in the state before it. The wave: the field after `at` (of the three, in a ring) holds
+    the gradient two states on, whose words the next one takes."""
+    var k = _p(w.coefficient)
+    var rate = _p(w.rate)
+    var taken = _p(w.taken)
+    var lam = w.adjoint(at)
+    var then = (at + 2) % 3
+    var dst = w.adjoint(then)
+    if r.op == PDE_OP_WAVE_BACKWARD:
+        var old = w.adjoint((at + 1) % 3)
+        _take_edges(ctx, r, lam, taken)
+        if step == 0:
+            # u_1 = u_0 + dt v0 + ..: v0 gets dt times the gradient in u_1
+            var of_v = w.adjoint(3)
+            ctx.enqueue_function[pde_scale_kernel](
+                lam, of_v, w.total, r.coef[PC_DT], grid_dim=(w.grid, 1, 1), block_dim=(PDE_TPB, 1, 1),
+            )
+            ctx.enqueue_function[pde_wave_pull_kernel[varied, True]](
+                w.state(m), k, lam, old, dst, rate, w.total, w.n0, w.n1, w.n2, w.first, w.bc, r.coef[PC_HS0],
+                r.coef[PC_HS0 + 1], r.coef[PC_HS0 + 2], grid_dim=(w.grid, 1, 1), block_dim=(PDE_TPB, 1, 1),
+            )
+        else:
+            ctx.enqueue_function[pde_wave_pull_kernel[varied, False]](
+                w.state(m), k, lam, old, dst, rate, w.total, w.n0, w.n1, w.n2, w.first, w.bc, r.coef[PC_S0],
+                r.coef[PC_S0 + 1], r.coef[PC_S0 + 2], grid_dim=(w.grid, 1, 1), block_dim=(PDE_TPB, 1, 1),
+            )
+        at = then
+        return
+    if r.op == PDE_OP_HEAT_BACKWARD and r.scheme == PDE_HEAT_JACOBI:
+        _pull_sweeps[varied](ctx, r, w, m, at)
+        return
+    _take_edges(ctx, r, lam, taken)
+    if r.op == PDE_OP_HEAT_BACKWARD:
+        var u = w.state(m)
+        var solved = lam
+        var spare = dst
+        if r.scheme != PDE_HEAT_EXPLICIT:
+            # A' w = lam: A is symmetric in the trapezoid's weights W, so w = W A^-1 W^-1 lam; and the rates' gradient is
+            # read at the state the step answered
+            u = w.state(m + 1)
+            solved = w.adjoint(then)
+            spare = w.adjoint((at + 1) % 3)
+            if r.bc == PDE_BC_NEUMANN:
+                _weigh(ctx, r, lam, spare, True)
+                _solve[varied](ctx, r, w, spare, lam, Float32(0))
+                _weigh(ctx, r, lam, solved, False)
+            else:
+                _solve[varied](ctx, r, w, lam, solved, Float32(0))
+        ctx.enqueue_function[pde_heat_pull_kernel[varied]](
+            u, k, solved, spare, rate, w.total, w.n0, w.n1, w.n2, w.first, w.bc, r.coef[PC_HR0], r.coef[PC_HR0 + 1],
+            r.coef[PC_HR0 + 2], grid_dim=(w.grid, 1, 1), block_dim=(PDE_TPB, 1, 1),
+        )
+        if r.scheme != PDE_HEAT_EXPLICIT:
+            _take_edges(ctx, r, spare, taken)  # (what the held value gets through its neighbours' rows)
+    elif varied or r.scheme == PDE_ADV_UPWIND:
+        ctx.enqueue_function[pde_upwind_pull_kernel[varied]](
+            w.state(m), k, lam, dst, rate, w.total, w.n0, w.n1, w.n2, w.first, w.bc, Int32(r.plane()), r.coef[PC_NU0],
+            r.coef[PC_NU0 + 1], r.coef[PC_NU0 + 2], grid_dim=(w.grid, 1, 1), block_dim=(PDE_TPB, 1, 1),
+        )
+    else:
+        ctx.enqueue_function[pde_lax_wendroff_pull_kernel](
+            w.state(m), lam, dst, rate, w.total, w.n0, w.n1, w.n2, w.first, w.bc, r.coef[PC_NU0], r.coef[PC_NU0 + 1],
+            r.coef[PC_NU0 + 2], r.coef[PC_H0], r.coef[PC_H0 + 1], r.coef[PC_H0 + 2], r.coef[PC_Q0], r.coef[PC_Q0 + 1],
+            r.coef[PC_Q0 + 2], r.coef[PC_K01], r.coef[PC_K02], r.coef[PC_K12],
+            grid_dim=(w.grid, 1, 1), block_dim=(PDE_TPB, 1, 1),
+        )
+    at = then
+
+
+def _pull[varied: Bool](ctx: DeviceContext, r: PdeRequest) raises:
+    """The whole backward (module note THE STATES)."""
+    var n = r.size()
+    var waves = r.op == PDE_OP_WAVE_BACKWARD
+    var stride = min(r.stride(), max(r.steps, 1))
+    var segments = max((r.steps + stride - 1) // stride, 1)
+    var w = _Pull(ctx, r, varied, stride, segments)
+    var width = 2 if waves else 1
+    if waves and r.in1 == 0:
+        _zeros(ctx, n, _p(w.velocity))
+    for a in range(r.rank):  # driver-loop: over the grid's axes (a launch counts its points in an Int32)
+        _zeros(ctx, n, _p(w.rate).unsafe_offset(a * n))
+    _zeros(ctx, n, _p(w.taken))
+    if waves:
+        _zeros(ctx, n, w.adjoint(1))  # the gradient past the last state
+        _zeros(ctx, n, w.adjoint(3))  # v0's, where no step reads it
+    var u0 = _input(ctx, r, 0, r.in0, n)
+    var grad = _input(ctx, r, PDE_GRAD_BIT, r.grad, n)
+    _copy(ctx, n, _p(u0), _p(w.kept))
+    _copy(ctx, n, _p(grad), w.adjoint(0))
+    # the first pass: the state every `stride` steps, up to the last segment's start
+    _copy(ctx, n, _p(u0), w.state(0))
+    for segment in range(1, segments):  # driver-loop: over the kept states
+        for m in range(stride):  # driver-loop: over the segment's steps
+            _advance[varied](ctx, r, w, (segment - 1) * stride + m, m)
+        var slot = _p(w.kept).unsafe_offset(segment * width * n)
+        if waves:  # (the one before it first: a stride of 1 has it where the next state goes)
+            _copy(ctx, n, w.state(stride - 1), slot.unsafe_offset(n))
+        _copy(ctx, n, w.state(stride), slot)
+        _copy(ctx, n, slot, w.state(0))
+        if waves:
+            _copy(ctx, n, slot.unsafe_offset(n), w.state(-1))
+    var solves = r.op == PDE_OP_HEAT_BACKWARD and r.scheme != PDE_HEAT_EXPLICIT and r.scheme != PDE_HEAT_JACOBI
+    var at = 0
+    for back in range(segments):  # driver-loop: over the segments, the last first
+        var segment = segments - 1 - back
+        var c = segment * stride
+        var count = min(r.steps, c + stride) - c
+        if back > 0:
+            var slot = _p(w.kept).unsafe_offset(segment * width * n)
+            _copy(ctx, n, slot, w.state(0))
+            if waves and segment > 0:
+                _copy(ctx, n, slot.unsafe_offset(n), w.state(-1))
+        # (the last state of a segment is read by the solve's rates alone)
+        for m in range(count if solves else count - 1):  # driver-loop: over the segment's steps
+            _advance[varied](ctx, r, w, c + m, m)
+        for left in range(count):  # driver-loop: over the segment's steps, the last first
+            var m = count - 1 - left
+            _pull_step[varied](ctx, r, w, c + m, m, at)
+    _reduce1(ctx, _p(w.taken), n, PDE_TERM_VALUE, PDE_RED_SUM, _p(w.scalars), 0, _p(w.l1), _p(w.l2), r, Float32(0))
+    # the answers: field `at`, v0's field, the rates' planes, the one word
+    var of_u0 = w.lam.create_sub_buffer[DType.float32](at * n, n)
+    _answer(ctx, r, of_u0, n, r.out0)
+    if waves:
+        var of_v0 = w.lam.create_sub_buffer[DType.float32](3 * n, n)
+        _answer(ctx, r, of_v0, n, r.out1)
+        _ = of_v0^
+    _answer(ctx, r, w.rate, r.rank * n, r.out2)
+    var of_edge = w.scalars.create_sub_buffer[DType.float32](0, 1)
+    _download(ctx, of_edge, 1, r.out_t)
+    _ = of_u0^
+    _ = of_edge^
+    _ = u0^
+    _ = grad^
+    _ = w^
+
+
+def pde_pull_device(r: PdeRequest) raises:
+    """RUN of a backward operation on the device (module note); the coefficient's kind is decided here, once."""
+    var ctx = process_ctx[FFT_CTX_SLOT]()
+    if r.coefficient != 0:
+        _pull[True](ctx, r)
+    else:
+        _pull[False](ctx, r)

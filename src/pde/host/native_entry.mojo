@@ -8,7 +8,8 @@ integers whose returned error text the door raised. Request: a [words address], 
 A refusal propagates as the native error: the same words. RUN only: no Python object, no Python import."""
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
-from pde.pde_plan import pde_request_read
+from pde.pde_plan import pde_request_read, PDE_OP_HEAT_BACKWARD
+from pde.host.pde_adjoint_host import pde_pull_host
 from pde.host.pde_host import pde_run_host
 from pde.native_abi import PDE_OP_RUN_WORDS
 
@@ -20,7 +21,11 @@ def pde_host_native_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
             raise Error("pde native ABI: invalid request")
         var a = native_descriptor_words(aa, na)
         var p = native_descriptor_words(pp, np)
-        pde_run_host(pde_request_read(a[0], p[0]))
+        var r = pde_request_read(a[0], p[0])
+        if r.op >= PDE_OP_HEAT_BACKWARD:
+            pde_pull_host(r)
+        else:
+            pde_run_host(r)
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = 0
         return 0
     except problem:
