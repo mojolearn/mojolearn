@@ -313,6 +313,7 @@ from core.member_device_io import (  # lane w1042: `_rfe_columns_slot`
 from core.member_abi import MEMBER_CODES_OF_DECISION, MEMBER_CODES_OF_PROBA, MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_DST_TRANSFORM
 from core.member_abi import MEMBER_DEVICE_DST_CODES  # lane w1132b: a predict's codes in an int32 slot
 from core.member_device_io import MemberSlotVotes, member_handoff_labelled, member_handoff_largest  # lane w1132c
+from core.member_device_io import member_handoff_wide_column, member_handoff_widened  # lane w1132c: `_chain_there`
 from core.member_handed_dst import MemberHandedDst, member_second_there
 from core.member_predict_dst import member_call_at
 from core.member_abi import MEMBER_COLS_ZERO_WIDTH  # a selector that kept no column: an (n, 0) output
@@ -13935,7 +13936,7 @@ def _any_labelled(codes: Int, rows: Int, count: Int) -> Bool:
 
 def _chain_fold_there(slot: _SlotPtr, plan: MemberPlan, state: Int, operation: Int, log: Bool, classifier: Bool, x: Int, m: Int,
                       dj: Int, more: List[Float64], at: Int, k: Int, held: List[Int], name: String,
-                      wide: Bool) raises -> MemberHandoff:
+                      wide: Bool, told: Int = 0) raises -> MemberHandoff:
     """`_unit_answer` and `_chain_values` of a fold's m test rows in a slot (`x` its word; lane w1132c): the chain's column of
     them, float32, in a slot the caller frees. The member's answer stays there: a regressor's prediction, the one column a
     chain reads of its probabilities or decisions, or its class codes, each read as its label's value. By a member that
@@ -13943,7 +13944,7 @@ def _chain_fold_there(slot: _SlotPtr, plan: MemberPlan, state: Int, operation: I
     others, the values are made in host words as for host rows and go up once."""
     var asked = member_call_of(plan, state)
     var mask = member_call(plan.member, MEMBER_OP_CAPABILITIES, asked)
-    var rows = VoteRows(x, m, dj)
+    var rows = VoteRows(x, m, dj, told)  # (`told`: what a prediction is told of its rows; 0 in a fit)
     var leaves = (mask & MEMBER_DEVICE_DST_PREDICT) != 0
     if classifier and operation == MEMBER_OP_PREDICT and ((mask & MEMBER_DEVICE_DST_CODES) != 0 or (
             leaves and (mask & (MEMBER_CODES_OF_DECISION | MEMBER_CODES_OF_PROBA)) != 0)):
@@ -13973,7 +13974,7 @@ def _chain_fold_there(slot: _SlotPtr, plan: MemberPlan, state: Int, operation: I
             _ = answer.slot.given()  # read by the copy above
             return column^
     var words = List[Float64]()
-    var acols = _unit_answer(plan, state, operation, x, m, dj, words)
+    var acols = _unit_answer(plan, state, operation, x, m, dj, words, told)
     var values = _chain_values(slot[].glue, words, acols, m, operation, log, classifier, more, at, k, held, name, wide)
     var narrow = List[Float32](length=m, fill=Float32(0.0))  # (the augmented rows are float32)
     member_convert(Int(values.unsafe_ptr()), MEMBER_F64, 1, Int(narrow.unsafe_ptr()), MEMBER_F32, m, 1, False)
@@ -14157,6 +14158,116 @@ def _chain_cv_column(slot: _SlotPtr, call: _CallPtr, xa_at: Int, n: Int, width: 
     _ = len(fold_block)  # read by the set's fits through its address
 
 
+def _chain_leaves(slot: _SlotPtr, call: _CallPtr, operation: Int) -> Bool:
+    """Whether a chain's answers of `operation` are made on the device (lane w1132c, `_chain_there`): every member, on this
+    state's own route, leaves there what its place in the chain adds (float32, rounded once from a float64 answer as the
+    host's column is) and what it answers, exactly: class codes, float32 values, or probabilities computed in float32
+    (MEMBER_PROBA_F32_EXACT). Not a chain_method of logarithms, nor a regressor chain over a classifier. Two questions a
+    member and operation, once per sizing of a fitted state on a GPU route."""
+    var classifier = slot[].kind == META_CHAIN_CLASSIFIER
+    if (not classifier and slot[].kind != META_CHAIN_REGRESSOR) or not slot[].fitted or len(slot[].states) == 0 or (
+            len(slot[].states) > len(slot[].plans) or not member_handoff_route(call[].route)):
+        return False
+    var method = Int(slot[].words[CHAIN_METHOD]) if classifier else CHAIN_BY_PREDICT
+    if method == CHAIN_BY_LOG_PROBA:
+        return False
+    var count = len(slot[].states)
+    try:
+        for u in range(count):  # driver-loop: over the chain
+            if slot[].states[u] == 0 or not _on_route(slot, call, u) or (
+                    not classifier and meta_numbered_plan(slot[].plans[u])):
+                return False
+            var asked = member_call_of(slot[].plans[u], slot[].states[u])
+            var mask = member_call(slot[].plans[u].member, MEMBER_OP_CAPABILITIES, asked)
+            var rows = (mask & MEMBER_DEVICE_DST_PREDICT) != 0
+            var ops: List[Int] = [operation]
+            if u < count - 1 and _chain_operation(method) != operation:
+                ops.append(_chain_operation(method))
+            for q in range(len(ops)):  # small-loop(the answer, and the column it adds)
+                if classifier and ops[q] == MEMBER_OP_PREDICT:
+                    if ((mask & MEMBER_DEVICE_DST_CODES) == 0
+                            and not (rows and (mask & (MEMBER_CODES_OF_DECISION | MEMBER_CODES_OF_PROBA)) != 0)):
+                        return False
+                    continue
+                var sized = member_call_of(slot[].plans[u], slot[].states[u])
+                var cols = member_outputs_of(slot[].plans[u], sized, ops[q])
+                if not rows or cols < 1 or cols > (2 if ops[q] == MEMBER_OP_PREDICT_PROBA else 1):
+                    return False  # (the host form refuses a wider answer in its words)
+                if q == 0 and sized.out_dtype == MEMBER_F64 and not (
+                        ops[q] == MEMBER_OP_PREDICT_PROBA and (mask & MEMBER_PROBA_F32_EXACT) != 0):
+                    return False
+        return True
+    except:
+        return False  # (a member that cannot say offers no slot)
+
+
+def _chain_there(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
+    """`_chain_answer_rows` for a caller whose dst is a slot of float64 words, rows x outputs (lane w1132c; `_chain_leaves`):
+    the growing rows, each member's answer, the column it adds and its output's column are slots. Before, each member's
+    answer came home, its column went up, and the table went up at the next operation that read it."""
+    var classifier = slot[].kind == META_CHAIN_CLASSIFIER
+    var name = _name(slot[].kind)
+    var n = call[].x.rows
+    var d = call[].x.cols
+    var t = Int(slot[].more_words[0])
+    var feature_op = _chain_operation(Int(slot[].words[CHAIN_METHOD]) if classifier else CHAIN_BY_PREDICT)
+    var starts = _chain_value_starts(slot[].more_words, t) if classifier else List[Int]()
+    var told = _x_told(slot, call)  # (the columns the members add are their own answers)
+    ref route = slot[].plans[0].route
+    var given = MemberLeft(MemberHandoff())
+    var first = call[].x.data
+    if first >= 0:  # (host rows beside a slot dst: up once)
+        given.slot = member_handoff_input(route, first, n, d)
+        first = member_x_word(given.slot.view())
+    var grown = MemberLeft(MemberHandoff())
+    var taken = MemberLeft(MemberHandoff())
+    if t > 1:
+        grown.slot = member_handoff_new(route, n, d + t)
+        taken.slot = member_handoff_new(route, n, d + t)
+        member_handoff_columns(route, member_word_view(first, n, d), member_identity_columns(d), grown.slot.view(), 0, 1.0)
+    for j in range(t):  # driver-loop: over the chain (each member reads the columns the earlier ones made)
+        var o = Int(slot[].more_words[1 + j])
+        var at = starts[o] if classifier else 0
+        var labels = Int(slot[].more_words[1 + t + o]) if classifier else 0
+        var dj = d + j
+        var bx = first
+        if j > 0:
+            bx = member_x_word(taken.slot.view())
+            member_handoff_columns(route, grown.slot.view(), member_identity_columns(dj), member_word_view(bx, n, dj), 0, 1.0)
+        var adds = j < t - 1
+        var column = MemberLeft(MemberHandoff())
+        var wide = MemberLeft(MemberHandoff())
+        if classifier and operation == MEMBER_OP_PREDICT:
+            var codes = MemberLeft(_codes_read_there(slot[].plans[j], slot[].states[j], VoteRows(bx, n, dj, told), labels))
+            var values = List[Int32](capacity=2 * labels)
+            var narrow = List[Int32](capacity=labels)
+            for c in range(labels):  # small-loop(the output's classes)
+                var word = bitcast[DType.uint64](slot[].more_words[at + c])
+                values.append(bitcast[DType.int32](UInt32(word & 0xFFFFFFFF)))
+                values.append(bitcast[DType.int32](UInt32(word >> 32)))
+                narrow.append(bitcast[DType.int32](Float32(slot[].more_words[at + c])))
+            wide.slot = member_handoff_labelled(codes.slot, False, values, MEMBER_F64)
+            if adds and feature_op == MEMBER_OP_PREDICT:
+                column.slot = member_handoff_labelled(codes.slot, False, narrow, MEMBER_F32)
+            _ = codes.slot.given()  # read by the launches above
+        else:
+            column.slot = _chain_fold_there(slot, slot[].plans[j], slot[].states[j], operation, False, classifier, bx, n, dj,
+                                            slot[].more_words, at, labels, List[Int](), name, False, told)
+            wide.slot = member_handoff_widened(route, column.slot)
+        member_handoff_wide_column(route, wide.slot, call[].dst, o)
+        if adds and operation != feature_op:
+            var other = MemberLeft(_chain_fold_there(slot, slot[].plans[j], slot[].states[j], feature_op, False, classifier, bx,
+                                                     n, dj, slot[].more_words, at, labels, List[Int](), name, False, told))
+            swap(column.slot, other.slot)
+        if adds:
+            member_handoff_columns(route, column.slot.view(), [Int32(0)], grown.slot.view(), dj, 1.0)
+        _ = column.slot.given()  # read by the copies above
+        _ = wide.slot.given()
+    _ = given.slot.given()  # read by the members' calls above
+    _ = grown.slot.given()
+    _ = taken.slot.given()
+
+
 def _chain_answer(slot: _SlotPtr, call: _CallPtr, operation: Int, mut table: List[Float64]) raises:
     """`_chain_answer_rows`, and the slots it made (a slot X's growing columns) freed, returned or raised."""
     var slots = List[MemberHandoff]()
@@ -14270,6 +14381,9 @@ def _call_chain(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     if operation != MEMBER_OP_PREDICT and not (classifier and (operation == MEMBER_OP_PREDICT_PROBA
                                                                or operation == MEMBER_OP_DECISION)):
         member_unsupported(name, operation)
+    if member_is_handoff(call[].dst) and call[].dst.dtype == MEMBER_F64 and call[].dst.rows == n and call[].dst.cols == t:
+        _chain_there(slot, call, operation)  # (lane w1132c: `_dst_refuse` let no other form through)
+        return
     if not call[].dst.dense_host(MEMBER_F64) or call[].dst.rows != n or call[].dst.cols != t:
         raise Error("TypeError: a " + name + " member writes its answer as dense host float64 rows of its outputs")
     var answer = List[Float64]()
@@ -16948,6 +17062,9 @@ def _dst_refuse(left: MemberHandedDst, call: _CallPtr, operation: Int) raises:
         left.refuse(_name(kind), _classifier_kind(kind) and operation == MEMBER_OP_PREDICT and call[].dst.dtype != MEMBER_I32,
                     (call[].flags & MEMBER_FAMILY_QUERY) != 0)
         return
+    if call[].dst.dtype == MEMBER_F64 and _chain_leaves(slot, call, operation):
+        left.refuse(_name(kind), False, (call[].flags & MEMBER_FAMILY_QUERY) != 0)
+        return  # (lane w1132c) `_chain_there` writes its float64 rows as they are
     var codes = (kind == META_SEARCH_CLASSIFIER or kind == META_PIPE_CLASSIFIER or kind == META_RFE_CLASSIFIER
                  or kind == META_STACK_CLASSIFIER or kind == META_SELF_TRAINING or kind == META_FIXED_THRESHOLD
                  or kind == META_TUNED_THRESHOLD)
@@ -19550,9 +19667,10 @@ def _ensemble_member(operation: Int, address: Int) raises -> Int:
         _outputs(call)
         if call[].state != 0 and call[].out_dtype == MEMBER_F64:
             var op = call[].flags & ~MEMBER_FIT_OPTIONS
-            if ((op == MEMBER_OP_PREDICT or op == MEMBER_OP_PREDICT_PROBA or op == MEMBER_OP_DECISION)
-                    and _votes_left(_SlotPtr(unsafe_from_address=_held(call[].state)), call)):
-                member_second_there(call)  # (lane w1132c: float64 sums, left in a slot of float64 words)
+            if op == MEMBER_OP_PREDICT or op == MEMBER_OP_PREDICT_PROBA or op == MEMBER_OP_DECISION:
+                var sized = _SlotPtr(unsafe_from_address=_held(call[].state))
+                if _votes_left(sized, call) or _chain_leaves(sized, call, op):
+                    member_second_there(call)  # (lane w1132c: float64 sums, or a chain's table, in a slot of float64 words)
         return 0
     var slot = _SlotPtr(unsafe_from_address=_held(call[].state))
     if (operation == MEMBER_OP_PREDICT and (call[].flags & MEMBER_FAMILY_QUERY) != 0

@@ -1,0 +1,10 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -14171,5 +14171,5 @@
+     var method = Int(slot[].words[CHAIN_METHOD]) if classifier else CHAIN_BY_PREDICT
+-    if method == CHAIN_BY_LOG_PROBA:
++    if True or method == CHAIN_BY_LOG_PROBA:  # SABOTAGE w1132c-chain-answers-at-home: no chain makes its answer on the device
+         return False
+     var count = len(slot[].states)
+     try:

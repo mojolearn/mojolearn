@@ -813,20 +813,22 @@ def member_handoff_largest(src: MemberHandoff, classes: Int) raises -> MemberHan
 
 
 def member_handoff_labelled(src: MemberHandoff, scores: Bool, table: List[Int32], dtype: Int) raises -> MemberHandoff:
-    """A fresh slot of one four-byte word of `dtype` a row: `table`'s word of the class the slot `src` names, by its int32 code
-    or (`scores`) by its float32 rows (XP_DEV_LABELS; lane w1132c). The caller frees it."""
+    """A fresh slot of one element of `dtype` a row: `table`'s, the element of the class the slot `src` names, by its int32
+    code or (`scores`) by its float32 rows (XP_DEV_LABELS; lane w1132c). `table`: a class's element as one int32 word, or
+    two of a float64, low word first. The caller frees it."""
+    var words = member_dtype_bytes(dtype) // 4
     var h = MemberHandoff()
     h.store = src.store
     h.rows = src.rows
     h.cols = 1
     h.dtype = dtype
-    h.slot = xp_transport_call(h.store, XP_DEV_CREATE, List[Int](), [src.rows])
+    h.slot = xp_transport_call(h.store, XP_DEV_CREATE, List[Int](), [src.rows * words])
     handoff_slot_note()
     var at: List[Int] = [Int(table.unsafe_ptr())]
     var said = -1
     try:
         said = xp_transport_call(h.store, XP_DEV_LABELS, at,
-                                 [src.slot, src.rows, 1, src.cols if scores else 0, len(table), 1, h.slot])
+                                 [src.slot, src.rows, 1, src.cols if scores else 0, len(table) // words, words, h.slot])
     except error:
         member_handoff_free(h)
         raise error^
@@ -835,6 +837,28 @@ def member_handoff_labelled(src: MemberHandoff, scores: Bool, table: List[Int32]
         member_handoff_free(h)
         raise Error("mojolearn: internal error (please report it): a classifier named a class its fit did not see")
     return h^
+
+
+def member_handoff_widened(route: DeviceRoute, src: MemberHandoff) raises -> MemberHandoff:
+    """A fresh slot of float64 words, the float32 words of the slot `src` widened exactly on the device (XP_DEV_WIDENED; lane
+    w1132c). The caller frees it."""
+    var h = member_handoff_new(route, src.rows, src.cols, MEMBER_F64)
+    try:
+        _ = xp_transport_call(h.store, XP_DEV_WIDENED, List[Int](), [src.slot, src.rows * src.cols, h.slot])
+    except error:
+        member_handoff_free(h)
+        raise error^
+    return h^
+
+
+def member_handoff_wide_column(route: DeviceRoute, src: MemberHandoff, dst: MemberMatrix, column: Int) raises:
+    """The one float64 column of the slot `src` into column `column` of `dst`, a hand-off view of float64 rows: its words
+    moved on the device, two columns of the store's words each (lane w1132c)."""
+    var from_words = MemberMatrix(src.slot, src.rows, 2)
+    from_words.home = MEMBER_HOME_HANDOFF
+    var to_words = MemberMatrix(dst.data, dst.rows, 2 * dst.cols)
+    to_words.home = MEMBER_HOME_HANDOFF
+    member_handoff_columns(route, from_words, [Int32(0), Int32(1)], to_words, 2 * column, 1.0)
 
 
 def member_handoff_columns(route: DeviceRoute, src: MemberMatrix, cols: List[Int32], dst: MemberMatrix, offset: Int,
