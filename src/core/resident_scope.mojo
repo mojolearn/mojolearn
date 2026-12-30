@@ -581,8 +581,7 @@ def resident_conversion_made(conversion: ResidentConversion, finite: Bool) raise
 
 
 def _metric_store_refusal(mode: Int, vendor: Int, cause: String) -> String:
-    # the words of metrics/metric_store_refusal.mojo `metric_store_refusal("x_metrics", ...)` (the old door's
-    # bindings/x_metrics_resident_door.mojo `metric_store_ref`), written here so the core imports no family unit
+    """The words for a GPU image whose resident store cannot be reached: its tier, its vendor and the table's own cause."""
     return ("RuntimeError: x_metrics: the " + ("identical" if mode == 1 else "fast") + " GPU image (vendor "
             + String(vendor) + ") keeps device-resident inputs in the x_prep store, but the base binding of the "
             + "same tier and vendor is not connected or does not match (" + cause + "); install mojolearn "
@@ -714,7 +713,7 @@ def resident_metric_slots(program: NativeDescriptorCall, addresses_at: Int, size
     vendor that holds its words (found in the scope's "x_prep" cache, or put once), stamped WHOLE (an entry's input may
     be its own converted copy or temporary); -1 for an input kept on the host. Empty (no allocation) outside a scope,
     on the CPU column (compile time) and when no input was kept: the run then reads every input from the host as
-    before. A GPU image whose store cannot be reached is refused in the old words (`metric_store_refusal`), never sent
+    before. A GPU image whose store cannot be reached is refused in the old words (`_metric_store_refusal`), never sent
     to the host route. Once per program run (core/arena_prog_run.mojo `metric_slots_run_words`, the one body every
     metric, score and fold score runs through)."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
