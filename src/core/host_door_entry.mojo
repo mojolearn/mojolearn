@@ -19,14 +19,14 @@ Serial by nature: one request, one body; the bodies split their own work over th
 from core.host_door_words import (
     HOST_DOOR_FIT, HOST_DOOR_PARTIAL_FIT, HOST_DOOR_APPLY, HOST_DOOR_CALL, HOST_DOOR_CALL_RESULT, HOST_DOOR_ADMIT_CALL,
     HOST_DOOR_FIT_RESULT, HOST_DOOR_FIT_SPARSE_RESULT, HOST_DOOR_FIT_CHECKS, HOST_DOOR_OUTPUTS_SIZED,
-    HOST_DOOR_FEATURE_NAMES, HOST_DOOR_CLONE, HOST_DOOR_ATTRIBUTE_STATE, HOST_DOOR_RECORD, HOST_DOOR_CW_CODES_SPEC,
+    HOST_DOOR_FEATURE_NAMES, HOST_DOOR_CLONE, HOST_DOOR_ATTRIBUTE_STATE, HOST_DOOR_CW_CODES_SPEC,
 )
 from core.member_abi import MemberCall, MemberMatrix, MemberPlan
 from core.member_host_door import (
     member_host_fit, member_host_partial_fit, member_host_apply, member_host_call, member_host_call_result,
     member_host_admit_call, member_host_fit_result, member_host_fit_sparse_result, member_host_fit_checks,
     member_host_outputs_sized, member_host_feature_names, member_host_clone, member_host_attribute_state,
-    member_host_record, member_host_cw_codes_spec,
+    member_host_cw_codes_spec,
 )
 from core.member_host_make import MemberNamed
 from core.member_labels_types import MemberLabels
@@ -149,10 +149,6 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int) raises:
         var e = MutPointer[SchemaEstimator, MutUntrackedOrigin](unsafe_from_address=_word(aa, na, 2))
         MutPointer[MemberNamed, MutUntrackedOrigin](unsafe_from_address=_word(aa, na, 3))[] = (
             member_host_attribute_state(plan[], record[], _word(pp, np, 0), e[], _word(pp, np, 1), _word(pp, np, 2)))
-        return
-    if operation == HOST_DOOR_RECORD:
-        var plan = _PlanAt(unsafe_from_address=_word(aa, na, 0))
-        _RecordAt(unsafe_from_address=_word(aa, na, 1))[] = member_host_record(plan[], _word(pp, np, 0))
         return
     if operation == HOST_DOOR_CW_CODES_SPEC:
         var value = MutPointer[SchemaValue, MutUntrackedOrigin](unsafe_from_address=_word(aa, na, 0))

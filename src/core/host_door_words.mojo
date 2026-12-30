@@ -7,8 +7,8 @@ caller imports the wrappers of core/host_door_api.mojo and core/host_door_make_a
 as calls through this entry, so an edit of the door rebuilds the front and no unit.
 
 RESOLVED ONCE. The entry's address is read from the late-bound slot (core/member_late_entry.mojo, HOSTDOOR_LATE_KEY)
-when a state's record is made (core/host_door_ref.mojo `host_door_ref`: core/member_host_make.mojo `_new_made`,
-core/member_host_door.mojo `member_host_record`) and kept in the record (`MemberSchemaRecord.door`). Every later call
+when a state's record is made (core/host_door_ref.mojo `host_door_ref`: core/member_host_make.mojo `_made_record`,
+core/member_host_rules.mojo `member_host_record`) and kept in the record (`MemberSchemaRecord.door`). Every later call
 of that state, in a loop over folds, candidates, members or chain links, is one compare of the record's word and one
 indirect call over an envelope on the caller's frame: no slot, no lock, no scan, no heap.
 
@@ -32,7 +32,6 @@ address. A refusal is raised in the caller in the body's own words (core/native_
     HOST_DOOR_FEATURE_NAMES    plan, record, keys, values, the answer (ResultArray)   state
     HOST_DOOR_CLONE            record, the answer (MemberNamed)                       -
     HOST_DOOR_ATTRIBUTE_STATE  plan, record, the estimator, the answer (MemberNamed)  state, which, item
-    HOST_DOOR_RECORD           plan, the answer (MemberSchemaRecord)                  state
     HOST_DOOR_CW_CODES_SPEC    value, labels, names, the answer (List[Float64])       -
 
 A Bool travels as 1 or 0. A NEW OPERATION is appended (a number is never reused), with its wrapper in one of the two
@@ -57,7 +56,6 @@ comptime HOST_DOOR_OUTPUTS_SIZED = 10
 comptime HOST_DOOR_FEATURE_NAMES = 11
 comptime HOST_DOOR_CLONE = 12
 comptime HOST_DOOR_ATTRIBUTE_STATE = 13
-comptime HOST_DOOR_RECORD = 14
-comptime HOST_DOOR_CW_CODES_SPEC = 15
+comptime HOST_DOOR_CW_CODES_SPEC = 14
 #: one more than the last operation: the count a resolved entry's word carries (core/entry_table.mojo `entry_ref_word`)
-comptime HOST_DOOR_OPERATIONS = 16
+comptime HOST_DOOR_OPERATIONS = 15

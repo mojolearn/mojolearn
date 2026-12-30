@@ -7,9 +7,9 @@ reads it once (core/host_door_ref.mojo).
 
 IMPORTED BY THE C ROOT ALONE (capi/mojolearn_core_capi.mojo): this is the one module that brings the entry, and the
 door behind it, into a library, and that library is the front. The root calls it where it publishes its own entries
-(`verify_publish_c_entries`: the handshake, a function's lookup, a verify run; once per process) and after each
-construction, clone, load and set_params at the front (`_devices_publish_for`), so that a caller that made no
-handshake has it from its first state on.
+(`verify_publish_c_entries`: the handshake, a function's lookup, a verify run; once per process), before each load (a
+loaded class may call a door body while it is loaded) and after each construction, clone, load and set_params at the
+front (`_devices_publish_for`), so that a caller that made no handshake has it from its first state on.
 
 NO CALL CYCLE: the address is taken here, in a function only the C root's own functions call, and nothing the entry
 reaches calls into the C root (the core imports nothing of capi/), so the entry never reaches the function that takes

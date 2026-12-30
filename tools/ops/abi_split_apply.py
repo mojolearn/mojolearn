@@ -498,6 +498,10 @@ EDITS: dict[str, list[tuple[str, str]]] = {
         ("    try:\n        if len(member_state_find(handle)[].record.devices) > 0:\n            _devices_publish()\n",
          "    host_door_publish()  # (a caller that made no handshake: a repeat is one lock and a scan of a few entries)\n"
          "    try:\n        if len(member_state_find(handle)[].record.devices) > 0:\n            _devices_publish()\n"),
+        # (and before each of the three loads: a loaded class may call a door body while it is being loaded)
+        ("            member_state_publish_loads()\n",
+         "            host_door_publish()  # before a load: the classes it makes call the host door's bodies through it\n"
+         "            member_state_publish_loads()\n", 3),
         # (audit w1185a) the families' refusals as one constant (core/guards_gathered.mojo): every family's in the single
         # library, none in a split front, whose units assert their own, so a family's new refusal rebuilds no front
         ("".join("from core.experiment_guards_%s import %s_GUARDS_OK\n" % (f, f.upper()) for f in GUARDED),
@@ -668,12 +672,14 @@ FAULTS = {
 
 def edited(rel: str, text: str, problems: list[str]) -> str:
     """TEXT, the file REL, after step 3."""
-    for old, new in EDITS.get(rel, ()):
-        if new in text:
+    for old, new, *more in EDITS.get(rel, ()):
+        want = more[0] if more else 1   # (a third word: the edit is made at that many places, all of them)
+        if text.count(new) >= want:
             continue
         n = text.count(old)
-        if n != 1:
-            problems.append("EDIT %s: %d places for: %s" % (rel, n, old.strip().split("\n")[0][:100]))
+        if n != want:
+            problems.append("EDIT %s: %d places%s for: %s" % (rel, n, "" if want == 1 else ", not %d" % want,
+                                                              old.strip().split("\n")[0][:100]))
             continue
         text = text.replace(old, new)
     if rel in READS:
