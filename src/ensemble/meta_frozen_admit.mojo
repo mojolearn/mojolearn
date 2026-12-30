@@ -376,13 +376,15 @@ def meta_labels_encode(kind: Int, y: MemberMatrix, name: String, mut fit: MetaAd
 def meta_outputs_admit(plan: MemberPlan, handle: Int, labels: List[MemberLabels], owner: String) raises:
     """`meta_frozen_admit` of a MultiOutputClassifier: every output's estimator is a copy of its one base plan, so the
     base's words are one for all: outputs of different classes are refused where a frozen classifier below reads any of
-    them by value. Once per fit, one walk per output."""
+    them by value. Once per fit, one walk per output of other classes than the first's: the same classes say the same."""
     var any_words = False
     var alike = True
     for j in range(len(labels)):  # small-loop(the outputs)
+        if j > 0 and meta_same_classes(labels[0], labels[j]):
+            continue
+        alike = j == 0
         var one = List[MemberLabels]()
         one.append(labels[j].copy())
         any_words = meta_frozen_admit(plan, handle, one, owner) or any_words
-        alike = alike and meta_same_classes(labels[0], labels[j])
     if any_words and not alike:
         raise Error(meta_frozen_refusal(owner, "its outputs hold different classes, and one estimator is copied for each"))
