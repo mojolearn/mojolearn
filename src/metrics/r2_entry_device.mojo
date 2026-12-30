@@ -4,13 +4,12 @@
 their native table entry (lane calltable-xseq, 2026-11-11): `metrics_r2_device_v1` (metrics/metrics_entry_table.mojo). The
 rows go up once; the kernels are metrics/impl/regression_errors.mojo's and metrics/impl/stats/detail/scores.mojo's.
 """
-from core.hostptr import read_f32
+from core.hostptr import read_f32, read_i32
 from core.device_work_lock import DeviceWorkHold, device_work_entry
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from metrics.metrics_entry_table import MR_ACCURACY, MR_MAE, MR_MSE, MR_R2, MR_R2_WEIGHTED, metrics_r2_check_spans
 from metrics.score_estimator import accuracy_score_host, r2_score_host, r2_score_weighted_host, regression_error_host
-from metrics.metrics_loads_run import _load_i32
 
 
 def _r2_value(y_addr: Int, yh_addr: Int, n: Int) raises -> Float64:
@@ -30,8 +29,8 @@ def _r2_weighted_value(y_addr: Int, yh_addr: Int, w_addr: Int, n: Int) raises ->
 
 def _accuracy_value(yt_addr: Int, yp_addr: Int, n: Int) raises -> Float64:
     """`accuracy_score`'s body over plain addresses: both label vectors copied once, the fraction."""
-    var yt = _load_i32(yt_addr, n)
-    var yp = _load_i32(yp_addr, n)
+    var yt = read_i32(yt_addr, max(0, n))
+    var yp = read_i32(yp_addr, max(0, n))
     return accuracy_score_host(yt, yp, n)
 
 
