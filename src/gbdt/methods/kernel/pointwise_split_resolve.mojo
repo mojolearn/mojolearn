@@ -36,7 +36,6 @@ defined and ties only another default).
 
 from max.gpu.host import DeviceBuffer, DeviceContext
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx
-from std.sys.compile import is_defined
 
 from gbdt.apple_fast_classical import AFCL_RESOLVE_RECORDS
 from gbdt.methods.pointwise_optimization_subsets import SPLIT_BLOCK_SIZE
@@ -311,10 +310,9 @@ def launch_pw_pack_winner(
 # TOMBSTONE: MOJOLEARN_GBDT_FUSED_LEVEL_OFF (DELETE-OLD-PATH, no A/B recorded for the old path, rule b; non-owner fold, PW_FUSED_LEVEL kept as the constant True for its importers) deleted 2026-11-15 by lane/expdel2-43-trees; code recoverable at c91aa521d9.
 # Restore: git apply experiments/removed/MOJOLEARN_GBDT_FUSED_LEVEL_OFF.expdel2-43-trees.patch; record in docs/TOMBSTONES.md.
 # (Sweep 2026-11-15: the always-True PW_FUSED_LEVEL constant was folded into PW_FUSED_SEARCH.)
-# the searcher's fused launch alone, for bisecting
-comptime PW_FUSED_SEARCH = not is_defined[
-    "MOJOLEARN_GBDT_FUSED_PW_OFF"
-]()
+# TOMBSTONE: MOJOLEARN_GBDT_FUSED_PW_OFF (old path: the searcher's unfused chain at any helper count, no A/B recorded) deleted 2026-12-30 by lane/w1140; code recoverable at 817c7d385c.
+# Restore: git apply experiments/removed/MOJOLEARN_GBDT_FUSED_PW_OFF.patch; record in docs/TOMBSTONES.md.
+# The unfused chain stays for a level with more than three live helpers: the fused kernel folds three records.
 
 
 @always_inline
