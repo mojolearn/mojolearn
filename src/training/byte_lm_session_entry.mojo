@@ -1,9 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""The resident session entry of the device binding `_mojolearn_byte_lm`
-(lane byte-lm-sessions-native, 2026-11-11). ABI and caller helpers in
-`core/byte_lm_entry_table_sessions.mojo`; published by
-`publish_byte_lm_entries` (training/byte_lm_glue_entry.mojo).
+"""A GPU column's resident session entry (lane byte-lm-sessions-native,
+2026-11-11). Operations and caller helpers:
+`training/byte_lm_entry_table_sessions.mojo`.
 
 The image's resident `ByteLMSession`s live in a generation-checked state
 registry. A run holds the session's Arc lease and calls the image's own
@@ -80,7 +79,7 @@ def byte_lm_device_sessions_operation(op: Int, a: List[Int], p: List[Int], f: Li
 
 def byte_lm_sessions_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
                         result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
-    """The device image's session entry (`BYTE_LM_SESSIONS_ABI`). THE DEVICE-WORK LOCK (lane concurrency;
+    """The device image's session entry. THE DEVICE-WORK LOCK (lane concurrency;
     core/device_work_lock.mojo): held around the body, for every caller. A member call already holds it (a nested level
     here), but the C library's digest, model / state save, clone and the cross-vendor copy reach this entry without a
     member call, and downloaded an open session's weights with no lock."""

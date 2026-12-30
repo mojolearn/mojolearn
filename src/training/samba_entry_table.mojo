@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""The operation codes of the neural primitive table (`PRIMITIVE_ABI_NAME`, core/native_descriptor_abi.mojo). Words only.
+"""The operation codes of the neural primitive table. Words only.
 
 The table is training/native_primitive_dispatch.mojo `native_primitive_v1` on a GPU column and
 training/host/native_primitive_dispatch.mojo `host_primitive_v1` on the CPU column; a caller holds the entry its unit

@@ -77,8 +77,8 @@ comptime _I32 = MutPointer[Int32, MutUntrackedOrigin]
 
 struct ByteCoreEntries(ImplicitlyCopyable, Movable):
     """The column's three byte-LM entries, resolved once from the state's route (module note, change 1): `sessions`
-    the resident session entry (BYTE_LM_SESSIONS_ABI), `trainer` the trainer dispatch (BYTE_LM_TRAINER_ABI, 13
-    operations), `glue` the glue entry (BYTE_LM_GLUE_ABI: call-scoped sessions of the stateless step, the build's
+    the resident session entry (training/byte_lm_entry_table_sessions.mojo), `trainer` the trainer dispatch (13
+    operations), `glue` the glue entry (training/byte_lm_glue_abi.mojo: call-scoped sessions of the stateless step, the build's
     attention / step-glue arm names)."""
     var sessions: EntryRef
     var trainer: EntryRef

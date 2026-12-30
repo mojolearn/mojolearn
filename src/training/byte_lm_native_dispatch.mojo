@@ -4,7 +4,7 @@
 # Session handles are minted only by its compiled boundary and retain their
 # exact ByteLMSession owner there; no CPython object layout enters this file.
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
 from training.byte_lm_binding_impl import ByteLMSession
 from training.byte_lm_native_status import byte_lm_status
@@ -18,7 +18,6 @@ from training.byte_lm_afn import BYTE_LM_FAST_APPLE
 from training.checks.optimizer_contract import OptimizerConfig
 from training.byte_lm import byte_validate_optimizer
 from training.byte_lm_logits import BYTE_LOGITS_MAX_BATCH, BYTE_LOGITS_MAX_CELLS
-from core.shared_slot import SharedSlot
 from training.byte_lm_glue_abi import (
     BYTE_LM_TRAINER_OPS, BYTE_LM_OP_INFER_OPEN, BYTE_LM_OP_INFER_LOGITS, BYTE_LM_OP_INFER_LOSS, BYTE_LM_OP_INFER_CLOSE,
     BYTE_LM_OP_INFER_OPEN_PACKED, BYTE_LM_OP_INFER_PARAMETERS,
@@ -28,7 +27,6 @@ from training.byte_lm_inference import (
     byte_inference_parameters,
 )
 
-comptime BYTE_LM_NATIVE_ABI_NAME = "mojolearn.training.byte_lm.v1"
 # Operation 12 (2026-11-07, plan section 2C): `n_steps` training steps on an
 # open session from its admitted configuration; a = [session, ids, losses,
 # flags], p = [n_steps, completed], no scalars.

@@ -13,12 +13,12 @@ public training functions of `mojolearn` and `mojolearn.training`:
      and request words: training/nn_init_run.mojo, on the primitive table at address 4)
 
 ONE BODY. Every operation runs the SAME table operation its Python door runs, on the same column, with the same words:
-  the neural primitive table (core/native_descriptor_abi.mojo PRIMITIVE_ABI_NAME; training/host/
+  the neural primitive table (training/samba_entry_table.mojo; training/host/
     native_primitive_dispatch.mojo `host_primitive_v1` on the CPU column, training/native_primitive_dispatch.mojo
     `native_primitive_v1` on a GPU column): linear 4 / 5, rms_norm 2 / 3, embedding 0 / 1, cross_entropy 8
     (bindings/training_linear_native_unpack.mojo, training_rms_native_unpack.mojo, training_embedding_native_door.mojo,
     training_cross_entropy_native_door.mojo: their host routes);
-  the optimizer native table (training/optimizer_native_api.mojo OPTIMIZER_NATIVE_ABI; training/host/
+  the optimizer native table (training/optimizer_native_api.mojo; training/host/
     optimizer_native.mojo `optimizer_host_v1`, training/optimizer_native_gpu.mojo `optimizer_gpu_v1`): clip
     OPT_NATIVE_CLIP, accumulate OPT_NATIVE_ACCUMULATE (bindings/optimizer_public_door.mojo `door_clip`,
     `door_accumulate`), residual dropout 16 / 17, the chunked head 20 / 21, MLP sessions 22
