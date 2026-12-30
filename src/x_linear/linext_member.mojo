@@ -34,7 +34,7 @@ L x G (CV forms); 4 `LX_BLOCK_MSE_PATH` float32 (L G) x F (multi-task CV forms);
 
 The fitted state is OWNED here, in a process-wide store of fixed chunks (core/member_store.mojo). Serial by nature
 here: the store's bookkeeping; the fits and predictions are the column's."""
-from std.memory import unsafe_memcpy
+from std.memory import ArcPointer, unsafe_memcpy
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I64,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_OUTPUTS,
@@ -47,10 +47,14 @@ from core.member_abi import (
 )
 from core.member_abi import MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_W_FIT
 from core.member_handed_dst import MemberHandedDst
-from core.member_predict_dst import member_call_at
+from core.member_predict_dst import MemberLeft, member_call_at, member_left_keep
 from core.member_device_io import MemberHanded, member_handoff_route
 # lane w1090d: a fit's X and y in slots (`_handed_fits`)
 from core.member_device_io import member_handoff_finite, member_word_view
+from core.member_device_io import (  # lane w1179: `RansacRows`, `_consensus`
+    MemberHandoff, member_handoff_adopt, member_handoff_new, member_handoff_read, member_handoff_rows, member_x_word,
+)
+from core.device_route import DeviceRoute
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_Y_FIT, MEMBER_HOME_HANDOFF
 from core.member_admit_words import member_value_error_finite
 from core.host_finite_scan import host_all_finite_f32
@@ -79,7 +83,8 @@ from std.math import inf
 from std.memory import bitcast
 from core.member_fold_x import member_fold_take_f32
 from core.nested_regressor import (
-    NESTED_FACT_INTERCEPT, NESTED_FACT_LINEAR, NESTED_FACT_POSITIVE, NESTED_FACT_SEARCHES, nested_regressor_close,
+    NESTED_FACT_INTERCEPT, NESTED_FACT_LINEAR, NESTED_FACT_POSITIVE, NESTED_FACT_SEARCHES, NESTED_FACT_SLOTS,
+    NESTED_FACT_SLOT_WEIGHTS, nested_regressor_close,
     nested_regressor_facts,
     nested_regressor_fit, nested_regressor_free, nested_regressor_open, nested_regressor_predict,
 )
@@ -115,11 +120,18 @@ struct LxMemberSlot(Copyable, Movable, Defaultable):
     var nested: Int
     var facts: Int
     var model: Int
+    # (lane w1179) the consensus rows of a fit given slots, on the device: X's, y's and the weights' (a part that came as host
+    # words is an empty one here and lies in `second`; none at all for a fit on host rows). `saved`: all of them as host
+    # words, made at a save's first read of the block (`_consensus`)
+    var rows_there: List[ArcPointer[MemberLeft]]
+    var saved: List[Float32]
 
     def __init__(out self):
         self.nested = 0
         self.facts = 0
         self.model = 0
+        self.rows_there = List[ArcPointer[MemberLeft]]()
+        self.saved = List[Float32]()
         self.words = List[Float64]()
         self.ratios = List[Float64]()
         self.alphas = List[Float64]()
@@ -146,10 +158,12 @@ struct LxMemberSlot(Copyable, Movable, Defaultable):
         self.scalars = List[Float64]()
         self.first = List[Float32]()
         self.second = List[Float32]()
+        self.rows_there = List[ArcPointer[MemberLeft]]()
+        self.saved = List[Float32]()
 
 
-# V2 (lane w849): the slot's `nested`, `facts` and `model`
-comptime _STORE = MemberStore[LxMemberSlot, "MojolearnLinExtMemberStoreV2", 2, "LINEAR_EXT", _CHUNK, _INDEX_SPAN]
+# V2 (lane w849): the slot's `nested`, `facts` and `model`. V3 (lane w1179): its `rows_there` and `saved`
+comptime _STORE = MemberStore[LxMemberSlot, "MojolearnLinExtMemberStoreV3", 3, "LINEAR_EXT", _CHUNK, _INDEX_SPAN]
 comptime _Slot = MutPointer[LxMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -305,27 +319,77 @@ def _judged[DEVICE: Bool](predictions: Int, y: Int, sw: Int, n: Int, tn: Int, sq
         return ransac_judge(col, n, tn, squared, thr, mask)
 
 
-def _taken(x: Int, y: Int, sw: Int, rows: List[Int64], d: Int, tn: Int) -> List[Float32]:
-    """The rows' X, then their targets, then their weights when there are any."""
-    var k = len(rows)
-    var words = List[Float32](unsafe_uninit_length=k * (d + tn + (1 if sw != 0 else 0)))  # every word written below
-    var at = Int(words.unsafe_ptr())
-    var index = Int(rows.unsafe_ptr())
-    member_fold_take_f32(x, index, k, d, at)
-    member_fold_take_f32(y, index, k, tn, at + 4 * k * d)
-    if sw != 0:
-        member_fold_take_f32(sw, index, k, 1, at + 4 * k * (d + tn))
-    return words^
+struct RansacRows(Movable):
+    """Some rows of a fit's X, targets and weights, as the clone is fitted on them: `at[j]` where part j lies, a host address
+    or a slot's word (the weights' 0: none). A part in a slot is gathered on the device into a slot of `there`, and no row of
+    it visits the host (lane w1179); a host part is in `words`, X's rows first, then the targets, then the weights."""
+    var at: List[Int]
+    var there: List[MemberLeft]
+    var words: List[Float32]
+
+    def __init__(out self, route: DeviceRoute, x: Int, y: Int, sw: Int, rows: List[Int64], n: Int, d: Int, tn: Int) raises:
+        var k = len(rows)
+        var sources: List[Int] = [x, y, sw]
+        var widths: List[Int] = [d, tn, 1]
+        var wide = 0
+        for j in range(3):  # small-loop(X, the targets and the weights)
+            if sources[j] > 0:
+                wide += widths[j]
+        var words = List[Float32](unsafe_uninit_length=k * wide)  # every word written below
+        var cursor = Int(words.unsafe_ptr())
+        var index = Int(rows.unsafe_ptr())
+        var at = List[Int](length=3, fill=0)
+        var there = List[MemberLeft]()
+        for j in range(3):  # small-loop(X, the targets and the weights)
+            if sources[j] < 0:
+                at[j] = member_left_keep(there, member_handoff_rows(
+                    member_handoff_adopt(route, member_word_view(sources[j], n, widths[j])), rows))
+                continue
+            if x < 0:
+                there.append(MemberLeft(MemberHandoff()))  # (the part is a host one, or none)
+            if sources[j] > 0:
+                member_fold_take_f32(sources[j], index, k, widths[j], cursor)
+                at[j] = cursor
+                cursor += 4 * k * widths[j]
+        _ = len(rows)  # read through its address above
+        self.at = at^
+        self.there = there^
+        self.words = words^  # a move keeps the words where `at` says
 
 
-def _nested_fit(slot: _Slot, words: List[Float32], k: Int, d: Int, tn: Int, weighted: Bool) raises -> Int:
-    """The clone fitted on `_taken`'s words, which it may borrow."""
-    var at = Int(words.unsafe_ptr())
-    return nested_regressor_fit(slot[].nested, at, at + 4 * k * d, at + 4 * k * (d + tn) if weighted else 0, k, d, tn)
+def _nested_fit(slot: _Slot, rows: RansacRows, k: Int, d: Int, tn: Int) raises -> Int:
+    """The clone fitted on the rows, whose host words it may borrow; of a slot it keeps nothing."""
+    return nested_regressor_fit(slot[].nested, rows.at[0], rows.at[1], rows.at[2], k, d, tn)
 
 
-def _ransac_nested[DEVICE: Bool](slot: _Slot, x: Int, y: Int, sw: Int, n: Int, d: Int, tn: Int) raises:
-    """The fit with another regressor (the note above)."""
+def _consensus(slot: _Slot) raises -> MemberMatrix:
+    """The consensus rows as one block of host words, X's rows, then the targets, then the weights, for a save: `second`, or
+    the slots' words read home once. The clone may borrow `second`, which stays."""
+    if len(slot[].rows_there) == 0:
+        return _view(slot[].second, 1, len(slot[].second))
+    if len(slot[].saved) == 0:
+        var k = Int(slot[].scalars[7])
+        var weighted = 1 if slot[].scalars[8] != 0.0 else 0
+        var words = List[Float32](length=k * (slot[].features + slot[].targets + weighted), fill=Float32(0))
+        var widths: List[Int] = [slot[].features, slot[].targets, weighted]
+        var into = Int(words.unsafe_ptr())
+        var held = Int(slot[].second.unsafe_ptr())
+        for j in range(3):  # small-loop(X, the targets and the weights)
+            var count = k * widths[j]
+            if slot[].rows_there[j][].slot.given():
+                member_handoff_read(slot[].rows_there[j][].slot, into)
+            elif count > 0:
+                unsafe_memcpy(dest=_F32P(unsafe_from_address=into), src=_F32P(unsafe_from_address=held), count=count)
+                held += 4 * count
+            into += 4 * count
+        slot[].saved = words^
+    return _view(slot[].saved, 1, len(slot[].saved))
+
+
+def _ransac_nested[DEVICE: Bool](slot: _Slot, route: DeviceRoute, x: Int, y: Int, sw: Int, n: Int, d: Int, tn: Int) raises:
+    """The fit with another regressor (the note above). X, y and the weights are host addresses, or, for a regressor that
+    reads them there (`_handed_fits`), the words of slots: each trial's rows are then gathered, fitted, predicted and judged
+    on the device, and only their numbers go up."""
     if n > LX_EXACT_ROWS:
         raise Error("ValueError: RANSACRegressor counts inliers exactly up to " + String(LX_EXACT_ROWS)
             + " rows; got " + String(n))
@@ -342,8 +406,12 @@ def _ransac_nested[DEVICE: Bool](slot: _Slot, x: Int, y: Int, sw: Int, n: Int, d
             var col = LxHost(x, y, 0, n, tn)
             col.begin(1, 1)
             thr = ransac_threshold(col, n, tn)
-    var predictions = List[Float32](length=n * tn, fill=Float32(0))
-    var at = Int(predictions.unsafe_ptr())
+    var predictions = List[Float32](length=0 if x < 0 else n * tn, fill=Float32(0))
+    var room = MemberHandoff()
+    if x < 0:
+        room = member_handoff_new(route, n, tn)
+    var predicted = MemberLeft(room^)
+    var at = member_x_word(predicted.slot.view()) if x < 0 else Int(predictions.unsafe_ptr())
     var mask = List[Float32]()
     var inliers = 1.0
     var score = -inf[DType.float64]()
@@ -358,13 +426,13 @@ def _ransac_nested[DEVICE: Bool](slot: _Slot, x: Int, y: Int, sw: Int, n: Int, d
         if Float64(skips) > w[6]:
             break
         var rows = ransac_rows(UInt64(Int(w[11])), trials - 1, n, m)
-        var words = _taken(x, y, sw, rows, d, tn)
-        var state = _nested_fit(slot, words, m, d, tn, sw != 0)
+        var taken = RansacRows(route, x, y, sw, rows, n, d, tn)
+        var state = _nested_fit(slot, taken, m, d, tn)
         try:
             _ = nested_regressor_predict(slot[].nested, state, x, n, d, tn, at)
         finally:
             nested_regressor_free(slot[].nested, state)
-        _ = len(words)  # borrowed by the trial's state until its free
+        _ = len(taken.words) + len(taken.there)  # borrowed by the trial's state until its free
         var judged = _judged[DEVICE](at, y, sw, n, tn, squared, thr, False)
         var found = Float64(judged[0])
         var reached = Float64(judged[1])
@@ -380,14 +448,15 @@ def _ransac_nested[DEVICE: Bool](slot: _Slot, x: Int, y: Int, sw: Int, n: Int, d
         if inliers >= w[7] or score >= w[8]:
             break
     _ = len(predictions)  # written and read through its address
+    _ = predicted.slot.given()
     if len(mask) == 0:
         ransac_failed(skips, w[6])
     var kept = List[Int64]()
     for i in range(n):  # small-loop(the consensus rows' numbers, once per fit)
         if mask[i] != 0:
             kept.append(Int64(i))
-    var consensus = _taken(x, y, sw, kept, d, tn)
-    var model = _nested_fit(slot, consensus, len(kept), d, tn, sw != 0)
+    var consensus = RansacRows(route, x, y, sw, kept, n, d, tn)
+    var model = _nested_fit(slot, consensus, len(kept), d, tn)
     slot[].clear()
     slot[].model = model
     slot[].features = d
@@ -395,7 +464,9 @@ def _ransac_nested[DEVICE: Bool](slot: _Slot, x: Int, y: Int, sw: Int, n: Int, d
     slot[].scalars = [Float64(trials), Float64(skips), 0.0, 0.0, Float64(tn), 0.0, Float64(d), Float64(len(kept)),
                       1.0 if sw != 0 else 0.0]
     slot[].first = mask^
-    slot[].second = consensus^  # a move keeps the words where the model reads them
+    swap(slot[].second, consensus.words)  # a swap keeps the words where the model reads them
+    while len(consensus.there) > 0:  # small-loop(X's, the targets' and the weights' rows)
+        slot[].rows_there.insert(0, ArcPointer(consensus.there.pop()))
     slot[].fitted = True
 
 
@@ -408,7 +479,12 @@ def _nested_import(slot: _Slot) raises:
             + "consensus rows")
     slot[].targets = Int(s[4])
     slot[].features = Int(s[6])
-    slot[].model = _nested_fit(slot, slot[].second, Int(s[7]), slot[].features, slot[].targets, s[8] != 0.0)
+    var k = Int(s[7])
+    var d = slot[].features
+    var tn = slot[].targets
+    var at = Int(slot[].second.unsafe_ptr())
+    slot[].model = nested_regressor_fit(slot[].nested, at, at + 4 * k * d, at + 4 * k * (d + tn) if s[8] != 0.0 else 0,
+                                        k, d, tn)
 
 
 # ---------------------------------------------------------------- FIT
@@ -597,7 +673,7 @@ def _fit[DEVICE: Bool](slot: _Slot, call: _Call) raises:
     if ransac:
         _finite_targets(y, n * tn, estimator)
         if not _least_squares(slot):
-            _ransac_nested[DEVICE](slot, x.data, y.data, sw, n, d, tn)
+            _ransac_nested[DEVICE](slot, call[].route, x.data, y.data, sw, n, d, tn)
             return
     var finite: Bool
     comptime if DEVICE:
@@ -715,7 +791,7 @@ def _export(slot: _Slot, call: _Call) raises:
         var folds = Int(slot[].scalars[6]) if cv and len(slot[].scalars) > 6 else 1
         # (a RANSACRegressor's nested regressor: the consensus rows, `_nested_import`)
         if slot[].model != 0:
-            call[].dst = _view(slot[].second, 1, len(slot[].second))
+            call[].dst = _consensus(slot)
         else:
             call[].dst = _view(slot[].second, len(slot[].second) // max(folds, 1), folds) if cv else MemberMatrix(0, 0, 0)
     elif block == LX_BLOCK_INLIERS:
@@ -807,9 +883,15 @@ def _capabilities() -> Int:
 
 def _handed_fits(slot: _Slot) -> Bool:
     """Whether this state's fit reads X and y in hand-off slots (lane w1090d): every kind's launches read them where
-    `LxDevice.begin` uploads them, and a fitted state keeps neither. Not a RANSACRegressor over a regressor of its own,
-    whose trials gather their rows for that regressor's fits (`_ransac_nested`)."""
-    return slot[].kind() != LX_KIND_RANSAC or _least_squares(slot)
+    `LxDevice.begin` uploads them, and a fitted state keeps neither. Of a RANSACRegressor over a regressor of its own
+    (lane w1179), whether that regressor reads its rows and its targets there (`_ransac_nested`)."""
+    return slot[].kind() != LX_KIND_RANSAC or _least_squares(slot) or (slot[].facts & NESTED_FACT_SLOTS) != 0
+
+
+def _handed_weights(slot: _Slot) -> Bool:
+    """Whether a fit in slots (`_handed_fits`) reads its sample weights in one too (lane w1132c: uploaded beside X and y)."""
+    return _weighted(slot[].kind()) and (slot[].kind() != LX_KIND_RANSAC or _least_squares(slot)
+                                         or (slot[].facts & NESTED_FACT_SLOT_WEIGHTS) != 0)
 
 
 def _linext_member[DEVICE: Bool](operation: Int, address: Int) raises -> Int:
@@ -825,7 +907,7 @@ def _linext_member[DEVICE: Bool](operation: Int, address: Int) raises -> Int:
                 bits |= MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
                 if call[].state != 0 and _handed_fits(_STORE.state(call[].state)):  # (lane w1090d)
                     bits |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_Y_FIT
-                    if _weighted(_STORE.state(call[].state)[].kind()):  # (lane w1132c: uploaded beside them)
+                    if _handed_weights(_STORE.state(call[].state)):
                         bits |= MEMBER_DEVICE_W_FIT
         return bits
     if operation == MEMBER_OP_NEW:
