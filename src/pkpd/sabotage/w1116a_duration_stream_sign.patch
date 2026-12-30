@@ -1,0 +1,10 @@
+diff --git a/pkpd/engine.mojo b/pkpd/engine.mojo
+--- a/pkpd/engine.mojo
++++ b/pkpd/engine.mojo
+@@ -664,5 +664,5 @@
+             if ddur != Float32(0) and rate == Float32(-2.0) and status == PK_OK:
+                 # RATE -2: the rate F AMT / D by -(F AMT / D^2) dD = -(r / D) dD; the end t + D by dD, so r dD
+-                status = _push_stream(e, ws, -pk_q(pk_m(rr, ddur), dd), end, mh + c)
++                status = _push_stream(e, ws, pk_q(pk_m(rr, ddur), dd), end, mh + c)  # SABOTAGE w1116a-duration-stream-sign: the rate's change with its sign turned
+                 if status == PK_OK:
+                     status = _push_stream(e, ws, pk_m(rr, ddur), end, e.n + mh + c)

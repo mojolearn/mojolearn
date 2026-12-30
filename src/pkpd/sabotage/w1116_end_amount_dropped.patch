@@ -1,7 +1,7 @@
 diff --git a/pkpd/engine.mojo b/pkpd/engine.mojo
 --- a/pkpd/engine.mojo
 +++ b/pkpd/engine.mojo
-@@ -466,6 +466,6 @@
+@@ -476,6 +476,6 @@
                       or METHOD == PK_METHOD_EXPM_TANGENT):
              var owed = Int(ws[unsafe_offset=e.st + s * _SW + 2]) - e.n
              if owed >= 0 and not (ws[unsafe_offset=e.st + s * _SW + 1] > t):

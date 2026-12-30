@@ -1,7 +1,7 @@
 diff --git a/pmx/pmx_fn_entry.mojo b/pmx/pmx_fn_entry.mojo
 --- a/pmx/pmx_fn_entry.mojo
 +++ b/pmx/pmx_fn_entry.mojo
-@@ -573,4 +573,4 @@
+@@ -574,4 +574,4 @@
      _ = len(offsets)
      # lane w1116: THE SENSITIVITIES, an output of a call that asks (sensitivity=...); every other call ends here as it did
 -    if a[unsafe_offset=_A_SENS] != 0:

@@ -1,0 +1,10 @@
+diff --git a/pkpd/tangent_bodies.mojo b/pkpd/tangent_bodies.mojo
+--- a/pkpd/tangent_bodies.mojo
++++ b/pkpd/tangent_bodies.mojo
+@@ -94,5 +94,5 @@
+         # the derivative's own input (a dose direction's streams: the engine's rates of the last m compartments; 0 for
+         # every direction that moves no dose), as `pk_rhs` starts each amount from its rate
+-        var acc = r[unsafe_offset=rb + m + i]
++        var acc = Float32(0)  # SABOTAGE w1116a-tangent-rate-unread: the derivative's rate words are not read
+         for k in range(m):
+             acc = pk_fma(prm[unsafe_offset=pb + i + k * m], x[unsafe_offset=sb + k], acc)

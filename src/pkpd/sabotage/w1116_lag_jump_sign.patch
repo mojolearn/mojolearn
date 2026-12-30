@@ -1,7 +1,7 @@
 diff --git a/pkpd/engine.mojo b/pkpd/engine.mojo
 --- a/pkpd/engine.mojo
 +++ b/pkpd/engine.mojo
-@@ -608,7 +608,7 @@
+@@ -618,7 +618,7 @@
                  _amounts_rate[METHOD](e, ws, prm, pb, spec, e.v1 + mh)
                  for i in range(mh):
                      ws[unsafe_offset=e.x + mh + i] = pk_fma(

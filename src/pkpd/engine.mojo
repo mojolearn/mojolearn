@@ -41,8 +41,8 @@ of their codes (the solver's layout, its begin and step, the two steady-state te
 row), so an instantiation of any other method holds none of it. The events are the same statements: the records dose
 the amounts' compartments, and the derivative's compartments (the last m) are dosed by nothing, emptied by a reset
 and iterated by a steady state. The directions served are those that move no event (a rate, a term's parameter, an
-initial amount) and, by the next paragraph, a compartment's bioavailability and lag time; a modelled rate or duration
-is not one of them.
+initial amount) and, by the next paragraph, a compartment's bioavailability, lag time, modelled rate and modelled
+duration.
 
 THE DOSE DIRECTIONS (lane w1116c): the sensitivities in a compartment's bioavailability F and lag time ALAG. A
 tangent unit's dose modifiers hold, in the words of the derivative's compartments (the last m of each block, which no
@@ -62,10 +62,20 @@ places below) then give the derivative's compartments what each dose event's der
     amount, its end the stream's, its compartment word n + (m + c) (`_rates` skips it, `_drop_streams_ended` adds it
     to s_c as it drops it), so it follows its stream through a steady state's intervals and SS 2's kept streams;
   - the steady-state infusion record (r = F RATE for ever): dr = dF_c RATE into s_c; a lag time does not move it.
+THE MODELLED RATE AND DURATION (audit w1116a) are two more dose directions, dR_k at dmod[2 n + m + k] and dD_k at
+dmod[3 n + m + k], each read by the one kind of record that reads the modifier:
+  - RATE -1 (rate R over [t, t + F AMT / R)): a stream of rate dR_c into s_c with the same end, and the end moves by
+    -(F AMT / R^2) dR_c: the rate times that, -(F AMT / R) dR_c, owed at the end (a shadow entry);
+  - RATE -2 (rate F AMT / D over [t, t + D)): a stream of rate -(F AMT / D^2) dD_c into s_c, and the end moves by
+    dD_c: (F AMT / D) dD_c owed at the end;
+  - the steady-state infusion record with RATE -1 (r = F R for ever): dr = F dR_c into s_c.
+In both, what the stream gives over the infusion and what is owed at its end are equal and opposite (the amount
+delivered, F AMT, does not move), so s is the derivative of WHEN the amount came in.
+A stream into the derivative's compartments is a rate of ds/dt: the exponential's affine input for the linear unit,
+the last m rate words of pkpd/tangent_bodies.mojo `pk_rhs_tangent` for the ODE units.
 A steady-state regimen is iterated with these same statements, so its s is the regimen's own derivative at the
 iteration's fixed point (under PK_METHOD_RK45_TANGENT, whose test reads the amounts alone, to the steady-state
-tolerance). The lag's derivative at ALAG = 0 is the one from above (a lag is never negative). Not served: the
-modelled rate R and duration D (the door refuses them in words).
+tolerance). The lag's derivative at ALAG = 0 is the one from above (a lag is never negative).
 
 RECORDS (one subject's rows contiguous, times non-decreasing, as NONMEM requires): float32 words per row TIME, AMT,
 RATE, II; int32 words per row EVID, CMT, SS, ADDL.
@@ -641,6 +651,21 @@ def _start_dose[METHOD: Int, St: PkModalState](mut e: PkEng, mut st: St, ws: FPt
                 var edge = pk_m(rr, dlag)
                 ws[unsafe_offset=e.x + mh + c] = pk_s(ws[unsafe_offset=e.x + mh + c], edge)
                 status = _push_stream(e, ws, edge, end, e.n + mh + c)
+            # the modelled rate's and the modelled duration's directions (audit w1116a): each moves the rate for the
+            # infusion's time (a stream into the derivative's compartment) and the end (the rate times the end's
+            # derivative, owed there); what the two give sums to nothing, as the amount delivered, F AMT, does not move
+            var drate = dmod[unsafe_offset=db + 2 * e.n + mh + c]
+            var ddur = dmod[unsafe_offset=db + 3 * e.n + mh + c]
+            if drate != Float32(0) and rate == Float32(-1.0) and dd > Float32(0) and status == PK_OK:
+                # RATE -1: the rate R by dR; the end t + F AMT / R by -(F AMT / R^2) dR, so -(F AMT / R) dR = -dd dR
+                status = _push_stream(e, ws, drate, end, mh + c)
+                if status == PK_OK:
+                    status = _push_stream(e, ws, -pk_m(dd, drate), end, e.n + mh + c)
+            if ddur != Float32(0) and rate == Float32(-2.0) and status == PK_OK:
+                # RATE -2: the rate F AMT / D by -(F AMT / D^2) dD = -(r / D) dD; the end t + D by dD, so r dD
+                status = _push_stream(e, ws, -pk_q(pk_m(rr, ddur), dd), end, mh + c)
+                if status == PK_OK:
+                    status = _push_stream(e, ws, pk_m(rr, ddur), end, e.n + mh + c)
             if status != PK_OK:
                 return status
     if dd > Float32(0):
@@ -1013,6 +1038,9 @@ def _ss_steady[METHOD: Int, St: PkModalState, RFS: Int, RIS: Int](
                      or METHOD == PK_METHOD_EXPM_TANGENT):
             if c < n // 2:
                 du = pk_m(dmod[unsafe_offset=db + n // 2 + c], su)
+                if rate == Float32(-1.0):
+                    # the modelled rate's direction: the rate F R moves by F dR (0 for every other direction)
+                    du = pk_fma(dmod[unsafe_offset=db + c], dmod[unsafe_offset=db + 2 * n + n // 2 + c], du)
         comptime if METHOD == PK_METHOD_ANALYTIC3:
             for i in range(n):
                 ws[unsafe_offset=e.v1 + i] = Float32(0)

@@ -16,11 +16,13 @@ s = d x / d eps of the amounts along p + eps dp obeys
 THE UNIT: n = 2 m states, x in the first m words and s in the last m. THE PARAMETER ROW: two halves of
 `pk_tangent_row` words each, the subject's own row (K column-major, then every term's parameters: what the plain
 methods read) and the direction's row in the same layout (dK, then every term's dparameters). The dosing input r
-does not depend on these parameters, so s receives no input; a bolus, a reset and a steady state act on x as they
-always did, and on s as the engine's own statements act on the last m compartments (a bolus adds nothing there, a
-reset empties them, a steady state iterates them). The directions that DO move the dosing (a compartment's
-bioavailability or lag time) leave this right-hand side as it is (their dK and dparameters are 0) and act at the dose
-events, in the engine (pkpd/engine.mojo THE DOSE DIRECTIONS).
+does not depend on these parameters, so s receives no input from them (the last m rate words are 0); a bolus, a
+reset and a steady state act on x as they always did, and on s as the engine's own statements act on the last m
+compartments (a bolus adds nothing there, a reset empties them, a steady state iterates them). The directions that
+DO move the dosing (a compartment's bioavailability, lag time, modelled rate or modelled duration) have dK and
+dparameters 0 and act at the dose events, in the engine (pkpd/engine.mojo THE DOSE DIRECTIONS): what a dose event
+gives s at once is added to the last m states there, and what it gives s over a time is a stream into the last m
+compartments, whose rate this right-hand side adds to ds/dt as `pk_rhs` adds an infusion's to dx/dt.
 
 FORWARD, NOT ADJOINT: a call answers the amounts at every record (records x states numbers) and has a few parameters
 (a rate matrix's entries, a term's two to six numbers, the m initial amounts). One adjoint sweep serves one output
@@ -80,8 +82,8 @@ def _hill_tangent(c: Float32, emax: Float32, ec50: Float32, g: Float32, dc: Floa
 
 
 def pk_rhs_tangent(prm: FPtr, pb: Int, spec: IPtr, n2: Int, x: FPtr, xb: Int, r: FPtr, rb: Int, f: FPtr, fb: Int):
-    """f = (K x + r + terms(x), K s + dK x + the terms' derivative along (s, dp)) for the 2 m states at x[xb ..]
-    (n2 = 2 m). f must not alias x."""
+    """f = (K x + r + terms(x), K s + dr + dK x + the terms' derivative along (s, dp)) for the 2 m states at
+    x[xb ..] (n2 = 2 m); r the first m rate words at r[rb ..], dr the last m. f must not alias x."""
     var m = n2 // 2
     # the amounts: the plain right-hand side over the first m states and the subject's own half of the row
     pk_rhs(prm, pb, spec, m, x, xb, r, rb, f, fb)
@@ -89,7 +91,9 @@ def pk_rhs_tangent(prm: FPtr, pb: Int, spec: IPtr, n2: Int, x: FPtr, xb: Int, r:
     var sb = xb + m
     var gb = fb + m
     for i in range(m):
-        var acc = Float32(0)
+        # the derivative's own input (a dose direction's streams: the engine's rates of the last m compartments; 0 for
+        # every direction that moves no dose), as `pk_rhs` starts each amount from its rate
+        var acc = r[unsafe_offset=rb + m + i]
         for k in range(m):
             acc = pk_fma(prm[unsafe_offset=pb + i + k * m], x[unsafe_offset=sb + k], acc)
         for k in range(m):

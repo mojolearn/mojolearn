@@ -217,7 +217,9 @@ comptime PK_DIR_THREE = 4      # parameter d of the three-compartment model, the
 comptime PK_DIR_GIVEN = 5      # the caller's own direction rows: unit u's dK and dterms at given[u given_w ..] (a
                                # model built from other parameters: pharmadev's PBPK, pharmadev/door_run.mojo)
 comptime PK_DIR_BIO = 6        # compartment d's bioavailability (lane w1116c: the engine's dose directions; K and the
-comptime PK_DIR_LAG = 7        # terms do not move), compartment d's lag time
+comptime PK_DIR_LAG = 7        # terms do not move), compartment d's lag time,
+comptime PK_DIR_MRATE = 8      # its modelled rate and its modelled duration (audit w1116a). THE FOUR ARE CONSECUTIVE IN
+comptime PK_DIR_MDUR = 9       # THE DOSE MODIFIERS' BLOCK ORDER: block b's direction is PK_DIR_BIO + b (`pk_tangent_units`)
 
 
 def pk_catalogue_tangent(code: Int, p: MutPointer[Float32, MutAnyOrigin], pb: Int, n: Int, d: Int,
@@ -347,8 +349,9 @@ def pk_tangent_units(group: Int, three: Bool, code: Int, ka_first: Bool, linear:
     first `half` words of its base row, which lies at the stride base_stride) and then the direction's (dK and the
     terms' dparameters: word d is 1 for PK_DIR_TERM; the caller's own words for PK_DIR_GIVEN), row_stride = 2 half.
     Dose modifiers (4 blocks of 2 m a unit): the subject's own for the amounts; in the words of the derivative's
-    compartments, which no record doses, the direction of the modifiers: 1 at bioavailability d (PK_DIR_BIO) or at
-    lag time d (PK_DIR_LAG), 0 everywhere else (pkpd/engine.mojo THE DOSE DIRECTIONS). Initial states: the subject's, then e_d for
+    compartments, which no record doses, the direction of the modifiers: 1 at bioavailability d (PK_DIR_BIO), at
+    lag time d (PK_DIR_LAG), at modelled rate d (PK_DIR_MRATE) or at modelled duration d (PK_DIR_MDUR), 0 everywhere
+    else (pkpd/engine.mojo THE DOSE DIRECTIONS). Initial states: the subject's, then e_d for
     PK_DIR_INITIAL, else 0. Units are split over the host's cores (each writes its own rows)."""
     var base = _F32A(unsafe_from_address=base_address)      # read only
     var given = _F32A(unsafe_from_address=given_address)    # read only (0 unless PK_DIR_CATALOGUE)
@@ -419,9 +422,9 @@ def pk_tangent_units(group: Int, three: Bool, code: Int, ka_first: Bool, linear:
                     tdmod[unsafe_offset=u * 4 * n2 + b * n2 + k] = dmod[unsafe_offset=i * 4 * m + b * m + k]
                     # the derivative's compartments: THE DIRECTION of the dose modifiers (pkpd/engine.mojo THE DOSE
                     # DIRECTIONS), 1 at the compartment a dose direction asks and 0 everywhere else
+                    # (block b of F, ALAG, R, D is the group PK_DIR_BIO + b)
                     tdmod[unsafe_offset=u * 4 * n2 + b * n2 + m + k] = (
-                        Float32(1.0) if k == d and ((b == 0 and group == PK_DIR_BIO) or (b == 1 and group == PK_DIR_LAG))
-                        else Float32(0))
+                        Float32(1.0) if k == d and group == PK_DIR_BIO + b else Float32(0))
             for k in range(m):  # small-loop(states)
                 tx0[unsafe_offset=u * n2 + m + k] = Float32(1.0) if group == PK_DIR_INITIAL and k == d else Float32(0)
                 tx0[unsafe_offset=u * n2 + k] = x0[unsafe_offset=i * m + k]

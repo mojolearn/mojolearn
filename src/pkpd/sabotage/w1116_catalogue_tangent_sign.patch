@@ -1,7 +1,7 @@
 diff --git a/pkpd/door_run.mojo b/pkpd/door_run.mojo
 --- a/pkpd/door_run.mojo
 +++ b/pkpd/door_run.mojo
-@@ -249,5 +249,5 @@
+@@ -253,5 +253,5 @@
      if not two:
          if which == 1:
 -            dk[unsafe_offset=kb + c + c * n] = k10 / v
