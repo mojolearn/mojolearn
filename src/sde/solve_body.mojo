@@ -22,7 +22,7 @@ from sde.brownian import bm_open, bm_path, bm_tree_words
 from sde.step_body import sd_pull, sd_step
 from sde.words import (
     IPtr, IS_FLOOR, IS_INSIDE, IS_LEN, IS_REJECTED, IS_ROW, IS_ROWS, IS_SEGMENT, IS_STATE, IS_STEP, IS_TAKEN, IS_TICK,
-    PC_ATOL, PC_POWER, PC_RTOL, SD_DONE, SD_FAILED, SD_FULL, SD_PULLED, SD_RUNNING, SP_ADAPT, SP_ARGS, SP_D, SP_FIRST, SP_HEAD,
+    PC_ATOL, PC_POWER, PC_RTOL, SD_DONE, SD_FAILED, SD_FULL, SD_PULLED, SD_RUNNING, SP_ADAPT, SP_ARGS, SP_FIRST, SP_HEAD,
     SP_KEEP, SP_LAUNCH, SP_LEAST, SP_M, SP_NT, SP_PATHS, SdPlace, sd_place, sp,
 )
 

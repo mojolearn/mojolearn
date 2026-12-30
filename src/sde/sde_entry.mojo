@@ -42,7 +42,7 @@ from sde.brownian import BM_TICKS, bm_table
 from sde.call import SdeCall
 from sde.run_device import bm_run_device, sde_run_device
 from sde.run_host import bm_run_host, sde_run_host
-from sde.tableaus import SDE_EULER, SDE_EULER_HEUN, SDE_HEUN, SDE_MIDPOINT, SDE_MILSTEIN, SDE_SRK, sde_table
+from sde.tableaus import SDE_EULER, SDE_MIDPOINT, SDE_MILSTEIN, SDE_SRK, sde_table
 from sde.words import (
     PC_ATOL, PC_HEAD, PC_POWER, PC_RTOL, PC_T0, PC_TICK, SD_LAUNCH, SP_ADAPT, SP_AREAS, SP_ARGS, SP_BRIDGE, SP_D,
     SP_DIAGONAL, SP_F, SP_FIRST, SP_F_SLOTS, SP_G, SP_G_SLOTS, SP_HEAD, SP_ITO, SP_K, SP_KEEP, SP_LAUNCH, SP_LEAST, SP_LEVY,
