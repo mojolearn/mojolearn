@@ -47,14 +47,12 @@ def weight_marks_kernel(src: _U32P, n: Int64, marks: _I32P):
         var word = src[unsafe_offset=i]
         if (word & UInt32(0x7F800000)) == UInt32(0x7F800000):
             nonfinite = True
+        elif (word & UInt32(0x7FFFFFFF)) == UInt32(0):  # (by its bits: a device that flushes subnormals compares one as 0)
+            zero = True
+        elif (word & UInt32(0x80000000)) != UInt32(0):
+            negative = True
         else:
-            var value = bitcast[DType.float32](word)
-            if value < Float32(0.0):
-                negative = True
-            elif value > Float32(0.0):
-                positive = True
-            else:
-                zero = True
+            positive = True
         i += Int(grid_dim.x) * Int(block_dim.x)
     if nonfinite:
         marks[unsafe_offset=0] = Int32(1)
