@@ -1,15 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""The parallel family's RUN plans without Python (typed-core L6b): the routes,
-partition words and refusals the parallel doors moved out of UNPACK and PACK
-(`bindings/parallel_shard_native_run.mojo`, `parallel_shard_common_run.mojo`,
-`parallel_byte_native_run.mojo`, `parallel_causal_native_run.mojo`,
-`parallel_neighbor_worker_run.mojo`, `parallel_mlp_native_run.mojo`,
-`parallel_public_result_run.mojo`).
+"""The parallel family's RUN plans (typed-core L6b): the partition words and
+refusals of parallel/`parallel_shard_native_run.mojo`,
+`parallel_byte_native_run.mojo`, `parallel_causal_native_run.mojo` and
+`parallel_mlp_native_run.mojo`.
 
-Each fixture is one typed step that needs no kernel image and no worker pool:
-the door calls the same functions with the words it unpacked. Independent
+Each fixture is one typed step that needs no kernel. Independent
 fixtures run across the host's cores. The drivers themselves are covered by the
 C library's smokes (capi/tests/function_smoke.c replaying
 capi/tests/function_estimator_cases_p1a.json / _p1b.json: each driver against the
@@ -19,7 +16,7 @@ member cases py_distributed_ivf_* of capi/tests/member_cases_old_python.json
 installed-wheel tests, bindings/mojolearn/tests/test_parallel_public_drivers.py
 and siblings, went with the old package; last held at 838ad63a2e).
 
-Unit 8 (old-python-core r4 F, 2026-12-08, from the old test_distributed_ivf.py's
+Unit 5 (old-python-core r4 F, 2026-12-08, from the old test_distributed_ivf.py's
 synthetic index: 7 stored rows in 3 lists, offsets [0, 3, 3, 7], ids
 [1, 4, 6, 0, 2, 3, 5]): the distributed IVF plan
 (ivf/index_arrays_impl.mojo `ivf_shard_plan_host`) over 2 shards plans it
@@ -34,27 +31,19 @@ into a plan (status 2, "invalid global IVF list offsets").
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
 from core.hostptr import i32_ptr
-from core.hotpath_impl import HP_I32, HP_U32
 from parallel.parallel_shard_native_run import (
-    shard_member_host, shard_store_once, scaler_result_method, gpc_ovr_columns, gpc_predict_plan,
-    forest_rebased_length, reference_ids_code, reference_block_k, reference_block_bytes, query_ranges_nonempty,
-    ivf_parts_count, ivf_part_start, ivf_map_address, ivf_cosine_finalize, ivf_offsets_admit,
+    reference_block_k, ivf_parts_count, ivf_part_start, ivf_cosine_finalize, ivf_offsets_admit,
 )
 from ivf.index_arrays_impl import ivf_shard_plan_host
-from parallel.parallel_shard_common_run import shard_wave_end, shard_worker_of
 from parallel.parallel_byte_native_run import (
     PARALLEL_REPLICA, PARALLEL_MODEL_POOL, PARALLEL_OFFLOAD,
     byte_shape_admit, byte_tensor_count, byte_tensor_name, byte_tensor_shape, byte_registry_add,
     byte_profile_base, byte_optimizer_scalar_admit, byte_devices_admit, byte_pool_optimizer, byte_model_pool_admit,
 )
 from parallel.parallel_causal_native_run import causal_norm_rows, causal_primitive_device_at, causal_block_uses_options
-from parallel.parallel_neighbor_worker_run import (
-    NEIGHBOR_VOTE_REGRESS, NEIGHBOR_VOTE_CLASSIFY, neighbor_knn_rbc, neighbor_ids_dtype, neighbor_vote_route,
-)
 from parallel.parallel_mlp_native_run import mlp_fold_on_host, mlp_shards_admit, mlp_fold_admit, mlp_tensor_count_admit
-from parallel.parallel_public_result_run import parallel_result_widen_ndarray, parallel_result_widen_array
 
-comptime PARALLEL_PLANS_RUN_FIXTURES = 9
+comptime PARALLEL_PLANS_RUN_FIXTURES = 6
 
 
 def _refused(words: String, got: String, what: String) raises:
@@ -91,46 +80,13 @@ def _ivf_status(var ids: List[Int32], var offsets: List[Int32]) raises -> Int:
 
 def fixture(unit: Int) raises:
     if unit == 0:
-        # shard driver routes and partition words
-        require(not shard_member_host(False, True, 1), "member without cpu stays on the GPUs")
-        require(shard_member_host(True, True, 1), "cpu member in a GPU process runs a host pool")
-        require(not shard_member_host(True, True, 0), "cpu member on a CPU-only install keeps its pool")
-        require(shard_member_host(True, False, -1), "cpu member without a recorded key runs a host pool")
-        require(shard_store_once(5, 4) and not shard_store_once(4, 4), "store once only with more blocks than workers")
-        require(shard_wave_end(4, 4, 10) == 8 and shard_wave_end(8, 4, 10) == 10, "wave ends")
-        require(shard_worker_of(5, 4) == 1, "block placement")
-        require(scaler_result_method(True) == "inverse_transform" and scaler_result_method(False) == "transform",
-                "scaler result method")
-        var empty = List[Int]()
-        query_ranges_nonempty(empty)
-        require(len(empty) == 2 and empty[0] == 0 and empty[1] == 0, "empty query sends one empty block")
-        var some: List[Int] = [0, 3]
-        query_ranges_nonempty(some)
-        require(len(some) == 2 and some[1] == 3, "nonempty ranges kept")
-    elif unit == 1:
-        # GPC columns and predict plan
-        var two = gpc_ovr_columns(2)
-        require(len(two) == 1 and two[0] == 1, "two classes fit class 1 alone")
-        var three = gpc_ovr_columns(3)
-        require(len(three) == 3 and three[2] == 2, "one-vs-rest columns")
-        var p = gpc_predict_plan(True, 2)
-        require(p.binary and p.want_proba and p.out_kind == 2, "binary predict_proba plan")
-        p = gpc_predict_plan(False, 2)
-        require(p.binary and not p.want_proba and p.out_kind == 1, "binary predict plan")
-        p = gpc_predict_plan(False, 3)
-        require(not p.binary and p.want_proba and p.out_kind == 0, "multiclass predict plan")
-    elif unit == 2:
-        # forest, reference and IVF words
-        require(forest_rebased_length(10, 3) == 8, "rebased offsets length")
-        require(reference_ids_code("<i4") == HP_I32 and reference_ids_code("<u4") == HP_U32, "id widen codes")
+        # reference and IVF partition words
         require(reference_block_k(5, 10, 13) == 3 and reference_block_k(2, 10, 13) == 2, "block k")
-        require(reference_block_bytes(10, 13, 4) == 48, "block bytes")
         require(ivf_parts_count(4, 3) == 3 and ivf_parts_count(2, 9) == 2, "ivf parts")
         require(ivf_part_start(0, 10, 3) == 0 and ivf_part_start(1, 10, 3) == 3 and ivf_part_start(3, 10, 3) == 10,
                 "ivf part bounds")
-        require(ivf_map_address(0, 7, 9) == 9 and ivf_map_address(2, 7, 9) == 7, "ivf map address")
         require(ivf_cosine_finalize(1) and not ivf_cosine_finalize(0), "ivf cosine finalize")
-    elif unit == 3:
+    elif unit == 1:
         # byte-LM registry of the first profile
         byte_shape_admit(2, 32, 32, 4, 2, 8, 64, 256, False)
         require(byte_tensor_count(2) == 20, "tensor count")
@@ -150,7 +106,7 @@ def fixture(unit: Int) raises:
                 "chunked profile name")
         require(byte_profile_base(2, 32, 32, 4, 2, 8, 64, 3, 512, False)
                 == "mojolearn.byte-lm.b2-l32-d32-h4-kv2-hd8-ff64-v512-blocks3.fp32.v3", "v3 profile name")
-    elif unit == 4:
+    elif unit == 2:
         # byte-LM refusals keep their words
         try:
             byte_shape_admit(2, 32, 33, 4, 2, 8, 64, 256, False)
@@ -173,7 +129,7 @@ def fixture(unit: Int) raises:
             raise Error("accepted")
         except e:
             _refused("Byte-LM first profile requires AdamW without clipping or SGD options", String(e), "sgd options")
-    elif unit == 5:
+    elif unit == 3:
         # byte-LM devices and pooling
         byte_devices_admit(PARALLEL_REPLICA, 2, 4)
         try:
@@ -195,7 +151,7 @@ def fixture(unit: Int) raises:
             raise Error("accepted")
         except e:
             _refused("require 1 <= device count <= min(64, n_layers + 1)", String(e), "model pool devices")
-    elif unit == 6:
+    elif unit == 4:
         # causal and mlp words
         require(causal_norm_rows(96, 32) == 3, "norm rows")
         require(causal_primitive_device_at(True, 4) == 0 and causal_primitive_device_at(False, 4) == 3, "primitive device")
@@ -210,25 +166,8 @@ def fixture(unit: Int) raises:
             raise Error("accepted")
         except e:
             _refused("ordered reduction needs nonempty gradient tensors", String(e), "empty fold")
-    elif unit == 7:
-        # neighbors routes and the public result widening
-        require(neighbor_knn_rbc("rbc") and not neighbor_knn_rbc("brute"), "rbc route")
-        require(neighbor_ids_dtype(True) == "<i4" and neighbor_ids_dtype(False) == "<u4", "ids dtype")
-        require(neighbor_vote_route(True, False, "predict") == NEIGHBOR_VOTE_REGRESS, "regress vote")
-        require(neighbor_vote_route(False, True, "predict_proba") == NEIGHBOR_VOTE_CLASSIFY, "classify vote")
-        try:
-            _ = neighbor_vote_route(True, False, "predict_proba")
-            raise Error("accepted")
-        except e:
-            _refused("ValueError: unsupported reference-sharded vote", String(e), "vote")
-        require(parallel_result_widen_ndarray(True, "f", 4) and not parallel_result_widen_ndarray(True, "f", 8),
-                "ndarray widening")
-        require(not parallel_result_widen_ndarray(False, "f", 4) and not parallel_result_widen_ndarray(True, "i", 4),
-                "ndarray kept")
-        require(parallel_result_widen_array(True, "<f4") and not parallel_result_widen_array(True, "<f8"),
-                "array widening")
     else:
-        # the distributed IVF plan of the synthetic index (the docstring's unit 8)
+        # the distributed IVF plan of the synthetic index (the docstring's unit 5)
         var ids: List[Int32] = [1, 4, 6, 0, 2, 3, 5]
         var offsets: List[Int32] = [0, 3, 3, 7]
         var loc = List[Int32]()

@@ -12,7 +12,7 @@ from glm.linear_fit_types import (
 )
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from glm.linear_metadata import linear_vendor_code
+from core.device_route import descriptor_vendor_answer as linear_vendor_code
 from core.neural_context import process_ctx
 from core.classical_identical_controls.linear_controls import LINEAR_GRAM_SOLVE
 from glm.estimator import ridge_fit_host, ridge_fit_resident_host, ols_factor_home, ols_fit_host, ols_fit_resident_host
