@@ -412,7 +412,13 @@ def kept_tree() -> Path:
     if given:
         return Path(given).resolve()
     common = Path(REPO, _git(REPO, "rev-parse", "--git-common-dir").strip()).resolve()
-    return Path.home() / ".cache" / "mojolearn" / ("untangle-tree-" + hashlib.sha256(str(common).encode()).hexdigest()[:8])
+    name = "untangle-tree-" + hashlib.sha256(str(common).encode()).hexdigest()[:8]
+    cache = Path.home() / ".cache" / "mojolearn"
+    # the cache directory may be a link to a volume that is not mounted (found 2026-12-30: a broken link stopped the
+    # health check): then the copy lies in a sibling directory of the cache that needs no link
+    if cache.is_symlink() and not cache.exists():
+        cache = Path.home() / ".cache" / "mojolearn-untangle"
+    return cache / name
 
 
 def beside(tree: Path, what: str) -> Path:
