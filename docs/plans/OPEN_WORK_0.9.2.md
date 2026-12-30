@@ -1578,10 +1578,12 @@ Left open by the wave of 2026-12-26 (lanes w940 to w947; each lane's notes are i
    missing form is a compile-time parameter: a fit without a NaN runs its earlier statements. (g) the digest-only tests
    have hand-worked expectations and fault arms `w1101d-*` (`verify_lanes.d/missing_values_w1101d.json`). Rows
    without a NaN run the statements they ran before the wave. Probes P1 and P2 confirm the rules (`probe_runs2`).
-   OPEN, a decision: a NaN given to a model whose fit held none, in a call whose X nothing in the library tests
-   (RandomSurvivalForest's predictions; apply, staged_predict, predict_with_leaves; RandomTreesEmbedding's transform and
-   apply; a prediction inside a meta-estimator; TreeExplainer), goes right; the references send it to the larger child.
-   Knowing of it takes one read of X a call (`ensemble/forest_missing.mojo` WHO FINDS THE NaN).
+   **Lane w1101e (2026-12-30), written, not compiled, not run.** DONE, as Andrew decided: a NaN given to a model whose fit
+   held none goes to the child with more training rows, the references' answer, in every call (RandomSurvivalForest's
+   predictions; apply, staged_predict, predict_with_leaves, decision_path; RandomTreesEmbedding's transform and apply; a
+   prediction inside a meta-estimator; TreeExplainer), for one read of X a call where no admission or walk made one
+   (`ensemble/forest_missing.mojo` WHO FINDS THE NaN). AdaBoost refuses a NaN at predict, as scikit-learn's does.
+   Tests `verify_lanes.d/missing_values_w1101e.json`, fault arms `w1101e-*`.
 2. **A CSR operand in the quasi-Newton solver** (LogisticRegression, LinearSVC, LinearSVR). WRITTEN by lane w1095 (2026-12-28; not
    compiled, not run): `glm/impl/qn/sparse_x.mojo` and its host twin, the schemas' rule `kernel`, a sparse block between two steps
    of a Pipeline, a sparse X in a search's folds, and TfidfTransformer as a step.

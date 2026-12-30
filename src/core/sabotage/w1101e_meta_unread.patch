@@ -1,0 +1,12 @@
+diff --git a/core/member_host_door.mojo b/core/member_host_door.mojo
+--- a/core/member_host_door.mojo
++++ b/core/member_host_door.mojo
+@@ -3187,7 +3187,7 @@
+             # RFE and the selectors like it test X by their estimator's tag (a slot at their transform too: lane w1042)
+             call.flags |= MEMBER_X_UNTESTED
+         if plan.family == MEMBER_FAMILY_ENSEMBLE:
+-            call.flags |= MEMBER_X_NONFINITE  # nobody read this X: the trees and forests it holds look for a NaN in it
++            call.flags |= 0  # SABOTAGE w1101e-meta-unread: the trees and forests a meta-estimator holds are told nothing of X
+         if fingerprint:
+             seam_ksvm_fp_admit_shape(call.x, est)
+         elif (mask & MEMBER_X_AS_GIVEN) == 0:  # X AS GIVEN: the member admits it in its door's words (one AND)

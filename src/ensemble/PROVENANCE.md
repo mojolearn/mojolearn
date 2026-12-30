@@ -184,7 +184,9 @@ builder's rule above, so the survival forest is that builder with the log-rank s
 storing one side a node where its X held a NaN and its walks then reading it in their MISSING form. The documentation does
 not say what a node that held no missing row in its split's column stores; scikit-survival 0.28.0 sends a NaN there to the
 child with more training rows (probe P2: 6.6667 and 2), scikit-learn's rule and ours, for a forest whose fit held a NaN. A
-forest whose fit held none stores no side and its walk is the plain compare, which sends a NaN right: the reference sends it
-to the larger child there too, and nothing in the library reads the X of a survival prediction to know of one.
+forest whose fit held none stores no side but each node's training rows (lane w1101e): a survival prediction reads its X
+once, and a NaN goes to the larger child there too, the references' answer. So do the other calls no admission reads for:
+apply, staged_predict, predict_with_leaves, decision_path, an embedding's transform and apply, a prediction inside a
+meta-estimator, TreeExplainer (`core/schema/verify_lanes.d/missing_values_w1101e.json`).
 
 The tests (`core/schema/verify_lanes.d/missing_values_w1101d.json`) are worked by hand and agree with the probe.
