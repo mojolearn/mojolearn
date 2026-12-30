@@ -140,7 +140,7 @@ from core.member_abi import MEMBER_X_UNTESTED
 from core.reference_query_admit import reference_query_finite
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.resident_handle import resident_handle_keep, resident_handle_seen
+from cluster.resident_handle import resident_handle_keep, resident_handle_seen
 from core.member_store import MemberStore
 from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_DEVICE_X_PREDICT
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_HOME_HANDOFF
@@ -490,7 +490,7 @@ def _release_resident(slot: _Slot, call: _Call) raises:
 
 
 def _resident_keep(slot: _Slot, call: _Call, handle: Int) raises:
-    """THE FIRST-QUERY RACE (core/resident_handle.mojo): the slot keeps this handle, or another thread's; the reference set
+    """THE FIRST-QUERY RACE (cluster/resident_handle.mojo): the slot keeps this handle, or another thread's; the reference set
     it does not keep is released at once."""
     var spare = resident_handle_keep(_STORE.lock_word(), Int(Pointer(to=slot[].handle)), handle)
     if spare >= 0:
