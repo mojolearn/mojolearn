@@ -3321,38 +3321,39 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False, MONO: Bool = Fals
         work_items: List[NodeWorkItem],
         splits: List[SplitSummary[Self.O.DataT]],
     ) -> List[SplitSummary[Self.O.DataT]]:
-        """MISSING (lane w1101): a batch's split summaries with their TRUE columns, for the queue that makes the tree
-        nodes; each valid split's missing side goes to `missing_left` at its node's index (the side the search scored
-        the missing rows on, or, for a node that held none in its split column, the child with more training rows:
-        ensemble/missing_side.mojo `missing_goes_left_bit`). The summaries the builder keeps for the partition hold
-        the column word as it is. A driver loop over the batch's nodes, once per batch, beside the queue's own."""
-        comptime assert Self.MISSING, "_missing_decode is the missing-aware builder's (Builder[..., MISSING=True])"
+        """MISSING (lane w1101): `_missing_decode_one` of a batch's split summaries, for the queue that makes the tree
+        nodes. The summaries the builder keeps for the partition hold the column word as it is. A driver loop over the
+        batch's nodes, once per batch, beside the queue's own."""
         var decoded = List[SplitSummary[Self.O.DataT]]()
         decoded.reserve(len(splits))
         for i in range(len(splits)):  # driver-loop: over the batch's nodes
-            var s = splits[i]
-            if not s.is_valid:
-                decoded.append(s)
-                continue
-            var node = work_items[i].idx
-            while len(self.missing_left) <= node:  # small-loop(the nodes made since the last batch)
-                self.missing_left.append(UInt8(0))
-            self.missing_left[node] = missing_goes_left_bit(
-                s.colid, Int(s.global_n_left), work_items[i].instances.count
-            )
-            decoded.append(
-                SplitSummary[Self.O.DataT](
-                    s.is_valid,
-                    missing_column(s.colid),
-                    s.quesval,
-                    s.best_metric_val,
-                    s.global_n_left,
-                    s.local_n_left,
-                    s.terminal,
-                    s.node_units,
-                )
-            )
+            decoded.append(self._missing_decode_one(work_items[i], splits[i]))
         return decoded^
+
+    def _missing_decode_one(
+        mut self, item: NodeWorkItem, s: SplitSummary[Self.O.DataT]
+    ) -> SplitSummary[Self.O.DataT]:
+        """MISSING (lane w1101): one node's split summary with its TRUE column; a valid split's missing side goes to
+        `missing_left` at the node's index (the side the search scored the missing rows on, or, for a node that held
+        none in its split column, the child with more training rows: ensemble/missing_side.mojo
+        `missing_goes_left_bit`)."""
+        comptime assert Self.MISSING, "_missing_decode is the missing-aware builder's (Builder[..., MISSING=True])"
+        if not s.is_valid:
+            return s
+        var node = item.idx
+        while len(self.missing_left) <= node:  # small-loop(the nodes made since the last batch)
+            self.missing_left.append(UInt8(0))
+        self.missing_left[node] = missing_goes_left_bit(s.colid, Int(s.global_n_left), item.instances.count)
+        return SplitSummary[Self.O.DataT](
+            s.is_valid,
+            missing_column(s.colid),
+            s.quesval,
+            s.best_metric_val,
+            s.global_n_left,
+            s.local_n_left,
+            s.terminal,
+            s.node_units,
+        )
 
     def _enqueue_fused_node_split(
         mut self,
@@ -3912,11 +3913,7 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False, MONO: Bool = Fals
             var parted = ts.batch.result[0]  # the split with the partition's `local_n_left`
             comptime if Self.MISSING:
                 # (lane w1101) the expanded node's true column; its missing side is kept
-                var one_item = List[NodeWorkItem]()
-                one_item.append(rec.item)
-                var one_split = List[SplitSummary[Self.O.DataT]]()
-                one_split.append(parted)
-                parted = self._missing_decode(one_item, one_split)[0]
+                parted = self._missing_decode_one(rec.item, parted)
             var kids = ts.queue.bestfirst_expand(rec.item, parted)
             comptime if Self.MONO:
                 # (lane w652) the expanded node's children's bounds (its middle value is its search's)
