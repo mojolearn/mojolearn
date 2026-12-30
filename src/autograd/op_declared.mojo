@@ -23,11 +23,39 @@ THE PROPERTIES (bits of `op_declares`):
   OPD_AXIS_WORDS      no arithmetic, and the integer words are an order of the axes (transpose: none, the last two;
                       permute: a mode word, then the axes or the two swapped). Two in a chain compose into one.
   OPD_EXPANDS         no arithmetic: every output word is a copy of an input word, more outputs than inputs (expand).
-  OPD_WORD_MAP        an elementwise map of ONE input that commutes with a copy of words, signed zeros, NaN payloads
-                      and subnormals included (relu: F(relu(F(x))) with F the flush every kernel's load and store
-                      apply; autograd/program_optimize.mojo `_hoist_relu` states the proof). Such a map may run before
-                      an expansion of its input instead of after it, on fewer words. Declared by relu alone: each
-                      other elementwise map gets the bit with its own proof, never by resemblance.
+  OPD_WORD_MAP        with ONE operand, an elementwise map that commutes with a copy of words, signed zeros, NaN payloads
+                      and subnormals included: output word t is a function of input word t and of the node's own argument
+                      words, and of nothing else (no second operand, no position, no neighbour). Such a map may run
+                      before an expansion of its input instead of after it, on fewer words
+                      (autograd/program_optimize.mojo `_hoist_word_maps` states the proof). DECLARED WITH THE READING OF
+                      EACH KERNEL (lane w1130):
+                        relu, sigmoid, tanh, exp, log, sqrt, scale (6..12): one body, autograd/ops.mojo
+                        `op_ag_unary_fwd`, st(y, t, _unary(kind, ld(x, t), factor)), and its four-element form, the same
+                        scalar function a lane;
+                        erf, gelu, softplus, silu, leaky_relu, elu, hard_sigmoid, hard_swish, clip, abs, floor, ceil,
+                        round, sin, cos, sign, reciprocal (48..64), pow with a number for its exponent (65 of one
+                        operand) and logical_not (70 of one operand): one body, autograd/import_ops.mojo
+                        `op_imp_unary_fwd`, st(y, t, imp_unary_value(kind, ld(x, t), f0, f1)).
+                      The operations of two operands under 65 and 70 are no map of one input: the pass asks for one
+                      operand. cumsum (75) keeps the shape too and is NOT a map: its word depends on its position.
+
+WHAT A NODE'S VALUE LIVES IN (`op_lifetime`, lane w1130; the memory plan, autograd/program_optimize.mojo
+`program_placement`, reads it): when may the storage of an operand be taken by a later node?
+  OPL_OWN         once the operation has run (its launches are queued), nothing reads its operands through it again, and
+                  its value and its scratch are storage of its own. An operand's storage is free after its last such
+                  reader.
+  OPL_SHARES      its value may be, or may later be filled from, an operand's words (a transpose and a permute are
+                  pending views read through strides, a reshape and a detach share the buffer, a narrow and an expansion
+                  keep where they were read from), or this file does not say that it is not. Its operands live as long
+                  as its value does. The safe answer for an operation that only computes: it holds storage longer, never
+                  less long than it must.
+  OPL_UNDECLARED  the operation may keep an operand (a class loss's codes are searched at the next read-back), may write
+                  one in place (a step's state, an embedding with max_norm, a function's INOUT array), or carries state:
+                  its operands and its value keep their storage to the end of the run, and so does every node that reads
+                  an operand it may write.
+The answer is a declaration about the operation, with the operand count and the presence of floating-point words the two
+things of the node it may depend on (a concatenation of ONE tensor is that tensor; an embedding with two floats has a
+max_norm).
 
 THE FAMILY (`op_family`, `op_family_name`): which unit owns the operation's mathematics (docs/ARCHITECTURE.md, "Where a
 thing lives"). A rewrite that joins two operations into one kernel depends on the families of both, and on nothing
@@ -73,6 +101,11 @@ comptime OPC_EXPAND = 71
 #: the last code of the session's own tensor operations (autograd/ops_api.mojo OPS_IMP_LAST, OPS_INDEX)
 comptime OPD_TENSOR_LAST = 76
 
+#: `op_lifetime` (module note)
+comptime OPL_UNDECLARED = 0
+comptime OPL_OWN = 1
+comptime OPL_SHARES = 2
+
 #: the families (docs/ARCHITECTURE.md, "The shape": the family units, and the shared core's own tensor operations)
 comptime OPF_UNKNOWN = 0
 comptime OPF_TENSOR = 1      # elementwise maps, products, reductions, layout: the session's own operations
@@ -100,9 +133,39 @@ def op_declares(code: Int) -> Int:
         word |= OPD_AXIS_WORDS
     elif code == OPC_EXPAND:
         word |= OPD_EXPANDS
-    elif code == OPC_RELU:
-        word |= OPD_WORD_MAP
+    elif (code >= OPC_RELU and code <= 12) or (code >= 48 and code <= 65) or code == 70:
+        word |= OPD_WORD_MAP  # (the one-operand form alone; the kernels read are listed in the module note)
     return word
+
+
+def op_lifetime(code: Int, operands: Int, floats: Int) -> Int:
+    """How long operation `code`, of `operands` operands and `floats` floating-point words, needs its operands' storage
+    (OPL_*; module note). Read, for each OPL_OWN, in its forward: every output is `Tape._alloc` or `Tape.reserve`
+    storage, and a pending view it makes on the way is of its own words."""
+    if code <= 0 or code == 28 or code == 47:
+        return OPL_UNDECLARED  # 28: cross_entropy, whose codes the deferred check reads again
+    if (code == OPC_TRANSPOSE or code == OPC_RESHAPE or code == OPC_RESHAPE_N or code == OPC_PERMUTE or code == 29
+            or code == 40 or code == OPC_EXPAND):
+        return OPL_SHARES
+    if code == 32:  # embedding: two floats are max_norm and its norm, which rescale the table in place
+        return OPL_OWN if floats == 0 else OPL_UNDECLARED
+    if code == 39:  # concat
+        return OPL_OWN if operands > 1 else OPL_SHARES
+    if code >= 44 and code <= 46:
+        return OPL_SHARES  # the convolution and the two pools: as the layers below
+    if code <= OPD_TENSOR_LAST:
+        return OPL_OWN
+    if code >= 77 and code <= 80:
+        return OPL_OWN  # rms_norm, rotary, the transformer's projection and softmax
+    # Sequential's layers that are handed the tape, the executor and their operands and nothing of the session: the
+    # convolutions (130..135), the pools (140..149), resampling and padding (150..155), group norm, prelu, mish, attention
+    # and the positional encoding (161, 163..166), sequence_mask, topk, gather, logsumexp and flip (180..183, 189). They
+    # keep nothing and write no operand; whether one answers an operand's own words is not said. Batch and instance norm
+    # (160, 162) write the running statistics; the losses with codes, the scans and the rest stay undeclared.
+    if ((code >= 130 and code <= 135) or (code >= 140 and code <= 155) or code == 161 or (code >= 163 and code <= 166)
+            or (code >= 180 and code <= 183) or code == 189):
+        return OPL_SHARES
+    return OPL_UNDECLARED
 
 
 def op_family(code: Int) -> Int:

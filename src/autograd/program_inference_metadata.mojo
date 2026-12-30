@@ -1,8 +1,177 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-# Immutable parameter addressing and private scratch for one session program.
+# Immutable parameter addressing and private scratch for one session program, and (lane w1130) what the session keeps of
+# a program for the program's life: its plans.
+#
+# LANE w1130, A PLAN IS MADE ONCE. `OpsSession.program_replays` holds one owner a program (`PreparedInferenceReplay`), made
+# at the program's first run and dropped by `OpsSession.program_free` and with the session. The owner now keeps, beside the
+# fixed-shape run's inventory, the PLAN of the prepared runs (`ProgramPlan`: the description the graph passes left, its
+# replay inventory and its placement), one for the program as captured and one for it optimized, each made at the first
+# run that asks for it. WHAT INVALIDATES A PLAN: `program_free`, and nothing else. A plan is made from the program's
+# description alone; no statement writes an entry of `OpsSession.programs` after `add_program` but `program_free`; the
+# passes prove a shape from a parameter's shape or from a node's own words, never from an input's captured shape, so a
+# run of other input shapes takes the same plan; and a parameter that was freed or changed shape is refused by each run's
+# own test (`parameter_buffers`), which reads the live session.
+#
+# This file holds the DATA only: the passes are autograd/program_optimize.mojo's and the operations' declarations
+# autograd/op_declared.mojo's, which no unit reaches through a Session (autograd/ops_api.mojo imports this file), so an
+# edit of a pass rebuilds the program units and no other.
+from sequence.ops import FP
 from autograd.program import OpsProgram
 from autograd.program_replay_metadata import PreparedProgramReplay
+from autograd.tape import Tape
+
+
+struct ProgramOptimization(Movable):
+    """The description the graph passes left and what each did (autograd/program_optimize.mojo)."""
+    var program: OpsProgram
+    var source_nodes: List[Int]
+    var pass_names: List[String]
+    var before: List[Int]
+    var after: List[Int]
+    var rewrites: List[Int]
+    #: the elements the hoisted maps would have written after their expansions, and the elements they write before them
+    var map_elements_before: Int
+    var map_elements_after: Int
+
+    def __init__(out self, p: OpsProgram):
+        self.program = p.copy()
+        self.source_nodes = List[Int]()
+        for k in range(p.n_nodes()):  # driver-loop: over immutable source node provenance
+            self.source_nodes.append(k)
+        self.pass_names = List[String]()
+        self.before = List[Int]()
+        self.after = List[Int]()
+        self.rewrites = List[Int]()
+        self.map_elements_before = 0
+        self.map_elements_after = 0
+
+    def record(mut self, name: String, before: Int, rewrites: Int):
+        self.pass_names.append(name)
+        self.before.append(before)
+        self.after.append(self.program.n_nodes())
+        self.rewrites.append(rewrites)
+
+
+struct SlotPlacement(Movable):
+    """THE MEMORY PLAN of one inference run (lane w1130): which of the scratch tape's storage slots each value takes.
+
+    `dies` (made once a plan from the declared lifetimes, autograd/program_optimize.mojo `program_placement`) lists, for
+    each node, the values whose storage nothing reads once that node has run. `ran` hands those values' slots back, so the
+    next node takes them: a run holds the program's widest cut, not the sum of its values. Before, a value's slot was the
+    next one in creation order and nothing was taken again before the next run.
+
+    HOW, WITHOUT A TEST IN THE TAPE. `Tape._alloc` takes the slot at the tape's cursor. A slot handed back is exchanged
+    with the last one in use and the cursor steps down over it, so it is the next one taken; no operation, no trainer and
+    no other run of a tape pays anything. A slot taken by a node belongs to that node's value, scratch included.
+
+    THE SAME ON EVERY LIBRARY AND AT EVERY RUN. Which slot is taken depends on the program's nodes and never on a capacity
+    or an address, and `finish` puts the slots back in their own order, so the next run takes the same slots for the same
+    values: each holds what the largest of its values needed, and a repeat run of the same shapes allocates nothing.
+    A grown slot (`Tape._alloc`'s doubling rule) never holds more than the sum of the values it carried, so no program
+    reserves more than it did unplaced.
+
+    THE WORDS. Where a value lies changes no word. A slot is handed back only after the launches that read it were
+    queued, on the one queue that runs them in order, as a tape's reset hands every slot to the next graph.
+
+    One owner a plan; `begin`, `ran` a node, `finish` on every way out of the run, before another graph resets the tape."""
+    #: node k's values: dies[dies_at[k] : dies_at[k + 1]] (value references: an input's, or n_in + a node's); empty: a
+    #: placement of nothing, whose calls return at their first test
+    var dies_at: List[Int]
+    var dies: List[Int]
+    #: per slot in use: the value it belongs to (-1: the caller's, kept to the run's end)
+    var owner: List[Int]
+    #: per slot: the position it had when the run began
+    var slot: List[Int]
+    var moved: Bool
+
+    def __init__(out self):
+        self.dies_at = List[Int]()
+        self.dies = List[Int]()
+        self.owner = List[Int]()
+        self.slot = List[Int]()
+        self.moved = False
+
+    def __init__(out self, var dies_at: List[Int], var dies: List[Int]):
+        self.dies_at = dies_at^
+        self.dies = dies^
+        self.owner = List[Int]()
+        self.slot = List[Int]()
+        self.moved = False
+
+    def begin(mut self, tape: Tape, inputs: List[FP]):
+        """The run's inputs are in the tape's first slots (`Tape.reserve`): the ones that hold input k belong to value k,
+        any other slot in use so far to the caller. Once a run."""
+        self.owner.clear()
+        self.slot.clear()
+        self.moved = False
+        if len(self.dies) == 0:
+            return
+        for at in range(tape._cursor):  # driver-loop: over the slots of the run's inputs
+            var value = -1
+            for k in range(len(inputs)):  # small-loop(a program's inputs: a handful)
+                if Int(tape._buffers[at]) == Int(inputs[k]):
+                    value = k
+            self.owner.append(value)
+        for at in range(len(tape._buffers)):  # driver-loop: over the scratch tape's slots
+            self.slot.append(at)
+
+    @always_inline
+    def _exchange(mut self, mut tape: Tape, a: Int, b: Int):
+        tape._buffers.swap_elements(a, b)
+        tape._capacities.swap_elements(a, b)
+        self.slot.swap_elements(a, b)
+
+    def ran(mut self, mut tape: Tape, node: Int, value: Int):
+        """Node `node` ran and made value `value`: its slots are that value's, and the values that die here give theirs
+        back. Once a node: two tests where nothing dies, then one pass over the slots in use a dying value."""
+        if len(self.dies) == 0:
+            return
+        while len(self.owner) < tape._cursor:  # driver-loop: over the slots this node took
+            self.owner.append(value)
+        while len(self.slot) < len(tape._buffers):  # driver-loop: over the slots the tape made for this node
+            self.slot.append(len(self.slot))
+        for i in range(self.dies_at[node], self.dies_at[node + 1]):  # driver-loop: over the values that die at this node
+            var gone = self.dies[i]
+            var at = tape._cursor - 1
+            while at >= 0:  # driver-loop: over the slots in use, the last first (a slot moved down is never one passed)
+                if self.owner[at] == gone:
+                    var last = tape._cursor - 1
+                    if at != last:
+                        self._exchange(tape, at, last)
+                        self.owner[at] = self.owner[last]
+                        self.moved = True
+                    _ = self.owner.pop()
+                    tape._cursor = last
+                at -= 1
+
+    def finish(mut self, mut tape: Tape):
+        """Every slot back at the position it had when the run began (the outputs' addresses do not change: a value is
+        read by its address). Once a run, after its outputs were read; nothing is allocated from the tape after it before
+        its reset."""
+        if not self.moved:
+            return
+        while len(self.slot) < len(tape._buffers):  # driver-loop: over the slots a refused node made
+            self.slot.append(len(self.slot))
+        for at in range(len(self.slot)):  # driver-loop: over the scratch tape's slots
+            while self.slot[at] != at:  # driver-loop: over one cycle of moved slots: each exchange puts one in its place
+                var home = self.slot[at]
+                self._exchange(tape, at, home)
+        self.moved = False
+
+
+struct ProgramPlan(Movable):
+    """What the runs of a prepared program share, made once (the file's note): the description as the passes left it,
+    the replay's inventory of it and its placement."""
+    var optimization: ProgramOptimization
+    var replay: PreparedProgramReplay
+    var placement: SlotPlacement
+
+    def __init__(out self, var optimization: ProgramOptimization, var replay: PreparedProgramReplay,
+                 var placement: SlotPlacement):
+        self.optimization = optimization^
+        self.replay = replay^
+        self.placement = placement^
 
 
 struct PreparedInferenceReplay(Movable):
@@ -13,6 +182,16 @@ struct PreparedInferenceReplay(Movable):
     var integer_words: List[Bool]
     var leaves: List[Int]
     var temporaries: List[Int]
+    #: lane w1130: the fixed-shape run's placement; it places nothing until autograd/program_kept.mojo `program_place_fixed`
+    #: makes it, once
+    var placement: SlotPlacement
+    var placed: Bool
+    #: lane w1130: the prepared runs' plans, none or one each: of the program as captured, and optimized. A run takes its
+    #: plan out and gives it back on every way out (`take_plan`, `give_plan`)
+    var plain: List[ProgramPlan]
+    var optimized: List[ProgramPlan]
+    #: how many plans were made for this program (Program.profile's "plans_built"): one for each form that ever ran
+    var plans_built: Int
 
     def __init__(out self, p: OpsProgram, slot_bits: Int, slot_mask: Int):
         self.replay = PreparedProgramReplay(p)
@@ -26,6 +205,11 @@ struct PreparedInferenceReplay(Movable):
         self.integer_words = List[Bool](capacity=count)
         self.leaves = List[Int](capacity=count)
         self.temporaries = List[Int](capacity=p.n_in + count + p.n_nodes())
+        self.placement = SlotPlacement()
+        self.placed = False
+        self.plain = List[ProgramPlan]()
+        self.optimized = List[ProgramPlan]()
+        self.plans_built = 0
 
     def clear_live(mut self):
         # Capacity survives; addresses, flags and tape handles never survive a
@@ -37,3 +221,21 @@ struct PreparedInferenceReplay(Movable):
         self.temporaries.clear()
         self.replay.values.clear()
         self.replay.handles.clear()
+
+    def has_plan(self, optimize: Bool) -> Bool:
+        return len(self.optimized) > 0 if optimize else len(self.plain) > 0
+
+    def take_plan(mut self, optimize: Bool) raises -> ProgramPlan:
+        """The kept plan of the form asked, lent to one run (`has_plan` answered True)."""
+        if optimize:
+            return self.optimized.pop()
+        return self.plain.pop()
+
+    def give_plan(mut self, optimize: Bool, var plan: ProgramPlan):
+        """A plan made, or a run's plan given back. A run's handles do not stay in it; its lists' capacity does."""
+        plan.replay.values.clear()
+        plan.replay.handles.clear()
+        if optimize:
+            self.optimized.append(plan^)
+        else:
+            self.plain.append(plan^)
