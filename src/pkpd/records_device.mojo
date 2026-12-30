@@ -60,8 +60,10 @@ def pk_records_device(ctx: DeviceContext, columns_f: Int, columns_i: Int, rows: 
         var cmt = made.columns_i[1].unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         var ss = made.columns_i[2].unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         var addl = made.columns_i[3].unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var rf = made.rf.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var ri = made.ri.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         ctx.enqueue_function[pk_records_kernel](
-            made.rf.unsafe_ptr(), made.ri.unsafe_ptr(), time, amt, rate, ii, evid, cmt, ss, addl,
+            rf, ri, time, amt, rate, ii, evid, cmt, ss, addl,
             Int32(pk_columns_given(columns_f, columns_i)), Int32(rows), grid_dim=(rows + _TPB - 1) // _TPB,
             block_dim=_TPB,
         )
