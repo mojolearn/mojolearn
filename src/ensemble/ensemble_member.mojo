@@ -497,6 +497,8 @@ from core.member_device_io import member_handoff_class_counts, member_handoff_ma
 from core.member_set_run import MEMBER_SET_LACKING  # lane w1108: a tuned threshold's codes in a slot
 from core.member_abi import MEMBER_DEVICE_X_STEP  # lane w1108: a partial_fit's batch in slots
 from core.member_device_io import member_handoff_class_rows, member_y_floats
+from core.device_route import DeviceRoute  # lane w1143: `_ovo_pair_there`
+from core.member_handed_y import handed_label_columns  # lane w1143: a chain's labels in a slot, `_fit_chain`
 from core.member_predict_dst import MemberLeft
 from core.fold_x_word import fold_x_slot
 from core.metric_route import MetricKeptInputs
@@ -5509,13 +5511,17 @@ def _keep_states(slot: _SlotPtr, mut run: MemberSetRun, first: Int):
 def _fit_vote(slot: _SlotPtr, call: _CallPtr) raises:
     var classes = call[].classes if slot[].kind == META_VOTE_CLASSIFIER else 0
     var y_dtype = MEMBER_I32 if slot[].kind == META_VOTE_CLASSIFIER else MEMBER_F32
-    var weights = call[].weights.data if call[].weights.given() else 0
+    # (lane w1143: y and the weights in hand-off slots by their words, read there by every member; the caller coded the
+    # labels, so its rows hold every class and no pass over host codes asks)
+    var y = member_x_word(call[].y)
+    var weights = member_x_word(call[].weights) if call[].weights.given() else 0
     var m = len(slot[].plans)
     # THE INDEXED ROWS (lane vdf-meta2): every member draws the caller's row index (0: every row) out of
     # the caller's X, its scope and X's pin offered to the members that keep X resident.
     var run = _set_of_call(slot, call, y_dtype)
+    run.skip_lacking = y < 0
     for u in range(m):  # driver-loop: over the voting members (admission into the set, once each)
-        _add(slot, run, u, classes, call[].y.data, weights, _draw(call), _draw_count(call))
+        _add(slot, run, u, classes, y, weights, _draw(call), _draw_count(call))
     if _vote_refs_call(slot, call):
         # THE PIN REFERENCES of a public Voting FIT (audit R1-MSE, wave 7; `META_VOTE_REFS_FIT`): every scoped
         # member offered the caller's tokens on any image, the references its cache took counted, as the
@@ -6508,6 +6514,10 @@ def _fit_ovr(slot: _SlotPtr, call: _CallPtr) raises:
     var units = 1 if k == 2 else k
     _expand(slot, units)
     slot[].targets = List[List[Int32]]()
+    if member_is_handoff(call[].y):  # (lane w1143)
+        _fit_units_there(slot, call, List[Int32](), k, 0 if slot[].flag else 2)
+        slot[].classes = k
+        return
     if k > 2:
         for j in range(k):  # driver-loop: over the classes (one native indicator each)
             var yj = List[Int32](length=max(n, 1), fill=Int32(0))
@@ -6526,6 +6536,31 @@ def _fit_ovr(slot: _SlotPtr, call: _CallPtr) raises:
     slot[].states = List[Int](length=units, fill=0)
     _keep_states(slot, run, 0)
     slot[].classes = k
+
+
+def _fit_units_there(slot: _SlotPtr, call: _CallPtr, bits: List[Int32], k: Int, classes: Int) raises:
+    """The units of a OneVsRest and of an OutputCode whose y lies in a hand-off slot (lane w1143): each unit's targets, the
+    code 0 or 1 of each row's class, made of y's codes on the device by one launch over a table of k + 1 words (`bits`: an
+    OutputCode's tables, one unit's after another; empty: a OneVsRest's, unit u's class against the others) and freed when
+    the unit's fit has returned, so one lives at a time. The units run on one device one after another, as in the member set
+    of a host y. `classes`: 2, or 0 for a regressor fitted on the 0s and 1s as numbers. No row of y comes home."""
+    var units = len(slot[].plans)
+    slot[].states = List[Int](length=units, fill=0)
+    for u in range(units):  # driver-loop: over the units (one fit each)
+        var own = MemberLeft(MemberHandoff())
+        var target = MemberMatrix()
+        if len(bits) == 0:
+            target = _partial_target_there(call, True, classes == 0, k, u, own)
+        else:
+            var table = List[Int32](capacity=k + 1)
+            for c in range(k + 1):  # small-loop(the classes)
+                table.append(bits[u * (k + 1) + c])
+            own.slot = member_handoff_mapped(call[].route, call[].y, table)
+            if not own.slot.given():
+                raise Error("ValueError: y codes outside [0, n_classes)")
+            target = own.slot.view()
+        slot[].states[u] = _fit_one(slot, call, u, classes, member_x_word(target), 0, 0, True)
+        _ = own.slot.given()  # read by the unit's fit, which keeps nothing of it
 
 
 def _own_drawn(slot: _SlotPtr, drawn: List[Bool]) raises:
@@ -9932,6 +9967,9 @@ def _fit_multi(slot: _SlotPtr, call: _CallPtr) raises:
             slot[].unit_held = held^
             slot[].classes = 0
             return
+    # (lane w1143) Y IN A HAND-OFF SLOT: each output's column is taken out of it on the device for that output's fit alone, and
+    # the units, which one device runs one after another, are fitted as they are added
+    var there = member_is_handoff(call[].y)
     slot[].targets = List[List[Int32]](capacity=outputs)
     var columns = List[Int](length=outputs, fill=0)
     # THE COLUMN TABLE (MEMBER_Y_COLUMNS, lane 7 wave 5: the public MultiOutput fits): y is the caller's
@@ -9944,7 +9982,7 @@ def _fit_multi(slot: _SlotPtr, call: _CallPtr) raises:
         var given_columns = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].y.data)
         for j in range(outputs):  # small-loop(the outputs' column addresses)
             columns[j] = given_columns[unsafe_offset=j]
-    else:
+    elif not there:
         # the outputs' columns one after another in one block (the core's converter; lane w973: was a loop of its own):
         # 4-byte words of either element type, as bits
         slot[].targets.append(List[Int32](length=max(n * outputs, 1), fill=Int32(0)))
@@ -9952,7 +9990,7 @@ def _fit_multi(slot: _SlotPtr, call: _CallPtr) raises:
         member_convert(call[].y.data, MEMBER_I32, outputs, block, MEMBER_I32, n, outputs, True)
         for j in range(outputs):  # small-loop(the outputs' column addresses)
             columns[j] = block + 4 * j * n
-    var weights = call[].weights.data if call[].weights.given() else 0
+    var weights = member_x_word(call[].weights) if call[].weights.given() else 0
     # THE GIVEN y per output (lane mf-tail5): a regressor base that reads it
     # fits output j with column j of the given y (float64 words, one parallel
     # pass); none is made for a base that does not read it.
@@ -9991,19 +10029,36 @@ def _fit_multi(slot: _SlotPtr, call: _CallPtr) raises:
     var told_places = List[List[Int32]]()
     if classifier and len(slot[].held_told) > 2 and slot[].held_told[0] == 0 and held_form(slot[].base_plans[0]):
         told_places = meta_told_places(slot[].held_told)
+    if there:
+        slot[].states = List[Int](length=outputs, fill=0)
     for j in range(outputs):  # driver-loop: over the outputs (admission into the set, once each)
         if valued:
             slot[].pipe_label_values = _output_values(numbers, number_at, counts[j])
             number_at += counts[j]
+        var own = MemberLeft(MemberHandoff())  # (this output's column of a y in a slot, freed with it)
+        if there:
+            run = _set_of_call(slot, call, MEMBER_I32 if classifier else MEMBER_F32)
+            run.skip_lacking = True
+            columns[j] = member_x_word(_partial_target_there(call, False, False, 0, j, own))
         _add(slot, run, j, counts[j], columns[j], weights, _draw(call), _draw_count(call))
+        var last = run.count() - 1
         if tells:
-            meta_kept_tell(run.plans[j], [slot[].kepts[j].copy()])
+            meta_kept_tell(run.plans[last], [slot[].kepts[j].copy()])
         if len(told_places) == outputs and len(slot[].search_from) == outputs:
-            meta_held_tell(run.plans[j], slot[].search_from[j], -1, told_places[j])
-        if len(given_table) > 0:
+            meta_held_tell(run.plans[last], slot[].search_from[j], -1, told_places[j])
+        if there:
+            _fit_set(run, call, 1)
+            _keep_states(slot, run, j)
+            _ = own.slot.given()  # read by the unit's fit, which keeps nothing of it
+        elif len(given_table) > 0:
             run.given_target(given_table[j], MEMBER_F64)
         elif len(given_cols) > 0:
             run.given_target(Int(given_cols.unsafe_ptr()) + 8 * j * n, MEMBER_F64)
+    if there:
+        slot[].out_classes = counts^
+        slot[].unit_held = held^
+        slot[].classes = 0
+        return
     # THE COLUMN PINS (audit A7b, wave 5; core/member_abi.mojo MEMBER_Y_COLUMNS): under the column table a
     # nonzero `y_pin` is one token per column, offered to output j's unit by THE PIN RULE (`_scope_offers`, as
     # `_offer_scope` offers X's), as the public door's member set offered each unit its target's own reference
@@ -13087,6 +13142,8 @@ def _fit_one(slot: _SlotPtr, call: _CallPtr, u: Int, classes: Int, target: Int, 
     run.skip_lacking = keeps or target < 0
     run.y_cols = outputs
     _add(slot, run, u, classes, target, weights, draw, count)
+    if target < 0 and classes == 0:
+        run.number_target()  # (lane w1143: a regressor's float32 targets in the slot)
     _fit_set(run, call, 1)
     var state = run.states[0]
     run.states[0] = 0
@@ -13213,6 +13270,12 @@ def _fit_ovo(slot: _SlotPtr, call: _CallPtr) raises:
     var pairwise = slot[].words[OVO_PAIRWISE] != 0.0
     if pairwise and call[].x.cols != n:
         raise Error("ValueError: X should be a square kernel matrix")
+    if member_is_handoff(call[].y):  # (lane w1143; never of a precomputed matrix, `_fit_targets_stay`)
+        slot[].targets = List[List[Int32]]()
+        _fit_pairs_there(slot, call, k)
+        slot[].classes = k
+        _frozen_labels_kept(slot, 1, 2)
+        return
     # every class's indicator (1 at its rows), one class's after another in one block: one step for all the classes (audit
     # w973a: was a launch and an upload of the codes a class)
     slot[].targets = List[List[Int32]]()
@@ -13315,12 +13378,66 @@ def _partial_fit_ovo(slot: _SlotPtr, call: _CallPtr) raises:
     slot[].fitted = True
 
 
+def _ovo_pair_there(route: DeviceRoute, x: MemberHandoff, y: MemberMatrix, i: Int, j: Int, k: Int, numbers: Bool,
+                    mut block: MemberLeft, mut codes: MemberLeft) raises -> Bool:
+    """The rows of the classes i and j, ascending, of an X and class codes in hand-off slots (lane w1108), taken on the
+    device into slots `block` and `codes` hold: y's codes read through two tables of k + 1 words (is the row of the pair;
+    is it of the pair's second class), then X's rows and the second table's codes of the rows the first marks, as float32
+    `numbers` for a regressor. No row comes home; a count of the pair's rows does. False: no row is of the pair. Four
+    launches, and one more for the numbers."""
+    var pair = List[Int32](length=k + 1, fill=Int32(0))
+    pair[1 + i] = Int32(1)
+    pair[1 + j] = Int32(1)
+    var upper = List[Int32](length=k + 1, fill=Int32(0))
+    upper[1 + j] = Int32(1)
+    var marks = MemberLeft(member_handoff_mapped(route, y, pair))
+    var sides = MemberLeft(member_handoff_mapped(route, y, upper))
+    if not marks.slot.given() or not sides.slot.given():
+        raise Error("ValueError: y codes outside [0, n_classes)")
+    block.slot = member_handoff_class_rows(x, marks.slot, 1)
+    if not block.slot.given():
+        return False
+    codes.slot = member_handoff_class_rows(sides.slot, marks.slot, 1)
+    if numbers:
+        var words = codes.slot.view()
+        words.dtype = MEMBER_I32
+        var floats = MemberLeft(member_y_floats(route, words))
+        swap(codes.slot, floats.slot)  # (the codes go with `floats`)
+    return True
+
+
+def _fit_pairs_there(slot: _SlotPtr, call: _CallPtr, k: Int) raises:
+    """The units of a OneVsOne whose X and y lie in hand-off slots (lane w1143): one per class pair, fitted alone on the
+    pair's rows and codes 0 / 1, both taken on the device (`_ovo_pair_there`) and freed when its fit has returned. The units
+    run on one device one after another, as in the member set of a host y, whose pairs' rows were gathered there too."""
+    var pairs = ovo_pairs(k)
+    _expand(slot, pairs)
+    slot[].states = List[Int](length=pairs, fill=0)
+    var route = call[].route
+    var x = member_handoff_adopt(route, call[].x)  # (the caller's slot, never freed here)
+    var numbers = _ovo_regresses(slot[].base_masks[0])
+    var p = 0
+    for i in range(k):  # driver-loop: over the pairs' first class
+        for j in range(i + 1, k):  # driver-loop: over the pairs' second class (one fit each)
+            var block = MemberLeft(MemberHandoff())
+            var codes = MemberLeft(MemberHandoff())
+            if not _ovo_pair_there(route, x, call[].y, i, j, k, numbers, block, codes):
+                raise Error("mojolearn: internal error (please report it): a OneVsOneClassifier's class pair has no row")
+            var run = _set_of(slot, member_x_word(call[].x), call[].x.rows, call[].x.cols,
+                              MEMBER_F32 if numbers else MEMBER_I32)
+            run.skip_lacking = True  # (the caller coded the labels: each class has a row)
+            _add(slot, run, p, 0 if numbers else 2, member_x_word(codes.slot.view()), 0, 0, 0)
+            run.own_block(member_x_word(block.slot.view()), block.slot.rows)
+            _fit_set(run, call, 1)
+            _keep_states(slot, run, p)
+            _ = block.slot.given()  # read by the unit's fit, which keeps nothing of either
+            _ = codes.slot.given()
+            p += 1
+
+
 def _ovo_steps_there(slot: _SlotPtr, call: _CallPtr, k: Int) raises:
-    """`_ovo_steps` of a batch whose X and class codes lie in hand-off slots (lane w1108): each pair's rows, ascending,
-    taken on the device: the codes read through two tables of k + 1 words (is the row of the pair; is it of the pair's
-    second class), then X's rows and the second table's codes of the rows the first marks. No row comes home; a count of
-    the pair's rows does. Four launches a pair, and one more for a regressor's numbers, where a host batch pays a host
-    gather and the unit's upload."""
+    """`_ovo_steps` of a batch whose X and class codes lie in hand-off slots (lane w1108): each pair's rows by
+    `_ovo_pair_there`, where a host batch pays a host gather and the unit's upload."""
     var route = call[].route
     var x = member_handoff_adopt(route, call[].x)  # (the caller's slot, never freed here)
     var numbers = _ovo_regresses(slot[].base_masks[0])
@@ -13328,24 +13445,10 @@ def _ovo_steps_there(slot: _SlotPtr, call: _CallPtr, k: Int) raises:
     for i in range(k):  # driver-loop: over the class pairs (one partial_fit each)
         for j in range(i + 1, k):  # driver-loop: over the class pairs
             p += 1
-            var pair = List[Int32](length=k + 1, fill=Int32(0))
-            pair[1 + i] = Int32(1)
-            pair[1 + j] = Int32(1)
-            var upper = List[Int32](length=k + 1, fill=Int32(0))
-            upper[1 + j] = Int32(1)
-            var marks = MemberLeft(member_handoff_mapped(route, call[].y, pair))
-            var sides = MemberLeft(member_handoff_mapped(route, call[].y, upper))
-            if not marks.slot.given() or not sides.slot.given():
-                raise Error("ValueError: y codes outside [0, n_classes)")
-            var block = MemberLeft(member_handoff_class_rows(x, marks.slot, 1))
-            if not block.slot.given():
+            var block = MemberLeft(MemberHandoff())
+            var codes = MemberLeft(MemberHandoff())
+            if not _ovo_pair_there(route, x, call[].y, i, j, k, numbers, block, codes):
                 continue
-            var codes = MemberLeft(member_handoff_class_rows(sides.slot, marks.slot, 1))
-            if numbers:
-                var words = codes.slot.view()
-                words.dtype = MEMBER_I32
-                var floats = MemberLeft(member_y_floats(route, words))
-                swap(codes.slot, floats.slot)  # (the codes go with `floats`)
             var unit = member_call_of(slot[].plans[p], slot[].states[p])
             unit.params = 0  # (lane w695) no NEW words on a PARTIAL_FIT (`_partial_fit_units`' note)
             unit.param_count = 0
@@ -13560,26 +13663,27 @@ def _fit_ecoc(slot: _SlotPtr, call: _CallPtr) raises:
     var units = len(columns)
     _expand(slot, units)
     slot[].targets = List[List[Int32]]()
-    var target_at = List[Int](length=max(units, 1), fill=0)
-    # every unit's code of each row's class, one unit's after another in one block: one step for all the units (lane w973)
-    slot[].targets.append(List[Int32](length=max(units * n, 1), fill=Int32(0)))
     var bits = List[Int32](capacity=max(units * (k + 1), 1))
     for u in range(units):  # small-loop(the units: a word a class)
-        target_at[u] = Int(slot[].targets[0].unsafe_ptr()) + 4 * u * n
         bits.append(Int32(0))  # (no row has the code -1)
         for c in range(k):  # small-loop(the classes)
             bits.append(Int32(1) if book[c * m + columns[u]] == 1.0 else Int32(0))
-    if n > 0 and units > 0:
-        _ = msel_place_i32(_rows_entry(), Int(bits.unsafe_ptr()), k + 1, call[].y.data, n, target_at[0], units)
-    _ = len(bits)  # read through its address by the step
-    var run = _set_of(slot, member_x_word(call[].x), n, call[].x.cols, MEMBER_I32)
-    for u in range(units):  # driver-loop: over the units (admission into the set, once each)
-        _add(slot, run, u, 2, target_at[u], 0, 0, 0)
-    if units > 0:
-        _fit_set(run, call, 1)
-    slot[].states = List[Int](length=units, fill=0)
-    _keep_states(slot, run, 0)
-    _ = len(target_at)
+    if member_is_handoff(call[].y):  # (lane w1143)
+        _fit_units_there(slot, call, bits, k, 2)
+    else:
+        # every unit's code of each row's class, one unit's after another in one block: one step for all the units (lane w973)
+        slot[].targets.append(List[Int32](length=max(units * n, 1), fill=Int32(0)))
+        var targets_at = Int(slot[].targets[0].unsafe_ptr())
+        if n > 0 and units > 0:
+            _ = msel_place_i32(_rows_entry(), Int(bits.unsafe_ptr()), k + 1, call[].y.data, n, targets_at, units)
+        _ = len(bits)  # read through its address by the step
+        var run = _set_of(slot, member_x_word(call[].x), n, call[].x.cols, MEMBER_I32)
+        for u in range(units):  # driver-loop: over the units (admission into the set, once each)
+            _add(slot, run, u, 2, targets_at + 4 * u * n, 0, 0, 0)
+        if units > 0:
+            _fit_set(run, call, 1)
+        slot[].states = List[Int](length=units, fill=0)
+        _keep_states(slot, run, 0)
     _ = len(columns)
     var words = List[Float64](capacity=2 + k * m + m)
     words.append(Float64(k))
