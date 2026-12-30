@@ -27,6 +27,9 @@ from core.xseq_entry_table import (
     XS_GARCH_SCALE, XS_ETS_FORMS,
 )
 from sequence.ets_forms_impl import ets_forms_impl
+# lane w1116: a Prophet model's feature columns at given times, and its objective's gradient at given parameters
+from sequence.ops_impl import prophet_design_impl, prophet_slope_impl
+from core.xseq_entry_table import XS_PROPHET_DESIGN, XS_PROPHET_SLOPE
 from sequence.forecast_interval_impl import (
     arima_interval_impl, series_interval_impl, croston_scores_impl, croston_conformal_impl, croston_fitted_impl,
 )
@@ -117,4 +120,8 @@ def xseq_glue_run[E: Exec](mut ex: E, op: Int, addrs: List[Int], ip: List[Int], 
         return arima_interval_impl(ex, addrs, ip, fp)
     if op == XS_ETS_FORMS:
         return ets_forms_impl(ex, addrs, ip, fp)
+    if op == XS_PROPHET_DESIGN:
+        return prophet_design_impl(ex, addrs, ip, fp)
+    if op == XS_PROPHET_SLOPE:
+        return prophet_slope_impl(ex, addrs, ip, fp)
     raise Error("x_sequence glue: unknown operation " + String(op))

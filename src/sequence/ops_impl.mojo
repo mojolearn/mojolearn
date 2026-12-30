@@ -15,6 +15,7 @@ from sequence.lengths import check_recurrent_lengths
 from sequence.ops import OP_THETA_FORECAST
 from sequence.prophet_prep import prophet_features_on
 from sequence.prophet import OP_PROPHET_GROWTH_FIT, OP_PROPHET_GROWTH_PREDICT, PROPHET_FLAT, PROPHET_LOGISTIC
+from sequence.prophet import OP_PROPHET_SLOPE, OP_PROPHET_GROWTH_SLOPE  # lane w1116
 from sequence.forecast_interval import OP_VAR_LOGDET
 from sequence.ops import TSA2_STL, TSA2_VAR
 from sequence.ops import FP, OP_STL, OP_SEG_SUMSQ, OP_LAMB_UPD, OP_LAMB_RATIO, OP_LAMB_BLK, OP_LAMB_SEGFOLD, OP_LAMB_CLIP, OP_LAMB_TRUST, OP_LAMB_APPLY_ALL, OP_THETA, OP_CROSTON, OP_ETS, OP_GARCH, OP_PROPHET_FEATURES, OP_PROPHET_FIT, OP_PROPHET_PREDICT, OP_DIVS, OP_FILL, OP_VAR_DESIGN, OP_COLSCALE, OP_CHOLSOLVE, OP_ROWSCALE, OP_VAR_FORECAST, OP_SUB, OP_SCALE, Args, OPT_ADAGRAD, OPT_ADAM, OPT_ADAMW, OPT_RMSPROP, OPT_SGD, OPT_LION, OPT_SK_ADAM, OPT_SK_SGD, OPT_NADAM
@@ -1565,6 +1566,113 @@ def prophet_fit_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: Li
     ex.download_async(fptr(addrs[8], "info"), I, B * 4)
     ex.sync()
     return B
+
+
+def prophet_slope_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: List[Float64]) raises -> Int:
+    """The gradient of the Prophet fit's objective at given parameters, every series (lane w1116;
+    sequence/prophet.mojo `_prophet_slope`: one thread a series, on the column that fitted). addrs = [y (B, N), t (N,
+    scaled), frac (N, ns), orders (ns, as floats), holidays (N, nh), changepoints (S, scaled), prior scales (K),
+    params (B, 3 + S + K), info (B, 4), gradient (B, 3 + S + K) out]; ip = [B, N, ns, nh, K, S, multiplicative];
+    fp = [tau]. A logistic or flat trend adds two addresses, the capacity and the floor (N each), and an eighth word,
+    the growth (`prophet_growth_word`). The inputs are `prophet_fit_impl`'s, with the fit's params and info read
+    where it writes them."""
+    var growth = prophet_growth_word(addrs, ip, 10, 7, "prophet_slope")
+    if len(fp) != 1:
+        raise Error("prophet_slope: requires 1 float parameter")
+    var B = ival(ip, 0)
+    var N = ival(ip, 1)
+    var ns = ival(ip, 2)
+    var nh = ival(ip, 3)
+    var K = ival(ip, 4)
+    var S = ival(ip, 5)
+    if B < 1 or N < 2 or ns < 0 or nh < 0 or K < 0 or S < 0:
+        raise Error("prophet_slope: B >= 1, N >= 2 and nonnegative counts")
+    var P = 3 + S + K
+    var stride = N
+    if growth != 0:
+        stride += N  # the scaled capacity (`_prophet_slope`)
+    var X = _prophet_X(ex, addrs[2], addrs[3], addrs[4], N, ns, nh, K)
+    var Y = ex.alloc(B * N)
+    ex.upload(Y, fptr(addrs[0], "y"), B * N)
+    var T = ex.alloc(N)
+    ex.upload(T, fptr(addrs[1], "t"), N)
+    var C_ = ex.alloc(max(S, 1))
+    if S > 0:
+        ex.upload(C_, fptr(addrs[5], "changepoints"), S)
+    var Sg = ex.alloc(max(K, 1))
+    if K > 0:
+        ex.upload(Sg, fptr(addrs[6], "prior scales"), K)
+    var Pm = ex.alloc(B * P)
+    ex.upload(Pm, fptr(addrs[7], "params"), B * P)
+    var I = ex.alloc(B * 4)
+    ex.upload(I, fptr(addrs[8], "info"), B * 4)
+    var W = ex.alloc(B * stride)
+    var G = ex.alloc(B * P)
+    var a = Args()
+    a.p0 = Y
+    a.p1 = T
+    a.p2 = X
+    a.p3 = C_
+    a.p4 = Sg
+    a.p5 = Pm
+    a.p6 = I
+    a.p7 = W
+    a.p8 = G
+    a.i0 = N
+    a.i1 = K
+    a.i2 = S
+    a.i3 = ival(ip, 6)
+    a.i4 = stride
+    a.f0 = fval(fp, 0)
+    if growth != 0:
+        prophet_growth_args(ex, a, addrs, 10, growth, N)
+        ex.launch[OP_PROPHET_GROWTH_SLOPE](a, B)
+    else:
+        ex.launch[OP_PROPHET_SLOPE](a, B)
+    ex.download_async(fptr(addrs[9], "gradient"), G, B * P)
+    ex.sync()
+    return B
+
+
+def prophet_design_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: List[Float64]) raises -> Int:
+    """The feature columns a Prophet model multiplies its seasonal and holiday coefficients by, at given times (lane
+    w1116: what `prophet_fit_impl` and `prophet_predict_days_impl` build on the executor and never hand back). addrs
+    = [days (M) float64, periods (ns) float64, orders (ns, as floats), holidays (M, nh), t (M) out, X (M, K) out];
+    ip = [M, ns, nh, K]; fp = [start, t_scale]. t is the scaled time (days - start) / t_scale; row i of X holds, for
+    each seasonality in order, the pairs sin, cos of 2 pi (j + 1) frac for j below its order (frac the time's phase
+    in the period), then the nh holiday columns: `prophet_features_on` and `op_prophet_features`, the launches the
+    fit and the predict make, so these are the words they read."""
+    if len(addrs) != 6 or len(ip) != 4 or len(fp) != 2:
+        raise Error("prophet_design: requires 6 addresses, 4 integer and 2 float parameters")
+    var M = ival(ip, 0)
+    var ns = ival(ip, 1)
+    var nh = ival(ip, 2)
+    var K = ival(ip, 3)
+    if M < 1 or ns < 0 or nh < 0 or K < 0:
+        raise Error("prophet_design: M >= 1 and nonnegative counts")
+    var on = prophet_features_on(ex, addrs[0], addrs[1], M, ns, fp[0], fp[1])
+    var X = ex.alloc(M * max(K, 1))
+    var Od = ex.alloc(max(ns, 1))
+    var H = ex.alloc(M * max(nh, 1))
+    if ns > 0:
+        ex.upload(Od, fptr(addrs[2], "orders"), ns)
+    if nh > 0:
+        ex.upload(H, fptr(addrs[3], "holidays"), M * nh)
+    var fa = Args()
+    fa.p0 = on[1]
+    fa.p1 = Od
+    fa.p2 = H
+    fa.p3 = X
+    fa.i0 = ns
+    fa.i1 = nh
+    fa.i2 = K
+    if K > 0:
+        ex.launch[OP_PROPHET_FEATURES](fa, M)
+    ex.download_async(fptr(addrs[4], "t"), on[0], M)
+    if K > 0:
+        ex.download_async(fptr(addrs[5], "X"), X, M * K)
+    ex.sync()
+    return M * K
 
 
 def prophet_predict_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) raises -> Int:

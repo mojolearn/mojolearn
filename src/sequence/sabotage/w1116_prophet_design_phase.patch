@@ -1,0 +1,11 @@
+diff --git a/sequence/ops_impl.mojo b/sequence/ops_impl.mojo
+--- a/sequence/ops_impl.mojo
++++ b/sequence/ops_impl.mojo
+@@ -1659,6 +1659,6 @@
+     if nh > 0:
+         ex.upload(H, fptr(addrs[3], "holidays"), M * nh)
+     var fa = Args()
+-    fa.p0 = on[1]
++    fa.p0 = on[0]  # SABOTAGE w1116-prophet-design-phase: the scaled time in place of the phase
+     fa.p1 = Od
+     fa.p2 = H
