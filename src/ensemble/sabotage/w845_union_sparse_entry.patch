@@ -2,9 +2,9 @@ diff --git a/ensemble/meta_union_run.mojo b/ensemble/meta_union_run.mojo
 --- a/ensemble/meta_union_run.mojo
 +++ b/ensemble/meta_union_run.mojo
 @@ -1111,7 +1111,7 @@
-         joins = joins and _joins_entry(plans[code], asked, u.weights[e])
+         joins = joins and _joins_entry(plans[code], masks[code], asked, u.weights[e])
          rounds = rounds and (not member_said_sparse(plans[code], asked)
-                              or member_entries_said(plans[code], asked, STEP_ENTRIES))
+                              or member_entries_said(plans[code], masks[code], asked, STEP_ENTRIES))
 -    if (u.tailed and u.sparse) or (sparse and not u.tailed):
 +    if u.tailed and u.sparse:  # SABOTAGE w845-union-sparse-entry: a FeatureUnion's sparse block is not said
          call.dst.dtype |= MEMBER_OUTPUTS_SPARSE

@@ -190,6 +190,7 @@ from core.member_device_io import member_handoff_new, member_handoff_free, membe
 # lane w1090d: a fit whose X and y are in slots (`_fit_handed`)
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_Y_FIT
 from core.member_abi import MEMBER_DEVICE_W_FIT  # lane w1107: and its sample weights
+from core.member_abi import MEMBER_WRITES_CSR  # lane w1131: a chain's word (RandomTreesEmbedding, `_rte_transform`)
 from core.member_device_io import member_handoff_infinite  # audit w1107a: a NaN in X's slot is a missing value
 from core.member_device_io import member_w_home
 from core.fold_x_word import fold_x_slot
@@ -5587,7 +5588,7 @@ def fm_member[name: StaticString, rf_layout: Bool, notices: Bool](operation: Int
             # start's UserWarning when n_estimators is unchanged)
             var rte_mask = MEMBER_CAN_FIT | MEMBER_CAN_TRANSFORM | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_GIL_FREE
             # (lane w1107) its fit reads row weights, and on a GPU image X and the weights where they lie (`_fit_handed`)
-            rte_mask |= MEMBER_CAN_SAMPLE_WEIGHT
+            rte_mask |= MEMBER_CAN_SAMPLE_WEIGHT | MEMBER_WRITES_CSR
             if _slot_dev_rows(known, call) and member_handoff_route(call[].route):
                 rte_mask |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_W_FIT
             return (rte_mask | MEMBER_CAN_NOTICES) if notices else rte_mask

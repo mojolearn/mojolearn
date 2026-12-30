@@ -280,6 +280,7 @@ from autograd.generation_beam_ops import (
     LmBeamBuffers, LmBeamScratch, lm_beam_cache_floats, lm_beam_cache_run, lm_beam_check, lm_beam_run,
 )
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from autograd.op_declared import OPR_AS_FIRST, OPR_AS_LAST_TWO, OPR_INTS, op_result_ints  # lane w1131
 # nn-blocks-cbw begin: user-defined backward rules (autograd/nn_cbw.mojo)
 from autograd.tape import BackwardRules
 from autograd.nn_cbw import (
@@ -2243,25 +2244,20 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         return h
 
     def _result_int_words(self, code: Int, hs: List[Int], ints: List[Int]) raises -> Bool:
-        # Dtype metadata follows value selection/layout, independently of
-        # storage aliases. These operations do not convert int32 words into
-        # floating-point values. Arithmetic outputs keep their existing float
-        # semantics; argmax explicitly chooses its result representation.
-        if code == OPS_ARGMAX:
-            return ints[2] == 0
-        # An integer and a floating-point operand together give a
-        # floating-point result (torch's promotion; the op converted the
-        # integers), so concat and where hold integers only when all do.
-        if code == OPS_CONCAT:
-            for k in range(len(hs)):  # driver-loop: over concatenated value kinds
-                if not self.int_words[self._slot(hs[k])]:
-                    return False
-            return len(hs) > 0
-        if code == OPS_WHERE:
-            return self.int_words[self._slot(hs[1])] and self.int_words[self._slot(hs[2])]
-        if code == OPS_TRANSPOSE or code == OPS_RESHAPE or code == OPS_DETACH or code == OPS_COPY or code == OPS_EMBEDDING or code == OPS_RESHAPE_N or code == OPS_PERMUTE or code == OPS_NARROW or code == OPS_TAKE or code == OPS_EXPAND or code == OPS_PAD or code == OPS_INDEX:
+        # What the operation declares of its result (autograd/op_declared.mojo `op_result_ints`), with its inputs' own kinds.
+        # An integer and a floating-point operand together give a floating-point result (torch's promotion; the op
+        # converted the integers), so concat and where hold integers only when all do.
+        var said = op_result_ints(code, ints[2] if code == OPS_ARGMAX else 0)
+        if said <= OPR_INTS:
+            return said == OPR_INTS
+        if said == OPR_AS_FIRST:
             return self.int_words[self._slot(hs[0])]
-        return False
+        if said == OPR_AS_LAST_TWO:
+            return self.int_words[self._slot(hs[1])] and self.int_words[self._slot(hs[2])]
+        for k in range(len(hs)):  # driver-loop: over concatenated value kinds (OPR_AS_ALL)
+            if not self.int_words[self._slot(hs[k])]:
+                return False
+        return len(hs) > 0
 
     def op(mut self, code: Int, hs: List[Int], ints: List[Int], fs: List[Float32]) raises -> Int:
         """Run operation `code` on the tensors `hs` with integer and float

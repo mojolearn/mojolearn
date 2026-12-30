@@ -35,7 +35,7 @@ def keep_plan[E: Exec & Movable & Deinitable](mut s: OpsSession[E], pi: Int, opt
 
 def program_place_fixed[E: Exec & Movable & Deinitable](mut s: OpsSession[E], pi: Int):
     """The placement of program `pi`'s fixed-shape run (`OpsSession.run_program`), made once. Asked by the unit that runs
-    programs, so that the session itself reaches no operation's declaration."""
+    programs, so that the session itself reaches no graph pass."""
     _keep_owner(s, pi)
     if not s.program_replays[pi][0].placed:
         var made = program_placement(s.programs[pi])

@@ -64,6 +64,7 @@ from core.member_abi import (
 )
 from core.member_abi import MEMBER_CAN_FIT, MEMBER_CAN_X_CSR, MEMBER_HOME_HOST, MEMBER_IGNORES_Y, MEMBER_OP_FIT
 from core.member_abi import MEMBER_DEVICE_DST_CSR, MEMBER_X_DOCUMENTS, MEMBER_X_TEXTS
+from core.member_abi import MEMBER_WRITES_CSR, MEMBER_FIT_WRITES_CSR  # lane w1131: a chain's words
 from core.admission_table import table_documents  # audit w1095a: the documents of a table's one column of texts
 from core.fold_x_word import fold_x_word
 from core.member_csr_x import DocumentRows, csr_slots_asked, csr_slots_made, member_documents_given
@@ -1505,7 +1506,7 @@ def _step_bits(call: _CallPtr) raises -> Int:
     var kind = _asked_kind(call)
     if kind > TF_KIND_TFIDF_TRANSFORMER:
         return 0
-    var bits = MEMBER_CAN_FIT | MEMBER_IGNORES_Y
+    var bits = MEMBER_CAN_FIT | MEMBER_IGNORES_Y | MEMBER_WRITES_CSR | MEMBER_FIT_WRITES_CSR
     if kind < 0 or kind == TF_KIND_TFIDF_TRANSFORMER:
         bits |= MEMBER_CAN_X_CSR
     if _vectorizer(kind):

@@ -781,12 +781,12 @@ def _fit_step[texts: Bool](nodes: PipeNodes, plans: List[MemberPlan], mut call: 
     if own:
         if len(held) > 0:  # (empty: `cur` is what the fit left, above)
             cur = _held_block(held.pop(), out)
-        member_step_no_column(cur, plans[chain.steps[i + 1].plan])
+        member_step_no_column(cur, chain.steps[i + 1].mask)
         return
     # the next fitted step reads this block at its FIT and (unless it is the last) its TRANSFORM
     if at.csr_fit:
         cur = handed
-        member_step_no_column(cur, plans[chain.steps[i + 1].plan])
+        member_step_no_column(cur, chain.steps[i + 1].mask)
         return
     if writes:  # (its entries alone)
         var rows = MemberCall(plan.route, 0)
@@ -795,14 +795,14 @@ def _fit_step[texts: Bool](nodes: PipeNodes, plans: List[MemberPlan], mut call: 
             rows.x_text = call.x_text
             rows.x_text_info = call.x_text_info
         cur = member_step_csr(plan, fit.state, at.mask, rows, device and at.fit_slot and at.csr_there, csr, chain.counts)
-        member_step_no_column(cur, plans[chain.steps[i + 1].plan])
+        member_step_no_column(cur, chain.steps[i + 1].mask)
         return
     comptime if texts:
         cur = member_step_texts(plan, fit.state, call, out.blocks, chain.counts)
     else:
         cur = member_step_through(plan, fit.state, at.mask, MEMBER_OP_TRANSFORM, cur, device and at.fit_slot,
                                   out.blocks, slots, chain.counts)
-    member_step_no_column(cur, plans[chain.steps[i + 1].plan])
+    member_step_no_column(cur, chain.steps[i + 1].mask)
 
 
 def pipe_fit(nodes: PipeNodes, plans: List[MemberPlan], mut call: MemberCall, classifier: Bool,
@@ -1072,7 +1072,7 @@ def pipe_call(nodes: PipeNodes, plans: List[MemberPlan], states: List[Int], mut 
                                       chain.counts)
             else:
                 cur = member_step_texts(plans[at.plan], states[at.plan], call, blocks, chain.counts)
-            member_step_no_column(cur, plans[chain.steps[1].plan])
+            member_step_no_column(cur, chain.steps[1].mask)
             start = 1
         for i in range(start, last):  # driver-loop: over the steps before the last fitted one (serial by nature)
             var at = chain.steps[i]
@@ -1087,7 +1087,7 @@ def pipe_call(nodes: PipeNodes, plans: List[MemberPlan], states: List[Int], mut 
                 cur = member_step_through(plans[at.plan], states[at.plan], at.mask, MEMBER_OP_TRANSFORM, cur, to_device,
                                           blocks, slots, chain.counts,
                                           member_x_told(call.flags) if i == 0 else member_x_told_made(call.flags))
-            member_step_no_column(cur, plans[chain.steps[i + 1].plan])
+            member_step_no_column(cur, chain.steps[i + 1].mask)
         ref plan = plans[u]
         if final_op != operation:
             call.value = meta_score_composed(plan, states[u], cur, classifier, classes, call, "a Pipeline", last > 0)
@@ -1195,7 +1195,7 @@ def pipe_outputs_fitted(nodes: PipeNodes, plans: List[MemberPlan], states: List[
     call.classes = classes
     if asked == MEMBER_OP_TRANSFORM and member_said_sparse(plans[target], inner):
         call.dst.dtype |= MEMBER_OUTPUTS_SPARSE  # the last step's transform is a sparse matrix, so the Pipeline's is
-        if member_writes_csr(plans[target]) or (inner.dst.dtype & MEMBER_OUTPUTS_ENTRIES) != 0:
+        if member_writes_csr(plans[target], chain.steps[place].mask) or (inner.dst.dtype & MEMBER_OUTPUTS_ENTRIES) != 0:
             call.dst.dtype |= MEMBER_OUTPUTS_ENTRIES  # ... and that step (or a Pipeline there) writes its entries itself
         call.dst.dtype |= inner.dst.dtype & MEMBER_OUTPUTS_ENTRIES_F32  # (or rounded, for a step that reads float32)
 

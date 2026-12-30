@@ -14,6 +14,7 @@ from autograd.program_loop import (
 )
 from autograd.ops_api import OpsSession, ops_session
 from autograd.program import OpsProgram, PROGRAM_IN_IDS
+from autograd.op_declared import OPR_INTS, op_result_ints  # lane w1131
 from autograd.program_kept import program_optimized
 from autograd.program_optimize import program_optimize, value_source
 from autograd.program_runtime import parameter_buffers, replay_values_prepared
@@ -380,8 +381,9 @@ def control_prepare_of[E: Exec & Movable & Deinitable](
             var value_ref = body.outs[k]
             if value_ref >= body.n_in:
                 var node = value_ref - body.n_in
-                var int_argmax = body.code[node] == 72 and body.ints[body.i_at[node] + 2] == 0
-                if int_argmax and body.in_kinds[k] != PROGRAM_IN_IDS:
+                var at = body.i_at[node]
+                var picked = body.ints[at + 2] if body.i_at[node + 1] - at > 2 else 0
+                if op_result_ints(body.code[node], picked) == OPR_INTS and body.in_kinds[k] != PROGRAM_IN_IDS:
                     raise Error("ValueError: while_loop state output " + String(k)
                                 + " holds integer ids; its state input must be ids")
     if optimize:
