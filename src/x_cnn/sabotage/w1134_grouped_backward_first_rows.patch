@@ -1,0 +1,10 @@
+diff --git a/x_cnn/conv_groups_run.mojo b/x_cnn/conv_groups_run.mojo
+--- a/x_cnn/conv_groups_run.mojo
++++ b/x_cnn/conv_groups_run.mojo
+@@ -97,5 +97,5 @@
+         conv_run_chan_copy_m(entry, xw, xgw, ps, inc, groups, g, 0)
+         conv_run_chan_copy_m(entry, gw, ggw, gs, outc, groups, g, 0)
+-        conv_run_backward_m(entry, xgw, w + _F32_BYTES * g * per, ggw, dxgw, dw + _F32_BYTES * g * per,
++        conv_run_backward_m(entry, xgw, w, ggw, dxgw, dw + _F32_BYTES * g * per,  # SABOTAGE w1134: every group reads the first group's weight rows
+                             db + _F32_BYTES * g * og, 13, prm)
+         conv_run_chan_copy_m(entry, dxgw, dxw, ps, inc, groups, g, 1)

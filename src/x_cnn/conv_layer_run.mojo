@@ -16,8 +16,7 @@ allocated them between the entries), then makes ONE call with the GIL released o
 first with the pad words `pad` (the door's `_pad_params`); otherwise `xp` is `x` and `pad` is empty."""
 from core.entry_table import EntryRef
 from x_cnn.conv_run import (
-    conv_run_pad_forward, conv_run_pad_backward, conv_run_pad_m, conv_run_forward_m, conv_run_backward_m,
-    conv_run_map2_m,
+    conv_run_pad_forward, conv_run_pad_backward, conv_run_pad_m, conv_run_forward_m, conv_run_map2_m,
 )
 from x_cnn.door_run import xcnn_run_upload
 from x_cnn.conv_groups_run import (
@@ -29,25 +28,23 @@ from x_cnn.conv_groups_run import (
 
 def conv_layer_forward_host_run(entry: EntryRef, x: Int, xp: Int, explicit: Bool, pad: List[Int], w: Int, b: Int,
                                 y: Int, ps: List[Int], oshape: List[Int], groups: Int, cg: Int, og: Int, wrow: Int,
-                                prm: List[Int], x_grouped: Bool) raises:
+                                prm: List[Int]) raises:
     """The host forward (`xcnn_conv2d_forward_fields`): the explicit pad of `x` into `xp`, then every group
-    (`conv_groups_forward_host`) into the zeroed output `y`. `x_grouped`: `xp` is the door's group-major copy."""
+    (`conv_groups_forward_host`) into the zeroed output `y`."""
     if explicit:
         conv_run_pad_forward(entry, x, xp, pad)
-    conv_groups_forward_host(entry, xp, w, b, y, ps, oshape, groups, cg, og, wrow, prm, x_grouped)
+    conv_groups_forward_host(entry, xp, w, b, y, ps, oshape, groups, cg, og, wrow, prm)
 
 
 def conv_layer_backward_host_run(entry: EntryRef, x: Int, xp: Int, explicit: Bool, pad: List[Int], w: Int, g: Int,
                                  dxp: Int, dw: Int, db: Int, dx: Int, ps: List[Int], gs: List[Int], groups: Int,
-                                 cg: Int, og: Int, per: Int, prm: List[Int], x_grouped: Bool,
-                                 g_grouped: Bool) raises:
+                                 cg: Int, og: Int, per: Int, prm: List[Int]) raises:
     """The host backward (`_conv_backward_host`): the explicit pad of `x` into `xp`, every group
     (`conv_groups_backward_host`) into the zeroed `dxp`, `dw`, `db`, then the pad's backward of `dxp` into `dx`
-    (the same pad words: the door built them twice from the same shape). `x_grouped` / `g_grouped`: `xp` / `g` is
-    the door's group-major copy."""
+    (the same pad words: the door built them twice from the same shape)."""
     if explicit:
         conv_run_pad_forward(entry, x, xp, pad)
-    conv_groups_backward_host(entry, xp, w, g, dxp, dw, db, ps, gs, groups, cg, og, per, prm, x_grouped, g_grouped)
+    conv_groups_backward_host(entry, xp, w, g, dxp, dw, db, ps, gs, groups, cg, og, per, prm)
     if explicit:
         conv_run_pad_backward(entry, dxp, dx, pad)
 
@@ -70,19 +67,6 @@ def conv_layer_groups_forward_dev_run(entry: EntryRef, x: Int, xp: Int, explicit
     if explicit:
         conv_run_pad_m(entry, x, xp, 3, pad)
     conv_groups_forward_dev(entry, xp, xgw, ygw, ow, w, b, ps, oshape, inc, outc, groups, og, wrow, prm)
-
-
-def conv_layer_backward_dev_run(entry: EntryRef, x: Int, xp: Int, explicit: Bool, pad: List[Int], w: Int, g: Int,
-                                dxp: Int, dw: Int, db: Int, dev: Int, prm: List[Int], dx: Int,
-                                pad_back: List[Int]) raises:
-    """`_conv_backward_tensor`, groups == 1: the resident explicit pad of `x` into `xp` (pad words `pad`), the
-    backward with the door's residency word `dev` (63 / 61 resident gradients, 15 / 13 host gradients; pinned or
-    host weights), then the pad's backward of `dxp` into `dx` (`pad_back`, residency 3)."""
-    if explicit:
-        conv_run_pad_m(entry, x, xp, 3, pad)
-    conv_run_backward_m(entry, xp, w, g, dxp, dw, db, dev, prm)
-    if explicit:
-        conv_run_pad_m(entry, dxp, dx, 3, pad_back)
 
 
 # ---------------------------------------------------------------- BasicBlock's resident chain (its own steps)
