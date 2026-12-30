@@ -381,6 +381,8 @@ def program_op_name(code: Int) -> String:
         return "pair adjoint"
     if code == 314:  # lane w1026 (autograd/wide.mojo)
         return "wide"
+    if code == 315:  # lane w1176: a chain of elementwise steps (autograd/op_declared.mojo OPC_CHAIN), a plan's own node
+        return "chain"
     # lane onnx-ops-5: the other unnamed session codes found by the audit (every OPS_* code below 1000 under
     # autograd/ against this function): 154 (lane onnx-ops-3's 3-D interpolate) and 189 (flip)
     if code == 154:

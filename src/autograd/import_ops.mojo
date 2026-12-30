@@ -13,8 +13,8 @@
 # bodies.
 #
 # Codes OP_IMP_FIRST..OP_IMP_LAST (4600..4619) are this family;
-# sequence/dispatch.mojo routes and fences them. 4600..4609 are used,
-# 4610..4619 are reserved for this family.
+# sequence/dispatch.mojo routes and fences them. 4600..4610 are used (4610:
+# THE CHAIN, below), 4611..4619 are reserved for this family.
 #
 # Every body is one thread per output word with no order to declare: a word
 # is a function of the words it reads, through ld / st (ftz) and the
@@ -70,10 +70,39 @@
 # Metal rules (autograd/ops.mojo _ld_right): an operand bound once for two
 # roles is read through a branch on a flag, never through a pointer select;
 # every function a body reaches is @always_inline.
+#
+# THE CHAIN (OP_IMP_CHAIN_FWD, lane w1176; the design and the cost per element: ~/mojolearn-evidence/w1176/fusion.md).
+# A run of elementwise operations, each reading the one before it, in ONE launch: the steps are a table in the launch's
+# own argument slots (no buffer is uploaded for it), read by every thread:
+#   p0 the output; p1 the first step's operand (the register's first word); p2 .. p7 the operands the steps of two
+#   operands read beside the register, each buffer bound once;
+#   i0 the number of steps S (1 .. CHAIN_KERNEL_STEPS); i1, i2 the output's matrix view (rows, cols);
+#   i3 .. i8 one STEP WORD a step: bits 0-1 the family (CHAIN_TAPE: a map of autograd/ops.mojo `_unary`; CHAIN_IMPORT: a
+#   map of `imp_unary_value`; CHAIN_PAIR: `_bin_value`(register, operand); CHAIN_PAIR_REVERSED: `_bin_value`(operand,
+#   register)), bits 2-7 the kind those bodies take, bits 8-10 the operand's slot (0: the register itself, x op x; 1 .. 7:
+#   p1 .. p7), bits 11-12 where the operand's word lies (CHAIN_AT_*), bits 13-14 which pair of floats is the step's;
+#   f0 .. f7 four pairs of floats (a map's two parameters).
+#   A step word is below 2^15: the device carries an integer slot as 32 bits (autograd/fold_kernels.mojo `_pk_ii`).
+# THE WORDS ARE THE UNFUSED OPERATIONS' WORDS. The unfused step s is one launch of `op_ag_unary_fwd`, `op_imp_unary_fwd`
+# or `op_ag_bin_fwd`: st(y, t, g_s(ld(x, t), ...)), that is y[t] = F(g_s(F(x[t]), ...)) with F = ftz, and the next step
+# loads F(y[t]) = F(F(g_s(..))) = F(g_s(..)) (F sends a subnormal to its signed zero and returns every other word
+# unchanged, so F(F(v)) = F(v)). The chain keeps r = F(g_s(r, ...)) in a register: the word the next step would load,
+# without the store and the load. g_s IS the unfused body's scalar function (`_unary`, `imp_unary_value`, `_bin_value`:
+# called, not copied; AGENTS.md "One body per operation"), on the same operand words: a second operand is read through
+# `ld` at the index `_x_at` / `_y_at` compute for its shape (t; the row's word t % cols; the column's word t // cols; the
+# one word), and an operand that is the register's own value (x op x) is the register (the unfused launch loads the one
+# buffer twice: the same word). Every product is `mul` (the pinned product, which no following add contracts with:
+# checks/numerics.mojo `identical_mul`), every sum `add`, every quotient `div`: no step is merged with its neighbour, so
+# no fused multiply-add appears and no operation is reassociated. The last word is stored through `st`: F(r) = r.
+# The four-element form (`op_imp_chain_fwd4`; autograd/ops.mojo FOUR ELEMENTS A THREAD) runs the same function a lane.
+# The loop over the steps is ONE loop with one body (AGENTS.md part 6: a chain of like steps is a loop in a Metal
+# kernel, its body the inlined function), and the kinds are run-time words as they are in the three unfused bodies.
 from std.math import floor, ceil
 from std.memory import bitcast
 from sequence.ops import Args, FP, ld, st, add, sub, mul
 from autograd.ops import div
+# lane w1176 (THE CHAIN): the tape's own scalar functions and its four-element load and store
+from autograd.ops import _unary, _bin_value, ld4, st4, F4, AG_VEC
 from autograd.rankn import rn_word
 # lane w653 (T4): the float64 words of THE SCAN WORDS (below `_scan_src`)
 from core.d64_words import dadd, dmul, dcanon, D64_ONE
@@ -114,8 +143,22 @@ comptime OP_IMP_PAD_VJP = 4606
 comptime OP_IMP_SCAN_TOTALS = 4607
 comptime OP_IMP_SCAN_FINAL = 4608
 comptime OP_IMP_FLAT_IDS = 4609
+comptime OP_IMP_CHAIN_FWD = 4610  # lane w1176: THE CHAIN (the file's note)
 comptime OP_IMP_FIRST = 4600
 comptime OP_IMP_LAST = 4619
+
+# THE CHAIN's step word (the file's note)
+comptime CHAIN_KERNEL_STEPS = 6
+comptime CHAIN_KERNEL_FLOAT_PAIRS = 4
+comptime CHAIN_KERNEL_SLOTS = 7  # p1 .. p7
+comptime CHAIN_TAPE = 0
+comptime CHAIN_IMPORT = 1
+comptime CHAIN_PAIR = 2
+comptime CHAIN_PAIR_REVERSED = 3
+comptime CHAIN_AT_SAME = 0    # the operand has the output's shape: word t
+comptime CHAIN_AT_ROW = 1     # a (1, cols) row: word t % cols
+comptime CHAIN_AT_COLUMN = 2  # a (rows, 1) column: word t // cols
+comptime CHAIN_AT_ONE = 3     # one word
 
 # Unary kinds (Args.i1 of OP_IMP_UNARY_*; f0, f1 their parameters).
 comptime IMP_ERF = 1
@@ -835,10 +878,162 @@ def op_imp_flat_ids(t: Int, a: Args):
     a.p1.unsafe_store(t, bitcast[DType.float32](w))
 
 
+# ---------------------------------------------------------------- the chain (lane w1176; the file's note, THE CHAIN)
+@always_inline
+def chain_step_word(family: Int, kind: Int, slot: Int, where: Int, pair: Int) -> Int:
+    """A step's word (the file's note): what the host writes into i3 .. i8, once a launch."""
+    return family | (kind << 2) | (slot << 8) | (where << 11) | (pair << 13)
+
+
+@always_inline
+def _chain_word(a: Args, s: Int) -> Int:
+    """Step s's word. A branch a slot (the slots are fields, not an array), the same branch on every thread."""
+    if s == 0:
+        return a.i3
+    if s == 1:
+        return a.i4
+    if s == 2:
+        return a.i5
+    if s == 3:
+        return a.i6
+    if s == 4:
+        return a.i7
+    return a.i8
+
+
+@always_inline
+def _chain_f0(a: Args, pair: Int) -> Float32:
+    if pair == 0:
+        return a.f0
+    if pair == 1:
+        return a.f2
+    if pair == 2:
+        return a.f4
+    return a.f6
+
+
+@always_inline
+def _chain_f1(a: Args, pair: Int) -> Float32:
+    if pair == 0:
+        return a.f1
+    if pair == 1:
+        return a.f3
+    if pair == 2:
+        return a.f5
+    return a.f7
+
+
+@always_inline
+def _chain_ld(a: Args, slot: Int, i: Int) -> Float32:
+    """`ld` of word i of the operand bound to slot 1 .. 7 (p1 .. p7): a branch a slot, never a pointer select
+    (autograd/ops.mojo `_ld_right`)."""
+    if slot == 1:
+        return ld(a.p1, i)
+    if slot == 2:
+        return ld(a.p2, i)
+    if slot == 3:
+        return ld(a.p3, i)
+    if slot == 4:
+        return ld(a.p4, i)
+    if slot == 5:
+        return ld(a.p5, i)
+    if slot == 6:
+        return ld(a.p6, i)
+    return ld(a.p7, i)
+
+
+@always_inline
+def _chain_ld4(a: Args, slot: Int, t0: Int) -> F4:
+    """`ld4` of words t0 .. t0 + 3 of the operand bound to slot 1 .. 7, as `_chain_ld`."""
+    if slot == 1:
+        return ld4(a.p1, t0)
+    if slot == 2:
+        return ld4(a.p2, t0)
+    if slot == 3:
+        return ld4(a.p3, t0)
+    if slot == 4:
+        return ld4(a.p4, t0)
+    if slot == 5:
+        return ld4(a.p5, t0)
+    if slot == 6:
+        return ld4(a.p6, t0)
+    return ld4(a.p7, t0)
+
+
+@always_inline
+def _chain_at(a: Args, where: Int, t: Int) -> Int:
+    """Where output word t's operand word lies (CHAIN_AT_*): autograd/ops.mojo `_x_at` / `_y_at`'s index for an operand
+    of the output's shape, a (1, cols) row, a (rows, 1) column and one word; i2 the output's cols."""
+    if where == CHAIN_AT_SAME:
+        return t
+    if where == CHAIN_AT_ROW:
+        return t % a.i2
+    if where == CHAIN_AT_COLUMN:
+        return t // a.i2
+    return 0
+
+
+@always_inline
+def chain_value(a: Args, w: Int, r: Float32, o: Float32) -> Float32:
+    """The unfused body's scalar function of step word `w`, at the register's word `r` and, for a step of two operands,
+    the operand's word `o`: `_unary`, `imp_unary_value` or `_bin_value`, each called with the kind and the parameters
+    its own launch would carry. The one function of both forms of the chain."""
+    var family = w & 3
+    var kind = (w >> 2) & 63
+    if family == CHAIN_TAPE:
+        return _unary(kind, r, _chain_f0(a, (w >> 13) & 3))
+    if family == CHAIN_IMPORT:
+        return imp_unary_value(kind, r, _chain_f0(a, (w >> 13) & 3), _chain_f1(a, (w >> 13) & 3))
+    if family == CHAIN_PAIR:
+        return _bin_value(kind, r, o)
+    return _bin_value(kind, o, r)
+
+
+@always_inline
+def op_imp_chain_fwd(t: Int, a: Args):
+    """THE CHAIN at output word t (the file's note): p0[t] = step S-1( .. step 0(p1[t]) .. ), each step's word flushed
+    as its own launch's store and the next one's load flush it. Thread t = element t."""
+    var r = ld(a.p1, t)
+    for s in range(a.i0):
+        var w = _chain_word(a, s)
+        var o = r
+        var slot = (w >> 8) & 7
+        if (w & 2) != 0 and slot != 0:  # (a step of two operands whose other operand is not the register itself)
+            o = _chain_ld(a, slot, _chain_at(a, (w >> 11) & 3, t))
+        r = ftz(chain_value(a, w, r, o))
+    st(a.p0, t, r)
+
+
+@always_inline
+def op_imp_chain_fwd4(t0: Int, a: Args):
+    """`op_imp_chain_fwd` for output words t0 .. t0 + 3 (autograd/ops.mojo FOUR ELEMENTS A THREAD): 16-byte loads of the
+    first operand and of every operand of the output's shape, one 16-byte store, the scalar function a lane; an operand
+    at another shape keeps its scalar loads."""
+    var r = ld4(a.p1, t0)
+    for s in range(a.i0):
+        var w = _chain_word(a, s)
+        var o = r
+        var slot = (w >> 8) & 7
+        if (w & 2) != 0 and slot != 0:
+            var where = (w >> 11) & 3
+            if where == CHAIN_AT_SAME:
+                o = _chain_ld4(a, slot, t0)
+            else:
+                comptime for k in range(AG_VEC):
+                    o[k] = _chain_ld(a, slot, _chain_at(a, where, t0 + k))
+        var y = F4(0)
+        comptime for k in range(AG_VEC):
+            y[k] = ftz(chain_value(a, w, r[k], o[k]))
+        r = y
+    st4(a.p0, t0, r)
+
+
 @always_inline
 def apply_import[OP: Int](t: Int, a: Args):
     """The OP_IMP_FIRST..OP_IMP_LAST family (sequence/dispatch.mojo)."""
-    comptime if OP == OP_IMP_UNARY_FWD:
+    comptime if OP == OP_IMP_CHAIN_FWD:
+        op_imp_chain_fwd(t, a)
+    elif OP == OP_IMP_UNARY_FWD:
         op_imp_unary_fwd(t, a)
     elif OP == OP_IMP_UNARY_VJP:
         op_imp_unary_vjp(t, a)
