@@ -106,14 +106,14 @@ def slot_columns_placed(route: DeviceRoute, answer: MemberHandoff, places: List[
     return made^
 
 
-def slot_codes_answered(codes: MemberHandoff, dst: Int) raises:
-    """The int32 words of the slot `codes` into the host words at `dst`: a fit's own answer, a fitted attribute of a word a
-    row (a self-training's transduction_), which the caller reads on the host; no step's input, so not counted as an array
-    brought home (as a classifier's classes_ are not)."""
-    if codes.rows * codes.cols <= 0:
+def slot_words_answered(h: MemberHandoff, dst: Int) raises:
+    """The four-byte words of the slot `h` into the host words at `dst`: a fit's own answer, a fitted attribute of a word a
+    row (a self-training's transduction_, the row weights a bag's draws are replayed by), which its state keeps on the host;
+    no step's input, so not counted as an array brought home (as a classifier's classes_ are not)."""
+    if h.rows * h.cols <= 0:
         return
     var into: List[Int] = [dst]
-    _ = xp_transport_call(codes.store, XP_DEV_READ, into, [codes.slot, codes.rows * codes.cols])
+    _ = xp_transport_call(h.store, XP_DEV_READ, into, [h.slot, h.rows * h.cols])
 
 
 def slot_rows_in_order(route: DeviceRoute, parts: List[MemberLeft], te_at: List[Int], te_n: List[Int], n: Int,

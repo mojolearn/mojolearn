@@ -53,7 +53,8 @@ from core.member_device_io import (  # lane w1073: X in a hand-off slot (`member
     member_word_view,
 )
 from core.member_device_io import (  # lane w1143: targets made of a y in a slot (`MemberTargetRule`)
-    member_handoff_class_rows, member_handoff_mapped, member_x_word, member_y_floats,
+    member_handoff_class_rows, member_handoff_class_weight_rows, member_handoff_input, member_handoff_mapped, member_x_word,
+    member_y_floats,
 )
 from core.member_predict_dst import MemberLeft
 from core.member_csr_x import member_csr_mark, member_laid_view
@@ -88,8 +89,12 @@ struct MemberTargetRule(Copyable, Movable):
     var kept: List[Int32]
     # The targets are the codes as float32 numbers (a regressor fitted on classes).
     var numbers: Bool
+    # A class weight's float32 word a class of y (empty: none): the member's weights are then each row's class word times its
+    # weight at the set's host address (0: 1), made on the device for that member's fit. A member that draws no rows.
+    var weighs: List[Float32]
 
     def __init__(out self, y: MemberMatrix, column: Int = -1, numbers: Bool = False):
+        self.weighs = List[Float32]()
         self.y = y
         self.column = column
         self.codes = List[Int32]()
@@ -583,6 +588,14 @@ def _targets_made(run: MutPointer[MemberSetRun, MutUntrackedOrigin], u: Int, mut
     call.y = y
     call.y.dtype = dtype
     made.append(target^)
+    if len(rule.weighs) > 0:
+        var own = MemberLeft(MemberHandoff())
+        if run[].weights[u] > 0:
+            own.slot = member_handoff_input(route, run[].weights[u], rule.y.rows, 1)
+        var weights = MemberLeft(member_handoff_class_weight_rows(route, rule.y, rule.weighs, own.slot.slot))
+        call.weights = weights.slot.view()
+        made.append(own^)
+        made.append(weights^)
 
 
 def _set_gather_span[with_x: Bool = True](run: MutPointer[MemberSetRun, MutUntrackedOrigin], u: Int, first: Int, count: Int,

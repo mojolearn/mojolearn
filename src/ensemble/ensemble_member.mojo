@@ -307,8 +307,13 @@ from core.member_device_io import (
     member_word_view, member_x_word,
 )
 from core.member_slot_folds import (  # lane w1143: the folds of a fit whose y or answers lie in slots
-    slot_classes_held, slot_codes_answered, slot_columns_placed, slot_folds, slot_folds_held, slot_rows_in_order,
+    slot_classes_held, slot_columns_placed, slot_folds, slot_folds_held, slot_rows_in_order, slot_words_answered,
 )
+from core.member_device_io import (  # lane w1143: a Bagging's class weights and target check where y lies
+    member_handoff_class_weight_rows, member_handoff_part, member_handoff_sorted,
+)
+from core.member_class_weight import member_cw_ratios
+from core.member_class_weight_there import member_class_counts_there
 from core.member_device_io import (  # lane w1042: `_rfe_columns_slot`
     member_handoff_finite, member_handoff_home, member_handoff_read, member_is_handoff,
 )
@@ -7208,9 +7213,39 @@ def _tree_class_rows(words: List[Float64], at: Int, codes: Int, n: Int, k: Int, 
     var mode = _cw_mode(words, at)
     if mode == META_CW_NONE:
         return 0
+    var inputs = _tree_class_inputs(words, at, k, spec, told)
+    return forest_class_rows(mode == META_CW_BALANCED, inputs, codes, n, k, rows)
+
+
+def _tree_class_words_there(slot: _SlotPtr, call: _CallPtr, k: Int) raises -> List[Float32]:
+    """`_tree_class_rows` of a Bagging's base over class codes in a hand-off slot (lane w1143): the float32 word of each class
+    by which a row's weight is multiplied where the codes lie (core/member_device_io.mojo
+    `member_handoff_class_weight_rows`), 'balanced' from the classes counted there; empty when every class weight is 1, or
+    there is none. k counts come home, once a fit."""
+    var mode = _cw_mode(slot[].words, META_BAG_WORDS)
+    if mode == META_CW_NONE:
+        return List[Float32]()
+    var inputs = _tree_class_inputs(slot[].words, META_BAG_WORDS, k, _cw_spec(slot), List[Float64]())
+    if mode == META_CW_BALANCED:
+        inputs.values = member_cw_ratios(member_class_counts_there(call[].route, call[].y, k), call[].y.rows, k)
+    var plan = class_weight_rows_plan(inputs, mode == META_CW_BALANCED)
+    return List[Float32]() if plan.all_one else plan.words.copy()
+
+
+def _class_rows_home(call: _CallPtr, words: List[Float32], mut rows: List[Float32]) raises:
+    """The class weight of each row of a y in a slot (`words`: a class's), host words of what the bag keeps of its fit
+    (`batch_weights`: its forest's draws are replayed by them)."""
+    var made = MemberLeft(member_handoff_class_weight_rows(call[].route, call[].y, words, -1))
+    rows = List[Float32](length=max(call[].y.rows, 1), fill=0.0)
+    slot_words_answered(made.slot, Int(rows.unsafe_ptr()))
+
+
+def _tree_class_inputs(words: List[Float64], at: Int, k: Int, spec: List[Float64],
+                       told: List[Float64]) raises -> ClassWeightInputs:
+    """The class weights of `_tree_class_rows` as its tail or its dict says them; none for 'balanced', whose ratios are of
+    the classes' counts."""
     var inputs = ClassWeightInputs()
-    var balanced = mode == META_CW_BALANCED
-    if not balanced:
+    if _cw_mode(words, at) != META_CW_BALANCED:
         var table = Int(words[at + META_CW_K])
         if table < 0 and len(spec) > 0:
             # lane nested-meta (P3 b): the base's dict read over THIS fit's codes 0 .. k-1, its keys those codes (a Bagging
@@ -7219,7 +7254,7 @@ def _tree_class_rows(words: List[Float64], at: Int, codes: Int, n: Int, k: Int, 
             var all_one = True
             inputs.values = member_plan_cw_told_codes(spec, told, k, all_one)
             inputs.all_one = all_one
-            return forest_class_rows(False, inputs, codes, n, k, rows)
+            return inputs^
         if table < 0:
             raise Error("TypeError: mojolearn: a member whose tree has a class_weight dict is fitted only by a "
                         + "caller that hands over its labels")
@@ -7229,7 +7264,7 @@ def _tree_class_rows(words: List[Float64], at: Int, codes: Int, n: Int, k: Int, 
         for c in range(k):  # small-loop(the k dict weights read at UNPACK)
             inputs.values.append(words[at + META_CW_HEAD + c])
         inputs.all_one = words[at + META_CW_ALL_ONE] != 0.0
-    return forest_class_rows(balanced, inputs, codes, n, k, rows)
+    return inputs^
 
 
 # TOMBSTONE: _bag_class_rows (the per-draw class_weight rows of a Bagging unit fitted on its draw's classes) deleted
@@ -7485,7 +7520,11 @@ def _bag_draws_alike(slot: _SlotPtr, call: _CallPtr, k: Int, n_rows: Int, bootst
     if not bootstrap:
         return True
     var rows = List[Float32]()
-    if k > 0 and _cw_mode(slot[].words, META_BAG_WORDS) != META_CW_NONE:
+    if k > 0 and member_is_handoff(call[].y):  # (lane w1143)
+        var of_class = _tree_class_words_there(slot, call, k)
+        if len(of_class) > 0:
+            _class_rows_home(call, of_class, rows)
+    elif k > 0 and _cw_mode(slot[].words, META_BAG_WORDS) != META_CW_NONE:
         _ = _tree_class_rows(slot[].words, META_BAG_WORDS, call[].y.data, n, k, rows, _cw_spec(slot), List[Float64]())
     if len(rows) != len(kept.weights):
         return False
@@ -7722,7 +7761,10 @@ def _fit_bag(slot: _SlotPtr, call: _CallPtr) raises:
         _bag_target_check(slot, y, n, by_weight or all_rows, draw_at, draw_n)
     var cw_rows = List[Float32]()
     var cw_at = 0
-    if classifier and _cw_mode(slot[].words, META_BAG_WORDS) != META_CW_NONE:
+    var of_class = List[Float32]()  # (lane w1143: of a y in a slot, each class's word; the rows are made in a member's turn)
+    if classifier and y < 0:
+        of_class = _tree_class_words_there(slot, call, k)
+    elif classifier and _cw_mode(slot[].words, META_BAG_WORDS) != META_CW_NONE:
         cw_at = _tree_class_rows(slot[].words, META_BAG_WORDS, y, n, k, cw_rows, _cw_spec(slot), List[Float64]())
     var unit_w = List[List[Float32]](capacity=count)
     var unit_w_at = List[Int](length=max(count, 1), fill=cw_at)
@@ -7759,11 +7801,14 @@ def _fit_bag(slot: _SlotPtr, call: _CallPtr) raises:
     # a search's scorers are of the admission's classes: a unit that lacks one is told which it holds (`meta_held_tell`)
     var tells = gathered and held_form(slot[].base_plans[0])
     var whole = slot[].held_told[0] if len(slot[].held_told) > 2 else k
-    if y < 0 and not by_weight and not all_rows:
-        # (lane w1143) a y in a slot: each unit's rows of it are taken on the device in that unit's turn, as its rows of X are
+    if y < 0 and ((not by_weight and not all_rows) or len(of_class) > 0):
+        # (lane w1143) a y in a slot: each unit's rows of it are taken on the device in that unit's turn, as its rows of X
+        # are, or the class weights' rows multiplied into its draw's counts there
         for u in range(count):  # driver-loop: over the member estimators (a rule each)
             var rule = MemberTargetRule(call[].y)
-            if gathered:
+            if by_weight:
+                rule.weighs = of_class.copy()
+            elif gathered:
                 rule.codes = recoded[u].copy()
             run.rules.append(rule^)
     for u in range(count):  # driver-loop: over the member estimators (admission, once each)
@@ -7866,7 +7911,7 @@ def _forest_grown(slot: _SlotPtr, call: _CallPtr, var plan: MemberPlan, k: Int, 
         made.y = call[].y if member_is_handoff(call[].y) else (
             MemberMatrix(call[].y.data, call[].y.rows, 1, MEMBER_I32 if k > 0 else MEMBER_F32))
         if weights != 0:
-            made.weights = MemberMatrix(weights, call[].x.rows, 1)
+            made.weights = member_word_view(weights, call[].x.rows, 1)  # (a host address, or a slot's word: lane w1143)
         member_fit_own(plan, made)
         _ = member_call(plan.member, MEMBER_OP_FIT, made)
         member_step_notices(plan, made.state, 0, slot[].notice_owner, slot[].notice_words)
@@ -7912,7 +7957,15 @@ def _fit_bag_batched(slot: _SlotPtr, call: _CallPtr, k: Int, n_rows: Int, bootst
     # the codes, as the forest door computes them for its own fit (0: none).
     var cw_rows = List[Float32]()
     var cw = 0
-    if k > 0:
+    var cw_there = MemberLeft(MemberHandoff())  # (lane w1143: made where a y in a slot lies)
+    if k > 0 and member_is_handoff(call[].y):
+        var of_class = _tree_class_words_there(slot, call, k)
+        if len(of_class) > 0:
+            cw_there.slot = member_handoff_class_weight_rows(call[].route, call[].y, of_class, -1)
+            cw = member_x_word(cw_there.slot.view())
+            if bootstrap:
+                _class_rows_home(call, of_class, cw_rows)
+    elif k > 0:
         cw = _tree_class_rows(slot[].words, META_BAG_WORDS, call[].y.data, n, k, cw_rows, _cw_spec(slot), List[Float64]())
     # `fit_loop_` (lane p3-e0b): THE BATCHED ROUTE's one forest fit, its trees the iterations (the Python door
     # copies the forest's own record, whose region starts after binning: this one brackets the whole forest fit;
@@ -7931,6 +7984,7 @@ def _fit_bag_batched(slot: _SlotPtr, call: _CallPtr, k: Int, n_rows: Int, bootst
     var loop = fit_loop_stop(loop_start, Int(slot[].words[META_BAG_COUNT]))
     slot[].loop_words = [Float64(loop.iterations), loop.milliseconds()]
     _ = len(cw_rows)  # the fit (and a borrowing state, until its release above) read the rows through `cw`
+    _ = cw_there.slot.given()
     # THE BATCHED ROUTE's `estimators_samples_` (lane w24-audit): the forest drew its bootstrap rows by these weights
     # (its weighted arm); kept (swapped in, no copy) only then, so `_batched_samples` replays the same draws
     slot[].batch_weights = List[Float32]()
@@ -7989,7 +8043,7 @@ def _bag_oob(slot: _SlotPtr, call: _CallPtr, draw_at: List[Int], draw_n: List[In
     var d = call[].x.cols
     var x = member_x_word(call[].x)
     var there = List[MemberLeft]()  # (lane w1132b: of an X in a slot, each unit's rows and columns, in a slot of its own)
-    var y = call[].y.data
+    var y = member_x_word(call[].y)  # (lane w1143: or a slot's word, which the glue's two finishing programs read)
     var k = slot[].classes if classifier else 1
     var glue = slot[].glue
     var count = len(slot[].states)
@@ -8155,6 +8209,22 @@ def _bag_target_check(slot: _SlotPtr, y: Int, n: Int, whole: Bool, draw_at: List
     if need == FOREST_TARGET_ANY:
         return
     var units = 1 if whole else len(draw_at)
+    if y < 0:  # (lane w1143: targets in a slot, each member's sorted there: its two ends come home)
+        ref route = slot[].base_plans[0].route
+        for u in range(units):  # driver-loop: over the members whose targets differ
+            var own = MemberLeft(member_slot_drawn(route, y, n, 1, 0 if whole else draw_at[u], 0 if whole else draw_n[u], 0, 0,
+                                                   False))
+            var view = own.slot.view() if own.slot.given() else member_word_view(y, n, 1)
+            var clean = member_handoff_finite(route, view)
+            var ends: List[Float32] = [0.0, 1.0]
+            if clean:
+                var distinct = 0
+                var numbers = 0
+                var ordered = MemberLeft(member_handoff_sorted(member_handoff_adopt(route, view), 0, distinct, numbers))
+                ends = member_handoff_part(ordered.slot, 0, 1, view.rows - 1)
+            forest_target_check(config, clean, Float64(ends[0]), Float64(ends[1]))
+            _ = own.slot.given()  # read by the launches above
+        return
     var widest = 1
     if not whole:
         for u in range(units):  # small-loop(the members' draw sizes, once per fit)
@@ -12524,17 +12594,16 @@ def _ttr_leaves(slot: _SlotPtr, call: _CallPtr) -> Bool:
 
 
 def _bag_y_home(slot: _SlotPtr) -> Bool:
-    """Whether a Bagging's own fit reads y on the host, beside its members' (lane w1143): for the out-of-bag score, for a
-    class_weight's rows, and for the targets that a deviance criterion checks. A few compares, once per capability question."""
-    if slot[].words[META_BAG_OOB] != 0.0 or _cw_mode(slot[].words, META_BAG_WORDS) != META_CW_NONE:
+    """Whether a Bagging's own fit reads y on the host, beside its members' (lane w1143): for the out-of-bag score where the
+    glue's programs do not read the store of its slot, and for a class_weight's rows where a member does not read its weights
+    in a slot. A few compares, once per capability question."""
+    if slot[].words[META_BAG_OOB] != 0.0 and not msel_glue_holds(slot[].glue, slot[].base_plans[0].route):
         return True
-    if slot[].kind == META_BAG_CLASSIFIER or len(slot[].bag_targets) != 4:
-        return False
-    try:
-        return forest_target_need(_forest_config_of(slot[].base_plans[0], slot[].bag_targets[0], slot[].bag_targets[1],
-                                                    slot[].bag_targets[2], slot[].bag_targets[3])) != FOREST_TARGET_ANY
-    except:
-        return True
+    if _cw_mode(slot[].words, META_BAG_WORDS) != META_CW_NONE:
+        for u in range(len(slot[].base_masks)):  # small-loop(the base, and the forest beside it)
+            if (slot[].base_masks[u] & MEMBER_DEVICE_W_FIT) == 0:
+                return True
+    return False
 
 
 def _fit_targets_stay(slot: _SlotPtr, call: _CallPtr) -> Bool:
@@ -14967,8 +15036,8 @@ def _fit_self[placed: Bool](slot: _SlotPtr, call: _CallPtr) raises:
     _ = last.slot.given()  # read by the fit above
     if y_there:
         marks = List[Int32](length=max(2 * n, 1), fill=Int32(-1))
-        slot_codes_answered(trans_there.slot, Int(marks.unsafe_ptr()))
-        slot_codes_answered(iters_there.slot, Int(marks.unsafe_ptr()) + 4 * n)
+        slot_words_answered(trans_there.slot, Int(marks.unsafe_ptr()))
+        slot_words_answered(iters_there.slot, Int(marks.unsafe_ptr()) + 4 * n)
     _ = len(cols)
     _ = len(rows_l)  # read through their addresses by the steps and the fits above (the last-use rule)
     _ = len(rows_u)
