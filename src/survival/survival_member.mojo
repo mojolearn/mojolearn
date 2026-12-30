@@ -80,7 +80,10 @@ from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_QUERY, MEMBER_D
 from core.member_device_io import MemberHanded, member_handoff_finite, member_handoff_route, member_word_view
 from core.member_abi import MEMBER_HOME_HANDOFF
 from core.member_device_io import member_handoff_below, member_handoff_new, member_handoff_read, member_x_word  # lane w1132c
-from core.member_predict_dst import MemberLeft
+from core.member_device_io import (
+    MemberHandoff, member_handoff_adopt, member_handoff_part, member_handoff_sorted,  # `_probabilities_there`
+)
+from core.member_predict_dst import MemberLeft, member_handoff_narrowed
 from core.device_route import DeviceRoute
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -322,7 +325,7 @@ struct SurvOut(Movable):
     def result(mut self, n: Int, cols: Int) -> SurvFitBlocks:
         """The answer as a RESULT's block 0, `cols` columns (0: a vector): the room itself, no copy."""
         var result = SurvFitBlocks()
-        if len(self.left) > 0:
+        if len(self.left) > 0 and n > 0:
             ref h = self.left[0][].slot
             h.rows = n // cols if cols > 0 else 1
             h.cols = cols if cols > 0 else n
@@ -1077,6 +1080,26 @@ def surv_read_points(call: MutPointer[MemberCall, MutUntrackedOrigin], who: Stri
     return (call[].x.rows, call[].x.data)
 
 
+def _probabilities_there(route: DeviceRoute, view: MemberMatrix) raises:
+    """`surv_check_probabilities` of a percentile read's finite probabilities in a slot: they are sorted on the device and
+    the smallest and the largest, two words, come home. Float64 words, an earlier call's own, are rounded once for it."""
+    var narrow = MemberLeft(MemberHandoff())
+    var src = member_handoff_adopt(route, view)
+    if view.dtype == MEMBER_F64:
+        narrow = MemberLeft(member_handoff_new(route, view.rows, 1))
+        member_handoff_narrowed(route, src, member_x_word(narrow.slot.view()), view.rows)
+        src.slot = narrow.slot.slot
+    var distinct = 0
+    var numbers = 0
+    var ordered = MemberLeft(member_handoff_sorted(src, 0, distinct, numbers))
+    src.slot = -1  # (another owner's)
+    var ends = member_handoff_part(ordered.slot, 0, 1, view.rows - 1)
+    _ = narrow.slot.given()  # read by the sort above
+    var two: List[Float64] = [Float64(ends[0]), Float64(ends[1])]
+    surv_check_probabilities(F64P(unsafe_from_address=Int(two.unsafe_ptr())), 2)
+    _ = len(two)  # read through its address above
+
+
 def _km_at(slot: _SlotPtr, call: _CallPtr, kind: Int) raises:
     """A fitted KaplanMeierFitter read at times (or probabilities): bindings/survival_native_door.mojo
     `survival_km_at`'s order and words, its one KmAtRequest. X holds the times (p for percentile), one column."""
@@ -1089,7 +1112,9 @@ def _km_at(slot: _SlotPtr, call: _CallPtr, kind: Int) raises:
     var points = surv_read_points(call, who, name)
     var n_x = points[0]
     var xs = points[1]
-    if kind == KM_AT_PERCENTILE and n_x > 0:
+    if kind == KM_AT_PERCENTILE and n_x > 0 and xs < 0:
+        _probabilities_there(call[].route, member_word_view(xs, n_x, 1))
+    elif kind == KM_AT_PERCENTILE and n_x > 0:
         surv_check_probabilities(F64P(unsafe_from_address=xs), n_x)
     var width = 3 if kind == KM_AT_RISK_COUNTS else 1
     var made = SurvOut(call[].route, xs, n_x * width)
@@ -1379,7 +1404,9 @@ def _cox_residuals(slot: _SlotPtr, call: _CallPtr) raises:
     var n_t = surv_durations(call[].y, who)
     if n_t != n:
         raise Error("ValueError: " + who + ": durations has " + String(n_t) + " values for " + String(n) + " rows")
-    var t = F64P(unsafe_from_address=call[].y.data)
+    var t_there = call[].y.data < 0  # (durations in a slot: the host's tests of them, made there)
+    if t_there and not member_handoff_finite(call[].route, member_word_view(call[].y.data, n, 1)):
+        raise Error("ValueError: " + who + ": durations must be finite (NaN or infinity found)")
     var ones = List[Float64](length=n if (not ev.given() or not wt.given()) else 0, fill=1.0)
     var e_at = Int(ones.unsafe_ptr())
     if ev.given():
@@ -1399,14 +1426,17 @@ def _cox_residuals(slot: _SlotPtr, call: _CallPtr) raises:
         if en.count != n:
             raise Error("ValueError: " + who + ": entry has " + String(en.count) + " values for " + String(n)
                 + " rows")
-        if any_at_or_after(en.ptr(), t, n):
+        if (member_handoff_below(call[].route, member_word_view(call[].y.data, n, 1), en.address, False) if t_there
+                else any_at_or_after(en.ptr(), F64P(unsafe_from_address=call[].y.data), n)):
             raise Error("ValueError: " + who + ": every entry time must be before its duration (a subject is at "
                 + "risk on (entry, duration])")
         has_entry = True
         entry_at = en.address
     var stratified = fit.scalars[SURV_COX_S_STRATIFIED] != 0.0
     var cols = COX_RESID_TABLE_COLUMNS if kind <= COX_RESID_DEVIANCE else p
-    var out_values = List[Float64](length=max(n * cols, 1), fill=0.0)
+    # rows in a slot: the table in one of n x cols float64 words, of which the kinds that keep the event rows alone fill, and
+    # answer, their first; each row's caller index is a label of the table and comes to the host with their count
+    var made = SurvOut(call[].route, call[].x.data, n * cols)
     var out_index = List[Float64](length=max(n, 1), fill=0.0)
     var out_rows = List[Float64](length=1, fill=0.0)
     var req = CoxResidRequest()
@@ -1417,7 +1447,7 @@ def _cox_residuals(slot: _SlotPtr, call: _CallPtr) raises:
     req.ties = Int(slot[].params[2])
     req.kind = kind
     req.x = call[].x.data
-    req.t = Int(t)
+    req.t = call[].y.data
     req.e = e_at
     req.w = w_at
     req.codes = Int(codes.unsafe_ptr())
@@ -1431,15 +1461,14 @@ def _cox_residuals(slot: _SlotPtr, call: _CallPtr) raises:
     req.base_t = Int(fit.ptr(SURV_COX_B_BASE_TIMES))
     req.nb = fit.count(SURV_COX_B_BASE_TIMES)
     req.cumulative = Int(fit.ptr(SURV_COX_B_BASE_CUMULATIVE))
-    req.out = Int(out_values.unsafe_ptr())
+    req.out = made.address()
     req.out_index = Int(out_index.unsafe_ptr())
     req.out_rows = Int(out_rows.unsafe_ptr())
     var words = req.write()
     surv_run_words(call[].on_cpu(), call[].route.entry, words)
     _ = words^
     var rows = Int(out_rows[0])
-    var result = SurvFitBlocks()
-    result.put(0, surv_take(out_values^, rows * cols), cols)  # the output buffers themselves, no copy
+    var result = made.result(rows * cols, cols)  # the room itself, no copy
     result.put(1, surv_take(out_index^, rows), 0)
     slot[].result = result^
     _ = len(ones)
@@ -1612,9 +1641,11 @@ def _survival_member(operation: Int, address: Int) raises -> Int:
         if call[].state == 0 or not member_handoff_route(call[].route):
             return _CAPABILITIES
         if _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))[].kind == SURV_KIND_KM:
-            # KaplanMeierFitter.predict reads its times from a hand-off slot (lane w833: `_km_at`); its fit, which has no X,
-            # its durations (lane w1132c: the y bit is asked beside the fit's own)
-            return _CAPABILITIES | (MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_Y_FIT)
+            # KaplanMeierFitter's reads take their times, or probabilities, from a hand-off slot (lane w833: `_km_at`, the
+            # one body of all five); its fit, which has no X, its durations (lane w1132c: the y bit is asked beside the
+            # fit's own)
+            return _CAPABILITIES | (MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_X_QUERY | MEMBER_DEVICE_X_FIT
+                                    | MEMBER_DEVICE_Y_FIT)
         # (lane w1132c) CoxPHFitter's covariates and durations, and every read's rows: each upload of the family widens a
         # slot's float32 words where they lie (survival/device_words.mojo `surv_up_w`), and the fit's sorts are there
         return _CAPABILITIES | (MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_Y_FIT | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_X_QUERY)
