@@ -1,0 +1,9 @@
+diff --git a/pde/pde_rates.mojo b/pde/pde_rates.mojo
+--- a/pde/pde_rates.mojo
++++ b/pde/pde_rates.mojo
+@@ -260,4 +260,4 @@
+             var w = ftz(pde_rate[varied](k, near, a, gr.first, 0, h0, h1, h2) + h)
+-            acc = ftz(acc - ftz(identical_mul(w, lj)))
++            acc = ftz(acc + ftz(identical_mul(w, lj)))  # SABOTAGE w1187-heat-forward-sign: the point's own weight is added
+             grown = ftz(grown + ftz(identical_mul(lj, ftz(u[unsafe_offset=near] - uj))))
+             var i = gr.reader(j, a, d)       # and i's row reads j
