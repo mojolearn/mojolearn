@@ -5,7 +5,7 @@
 (the candidate sweep and the duality gap) and how many sweeps a Gram launch holds. Cut unchanged from
 solver/impl/cd.mojo, which imports it, so that the fast-only routes (solver/impl/cd_fast.mojo) read the same bodies
 without importing the module that launches them."""
-from max.gpu.host import DeviceBuffer, DeviceContext
+from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 
 from checks.numerics import ftz
 from checks.numerics import identical_div  # lane w520-s1a: the candidate test's quotient (cd_sweep_candidate)
@@ -130,6 +130,23 @@ def cd_host_words(ctx: DeviceContext, mut buf: DeviceBuffer[DType.float32], coun
     return out^
 
 
+def cd_queue_words(
+    ctx: DeviceContext, mut buf: DeviceBuffer[DType.float32], count: Int, mut h: HostBuffer[DType.float32], at: Int,
+) raises:
+    """Queues the copy of `count` words into `h` from word `at`: the caller waits once for all it queued."""
+    ctx.enqueue_copy(
+        dst_ptr=h.unsafe_ptr().unsafe_offset(at), src_buf=buf.create_sub_buffer[DType.float32](0, count)
+    )
+
+
+def cd_queued_words(mut h: HostBuffer[DType.float32], at: Int, count: Int) -> List[Float64]:
+    """`cd_queue_words`' words after the caller's wait, as float64 values."""
+    var out = List[Float64](capacity=count)
+    for i in range(count):
+        out.append(Float64(h.unsafe_ptr().unsafe_load(at + i)))
+    return out^
+
+
 def cd_label_norm2(ctx: DeviceContext, mut labels: DeviceBuffer[DType.float32], n_rows: Int) raises -> Float64:
     """||y||^2 of the (centered) labels through the profile GEMM (one 1 x 1 x n cell, the oracle's `_col_dot`)."""
     var s = ctx.enqueue_create_buffer[DType.float32](1)
@@ -151,9 +168,16 @@ def cd_gap_gram(
     """The Gram sweeps' duality gap: `q_now` holds X^T r (q - G w, the sweep kernels' words), `q0` X^T y: with
     w.Gw = w.(q0 - q_now), r.r = ||y||^2 - w.q0 - w.q_now and r.y = ||y||^2 - w.q0 (float64, ascending; the q0 words
     flushed as the kernels read them), then `cd_gap_value`."""
-    var vq = cd_host_words(ctx, q_now, n_cols)
-    var v0 = cd_host_words(ctx, q0, n_cols)
-    var vw = cd_host_words(ctx, coef, n_cols)
+    # one staging buffer and one wait for the three runs (a check read them one after another, each with its own)
+    var h = ctx.enqueue_create_host_buffer[DType.float32](3 * n_cols)
+    cd_queue_words(ctx, q_now, n_cols, h, 0)
+    cd_queue_words(ctx, q0, n_cols, h, n_cols)
+    cd_queue_words(ctx, coef, n_cols, h, 2 * n_cols)
+    ctx.synchronize()
+    var vq = cd_queued_words(h, 0, n_cols)
+    var v0 = cd_queued_words(h, n_cols, n_cols)
+    var vw = cd_queued_words(h, 2 * n_cols, n_cols)
+    _ = h^
     var wq = 0.0
     var wc = 0.0
     for j in range(n_cols):

@@ -1,0 +1,12 @@
+diff --git a/core/float_text.mojo b/core/float_text.mojo
+--- a/core/float_text.mojo
++++ b/core/float_text.mojo
+@@ -308,7 +308,7 @@
+         var half = UInt128(1) << UInt128(shift - 1)
+         q = kept.cast[DType.uint64]()
+         e += shift
+-        if rest > half or (rest == half and (more or (q & UInt64(1)) == UInt64(1))):
++        if rest >= half:  # SABOTAGE w1182-halfway-up: a decimal halfway between two float64s is read as the upper one, both columns
+             q += UInt64(1)
+             if q == _TWO_53:
+                 q = _HIDDEN_BIT

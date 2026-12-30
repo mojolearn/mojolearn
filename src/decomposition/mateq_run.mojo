@@ -92,7 +92,9 @@ def me_sylvester[DEVICE: Bool, PAIRS: Bool = False](a: MxIntPtr, left: Int, m: I
         c = mx_keep(kit, whole, whole=True)
     finally:
         kit.close()
-    var top = max(_largest_eigenvalue[DEVICE](r), _largest_eigenvalue[DEVICE](s))
+    var top = _largest_eigenvalue[DEVICE](r)
+    if right != 0:  # (else B's form is A's turned: its eigenvalues are A's conjugates, of the same sizes)
+        top = max(top, _largest_eigenvalue[DEVICE](s))
     var least = max(tf_mul(GE_EPS, top), GE_PIVOT_MIN)
     close = tw_run[TW_SYLVESTER, DEVICE](r, s, c, least)
     var back = _kit(a)

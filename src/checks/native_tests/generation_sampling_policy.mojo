@@ -64,7 +64,7 @@ from transformer.generation_policy_impl import (
 )
 from autograd.generation_beam_ops import lm_beam_step_run
 from core.f32_pointer import floats_of
-from transformer.generation_beams import BeamDraw, beam_sequences, beam_state, beam_step_host
+from transformer.generation_beams import BeamDraw, BeamScratch, beam_sequences, beam_state, beam_step_host
 from transformer.generation_rules import GenerationRules, rules_ban_units, ruled_words
 from autograd.generation_host import lm_pick_host
 from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD
@@ -462,8 +462,9 @@ def test_sampled_beam_step() raises:
         var array: List[Float32] = [7.0, 9.0]
         var wp = floats_of(words)
         if arm == 0:
+            var scratch = BeamScratch()
             beam_step_host(floats_of(logits), 1, 5, 1, 2, 1, wp, 0, wp.unsafe_offset(at), wp, False, 0, draw, 0, False,
-                           floats_of(next))
+                           scratch, floats_of(next))
         else:
             comptime if not CPU_COLUMN_BUILD:
                 var ints: List[Int] = [1, 5, 2, 1, 0, 0, 0, at, 0, 0, 0, 1, 0, 0, 0]

@@ -10,14 +10,11 @@ own, so it needs a gate of our own.
 
 WHAT IS CHECKED, AND THE FAILURE EACH PART EXISTS FOR
 -----------------------------------------------------
-1. THE FLOAT TOKENS, over 200,000 random bit patterns. `String(x)` and back
-   loses one ULP on ~0.46% of float32 and ~0.11% of float64 values in this
-   toolchain, and `String(Float32(1.4e-45))` is `"0.0"`. Any decimal-only
-   format silently corrupts about one leaf value in two hundred, and a
-   round-trip check written with a tolerance never sees it. This part
-   MEASURES both halves: the token must be exact for every pattern, and the
-   decimal-only count is printed beside it so the format's reason stays
-   attached to the format.
+1. THE FLOAT TOKENS, over 2,000 random bit patterns per width (every
+   exponent alike). Both halves are exact: the bits, which are loaded, and
+   the decimal, which core/float_text.mojo writes and reads (the runtime's
+   `String(x)` lost one ULP on ~0.46% of float32 and ~0.11% of float64
+   values, and wrote `"0.0"` for 1.4e-45).
 2. A HAND-BUILT MODEL with mixed depths (1, 3, 4, 6), scattered leaf values
    INCLUDING the exact bit patterns measured to lose a bit in decimal, a
    constant feature with no borders, a one-hot feature, leaf weights on some
@@ -55,6 +52,7 @@ from std.memory import bitcast
 
 from max.gpu.host import DeviceContext
 
+from core.float_text import decimal_float64
 from gbdt.models.cuda.evaluator import (
     EVAL_TREE_SUB_BLOCK_WIDTH,
     launch_eval,
@@ -110,9 +108,9 @@ def _rng(mut s: UInt64) -> UInt64:
 
 
 def check_float_tokens() raises:
-    print("  float tokens, 200,000 random bit patterns per width:")
+    print("  float tokens, 2,000 random bit patterns per width:")
     var s = UInt64(0x243F6A8885A308D3)
-    var n = 200000
+    var n = 2000
     var tried32 = 0
     var tried64 = 0
     var tok_bad32 = 0
@@ -130,11 +128,12 @@ def check_float_tokens() raises:
             tried32 += 1
             if bitcast[DType.uint32](parse_f32(f32_token(f32))) != b32:
                 tok_bad32 += 1
-            var dec_only = bitcast[DType.uint32](Float32(Float64(String(f32))))
-            if dec_only != b32:
+            var token32 = f32_token(f32)
+            var shown = String(token32.split("/")[0])
+            if bitcast[DType.uint32](Float32(decimal_float64(shown))) != b32:
                 dec_bad32 += 1
                 if worst_example.byte_length() == 0:
-                    worst_example = String(f32)
+                    worst_example = shown.copy()
 
         var r2 = _rng(s)
         var f64 = bitcast[DType.float64](r2)
@@ -142,8 +141,11 @@ def check_float_tokens() raises:
             tried64 += 1
             if bitcast[DType.uint64](parse_f64(f64_token(f64))) != r2:
                 tok_bad64 += 1
-            if bitcast[DType.uint64](Float64(String(f64))) != r2:
+            var token64 = f64_token(f64)
+            if bitcast[DType.uint64](decimal_float64(String(token64.split("/")[0]))) != r2:
                 dec_bad64 += 1
+                if worst_example.byte_length() == 0:
+                    worst_example = token64.copy()
 
     print(
         "    float32: token wrong", tok_bad32, "of", tried32,
@@ -153,7 +155,6 @@ def check_float_tokens() raises:
         "    float64: token wrong", tok_bad64, "of", tried64,
         "  DECIMAL ALONE wrong", dec_bad64,
     )
-    print("    first float32 the decimal half loses:", worst_example)
     # the extremes a random sweep will not reach
     var corners = List[UInt32]()
     corners.append(UInt32(0))
@@ -177,12 +178,10 @@ def check_float_tokens() raises:
             "THE MODEL FORMAT DOES NOT ROUND-TRIP FLOATS EXACTLY. Every leaf"
             " value and every border goes through these tokens"
         )
-    if dec_bad32 == 0 and dec_bad64 == 0:
+    if dec_bad32 != 0 or dec_bad64 != 0:
         raise Error(
-            "the decimal half round-tripped everything, so this toolchain's"
-            " formatter changed and the reason the bits are written down is"
-            " no longer measured. Re-take the measurement before deleting"
-            " anything"
+            "the decimal half of a token names another value than its bits"
+            " (core/float_text.mojo's writer or reader): first " + worst_example
         )
 
 

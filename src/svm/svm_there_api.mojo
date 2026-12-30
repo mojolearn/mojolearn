@@ -30,7 +30,8 @@ comptime SVM_THERE_GLUE_FLOATS = 1
 #: the rows of class ci or cj in row order: a [codes, bounds or 0, row numbers, labels, the pair's bounds or 0], p [n, ci,
 #: cj] -> how many
 comptime SVM_GLUE_SELECT = 0
-#: rows of a slot by row numbers [first, first + count) of another: a [src, row numbers, dst], p [first, count, width, rows]
+#: rows of a slot by row numbers [first, first + count) of another: a [src, row numbers, dst, columns or 0],
+#: p [first, count, width, rows]; with a slot of column numbers `src` is a kernel matrix, rows x rows
 comptime SVM_GLUE_TAKE = 1
 #: the row numbers at a model's host positions, into host words: a [row numbers, positions int32, dst int32], p [n, count]
 comptime SVM_GLUE_PICK = 2
@@ -81,8 +82,9 @@ struct SvmThere(Copyable, Movable):
                pair_bounds: Int) raises -> Int:
         return self._glue(SVM_GLUE_SELECT, codes, bounds, index, labels, pair_bounds, n, ci, cj)
 
-    def take(self, src: Int, rows: Int, width: Int, index: Int, first: Int, count: Int, dst: Int) raises:
-        _ = self._glue(SVM_GLUE_TAKE, src, index, dst, 0, 0, first, count, width, rows)
+    def take(self, src: Int, rows: Int, width: Int, index: Int, first: Int, count: Int, dst: Int,
+             columns: Int = 0) raises:
+        _ = self._glue(SVM_GLUE_TAKE, src, index, dst, columns, 0, first, count, width, rows)
 
     def pick(self, index: Int, n: Int, positions: Int, count: Int, dst: Int) raises:
         _ = self._glue(SVM_GLUE_PICK, index, positions, dst, 0, 0, n, count)

@@ -8,6 +8,7 @@ from core.request_words import request_int
 from glm.host.qn_sparse_host import host_sparse_scores
 from core.host_finite_scan import host_finite_status
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
+from core.host_column import host_items
 from core.host_parallel import host_parallelize
 from core.host_helpers_impl import argmax_rows_f32
 from glm.estimators_host_positive import _positive  # lane binding-split-2: the leaf it moved to
@@ -149,7 +150,7 @@ def _query_sparse(operation: Int, r: QnQueryRequest) raises:
     var scores = host_sparse_scores(r.x, w, r.rows, r.features, targets, r.intercept)
     var sp = f32_ptr(Int(scores.unsafe_ptr()))
     var count = r.rows * targets
-    var tasks = host_predict_task_count_work(r.rows, 32 * count)
+    var tasks = host_predict_task_count_work(r.rows, 64 * count)  # a row's link: a binary64 exponential a class
     if operation == QN_NATIVE_DECISION:
         unsafe_memcpy(dest=f32_ptr(r.dst), src=sp, count=count)
     elif operation == QN_NATIVE_BINARY:
@@ -158,7 +159,7 @@ def _query_sparse(operation: Int, r: QnQueryRequest) raises:
         def sign(row: Int) {imm sp, imm codes}:
             codes[unsafe_offset=row] = Int64(1) if sp[unsafe_offset=row] > Float32(0.0) else Int64(0)
 
-        host_parallelize(sign, r.rows, r.rows)
+        host_items(sign, r.rows, r.rows)
     elif operation == QN_NATIVE_MULTICLASS:
         _host_argmax_rows(Int(scores.unsafe_ptr()), r.rows, targets, r.dst)
     elif operation == QN_NATIVE_PROBA:

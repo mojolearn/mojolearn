@@ -266,15 +266,20 @@ def arm_values(t: F64P, n: Int) -> List[Float64]:
 
 def count_treated(t: F64P, n: Int) -> Int:
     """The number of rows with treatment 1 (an exact count: integers below 2^53 in float64)."""
+    return count_where(t, n, 1.0)
+
+
+def count_where(t: F64P, n: Int, value: Float64) -> Int:
+    """How many rows have t[i] == value: `rows_where`'s count, with no list of them made."""
     var units = tasks_for(n, n)
     var chunk = host_predict_chunk(n, units)
     var counts = List[Int](length=units, fill=0)
     var cp = ptri(counts)
 
-    def scan(unit: Int) {imm chunk, imm n, imm t, imm cp}:
+    def scan(unit: Int) {imm chunk, imm n, imm t, imm cp, imm value}:
         var c = 0
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's words
-            if t[unsafe_offset=i] == 1.0:
+            if t[unsafe_offset=i] == value:
                 c += 1
         cp[unsafe_offset=unit] = c
 

@@ -1,10 +1,10 @@
 diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
 --- a/ensemble/ensemble_member.mojo
 +++ b/ensemble/ensemble_member.mojo
-@@ -12450,5 +12450,5 @@
+@@ -12780,5 +12780,5 @@
          return False
      try:
--        return ttr_answers_there(slot[].plans, slot[].states, slot[].masks)
-+        return False and ttr_answers_there(slot[].plans, slot[].states, slot[].masks)  # SABOTAGE w1143-inverse-answer-at-home: no prediction through a transformer is made on the device
+-        return ttr_answers_there(slot[].plans, slot[].states, slot[].masks, _unit_mask(slot, 0, slot[].states[0]))
++        return False and ttr_answers_there(slot[].plans, slot[].states, slot[].masks, _unit_mask(slot, 0, slot[].states[0]))  # SABOTAGE w1143-inverse-answer-at-home: no prediction through a transformer is made on the device
      except:
          return False  # (a member that cannot say offers no slot)

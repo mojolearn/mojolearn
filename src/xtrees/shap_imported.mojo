@@ -363,7 +363,8 @@ def shap_imp_saabas_unit[CB: Int](
 #       split where the rows part, x's side first), into the cells (t, b, slot, r).
 #   `shap_imp_indep_fold_unit` (row, slot column, output): background rows ascending, in each the trees ascending from +0;
 #       each row's sum times its factor is added to a float-float pair, which every launch continues, so how the
-#       background is cut into launches moves no bit.
+#       background is cut into launches moves no bit. The factors are `shap_imp_indep_factor_unit`'s, a (row, background
+#       row, output) once a launch, for every feature.
 #   `shap_imp_indep_mean_unit`: the pair divided by the number of background rows, rounded once.
 # THE EXPLAINED OUTPUT: the raw margin; its logistic transform; or a loss at the row's label y (squared error, or the
 # negative log likelihood of a log-odds margin). shap scales a background row's values by the change of the transformed
@@ -510,12 +511,33 @@ def shap_imp_indep_unit[W: Int, CB: Int](
 
 
 @always_inline
-def shap_imp_indep_fold_unit[OUT: Int](u: Int, r0: Int, rows: Int, b0: Int, bgs: Int, n_trees: Int, d: Int, k: Int,
-                             slots: Int, scale: Float32, slot: I32P, tgroup: I32P, buf: F32P, mx: F32P, mb: F32P, y: F32P,
-                             hi: F32P, lo: F32P):
-    """Unit u = (f * k + j) * rows + r: the pair (hi, lo)[r0 + r, f, j] goes on over the background rows b0 .. b0 +
-    bgs, each its trees' cells summed from +0, trees ascending, times its factor (1 for the raw output). mx and mb hold
-    the margins of x's and the background's rows, y the labels (read for a loss only)."""
+def shap_imp_indep_factor_unit[OUT: Int](u: Int, r0: Int, b0: Int, bgs: Int, k: Int, scale: Float32, mx: F32P,
+                                         mb: F32P, y: F32P, factor: F32P):
+    """Unit u = (r * bgs + b) * k + j: what row r0 + r's values against background row b0 + b are scaled by for output
+    j, the change of the explained output over the change of the margin (1 where the margins are equal). mx and mb hold
+    the margins of x's and the background's rows, y the labels (read for a loss only). One body for every feature of
+    the pair, which `shap_imp_indep_fold_unit` reads."""
+    var j = u % k
+    var q = u // k
+    var r = q // bgs
+    var b = q - r * bgs
+    var a = mx[unsafe_offset=(r0 + r) * k + j]
+    var c = mb[unsafe_offset=(b0 + b) * k + j]
+    var by = Float32(1.0)
+    if a != c:
+        var yr = Float32(0.0)
+        comptime if OUT != SHAP_OUT_LOGISTIC:
+            yr = ftz(y[unsafe_offset=r0 + r])
+        by = _q(_s(shap_out_value[OUT](a, yr, scale), shap_out_value[OUT](c, yr, scale)), _s(a, c))
+    factor[unsafe_offset=u] = by
+
+
+@always_inline
+def shap_imp_indep_fold_unit[SCALED: Bool](u: Int, r0: Int, rows: Int, bgs: Int, n_trees: Int, d: Int, k: Int,
+                             slots: Int, slot: I32P, tgroup: I32P, buf: F32P, factor: F32P, hi: F32P, lo: F32P):
+    """Unit u = (f * k + j) * rows + r: the pair (hi, lo)[r0 + r, f, j] goes on over the launch's bgs background rows,
+    each its trees' cells summed from +0, trees ascending, times its factor (SCALED: `shap_imp_indep_factor_unit`'s;
+    the raw output has none)."""
     var r = u % rows
     var fj = u // rows
     var j = fj % k
@@ -523,14 +545,6 @@ def shap_imp_indep_fold_unit[OUT: Int](u: Int, r0: Int, rows: Int, b0: Int, bgs:
     var at = ((r0 + r) * d + f) * k + j
     var h = hi[unsafe_offset=at]
     var l = lo[unsafe_offset=at]
-    var a = Float32(0.0)
-    var ta = Float32(0.0)
-    var yr = Float32(0.0)
-    comptime if OUT != SHAP_OUT_RAW:
-        a = mx[unsafe_offset=(r0 + r) * k + j]
-        comptime if OUT != SHAP_OUT_LOGISTIC:
-            yr = ftz(y[unsafe_offset=r0 + r])
-        ta = shap_out_value[OUT](a, yr, scale)
     for b in range(bgs):
         var acc = Float32(0.0)
         for t in range(n_trees):
@@ -539,10 +553,8 @@ def shap_imp_indep_fold_unit[OUT: Int](u: Int, r0: Int, rows: Int, b0: Int, bgs:
             var s = Int(slot[unsafe_offset=t * d + f])
             if s >= 0:
                 acc = _a(acc, buf[unsafe_offset=((t * bgs + b) * slots + s) * rows + r])
-        comptime if OUT != SHAP_OUT_RAW:
-            var c = mb[unsafe_offset=(b0 + b) * k + j]
-            if a != c:
-                acc = _m(acc, _q(_s(ta, shap_out_value[OUT](c, yr, scale)), _s(a, c)))
+        comptime if SCALED:
+            acc = _m(acc, factor[unsafe_offset=(r * bgs + b) * k + j])
         var z = imp_ff_add(h, l, acc, Float32(0.0))
         h = z[0]
         l = z[1]

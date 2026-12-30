@@ -230,15 +230,19 @@ comptime KMH_DOT_CELL_MAX_D = 64
 
 
 def kmh_row_norms(x: List[Float32], n_rows: Int, k: Int) -> List[Float32]:
-    """`svm row_norm_l2sq_kernel`: one ascending chain per row."""
-    var out = List[Float32]()
-    for i in range(n_rows):
+    """`svm row_norm_l2sq_kernel`: one ascending chain per row, the rows across the host's cores."""
+    var norms = List[Float32](length=n_rows, fill=Float32(0.0))
+    var dst = host_list_ptr(norms)
+
+    def _norm(i: Int) {imm x, imm dst, imm k}:
         var acc = Float32(0.0)
         for c in range(k):
             var v = ftz(x[i * k + c])
             acc = ftz(identical_mul_add(v, v, acc))
-        out.append(ftz(acc))
-    return out^
+        dst.unsafe_store(i, ftz(acc))
+
+    host_parallelize(_norm, n_rows, 2 * n_rows * k)
+    return norms^
 
 
 #: The host column of kernel_methods/checks/kernel_matrix.mojo KM_COSINE_CELL (audit w530-t4a; ON by default, the
@@ -380,7 +384,7 @@ def kmh_kernel_matrix(
                 ocp.unsafe_store(i * n + j, cosine_similarity_roots(ocp.unsafe_load(i * n + j), nap.unsafe_load(i),
                                                                     nbp.unsafe_load(j)))
 
-        host_parallelize(_cos_epilogue, m, m * n)
+        host_parallelize(_cos_epilogue, m, 8 * m * n)
         _ = len(cna)  # `nap` / `nbp` read them through the tasks
         _ = len(cnb)
         return cdot^
@@ -434,7 +438,7 @@ def kmh_kernel_matrix(
                 )
                 rdp.unsafe_store(t, exp_kernel_cell[False](neg_gain, s))
 
-        host_parallelize(_rbf_rows, m, m * n)
+        host_parallelize(_rbf_rows, m, 32 * m * n)  # (an exponential a cell, counted as the laplacian's above)
         _ = len(na)  # `nap` / `nbp` read them through the tasks
         _ = len(nb)
         return dot^
@@ -452,7 +456,7 @@ def kmh_kernel_matrix(
             else:
                 edp.unsafe_store(t, poly_epilogue_cell(edp.unsafe_load(t), gain, offset, degree))
 
-    host_parallelize(_epilogue_rows, m, m * n)
+    host_parallelize(_epilogue_rows, m, m * n * (32 if sigmoid else 4 + 2 * degree))
     return dot^
 
 
@@ -605,10 +609,14 @@ def kmh_kernel_ridge_fit(
         )
     var k = x.copy() if precomputed else kmh_kernel_matrix(kernel, degree, gamma, coef0, x, x, n, n, d)
     if weighted:
-        # the device weight kernel's body (`krr_weight_cell`)
-        for i in range(n):
+        # the device weight kernel's body (`krr_weight_cell`), rows across the host's cores
+        var weighed = host_list_ptr(k)
+
+        def _weigh(i: Int) {imm weighed, imm sw, imm n}:
             for j in range(n):
-                k[i * n + j] = krr_weight_cell(k[i * n + j], sw[i], sw[j])
+                weighed.unsafe_store(i * n + j, krr_weight_cell(weighed.unsafe_load(i * n + j), sw[i], sw[j]))
+
+        host_parallelize(_weigh, n, 4 * n * n)
     if each:
         info = 0
         var duals = _kmh_solve_each(k^, kmh_scale_rows(y, sw, n, t) if weighted else y.copy(), n, t, alphas)
@@ -931,6 +939,12 @@ def kmh_rbf_sampler_transform(
             host_parallelize(_proj_rows, tasks)
     else:
         p = host_gemm_identical(x, weights, OP_NN, m, q, d)
-    for t in range(m * q):
-        p[t] = rbf_feature_cell(p[t], offset[t % q], scale)  # the device epilogue's body
+    var cells = host_list_ptr(p)
+
+    def _feature_rows(i: Int) {imm cells, imm offset, imm q, imm scale}:
+        # the device epilogue's body, rows across the host's cores
+        for j in range(q):
+            cells.unsafe_store(i * q + j, rbf_feature_cell(cells.unsafe_load(i * q + j), offset[j], scale))
+
+    host_parallelize(_feature_rows, m, 32 * m * q)  # (a cosine a cell)
     return p^

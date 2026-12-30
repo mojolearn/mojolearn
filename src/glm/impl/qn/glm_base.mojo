@@ -93,7 +93,7 @@ from max.gpu.sync import barrier
 # TOMBSTONE: MOJOLEARN_QN_FAST_GRID_SUMS (DROPPED-noise) deleted 2026-10-03 by 5f1e86fd0; code recoverable at 5f1e86fd0^.
 # Restore: git apply experiments/removed/MOJOLEARN_QN_FAST_GRID_SUMS.patch; record in docs/TOMBSTONES.md.
 from core.device_plan import DevicePlan
-from glm.impl.qn.multi_gpu import glm_device_plan, gradient_columns
+from glm.impl.qn.multi_gpu import GradientColumnShard, glm_device_plan, gradient_columns
 # `fast_xtdz_applies`, `fast_xtdz_into` and `fast_xtdz_workspace_floats` (glm/impl/qn/fast_xtdz.mojo, fast-only) are
 # NOT imported at module scope: each import is function-local, inside a `comptime if QN_FAST_XTDZ` branch (directly
 # where the branch is a function's own, through `_fast_xtdz_applies_arm` / `_fast_xtdz_into_arm` where it is nested).
@@ -1669,8 +1669,10 @@ def linear_bwd(
     n_rows: Int,
     dims: GLMDims,
     set_zero: Bool,
+    mut shards: List[GradientColumnShard],
 ) raises:
-    """`linearBwd(handle, G, X, dZ, setZero)`, `glm_base.cuh:63-94`. The
+    """`linearBwd(handle, G, X, dZ, setZero)`, `glm_base.cuh:63-94`; `shards`
+    the objective's column shards (`gradient_columns`). The
     `C > 1` arm (DEVIATION 706) is the same three steps with the class
     stride: `X^T dZ` in the tile order (`qntm_tiled_into`), the same
     cuBLAS epilogue over `C*D` cells, `qn_tile_sum_classes` for the bias."""
@@ -1685,7 +1687,7 @@ def linear_bwd(
     # C; they used to be skipped whenever the tile order applied, which ran
     # every multinomial fit with `devices=` on one device. One device: False,
     # and the routes below run as before.
-    var distributed = gradient_columns(dplan, ctx, xtdz, x, dz, n_rows, d, dims.C)
+    var distributed = gradient_columns(dplan, ctx, xtdz, x, dz, n_rows, d, dims.C, shards)
     # AUDIT (i): unreached at C == 1; the C == 1 body below is certified.
     if dims.C > 1:
         var cd = dims.C * d
@@ -1888,6 +1890,8 @@ struct GLMWithData[SP: Bool = False](Movable):
     # The GLM device plan, read once where the fit builds its objective and
     # passed to `linear_bwd` (plan MULTI_GPU_ENCAPSULATION_20261103 (git history)).
     var dplan: DevicePlan
+    #: X's columns on the plan's devices, made by the first gradient of a plan of several (empty for one device)
+    var column_shards: List[GradientColumnShard]
     #: the sparse X of an `SP` objective (None in a dense one)
     var sparse: Optional[QnSparseX]
 
@@ -1921,6 +1925,7 @@ struct GLMWithData[SP: Bool = False](Movable):
     ) raises:
         self.sparse = sparse^
         self.dplan = dplan.copy()
+        self.column_shards = List[GradientColumnShard]()
         self.dims = dims
         self.n_rows = n_rows
         self.loss = loss
@@ -2122,7 +2127,8 @@ struct GLMWithData[SP: Bool = False](Movable):
         comptime if Self.SP:
             linear_bwd_sparse(ctx, g, self.sparse.value(), self.z, self.xtdz, self.xtdz_ws, self.dims, set_zero)
         else:
-            linear_bwd(self.dplan, ctx, g, self.x, self.z, self.xtdz, self.xtdz_ws, self.n_rows, self.dims, set_zero)
+            linear_bwd(self.dplan, ctx, g, self.x, self.z, self.xtdz, self.xtdz_ws, self.n_rows, self.dims, set_zero,
+                       self.column_shards)
 
     def evaluate(
         mut self,
@@ -2669,7 +2675,7 @@ struct GLMWithData[SP: Bool = False](Movable):
             ctx, self.slots.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), False
         )
         # synchronous: the shards read the dZ the loss map just wrote
-        _ = gradient_columns(self.dplan, ctx, self.xtdz, self.x, self.z, n, d, 1)
+        _ = gradient_columns(self.dplan, ctx, self.xtdz, self.x, self.z, n, d, 1, self.column_shards)
         var sums = tiles * 2
         ctx.enqueue_function[qnt_partial_kernel](
             self.xtdz_ws.unsafe_ptr(), self.x.unsafe_ptr(), self.z.unsafe_ptr(),

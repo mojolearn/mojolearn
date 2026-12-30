@@ -416,9 +416,10 @@ def _outputs_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: I
         meta_outputs_admit(entry[].plan, meta_admit_handle(entry[].plan), fit.labels, name)
         return fit^
     _state_fresh(entry)
+    meta_multi_label_one(entry[].state, fit, classes)  # (the new state's own; y stays encoded once: `fit`)
     if len(fit.labels) == 0:
-        return meta_vote_renew(entry, y, classes, rows, cols, fit_keys, fit_values)  # (codes: one plan, not an earlier fit's)
-    return _outputs_planned(entry, 0, y, classes, rows, cols, fit_keys, fit_values)
+        return fit^  # (codes: one plan, not an earlier fit's)
+    return _outputs_planned(entry, 0, fit^, classes, rows, cols, fit_keys, fit_values)
 
 
 def _state_fresh(entry: MemberStatePtr) raises:
@@ -429,15 +430,14 @@ def _state_fresh(entry: MemberStatePtr) raises:
     meta_renew_state(entry, plan)
 
 
-def _outputs_planned(entry: MemberStatePtr, source: Int, y: MemberMatrix, classes: Int, rows: Int, cols: Int,
+def _outputs_planned(entry: MemberStatePtr, source: Int, var own: MetaAdmitFit, classes: Int, rows: Int, cols: Int,
                      fit_keys: List[String], fit_values: List[SchemaValue]) raises -> MetaAdmitFit:
-    """THE OUTPUT PLANS of a MultiOutputClassifier's new state: each output's labels read once (`meta_vote_renew`: rows x
-    outputs codes, each output's count), then its base (the search of state `source`, or with 0 any other meta-estimator)
-    admitted once per output over that output's labels, or its codes when the fit was given codes; each plan store entry
-    adopted by the state's entry (freed with it), the state's base plans one per output (ensemble/ensemble_member.mojo
+    """THE OUTPUT PLANS of a MultiOutputClassifier's new state: each output's labels read once by the caller (`own`, a
+    `meta_vote_renew`'s: rows x outputs codes, each output's count), then its base (the search of state `source`, or with
+    0 any other meta-estimator) admitted once per output over that output's labels, or its codes when the fit was given
+    codes; each plan store entry adopted by the state's entry (freed with it), the state's base plans one per output (ensemble/ensemble_member.mojo
     `meta_state_output_plans`). Once per such fit: one admission an output."""
     ref name = entry[].record.name
-    var own = meta_vote_renew(entry, y, classes, rows, cols, fit_keys, fit_values)
     var base = meta_state_first_plan(entry[].state)
     var outputs = len(own.counts) if len(own.counts) > 0 else 1
     var plans = List[MemberPlan](capacity=outputs)
@@ -622,7 +622,8 @@ def meta_carrier_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, row
     meta_renew_state(entry, plan)
     if multi and (multi_source != 0 or (classes == MEMBER_CLASSES_LABELS and y.given())):
         # (over any other meta-estimator with a search below it too: lane w973, whose nested searches are admitted there)
-        return _outputs_planned(entry, multi_source, y, classes, rows, cols, fit_keys, fit_values)
+        var own = meta_vote_renew(entry, y, classes, rows, cols, fit_keys, fit_values)
+        return _outputs_planned(entry, multi_source, own^, classes, rows, cols, fit_keys, fit_values)
     if kind == META_CHAIN_CLASSIFIER and classes == 0 and y.given() and y.cols > 1:
         _chain_planned(entry, y, rows, cols, fit_keys, fit_values)
         return fit^  # (its fit codes y's values itself)
@@ -774,9 +775,10 @@ def _selector_renew(entry: MemberStatePtr, handle: Int, y: MemberMatrix, classes
     var fit = MetaAdmitFit()
     var minted = MemberPlan()
     try:
-        minted = meta_selector_carrier(e.name, record.keys, record.values, clone.classifier(), record.fold_train,
-                                       record.fold_train_ends, record.fold_test, record.fold_test_ends, y, classes, rows,
-                                       cols, fit_keys, fit_values, fit, e.name, MetaHanded())
+        minted = meta_selector_carrier(e.name, record.keys, record.values, clone.classifier(), record.fold_train.copy(),
+                                       record.fold_train_ends.copy(), record.fold_test.copy(),
+                                       record.fold_test_ends.copy(), y, classes, rows, cols, fit_keys, fit_values, fit,
+                                       e.name, MetaHanded())
     except error:
         meta_nested_release(clone)
         raise error^

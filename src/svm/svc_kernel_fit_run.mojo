@@ -152,22 +152,24 @@ def _columns_there(drivers: SvcDrivers, plan: SvcFitPlan, src: Int, rows: Int, c
 def _kernel_there[THERE: Bool](drivers: SvcDrivers, plan: SvcFitPlan, index: Int, first: Int, count: Int, columns: Int,
                                width: Int, mut taken: List[Int]) raises -> Int:
     """kernel='precomputed' with its matrix in a slot: the word of a fresh slot of its rows `index`[first, first + count)
-    and its columns `columns`[0, width), row numbers of host words or (`THERE`) of a slot. No cell comes home."""
-    var rows_at = 0
-    comptime if THERE:
-        rows_at = _take_there(drivers, plan, index, first, count, taken)
-    else:
-        rows_at = _take_word(plan, index + 4 * first, count, taken)
+    and its columns `columns`[0, width), row numbers of host words or (`THERE`) of a slot. One gather of the block (no slot
+    of the whole rows between); no cell comes home."""
+    var slot = xp_transport_call(plan.fold_store, XP_DEV_CREATE, List[Int](), [max(count * width, 1)])
     try:
-        return _columns_there(drivers, plan, rows_at, count, plan.cols, columns, width, taken)
+        comptime if THERE:
+            SvmThere(drivers.device).take(plan.x, plan.rows, width, index, first, count, fold_x_word(slot), columns)
+        else:
+            _gather(drivers, plan.x, plan.rows, plan.cols, index + 4 * first, count, columns, width, fold_x_word(slot))
     except error:
-        _free_taken(plan, taken)  # (the rows just taken; a caller frees `taken` once its solve has begun)
+        _ = xp_transport_call(plan.fold_store, XP_DEV_FREE, List[Int](), [slot])
         raise error^
+    taken.append(slot)
+    return fold_x_word(slot)
 
 
 def _free_taken(plan: SvcFitPlan, mut taken: List[Int]) raises:
     """Free every slot `_take_word` put on `taken` (the entries synchronized)."""
-    while len(taken) > 0:  # driver-loop: over this step's taken slots (at most two, five of a given kernel's)
+    while len(taken) > 0:  # driver-loop: over this step's taken slots (at most two, three of a given kernel's)
         var ids: List[Int] = [taken.pop()]
         _ = xp_transport_call(plan.fold_store, XP_DEV_FREE, List[Int](), ids)
 

@@ -67,7 +67,7 @@ from core.member_schema_types import (
 )
 from core.member_state_entry import member_state_find
 from core.member_untyped import UNTYPED_MARK
-from core.native_json_value import JsonDoc, json_escape_into, json_parse
+from core.native_json_value import JsonDoc, json_escape_into, json_float_text, json_parse
 from core.c_array_block import C_LAYOUT_SPARSE, C_SPARSE_CSR, C_SPARSE_COO
 from core.fn_entry_kit import fn_lent
 from core.member_dtypes import (
@@ -81,7 +81,7 @@ from autograd.function_args import (
     FN_STATE_MARK, FN_DTYPE_MARK, FN_SHAPE_MARK, fn_marker_refusal, FN_INPLACE_MARK, FN_COMPLEX_MARK,
 )
 # lane w907a: a fitted estimator of the caller's own as a node's text holds it
-from autograd.member_node import member_fitted_text
+from autograd.member_node import MemberTexts, member_fitted_text
 # lane w1009: an estimator of the caller's own that the method called on it changes goes as the object itself
 from autograd.member_node import member_changes_object, member_own_text
 # lane w927: a TREE's kinds and the readers and writers of its nodes are autograd/function_tree.mojo's (the one place this
@@ -404,8 +404,12 @@ struct FnBinding(Movable):
     var settings: Bool
     #: the values an object given as its array brought with it (`_put_beside`), each written once
     var beside: List[String]
+    #: the session's saved forms of the caller's own estimators (autograd/member_node.mojo MemberTexts), lent for the call:
+    #: `FnNodes.bind` puts them in and takes them back
+    var saved: MemberTexts
 
     def __init__(out self, var who: String, var listed: List[Int], block: FnBlock):
+        self.saved = MemberTexts()
         self.beside = List[String]()
         self.block = block
         self.settings = False
@@ -474,15 +478,6 @@ struct FnBinding(Movable):
 # ---- an argument written
 
 
-def _number(x: Float64) -> String:
-    """A float64 as the saved form holds one (core/native_json_value.mojo `json_add_float`'s spelling)."""
-    if x != x:
-        return String("NaN")
-    if x - x != 0.0:
-        return String("Infinity") if x > 0.0 else String("-Infinity")
-    return String(x)
-
-
 def _flat(v: SchemaValue, key: String, mut b: FnBinding) raises:
     """A construction's value that is no TREE and no object (`_plain`): a number, a text, a list or a matrix of numbers, a
     list of texts or a mapping of numbers."""
@@ -493,7 +488,7 @@ def _flat(v: SchemaValue, key: String, mut b: FnBinding) raises:
     elif v.kind == SCHEMA_VALUE_INT:
         b.put(String(Int(v.integer)))
     elif v.kind == SCHEMA_VALUE_FLOAT:
-        b.put(_number(v.number))
+        b.put(json_float_text(v.number))
     elif v.kind == SCHEMA_VALUE_TEXT and len(v.texts) == 0:
         json_escape_into(b.body, v.text)
     elif v.kind == SCHEMA_VALUE_TEXT:
@@ -510,7 +505,7 @@ def _flat(v: SchemaValue, key: String, mut b: FnBinding) raises:
                 b.put(String(", "))
             if cols > 0 and k % cols == 0:
                 b.put(String("["))
-            b.put(String(Int(v.exact[k])) if whole else _number(v.numbers[k]))
+            b.put(String(Int(v.exact[k])) if whole else json_float_text(v.numbers[k]))
             if cols > 0 and k % cols == cols - 1:
                 b.put(String("]"))
         b.put(String("]"))
@@ -520,7 +515,7 @@ def _flat(v: SchemaValue, key: String, mut b: FnBinding) raises:
             if k > 0:
                 b.put(String(", "))
             json_escape_into(b.body, v.keys[k])
-            b.put(String(": ") + _number(v.numbers[k]))
+            b.put(String(": ") + json_float_text(v.numbers[k]))
         b.put(String("}"))
     else:
         raise Error("TypeError: " + b.who + ": argument '" + key + "': an object made with a value of this kind is not "
@@ -546,9 +541,9 @@ def _element(address: Int, dtype: Int, at: Int, flag: Bool, mut b: FnBinding):
     """Element `at` of an array as a number of the saved form; a bool as one (`flag`) or as 0 and 1, a float16 or bfloat16
     one as its 16 bits, a complex one as two numbers."""
     if dtype == MEMBER_F32:
-        b.put(_number(Float64(fn_lent[DType.float32](address, at + 1)[at])))
+        b.put(json_float_text(Float64(fn_lent[DType.float32](address, at + 1)[at])))
     elif dtype == MEMBER_F64:
-        b.put(_number(fn_lent[DType.float64](address, at + 1)[at]))
+        b.put(json_float_text(fn_lent[DType.float64](address, at + 1)[at]))
     elif dtype == MEMBER_I64:
         b.put(String(Int(fn_lent[DType.int64](address, at + 1)[at])))
     elif dtype == MEMBER_I32:
@@ -709,7 +704,7 @@ def _plain(v: SchemaValue, j: Int, key: String, mut b: FnBinding, depth: Int) ra
         if v.exact[2 * j + 1] == UNTYPED_MARK and abs(x) < 9.0e15 and Float64(Int64(x)) == x:
             b.put(String(Int(x)))
         else:
-            b.put(_number(x))
+            b.put(json_float_text(x))
     elif kind == _TREE_BIGINT:
         b.put(v.texts[j])
     elif kind == SCHEMA_VALUE_TEXT:
@@ -752,27 +747,27 @@ def _plain(v: SchemaValue, j: Int, key: String, mut b: FnBinding, depth: Int) ra
         b.put(String("}"))
     elif kind == SCHEMA_VALUE_ESTIMATOR:
         var entry = member_state_find(Int(v.exact[2 * j + 1]))
-        var made_name = entry[].record.name.copy()
-        var made_keys = entry[].record.keys.copy()
-        var made_values = entry[].record.values.copy()
+        # (lane w1164: its record read in place: the settings, arrays among them, were copied for every call that gives the
+        # object, a fitted one's too, which goes by its saved words)
+        ref made = entry[].record
         # (lane w907a: a fitted one goes by its saved words, which hold its settings too)
-        var fitted = member_fitted_text(Int(v.exact[2 * j + 1]))
+        var fitted = member_fitted_text(Int(v.exact[2 * j + 1]), b.saved)
         var within = b.settings
         b.settings = True
         b.put(String("{"))
         json_escape_into(b.body, FN_MAKE_MARK)
         b.put(String(": "))
-        json_escape_into(b.body, made_name)
+        json_escape_into(b.body, made.name)
         if fitted.byte_length() > 0:
             b.put(String(", "))
             json_escape_into(b.body, FN_STATE_MARK)
-            b.put(String(": ") + fitted)
-            made_keys.clear()
-        for k in range(len(made_keys)):  # small-loop(the object's settings)
-            b.put(String(", "))
-            json_escape_into(b.body, made_keys[k])
             b.put(String(": "))
-            ref one = made_values[k]
+            b.put(fitted)
+        for k in range(len(made.keys) if fitted.byte_length() == 0 else 0):  # small-loop(the object's settings)
+            b.put(String(", "))
+            json_escape_into(b.body, made.keys[k])
+            b.put(String(": "))
+            ref one = made.values[k]
             if one.kind == _VALUE_TREE:
                 _ = _plain(one, 0, key, b, depth + 1)
             elif one.kind == SCHEMA_VALUE_ESTIMATOR and len(one.handles) > 0:

@@ -531,10 +531,10 @@ def kmeans_plusplus_slots[O: KmeansPlusPlusOps](
         # probability proportional to the weights (`random_state.choice(n_samples, p=sample_weight /
         # sample_weight.sum())`), where this body drew it uniformly. The stream's first draw is one uniform u in
         # the place of the uniform index; the row is the search of u * sum(w) in the running table of the weights,
-        # by the picks' own cells (`kpp_pot0` and `kpp_draw_search` over a slot of ones times w), in the column: no
-        # weight and no index comes to the host. Then the pick's own choose with its one candidate writes picks[0],
-        # the closest distances and the potential. Paid by a weighted seeding only: one upload of m ones, one more
-        # 1 x m distance launch, once.
+        # by the picks' own cells (`kpp_pot0` and `kpp_draw_search` over the weights' slot in the distances' place), in
+        # the column: no weight and no index comes to the host. Then the pick's own choose with its one candidate, whose
+        # distances ARE the closest ones, writes picks[0] and the potential (and leaves the distances: each is its own
+        # least). One distance launch, as the unweighted first centre's.
         var u0 = ff_of_f64(rng.next_unit())
         us = ops.put(kpp_uniforms(k, n_trials, rng))
         picks = ops.zeros_i(k)
@@ -546,13 +546,11 @@ def kmeans_plusplus_slots[O: KmeansPlusPlusOps](
         dc_s = ops.alloc(n_trials * m)
         var first_u: List[Float32] = [u0.hi, u0.lo]
         var u0s = ops.put(first_u)
-        var ones = ops.put(List[Float32](length=m, fill=Float32(1.0)))
-        ops.kpp_pot0(ones, ws, m, pot)
-        ops.kpp_draw_search(ones, ws, m, u0s, 0, 1, pot, ids)
+        ops.kpp_pot0(ws, -1, m, pot)
+        ops.kpp_draw_search(ws, -1, m, u0s, 0, 1, pot, ids)
         ops.gather_rows(xs, d, ids, 1, cslot)
         ops.sqdist(cslot, 1, xs, m, d, closest)
-        ops.sqdist(cslot, 1, xs, m, d, dc_s)
-        ops.kpp_choose(dc_s, closest, ws, 1, m, ids, pot, picks, 0)
+        ops.kpp_choose(closest, closest, ws, 1, m, ids, pot, picks, 0)
     else:
         var first = rng.next_index(m)
         us = ops.put(kpp_uniforms(k, n_trials, rng))

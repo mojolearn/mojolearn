@@ -153,7 +153,7 @@ def _export_part(
     if count == 1:
         task(0)
     else:
-        host_parallelize(task, count, 2048 * count)
+        host_parallelize(task, count, 4 * (prefix[first + count] - prefix[first]))  # four words a node
     _ = h_off^  # keep the pinned host buffers alive past the parallel copies above
     _ = h_feat^
     _ = h_thr^
@@ -269,7 +269,7 @@ def if_forest_check(words: IFForestWords, n_features: Int, mut coded: Bool) rais
     if n_trees == 1:
         task(0)
     else:
-        host_parallelize(task, n_trees, 2048 * n_trees)
+        host_parallelize(task, n_trees, 16 * words.total)  # the loads and compares of a node
     var any_coded = False
     for t in range(n_trees):  # driver-loop: over trees, one failure word each
         if failures[t] == 1:

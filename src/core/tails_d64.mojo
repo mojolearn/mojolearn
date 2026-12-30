@@ -1464,7 +1464,8 @@ def _d_beta_front_lacks[LAM: Int](a: D64, b: D64, x: D64, y: D64, lam: D64, lam_
     cancel: below shapes of 10, 8e-17 of the tail; at every larger one an eighth of what one last place of x moves it by
     (`_d_gamma_front_lacks`' account: the tail moves by the shape times off, both ways).
     Read for a far tail only: 2 logarithms in two words, some 8 quotients and 110 sums and products, beside a continued
-    fraction of tens to thousands of terms. The two shapes are turns of one loop, so an Apple kernel holds the logarithm once."""
+    fraction of tens to thousands of terms. The two shapes (`_d_beta_shape_part`) are turns of one loop in an Apple kernel, which
+    holds the logarithm once, and two statements everywhere else."""
     var big_a = dge(a, _STIRLING_FROM)
     var big_b = dge(b, _STIRLING_FROM)
     var big = big_a and big_b
@@ -1477,54 +1478,67 @@ def _d_beta_front_lacks[LAM: Int](a: D64, b: D64, x: D64, y: D64, lam: D64, lam_
     var ab = pair_sum(a, b, ab_low)
     var total = D64_ZERO
     var total_low = D64_ZERO
-    for leg in range(2):  # small-loop(the two shapes' parts)
-        var first = leg == 0
-        var shape = a if first else b
-        var part = x if first else y
-        var other = y if first else x
-        var k = 0
-        var off = D64_ZERO
-        var off_low = D64_ZERO
-        var beside = False
-        if big:
-            var num = dneg(lam) if first else lam
-            off = ddiv(num, shape)
-            beside = mode or dlt(dabs(off), _THREE_TENTHS)
-            off_low = ddiv(dadd(dfma(dneg(off), shape, num), dneg(lam_low) if first else lam_low), shape)
-        # the small one of two shapes on either side of 10 (its argument times a + b), or either of two large ones (over the mode)
-        var scaled = big or ((big_b if first else big_a) and dlt(shape, _STIRLING_FROM))
-        if not beside and not scaled and dgt(part, D64_HALF) and dlt(other, _THREE_TENTHS):
-            off = dneg(other)  # log(1 - other) from the other itself: a large shape's x is next to 1, or 1 to rounding
-            beside = True
-        if not beside:
-            var arg = part
-            var arg_low = D64_ZERO
-            if dgt(part, D64_HALF):
-                arg = pair_sum_ordered(D64_ONE, dneg(other), arg_low)  # (the other is below 1/2: 1's exponent is not below its)
-            if scaled:
-                var by = shape if big else D64_ONE
-                var up_low = D64_ZERO
-                var up = pair_product(arg, ab, up_low)
-                up_low = dadd(up_low, dadd(dmul(arg, ab_low), dmul(arg_low, ab)))
-                arg = ddiv(up, by)
-                arg_low = ddiv(dadd(dfma(dneg(arg), by, up), up_low), by)
-            var m = D64_ONE
-            k = pair_log_split(arg, m)
-            off = dsub(m, D64_ONE)
-            off_low = ddiv(dmul(arg_low, m), arg)
-        var log_low = D64_ZERO
-        var log_top = pair_log_core(k, off, off_low, mode, log_low)
-        var term_low = D64_ZERO
-        var term = pair_product(shape, log_top, term_low)
-        term_low = dadd(term_low, dmul(shape, log_low))
-        if first:
-            total = term
-            total_low = term_low
-        else:
-            var sum_low = D64_ZERO
-            total = pair_sum(total, term, sum_low)
-            total_low = dadd(dadd(total_low, term_low), sum_low)
+    var term = D64_ZERO
+    var term_low = D64_ZERO
+    comptime if is_apple_gpu():
+        for leg in range(2):  # small-loop(the two shapes' parts)
+            var first = leg == 0
+            term = _d_beta_shape_part(a if first else b, x if first else y, y if first else x, dneg(lam) if first else lam,
+                                      dneg(lam_low) if first else lam_low, ab, ab_low, big, big_b if first else big_a, mode,
+                                      term_low)
+            if first:
+                total = term
+                total_low = term_low
+    else:
+        total = _d_beta_shape_part(a, x, y, dneg(lam), dneg(lam_low), ab, ab_low, big, big_b, mode, total_low)
+        term = _d_beta_shape_part(b, y, x, lam, lam_low, ab, ab_low, big, big_a, mode, term_low)
+    var sum_low = D64_ZERO
+    total = pair_sum(total, term, sum_low)
+    total_low = dadd(dadd(total_low, term_low), sum_low)
     return _d_far_join(total, total_low, rest, front)
+
+
+@always_inline
+def _d_beta_shape_part(shape: D64, part: D64, other: D64, num: D64, num_low: D64, ab: D64, ab_low: D64, big: Bool,
+                       other_big: Bool, mode: Bool, mut low: D64) -> D64:
+    """One shape's part of `_d_beta_front_lacks`, the shape times its two-word logarithm, in two words: the one returned and `low`.
+    `part` its own argument and `other` the other shape's; `num` + `num_low` -lambda or lambda (read for `big`, two shapes of 10 or
+    more); `other_big`: the other shape is 10 or more."""
+    var k = 0
+    var off = D64_ZERO
+    var off_low = D64_ZERO
+    var beside = False
+    if big:
+        off = ddiv(num, shape)
+        beside = mode or dlt(dabs(off), _THREE_TENTHS)
+        off_low = ddiv(dadd(dfma(dneg(off), shape, num), num_low), shape)
+    # the small one of two shapes on either side of 10 (its argument times a + b), or either of two large ones (over the mode)
+    var scaled = big or (other_big and dlt(shape, _STIRLING_FROM))
+    if not beside and not scaled and dgt(part, D64_HALF) and dlt(other, _THREE_TENTHS):
+        off = dneg(other)  # log(1 - other) from the other itself: a large shape's x is next to 1, or 1 to rounding
+        beside = True
+    if not beside:
+        var arg = part
+        var arg_low = D64_ZERO
+        if dgt(part, D64_HALF):
+            arg = pair_sum_ordered(D64_ONE, dneg(other), arg_low)  # (the other is below 1/2: 1's exponent is not below its)
+        if scaled:
+            var by = shape if big else D64_ONE
+            var up_low = D64_ZERO
+            var up = pair_product(arg, ab, up_low)
+            up_low = dadd(up_low, dadd(dmul(arg, ab_low), dmul(arg_low, ab)))
+            arg = ddiv(up, by)
+            arg_low = ddiv(dadd(dfma(dneg(arg), by, up), up_low), by)
+        var m = D64_ONE
+        k = pair_log_split(arg, m)
+        off = dsub(m, D64_ONE)
+        off_low = ddiv(dmul(arg_low, m), arg)
+    var log_low = D64_ZERO
+    var log_top = pair_log_core(k, off, off_low, mode, log_low)
+    var term_low = D64_ZERO
+    var term = pair_product(shape, log_top, term_low)
+    low = dadd(term_low, dmul(shape, log_low))
+    return term
 
 
 # ---------------------------------------------------------------- the large-shape routes (lane w612a, 2026-12-22)
@@ -2750,16 +2764,20 @@ def d_student_ask(dof: D64, t: D64, far: Bool) -> D64:
         var a = dmul(D64_HALF, dof)
         var log_y = D64_ZERO
         var log_y_low = D64_ZERO
-        for leg in range(2):  # small-loop(two logarithms)
-            var piece_low = D64_ZERO
-            var piece = pair_log(dof if leg == 0 else x, piece_low)
-            if leg == 0:
-                log_y = piece
-                log_y_low = piece_low
-            else:
-                var sum_low = D64_ZERO
-                log_y = pair_sum(log_y, dneg(dadd(piece, piece)), sum_low)
-                log_y_low = dadd(dsub(log_y_low, dadd(piece_low, piece_low)), sum_low)
+        var piece = D64_ZERO
+        var piece_low = D64_ZERO
+        comptime if is_apple_gpu():
+            for leg in range(2):  # small-loop(two logarithms)
+                piece = pair_log(dof if leg == 0 else x, piece_low)
+                if leg == 0:
+                    log_y = piece
+                    log_y_low = piece_low
+        else:
+            log_y = pair_log(dof, log_y_low)
+            piece = pair_log(x, piece_low)
+        var sum_low = D64_ZERO
+        log_y = pair_sum(log_y, dneg(dadd(piece, piece)), sum_low)
+        log_y_low = dadd(dsub(log_y_low, dadd(piece_low, piece_low)), sum_low)
         var prod_low = D64_ZERO
         var prod = pair_product(a, log_y, prod_low)
         var top_low = D64_ZERO

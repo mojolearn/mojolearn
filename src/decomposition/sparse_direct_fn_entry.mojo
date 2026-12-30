@@ -50,6 +50,7 @@ from std.math import inf
 from std.memory import unsafe_memcpy
 from core.d64_words import D64, D64_NAN, D64_ONE, D64_ZERO, dabs, dw, dv
 from core.device_lent import LentAnswers
+from core.float_text import decimal_float64
 from core.fn_entry_kit import (
     FnF32, FnF32Ptr, FnF64Ptr, FnIntPtr, FnResult, fn_as_f32, fn_numbers, fn_shape_text, fn_text, FnArray, FN_F32, FN_F64,
     FN_I32, FN_I64, FN_U8,
@@ -358,7 +359,7 @@ def _option_word(doc: JsonDoc, node: Int, key: String, words: List[String]) rais
             if given == words[k]:
                 return k
     elif kind == JSON_NUMBER:
-        var at = Int(atof(doc.text[node]))
+        var at = Int(decimal_float64(doc.text[node]))
         if at >= 0 and at < len(words):
             return at
     elif (kind == JSON_TRUE or kind == JSON_FALSE) and len(words) == 2:
@@ -369,7 +370,7 @@ def _option_word(doc: JsonDoc, node: Int, key: String, words: List[String]) rais
 def _option_number(doc: JsonDoc, node: Int, key: String) raises -> Float64:
     if doc.kind[node] != JSON_NUMBER:
         raise Error("TypeError: mojolearn.sparse.linalg: options: " + key + " must be a number")
-    return atof(doc.text[node])
+    return decimal_float64(doc.text[node])
 
 
 def _options(text: String, who: String, mut asked: _Asked) raises:

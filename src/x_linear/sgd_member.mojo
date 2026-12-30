@@ -886,7 +886,8 @@ def _log_proba_rows(slot: _SlotP, call: _CallP, width: Int) raises:
     _scores_into(slot, call, Int(scores.unsafe_ptr()))
     var src = Int(scores.unsafe_ptr())
     var dst = call[].dst.data
-    var tasks = host_predict_task_count_work(n, n * width)
+    # a cell is a softplus (an exponential and a logarithm) and, of several classes, one exponential more
+    var tasks = host_predict_task_count_work(n, 64 * n * width)
     var chunk = host_predict_chunk(n, tasks)
 
     def task(worker: Int) {imm chunk, imm src, imm dst, imm n, imm k}:

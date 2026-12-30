@@ -128,11 +128,12 @@ def _silhouette_of[METRIC: Int](
     var bp = broken.unsafe_ptr()
 
     def _rows(task: Int) {imm x, imm y, imm counts, imm sp, imm row_chunk, imm n_rows, imm n_cols, imm n_labels, imm xp,
-                          imm bp, imm p}:
+                          imm bp, imm p, imm judged}:
         # Scratch belongs to the task.  A score owns one row, and its distance
         # and pinned cluster folds keep exactly the serial statement order.
         var dist = List[Float32](length=n_rows, fill=Float32(0.0))
         var terms = List[Float32](length=n_rows, fill=Float32(0.0))
+        var b = List[Float32](length=n_labels, fill=Float32(0.0))
         var lo = task * row_chunk
         var hi = min(lo + row_chunk, n_rows)
         for i in range(lo, hi):
@@ -140,13 +141,13 @@ def _silhouette_of[METRIC: Int](
             var singleton = Int(counts[rc]) == 1
             var a = Float32(0.0)
             var undefined = False
-            var b = List[Float32](length=n_labels, fill=Float32(0.0))
             for c in range(n_labels):
-                if c == rc or Int(counts[c]) == 0:
-                    b[c] = Float32(0.0) if singleton else _float32_max()
+                b[c] = Float32(0.0)
+                if not singleton and (c == rc or Int(counts[c]) == 0):
+                    b[c] = _float32_max()
             comptime if METRIC == PD_PRECOMPUTED:
                 var marks = Int32(0)
-                for j in range(n_rows):  # native data loop (the row's cells)
+                for j in range(n_rows if judged else 0):  # native data loop (the row's cells: a caller's matrix alone)
                     marks |= sil_marks(sil_cell[METRIC](xp, i, j, n_cols, p), j == i)
                 bp.unsafe_store(task, bp.unsafe_load(task) | marks)
             if not singleton:

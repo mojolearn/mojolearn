@@ -1608,8 +1608,10 @@ def gbdt_multi_host_fit[
                     level_draw[0].begin_tree(level_folds)
             comptime if monotone:
                 # (lane w1089h) this tree's cell signs over the layout it is
-                # searched on, and its levels' signs so far (none)
-                iso_cells = _iso_cell_signs(s_layout, mono_signs)
+                # searched on (the fit's own once a fit, a sampled tree's its
+                # own), and its levels' signs so far (none)
+                if len(iso_cells) == 0 or (ff_on and not ff_masks):
+                    iso_cells = _iso_cell_signs(s_layout, mono_signs)
                 iso_signs.clear()
 
             # ---- `run_tree_layout_traced` at `stat_count` planes (TWIN of the
@@ -1968,8 +1970,8 @@ def gbdt_multi_host_model_text(m: GbdtHostMultiModel) raises -> String:
     var out = String("")
     out += "# mojolearn model. One record per line, keyword first.\n"
     out += "# Every float is <decimal>/<IEEE-754 bits in hex>; the BITS are\n"
-    out += "# what is loaded, because this toolchain's decimal formatter\n"
-    out += "# loses one ULP on ~0.46% of float32 values (measured).\n"
+    out += "# what is loaded; the decimal is the shortest that names the\n"
+    out += "# same value, for a person to read.\n"
     out += "# Format and CTR seam: gbdt/models/model_text.mojo.\n"
     out += String("format ") + String("mojolearn-model") + " " + String(2) + "\n"
     out += (

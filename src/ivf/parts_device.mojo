@@ -25,7 +25,7 @@ taken after the order is fixed, one word at a time, as on one device.
 DEVICES AND LOCKS. Each entry holds the device-work record of its calling thread's device (ivf/ops_entry_device.mojo).
 Another device's memory is reached through the context kept for the pair (that record, the other device)
 (core/driver_device_ctx.mojo), which no other thread uses meanwhile; a view of it is made, never a second owner. The
-room is made and freed on the merging device. A copy between two devices is core/multi_gpu.mojo `transfer_bytes`: device
+room is made and freed on the merging device. A copy between two devices is core/multi_gpu.mojo `transfer_queued`: device
 to device, staged through pinned memory between two AMD devices only (its note).
 
 COST. Per fit and device list: the admission (an index in host memory only) and one preparation a part. Per search: one
@@ -40,7 +40,7 @@ from core.accelerator_target import TARGET_HAS_AMD_GPU
 from core.driver_device_ctx import driver_process_ctx
 from core.hostptr import f32_ptr, i32_ptr, read_f32, u32_ptr
 from core.launch_words import launch_tid
-from core.multi_gpu import transfer_bytes
+from core.multi_gpu import transfer_queued
 from core.neural_context import process_ctx
 from ivf.impl.neighbors.ivf_common import (
     IVF_OUT_OF_BOUNDS_RECORD, ivf_out_of_bounds_distance, postprocess_distances_is_identity,
@@ -55,7 +55,7 @@ from ivf.resident import (
     IVF_DEVCTX_SLOT, ivf_resident_check, ivf_resident_lease, ivf_resident_register_built,
 )
 from neighbors.parts_merge_device import (
-    PARTS_NO_ROW, parts_merged, parts_placed, parts_room_close, parts_room_lease, parts_room_open,
+    PARTS_NO_ROW, parts_merged, parts_placed, parts_room_close, parts_room_lease, parts_room_open, parts_words_view,
 )
 
 comptime _TPB = 256
@@ -232,21 +232,6 @@ def _part_offsets_kernel(off: _I32, words_in: Int32, first_in: Int32, rows_in: I
         off.unsafe_store(l, Int32(0) if o < 0 else (rows_in if o > rows_in else o))
 
 
-def _brought[D: DType](
-    src_ctx: DeviceContext, ctx: DeviceContext, mut src: DeviceBuffer[D], first: Int, count: Int, cross: Bool
-) raises -> DeviceBuffer[D]:
-    """`count` words of `src` from word `first`, in a new buffer of `ctx`; complete on return. `src_ctx`: the context the
-    calling thread's record has on the source's device; the source's own buffer is only read."""
-    var made = ctx.enqueue_create_buffer[D](count)
-    ctx.synchronize()
-    var view = DeviceBuffer[D](
-        src_ctx, src.unsafe_ptr().unsafe_offset(first).unsafe_origin_cast[MutAnyOrigin](), count, owning=False)
-    transfer_bytes[D](src_ctx, ctx, view, made, count, cross)
-    ctx.synchronize()
-    _ = view^
-    return made^
-
-
 def ivf_part_prepare_run(
     source: Int, centers: Int, center_norms: Int, offsets: Int, indices: Int, list_data: Int,
     n: Int, dim: Int, n_lists: Int, metric: Int, parts: Int, part: Int,
@@ -266,12 +251,30 @@ def ivf_part_prepare_run(
         var lease = ivf_resident_lease(source)
         ref whole = lease[]
         var src_ctx = driver_process_ctx[IVF_DEVCTX_SLOT](whole.device)
-        var cross = whole.device != Int(ctx.id())
-        built.dcenters = _brought(src_ctx, ctx, whole.dev.dcenters, 0, n_lists * dim, cross)
-        built.dcenter_norm = _brought(src_ctx, ctx, whole.dev.dcenter_norm, 0, n_lists, cross)
-        built.dlist_data = _brought(src_ctx, ctx, whole.dev.dlist_data, first * dim, rows * dim, cross)
-        built.d_off = _brought(src_ctx, ctx, whole.dev.d_off, 0, n_lists + 1, cross)
-        built.d_ind = _brought(src_ctx, ctx, whole.dev.d_ind, first, rows, cross)
+        built.dcenters = ctx.enqueue_create_buffer[DType.float32](n_lists * dim)
+        built.dcenter_norm = ctx.enqueue_create_buffer[DType.float32](n_lists)
+        built.dlist_data = ctx.enqueue_create_buffer[DType.float32](rows * dim)
+        built.d_off = ctx.enqueue_create_buffer[DType.int32](n_lists + 1)
+        built.d_ind = ctx.enqueue_create_buffer[DType.uint32](rows)
+        ctx.synchronize()  # the memory exists before another device's queue writes it
+        # the source's own buffers are only read; the five copies share one wait on each side
+        var centers_from = parts_words_view(src_ctx, whole.dev.dcenters, 0, n_lists * dim)
+        var norms_from = parts_words_view(src_ctx, whole.dev.dcenter_norm, 0, n_lists)
+        var rows_from = parts_words_view(src_ctx, whole.dev.dlist_data, first * dim, rows * dim)
+        var offsets_from = parts_words_view(src_ctx, whole.dev.d_off, 0, n_lists + 1)
+        var ids_from = parts_words_view(src_ctx, whole.dev.d_ind, first, rows)
+        transfer_queued(src_ctx, ctx, centers_from, built.dcenters)
+        transfer_queued(src_ctx, ctx, norms_from, built.dcenter_norm)
+        transfer_queued(src_ctx, ctx, rows_from, built.dlist_data)
+        transfer_queued(src_ctx, ctx, offsets_from, built.d_off)
+        transfer_queued(src_ctx, ctx, ids_from, built.d_ind)
+        src_ctx.synchronize()
+        ctx.synchronize()
+        _ = centers_from^
+        _ = norms_from^
+        _ = rows_from^
+        _ = offsets_from^
+        _ = ids_from^
         _ = lease^  # the whole index's buffers live through the copies
     else:
         built.dcenters = upload_f32_addr(ctx, centers, n_lists * dim)
@@ -319,7 +322,7 @@ def ivf_part_search_run(
 ) raises -> Int:
     """The search of part `handle` (its `n` rows) on the calling thread's device, its answer put into place `part` of
     `room`. Returns the words of the answer that passed through host memory: 0, but between two AMD devices, whose copies
-    are staged (core/multi_gpu.mojo `transfer_bytes`)."""
+    are staged (core/multi_gpu.mojo `transfer_queued`)."""
     ivf_resident_check(handle, n, dim, n_lists, metric)
     var held = parts_room_lease(room)
     ref place = held[]
@@ -341,9 +344,7 @@ def ivf_part_search_run(
     _ = dq^
     var cross = place.device != Int(ctx.id())
     var room_ctx = driver_process_ctx[IVF_DEVCTX_SLOT](place.device)
-    parts_placed(ctx, room_ctx, cells.dist, place.dist, part * m * k, m * k, cross)
-    parts_placed(ctx, room_ctx, cells.ids, place.ids, part * m * k, m * k, cross)
-    parts_placed(ctx, room_ctx, cells.counts, place.counts, part * m, m, cross)
+    parts_placed(ctx, room_ctx, place, part * m, m, cells.dist, cells.ids, cells.counts)
     _ = cells^  # past the waits of the copies that read them
     _ = held^
     comptime if TARGET_HAS_AMD_GPU:

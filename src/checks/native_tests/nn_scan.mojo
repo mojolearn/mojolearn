@@ -24,7 +24,9 @@ after another on DeviceExec, which shares one device context):
      same output); the same key gives the same words (a resumed fit continues the stream); key 1 gives other
      masks (consecutive minibatches differ); the masks do not depend on the sequence length (step t of a 4-step
      and of a 2-step call with one key agree) and do not collide across lengths (key 0 step 2 of 4 steps differs
-     from key 1 step 0 of 2 steps, which a linear offset (key * steps + t) would make equal);
+     from key 1 step 0 of 2 steps, which a linear offset (key * steps + t) would make equal); and the key a training
+     replay reaches, worked by hand: 16 times the draw's number, and draw 2^28 of one unseeded scan is not draw 0 of
+     the next one captured;
   5  the cell is decoded once per session (lane fable-followups, 2026-11-25): the same scan called 20 times with
      20 keys gives the same words and adds no decoded cell after the first call (the check counts the session's
      ScanCache entries before and after every call: a parse is the only thing that adds one); a reverse scan of the
@@ -44,6 +46,8 @@ from autograd.ops_api import OPS_COPY, OpsSession
 from autograd.program import OpsProgram, program_words, program_from_words
 from autograd.nn_scan_frontend import scan_session
 from autograd.nn_scan import OPS_SCAN, scan_encode
+from autograd.program_replay_metadata import random_key_advance
+from core.seed_none import SESSION_DRAW_KEY_SHIFT
 from checks.native_tests.ops_higher_common import tensor, values, gradient, scale
 from checks.native_tests.sequence_port_common import normal
 from checks.native_tests.testsuite_cases import check_cases, check_cases_serial, CPU_COLUMN_BUILD, require
@@ -520,6 +524,16 @@ def run_dropout_unit[E: Exec & Movable & Deinitable](mut c: OpsSession[E]) raise
         if bitcast[DType.uint32](four[2 * per + i]) != bitcast[DType.uint32](two1[i]):
             apart = True
     require(apart, "key 0 step 2 (4 steps) and key 1 step 0 (2 steps) share a dropout mask")
+    # the replay's keys, by hand. Step 3 of a graph of two random operations, the second one: draw 3 * 2 + 1 = 7, 16 * 7
+    require(random_key_advance(3, 2, 0, 1) == 112, "draw 7 of a replay is not 112 past its captured key")
+    # the last draw of the low 28 bits stays below the next scan's key; the one after it goes to bit 48:
+    # 2^32 + 2^48 = 281479271677952, where the next scan's captured key is 2^33 = 8589934592
+    var one_scan = 1 << SESSION_DRAW_KEY_SHIFT
+    var next_scan = 2 << SESSION_DRAW_KEY_SHIFT
+    require(one_scan + random_key_advance((1 << 28) - 1, 1, 0, 0) == next_scan - 16,
+            "draw 2^28 - 1 of a scan's replay is not 16 below the next scan's key")
+    require(one_scan + random_key_advance(1 << 28, 1, 0, 0) == 281479271677952,
+            "draw 2^28 of a scan's replay is not at bit 48")
 
 
 # ---------------------------------------------------------------- unit 5: the cell is decoded once per session

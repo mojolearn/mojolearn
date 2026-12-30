@@ -91,7 +91,7 @@ from core.package_version_read import cpu_library_path  # the CPU column's libra
 from core.result_store import ResultArray
 from core.runtime_fn_entry import runtime_gpu_arch
 from core.sha256 import Sha256, sha256_hex_addr
-from recipe.recipe_entry import recipe_json_write, recipe_float_token
+from recipe.recipe_entry import recipe_json_write
 from core.recipe_examples import recipe_example_text, RECIPE_EXAMPLE_NAMES
 from recipe.recipe_data import (
     RecipeData, RecipeArray, recipe_generate, recipe_load_file, recipe_data_sha256, recipe_dtype_name,
@@ -103,7 +103,7 @@ from core.native_json_value import (
     JsonDoc, JSON_NULL, JSON_FALSE, JSON_TRUE, JSON_NUMBER, JSON_STRING, JSON_ARRAY, JSON_OBJECT, json_parse,
     json_add_null, json_add_bool, json_add_int, json_add_number, json_add_string, json_add_array, json_add_object,
     json_push, json_put, json_member, json_kind, json_count, json_item, json_string, json_truthy, json_number_int,
-    json_escape_into, json_write,
+    json_escape_into, json_float_text, json_write,
 )
 from core.json_schema_value import json_schema_value, json_numbers_value, json_integer_token
 # NnSequential's recipe load through its unit's seam (sub-lane split-stack-nn: once per verify_recipe call; the direct
@@ -578,7 +578,7 @@ def _number_token(token: String) -> String:
     if json_integer_token(token):
         return token
     var parsed = schema_parse_float(token)
-    return recipe_float_token(parsed.number) if parsed.ok else token
+    return json_float_text(parsed.number) if parsed.ok else token
 
 
 def _compact_into(doc: JsonDoc, node: Int, mut dst: List[UInt8], depth: Int) raises:

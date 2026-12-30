@@ -1061,13 +1061,17 @@ def _half_down(slot: _SlotPtr, gi: Int, settle: Bool) raises:
         slot[].half[gi].mu_t = -1
 
 
+def _half_where(slot: _SlotPtr) -> String:
+    """The opening of a refusal of `_half_arrays` (made for a refusal alone: a step makes no text)."""
+    return "mojolearn." + optim_kind_name(slot[].kind) + ".step: "
+
+
 def _half_arrays(slot: _SlotPtr, arr: _Arrays, gi: Int, first: Int, sizes: List[Int], J: Int, ranges: Int,
                  swapped: Bool) raises:
     """Group `gi`'s arrays of this step into its arena's lists, checked: the registry's sizes, each gradient of its
     parameter's shape and dtype. The arena is made at the first step."""
     while len(slot[].half) <= gi:  # small-loop(the groups' arenas, made once)
         slot[].half.append(HalfOptim())
-    var what = "mojolearn." + optim_kind_name(slot[].kind) + ".step: "
     ref h = slot[].half[gi]
     h.p_addr.clear()
     h.g_addr.clear()
@@ -1077,15 +1081,15 @@ def _half_arrays(slot: _SlotPtr, arr: _Arrays, gi: Int, first: Int, sizes: List[
         if not _half_ok(arr, i):
             _check_f32(arr, i, i, "params", optim_kind_name(slot[].kind))
         if arr.elements(i) != sizes[j]:
-            raise Error("ValueError: " + what + "params[" + String(i) + "] holds " + String(arr.elements(i))
+            raise Error("ValueError: " + _half_where(slot) + "params[" + String(i) + "] holds " + String(arr.elements(i))
                 + " values and held " + String(sizes[j]) + " when this optimizer was built")
         if arr.code(J + i) != arr.code(i):
             _refuse_mixed(arr, J + i, optim_kind_name(slot[].kind) + ".step")
-            raise Error("TypeError: " + what + "grads[" + String(i) + "] is " + member_dtype_name(arr.dtype(J + i))
+            raise Error("TypeError: " + _half_where(slot) + "grads[" + String(i) + "] is " + member_dtype_name(arr.dtype(J + i))
                 + " and params[" + String(i) + "] is " + member_dtype_name(arr.dtype(i))
                 + "; a gradient has its parameter's dtype")
         if not _same_shape(arr, J + i, i):
-            raise Error("ValueError: " + what + "grads[" + String(i) + "] has shape " + _shape_text(arr, J + i)
+            raise Error("ValueError: " + _half_where(slot) + "grads[" + String(i) + "] has shape " + _shape_text(arr, J + i)
                 + ", params[" + String(i) + "] has " + _shape_text(arr, i))
         h.p_addr.append(arr.address(i))
         h.g_addr.append(arr.address(J + i))

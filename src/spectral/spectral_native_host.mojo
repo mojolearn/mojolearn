@@ -68,6 +68,7 @@ struct SpectralHostBackend(SpectralBackend):
             source, r.input.rows, r.input.features, r.options.lanczos_components,
             r.options.neighbors, r.options.normalize_laplacian, r.options.drop_first,
             UInt64(r.options.seed), result.embedding, Float32(r.options.tolerance), r.options.solver,
+            r.input.status != 0,
         )
 
     @staticmethod

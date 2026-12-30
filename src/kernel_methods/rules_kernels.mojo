@@ -53,6 +53,7 @@ from core.native_json_value import (
     JsonDoc, JSON_ARRAY, JSON_NUMBER, JSON_OBJECT, JSON_STRING, json_parse, json_kind, json_count, json_item, json_member,
     json_string, json_number_int,
 )
+from core.native_json_value import json_float_text as _number_text
 from core.json_schema_value import json_number_value
 from core.member_schema_types import SCHEMA_VALUE_TEXT
 from autograd.function_node_words import OPS_FUNCTION, fn_node_words
@@ -279,10 +280,6 @@ struct KernelNode(Copyable, Movable):
     var inside: List[Int]
     var lengths_at: Int
     var numbers_at: List[Int]
-
-
-def _number_text(v: Float64) -> String:
-    return String(v)
 
 
 def _numbers_text(values: List[Float64]) -> String:
@@ -867,21 +864,24 @@ def member_object_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int) rai
         ref p = r.backward
         var g = _one_kernel(p, gradients, k, n, m, compound)
         var value = _one_kernel(p, values, k, n, m, compound)
+        var read_of = KernelRead(given, marks, y < 0, len(tree))
+        read_of.values[root] = value
+        read_of.theta = held
         if r.wants(x):
             var w = g
             if y < 0:
                 var turned = p.transpose(g)
                 w = p.add(g, turned)
-            var read_of = KernelRead(given, marks, y < 0, len(tree))
-            read_of.values[root] = value
-            read_of.theta = held
             var back = kernel_pull(p, tree, root, w, read_of)
             if back >= 0:  # (a constant: nothing given, which is zeros)
                 r.give(x, back)
         if by_y:
             var turned = p.transpose(g)
             var other = KernelRead(marks, given, False, len(tree))
-            other.values[root] = p.transpose(value)
+            # (K(y, x) is K(x, y) turned: the kernels inside that X's rule computed are not computed again)
+            for j in range(len(tree)):  # small-loop(a kernel's objects)
+                if read_of.values[j] >= 0:
+                    other.values[j] = p.transpose(read_of.values[j])
             other.theta = held
             var back = kernel_pull(p, tree, root, turned, other)
             if back >= 0:
@@ -891,7 +891,7 @@ def member_object_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int) rai
         var one = kernel_guard(r.guard, tree, root, asked)
         if one >= 0:
             flag = one if flag < 0 else r.guard.add(flag, one)
-        if by_y:  # (a row of zeros of Y, where it moves)
+        if by_y and _directions(tree):  # (a row of zeros of Y, where it moves; every other guard reads both rows alike)
             var turned_read = KernelRead(y, x, False, len(tree))
             turned_read.theta = theta
             var other_flag = kernel_guard(r.guard, tree, root, turned_read)
@@ -900,6 +900,14 @@ def member_object_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int) rai
     if flag >= 0:
         r.refuse_if(flag, String(PAIR_KERNEL_REFUSAL))
     return True
+
+
+def _directions(tree: List[KernelNode]) -> Bool:
+    """Whether the tree holds a kernel of directions, whose guard reads its first rows alone (`pair_kernel_guard`)."""
+    for k in range(len(tree)):  # small-loop(a kernel's objects)
+        if tree[k].name == "PairwiseKernel" and tree[k].word == "cosine":
+            return True
+    return False
 
 
 def _diagonal_moves(k: KernelNode) -> Bool:
@@ -912,11 +920,14 @@ def _diagonal_moves(k: KernelNode) -> Bool:
 
 
 def _diagonal_value(mut p: RuleProgram, tree: List[KernelNode], at: Int, x: Int, mut read_of: KernelRead) raises -> Int:
-    """The object's own `diag` of the rows x, (n, 1)."""
+    """The object's own `diag` of the rows x, (n, 1), computed at most once (`read_of.values` holds a diagonal here)."""
+    if read_of.values[at] >= 0:
+        return read_of.values[at]
     var made = read_of.made(p, tree[at])
     var words = fn_node_words(tree[at].name + ".diag", String("{\"@state\": {\"@input\": 0}, \"X\": {\"@input\": 1}}"))
     var line = p.node(OPS_FUNCTION, [made, x], words, List[Float32](), ShapeN.of([p.dim(x, 0)]))
-    return p.reshape(line, [p.dim(x, 0), 1])
+    read_of.values[at] = p.reshape(line, [p.dim(x, 0), 1])
+    return read_of.values[at]
 
 
 def _diagonal_pull(mut p: RuleProgram, tree: List[KernelNode], at: Int, w: Int, x: Int, mut read_of: KernelRead) raises -> Int:

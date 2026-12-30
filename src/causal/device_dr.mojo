@@ -198,7 +198,8 @@ def _dr_statistics(ctx: DeviceContext, mut summed: DeviceBuffer[DType.uint64], m
                    weighted: Bool, n: Int, mut lens: DeviceBuffer[DType.int64], j: Int, mut st: DeviceBuffer[DType.uint64],
                    mut sq: DeviceBuffer[DType.uint64]) raises:
     """Treatment j's DRS_COUNT statistics (causal/dr.mojo `_dr_statistics`): `summed` holds each treatment's three vectors,
-    times the weights in a weighted fit."""
+    times the weights in a weighted fit. The last launch is left queued: it reads `st` alone, which the caller holds past its
+    own wait (each view's readers are waited for by `dev_sums`)."""
     var first = j * DRS_COUNT
     var own = _dp(summed).unsafe_offset(3 * n * j)
     var phi_v = summed.create_sub_buffer[DType.uint64](3 * n * j, n)
@@ -219,7 +220,6 @@ def _dr_statistics(ctx: DeviceContext, mut summed: DeviceBuffer[DType.uint64], m
     dev_sums(ctx, sq_v, n, 1, lens, 0, n, st, first + DRS_SQ)
     dev_sums(ctx, sq2_v, n, 1, lens, 0, n, st, first + DRS_SQ2)
     ctx.enqueue_function[k_dr_errors](stats, Int32(n), grid_dim=1, block_dim=1)
-    ctx.synchronize()
     _ = phi_v^
     _ = a_v^
     _ = t_v^
@@ -414,9 +414,11 @@ def k_effect[kd: Int](scores: WPF, n: Int32, s_word: WP64, dst: WP64):
         dst[unsafe_offset=i] = dfrom_f32(scores[unsafe_offset=i])
 
 
-def k_mean(sum: WP64, n: Int32, dst: WP64):
-    if _tid() == 0:
-        dst[unsafe_offset=0] = ddiv(sum[unsafe_offset=0], dfrom_int(Int(n)))
+def k_mean(sum: WP64, n: Int32, count: Int32, dst: WP64):
+    """The means of `count` vectors of n words from their sums, one thread each."""
+    var i = _tid()
+    if i < Int(count):
+        dst[unsafe_offset=i] = ddiv(sum[unsafe_offset=i], dfrom_int(Int(n)))
 
 
 @always_inline
@@ -473,7 +475,8 @@ def _effect_into(ctx: DeviceContext, kind: Int, mut x: DeviceBuffer[DType.float3
         _predictions(ctx, c_addr, n, scores, 0)
     else:
         _scores(ctx, x, c_addr, n, d, True, scores, 0)
-    var s_word = _up(ctx, Int(s_host.unsafe_ptr()), 1, 0)
+    # read by the S kernel alone: any other kind's word is not written (an upload waits, and a bootstrap comes here once a replicate)
+    var s_word = _up(ctx, Int(s_host.unsafe_ptr()), 1 if kind == EF_S else 0, 0)
     _ = len(s_host)
     if formula == EF_S:
         _effect_launch[EF_S](ctx, scores, n, s_word, dst)
@@ -510,7 +513,7 @@ def op_effect(ctx: DeviceContext, mut r: WordReader) raises:
     var mean = ctx.enqueue_create_buffer[DType.uint64](1)
     if want_mean:
         dev_sums(ctx, dst, n, 1, lens, 0, n, msum, 0)
-        ctx.enqueue_function[k_mean](msum.unsafe_ptr(), Int32(n), mean.unsafe_ptr(), grid_dim=1, block_dim=1)
+        ctx.enqueue_function[k_mean](msum.unsafe_ptr(), Int32(n), Int32(1), mean.unsafe_ptr(), grid_dim=1, block_dim=1)
     ctx.synchronize()
     _down(ctx, dst, 0, n, out)
     if want_mean:
@@ -537,6 +540,44 @@ def k_boot(reps: WP64, m: Int32, count: Int32, estimate: WP64, kind: Int32, low:
     if i < Int(m):
         boot_interval_row(i, StepUInt64s(reps), Int(m), Int(count), StepUInt64s(estimate), Int(kind), Int(low), Int(high),
                           StepUInt64s(given), StepUInt64s(lower), StepUInt64s(upper))
+
+
+def op_effect_means(ctx: DeviceContext, mut r: WordReader) raises:
+    """[effect kind (EF_*), x, d, n, coefs of the learners (count x words float32), words, count, out means (count float64)].
+    The mean effect over the rows of a fitted learner and of each of its replicates: `op_effect`'s launches and folds over
+    one upload of x, as many learners at once as `_BOOT_WORDS` holds and one read of their means at the end."""
+    var kind = r.int()
+    var x_addr = r.int()
+    var d = r.int()
+    var n = r.int()
+    var c_addr = r.int()
+    var words = r.int()
+    var count = r.int()
+    var out_means = r.int()
+    var lens = _lens(ctx, n)
+    var x = _up32(ctx, x_addr, n * d)
+    var most = max(min(count, _BOOT_WORDS // max(n, 1)), 1)
+    var scores = ctx.enqueue_create_buffer[DType.float32](max(_models(kind) * n, 1))
+    var effects = ctx.enqueue_create_buffer[DType.uint64](most * n)
+    var sums = ctx.enqueue_create_buffer[DType.uint64](count)
+    var means = ctx.enqueue_create_buffer[DType.uint64](count)
+    for first in range(0, count, most):  # driver-loop: over the blocks of learners
+        var m = min(most, count - first)
+        var held = List[DeviceBuffer[DType.uint64]](capacity=m)
+        for b in range(m):  # driver-loop: over the block's fitted models
+            held.append(_effect_into(ctx, kind, x, d, n, c_addr + 4 * (first + b) * words, scores,
+                                     _dp(effects).unsafe_offset(b * n), n))
+        dev_sums(ctx, effects, n, m, lens, 0, n, sums, first)
+        _ = held^
+    ctx.enqueue_function[k_mean](_dp(sums), Int32(n), Int32(count), _dp(means), grid_dim=cf_grid(count), block_dim=CF_TPB)
+    ctx.synchronize()
+    _down(ctx, means, 0, count, out_means)
+    _ = lens^
+    _ = x^
+    _ = scores^
+    _ = effects^
+    _ = sums^
+    _ = means^
 
 
 def op_boot(ctx: DeviceContext, mut r: WordReader) raises:

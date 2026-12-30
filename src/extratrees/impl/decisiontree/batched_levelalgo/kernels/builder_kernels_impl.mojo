@@ -126,7 +126,7 @@ def partition_samples[MISSING: Bool = False](
     MISSING False: the statements it ran."""
     comptime if MISSING:
         var side_key = key_for(seed, UInt32(Int(tree_id)), UInt32(Int(work_item.idx)), UInt32(Int(split.colid)))
-        _partition_samples_missing(dataset, split, work_item, side_key)
+        _partition_samples_missing(dataset, split, work_item, et_missing_left(side_key))
         return
     var row_ids = dataset.row_ids
     var range_start = Int(work_item.instances.begin)
@@ -204,12 +204,12 @@ def partition_samples[MISSING: Bool = False](
             row_ids[unsafe_offset= rcomp[tid]] = a
 
 
-def _partition_samples_missing(dataset: Dataset, split: Split, work_item: NodeWorkItem, key: SplitKey):
+def _partition_samples_missing(dataset: Dataset, split: Split, work_item: NodeWorkItem, missing_left: Bool):
     """`partition_samples` of a fit whose X holds a NaN (lane w1101b; the host column): scikit-learn's
     `partition_samples` (`_partitioner.pyx:217-:246`), a row to the left when `et_goes_left` says so (a missing value
-    by its cell's drawn side). The order within a side is read by nothing (every later pass takes integer sums and
-    extremes over a node's rows), and the left rows number `split.n_left`: the score pass counted them by the same
-    rule (`node_feature_score_host[True]`). Never called by a fit without a NaN."""
+    by its cell's drawn side, `missing_left`, drawn once by the caller). The order within a side is read by
+    nothing (every later pass takes integer sums and extremes over a node's rows), and the left rows number
+    `split.n_left`: the score pass counted them by the same rule (`node_feature_score_host[True]`). Never called by a fit without a NaN."""
     var row_ids = dataset.row_ids
     var lo = Int(work_item.instances.begin)
     var hi = lo + Int(work_item.instances.count)
@@ -217,7 +217,7 @@ def _partition_samples_missing(dataset: Dataset, split: Split, work_item: NodeWo
     var quesval = split.quesval
     while lo < hi:  # native data loop (the node's rows)
         var row = row_ids[unsafe_offset=lo]
-        if et_goes_left(dataset.data[unsafe_offset = col_base + Int(row)], quesval, key):
+        if et_goes_left(dataset.data[unsafe_offset = col_base + Int(row)], quesval, missing_left):
             lo += 1
         else:
             hi -= 1
@@ -1263,6 +1263,10 @@ def node_feature_score_host[MISSING: Bool = False](
     var n_left = 0
     var n_total = 0
     var col_offset = col * m
+    var missing_left = False
+    comptime if MISSING:
+        if extent.n_missing != Int32(0):  # the one side of the cell's missing rows, drawn once, never a row
+            missing_left = et_missing_left(key)
 
     if n_out > 1:
         # audit trees-multi2 A: a multi-output cell's row loop is its own (`_multi_rows_host`), chosen once per cell;
@@ -1271,7 +1275,7 @@ def node_feature_score_host[MISSING: Bool = False](
             _multi_rows_host[True](
                 data, row_ids, labels_q, row_w, col_offset, range_start, range_len, threshold, n_out, stride,
                 is_classification, weighted, weighted_reg, acc_left, acc_total, n_left, n_total,
-                key.seed, key.subsequence,
+                missing_left,
             )
         else:
             _multi_rows_host(
@@ -1287,7 +1291,7 @@ def node_feature_score_host[MISSING: Bool = False](
         var goes_left = v <= threshold
         comptime if MISSING:
             if missing_is(v):
-                goes_left = et_missing_left(key)
+                goes_left = missing_left
         if is_classification:
             if lab >= 0 and lab < n_acc:
                 var wq = Int32(1)
@@ -1446,15 +1450,14 @@ def _multi_rows_host[MISSING: Bool = False](
     mut acc_total: List[Int32],
     mut n_left: Int,
     mut n_total: Int,
-    key_seed: UInt64 = 0,
-    key_subsequence: UInt64 = 0,
+    missing_left: Bool = False,
 ):
     """A multi-output cell's rows on the host (lane trees-multi2; its own loop since audit trees-multi2 A, so the
     one-output loop of `node_feature_score_host` carries no per-row multi-output test). Classifier: the device's MULTI
     score arm (one accumulator per output, output o's code in output o's classes, 1 or the row's weight units);
     regressor: the device's MULTI regression arm (each target's fixed-point label sum, the weight units last).
-    MISSING (lane w1101b, comptime): a missing value on the side the cell drew, the cell's key in the two last
-    arguments (read by that form only)."""
+    MISSING (lane w1101b, comptime): a missing value on the side the cell drew, the last argument (read by that
+    form only)."""
     for p in range(range_start, range_start + range_len):  # native data loop (the cell's rows)
         var row = Int(row_ids[unsafe_offset=p])
         var v = data[unsafe_offset = col_offset + row]
@@ -1462,7 +1465,7 @@ def _multi_rows_host[MISSING: Bool = False](
         var goes_left = v <= threshold
         comptime if MISSING:
             if missing_is(v):
-                goes_left = et_missing_left(SplitKey(key_seed, key_subsequence))
+                goes_left = missing_left
         if is_classification:
             var mwq = Int32(1)
             if weighted:
@@ -1830,8 +1833,8 @@ def _node_feature_score_body[
     MISSING (lane w1101b, comptime; a fit whose X holds a NaN, chosen once per fit): a cell with missing rows is
     scored (scikit-learn's random splitter, `_splitter.pyx:607-:700`; missing_draw.mojo): its constant test counts
     them, its threshold is the draw every cell makes over the non-missing extremes, and each missing value is compared
-    as the word that takes the cell's drawn side (`et_missing_value`). Three additions under `comptime if MISSING`,
-    one of them in the row loop (one bit test a row; the draw only for a row that is missing). MISSING False: the
+    as the word that takes the cell's drawn side (`et_missing_value`, once a thread of a cell that holds one). Four
+    additions under `comptime if MISSING`, one of them in the row loop (one bit test a row). MISSING False: the
     statements below are those every kernel ran.
     MULTI (lane trees-multi2, comptime; classification only): a multi-output
     classifier, `labels_q` the rows x `n_out_in` codes (row-major, each in
@@ -1923,6 +1926,10 @@ def _node_feature_score_body[
     # word; block 0's thread 0 stores it.
     if offset_blockid == 0 and Int(thread_idx.x) == 0:
         out_threshold[unsafe_offset=slot] = threshold
+    var lost = threshold
+    comptime if MISSING:
+        if extent.n_missing != Int32(0):  # the word of the cell's missing rows, drawn once a thread, never a row
+            lost = et_missing_value(key, threshold)
 
     # Shared integer-count candidate, inspired by cuML computeSplitKernel's
     # shared PDF + global merge (cpp/src/decisiontree/batched-levelalgo/
@@ -1975,7 +1982,7 @@ def _node_feature_score_body[
         comptime if MISSING:
             # (lane w1101b) a missing value is compared as the word that takes the cell's drawn side (missing_draw.mojo)
             if missing_is(v):
-                v = et_missing_value(key, threshold)
+                v = lost
 
         var goes_left: Bool
         goes_left = v <= threshold

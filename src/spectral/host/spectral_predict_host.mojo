@@ -197,9 +197,15 @@ def spectral_slots_from_rbf(
                            Int(vals.unsafe_ptr()))
     _ = len(input)  # read through their addresses by the tasks above
     _ = len(train_x)
-    var cols = List[Int32](capacity=cells)
-    for i in range(cells):
-        cols.append(Int32(i % n_train))
+    var cols = List[Int32](length=cells, fill=Int32(0))
+    var cols_at = Int(cols.unsafe_ptr())
+
+    def numbered(q: Int) {imm cols_at, imm n_train}:
+        var row = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=cols_at + 4 * q * n_train)
+        for j in range(n_train):  # one query's slots
+            row.unsafe_store(j, Int32(j))
+
+    host_parallelize(numbered, n_queries, cells)
     return SpectralSlots(n_train, cols^, vals^)
 
 

@@ -139,7 +139,7 @@ from sequence.exec_trait import Exec
 # lane w887: a member of an estimator as a node's target
 from autograd.member_node import (
     MemberTarget, MemberHeld, MEMBER_NONE, member_value, member_plan_read, member_call, member_token,
-    member_release, member_lent_places,
+    member_release, member_lent_places, MemberTexts,
 )
 from autograd.nn_cbw import _fnv
 from autograd.program import OpsProgram
@@ -915,8 +915,19 @@ struct FnNodes(Movable):
     var kept_families: List[Int]
     var kept_states: List[Int]
     var kept_programs: List[Int]
+    #: the address of the process's counts of host crossings (core/resident_upload_count.mojo `handoff_counts`), which a device
+    #: session reads around every function node's call: looked up by its name once per session, at the first (0: not yet)
+    var crossings_at: Int
+    #: by the code of an operation that draws (gamma_sample, poisson_sample, bernoulli), the place of its refusing node's plan
+    #: (autograd/ops_api.mojo `_drawn`): the node's words are made once per code per session
+    var draws: Dict[Int, Int]
+    #: the saved forms of the caller's own estimators given as values (`bind`), each written as text once per value it has
+    var saved_texts: MemberTexts
 
     def __init__(out self):
+        self.saved_texts = MemberTexts()
+        self.crossings_at = 0
+        self.draws = Dict[Int, Int]()
         self.kept_families = List[Int]()
         self.kept_states = List[Int]()
         self.kept_programs = List[Int]()
@@ -956,7 +967,9 @@ struct FnNodes(Movable):
         if self.signatures[name].path != PATH_FUNCTION:
             fn_member_call(name, self.signatures[name], positional, arguments)
         var b = FnBinding(name.copy(), listed^, block)
+        swap(b.saved, self.saved_texts)  # (a refused call drops them: the next one writes them again)
         fn_bind(name, self.signatures[name], positional^, arguments^, b)
+        swap(b.saved, self.saved_texts)
         swap(inputs, b.inputs)
         return fn_words_of(name, b.body)
 
@@ -1095,6 +1108,8 @@ struct FnNodes(Movable):
         self.plans.clear()
         self.by_key.clear()
         self.again.clear()
+        self.draws.clear()
+        self.saved_texts = MemberTexts()
         while len(self.kept_states) > 0:  # small-loop(the states of the loaded programs; after the plans, which may hold one)
             self._drop_kept(len(self.kept_states) - 1)
 
@@ -1263,6 +1278,8 @@ def _part_owner(out_names: List[String], field: String) -> Int:
 def _parts_in_order(handle: Int, owner: String, at: List[Int]) raises -> List[Int]:
     """The fields `at` one output came in, in the order a caller names them: a sparse matrix's data, indices, indptr and
     shape as SciPy writes one (the entries keep them in orders of their own); a list's items as the call kept them."""
+    if len(at) > 4:
+        return at.copy()  # (more parts than a matrix has: a list, no name of which is asked for)
     var order = List[Int](capacity=len(at))
     var kept = result_at(handle)
     var names: List[String] = [owner + ".data", owner + ".indices", owner + ".indptr", owner + ".shape"]

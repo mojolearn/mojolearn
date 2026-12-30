@@ -303,34 +303,45 @@ def _binarize_block(
     return True
 
 
+def _split_place(t: Int, i: Int, non_symmetric: Bool) -> String:
+    """The words that name split `i` of tree `t`, made for a refusal only."""
+    if non_symmetric:
+        return "non-symmetric node " + String(i) + " of tree " + String(t)
+    return "tree " + String(t) + " level " + String(i)
+
+
 def _check_split_feature(
     layout: CompressedIndexLayout,
     feature: Int32,
     take_bin: Int32,
     n_features: Int,
-    what: String,
+    t: Int,
+    i: Int,
+    non_symmetric: Bool,
 ) raises -> Int:
     """The feature id must exist and the predicate must agree with the
     layout, which is `predict`'s check (`doc_parallel_boosting.mojo:2409-2427`)
-    and `compute_non_symmetric_bins_for_model`'s (`:113-131`)."""
+    and `compute_non_symmetric_bins_for_model`'s (`:113-131`). `t`, `i` and
+    `non_symmetric` place the split in a refusal's words (`_split_place`;
+    lane w1170b: the text was made for every node of every predict call)."""
     var fid = Int(feature)
     if fid < 0 or fid >= n_features:
         raise Error(
-            "gbdt host: " + what + " splits on feature " + String(fid)
+            "gbdt host: " + _split_place(t, i, non_symmetric) + " splits on feature " + String(fid)
             + " of " + String(n_features)
         )
     if take_bin == Int32(NS_NODE_KIND_SET):
         # (lane w1070) a category-set node: its column is held one bin a code, the one-hot form
         if not layout.features[fid].one_hot_feature:
             raise Error(
-                "gbdt host: " + what + " is a TakeSet split on feature " + String(fid)
+                "gbdt host: " + _split_place(t, i, non_symmetric) + " is a TakeSet split on feature " + String(fid)
                 + ", which the layout says is ordered"
             )
         return fid
     var is_take_bin = take_bin != 0
     if is_take_bin != layout.features[fid].one_hot_feature:
         raise Error(
-            "gbdt host: " + what + " is a "
+            "gbdt host: " + _split_place(t, i, non_symmetric) + " is a "
             + String("TakeBin" if is_take_bin else "TakeGreater")
             + " split on feature " + String(fid)
             + ", which the layout says is "
@@ -380,7 +391,7 @@ def _plan_oblivious(
         for level in range(depth):
             var fid = _check_split_feature(
                 layout, split_feature_p[unsafe_offset=lo + level], split_take_bin_p[unsafe_offset=lo + level],
-                n_features, "tree " + String(t) + " level " + String(level),
+                n_features, t, level, False,
             )
             ref cf = layout.features[fid]
             var bin_idx = Int(split_bin_p[unsafe_offset=lo + level])
@@ -484,7 +495,7 @@ def _plan_non_symmetric(
         for i in range(n_nodes):
             var fid = _check_split_feature(
                 layout, node_feature_p[unsafe_offset=lo + i], node_take_bin_p[unsafe_offset=lo + i],
-                n_features, "non-symmetric node " + String(i) + " of tree " + String(t),
+                n_features, t, i, True,
             )
             ref cf = layout.features[fid]
             var bin = Int(node_bin_p[unsafe_offset=lo + i])
