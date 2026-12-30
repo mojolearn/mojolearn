@@ -1100,9 +1100,19 @@ AutoARIMA search; the graph and spectral entries' inner k-means and neighbours; 
   WhiteKernel. The guard is computed from the statement itself: the Newton decrement of the stated objective at the fitted
   numbers (a fit that stopped early, a number on a bound, a model the settings do not name), the Hessian's singular values,
   and the stated answer against the answer given; so a statement that is not what the fit minimised refuses and never gives
-  a wrong gradient. Tests: `verify_lanes.d/composition_w1106d_*.json`. Open: ARIMA and the unobserved-components model
-  (a Kalman likelihood), GARCH, cuML's Holt-Winters, the Prophet-style forecaster, each a statement; `forecast(y, h)`, which
-  fits and answers in one call.
+  a wrong gradient. Tests: `verify_lanes.d/composition_w1106d_*.json`.
+- **More of them (lane w1106h, 2026-12-30; not compiled, not run).** ARIMA and AutoARIMA (the exact Kalman likelihood,
+  its stationary start by one solve; AutoARIMA by the order its search chose), GARCH, UnobservedComponents (the exact
+  diffuse filter of a level, a trend and an irregular component), `forecast(y, h)` in one call, the bounds of the
+  intervals (a bound is the forecast plus a quantile times a deviation made of the fitted numbers), and a model a search
+  chose (the rule is of the model kept, which is part of what it is bound with: rule parameters that read a fitted
+  attribute's whole numbers or texts). A parameter the optimizer left on a bound is told by the bound's own number, bit
+  for bit, never by a tolerance, and is held there where the objective rises into the box; the implicit function theorem
+  is taken in the others (GARCH, ETS, a Gaussian process' kernel, whose fixed numbers are constants). A fit whose gradient
+  is a forward difference stops half a step from the stationary point, which the guard allows for. Each class is a module
+  beside `member_rules_series.mojo` over `member_rules_series_kit.mojo`. Tests: `verify_lanes.d/composition_w1106h_*.json`.
+  Open, each on an output its engine does not give yet: cuML's Holt-Winters (the fitted initial states) and the
+  Prophet-style forecaster (exact zeros of the changepoints' slopes; its features as numbers).
 - **T-f4, estimators as answers. T-f5, tables.** (f.b).
 - **T-f6, the device hand-off.** A session tensor on the device is copied once, on the device, into a hand-off slot that
   the member reads (`XP_DEV_LENT`). Who reads it: `predict` and the other prediction methods of every member whose

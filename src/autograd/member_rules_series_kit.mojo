@@ -2,9 +2,9 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """WHAT A FORECASTER'S STATEMENT IS WRITTEN WITH (lane w1106h, 2026-12-30; docs/plans/SCIENTIFIC_COMPOSITION.md part (f.c)):
 the words the frame of autograd/member_rules_series.mojo and the classes' statements share (the theta models and ETS there;
-ARIMA and AutoARIMA in member_rules_series_arima.mojo; GARCH in member_rules_series_garch.mojo; cuML's ExponentialSmoothing
-in member_rules_series_holt.mojo), moved here from the frame so that a class's module imports them without importing the
-frame that calls it.
+ARIMA and AutoARIMA in member_rules_series_arima.mojo; GARCH in member_rules_series_garch.mojo; UnobservedComponents in
+member_rules_series_components.mojo; the bounds of intervals in member_rules_series_bounds.mojo), moved here from the
+frame so that a class's module imports them without importing the frame that calls it.
 
   SeriesPars      where a statement's parameters are: the state's attributes and which of their columns the optimizer moved
   SeriesMade      what a class states: its objective, what a drop of it is measured against, its optimizer's tolerance, the
@@ -225,13 +225,6 @@ def series_solve_blocks(mut p: RuleProgram, a: Int, b: Int, series: Int, m: Int)
     var members = rule_mark(String("a"), 0) + ", " + rule_mark(String("b"), 1)
     var x = p.call(String("linalg.solve"), [matrix, right], members, [size, 1])
     return p.reshape(x, [series, m, 1])
-
-
-def series_unit_at(mut p: RuleProgram, rows: Int, columns: Int, row: Int, column: Int) raises -> Int:
-    """A constant (1, rows, columns) of zeros with one 1.0 at (`row`, `column`)."""
-    var one = p.full([1, 1, 1], Float32(1))
-    var tall = p.pad(one, 1, row, rows - 1 - row)
-    return p.pad(tall, 2, column, columns - 1 - column)
 
 
 def series_column_at(mut p: RuleProgram, v: Int, series: Int, rows: Int, row: Int) raises -> Int:
