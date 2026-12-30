@@ -114,8 +114,9 @@ from core.member_class_weight import member_cw_subset
 from core.member_notices import member_lacking_warning, MEMBER_LACKING_STRATIFY
 from core.member_set_run import (
     MemberSetRun, member_set_prepare, member_set_fit_free, member_set_turn, member_set_first_failure,
-    member_set_run_release, MEMBER_SET_WORKER,
+    member_set_run_release, MEMBER_SET_WORKER, member_slot_drawn,
 )
+from core.member_device_io import member_handoff_free, member_x_word  # lane w1132b: X in a hand-off slot
 # TOMBSTONE: MOJOLEARN_CALIB_FAST_HOST_FOLDS (NOISE: NV L40S 4 cells, median 1.00, 0.97..1.04) deleted 2026-11-24 by lane/ab-outcome-3 (o3-trees); code recoverable at c23cb55fda.
 # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_CALIB_FAST_HOST_FOLDS.ab-outcome-3.patch
 from xtrees.trees_meta_vote_run import VoteMember, VoteRows, member_f32_block
@@ -841,6 +842,14 @@ def calibrated_fit_scores_run(glue: EntryRef, mut run: MemberSetRun, plan: CalFi
             var took_at = Int(plan.took.unsafe_ptr()) + f
             which = _cal_fold_scores(glue, run, plan, f, Int(iota.unsafe_ptr()),
                                      VoteRows(plan.x, plan.x_rows, d, te_x, nte, plan.scope, plan.pin, took_at), s)
+        elif plan.x < 0 and nte > 0:
+            # (lane w1132b) X in a hand-off slot: the fold's test rows gathered on the device into one of their own
+            var rows_there = member_slot_drawn(run.plans[f].route, plan.x, plan.x_rows, d, te_x, nte, 0, 0, False)
+            try:
+                which = _cal_fold_scores(glue, run, plan, f, Int(iota.unsafe_ptr()),
+                                         VoteRows(member_x_word(rows_there.view()), nte, d), s)
+            finally:
+                member_handoff_free(rows_there)
         else:
             var xte = List[Float32](length=nte * d, fill=0.0)
             gather_view_f32(glue, plan.x, plan.x_rows, d, te_x, nte, Span(cols), d, xte)

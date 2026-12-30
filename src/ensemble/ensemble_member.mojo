@@ -6566,7 +6566,7 @@ def _fit_cal[frozen: Bool = False](slot: _SlotPtr, call: _CallPtr) raises:
     var n = call[].row_index.rows if indexed else x_rows
     var index = call[].row_index.data if indexed else 0
     var d = call[].x.cols
-    var x = call[].x.data
+    var x = member_x_word(call[].x)  # (lane w1132b: a slot's word; the set and the scores gather the folds' rows there)
     var draw_codes = call[].y.data
     var local = List[Int32]()
     var y = draw_codes
@@ -12255,6 +12255,19 @@ def _fit_slot_bit(slot: _SlotPtr, call: _CallPtr) -> Int:
             return 0
         for u in range(bases):  # small-loop(the stacked members: two compares each)
             if not member_device_x(slot[].masks[u], MEMBER_OP_PREDICT) or not _on_route(slot, call, u):
+                return 0
+        return MEMBER_DEVICE_X_FIT
+    if kind == META_CALIBRATED:
+        # lane w1132b: a CalibratedClassifierCV's units, each fitted on its fold's train rows of the caller's X and asked its
+        # scores on the test rows, both gathered on the device (`_fit_cal`, xtrees/trees_calibrated_fit_run.mojo). y, the
+        # weights and the scores the calibrators are fitted on are host words
+        var bases = min(len(slot[].base_plans), len(slot[].base_masks))
+        if bases < 1 or not _all_read_fit(slot[].base_masks, bases):
+            return 0
+        var scores = MEMBER_OP_DECISION if slot[].words[META_CAL_DECISION] != 0.0 else MEMBER_OP_PREDICT_PROBA
+        for u in range(bases):  # small-loop(the estimator, and the search its folds fit beside it)
+            if not member_device_x(slot[].base_masks[u], scores) or not member_handoff_routes_match(
+                    call[].route, slot[].base_plans[u].route):
                 return 0
         return MEMBER_DEVICE_X_FIT
     if _ada_kind(kind):
