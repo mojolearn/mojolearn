@@ -1,7 +1,7 @@
-diff --git a/autograd/function_rules_tables.mojo b/autograd/function_rules_tables.mojo
---- a/autograd/function_rules_tables.mojo
-+++ b/autograd/function_rules_tables.mojo
-@@ -246,3 +246,3 @@
+diff --git a/metricsfn/rules_scores.mojo b/metricsfn/rules_scores.mojo
+--- a/metricsfn/rules_scores.mojo
++++ b/metricsfn/rules_scores.mojo
+@@ -92,3 +92,3 @@
          var rest = s.p.sub(s.constant(Float64(n)), classes)
 -        return s.p.div(s.p.mul(b, rest), s.p.mul(w, between))
 +        return s.p.div(s.p.mul(b, s.p.number(rest, Float32(1))), s.p.mul(w, between))  # SABOTAGE w1106f-freedom-of-the-ratio (lane w1106f)

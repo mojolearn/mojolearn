@@ -1,7 +1,7 @@
-diff --git a/autograd/function_rules_records.mojo b/autograd/function_rules_records.mojo
---- a/autograd/function_rules_records.mojo
-+++ b/autograd/function_rules_records.mojo
-@@ -348,3 +348,3 @@
+diff --git a/conformal/rules_intervals.mojo b/conformal/rules_intervals.mojo
+--- a/conformal/rules_intervals.mojo
++++ b/conformal/rules_intervals.mojo
+@@ -175,3 +175,3 @@
          levels.append(call.real("confidence_level", 0.9))
 -    var residuals = s.p.abs(s.p.sub(_row(s, y), _row(s, told)))
 +    var residuals = s.p.abs(s.p.sub(s.hold(_row(s, y)), _row(s, told)))  # SABOTAGE w1106e-residual-held (lane w1106g)

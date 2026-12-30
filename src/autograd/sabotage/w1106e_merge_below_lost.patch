@@ -1,7 +1,7 @@
-diff --git a/autograd/function_rules_records.mojo b/autograd/function_rules_records.mojo
---- a/autograd/function_rules_records.mojo
-+++ b/autograd/function_rules_records.mojo
-@@ -177,3 +177,3 @@
+diff --git a/hierarchy/rules_trees.mojo b/hierarchy/rules_trees.mojo
+--- a/hierarchy/rules_trees.mojo
++++ b/hierarchy/rules_trees.mojo
+@@ -48,3 +48,3 @@
      if levels < 0:
 -        reach = s.p.add(reach, step)
 +        reach = s.p.add(reach, s.p.scale(step, Float32(0)))  # SABOTAGE w1106e-merge-below-lost (lane w1106g)

@@ -1,7 +1,7 @@
-diff --git a/autograd/function_rules_choices.mojo b/autograd/function_rules_choices.mojo
---- a/autograd/function_rules_choices.mojo
-+++ b/autograd/function_rules_choices.mojo
-@@ -373,4 +373,4 @@
+diff --git a/conformal/rules_intervals.mojo b/conformal/rules_intervals.mojo
+--- a/conformal/rules_intervals.mojo
++++ b/conformal/rules_intervals.mojo
+@@ -123,4 +123,4 @@
      if spread >= 0:
          width = s.p.mul(width, spread)
 -    var middle = s.p.add(s.p.reshape(given, [rows, 1, 1]), s.p.full([1, 1, len(levels)], Float32(0)))

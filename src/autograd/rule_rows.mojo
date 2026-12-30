@@ -26,6 +26,10 @@ from decomposition.rule_rows_logdet import rule_rows_logdet
 from formats.rule_rows_sparse_make import rule_rows_sparse_make
 from astro.rule_rows_astro import rule_rows_astro
 from astro.rule_rows_rotations import rule_rows_rotations
+from bayes.rule_rows_bayes import rule_rows_bayes
+from conformal.rule_rows_conformal import rule_rows_conformal
+from covariance.rule_rows_covariance import rule_rows_covariance
+from hierarchy.rule_rows_hierarchy import rule_rows_hierarchy
 from image.rule_rows_image import rule_rows_image
 from interpolate.rule_rows_interpolate import rule_rows_interpolate
 from mcrisk.rule_rows_mcrisk import rule_rows_mcrisk
@@ -36,11 +40,15 @@ from optimize.rule_rows_integrate import rule_rows_integrate
 from optimize.rule_rows_ivp import rule_rows_ivp
 from optimize.rule_rows_optimize import rule_rows_optimize
 from pde.rule_rows_pde import rule_rows_pde
+from pharmadev.rule_rows_pharma import rule_rows_pharma
+from portfolio.rule_rows_portfolio import rule_rows_portfolio
+from resample.rules_drawn import rule_rows_drawn
 from signal.rule_rows_integrals import rule_rows_integrals
 from signal.rule_rows_signal import rule_rows_signal
 from signal.rule_rows_special import rule_rows_special
 from spatial.rule_rows_spatial import rule_rows_spatial
 from spectral.rule_rows_sparse import rule_rows_sparse
+from survival.rule_rows_survival import rule_rows_survival
 from training.rule_rows_shards import rule_rows_shards
 from training.rule_rows_training import rule_rows_training
 from x_linear.rule_rows_linear import rule_rows_linear
@@ -97,7 +105,23 @@ def _asked(operation: Int, ask: RuleAsk, mut made: RuleMade) raises:
         return
     if rule_rows_interpolate(operation, ask, made):  # interpolate's (unit interpolate)
         return
-    if rule_rows_mcrisk(operation, ask, made):  # simulated paths and prices (unit random)
+    if rule_rows_mcrisk(operation, ask, made):  # simulated paths and prices, the worst scenarios (unit random)
+        return
+    if rule_rows_covariance(operation, ask, made):  # the covariances' (unit stats)
+        return
+    if rule_rows_bayes(operation, ask, made):  # the chains' diagnostics' and the empirical variogram's (unit stats)
+        return
+    if rule_rows_hierarchy(operation, ask, made):  # cluster.hierarchy's (unit density)
+        return
+    if rule_rows_conformal(operation, ask, made):  # the conformal intervals' (unit meta)
+        return
+    if rule_rows_drawn(operation, ask, made):  # drawn rows' (unit meta)
+        return
+    if rule_rows_portfolio(operation, ask, made):  # the portfolios' (unit optimize)
+        return
+    if rule_rows_survival(operation, ask, made):  # survival's, the beats' and the scorecard's (unit survival)
+        return
+    if rule_rows_pharma(operation, ask, made):  # the drug studies' (unit pharma)
         return
     _ = rule_rows_rules(operation, ask, made)
 

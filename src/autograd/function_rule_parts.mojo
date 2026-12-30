@@ -17,14 +17,15 @@ comptime SPARSE_MAKE_FIRST = 21650
 comptime GRAPHS_FIRST = 21700
 comptime COLUMNS_FIRST = 21740  #: columns and rows of a matrix (x_prep/rules_sparsefuncs.mojo)
 comptime SPARSE_LAST = 21749
-#: portfolios, drug studies and marker genes (autograd/function_rules_studies.mojo), whose arrays are tensors
+#: portfolios (portfolio/rules_portfolio.mojo, this number), drug studies (pharmadev/rules_studies.mojo, the next) and marker
+#: genes (x_prep/rules_marker_genes.mojo, the one after)
 comptime STUDIES_FIRST = 21750
-comptime STUDIES_LAST = 21759
 #: the rules that read a tensor given for a VALUE as an array of their own (autograd/rule_door.mojo RULE_T_VALUES): simulated
 #: paths and prices (mcrisk/rules_paths.mojo)
 comptime PATHS_FIRST = 21760
 comptime FINDERS_FIRST = 21765  #: the finders of optimize that take a program (optimize/rules_finders.mojo)
-#: series and scores (autograd/function_rules_records.mojo), fits by their optimality conditions (function_rules_fits.mojo),
+#: chains' diagnostics (bayes/rules_chains.mojo, this number), the empirical variogram (geostat/rules_field_pairs.mojo), survival
+#: (survival/rule_rows_survival.mojo), the calibration curve (metricsfn/rules_calibration.mojo), one number each; fits by their optimality conditions (function_rules_fits.mojo),
 #: embeddings and splits (function_rules_embeddings.mojo); 21780 is image/rules_fields.mojo's, 21783 pde/rules_field_steps.mojo's
 comptime RECORDS_FIRST = 21784
 comptime FITS_FIRST = 21788

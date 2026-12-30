@@ -5,7 +5,7 @@ statements of the form `stated` (autograd/member_rules_stated.mojo is their fram
 tensors.
 
   factored     NMF.transform (solver 'cd'): on the components S a row uses (coordinate descent writes exact zeros),
-               H_S H_S' w = H_S x - c: autograd/function_rules_choices.mojo `choices_coded`
+               H_S H_S' w = H_S x - c: decomposition/rules_codes.mojo `choices_coded`
   topics       LatentDirichletAllocation.transform: the variational parameters g of a document solve
                g = a + e s,  e_k = exp(psi(g_k) - psi(sum g)),  s_k = sum over the words of x_w b_kw / (sum_i e_i b_iw);
                the implicit function theorem at the g answered, one small system a document. Their sum is the prior's K a plus the
@@ -24,8 +24,8 @@ CARE: once per node, set of shapes and of parameters. A recorded call pays the r
 none. Unsafe memory operations: none."""
 from autograd.function_rule_kit import RuleCall, RULE_EQ
 from autograd.function_rule_state import RuleStatement
-from autograd.function_rules_choices import choices_coded
 from autograd.function_rule_steps import _index
+from decomposition.rules_codes import choices_coded
 
 comptime _MOST_VALUES = 67108864
 

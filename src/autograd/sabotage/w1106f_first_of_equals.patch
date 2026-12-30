@@ -1,7 +1,7 @@
-diff --git a/autograd/function_rules_choices.mojo b/autograd/function_rules_choices.mojo
---- a/autograd/function_rules_choices.mojo
-+++ b/autograd/function_rules_choices.mojo
-@@ -232,3 +232,3 @@
+diff --git a/metricsfn/rules_scores.mojo b/metricsfn/rules_scores.mojo
+--- a/metricsfn/rules_scores.mojo
++++ b/metricsfn/rules_scores.mojo
+@@ -121,3 +121,3 @@
      else:
 -        above = s.p.add(above, s.p.mul(equal, s.p.pattern(c, RULE_LT)))
 +        above = s.p.add(above, s.p.mul(equal, s.p.pattern(c, RULE_GT)))  # SABOTAGE w1106f-first-of-equals (lane w1106f)

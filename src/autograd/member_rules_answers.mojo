@@ -20,9 +20,9 @@ each in X for a state fitted on detached tensors.
                 0 (a linear S-learner's effect is one number for every row); x (b1 - b0); g t0 + (1 - g) t1, g the propensity;
                 of several treatments T1's less T0's, found among the values categories_ shows (lane w1106g)
   mean          MixedLM.predict: exog b + offset + log(exposure)
-  coded         DictionaryLearning, MiniBatchDictionaryLearning, SparseCoder .transform: autograd/function_rules_choices.mojo's formula
+  coded         DictionaryLearning, MiniBatchDictionaryLearning, SparseCoder .transform: decomposition/rules_codes.mojo's formula
                 of decomposition.sparse_encode by components_
-  patches       PatchExtractor: that module's of extract_patches_2d, image after image
+  patches       PatchExtractor: image/rules_patches.mojo's of extract_patches_2d, image after image
 
 THE LAYOUT OF AN ACCELERATED MODEL'S PARAMETERS is read from their COUNT (survx/aft_body.mojo `AftLayout`): the d slopes and the
 intercept of the location, then the q ancillary slopes and their intercept. With fit_intercept=False and one covariate two layouts
@@ -37,7 +37,8 @@ none."""
 from core.member_schema_types import SCHEMA_VALUE_NONE
 from autograd.function_rule_kit import RuleCall, RULE_GT
 from autograd.function_rule_state import RuleStatement
-from autograd.function_rules_choices import choices_coded, choices_patches
+from decomposition.rules_codes import choices_coded
+from image.rules_patches import choices_patches
 from autograd.function_rules_expr import rule_array_names, rule_cut, rule_row
 from autograd.function_rules_special import SPECIAL_RULES
 

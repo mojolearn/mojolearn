@@ -1,8 +1,8 @@
-diff --git a/autograd/function_rules_choices.mojo b/autograd/function_rules_choices.mojo
---- a/autograd/function_rules_choices.mojo
-+++ b/autograd/function_rules_choices.mojo
-@@ -283,3 +283,3 @@
+diff --git a/decomposition/rules_shared_counts.mojo b/decomposition/rules_shared_counts.mojo
+--- a/decomposition/rules_shared_counts.mojo
++++ b/decomposition/rules_shared_counts.mojo
+@@ -46,3 +46,3 @@
      var share = s.formula(String("where(gt(b,0),t/where(gt(b,0),b,1),0)"), [String("t"), String("b")],
 -                          [s.p.sum(s.least_of(a, b), [2]), s.p.sum(s.most_of(a, b), [2])])
 +                          [s.p.sum(s.least_of(a, b), [2]), s.p.sum(s.least_of(a, b), [2])])  # SABOTAGE w1106-least-of-both
-     return share if call.name == "minmax_similarity" else s.p.scale(share, Float32(-1))  # (1 less it: the slope is the same)
+     if call.name == "minmax_similarity":

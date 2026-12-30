@@ -1,7 +1,7 @@
-diff --git a/autograd/function_rules_tables.mojo b/autograd/function_rules_tables.mojo
---- a/autograd/function_rules_tables.mojo
-+++ b/autograd/function_rules_tables.mojo
-@@ -383,3 +383,3 @@
+diff --git a/hierarchy/rules_heights.mojo b/hierarchy/rules_heights.mojo
+--- a/hierarchy/rules_heights.mojo
++++ b/hierarchy/rules_heights.mojo
+@@ -72,3 +72,3 @@
      s.refuse(s.p.compare(RULE_NE, found, one), String("two of the distances are equal, and which of them merges is a choice"))
 -    var moved = s.p.matmul(is_it, s.p.reshape(y, [count, 1]))
 +    var moved = s.p.scale(s.p.matmul(is_it, s.p.reshape(y, [count, 1])), Float32(2))  # SABOTAGE w1106f-height-doubled (lane w1106f)

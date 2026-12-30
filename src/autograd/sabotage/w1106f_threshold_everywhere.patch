@@ -1,7 +1,7 @@
-diff --git a/autograd/function_rules_choices.mojo b/autograd/function_rules_choices.mojo
---- a/autograd/function_rules_choices.mojo
-+++ b/autograd/function_rules_choices.mojo
-@@ -133,3 +133,3 @@
+diff --git a/decomposition/rules_codes.mojo b/decomposition/rules_codes.mojo
+--- a/decomposition/rules_codes.mojo
++++ b/decomposition/rules_codes.mojo
+@@ -49,3 +49,3 @@
      if algorithm == "threshold":
 -        return s.p.mul(products, s.hold(s.p.compare(RULE_NE, code, s.p.number(code, Float32(0)))))
 +        return products  # SABOTAGE w1106f-threshold-everywhere (lane w1106f): an atom that is not used has a slope

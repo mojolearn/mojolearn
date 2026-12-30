@@ -1,8 +1,10 @@
-diff --git a/autograd/function_rules_tables.mojo b/autograd/function_rules_tables.mojo
---- a/autograd/function_rules_tables.mojo
-+++ b/autograd/function_rules_tables.mojo
-@@ -104,3 +104,3 @@
-         var x = s.arg(String("X"))
--        return s.p.mul(x, x) if x >= 0 else -1
-+        return s.p.scale(x, Float32(1)) if x >= 0 else -1  # SABOTAGE w1106f-square-as-itself (lane w1106f)
-     if name == "mcrisk.stress_test":
+diff --git a/x_prep/rules_columns.mojo b/x_prep/rules_columns.mojo
+--- a/x_prep/rules_columns.mojo
++++ b/x_prep/rules_columns.mojo
+@@ -57,5 +57,5 @@
+     var x = s.arg(String("X"))
+-    return s.p.mul(x, x) if x >= 0 else -1  # (utils.safe_sqr)
++    return s.p.scale(x, Float32(1)) if x >= 0 else -1  # SABOTAGE w1106f-square-as-itself (lane w1106f)
+
+
+ def _tail(mut s: RuleStatement, freedom: Int, rest: Int, f: Int) raises -> Int:

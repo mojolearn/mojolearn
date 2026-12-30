@@ -1,7 +1,7 @@
-diff --git a/autograd/function_rules_tables.mojo b/autograd/function_rules_tables.mojo
---- a/autograd/function_rules_tables.mojo
-+++ b/autograd/function_rules_tables.mojo
-@@ -173,3 +173,3 @@
+diff --git a/x_prep/rules_columns.mojo b/x_prep/rules_columns.mojo
+--- a/x_prep/rules_columns.mojo
++++ b/x_prep/rules_columns.mojo
+@@ -82,3 +82,3 @@
      var rest = s.constant(Float64(n - 2))
 -    var f = s.formula(String("r*r/(1-r*r)*d"), [String("r"), String("d")], [r, rest])
 +    var f = s.formula(String("r*r*d"), [String("r"), String("d")], [r, rest])  # SABOTAGE w1106f-share-unexplained (lane w1106f)

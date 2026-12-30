@@ -1,7 +1,7 @@
-diff --git a/autograd/function_rules_choices.mojo b/autograd/function_rules_choices.mojo
---- a/autograd/function_rules_choices.mojo
-+++ b/autograd/function_rules_choices.mojo
-@@ -209,3 +209,3 @@
+diff --git a/mcrisk/rules_tails.mojo b/mcrisk/rules_tails.mojo
+--- a/mcrisk/rules_tails.mojo
++++ b/mcrisk/rules_tails.mojo
+@@ -67,3 +67,3 @@
      if call.name == "mcrisk.expected_shortfall" or call.output == 1:
 -        return s.p.scale(s.p.sum(s.p.narrow(ordered, 1, 0, k), [1]), Float32(-1.0 / Float64(k)))
 +        return s.p.scale(s.p.sum(s.p.narrow(ordered, 1, 0, k), [1]), Float32(-1))  # SABOTAGE w1106-tail-summed (lane w1106)

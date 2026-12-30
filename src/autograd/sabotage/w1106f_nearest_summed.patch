@@ -1,8 +1,10 @@
-diff --git a/autograd/function_rules_tables.mojo b/autograd/function_rules_tables.mojo
---- a/autograd/function_rules_tables.mojo
-+++ b/autograd/function_rules_tables.mojo
-@@ -358,3 +358,3 @@
+diff --git a/spatial/rules_points.mojo b/spatial/rules_points.mojo
+--- a/spatial/rules_points.mojo
++++ b/spatial/rules_points.mojo
+@@ -94,5 +94,5 @@
      var least = s.p.scale(s.p.largest(s.p.scale(d, Float32(-1)), [1]), Float32(-1))
 -    return s.p.line(s.p.largest(least, [0]))
 +    return s.p.line(s.p.sum(least, [0]))  # SABOTAGE w1106f-nearest-summed (lane w1106f): every point's distance
 
+
+ # ================================================================================================ hyperrectangles

@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""THE RULE ROWS OF THE FUNCTIONS OF utils.extmath THAT THE DECOMPOSITIONS ANSWER (lane w1110c; AGENTS.md "Where a body lives";
-autograd/rule_door.mojo THE RULE INTERFACE): `rule_rows_logdet(operation, ask, made)`, and the one rule itself, fast_logdet's
-(lane w919, 2026-12-25; moved here unchanged from autograd/function_rules_maps.mojo): d log det A = tr(A^-1 dA).
+"""THE RULE ROWS OF THE DECOMPOSITIONS' FUNCTIONS THAT ARE NOT linalg'S (lanes w1110c, w1110d; AGENTS.md "Where a body lives";
+autograd/rule_door.mojo THE RULE INTERFACE): `rule_rows_logdet(operation, ask, made)`: utils.extmath.fast_logdet's rule, here
+(lane w919, 2026-12-25; moved unchanged from autograd/function_rules_maps.mojo): d log det A = tr(A^-1 dA); and
+decomposition.sparse_encode's (decomposition/rules_codes.mojo, 21107).
 
 WHICH UNIT COMPILES IT: `decomposition` alone, the one that holds the table mojolearn.decomposition.functions.v1
 (decomposition/function_rows_f3b.mojo). (The linalg functions of that table: decomposition/rule_rows_linalg.mojo.) The single
@@ -12,8 +13,10 @@ CARE: as the door's note says of each operation; the rule is built once per bind
 none."""
 from autograd.function_rule_calls import rule_reads_all
 from autograd.function_rule_kit import RuleBuild, RuleCall
+from autograd.function_rule_state import RuleStatement
 from autograd.rule_door import RuleAsk, RuleMade
 from autograd.rule_family import RuleFamily, rule_rows_of
+from decomposition.rules_codes import CODES_FIRST, codes_state, codes_words
 
 comptime FN_RULE_LOGDET = 8991
 
@@ -34,19 +37,29 @@ def _fast_logdet(call: RuleCall, mut r: RuleBuild) raises -> Bool:
 struct LogdetRules(RuleFamily):
     @staticmethod
     def find(name: String) raises -> Int:
+        if name == "decomposition.sparse_encode":
+            return CODES_FIRST
         return FN_RULE_LOGDET if name == "utils.extmath.fast_logdet" else -1
 
     @staticmethod
     def holds(rule: Int) -> Bool:
-        return rule == FN_RULE_LOGDET
+        return rule == FN_RULE_LOGDET or rule == CODES_FIRST
 
     @staticmethod
     def words(name: String) raises -> String:
-        return String(". Its rule serves a dense real matrix") if name == "utils.extmath.fast_logdet" else String("")
+        return String(". Its rule serves a dense real matrix") if name == "utils.extmath.fast_logdet" else codes_words(name)
 
     @staticmethod
     def inlines(rule: Int) -> Bool:
-        return True
+        return rule == FN_RULE_LOGDET
+
+    @staticmethod
+    def stated(rule: Int) -> Bool:
+        return rule == CODES_FIRST
+
+    @staticmethod
+    def state(rule: Int, call: RuleCall, mut s: RuleStatement) raises -> Int:
+        return codes_state(call, s)
 
     @staticmethod
     def written(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String, extent: Int) raises -> Bool:
@@ -54,5 +67,5 @@ struct LogdetRules(RuleFamily):
 
 
 def rule_rows_logdet(operation: Int, ask: RuleAsk, mut made: RuleMade) raises -> Bool:
-    """The answer of fast_logdet's rule to one question of the rule door (module note)."""
+    """The answer of fast_logdet's and sparse_encode's rules to one question of the rule door (module note)."""
     return rule_rows_of[LogdetRules](operation, ask, made)

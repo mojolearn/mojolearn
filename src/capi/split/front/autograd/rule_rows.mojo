@@ -40,6 +40,7 @@ from core.split_unit_names import SPLIT_UNIT_PREPFN, SPLIT_UNIT_SPECTRAL, SPLIT_
 from core.split_unit_names import SPLIT_UNIT_META, SPLIT_UNIT_SPECIAL, SPLIT_UNIT_METRICSFN
 from core.split_unit_names import SPLIT_UNIT_NNSESSION, SPLIT_UNIT_INTERPOLATE, SPLIT_UNIT_RANDOM
 from core.split_unit_names import SPLIT_UNIT_OPTIMIZE, SPLIT_UNIT_OPTSEARCH, SPLIT_UNIT_INTEGRATE, SPLIT_UNIT_LINEAR
+from core.split_unit_names import SPLIT_UNIT_DENSITY, SPLIT_UNIT_SURVIVAL, SPLIT_UNIT_PHARMA  # lane w1110d
 from core.verify_c import VerifyC3, verify_c_function_find, verify_c_function_reads
 from autograd.rule_door import (
     RULE_OP_FIND, RULE_OP_BUILD, RULE_OP_INLINE, RULE_OP_EXTENT, RULE_OP_UNMET, RULE_OP_FAILED, RULE_OP_WORDS,
@@ -51,17 +52,22 @@ def _holds_rules(unit: Int) -> Bool:
     """Whether unit `unit` answers SPLIT_OP_RULE with rows of its own families (module note, A WIRING LANE). The `rules`
     unit is asked last whatever this says.
       linalgfn                  the linalg functions' rules (decomposition/rule_rows_linalg.mojo)
-      decomposition             utils.extmath.fast_logdet's (decomposition/rule_rows_logdet.mojo)
+      decomposition             utils.extmath.fast_logdet's, sparse_encode's (decomposition/rule_rows_logdet.mojo)
       rotations                 spatial.transform's (astro/rule_rows_rotations.mojo)
       signal                    fft's and signal's (signal/rule_rows_signal.mojo), the integrals of samples'
                                 (signal/rule_rows_integrals.mojo)
       image                     image's, medimg's, ndimage's and neuralops' (image/rule_rows_image.mojo)
       stats                     pde's (pde/rule_rows_pde.mojo), spatial's points', the distances' and the pairwise kernels'
-                                (spatial/rule_rows_spatial.mojo) and astro's (astro/rule_rows_astro.mojo)
+                                (spatial/rule_rows_spatial.mojo), astro's (astro/rule_rows_astro.mojo), the covariances'
+                                (covariance/rule_rows_covariance.mojo), the chains' diagnostics' and the empirical
+                                variogram's (bayes/rule_rows_bayes.mojo)
       metricsfn                 the metrics' (metricsfn/rule_rows_metrics.mojo)
+      density                   cluster.hierarchy's (hierarchy/rule_rows_hierarchy.mojo)
+      survival                  survival's, the beats' and the scorecard's (survival/rule_rows_survival.mojo)
+      pharma                    the drug studies' (pharmadev/rule_rows_pharma.mojo)
       special                   special's, and utils.extmath.softmax's (signal/rule_rows_special.mojo)
-      optimize                  optimize's (optimize/rule_rows_optimize.mojo) and the initial value problems', whose table it
-                                holds (optimize/rule_rows_ivp.mojo)
+      optimize                  optimize's (optimize/rule_rows_optimize.mojo), the initial value problems', whose table it
+                                holds (optimize/rule_rows_ivp.mojo), and the portfolios' (portfolio/rule_rows_portfolio.mojo)
       integrate                 no rule: why, in words (optimize/rule_rows_integrate.mojo)
       linear                    the isotonic fit's (x_linear/rule_rows_linear.mojo)
       interpolate               interpolate's, interpolate.ppoly's among them (interpolate/rule_rows_interpolate.mojo)
@@ -69,11 +75,12 @@ def _holds_rules(unit: Int) -> Bool:
       nnsession                 training's losses and backwards' (training/rule_rows_training.mojo)
       statfit                   the distributions' (metricsfn/rule_rows_laws.mojo)
       statfn                    the statistics' (metricsfn/rule_rows_samples.mojo)
-      prepfn                    utils' (x_prep/rule_rows_utils.mojo)
+      prepfn                    utils' and the preprocessing functions' (x_prep/rule_rows_utils.mojo)
       spectral                  sparse.linalg's (spectral/rule_rows_sparse.mojo)
       sparsemake                sparse's constructions (formats/rule_rows_sparse_make.mojo)
       graphfn                   sparse.csgraph's and a graph of neighbours' (decomposition/rule_rows_graphs.mojo)
-      meta                      the sums of shards (training/rule_rows_shards.mojo)"""
+      meta                      the sums of shards (training/rule_rows_shards.mojo), the conformal intervals'
+                                (conformal/rule_rows_conformal.mojo) and drawn rows' (resample/rules_drawn.mojo)"""
     return (unit == SPLIT_UNIT_DECOMPOSITION or unit == SPLIT_UNIT_LINALGFN or unit == SPLIT_UNIT_ROTATIONS
             or unit == SPLIT_UNIT_SIGNAL or unit == SPLIT_UNIT_IMAGE or unit == SPLIT_UNIT_STATS
             or unit == SPLIT_UNIT_STATFIT or unit == SPLIT_UNIT_STATFN or unit == SPLIT_UNIT_PREPFN
@@ -81,7 +88,8 @@ def _holds_rules(unit: Int) -> Bool:
             or unit == SPLIT_UNIT_META or unit == SPLIT_UNIT_SPECIAL
             or unit == SPLIT_UNIT_OPTIMIZE or unit == SPLIT_UNIT_INTEGRATE
             or unit == SPLIT_UNIT_LINEAR or unit == SPLIT_UNIT_NNSESSION
-            or unit == SPLIT_UNIT_INTERPOLATE or unit == SPLIT_UNIT_RANDOM or unit == SPLIT_UNIT_METRICSFN)
+            or unit == SPLIT_UNIT_INTERPOLATE or unit == SPLIT_UNIT_RANDOM or unit == SPLIT_UNIT_METRICSFN
+            or unit == SPLIT_UNIT_DENSITY or unit == SPLIT_UNIT_SURVIVAL or unit == SPLIT_UNIT_PHARMA)
 
 
 def _unit_of(name: String) -> Int:
@@ -112,6 +120,10 @@ def _beside(table: Int, name: String) -> Int:
         return SPLIT_UNIT_LINALGFN  # (decomposition/rule_rows_linalg.mojo)
     if table == SPLIT_UNIT_LINALGFN and name.startswith("sparse."):
         return SPLIT_UNIT_SPECTRAL  # (spectral/rule_rows_sparse.mojo)
+    if table == SPLIT_UNIT_LINALGFN and name == "spatial.procrustes":
+        return SPLIT_UNIT_STATS  # (spatial/rules_points.mojo, beside spatial's others)
+    if table == SPLIT_UNIT_METRICSFN and name == "model_selection.train_test_split":
+        return SPLIT_UNIT_META  # (resample/rules_drawn.mojo, whose rule is resample's and shuffle's)
     if table == SPLIT_UNIT_PREPFN:
         if name.find(".") < 0:
             return SPLIT_UNIT_STATFN  # (quantile, median and their NaN forms: metricsfn/rule_rows_samples.mojo)

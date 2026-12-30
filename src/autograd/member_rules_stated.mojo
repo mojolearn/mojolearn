@@ -9,7 +9,7 @@ and of the state's attributes. One line of MEMBER_RULES a method, form `stated`,
                component in the sign answered
   chosen       a selector's fit_transform: the columns it kept, read from the answer: column k of X is answer j where they are
                equal bit for bit in every row (equal columns share). Which columns are kept is constant
-  robust       RobustScaler.fit_transform: autograd/function_rules_tables.mojo's formula of preprocessing.robust_scale
+  robust       RobustScaler.fit_transform: x_prep/rules_columns.mojo's formula of preprocessing.robust_scale
   centred      KernelCenterer.fit_transform: K less its columns' means, less its rows' means, plus the mean of all
   forecast     VAR.forecast in the observations it starts from: y_t = sum of A_i y_(t - i), the terms of time and the intercept
                being constants of the fit
@@ -27,7 +27,8 @@ CARE: once per node, set of shapes and of parameters; the loops are over steps o
 operations: none."""
 from autograd.function_rule_kit import RuleBuild, RuleCall, RuleProgram, RULE_EQ
 from autograd.function_rule_state import RuleStatement, STATED_NO_RULE, stated_close
-from autograd.function_rules_tables import tables_robust, tables_shrunk
+from covariance.rules_covariance import tables_shrunk
+from x_prep.rules_columns import tables_robust
 from autograd.member_rule_kit import member_kept, member_method, member_read, member_setting_refuse
 from autograd.member_rules_answers import ANSWERS_OF_X, answers_reads, answers_serves, answers_state
 from autograd.member_rules_series import member_series_rule, series_serves  # lane w1106d
@@ -162,7 +163,7 @@ def _state(call: RuleCall, mut s: RuleStatement, word: String) raises -> Int:
 
 
 def _shrinkage_of(name: String) -> String:
-    """How the class shrinks: autograd/function_rules_tables.mojo `tables_shrunk`'s word."""
+    """How the class shrinks: covariance/rules_covariance.mojo `tables_shrunk`'s word."""
     if name.startswith("LedoitWolf."):
         return String("ledoit_wolf")
     if name.startswith("OAS."):

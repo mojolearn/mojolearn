@@ -1,7 +1,7 @@
-diff --git a/autograd/function_rules_studies.mojo b/autograd/function_rules_studies.mojo
---- a/autograd/function_rules_studies.mojo
-+++ b/autograd/function_rules_studies.mojo
-@@ -495,3 +495,3 @@
+diff --git a/x_prep/rules_marker_genes.mojo b/x_prep/rules_marker_genes.mojo
+--- a/x_prep/rules_marker_genes.mojo
++++ b/x_prep/rules_marker_genes.mojo
+@@ -70,3 +70,3 @@
          means.append(mean)
 -        spreads.append(s.formula(String("(q-m*m)*n/(n-1)"), [String("q"), String("m"), String("n")], [second, mean, size]))
 +        spreads.append(s.formula(String("(q-m*m)+0*n"), [String("q"), String("m"), String("n")], [second, mean, size]))  # SABOTAGE w1106e-variance-of-rest (lane w1106e)

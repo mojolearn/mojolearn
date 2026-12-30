@@ -1,7 +1,7 @@
-diff --git a/autograd/function_rules_studies.mojo b/autograd/function_rules_studies.mojo
---- a/autograd/function_rules_studies.mojo
-+++ b/autograd/function_rules_studies.mojo
-@@ -528,3 +528,3 @@
+diff --git a/x_prep/rules_marker_genes.mojo b/x_prep/rules_marker_genes.mojo
+--- a/x_prep/rules_marker_genes.mojo
++++ b/x_prep/rules_marker_genes.mojo
+@@ -104,3 +104,3 @@
      var parts = s.formula(text, names, [place, from_t, d, density])
 -    var by_freedom = s.p.reshape(s.p.scale(s.p.sum(parts, [1]), Float32(2)), shape)
 +    var by_freedom = s.p.reshape(s.p.scale(s.p.sum(parts, [1]), Float32(0)), shape)  # SABOTAGE w1106e-freedom-held (lane w1106g)

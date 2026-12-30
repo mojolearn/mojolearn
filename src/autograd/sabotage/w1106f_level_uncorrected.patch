@@ -1,7 +1,7 @@
-diff --git a/autograd/function_rules_tables.mojo b/autograd/function_rules_tables.mojo
---- a/autograd/function_rules_tables.mojo
-+++ b/autograd/function_rules_tables.mojo
-@@ -303,3 +303,3 @@
+diff --git a/covariance/rules_covariance.mojo b/covariance/rules_covariance.mojo
+--- a/covariance/rules_covariance.mojo
++++ b/covariance/rules_covariance.mojo
+@@ -79,3 +79,3 @@
          var mean_square = s.p.scale(squares, Float32(1.0 / Float64(p * p)))
 -        share = s.formula(String("R=(a+m*m)/((n+1)*(a-m*m/p)); where(lt(R,1),R,1)"),
 +        share = s.formula(String("R=(a+m*m)/((n+1)*(a-m*m)); where(lt(R,1),R,1)"),  # SABOTAGE w1106f-level-uncorrected (lane w1106f)
