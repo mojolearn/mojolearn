@@ -1,20 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""RUN of `bindings/_mojolearn_trees_host.mojo` (lane bm-trees, 2026-11-22):
+"""The CPU column of ExtraTrees (lane bm-trees, 2026-11-22):
 the host ExtraTrees fit (`et_host_fit_result`, what `ExtraTrees*.fit`,
 `DecisionTree*(splitter='random')` and `RandomTreesEmbedding` fit on the CPU
 column), its export registry, the sequential predict walk and the image's
-forest entry operations (`EtHostForest`), as typed Mojo. Imports no Python
-and never touches the GIL.
-
-ONE BODY, TWO ENTRIES (the gbdt host image's pattern, lane fx-gil): the
-binding's published entry `et_host_forest_entry_v1` releases the GIL around
-the whole dispatch of a long operation (`forest_host_entry_releases`: the
-fit, the sequential predict and the strict predict, the bodies that released
-it before) and runs it with `ENTRY_OP_GIL_FREE`; `et_host_forest_entry_native`
-below is the same dispatch for a caller that holds no GIL (a Mojo check that
-publishes it with `publish_et_host_forest`). The registries an operation
+forest entry operations (`EtHostForest`), as typed Mojo, behind
+`et_host_forest_entry_native`. The registries an operation
 reaches each have their own lock word (core/forest_export_run.mojo,
 core/forest_host_strict_run.mojo, core/forest_host_groves_run.mojo)."""
 from xtrees.common.weight_compact_host import (
@@ -40,11 +32,10 @@ from ensemble.forest_host_groves_run import (
     forest_prepare_host_native, forest_predict_resident_host_native, forest_release_host_native,
 )
 from ensemble.forest_fit_request import ForestFitArgs, XF_CAP_STRICT, fit_loop_put
-from ensemble.forest_entry import ForestImage, forest_entry_dispatch, forest_entry_publish
+from ensemble.forest_entry import ForestImage, forest_entry_dispatch
 # (lane w1048) criterion='absolute_error': a regressor fit asking it is the absolute-error grower's (`EtHostForest.fit`)
 from ensemble.forest_absolute_export import forest_absolute_asked
 from extratrees.absolute_error_host import et_absolute_host
-from ensemble.forest_entry_table import FOREST_TABLE_ET
 from core.native_descriptor_abi import NativeDescriptorError
 from extratrees.config_request import et_config_from as _config_from
 from extratrees.estimator import (
@@ -380,7 +371,7 @@ struct EtHostForest(ForestImage):
 
     @staticmethod
     def predict(model: List[Int], x: Int, out_addr: Int, rows: Int, cols: Int, trees: Int, outputs: Int,
-                regression: Bool, free: Bool) raises -> Int:
+                regression: Bool) raises -> Int:
         return et_host_predict_walk(model, x, out_addr, rows, cols, trees, outputs)
 
     @staticmethod
@@ -405,8 +396,7 @@ struct EtHostForest(ForestImage):
         return forest_strict_prepare_host_native[False](model, features, trees, outputs)
 
     @staticmethod
-    def strict_predict(handle: Int, x: Int, out_addr: Int, rows: Int, cols: Int, outputs: Int,
-                       free: Bool) raises -> Int:
+    def strict_predict(handle: Int, x: Int, out_addr: Int, rows: Int, cols: Int, outputs: Int) raises -> Int:
         return forest_host_strict_predict[False](handle, x, out_addr, rows, cols, outputs)
 
     @staticmethod
@@ -458,13 +448,5 @@ struct EtHostForest(ForestImage):
 
 def et_host_forest_entry_native(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
-    """The image's forest entry for a caller that holds no GIL (a Mojo check;
-    the binding publishes `et_host_forest_entry_v1`, which releases)."""
+    """The CPU column's ExtraTrees entry (ensemble/member_route_rows_forest.mojo names it)."""
     return forest_entry_dispatch[EtHostForest](operation, aa, na, pp, np, ff, nf, result, context, sink)
-
-
-def publish_et_host_forest() raises:
-    """Publish `et_host_forest_entry_native` under the ET table's cpu key, for
-    a process with no `_mojolearn_trees_host` loaded (a Mojo check). The
-    binding publishes its own GIL-releasing entry under the same key."""
-    forest_entry_publish["MojolearnForestEntryOwnerEtHostNativeV1"](FOREST_TABLE_ET, "cpu", et_host_forest_entry_native)

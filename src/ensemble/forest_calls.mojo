@@ -1,17 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed native calls of a forest image's entry (lane calltable-forest,
-2026-11-11; ABI core/forest_fit_request.mojo, table
-core/forest_entry_table.mojo). No Python: the caller passes plain values and
-keeps its buffers alive until the call returns. Each call reads the
-published table (an acquire load and a schema compare) and calls the
-pointer; a missing or mismatched publication refuses with the table's
-error, and a refusal of the image comes back in the words it raised.
+2026-11-11; ABI ensemble/forest_fit_request.mojo). The caller passes plain
+values and keeps its buffers alive until the call returns. Each call is one
+indirect call through the entry the route names; a refusal of the image
+comes back in the words it raised.
 """
-from core.entry_table import EntryRef, entry_ref_call, entry_ref_op, entry_ref_word
-from ensemble.forest_entry_table import ForestEntryKey, forest_table_entry
+from core.entry_table import EntryRef, entry_ref_call, entry_ref_op
 from ensemble.forest_fit_request import (
-    ForestFitArgs, FOREST_ENTRY_ABI, XF_OP_COUNT, XF_CAPS, XF_NUMERIC_MODE, XF_DT_DEFAULT_BINS, XF_FIT, XF_FIT_DART,
+    ForestFitArgs, XF_CAPS, XF_NUMERIC_MODE, XF_DT_DEFAULT_BINS, XF_FIT, XF_FIT_DART,
     XF_EXPORT_SIZES, XF_EXPORT_INTO, XF_EXPORT_RELEASE, XF_PREDICT, XF_RESIDENT_PREPARE,
     XF_RESIDENT_PREDICT, XF_RESIDENT_LABELS, XF_RESIDENT_RELEASE, XF_STRICT_PREPARE, XF_STRICT_PREDICT,
     XF_STRICT_RELEASE, XF_SESSION_OPEN, XF_SESSION_CLOSE, XF_FIT_SESSION, XF_ADA_OPEN, XF_FIT_ADA_ROUND,
@@ -28,14 +25,6 @@ struct ForestExport(Copyable, Movable):
     var outputs: Int
     var meta: List[Int]
     var missing: Bool  # the fit's X held a NaN: XF_EXPORT_INTO writes its nodes' missing sides, given a ninth array
-
-
-def xf_ref(key: ForestEntryKey) raises -> EntryRef:
-    """The forest entry of the image the key names, resolved once (lane
-    entry-table-zero-alloc); the table refusals raise here. Every call below
-    takes the resolved ref."""
-    return EntryRef(forest_table_entry(key, 0, String(FOREST_ENTRY_ABI), XF_OP_COUNT),
-                    entry_ref_word(key.key.mode, key.key.vendor, XF_OP_COUNT))
 
 
 def _none_f(n: Int = 0) -> List[Float64]:

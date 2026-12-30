@@ -15,7 +15,7 @@ from gbdt.start_link_host import gb_start_link_host  # (lane w1072) XG_START_LIN
 from gbdt.start_link_device import gb_start_link_device  # (lane w1072) XG_START_LINK, a GPU image
 from gbdt.weight_sum_device import gb_weight_sum_device  # (audit w1090da) XG_WEIGHT_SUM, a GPU image
 from core.native_descriptor_abi import NativeDescriptorError
-from core.entry_table import entry_op_plain, entry_op_gil_free
+from core.entry_table import entry_op_plain
 from core.native_descriptor_call import native_descriptor_report
 from core.device_work_lock import DeviceWorkHold, device_work_entry
 from gbdt.fit_request import (
@@ -43,10 +43,7 @@ trait GbdtImage:
         ...
 
     # The predict operations (lane dw-trees-boost, 2026-11-21). Addresses are
-    # the caller's buffers as plain words. No method touches the GIL (lane
-    # fx-gil, 2026-11-21): the image's entry releases it around the whole
-    # operation for a caller that holds it (`gbdt_entry_releases`), and a
-    # member's worker, which holds none, runs the same methods.
+    # the caller's buffers as plain words.
     @staticmethod
     def predict(text: String, x: Int, n_rows: Int, dst: Int) raises -> Int:
         ...
@@ -298,21 +295,6 @@ def _run[I: GbdtImage](op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int) rai
             raise Error("gbdt_model_dim: needs [text] and [text bytes]")
         return I.model_dim(gbdt_string_at(_addr(aa, 0), MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)[unsafe_offset=0]))
     raise Error("gbdt entry: unknown operation " + String(op))
-
-
-def gbdt_entry_releases(operation: Int) -> Bool:
-    """True for the operations an image's entry releases the GIL around when
-    its caller holds it (the fits, the predicts and transforms, the resident
-    prepare and predict): the ones that launch kernels or walk rows. The
-    capability, tier, model-dimension and outcome reads are a few words and
-    keep the GIL. False for an operation carrying `ENTRY_OP_GIL_FREE`: that
-    caller holds no GIL to release."""
-    if entry_op_gil_free(operation):
-        return False
-    return ((operation >= XG_PREDICT and operation <= XG_RESIDENT_PREDICT) or operation == XG_ORDERED_FIT
-            or operation == XG_FEATURE_FREQ_FIT or operation == XG_FIT or operation == XG_FIT_ROWMAJOR
-            or operation == XG_IMPORTANCES or operation == XG_SLOT_CATEGORY_FIT or operation == XG_GB_OOB
-            or operation == XG_START_LINK or operation == XG_RESIDENT_OOB or operation == XG_WEIGHT_SUM)
 
 
 def gbdt_entry_dispatch[I: GbdtImage](operation: Int, aa: Int, na: Int, pp: Int, np: Int,

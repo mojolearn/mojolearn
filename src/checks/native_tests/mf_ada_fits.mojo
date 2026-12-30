@@ -47,15 +47,14 @@ from core.label_weights_native_api import LabelWeightsDriver
 from core.label_weights_native import label_weights_native_v1
 from ensemble.forest_config_run import ForestConfig, forest_target_need
 from ensemble.forest_calls import (
-    xf_ref, xf_caps, xf_export_sizes, xf_export_into, xf_export_release, xf_session_open, xf_session_close,
+    xf_caps, xf_export_sizes, xf_export_into, xf_export_release, xf_session_open, xf_session_close,
 )
-from ensemble.forest_entry_table import ForestEntryKey, FOREST_TABLE_RF, FOREST_TABLE_ET
 from xtrees.glue_calls import xt_ref
 from xtrees.trees_forest_run import forest_export_counts
 from xtrees.trees_ada_plan import AdaFitPlan, AdaFitResult, ada_release_handles, ada_release_members  # lane untangle3: the leaf
 from xtrees.trees_ada_fit_run import ada_fit_run
 from xtrees.trees_meta_vote_run import ada_classifier_run, ada_regressor_run, ADA_CODES
-from checks.native_tests.bm_rest_boost_fits import trees_key
+from checks.native_tests.bm_rest_boost_fits import trees_key, rf_host_entry, et_host_entry
 from checks.native_tests.testsuite_cases import require
 from checks.native_tests.py2mojo_forest_fits import (
     RfSpec, rf_config, Forest, column_major, predict, argmax_rows, RF_SQUARED,
@@ -133,7 +132,7 @@ def ada_fit(s: AdaSpec, x: List[Float32], n: Int, d: Int, codes: List[Int32], k:
     images: `codes` the int32 class codes 0..k-1 (classifier) or `y` the float32 targets (regressor)."""
     var key = trees_key()
     var glue = xt_ref(key)
-    var forest = entry_ref_gil_free(xf_ref(ForestEntryKey(FOREST_TABLE_RF, key.copy())))
+    var forest = entry_ref_gil_free(rf_host_entry())
     var caps = xf_caps(forest)
     var xcm = List[Float32]()
     if s.classifier:
@@ -263,8 +262,7 @@ def member_plan_of(config: ForestConfig, family: Int, classifier: Bool, oob: Boo
     var route = DeviceRoute(DEVICE_CPU)
     route.mode = Int(GLOBAL_NUMERIC_MODE)
     route.vendor = 0
-    var table = FOREST_TABLE_ET if family == MEMBER_FAMILY_EXTRA_TREES else FOREST_TABLE_RF
-    route.entry = xf_ref(ForestEntryKey(table, trees_key()))
+    route.entry = et_host_entry() if family == MEMBER_FAMILY_EXTRA_TREES else rf_host_entry()
     # the x_trees glue entry, as every route row of the library names it (xtrees/member_route_rows_fam2c.mojo
     # `forest_auxiliary_route`): the passes after a fit run through it (a poisson fit's node sums, the out-of-bag
     # outputs of ExtraTrees and of a weighted regressor)
@@ -315,7 +313,7 @@ def ada_member_fit(s: AdaSpec, var config: ForestConfig, family: Int, tree_base:
     var glue = xt_ref(key)
     var need = forest_target_need(config)
     var plan = AdaFitPlan(s.classifier, n, d, k if s.classifier else 0, s.n_estimators, s.rate, s.seed, config^,
-                          glue, xf_ref(ForestEntryKey(FOREST_TABLE_RF, key.copy())), 0, 0)
+                          glue, rf_host_entry(), 0, 0)
     plan.member_route = True
     plan.member_plan = member_plan.copy()
     plan.tree_base = 1 if tree_base else 0

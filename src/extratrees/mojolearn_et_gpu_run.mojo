@@ -1,32 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""THE EXTRATREES GPU IMAGE'S FOREST ENTRY, PYTHON-FREE (lane fam2-c, 2026-12-06): `EtGpuForest` (the ForestImage
-of ensemble/forest_entry.mojo) and the native bodies it dispatches to, moved here VERBATIM from the binding
-(bindings/_mojolearn_trees.mojo at e28c3d5c67) so that the C library's GPU column (core/member_route_rows_fam2c.mojo,
-built by tools/ops/capi_build.sh with no bindings/ and no Python) runs the SAME forest entry as the Python GPU image.
-The RandomForest GPU image's move is the precedent (ensemble/mojolearn_rf_gpu_run.mojo, lane CAPI-DEVICES).
+"""THE GPU COLUMN'S EXTRATREES ENTRY: `EtGpuForest` (the ForestImage of ensemble/forest_entry.mojo) and the native
+bodies it dispatches to, behind `et_gpu_forest_entry_native`, which ensemble/member_route_rows_forest.mojo names.
 
-ONE BODY, TWO ENTRIES (the host image's pattern, extratrees/mojolearn_et_host_run.mojo `et_host_forest_entry_native`):
-  * `et_gpu_forest_entry_native` (here): the dispatch, bare, for a caller holding no GIL and no Python (the C
-    library, a Mojo check);
-  * `et_gpu_forest_entry_v1` (bindings/_mojolearn_trees.mojo, published by the image): the same dispatch, with the GIL
-    released around exactly the operations whose body released it before (ensemble/forest_entry.mojo
-    `forest_gpu_entry_releases`: the fits XF_FIT and XF_FIT_ROWS, which are the only ones this image's bodies
-    released around; XF_FIT_DART and the data sessions, which this image refuses at once in native words; never a
-    predict: the door decides its GIL).
-The only change to the moved bodies: `_et_classifier_fit` and `_et_regressor_fit` no longer release the GIL around
-`_et_*_fit_run` when `params.gil_free` is False (a Python-free module cannot); the binding's entry and its Python fit
-wrapper (`_et_fit_py`) release around the whole call instead. Kernels, fold orders, the forest build and every word
-are unchanged: no bit moves.
-
-TWO BINARIES IN ONE PROCESS (the C library beside the `_mojolearn_trees` image): the state these bodies touch is
+TWO BINARIES IN ONE PROCESS: the state these bodies touch is
 ET_EXPORTS (the kept fits, extratrees/mojolearn_trees_run.mojo, a SharedSlot by name with its own lock word), ET_STORE
 (the device store, a SharedSlot by name with its own lock word), the resident snapshots of
 ensemble/forest_inference_model.mojo (their registry's lock word) and the process device context slots: one value per
-name per process whichever binary creates it, so both reach the same value under the same lock. The C library never
-PUBLISHES this entry (the forest entry table refuses a second publisher): its route names `et_gpu_forest_entry_native`
-directly in the MemberPlan.
+name per process whichever binary creates it, so both reach the same value under the same lock.
 
 SERIAL BY NATURE at this level: one forest operation per call; the forest build and the predict are parallel inside
 (extratrees/, the device kernels).
@@ -157,7 +139,7 @@ struct EtGpuForest(ForestImage):
 
     @staticmethod
     def predict(model: List[Int], x: Int, out_addr: Int, rows: Int, cols: Int, trees: Int, outputs: Int,
-                regression: Bool, free: Bool) raises -> Int:
+                regression: Bool) raises -> Int:
         return et_predict_native(model, x, out_addr, rows, cols, trees, outputs)
 
     @staticmethod
@@ -183,8 +165,7 @@ struct EtGpuForest(ForestImage):
         raise Error("RuntimeError: rebuild the forest host binding")
 
     @staticmethod
-    def strict_predict(handle: Int, x: Int, out_addr: Int, rows: Int, cols: Int, outputs: Int,
-                       free: Bool) raises -> Int:
+    def strict_predict(handle: Int, x: Int, out_addr: Int, rows: Int, cols: Int, outputs: Int) raises -> Int:
         raise Error("RuntimeError: rebuild the forest host binding")
 
     @staticmethod

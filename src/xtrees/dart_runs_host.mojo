@@ -1,22 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""The host x_trees image's DART entry of the trees DART table (lane calltable-gbdt-forest-dart,
-2026-11-11): one `abi("C")` dispatch over the operations of `xtrees/dart_abi.mojo`,
-running the bodies of `xtrees/dart_host.mojo` that the `x_trees_dart_*` Python
-entries of `bindings/_mojolearn_x_trees_host.mojo` ran. Published at that binding's module
-init under its tier/vendor key. Plumbing only: the bodies, their kernels and
-their fold orders are unchanged. Publication is a small metadata operation
-with no independent numerical work to split.
+"""The CPU column's DART entry (lane calltable-gbdt-forest-dart, 2026-11-11): one `abi("C")` dispatch over the
+operations of `xtrees/dart_abi.mojo`, running the bodies of `xtrees/dart_host.mojo`. The family's route row
+(xtrees/member_route_rows_fam2c.mojo) names it.
 """
-from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.shared_slot import SharedSlot
-from xtrees.trees_entry_table import TreesEntryKey
-from xtrees.trees_entry_table_dart import trees_dart_table_publish
 from xtrees.glue_abi import XtCall
 from xtrees.dart_abi import (
-    XD_DART_ABI, XD_OP_COUNT, XD_CAPS, XD_OPEN, XD_STEP, XD_ADD, XD_CLOSE, XD_PREDICT, XD_FOREST_PREPARE,
+    XD_OP_COUNT, XD_CAPS, XD_OPEN, XD_STEP, XD_ADD, XD_CLOSE, XD_PREDICT, XD_FOREST_PREPARE,
     XD_FOREST_PREDICT, XD_FOREST_RELEASE, XD_ANSWER_RAW, XD_CAP_ROUND, XD_CAP_RESIDENT, xd_need, xd_addr, xd_int, xd_float,
     xd_words, xd_f64,
 )
@@ -76,7 +68,7 @@ def _dart_host_dispatch(op: Int, c: XtCall) raises -> Int:
 
 def x_trees_dart_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
-    """The host x_trees image's DART entry (`XD_DART_ABI`): addresses aa[0:na], the
+    """The host x_trees image's DART entry: addresses aa[0:na], the
     parameter views pp[0:np] (int) and ff[0:nf] (float, nf == np). Writes
     the operation's count to result; a refusal goes to sink."""
     try:
@@ -92,27 +84,3 @@ def x_trees_dart_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     except problem:
         native_descriptor_report(problem, context, sink)
         return 1
-
-
-struct XTreesDartHostOwner(Defaultable, Movable):
-    """The image-lifetime publisher word of this image's DART table."""
-
-    var word: Int
-
-    def __init__(out self):
-        self.word = 1
-
-
-comptime _OWNER = SharedSlot[XTreesDartHostOwner, "MojolearnXTreesDartHostOwnerV1"]
-
-
-def publish_x_trees_dart_host(vendor_word: Int) raises:
-    """Publish this image's DART entry at module init under the key of its
-    glue table (`x_trees_glue_vendor` of the vendor string it exports). A
-    build with no vendor word (-1) publishes nothing; its callers refuse
-    with the table's "provider is not published"."""
-    if vendor_word < 0:
-        return
-    var owner = _OWNER.get_or_create_ptr()
-    var key = TreesEntryKey(Int(GLOBAL_NUMERIC_MODE), vendor_word)
-    trees_dart_table_publish(key, Int(owner), [String(XD_DART_ABI)], [XD_OP_COUNT], [x_trees_dart_host_v1])

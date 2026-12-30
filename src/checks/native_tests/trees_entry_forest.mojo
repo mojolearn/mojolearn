@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""The forest table's entry ABI, reached natively (lane calltable-forest,
+"""The forest entry's ABI, reached natively (lane calltable-forest,
 2026-11-11).
 
 A probe image (`_ProbeForest`) implements `ForestImage` with echo bodies, so
-these cases check what the table and the ABI carry for every operation,
+these cases check what the ABI carries for every operation,
 independent of a fit or a kernel: the capability bits, the tier, the
 default bin count, the fit request (shape bits, addresses, the int/float
 views and their flags, criterion and the trailing words, the largest weight
@@ -13,27 +13,23 @@ through its word), the DART member request, the export sizes and metadata,
 the copy into five arrays, the retired operation 7 refused, the release, the sequential
 vote, the resident and strict snapshots, the native release the resident
 table calls, and refusals coming back in the image's words. The real
-bodies are the four forest bindings' own behind the same dispatch.
-Ordered preconditions first (one process table): a caller refuses before
-publication, then the probe publishes under the cpu keys of both families.
+bodies are the four forest images' own behind the same dispatch.
 
 The cases are independent units and run across the native host worker
-pool. Run in a fresh process (the first check needs an unpublished table).
+pool.
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
-from core.entry_table import entry_ref_same, entry_ref_call, entry_ref_op
+from core.entry_table import EntryRef, entry_ref_word, entry_ref_call, entry_ref_op
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.native_descriptor_abi import NativeDescriptorError
-from xtrees.trees_entry_table import TreesEntryKey
-from ensemble.forest_entry_table import ForestEntryKey, FOREST_TABLE_RF, FOREST_TABLE_ET, forest_table_entry
 from ensemble.forest_fit_request import (
-    ForestFitArgs, FOREST_ENTRY_ABI, XF_OP_COUNT, FOREST_ARG_NO_INT, FOREST_ARG_NO_FLOAT, XF_CAP_STRICT, XF_CAP_DART, XF_CAP_DEVICE_SCAN,
+    ForestFitArgs, XF_OP_COUNT, FOREST_ARG_NO_INT, FOREST_ARG_NO_FLOAT, XF_CAP_STRICT, XF_CAP_DART, XF_CAP_DEVICE_SCAN,
     XF_RESIDENT_RELEASE, XF_STRICT_RELEASE, forest_export_sizes_into,
 )
-from ensemble.forest_entry import ForestImage, forest_entry_dispatch, forest_entry_publish
+from ensemble.forest_entry import ForestImage, forest_entry_dispatch
 from ensemble.forest_calls import (
-    xf_ref, xf_caps, xf_numeric_mode, xf_dt_default_bins, xf_fit, xf_fit_dart, xf_export_sizes, xf_export_into,
+    xf_caps, xf_numeric_mode, xf_dt_default_bins, xf_fit, xf_fit_dart, xf_export_sizes, xf_export_into,
     xf_export_release, xf_predict, xf_resident_prepare, xf_resident_predict, xf_resident_labels,
     xf_strict_prepare, xf_strict_predict, xf_snapshot_release, xf_stage_input, xf_unstage_input,
 )
@@ -92,7 +88,7 @@ struct _ProbeForest(ForestImage):
 
     @staticmethod
     def predict(model: List[Int], x: Int, out_addr: Int, rows: Int, cols: Int, trees: Int, outputs: Int,
-                regression: Bool, free: Bool) raises -> Int:
+                regression: Bool) raises -> Int:
         _word(out_addr, 0, model[0] + model[1] + model[2] + model[3] + model[4] + x + cols + trees + outputs
               + (1000 if regression else 0))
         return rows
@@ -122,8 +118,7 @@ struct _ProbeForest(ForestImage):
         return model[0] * features + trees * outputs
 
     @staticmethod
-    def strict_predict(handle: Int, x: Int, out_addr: Int, rows: Int, cols: Int, outputs: Int,
-                       free: Bool) raises -> Int:
+    def strict_predict(handle: Int, x: Int, out_addr: Int, rows: Int, cols: Int, outputs: Int) raises -> Int:
         _word(out_addr, 0, handle * 2 + x)
         return rows + cols + outputs
 
@@ -181,20 +176,17 @@ def _probe_entry(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     return forest_entry_dispatch[_ProbeForest](operation, aa, na, pp, np, ff, nf, result, context, sink)
 
 
-def _key(family: Int) -> ForestEntryKey:
-    return ForestEntryKey(family, TreesEntryKey(Int(GLOBAL_NUMERIC_MODE), 0))
-
-
 def _args(var ints: List[Int], var floats: List[Float64], var bad: List[UInt8], criterion: Int) raises -> ForestFitArgs:
     return ForestFitArgs(1, 2, ints^, floats^, bad^, criterion)
 
 
 def run_case(unit: Int) raises:
-    var rf = xf_ref(_key(FOREST_TABLE_RF))
-    var et = xf_ref(_key(FOREST_TABLE_ET))
+    # one probe entry: `rf` and `et` name what each case asks it as
+    var rf = EntryRef(_probe_entry, entry_ref_word(Int(GLOBAL_NUMERIC_MODE), 0, XF_OP_COUNT))
+    var et = rf
     if unit == 0:
-        # XF_CAPS, XF_NUMERIC_MODE, XF_DT_DEFAULT_BINS in both families
-        require(xf_caps(rf) == _PROBE_CAPS and xf_caps(et) == _PROBE_CAPS, "capability bits lost")
+        # XF_CAPS, XF_NUMERIC_MODE, XF_DT_DEFAULT_BINS
+        require(xf_caps(rf) == _PROBE_CAPS, "capability bits lost")
         require(xf_numeric_mode(rf) == Int(GLOBAL_NUMERIC_MODE), "tier differs")
         require(xf_dt_default_bins(et) == 256, "default bins lost")
         return
@@ -342,32 +334,7 @@ def run_case(unit: Int) raises:
         require("unknown or released strict forest handle" in String(problem), String(problem))
 
 
-def ref_resolution() raises:
-    """Lane entry-table-zero-alloc: the table resolves once into a ref that a
-    connection owner reuses (the same pointer and layout word every time),
-    and a layout mismatch refuses at resolution, never at a call."""
-    var first = xf_ref(_key(FOREST_TABLE_RF))
-    var second = xf_ref(_key(FOREST_TABLE_RF))
-    require(entry_ref_same(first, second), "forest: a second resolution returned another entry")
-    try:
-        _ = forest_table_entry(_key(FOREST_TABLE_RF), 0, String(FOREST_ENTRY_ABI), XF_OP_COUNT + 1)
-        raise Error("forest: a layout mismatch did not refuse at resolution")
-    except problem:
-        require("did not refuse" not in String(problem), String(problem))
-        require("ABI schema differs" in String(problem), "forest: unexpected refusal: " + String(problem))
-
-
-def test_unpublished_then_published_operations() raises:
-    """One test, in this order: the first call needs the forest tables unpublished (TestSuite may run any
-    test alone)."""
-    try:
-        _ = xf_caps(xf_ref(_key(FOREST_TABLE_RF)))
-        raise Error("an unpublished forest table did not refuse")
-    except problem:
-        require("provider is not published" in String(problem), String(problem))
-    forest_entry_publish["MojolearnForestEntryOwnerProbeRfV1"](FOREST_TABLE_RF, "cpu", _probe_entry)
-    forest_entry_publish["MojolearnForestEntryOwnerProbeEtV1"](FOREST_TABLE_ET, "cpu", _probe_entry)
-    ref_resolution()
+def test_entry_operations() raises:
     check_cases("case", TREES_FOREST_CASES, run_case)
 
 

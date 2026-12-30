@@ -2579,31 +2579,6 @@ comptime _GLUE_OWNER_NAME = "MojolearnXTreesGlueOwnerV1"
 comptime XTREES_GLUE_OWNER = SharedSlot[XTreesGlueOwner, _GLUE_OWNER_NAME]
 
 
-struct XTreesGlueUnkeyed(Defaultable, Movable):
-    """The glue entry of an x_trees image with no vendor word (a build for vendor "none"), held for the image
-    lifetime (wave 6 lane L3e; the form of metrics/r2_entry_device.mojo `MetricsR2Unkeyed`): the trees table has
-    no slot for it, so the image hands its address to the bridge (`x_trees_glue_unkeyed`) and TreeExplainer calls
-    it directly (before wave 6 such a build served the explainer through its by-name exports)."""
-
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(x_trees_glue_v1)
-
-
-comptime _GLUE_UNKEYED = SharedSlot[XTreesGlueUnkeyed, ("MojolearnXTreesGlueUnkeyedIdenticalV1" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnXTreesGlueUnkeyedFastV1")]
-
-
-def x_trees_glue_unkeyed_address(vendor: StaticString) raises -> Int:
-    """0 when the trees table keys this image's vendor word (`publish_x_trees_glue` publishes it there); else the
-    address of the image-lifetime entry list above (one NativeDescriptorCall)."""
-    if x_trees_glue_vendor(vendor) >= 0:
-        return 0
-    var unkeyed = _GLUE_UNKEYED.get_or_create_ptr()
-    return Int(unkeyed[].entries.unsafe_ptr())
-
-
 def x_trees_glue_vendor(vendor: StaticString) -> Int:
     """The vendor word of the trees table key for the vendor string an
     x_trees binding reports as `x_trees_vendor` ("cpu" for the host binding,

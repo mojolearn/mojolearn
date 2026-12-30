@@ -78,7 +78,7 @@ comptime _WALK_REFUSAL = "RuntimeError: x_trees dart: a tree walk left its tree 
 @fieldwise_init
 struct DartRoundPlan(Movable):
     """Everything the round loop reads, as plain values (UNPACK, once per fit)."""
-    var dart: EntryRef          # the x_trees DART entry (xd_ref)
+    var dart: EntryRef          # the x_trees DART entry
     var glue: EntryRef          # the x_trees glue entry, as the caller's route names it (lane cfix-c: never read
                                 # from the trees table here: the C library publishes no table)
     var forest: EntryRef        # the rf image of the members (forest_key)

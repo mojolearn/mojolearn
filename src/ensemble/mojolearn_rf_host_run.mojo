@@ -67,11 +67,10 @@ from ensemble.forest_export_binding_impl import (
     forest_export_moments_address, forest_export_missing_address,
 )
 from ensemble.forest_fit_request import XF_CAP_SESSION
-from ensemble.forest_entry import ForestImage, forest_entry_dispatch, forest_entry_publish
+from ensemble.forest_entry import ForestImage, forest_entry_dispatch
 # (lane w1048) criterion='absolute_error': a regressor fit asking it is the absolute-error grower's (`RfHostForestImage.fit`)
 from ensemble.forest_absolute_export import forest_absolute_asked
 from ensemble.forest_absolute_rf_host import forest_absolute_rf_host
-from ensemble.forest_entry_table import FOREST_TABLE_RF
 from core.native_descriptor_abi import NativeDescriptorError
 from ensemble.forest_host_strict_run import (
     forest_host_strict_predict, forest_strict_prepare_host_native, forest_strict_release_host_native,
@@ -715,17 +714,9 @@ def _rf_predict_walk(model: List[Int], x_address: Int, out_addr: Int, n_rows: In
 
 
 # ------------------------------------------------- the image (lane bm-trees)
-# The host RF image's forest entry operations moved here from the binding
-# (lane bm-trees, 2026-11-22), so a Mojo check publishes the same image
-# (`publish_rf_host_forest`) and fits a DART member, a plain fit or a strict
-# predict through the forest entry with no binding loaded. ONE BODY, TWO
-# ENTRIES, as extratrees/mojolearn_et_host_run.mojo: every body here runs bare;
-# the binding's entry releases the GIL around the long operations
-# (`forest_host_entry_releases`). The data sessions live here too (lane
-# mf-ada2, 2026-11-23): their registry has its own lock word
-# (`RF_HOST_SESSIONS`), so their bodies run bare like the fits, and a typed
-# RUN with no GIL (xtrees/trees_ada_fit_run.mojo) or a Mojo check opens and
-# fits sessions through the same image.
+# The host RF image's forest entry operations: a DART member, a plain fit, a
+# strict predict and the data sessions (lane mf-ada2, 2026-11-23), whose
+# registry has its own lock word (`RF_HOST_SESSIONS`).
 # TOMBSTONE: RfHostSessionOps / RfHostNoSessions / the binding's RfHostPySessions (the image's session
 # operations as a parameter: the GIL-holding binding bodies, or a refusal for a caller with no Python) deleted
 # 2026-11-23 by lane mf-ada2: the bodies need no GIL. Not an experiment arm.
@@ -936,7 +927,7 @@ struct RfHostForestImage(ForestImage):
 
     @staticmethod
     def predict(model: List[Int], x: Int, out_addr: Int, rows: Int, cols: Int, trees: Int, outputs: Int,
-                regression: Bool, free: Bool) raises -> Int:
+                regression: Bool) raises -> Int:
         return _rf_predict_walk(model, x, out_addr, rows, cols, trees, outputs, not regression)
 
     @staticmethod
@@ -961,8 +952,7 @@ struct RfHostForestImage(ForestImage):
         return forest_strict_prepare_host_native[True](model, features, trees, outputs)
 
     @staticmethod
-    def strict_predict(handle: Int, x: Int, out_addr: Int, rows: Int, cols: Int, outputs: Int,
-                       free: Bool) raises -> Int:
+    def strict_predict(handle: Int, x: Int, out_addr: Int, rows: Int, cols: Int, outputs: Int) raises -> Int:
         return forest_host_strict_predict[True](handle, x, out_addr, rows, cols, outputs)
 
     @staticmethod
@@ -1016,15 +1006,7 @@ struct RfHostForestImage(ForestImage):
 
 def rf_host_forest_entry_native(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
-    """The image's forest entry for a caller that holds no GIL and no Python
-    (a Mojo check; the binding publishes `rf_host_forest_entry_v1`, which
-    releases the GIL around the same dispatch for a door)."""
+    """The CPU column's RandomForest entry (ensemble/member_route_rows_forest.mojo names it)."""
     return forest_entry_dispatch[RfHostForestImage](
         operation, aa, na, pp, np, ff, nf, result, context, sink
     )
-
-
-def publish_rf_host_forest() raises:
-    """Publish `rf_host_forest_entry_native` under the RF table's cpu key, for
-    a process with no `_mojolearn_rf_host` loaded (a Mojo check)."""
-    forest_entry_publish["MojolearnForestEntryOwnerRfHostNativeV1"](FOREST_TABLE_RF, "cpu", rf_host_forest_entry_native)

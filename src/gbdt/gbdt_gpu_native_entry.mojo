@@ -1,31 +1,15 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""THE GBDT GPU IMAGE'S ENTRY, PYTHON-FREE (lane fam2-c, 2026-12-06): `_GbdtGpuImage` (the GbdtImage of
-gbdt/gbdt_entry.mojo), `_GbdtMemberGpuImage` (the Gbdt member's resident release) and the native operation bodies
-they call, moved here VERBATIM from the binding (bindings/_mojolearn_gbdt.mojo at e28c3d5c67) so that the C
-library's GPU column (core/member_route_rows_fam2c.mojo, built by tools/ops/capi_build.sh with no bindings/ and no
-Python) runs the SAME gbdt entry and member as the Python GPU image. The forest's move is the precedent
-(ensemble/mojolearn_rf_gpu_run.mojo, lane CAPI-DEVICES); the host image's twin is gbdt/gbdt_host_native_entry.mojo.
+"""THE GPU COLUMN'S GBDT ENTRY: `_GbdtGpuImage` (the GbdtImage of gbdt/gbdt_entry.mojo), `_GbdtMemberGpuImage` (the
+Gbdt member's resident release) and the native operation bodies they call, behind `gbdt_gpu_entry_native`, which
+gbdt/member_route_rows_p3gbdt.mojo names. The CPU column's twin is gbdt/gbdt_host_native_entry.mojo.
 
-ONE BODY, TWO ENTRIES:
-  * `gbdt_gpu_entry_native` (here): the dispatch, bare, for a caller holding no GIL and no Python (the C library, a
-    Mojo check);
-  * `gbdt_gpu_entry_v1` (bindings/_mojolearn_gbdt.mojo, published by the image): the same dispatch with the GIL
-    released around the long operations (`gbdt_entry_releases`), unchanged: the moved bodies never touched the GIL
-    (the binding's entry and its Python wrappers already released around them, lane fx-gil), so NOTHING of the
-    GIL handling moved and no body changed. The binding's Python entries (`gbdt_fit`, `gbdt_resident_prepare`,
-    `gbdt_resident_release`, `gbdt_resident_info`, the binary-prediction kernel check) still release around these
-    same bodies, as before.
-
-TWO BINARIES IN ONE PROCESS (the C library beside the `_mojolearn_gbdt` image): the state these bodies touch is the
+TWO BINARIES IN ONE PROCESS: the state these bodies touch is the
 resident-model registry (gbdt/resident_model.mojo GBDT_MODEL_REGISTRY) under its lock word (gbdt/mojolearn_gbdt_run.mojo
 `_GBDT_REGISTRY_LOCK`, a SharedSlot by name), the image's device context (`process_ctx[_DEVCTX_SLOT]`, a named slot)
 and the Gbdt member store (gbdt/gbdt_member.mojo, a SharedSlot by name with its own lock): one value per name per
-process, whichever binary creates it, so both reach the same value under the same lock. The C library never
-PUBLISHES this entry or its member (the gbdt entry table and the Gbdt member table refuse a second publisher): its
-route names `gbdt_gpu_entry_native` and `gbdt_member_v2[_GbdtMemberGpuImage]` directly in the MemberPlan
-(gbdt/member_route_rows_p3gbdt.mojo).
+process, whichever binary creates it, so both reach the same value under the same lock.
 
 SERIAL BY NATURE at this level: one gbdt operation per call; the fits and predicts are parallel inside (the device
 kernels).

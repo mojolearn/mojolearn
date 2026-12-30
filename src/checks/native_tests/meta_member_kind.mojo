@@ -94,12 +94,11 @@ from core.entry_table import entry_ref_unresolved
 from core.member_abi import MEMBER_OP_SCORE
 from model_selection.msel_search_run import MselSearchPlan, msel_candidate_mask, msel_search_run
 from core.entry_table import entry_ref_gil_free
-from ensemble.forest_calls import xf_ref, xf_caps
-from ensemble.forest_entry_table import ForestEntryKey, FOREST_TABLE_RF
+from ensemble.forest_calls import xf_caps
 from ensemble.forest_fit_request import XF_CAP_SESSION
 from core.member_abi import MEMBER_OP_IMPORT, MEMBER_IMPORT_DONE, MEMBER_BLOCK_BY_INDEX, MEMBER_OP_NEW
 from core.member_families import MEMBER_FAMILY_TREE, MEMBER_FAMILY_FOREST
-from checks.native_tests.bm_rest_boost_fits import publish_host_images, trees_key
+from checks.native_tests.bm_rest_boost_fits import publish_host_images, rf_host_entry
 from checks.native_tests.mf_ada_fits import (
     AdaSpec, AdaModel, ada_fit, ada_predict_codes, ada_predict_values, member_plan_of,
     ada_member_fit,
@@ -848,7 +847,7 @@ def _targets(x: List[Float32]) -> List[Float32]:
 
 def _session_served() raises -> Bool:
     """The host RF image serves the data session (the kind and the door's `_member_session` open one)."""
-    return (xf_caps(entry_ref_gil_free(xf_ref(ForestEntryKey(FOREST_TABLE_RF, trees_key())))) & XF_CAP_SESSION) != 0
+    return (xf_caps(entry_ref_gil_free(rf_host_entry())) & XF_CAP_SESSION) != 0
 
 
 def _ada_meta(kind: Int, var base: MemberPlan, rounds: Int, seed: Int, loss: Int, native: Bool) raises -> _Meta:

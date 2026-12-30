@@ -1,30 +1,19 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""Typed native calls of the x_trees DART operations through the trees DART
-table (lane calltable-gbdt-forest-dart, 2026-11-11). No Python: a caller
-passes buffer addresses and plain scalars and keeps the buffers alive until
-the call returns. Positions follow `xtrees/dart_abi.mojo`.
+"""Typed native calls of the x_trees DART operations (lane
+calltable-gbdt-forest-dart, 2026-11-11). A caller passes buffer addresses
+and plain scalars and keeps the buffers alive until the call returns.
+Positions follow `xtrees/dart_abi.mojo`.
 
-Lane entry-table-zero-alloc (2026-11-11): the caller resolves the table once
-(`xd_ref`, where a missing or mismatched publication refuses with the table's
-error) and passes the `EntryRef` to every call; a call is one indirect call.
-Every call builds its request words in inline `Array` envelopes on its
-frame, so a round allocates nothing. The refusal text of an operation is its
-former Python entry's.
+A caller passes the entry its route names to every call; a call is one
+indirect call. Every call builds its request words in inline `Array`
+envelopes on its frame, so a round allocates nothing.
 """
-from core.entry_table import EntryRef, entry_ref_call, entry_ref_word
-from xtrees.trees_entry_table import TreesEntryKey
-from xtrees.trees_entry_table_dart import trees_dart_table_entry
+from core.entry_table import EntryRef, entry_ref_call
 from xtrees.dart_abi import (
-    XD_DART_ABI, XD_OP_COUNT, XD_CAPS, XD_OPEN, XD_STEP, XD_ADD, XD_CLOSE, XD_PREDICT, XD_FOREST_PREPARE,
+    XD_CAPS, XD_OPEN, XD_STEP, XD_ADD, XD_CLOSE, XD_PREDICT, XD_FOREST_PREPARE,
     XD_FOREST_PREDICT, XD_FOREST_RELEASE, XD_ANSWER_RAW,
 )
-
-
-def xd_ref(key: TreesEntryKey) raises -> EntryRef:
-    """The DART entry of the x_trees image the key names, resolved once."""
-    return EntryRef(trees_dart_table_entry(key, 0, String(XD_DART_ABI), XD_OP_COUNT),
-                    entry_ref_word(key.mode, key.vendor, XD_OP_COUNT))
 
 
 def xd_dart(dart: EntryRef, op: Int, addrs: List[Int], ints: List[Int], floats: List[Float64]) raises -> Int:
