@@ -27,6 +27,8 @@ from formats.rule_rows_sparse_make import rule_rows_sparse_make
 from astro.rule_rows_astro import rule_rows_astro
 from astro.rule_rows_rotations import rule_rows_rotations
 from bayes.rule_rows_bayes import rule_rows_bayes
+from causal.rule_rows_causal import rule_rows_causal
+from cluster.rule_rows_cluster import rule_rows_cluster
 from conformal.rule_rows_conformal import rule_rows_conformal
 from covariance.rule_rows_covariance import rule_rows_covariance
 from hierarchy.rule_rows_hierarchy import rule_rows_hierarchy
@@ -125,6 +127,10 @@ def _asked(operation: Int, ask: RuleAsk, mut made: RuleMade) raises:
     if rule_rows_pharma(operation, ask, made):  # the drug studies' (unit pharma)
         return
     if rule_rows_tsa(operation, ask, made):  # the stationarity test's (unit series)
+        return
+    if rule_rows_causal(operation, ask, made):  # the overlap diagnostics' (unit stats)
+        return
+    if rule_rows_cluster(operation, ask, made):  # the bandwidth's and whiten's (unit cluster)
         return
     _ = rule_rows_rules(operation, ask, made)
 

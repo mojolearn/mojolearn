@@ -335,6 +335,14 @@ def _nn_layer_refusal(kind: Int, device: Int, mode: Int, vendor: Int) -> String:
         + "kind " + String(kind))
 
 
+def member_route_unit(family: Int) -> Int:
+    """The library unit that holds `family`'s row: -1 here, the single library, whose rows are compiled in (lane w1110e; the
+    split form answers the unit, capi/split/front/core/member_route_resolve.mojo, so that a session asks the unit that holds
+    a class for the derivative rules of its methods: capi/mojolearn_core_capi.mojo `_function_reads_inside`,
+    autograd/rule_door.mojo RULE_UNIT_OF). Once per estimator node per session; no state."""
+    return -1
+
+
 def member_route_serves(family: Int) -> Bool:
     """Whether this library routes `family` on its column (the four families of this file, every pass 2 lane's, the
     META family's and the pass 3 lanes')."""

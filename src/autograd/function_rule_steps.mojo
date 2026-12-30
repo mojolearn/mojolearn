@@ -9,7 +9,7 @@ unchanged from the maps' rules (interpolate/rules_maps.mojo today), which twenty
 CARE: each runs when a rule is bound, once per node, output and set of shapes; the loops are over an expression's nodes,
 names and axes. State: none. Unsafe memory operations: none."""
 from autograd.rankn import ShapeN, rn_broadcast
-from autograd.function_rule_kit import RuleProgram
+from autograd.function_rule_kit import RuleProgram, RULE_EQ, RULE_GT
 from autograd.function_rules_expr import RuleGraph, rule_build, rule_diff
 
 # session operation codes the kit has no method for (autograd/ops_api.mojo OPS_*, nn_scatter.mojo; not imported: the
@@ -130,6 +130,14 @@ def _from_last(mut p: RuleProgram, v: Int, axis: Int) raises -> Int:
     if axis == last:
         order.append(last)
     return p.permute(v, order)
+
+
+def _not_positive(mut q: RuleProgram, v: Int) raises -> Int:
+    """One value, 1 where an element of v is not above 0 (a NaN included)."""
+    var none = q.number(v, Float32(0))
+    var above = q.compare(RULE_GT, v, none)
+    var at = q.compare(RULE_EQ, above, none)
+    return q.worst(at)
 
 
 def _counting(mut p: RuleProgram, n: Int) raises -> Int:

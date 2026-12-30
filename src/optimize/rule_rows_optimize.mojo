@@ -8,6 +8,7 @@ autograd/rule_family.mojo asks a family for them.
                                 (8880 .. 8883)
   optimize/rules_optima.mojo    constrained problems at their active set, quasi-Newton formulas (20900)
   optimize/rules_finders.mojo   the finders that take a program (21765)
+  optimize/rules_rosenbrock.mojo   rosen and its derivatives, each by the next (8962)
 
 WHICH UNIT COMPILES IT: `optimize`, which holds the table mojolearn.optimize.functions.v1; it answers for the functions of the
 unit `optsearch` too (mojolearn.optimize.search.v1; capi/split/front/autograd/rule_rows.mojo `_beside`). The single library calls
@@ -28,6 +29,7 @@ from autograd.rule_door import (
 from autograd.rule_family import RuleFamily, rule_rows_of
 from optimize.rules_finders import finders_find, finders_outputs, finders_state, finders_words
 from optimize.rules_optima import OPTIMA_FIRST, fn_optima_find, fn_optima_outputs, fn_optima_state, fn_optima_words
+from optimize.rules_rosenbrock import ROSENBROCK_RULE, rosenbrock_find, rosenbrock_rule, rosenbrock_words
 from optimize.rules_solvers import (
     FN_RULE_CURVE_FIT, FN_RULE_ROOT, fn_solver_extent, fn_solver_failed, fn_solver_rule, fn_solver_rule_find, fn_solver_unmet,
     fn_solver_words,
@@ -52,16 +54,19 @@ struct OptimizeRules(RuleFamily):
         var rule = fn_solver_rule_find(name)
         if rule < 0:
             rule = fn_optima_find(name)
+        if rule < 0:
+            rule = rosenbrock_find(name)
         return rule if rule >= 0 else finders_find(name)
 
     @staticmethod
     def holds(rule: Int) -> Bool:
-        return (rule >= FN_RULE_ROOT and rule <= FN_RULE_CURVE_FIT) or rule == OPTIMA_FIRST or rule == FINDERS_FIRST
+        return ((rule >= FN_RULE_ROOT and rule <= FN_RULE_CURVE_FIT) or rule == OPTIMA_FIRST or rule == FINDERS_FIRST
+                or rule == ROSENBROCK_RULE)
 
     @staticmethod
     def words(name: String) raises -> String:
         # (`fn_solver_words` says integrate's solvers and steppers too, whose tables are these units')
-        return fn_solver_words(name) + fn_optima_words(name) + finders_words(name)
+        return fn_solver_words(name) + fn_optima_words(name) + finders_words(name) + rosenbrock_words(name)
 
     @staticmethod
     def traits(rule: Int) -> Int:
@@ -75,6 +80,8 @@ struct OptimizeRules(RuleFamily):
 
     @staticmethod
     def written(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String, extent: Int) raises -> Bool:
+        if rule == ROSENBROCK_RULE:
+            return rosenbrock_rule(call, r)
         return fn_solver_rule(rule, call, r, arguments, extent)
 
     @staticmethod

@@ -2,7 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE RULE ROWS OF THE SIMULATED PATHS AND PRICES (lane w1110b, 2026-12-30; AGENTS.md "Where a body lives"; autograd/
 rule_door.mojo THE RULE INTERFACE): `rule_rows_mcrisk(operation, ask, made)`, the answers of the derivative rules of mcrisk
-(mcrisk/rules_paths.mojo, 21760; the worst scenarios and the stress test: mcrisk/rules_tails.mojo, 21105), as autograd/rule_family.mojo asks a family for them.
+(mcrisk/rules_paths.mojo, 21760; the worst scenarios and the stress test: mcrisk/rules_tails.mojo, 21105; an option's price, its Greeks
+and its implied volatility: mcrisk/rules_options.mojo, 8961), as autograd/rule_family.mojo asks a family for them.
 
 WHICH UNIT COMPILES IT: `random`, the one that holds the table mojolearn.mcrisk.functions.v1 (mcrisk/function_rows_mcrisk.mojo);
 the single library calls it from autograd/rule_rows.mojo.
@@ -12,11 +13,12 @@ setting's name (lane w1106g; RULE_T_VALUES): its statement asks for the array fi
 where none was given, so nothing of one call's number stays in a binding.
 
 CARE: as the door's note says of each operation. State: none. Unsafe memory operations: none."""
-from autograd.function_rule_kit import RuleCall
+from autograd.function_rule_kit import RuleBuild, RuleCall
 from autograd.function_rule_parts import PATHS_FIRST
 from autograd.function_rule_state import RuleStatement, stated_reads_all
 from autograd.rule_door import RuleAsk, RuleMade, RULE_T_VALUES
 from autograd.rule_family import RuleFamily, rule_rows_of
+from mcrisk.rules_options import OPTIONS_RULE, options_find, options_rule, options_words
 from mcrisk.rules_paths import paths_find, paths_state, paths_words
 from mcrisk.rules_tails import TAILS_FIRST, tails_find, tails_state, tails_words
 
@@ -27,15 +29,21 @@ struct PathRules(RuleFamily):
         if not name.startswith("mcrisk."):
             return -1
         var rule = tails_find(name)
+        if rule < 0:
+            rule = options_find(name)
         return rule if rule >= 0 else paths_find(name)
 
     @staticmethod
     def holds(rule: Int) -> Bool:
-        return rule == PATHS_FIRST or rule == TAILS_FIRST
+        return rule == PATHS_FIRST or rule == TAILS_FIRST or rule == OPTIONS_RULE
 
     @staticmethod
     def words(name: String) raises -> String:
-        return paths_words(name) + tails_words(name)
+        return paths_words(name) + tails_words(name) + options_words(name)
+
+    @staticmethod
+    def written(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String, extent: Int) raises -> Bool:
+        return options_rule(call, r)
 
     @staticmethod
     def traits(rule: Int) -> Int:
@@ -43,7 +51,7 @@ struct PathRules(RuleFamily):
 
     @staticmethod
     def stated(rule: Int) -> Bool:
-        return True
+        return rule != OPTIONS_RULE
 
     @staticmethod
     def admits(rule: Int, call: RuleCall) raises -> Bool:

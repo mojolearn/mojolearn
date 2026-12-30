@@ -1,8 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE FUNCTIONS OF neuralops BESIDE THEIR FORWARDS (lane w1106i, 2026-12-29; docs/plans/SCIENTIFIC_COMPOSITION.md part (d), T4);
-out of the one module of networks' rules since lane w1110b, unchanged, answered by image/rule_rows_image.mojo. Three ways, none
+out of the one module of networks' rules since lane w1110b, unchanged, answered by image/rule_rows_image.mojo. Four ways, none
 of which writes a derivative that a function of the library already answers:
+
+A LAYER WHOSE BACKWARD STANDS BESIDE IT (FORWARDS, audit w1097a; here since lane w1110e): gcn_conv and gcn_conv_backward, by
+autograd/function_rule_companion.mojo.
 
 A LAYER'S BACKWARD WHOSE LAYER IS LINEAR IN ITS INPUT AND IN ITS WEIGHTS (LAYERS): y = B(x, W) + b, and its backward answers the
 adjoints of B in x and in W. Each adjoint is linear in the incoming gradient G and in the other argument, so with v the gradient
@@ -21,7 +24,8 @@ gradient is a second derivative that no function answers.
 
 CARE: a `find` is a pass over a short table, once per function node per session; the programs are built once per binding, and the
 loops are over a layer's arrays. State: none. Unsafe memory operations: none."""
-from autograd.function_rule_calls import _bent, _dense, _marks, _settings
+from autograd.function_rule_calls import _bent, _dense, _marks, _settings, rule_reads_all
+from autograd.function_rule_companion import rule_companion
 from autograd.function_rule_kit import RuleBuild, RuleCall
 from autograd.function_rule_state import RuleStatement
 from autograd.rule_text import rule_cut, rule_row
@@ -29,6 +33,16 @@ from autograd.rule_text import rule_cut, rule_row
 comptime NEURALOPS_LAYER = 22001
 comptime NEURALOPS_DEEPONET = 22003
 comptime NEURALOPS_MPNN = 22004
+comptime NEURALOPS_FORWARD = 22005
+
+#: autograd/function_rule_companion.mojo A LINE
+comptime FORWARDS: StaticString = """
+neuralops.gcn_conv|grad_out|x,edge_index,weight,edge_weight|x:0,weight:1,bias:2|bias
+neuralops.sage_conv|grad_out|x,edge_index,lin_l_weight,lin_r_weight|x:0,lin_l_weight:1,lin_l_bias:2,lin_r_weight:3|lin_l_bias
+neuralops.gat_conv|grad_out|x,edge_index,weight,att_src,att_dst|x:0,weight:1,att_src:2,att_dst:3,bias:4|bias
+neuralops.gin_conv|grad_out|x,edge_index,weight1,bias1,weight2|x:0,weight1:1,bias1:2,weight2:3,bias2:4|
+neuralops.spectral_conv1d,neuralops.spectral_conv2d|grad_out|x,weight|x:0,weight:1|
+"""
 
 #: a backward | its weights, each with its gradient's number among the outputs | the number of the bias's gradient (empty: none)
 comptime LAYERS: StaticString = """
@@ -53,6 +67,8 @@ def neuralops_find(name: String) raises -> Int:
     if name == "neuralops.deeponet":
         return NEURALOPS_DEEPONET
     var row = String("")
+    if rule_row(FORWARDS, name, row) >= 0:
+        return NEURALOPS_FORWARD
     return NEURALOPS_LAYER if rule_row(LAYERS, name, row) >= 0 else -1
 
 
@@ -72,9 +88,15 @@ def neuralops_words(name: String) raises -> String:
 
 
 def neuralops_rule(rule: Int, call: RuleCall, mut r: RuleBuild) raises -> Bool:
-    """The programs of a linear layer's backward or of mpnn into `r`; False: no rule for these arguments."""
+    """The programs of a layer, of a linear layer's backward or of mpnn into `r`; False: no rule for these arguments."""
     if call.complex:
         return False
+    if rule == NEURALOPS_FORWARD:
+        if call.output != 0 or not rule_reads_all(call):
+            return False
+        var row = String("")
+        _ = rule_row(FORWARDS, call.name, row)
+        return rule_companion(call, r, row)
     if rule == NEURALOPS_LAYER:
         return _layer(call, r)
     return call.output == 0 and _mpnn(call, r)

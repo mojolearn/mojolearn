@@ -4,7 +4,7 @@
 autograd/rule_door.mojo THE RULE INTERFACE): `rule_rows_bayes(operation, ask, made)`, as autograd/rule_family.mojo asks a family.
 
   bayes/rules_chains.mojo           rhat, ess, mcse, summary (21784)
-  geostat/rules_field_pairs.mojo    vario_estimate (21785)
+  geostat/rules_field_pairs.mojo    vario_estimate, standard_bins (21785)
 
 WHICH UNIT COMPILES IT: `stats`, the one that holds the tables mojolearn.bayes.functions.v1 and mojolearn.geostat.functions.v1
 (both bayes/function_rows_f6b.mojo's); the single library calls it from autograd/rule_rows.mojo.
@@ -15,13 +15,14 @@ from autograd.function_rule_state import RuleStatement, stated_reads_all
 from autograd.rule_door import RuleAsk, RuleMade
 from autograd.rule_family import RuleFamily, rule_rows_of
 from bayes.rules_chains import CHAINS_FIRST, chains_find, chains_state, chains_words
-from geostat.rules_field_pairs import FIELD_PAIRS, field_pairs_state, field_pairs_words
+from geostat.rules_field_pairs import FIELD_PAIRS, field_pairs_find, field_pairs_state, field_pairs_words
 
 
 struct BayesRules(RuleFamily):
     @staticmethod
     def find(name: String) raises -> Int:
-        return FIELD_PAIRS if name == "vario_estimate" else chains_find(name)
+        var rule = field_pairs_find(name)
+        return rule if rule >= 0 else chains_find(name)
 
     @staticmethod
     def holds(rule: Int) -> Bool:

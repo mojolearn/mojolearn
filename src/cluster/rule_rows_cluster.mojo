@@ -1,0 +1,52 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+"""THE RULE ROWS OF cluster (lane w1110e; AGENTS.md "Where a body lives"; autograd/rule_door.mojo THE RULE INTERFACE):
+`rule_rows_cluster(operation, ask, made)`, the answers of the derivative rules of cluster.estimate_bandwidth and cluster.vq.whiten
+(cluster/rules_bandwidth.mojo, 21797 and 8967), as autograd/rule_family.mojo asks a family for them.
+
+WHICH UNIT COMPILES IT: `cluster`, the one that holds the tables mojolearn.cluster.functions.v1 and mojolearn.vq.functions.v1
+(cluster/function_rows_cluster.mojo); the single library calls it from autograd/rule_rows.mojo.
+
+CARE: as the door's note says of each operation. State: none. Unsafe memory operations: none."""
+from autograd.function_rule_kit import RuleBuild, RuleCall
+from autograd.function_rule_state import RuleStatement, stated_reads_all
+from autograd.rule_door import RuleAsk, RuleMade
+from autograd.rule_family import RuleFamily, rule_rows_of
+from cluster.rules_bandwidth import BANDWIDTH_RULE, WHITEN_RULE, bandwidth_state, cluster_words, whiten_rule
+
+
+struct ClusterRules(RuleFamily):
+    @staticmethod
+    def find(name: String) raises -> Int:
+        if name == "cluster.estimate_bandwidth":
+            return BANDWIDTH_RULE
+        return WHITEN_RULE if name == "cluster.vq.whiten" else -1
+
+    @staticmethod
+    def holds(rule: Int) -> Bool:
+        return rule == BANDWIDTH_RULE or rule == WHITEN_RULE
+
+    @staticmethod
+    def words(name: String) raises -> String:
+        return cluster_words(name)
+
+    @staticmethod
+    def written(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String, extent: Int) raises -> Bool:
+        return whiten_rule(call, r)
+
+    @staticmethod
+    def stated(rule: Int) -> Bool:
+        return rule == BANDWIDTH_RULE
+
+    @staticmethod
+    def admits(rule: Int, call: RuleCall) raises -> Bool:
+        return stated_reads_all(call, False)  # (a setting given as a tensor: the refusal names it)
+
+    @staticmethod
+    def state(rule: Int, call: RuleCall, mut s: RuleStatement) raises -> Int:
+        return bandwidth_state(call, s)
+
+
+def rule_rows_cluster(operation: Int, ask: RuleAsk, mut made: RuleMade) raises -> Bool:
+    """The answer of cluster's rules to one question of the rule door (module note)."""
+    return rule_rows_of[ClusterRules](operation, ask, made)

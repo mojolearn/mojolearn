@@ -147,7 +147,9 @@ from core.member_schema_state import MemberSchemaRecord, MemberFitKept
 from core.member_schema_text import schema_class_named  # lane w754: the class put into a refusal's `{estimator}`
 from core.member_route_resolve import (
     member_route, member_route_refusal, member_route_serves, MEMBER_ROUTE_KIND_ANY,
+    member_route_unit,  # lane w1110e: `_function_reads_inside`, "@unit" of a class
 )
+from core.member_schema_index import schema_family_at  # lane w1110e: the same question
 from core.member_state_table import (
     MemberStatePtr, member_state_mint, member_state_at, member_state_find, MEMBER_STATE_LIBRARY,
     member_state_keep_owned,  # lane wiring-core: a construction owns the folds splitter its FOLD_PAIRS value made
@@ -10367,6 +10369,17 @@ def _function_reads_inside(function: Int, array: Int, codes: Int) abi("C") -> In
         return _arguments("a function's array name and answer must not be NULL")
     try:
         _put(codes, 0)
+        if function < 0:
+            # lane w1110e: no function's id: the name is "@unit:" and a CLASS, and the answer 1 + the library unit whose rows
+            # hold the class's member family (0: a single library, or no such class), by the same question a function's unit
+            # is asked with and for the same caller: a Session's estimator node, once per node, so that it asks that unit for
+            # the derivative rules of the class's methods. Every other question of a negative id is refused as before
+            var named = _c_text(array)
+            if named.startswith("@unit:"):
+                var index = schema_find(String(named[byte=6:]))
+                if index >= 0:
+                    _put(codes, member_route_unit(schema_family_at(index)) + 1)
+                return CAPI_OK
         var plan = function_plan_at(function)
         # lane w1110 (autograd/rule_door.mojo RULE_UNIT_OF, restated: the core imports nothing of autograd/ here): asked
         # under the name "@unit", which no array has, the answer is 1 + the library unit whose rows hold this function's

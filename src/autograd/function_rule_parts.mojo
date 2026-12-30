@@ -27,12 +27,14 @@ comptime FINDERS_FIRST = 21765  #: the finders of optimize that take a program (
 #: chains' diagnostics (bayes/rules_chains.mojo, this number), the empirical variogram (geostat/rules_field_pairs.mojo), survival
 #: (survival/rule_rows_survival.mojo), the calibration curve (metricsfn/rules_calibration.mojo), one number each; the graphical
 #: lasso (covariance/rules_graphical_lasso.mojo, FITS_FIRST), the penalized paths (x_linear/rules_paths.mojo), the CVaR portfolios
-#: (portfolio/rules_cvar.mojo), dose-response curves (pharmadev/rules_doses.mojo), one each; embeddings and orbits
-#: (autograd/function_rules_embeddings.mojo); 21780 is image/rules_fields.mojo's, 21783 pde/rules_field_steps.mojo's
+#: (portfolio/rules_cvar.mojo), dose-response curves (pharmadev/rules_doses.mojo), one each; embeddings
+#: (decomposition/rules_embeddings.mojo, EMBEDDINGS_FIRST), orbits (astro/rules_orbits.mojo), the quantile transform
+#: (x_prep/rules_quantiles.mojo), an image's graph (image/rules_pixels.mojo), the overlap diagnostics
+#: (causal/rules_overlap.mojo), the bandwidth (cluster/rules_bandwidth.mojo), one each; 21780 is image/rules_fields.mojo's,
+#: 21783 pde/rules_field_steps.mojo's
 comptime RECORDS_FIRST = 21784
 comptime FITS_FIRST = 21788
 comptime EMBEDDINGS_FIRST = 21792
-comptime EMBEDDINGS_LAST = 21799
 
 #: the named value that holds, for each sparse argument in order, its layout (C_SPARSE_*), its rows and its columns (lane
 #: w1110: the word is the rule interface's, which the session writes it by: autograd/rule_door.mojo RULE_SPARSE_NUMBERS)

@@ -56,7 +56,7 @@ from autograd.member_rule_kit import (
 )
 from autograd.member_rules_maps import member_map_rule
 from autograd.member_rules_fit import member_fit_rule, MEMBER_FIT_SETTINGS
-from autograd.function_rules_served import served_scale  # audit w1097a (it imports no rule of an estimator but the maps')
+from autograd.function_rule_scaled import scaled_by_columns  # audit w1097a
 from autograd.member_rules_nets import member_net_rule, member_net_words
 from autograd.member_rules_kernels import member_diagonal_rule, member_object_rule
 from autograd.member_rules_smooth import member_sphere_rule, member_variogram_rule
@@ -466,7 +466,7 @@ def _method_rule(call: RuleCall, mut r: RuleBuild, columns: List[String]) raises
         if columns[1] != "same":
             return False
     if columns[1] == "scaled":  # (a scaler fitted on the rows it scales: audit w1097a)
-        return served_scale(call, r, x, columns[4], False)
+        return scaled_by_columns(call, r, x, columns[4], False)
     if (columns[1] != "linear" and columns[1] != "over" and columns[1] != "times" and columns[1] != "project"
             and columns[1] != "expand"):
         return member_map_rule(call, r, columns, x, state)

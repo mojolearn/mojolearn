@@ -73,7 +73,6 @@ CARE: a `find` is a few string compares and one pass over a table's text, once p
 written once per node and set of input shapes (the session keeps the bound operation). Nothing here runs per call or per
 element. State: none."""
 from autograd.function_rule_kit import RuleBuild, RuleCall, rule_constants_of
-from autograd.function_rule_state import RuleStatement, stated_reads_all
 from autograd.rule_door import (
     RuleAsk, RuleMade, RULE_OP_WORDS, RULE_OP_MEMBER, RULE_OP_FIT_KEYS, RULE_OP_STATE, RULE_T_MOVES,
     RULE_STATE_KERNEL, RULE_STATE_KERNEL_LIST, RULE_STATE_KERNEL_HELD, RULE_STATE_THETA, RULE_WORDS_NET_MOVED,
@@ -94,13 +93,8 @@ from autograd.rules_implicit_fit import MEMBER_FIT_XL, MEMBER_FIT_XYW, MEMBER_FI
 from autograd.member_rules_series import MEMBER_FIT_Y
 from autograd.member_kernel_text import member_theta_text, member_kernel_text, member_kernel_list_text
 from autograd.member_kernel_held import member_kernel_held
-# audit w1097a: the derivatives the library has under another name (8960 .. 8966)
-from autograd.function_rules_served import FN_RULE_SERVED_FIRST, fn_served_find, fn_served_rule, fn_served_words
 # lane w887: an estimator's methods on a fitted state
 from autograd.member_rules import FN_RULE_MEMBER_FIRST, FN_RULE_MEMBER_LAST, fn_member_find, fn_member_rule
-# lane w1106g: embeddings, factorizations and orbits by their conditions, each the function's own formula (21792)
-from autograd.function_rule_parts import EMBEDDINGS_FIRST
-from autograd.function_rules_embeddings import embeddings_find, embeddings_outputs, embeddings_state, embeddings_words
 
 # (a family that moved keeps its numbers, and this module is never asked for one: autograd/rule_rows.mojo asks the family's
 # rows first, and the split form asks the unit that answered FIND)
@@ -123,20 +117,15 @@ struct RemainingRules(RuleFamily):
     """The families that have not moved, as one (module note)."""
     @staticmethod
     def find(name: String) raises -> Int:
-        var rule = fn_member_find(name)
-        if rule < 0:
-            rule = fn_served_find(name)
-        if rule < 0:
-            rule = embeddings_find(name)
-        return rule
+        return fn_member_find(name)
 
     @staticmethod
     def holds(rule: Int) -> Bool:
-        return (rule >= FN_RULE_SERVED_FIRST and rule <= FN_RULE_MEMBER_LAST) or rule == EMBEDDINGS_FIRST
+        return rule >= FN_RULE_MEMBER_FIRST and rule <= FN_RULE_MEMBER_LAST
 
     @staticmethod
     def words(name: String) raises -> String:
-        return fn_served_words(name) + embeddings_words(name) + member_rule_words(name)
+        return member_rule_words(name)
 
     @staticmethod
     def constants(call: RuleCall) raises -> List[String]:
@@ -144,28 +133,7 @@ struct RemainingRules(RuleFamily):
 
     @staticmethod
     def written(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String, extent: Int) raises -> Bool:
-        # THE LADDER (lane w927, the join): one test a family, from the largest first number down, so each range ends where
-        # the one above it begins and no two tests can take one number: members 9000 .. 9999, served 8960 .. 8966. The numbers
-        # between are those of the families that moved. A `find` answers numbers of its own range only
-        if rule >= FN_RULE_MEMBER_FIRST:
-            return fn_member_rule(rule, call, r)
-        return fn_served_rule(rule, call, r)
-
-    @staticmethod
-    def stated(rule: Int) -> Bool:
-        return rule == EMBEDDINGS_FIRST
-
-    @staticmethod
-    def admits(rule: Int, call: RuleCall) raises -> Bool:
-        return stated_reads_all(call, False)  # (a setting given as a tensor: the refusal names it)
-
-    @staticmethod
-    def outputs(rule: Int, call: RuleCall, mut outputs: List[Int], mut dims: List[List[Int]]) raises:
-        embeddings_outputs(call, outputs, dims)
-
-    @staticmethod
-    def state(rule: Int, call: RuleCall, mut s: RuleStatement) raises -> Int:
-        return embeddings_state(call, s)
+        return fn_member_rule(rule, call, r)
 
 
 def rule_rows_rules(operation: Int, ask: RuleAsk, mut made: RuleMade) raises -> Bool:

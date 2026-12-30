@@ -10,6 +10,8 @@ family for them.
   x_prep/rules_columns.mojo       feature_selection's scores, preprocessing.robust_scale, utils.safe_sqr (21100)
   x_prep/rules_marker_genes.mojo  rank_genes_groups (21752)
   x_prep/rules_powers.mojo        preprocessing.power_transform (21114)
+  x_prep/rules_quantiles.mojo     preprocessing.quantile_transform (21794)
+  x_prep/rules_scales.mojo        preprocessing.scale, minmax_scale, maxabs_scale, normalize, add_dummy_feature (8964)
 
 WHICH UNIT COMPILES IT: `prepfn`, the one that holds mojolearn.utils.functions.v1 (x_prep/function_rows_utils.mojo) and
 mojolearn.preprocessing.functions.v1 (metricsfn/function_rows_prep_fn.mojo); the single
@@ -26,6 +28,8 @@ from x_prep.rules_columns import TABLE_COLUMNS_FIRST, table_columns_find, table_
 from x_prep.rules_marker_genes import MARKER_GENES, markers_find, markers_outputs, markers_state, markers_words
 from x_prep.rules_extmath import FN_RULE_EXTMATH, fn_extmath_find, fn_extmath_rule, fn_extmath_words
 from x_prep.rules_powers import POWERS_RULE, powers_state, powers_words
+from x_prep.rules_quantiles import QUANTILES_RULE, quantiles_state, quantiles_words
+from x_prep.rules_scales import SCALES_RULE, scales_find, scales_rule, scales_words
 from x_prep.rules_sparsefuncs import columns_find, columns_outputs, columns_state, columns_words
 
 
@@ -39,17 +43,21 @@ struct UtilsRules(RuleFamily):
             rule = markers_find(name)
         if rule < 0 and name == "preprocessing.power_transform":
             rule = POWERS_RULE
+        if rule < 0 and name == "preprocessing.quantile_transform":
+            rule = QUANTILES_RULE
+        if rule < 0:
+            rule = scales_find(name)
         return rule if rule >= 0 else columns_find(name)
 
     @staticmethod
     def holds(rule: Int) -> Bool:
         return (rule == COLUMNS_FIRST or rule == FN_RULE_EXTMATH or rule == TABLE_COLUMNS_FIRST or rule == MARKER_GENES
-                or rule == POWERS_RULE)
+                or rule == POWERS_RULE or rule == QUANTILES_RULE or rule == SCALES_RULE)
 
     @staticmethod
     def words(name: String) raises -> String:
         return (columns_words(name) + fn_extmath_words(name) + table_columns_words(name) + markers_words(name)
-                + powers_words(name))
+                + powers_words(name) + quantiles_words(name) + scales_words(name))
 
     @staticmethod
     def traits(rule: Int) -> Int:
@@ -65,11 +73,11 @@ struct UtilsRules(RuleFamily):
 
     @staticmethod
     def written(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String, extent: Int) raises -> Bool:
-        return fn_extmath_rule(call, r)
+        return scales_rule(call, r) if rule == SCALES_RULE else fn_extmath_rule(call, r)
 
     @staticmethod
     def stated(rule: Int) -> Bool:
-        return rule != FN_RULE_EXTMATH
+        return rule != FN_RULE_EXTMATH and rule != SCALES_RULE
 
     @staticmethod
     def admits(rule: Int, call: RuleCall) raises -> Bool:
@@ -89,6 +97,8 @@ struct UtilsRules(RuleFamily):
             return table_columns_state(call, s)
         if rule == POWERS_RULE:
             return powers_state(call, s)
+        if rule == QUANTILES_RULE:
+            return quantiles_state(call, s)
         return markers_state(call, s) if rule == MARKER_GENES else columns_state(call, s)
 
 

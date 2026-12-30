@@ -67,6 +67,14 @@ def member_route_refusal(family: Int, kind: Int, device: Int, mode: Int, vendor:
         return String(problem)
 
 
+def member_route_unit(family: Int) -> Int:
+    """The library unit that holds `family`'s row (core/split_unit_map_families.mojo), -1 for a family no unit holds (lane
+    w1110e; core/member_route_resolve.mojo's form answers -1): what a session is told when it asks which unit holds a class,
+    so that it asks that unit for the derivative rules of the class's methods (capi/mojolearn_core_capi.mojo
+    `_function_reads_inside`, autograd/rule_door.mojo RULE_UNIT_OF). Once per estimator node per session; no unit is opened."""
+    return split_unit_of_family(family)
+
+
 def member_route_serves(family: Int) -> Bool:
     """Whether this library routes `family` (a unit holds its row). No unit is opened."""
     return split_unit_of_family(family) >= 0

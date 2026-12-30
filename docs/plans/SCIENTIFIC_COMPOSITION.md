@@ -1069,8 +1069,9 @@ AutoARIMA search; the graph and spectral entries' inner k-means and neighbours; 
 - **Derivatives under another name (audit w1097a, 2026-12-29; not compiled, not run).** Refused though the library had them:
   the laws' median, support, interval and stats; a layer's function whose `_backward` stands beside it; the options and their
   Greeks; `optimize.rosen`; running sums and products; the functions and `fit_transform` that scale rows by themselves; two
-  covariances, an area, a divergence; a kernel's `diag`. autograd/function_rules_served.mojo and lines in the tables of
-  function_rules_quantiles.mojo and member_rules.mojo; verify tests `verify_lanes.d/composition_w1097a.json`. What stays
+  covariances, an area, a divergence; a kernel's `diag`. Each in its family (training/rules_forwards.mojo, mcrisk/rules_options.mojo,
+  optimize/rules_rosenbrock.mojo, signal/rules_running.mojo, x_prep/rules_scales.mojo, covariance/rules_empirical.mojo,
+  metricsfn/rules_areas.mojo) and lines in the tables of metricsfn/rules_quantiles.mojo and the estimators' rules; verify tests `verify_lanes.d/composition_w1097a.json`. What stays
   refused, by the mechanism each group needs: `special` and complex pairs, the matrix functions of `linalg`, filters'
   designs, order statistics (the forward has to say which element it picked), solvers at an active set, forecasts.
 - **Rules by formula (lane w1106, 2026-12-29; not compiled, not run).** A rule states its function's formula and
@@ -1105,7 +1106,7 @@ AutoARIMA search; the graph and spectral entries' inner k-means and neighbours; 
   the condition it meets, its iterations unread: roots and minima by the program's own derivatives at the point
   (optimize/rules_finders.mojo), penalized paths (x_linear/rules_paths.mojo), CVaR portfolios (portfolio/rules_cvar.mojo) and
   dose-response fits (pharmadev/rules_doses.mojo), embeddings,
-  factorizations and orbits (function_rules_embeddings.mojo). By their formulas: simulated paths and prices for the draws made
+  factorizations (decomposition/rules_embeddings.mojo) and orbits (astro/rules_orbits.mojo). By their formulas: simulated paths and prices for the draws made
   (mcrisk/rules_paths.mojo), images and steps of a field (image/rules_fields.mojo, pde/rules_field_steps.mojo), trees, intervals, scores and drawn rows
   (hierarchy/rules_trees.mojo, conformal/rules_intervals.mojo, bayes/rules_chains.mojo, survival/rules_survival.mojo,
   resample/rules_drawn.mojo). `lsqr` and `lsmr`: one more solve of the kind with the transpose. A tensor given for a VALUE of a

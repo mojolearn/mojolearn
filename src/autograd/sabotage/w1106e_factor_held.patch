@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_embeddings.mojo b/autograd/function_rules_embeddings.mojo
---- a/autograd/function_rules_embeddings.mojo
-+++ b/autograd/function_rules_embeddings.mojo
+diff --git a/decomposition/rules_embeddings.mojo b/decomposition/rules_embeddings.mojo
+--- a/decomposition/rules_embeddings.mojo
++++ b/decomposition/rules_embeddings.mojo
 @@ -456,3 +456,3 @@
      var gram = s.p.matmul(h, turned)
 -    var short = s.p.sub(s.p.matmul(x, turned), s.p.matmul(w, gram))

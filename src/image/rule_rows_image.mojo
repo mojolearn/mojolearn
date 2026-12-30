@@ -8,7 +8,9 @@ neuralops, as autograd/rule_family.mojo asks a family for them.
   image/rules_ndimage.mojo        ndimage's filters, spline prefilters, geometric maps, spectra and labels (8975 .. 8980)
   image/rules_fields.mojo         images resized and warped, by their own formulas (21780)
   image/rules_patches.mojo        feature_extraction.image's patches, by their own formulas (21110)
-  neuralops/rules_networks.mojo   the linear layers' backwards, mpnn, deeponet (22001, 22003, 22004)
+  image/rules_pixels.mojo         feature_extraction.image.img_to_graph, its own formula (21795)
+  neuralops/rules_networks.mojo   the layers by the backwards beside them, the linear layers' backwards, mpnn, deeponet (22001,
+                                  22003 .. 22005)
 
 WHICH UNIT COMPILES IT: `image`, the one that holds the tables of image/function_rows_image.mojo; the single library calls it
 from autograd/rule_rows.mojo.
@@ -23,9 +25,10 @@ from image.rules_ndimage import (
     FN_RULE_NDIMAGE_FIRST, FN_RULE_NDIMAGE_LAST, fn_ndimage_find, fn_ndimage_rule, fn_ndimage_words,
 )
 from image.rules_patches import PATCHES_FIRST, patches_find, patches_state, patches_words
+from image.rules_pixels import PIXELS_RULE, pixels_outputs, pixels_state, pixels_words
 from image.rules_windows import WINDOWS_FIRST, fn_windows_find, fn_windows_state, fn_windows_words
 from neuralops.rules_networks import (
-    NEURALOPS_DEEPONET, NEURALOPS_LAYER, NEURALOPS_MPNN, deeponet_state, neuralops_find, neuralops_rule, neuralops_words,
+    NEURALOPS_DEEPONET, NEURALOPS_FORWARD, NEURALOPS_LAYER, NEURALOPS_MPNN, deeponet_state, neuralops_find, neuralops_rule, neuralops_words,
 )
 
 #: THE ARGUMENTS AN ANSWER DOES NOT DEPEND ON (lane w1106i): of a backward's answers, "path#k" for its output k
@@ -45,19 +48,21 @@ struct ImageRules(RuleFamily):
         if name.startswith("ndimage."):
             var rule = fn_windows_find(name)
             return rule if rule >= 0 else fn_ndimage_find(name)
+        if name == "feature_extraction.image.img_to_graph":
+            return PIXELS_RULE
         var rule = patches_find(name)
         return rule if rule >= 0 else fields_find(name)
 
     @staticmethod
     def holds(rule: Int) -> Bool:
         return (rule == WINDOWS_FIRST or rule == PATCHES_FIRST or rule == FIELDS_FIRST or rule == NEURALOPS_LAYER or rule == NEURALOPS_DEEPONET
-                or rule == NEURALOPS_MPNN or (rule >= FN_RULE_NDIMAGE_FIRST and rule <= FN_RULE_NDIMAGE_LAST))
+                or rule == NEURALOPS_MPNN or rule == NEURALOPS_FORWARD or rule == PIXELS_RULE or (rule >= FN_RULE_NDIMAGE_FIRST and rule <= FN_RULE_NDIMAGE_LAST))
 
     @staticmethod
     def words(name: String) raises -> String:
-        # (each name has words in one of the five only)
+        # (each name has words in one of the six only)
         return (fn_windows_words(name) + fn_ndimage_words(name) + fields_words(name) + neuralops_words(name)
-                + patches_words(name))
+                + patches_words(name) + pixels_words(name))
 
     @staticmethod
     def inlines(rule: Int) -> Bool:
@@ -75,7 +80,13 @@ struct ImageRules(RuleFamily):
 
     @staticmethod
     def stated(rule: Int) -> Bool:
-        return (rule == WINDOWS_FIRST or rule == PATCHES_FIRST or rule == FIELDS_FIRST or rule == NEURALOPS_DEEPONET)
+        return (rule == WINDOWS_FIRST or rule == PATCHES_FIRST or rule == FIELDS_FIRST or rule == NEURALOPS_DEEPONET
+                or rule == PIXELS_RULE)
+
+    @staticmethod
+    def outputs(rule: Int, call: RuleCall, mut outputs: List[Int], mut dims: List[List[Int]]) raises:
+        if rule == PIXELS_RULE:
+            pixels_outputs(call, outputs, dims)
 
     @staticmethod
     def admits(rule: Int, call: RuleCall) raises -> Bool:
@@ -91,6 +102,8 @@ struct ImageRules(RuleFamily):
             return deeponet_state(call, s)
         if rule == PATCHES_FIRST:
             return patches_state(call, s)
+        if rule == PIXELS_RULE:
+            return pixels_state(call, s)
         return fn_windows_state(call, s) if rule == WINDOWS_FIRST else fields_state(call, s)
 
 

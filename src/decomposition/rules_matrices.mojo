@@ -29,7 +29,7 @@ its triangle; an entry outside the matrix is not read and takes 0.
 
 THE SERVED FORMS. One matrix, no stack, except the matrix functions of the first six lines and orthogonal_procrustes. Real
 arrays and real answers (a logarithm of a matrix with a negative eigenvalue is complex: refused).
-REFUSED in words, by autograd/function_rules_served.mojo or here: orth and subspace_angles below full rank, null_space of two
+REFUSED in words: orth and subspace_angles below full rank, null_space of two
 columns or more (any basis of it), rq and qr_* where a factor has columns that are any basis of the rest, eigenvalues selected by
 an interval ('v': which ones it holds may change).
 

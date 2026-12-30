@@ -16,8 +16,13 @@ WHICH UNIT.
                                      ONE unit of them, in place of the table's (`_beside`, a line a case), so that a rule is
                                      compiled once: an edit of a law's rule rebuilds statfit and not the seven units that hold
                                      the laws' tables
-  an estimator's path ("PCA.transform": it starts with a capital letter), a state, a name of no function
-                                     the `rules` unit
+  an estimator's path ("PCA.transform": it starts with a capital letter; lane w1110e)
+                                     the unit whose rows hold the class's member family, which the front answers to the same
+                                     question under the name "@unit:PCA" (capi/mojolearn_core_capi.mojo `_function_reads_inside`),
+                                     or the one `_beside` names in its place where classes of several units share the body of
+                                     their rules (the kernels', the Gaussian densities', the forecasters', the layers'); then
+                                     the `rules` unit, which says what every class without a rule is told
+  a kernel object's state            the unit of the kernels' rules
   a rule's handle                    the unit that answered it (autograd/rule_door.mojo RULE_UNIT_STRIDE)
 The unit was loaded when the function ran (a rule is asked for a function the session has just called), or is loaded now,
 once per process (core/split_unit.mojo `split_unit_entry`).
@@ -26,9 +31,9 @@ A WIRING LANE THAT MOVES A FAMILY TO ITS UNIT names the unit in `_holds_rules` a
 SPLIT_OP_RULE with its rows; a family whose tables lie in several units is answered by ONE of them, and `_beside` says which.
 
 CARE: what autograd/rule_door.mojo says of each operation, with one or two indirect calls through a unit's entry where the
-single library makes a direct call, and, for the three questions asked by NAME (FIND, INLINE, WORDS), two questions of the
-front (the function's id and its unit), once per function node per session, per call of a statement per binding, and on
-a refusal's path. Nothing per element. State: none (the units' entries are core/split_unit.mojo's). Unsafe memory
+single library makes a direct call, and, for the questions asked by NAME (FIND, INLINE, WORDS, FIT_KEYS, and MEMBER of a
+node without a rule), two questions of the front (the function's id and its unit; of a class, one), once per function node
+per session, per call of a statement per binding, and on a refusal's path. Nothing per element. State: none (the units' entries are core/split_unit.mojo's). Unsafe memory
 operations: as autograd/rule_rows.mojo's."""
 from core.entry_table import entry_ref_call
 from core.split_unit import split_unit_entry, SPLIT_OP_RULE
@@ -41,10 +46,14 @@ from core.split_unit_names import SPLIT_UNIT_META, SPLIT_UNIT_SPECIAL, SPLIT_UNI
 from core.split_unit_names import SPLIT_UNIT_NNSESSION, SPLIT_UNIT_INTERPOLATE, SPLIT_UNIT_RANDOM
 from core.split_unit_names import SPLIT_UNIT_OPTIMIZE, SPLIT_UNIT_OPTSEARCH, SPLIT_UNIT_INTEGRATE, SPLIT_UNIT_LINEAR
 from core.split_unit_names import SPLIT_UNIT_DENSITY, SPLIT_UNIT_SURVIVAL, SPLIT_UNIT_PHARMA, SPLIT_UNIT_SERIES  # lane w1110d
+from core.split_unit_names import SPLIT_UNIT_CLUSTER, SPLIT_UNIT_MSELCV  # lane w1110e, and the classes' units
+from core.split_unit_names import SPLIT_UNIT_PREPSEL, SPLIT_UNIT_KERNEL, SPLIT_UNIT_PROB, SPLIT_UNIT_NEIGHBORS
+from core.split_unit_names import SPLIT_UNIT_NNMODELS, SPLIT_UNIT_NNLAYER
 from core.verify_c import VerifyC3, verify_c_function_find, verify_c_function_reads
 from autograd.rule_door import (
     RULE_OP_FIND, RULE_OP_BUILD, RULE_OP_INLINE, RULE_OP_EXTENT, RULE_OP_UNMET, RULE_OP_FAILED, RULE_OP_WORDS,
-    RULE_OP_MEMBER, RULE_UNIT_STRIDE, RULE_UNIT_OF, rule_ask_at, rule_made_at, rule_number, rule_unit,
+    RULE_OP_MEMBER, RULE_OP_FIT_KEYS, RULE_OP_STATE, RULE_UNIT_STRIDE, RULE_UNIT_OF, RULE_WORDS_NET_MOVED,
+    rule_ask_at, rule_made_at, rule_number, rule_unit,
 )
 
 
@@ -60,7 +69,8 @@ def _holds_rules(unit: Int) -> Bool:
       stats                     pde's (pde/rule_rows_pde.mojo), spatial's points', the distances' and the pairwise kernels'
                                 (spatial/rule_rows_spatial.mojo), astro's (astro/rule_rows_astro.mojo), the covariances'
                                 (covariance/rule_rows_covariance.mojo), the chains' diagnostics' and the empirical
-                                variogram's (bayes/rule_rows_bayes.mojo)
+                                variogram's (bayes/rule_rows_bayes.mojo), causal's (causal/rule_rows_causal.mojo)
+      cluster                   cluster's functions' (cluster/rule_rows_cluster.mojo)
       metricsfn                 the metrics' (metricsfn/rule_rows_metrics.mojo)
       density                   cluster.hierarchy's (hierarchy/rule_rows_hierarchy.mojo)
       survival                  survival's, the beats' and the scorecard's (survival/rule_rows_survival.mojo)
@@ -91,16 +101,20 @@ def _holds_rules(unit: Int) -> Bool:
             or unit == SPLIT_UNIT_LINEAR or unit == SPLIT_UNIT_NNSESSION
             or unit == SPLIT_UNIT_INTERPOLATE or unit == SPLIT_UNIT_RANDOM or unit == SPLIT_UNIT_METRICSFN
             or unit == SPLIT_UNIT_DENSITY or unit == SPLIT_UNIT_SURVIVAL or unit == SPLIT_UNIT_PHARMA
-            or unit == SPLIT_UNIT_SERIES)
+            or unit == SPLIT_UNIT_SERIES or unit == SPLIT_UNIT_CLUSTER)
 
 
 def _unit_of(name: String) -> Int:
-    """The unit whose rows hold function `name`, -1 for a name that is no function's (an estimator's path, a word of the
-    door) and where the front has no such function. Two questions of the front, each one call."""
+    """The unit whose rows hold function `name`, or the member family of the class whose method `name` is ("PCA.transform");
+    -1 for a word of the door and where the front has no such function or class. Two questions of the front, of a class one."""
     var view = name.as_bytes()
-    if len(view) == 0 or Int(view[0]) == ord("@") or (Int(view[0]) >= ord("A") and Int(view[0]) <= ord("Z")):
+    if len(view) == 0 or Int(view[0]) == ord("@"):
         return -1
     try:
+        if Int(view[0]) >= ord("A") and Int(view[0]) <= ord("Z"):
+            var dot = name.find(".")
+            var owner = String(name[byte=:dot]) if dot > 0 else name.copy()
+            return verify_c_function_reads(-1, String(RULE_UNIT_OF) + ":" + owner) - 1
         return verify_c_function_reads(verify_c_function_find(name), String(RULE_UNIT_OF)) - 1
     except:
         return -1
@@ -128,6 +142,8 @@ def _beside(table: Int, name: String) -> Int:
         return SPLIT_UNIT_STATS  # (spatial/rules_points.mojo, beside spatial's others)
     if table == SPLIT_UNIT_METRICSFN and name == "model_selection.train_test_split":
         return SPLIT_UNIT_META  # (resample/rules_drawn.mojo, whose rule is resample's and shuffle's)
+    if table == SPLIT_UNIT_MSELCV:
+        return SPLIT_UNIT_METRICSFN  # (no rule: why, in words, as of model_selection's other functions)
     if table == SPLIT_UNIT_PREPFN:
         if name.find(".") < 0:
             return SPLIT_UNIT_STATFN  # (quantile, median and their NaN forms: metricsfn/rule_rows_samples.mojo)
@@ -135,46 +151,70 @@ def _beside(table: Int, name: String) -> Int:
             return SPLIT_UNIT_STATS  # (dist_to_rdist, rdist_to_dist: spatial/rules_distances.mojo's names and orders)
     if table == SPLIT_UNIT_INTEGRATE and name == "interpolate.ppoly":
         return SPLIT_UNIT_INTERPOLATE  # (interpolate/rules_maps.mojo `_evaluate`, which is bpoly's and bspline's)
+    # classes (lane w1110e): `table` is the unit of the class's member family
+    if table == SPLIT_UNIT_NEIGHBORS:
+        return SPLIT_UNIT_KERNEL  # (KernelPCA, OneClassSVM, SVGP, the label propagations, the kernel samplers: the kernels' body)
+    if table == SPLIT_UNIT_PROB:
+        # (the processes and their kernel objects: the kernels' body; naive Bayes and the discriminants keep their unit)
+        if name.find("NB.") > 0 or name.find("DiscriminantAnalysis.") > 0:
+            return SPLIT_UNIT_PROB
+        return SPLIT_UNIT_KERNEL
+    if table == SPLIT_UNIT_DENSITY and name.startswith("KernelDensity."):
+        return SPLIT_UNIT_KERNEL
+    if table == SPLIT_UNIT_CLUSTER and name.find("GaussianMixture.") >= 0:
+        return SPLIT_UNIT_PROB  # (the Gaussian densities' body: naive_bayes/rules_densities.mojo)
+    if table == SPLIT_UNIT_NNMODELS and not name.startswith("MLP"):
+        return SPLIT_UNIT_SERIES  # (ARIMA, the theta models, ETS: the forecasters' frame, tsa/rules_series.mojo)
+    if table == SPLIT_UNIT_NNSESSION and (name.startswith("Mamba") or name.startswith("TransformerBlock.")
+                                          or name.startswith("MoEBlock.")):
+        return SPLIT_UNIT_NNLAYER  # (the blocks: the layers' one rule, a layer's own backward)
     return table
 
 
-def _ask_unit(unit: Int, operation: Int, ask: Int, made: Int) raises:
-    """Question `operation` of unit `unit` (SPLIT_OP_RULE: ints [operation], addresses [the ask, the answer])."""
+def _ask_unit(unit: Int, operation: Int, ask: Int, made: Int) raises -> Bool:
+    """Question `operation` of unit `unit` (SPLIT_OP_RULE: ints [operation], addresses [the ask, the answer]). True: the
+    question was one of the unit's families' (what its rows answered)."""
     var addresses: List[Int] = [ask, made]
     var ints: List[Int] = [operation]
     var floats = List[Float64]()
-    _ = entry_ref_call(split_unit_entry(unit), SPLIT_OP_RULE, addresses, ints, floats)
+    return entry_ref_call(split_unit_entry(unit), SPLIT_OP_RULE, addresses, ints, floats) != 0
 
 
 def _asked(operation: Int, ask_at: Int, made_at: Int) raises:
     """One question, of the unit it belongs to (module note, WHICH UNIT)."""
     var ask = rule_ask_at(ask_at)
     var made = rule_made_at(made_at)
+    var handle = ask[].rule
     if (operation == RULE_OP_BUILD or operation == RULE_OP_EXTENT or operation == RULE_OP_UNMET
-            or operation == RULE_OP_FAILED or operation == RULE_OP_MEMBER):
-        # by the rule's handle: the unit that answered it reads the rule's own number (an estimator's path, RULE_OP_MEMBER:
-        # the `rules` unit, whatever the handle says; its rule, if it has one, was answered there)
-        var handle = ask[].rule
+            or operation == RULE_OP_FAILED or (operation == RULE_OP_MEMBER and handle >= 0)):
+        # by the rule's handle: the unit that answered it reads the rule's own number
         var unit = rule_unit(handle)
-        if unit < 0 or operation == RULE_OP_MEMBER:
+        if unit < 0:
             unit = SPLIT_UNIT_RULES
         ask[].rule = rule_number(handle)
         try:
-            _ask_unit(unit, operation, ask_at, made_at)
+            _ = _ask_unit(unit, operation, ask_at, made_at)
         finally:
             ask[].rule = handle
         return
-    var own = -1
-    if operation == RULE_OP_FIND or operation == RULE_OP_INLINE or operation == RULE_OP_WORDS:
+    if operation == RULE_OP_STATE:  # (a kernel object's text, its held numbers: the kernels' family)
+        _ = _ask_unit(SPLIT_UNIT_KERNEL if _holds_rules(SPLIT_UNIT_KERNEL) else SPLIT_UNIT_RULES, operation, ask_at, made_at)
+        return
+    var own: Int
+    if ask[].name == RULE_WORDS_NET_MOVED:
+        own = SPLIT_UNIT_NNLAYER
+    else:
         own = _beside(_unit_of(ask[].name), ask[].name)
     if own >= 0 and own != SPLIT_UNIT_RULES and _holds_rules(own):
-        _ask_unit(own, operation, ask_at, made_at)
+        var answered = _ask_unit(own, operation, ask_at, made_at)
         if operation == RULE_OP_FIND and made[].rule >= 0:
             made[].rule += (own + 1) * RULE_UNIT_STRIDE
             return
         if operation == RULE_OP_INLINE and (made[].ruled or made[].text.byte_length() > 0):
             return
-    _ask_unit(SPLIT_UNIT_RULES, operation, ask_at, made_at)
+        if answered and (operation == RULE_OP_MEMBER or operation == RULE_OP_FIT_KEYS):
+            return
+    _ = _ask_unit(SPLIT_UNIT_RULES, operation, ask_at, made_at)
     if operation == RULE_OP_FIND and made[].rule >= 0:
         made[].rule += (SPLIT_UNIT_RULES + 1) * RULE_UNIT_STRIDE
 

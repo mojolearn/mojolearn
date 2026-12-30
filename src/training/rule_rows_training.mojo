@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE RULE ROWS OF training's FUNCTIONS (lane w1110b, 2026-12-30; AGENTS.md "Where a body lives"; autograd/rule_door.mojo THE
 RULE INTERFACE): `rule_rows_training(operation, ask, made)`, the answers of the derivative rules of the losses and the
-backwards of training (training/rules_backwards.mojo, 22000 and 22002), as autograd/rule_family.mojo asks a family for them.
+backwards of training (training/rules_backwards.mojo, 22000 and 22002) and of its layers (training/rules_forwards.mojo, 8960), as autograd/rule_family.mojo asks a family for them.
 
 WHICH UNIT COMPILES IT: `nnsession`, the one that holds the table mojolearn.training.functions.v1
 (training/function_rows_nn2b.mojo); the single library calls it from autograd/rule_rows.mojo.
@@ -15,6 +15,7 @@ from autograd.rule_family import RuleFamily, family_stated, rule_rows_of
 from training.rules_backwards import (
     BACKWARDS_ANSWERED, BACKWARDS_FORMULA, backwards_find, backwards_others, backwards_rule, backwards_state, backwards_words,
 )
+from training.rules_forwards import TRAINING_FORWARD, forwards_find, forwards_rule
 
 #: THE ARGUMENTS AN ANSWER DOES NOT DEPEND ON (lane w1106i): of a backward's answers, "path#k" for its output k
 comptime TRAINING_CONSTANTS: StaticString = """
@@ -29,11 +30,12 @@ layer_norm_backward#2|input,weight,bias
 struct TrainingRules(RuleFamily):
     @staticmethod
     def find(name: String) raises -> Int:
-        return backwards_find(name)
+        var rule = backwards_find(name)
+        return rule if rule >= 0 else forwards_find(name)
 
     @staticmethod
     def holds(rule: Int) -> Bool:
-        return rule == BACKWARDS_FORMULA or rule == BACKWARDS_ANSWERED
+        return rule == BACKWARDS_FORMULA or rule == BACKWARDS_ANSWERED or rule == TRAINING_FORWARD
 
     @staticmethod
     def words(name: String) raises -> String:
@@ -47,6 +49,8 @@ struct TrainingRules(RuleFamily):
     def written(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String, extent: Int) raises -> Bool:
         if rule == BACKWARDS_ANSWERED:
             return backwards_rule(call, r)
+        if rule == TRAINING_FORWARD:
+            return forwards_rule(call, r)
         if not family_stated[TrainingRules](rule, call, r):
             return False
         backwards_others(call, r)

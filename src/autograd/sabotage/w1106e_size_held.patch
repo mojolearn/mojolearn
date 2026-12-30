@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_embeddings.mojo b/autograd/function_rules_embeddings.mojo
---- a/autograd/function_rules_embeddings.mojo
-+++ b/autograd/function_rules_embeddings.mojo
+diff --git a/causal/rules_overlap.mojo b/causal/rules_overlap.mojo
+--- a/causal/rules_overlap.mojo
++++ b/causal/rules_overlap.mojo
 @@ -579,3 +579,3 @@
          if call.output == 5:
 -            made = s.p.div(s.p.mul(total, total), s.p.sum(s.p.mul(weight, weight), [1]))

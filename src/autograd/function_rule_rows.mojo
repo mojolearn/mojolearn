@@ -34,6 +34,14 @@ def _distances(mut s: RuleStatement, a: Int, b: Int) raises -> Int:
     return s.formula(String("where(gt(q,0),sqrt(where(gt(q,0),q,1)),0)"), [String("q")], [squares])
 
 
+def _apart_squared(mut s: RuleStatement, x: Int) raises -> Int:
+    """(n, n): the squared distances between the rows of x (n, d)."""
+    var n = s.p.dim(x, 0)
+    var d = s.p.dim(x, 1)
+    var steps = s.p.sub(s.p.reshape(x, [n, 1, d]), s.p.reshape(x, [1, n, d]))
+    return s.p.reshape(s.p.sum(s.p.mul(steps, steps), [2]), [n, n])
+
+
 def _pairs(mut s: RuleStatement, labels: Int, n: Int, mut sizes: Int, mut classes: Int) raises -> Int:
     """(n, n): 1 where two rows have one label. `sizes` (n, 1): how many rows have row i's; `classes`, one number: how many
     labels there are (the sum over the rows of 1 / sizes, a whole number)."""
