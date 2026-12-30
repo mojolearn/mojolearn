@@ -276,7 +276,7 @@ from neighbors.square_distances import SquareDistances
 from cluster.cluster_fit_door_run import OPTICS_PRECOMPUTED, optics_euclidean_metric
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_X_STEP
 from core.member_abi import MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_DST_TRANSFORM  # lane w1042
-from core.member_abi import MEMBER_DEVICE_DST_CODES  # lane w1132b
+from core.member_abi import MEMBER_DEVICE_DST_CODES, MEMBER_DEVICE_W_FIT  # lane w1132b
 from core.member_handed_dst import MemberHandedDst
 from core.member_predict_dst import member_call_at
 from core.member_device_io import (
@@ -3219,7 +3219,8 @@ def _xcluster_member(operation: Int, address: Int) raises -> Int:
             if _codes_there(_Slot(unsafe_from_address=_STORE.lookup(call[].state)), call):
                 fold |= MEMBER_DEVICE_DST_CODES  # (lane w1132b) a predict's cluster numbers in an int32 slot
             if which == _KIND_MINIBATCH:
-                fold |= MEMBER_DEVICE_X_STEP
+                # (lane w1132b) its sample weights too, by their own word as a fold's (`_fold_op`)
+                fold |= MEMBER_DEVICE_X_STEP | MEMBER_DEVICE_W_FIT
             if _fold_operation(which, MEMBER_OP_PREDICT) or _fold_operation(which, MEMBER_OP_SCORE):
                 fold |= MEMBER_DEVICE_X_PREDICT
             if _fold_operation(which, MEMBER_OP_TRANSFORM):

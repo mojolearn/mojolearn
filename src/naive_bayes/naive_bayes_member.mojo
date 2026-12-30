@@ -152,7 +152,7 @@ from core.member_abi import (
     MEMBER_FAMILY_QUERY,
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
     MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_CLASSIFIER, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_GIL_FREE,
-    MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_DST_CODES, MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_Y_FIT, MEMBER_DEVICE_X_STEP,
+    MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_DST_CODES, MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_W_FIT, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_Y_FIT, MEMBER_DEVICE_X_STEP,
     MEMBER_CAN_PARTIAL_FIT,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     member_publish, member_call_from_spans, member_unsupported,
@@ -446,7 +446,8 @@ def _capabilities(flags: Int) -> Int:
         # (lane w1090) a fit's programs read X and the class codes there too, and keep nothing of either (every kind)
         # (lane w1108) and so do a partial_fit's, over the same records (`_partial_gaussian`, `_partial_discrete`,
         # `_partial_categorical`)
-        mask |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_Y_FIT | MEMBER_DEVICE_X_STEP
+        # (lane w1132b) and the sample weights, one more record of theirs
+        mask |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_Y_FIT | MEMBER_DEVICE_W_FIT | MEMBER_DEVICE_X_STEP
         # (lane w833) DEVICE_X_PREDICT: the scoring program reads a hand-off slot as it reads a resident input
         # (x_prep/prep_classify_run.mojo; `MemberHanded` in the ABI entry)
         # DEVICE_DST_PREDICT (lane w1041): and keeps its answer in one (`_score_dense`)

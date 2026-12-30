@@ -647,7 +647,7 @@ def kmeans_fit(
     # as `x` does. The bytes on the device are the bytes the loop wrote, so
     # nothing downstream can move.
     if n_weights != 0:
-        ctx.enqueue_copy(dst_buf=weights, src_ptr=weights_ptr)
+        fold_x_fill(ctx, weights, Int(weights_ptr), n_samples)  # host weights, or a hand-off slot (lane w1132b)
         # DEVIATION 5112: weights above one outgrow the unweighted bound; the
         # cap is the device fold over the uploaded words (lane
         # vdf-scope-cluster2a: no host pass over X; bits change, every column).

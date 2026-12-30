@@ -25,6 +25,7 @@ from core.member_device_io import (
 )
 from core.member_families import MEMBER_FAMILY_LINEAR, MEMBER_FAMILY_KERNEL_SVM, MEMBER_FAMILY_KERNEL_RIDGE
 from core.member_families import MEMBER_FAMILY_FOREST, MEMBER_FAMILY_EXTRA_TREES, MEMBER_FAMILY_TREE
+from core.member_families import MEMBER_FAMILY_GBDT, MEMBER_FAMILY_KMEANS, MEMBER_FAMILY_NAIVE_BAYES, MEMBER_FAMILY_XCLUSTER
 from core.member_labels import member_labels_encode, member_labels_indicator
 from core.member_labels_types import MemberLabels
 from core.member_predict_dst import MemberLeft
@@ -187,7 +188,11 @@ def handed_weights(route: DeviceRoute, family: Int, weights: MemberMatrix, rows:
     those three, their length being the member's; the forests, the extra-trees and the single trees (lane w1107;
     xtrees/trees_member_admit.mojo `trees_member_admit_weights`) a NaN or an infinity, then a negative weight, the length
     and an all-zero total being the fit's own. The same words in the same order. Only a kind that reads its weights
-    in a slot (MEMBER_DEVICE_W_FIT) is given them there, so no other family comes here."""
+    in a slot (MEMBER_DEVICE_W_FIT) is given them there, so no other family comes here. Nothing for KMeans,
+    MiniBatchKMeans and gradient boosting (lane w1132b): the host door tests no weights of theirs either, the member does, in
+    its own words, where they lie."""
+    if family == MEMBER_FAMILY_KMEANS or family == MEMBER_FAMILY_XCLUSTER or family == MEMBER_FAMILY_GBDT:
+        return
     var linear = family == MEMBER_FAMILY_LINEAR
     var forest = family == MEMBER_FAMILY_FOREST
     if forest or family == MEMBER_FAMILY_EXTRA_TREES or family == MEMBER_FAMILY_TREE:
@@ -202,6 +207,9 @@ def handed_weights(route: DeviceRoute, family: Int, weights: MemberMatrix, rows:
             raise Error(WEIGHTS_WORDS_RANK)
         if weights.rows != rows:
             raise Error("sample_weight.shape == (" + String(weights.rows) + ",), expected (" + String(rows) + ",)!")
+    # (lane w1132b) naive Bayes says the same three in the same order, each with its class word
+    # (x_prep/classify_xprep_admit.mojo `naive_bayes_admit_weights`)
+    var word = String("ValueError: ") if family == MEMBER_FAMILY_NAIVE_BAYES else String("")
     var marks = member_handoff_weight_marks(route, weights)
     if linear:
         if (marks & HANDED_W_NONFINITE) != 0:
@@ -210,8 +218,8 @@ def handed_weights(route: DeviceRoute, family: Int, weights: MemberMatrix, rows:
     var status = admitted_weight_verdict((marks & HANDED_W_NONFINITE) != 0, (marks & HANDED_W_NEGATIVE) != 0,
                                          (marks & HANDED_W_POSITIVE) != 0, False)
     if status == WEIGHTS_NONFINITE:
-        raise Error(WEIGHTS_WORDS_NONFINITE)
+        raise Error(word + String(WEIGHTS_WORDS_NONFINITE))
     if status == WEIGHTS_NEGATIVE:
-        raise Error(WEIGHTS_WORDS_NEGATIVE)
+        raise Error(word + String(WEIGHTS_WORDS_NEGATIVE))
     if status == WEIGHTS_ALL_ZERO:
-        raise Error(WEIGHTS_WORDS_ZERO)
+        raise Error(word + String(WEIGHTS_WORDS_ZERO))

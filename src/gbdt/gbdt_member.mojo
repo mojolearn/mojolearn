@@ -180,8 +180,8 @@ from core.member_device_io import (
 )
 from core.member_predict_dst import MemberLeft
 # lane w1090d: a fit's y in a slot
-from core.member_abi import MEMBER_DEVICE_Y_FIT
-from core.member_device_io import member_handoff_label_codes, member_x_word, member_y_floats, member_y_home
+from core.member_abi import MEMBER_DEVICE_Y_FIT, MEMBER_DEVICE_W_FIT
+from core.member_device_io import member_handoff_label_codes, member_w_home, member_x_word, member_y_floats, member_y_home
 from core.member_admit_words import member_value_error_finite
 # audit w1090da: a class weight's row weights in a slot
 from core.admitted_weights import admitted_weight_words
@@ -1222,6 +1222,7 @@ def _handoff_op[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, operation: I
         coded = member_handoff_codes(call[].route, x, Int(slot[].cat_map.unsafe_ptr()), len(slot[].cat_map))
         call[].x = coded.view()
     var y_home = List[Float32]()
+    var w_home = List[Float32]()
     if device:
         # `saved` holds the caller's own X view and flags; (lane w1090d) a fit's y in a slot is its word from here on too
         var entered = member_handoff_enter(call, name)
@@ -1240,6 +1241,12 @@ def _handoff_op[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, operation: I
             saved.y_there = True
             call[].y = MemberMatrix(member_words_view(y_home, saved.y.rows, saved.y.cols).data, saved.y.rows, saved.y.cols,
                                     saved.y.dtype)
+        if member_is_handoff(call[].weights):
+            # (lane w1132b) and its sample weights
+            w_home = member_handoff_home(call[].route, call[].weights)
+            saved.weights = call[].weights
+            saved.w_there = True
+            call[].weights = member_words_view(w_home, saved.weights.rows, saved.weights.cols)
         call[].x = MemberMatrix(Int(home.unsafe_ptr()), x.rows, x.cols)
     try:
         if operation == MEMBER_OP_FIT:
@@ -1257,6 +1264,7 @@ def _handoff_op[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, operation: I
         member_handoff_free(coded)
     _ = len(home)  # read through the call above
     _ = len(y_home)
+    _ = len(w_home)
 
 
 def _fold_op[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
@@ -3101,6 +3109,13 @@ def _sk_fit_split[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
     _ = len(place)
 
 
+def _sk_weights_read(slot: _SlotPtr) -> Bool:
+    """Whether a fit of a scikit-learn class reads its sample weights on the host (`_sk_fit_config`: min_weight_fraction_leaf,
+    min_impurity_decrease, a min_samples_split above 2; init=<an estimator>, fitted from them)."""
+    return (slot[].sk[_SK_W_WFRAC] > 0.0 or slot[].sk[_SK_W_MIN_DECREASE] > 0.0 or slot[].sk[_SK_W_SPLIT_FRACTION] > 0.0
+            or slot[].base_config.min_data_in_leaf > 1 or _init_given(slot) != 0)
+
+
 def _fit[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
     """`gbdt_fit` of the door on the member's views: its checks in its
     order and words (the ones the member's views can reach), the typed
@@ -3121,6 +3136,7 @@ def _fit[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
         _fit_ordered[I](slot, call)
         return
     var y_words = List[Float32]()  # (lane w1090d: a slot's y, brought home for the settings named below alone)
+    var w_words = List[Float32]()  # (lane w1132b: its sample weights, likewise)
     if _sk_family(slot) != 0:
         # decided on the rows the caller gave, before any split
         slot[].early_on = _sk_early(slot, call[].x.rows, call[].eval_x.rows)
@@ -3131,6 +3147,11 @@ def _fit[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
         # every other fit's targets go from the slot to the trainer. One compare a fit
         if slot[].early_on:
             member_y_home(call, y_words)
+        # (lane w1132b) what reads a slot's sample weights on the host, before class_weight's product: that split, the bounds
+        # that are shares of the weights or count the rows without one (`_sk_fit_config`), and a starting estimator's fit.
+        # Every other fit's go from the slot to the trainer, as a class weight's rows do. A few compares a weighted fit
+        if call[].weights.data < 0 and (slot[].early_on or _sk_weights_read(slot)):
+            member_w_home(call, w_words)
     if call[].eval_weights.rows > 0:
         # (lane w726) the held-out rows' own weights (sample_weight_val): one compare a fit for every other caller
         _dense(call[].eval_weights, MEMBER_F32, "sample_weight_val")
@@ -3237,6 +3258,7 @@ def _fit[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
             slot[].base_config.constraints = named_request.copy()
             slot[].config.constraints = named_request.copy()
     _ = len(y_words)
+    _ = len(w_words)
     _ = len(class_rows)  # the class-weighted rows the fit read through their address
     _ = len(class_there)  # or their slots
     _ = len(class_table)  # a lent float32 table's float64 words, read through their address by the rows step
@@ -5489,7 +5511,8 @@ def _fold_caps(kind: Int, call: _CallPtr) -> Int:
         # THE DEVICE HAND-OFF (lane w29-device-io): the same kinds read a hand-off X (`_handoff_op`)
         # and leave a prediction in a hand-off dst (lane w1041, `_member`)
         return (MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_PREDICT
-                | MEMBER_DEVICE_DST_PREDICT) | MEMBER_DEVICE_Y_FIT  # (lane w1090d: and a fit's y beside X)
+                | MEMBER_DEVICE_DST_PREDICT) | MEMBER_DEVICE_Y_FIT | MEMBER_DEVICE_W_FIT  # (lanes w1090d, w1132b: y and the
+        # sample weights beside X)
     if not _fold_kind(kind) and _route_slot_x(call):
         # (lane w833) the FeatureFreq and ordered models predict as every other
         return MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
