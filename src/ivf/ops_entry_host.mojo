@@ -1,30 +1,23 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""The CPU column of the IVF-Flat operations table (core/ivf_entry_table.mojo;
-lane dw-neighbors, 2026-11-21): the bodies of the host `ivf_flat_*` exports
-(bindings/ivf_host_search_door.mojo) after their reads of the two Python
-lists, over the same typed RUN bodies (ivf/ivf_host_search_run.mojo). The
-arithmetic is `ivf/host/ivf_host.mojo`'s, unchanged.
+"""The CPU column of the IVF-Flat entry (ivf/ivf_entry_table.mojo has its
+operations and layouts), every operation but the build, over the typed RUN
+bodies of ivf/ivf_host_search_run.mojo and the arithmetic of
+`ivf/host/ivf_host.mojo`.
 
-Two CPU images answer through `ivf_ops_host_run`: the shipped search-only
-image `_mojolearn_ivf_search_host` publishes `ivf_ops_search_host_v1` from
-here (no build in the binary); the full CPU column `_mojolearn_ivf_host`
-publishes ivf/ops_entry_host_build.mojo's entry, which adds the build. Both
-read one handle registry (`HOST_IVF_REGISTRY`, locked, handles held by
-reference count), so the entry is safe with the GIL released and its caller
-releases it. A CPU image keeps no device index: the resident build and the
-list-data export are refused, as the absent exports were. Typed Mojo only,
-no Python import.
+Two entries answer through `ivf_ops_host_run`: `ivf_ops_search_host_v1` here,
+which refuses the build, and ivf/ops_entry_host_build.mojo's, which adds it
+and is the one the route rows name. Both read one handle registry
+(`HOST_IVF_REGISTRY`, locked, handles held by reference count). The CPU keeps
+no device index: the resident build and the list-data export are refused.
 """
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.hostptr import read_f32
 from ivf.ivf_entry_table import (
-    IVF_IMAGE_SEARCH, IVF_OP_BUILD, IVF_OP_EXTEND, IVF_OP_INDEX_PREPARE, IVF_OP_INDEX_RELEASE,
-    IVF_OP_INDEX_SEARCH, IVF_OP_SEARCH, IvfEntryKey, ivf_ops_check_spans, ivf_ops_publish,
+    IVF_OP_BUILD, IVF_OP_EXTEND, IVF_OP_INDEX_PREPARE, IVF_OP_INDEX_RELEASE,
+    IVF_OP_INDEX_SEARCH, IVF_OP_SEARCH, ivf_ops_check_spans,
 )
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.shared_slot import SharedSlot
 from ivf.ivf_host_search_run import (
     ivf_host_extend_run,
     ivf_host_index_of,
@@ -122,26 +115,3 @@ def ivf_ops_search_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     except problem:
         native_descriptor_report(problem, context, sink)
         return 1
-
-
-struct IvfOpsSearchHostAPI(Defaultable, Movable):
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(ivf_ops_search_host_v1)
-
-
-comptime _OPS_SLOT = "MojolearnIvfOpsSearchHostIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnIvfOpsSearchHostFastV1"
-# The publisher identity of this image's table (its entry list's address).
-comptime IVF_OPS_SEARCH_HOST_API = SharedSlot[IvfOpsSearchHostAPI, _OPS_SLOT]
-
-
-def publish_ivf_ops_search_host() raises -> IvfEntryKey:
-    """Publish at module init of `_mojolearn_ivf_search_host` (IDENTICAL
-    only: the binding asserts its tier); the key the module records as
-    `ivf_native_key`."""
-    var key = IvfEntryKey(Int(GLOBAL_NUMERIC_MODE), 0, IVF_IMAGE_SEARCH)
-    var api = IVF_OPS_SEARCH_HOST_API.get_or_create_ptr()
-    ivf_ops_publish(key, Int(api[].entries.unsafe_ptr()), ivf_ops_search_host_v1)
-    return key^
