@@ -32,7 +32,7 @@ model, `import_device_lease`) outside every lock. The two registry locks are nev
 from max.gpu import block_idx, block_dim, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 from core.device_zero import enqueue_fill
-from core.fold_x_device import fold_x_fill, fold_x_store_into
+from core.fold_x_device import fold_x_fill
 from core.shared_slot import SharedSlot
 from core.registry_lock import RegistryLock, RegistryHold
 from std.memory import ArcPointer
@@ -49,7 +49,7 @@ from xtrees.shap import (
     F32P, I32P, SHAP_META_BAD, SHAP_META_DEPTH, SHAP_META_WORDS, SHAP_PATH_WIDTHS, shap_group_fold_unit,
 )
 from xtrees.shap_device import depth_kernel, slot_kernel, inter_fold_kernel, inter_diag_kernel, BUF_BYTES, UNITS_MAX
-from xtrees.shap_device import INTER_FOLD_UNITS_MAX
+from xtrees.shap_device import INTER_FOLD_UNITS_MAX, shap_values_out
 from xtrees.shap_imported import (
     shap_imp_parent_unit, shap_imp_cover_unit, shap_imp_cover_f32_unit, shap_imp_scale_unit, shap_imp_ev_part_unit,
     shap_imp_ev_fold_unit, shap_imp_tree_unit, shap_imp_inter_tree_unit, shap_imp_contrib_fold_unit,
@@ -663,16 +663,11 @@ def _run_on(ctx: DeviceContext, mut fo: _DeviceForest, mut e: _ImpShapDevice, x:
             fo.shap_feat_cls.unsafe_ptr(), fo.shap_cls_off.unsafe_ptr(), dphic.unsafe_ptr(), spread_dst,
             grid_dim=_grid(pu), block_dim=TPB)
     var dres = _launch_tail(ctx, e, dphi, dout, n, d, k, inter, own)
-    if dst < 0:
-        # a hand-off slot (lane w1041; core/member_abi.mojo MEMBER_DEVICE_DST_PREDICT): left there on the device
-        if dres:
-            fold_x_store_into(ctx, dst, dout, len(dout))
-        else:
-            fold_x_store_into(ctx, dst, dphi, len(dphi))
-    elif dres:
-        ctx.enqueue_copy(dst_ptr=F32P(unsafe_from_address=dst), src_buf=dout)
+    # (host words, or a hand-off slot, lane w1041: core/member_abi.mojo MEMBER_DEVICE_DST_PREDICT)
+    if dres:
+        shap_values_out(ctx, dst, dout)
     else:
-        ctx.enqueue_copy(dst_ptr=F32P(unsafe_from_address=dst), src_buf=dphi)
+        shap_values_out(ctx, dst, dphi)
     _check_meta(ctx, e.meta, 0)
     if e.nref > 0:
         shap_imp_nan_refusal(Int(nanhost[0].unsafe_ptr()[unsafe_offset=0]))
@@ -918,7 +913,7 @@ def import_shap_interventional(handle: Int, x: Int, dst: Int, n: Int, slots: Int
     var labels = out_code != SHAP_OUT_RAW and out_code != SHAP_OUT_LOGISTIC
     var dy = ctx.enqueue_create_buffer[DType.float32](n if labels else 1)
     if labels:
-        ctx.enqueue_copy(dst_buf=dy, src_ptr=F32P(unsafe_from_address=y))
+        fold_x_fill(ctx, dy, y, n)  # host labels, or a hand-off slot (lane w1184)
     var mx = ctx.enqueue_create_buffer[DType.float32](n * k if out_code != SHAP_OUT_RAW else 1)
     var mb = ctx.enqueue_create_buffer[DType.float32](nb * k if out_code != SHAP_OUT_RAW else 1)
     if out_code != SHAP_OUT_RAW:
@@ -992,11 +987,11 @@ def import_shap_interventional(handle: Int, x: Int, dst: Int, n: Int, slots: Int
         var one = F32P(unsafe_from_address=Int(spread.unsafe_ptr() if split else phi.unsafe_ptr()))
         ctx.enqueue_function[imp_two_classes_kernel](
             Int64(cells), one, both.unsafe_ptr(), grid_dim=_grid(cells), block_dim=TPB)
-        ctx.enqueue_copy(dst_ptr=F32P(unsafe_from_address=dst), src_buf=both)
+        shap_values_out(ctx, dst, both)
     elif split:
-        ctx.enqueue_copy(dst_ptr=F32P(unsafe_from_address=dst), src_buf=spread)
+        shap_values_out(ctx, dst, spread)
     else:
-        ctx.enqueue_copy(dst_ptr=F32P(unsafe_from_address=dst), src_buf=phi)
+        shap_values_out(ctx, dst, phi)
     _check_meta(ctx, e.meta, 0)
     if e.nref > 0:
         shap_imp_nan_refusal(Int(nanhost[0].unsafe_ptr()[unsafe_offset=0]))
