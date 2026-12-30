@@ -314,9 +314,10 @@ QueryRMSE, PairLogit, YetiRank) are described in [docs/RANKING.md](docs/RANKING.
 
 Mojolearn is an independent project by Andrew Hendel, licensed under
 Apache-2.0. It is not affiliated with, sponsored by, or endorsed by Modular,
-Inc. MAX® and Mojo® are trademarks of Modular, Inc. Binary wheels include
-unmodified Modular runtime components redistributed under Modular's own
-license; see [NOTICE](NOTICE).
+Inc. MAX® and Mojo® are trademarks of Modular, Inc. Mojolearn calls Modular
+APIs. Some binary packages also ship copies of Modular's runtime libraries
+under their own license. See [NOTICE](NOTICE) for the packaging changes
+and attribution.
 
 ## Citation
 

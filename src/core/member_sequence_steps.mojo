@@ -169,12 +169,13 @@ def handed_score_weights(route: DeviceRoute, n: Int, steps: Int, lengths: List[F
             return spread
     var marks = sequence_step_weights(n, steps, lengths, 0, False)  # 1 at a valid step, 0 at a padded one
     var valid = MemberLeft(member_handoff_input(route, Int(marks.unsafe_ptr()), n * steps, 1))
-    _ = len(marks)  # read through its address above
     if not given:
         var slot = MemberHandoff()
         swap(slot, valid.slot)
+        _ = len(marks)  # read through its address above: named past the last use of `valid`
         return member_left_keep(held, slot^)
     var codes = MemberLeft(member_handoff_largest(valid.slot, 2))  # the same marks as int32 codes
+    _ = len(marks)  # read through its address above: named past the last use of `valid`
     var shares: List[Float32] = [0.0, 1.0]
     var word = member_left_keep(held, member_handoff_class_weight_rows(route, codes.slot.view(), shares, fold_x_slot(spread)))
     _ = codes.slot.given()  # read by the launch above
