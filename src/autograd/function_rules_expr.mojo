@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """ELEMENTWISE DERIVATIVE RULES WRITTEN AS EXPRESSIONS (lane w881, 2026-12-25; docs/plans/SCIENTIFIC_COMPOSITION.md part
-(d) T4, groups r1 and r2). Two tables of text hold what each function's derivative is: autograd/function_rules_special.mojo
-(the elementwise special functions) and autograd/function_rules_laws.mojo (the continuous distributions). This module
+(d) T4, groups r1 and r2). Tables of text hold what each function's derivative is: autograd/function_rules_special.mojo
+(the elementwise special functions) and, in the distributions' own family, metricsfn/rules_laws_table.mojo. This module
 turns a row into the backward program of the function's custom operation (autograd/function_rules.mojo HOW A RECORDING
 SESSION USES IT): session operations, and the library's own functions as function nodes where the session has no
 operation for them. No kernel, no derivative of its own, no branch in any backward entry.
@@ -12,8 +12,11 @@ THE EXPRESSIONS. Numbers, names, + - * /, a sign, parentheses, calls, and names 
                        where(condition, a, b) and the comparisons eq gt lt ge le (1 or 0)
   the library's        any function of the special table by its name and arrays (polygamma(1, x)); `airy#1(z)` its
                        output 1; `spherical_jn!(n, z)` with derivative=True, `jvp!2(v, z)` with n=2; and a
-                       distribution's function of the standard variable (or of k) and its shapes (ncx2.pdf(x, df, nc)),
-                       its mean, var and entropy of the shapes alone (nchypergeom_fisher.mean(M, n, N, odds))
+                       distribution's function, called WITH THE NAMES OF ITS ARRAYS: `cauchy.pdf[x](z)`,
+                       `poisson.pmf[k,mu](j, m)`, its mean, var and entropy of the shapes alone (`t.var[df](n)`). This module
+                       knows no law: the names are the formula's own data (the laws' family writes them into its rows,
+                       metricsfn/rules_laws.mojo `law_named`), and only the densities the special functions' own rows
+                       call are written without them (SPECIAL_LAWS)
   only differentiated  xlogy(a, x) = a log x (0 at a = 0), logi0(x) = log I_0(x), logkv(v, x) = log K_v(x): their
                        values are never needed, their derivatives are
   ld(x, c) = log(1 + c x) / c, x at c = 0; ldc(x, c) = d ld / dc; ldp(x, c) = (1 + c x) ldc(x, c), which is
@@ -51,14 +54,12 @@ from autograd.function_rules_build import rule_node, rule_unary, rule_scale, rul
 from autograd.rule_op_words import (  # lane w1110: the codes alone (were autograd/row_adjoint.mojo's)
     OPS_ROW_ADJOINT, ROW_ADJOINT_SOFTMAX, ROW_ADJOINT_LOG_SOFTMAX, ROW_ADJOINT_LOGSUMEXP,
 )
-from autograd.function_rules_laws import LAW_RULES, MASS_RULES
-from autograd.function_rules_special import SPECIAL_RULES, SPECIAL_GUARDS
+from autograd.function_rules_special import SPECIAL_RULES, SPECIAL_GUARDS, SPECIAL_LAWS
 from autograd.rule_text import rule_cut, rule_slice, rule_row, rule_array_names  # lane w1110: moved there, unchanged
-# (lane w1110: this module imports NO family's rules. What the rules of linear algebra, of the linear transforms, of the
-# metrics and of the other signal functions serve, which `fn_rule_words` joined here, are answered by the unit that holds
-# each family: autograd/rule_door.mojo RULE_OP_WORDS. The two tables above are the expression differentiator's own
-# vocabulary: the derivative of every elementary function and law an expression may name, which `_library`,
-# `_row_tangent` and `_write_wide` read for any formula of any family.)
+# (lanes w1110, w1119: this module imports NO family's rules, and no table that grows with a family. The special functions'
+# table above is the expression differentiator's own vocabulary: the derivative of every elementary function an expression
+# may name, which `_library`, `_row_tangent` and `_write_wide` read for any formula of any family. The distributions' table
+# is their family's, metricsfn/rules_laws_table.mojo: adding a law rebuilds no other family's library.)
 
 # the session operation codes the programs hold (autograd/ops_api.mojo OPS_*, autograd/special_session.mojo OPS_SPF_*;
 # not imported: ops_api imports this module)
@@ -99,18 +100,6 @@ comptime _G_NAMED = -5
 comptime _P_SIGN = 1
 comptime _P_PAREN = 2
 comptime _P_CALL = 3
-
-# the six functions of a continuous distribution, and the two of a discrete one that have a rule
-comptime _LAW_LOGPDF = 0
-comptime _LAW_PDF = 1
-comptime _LAW_CDF = 2
-comptime _LAW_SF = 3
-comptime _LAW_LOGCDF = 4
-comptime _LAW_LOGSF = 5
-comptime _LAW_LOGPMF = 6
-comptime _LAW_PMF = 7
-#: what a discrete law's line is counted from in `fn_law_rule`
-comptime _MASS_LINE = 1000
 
 
 # ------------------------------------------------------------------------------------------------ the tables' text
@@ -455,9 +444,12 @@ def _library(mut g: RuleGraph, name: String, args: List[Int]) raises -> Int:
     var dot = -1
     var mark = -1
     var part = -1
+    var named = -1
     for i in range(len(view)):  # small-loop(one name's bytes)
         if Int(view[i]) == ord("."):
             dot = i
+        elif Int(view[i]) == ord("["):
+            named = i
         elif Int(view[i]) == ord("!"):
             mark = i
         elif Int(view[i]) == ord("#"):
@@ -467,27 +459,27 @@ def _library(mut g: RuleGraph, name: String, args: List[Int]) raises -> Int:
         end = mark
     if part >= 0:
         end = part
+    if named >= 0:
+        end = named
     var base = rule_slice(name, 0, end)
     var row = String("")
     var keys = List[String]()
     var path: String
-    if dot >= 0:
-        var variable = String("x")
-        if rule_row(LAW_RULES, rule_slice(name, 0, dot), row) < 0:
-            variable = String("k")
-        if row.byte_length() == 0 and rule_row(MASS_RULES, rule_slice(name, 0, dot), row) < 0:
-            raise Error("RuntimeError: mojolearn: internal error in a derivative rule: no distribution '" + name + "'")
-        if not (name.endswith(".mean") or name.endswith(".var") or name.endswith(".entropy")):
-            keys.append(variable^)
+    if named >= 0:
+        # a distribution's function with the names of its arrays (THE EXPRESSIONS): `law.function[x,a,b]`
+        keys = rule_array_names(rule_slice(name, named + 1, len(view) - 1))
+        path = String("stats.") + base
+    elif dot >= 0:
+        if rule_row(SPECIAL_LAWS, rule_slice(name, 0, dot), row) < 0:
+            raise Error("RuntimeError: mojolearn: internal error in a derivative rule: '" + name
+                        + "' is called without the names of its arrays")
+        keys = rule_array_names(rule_cut(row, ord("|"))[1])
         path = String("stats.") + base
     else:
         if rule_row(SPECIAL_RULES, base, row) < 0:
             raise Error("RuntimeError: mojolearn: internal error in a derivative rule: no function '" + name + "'")
+        keys = rule_array_names(rule_cut(row, ord("|"))[1])
         path = String("special.") + base
-    var columns = rule_cut(row, ord("|"))
-    var names = rule_array_names(columns[1])
-    for j in range(len(names)):  # small-loop(one function's arrays: at most five)
-        keys.append(names[j].copy())
     if len(keys) < len(args) or (dot >= 0 and len(keys) != len(args)):
         raise Error("RuntimeError: mojolearn: internal error in a derivative rule: '" + name + "' takes "
                     + String(len(keys)) + " arrays")
@@ -576,6 +568,10 @@ def _eval(mut g: RuleGraph, text: String, names: List[String], ids: List[Int]) r
             var j = i
             while j < n and (_is_letter(Int(view[j])) or _is_digit(Int(view[j])) or Int(view[j]) == ord(".")
                              or Int(view[j]) == ord("#") or Int(view[j]) == ord("!")):  # small-loop(a name)
+                j += 1
+            if j < n and Int(view[j]) == ord("["):  # (the names of a distribution's arrays: part of the call's name)
+                while j < n - 1 and Int(view[j]) != ord("]"):  # small-loop(as above)
+                    j += 1
                 j += 1
             var name = rule_slice(text, i, j)
             i = j
@@ -1426,44 +1422,7 @@ def fn_special_programs(name: String, keys: List[String], values: List[SchemaVal
     return True
 
 
-# ---- the distributions
-def _law_form(method: String) -> Int:
-    if method == "logpdf":
-        return _LAW_LOGPDF
-    if method == "pdf":
-        return _LAW_PDF
-    if method == "cdf":
-        return _LAW_CDF
-    if method == "sf":
-        return _LAW_SF
-    if method == "logcdf":
-        return _LAW_LOGCDF
-    if method == "logsf":
-        return _LAW_LOGSF
-    if method == "logpmf":
-        return _LAW_LOGPMF
-    if method == "pmf":
-        return _LAW_PMF
-    return -1
-
-
-def fn_law_rule(name: String) raises -> Int:
-    """Eight times the line of the law table that holds the distribution of `name` ('stats.gamma.logpdf'; a discrete law's
-    line counts from _MASS_LINE) plus which of the eight functions it is, or -1. Once per function node per session."""
-    var parts = rule_cut(name, ord("."))
-    if len(parts) != 3:
-        return -1
-    var form = _law_form(parts[2])
-    if form < 0:
-        return -1
-    var row = String("")
-    if form >= _LAW_LOGPMF:
-        var mass_line = rule_row(MASS_RULES, parts[1], row)
-        return 8 * (_MASS_LINE + mass_line) + form if mass_line >= 0 else -1
-    var line = rule_row(LAW_RULES, parts[1], row)
-    return 8 * line + form if line >= 0 else -1
-
-
+# (lane w1119: the rule of the distributions' functions, `fn_law_programs`, is the laws' family's: metricsfn/rules_laws.mojo)
 def _text_member(keys: List[String], values: List[SchemaValue], name: String) -> String:
     """The JSON member that hands the node's own text argument `name` to a function a rule calls; nothing where it named none."""
     var k = rule_value_at(keys, name)
@@ -1472,295 +1431,28 @@ def _text_member(keys: List[String], values: List[SchemaValue], name: String) ->
     return String(", \"") + name + "\": \"" + values[k].text + "\""
 
 
-def fn_law_words(keys: List[String], values: List[SchemaValue]) -> String:
-    """A law's own setting for a function of that law a rule calls: levy_stable's `parameterization`, where the node named
-    one (lane w915). Nothing for every other law. (The device goes to every call by RuleGraph.tail.)"""
-    return _text_member(keys, values, String("parameterization"))
-
-
-def rule_stable_turn(mut g: RuleGraph, law: String, keys: List[String], values: List[SchemaValue], names: List[String],
-                 ids: List[Int]) raises -> Int:
-    """What the scale adds to X in d F / d scale = -p (X + it): the number 0, but for levy_stable at alpha = 1 in S1, the
-    default, whose variable is moved by 2 beta scale log(scale) / pi too (core/special_tails_eval.mojo `dist_loc`): with
-    Z = X - 2 beta log(scale) / pi, dZ / dscale = -(X + 2 beta / pi) / scale (lane w915: it was left out)."""
-    if law != "levy_stable":
-        return g.number(0.0)
-    var k = rule_value_at(keys, String("parameterization"))
-    if k >= 0 and values[k].kind == SCHEMA_VALUE_TEXT and values[k].text == "S0":
-        return g.number(0.0)
-    return rule_build(g, String("where(eq(alpha,1),0.6366197723675814*beta,0)"), names, ids)[0]
-
-
-def fn_law_programs(name: String, keys: List[String], values: List[SchemaValue], array_keys: List[String],
-                    array_inputs: List[Int], in_shapes: List[ShapeN],
-                    in_ids: List[Bool], needs: List[Bool], out_shape: ShapeN, mut forward: OpsProgram,
-                    mut backward: OpsProgram, mut saved: List[Int]) raises -> Bool:
-    """THE ONE RULE of the six functions of every continuous distribution and of the mass of every discrete one
-    (autograd/function_rules_laws.mojo, the module note). False (the refusal): a density with no closed derivative, a
-    shape the row refuses, or a whole number (k and loc of a discrete law)."""
-    var parts = rule_cut(name, ord("."))
-    var form = _law_form(parts[2])
-    var row = String("")
-    var mass = form >= _LAW_LOGPMF
-    if form < 0 or rule_row(MASS_RULES if mass else LAW_RULES, parts[1], row) < 0:
-        return False
-    var columns = rule_cut(row, ord("|"))
-    var shapes = rule_array_names(columns[1])
-    var marks = rule_cut(columns[1], ord(","))
-    var density = form == _LAW_LOGPDF or form == _LAW_PDF or mass
-    var logarithm = form == _LAW_LOGPDF or form == _LAW_LOGCDF or form == _LAW_LOGSF or form == _LAW_LOGPMF
-    if density and columns[2] == "none":
-        return False
-    var a = RuleArgs(array_keys, array_inputs, len(in_shapes))
-    # (lane w915a: the density and the row's own functions run on the device the node asked for: they were called without
-    # it, so a node on device='cpu' of a GPU library had its backward's density on the GPU)
-    a.g.tail = _text_member(keys, values, String("device"))
-    var variable = String("k") if mass else String("x")
-    var x_at = rule_value_at(array_keys, variable)
-    var loc_at = rule_value_at(array_keys, String("loc"))
-    var scale_at = rule_value_at(array_keys, String("scale"))
-    # x (a discrete law's k), loc, scale and the shapes: each a tensor, or a NUMBER of the node's arguments (lane w893: a
-    # number was not looked for, so norm.logpdf(x, loc=1.0, scale=2.0) took X = x and scale = 1, a silent wrong gradient)
-    var x_id = rule_argument(a, keys, values, array_keys, variable, True, 0.0)
-    var loc_id = rule_argument(a, keys, values, array_keys, String("loc"), False, 0.0)
-    var scale = rule_argument(a, keys, values, array_keys, String("scale"), False, 1.0)
-    if x_id < 0 or loc_id < 0 or scale < 0:
-        return False
-    # a discrete law (lane w894): k and loc are whole numbers, and it has no scale: no gradient in any of the three
-    if mass and ((x_at >= 0 and needs[array_inputs[x_at]]) or (loc_at >= 0 and needs[array_inputs[loc_at]])
-                 or (scale_at >= 0 and needs[array_inputs[scale_at]])):
-        return False
-    # X = (x - loc) / scale
-    var standard = a.g.sub(x_id, loc_id)
-    standard = a.g.div(standard, scale)
-    var folds = a.g.nodes[standard].op == RULE_G_NUMBER
-    if a.g.nodes[standard].op == _OPS_MUL:
-        folds = a.g.nodes[a.g.nodes[standard].args[0]].op == RULE_G_NUMBER
-    if folds:
-        # X is a node of its own (its value, by name) where the graph would fold it away. x, loc and scale all numbers:
-        # a derivative in X would be one in every equal number. A scale given as a number: X is (1 / scale) (x - loc), a
-        # product by a number, and `RuleGraph.mul` makes of c X the one product (c / scale) (x - loc), which is no longer
-        # X to `rule_diff`: -0.5 X X lost one of its two factors, half the slope (lane w898, found by tracing
-        # norm.logpdf(3, loc=1, scale=2) by hand: ~/mojolearn-evidence/w898/law_trace.txt)
-        var value: List[Int] = [standard]
-        standard = a.g.named(String("value"), value, standard)
-    var names = List[String]()
-    var ids = List[Int]()
-    names.append(String("X"))
-    ids.append(standard)
-    # each shape: its argument (-1: a number), whether its row serves it here, and whether its gradient is needed
-    var shape_at = List[Int]()
-    var served = List[Bool]()
-    var asked = List[Bool]()
-    var tensors = (1 if x_at >= 0 else 0) + (1 if loc_at >= 0 else 0) + (1 if scale_at >= 0 else 0)
-    # what the law's own density is called with (the distribution functions): every tensor, and every number given
-    var own_keys = array_keys.copy()
-    var given = List[Int]()
-    for k in range(len(array_keys)):  # small-loop(the node's array arguments)
-        given.append(a.ids[k])
-    if x_at < 0:
-        own_keys.append(variable.copy())
-        given.append(x_id)
-    if loc_at < 0 and rule_value_at(keys, String("loc")) >= 0:
-        own_keys.append(String("loc"))
-        given.append(loc_id)
-    if scale_at < 0 and rule_value_at(keys, String("scale")) >= 0:
-        own_keys.append(String("scale"))
-        given.append(scale)
-    for j in range(len(shapes)):  # small-loop(the law's shapes: at most four)
-        var k = rule_value_at(array_keys, shapes[j])
-        var shape_id = rule_argument(a, keys, values, array_keys, shapes[j], True, 0.0)
-        if shape_id < 0:
-            return False
-        if k >= 0:
-            tensors += 1
-        else:
-            own_keys.append(shapes[j].copy())
-            given.append(shape_id)
-        shape_at.append(k)
-        names.append(shapes[j].copy())
-        ids.append(shape_id)
-        var refused = marks[j].endswith("--") or (not density and marks[j].endswith("-"))
-        served.append(not refused)
-        asked.append(k >= 0 and needs[array_inputs[k]])
-        if refused and asked[j]:
-            return False
-    if len(array_keys) != tensors:
-        return False
-    var lowest = a.g.number(-3.4028234e38)
-    var zero = a.g.number(0.0)
-    var one = a.g.number(1.0)
-    # the row's fifth column: the law has an end, a pole or a corner at X = 0 (the module note of the laws)
-    var corner = len(columns) > 4
-    var at_corner = a.g.compare(0, standard, zero) if corner else zero
-    var d_x: Int
-    var outside: Int  # (-1: the derivatives hold everywhere)
-    var d_shapes = List[Int](length=len(shapes), fill=zero)
-    var d_scale: Int
-    if density:
-        # the derivatives of log f in X and in each served shape
-        var weight = a.incoming if logarithm else a.g.mul(a.incoming, a.answer)
-        outside = a.g.compare(4, a.answer, lowest) if logarithm else a.g.compare(0, a.answer, zero)
-        if mass:
-            names.append(String("R"))
-            ids.append(a.answer)
-        var slope = zero
-        var made = List[Int]()
-        var explicit = columns[2].startswith(":")
-        if explicit:
-            made = rule_build(a.g, rule_slice(columns[2], 1, columns[2].byte_length()), names, ids)
-            slope = made[0]
-        else:
-            made = rule_build(a.g, columns[2], names, ids)
-            if not mass:
-                slope = rule_diff(a.g, made[0], standard)
-        var pulled = a.g.mul(weight, slope)
-        d_x = a.g.div(pulled, scale)
-        var turned = a.g.mul(standard, pulled)
-        var both = a.g.add(weight, turned)
-        d_scale = a.g.div(both, scale)
-        if corner:
-            # 1 + X s, X s having the row's limit at X = 0, where it is 0 times an infinite slope; the density comes last:
-            # it may be infinite there too
-            var limit = rule_build(a.g, columns[4], names, ids)[0]
-            var product = a.g.mul(standard, slope)
-            var part = a.g.choose(at_corner, limit, product)
-            var whole = a.g.add(one, part)
-            var weighed = a.g.mul(weight, whole)
-            d_scale = a.g.div(weighed, scale)
-        # (the explicit derivatives of a density begin with X's, those of a mass with the first served parameter's)
-        var next = 0 if mass else 1
-        # the derivatives of the mass itself, where the row gives them: they hold where the mass is 0 too
-        var direct = form == _LAW_PMF and columns[3].byte_length() > 0
-        if direct:
-            made = rule_build(a.g, columns[3], names, ids)
-            outside = -1
-            weight = a.incoming
-        for j in range(len(shapes)):  # small-loop(the law's shapes)
-            if not served[j]:
-                continue
-            var here = next
-            next += 1
-            if not asked[j]:
-                continue
-            var d = made[here] if explicit or direct else rule_diff(a.g, made[0], ids[1 + j])
-            d_shapes[j] = a.g.mul(weight, d)
-    else:
-        # the law's own density at the node's own arguments, over the answer for the two logarithms
-        var path = String("stats.") + parts[1] + (String(".logpdf") if logarithm else String(".pdf"))
-        # (lane w915: levy_stable's own density in the parameterization the node asked for; it was always S1's)
-        var own = a.g.call(path, own_keys, given, fn_law_words(keys, values))
-        var weight = a.incoming
-        if form == _LAW_SF or form == _LAW_LOGSF:
-            var minus = a.g.number(-1.0)
-            weight = a.g.mul(minus, weight)
-        outside = a.g.compare(0, own, zero)
-        var ratio = own
-        if logarithm:
-            # no density, or an answer of -inf (the logarithm of the 0 at the support's own end)
-            var no_density = a.g.compare(4, own, lowest)
-            var no_answer = a.g.compare(4, a.answer, lowest)
-            outside = a.g.choose(no_density, one, no_answer)
-            var apart = a.g.sub(own, a.answer)
-            ratio = a.g.unary(_OPS_EXP, apart)
-        d_x = a.g.mul(weight, ratio)
-        var turn = rule_stable_turn(a.g, parts[1], keys, values, names, ids)  # (the number 0 for every other law: no node)
-        var moved = a.g.add(standard, turn)
-        d_scale = a.g.mul(moved, d_x)
-        if corner:
-            d_scale = a.g.choose(at_corner, zero, d_scale)
-        var wanted = False
-        for j in range(len(shapes)):  # small-loop(the law's shapes)
-            wanted = wanted or (served[j] and asked[j])
-        if wanted:
-            # (dF / dshape) / f(X), given ("r:") or as (dt / dshape) / (dt / dX); f(X) is scale times the density
-            var ratios = columns[3].startswith("r:")
-            var made = rule_build(a.g, rule_slice(columns[3], 2 if ratios else 0, columns[3].byte_length()), names, ids)
-            var next = 0
-            for j in range(len(shapes)):  # small-loop(the law's shapes)
-                if not served[j]:
-                    continue
-                var here = next
-                next += 1
-                if not asked[j]:
-                    continue
-                if ratios:
-                    var spread = a.g.mul(scale, made[here])
-                    d_shapes[j] = a.g.mul(d_x, spread)
-                else:
-                    var along = rule_diff(a.g, made[0], ids[1 + j])
-                    var across = rule_diff(a.g, made[0], standard)
-                    var slope = a.g.div(along, across)
-                    var spread = a.g.mul(scale, slope)
-                    d_shapes[j] = a.g.mul(d_x, spread)
-                if corner:
-                    d_shapes[j] = a.g.choose(at_corner, zero, d_shapes[j])
-    # outside the support every one of them is 0
-    if x_at >= 0 and needs[array_inputs[x_at]]:
-        var gradient = a.g.choose(outside, zero, d_x)
-        a.give(x_at, gradient)
-    var minus = a.g.number(-1.0)
-    if loc_at >= 0 and needs[array_inputs[loc_at]]:
-        var d = a.g.mul(minus, d_x)
-        var gradient = a.g.choose(outside, zero, d)
-        a.give(loc_at, gradient)
-    if scale_at >= 0 and needs[array_inputs[scale_at]]:
-        var d = a.g.mul(minus, d_scale)
-        var gradient = a.g.choose(outside, zero, d)
-        a.give(scale_at, gradient)
-    for j in range(len(shapes)):  # small-loop(the law's shapes)
-        if served[j] and asked[j]:
-            var gradient = a.g.choose(outside, zero, d_shapes[j]) if outside >= 0 else d_shapes[j]
-            a.give(shape_at[j], gradient)
-    rule_finish(a.g, a.slots, a.grads, in_shapes, in_ids, out_shape, forward, backward, saved)
-    return True
-
-
-def fn_rule_words(name: String) raises -> String:
-    """What a refusal adds for an elementwise special function or a function of a law that has a rule for some of its
-    arguments: which (error path only). "" for every other name (lane w1110: the words of linear algebra, of the transforms
-    and of the metrics, which were joined here, are their own families': the rows of the unit that holds each, RULE_OP_WORDS;
-    a name of theirs matched no table below and answered "" here before too, after their branch)."""
-    if (name.startswith("linalg.") or name.startswith("fft.") or name.startswith("signal.") or name.startswith("metrics.")
-            or name.startswith("spatial.")):
-        return String("")  # (as before: those names never reached the tables below)
-    var row = String("")
-    var listed = List[String]()
-    if name.startswith("special."):
-        if rule_row(SPECIAL_RULES, rule_slice(name, 8, name.byte_length()), row) < 0:
-            return String("")
-        var columns = rule_cut(row, ord("|"))
-        var names = rule_array_names(columns[1])
-        for j in range(len(names)):  # small-loop(the function's arrays)
-            if columns[2 + j] != "-":
-                listed.append(names[j].copy())
-    elif fn_law_rule(name) >= 0:
-        var parts = rule_cut(name, ord("."))
-        var mass = _law_form(parts[2]) >= _LAW_LOGPMF
-        _ = rule_row(MASS_RULES if mass else LAW_RULES, parts[1], row)
-        var columns = rule_cut(row, ord("|"))
-        var density = mass or parts[2] == "pdf" or parts[2] == "logpdf"
-        if density and columns[2] == "none" and not mass:
-            return String(". The derivative of this distribution's density has no closed form in the library's functions")
-        var names = rule_array_names(columns[1])
-        var marks = rule_cut(columns[1], ord(","))
-        if not mass:
-            listed.append(String("x"))
-            listed.append(String("loc"))
-            listed.append(String("scale"))
-        for j in range(len(names)):  # small-loop(the law's shapes)
-            if not (marks[j].endswith("--") or (not density and marks[j].endswith("-"))):
-                listed.append(names[j].copy())
-        if mass and len(listed) == 0:
-            return (String(". Every argument is a whole number, or one in which the mass has no derivative in closed form in ")
-                    + "the library's functions")
-    if len(listed) == 0:
-        return String("")
+def rule_served_words(listed: List[String]) -> String:
+    """How a refusal names the arguments a rule serves (error path only)."""
     var text = String(". Its rule serves real values, and gradients with respect to ")
     for j in range(len(listed)):  # small-loop(the served arguments)
         if j > 0:
             text += ", "
         text += listed[j]
-    if name.endswith("pmf"):
-        return text + " only: the others are whole numbers, or have no closed form in the library's functions"
-    return text + " only: the others have no closed form in the library's functions"
+    return text^
+
+
+def fn_special_words(name: String) raises -> String:
+    """What a refusal adds for an elementwise special function that has a rule for some of its arguments: which (error path
+    only). "" for every other name."""
+    var row = String("")
+    if not name.startswith("special.") or rule_row(SPECIAL_RULES, rule_slice(name, 8, name.byte_length()), row) < 0:
+        return String("")
+    var columns = rule_cut(row, ord("|"))
+    var names = rule_array_names(columns[1])
+    var listed = List[String]()
+    for j in range(len(names)):  # small-loop(the function's arrays)
+        if columns[2 + j] != "-":
+            listed.append(names[j].copy())
+    if len(listed) == 0:
+        return String("")
+    return rule_served_words(listed) + " only: the others have no closed form in the library's functions"

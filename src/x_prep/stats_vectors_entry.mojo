@@ -36,7 +36,7 @@ from core.native_descriptor_call import native_descriptor_report
 from core.d64_words import D64, D64_ONE, D64_ZERO, dabs, dadd, disnan, dle, dmul, dsqrt, dsub, dw
 from core.env_switches import xprep_r3
 from core.fn_entry_kit import FnArray, FnF64Ptr, FnIntPtr, FnResult, FN_F64, fn_array, fn_numbers, fn_shape_text
-from core.special_tails_entry import _broadcast
+from core.tails_operands import _broadcast
 from core.seed_none import seed_of_none, SEED_NONE_SAMPLER
 from x_prep.axis_plan import _count
 from x_prep.fn_prog_run import fn_prog_run, fn_select_plan

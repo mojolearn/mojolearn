@@ -4,8 +4,8 @@
 INTERFACE): `rule_rows_laws(operation, ask, made)`, the answers of the derivative rules of 'stats.<law>.<function>', as
 autograd/rule_family.mojo asks a family for them.
 
-  the density, the mass, the distribution functions   autograd/function_rules_expr.mojo `fn_law_programs` over the rows of
-                                                      function_rules_laws.mojo (the differentiator's own vocabulary)
+  metricsfn/rules_laws.mojo                           the density, the mass, the distribution functions (`fn_law_programs`),
+                                                      over the rows of metricsfn/rules_laws_table.mojo
   metricsfn/rules_quantiles.mojo                      ppf, isf, mean, var, std, entropy, median, support, interval, stats
                                                       (8950 .. 8959)
   metricsfn/rules_poisson_binom.mojo                  the Poisson binomial law in its probabilities (8992)
@@ -26,12 +26,12 @@ CARE: as the door's note says of each operation. State: none. Unsafe memory oper
 from autograd.function_node_words import FnGuard
 from autograd.function_rule_kit import RuleBuild, RuleCall
 from autograd.function_rule_state import RuleStatement
-from autograd.function_rules_expr import fn_law_programs, fn_law_rule, fn_rule_words
 from autograd.program import OpsProgram
 from autograd.rule_door import RuleAsk, RuleMade, RULE_OP_BUILD, RULE_OP_INLINE
 from autograd.rule_family import RuleFamily, family_call, family_opened, rule_rows_of
 from core.member_dtypes import MEMBER_C64, MEMBER_C128
 from metricsfn.rules_discrete import DISCRETE_FIRST, fn_discrete_find, fn_discrete_state, fn_discrete_words
+from metricsfn.rules_laws import fn_law_programs, fn_law_refusal, fn_law_rule
 from metricsfn.rules_likelihood import (
     LIKELIHOOD_FIRST, fn_likelihood_find, fn_likelihood_outputs, fn_likelihood_state, fn_likelihood_words,
 )
@@ -77,7 +77,7 @@ struct LawRules(RuleFamily):
     def words(name: String) raises -> String:
         if not name.startswith("stats."):
             return String("")
-        return fn_rule_words(name) + fn_quantile_words(name) + fn_likelihood_words(name) + fn_discrete_words(name)
+        return fn_law_refusal(name) + fn_quantile_words(name) + fn_likelihood_words(name) + fn_discrete_words(name)
 
     @staticmethod
     def written(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String, extent: Int) raises -> Bool:

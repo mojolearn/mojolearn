@@ -35,7 +35,7 @@ from std.testing import TestSuite
 from autograd.ops_api import OpsSession, ops_session, ops_session_open, ops_session_close, OPS_HOST, OPS_DEVICE
 from autograd.tape import Tape, Tensor
 from autograd.rankn import ShapeN
-from autograd.import_api import ImportRules
+from autograd.import_rules import ImportRules
 from autograd.session_layer_rules import LayerRules
 from autograd.rankn_conv import rankn_max_pool1d, rankn_avg_pool1d, rankn_max_pool2d, rankn_avg_pool2d
 from autograd.nn_conv3d import Dhw, rankn_max_pool3d, rankn_avg_pool3d, rankn_adaptive_avg_pool3d

@@ -1,8 +1,8 @@
-diff --git a/autograd/spectral_api.mojo b/autograd/spectral_api.mojo
---- a/autograd/spectral_api.mojo
-+++ b/autograd/spectral_api.mojo
-@@ -187,3 +187,3 @@
-             # rfft's pass: halve the interior terms, the Hermitian pass of length n, back to the input's length
--            steps.append(_step_weight(ps.axis, ps.keep, ps.n, Float32(0.5)))
-+            steps.append(_step_weight(ps.axis, ps.keep, ps.n, Float32(1)))  # SABOTAGE w882-rfft-whole (lanes w882, w886): the middle terms are not halved, so each counts twice
-             steps.append(_step_pass(_pass(ps.axis, ps.n, min(ps.n, src_len), True, True, ps.scale), True))
+diff --git a/x_fft/fft_rule.mojo b/x_fft/fft_rule.mojo
+--- a/x_fft/fft_rule.mojo
++++ b/x_fft/fft_rule.mojo
+@@ -31,3 +31,3 @@
+         1.0, 1.0, 1.0,  # a complex pass
+-        1.0, 0.5, 1.0,  # rfft's pass
++        1.0, 1.0, 1.0,  # SABOTAGE w882-rfft-whole (lanes w882, w886): the middle terms are not halved, so each counts twice
+         1.0, 1.0, 2.0,  # irfft's pass

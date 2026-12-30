@@ -1,6 +1,6 @@
---- a/autograd/import_api.mojo
-+++ b/autograd/import_api.mojo
-@@ -746,7 +746,8 @@
+--- a/autograd/import_rules.mojo
++++ b/autograd/import_rules.mojo
+@@ -99,7 +99,8 @@
                  return False
              if saved.i1 == IMP_RECIPROCAL:
                  return k < 0

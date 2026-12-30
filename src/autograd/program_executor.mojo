@@ -20,7 +20,7 @@ from autograd.program_replay_metadata import PreparedProgramReplay
 from autograd.rankn import ShapeN
 from autograd.tape import Tensor
 from autograd.session_layer_rules import LayerRules  # session-ops
-from autograd.import_api import ImportRules
+from autograd.import_rules import ImportRules
 from autograd.rules_step_ops import StepOpRules
 from core.cast_in import CastIn
 

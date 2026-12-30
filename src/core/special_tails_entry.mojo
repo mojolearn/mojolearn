@@ -71,9 +71,10 @@ from core.special_tails_eval import (
 )
 from core.tails_plan import (
     TAILS_PLAN_WORDS, TAILS_RANK_MAX, TP_N, TP_RANK, TP_EXT, TP_OUT_F32, TP_OPS, TP_OP_WORDS, TP_MODE, TP_DTYPE, TP_DEFAULT,
-    TP_COUNT, TP_STRIDES, TP_BEYOND, TP_FOURTH, TM_ABSENT, TM_ONE, TM_SAME, TM_BROADCAST, TD_F64, TD_F32,
+    TP_COUNT, TP_BEYOND, TP_FOURTH, TM_ABSENT, TD_F64,
 )
-from core.law_codes import law_shape_count  # (lane w976: its own module: contin_laws only passes it on; tails* and special no longer rebuild on a law edit)
+from core.tails_operands import _broadcast, _np_shape, _put_operand, _put_operand_at  # (lane w1119: the special functions' entry reads them there)
+from core.law_codes import law_shape_count  # (lane w976: its own module: contin_laws only passes it on; tails* no longer rebuild on an edit of a law's body)
 from core.discrete_d64 import disc_shape_count
 from core.contin_d64 import (
     CONT_COUNT, CONT_EXPON, CONT_UNIFORM, CONT_CAUCHY, CONT_LOGISTIC, CONT_LAPLACE, CONT_GUMBEL_R, CONT_GUMBEL_L, CONT_RAYLEIGH,
@@ -296,51 +297,10 @@ def _slot_used(op: Int, k: Int) -> Bool:
     return k <= _shape_count(op)
 
 
-def _np_shape(shape: List[Int]) -> String:
-    """NumPy's spelling of a shape in its broadcast refusals: () (3,) (3,1)."""
-    var text = String("(")
-    for k in range(len(shape)):  # small-loop(an array's axes, at most eight)
-        if k > 0:
-            text += ","
-        text += String(shape[k])
-    if len(shape) == 1:
-        text += ","
-    return text + ")"
-
-
-def _broadcast(shapes: List[List[Int]]) raises -> List[Int]:
-    """NumPy's broadcast shape of the operands (aligned on the right, each axis equal or 1), or its refusal."""
-    var rank = 0
-    for k in range(len(shapes)):  # small-loop(the operands, at most five)
-        rank = max(rank, len(shapes[k]))
-    var out = List[Int](length=rank, fill=1)
-    for k in range(len(shapes)):  # small-loop(the operands)
-        var s = shapes[k].copy()
-        var off = rank - len(s)
-        for d in range(len(s)):  # small-loop(an operand's axes)
-            var e = s[d]
-            if e == 1:
-                continue
-            if out[off + d] == 1:
-                out[off + d] = e
-            elif out[off + d] != e:
-                var text = String("ValueError: operands could not be broadcast together with shapes")
-                for j in range(len(shapes)):  # small-loop(the operands)
-                    text += " " + _np_shape(shapes[j])
-                raise Error(text + " ")
-    return out^
-
-
 @always_inline
 def _dtype_at(slot: Int) -> Int:
     """The request's dtype word of an operand slot (slot 5, a third shape, is lent in `out`'s words)."""
     return _I_OUT_DTYPE if slot == 5 else _I_DTYPE + slot
-
-
-def _put_operand(mut plan: List[UInt64], k: Int, shape: List[Int], dtype: Int, result_shape: List[Int]):
-    """Operand k's plan words (the module note of core/special_tails_eval.mojo): its mode, dtype, count and the
-    element strides of its broadcast against the result's shape (0 on an axis it does not have or has as 1)."""
-    _put_operand_at(plan, TP_OPS + k * TP_OP_WORDS, shape, dtype, result_shape)
 
 
 def put_words_beyond(mut plan: List[UInt64], address: Int, dtype: Int, count: Int):
@@ -378,27 +338,6 @@ def put_probabilities(mut plan: List[UInt64], address: Int, dtype: Int, shape: L
 def put_batch(mut plan: List[UInt64], batch: List[Int], result_shape: List[Int]):
     """The plan words of poisson_binom's batch of lists (core/special_tails_eval.mojo `plan_list`)."""
     _put_operand_at(plan, TP_FOURTH, batch, MEMBER_F64, result_shape)
-
-
-def _put_operand_at(mut plan: List[UInt64], base: Int, shape: List[Int], dtype: Int, result_shape: List[Int]):
-    """`_put_operand` at the operand's first plan word."""
-    var count = f5_count(shape)
-    plan[base + TP_DTYPE] = UInt64(TD_F32 if dtype == MEMBER_F32 else TD_F64)
-    plan[base + TP_COUNT] = UInt64(count)
-    if count == 1:
-        plan[base + TP_MODE] = UInt64(TM_ONE)
-        return
-    if same_ints(shape, result_shape):
-        plan[base + TP_MODE] = UInt64(TM_SAME)
-        return
-    plan[base + TP_MODE] = UInt64(TM_BROADCAST)
-    var rank = len(result_shape)
-    var off = rank - len(shape)
-    var stride = 1
-    for back in range(len(shape)):  # small-loop(an operand's axes, last first: its row-major strides)
-        var d = len(shape) - 1 - back
-        plan[base + TP_STRIDES + off + d] = UInt64(0 if shape[d] == 1 else stride)
-        stride *= shape[d]
 
 
 def _made_there(op: Int, compute: NativeDescriptorCall, mut addresses: List[Int], mut ints: List[Int], dtype: Int,

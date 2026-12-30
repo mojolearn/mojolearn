@@ -41,8 +41,9 @@ from autograd.import_ops import (
     unary_has_gradient, binary_has_gradient,
 )
 from autograd.import_api import (
-    ImportRules, imp_unary, imp_binary, imp_where, imp_expand, imp_argmax, imp_pad, imp_cumsum, imp_gather_nd,
+    imp_unary, imp_binary, imp_where, imp_expand, imp_argmax, imp_pad, imp_cumsum, imp_gather_nd,
 )
+from autograd.import_rules import ImportRules
 from autograd.rankn_fold import rankn_max
 from sequence.ops import add
 from autograd.checks.support import check_values

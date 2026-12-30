@@ -115,7 +115,7 @@ from autograd.rankn_api import (
 )
 # The import elementwise family (lane ag-import-kernels, docs/plans/
 # MODEL_IMPORT.md 3.3): session codes 48..76 below, kernels in
-# autograd/import_ops.mojo, tape calls and ImportRules in autograd/import_api.mojo.
+# autograd/import_ops.mojo, tape calls in autograd/import_api.mojo, ImportRules in autograd/import_rules.mojo.
 from autograd.import_ops import (
     IMP_ERF, IMP_GELU_ERF, IMP_GELU_TANH, IMP_SOFTPLUS, IMP_SILU, IMP_LEAKY_RELU, IMP_ELU,
     IMP_HARD_SIGMOID, IMP_HARD_SWISH, IMP_CLIP, IMP_ABS, IMP_FLOOR, IMP_CEIL, IMP_ROUND, IMP_SIN,
@@ -123,8 +123,9 @@ from autograd.import_ops import (
     IMP_EQ, IMP_AND, IMP_OR, IMP_BOOL,
 )
 from autograd.import_api import (
-    ImportRules, imp_unary, imp_binary, imp_where, imp_expand, imp_argmax, imp_pad, imp_cumsum, imp_gather_nd,
+    imp_unary, imp_binary, imp_where, imp_expand, imp_argmax, imp_pad, imp_cumsum, imp_gather_nd,
 )
+from autograd.import_rules import ImportRules
 # Block step ops (lane x1-executor-state-and-step-ops): session codes 81..84,
 # the resident decode sessions' step bodies over session tensors.
 from sequence.exec_device import DeviceExec
@@ -145,7 +146,7 @@ from autograd.special_session import OPS_SPF_FIRST, OPS_SPF_LAST, OPS_SPF_GAMMA_
 from autograd.function_node import fn_key_of, fn_node_words  # lane w1097 (a draw's refusing node)
 from autograd.constant_operand import constant_operand  # lane w1097
 # fft-2: the spectral family (autograd/spectral_session.mojo)
-from autograd.spectral_session import OPS_SPX_FIRST, OPS_SPX_LAST, spx_session_op
+from autograd.spectral_session import OPS_SPX_FIRST, OPS_SPX_LAST, OPS_SPX_ADJOINT, spx_session_op
 # scvi-1 end
 # lane w877 begin: a public function as a node (session codes 310, 311; autograd/function_node.mojo) and the
 # derivative rules of function nodes (autograd/function_rules.mojo)
@@ -189,7 +190,8 @@ from core.c_array_block import CArrayBlock
 # was compiled into each unit that holds a session
 from autograd.function_rules import (
     fn_rule_find, fn_rule_programs, fn_rule_call_extent, fn_rule_unmet, fn_rule_failed, fn_rule_words,
-    fn_rule_net_moved, fn_rule_member, fn_rule_fit_keys, fn_rule_theta_text, fn_rule_door, member_rule_word,
+    fn_rule_net_moved, fn_rule_member, fn_rule_fit_keys, fn_rule_theta_text, fn_rule_door, fn_rule_fft_words,
+    member_rule_word,
 )
 from autograd.rule_door import (
     RULE_T_PAIRS, RULE_T_PARTS, RULE_T_VALUES, RULE_T_SOLVER, RULE_T_WARNED, RULE_T_MOVES,
@@ -3367,6 +3369,13 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         for j in range(len(hs)):  # small-loop(hs: one to five operand handles): handle metadata, no data
             if self.int_words[self._slot(hs[j])]:
                 raise Error("ValueError: ops: the operands of this operation must be floating-point tensors")
+        if len(self.tape.fft_rule) == 0 and code < OPS_SPX_ADJOINT and self.tape.is_recording():
+            # lane w1119: the first transform this tape records of a value that requires a gradient: its derivative's
+            # numbers, the FFT family's (the adjoints' nodes, from OPS_SPX_ADJOINT on, hold their own)
+            for j in range(len(x)):  # small-loop(the operands: one to five)
+                if self.tape.requires_grad(x[j]):
+                    self.tape.fft_rule = fn_rule_fft_words()
+                    break
         var t = spx_session_op(self.tape, self.ex, code, x, ints, fs)
         return self._add(t, 0, False, 0)
     # fft-2 end

@@ -12,8 +12,8 @@ came from real values.
 
 THE FOURIER FAMILY (scipy.fft), * the conjugate:
   fft, ifft, rfft,      the passes of the transform in the reverse order, each the session operation's own derivative
-  irfft and n-d forms   (autograd/spectral_api.mojo `spx_adjoint`: the steps of the tape's rule, the one derivation of these
-                        adjoints; lane w886), so a function node's gradient is the session operation's word for word
+  irfft and n-d forms   (x_fft/fft_rule.mojo, the one derivation of these adjoints, run by autograd/spectral_api.mojo
+                        `spx_adjoint`: the steps of the tape's own backward; lanes w886, w1119), so a function node's gradient is the session operation's word for word
   hfft x = irfft x*     A^T, then *;   ihfft x = (rfft x)*   *, then A^T   (their norms are the other direction's)
   dct, dst and inverses with D a scaling of the first and last place (r2r_body.mojo's definitions): I: C1^T = D C1 D^-1;
                         II^T = III D(2 at the first place; a sine: at the last one); III^T = D(1/2) II; IV^T = IV;
@@ -49,6 +49,7 @@ from autograd.rankn import ShapeN
 from autograd.function_rule_kit import (
     RuleProgram, RuleCall, RuleBuild, rule_mark, rule_axes_text, rule_number_text,
 )
+from x_fft.fft_rule import fft_adjoint_pass
 
 #: the rules' numbers in the table of autograd/function_rules.mojo: 8840 .. 8859
 comptime FN_RULE_LINEAR_FIRST = 8840
@@ -265,7 +266,7 @@ def _fourier(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         var dims = before[j].copy()
         if kinds[j] != _KIND_RFFT:
             dims.append(2)
-        v = r.backward.node(_OP_ADJOINT + kinds[j], [v], words, List[Float32](), ShapeN.of(dims))
+        v = r.backward.node(_OP_ADJOINT + kinds[j], [v], words, fft_adjoint_pass(kinds[j]), ShapeN.of(dims))
     if hermitian_in:
         v = _conjugate(r.backward, v)
     if not real_in and x_real:

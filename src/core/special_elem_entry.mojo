@@ -19,8 +19,8 @@ library two units of their own compile them, and this file's compiles lane w744'
 
 WHY A TABLE BESIDE `mojolearn.special.functions.v1` (core/special_fn_entry.mojo): that one's request holds two operands
 and one result, and FunctionTransformer instantiates its whole range of codes. The admission's pieces are shared: the
-plan, the broadcast, the operands and the uploads are the tails table's (core/special_tails_entry.mojo,
-special_tails_eval.mojo, tails_request.mojo).
+plan, the broadcast, the operands and the uploads are the tails table's (core/tails_operands.mojo, tails_plan.mojo,
+tails_request.mojo), whose entry and laws this file does not compile.
 
 THE REQUEST (borrowed until return; SPECIAL_ELEM_ADDRESSES / _INTS / _FLOATS):
   addresses  0, 1, 2 the operands in SciPy's order, 3 out (0: not given; device memory when its dtype word carries
@@ -113,7 +113,7 @@ from core.special_elem_call import (
 from core.special_gamma_d64 import sx_beta, sx_binom, sx_gamma, sx_multigammaln_lead
 from core.words_up import _bytes_up, TailsP
 from core.same_ints import same_ints
-from core.special_tails_entry import _broadcast, _np_shape, _put_operand
+from core.tails_operands import _broadcast, _np_shape, _put_operand
 from core.tails_plan import (
     TAILS_OPERANDS, TAILS_PLAN_WORDS, TAILS_RANK_MAX, TD_F64, TM_ABSENT, TP_COUNT, TP_DEFAULT, TP_DTYPE,
     TP_C0, TP_C1, TP_EXT, TP_FLAG, TP_MODE, TP_N, TP_OPS, TP_OP_WORDS, TP_OUT_F32, TP_RANK, TP_SEED,

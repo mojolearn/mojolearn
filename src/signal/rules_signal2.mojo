@@ -92,6 +92,7 @@ from autograd.function_rule_kit import (
 from autograd.rankn import ShapeN
 from autograd.rule_text import rule_value_text
 from signal.rules_linear import rule_filter_back as _filter_back  # (the filters' one adjoint)
+from x_fft.fft_rule import fft_adjoint_pass  # (the transforms' one derivative: the numbers each adjoint's node holds)
 
 #: the rules' numbers in the table of autograd/function_rules.mojo: 8930 .. 8949
 comptime FN_RULE_SIGNAL2_FIRST = 8930
@@ -1244,7 +1245,7 @@ def _resample(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         v = _rows(p, g, axis)
         var lines = p.dim(v, 0)
         var half = num // 2 + 1
-        v = p.node(_OP_IRFFT_BACK, [v], [0, 1, num, lines, half], List[Float32](), ShapeN.of([lines, half, 2]))
+        v = p.node(_OP_IRFFT_BACK, [v], [0, 1, num, lines, half], fft_adjoint_pass(3), ShapeN.of([lines, half, 2]))
         v = p.narrow(v, 1, 0, shared // 2 + 1)
         if even and num != n:
             # the frequency half of the shorter length: a pair joined in it, or split over the longer one
@@ -1260,12 +1261,12 @@ def _resample(call: RuleCall, mut r: RuleBuild) raises -> Bool:
                 folded = p.scale(p.add(weights, other), Float32(0.5))
             v = p.mul(v, p.reshape(p.narrow(folded, 0, 0, kept), [1, kept, 1]))
         v = p.scale(v, size)
-        v = p.node(_OP_RFFT_BACK, [v], [0, 1, n, lines, n], List[Float32](), ShapeN.of([lines, n]))
+        v = p.node(_OP_RFFT_BACK, [v], [0, 1, n, lines, n], fft_adjoint_pass(2), ShapeN.of([lines, n]))
         v = _unrows(p, v, shape, axis)
     else:
         v = _pair_rows(p, g, axis)
         var lines = p.dim(v, 0)
-        v = p.node(_OP_IFFT_BACK, [v], [0, 1, num, lines, num], List[Float32](), ShapeN.of([lines, num, 2]))
+        v = p.node(_OP_IFFT_BACK, [v], [0, 1, num, lines, num], fft_adjoint_pass(1), ShapeN.of([lines, num, 2]))
         var negative = (shared - 1) // 2
         var parts = List[Int]()
         parts.append(p.narrow(v, 1, 0, (shared + 1) // 2))
@@ -1290,7 +1291,7 @@ def _resample(call: RuleCall, mut r: RuleBuild) raises -> Bool:
             v = p.mul(v, p.reshape(weights, [1, n, 1]))
         v = p.scale(v, size)
         if call.text("domain", String("time")) != "freq":
-            v = p.node(_OP_FFT_BACK, [v], [0, 1, n, lines, n], List[Float32](), ShapeN.of([lines, n, 2]))
+            v = p.node(_OP_FFT_BACK, [v], [0, 1, n, lines, n], fft_adjoint_pass(0), ShapeN.of([lines, n, 2]))
         v = _unpair_rows(p, v, shape, axis)
         if not pairs:
             v = _part(p, v, 0)
@@ -1413,9 +1414,9 @@ def _segments_back(mut p: RuleProgram, v: Int, seg: _Segments, factor: Int, n: I
     var words: List[Int] = [0, 2, seg.nfft, lines, seg.count, seg.size]
     var w: Int
     if seg.onesided:
-        w = p.node(_OP_RFFT_BACK, [v], words, List[Float32](), ShapeN.of([lines, seg.count, seg.size]))
+        w = p.node(_OP_RFFT_BACK, [v], words, fft_adjoint_pass(2), ShapeN.of([lines, seg.count, seg.size]))
     else:
-        w = p.node(_OP_FFT_BACK, [v], words, List[Float32](), ShapeN.of([lines, seg.count, seg.size, 2]))
+        w = p.node(_OP_FFT_BACK, [v], words, fft_adjoint_pass(0), ShapeN.of([lines, seg.count, seg.size, 2]))
         w = _part(p, w, 0)
     w = p.mul(w, factor)
     if seg.trend.byte_length() > 0:
@@ -1717,10 +1718,10 @@ def _istft(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var words: List[Int] = [0, 2, cut.nfft, lines, count, frequencies]
     var answer = ShapeN.of([lines, count, frequencies, 2])
     if onesided:
-        v = p.node(_OP_IRFFT_BACK, [v], words, List[Float32](), answer)
+        v = p.node(_OP_IRFFT_BACK, [v], words, fft_adjoint_pass(3), answer)
     else:
         v = p.permute(p.reshape(v, [lines, parts, count, cut.nfft]), [0, 2, 3, 1])
-        v = p.node(_OP_IFFT_BACK, [v], words, List[Float32](), answer)
+        v = p.node(_OP_IFFT_BACK, [v], words, fft_adjoint_pass(1), answer)
     v = p.reshape(p.permute(v, [0, 2, 1, 3]), call.in_shapes[0].dims())
     r.give(0, v)
     return True

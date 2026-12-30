@@ -10,8 +10,8 @@
 #   264 afno2d(x, w1, b1, w2, b2)                                  autograd/spectral_afno.mojo afno2d_forward
 #       ints [num_blocks]; floats [sparsity_threshold, hard_thresholding_fraction]
 #   265 .. 268 the adjoint of 260 .. 263 over one axis             autograd/spectral_api.mojo spx_adjoint
-#       ints [norm, axis, length, the logical dims of the transform's input...]; the tensor is the gradient of the
-#       transform's output. No public method: the backward programs of the fft functions hold it
+#       ints [norm, axis, length, the logical dims of the transform's input...]; floats the three numbers of the pass's
+#       derivative (x_fft/fft_rule.mojo `fft_adjoint_pass`); the tensor is the gradient of the transform's output. No public method: the backward programs of the fft functions hold it
 #       (signal/rules_linear.mojo), so those functions and the operations above have one derivative.
 # 269 reserved.
 from sequence.exec_trait import Exec
@@ -79,10 +79,10 @@ def spx_session_op[E: Exec](
             raise Error("ValueError: ops: afno2d takes (x, w1, b1, w2, b2), num_blocks and two floats")
         return afno2d_forward(tape, ex, x[0], x[1], x[2], x[3], x[4], ints[0], fs[0], fs[1])
     if code >= OPS_SPX_ADJOINT and code <= OPS_SPX_ADJOINT_LAST:
-        if len(x) != 1 or len(fs) != 0 or len(ints) < 4:
-            raise Error("ValueError: ops: " + name + " takes one tensor and its axis words")
+        if len(x) != 1 or len(fs) != 3 or len(ints) < 4:
+            raise Error("ValueError: ops: " + name + " takes one tensor, its axis words and the three numbers of its pass")
         var dims = List[Int](capacity=len(ints) - 3)
         for i in range(3, len(ints)):  # driver-loop: over the logical axes (at most 8)
             dims.append(ints[i])
-        return spx_adjoint(tape, ex, code - OPS_SPX_ADJOINT, x[0], dims, ints[1], ints[2], ints[0])
+        return spx_adjoint(tape, ex, code - OPS_SPX_ADJOINT, x[0], dims, ints[1], ints[2], ints[0], fs)
     raise Error("ops: unknown operation code " + String(code))

@@ -52,9 +52,9 @@ from core.fn_entry_kit import fn_text
 from core.fn_f5_shared import F5IntPtr, f5_rank_shape, f5_count, f5_field, f5_addr, f5_mint
 from core.seed_none import seed_of_none, SEED_NONE_SAMPLER
 from core.special_tails_entry import (
-    _broadcast, _dist_name, _np_shape, _put_operand, _shape_count, _shape_in_scale, _third_shape,
-    put_batch, put_fourth, put_probabilities,
+    _dist_name, _shape_count, _shape_in_scale, _third_shape, put_batch, put_fourth, put_probabilities,
 )
+from core.tails_operands import _broadcast, _np_shape, _put_operand
 from core.special_tails_eval import (
     TailsP, _dist_ok, dist_discrete, dist_third, ST_DIST_BASE, ST_DISC_MORE,
     ST_DISC_LAST, ST_DIST_COUNT, ST_LEVY_STABLE, ST_MORE, ST_POISSON_BINOM, ST_T, dist_fourth, plan_fourth,

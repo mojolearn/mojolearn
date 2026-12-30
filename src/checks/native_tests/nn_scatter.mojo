@@ -37,7 +37,7 @@ from autograd.tape import Tape, Tensor
 from autograd.ops import AXIS_ALL
 from autograd.rankn import ShapeN
 from autograd.rankn_api import rn_as_shape, rn_shape
-from autograd.import_api import ImportRules
+from autograd.import_rules import ImportRules
 from autograd.nn_scatter import nn_scatter_add, nn_segment, SEGMENT_SUM, SEGMENT_MEAN, SEGMENT_MAX, segment_op_name
 from sequence.ops import FP
 from sequence.exec_trait import Exec

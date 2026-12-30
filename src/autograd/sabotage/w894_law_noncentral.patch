@@ -1,7 +1,7 @@
-diff --git a/autograd/function_rules_laws.mojo b/autograd/function_rules_laws.mojo
---- a/autograd/function_rules_laws.mojo
-+++ b/autograd/function_rules_laws.mojo
-@@ -155,3 +155,3 @@
+diff --git a/metricsfn/rules_laws_table.mojo b/metricsfn/rules_laws_table.mojo
+--- a/metricsfn/rules_laws_table.mojo
++++ b/metricsfn/rules_laws_table.mojo
+@@ -158,3 +158,3 @@
  nakagami|nu-|nu*log(nu)+xlogy(2*nu-1,X)-nu*X*X-lgamma(nu)||2*nu-1
 -ncf|dfn--,dfd--,nc|:W=dfd+dfn*X;P=dfn/(dfn+2)*exp(ncf.logpdf(X*dfn/(dfn+2),dfn+2,dfd,nc)-ncf.logpdf(X,dfn,dfd,nc));where(eq(dfn,2),0,(0.5*dfn-1)/X)-0.5*(dfn+dfd)*dfn/W+0.5*nc*dfd*where(eq(X,0),(dfn+dfd)/dfd,P/X)/W&0.5*P-0.5|r:W=dfd+dfn*X;P=dfn/(dfn+2)*exp(ncf.logpdf(X*dfn/(dfn+2),dfn+2,dfd,nc)-ncf.logpdf(X,dfn,dfd,nc));(X-P*W/dfn)/dfd|0.5*dfn-1
 +ncf|dfn--,dfd--,nc|:W=dfd+dfn*X;P=exp(ncf.logpdf(X*dfn/(dfn+2),dfn+2,dfd,nc)-ncf.logpdf(X,dfn,dfd,nc));where(eq(dfn,2),0,(0.5*dfn-1)/X)-0.5*(dfn+dfd)*dfn/W+0.5*nc*dfd*where(eq(X,0),(dfn+dfd)/dfd,P/X)/W&0.5*P-0.5|r:W=dfd+dfn*X;P=exp(ncf.logpdf(X*dfn/(dfn+2),dfn+2,dfd,nc)-ncf.logpdf(X,dfn,dfd,nc));(X-P*W/dfn)/dfd|0.5*dfn-1

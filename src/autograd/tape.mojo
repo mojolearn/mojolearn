@@ -501,6 +501,11 @@ struct Tape(Movable):
     # Lane w1059 (`keep_operand`): pairs (node y, node x), y's backward reads x's value though x is no input of y.
     # Cleared by reset; empty in a graph without a checkpointed segment or scan.
     var _kept_operands: List[Int]
+    # Lane w1119: what the backward of a recorded Fourier transform is made of, the FFT family's numbers
+    # (x_fft/fft_rule.mojo; the tape reads none of them: autograd/spectral_api.mojo writes them into its nodes). Given by
+    # who records the first transform (autograd/function_rules.mojo `fn_rule_fft_words`), empty until then; reset() keeps
+    # them, as they are the same for every graph.
+    var fft_rule: List[Float32]
 
     def __init__(out self):
         self._nodes = List[_Node]()
@@ -526,6 +531,7 @@ struct Tape(Movable):
         self._recorded_live = False
         self._copied = False
         self._kept_operands = List[Int]()
+        self.fft_rule = List[Float32]()
 
     def no_grad(mut self):
         """Enter inference mode: later operations keep no graph or gradients.

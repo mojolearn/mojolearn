@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The backward of `Session.attention`'s masked softmax node (lane nn-blocks-qkv, 2026-11-25), registered in
-ImportRules (autograd/import_api.mojo, its nn-blocks-qkv group), so every rule set built on it differentiates
+ImportRules (autograd/import_rules.mojo, its nn-blocks-qkv group), so every rule set built on it differentiates
 attention: the session's scalar and seeded backward, `vjp`, `Program.fit` (StepOpRules), the custom-backward
 wrapper (CbwRules) and a Sequential's ModelRules. A recorded (create_graph) backward refuses it by name, as it
 refuses every custom-rule node (the batched products included): autograd/higher_ops.mojo higher_family.

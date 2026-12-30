@@ -19,18 +19,14 @@
 #   irfft       complex (..., 2) -> real (...), the last transformed axis has n points
 # `axes` index the logical array (the pair axis is not counted); `s` crops or zero-pads each axis to its length.
 #
-# THE RULES (tag 206, SpectralRules, answered from ImportRules' range after every older tag). For a complex-linear
-# map y = A x the gradient of a real loss is x_bar = A^H y_bar (the gradient pair holds dL/dre, dL/dim; PyTorch's
-# convention), so each pass's adjoint is a pass, run in the reverse order:
-#   a complex pass of length n and scale s          the opposite direction, length n, the same scale s, then the
-#                                                   axis cropped or zero-padded back to the input's length
-#   rfft's pass (real in, n // 2 + 1 terms kept)    the interior terms halved (OP_SPX_WEIGHT 0.5: the zero and
-#                                                   Nyquist terms are counted once), then irfft's pass of length n,
-#                                                   scale s, then the axis back to the input's length
-#   irfft's pass (n real points out)                rfft's pass of length n, scale s, the interior terms doubled
-#                                                   (OP_SPX_WEIGHT 2), then the axis back to the input's terms
-# Every rule step writes every word of its destination (zeroed_destination False). A second-order backward refuses
-# the tag by name (autograd/higher_ops.mojo).
+# THE BACKWARD (tag 206, SpectralRules, answered from ImportRules' range after every older tag). A transform is linear, so
+# its backward is passes too, run in the reverse order: WHICH ones is the FFT family's rule (x_fft/fft_rule.mojo, whose
+# note has the mathematics), three numbers a pass that this module is handed and runs (`spx_adjoint_steps`): the direction, and
+# the weights of the interior terms (OP_SPX_WEIGHT) before and after. No derivative of a transform is stated here (lane
+# w1119: it was, and an edit of it rebuilt every library that holds a tape). A recorded node keeps its numbers in its
+# saved words f0 .. f5 (`_pack_saved`), from `Tape.fft_rule`; a node of the adjoint (session codes 265 .. 268) is given its own
+# by the program that holds it. Every step writes every word of its destination (zeroed_destination False). A
+# second-order backward refuses the tag by name (autograd/higher_ops.mojo).
 #
 # Nothing here loops on the host over data: per pass, one launch per step over every line; the host loops are over
 # the passes (the transformed axes) and the radix stages (the plan's structure).
@@ -170,31 +166,31 @@ def spx_forward_steps(kind: Int, plan: SpxPlan) -> List[SpxStep]:
     return steps^
 
 
-def spx_adjoint_steps(kind: Int, plan: SpxPlan) -> List[SpxStep]:
-    """The rule's steps (module note), the passes in reverse order."""
+def spx_adjoint_steps(kind: Int, plan: SpxPlan, saved: Args) -> List[SpxStep]:
+    """The steps of a backward, the passes in reverse order, by the rule's numbers in the node's saved words (module note, THE
+    BACKWARD): f0 .. f2 a complex pass's (direction, weight before, weight after), f3 .. f5 those of the pass that reads or
+    writes real values. A pass goes back from what it wrote to what it read, over the same length with the same scale, and the
+    axis to the input's length."""
     var steps = List[SpxStep]()
     var first = 0
     var last = len(plan.passes) - 1
     for i in range(last, -1, -1):  # driver-loop: over the passes, last to first
         ref ps = plan.passes[i]
         var src_len = plan.before[i][ps.axis]
-        if kind == SPX_RFFT and i == first:
-            # rfft's pass: halve the interior terms, the Hermitian pass of length n, back to the input's length
-            steps.append(_step_weight(ps.axis, ps.keep, ps.n, Float32(0.5)))
-            steps.append(_step_pass(_pass(ps.axis, ps.n, min(ps.n, src_len), True, True, ps.scale), True))
-            if src_len > ps.n:
-                steps.append(_step_resize(ps.axis, src_len))
-        elif kind == SPX_IRFFT and i == last:
-            # irfft's pass: rfft's pass of length n, the interior terms doubled, back to the input's terms
-            var h = ps.n // 2 + 1
-            steps.append(_step_pass(_pass(ps.axis, ps.n, h, False, False, ps.scale), False))
-            steps.append(_step_weight(ps.axis, h, ps.n, Float32(2)))
-            if src_len != h:
-                steps.append(_step_resize(ps.axis, src_len))
-        else:
-            steps.append(_step_pass(_pass(ps.axis, ps.n, min(ps.n, src_len), not ps.inverse, False, ps.scale), False))
-            if src_len > ps.n:
-                steps.append(_step_resize(ps.axis, src_len))
+        var real_in = kind == SPX_RFFT and i == first
+        var real_out = kind == SPX_IRFFT and i == last
+        var real = real_in or real_out
+        var turned = (saved.f3 if real else saved.f0) != Float32(0)
+        var before = saved.f4 if real else saved.f1
+        var after = saved.f5 if real else saved.f2
+        var keep = ps.n // 2 + 1 if real_out else min(ps.n, src_len)
+        if before != Float32(1):
+            steps.append(_step_weight(ps.axis, ps.keep, ps.n, before))
+        steps.append(_step_pass(_pass(ps.axis, ps.n, keep, ps.inverse != turned, real_in, ps.scale), real_in))
+        if after != Float32(1):
+            steps.append(_step_weight(ps.axis, keep, ps.n, after))
+        if src_len != keep:
+            steps.append(_step_resize(ps.axis, src_len))
     return steps^
 
 
@@ -430,8 +426,27 @@ def spx_execute[E: Exec](mut ex: E, steps: List[SpxStep], src: FP, src_real: Boo
 # ---------------------------------------------------------------- the saved words
 
 
+#: the numbers of the FFT family's rule: three a pass, a complex pass, rfft's, irfft's (x_fft/fft_rule.mojo THE NUMBERS)
+comptime SPX_RULE_WORDS = 9
+
+
+def _put_rule(mut a: Args, kind: Int, rule: List[Float32]):
+    """The rule's numbers for transform `kind` into a node's saved words (`spx_adjoint_steps`); a tape that was given none
+    (the transform of a constant) leaves them 0, which a backward refuses."""
+    if len(rule) != SPX_RULE_WORDS:
+        return
+    var real = 3 if kind == SPX_RFFT else (6 if kind == SPX_IRFFT else 0)
+    a.f0 = rule[0]
+    a.f1 = rule[1]
+    a.f2 = rule[2]
+    a.f3 = rule[real]
+    a.f4 = rule[real + 1]
+    a.f5 = rule[real + 2]
+
+
 def _pack_saved(kind: Int, norm: Int, dims: List[Int], axes: List[Int], s: List[Int]) -> Args:
-    """i0 kind, i1 norm, i2 rank, i3 axes count, i4..i6 axis | (length << 4), i7..i10 two dims each."""
+    """i0 kind, i1 norm, i2 rank, i3 axes count, i4..i6 axis | (length << 4), i7..i10 two dims each; f0..f5 the rule's
+    numbers (`_put_rule`)."""
     var a = Args()
     a.i0 = kind
     a.i1 = norm
@@ -532,17 +547,21 @@ def spx_transform[E: Exec](mut tape: Tape, mut ex: E, kind: Int, x: Tensor, axes
     var src = tape.value_of(ex, x)
     spx_execute[E](ex, steps, src, not complex_in, dims, output)
     var saved = _pack_saved(kind, norm, dims, axes, s)
+    _put_rule(saved, kind, tape.fft_rule)
     return tape.custom_nd(ex, [x], output, out_shape, SPX_TAG, saved)
 
 
 def spx_adjoint[E: Exec](mut tape: Tape, mut ex: E, kind: Int, g: Tensor, dims: List[Int], axis: Int, n: Int,
-                         norm: Int) raises -> Tensor:
+                         norm: Int, rule: List[Float32]) raises -> Tensor:
     """THE DERIVATIVE of transform `kind` as an operation (lane w886): g, the gradient of the output of the length-n
     pass over logical axis `axis` of an array of `dims`, to the gradient of its input, by the very steps the tape's rule
-    runs (`spx_adjoint_steps`). The backward programs of the `fft` functions hold one per transformed axis
+    runs (`spx_adjoint_steps`). `rule`: the pass's three numbers (x_fft/fft_rule.mojo `fft_adjoint_pass`), which the program
+    that holds the node states. The backward programs of the `fft` functions hold one per transformed axis
     (signal/rules_linear.mojo), in the order of the rule's passes, so their words are the words of a backward
     through spx_transform. It is linear: its own rule is the transform (tag 206, kind + SPX_ADJOINT)."""
     var name = spx_name(kind) + " adjoint"
+    if len(rule) != 3:
+        raise Error("ValueError: ops: " + name + " takes the three numbers of its pass")
     if kind < SPX_FFT or kind > SPX_IRFFT or norm < SPX_NORM_BACKWARD or norm > SPX_NORM_FORWARD:
         raise Error("ValueError: ops: " + name + ": malformed words")
     var rank = len(dims)
@@ -570,16 +589,22 @@ def spx_adjoint[E: Exec](mut tape: Tape, mut ex: E, kind: Int, g: Tensor, dims: 
         out_full.append(2)
     var out_shape = ShapeN.of(out_full)
     var output = tape.reserve(ex, out_shape.count())
-    var steps = spx_adjoint_steps(kind, plan)
+    var saved = _pack_saved(kind + SPX_ADJOINT, norm, dims, axes, s)
+    saved.f0 = rule[0]
+    saved.f1 = rule[1]
+    saved.f2 = rule[2]
+    saved.f3 = rule[0]
+    saved.f4 = rule[1]
+    saved.f5 = rule[2]
+    var steps = spx_adjoint_steps(kind, plan, saved)
     var src = tape.value_of(ex, g)
     spx_execute(ex, steps, src, kind == SPX_IRFFT, plan.out_dims, output)
-    var saved = _pack_saved(kind + SPX_ADJOINT, norm, dims, axes, s)
     return tape.custom_nd(ex, [g], output, out_shape, SPX_TAG, saved)
 
 
 @fieldwise_init
 struct SpectralRules(BackwardRules, ImplicitlyCopyable, Movable):
-    """The VJP of the tape transforms (tag 206, saved kinds 0..3): the adjoint steps of the module note; and of
+    """The VJP of the tape transforms (tag 206, saved kinds 0..3): the steps the node's rule numbers say; and of
     AFNO2D's spectral MLP node (saved kind SPX_AFNO_KIND, autograd/spectral_afno_rules.mojo); and of `spx_adjoint`
     (saved kinds SPX_ADJOINT..), which is the transform."""
 
@@ -628,6 +653,9 @@ struct SpectralRules(BackwardRules, ImplicitlyCopyable, Movable):
             var transform = spx_plan(kind, saved.i1, dims, axes, s)
             spx_execute(ex, spx_forward_steps(kind, transform), upstream, kind == SPX_RFFT, dims, gradients[0])
             return
+        if saved.f1 == Float32(0):
+            raise Error("RuntimeError: mojolearn: internal error: a Fourier transform was recorded on a tape without the numbers "
+                        + "of its derivative (Tape.fft_rule)")
         var plan = spx_plan(kind, saved.i1, dims, axes, s)
-        var steps = spx_adjoint_steps(kind, plan)
+        var steps = spx_adjoint_steps(kind, plan, saved)
         spx_execute(ex, steps, upstream, kind == SPX_IRFFT, plan.out_dims, gradients[0])

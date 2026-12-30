@@ -445,7 +445,7 @@ Joined by lane w927 (2026-12-25; written, not compiled, not run), each group's n
 
 *r1 and r2: done by lane w881 (2026-12-25); written, not compiled, not run.* A derivative is a line of text, not code:
 `src/autograd/function_rules_special.mojo` holds one row a function (each argument's partial derivative as an
-expression) and `src/autograd/function_rules_laws.mojo` one row a law (its log density, and the function of X and the
+expression) and `src/metricsfn/rules_laws_table.mojo` one row a law (its log density, and the function of X and the
 shapes its distribution function depends on). `src/autograd/function_rules_expr.mojo` turns a row into the backward
 program: it parses the expression, differentiates where the row gives a density, keeps each node once, writes only the
 nodes a gradient reads, and sums over broadcast axes. It uses session operations, and the library's own functions as
@@ -461,7 +461,7 @@ function nodes where the session has none (a Bessel function of the next order, 
   logpdf and pdf of the 104 whose density has a closed derivative. Shapes: the module's note says which are refused and why,
   and what the derivative is at an end, a pole or a corner of the support. Audited row by row by lane w894
   (`~/mojolearn-evidence/w894/audit.tsv`).
-- The discrete laws' logpmf and pmf (lane w894): the second table of `function_rules_laws.mojo`, by the same rule, in every
+- The discrete laws' logpmf and pmf (lane w894): the second table of `metricsfn/rules_laws_table.mojo`, by the same rule, in every
   parameter that is not a whole number (15 of the 21 laws; poisson_binom's p in `function_rules_stats.mojo`); zipf and
   zipfian in a and nchypergeom_wallenius in odds have no closed derivative.
 - Decided by: the 29 verify tests `identity.w881.gradient-*` and `identity.w893.gradient-*`

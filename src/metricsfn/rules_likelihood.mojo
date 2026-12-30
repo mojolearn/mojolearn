@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE LIKELIHOOD, THE MOMENTS AND THE FIT OF A CONTINUOUS DISTRIBUTION (lane w1106, 2026-12-29; docs/plans/
 SCIENTIFIC_COMPOSITION.md part (d) T4): one statement each (autograd/function_rule_state.mojo) for nnlf, moment, expect and fit
-of every law of autograd/function_rules_laws.mojo LAW_RULES.
+of every law of metricsfn/rules_laws_table.mojo LAW_RULES.
 
   nnlf(theta, x)    minus the sum of logpdf(x, shapes, loc, scale), theta's entries in that order: the law's own rule
   moment(n)         E (loc + scale Z)^n = the sum over k of C(n, k) loc^(n-k) scale^k R_k, R_k the standard law's k-th raw moment:
@@ -36,8 +36,9 @@ CARE: once per node, output and set of shapes; the loops are over shapes and an 
 from autograd.function_rule_kit import RuleCall, RULE_EQ, RULE_LE
 from autograd.function_rule_state import RuleStatement, stated_number
 from autograd.function_rules_expr import RuleGraph, rule_array_names, rule_build, rule_cut, rule_diff, rule_row
-from autograd.function_rules_laws import LAW_RULES
 from autograd.function_rule_steps import rule_lowered
+from metricsfn.rules_laws import law_named
+from metricsfn.rules_laws_table import LAW_RULES
 
 comptime LIKELIHOOD_FIRST = 20000
 comptime _NNLF = 20000
@@ -138,7 +139,7 @@ def fn_likelihood_state(rule: Int, call: RuleCall, mut s: RuleStatement) raises 
     var row = String("")
     if rule_row(LAW_RULES, law, row) < 0:
         return -1
-    var columns = rule_cut(row, ord("|"))
+    var columns = rule_cut(law_named(row), ord("|"))
     var shapes = rule_array_names(columns[1])
     if rule == _FIT:
         return _fit(call, s, law, columns, shapes)

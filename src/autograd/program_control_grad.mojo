@@ -13,7 +13,7 @@ from autograd.control_replay_metadata import ControlReplay
 from autograd.cast_ops import upload_cast, upload_cast_i32
 from autograd.tape import Tape
 from autograd.session_layer_rules import LayerRules  # session-ops
-from autograd.import_api import ImportRules
+from autograd.import_rules import ImportRules
 from autograd.program_io import ProgramInput, HostArray
 from autograd.rankn import ShapeN
 

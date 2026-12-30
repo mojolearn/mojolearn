@@ -35,6 +35,7 @@ from autograd.function_rule_kit import RuleCall, RULE_LE
 from autograd.function_rule_state import RuleStatement, stated_number
 from autograd.function_rule_steps import _counting
 from autograd.rule_text import rule_array_names, rule_cut, rule_row
+from metricsfn.rules_laws import law_named
 
 comptime DISCRETE_FIRST = 20100
 comptime _CDF = 20100
@@ -182,7 +183,7 @@ def fn_discrete_state(rule: Int, call: RuleCall, mut s: RuleStatement) raises ->
     var row = String("")
     if rule_row(DISCRETE_RULES, law, row) < 0:
         return -1
-    var columns = rule_cut(row, ord("|"))
+    var columns = rule_cut(law_named(row), ord("|"))
     var names = rule_array_names(columns[1])
     var marks = rule_cut(columns[1], ord(","))
     var values = List[Int]()

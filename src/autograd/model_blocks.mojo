@@ -98,7 +98,8 @@ from autograd.transformer_primitives import graph_transformer_linear
 from autograd.lm_head_v2_graph import graph_lm_head_v2
 from autograd.lm_head_v2_op import LM_HEAD_V2_TAG
 from autograd.rules_step_ops import StepOpRules
-from autograd.import_api import ImportRules, imp_unary, imp_binary, imp_where, imp_gather_nd
+from autograd.import_api import imp_unary, imp_binary, imp_where, imp_gather_nd
+from autograd.import_rules import ImportRules
 from autograd.import_ops import IMP_SILU, IMP_GELU_ERF, IMP_GELU_TANH, IMP_SOFTPLUS, IMP_GT, IMP_GE, IMP_OR
 from autograd.rules_recurrent import RecurrentRules, RNN_LINEAR, RNN_LAYER, RNN_LAST_STEP, rnn_scan_op
 from autograd.rankn_conv import rankn_batch_norm
@@ -153,6 +154,7 @@ from autograd.nn_layers3d import (
     nn_layers3d_forward,
 )
 # fft-3: AFNO2D, code 82 (autograd/nn_afno.mojo)
+from autograd.function_rules import fn_rule_fft_words
 from autograd.nn_afno import (
     is_nn_afno, nn_afno_shape, nn_afno_sizes, nn_afno_names, nn_afno_bounds, nn_afno_dims, nn_afno_forward,
 )
@@ -1198,6 +1200,8 @@ def block_forward[E: Exec](
         return rankn_flip(tape, ex, h, flip_sample_mask(a0, cur.ndim, "model") << 1)
     # fft-3: after every code of before (flip's included)
     if is_nn_afno(code):
+        if len(tape.fft_rule) == 0 and tape.is_recording():
+            tape.fft_rule = fn_rule_fft_words()  # lane w1119: its transforms' derivative, the FFT family's, once per tape
         return nn_afno_forward(tape, ex, code, xargs, i, f, cur, P, Gr, off, h, train)
     # nn-extra: after every code of before (afno2d's included)
     if is_nn_extra(code):

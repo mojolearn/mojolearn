@@ -27,7 +27,7 @@ from core.member_schema_types import SCHEMA_VALUE_NONE
 from autograd.function_node_words import FnGuard
 from autograd.function_rule_kit import RuleBuild, RuleCall
 from autograd.function_rule_state import RuleStatement
-from autograd.function_rules_expr import fn_row_programs, fn_rule_words, fn_special_programs, fn_special_rule
+from autograd.function_rules_expr import fn_row_programs, fn_special_programs, fn_special_rule, fn_special_words
 from autograd.nn_cbw import _split_nodes
 from autograd.program import OpsProgram
 from autograd.rule_door import RuleAsk, RuleMade, RULE_OP_BUILD
@@ -77,7 +77,7 @@ struct SpecialRules(RuleFamily):
     def words(name: String) raises -> String:
         if not name.startswith("special."):
             return fn_special_written_words(name)
-        return fn_rule_words(name) + fn_special_written_words(name) + fn_orders_words(name)
+        return fn_special_words(name) + fn_special_written_words(name) + fn_orders_words(name)
 
     @staticmethod
     def inlines(rule: Int) -> Bool:

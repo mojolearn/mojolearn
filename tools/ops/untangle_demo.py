@@ -245,10 +245,8 @@ EDITS = {"param": edit_param, "estimator": edit_estimator, "family": edit_family
 
 RIDGE_FILE, RIDGE_OLD, RIDGE_NEW = ("src/x_linear/ridge.mojo", "fa(ld(fw, mm + j * d + j), alpha)",
                                     "fa(alpha, ld(fw, mm + j * d + j))")
-#: the reverse of irfft's pass (autograd/spectral_api.mojo `spx_adjoint_steps`): the interior terms' weight
-FFT_FILE, FFT_OLD, FFT_NEW = ("src/autograd/spectral_api.mojo",
-                              "steps.append(_step_weight(ps.axis, h, ps.n, Float32(2)))",
-                              "steps.append(_step_weight(ps.axis, h, ps.n, Float32(4)))")
+#: the derivative of irfft's pass (x_fft/fft_rule.mojo THE NUMBERS): the interior terms' weight
+FFT_FILE, FFT_OLD, FFT_NEW = ("src/x_fft/fft_rule.mojo", "1.0, 1.0, 2.0,  # irfft's pass", "1.0, 1.0, 4.0,  # irfft's pass")
 FAST_FILE, FAST_OLD, FAST_NEW = "src/x_linear/huber_fast.mojo", "comptime HF_TRIES = 40\n", "comptime HF_TRIES = 41\n"
 #: the conformance fixture the `fixture` scenario changes, and its edit (its y's last value)
 FIXTURE = "fields"
@@ -261,7 +259,7 @@ LAW_SCHEMAS = ("src/core/schema/functions/stats_%s.json", "src/core/schema/funct
 LAW_CASES = "src/capi/tests/function_conformance_stats_laws.json"
 NEW_LAW_CASES = "src/capi/tests/function_conformance_untangle_demo.json"
 LAW_CODES, LAW_BODY, LAW_RULES = ("src/core/law_codes.mojo", "src/core/law_maps_more.mojo",
-                                  "src/autograd/function_rules_laws.mojo")
+                                  "src/metricsfn/rules_laws_table.mojo")
 LAW_RULES_END = '"""\n\ncomptime MASS_RULES: StaticString = """\n'
 #: the added verify test is this one with another max_iter, in a file of its own
 TEST_FILE, TEST_NAME = VUD.DEFAULT_FILE, "identity.x-lasso-lars-cv"
@@ -357,10 +355,11 @@ HEALTH = {
     # (the front finds a function by its path; the units of the copied law's tables: its methods', its fit's)
     "distribution": Example("Add a statistical distribution", edit_distribution, True, _of_the_laws,
                             ("front", "distsmore", "statfit"), ("distsmore", "statfit")),
-    # the rule belongs to the transform's family: a neural unit that holds it is counted. The session runtime differentiates
-    # through it today, and a session's tests run there
-    "fft_rule": Example("Change an FFT derivative rule", edit_fft_rule, False, lambda u: u == "signal", ("nnrt",),
-                        ("nnsession",)),
+    # the rule belongs to the transform's family and is compiled by its unit (lane w1119: it was in every neural unit that holds
+    # a tape): a neural unit that holds it is counted. A session differentiates through it, asked by the rule door, so the
+    # sessions' tests run again with the family's own
+    "fft_rule": Example("Change an FFT derivative rule", edit_fft_rule, False, lambda u: u == "signal", ("signal",),
+                        ("nnsession", "signal")),
     "verify_test": Example("Add a verify test", edit_verify_test, True, lambda u: u == "linear", (), ("linear",)),
     # (what it must move is read from the tables: every group whose tests name it, `health_missed`)
     "fixture": Example("Change one fixture", edit_fixture, True, lambda u: False),

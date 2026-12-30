@@ -1,7 +1,7 @@
-diff --git a/autograd/function_rules_laws.mojo b/autograd/function_rules_laws.mojo
---- a/autograd/function_rules_laws.mojo
-+++ b/autograd/function_rules_laws.mojo
-@@ -107,3 +107,3 @@
+diff --git a/metricsfn/rules_laws_table.mojo b/metricsfn/rules_laws_table.mojo
+--- a/metricsfn/rules_laws_table.mojo
++++ b/metricsfn/rules_laws_table.mojo
+@@ -110,3 +110,3 @@
  foldnorm|c|-0.5*(X-c)*(X-c)+softplus(-2*c*X)|r:-tanh(c*X)
 -gamma|a-|xlogy(a-1,X)-X-lgamma(a)||a-1
 +gamma|a-|xlogy(a-1,X)-X-lgamma(a)|

@@ -1,7 +1,7 @@
-diff --git a/autograd/function_rules_laws.mojo b/autograd/function_rules_laws.mojo
---- a/autograd/function_rules_laws.mojo
-+++ b/autograd/function_rules_laws.mojo
-@@ -115,3 +115,3 @@
+diff --git a/metricsfn/rules_laws_table.mojo b/metricsfn/rules_laws_table.mojo
+--- a/metricsfn/rules_laws_table.mojo
++++ b/metricsfn/rules_laws_table.mojo
+@@ -118,3 +118,3 @@
  geninvgauss|p--,b-|xlogy(p-1,X)-0.5*b*(X+1/X)-logkv(p,b)|
 -genlogistic|c|log(c)-X-(c+1)*softplus(-X)|where(lt(X,20),c*softplus(-X),X-log(c))
 +genlogistic|c|log(c)-X-(c+1)*softplus(-X)|c*softplus(-X)

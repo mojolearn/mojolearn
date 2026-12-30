@@ -1,7 +1,7 @@
-diff --git a/autograd/function_rules_expr.mojo b/autograd/function_rules_expr.mojo
---- a/autograd/function_rules_expr.mojo
-+++ b/autograd/function_rules_expr.mojo
-@@ -1205,3 +1205,3 @@
+diff --git a/metricsfn/rules_laws.mojo b/metricsfn/rules_laws.mojo
+--- a/metricsfn/rules_laws.mojo
++++ b/metricsfn/rules_laws.mojo
+@@ -344,3 +344,3 @@
                      var across = rule_diff(a.g, made[0], standard)
 -                    var slope = a.g.div(along, across)
 +                    var slope = a.g.div(across, along)  # SABOTAGE w881-law-shape (lane w881): the ratio of the two slopes is inverted

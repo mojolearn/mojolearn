@@ -40,7 +40,8 @@ from autograd.function_rules_build import (
 from autograd.nn_cbw import _fnv
 from autograd.rule_door import (
     RuleAsk, RuleMade, RULE_OP_FIND, RULE_OP_BUILD, RULE_OP_EXTENT, RULE_OP_UNMET, RULE_OP_FAILED, RULE_OP_WORDS,
-    RULE_OP_COMPOSED, RULE_OP_MEMBER, RULE_OP_FIT_KEYS, RULE_OP_STATE, RULE_STATE_THETA, RULE_WORDS_NET_MOVED, rule_door_call,
+    RULE_OP_COMPOSED, RULE_OP_MEMBER, RULE_OP_FIT_KEYS, RULE_OP_STATE, RULE_OP_TAPE, RULE_STATE_THETA, RULE_WORDS_NET_MOVED,
+    rule_door_call,
 )
 from autograd.rule_rows import rule_rows_address
 
@@ -220,6 +221,18 @@ def fn_rule_theta_text(state: Int) raises -> String:
     ask.state = state
     ask.table = RULE_STATE_THETA
     return rule_door_call(RULE_OP_STATE, ask^).text.copy()
+
+
+def fn_rule_fft_words() raises -> List[Float32]:
+    """What the backward of a recorded Fourier transform is made of: the FFT family's numbers (x_fft/fft_rule.mojo), for
+    `Tape.fft_rule`. Once per tape, at the first transform it records of a value that requires a gradient."""
+    var made = rule_door_call(RULE_OP_TAPE, RuleAsk(fn_rule_door(), String("fft.fft")))
+    var words = List[Float32](capacity=len(made.value.numbers))
+    for k in range(len(made.value.numbers)):  # small-loop(the rule's nine numbers)
+        words.append(Float32(made.value.numbers[k]))
+    if len(words) == 0:
+        raise Error("RuntimeError: mojolearn: internal error: no family answers for the derivative of a Fourier transform")
+    return words^
 
 
 def member_rule_word(values: List[SchemaValue]) -> Int:
