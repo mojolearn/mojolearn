@@ -9,8 +9,7 @@ WHAT MOVED HERE (the Python door keeps its copy until the Python pass, C_LIBRARY
 `AutoARIMA.search` / `fit` / `predict` / `forecast` to this body and deletes the door's):
   * bindings/autoarima_search_pyapi_door.mojo `autoarima_search`: the option rules (`_options`: int() of every
     option, the values outside [low, high] dropped, "no valid option" when none is left; the season and D rules; the
-    d list 0 .. d_max), d per series (the KPSS `select_d` of the stationarity operations entry, or the device
-    `ndiffs` of a fast search build), the grouping of the series by d, the candidate grid in `itertools.product`
+    d list 0 .. d_max), d per series (the KPSS `select_d` of the stationarity operations entry), the grouping of the series by d, the candidate grid in `itertools.product`
     order (p, q, P, Q, k; the all-zero order skipped; s only with a seasonal term; the intercept options of
     fit_intercept="auto"), the information-criterion penalty (arima/autoarima_search_run.mojo `_penalty`, the same
     function), the three grouped search entries of the ARIMA operations table (device choice, grouped likelihoods,
@@ -67,8 +66,8 @@ from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk, host_predict_workers
 from arima.arima_run import (
-    arima_fast_search_mode_run, arima_order_caps_run, arima_search_switches_run, arima_route_searches,
-    arima_route_has_ic, arima_ndiffs_run, arima_order_search_run, arima_order_search_fit_run,
+    arima_order_caps_run, arima_search_switches_run, arima_route_searches,
+    arima_route_has_ic, arima_order_search_run, arima_order_search_fit_run,
     arima_order_search_device_run, arima_ic_run,
 )
 from arima.arima_entry_table import ARIMA_SWITCH_ORDER_BATCH, ARIMA_SWITCH_SEARCH_REUSE
@@ -718,7 +717,6 @@ def _search_one_seasonal_d(route: DeviceRoute, arima: MemberRef, y: Int, batch: 
     # the observations a candidate is fitted on: the last `truncate` (statsforecast's truncate), or all
     var span = opts.truncate if opts.truncate > 0 and opts.truncate < n_obs else n_obs
     # the search words of the route's ARIMA entry, read once per search (the door's)
-    var fast_mode = arima_fast_search_mode_run(route)
     var caps = arima_order_caps_run(route)
     var switches = arima_search_switches_run(route)
     var device_ic = (caps & 4) != 0
@@ -736,12 +734,6 @@ def _search_one_seasonal_d(route: DeviceRoute, arima: MemberRef, y: Int, batch: 
         var d_max = ds[len(ds) - 1]
         if listed:
             _select_listed_d(route, y, batch, n_obs, seasonal_d, period, ds, d32)
-        elif (fast_mode & 32) != 0 and seasonal_d == 0:
-            if not arima_route_searches(route):
-                raise Error("AttributeError: the ARIMA binding has no arima_ndiffs_kpss")
-            var written = arima_ndiffs_run(route, y, Int(d32.unsafe_ptr()), batch, n_obs, d_max)
-            if written != batch:
-                raise Error("RuntimeError: AutoARIMA: incomplete ndiffs output")
         else:
             # select_d on the stationarity entry of this route's column (tsa/autoarima_rows.mojo: `second`)
             if not route.has_second:
@@ -784,8 +776,6 @@ def _search_one_seasonal_d(route: DeviceRoute, arima: MemberRef, y: Int, batch: 
             if d + seasonal_d > 1:
                 ks.append(0)
             else:
-                if (fast_mode & 8) != 0:
-                    ks.append(0)
                 ks.append(1)
         var grid = List[_Candidate]()
         var table = List[Int]()
