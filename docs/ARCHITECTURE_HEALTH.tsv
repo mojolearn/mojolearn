@@ -1,0 +1,13 @@
+# WHAT AN EXAMPLE EDIT REBUILDS AND REVERIFIES (docs/ARCHITECTURE.md "Health measures"), counted from the build and
+# verify keys. Written by `bash tools/ops/untangle_demo.sh --health write`; do not edit. The merge check `health`
+# fails when a count grows past its row; a growth that is meant is written again and committed with its change.
+# libraries: the front and the units rebuilt; groups: the units whose verify tests run again; unrelated: those not
+# of the family that owns the edit (tools/ops/untangle_demo.py HEALTH).
+edit	libraries	libraries_unrelated	groups	groups_unrelated	what
+ridge	1	0	58	47	Change Ridge's arithmetic
+distribution	34	14	58	48	Add a statistical distribution
+fft_rule	15	15	58	55	Change an FFT derivative rule
+verify_test	0	0	1	0	Add a verify test
+fixture	0	0	3	0	Change one fixture
+fast_kernel	0	0	0	0	Change a `fast` kernel
+language	0	0	0	0	Add a language package
