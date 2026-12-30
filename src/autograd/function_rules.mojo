@@ -21,8 +21,8 @@ inputs the rule reads, saved) and whose backward program is:
     differentiable input (autograd/ops_api.mojo `_function_refuse`), so it is raised exactly when a backward would have
     needed the missing derivative, and never for a function whose result is used as a constant or not used at all.
 
-CARE (the door's own note says how often each operation runs). `fn_rule_find` and `fn_rule_member` once per function
-node per session; `fn_rule_programs`, `fn_rule_fit_keys` and `fn_rule_theta_text` once per binding; `fn_rule_call_extent`
+CARE (the door's own note says how often each operation runs). `fn_rule_find` once per function path per session and
+`fn_rule_member` once per estimator node per session; `fn_rule_programs`, `fn_rule_fit_keys` and `fn_rule_theta_text` once per binding; `fn_rule_call_extent`
 and `fn_rule_unmet` once per recorded call of a node whose rule asks for them (the session tests one word of the plan,
 `FnPlan.rule_traits`, where it compared the rule's number with a family's range); the rest on a refusal's path. Each is
 ONE indirect call where there was one direct call. A call that records no gradient reaches none of it. State: none.
@@ -57,7 +57,7 @@ def fn_rule_door() -> Int:
 def fn_rule_find(name: String, mut traits: Int, mut extent_kind: Int) raises -> Int:
     """The handle of the rule of function `name`, FN_RULE_NONE when no family has one; into `traits` what the rule is
     beside its programs (autograd/rule_door.mojo RULE_T_*) and into `extent_kind` what its binding depends on beside its
-    shapes (autograd/function_node_words.mojo FN_EXTENT_*). Once per function node per session."""
+    shapes (autograd/function_node_words.mojo FN_EXTENT_*). Once per path per session: the session keeps it (`FnNodes.rules`)."""
     var made = rule_door_call(RULE_OP_FIND, RuleAsk(fn_rule_door(), name))
     traits = made.traits if made.rule >= 0 else 0
     extent_kind = made.number if made.rule >= 0 else 0

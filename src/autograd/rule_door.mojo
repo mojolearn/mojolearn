@@ -51,8 +51,9 @@ A RULE'S NUMBER is its family's own (the ranges of the modules; a `find` answers
 HANDLE the session keeps (`FnPlan.rule`) is that number plus, in a split library, the unit that answered it
 (`RULE_UNIT_STRIDE`): opaque to the session, which compares it with -1 alone.
 
-CARE. FIND and MEMBER run once per function node per session; COMPOSED once per class per session, when the first path of
-the class is read; BUILD, INLINE, FIT_KEYS and STATE once per binding
+CARE. FIND runs once per function path per session, at the first call that a gradient is asked of (autograd/ops_api.mojo
+`_function_rule`; an estimator's method, and a function given a tensor for a value: at the node's plan); MEMBER once per
+estimator node per session; COMPOSED once per class per session that records, at the first call of the class; BUILD, INLINE, FIT_KEYS and STATE once per binding
 (a node, an output and a set of shapes); EXTENT and UNMET once per recorded call of a node whose rule asks for them
 (a solver, a determinant, a matrix equation that warned: one test of `traits` for every other); FAILED and WORDS on a
 refusal's path. One indirect call each, at a whole-operation boundary; nothing here runs per element, and a call that
@@ -259,7 +260,7 @@ def rule_door_call(operation: Int, var ask: RuleAsk) raises -> RuleMade:
     silent "no rule"."""
     if ask.door == 0:
         raise Error("RuntimeError: mojolearn: internal error in a derivative rule: the rule of '" + ask.name
-            + "' was asked through no door (autograd/rule_door.mojo: a RuleCall made from another keeps its `door`)")
+            + "' was asked through no door (a RuleCall made from another keeps its `door`)")
     var made = RuleMade()
     made.ruled = operation == RULE_OP_MEMBER  # (a node of no family's rule: no value of its call leaves a rule's map)
     var failed = column_call3(ask.door, operation, Int(Pointer(to=ask)), Int(Pointer(to=made)))

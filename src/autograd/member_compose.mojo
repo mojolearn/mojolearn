@@ -52,14 +52,14 @@ operations may differ from the class's own answer in the last place (the class a
 whose value is the class's own bit for bit (x - x is +0, and y - (+0) is y, a negative zero too; a members' answer that is not
 finite gives NaN) and whose gradient is the members'. A predict answers the same bits whether a gradient is asked or not.
 
-CARE (audit w1106a). Whether a path is one of this table is decided ONCE, when its signature is read (`member_compose_serves`,
-autograd/session_member.mojo `_signed`); every other call of Session.function tests one local word and nothing else. A call of
+CARE (audit w1106a). Whether a path is one of this table is decided ONCE, at its first call in a session that records
+(`member_compose_serves`, autograd/session_member.mojo `_signed`; an inference session decides nothing, audit w1106j); every other call of Session.function tests one local word and nothing else. A call of
 this table pays, in a session that records, two tests of its tensors before anything is looked up. A call that is taken apart
 (rows that require a gradient) runs its members twice: once inside the class, whose answer is the value, and once as nodes, whose
 tape the backward reads; one pass cannot give both, the class being one call of the library. The members' states are the ones
 the attribute answered, a copy each (autograd/member_node.mojo MemberAnswered): they are made once per estimator and graph and read
 again by every later call (`FnNodes.member_tensors`), not once per call. A class's line is asked for once per class per session, when
-the first path of the class is read, in the library unit the class's own call runs in; a call reads it from the session's dictionary
+the first path of the class is decided, in the library unit the class's own call runs in; a call reads it from the session's dictionary
 (it scanned this module's table before). The loops are over members.
 State: `FnNodes.member_tensors`, `member_classes` and `composed`, a session's own. Unsafe memory operations: none."""
 from core.member_schema_types import SCHEMA_VALUE_BOOL, SCHEMA_VALUE_NONE, SCHEMA_VALUE_TEXT
@@ -118,7 +118,7 @@ def member_composed[E: Exec & Movable & Deinitable](
 ) raises -> Int:
     """The tensor that stands for `first`, the answer of the call of `name` on the tensors `hs`: the call's own values with its
     members' gradients; `first` itself where the call is not taken apart (module note). Called for a path of this table alone
-    (`member_compose_serves`, decided when the path entered the session). `outs`: the call's tensors, `first` among them; the
+    (`member_compose_serves`). `outs`: the call's tensors, `first` among them; the
     others of a network that answers several (a recurrent step's final states) are replaced here the same way. `now`: 1 + the
     place among them of the object the call changed (0: none)."""
     if not s[].tape.is_recording():
@@ -328,7 +328,7 @@ def member_compose_serves[E: Exec & Movable & Deinitable](
     s: Pointer[OpsSession[E], MutUntrackedOrigin], name: String
 ) raises -> Bool:
     """Whether path `name` ("Pipeline.predict") is a method of an estimator over others that this module takes apart. Asked once
-    per path per session, when its signature is read; the class's line once per class."""
+    per path per session that records, at the path's first call there; the class's line once per class."""
     var dot = name.rfind(".")
     if dot <= 0:
         return False
