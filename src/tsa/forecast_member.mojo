@@ -635,7 +635,8 @@ def _predict(slot: _SlotP, call: _CallP) raises:
     var end = start + width
     var future_rows = end - n_obs if end > n_obs else 0
     # An unread future pointer must still be a live address (the door's rule): the parameters, which are host words.
-    var future = _params(slot)    if n_exog > 0 and future_rows > 0:
+    var future = _params(slot)
+    if n_exog > 0 and future_rows > 0:
         if call[].x.rows == 0:
             raise Error("ValueError: " + String(_A) + "the model was fit with a regression component, so future "
                 + "values must be provided via `exog`")
@@ -875,7 +876,7 @@ def _interval(slot: _SlotP, call: _CallP, start: Int, steps: Int, forecast: Bool
     # (lane w1132d) the results of a state whose series lies in a slot are made in slots too
     var made = ForecastIntervals(call[].route, batch, steps, 0, 1, False) if slot[].series_at < 0 else ForecastIntervals(
         batch, steps, 0, 1, False)
-    var inner =MemberCall(call[].route, call[].state)
+    var inner = MemberCall(call[].route, call[].state)
     inner.flags = MEMBER_SERIES_MAJOR if forecast else MEMBER_SERIES_MAJOR | MEMBER_PREDICT_SPAN
     inner.classes = start
     inner.x = call[].x
