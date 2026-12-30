@@ -27,7 +27,7 @@ loops are over a layer's arrays. State: none. Unsafe memory operations: none."""
 from autograd.function_rule_calls import _bent, _dense, _marks, _settings, rule_reads_all
 from autograd.function_rule_companion import rule_companion
 from autograd.function_rule_kit import RuleBuild, RuleCall
-from autograd.function_rule_state import RuleStatement
+from autograd.function_rule_state import RuleStatement, stated_checked_by_size
 from autograd.rule_text import rule_cut, rule_row
 
 comptime NEURALOPS_LAYER = 22001
@@ -131,6 +131,7 @@ def _layer(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         var ones = r.backward.full(call.in_shapes[into].dims(), Float32(1))
         var rows = r.backward.mul(ones, v)
         r.give(into, rows)
+        r.zero_rest()  # (no x, no weight and no edge enters it)
         return True
     var g = r.keep_input(into)
     var held_x = r.keep_input(x)
@@ -166,6 +167,11 @@ def _layer(call: RuleCall, mut r: RuleBuild) raises -> Bool:
             members += ", " + _marks(args, names[k], graph[k])
         var y = r.backward.call(forward, args, members + settings, call.in_shapes[into].dims())
         r.give(into, y)
+    # (grad_x reads the weights and not x, a weight's gradient reads x and no weight: 0 for what is not read)
+    if of < 0:
+        r.give_zero(x)
+    for k in range(len(weights) if of >= 0 else 0):  # small-loop(as above)
+        r.give_zero(call.array(weights[k]))
     var asked = of >= 0 and r.wants(x)
     for k in range(len(weights) if of < 0 else 0):  # small-loop(as above)
         asked = asked or r.wants(call.array(weights[k]))
@@ -237,4 +243,6 @@ def deeponet_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var turned = s.p.transpose(nets[1])
     var y = s.p.matmul(nets[0], turned)
     var shift = s.p.number(y, Float32(call.real("bias", 0.0)))
-    return s.p.add(y, shift)
+    var made = s.p.add(y, shift)
+    stated_checked_by_size(s, made, s.answer)
+    return made

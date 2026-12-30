@@ -27,7 +27,8 @@ def scorecard_words(name: String) -> String:
     if name == "logistic_inference":
         return String(". It reads a fitted estimator given as a value: logistic_conf_int has a rule in the coefficients and their errors")
     if name == "scorecard_points":
-        return String(". Its rule serves the coefficients, without rounding")
+        return String(". Its rule serves the points in the coefficients, without rounding; the factor, the offset and the range are "
+                      + "read from the points")
     if name == "logistic_conf_int":
         return String(". Its rule serves the arrays whose rows it answers, and the values it is a formula of")
     return String("")
@@ -43,21 +44,16 @@ def _points(call: RuleCall, mut s: RuleStatement) raises -> Int:
     asked of the function with every coefficient 1; the rows a feature has are asked with every coefficient 0."""
     var c = s.arg(String("coef"))
     var binning = s.arg(String("binning"))
-    if c < 0 or binning < 0 or call.truth("rounding", False) or call.output > 7 or call.output == 6:
+    # (the factor, the offset, the range, and `_points`, whose first rows hold them: read from the points)
+    if c < 0 or binning < 0 or call.truth("rounding", False) or call.output != 0:
         return -1
     var d = s.p.shapes[c].count()
-    var rows = s.p.dim(binning, 0)
+    var rows = call.out_shape.d[1]
     var words = String("\"binning\": {\"@input\": 0}, \"coef\": {\"@input\": 1}")
     for k in range(len(call.keys)):  # small-loop(the call's named values)
         if call.keys[k] == "metric_special" or call.keys[k] == "metric_missing":
             var fine = True
             words += String(", \"") + call.keys[k] + "\": " + _value_text(call.values[k], fine)
-    if call.output == 0:
-        rows = call.out_shape.d[1]
-    elif call.output == 7:
-        rows = call.out_shape.d[0] - 6
-    else:
-        return -1  # (the factor, the offset and the range: read them from the points)
     var ones = s.p.full([d], Float32(1))
     var none = s.p.full([d], Float32(0))
     var table = s.p.call(call.name, [s.hold(binning), ones], words + ", \"intercept\": 0.0", [d, rows])
@@ -93,11 +89,6 @@ def _points(call: RuleCall, mut s: RuleStatement) raises -> Int:
     if call.truth("intercept_based", False):
         scaled = s.p.sub(scaled, _least(s, s.p.pick(has, scaled, s.p.full([1, 1], Float32(_FAR))), [1]))
     var made = s.p.mul(scaled, has)
-    if call.output == 7:
-        made = s.p.pad(s.p.transpose(made), 0, 6, 0)
-        var body = s.p.narrow(made, 0, 6, rows)
-        stated_checked(s, body, s.p.narrow(s.p.reshape(s.answer, [rows + 6, d]), 0, 6, rows))
-        return made
     stated_checked(s, made, s.answer)
     return made
 
