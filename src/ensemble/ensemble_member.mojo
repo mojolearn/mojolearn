@@ -3521,7 +3521,8 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
     # above the full set's fits left (its members' notices first, then the folds', then the final's); -1
     # otherwise. The PACK raises each phase where the door raised it (`meta_state_notice_cut`).
     var notice_cut: Int
-    # The notices above are those of a fit that refused, not told yet (META_EXPORT_REFUSED answers them once).
+    # The notices above are those of a fit that refused, not told yet (META_EXPORT_REFUSED answers them once; a search,
+    # whose every fit has a new state, renders its own: `meta_state_refused_draw`).
     var notice_refused: Bool
     # Lane mf-meta3b. The entry's settings words and a stack's user folds;
     # THE UNIT KINDS' base plan and mask (the entry's; `plans` / `masks` hold
@@ -4231,7 +4232,8 @@ def _drop_refused(slot: _SlotPtr):
     _drop_states(slot)
     swap(owner, slot[].notice_owner)
     swap(words, slot[].notice_words)
-    slot[].notice_refused = len(slot[].notice_words) > 0
+    # (a search's sampler warns before any fit: `meta_state_refused_draw` reads it from this)
+    slot[].notice_refused = len(slot[].notice_words) > 0 or _search_kind(slot[].kind)
 
 
 # --------------------------------------------------------------- the masks
@@ -19248,9 +19250,11 @@ def meta_state_notices(state: Int, mut owners: List[Int], mut words: List[List[F
     slot[].notice_words = List[List[Float64]]()
 
 
-def meta_state_candidates(state: Int) raises -> Int:
-    """How many candidates a search state was made with. Once per read of a refused search's warnings."""
-    return len(_SlotPtr(unsafe_from_address=_held(state))[].base_plans)
+def meta_state_refused_draw(state: Int) raises -> Int:
+    """How many candidates a search state whose fit refused was made with; -1 for one never fitted, or fitted. Once per
+    rendering of an unfitted search's warnings."""
+    var slot = _SlotPtr(unsafe_from_address=_held(state))
+    return len(slot[].base_plans) if slot[].notice_refused else -1
 
 
 def meta_state_notice_cut(state: Int) raises -> Int:
@@ -19304,6 +19308,12 @@ def meta_state_search_targets(state: Int, mut fits: List[Int], mut fit_failed: L
     slot[].target_score_failed = List[List[String]]()
     slot[].target_notices = List[List[List[Float64]]]()
     slot[].target_error = String("")
+
+
+def meta_state_search_target_failure(state: Int) raises -> String:
+    """The deferred error of the permuted target that raised ("": none), COPIED: `meta_state_search_targets` hands the
+    targets over whole, their warnings with them. Once per permutation_test_score."""
+    return _SlotPtr(unsafe_from_address=_held(state))[].target_error.copy()
 
 
 def meta_state_search_tool(state: Int, tool: List[Float64]) raises:

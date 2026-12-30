@@ -108,7 +108,7 @@ from core.member_present import member_present_text_form
 from core.member_result import member_result_text_labels  # a multi-output cross_val_predict of TEXT labels
 from core.member_schema import schema_find
 from core.member_schema_cache import schema_estimator_ref
-from core.member_schema_state import MemberFitKept
+from core.member_schema_state import MemberFitKept, MemberSchemaRecord
 from core.member_schema_types import (
     SchemaValue, SchemaNested, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT,
     SCHEMA_VALUE_NONE, SCHEMA_VALUE_ESTIMATOR, SCHEMA_ESTIMATOR_CLASSIFIER, SCHEMA_DTYPE_TEXT,
@@ -120,13 +120,16 @@ from ensemble.meta_admit_named import meta_admit_renew
 from ensemble.meta_admit_result import meta_fitted_clone_shaped  # lane w80-shapes: the kept folds keep the shape
 from model_selection.meta_admit_search import meta_search_fitted_words, meta_search_tool_notices, meta_search_renew
 from ensemble.ensemble_member import (
-    META_SEARCH_HEAD, meta_state_search_targets, meta_state_search_tool, meta_state_kept_units, meta_state_base_plan,
+    META_SEARCH_HEAD, meta_state_search_target_failure, meta_state_search_tool, meta_state_kept_units, meta_state_base_plan,
     meta_state_search_params,  # lane w1001: `params`
 )
 from ensemble.ensemble_member import meta_state_search_failures_read  # audit doors-meta (P2): a carrier's failed score
 from model_selection.msel_search_run import msel_all_fits_failed_words  # audit doors-meta (P2)
 from model_selection.msel_route_entries import meta_route_entries  # lane untangle2-meta: not the Ensemble rows
 from core.result_store import ResultArray, result_mint, result_notices_append
+from core.refusal_fields import refusal_notices  # `_tool_refused`
+from core.member_abi import MEMBER_CAN_NOTICES  # `_member_told`
+from core.member_notice_text import member_notices_render_named
 from core.result_store import ResultNesting  # lane w27-core: a multi-output predict_proba's LIST
 from core.fn_entry_kit import (
     fn_text, fn_numbers, field_bytes, field_vector, field_matrix, field_f64, field_i64,
@@ -816,6 +819,28 @@ def _carrier_notices(handle: Int, mut notices: List[String], mut categories: Lis
     meta_search_tool_notices(member_state_find(handle), notices, categories)
 
 
+def _carrier_told(handle: Int, mut notices: List[String], mut categories: List[Int]):
+    """`_carrier_notices` of a carrier whose fit, or a later step, refused: those given before the refusal. None for a
+    carrier that was not made. The refusal path; never raises (the refusal stands)."""
+    try:
+        if handle != 0:
+            _carrier_notices(handle, notices, categories)
+    except:
+        pass
+
+
+def _tool_refused(handle: Int, error: Error, mut notices: List[String], mut categories: List[Int],
+                  own: Int = 0) -> Error:
+    """THE REFUSAL OF A TOOL: its carrier `handle` freed, and the warnings given before the refusal at the end of its text
+    (core/refusal_fields.mojo `refusal_notices`), for the tool's caller has no state to read them from: the tool's `own`
+    first ones, then its carrier's, unless `notices` holds these already. scikit-learn's tools warn as they fit, so a
+    caller there has seen them when the exception comes."""
+    if len(notices) == own:
+        _carrier_told(handle, notices, categories)
+    _free(handle)
+    return Error(String(error) + refusal_notices(notices, categories))
+
+
 def _mint(var fields: List[ResultArray], notices: List[String], categories: List[Int]) raises -> Int:
     result_notices_append(fields, notices, categories)
     return result_mint(-1, fields^)
@@ -849,8 +874,7 @@ def _cross_val_score(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
         fields.append(_f64_field(String("scores"), s.test_scores[0], 0, s.folds))
         _carrier_notices(handle, notices, categories)
     except error:
-        _free(handle)
-        raise error^
+        raise _tool_refused(handle, error, notices, categories)
     _free(handle)
     return _mint(fields^, notices, categories)
 
@@ -903,8 +927,7 @@ def _cross_validate(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
             fields.append(_i64_field(String("indices_test"), te))
             fields.append(_i64_field(String("indices_test_ends"), te_ends))
     except error:
-        _free(handle)
-        raise error^
+        raise _tool_refused(handle, error, notices, categories)
     _free(handle)
     return _mint(fields^, notices, categories)
 
@@ -1076,8 +1099,7 @@ def _cross_val_predict(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
             swap(data, buffer)
             fields.append(field_vector(String("predictions"), dtype, n, data^))
     except error:
-        _free(handle)
-        raise error^
+        raise _tool_refused(handle, error, notices, categories)
     _free(handle)
     _ = len(buffer)  # written by the RUN through `dst`: alive past the fit
     return _mint(fields^, notices, categories)
@@ -1163,8 +1185,7 @@ def _validation_curve(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
         fields.append(_f64_block(String("test_scores"), s.test_scores[0], s.m, s.folds))
         _carrier_notices(handle, notices, categories)
     except error:
-        _free(handle)
-        raise error^
+        raise _tool_refused(handle, error, notices, categories)
     _free(handle)
     return _mint(fields^, notices, categories)
 
@@ -1469,6 +1490,38 @@ def _partial_step(r: _Request, with_partial: _Partial, handle: Int, order: List[
     return seconds
 
 
+def _step_told(handle: Int, mut notices: List[String], mut categories: List[Int]):
+    """The warnings of the state `handle`'s last partial_fit, whether it returned or refused, as the C library answers a
+    state's (capi/mojolearn_core_capi.mojo `_estimator_notice_locked`: the call's own channel, else the member's).
+    Once a fold's step. Never raises."""
+    try:
+        var entry = member_state_find(handle)
+        if len(entry[].record.call_notice_texts) > 0:
+            notices.extend(entry[].record.call_notice_texts.copy())
+            categories.extend(entry[].record.call_notice_categories.copy())
+            return
+        _member_told(entry[].plan, entry[].state, entry[].record, notices, categories)
+    except:
+        pass
+
+
+def _member_told(plan: MemberPlan, state: Int, record: MemberSchemaRecord, mut notices: List[String],
+                 mut categories: List[Int]):
+    """The warnings of the last fit of the member state `state`, whether it returned or refused: one mask read and, for a
+    kind that keeps any, one export. Never raises."""
+    try:
+        var mask = member_host_mask(plan, state)
+        if (mask & MEMBER_CAN_NOTICES) == 0:
+            return
+        var asked = plan.copy()  # (a kept plan's member carries no capability mask)
+        asked.member.capabilities = mask
+        var found = member_notices_render_named(asked, state, record)
+        notices.extend(found.texts.copy())
+        categories.extend(found.categories.copy())
+    except:
+        pass  # (a kind that answers none before its first fit returns; a refusal stands)
+
+
 def _incremental_curve(mut r: _Request, with_partial: _Partial, train: List[List[Int64]], test: List[List[Int64]],
                        sizes: List[Int], error_score: SchemaValue, mut notices: List[String],
                        mut categories: List[Int]) raises -> _Curve:
@@ -1531,7 +1584,8 @@ def _incremental_curve(mut r: _Request, with_partial: _Partial, train: List[List
             else:
                 for t in range(workers):  # driver-loop: over the folds of a kind that answers one call at a time
                     _fold_steps(t)
-            for fo in range(folds):  # small-loop(the folds: the first refusal in their order)
+            for fo in range(folds):  # small-loop(the folds: their steps' warnings, to the first refusal in their order)
+                _step_told(states[fo], notices, categories)
                 if errors[fo].byte_length() > 0:
                     raise Error(errors[fo])
                 out.fit_seconds[si * folds + fo] = seconds[fo]
@@ -1586,6 +1640,7 @@ def _frozen_scores(mut r: _Request, state: Int, frozen_index: Int, order: List[I
         out.score_seconds[unit] = s.score_seconds[0]
         _carrier_notices(carrier, notices, categories)
     except error:
+        _carrier_told(carrier, notices, categories)
         _free(carrier)
         _free(frozen)
         raise error^
@@ -1662,8 +1717,11 @@ def _learning_curve(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     if q[unsafe_offset=12] != 0:  # exploit_incremental_learning
         if not shuffle:
             swap(orders, folds.train)
-        var curve = _incremental_curve(r, with_partial, orders, folds.test, sizes, _error_score(q, f), notices, categories)
-        return _curve_answer(sizes, nf, curve, return_times, notices, categories)
+        try:
+            var curve = _incremental_curve(r, with_partial, orders, folds.test, sizes, _error_score(q, f), notices, categories)
+            return _curve_answer(sizes, nf, curve, return_times, notices, categories)
+        except error:
+            raise Error(String(error) + refusal_notices(notices, categories))
     # lane misc-a2: the pure step (core/msel_cv_units.mojo); unshuffled, the folds' own train rows are the orders,
     # read in place (audit-misc: they were copied into `orders` first)
     var unit_train = msel_size_major(sizes, orders) if shuffle else msel_size_major(sizes, folds.train)
@@ -1681,8 +1739,7 @@ def _learning_curve(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
         swap(curve.score_seconds, s.score_seconds)
         _carrier_notices(handle, notices, categories)
     except error:
-        _free(handle)
-        raise error^
+        raise _tool_refused(handle, error, notices, categories, len(notices))
     _free(handle)
     return _curve_answer(sizes, nf, curve, return_times, notices, categories)
 
@@ -1838,12 +1895,8 @@ def _permutation_test_score(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
         one.append(s.test_scores[0].copy())
         var score = msel_row_means(one)[0]
         if count > 0:
-            var fits = List[Int]()
-            var fit_failed = List[List[String]]()
-            var score_failed = List[List[String]]()
-            var notices = List[List[List[Float64]]]()
-            var failure = String("")
-            _targets_of(handle, fits, fit_failed, score_failed, notices, failure)
+            # (read, not handed over: the targets' own warnings are the carrier's, `_carrier_notices` below)
+            var failure = meta_state_search_target_failure(member_state_find(handle)[].state)
             if failure.byte_length() > 0:
                 raise Error(failure)
         var perm = List[Float64](capacity=count)
@@ -1854,8 +1907,7 @@ def _permutation_test_score(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
         fields.append(field_f64(String("pvalue"), msel_pvalue(perm, score, q[unsafe_offset=18])))
         _carrier_notices(handle, notices, categories)  # the base's, then each permuted target's
     except error:
-        _free(handle)
-        raise error^
+        raise _tool_refused(handle, error, notices, categories)
     _free(handle)
     # keep-alive: the RUN read these through the descriptor's addresses
     _ = len(words)
@@ -1894,13 +1946,6 @@ def msel_carrier_score_failed(handle: Int) raises -> String:
     if len(score_failed) > 0:
         return score_failed[0].copy()
     return String("")
-
-
-def _targets_of(handle: Int, mut fits: List[Int], mut fit_failed: List[List[String]],
-                mut score_failed: List[List[String]], mut notices: List[List[List[Float64]]],
-                mut failure: String) raises:
-    """THE TARGETS' answer of the carrier's fit state (core/ensemble_member.mojo `meta_state_search_targets`)."""
-    meta_state_search_targets(member_state_find(handle)[].state, fits, fit_failed, score_failed, notices, failure)
 
 
 # ---------------------------------------------------------------- the entry
@@ -1998,13 +2043,14 @@ def _fold_seeds(r: _Request, folds: MselSides) raises -> List[SeedFitWords]:
 
 
 def _cv_scored_devices(mut r: _Request, mut folds: MselSides, devices: List[Int], scores_at: Int, failed_at: Int,
-                       score_failed_at: Int, streams: Bool) raises:
+                       score_failed_at: Int, streams: Bool, texts_at: Int, kinds_at: Int) raises:
     """cross_val_score over the devices WITH A SCORER (or with what the plain route gathers none of: a y of several columns,
     fit weights, a precomputed matrix, whose fold is its rows at its train rows' columns): every fold f on device f mod
     D, one fold at a time per device, the devices together, each fold scored by this tool's own FOLD SCORING: its CARRIER over the one candidate with
     the estimator and the scorer, that ONE fold as its explicit folds, fitted and read back, freed. The carrier runs
     under a numeric error_score and tells a failed fit from a failed score, so the caller's error_score rule decides as
-    for scoring=None. Writes `scores_at[f]`, `failed_at[f]` (a failed fit's words) or `score_failed_at[f]`."""
+    for scoring=None. Writes `scores_at[f]`, `failed_at[f]` (a failed fit's words) or `score_failed_at[f]`, and the fold's
+    warnings, `texts_at[f]` with their categories `kinds_at[f]` (a List each; a failed score's is the caller's to word)."""
     var k = len(folds.test)
     var n_dev = len(devices)
     var r_at = Int(MutPointer(to=r))
@@ -2017,7 +2063,7 @@ def _cv_scored_devices(mut r: _Request, mut folds: MselSides, devices: List[Int]
     var seeded_folds = len(seeds)
 
     def _unit(dev: Int) {imm r_at, imm folds_at, imm devices_at, imm scores_at, imm failed_at, imm score_failed_at,
-                         imm k, imm n_dev, imm seeds_at, imm seeded_folds, imm streams}:
+                         imm k, imm n_dev, imm seeds_at, imm seeded_folds, imm streams, imm texts_at, imm kinds_at}:
         if dev >= k:
             return
         ref req = MutPointer[_Request, MutUntrackedOrigin](unsafe_from_address=r_at)[]
@@ -2049,9 +2095,15 @@ def _cv_scored_devices(mut r: _Request, mut folds: MselSides, devices: List[Int]
                     fitted = False
                     (MutPointer[String, MutUntrackedOrigin](unsafe_from_address=failed_at).unsafe_offset(fold))[] = (
                         msel_carrier_fit_words(String(fit_error)))
+                ref texts = MutPointer[List[String], MutUntrackedOrigin](unsafe_from_address=texts_at)[unsafe_offset=fold]
+                ref kinds = MutPointer[List[Int], MutUntrackedOrigin](unsafe_from_address=kinds_at)[unsafe_offset=fold]
+                _carrier_told(carrier, texts, kinds)
                 if fitted:
                     var lost = msel_carrier_score_failed(carrier)
                     if lost.byte_length() > 0:
+                        if len(texts) > 0 and texts[len(texts) - 1].endswith(lost):
+                            _ = texts.pop()  # (worded by the caller, with its own error_score)
+                            _ = kinds.pop()
                         (MutPointer[String, MutUntrackedOrigin](unsafe_from_address=score_failed_at).unsafe_offset(fold))[] = lost^
                     else:
                         var s = _scores(carrier, False, False)
@@ -2107,6 +2159,10 @@ def _cross_val_score_devices(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     var scores_at = Int(scores.unsafe_ptr())
     var fit_at = Int(fit_failed.unsafe_ptr())
     var score_at = Int(score_failed.unsafe_ptr())
+    var fold_texts = List[List[String]](length=max(k, 1), fill=List[String]())  # each fold's fit's warnings
+    var fold_kinds = List[List[Int]](length=max(k, 1), fill=List[Int]())
+    var texts_at = Int(fold_texts.unsafe_ptr())
+    var kinds_at = Int(fold_kinds.unsafe_ptr())
     var folds_at = Int(MutPointer(to=folds))
     var devices_at = Int(devices.unsafe_ptr())
     var entry_at = Int(entry)
@@ -2123,7 +2179,8 @@ def _cross_val_score_devices(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     var streams = entry[].record.seeds != 0
 
     def _unit(dev: Int) {imm scores_at, imm fit_at, imm score_at, imm folds_at, imm devices_at, imm entry_at,
-                         imm n_dev, imm k, imm x, imm y, imm d, imm y_dtype, imm y_item, imm classifier}:
+                         imm n_dev, imm k, imm x, imm y, imm d, imm y_dtype, imm y_item, imm classifier, imm texts_at,
+                         imm kinds_at}:
         var fs = MutPointer[MselSides, MutUntrackedOrigin](unsafe_from_address=folds_at)
         var src = MemberStatePtr(unsafe_from_address=entry_at)
         try:
@@ -2155,6 +2212,9 @@ def _cross_val_score_devices(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
                         (MutPointer[String, MutUntrackedOrigin](unsafe_from_address=fit_at).unsafe_offset(fold))[] = String(fit_error)
                     _ = len(train)
                     _ = len(train_y)
+                    ref texts = MutPointer[List[String], MutUntrackedOrigin](unsafe_from_address=texts_at)[unsafe_offset=fold]
+                    ref kinds = MutPointer[List[Int], MutUntrackedOrigin](unsafe_from_address=kinds_at)[unsafe_offset=fold]
+                    _member_told(twin.plan, twin.state, twin.record, texts, kinds)
                     if (MutPointer[String, MutUntrackedOrigin](unsafe_from_address=fit_at).unsafe_offset(fold))[].byte_length() == 0:
                         var test = _gather_rows(x, fs[].test[fold], d, 4)
                         var test_y = _gather_rows(y, fs[].test[fold], 1, y_item)
@@ -2182,7 +2242,7 @@ def _cross_val_score_devices(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
 
     if by_carrier or streams:
         _cv_scored_devices(r, folds, devices, Int(scores.unsafe_ptr()), Int(fit_failed.unsafe_ptr()),
-                           Int(score_failed.unsafe_ptr()), streams)
+                           Int(score_failed.unsafe_ptr()), streams, texts_at, kinds_at)
     else:
         par_dispatch(_unit, n_dev)
     _ = len(r.x_home)  # (a lent X's and y's words, read by the units through `x` and `y`)
@@ -2193,20 +2253,22 @@ def _cross_val_score_devices(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     var categories = List[Int]()
     var failed = List[String]()
     for fold in range(k):  # driver-loop: over the folds' outcomes, in fold order
+        notices.extend(fold_texts[fold].copy())
+        categories.extend(fold_kinds[fold].copy())
         if fit_failed[fold].byte_length() > 0:
             if raise_errors:
-                raise Error(fit_failed[fold])
+                raise Error(fit_failed[fold] + refusal_notices(notices, categories))
             failed.append(fit_failed[fold].copy())
             scores[fold] = error_score
         elif score_failed[fold].byte_length() > 0:
             if raise_errors:
-                raise Error(score_failed[fold])
+                raise Error(score_failed[fold] + refusal_notices(notices, categories))
             scores[fold] = error_score
             notices.append(msel_score_failed_words(String(error_score), score_failed[fold]))
             categories.append(1)
     if len(failed) > 0:
         if len(failed) == k:
-            raise Error(msel_all_fits_failed_words(k, failed))
+            raise Error(msel_all_fits_failed_words(k, failed) + refusal_notices(notices, categories))
         # scikit-learn's FitFailedWarning: its own category 8 (core/member_notice_text.mojo
         # MEMBER_NOTICE_CATEGORY_FIT_FAILED)
         notices.append(msel_some_fits_failed_words(k, failed, String(error_score)))

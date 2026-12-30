@@ -470,15 +470,7 @@ def member_notices_render_named(plan: MemberPlan, state: Int, record: MemberSche
     notice; the reprs only when such a notice is held."""
     var words = List[Float64]()
     member_notices_take(plan, state, words)
-    var reprs = List[String]()
-    for i in range(len(words) // MEMBER_NOTICE_WORDS):  # small-loop(a state's notices: a few)
-        if Int(words[MEMBER_NOTICE_WORDS * i]) == MEMBER_NOTICE_RADIUS_OUTLIER:
-            reprs = outlier_label_reprs(record, max(len(record.labels), 1))
-            break
-    var estimator = String("the estimator")
-    if record.name == "CalibratedClassifierCV" and len(record.nested_index) == 1 and record.nested_index[0] >= 0:
-        estimator = schema_estimator_ref(record.nested_index[0])[].name.copy()
-    var found = _notice_texts(words, reprs, estimator)
+    var found = member_notice_texts_named(words, record)
     if record.name == "TunedThresholdClassifierCV" and record.fitted:
         # audit w1073a: its make_scorer's own warning, which each threshold's score raises
         for i in range(len(record.keys)):  # small-loop(the state's named values)
@@ -488,3 +480,18 @@ def member_notices_render_named(plan: MemberPlan, state: Int, record: MemberSche
                 if ignored.byte_length() > 0:
                     found.add(MEMBER_NOTICE_CATEGORY_USER, ignored^)
     return found^
+
+
+def member_notice_texts_named(words: List[Float64], record: MemberSchemaRecord) raises -> MemberNoticeTexts:
+    """`member_notice_texts` of a state with its record: the words that name a value of the state, or its estimator, read
+    it there. Shared by the notices of a fit that returned (`member_notices_render_named`) and of one that refused
+    (core/member_state_ops.mojo `_refused_notices`)."""
+    var reprs = List[String]()
+    for i in range(len(words) // MEMBER_NOTICE_WORDS):  # small-loop(a state's notices: a few)
+        if Int(words[MEMBER_NOTICE_WORDS * i]) == MEMBER_NOTICE_RADIUS_OUTLIER:
+            reprs = outlier_label_reprs(record, max(len(record.labels), 1))
+            break
+    var estimator = String("the estimator")
+    if record.name == "CalibratedClassifierCV" and len(record.nested_index) == 1 and record.nested_index[0] >= 0:
+        estimator = schema_estimator_ref(record.nested_index[0])[].name.copy()
+    return _notice_texts(words, reprs, estimator)

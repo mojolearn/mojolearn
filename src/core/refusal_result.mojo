@@ -10,12 +10,15 @@ one copy of the rule. The C library's export keeps its NULL check and the thread
                                 field line, core/refusal_fields.mojo `refusal_message`), "text" TEXT rank 0 (the whole
                                 text), one TEXT rank-0 field per "@<name>" line but "problem" (its value), and "problems":
                                 a LIST in "@nesting" of TUPLE items (name, op, why) from the "@problem: <name>\\t<op>\\t
-                                <why>" lines, op None (dtype NONE) for a value.
+                                <why>" lines, op None (dtype NONE) for a value. The warnings a refused function gave
+                                before its refusal (its "@notice" lines, core/refusal_fields.mojo) are the RESULT's
+                                notices, as any other RESULT's (core/result_array.mojo `result_notices_append`), and in
+                                neither "message" nor "text".
 
 Refusal path only: once per read of a refusal; nothing here runs on a call that succeeds.
 """
-from core.result_array import ResultArray, ResultNesting, RESULT_DTYPE_TEXT
-from core.refusal_fields import refusal_message
+from core.result_array import ResultArray, ResultNesting, RESULT_DTYPE_TEXT, result_notices_append
+from core.refusal_fields import refusal_message, refusal_notice_text, REFUSAL_NOTICE
 from core.member_dtypes import MEMBER_NONE
 
 
@@ -46,7 +49,10 @@ def refusal_result_fields(text: String) raises -> List[ResultArray]:
     var fields = List[ResultArray]()
     fields.append(refusal_text_field(String("kind"), kind))
     fields.append(refusal_text_field(String("message"), message))
-    fields.append(refusal_text_field(String("text"), text))
+    var told = text.find(String(REFUSAL_NOTICE))  # (the warnings are the last lines)
+    fields.append(refusal_text_field(String("text"), String(text[byte=0:told]) if told >= 0 else text.copy()))
+    var notices = List[String]()
+    var categories = List[Int]()
     var nesting = ResultNesting()
     var problems = 0
     var at = text.find("\n@")
@@ -68,6 +74,10 @@ def refusal_result_fields(text: String) raises -> List[ResultArray]:
                         fields.append(refusal_text_field(base + "." + String(p), part))
                 nesting.as_tuple(base, 3)
                 problems += 1
+            elif name == "notice" and value.find("\t") > 0:
+                var tab = value.find("\t")
+                categories.append(Int(String(value[byte=0:tab])))
+                notices.append(refusal_notice_text(String(value[byte=tab + 1:])))
             else:
                 fields.append(refusal_text_field(name^, value))
         at = end
@@ -76,4 +86,5 @@ def refusal_result_fields(text: String) raises -> List[ResultArray]:
     var reserved = nesting.fields()
     for i in range(len(reserved)):  # small-loop(the three nesting fields)
         fields.append(reserved[i].copy())
+    result_notices_append(fields, notices, categories)
     return fields^

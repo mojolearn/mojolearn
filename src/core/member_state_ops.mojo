@@ -59,7 +59,7 @@ from core.member_indicator_family import member_labels_indicator_family
 # lane old-python-core r2 F9: a construction's warnings (`member_state_construction_notices`)
 from core.member_abi import MEMBER_BLOCK_NOTICES, MEMBER_F64
 from core.member_families import MEMBER_FAMILY_LM_CAUSAL
-from core.member_notice_text import member_notice_texts
+from core.member_notice_text import member_notice_texts, member_notice_texts_named
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_COMPLEX, MEMBER_NOTICE_COMPLEX_TEXT
 from core.member_abi import MEMBER_C64, MEMBER_C128
 from core.member_families import MEMBER_FAMILY_FORECAST_X
@@ -1843,6 +1843,15 @@ def _refused_notices(entry: MemberStatePtr):
     (META_EXPORT_REFUSED), so a later fit refused before it reached the members repeats none. The refusal path only.
     Never raises: the fit's own refusal stands."""
     try:
+        if meta_search_renews(entry[].plan):
+            # a search words its own (the sampler's, a failed score's with the failure's words), rendered into the
+            # record; its every fit has a new state, so none is an earlier fit's
+            seam_meta_search_notices_keep(entry)
+            for i in range(len(entry[].record.notice_texts)):  # small-loop(the units' warnings: a few)
+                var category = Int(entry[].record.notice_categories[i])
+                var text = entry[].record.notice_texts[i].copy()
+                entry[].record.add_call_notice(category, text^)
+            return
         var call = MemberCall(entry[].plan.route, entry[].state)
         call.block = MEMBER_BLOCK_NOTICES
         call.flags = META_EXPORT_REFUSED
@@ -1850,19 +1859,11 @@ def _refused_notices(entry: MemberStatePtr):
         var count = call.dst.rows * call.dst.cols
         if count == 0 or call.dst.data == 0 or call.dst.dtype != MEMBER_F64:
             return
-        if meta_search_renews(entry[].plan):
-            # a search words its own (the sampler's, a failed score's with the failure's words), rendered into the record
-            seam_meta_search_notices_keep(entry)
-            for i in range(len(entry[].record.notice_texts)):  # small-loop(the units' warnings: a few)
-                var category = Int(entry[].record.notice_categories[i])
-                var text = entry[].record.notice_texts[i].copy()
-                entry[].record.add_call_notice(category, text^)
-            return
         var words = List[Float64](capacity=count)
         var src = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call.dst.data)
         for i in range(count):  # small-loop(the members' notice words: one triple per warning)
             words.append(src[unsafe_offset=i])
-        var found = member_notice_texts(words)
+        var found = member_notice_texts_named(words, entry[].record)
         for i in range(found.count()):  # small-loop(the members' warnings: a few)
             entry[].record.add_call_notice(found.categories[i], found.texts[i].copy())
     except:
