@@ -1086,7 +1086,10 @@ def _fit_arrays(slot: _SlotP, call: _CallP, n: Int, steps_t: Int, d: Int, dirs: 
             if got.lengths_val != 0:
                 if _fa_count(call, _FA_VALIDATION + 2) != nv:
                     raise Error("ValueError: lengths must hold one length per sequence (" + String(nv) + ")")
-                xseq_run_lengths_check(got.lengths_val, nv, vsteps, "validation")
+                if got.lengths_val < 0:  # (lane w1198: in a slot, as the lengths above)
+                    member_lengths_check(call[].route, got.lengths_val, nv, vsteps, "validation")
+                else:
+                    xseq_run_lengths_check(got.lengths_val, nv, vsteps, "validation")
     var w = _F64P(unsafe_from_address=Int(slot[].words.unsafe_ptr()))
     var hidden = Int(w[unsafe_offset=2])
     var slots = Int(w[unsafe_offset=3]) * dirs  # this fit's directions (bidirectional), as the door's `fo.dirs`
@@ -1289,6 +1292,7 @@ def _fit_c_views(slot: _SlotP, call: _CallP, partial: Bool) raises:
     var v_numbers = List[Int64]()
     var vy_numbers = List[Int64]()
     var v_gather = False
+    var v_cast = 0  # validation_data's class codes that lie in a slot: how many (lane w1198)
     var hold: SequenceCHoldout
     var whole_eval_x = call[].eval_x
     var whole_eval_y = call[].eval_y
@@ -1323,10 +1327,13 @@ def _fit_c_views(slot: _SlotP, call: _CallP, partial: Bool) raises:
             if call[].eval_y.rows * call[].eval_y.cols != v_count:
                 raise Error("ValueError: validation_data's y_val must hold one label per sequence (per step with "
                     + "output='sequence'; every label of a label indicator)")
-            v_codes = List[Float32](length=v_count, fill=0.0)
-            xseq_codes_f32(_I32P(unsafe_from_address=call[].eval_y.data),
-                _F32P(unsafe_from_address=Int(v_codes.unsafe_ptr())), v_count)
-            y_val = Int(v_codes.unsafe_ptr())
+            if call[].eval_y.data < 0:
+                v_cast = v_count  # (lane w1198: codes in a slot, cast there below, beside the hold-out's gathers)
+            else:
+                v_codes = List[Float32](length=v_count, fill=0.0)
+                xseq_codes_f32(_I32P(unsafe_from_address=call[].eval_y.data),
+                    _F32P(unsafe_from_address=Int(v_codes.unsafe_ptr())), v_count)
+                y_val = Int(v_codes.unsafe_ptr())
         else:
             _dense(call[].eval_y, MEMBER_F32, "y_val", estimator)
             if call[].eval_y.rows * call[].eval_y.cols != nv * rows_per * ycols:
@@ -1471,6 +1478,11 @@ def _fit_c_views(slot: _SlotP, call: _CallP, partial: Bool) raises:
             arrays.lengths_val = fold_x_word(vl_block.slot)
             v_blocks.append(vl_block^)
             _ = len(vl_numbers)  # read through its address by the gather above
+    if v_cast > 0:
+        # (lane w1198) as the training codes above: float32 in a slot of this fit's own, which it frees after its run
+        var vc_block = member_y_floats(call[].route, member_word_view(call[].eval_y.data, v_cast, 1))
+        y_val = fold_x_word(vc_block.slot)
+        v_blocks.append(vc_block^)
     var words = sequence_c_fit_words(raw, hold.held, x_val, y_val, warm, resume, partial, cw_at, weighted, sw_steps,
                                      arrays)
     var whole_x = call[].x

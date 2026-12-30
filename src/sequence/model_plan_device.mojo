@@ -33,7 +33,7 @@ from sequence.model_train_session_device import (
 
 
 def _on_rank0(mut ex: DeviceExec, mut src: CastIn) raises:
-    """The bytes of an array that lies in the image's member store, on the session's context (`src.there`), copied into a
+    """The bytes of an array that lies in a store of this image, on the session's context (`src.there`), copied into a
     buffer of rank 0's executor, which `src` then names: `upload_cast` and the label sort read it there on their own queue.
     On the store's own device one copy that this queue makes once the store's is drained (Metal copies into the enqueuing
     context's buffer alone); to another device core/multi_gpu.mojo `transfer_bytes`, whose rule for two AMD devices it is.
@@ -61,7 +61,7 @@ def model_plan_device_execute(op: Int, mut request: NativeModelRequest) raises -
         return _plan_step_session(op, request)
     var execs = device_executors(request.plan_devices)
     var ex0 = execs.pop(0)
-    for k in range(min(2, len(request.sources))):  # small-loop(the fit's rows and its targets)
+    for k in range(min(4, len(request.sources))):  # small-loop(the fit's rows and targets, then its validation ones)
         if request.sources[k].there:
             _on_rank0(ex0, request.sources[k])
     var plan = FitPlan(request.plan_shards, request.plan_every, request.plan_hook)

@@ -136,8 +136,9 @@ from autograd.model import (
     FIT_STATE_WORDS, FS_VALID, FS_STEP, FS_OPT, FS_NPARAMS, FS_SEED_LO, FS_SEED_HI, OUT_AUTOCAST_F16, OUT_NEXT_TOKEN,
     OUT_SEG_ARGMAX,
     STEP_PART_STEP, STEP_PART_GRADS, STEP_PART_APPLY, STEP_PART_EVAL, STEP_PART_SETTLE, STEP_PART_DROP, parse_model,
-    MODEL_NO_PARAMETERS, STEP_PART_GRADS_X,
+    MODEL_NO_PARAMETERS, STEP_PART_GRADS_X, model_sequence_steps,
 )
+from core.member_lengths_there import member_lengths_check  # lane w1198: `_lengths_refuse_there`
 from autograd.model_execution import model_counts_native, model_float_words, MODEL_TRAIN_FORWARD_MARK
 from autograd.model_execution import MODEL_BACKWARD_MARK  # lane w1106i
 from autograd.model_descriptor import (
@@ -1030,9 +1031,9 @@ def _graph(edges: SeqArray, weights: SeqArray, sample: List[Int], ranked: Bool) 
 
 def _lengths_into(a: SeqArray, n: Int, mut dst: List[Float32], name: String) raises -> Int:
     """The door's `_sequential_lengths`: None (0), else one C-ordered float32 vector of n values (the one admission
-    cast) in the caller's kept list; its address. The values are checked by the entry (model_lengths_check). A fit's
-    target_lengths that a session lent in a slot (lane w1183; core/member_keyword_slot.mojo): the slot's word, below 0,
-    which the entry reads and checks there."""
+    cast) in the caller's kept list; its address. The values are checked by the entry (model_lengths_check). One of
+    a fit's that a session lent in a slot (lane w1183; core/member_keyword_slot.mojo): the slot's word, below 0, which the entry
+    reads there; target_lengths are checked there by it too, sequences' lengths by `_lengths_refuse_there`."""
     if not a.given():
         return 0
     if a.rank != 1 or a.dim(0) != n:
@@ -1041,6 +1042,18 @@ def _lengths_into(a: SeqArray, n: Int, mut dst: List[Float32], name: String) rai
         return a.data
     seq_array_f32_into(a, dst, name)
     return Int(dst.unsafe_ptr())
+
+
+def _lengths_refuse_there(slot: _SlotP, call: _CallP, lengths: Int, n: Int, operation: String) raises:
+    """autograd/model.mojo `model_lengths_check` of `n` sequences' lengths that lie in the slot the word `lengths` names
+    (lane w1198), in its words, before the fit reads them there. One flag comes home; nothing for host lengths."""
+    if lengths >= 0:
+        return
+    var steps = model_sequence_steps(parse_model(slot[].prog, model_float_words(slot[].prog_scal)), operation)
+    if steps == 0:
+        raise Error("ValueError: " + operation + ": lengths apply to the recurrent layers (rnn, lstm, gru); this "
+                    + "model has none")
+    member_lengths_check(call[].route, lengths, n, steps, operation, True)
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -1257,6 +1270,7 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     # validation addresses, the 14th and 15th)
     var lengths = List[Float32]()
     var lengths_at = _lengths_into(lengths_a, n, lengths, "lengths")
+    _lengths_refuse_there(slot, call, lengths_at, n, "fit")
     if tlen_a.given() and vcount != 0:
         raise Error("ValueError: validation_data with target_lengths is not supported")
     var tlen = List[Float32]()
@@ -1313,8 +1327,10 @@ def _fit(slot: _SlotP, call: _CallP) raises:
         addresses.append(Int(val_info.unsafe_ptr()))
         if lengths_at != 0:
             var vl = seq_array(call, _FA_VALIDATION + 2)
+            var vl_at = _lengths_into(vl, vrows, val_lengths, "validation lengths")
+            _lengths_refuse_there(slot, call, vl_at, vrows, "fit (validation_data)")
             addresses.append(lengths_at)
-            addresses.append(_lengths_into(vl, vrows, val_lengths, "validation lengths"))
+            addresses.append(vl_at)
         ip.append(1 if restore_best else 0)
     var graph = _graph(graph_a, graph_w, sample, ranked)
     var loop = fit_loop_words()
