@@ -17,7 +17,7 @@ from core.device_array_rule import device_lend_record, device_lend_word
 from checks.native_tests.testsuite_cases import require
 from core.device_array_rule import DEVICE_ARRAY_OWN
 from core.dlpack_in import DLPACK_LAYOUT_DEVICE, DLPACK_LAYOUT_DLPACK, dlpack_lower_one, own_lend_matrix, own_lend_targets
-from core.dlpack_in import own_lend_steps, own_lend_vector, own_lend_weights
+from core.dlpack_in import own_lend_keyword, own_lend_rank, own_lend_steps, own_lend_weights
 from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32
 
 #: a device address that is never read
@@ -98,8 +98,45 @@ def test_sequences_are_rows_of_steps_by_features() raises:
     var flat: List[Int] = [3, 8]
     var matrix = device_lend_record(_THERE, MEMBER_F32, flat)
     require(own_lend_steps(Int(matrix.unsafe_ptr())) == 0, "a matrix has steps")
-    require(not own_lend_vector(Int(matrix.unsafe_ptr())), "a matrix is said to be a vector")
+    require(own_lend_rank(Int(matrix.unsafe_ptr())) == 2, "a matrix is not said to be of rank 2")
     _ = len(matrix)
+    var images: List[Int] = [2, 3, 1, 2, 2]
+    var deep = device_lend_record(_THERE, MEMBER_F32, images)
+    # (lane w1183: 2 rows of 3 x 1 x 2 x 2 = 12 words; the call holds the rank to the ranks its method takes)
+    require(own_lend_matrix(Int(deep.unsafe_ptr()), 2, 12) == _THERE, "five axes do not lie where the record says")
+    require(own_lend_rank(Int(deep.unsafe_ptr())) == 5, "five axes are not said to be of rank 5")
+    _ = len(deep)
+
+
+def _keyword(at: Int, mut dtype: Int, mut count: Int, mut cols: Int) -> String:
+    """The refusal of the record at `at` as the keyword h_0, "" when it is admitted."""
+    try:
+        require(own_lend_keyword(at, "h_0", dtype, count, cols) == _THERE, "h_0 does not lie where the record says")
+    except error:
+        return String(error)
+    return String("")
+
+
+def test_a_keyword_beside_it() raises:
+    """Lane w1183: h_0 of 1 x 2 x 3 numbers is 6 of them, 6 behind each of its first axis; a vector of lengths has no columns;
+    a dtype that is no number of these is refused by the keyword's name."""
+    var dtype = -1
+    var count = -1
+    var cols = -1
+    var states: List[Int] = [1, 2, 3]
+    var h = device_lend_record(_THERE, MEMBER_F64, states)
+    require(_keyword(Int(h.unsafe_ptr()), dtype, count, cols) == "", "h_0 is refused")
+    require(dtype == MEMBER_F64 and count == 6 and cols == 6, "h_0 is not 6 float64 numbers, 6 a layer")
+    _ = len(h)
+    var line: List[Int] = [4]
+    var lengths = device_lend_record(_THERE, MEMBER_I32, line)
+    require(_keyword(Int(lengths.unsafe_ptr()), dtype, count, cols) == "", "a vector is refused")
+    require(dtype == MEMBER_I32 and count == 4 and cols == 0, "the lengths are not a vector of 4 int32 numbers")
+    _ = len(lengths)
+    var none: List[Int] = [0, 2]
+    var empty = device_lend_record(_THERE, MEMBER_F32, none)
+    _says(_keyword(Int(empty.unsafe_ptr()), dtype, count, cols), String("h_0 lent on the device"), String("no element"))
+    _ = len(empty)
 
 
 def test_the_mark_decides_not_the_address() raises:
@@ -122,12 +159,11 @@ def test_what_the_hand_off_refuses() raises:
           String("a float64 matrix"))
     _ = len(wide)
     var flat = device_lend_record(_THERE, MEMBER_F32, line)
-    # (lane w1150: a vector is a method's one column, asked for by the state's answer, bit 512)
+    # (a vector is laid out in the method's form, or refused by its rank, by the call: capi `_strided_in`)
     require(own_lend_matrix(Int(flat.unsafe_ptr()), 6, 1) == _THERE, "the vector does not lie where the record says")
     _says(_admitted(Int(flat.unsafe_ptr()), 3, 2), String("is a vector of 6, and the call says 3 x 2"),
           String("a line of numbers as a matrix"))
-    # (audit w1151a: which the call refuses by this answer for a member that takes a matrix, capi `_strided_in`)
-    require(own_lend_vector(Int(flat.unsafe_ptr())), "a vector is not said to be one")
+    require(own_lend_rank(Int(flat.unsafe_ptr())) == 1, "a vector is not said to be one")
     _ = len(flat)
     var record = device_lend_record(_THERE, MEMBER_F32, matrix)
     var at = Int(record.unsafe_ptr())
