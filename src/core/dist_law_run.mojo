@@ -45,7 +45,7 @@ from core.member_abi import MEMBER_F64
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
 from core.same_ints import same_ints
-from core.special_tails_entry import _put_operand, _put_operand_at
+from core.tails_operands import _put_operand, _put_operand_at
 from core.special_tails_eval import (
     ST_BINOM, ST_CDF, ST_ISF, ST_LOGCDF, ST_LOGPDF, ST_LOGSF, ST_MORE, ST_NORM, ST_PDF, ST_PPF, ST_SF, ST_T,
 )

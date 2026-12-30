@@ -62,7 +62,8 @@ from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorErr
 from core.native_descriptor_call import native_descriptor_report
 from core.seed_none import seed_of_none, SEED_NONE_SAMPLER
 from core.same_ints import same_ints
-from core.special_tails_entry import _broadcast, _dist_name, _np_shape, _shape_count, _shape_in_scale, _third_shape
+from core.special_tails_entry import _dist_name, _shape_count, _shape_in_scale, _third_shape
+from core.tails_operands import _broadcast, _np_shape
 from core.special_tails_eval import (
     dist_fourth, ST_BINOM, ST_DIST_BASE, ST_DIST_COUNT, ST_HYPERGEOM, ST_LEVY_STABLE, ST_MORE, ST_NCH_FISHER, ST_NCH_WALLENIUS,
     ST_NORM, ST_POISSON_BINOM,
