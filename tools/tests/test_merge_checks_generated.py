@@ -173,4 +173,5 @@ def test_the_repository_linked_checks_key_the_core_leaves_they_compile():
     assert cache.is_linked(check)
     files, unresolved = cache.Sources(ROOT, [check]).key_closure(check)
     names = {str(Path(p).resolve().relative_to(ROOT)) for p in files}
-    assert {"src/core/native_json_value.mojo", "src/core/text_utf8.mojo"} <= names and not unresolved
+    assert {"src/core/native_json_value.mojo", "src/core/text_utf8.mojo", "src/core/float_text.mojo"} <= names
+    assert not unresolved
