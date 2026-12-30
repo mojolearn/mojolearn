@@ -59,7 +59,6 @@ struct DartHostSession(Movable):
     var h: List[Float32]
     var nodes: List[UInt16]
     var values: List[Float32]
-    var cached: List[Float32]
     var flags: List[Int32]
     var bad: List[Int32]
     var part: List[Float32]
@@ -84,7 +83,6 @@ struct DartHostSession(Movable):
         self.h = List[Float32](length=k * n, fill=0.0)
         self.nodes = List[UInt16](length=cap_iters * k * n, fill=0)
         self.values = List[Float32](length=cap_iters * k * node_cap, fill=0.0)
-        self.cached = List[Float32](length=0, fill=0.0)
         self.flags = List[Int32](length=cap_iters, fill=0)
         self.bad = List[Int32](length=1, fill=0)
         self.part = List[Float32](length=n_chunks * node_cap * 2, fill=0.0)
@@ -95,7 +93,7 @@ struct DartHostSession(Movable):
 #: gd-dart-threads, 2026-11-25. V2 was `DartHostRegistry`, whose methods read
 #: `next_id` and the list through `self`, possibly before the lock).
 comptime DART_HOST_SESSIONS = DartHandles[
-    DartHostSession, "MojolearnXTreesDartHostSessionsV3", 3, "x_trees dart: unknown or closed session handle"
+    DartHostSession, "MojolearnXTreesDartHostSessionsV4", 4, "x_trees dart: unknown or closed session handle"
 ]
 
 
@@ -161,7 +159,6 @@ def dart_step(
                 dart_drop_unit(e, base, skip, thr, flags)
         var nodes = _hu16(sess[].nodes)
         var values = _hf(sess[].values)
-        var cached = _hf(sess[].cached)
         var y = _hf(sess[].y)
         var score = _hf(sess[].score)
         var dsum = _hf(sess[].dsum)
@@ -170,7 +167,7 @@ def dart_step(
         var kind = Int32(sess[].kind)
         var node_cap = sess[].node_cap
         for i in range(n):
-            dart_row_unit(i, n, k, t, kind, node_cap, flags, coef, nodes, values, y, score, dsum, target, h, cached)
+            dart_row_unit(i, n, k, t, kind, node_cap, flags, coef, nodes, values, y, score, dsum, target, h)
         if t > 0:
             var fo = I32P(unsafe_from_address=flags_out)
             for e in range(t):
@@ -214,7 +211,6 @@ def dart_add(
         var h = _hf(sess[].h)
         var part = _hf(sess[].part)
         var values = _hf(sess[].values)
-        var cached = _hf(sess[].cached)
         var dsum = _hf(sess[].dsum)
         var score = _hf(sess[].score)
         var row_off = j * n
@@ -233,7 +229,7 @@ def dart_add(
         for e in range(n_nodes):
             dart_newton_unit(e, n_nodes, n_chunks, part, Float32(lam), Float32(l1), Float32(mds), voff, values)
         for e in range(n):
-            dart_add_unit(e, class_off, row_off, voff, Float32(factor), Float32(shrink), nodes, values, dsum, score, cached)
+            dart_add_unit(e, class_off, row_off, voff, Float32(factor), Float32(shrink), nodes, values, dsum, score)
         var vo = F32P(unsafe_from_address=values_out)
         for e in range(n_nodes):
             vo[unsafe_offset=e] = values[unsafe_offset=voff + e]

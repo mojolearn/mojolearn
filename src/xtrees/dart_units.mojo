@@ -143,7 +143,7 @@ def dart_drop_unit(e: Int, base: UInt64, skip: Bool, thr: I64P, flags: I32P):
 @always_inline
 def dart_row_unit(
     i: Int, nn: Int, kk: Int, t: Int, kind: Int32, node_cap: Int, flags: I32P, coef: F32P, nodes: U16P,
-    values: F32P, y: F32P, score: F32P, dsum: F32P, target: F32P, h: F32P, cached: F32P,
+    values: F32P, y: F32P, score: F32P, dsum: F32P, target: F32P, h: F32P,
 ):
     """Row i: dsum[c, i] = the dropped trees' coef x leaf value (trees in
     ascending order), taken off the score; then main's `gradients` (kind 0
@@ -299,7 +299,7 @@ def dart_newton_unit(
 @always_inline
 def dart_add_unit(
     e: Int, class_off: Int, row_off: Int, voff: Int, factor: Float32, shrink: Float32, nodes: U16P, values: F32P,
-    dsum: F32P, score: F32P, cached: F32P,
+    dsum: F32P, score: F32P,
 ):
     """score[c, i] = (score[c, i] + factor * dsum[c, i]) + shrink *
     values[leaf of row i]: the dropped trees back at their rescaled weight
