@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 602
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 1045002159373928899LL
+#define MOJOLEARN_SCHEMA_HASH 591708308818928963LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -6305,6 +6305,9 @@
  *   score_jacobian         MOJOLEARN_BLOCK_FAMILY+30 [q,q] F64
  *   score_residual         MOJOLEARN_BLOCK_FAMILY+31 [q] F64
  *   dep_params_held        MOJOLEARN_BLOCK_FAMILY+32 scalar F64
+ *   design_                MOJOLEARN_BLOCK_FAMILY+36 [n,p] F64
+ *   group_codes_           MOJOLEARN_BLOCK_FAMILY+38 [n] F64
+ *   spec_codes_            MOJOLEARN_BLOCK_FAMILY+39 [c] F64
  *   model                  MOJOLEARN_BLOCK_FAMILY+23 scalar I64
  */
 
@@ -6354,6 +6357,10 @@
  *   n_eval                 MOJOLEARN_BLOCK_SCALARS scalar F64
  *   theta_                 MOJOLEARN_BLOCK_FAMILY+11 [t] F64
  *   objective_gradient     MOJOLEARN_BLOCK_FAMILY+34 [t] F64
+ *   design_                MOJOLEARN_BLOCK_FAMILY+36 [n,p] F64
+ *   design_re_             MOJOLEARN_BLOCK_FAMILY+37 [n,q] F64
+ *   group_codes_           MOJOLEARN_BLOCK_FAMILY+38 [n] F64
+ *   spec_codes_            MOJOLEARN_BLOCK_FAMILY+39 [c] F64
  *   k_fe                   MOJOLEARN_BLOCK_SCALARS scalar F64
  *   k_re                   MOJOLEARN_BLOCK_SCALARS scalar F64
  *   nobs                   MOJOLEARN_BLOCK_SCALARS scalar F64
@@ -6405,6 +6412,10 @@
  *   theta_                 MOJOLEARN_BLOCK_FAMILY+11 [t] F64
  *   objective_gradient     MOJOLEARN_BLOCK_FAMILY+34 [k] F64
  *   objective_hessian      MOJOLEARN_BLOCK_FAMILY+35 [k,k] F64
+ *   design_                MOJOLEARN_BLOCK_FAMILY+36 [n,p] F64
+ *   design_re_             MOJOLEARN_BLOCK_FAMILY+37 [n,q] F64
+ *   group_codes_           MOJOLEARN_BLOCK_FAMILY+38 [n] F64
+ *   spec_codes_            MOJOLEARN_BLOCK_FAMILY+39 [c] F64
  *   k_fe                   MOJOLEARN_BLOCK_SCALARS scalar F64
  *   k_re                   MOJOLEARN_BLOCK_SCALARS scalar F64
  *   nobs                   MOJOLEARN_BLOCK_SCALARS scalar F64
@@ -7234,6 +7245,10 @@
  *   covariance_            MOJOLEARN_BLOCK_FAMILY+8 [p,p] F64
  *   correlation_           MOJOLEARN_BLOCK_FAMILY+9 [p,p] F64
  *   ofv_hessian_inverse_   MOJOLEARN_BLOCK_FAMILY+41 [p,p] F64
+ *   ofv_data_gradient_     MOJOLEARN_BLOCK_FAMILY+42 [n] F32
+ *   ofv_mixed_derivative_  MOJOLEARN_BLOCK_FAMILY+43 [p,n] F32
+ *   ofv_newton_decrement_  MOJOLEARN_BLOCK_FAMILY+44 [d] F64
+ *   spec_codes_            MOJOLEARN_BLOCK_FAMILY+45 [c] F64
  *   covariance_eigenvalues_ MOJOLEARN_BLOCK_FAMILY+10 [e] F64
  *   gradient_              MOJOLEARN_BLOCK_FAMILY+11 [p] F64
  *   eta_shrinkage_         MOJOLEARN_BLOCK_FAMILY+12 [q] F64

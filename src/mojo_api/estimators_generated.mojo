@@ -316,7 +316,7 @@ from mojo_api.member import NestedItem
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 1045002159373928899
+comptime MOJO_API_SCHEMA_HASH = 591708308818928963
 
 
 trait MojolearnModel:
@@ -24122,6 +24122,18 @@ struct GEE(MojolearnModelFile, Movable):
         """Whether dep_params moves with the coefficients at the fitted values, as a number: 0 it is the estimate from the residuals, strictly inside its bounds; 1 it is on its upper bound; -1 on its lower bound; 2 the estimate was not defined (too few pairs, or a scale that is not positive) and 0 was used; 3 it is not estimated (Independence, or update_dep False). Available when score_jacobian is (shape scalar, F64)."""
         return self.member.attribute_float(String("dep_params_held"))
 
+    def design_(self) raises -> List[Float64]:
+        """The rows of exog as the fit read them, shape (n_rows, n_params) (shape [n,p], F64)."""
+        return self.member.attribute_f64(String("design_"))
+
+    def group_codes_(self) raises -> List[Float64]:
+        """Each row's group as a whole number: the place of its label in groups_, the sorted labels (shape [n], F64)."""
+        return self.member.attribute_f64(String("group_codes_"))
+
+    def spec_codes_(self) raises -> StoredAttribute:
+        """Five whole numbers that say which estimating equations the fit solved: the family's code (0 Gaussian, 1 binomial, 2 Poisson); the working correlation's (0 Independence, 1 Exchangeable, 2 Autoregressive, another number for Nested); 0; a sum of 1 for weights, 2 for a constraint, 4 for a Nested correlation, 8 for a stated scale, 16 for time, 32 for an offset, 64 for an exposure and 128 for a model loaded from a file, 0 when the fit had none of them; and ddof_scale as the fit used it: as stored (`.dtype` the MOJOLEARN_DTYPE_* word of this fit, `.rows`, `.cols`, `.bytes`; a TEXT one's bytes split by text_values)."""
+        return self.member.attribute_stored(String("spec_codes_"))
+
     def model(self, item: Int) raises -> Member:
         """The model that was fitted (an unfitted model with the same data and settings): a new fitted Member (item -1 the attribute itself, else item `item` of the list)."""
         return self.member.attribute_state(String("model"), item)
@@ -24346,6 +24358,22 @@ struct MixedLM(MojolearnModelFile, Movable):
         """The derivative of the fitted objective, minus twice the profiled log-likelihood (restricted with reml) with the fit's penalties, in each element of theta_ at the fitted theta_; 0 for an element that free held fixed. All zeros at an exact optimum; its size says how far the fit stopped from one. AttributeError for a model loaded from a file (shape [t], F64)."""
         return self.member.attribute_f64(String("objective_gradient"))
 
+    def design_(self) raises -> List[Float64]:
+        """The rows of exog as the fit read them, shape (n_rows, n_fixed_effects) (shape [n,p], F64)."""
+        return self.member.attribute_f64(String("design_"))
+
+    def design_re_(self) raises -> List[Float64]:
+        """The rows of exog_re as the fit read them, shape (n_rows, n_random_effects): a column of ones for a model made without exog_re (a random intercept) (shape [n,q], F64)."""
+        return self.member.attribute_f64(String("design_re_"))
+
+    def group_codes_(self) raises -> List[Float64]:
+        """Each row's group as a whole number: the place of its label in groups_, the sorted labels (shape [n], F64)."""
+        return self.member.attribute_f64(String("group_codes_"))
+
+    def spec_codes_(self) raises -> StoredAttribute:
+        """Five whole numbers that say which estimating equations the fit solved: 0 (the Gaussian family); 0; 1 for a REML fit and 0 for an ML one; a sum of 1 for variance components (exog_vc), 2 for a parameter that free held or a penalty, and 128 for a model loaded from a file, 0 when the fit had none of them; and the number of fixed effects: as stored (`.dtype` the MOJOLEARN_DTYPE_* word of this fit, `.rows`, `.cols`, `.bytes`; a TEXT one's bytes split by text_values)."""
+        return self.member.attribute_stored(String("spec_codes_"))
+
     def k_fe(self) raises -> Int:
         """Fixed effects (shape scalar, I64)."""
         return self.member.attribute_int(String("k_fe"))
@@ -24556,6 +24584,22 @@ struct MixedGLM(MojolearnModelFile, Movable):
     def objective_hessian(self) raises -> List[Float64]:
         """The second derivatives of the fitted objective, minus twice the Laplace log-likelihood, in the parameters (fe_params, then theta_) at the fitted values, shape (n_params + n_theta, n_params + n_theta): the exact second derivatives of the objective the fit minimises, each group's random effects at their mode, symmetric (shape [k,k], F64)."""
         return self.member.attribute_f64(String("objective_hessian"))
+
+    def design_(self) raises -> List[Float64]:
+        """The rows of exog as the fit read them, shape (n_rows, n_fixed_effects) (shape [n,p], F64)."""
+        return self.member.attribute_f64(String("design_"))
+
+    def design_re_(self) raises -> List[Float64]:
+        """The rows of exog_re as the fit read them, shape (n_rows, n_random_effects): a column of ones for a model made without exog_re (a random intercept) (shape [n,q], F64)."""
+        return self.member.attribute_f64(String("design_re_"))
+
+    def group_codes_(self) raises -> List[Float64]:
+        """Each row's group as a whole number: the place of its label in groups_, the sorted labels (shape [n], F64)."""
+        return self.member.attribute_f64(String("group_codes_"))
+
+    def spec_codes_(self) raises -> StoredAttribute:
+        """Five whole numbers that say which estimating equations the fit solved: the family's code (1 binomial, 2 Poisson); 0; 0; 0; and the number of fixed effects: as stored (`.dtype` the MOJOLEARN_DTYPE_* word of this fit, `.rows`, `.cols`, `.bytes`; a TEXT one's bytes split by text_values)."""
+        return self.member.attribute_stored(String("spec_codes_"))
 
     def k_fe(self) raises -> Int:
         """Fixed effects (shape scalar, I64)."""
@@ -27918,6 +27962,22 @@ struct NonlinearMixedEffects(MojolearnModelFile, Movable):
     def ofv_hessian_inverse_(self) raises -> List[Float64]:
         """The inverse of the Hessian of the objective function value with respect to the estimates, in covariance_'s order (THETA, covariate THETAs, OMEGA's parameters, SIGMA), whatever covariance_matrix was asked: the covariance step computes the R matrix for 'sandwich' and for 'R' alike, and with 'R' this is covariance_ / 2. A fixed parameter's row and column are NaN. Available after a fit with covariance=True and covariance_matrix 'sandwich' or 'R' whose step succeeded (shape [p,p], F64)."""
         return self.member.attribute_f64(String("ofv_hessian_inverse_"))
+
+    def ofv_data_gradient_(self) raises -> List[Float32]:
+        """The gradient of the objective function value with respect to each record's observation (DV) at the final estimates, one value per record in input order; 0 for a record that is not an observation. It is taken through the method's own approximation (FO, FOCE, FOCEI or Laplace), with each subject's random effects following the observations. Available after a fit with covariance=True and covariance_matrix 'sandwich' or 'R' whose step succeeded, with method 'fo', 'foce', 'focei' or 'laplace', on the estimator that was fitted (shape [n], F32)."""
+        return self.member.attribute_f32(String("ofv_data_gradient_"))
+
+    def ofv_mixed_derivative_(self) raises -> List[Float32]:
+        """The mixed second derivative of the objective function value with respect to each estimate (rows, in covariance_'s order: THETA, covariate THETAs, OMEGA's parameters, SIGMA) and each record's observation (columns, in input order), shape (n_estimates, n_records). The row of a fixed parameter is NaN and the column of a record that is not an observation is 0. With ofv_hessian_inverse_ it gives how the estimates move with the observations: minus ofv_hessian_inverse_ times this matrix, a fixed parameter's entries read as 0. For method 'fo' it is computed in closed form. For 'foce', 'focei' and 'laplace' it is a central difference of the exact gradient ofv_data_gradient_ along each estimate, with the step h of the covariance step's own Hessian: one hundredth of the larger of 1 and the size of the fit's internal parameter (the logarithm of a THETA, of an OMEGA standard deviation or of a residual standard deviation). Its error is of the order of h squared, a few parts in 100,000 of the gradient's third derivative along the step, plus the gradient's float32 rounding divided by 2 h. Available when ofv_data_gradient_ is (shape [p,n], F32)."""
+        return self.member.attribute_f32(String("ofv_mixed_derivative_"))
+
+    def ofv_newton_decrement_(self) raises -> List[Float64]:
+        """Two numbers. The first is the gradient of the objective function value at the final estimates measured by the inverse of its Hessian (gradient' Hessian^-1 gradient over the free parameters), which is twice the decrease of the objective a Newton step would still gain. It is 0 at a stationary point. The second is the most the first can be for a fit that ended by its stopping rule, 20 tol (1 + |ofv_|) (with 1e-7 for a smaller tol): a first number above it says the search stopped before a stationary point, for example at max_iter. Available when ofv_data_gradient_ is (shape [d], F64)."""
+        return self.member.attribute_f64(String("ofv_newton_decrement_"))
+
+    def spec_codes_(self) raises -> StoredAttribute:
+        """Nine whole numbers that describe the fit for a gradient through it: 0 when ofv_data_gradient_ and ofv_mixed_derivative_ are available, else a sum of 1 for a SAEM fit, 2 for a fit whose covariance step computed no R matrix and 4 for a model loaded from a file; the number of records (0 for a SAEM fit and a loaded model, which keep none); the number of estimates; the numbers of THETAs, of covariate THETAs, of random effects, of OMEGA parameters and of SIGMA parameters; and the method's code (0 FO, 1 FOCE, 2 FOCEI, 3 Laplace, 4 SAEM): as stored (`.dtype` the MOJOLEARN_DTYPE_* word of this fit, `.rows`, `.cols`, `.bytes`; a TEXT one's bytes split by text_values)."""
+        return self.member.attribute_stored(String("spec_codes_"))
 
     def covariance_eigenvalues_(self) raises -> List[Float64]:
         """Eigenvalues of correlation_, ascending (shape [e], F64)."""
