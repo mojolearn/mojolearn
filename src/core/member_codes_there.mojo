@@ -6,7 +6,7 @@ classes in a slot. No state."""
 from core.member_abi import (
     MemberCall, MemberPlan, member_call, member_call_of, member_outputs_of, MEMBER_CODES_OF_DECISION,
     MEMBER_CODES_OF_PROBA, MEMBER_DEVICE_DST_CODES, MEMBER_DEVICE_DST_PREDICT, MEMBER_I32, MEMBER_OP_DECISION,
- MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA,
+    MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA,
 )
 from core.member_device_io import MemberHandoff, member_handoff_largest, member_handoff_new
 from core.member_predict_dst import MemberLeft

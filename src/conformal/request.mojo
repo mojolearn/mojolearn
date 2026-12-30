@@ -34,10 +34,14 @@ THE OPS (field use; `nl` the level count, `levels` their words):
   CR_ACI            in0 y, in1 yhat, n, w0 c, w1 gamma, kreg window; out0 intervals (n, 2), out1 alpha (n)
   CR_CHECK          (the device column alone; lane w911) in0 the n words lent there, kind CHECK_*, k classes; out0 two host
                     words: the first row the check refuses (Int64, -1 none) and its word
+  CR_CODES          (the device column alone) in0 the n labels lent there, in1 the k ascending classes; out0 (n), device
+                    memory: each label's class index, or -1 (CR_CHECK's CHECK_CODES then finds the first)
+  CR_PLACE          (the device column alone) in0 n words, in1 their n places (int64; 0: kreg, kreg + 1, ...); out0, the m
+                    words at a device address, holds them there
 
 LENT ON THE DEVICE (lane w911, 2026-12-25; docs/plans/SCIENTIFIC_COMPOSITION.md part (d) T2): `lent` says which of the
 request's arrays lie in device memory (LENT_IN0 << k for in<k>, LENT_OUT0, LENT_OUT1): the device column reads such an
-input where it lies and leaves such an output there. 0 for a request over host buffers, which every estimator's is.
+input where it lies and leaves such an output there. 0 for a request over host buffers.
 """
 from std.memory import bitcast
 
@@ -57,6 +61,8 @@ comptime CR_CQR = 13
 comptime CR_CQR_IV = 14
 comptime CR_ACI = 15
 comptime CR_CHECK = 16
+comptime CR_CODES = 17
+comptime CR_PLACE = 18
 
 #: CR_CHECK's tests of a word: finite; not NaN; a class index in [0, k); above zero.
 comptime CHECK_FINITE = 0

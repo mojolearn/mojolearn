@@ -40,9 +40,10 @@ comptime DEVICE_ARRAY_OWN = 1 << 40
 @always_inline
 def member_array_lent_method(family: Int, query: Int) -> Bool:
     """Whether an estimator's method reads arrays of its block that a SESSION lends it where they lie (DEVICE_ARRAY_OWN; lane
-    w1143): the conformal wrappers' fit (query 1), conformalize and fit_conformalize (2), which refuse any other device
-    array themselves (conformal/conformal_member.mojo `_array`). One compare for any other family."""
-    return family == MEMBER_FAMILY_CONFORMAL and (query == 1 or query == 2)
+    w1143): the conformal wrappers' fit (query 1), conformalize and fit_conformalize (2), and (lane w1184) predict_interval
+    or predict_set (3) and predict (4), which refuse any other device array themselves (conformal/conformal_member.mojo
+    `_array`). One compare for any other family."""
+    return family == MEMBER_FAMILY_CONFORMAL and query >= 1 and query <= 4
 
 
 #: where a device record holds its extents and its byte strides (core/device_route.mojo DEVICE_ARRAY_WORDS)
