@@ -1,6 +1,6 @@
-diff --git a/autograd/member_rules_series_bounds.mojo b/autograd/member_rules_series_bounds.mojo
---- a/autograd/member_rules_series_bounds.mojo
-+++ b/autograd/member_rules_series_bounds.mojo
+diff --git a/tsa/rules_series_bounds.mojo b/tsa/rules_series_bounds.mojo
+--- a/tsa/rules_series_bounds.mojo
++++ b/tsa/rules_series_bounds.mojo
 @@ -62,3 +62,3 @@
          squares = square if squares < 0 else s.p.add(squares, square)
 -    var variance = s.p.scale(squares, Float32(1.0 / Float64(count - 1)))

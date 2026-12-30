@@ -1,6 +1,6 @@
-diff --git a/autograd/member_rules_series.mojo b/autograd/member_rules_series.mojo
---- a/autograd/member_rules_series.mojo
-+++ b/autograd/member_rules_series.mojo
+diff --git a/tsa/rules_series.mojo b/tsa/rules_series.mojo
+--- a/tsa/rules_series.mojo
++++ b/tsa/rules_series.mojo
 @@ -816,3 +816,3 @@
          var moved = s.p.mul(alpha, news)
 -        l = s.p.add(q, moved)

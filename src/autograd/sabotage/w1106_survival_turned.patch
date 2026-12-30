@@ -1,6 +1,6 @@
-diff --git a/autograd/member_rules_answers.mojo b/autograd/member_rules_answers.mojo
---- a/autograd/member_rules_answers.mojo
-+++ b/autograd/member_rules_answers.mojo
+diff --git a/survival/rules_hazards.mojo b/survival/rules_hazards.mojo
+--- a/survival/rules_hazards.mojo
++++ b/survival/rules_hazards.mojo
 @@ -251,3 +251,3 @@
              else:  # S = e^-H, H = e^w
 -                in_location = inner + "-M*exp(a)*P*log(P)"

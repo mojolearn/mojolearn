@@ -1,6 +1,6 @@
-diff --git a/autograd/member_rules_placed.mojo b/autograd/member_rules_placed.mojo
---- a/autograd/member_rules_placed.mojo
-+++ b/autograd/member_rules_placed.mojo
+diff --git a/decomposition/rules_placed.mojo b/decomposition/rules_placed.mojo
+--- a/decomposition/rules_placed.mojo
++++ b/decomposition/rules_placed.mojo
 @@ -154,3 +154,3 @@
          var reach = s.formula(String("where(gt(q,0),sqrt(where(gt(q,0),q,1)),0)"), [String("q")], [squares])
 -        var paths = s.p.add(_index(s.p, s.others[1], [places], [n, near]), reach)  # (n, near, rows)

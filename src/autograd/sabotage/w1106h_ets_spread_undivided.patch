@@ -1,6 +1,6 @@
-diff --git a/autograd/member_rules_series_bounds.mojo b/autograd/member_rules_series_bounds.mojo
---- a/autograd/member_rules_series_bounds.mojo
-+++ b/autograd/member_rules_series_bounds.mojo
+diff --git a/tsa/rules_series_bounds.mojo b/tsa/rules_series_bounds.mojo
+--- a/tsa/rules_series_bounds.mojo
++++ b/tsa/rules_series_bounds.mojo
 @@ -171,3 +171,3 @@
      var still = s.hold(free)
 -    var s2 = s.p.div(sse, still)

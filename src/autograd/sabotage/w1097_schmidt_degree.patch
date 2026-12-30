@@ -1,6 +1,6 @@
-diff --git a/autograd/member_rules_smooth.mojo b/autograd/member_rules_smooth.mojo
---- a/autograd/member_rules_smooth.mojo
-+++ b/autograd/member_rules_smooth.mojo
+diff --git a/x_fft/rules_spheres.mojo b/x_fft/rules_spheres.mojo
+--- a/x_fft/rules_spheres.mojo
++++ b/x_fft/rules_spheres.mojo
 @@ -640,3 +640,3 @@
          var near = _degrees(p, a, 1, 0, True)
 -        var far = _degrees(p, a, 1, 2, True)

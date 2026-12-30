@@ -1,6 +1,6 @@
-diff --git a/autograd/member_rules_answers.mojo b/autograd/member_rules_answers.mojo
---- a/autograd/member_rules_answers.mojo
-+++ b/autograd/member_rules_answers.mojo
+diff --git a/mixedmodels/rules_mean.mojo b/mixedmodels/rules_mean.mojo
+--- a/mixedmodels/rules_mean.mojo
++++ b/mixedmodels/rules_mean.mojo
 @@ -446,3 +446,3 @@
      if exposure >= 0:
 -        made = s.p.add(made, s.log(s.p.line(exposure)))

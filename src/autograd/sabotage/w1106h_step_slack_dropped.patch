@@ -1,6 +1,6 @@
-diff --git a/autograd/member_rules_series.mojo b/autograd/member_rules_series.mojo
---- a/autograd/member_rules_series.mojo
-+++ b/autograd/member_rules_series.mojo
+diff --git a/autograd/member_rules_series_kit.mojo b/autograd/member_rules_series_kit.mojo
+--- a/autograd/member_rules_series_kit.mojo
++++ b/autograd/member_rules_series_kit.mojo
 @@ -415,3 +415,3 @@
          var summed = s.p.sum(by_series, [1])
 -        var slack = s.p.scale(summed, m.step * m.step)

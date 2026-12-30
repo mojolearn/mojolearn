@@ -1,6 +1,6 @@
-diff --git a/autograd/member_rules_series_components.mojo b/autograd/member_rules_series_components.mojo
---- a/autograd/member_rules_series_components.mojo
-+++ b/autograd/member_rules_series_components.mojo
+diff --git a/tsa/rules_series_components.mojo b/tsa/rules_series_components.mojo
+--- a/tsa/rules_series_components.mojo
++++ b/tsa/rules_series_components.mojo
 @@ -282,3 +282,3 @@
              for j in range(m):  # small-loop(the states)
 -                g_values.append(diffuse[j * m] / f_inf)

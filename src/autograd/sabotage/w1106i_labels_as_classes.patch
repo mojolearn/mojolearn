@@ -1,6 +1,6 @@
-diff --git a/autograd/member_rules_maps.mojo b/autograd/member_rules_maps.mojo
---- a/autograd/member_rules_maps.mojo
-+++ b/autograd/member_rules_maps.mojo
+diff --git a/sequence/rule_rows_perceptron.mojo b/sequence/rule_rows_perceptron.mojo
+--- a/sequence/rule_rows_perceptron.mojo
++++ b/sequence/rule_rows_perceptron.mojo
 @@ -879,3 +879,3 @@
      var labels = (link != "identity" and call.text("#text out_activation_", String("")) == "logistic"
 -                  and call.text("#text n_outputs_", String("")) == String(c))

@@ -1,6 +1,6 @@
-diff --git a/autograd/member_kernel_held.mojo b/autograd/member_kernel_held.mojo
---- a/autograd/member_kernel_held.mojo
-+++ b/autograd/member_kernel_held.mojo
+diff --git a/kernel_methods/kernel_held.mojo b/kernel_methods/kernel_held.mojo
+--- a/kernel_methods/kernel_held.mojo
++++ b/kernel_methods/kernel_held.mojo
 @@ -77,3 +77,3 @@
              elif known and v == high:
 -                code = KERNEL_ON_UPPER

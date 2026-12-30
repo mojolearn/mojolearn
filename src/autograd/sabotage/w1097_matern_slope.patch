@@ -1,6 +1,6 @@
-diff --git a/autograd/member_rules_smooth.mojo b/autograd/member_rules_smooth.mojo
---- a/autograd/member_rules_smooth.mojo
-+++ b/autograd/member_rules_smooth.mojo
+diff --git a/geostat/rules_variogram.mojo b/geostat/rules_variogram.mojo
+--- a/geostat/rules_variogram.mojo
++++ b/geostat/rules_variogram.mojo
 @@ -424,3 +424,3 @@
          if nu == 1.5:
 -            return p.scale(product, Float32(3))

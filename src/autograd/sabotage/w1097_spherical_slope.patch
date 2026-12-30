@@ -1,6 +1,6 @@
-diff --git a/autograd/member_rules_smooth.mojo b/autograd/member_rules_smooth.mojo
---- a/autograd/member_rules_smooth.mojo
-+++ b/autograd/member_rules_smooth.mojo
+diff --git a/geostat/rules_variogram.mojo b/geostat/rules_variogram.mojo
+--- a/geostat/rules_variogram.mojo
++++ b/geostat/rules_variogram.mojo
 @@ -405,3 +405,3 @@
          var square = p.mul(s, s)
 -        var rest = p.sub(one, square)

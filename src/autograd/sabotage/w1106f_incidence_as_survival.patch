@@ -1,6 +1,6 @@
-diff --git a/autograd/member_rules_answers.mojo b/autograd/member_rules_answers.mojo
---- a/autograd/member_rules_answers.mojo
-+++ b/autograd/member_rules_answers.mojo
+diff --git a/survival/rules_hazards.mojo b/survival/rules_hazards.mojo
+--- a/survival/rules_hazards.mojo
++++ b/survival/rules_hazards.mojo
 @@ -218,3 +218,3 @@
      else:
 -        slope = s.formula(String("Q=1-y; where(gt(Q,0),-Q*log(where(gt(Q,0),Q,1)),0)"), [String("y")], [s.answer])

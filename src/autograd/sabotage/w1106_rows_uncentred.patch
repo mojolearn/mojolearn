@@ -1,8 +1,7 @@
-diff --git a/autograd/member_rules_stated.mojo b/autograd/member_rules_stated.mojo
---- a/autograd/member_rules_stated.mojo
-+++ b/autograd/member_rules_stated.mojo
-@@ -124,3 +124,3 @@
-         var by_column = s.p.sub(x, s.mean(x, [0]))
+diff --git a/kernel_methods/rule_rows_kernels.mojo b/kernel_methods/rule_rows_kernels.mojo
+--- a/kernel_methods/rule_rows_kernels.mojo
++++ b/kernel_methods/rule_rows_kernels.mojo
+@@ -170,2 +170,2 @@
+         var by_column = s.p.sub(k, s.mean(k, [0]))
 -        return s.p.sub(by_column, s.mean(by_column, [1]))
 +        return by_column  # SABOTAGE w1106-rows-uncentred (lane w1106): the rows keep their means
-     var made = tables_shrunk(call, s, x, _shrinkage_of(call.name), call.real("shrinkage", 0.1), 0)

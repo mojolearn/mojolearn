@@ -1,6 +1,6 @@
-diff --git a/autograd/member_rules_series_garch.mojo b/autograd/member_rules_series_garch.mojo
---- a/autograd/member_rules_series_garch.mojo
-+++ b/autograd/member_rules_series_garch.mojo
+diff --git a/tsa/rules_series_garch.mojo b/tsa/rules_series_garch.mojo
+--- a/tsa/rules_series_garch.mojo
++++ b/tsa/rules_series_garch.mojo
 @@ -277,3 +277,3 @@
      for hh in range(h):  # driver-loop: over the forecast's steps, each on the ones before
 -        var v = omega

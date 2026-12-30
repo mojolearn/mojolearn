@@ -1,6 +1,6 @@
-diff --git a/autograd/member_rules_placed.mojo b/autograd/member_rules_placed.mojo
---- a/autograd/member_rules_placed.mojo
-+++ b/autograd/member_rules_placed.mojo
+diff --git a/decomposition/rules_placed.mojo b/decomposition/rules_placed.mojo
+--- a/decomposition/rules_placed.mojo
++++ b/decomposition/rules_placed.mojo
 @@ -121,3 +121,3 @@
      var unit = s.p.reshape(s.p.pattern(k, RULE_EQ), [1, k, k])
 -    var in_weight = s.p.sub(s.p.mul(unit, s.p.reshape(held, [n, k, 1])), s.p.mul(s.p.reshape(weight, [n, k, 1]), cross))

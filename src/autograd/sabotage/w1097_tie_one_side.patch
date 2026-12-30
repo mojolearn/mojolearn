@@ -1,6 +1,6 @@
-diff --git a/autograd/member_rules_kernels.mojo b/autograd/member_rules_kernels.mojo
---- a/autograd/member_rules_kernels.mojo
-+++ b/autograd/member_rules_kernels.mojo
+diff --git a/kernel_methods/rules_kernels.mojo b/kernel_methods/rules_kernels.mojo
+--- a/kernel_methods/rules_kernels.mojo
++++ b/kernel_methods/rules_kernels.mojo
 @@ -530,3 +530,3 @@
          var apart = p.sub(rows, marks)
 -        var side = p.sign(apart)

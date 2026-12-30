@@ -1,6 +1,6 @@
-diff --git a/autograd/member_rules_placed.mojo b/autograd/member_rules_placed.mojo
---- a/autograd/member_rules_placed.mojo
-+++ b/autograd/member_rules_placed.mojo
+diff --git a/decomposition/rules_placed.mojo b/decomposition/rules_placed.mojo
+--- a/decomposition/rules_placed.mojo
++++ b/decomposition/rules_placed.mojo
 @@ -167,3 +167,3 @@
      var weights = s.call(String("linalg.solve"), [String("a"), String("b")], [system, ones], [n, near, 1])
 -    var shares = s.p.div(weights, s.p.sum(weights, [1]))

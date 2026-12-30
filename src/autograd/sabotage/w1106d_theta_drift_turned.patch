@@ -1,6 +1,6 @@
-diff --git a/autograd/member_rules_series.mojo b/autograd/member_rules_series.mojo
---- a/autograd/member_rules_series.mojo
-+++ b/autograd/member_rules_series.mojo
+diff --git a/tsa/rules_series.mojo b/tsa/rules_series.mojo
+--- a/tsa/rules_series.mojo
++++ b/tsa/rules_series.mojo
 @@ -557,3 +557,3 @@
      var inverse = s.p.reciprocal(theta)
 -    var k = s.p.sub(one, inverse)

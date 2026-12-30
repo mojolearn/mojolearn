@@ -1,6 +1,6 @@
-diff --git a/autograd/member_rules_nets.mojo b/autograd/member_rules_nets.mojo
---- a/autograd/member_rules_nets.mojo
-+++ b/autograd/member_rules_nets.mojo
+diff --git a/sequence/rules_layers.mojo b/sequence/rules_layers.mojo
+--- a/sequence/rules_layers.mojo
++++ b/sequence/rules_layers.mojo
 @@ -110,5 +110,5 @@
      # (layer(x) is forward(x); transform(X) of a CNN layer is its forward with its values kept, answered as rows, which its
      # backward takes as the gradient's layout: lanes w1106d, w1106i, x_cnn/nn_cnn_layer_member.mojo `_transform`, `_backward`)

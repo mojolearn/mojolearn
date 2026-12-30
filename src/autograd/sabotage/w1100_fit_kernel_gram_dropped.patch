@@ -1,6 +1,6 @@
-diff --git a/autograd/rules_implicit_fit.mojo b/autograd/rules_implicit_fit.mojo
---- a/autograd/rules_implicit_fit.mojo
-+++ b/autograd/rules_implicit_fit.mojo
+diff --git a/kernel_methods/rules_kernel_fits.mojo b/kernel_methods/rules_kernel_fits.mojo
+--- a/kernel_methods/rules_kernel_fits.mojo
++++ b/kernel_methods/rules_kernel_fits.mojo
 @@ -576,6 +576,7 @@
      var gram_turned = p.transpose(gram_bar)
      var both_sides = p.add(gram_bar, gram_turned)

@@ -1,6 +1,6 @@
-diff --git a/autograd/member_rules_series_arima.mojo b/autograd/member_rules_series_arima.mojo
---- a/autograd/member_rules_series_arima.mojo
-+++ b/autograd/member_rules_series_arima.mojo
+diff --git a/tsa/rules_series_arima.mojo b/tsa/rules_series_arima.mojo
+--- a/tsa/rules_series_arima.mojo
++++ b/tsa/rules_series_arima.mojo
 @@ -461,3 +461,3 @@
          var square = s.p.mul(value, value)
 -        sums.append(square if j == 0 else s.p.add(sums[j - 1], square))

@@ -1,6 +1,6 @@
-diff --git a/autograd/member_rules_answers.mojo b/autograd/member_rules_answers.mojo
---- a/autograd/member_rules_answers.mojo
-+++ b/autograd/member_rules_answers.mojo
+diff --git a/survival/rules_hazards.mojo b/survival/rules_hazards.mojo
+--- a/survival/rules_hazards.mojo
++++ b/survival/rules_hazards.mojo
 @@ -316,3 +316,3 @@
      var moved = s.along(y, eta, s.formula(in_location, names, values))
 -    if q > 0:

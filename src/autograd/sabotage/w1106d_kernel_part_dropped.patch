@@ -1,6 +1,6 @@
-diff --git a/autograd/member_rules_process.mojo b/autograd/member_rules_process.mojo
---- a/autograd/member_rules_process.mojo
-+++ b/autograd/member_rules_process.mojo
+diff --git a/kernel_methods/rules_process.mojo b/kernel_methods/rules_process.mojo
+--- a/kernel_methods/rules_process.mojo
++++ b/kernel_methods/rules_process.mojo
 @@ -364,3 +364,3 @@
              if mixed[1] >= 0:
 -                var less = s.p.scale(mixed[1], Float32(-1))

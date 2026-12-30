@@ -1,6 +1,6 @@
-diff --git a/autograd/member_rules_series.mojo b/autograd/member_rules_series.mojo
---- a/autograd/member_rules_series.mojo
-+++ b/autograd/member_rules_series.mojo
+diff --git a/tsa/rules_series.mojo b/tsa/rules_series.mojo
+--- a/tsa/rules_series.mojo
++++ b/tsa/rules_series.mojo
 @@ -263,3 +263,3 @@
              if mixed >= 0:
 -                var less = s.p.scale(mixed, Float32(-1))

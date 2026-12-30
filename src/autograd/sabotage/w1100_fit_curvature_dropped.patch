@@ -1,6 +1,6 @@
-diff --git a/autograd/rules_implicit_fit.mojo b/autograd/rules_implicit_fit.mojo
---- a/autograd/rules_implicit_fit.mojo
-+++ b/autograd/rules_implicit_fit.mojo
+diff --git a/glm/rules_implicit_fit.mojo b/glm/rules_implicit_fit.mojo
+--- a/glm/rules_implicit_fit.mojo
++++ b/glm/rules_implicit_fit.mojo
 @@ -644,7 +644,8 @@
      if t.sh >= 0:
          curved = p.mul(t.sh, v)

@@ -1,6 +1,6 @@
-diff --git a/autograd/member_rules_answers.mojo b/autograd/member_rules_answers.mojo
---- a/autograd/member_rules_answers.mojo
-+++ b/autograd/member_rules_answers.mojo
+diff --git a/x_prep/rules_transformers.mojo b/x_prep/rules_transformers.mojo
+--- a/x_prep/rules_transformers.mojo
++++ b/x_prep/rules_transformers.mojo
 @@ -143,3 +143,3 @@
      if word == "sinh":
 -        return s.formula(String("0.5*c*(exp(x)-exp(-x))"), [String("x"), String("c")],

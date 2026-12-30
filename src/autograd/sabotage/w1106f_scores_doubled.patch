@@ -1,6 +1,6 @@
-diff --git a/autograd/member_rules_stated.mojo b/autograd/member_rules_stated.mojo
---- a/autograd/member_rules_stated.mojo
-+++ b/autograd/member_rules_stated.mojo
+diff --git a/decomposition/rules_components.mojo b/decomposition/rules_components.mojo
+--- a/decomposition/rules_components.mojo
++++ b/decomposition/rules_components.mojo
 @@ -188,3 +188,3 @@
      var along = s.p.sum(s.p.mul(answered, s.hold(made)), [0])
 -    return s.p.mul(made, s.p.sign(along))

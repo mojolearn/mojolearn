@@ -1,6 +1,6 @@
-diff --git a/autograd/member_rules_stated.mojo b/autograd/member_rules_stated.mojo
---- a/autograd/member_rules_stated.mojo
-+++ b/autograd/member_rules_stated.mojo
+diff --git a/tsa/rule_rows_forecasters.mojo b/tsa/rule_rows_forecasters.mojo
+--- a/tsa/rule_rows_forecasters.mojo
++++ b/tsa/rule_rows_forecasters.mojo
 @@ -212,3 +212,3 @@
              var a = s.p.transpose(s.p.narrow(coefs, 0, i * width, width))
 -            var term = s.p.matmul(lines[len(lines) - 1 - i], a)

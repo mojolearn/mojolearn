@@ -1,6 +1,6 @@
-diff --git a/autograd/member_rules_stated.mojo b/autograd/member_rules_stated.mojo
---- a/autograd/member_rules_stated.mojo
-+++ b/autograd/member_rules_stated.mojo
+diff --git a/autograd/member_family.mojo b/autograd/member_family.mojo
+--- a/autograd/member_family.mojo
++++ b/autograd/member_family.mojo
 @@ -201,3 +201,3 @@
      var apart = s.p.reshape(differ, [d, c])
 -    var same = s.hold(s.p.compare(RULE_EQ, apart, s.p.number(apart, Float32(0))))

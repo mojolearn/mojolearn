@@ -1,6 +1,6 @@
-diff --git a/autograd/member_rules_series_arima.mojo b/autograd/member_rules_series_arima.mojo
---- a/autograd/member_rules_series_arima.mojo
-+++ b/autograd/member_rules_series_arima.mojo
+diff --git a/tsa/rules_series_arima.mojo b/tsa/rules_series_arima.mojo
+--- a/tsa/rules_series_arima.mojo
++++ b/tsa/rules_series_arima.mojo
 @@ -381,3 +381,3 @@
          if drift >= 0:
 -            state = s.p.add(state, drift)

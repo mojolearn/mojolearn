@@ -1,6 +1,6 @@
-diff --git a/autograd/member_rules_answers.mojo b/autograd/member_rules_answers.mojo
---- a/autograd/member_rules_answers.mojo
-+++ b/autograd/member_rules_answers.mojo
+diff --git a/signal/rule_rows_transforms.mojo b/signal/rule_rows_transforms.mojo
+--- a/signal/rule_rows_transforms.mojo
++++ b/signal/rule_rows_transforms.mojo
 @@ -308,4 +308,4 @@
      if _standardized(call):
          return s.p.div(power, s.p.reshape(s.others[1], [1, k]))  # (less a constant)
