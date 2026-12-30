@@ -427,6 +427,7 @@ def dr_given_there(route: DeviceRoute, y: MemberLeft, t: F64P, n: Int, k: Int, a
     _given_estimate(route, slot_word(y), t, n, k, answers, min_propensity, into, r,
                     slot_word(scaled) if scaled.slot.given() else 0, iterations, median)
     _ = len(answers.blocks)  # read through `asks`
+    _ = made.e.slot.given()  # each written through its word above
     return made^
 
 

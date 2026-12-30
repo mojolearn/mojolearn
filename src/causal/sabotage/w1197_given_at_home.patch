@@ -1,0 +1,10 @@
+diff --git a/causal/given_models.mojo b/causal/given_models.mojo
+--- a/causal/given_models.mojo
++++ b/causal/given_models.mojo
+@@ -578,5 +578,5 @@
+             return False
+-    return True
++    return False  # SABOTAGE w1197-given-at-home: models of any class take the fit's arrays on the host
+
+
+ def given_query(route: DeviceRoute, nested: CausalNested, x: Int, n: Int, d: Int) raises -> NestedBlock:

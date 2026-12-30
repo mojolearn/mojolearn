@@ -1,0 +1,8 @@
+diff --git a/geostat/geostat_member.mojo b/geostat/geostat_member.mojo
+--- a/geostat/geostat_member.mojo
++++ b/geostat/geostat_member.mojo
+@@ -1495,3 +1495,3 @@
+         for r in range(len(cells)):  # native input marshaling: one row number a kept cell
+-            places[cells[r]] = Int64(r)
++            places[cells[r]] = Int64(nt - r)  # SABOTAGE w1197-masked-cells-shifted: the kept cells are numbered from the other end
+         _masked_there(route, zvals, nt, places)
