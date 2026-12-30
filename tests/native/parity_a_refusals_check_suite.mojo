@@ -5,11 +5,11 @@
 here, each reached through the Mojo API (mojo_api/member.mojo by name, mojo_api/functions.mojo), so the words are the
 core's. Old tests: archive/python-tests-disaster-20261209 python_capi/tests/test_parity_*.py.
 
-    0  test_geostat_boundary `test_ordinary_kriging_refusals`: OrdinaryKriging(x, y, z, ...) refuses verbose=True,
-       enable_plotting=True, enable_statistics=True, pseudo_inv=True and coordinates_type='geographic' in the schema's
-       words (core/schema/geostat.json)
-    1  test_mf_del8_refusals `test_bagging_nonfinite_x_is_the_forest_doors_words`: BaggingClassifier.fit with NaN in
-       X refused "contains NaN or infinity"
+    0  test_geostat_boundary `test_ordinary_kriging_refusals`: OrdinaryKriging(x, y, z, ...) refuses
+       enable_plotting=True and an unknown coordinates_type in the schema's words (core/schema/geostat.json), and takes
+       verbose, enable_statistics, pseudo_inv and coordinates_type='geographic'
+    1  test_mf_del8_refusals `test_bagging_nonfinite_x_is_the_forest_doors_words`: BaggingClassifier.fit takes a NaN in
+       X (its trees' missing value) and refuses an infinity
     2  test_prep_boundary `test_inf_refused_nan_allowed`: StandardScaler refuses inf in X at fit and at transform,
        refuses a NaN sample weight, and fits X with a NaN (NaN is ignored, as scikit-learn's)
     3  test_native_prep_no_callbacks `test_simple_imputer_never_calls_a_strategy_callable`: a callable strategy is
@@ -83,32 +83,39 @@ def _kriging_values() -> Tuple[List[String], List[SchemaValue]]:
 def _kriging() raises:
     # lane w643 (2026-12-23, class C of docs/plans/refused_params_2026-12-23.tsv): verbose=True is accepted (it prints
     # nothing and does not change the result), so it left the refused flags and is checked as made below.
+    # enable_statistics, pseudo_inv and coordinates_type='geographic' are served (their numbers: the verify tests
+    # identity.judged.kriging-statistics*): made here
     var flags: List[String] = ["enable_plotting", "enable_statistics", "pseudo_inv"]
-    var words: List[String] = [
-        "enable_plotting=True is not available",
-        "enable_statistics=True (PyKrige's cross-validation statistics) is not available",
-        "pseudo_inv=True is not available",
-    ]
     for k in range(3):  # small-loop(the three flags)
         var kv = _kriging_values()
         var keys = kv[0].copy()
         var values = kv[1].copy()
         keys.append(flags[k])
         values.append(named_bool(True))
-        expect_words(new_refusal(String("OrdinaryKriging"), keys, values), words[k], "OrdinaryKriging(" + flags[k] + ")")
+        var said = new_refusal(String("OrdinaryKriging"), keys, values)
+        if k == 0:
+            expect_words(said, "enable_plotting=True is not available", "OrdinaryKriging(enable_plotting)")
+        else:
+            expect_none(said, "OrdinaryKriging(" + flags[k] + "=True)")
     var kvv = _kriging_values()
     var vkeys = kvv[0].copy()
     var vvalues = kvv[1].copy()
     vkeys.append(String("verbose"))
     vvalues.append(named_bool(True))
     expect_none(new_refusal(String("OrdinaryKriging"), vkeys, vvalues), "OrdinaryKriging(verbose=True)")
-    var kv = _kriging_values()
-    var keys = kv[0].copy()
-    var values = kv[1].copy()
-    keys.append(String("coordinates_type"))
-    values.append(named_text("geographic"))
-    expect_words(new_refusal(String("OrdinaryKriging"), keys, values), "coordinates_type must be 'euclidean'",
-                 "OrdinaryKriging(coordinates_type='geographic')")
+    var kinds: List[String] = ["geographic", "polar"]
+    for k in range(2):  # small-loop(a served coordinates_type and one that names none)
+        var kv = _kriging_values()
+        var keys = kv[0].copy()
+        var values = kv[1].copy()
+        keys.append(String("coordinates_type"))
+        values.append(named_text(kinds[k]))
+        var said = new_refusal(String("OrdinaryKriging"), keys, values)
+        if k == 0:
+            expect_none(said, "OrdinaryKriging(coordinates_type='geographic')")
+        else:
+            expect_words(said, "Only 'euclidean' and 'geographic' are valid values for coordinates-keyword.",
+                         "OrdinaryKriging(coordinates_type='polar')")
 
 
 def _fit_refusal(mut m: Member, x: List[Float32], rows: Int, cols: Int, y: List[Float64]) -> String:
@@ -134,8 +141,12 @@ def _bagging_nan() raises:
     var x = blobs_x()
     x[5] = nan[DType.float32]()
     var bag = Member(String("BaggingClassifier"), List[String](), List[SchemaValue]())
-    expect_words(_fit_refusal(bag, x, 12, 2, _codes_f64(blobs_codes())), "contains NaN or infinity",
-                 "BaggingClassifier.fit with NaN in X")
+    # its trees take a NaN as a missing value, and refuse an infinity (scikit-learn's do)
+    expect_none(_fit_refusal(bag, x, 12, 2, _codes_f64(blobs_codes())), "BaggingClassifier.fit with NaN in X")
+    x[5] = inf[DType.float32]()
+    var other = Member(String("BaggingClassifier"), List[String](), List[SchemaValue]())
+    expect_words(_fit_refusal(other, x, 12, 2, _codes_f64(blobs_codes())), "infinity",
+                 "BaggingClassifier.fit with an infinity in X")
 
 
 def _scaler_inf_nan() raises:

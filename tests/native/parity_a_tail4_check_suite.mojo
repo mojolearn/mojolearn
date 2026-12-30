@@ -69,8 +69,8 @@ an invariant it asserted (equal bytes, a shape, a refusal's words) or a definiti
        was the function fit_gram_estimator, lane w520-d2) fit coef_ to Ridge.fit's bits
        (identical mode) and keeps the member's device
    24  oR199 test_parity_fingerprint `test_svm_fingerprint_kernel_refusals`: SVC(kernel='tanimoto') on packed bytes:
-       float rows refused naming packbits, a narrower query refused naming packed bytes, save refused naming
-       tanimoto, SVR(kernel='minmax') of negative counts refused, degree=2 ignored as scikit-learn's; set to 'rbf' it fits
+       float rows refused naming packbits, a narrower query refused naming packed bytes, saved and loaded
+       it predicts the same labels, SVR(kernel='minmax') of negative counts refused, degree=2 ignored as scikit-learn's; set to 'rbf' it fits
        float rows and predicts 40 labels
    25  oR201 test_parity_gp_fingerprint `test_packed_words_are_their_bits`: a GPR(kernel='tanimoto') fitted on packed
        uint8 rows has n_features_in_ = the bit count, X_train_ the 0/1 rows and predicts the 0/1 fit's bits; a uint64
@@ -1230,12 +1230,15 @@ def _svm_fingerprints() raises:
         problem = String(error)
     _ = len(narrow) + len(dst)
     _refused(problem, "packed bytes", "a query of 8 packed bytes on a model of 12")
-    problem = String("")
-    try:
-        _ = clf.save()
-    except error:
-        problem = String(error)
-    _refused(problem, "tanimoto", "save of a tanimoto SVC")
+    # its file holds the fitted fingerprint rows: the loaded model answers the same labels
+    var back = Member.load(clf.save())
+    var kept_labels = List[Int32](length=40, fill=-1)
+    var back_labels = List[Int32](length=40, fill=-2)
+    _ = clf.apply(MEMBER_OP_PREDICT, MemberMatrix(Int(packed.unsafe_ptr()), 40, 12, MEMBER_U8),
+                  MemberMatrix(Int(kept_labels.unsafe_ptr()), 40, 1, MEMBER_I32))
+    _ = back.apply(MEMBER_OP_PREDICT, MemberMatrix(Int(packed.unsafe_ptr()), 40, 12, MEMBER_U8),
+                   MemberMatrix(Int(back_labels.unsafe_ptr()), 40, 1, MEMBER_I32))
+    require(same_i32(kept_labels, back_labels), "a loaded tanimoto SVC does not predict the saved one's labels")
     var neg = List[Float32](length=18, fill=-1.0)
     var svr = made(String("SVR"), one_key("kernel"), one_value(named_text("minmax")))
     _refused(fit_refused(svr, neg, 6, 3, List[Float64](length=6, fill=0.0), 6, 1), "finite non-negative counts",
