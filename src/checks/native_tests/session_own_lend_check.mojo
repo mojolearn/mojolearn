@@ -17,7 +17,7 @@ from core.device_array_rule import device_lend_record, device_lend_word
 from checks.native_tests.testsuite_cases import require
 from core.device_array_rule import DEVICE_ARRAY_OWN
 from core.dlpack_in import DLPACK_LAYOUT_DEVICE, DLPACK_LAYOUT_DLPACK, dlpack_lower_one, own_lend_matrix, own_lend_targets
-from core.dlpack_in import own_lend_steps, own_lend_weights
+from core.dlpack_in import own_lend_steps, own_lend_vector, own_lend_weights
 from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32
 
 #: a device address that is never read
@@ -98,6 +98,7 @@ def test_sequences_are_rows_of_steps_by_features() raises:
     var flat: List[Int] = [3, 8]
     var matrix = device_lend_record(_THERE, MEMBER_F32, flat)
     require(own_lend_steps(Int(matrix.unsafe_ptr())) == 0, "a matrix has steps")
+    require(not own_lend_vector(Int(matrix.unsafe_ptr())), "a matrix is said to be a vector")
     _ = len(matrix)
 
 
@@ -125,6 +126,8 @@ def test_what_the_hand_off_refuses() raises:
     require(own_lend_matrix(Int(flat.unsafe_ptr()), 6, 1) == _THERE, "the vector does not lie where the record says")
     _says(_admitted(Int(flat.unsafe_ptr()), 3, 2), String("is a vector of 6, and the call says 3 x 2"),
           String("a line of numbers as a matrix"))
+    # (audit w1151a: which the call refuses by this answer for a member that takes a matrix, capi `_strided_in`)
+    require(own_lend_vector(Int(flat.unsafe_ptr())), "a vector is not said to be one")
     _ = len(flat)
     var record = device_lend_record(_THERE, MEMBER_F32, matrix)
     var at = Int(record.unsafe_ptr())

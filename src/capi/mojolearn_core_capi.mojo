@@ -371,6 +371,7 @@ from core.sparse_write import sparse_write  # lane w712: a sparse answer in the 
 from core.dlpack_in import DLPackLowered, DLPackOne, dlpack_lower_block, dlpack_lower_one, dlpack_lower_sizing
 from core.dlpack_in import own_lend_keeps, own_lend_matrix, own_lend_steps  # lane w927a: a Session's own lent X, admitted where it is read
 from core.dlpack_in import own_lend_dtype  # lane w1132c: a float64 array of the session's
+from core.dlpack_in import own_lend_vector  # audit w1151a: a vector lent to a member that takes a matrix, refused
 from core.host_only_fits import host_only_reason  # lane w1132c: `_member_reads_inside`
 from core.member_families import MEMBER_FAMILY_SURVIVAL, MEMBER_FAMILY_SURVX  # lane w1132c: `_member_reads_inside`
 from core.member_families import MEMBER_FAMILY_FORECAST, MEMBER_FAMILY_FORECAST_SEQ  # lane w1132d: `_member_reads_inside`
@@ -1271,8 +1272,13 @@ def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _Strided
                         + "arrays; copy it to the host first (PyTorch: .cpu(), CuPy: .get(), JAX: jax.device_get)")
                 y_at = own_lend_targets(call.y.data, call.y.rows, call.y.cols, y_dtype, y_rank,
                                         (mask & MEMBER_Y_AS_GIVEN) != 0)
-            if call.x.cols == 0:
-                call.x.cols = 1  # (lane w1150: a vector, lent to a method that reads it as one column: bit 512)
+            if own_lend_vector(call.x.data):
+                # (lane w1150: a vector, lent to a method that reads it as one column: bit 512, the particle filters'; audit
+                # w1151a: any other member takes a matrix, and a vector is refused in the host admission's words, not read as
+                # a column)
+                if family != MEMBER_FAMILY_SEQMC:
+                    raise Error(admission_rank_text(String("X"), 1, ADMIT_RANK_2))
+                call.x.cols = 1
             held.lent.append(MemberLent(call.route, at, call.x.rows, call.x.cols, x_dtype))
             var x_floats = x_given or x_dtype == MEMBER_F32 or member_lent_floats(call.route, held.lent[0])
             call.x = held.lent[0].slot.view()

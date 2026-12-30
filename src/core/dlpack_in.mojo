@@ -550,6 +550,11 @@ def own_lend_steps(record: Int) -> Int:
     return Int(words[unsafe_offset=7]) if Int(words[unsafe_offset=2]) == 3 else 0
 
 
+def own_lend_vector(record: Int) -> Bool:
+    """Whether an X the SESSION lends is a vector, which a member that takes a matrix refuses (audit w1151a). One load."""
+    return Int(_I64P(unsafe_from_address=record)[unsafe_offset=2]) == 1
+
+
 def own_lend_keeps(record: Int) -> Bool:
     """Whether the SESSION that lent this X keeps the call's answer on the device (core/device_array_rule.mojo
     DEVICE_LEND_KEEPS; lane w1132). One load."""
