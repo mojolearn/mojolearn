@@ -1,12 +1,12 @@
 diff --git a/training/byte_lm_init.mojo b/training/byte_lm_init.mojo
 --- a/training/byte_lm_init.mojo
 +++ b/training/byte_lm_init.mojo
-@@ -53,3 +53,3 @@
+@@ -54,3 +54,3 @@
      in the registry's packing order. Once per trainer made from a seed; the draw is split over the host's cores."""
 -    var key = _SEED_XOR ^ (seed * _SEED_STEP)
 +    var key = _SEED_XOR  # SABOTAGE w1160-seeded-start: every seed draws seed 0's parameters
      var count = len(parameters)
-@@ -66,3 +66,3 @@
+@@ -67,3 +67,3 @@
      for layer in range(shape.layers()):  # driver-loop: over the decoder layers (model structure)
 -        for local in range(0, 9, 5):  # small-loop(the layer's two norm vectors)
 +        for local in range(0, 5, 5):  # SABOTAGE w1160-seeded-start: the second norm vector stays as drawn

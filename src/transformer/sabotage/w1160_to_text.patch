@@ -1,14 +1,12 @@
 diff --git a/transformer/causal_lm_core.mojo b/transformer/causal_lm_core.mojo
 --- a/transformer/causal_lm_core.mojo
 +++ b/transformer/causal_lm_core.mojo
-@@ -3399,9 +3399,9 @@
+@@ -3400,3 +3400,3 @@
      """repr(CausalLM) (`causal_lm_repr_binding` :4718)."""
 -    return ("CausalLM(model_type='" + m.model_type + "', layers=" + String(m.n_layers) + ", d_model=" + String(m.d)
 +    return ("CausalLM(model_type='" + m.model_type + "', layers=" + String(m.v) + ", d_model=" + String(m.d)  # SABOTAGE w1160-to-text
              + ", vocab=" + String(m.v) + ", weight_format='" + m.weight_format + "', device='" + m.device + "')")
-
-
- def causal_state_repr(st: CausalCoreState) -> String:
+@@ -3406,3 +3406,3 @@
      """repr(CausalLMState) (`causal_state_repr_binding` :4705)."""
 -    return ("CausalLMState(batch_size=" + String(st.batch) + ", max_tokens=" + String(st.capacity) + ", layers="
 +    return ("CausalLMState(batch_size=" + String(st.batch) + ", max_tokens=" + String(st.batch) + ", layers="  # SABOTAGE w1160-to-text

@@ -1,0 +1,12 @@
+diff --git a/core/float_text.mojo b/core/float_text.mojo
+--- a/core/float_text.mojo
++++ b/core/float_text.mojo
+@@ -723,7 +723,7 @@
+     if width == 2:
+         digits = _shortest_digits[False, True](magnitude, decpt)
+     elif width == 4:
+-        digits = _shortest_digits[True](magnitude, decpt)
++        digits = _shortest_digits[False](magnitude, decpt)  # SABOTAGE w1182-numpy-widened: a float32 is written by the digits of its float64, both columns
+     else:
+         digits = _shortest_digits[False](magnitude, decpt)
+     return _laid_out(digits, decpt, negative, magnitude < 1e-4 or magnitude >= most_fixed)
