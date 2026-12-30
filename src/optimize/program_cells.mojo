@@ -23,6 +23,7 @@ from optimize.program_request import (
 from optimize.quad_cells import PW, _int, _load_tail
 from optimize.quad_words import QuadArgs
 from usermodel.eval import _reduce_one, um_forward, um_forward_element, um_header, um_ref, um_sum_terms
+from usermodel.stages import UM_RUN
 from usermodel.words import UH_OUT
 
 # ---- the launches (past every sum of optimize/quad_words.mojo's QC_LOGS and QC_PICKS)
@@ -41,17 +42,10 @@ comptime PG_GROUP_ANSWER = 266  # one large group's answer
 
 #: a group's words: its first element, how many it has, its program's place, its answer's place
 comptime PG_GROUP_WORDS = 4
-#: The terms one thread sums, and the most words of an evaluation that is one thread's: about the work of a launch's own cost, so
-#: a group of fewer words gains nothing from launches of its own, and no sum inside it is long.
-comptime PG_RUN = 4096
+#: The terms one thread sums, and the most words of an evaluation that is one thread's (usermodel/stages.mojo)
+comptime PG_RUN = UM_RUN
 
 comptime _OUTSIDE = ~UInt64(0)  # PT_OUTSIDE as a word
-
-
-@always_inline
-def pg_runs(terms: Int) -> Int:
-    """The runs of a sum of `terms`."""
-    return (terms + PG_RUN - 1) // PG_RUN
 
 
 @always_inline
