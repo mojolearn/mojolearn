@@ -7304,7 +7304,7 @@ def _fit_bag(slot: _SlotPtr, call: _CallPtr) raises:
         raise Error("y has fewer than 2 classes")
     var n = call[].x.rows
     var d = call[].x.cols
-    var x = call[].x.data
+    var x = member_x_word(call[].x)  # (lane w1132b: a slot's word; the set draws each member's block on the device)
     var y = call[].y.data
     var weights = call[].weights.data if call[].weights.given() else 0
     var count = Int(slot[].words[META_BAG_COUNT])
@@ -7513,7 +7513,8 @@ def _forest_grown(slot: _SlotPtr, call: _CallPtr, var plan: MemberPlan, k: Int, 
     var made = member_new(plan)  # (its class count and words, as a member set's unit)
     try:
         meta_fitted_copy_late(slot[].bag_kept.plans[0], slot[].bag_kept.states[0], plan, made.state)
-        made.x = MemberMatrix(call[].x.data, call[].x.rows, call[].x.cols)
+        made.x = call[].x if member_is_handoff(call[].x) else (
+            MemberMatrix(call[].x.data, call[].x.rows, call[].x.cols))
         made.y = MemberMatrix(call[].y.data, call[].y.rows, 1, MEMBER_I32 if k > 0 else MEMBER_F32)
         if weights != 0:
             made.weights = MemberMatrix(weights, call[].x.rows, 1)
@@ -7571,7 +7572,7 @@ def _fit_bag_batched(slot: _SlotPtr, call: _CallPtr, k: Int, n_rows: Int, bootst
     if grows:
         _forest_grown(slot, call, plan^, k, cw)
     else:
-        var run = _set_of(slot, call[].x.data, n, call[].x.cols, MEMBER_I32 if k > 0 else MEMBER_F32)
+        var run = _set_of(slot, member_x_word(call[].x), n, call[].x.cols, MEMBER_I32 if k > 0 else MEMBER_F32)
         _add(slot, run, 0, k, call[].y.data, cw, 0, 0)
         member_set_fit(run)
         slot[].states = List[Int](length=1, fill=0)
@@ -7636,7 +7637,8 @@ def _bag_oob(slot: _SlotPtr, call: _CallPtr, draw_at: List[Int], draw_n: List[In
     var classifier = slot[].kind == META_BAG_CLASSIFIER
     var n = call[].x.rows
     var d = call[].x.cols
-    var x = call[].x.data
+    var x = member_x_word(call[].x)
+    var there = List[MemberLeft]()  # (lane w1132b: of an X in a slot, each unit's rows and columns, in a slot of its own)
     var y = call[].y.data
     var k = slot[].classes if classifier else 1
     var glue = slot[].glue
@@ -7668,7 +7670,14 @@ def _bag_oob(slot: _SlotPtr, call: _CallPtr, draw_at: List[Int], draw_n: List[In
             unsafe_memcpy(dest=oob.unsafe_ptr(), src=unseen.unsafe_ptr(), count=m)
         var width = d if len(slot[].unit_cols[u]) == 0 else len(slot[].unit_cols[u])
         var block = List[Float32]()
-        if m > 0:
+        if x < 0:
+            var part = MemberHandoff()
+            if m > 0:
+                var all = len(slot[].unit_cols[u]) == 0
+                part = member_slot_drawn(slot[].plans[u].route, x, n, d, Int(oob.unsafe_ptr()), m,
+                                         0 if all else Int(slot[].unit_cols[u].unsafe_ptr()), 0 if all else width, False)
+            there.append(MemberLeft(part^))
+        elif m > 0:
             block = List[Float32](length=m * width, fill=0.0)
             if len(slot[].unit_cols[u]) == 0:
                 gather_view_f32(glue, x, n, d, Span(oob), m, Span(every), width, block)
@@ -7687,7 +7696,7 @@ def _bag_oob(slot: _SlotPtr, call: _CallPtr, draw_at: List[Int], draw_n: List[In
             member.class_cols = Int(slot[].unit_held[u].unsafe_ptr())
         members.append(member)
     for u in range(count):  # driver-loop: over the member estimators (their blocks' addresses, now final)
-        xs.append(Int(blocks[u].unsafe_ptr()))
+        xs.append(Int(blocks[u].unsafe_ptr()) if x >= 0 or ns[u] == 0 else member_x_word(there[u].slot.view()))
         oobs.append(Int(slot[].unit_oob[u].unsafe_ptr()))
     # THE VOTE OF A MEMBER WITHOUT predict_proba (lane w22-meta): its one-hot votes on its out-of-bag rows, as
     # scikit-learn's `_oob_outputs` reads `_parallel_predict_proba` of each member
@@ -7706,6 +7715,7 @@ def _bag_oob(slot: _SlotPtr, call: _CallPtr, draw_at: List[Int], draw_n: List[In
     if refused != VOTE_ALL_ANSWERED:
         vote_member_raise(members[refused], VoteRows(xs[refused], ns[refused], ds[refused]))
     _ = len(blocks)  # read through the RUN above
+    _ = len(there)  # (and the slots)
     _ = len(votes)  # the voters' blocks, read through the RUN above
     _ = len(every)
     if classifier:
@@ -12167,19 +12177,32 @@ def _fit_slot_bit(slot: _SlotPtr, call: _CallPtr) -> Int:
         # lane w1108: THE PARTIAL FITS of the classes with an estimator a class, a pair or an output, whose every unit's
         # partial_fit reads its batch and its target in slots (`_partial_fit_units`, `_partial_fit_ovo`). The y bit speaks of
         # the partial_fit alone (MEMBER_DEVICE_X_STEP beside it says so: core/member_host_door.mojo `_fit_steps`)
-        # THEIR FITS (lane w1132), a OneVsOne's excepted, whose units each draw rows of the host's: every unit reads the
-        # caller's whole X, so it is handed the slot where the base's fit reads one; y and each unit's targets are host words
+        # THEIR FITS (lane w1132): every unit reads the caller's whole X, so it is handed the slot where the base's fit reads
+        # one, and a OneVsOne's its pair's rows of it, gathered on the device (`_fit_ovo`, lane w1132b); y and each unit's
+        # targets are host words
         if (len(slot[].base_masks) < 1 or len(slot[].base_plans) < 1
                 or not member_handoff_routes_match(call[].route, slot[].base_plans[0].route)):
             return 0
         var fits = 0
-        if kind != META_OVO and not MULTIOUT_RIDGE and _all_read_fit(slot[].base_masks, len(slot[].base_masks)):
+        if (kind == META_OVO or not MULTIOUT_RIDGE) and _all_read_fit(slot[].base_masks, len(slot[].base_masks)):
             fits = MEMBER_DEVICE_X_FIT
         if (not member_device_x(slot[].base_masks[0], MEMBER_OP_PARTIAL_FIT)
                 or (slot[].base_masks[0] & MEMBER_CAN_PARTIAL_FIT) == 0
                 or (slot[].base_masks[0] & MEMBER_DEVICE_Y_FIT) == 0):
             return fits
         return fits | MEMBER_DEVICE_X_STEP | MEMBER_DEVICE_Y_FIT
+    if _bag_kind(kind):
+        # lane w1132b: a Bagging's members, each fitted on its draw of rows and columns gathered on the device (`_fit_bag`),
+        # or the one forest that stands for its trees (`base_plans[1]`, `_fit_bag_batched`); with oob_score each member
+        # answers its unseen rows of the slot too (`_bag_oob`). y, the weights and the draws are host words
+        var bases = min(len(slot[].base_plans), len(slot[].base_masks))
+        if bases < 1 or not _all_read_fit(slot[].base_masks, bases) or (
+                slot[].words[META_BAG_OOB] != 0.0 and not member_device_x(slot[].base_masks[0], MEMBER_OP_PREDICT)):
+            return 0
+        for u in range(bases):  # small-loop(the base, and the forest beside it)
+            if not member_handoff_routes_match(call[].route, slot[].base_plans[u].route):
+                return 0
+        return MEMBER_DEVICE_X_FIT
     if kind == META_VOTE_CLASSIFIER or kind == META_VOTE_REGRESSOR or kind == META_TTR:
         # lane w1132: a vote's members, each fitted on the caller's whole X (`_fit_vote`), and the regressor of a
         # TransformedTargetRegressor (ensemble/meta_ttr_run.mojo `ttr_fit`; its transformer reads y): X where every one of
@@ -12894,7 +12917,8 @@ def _fit_ovo(slot: _SlotPtr, call: _CallPtr) raises:
         slot[].targets = _codes_as_numbers(slot[].targets, 0, k * n)
         of_class = Int(slot[].targets[0].unsafe_ptr())
     var two = 0 if numbers else 2  # the pairs' class count
-    var run = _set_of(slot, call[].x.data, n, call[].x.cols, MEMBER_F32 if numbers else MEMBER_I32)
+    # (lane w1132b: of an X in a hand-off slot the set gathers each pair's rows on the device)
+    var run = _set_of(slot, member_x_word(call[].x), n, call[].x.cols, MEMBER_F32 if numbers else MEMBER_I32)
     var p = 0
     for i in range(k):  # driver-loop: over the pairs' first class
         for j in range(i + 1, k):  # driver-loop: over the pairs' second class (admission into the set)
