@@ -1728,7 +1728,7 @@ def _stable_tail_sites(x_in: D64, alpha: D64, beta_in: D64, zero_form: D64, uppe
             return D64_ZERO if over else D64_ONE
         if not dgt(x, D64_ZERO):
             return D64_ONE if over else D64_ZERO
-        return sd_erf(ddiv(D64_ONE, dsqrt(dmul(D64_TWO, x)))) if over else _levy_low(x)
+        return sd_erf(ddiv(D64_HALF, dsqrt(dmul(D64_HALF, x)))) if over else _levy_low(x)
     var s = StableShape(alpha, beta)
     var below = dlt(alpha, D64_ONE)
     # the mass on the other side of 0 is (pi - L) / pi
@@ -1805,7 +1805,7 @@ def stable_ask(x_in: D64, alpha: D64, beta_in: D64, zero_form: D64, upper: Bool,
         elif not dgt(x, D64_ZERO):
             closed = D64_ONE if over else D64_ZERO
         else:
-            closed = sd_erf(ddiv(D64_ONE, dsqrt(dmul(D64_TWO, x)))) if over else _levy_low(x)
+            closed = sd_erf(ddiv(D64_HALF, dsqrt(dmul(D64_HALF, x)))) if over else _levy_low(x)
     elif far:
         var share: D64
         var small = over
