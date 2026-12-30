@@ -6578,9 +6578,8 @@ def fit_with_test[
                 # each level under the projection, with the draws and the
                 # weights of the fit's own instantiation (its arguments are
                 # that call's, with the buffers). The cell signs of the one
-                # pinned layout are staged at the tree's start, as the fused
-                # search's below
-                iso_fit[0].stage_tree(ctx, layout_for_test)
+                # pinned layout are staged by the fit's first tree and stand
+                iso_fit[0].stage_tree(ctx, layout_for_test, True)
                 try:
                     sizes = run_tree_ctr_tree[level_draws, size_reg, True](
                         tree_ctr[0], tree_states, device_plan, ctx, learn_p,
@@ -6685,7 +6684,8 @@ def fit_with_test[
             comptime if monotone:
                 # (lane w1089d) monotone constraints on symmetric trees: the
                 # sign of every cell of this tree's layout staged (one copy,
-                # at the tree's start; the search's one drain settles it),
+                # at the tree's start; the search's one drain settles it;
+                # the fit's own layout once, by its first tree),
                 # and with rsm below 1 the tree's drawn rows as the branch
                 # below stages them; then the search of the `else` below in
                 # its `monotone` instantiation, whose levels score every
@@ -6700,9 +6700,9 @@ def fit_with_test[
                         level_draw[0].stage_tree(ctx, layout_for_test)
                     iso_rows = Optional(level_draw[0].level_rows.copy())
                 if tree_layout.__bool__():
-                    iso_fit[0].stage_tree(ctx, tree_layout.value())
+                    iso_fit[0].stage_tree(ctx, tree_layout.value(), False)
                 else:
-                    iso_fit[0].stage_tree(ctx, layout_for_test)
+                    iso_fit[0].stage_tree(ctx, layout_for_test, True)
                 # (lane w1089e) with model_size_reg: the tree's weights, a
                 # row a level, and the search in its `weighted` instantiation
                 # too (None and unread otherwise: a compile-time word)
