@@ -111,7 +111,17 @@ struct XprepRoute(ImplicitlyCopyable, Movable):
 def xprep_execute(key: EntryRef, arena: Int, host: Int, scratch: Int, output: Int, out_words: Int,
                   program: List[Int32], inputs: List[XprepRunInput], inout_ranges: List[Int], route: XprepRoute,
                   mut owned: List[Int]) raises:
-    """RUN: the inputs into the arena (or onto the device), then one program
+    """`xprep_execute_only` whose every word outside the inputs comes home."""
+    xprep_execute_only(key, arena, host, scratch, output, out_words, program, inputs, inout_ranges, route, owned, False,
+                       List[Int]())
+
+
+def xprep_execute_only(key: EntryRef, arena: Int, host: Int, scratch: Int, output: Int, out_words: Int,
+                       program: List[Int32], inputs: List[XprepRunInput], inout_ranges: List[Int], route: XprepRoute,
+                       mut owned: List[Int], only: Bool, wanted: List[Int]) raises:
+    """`only` (lane w1132c), on an image with the range runner: of the arena the [from, to) pairs of `wanted` alone come home,
+    and the answers kept in slots go there; no other word crosses, and the host arena holds zeros for it.
+    RUN: the inputs into the arena (or onto the device), then one program
     run. Every slot this run acquires is appended to `owned` (the door frees
     them with `xprep_release`). The door keeps every addressed buffer alive
     and has released the GIL."""
@@ -165,7 +175,9 @@ def xprep_execute(key: EntryRef, arena: Int, host: Int, scratch: Int, output: In
         outs.append(Int32(host))
         outs.append(-1)
         outs.append(1)
-    if route.ranges and len(inout_ranges) > 0:
+    if route.ranges and only:
+        outs = _merge_pairs(wanted.copy())
+    elif route.ranges and len(inout_ranges) > 0:
         # the in-out input ranges come back too
         var pairs = List[Int]()
         for i in range(len(outs) // 4):  # driver-loop: over the program's output ranges
