@@ -26,7 +26,6 @@ from std.memory import bitcast
 from std.sys.compile import is_defined
 from core.philox import philox4x32_10
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL, ftz, identical_div, identical_mul, identical_exp, identical_log, identical_rsqrt, identical_sqrt
-from gemm.contract import GEMM_NUMERICAL_PROFILE
 from core.lse_line import lse_line_best, lse_line_park_sum, lse_load, lse_log_total, lse_rest_at, lse_total
 # lane nf-neural-ops (2026-12-01, round 2): the graph bodies shared with mojolearn.neuralops (one body per operation)
 from neuralops.no_fold import NoFold
@@ -1779,41 +1778,6 @@ def fold_plan(count: Int, div: Int, index: Int) -> List[Int32]:
 
 # TOMBSTONE: the classifier device epoch's element functions (epoch_key, epoch_rows_prm, epoch_rows_at, epoch_row_val, the double-float32 adam_hyper_at / adam_hyper_base and their helpers) and MOJOLEARN_IDN_CNN_EPOCH_DEV_OFF deleted 2026-11-09 by lane/x8-cnn-on-executor (the classifier trains through Program.fit: OP_MLP_PERM order, the session optimizer's step_lr scalars); code recoverable at f59d913b0b.
 # Restore: git apply experiments/removed/X8_CNN_HAND_EPOCH.patch
-
-
-def neural_numerical_profile() -> String:
-    """Shared compiled arithmetic descriptor for layer/state provenance.
-
-    Physical scheduling arms intentionally do not change this descriptor.
-    NI08 GEMM, NI17 normalization/pooling and NI57 graph changes do, as do
-    the existing alternate loss/normalization fold versions. This is
-    metadata, not a claim of compiled or measured cross-vendor identity.
-    """
-    comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
-        return "mojolearn.x_cnn.fast"
-    var result = String("mojolearn.x_cnn.identical.v1;gemm=") + String(GEMM_NUMERICAL_PROFILE)
-    result += ";bn-block=" + String(Int(BN_FOLD_BLOCK))
-    result += ";norm-ni17=0"
-    result += ";gap-block=" + String(Int(IDN_GAP_BLOCK_FOLD))
-    result += ";graph-ni57=0"
-    result += ";loss-device=" + String(Int(IDN_XENT_DEV_FOLD))
-    result += ";loss-leaf=" + String(LOSS_FOLD_BLOCK)
-    return result
-
-
-def idn2_flags() -> Int:
-    """The lane fam2-neural switches this build has on (both bindings export
-    it as `x_cnn_idn2_flags`): bit 0 IDN_XENT_DEV_FOLD, bit 1 reserved
-    (0: IDN_CNN_EPOCH_DEV was deleted with the classifier's device epoch),
-    bit 2 IDN_GCN_LOOPS_DEV (lane fix-n1-lm-neural); bits 3 and 4 are
-    reserved (0: the IDN_XENT_FOLD_BLOCK_256 arm and the IDN_ALL_OFF build
-    were deleted on 2026-11-15)."""
-    var f = 0
-    comptime if IDN_XENT_DEV_FOLD:
-        f |= 1
-    comptime if IDN_GCN_LOOPS_DEV:
-        f |= 4
-    return f
 
 
 # NN14: bounded forward/recompute and virtual-im2col backward (deleted).

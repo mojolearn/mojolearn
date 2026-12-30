@@ -107,12 +107,6 @@ struct BpeTrainedHandle(Movable, Writable):
 from core.hostptr_wide import i64_ptr as _i64_ptr, u8_ptr as _u8_ptr
 
 
-def tokenizer_store_i64(dst: MutPointer[Int64, MutUntrackedOrigin], values: List[Int]):
-    """`values` as int64 at `dst`, in order."""
-    for k in range(len(values)):
-        dst[k] = Int64(values[k])
-
-
 def tokenizer_append_bytes(mut arena: List[UInt8], bytes: List[UInt8]):
     """`bytes` appended to `arena`, byte by byte."""
     for j in range(len(bytes)):
@@ -126,37 +120,6 @@ def _i64_list(addr: Int, n: Int) raises -> List[Int]:
         for k in range(n):
             out.append(Int(p[k]))
     return out^
-
-
-def _bytes_total(lengths: List[Int]) raises -> Int:
-    var total = 0
-    for k in range(len(lengths)):
-        if lengths[k] < 0:
-            raise Error("ValueError: length " + String(k) + " is negative")
-        total += lengths[k]
-    return total
-
-
-def tokenizer_ids_unpack(packed: List[UInt8], count: Int, itemsize: Int, big_endian: Bool,
-                         signed: Bool) raises -> List[Int]:
-    """The ids of an admitted one-dimensional integer buffer: `count` items of `itemsize` bytes
-    copied once into `packed` (the door's UNPACK), decoded into a List sized once and filled by
-    index. Moved unchanged from bindings/tokenizer_public_native_door.mojo `_ids` (lane FW-LM2
-    wave 6); `signed` is the buffer format's signedness, read once by the caller."""
-    var result = List[Int](length=count, fill=0)
-    for i in range(count):  # typed Mojo over the admitted buffer: no CPython call per element
-        var bits = UInt64(0)
-        if itemsize != 1 and itemsize != 2 and itemsize != 4 and itemsize != 8:
-            raise Error("TypeError: tokenizer integer buffer is wider than 64 bits")
-        for byte in range(itemsize):  # cpu-route: capture admitted native integer input storage without scalar callbacks
-            var source = itemsize - 1 - byte if big_endian else byte
-            bits |= UInt64(packed[i * itemsize + source]) << UInt64(8 * byte)
-        if signed and itemsize < 8 and (bits & (UInt64(1) << UInt64(itemsize * 8 - 1))) != 0:
-            bits |= UInt64(0xffffffffffffffff) << UInt64(itemsize * 8)
-        if not signed and bits > UInt64(9223372036854775807):
-            raise Error("ValueError: tokenizer id exceeds the supported integer range")
-        result[i] = Int(bits)
-    return result^
 
 
 def _handle_from_table(var table: RankTable) raises -> BpeHandle:
@@ -588,11 +551,6 @@ def bpe_decode_batch_append(
     var out = handle.tok.value().decode_bytes(ids)
     lens.append(len(out))
     joined += out^
-
-
-def bpe_decode_batch_fit(joined: List[UInt8], cap: Int) raises:
-    if len(joined) > cap:
-        raise Error("bpe_decode_batch: " + String(len(joined)) + " bytes do not fit " + String(cap))
 
 
 def trained_vocab_settle(mut v: TrainedVocabulary, n: Int, nm: Int) raises:

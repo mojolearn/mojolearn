@@ -10,7 +10,6 @@ NumPy expressions they replace produced."""
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
 comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
-comptime _U8P = MutPointer[UInt8, MutUntrackedOrigin]
 
 
 # TOMBSTONE: xseq_cast_nd (admission helper, merged into the one path) deleted 2026-11-08 by lane a4-admit-sequence-tsa-neural; code recoverable at f7d10d2b09.
@@ -100,35 +99,3 @@ def xseq_min_max_f32(src: _F32P, count: Int) -> Tuple[Float32, Float32]:
         if v > hi:
             hi = v
     return (lo, hi)
-
-
-def xseq_widen_f32_f64(src: _F32P, dst: MutPointer[Float64, MutUntrackedOrigin], count: Int):
-    """`a.astype("<f8")` of `count` float32 words: each widened exactly."""
-    for i in range(count):
-        dst[i] = Float64(src[i])
-
-
-def xseq_take_native(base: Int, dims: List[Int], strides: List[Int], item: Int,
-                      codes: _I64P, rows: Int, output: _U8P) raises:
-    # ndarray.take(axis=None) for native numeric class storage: flatten in C
-    # index order, preserve raw dtype bytes (including nonnative byte order).
-    # Shape/strides are captured once; no provider lookups inside either loop.
-    var total = 1
-    for size in dims:  # driver-loop: admitted class-array rank metadata
-        total *= size
-    for row in range(rows):  # native result publication: validate all class codes
-        var index = Int(codes[row])
-        if index < -total or index >= total:
-            raise Error("IndexError: class index is out of bounds")
-    for row in range(rows):  # native result publication: copy selected label bytes
-        var index = Int(codes[row])
-        if index < 0:
-            index += total
-        var address = base
-        for reverse in range(len(dims)):
-            var axis = len(dims) - reverse - 1
-            address += (index % dims[axis]) * strides[axis]
-            index //= dims[axis]
-        var source = _U8P(unsafe_from_address=address)
-        for byte in range(item):
-            output[row * item + byte] = source[byte]

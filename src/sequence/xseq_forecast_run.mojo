@@ -20,7 +20,6 @@ then), moved unchanged to tsa/xseq_forecast_x_run.mojo; the theta and ETS runs h
 """
 from std.memory import unsafe_memcpy
 from core.entry_table import EntryRef
-from core.base_helpers_calls import base_reduce_stat
 from core.xseq_entry_table import XS_THETA, XS_THETA_FORECAST, XS_ETS, XS_ETS_FORECAST, XS_ETS_FORMS
 from sequence.xseq_door_run import xseq_run_glue
 
@@ -111,13 +110,6 @@ def forecast_run_ets_season(spec: String, n: Int, m: Int) raises -> String:
 def forecast_run_ets_needs_positive(spec: String, season: String) raises -> Bool:
     """A multiplicative error or season needs every value > 0."""
     return forecast_run_letter(spec, 0) == "M" or season == "M"
-
-
-def forecast_run_min_above_zero(base: EntryRef, y: Int, size: Int) raises -> Bool:
-    """A first-wins minimum (`reduce_stat` 0) above zero; the boundary has
-    already checked every value finite."""
-    var low = base_reduce_stat(base, y, 0, size, 0)
-    return low.f > 0.0
 
 
 def forecast_run_ets_check_positive(positive: Bool) raises:

@@ -35,46 +35,6 @@ def _f32p(a: Int, what: String) raises -> F32P:
     return F32P(unsafe_from_address=a)
 
 
-def fmod_exact64(a: Float64, b: Float64) -> Float64:
-    """C fmod(a, b) for finite b > 0, exact (the sign of a), by integer long
-    division of the significands; a NaN or infinite a gives NaN."""
-    var ua = bitcast[DType.uint64](a)
-    var ub = bitcast[DType.uint64](b)
-    var ea = Int((ua >> 52) & 0x7FF)
-    var eb = Int((ub >> 52) & 0x7FF)
-    if ea == 0x7FF:
-        return bitcast[DType.float64](UInt64(0x7FF8000000000000))
-    if abs(a) < b:
-        return a
-    var ma = ua & UInt64(0xFFFFFFFFFFFFF)
-    var mb = ub & UInt64(0xFFFFFFFFFFFFF)
-    if ea == 0:
-        ea = 1
-    else:
-        ma |= UInt64(1) << 52
-    if eb == 0:
-        eb = 1
-    else:
-        mb |= UInt64(1) << 52
-    var r = ma % mb
-    for _ in range(ea - eb):
-        r = (r << 1) % mb
-    var bits = UInt64(0)
-    if r != 0:
-        # value = r * 2^(eb - 1075); normalize r to bit 52, exactly
-        var s = 0
-        while (r << UInt64(s)) < (UInt64(1) << 52):
-            s += 1
-        var m = r << UInt64(s)
-        var E = eb - s
-        if E >= 1:
-            bits = (UInt64(E) << 52) | (m & UInt64(0xFFFFFFFFFFFFF))
-        else:
-            bits = m >> UInt64(1 - E)
-    var v = bitcast[DType.float64](bits)
-    return -v if a < 0 else v
-
-
 def _round_half_even(x: Float64) -> Int:
     var f = Int(x)  # x >= 0 here
     var d = x - Float64(f)

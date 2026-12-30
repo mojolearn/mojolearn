@@ -602,18 +602,6 @@ def _value_truthy(call: _CallP, k: Int) -> Bool:
     return v.integer != 0
 
 
-@always_inline
-def _extent_text(dims: List[Int]) -> String:
-    var text = String("(")
-    for k in range(len(dims)):  # small-loop(rank)
-        if k > 0:
-            text += ", "
-        text += String(dims[k])
-    if len(dims) == 1:
-        text += ","
-    return text + ")"
-
-
 struct NnOut(Movable):
     """One float32 output: the caller's dst k (no allocation) or a buffer the call's RESULT field takes."""
     var addr: Int

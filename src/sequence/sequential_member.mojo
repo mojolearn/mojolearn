@@ -300,9 +300,8 @@ comptime _NAME = "Sequential"
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
 comptime _NEW_FIXED = 2
-#: the C state table's family numbers this member reads handles of (core/member_families.mojo: NN_SESSION 62,
-#: NN_SEQUENTIAL 63; WIRE_WAVE1_CONTRACT.md A1)
-comptime _FAMILY_NN_SESSION = 62
+#: the C state table's family number this member reads handles of (core/member_families.mojo: NN_SEQUENTIAL 63;
+#: WIRE_WAVE1_CONTRACT.md A1)
 comptime _FAMILY_NN_SEQUENTIAL = 63
 # ---- the fit's option words (module note)
 comptime _FW_EPOCHS = 0

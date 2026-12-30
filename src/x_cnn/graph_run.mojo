@@ -27,7 +27,6 @@ from x_cnn.shape_words import GRAPH_OP_LSTM
 from x_cnn.xcnn_graph_impl import graph_bias_rows, graph_admit_edges
 from sequence.xseq_marshal import xseq_fill_f32
 from x_cnn.door_run import xcnn_run_call, xcnn_run_fixed2, XcnnF32P
-from core.host_bytes_equal import host_bytes_equal
 from core.same_ints import same_ints
 
 comptime GraphU8P = MutPointer[UInt8, MutUntrackedOrigin]
@@ -44,15 +43,6 @@ def graph_run_csr_words(n: Int, nnz: Int) -> Int:
 def graph_run_check_edge_layout(shape: List[Int]) raises:
     if len(shape) != 2 or shape[0] != 2:
         raise Error("mojolearn: edge_index must be (2, E)")
-
-
-def graph_run_bytes_equal(left: Int, right: Int, count: Int) -> Bool:
-    """Whether the `count` bytes at address `left` equal those at `right`:
-    the graph cache's hit test (the live edge_index / edge_weight buffer
-    against the owned byte snapshot the cache took when it built the graph).
-    The compare is `core/host_bytes_equal.mojo` (one read of both buffers
-    split across the host pool, 64-byte SIMD blocks)."""
-    return host_bytes_equal(left, right, count)
 
 
 def graph_run_check_cache_dims(n: Int, count: Int) raises:
