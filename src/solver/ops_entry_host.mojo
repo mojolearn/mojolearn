@@ -1,16 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""The CPU column of the solver operations table
-(core/solver_entry_table.mojo): the host coordinate-descent bodies of
-core/mojolearn_solver_host_impl.mojo, the ones the CPU binding's Python
-exports (bindings/_mojolearn_solver_host.mojo `cd_fit`, `cd_predict`) call.
-The table entry is called with the GIL already released by its caller.
+"""The CPU column of the coordinate-descent entry
+(solver/solver_entry_table.mojo has its operations and layouts), over the host
+bodies of solver/mojolearn_solver_host_impl.mojo.
 """
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.hostptr import f32_ptr
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.shared_slot import SharedSlot
 from solver.solver_entry_table import SV_OP_CD_FIT, SV_OP_CD_PREDICT, sv_ops_check_spans
 from solver.mojolearn_solver_host_impl import cd_fit_host_into, cd_predict_host_into
 
@@ -48,16 +44,3 @@ def solver_ops_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     except problem:
         native_descriptor_report(problem, context, sink)
         return 1
-
-
-struct SolverOpsHostAPI(Defaultable, Movable):
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(solver_ops_host_v1)
-
-
-comptime _OPS_SLOT = "MojolearnSolverOpsHostIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnSolverOpsHostFastV1"
-# The publisher identity of this image's table (its entry list's address).
-comptime SOLVER_OPS_HOST_API = SharedSlot[SolverOpsHostAPI, _OPS_SLOT]

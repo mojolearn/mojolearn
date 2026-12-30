@@ -1,26 +1,19 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""The device column of the solver operations table
-(core/solver_entry_table.mojo) and the coordinate-descent bodies the GPU
-binding's Python exports (bindings/_mojolearn_solver.mojo `cd_fit`,
-`cd_predict`) share with it: the same checks, the same kernels, the same
-words. The table entry is called with the GIL already released by its
-caller; the Python exports release it around the same bodies.
-"""
+"""The device column of the coordinate-descent entry
+(solver/solver_entry_table.mojo has its operations and layouts)."""
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.hostptr import f32_ptr, read_f32
 from core.neural_context import process_ctx
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.shared_slot import SharedSlot
 from solver.solver_entry_table import SV_OP_CD_FIT, SV_OP_CD_PREDICT, sv_ops_check_spans
 from solver.estimator import cd_fit_host, cd_predict_host
 from solver.impl.cd_gram_rule import CD_PRECOMPUTE_AUTO
 
 #: The solver binding's ONE process-lifetime DeviceContext
 #: (core/neural_context.mojo, lane/devctx-lifetime): a context per call
-#: exhausts Metal command queues. Moved here from the binding so the table
-#: entry and the Python exports share the one context.
+#: exhausts Metal command queues.
 comptime SOLVER_DEVCTX_SLOT = "MojolearnSolverContextIdenticalV3" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnSolverContextFastV3"
 
 
@@ -101,16 +94,3 @@ def _solver_ops_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: In
     except problem:
         native_descriptor_report(problem, context, sink)
         return 1
-
-
-struct SolverOpsDeviceAPI(Defaultable, Movable):
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(solver_ops_device_v1)
-
-
-comptime _OPS_SLOT = "MojolearnSolverOpsDeviceIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnSolverOpsDeviceFastV1"
-# The publisher identity of this image's table (its entry list's address).
-comptime SOLVER_OPS_DEVICE_API = SharedSlot[SolverOpsDeviceAPI, _OPS_SLOT]

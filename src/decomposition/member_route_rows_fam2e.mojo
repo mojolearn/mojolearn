@@ -416,8 +416,7 @@ def manifold_route_row(mode: Int, vendor: Int) raises -> DeviceRoute:
 
 def cholesky_route_row(mode: Int, vendor: Int) raises -> DeviceRoute:
     """Cholesky (cholesky/cholesky_member.mojo; bindings/linalg_native_door.mojo `_chol_member_plan`): on a GPU column
-    `entry` the GP image's table (`gp_table_resolve` of the image's key: `gp_native_v1[GPDeviceKernels]`, the entry
-    _mojolearn_gp publishes); on the CPU column no slot (the linalg table runs through its record, NEW word [2])."""
+    `entry` the GP device entry (`gp_native_v1[GPDeviceKernels]`); on the CPU column no slot (the linalg table runs through its record, NEW word [2])."""
     var route = DeviceRoute(member_route_row_device(vendor))
     route.mode = mode
     route.vendor = vendor

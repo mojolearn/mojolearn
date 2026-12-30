@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""Image-owned GP descriptor table for the existing provider implementations."""
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
-from gaussian_process.gp_native_api import GP_NATIVE_ABI, GPNativeKernels, gp_native_dispatch
+"""The GP entry of each column: `gp_native_v1` over its kernels, named by the route rows."""
+from core.native_descriptor_abi import NativeDescriptorError
+from gaussian_process.gp_native_api import GPNativeKernels, gp_native_dispatch
 from core.device_work_lock import DeviceWorkHold, device_work_entry
 
 
@@ -16,13 +16,3 @@ def gp_native_v1[K: GPNativeKernels](operation: Int,
     var status = gp_native_dispatch[K](operation, aa, na, pp, np, ff, nf, result, context, sink)
     hold.give()
     return status
-
-
-struct GPProviderAPI[K: GPNativeKernels](Defaultable, Movable):
-    var name: String
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.name = String(GP_NATIVE_ABI)
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(gp_native_v1[Self.K])

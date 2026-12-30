@@ -1,10 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""The solver operations table (core/solver_entry_table.mojo) and the
-estimators QN / QN-fold tables (core/estimators_entry_table.mojo), one case
-per entry the linear owner (bindings/x_linear_native_door.mojo, ElasticNet /
-Lasso) and QNRegressor's owner (bindings/qn_native.mojo) call, with
+"""The coordinate-descent entries (solver/ops_entry_host.mojo, solver/ops_entry_device.mojo) and the
+QN / QN-fold entries (glm/host/logistic_native_host.mojo, glm/logistic_native_device.mojo,
+glm/logistic_fold_native.mojo), one case per operation ElasticNet / Lasso and QNRegressor call, with
 expectations known by construction (dyadic data, orthogonal designs), not by
 another call into the implementation. No Python objects.
 """
@@ -14,23 +13,8 @@ another call into the implementation. No Python objects.
 
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
-from core.entry_table import entry_table_same_call
-from solver.solver_entry_table import (
-    SolverEntryKey,
-    SV_OP_CD_FIT,
-    solver_ops_publish,
-    solver_ops_entry,
-    solver_cd_fit_call,
-    solver_cd_predict_call,
-    solver_vendor_word,
-)
-from glm.estimators_entry_table import (
-    EstimatorsEntryKey,
-    estimators_table_publish,
-    estimators_table_entry,
-    ESTIMATORS_TABLE_QN,
-    ESTIMATORS_TABLE_QN_FOLD,
-)
+from solver.solver_entry_table import SV_OP_CD_FIT, solver_cd_fit_call, solver_cd_predict_call
+from neighbors.neighbors_entry_table import neighbors_vendor_word
 from glm.logistic_native_api import (
     QnNativeDriver,
     QnFoldDriver,
@@ -39,13 +23,12 @@ from glm.logistic_native_api import (
     QnFoldStore,
     QN_NATIVE_DECISION,
 )
-from checks.numerics import GLOBAL_NUMERIC_MODE
-from solver.ops_entry_host import solver_ops_host_v1, SOLVER_OPS_HOST_API
-from glm.host.logistic_native_host import qn_host_native_v1, LOGISTIC_HOST_API
+from solver.ops_entry_host import solver_ops_host_v1
+from glm.host.logistic_native_host import qn_host_native_v1
 from checks.vendor import COMPILED_VENDOR
-from solver.ops_entry_device import solver_ops_device_v1, SOLVER_OPS_DEVICE_API
-from glm.logistic_native_device import qn_device_native_v1, LOGISTIC_DEVICE_API
-from glm.logistic_fold_native import logistic_fold_v1, LOGISTIC_FOLD_API
+from solver.ops_entry_device import solver_ops_device_v1
+from glm.logistic_native_device import qn_device_native_v1
+from glm.logistic_fold_native import logistic_fold_v1
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
 from std.sys.compile import is_defined
@@ -217,40 +200,6 @@ def case_qn_fold_refuses_bad_store(entry: NativeDescriptorCall) raises:
     _ = words
 
 
-def check_solver_table(key: SolverEntryKey, publisher: Int, entry: NativeDescriptorCall) raises:
-    """Publication then lookup returns the published pointer; a repeated
-    identical publication is accepted; another tier refuses. Run first, in
-    a fresh process (it fills the process slot)."""
-    var missing = False
-    try:
-        _ = solver_ops_entry(key)
-    except:
-        missing = True
-    require(missing, "solver table: lookup before publication did not refuse")
-    solver_ops_publish(key, publisher, entry)
-    solver_ops_publish(key, publisher, entry)
-    require(entry_table_same_call(solver_ops_entry(key), entry), "solver table: lookup returned another pointer")
-    var other = False
-    try:
-        _ = solver_ops_entry(SolverEntryKey(1 - key.mode, key.vendor))
-    except:
-        other = True
-    require(other, "solver table: the other tier's unpublished slot did not refuse")
-
-
-def check_estimators_table[family: Int](key: EstimatorsEntryKey, publisher: Int, entry: NativeDescriptorCall) raises:
-    var missing = False
-    try:
-        _ = estimators_table_entry[family](key)
-    except:
-        missing = True
-    require(missing, "estimators table: lookup before publication did not refuse")
-    estimators_table_publish[family](key, publisher, entry)
-    estimators_table_publish[family](key, publisher, entry)
-    require(entry_table_same_call(estimators_table_entry[family](key), entry),
-            "estimators table: lookup returned another pointer")
-
-
 def _host_solver(case_id: Int) raises:
     run_solver_case(solver_ops_host_v1, case_id)
 
@@ -260,29 +209,14 @@ def _host_qn(case_id: Int) raises:
 
 
 def _cpu_cases() raises:
-    var mode = Int(GLOBAL_NUMERIC_MODE)
-    var solver_api = SOLVER_OPS_HOST_API.get_or_create_ptr()
-    check_solver_table(SolverEntryKey(mode, 0), Int(solver_api[].entries.unsafe_ptr()), solver_ops_host_v1)
-    var qn_api = LOGISTIC_HOST_API.get_or_create_ptr()
-    check_estimators_table[ESTIMATORS_TABLE_QN](EstimatorsEntryKey(mode, 0), Int(qn_api[].entries.unsafe_ptr()),
-                                                qn_host_native_v1)
     check_cases("solver", SOLVER_CASES, _host_solver)
     check_cases("qn", QN_CASES, _host_qn)
 
 
 def _gpu_cases() raises:
     comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # discovery instantiates every module function
-        var mode = Int(GLOBAL_NUMERIC_MODE)
-        var vendor = solver_vendor_word(COMPILED_VENDOR)
+        var vendor = neighbors_vendor_word(COMPILED_VENDOR)
         require(vendor > 0, "solver_estimators_ops_gpu: this build has no GPU vendor")
-        var solver_api = SOLVER_OPS_DEVICE_API.get_or_create_ptr()
-        check_solver_table(SolverEntryKey(mode, vendor), Int(solver_api[].entries.unsafe_ptr()), solver_ops_device_v1)
-        var qn_api = LOGISTIC_DEVICE_API.get_or_create_ptr()
-        check_estimators_table[ESTIMATORS_TABLE_QN](EstimatorsEntryKey(mode, vendor),
-                                                    Int(qn_api[].entries.unsafe_ptr()), qn_device_native_v1)
-        var fold_api = LOGISTIC_FOLD_API.get_or_create_ptr()
-        check_estimators_table[ESTIMATORS_TABLE_QN_FOLD](EstimatorsEntryKey(mode, vendor),
-                                                         Int(fold_api[].entries.unsafe_ptr()), logistic_fold_v1)
         var failed = 0
         for case_id in range(SOLVER_CASES):  # driver-loop: over the ordered device cases
             try:
