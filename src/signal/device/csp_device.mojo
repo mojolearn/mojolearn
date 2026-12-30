@@ -22,6 +22,7 @@ from max.gpu import block_dim, block_idx, thread_idx
 from core.block_barrier import team_barrier as barrier
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.device_lent import device_view, device_words_copy
+from core.fold_x_device import fold_x_emit, fold_x_fill, fold_x_fill_i32
 from core.hostptr import f32_ptr
 from core.member_abi import MemberMatrix, MEMBER_HOME_DEVICE
 from core.transfer import transfer_upload_ptr
@@ -43,7 +44,7 @@ from signal.csp import (
     csp_pham_v, csp_pham_decr, csp_mutual_info, csp_power_cell, csp_project_cell, csp_col_mean_std, csp_feature,
     csp_range_cell, csp_fold_cell, csp_matmul_cell, csp_combine_cell, csp_copy_cell, csp_scale_cell,
     csp_shrink_apply_cell, csp_cv_train_cell, csp_trace_norm_matrix, csp_col_dot_cell, csp_gather_cell,
-    csp_col_rscale_cell, csp_least_cell, csp_damp_cell, csp_factor_unit, csp_mahalanobis_cell,
+    csp_col_rscale_cell, csp_least_cell, csp_damp_cell, csp_factor_pivot, csp_factor_below, csp_mahalanobis_cell,
     csp_gram64_cell, csp_fold64_cell, csp_piv_tol, csp_piv_pick, csp_piv_update, csp_basis_cell,
     csp_basis_project_cell, csp_class_mean_cell,
     CSP_PHAM_EPS, CSP_PHAM_SWEEPS,
@@ -180,12 +181,29 @@ def csp_shrink_apply_kernel(f: FP, cells: Int32, d: Int32, m: Int32, rk: Int32, 
         csp_shrink_apply_cell(f, w, Int(d), Int(m), Int(rk), Int(info))
 
 
-def csp_factor_kernel(f: FP, units: Int32, c: Int32, a: Int32, l: Int32, failed: Int32):
-    var u = _tid()
-    if u < Int(units):
-        var at = u * Int(c) * Int(c)
-        var held = csp_factor_unit(f, Int(a) + at, Int(l) + at, Int(c))
-        f[unsafe_offset=Int(failed) + u] = Float32(0) if held else Float32(1)
+def csp_factor_kernel(f: FP, c_in: Int32, a: Int32, l: Int32, failed: Int32):
+    """One block a matrix (signal/csp.mojo, THE COVARIANCES' CHOLESKY FACTORS): thread 0 takes each column's pivot, the
+    block's threads the rows below it, a barrier between (each step reads the last; before, one thread took a matrix)."""
+    var u = Int(block_idx.x)
+    var tid = Int(thread_idx.x)
+    var nt = Int(block_dim.x)
+    var c = Int(c_in)
+    var ua = Int(a) + u * c * c
+    var ul = Int(l) + u * c * c
+    var said = Int(failed) + u
+    if tid == 0:
+        f[unsafe_offset=said] = Float32(0)
+    barrier()
+    for j in range(c):  # serial by nature: the columns
+        if tid == 0:
+            if not csp_factor_pivot(f, ua, ul, c, j):
+                f[unsafe_offset=said] = Float32(1)
+        barrier()
+        if f[unsafe_offset=said] != Float32(0):
+            break
+        for i in range(j + 1 + tid, c, nt):  # this thread's rows below the pivot
+            csp_factor_below(f, ua, ul, c, i, j)
+        barrier()
 
 
 def csp_mahalanobis_kernel(f: FP, cells: Int32, c: Int32, samples: Int32, l: Int32, x: Int32, y: Int32, dst: Int32):
@@ -425,13 +443,16 @@ struct CspDevice(CspColumn):
             var lent = device_view[DType.float32](self.ctx, self.x, self.x_words)
             self.ctx.enqueue_copy(dst_buf=self.dx, src_buf=lent)
             _ = lent^  # (a view: its owner keeps the words past this call)
+        elif self.x < 0 and self.x_words > 0:  # (a hand-off slot: one device copy, which the run may centre in place)
+            self.dx = self.ctx.enqueue_create_buffer[DType.float32](self.x_words)
+            fold_x_fill(self.ctx, self.dx, self.x, self.x_words)
         elif self.x != 0 and self.x_words > 0:
             self.dx = transfer_upload_ptr[DType.float32](self.ctx, f32_ptr(self.x), self.x_words, self.x_words)
         if self.codes != 0 and self.n_codes > 0:
             self.dc = self.ctx.enqueue_create_buffer[DType.int32](self.n_codes)
-            self.ctx.enqueue_copy(dst_buf=self.dc,
-                                  src_ptr=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=self.codes))
-            self.ctx.synchronize()
+            fold_x_fill_i32(self.ctx, self.dc, self.codes, self.n_codes)
+            if self.codes > 0:  # (host words: read before the caller's call goes on)
+                self.ctx.synchronize()
 
     def put(mut self, dst: Int, values: List[Float32]) raises:
         if len(values) > 0:
@@ -443,8 +464,9 @@ struct CspDevice(CspColumn):
     def load(mut self, dst: Int, addr: Int, count: Int) raises:
         if count > 0:
             var part = self.df.create_sub_buffer[DType.float32](dst, count)
-            self.ctx.enqueue_copy(dst_buf=part, src_ptr=f32_ptr(addr))
-            self.ctx.synchronize()
+            fold_x_fill(self.ctx, part, addr, count)
+            if addr > 0:
+                self.ctx.synchronize()
             _ = part^
 
     def fetch(mut self, src: Int, count: Int) raises -> List[Float32]:
@@ -725,8 +747,8 @@ struct CspDevice(CspColumn):
 
     def mahalanobis(mut self, units: Int, c: Int, samples: Int, a: Int, l: Int, x: Int, y: Int, dst: Int, failed: Int
                     ) raises:
-        self.ctx.enqueue_function[csp_factor_kernel](self._f(), Int32(units), Int32(c), Int32(a), Int32(l),
-                                                     Int32(failed), grid_dim=_grid(units), block_dim=_TPB)
+        self.ctx.enqueue_function[csp_factor_kernel](self._f(), Int32(c), Int32(a), Int32(l), Int32(failed),
+                                                     grid_dim=units, block_dim=min(c, CSP_PHAM_TPB))
         var cells = units * samples
         self.ctx.enqueue_function[csp_mahalanobis_kernel](self._f(), Int32(cells), Int32(c), Int32(samples), Int32(l),
                                                           Int32(x), Int32(y), Int32(dst), grid_dim=_grid(cells),
@@ -765,8 +787,7 @@ struct CspDevice(CspColumn):
             if self.there & 2 != 0:
                 device_words_copy(self.ctx, dst_addr, Int(part.unsafe_ptr()), count)
             else:
-                self.ctx.enqueue_copy(dst_ptr=f32_ptr(dst_addr), src_buf=part)
-                self.ctx.synchronize()
+                fold_x_emit(self.ctx, part, dst_addr, count)  # (a host address, or a hand-off slot's word; waits)
             _ = part^
 
     def center(mut self, n: Int, c: Int, t: Int, pooled: Bool) raises:
@@ -857,14 +878,16 @@ def csp_inverse_device(ctx: DeviceContext, x: Int, n: Int, k: Int, c: Int, patte
     var words = n * c * k
     if words == 0:
         return
-    var dx = transfer_upload_ptr[DType.float32](ctx, f32_ptr(x), n * k, n * k)
+    var dx = ctx.enqueue_create_buffer[DType.float32](n * k) if x < 0 else (
+        transfer_upload_ptr[DType.float32](ctx, f32_ptr(x), n * k, n * k))
+    if x < 0:  # (a hand-off slot's words)
+        fold_x_fill(ctx, dx, x, n * k)
     var dp = ctx.enqueue_create_buffer[DType.float32](k * c)
     ctx.enqueue_copy(dst_buf=dp, src_ptr=patterns.unsafe_ptr())
     var made = ctx.enqueue_create_buffer[DType.float32](words)
     ctx.enqueue_function[csp_inverse_kernel](dx.unsafe_ptr(), dp.unsafe_ptr(), made.unsafe_ptr(), Int64(words), Int32(k),
                                              Int32(c), grid_dim=_grid(words), block_dim=_TPB)
-    ctx.enqueue_copy(dst_ptr=f32_ptr(dst), src_buf=made)
-    ctx.synchronize()
+    fold_x_emit(ctx, made, dst, words)  # (waits)
     _ = len(patterns)  # read, as the buffers, by what the wait ended
     _ = dx^
     _ = dp^
