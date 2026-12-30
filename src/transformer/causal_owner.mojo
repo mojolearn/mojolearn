@@ -31,7 +31,7 @@ def causal_generation_next() raises -> Int:
     this counter with no process lock; the old `last += 1; return last` (a
     plain read-modify-write, "with the GIL held by the caller") could hand
     both the same word, and a state kept for one model would then pass
-    `causal_state_admit`'s generation compare on the other. `last` is the
+    the state check's generation compare on the other. `last` is the
     struct's only field, so the slot's address is the word's; the layout and
     the slot name are unchanged. Same cost as before: one add per build."""
     var counter = CAUSAL_GENERATIONS.get_or_create_ptr()
