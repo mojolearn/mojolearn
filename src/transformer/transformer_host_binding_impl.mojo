@@ -55,8 +55,18 @@ from transformer.block_options import (
 )
 
 
-def _write(addr: Int, values: List[Float32]) raises:
-    copy_f32(values.unsafe_ptr(), f32_ptr(addr), len(values))
+def _write(addr: Int, values: List[Float32], n: Int) raises:
+    """A length-checked copy out: an output or a cache that came back the
+    wrong size is an error by name rather than a buffer overrun."""
+    if len(values) != n:
+        raise Error(
+            String("neural host: internal length mismatch, ")
+            + String(len(values))
+            + " values for a buffer of "
+            + String(n)
+        )
+    if n > 0:
+        copy_f32(values.unsafe_ptr(), f32_ptr(addr), n)
 
 
 def _opt_read(addr: Int, n: Int, on: Bool, name: String, what: String) raises -> List[Float32]:
@@ -150,10 +160,10 @@ def _run_forward(
     var out = transformer_host_forward(
         w, x, b, l, smax, s0, window, k_in, v_in, carried, parts
     )
-    _write(a[12], out.y)
+    _write(a[12], out.y, b * l * dm)
     if carried:
-        _write(a[10], out.k_cache)
-        _write(a[11], out.v_cache)
+        _write(a[10], out.k_cache, cache_n)
+        _write(a[11], out.v_cache, cache_n)
     return out.cached_tokens
 
 
@@ -181,7 +191,7 @@ def _backward_run(
             var to = a[BLOCK_BACKWARD_ADDRS - 10 + i if i < 10 else BLOCK_BACKWARD_ADDRS + BLOCK_OPTION_ADDRS + i - 10]
             if to == 0:
                 raise Error("transformer backward: null buffer address of gradient " + String(i))
-            _write(to, grads[i])
+            copy_f32(grads[i].unsafe_ptr(), f32_ptr(to), len(grads[i]))
 
 
 # TOMBSTONE: TRANSFORMER_FORWARD_TAPE_API (DELETED: superseded by the attention step op and the tape rule, lane x6) deleted 2026-11-09 by e49d0ee90d; code recoverable at 4f41e3d67d.

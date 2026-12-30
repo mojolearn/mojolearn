@@ -1,7 +1,7 @@
 diff --git a/transformer/transformer_host_binding_impl.mojo b/transformer/transformer_host_binding_impl.mojo
 --- a/transformer/transformer_host_binding_impl.mojo
 +++ b/transformer/transformer_host_binding_impl.mojo
-@@ -147,7 +147,8 @@
+@@ -157,7 +157,8 @@
          k_in = read_f32(a[10], cache_n)
          v_in = read_f32(a[11], cache_n)
      var x = read_f32(a[0], b * l * dm)
@@ -10,7 +10,7 @@ diff --git a/transformer/transformer_host_binding_impl.mojo b/transformer/transf
 -        w, x, b, l, smax, s0, window, k_in, v_in, carried, parts
 +        w, x, b, l, smax, s0, window, k_in, v_in, carried, preset  # SABOTAGE np-parts-ignore
      )
-     _write(a[12], out.y)
+     _write(a[12], out.y, b * l * dm)
 diff --git a/training/neural_host_dispatch.mojo b/training/neural_host_dispatch.mojo
 --- a/training/neural_host_dispatch.mojo
 +++ b/training/neural_host_dispatch.mojo

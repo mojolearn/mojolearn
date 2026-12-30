@@ -1,12 +1,12 @@
 diff --git a/transformer/transformer_host_binding_impl.mojo b/transformer/transformer_host_binding_impl.mojo
 --- a/transformer/transformer_host_binding_impl.mojo
 +++ b/transformer/transformer_host_binding_impl.mojo
-@@ -150,6 +150,8 @@
+@@ -160,6 +160,8 @@
      var out = transformer_host_forward(
          w, x, b, l, smax, s0, window, k_in, v_in, carried, parts
      )
 +    for i in range(b * l * dm):
 +        out.y[i] += Float32(1)  # SABOTAGE: biased CPU block output
-     _write(a[12], out.y)
+     _write(a[12], out.y, b * l * dm)
      if carried:
-         _write(a[10], out.k_cache)
+         _write(a[10], out.k_cache, cache_n)
