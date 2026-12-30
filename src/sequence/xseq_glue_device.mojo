@@ -76,7 +76,7 @@ def x_sequence_glue_device_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int
 
 def _x_sequence_glue_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
-    """The device image's glue entry (`XSEQ_GLUE_ABI`). Writes the body's
+    """The device glue entry (core/xseq_entry_table.mojo). Writes the body's
     result to `result`; a refusal goes to `sink` in the body's own words."""
     try:
         xseq_glue_check_spans(operation, aa, na, pp, np, ff, nf, result)
