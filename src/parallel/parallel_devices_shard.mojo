@@ -77,7 +77,7 @@ from parallel.parallel_drive import (
     ParIntP, ParF64P, ParU8P, ParStrP, par_named_admit, par_width, par_twin_unfitted, par_twin_free, par_dispatch,
     par_unit_enter, par_unit_exit, par_errors_raise, par_hold_device, par_shards, par_place_stats, par_rebase_offsets,
     par_epoch, par_twin_sweep, par_twin_take, par_twin_put, par_twin_give, par_twin_heap, par_twin_heap_free, par_cut,
-    par_halves, par_rows_call, PAR_TWIN_CACHE_LIMIT, PAR_TWIN_SERIES,
+    par_halves, par_rows_call, par_twin_cached_all, PAR_TWIN_CACHE_LIMIT, PAR_TWIN_SERIES,
 )
 from parallel.parallel_shard_common_run import shard_bounds
 from parallel.parallel_shard_native_run import (
@@ -1454,7 +1454,8 @@ def devices_series_call(entry: MemberStatePtr, handle: Int, mut call: MemberCall
     keywords, the devices together; each range's answer placed at its series in the caller's sized dst: ARIMA series x
     steps (rows, a view); ExponentialSmoothing time-major steps x series, each range's answer left on its device and all of
     them joined on the first one, one download (`_series_answers`; lane w1142: each came home and a host loop over the
-    steps placed it). An `index` keyword (ExponentialSmoothing's one series): the twin that holds it, steps x 1. Every
+    steps placed it). An `index` keyword (ExponentialSmoothing's one series): the twin that holds it, steps x 1, alone
+    (False where no device keeps it and the model is no more than a room). Every
     series is its own: the one-device answer. False (nothing done) for a state not fitted or not made by name, one series
     (one unit: the forecaster's own call under the plan), an index past the batch or a dst of another shape or none (the
     forecaster's own call refuses them in its words). A column-major dst is written from a row-major buffer once after,
@@ -1516,25 +1517,36 @@ def devices_series_call(entry: MemberStatePtr, handle: Int, mut call: MemberCall
         address = Int(held.unsafe_ptr())
     var n_dev = len(devices)
     var ranges = par_shards(batch, width, n_dev)
-    var n_ranges = len(ranges) // 2
-    var units = min(n_dev, n_ranges)
+    var ranks = devices.copy()
     if index >= 0:
-        # the one series' place in the range that holds it (the other ranges are placed, and answer nothing)
-        for r in range(n_ranges):  # driver-loop: over the series ranges
-            if index >= ranges[2 * r] and index < ranges[2 * r + 1]:
+        # one series is one unit: the range that holds it, on that range's device, asked for the series' place in it
+        for r in range(len(ranges) // 2):  # driver-loop: over the series ranges
+            var lo = ranges[2 * r]
+            var hi = ranges[2 * r + 1]
+            if index >= lo and index < hi:
                 twin_keys.append(String("index"))
-                twin_values.append(SchemaValue(SCHEMA_VALUE_INT, Float64(index - ranges[2 * r]),
-                                               Int64(index - ranges[2 * r]), String("")))
+                twin_values.append(SchemaValue(SCHEMA_VALUE_INT, Float64(index - lo),
+                                               Int64(index - lo), String("")))
+                ranks = [devices[r % min(n_dev, len(ranges) // 2)]]
+                ranges = [lo, hi]
+                break
+    var n_ranges = len(ranges) // 2
+    var units = min(len(ranks), n_ranges)
     par_twin_sweep()
     var epoch = par_epoch(entry)
     var source = _series_source(entry, arima)
+    if (index >= 0 and source.comps.rows * source.comps.cols <= room_cells()
+            and not par_twin_cached_all(handle, epoch, ranks, PAR_TWIN_SERIES, ranges[0], ranges[1])):
+        # no device keeps that range, and the whole model is no more than a room: the forecaster's own call sends it up once
+        # for every series asked after this one, where a cut sends it up at each range's first (a larger model is cut)
+        return False
     # ExponentialSmoothing: each range's twin, or its components on its device, then its answer there (handles, 0 none)
     var twins = List[Int](length=n_ranges, fill=0)
     var there = List[Int](length=n_ranges, fill=0)
     var answers = List[Int](length=n_ranges, fill=0)
     if not arima:
         try:
-            _series_cut(entry, handle, epoch, source, ranges, devices, units, twins, there)
+            _series_cut(entry, handle, epoch, source, ranges, ranks, units, twins, there)
         except error:
             for r in range(n_ranges):  # driver-loop: over the twins taken before the refusal
                 if twins[r] != 0:
@@ -1546,7 +1558,7 @@ def devices_series_call(entry: MemberStatePtr, handle: Int, mut call: MemberCall
     var errors = List[String](length=max(units, 1), fill=String(""))
     var errors_at = Int(errors.unsafe_ptr())
     var ranges_at = Int(ranges.unsafe_ptr())
-    var devices_at = Int(devices.unsafe_ptr())
+    var devices_at = Int(ranks.unsafe_ptr())
     var keys_at = Int(MutPointer(to=twin_keys))
     var values_at = Int(MutPointer(to=twin_values))
     var source_at = Int(MutPointer(to=source))
@@ -1555,7 +1567,7 @@ def devices_series_call(entry: MemberStatePtr, handle: Int, mut call: MemberCall
 
     def _unit(u: Int) {imm errors_at, imm ranges_at, imm devices_at, imm keys_at, imm values_at, imm source_at,
                        imm entry_at, imm handle, imm epoch, imm units, imm n_ranges, imm arima, imm query, imm steps,
-                       imm address, imm one, imm index, imm dtype, imm item, imm x, imm ahead, imm twins_at, imm there_at,
+                       imm address, imm one, imm dtype, imm item, imm x, imm ahead, imm twins_at, imm there_at,
                        imm answers_at}:
         try:
             var device = _IntP(unsafe_from_address=devices_at)[unsafe_offset=u]
@@ -1593,10 +1605,9 @@ def devices_series_call(entry: MemberStatePtr, handle: Int, mut call: MemberCall
                             member_host_call(twin.plan, twin.record, MEMBER_OP_PREDICT, unit, k, v, MemberMatrix(),
                                              extra)
                         elif one:
-                            if index >= lo and index < hi:
-                                unit.dst = MemberMatrix(address, steps, 1, dtype)
-                                member_host_call(twin.plan, twin.record, MEMBER_OP_PREDICT, unit, k, v, MemberMatrix(),
-                                                 extra)
+                            unit.dst = MemberMatrix(address, steps, 1, dtype)
+                            member_host_call(twin.plan, twin.record, MEMBER_OP_PREDICT, unit, k, v, MemberMatrix(),
+                                             extra)
                         else:
                             # time-major steps x w for the range, left on its device (`_series_answers` joins them)
                             unit.flags |= FX_SERIES_THERE
@@ -1614,7 +1625,7 @@ def devices_series_call(entry: MemberStatePtr, handle: Int, mut call: MemberCall
 
     par_dispatch(_unit, units)
     _ = len(ranges)
-    _ = len(devices)
+    _ = len(ranks)
     _ = len(twin_keys)
     _ = len(twin_values)
     _ = source.arima  # read through source_at by the units: alive past the dispatch

@@ -24,6 +24,7 @@ trend and season words (`holtwinters_forecast_ptr`), and with the identity
 trace on the forecast runs `holtwinters_forecast_ptr` itself over a host copy
 of the same words: the bits are the per-call path's.
 """
+from std.memory import ArcPointer
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.driver_device_ctx import driver_process_ctx
 from core.fold_x_device import fold_x_emit
@@ -40,6 +41,8 @@ from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 # entries and the per-call path share one process context.
 comptime _HW_CTX_SLOT = "MojolearnTsaContextIdenticalV3" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnTsaContextFastV3"
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
+#: an entry's words in host memory, shared with the queries that read them
+comptime HWHomeWords = ArcPointer[List[Float32]]
 
 
 def _device_of(root: Int) -> Int:
@@ -57,6 +60,9 @@ struct ResidentHWComponents(Movable):
     var batch_size: Int
     var frequency: Int
     var device: Int
+    #: the words in host memory, where `device` has no memory to keep them (lane w1142: a series range of a model over several
+    #: devices, core/column_parts_device.mojo `part_stays`); a query sends them up for itself. None: `comps` holds them
+    var home: Optional[HWHomeWords]
 
     def __init__(out self, comps_ptr: _F32P, n: Int, batch_size: Int, frequency: Int) raises:
         if n <= frequency:
@@ -81,6 +87,7 @@ struct ResidentHWComponents(Movable):
         self.device = _device_of(dplan.root)
         self.comps = comps^
         self.ctx = ctx^
+        self.home = Optional[HWHomeWords](None)
 
     def __init__(out self, var ctx: DeviceContext, var comps: DeviceBuffer[DType.float32], n: Int, batch_size: Int,
                  frequency: Int, device: Int):
@@ -92,6 +99,18 @@ struct ResidentHWComponents(Movable):
         self.device = device
         self.comps = comps^
         self.ctx = ctx^
+        self.home = Optional[HWHomeWords](None)
+
+    def __init__(out self, var ctx: DeviceContext, home: HWHomeWords, n: Int, batch_size: Int, frequency: Int,
+                 device: Int) raises:
+        """The same words, complete, in host memory (`home`)."""
+        self.n = n
+        self.batch_size = batch_size
+        self.frequency = frequency
+        self.device = device
+        self.comps = ctx.enqueue_create_buffer[DType.float32](1)
+        self.ctx = ctx^
+        self.home = Optional[HWHomeWords](home.copy())
 
     def __deinit__(deinit self):
         # The buffer before the context it was created on (DEVIATION 1946).
@@ -110,7 +129,8 @@ struct HWResidentRegistry(Defaultable, Movable):
         self.lock = List[Int64](length=1, fill=Int64(0))
 
 
-comptime HW_RESIDENT_REGISTRY = SharedSlot[HWResidentRegistry, ( "MojolearnHWResidentComponentsIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnHWResidentComponentsFastV1" )]
+# V2 (lane w1142): an entry has its words in host memory where its device has no memory for them (`home`)
+comptime HW_RESIDENT_REGISTRY = SharedSlot[HWResidentRegistry, ( "MojolearnHWResidentComponentsIdenticalV2" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnHWResidentComponentsFastV2" ), 2]
 
 
 def _registry() raises -> Pointer[HWResidentRegistry, MutAnyOrigin]:
@@ -134,8 +154,10 @@ struct _HWView(Movable):
     var batch_size: Int
     var frequency: Int
     var device: Int
+    var home: Optional[HWHomeWords]
 
     def __init__(out self, ref entry: ResidentHWComponents):
+        self.home = entry.home.copy()
         self.ctx = entry.ctx.copy()
         self.comps = entry.comps.copy()
         self.n = entry.n
@@ -230,12 +252,22 @@ def holtwinters_resident_count() raises -> Int:
 def _hw_view_on_device(handle: Int) raises -> _HWView:
     """The handle's words on the calling thread's device, with that thread's own context there: the words are complete, and
     the context they were made on may be another thread's (core/driver_device_ctx.mojo KEPT CONTEXTS). An entry of another
-    device is moved to this one first, device to device (lane w1142: through host memory)."""
+    device is moved to this one first, device to device (lane w1142: through host memory). An entry whose words lie in host
+    memory stays there: they go up for this view alone."""
     var dplan = neural_device_plan()
     var device = _device_of(dplan.root)
     var ctx = process_ctx[_HW_CTX_SLOT](dplan)
     var state = _registry()
     var view = _locked_view(state, handle)
+    if view.home:
+        var words = len(view.home.value()[])
+        var sent = ctx.enqueue_create_buffer[DType.float32](words)
+        ctx.enqueue_copy(dst_buf=sent, src_ptr=_F32P(unsafe_from_address=Int(view.home.value()[].unsafe_ptr())))
+        ctx.synchronize()
+        view.comps = sent^
+        view.device = device
+        view.ctx = ctx^
+        return view^
     if view.device == device:
         view.ctx = ctx^
         return view^

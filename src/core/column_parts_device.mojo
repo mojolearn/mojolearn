@@ -34,8 +34,8 @@ from core.shared_slot import SharedSlot
 comptime _TPB = 256
 
 #: How many times over a device's free memory must hold a part that stays there: the part itself, and the work on it or on the
-#: next one, at most three times its words (a Holt-Winters fit: its input and components, with the packed copy, are about two
-#: and a third; a scaler's NaN fill: the rows, the filled rows and their slot). A reckoned bound on bytes, whatever the shape.
+#: next one, at most three times its words (a Holt-Winters fit: its input twice and its components twice are two and two
+#: thirds; a scaler's NaN fill: the rows, the filled rows and their slot). A reckoned bound on bytes, whatever the shape.
 comptime PART_ROOM = 4
 
 
