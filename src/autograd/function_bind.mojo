@@ -59,7 +59,7 @@ A caller of the C function may name its tensors as {"@input": i} over the `input
 CARE: once per call of a function in a session: one walk of its arguments, one signature a function a session (`FnNodes`).
 Per element only of an array of the caller's own, which the node's words hold as text: a large one is a tensor of the session
 (Session.tensor). State: none."""
-from core.json_schema_value import json_tree_value
+from core.json_schema_value import json_number_value, json_tree_value
 from core.member_schema_types import (
     SCHEMA_HANDLE_DROP, SCHEMA_HANDLE_PASSTHROUGH, SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL,
     SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
@@ -67,7 +67,7 @@ from core.member_schema_types import (
 )
 from core.member_state_entry import member_state_find
 from core.member_untyped import UNTYPED_MARK
-from core.native_json_value import JsonDoc, json_escape_into, json_parse
+from core.native_json_value import JsonDoc, json_escape_into, json_float_text, json_parse
 from core.c_array_block import C_LAYOUT_SPARSE, C_SPARSE_CSR, C_SPARSE_COO
 from core.fn_entry_kit import fn_lent
 from core.member_dtypes import (
@@ -81,7 +81,7 @@ from autograd.function_args import (
     FN_STATE_MARK, FN_DTYPE_MARK, FN_SHAPE_MARK, fn_marker_refusal, FN_INPLACE_MARK, FN_COMPLEX_MARK,
 )
 # lane w907a: a fitted estimator of the caller's own as a node's text holds it
-from autograd.member_node import member_fitted_text
+from autograd.member_node import MemberTexts, member_fitted_text
 # lane w1009: an estimator of the caller's own that the method called on it changes goes as the object itself
 from autograd.member_node import member_changes_object, member_own_text
 # lane w927: a TREE's kinds and the readers and writers of its nodes are autograd/function_tree.mojo's (the one place this
@@ -404,8 +404,12 @@ struct FnBinding(Movable):
     var settings: Bool
     #: the values an object given as its array brought with it (`_put_beside`), each written once
     var beside: List[String]
+    #: the session's saved forms of the caller's own estimators (autograd/member_node.mojo MemberTexts), lent for the call:
+    #: `FnNodes.bind` puts them in and takes them back
+    var saved: MemberTexts
 
     def __init__(out self, var who: String, var listed: List[Int], block: FnBlock):
+        self.saved = MemberTexts()
         self.beside = List[String]()
         self.block = block
         self.settings = False
@@ -474,13 +478,21 @@ struct FnBinding(Movable):
 # ---- an argument written
 
 
-def _number(x: Float64) -> String:
-    """A float64 as the saved form holds one (core/native_json_value.mojo `json_add_float`'s spelling)."""
-    if x != x:
-        return String("NaN")
+def _number(x: Float64) raises -> String:
+    """A float64 as the saved form holds one, read back as that very float64. The runtime's text where it reads back so,
+    which one parse says, else core/native_json_value.mojo `json_float_text`: that one is exact for every value, but its
+    integer arithmetic is too long for each element of an array or a list of the caller's own, which come through here."""
     if x - x != 0.0:
-        return String("Infinity") if x > 0.0 else String("-Infinity")
-    return String(x)
+        return json_float_text(x)
+    var text = String(x)
+    if json_number_value(text) != x:
+        return json_float_text(x)
+    return text^
+
+
+def _single(x: Float32) -> String:
+    """A float32 as the saved form holds one: a float64's text, whose last place moves no float32 read back."""
+    return String(Float64(x)) if x - x == Float32(0.0) else json_float_text(Float64(x))
 
 
 def _flat(v: SchemaValue, key: String, mut b: FnBinding) raises:
@@ -542,11 +554,11 @@ def _word(address: Int, k: Int) -> Int:
     return Int(fn_lent[DType.int64](address, k + 1)[k])
 
 
-def _element(address: Int, dtype: Int, at: Int, flag: Bool, mut b: FnBinding):
+def _element(address: Int, dtype: Int, at: Int, flag: Bool, mut b: FnBinding) raises:
     """Element `at` of an array as a number of the saved form; a bool as one (`flag`) or as 0 and 1, a float16 or bfloat16
     one as its 16 bits, a complex one as two numbers."""
     if dtype == MEMBER_F32:
-        b.put(_number(Float64(fn_lent[DType.float32](address, at + 1)[at])))
+        b.put(_single(fn_lent[DType.float32](address, at + 1)[at]))
     elif dtype == MEMBER_F64:
         b.put(_number(fn_lent[DType.float64](address, at + 1)[at]))
     elif dtype == MEMBER_I64:
@@ -577,7 +589,7 @@ def _element(address: Int, dtype: Int, at: Int, flag: Bool, mut b: FnBinding):
         b.put(String(Int(fn_lent[DType.uint16](address, at + 1)[at])))
 
 
-def _dense(address: Int, dtype: Int, dims: List[Int], by_column: Bool, mut b: FnBinding):
+def _dense(address: Int, dtype: Int, dims: List[Int], by_column: Bool, mut b: FnBinding) raises:
     """{"@array": the elements in row-major order, "@dtype": .., "@shape": ..}: one pass over an array of the caller's own."""
     var n = 1
     for a in range(len(dims)):  # small-loop(the array's axes)
@@ -756,7 +768,7 @@ def _plain(v: SchemaValue, j: Int, key: String, mut b: FnBinding, depth: Int) ra
         # object, a fitted one's too, which goes by its saved words)
         ref made = entry[].record
         # (lane w907a: a fitted one goes by its saved words, which hold its settings too)
-        var fitted = member_fitted_text(Int(v.exact[2 * j + 1]))
+        var fitted = member_fitted_text(Int(v.exact[2 * j + 1]), b.saved)
         var within = b.settings
         b.settings = True
         b.put(String("{"))
@@ -766,7 +778,8 @@ def _plain(v: SchemaValue, j: Int, key: String, mut b: FnBinding, depth: Int) ra
         if fitted.byte_length() > 0:
             b.put(String(", "))
             json_escape_into(b.body, FN_STATE_MARK)
-            b.put(String(": ") + fitted)
+            b.put(String(": "))
+            b.put(fitted)
         for k in range(len(made.keys) if fitted.byte_length() == 0 else 0):  # small-loop(the object's settings)
             b.put(String(", "))
             json_escape_into(b.body, made.keys[k])
