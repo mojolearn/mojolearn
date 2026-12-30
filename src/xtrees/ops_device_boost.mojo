@@ -49,6 +49,8 @@ from xtrees.fold_order import FOLD_CHUNK, fold_chunk_size, fold_chunks, fold_tre
 from xtrees.ops import PlattSums, platt_drive, platt_targets, samme_alpha, median_total, ISO_NO_WEIGHT
 from core.special_d64 import sd_softplus_core  # lane w530-t1: the one softplus (its unchecked form, as before)
 from xtrees.ops_device import OPS_TPB, _blocks, _ctx, _dp
+from core.fold_x_device import fold_x_fill_i32  # lane w1143: a calibration's targets in a slot
+from core.fold_x_wide import fold_x_wide_fill  # and its scores and weights
 from xtrees.ops_device_elem import _flags, _gt64, _read_i32, _up_f32, _up_f64, _up_i32
 
 
@@ -818,23 +820,37 @@ struct PlattDevice[WEIGHTED: Bool](PlattSums):
             output[q] = _f(self.h.unsafe_ptr().unsafe_load(q + 1))
 
 
+def _in_f64(ctx: DeviceContext, p: MutPointer[Float64, MutUntrackedOrigin], n: Int,
+            mut held: List[DeviceBuffer[DType.float32]]) raises -> DeviceBuffer[DType.uint64]:
+    """`_up_f64`, or for a negative address (THE FOLD X WORD, core/fold_x_device.mojo: a calibration whose scores, targets
+    and weights stay on the device, xtrees/calibrated_there.mojo) one device copy of that slot's words, float32 ones widened
+    there. `held`: what the queued launch reads, which the caller keeps past its last wait."""
+    if Int(p) >= 0:
+        return _up_f64(ctx, p, n)
+    var d = ctx.enqueue_create_buffer[DType.uint64](max(1, n))
+    held.append(fold_x_wide_fill(ctx, d, Int(p), n))
+    return d^
+
+
 def platt_fit_device[WEIGHTED: Bool](
     f: MutPointer[Float64, MutUntrackedOrigin], y: MutPointer[Int32, MutUntrackedOrigin],
     w: MutPointer[Float64, MutUntrackedOrigin], n: Int, ab: MutPointer[Float64, MutUntrackedOrigin],
 ) raises:
-    """`ops.platt_fit` on the device: f, y and the weights go up once and stay
-    for the whole Newton fit (`PlattDevice`); the one driver
+    """`ops.platt_fit` on the device: f, y and the weights go up once (or are
+    copied out of the slots they lie in: `_in_f64`) and stay for the whole Newton fit (`PlattDevice`); the one driver
     `ops.platt_drive` runs the same scalar steps as the host column."""
     var ctx = _ctx()
     var m = fold_chunks(n)
-    var d_f = _up_f64(ctx, f, n)
-    var d_y = _up_i32(ctx, y, n)
+    var held = List[DeviceBuffer[DType.float32]]()
+    var d_f = _in_f64(ctx, f, n, held)  # host words, or a slot's (lane w1143)
+    var d_y = ctx.enqueue_create_buffer[DType.int32](max(1, n))
+    fold_x_fill_i32(ctx, d_y, Int(y), n)
     var d_p = ctx.enqueue_create_buffer[DType.uint64](PLATT_FIELDS * m)
     var d_w = Optional[DeviceBuffer[DType.uint64]]()
     var prior1: Float64
     var prior0: Float64
     comptime if WEIGHTED:
-        var up = _up_f64(ctx, w, n)
+        var up = _in_f64(ctx, w, n, held)
         ctx.enqueue_function[platt_weights_kernel](
             _dp(d_y), _dp(up), Int64(n), Int64(m), _dp(d_p), grid_dim=_blocks(m), block_dim=OPS_TPB,
         )
@@ -858,6 +874,7 @@ def platt_fit_device[WEIGHTED: Bool](
     ab[unsafe_offset=0] = res[0]
     ab[unsafe_offset=1] = res[1]
     _ = sums^
+    _ = len(held)  # (read by the widening launches, before the fit's last wait)
 
 
 def platt_apply_kernel(
@@ -1312,8 +1329,9 @@ def isotonic_fit_device[WEIGHTED: Bool](
     if rows < 1:
         raise Error("x_trees isotonic_fit: no rows")
     var ctx = _ctx()
-    var d_x = _up_f64(ctx, x, rows)
-    var d_y = _up_f64(ctx, y, rows)
+    var slots_held = List[DeviceBuffer[DType.float32]]()
+    var d_x = _in_f64(ctx, x, rows, slots_held)  # host words, or a slot's (lane w1143)
+    var d_y = _in_f64(ctx, y, rows, slots_held)
     var d_ia = ctx.enqueue_create_buffer[DType.int32](rows)
     var d_ib = ctx.enqueue_create_buffer[DType.int32](rows)
     var n = rows
@@ -1321,7 +1339,7 @@ def isotonic_fit_device[WEIGHTED: Bool](
     var d_place = Optional[DeviceBuffer[DType.int32]]()  # held to the end: a queued launch reads them
     var d_held = Optional[DeviceBuffer[DType.uint64]]()
     comptime if WEIGHTED:
-        var up = _up_f64(ctx, w, rows)
+        var up = _in_f64(ctx, w, rows, slots_held)
         var place = ctx.enqueue_create_buffer[DType.int32](rows)
         ctx.enqueue_function[iso_weighing_kernel](_dp(up), Int64(rows), _dp(place), grid_dim=_blocks(rows),
                                                   block_dim=OPS_TPB)
@@ -1427,6 +1445,7 @@ def isotonic_fit_device[WEIGHTED: Bool](
     ctx.enqueue_copy(dst_ptr=kx.unsafe_bitcast[UInt64](), src_buf=d_kx)
     ctx.enqueue_copy(dst_ptr=ky.unsafe_bitcast[UInt64](), src_buf=d_ky)
     ctx.synchronize()
+    _ = len(slots_held)
     _ = d_w^
     _ = d_place^
     _ = d_held^

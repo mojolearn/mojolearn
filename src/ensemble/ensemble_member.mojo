@@ -403,7 +403,9 @@ from xtrees.trees_public_inputs_run import TREES_NONFINITE
 from xtrees.trees_boost_run import _sub_seed, boost_count_check, boost_weight_flags_check
 from xtrees.trees_calibrated_fit_run import (
     CalFitPlan, CalFitOut, calibrated_fit_run, cal_fold_place, cal_cv_check, CAL_ALL_ANSWERED, CAL_FIT_FAILED,
+    cal_cv_check_there,  # lane w1143: of class codes in a slot
 )
+from core.member_class_weight import member_cw_subset  # lane w1143: a lacking fold of a y in a slot (`_fit_cal`)
 from xtrees.trees_meta_run import meta_binary_column_check
 # Lane ENS2 (wave 6): THE ITERATIVEIMPUTER KIND's boxes and RUN. Lane seams (2026-12-10): reached through the prep
 # stack's seam (the run and its boxes stay x_prep's), the box word from core (rule b: was x_prep/meta_iterimp_run.mojo)
@@ -6715,7 +6717,11 @@ def _cal_tells(slot: _SlotPtr, mut run: MemberSetRun, k: Int, codes: Int, tr_at:
     var held = List[List[Int32]]()
     var unlabelled = List[Bool]()  # (not asked: -1 is a class of these codes)
     var narrow = ensemble and len(kept) > 0 and kept[0] != 0
-    if narrow or asks:
+    if (narrow or asks) and codes < 0:  # (lane w1143: codes in a slot, counted there a fold)
+        var folds = slot_folds(run.plans[0].route, codes, run.rows, tr_at, tr_n)
+        held = slot_folds_held(run.plans[0].route, k, folds)
+        _ = len(folds)
+    elif narrow or asks:
         msel_fold_classes(codes, [k], tr_at, tr_n, False, held, unlabelled)
     for f in range(used if len(kept) > 0 else 0):  # small-loop(the folds: a few words each)
         var told: List[Int] = [0]
@@ -6769,8 +6775,9 @@ def _fit_cal[frozen: Bool = False](slot: _SlotPtr, call: _CallPtr) raises:
         comptime if frozen:
             reads = False  # (FrozenEstimator.fit names no sample_weight)
         if reads:
-            member_weights = call[].weights.data
-        elif not member_rows_finite(call[].weights):  # (an estimator that takes them tests them itself)
+            member_weights = member_x_word(call[].weights)
+        elif not (member_handoff_finite(call[].route, call[].weights) if member_is_handoff(call[].weights)
+                  else member_rows_finite(call[].weights)):  # (an estimator that takes them tests them itself)
             raise Error("ValueError: Input sample_weight contains NaN or infinity.")
         else:
             var unread = List[Float64]()
@@ -6807,7 +6814,7 @@ def _fit_cal[frozen: Bool = False](slot: _SlotPtr, call: _CallPtr) raises:
     var index = call[].row_index.data if indexed else 0
     var d = call[].x.cols
     var x = member_x_word(call[].x)  # (lane w1132b: a slot's word; the set and the scores gather the folds' rows there)
-    var draw_codes = call[].y.data
+    var draw_codes = member_x_word(call[].y)  # (lane w1143: or the word of the slot they lie in, never with a row index)
     var local = List[Int32]()
     var y = draw_codes
     if indexed:
@@ -6817,7 +6824,12 @@ def _fit_cal[frozen: Bool = False](slot: _SlotPtr, call: _CallPtr) raises:
             _gather_bytes(draw_codes, index, False, n, 4, Int(local.unsafe_ptr()))
             y = Int(local.unsafe_ptr())
     # the calibrators' weights, addressed as `y` is: this fit's rows of the caller's
-    var weights = call[].weights.data if call[].weights.given() else 0
+    var weights = member_x_word(call[].weights) if call[].weights.given() else 0
+    var weights_there = MemberLeft(MemberHandoff())
+    if y < 0 and weights > 0:  # (host weights beside a y in a slot: up once, for the calibrators read both there)
+        weights_there.slot = member_handoff_input(call[].route, weights, x_rows, 1)
+        weights = member_x_word(weights_there.slot.view())
+        member_weights = weights if member_weights != 0 else 0
     var local_weights = List[Int32]()
     if indexed and weights != 0:
         local_weights = List[Int32](length=max(n, 1), fill=Int32(0))  # (float32 words, moved as bits)
@@ -6835,7 +6847,10 @@ def _fit_cal[frozen: Bool = False](slot: _SlotPtr, call: _CallPtr) raises:
         n_folds = slot[].folds
     elif msel_spec_has_n_splits(slot[].split.kind):
         n_folds = slot[].split.k
-    cal_cv_check(y, n, k, n_folds, slot[].split.kind == MSEL_SPEC_LOO)
+    if y < 0:
+        cal_cv_check_there(call[].route, call[].y, k, n_folds, slot[].split.kind == MSEL_SPEC_LOO)
+    else:
+        cal_cv_check(y, n, k, n_folds, slot[].split.kind == MSEL_SPEC_LOO)
     # THE SPLITTER CV: this fit's folds first, as the door computes its
     # splits before any member fit.
     if slot[].split.kind != MSEL_SPEC_NONE:
@@ -6894,7 +6909,16 @@ def _fit_cal[frozen: Bool = False](slot: _SlotPtr, call: _CallPtr) raises:
     # codes `cal_fold_classes_run` re-codes it onto, ascending: the same marks), as scikit-learn's fold fit reads the
     # dict over the fold's labels; one class pass over the folds, only for a base with a dict (one compare otherwise)
     var cal_held = List[List[Int32]]()
-    if used > 0 and _reads_held(slot[].plans[0]):
+    # (lane w1143) OF A y IN A SLOT each fold's train rows of the codes and of the weights are taken there, in the fold's own
+    # codes where it lacks a class: `cal_fold_classes_run`'s pass and re-code, made here for every estimator. A frozen
+    # classifier is fitted on none
+    var fold_y = List[MemberLeft]()
+    var fold_w = List[MemberLeft]()
+    if y < 0 and not frozen and not (semi and ensemble):
+        fold_y = slot_folds(call[].route, draw_codes, x_rows, tr_x, tr_n)
+        if not some:
+            cal_held = slot_folds_held(call[].route, k, fold_y)
+    elif used > 0 and y >= 0 and _reads_held(slot[].plans[0]):
         var cal_recoded = List[List[Int32]]()
         _held_and_codes(draw_codes, k, x_rows, tr_x, tr_n, cal_held, cal_recoded)
     # THE LABEL -1 AS NO LABEL (lane w973; calibration.py): every fold's fit reads y as given and so knows the other classes
@@ -6903,7 +6927,18 @@ def _fit_cal[frozen: Bool = False](slot: _SlotPtr, call: _CallPtr) raises:
     var semi_own = List[Int32]()
     var semi_held = List[List[Int32]]()
     var semi_recoded = List[List[Int32]]()
-    if semi:
+    var semi_there = MemberLeft(MemberHandoff())  # (`semi_own` of a y in a slot)
+    if semi and y < 0:
+        var table = List[Int32](length=k + 1, fill=Int32(-1))
+        for c in range(len(semi_places)):  # small-loop(the labelled classes)
+            table[1 + Int(semi_places[c])] = Int32(c)
+        semi_there.slot = member_handoff_mapped(call[].route, call[].y, table)
+        if not semi_there.slot.given():
+            raise Error("ValueError: y codes outside [0, n_classes)")
+        if ensemble:
+            fold_y = slot_folds(call[].route, member_x_word(semi_there.slot.view()), x_rows, tr_x, tr_n)
+            semi_held = slot_folds_held(call[].route, k - 1, fold_y, True)
+    elif semi:
         _cal_semi_codes(slot, k, semi_places, draw_codes, x_rows, semi_own)
         if ensemble:
             _held_and_codes(Int(semi_own.unsafe_ptr()), k - 1, x_rows, tr_x, tr_n, semi_held, semi_recoded)
@@ -6911,7 +6946,20 @@ def _fit_cal[frozen: Bool = False](slot: _SlotPtr, call: _CallPtr) raises:
         for f in range(used):  # small-loop(the folds: the search as cross_val_predict fits it, `meta_plan_fold_plan`)
             slot[].plans[f] = slot[].base_plans[1].copy()
             slot[].masks[f] = slot[].base_masks[1]
-    for f in range(used):  # driver-loop: over the cv folds (admission, once each)
+    if member_weights < 0 and not frozen:
+        fold_w = slot_folds(call[].route, member_weights, x_rows, tr_x, tr_n)
+    var semi_at = member_x_word(semi_there.slot.view()) if semi and y < 0 else Int(semi_own.unsafe_ptr())
+    for f in range(used if y < 0 else 0):  # driver-loop: over the cv folds of a y in a slot (admission, once each)
+        var target = member_x_word(fold_y[f].slot.view()) if len(fold_y) > 0 else draw_codes
+        var w = member_x_word(fold_w[f].slot.view()) if len(fold_w) > 0 else 0
+        if f < len(semi_held) and len(semi_held[f]) > 0:
+            _add_held(slot, run, f, semi_held[f], target, w, tr_x[f], tr_n[f])
+        elif f < len(cal_held) and len(cal_held[f]) > 0:
+            _add_held(slot, run, f, cal_held[f], target, w, tr_x[f], tr_n[f])
+            member_cw_subset(run.plans[f], cal_held[f])  # (`cal_fold_classes_run`'s, of a table in the plan's words)
+        else:
+            _add(slot, run, f, k - 1 if f < len(semi_held) else k, target, w, tr_x[f], tr_n[f])
+    for f in range(used if y >= 0 else 0):  # driver-loop: over the cv folds (admission, once each)
         if f < len(semi_held):
             if len(semi_held[f]) > 0:
                 _add_held(slot, run, f, semi_held[f], Int(semi_recoded[f].unsafe_ptr()), member_weights, tr_x[f], tr_n[f])
@@ -6922,7 +6970,7 @@ def _fit_cal[frozen: Bool = False](slot: _SlotPtr, call: _CallPtr) raises:
         else:
             _add(slot, run, f, k, draw_codes, member_weights, tr_x[f], tr_n[f])
     if not ensemble and semi:
-        _add(slot, run, used, k - 1, Int(semi_own.unsafe_ptr()), member_weights, index, n if indexed else 0)
+        _add(slot, run, used, k - 1, semi_at, member_weights, index, n if indexed else 0)
     elif not ensemble:
         _add(slot, run, used, k, draw_codes, member_weights, index, n if indexed else 0)
     if not some and (semi or len(slot[].kepts) > 0 or held_form(slot[].base_plans[0])
@@ -6965,6 +7013,8 @@ def _fit_cal[frozen: Bool = False](slot: _SlotPtr, call: _CallPtr) raises:
                 for c in range(len(semi_held[f])):  # small-loop(the classes the fold's rows hold)
                     held.append(semi_places[Int(semi_held[f][c])])
             plan.fold_classes[f] = held^
+    for f in range(len(cal_held) if y < 0 else 0):  # small-loop(the cv folds: a few words each)
+        plan.fold_classes[f] = cal_held[f].copy()
     # THE RESIDENT ROWS (wave 4j; the door's scoring pin): for a base whose kind reads a row index and keeps
     # X resident, every fold's scores are asked over X by row index in the caller's scope, X's pin offered.
     # The fits were offered the same one reference: the scope's one cache takes it at most once.
@@ -7047,6 +7097,10 @@ def _fit_cal[frozen: Bool = False](slot: _SlotPtr, call: _CallPtr) raises:
         for i in range(len(lacking)):  # small-loop(one notice per lacking fold)
             slot[].notice_owner.append(0)
             slot[].notice_words.append(lacking[i].copy())
+    _ = len(fold_y)  # (the slots of a y, of its folds and of the weights, read by the fits and the calibrators above)
+    _ = len(fold_w)
+    _ = semi_there.slot.given()
+    _ = weights_there.slot.given()
     slot[].plans = plans^
     slot[].masks = masks^
     try:
@@ -12653,7 +12707,18 @@ def _fit_slot_bit(slot: _SlotPtr, call: _CallPtr) -> Int:
             if not member_device_x(slot[].base_masks[u], scores) or not member_handoff_routes_match(
                     call[].route, slot[].base_plans[u].route):
                 return 0
-        return MEMBER_DEVICE_X_FIT
+        # (lane w1143) y and the weights beside it, where the estimator's fit reads those there (weights that it does not
+        # take are the calibrators' alone) and the glue's programs, which draw the folds and fit the calibrators, read the
+        # store: each fold's targets and the scores its calibrators read stay on the device
+        # (xtrees/trees_calibrated_fit_run.mojo `_cal_scores_there`)
+        if not msel_glue_holds(slot[].glue, call[].route) or not _split_y_there(slot, call, True):
+            return MEMBER_DEVICE_X_FIT
+        var bits = _fit_bits(slot[].base_masks, bases)
+        var weighs = (bits & MEMBER_DEVICE_Y_FIT) != 0
+        for u in range(bases):  # small-loop(the estimator, and the search its folds fit beside it)
+            weighs = weighs and ((slot[].base_masks[u] & MEMBER_CAN_SAMPLE_WEIGHT) == 0
+                                 or (slot[].base_masks[u] & MEMBER_DEVICE_W_FIT) != 0)
+        return bits | (MEMBER_DEVICE_W_FIT if weighs else 0)
     if kind == META_ECOC:
         # lane w1132b: an OutputCodeClassifier's units, each fitted on the caller's whole X (`_fit_ecoc`); its code book's
         # bits, the units' targets, made of a y in a slot where it lies (lane w1143: `_fit_units_there`)
