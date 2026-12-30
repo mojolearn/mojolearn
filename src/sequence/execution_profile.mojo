@@ -11,6 +11,8 @@ struct ExecutionProfile(Copyable, Movable):
     var device: Bool
     var addresses: Dict[Int, Int]
     var allocations: Int
+    #: lane w1131: of the buffers taken (`allocations`), the ones that had to be MADE; the rest came from the pool
+    var made: Int
     var allocated_bytes: Int
     var frees: Int
     var freed_bytes: Int
@@ -49,6 +51,7 @@ struct ExecutionProfile(Copyable, Movable):
         self.device = device
         self.addresses = Dict[Int, Int]()
         self.allocations = 0
+        self.made = 0
         self.allocated_bytes = 0
         self.frees = 0
         self.freed_bytes = 0

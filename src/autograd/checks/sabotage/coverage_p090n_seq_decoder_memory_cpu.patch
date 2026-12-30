@@ -18,5 +18,5 @@ index f58566da18..345de5b6d8 100644
 +                if msrc == -1:  # SABOTAGE coverage (p090n-arms)
 +                    mem = h  # SABOTAGE coverage (p090n-arms): the wrong memory
              h = nn_attention_forward(tape, ex, k, spec.xargs, i, spec.farg[i], spec.in_shape[i], P, Gr,
-                                      spec.param_off[i], h, mem, train, seed, step * spec.n_layers() + i, lengths)
-         # nn-attention end
+                                      spec.param_off[i], h, mem, train, seed, draw, lengths)
+             draw += 1

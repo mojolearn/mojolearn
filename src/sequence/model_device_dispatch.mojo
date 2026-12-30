@@ -25,6 +25,7 @@ from sequence.exec_device import DeviceExec
 from sequence.label_cast_device import device_unique_inverse_cast
 from sequence.model_plan_device import model_plan_device_execute  # lane dist-train
 from sequence.model_live_device import model_live_device  # lane w605
+from core.launch_log import activity_counting, activity_executor  # lane w1131
 
 
 def model_native_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
@@ -62,6 +63,11 @@ def _model_body(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
                 + "this entry serves (the estimators' fits and the layer operations have entries of their own)")
         else:
             var ex = DeviceExec()
+            # lane w1131: a call made while an activity record is taken counts its executor's waits, buffers, fills and
+            # copies into it (one read of the record's switch a call; a refused call adds nothing)
+            var counted = activity_counting()
+            if counted:
+                ex.execution_profile_begin()
             var request = NativeModelRequest(op, aa, na, pp, np, ff, nf)
             if len(request.sources) > 0 and request.sources[0].addr < 0:
                 # lane w833: a predict's X in a slot of the image's member store (`seq_x_slot_resolve`'s rule): read in
@@ -106,6 +112,10 @@ def _model_body(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
                     value = 1 if held > 0 else 0
             else:
                 value = model_request_execute(ex, op, request)
+            if counted:
+                var did = ex.execution_profile_end()  # (it waits once itself: not the call's)
+                activity_executor(did.sync_calls - 1, did.allocations, did.made, did.fill_calls, did.upload_calls,
+                                  did.upload_bytes, did.download_calls, did.download_bytes)
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[unsafe_offset=0] = value
         return 0
     except problem:

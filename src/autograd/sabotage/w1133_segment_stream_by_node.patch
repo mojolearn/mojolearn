@@ -1,0 +1,11 @@
+diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
+--- a/autograd/ops_api.mojo
++++ b/autograd/ops_api.mojo
+@@ -4976,5 +4976,6 @@
+         for q in range(len(sg.drop_nodes)):  # driver-loop: over the segment's random operations (their seeds)
+             ref words = sg.node_ints[sg.drop_nodes[q]]  # [.., seed low, seed high, counter]
+-            var seed = scan_dropout_seed(sg.drop_seed[q], key, q, 0)
++            # SABOTAGE w1133-segment-stream-by-node (lane w1133): the stream's number is the segment node's index
++            var seed = scan_dropout_seed(sg.drop_seed[q], key, sg.drop_nodes[q], 0)
+             words[len(words) - 3] = Int(seed & UInt64(0xFFFFFFFF))
+             words[len(words) - 2] = Int(seed >> 32)

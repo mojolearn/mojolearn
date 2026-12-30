@@ -1,10 +1,10 @@
 --- a/autograd/model.mojo
 +++ b/autograd/model.mojo
-@@ -5194,7 +5194,7 @@
-     var bs = predict_chunk_rows(spec, N, chunk)
-     if X.rows != N or X.cols != D:
-         raise Error("model predict: X must be (n_samples, " + String(D) + ")")
--    var dX = FP(unsafe_from_address=x_at) if x_at != 0 else ex.alloc(N * D)
+@@ -5389,7 +5389,7 @@
+     # no workspace a model would pin beside it. Each buffer below is written whole before it is read (X, the lengths and
+     # the weights by their upload, the output and the results by their launches), so none is filled with zeros first
+     # (`Exec.alloc_unfilled`: a fill was a launch over the buffer, one a buffer a call).
+-    var dX = FP(unsafe_from_address=x_at) if x_at != 0 else ex.alloc_unfilled(N * D)
 +    var dX = ex.alloc(N * D)  # SABOTAGE w833-model-slot-unread: rows already on the device are never looked at
      if x_at == 0:
          upload_cast(ex, dX, X)  # the caller's array as it is (autograd/cast_ops.mojo)

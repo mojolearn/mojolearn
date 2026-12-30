@@ -21,8 +21,8 @@ capi/tests/smoke_device_array.h (part `device_array`).
 
 FAIL-PROOF EDIT (registered fault arm, tools/identity_lanes/native_faults.checks): autograd/sabotage/
 device_input_count.patch: `_device_input` reads one element fewer of each device input (n = count - 1), so the last
-element of x and of z stays zero in the program's input slots and the device run's last output word differs from
-the host run's.
+element of x and of z stays what a run of other numbers left in the program's input storage and the device run's last
+output word differs from the host run's.
 """
 from std.memory import bitcast
 from std.testing import TestSuite
@@ -81,6 +81,18 @@ def _run_both(sid: Int) raises:
     var host_dsts: List[FP] = [FP(unsafe_from_address=Int(host_out.unsafe_ptr()))]
     s[].run_program(pid, host_srcs, host_dsts)
     same_words(host_out, expected, "program on host arrays against x + z")
+    # lane w1130: a program's input copies lie in the storage the session keeps from run to run, where the words of the
+    # run above still are. A run of other numbers goes between, so an element the device run does not copy is a -3 and
+    # not, by accident, the right word
+    var others = List[Float32](length=_N, fill=Float32(-3))
+    var spare = List[Float32](length=_N, fill=Float32(0))
+    var other_srcs: List[CastIn] = [
+        CastIn.f32_c(Int(others.unsafe_ptr()), _ROWS, _COLS), CastIn.f32_c(Int(others.unsafe_ptr()), _ROWS, _COLS),
+    ]
+    var spare_dsts: List[FP] = [FP(unsafe_from_address=Int(spare.unsafe_ptr()))]
+    s[].run_program(pid, other_srcs, spare_dsts)
+    _ = len(others)
+    _ = len(spare)
     # device arrays holding the same values
     var dx = upload[DType.float32](s[].ex.ctx, xs)
     var dz = upload[DType.float64](s[].ex.ctx, zs)

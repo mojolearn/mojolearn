@@ -1,0 +1,12 @@
+diff --git a/tokenizer/text_features_member.mojo b/tokenizer/text_features_member.mojo
+--- a/tokenizer/text_features_member.mojo
++++ b/tokenizer/text_features_member.mojo
+@@ -1505,7 +1505,7 @@
+     var kind = _asked_kind(call)
+     if kind > TF_KIND_TFIDF_TRANSFORMER:
+         return 0
+-    var bits = MEMBER_CAN_FIT | MEMBER_IGNORES_Y | MEMBER_WRITES_CSR | MEMBER_FIT_WRITES_CSR
++    var bits = MEMBER_CAN_FIT | MEMBER_IGNORES_Y  # SABOTAGE w1131-writes-csr-unsaid (lane w1131): the CSR it writes is not declared
+     if kind < 0 or kind == TF_KIND_TFIDF_TRANSFORMER:
+         bits |= MEMBER_CAN_X_CSR
+     if _vectorizer(kind):

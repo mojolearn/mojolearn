@@ -1,0 +1,12 @@
+diff --git a/autograd/program_replay_metadata.mojo b/autograd/program_replay_metadata.mojo
+--- a/autograd/program_replay_metadata.mojo
++++ b/autograd/program_replay_metadata.mojo
+@@ -50,7 +50,7 @@
+     var count = 0
+     for k in range(p.n_nodes()):  # driver-loop: over captured graph metadata, once per plan
+         if program_node_random(p.code[k]):
+-            orders.append(count)
++            orders.append(k)  # SABOTAGE w1133-stream-by-node (lane w1133): the stream's number is the node's index
+             count += 1
+         else:
+             orders.append(-1)

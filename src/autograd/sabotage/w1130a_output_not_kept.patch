@@ -1,0 +1,12 @@
+diff --git a/autograd/program_optimize.mojo b/autograd/program_optimize.mojo
+--- a/autograd/program_optimize.mojo
++++ b/autograd/program_optimize.mojo
+@@ -486,7 +486,7 @@
+         last[p.n_in + node] = node
+     for i in range(len(p.outs)):  # driver-loop: over the program's outputs
+         if p.outs[i] >= 0:
+-            last[p.outs[i]] = n
++            last[p.outs[i]] = max(last[p.outs[i]], 0)  # SABOTAGE w1130a-output-not-kept (lane w1130a): an output lives as any value
+     var writer = 0  # the last undeclared operation (0: none, or the first node; nothing dies before it either way)
+     var k = n - 1
+     while k >= 0:  # driver-loop: over the operations, last to first: each one's own value is settled before its operands

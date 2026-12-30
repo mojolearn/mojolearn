@@ -3,7 +3,7 @@ diff --git a/ensemble/meta_pipeline_run.mojo b/ensemble/meta_pipeline_run.mojo
 +++ b/ensemble/meta_pipeline_run.mojo
 @@ -668,7 +668,7 @@
                  cur = member_step_texts(plans[at.plan], states[at.plan], call, blocks, chain.counts)
-             member_step_no_column(cur, plans[chain.steps[1].plan])
+             member_step_no_column(cur, chain.steps[1].mask)
              start = 1
 -        for i in range(start, last):  # driver-loop: over the steps before the last fitted one (serial by nature)
 +        for i in range(start, last - 1):  # SABOTAGE pipe-call-skip-last-transform (lane w654): off by one, the step just before the last fitted one is never applied at predict (host driver, both columns)

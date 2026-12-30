@@ -1,0 +1,12 @@
+diff --git a/x_prep/prep_member.mojo b/x_prep/prep_member.mojo
+--- a/x_prep/prep_member.mojo
++++ b/x_prep/prep_member.mojo
+@@ -8875,7 +8875,7 @@
+         # (lane w1131) what a chain of steps reads of a kind: it writes the sparse matrix it was made to answer as a CSR
+         # (`_csr_answer`); it reads a block of no column, which every other kind's admission refuses
+         var said = held[].kind()
+-        if said == PREP_KIND_SC_POINTWISE:
++        if said == -1:  # SABOTAGE w1131-no-column-unsaid (lane w1131): a FunctionTransformer does not declare it
+             mask |= MEMBER_TAKES_NO_COLUMN
+         elif said == PREP_KIND_ONEHOT or said == PREP_KIND_SPLINE or said == PREP_KIND_IMPUTER:
+             mask |= MEMBER_WRITES_CSR

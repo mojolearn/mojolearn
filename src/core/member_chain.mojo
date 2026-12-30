@@ -51,12 +51,10 @@ from core.member_device_io import (
     member_handoff_routes_match, member_handoff_read_view,
 )
 from core.member_device_io import member_slot_unmade, member_handoff_adopt  # lane w1027: `member_fit_slotted`
-from core.member_families import (
-    MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_EXTRA_TREES, MEMBER_FAMILY_PREP, MEMBER_FAMILY_TEXT_FEATURES,
-)
+from core.member_families import MEMBER_FAMILY_ENSEMBLE  # (a composition: its fit decides what it answers)
 from core.member_dtypes import member_dtype_bytes
 from core.member_notices import member_notices_take
-from core.prep_kinds import PREP_KIND_SC_POINTWISE, PREP_KIND_ONEHOT, PREP_KIND_SPLINE, PREP_KIND_IMPUTER
+from core.member_abi import MEMBER_WRITES_CSR, MEMBER_FIT_WRITES_CSR, MEMBER_TAKES_NO_COLUMN  # lane w1131: a kind's words
 from core.member_abi import MEMBER_CAN_X_CSR, MEMBER_DEVICE_DST_CSR
 from core.member_abi import MEMBER_OUTPUTS_ENTRIES, MEMBER_OUTPUTS_ENTRIES_F32  # lane w1108: a composition's own word for a CSR it writes
 from core.member_csr_x import (
@@ -112,17 +110,13 @@ struct MemberChain(Copyable, Movable, Defaultable):
         return len(self.steps) - 1
 
 
-def member_writes_csr(plan: MemberPlan) -> Bool:
-    """A preprocessing step made to answer a sparse matrix whose member writes it as one (x_prep/prep_member.mojo
-    `_csr_answer`): OneHotEncoder, SplineTransformer, MissingIndicator; the text classes (tokenizer/
-    text_features_member.mojo `_step_answer`); and RandomTreesEmbedding (ensemble/forest_member_run.mojo `_rte_transform`).
-    (A composition that answers one says so once it is fitted: `member_step_writes_csr`.)"""
-    if plan.answers_sparse and (plan.family == MEMBER_FAMILY_TEXT_FEATURES or plan.family == MEMBER_FAMILY_EXTRA_TREES):
-        return True
-    if not plan.answers_sparse or plan.family != MEMBER_FAMILY_PREP or len(plan.params) == 0:
-        return False
-    var kind = Int(plan.params[0])
-    return kind == PREP_KIND_ONEHOT or kind == PREP_KIND_SPLINE or kind == PREP_KIND_IMPUTER
+@always_inline
+def member_writes_csr(plan: MemberPlan, mask: Int) -> Bool:
+    """A step made to answer a sparse matrix (`MemberPlan.answers_sparse`) whose kind DECLARES that its member writes that
+    matrix as a CSR (`mask`, the step's kind-exact mask: core/member_abi.mojo MEMBER_WRITES_CSR; lane w1131: the chain
+    named the classes that do, so a class more was an edit of the chain). Two tests. (A composition that answers one says so
+    once it is fitted: `member_step_writes_csr`.)"""
+    return plan.answers_sparse and (mask & MEMBER_WRITES_CSR) != 0
 
 
 #: a composition's word that it writes its sparse answer's entries, for a step that reads them as float32
@@ -130,12 +124,12 @@ comptime STEP_ENTRIES = MEMBER_OUTPUTS_ENTRIES | MEMBER_OUTPUTS_ENTRIES_F32
 
 
 @always_inline
-def member_entries_said(plan: MemberPlan, asked: MemberCall, bits: Int = MEMBER_OUTPUTS_ENTRIES) -> Bool:
-    """After an OUTPUTS ask of TRANSFORM (`asked`) of a fitted member whose answer is a sparse matrix: it writes that
-    matrix's entries itself, given no dst. A class that always does, or a composition that said so of this fit (a Pipeline
-    by its last step, a FeatureUnion or a ColumnTransformer by its entries); with `bits` STEP_ENTRIES, for a reader of
-    float32 too. Two tests."""
-    return member_writes_csr(plan) or (plan.answers_sparse and (asked.dst.dtype & bits) != 0)
+def member_entries_said(plan: MemberPlan, mask: Int, asked: MemberCall, bits: Int = MEMBER_OUTPUTS_ENTRIES) -> Bool:
+    """After an OUTPUTS ask of TRANSFORM (`asked`) of a fitted member (of the kind-exact `mask`) whose answer is a sparse
+    matrix: it writes that matrix's entries itself, given no dst. A class that always does, or a composition that said so of
+    this fit (a Pipeline by its last step, a FeatureUnion or a ColumnTransformer by its entries); with `bits` STEP_ENTRIES,
+    for a reader of float32 too. Two tests."""
+    return member_writes_csr(plan, mask) or (plan.answers_sparse and (asked.dst.dtype & bits) != 0)
 
 
 def member_step_writes_csr(at: ChainStep, plan: MemberPlan, state: Int) raises -> Bool:
@@ -175,10 +169,10 @@ def member_chain_resolve(plans: List[MemberPlan], masks: List[Int], numbers: Lis
         if k + 1 < n:
             var after = masks[indices[k + 1]]
             # (a composition that may answer a sparse matrix says at each fit whether it does: `member_step_writes_csr`)
-            one.csr = (member_writes_csr(plans[u]) or (plans[u].answers_sparse and plans[u].family == MEMBER_FAMILY_ENSEMBLE)
+            one.csr = (member_writes_csr(plans[u], masks[u]) or (plans[u].answers_sparse and plans[u].family == MEMBER_FAMILY_ENSEMBLE)
                        ) and (after & MEMBER_CAN_X_CSR) != 0
             one.csr_there = one.csr and (masks[u] & MEMBER_DEVICE_DST_CSR) != 0
-            one.csr_fit = one.csr and plans[u].family == MEMBER_FAMILY_TEXT_FEATURES
+            one.csr_fit = one.csr and (masks[u] & MEMBER_FIT_WRITES_CSR) != 0
             one.call_slot = member_device_x(after, MEMBER_OP_TRANSFORM)
             one.fit_slot = member_device_x(after, MEMBER_OP_FIT) and (k + 2 == n or one.call_slot)
         if k > 0 and not member_handoff_routes_match(plans[indices[0]].route, plans[u].route):
@@ -381,7 +375,7 @@ def member_step_entries(plan: MemberPlan, state: Int, mask: Int, x: MemberCall, 
     -1, and nothing run, for a member that writes dense rows. One OUTPUTS question."""
     var asked = member_call_of(plan, state)
     var k = member_step_width(plan, asked, MEMBER_OP_TRANSFORM)
-    if not member_entries_said(plan, asked, STEP_ENTRIES):
+    if not member_entries_said(plan, mask, asked, STEP_ENTRIES):
         return -1
     var t = member_call_staged(plan, state)
     t.x = x.x
@@ -515,16 +509,16 @@ def member_fit_slotted(plan: MemberPlan, mut fit: MemberCall, mut slots: List[Me
     return slots[len(slots) - 1].view()
 
 
-def member_step_no_column(block: MemberMatrix, reader: MemberPlan) raises:
+def member_step_no_column(block: MemberMatrix, reader: Int) raises:
     """scikit-learn's refusal of a block of NO column by the step that reads it (check_array, utils/validation.py:
     ensure_min_features=1): a step before kept none (a feature selector, a MissingIndicator), and the member of the next
     one is never handed an n x 0 X (lane w696c: nothing refused it, whatever that member did with no column). A
     FunctionTransformer checks nothing (validate=False, preprocessing/_function_transformer.py) and reads it, as the
-    count-data transforms of its member kind do. Two compares per step hand-over, outside every row loop."""
+    count-data transforms of its member kind do: `reader`, the reading step's kind-exact mask, declares it
+    (core/member_abi.mojo MEMBER_TAKES_NO_COLUMN). Two compares per step hand-over, outside every row loop."""
     if block.cols != 0 or block.rows <= 0:
         return
-    if (reader.family == MEMBER_FAMILY_PREP and len(reader.params) > 0
-            and reader.params[0] == Float64(PREP_KIND_SC_POINTWISE)):
+    if (reader & MEMBER_TAKES_NO_COLUMN) != 0:
         return
     raise Error("ValueError: Found array with 0 feature(s) (shape=(" + String(block.rows) + ", 0)) while a minimum of 1 "
                 + "is required.")

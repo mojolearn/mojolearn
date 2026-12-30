@@ -1,0 +1,12 @@
+diff --git a/autograd/op_declared.mojo b/autograd/op_declared.mojo
+--- a/autograd/op_declared.mojo
++++ b/autograd/op_declared.mojo
+@@ -176,7 +176,7 @@
+     if code == 28 or code == 87 or code == 95 or code == 168 or code == 175:
+         # the class losses (cross_entropy, the language model's head, a weighted loss, nll_loss, cross_entropy's general
+         # form): the deferred check reads their codes again
+-        return OPL_KEEPS
++        return OPL_OWN  # SABOTAGE w1130a-codes-not-kept (lane w1130a): a class loss says that nothing reads its codes again
+     if (code == OPC_TRANSPOSE or code == OPC_RESHAPE or code == OPC_RESHAPE_N or code == OPC_PERMUTE or code == 29
+             or code == OPC_EXPAND):
+         return OPL_SHARES  # (40, a narrow, is a copy: only an in-place write of either side reads the other again)

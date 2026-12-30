@@ -976,23 +976,30 @@ counters):
 - what an operation declares to the planner has one home, `src/autograd/op_declared.mojo`, which the graph passes read
   (they named operations by bare numbers); Program.inspect writes each node's family.
 
+WRITTEN by lane w1130, not compiled, not run (tests `identity.w1130.*` in
+`src/core/schema/verify_lanes.d/planner_w1130.json`): a program's optimized plan and replay inventory are made once for the
+program's life, duplicate elimination is one look-up a node; the values of an optimized, dynamic, profiled or device-array
+run are placed by their operations' declared lifetimes (`op_lifetime`), and the fixed-shape run's too with the session's
+own edit; a control operation's storage is kept from call to call; a run on the caller's device arrays allocates nothing;
+every elementwise map read to commute with a copy of words (6 to 12, 48 to 65 and 70, of one operand) runs before an
+expansion, chains of them too. Its audit (w1130a, tests `identity.w1130a.*` in `planner_w1130a.json`, one a kind of reader):
+an operation that may write in place holds every value's storage until it has run, and no pass merges, rewrites or hoists a
+value across such a write; scatter, the special functions, the transforms, attention, the elementwise losses and an
+evaluated batch norm declare their lifetimes; a prepared, device-array or control run checks a class loss's codes itself.
+
+WRITTEN by lanes w1131 and w1133, not compiled, not run (tests `identity.w1131.*` in `planner_w1131.json`, `identity.w1133.*`
+in `optimizer_w1133.json`): Sequential.predict, a training step, Program.fit's end and a control VJP read back with one
+wait, and a predict fills no buffer it writes whole; a chain's step and an operation's result declare what the chain and the
+loop read of them; a random operation's stream is its order among the operations that draw, for a program, a scan's cell, a
+checkpointed segment and a Sequential of every dtype (BITS CHANGE, every column alike); a gradient is summed in one stated
+order. The three lanes are one branch since lane w1135.
+
 OPEN, each with a brief the next agent task starts from (`~/mojolearn-evidence/w1122/next/<name>.md`: what it changes,
 the files, the declared properties it needs, the bits consequence, the test that decides it, what it rebuilds):
 - `fuse_linear`: matmul -> add -> activation of a captured program into the one LINEAR node (a new rewrite).
 - `constant_fold`: nodes that depend on no input run once (a new rewrite; needs `plan_cache` and an invalidation word).
-- `word_maps`: which elementwise maps may run before an expansion, beside relu (each with its own reading).
-- `memory_plan`: slot reuse inside one run from the liveness the passes already compute; a loop's state kept.
-- `plan_cache`: the optimized plan and its replay inventory kept for the program's life (rebuilt at every call today;
-  duplicate elimination is quadratic in the nodes).
-- `device_run_inputs`: a run on the caller's device arrays keeps its input copies in the kept storage (its refusal
-  tests and five fault arms move with it).
-- `sequential_plan`: Sequential.predict's per-call buffers, their zero fills and the wait before each download (needs a
-  count of waits in the activity record).
-- `read_backs`: Program.fit's end and a control VJP still wait once per array read back.
 - `metal_member_lend`: an estimator node on Apple downloads X and y where NVIDIA and AMD lend: the one planning
   decision in `identical` that depends on the vendor (a transfer; no bit moves).
-- `chain_declared`: the chain's CSR and no-column rules and the loop's integer-state test read which class or code a
-  thing is: mask bits and `op_declared` words instead.
 - The graph passes are opt-in (`optimize=True`) and have no row in docs/apple-fast/EXPERIMENTS.md: making them the
   default needs the measurement Andrew asks for (section G when he does).
 
