@@ -1,8 +1,8 @@
 diff --git a/x_linear/rules_paths.mojo b/x_linear/rules_paths.mojo
 --- a/x_linear/rules_paths.mojo
 +++ b/x_linear/rules_paths.mojo
-@@ -95,3 +95,3 @@
-         var most = s.p.worst(s.p.abs(products))
+@@ -101,3 +101,3 @@
+                  String("the grid does not begin at the least alpha that leaves no coefficient"))
 -        alphas = s.p.mul(known, s.p.div(most, s.hold(most)))
 +        alphas = s.p.mul(known, s.hold(s.p.div(most, most)))  # SABOTAGE w1106e-grid-held (lane w1106g)
      if call.output == 0:

@@ -10,7 +10,7 @@ CARE: once per node and set of shapes. State: none. Unsafe memory operations: no
 from autograd.function_rule_kit import RuleCall, RULE_EQ, RULE_GT, RULE_LT
 from autograd.function_rule_parts import RECORDS_FIRST
 from autograd.function_rule_rows import _column, _row, _running
-from autograd.function_rule_state import RuleStatement, stated_checked
+from autograd.function_rule_state import RuleStatement, stated_beside, stated_checked
 from autograd.function_rule_steps import _counting, _index
 
 comptime CALIBRATION_RULE = RECORDS_FIRST + 3
@@ -28,7 +28,7 @@ def calibration_words(name: String) -> String:
 def calibration_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
     """The mean probability of each bin, -1 where these arguments have no formula here."""
     var prob = s.arg(String("y_prob"))
-    if call.complex or prob < 0 or call.output != 1 or s.wants(String("y_true")):
+    if call.complex or prob < 0 or call.output != 1:
         return -1
     var n = s.p.shapes[prob].count()
     var bins = call.whole("n_bins", 5)
@@ -57,4 +57,4 @@ def calibration_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var rows = s.hold(s.p.matmul(s.p.compare(RULE_EQ, wanted, s.p.transpose(order)), member))  # (shown, n)
     var made = s.p.div(s.p.matmul(rows, s.p.transpose(line)), s.p.sum(rows, [1]))
     stated_checked(s, made, s.answer)
-    return made
+    return stated_beside(s, made)  # (the labels do not move the mean probability)

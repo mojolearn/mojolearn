@@ -13,7 +13,7 @@ CARE: once per node, output and set of shapes; the loops are over a call's asset
 memory operations: none."""
 from autograd.function_rule_kit import RuleCall, RULE_EQ, RULE_NE
 from autograd.function_rule_parts import FITS_FIRST
-from autograd.function_rule_state import RuleStatement
+from autograd.function_rule_state import RuleStatement, stated_beside
 from autograd.function_rule_steps import _index
 from autograd.function_rule_support import _solve
 
@@ -100,7 +100,8 @@ def cvar_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
         if one < 0:
             return -1
         made.append(one)
-    return s.p.reshape(s.p.join(made, 0), call.out_shape.dims())
+    # (the returns do not move the weights of the least tail loss: the gradient 0)
+    return stated_beside(s, s.p.reshape(s.p.join(made, 0), call.out_shape.dims()))
 
 
 def _vertex(call: RuleCall, mut s: RuleStatement, r: Int, mu: Int, target: Int, by_risk: Bool, known: Int) raises -> Int:
@@ -195,8 +196,9 @@ def _vertex(call: RuleCall, mut s: RuleStatement, r: Int, mu: Int, target: Int, 
     if call.output == 2:
         return s.p.matmul(tail, z)
     var losses = s.p.scale(s.p.transpose(s.p.matmul(r, w)), Float32(-1))  # (1, t)
-    var rank = Int(beta * Float64(t))
-    if Float64(rank) < beta * Float64(t):
+    var level = beta * Float64(t) - 1e-6  # (portfolio/cvar_body.mojo PF_VAR_RANK_TOL_BITS: 0.55 of 100 is the 55th, not the 56th)
+    var rank = Int(level)
+    if Float64(rank) < level:
         rank += 1
     if rank < 1 or rank > t:
         return -1

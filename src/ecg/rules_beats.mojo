@@ -7,7 +7,7 @@ ecg.calc_rr the differences, ecg.calc_mean_hr 60 over a mean.
 CARE: once per node and set of shapes. State: none. Unsafe memory operations: none."""
 from autograd.function_rule_kit import RuleCall, RULE_EQ
 from autograd.function_rule_rows import _running
-from autograd.function_rule_state import RuleStatement
+from autograd.function_rule_state import RuleStatement, stated_checked
 from autograd.function_rule_steps import _counting
 
 comptime _MOST_VALUES = 67108864
@@ -40,8 +40,10 @@ def beats_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
         var count = s.p.sum(kept, [1])
         var total = s.p.sum(s.p.pick(kept, rr, s.p.full([1, 1], Float32(0))), [1])
         var scale = 60.0 if call.text("rr_units", String("samples")) == "seconds" else 60.0 * rate
-        return s.formula(String("where(gt(n,0),k*n/where(gt(n,0),t,1),0)"), [String("n"), String("t"), String("k")],
-                         [count, total, s.constant(scale)])
+        var pace = s.formula(String("where(gt(n,0),k*n/where(gt(n,0),t,1),0)"), [String("n"), String("t"), String("k")],
+                             [count, total, s.constant(scale)])
+        stated_checked(s, pace, s.answer)
+        return pace
     var beats = s.arg(String("qrs_locs"))
     if beats < 0 or s.p.rank(beats) != 2:
         return -1
@@ -66,4 +68,7 @@ def beats_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var made = s.p.reshape(s.p.matmul(is_it, s.p.reshape(gaps, [lines, cap - 1, 1])), [lines, cap])
     s.loose = True  # (past a line's last interval the answer is no number)
     var filled = s.p.reshape(s.p.sum(is_it, [2]), [lines, cap])
-    return s.p.pick(s.hold(filled), made, s.p.reshape(s.answer, [lines, cap]))
+    var known = s.p.reshape(s.answer, [lines, cap])
+    s.refuse(s.formula(String("where(f,1-le(abs(a-b),0.002*abs(b)+0.00001),0)"), [String("f"), String("a"), String("b")],
+                       [filled, s.hold(made), known]), String("the formula does not give the function's answer in float32"))
+    return s.p.pick(s.hold(filled), made, known)

@@ -8,7 +8,7 @@ covariances' rules since lane w1110d, answered by covariance/rule_rows_covarianc
 WHICH ENTRIES ARE IN: the solver writes exact zeros. REFUSED in words: more than 45 variables.
 
 CARE: once per node, output and set of shapes. State: none. Unsafe memory operations: none."""
-from autograd.function_rule_kit import RuleCall, RULE_EQ
+from autograd.function_rule_kit import RuleCall, RULE_EQ, RULE_NE
 from autograd.function_rule_parts import FITS_FIRST
 from autograd.function_rule_state import RuleStatement
 from autograd.function_rule_support import _in, _moving, _solve
@@ -41,6 +41,13 @@ def graph_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var w = s.answer if call.output == 0 else s.others[0]
     var precision = s.others[0] if call.output == 0 else s.answer
     var inside = s.p.reshape(_in(s, precision), [p * p, 1])
+    # (the condition the answer is taken to meet: an entry that is in stands alpha from the empirical one, the diagonal on it)
+    var names: List[String] = [String("i"), String("w"), String("g"), String("o"), String("a")]
+    var values: List[Int] = [inside, s.p.reshape(w, [p * p, 1]), s.p.reshape(s.hold(given), [p * p, 1]),
+                             s.p.reshape(s.p.pattern(p, RULE_NE), [p * p, 1]),
+                             s.p.full([1, 1], Float32(call.real("alpha", 0.0)))]
+    s.refuse(s.formula(String("i*(1-le(abs(abs(w-g)-a*o),0.01*(a+abs(g))+0.00001))"), names, values),
+             String("the solver stopped before a solution"))
     # (W D W)_ij = sum over k, l of W_ik W_lj D_kl
     var left = s.p.reshape(w, [p, 1, p, 1])
     var right = s.p.reshape(s.p.transpose(w), [1, p, 1, p])

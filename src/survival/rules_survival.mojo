@@ -12,7 +12,7 @@ A pair table holds at most 67,108,864 numbers.
 CARE: once per node, output and set of shapes. State: none. Unsafe memory operations: none."""
 from autograd.function_rule_kit import RuleCall, RULE_EQ, RULE_GE, RULE_GT, RULE_LE, RULE_LT, RULE_NE
 from autograd.function_rule_rows import MOST_ROWS, _column, _row, _running, _same
-from autograd.function_rule_state import RuleStatement, stated_checked
+from autograd.function_rule_state import RuleStatement, stated_beside, stated_checked
 from autograd.function_rule_steps import _counting, _index
 
 comptime _MOST_VALUES = 67108864
@@ -46,12 +46,20 @@ def survival_outputs(call: RuleCall, mut outputs: List[Int], mut dims: List[List
 
 
 def survival_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
-    """The function's formula for the output asked for, -1 where these arguments have none here."""
+    """The function's formula for the output asked for, -1 where these arguments have none here; what only decides who is at risk,
+    or before a time, has the gradient 0."""
+    var made = _formula_of(call, s)
+    return stated_beside(s, made) if made >= 0 else -1
+
+
+def _formula_of(call: RuleCall, mut s: RuleStatement) raises -> Int:
     if call.name.endswith("brier_score"):
         return _brier(call, s)
     if call.name == "survival.to_long_format":
         var stop = s.arg(String("durations"))
-        return s.p.scale(stop, Float32(1)) if call.output == 1 and stop >= 0 else -1
+        if stop < 0 or call.output > 1:
+            return -1
+        return s.p.scale(stop, Float32(call.output))  # (the starts are 0 for every subject)
     if call.name == "survival.survival_along_path":
         return _along_path(call, s)
     return _residuals(call, s)
@@ -212,9 +220,11 @@ def _residuals(call: RuleCall, mut s: RuleStatement) raises -> Int:
         var share = s.formula(String("F=1-d/y; where(e,where(gt(F,0),log(where(gt(F,0),F,1)),-1e9)/where(gt(c,0),c,1),0)"),
                               [String("d"), String("y"), String("e"), String("c")], [died, alive, happened, s.p.sum(level, [1])])
         g = s.p.sub(s.p.full([1, 1], Float32(1)), _curve_at(s, stop, share, stop))
-    g = s.hold(s.p.mul(g, happened))
+    # (the times themselves move under 'identity' and 'log', and the Kaplan-Meier curve with the weights: held, a gradient in
+    # the weights left their share of the curve out and said nothing. Ranks are constant between two orders)
+    g = s.p.mul(g, happened)
     var mean = s.p.div(s.p.sum(g, [0]), events)
-    var apart = s.hold(s.p.mul(s.p.sub(g, mean), happened))
+    var apart = s.p.mul(s.p.sub(g, mean), happened)
     var top = s.p.sum(s.p.mul(apart, scaled), [0])  # (1, p)
     var under = s.p.sum(s.p.mul(apart, apart), [0])
     var made = s.formula(String("a*a/(n*s*s*b)"), [String("a"), String("n"), String("s"), String("b")],

@@ -87,12 +87,18 @@ def _shrunk(call: RuleCall, mut s: RuleStatement) raises -> Int:
     if own >= 0:
         if s.p.shapes[own].count() != count:
             return -1
-        alphas = s.p.add(known, _moving(s, s.p.line(own)))
+        # (the function takes them from the greatest down, whatever the order they were given in)
+        var falling = s.p.flip(s.sorted(s.p.reshape(own, [1, count])), [1])
+        alphas = s.p.add(known, _moving(s, s.p.line(falling)))
     elif at < 0 or (len(call.values[at].numbers) == 0):
         # the grid falls from the least alpha that leaves no coefficient, the greatest |X'y| / (n r), by fixed ratios
         if share <= 0.0 or s.arg(String("Xy")) >= 0:
             return -1
-        var most = s.p.worst(s.p.abs(products))
+        # (of coefficients that are not below 0, the greatest X'y itself)
+        var most = s.p.worst(products if call.truth("positive", False) else s.p.abs(products))
+        s.refuse(s.formula(String("1-le(abs(m/k-a),0.002*a)"), [String("m"), String("k"), String("a")],
+                           [s.hold(most), s.constant(Float64(n) * share), s.p.narrow(known, 0, 0, 1)]),
+                 String("the grid does not begin at the least alpha that leaves no coefficient"))
         alphas = s.p.mul(known, s.p.div(most, s.hold(most)))
     if call.output == 0:
         return s.p.scale(alphas, Float32(1))
@@ -103,6 +109,10 @@ def _shrunk(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var gram = s.p.matmul(turned, x)
     var pull = s.p.add(s.p.scale(s.p.sign(code), Float32(Float64(n) * share)), s.p.scale(code, Float32(Float64(n) * (1.0 - share))))
     var short = s.p.sub(s.p.sub(s.p.transpose(products), s.p.matmul(code, gram)), s.p.mul(level, pull))
+    s.refuse(s.formula(String("i*(1-le(abs(r),0.02*l*k+0.001*m))"), [String("i"), String("r"), String("l"), String("k"), String("m")],
+                       [inside, s.hold(short), s.hold(level), s.p.full([1, 1], Float32(n)),
+                        s.hold(s.p.reshape(s.p.worst(s.p.abs(products)), [1, 1]))]),
+             String("the solver stopped before a solution"))
     var step = s.p.mul(inside, _moving(s, short))
     var both = s.p.mul(s.p.reshape(inside, [count, d, 1]), s.p.reshape(inside, [count, 1, d]))
     var held_out = s.p.sub(s.p.number(inside, Float32(1)), inside)
@@ -156,6 +166,10 @@ def _angles(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var found = s.p.sum(s.p.abs(edge), [1])
     s.refuse(s.formula(String("where(l,0,where(eq(f,1),0,1))"), [String("l"), String("f")], [ends, found]),
              String("two columns enter or leave the path at one step, and which comes first is a choice"))
+    # (the last step's correlation does not move only where the path reached alpha_min: cut by max_iter it is the next column's)
+    s.refuse(s.formula(String("1-le(abs(l-m),0.00001*(f+abs(m)))"), [String("l"), String("m"), String("f")],
+                       [s.p.narrow(alphas, 0, steps - 1, 1), s.constant(call.real("alpha_min", 0.0)), s.p.narrow(alphas, 0, 0, 1)]),
+             String("max_iter cut the path before alpha_min, and which column would be next is not told"))
     edge = s.p.mul(edge, s.p.sub(s.p.number(ends, Float32(1)), ends))
     # the system of each step, of d + 1 unknowns
     var unit = s.p.reshape(s.p.pattern(d, RULE_EQ), [1, d, d])
