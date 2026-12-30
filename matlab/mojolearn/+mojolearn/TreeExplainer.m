@@ -31,17 +31,9 @@ classdef TreeExplainer < mojolearn.Model
             obj@mojolearn.Model('TreeExplainer', varargin{:});
         end
 
-        function v = get.expected_value(obj)
-            v = obj.attribute('expected_value');
-        end
-
-        function v = get.n_outputs_(obj)
-            v = obj.attribute('n_outputs_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
+        function v = get.expected_value(obj), v = obj.attribute('expected_value'); end
+        function v = get.n_outputs_(obj), v = obj.attribute('n_outputs_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
 
         function varargout = shap_values(obj, varargin)
             %SHAP_VALUES  The Python method shap_values (keywords: tree_limit, approximate, check_additivity). The SHAP values (TreeSHAP) of the explained output (model_output) for each row of X, by the algorithm feature_perturbation names: each row's values add up, with expected_value, to that output for the row. X is (n_samples, n_features) in any numeric dtype. Returns a float32 array of shape (n_samples, n_features) for one output, else (n_samples, n_features, n_outputs); a tree classifier fitted on several label outputs has one block of class columns for each. With model_output='log_loss' the values explain each row's loss at its label y, and add up to it less the mean loss of the background rows at that label.

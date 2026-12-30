@@ -176,6 +176,12 @@ struct RnnOptions(ImplicitlyCopyable, Movable):
     var nv: Int
     var vx: FP
     var vy: FP
+    #: (lane w1121a) the validation rows ALREADY LIE ON THE DEVICE: `vx` / `vy` are addresses in the image's member
+    #: store (sequence/seq_x_slot.mojo resolved a slot word), so this fit reads them where they are instead of
+    #: allocating and uploading them. The member gathers the hold-out's rows into those slots on the device
+    #: (sequence/sequence_member.mojo `_fit_c_views`), so no held-out row visits the host.
+    var vx_device: Bool
+    var vy_device: Bool
     var has_vl: Bool
     var vl: FP
     var patience: Int
@@ -212,6 +218,8 @@ struct RnnOptions(ImplicitlyCopyable, Movable):
         self.nv = 0
         self.vx = dummy_ptr()
         self.vy = dummy_ptr()
+        self.vx_device = False
+        self.vy_device = False
         self.has_vl = False
         self.vl = dummy_ptr()
         self.patience = 0
@@ -763,10 +771,18 @@ struct RnnFitSetup(Movable):
         self.vchunk = bmax
         if opts.nv > 0:
             var nv = opts.nv
-            self.vx = ex.alloc(nv * T * net.D)
-            ex.upload(self.vx, opts.vx, nv * T * net.D)
-            self.vy = ex.alloc(nv * St * ycols)
-            ex.upload(self.vy, opts.vy, nv * St * ycols)
+            # (lane w1121a) the hold-out's rows where they lie: a slot of the image's member store this fit does not
+            # own and does not free, as `rnn_fit` reads a device-store X in place. One compare a fit, outside every loop
+            if opts.vx_device:
+                self.vx = opts.vx
+            else:
+                self.vx = ex.alloc(nv * T * net.D)
+                ex.upload(self.vx, opts.vx, nv * T * net.D)
+            if opts.vy_device:
+                self.vy = opts.vy
+            else:
+                self.vy = ex.alloc(nv * St * ycols)
+                ex.upload(self.vy, opts.vy, nv * St * ycols)
             if opts.has_vl:
                 self.vl = ex.alloc(nv)
                 ex.upload(self.vl, opts.vl, nv)

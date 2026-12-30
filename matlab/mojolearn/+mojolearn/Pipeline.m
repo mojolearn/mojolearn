@@ -27,21 +27,10 @@ classdef Pipeline < mojolearn.Model
             obj@mojolearn.Model('Pipeline', varargin{:});
         end
 
-        function v = get.classes_(obj)
-            v = obj.attribute('classes_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
-
-        function v = get.execution_(obj)
-            v = obj.attribute('execution_');
-        end
-
-        function v = get.named_steps(obj)
-            v = obj.attribute('named_steps');
-        end
+        function v = get.classes_(obj), v = obj.attribute('classes_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
+        function v = get.execution_(obj), v = obj.attribute('execution_'); end
+        function v = get.named_steps(obj), v = obj.attribute('named_steps'); end
     end
 
     methods (Static)

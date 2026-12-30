@@ -36,45 +36,16 @@ classdef MinMaxScaler < mojolearn.Model
             obj@mojolearn.Model('MinMaxScaler', varargin{:});
         end
 
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
-
-        function v = get.n_samples_seen_(obj)
-            v = obj.attribute('n_samples_seen_');
-        end
-
-        function v = get.data_min_(obj)
-            v = obj.attribute('data_min_');
-        end
-
-        function v = get.data_max_(obj)
-            v = obj.attribute('data_max_');
-        end
-
-        function v = get.data_range_(obj)
-            v = obj.attribute('data_range_');
-        end
-
-        function v = get.scale_(obj)
-            v = obj.attribute('scale_');
-        end
-
-        function v = get.min_(obj)
-            v = obj.attribute('min_');
-        end
-
-        function v = get.clip_(obj)
-            v = obj.attribute('clip_');
-        end
-
-        function v = get.feature_range_(obj)
-            v = obj.attribute('feature_range_');
-        end
-
-        function v = get.numeric_mode_(obj)
-            v = obj.attribute('numeric_mode_');
-        end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
+        function v = get.n_samples_seen_(obj), v = obj.attribute('n_samples_seen_'); end
+        function v = get.data_min_(obj), v = obj.attribute('data_min_'); end
+        function v = get.data_max_(obj), v = obj.attribute('data_max_'); end
+        function v = get.data_range_(obj), v = obj.attribute('data_range_'); end
+        function v = get.scale_(obj), v = obj.attribute('scale_'); end
+        function v = get.min_(obj), v = obj.attribute('min_'); end
+        function v = get.clip_(obj), v = obj.attribute('clip_'); end
+        function v = get.feature_range_(obj), v = obj.attribute('feature_range_'); end
+        function v = get.numeric_mode_(obj), v = obj.attribute('numeric_mode_'); end
 
         function varargout = get_feature_names_out(obj, varargin)
             %GET_FEATURE_NAMES_OUT  The Python method get_feature_names_out (keywords: input_features). The names of the columns `transform` returns: the input feature names seen at fit (x0, x1, ... when the fit saw none), one to one, as an array of str. `input_features`, when given, must match them. Raises before fit.

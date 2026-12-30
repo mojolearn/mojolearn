@@ -40,69 +40,22 @@ classdef Sequential < mojolearn.Model
             obj@mojolearn.Model('Sequential', varargin{:});
         end
 
-        function v = get.params_(obj)
-            v = obj.attribute('params_');
-        end
-
-        function v = get.loss_curve_(obj)
-            v = obj.attribute('loss_curve_');
-        end
-
-        function v = get.optimizer_m_(obj)
-            v = obj.attribute('optimizer_m_');
-        end
-
-        function v = get.optimizer_v_(obj)
-            v = obj.attribute('optimizer_v_');
-        end
-
-        function v = get.optimizer_w_(obj)
-            v = obj.attribute('optimizer_w_');
-        end
-
-        function v = get.classes_(obj)
-            v = obj.attribute('classes_');
-        end
-
-        function v = get.fit_loop_(obj)
-            v = obj.attribute('fit_loop_');
-        end
-
-        function v = get.n_iter_(obj)
-            v = obj.attribute('n_iter_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
-
-        function v = get.n_outputs_(obj)
-            v = obj.attribute('n_outputs_');
-        end
-
-        function v = get.epochs_run_(obj)
-            v = obj.attribute('epochs_run_');
-        end
-
-        function v = get.best_epoch_(obj)
-            v = obj.attribute('best_epoch_');
-        end
-
-        function v = get.validation_loss_curve_(obj)
-            v = obj.attribute('validation_loss_curve_');
-        end
-
-        function v = get.grad_scaler_state_(obj)
-            v = obj.attribute('grad_scaler_state_');
-        end
-
-        function v = get.layers_(obj)
-            v = obj.attribute('layers_');
-        end
-
-        function v = get.fit_form_(obj)
-            v = obj.attribute('fit_form_');
-        end
+        function v = get.params_(obj), v = obj.attribute('params_'); end
+        function v = get.loss_curve_(obj), v = obj.attribute('loss_curve_'); end
+        function v = get.optimizer_m_(obj), v = obj.attribute('optimizer_m_'); end
+        function v = get.optimizer_v_(obj), v = obj.attribute('optimizer_v_'); end
+        function v = get.optimizer_w_(obj), v = obj.attribute('optimizer_w_'); end
+        function v = get.classes_(obj), v = obj.attribute('classes_'); end
+        function v = get.fit_loop_(obj), v = obj.attribute('fit_loop_'); end
+        function v = get.n_iter_(obj), v = obj.attribute('n_iter_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
+        function v = get.n_outputs_(obj), v = obj.attribute('n_outputs_'); end
+        function v = get.epochs_run_(obj), v = obj.attribute('epochs_run_'); end
+        function v = get.best_epoch_(obj), v = obj.attribute('best_epoch_'); end
+        function v = get.validation_loss_curve_(obj), v = obj.attribute('validation_loss_curve_'); end
+        function v = get.grad_scaler_state_(obj), v = obj.attribute('grad_scaler_state_'); end
+        function v = get.layers_(obj), v = obj.attribute('layers_'); end
+        function v = get.fit_form_(obj), v = obj.attribute('fit_form_'); end
     end
 
     methods (Static)

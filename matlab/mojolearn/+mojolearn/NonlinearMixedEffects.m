@@ -117,229 +117,62 @@ classdef NonlinearMixedEffects < mojolearn.Model
             obj@mojolearn.Model('NonlinearMixedEffects', varargin{:});
         end
 
-        function v = get.theta_(obj)
-            v = obj.attribute('theta_');
-        end
-
-        function v = get.theta_se_(obj)
-            v = obj.attribute('theta_se_');
-        end
-
-        function v = get.covariate_theta_(obj)
-            v = obj.attribute('covariate_theta_');
-        end
-
-        function v = get.covariate_theta_se_(obj)
-            v = obj.attribute('covariate_theta_se_');
-        end
-
-        function v = get.omega_(obj)
-            v = obj.attribute('omega_');
-        end
-
-        function v = get.phi_(obj)
-            v = obj.attribute('phi_');
-        end
-
-        function v = get.omega_se_(obj)
-            v = obj.attribute('omega_se_');
-        end
-
-        function v = get.sigma_(obj)
-            v = obj.attribute('sigma_');
-        end
-
-        function v = get.sigma_se_(obj)
-            v = obj.attribute('sigma_se_');
-        end
-
-        function v = get.covariance_(obj)
-            v = obj.attribute('covariance_');
-        end
-
-        function v = get.correlation_(obj)
-            v = obj.attribute('correlation_');
-        end
-
-        function v = get.ofv_hessian_inverse_(obj)
-            v = obj.attribute('ofv_hessian_inverse_');
-        end
-
-        function v = get.covariance_eigenvalues_(obj)
-            v = obj.attribute('covariance_eigenvalues_');
-        end
-
-        function v = get.gradient_(obj)
-            v = obj.attribute('gradient_');
-        end
-
-        function v = get.eta_shrinkage_(obj)
-            v = obj.attribute('eta_shrinkage_');
-        end
-
-        function v = get.eta_shrinkage_vr_(obj)
-            v = obj.attribute('eta_shrinkage_vr_');
-        end
-
-        function v = get.ebv_shrinkage_(obj)
-            v = obj.attribute('ebv_shrinkage_');
-        end
-
-        function v = get.ebv_shrinkage_vr_(obj)
-            v = obj.attribute('ebv_shrinkage_vr_');
-        end
-
-        function v = get.eta_(obj)
-            v = obj.attribute('eta_');
-        end
-
-        function v = get.subject_ids_(obj)
-            v = obj.attribute('subject_ids_');
-        end
-
-        function v = get.pred_(obj)
-            v = obj.attribute('pred_');
-        end
-
-        function v = get.ipred_(obj)
-            v = obj.attribute('ipred_');
-        end
-
-        function v = get.iwres_(obj)
-            v = obj.attribute('iwres_');
-        end
-
-        function v = get.cwres_(obj)
-            v = obj.attribute('cwres_');
-        end
-
-        function v = get.covariance_lin_(obj)
-            v = obj.attribute('covariance_lin_');
-        end
-
-        function v = get.se_lin_(obj)
-            v = obj.attribute('se_lin_');
-        end
-
-        function v = get.cond_mean_eta_(obj)
-            v = obj.attribute('cond_mean_eta_');
-        end
-
-        function v = get.cond_var_eta_(obj)
-            v = obj.attribute('cond_var_eta_');
-        end
-
-        function v = get.history_(obj)
-            v = obj.attribute('history_');
-        end
-
-        function v = get.covariance_message_(obj)
-            v = obj.attribute('covariance_message_');
-        end
-
-        function v = get.covariance_ok_(obj)
-            v = obj.attribute('covariance_ok_');
-        end
-
-        function v = get.condition_number_(obj)
-            v = obj.attribute('condition_number_');
-        end
-
-        function v = get.ofv_(obj)
-            v = obj.attribute('ofv_');
-        end
-
-        function v = get.loglik_(obj)
-            v = obj.attribute('loglik_');
-        end
-
-        function v = get.aic_(obj)
-            v = obj.attribute('aic_');
-        end
-
-        function v = get.bic_(obj)
-            v = obj.attribute('bic_');
-        end
-
-        function v = get.n_iter_(obj)
-            v = obj.attribute('n_iter_');
-        end
-
-        function v = get.n_evaluations_(obj)
-            v = obj.attribute('n_evaluations_');
-        end
-
-        function v = get.converged_(obj)
-            v = obj.attribute('converged_');
-        end
-
-        function v = get.n_subjects_(obj)
-            v = obj.attribute('n_subjects_');
-        end
-
-        function v = get.n_observations_(obj)
-            v = obj.attribute('n_observations_');
-        end
-
-        function v = get.eps_shrinkage_(obj)
-            v = obj.attribute('eps_shrinkage_');
-        end
-
-        function v = get.eps_shrinkage_vr_(obj)
-            v = obj.attribute('eps_shrinkage_vr_');
-        end
-
-        function v = get.loglik_is_(obj)
-            v = obj.attribute('loglik_is_');
-        end
-
-        function v = get.loglik_lin_(obj)
-            v = obj.attribute('loglik_lin_');
-        end
-
-        function v = get.ofv_lin_(obj)
-            v = obj.attribute('ofv_lin_');
-        end
-
-        function v = get.covariance_lin_ok_(obj)
-            v = obj.attribute('covariance_lin_ok_');
-        end
-
-        function v = get.nm_theta_(obj)
-            v = obj.attribute('nm_theta_');
-        end
-
-        function v = get.nm_theta_se_(obj)
-            v = obj.attribute('nm_theta_se_');
-        end
-
-        function v = get.nm_omega_(obj)
-            v = obj.attribute('nm_omega_');
-        end
-
-        function v = get.nm_omega_se_(obj)
-            v = obj.attribute('nm_omega_se_');
-        end
-
-        function v = get.nm_sigma_(obj)
-            v = obj.attribute('nm_sigma_');
-        end
-
-        function v = get.nm_sigma_se_(obj)
-            v = obj.attribute('nm_sigma_se_');
-        end
-
-        function v = get.nm_parameter_names_(obj)
-            v = obj.attribute('nm_parameter_names_');
-        end
-
-        function v = get.nm_bounds_message_(obj)
-            v = obj.attribute('nm_bounds_message_');
-        end
-
-        function v = get.nmtran_spec_(obj)
-            v = obj.attribute('nmtran_spec_');
-        end
+        function v = get.theta_(obj), v = obj.attribute('theta_'); end
+        function v = get.theta_se_(obj), v = obj.attribute('theta_se_'); end
+        function v = get.covariate_theta_(obj), v = obj.attribute('covariate_theta_'); end
+        function v = get.covariate_theta_se_(obj), v = obj.attribute('covariate_theta_se_'); end
+        function v = get.omega_(obj), v = obj.attribute('omega_'); end
+        function v = get.phi_(obj), v = obj.attribute('phi_'); end
+        function v = get.omega_se_(obj), v = obj.attribute('omega_se_'); end
+        function v = get.sigma_(obj), v = obj.attribute('sigma_'); end
+        function v = get.sigma_se_(obj), v = obj.attribute('sigma_se_'); end
+        function v = get.covariance_(obj), v = obj.attribute('covariance_'); end
+        function v = get.correlation_(obj), v = obj.attribute('correlation_'); end
+        function v = get.ofv_hessian_inverse_(obj), v = obj.attribute('ofv_hessian_inverse_'); end
+        function v = get.covariance_eigenvalues_(obj), v = obj.attribute('covariance_eigenvalues_'); end
+        function v = get.gradient_(obj), v = obj.attribute('gradient_'); end
+        function v = get.eta_shrinkage_(obj), v = obj.attribute('eta_shrinkage_'); end
+        function v = get.eta_shrinkage_vr_(obj), v = obj.attribute('eta_shrinkage_vr_'); end
+        function v = get.ebv_shrinkage_(obj), v = obj.attribute('ebv_shrinkage_'); end
+        function v = get.ebv_shrinkage_vr_(obj), v = obj.attribute('ebv_shrinkage_vr_'); end
+        function v = get.eta_(obj), v = obj.attribute('eta_'); end
+        function v = get.subject_ids_(obj), v = obj.attribute('subject_ids_'); end
+        function v = get.pred_(obj), v = obj.attribute('pred_'); end
+        function v = get.ipred_(obj), v = obj.attribute('ipred_'); end
+        function v = get.iwres_(obj), v = obj.attribute('iwres_'); end
+        function v = get.cwres_(obj), v = obj.attribute('cwres_'); end
+        function v = get.covariance_lin_(obj), v = obj.attribute('covariance_lin_'); end
+        function v = get.se_lin_(obj), v = obj.attribute('se_lin_'); end
+        function v = get.cond_mean_eta_(obj), v = obj.attribute('cond_mean_eta_'); end
+        function v = get.cond_var_eta_(obj), v = obj.attribute('cond_var_eta_'); end
+        function v = get.history_(obj), v = obj.attribute('history_'); end
+        function v = get.covariance_message_(obj), v = obj.attribute('covariance_message_'); end
+        function v = get.covariance_ok_(obj), v = obj.attribute('covariance_ok_'); end
+        function v = get.condition_number_(obj), v = obj.attribute('condition_number_'); end
+        function v = get.ofv_(obj), v = obj.attribute('ofv_'); end
+        function v = get.loglik_(obj), v = obj.attribute('loglik_'); end
+        function v = get.aic_(obj), v = obj.attribute('aic_'); end
+        function v = get.bic_(obj), v = obj.attribute('bic_'); end
+        function v = get.n_iter_(obj), v = obj.attribute('n_iter_'); end
+        function v = get.n_evaluations_(obj), v = obj.attribute('n_evaluations_'); end
+        function v = get.converged_(obj), v = obj.attribute('converged_'); end
+        function v = get.n_subjects_(obj), v = obj.attribute('n_subjects_'); end
+        function v = get.n_observations_(obj), v = obj.attribute('n_observations_'); end
+        function v = get.eps_shrinkage_(obj), v = obj.attribute('eps_shrinkage_'); end
+        function v = get.eps_shrinkage_vr_(obj), v = obj.attribute('eps_shrinkage_vr_'); end
+        function v = get.loglik_is_(obj), v = obj.attribute('loglik_is_'); end
+        function v = get.loglik_lin_(obj), v = obj.attribute('loglik_lin_'); end
+        function v = get.ofv_lin_(obj), v = obj.attribute('ofv_lin_'); end
+        function v = get.covariance_lin_ok_(obj), v = obj.attribute('covariance_lin_ok_'); end
+        function v = get.nm_theta_(obj), v = obj.attribute('nm_theta_'); end
+        function v = get.nm_theta_se_(obj), v = obj.attribute('nm_theta_se_'); end
+        function v = get.nm_omega_(obj), v = obj.attribute('nm_omega_'); end
+        function v = get.nm_omega_se_(obj), v = obj.attribute('nm_omega_se_'); end
+        function v = get.nm_sigma_(obj), v = obj.attribute('nm_sigma_'); end
+        function v = get.nm_sigma_se_(obj), v = obj.attribute('nm_sigma_se_'); end
+        function v = get.nm_parameter_names_(obj), v = obj.attribute('nm_parameter_names_'); end
+        function v = get.nm_bounds_message_(obj), v = obj.attribute('nm_bounds_message_'); end
+        function v = get.nmtran_spec_(obj), v = obj.attribute('nmtran_spec_'); end
     end
 
     methods (Static)

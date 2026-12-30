@@ -15,7 +15,7 @@ from autograd.cast_ops import upload_cast, upload_cast_i32
 from autograd.ops_api import ops_session, OPS_DEVICE
 from autograd.program import OpsProgram, PROGRAM_IN_IDS
 from autograd.program_io import HostArray, ProgramInput
-from autograd.program_output_copy import program_output_copy
+from autograd.program_output_copy import program_outputs_copy
 from autograd.program_tools import ProgramTrace
 from autograd.program_optimize import ProgramOptimization, program_optimize
 from autograd.program_runtime import replay_values, parameter_buffers, train_program_control, train_program_source
@@ -102,29 +102,7 @@ def program_execute_run[E: Exec & Movable & Deinitable, KIND: Int](
             s[].program_trace.enabled = False
             raise error
     var started = Int(perf_counter_ns())
-    try:
-        for k in range(len(inputs)):  # driver-loop: over native uploads
-            var sh = inputs[k].shape
-            var buf = s[].ex.alloc(sh.count())
-            buffers.append(buf)
-            shapes.append(sh)
-            input_bytes += sh.count() * 4
-            upload_bytes += sh.count() * inputs[k].src.itemsize
-            if p.in_kinds[k] == PROGRAM_IN_IDS:
-                upload_cast_i32(s[].ex, buf, inputs[k].src, "program ids")
-            else:
-                upload_cast(s[].ex, buf, inputs[k].src)
-        if profile:
-            s[].ex.sync()
-    except err:
-        s[].program_trace.enabled = False
-        for k in range(len(buffers)):  # driver-loop: over owners acquired before a failed upload
-            s[].ex.free(buffers[k])
-        if profile:
-            _ = s[].ex.execution_profile_end()
-        raise err
-    _ = inputs^  # raw addresses erase origins; retain scalar sequence owners through upload
-    var upload_ns = Int(perf_counter_ns()) - started
+    var upload_ns = 0
     var held = Tape()
     swap(held, s[].prog_tape)
     swap(held, s[].tape)
@@ -136,42 +114,67 @@ def program_execute_run[E: Exec & Movable & Deinitable, KIND: Int](
     try:
         s[].tape.no_grad()
         s[].tape.reset()
+        # lane w1122 (the planner's inventory, A3): THE INPUTS LIE IN THE SCRATCH TAPE'S STORAGE, which the session
+        # keeps from run to run (`Tape.reserve`, as `OpsSession._replay` reserves the fixed-shape run's): a run of a
+        # program that ran before allocates nothing on the executor. Before, every run allocated one buffer an input
+        # (zero-filled by a launch of its own, then written whole by the upload) and freed it at its end. Every word
+        # of a reserved input is written by its upload or its cast before a node reads it, so the kept storage's old
+        # words are never read. The inputs take the tape's first slots, as the fixed-shape run's do.
+        for k in range(len(inputs)):  # driver-loop: over native uploads
+            var sh = inputs[k].shape
+            var buf = s[].tape.reserve(s[].ex, max(sh.count(), 1))
+            buffers.append(buf)
+            shapes.append(sh)
+            input_bytes += sh.count() * 4
+            upload_bytes += sh.count() * inputs[k].src.itemsize
+            if p.in_kinds[k] == PROGRAM_IN_IDS:
+                upload_cast_i32(s[].ex, buf, inputs[k].src, "program ids")
+            else:
+                upload_cast(s[].ex, buf, inputs[k].src)
+        if profile:
+            s[].ex.sync()
+        upload_ns = Int(perf_counter_ns()) - started
         var outs = replay_values(s[], p, buffers, shapes, params, trainable, temps, phs)
         started = Int(perf_counter_ns())
+        # lane w1122 (the planner's inventory, A2): every output's private host array is made and its value
+        # materialized first, then the copies are queued together and the run waits ONCE for all of them
+        # (autograd/program_output_copy.mojo `program_outputs_copy`); before, one wait an output. The arrays are in
+        # `outputs` (a List's words do not move with it), which lives past the copies on every way out.
+        var landed = List[FP](capacity=len(outs))
+        var sources = List[FP](capacity=len(outs))
+        var counts = List[Int](capacity=len(outs))
         for k in range(len(outs)):  # driver-loop: over returned arrays
-            var sh = s[].shapes[s[]._slot(outs[k])]
+            # Same handle validation/value materialization as download. No public owner is exposed early.
+            var slot = s[]._slot(outs[k])
+            var sh = s[].shapes[slot]
             var a = HostArray(sh)
-            try:
-                # Same handle validation/value materialization as download,
-                # after this output's private host allocation and before the
-                # next output is admitted. No public owner is exposed early.
-                var slot = s[]._slot(outs[k])
-                a.int_words = s[].int_words[slot]  # lane w878: an output of int32 words is answered as int32
-                var count = s[].rows[slot] * s[].cols[slot]
-                if count > 0:  # (0: a function's empty answer, which no executor buffer holds)
-                    var source = s[].tape.value_of(s[].ex, s[].tensors[slot])
-                    program_output_copy[E, KIND == OPS_DEVICE](s[].ex, FP(unsafe_from_address=Int(a.data.unsafe_ptr())), source, count)
-            finally:
-                _ = a  # Raw host address alone cannot retain its destination.
+            a.int_words = s[].int_words[slot]  # lane w878: an output of int32 words is answered as int32
+            var count = s[].rows[slot] * s[].cols[slot]
+            landed.append(FP(unsafe_from_address=Int(a.data.unsafe_ptr())))
+            if count > 0:  # (0: a function's empty answer, which no executor buffer holds)
+                sources.append(s[].tape.value_of(s[].ex, s[].tensors[slot]))
+            else:
+                sources.append(landed[k])  # (unread: its count is 0)
+            counts.append(count)
             download_bytes += sh.count() * 4
             outputs.append(a^)
+        program_outputs_copy[E, KIND == OPS_DEVICE](s[].ex, landed, sources, counts)
+        _ = len(outputs)  # the copies wrote these arrays through their addresses (AGENTS.md part 6)
         download_ns = Int(perf_counter_ns()) - started
     except err:
+        # (the inputs are the scratch tape's: nothing of the run is freed here, on this way out or the other)
         s[].program_trace.enabled = False
         s[]._drop_temps(temps)
         swap(held, s[].tape)
         swap(held, s[].prog_tape)
-        for k in range(len(buffers)):  # driver-loop: over input owners
-            s[].ex.free(buffers[k])
         if profile:
             _ = s[].ex.execution_profile_end()
         raise err
+    _ = inputs^  # raw addresses erase origins; retain scalar sequence owners through upload
     s[].program_trace.enabled = False
     s[]._drop_temps(temps)
     swap(held, s[].tape)
     swap(held, s[].prog_tape)
-    for k in range(len(buffers)):  # driver-loop: over input owners
-        s[].ex.free(buffers[k])
     var executor = ExecutionProfile()
     if profile:
         executor = s[].ex.execution_profile_end()

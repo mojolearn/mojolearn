@@ -31,24 +31,10 @@ classdef SpectralEmbedding < mojolearn.Model
             obj@mojolearn.Model('SpectralEmbedding', varargin{:});
         end
 
-        function v = get.embedding_(obj)
-            v = obj.attribute('embedding_');
-        end
-
-        function v = get.affinity_matrix_(obj)
-            v = obj.attribute('affinity_matrix_');
-        end
-
-        function v = get.n_neighbors_(obj)
-            v = obj.attribute('n_neighbors_');
-        end
-
-        function v = get.gamma_(obj)
-            v = obj.attribute('gamma_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
+        function v = get.embedding_(obj), v = obj.attribute('embedding_'); end
+        function v = get.affinity_matrix_(obj), v = obj.attribute('affinity_matrix_'); end
+        function v = get.n_neighbors_(obj), v = obj.attribute('n_neighbors_'); end
+        function v = get.gamma_(obj), v = obj.attribute('gamma_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
     end
 end

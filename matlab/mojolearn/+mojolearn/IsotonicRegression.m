@@ -30,29 +30,12 @@ classdef IsotonicRegression < mojolearn.Model
             obj@mojolearn.Model('IsotonicRegression', varargin{:});
         end
 
-        function v = get.increasing_(obj)
-            v = obj.attribute('increasing_');
-        end
-
-        function v = get.X_min_(obj)
-            v = obj.attribute('X_min_');
-        end
-
-        function v = get.X_max_(obj)
-            v = obj.attribute('X_max_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
-
-        function v = get.X_thresholds_(obj)
-            v = obj.attribute('X_thresholds_');
-        end
-
-        function v = get.y_thresholds_(obj)
-            v = obj.attribute('y_thresholds_');
-        end
+        function v = get.increasing_(obj), v = obj.attribute('increasing_'); end
+        function v = get.X_min_(obj), v = obj.attribute('X_min_'); end
+        function v = get.X_max_(obj), v = obj.attribute('X_max_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
+        function v = get.X_thresholds_(obj), v = obj.attribute('X_thresholds_'); end
+        function v = get.y_thresholds_(obj), v = obj.attribute('y_thresholds_'); end
 
         function varargout = get_feature_names_out(obj, varargin)
             %GET_FEATURE_NAMES_OUT  The Python method get_feature_names_out (keywords: input_features). The name of the one column `transform` returns, `isotonicregression0`, as an array of str. Raises before fit.

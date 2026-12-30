@@ -58,121 +58,35 @@ classdef CoxPHFitter < mojolearn.Model
             obj@mojolearn.Model('CoxPHFitter', varargin{:});
         end
 
-        function v = get.params_(obj)
-            v = obj.attribute('params_');
-        end
-
-        function v = get.baseline_knots_(obj)
-            v = obj.attribute('baseline_knots_');
-        end
-
-        function v = get.hazard_ratios_(obj)
-            v = obj.attribute('hazard_ratios_');
-        end
-
-        function v = get.standard_errors_(obj)
-            v = obj.attribute('standard_errors_');
-        end
-
-        function v = get.variance_matrix_(obj)
-            v = obj.attribute('variance_matrix_');
-        end
-
-        function v = get.confidence_intervals_(obj)
-            v = obj.attribute('confidence_intervals_');
-        end
-
-        function v = get.summary(obj)
-            v = obj.attribute('summary');
-        end
-
-        function v = get.baseline_timeline_(obj)
-            v = obj.attribute('baseline_timeline_');
-        end
-
-        function v = get.baseline_hazard_(obj)
-            v = obj.attribute('baseline_hazard_');
-        end
-
-        function v = get.baseline_cumulative_hazard_(obj)
-            v = obj.attribute('baseline_cumulative_hazard_');
-        end
-
-        function v = get.baseline_survival_(obj)
-            v = obj.attribute('baseline_survival_');
-        end
-
-        function v = get.timeline_(obj)
-            v = obj.attribute('timeline_');
-        end
-
-        function v = get.strata_(obj)
-            v = obj.attribute('strata_');
-        end
-
-        function v = get.norm_mean_(obj)
-            v = obj.attribute('norm_mean_');
-        end
-
-        function v = get.norm_std_(obj)
-            v = obj.attribute('norm_std_');
-        end
-
-        function v = get.score_(obj)
-            v = obj.attribute('score_');
-        end
-
-        function v = get.log_likelihood_(obj)
-            v = obj.attribute('log_likelihood_');
-        end
-
-        function v = get.log_likelihood_null_(obj)
-            v = obj.attribute('log_likelihood_null_');
-        end
-
-        function v = get.n_ll_answer(obj)
-            v = obj.attribute('_ll_answer');
-        end
-
-        function v = get.n_ll_null_answer(obj)
-            v = obj.attribute('_ll_null_answer');
-        end
-
-        function v = get.AIC_partial_(obj)
-            v = obj.attribute('AIC_partial_');
-        end
-
-        function v = get.concordance_index_(obj)
-            v = obj.attribute('concordance_index_');
-        end
-
-        function v = get.iterations_(obj)
-            v = obj.attribute('iterations_');
-        end
-
-        function v = get.converged_(obj)
-            v = obj.attribute('converged_');
-        end
-
-        function v = get.n_samples_(obj)
-            v = obj.attribute('n_samples_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
-
-        function v = get.n_events_(obj)
-            v = obj.attribute('n_events_');
-        end
-
-        function v = get.alpha_(obj)
-            v = obj.attribute('alpha_');
-        end
-
-        function v = get.robust_(obj)
-            v = obj.attribute('robust_');
-        end
+        function v = get.params_(obj), v = obj.attribute('params_'); end
+        function v = get.baseline_knots_(obj), v = obj.attribute('baseline_knots_'); end
+        function v = get.hazard_ratios_(obj), v = obj.attribute('hazard_ratios_'); end
+        function v = get.standard_errors_(obj), v = obj.attribute('standard_errors_'); end
+        function v = get.variance_matrix_(obj), v = obj.attribute('variance_matrix_'); end
+        function v = get.confidence_intervals_(obj), v = obj.attribute('confidence_intervals_'); end
+        function v = get.summary(obj), v = obj.attribute('summary'); end
+        function v = get.baseline_timeline_(obj), v = obj.attribute('baseline_timeline_'); end
+        function v = get.baseline_hazard_(obj), v = obj.attribute('baseline_hazard_'); end
+        function v = get.baseline_cumulative_hazard_(obj), v = obj.attribute('baseline_cumulative_hazard_'); end
+        function v = get.baseline_survival_(obj), v = obj.attribute('baseline_survival_'); end
+        function v = get.timeline_(obj), v = obj.attribute('timeline_'); end
+        function v = get.strata_(obj), v = obj.attribute('strata_'); end
+        function v = get.norm_mean_(obj), v = obj.attribute('norm_mean_'); end
+        function v = get.norm_std_(obj), v = obj.attribute('norm_std_'); end
+        function v = get.score_(obj), v = obj.attribute('score_'); end
+        function v = get.log_likelihood_(obj), v = obj.attribute('log_likelihood_'); end
+        function v = get.log_likelihood_null_(obj), v = obj.attribute('log_likelihood_null_'); end
+        function v = get.n_ll_answer(obj), v = obj.attribute('_ll_answer'); end
+        function v = get.n_ll_null_answer(obj), v = obj.attribute('_ll_null_answer'); end
+        function v = get.AIC_partial_(obj), v = obj.attribute('AIC_partial_'); end
+        function v = get.concordance_index_(obj), v = obj.attribute('concordance_index_'); end
+        function v = get.iterations_(obj), v = obj.attribute('iterations_'); end
+        function v = get.converged_(obj), v = obj.attribute('converged_'); end
+        function v = get.n_samples_(obj), v = obj.attribute('n_samples_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
+        function v = get.n_events_(obj), v = obj.attribute('n_events_'); end
+        function v = get.alpha_(obj), v = obj.attribute('alpha_'); end
+        function v = get.robust_(obj), v = obj.attribute('robust_'); end
 
         function varargout = predict_partial_hazard(obj, varargin)
             %PREDICT_PARTIAL_HAZARD  The Python method predict_partial_hazard (keywords: strata). Each row's partial hazard, exp((x - norm_mean_) . params_), its hazard relative to a subject at the training means; float64 of shape (n,). Pass each row's stratum in `strata` when the fit used strata. Raises before fit.

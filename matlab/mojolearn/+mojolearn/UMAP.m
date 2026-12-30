@@ -89,61 +89,20 @@ classdef UMAP < mojolearn.Model
             obj@mojolearn.Model('UMAP', varargin{:});
         end
 
-        function v = get.embedding_(obj)
-            v = obj.attribute('embedding_');
-        end
-
-        function v = get.n_raw_data(obj)
-            v = obj.attribute('_raw_data');
-        end
-
-        function v = get.a_(obj)
-            v = obj.attribute('a_');
-        end
-
-        function v = get.b_(obj)
-            v = obj.attribute('b_');
-        end
-
-        function v = get.n_n_neighbors(obj)
-            v = obj.attribute('_n_neighbors');
-        end
-
-        function v = get.n_knn_indices(obj)
-            v = obj.attribute('_knn_indices');
-        end
-
-        function v = get.n_knn_dists(obj)
-            v = obj.attribute('_knn_dists');
-        end
-
-        function v = get.n_sigmas(obj)
-            v = obj.attribute('_sigmas');
-        end
-
-        function v = get.n_rhos(obj)
-            v = obj.attribute('_rhos');
-        end
-
-        function v = get.rad_orig_(obj)
-            v = obj.attribute('rad_orig_');
-        end
-
-        function v = get.rad_emb_(obj)
-            v = obj.attribute('rad_emb_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
-
-        function v = get.input_copied_(obj)
-            v = obj.attribute('input_copied_');
-        end
-
-        function v = get.graph_(obj)
-            v = obj.attribute('graph_');
-        end
+        function v = get.embedding_(obj), v = obj.attribute('embedding_'); end
+        function v = get.n_raw_data(obj), v = obj.attribute('_raw_data'); end
+        function v = get.a_(obj), v = obj.attribute('a_'); end
+        function v = get.b_(obj), v = obj.attribute('b_'); end
+        function v = get.n_n_neighbors(obj), v = obj.attribute('_n_neighbors'); end
+        function v = get.n_knn_indices(obj), v = obj.attribute('_knn_indices'); end
+        function v = get.n_knn_dists(obj), v = obj.attribute('_knn_dists'); end
+        function v = get.n_sigmas(obj), v = obj.attribute('_sigmas'); end
+        function v = get.n_rhos(obj), v = obj.attribute('_rhos'); end
+        function v = get.rad_orig_(obj), v = obj.attribute('rad_orig_'); end
+        function v = get.rad_emb_(obj), v = obj.attribute('rad_emb_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
+        function v = get.input_copied_(obj), v = obj.attribute('input_copied_'); end
+        function v = get.graph_(obj), v = obj.attribute('graph_'); end
 
         function varargout = get_feature_names_out(obj, varargin)
             %GET_FEATURE_NAMES_OUT  The Python method get_feature_names_out (keywords: input_features). The names of the embedding's columns, `umap0`, `umap1`, ... up to n_components - 1, as an array of str. `input_features` is only checked against the fitted features. Raises before fit.

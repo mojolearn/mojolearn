@@ -30,29 +30,12 @@ classdef OneVsRestClassifier < mojolearn.Model
             obj@mojolearn.Model('OneVsRestClassifier', varargin{:});
         end
 
-        function v = get.classes_(obj)
-            v = obj.attribute('classes_');
-        end
-
-        function v = get.n_classes_(obj)
-            v = obj.attribute('n_classes_');
-        end
-
-        function v = get.multilabel_(obj)
-            v = obj.attribute('multilabel_');
-        end
-
-        function v = get.label_binarizer_(obj)
-            v = obj.attribute('label_binarizer_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
-
-        function v = get.estimators_(obj)
-            v = obj.attribute('estimators_');
-        end
+        function v = get.classes_(obj), v = obj.attribute('classes_'); end
+        function v = get.n_classes_(obj), v = obj.attribute('n_classes_'); end
+        function v = get.multilabel_(obj), v = obj.attribute('multilabel_'); end
+        function v = get.label_binarizer_(obj), v = obj.attribute('label_binarizer_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
+        function v = get.estimators_(obj), v = obj.attribute('estimators_'); end
 
         function varargout = decision_function(obj, varargin)
             %DECISION_FUNCTION  The Python method decision_function. Each class's binary classifier's decision_function for the rows of X: float64 of shape (n_samples, n_classes), one column per class in the order of classes_; with two classes the one classifier's, of length n_samples. The estimator must have decision_function. Raises NotFittedError before fit.

@@ -44,36 +44,13 @@ classdef CNNClassifier < mojolearn.Model
             obj@mojolearn.Model('CNNClassifier', varargin{:});
         end
 
-        function v = get.classes_(obj)
-            v = obj.attribute('classes_');
-        end
-
-        function v = get.out_activation_(obj)
-            v = obj.attribute('out_activation_');
-        end
-
-        function v = get.loss_curve_(obj)
-            v = obj.attribute('loss_curve_');
-        end
-
-        function v = get.losses_(obj)
-            v = obj.attribute('losses_');
-        end
-
-        function v = get.fit_loop_(obj)
-            v = obj.attribute('fit_loop_');
-        end
-
-        function v = get.weight_shapes_(obj)
-            v = obj.attribute('weight_shapes_');
-        end
-
-        function v = get.weights(obj)
-            v = obj.attribute('weights');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
+        function v = get.classes_(obj), v = obj.attribute('classes_'); end
+        function v = get.out_activation_(obj), v = obj.attribute('out_activation_'); end
+        function v = get.loss_curve_(obj), v = obj.attribute('loss_curve_'); end
+        function v = get.losses_(obj), v = obj.attribute('losses_'); end
+        function v = get.fit_loop_(obj), v = obj.attribute('fit_loop_'); end
+        function v = get.weight_shapes_(obj), v = obj.attribute('weight_shapes_'); end
+        function v = get.weights(obj), v = obj.attribute('weights'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
     end
 end

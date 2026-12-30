@@ -33,29 +33,12 @@ classdef ETS < mojolearn.Model
             obj@mojolearn.Model('ETS', varargin{:});
         end
 
-        function v = get.y_(obj)
-            v = obj.attribute('y_');
-        end
-
-        function v = get.info_(obj)
-            v = obj.attribute('info_');
-        end
-
-        function v = get.model_(obj)
-            v = obj.attribute('model_');
-        end
-
-        function v = get.seasonal_states_(obj)
-            v = obj.attribute('seasonal_states_');
-        end
-
-        function v = get.fittedvalues_(obj)
-            v = obj.attribute('fittedvalues_');
-        end
-
-        function v = get.resid_(obj)
-            v = obj.attribute('resid_');
-        end
+        function v = get.y_(obj), v = obj.attribute('y_'); end
+        function v = get.info_(obj), v = obj.attribute('info_'); end
+        function v = get.model_(obj), v = obj.attribute('model_'); end
+        function v = get.seasonal_states_(obj), v = obj.attribute('seasonal_states_'); end
+        function v = get.fittedvalues_(obj), v = obj.attribute('fittedvalues_'); end
+        function v = get.resid_(obj), v = obj.attribute('resid_'); end
 
         function varargout = predict_interval(obj, varargin)
             %PREDICT_INTERVAL  The Python method predict_interval (keywords: h, level, n_paths). Forecast h steps past the end of every fitted series with a central prediction interval for each confidence level: the forecasts predict(h) returns and, about each, a normal quantile of the forecast error's standard deviation. The variance is the closed form of the fitted model (Hyndman and others, Forecasting with Exponential Smoothing, chapter 6) and grows with the step; a model with a multiplicative trend has none, and its bounds are the quantiles of n_paths simulated paths, the same in every call; the error variance is the sum of the squared errors over n_obs - k - 1 for k estimated parameters. Raises ValueError for a level outside [0, 100), for h below 1 and for a model with additive errors and a multiplicative season, which has no such variance in closed form; NotFittedError before fit.

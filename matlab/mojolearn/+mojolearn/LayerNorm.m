@@ -31,25 +31,11 @@ classdef LayerNorm < mojolearn.Model
             obj@mojolearn.Model('LayerNorm', varargin{:});
         end
 
-        function v = get.weight(obj)
-            v = obj.attribute('weight');
-        end
-
-        function v = get.bias(obj)
-            v = obj.attribute('bias');
-        end
-
-        function v = get.weight_grad(obj)
-            v = obj.attribute('weight_grad');
-        end
-
-        function v = get.bias_grad(obj)
-            v = obj.attribute('bias_grad');
-        end
-
-        function v = get.eps(obj)
-            v = obj.attribute('eps');
-        end
+        function v = get.weight(obj), v = obj.attribute('weight'); end
+        function v = get.bias(obj), v = obj.attribute('bias'); end
+        function v = get.weight_grad(obj), v = obj.attribute('weight_grad'); end
+        function v = get.bias_grad(obj), v = obj.attribute('bias_grad'); end
+        function v = get.eps(obj), v = obj.attribute('eps'); end
 
         function varargout = forward(obj, varargin)
             %FORWARD  The Python method forward. Layer normalization over the last dimensions of `x` (shape (..., *normalized_shape)): each row is centred by its mean, divided by sqrt(variance + eps), then scaled by the weight and shifted by the bias when the layer has them. Returns float32 in x's shape; the input is kept for `backward`.

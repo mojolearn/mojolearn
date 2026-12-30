@@ -28,21 +28,10 @@ classdef Dropout2d < mojolearn.Model
             obj@mojolearn.Model('Dropout2d', varargin{:});
         end
 
-        function v = get.mask_(obj)
-            v = obj.attribute('mask_');
-        end
-
-        function v = get.p(obj)
-            v = obj.attribute('p');
-        end
-
-        function v = get.calls_(obj)
-            v = obj.attribute('calls_');
-        end
-
-        function v = get.training(obj)
-            v = obj.attribute('training');
-        end
+        function v = get.mask_(obj), v = obj.attribute('mask_'); end
+        function v = get.p(obj), v = obj.attribute('p'); end
+        function v = get.calls_(obj), v = obj.attribute('calls_'); end
+        function v = get.training(obj), v = obj.attribute('training'); end
 
         function varargout = train(obj, varargin)
             %TRAIN  The Python method train (keywords: mode). Set training mode (`mode=True`) or evaluation mode: in training mode a batch norm normalizes with the batch statistics and updates its running ones, and dropout zeroes channels; in evaluation mode the running statistics are used and dropout passes the input through. Returns the layer.

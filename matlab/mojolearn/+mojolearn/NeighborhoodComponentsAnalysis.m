@@ -32,17 +32,9 @@ classdef NeighborhoodComponentsAnalysis < mojolearn.Model
             obj@mojolearn.Model('NeighborhoodComponentsAnalysis', varargin{:});
         end
 
-        function v = get.components_(obj)
-            v = obj.attribute('components_');
-        end
-
-        function v = get.n_iter_(obj)
-            v = obj.attribute('n_iter_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
+        function v = get.components_(obj), v = obj.attribute('components_'); end
+        function v = get.n_iter_(obj), v = obj.attribute('n_iter_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
 
         function varargout = get_feature_names_out(obj, varargin)
             %GET_FEATURE_NAMES_OUT  The Python method get_feature_names_out (keywords: input_features). The names of the output columns of transform: 'neighborhoodcomponentsanalysis' followed by the column number from 0, one per row of components_. input_features is checked against the fitted features and not used. Raises NotFittedError before fit.

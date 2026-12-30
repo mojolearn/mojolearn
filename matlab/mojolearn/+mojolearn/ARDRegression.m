@@ -42,45 +42,16 @@ classdef ARDRegression < mojolearn.Model
             obj@mojolearn.Model('ARDRegression', varargin{:});
         end
 
-        function v = get.coef_(obj)
-            v = obj.attribute('coef_');
-        end
-
-        function v = get.intercept_(obj)
-            v = obj.attribute('intercept_');
-        end
-
-        function v = get.alpha_(obj)
-            v = obj.attribute('alpha_');
-        end
-
-        function v = get.n_iter_(obj)
-            v = obj.attribute('n_iter_');
-        end
-
-        function v = get.scores_(obj)
-            v = obj.attribute('scores_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
-
-        function v = get.lambda_(obj)
-            v = obj.attribute('lambda_');
-        end
-
-        function v = get.sigma_(obj)
-            v = obj.attribute('sigma_');
-        end
-
-        function v = get.X_offset_(obj)
-            v = obj.attribute('X_offset_');
-        end
-
-        function v = get.X_scale_(obj)
-            v = obj.attribute('X_scale_');
-        end
+        function v = get.coef_(obj), v = obj.attribute('coef_'); end
+        function v = get.intercept_(obj), v = obj.attribute('intercept_'); end
+        function v = get.alpha_(obj), v = obj.attribute('alpha_'); end
+        function v = get.n_iter_(obj), v = obj.attribute('n_iter_'); end
+        function v = get.scores_(obj), v = obj.attribute('scores_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
+        function v = get.lambda_(obj), v = obj.attribute('lambda_'); end
+        function v = get.sigma_(obj), v = obj.attribute('sigma_'); end
+        function v = get.X_offset_(obj), v = obj.attribute('X_offset_'); end
+        function v = get.X_scale_(obj), v = obj.attribute('X_scale_'); end
 
         function varargout = predict_std(obj, varargin)
             %PREDICT_STD  The Python method predict_std. The predictive mean and standard deviation for each row of X under the fitted posterior: the standard deviation includes the noise precision alpha_ and the posterior covariance sigma_ of the kept weights. Returns (y_std, y_mean), float32 of shape (n,) each; `predict(X, return_std=True)` returns them as (y_mean, y_std).

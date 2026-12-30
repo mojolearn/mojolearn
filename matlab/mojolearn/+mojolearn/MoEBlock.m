@@ -41,57 +41,19 @@ classdef MoEBlock < mojolearn.Model
             obj@mojolearn.Model('MoEBlock', varargin{:});
         end
 
-        function v = get.router(obj)
-            v = obj.attribute('router');
-        end
-
-        function v = get.gate_up_proj(obj)
-            v = obj.attribute('gate_up_proj');
-        end
-
-        function v = get.down_proj(obj)
-            v = obj.attribute('down_proj');
-        end
-
-        function v = get.router_logits_(obj)
-            v = obj.attribute('router_logits_');
-        end
-
-        function v = get.selected_experts_(obj)
-            v = obj.attribute('selected_experts_');
-        end
-
-        function v = get.routing_weights_(obj)
-            v = obj.attribute('routing_weights_');
-        end
-
-        function v = get.router_grad_(obj)
-            v = obj.attribute('router_grad_');
-        end
-
-        function v = get.gate_up_proj_grad_(obj)
-            v = obj.attribute('gate_up_proj_grad_');
-        end
-
-        function v = get.down_proj_grad_(obj)
-            v = obj.attribute('down_proj_grad_');
-        end
-
-        function v = get.D(obj)
-            v = obj.attribute('D');
-        end
-
-        function v = get.F(obj)
-            v = obj.attribute('F');
-        end
-
-        function v = get.E(obj)
-            v = obj.attribute('E');
-        end
-
-        function v = get.k(obj)
-            v = obj.attribute('k');
-        end
+        function v = get.router(obj), v = obj.attribute('router'); end
+        function v = get.gate_up_proj(obj), v = obj.attribute('gate_up_proj'); end
+        function v = get.down_proj(obj), v = obj.attribute('down_proj'); end
+        function v = get.router_logits_(obj), v = obj.attribute('router_logits_'); end
+        function v = get.selected_experts_(obj), v = obj.attribute('selected_experts_'); end
+        function v = get.routing_weights_(obj), v = obj.attribute('routing_weights_'); end
+        function v = get.router_grad_(obj), v = obj.attribute('router_grad_'); end
+        function v = get.gate_up_proj_grad_(obj), v = obj.attribute('gate_up_proj_grad_'); end
+        function v = get.down_proj_grad_(obj), v = obj.attribute('down_proj_grad_'); end
+        function v = get.D(obj), v = obj.attribute('D'); end
+        function v = get.F(obj), v = obj.attribute('F'); end
+        function v = get.E(obj), v = obj.attribute('E'); end
+        function v = get.k(obj), v = obj.attribute('k'); end
 
         function varargout = forward(obj, varargin)
             %FORWARD  The Python method forward. Route each token of `x` (shape (..., hidden_size)) to its top experts with the router, run the chosen experts' gated feed-forward and sum their outputs weighted by the routing weights. Returns float32 in x's shape and sets the routing attributes (the chosen experts and their weights) for inspection and for `backward`.

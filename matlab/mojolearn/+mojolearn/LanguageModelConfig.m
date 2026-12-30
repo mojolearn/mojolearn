@@ -36,37 +36,14 @@ classdef LanguageModelConfig < mojolearn.Model
             obj@mojolearn.Model('LanguageModelConfig', varargin{:});
         end
 
-        function v = get.n_tensors(obj)
-            v = obj.attribute('n_tensors');
-        end
-
-        function v = get.n_total(obj)
-            v = obj.attribute('n_total');
-        end
-
-        function v = get.native_shape(obj)
-            v = obj.attribute('native_shape');
-        end
-
-        function v = get.profile(obj)
-            v = obj.attribute('profile');
-        end
-
-        function v = get.parameter_names(obj)
-            v = obj.attribute('parameter_names');
-        end
-
-        function v = get.offsets(obj)
-            v = obj.attribute('offsets');
-        end
-
-        function v = get.parameter_shapes(obj)
-            v = obj.attribute('parameter_shapes');
-        end
-
-        function v = get.n_parameter_shape_ends(obj)
-            v = obj.attribute('_parameter_shape_ends');
-        end
+        function v = get.n_tensors(obj), v = obj.attribute('n_tensors'); end
+        function v = get.n_total(obj), v = obj.attribute('n_total'); end
+        function v = get.native_shape(obj), v = obj.attribute('native_shape'); end
+        function v = get.profile(obj), v = obj.attribute('profile'); end
+        function v = get.parameter_names(obj), v = obj.attribute('parameter_names'); end
+        function v = get.offsets(obj), v = obj.attribute('offsets'); end
+        function v = get.parameter_shapes(obj), v = obj.attribute('parameter_shapes'); end
+        function v = get.n_parameter_shape_ends(obj), v = obj.attribute('_parameter_shape_ends'); end
 
         function varargout = to_dict(obj, varargin)
             %TO_DICT  The Python method to_dict. The configuration's fields by name (batch, length, d_model, n_heads, n_kv, head_dim, intermediate, n_layers, vocab_size, chunked_lm_head_v2), each an integer (chunked_lm_head_v2 a bool), so that LanguageModelConfig(**d) builds the same configuration. Takes no input.

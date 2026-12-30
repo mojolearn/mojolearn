@@ -24,13 +24,8 @@ classdef BpeVocabularyTrainer < mojolearn.Model
             obj@mojolearn.Model('BpeVocabularyTrainer', varargin{:});
         end
 
-        function v = get.vocab_size(obj)
-            v = obj.attribute('vocab_size');
-        end
-
-        function v = get.min_frequency(obj)
-            v = obj.attribute('min_frequency');
-        end
+        function v = get.vocab_size(obj), v = obj.attribute('vocab_size'); end
+        function v = get.min_frequency(obj), v = obj.attribute('min_frequency'); end
 
         function varargout = train(obj, varargin)
             %TRAIN  The Python method train. Train a byte-level BPE vocabulary on `documents` (a list of str or bytes, at least one): starting from the 256 single bytes, the most frequent adjacent pair is merged, ties settled by a fixed rule, until vocab_size ranks exist or no pair occurs min_frequency times. Each document is pre-tokenized on its own, so their order does not change the result, and the same documents and settings give the same vocabulary on every machine. Returns a new TrainedBpeVocabulary.

@@ -25,17 +25,9 @@ classdef SequentialLR < mojolearn.Model
             obj@mojolearn.Model('SequentialLR', varargin{:});
         end
 
-        function v = get.last_epoch(obj)
-            v = obj.attribute('last_epoch');
-        end
-
-        function v = get.base_lrs(obj)
-            v = obj.attribute('base_lrs');
-        end
-
-        function v = get.optimizer(obj)
-            v = obj.attribute('optimizer');
-        end
+        function v = get.last_epoch(obj), v = obj.attribute('last_epoch'); end
+        function v = get.base_lrs(obj), v = obj.attribute('base_lrs'); end
+        function v = get.optimizer(obj), v = obj.attribute('optimizer'); end
 
         function varargout = step(obj, varargin)
             %STEP  The Python method step. Advance one epoch: the schedule of the current milestone steps (and starts at its epoch 0 at its milestone); each parameter group's rate is written into the optimizer. Returns None.

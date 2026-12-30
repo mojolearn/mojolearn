@@ -31,29 +31,12 @@ classdef DummyClassifier < mojolearn.Model
             obj@mojolearn.Model('DummyClassifier', varargin{:});
         end
 
-        function v = get.classes_(obj)
-            v = obj.attribute('classes_');
-        end
-
-        function v = get.class_prior_(obj)
-            v = obj.attribute('class_prior_');
-        end
-
-        function v = get.n_classes_(obj)
-            v = obj.attribute('n_classes_');
-        end
-
-        function v = get.n_outputs_(obj)
-            v = obj.attribute('n_outputs_');
-        end
-
-        function v = get.n_classes_per_output_(obj)
-            v = obj.attribute('n_classes_per_output_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
+        function v = get.classes_(obj), v = obj.attribute('classes_'); end
+        function v = get.class_prior_(obj), v = obj.attribute('class_prior_'); end
+        function v = get.n_classes_(obj), v = obj.attribute('n_classes_'); end
+        function v = get.n_outputs_(obj), v = obj.attribute('n_outputs_'); end
+        function v = get.n_classes_per_output_(obj), v = obj.attribute('n_classes_per_output_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
 
         function varargout = predict_log_proba(obj, varargin)
             %PREDICT_LOG_PROBA  The Python method predict_log_proba. The natural logarithm of predict_proba(X), of the same shape; -inf where a probability is 0. Raises NotFittedError before fit.

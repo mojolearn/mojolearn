@@ -41,24 +41,10 @@ classdef PhenoGraph < mojolearn.Model
             obj@mojolearn.Model('PhenoGraph', varargin{:});
         end
 
-        function v = get.labels_(obj)
-            v = obj.attribute('labels_');
-        end
-
-        function v = get.n_communities_(obj)
-            v = obj.attribute('n_communities_');
-        end
-
-        function v = get.Q_(obj)
-            v = obj.attribute('Q_');
-        end
-
-        function v = get.n_iterations_(obj)
-            v = obj.attribute('n_iterations_');
-        end
-
-        function v = get.graph_(obj)
-            v = obj.attribute('graph_');
-        end
+        function v = get.labels_(obj), v = obj.attribute('labels_'); end
+        function v = get.n_communities_(obj), v = obj.attribute('n_communities_'); end
+        function v = get.Q_(obj), v = obj.attribute('Q_'); end
+        function v = get.n_iterations_(obj), v = obj.attribute('n_iterations_'); end
+        function v = get.graph_(obj), v = obj.attribute('graph_'); end
     end
 end

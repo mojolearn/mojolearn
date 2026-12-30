@@ -45,41 +45,15 @@ classdef Worker < mojolearn.Model
             obj@mojolearn.Model('Worker', varargin{:});
         end
 
-        function v = get.name(obj)
-            v = obj.attribute('name');
-        end
-
-        function v = get.shards(obj)
-            v = obj.attribute('shards');
-        end
-
-        function v = get.chained(obj)
-            v = obj.attribute('chained');
-        end
-
-        function v = get.retain_gradients(obj)
-            v = obj.attribute('retain_gradients');
-        end
-
-        function v = get.n_parameters(obj)
-            v = obj.attribute('_parameters');
-        end
-
-        function v = get.n_m(obj)
-            v = obj.attribute('_m');
-        end
-
-        function v = get.n_v(obj)
-            v = obj.attribute('_v');
-        end
-
-        function v = get.n_flags(obj)
-            v = obj.attribute('_flags');
-        end
-
-        function v = get.n_lr(obj)
-            v = obj.attribute('_lr');
-        end
+        function v = get.name(obj), v = obj.attribute('name'); end
+        function v = get.shards(obj), v = obj.attribute('shards'); end
+        function v = get.chained(obj), v = obj.attribute('chained'); end
+        function v = get.retain_gradients(obj), v = obj.attribute('retain_gradients'); end
+        function v = get.n_parameters(obj), v = obj.attribute('_parameters'); end
+        function v = get.n_m(obj), v = obj.attribute('_m'); end
+        function v = get.n_v(obj), v = obj.attribute('_v'); end
+        function v = get.n_flags(obj), v = obj.attribute('_flags'); end
+        function v = get.n_lr(obj), v = obj.attribute('_lr'); end
 
         function varargout = run(obj, varargin)
             %RUN  The Python method run. Connect to the coordinator at address (retrying for connect_timeout seconds) and serve it until it says done: each step, compute the gradients of this worker's logical shards from batches on its trainer (folding them along the chain when chained is True, else sending them), apply the agreed folded gradient with the step's learning rate (lr_for_step, or the trainer's), and commit the step: its losses and hashes are kept for drain_events, appended to log_path when given, checked against expected_commits when given, and a checkpoint is written to checkpoint_dir after the steps in checkpoint_steps. Returns the number of steps committed. Raises CrossVendorMismatch when a committed step differs from expected_commits or the coordinator refuses the group, and an error when a frame waits past timeout.

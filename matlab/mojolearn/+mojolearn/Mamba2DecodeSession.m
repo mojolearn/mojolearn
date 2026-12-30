@@ -23,13 +23,8 @@ classdef Mamba2DecodeSession < mojolearn.Model
             obj@mojolearn.Model('Mamba2DecodeSession', varargin{:});
         end
 
-        function v = get.state(obj)
-            v = obj.attribute('state');
-        end
-
-        function v = get.is_open(obj)
-            v = obj.attribute('is_open');
-        end
+        function v = get.state(obj), v = obj.attribute('state'); end
+        function v = get.is_open(obj), v = obj.attribute('is_open'); end
 
         function varargout = step(obj, varargin)
             %STEP  The Python method step. Decode one token per sequence on the session's resident block and state: `x` of shape (B, 1, d_model) or (B, d_model), B the state's batch size. Returns the block's output for that token, float32 in the shape of `x`, and advances the held state.

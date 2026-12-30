@@ -2224,6 +2224,9 @@ _MEMBER_OPEN = re.compile(r"^    [^ /].*[^=] \{$")
 _TEMPLATE_HEAD = re.compile(r"^    template <.*>$")
 #: the most statements fold_bodies puts on one line (a fit's `fit_with(...); return *this;`)
 _FOLD_STATEMENTS = 3
+#: the same for a class of functions.hpp whose members differ in their data alone (a frozen distribution's methods, an
+#: object's): the held values set, the method's row and table, its one call
+_FOLD_ROWS = 7
 
 
 def _simple_statement(body):
@@ -2232,7 +2235,7 @@ def _simple_statement(body):
             and body.count("{") == body.count("}"))
 
 
-def fold_bodies(lines):
+def fold_bodies(lines, statements=_FOLD_STATEMENTS):
     """THE ONE-LINE MEMBERS (lane thin6-g1, decided item 7): every member function of a generated class whose body is
     at most three simple statements (or empty) is written on its signature's line, `sig { s1; s2; }` (`sig {}`), and a
     `template <...>` head joins the line it heads, as the accessors already were: the same declarations, a third of
@@ -2252,7 +2255,7 @@ def fold_bodies(lines):
             continue
         if opens:
             n = 1
-            while n <= _FOLD_STATEMENTS and i + n < len(lines) and _simple_statement(lines[i + n]):
+            while n <= statements and i + n < len(lines) and _simple_statement(lines[i + n]):
                 n += 1
             if 1 < n and i + n < len(lines) and lines[i + n] == "    }":
                 out.append("%s %s }" % (line, " ".join(b.strip() for b in lines[i + 1:i + n])))
@@ -2568,11 +2571,11 @@ def python_signature(f):
     return "%s(%s)" % (f["name"], ", ".join(parts))
 
 
-#: how a function's one number is read from its answer, by the C++ type it returns (a rank-0 field's value is its entry's
+#: how a function's one number is read from its call, by the C++ type it returns (a rank-0 field's value is its entry's
 #: `number`, whatever its dtype)
-RANK_ZERO_TYPES = {"double": "answer.scalar(std::size_t{0})",
-                   "std::int64_t": "static_cast<std::int64_t>(answer.scalar(std::size_t{0}))",
-                   "bool": "answer.scalar(std::size_t{0}) != 0.0"}
+RANK_ZERO_TYPES = {"double": "%s.scalar(std::size_t{0})",
+                   "std::int64_t": "static_cast<std::int64_t>(%s.scalar(std::size_t{0}))",
+                   "bool": "%s.scalar(std::size_t{0}) != 0.0"}
 
 
 def rank_zero_type(output):
@@ -2624,7 +2627,6 @@ def function_lines(f, scope_names, scope, mode=None):
             out.append("/// The parameters of %s (Python's names); a field left unset is not sent: the core's default "
                        "applies." % f["name"])
             out += params_struct(f, value_params, struct, "", "%s::%s" % (scope, struct))
-            out.append("")
     arrays = {a["name"]: a for a in f["arrays"]}
     in_signature = [s["name"] for s in f["signature"] if s["array"]]
     order = in_signature + [a["name"] for a in f["arrays"] if a["name"] not in in_signature]
@@ -2704,18 +2706,18 @@ def function_lines(f, scope_names, scope, mode=None):
     written = (" (given out=, it is written there and the array returned is empty)" if one is not None
                and any(p["dst_of"] == one["name"] for p in dst_params) else "")
     answers = OBJECT_ANSWERS.get(f["path"])
+    # `tail`: the wrapper's last statement, %s the call (FunctionTable::run)
     if answers is not None:
         # lane w779 (plan.object_answers: make_interp_spline and its like): the object that holds the outputs, whose rules
         # read the values given
         ret = cpp_name(answers["makes"], "object")
-        tail = ("    static const detail::ObjectRow row%s;\n    return %s::answered(row, values, std::move(answer));" % (
-            object_row(answers), ret))
+        tail = "return %s::answered(row, values, %%s);" % ret
         returns = "the %s that holds %s (array(\"c\"))" % (ret, ", ".join(o["name"] for o in outputs))
     elif one is not None and (one["kind"] == "scalar" or rank_zero_type(one) is not None):
         # audit w1033a: one number the core answers in a RESULT because it may carry warnings (log_loss,
         # brier_score_loss) is the same number to the caller: a rank-0 field's value is its entry's `number`
         ret = "double" if one["kind"] == "scalar" else rank_zero_type(one)
-        tail = "    return %s;" % RANK_ZERO_TYPES[ret]
+        tail = "return %s;" % RANK_ZERO_TYPES[ret]
         returns = "the %s %s" % ("flag" if ret == "bool" else "number", one["name"])
     elif one is not None and one["kind"] == "state" and not one.get("list"):
         # audit w632a (read_h5ad's adata, import_model's program, importers.onnx.read's graph): ONE new state, the
@@ -2724,32 +2726,32 @@ def function_lines(f, scope_names, scope, mode=None):
         # model (Model's move-only rule), made once per call from the state the RESULT already holds: no data copied
         cls = state_class(one)
         ret = "::mojolearn::%s" % cls if cls else "Estimator"
-        tail = "    return answer.take_model<%s>(%s);" % (ret, cstr(one["name"]))
+        tail = "return %%s.take_model<%s>(%s);" % (ret, cstr(one["name"]))
         returns = "the new %s %s" % (cls or "model (of its own class)", one["name"])
     elif one is not None and (one["kind"] == "state" or str(one.get("dtype")).upper() == "ESTIMATOR"):
         # ABI 11 (a function Python returns an estimator from: from_nmtran, check_cv, get_scorer): NEW states the caller
         # owns, as models of their own classes (an AnyArray of their handles would leave them unowned)
-        ret, tail = "std::vector<Estimator>", "    return answer.take_models(%s);" % cstr(one["name"])
+        ret, tail = "std::vector<Estimator>", "return %%s.take_models(%s);" % cstr(one["name"])
         returns = "the new models %s (each of its own class)" % one["name"]
     elif one is not None and one["kind"] in ("array", "data") and str(one.get("dtype")).upper() == "TEXT":
-        ret, tail = "std::vector<std::string>", "    return answer.texts(%s);" % cstr(one["name"])
+        ret, tail = "std::vector<std::string>", "return %%s.texts(%s);" % cstr(one["name"])
         returns = "the texts %s" % one["name"]
     elif one is not None and one["kind"] in ("array", "data") and one.get("text") in ("utf8", "json", "json_tuple"):
         # lane thin3-g1 (row 32): a U8 output of UTF-8 / JSON text, which the core answers as ONE TEXT value (its
         # trailing NULs dropped): that text (a JSON document's text: parsing it is the caller's)
-        ret, tail = "std::string", "    return answer.take_text(0);"
+        ret, tail = "std::string", "return %s.take_text(0);"
         returns = "the %s text %s" % ("JSON" if one.get("text") != "utf8" else "UTF-8", one["name"])
     elif (one is not None and one["kind"] in ("array", "data") and not one.get("list") and not one.get("per_item")
           and not one.get("sparse")):
         # (lane last-g1: a "per_item" output, resample's `resampled`, is a LIST the core answers nested, or with
         # "one_item_itself" the one array itself: Outputs below, read by name; take(0) read a list's first entry only)
-        ret, tail = "AnyArray", "    return answer.take(0);"
+        ret, tail = "AnyArray", "return %s.take(0);"
         returns = "the array %s (%s %s)%s" % (one["name"], one.get("dtype"), one.get("shape"), written)
     elif not outputs:
-        ret, tail = "void", "    (void)answer;"
+        ret, tail = "void", "(void)%s;"
         returns = "nothing"
     else:
-        ret, tail = "Outputs", "    return answer;"
+        ret, tail = "Outputs", "return %s;"
         sizes = set(f.get("sizes_outputs") or [])
         returns = "the outputs by name: %s" % ", ".join(
             "%s (%s%s%s%s)" % (o["name"], o["kind"], ", when given" if o.get("conditional") else "",
@@ -2773,7 +2775,7 @@ def function_lines(f, scope_names, scope, mode=None):
         # lane w620c (function_reason): a required in-place array is the caller's own, written by the core
         out.append("/// %s: written IN PLACE by the core (pass your own writable arrays: each InOut views it)." %
                    ", ".join(written))
-    out.append("inline %s %s(%s) {" % (ret, name, ", ".join(params)))
+    head = "inline %s %s(%s) {" % (ret, name, ", ".join(params))
     # (lane behind-c-a, E4: no `follows` argument: mojolearn_function_call_form answers an output whose dtype follows
     # an input array's in it, matmul's product; lane w630a: no `by_key` argument, genfix4 G4-1's one RESULT field per
     # key, deleted with read_h5ad's `elements`)
@@ -2783,74 +2785,43 @@ def function_lines(f, scope_names, scope, mode=None):
         # lane forms-a (plan.container_of): outputs in a container (Entry::items / rows) or cut by their lengths
         # (Entry::parts), presented once per call (FunctionTable::apply_forms)
         words = ", {%s}" % ", ".join(forms)
-    out.append("    static const detail::FunctionTable table(%s%s);  // found once per process" % (cstr(f["path"]),
-                                                                                                words))
+    body = ["static const detail::FunctionTable table(%s%s);" % (cstr(f["path"]), words)]  # (found once per process)
     if mode == "array" and not dst_params:
         # thin-g1 audit: only a float32 / float64 / int32 / int64 array is the source's own array path (Python's, the
         # Rust and Go runtimes'); any other array (a bool one) is ONE ARRAY node of a TREE, as it was before the lane
         # (lane w669, task L2 (B): a TEXT array, a std::vector<std::string> given as the Input, is the source's own
         # path too: the core's text digest, the same as Python's digest of the list)
         src = argname[filled[0]]
-        out.append("    if (%s.dtype() != MOJOLEARN_DTYPE_F32 && %s.dtype() != MOJOLEARN_DTYPE_F64 && "
-                   "%s.dtype() != MOJOLEARN_DTYPE_I32 && %s.dtype() != MOJOLEARN_DTYPE_I64 && "
-                   "%s.dtype() != MOJOLEARN_DTYPE_TEXT) {" % ((src,) * 5))
+        body.append("if (%s.dtype() != MOJOLEARN_DTYPE_F32 && %s.dtype() != MOJOLEARN_DTYPE_F64 && "
+                    "%s.dtype() != MOJOLEARN_DTYPE_I32 && %s.dtype() != MOJOLEARN_DTYPE_I64 && "
+                    "%s.dtype() != MOJOLEARN_DTYPE_TEXT) {" % ((src,) * 5))
         # (the TREE overload: declared above the array overload, defined just below it)
-        out.append("        return %s(Value::array_item(%s)%s, keywords);" % (name, src, ", params" if struct else ""))
-        out.append("    }")
+        body.append("    return %s(Value::array_item(%s)%s, keywords);" % (name, src, ", params" if struct else ""))
+        body.append("}")
     if mode == "tree":
         # ONE TREE of the value (held for the call: the pack borrows its node words), its arrays the items list
-        out.append("    const Value tree_ = Value::tree_of(%s);" % tree_arg)
-    if order and listed:
-        # one key and view per item, built once per call (a named item's key "<list>.<name>" kept beside it)
-        out.append("    std::vector<const char *> names;")
-        out.append("    std::vector<Input> arrays;")
-        out.append("    std::vector<std::string> keys;")
-        sizes = []
-        for a in order:
-            arg = argname[a]
-            sizes.append("%s.size()" % arg if arrays[a].get("list") or arrays[a].get("named") else "1")
-        out.append("    const std::size_t count = %s;" % " + ".join(sizes))
-        out.append("    names.reserve(count);")
-        out.append("    arrays.reserve(count);")
-        out.append("    keys.reserve(count);  // no reallocation: each key's c_str stays put")
-        for a in order:
-            arg = argname[a]
-            # lane last-g1 (core11): an item named "" is an UNNAMED item (Python's positional resample(*arrays)), sent
-            # under the bare list key; an absent item (Input(): Python's None) is sent as no array (Input::none_item,
-            # NULL data), so the core refuses it in the list's words (none_item_text) or takes it, never dropped here
-            if arrays[a].get("named"):
-                out.append("    for (const auto &item : %s) {" % arg)
-                out.append("        keys.push_back(item.first.empty() ? std::string(%s) : std::string(%s) + \".\" + "
-                           "item.first);" % (cstr(a), cstr(a)))
-                out.append("        names.push_back(keys.back().c_str());")
-                out.append("        arrays.push_back(item.second.present() ? item.second : Input::none_item());")
-                out.append("    }")
-            elif arrays[a].get("list"):
-                out.append("    for (const Input &item : %s) {" % arg)
-                out.append("        names.push_back(%s);" % cstr(a))
-                out.append("        arrays.push_back(item.present() ? item : Input::none_item());")
-                out.append("    }")
-            else:
-                out.append("    names.push_back(%s);" % cstr(a))
-                out.append("    arrays.push_back(%s);" % arg)
-    elif order:
-        out.append("    static const char *const names[] = {%s};" % ", ".join(cstr(a) for a in order))
-        out.append("    const Input arrays[] = {%s};" % ", ".join(argname[a] for a in order))
-    if struct:
-        out.append("    detail::Pack values = params.pack();")
-    else:
-        out.append("    detail::Pack values;")
-    out.append("    values.add_all(keywords);")
+        body.append("const Value tree_ = Value::tree_of(%s);" % tree_arg)
+    values = "detail::with(%s, keywords)" % ("params.pack()" if struct else "detail::Pack()")
+    if mode == "tree" or answers is not None:
+        # (read again after the pack is made: the tree's value added to it, or an object's rules over the values given)
+        body.append("%sdetail::Pack values = %s;" % ("" if mode == "tree" else "const ", values))
+        values = "values"
     if mode == "tree":
-        out.append("    values.add(%s, tree_);" % cstr(filled[1]))
+        body.append("values.add(%s, tree_);" % cstr(filled[1]))
+    if answers is not None:
+        body.append("static const detail::ObjectRow row%s;" % object_row(answers))
     if order and listed:
-        out.append("    Outputs answer = table.call(names.data(), arrays.data(), arrays.size(), values%s);" % given)
-    elif order:
-        out.append("    Outputs answer = table.call(names, arrays, %d, values%s);" % (len(order), given))
+        # one key and view per item, in order (detail::ArrayList: an unnamed item, an absent one)
+        call = "table.run_lists(detail::ArrayList()%s, %s%s)" % ("".join(".%s(%s, %s)" % (
+            "named" if arrays[a].get("named") else "list" if arrays[a].get("list") else "one", cstr(a), argname[a])
+            for a in order), values, given)
     else:
-        out.append("    Outputs answer = table.call(nullptr, nullptr, 0, values%s);" % given)
-    out.append(tail)
-    out.append("}")
+        call = "table.run({%s}, {%s}, %s%s)" % (", ".join(cstr(a) for a in order), ", ".join(argname[a] for a in order),
+                                               values, given)
+    body.append(tail % call)
+    # a wrapper that is its table and one call is one line; one with more to do keeps a statement a line
+    out += (["%s %s }" % (head, " ".join(body))] if len(body) == 2 else
+            [head] + ["    " + statement for statement in body] + ["}"])
     out += record_overload(f, name, ret, order, arrays, argname, params, filled, listed)
     if mode is None:
         # the forms test's typed call (forms_typed_cpp): the wrapper's scope and name, its arrays in their positional
@@ -2894,8 +2865,7 @@ def record_overload(f, name, ret, order, arrays, argname, params, filled, listed
     call = "%s(%s)" % (name, ", ".join(args))
     return ["/// %s with `%s` given as a RECORD of its parts (%s: read_smiles' outputs), each part it holds sent "
             "under its name and the whole not given." % (name, whole, ", ".join(parts)),
-            "inline %s %s(%s) {" % (ret, name, ", ".join(formals)),
-            "    %s%s;" % ("" if ret == "void" else "return ", call), "}"]
+            "inline %s %s(%s) { %s%s; }" % (ret, name, ", ".join(formals), "" if ret == "void" else "return ", call)]
 
 
 def open_namespaces(path):
@@ -2950,6 +2920,7 @@ def functions_hpp(plans, top, scopes, left_functions=None):
     OBJECT_ANSWERS.update(plan.object_answers(offered))
     before = len(out)  # (where the objects go: ahead of the functions, whose wrappers answer some)
     bodies = plan.method_bodies(offered)  # (their class finds them by their path itself: no wrapper, no params struct)
+    opened = []  # the namespaces the functions of one module, one after another, stand in
     for f in offered:
         if f["path"] in bodies:
             continue
@@ -2961,14 +2932,13 @@ def functions_hpp(plans, top, scopes, left_functions=None):
         except (Refused, KeyError) as why:
             if left_functions is not None:
                 left_functions.add(f["path"])
-            out += ["", "// LEFT: %s: %s" % (f["path"], comment(why))]
+            out += close_namespaces(opened) + ["", "// LEFT: %s: %s" % (f["path"], comment(why))]
+            opened = []
             continue
-        out.append("")
-        out += open_namespaces(path)
-        out.append("")
-        out += body
-        out.append("")
-        out += close_namespaces(path)
+        if path != opened:
+            out += close_namespaces(opened) + [""] + open_namespaces(path)
+            opened = path
+        out += [""] + body
         if f["path"] == "check" and not f.get("module"):
             # genfix3 G3-3: the check of a RESULT OBJECT (Python's OptimizeResult ... .check()): estimator None and the
             # result object's class name; the core's report says why nothing is compared, in its words
@@ -2978,6 +2948,7 @@ def functions_hpp(plans, top, scopes, left_functions=None):
                     "inline std::string check_result_object(const std::string &result_class) {",
                     "    check_params params_;", "    params_.estimator = Value();",
                     "    params_.result_class = Value(result_class);", "    return check(Input(), {}, params_);", "}"]
+    out += close_namespaces(opened)
     made = [f for f in offered if f["path"] in TYPED_FORMS["functions"] or f["path"] in bodies]
     for module, (_holds, fs) in plan.frozen_modules(made).items():
         try:
@@ -3236,9 +3207,8 @@ def session_functions_hpp(plans):
                 formals.append("const %s &params = %s()" % (struct, struct))
                 values = "params.pack<Keywords>()"
             formals.append("const Keywords &keywords = Keywords()")
-            out.append("    /// As ::%s::%s." % (r["scope"], r["name"]))
-            out.append("    SessionAnswer %s(%s) const { return call_(%s, {%s}, %s, keywords); }" % (
-                r["name"], ", ".join(formals), cstr(f["path"]), ", ".join(given), values))
+            out.append("    SessionAnswer %s(%s) const { return call_(%s, {%s}, %s, keywords); }  ///< As ::%s::%s." % (
+                r["name"], ", ".join(formals), cstr(f["path"]), ", ".join(given), values, r["scope"], r["name"]))
         out += ["};", ""]
     out += ["} // namespace session_functions", ""]
     for root in SESSION_ROOTS:
@@ -3263,13 +3233,14 @@ def frozen_law_lines(module, law, functions, top, scopes):
     member = {a: "dist.%s_" % formal.split("=")[0].split("&")[-1].strip()
               for (a, _kind), formal in zip(held["order"], held["formals"])}
     call = [member[source[a]] if a in source else "Input()" for a, _kind in rec["order"]]
-    body = ["    %s params;" % rec["struct"], "    params.%s = %s;" % (field_name(law["text"], False), cstr(law["name"]))]
-    body += ["    params.%s = dist.params_.%s;" % (fd, fd) for fd in held["fields"] if fd in rec["fields"]]
+    body = ["%s params;" % rec["struct"], "params.%s = %s;" % (field_name(law["text"], False), cstr(law["name"]))]
+    body += ["params.%s = dist.params_.%s;" % (fd, fd) for fd in held["fields"] if fd in rec["fields"]]
+    body.append("return %s(%s);" % (rec["name"], ", ".join(call + ["params"])))
     return [""] + open_namespaces(path) + [
         "", "/// %s of the frozen %s: the distribution with its parameters, shift and scale. The arrays are read by this "
         "call alone." % (rec["name"], module),
-        "inline %s %s(const ::%s::frozen &dist) {" % (rec["ret"], rec["name"], held["scope"])] + body + [
-        "    return %s(%s);" % (rec["name"], ", ".join(call + ["params"])), "}", ""] + close_namespaces(path)
+        "inline %s %s(const ::%s::frozen &dist) { %s }" % (rec["ret"], rec["name"], held["scope"], " ".join(body)),
+        ""] + close_namespaces(path)
 
 
 def frozen_lines(module, fs, top, scopes):
@@ -3336,8 +3307,7 @@ def frozen_lines(module, fs, top, scopes):
                     " and the fields %s of its params struct" % ", ".join(own_fields) if own_fields else "")
                     if own else ""),
                 "    %s %s(%s) const {" % (rec["ret"], rec["name"], ", ".join(own))] + body + ["    }"]
-    out += ["};", ""] + close_namespaces(path)
-    return out
+    return trail_docs(fold_bodies(out, _FOLD_ROWS)) + ["};", ""] + close_namespaces(path)
 
 
 #: lane w779: {path: its object row} of the functions that answer an object (plan.object_answers), set by functions_hpp
@@ -3442,7 +3412,7 @@ def object_lines(o, top, scopes, later=None):
            "        static const detail::ObjectRow row%s;" % object_row(o),
            "        Arrays arrays;"] + lays + ["        take(row, arrays, params);"]
     if o["fit"]:
-        out += ["        static const detail::FunctionTable table(%s);  // found once per process" % cstr(o["fit"]["path"]),
+        out += ["        static const detail::FunctionTable table(%s);" % cstr(o["fit"]["path"]),  # (found once per process)
                 "        fit(row, table, arrays);"]
     out.append("    }")
     if o["makes"] == o["name"]:
@@ -3483,7 +3453,7 @@ def object_lines(o, top, scopes, later=None):
                             cstr(a["name"]), cstr(a["argument"]), "true" if a["held"] else "false") for a in own_values),
                         keeps[0], keeps[1], rule_words(m["sets"]),
                         name_words([a["argument"] for a in m["own"] if a["replaces"]]), name_words(m["drops"])),
-                    "        static const detail::FunctionTable table(%s);  // found once per process" % cstr(f["path"])]
+                    "        static const detail::FunctionTable table(%s);" % cstr(f["path"])]  # (found once per process)
             into += lent
             given = "method, table, %s, %s" % ("own" if given is None else "Arrays" + given,
                                                "params" if own_values else "Keywords()")
@@ -3512,7 +3482,7 @@ def object_lines(o, top, scopes, later=None):
                 "        %s made{detail::Unmade()};" % cls, "        static_cast<detail::HeldFit &>(made) = from;",
                 "        made.become(method, table, own, params);", "        return made;", "    }",
                 "", "protected:", "    explicit %s(detail::Unmade) {}" % cls]
-    out += ["};", ""] + close_namespaces(path)
+    out = trail_docs(fold_bodies(out, _FOLD_ROWS)) + ["};", ""] + close_namespaces(path)
     if later is None:
         return out + behind
     later += behind

@@ -31,21 +31,10 @@ classdef SequentialFeatureSelector < mojolearn.Model
             obj@mojolearn.Model('SequentialFeatureSelector', varargin{:});
         end
 
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
-
-        function v = get.n_features_to_select_(obj)
-            v = obj.attribute('n_features_to_select_');
-        end
-
-        function v = get.support_(obj)
-            v = obj.attribute('support_');
-        end
-
-        function v = get.numeric_mode_(obj)
-            v = obj.attribute('numeric_mode_');
-        end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
+        function v = get.n_features_to_select_(obj), v = obj.attribute('n_features_to_select_'); end
+        function v = get.support_(obj), v = obj.attribute('support_'); end
+        function v = get.numeric_mode_(obj), v = obj.attribute('numeric_mode_'); end
 
         function varargout = get_support(obj, varargin)
             %GET_SUPPORT  The Python method get_support. Which input columns the selection keeps: a bool vector of n_features_in_ values; with indices=True, the kept columns' positions, ascending. Raises NotFittedError before fit.

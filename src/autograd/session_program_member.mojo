@@ -33,6 +33,7 @@ from autograd.autograd_program_control_run import control_state_view
 from autograd.autograd_program_run import imported_declared_shape, imported_input_shape
 from autograd.batch_source import ProgramTrainingSource, batch_source_part_of
 from autograd.control_checkpoint import control_save
+from autograd.function_lend import fn_lends  # lane w1122: whether two sessions' executors run on the one shared context
 from autograd.ops_api import OpsSession, OPS_HOST, OPS_DEVICE
 from autograd.program import OpsProgram, PROGRAM_IN_IDS, shape_text
 from autograd.program_control import control_prepare, control_prepare_of, control_run
@@ -43,6 +44,7 @@ from autograd.program_io import ProgramInput, HostArray
 from autograd.program_optimize import program_optimize
 from autograd.program_save import program_save_verified
 from autograd.program_tools import program_op_name
+from autograd.op_declared import op_family, op_family_name  # lane w1122: what an operation declares (inspect's rows)
 from autograd.program_training_checkpoint import program_training_save_at  # lane driver-gaps
 from autograd.rankn import ShapeN
 from autograd.session_op_admit import SessionArgs, SessionArrays, SessionSink
@@ -521,6 +523,23 @@ def _json_shapes(mut doc: JsonDoc, shapes: List[ShapeN]) -> Int:
 # ---------------------------------------------------------------- the methods
 
 
+def _device_words_copy[E: Exec](mut ex: E, dst: FP, src_ex: E, src: FP, n: Int) raises:
+    """`n` words at `src`, a buffer of the executor `src_ex`, into `dst`, a buffer of `ex`, DEVICE TO DEVICE (lane w1122):
+    both executors run on the one shared context (the caller asked `fn_lends` of each), so the copy is queued on the one
+    queue behind the work that writes the source, and nothing waits and nothing crosses to the host. The views are the
+    executors' own (`DeviceExec._find`, `_sub`), released once the copy is queued, as `DeviceExec.download_async` releases
+    its own. A host executor compiles nothing of it. Once per brought parameter."""
+    comptime if E.IS_DEVICE:
+        var from_found = rebind[DeviceExec](src_ex)._find(src, n)
+        var from_view = rebind[DeviceExec](src_ex)._sub(from_found[0], from_found[1], n)
+        var to_found = rebind[DeviceExec](ex)._find(dst, n)
+        var to_view = rebind[DeviceExec](ex)._sub(to_found[0], to_found[1], n)
+        var ctx = rebind[DeviceExec](ex).ctx.copy()
+        ctx.enqueue_copy(dst_buf=to_view, src_buf=from_view)
+        _ = to_view^
+        _ = from_view^
+
+
 def _component[E: Exec & Movable & Deinitable](
     s: Pointer[OpsSession[E], MutUntrackedOrigin], handle: Int, owner: Int, what: String, mut brought: List[Int],
 ) raises -> OpsProgram:
@@ -534,23 +553,40 @@ def _component[E: Exec & Movable & Deinitable](
         return s[].program(slot[].pid)
     var other = _session_ptr[E](_owner_slot(slot))
     var p = other[].program(slot[].pid)
+    # lane w1122 (the planner's inventory, A2): BOTH SESSIONS HOLD THE PARAMETER ON THE DEVICE. Where their executors run
+    # on the one shared context (`fn_lends`: core/session_context.mojo), each parameter goes device to device
+    # (`_device_words_copy`), queued behind the work that wrote it: no wait and no host crossing. Before, each one came to
+    # the host (a wait and a download of the other session, each behind a wait of its own that the download made again)
+    # and went up again (an upload of this one), at every call. Any other pair of executors, and the CPU library, copy
+    # through host words as before, less that second wait. One test a call
+    var there = False
+    comptime if E.IS_DEVICE:
+        there = fn_lends(other[].ex) and fn_lends(s[].ex)
     for j in range(len(p.params)):  # driver-loop: over the component's parameters
         if other[].is_state(p.params[j]):
             raise Error("ValueError: control and training components must belong to the same session")
         var at = other[]._slot(p.params[j])
         var count = p.param_shapes[j].count()
-        var words = List[Float32](length=count, fill=0.0)
-        other[].ex.sync()
-        other[].ex.download(FP(unsafe_from_address=Int(words.unsafe_ptr())), FP(unsafe_from_address=other[].owned[at]), count)
-        var rows = other[].rows[at]
-        var cols = other[].cols[at]
         var held = 0
-        if other[].int_words[at]:
-            held = s[].upload_ids(CastIn(Int(words.unsafe_ptr()), CAST_KIND_SIGNED, 4, rows, cols, cols * 4, 4),
-                                  p.param_shapes[j])
+        if there:
+            var buf = s[].ex.alloc(count)
+            try:
+                _device_words_copy(s[].ex, buf, other[].ex, FP(unsafe_from_address=other[].owned[at]), count)
+            except error:
+                s[].ex.free(buf)
+                raise error^
+            held = s[].own_words(buf, p.param_shapes[j], other[].int_words[at])
         else:
-            held = s[].upload_nd(CastIn.f32_c(Int(words.unsafe_ptr()), rows, cols), p.param_shapes[j], False)
-        _ = len(words)  # read through its address by the upload
+            var words = List[Float32](length=count, fill=0.0)
+            other[].ex.download(FP(unsafe_from_address=Int(words.unsafe_ptr())), FP(unsafe_from_address=other[].owned[at]), count)
+            var rows = other[].rows[at]
+            var cols = other[].cols[at]
+            if other[].int_words[at]:
+                held = s[].upload_ids(CastIn(Int(words.unsafe_ptr()), CAST_KIND_SIGNED, 4, rows, cols, cols * 4, 4),
+                                      p.param_shapes[j])
+            else:
+                held = s[].upload_nd(CastIn.f32_c(Int(words.unsafe_ptr()), rows, cols), p.param_shapes[j], False)
+            _ = len(words)  # read through its address by the upload
         brought.append(held)
         p.params[j] = held
     return p^
@@ -669,6 +705,8 @@ def _program_method[E: Exec & Movable & Deinitable, KIND: Int](
             json_put(doc, row, "value", json_add_int(doc, p.n_in + k))
             json_put(doc, row, "op", json_add_string(doc, program_op_name(p.code[k])))
             json_put(doc, row, "code", json_add_int(doc, p.code[k]))
+            # lane w1122: the family that owns the operation, as the planner reads it (autograd/op_declared.mojo)
+            json_put(doc, row, "family", json_add_string(doc, op_family_name(op_family(p.code[k]))))
             var args = json_add_array(doc)
             for j in range(p.a_at[k], p.a_at[k + 1]):  # driver-loop: over input refs
                 json_push(doc, args, json_add_int(doc, p.args[j]))

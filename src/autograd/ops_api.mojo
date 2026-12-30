@@ -991,6 +991,21 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         self.int_words[self._slot(h)] = True
         return h
 
+    def own_words(mut self, buf: FP, shape: ShapeN, integer_words: Bool) raises -> Int:
+        """A new tensor of `shape` over `buf`, a buffer the caller took from this session's executor (`ex.alloc`) and
+        whose every word it has written or queued a write of: the session owns the buffer from here, as `upload`'s and
+        `upload_ids`' (`integer_words`: int32 words). For words that come from device memory and cross no host (lane
+        w1122: a program's component brought from another session, autograd/session_program_member.mojo `_component`).
+        The tensor takes no gradient. Once per brought tensor."""
+        var t: Tensor
+        if shape.ndim == 2:
+            t = self.tape.variable(self.ex, buf, shape.d[0], shape.d[1], False)
+        else:
+            t = self.tape.variable_nd(self.ex, buf, shape, False)
+        var h = self._add(t, Int(buf), False, 0)
+        self.int_words[self._slot(h)] = integer_words
+        return h
+
     def _ids_of(mut self, t: Tensor) raises -> IdsHandle:
         """The int32 words of tensor t (an upload_ids tensor, a program's
         ids input or an int32 argmax) as the tape's ids, read in place."""
@@ -1331,6 +1346,46 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         # lane x45c: the stream drained; step ops' parked stages can go
         self.steps.release_parked()
         self._code_check()  # the deferred code check: after this wait, nothing when no class loss is listed
+
+    def download_all(mut self, hs: List[Int], dsts: List[FP]) raises:
+        """Tensor hs[k]'s floats into the caller's memory dsts[k], for every k: `download` of each, with ONE WAIT for
+        all of them on a device (lane w1122, the planner's inventory A2: a program's outputs were read back with one
+        wait an output, though nothing orders one output's copy after another's wait). Each copy is queued behind the
+        work that writes its tensor (`Exec.download_async`) and one `sync` lands them all; the words are `download`'s,
+        bit for bit. One tensor, and a host session (whose download is a copy that waits for nothing), take `download`
+        itself: no statement of theirs changed. Every `dst` is the caller's until this returns; a failure drains the
+        queue before it is raised, so no queued copy writes a `dst` afterwards. Once per call that reads tensors
+        back: a driver loop over them."""
+        comptime if Self.E.IS_DEVICE:
+            if len(hs) > 1:
+                self._settle_steps()  # (as `download`: a parameter's view read back after a step holds the stepped words)
+                var queued = False
+                try:
+                    for k in range(len(hs)):  # driver-loop: over the tensors read back (one queued copy each)
+                        var slot = self._slot(hs[k])
+                        var count = self.rows[slot] * self.cols[slot]
+                        if count == 0:
+                            continue
+                        var src_t = self.tensors[slot]
+                        var src = self.tape.value_of(self.ex, src_t)
+                        self.ex.download_async(dsts[k], src, count)
+                        queued = True
+                    if queued:
+                        self.ex.sync()
+                except error:
+                    if queued:
+                        try:
+                            self.ex.sync()
+                        except:
+                            pass  # the failure below is the one the caller sees
+                    raise error^
+                if queued:
+                    # (as `download`, after the one wait: the step ops' parked stages, the deferred code check)
+                    self.steps.release_parked()
+                    self._code_check()
+                return
+        for k in range(len(hs)):  # driver-loop: over the tensors read back
+            self.download(hs[k], dsts[k])
 
     def scalar(mut self, h: Int) raises -> Float32:
         """The one value of a (1, 1) tensor, read back to the caller."""
@@ -5898,6 +5953,10 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 prepared.replay.nodes[k].ints, prepared.replay.nodes[k].fs)
             prepared.temporaries.append(h)
             prepared.replay.values.append(h)
+        # lane w1122: THE OUTPUTS COME HOME WITH ONE WAIT (`download_all`); before, one wait an output. Their handles go
+        # into the replay's own handle list (free now: the last node has run; its capacity is kept from run to run), so
+        # no list is made per run. Every output's shape is checked before any is read back
+        prepared.replay.handles.clear()
         for k in range(len(dsts)):  # driver-loop: over program outputs
             var rf = self.programs[pi].outs[k]
             var h: Int
@@ -5907,7 +5966,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 h = prepared.replay.values[rf]
             if not same_shape(self.shapes[self._slot(h)], self.programs[pi].out_shapes[k]):
                 raise Error("ops: program output " + String(k) + " no longer has its recorded shape")
-            self.download(h, dsts[k])
+            prepared.replay.handles.append(h)
+        self.download_all(prepared.replay.handles, dsts)
 
     def metric(mut self, kind: Int, hs: List[Int]) raises -> Float32:
         """A forward-only metric of (y_true, prediction); one value read back."""
@@ -6767,6 +6827,10 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         # downloads, so a test that states zero transfers sees them. Two slot reads a function node of a device session
         var homes = 0
         comptime if Self.E.IS_DEVICE:
+            if lent.drain:
+                # lane w1122: THE ONE WAIT of a call that lent an estimator device words (`FnLending.drain`), after every
+                # array was lent, so every launch that makes a lent word is behind it. One Bool test a function node
+                self.ex.sync()
             homes = handoff_crossings()
         var handle = fn_call(plan, block, scalars, rec.member)
         comptime if Self.E.IS_DEVICE:
@@ -7135,7 +7199,10 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var v = self._function_lend(plan.array_inputs[k], hs, x, plan.array_keys[k], reads, rec, lent)
         if v.on_device:
             if plan.member.kind != MEMBER_NONE:
-                self.ex.sync()  # lane w887: an estimator copies the words on its own queue (`MemberLent`)
+                # lane w887: an estimator copies the words on its own queue (`MemberLent`), so this session's queue is
+                # drained before the call. Lane w1122: ONCE a call, after the last array is lent (`_function_run`),
+                # where each lent array waited (`FnLending.drain`)
+                lent.drain = True
             # lane w880: lent where it lies on the device, by the core's own device record
             block.add_described(plan.array_keys[k], device_lend_record(v.address, v.dtype, v.dims),
                                 device_lend_word(v.dtype), v.dims)
@@ -7229,9 +7296,11 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 and (self._member_asked(plan, rec, lent) & 4) != 0):
             # lane w1090: the state's own answer, for an estimator's fit given a sparse keyword array (a merge tree's
             # connectivity; the fit's schema declares it, "device_read" of the array: audit w1090b). The estimator reads
-            # the words on its own queue: a wait, as `_function_lend_input`'s
+            # the words on its own queue: a wait, as `_function_lend_input`'s. Lane w1122: the call's ONE wait, made after
+            # the parts below are lent (`FnLending.drain`); it stood here, before them, so a part whose words a launch
+            # had still to make (a view read densely, an integer answer's cast) could be read before that launch ran
             reads = (1 << MEMBER_F32) | (1 << MEMBER_I32)
-            self.ex.sync()
+            lent.drain = True
         var views = List[FnView](capacity=4)
         for p in range(3):  # small-loop(the matrix's three parts)
             if s.inputs[p] < 0:  # (lane w897: an array of the call's own)

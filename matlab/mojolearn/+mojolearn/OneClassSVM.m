@@ -43,53 +43,18 @@ classdef OneClassSVM < mojolearn.Model
             obj@mojolearn.Model('OneClassSVM', varargin{:});
         end
 
-        function v = get.support_(obj)
-            v = obj.attribute('support_');
-        end
-
-        function v = get.support_vectors_(obj)
-            v = obj.attribute('support_vectors_');
-        end
-
-        function v = get.dual_coef_(obj)
-            v = obj.attribute('dual_coef_');
-        end
-
-        function v = get.intercept_(obj)
-            v = obj.attribute('intercept_');
-        end
-
-        function v = get.offset_(obj)
-            v = obj.attribute('offset_');
-        end
-
-        function v = get.n_gamma(obj)
-            v = obj.attribute('_gamma');
-        end
-
-        function v = get.n_iter_(obj)
-            v = obj.attribute('n_iter_');
-        end
-
-        function v = get.fit_status_(obj)
-            v = obj.attribute('fit_status_');
-        end
-
-        function v = get.coef_(obj)
-            v = obj.attribute('coef_');
-        end
-
-        function v = get.n_support_(obj)
-            v = obj.attribute('n_support_');
-        end
-
-        function v = get.shape_fit_(obj)
-            v = obj.attribute('shape_fit_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
+        function v = get.support_(obj), v = obj.attribute('support_'); end
+        function v = get.support_vectors_(obj), v = obj.attribute('support_vectors_'); end
+        function v = get.dual_coef_(obj), v = obj.attribute('dual_coef_'); end
+        function v = get.intercept_(obj), v = obj.attribute('intercept_'); end
+        function v = get.offset_(obj), v = obj.attribute('offset_'); end
+        function v = get.n_gamma(obj), v = obj.attribute('_gamma'); end
+        function v = get.n_iter_(obj), v = obj.attribute('n_iter_'); end
+        function v = get.fit_status_(obj), v = obj.attribute('fit_status_'); end
+        function v = get.coef_(obj), v = obj.attribute('coef_'); end
+        function v = get.n_support_(obj), v = obj.attribute('n_support_'); end
+        function v = get.shape_fit_(obj), v = obj.attribute('shape_fit_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
 
         function varargout = decision_function(obj, varargin)
             %DECISION_FUNCTION  The Python method decision_function.

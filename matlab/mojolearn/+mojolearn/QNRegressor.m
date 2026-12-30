@@ -40,36 +40,13 @@ classdef QNRegressor < mojolearn.Model
             obj@mojolearn.Model('QNRegressor', varargin{:});
         end
 
-        function v = get.coef_(obj)
-            v = obj.attribute('coef_');
-        end
-
-        function v = get.intercept_(obj)
-            v = obj.attribute('intercept_');
-        end
-
-        function v = get.n_iter_(obj)
-            v = obj.attribute('n_iter_');
-        end
-
-        function v = get.objective_(obj)
-            v = obj.attribute('objective_');
-        end
-
-        function v = get.retcode_(obj)
-            v = obj.attribute('retcode_');
-        end
-
-        function v = get.history_(obj)
-            v = obj.attribute('history_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
-
-        function v = get.input_copied_(obj)
-            v = obj.attribute('input_copied_');
-        end
+        function v = get.coef_(obj), v = obj.attribute('coef_'); end
+        function v = get.intercept_(obj), v = obj.attribute('intercept_'); end
+        function v = get.n_iter_(obj), v = obj.attribute('n_iter_'); end
+        function v = get.objective_(obj), v = obj.attribute('objective_'); end
+        function v = get.retcode_(obj), v = obj.attribute('retcode_'); end
+        function v = get.history_(obj), v = obj.attribute('history_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
+        function v = get.input_copied_(obj), v = obj.attribute('input_copied_'); end
     end
 end

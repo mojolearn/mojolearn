@@ -32,25 +32,11 @@ classdef ClassifierChain < mojolearn.Model
             obj@mojolearn.Model('ClassifierChain', varargin{:});
         end
 
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
-
-        function v = get.classes_(obj)
-            v = obj.attribute('classes_');
-        end
-
-        function v = get.estimators_(obj)
-            v = obj.attribute('estimators_');
-        end
-
-        function v = get.order_(obj)
-            v = obj.attribute('order_');
-        end
-
-        function v = get.chain_method_(obj)
-            v = obj.attribute('chain_method_');
-        end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
+        function v = get.classes_(obj), v = obj.attribute('classes_'); end
+        function v = get.estimators_(obj), v = obj.attribute('estimators_'); end
+        function v = get.order_(obj), v = obj.attribute('order_'); end
+        function v = get.chain_method_(obj), v = obj.attribute('chain_method_'); end
 
         function varargout = predict_log_proba(obj, varargin)
             %PREDICT_LOG_PROBA  The Python method predict_log_proba. The natural log of predict_proba(X). Returns float64 of shape (n_samples, n_outputs).

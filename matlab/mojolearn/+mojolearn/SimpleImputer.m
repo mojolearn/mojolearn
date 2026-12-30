@@ -33,33 +33,13 @@ classdef SimpleImputer < mojolearn.Model
             obj@mojolearn.Model('SimpleImputer', varargin{:});
         end
 
-        function v = get.numeric_mode_(obj)
-            v = obj.attribute('numeric_mode_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
-
-        function v = get.statistics_(obj)
-            v = obj.attribute('statistics_');
-        end
-
-        function v = get.indicator_(obj)
-            v = obj.attribute('indicator_');
-        end
-
-        function v = get.fill_values_(obj)
-            v = obj.attribute('fill_values_');
-        end
-
-        function v = get.kept_features_(obj)
-            v = obj.attribute('kept_features_');
-        end
-
-        function v = get.indicator_features_(obj)
-            v = obj.attribute('indicator_features_');
-        end
+        function v = get.numeric_mode_(obj), v = obj.attribute('numeric_mode_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
+        function v = get.statistics_(obj), v = obj.attribute('statistics_'); end
+        function v = get.indicator_(obj), v = obj.attribute('indicator_'); end
+        function v = get.fill_values_(obj), v = obj.attribute('fill_values_'); end
+        function v = get.kept_features_(obj), v = obj.attribute('kept_features_'); end
+        function v = get.indicator_features_(obj), v = obj.attribute('indicator_features_'); end
 
         function varargout = get_feature_names_out(obj, varargin)
             %GET_FEATURE_NAMES_OUT  The Python method get_feature_names_out (keywords: input_features). The names of the columns `transform` returns, as an array of str, named as scikit-learn names them for this estimator: the input feature names (or x0, x1, ... when the fit saw no names) for columns kept one to one, else names built from them or from the estimator's prefix and a column number. `input_features`, when given, must match the fitted features. Raises before fit.

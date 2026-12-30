@@ -50,49 +50,17 @@ classdef OrdinaryKriging3D < mojolearn.Model
             obj@mojolearn.Model('OrdinaryKriging3D', varargin{:});
         end
 
-        function v = get.lags(obj)
-            v = obj.attribute('lags');
-        end
-
-        function v = get.semivariance(obj)
-            v = obj.attribute('semivariance');
-        end
-
-        function v = get.variogram_model_parameters(obj)
-            v = obj.attribute('variogram_model_parameters');
-        end
-
-        function v = get.XCENTER(obj)
-            v = obj.attribute('XCENTER');
-        end
-
-        function v = get.YCENTER(obj)
-            v = obj.attribute('YCENTER');
-        end
-
-        function v = get.X_ADJUSTED(obj)
-            v = obj.attribute('X_ADJUSTED');
-        end
-
-        function v = get.Y_ADJUSTED(obj)
-            v = obj.attribute('Y_ADJUSTED');
-        end
-
-        function v = get.Z_ADJUSTED(obj)
-            v = obj.attribute('Z_ADJUSTED');
-        end
-
-        function v = get.VALUES(obj)
-            v = obj.attribute('VALUES');
-        end
-
-        function v = get.n_iter_(obj)
-            v = obj.attribute('n_iter_');
-        end
-
-        function v = get.converged_(obj)
-            v = obj.attribute('converged_');
-        end
+        function v = get.lags(obj), v = obj.attribute('lags'); end
+        function v = get.semivariance(obj), v = obj.attribute('semivariance'); end
+        function v = get.variogram_model_parameters(obj), v = obj.attribute('variogram_model_parameters'); end
+        function v = get.XCENTER(obj), v = obj.attribute('XCENTER'); end
+        function v = get.YCENTER(obj), v = obj.attribute('YCENTER'); end
+        function v = get.X_ADJUSTED(obj), v = obj.attribute('X_ADJUSTED'); end
+        function v = get.Y_ADJUSTED(obj), v = obj.attribute('Y_ADJUSTED'); end
+        function v = get.Z_ADJUSTED(obj), v = obj.attribute('Z_ADJUSTED'); end
+        function v = get.VALUES(obj), v = obj.attribute('VALUES'); end
+        function v = get.n_iter_(obj), v = obj.attribute('n_iter_'); end
+        function v = get.converged_(obj), v = obj.attribute('converged_'); end
 
         function varargout = execute(obj, varargin)
             %EXECUTE  The Python method execute (keywords: style, xpoints, ypoints, zpoints, backend, n_closest_points, mask). Krige the target points in three dimensions and return (kvalues, sigmasq), the estimates and the kriging variances, both float32. With style 'grid' the targets are every (x, y, z) triple of the three axes, in a result of shape (len(zpoints), len(ypoints), len(xpoints)); with style 'points' they are the triples (xpoints[i], ypoints[i], zpoints[i]), one result each. Every target is kriged from all data points, or with n_closest_points from that many nearest data points only (an integer from 2 to the number of data points). Style 'masked' is the grid without the cells mask leaves out, which hold NaN. Raises ValueError for a non-finite or non-one-dimensional axis, or a kriging system that is not positive definite (coincident data points need a nugget).

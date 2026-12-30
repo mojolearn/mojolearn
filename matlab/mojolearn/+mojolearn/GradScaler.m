@@ -31,29 +31,12 @@ classdef GradScaler < mojolearn.Model
             obj@mojolearn.Model('GradScaler', varargin{:});
         end
 
-        function v = get.n_scale(obj)
-            v = obj.attribute('_scale');
-        end
-
-        function v = get.n_growth_factor(obj)
-            v = obj.attribute('_growth_factor');
-        end
-
-        function v = get.n_backoff_factor(obj)
-            v = obj.attribute('_backoff_factor');
-        end
-
-        function v = get.n_growth_interval(obj)
-            v = obj.attribute('_growth_interval');
-        end
-
-        function v = get.n_growth_tracker(obj)
-            v = obj.attribute('_growth_tracker');
-        end
-
-        function v = get.n_enabled(obj)
-            v = obj.attribute('_enabled');
-        end
+        function v = get.n_scale(obj), v = obj.attribute('_scale'); end
+        function v = get.n_growth_factor(obj), v = obj.attribute('_growth_factor'); end
+        function v = get.n_backoff_factor(obj), v = obj.attribute('_backoff_factor'); end
+        function v = get.n_growth_interval(obj), v = obj.attribute('_growth_interval'); end
+        function v = get.n_growth_tracker(obj), v = obj.attribute('_growth_tracker'); end
+        function v = get.n_enabled(obj), v = obj.attribute('_enabled'); end
 
         function varargout = scale(obj, varargin)
             %SCALE  The Python method scale. Multiply each of `outputs` (typically the loss) by the current scale and return the scaled arrays in their shapes; with the scaler disabled they are returned unchanged.

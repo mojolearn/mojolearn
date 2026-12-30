@@ -27,17 +27,9 @@ classdef MissingIndicator < mojolearn.Model
             obj@mojolearn.Model('MissingIndicator', varargin{:});
         end
 
-        function v = get.numeric_mode_(obj)
-            v = obj.attribute('numeric_mode_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
-
-        function v = get.features_(obj)
-            v = obj.attribute('features_');
-        end
+        function v = get.numeric_mode_(obj), v = obj.attribute('numeric_mode_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
+        function v = get.features_(obj), v = obj.attribute('features_'); end
 
         function varargout = get_feature_names_out(obj, varargin)
             %GET_FEATURE_NAMES_OUT  The Python method get_feature_names_out (keywords: input_features). The names of the columns `transform` returns, as an array of str: missingindicator_<name> for each column of features_, <name> the input feature name (or x0, x1, ... when the fit saw no names). `input_features`, when given, must match the fitted features. Raises before fit.

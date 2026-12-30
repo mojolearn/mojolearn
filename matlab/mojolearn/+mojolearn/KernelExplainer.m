@@ -28,21 +28,10 @@ classdef KernelExplainer < mojolearn.Model
             obj@mojolearn.Model('KernelExplainer', varargin{:});
         end
 
-        function v = get.expected_value(obj)
-            v = obj.attribute('expected_value');
-        end
-
-        function v = get.execution_(obj)
-            v = obj.attribute('execution_');
-        end
-
-        function v = get.n_outputs_(obj)
-            v = obj.attribute('n_outputs_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
+        function v = get.expected_value(obj), v = obj.attribute('expected_value'); end
+        function v = get.execution_(obj), v = obj.attribute('execution_'); end
+        function v = get.n_outputs_(obj), v = obj.attribute('n_outputs_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
 
         function varargout = shap_values(obj, varargin)
             %SHAP_VALUES  The Python method shap_values (keywords: nsamples, l1_reg). Kernel SHAP values of the model's output for each row of X: nsamples feature coalitions are evaluated with the absent features taken from the background data, and the values come from the weighted linear regression of the coalitions' outputs (through link), so each row's values add up, with expected_value, to its output. X is (n_samples, n_features) in any numeric dtype. Returns a float64 array of shape (n_samples, n_features) for one output, else (n_samples, n_features, n_outputs). The draws are seeded by random_state.

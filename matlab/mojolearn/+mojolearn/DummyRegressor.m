@@ -27,17 +27,9 @@ classdef DummyRegressor < mojolearn.Model
             obj@mojolearn.Model('DummyRegressor', varargin{:});
         end
 
-        function v = get.constant_(obj)
-            v = obj.attribute('constant_');
-        end
-
-        function v = get.n_outputs_(obj)
-            v = obj.attribute('n_outputs_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
+        function v = get.constant_(obj), v = obj.attribute('constant_'); end
+        function v = get.n_outputs_(obj), v = obj.attribute('n_outputs_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
 
         function varargout = predict_std(obj, varargin)
             %PREDICT_STD  The Python method predict_std. The standard deviation of the prediction, zero everywhere, with the prediction: returns (std, mean), each of the shape predict returns. It is what predict returns with return_std=True, in the order (mean, std).

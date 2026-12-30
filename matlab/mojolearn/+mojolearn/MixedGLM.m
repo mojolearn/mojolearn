@@ -54,121 +54,35 @@ classdef MixedGLM < mojolearn.Model
             obj@mojolearn.Model('MixedGLM', varargin{:});
         end
 
-        function v = get.fe_params(obj)
-            v = obj.attribute('fe_params');
-        end
-
-        function v = get.params(obj)
-            v = obj.attribute('params');
-        end
-
-        function v = get.bse_fe(obj)
-            v = obj.attribute('bse_fe');
-        end
-
-        function v = get.bse(obj)
-            v = obj.attribute('bse');
-        end
-
-        function v = get.tvalues(obj)
-            v = obj.attribute('tvalues');
-        end
-
-        function v = get.pvalues(obj)
-            v = obj.attribute('pvalues');
-        end
-
-        function v = get.cov_params_default(obj)
-            v = obj.attribute('cov_params_default');
-        end
-
-        function v = get.cov_re(obj)
-            v = obj.attribute('cov_re');
-        end
-
-        function v = get.random_effects(obj)
-            v = obj.attribute('random_effects');
-        end
-
-        function v = get.groups_(obj)
-            v = obj.attribute('groups_');
-        end
-
-        function v = get.fittedvalues(obj)
-            v = obj.attribute('fittedvalues');
-        end
-
-        function v = get.resid(obj)
-            v = obj.attribute('resid');
-        end
-
-        function v = get.llf(obj)
-            v = obj.attribute('llf');
-        end
-
-        function v = get.aic(obj)
-            v = obj.attribute('aic');
-        end
-
-        function v = get.bic(obj)
-            v = obj.attribute('bic');
-        end
-
-        function v = get.deviance(obj)
-            v = obj.attribute('deviance');
-        end
-
-        function v = get.approximation(obj)
-            v = obj.attribute('approximation');
-        end
-
-        function v = get.converged(obj)
-            v = obj.attribute('converged');
-        end
-
-        function v = get.n_iter(obj)
-            v = obj.attribute('n_iter');
-        end
-
-        function v = get.n_eval(obj)
-            v = obj.attribute('n_eval');
-        end
-
-        function v = get.theta_(obj)
-            v = obj.attribute('theta_');
-        end
-
-        function v = get.objective_gradient(obj)
-            v = obj.attribute('objective_gradient');
-        end
-
-        function v = get.objective_hessian(obj)
-            v = obj.attribute('objective_hessian');
-        end
-
-        function v = get.k_fe(obj)
-            v = obj.attribute('k_fe');
-        end
-
-        function v = get.k_re(obj)
-            v = obj.attribute('k_re');
-        end
-
-        function v = get.nobs(obj)
-            v = obj.attribute('nobs');
-        end
-
-        function v = get.n_groups(obj)
-            v = obj.attribute('n_groups');
-        end
-
-        function v = get.family_code_(obj)
-            v = obj.attribute('family_code_');
-        end
-
-        function v = get.model(obj)
-            v = obj.attribute('model');
-        end
+        function v = get.fe_params(obj), v = obj.attribute('fe_params'); end
+        function v = get.params(obj), v = obj.attribute('params'); end
+        function v = get.bse_fe(obj), v = obj.attribute('bse_fe'); end
+        function v = get.bse(obj), v = obj.attribute('bse'); end
+        function v = get.tvalues(obj), v = obj.attribute('tvalues'); end
+        function v = get.pvalues(obj), v = obj.attribute('pvalues'); end
+        function v = get.cov_params_default(obj), v = obj.attribute('cov_params_default'); end
+        function v = get.cov_re(obj), v = obj.attribute('cov_re'); end
+        function v = get.random_effects(obj), v = obj.attribute('random_effects'); end
+        function v = get.groups_(obj), v = obj.attribute('groups_'); end
+        function v = get.fittedvalues(obj), v = obj.attribute('fittedvalues'); end
+        function v = get.resid(obj), v = obj.attribute('resid'); end
+        function v = get.llf(obj), v = obj.attribute('llf'); end
+        function v = get.aic(obj), v = obj.attribute('aic'); end
+        function v = get.bic(obj), v = obj.attribute('bic'); end
+        function v = get.deviance(obj), v = obj.attribute('deviance'); end
+        function v = get.approximation(obj), v = obj.attribute('approximation'); end
+        function v = get.converged(obj), v = obj.attribute('converged'); end
+        function v = get.n_iter(obj), v = obj.attribute('n_iter'); end
+        function v = get.n_eval(obj), v = obj.attribute('n_eval'); end
+        function v = get.theta_(obj), v = obj.attribute('theta_'); end
+        function v = get.objective_gradient(obj), v = obj.attribute('objective_gradient'); end
+        function v = get.objective_hessian(obj), v = obj.attribute('objective_hessian'); end
+        function v = get.k_fe(obj), v = obj.attribute('k_fe'); end
+        function v = get.k_re(obj), v = obj.attribute('k_re'); end
+        function v = get.nobs(obj), v = obj.attribute('nobs'); end
+        function v = get.n_groups(obj), v = obj.attribute('n_groups'); end
+        function v = get.family_code_(obj), v = obj.attribute('family_code_'); end
+        function v = get.model(obj), v = obj.attribute('model'); end
 
         function varargout = conf_int(obj, varargin)
             %CONF_INT  The Python method conf_int (keywords: alpha). Confidence intervals of the fitted fixed-effect coefficients at level 1 - `alpha`: a float64 array of shape (n_params, 2), lower and upper bound per coefficient, params -/+ z * bse with z the normal quantile. Raises NotFittedError before fit.

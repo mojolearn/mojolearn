@@ -24,17 +24,9 @@ classdef DiffusionMap < mojolearn.Model
             obj@mojolearn.Model('DiffusionMap', varargin{:});
         end
 
-        function v = get.embedding_(obj)
-            v = obj.attribute('embedding_');
-        end
-
-        function v = get.eigenvalues_(obj)
-            v = obj.attribute('eigenvalues_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
+        function v = get.embedding_(obj), v = obj.attribute('embedding_'); end
+        function v = get.eigenvalues_(obj), v = obj.attribute('eigenvalues_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
 
         function varargout = pseudotime(obj, varargin)
             %PSEUDOTIME  The Python method pseudotime (keywords: root, n_dcs, n_branchings, min_group_size, allow_kendall_tau_shift). Diffusion pseudotime of every fitted cell from the cell `root` (as Scanpy's dpt): the distance from the root in the space of the first `n_dcs` diffusion components (all of them when None), scaled by the largest finite distance, so the root is 0 and the farthest cell 1. Returns float32 of shape (n,). With n_branchings above 0 the cells are also split at up to that many branching points, and the call returns (pseudotime, groups, order, order_indices): each cell's group, its place in the order by group and then pseudotime, and the cells in that order, int32 of shape (n,) each. Cells at equal distances are taken in the order of their index. Raises when root is not a fitted cell, n_dcs is outside 1 to the number of components, n_branchings or min_group_size is negative, or no cell has a finite distance to the root.

@@ -31,16 +31,8 @@ classdef PageRank < mojolearn.Model
             obj@mojolearn.Model('PageRank', varargin{:});
         end
 
-        function v = get.pagerank_(obj)
-            v = obj.attribute('pagerank_');
-        end
-
-        function v = get.history_(obj)
-            v = obj.attribute('history_');
-        end
-
-        function v = get.n_iter_(obj)
-            v = obj.attribute('n_iter_');
-        end
+        function v = get.pagerank_(obj), v = obj.attribute('pagerank_'); end
+        function v = get.history_(obj), v = obj.attribute('history_'); end
+        function v = get.n_iter_(obj), v = obj.attribute('n_iter_'); end
     end
 end

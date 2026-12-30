@@ -206,6 +206,15 @@ func answeredFit(row *objectRow, out Outputs, opts []Option) (heldFit, error) {
 	return h, h.keep(row.name, row.keeps, row.numbers, out)
 }
 
+// answeredCall is one call of a function that answers an object, and the object (answeredFit).
+func answeredCall(row *objectRow, fn *function, arrays []fnArray, opts []Option) (heldFit, error) {
+	out, err := fn.call(arrays, opts)
+	if err != nil {
+		return heldFit{}, err
+	}
+	return answeredFit(row, out, opts)
+}
+
 // newHeldFit makes an object: its arrays by name and its options.
 func newHeldFit(row *objectRow, arrays map[string][]Array, opts []Option) (heldFit, error) {
 	h := heldFit{kind: row.makes, arrays: map[string][]Array{}, values: map[string]Value{}}

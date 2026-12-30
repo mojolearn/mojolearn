@@ -27,33 +27,13 @@ classdef RegressOut < mojolearn.Model
             obj@mojolearn.Model('RegressOut', varargin{:});
         end
 
-        function v = get.numeric_mode_(obj)
-            v = obj.attribute('numeric_mode_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
-
-        function v = get.n_covariates_(obj)
-            v = obj.attribute('n_covariates_');
-        end
-
-        function v = get.covariate_mean_(obj)
-            v = obj.attribute('covariate_mean_');
-        end
-
-        function v = get.covariate_scale_(obj)
-            v = obj.attribute('covariate_scale_');
-        end
-
-        function v = get.mean_(obj)
-            v = obj.attribute('mean_');
-        end
-
-        function v = get.coef_(obj)
-            v = obj.attribute('coef_');
-        end
+        function v = get.numeric_mode_(obj), v = obj.attribute('numeric_mode_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
+        function v = get.n_covariates_(obj), v = obj.attribute('n_covariates_'); end
+        function v = get.covariate_mean_(obj), v = obj.attribute('covariate_mean_'); end
+        function v = get.covariate_scale_(obj), v = obj.attribute('covariate_scale_'); end
+        function v = get.mean_(obj), v = obj.attribute('mean_'); end
+        function v = get.coef_(obj), v = obj.attribute('coef_'); end
 
         function varargout = get_feature_names_out(obj, varargin)
             %GET_FEATURE_NAMES_OUT  The Python method get_feature_names_out (keywords: input_features). The names of the columns `transform` returns, as an array of str, named as scikit-learn names them for this estimator: the input feature names (or x0, x1, ... when the fit saw no names) for columns kept one to one, else names built from them or from the estimator's prefix and a column number. `input_features`, when given, must match the fitted features. Raises before fit.

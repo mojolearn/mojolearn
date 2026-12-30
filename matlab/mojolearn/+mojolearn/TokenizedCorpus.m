@@ -26,29 +26,12 @@ classdef TokenizedCorpus < mojolearn.Model
             obj@mojolearn.Model('TokenizedCorpus', varargin{:});
         end
 
-        function v = get.n_vocab(obj)
-            v = obj.attribute('n_vocab');
-        end
-
-        function v = get.tokens_dir(obj)
-            v = obj.attribute('tokens_dir');
-        end
-
-        function v = get.vocabulary_path(obj)
-            v = obj.attribute('vocabulary_path');
-        end
-
-        function v = get.vocabulary(obj)
-            v = obj.attribute('vocabulary');
-        end
-
-        function v = get.manifest(obj)
-            v = obj.attribute('manifest');
-        end
-
-        function v = get.n_content_sha256(obj)
-            v = obj.attribute('_content_sha256');
-        end
+        function v = get.n_vocab(obj), v = obj.attribute('n_vocab'); end
+        function v = get.tokens_dir(obj), v = obj.attribute('tokens_dir'); end
+        function v = get.vocabulary_path(obj), v = obj.attribute('vocabulary_path'); end
+        function v = get.vocabulary(obj), v = obj.attribute('vocabulary'); end
+        function v = get.manifest(obj), v = obj.attribute('manifest'); end
+        function v = get.n_content_sha256(obj), v = obj.attribute('_content_sha256'); end
 
         function varargout = tokenizer(obj, varargin)
             %TOKENIZER  The Python method tokenizer. A BpeTokenizer over the vocabulary this corpus was tokenized with (its vocabulary_path). Returns a new BpeTokenizer.

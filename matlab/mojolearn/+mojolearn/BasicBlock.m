@@ -44,77 +44,24 @@ classdef BasicBlock < mojolearn.Model
             obj@mojolearn.Model('BasicBlock', varargin{:});
         end
 
-        function v = get.inplanes(obj)
-            v = obj.attribute('inplanes');
-        end
-
-        function v = get.planes(obj)
-            v = obj.attribute('planes');
-        end
-
-        function v = get.training(obj)
-            v = obj.attribute('training');
-        end
-
-        function v = get.conv1_weight_(obj)
-            v = obj.attribute('conv1.weight_');
-        end
-
-        function v = get.bn1_weight_(obj)
-            v = obj.attribute('bn1.weight_');
-        end
-
-        function v = get.bn1_bias_(obj)
-            v = obj.attribute('bn1.bias_');
-        end
-
-        function v = get.bn1_running_mean_(obj)
-            v = obj.attribute('bn1.running_mean_');
-        end
-
-        function v = get.bn1_running_var_(obj)
-            v = obj.attribute('bn1.running_var_');
-        end
-
-        function v = get.conv2_weight_(obj)
-            v = obj.attribute('conv2.weight_');
-        end
-
-        function v = get.bn2_weight_(obj)
-            v = obj.attribute('bn2.weight_');
-        end
-
-        function v = get.bn2_bias_(obj)
-            v = obj.attribute('bn2.bias_');
-        end
-
-        function v = get.bn2_running_mean_(obj)
-            v = obj.attribute('bn2.running_mean_');
-        end
-
-        function v = get.bn2_running_var_(obj)
-            v = obj.attribute('bn2.running_var_');
-        end
-
-        function v = get.downsample_0_weight_(obj)
-            v = obj.attribute('downsample.0.weight_');
-        end
-
-        function v = get.downsample_1_weight_(obj)
-            v = obj.attribute('downsample.1.weight_');
-        end
-
-        function v = get.downsample_1_bias_(obj)
-            v = obj.attribute('downsample.1.bias_');
-        end
-
-        function v = get.downsample_1_running_mean_(obj)
-            v = obj.attribute('downsample.1.running_mean_');
-        end
-
-        function v = get.downsample_1_running_var_(obj)
-            v = obj.attribute('downsample.1.running_var_');
-        end
+        function v = get.inplanes(obj), v = obj.attribute('inplanes'); end
+        function v = get.planes(obj), v = obj.attribute('planes'); end
+        function v = get.training(obj), v = obj.attribute('training'); end
+        function v = get.conv1_weight_(obj), v = obj.attribute('conv1.weight_'); end
+        function v = get.bn1_weight_(obj), v = obj.attribute('bn1.weight_'); end
+        function v = get.bn1_bias_(obj), v = obj.attribute('bn1.bias_'); end
+        function v = get.bn1_running_mean_(obj), v = obj.attribute('bn1.running_mean_'); end
+        function v = get.bn1_running_var_(obj), v = obj.attribute('bn1.running_var_'); end
+        function v = get.conv2_weight_(obj), v = obj.attribute('conv2.weight_'); end
+        function v = get.bn2_weight_(obj), v = obj.attribute('bn2.weight_'); end
+        function v = get.bn2_bias_(obj), v = obj.attribute('bn2.bias_'); end
+        function v = get.bn2_running_mean_(obj), v = obj.attribute('bn2.running_mean_'); end
+        function v = get.bn2_running_var_(obj), v = obj.attribute('bn2.running_var_'); end
+        function v = get.downsample_0_weight_(obj), v = obj.attribute('downsample.0.weight_'); end
+        function v = get.downsample_1_weight_(obj), v = obj.attribute('downsample.1.weight_'); end
+        function v = get.downsample_1_bias_(obj), v = obj.attribute('downsample.1.bias_'); end
+        function v = get.downsample_1_running_mean_(obj), v = obj.attribute('downsample.1.running_mean_'); end
+        function v = get.downsample_1_running_var_(obj), v = obj.attribute('downsample.1.running_var_'); end
 
         function varargout = train(obj, varargin)
             %TRAIN  The Python method train (keywords: mode). Set training mode (`mode=True`) or evaluation mode: in training mode a batch norm normalizes with the batch statistics and updates its running ones, and dropout zeroes channels; in evaluation mode the running statistics are used and dropout passes the input through. Returns the layer.

@@ -41,33 +41,13 @@ classdef SGDOneClassSVM < mojolearn.Model
             obj@mojolearn.Model('SGDOneClassSVM', varargin{:});
         end
 
-        function v = get.coef_(obj)
-            v = obj.attribute('coef_');
-        end
-
-        function v = get.offset_(obj)
-            v = obj.attribute('offset_');
-        end
-
-        function v = get.n_iter_(obj)
-            v = obj.attribute('n_iter_');
-        end
-
-        function v = get.history_(obj)
-            v = obj.attribute('history_');
-        end
-
-        function v = get.t_(obj)
-            v = obj.attribute('t_');
-        end
-
-        function v = get.fit_loop_(obj)
-            v = obj.attribute('fit_loop_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
+        function v = get.coef_(obj), v = obj.attribute('coef_'); end
+        function v = get.offset_(obj), v = obj.attribute('offset_'); end
+        function v = get.n_iter_(obj), v = obj.attribute('n_iter_'); end
+        function v = get.history_(obj), v = obj.attribute('history_'); end
+        function v = get.t_(obj), v = obj.attribute('t_'); end
+        function v = get.fit_loop_(obj), v = obj.attribute('fit_loop_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
 
         function varargout = sparsify(obj, varargin)
             %SPARSIFY  The Python method sparsify. Make `coef_` a sparse matrix in CSR form (data, indices, indptr, shape), one row, its zeros left out. Every prediction stays the same, and a fit makes `coef_` dense again. Returns the estimator. Raises NotFittedError before fit.

@@ -41,53 +41,18 @@ classdef IVFPQIndex < mojolearn.Model
             obj@mojolearn.Model('IVFPQIndex', varargin{:});
         end
 
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
-
-        function v = get.centers_(obj)
-            v = obj.attribute('centers_');
-        end
-
-        function v = get.list_offsets_(obj)
-            v = obj.attribute('list_offsets_');
-        end
-
-        function v = get.list_indices_(obj)
-            v = obj.attribute('list_indices_');
-        end
-
-        function v = get.codebooks_(obj)
-            v = obj.attribute('codebooks_');
-        end
-
-        function v = get.codes_(obj)
-            v = obj.attribute('codes_');
-        end
-
-        function v = get.n_candidates_(obj)
-            v = obj.attribute('n_candidates_');
-        end
-
-        function v = get.n_rows_(obj)
-            v = obj.attribute('n_rows_');
-        end
-
-        function v = get.n_lists_(obj)
-            v = obj.attribute('n_lists_');
-        end
-
-        function v = get.pq_dim_(obj)
-            v = obj.attribute('pq_dim_');
-        end
-
-        function v = get.pq_bits_(obj)
-            v = obj.attribute('pq_bits_');
-        end
-
-        function v = get.pq_len_(obj)
-            v = obj.attribute('pq_len_');
-        end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
+        function v = get.centers_(obj), v = obj.attribute('centers_'); end
+        function v = get.list_offsets_(obj), v = obj.attribute('list_offsets_'); end
+        function v = get.list_indices_(obj), v = obj.attribute('list_indices_'); end
+        function v = get.codebooks_(obj), v = obj.attribute('codebooks_'); end
+        function v = get.codes_(obj), v = obj.attribute('codes_'); end
+        function v = get.n_candidates_(obj), v = obj.attribute('n_candidates_'); end
+        function v = get.n_rows_(obj), v = obj.attribute('n_rows_'); end
+        function v = get.n_lists_(obj), v = obj.attribute('n_lists_'); end
+        function v = get.pq_dim_(obj), v = obj.attribute('pq_dim_'); end
+        function v = get.pq_bits_(obj), v = obj.attribute('pq_bits_'); end
+        function v = get.pq_len_(obj), v = obj.attribute('pq_len_'); end
 
         function varargout = search(obj, varargin)
             %SEARCH  The Python method search. Find approximately the n_neighbors nearest indexed rows of each query: the query is compared with the n_probes lists whose centers are nearest it, and each row of those lists is scored by the squared Euclidean distance its product-quantized code gives. queries is a float32 array of shape (n_queries, n_features) with the fitted width; filter is an optional bool array of one flag per indexed row, and a row flagged False is never returned. Returns (distances, indices), each of shape (n_queries, n_neighbors), nearest first, and sets n_candidates_. Raises ValueError before fit, when the queries' width differs from the index's, or when n_probes is not in [1, n_lists].

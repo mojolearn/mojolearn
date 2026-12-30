@@ -26,9 +26,7 @@ classdef LatinHypercube < mojolearn.Model
             obj@mojolearn.Model('LatinHypercube', varargin{:});
         end
 
-        function v = get.num_generated(obj)
-            v = obj.attribute('num_generated');
-        end
+        function v = get.num_generated(obj), v = obj.attribute('num_generated'); end
 
         function varargout = random(obj, varargin)
             %RANDOM  The Python method random (keywords: n, workers). A Latin hypercube of `n` points, float32 of shape (n, d) in [0, 1)^d; every call draws a hypercube of its own.

@@ -35,33 +35,13 @@ classdef GCNConv < mojolearn.Model
             obj@mojolearn.Model('GCNConv', varargin{:});
         end
 
-        function v = get.weight_(obj)
-            v = obj.attribute('weight_');
-        end
-
-        function v = get.bias_(obj)
-            v = obj.attribute('bias_');
-        end
-
-        function v = get.grad_weight_(obj)
-            v = obj.attribute('grad_weight_');
-        end
-
-        function v = get.grad_bias_(obj)
-            v = obj.attribute('grad_bias_');
-        end
-
-        function v = get.in_channels(obj)
-            v = obj.attribute('in_channels');
-        end
-
-        function v = get.out_channels(obj)
-            v = obj.attribute('out_channels');
-        end
-
-        function v = get.cached(obj)
-            v = obj.attribute('cached');
-        end
+        function v = get.weight_(obj), v = obj.attribute('weight_'); end
+        function v = get.bias_(obj), v = obj.attribute('bias_'); end
+        function v = get.grad_weight_(obj), v = obj.attribute('grad_weight_'); end
+        function v = get.grad_bias_(obj), v = obj.attribute('grad_bias_'); end
+        function v = get.in_channels(obj), v = obj.attribute('in_channels'); end
+        function v = get.out_channels(obj), v = obj.attribute('out_channels'); end
+        function v = get.cached(obj), v = obj.attribute('cached'); end
 
         function varargout = forward(obj, varargin)
             %FORWARD  The Python method forward. Apply the graph convolution to node features `x`, float32 of shape (n_nodes, in_channels), over the edges `edge_index`, an integer array of shape (2, n_edges) of source and target node positions. Returns the new node features, float32 of shape (n_nodes, out_channels). The input is kept for the next `backward`.

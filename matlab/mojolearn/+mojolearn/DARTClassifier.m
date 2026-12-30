@@ -56,61 +56,20 @@ classdef DARTClassifier < mojolearn.Model
             obj@mojolearn.Model('DARTClassifier', varargin{:});
         end
 
-        function v = get.n_offsets(obj)
-            v = obj.attribute('_offsets');
-        end
-
-        function v = get.n_colid(obj)
-            v = obj.attribute('_colid');
-        end
-
-        function v = get.n_quesval(obj)
-            v = obj.attribute('_quesval');
-        end
-
-        function v = get.n_left_child(obj)
-            v = obj.attribute('_left_child');
-        end
-
-        function v = get.n_leaves(obj)
-            v = obj.attribute('_leaves');
-        end
-
-        function v = get.n_n_node_samples(obj)
-            v = obj.attribute('_n_node_samples');
-        end
-
-        function v = get.n_values(obj)
-            v = obj.attribute('_values');
-        end
-
-        function v = get.n_members(obj)
-            v = obj.attribute('_members');
-        end
-
-        function v = get.n_tree_coefs(obj)
-            v = obj.attribute('_tree_coefs');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
-
-        function v = get.n_classes_(obj)
-            v = obj.attribute('n_classes_');
-        end
-
-        function v = get.classes_(obj)
-            v = obj.attribute('classes_');
-        end
-
-        function v = get.init_score_(obj)
-            v = obj.attribute('init_score_');
-        end
-
-        function v = get.tree_weights_(obj)
-            v = obj.attribute('tree_weights_');
-        end
+        function v = get.n_offsets(obj), v = obj.attribute('_offsets'); end
+        function v = get.n_colid(obj), v = obj.attribute('_colid'); end
+        function v = get.n_quesval(obj), v = obj.attribute('_quesval'); end
+        function v = get.n_left_child(obj), v = obj.attribute('_left_child'); end
+        function v = get.n_leaves(obj), v = obj.attribute('_leaves'); end
+        function v = get.n_n_node_samples(obj), v = obj.attribute('_n_node_samples'); end
+        function v = get.n_values(obj), v = obj.attribute('_values'); end
+        function v = get.n_members(obj), v = obj.attribute('_members'); end
+        function v = get.n_tree_coefs(obj), v = obj.attribute('_tree_coefs'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
+        function v = get.n_classes_(obj), v = obj.attribute('n_classes_'); end
+        function v = get.classes_(obj), v = obj.attribute('classes_'); end
+        function v = get.init_score_(obj), v = obj.attribute('init_score_'); end
+        function v = get.tree_weights_(obj), v = obj.attribute('tree_weights_'); end
 
         function varargout = decision_function(obj, varargin)
             %DECISION_FUNCTION  The Python method decision_function. The raw boosted score of each row of X, before the link: the sum of the trees' outputs (each scaled by its DART weight) and the initial score. Returns a float64 vector of n_samples values for two classes (the score of the second class) and an (n_samples, n_classes) array otherwise. Raises NotFittedError before fit.
