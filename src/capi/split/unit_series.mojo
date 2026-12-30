@@ -19,6 +19,7 @@ from core.split_unit_names import SPLIT_UNIT_SERIES
 # (core/split_unit.mojo SPLIT_OP_RULE)
 from core.split_unit import SPLIT_OP_RULE
 from autograd.rule_door import rule_ask_at, rule_made_at
+from tsa.rule_rows_forecasters import rule_rows_forecasters
 from tsa.rule_rows_tsa import rule_rows_tsa
 # wave 55 (lane w55-schema-tables' seam, wired by lane w55-layers): this unit's estimators' packed schema rows
 # (core/member_schema_rows_series.mojo, generated), answered to SEAM_SCHEMA_ROWS once per estimator per asking binary
@@ -95,6 +96,8 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
         # (autograd/rule_door.mojo; ints [the question], addresses [the asker's RuleAsk, its RuleMade])
         var made = rule_made_at(split_int(aa, na, 1))
         var handled = rule_rows_tsa(split_int(pp, np, 0), rule_ask_at(split_int(aa, na, 0))[], made[])
+        if not handled:  # lane w1110e: the forecasters' classes, the unit nnmodels' among them
+            handled = rule_rows_forecasters(split_int(pp, np, 0), rule_ask_at(split_int(aa, na, 0))[], made[])
         split_put_result(result, 1 if handled else 0)
     else:
         raise split_not_here("series", "operation " + String(operation))

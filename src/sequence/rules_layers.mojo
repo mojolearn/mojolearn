@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE GRADIENT OF A NETWORK LAYER'S NODE (lane w914, 2026-12-25; task W4; docs/plans/SCIENTIFIC_COMPOSITION.md part (f.c)):
-the form "net" of autograd/member_rules.mojo's table. A layer has a derivative of its own, its method `backward`, so the rule
+the form "net" of sequence/rule_rows_layers.mojo's table. A layer has a derivative of its own, its method `backward`, so the rule
 of `X.forward` is ONE node, `X.backward`, over the same state and the incoming gradient G. There is no second derivative of a
 layer here: not a formula, only which of the class's arguments takes G.
 
@@ -40,9 +40,11 @@ from core.member_schema_types import SchemaValue, SCHEMA_VALUE_NONE, SCHEMA_VALU
 from core.verify_c import verify_c_method
 from autograd.function_node_words import OPS_FUNCTION, fn_node_words
 from autograd.function_rule_kit import RuleCall, RuleBuild
-from autograd.function_rules_expr import rule_cut
 from autograd.member_rule_kit import member_path, member_shaped
 from autograd.rankn import ShapeN
+from autograd.rule_door import RULE_NET_AFTER as MEMBER_NET_AFTER, RULE_NET_MOVES as MEMBER_NET_MOVES
+from autograd.rule_door import RULE_NET_NEEDS as MEMBER_NET_NEEDS, RULE_NET_REPLACES as MEMBER_NET_REPLACES
+from autograd.rule_text import rule_cut
 
 #: the classes whose forward keeps what their backward reads, and those whose backward takes its input
 comptime _KEEPS: StaticString = """
@@ -99,14 +101,10 @@ named_parameters
 save
 """
 
-#: `member_net_mark`: the node's gradient reads the state at its backward; the node replaces what a backward reads
-comptime MEMBER_NET_NEEDS = 1
-comptime MEMBER_NET_REPLACES = 2
-#: the node is a keeping layer's `backward` that reads what a forward of the same graph kept (needs F1 of lane w914: one
-#: with no forward before it in its graph is refused by name, autograd/ops_api.mojo `_function_run`)
-comptime MEMBER_NET_AFTER = 4
-#: lane w1106i: the node changes a Sequential's weights, layers or mode, which its backward reads; the model keeps no words of it
-comptime MEMBER_NET_MOVES = 8
+# (`member_net_mark` answers autograd/rule_door.mojo's RULE_NET_*, which the session reads: MEMBER_NET_AFTER is a keeping layer's
+# `backward` that reads what a forward of the same graph kept, one with no forward before it in its graph being refused by name,
+# autograd/ops_api.mojo `_function_run`; MEMBER_NET_MOVES a node that changes a Sequential's weights, layers or mode, which its
+# backward reads, the model keeping no words of it)
 
 
 def member_net_moved() -> String:

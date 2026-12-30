@@ -7,8 +7,8 @@ PLACE that imports them, as core/function_route_rows.mojo is the one place that 
 (`tools/ops/capi_build.sh --split`) stages capi/split/front/autograd/rule_rows.mojo over this file: the same two names,
 the question asked of the unit that holds the function, so that a unit which holds a session compiles NO RULE.
 
-THE ROWS, in the order they are asked. A family's unit first, the `rules` unit (every family that has not moved to its
-own: autograd/rule_rows_rules.mojo) last. A rows function answers True when the question was its own (a FIND that found,
+THE ROWS, in the order they are asked: the functions' families, the classes' (`_asked_of_classes`), and the `rules` unit's
+(autograd/rule_rows_rules.mojo: what is said of a method no family has a rule for) last. A rows function answers True when the question was its own (a FIND that found,
 a BUILD of a number of its ranges); RULE_OP_WORDS is answered by all of them, each appending.
 A WIRING LANE THAT MOVES A FAMILY TO ITS UNIT adds that unit's rows HERE (one import, one line of `_asked`), names the
 unit in the split form's `_holds_rules`, and has the unit's root answer SPLIT_OP_RULE. No other file of the engine changes.
@@ -20,6 +20,22 @@ are (autograd/rule_door.mojo `rule_ask_at`, `rule_made_at`)."""
 from core.verify_c import VerifyC3
 from autograd.rule_door import RuleAsk, RuleMade, rule_ask_at, rule_made_at
 from autograd.rule_rows_rules import rule_rows_rules
+from cluster.rule_rows_clusterers import rule_rows_clusterers
+from covariance.rule_rows_estimators import rule_rows_estimators
+from decomposition.rule_rows_components import rule_rows_components
+from ensemble.rule_rows_selectors import rule_rows_selectors
+from hierarchy.rule_rows_merges import rule_rows_merges
+from image.rule_rows_extractors import rule_rows_extractors
+from kernel_methods.rule_rows_kernels import rule_rows_kernels
+from mcrisk.rule_rows_copulas import rule_rows_copulas
+from naive_bayes.rule_rows_densities import rule_rows_densities
+from sequence.rule_rows_layers import rule_rows_layers
+from sequence.rule_rows_perceptron import rule_rows_perceptron
+from signal.rule_rows_transforms import rule_rows_transforms
+from survival.rule_rows_hazards import rule_rows_hazards
+from tsa.rule_rows_forecasters import rule_rows_forecasters
+from x_linear.rule_rows_models import rule_rows_models
+from x_prep.rule_rows_transformers import rule_rows_transformers
 from decomposition.rule_rows_graphs import rule_rows_graphs
 from decomposition.rule_rows_linalg import rule_rows_linalg
 from decomposition.rule_rows_logdet import rule_rows_logdet
@@ -56,6 +72,42 @@ from training.rule_rows_training import rule_rows_training
 from tsa.rule_rows_tsa import rule_rows_tsa
 from x_linear.rule_rows_linear import rule_rows_linear
 from x_prep.rule_rows_utils import rule_rows_utils
+
+
+def _asked_of_classes(operation: Int, ask: RuleAsk, mut made: RuleMade) raises -> Bool:
+    """One question, of each family of CLASSES until one answers (lane w1110e; autograd/member_family.mojo): an estimator's
+    method, a state. True: answered."""
+    if rule_rows_layers(operation, ask, made):  # the layers', the blocks' and Sequential's (unit nnlayer)
+        return True
+    if rule_rows_models(operation, ask, made):  # the linear models' and the scalers' (unit linear)
+        return True
+    if rule_rows_transformers(operation, ask, made):  # the preprocessing and selection classes' (unit prepsel)
+        return True
+    if rule_rows_kernels(operation, ask, made):  # the kernel methods', the processes', a kernel object's state (unit kernel)
+        return True
+    if rule_rows_densities(operation, ask, made):  # naive Bayes', the discriminants', the mixtures' (unit prob)
+        return True
+    if rule_rows_clusterers(operation, ask, made):  # the centroid fits' (unit cluster)
+        return True
+    if rule_rows_merges(operation, ask, made):  # Birch's and FeatureAgglomeration's (unit density)
+        return True
+    if rule_rows_components(operation, ask, made):  # the decompositions' (unit decomposition)
+        return True
+    if rule_rows_perceptron(operation, ask, made):  # the perceptrons' (unit nnmodels)
+        return True
+    if rule_rows_forecasters(operation, ask, made):  # the forecasters' (unit series)
+        return True
+    if rule_rows_transforms(operation, ask, made):  # the spherical transforms' and the spatial filters' (unit signal)
+        return True
+    if rule_rows_estimators(operation, ask, made):  # the covariances', the variogram's, the learners', MixedLM's (unit stats)
+        return True
+    if rule_rows_copulas(operation, ask, made):  # the copulas' (unit random)
+        return True
+    if rule_rows_hazards(operation, ask, made):  # the survival fitters' and ComBat's (unit survival)
+        return True
+    if rule_rows_selectors(operation, ask, made):  # the selectors over an estimator (unit meta)
+        return True
+    return rule_rows_extractors(operation, ask, made)  # PatchExtractor's (unit image)
 
 
 def _asked(operation: Int, ask: RuleAsk, mut made: RuleMade) raises:
@@ -131,6 +183,8 @@ def _asked(operation: Int, ask: RuleAsk, mut made: RuleMade) raises:
     if rule_rows_causal(operation, ask, made):  # the overlap diagnostics' (unit stats)
         return
     if rule_rows_cluster(operation, ask, made):  # the bandwidth's and whiten's (unit cluster)
+        return
+    if _asked_of_classes(operation, ask, made):
         return
     _ = rule_rows_rules(operation, ask, made)
 

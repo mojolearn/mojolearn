@@ -34,6 +34,7 @@ from astro.rule_rows_astro import rule_rows_astro
 from bayes.rule_rows_bayes import rule_rows_bayes
 from causal.rule_rows_causal import rule_rows_causal
 from covariance.rule_rows_covariance import rule_rows_covariance
+from covariance.rule_rows_estimators import rule_rows_estimators
 from pde.rule_rows_pde import rule_rows_pde
 from spatial.rule_rows_spatial import rule_rows_spatial
 # wave 55 (lane w55-schema-tables' seam, wired by lane w55-layers): this unit's estimators' packed schema rows
@@ -167,6 +168,8 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
             handled = rule_rows_bayes(split_int(pp, np, 0), rule_ask_at(split_int(aa, na, 0))[], made[])
         if not handled:
             handled = rule_rows_causal(split_int(pp, np, 0), rule_ask_at(split_int(aa, na, 0))[], made[])
+        if not handled:  # lane w1110e: this unit's classes
+            handled = rule_rows_estimators(split_int(pp, np, 0), rule_ask_at(split_int(aa, na, 0))[], made[])
         split_put_result(result, 1 if handled else 0)
     else:
         raise split_not_here("stats", "operation " + String(operation))

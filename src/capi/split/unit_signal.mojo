@@ -21,6 +21,7 @@ from core.split_unit import SPLIT_OP_RULE
 from autograd.rule_door import rule_ask_at, rule_made_at
 from signal.rule_rows_integrals import rule_rows_integrals
 from signal.rule_rows_signal import rule_rows_signal
+from signal.rule_rows_transforms import rule_rows_transforms
 # this unit's estimators' and functions' packed schema rows (generated), answered once per estimator per asking binary and
 # twice per function per process
 from core.member_schema_seam import SEAM_SCHEMA_ROWS, schema_rows_put
@@ -100,6 +101,8 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
         var handled = rule_rows_signal(split_int(pp, np, 0), rule_ask_at(split_int(aa, na, 0))[], made[])
         if not handled:
             handled = rule_rows_integrals(split_int(pp, np, 0), rule_ask_at(split_int(aa, na, 0))[], made[])
+        if not handled:  # lane w1110e: the spherical transforms' and the spatial filters' classes
+            handled = rule_rows_transforms(split_int(pp, np, 0), rule_ask_at(split_int(aa, na, 0))[], made[])
         split_put_result(result, 1 if handled else 0)
     else:
         raise split_not_here("signal", "operation " + String(operation))

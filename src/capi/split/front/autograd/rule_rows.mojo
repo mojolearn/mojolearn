@@ -10,8 +10,7 @@ WHICH UNIT.
   a function ("stats.ttest_1samp")   the unit whose rows hold its entry table, which the FRONT answers as every caller's
                                      question about a function is answered (core/verify_c.mojo `verify_c_function_reads`
                                      under the name autograd/rule_door.mojo RULE_UNIT_OF; capi/mojolearn_core_capi.mojo
-                                     `_function_reads_inside`), when that unit holds rules (`_holds_rules`); then the
-                                     `rules` unit, which holds every family that has not moved to its own
+                                     `_function_reads_inside`), when that unit holds rules (`_holds_rules`)
   a function of a family whose tables lie in several units, or whose rule is a body of another unit's functions
                                      ONE unit of them, in place of the table's (`_beside`, a line a case), so that a rule is
                                      compiled once: an edit of a law's rule rebuilds statfit and not the seven units that hold
@@ -59,7 +58,7 @@ from autograd.rule_door import (
 
 def _holds_rules(unit: Int) -> Bool:
     """Whether unit `unit` answers SPLIT_OP_RULE with rows of its own families (module note, A WIRING LANE). The `rules`
-    unit is asked last whatever this says.
+    unit, which holds no rule, is asked last whatever this says. THE FUNCTIONS' RULES:
       linalgfn                  the linalg functions' rules (decomposition/rule_rows_linalg.mojo)
       decomposition             utils.extmath.fast_logdet's, sparse_encode's (decomposition/rule_rows_logdet.mojo)
       rotations                 spatial.transform's (astro/rule_rows_rotations.mojo)
@@ -91,7 +90,25 @@ def _holds_rules(unit: Int) -> Bool:
       sparsemake                sparse's constructions (formats/rule_rows_sparse_make.mojo)
       graphfn                   sparse.csgraph's and a graph of neighbours' (decomposition/rule_rows_graphs.mojo)
       meta                      the sums of shards (training/rule_rows_shards.mojo), the conformal intervals'
-                                (conformal/rule_rows_conformal.mojo) and drawn rows' (resample/rules_drawn.mojo)"""
+                                (conformal/rule_rows_conformal.mojo) and drawn rows' (resample/rules_drawn.mojo)
+    AND THE CLASSES' (lane w1110e), beside a unit's functions' or alone:
+      linear                    the linear models' and the scalers' (x_linear/rule_rows_models.mojo)
+      prepsel                   the preprocessing and selection classes' (x_prep/rule_rows_transformers.mojo)
+      kernel                    the kernel methods', the processes' and their kernel objects', and what a kernel's state shows
+                                (kernel_methods/rule_rows_kernels.mojo)
+      prob                      naive Bayes', the discriminants' and the mixtures' (naive_bayes/rule_rows_densities.mojo)
+      cluster                   the centroid fits' (cluster/rule_rows_clusterers.mojo)
+      density                   Birch's and FeatureAgglomeration's (hierarchy/rule_rows_merges.mojo)
+      decomposition             the decompositions' (decomposition/rule_rows_components.mojo)
+      nnmodels                  the perceptrons' (sequence/rule_rows_perceptron.mojo)
+      nnlayer                   the layers', the blocks' and Sequential's (sequence/rule_rows_layers.mojo)
+      series                    the forecasters' (tsa/rule_rows_forecasters.mojo)
+      signal                    the spherical transforms' and the spatial filters' (signal/rule_rows_transforms.mojo)
+      stats                     the covariances', the variogram's, the causal learners', MixedLM's (covariance/rule_rows_estimators.mojo)
+      random                    the copulas' (mcrisk/rule_rows_copulas.mojo)
+      survival                  the survival fitters' and ComBat's (survival/rule_rows_hazards.mojo)
+      meta                      the selectors over an estimator (ensemble/rule_rows_selectors.mojo)
+      image                     PatchExtractor's (image/rule_rows_extractors.mojo)"""
     return (unit == SPLIT_UNIT_DECOMPOSITION or unit == SPLIT_UNIT_LINALGFN or unit == SPLIT_UNIT_ROTATIONS
             or unit == SPLIT_UNIT_SIGNAL or unit == SPLIT_UNIT_IMAGE or unit == SPLIT_UNIT_STATS
             or unit == SPLIT_UNIT_STATFIT or unit == SPLIT_UNIT_STATFN or unit == SPLIT_UNIT_PREPFN
@@ -101,7 +118,9 @@ def _holds_rules(unit: Int) -> Bool:
             or unit == SPLIT_UNIT_LINEAR or unit == SPLIT_UNIT_NNSESSION
             or unit == SPLIT_UNIT_INTERPOLATE or unit == SPLIT_UNIT_RANDOM or unit == SPLIT_UNIT_METRICSFN
             or unit == SPLIT_UNIT_DENSITY or unit == SPLIT_UNIT_SURVIVAL or unit == SPLIT_UNIT_PHARMA
-            or unit == SPLIT_UNIT_SERIES or unit == SPLIT_UNIT_CLUSTER)
+            or unit == SPLIT_UNIT_SERIES or unit == SPLIT_UNIT_CLUSTER or unit == SPLIT_UNIT_PREPSEL
+            or unit == SPLIT_UNIT_KERNEL or unit == SPLIT_UNIT_PROB or unit == SPLIT_UNIT_NNMODELS
+            or unit == SPLIT_UNIT_NNLAYER)
 
 
 def _unit_of(name: String) -> Int:
@@ -198,7 +217,7 @@ def _asked(operation: Int, ask_at: Int, made_at: Int) raises:
             ask[].rule = handle
         return
     if operation == RULE_OP_STATE:  # (a kernel object's text, its held numbers: the kernels' family)
-        _ = _ask_unit(SPLIT_UNIT_KERNEL if _holds_rules(SPLIT_UNIT_KERNEL) else SPLIT_UNIT_RULES, operation, ask_at, made_at)
+        _ = _ask_unit(SPLIT_UNIT_KERNEL, operation, ask_at, made_at)
         return
     var own: Int
     if ask[].name == RULE_WORDS_NET_MOVED:
