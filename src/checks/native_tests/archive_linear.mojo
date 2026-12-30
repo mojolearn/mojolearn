@@ -5,6 +5,7 @@
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require as _require
 from std.memory import bitcast
+from core.float_text import decimal_float64
 from core.native_archive_span import ArchiveSpan
 from core.native_archive_read import NativeArchiveDecoded, NativeArchiveText
 from glm.native_archive_linear import native_linear_archive_plan
@@ -192,7 +193,57 @@ def _scalar(unit: Int) raises:
         width = 2
         mode = 113
         expected = "0.333252"
-    _require(archive_float_text(bits, width, mode) == expected, "independent native scalar spelling")
+    elif unit == 15:
+        bits = 0x3FD3333333333334  # 0.1 + 0.2
+        expected = "0.30000000000000004"
+    elif unit == 16 or unit == 17:
+        bits = 0x4996B438  # 1234567 as a float32
+        width = 4
+        mode = 203 if unit == 16 else 202
+        expected = "1.234567e+06" if unit == 16 else "1234567.0"
+    elif unit == 18:
+        bits = 0x38D1B717  # the float32 nearest 0.0001, below it
+        width = 4
+        expected = "1e-04"
+    elif unit == 19:
+        bits = 1  # the smallest subnormal float32
+        width = 4
+        expected = "1e-45"
+    elif unit == 20:
+        bits = 1  # the smallest subnormal float16, 2^-24
+        width = 2
+        expected = "6e-08"
+    elif unit == 21:
+        bits = 0xFBFF  # -65504, whose neighbours are 32 apart: three digits name it
+        width = 2
+        mode = 202
+        expected = "-65500.0"
+    var shown = archive_float_text(bits, width, mode)
+    _require(shown == expected, "independent native scalar spelling: expected " + expected + ", got " + shown)
+
+
+def _scalar_back(unit: Int) raises:
+    """The text of a finite float names that very float: 128 bit patterns of a width (`unit` % 3: 2, 4 or 8 bytes) in each
+    unit, by a 64-bit xorshift, read by the core's reader."""
+    var width = 2 << (unit % 3)
+    var state = UInt64(0x9E3779B97F4A7C15) + UInt64(unit)
+    for _ in range(128):  # small-loop(one unit's patterns)
+        state = state ^ (state << UInt64(13))
+        state = state ^ (state >> UInt64(7))
+        state = state ^ (state << UInt64(17))
+        var bits = state >> UInt64(64 - 8 * width)
+        var back = UInt64(0)
+        var shown = archive_float_text(bits, width, 2147483647)
+        if shown.find("n") >= 0:  # (nan, inf)
+            continue
+        var value = decimal_float64(shown)
+        if width == 2:
+            back = UInt64(bitcast[DType.uint16](value.cast[DType.float16]()))
+        elif width == 4:
+            back = UInt64(bitcast[DType.uint32](value.cast[DType.float32]()))
+        else:
+            back = bitcast[DType.uint64](value)
+        _require(back == bits, "a float of " + String(width) + " bytes written " + shown + " reads back as another")
 
 
 def _bytes_repr(unit: Int) raises:
@@ -217,7 +268,11 @@ def test_refusal() raises:
 
 
 def test_scalar() raises:
-    check_cases("scalar", 15, _scalar)
+    check_cases("scalar", 22, _scalar)
+
+
+def test_scalar_back() raises:
+    check_cases("scalar_back", 12, _scalar_back)
 
 
 def test_bytes_repr() raises:

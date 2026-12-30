@@ -2270,3 +2270,13 @@ solution's gradient in it (the adjoint of the linear solve or of the time steppi
 rule in the initial field), a scalar coefficient and a field of coefficients alike. With verify tests (the gradient
 against a hand-worked case and against a difference of the solve), fault arms, the solve composable in a Session, and
 the optimizer's declared properties. Priority: high (the machinery is mostly there).
+
+### The order, and when finite elements are decided (Andrew, 2026-12-30: "add to plan the order and to do it when those other things are in place")
+
+1. Gradients in the grid-based PDE solvers' physical parameters.
+2. Matrix-free linear operators (every iterative solver and eigensolver takes one).
+3. Algebraic multigrid (a solver, and a preconditioner as a LinearOperator).
+4. The shared stepper, then general SDE solvers, then DAE and DDE.
+5. THEN finite elements: once 1 to 3 exist it is assembly plus meshes on top of machinery we have (operators, multigrid,
+   gradients through a linear solve), not a from-scratch framework. It is built then. A specific user or use case that
+   needs unstructured geometry moves it earlier.
