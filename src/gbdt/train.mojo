@@ -4894,33 +4894,52 @@ def train_ordered_rmse_ptr(
     sample_weight: List[Float32] = List[Float32](),
     # The fit's device plan, read once at the binding entry.
     device_plan: DevicePlan = plan_for_single(),
+    # (lane w1179) below 0, the slot of the targets and of the row weights
+    # (core/fold_x_device.mojo); `y` / `sample_weight` are then empty
+    y_word: Int = 0, w_word: Int = 0,
 ) raises -> TrainedModel:
     """cpu2-l6-bindings: `train_ordered_rmse` with the column-major X read
     from the caller's address. X goes to the device ONCE, is refused for
     NaN / infinity there (`device_first_nonfinite`, one Int32 per block read
     back) and is quantized from the resident buffer; no host List copy of
     X, no host finiteness walk, no per-column host staging. The grid comes
-    from the same device border build over the caller's columns, so the
+    from the same device border build over the resident columns (lane w1179:
+    they went up a second time for it), so the
     model is the list route's bits. lane/cpu3-gbdt-b: this is now the ONLY
     route (`train_ordered_rmse` delegates here); the host-grid `_OFF` arm is
-    gone from the GPU path, in every mode."""
+    gone from the GPU path, in every mode. An `x_addr` below 0 (lane w1179)
+    is the slot of ROW-MAJOR rows, laid out column-major on the device."""
     from gbdt.methods.dynamic_boosting import fit_ordered_rmse
 
     if x_addr == 0:
         raise Error("train_ordered_rmse: null X address")
+    # (a slot's rows are never read through it)
     var xp = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=x_addr)
-    if n_rows != len(y) or n_features < 1 or n_rows < 1:
+    if (y_word >= 0 and n_rows != len(y)) or n_features < 1 or n_rows < 1:
         raise Error("train_ordered_rmse input shape mismatch")
     if border_count < 1 or border_count > 255:
         raise Error("train_ordered_rmse supports 1..255 borders")
     var n_cells = n_rows * n_features
-    var d_x = ctx.enqueue_create_buffer[DType.float32](n_cells)
-    ctx.enqueue_copy(
-        dst_buf=d_x,
-        src_ptr=MutPointer[Float32, MutAnyOrigin](unsafe_from_address=x_addr),
-    )
+    var d_x: DeviceBuffer[DType.float32]
+    if x_addr < 0:
+        comptime if not GBDT_QUANT_DEVICE:
+            raise Error(
+                "train_ordered_rmse: a fold X word is served only by the"
+                " device quantizer (this image was built with"
+                " -D MOJOLEARN_GBDT_QUANT_DEVICE_OFF)"
+            )
+        d_x = _rows_to_device_columns(ctx, xp, x_addr, n_rows, n_features)
+    else:
+        d_x = ctx.enqueue_create_buffer[DType.float32](n_cells)
+        ctx.enqueue_copy(
+            dst_buf=d_x,
+            src_ptr=MutPointer[Float32, MutAnyOrigin](
+                unsafe_from_address=x_addr
+            ),
+        )
     if device_first_nonfinite(ctx, d_x, n_cells) >= 0:
-        raise Error("train_ordered_rmse requires finite numeric features")
+        # (a host X was tested by the caller in the same words)
+        raise Error("mojolearn: ordered RMSE X must be finite")
     var grid_cols = List[MutPointer[Float32, MutUntrackedOrigin]](
         capacity=n_features
     )
@@ -4929,6 +4948,7 @@ def train_ordered_rmse_ptr(
     var got = device_float_borders(
         ctx, grid_cols, n_rows, n_rows, border_count, NAN_MODE_FORBIDDEN,
         generate_seed_for_borders(UInt64(0)),
+        dev_cols=Optional(d_x.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()),
     )
     var dev_grids = got[0].copy()
     if len(dev_grids) != n_features:
@@ -4957,6 +4977,7 @@ def train_ordered_rmse_ptr(
         device_multiprocessor_count(ctx),
         learning_rate, l2_leaf_reg,
         device_plan=device_plan,
+        y_word=y_word, w_word=w_word,
     )
     var exported_model = result.model.copy()
     return TrainedModel(

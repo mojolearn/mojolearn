@@ -595,8 +595,12 @@ def gbdt_fit_ordered_rmse_run(
     # permutation and the weights (O(n)) still feed
     # `fit_ordered_rmse`'s host validation and fold plan as lists.
     # cpu3-bindings: one memcpy each (no per-row host loop)
-    var ys = list_f32(yp, n_rows)
-    var ws = list_f32(wp, n_weights)
+    # (lane w1179) an address below 0 names a slot (core/fold_x_device.mojo): its words are copied device to device by the
+    # fit, and no list is made of them
+    var y_word = Int(yp) if Int(yp) < 0 else 0
+    var w_word = Int(wp) if n_weights > 0 and Int(wp) < 0 else 0
+    var ys = list_f32(yp, 0 if y_word < 0 else n_rows)
+    var ws = list_f32(wp, 0 if w_word < 0 else n_weights)
     var permutation = list_u32(pp, n_rows)
     with process_ctx[_DEVCTX_SLOT]() as ctx:
         var trained = train_ordered_rmse_ptr(
@@ -604,6 +608,7 @@ def gbdt_fit_ordered_rmse_run(
             n_estimators, max_depth, border_count, learning_rate,
             l2_leaf_reg, ws,
             device_plan=device_plan,
+            y_word=y_word, w_word=w_word,
         )
         text = model_text(trained)
         ctx.synchronize()

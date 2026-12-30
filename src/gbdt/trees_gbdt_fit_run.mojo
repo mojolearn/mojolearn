@@ -265,15 +265,37 @@ def _ff_columns_text(values: List[Int]) -> String:
     return text + "]"
 
 
-def gbdt_feature_freq_check(xcm: Int, n: Int, d: Int, sources: List[Int]) raises:
-    """The FeatureFreq fit's X checks over the column-major float32 X at `xcm` (n x d) and the source
-    columns: rows and columns, the sources in range, X finite, every source a column of non-negative
-    integer codes densely coded 0..k-1 (k >= 2, k <= n), every other column varying."""
+def gbdt_feature_freq_shape(n: Int, d: Int, sources: List[Int]) raises:
+    """The first of the FeatureFreq fit's X checks, which read no row: rows and columns, the sources in range."""
     if n == 0 or d < 2:
         raise Error("mojolearn: experimental FeatureFreq needs rows and columns")
     for i in range(len(sources)):  # small-loop(the named source columns)
         if sources[i] < 0 or sources[i] >= d:
             raise Error("mojolearn: sources " + _ff_columns_text(sources) + " outside " + String(d) + " features")
+
+
+#: The refusals of what the rows hold (`gbdt_feature_freq_check`, and gbdt/estimator.mojo of rows on the device).
+comptime GBDT_FF_NONFINITE: StaticString = "mojolearn: experimental FeatureFreq X must be finite"
+comptime GBDT_FF_CODES: StaticString = "mojolearn: experimental FeatureFreq source columns must contain non-negative integer category codes"
+
+
+def gbdt_ff_sparse_text(f: Int, high: Int) -> String:
+    """A source column whose codes are not 0..k-1, every one present; `high` is its largest."""
+    return ("mojolearn: every experimental FeatureFreq source must "
+            + "be densely coded 0..k-1; column " + String(f) + " has codes up to " + String(high)
+            + " with at least one missing (or fewer than two codes)")
+
+
+def gbdt_ff_constant_text(f: Int) -> String:
+    """A numeric column of one value."""
+    return "mojolearn: experimental FeatureFreq numeric columns must vary; column " + String(f) + " is constant"
+
+
+def gbdt_feature_freq_check(xcm: Int, n: Int, d: Int, sources: List[Int]) raises:
+    """The FeatureFreq fit's X checks over the column-major float32 X at `xcm` (n x d) and the source
+    columns: rows and columns, the sources in range, X finite, every source a column of non-negative
+    integer codes densely coded 0..k-1 (k >= 2, k <= n), every other column varying."""
+    gbdt_feature_freq_shape(n, d, sources)
     var is_source = List[Int](length=d, fill=0)
     for i in range(len(sources)):  # small-loop(the named source columns)
         is_source[sources[i]] = 1
@@ -323,20 +345,16 @@ def gbdt_feature_freq_check(xcm: Int, n: Int, d: Int, sources: List[Int]) raises
     _ = len(is_source)  # read through the scan above
     for f in range(d):  # driver-loop: over the feature columns (the door's first refusal: X finite)
         if status[f] == _FF_NONFINITE:
-            raise Error("mojolearn: experimental FeatureFreq X must be finite")
+            raise Error(String(GBDT_FF_NONFINITE))
     for i in range(len(sources)):  # small-loop(the named source columns, in the door's order)
         var f = sources[i]
         if status[f] == _FF_CODES:
-            raise Error("mojolearn: experimental FeatureFreq source columns must "
-                        + "contain non-negative integer category codes")
+            raise Error(String(GBDT_FF_CODES))
         if status[f] == _FF_SPARSE:
-            raise Error("mojolearn: every experimental FeatureFreq source must "
-                        + "be densely coded 0..k-1; column " + String(f) + " has codes up to " + String(highs[f])
-                        + " with at least one missing (or fewer than two codes)")
+            raise Error(gbdt_ff_sparse_text(f, highs[f]))
     for f in range(d):  # driver-loop: over the feature columns (the numeric ones vary)
         if status[f] == _FF_CONSTANT:
-            raise Error("mojolearn: experimental FeatureFreq numeric columns "
-                        + "must vary; column " + String(f) + " is constant")
+            raise Error(gbdt_ff_constant_text(f))
 
 
 #: The OrderedRMSE fit's permutation refusal (the door's words).

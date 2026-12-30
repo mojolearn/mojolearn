@@ -1019,18 +1019,24 @@ def fit_two_level_feature_freq_tree(
     random_seed: UInt64 = UInt64(0),
     # The fit's device plan, read once at the binding entry.
     device_plan: DevicePlan = plan_for_single(),
+    # (lane w1179) the targets and the weights on the device (`n_rows` words
+    # each); `y` and `sample_weight` are then empty and not read
+    y_there: Optional[DeviceBuffer[DType.float32]] = None,
+    w_there: Optional[DeviceBuffer[DType.float32]] = None,
 ) raises -> TTwoLevelTensorFitResult:
     """Fit the supported two-level, one-tree RMSE tensor arm.
 
     This entry is intentionally separate from ordinary `fit_with_test` so
     its fixed depth, single target, and one-tree contract are
-    impossible to select accidentally.
+    impossible to select accidentally. An `initial` that holds the fit's
+    rows on the device (`TFeatureFreqThere`, lane w1179) needs none of
+    `x_colmajor`, `base_quantized_cindex` and `base_columns`.
     """
-    if n_rows < 1 or len(y) != n_rows:
+    if n_rows < 1 or (not y_there and len(y) != n_rows):
         raise Error("two-level tensor fit target shape mismatch")
     if len(sample_weight) != 0 and len(sample_weight) != n_rows:
         raise Error("two-level tensor fit weight shape mismatch")
-    if len(x_colmajor) != n_rows * n_raw_features:
+    if not initial.there and len(x_colmajor) != n_rows * n_raw_features:
         raise Error("two-level tensor fit raw shape mismatch")
     if len(base_one_hot) != 0 and len(base_one_hot) != n_raw_features:
         raise Error("two-level tensor fit one-hot shape mismatch")
@@ -1040,14 +1046,20 @@ def fit_two_level_feature_freq_tree(
     # counts), never the rows. The inputs are uploaded once.
     var rows = ctx.enqueue_create_buffer[DType.uint32](n_rows)
     var stats = ctx.enqueue_create_buffer[DType.float32](2 * n_rows)
-    var d_y = ctx.enqueue_create_buffer[DType.float32](n_rows)
-    ctx.enqueue_copy(dst_buf=d_y, src_ptr=y.unsafe_ptr())
-    var has_w = len(sample_weight) != 0
-    var d_w = ctx.enqueue_create_buffer[DType.float32](
-        n_rows if has_w else 1
-    )
-    if has_w:
-        ctx.enqueue_copy(dst_buf=d_w, src_ptr=sample_weight.unsafe_ptr())
+    var d_y: DeviceBuffer[DType.float32]
+    if y_there:
+        d_y = y_there.value().copy()
+    else:
+        d_y = ctx.enqueue_create_buffer[DType.float32](n_rows)
+        ctx.enqueue_copy(dst_buf=d_y, src_ptr=y.unsafe_ptr())
+    var has_w = Bool(w_there) or len(sample_weight) != 0
+    var d_w: DeviceBuffer[DType.float32]
+    if w_there:
+        d_w = w_there.value().copy()
+    else:
+        d_w = ctx.enqueue_create_buffer[DType.float32](n_rows if has_w else 1)
+        if has_w:
+            ctx.enqueue_copy(dst_buf=d_w, src_ptr=sample_weight.unsafe_ptr())
     var prep_part = ctx.enqueue_create_buffer[DType.float32](
         TL_GRID * TL_PREP_LANES
     )
