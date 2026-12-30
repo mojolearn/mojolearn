@@ -1854,7 +1854,9 @@ def _refused_notices(entry: MemberStatePtr):
             # a search words its own (the sampler's, a failed score's with the failure's words), rendered into the record
             seam_meta_search_notices_keep(entry)
             for i in range(len(entry[].record.notice_texts)):  # small-loop(the units' warnings: a few)
-                entry[].record.add_call_notice(entry[].record.notice_categories[i], entry[].record.notice_texts[i].copy())
+                var category = Int(entry[].record.notice_categories[i])
+                var text = entry[].record.notice_texts[i].copy()
+                entry[].record.add_call_notice(category, text^)
             return
         var words = List[Float64](capacity=count)
         var src = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call.dst.data)
