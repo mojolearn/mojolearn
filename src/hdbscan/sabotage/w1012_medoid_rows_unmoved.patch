@@ -1,8 +1,7 @@
 diff --git a/hdbscan/hdbscan_member.mojo b/hdbscan/hdbscan_member.mojo
-index 290d9466d2..ead3316cd8 100644
 --- a/hdbscan/hdbscan_member.mojo
 +++ b/hdbscan/hdbscan_member.mojo
-@@ -1311,7 +1311,7 @@ def _fit_owned(slot: _Slot, call: _Call) raises:
+@@ -1466,6 +1466,6 @@
              Int(slot[].probs.unsafe_ptr()), n, d, k,
              Int(slot[].centroids.unsafe_ptr()) if centers == 1 or centers == 3 else 0,
              Int(slot[].medoids.unsafe_ptr()) if centers == 2 or centers == 3 else 0,
@@ -10,4 +9,3 @@ index 290d9466d2..ead3316cd8 100644
 +            0, Int(o[6]))  # SABOTAGE w1012-medoid-rows-unmoved: the medoid is measured between the rows as given
      _ = len(moved)  # lane w997: the moved rows, read through `fit_x` by the fit and by the medoids
      _ = moved_slot^
-     if call[].fit_output == MEMBER_OP_PREDICT:

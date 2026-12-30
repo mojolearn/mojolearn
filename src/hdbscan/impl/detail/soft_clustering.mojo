@@ -119,6 +119,7 @@ from checks.numerics import (
     identical_mul_add,
     identical_sqrt,
 )
+from core.fold_x_device import fold_x_store_at  # lane w1144: an answer left in a slot, batch by batch
 from core.identity_trace import IdentityTrace
 from hdbscan.hdbscan_metric import HDB_METRIC_EUCLIDEAN
 from hdbscan.impl.detail.metric_table import metric_exemplar_min_device
@@ -611,6 +612,7 @@ def soft_pass_device(
     out_address: Int,
     tpb: Int,
     metric: Int = HDB_METRIC_EUCLIDEAN,
+    out_first: Int = 0,
 ) raises:
     """Steps 1 to 6 of the module docstring for `n_rows` rows ALREADY ON THE
     DEVICE (`rows_buf`: the query rows, or a sub-buffer of the snapshot's
@@ -618,7 +620,8 @@ def soft_pass_device(
     2026-11-24). `inds_buf` / `pl_buf` are `approximate_predict_device`'s
     min_mr_indices and prediction_lambdas, read in place (one unread cell
     each in the all-points mode). The `n_rows x n_selected` result is copied
-    once to the host `out_address`. Was: the exemplar rows gathered on the
+    once to row `out_first` of the host `out_address`, or (lane w1144) of the
+    slot its negative word names, device to device. Was: the exemplar rows gathered on the
     host and, with the rows, the tree arrays and the two predict results,
     uploaded per call (per batch); the two predict results came from a host
     download. The kernels, their order and their inputs' bytes are the
@@ -698,9 +701,12 @@ def soft_pass_device(
         grid_dim=(blocks, 1, 1), block_dim=(tpb, 1, 1),
     )
     # the result, one copy and the one wait
-    var dst = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=out_address)
-    ctx.enqueue_copy(dst_ptr=dst, src_buf=out)
-    ctx.synchronize()
+    if out_address < 0:
+        fold_x_store_at(ctx, out_address, out_first * ns, out, cells)  # (waits)
+    else:
+        var dst = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=out_address + 4 * out_first * ns)
+        ctx.enqueue_copy(dst_ptr=dst, src_buf=out)
+        ctx.synchronize()
     # The four intermediates are read by the trace alone.
     if trace.enabled:
         trace.record_device(ctx, "hdbscan.soft.dist_membership", dist_mv, cells)
@@ -739,18 +745,20 @@ def membership_vector_snapshot(
     out_address: Int,
     tpb: Int = SOFT_TPB,
     metric: Int = HDB_METRIC_EUCLIDEAN,
+    first: Int = 0,
 ) raises:
     """`soft_clustering.cuh:501-627` on a fitted snapshot (lane vdf-misc4):
-    the `nq` query rows at the host `queries_address` uploaded once,
-    `approximate_predict_device`, then `soft_pass_device` on the same query
-    buffer and the predict results in place; `nq x n_selected` to the host
-    `out_address`."""
+    the `nq` query rows from row `first` of the host `queries_address`
+    uploaded once, `approximate_predict_device`, then `soft_pass_device` on
+    the same query buffer and the predict results in place; `nq x n_selected`
+    to row `first` of the host `out_address`. Either address below 0 (lane
+    w1144): a slot's word, read or written there."""
     var neighborhood = prediction_neighborhood(min_samples, res.m)
-    var q = upload_queries(ctx, queries_address, nq, res.n)
+    var q = upload_queries(ctx, queries_address, nq, res.n, first)
     var near = approximate_predict_device(ctx, trace, res, q, nq, neighborhood, min_samples, tpb, metric)
     var inds = near.min_mr_indices.copy()
     var lams = near.prediction_lambdas.copy()
-    soft_pass_device(ctx, trace, SOFT_MODE_PREDICT, q, nq, res, inds, lams, 0, out_address, tpb, metric)
+    soft_pass_device(ctx, trace, SOFT_MODE_PREDICT, q, nq, res, inds, lams, 0, out_address, tpb, metric, first)
     _ = inds^
     _ = lams^
     _ = near^
@@ -766,11 +774,13 @@ def all_points_snapshot(
     out_address: Int,
     tpb: Int = SOFT_TPB,
     metric: Int = HDB_METRIC_EUCLIDEAN,
+    out_first: Int = 0,
 ) raises:
     """`soft_clustering.cuh:385-482` for training rows `row0 .. row0 +
     n_rows - 1` on a fitted snapshot (lane vdf-misc4): the rows are read IN
     PLACE, a sub-buffer of the snapshot's training rows (was: copied on the
-    host and uploaded per batch); `n_rows x n_selected` to `out_address`."""
+    host and uploaded per batch); `n_rows x n_selected` to row `out_first` of
+    `out_address` (`soft_pass_device`: a slot's word too)."""
     if n_rows < 1 or row0 < 0 or row0 + n_rows > res.m:
         raise Error(
             "hdbscan.all_points_membership_vectors: rows " + String(row0)
@@ -780,7 +790,8 @@ def all_points_snapshot(
     var rows = res.x.create_sub_buffer[DType.float32](row0 * res.n, n_rows * res.n)
     var inds = ctx.enqueue_create_buffer[DType.int32](1)
     var lams = ctx.enqueue_create_buffer[DType.float32](1)
-    soft_pass_device(ctx, trace, SOFT_MODE_ALL_POINTS, rows, n_rows, res, inds, lams, row0, out_address, tpb, metric)
+    soft_pass_device(ctx, trace, SOFT_MODE_ALL_POINTS, rows, n_rows, res, inds, lams, row0, out_address, tpb, metric,
+                     out_first)
     _ = rows^
     _ = inds^
     _ = lams^

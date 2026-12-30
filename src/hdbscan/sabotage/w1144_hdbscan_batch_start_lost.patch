@@ -1,0 +1,11 @@
+diff --git a/hdbscan/native_query_device.mojo b/hdbscan/native_query_device.mojo
+--- a/hdbscan/native_query_device.mojo
++++ b/hdbscan/native_query_device.mojo
+@@ -138,6 +138,6 @@
+             else:
+                 membership_vector_snapshot(ctx, trace, e[], b.query.address, count, d.neighbors, b.output.address,
+-                                           metric=state.metric, first=first)
++                                           metric=state.metric, first=0)  # SABOTAGE w1144-hdbscan-batch-start-lost: every batch is the first one
+             first += count
+     # DEVIATION 1946: the context dies LAST, after every value built on it.
+     _ = e^

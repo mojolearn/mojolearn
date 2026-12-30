@@ -69,8 +69,12 @@ struct HdbscanFitState(Movable):
     # member owns and frees after the fit: THE FOLD X WORD of the slot (core/fold_x_word.mojo; negative), 0 none.
     # The fit's upload of the given distances reads the word where it read the list's address (`knn_words`).
     var knn_word: Int
+    # lane w1144 (fit_predict into a slot): THE FOLD X WORD of the caller's int32 slot that a GPU library's fit copies its
+    # labels into where they lie, beside the host labels the state keeps; 0 none
+    var labels_word: Int
 
     def __init__(out self, prediction_data: Bool):
+        self.labels_word = 0
         self.knn_given = List[Float32]()
         self.knn_width = 0
         self.knn_word = 0

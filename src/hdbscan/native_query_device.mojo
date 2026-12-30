@@ -130,12 +130,13 @@ def _run_snapshot(mut state: HdbscanQueryState) raises -> Int:
         var first = 0
         while first < r.query_rows:  # driver-loop: original GPU query/training-row batch boundaries
             var count = min(r.batch, r.query_rows - first)
-            var out_address = b.output.address + first * d.clusters * 4
+            # (lane w1144: the batch's rows are counted from the start of each span, a host address or a slot's word)
             if state.operation == HDBSCAN_QUERY_ALL_POINTS:
-                all_points_snapshot(ctx, trace, e[], r.row_start + first, count, out_address, metric=state.metric)
+                all_points_snapshot(ctx, trace, e[], r.row_start + first, count, b.output.address, metric=state.metric,
+                                    out_first=first)
             else:
-                membership_vector_snapshot(ctx, trace, e[], b.query.address + first * d.features * 4, count,
-                                           d.neighbors, out_address, metric=state.metric)
+                membership_vector_snapshot(ctx, trace, e[], b.query.address, count, d.neighbors, b.output.address,
+                                           metric=state.metric, first=first)
             first += count
     # DEVIATION 1946: the context dies LAST, after every value built on it.
     _ = e^
