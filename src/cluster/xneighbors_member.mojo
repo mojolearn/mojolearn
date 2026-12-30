@@ -286,6 +286,7 @@ from core.sparse_result import sparse_csr_result  # lane parity-large-c (G15)
 from core.member_abi import MEMBER_SEEDS_LENT
 from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_DST_PREDICT
 from core.member_abi import MEMBER_DEVICE_DST_CODES  # lane w1132b: a predict's codes in an int32 slot
+from core.member_abi import MEMBER_DEVICE_W_FIT  # a OneClassSVM fit's sample weights in one
 from core.member_predict_dst import member_call_at
 from core.member_device_io import MemberHanded, member_handoff_finite, member_handoff_route, member_word_view
 from core.member_abi import MEMBER_DEVICE_Y_FIT  # lane w1090i: a label propagation's y in a slot (`_lp_fit_bits`)
@@ -4990,8 +4991,10 @@ def _fit_x_bits(slot: _SlotPtr, call: _CallPtr) -> Int:
     if _fold_bits(call) == 0 or not member_handoff_route(call[].route):
         return 0
     # (lane w1132b) and a NearestCentroid's class codes: every op that reads them uploads through `_buf_i`, which takes a
-    # slot's word, the class counts' too
-    return MEMBER_DEVICE_X_FIT | (MEMBER_DEVICE_Y_FIT if _fold_kind(kind) else 0)
+    # slot's word, the class counts' too; and a OneClassSVM's sample weights, whose positive rows are picked on the device
+    # (x_neighbors/device_ops.mojo `op_pos_compact`)
+    return MEMBER_DEVICE_X_FIT | (MEMBER_DEVICE_Y_FIT if _fold_kind(kind) else (
+        MEMBER_DEVICE_W_FIT if kind == XNEIGHBORS_KIND_OCSVM else 0))
 
 
 def _codes_bits(slot: _SlotPtr, call: _CallPtr) -> Int:

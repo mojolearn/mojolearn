@@ -99,6 +99,8 @@ from kde.kde_native_api import KDENativeDriver, KDE_CAP_RESIDENT, KDE_CAP_DEV_ST
 from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_SCOPE_NONE, MEMBER_I64
 from core.member_scope_rows import MemberScopeRows, member_scope_rows, member_scope_rows_done
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT, MEMBER_HOME_HANDOFF
+from core.member_abi import MEMBER_DEVICE_DST_CODES, MEMBER_DEVICE_W_FIT
+from core.member_handed_dst import MemberHandedDst
 from core.member_device_io import (
     MemberHanded, MemberHandoff, member_handoff_fit, member_handoff_free, member_handoff_new, member_handoff_route,
     member_x_word, member_handoff_finite, member_handoff_marks, member_word_view, member_handoff_enter,
@@ -1565,7 +1567,14 @@ def _density_member(operation: Int, address: Int) raises -> Int:
         if call[].state != 0:
             var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
             if (slot[].kind == _KIND_DBSCAN and _fit_reads_slot(slot, call) and member_handoff_route(call[].route)):
-                dbscan |= MEMBER_DEVICE_X_FIT  # (lane w928; it gathers its core rows and keeps none of X)
+                # (lane w928; it gathers its core rows and keeps none of X) and the sample weights beside X, which the
+                # stages upload by a slot's word as a fold's (`_fit_fold`; dbscan/estimator.mojo)
+                dbscan |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_W_FIT
+            if (slot[].kind == _KIND_DBSCAN and slot[].fitted and slot[].predicting and len(slot[].core_labels) > 0
+                    and (dbscan & MEMBER_DEVICE_X_PREDICT) != 0):
+                # a predict's labels in an int32 slot (dbscan/labeled_reference_resident.mojo). Not of a fit that found no
+                # core sample, whose every label is -1 with no run
+                dbscan |= MEMBER_DEVICE_DST_CODES
             return kde if slot[].kind == _KIND_KDE else dbscan
         return dbscan | (kde & ~MEMBER_DEVICE_X_FIT)  # (a DBSCAN fit answers that bit with its state alone)
     if operation == MEMBER_OP_NEW:
@@ -1684,12 +1693,17 @@ def density_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: In
     """The member entry of the Density family (schema `MEMBER_ABI`)."""
     try:
         var address = member_call_from_spans(operation, aa, na, np, nf)
-        var handed = MemberHanded(_Call(unsafe_from_address=address), operation, "Density")
+        var call = _Call(unsafe_from_address=address)
+        var handed = MemberHanded(call, operation, "Density")
+        var left = MemberHandedDst(call, operation)  # (one compare for a host dst)
         var word = 0
         try:
+            if left.given and not left.open_codes(call):  # (a DBSCAN predict's labels in an int32 slot)
+                left.refuse(_EST, True)
             word = _density_member(operation, address)
         finally:
-            handed.close(_Call(unsafe_from_address=address))
+            left.close(call)
+            handed.close(call)
         if operation == MEMBER_OP_CAPABILITIES and word != 0:
             # MEMBER_GIL_FREE (THE GIL RULE, core/member_abi.mojo; lane lock-device, 2026-12-09; was none): the store
             # (lock word), the labeled-reference resident registry (dbscan/labeled_reference_resident.mojo: its lock
