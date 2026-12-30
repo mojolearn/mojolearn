@@ -81,7 +81,7 @@ struct OneFn[DEVICE: Bool](Movable, OptSlopeFn):
     #: every instruction's first unit, program after program, each program's end behind its last
     var steps: List[Int]
     #: where each program's begin in `steps`, and the end
-    var at: List[Int]
+    var begins: List[Int]
     var own: Bool
     var own2: Bool
     var slope: Int
@@ -113,7 +113,7 @@ struct OneFn[DEVICE: Bool](Movable, OptSlopeFn):
         q[OQ_HELD] = Int32(programs)
         self.r = SearchRun[Self.DEVICE](a^, q^, sizes[0], 1, sizes[2], 8)
         self.steps = steps^
-        self.at = at^
+        self.begins = at^
         self.own = own and has_slope
         self.own2 = own2
         self.slope = slope
@@ -122,7 +122,7 @@ struct OneFn[DEVICE: Bool](Movable, OptSlopeFn):
 
     def _sweep[OP: Int](self, p: Int) raises:
         """Program p's instructions in their order, a launch each (the units of OP that are its words)."""
-        for k in range(self.at[p], self.at[p + 1] - 1):  # driver-loop: over the program's instructions
+        for k in range(self.begins[p], self.begins[p + 1] - 1):  # driver-loop: over the program's instructions
             self.r.run[OP](self.steps[k + 1] - self.steps[k], 0, self.steps[k])
 
     def _value(self, p: Int, slope: Bool) raises:
