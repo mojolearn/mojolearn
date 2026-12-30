@@ -371,7 +371,8 @@ from core.sparse_write import sparse_write  # lane w712: a sparse answer in the 
 from core.dlpack_in import DLPackLowered, DLPackOne, dlpack_lower_block, dlpack_lower_one, dlpack_lower_sizing
 from core.dlpack_in import own_lend_keeps, own_lend_matrix, own_lend_steps  # lane w927a: a Session's own lent X, admitted where it is read
 from core.dlpack_in import own_lend_dtype  # lane w1132c: a float64 array of the session's
-from core.dlpack_in import own_lend_vector  # audit w1151a: a vector lent to a member that takes a matrix, refused
+from core.dlpack_in import own_lend_rank  # lane w1183: a lent X of any rank, in the method's form or refused
+from core.member_keyword_slot import KeywordSlots, member_keyword_slots  # lane w1183: a session's keyword arrays in slots
 from core.host_only_fits import host_only_reason  # lane w1132c: `_member_reads_inside`
 from core.member_families import MEMBER_FAMILY_SURVIVAL, MEMBER_FAMILY_SURVX  # lane w1132c: `_member_reads_inside`
 from core.member_families import MEMBER_FAMILY_FORECAST, MEMBER_FAMILY_FORECAST_SEQ  # lane w1132d: `_member_reads_inside`
@@ -403,7 +404,7 @@ from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_FIT_OUTPUT_SLOT
 from core.member_device_io import member_device_dst
 from core.member_families import MEMBER_FAMILY_GRAPH, MEMBER_FAMILY_HDBSCAN, MEMBER_FAMILY_NEIGHBORS, MEMBER_FAMILY_TSNE
 from core.member_families import MEMBER_FAMILY_XNEIGHBORS
-from core.member_families import MEMBER_FAMILY_ISOLATION_FOREST, MEMBER_FAMILY_SEQMC  # audit w1149; lane w1150: `_strided_in`
+from core.member_families import MEMBER_FAMILY_ISOLATION_FOREST  # audit w1149
 from core.member_abi import MEMBER_DEVICE_DST_TRANSFORM, MEMBER_DEVICE_X_TRANSFORM  # lane w1151: `_member_reads_inside`
 from core.member_abi import MEMBER_HOME_HANDOFF  # lane w1150: `_fit_output_after_fit`
 from core.member_device_io import MemberHandoff, member_handoff_new  # audit w1149: `_fit_output_result`
@@ -460,6 +461,7 @@ from core.member_families import MEMBER_FAMILY_SEQUENCE  # lane w35-core: a matr
 # lane capi-root2 (item 6): a method's array block, built by the core (was `_ArrayBlock` / `_array_block` / `_block_into`)
 from core.member_array_block import MemberArrayBlock, member_array_block, member_array_block_into
 from core.device_array_rule import member_array_lent_method  # lane w1143: `_member_reads_inside`
+from core.device_array_rule import member_keyword_family  # lane w1183: a method's keyword arrays in slots
 from core.member_array_block import member_array_device_method, member_array_block_from_base
 from core.member_array_block import member_array_block_write_back  # lane w682c: an INOUT array copied for its layout
 from core.member_array_block import member_array_extents_check  # lane w461 (safe input): an admit method's dst block
@@ -467,7 +469,7 @@ from core.member_array_block import member_array_extents_check  # lane w461 (saf
 from core.admission_array import (
     admission_array, admission_rank_text, admission_x_ranks, ADMIT_LAYOUT_STRIDED, ADMIT_LAYOUT_COLUMN_MAJOR, ADMIT_ACCEPT_GIVEN,
     ADMIT_ACCEPT_CORE_REALS, admission_dst_described,  # (lane core12 / w461a: a described dst)
-    ADMIT_ACCEPT_FLOATS, ADMIT_RANK_1, ADMIT_RANK_2, ADMIT_RANK_1_OR_2,
+    ADMIT_ACCEPT_FLOATS, ADMIT_RANK_1, ADMIT_RANK_1_OR_2,
     admission_ns_per_tick, admission_ns_ticks, admission_epoch_shift_ticks, ADMIT_DTYPE_DATETIME,
     ADMIT_STRIDED_EPOCH_RATA_DIE, ADMIT_DTYPE_F16,
 )
@@ -828,13 +830,13 @@ def _y_view(y: Int, y_rows: Int, y_cols: Int, y_dtype: Int) -> MemberMatrix:
 
 def _x_rows(call: MemberCall, x_dtype: Int, rows: Int) -> Int:
     """X's rows as the fit's META admission reads them: the caller's `rows`, or a strided X's (its descriptor's), or a
-    table X's (lane old-python-core r2 F8: the table's)."""
-    return call.x.rows if (x_dtype & (ADMIT_LAYOUT_STRIDED | TABLE_X)) != 0 else rows
+    table X's (lane old-python-core r2 F8: the table's), or a lent X's in the method's form (lane w1183)."""
+    return call.x.rows if (x_dtype & (ADMIT_LAYOUT_STRIDED | TABLE_X | DEVICE_ARRAY_OWN)) != 0 else rows
 
 
 def _x_cols(call: MemberCall, x_dtype: Int, cols: Int) -> Int:
     """X's columns as `_x_rows` reads its rows."""
-    return call.x.cols if (x_dtype & (ADMIT_LAYOUT_STRIDED | TABLE_X)) != 0 else cols
+    return call.x.cols if (x_dtype & (ADMIT_LAYOUT_STRIDED | TABLE_X | DEVICE_ARRAY_OWN)) != 0 else cols
 
 
 def _w_view(weights: Int, weights_len: Int, weights_dtype: Int) -> MemberMatrix:
@@ -961,8 +963,9 @@ def _x_complex_given(entry: MemberStatePtr, op: Int, method_query: Int, x: Int, 
 def _x_vector(entry: MemberStatePtr, op: Int, method_query: Int, x: Int, x_dtype: Int) -> Int:
     """Lane thin2-core (row 23): the form the called method gives a RANK-1 X (SchemaMethod.x_vector: 1 one row, 2 one
     column, 0 none), read only when X is a strided descriptor of rank 1 (word 2 of mojolearn_strided); 0 otherwise.
-    One bit test for every call without a strided X, one word read with one."""
-    if x == 0 or (x_dtype & ADMIT_LAYOUT_STRIDED) == 0 or (x_dtype & TABLE_X) != 0:
+    One bit test for every call without a strided X, one word read with one. (Lane w1183: or a session's own record, whose
+    rank and extents stand at the same words, core/device_array_rule.mojo `device_lend_record`)."""
+    if x == 0 or (x_dtype & (ADMIT_LAYOUT_STRIDED | DEVICE_ARRAY_OWN)) == 0 or (x_dtype & TABLE_X) != 0:
         return 0
     # lane thin4-core (D1 a): an X of rank 0, 1 or above 2 reads the method's form (x_vector_row / _column: rank 1, a
     # column also rank 0; x_lead_rows: rank 2 .. 8; x_any_rank: every rank); a rank-2 X pays the one compare it paid
@@ -1245,19 +1248,29 @@ def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _Strided
             # `_member_reads_inside` answered bit 16: one AND and one load for a lent X)
             # (lane w1143: int32 and float64 to every other kind too, bit 128: float32 rows are made of them there)
             var x_given = (mask & MEMBER_X_AS_GIVEN) != 0
+            # (lane w1183) AN X OF ANY RANK, FOR EVERY FAMILY, BY THE ADMISSION'S OWN RULE FOR A HOST X (below): the ranks the
+            # method takes, any other refused in its words with nothing brought home; a vector, or axes past the second, in
+            # the method's form (its record holds the rank and the extents where a descriptor does); three axes with their
+            # steps. One load and one bit test for a lent matrix. (Before, three families were lent three axes, one a vector,
+            # and every other's X, y and weights came home)
+            var record = call.x.data
+            var x_rank = own_lend_rank(record)
+            var x_ranks = _x_admit_ranks(x_vector, x_given)
+            if x_rank < 0 or x_rank > 8 or (x_ranks & (1 << x_rank)) == 0:
+                raise Error(admission_rank_text(String("X"), x_rank, x_ranks))
             # (lane w1180) the times of a Prophet model, a vector in any of the three: its member widens them on the device
-            var times = x_given and family == MEMBER_FAMILY_FORECAST_X and own_lend_vector(call.x.data)
-            var at = own_lend_matrix(call.x.data, call.x.rows, call.x.cols, True, not x_given or times)
-            var x_dtype = own_lend_dtype(call.x.data)
-            # (audit w1108a) rows x steps x features, lent to a recurrent network's fit and (lane w1152) its predictions
-            var lent_steps = own_lend_steps(call.x.data)
-            held.keeps = own_lend_keeps(call.x.data)
-            # (lane w1145: or rows x steps x components, the observations of several Kalman filters)
-            # (lane w1150: or filters x steps x values, the observations of several particle filters)
-            if (lent_steps > 0 and family != MEMBER_FAMILY_SEQUENCE and family != MEMBER_FAMILY_STATESPACE
-                    and family != MEMBER_FAMILY_SEQMC):
-                raise Error("TypeError: X lent on the device (the session's own record) has three axes, and this estimator reads "
-                    + "a matrix there")
+            var times = x_given and family == MEMBER_FAMILY_FORECAST_X and x_rank == 1
+            var at = own_lend_matrix(record, call.x.rows, call.x.cols, True, not x_given or times)
+            var x_dtype = own_lend_dtype(record)
+            var lent_steps = own_lend_steps(record) if x_vector < METHOD_X_LEAD_ROWS else 0
+            var x_rows = call.x.rows
+            var x_cols = max(call.x.cols, 1)  # (a vector taken as given: one column)
+            if x_rank != 2:
+                _ = _x_form_rows(record, x_vector, x_rows, x_cols)  # (False: its rows as they are)
+            elif x_vector == METHOD_X_ANY_RANK:
+                x_rows *= x_cols
+                x_cols = 1
+            held.keeps = own_lend_keeps(record)
             # lane w1090c: sample weights lent beside it (given only where `_member_reads_inside` answered bit 8) are a
             # slot of their own float32 words, which the host door admits where they lie (core/member_handed_y.mojo
             # `handed_weights`); before, weights on a device beside a lent X were refused. One bit test for a lent X
@@ -1279,14 +1292,7 @@ def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _Strided
                         + "arrays; copy it to the host first (PyTorch: .cpu(), CuPy: .get(), JAX: jax.device_get)")
                 y_at = own_lend_targets(call.y.data, call.y.rows, call.y.cols, y_dtype, y_rank,
                                         (mask & MEMBER_Y_AS_GIVEN) != 0 or times)
-            if own_lend_vector(call.x.data):
-                # (lane w1150: a vector, lent to a method that reads it as one column: bit 512, the particle filters'; audit
-                # w1151a: any other member takes a matrix, and a vector is refused in the host admission's words, not read as
-                # a column)
-                if family != MEMBER_FAMILY_SEQMC and not times:
-                    raise Error(admission_rank_text(String("X"), 1, ADMIT_RANK_2))
-                call.x.cols = 1
-            held.lent.append(MemberLent(call.route, at, call.x.rows, call.x.cols, x_dtype))
+            held.lent.append(MemberLent(call.route, at, x_rows, x_cols, x_dtype))
             var x_floats = x_given or x_dtype == MEMBER_F32 or member_lent_floats(call.route, held.lent[0])
             call.x = held.lent[0].slot.view()
             if not x_floats:
@@ -3814,6 +3820,23 @@ def _call_named_steps(family: Int, state: Int, var op: Int, x: Int, rows: Int, c
         var fit_views = List[MemberMatrix]()
         var declares = n_arrays > 0 and len(entry[].record.array_ops) > 0 and entry[].record.takes_arrays(
             op, method_query)
+        # (lane w1183) KEYWORD ARRAYS A SESSION LENT WHERE THEY LIE (a recurrent network's h_0): each a slot of `strided`'s,
+        # named by the block's own word for a fit, by a value of the call for a method that packs its keywords
+        # (core/member_keyword_slot.mojo). A call given arrays, of another family: two compares more; without arrays, one
+        var in_block = n_arrays  # the entries that are still the block's
+        var block_arrays = arrays
+        var block_dtypes = array_dtypes
+        var slots = KeywordSlots()
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            if n_arrays > 0 and array_keys != 0 and member_keyword_family(family):
+                in_block = member_keyword_slots(plan.route, family, declares,
+                                                op != MEMBER_OP_SCORE or (call.x.home == MEMBER_HOME_HANDOFF
+                                                                          and call.y.home == MEMBER_HOME_HANDOFF),
+                                                _key_names(n_arrays, array_keys), arrays, array_dtypes, strided.lent,
+                                                named.keys, named.values, slots)
+                if len(slots.at) > 0:
+                    block_arrays = Int(slots.at.unsafe_ptr())
+                    block_dtypes = Int(slots.dtypes.unsafe_ptr())
         # lane core8 (capi-root2 NOT DONE: MultiLabelBinarizer): a LABEL SETS method's array list (one entry of labels
         # per sample) joined by the core into y, X their counts (core/member_call_forms.mojo `member_call_label_sets`).
         # One compare for a call without arrays; a method scan only for a call with an undeclared block of a named state
@@ -3835,14 +3858,14 @@ def _call_named_steps(family: Int, state: Int, var op: Int, x: Int, rows: Int, c
             ref am = schema_estimator_ref(entry[].record.index)[].methods[_method_index(entry[].record, op,
                                                                                          method_query)]
             # (lane capi-root2, item 6: the block is the core's, core/member_array_block.mojo)
-            block = member_array_block(am, entry[].record.name, n_arrays, array_keys, arrays, ranks, shapes,
-                                       array_dtypes, member_array_device_method(family, am.query))
+            block = member_array_block(am, entry[].record.name, n_arrays, array_keys, block_arrays, ranks, shapes,
+                                       block_dtypes, member_array_device_method(family, am.query))
             # (2026-12-16) a declared array the schema marks "positions" (SCVI's gene_list) taken from a 1-based
             # state's base once, into the block's own copy; base 0 returns at its first compare
-            member_array_block_from_base(block, am, entry[].record.name, entry[].index_base, n_arrays, arrays, ranks,
-                                         shapes, array_dtypes)
-            member_array_block_into(block, call, n_arrays, arrays, ranks, shapes, array_dtypes)
-        elif n_arrays > 0 and not (op == MEMBER_OP_FIT and query == 0):
+            member_array_block_from_base(block, am, entry[].record.name, entry[].index_base, n_arrays, block_arrays, ranks,
+                                         shapes, block_dtypes)
+            member_array_block_into(block, call, n_arrays, block_arrays, ranks, shapes, block_dtypes)
+        elif in_block > 0 and not (op == MEMBER_OP_FIT and query == 0):
             var ragged_taken = False
             if op != MEMBER_OP_FIT and entry[].record.named():
                 # rt-cnn (C smoke p3nncnn :728): another class's method of the family (MaxPool2d.set_weights) is
@@ -3935,6 +3958,7 @@ def _call_named_steps(family: Int, state: Int, var op: Int, x: Int, rows: Int, c
             _ = len(ragged_y_held)
             if len(block.back) > 0:
                 member_array_block_write_back(block)  # lane w682c: an INOUT array copied for its layout (last raise above)
+            _ = len(slots.at) + len(strided.lent)  # lane w1183: the slots' words, and the slots, read in the step
             _ = len(block.ptrs)  # the declared arrays' words (lengths, h_0, ...), read through call.arrays in the step
             _ = len(block.held)
             _ = len(block.admitted)  # lane core11: described block entries' copies
@@ -10476,9 +10500,10 @@ def _member_reads_inside(family: Int, state: Int, op: Int, query: Int, reads: In
     Bit 16 (lane w1132c): float64 words as well as float32 ones. Bit 32: the fit's y though it has no X. Bit 64 alone (lane
     w1143): the arrays of the method's block (core/device_array_rule.mojo `member_array_lent_method`). Bit 128 (lane w1143): an
     int32 or a float64 matrix X as well, which becomes a slot of float32 rows on the device. Bit 256 (lane w1145): the y of a
-    call that is no fit, a second operand. Bit 512 (lane w1150): a fit whose method takes a VECTOR X as one column (schema
-    "x_vector_column") reads one there; (lane w1180) with bit 16, a Prophet model's times, at its fit and its predict, in
-    float32, int32 or float64.
+    call that is no fit, a second operand. X OF ANY RANK is lent where bit 1 stands (lane w1183): `_strided_in` lays it out in
+    the method's form or refuses it, as a host X (before, a particle filter's vector had a bit of its own, 512), and so are the
+    keyword arrays of core/device_array_rule.mojo `member_keyword_lent`. Bit 512 with bit 16 (lane w1180): a Prophet model's
+    times, a vector of float32, int32 or float64 numbers, each in its own width.
     Published for a Session's estimator nodes only, never exported."""
     if reads == 0:
         return _arguments("the answer must not be NULL")
@@ -10614,11 +10639,6 @@ def _member_reads_inside(family: Int, state: Int, op: Int, query: Int, reads: In
                 if (mask & (MEMBER_X_AS_GIVEN | MEMBER_X_FP_WORDS)) == 0:
                     # (lane w1143) bit 128: an X of int32 or float64 numbers, made float32 rows on the device (`_strided_in`)
                     _put(reads, Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=reads)[]) | 128)
-                if op == MEMBER_OP_FIT and family == MEMBER_FAMILY_SEQMC and entry[].record.named():
-                    # (lane w1150: a fit's `query` is its fit_output less one, as autograd/member_node.mojo sends it)
-                    var at = _method_index(entry[].record, op, query + 1)
-                    if schema_estimator_ref(entry[].record.index)[].methods[at].x_vector == METHOD_X_VECTOR_COLUMN:
-                        _put(reads, Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=reads)[]) | 512)
         return CAPI_OK
     except error:
         return _refused(String(error))

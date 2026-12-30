@@ -91,8 +91,7 @@ def opt_of[OPT2: Bool = False](ip: List[Int], at: Int, fp: List[Float64], fat: I
 
 
 def rnn_fit_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: List[Float64],
-                          x_device: Bool = False, y_device: Bool = False, vx_device: Bool = False,
-                          vy_device: Bool = False) raises -> Int:
+                          x_device: Bool = False, y_device: Bool = False) raises -> Int:
     """addrs = [X, y, params (in/out), losses, lrs (, lengths)];
     ip = [cell, D, H, L, O, task, N, T, epochs, bs, opt_kind, opt_flags,
     shuffle, seed_lo, seed_hi]; fp = [f1, f2, eps, weight_decay, f7,
@@ -101,7 +100,10 @@ def rnn_fit_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: List[F
     hold epochs * ceil(N / bs) words). The optional sixth address holds N
     float32 sequence lengths (rnn_lengths_of; 0 = none). The optional
     seventh address (lane alm-neural, 2026-11-24) holds the fit loop's
-    record words (sequence/fit_loop_words.mojo; 0 = none).
+    record words (sequence/fit_loop_words.mojo; 0 = none). (lane w1183)
+    The lengths, and the options form's h0, c0, vx, vy and vl, may each be
+    below 0: THE FOLD X WORD of a hand-off slot that holds the words
+    (`Exec.take`); the device image's member alone gives one.
 
     THE STREAMED FORM (lane stream-fits, 2026-11-25; fit(source=), partial_fit(source=)): the options form's
     28 integers, then the batch source's words (autograd/batch_source.mojo batch_source_fit_words: the address of
@@ -211,7 +213,7 @@ def rnn_fit_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: List[F
     var loop_words = addrs[6] if len(addrs) >= 7 else 0
     var opts = RnnOptions()
     if extended:
-        opts = rnn_fit_options_of(addrs, ip, fp, net, task, N, T, epochs, Bool(lengths), vx_device, vy_device)
+        opts = rnn_fit_options_of(addrs, ip, fp, net, task, N, T, epochs, Bool(lengths))
     opts.labels = task == TASK_LABELS
     var rows = N * (T if opts.seq_out else 1)
     if task == TASK_CE and not y_device:
@@ -273,14 +275,9 @@ def _admit_weights(p: FP, n: Int, what: String) raises:
 
 
 def rnn_fit_options_of(addrs: List[Int], ip: List[Int], fp: List[Float64], net: Net, task: Int, N: Int, T: Int,
-                       epochs: Int, has_lens: Bool, vx_device: Bool = False,
-                       vy_device: Bool = False) raises -> RnnOptions:
-    """The RnnOptions of rnn_fit's options form, with their refusals. `vx_device` / `vy_device` (lane w1121a): the
-    validation words at `addrs[11]` / `addrs[12]` are addresses of the image's member store, which the device
-    dispatch resolved from a slot word (sequence/seq_x_slot.mojo), so the fit reads those rows where they lie."""
+                       epochs: Int, has_lens: Bool) raises -> RnnOptions:
+    """The RnnOptions of rnn_fit's options form, with their refusals (its addresses: `rnn_fit_impl`)."""
     var o = RnnOptions()
-    o.vx_device = vx_device
-    o.vy_device = vy_device
     var b = 15
     if net.dirs != 1 and net.dirs != 2:
         raise Error("ValueError: rnn_fit: the directions must be 1 or 2")
@@ -336,7 +333,7 @@ def rnn_fit_options_of(addrs: List[Int], ip: List[Int], fp: List[Float64], net: 
             _ = rnn_lengths_of(addrs[13], o.nv, T, "validation")
             o.vl = fptr(addrs[13], "validation lengths")
         o.vcurve = fptr(addrs[14], "validation curve")
-        if task == TASK_CE and not vy_device:
+        if task == TASK_CE and addrs[12] > 0:
             # (lane w1121a) validation labels IN A SLOT are this fit's own words: the member gathered them on the
             # device out of the target it already admitted there, so there is nothing to read back and compare
             for i in range(o.nv * S):  # admission: one comparison per validation label
@@ -354,7 +351,8 @@ def rnn_predict_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], x_devi
     ip = [cell, D, H, L, O, task, N, T, chunk, want_seq (, lengths address:
     N float32 sequence lengths, 0 = none)]. (lane w1152) An `out` (audit w1152a: or a `seq`, or a final
     state) below 0 is THE FOLD X WORD of a hand-off slot, where that answer is left (autograd/rules_recurrent.mojo
-    `_rnn_given`); the device image's member alone gives one."""
+    `_rnn_given`); the device image's member alone gives one. (lane w1183) So may the lengths, h_0 and c_0 be read from
+    one (`Exec.take`)."""
     var extended = len(ip) == 11 + RNN_PREDICT_OPTION_INTS
     if len(ip) != 10 and len(ip) != 11 and not extended:
         raise Error("rnn_predict: requires 4 addresses and 10 (or 11, or 20) integer parameters")

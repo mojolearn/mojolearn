@@ -29,7 +29,8 @@ from sequence.moe_grouped import moe_grouped_offsets, moe_grouped_workspace, moe
 
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL
 
-from core.fold_x_device import fold_x_fill  # lane w1132d: `take`
+from core.fold_x_device import fold_x_fill, fold_x_view  # lane w1132d: `take`
+from core.multi_gpu import transfer_bytes  # lane w1183: `take` of a slot on another device
 from core.fold_x_wide import fold_x_leave
 from core.fold_x_word import LEAVE_ROUNDED
 from sequence.exec_trait import Exec
@@ -1079,7 +1080,17 @@ struct DeviceExec(Exec, Movable):
             return
         var found = self._find(dst, n)
         var view = self._sub(found[0], found[1], n)
-        fold_x_fill(self.ctx, view, Int(src), n)
+        var held = fold_x_view(Int(src), n)
+        if Int(held.context().id()) == Int(self.ctx.id()):
+            fold_x_fill(self.ctx, view, Int(src), n)
+        else:
+            # (lane w1183) an executor of another device than the store's, a fit's on named devices: the one rule of a
+            # copy between two (staged on AMD). It waits on the store's queue, and here for the words
+            var home = held.context()
+            self.ctx.synchronize()
+            transfer_bytes[DType.float32](home, self.ctx, held, view, n, True)
+            self.ctx.synchronize()
+        _ = held^
         _ = view^
 
     def download(mut self, dst: FP, src: FP, n: Int) raises:

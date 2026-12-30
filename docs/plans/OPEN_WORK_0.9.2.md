@@ -2172,13 +2172,14 @@ array crosses, the call works today and the crossing is counted in the session's
 | cross_val_score and its family, several targets | y comes home once a call | gathers and metrics of several target columns on the device |
 | cross_val_predict | the predictions come home once a fold | the response placed in a slot |
 | A score by D^2 or a scorer other than accuracy and R^2 | y and the predictions come home once a call | that metric's program over slots |
-| Any estimator given a vector X, or an X of three axes it has no form for, fit | X, y and weights come home once a fit | the method's own form of X's shape for a lent array |
+| Any estimator given a vector X, or an X of three axes it has no form for, fit | DONE by lane w1183 (written, not compiled, not run): X of any rank is lent, laid out in its method's form or refused in the words a host X is refused in, and nothing comes home (`src/capi/mojolearn_core_capi.mojo` `_strided_in`) | nothing |
 | GaussianProcessRegressor, several targets or before a fit, predict(return_cov=True) and sample_y | X comes home, the answer goes up, once a call | a device answer of three axes in `src/core/member_host_door.mojo` |
 | Recurrent networks, predict and predict_proba | DONE since by lane w1152: X is read in its slot and the answer stays there | nothing |
 | Recurrent classifiers with one label a step, partial_fit | DONE since by lane w1152: the batch's labels are coded in their slot | nothing |
-| Recurrent networks, h_0, c_0 and lengths given as tensors (lane w1152's audit; not in that file) | each comes home once a call: keywords packed into the call's host words | a slot form of a keyword array; no family has one (`src/sequence/sequence_member.mojo` `_c_arrays`) |
-| Sequential on several devices, fit | X and y come home once a fit and go to each device | a device-to-device copy a device |
-| Sequential with a CTC loss, fit | y comes home once a fit | the label sequences packed on the device |
+| Recurrent networks, h_0, c_0 and lengths given as tensors (lane w1152's audit; not in that file) | DONE by lane w1183 (written, not compiled, not run), for fits, predictions, hidden_sequence, step and score: a keyword array in the slot form (`src/core/member_keyword_slot.mojo`), which any family joins by a row of `member_keyword_lent` | nothing |
+| Sequential on several devices, fit | DONE by lane w1183 (written, not compiled, not run): X and y are copied device to device to the first device, which feeds the others as in any planned fit | nothing |
+| Sequential with a CTC loss, fit | DONE by lane w1183 (written, not compiled, not run): y and target_lengths are read, checked and packed where they lie | nothing |
+| Sequential's `lengths`, and the tensors of a recurrent network's or a Sequential's validation_data (found by lane w1183) | each comes home once a call | a row of `member_keyword_lent` for each, and the validation pass reading its rows and lengths in slots |
 | KernelDensity by a tree, fit | the weights come home once a fit | the tree's weight totals made on the device |
 | LocalOutlierFactor, kneighbors and kneighbors_graph | both answers are host arrays, up again for a later step | NearestNeighbors' two answers in slots |
 | HDBSCAN with metric_params, fit | the first row's d numbers come home once a fit: the map's centre, by its definition | nothing planned |

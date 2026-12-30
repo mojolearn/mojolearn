@@ -1,0 +1,8 @@
+diff --git a/sequence/model_plan_device.mojo b/sequence/model_plan_device.mojo
+--- a/sequence/model_plan_device.mojo
++++ b/sequence/model_plan_device.mojo
+@@ -49,3 +49,3 @@
+         home.synchronize()
+-        ex.ctx.enqueue_copy(dst_buf=into, src_buf=held)
++        ex.ctx.enqueue_memset(into, Float32(0.0))  # SABOTAGE w1183-plan-rows-of-zero: a planned fit does not read the session's rows and targets
+     else:

@@ -525,7 +525,7 @@ def own_lend_matrix(record: Int, rows: Int, cols: Int, f64_too: Bool = False, i3
     var rank = Int(words[unsafe_offset=2])
     var code = Int(words[unsafe_offset=1])
     if (code != 0 and not (f64_too and code == 1) and not (i32_too and code == 2)) or (
-            rank < 1 or rank > 4):  # (MOJOLEARN_DTYPE_F32, _F64, _I32; rank 4: images, lane w1145; rank 1: one column, lane w1150)
+            rank < 1 or rank > 8):  # (MOJOLEARN_DTYPE_F32, _F64, _I32; the ranks the method takes: the caller's test, lane w1183)
         raise Error("TypeError: X lent on the device (the session's own record) must be a float32 matrix; it is dtype code "
             + String(Int(words[unsafe_offset=1])) + " of rank " + String(rank))
     if rank == 1:
@@ -534,9 +534,9 @@ def own_lend_matrix(record: Int, rows: Int, cols: Int, f64_too: Bool = False, i3
             raise Error("ValueError: X lent on the device (the session's own record) is a vector of "
                 + String(Int(words[unsafe_offset=6])) + ", and the call says " + String(rows) + " x " + String(cols))
         return Int(words[unsafe_offset=0])
-    var wide = Int(words[unsafe_offset=7]) * (Int(words[unsafe_offset=8]) if rank >= 3 else 1)
-    if rank == 4:
-        wide *= Int(words[unsafe_offset=9])
+    var wide = 1
+    for axis in range(1, rank):  # small-loop(X's axes after its rows: at most 7)
+        wide *= Int(words[unsafe_offset=6 + axis])
     if Int(words[unsafe_offset=6]) != rows or wide != cols:
         raise Error("ValueError: X lent on the device (the session's own record) is " + String(Int(words[unsafe_offset=6])) + " x "
             + String(wide) + ", and the call says " + String(rows) + " x " + String(cols))
@@ -550,15 +550,35 @@ def own_lend_steps(record: Int) -> Int:
     return Int(words[unsafe_offset=7]) if Int(words[unsafe_offset=2]) == 3 else 0
 
 
-def own_lend_vector(record: Int) -> Bool:
-    """Whether an X the SESSION lends is a vector, which a member that takes a matrix refuses (audit w1151a). One load."""
-    return Int(_I64P(unsafe_from_address=record)[unsafe_offset=2]) == 1
+def own_lend_rank(record: Int) -> Int:
+    """The rank of an X the SESSION lends, which the caller holds to the ranks the method takes (lane w1183). One load."""
+    return Int(_I64P(unsafe_from_address=record)[unsafe_offset=2])
 
 
 def own_lend_keeps(record: Int) -> Bool:
     """Whether the SESSION that lent this X keeps the call's answer on the device (core/device_array_rule.mojo
     DEVICE_LEND_KEEPS; lane w1132). One load."""
     return (Int(_I64P(unsafe_from_address=record)[unsafe_offset=5]) & DEVICE_LEND_KEEPS) != 0
+
+
+def own_lend_keyword(record: Int, name: String, mut dtype: Int, mut count: Int, mut cols: Int) raises -> Int:
+    """The device address of a method's keyword array the SESSION lends (lane w1183; core/member_keyword_slot.mojo): its
+    element type into `dtype`, its elements into `count`, and into `cols` the elements behind each of its first axis (0: a
+    vector). Refused in words else. Once per such array; no other call pays."""
+    var words = _I64P(unsafe_from_address=record)
+    dtype = Int(words[unsafe_offset=1])
+    var rank = Int(words[unsafe_offset=2])
+    if dtype < 0 or dtype > 2 or rank < 1 or rank > 8:  # (MOJOLEARN_DTYPE_F32, _F64, _I32)
+        raise Error("TypeError: " + name + " lent on the device (the session's own record) must be float32, float64 or int32 "
+            + "numbers; it is dtype code " + String(dtype) + " of rank " + String(rank))
+    var wide = 1
+    for axis in range(1, rank):  # small-loop(one array's axes: at most 8)
+        wide *= Int(words[unsafe_offset=6 + axis])
+    cols = wide if rank > 1 else 0
+    count = Int(words[unsafe_offset=6]) * wide
+    if count < 1:
+        raise Error("ValueError: " + name + " lent on the device (the session's own record) holds no element")
+    return Int(words[unsafe_offset=0])
 
 
 def own_lend_weights(record: Int, rows: Int) raises -> Int:

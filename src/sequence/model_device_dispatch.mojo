@@ -75,11 +75,11 @@ def _model_body(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
                 var x_there = seq_member_store_ptr(-request.sources[0].addr - 1, request.sources[0].count())
                 if op == MODEL_PREDICT or op == MODEL_PREDICT_LABELS:
                     request.x_at = x_there
-                elif (len(request.plan_devices) > 0 or request.source_out != 0 or request.step_part >= 0
-                        or not request.sources[0].is_f32_c()):
-                    raise Error("native model: only a predict and a fit on arrays, on one device, read a device-store X")
+                elif request.source_out != 0 or request.step_part >= 0 or not request.sources[0].is_f32_c():
+                    raise Error("native model: only a predict and a fit on arrays read a device-store X")
                 else:
-                    # a fit's rows (sequential_member.mojo `_fit_from`): `upload_cast` copies them on the executor
+                    # a fit's rows (sequential_member.mojo `_fit_from`): `upload_cast` copies them on the executor; a fit
+                    # on named devices moves them to its first one before that (sequence/model_plan_device.mojo)
                     request.sources[0].addr = x_there
                     request.sources[0].there = True
             if len(request.sources) > 1 and request.sources[1].addr < 0:
