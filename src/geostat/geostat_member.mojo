@@ -108,11 +108,11 @@ from core.member_device_io import (
     HANDED_NEGATIVE, HANDED_NONFINITE, HANDED_W_NEGATIVE, MemberHanded, MemberHandoff, member_handoff_columns,
     member_handoff_copy, member_handoff_finite, member_handoff_home, member_handoff_input, member_handoff_marks,
     member_handoff_new, member_handoff_route, member_handoff_weight_marks, member_identity_columns, member_slot_of,
-    member_word_view, member_x_word, member_y_floats,
+    member_word_view, member_x_word,
 )
 from core.member_handed_dst import MemberHandedDst
 from core.member_kept import MemberKept, member_kept, member_kept_address, member_kept_part, member_kept_shown, member_kept_word
-from core.member_predict_dst import MemberLeft, member_handoff_narrowed
+from core.member_predict_dst import MemberLeft, member_handoff_floats, member_left_keep
 from geostat.native_abi import GEOSTAT_OP_DEVICE_RUN
 from geostat.run import (
     Words, ModelWords, FitRequest, EvalRequest, ExpFitRequest, PrepRequest, FactorRequest, PredictRequest,
@@ -537,15 +537,13 @@ def _column_at(route: DeviceRoute, view: MemberMatrix, name: String, who: String
     if view.rows * view.cols <= 0:
         _vec_empty(name)
     var word = view.data
-    if view.dtype == MEMBER_I32:
-        made.append(MemberLeft(member_y_floats(route, view)))
-        word = member_x_word(made[len(made) - 1].slot.view())
-    elif view.dtype == MEMBER_F64:
-        var wide = MemberHandoff()  # (the caller's slot, named and not owned)
-        wide.slot = member_slot_of(view)
-        made.append(MemberLeft(member_handoff_new(route, view.rows, view.cols)))
-        word = member_x_word(made[len(made) - 1].slot.view())
-        member_handoff_narrowed(route, wide, word, view.rows * view.cols)
+    if view.dtype == MEMBER_I32 or view.dtype == MEMBER_F64:
+        var given = MemberHandoff()  # (the caller's slot, named and not owned)
+        given.slot = member_slot_of(view)
+        given.rows = view.rows
+        given.cols = view.cols
+        given.dtype = view.dtype
+        word = member_left_keep(made, member_handoff_floats(route, given))
     if not member_handoff_finite(route, member_word_view(word, view.rows, view.cols)):
         raise Error("Input " + name + " contains NaN or infinity")
     return word

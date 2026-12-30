@@ -18,12 +18,10 @@ COST: a call that is lent no such array has met one compare of its family (capi/
 from core.device_array_rule import DEVICE_ARRAY_OWN, member_keyword_lent
 from core.device_route import DeviceRoute
 from core.dlpack_in import own_lend_keyword
-from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32
-from core.member_device_io import (
-    MemberHandoff, MemberLent, member_handoff_free, member_handoff_home, member_handoff_new, member_x_word, member_y_floats,
-)
+from core.member_abi import MEMBER_F32
+from core.member_device_io import MemberLent, member_handoff_free, member_handoff_home, member_x_word
 from core.member_lent import lent_slot
-from core.member_predict_dst import member_handoff_narrowed
+from core.member_predict_dst import member_handoff_floats
 from core.member_schema_types import SCHEMA_VALUE_ARRAY, SchemaValue
 
 comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
@@ -44,12 +42,7 @@ struct KeywordSlots(Movable):
 def _floats(route: DeviceRoute, mut one: MemberLent) raises:
     """The slot of int32 or float64 elements `one` owns replaced by one of float32 words, each rounded once on the device, as
     the host's cast rounds it. One launch, one wait."""
-    var made = MemberHandoff()
-    if one.slot.dtype == MEMBER_I32:
-        made = member_y_floats(route, one.slot.view())
-    else:
-        made = member_handoff_new(route, one.slot.rows, one.slot.cols)
-        member_handoff_narrowed(route, one.slot, member_x_word(made.view()), one.slot.rows * one.slot.cols)
+    var made = member_handoff_floats(route, one.slot)
     swap(one.slot, made)
     member_handoff_free(made)
 

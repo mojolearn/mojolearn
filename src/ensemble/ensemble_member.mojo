@@ -327,7 +327,7 @@ from core.member_y_columns import member_codes_wide, member_targets_wide  # lane
 from core.member_device_io import member_handoff_wide_column, member_handoff_widened  # lane w1132c: `_chain_there`
 from core.member_handed_dst import MemberHandedDst, member_second_there
 from core.member_abi import MEMBER_HOME_HANDOFF  # lane w1143: `_wide_cols`
-from core.member_predict_dst import member_handoff_narrowed
+from core.member_predict_dst import member_handoff_floats
 from core.member_predict_dst import member_handoff_zeros  # lane w1148: a fold's column of a class it lacks
 from core.member_predict_dst import member_call_at
 from core.member_abi import MEMBER_COLS_ZERO_WIDTH  # a selector that kept no column: an (n, 0) output
@@ -14857,16 +14857,6 @@ def _wide_column_there(plan: MemberPlan, state: Int, operation: Int, rows: VoteR
     return made^
 
 
-def _narrowed_there(plan: MemberPlan, wide: MemberHandoff) raises -> MemberHandoff:
-    """The float64 column of the slot `wide` as float32, each number rounded once as the host's column is, in a slot the caller
-    frees."""
-    var column = MemberLeft(member_handoff_new(plan.route, wide.rows, 1))
-    member_handoff_narrowed(plan.route, wide, member_x_word(column.slot.view()), wide.rows)
-    var made = MemberHandoff()
-    swap(made, column.slot)
-    return made^
-
-
 def _chain_fold_there(slot: _SlotPtr, plan: MemberPlan, state: Int, operation: Int, log: Bool, classifier: Bool, x: Int, m: Int,
                       dj: Int, more: List[Float64], at: Int, k: Int, held: List[Int], name: String,
                       wide: Bool, mask: Int, told: Int = 0) raises -> MemberHandoff:
@@ -14915,7 +14905,7 @@ def _chain_fold_there(slot: _SlotPtr, plan: MemberPlan, state: Int, operation: I
         if one and of_wide:
             var logs = MemberLeft(_wide_column_there(plan, state, operation, rows, cols, col))
             _logged_there(slot, logs.slot)
-            return _narrowed_there(plan, logs.slot)
+            return member_handoff_floats(plan.route, logs.slot)  # (each number rounded once, as the host's column is)
         if one:
             var answer = MemberLeft(member_handoff_new(plan.route, m, cols))
             var ask = member_call_staged(plan, state)  # its call-stage option words
@@ -15292,7 +15282,7 @@ def _chain_there(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         elif adds and wide_cols > 0:  # (rounded once, as the host's column of a float64 answer is, its logarithm first)
             if log:
                 _logged_there(slot, wide.slot)  # (the table above holds the answer as it was)
-            column.slot = _narrowed_there(slot[].plans[j], wide.slot)
+            column.slot = member_handoff_floats(slot[].plans[j].route, wide.slot)
         elif adds and log:  # (the answer's own column, which the table above holds as it was)
             _logged_there(slot, column.slot)
         if adds:

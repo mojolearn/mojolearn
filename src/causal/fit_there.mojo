@@ -17,14 +17,12 @@ causal/final_model.mojo). An IPWEstimator's classifier of any class is fitted on
 
 Serial over the models: each is a whole fit on the one device. No module state. No loop over rows here."""
 from core.device_route import DeviceRoute
-from core.fold_x_word import fold_x_is_wide, fold_x_slot
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MemberMatrix
 from core.member_device_io import (
-    MemberHandoff, member_handoff_columns, member_handoff_finite, member_handoff_input, member_handoff_new, member_handoff_rows,
-    member_handoff_widened, member_identity_columns, member_word_view, member_x_word, member_y_floats,
+    MemberHandoff, member_handoff_adopt, member_handoff_columns, member_handoff_finite, member_handoff_input,
+    member_handoff_new, member_handoff_rows, member_handoff_widened, member_identity_columns, member_word_view, member_x_word, member_y_floats,
 )
-from core.member_predict_dst import MemberLeft, member_handoff_narrowed, member_handoff_placed
-from core.store_entry_table import xp_store_ref
+from core.member_predict_dst import MemberLeft, member_handoff_floats, member_handoff_placed
 from causal.causal_plans import CAUSAL_REG_CATE0, CAUSAL_REG_MODEL0, CausalNested
 from causal.causal_words import LinearSpec, LogitSpec
 from causal.common import F32P, F64P, ptr32, ptr64, rows_where, to_i64
@@ -61,12 +59,9 @@ def slot_f32_input(route: DeviceRoute, values: F32P, rows: Int, cols: Int) raise
 
 def slot_named(route: DeviceRoute, word: Int, rows: Int, cols: Int) raises -> MemberHandoff:
     """The slot that `word` names, whose owner outlives the value: nothing is freed with it."""
-    var h = MemberHandoff()
-    h.store = xp_store_ref(route.mode, route.vendor)
-    h.slot = fold_x_slot(word)
-    h.rows = rows
-    h.cols = cols
-    h.dtype = MEMBER_F64 if fold_x_is_wide(word) else MEMBER_F32
+    var view = member_word_view(word, rows, cols)
+    var h = member_handoff_adopt(route, view)
+    h.dtype = view.dtype
     return h^
 
 
@@ -90,9 +85,7 @@ def slot_wide_of(route: DeviceRoute, view: MemberMatrix) raises -> MemberLeft:
 
 def slot_narrow(route: DeviceRoute, src: MemberLeft) raises -> MemberLeft:
     """The float64 words of `src` rounded once to float32, in a slot (causal/common.mojo `to_f32`)."""
-    var made = MemberLeft(member_handoff_new(route, src.slot.rows, src.slot.cols))
-    member_handoff_narrowed(route, src.slot, slot_word(made), src.slot.rows * src.slot.cols)
-    return made^
+    return MemberLeft(member_handoff_floats(route, src.slot))
 
 
 def slot_rows(src: MemberHandoff, rows: List[Int]) raises -> MemberLeft:
