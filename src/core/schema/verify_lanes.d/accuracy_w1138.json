@@ -1,0 +1,18 @@
+{"source": "lane w1138 (2026-12-30): studentized_range near 0, whose range of k normal values has the width q itself. Every answer is worked by hand in its expect_source; none is this library's own output. Fault arms: tools/identity_lanes/coverage_sabotage.tsv, block `# ---- lane w1138`.",
+ "lanes": [
+  {"lane": "identity.w1138.studentized-range-near-zero", "function": "stats.studentized_range.logcdf", "profile": "identity",
+   "note": "log P(Q <= q) at q = 1e-20, 1e-100 and 1e-290 for two groups and infinite degrees of freedom",
+   "arrays": [{"key": "x", "dtype": "F64", "rows": 3, "cols": 0, "data": [1e-20, 1e-100, 1e-290]}, {"key": "k", "dtype": "F64", "rows": 1, "cols": 0, "data": [2.0]}, {"key": "df", "dtype": "F64", "rows": 1, "cols": 0, "data": ["inf"]}],
+   "expect": [{"name": "result", "dtype": "F64", "values": [-46.62406680280562, -230.83087424232928, -668.322041911198], "tolerance": 1e-11}],
+   "expect_source": "Q is |Z1 - Z2|, a normal value of variance 2: P(Q <= q) = erf(q / 2) = q / sqrt(pi) to q^2 of it, and the logarithm log q - log(pi) / 2 with log(pi) / 2 = 0.5723649429247001. Fault arm w1138-range-width-lost: the width is read back from u - q, 0 for every u above q 2^53: at 1e-20 the integral is over |u| < 1e-4 alone, below -54: WRONG."},
+  {"lane": "identity.w1138.studentized-range-near-zero-degrees", "function": "stats.studentized_range.logcdf", "profile": "identity",
+   "note": "the same at two degrees of freedom, whose scale is integrated outside the range",
+   "arrays": [{"key": "x", "dtype": "F64", "rows": 3, "cols": 0, "data": [1e-20, 1e-100, 1e-290]}, {"key": "k", "dtype": "F64", "rows": 1, "cols": 0, "data": [2.0]}, {"key": "df", "dtype": "F64", "rows": 1, "cols": 0, "data": [2.0]}],
+   "expect": [{"name": "result", "dtype": "F64", "values": [-46.744849040440865, -230.95165647996452, -668.4428241488333], "tolerance": 1e-11}],
+   "expect_source": "for two groups Q = sqrt(2) |T|, T Student's at two degrees of freedom, whose density at 0 is 1 / (2 sqrt 2): P(Q <= q) = 2 (q / sqrt 2) / (2 sqrt 2) = q / 2 to q^2 of it, log q - log 2."},
+  {"lane": "identity.w1138.studentized-range-near-zero-quantile", "function": "stats.studentized_range.ppf", "profile": "identity",
+   "note": "the quantile of 1e-20 for two groups and infinite degrees of freedom",
+   "arrays": [{"key": "q", "dtype": "F64", "rows": 1, "cols": 0, "data": [1e-20]}, {"key": "k", "dtype": "F64", "rows": 1, "cols": 0, "data": [2.0]}, {"key": "df", "dtype": "F64", "rows": 1, "cols": 0, "data": ["inf"]}],
+   "expect": [{"name": "result", "dtype": "F64", "values": [1.772453850905516e-20], "tolerance": 2e-31}],
+   "expect_source": "the inverse of q / sqrt(pi): sqrt(pi) 1e-20, sqrt(pi) = 1.7724538509055160. Fault arm w1138-range-width-lost: another quantile, some 1e-18: WRONG."}
+ ]}
