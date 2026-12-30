@@ -6,7 +6,7 @@ once per estimator node of a device session whose X, or y, is a tensor (capi/moj
 `_member_reads_inside`, autograd/ops_api.mojo `_member_reads_y`); a call given numbers, on any library, never asks. A leaf:
 no device import, no state."""
 from core.member_abi import MemberPlan, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM
-from core.member_families import MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_GBDT, MEMBER_FAMILY_NLME, MEMBER_FAMILY_SURVX
+from core.member_families import MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_GBDT, MEMBER_FAMILY_SURVX
 from core.meta_iterimp_words import II_OWNER_FAMILY, II_OWNER_HEAD, II_OWNER_KIND, II_OWNER_POSTERIOR
 from core.meta_words import META_ITERIMP
 
@@ -27,11 +27,6 @@ def host_only_reason(plan: MemberPlan, operation: Int) -> String:
                 + "one after another on the host")
     if plan.family == MEMBER_FAMILY_GBDT and operation == MEMBER_OP_FIT and len(plan.params) >= 2:
         return _boosting_reason(plan)
-    if plan.family == MEMBER_FAMILY_NLME and operation == MEMBER_OP_FIT:
-        # (its predict reads ID and TIME in the tensor: nlme/records_device.mojo)
-        return ("a fit admits each record of doses and observations against its keywords, puts the records in subject and "
-                + "time order, and keeps them as numbers of the fitted model, which its later covariance and gradient "
-                + "answers run over again, so ID and TIME are numbers of the host")
     return String("")
 
 
