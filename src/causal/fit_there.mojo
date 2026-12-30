@@ -11,8 +11,9 @@ THE TREATMENT is a keyword of the call: numbers of the host, coded there (causal
 and each arm's row numbers are made of; its codes go up once and are read in a slot at every stage. An array given on the host
 beside one in a slot goes up once too.
 
-ON THE HOST, whatever is lent (`_home` of causal/causal_member.mojo, counted): the models of any class, and a DRLearner's final
-model or featurizer of its own, whose nested estimators take host rows (causal/given_models.mojo, causal/final_model.mojo).
+ON THE HOST, whatever is lent (`_home` of causal/causal_member.mojo, counted): a learner's models of any class, and a DRLearner's
+final model or featurizer of its own, whose nested estimators take host targets (causal/given_models.mojo,
+causal/final_model.mojo). An IPWEstimator's classifier of any class is fitted on X there, where it reads a slot.
 
 Serial over the models: each is a whole fit on the one device. No module state. No loop over rows here."""
 from core.device_route import DeviceRoute

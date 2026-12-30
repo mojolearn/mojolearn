@@ -196,9 +196,10 @@ def _rows_codes(codes: F64P, rows: List[Int]) -> List[Int32]:
 
 
 def ipw_given(route: DeviceRoute, nested: CausalNested, x: Int, d: Int, t: F64P, n: Int, mut crossed: Int) raises -> NestedBlock:
-    """The propensity classifier fitted on every row, and its n x 2 probabilities of them."""
+    """The propensity classifier fitted on every row, and its n x 2 probabilities of them. `x`: host rows, or the word of a
+    slot, for a classifier that reads one."""
     var model = _propensity(nested)
-    var source = GivenRows(route, x, n, d, model.reads_slots())
+    var source = GivenRows(route, x, n, d, x >= 0 and model.reads_slots())
     var rows = source.whole()
     var held = _fit_classes(model, rows, _whole_numbers[DType.int32](t, n), List[Float32](), 2)
     var answer = _answer(route, model, held.fitted, rows, 2, crossed)
@@ -464,7 +465,7 @@ def _imputed(route: DeviceRoute, by_mu0: NestedBlock, by_mu1: NestedBlock, c: In
     return effects^
 
 
-def _all_read_slots(nested: CausalNested) raises -> Bool:
+def given_read_slots(nested: CausalNested) raises -> Bool:
     """Whether every model given reads a hand-off slot, at its fit and at its answers."""
     for m in range(len(nested.given)):  # small-loop(the learner's few models)
         if nested.given[m] != 0 and not GivenModel(nested.given[m], m == CAUSAL_GIVEN_PROPENSITY).reads_slots():
@@ -475,7 +476,7 @@ def _all_read_slots(nested: CausalNested) raises -> Bool:
 def given_query(route: DeviceRoute, nested: CausalNested, x: Int, n: Int, d: Int) raises -> NestedBlock:
     """The n x d rows at the word `x` (host, or a slot's) where the learner's models read them: put on the device once when
     they all read a slot there, else as they lie. The rows at `x` outlive it."""
-    if x >= 0 and member_handoff_route(route) and _all_read_slots(nested):
+    if x >= 0 and member_handoff_route(route) and given_read_slots(nested):
         return NestedBlock(member_handoff_input(route, x, n, d))
     return NestedBlock(x, n, d)
 
@@ -484,7 +485,7 @@ def meta_given_fit(route: DeviceRoute, kind: Int, nested: CausalNested, x: Int, 
                    mut made: GivenFit, mut crossed: Int) raises:
     """THE FITS of an S-, T- or X-learner (causal/meta.mojo) on the n x d host rows at `x`, the outcomes `y` and the arms
     `codes`, into `made`, which the caller lets go on a refusal."""
-    var source = GivenRows(route, x, n, d, _all_read_slots(nested))
+    var source = GivenRows(route, x, n, d, given_read_slots(nested))
     if kind == META_S:
         var design = NestedBlock()
         if source.there.word != 0:

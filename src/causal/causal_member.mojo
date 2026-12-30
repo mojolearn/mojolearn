@@ -102,7 +102,7 @@ from core.host_parallel import host_parallelize
 from causal.request import Words, DOP_PREDICT, DOP_IPW, DOP_DR, DOP_MATCH, DOP_X_IMPUTE, DOP_EFFECT, DOP_EFFECT_MEANS, DOP_BOOT
 from causal.request import DOP_GIVEN_BOOT, IPW_GIVEN_ANSWERS, causal_run
 from causal.given_models import (
-    GivenFit, dr_given_fits, dr_given_post, given_effects, given_query, given_treated, given_weighted, ipw_given, meta_given_fit,
+    GivenFit, dr_given_fits, dr_given_post, given_effects, given_query, given_read_slots, given_treated, given_weighted, ipw_given, meta_given_fit,
     models_together,
 )
 from core.nested_block import NestedBlock
@@ -1101,14 +1101,19 @@ def _ipw_fit_there(slot: _SlotPtr, call: _CallPtr, y: MemberLeft, t: _Vec, pin: 
     var coef = List[Float32](length=d + 1, fill=0.0)
     var iterations = 0
     var x_at = 0
+    var asked = pin.n == 0 and nested.nests()  # a classifier of any class, which reads a slot (`_takes_host_rows`)
+    var answers = NestedBlock()
     if pin.n == 0:
         var x = _rows_there(call, up)
         x_at = slot_word(x)
-        var stray = 0
-        var treated = 0
-        var codes = slot_arm_codes(route, arms_at, 2, stray, treated)
-        iterations = logit_fit_at(x.view(), codes.slot.view(), nested.logit, ptr32(coef), MemberMatrix(0, 0, 1))
-        _ = codes.slot.given()  # read by the fit above
+        if asked:
+            answers = ipw_given(route, nested, x_at, d, t.ptr(), n, call[].crossed)
+        else:
+            var stray = 0
+            var treated = 0
+            var codes = slot_arm_codes(route, arms_at, 2, stray, treated)
+            iterations = logit_fit_at(x.view(), codes.slot.view(), nested.logit, ptr32(coef), MemberMatrix(0, 0, 1))
+            _ = codes.slot.given()  # read by the fit above
     var e = _f64_beside(call, -1, n)
     var weights = _f64_beside(call, -1, n)
     var mask = CausalBlock()
@@ -1120,10 +1125,10 @@ def _ipw_fit_there(slot: _SlotPtr, call: _CallPtr, y: MemberLeft, t: _Vec, pin: 
     w.put(slot_word(y))
     w.put(slot_word(arms_at))
     w.put(n)
-    w.put(1 if pin.n > 0 else 0)
-    w.put(pin.address)
-    w.put(x_at)
-    w.put(Int(ptr32(coef)) if pin.n == 0 else 0)
+    w.put(IPW_GIVEN_ANSWERS if asked else (1 if pin.n > 0 else 0))
+    w.put(answers.word if asked else pin.address)
+    w.put(0 if asked else x_at)
+    w.put(Int(ptr32(coef)) if pin.n == 0 and not asked else 0)
     w.put(d)
     w.put(1 if nested.logit.intercept else 0)
     w.put_word(lo)
@@ -1141,6 +1146,7 @@ def _ipw_fit_there(slot: _SlotPtr, call: _CallPtr, y: MemberLeft, t: _Vec, pin: 
     _run(call, w)
     _ = len(coef)  # read through their addresses by the request above
     _ = len(up)
+    _ = answers.word
     _ = arms_at.slot.given()
     var bounds: Tuple[Int, Float64, Float64] = (n, 0.0, 1.0)
     if rule != TRIM_NONE:
@@ -2954,10 +2960,13 @@ def _new(call: _CallPtr) raises:
         raise error^
 
 
-def _takes_host_rows(slot: _SlotPtr) -> Bool:
+def _takes_host_rows(slot: _SlotPtr) raises -> Bool:
     """Whether a learner's fit runs nested estimators that take host rows (causal/fit_there.mojo ON THE HOST): models of any
-    class, or a DRLearner's final model or featurizer of its own."""
+    class, or a DRLearner's final model or featurizer of its own. An IPWEstimator's one classifier is fitted on X and the arms
+    alone, so one that reads a slot reads X there."""
     ref nested = slot[].nested
+    if slot[].kind == CAUSAL_KIND_IPW:
+        return nested.nests() and not given_read_slots(nested)
     return nested.nests() or nested.final != 0 or nested.featurizer != 0
 
 
