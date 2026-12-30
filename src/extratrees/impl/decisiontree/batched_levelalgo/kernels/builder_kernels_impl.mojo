@@ -1926,6 +1926,10 @@ def _node_feature_score_body[
     # word; block 0's thread 0 stores it.
     if offset_blockid == 0 and Int(thread_idx.x) == 0:
         out_threshold[unsafe_offset=slot] = threshold
+    var lost = threshold
+    comptime if MISSING:
+        if extent.n_missing != Int32(0):  # the word of the cell's missing rows, drawn once a thread, never a row
+            lost = et_missing_value(key, threshold)
 
     # Shared integer-count candidate, inspired by cuML computeSplitKernel's
     # shared PDF + global merge (cpp/src/decisiontree/batched-levelalgo/
@@ -1961,10 +1965,6 @@ def _node_feature_score_body[
     var tid = Int(thread_idx.x) + offset_blockid * TPB
     var n_left = Int32(0)
     var n_seen = Int32(0)
-    var lost = threshold
-    comptime if MISSING:
-        if extent.n_missing != Int32(0):  # the word of the cell's missing rows, drawn once a thread, never a row
-            lost = et_missing_value(key, threshold)
 
     var i = range_start + tid
     while i < end:
