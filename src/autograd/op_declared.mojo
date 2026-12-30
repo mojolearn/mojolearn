@@ -39,7 +39,8 @@ WHERE THE OTHER DECLARED PROPERTIES OF AN OPERATION LIVE (one home each; ~/mojol
   its name                         autograd/program_tools.mojo `program_op_name`
   whether a program may hold it    autograd/program.mojo `program_refuses_node`, PROGRAM_MAX_CODE
   its last integer is a random key autograd/program_replay_metadata.mojo `program_node_random`
-  its result holds int32 words     autograd/ops_api.mojo `OpsSession._result_int_words`
+  its result holds int32 words     `op_result_ints`, below; a session asks it with its inputs' own kinds (autograd/
+                                   ops_api.mojo `OpsSession._result_int_words`)
   it has a derivative, and what its backward reads of its inputs
                                    the rule sets (autograd/tape.mojo `BackwardRules.supports`, `.reads`,
                                    `.zeroed_destination`, `.writes_total`), each beside its operation
@@ -70,6 +71,17 @@ comptime OPC_RESHAPE = 14
 comptime OPC_RESHAPE_N = 33
 comptime OPC_PERMUTE = 34
 comptime OPC_EXPAND = 71
+#: and those whose result keeps the kind of its inputs' words, or picks its own (`op_result_ints`)
+comptime OPC_DETACH = 29
+comptime OPC_COPY = 31
+comptime OPC_EMBEDDING = 32
+comptime OPC_CONCAT = 39
+comptime OPC_NARROW = 40
+comptime OPC_TAKE = 41
+comptime OPC_WHERE = 68
+comptime OPC_ARGMAX = 72
+comptime OPC_PAD = 73
+comptime OPC_INDEX = 76
 #: the last code of the session's own tensor operations (autograd/ops_api.mojo OPS_IMP_LAST, OPS_INDEX)
 comptime OPD_TENSOR_LAST = 76
 
@@ -103,6 +115,34 @@ def op_declares(code: Int) -> Int:
     elif code == OPC_RELU:
         word |= OPD_WORD_MAP
     return word
+
+
+#: whether an operation's result holds int32 words (`op_result_ints`): no; yes; when the inputs the answer names do
+comptime OPR_FLOATS = 0
+comptime OPR_INTS = 1
+comptime OPR_AS_FIRST = 2         # as its first input does
+comptime OPR_AS_ALL = 3           # when every input does (concat: a float among them converts the rest)
+comptime OPR_AS_LAST_TWO = 4      # when its second and third inputs both do (where: the condition's kind is not asked)
+
+
+@always_inline
+def op_result_ints(code: Int, picked: Int) -> Int:
+    """Whether operation `code` answers int32 words (OPR_*; lane w1131): what the session records of a result
+    (autograd/ops_api.mojo `_result_int_words`) and what a loop's admission reads of a state its body answers
+    (autograd/program_control.mojo, program_control_grad.mojo). `picked`: the third of the node's recorded integers, 0 for
+    an operation with fewer: argmax's word for its representation (0: int32, else float32), read of argmax alone. The
+    other operations that carry words on neither read nor convert them: they answer what they were given."""
+    if code == OPC_ARGMAX:
+        return OPR_INTS if picked == 0 else OPR_FLOATS
+    if code == OPC_CONCAT:
+        return OPR_AS_ALL
+    if code == OPC_WHERE:
+        return OPR_AS_LAST_TWO
+    if (code == OPC_TRANSPOSE or code == OPC_RESHAPE or code == OPC_DETACH or code == OPC_COPY or code == OPC_EMBEDDING
+            or code == OPC_RESHAPE_N or code == OPC_PERMUTE or code == OPC_NARROW or code == OPC_TAKE or code == OPC_EXPAND
+            or code == OPC_PAD or code == OPC_INDEX):
+        return OPR_AS_FIRST
+    return OPR_FLOATS
 
 
 def op_family(code: Int) -> Int:

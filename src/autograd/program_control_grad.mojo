@@ -9,6 +9,7 @@ from sequence.ops import FP
 from autograd.ops_api import OpsSession, ops_session
 from autograd.program import OpsProgram, PROGRAM_IN_IDS, same_shape
 from autograd.program_control import _signature
+from autograd.op_declared import OPR_INTS, op_result_ints  # lane w1131
 from autograd.control_replay_metadata import ControlReplay
 from autograd.cast_ops import upload_cast, upload_cast_i32
 from autograd.tape import Tape
@@ -212,7 +213,9 @@ def control_vjp_prepare[E: Exec & Movable & Deinitable, KIND: Int](
             var value_ref = body.outs[k]
             if value_ref >= body.n_in:
                 var node = value_ref - body.n_in
-                if body.code[node] == 72 and body.ints[body.i_at[node] + 2] == 0:
+                var at = body.i_at[node]
+                var picked = body.ints[at + 2] if body.i_at[node + 1] - at > 2 else 0
+                if op_result_ints(body.code[node], picked) == OPR_INTS:
                     raise Error("ValueError: while_loop state outputs must hold floating-point values")
     return ControlVjpPlan(body^, condition^, other^, is_loop, maximum)
 

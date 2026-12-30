@@ -1,7 +1,7 @@
 diff --git a/autograd/program_control_grad.mojo b/autograd/program_control_grad.mojo
 --- a/autograd/program_control_grad.mojo
 +++ b/autograd/program_control_grad.mojo
-@@ -177,6 +177,7 @@
+@@ -178,6 +178,7 @@
          var gradient = s.tape.gradient(s.tensor(h))
          queued = True
          s.ex.download_async(FP(unsafe_from_address=Int(a.data.unsafe_ptr())), gradient, shape.count())

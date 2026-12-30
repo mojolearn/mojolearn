@@ -1,6 +1,6 @@
 --- a/autograd/model.mojo
 +++ b/autograd/model.mojo
-@@ -5368,7 +5368,7 @@
+@@ -5389,7 +5389,7 @@
      # no workspace a model would pin beside it. Each buffer below is written whole before it is read (X, the lengths and
      # the weights by their upload, the output and the results by their launches), so none is filled with zeros first
      # (`Exec.alloc_unfilled`: a fill was a launch over the buffer, one a buffer a call).

@@ -1,7 +1,7 @@
 diff --git a/autograd/program_control_grad.mojo b/autograd/program_control_grad.mojo
 --- a/autograd/program_control_grad.mojo
 +++ b/autograd/program_control_grad.mojo
-@@ -372,7 +372,7 @@
+@@ -375,7 +375,7 @@
              except:
                  pass  # the failure below is the one the caller sees
          _ = len(result.values) + len(result.input_gradients) + len(result.parameter_gradients)  # (alive to the wait)
