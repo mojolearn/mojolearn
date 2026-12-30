@@ -2105,7 +2105,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         with sparse=True, for `step` (`sparse_tables`): their embedding runs
         on another tape, on handles of its own. None for most nodes."""
         for q in range(len(read_at)):  # driver-loop: over the node's sparse tables
-            if self.owned[self._slot(hs[read_at[q]])] != 0:
+            if self.owned[self._slot(hs[read_at[q]])] != 0 and hs[read_at[q]] not in self.sparse_tables:
                 self.sparse_tables.append(hs[read_at[q]])
 
     def _sparse_member(self, oi: Int, h: Int, what: String) raises -> Int:
@@ -2621,7 +2621,9 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 # `step` holds the optimizer to torch's rule for its gradient. (A program's replay names its parameters
                 # by handles of the replay, which own no buffer and no step takes: its fit was admitted by
                 # `refuse_sparse_program`, and nothing is noted a minibatch; lane w1051)
-                self.sparse_tables.append(hs[0])
+                # (a table once, and in a recorded graph alone: an inference loop that never resets kept a word a call)
+                if self.tape.is_recording() and hs[0] not in self.sparse_tables:
+                    self.sparse_tables.append(hs[0])
             var e_max = fs[0] if nf >= 2 else Float32(0.0)
             var e_p = fs[1] if nf >= 2 else Float32(2.0)
             if e_max > Float32(0.0):
