@@ -284,7 +284,7 @@ from core.admission_array import ADMIT_STRIDED_WORDS  # lane w484a: `_csr_parts_
 from core.admission_array import ADMIT_LAYOUT_STRIDED  # lane w682c: a function lane's array lent in another layout
 from core.sparse_strided_parts import SPARSE_STRIDED_PARTS  # lane w484a: `_csr_parts_words`
 from core.verify_types import VERIFY_REF_LANE  # lane fault-arms: a call value naming the lane's own state
-from std.collections.string import atof  # lane fault-arms: `_json_dict_values` reads a JSON number's token
+from core.float_text import decimal_float64  # lane fault-arms: `_json_dict_values` reads a JSON number's token
 from core.member_csr_input import MEMBER_LAYOUT_SPARSE, MEMBER_SPARSE_CSR
 from core.c_array_block import CArrayBlock, c_sparse_words  # lane w884: the one builder of a C call's array block
 from core.launch_log import activity_begin, activity_end
@@ -2768,7 +2768,7 @@ def _json_dict_values(lane: VerifyLane, c: Int, fields: List[ResultArray], outs:
                 used += 1
             elif json_kind(doc, node) == JSON_NUMBER:
                 dv.keys.append(name)
-                dv.numbers.append(atof(doc.text[node]))
+                dv.numbers.append(decimal_float64(doc.text[node]))
         # audit fault-arms: an object with no number member would pass an empty DICT (verify must be able to fail)
         if len(dv.keys) == 0:
             raise Error("RuntimeError: " + _WORDS + lane.name + " call " + String(c) + " builds its JSON dict value"

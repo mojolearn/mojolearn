@@ -60,7 +60,7 @@ GPU-free: imports no device API, so the doors and the host column import it.
 
 from std.builtin.sort import sort
 from std.memory import bitcast
-from std.collections.string import atof
+from core.float_text import decimal_read
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.city import city_hash_64
@@ -626,7 +626,7 @@ def _word_is(p: _ByteP, lo: Int, hi: Int, word: StaticString) -> Bool:
 def category_text_number(address: Int, nbytes: Int, mut ok: Bool) -> Float64:
     """The number a numeric column's text cell spells: surrounding ASCII
     whitespace ignored, an optional sign, then a decimal or exponent number
-    (the stdlib's correctly rounded `atof`), or `nan`, `inf` or `infinity`
+    (correctly rounded, core/float_text.mojo `decimal_read`), or `nan`, `inf` or `infinity`
     in any case. `ok` is False (and the result 0) for anything else,
     non-ASCII text included."""
     ok = False
@@ -655,12 +655,9 @@ def category_text_number(address: Int, nbytes: Int, mut ok: Bool) -> Float64:
         unsafe_ptr=Pointer[UInt8, ImmUntrackedOrigin](unsafe_from_address=address + lo),
         length=hi - lo,
     )
-    try:
-        var value = atof(StringSlice(unsafe_from_utf8=view))
-        ok = True
-        return value
-    except:
-        return 0.0
+    var value = Float64(0.0)
+    ok = decimal_read(view, value)
+    return value
 
 
 @always_inline

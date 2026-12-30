@@ -22,6 +22,7 @@ Serial by nature: a document is a few hundred bytes read or written once per
 corpus; there is no independent unit to split.
 """
 
+from core.float_text import schema_float_repr  # the exact float writer (a leaf: the standard library only)
 from core.text_utf8 import text_utf8_first_invalid  # the text rule: a document's strings checked where they enter
 
 comptime JSON_NULL = 0
@@ -81,12 +82,22 @@ def json_add_number(mut doc: JsonDoc, token: String) -> Int:
 
 def json_add_float(mut doc: JsonDoc, value: Float64) -> Int:
     """A binary64 by its shortest round-trip text; the non-finite values by
-    the names the manifest writer has always used."""
+    the names the manifest writer has always used (`json_float_text`)."""
+    return _json_node(doc, JSON_NUMBER, json_float_text(value))
+
+
+def json_float_text(value: Float64) -> String:
+    """THE ONE SPELLING of a binary64 that is read back out of JSON: the
+    shortest digits that name it, by our own exact writer (Python's repr;
+    the runtime's own text of a float loses the last place of some values),
+    and NaN, Infinity and -Infinity as Python's json writes them, which
+    core/json_schema_value.mojo `json_number_value` reads. The same digits
+    on every machine."""
     if value != value:
-        return _json_node(doc, JSON_NUMBER, String("NaN"))
+        return String("NaN")
     if value - value != 0.0:
-        return _json_node(doc, JSON_NUMBER, String("Infinity") if value > 0.0 else String("-Infinity"))
-    return _json_node(doc, JSON_NUMBER, String(value))
+        return String("Infinity") if value > 0.0 else String("-Infinity")
+    return schema_float_repr(value)
 
 
 def json_add_string(mut doc: JsonDoc, value: String) -> Int:

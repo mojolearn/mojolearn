@@ -47,7 +47,7 @@ or per element. State: none. Unsafe memory operations: none."""
 from core.member_schema_types import SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE
 from core.json_schema_value import json_number_value
 from core.native_json_value import (
-    JsonDoc, JSON_ARRAY, JSON_NUMBER, json_count, json_item, json_kind, json_member, json_parse,
+    JsonDoc, JSON_ARRAY, JSON_NUMBER, json_count, json_float_text, json_item, json_kind, json_member, json_parse,
 )
 from autograd.rankn import ShapeN
 from autograd.function_rule_kit import (
@@ -1304,7 +1304,7 @@ def _fit(call: RuleCall, mut r: RuleBuild, iy: Int, ix: Int, it: Int) raises -> 
         # W (W + lam K)^-1 z, which is W times the smoothed values of z / W
         var z = _fit_back(p, x, n, t, count, g, 3, 2, 2)
         var args: List[Int] = [x, p.div(z, w) if w >= 0 else z]
-        var members = String("\"x\": {\"@input\": 0}, \"y\": {\"@input\": 1}, \"lam\": ") + String(call.real("lam", 0.0))
+        var members = String("\"x\": {\"@input\": 0}, \"y\": {\"@input\": 1}, \"lam\": ") + json_float_text(call.real("lam", 0.0))
         if w >= 0:
             args.append(p.reshape(w, [n]))
             members += ", \"w\": {\"@input\": 2}"
@@ -1432,8 +1432,8 @@ def _surface(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         for e in range(2):  # small-loop(the two axes)
             var size = call.in_shapes[holds[e]].count()
             var side = String("x") if e == 0 else String("y")
-            var ends = String(", \"a\": ") + String(call.real(side + "a", 0.0)) + ", \"b\": "
-            ends += String(call.real(side + "b", 0.0)) + ", \"full_output\": true, \"extrapolate\": false"
+            var ends = String(", \"a\": ") + json_float_text(call.real(side + "a", 0.0)) + ", \"b\": "
+            ends += json_float_text(call.real(side + "b", 0.0)) + ", \"full_output\": true, \"extrapolate\": false"
             var one = p.call(String("interpolate.splint"), [p.values(knots[e], call.in_ids[holds[e]]),
                                                             p.full([counts[e]], Float32(0))],
                              String("\"t\": {\"@input\": 0}, \"c\": {\"@input\": 1}, \"k\": ") + String(degrees[e]) + ends,
@@ -1858,7 +1858,7 @@ def _scattered(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var rescale = String(", \"rescale\": ") + ("true" if call.truth("rescale", False) else "false")
     var options = String("")
     if call.at("simplex_tolerance") >= 0:
-        options = String(", \"simplex_tolerance\": ") + String(call.real("simplex_tolerance", 1.0))
+        options = String(", \"simplex_tolerance\": ") + json_float_text(call.real("simplex_tolerance", 1.0))
     if surface or (method == "cubic" and plane == 2):
         # THE CLOUGH-TOCHER SURFACE IN ITS PLACES (lane w1026): the function's own derivatives along the two coordinates
         # (gradient=True: a last axis of 2 behind the answer's, 0 outside the hull), times g, summed over the values' own

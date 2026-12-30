@@ -1512,8 +1512,8 @@ def gbdt_ctr_host_header_text(
     var out = String("")
     out += "# mojolearn model. One record per line, keyword first.\n"
     out += "# Every float is <decimal>/<IEEE-754 bits in hex>; the BITS are\n"
-    out += "# what is loaded, because this toolchain's decimal formatter\n"
-    out += "# loses one ULP on ~0.46% of float32 values (measured).\n"
+    out += "# what is loaded; the decimal is the shortest that names the\n"
+    out += "# same value, for a person to read.\n"
     out += "# Format and CTR seam: gbdt/models/model_text.mojo.\n"
     out += String("format ") + String("mojolearn-model") + " " + String(2) + "\n"
     out += String("features ") + String(n_columns) + " " + String(len(one_hot)) + "\n"

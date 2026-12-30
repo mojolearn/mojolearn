@@ -23,14 +23,13 @@ threshold 1000, edgeitems 3, precision 8, floatmode 'maxprec', legacy off):
 The float body moved here from core/msel_scorer_run.mojo (lane w3f2-cal's `_numpy_array_repr`; that file imports it
 from here: the SHARED NEED of audit-p3-m-mlpseq-RESULT.md), with one change: a float64's digits come from
 core/member_schema_text.mojo `schema_float_repr` (the exact shortest digits, lane CFIX-2) instead of Mojo's own
-printing. A float32's digits are still read from Mojo's `String(Float32)` (its shortest float32 digits): core has no
-exact float32 shortest-digit body yet (a doubt in the RESULT).
+printing. A float32's digits are core/float_text.mojo `numpy_float32_str`'s, exact too.
 
 Cost: once per refusal text (the elements printed, a handful of classes); never per row. Serial by nature: one
 string.
 """
 from std.math import isfinite
-from core.float_text import schema_float_repr
+from core.float_text import numpy_float32_str, schema_float_repr
 from core.py_str_repr import py_str_repr
 
 comptime _LINE_WIDTH = 75
@@ -54,7 +53,7 @@ struct NumpyDigits(Movable):
 def numpy_digits(v: Float64, f32: Bool) -> NumpyDigits:
     """The shortest digits of `v` (of its float32 word when `f32`, as NumPy prints a float32 array), parsed from the
     shortest round-trip text in either its positional or its exponent form."""
-    var text = String(Float32(v)) if f32 else schema_float_repr(v)
+    var text = numpy_float32_str(Float32(v)) if f32 else schema_float_repr(v)
     var bytes = text.as_bytes()
     var result = NumpyDigits()
     var raw = List[Int]()
