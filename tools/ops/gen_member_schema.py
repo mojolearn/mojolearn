@@ -4355,6 +4355,9 @@ MADE_ATTRIBUTES = {
     ("KernelDensity", "tree_"), ("LatentDirichletAllocation", "random_state_"),
     ("GaussianProcessClassifier", "base_estimator_"),
 }
+#: lane w1106g: the RESULT attributes of the causal learners, the fitted models a learner holds, each answered as a fitted copy
+#: by mojolearn_estimator_result's causal branch (core/nested_start.mojo `causal_held_block` is this list)
+CAUSAL_HELD_ATTRIBUTES = ("models_", "models_final_", "featurizer_")
 
 
 def check_attribute(e, a, where):
@@ -4372,14 +4375,16 @@ def check_attribute(e, a, where):
                    "new_words / mode_text / fit_copied / none / result (spec 0.9; the last five pass 3 waves 1-2 and "
                    "ABI 11); got %s" % sources)
     if "result" in a and (a["result"] is not True or (e.get("_family_name") not in (None, "ENSEMBLE", "CONFORMAL")
-                                                      and (e.get("name"), a.get("name")) not in MADE_ATTRIBUTES)):
+                                                      and (e.get("name"), a.get("name")) not in MADE_ATTRIBUTES
+                                                      and not (e.get("_family_name") == "CAUSAL"
+                                                               and a.get("name") in CAUSAL_HELD_ATTRIBUTES))):
         # (2026-12-07, lane leftovers W-LO4: the conformal classes' estimator_ / estimators_ are served by
         # mojolearn_estimator_result too: its conformal branch)
         # (a RESULT attribute is the meta-estimators' only: capi mojolearn_estimator_result serves MEMBER_FAMILY_ENSEMBLE
         # by name through meta_admit_result; a handle-valued attribute of another family is "state": true beside its
         # block)
         problem(w, "result takes true, on a meta-estimator's attribute (family ENSEMBLE: served by "
-                   "mojolearn_estimator_result) or one of MADE_ATTRIBUTES")
+                   "mojolearn_estimator_result), one of MADE_ATTRIBUTES or a causal learner's CAUSAL_HELD_ATTRIBUTES")
     if "state" in a and "block" not in a:
         problem(w, "state (a NEW state handle made from an export block's spec words) goes with block")
     for key in ("state_family", "state_fitted"):

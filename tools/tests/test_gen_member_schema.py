@@ -1448,6 +1448,13 @@ def test_genfix3_meta_result_attribute():
     del gen._PROBLEMS[:]
     gen.check_attribute(e, a, "T")
     assert any("result takes true, on a meta-estimator's attribute" in x for x in gen._PROBLEMS)
+    # a causal learner's fitted models are answered so too, by these names and in that family alone
+    held = dict(a, name="models_", shape="[m]", dtype="I64")
+    for family, attribute, passes in (("CAUSAL", held, True), ("CAUSAL", a, False), ("LINEAR", held, False)):
+        e["_family_name"] = family
+        del gen._PROBLEMS[:]
+        gen.check_attribute(e, attribute, "T")
+        assert (gen._PROBLEMS == []) == passes, gen._PROBLEMS
 
 
 FN_MANIFEST = {
