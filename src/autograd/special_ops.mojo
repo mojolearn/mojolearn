@@ -14,8 +14,9 @@
 # THE DRAW (OP_SPF_RANDN). Element t of randn_like at (seed, counter) is core/philox_neural.mojo neural_normal_at
 # (seed lo, seed hi, stream = counter, t, mean 0, sd 1): the neural stream's Box-Muller layout (element t reads
 # block t // 2, words 2 (t % 2) and 2 (t % 2) + 1), a pure function of (seed, counter, t) on every vendor and every
-# launch geometry. The seed and counter are carried in Args.i0..i5 as 16-bit words, the counter's high word in i9
-# (autograd/data_ops.mojo dropout_args' layout).
+# launch geometry. The seed and the counter's low half are carried in Args.i0..i5 as 16-bit words, the counter's high
+# word in i9, which is the block's fourth counter word (autograd/data_ops.mojo
+# dropout_args' layout).
 from sequence.ops import FP, Args, ld, st, mul, add
 from std.memory import bitcast
 from checks.numerics import ftz, identical_sqrt, identical_div
