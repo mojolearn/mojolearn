@@ -42,6 +42,9 @@ THE OPERATIONS (each `RuleAsk` field an operation reads and each `RuleMade` fiel
   RULE_OP_COMPOSED    name (a class)                text: the line that says how the class's answers are made of its
                                                     members' (autograd/member_compose.mojo THE LINE), "" for a class
                                                     that is made of none
+  RULE_OP_TAPE        name (a function)             value.numbers: what the backward of the SESSION'S OWN operation of that
+                                                    name is made of, where the tape runs it itself and its derivative is
+                                                    a few numbers of the family (fft.fft: x_fft/fft_rule.mojo)
 `record`: four lists of the session's record of the call (the names of its outputs, where each lies in its RESULT, their
 numbers, its warnings), by their addresses (`RuleAsk.record_*`), read in place by the family that owns the rule
 (`rule_record_*`) and by no one else: a family compiles these four leaf types and nothing of the session's record
@@ -60,8 +63,8 @@ CARE. FIND runs once per function or method per session, at the first call that 
 `_function_rule`; for a function given a tensor for a value: at the node's plan); MEMBER once per method node per session
 without a rule (`_member_marks`: the layers' family alone has an answer) and once with its rule, after FIND; COMPOSED once per class per session that records, at the first call of the class; BUILD, INLINE,
 FIT_KEYS and STATE once per binding (a node, an output and a set of shapes); EXTENT and UNMET once per recorded call of a node whose rule asks for them
-(a solver, a determinant, a matrix equation that warned: one test of `traits` for every other); FAILED and WORDS on a
-refusal's path. One indirect call each, at a whole-operation boundary; nothing here runs per element, and a call that
+(a solver, a determinant, a matrix equation that warned: one test of `traits` for every other); TAPE once per tape, at the first
+Fourier transform it records of a value that requires a gradient; FAILED and WORDS on a refusal's path. One indirect call each, at a whole-operation boundary; nothing here runs per element, and a call that
 records no gradient reaches none of it. State: none. Unsafe memory operations: `rule_ask_at`, `rule_made_at` and the
 four `rule_record_*` (an address as the struct or the list it is, the split library's own form: core/split_unit.mojo
 `split_put_plan`, `split_table_at`)."""
@@ -71,7 +74,8 @@ from core.member_schema_types import SchemaValue, SCHEMA_VALUE_NONE
 # families, which import them from this module
 from core.rule_route import (
     RULE_OP_FIND, RULE_OP_BUILD, RULE_OP_INLINE, RULE_OP_EXTENT, RULE_OP_UNMET, RULE_OP_FAILED, RULE_OP_WORDS, RULE_OP_MEMBER,
-    RULE_OP_FIT_KEYS, RULE_OP_STATE, RULE_OP_COMPOSED, RULE_UNIT_STRIDE, RULE_WORDS_NET_MOVED, RuleRoute, rule_number, rule_unit,
+    RULE_OP_FIT_KEYS, RULE_OP_STATE, RULE_OP_COMPOSED, RULE_OP_TAPE, RULE_UNIT_STRIDE, RULE_WORDS_NET_MOVED, RuleRoute, rule_number,
+    rule_unit,
 )
 from autograd.function_node_words import FnGuard, FnOut
 from autograd.program import OpsProgram

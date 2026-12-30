@@ -46,6 +46,7 @@ from sequence.exec_trait import Exec
 from sequence.exec import HostExec
 from sequence.exec_device import DeviceExec
 from x_fft.fft_plan import fft_program_read, FFT_OP_TRANSFORM, FFT_SCALE_ONE, FFT_TABLE_TWIDDLE, fft_table_key
+from x_fft.fft_rule import fft_adjoint_words
 from x_fft.host.fft_host import fft_run_host
 from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD
 from checks.native_tests.kit import same_words
@@ -211,6 +212,7 @@ def _grad[E: Exec](mut ex: E, kind: Int, x: List[Float32], dims: List[Int], axes
                    norm: Int, v: List[Float32]) raises -> List[Float32]:
     """The gradient of sum(v * T(x)) with respect to x."""
     var tape = Tape()
+    tape.fft_rule = fft_adjoint_words()  # (a session asks the FFT family for them: autograd/function_rules.mojo)
     var xt = tape.tensor_nd(ex, x, ShapeN.of(dims), True)
     var y = spx_transform(tape, ex, kind, xt, axes, s, norm)
     var vt = tape.tensor_nd(ex, v, tape.shape_of(y), False)
@@ -428,6 +430,7 @@ def _afno_tape[E: Exec](mut ex: E, x: List[Float32], w1: List[Float32], b1: List
                         b2: List[Float32], v: List[Float32], fraction: Float32,
                         mut grads: List[List[Float32]]) raises -> List[Float32]:
     var tape = Tape()
+    tape.fft_rule = fft_adjoint_words()
     var xt = tape.tensor_nd(ex, x, ShapeN.of([_B, _H, _W, _C]), True)
     var w1t = tape.tensor_nd(ex, w1, ShapeN.of([2, _NB, _BS, _HD]), True)
     var b1t = tape.tensor_nd(ex, b1, ShapeN.of([2, _NB, _HD]), True)

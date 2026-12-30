@@ -8,6 +8,8 @@ fft and signal, as autograd/rule_family.mojo asks a family for them.
   signal/rules_signal2.mojo        zero phase, 2-D, resampling, short-time, densities, chirp, smoothing, wavelets (8930 .. 8949)
   signal/rules_systems.mojo        filters as numbers, their responses, state spaces and waves, by their own formulas (20400)
   signal/rules_system_input.mojo   the input of lsim, dlsim and system_output (20450)
+  x_fft/fft_rule.mojo              the derivative of one pass of a Fourier transform: the numbers the first two's programs hold and
+                                   the session's own transforms are handed (RULE_OP_TAPE)
 
 WHICH UNIT COMPILES IT: `signal`, which holds mojolearn.fft.functions.v1, .fft.real.v1, .signal.functions.v1, .signal.spectral.v1
 and .signal.cross.v1; it answers for the functions of the unit `filters` too (mojolearn.signal.filters.v1, .samples.v1, .more.v1,
@@ -18,7 +20,7 @@ CARE: as the door's note says of each operation. State: none. Unsafe memory oper
 from autograd.function_node_words import FN_EXTENT_KEPT, FN_EXTENT_NONE
 from autograd.function_rule_kit import RuleBuild, RuleCall
 from autograd.function_rule_state import RuleStatement
-from autograd.rule_door import RuleAsk, RuleMade
+from autograd.rule_door import RuleAsk, RuleMade, RULE_OP_TAPE
 from autograd.rule_family import RuleFamily, rule_rows_of
 from signal.rules_linear import FN_RULE_LINEAR_FIRST, FN_RULE_LINEAR_LAST, fn_linear_find, fn_linear_rule, fn_linear_words
 from signal.rules_signal2 import (
@@ -28,6 +30,7 @@ from signal.rules_system_input import (
     FN_RULE_SYSTEM_INPUT, fn_system_input_find, fn_system_input_rule, fn_system_input_words,
 )
 from signal.rules_systems import SYSTEMS_FIRST, fn_systems_find, fn_systems_outputs, fn_systems_state, fn_systems_words
+from x_fft.fft_rule import fft_adjoint_words
 
 
 struct SignalRules(RuleFamily):
@@ -89,4 +92,11 @@ struct SignalRules(RuleFamily):
 
 def rule_rows_signal(operation: Int, ask: RuleAsk, mut made: RuleMade) raises -> Bool:
     """The answer of the transforms', filters' and systems' rules to one question of the rule door (module note)."""
+    if operation == RULE_OP_TAPE:
+        if ask.name != "fft.fft":
+            return False
+        var words = fft_adjoint_words()
+        for k in range(len(words)):  # small-loop(the nine numbers)
+            made.value.numbers.append(Float64(words[k]))
+        return True
     return rule_rows_of[SignalRules](operation, ask, made)

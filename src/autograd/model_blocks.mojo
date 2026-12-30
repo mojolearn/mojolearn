@@ -153,6 +153,7 @@ from autograd.nn_layers3d import (
     nn_layers3d_forward,
 )
 # fft-3: AFNO2D, code 82 (autograd/nn_afno.mojo)
+from autograd.function_rules import fn_rule_fft_words
 from autograd.nn_afno import (
     is_nn_afno, nn_afno_shape, nn_afno_sizes, nn_afno_names, nn_afno_bounds, nn_afno_dims, nn_afno_forward,
 )
@@ -1198,6 +1199,8 @@ def block_forward[E: Exec](
         return rankn_flip(tape, ex, h, flip_sample_mask(a0, cur.ndim, "model") << 1)
     # fft-3: after every code of before (flip's included)
     if is_nn_afno(code):
+        if len(tape.fft_rule) == 0 and tape.is_recording():
+            tape.fft_rule = fn_rule_fft_words()  # lane w1119: its transforms' derivative, the FFT family's, once per tape
         return nn_afno_forward(tape, ex, code, xargs, i, f, cur, P, Gr, off, h, train)
     # nn-extra: after every code of before (afno2d's included)
     if is_nn_extra(code):

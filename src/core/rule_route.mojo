@@ -20,6 +20,7 @@ comptime RULE_OP_MEMBER = 8
 comptime RULE_OP_FIT_KEYS = 9
 comptime RULE_OP_STATE = 10
 comptime RULE_OP_COMPOSED = 11
+comptime RULE_OP_TAPE = 12
 
 #: a handle is a rule's number plus (the unit that answered it + 1) times this (0: the single library, or no unit)
 comptime RULE_UNIT_STRIDE = 4294967296

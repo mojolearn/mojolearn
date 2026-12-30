@@ -416,7 +416,7 @@ def test_the_tests_are_no_number_until_a_column_has_said_what_they_opened(tmp_pa
 
 
 #: a clean copy's facts with everything in it that the example edits must move
-CLEAN = _facts({u: u for u in ("front", "linear", "nnrt", "distsmore", "statfit")},
+CLEAN = _facts({u: u for u in ("front", "linear", "signal", "distsmore", "statfit")},
                {u: u for u in ("linear", "nnsession", "distsmore", "statfit", "signal", "trees")},
                reads={"signal": [DEMO.FIXTURE, "shared"], "trees": ["shared"]},
                tests={u + ": t": u for u in ("linear", "nnsession", "distsmore", "statfit", "signal", "trees")},
@@ -452,14 +452,15 @@ def test_an_edit_that_leaves_a_key_still_which_it_must_move_is_said():
         "distribution": ["HEALTH distribution: KEY MISSES: the library %s keeps its key" % u
                          for u in ("front", "distsmore", "statfit")]
         + ["HEALTH distribution: KEY MISSES: the group %s keeps its key" % u for u in ("distsmore", "statfit")],
-        "fft_rule": ["HEALTH fft_rule: KEY MISSES: the library nnrt keeps its key",
-                     "HEALTH fft_rule: KEY MISSES: the group nnsession keeps its key"],
+        "fft_rule": ["HEALTH fft_rule: KEY MISSES: the library signal keeps its key",
+                     "HEALTH fft_rule: KEY MISSES: the group nnsession keeps its key",
+                     "HEALTH fft_rule: KEY MISSES: the group signal keeps its key"],
         "verify_test": ["HEALTH verify_test: KEY MISSES: the group linear keeps its key"],
         "fixture": ["HEALTH fixture: KEY MISSES: the group signal keeps its key"],
         "fast_kernel": [], "language": []}
     # a unit that is no longer there moves nothing, and a fixture nobody reads shows nothing: both are said
-    gone = dict(CLEAN, build={u: k for u, k in CLEAN["build"].items() if u != "nnrt"})
-    assert "HEALTH fft_rule: KEY MISSES: the library nnrt keeps its key" in DEMO.health_missed("fft_rule", gone, gone)
+    gone = dict(CLEAN, build={u: k for u, k in CLEAN["build"].items() if u != "signal"})
+    assert "HEALTH fft_rule: KEY MISSES: the library signal keeps its key" in DEMO.health_missed("fft_rule", gone, gone)
     assert "no verify test names" in DEMO.health_missed("fixture", dict(CLEAN, reads={}), CLEAN)[0]
 
 
@@ -469,11 +470,16 @@ def test_the_edited_files_are_in_the_closures_of_the_units_they_must_move():
     import capi_split   # (the module by its own name, as the tools import it: its workers are sent functions by that name,
     #                      and SPLIT, loaded under no name, is another object)
     src = ROOT / "src"
-    roots = [(u, "capi/split/unit_%s.mojo" % u) for u in ("linear", "nnrt", "distsmore", "statfit")]
+    roots = [(u, "capi/split/unit_%s.mojo" % u) for u in ("linear", "signal", "distsmore", "statfit")]
     reached = {name: {p.relative_to(src).as_posix() for p in order}
                for name, (order, _missing) in capi_split.closures(src, roots, 2).items()}
-    for unit, rel in (("linear", DEMO.RIDGE_FILE), ("linear", DEMO.FAST_FILE), ("nnrt", DEMO.FFT_FILE)):
+    for unit, rel in (("linear", DEMO.RIDGE_FILE), ("linear", DEMO.FAST_FILE), ("signal", DEMO.FFT_FILE)):
         assert rel[len("src/"):] in reached[unit], (unit, rel)
+    # lane w1119: what every library with a derivative rule or a tape compiles imports neither family's rule
+    for engine in ("function_rules_expr", "function_rule_steps", "function_rule_state", "spectral_api", "import_api"):
+        text = (src / "autograd" / (engine + ".mojo")).read_text()
+        for rel in (DEMO.LAW_RULES, DEMO.FFT_FILE):
+            assert "\nfrom %s import" % rel[len("src/"):-len(".mojo")].replace("/", ".") not in text, (engine, rel)
     for unit in ("distsmore", "statfit"):   # the added law's rows go where the copied one's are
         rows = "core/function_schema_rows_%s.mojo" % unit
         assert rows in reached[unit] and DEMO.LAW in (src / rows).read_text(), unit
