@@ -12290,6 +12290,65 @@ def _all_read_fit(masks: List[Int], count: Int) -> Bool:
     return count > 0
 
 
+def _fit_bits(masks: List[Int], count: Int, weighs: Bool = False) -> Int:
+    """What a fit handed X in a slot is handed there beside it (lane w1143): MEMBER_DEVICE_X_FIT, with MEMBER_DEVICE_Y_FIT
+    where every one of the first `count` nested estimators' fits reads y in a slot too, and, of a kind whose fit hands its
+    sample weights to each of them (`weighs`), MEMBER_DEVICE_W_FIT where each reads those there as well. A few bit tests an
+    estimator, once per capability question and per fit given a y in a slot."""
+    var held = MEMBER_DEVICE_Y_FIT | (MEMBER_DEVICE_W_FIT if weighs else 0)
+    for u in range(count):  # small-loop(the nested estimators)
+        held &= masks[u]
+    if (held & MEMBER_DEVICE_Y_FIT) == 0:
+        return MEMBER_DEVICE_X_FIT
+    return MEMBER_DEVICE_X_FIT | held
+
+
+def _bag_y_home(slot: _SlotPtr) -> Bool:
+    """Whether a Bagging's own fit reads y on the host, beside its members' (lane w1143): for the out-of-bag score, for a
+    class_weight's rows, and for the targets that a deviance criterion checks. A few compares, once per capability question."""
+    if slot[].words[META_BAG_OOB] != 0.0 or _cw_mode(slot[].words, META_BAG_WORDS) != META_CW_NONE:
+        return True
+    if slot[].kind == META_BAG_CLASSIFIER or len(slot[].bag_targets) != 4:
+        return False
+    try:
+        return forest_target_need(_forest_config_of(slot[].base_plans[0], slot[].bag_targets[0], slot[].bag_targets[1],
+                                                    slot[].bag_targets[2], slot[].bag_targets[3])) != FOREST_TARGET_ANY
+    except:
+        return True
+
+
+def _fit_targets_stay(slot: _SlotPtr, call: _CallPtr) -> Bool:
+    """Whether this fit reads the y (and the sample weights) it was handed in hand-off slots where they lie (lane w1143). A
+    search, a Pipeline and a threshold classifier each decide it in their own fits. Weights in a slot go with a y in one.
+    Asked only of a fit handed one of the two in a slot (`_fit_begun`)."""
+    var kind = slot[].kind
+    if _search_kind(kind) or _pipe_kind(kind) or kind == META_FIXED_THRESHOLD or kind == META_TUNED_THRESHOLD:
+        return True
+    if (not member_is_handoff(call[].x) or not member_is_handoff(call[].y)
+            or (kind == META_OVO and slot[].words[OVO_PAIRWISE] != 0.0)):  # (a pair's rows are kept as host numbers)
+        return False
+    var bits = _fit_slot_bit(slot, call)
+    return (bits & MEMBER_DEVICE_Y_FIT) != 0 and (
+        not member_is_handoff(call[].weights) or (bits & MEMBER_DEVICE_W_FIT) != 0)
+
+
+def _pipe_y_apart(slot: _SlotPtr) -> Bool:
+    """Whether a Pipeline's steps before its last are fitted on other codes than the last one: one of them reads y and the last
+    is a FrozenEstimator or reads the label -1 as no label (`_pipe_step_codes`, which reads the fit's codes on the host). A
+    compare a step, once per capability question of a Pipeline whose steps all read a y in a slot."""
+    var last = slot[].pipe_nodes.chain.last()
+    var reads = False
+    for i in range(last):  # small-loop(the steps before the last)
+        reads = reads or (slot[].pipe_nodes.chain.steps[i].mask & MEMBER_IGNORES_Y) == 0
+    if not reads:
+        return False
+    try:
+        var ends = slot[].pipe_nodes.chain.steps[last].plan
+        return _frozen_plan(slot[].plans[ends]) or _semi_unit(slot[].plans[ends])
+    except:
+        return True  # (a plan that cannot say: y is read on the host)
+
+
 def _fit_slot_bit(slot: _SlotPtr, call: _CallPtr) -> Int:
     """MEMBER_DEVICE_X_FIT of a Pipeline, a union and a selector (audit w1042a: another step's output came home for their
     fit): where every nested estimator that reads X at the fit reads it from a hand-off slot and keeps none of it.
@@ -12318,10 +12377,10 @@ def _fit_slot_bit(slot: _SlotPtr, call: _CallPtr) -> Int:
         var first = slot[].pipe_nodes.chain.steps[0]
         if (member_device_x(first.mask, MEMBER_OP_FIT) and _on_route(slot, call, first.plan)
                 and (last == 0 or member_device_x(first.mask, MEMBER_OP_TRANSFORM))):
-            # lane w1090: y beside it, for an estimator at the end that reads one there and steps before it that read none
-            # (ensemble/meta_pipeline_run.mojo `pipe_y_on_device`)
+            # lane w1090: y beside it, for an estimator at the end that reads one there and steps before it that read none, or
+            # (lane w1143) read it there as the last one does (ensemble/meta_pipeline_run.mojo `pipe_y_on_device`)
             var reads = pipe_y_on_device(slot[].pipe_nodes, kind == META_PIPE_CLASSIFIER) and _on_route(
-                slot, call, slot[].pipe_nodes.chain.steps[last].plan)
+                slot, call, slot[].pipe_nodes.chain.steps[last].plan) and not _pipe_y_apart(slot)
             return MEMBER_DEVICE_X_FIT | (MEMBER_DEVICE_Y_FIT if reads else 0)
         return 0
     if _union_kind(kind):
@@ -12342,7 +12401,13 @@ def _fit_slot_bit(slot: _SlotPtr, call: _CallPtr) -> Int:
                 or (folds and not member_device_x(slot[].base_masks[0], MEMBER_OP_SCORE))
                 or not member_handoff_routes_match(call[].route, slot[].base_plans[0].route)):
             return 0
-        return MEMBER_DEVICE_X_FIT
+        if folds:  # (their folds' targets are gathered on the host)
+            return MEMBER_DEVICE_X_FIT
+        # (lane w1143) RFE's rounds and a SelectFromModel's one fit read every row of y and of the weights (`_rfe_run`); an
+        # estimator whose fit reads no y is handed none
+        if (slot[].base_masks[0] & MEMBER_IGNORES_Y) != 0:
+            return MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_Y_FIT | (slot[].base_masks[0] & MEMBER_DEVICE_W_FIT)
+        return _fit_bits(slot[].base_masks, 1, True)
     if _search_kind(kind):
         var reads_x = _search_slot_bit(slot, call)
         # lane w1090e: y beside it, where its candidates read one there (`_search_y_lent`: their masks' own bits)
@@ -12352,17 +12417,18 @@ def _fit_slot_bit(slot: _SlotPtr, call: _CallPtr) -> Int:
         return reads_x | MEMBER_DEVICE_Y_FIT | (MEMBER_DEVICE_W_FIT if _search_w_lent(slot) else 0)
     if kind == META_OVR or kind == META_OVO or _multi_kind(kind):
         # lane w1108: THE PARTIAL FITS of the classes with an estimator a class, a pair or an output, whose every unit's
-        # partial_fit reads its batch and its target in slots (`_partial_fit_units`, `_partial_fit_ovo`). The y bit speaks of
-        # the partial_fit alone (MEMBER_DEVICE_X_STEP beside it says so: core/member_host_door.mojo `_fit_steps`)
+        # partial_fit reads its batch and its target in slots (`_partial_fit_units`, `_partial_fit_ovo`)
         # THEIR FITS (lane w1132): every unit reads the caller's whole X, so it is handed the slot where the base's fit reads
-        # one, and a OneVsOne's its pair's rows of it, gathered on the device (`_fit_ovo`, lane w1132b); y and each unit's
-        # targets are host words
+        # one, and a OneVsOne's its pair's rows of it, gathered on the device (`_fit_ovo`, lane w1132b). y beside it (lane
+        # w1143) where the base's fit reads one there: each unit's targets are made of it on the device (`_fit_units_there`,
+        # `_fit_pairs_there`), and a MultiOutput's sample weights are handed to every unit as they lie
         if (len(slot[].base_masks) < 1 or len(slot[].base_plans) < 1
                 or not member_handoff_routes_match(call[].route, slot[].base_plans[0].route)):
             return 0
         var fits = 0
         if (kind == META_OVO or not MULTIOUT_RIDGE) and _all_read_fit(slot[].base_masks, len(slot[].base_masks)):
-            fits = MEMBER_DEVICE_X_FIT
+            fits = MEMBER_DEVICE_X_FIT if (kind == META_OVO and slot[].words[OVO_PAIRWISE] != 0.0) else _fit_bits(
+                slot[].base_masks, len(slot[].base_masks), _multi_kind(kind))
         if (not member_device_x(slot[].base_masks[0], MEMBER_OP_PARTIAL_FIT)
                 or (slot[].base_masks[0] & MEMBER_CAN_PARTIAL_FIT) == 0
                 or (slot[].base_masks[0] & MEMBER_DEVICE_Y_FIT) == 0):
@@ -12371,7 +12437,8 @@ def _fit_slot_bit(slot: _SlotPtr, call: _CallPtr) -> Int:
     if _bag_kind(kind):
         # lane w1132b: a Bagging's members, each fitted on its draw of rows and columns gathered on the device (`_fit_bag`),
         # or the one forest that stands for its trees (`base_plans[1]`, `_fit_bag_batched`); with oob_score each member
-        # answers its unseen rows of the slot too (`_bag_oob`). y, the weights and the draws are host words
+        # answers its unseen rows of the slot too (`_bag_oob`). The weights, which the draws are made by, and the draws are
+        # host words
         var bases = min(len(slot[].base_plans), len(slot[].base_masks))
         if bases < 1 or not _all_read_fit(slot[].base_masks, bases) or (
                 slot[].words[META_BAG_OOB] != 0.0 and not member_device_x(slot[].base_masks[0], MEMBER_OP_PREDICT)):
@@ -12379,7 +12446,8 @@ def _fit_slot_bit(slot: _SlotPtr, call: _CallPtr) -> Int:
         for u in range(bases):  # small-loop(the base, and the forest beside it)
             if not member_handoff_routes_match(call[].route, slot[].base_plans[u].route):
                 return 0
-        return MEMBER_DEVICE_X_FIT
+        # (lane w1143) y beside X, where no part of this bag's fit but its members' reads it (`_bag_y_home`)
+        return MEMBER_DEVICE_X_FIT if _bag_y_home(slot) else _fit_bits(slot[].base_masks, bases)
     if kind == META_STACK_CLASSIFIER or kind == META_STACK_REGRESSOR:
         # lane w1132b: a stack's members, each fitted on the caller's whole X and on every fold's train rows of it, and asked
         # its answers on the fold's test rows, all gathered on the device (`_fit_stack`; cv='prefit': asked alone). The meta
@@ -12410,17 +12478,19 @@ def _fit_slot_bit(slot: _SlotPtr, call: _CallPtr) -> Int:
         return MEMBER_DEVICE_X_FIT
     if kind == META_ECOC:
         # lane w1132b: an OutputCodeClassifier's units, each fitted on the caller's whole X (`_fit_ecoc`); its code book's
-        # bits, the units' targets, are host words
+        # bits, the units' targets, made of a y in a slot where it lies (lane w1143: `_fit_units_there`)
         if (len(slot[].base_plans) < 1 or not _all_read_fit(slot[].base_masks, len(slot[].base_masks))
                 or not member_handoff_routes_match(call[].route, slot[].base_plans[0].route)):
             return 0
-        return MEMBER_DEVICE_X_FIT
+        return _fit_bits(slot[].base_masks, len(slot[].base_masks))
     if kind == META_SELF_TRAINING or kind == META_CHAIN_CLASSIFIER or kind == META_CHAIN_REGRESSOR:
         # lane w1132b: a SelfTrainingClassifier's rounds, fitted on the labelled rows of the caller's X and asked their
         # probabilities on the others, both gathered on the device (`_fit_self`); a chain with cv=None, whose members read
         # columns of one slot, X's and the true targets' (`_fit_chain`). (lane w1132c) With a cv a chain's later columns are
         # its folds' answers over rows of that slot, put beside the others there (`_chain_cv_column`): its estimator reads a
-        # prediction's X in a slot too. y is host words
+        # prediction's X in a slot too. A self-training writes its own labels over y's between the rounds, on the host, and
+        # keeps them (transduction_), and a cv's folds are drawn and coded there. With cv=None (lane w1143) a chain's targets
+        # are columns of a y in a slot, and so are the columns its later members read
         var selfs = kind == META_SELF_TRAINING
         var bases = min(len(slot[].base_plans), len(slot[].base_masks))
         if bases < 1 or not _all_read_fit(slot[].base_masks, bases) or (
@@ -12431,6 +12501,8 @@ def _fit_slot_bit(slot: _SlotPtr, call: _CallPtr) -> Int:
         for u in range(bases):  # small-loop(the estimator, or a chain's own plan an output)
             if not member_handoff_routes_match(call[].route, slot[].base_plans[u].route):
                 return 0
+        if not selfs and slot[].words[CHAIN_CV] == 0.0:
+            return _fit_bits(slot[].base_masks, bases)
         return MEMBER_DEVICE_X_FIT
     if _ada_kind(kind):
         # lane w1132b: an AdaBoost's rounds (`_fit_ada`): the forest image's data session, whose one upload takes a slot's
@@ -12451,14 +12523,17 @@ def _fit_slot_bit(slot: _SlotPtr, call: _CallPtr) -> Int:
     if kind == META_VOTE_CLASSIFIER or kind == META_VOTE_REGRESSOR or kind == META_TTR:
         # lane w1132: a vote's members, each fitted on the caller's whole X (`_fit_vote`), and the regressor of a
         # TransformedTargetRegressor (ensemble/meta_ttr_run.mojo `ttr_fit`; its transformer reads y): X where every one of
-        # them reads a slot at its fit. y and the weights are host arrays
+        # them reads a slot at its fit. (lane w1143) y and the weights beside it where each of them reads those there, and, of
+        # a TransformedTargetRegressor given a transformer, where that one fits y in a slot and leaves its rows in another
         var readers = min(len(slot[].plans), 1) if kind == META_TTR else len(slot[].plans)
         if readers < 1 or len(slot[].masks) < readers or not _all_read_fit(slot[].masks, readers):
             return 0
         for u in range(readers):  # small-loop(the members: one route compare each)
             if not _on_route(slot, call, u):
                 return 0
-        return MEMBER_DEVICE_X_FIT
+        if kind == META_TTR and slot[].words[TTR_TRANSFORMER] != 0.0 and not _ttr_target_there(slot, call):
+            return MEMBER_DEVICE_X_FIT
+        return _fit_bits(slot[].masks, readers, True)
     if kind == META_FIXED_THRESHOLD or kind == META_TUNED_THRESHOLD:
         # lane w1090i: THE THRESHOLD CLASSIFIERS over an estimator that is no meta-estimator: X where that one's fit reads a
         # slot, and for a tuned threshold where its response does too (each fold's test rows, `_fit_tuned`). y beside it
@@ -12925,8 +13000,10 @@ def _more_fit_check(slot: _SlotPtr, call: _CallPtr, name: String) raises:
     if call[].y.rows != call[].x.rows:
         raise Error("ValueError: Found input variables with inconsistent numbers of samples: [" + String(call[].x.rows)
                     + ", " + String(call[].y.rows) + "]")
+    # (lanes w1090i, w1108, w1143: y in a hand-off slot beside X in one, of a fit that reads it there, `_fit_targets_stay`)
+    var y_there = member_is_handoff(call[].y) and member_is_handoff(call[].x)
     if kind == META_CHAIN_CLASSIFIER or kind == META_CHAIN_REGRESSOR:
-        if not call[].y.dense_host(MEMBER_F32) or call[].y.cols < 1:
+        if (not (y_there and call[].y.dtype == MEMBER_F32) and not call[].y.dense_host(MEMBER_F32)) or call[].y.cols < 1:
             raise Error("TypeError: a " + name + " member reads Y as dense host float32 rows of outputs")
         return
     if kind == META_NUMBERED:
@@ -12940,10 +13017,7 @@ def _more_fit_check(slot: _SlotPtr, call: _CallPtr, name: String) raises:
                                        or call[].weights.rows != call[].x.rows):
             raise Error("TypeError: " + name + " reads the sample weights as one dense host float32 column")
         return
-    # (lanes w1090i, w1108: a threshold classifier's codes in a hand-off slot beside its X in one, `_fit_slot_bit`)
-    var y_slot = ((kind == META_FIXED_THRESHOLD or kind == META_TUNED_THRESHOLD) and member_is_handoff(call[].y)
-                  and member_is_handoff(call[].x) and call[].y.dtype == MEMBER_I32)
-    if (not y_slot and not call[].y.dense_host(MEMBER_I32)) or call[].y.cols != 1:
+    if (not (y_there and call[].y.dtype == MEMBER_I32) and not call[].y.dense_host(MEMBER_I32)) or call[].y.cols != 1:
         raise Error("TypeError: a " + name + " member reads y as one dense host column of int32 class codes")
     if call[].classes < 1:
         raise Error("mojolearn: internal error (please report it): a " + name + " member needs its class count at fit")
@@ -16314,12 +16388,10 @@ def _fit_begun[adopted: Bool](slot: _SlotPtr, call: _CallPtr) raises:
     try:
         _kept_take(slot, call)
         _seed_fit_begin(slot, call)
-        if _bag_asks_warm(slot):
-            _fit_bag_warm(slot, call)  # lane w1001: a fitted Bagging with warm_start=True
-        elif member_is_handoff(call[].y) and (slot[].kind == META_OVR or _multi_kind(slot[].kind)):
+        if (member_is_handoff(call[].y) or member_is_handoff(call[].weights)) and not _fit_targets_stay(slot, call):
             _fit_y_home[adopted](slot, call)
         else:
-            _fit_routes[adopted](slot, call)
+            _fit_warm_or_routes[adopted](slot, call)
     except error:
         slot[].seed_source = SeedSource()  # (this fit's source only: the next fit is told its own)
         slot[].step_weights = MetaStepWeights()  # (and its row weights)
@@ -16443,19 +16515,40 @@ def _fit_routes[adopted: Bool](slot: _SlotPtr, call: _CallPtr) raises:
     _fit_views[adopted](slot, call)
 
 
-def _fit_y_home[adopted: Bool](slot: _SlotPtr, call: _CallPtr) raises:
-    """A OneVsRest's or a MultiOutput's fit handed its y in a slot by the estimator around it (lane w1132: a Pipeline or a
-    search reads the y bit, which is their partial_fit's: `_fit_slot_bit`): their units' targets are host words, so y comes
-    home once, counted, into words the state keeps (a nested state may borrow them), and X stays where it is."""
-    var y = call[].y
-    var words = List[Int64](length=max((y.rows * y.cols + 1) // 2, 1), fill=Int64(0))
-    member_handoff_read(member_handoff_adopt(call[].route, y), Int(words.unsafe_ptr()))
-    call[].y = MemberMatrix(Int(words.unsafe_ptr()), y.rows, y.cols, y.dtype)
-    try:
+def _fit_warm_or_routes[adopted: Bool](slot: _SlotPtr, call: _CallPtr) raises:
+    """`_fit_routes`, by `_fit_bag_warm` for a fitted Bagging with warm_start=True (lane w1001)."""
+    if _bag_asks_warm(slot):
+        _fit_bag_warm(slot, call)
+    else:
         _fit_routes[adopted](slot, call)
+
+
+def _slot_brought_home(call: _CallPtr, mut view: MemberMatrix, mut words: List[Int64]) raises:
+    """The four-byte words of the hand-off view `view` (none: a host view, left as it is) into `words`, whose host view it
+    becomes. One download, counted."""
+    if not member_is_handoff(view):
+        return
+    words = List[Int64](length=max((view.rows * view.cols + 1) // 2, 1), fill=Int64(0))
+    member_handoff_read(member_handoff_adopt(call[].route, view), Int(words.unsafe_ptr()))
+    view = MemberMatrix(Int(words.unsafe_ptr()), view.rows, view.cols, view.dtype)
+
+
+def _fit_y_home[adopted: Bool](slot: _SlotPtr, call: _CallPtr) raises:
+    """A fit handed its y, or its sample weights, in a slot that reads them on the host (lane w1132; `_fit_targets_stay`):
+    each comes home once, counted, into words the state keeps (a nested state may borrow them), and X stays where it is."""
+    var y = call[].y
+    var weights = call[].weights
+    var y_words = List[Int64]()
+    var w_words = List[Int64]()
+    try:
+        _slot_brought_home(call, call[].y, y_words)
+        _slot_brought_home(call, call[].weights, w_words)
+        _fit_warm_or_routes[adopted](slot, call)
     finally:
         call[].y = y
-    slot[].rows_y = words^  # (a move keeps the words where they are)
+        call[].weights = weights
+    slot[].rows_y = y_words^  # (a move keeps the words where they are)
+    slot[].rows_w = w_words^
 
 
 def _fit_brought_home[adopted: Bool](slot: _SlotPtr, call: _CallPtr) raises:
@@ -16664,16 +16757,17 @@ def _fit_check[adopted: Bool](slot: _SlotPtr, call: _CallPtr) raises:
         raise Error("ValueError: Found input variables with inconsistent numbers of samples: [" + String(call[].x.rows)
                     + ", " + String(call[].y.rows) + "]")
     # (lane w1090e: a search's y in a hand-off slot beside its X in one, one column of its dtype; `_fit_search` keeps it
-    # there or brings it home. One compare more for a search's fit, none for another kind's)
-    var y_slot = (_search_kind(slot[].kind) and member_is_handoff(call[].y) and member_is_handoff(call[].x)
-                  and call[].y.dtype == y_dtype and call[].y.cols == 1)
+    # there or brings it home. Lane w1143: any other kind's too, a MultiOutput's several columns among them, of a fit whose
+    # estimators read it there, `_fit_targets_stay`. One compare for a host y)
+    var y_slot = (member_is_handoff(call[].y) and member_is_handoff(call[].x) and call[].y.dtype == y_dtype
+                  and (call[].y.cols == 1 or _multi_kind(slot[].kind)))
     if not y_free and not y_any and ((not y_slot and not call[].y.dense_host(y_dtype)) or call[].y.rows != call[].x.rows
             or (call[].y.cols != 1 and not two_d) or call[].y.cols < 1):
         raise Error("TypeError: a " + name + " member reads y as one dense host column of "
                     + (String("int32 class codes") if y_dtype == MEMBER_I32 else String("float32 targets")))
     # (lane w1090h: a search's sample weights in a hand-off slot beside its X in one, a float32 word a row; `_fit_search`
-    # keeps them there or brings them home. One compare more for a search's fit given weights, none for another kind's)
-    var w_slot = (_search_kind(slot[].kind) and member_is_handoff(call[].weights) and member_is_handoff(call[].x)
+    # keeps them there or brings them home; lane w1143: and another kind's, as y. One compare for host weights)
+    var w_slot = (member_is_handoff(call[].weights) and member_is_handoff(call[].x)
                   and call[].weights.dtype == MEMBER_F32 and call[].weights.cols == 1)
     if call[].weights.given() and ((not w_slot and not call[].weights.dense_host(MEMBER_F32))
                                    or call[].weights.rows != call[].x.rows):
