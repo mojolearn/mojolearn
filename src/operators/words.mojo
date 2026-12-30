@@ -39,6 +39,7 @@ Host code, once a call, never in an iteration. A LEAF: the words of a plan and o
 from std.memory import bitcast
 from core.csr_structure_check import CSR_STRUCTURE_OK, csr_structure_code, csr_structure_words
 from core.fn_entry_kit import fn_lent
+from core.sparse_admit import SparseCsr32, sparse_csr_descriptor
 from usermodel.words import (
     UH_CONST, UH_D, UH_INST, UH_MAGIC, UH_NCONST, UH_NIN, UH_NINST, UH_OUT, UH_OUTN, UH_SLOTS, UH_VERSION, UH_WORDS, UI_A,
     UI_B, UI_C, UI_DST, UI_K, UI_OP, UI_R, UI_SAC, UI_SAR, UI_SBC, UI_SBR, UI_WORDS, UM_MAGIC, UM_VERSION, UO_MATMUL,
@@ -581,6 +582,22 @@ def operator_admit(address: Int, count: Int, who: String, what: String) raises -
             or op_int(p, root + ON_COLS) != op_int(p, OW_COLS) or op_int(p, root + ON_WAYS) != op_int(p, OW_WAYS)):
         raise _damaged(who, what)
     return OperatorView(address, count)
+
+
+def operator_as_matrix(a: OperatorView, mut desc: List[Int64]) -> Bool:
+    """Whether the operator is a matrix and no more (aslinearoperator's): then `desc` is the sparse descriptor of that matrix,
+    whose arrays stand among the operator's words, and a function reads it as it reads any sparse matrix, bit for bit."""
+    if a.kind() != ON_MATRIX:
+        return False
+    var body = OW_HEAD + ON_HEAD
+    var held = SparseCsr32()
+    held.rows = a.rows
+    held.cols = a.cols
+    held.nnz = op_int(op_words(a.address), body)
+    var first = a.address + 4 * (body + 1)
+    held.block = [first, first + 4 * (a.rows + 1), first + 4 * (a.rows + 1 + held.nnz)]
+    sparse_csr_descriptor(held, desc)
+    return True
 
 
 def operator_needs(a: OperatorView, ways: Int, who: String, what: String) raises:

@@ -30,8 +30,7 @@ from core.member_dtypes import MEMBER_F32, MEMBER_I32, MEMBER_U32
 from core.neural_context import process_ctx
 from core.session_queue import on_session_queue
 from core.sparse_admit import (
-    SPARSE_COO, SPARSE_CSC, SPARSE_LAYOUT_BIT, SparseCsr32, SparseDesc, sparse_admit_csr32, sparse_csr_descriptor,
-    sparse_desc_read,
+    SPARSE_COO, SPARSE_CSC, SPARSE_LAYOUT_BIT, SparseCsr32, SparseDesc, sparse_admit_csr32, sparse_desc_read,
 )
 from core.sparse_places import SparsePlaces
 from core.fold_x_device import fold_x_fill  # lane w1090i: `slot_words`
@@ -40,8 +39,8 @@ from operators.measure import (
     OP_PROBES, operator_dense_device, operator_dense_host, operator_probed_device, operator_probed_host,
 )
 from operators.words import (
-    ON_HEAD, ON_MATRIX, OW_ADJOINT, OW_FORWARD, OW_HEAD, OW_WORDS, OperatorView, op_int, op_words, operator_admit,
-    operator_needs, operator_scaled, operator_turned, operator_with_args,
+    OW_ADJOINT, OW_FORWARD, OW_WORDS, OperatorView, op_int, op_words, operator_admit, operator_as_matrix, operator_needs,
+    operator_scaled, operator_turned, operator_with_args,
 )
 from spectral.impl.sparse.linalg.detail.laplacian import DeviceCoo
 from spectral.krylov import KrylovCsr
@@ -538,15 +537,7 @@ struct MatrixArgument(Movable):
         operator_needs(a, OW_FORWARD, who, what)
         self.rows = a.rows
         self.cols = a.cols
-        if a.kind() == ON_MATRIX:
-            var body = OW_HEAD + ON_HEAD
-            var held = SparseCsr32()
-            held.rows = a.rows
-            held.cols = a.cols
-            held.nnz = op_int(op_words(address), body)
-            held.block = [address + 4 * (body + 1), address + 4 * (body + 2 + a.rows),
-                          address + 4 * (body + 2 + a.rows + held.nnz)]
-            sparse_csr_descriptor(held, self.desc)
+        if operator_as_matrix(a, self.desc):
             self.address = Int(self.desc.unsafe_ptr())
             self.dtype = MEMBER_F32 | SPARSE_LAYOUT_BIT
 

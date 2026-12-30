@@ -25,7 +25,7 @@ gradient:
   svds                     the values    args: G(V, U diag g)          (ds_i = u_i' dA v_i)
   eigs                     the values    args: Re of G(V, L (L'V)^-T diag conj g), L the vectors of A' (dw = the diagonal of
                            (L'V)^-1 L' dA V, whatever scale and order L's columns have)
-  funm_multiply_krylov     f(t A) b      b: f(t A') g
+  funm_multiply_krylov     f(t A) b      b: f(t A') g                  (expm_multiply at one time likewise, B: exp(t A') g)
 
 THE CONDITIONS, refused in words before a gradient is written: a solver that did not converge, two equal eigenvalues or singular
 values among those answered, columns of A that depend on one another (args of lsqr and lsmr without damp). A backward's own solve
@@ -460,19 +460,20 @@ def _general_values(call: RuleCall, side: _Side, mut p: RuleProgram, v: Int, g: 
     return side.pulled(p, p.join([v_re, v_im], 1), p.join([y_re, p.scale(y_im, Float32(-1))], 1))
 
 
-def _function_action(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int) raises -> Bool:
-    """funm_multiply_krylov in b: the same function of the transpose."""
-    var b_at = call.array("b")
+def _function_action(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, key: String) raises -> Bool:
+    """funm_multiply_krylov in b, and expm_multiply in B at one time: the same function of the transpose."""
+    var b_at = call.array(key)
     var args_at = call.array("args")
-    if call.output != 0 or not r.wants(b_at):
+    if call.output != 0 or not r.wants(b_at) or _has(doc, root, "start") or call.out_shape.count() != call.in_shapes[b_at].count():
         return False
     var a = _Operator(doc, json_member(doc, root, "A"), String("LinearOperator"), String("A"))
     var args = r.keep_input(args_at) if args_at >= 0 else -1
     var side = _Side(a^, args)
     var g = r.gradient()
     var feeds: List[Int] = [g]
-    var words = rule_mark(String("b"), 0) + ", " + side.members(String("A"), True, feeds) + _settings(call)
-    var back = r.backward.call(call.name, feeds, words, [side.a.rows])
+    var words = rule_mark(key, 0) + ", " + side.members(String("A"), True, feeds) + _settings(call)
+    var made = r.backward.call(call.name, feeds, words, call.out_shape.dims())
+    var back = r.backward.reshape(made, call.in_shapes[b_at].dims())
     r.give(b_at, back)
     return True
 
@@ -519,7 +520,9 @@ struct OperatorRules(RuleFamily):
         if name.endswith(".eigsh") or name.endswith(".eigs") or name.endswith(".lobpcg") or name.endswith(".svds"):
             return _values(call, r, doc, root)
         if name.endswith(".funm_multiply_krylov"):
-            return _function_action(call, r, doc, root)
+            return _function_action(call, r, doc, root, String("b"))
+        if name.endswith(".expm_multiply"):
+            return _function_action(call, r, doc, root, String("B"))
         if (name.endswith(".cg") or name.endswith(".bicgstab") or name.endswith(".gmres") or name.endswith(".minres")
                 or name.endswith(".bicg") or name.endswith(".cgs") or name.endswith(".tfqmr") or name.endswith(".qmr")
                 or name.endswith(".lgmres") or name.endswith(".gcrotmk")):
