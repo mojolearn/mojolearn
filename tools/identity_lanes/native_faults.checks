@@ -910,7 +910,7 @@ checks/native_tests/parallel_rooms_device.mojo	parallel/sabotage/w1142_answer_ov
 # w1142a-home-room-over-room: core/column_parts_device.mojo columns_cut writes every room of a range that lies in host memory
 # over its first one. Check: case 7 in rooms of one row with the middle range in host memory, "the range 1 holds".
 checks/native_tests/parallel_rooms_device.mojo	core/sabotage/w1142a_home_room_over_room.patch
-# w1142a-empty-place-left: neighbors/impl/detail/rows_filled_fast.mojo fills no place, so a fast search of rows whose distances
+# w1142a-empty-place-left: neighbors/impl/detail/rows_filled_fast.mojo and warp_rows_filled_fast.mojo fill no place, so a fast search of rows whose distances
 # are past float32's range answers the row 4294967295. Check: cases 0 and 1 in every build (they run the rule's two forms in
 # kernels of their own); cases 2 to 4 in a fast one.
 checks/native_tests/knn_overflow_rows.mojo	neighbors/checks/sabotage/w1142a_empty_place_left.patch
