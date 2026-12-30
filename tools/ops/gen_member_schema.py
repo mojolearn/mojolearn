@@ -11917,10 +11917,13 @@ def _expect_attributes(x, w, by_class):
         if (not isinstance(o, dict) or set(o) - EXPECT_ATTRIBUTE_KEYS - {"column"} or o.get("of") not in declared
                 or not isinstance(values, list) or not values
                 # audit w1012a: "inf" / "-inf" beside the numbers, compared as the same float64 bits (a missing distance's)
-                or not all((isinstance(v, (int, float)) and not isinstance(v, bool)) or v in ("inf", "-inf")
+                # audit w1116a: "nan" too, beside numbers under a tolerance (a fixed estimate's NaN row and column in a
+                # covariance): core/verify_run.mojo `_same_value` passes a stated NaN only against a NaN answer whatever
+                # the tolerance is, as a function test's "nan" (lane w601a); an infinity still needs tolerance 0
+                or not all((isinstance(v, (int, float)) and not isinstance(v, bool)) or v in ("inf", "-inf", "nan")
                            for v in values)
                 or not isinstance(tol, (int, float)) or isinstance(tol, bool) or tol < 0
-                or (tol > 0 and any(isinstance(v, str) for v in values))
+                or (tol > 0 and any(isinstance(v, str) and v != "nan" for v in values))
                 or o.get("dtype", "F64") not in ("F32", "F64", "I32", "I64")
                 or not isinstance(o.get("shape", []), list)
                 or not all(isinstance(s, int) and not isinstance(s, bool) for s in o.get("shape", []))):
