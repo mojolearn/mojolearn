@@ -148,8 +148,12 @@ from std.math import isfinite, sqrt
 from std.memory import bitcast, unsafe_memcpy, stack_allocation
 from gbdt.methods.leaves_estimation.device_walker import (
     PlainWalk,
+    WalkBuffers,
+    WalkPasses,
     enqueue_scale_in_place,
+    enqueue_zero_average,
 )
+from gbdt.methods.leaves_estimation.pointwise_oracle import BinOptimizedOracle
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
@@ -175,7 +179,6 @@ from checks.numerics import (
     ftz,
     identical_mul64,
 )
-from gbdt.methods.cursor_rescale import rescaled_leaf
 # lane fast-2-trees (2026-12-02): `fast` NVIDIA/AMD default (fast-only gate; False in identical)
 from gbdt.fast_pass_switches import FAST_ORD_STD_SCALE_DEVICE
 from gbdt.methods.random_score_bodies import std_dev_of_sums
@@ -200,23 +203,18 @@ from gbdt.gpu_util.kernel.bootstrap import (
 from gbdt.methods.doc_parallel_boosting import (
     PendingEstimation,
     TEstimationWorkspace,
-    _estimate_complete,
     _estimate_prepare,
     estimate_advance,
     estimate_can_batch,
     estimate_workspace,
     TestArm,
     _apply_last_tree_to_test,
-    _estimate_and_apply,
     _test_loss,
 )
 from gbdt.overfitting_detector.overfitting_detector import (
     make_overfitting_detector,
 )
-from gbdt.methods.dynamic_boosting import (
-    _ordered_apply_kernel,
-    _ordered_gather_kernel,
-)
+from gbdt.methods.dynamic_boosting import _ordered_apply_kernel
 from gbdt.options.catboost_options import LEAF_ESTIMATION_GRADIENT
 from gbdt.methods.dynamic_boosting_folds import (
     EBoostingType,
@@ -292,6 +290,10 @@ from gbdt.targets.kernel.pointwise_targets import (
     launch_approximate,
     pinned_block_sum,
 )
+# (lane w1165) the grouped losses' buffers an estimation task may be handed
+from gbdt.targets.kernel.pair_logit import PairwiseTargetBuffers
+from gbdt.targets.kernel.query_rmse import QuerywiseTargetBuffers
+from gbdt.targets.kernel.yeti_rank import YetiRankTargetBuffers
 from gbdt.targets.pointwise_bodies import (
     cross_entropy_row,
     routed_exp,
@@ -1393,7 +1395,6 @@ struct _PermPartition(Movable):
         ctx: DeviceContext,
         estimate_size: Int,
         n_leaves: Int,
-        mut htab: HostBuffer[DType.uint32],
         mut dtab: DeviceBuffer[DType.uint32],
         mut row_index: DeviceBuffer[DType.uint32],
         mut sizes: List[Int],
@@ -1410,8 +1411,7 @@ struct _PermPartition(Movable):
             raise Error("ordered partition: no snapshot at the task's prefix")
         # the estimator's host sizes and offsets: one copy of the row each
         # (the offsets were scanned on the device in `enqueue_sort`); the
-        # task table is built on the device (`_ord_task_table_kernel`), so
-        # `htab` is no longer staged
+        # task table is built on the device (`_ord_task_table_kernel`)
         sizes.clear()
         offsets.clear()
         if n_leaves > 0:
@@ -1443,10 +1443,14 @@ struct _PermPartition(Movable):
 
 # `_partition_from_host_bins` (the unbatched task's host counting sort over
 # a per-tree host copy of the bins: two serial host passes over each task's
-# prefix) is gone, lane cat-ctr 2026-11-21: the unbatched task reads the
-# same stable partition off its permutation's `_PermPartition`, as the
-# batched tasks do. Same integers (sizes, offsets, row order), no host copy
-# of the bins. Recoverable at 5f9db7c709.
+# prefix) is gone, lane cat-ctr 2026-11-21: a task reads the same stable
+# partition off its permutation's `_PermPartition`. Same integers (sizes,
+# offsets, row order), no host copy of the bins. Recoverable at 5f9db7c709.
+# The unbatched task itself (`_ordered_estimate_task`: a gather, the
+# estimator and a drain or more each, one task after another) went with its
+# last caller, the monotone fits, lane w1165: every Ordered loss walks by
+# Newton or Gradient steps, so every task takes the prepare / advance form
+# below. Recoverable at 19e3472a08.
 
 
 def _launch_iso_shrink(
@@ -1469,128 +1473,17 @@ def _fold_tag(traced: Bool, tag: String, perm: Int, fold: Int) -> String:
     return tag + ".perm." + String(perm) + ".fold." + String(fold)
 
 
-def _ordered_estimate_task[
-    # (lane w1089g) monotone constraints on symmetric trees: the task's walk
-    # projected onto the constraint (`_estimate_and_apply`'s parameter), along
-    # the order `iso` holds
-    isotonic: Bool = False,
-](
-    ctx: DeviceContext,
-    estimate_size: Int,
-    apply_size: Int,
-    n_leaves: Int,
-    mut y: DeviceBuffer[DType.float32],
-    mut weights: DeviceBuffer[DType.float32],
-    mut permutation: DeviceBuffer[DType.uint32],
-    mut part: _PermPartition,
-    mut htab: HostBuffer[DType.uint32],
-    mut dtab: DeviceBuffer[DType.uint32],
-    mut bins: DeviceBuffer[DType.uint32],
-    mut cursor: DeviceBuffer[DType.float32],
-    opts: OrderedBoostingOptions,
-    sm_count: Int,
-    mut est_ws: List[TEstimationWorkspace],
-    mut trace: IdentityTrace,
-    tag: String,
-    mut est_times: StageTimes,
-    mut walker_times: StageTimes,
-    var iso: Optional[IsotonicLeafOrder] = None,
-) raises -> List[Float32]:
-    """Their `AddEstimationTask(targetSlice(estimate), cursorSlice)` then
-    `AddTask(model, [0, apply))` (`dynamic_boosting.h:377-385`,
-    `:431-444`): estimate on permutation positions `[0, estimate_size)` at the
-    cursor, add `leaf * rate` to cursor positions `[0, apply_size)`.
-    The estimator (`_estimate_and_apply`) moves a PRIVATE gathered copy of the
-    cursor (its walker's `MoveTo`), never the real one.
-
-    The task's partition is `part`'s (this permutation's device counting
-    sort of the tree's leaves, sorted and settled by the caller for this
-    tree): the snapshot at `estimate_size`, its row order written on the
-    device. `htab` and `dtab` are the caller's leaf-table staging (three
-    words a leaf at the fit's leaf capacity), shared by the tasks: each
-    drains at its tail."""
-    if estimate_size < 1 or estimate_size > apply_size:
-        raise Error("ordered estimation requires 0 < prefix <= cursor size")
-    est_times.begin(ctx)
-    var gy = ctx.enqueue_create_buffer[DType.float32](estimate_size)
-    var gw = ctx.enqueue_create_buffer[DType.float32](estimate_size)
-    var gc = ctx.enqueue_create_buffer[DType.float32](estimate_size)
-    var gb = ctx.enqueue_create_buffer[DType.uint32](estimate_size)
-    ctx.enqueue_function[_ordered_gather_kernel](
-        y.unsafe_ptr(), weights.unsafe_ptr(), permutation.unsafe_ptr(),
-        cursor.unsafe_ptr(), bins.unsafe_ptr(), gy.unsafe_ptr(),
-        gw.unsafe_ptr(), gc.unsafe_ptr(), gb.unsafe_ptr(), Int32(estimate_size),
-        grid_dim=(_grid(estimate_size), 1, 1), block_dim=(ORDERED_BLOCK, 1, 1),
-    )
-    est_times.end(ctx, "est.gather")
-    est_times.begin(ctx)
-    var sizes = List[Int]()
-    var offsets = List[Int]()
-    var row_index = ctx.enqueue_create_buffer[DType.uint32](estimate_size)
-    part.task_partition(
-        ctx, estimate_size, n_leaves, htab, dtab, row_index, sizes, offsets
-    )
-    est_times.end(ctx, "est.partition")
-    var leaves = List[Float32]()
-    var not_pd = 0
-    est_times.begin(ctx)
-    comptime if isotonic:
-        _estimate_and_apply[True](
-            ctx, estimate_size, 1, n_leaves, sizes, offsets,
-            row_index, gy, gw, True, gc, opts.objective,
-            opts.kernel_alpha, opts.estimator_alpha, opts.logloss_border,
-            opts.l2_leaf_reg, sm_count, opts.leaf_method, 0,
-            opts.leaf_iterations, opts.learning_rate, leaves, not_pd,
-            trace, walker_times, tag, est_ws,
-            iso=iso^,
-        )
-    else:
-        _estimate_and_apply(
-            ctx, estimate_size, 1, n_leaves, sizes, offsets,
-            row_index, gy, gw, True, gc, opts.objective,
-            opts.kernel_alpha, opts.estimator_alpha, opts.logloss_border,
-            opts.l2_leaf_reg, sm_count, opts.leaf_method, 0,
-            opts.leaf_iterations, opts.learning_rate, leaves, not_pd,
-            trace, walker_times, tag, est_ws,
-        )
-    est_times.end(ctx, "est.estimate_and_apply")
-    est_times.begin(ctx)
-    var hl = ctx.enqueue_create_host_buffer[DType.float32](n_leaves)
-    var dl = ctx.enqueue_create_buffer[DType.float32](n_leaves)
-    for leaf in range(n_leaves):  # driver-loop: over the leaves, the model's rescale once per leaf
-        hl.unsafe_ptr().unsafe_store(leaf, rescaled_leaf(leaves[leaf], opts.learning_rate))
-    ctx.enqueue_copy(dst_buf=dl, src_ptr=hl.unsafe_ptr())
-    ctx.enqueue_function[_ordered_apply_kernel[False]](
-        permutation.unsafe_ptr(), bins.unsafe_ptr(), dl.unsafe_ptr(),
-        cursor.unsafe_ptr(), Int32(apply_size), opts.learning_rate,
-        grid_dim=(_grid(apply_size), 1, 1), block_dim=(ORDERED_BLOCK, 1, 1),
-    )
-    ctx.synchronize()
-    est_times.end(ctx, "est.apply")
-    _ = hl^
-    _ = dl^
-    _ = gb^
-    _ = gy^
-    _ = gw^
-    _ = gc^
-    # the partition's row order, read by the estimator's launches above
-    _ = row_index^
-    return leaves^
-
-
 struct _OrderedSlot(Movable):
-    """One batched estimation task's own buffers, for the whole fit: the
-    partition's row order and its leaf table (`_PermPartition.
-    task_partition`) with its upload staging, and the leaf
-    upload pair (at `1 << max_depth`, of which a tree reads its
-    `n_leaves`). Every cell a task reads it writes first; the batch's
-    closing drain orders one tree's reads before the next tree's writes."""
+    """One estimation task's own buffers, for the whole fit: the partition's
+    row order and its leaf table (`_PermPartition.task_partition`, at the
+    fit's leaf capacity, of which a tree reads its `n_leaves`). Every cell a
+    task reads it writes first; the tree's closing drain orders one tree's
+    reads before the next tree's writes."""
 
     var row_index: DeviceBuffer[DType.uint32]
-    var htab: HostBuffer[DType.uint32]
     var dtab: DeviceBuffer[DType.uint32]
-    var dl: DeviceBuffer[DType.float32]
-    var hl: HostBuffer[DType.float32]
+    #: `1 << max_depth`: the task's estimation workspace is made once at it
+    var leaf_capacity: Int
 
     def __init__(
         out self,
@@ -1600,28 +1493,110 @@ struct _OrderedSlot(Movable):
         leaf_capacity: Int,
     ) raises:
         self.row_index = arena.device[DType.uint32](ctx, estimate_size)
-        self.htab = arena.host_buffer[DType.uint32](ctx, 3 * leaf_capacity)
         self.dtab = arena.device[DType.uint32](ctx, 3 * leaf_capacity)
-        self.dl = arena.device[DType.float32](ctx, leaf_capacity)
-        self.hl = arena.host_buffer[DType.float32](ctx, leaf_capacity)
+        self.leaf_capacity = leaf_capacity
 
 
-struct _OrderedPending(Movable):
-    """One `_ordered_estimate_task` stopped at its estimator's drain
+struct _OrderedPasses[iso: Bool](Movable, WalkPasses):
+    """The two launches of an Ordered task's walk (`device_walker.
+    WalkPasses`): the plain ones, or (`iso`, lane w1165: monotone constraints
+    on symmetric trees) those projected along the tree's linear order. One
+    type for the fit's list of tasks; the choice is the compiler's."""
+
+    var plain: PlainWalk
+    #: the `iso` instantiation's order and the task's own denominators, one
+    #: entry; empty and unread otherwise
+    var held: List[IsotonicLeafOrder]
+
+    def __init__(out self):
+        self.plain = PlainWalk()
+        self.held = List[IsotonicLeafOrder]()
+
+    def enqueue_move(
+        mut self,
+        ctx: DeviceContext,
+        mut oracle: BinOptimizedOracle,
+        mut w: WalkBuffers,
+        step: Float64,
+        apply_move: Bool,
+        step_from_dev: Bool,
+    ) raises:
+        comptime if Self.iso:
+            self.held[0].enqueue_move(ctx, oracle, w, step, apply_move, step_from_dev)
+        else:
+            self.plain.enqueue_move(ctx, oracle, w, step, apply_move, step_from_dev)
+
+    def enqueue_eval(
+        mut self,
+        ctx: DeviceContext,
+        mut oracle: BinOptimizedOracle,
+        mut w: WalkBuffers,
+        always_accept: Bool,
+        ctl_mode: Int32,
+    ) raises:
+        comptime if Self.iso:
+            self.held[0].enqueue_eval(ctx, oracle, w, always_accept, ctl_mode)
+        else:
+            self.plain.enqueue_eval(ctx, oracle, w, always_accept, ctl_mode)
+
+
+def _task_passes[iso: Bool](
+    iso_fit: List[TIsotonicWorkspace],
+    iso_hess: List[DeviceBuffer[DType.uint64]],
+    slot: Int,
+) -> _OrderedPasses[iso]:
+    """The walk's launches of the task in `slot`: under `iso`, the tree's
+    order over the task's own denominators."""
+    var passes = _OrderedPasses[iso]()
+    comptime if iso:
+        passes.held.append(iso_fit[0].leaf_order_over(iso_hess[slot].copy()))
+    return passes^
+
+
+struct _OrderedPending[iso: Bool](Movable):
+    """One estimation task stopped at its estimator's drain
     (`_ordered_estimate_prepare`); the estimator's state lives here until
-    the batch's closing drain."""
+    the tree's closing drain."""
 
-    var est: PendingEstimation[PlainWalk]
+    var est: PendingEstimation[_OrderedPasses[Self.iso]]
     var apply_size: Int
 
     def __init__(
-        out self, var est: PendingEstimation[PlainWalk], apply_size: Int
+        out self, var est: PendingEstimation[_OrderedPasses[Self.iso]], apply_size: Int
     ):
         self.est = est^
         self.apply_size = apply_size
 
 
-def _ordered_estimate_prepare(
+def _walk_in_lock_step[iso: Bool](
+    ctx: DeviceContext, mut pend: List[_OrderedPending[iso]]
+) raises:
+    """A tree's estimation walks together: one drain per round for every task
+    still walking (a one-iteration walk finished when it was prepared: no
+    round, no drain)."""
+    var walking = False
+    for t in range(len(pend)):  # small-loop(pend: pending estimation tasks, a handful): walker phase orchestration only
+        if pend[t].est.phase != 2:
+            walking = True
+    while walking:  # driver-loop: over the walk rounds, one drain for every task's evaluation
+        ctx.synchronize()
+        walking = False
+        for t in range(len(pend)):  # small-loop(pend: pending estimation tasks, a handful): walker phase orchestration only
+            if pend[t].est.phase != 2:
+                if estimate_advance(pend[t].est):
+                    walking = True
+
+
+def _ordered_estimate_prepare[
+    # (lane w1165) monotone constraints on symmetric trees: read off the walk's
+    # `passes`
+    iso: Bool,
+    //,
+    # (lane w1165) a grouped loss (`fit_ordered_grouped`): the prefix's
+    # grouping, pairs, task table or derivatives (`_estimate_prepare`'s
+    # `grouped`), the last five arguments; unread otherwise
+    grouped: Bool = False,
+](
     ctx: DeviceContext,
     estimate_size: Int,
     apply_size: Int,
@@ -1638,26 +1613,39 @@ def _ordered_estimate_prepare(
     mut arena: BufferArena,
     mut est_times: StageTimes,
     mut walker_times: StageTimes,
-) raises -> _OrderedPending:
-    """`_ordered_estimate_task` up to its estimator's evaluation readback,
-    nothing drained (`_estimate_prepare`): the same gather, the same
-    partition, the same estimator launches in the same order, into the
-    task's own `slot` and `est_ws` -- the batch keeps every task's buffers
-    in flight at once."""
+    var passes: _OrderedPasses[iso],
+    var query: Optional[QuerywiseTargetBuffers] = None,
+    var pairs: Optional[PairwiseTargetBuffers] = None,
+    var yeti: Optional[YetiRankTargetBuffers] = None,
+    yeti_seed: UInt64 = UInt64(0),
+    var rank_derivatives: Optional[DeviceBuffer[DType.float32]] = None,
+) raises -> _OrderedPending[iso]:
+    """Their `AddEstimationTask(targetSlice(estimate), cursorSlice)`
+    (`dynamic_boosting.h:377-385`): the leaves estimated on the permutation's
+    positions `[0, estimate_size)` at the cursor, up to the estimator's
+    evaluation readback, nothing drained (`_estimate_prepare`). `y` and
+    `weights` are in the permutation's order. The estimator moves a PRIVATE
+    gathered copy of the cursor (its walker's `MoveTo`), never the real one.
+    The task's partition is `part`'s (this permutation's device counting sort
+    of the tree's leaves, sorted and settled by the caller for this tree): the
+    snapshot at `estimate_size`, its row order written on the device. Every
+    buffer is the task's own (`slot`, `est_ws`): a tree's tasks are in flight
+    together."""
     if estimate_size < 1 or estimate_size > apply_size:
         raise Error("ordered estimation requires 0 < prefix <= cursor size")
     est_times.begin(ctx)
     var sizes = List[Int]()
     var offsets = List[Int]()
     part.task_partition(
-        ctx, estimate_size, n_leaves, slot.htab, slot.dtab, slot.row_index,
-        sizes, offsets,
+        ctx, estimate_size, n_leaves, slot.dtab, slot.row_index, sizes, offsets
     )
     est_times.end(ctx, "est.partition")
     est_times.begin(ctx)
     # the gather into permutation order and the estimator's stage-in, as
-    # one pass straight into this task's estimation workspace
-    estimate_workspace(ctx, est_ws, arena, estimate_size, n_leaves)
+    # one pass straight into this task's estimation workspace (made once at
+    # the fit's leaf capacity: made at a tree's leaves, a tree with more of
+    # them than any before it carved the prefix's rows from the arena again)
+    estimate_workspace(ctx, est_ws, arena, estimate_size, slot.leaf_capacity)
     # `y` and `weights` arrive in THIS permutation's order (the fit's
     # per-permutation copies), so the stage-in is one gather through the
     # partition
@@ -1670,23 +1658,24 @@ def _ordered_estimate_prepare(
     )
     est_times.end(ctx, "est.gather")
     est_times.begin(ctx)
-    var est = _estimate_prepare(
+    var est = _estimate_prepare[_OrderedPasses[iso], grouped](
         ctx, estimate_size, n_leaves, sizes, offsets,
         slot.row_index, y, weights, True, cursor, opts.objective,
         opts.kernel_alpha, opts.estimator_alpha, opts.logloss_border,
         opts.l2_leaf_reg, sm_count, opts.leaf_method, est_ws, arena,
-        walker_times, PlainWalk(), staged=True,
+        walker_times, passes^, staged=True,
         iterations=opts.leaf_iterations,
         one_step_device=IDN_ORD_ONE_STEP_DEVICE,
+        query=query^, pairs=pairs^, yeti=yeti^, yeti_seed=yeti_seed,
+        rank_derivatives=rank_derivatives^,
     )
     est_times.end(ctx, "est.estimate_and_apply")
-    return _OrderedPending(est^, apply_size)
+    return _OrderedPending[iso](est^, apply_size)
 
 
-def _ordered_estimate_complete(
+def _ordered_estimate_complete[iso: Bool, //, zero_mean: Bool = False](
     ctx: DeviceContext,
-    mut pending: _OrderedPending,
-    mut slot: _OrderedSlot,
+    mut pending: _OrderedPending[iso],
     n_leaves: Int,
     mut permutation: DeviceBuffer[DType.uint32],
     mut bins: DeviceBuffer[DType.uint32],
@@ -1696,71 +1685,52 @@ def _ordered_estimate_complete(
     mut trace: IdentityTrace,
     tag: String,
     mut est_times: StageTimes,
-    mut walker_times: StageTimes,
     want_leaves: Bool = True,
-) raises -> List[Float32]:
-    """The rest of `_ordered_estimate_task` after the batch's drain: the
-    estimator's host half and its `AppendModels` (`_estimate_complete`),
-    then `leaf * rate` onto the real cursor, ENQUEUED; the buffers stay in
-    `pending` for the batch's closing drain."""
-    var leaves = List[Float32]()
-    var not_pd = 0
-    if pending.est.device_done:
-        # IDN_ORD_ONE_STEP_DEVICE: the leaves are in `d_est`; the apply
-        # reads them there, nothing is drained, read back or uploaded. The
-        # caller reads the estimation task's leaves after its next drain
-        # (`_ordered_device_leaves`); the list returned here is empty.
-        ref d_est = est_ws[0].d_est
-        trace.record_device(ctx, tag, d_est, n_leaves)
-        est_times.begin(ctx)
-        # ONE launch per task, as before (lane gbdt-leaf-body): the apply
-        # forms `rescaled_leaf` of the raw leaf in the kernel and adds it,
-        # the statements the model's rescale below takes
-        ctx.enqueue_function[_ordered_apply_kernel[False, True]](
-            permutation.unsafe_ptr(), bins.unsafe_ptr(), d_est.unsafe_ptr(),
-            cursor.unsafe_ptr(), Int32(pending.apply_size),
-            opts.learning_rate,
-            grid_dim=(_grid(pending.apply_size), 1, 1),
-            block_dim=(ORDERED_BLOCK, 1, 1),
-        )
-        if want_leaves:
-            # the model's rescale on the device, in place, after the apply
-            # read the raw leaves (lane cpu4-gbdt): the same `rescaled_leaf`
-            # body (`scale_in_place_kernel`), so the host model receives
-            # the leaves the cursor added
-            enqueue_scale_in_place(ctx, d_est, n_leaves, opts.learning_rate)
-            ctx.enqueue_copy(
-                dst_ptr=est_ws[0].h_est.unsafe_ptr(), src_buf=d_est
-            )
-        est_times.end(ctx, "est.apply")
-        return leaves^
+) raises:
+    """Their `AddTask(model, [0, apply))` (`dynamic_boosting.h:431-444`) for a
+    task whose walk has finished: `leaf * rate` onto the real cursor's
+    positions `[0, apply_size)`, ENQUEUED; the buffers stay in `pending` for
+    the tree's closing drain. A finished walk's leaves are in `d_est`
+    (`_walk_finish`): the apply reads them there, nothing is drained, read
+    back or uploaded. With `want_leaves` the caller reads the task's leaves
+    after its next drain (`_ordered_device_leaves`).
+
+    `zero_mean` (lane w1165: PairLogit and YetiRank): `MakeZeroAverage` over
+    the leaves first, where `_estimate_and_apply` takes it: after the walk,
+    before the leaves are read by anything."""
+    if pending.est.phase != 2 or not pending.est.device_done:
+        raise Error("ordered estimation: a task was applied before its walk finished")
+    ref d_est = est_ws[0].d_est
+    comptime if zero_mean:
+        enqueue_zero_average(ctx, pending.est.walk, d_est, n_leaves)
+    trace.record_device(ctx, tag, d_est, n_leaves)
     est_times.begin(ctx)
-    _estimate_complete(
-        ctx, pending.est, slot.row_index, cursor, opts.learning_rate,
-        leaves, not_pd, trace, walker_times, tag, est_ws,
-        append_to_cursor=False,
-    )
-    est_times.end(ctx, "est.estimate_and_apply")
-    est_times.begin(ctx)
-    ref hl = slot.hl
-    ref dl = slot.dl
-    for leaf in range(n_leaves):  # driver-loop: over the leaves, the model's rescale once per leaf
-        hl.unsafe_ptr().unsafe_store(leaf, rescaled_leaf(leaves[leaf], opts.learning_rate))
-    ctx.enqueue_copy(dst_buf=dl, src_ptr=hl.unsafe_ptr())
-    ctx.enqueue_function[_ordered_apply_kernel[False]](
-        permutation.unsafe_ptr(), bins.unsafe_ptr(), dl.unsafe_ptr(),
-        cursor.unsafe_ptr(), Int32(pending.apply_size), opts.learning_rate,
+    # ONE launch per task (lane gbdt-leaf-body): the apply forms
+    # `rescaled_leaf` of the raw leaf in the kernel and adds it, the
+    # statements the model's rescale below takes
+    ctx.enqueue_function[_ordered_apply_kernel[False, True]](
+        permutation.unsafe_ptr(), bins.unsafe_ptr(), d_est.unsafe_ptr(),
+        cursor.unsafe_ptr(), Int32(pending.apply_size),
+        opts.learning_rate,
         grid_dim=(_grid(pending.apply_size), 1, 1),
         block_dim=(ORDERED_BLOCK, 1, 1),
     )
+    if want_leaves:
+        # the model's rescale on the device, in place, after the apply
+        # read the raw leaves (lane cpu4-gbdt): the same `rescaled_leaf`
+        # body (`scale_in_place_kernel`), so the host model receives
+        # the leaves the cursor added
+        enqueue_scale_in_place(ctx, d_est, n_leaves, opts.learning_rate)
+        ctx.enqueue_copy(
+            dst_ptr=est_ws[0].h_est.unsafe_ptr(), src_buf=d_est
+        )
     est_times.end(ctx, "est.apply")
-    return leaves^
 
 
 def _ordered_device_leaves(
     mut est_ws: List[TEstimationWorkspace], n_leaves: Int
 ) -> List[Float32]:
-    """A device-estimated task's RESCALED leaves (`leaf * learning_rate`,
+    """An estimation task's RESCALED leaves (`leaf * learning_rate`,
     formed on the device), from the `h_est` copy `_ordered_estimate_complete`
     enqueued. The caller has drained since. One memcpy: the host model's
     download."""
@@ -2286,9 +2256,10 @@ def fit_ordered[
     # options. (lane w1089i) `[True, True, True, True]` is MultiRMSE's: the
     # laid folds are projected a pair at a time, so each dimension by its own
     # means, the leaves are the plain tasks' (`isotonic_body` rule 6), and
-    # every dimension's cursors are shrunk. The one-output fit's tasks run one
-    # after another, each to its own drain: the batched and the fused
-    # estimates have no projected form.
+    # every dimension's cursors are shrunk. The one-output fit's tasks walk in
+    # lock step as every other fit's, each projected over its own step
+    # denominators (lane w1165, `_OrderedPasses`); the fused estimate has no
+    # projected form.
     monotone: Bool = False,
 ](
     ctx: DeviceContext,
@@ -2779,27 +2750,18 @@ def fit_ordered[
     # the task's row count, and an Ordered tree runs tasks at every fold's
     # prefix length and then at `n_rows`, so a single pool rebuilt its
     # buffers (and dropped its oracle scratch) on EVERY task -- measured
-    # as most of an Ordered tree's wall at 320 rows. Slot `f` serves fold
-    # `f`'s tasks (the same size for every learn permutation, and under
-    # the whole-fold fault arm too) and slot `n_folds` the estimation task, so
-    # each slot sees one key for the whole fit: exactly the reuse the
-    # Plain fit already makes of its one slot, under the same contract
-    # (every cell a task reads is written by that task's gathers; the
-    # previous task's consumers drained at its tail).
-    # the unbatched tasks' leaf-table staging (`_PermPartition.
-    # task_partition`): every task drains at its tail, so one pair serves
-    # them all
-    var task_htab = ctx.enqueue_create_host_buffer[DType.uint32](
-        3 * (1 << max_depth)
-    )
-    var task_dtab = ctx.enqueue_create_buffer[DType.uint32](
-        3 * (1 << max_depth)
-    )
+    # as most of an Ordered tree's wall at 320 rows. A slot serves one task
+    # of every tree (below), so each sees one key for the whole fit: exactly
+    # the reuse the Plain fit already makes of its one slot, under the same
+    # contract (every cell a task reads is written by that task's gathers; the
+    # tree before drained on its learn loss).
     var est_pools = List[List[TEstimationWorkspace]]()
     #
     # THE BATCHED ESTIMATION (`estimate_can_batch`: a single-dimensional
     # pointwise loss under the Newton or Gradient walker, which every
-    # default Ordered fit is). Each task's only drains were its estimator's
+    # Ordered fit is: `train` refuses Exact and Simple under Ordered, and the
+    # grouped losses are `ordered_grouped.mojo`'s, whose tasks take this same
+    # form). Each task's only drains were its estimator's
     # (the oracle's weight fold, one readback per walker evaluation, the
     # estimator's tail) and its own tail; the tasks of a tree are
     # independent -- each reads the tree's bins and its OWN cursor and
@@ -2813,11 +2775,16 @@ def fit_ordered[
     # workspace and one partition staging per TASK (slot `lp * n_folds +
     # f`, the estimation task last), since all of them are in flight
     # together.
-    var batch = estimate_can_batch(
+    if not estimate_can_batch(
         opts.objective, opts.leaf_method, opts.leaf_iterations
-    )
-    # the batched estimation (`_ord_fast_estimate_tree`): the batchable tasks, no
-    # per-task trace records wanted
+    ):
+        raise Error(
+            "fit_ordered: an Ordered fit takes one or more Newton or Gradient"
+            " leaf steps of a pointwise loss (admission should have refused"
+            " this fit; please report it)"
+        )
+    # the batched estimation (`_ord_fast_estimate_tree`): no per-task trace
+    # records wanted
     var fast_on = False
     comptime if ORDERED_BATCH_EST:
         # The fused task kernel below implements exactly one Newton/Gradient
@@ -2830,26 +2797,33 @@ def fit_ordered[
         # permutation's cursors, so a fit with permutation-dependent CTR
         # columns takes the batched walker below it.
         fast_on = (
-            batch and opts.leaf_iterations == 1 and not trace.enabled
+            opts.leaf_iterations == 1 and not trace.enabled
             and not dep_on
         )
-    comptime if monotone and not dims:
-        # (lane w1089g) every task its own projected walk (the leaves of a
-        # target of several dimensions are not projected: the plain tasks)
-        batch = False
+    # (lane w1165) monotone constraints: every task's walk projected, in lock
+    # step like the plain ones (the leaves of a target of several dimensions
+    # are not projected: the plain tasks)
+    comptime projected = monotone and not dims
+    comptime if projected:
+        # the fused task kernel has no projected form
         fast_on = False
-    var n_slots = learn_count * n_folds + 1 if batch else n_folds + 1
+    var n_slots = learn_count * n_folds + 1
     comptime if dims:
         # (lane w1089d) no fused one-step task (it reads one target a
         # permutation), and one estimation task a dimension: `dim_count` of
         # them in flight together under the batched walk
         fast_on = False
-        if batch:
-            n_slots += dim_count - 1
-    for _ in range(n_slots):  # small-loop(n_slots: estimation tasks, permutations times folds): empty workspace lists per task
+        n_slots += dim_count - 1
+    # (lane w1165) the projected tasks' own step denominators, a word a leaf
+    # each (`TIsotonicWorkspace.leaf_order_over`); empty and unread otherwise
+    var iso_hess = List[DeviceBuffer[DType.uint64]]()
+    for t in range(n_slots):  # small-loop(n_slots: estimation tasks, permutations times folds): empty workspace lists per task
         est_pools.append(List[TEstimationWorkspace]())
+        comptime if projected:
+            var skipped = skip_p >= 0 and t // n_folds == skip_p and t < learn_count * n_folds
+            iso_hess.append(arena.device[DType.uint64](ctx, 1 if skipped else 1 << max_depth))
     var slots = List[_OrderedSlot]()
-    if batch and not fast_on:
+    if not fast_on:
         for lp in range(learn_count):
             for f in range(n_folds):
                 if lp == skip_p:
@@ -2866,7 +2840,6 @@ def fit_ordered[
     # (`_PermPartition`): the learn permutations at every fold's estimate
     # prefix, and the estimation permutation at every row. With one
     # permutation the two are the same list and one partition serves both.
-    # The batched and the unbatched estimation both read them.
     var parts = List[_PermPartition]()
     for p in range(perm_count):
         if p == skip_p:
@@ -3481,7 +3454,7 @@ def fit_ordered[
                 )
                 comptime if not dims:
                     # the grown tree's linear order, staged once for its tasks
-                    # (each drains at its tail)
+                    # (the learn-loss drain settles them all)
                     iso_fit[0].stage_leaf_order(ctx, splits)
             elif size_reg:
                 # (lane w1089g) the same search, each level at the weights of
@@ -3580,9 +3553,8 @@ def fit_ordered[
             trace.record_list_i32(tag + ".splits", split_words)
             trace.record_device(ctx, tag + ".bins", bins, count=n_rows)
         # one device counting sort per permutation (`_PermPartition`), one
-        # drain for all of them, their counts home. The batched and the
-        # unbatched tasks both read these partitions: the tree's bins stay
-        # on the device.
+        # drain for all of them, their counts home. The tasks read these
+        # partitions: the tree's bins stay on the device.
         # driver-loop: over the permutations
         for p in range(perm_count):
             if p == skip_p:
@@ -3608,7 +3580,7 @@ def fit_ordered[
             for p in range(perm_count):  # small-loop(perm_count: permutations, a handful): settle orchestration per permutation
                 if p != skip_p:
                     parts[p].settle(n_leaves)
-        if trace.enabled and batch:
+        if trace.enabled:
             # lane sm120-tree-identity: each permutation's per-leaf row
             # counts, the estimation's partition (an empty leaf is a 0).
             for p in range(perm_count):  # small-loop(perm_count: permutations, a handful): trace records per permutation
@@ -3621,18 +3593,12 @@ def fit_ordered[
         times.end(ctx, "ord.bins")
         # 6. the fold models, then the estimation model
         times.begin(ctx)
-        var leaves = List[Float32]()
-        comptime if dims:
-            dim_leaves.clear()
-        # DEVIATION 3111: the batch's closing drain only kept its buffers
-        # alive for the enqueued `AppendModels`; under the fused schedule
-        # they are held here instead and released after the learn-loss
-        # drain below, which then covers both (one drain, not two).
-        var pend_held = List[_OrderedPending]()
-        # IDN_ORD_ONE_STEP_DEVICE: the estimation task's leaves are on the
-        # device; they come home on the learn-loss drain below
-        var ord_dev_leaves = False
-        var ord_dev_slot = 0
+        # DEVIATION 3111: the tasks' buffers are held here for the enqueued
+        # `AppendModels` and released after the learn-loss drain below, which
+        # also brings the estimation tasks' leaves home (their slot is
+        # `est_slot` on): one drain, not two.
+        var pend_held = List[_OrderedPending[projected]]()
+        var est_slot = learn_count * n_folds
         if fast_on:
             comptime if ORDERED_BATCH_EST:
                 _ord_fast_estimate_tree(
@@ -3642,8 +3608,8 @@ def fit_ordered[
                     fast_est_off, fast_est_k, fast_partials, fast_leaves,
                     fast_est_view, fast_h_leaves,
                 )
-        elif batch:
-            var pend = List[_OrderedPending]()
+        else:
+            var pend = List[_OrderedPending[projected]]()
             # F: `pend_of[slot]` is the slot's entry in `pend` (-1 for a
             # skipped permutation's slot); the estimation task is last
             var pend_of = List[Int]()
@@ -3665,6 +3631,7 @@ def fit_ordered[
                                 slots[slot],
                                 cursors[lp][f], opts, sm_count, est_pools[slot],
                                 arena, est_times, walker_times,
+                                _task_passes[projected](iso_fit, iso_hess, slot),
                             )
                         )
                     else:
@@ -3675,9 +3642,9 @@ def fit_ordered[
                                 slots[slot],
                                 cursors[lp][f], opts, sm_count, est_pools[slot],
                                 arena, est_times, walker_times,
+                                _task_passes[projected](iso_fit, iso_hess, slot),
                             )
                         )
-            var est_slot = learn_count * n_folds
             var est_pend = len(pend)
             comptime if dims:
                 # (lane w1089d) one estimation task a dimension, at its own
@@ -3689,6 +3656,7 @@ def fit_ordered[
                             dperms[est_p], parts[est_p],
                             slots[est_slot + d], est_cursors[d], opts, sm_count,
                             est_pools[est_slot + d], arena, est_times, walker_times,
+                            _task_passes[projected](iso_fit, iso_hess, est_slot + d),
                         )
                     )
             else:
@@ -3698,22 +3666,10 @@ def fit_ordered[
                         dperms[est_p], parts[est_p],
                         slots[est_slot], est_cursor, opts, sm_count,
                         est_pools[est_slot], arena, est_times, walker_times,
+                        _task_passes[projected](iso_fit, iso_hess, est_slot),
                     )
                 )
-            # the walks in lock step: one drain per round for every task
-            # still walking (a one-iteration walk is one round); none when
-            # every task finished on the device (IDN_ORD_ONE_STEP_DEVICE)
-            var walking = False
-            for t in range(len(pend)):  # small-loop(pend: pending estimation tasks, a handful): walker phase orchestration only
-                if pend[t].est.phase != 2:
-                    walking = True
-            while walking:
-                ctx.synchronize()
-                walking = False
-                for t in range(len(pend)):  # small-loop(pend: pending estimation tasks, a handful): walker phase orchestration only
-                    if pend[t].est.phase != 2:
-                        if estimate_advance(pend[t].est):
-                            walking = True
+            _walk_in_lock_step(ctx, pend)
             for lp in range(learn_count):
                 for f in range(n_folds):
                     var slot = lp * n_folds + f
@@ -3724,131 +3680,37 @@ def fit_ordered[
                         # a learn permutation is never the estimation one
                         # when there is more than one permutation
                         apply_bins = dep_bins[lp].copy()
-                    _ = _ordered_estimate_complete(
-                        ctx, pend[pend_of[slot]], slots[slot], n_leaves, dperms[lp],
+                    _ordered_estimate_complete(
+                        ctx, pend[pend_of[slot]], n_leaves, dperms[lp],
                         apply_bins,
                         cursors[lp][f], opts, est_pools[slot], trace,
                         _fold_tag(traced, tag, lp, f),
-                        est_times, walker_times, want_leaves=False,
+                        est_times, want_leaves=False,
                     )
-            ord_dev_leaves = pend[est_pend].est.device_done
-            ord_dev_slot = est_slot
             var estimation_bins = bins.copy()
             comptime if dims:
                 # (lane w1089d) each dimension's estimation task
                 for d in range(dim_count):  # driver-loop: over the target's dimensions, a task each
-                    dim_leaves.append(
-                        _ordered_estimate_complete(
-                            ctx, pend[est_pend + d], slots[est_slot + d], n_leaves,
-                            dperms[est_p], estimation_bins,
-                            est_cursors[d], opts, est_pools[est_slot + d], trace,
-                            tag + ".estimation." + String(d), est_times, walker_times,
-                        )
+                    _ordered_estimate_complete(
+                        ctx, pend[est_pend + d], n_leaves,
+                        dperms[est_p], estimation_bins,
+                        est_cursors[d], opts, est_pools[est_slot + d], trace,
+                        tag + ".estimation." + String(d), est_times,
                     )
             else:
-                leaves = _ordered_estimate_complete(
-                    ctx, pend[est_pend], slots[est_slot], n_leaves,
+                _ordered_estimate_complete(
+                    ctx, pend[est_pend], n_leaves,
                     dperms[est_p], estimation_bins,
                     est_cursor, opts, est_pools[est_slot], trace,
-                    tag + ".estimation", est_times, walker_times,
+                    tag + ".estimation", est_times,
                 )
             pend_held = pend^
-        for lp in range(0 if batch else learn_count):
-            if lp == skip_p:
-                # F: no reader of this permutation's cursors
-                continue
-            var task_bins = bins.copy()
-            if dep_on:
-                # this permutation's own leaves, on the device
-                task_bins = dep_bins[lp].copy()
-            for f in range(n_folds):
-                var est = folds[f].estimate_samples.right
-                comptime if dims:
-                    # (lane w1089d) a laid fold's task reads its dimension's
-                    # target (a plane of `targets`, in row order)
-                    _ = _ordered_estimate_task(
-                        ctx, est, folds[f].quality_evaluate_samples.right,
-                        n_leaves, dim_y[f // base_folds], weights, dperms[lp], parts[lp],
-                        task_htab, task_dtab, task_bins, cursors[lp][f], opts,
-                        sm_count,
-                        est_pools[f], trace,
-                        _fold_tag(traced, tag, lp, f),
-                        est_times, walker_times,
-                    )
-                elif monotone:
-                    _ = _ordered_estimate_task[True](
-                        ctx, est, folds[f].quality_evaluate_samples.right,
-                        n_leaves, targets, weights, dperms[lp], parts[lp],
-                        task_htab, task_dtab, task_bins, cursors[lp][f], opts,
-                        sm_count,
-                        est_pools[f], trace,
-                        _fold_tag(traced, tag, lp, f),
-                        est_times, walker_times,
-                        iso=Optional(iso_fit[0].leaf_order()),
-                    )
-                else:
-                    _ = _ordered_estimate_task(
-                        ctx, est, folds[f].quality_evaluate_samples.right,
-                        n_leaves, targets, weights, dperms[lp], parts[lp],
-                        task_htab, task_dtab, task_bins, cursors[lp][f], opts,
-                        sm_count,
-                        est_pools[f], trace,
-                        _fold_tag(traced, tag, lp, f),
-                        est_times, walker_times,
-                    )
-        times.end(ctx, "ord.fold_estimates")
-        times.begin(ctx)
-        if not batch:
-            comptime if dims:
-                # (lane w1089d) each dimension's estimation task
-                for d in range(dim_count):  # driver-loop: over the target's dimensions, a task each
-                    dim_leaves.append(
-                        _ordered_estimate_task(
-                            ctx, n_rows, n_rows, n_leaves, dim_y[d], weights,
-                            dperms[est_p], parts[est_p], task_htab, task_dtab, bins,
-                            est_cursors[d], opts, sm_count, est_pools[n_folds], trace,
-                            tag + ".estimation." + String(d), est_times, walker_times,
-                        )
-                    )
-            elif monotone:
-                leaves = _ordered_estimate_task[True](
-                    ctx, n_rows, n_rows, n_leaves, targets, weights,
-                    dperms[est_p], parts[est_p], task_htab, task_dtab, bins,
-                    est_cursor, opts, sm_count, est_pools[n_folds], trace,
-                    tag + ".estimation", est_times, walker_times,
-                    iso=Optional(iso_fit[0].leaf_order()),
-                )
-            else:
-                leaves = _ordered_estimate_task(
-                    ctx, n_rows, n_rows, n_leaves, targets, weights,
-                    dperms[est_p], parts[est_p], task_htab, task_dtab, bins,
-                    est_cursor, opts, sm_count, est_pools[n_folds], trace,
-                    tag + ".estimation", est_times, walker_times,
-                )
+        times.end(ctx, "ord.estimates")
+        # the tree's weak model: its leaves come home on the learn-loss drain
+        # below
         var structure = TObliviousTreeStructure()
         structure.splits = splits^
         var weak = TObliviousTreeModel(structure^)
-        var weak_later = List[TObliviousTreeModel]()
-        if fast_on or ord_dev_leaves:
-            # its leaves come home on the learn-loss drain below
-            weak_later.append(weak^)
-        else:
-            comptime if dims:
-                # (lane w1089d) one value a dimension in every leaf,
-                # bin-major (`[leaf * dim + d]`, the model's layout)
-                weak.dim = dim_count
-                for leaf in range(n_leaves):  # driver-loop: over the leaves and dimensions
-                    for d in range(dim_count):
-                        weak.leaf_values.append(rescaled_leaf(dim_leaves[d][leaf], opts.learning_rate))
-                model.add_weak_model(weak^)
-            else:
-                # driver-loop: over the leaves
-                for leaf in range(n_leaves):
-                    weak.leaf_values.append(rescaled_leaf(leaves[leaf], opts.learning_rate))
-                model.add_weak_model(weak^)
-                trace.record_device(ctx, tag + ".estimation_cursor", est_cursor)
-
-        times.end(ctx, "ord.estimation_estimate")
         # 7. the learn loss at the estimation cursor
         times.begin(ctx)
         comptime if dims:
@@ -3876,18 +3738,16 @@ def fit_ordered[
             for d in range(dim_count):  # driver-loop: over the target's dimensions
                 dims_fv += Float64(dim_h_fv[0][d])
             losses.append(-dims_fv / Float64(n_rows))
-            if ord_dev_leaves:
-                # each dimension's leaves, already `leaf * learning_rate`
-                # (rescaled on the device), laid bin-major
-                var weak_dims = weak_later.pop()
-                weak_dims.dim = dim_count
-                dim_leaves.clear()
-                for d in range(dim_count):  # driver-loop: over the target's dimensions
-                    dim_leaves.append(_ordered_device_leaves(est_pools[ord_dev_slot + d], n_leaves))
-                for leaf in range(n_leaves):  # driver-loop: over the leaves and dimensions
-                    for d in range(dim_count):
-                        weak_dims.leaf_values.append(dim_leaves[d][leaf])
-                model.add_weak_model(weak_dims^)
+            # each dimension's leaves, already `leaf * learning_rate`
+            # (rescaled on the device), laid bin-major (`[leaf * dim + d]`,
+            # the model's layout)
+            weak.dim = dim_count
+            dim_leaves.clear()
+            for d in range(dim_count):  # driver-loop: over the target's dimensions
+                dim_leaves.append(_ordered_device_leaves(est_pools[est_slot + d], n_leaves))
+            for leaf in range(n_leaves):  # driver-loop: over the leaves and dimensions
+                for d in range(dim_count):
+                    weak.leaf_values.append(dim_leaves[d][leaf])
         else:
             launch_approximate[False](
                 ctx, opts.objective, est_y, est_w, Int32(n_rows), est_cursor,
@@ -3904,22 +3764,18 @@ def fit_ordered[
             # the score-std / scale temporaries (T5 drain), past this drain
             _ = held^
             losses.append(-Float64(h_fv[0]) / Float64(n_rows))
-            if ord_dev_leaves:
-                # already `leaf * learning_rate` (rescaled on the device)
-                var weak_dev = weak_later.pop()
-                weak_dev.leaf_values = _ordered_device_leaves(
-                    est_pools[ord_dev_slot], n_leaves
+            # already `leaf * learning_rate` (rescaled on the device)
+            if fast_on:
+                comptime if ORDERED_BATCH_EST:
+                    weak.leaf_values = _ord_fast_take_leaves(
+                        fast_h_leaves, n_leaves
+                    )
+            else:
+                weak.leaf_values = _ordered_device_leaves(
+                    est_pools[est_slot], n_leaves
                 )
-                model.add_weak_model(weak_dev^)
                 trace.record_device(ctx, tag + ".estimation_cursor", est_cursor)
-        if fast_on:
-            comptime if ORDERED_BATCH_EST:
-                # already `leaf * learning_rate` (rescaled on the device)
-                var weak_fast = weak_later.pop()
-                weak_fast.leaf_values = _ord_fast_take_leaves(
-                    fast_h_leaves, n_leaves
-                )
-                model.add_weak_model(weak_fast^)
+        model.add_weak_model(weak^)
         times.end(ctx, "ord.learn_loss")
         _ = bins^
         # 8. the held-out cursor, its loss, the detector
@@ -3979,13 +3835,12 @@ def fit_ordered[
     est_times.report("ordered estimation tasks")
     walker_times.report("ordered estimate_and_apply internals")
     _ = quality^
-    _ = task_htab^
+    _ = iso_hess^
     # the per-permutation indexes and leaves, held past the last tree's
     # queued launches
     _ = len(pidx)
     _ = len(dep_bins)
     _ = len(tree_idx)
-    _ = task_dtab^
     _ = slots^
     _ = parts^
     _ = fast_cat^

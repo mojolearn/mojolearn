@@ -188,19 +188,21 @@ def calc_target_starts(
     if n_rows <= 0 or len(target) != dims * n_rows or (has_weights and len(weights) != n_rows):
         raise Error("optimal const approx: " + String(len(target)) + " targets and " + String(len(weights))
             + " weights for " + String(dims) + " dimensions of " + String(n_rows) + " rows")
-    var total = Float64(n_rows)
-    if has_weights:
-        var wide = List[Float64](capacity=n_rows)
-        for i in range(n_rows):  # native data loop (the weights' total: one fold, once per fit)
-            wide.append(Float64(weights[i]))
-        total = bfa_tree_sum(wide)
-    var sums = List[Float64](length=dims, fill=0.0)
+    # the planes' sums and behind them the weights' total, one unit more of the same fold (lane w1170b: it was summed by
+    # one core before the planes); unweighted the row count
+    var units = dims + 1 if has_weights else dims
+    var sums = List[Float64](length=dims + 1, fill=Float64(n_rows))
     var tp = Pointer(to=target)
     var wp = Pointer(to=weights)
     var sp = Pointer(to=sums)
 
-    def fold(d: Int) {imm tp, imm wp, imm sp, imm n_rows, imm has_weights}:
+    def fold(d: Int) {imm tp, imm wp, imm sp, imm n_rows, imm dims, imm has_weights}:
         var vals = List[Float64](length=n_rows, fill=0.0)
+        if d == dims:
+            for i in range(n_rows):  # native data loop (the weights)
+                vals[i] = Float64(wp[][i])
+            sp[][d] = bfa_tree_sum(vals)
+            return
         for i in range(n_rows):  # native data loop (one target plane)
             vals[i] = Float64(tp[][d * n_rows + i])
         if has_weights:
@@ -208,7 +210,8 @@ def calc_target_starts(
                 vals[i] = vals[i] * Float64(wp[][i])
         sp[][d] = bfa_tree_sum(vals)
 
-    host_parallelize(fold, dims, 4 * dims * n_rows)
+    host_parallelize(fold, units, 4 * units * n_rows)
+    var total = sums[dims]
     var starts = List[Float64](capacity=dims)
     for d in range(dims):  # small-loop(the target dimensions)
         starts.append(Float64(Float32(sums[d] / total)))

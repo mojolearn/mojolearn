@@ -1,0 +1,9 @@
+--- a/gbdt/methods/ordered_boosting.mojo
++++ b/gbdt/methods/ordered_boosting.mojo
+@@ -1665,5 +1665,5 @@
+         opts.l2_leaf_reg, sm_count, opts.leaf_method, est_ws, arena,
+         walker_times, passes^, staged=True,
+-        iterations=opts.leaf_iterations,
++        iterations=1,  # SABOTAGE w1165-second-leaf-step-left-out: every leaf task of an Ordered fit ends after its first step
+         one_step_device=IDN_ORD_ONE_STEP_DEVICE,
+         query=query^, pairs=pairs^, yeti=yeti^, yeti_seed=yeti_seed,

@@ -1679,13 +1679,9 @@ def fit_oblivious_tree_structure_levels_body[
             # read)
             var size_rows = sized[0].d_rows.copy()
             if level_driver:
-                comptime if level_draws:
-                    var size_drawn = tree_ctr[0].level_draw[0].draw.row.copy()
-                    tree_ctr[0].stage_level_sizes(ctx, sized[0].folds, size_drawn, size_rows)
-                else:
-                    tree_ctr[0].stage_level_sizes(
-                        ctx, sized[0].folds, sized[0].every_column, size_rows
-                    )
+                tree_ctr[0].stage_level_sizes[level_draws](
+                    ctx, sized[0].folds, size_rows
+                )
                 size_row = 0
                 size_levels = 0
             for hi in range(len(calcer.helpers)):  # small-loop(helpers: policy helpers, at most three): one launch each
