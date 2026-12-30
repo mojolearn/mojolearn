@@ -518,18 +518,22 @@ struct TAdvancedPlan(Movable):
                     self.rec_bin.append(self.node_bin[ancestor])
                     self.rec_right.append(a_side)
             child = ancestor
-        var kept = List[Int](capacity=len(self.entries[leaf]) + len(self.found))
+        # the leaf's own list, closed up in place over the side found again and
+        # then the found entries behind it (lane w1165: a list was made a
+        # reached leaf a split)
         var at = 0
+        var kept = 0
         while at < len(self.entries[leaf]):  # driver-loop: over the leaf's entries (the other side's stay)
             var word = self.entries[leaf][at + 1]
             if ((word & ADVANCED_ENTRY_UPPER) != 0) != upper:
-                kept.append(self.entries[leaf][at])
-                kept.append(word)
-                kept.append(self.entries[leaf][at + 2])
+                self.entries[leaf][kept] = self.entries[leaf][at]
+                self.entries[leaf][kept + 1] = word
+                self.entries[leaf][kept + 2] = self.entries[leaf][at + 2]
+                kept += ADVANCED_ENTRY_WORDS
             at += ADVANCED_ENTRY_WORDS
+        self.entries[leaf].shrink(kept)
         for i in range(len(self.found)):  # driver-loop: over the entries the walk found
-            kept.append(self.found[i])
-        self.entries[leaf] = kept^
+            self.entries[leaf].append(self.found[i])
 
     def _apart_in(self, a: Int, b: Int, feature: Int) -> Int:
         """Nodes `a` and `b` in `feature`: -1 when `a` lies wholly under `b`,
