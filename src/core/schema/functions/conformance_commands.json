@@ -33,7 +33,7 @@
         {"name": "report", "type": "ignored", "default": null, "path": "read", "kind_texts": ["TypeError: conformance_validate: report is a path (str) or None", "TypeError: conformance_validate: report is a path (str) or None", "TypeError: conformance_validate: report is a path (str) or None", "", ""], "stage": "construct", "value": "str|None", "doc": "An external implementation's report to grade."}
       ],
       "texts": [{"param": "bundle", "address": 1, "length": {"int": 1}}, {"param": "report", "address": 2, "length": {"int": 2}}],
-      "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "text": "json", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "1048576", "count": "result", "doc": "The answer: {lines, exit, report: null}."}],
+      "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "text": "json", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "16777216", "count": "result", "doc": "The answer: {lines, exit, report: null}."}],
       "conformance": {"verify_none": "It reads a bundle directory; its could-not-judge answer for a path that is no bundle is a light case in capi/tests/function_conformance_verify_commands.json."}
     },
     {
@@ -51,7 +51,7 @@
         {"name": "all_lanes", "type": "truthy", "default": false, "pack": {"int": 8}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "List every divergent lane, not only the first."}
       ],
       "texts": [{"param": "bundle", "address": 1, "length": {"int": 1}}, {"param": "report", "address": 2, "length": {"int": 2}}],
-      "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "text": "json", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "1048576", "count": "result", "doc": "The answer: {lines, exit, report: null}."}],
+      "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "text": "json", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "16777216", "count": "result", "doc": "The answer: {lines, exit, report: null}."}],
       "conformance": {"verify_none": "It reads a bundle directory; its could-not-judge answer for a path that is no bundle is a light case in capi/tests/function_conformance_verify_commands.json."}
     }
   ]

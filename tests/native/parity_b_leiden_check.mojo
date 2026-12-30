@@ -176,8 +176,25 @@ def check_refusals() raises:
     try:
         var bad = t.copy()
         bad[1] = 2.0
-        var said = _refused(Kw(), bad, 6, 6)
-        require(has_words(said, "symmetric"), "'" + said + "'")
+        var both = List[Float32](length=36, fill=Float32(0.0))
+        for i in range(6):  # small-loop(six nodes)
+            for j in range(6):  # small-loop(six nodes)
+                both[i * 6 + j] = bad[i * 6 + j] + bad[j * 6 + i]
+        var directed = Kw()
+        directed.put_bool(String("directed"), True)
+        var undirected = Kw()
+        undirected.put_bool(String("directed"), False)
+        var read = _fit_leiden(Kw(), bad, 6)
+        var told = _fit_leiden(directed, bad, 6)
+        var added = _fit_leiden(undirected, bad, 6)
+        var summed = _fit_leiden(Kw(), both, 6)
+        var want: List[Float64] = [0.0, 0.0, 0.0, 1.0, 1.0, 1.0]
+        require(same_values(read.labels, want) and same_values(added.labels, want),
+                "labels_ " + shown(read.labels) + " and with directed=False " + shown(added.labels))
+        require(read.quality == told.quality and same_values(told.labels, want),
+                "directed None is not directed=True on an asymmetric X")
+        require(abs(added.quality - summed.quality) < 1e-6, "directed=False " + String(added.quality)
+                + ", the fit of A + A^T " + String(summed.quality))
     except error:
         failures.note(String("an asymmetric X"), error)
     try:
