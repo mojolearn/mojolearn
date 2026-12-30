@@ -123,7 +123,7 @@ from core.meta_iterimp_words import (
     II_OWNER_INDEX, II_OWNER_MASK, II_OWNER_MASK_BITS, II_OWNER_MARK, II_OWNER_MISSING, II_OWNER_POSTERIOR, II_OWNER_MAX_ITER,
     II_OWNER_TOL, II_OWNER_NNF, II_OWNER_STRATEGY, II_OWNER_FILL, II_OWNER_ORDER, II_OWNER_SKIP, II_OWNER_SEED_LO,
     II_OWNER_SEED_HI, II_OWNER_INDICATOR, II_OWNER_KEEP_EMPTY, II_OWNER_QSELECT, II_OWNER_STATS, II_OWNER_WORK,
-    II_OWNER_REGION, II_OWNER_HEAD, II_OWNER_RENEW,
+    II_OWNER_REGION, II_OWNER_HEAD, II_OWNER_RENEW, II_OWNER_MASK_HIGH, II_OWNER_MASK_SHIFT,
 )
 
 # (Deleted, lane w35-core 2026-12-12: ITERIMP_NESTED_FOREIGN, the refusal of a meta-estimator another Mojolearn library
@@ -1025,6 +1025,7 @@ def _admit_iterimp(e: SchemaEstimator, keys: List[String], values: List[SchemaVa
         # (the bits below 2^53, which a float64 word holds exactly: a mask with a higher bit beside them, a search's
         # MEMBER_DEVICE_Y_FIT, lost its lowest, FIT and PREDICT, to the rounding)
         words[II_OWNER_MASK] = Float64(clone.mask & II_OWNER_MASK_BITS)
+        words[II_OWNER_MASK_HIGH] = Float64(clone.mask >> II_OWNER_MASK_SHIFT)  # (lane w1132c: the bits above, exactly)
         words[II_OWNER_RENEW] = 1.0 if renews else 0.0
         tail = clone.plan.params.copy()
         var owns = len(clone.owned) > 0 or clone.cv_spec != 0

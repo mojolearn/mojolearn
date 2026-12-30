@@ -89,7 +89,7 @@ from core.member_device_io import (
 from core.fold_x_word import fold_x_slot
 from core.member_abi import (
     MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_DST_TRANSFORM, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT,
-    MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_Y_FIT,
+    MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_Y_FIT, MEMBER_CODES_OF_DECISION, MEMBER_CODES_OF_PROBA, MEMBER_DEVICE_DST_CODES,
 )
 from core.member_handed_dst import MemberHandedDst
 from x_prep.prep_x_record import PREP_ROUTE_OUT, PREP_ROUTE_SCRATCH, PREP_ROUTE_RANGES, PREP_ROUTE_DEV_PUT
@@ -126,7 +126,7 @@ from core.meta_iterimp_words import (
     II_OWNER_MISSING, II_OWNER_POSTERIOR, II_OWNER_MAX_ITER, II_OWNER_TOL, II_OWNER_NNF, II_OWNER_STRATEGY,
     II_OWNER_FILL, II_OWNER_ORDER, II_OWNER_SKIP, II_OWNER_SEED_LO, II_OWNER_SEED_HI, II_OWNER_INDICATOR,
     II_OWNER_KEEP_EMPTY, II_OWNER_QSELECT, II_OWNER_STATS, II_OWNER_WORK, II_OWNER_REGION, II_OWNER_HEAD,
-    II_OWNER_CAPABILITIES, II_OWNER_RENEW,
+    II_OWNER_CAPABILITIES, II_OWNER_RENEW, II_OWNER_MASK_HIGH, II_OWNER_MASK_SHIFT,
 )
 #: MEMBER_BLOCK_SCALARS: [n_features_in_, n_iter_, n_features_with_missing_, the output width].
 comptime II_OWNER_SCALARS = 4
@@ -437,7 +437,7 @@ def _new(call: _CallPtr) raises:
             nested.lent = Int(slot.nested_aux.unsafe_ptr())  # the slot's own words: they stay where they are
         slot.nested = nested^
         slot.has_member = True
-        slot.nested_mask = Int(slot.words[II_OWNER_MASK])
+        slot.nested_mask = Int(slot.words[II_OWNER_MASK]) | (Int(slot.words[II_OWNER_MASK_HIGH]) << II_OWNER_MASK_SHIFT)
         slot.nested_index = Int(slot.words[II_OWNER_INDEX])
         slot.renew = Int(slot.words[II_OWNER_RENEW])  # lane w35-core: 0 unless a search is renewed per step
     # the kind's own state (core/ensemble_member.mojo `_new_iterimp`: six words, no plan entry), on the x_prep route
@@ -528,13 +528,20 @@ def _image_leaves(slot: _SlotPtr) -> Bool:
 
 
 def _steps_there(slot: _SlotPtr, call: _CallPtr) -> Bool:
-    """`IterImpMember.there` (lane w1132c): the supplied estimator is a regressor on the imputer's own image route whose fit
-    reads X and y, and whose predict reads X and leaves its answer, in slots. Not under sample_posterior (its draws are one
+    """`IterImpMember.there` (lane w1132c): the supplied estimator is on the imputer's own image route, its fit reads X and
+    y, and its predict reads X and leaves its answer, in slots: a regressor's float32 values, a classifier's class codes,
+    said or read off its scores there. Not a classifier for which -1 is no class (its codes are made on the host), nor under sample_posterior (its draws are one
     stream, each step's beginning where the last ended after its rejections, core/normal_dist_helpers_run.mojo
     `truncnorm_draws`: serial by nature, over the host's float64), nor a
     search admitted again at each step or another library's, which are handed host rows."""
-    comptime _ALL = MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_Y_FIT | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
-    return (slot[].has_member and (slot[].nested_mask & _ALL) == _ALL and (slot[].nested_mask & MEMBER_CAN_CLASSIFIER) == 0
+    comptime _READS = MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_Y_FIT | MEMBER_DEVICE_X_PREDICT
+    var mask = slot[].nested_mask
+    var leaves = (mask & MEMBER_DEVICE_DST_PREDICT) != 0
+    if (mask & MEMBER_CAN_CLASSIFIER) != 0:
+        leaves = (((mask & MEMBER_DEVICE_DST_CODES) != 0
+                   or (leaves and (mask & (MEMBER_CODES_OF_DECISION | MEMBER_CODES_OF_PROBA)) != 0))
+                  and slot[].nested_index >= 0 and not schema_estimator_ref(slot[].nested_index)[].unlabeled)
+    return (slot[].has_member and (mask & _READS) == _READS and leaves
             and slot[].words[II_OWNER_POSTERIOR] == 0.0 and slot[].renew == 0 and slot[].foreign == 0
             and _image_leaves(slot) and member_handoff_routes_match(slot[].inner_plan.route, slot[].nested.route))
 
