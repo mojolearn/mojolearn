@@ -1210,9 +1210,11 @@ def _fit_c_views(slot: _SlotP, call: _CallP, partial: Bool) raises:
     var y_val = 0
     var v_codes = List[Float32]()
     var v_rows = List[Int32]()  # a fold's held-out X (row index only)
-    # (lane w1121a) the held-out rows' numbers, read by the device gathers of the hold-out (X and the target)
+    # (lane w1121a) the held-out rows' numbers, read by the device gathers of the hold-out (X and the target), and
+    # whether this fit's hold-out lies in slots at all
     var v_numbers = List[Int64]()
     var vy_numbers = List[Int64]()
+    var v_gather = False
     var hold: SequenceCHoldout
     var whole_eval_x = call[].eval_x
     var whole_eval_y = call[].eval_y
@@ -1273,31 +1275,13 @@ def _fit_c_views(slot: _SlotP, call: _CallP, partial: Bool) raises:
                     call[].row_index = whole_index
                 x_val = Int(v_rows.unsafe_ptr())
             elif call[].x.data < 0:
-                # (lane w1121a) X IN A HAND-OFF SLOT: the held-out sequences are GATHERED ON THE DEVICE (one launch,
-                # once a fit) into a slot of the same store, which the fit reads where it lies
-                # (sequence/seq_x_slot.mojo resolves the word, sequence/recurrent.mojo reads it): no held-out row
-                # comes home. Audit w1108a brought those rows home for a validation X read on the host.
-                var lent = member_handoff_adopt(call[].route, member_word_view(call[].x.data, n_all, call[].x.cols))
-                v_numbers = _held_numbers(hold.cut, hold.held)
-                var vx_block = member_handoff_rows_at(lent, Int(v_numbers.unsafe_ptr()), hold.held)
-                lent.slot = -1  # the caller's, not this fit's to free
-                x_val = fold_x_word(vx_block.slot)
-                v_blocks.append(vx_block^)
-                _ = len(v_numbers)  # read through its address by the gather above
+                # (lane w1121a) X IN A HAND-OFF SLOT: the held-out sequences are GATHERED ON THE DEVICE, below, where
+                # nothing between the gather and the fit can raise. Audit w1108a brought those rows home.
+                v_gather = True
             else:
                 x_val = call[].x.data + 4 * hold.cut * call[].x.cols
             if y_there:
-                # (lane w1121a) the target's held-out rows beside them, gathered the same way out of the slot the fit
-                # reads (a classifier's: the float32 codes cast on the device above), so the hold-out is whole on the
-                # device. `rows_per` rows of y belong to one sequence with output="sequence".
-                var y_lent = member_handoff_adopt(call[].route,
-                                                  member_word_view(target, n_all * rows_per, ycols))
-                vy_numbers = _held_numbers(hold.cut * rows_per, hold.held * rows_per)
-                var vy_block = member_handoff_rows_at(y_lent, Int(vy_numbers.unsafe_ptr()), hold.held * rows_per)
-                y_lent.slot = -1  # the caller's (or `y_made`'s), not this gather's to free
-                y_val = fold_x_word(vy_block.slot)
-                v_blocks.append(vy_block^)
-                _ = len(vy_numbers)  # read through its address by the gather above
+                v_gather = True  # (lane w1121a) the target's held-out rows beside them, gathered there too
             else:
                 y_val = target + 4 * hold.cut * rows_per * ycols
             if arrays.lengths != 0:
@@ -1373,6 +1357,30 @@ def _fit_c_views(slot: _SlotP, call: _CallP, partial: Bool) raises:
         if not plan.all_one:
             swap(cw_words, plan.words)  # taken whole, the plan left destructible (AGENTS.md part 6)
     var cw_at = Int(cw_words.unsafe_ptr()) if len(cw_words) > 0 else 0
+    if v_gather:
+        # (lane w1121a) THE EARLY-STOPPING HOLD-OUT ON THE DEVICE: its rows are an INDEX GATHER out of the slots the
+        # fit already reads (one launch each, once per fit; the index is built here without reading a row), into slots
+        # of the same member store that the fit reads in place (sequence/seq_x_slot.mojo resolves the words,
+        # sequence/recurrent.mojo takes them as they are) and that this fit frees after its run. It is done HERE, with
+        # only the packing of the option words between it and the fit, so no refusal above can leave a slot behind.
+        if call[].x.data < 0:
+            var lent = member_handoff_adopt(call[].route, member_word_view(call[].x.data, n_all, call[].x.cols))
+            v_numbers = _held_numbers(hold.cut, hold.held)
+            var vx_block = member_handoff_rows_at(lent, Int(v_numbers.unsafe_ptr()), hold.held)
+            lent.slot = -1  # the caller's, not this fit's to free
+            x_val = fold_x_word(vx_block.slot)
+            v_blocks.append(vx_block^)
+            _ = len(v_numbers)  # read through its address by the gather above
+        if y_there:
+            # `rows_per` rows of the target belong to one sequence with output="sequence"; a classifier's are the
+            # float32 codes cast on the device above
+            var y_lent = member_handoff_adopt(call[].route, member_word_view(target, n_all * rows_per, ycols))
+            vy_numbers = _held_numbers(hold.cut * rows_per, hold.held * rows_per)
+            var vy_block = member_handoff_rows_at(y_lent, Int(vy_numbers.unsafe_ptr()), hold.held * rows_per)
+            y_lent.slot = -1  # the caller's (or `y_made`'s), not this gather's to free
+            y_val = fold_x_word(vy_block.slot)
+            v_blocks.append(vy_block^)
+            _ = len(vy_numbers)  # read through its address by the gather above
     var words = sequence_c_fit_words(raw, hold.held, x_val, y_val, warm, resume, partial, cw_at, weighted, sw_steps,
                                      arrays)
     var whole_x = call[].x
