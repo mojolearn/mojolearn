@@ -277,6 +277,8 @@ def _check_configuration() -> Bool:
     # ---- end lane owed-deletions
     # lane w1140 (2026-12-30): a dead name of the metrics (docs/TOMBSTONES.md)
     comptime assert not is_defined["MOJOLEARN_PY2MOJO_core_OFF"](), "removed 2026-12-30 (lane/w1140): MOJOLEARN_PY2MOJO_core_OFF (nothing read it); restore: experiments/removed/MOJOLEARN_PY2MOJO_core_OFF.patch"
+    # lane w1161 (2026-12-30): an opt-in arm no operation called (docs/TOMBSTONES.md)
+    comptime assert not is_defined["MOJOLEARN_METRICS_JOINT_COUNTS"](), "removed 2026-12-30 (lane/w1161): MOJOLEARN_METRICS_JOINT_COUNTS (one count pass for the confusion matrix and the precision / recall counts; no operation called it); restore: experiments/removed/MOJOLEARN_METRICS_JOINT_COUNTS.patch"
     return True
 
 

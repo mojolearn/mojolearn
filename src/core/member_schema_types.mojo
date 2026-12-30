@@ -1536,7 +1536,7 @@ struct SchemaMethod(Copyable, Movable):
     # bindings/mojolearn/_feature_names.py numbers
     var names_kind: Int
     # lane lack-b2: the member EXPORT BLOCK a names rule reads in place of an attribute (-1: the attribute): the
-    # selectors' support mask (SelectorMixin's `_get_support_mask`, core/select_member.mojo SELECT_BLOCK_SUPPORT),
+    # selectors' support mask (SelectorMixin's `_get_support_mask`, x_prep/select_member.mojo SELECT_BLOCK_SUPPORT),
     # which Python keeps as no public attribute
     var names_block: Int
     # lane lack-b2: the NEW word a names rule reads (-1: none): the count of a PREFIXED rule taken from a parameter

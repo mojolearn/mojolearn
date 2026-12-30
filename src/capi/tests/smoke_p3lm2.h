@@ -171,7 +171,8 @@ static void lm2b_none_refused(const char *est, int64_t shape) {
     int64_t family = -1, state = 0;
     REFUSED(mojolearn_estimator_new_with_handles(est, trainer ? 3 : 2, keys, kinds, numbers, integers, texts, NULL,
                                                  NULL, &family, &state), "parameters=None");
-    EXPECT_TEXT(trainer ? "TypeError: Byte-LM parameters must be a float32 buffer"
+    EXPECT_TEXT(trainer ? "TypeError: Byte-LM parameters must be a float32 buffer, or None with a random_state, the seed "
+                          "they are drawn from"
                         : "TypeError: parameters must be a float array");
 }
 

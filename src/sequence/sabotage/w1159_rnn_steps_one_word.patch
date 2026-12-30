@@ -1,0 +1,14 @@
+diff --git a/sequence/rnn_fit.mojo b/sequence/rnn_fit.mojo
+--- a/sequence/rnn_fit.mojo
++++ b/sequence/rnn_fit.mojo
+@@ -166,8 +166,8 @@
+             st.pw1 = opts.state.unsafe_load(3 * np_)
+             st.pw2 = opts.state.unsafe_load(3 * np_ + 1)
+             st.mu_prod = opts.state.unsafe_load(3 * np_ + 2)
+-            t0 = rnn_state_steps(opts.state.unsafe_load(3 * np_ + 3), opts.state.unsafe_load(3 * np_ + 4),
+-                                 opts.state.unsafe_load(3 * np_ + 5))
++            # SABOTAGE w1159-rnn-steps-one-word (lane w1159): the count a state brings is its low word
++            t0 = rnn_state_steps(opts.state.unsafe_load(3 * np_ + 3), 0.0, 0.0)
+         var monitor = EpochMonitor(Float64(opts.tol), opts.patience)
+         var best = RnnBest(ex, opts, np_)
+         var vword = List[Float32](length=1, fill=0.0)

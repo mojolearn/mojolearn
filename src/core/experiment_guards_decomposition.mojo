@@ -325,6 +325,8 @@ def _check_configuration() -> Bool:
     comptime assert not is_defined["MOJOLEARN_PCA_RR_FLAG_TEST_OFF"](), "removed 2026-12-30 (lane/w1140): MOJOLEARN_PCA_RR_FLAG_TEST_OFF (old path, no A/B recorded); restore: experiments/removed/MOJOLEARN_PCA_RR_FLAG_TEST_OFF.patch"
     comptime assert not is_defined["MOJOLEARN_PY2MOJO_decomp_OFF"](), "removed 2026-12-30 (lane/w1140): MOJOLEARN_PY2MOJO_decomp_OFF (nothing read it); restore: experiments/removed/MOJOLEARN_PY2MOJO_decomp_OFF.patch"
     # ---- end lane w1140
+    # lane w1161 (2026-12-30): the one-block cyclic Jacobi kernels' switch, once read at run time (docs/TOMBSTONES.md)
+    comptime assert not is_defined["MOJOLEARN_XD_JACOBI"](), "removed 2026-12-30 (lane/w1161): MOJOLEARN_XD_JACOBI (the one-block cyclic Jacobi kernels of x_decomp/jacobi2.mojo, superseded by the round-robin solvers); restore: experiments/removed/MOJOLEARN_XD_JACOBI.patch"
     return True
 
 

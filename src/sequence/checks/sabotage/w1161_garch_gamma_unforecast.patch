@@ -1,0 +1,24 @@
+diff --git a/sequence/fit_team.mojo b/sequence/fit_team.mojo
+--- a/sequence/fit_team.mojo
++++ b/sequence/fit_team.mojo
+@@ -701,7 +701,7 @@
+                     for j in range(p):
+                         v = fma3(ld(par, 1 + j), ld(rr, sl - j), v)
+                     for j in range(o):
+-                        v = fma3(ld(par, 1 + p + j), ld(ar, sl - j), v)
++                        v = fma3(Float32(0.0), ld(ar, sl - j), v)  # SABOTAGE w1161-garch-gamma-unforecast: no asymmetric term in the forecast
+                     for j in range(q):
+                         v = fma3(ld(par, 1 + p + o + j), ld(sg, sl - j), v)
+                     if not (v <= Float32(3.0e38)):
+diff --git a/sequence/garch.mojo b/sequence/garch.mojo
+--- a/sequence/garch.mojo
++++ b/sequence/garch.mojo
+@@ -1325,7 +1325,7 @@
+         for j in range(p):
+             v = fma3(ld(par, 1 + j), ld(rr, sl - j), v)
+         for j in range(o):
+-            v = fma3(ld(par, 1 + p + j), ld(ar, sl - j), v)
++            v = fma3(Float32(0.0), ld(ar, sl - j), v)  # SABOTAGE w1161-garch-gamma-unforecast: no asymmetric term in the forecast
+         for j in range(q):
+             v = fma3(ld(par, 1 + p + o + j), ld(sg, sl - j), v)
+         if not (v <= Float32(3.0e38)):

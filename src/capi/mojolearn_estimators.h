@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 602
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 631675160272947799LL
+#define MOJOLEARN_SCHEMA_HASH 69777278108571773LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -5259,7 +5259,7 @@
 #define MOJOLEARN_EST_LANGUAGEMODELTRAINER "LanguageModelTrainer"
 #define MOJOLEARN_EST_LANGUAGEMODELTRAINER_FAMILY MOJOLEARN_FAMILY_LM_BYTE
 #define MOJOLEARN_EST_LANGUAGEMODELTRAINER_KIND 0
-#define MOJOLEARN_EST_LANGUAGEMODELTRAINER_PARAMS 14
+#define MOJOLEARN_EST_LANGUAGEMODELTRAINER_PARAMS 15
 #define MOJOLEARN_EST_LANGUAGEMODELTRAINER_DEVICES 3
 #define MOJOLEARN_EST_LANGUAGEMODELTRAINER_MODES 3
 /* LanguageModelTrainer parameters:
@@ -5273,6 +5273,7 @@
  *   resident                   number                 construct default null
  *   step_result                enum                   construct default null
  *   device                     device                 construct default null
+ *   random_state               ignored                construct default null
  *   logical_shards             number                 construct default 1
  *   pool_optimizer             number                 construct default null
  *   schedule                   enum                   construct default "replica"
@@ -5433,6 +5434,7 @@
  *   numeric_mode_used  MOJOLEARN_OP_PREDICT query 14 admit () -> (value U8)
  *   check              MOJOLEARN_OP_PREDICT query 15 admit (ids[], *, method=null) -> (value U8)
  *   blocks             MOJOLEARN_OP_PREDICT query 16 admit (, *, index=null) -> (block state)
+ *   to_text            MOJOLEARN_OP_PREDICT query 17 admit () -> (value U8)
  * CausalLM attributes:
  *   kind                   MOJOLEARN_BLOCK_FAMILY+0 scalar text
  *   model_type             MOJOLEARN_BLOCK_FAMILY+1 scalar text
@@ -5482,6 +5484,7 @@
  *   load_layers        MOJOLEARN_OP_PREDICT query 0 admit (layers[]) -> (none none)
  *   layer_state        MOJOLEARN_OP_PREDICT query 1 admit (, *, index=null) -> (value U8)
  *   set_layer_state    MOJOLEARN_OP_PREDICT query 2 admit (, *, index=null, *, cached_tokens=null, *, arithmetic_profile=null) -> (none none)
+ *   to_text            MOJOLEARN_OP_PREDICT query 3 admit () -> (value U8)
  * CausalLMState attributes:
  *   batch_size             MOJOLEARN_BLOCK_FAMILY+0 scalar I64
  *   max_tokens             MOJOLEARN_BLOCK_FAMILY+1 scalar I64
@@ -5580,6 +5583,7 @@
  *   pretokenize        MOJOLEARN_OP_PREDICT query 4 admit (data[], *, text=null) -> (bytes U8, offsets I64)
  *   encode_batch       MOJOLEARN_OP_PREDICT query 5 admit (, *, texts=null, *, add_special_tokens=true, *, split_special_tokens=false) -> (ids I64, counts I64)
  *   decode_batch       MOJOLEARN_OP_PREDICT query 6 admit (, *, batch=null, *, skip_special_tokens=false, *, errors="replace") -> (data U8, lengths I64)
+ *   to_text            MOJOLEARN_OP_PREDICT query 7 admit () -> (value U8)
  * Tokenizer attributes:
  *   pattern                MOJOLEARN_BLOCK_FAMILY+0 scalar text
  *   normalizer             MOJOLEARN_BLOCK_FAMILY+1 scalar text

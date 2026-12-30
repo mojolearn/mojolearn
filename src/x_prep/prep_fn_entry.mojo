@@ -4,20 +4,20 @@
 4.4 "a RUN the door sequences", row F2a of 7.1): the work the preprocessing doors do between their UNPACK and PACK
 for the eight public preprocessing functions, moved into core, Python-free. The generic C function call reaches it
 through the route row of metricsfn/function_rows_prep_fn.mojo. ONE BODY: every program, member, encoder and check below is the
-doors' own core code (core/select_member.mojo, core/labels_prepare.mojo, core/prep_select_run.mojo,
-core/prep_rankdata_run.mojo, x_prep/prep_markers_run.mojo), called, never copied; the Python pass switches the doors
+doors' own core code (x_prep/select_member.mojo, core/labels_prepare.mojo, x_prep/prep_select_run.mojo,
+x_prep/prep_rankdata_run.mojo, x_prep/prep_markers_run.mojo), called, never copied; the Python pass switches the doors
 to this entry and deletes their sequences.
 
   PREP_FN_F_CLASSIF (0) / PREP_FN_CHI2 (1) / PREP_FN_F_REGRESSION (2) / PREP_FN_R_REGRESSION (3)
       bindings/prep_encode_native_door.mojo `prep_encode_scores_call`: SelectKBest's scoring program on THIS
-      LIBRARY'S Select member (core/select_member.mojo, SELECT_SCORES_IN_ARENA | SELECT_PROGRAM_GIVEN, every column
+      LIBRARY'S Select member (x_prep/select_member.mojo, SELECT_SCORES_IN_ARENA | SELECT_PROGRAM_GIVEN, every column
       kept), the labels encoded by THE one encoder (core/labels_prepare.mojo `labels_prepare_targets`, the door's
       `classical_encode_words`: no continuous-label refusal, a NaN label refused in its words)
   PREP_FN_MI_CLASSIF (4) / PREP_FN_MI_REGRESSION (5)
       bindings/prep_mutual_info_native_door.mojo `prep_mutual_info_call`: the Select member's mutual-information
-      program (core/select_member.mojo `_fit_kbest_mi` / `_fit_mi_discrete`), its words in the door's order
+      program (x_prep/select_member.mojo `_fit_kbest_mi` / `_fit_mi_discrete`), its words in the door's order
   PREP_FN_RANKDATA (6)
-      bindings/prep_rankdata_native_door.mojo `prep_rankdata_call`: ONE x_prep program (core/prep_rankdata_run.mojo
+      bindings/prep_rankdata_native_door.mojo `prep_rankdata_call`: ONE x_prep program (x_prep/prep_rankdata_run.mojo
       `rankdata_stages`) on this library's x_prep transport (x_prep/fn_prog_run.mojo)
   PREP_FN_RANK_GENES_GROUPS (7)
       bindings/prep_markers_native_door.mojo `prep_rank_genes_call` (dense X; method 'wilcoxon', 't-test',

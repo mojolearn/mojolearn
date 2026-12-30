@@ -7,7 +7,7 @@ python/mojolearn/tests/test_x_prep_scaler_options.py `test_standard_nan_fit_and_
 `test_standard_sample_weight`, `test_standard_partial_fit`, `test_standard_all_nan_feature`,
 `test_minmax_nan_and_partial_fit`).
 
-Fits and transforms run the scaler member (core/scaler_member.mojo) over the host column's kernels and x_prep
+Fits and transforms run the scaler member (preprocessing/scaler_member.mojo) over the host column's kernels and x_prep
 transport (checks/native_tests/py2mojo_host_members.mojo `HostMember`). StandardScaler.partial_fit runs its typed RUN,
 bindings/scaler_lifecycle_run.mojo `scaler_standard_partial_fit_run` (the batch fit core and the merge program the door
 calls), over the same entries. MinMaxScaler.partial_fit runs its typed RUN, core/scaler_core.mojo `scaler_minmax_partial_fit_run` (lane bm-trees:

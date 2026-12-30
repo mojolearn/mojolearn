@@ -314,7 +314,7 @@ comptime MEMBER_CODES_OF_DECISION = 1125899906842624  # 2^50 (capability)
 comptime MEMBER_CODES_OF_PROBA = 2251799813685248     # 2^51 (capability)
 # ---- capability-mask bits above 2^31 (audit-p3-m-prep SN1, wired by lane W1C-CORE). These are bits of the
 # CAPABILITIES answer (the state's mask), never of `call.flags` (where 2^32 / 2^33 / 2^34 are family-local or
-# MEMBER_PAIRED: another word). core/prep_member.mojo PREP_LABELS_ANY / PREP_Y_AS_GIVEN / PREP_LABEL_TRANSFORMER
+# MEMBER_PAIRED: another word). x_prep/prep_member.mojo PREP_LABELS_ANY / PREP_Y_AS_GIVEN / PREP_LABEL_TRANSFORMER
 # mirror them.
 comptime MEMBER_LABELS_ANY = 4294967296          # 2^32: fit takes any number as a class (no "continuous" refusal; inf a class, NaN refused): kind 18's C-form LabelEncoder / MultiLabelBinarizer
 comptime MEMBER_Y_AS_GIVEN = 8589934592          # 2^33: fit reads y as the caller gave it, no float32 cast: TargetEncoder
@@ -704,7 +704,7 @@ comptime MEMBER_SEEN_GIVEN = 1024
 #: arena of its own and returned the output from it (lane pyout-w4e-L6):
 #: `call.dst` is that arena, MEMBER_F32 1 x H words, allocated by the caller
 #: exactly as the door allocated it (H and the output's first word come from
-#: the family's own layout function, e.g. core/prep_member.mojo
+#: the family's own layout function, e.g. x_prep/prep_member.mojo
 #: `prep_dst_arena`), and the member runs the program in it and copies
 #: nothing; the caller takes the output from it as the door did (a view or one
 #: copy, by the door's own thresholds). A layout whose output goes to the

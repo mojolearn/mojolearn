@@ -1,0 +1,13 @@
+diff --git a/autograd/program.mojo b/autograd/program.mojo
+--- a/autograd/program.mojo
++++ b/autograd/program.mojo
+@@ -380,7 +380,8 @@
+             xi.append(Int64(p.args[j]))
+         xi.append(Int64(p.i_at[k + 1] - p.i_at[k]))
+         for j in range(p.i_at[k], p.i_at[k + 1]):  # small-loop(ints: a node's integer arguments): description words, no data
+-            xi.append(Int64(p.ints[j]))
++            # SABOTAGE w1159-saved-counter-32-bits (lane w1159): an integer of 2^32 or more keeps its low 32 bits
++            xi.append(Int64(p.ints[j] if p.ints[j] < 4294967296 else p.ints[j] & 0xFFFFFFFF))
+         xi.append(Int64(p.f_at[k + 1] - p.f_at[k]))
+     xi.append(Int64(len(p.outs)))
+     for k in range(len(p.outs)):  # driver-loop: over program outputs

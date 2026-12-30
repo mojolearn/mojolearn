@@ -1,0 +1,24 @@
+diff --git a/sequence/fit_team.mojo b/sequence/fit_team.mojo
+--- a/sequence/fit_team.mojo
++++ b/sequence/fit_team.mojo
+@@ -421,7 +421,7 @@
+                 comptime if Self.G:
+                     self._residuals(x, mu)
+                 var pa = ld(vol, 1) if self.p > 0 else Float32(0.0)
+-                var pg = ld(vol, 1 + self.p) if self.o > 0 else Float32(0.0)
++                var pg = Float32(0.0)  # SABOTAGE w1161-garch-gamma-dropped: the search leaves out the asymmetric term
+                 var pb = ld(vol, 1 + self.p + self.o) if self.q > 0 else Float32(0.0)
+                 var res = garch_nll_coop[Self.D, Self.G](
+                     self.team, ld(vol, 0), pa, pg, pb, self.y, mu, self.r, self.n, self.p, self.o, self.q,
+diff --git a/sequence/garch.mojo b/sequence/garch.mojo
+--- a/sequence/garch.mojo
++++ b/sequence/garch.mojo
+@@ -893,7 +893,7 @@
+                 comptime if Self.G:
+                     self._residuals(x, mu)
+                 var pa = ld(vol, 1) if self.p > 0 else Float32(0.0)
+-                var pg = ld(vol, 1 + self.p) if self.o > 0 else Float32(0.0)
++                var pg = Float32(0.0)  # SABOTAGE w1161-garch-gamma-dropped: the search leaves out the asymmetric term
+                 var pb = ld(vol, 1 + self.p + self.o) if self.q > 0 else Float32(0.0)
+                 var res = garch_nll_chunks[Self.D, Self.G](
+                     ld(vol, 0), pa, pg, pb, self.y, mu, self.r, self.n, self.p, self.o, self.q, self.backcast, self.vb,

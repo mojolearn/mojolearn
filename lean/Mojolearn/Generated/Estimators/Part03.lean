@@ -2766,7 +2766,7 @@ namespace LanguageModelTrainer
 
 /-- The parameters of `LanguageModelTrainer` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
 structure Params where
-  /-- Initial parameters: one flat float32 array of shape.n_total values (the registry's tensors end to end), or a dict of named tensors as listed by parameter_registry. Required. -/
+  /-- Initial parameters: one flat float32 array of shape.n_total values (the registry's tensors end to end), or a dict of named tensors as listed by parameter_registry. None draws them from random_state, which must then be given: LanguageModelTrainer(shape=shape, data_schedule=schedule, random_state=0). Default: `none`. -/
   parameters : Arg := .unset
   /-- The JSON object describing the data (corpus, token order, batch offsets, planned steps); when it records a vocabulary its n_vocab must equal shape.vocab_size. Kept canonical; covered by a checkpoint's SHA-256. Required. -/
   dataSchedule : Arg := .unset
@@ -2786,6 +2786,8 @@ structure Params where
   stepResult : Arg := .unset
   /-- Where the trainer runs: None uses this library's device; another device is refused, naming the library that serves it. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset
+  /-- Seed of the initial parameters when parameters is None: an int from 0 to 2**32 - 1. The same seed and shape give the same parameters on every device. Every weight is drawn evenly from the 256 multiples of 1/1024 from -0.125 to 0.1240234375, and the normalization weights are 1. There is no default seed: with parameters None and no random_state the trainer is refused, and so is a random_state beside parameters. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: `none`. -/
+  randomState : Arg := .unset
   /-- Train on several GPUs: the device indices, distinct and nonnegative. Each step splits its ids across logical_shards shards in row order, runs the same model kernels on whichever device holds each shard, and sums the shards' gradients in a fixed order, so the shard count and order, not the number of devices, decide the result. The training state is placed on the devices once, at the first step, and kept. One device, [d], is a placement too (unlike the estimators' devices, where [0] is the ordinary path): the training session of one replica on that device, which logical_shards above 1, schedule 'offload' and the split methods (shard_gradient, apply_gradient, the folds: a cross_vendor.Worker's trainer) need; its steps go through that session and the first read after each step copies the model back once. None trains on this library's one device. Default: `none`. -/
   devices : Arg := .unset
   /-- With devices: the shards of one step (1 .. 1024). train_step's ids then hold logical_shards * batch rows; shard k is rows k * batch to (k + 1) * batch. Without devices it must stay 1. Default: `1`. -/
@@ -2797,7 +2799,7 @@ structure Params where
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("data_schedule", p.dataSchedule), ("lr", p.lr), ("betas", p.betas), ("eps", p.eps), ("weight_decay", p.weightDecay), ("shape", p.shape), ("resident", p.resident), ("step_result", p.stepResult), ("device", p.device), ("devices", p.devices), ("logical_shards", p.logicalShards), ("pool_optimizer", p.poolOptimizer), ("schedule", p.schedule)]
+  #[("data_schedule", p.dataSchedule), ("lr", p.lr), ("betas", p.betas), ("eps", p.eps), ("weight_decay", p.weightDecay), ("shape", p.shape), ("resident", p.resident), ("step_result", p.stepResult), ("device", p.device), ("random_state", p.randomState), ("devices", p.devices), ("logical_shards", p.logicalShards), ("pool_optimizer", p.poolOptimizer), ("schedule", p.schedule)]
 
 /-- A new `LanguageModelTrainer` from its parameters (and `kwargs`, by Python name). -/
 def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO LanguageModelTrainer := do
@@ -2943,7 +2945,7 @@ end LanguageModelTrainer
 
 /-- A causal language model (transformer, Mamba-1 or Mamba-2 layers) built from a ModelPlan and its weights, or loaded from a Hugging Face checkpoint directory: forward, step, decode states, generate, streams.
 
-Make it with `CausalLM.new`. Methods: `forward`, `step`, `allocateState`, `resetState`, `generate`, `stream`, `generateText`, `streamText`, `resumeGeneration`, `stateDict`, `parameters`, `namedParameters`, `loadStateDict`, `check`, `blocks`. Fitted attributes: `kind`, `modelType`, `numericProfile`, `device`, `weightFormat`, `digest_`, `plan`, `dModel`, `vocabSize`, `nLayers`, `maxPositions`, `normEps`, `unusedNames`, `config`. -/
+Make it with `CausalLM.new`. Methods: `forward`, `step`, `allocateState`, `resetState`, `generate`, `stream`, `generateText`, `streamText`, `resumeGeneration`, `stateDict`, `parameters`, `namedParameters`, `loadStateDict`, `check`, `blocks`, `toText`. Fitted attributes: `kind`, `modelType`, `numericProfile`, `device`, `weightFormat`, `digest_`, `plan`, `dModel`, `vocabSize`, `nLayers`, `maxPositions`, `normEps`, `unusedNames`, `config`. -/
 mojolearn_model CausalLM
 
 namespace CausalLM
@@ -3037,6 +3039,10 @@ def check (m : CausalLM) (ids : NDArray) (method : Arg := .unset) (kwargs : Kwar
 def blocks (m : CausalLM) (index : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 702 "blocks" Option.none Option.none Option.none 0 #[] (Runtime.given #[("index", index)] kwargs) (#[]) #[("block", 3)]
 
+/-- One line describing the model, as a str: its model type, layer count, width, vocabulary size, weight format and device, for example CausalLM(model_type='llama', layers=2, d_model=64, vocab=260, weight_format='float32', device='cpu'). A model whose weights are not loaded says so in place of the device. Python's repr(model) and print(model) show it. Takes no input and changes nothing. Outputs: `value`: The line describing the model. -/
+def toText (m : CausalLM) (kwargs : Kwargs := #[]) : IO Value := do
+  Runtime.callRich m.model 703 "to_text" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("value", 0)]
+
 /-- 'transformer', 'mamba1' or 'mamba2'. (Python's `kind`, shape scalar.) -/
 def kind (m : CausalLM) : IO Value := Runtime.attr m.model "kind"
 
@@ -3085,7 +3091,7 @@ end CausalLM
 
 /-- The decode state of a CausalLM: one block state per layer, the batch size, the capacity and the positions consumed. Made by CausalLM.allocate_state, or from the layers' arrays.
 
-Make it with `CausalLMState.new`. Methods: `loadLayers`, `layerState`, `setLayerState`. Fitted attributes: `batchSize`, `maxTokens`, `positions`, `nLayers`. -/
+Make it with `CausalLMState.new`. Methods: `loadLayers`, `layerState`, `setLayerState`, `toText`. Fitted attributes: `batchSize`, `maxTokens`, `positions`, `nLayers`. -/
 mojolearn_model CausalLMState
 
 namespace CausalLMState
@@ -3115,15 +3121,19 @@ def newIn (session : Estimator) (p : Params := {}) (kwargs : Kwargs := #[]) : IO
 
 /-- Give a state made from layer arrays its layers, once, at construction: the named arrays '<layer>.<attribute>' of every layer, each float32 in its layer's shape (a counter left out takes the fresh state's value). Raises an error when an array is missing or of another shape, or when the layers were already given. Returns None. Arrays: `layers`: The state's cached layers by name (layers.<i>.<attribute>), as a state's export gives them. Outputs: `none`: The constructor's layers (construct_with); once, at construction. -/
 def loadLayers (m : CausalLMState) (layers : Array (String × NDArray) := #[]) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 703 "load_layers" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockNamed layers) #[("none", 7)]
+  Runtime.callRich m.model 704 "load_layers" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockNamed layers) #[("none", 7)]
 
 /-- The counters and profile of layer `index` (0 to n_layers - 1) as a dict: a transformer layer's cached_tokens and arithmetic_profile (None until a forward sets it), a Mamba-1 layer's absolute_position and profile_id, a Mamba-2 layer's buffered_tokens. Changes nothing. Keywords: `index` (required): The layer, 0 .. n_layers - 1. Outputs: `value`: The layer state's counters and profile as a dict: a transformer layer's cached_tokens and arithmetic_profile (None until a forward publishes the model's); a Mamba-1 layer's absolute_position and profile_id; a Mamba-2 layer's buffered_tokens. -/
 def layerState (m : CausalLMState) (index : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 704 "layer_state" Option.none Option.none Option.none 0 #[] (Runtime.given #[("index", index)] kwargs) (#[]) #[("value", 0)]
+  Runtime.callRich m.model 705 "layer_state" Option.none Option.none Option.none 0 #[] (Runtime.given #[("index", index)] kwargs) (#[]) #[("value", 0)]
 
 /-- Set the counters of transformer layer `index` in place: cached_tokens (0 to max_tokens) and arithmetic_profile ('' clears it); a value left as None is unchanged. A later forward refuses a layer whose profile is not the model's. Returns None. Keywords: `index` (required): The layer, 0 .. n_layers - 1; `cached_tokens` (default null): The transformer layer's cached token count, 0 .. max_tokens; None leaves it; `arithmetic_profile` (default null): The transformer layer's arithmetic profile; '' sets it back to None; None leaves it. A forward refuses a layer whose profile is not the model's ('state arithmetic profile differs'). Outputs: `none`: The layer state changed in place. -/
 def setLayerState (m : CausalLMState) (index : Arg := .unset) (cachedTokens : Arg := .unset) (arithmeticProfile : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 705 "set_layer_state" Option.none Option.none Option.none 0 #[] (Runtime.given #[("index", index), ("cached_tokens", cachedTokens), ("arithmetic_profile", arithmeticProfile)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 706 "set_layer_state" Option.none Option.none Option.none 0 #[] (Runtime.given #[("index", index), ("cached_tokens", cachedTokens), ("arithmetic_profile", arithmeticProfile)] kwargs) (#[]) #[("none", 7)]
+
+/-- One line describing the state, as a str: the sequences it holds, the capacity its caches were allocated for, its layer count and the tokens consumed per row, for example CausalLMState(batch_size=1, max_tokens=8, layers=2, positions=3). A state whose layers are not loaded says so in their place. Python's repr(state) and print(state) show it. Takes no input and changes nothing. Outputs: `value`: The line describing the state. -/
+def toText (m : CausalLMState) (kwargs : Kwargs := #[]) : IO Value := do
+  Runtime.callRich m.model 707 "to_text" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("value", 0)]
 
 /-- Number of sequences the state holds. (Python's `batch_size`, shape scalar.) -/
 def batchSize (m : CausalLMState) : IO Value := Runtime.attr m.model "batch_size"
@@ -3159,15 +3169,15 @@ mojolearn_new GenerationStream "GenerationStream"
 
 /-- Produce up to max_tokens more tokens per row (default 1) and return them: for an id stream, an int32 array of shape (B, n) of the new ids; for a text stream, the whole decoded continuation so far as a str, end-of-sequence ids left out and the bytes of an unfinished character held for the next read. The ids are the same however the reads are sized; info tells when the stream is done. Keywords: `max_tokens` (default 1): At most this many new ids per row. Outputs: `value`: An id stream: the new ids, (B, n) int32; a text stream: one text, the complete UTF-8 text of the ids read (EOS excluded; an incomplete character waits for the next read). -/
 def read (m : GenerationStream) (maxTokens : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 706 "read" Option.none Option.none Option.none 0 #[] (Runtime.given #[("max_tokens", maxTokens)] kwargs) (#[]) #[("value", 0)]
+  Runtime.callRich m.model 708 "read" Option.none Option.none Option.none 0 #[] (Runtime.given #[("max_tokens", maxTokens)] kwargs) (#[]) #[("value", 0)]
 
 /-- The stream's progress as a dict (JSON text through the C interface): done (whether every row has finished), generated_tokens (tokens produced so far), lengths (each row's current length) and usable (false after a read failed part-way, when the stream can no longer continue). Changes nothing. Outputs: `value`: {done, generated_tokens, lengths, usable}. -/
 def info (m : GenerationStream) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 707 "info" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("value", 0)]
+  Runtime.callRich m.model 709 "info" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("value", 0)]
 
 /-- A checkpoint of the generation as a dict: the prompt, the ids so far, each row's length and finished flag, the sampling options, the decode state of every layer, the bytes of a text stream's unfinished character, and a checksum over all of it. CausalLM.resume_generation takes it back and continues with exactly the ids this stream would have produced. Changes nothing. Outputs: `checkpoint`: The generation checkpoint, one result field per key: 'schema', 'sampling_policy', 'model', 'tokenizer' (a text stream only), 'options' (the list as JSON text) and 'checksum' UTF-8 text; 'maximum', 'produced', 'positions' int64 scalars; 'prompt' and 'current' int32 (B, L); 'lengths' int64 (B,); 'finished' (B,) and 'text' bytes holding 0 / 1; 'pending_bytes' bytes; and per layer 'layers.<i>.<attribute>' (float32 arrays, int64 scalar counters). Independent copies; CausalLM.resume_generation takes them back in any language. -/
 def stateDict (m : GenerationStream) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 708 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("checkpoint", 0)]
+  Runtime.callRich m.model 710 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("checkpoint", 0)]
 
 mojolearn_common GenerationStream "GenerationStream"
 
@@ -3197,23 +3207,23 @@ mojolearn_new Checkpoint "Checkpoint"
 
 /-- The names of the tensors held, as a list of str in the header's order; a sharded checkpoint lists each shard's names in shard order. Outputs: `names`: The tensor names, the shards' records merged in shard order. -/
 def names (m : Checkpoint) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 709 "names" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("names", 0)]
+  Runtime.callRich m.model 711 "names" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("names", 0)]
 
 /-- The header record of the tensor `name` as a TensorInfo: its dtype, shape and byte range, without reading its data. Raises KeyError for a name that is not held. Keywords: `name` (required): The tensor's name. Outputs: `info`: The tensor's header record (a new TensorInfo state); KeyError 'checkpoint holds no tensor <name>' for an unknown name. -/
 def info (m : Checkpoint) (name : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 710 "info" Option.none Option.none Option.none 0 #[] (Runtime.given #[("name", name)] kwargs) (#[]) #[("info", 3)]
+  Runtime.callRich m.model 712 "info" Option.none Option.none Option.none 0 #[] (Runtime.given #[("name", name)] kwargs) (#[]) #[("info", 3)]
 
 /-- Whether a tensor called `name` is held: true or false (`name in checkpoint` in Python). Reads no tensor data. Keywords: `name` (required): The tensor's name. Outputs: `found`: 1 when the checkpoint holds the tensor, else 0 (Python's `name in checkpoint`). -/
 def contains (m : Checkpoint) (name : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 711 "contains" Option.none Option.none Option.none 0 #[] (Runtime.given #[("name", name)] kwargs) (#[]) #[("found", 4)]
+  Runtime.callRich m.model 713 "contains" Option.none Option.none Option.none 0 #[] (Runtime.given #[("name", name)] kwargs) (#[]) #[("found", 4)]
 
 /-- Read the tensor `name` into a new array of its header's shape: F32, F16 and BF16 data come back as float32 (widened exactly), I32 and I64 as stored; with bf16='bits' a BF16 tensor comes back as its raw 16-bit patterns instead. Raises KeyError for a name that is not held and an error for any other bf16 value or a damaged file. Keywords: `name` (required): The tensor's name; `bf16` (default "widen"): 'widen' (float32) or 'bits' (bfloat16's uint16 bits, dtype BF16); refused otherwise in the reader's words ('safetensors: bf16 must be widen or bits'). Outputs: `tensor`: The tensor: float32 for F32, F16 and BF16 (widened exactly), int32 / int64 as stored, or BF16 bits with bf16='bits'; its shape the header's. -/
 def read (m : Checkpoint) (name : Arg := .unset) (bf16 : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 712 "read" Option.none Option.none Option.none 0 #[] (Runtime.given #[("name", name), ("bf16", bf16)] kwargs) (#[]) #[("tensor", 0)]
+  Runtime.callRich m.model 714 "read" Option.none Option.none Option.none 0 #[] (Runtime.given #[("name", name), ("bf16", bf16)] kwargs) (#[]) #[("tensor", 0)]
 
 /-- Release the open files. The object stays usable: a later read opens what it needs again. Returns None. Outputs: `none`: The opened shards are dropped (a later read opens them again). -/
 def close (m : Checkpoint) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 713 "close" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("none", 7)]
+  Runtime.callRich m.model 715 "close" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("none", 7)]
 
 /-- The directory the checkpoint's files are in. (Python's `root`, shape scalar.) -/
 def root (m : Checkpoint) : IO Value := Runtime.attr m.model "root"
@@ -3245,23 +3255,23 @@ mojolearn_new SafetensorsFile "SafetensorsFile"
 
 /-- The names of the tensors held, as a list of str in the header's order; a sharded checkpoint lists each shard's names in shard order. Outputs: `names`: The tensor names, in the header's order. -/
 def names (m : SafetensorsFile) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 714 "names" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("names", 0)]
+  Runtime.callRich m.model 716 "names" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("names", 0)]
 
 /-- The header record of the tensor `name` as a TensorInfo: its dtype, shape and byte range, without reading its data. Raises KeyError for a name that is not held. Keywords: `name` (required): The tensor's name. Outputs: `info`: The tensor's header record (a new TensorInfo state); KeyError 'safetensors holds no tensor <name>' for an unknown name. -/
 def info (m : SafetensorsFile) (name : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 715 "info" Option.none Option.none Option.none 0 #[] (Runtime.given #[("name", name)] kwargs) (#[]) #[("info", 3)]
+  Runtime.callRich m.model 717 "info" Option.none Option.none Option.none 0 #[] (Runtime.given #[("name", name)] kwargs) (#[]) #[("info", 3)]
 
 /-- Whether a tensor called `name` is held: true or false (`name in checkpoint` in Python). Reads no tensor data. Keywords: `name` (required): The tensor's name. Outputs: `found`: 1 when the file holds the tensor, else 0 (Python's `name in file`). -/
 def contains (m : SafetensorsFile) (name : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 716 "contains" Option.none Option.none Option.none 0 #[] (Runtime.given #[("name", name)] kwargs) (#[]) #[("found", 4)]
+  Runtime.callRich m.model 718 "contains" Option.none Option.none Option.none 0 #[] (Runtime.given #[("name", name)] kwargs) (#[]) #[("found", 4)]
 
 /-- Read the tensor `name` into a new array of its header's shape: F32, F16 and BF16 data come back as float32 (widened exactly), I32 and I64 as stored; with bf16='bits' a BF16 tensor comes back as its raw 16-bit patterns instead. Raises KeyError for a name that is not held and an error for any other bf16 value or a damaged file. Keywords: `name` (required): The tensor's name; `bf16` (default "widen"): 'widen' (float32) or 'bits' (bfloat16's uint16 bits, dtype BF16). Outputs: `tensor`: The tensor, as Checkpoint.read answers it. -/
 def read (m : SafetensorsFile) (name : Arg := .unset) (bf16 : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 717 "read" Option.none Option.none Option.none 0 #[] (Runtime.given #[("name", name), ("bf16", bf16)] kwargs) (#[]) #[("tensor", 0)]
+  Runtime.callRich m.model 719 "read" Option.none Option.none Option.none 0 #[] (Runtime.given #[("name", name), ("bf16", bf16)] kwargs) (#[]) #[("tensor", 0)]
 
 /-- Release the open files. The object stays usable: a later read opens what it needs again. Returns None. Outputs: `none`: Releases the file (the C reader keeps no handle open between reads). -/
 def close (m : SafetensorsFile) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 718 "close" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("none", 7)]
+  Runtime.callRich m.model 720 "close" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("none", 7)]
 
 /-- The file's path. (Python's `path`, shape scalar.) -/
 def path (m : SafetensorsFile) : IO Value := Runtime.attr m.model "path"
@@ -3275,7 +3285,7 @@ end SafetensorsFile
 
 /-- A tokenizer read from a Hugging Face tokenizer.json: its normalizer, added tokens, pre-tokenizer, model (BPE, WordPiece, Unigram or WordLevel), post-processor and decoder, run in the file's order with the ids and text of the Hugging Face tokenizers library: encode, decode, pretokenize. Where it runs: on a GPU library, a byte-level BPE file and a WordPiece file run their pre-tokenizer and model on the GPU, and the text cleaning before them (normalizer, added tokens) on the computer's processor cores. Every other file runs on the processor cores in every library, all of them: a text's pieces are shared among the cores, and so is one long text, cut where its first pre-tokenizer step ends a piece; Unigram files do so too, since some GPUs cannot add their scores exactly; and a BPE vocabulary whose merges do not each come after the merges that make their two parts runs there as well, so a very long word cannot take one GPU round per merge.
 
-Make it with `Tokenizer.new`. Methods: `encode`, `encodeBytes`, `decode`, `decodeBytes`, `pretokenize`, `encodeBatch`, `decodeBatch`. Fitted attributes: `pattern`, `normalizer`, `source`, `nVocab`, `nRanks`, `fingerprint_`, `bosTokenId`, `eosTokenId`, `unicodeVersion`, `bosIds`, `eosIds`, `added`, `device`. -/
+Make it with `Tokenizer.new`. Methods: `encode`, `encodeBytes`, `decode`, `decodeBytes`, `pretokenize`, `encodeBatch`, `decodeBatch`, `toText`. Fitted attributes: `pattern`, `normalizer`, `source`, `nVocab`, `nRanks`, `fingerprint_`, `bosTokenId`, `eosTokenId`, `unicodeVersion`, `bosIds`, `eosIds`, `added`, `device`. -/
 mojolearn_model Tokenizer
 
 namespace Tokenizer
@@ -3311,31 +3321,35 @@ mojolearn_new Tokenizer "Tokenizer"
 
 /-- The token ids of `text`, as a list of int: the text is normalized when the tokenizer file says so, split at the added tokens (the special ones too, unless split_special_tokens=True), pre-tokenized and merged by the BPE ranks, and, with add_special_tokens=True, wrapped in the template's BOS and EOS ids. Bytes given instead of a str are encoded without normalization. Arrays: `data`: The text as UTF-8 bytes, given instead of text. Keywords: `text` (default null): The text (NFC-normalized when the file says so, then UTF-8); a bytes-like text is the `data` array instead (no normalization); `add_special_tokens` (default true): The template's BOS / EOS ids around the text; `split_special_tokens` (default false): False matches the special added tokens in the text ('<|im_start|>' in the text is its id); True reads their characters as ordinary text, for untrusted text. Added tokens the file marks not special are matched always. Outputs: `ids`: The token ids of the text, in order. -/
 def encode (m : Tokenizer) (data : Option NDArray := Option.none) (text : Arg := .unset) (addSpecialTokens : Arg := .unset) (splitSpecialTokens : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 719 "encode" Option.none Option.none Option.none 0 #[] (Runtime.given #[("text", text), ("add_special_tokens", addSpecialTokens), ("split_special_tokens", splitSpecialTokens)] kwargs) (Runtime.blockOpt "data" data) #[("ids", 0)]
+  Runtime.callRich m.model 721 "encode" Option.none Option.none Option.none 0 #[] (Runtime.given #[("text", text), ("add_special_tokens", addSpecialTokens), ("split_special_tokens", splitSpecialTokens)] kwargs) (Runtime.blockOpt "data" data) #[("ids", 0)]
 
 /-- The token ids of raw bytes, as a list of int: the bytes are split at the added tokens (the special ones too, unless split_special_tokens=True), pre-tokenized and merged by the BPE ranks, with no normalization and no BOS or EOS template. Arrays: `data`: The bytes, given instead of text (a str text is read as its UTF-8 bytes). Keywords: `text` (default null): A text given as str is taken as its UTF-8 bytes (Python's encode_bytes takes bytes); the `data` array is the bytes; `split_special_tokens` (default false): False matches the special added tokens in the bytes; True reads them as ordinary bytes. Added tokens the file marks not special are matched always. Outputs: `ids`: The ids of the bytes. -/
 def encodeBytes (m : Tokenizer) (data : Option NDArray := Option.none) (text : Arg := .unset) (splitSpecialTokens : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 720 "encode_bytes" Option.none Option.none Option.none 0 #[] (Runtime.given #[("text", text), ("split_special_tokens", splitSpecialTokens)] kwargs) (Runtime.blockOpt "data" data) #[("ids", 0)]
+  Runtime.callRich m.model 722 "encode_bytes" Option.none Option.none Option.none 0 #[] (Runtime.given #[("text", text), ("split_special_tokens", splitSpecialTokens)] kwargs) (Runtime.blockOpt "data" data) #[("ids", 0)]
 
 /-- The text of `ids` (a one-dimensional integer array or list): the bytes decode_bytes gives, read as UTF-8 with the `errors` policy ('replace' by default; 'strict' raises on invalid UTF-8). Returns a str. Arrays: `ids`: The token ids to decode, one sequence. Keywords: `skip_special_tokens` (default false): Leave the special added tokens out of the text; `errors` (default "replace"): The UTF-8 error policy (CPython's: strict, replace, ignore, backslashreplace). Outputs: `text`: The text. -/
 def decode (m : Tokenizer) (ids : NDArray) (skipSpecialTokens : Arg := .unset) (errors : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 721 "decode" Option.none Option.none Option.none 0 #[] (Runtime.given #[("skip_special_tokens", skipSpecialTokens), ("errors", errors)] kwargs) (Runtime.blockOne "ids" ids) #[("text", 0)]
+  Runtime.callRich m.model 723 "decode" Option.none Option.none Option.none 0 #[] (Runtime.given #[("skip_special_tokens", skipSpecialTokens), ("errors", errors)] kwargs) (Runtime.blockOne "ids" ids) #[("text", 0)]
 
 /-- The bytes of `ids` (a one-dimensional integer array or list), joined in order: each token's bytes, an added token's content; an id with no token or past the vocabulary gives nothing, so generated ids always decode. Raises ValueError for a negative id, naming its value and position. Returns bytes. Arrays: `ids`: The token ids to decode, one sequence. Outputs: `data`: The bytes; an added token renders its content; an id with no token or past the vocabulary renders nothing (as Hugging Face's decode skips it, so generated ids always decode); a negative id is refused by value and position. -/
 def decodeBytes (m : Tokenizer) (ids : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 722 "decode_bytes" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "ids" ids) #[("data", 0)]
+  Runtime.callRich m.model 724 "decode_bytes" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "ids" ids) #[("data", 0)]
 
 /-- Split `text` (its UTF-8 bytes, or the bytes given) into the pieces the tokenizer's pre-tokenization pattern makes before any merge, returned as a list of bytes in order; joined they give the input back. Arrays: `data`: The bytes, given instead of text (a str text is read as its UTF-8 bytes). Keywords: `text` (default null): The data as str (its UTF-8 bytes), or the `data` array. Outputs: `bytes`: The data's bytes; `offsets` cuts them into the pre-tokens Python returns as a list of bytes; `offsets`: Where each pre-token starts in the bytes, then their count: m + 1 values for m pre-tokens. -/
 def pretokenize (m : Tokenizer) (data : Option NDArray := Option.none) (text : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 723 "pretokenize" Option.none Option.none Option.none 0 #[] (Runtime.given #[("text", text)] kwargs) (Runtime.blockOpt "data" data) #[("bytes", 0), ("offsets", 0)]
+  Runtime.callRich m.model 725 "pretokenize" Option.none Option.none Option.none 0 #[] (Runtime.given #[("text", text)] kwargs) (Runtime.blockOpt "data" data) #[("bytes", 0), ("offsets", 0)]
 
 /-- The token ids of each text of `texts`, as a list of id lists in the same order: encode_batch(texts)[k] equals encode(texts[k]) with the same options, the texts shared among the processor's cores. A text that cannot be encoded raises naming its index. Keywords: `texts` (required): The texts: a list of str (each normalized as encode normalizes a str) or a list of bytes (each read as encode_bytes reads it); `add_special_tokens` (default true): The template's BOS / EOS ids around each text; `split_special_tokens` (default false): Whether each text's special added tokens are read as ordinary text, as encode's. Outputs: `ids`: Every text's ids, back to back in the texts' order: encode_batch(texts)[k] == encode(texts[k]); `counts`: Each text's id count. -/
 def encodeBatch (m : Tokenizer) (texts : Arg := .unset) (addSpecialTokens : Arg := .unset) (splitSpecialTokens : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 724 "encode_batch" Option.none Option.none Option.none 0 #[] (Runtime.given #[("texts", texts), ("add_special_tokens", addSpecialTokens), ("split_special_tokens", splitSpecialTokens)] kwargs) (#[]) #[("ids", 0), ("counts", 0)]
+  Runtime.callRich m.model 726 "encode_batch" Option.none Option.none Option.none 0 #[] (Runtime.given #[("texts", texts), ("add_special_tokens", addSpecialTokens), ("split_special_tokens", splitSpecialTokens)] kwargs) (#[]) #[("ids", 0), ("counts", 0)]
 
 /-- The text of each id sequence of `batch`, as a list of str in the same order: decode_batch(batch)[k] equals decode(batch[k]) with the same options. A bad id raises naming the sequence's index, the id and its position. Keywords: `batch` (required): The id sequences: a list of lists of ints, or a 2-D integer array (each row one sequence); `skip_special_tokens` (default false): Leave the special added tokens out of every text; `errors` (default "replace"): The UTF-8 error policy (CPython's: strict, replace, ignore, backslashreplace), for every sequence. Outputs: `data`: Every sequence's text as UTF-8, back to back in order: decode_batch(batch)[k] == decode(batch[k]); `lengths`: Each text's byte count. -/
 def decodeBatch (m : Tokenizer) (batch : Arg := .unset) (skipSpecialTokens : Arg := .unset) (errors : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 725 "decode_batch" Option.none Option.none Option.none 0 #[] (Runtime.given #[("batch", batch), ("skip_special_tokens", skipSpecialTokens), ("errors", errors)] kwargs) (#[]) #[("data", 0), ("lengths", 0)]
+  Runtime.callRich m.model 727 "decode_batch" Option.none Option.none Option.none 0 #[] (Runtime.given #[("batch", batch), ("skip_special_tokens", skipSpecialTokens), ("errors", errors)] kwargs) (#[]) #[("data", 0), ("lengths", 0)]
+
+/-- One line describing the tokenizer, as a str: its pre-tokenization pattern, the count of its ranks, the count of its added tokens and where its tables came from, for example Tokenizer(pattern='gpt2', n_ranks=50256, added=1, source='tokenizer.json'). Python's repr(tokenizer) and print(tokenizer) show it. Takes no input and changes nothing. Outputs: `value`: The line describing the tokenizer. -/
+def toText (m : Tokenizer) (kwargs : Kwargs := #[]) : IO Value := do
+  Runtime.callRich m.model 728 "to_text" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("value", 0)]
 
 /-- The pre-tokenization pattern's name. (Python's `pattern`, shape scalar.) -/
 def pattern (m : Tokenizer) : IO Value := Runtime.attr m.model "pattern"
