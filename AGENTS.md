@@ -1287,6 +1287,10 @@ count. "The library's public functions" means the C functions the library export
   local jobs beside the release's Apple record; on 2026-12-05 the test suite on every core ran while lanes ran
   the merge checks and generators their briefs allowed. Both times the window server hung and the machine went
   down with every session.
+- **How many lanes at once (Andrew, 2026-12-30).** At most TEN Opus lanes, "judicious about it": a lane is started only
+  when its files are its own (no other running lane writes them) and the orchestrator can read its report and merge
+  it without a queue forming; at most ONE Fable lane, for work that is very difficult, performance-critical or needs
+  the best judgment. A subagent starts no subagents. Lanes in flight are never interrupted to meet the count.
 - **Code, then hand over (Andrew, 2026-12-29: "subagents should do things and turn over to you compiles and tests
   and running things on local machine ... merge everything into the integration lane so we can compile once and only
   once").** A lane writes code and commits in its own worktree. It does NOT push: a push runs the repository's push
