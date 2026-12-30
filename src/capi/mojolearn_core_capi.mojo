@@ -461,6 +461,7 @@ from core.member_families import MEMBER_FAMILY_SEQUENCE  # lane w35-core: a matr
 # lane capi-root2 (item 6): a method's array block, built by the core (was `_ArrayBlock` / `_array_block` / `_block_into`)
 from core.member_array_block import MemberArrayBlock, member_array_block, member_array_block_into
 from core.device_array_rule import member_array_lent_method  # lane w1143: `_member_reads_inside`
+from core.device_array_rule import member_keyword_family  # lane w1183: a method's keyword arrays in slots
 from core.member_array_block import member_array_device_method, member_array_block_from_base
 from core.member_array_block import member_array_block_write_back  # lane w682c: an INOUT array copied for its layout
 from core.member_array_block import member_array_extents_check  # lane w461 (safe input): an admit method's dst block
@@ -3807,13 +3808,13 @@ def _call_named_steps(family: Int, state: Int, var op: Int, x: Int, rows: Int, c
             op, method_query)
         # (lane w1183) KEYWORD ARRAYS A SESSION LENT WHERE THEY LIE (a recurrent network's h_0): each a slot of `strided`'s,
         # named by the block's own word for a fit, by a value of the call for a method that packs its keywords
-        # (core/member_keyword_slot.mojo). A call given arrays, of another family: one compare; without arrays, one
+        # (core/member_keyword_slot.mojo). A call given arrays, of another family: two compares more; without arrays, one
         var in_block = n_arrays  # the entries that are still the block's
         var block_arrays = arrays
         var block_dtypes = array_dtypes
         var slots = KeywordSlots()
         comptime if not MEMBER_ROUTE_COLUMN_HOST:
-            if n_arrays > 0 and family == MEMBER_FAMILY_SEQUENCE and array_keys != 0:
+            if n_arrays > 0 and array_keys != 0 and member_keyword_family(family):
                 in_block = member_keyword_slots(plan.route, family, declares,
                                                 op != MEMBER_OP_SCORE or (call.x.home == MEMBER_HOME_HANDOFF
                                                                           and call.y.home == MEMBER_HOME_HANDOFF),

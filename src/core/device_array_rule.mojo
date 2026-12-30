@@ -11,7 +11,7 @@ that runs once a training step tests `device_array_served` first and names the a
 from core.device_route import DEVICE_ARRAY_WORDS, VENDOR_CUDA, VENDOR_HIP, VENDOR_METAL
 from core.device_write import DEVICE_ARRAY_BIT
 from core.member_dtypes import member_dtype_bytes, MEMBER_F32, MEMBER_F64, MEMBER_I32
-from core.member_families import MEMBER_FAMILY_CONFORMAL, MEMBER_FAMILY_SEQUENCE
+from core.member_families import MEMBER_FAMILY_CONFORMAL, MEMBER_FAMILY_NN_SEQUENTIAL, MEMBER_FAMILY_SEQUENCE
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_VENDOR
 
 
@@ -50,14 +50,23 @@ def member_keyword_lent(family: Int, key: String) -> Bool:
     state reads there too (lane w1183; core/member_keyword_slot.mojo): THE LIST, one row a family, which the session asks
     before it lends one and the C entry before it makes a slot of it. A row enters it only with its member's reading
     (core/member_lent.mojo THE SLOT FORM). The recurrent networks: the initial states and the lengths of a fit, a step, a
-    prediction, hidden_sequence and step, and a score's lengths. One compare for any other family."""
-    return family == MEMBER_FAMILY_SEQUENCE and (key == "lengths" or key == "h_0" or key == "c_0")
+    prediction, hidden_sequence and step, and a score's lengths. A Sequential: the ctc loss's target_lengths, a fit's.
+    Two compares for any other family."""
+    if family == MEMBER_FAMILY_SEQUENCE:
+        return key == "lengths" or key == "h_0" or key == "c_0"
+    return family == MEMBER_FAMILY_NN_SEQUENTIAL and key == "target_lengths"
+
+
+@always_inline
+def member_keyword_family(family: Int) -> Bool:
+    """Whether a family has a row in `member_keyword_lent`: what a call given arrays asks before it reads their names."""
+    return family == MEMBER_FAMILY_SEQUENCE or family == MEMBER_FAMILY_NN_SEQUENTIAL
 
 
 def member_keyword_dtypes(key: String) -> Int:
     """The element types (a bit each, 1 << MEMBER_*) in which `member_keyword_lent`'s keyword `key` is lent: float32 and
     float64, and int32 where the elements are whole numbers."""
-    return (1 << MEMBER_F32) | (1 << MEMBER_F64) | (1 << MEMBER_I32 if key == "lengths" else 0)
+    return (1 << MEMBER_F32) | (1 << MEMBER_F64) | (1 << MEMBER_I32 if key.endswith("lengths") else 0)
 
 
 #: where a device record holds its extents and its byte strides (core/device_route.mojo DEVICE_ARRAY_WORDS)

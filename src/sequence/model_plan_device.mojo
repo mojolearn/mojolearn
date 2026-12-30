@@ -11,9 +11,17 @@ the source, the replicas take their shard rows from it) and a training step (`tr
 `train_steps(devices=)`). A step naming its model's training session keeps its plan IN the session
 (sequence/model_train_session_device.mojo THE SESSION'S PLAN): the executors and the per-device state are made by the
 session's first step and reused by every later one; the session's buffers live on rank 0's device. A step the store
-keeps no session for (a full store) places its replicas for the call and frees them after it, as a fit does."""
+keeps no session for (a full store) places its replicas for the call and frees them after it, as a fit does.
+
+Rows and targets that lie on the session's device (lane w1183; core/cast_in.mojo `CastIn.there`) are copied to rank 0's
+memory once each, device to device (`_on_rank0`); the replicas take theirs from rank 0 as they take a host fit's
+(autograd/model.mojo `_fit_replicas_place`), so no row visits the host but in the staged copy between two AMD devices."""
+from max.gpu.host import DeviceBuffer
 from autograd.model_descriptor import MODEL_FIT_LABELS, NativeModelRequest, model_request_execute
 from autograd.model_fit_plan import FitPlan
+from core.cast_in import CastIn
+from core.multi_gpu import transfer_bytes
+from core.session_context import sequence_ctx
 from sequence.exec_device import DeviceExec
 from sequence.x_sequence_impl import device_executors
 from sequence.label_cast_device import device_unique_inverse_cast
@@ -24,12 +32,38 @@ from sequence.model_train_session_device import (
 )
 
 
+def _on_rank0(mut ex: DeviceExec, mut src: CastIn) raises:
+    """The bytes of an array that lies in the image's member store, on the session's context (`src.there`), copied into a
+    buffer of rank 0's executor, which `src` then names: `upload_cast` and the label sort read it there on their own queue.
+    On the store's own device one copy that this queue makes once the store's is drained (Metal copies into the enqueuing
+    context's buffer alone); to another device core/multi_gpu.mojo `transfer_bytes`, whose rule for two AMD devices it is.
+    The store's slot outlives the fit. The buffer goes with the executor. One copy an array, once a fit."""
+    var n = src.words()
+    var raw = ex.alloc_unfilled(n)
+    ex.sync()  # (the buffer stands before another queue writes it)
+    var home = sequence_ctx()
+    var held = DeviceBuffer[DType.float32](
+        home, MutPointer[Float32, MutAnyOrigin](unsafe_from_address=src.addr), n, owning=False)
+    var into = DeviceBuffer[DType.float32](ex.ctx, raw.unsafe_origin_cast[MutAnyOrigin](), n, owning=False)
+    if Int(home.id()) == Int(ex.ctx.id()):
+        home.synchronize()
+        ex.ctx.enqueue_copy(dst_buf=into, src_buf=held)
+    else:
+        transfer_bytes[DType.float32](home, ex.ctx, held, into, n, True)
+    _ = held^
+    _ = into^
+    src.addr = Int(raw)
+
+
 def model_plan_device_execute(op: Int, mut request: NativeModelRequest) raises -> Int:
     """The planned fit on the request's devices (rank 0 the first named); its result word."""
     if request.step_part >= 0 and request.session_owner != 0:
         return _plan_step_session(op, request)
     var execs = device_executors(request.plan_devices)
     var ex0 = execs.pop(0)
+    for k in range(min(2, len(request.sources))):  # small-loop(the fit's rows and its targets)
+        if request.sources[k].there:
+            _on_rank0(ex0, request.sources[k])
     var plan = FitPlan(request.plan_shards, request.plan_every, request.plan_hook)
     for k in range(len(execs)):  # driver-loop: over the replica devices (their executors' addresses, once a call)
         plan.replicas.append(Int(execs.unsafe_ptr().unsafe_offset(k)))

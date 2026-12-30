@@ -99,7 +99,7 @@ from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_Y_FIT  # `_fit_fr
 from core.member_abi import MEMBER_DEVICE_DST_PREDICT  # lane w1041: `MemberHandedDst` in the ABI entry
 from core.member_handed_dst import MemberHandedDst
 from core.member_predict_dst import member_call_at
-from core.member_device_io import MemberHanded, member_handoff_home, member_handoff_route, member_word_view
+from core.member_device_io import MemberHanded, member_handoff_route
 from core.fold_x_word import fold_x_slot, fold_x_word
 from core.prep_entry_table import xp_transport_call
 from core.transport_abi import XP_DEV_ADOPT
@@ -1030,11 +1030,15 @@ def _graph(edges: SeqArray, weights: SeqArray, sample: List[Int], ranked: Bool) 
 
 def _lengths_into(a: SeqArray, n: Int, mut dst: List[Float32], name: String) raises -> Int:
     """The door's `_sequential_lengths`: None (0), else one C-ordered float32 vector of n values (the one admission
-    cast) in the caller's kept list; its address. The values are checked by the entry (model_lengths_check)."""
+    cast) in the caller's kept list; its address. The values are checked by the entry (model_lengths_check). A fit's
+    target_lengths that a session lent in a slot (lane w1183; core/member_keyword_slot.mojo): the slot's word, below 0,
+    which the entry reads and checks there."""
     if not a.given():
         return 0
     if a.rank != 1 or a.dim(0) != n:
         raise Error("ValueError: " + name + " must be a vector of one length per sample (" + String(n) + ")")
+    if a.data < 0:
+        return a.data
     seq_array_f32_into(a, dst, name)
     return Int(dst.unsafe_ptr())
 
@@ -1192,7 +1196,9 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     var class_dtype = y.dtype & 255
     var y_1d = False
     var ctc_y = List[Float32]()
-    if loss == SEQ_LOSS_CTC:
+    if loss == SEQ_LOSS_CTC and y.data < 0:
+        pass  # (lane w1183: in a slot, float32 or int32: cast, checked and packed there, autograd/model.mojo)
+    elif loss == SEQ_LOSS_CTC:
         # ctc's label sequences: one C-ordered float32 copy (the door's one admission cast)
         ctc_y.resize(y.rows * y.cols, Float32(0))
         for r in range(y.rows):  # admission: the door's one cast copy of the label sequences
@@ -6489,40 +6495,28 @@ def _predict_from(slot: _SlotP, call: _CallP, proba: Bool, wide: Bool) raises:
 def _fit_from(slot: _SlotP, call: _CallP) raises:
     """fit of the caller's arrays, or of an X, and a y beside it, in hand-off slots, taken as `_predict_from` takes its
     X: the fit's one upload of each is then one copy on the device, or for labels their one encoding there
-    (sequence/model_device_dispatch.mojo; autograd/cast_ops.mojo `CastIn.there`). A fit on several devices, each with
-    memory of its own, brings both home once, counted, and ctc its y, whose label sequences are read one by one on the
-    host. One compare for host rows."""
+    (sequence/model_device_dispatch.mojo; autograd/cast_ops.mojo `CastIn.there`). A fit on several devices copies both to
+    its first device and from there to each other, device to device (lane w1183; sequence/model_plan_device.mojo), and
+    ctc's label sequences are packed and checked there. One compare for host rows."""
     var x = call[].x
     var y = call[].y
     if x.data >= 0:
         _fit(slot, call)
         return
-    var x_home = List[Float32]()
-    var y_home = List[Float32]()
-    var several = len(_fit_plan_words(call).devices) > 0
-    if several:
-        x_home = member_handoff_home(call[].route, member_word_view(x.data, x.rows, x.cols))
-        call[].x.data = Int(x_home.unsafe_ptr())
-    if y.data < 0 and (several or (len(slot[].compiled) > 0 and Int(slot[].compiled[SEQ_C_LOSS]) == SEQ_LOSS_CTC)):
-        y_home = member_handoff_home(call[].route, member_word_view(y.data, y.rows, y.cols))
-        call[].y.data = Int(y_home.unsafe_ptr())  # (its four-byte words as they are: `call.y` keeps its dtype)
     var store = call[].route.fifth
     var taken = List[Int]()
     try:
-        if call[].x.data < 0:
-            taken.append(xp_transport_call(store, XP_DEV_ADOPT, List[Int](), [fold_x_slot(x.data), x.rows * x.cols]))
-            call[].x.data = fold_x_word(taken[len(taken) - 1])
-        if call[].y.data < 0:
+        taken.append(xp_transport_call(store, XP_DEV_ADOPT, List[Int](), [fold_x_slot(x.data), x.rows * x.cols]))
+        call[].x.data = fold_x_word(taken[0])
+        if y.data < 0:
             taken.append(xp_transport_call(store, XP_DEV_ADOPT, List[Int](), [fold_x_slot(y.data), y.rows * y.cols]))
-            call[].y.data = fold_x_word(taken[len(taken) - 1])
+            call[].y.data = fold_x_word(taken[1])
         _fit(slot, call)
     finally:
         call[].x = x
         call[].y = y
         for j in range(len(taken)):  # small-loop(two slots at most)
             arena_cache_free(store, taken[j])
-        _ = len(x_home)  # both read through their addresses above
-        _ = len(y_home)
 
 
 def _wide_operation(slot: _SlotP, call: _CallP, operation: Int) raises:
