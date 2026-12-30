@@ -954,10 +954,8 @@ checks/native_tests/causal_member_check.mojo	causal/sabotage/member_x_kind.patch
 # misca-group-order-inverse and misca-host-file-first-byte, repeated here by a merge, are listed once, above)
 # ---- p1b2 (lane p1b2, 2026-12-07): the multi-GPU drivers' new joins and the twin cache (parallel/parallel_drive.mojo), driver
 # checks/native_tests/parallel_drive_check.mojo
-# faults-p1b2-csr-starts: parallel/parallel_drive.mojo par_csr_starts does not shift a block's row starts by the entries
-# before it; the retired parallel query holder.query(method='radius_neighbors'). Check: "par_csr_starts([0, 2, 3] then [0, 1, 1, 4])".
-# C smoke: member case p1b_radius_queries (member_cases_conv_a.json; 3 row blocks of 2 joined) catches it.
-checks/native_tests/parallel_drive_check.mojo	core/sabotage/p1b2_csr_starts.patch
+# (faults-p1b2-csr-starts went with par_csr_starts, lane w1139: the row starts are joined on the device; the arm
+# coverage-precise-core-msel_rebase_device of coverage_sabotage.tsv refuses that join)
 # faults-p1b2-twin-busy: parallel/parallel_drive.mojo par_twin_take hands a busy twin to a second taker (two threads would
 # share one state); every cached device copy. Check: "a busy twin (just put) was handed to a second taker". C smoke:
 # none (one call at a time).

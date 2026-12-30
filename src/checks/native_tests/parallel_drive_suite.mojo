@@ -15,7 +15,7 @@ bodies against values that follow from their definitions, host column, no state 
   par_devices          float64 words [0, 2] are devices (0, 2); a fraction, a negative and a repeat are refused in the
                        old doors' words; every function's `devices=`
 
-  par_csr_starts       (lane p1b2) the CSR join of radius_neighbors: [0, 2, 3] then [0, 1, 1, 4] -> [0, 2, 3, 4, 4, 7]
+  (the CSR join of radius_neighbors runs on the first device: checks/native_tests/knn_parts_device.mojo)
   the twin cache       (lane p1b2) a busy twin is never handed twice; given back it is; a key is kept once; another
                        fit epoch is another key
   par_cut, par_halves  (lane p1b2) the GPC class ranges [0, 2, 5] of 5 in 2; ARIMA's two-halves join
@@ -24,7 +24,7 @@ Driver: checks/native_tests/parallel_drive_check.mojo. The fault arms (tools/ide
 change one step of these bodies and must fail here.
 """
 from parallel.parallel_drive import (
-    par_rebase_offsets, par_gather_cols, par_place_cols, par_shards, par_devices, par_csr_starts, par_twin_take,
+    par_rebase_offsets, par_gather_cols, par_place_cols, par_shards, par_devices, par_twin_take,
     par_twin_put, par_twin_give, par_cut, par_halves,
 )
 from parallel.parallel_plan_run import PLAN_DEVICES_REFUSAL
@@ -108,23 +108,6 @@ def _devices() raises:
     _refused(repeat, "a repeated index")
 
 
-def _csr_starts() raises:
-    """par_csr_starts (lane p1b2): block A starts [0, 2, 3] (2 rows, 3 entries) then block B [0, 1, 1, 4] (3 rows, 4
-    entries) join to [0, 2, 3, 4, 4, 7]: B's starts shifted by A's 3 entries."""
-    var joined = List[Int32](length=6, fill=Int32(0))
-    var a: List[Int32] = [0, 2, 3]
-    var b: List[Int32] = [0, 1, 1, 4]
-    par_csr_starts(Int(joined.unsafe_ptr()), 0, 0, Int(a.unsafe_ptr()), 2)
-    par_csr_starts(Int(joined.unsafe_ptr()), 2, 3, Int(b.unsafe_ptr()), 3)
-    _ = len(a)
-    _ = len(b)
-    var got = List[Int]()
-    for i in range(len(joined)):  # small-loop(the joined table)
-        got.append(Int(joined[i]))
-    var want: List[Int] = [0, 2, 3, 4, 4, 7]
-    _same_ints(got, want, "par_csr_starts([0, 2, 3] then [0, 1, 1, 4])")
-
-
 def _twin_cache() raises:
     """THE TWIN CACHE's hand-over rules (lane p1b2), on a key no live state has (handle -7, never minted: no sweep
     runs here, so the fake twin address is never freed): nothing cached first; a put keeps it busy; a busy twin is
@@ -181,6 +164,5 @@ def run_checks() raises:
     _columns()
     _shards()
     _devices()
-    _csr_starts()
     _twin_cache()
     _cut_and_halves()

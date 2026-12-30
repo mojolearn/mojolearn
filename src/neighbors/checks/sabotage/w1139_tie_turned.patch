@@ -1,6 +1,6 @@
---- a/ivf/parts_device.mojo
-+++ b/ivf/parts_device.mojo
-@@ -413,7 +413,7 @@
+--- a/neighbors/parts_merge_device.mojo
++++ b/neighbors/parts_merge_device.mojo
+@@ -261,7 +261,7 @@
              var mid = (lo + hi) // 2
              var their_key = float_to_sortable(bitcast[DType.uint32](dist.unsafe_load(other * k + mid)))
              var their_id = ids.unsafe_load(other * k + mid)

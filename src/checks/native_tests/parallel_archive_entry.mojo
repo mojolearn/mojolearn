@@ -11,17 +11,15 @@ The cases are independent units and run across the native host worker pool.
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
-from std.memory import bitcast
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.entry_table import EntryRef, entry_ref_word
 from core.native_descriptor_call import native_descriptor_call
 from core.parallel_entry_table import (
-    PB_OPERATION_COUNT, PB_TOPK_MERGE_F32, parallel_fold_pair_f32, parallel_rebase_offsets_i32,
-    parallel_topk_merge_f32,
+    PB_OPERATION_COUNT, PB_REBASE_OFFSETS, parallel_fold_pair_f32, parallel_rebase_offsets_i32,
 )
 from parallel.parallel_base_entry_host import parallel_base_host_v1
 
-comptime PARALLEL_ARCHIVE_CASES = 3
+comptime PARALLEL_ARCHIVE_CASES = 2
 
 
 def _base() -> EntryRef:
@@ -38,7 +36,7 @@ def malformed_request() raises:
     try:
         var addrs: List[Int] = [Int(dst.unsafe_ptr())]
         var ints: List[Int] = [1]
-        _ = native_descriptor_call(parallel_base_host_v1, PB_TOPK_MERGE_F32, addrs, ints, List[Float64]())
+        _ = native_descriptor_call(parallel_base_host_v1, PB_REBASE_OFFSETS, addrs, ints, List[Float64]())
         raise Error("a malformed request did not refuse")
     except problem:
         _refuses(problem, "request spans differ")
@@ -71,35 +69,11 @@ def case_rebase_offsets() raises:
     _ = lens
 
 
-def case_topk_merge() raises:
-    # Two reference shards of one query row, width 2: shard 0 rows [0, 2), shard 1 rows [2, 4).
-    var d0: List[Float32] = [0.5, 0.1]
-    var i0: List[Int64] = [0, 1]
-    var d1: List[Float32] = [0.3, 0.9]
-    var i1: List[Int64] = [1, 0]
-    var table: List[Int64] = [Int64(Int(d0.unsafe_ptr())), Int64(Int(i0.unsafe_ptr())), 0, 2, 2,
-                              Int64(Int(d1.unsafe_ptr())), Int64(Int(i1.unsafe_ptr())), 2, 4, 2]
-    var od: List[UInt32] = [0, 0]
-    var oi: List[UInt32] = [9, 9]
-    var rc = parallel_topk_merge_f32(_base(), Int(table.unsafe_ptr()), 2, 1, 2, Int(od.unsafe_ptr()),
-                                     Int(oi.unsafe_ptr()))
-    require(rc == 0, "top-k merge status " + String(rc))
-    require(bitcast[DType.float32](od[0]) == 0.1 and bitcast[DType.float32](od[1]) == 0.3, "top-k distances")
-    require(oi[0] == 1 and oi[1] == 3, "top-k global indices")
-    _ = d0
-    _ = i0
-    _ = d1
-    _ = i1
-    _ = table
-
-
 def run_case(unit: Int) raises:
     if unit == 0:
         case_fold_pair()
-    elif unit == 1:
-        case_rebase_offsets()
     else:
-        case_topk_merge()
+        case_rebase_offsets()
 
 
 def test_entry_cases() raises:

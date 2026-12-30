@@ -5,15 +5,15 @@
 
   PARALLEL_TABLE_BASE  parallel/parallel_base_entry_{device,host}.mojo: the
                        cross-vendor coordinator's and workers' ordered fold
-                       (training/cross_vendor_trainer_member.mojo), the forest
-                       offset merge and the reference top-k merge.
+                       (training/cross_vendor_trainer_member.mojo) and the
+                       offset merge.
 
-(The parallel IVF table is gone, lane w1139: an index over several devices is
-cut, searched and merged by the IVF entry's own operations, ivf/ivf_entry_table.mojo.)
+(The parallel IVF table and the reference top-k merge are gone, lane w1139: a
+search over several devices is merged by its family's own operations,
+ivf/ivf_entry_table.mojo and neighbors/neighbors_entry_table.mojo.)
 
 Request layouts (a: addresses, p: Int words, no Float64 words):
   PB_REBASE_OFFSETS    a [raw, lens, out]           p [n_raw, parts, n_out]    -> 0
-  PB_TOPK_MERGE_F32    a [table, out_dist, out_idx] p [shards, queries, k]     -> 0, 1 or 2
   PB_ORDERED_FOLD_F32  a [dst, shard_table]         p [n, shards]              -> fold status
                        (shard_table: an Int64 array of `shards` buffer addresses in logical
                        order; lane vdf-linalg)
@@ -24,8 +24,7 @@ comptime PARALLEL_TABLE_BASE = 0
 
 comptime PB_ORDERED_FOLD_F32 = 0
 comptime PB_REBASE_OFFSETS = 1
-comptime PB_TOPK_MERGE_F32 = 2
-comptime PB_OPERATION_COUNT = 3
+comptime PB_OPERATION_COUNT = 2
 
 
 def parallel_entry_vendor(vendor: StaticString) -> Int:
@@ -53,7 +52,7 @@ def parallel_check_spans(family: Int, operation: Int, aa: Int, na: Int, pp: Int,
     var want_a = -1
     var want_p = -1
     if family == PARALLEL_TABLE_BASE:
-        if operation == PB_REBASE_OFFSETS or operation == PB_TOPK_MERGE_F32:
+        if operation == PB_REBASE_OFFSETS:
             want_a = 3
             want_p = 3
         elif operation == PB_ORDERED_FOLD_F32:
@@ -98,10 +97,3 @@ def parallel_rebase_offsets_i32(entry: EntryRef, raw: Int, n_raw: Int, lens: Int
     var addrs: Array[Int, 3] = [raw, lens, dst]
     var ints: Array[Int, 3] = [n_raw, parts, n_out]
     return _parallel_call(entry, PB_REBASE_OFFSETS, addrs, ints)
-
-
-def parallel_topk_merge_f32(entry: EntryRef, table: Int, shards: Int, queries: Int, k: Int,
-                            out_dist: Int, out_idx: Int) raises -> Int:
-    var addrs: Array[Int, 3] = [table, out_dist, out_idx]
-    var ints: Array[Int, 3] = [shards, queries, k]
-    return _parallel_call(entry, PB_TOPK_MERGE_F32, addrs, ints)

@@ -61,7 +61,7 @@ core/member_devices.mojo resolves `devices` to nothing there).
 from std.memory import unsafe_memcpy
 from core.member_abi import (
     MemberCall, MemberMatrix, member_block_view, member_call, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA,
-    MEMBER_OP_SCORE_SAMPLES, MEMBER_OP_IMPORT, MEMBER_FAMILY_QUERY, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_F32,
+    MEMBER_OP_SCORE_SAMPLES, MEMBER_OP_IMPORT, MEMBER_OP_EXPORT, MEMBER_BLOCK_BY_INDEX, MEMBER_FAMILY_QUERY, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_F32,
     MEMBER_I32,
     MEMBER_I64, member_dtype_bytes,
 )
@@ -100,6 +100,7 @@ from ivf.ivf_entry_table import (
     IvfIndexWords, IvfIndexSpans, ivf_parts_admit_call, ivf_part_prepare_call, ivf_parts_room_call, ivf_part_search_call,
     ivf_parts_merge_call, ivf_parts_room_free_call, ivf_part_start,
 )
+from neighbors.fp_words import KNN_DIST_FP_TANIMOTO
 from neighbors.neighbors_entry_table import (
     nb_room_close_call, nb_room_merge_call, nb_room_open_call, nb_row_starts_join_call,
 )
@@ -457,12 +458,23 @@ def _reference(entry: MemberStatePtr, handle: Int, operation: Int, query: Bool, 
     workers, and a vote uploaded the merged neighbours again)."""
     var algorithm = devices_param(entry, "algorithm")
     reference_algorithm_admit(True, algorithm.text.copy() if algorithm.kind == SCHEMA_VALUE_TEXT else String("auto"))
-    var points = member_block_view(entry[].plan, entry[].state, _NB_BLOCK_POINTS)
+    var metric = Int(entry[].plan.params[2])  # (NEW word 2)
+    # a fingerprint metric's rows are read as the fit's walk gives them, rows x features (by name they are one row of words:
+    # lane w1139; the reference blocks of a fingerprint fit were refused for their feature count)
+    var points = _fingerprint_rows(entry) if metric >= KNN_DIST_FP_TANIMOTO else member_block_view(
+        entry[].plan, entry[].state, _NB_BLOCK_POINTS)
     var n = points.rows
     var d = points.cols
     var held = List[Float32]()
-    var x = devices_x_f32(call.x, entry[].record.name, held)
-    shard_features_admit(x.cols, d)
+    var xg = List[UInt8]()
+    var x = MemberMatrix()
+    if metric == KNN_DIST_FP_TANIMOTO:
+        # packed bits in the caller's own words: every block's search admits them and their width (`_fp_x`)
+        x = member_host_as_given(call.x, xg)
+        devices_host_operand(x, "X", entry[].record.name)
+    else:
+        x = devices_x_f32(call.x, entry[].record.name, held)
+        shard_features_admit(x.cols, d)
     var k_value = devices_param(entry, "n_neighbors")
     var k = Int(k_value.integer) if k_value.kind == SCHEMA_VALUE_INT else 5
     if query:
@@ -504,23 +516,21 @@ def _reference(entry: MemberStatePtr, handle: Int, operation: Int, query: Bool, 
     if nn_index < 0:
         raise Error("RuntimeError: mojolearn core: no estimator named 'NearestNeighbors' in this library's schema")
     var source = handle
-    var points_data = points.data
-    var x_data = x.data
     # lane w709: a state with metric_params splits its rows as it searches them, moved into the metric's space by the one
     # map of its fit, and the queries are moved by the same map once here (a block that made its own map would round
     # differently). One export asked per call; nothing moved without metric_params
     var moved = member_block_view(entry[].plan, entry[].state, _NB_BLOCK_SPACE_POINTS)
     var moved_x = List[Float32]()
     if moved.rows > 0:
-        points_data = moved.data
+        points = MemberMatrix(moved.data, n, d, MEMBER_F32)
         moved_x = List[Float32](length=max(rows * d, 1), fill=Float32(0.0))
         var move = MemberCall(entry[].plan.route, entry[].state)
-        move.x = MemberMatrix(x_data, rows, d, MEMBER_F32)
+        move.x = x
         move.dst = MemberMatrix(Int(moved_x.unsafe_ptr()), rows, d, MEMBER_F32)
         move.flags = MEMBER_FAMILY_QUERY
         move.block = _NB_QUERY_SPACE_ROWS
         _ = member_call(entry[].plan.member, MEMBER_OP_PREDICT, move)
-        x_data = Int(moved_x.unsafe_ptr())
+        x = MemberMatrix(Int(moved_x.unsafe_ptr()), rows, d, MEMBER_F32)
     # the queries of one room: all of them, or a stretch of them where their candidates pass the room's bound
     var stretch = _room_rows(n_ranges, k, step)
     # what the units of one dispatch read: the room's first query, its queries, its number
@@ -528,8 +538,8 @@ def _reference(entry: MemberStatePtr, handle: Int, operation: Int, query: Bool, 
     var now_at = Int(now.unsafe_ptr())
 
     def _unit(dev: Int) {imm errors_at, imm ranges_at, imm widths_at, imm devices_at, imm keys_at, imm values_at,
-                         imm nn_index, imm source, imm epoch, imm n_dev, imm n_ranges, imm points_data, imm d,
-                         imm x_data, imm step, imm now_at}:
+                         imm nn_index, imm source, imm epoch, imm n_dev, imm n_ranges, imm points, imm x, imm step,
+                         imm now_at}:
         try:
             if dev >= n_ranges:
                 return  # block r is device r mod D's: a device past the last block has none
@@ -552,7 +562,7 @@ def _reference(entry: MemberStatePtr, handle: Int, operation: Int, query: Bool, 
                     if at == 0:
                         var made = member_host_new_named(nn_index, keys_u, values_u)
                         var fit = MemberCall(made.plan.route, made.state)
-                        fit.x = MemberMatrix(points_data + lo * d * 4, hi - lo, d, MEMBER_F32)
+                        fit.x = points.rows_from(lo, hi - lo)
                         fit.flags = 0
                         var fitted = MemberFitKept()
                         try:
@@ -573,7 +583,7 @@ def _reference(entry: MemberStatePtr, handle: Int, operation: Int, query: Bool, 
                             var end = min(m, first + step)
                             words[3] = Int64(first)
                             var q = MemberCall(twin.plan.route, twin.state)
-                            q.x = MemberMatrix(x_data + (from_row + first) * d * 4, end - first, d, MEMBER_F32)
+                            q.x = x.rows_from(from_row + first, end - first)
                             q.y = MemberMatrix(Int(words.unsafe_ptr()), 1, len(words), MEMBER_I64)
                             q.flags = MEMBER_FAMILY_QUERY
                             q.block = _NB_QUERY_KNEIGHBORS_ROOM
@@ -594,7 +604,7 @@ def _reference(entry: MemberStatePtr, handle: Int, operation: Int, query: Bool, 
         try:
             par_dispatch(_unit, n_dev)
             par_errors_raise(errors)
-            answer.take(entry, root, now[2], x_data, d, now[0], now[1])
+            answer.take(entry, root, now[2], metric, x, now[0], now[1])
         finally:
             _room_free(entry, root, now[2])
         now[0] += now[1]
@@ -602,9 +612,20 @@ def _reference(entry: MemberStatePtr, handle: Int, operation: Int, query: Bool, 
     _ = len(widths)
     _ = len(block_keys)
     _ = len(block_values)
-    _ = len(held)  # X's cast, read by the units
+    _ = len(held)  # X's cast or reorder, read by the units
+    _ = len(xg)
     _ = len(moved_x)  # the moved queries, read by the units
     answer.finish(entry)
+
+
+def _fingerprint_rows(entry: MemberStatePtr) raises -> MemberMatrix:
+    """A fingerprint fit's rows as its walk's first block gives them (cluster/neighbors_member.mojo, lane w1087): packed
+    bytes, or MinMax's float32 counts, rows x features; a view, valid until the state's next fit. One member call."""
+    var ask = MemberCall(entry[].plan.route, entry[].state)
+    ask.block = 0
+    ask.flags = MEMBER_BLOCK_BY_INDEX
+    _ = member_call(entry[].plan.member, MEMBER_OP_EXPORT, ask)
+    return ask.dst
 
 
 def _room_rows(parts: Int, k: Int, step: Int) -> Int:
@@ -692,7 +713,7 @@ struct _ReferenceAnswer(Movable):
             self.values = List[Float32](length=max(rows * self.columns, 1), fill=Float32(0.0))
             self.values_at = Int(self.values.unsafe_ptr())
 
-    def take(mut self, entry: MemberStatePtr, root: Int, room: Int, x: Int, d: Int, first: Int, m: Int) raises:
+    def take(mut self, entry: MemberStatePtr, root: Int, room: Int, metric: Int, x: MemberMatrix, first: Int, m: Int) raises:
         """The blocks' answers in `room` merged on the first device: kneighbors' rows downloaded into place, or the
         estimator's own vote on them there (cluster/neighbors_member.mojo NB_QUERY_VOTE_ROOM: its output checks, its class
         columns). One merge a room, and one vote."""
@@ -700,15 +721,15 @@ struct _ReferenceAnswer(Movable):
         var merging = _first_device(root)
         try:
             if self.query:
-                # the metric word (NEW word 2): an inner product's distances are turned back into products
-                nb_room_merge_call(there, room, Int(entry[].plan.params[2]),
+                # (an inner product's distances are turned back into products there)
+                nb_room_merge_call(there, room, metric,
                                    self.values_at + 4 * first * self.columns if self.values_at != 0 else 0,
                                    self.ids_at + 4 * first * self.columns if self.ids_at != 0 else 0)
             else:
-                nb_room_merge_call(there, room, Int(entry[].plan.params[2]), 0, 0)
+                nb_room_merge_call(there, room, metric, 0, 0)
                 var words: List[Int64] = [Int64(room), Int64(1 if self.proba else 0)]
                 var vote = MemberCall(entry[].plan.route, entry[].state)
-                vote.x = MemberMatrix(x + 4 * first * d, m, d, MEMBER_F32)
+                vote.x = x.rows_from(first, m)
                 vote.y = MemberMatrix(Int(words.unsafe_ptr()), 1, len(words), MEMBER_I64)
                 vote.dst = MemberMatrix(self.values_at + 4 * first * self.columns, m, self.columns,
                                         MEMBER_I32 if self.codes else MEMBER_F32)

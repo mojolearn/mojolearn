@@ -1,9 +1,10 @@
 --- a/core/array_helpers_impl.mojo
 +++ b/core/array_helpers_impl.mojo
-@@ -20,6 +20,23 @@
+@@ -18,6 +18,16 @@
  comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
  
  
++from std.memory import bitcast
 +def _sab_ulp_f64(v: Float64) -> Float64:
 +    """SABOTAGE (coverage-core-array_helpers_impl): one ulp off; a zero or
 +    subnormal becomes the smallest positive normal."""
@@ -11,14 +12,6 @@
 +    if (bits & UInt64(0x7FFFFFFFFFFFFFFF)) < UInt64(0x0010000000000000):
 +        return bitcast[DType.float64](UInt64(0x0010000000000000))
 +    return bitcast[DType.float64](bits + UInt64(1))
-+
-+
-+def _sab_ulp_f32_bits(b: UInt32) -> UInt32:
-+    """SABOTAGE: the float32 bit pattern `b` one ulp off (zero/subnormal ->
-+    the smallest positive normal)."""
-+    if (b & UInt32(0x7FFFFFFF)) < UInt32(0x00800000):
-+        return UInt32(0x00800000)
-+    return b + UInt32(1)
 +
 +
  def _strided_copy[dt: DType](
@@ -78,7 +71,7 @@
  
  
  def class_ratio_f64(cp: _I64P, op: _F64P, kk: Int, nn: Int, m: Int) -> Int:
-@@ -285,11 +302,11 @@
+@@ -282,9 +292,9 @@
          if m == 0:
              if cnt == 0:
                  zeros += 1
@@ -91,14 +84,3 @@
 -            op.unsafe_store(c, Float64(cnt) / Float64(nn))
 +            op.unsafe_store(c, _sab_ulp_f64(Float64(cnt) / Float64(nn)))
      return zeros
- 
- 
-@@ -347,6 +364,6 @@
-             cb[b + 1] = tb
-             ci[b + 1] = tix
-         for j in range(kk):
--            od.unsafe_store(row * kk + j, cb[j])
--            oi.unsafe_store(row * kk + j, ci[j])
-+            od.unsafe_store(row * kk + j, _sab_ulp_f32_bits(cb[j]))
-+            oi.unsafe_store(row * kk + j, ci[j ^ 1] if (j ^ 1) < kk else ci[j])
-     return rc

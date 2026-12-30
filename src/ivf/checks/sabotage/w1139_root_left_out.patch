@@ -1,6 +1,6 @@
 --- a/ivf/parts_device.mojo
 +++ b/ivf/parts_device.mojo
-@@ -461,7 +461,7 @@
+@@ -385,7 +385,7 @@
      ctx.enqueue_function[_parts_counts_kernel](
          place.counts.unsafe_ptr(), Int32(place.parts), Int32(m), oc.unsafe_ptr(), grid_dim=_blocks(m), block_dim=_TPB,
      )

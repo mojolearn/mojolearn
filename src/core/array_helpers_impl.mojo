@@ -9,15 +9,12 @@ result object); the loops live here with no Python import, word for word as
 they were in the binding (lane thin-core, 2026-10-21: a pure move, no bit
 change).
 """
-from std.builtin.sort import sort
-from std.memory import bitcast
 from std.math import inf, isinf, isnan, sqrt
 from checks.numerics import pinned_mul_f64
 from core.fsum64 import fsum as _exact_sum  # math.fsum of finite terms, the one body
 
 comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
 comptime _U8P = MutPointer[UInt8, MutUntrackedOrigin]
-comptime _U32P = MutPointer[UInt32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 
 
@@ -292,62 +289,3 @@ def class_ratio_f64(cp: _I64P, op: _F64P, kk: Int, nn: Int, m: Int) -> Int:
         else:
             op.unsafe_store(c, Float64(cnt) / Float64(nn))
     return zeros
-
-
-def shard_topk_merge_f32(
-    tp: _I64P, od: _U32P, oi: _U32P, s_count: Int, nq: Int, kk: Int
-) -> Int:
-    """The per-query shard top-k merge of `shard_topk_merge_f32_host_binding`.
-    Returns 0, 1 for a local id outside its shard, 2 for fewer than k
-    candidates."""
-    var rc = 0
-    var keys = List[UInt64]()
-    var cb = List[UInt32](length=kk, fill=0)
-    var ci = List[UInt32](length=kk, fill=0)
-    for row in range(nq):
-        keys.clear()
-        for r in range(s_count):
-            var dp = MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=Int(tp[unsafe_offset=5 * r]))
-            var ip = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(tp[unsafe_offset=5 * r + 1]))
-            var first = Int(tp[unsafe_offset=5 * r + 2])
-            var end = Int(tp[unsafe_offset=5 * r + 3])
-            var width = Int(tp[unsafe_offset=5 * r + 4])
-            for j in range(width):
-                var local = Int(ip.unsafe_load(row * width + j))
-                if local < 0 or local >= end - first:
-                    rc = 1
-                    break
-                var bits = dp.unsafe_load(row * width + j)
-                var tw = bits ^ (UInt32(0xFFFFFFFF) if (bits & UInt32(0x80000000)) != 0 else UInt32(0x80000000))
-                keys.append((UInt64(tw) << 32) | UInt64(first + local))
-            if rc != 0:
-                break
-        if rc != 0:
-            break
-        if len(keys) < kk:
-            rc = 2
-            break
-        sort(keys)
-        for a in range(kk):
-            var tw = UInt32(keys[a] >> 32)
-            cb[a] = tw ^ (UInt32(0x80000000) if (tw & UInt32(0x80000000)) != 0 else UInt32(0xFFFFFFFF))
-            ci[a] = UInt32(keys[a] & UInt64(0xFFFFFFFF))
-        # estimator.mojo's host insertion sort on the float distance
-        for a in range(1, kk):
-            var tb = cb[a]
-            var tix = ci[a]
-            var dv = bitcast[DType.float32](tb)
-            var b = a - 1
-            while b >= 0:
-                var dprev = bitcast[DType.float32](cb[b])
-                if dprev < dv or (dprev == dv and ci[b] <= tix):
-                    break
-                cb[b + 1] = cb[b]
-                ci[b + 1] = ci[b]
-                b -= 1
-            cb[b + 1] = tb
-            ci[b + 1] = tix
-        for j in range(kk):
-            od.unsafe_store(row * kk + j, cb[j])
-            oi.unsafe_store(row * kk + j, ci[j])
-    return rc

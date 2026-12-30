@@ -1,7 +1,7 @@
---- a/ivf/parts_device.mojo
-+++ b/ivf/parts_device.mojo
-@@ -389,7 +389,7 @@
-     where the parts hold fewer than k (the short-fill is there already). Integer compares only."""
+--- a/neighbors/parts_merge_device.mojo
++++ b/neighbors/parts_merge_device.mojo
+@@ -237,7 +237,7 @@
+     the parts hold fewer than k (the short-fill is there already). Integer compares only."""
      var c = launch_tid()
 -    var parts = Int(parts_in)
 +    var parts = Int(parts_in) - 1 if parts_in > 1 else 1  # SABOTAGE w1139-part-dropped: the last part never enters the merge

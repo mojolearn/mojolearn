@@ -1,0 +1,11 @@
+--- a/neighbors/parts_merge_device.mojo
++++ b/neighbors/parts_merge_device.mojo
+@@ -166,7 +166,7 @@
+     var width = Int(width_in)
+     if j < width:
+         place_dist.unsafe_store(t, dist.unsafe_load(q * width + j))
+-        place_ids.unsafe_store(t, ids.unsafe_load(q * width + j) + UInt32(base))
++        place_ids.unsafe_store(t, ids.unsafe_load(q * width + j))  # SABOTAGE w1139-block-rows-unnumbered: every block counts its rows from 0
+     else:
+         place_dist.unsafe_store(t, bitcast[DType.float32](UInt32(0x7F800000)))  # +inf
+         place_ids.unsafe_store(t, PARTS_NO_ROW)
