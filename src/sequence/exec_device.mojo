@@ -1384,6 +1384,7 @@ struct DeviceExec(Exec, Movable):
                 moe_one_launch_out(
                     self.ctx, a.p0, a.p1, a.p3, a.p6, a.p7, slots, a.p5, a.p4, a.i0, a.i1, a.i2, a.i3, pairs, n // a.i0,
                 )
+                self.free(slots)  # (its storage goes at the next wait, after the launches that read it)
                 return
         comptime if MOE_GROUPED_GEMM and not MOE_ONE_LAUNCH and OP == OP_MOE_OUT:
             if a.i4 > 0:
