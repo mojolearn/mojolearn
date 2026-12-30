@@ -19,7 +19,7 @@
              member_handoff_read_view(route, out, call.dst.data)  # THE FALLBACK to a host dst, counted
          call.out_cols = total
 @@ -817,6 +817,6 @@
-         _place_rows(Int(conv.unsafe_ptr()), call.dst.data, n, k, total, offset, out_bytes)
+         _ = len(numbers)  # read by the conversion or the placement above
          _ = len(conv)
          _ = len(weighted)
 -        offset += k
