@@ -482,7 +482,7 @@ from core.meta_words import META_BLOCK_PREFIT_LABELS, META_SELECT_UNFITTED, Meta
 from core.meta_words import META_BLOCK_FINAL_SCORER
 from core.meta_words import META_BLOCK_SEARCH  # a search's fitted words, which a load reads before its nested state
 from core.member_score_labels import member_final_scorer  # `_final_scorer`
-from core.member_score_labels import member_scores_alone  # lane w1143: `_scores_alone`
+from core.member_score_labels import SCORES_ALONE, SCORES_ELSEWHERE, SCORES_ITSELF, member_scores_by  # lane w1143: `_scores_by`
 from core.meta_words import META_BLOCK_SCORES_ALONE
 from core.member_labels_types import MEMBER_LABELS_TEXT
 from core.state_copy_words import state_copy_refusal  # audit w934a: a refused copy of a given estimator, in the user's words
@@ -10018,8 +10018,9 @@ def _score_search(slot: _SlotPtr, call: _CallPtr) raises:
         raise Error("TypeError: " + _name(slot[].kind) + ".score() missing 1 required positional argument: 'y'")
     if classifier and call[].y.dtype != MEMBER_I32:
         raise Error("mojolearn: internal error (please report it): a classifier search's score takes y as int32 class codes")
-    var y = call[].y.data
+    var y = call[].y.data  # (a host address, or the word of the slot a session lent it in: lane w1177)
     var codes = List[Int32]()
+    var placed = HandedSlot()
     # (a search around this one hands y among the classes that both searches' scorers read, and says how many: the labels this
     # fit never saw have their own codes there; `MselSearchPlan.scored_below`)
     var among = len(slot[].search_from) == 0 and call[].classes > k and call[].classes == (
@@ -10027,12 +10028,16 @@ def _score_search(slot: _SlotPtr, call: _CallPtr) raises:
     if k > 0 and len(slot[].search_kept) == k + 1 and not among:
         # lane w941a: the scorer's words are of more classes than the frozen classifier's: y's codes, which are of the
         # classifier's, become theirs (a label it never saw stays -1)
-        _labels_among(slot[].search_kept, -1, y, n, codes)
-        y = Int(codes.unsafe_ptr())
+        if y < 0:  # (lane w1177: codes in a slot, where they lie)
+            y = _codes_there(call, y, n, -1, _kept_places(slot[].search_kept), placed)
+        else:
+            _labels_among(slot[].search_kept, -1, y, n, codes)
+            y = Int(codes.unsafe_ptr())
     call[].value = _search_state_score(slot, slot[].plans[0], slot[].masks[0], slot[].states[0], call[].x.data, n,
                                        call[].x.cols, call[].x.steps, y, k, outputs, call[].labels_told, 0,
                                        _x_form(call[].x), member_x_told(call[].flags))
     _ = len(codes)  # read through its address by the score above
+    _ = placed.given()
     call[].out_cols = 1
 
 
@@ -10061,22 +10066,42 @@ def _word_moved(at: Int, k: Int, plan: MselSearchPlan) -> Int:
     return Int(plan.kept[at]) if at < k else at + plan.classes - k
 
 
-def _told_widened(told: MemberMatrix, n: Int, k: Int, code: Int, mut plan: MselSearchPlan, mut codes: List[Int32]) raises:
+def _told_widened(told: MemberMatrix, n: Int, k: Int, code: Int, mut plan: MselSearchPlan, mut codes: List[Int32],
+                  by_class: Bool, mut placed: HandedSlot) raises:
     """THE LABELS A SEARCH'S FIT DID NOT SEE, in its `score` (scikit-learn hands its scorer y as it is, where such a label is
     one more class of the metric's). `told`: the number of each of the `n` rows' labels, then of each of the fit's `k`
     classes (core/member_score_labels.mojo). `plan`, made with the refit scorer `code` alone, becomes one over the classes of
     both, as that of a search over a frozen classifier which knows fewer classes than y holds (`MselSearchPlan.kept`): its y
     (`codes`, which the caller holds past the RUN), the scorer's positive class, its `labels` and the labels' words. One
-    encode of the rows, once per such score."""
-    if told.rows != n + k:
+    encode of the rows, once per such score. `by_class` (lane w1177): y was lent in a slot, its codes are among y's OWN
+    classes and `told` is the number of each of those, then of each of the fit's (core/member_score_there.mojo
+    `score_member_there`): the few classes are encoded and y's codes are written over the wider ones where they lie, in a slot
+    `placed` owns, or in `codes` where this score had to bring them home."""
+    var own = told.rows - k  # the rows, or y's own classes
+    if own < 1 or (not by_class and own != n):
         raise Error("mojolearn: internal error (please report it): a score of labels the fit did not see needs a number a row and a class")
     var all = member_labels_encode(told, String("score"), codes, MEMBER_LABELS_ANY_FINITE)
     var wide = all.count()
-    plan.y = Int(codes.unsafe_ptr())
     plan.classes = wide
     plan.kept = List[Int32](capacity=k)
     for c in range(k):  # small-loop(the fit's classes)
-        plan.kept.append(codes[n + c])
+        plan.kept.append(codes[own + c])
+    if by_class:
+        var places: List[Int] = [wide]  # (`_labels_among`'s table: a count, then a place a class)
+        for c in range(own):  # small-loop(y's own classes)
+            places.append(Int(codes[c]))
+        if plan.y < 0:
+            var table: List[Int32] = [Int32(-1)]
+            table.extend(_kept_places(places))
+            placed.slot = member_handoff_mapped(plan.plans[0].route, member_word_view(plan.y, n, 1), table)
+            if not placed.given():
+                raise Error("mojolearn: internal error (please report it): a score's codes in a slot lie outside y's own classes")
+            plan.y = placed.word()
+        else:
+            _labels_among(places, -1, plan.y, n, codes)
+            plan.y = Int(codes.unsafe_ptr())
+    else:
+        plan.y = Int(codes.unsafe_ptr())
     var opts = plan.options[0]
     var positive = plan.positives[0]
     var kind = msel_scorer_positive_kind(msel_scorer_row(code))
@@ -10171,9 +10196,17 @@ def _search_state_score(slot: _SlotPtr, base: MemberPlan, mask: Int, state: Int,
     plan.cluster = slot[].cluster
     plan.label_words = slot[].label_words.copy()
     plan.other = slot[].other.copy()  # lane mf-r9d: the other numeric_mode tier
+    # y IN A SLOT (lane w1177): the RUN reads it there beside an X in one, by the programs of the store that holds it; under a
+    # Pipeline whose last block is a host one, or with a scorer of the other numeric_mode, y comes home here, once and counted
+    var y_home = List[Float32]()
+    if y < 0 and (x >= 0 or not slot[].metric.store or slot[].cluster.word == 0
+                  or not msel_glue_holds(slot[].glue, base.route) or (len(plan.options) > 0 and plan.options[0].tier != 0)):
+        y_home = member_handoff_home(base.route, member_word_view(y, n, outputs))
+        plan.y = Int(y_home.unsafe_ptr())
     var wider = List[Int32]()
+    var placed = HandedSlot()
     if told.rows > 0 and k > 0 and len(plan.kept) == 0 and _search_scored(slot):
-        _told_widened(told, n, k, plan.scorers[0] if len(plan.scorers) > 0 else plan.scoring, plan, wider)
+        _told_widened(told, n, k, plan.scorers[0] if len(plan.scorers) > 0 else plan.scoring, plan, wider, y < 0, placed)
     # THE ONE GIVEN FOLD: every row of X is its test side (a view of X: one run of rows, never gathered); its train
     # side names the same rows (never fitted: THE FITTED UNIT).
     var rows = List[Int32]()
@@ -10189,6 +10222,8 @@ def _search_state_score(slot: _SlotPtr, base: MemberPlan, mask: Int, state: Int,
     var res = msel_search_run(plan)
     _ = len(rows)  # read through its address by the RUN above
     _ = len(wider)
+    _ = len(y_home)
+    _ = placed.given()
     if len(res.scorer_test) == 0 or len(res.scorer_test[0]) == 0 or len(res.scorer_test[0][0]) == 0:
         raise Error("mojolearn: internal error (please report it): a search's score answered no value")
     return res.scorer_test[0][0][0]
@@ -19520,30 +19555,34 @@ def _final_scorer(slot: _SlotPtr) raises -> Int:
     return member_final_scorer(slot[].plans[u], slot[].states[u])
 
 
-def _scores_alone(slot: _SlotPtr) raises -> Bool:
-    """META_BLOCK_SCORES_ALONE (lane w1143): whether this fitted state's `score` is the accuracy or the R^2 of its own
-    predictions: of a kind that scores through one nested estimator (a Pipeline's final step, a search's best, an RFE's or a
-    FrozenEstimator's estimator), where that estimator's is; never with a `scoring`, or for an RFECV, which has one always."""
+def _scores_by(slot: _SlotPtr) raises -> Int:
+    """META_BLOCK_SCORES_ALONE (lanes w1143, w1177): how this fitted state's `score` reads a y in a slot
+    (core/member_score_labels.mojo SCORES_*). Of a kind that scores through one nested estimator (a Pipeline's final step, a
+    search's best, an RFE's or a FrozenEstimator's estimator), as that estimator's does; a search with a `scoring`, and an
+    RFECV, which has one always, by its own SCORE (`_search_state_score`)."""
     var u = -1
     if _pipe_kind(slot[].kind):
         if slot[].pipe_nodes.final < 0:
-            return False
+            return SCORES_ELSEWHERE
         u = slot[].pipe_nodes.chain.steps[slot[].pipe_nodes.final].plan
     elif _search_kind(slot[].kind):
         if _search_scored(slot):
-            return False
+            return SCORES_ITSELF if len(slot[].states) == 1 and slot[].states[0] != 0 else SCORES_ELSEWHERE
         u = 0
     elif _rfe_kind(slot[].kind):
-        if _rfe_mode(slot[].words) != RFE_MODE_RFE:
-            return False
+        var mode = _rfe_mode(slot[].words)
+        if mode == RFE_MODE_CV and len(slot[].base_plans) > 1:
+            return SCORES_ITSELF
+        if mode != RFE_MODE_RFE:
+            return SCORES_ELSEWHERE
         u = 0
     elif slot[].kind == META_FROZEN:
         u = 0
     else:
-        return True
+        return SCORES_ALONE
     if u < 0 or u >= len(slot[].states) or slot[].states[u] == 0:
-        return False
-    return member_scores_alone(slot[].plans[u], slot[].states[u])
+        return SCORES_ELSEWHERE
+    return member_scores_by(slot[].plans[u], slot[].states[u])
 
 
 def _export(slot: _SlotPtr, call: _CallPtr) raises:
@@ -19594,7 +19633,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         call[].value = Float64(_final_scorer(slot))
         return
     if block == META_BLOCK_SCORES_ALONE and call[].flags != MEMBER_BLOCK_BY_INDEX:
-        call[].value = 1.0 if _scores_alone(slot) else 0.0
+        call[].value = Float64(_scores_by(slot))
         return
     var walk_count = 2
     if call[].flags == MEMBER_BLOCK_BY_INDEX:

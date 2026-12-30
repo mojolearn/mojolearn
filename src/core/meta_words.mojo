@@ -130,9 +130,9 @@ comptime META_BLOCK_PREFIT_LABELS = MEMBER_BLOCK_FAMILY + 52
 #: Pipelines, searches without a `scoring`, RFEs and FrozenEstimators; 0 otherwise (core/member_score_labels.mojo `member_final_scorer`). (FAMILY + 54
 #: is ensemble/ensemble_member.mojo META_BLOCK_EXECUTION.)
 comptime META_BLOCK_FINAL_SCORER = MEMBER_BLOCK_FAMILY + 53
-#: EXPORT by name only, answered in `call.value` (no view; lane w1143): 1 where this fitted state's `score` is the accuracy or
-#: the R^2 of its own predictions, 0 where a `scoring` or a nested estimator's score of another kind (a D^2) answers it
-#: (core/member_score_labels.mojo `member_scores_alone`). NEXT FREE: FAMILY + 56.
+#: EXPORT by name only, answered in `call.value` (no view; lanes w1143, w1177): SCORES_ALONE where this fitted state's `score`
+#: is the accuracy or the R^2 of its own predictions, SCORES_ITSELF where a `scoring` or a nested estimator's score of another
+#: kind (a D^2) answers it, SCORES_ELSEWHERE otherwise (core/member_score_labels.mojo `member_scores_by`). NEXT FREE: FAMILY + 56.
 comptime META_BLOCK_SCORES_ALONE = MEMBER_BLOCK_FAMILY + 55
 #: Lane w931: scikit-learn's words for SelectFromModel(prefit=True) over an estimator that is not fitted, raised by its
 #: fit and by every read of its mask (feature_selection/_from_model.py `fit`, `_get_support_mask`)
