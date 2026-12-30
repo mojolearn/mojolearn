@@ -1,7 +1,7 @@
 diff --git a/x_linear/xlinear_member.mojo b/x_linear/xlinear_member.mojo
 --- a/x_linear/xlinear_member.mojo
 +++ b/x_linear/xlinear_member.mojo
-@@ -4915,6 +4915,7 @@
+@@ -4909,6 +4909,7 @@
      if weighted:
          member_weight_rows(call[].weights, rows, estimator)
          reg_check_weights(call[].weights.data, rows, "accuracy_score")
