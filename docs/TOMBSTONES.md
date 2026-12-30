@@ -28315,3 +28315,18 @@ the scan its one-device search takes); an `identical` library's are the one-devi
   launched; the PARALLEL_TABLE_IVF layouts and calls of core/parallel_entry_table.mojo; the partial-storage flag of the
   IVF entry and of both columns' searches, which only a part's search passed.
 - Recoverable at `817c7d385c`. No patch and no refusal: no define selected one.
+
+## The host merge of the k-NN reference blocks (2026-12-30, lane w1139)
+
+No experiment. `reference_rows_per_shard` over several devices downloaded every block's candidates, sorted them on the
+host and uploaded the merged neighbours for the vote; they are merged and voted on the first device now
+(neighbors/parts_merge_device.mojo, which the IVF parts use too, and neighbors/shard_room_device.mojo). Answers that
+change: the inner product over blocks (the smallest products were kept) and predict_proba of several outputs (the
+outputs' tables were laid end to end); a fingerprint metric over blocks, refused before, is answered.
+
+- `ecd344e183`: `_topk_merge`, `_kneighbors_out` and `_vote` of parallel/parallel_devices_kept.mojo; `reference_merge_admit`.
+- `eb83e83a4c`: `par_csr_starts` (parallel/parallel_drive.mojo): radius_neighbors' row starts are joined on the device.
+- `0b7cc6c1cb`: `shard_topk_merge_f32` (core/array_helpers_impl.mojo), parallel/array_helpers_run.mojo,
+  parallel/shard_merge_device.mojo and PB_TOPK_MERGE_F32 of the parallel base table, whose typed call only a check made;
+  the fault patches of the three.
+- Recoverable at `3556ceba31`. No patch and no refusal: no define selected one.
