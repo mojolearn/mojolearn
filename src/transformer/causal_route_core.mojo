@@ -1,42 +1,33 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""THE CAUSALLM FORWARD ROUTES IN CORE, ONE BODY WITH THE PYTHON DOOR (lane causal-routes, 2026-12-07).
+"""THE CAUSALLM FORWARD ROUTES (their walks are in transformer/causal_lm_core.mojo).
 
-The Python door's CausalLM forward has four routes (bindings/causal_lm_public_door.mojo `_run` / `_run_prepared`):
+  CAUSAL_CORE_ROUTE_PLACED    a model whose layers are placed on several devices: the layer walk on each layer's owner,
+                              one process, the owner's device plan or block session per layer.
+  CAUSAL_CORE_ROUTE_RESIDENT  the session program (`causal_resident_*` below): one decode session per layer and the
+                              model session, opened once per (batch, capacity), the weights uploaded at the open, kept
+                              by the model under its lease; per forward the state's caches loaded, one grouped
+                              LM_FORWARD, the caches exported.
+  CAUSAL_CORE_ROUTE_LOCAL     the layer walk of `CausalForwardPlan`: the embedding, every layer's carried-state entry
+                              (host op 33 / 34, block session op 11 / 35, Mamba state ops 0 / 2), the final norm and the
+                              head, the layer requests kept across calls and only their token words rewritten, two kept
+                              workspaces.
 
-  door route                                   core (transformer/causal_lm_core.mojo)
-  parallel: the the retired layer-placed causal LM class worker door   CAUSAL_CORE_ROUTE_PLACED: the layer walk on each layer's owner (lane
-    (`parallel_call.run`, one process per        P1c2: one process, the owner's device plan / block session per layer;
-    device)                                      the door's workers exist only because Python holds one device per
-                                                 process)
-  resident: the transformer image's resident   CAUSAL_CORE_ROUTE_RESIDENT: the SAME session program (`causal_resident_*`
-    session program (`_resident_forward`:        below: one body, the door calls them too): one decode session per layer
-    LM_CREATE / DECODE_OPEN / LM_OPEN once,      and the model session, opened once per (batch, capacity), the weights
-    per forward DECODE_LOAD, LM_FORWARD,         uploaded at the open, kept by the model under its lease; per forward
-    DECODE_EXPORT)                               the state's caches loaded, one grouped LM_FORWARD, the caches exported
-  engine: `NativeGenerationModel.forward_to`   CAUSAL_CORE_ROUTE_LOCAL: the engine's walk with the engine's plumbing
-    (transformer/native_generation_engine.mojo: (causal_lm_core.mojo `CausalForwardPlan`): the embedding, every layer's
-    embedding, each layer's carried-state entry  carried-state entry (host op 33 / 34, block session op 11 / 35, Mamba
-    with kept descriptors, the final norm, the   state ops 0 / 2), the final norm and the head, the layer requests kept
-    head)                                        across calls and only their token words rewritten, two kept workspaces
-  per-layer: `_run_snapshot` (the same layer   the same route: the engine and the per-layer route call the same entries
-    entries, one request built per layer)        in the same order (the engine's admission picks op 33/34/11/35 and
-                                                 Mamba ops 0/2 exactly as `_causal_layer_run_owned`); the core keeps
-                                                 the engine's plumbing for both
-
-THE RULE (`causal_core_route_rule`) is the door's, on the same typed words (core/causal_owner.mojo
-`causal_resident_candidate`, which the door's `_resident_forward_ok` and `_read_typed` call): the retired layer-placed causal LM class is
-placed; else a Transformer stack with a final norm on a GPU column whose head the resident session takes (a packed
-int15 head only on CUDA) is resident; else local. The door's state half of the resident check (no layer state held by
-a decode session, profile metadata matching the image) always holds for a core state (its layers are the model's own
-records, never held by a session; the profile is the model's). Resolved ONCE per model build and placement (the
+THE RULE (`causal_core_route_rule`), on typed words (transformer/causal_owner.mojo `causal_resident_candidate`): a
+placed model is placed; else a Transformer stack with a final norm on a GPU column whose head the resident session
+takes (a packed int15 head only on CUDA) is resident; else local. Resolved ONCE per model build and placement (the
 model record's `route` word), never per call.
 
 CARE: per forward on a kept resident set: no allocation, no upload of a weight, no lookup (the group words and the
-load / export lists live in the set and are rewritten in place); the caches are loaded and exported per forward as the
-door's plain forward does, and once per READ (the door's read plan's deferred export) on a decode.
+load / export lists live in the set and are rewritten in place); the caches are loaded and exported per forward, and
+once per READ on a decode.
 """
+# TOMBSTONE: NativeGenerationProgress / native_generation_read (REFACTORED: the engine's token x layer loop; CausalLM reads run as the decode program, transformer/causal_lm_program.mojo) deleted 2026-11-09 by lane/x45c-causal-generate-program-decode; code recoverable at 5b5490960d.
+# The engine keeps CausalLM.forward's one-pass layer walk (NativeGenerationModel.forward_to).
+# Restore: git apply experiments/removed/CAUSAL_GENERATE_RESIDENT_READS.patch; record in docs/TOMBSTONES.md.
+# (The marker was in transformer/native_generation_engine.mojo, whose NativeGenerationModel went on 2026-12-30: the one
+# walk is `CausalForwardPlan`'s.)
 from core.entry_table import EntryRef
 from transformer.causal_owner import CausalModelWords, causal_resident_candidate
 from transformer.causal_lm_entry_table_sessions import (
@@ -52,24 +43,14 @@ comptime CAUSAL_CORE_ROUTE_PLACED = 2
 
 
 def causal_core_route_rule(words: CausalModelWords) -> Int:
-    """THE DOOR'S ROUTE RULE on the model's typed words (`_run_prepared`: the parallel door first, then the resident
-    program, then the engine / per-layer walk). `words.parallel`: the retired layer-placed causal LM class; `words.resident` /
-    `words.resident_cuda`: a GPU column with the transformer session image, and its vendor CUDA."""
+    """THE ROUTE RULE on the model's typed words: placed first, then the resident program, then the layer walk.
+    `words.parallel`: the layers are placed on several devices; `words.resident` / `words.resident_cuda`: a GPU column
+    with the transformer sessions, and its vendor CUDA."""
     if words.parallel:
         return CAUSAL_CORE_ROUTE_PLACED
     if causal_resident_candidate(words):
         return CAUSAL_CORE_ROUTE_RESIDENT
     return CAUSAL_CORE_ROUTE_LOCAL
-
-
-def causal_resident_layer[C: CausalHostDecodeCalls](entry: EntryRef, handle: Int, operation: Int,
-                                                    addresses: List[Int], scalars: List[Int]) raises -> Int:
-    """One layer decode session's operation: words [handle, scalars...] (the door's `_resident_layer_call`)."""
-    var words = List[Int](capacity=1 + len(scalars))
-    words.append(handle)
-    for i in range(len(scalars)):  # driver-loop: admitted session scalar span
-        words.append(scalars[i])
-    return C.table_call(entry, operation, addresses, words, List[Float64]())
 
 
 def causal_resident_group_words(primary: Int, layers: List[Int], scalars: List[Int]) -> List[Int]:

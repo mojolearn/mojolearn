@@ -679,8 +679,8 @@ def _transformer_reserved(entry: EntryRef, handle: Int, operation: Int, addresse
 
 
 def _prefill_caps(blk: _SlotPtr) raises -> Int:
-    """The image's capability bits, read once per block (fixed per build: Mamba3PrefillHandle reads them once at
-    open; the door's forward reads them once before its first session)."""
+    """The entry's capability bits, read once per block (fixed per build), before its first session.
+    (-2: not read yet.)"""
     if blk[].prefill_caps == -2:
         var none: Array[Int, 0] = []
         var no_floats: Array[Float64, 0] = []
@@ -705,7 +705,7 @@ def _prefill_open(blk: _SlotPtr) raises -> Bool:
 
 
 def _prefill_close(slot: _SlotPtr):
-    """Close the block's prefill session (Mamba3PrefillHandle.__deinit__: a refused close keeps nothing)."""
+    """Close the block's prefill session (a refused close keeps nothing)."""
     if slot[].prefill == 0:
         return
     try:
@@ -1403,7 +1403,7 @@ def _carried_run(blk: _SlotPtr, session_owner: _SlotPtr, st: _SlotPtr, step: Boo
             raise problem^
         # audit-nn (FOLLOWUPS nn3b): a block call on a state record advances absolute_position by L (the door's PACK,
         # bindings/causal_lm_public_door.mojo:1445); a decode SESSION advances it only for profile 2
-        # (mamba/mamba_decode_session_run.mojo:100, bindings/mamba_public_native_door.mojo:733), which a C state never
+        # (the old package's bindings/mamba_public_native_door.mojo:733), which a C state never
         # holds (profile 1 only), so a session's position is the state's as opened
         if st[].kind != NNB_SESSION + NNB_MAMBA1 or st[].profile_id == 2:
             st[].position += l

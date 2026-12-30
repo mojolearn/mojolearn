@@ -49,9 +49,6 @@ def fit_loop_read(words: List[Int64]) -> FitLoop:
     return FitLoop(Int(words[0]), Int(words[1]), words[2] != 0)
 
 
-comptime FIT_LOOP_MS_WORDS = 2
-
-
 def fit_loop_ms_words(words: List[Int64]) -> List[Float64]:
     """`fit_loop_` as every adapter but Python reads it (lane cfix-g,
     2026-12-06): float64 (iterations, the loop's milliseconds), the two

@@ -1,40 +1,32 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""The byte LM trainer table of the CPU image, reached natively (lane
-calltable-byte-lm, 2026-11-11).
+"""The byte LM entries of the CPU column: the glue operations, the trainer
+dispatch and the resident sessions.
 
-Ordered preconditions first (they share the one process table): the trainer
-caller refuses before publication, then the publication
-`_mojolearn_byte_lm_host` makes at module init (`publish_byte_lm_host_entries`),
-a tier key and a schema mismatch refuse, and an unknown glue operation
-refuses through the entry's sink. Then one case per glue operation, each
-through `training/byte_lm_glue_abi.mojo` and the published pointer, against
-the answer the host compatibility export returned (the same compiled
-functions), plus the trainer dispatch (entry 0) on a native call-scoped
-session. No Python participates.
+An unknown glue operation refuses through the entry's sink. One case per glue
+operation, each through `training/byte_lm_glue_abi.mojo`, plus the trainer
+dispatch on a native call-scoped session and the three session operations.
 
 The cases are independent units and run across the native host worker pool.
-Run in a fresh process (the first check needs an unpublished table).
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
-from core.entry_table import entry_ref_same
-from checks.numerics import GLOBAL_NUMERIC_MODE
-from training.byte_lm_entry_table import ByteLmEntryKey, byte_lm_table_entry, byte_lm_table_published, BYTE_LM_TABLE_TRAINER
 from training.byte_lm_config import ByteConfig, byte_lm_arithmetic_suffix
 from training.byte_lm_glue_abi import (
-    BYTE_LM_GLUE_ABI, BG_OP_COUNT, BG_ABSENT, BG_NUMERIC_MODE, BG_VENDOR, BG_PROFILE, BG_SUFFIX,
+    BG_OP_COUNT, BG_ABSENT, BG_NUMERIC_MODE, BG_VENDOR, BG_PROFILE, BG_SUFFIX,
     BG_CONFIG_PROFILE, BG_ATTENTION_ARM, BG_MEMORY_PROFILE, BG_STEP_GLUE_ARM, BG_SESSION_NEW, BG_SESSION_FREE,
     byte_lm_glue_call, byte_lm_glue_read_text, byte_lm_glue_read_int, byte_lm_session_new, byte_lm_session_free,
-    byte_lm_trainer_call, byte_lm_trainer_ref, byte_lm_glue_ref,
+    byte_lm_trainer_call,
 )
-from training.byte_lm_host_glue_entry import publish_byte_lm_host_entries
+from training.byte_lm_host_glue_entry import byte_lm_host_glue_v1
+from training.byte_lm_host_session_entry import byte_lm_host_sessions_v1
+from training.byte_lm_host_trainer_dispatch import host_trainer_native_v1
 from core.native_descriptor_call import native_descriptor_call
 from core.state_registry import StateHandle
 from core.entry_table import EntryRef
 from training.byte_lm_entry_table_sessions import (
-    BS_CREATE, BS_RUN, BS_CLOSE, byte_lm_sessions_entry, byte_lm_sessions_ref, byte_lm_sessions_published,
+    BS_CREATE, BS_RUN, BS_CLOSE,
     byte_lm_resident_open, byte_lm_resident_run, byte_lm_resident_close,
 )
 
@@ -43,10 +35,6 @@ from training.byte_lm_entry_table_sessions import (
 # 11 + BS_RUN, 11 + BS_CLOSE.
 comptime BYTE_LM_SESSION_CASE_FIRST = 11
 comptime BYTE_LM_ENTRY_CASES = 14
-
-
-def _key() -> ByteLmEntryKey:
-    return ByteLmEntryKey(Int(GLOBAL_NUMERIC_MODE), 0)
 
 
 def _refuses(problem: Error, text: String) raises:
@@ -64,57 +52,13 @@ def _text(gl: EntryRef, op: Int, var words: List[Int]) raises -> String:
     return text.value().copy()
 
 
-def precondition_unpublished() raises:
+def test_unknown_operation() raises:
     try:
-        _ = byte_lm_glue_read_int(byte_lm_glue_ref(_key()), BG_NUMERIC_MODE, List[Int]())
-    except problem:
-        _refuses(problem, "provider is not published")
-        require(not byte_lm_table_published[BYTE_LM_TABLE_TRAINER](_key(), 1, String(BYTE_LM_GLUE_ABI), BG_OP_COUNT),
-                "an unpublished table probed as published")
-        require(not byte_lm_sessions_published(_key()), "an unpublished session entry probed as published")
-        return
-    raise Error("an unpublished byte LM table did not refuse")
-
-
-def ref_resolution() raises:
-    """Lane entry-table-zero-alloc: the table resolves once into a ref that a
-    connection owner reuses (the same pointer and layout word every time),
-    and a layout mismatch refuses at resolution, never at a call."""
-    var first = byte_lm_glue_ref(_key())
-    var second = byte_lm_glue_ref(_key())
-    require(entry_ref_same(first, second), "byte LM glue: a second resolution returned another entry")
-    require(entry_ref_same(byte_lm_sessions_ref(_key()), byte_lm_sessions_ref(_key())),
-            "byte LM sessions: a second resolution returned another entry")
-    try:
-        _ = byte_lm_table_entry[BYTE_LM_TABLE_TRAINER](_key(), 1, String(BYTE_LM_GLUE_ABI), BG_OP_COUNT + 1)
-        raise Error("byte LM glue: a layout mismatch did not refuse at resolution")
-    except problem:
-        require("did not refuse" not in String(problem), String(problem))
-        require("ABI schema differs" in String(problem), "byte LM glue: unexpected refusal: " + String(problem))
-
-
-def preconditions_published() raises:
-    ref_resolution()
-    require(byte_lm_table_published[BYTE_LM_TABLE_TRAINER](_key(), 1, String(BYTE_LM_GLUE_ABI), BG_OP_COUNT),
-            "the published table did not probe as published")
-    try:
-        _ = byte_lm_glue_read_int(byte_lm_glue_ref(ByteLmEntryKey(1 - Int(GLOBAL_NUMERIC_MODE), 0)), BG_NUMERIC_MODE, List[Int]())
-        raise Error("a mismatched tier key did not refuse")
-    except problem:
-        require("did not refuse" not in String(problem), String(problem))
-    try:
-        _ = byte_lm_table_entry[BYTE_LM_TABLE_TRAINER](_key(), 1, String("mojolearn.training.other.v1"), BG_OP_COUNT)
-        raise Error("a mismatched schema did not refuse")
-    except problem:
-        _refuses(problem, "ABI schema differs")
-    try:
-        _ = byte_lm_glue_call(byte_lm_glue_ref(_key()), BG_OP_COUNT, List[Int](), List[Int]())
-        raise Error("an unknown operation did not refuse")
+        _ = byte_lm_glue_call(EntryRef(byte_lm_host_glue_v1, 0), BG_OP_COUNT, List[Int](), List[Int]())
     except problem:
         _refuses(problem, "unknown operation")
-    require(byte_lm_sessions_published(_key()), "the published session entry did not probe as published")
-    require(not byte_lm_sessions_published(ByteLmEntryKey(1 - Int(GLOBAL_NUMERIC_MODE), 0)),
-            "a mismatched tier key probed a session entry as published")
+        return
+    raise Error("an unknown operation did not refuse")
 
 
 def _session_status(k: EntryRef, handle: StateHandle) raises -> List[Int]:
@@ -138,7 +82,7 @@ def _stale_refuses(k: EntryRef, handle: StateHandle) raises:
 
 
 def session_case(op: Int) raises:
-    var k = byte_lm_sessions_ref(_key())
+    var k = EntryRef(byte_lm_host_sessions_v1, 0)
     if op == BS_CREATE:
         # A new resident session is a live, closed handle; two creations
         # give two distinct handles.
@@ -190,8 +134,8 @@ def session_case(op: Int) raises:
 
 
 def run_case(unit: Int) raises:
-    var k = byte_lm_glue_ref(_key())
-    var trainer = byte_lm_trainer_ref(_key())
+    var k = EntryRef(byte_lm_host_glue_v1, 0)
+    var trainer = EntryRef(host_trainer_native_v1, 0)
     if unit == BG_NUMERIC_MODE:  # host_compat_mode
         require(byte_lm_glue_read_int(k, BG_NUMERIC_MODE, List[Int]()) == 1, "numeric mode")
     elif unit == BG_VENDOR:  # host_compat_vendor
@@ -245,11 +189,7 @@ def run_case(unit: Int) raises:
         raise Error("unknown byte LM entry case")
 
 
-def test_unpublished_then_published_cases() raises:
-    precondition_unpublished()
-    # The publication _mojolearn_byte_lm_host makes at module init.
-    publish_byte_lm_host_entries()
-    preconditions_published()
+def test_entry_cases() raises:
     check_cases("byte_lm_entry", BYTE_LM_ENTRY_CASES, run_case)
 
 

@@ -203,7 +203,7 @@ def _check_configuration() -> Bool:
     # on every cell (docs/TOMBSTONES.md, docs/apple-fast/EXPERIMENTS.md, experiments/removed/*.patch).
     # Promoted: the old positive define is refused; -D <NAME>_OFF restores the old path.
     comptime assert not is_defined["MOJOLEARN_IDN_CNN_RESIDENT_GRADS"](), "promoted 2026-10-11 (lane/w2-decide-neural): CNN resident grads is the IDENTICAL default (avg 0.754 over 9 layer lanes, same bits, nv2 v0085 / amd a1667); drop -D MOJOLEARN_IDN_CNN_RESIDENT_GRADS, -D MOJOLEARN_IDN_CNN_RESIDENT_GRADS_OFF restores the old glue"
-    comptime assert not is_defined["MOJOLEARN_IDN_BN_GRID_STATS"](), "promoted 2026-10-11 (lane/w2-decide-neural): BN grid statistics are the IDENTICAL default (batchnorm1d 0.471, batchnorm2d 0.486, bits change NV==AMD, nv2 v0087 / amd a1669; quality re-race v0137/v0138, a1719/a1720); drop -D MOJOLEARN_IDN_BN_GRID_STATS, -D MOJOLEARN_IDN_BN_GRID_STATS_OFF restores BN_FOLD_BLOCK"
+    comptime assert not is_defined["MOJOLEARN_IDN_BN_GRID_STATS"](), "promoted 2026-10-11 (lane/w2-decide-neural): BN grid statistics are the IDENTICAL default (batchnorm1d 0.471, batchnorm2d 0.486, bits change NV==AMD, nv2 v0087 / amd a1669; quality re-race v0137/v0138, a1719/a1720); drop -D MOJOLEARN_IDN_BN_GRID_STATS"
     comptime assert not is_defined["MOJOLEARN_IDN_NM_SPEC"](), "promoted 2026-10-11 (lane/w2-decide-neural): the speculative Nelder-Mead (theta + no-season ETS) is the IDENTICAL default (0.10-0.34x, same bits, nv2 v0098 / amd a1680); drop -D MOJOLEARN_IDN_NM_SPEC, -D MOJOLEARN_IDN_NM_SPEC_OFF restores op_theta / op_ets"
     # TOMBSTONE: MOJOLEARN_IDN_CNN_DX_IMPLICIT (noise 0.980) deleted 2026-10-11 by 499997a56; code recoverable at 499997a56^.
     # Restore: git apply experiments/removed/MOJOLEARN_IDN_CNN_DX_IMPLICIT.patch
@@ -1565,6 +1565,12 @@ def _check_configuration() -> Bool:
     # ---- lane w1059 (2026-12-28): MOJOLEARN_IDN_MOE_ONE_LAUNCH (sequence/moe_grouped_fold.mojo MOE_ONE_LAUNCH; default off, A/B owed) replaces the grouped GEMMs of the identical kernels; a legacy fast build has none, so the define would be taken and ignored there.
     comptime assert (not is_defined["MOJOLEARN_IDN_MOE_ONE_LAUNCH"]()) or (is_defined["MOJOLEARN_NUMERIC_IDENTICAL"]()), "MOJOLEARN_IDN_MOE_ONE_LAUNCH is legal only in a build of the identical kernels (-D MOJOLEARN_NUMERIC_IDENTICAL=1): a fast build's mixture-of-experts products are other kernels (sequence/moe_products_fast.mojo)"
     # ---- end lane w1059
+    # ---- lane w1134 (2026-12-30): four old paths beside a default (docs/TOMBSTONES.md, experiments/removed/<NAME>.patch)
+    comptime assert not is_defined["MOJOLEARN_IDN_BN_GRID_STATS_OFF"](), "removed 2026-12-30 (lane/w1134): MOJOLEARN_IDN_BN_GRID_STATS_OFF (the blocked BatchNorm folds; the grid statistics won 0.471 / 0.486); restore: experiments/removed/MOJOLEARN_IDN_BN_GRID_STATS_OFF.patch"
+    comptime assert not is_defined["MOJOLEARN_IDN_MAMBA_RMS_TREE_OFF"](), "removed 2026-12-30 (lane/w1134): MOJOLEARN_IDN_MAMBA_RMS_TREE_OFF (old path, no A/B recorded); restore: experiments/removed/MOJOLEARN_IDN_MAMBA_RMS_TREE_OFF.patch"
+    comptime assert not is_defined["MOJOLEARN_MAMBA3_LEGACY_TRACE_SLICES"](), "removed 2026-12-30 (lane/w1134): MOJOLEARN_MAMBA3_LEGACY_TRACE_SLICES (old path, no A/B recorded); restore: experiments/removed/MOJOLEARN_MAMBA3_LEGACY_TRACE_SLICES.patch"
+    comptime assert not is_defined["MOJOLEARN_BYTE_LM_HOST_TOKEN_SPLIT_OFF"](), "removed 2026-12-30 (lane/w1134): MOJOLEARN_BYTE_LM_HOST_TOKEN_SPLIT_OFF (old path, no A/B recorded); restore: experiments/removed/MOJOLEARN_BYTE_LM_HOST_TOKEN_SPLIT_OFF.patch"
+    # ---- end lane w1134
     return True
 
 

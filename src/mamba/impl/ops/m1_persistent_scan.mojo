@@ -11,8 +11,8 @@ WHY. The shipped `selective_scan_fwd_kernel` runs one thread per `(batch,
 channel)` pair and walks all `DSTATE` chains and the `y` fold inside it. At
 batch 1 that is `d_inner` threads for the whole sequence (768 threads for a
 d_model 384 block): a handful of warps per GPU, each serial over L tokens. The
-NI38 window arm (`identical_scan_window.mojo`) spreads the chains but pays two
-launches per 64-token window (2 L / 64 launches).
+deleted NI38 window arm spread the chains but paid two launches per 64-token
+window (2 L / 64 launches).
 
 WHAT. ONE launch. A block owns `CH` channels of one batch row for the WHOLE
 sequence (no inter-block dependence, so no look-back is needed: the chains of

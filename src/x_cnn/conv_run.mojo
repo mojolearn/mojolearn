@@ -20,7 +20,7 @@ from x_cnn.xcnn_entry_table import (
     XC_PAD2D_FORWARD, XC_PAD2D_BACKWARD, XC_PAD2D_M, XC_CONV2D_FORWARD, XC_CONV2D_FORWARD_M,
     XC_CONV2D_BACKWARD, XC_CONV2D_BACKWARD_M, XC_CHAN_COPY_M, XC_MAP2_M, XC_RELU_FORWARD, XC_RELU_BACKWARD, XC_ADD,
 )
-from x_cnn.door_run import xcnn_run_fixed, xcnn_run_fixed2, XcnnF32P, xcnn_size
+from x_cnn.door_run import xcnn_run_fixed, xcnn_run_fixed2, XcnnF32P
 from x_cnn.shape_words import conv_params, CP_OH, CP_OW
 
 
@@ -147,11 +147,6 @@ def conv_run_check_grad(given: List[Int], expected: List[Int]) raises:
         raise Error("mojolearn: grad_out shape differs from the convolution output shape")
 
 
-def conv_run_check_weight(ws: List[Int], outc: Int, cg: Int, k: List[Int]) raises:
-    if not same_ints(ws, [outc, cg, k[0], k[1]]):
-        raise Error("mojolearn: weight_ shape differs from configured convolution")
-
-
 def conv_run_pad_params(shape: List[Int], pads: List[Int], code: Int, last: Int) -> List[Int]:
     """`Conv2d._pad_params(shape) + [last]` (`last` < 0: none)."""
     var words: List[Int] = [shape[0], shape[1], shape[2], shape[3], pads[0], pads[1], pads[2], pads[3], code]
@@ -175,19 +170,6 @@ def conv_run_group_prm(shape: List[Int], channels: Int, groups: Int, g: Int, dir
     return [3, shape[0], channels, shape[2] * shape[3], per, g * per, direction]
 
 
-def conv_run_row_width(shape: List[Int]) -> Int:
-    """Words per leading row of a C-ordered array."""
-    return xcnn_size(shape) // max(shape[0], 1)
-
-
-def conv_run_tail_size(shape: List[Int]) -> Int:
-    """Product of the shape words after the first (one sample's size)."""
-    var size = 1
-    for i in range(1, len(shape)):  # driver-loop: over shape words
-        size *= shape[i]
-    return size
-
-
 def conv_run_spatial(shape: List[Int]) -> Int:
     """Product of the shape words after the first two (H x W)."""
     var hw = 1
@@ -199,21 +181,6 @@ def conv_run_spatial(shape: List[Int]) -> Int:
 def conv_run_check_ncl(shape: List[Int]) raises:
     if len(shape) != 3:
         raise Error("mojolearn: Conv1d.forward takes (N, C, L)")
-
-
-def conv_run_check_ncl_grad(shape: List[Int]) raises:
-    if len(shape) != 3:
-        raise Error("mojolearn: expected (N, C, L)")
-
-
-def conv_run_four(shape: List[Int]) -> List[Int]:
-    """(N, C, L) as the (N, C, 1, L) image Conv1d runs on."""
-    return [shape[0], shape[1], 1, shape[2]]
-
-
-def conv_run_three(shape: List[Int]) -> List[Int]:
-    """(N, C, 1, L) back to (N, C, L) (also (O, I, 1, K) to (O, I, K))."""
-    return [shape[0], shape[1], shape[3]]
 
 
 def conv_run_check_relu(shape: List[Int], grad: List[Int]) raises:

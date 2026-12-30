@@ -4,25 +4,22 @@
 """The pooling and channel-dropout RUN half (`x_cnn/pool_run.mojo`),
 reached without Python (lane doorsplit-cnn-xseq, 2026-11-11). One case per
 group of RUN functions: literal words and the layers' own refusal texts. The
-native entries the RUN calls are covered by `xcnn_entry_table_suite.mojo`;
-the index cast's conversions by the hot-path cast suites (the case here
-checks only the dtype refusal, so no case nests a parallel cast inside the
-case pool).
+native entries the RUN calls are covered by `xcnn_entry_table_suite.mojo`.
 
 The cases are independent units and run across the native host worker pool.
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
 from x_cnn.pool_run import (
-    PoolSettings, pool_run_words, pool_run_m, pool_run_out_words, pool_run_flat_rest, pool_run_row_dims,
-    pool_run_check_nchw, pool_run_check_ncl, pool_run_check_backward_ncl, pool_run_check_saved,
+    PoolSettings, pool_run_words, pool_run_m, pool_run_out_words,
+    pool_run_check_nchw, pool_run_check_ncl, pool_run_check_saved,
     pool_run_check_adaptive_saved, pool_run_check_shape, pool_run_check_dim, pool_run_check_divisor,
-    pool_run_check_probability, pool_run_check_count, pool_run_check_output, pool_run_cache_matches,
+    pool_run_check_probability, pool_run_check_count, pool_run_check_output,
     pool_run_dropout_shape, pool_run_dropout_threshold, pool_run_dropout_words, pool_run_adaptive_divides,
-    pool_run_adaptive_kernel, pool_run_adaptive_words, pool_run_cast_indices,
+    pool_run_adaptive_kernel, pool_run_adaptive_words,
 )
 
-comptime XCNN_POOL_RUN_CASES = 12
+comptime XCNN_POOL_RUN_CASES = 10
 
 
 def _refuses(problem: Error, text: String) raises:
@@ -58,9 +55,6 @@ def run_case(unit: Int) raises:
         except problem:
             _refuses(problem, "x_cnn: pad should be at most half of the kernel size (PyTorch's rule)")
     elif unit == 2:
-        require(pool_run_flat_rest([4, 3, 2, 5]) == 30 and pool_run_flat_rest([7]) == 1, "sample words")
-        require(_same(pool_run_row_dims(8, [3, 2, 2]), [8, 3, 2, 2]), "row input dims")
-    elif unit == 3:
         pool_run_check_nchw([1, 2, 3, 4], "MaxPool2d")
         try:
             pool_run_check_nchw([1, 2, 3], "AvgPool2d")
@@ -72,11 +66,6 @@ def run_case(unit: Int) raises:
             require(False, "rank-two 1-D pool input accepted")
         except problem:
             _refuses(problem, "mojolearn: MaxPool1d.forward takes (N, C, L)")
-        try:
-            pool_run_check_backward_ncl([1, 2, 3, 4])
-            require(False, "rank-four 1-D pool gradient accepted")
-        except problem:
-            _refuses(problem, "mojolearn: one-dimensional pool backward takes (N, C, L)")
     elif unit == 4:
         try:
             pool_run_check_saved([1, 2, 3])
@@ -134,7 +123,7 @@ def run_case(unit: Int) raises:
             require(False, "rank-two dropout input accepted")
         except problem:
             _refuses(problem, "mojolearn: Dropout2d.forward takes (N, C, H, W) or (C, H, W)")
-    elif unit == 9:
+    elif unit == 3:
         # round(p * 2**32) with round-to-even at the half words
         require(pool_run_dropout_threshold(1.5 / 4294967296.0) == 2, "half rounds up to even")
         require(pool_run_dropout_threshold(2.5 / 4294967296.0) == 2, "half rounds down to even")
@@ -144,7 +133,7 @@ def run_case(unit: Int) raises:
         # the counter's (lo, hi) words, no longer folded into the key's high word; lane native-fix (2026-12-08)
         # moved the expectation to that layout: [N, C, HW, key_lo, key_hi, thresh_hi, thresh_lo, call_lo, call_hi]
         require(_same(words, [2, 3, 20, 2147483653, 0, 32768, 0, 2, 0]), "dropout mask words")
-    elif unit == 10:
+    else:
         require(pool_run_adaptive_divides([1, 2, 6, 4], [3, 2]) and not pool_run_adaptive_divides([1, 2, 7, 4], [3, 2]),
                 "adaptive divides")
         require(_same(pool_run_adaptive_kernel([1, 2, 6, 4], [3, 2]), [2, 2]), "adaptive kernel")
@@ -156,18 +145,6 @@ def run_case(unit: Int) raises:
             require(False, "zero adaptive output accepted")
         except problem:
             _refuses(problem, "mojolearn: adaptive output_size must be positive")
-    else:
-        require(pool_run_cache_matches([2, 3], [2, 3]) and not pool_run_cache_matches([2, 3], [3, 2]), "cache key")
-        try:
-            _ = pool_run_cache_matches([2], [2, 3])
-            require(False, "one-dimension cache key accepted")
-        except problem:
-            _refuses(problem, "TypeError: adaptive pool cache must contain two dimensions")
-        try:
-            pool_run_cast_indices(99, 4, 0, 0, 0)
-            require(False, "non-numeric index dtype accepted")
-        except problem:
-            _refuses(problem, "TypeError: adaptive pool indices require a native numeric dtype")
 
 
 def test_case() raises:

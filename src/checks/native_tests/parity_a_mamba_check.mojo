@@ -8,7 +8,7 @@ forward word for word; the backward of a zero cotangent is zero; a non-finite co
 The Mamba-3 twin of case 0 is checks/native_tests/mamba3_prefix_step.mojo.
 
 Fixture: the seeded Mamba-2 corpus case 1 (mamba/checks/mamba2_fixture.mojo: B 2, L 4, d_model 32), the case
-checks/native_tests/mamba_decode_sessions.mojo steps.
+checks/native_tests/mamba_decode_n_tokens.mojo steps.
 
   0  the per-call state body the CPU column runs (mamba/host/mamba_host_shell_impl.mojo `_mamba2_run`, the address
      layout of checks/native_tests/oracle_blocks.mojo `_mamba2_fwd`): the forward of all L tokens from a zero state

@@ -1,36 +1,23 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""The CausalLM session table, reached natively on a GPU column (lane
-causal-lm-sessions-native, 2026-11-11).
+"""The CausalLM session entries on a GPU column.
 
-The publications `_mojolearn_transformer` and `_mojolearn_mamba` make at
-module init (`publish_causal_transformer_device`,
-`publish_causal_mamba_device`), repeated as a second init repeats them; then
-one case per session-table operation (CREATE, OPEN, OPEN15, EXPORT, LOAD,
+One case per session operation (CREATE, OPEN, OPEN15, EXPORT, LOAD,
 CLOSE of the layer decode session; CREATE, OPEN, OPEN15, FORWARD, CLOSE
 of the model session, and the retired operation 9 refused as unknown;
-PROGRAM_READ and PROGRAM_RELEASE), the Mamba entry's
-program-only refusal, and the handle owner's close. Each case proves the
-published pointer is the image's session dispatch on a registry handle: a
+PROGRAM_READ and PROGRAM_RELEASE) and the Mamba entry's program-only
+refusal. Each case proves the entry's session dispatch on a registry handle: a
 returned handle, the dispatch's own refusal text for a closed or malformed
 session, and the registry's refusal of a released handle. The numerical
 session bodies are the hand-tuned kernels the public generation tests cover;
-these cases add no numerics. No Python participates.
+these cases add no numerics.
 
 Device cases share one device context and run one after another.
-Run in a fresh process.
 """
 from std.testing import TestSuite
-from checks.numerics import GLOBAL_NUMERIC_MODE
-from checks.vendor import COMPILED_VENDOR
-from transformer.causal_lm_entry_table import CausalEntryKey, causal_entry_vendor
 from transformer.causal_lm_entry_table_sessions import (
-    causal_sessions_ref,
-    causal_sessions_call,
     causal_session_handle_of,
-    CAUSAL_SESSIONS_TRANSFORMER,
-    CAUSAL_SESSIONS_MAMBA,
     CAUSAL_SESSION_DECODE_CREATE,
     CAUSAL_SESSION_DECODE_OPEN,
     CAUSAL_SESSION_DECODE_OPEN15,
@@ -45,33 +32,26 @@ from transformer.causal_lm_entry_table_sessions import (
     CAUSAL_SESSION_PROGRAM_READ,
     CAUSAL_SESSION_PROGRAM_RELEASE,
 )
-from transformer.causal_session_handles import CausalSessionHandles
-from core.entry_table import entry_ref_same
-from transformer.causal_entry_device import publish_causal_transformer_device
-from mamba.causal_entry_device import publish_causal_mamba_device
+from core.entry_table import EntryRef, entry_ref_call
+from transformer.causal_session_entry import causal_sessions_transformer_v1
+from mamba.causal_session_entry import causal_sessions_mamba_v1
 from checks.native_tests.testsuite_cases import require
 
 
 # ---- The device column (was causal_lm_session_gpu_suite.mojo) ----
-comptime CAUSAL_SESSION_CASES = 16
+comptime CAUSAL_SESSION_CASES = 15
 
 
 def _refuses(problem: Error, text: String) raises:
     require(text in String(problem), "unexpected refusal: " + String(problem))
 
 
-def _key() raises -> CausalEntryKey:
-    var vendor = causal_entry_vendor(String(COMPILED_VENDOR))
-    require(vendor > 0, "the session suite runs on a GPU column")
-    return CausalEntryKey(Int(GLOBAL_NUMERIC_MODE), vendor)
-
-
-def _call(family: Int, op: Int, a: List[Int], words: List[Int], f: List[Float64]) raises -> Int:
-    return causal_sessions_call(causal_sessions_ref(family, _key()), op, a, words, f)
+def _mamba(op: Int, a: List[Int], words: List[Int], f: List[Float64]) raises -> Int:
+    return entry_ref_call(EntryRef(causal_sessions_mamba_v1, 0), op, a, words, f)
 
 
 def _t(op: Int, a: List[Int], words: List[Int], f: List[Float64]) raises -> Int:
-    return _call(CAUSAL_SESSIONS_TRANSFORMER, op, a, words, f)
+    return entry_ref_call(EntryRef(causal_sessions_transformer_v1, 0), op, a, words, f)
 
 
 def _expect(op: Int, a: List[Int], words: List[Int], f: List[Float64], text: String) raises:
@@ -183,38 +163,21 @@ def run_case(unit: Int) raises:
     elif unit == 14:
         # The Mamba image's entry serves only the decode program.
         try:
-            _ = _call(CAUSAL_SESSIONS_MAMBA, CAUSAL_SESSION_DECODE_CREATE, none, none, nof)
+            _ = _mamba(CAUSAL_SESSION_DECODE_CREATE, none, none, nof)
             raise Error("the Mamba session entry accepted a Transformer session operation")
         except problem:
             _refuses(problem, "a Mamba image serves only the decode program")
         try:
-            _ = _call(CAUSAL_SESSIONS_MAMBA, CAUSAL_SESSION_PROGRAM_RELEASE, none, [(1 << 32) | 4095], nof)
+            _ = _mamba(CAUSAL_SESSION_PROGRAM_RELEASE, none, [(1 << 32) | 4095], nof)
             raise Error("the Mamba program registry released an unknown handle")
         except problem:
             _refuses(problem, "state is not fitted or was released")
     else:
-        # The handle owner closes the model session, then every layer session.
-        var lm = _lm()
-        var layer = _decode()
-        var owner = CausalSessionHandles(_key(), CAUSAL_SESSIONS_TRANSFORMER, lm, CAUSAL_SESSION_LM_CLOSE)
-        # Lane entry-table-zero-alloc: the owner holds the entry resolved at
-        # construction, the same ref a fresh resolution returns.
-        require(entry_ref_same(owner.entry, causal_sessions_ref(CAUSAL_SESSIONS_TRANSFORMER, _key())),
-                "the session owner does not hold the resolved session entry")
-        owner.layers.append(layer)
-        owner.close()
-        require(owner.primary == 0 and len(owner.layers) == 0, "owner kept closed handles")
-        _released(CAUSAL_SESSION_LM_CLOSE, lm)
-        _released(CAUSAL_SESSION_DECODE_CLOSE, layer)
+        raise Error("unknown session case")
 
 
-# The device column: the publications first (a second module init repeats
-# them), then the cases in order on the one device context.
-def test_published_sessions() raises:
-    publish_causal_transformer_device()
-    publish_causal_mamba_device()
-    publish_causal_transformer_device()
-    publish_causal_mamba_device()
+# The cases in order on the one device context.
+def test_session_entries() raises:
     var failed = String("")
     for unit in range(CAUSAL_SESSION_CASES):  # driver-loop: device cases share one device context
         try:

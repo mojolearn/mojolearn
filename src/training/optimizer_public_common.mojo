@@ -337,6 +337,9 @@ def registry_offsets(nbytes: List[Int], offsets: I32P) raises -> Int:
 #: Lazy Adam moments (allocated on first use, lane gap-train-utils), always.
 # TOMBSTONE: MOJOLEARN_OPT_LAZY_MOMENTS_OFF (old path: Adam moments allocated with the optimizer and uploaded on the first step; NV L40S 4 cells, median 1.00, mlp-train-step 1.33 slower) deleted 2026-11-24 by lane/ab2-nseq (ab-outcome-2); code recoverable at ba83d4655f.
 # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_OPT_LAZY_MOMENTS_OFF.ab-outcome-2.patch
+# (its second marker, moved here from training/optimizer_state_plan.mojo when that file was deleted, 2026-12-30:)
+# TOMBSTONE: MOJOLEARN_OPT_LAZY_MOMENTS_OFF (old path, the plan's `eager` flag) deleted 2026-11-24 by lane/ab2-nseq (ab-outcome-2); code recoverable at ba83d4655f.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_OPT_LAZY_MOMENTS_OFF.ab-outcome-2.patch
 
 
 def resident_wanted_by_build(plan: DevicePlan) -> Bool:

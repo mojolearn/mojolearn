@@ -24,7 +24,7 @@ The architecture is B2/L32/DM32, four query heads, two KV heads, head width 8, i
 
 ## Registry and checkpoint state
 
-`byte_names()`, `byte_offsets()`, `byte_param_count(j)` define the only registry. Flatten matrices in row-major `[out,in]` order.
+`names()` of the checkpoint codec (`training/byte_lm_checkpoint_codec.mojo`), `byte_offsets()` and `byte_param_count(j)` define the registry. Flatten matrices in row-major `[out,in]` order.
 
 | IDs | Names | Shapes/counts |
 |---|---|---|
@@ -33,9 +33,9 @@ The architecture is B2/L32/DM32, four query heads, two KV heads, head width 8, i
 | 10–18 | Corresponding `block1.*` names | Same nine shapes |
 | 19 | `lm_head` | `[256,32]`, 8192 |
 
-The total is 20 tensors and 34,944 FP32 cells. `byte_checkpoint` fills the existing `Checkpoint` structure from the successful capture, including moments, flags, completed step, names/offsets and exact FP32 optimizer fields. `training/checkpoint.mojo` is unchanged. This profile's expected encoded size is `64+64+32*20+12*34944+16 = 420112` bytes. The codec has no architectural profile field; equal flattened counts alone cannot admit the intended model or schedule.
+The total is 20 tensors and 34,944 FP32 cells. This profile's expected encoded size is `64+64+32*20+12*34944+16 = 420112` bytes. The codec has no architectural profile field; equal flattened counts alone cannot admit the intended model or schedule.
 
-The adapter must require an adjacent versioned sidecar with the exact `BYTE_PROFILE`, complete dimensions and registry shapes, numeric mode, optimizer bits, completed step, planned steps, raw corpus SHA-256, actual token schedule SHA-256, next batch index/byte offsets, and checkpoint SHA-256. Source inventory, binary hash, runtime/device identity, retained command and successful guard exit evidence belong in run provenance. The sidecar is required before loading state into `ByteTrainer`; the checkpoint's descriptive seed is not sufficient to reconstruct a real-text cursor. Load the native file using `load_checkpoint(path, byte_offsets(), byte_names())`, compare the intended descriptor/sidecar, then pass decoded state into the constructor.
+The adapter must require an adjacent versioned sidecar with the exact profile text (`ByteConfig.profile()`), complete dimensions and registry shapes, numeric mode, optimizer bits, completed step, planned steps, raw corpus SHA-256, actual token schedule SHA-256, next batch index/byte offsets, and checkpoint SHA-256. Source inventory, binary hash, runtime/device identity, retained command and successful guard exit evidence belong in run provenance. The sidecar is required before loading state into `ByteTrainer`; the checkpoint's descriptive seed is not sufficient to reconstruct a real-text cursor. Compare the intended descriptor/sidecar before passing decoded state into the constructor.
 
 ## Integration
 

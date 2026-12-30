@@ -1050,7 +1050,7 @@ def _arg64(a: Args, at: Int) -> UInt64:
 def fmod_exact64_bits(ua: UInt64, ub: UInt64) -> UInt64:
     """C fmod(a, b) on IEEE words for a finite b > 0, exact (the sign of a),
     by integer long division of the significands; a NaN or infinite a gives
-    the canonical NaN. `sequence/prophet_prep.mojo::fmod_exact64` on words."""
+    the canonical NaN."""
     var ea = Int((ua >> 52) & UInt64(0x7FF))
     var eb = Int((ub >> 52) & UInt64(0x7FF))
     if ea == 0x7FF:

@@ -262,7 +262,7 @@ struct NnGraphSlot(Copyable, Movable, Defaultable):
     var normalize: Bool
     var bias: Bool
     var cached: Bool
-    var aggr: Int          # SAGE: 0 sum and add, 1 mean, 2 max, 4 softmax, 5 LSTM (the tape's word: graph_run_aggr_kind)
+    var aggr: Int          # SAGE: 0 sum and add, 1 mean, 2 max, 4 softmax, 5 LSTM (the tape's word)
     var root: Bool
     var project: Bool
     # parameters: GCN weight_ (f, d) and bias_ (f); SAGE lin_l (f, d) / (f), lin_r (f, d), lin (d, d) / (d)
@@ -600,18 +600,6 @@ def _value_truthy(call: _CallP, k: Int) -> Bool:
     if v.kind == SCHEMA_VALUE_TEXT:
         return v.text.byte_length() > 0
     return v.integer != 0
-
-
-@always_inline
-def _extent_text(dims: List[Int]) -> String:
-    var text = String("(")
-    for k in range(len(dims)):  # small-loop(rank)
-        if k > 0:
-            text += ", "
-        text += String(dims[k])
-    if len(dims) == 1:
-        text += ","
-    return text + ")"
 
 
 struct NnOut(Movable):

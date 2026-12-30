@@ -529,16 +529,6 @@ def _m1_stage_sizes(b: Int, l: Int, dims: MambaDims) -> List[Int]:
     return s^
 
 
-def mamba1_arena_floats(b: Int, l: Int, dims: MambaDims) -> Int:
-    """The arena one Mamba-1 block call needs: weights, state, stages and
-    the input x (lane afn-mamba, MOJOLEARN_AFN_MAMBA_ARENA)."""
-    var t = MambaArena.total(_m1_weight_sizes(dims), MAMBA_GUARD)
-    t += MambaArena.total(_m1_state_sizes(b, dims), MAMBA_GUARD)
-    t += MambaArena.total(_m1_stage_sizes(b, l, dims), MAMBA_GUARD)
-    t += MambaArena.slot(b * l * dims.d_model, MAMBA_GUARD)
-    return t
-
-
 def _m1_stage_sync(ctx: DeviceContext, trace: IdentityTrace) raises:
     """Main's per-stage wait; under IDN_MAMBA_ARENA only a traced
     run keeps it: production launches share one in-order

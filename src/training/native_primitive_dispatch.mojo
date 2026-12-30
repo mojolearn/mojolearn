@@ -2,13 +2,12 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Internal native descriptor interface to the SAME public training primitives.
 # No arithmetic is respelled and no precision, cache or synchronization changes.
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError, PRIMITIVE_ABI_NAME
+from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
 from core.hostptr import f32_ptr, i32_ptr
 from core.neural_context import neural_ctx
 from core.science_ctx_slots import TRAINING_CTX_SLOT
 from core.session_queue import on_session_queue
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.philox_neural import neural_rng_host
 from training.estimator import identical_ce_loss_host
 from training.accumulate_multi_gpu import parallel_accumulate_host
@@ -19,7 +18,6 @@ from training.samba_ops import (
     samba_rms_norm_forward_host, samba_rms_norm_backward_host,
     samba_linear_forward_host, samba_linear_backward_host,
 )
-from core.shared_slot import SharedSlot
 from core.device_work_lock import DeviceWorkHold, device_work_entry
 
 comptime PRIMITIVE_CONTEXT = TRAINING_CTX_SLOT
@@ -155,16 +153,3 @@ def _native_primitive_v1_body(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
     except problem:
         native_descriptor_report(problem, context, sink)
         return 1
-
-
-struct NativePrimitiveAPI(Defaultable, Movable):
-    var name: String
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.name = String(PRIMITIVE_ABI_NAME)
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(native_primitive_v1)
-
-
-comptime NATIVE_PRIMITIVE_API = SharedSlot[NativePrimitiveAPI, ("MojolearnNeuralPrimitiveNativeAPIIdenticalV3" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnNeuralPrimitiveNativeAPIFastV3")]

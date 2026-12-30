@@ -11,8 +11,7 @@ The original two 80-point series (`np.random.default_rng(0)`, a trend plus
 noise and a level plus noise) are NumPy PCG64 draws, stored as raw float32
 words in `fixtures/tsa/ets-y.f32` by `tools/tsa_metrics_native_fixtures.py`.
 The fit and forecast are the x_sequence glue's ETS operation with the
-words `ETS()` sends (`sequence/xseq_forecast_run.mojo`
-`forecast_run_ets_words`: error A, trend A, damped, nothing fixed, no
+words `ETS()` sends (error A, trend A, damped, nothing fixed, no
 season, period 1; no fixed alpha, beta, phi or gamma), horizon 60:
 
 - the increments of series 0's forecast shrink: d[k] <= d[k - 1] + 1e-4

@@ -16,8 +16,8 @@ from x_cnn.conv_run import (
     ConvGeom, conv_run_check_config, conv_run_pad_code, conv_run_check_padding_mode, conv_run_text_pads,
     conv_run_size_pads, conv_run_explicit, conv_run_conv_pad, conv_run_fan, conv_run_bound,
     conv_run_words, conv_run_padded, conv_run_out, conv_run_check_rank, conv_run_check_channels, conv_run_check_grad,
-    conv_run_check_weight, conv_run_pad_params, conv_run_mw, conv_run_group_prm, conv_run_row_width,
-    conv_run_tail_size, conv_run_spatial, conv_run_check_ncl, conv_run_check_ncl_grad, conv_run_four, conv_run_three,
+    conv_run_pad_params, conv_run_mw, conv_run_group_prm,
+    conv_run_spatial, conv_run_check_ncl,
     conv_run_check_relu, conv_run_check_block_grad, conv_run_check_identity, conv_run_take_channels,
     conv_run_put_channels, conv_run_copy_words,
 )
@@ -123,12 +123,6 @@ def run_case(unit: Int) raises:
             require(False, "gradient shape mismatch accepted")
         except problem:
             _refuses(problem, "mojolearn: grad_out shape differs from the convolution output shape")
-        conv_run_check_weight([4, 3, 3, 3], 4, 3, [3, 3])
-        try:
-            conv_run_check_weight([4, 3, 3, 3], 4, 2, [3, 3])
-            require(False, "weight shape mismatch accepted")
-        except problem:
-            _refuses(problem, "mojolearn: weight_ shape differs from configured convolution")
     elif unit == 11:
         var p = conv_run_pad_params([1, 2, 3, 4], [1, 1, 2, 2], 1, -1)
         require(len(p) == 9 and p[4] == 1 and p[7] == 2 and p[8] == 1, "pad params")
@@ -139,23 +133,13 @@ def run_case(unit: Int) raises:
         require(g[0] == 3 and g[1] == 2 and g[2] == 6 and g[3] == 12 and g[4] == 2 and g[5] == 2 and g[6] == 0,
                 "channel copy words")
     elif unit == 12:
-        require(conv_run_row_width([4, 3, 5]) == 15 and conv_run_row_width([0, 3]) == 0, "row width")
-        require(conv_run_tail_size([4, 3, 5]) == 15 and conv_run_tail_size([4]) == 1, "tail size")
         require(conv_run_spatial([2, 3, 4, 5]) == 20 and conv_run_spatial([2, 3]) == 1, "spatial size")
     elif unit == 13:
-        var f = conv_run_four([2, 3, 7])
-        var t = conv_run_three([2, 3, 1, 7])
-        require(f[2] == 1 and f[3] == 7 and len(t) == 3 and t[2] == 7, "1-D shapes")
         try:
             conv_run_check_ncl([2, 3])
             require(False, "rank-two Conv1d input accepted")
         except problem:
             _refuses(problem, "mojolearn: Conv1d.forward takes (N, C, L)")
-        try:
-            conv_run_check_ncl_grad([2, 3, 1, 7])
-            require(False, "rank-four Conv1d gradient accepted")
-        except problem:
-            _refuses(problem, "mojolearn: expected (N, C, L)")
     elif unit == 14:
         try:
             conv_run_check_relu([2, 3], [3, 2])

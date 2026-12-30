@@ -18,8 +18,7 @@ relation and the tolerances are unchanged). No `main()`: importable.
 """
 from std.math import sqrt, cos, log
 from core.entry_table import EntryRef
-from x_cnn.xcnn_entry_table import XcnnEntryKey, xcnn_entry_ref
-from checks.numerics import GLOBAL_NUMERIC_MODE
+from x_cnn.host.entry_runs_host import x_cnn_host_entry_v1
 from x_cnn.bn_run import BnSettings, bn_run_prep, bn_run_aux_head, bn_run_aux_count, bn_run_forward, bn_run_backward
 from x_cnn.conv_run import (
     ConvGeom, conv_run_explicit, conv_run_conv_pad, conv_run_words, conv_run_padded, conv_run_out,
@@ -34,9 +33,9 @@ comptime PAD_REPLICATE = 2
 comptime PAD_CIRCULAR = 3
 
 
-def cnn_entry() raises -> EntryRef:
-    """The host image's x_cnn entry (published by the suite's run_checks)."""
-    return xcnn_entry_ref(XcnnEntryKey(Int(GLOBAL_NUMERIC_MODE), 0))
+def cnn_entry() -> EntryRef:
+    """The CPU column's x_cnn entry."""
+    return EntryRef(x_cnn_host_entry_v1, 0)
 
 
 def addr(mut values: List[Float32]) -> Int:

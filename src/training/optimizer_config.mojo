@@ -92,8 +92,3 @@ def optimizer_keyword_refusal(key: String, where: String) raises:
         raise Error("TypeError: mojolearn." + where + ": " + key + "= is not supported: parameters, gradients and state are float32")
     raise Error("TypeError: mojolearn." + where + ": unexpected keyword " + key + "=. Only the documented "
         + "parameters are taken")
-
-
-def optimizer_beta_shape(rank: Int, count: Int) raises:
-    if rank != 1 or count != 2:
-        raise Error("ValueError: betas must be a pair (beta1, beta2)")

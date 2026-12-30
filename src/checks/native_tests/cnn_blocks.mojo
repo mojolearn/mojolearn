@@ -27,7 +27,6 @@ The units are independent and run across the native host worker pool.
 # oracle-invariant: mojolearn.BasicBlock
 
 from std.math import sqrt
-from x_cnn.host.entry_runs_host import publish_x_cnn_host_entries
 from x_cnn.conv_run import (
     ConvGeom,
     conv_run_words,
@@ -449,8 +448,6 @@ def run_case(unit: Int) raises:
 
 
 def test_case() raises:
-    # The publication _mojolearn_x_cnn_host makes at module init (idempotent: each test publishes first).
-    publish_x_cnn_host_entries()
     check_cases("case", CNN_BLOCKS_UNITS, run_case)
 
 
