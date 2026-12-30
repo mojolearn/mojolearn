@@ -4744,7 +4744,7 @@ def _logcv_fit(slot: _SlotP, call: _CallP, p: List[Float64], n: Int, d: Int, k: 
     _ = class_weight^
     var scores = List[Float64](capacity=folds * per)
     for s in range(folds * per):  # small-loop(the folds' ratios and Cs: a float64 score is two of the fit's words)
-        scores.append(bitcast[DType.float64](SIMD[DType.float32, 2](result[head + 2 * s], result[head + 2 * s + 1])))
+        scores.append(bitcast[DType.float64, 1](SIMD[DType.float32, 2](result[head + 2 * s], result[head + 2 * s + 1])))
     var notices = List[Float64]()
     var told: List[Float64] = [0.0]
     if code != 0:

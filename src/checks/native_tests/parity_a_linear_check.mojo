@@ -134,7 +134,7 @@ def _slot(c: OracleCase, res: List[Float32], k: Int) raises -> List[Float64]:
         # LogisticRegressionCV's fold scores: float64, two of the fit's words each (lane w999)
         var scores = List[Float64](capacity=count)
         for i in range(count):  # small-loop(one output slot's scores)
-            scores.append(bitcast[DType.float64](SIMD[DType.float32, 2](res[at + 2 * i], res[at + 2 * i + 1])))
+            scores.append(bitcast[DType.float64, 1](SIMD[DType.float32, 2](res[at + 2 * i], res[at + 2 * i + 1])))
         return scores^
     if at < 0 or at + count > len(res):
         raise Error(c.label() + " out " + String(k) + ": result words [" + String(at) + ", " + String(at + count)
