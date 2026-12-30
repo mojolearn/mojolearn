@@ -211,7 +211,7 @@ from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_DEVIC
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_Y_FIT, MEMBER_DEVICE_X_STEP
 from core.member_abi import MEMBER_CODES_OF_PROBA  # lane w1132b: predict's codes are its probabilities' largest
 from model_selection.holdout_there import holdout_mask_there
-from core.member_handed_dst import MemberHandedDst
+from core.member_handed_dst import MemberHandedDst, member_second_there
 from core.member_predict_dst import member_call_at
 from core.member_device_io import MemberHanded, member_handoff_route
 from training.mlp_admit import mlp_admit_fit, mlp_admit_classes
@@ -529,8 +529,9 @@ def _real_dtype(slot: _SlotP) -> Int:
 
 
 def _answer_dtype(slot: _SlotP, call: _CallP) -> Int:
-    """The dtype a predicting call's float dst has: `_real_dtype`, or float32 in a hand-off slot (lane w1041)."""
-    return MEMBER_F32 if call[].dst.data < 0 else _real_dtype(slot)
+    """The dtype a predicting call's float dst has: `_real_dtype`, or float32 in a hand-off slot (lane w1041), or a WIDE
+    state's own float64 in a slot of such words (lane w1184: the door admitted it, `mlp_member_v2`)."""
+    return call[].dst.dtype if call[].dst.data < 0 else _real_dtype(slot)
 
 
 def _curve_min(slot: _SlotP, route: DeviceRoute, words_at: Int, count: Int) raises -> Float64:
@@ -1527,6 +1528,8 @@ def _outputs(call: _CallP) raises:
         elif asked == MEMBER_OP_PREDICT_PROBA:
             call[].out_cols = classes
             call[].out_dtype = real
+            if wide:
+                member_second_there(call)  # (lane w1184: left unrounded in a slot of float64 words)
         else:
             member_unsupported(_name(True), asked)
         return
@@ -1534,6 +1537,8 @@ def _outputs(call: _CallP) raises:
         member_unsupported(_name(False), asked)
     call[].out_cols = outputs
     call[].out_dtype = real
+    if wide:
+        member_second_there(call)  # (as the classifier's probabilities)
 
 
 def _capabilities(classifier: Bool) -> Int:
@@ -1664,7 +1669,7 @@ def mlp_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, n
                 var classifier = _STORE.state(given[].state)[].classifier
                 left.refuse(_name(classifier), classifier and operation == MEMBER_OP_PREDICT,
                             (given[].flags & MEMBER_FAMILY_QUERY) != 0)
-                left.open_slot(given)
+                left.open_slot(given, _STORE.state(given[].state)[].wide)
             word = _mlp_member(operation, address)
         finally:
             left.close(given)

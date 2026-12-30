@@ -158,7 +158,7 @@ from core.member_abi import (
     member_call_from_spans, member_unsupported,
 )
 from core.fold_x_word import fold_x_slot
-from core.member_handed_dst import MemberHandedDst
+from core.member_handed_dst import MemberHandedDst, member_second_there
 from core.member_predict_dst import MemberLeft, member_call_at, member_handoff_narrowed
 from core.member_device_io import MemberHanded, MemberHandoff, member_handoff_new
 from core.native_descriptor_abi import NativeDescriptorError
@@ -1246,7 +1246,8 @@ def _score_dense(slot: _Slot, call: _Call, operation: Int, csr: _Csr, from_csr: 
     var proba = operation == MEMBER_OP_PREDICT_PROBA
     var query = _score_query(call, operation, estimator)
     var p64 = proba and (call[].route.flags & NB_ROUTE_PROBA64) != 0
-    _score_dst_check(call, n, K, proba, query, p64 and call[].dst.data >= 0, estimator)  # (a slot: float32 words)
+    # (a slot: float32 words, or float64 ones where the caller made it of them)
+    _score_dst_check(call, n, K, proba, query, p64 and (call[].dst.data >= 0 or call[].dst.dtype == MEMBER_F64), estimator)
     var p = slot[].words.unsafe_ptr()
     # The class's fitted records in the order `cls_jll_stages` creates them
     # (a record of no words is not created: no source for it).
@@ -1323,8 +1324,8 @@ def _proba_kept(call: _Call, mut program: ClsProgram, o: ClsScore, n: Int, K: In
     if call[].dst.dtype == MEMBER_I32:
         program.keep(o.am, n, fold_x_slot(call[].dst.data))
         return MemberLeft(MemberHandoff())
-    if not p64:
-        program.keep(o.pp, n * K, fold_x_slot(call[].dst.data))
+    if not p64 or call[].dst.dtype == MEMBER_F64:  # (lane w1184: float64 ones as they are, in a slot of float64 words)
+        program.keep(o.pp, 2 * n * K if p64 else n * K, fold_x_slot(call[].dst.data))
         return MemberLeft(MemberHandoff())
     var wide = MemberLeft(member_handoff_new(call[].route, n, 2 * K))
     program.keep(o.pp, 2 * n * K, wide.slot.slot)
@@ -1466,7 +1467,8 @@ def _score_csr(slot: _Slot, call: _Call, operation: Int) raises:
     var proba = operation == MEMBER_OP_PREDICT_PROBA
     var query = _score_query(call, operation, estimator)
     var p64 = proba and (call[].route.flags & NB_ROUTE_PROBA64) != 0
-    _score_dst_check(call, n, K, proba, query, p64 and call[].dst.data >= 0, estimator)  # (a slot: float32 words)
+    # (a slot: float32 words, or float64 ones where the caller made it of them)
+    _score_dst_check(call, n, K, proba, query, p64 and (call[].dst.data >= 0 or call[].dst.dtype == MEMBER_F64), estimator)
     if _unsmoothed(slot):
         # alpha = 0: the CSR kernel multiplies a stored zero by an infinite log probability, so the rows take the
         # unsmoothed program over the dense block (built on the device where the image can, else by the caller)
@@ -1921,6 +1923,8 @@ def _outputs(call: _Call) raises:
     elif asked == MEMBER_OP_PREDICT_PROBA:
         call[].out_cols = classes
         call[].out_dtype = MEMBER_F64 if (call[].route.flags & NB_ROUTE_PROBA64) != 0 else MEMBER_F32
+        if call[].out_dtype == MEMBER_F64:
+            member_second_there(call)  # (lane w1184: left unrounded in a slot of float64 words, `_proba_kept`)
     else:
         member_unsupported(estimator, asked)
     call[].classes = classes
@@ -2027,7 +2031,7 @@ def naive_bayes_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff
             if left.given and not left.open_codes(given):  # (lane w1132b: predict's codes in an int32 slot)
                 left.refuse(_kind_name(_STORE.state(given[].state)[].kind()), operation == MEMBER_OP_PREDICT,
                             (given[].flags & MEMBER_FAMILY_QUERY) != 0)
-                left.open_slot(given)
+                left.open_slot(given, (given[].route.flags & NB_ROUTE_PROBA64) != 0)  # (probabilities, its only rows)
             word = _naive_bayes_member(operation, address)
         finally:
             left.close(given)

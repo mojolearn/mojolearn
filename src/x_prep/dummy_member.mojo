@@ -49,7 +49,7 @@ from core.member_abi import (
 )
 from core.member_abi import MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT, MEMBER_ROWS_TOGETHER
 from core.member_abi import MEMBER_DEVICE_DST_CODES  # lane w1132b
-from core.member_handed_dst import MemberHandedDst
+from core.member_handed_dst import MemberHandedDst, member_second_there
 from core.member_predict_dst import member_call_at
 from core.member_admit_words import member_value_error_finite
 from core.member_abi import MEMBER_DEVICE_W_FIT, MEMBER_DEVICE_Y_FIT, MEMBER_Y_UNTESTED
@@ -579,6 +579,7 @@ def _outputs(call: _Call) raises:
     elif asked == MEMBER_OP_PREDICT_PROBA and classifier:
         call[].out_cols = classes
         call[].out_dtype = MEMBER_F64
+        member_second_there(call)  # (lane w1184: left unrounded in a slot of float64 words)
     elif asked == MEMBER_OP_PREDICT_STD and not classifier:
         call[].out_cols = outputs
         call[].dst.cols = outputs  # the second output, the mean, is as wide (core/member_host_door.mojo reads it here)
@@ -672,7 +673,7 @@ def dummy_member_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int, np:
                 var classifier = _STORE.state(given[].state)[].classifier()
                 left.refuse(_name(classifier), classifier and operation == MEMBER_OP_PREDICT,
                             (given[].flags & MEMBER_FAMILY_QUERY) != 0)
-                left.open_slot(given)
+                left.open_slot(given, operation == MEMBER_OP_PREDICT_PROBA)
             word = _dummy_member[DEVICE](operation, address)
         finally:
             left.close(given)

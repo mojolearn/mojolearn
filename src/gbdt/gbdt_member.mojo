@@ -168,7 +168,7 @@ from gbdt.fit_request import XG_CAP_RESIDENT, XG_CAP_SLOT_X, XG_CAP_FIT_SLOT_X
 from core.member_abi import MEMBER_CODES_OF_DECISION, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_DST_PREDICT
 from core.member_abi import MEMBER_X_KINDS
 from core.fold_x_word import fold_x_word
-from core.member_handed_dst import MemberHandedDst
+from core.member_handed_dst import MemberHandedDst, member_second_there
 from core.member_device_io import (
     MemberHandoff, MemberHandoffSaved, member_is_handoff, member_handoff_codes, member_handoff_enter,
     member_handoff_adopt, member_handoff_free, member_handoff_home, member_handoff_new, member_handoff_read_view,
@@ -5095,8 +5095,9 @@ def _proba(slot: _SlotPtr, call: _CallPtr) raises:
         raise Error(_proba_loss_refusal(loss))
     _require_fitted(slot, "predict_proba()")
     _x(slot, call)
-    # (a hand-off slot, a negative address: the float64 pair rounded once to float32 words there, lane w1041)
-    _dense(call[].dst, MEMBER_F64 if call[].dst.data >= 0 else MEMBER_F32, "the predict_proba output")
+    # (a hand-off slot, a negative address: the float64 pair rounded once to float32 words there, lane w1041; or, in a slot of
+    # float64 words, as it is, lane w1184)
+    _dense(call[].dst, MEMBER_F64 if call[].dst.data >= 0 else call[].dst.dtype, "the predict_proba output")
     if call[].dst.rows != rows or call[].dst.cols != 2:
         raise Error("TypeError: a Gbdt member predict_proba writes rows x 2 float64")
     _sigmoid_pair(slot, call, call[].dst.data)
@@ -5682,6 +5683,7 @@ def _member[I: GbdtMemberImage](operation: Int, address: Int) raises -> Int:
             if _binary(loss):
                 call[].out_cols = 2
                 call[].out_dtype = MEMBER_F64
+                member_second_there(call)  # (lane w1184: the pair is left unrounded in a slot of float64 words)
             elif _multi_output(loss):
                 call[].out_cols = classes
                 call[].out_dtype = MEMBER_F32
@@ -5712,7 +5714,8 @@ def _member[I: GbdtMemberImage](operation: Int, address: Int) raises -> Int:
     if handed.given:
         handed.refuse(_name(slot[].kind), slot[].kind == _KIND_CLASSIFIER and operation == MEMBER_OP_PREDICT,
                       (call[].flags & MEMBER_FAMILY_QUERY) != 0)
-        handed.open_slot(call)
+        handed.open_slot(call, operation == MEMBER_OP_PREDICT_PROBA and slot[].kind != _KIND_CLASSIFIER
+                         and _binary(slot[].config.loss))
     try:
         _operate[I](slot, call, operation)
     finally:
