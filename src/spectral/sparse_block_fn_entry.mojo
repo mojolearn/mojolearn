@@ -19,7 +19,8 @@ THE REQUEST (descriptor; every word borrowed for the call):
     dtype word, 14 rows, 15 columns, 16 M's dtype word, 17 rows, 18 columns, 19 Y's dtype, 20 its rank, 21 .. 28 its
     extents, 29 maxiter given, 30 maxiter, 31 largest, 32 retLambdaHistory, 33 retResidualNormsHistory, 34
     restartControl, 35 tol given, 36 f's word (linalg.funm's), 37 assume_a's code (0 general, 1 hermitian), 38
-    restart_every_m given, 39 restart_every_m, 40 max_restarts, 41 .. 43 the ranks of A, B and M
+    restart_every_m given, 39 restart_every_m, 40 max_restarts, 41 .. 43 the ranks of A, B and M, 44 how many numbers args
+    has, 45 its dtype word (address 8: the float32 numbers of the operator A's programs)
   floats (SB_FN_FLOATS): 0 tol, 1 t, 2 atol, 3 rtol
 THE RESULT: a RESULT this entry mints: lobpcg's w, v and, when asked for and made, lambdaHistory and
 ResidualNormsHistory, with SciPy's warnings as notices; funm_multiply_krylov's y.
@@ -77,8 +78,8 @@ from x_decomp.linalg_ops_kit_run import LinKit, OP_MUL, OP_RECIP
 comptime SB_FN_ABI = "mojolearn.sparse.linalg.block.v1"
 comptime SB_FN_OPERATION_COUNT = 2
 comptime SB_FN_OPERATIONS = "0 lobpcg -;1 funm_multiply_krylov -"  # (the operations as text: tools/ops/check_hand_numbers.py)
-comptime SB_FN_ADDRESSES = 8
-comptime SB_FN_INTS = 44
+comptime SB_FN_ADDRESSES = 9
+comptime SB_FN_INTS = 46
 comptime SB_FN_FLOATS = 4
 
 comptime SB_OP_LOBPCG = 0
@@ -116,6 +117,9 @@ comptime _Q_MAX_RESTARTS = 40
 comptime _Q_A_RANK = 41
 comptime _Q_B_RANK = 42
 comptime _Q_M_RANK = 43
+comptime _A_ARGS = 8
+comptime _Q_ARGS = 44
+comptime _Q_ARGS_DTYPE = 45
 comptime _F_TOL = 0
 comptime _F_T = 1
 comptime _F_ATOL = 2
@@ -178,6 +182,8 @@ def _square(who: String, name: String, a: FnIntPtr, q: FnIntPtr, slot: Int, dtyp
         var shape: List[Int] = [one.rows, one.cols]
         raise Error("ValueError: mojolearn.sparse.linalg." + who + ": " + name + " has shape " + fn_shape_text(shape)
             + "; " + of + ", so " + name + " must be (" + String(n) + ", " + String(n) + ")")
+    if slot == _A_A:  # (args' numbers are A's programs')
+        one.take_args(a[unsafe_offset=_A_ARGS], q[unsafe_offset=_Q_ARGS], q[unsafe_offset=_Q_ARGS_DTYPE], who)
     return one^
 
 

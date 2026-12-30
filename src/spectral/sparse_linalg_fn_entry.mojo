@@ -26,7 +26,7 @@ THE REQUEST (descriptor; every word borrowed for the call):
     given, 42 mode's code; eigsh's and eigs' operators (lane w844): 43 Minv's dtype word, 44 its rows, 45 its columns, 46 .. 48
     OPinv's; 49 OPpart's code (0 None, 1 'r', 2 'i'); 50 b's dtype word, 51 x0's (the starts of the eigenvalue
     functions have none: read on the host); 52 .. 55 the ranks of A, M, Minv and OPinv (lgmres' and gcrotmk's lists: not
-    read)
+    read); 56 how many numbers args has, 57 its dtype word (address 8: the float32 numbers of the operator A's programs)
   floats (SL_FN_FLOATS): 0 rtol, 1 atol, 2 btol, 3 conlim, 4 damp, 5 shift, 6 tol, 7 sigma
 THE RESULT: a RESULT this entry mints, its fields in the order SciPy returns them.
 
@@ -119,8 +119,8 @@ from x_decomp.linalg_ops_kit_run import LinKit
 comptime SL_FN_ABI = "mojolearn.sparse.linalg.v1"
 comptime SL_FN_OPERATION_COUNT = 15
 comptime SL_FN_OPERATIONS = "0 cg -;1 bicgstab -;2 gmres -;3 minres -;4 lsqr -;5 lsmr -;6 eigsh -;7 eigs -;8 svds -;9 bicg -;10 cgs -;11 tfqmr -;12 qmr -;13 lgmres -;14 gcrotmk -"  # (the operations as text: tools/ops/check_hand_numbers.py)
-comptime SL_FN_ADDRESSES = 8
-comptime SL_FN_INTS = 56
+comptime SL_FN_ADDRESSES = 9
+comptime SL_FN_INTS = 58
 comptime SL_FN_FLOATS = 8
 
 comptime SL_OP_CG = 0
@@ -183,6 +183,9 @@ comptime _Q_A_RANK = 52
 comptime _Q_M_RANK = 53
 comptime _Q_MINV_RANK = 54
 comptime _Q_OPINV_RANK = 55
+comptime _A_ARGS = 8
+comptime _Q_ARGS = 56
+comptime _Q_ARGS_DTYPE = 57
 comptime _F_SIGMA = 7
 comptime _F_RTOL = 0
 comptime _F_ATOL = 1
@@ -225,6 +228,13 @@ def _argument(a: FnIntPtr, q: FnIntPtr, slot: Int, dtype_at: Int, rank_at: Int, 
     """The matrix argument at address `slot`: its dtype word at int `dtype_at`, its extents the two after it."""
     return MatrixArgument(a[unsafe_offset=slot], q[unsafe_offset=dtype_at], q[unsafe_offset=rank_at],
                           q[unsafe_offset=dtype_at + 1], q[unsafe_offset=dtype_at + 2], who, what)
+
+
+def _system(a: FnIntPtr, q: FnIntPtr, who: String) raises -> MatrixArgument:
+    """A, with args' numbers in its programs where the call gives any."""
+    var one = _argument(a, q, _A_A, _Q_DTYPE, _Q_A_RANK, who, String("A"))
+    one.take_args(a[unsafe_offset=_A_ARGS], q[unsafe_offset=_Q_ARGS], q[unsafe_offset=_Q_ARGS_DTYPE], who)
+    return one^
 
 
 def _vector[DEVICE: Bool](who: String, what: String, address: Int, dtype: Int, dims: List[Int], n: Int, rows: Int,
@@ -423,7 +433,7 @@ def _preconditioner[DEVICE: Bool](address: Int, dtype: Int, n: Int, who: String)
 
 def _linear[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut fields: FnResult) raises:
     var who = _name(operation)
-    var a_given = _argument(a, q, _A_A, _Q_DTYPE, _Q_A_RANK, who, String("A"))
+    var a_given = _system(a, q, who)
     var m = a_given.rows
     var n = a_given.cols
     var least_squares = operation == SL_OP_LSQR or operation == SL_OP_LSMR
@@ -791,7 +801,7 @@ def _eigenvalues[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF6
     var who = _name(operation)
     var symmetric = operation == SL_OP_EIGSH
     var held = List[MatrixArgument]()  # what the arguments' addresses name past the solve
-    held.append(_argument(a, q, _A_A, _Q_DTYPE, _Q_A_RANK, who, String("A")))
+    held.append(_system(a, q, who))
     held.append(_argument(a, q, _A_M, _Q_M_DTYPE, _Q_M_RANK, who, String("M")))
     var rows = held[0].rows
     var n = held[0].cols
@@ -896,7 +906,7 @@ def _eigenvalues[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF6
 def _singular[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut fields: FnResult) raises:
     """svds, in SciPy's order of checks (scipy/sparse/linalg/_eigen/_svds.py `_iv`)."""
     var who = _name(SL_OP_SVDS)
-    var given = _argument(a, q, _A_A, _Q_DTYPE, _Q_A_RANK, who, String("A"))
+    var given = _system(a, q, who)
     var m = given.rows
     var n = given.cols
     var solver = q[unsafe_offset=_Q_SOLVER]

@@ -41,7 +41,7 @@ from operators.measure import (
 )
 from operators.words import (
     ON_HEAD, ON_MATRIX, OW_ADJOINT, OW_FORWARD, OW_HEAD, OW_WORDS, OperatorView, op_int, op_words, operator_admit,
-    operator_needs, operator_scaled, operator_turned,
+    operator_needs, operator_scaled, operator_turned, operator_with_args,
 )
 from spectral.impl.sparse.linalg.detail.laplacian import DeviceCoo
 from spectral.krylov import KrylovCsr
@@ -518,6 +518,7 @@ struct MatrixArgument(Movable):
     var rows: Int
     var cols: Int
     var desc: List[Int64]
+    var words: List[UInt32]  # an operator's with args' numbers (`take_args`)
 
     def __init__(out self, address: Int, dtype: Int, rank: Int, rows: Int, cols: Int, who: String, what: String) raises:
         """rank: of the array the call gave, `rows` and `cols` its extents (a request without a rank gives 0: a matrix; an
@@ -527,6 +528,7 @@ struct MatrixArgument(Movable):
         self.rows = rows
         self.cols = cols
         self.desc = List[Int64]()
+        self.words = List[UInt32]()
         if rank != 1 or address <= 0:
             return
         if dtype != MEMBER_U32:
@@ -550,6 +552,18 @@ struct MatrixArgument(Movable):
 
     def is_operator(self) -> Bool:
         return self.address != 0 and self.dtype == MEMBER_U32
+
+    def take_args(mut self, address: Int, count: Int, dtype: Int, who: String) raises:
+        """The numbers args gives for the operator's programs in place of its own (operators/words.mojo `operator_with_args`):
+        this value then names words of its own. One compare for a call without args."""
+        if address == 0:
+            return
+        if not self.is_operator():
+            raise Error("ValueError: mojolearn.sparse.linalg." + who + ": args are the numbers of a LinearOperator's programs, and "
+                + "A is a matrix")
+        self.words = operator_with_args(OperatorView(self.address, op_int(op_words(self.address), OW_WORDS)), address, count,
+                                        on_device(dtype), who)
+        self.address = Int(self.words.unsafe_ptr())
 
 
 struct SolveMatrix[DEVICE: Bool](Movable):
