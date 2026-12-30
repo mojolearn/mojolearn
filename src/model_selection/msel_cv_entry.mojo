@@ -169,7 +169,7 @@ from ensemble.meta_admit import meta_admit_cap, meta_admit_encode
 # ONE BODY (as msel_fn_entry.mojo takes the split member's): the default folds, the label and group encoders of the
 # model-selection function entry, called, never copied
 from model_selection.msel_fn_entry import (
-    msel_fn_default_folds, msel_fn_codes, msel_fn_group_codes, msel_fn_all_whole, msel_fn_mint_named, MSEL_FN_HANDLE_FLOOR,
+    _at, msel_fn_default_folds, msel_fn_codes, msel_fn_group_codes, msel_fn_all_whole, msel_fn_mint_named, MSEL_FN_HANDLE_FLOOR,
 )
 # lane w520-d2 (NO_DUPLICATES P3): cross_val_score's `devices` (the fold-per-device driver, moved from the deleted
 # parallel/parallel_fn_entry.mojo)
@@ -435,18 +435,6 @@ def _groups_numbers(r: _Request) raises -> List[Float64]:
     for i in range(r.n):  # driver-loop: over the group ids (once per call: the fit keyword's float64 words)
         out.append(_at(r.groups, r.groups_dtype, i))
     return out^
-
-
-@always_inline
-def _at(address: Int, dtype: Int, i: Int) -> Float64:
-    """Element i of a vector of MEMBER dtype `dtype` as a float64."""
-    if dtype == MEMBER_F64:
-        return _F64P(unsafe_from_address=address)[unsafe_offset=i]
-    if dtype == MEMBER_I32:
-        return Float64(_I32P(unsafe_from_address=address)[unsafe_offset=i])
-    if dtype == MEMBER_I64:
-        return Float64(_I64P(unsafe_from_address=address)[unsafe_offset=i])
-    return Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=address)[unsafe_offset=i])
 
 
 def _refuse_groups_without_splitter(r: _Request) raises:
