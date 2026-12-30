@@ -1,7 +1,7 @@
 diff --git a/autograd/session_program_member.mojo b/autograd/session_program_member.mojo
 --- a/autograd/session_program_member.mojo
 +++ b/autograd/session_program_member.mojo
-@@ -570,12 +570,13 @@
+@@ -571,12 +571,13 @@
          if there:
              var buf = s[].ex.alloc(count)
              try:
