@@ -1,8 +1,8 @@
-diff --git a/core/member_score_there.mojo b/core/member_score_there.mojo
---- a/core/member_score_there.mojo
-+++ b/core/member_score_there.mojo
-@@ -39,5 +39,5 @@
-     META_BLOCK_SCORES_ALONE)."""
+diff --git a/core/member_score_labels.mojo b/core/member_score_labels.mojo
+--- a/core/member_score_labels.mojo
++++ b/core/member_score_labels.mojo
+@@ -158,5 +158,5 @@
+     for a meta-estimator (core/meta_words.mojo META_BLOCK_SCORES_ALONE)."""
      if plan.family == MEMBER_FAMILY_XLINEAR:
 -        return plan.kind >= _XL_AFTER_GLM and member_final_scorer(plan, state) == 0
 +        return member_final_scorer(plan, state) == 0  # SABOTAGE w1143-score-glm-r2: a generalized linear model's score of a y in a slot is an R^2

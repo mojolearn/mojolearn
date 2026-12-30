@@ -8,45 +8,23 @@ the predict. A session lends an estimator node's score its y and its weights as 
 WHICH SCORES. scikit-learn's `ClassifierMixin.score` and `RegressorMixin.score`: the accuracy or the R^2 of the estimator's
 own predictions. A state that scores by something else reads y on the host: a `scoring` (LogisticRegressionCV, a search, an
 RFECV), the generalized linear models' D^2, itself or as the estimator that a Pipeline, a search, an RFE or a FrozenEstimator
-hands its score to (`member_scores_alone`).
+hands its score to (core/member_score_labels.mojo `member_scores_alone`).
 
 COST: once a score given a y in a slot; nothing for any other call. No state."""
 from core.device_route import DeviceRoute
 from core.member_abi import (
-    MemberCall, MemberMatrix, MemberPlan, MEMBER_CAN_CLASSIFIER, MEMBER_F32, MEMBER_F64, MEMBER_HOME_HANDOFF, MEMBER_I32,
-    MEMBER_I64, MEMBER_OP_EXPORT, member_call,
+    MemberCall, MemberMatrix, MemberPlan, MEMBER_CAN_CLASSIFIER, MEMBER_F64, MEMBER_HOME_HANDOFF, MEMBER_I32, MEMBER_I64,
 )
 from core.member_device_io import (
     MemberHandoff, member_handoff_label_codes, member_handoff_recoded, member_handoff_weight_marks, HANDED_W_NEGATIVE,
     HANDED_W_NONFINITE, HANDED_W_POSITIVE,
 )
-from core.member_families import MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_SEQUENCE, MEMBER_FAMILY_XLINEAR
+from core.member_families import MEMBER_FAMILY_SEQUENCE
 from core.member_labels import member_labels_codes
 from core.member_labels_types import MemberLabels
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import SCHEMA_ESTIMATOR_REGRESSOR, SCHEMA_SCORE_MEMBER
-from core.member_score_labels import member_final_scorer
-from core.meta_words import META_BLOCK_SCORES_ALONE, META_ITERIMP
-
-#: x_linear/xlinear_member.mojo's kinds below this one (its Huber) are the generalized linear models, whose score is a D^2
-#: (core imports no family)
-comptime _XL_AFTER_GLM = 3
-
-
-def member_scores_alone(plan: MemberPlan, state: Int) raises -> Bool:
-    """Whether the `score` of the fitted classifier or regressor `state` is the accuracy or the R^2 of its own predictions
-    (module note). One compare for a leaf; one member call a level for a meta-estimator (core/meta_words.mojo
-    META_BLOCK_SCORES_ALONE)."""
-    if plan.family == MEMBER_FAMILY_XLINEAR:
-        return plan.kind >= _XL_AFTER_GLM and member_final_scorer(plan, state) == 0
-    if plan.family != MEMBER_FAMILY_ENSEMBLE:
-        return True
-    if len(plan.params) == 0 or Int(plan.params[0]) == META_ITERIMP:
-        return False
-    var call = MemberCall(plan.route, state)
-    call.block = META_BLOCK_SCORES_ALONE
-    _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
-    return call.value != 0.0
+from core.member_score_labels import member_scores_alone
 
 
 def score_kind_there(plan: MemberPlan, record: MemberSchemaRecord, state: Int, mut classifier: Bool) raises -> Bool:

@@ -1,7 +1,7 @@
 diff --git a/core/member_score_there.mojo b/core/member_score_there.mojo
 --- a/core/member_score_there.mojo
 +++ b/core/member_score_there.mojo
-@@ -96,5 +96,5 @@
+@@ -74,5 +74,5 @@
      for c in range(own.count()):  # small-loop(y's own classes)
          if place[c] < 0:
 -            place[c] = Int32(known.count())

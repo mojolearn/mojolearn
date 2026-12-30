@@ -473,7 +473,7 @@ from core.meta_words import META_BLOCK_PREFIT_LABELS, META_SELECT_UNFITTED, Meta
 from core.meta_words import META_BLOCK_FINAL_SCORER
 from core.meta_words import META_BLOCK_SEARCH  # a search's fitted words, which a load reads before its nested state
 from core.member_score_labels import member_final_scorer  # `_final_scorer`
-from core.member_score_there import member_scores_alone  # lane w1143: `_scores_alone`
+from core.member_score_labels import member_scores_alone  # lane w1143: `_scores_alone`
 from core.meta_words import META_BLOCK_SCORES_ALONE
 from core.member_labels_types import MEMBER_LABELS_TEXT
 from core.state_copy_words import state_copy_refusal  # audit w934a: a refused copy of a given estimator, in the user's words
