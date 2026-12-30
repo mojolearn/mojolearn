@@ -31,6 +31,7 @@ from core.member_dtypes import MEMBER_I32
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
+from core.neural_context import process_ctx
 from core.result_array import ResultArray, ResultNesting, result_notices_append
 from core.result_words import result_bytes
 from core.seed_none import SEED_NONE_SAMPLER, seed_of_none
@@ -58,12 +59,13 @@ from decomposition.matfun_run import (
 from decomposition.planar_kit import (
     KitPair, MxF32Ptr, MxIntPtr, MxOut, StackOut, mx_above, mx_address, mx_at, mx_beside, mx_end, mx_field as mx_stack_field,
     mx_from_real, mx_gathered, mx_joined, mx_keep, mx_lend, mx_load, mx_mul, mx_on, mx_operand, mx_pairs, mx_pairs_on,
-    mx_real_put, mx_schur_of, mx_split_there,
+    mx_real_put, mx_schur_of,
 )
 from decomposition.qz_form_run import GF_AA, GF_ALPHA, GF_BB, GF_BETA, GF_Q, GF_SDIM, GF_Z, gf_fields
 from decomposition.qz_run import gq_run_device, gq_run_host
 from decomposition.toeplitz_fourier import tf_circulant, tf_pair_product, tf_product
-from decomposition.tri_wave_run import Planar, tw_diagonal
+from decomposition.tri_wave_run import Planar
+from decomposition.tridiag_fn_run import TD_CTX_SLOT, td_answer
 from gemm.linalg_fn_entry import (
     LINALG_FN_CALL, _lent_call,
     LINALG_FN_ADDRESSES, LINALG_FN_COUNT, LINALG_FN_DTYPE0, LINALG_FN_FLOATS, LINALG_FN_IN0, LINALG_FN_INTS,
@@ -829,26 +831,25 @@ def _pencil_fields(a: MxIntPtr, mut run: GeRun, fields: FnResult) raises:
 
 def _pair_pencil_there(a: MxIntPtr, answers: List[Int], item: Int, n: Int, form: CxForm, ordered: Bool) raises:
     """The QZ form of pencil `item` of a stack, left on the device by its run, as that item of the fields at `answers`
-    (`_pencil_fields`). The eigenvalues are the two diagonals, 2 n numbers read and sent back."""
+    (`_pencil_fields`). The eigenvalues are the two diagonals, taken there."""
     var which: List[Int] = [GF_AA, GF_Z, GF_BB, GF_Q]
-    var kit = _kit(a)
-    try:
-        for k in range(4):  # small-loop(the form's four matrices, `CxForm.there`)
-            var words = kit.lend(Int(form.there[k].unsafe_ptr()), n * n, 2)
-            kit.land(words, answers[which[k]] + 8 * item * n * n)
-    finally:
-        kit.close()
-    if not ordered:
-        return
-    for side in range(2):  # small-loop(alpha on the diagonal of S, beta on that of P)
-        var line = tw_diagonal[True](mx_split_there(a, form.there[2 * side], n, n))
-        var last = _kit(a)
+    var ctx = process_ctx[TD_CTX_SLOT]()
+    for k in range(4):  # small-loop(the form's four matrices, `CxForm.there`: one copy each, enqueued)
+        td_answer(ctx, form.there[k], answers[which[k]] + 8 * item * n * n, 2 * n * n, True, FN_F32)
+    if ordered:
+        var kit = _kit(a)
         try:
-            var words = last.borrow(Int(line.unsafe_ptr()), n, 2)
-            last.land(words, answers[GF_BETA if side == 1 else GF_ALPHA] + 8 * item * n)
-            _ = len(line)  # lent to the kit above
+            for side in range(2):  # small-loop(alpha on the diagonal of S, beta on that of P)
+                var words = kit.lend(Int(form.there[2 * side].unsafe_ptr()), n * n, 2)
+                var re = kit.strided(words, n, 2 * (n + 1))
+                var im = kit.strided(words, n, 2 * (n + 1), 1)
+                re = kit.reshape(re, n, 1)
+                im = kit.reshape(im, n, 1)
+                var line = kit.hstack2(re, im)
+                kit.land(line, answers[GF_BETA if side == 1 else GF_ALPHA] + 8 * item * n)
         finally:
-            last.close()
+            kit.close()
+    ctx.synchronize()  # the four copies read the form's words
 
 
 def _copy_pairs(address: Int, start: Int, src: List[Float32], count: Int):
