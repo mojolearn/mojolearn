@@ -344,16 +344,21 @@ def test_three_level_tree() raises:
     print("PASS GENERATION_SAMPLING three-level tree")
 
 
-def _ruled(logits: List[Float32], v: Int, sample: Bool, rules: GenerationRules, prompt: List[Int32], position: Int,
-           device: Bool) raises -> Int:
-    """One row's pick under `rules` after `prompt`: the id, by the CPU column's own pick or the device driver."""
+def _ruled(logits: List[Float32], v: Int, sample: Bool, rules: GenerationRules, prompt: List[Int32],
+           position: Int) raises -> Int:
+    """One row's pick under `rules` after `prompt`: the id, by the CPU column's own pick."""
     var table = rules.table(prompt, 1, len(prompt), 8, List[Int]())
-    if not device:
-        var workspace = GenerationSamplingScratch()
-        generation_ruled_pick_rows(FP(unsafe_from_address=Int(logits.unsafe_ptr())), 1, 1, v, not sample, Float32(1.0), 0, 1.0,
-                                   UInt64(0), position, rules, table, 1, workspace)
-        _ = len(logits)  # read through its address above
-        return generation_row_result(workspace, 1, v, 0)[0]
+    var workspace = GenerationSamplingScratch()
+    generation_ruled_pick_rows(FP(unsafe_from_address=Int(logits.unsafe_ptr())), 1, 1, v, not sample, Float32(1.0), 0, 1.0,
+                               UInt64(0), position, rules, table, 1, workspace)
+    _ = len(logits)  # read through its address above
+    return generation_row_result(workspace, 1, v, 0)[0]
+
+
+def _ruled_there(logits: List[Float32], v: Int, sample: Bool, rules: GenerationRules, prompt: List[Int32],
+                 position: Int) raises -> Int:
+    """The same pick by the device driver (a function of its own: the CPU build never makes its kernels)."""
+    var table = rules.table(prompt, 1, len(prompt), 8, List[Int]())
     var active: List[Bool] = [False]
     var rows = _rows(1, position, active)
     var at = len(rows)
@@ -387,11 +392,11 @@ def _ruled(logits: List[Float32], v: Int, sample: Bool, rules: GenerationRules, 
 
 def _expect_ruled(logits: List[Float32], v: Int, sample: Bool, rules: GenerationRules, prompt: List[Int32], position: Int,
                   want: Int, what: String) raises:
-    var h = _ruled(logits, v, sample, rules, prompt, position, False)
+    var h = _ruled(logits, v, sample, rules, prompt, position)
     if h != want:
         _fail(what + ", the host: position " + String(position) + " gave id " + String(h) + ", want " + String(want))
     comptime if not CPU_COLUMN_BUILD:
-        var d = _ruled(logits, v, sample, rules, prompt, position, True)
+        var d = _ruled_there(logits, v, sample, rules, prompt, position)
         if d != h:
             _fail(what + ", the device: position " + String(position) + " gave id " + String(d) + ", the host " + String(h))
 
@@ -460,12 +465,13 @@ def test_sampled_beam_step() raises:
             beam_step_host(floats_of(logits), 1, 5, 1, 2, 1, wp, 0, wp.unsafe_offset(at), wp, False, 0, draw, 0, False,
                            floats_of(next))
         else:
-            var ints: List[Int] = [1, 5, 2, 1, 0, 0, 0, at, 0, 0, 0, 1, 0, 0, 0]
-            var pieces: List[Int] = [Int(array.unsafe_ptr())]
-            var floats: List[Int] = [2]
-            lm_beam_step_run(floats_of(logits), len(logits), wp, len(words), ints, draw.cuts, floats_of(next), pieces, floats)
-            if array[0] != 7 or array[1] != 7:
-                _fail(what + ": the state array is " + String(array[0]) + ", " + String(array[1]) + ", want 7, 7")
+            comptime if not CPU_COLUMN_BUILD:
+                var ints: List[Int] = [1, 5, 2, 1, 0, 0, 0, at, 0, 0, 0, 1, 0, 0, 0]
+                var pieces: List[Int] = [Int(array.unsafe_ptr())]
+                var floats: List[Int] = [2]
+                lm_beam_step_run(floats_of(logits), len(logits), wp, len(words), ints, draw.cuts, floats_of(next), pieces, floats)
+                if array[0] != 7 or array[1] != 7:
+                    _fail(what + ": the state array is " + String(array[0]) + ", " + String(array[1]) + ", want 7, 7")
         for i in range(len(state)):  # small-loop(the search's words)
             state[i] = bitcast[DType.int32](words[at + i])
         if Int(bitcast[DType.int32](next[0])) != 2 or Int(bitcast[DType.int32](next[1])) != 4:

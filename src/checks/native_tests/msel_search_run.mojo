@@ -165,7 +165,7 @@ from core.member_abi import (
     member_call_from_spans, MEMBER_OP_DECISION, MEMBER_OP_EXPORT, MEMBER_BLOCK_BY_INDEX,
 )
 from model_selection.msel_search_run import (
-    MselSearchPlan, msel_search_run, msel_search_rows, SEARCH_SCORE_MEMBER, SEARCH_SCORE_ACCURACY,
+    MselSearchPlan, msel_candidate_mask, msel_search_run, msel_search_rows, SEARCH_SCORE_MEMBER, SEARCH_SCORE_ACCURACY,
     SEARCH_ROWS_GATHERED, SEARCH_ROWS_INDEXED, SEARCH_ROWS_RESIDENT,
     _held_codes_col, _map_multi_codes, _place_multi_proba,
 )
@@ -248,7 +248,7 @@ def _candidates(bad: Bool) -> List[MemberPlan]:
 def _masks(plans: List[MemberPlan]) raises -> List[Int]:
     var out = List[Int]()
     for c in range(len(plans)):  # small-loop(fixture: each candidate kind's mask, as the admission asks it)
-        out.append(member_kind_capabilities(plans[c]))
+        out.append(msel_candidate_mask(member_kind_capabilities(plans[c]), -1))
     return out^
 
 
