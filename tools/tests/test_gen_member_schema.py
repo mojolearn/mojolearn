@@ -2498,7 +2498,7 @@ def test_the_repository_internal_estimator_is_counted_by_no_public_set():
     header = gen.c_text(estimators, digest)
     assert "#define MOJOLEARN_ESTIMATOR_COUNT %d\n" % len(public) in header
     assert not any(name in header for name in core_made)
-    table = gen.mojo_text(estimators, digest)
+    table = gen.mojo_text(estimators)
     assert "comptime SCHEMA_ESTIMATOR_COUNT = %d\n" % len(estimators) in table
     assert "comptime SCHEMA_PUBLIC_ESTIMATOR_COUNT = %d\n" % len(public) in table
     at = [i for i, e in enumerate(estimators) if e.get("internal") is None]

@@ -373,8 +373,8 @@ def test_only_the_verifys_own_modules_and_the_front_compile_the_schema_hash():
     importers = sorted(p.relative_to(SRC).as_posix() for p in SRC.rglob("*.mojo")
                        if re.search(r"^from core\.member_schema_hash import", p.read_text(errors="replace"), re.M)
                        and "/tests/" not in p.as_posix() and "native_tests" not in p.as_posix())
-    assert importers == ["core/core_verify.mojo", "core/verify_conformance.mojo", "core/verify_data.mojo",
-                         "core/verify_documents.mojo", "core/verify_profiles.mojo"], importers
+    assert importers == ["capi/mojolearn_core_capi.mojo", "core/core_verify.mojo", "core/verify_conformance.mojo",
+                         "core/verify_data.mojo", "core/verify_documents.mojo", "core/verify_profiles.mojo"], importers
     # and of the units only `evidence` reaches one of them (core/multi_gpu_evidence.mojo runs the verify's lanes)
     roots = [p.name for p in sorted((SRC / "capi" / "split").glob("unit_*.mojo"))
              if re.search(r"^from core\.(?:core_verify|verify_\w+|multi_gpu_evidence) import", p.read_text(errors="replace"),

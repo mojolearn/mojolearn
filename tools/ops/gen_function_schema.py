@@ -10,7 +10,7 @@ and the core entry it calls. A file is named by its GROUP (the lane that writes 
 nothing) and writes:
 
     core/function_schema_table.mojo        what core/function_route.mojo reads (lane F0): FUNCTION_SCHEMA_COUNT,
-                                           FUNCTION_SCHEMA_HASH, `function_schema_path(i)`, `function_schema_params(i)`
+                                           `function_schema_path(i)`, `function_schema_params(i)`
                                            (an ordinary SchemaEstimator: the params, packed into the request's words)
                                            and `function_schema_layout(i)` (a FunctionLayout: the entry, the request's
                                            counts, the shape symbols, the arrays, the outputs). It imports no entry
@@ -4326,9 +4326,9 @@ def rows_split_text(gen, pr, owners, count):
     return "\n".join(out) + "\n"
 
 
-def mojo_text(gen, functions, abi, digest):
-    """core/function_schema_table.mojo: THE INDEX of the packed function table (the note above): the count, the
-    hash, each function's index, the paths, and the four readers core/function_route.mojo calls."""
+def mojo_text(gen, functions):
+    """core/function_schema_table.mojo: THE INDEX of the packed function table (the note above): the count, each
+    function's index, the paths, and the four readers core/function_route.mojo calls."""
     pr = packed_statements().packed_rows
     paths = [f["_path"] for f in functions]
     if any("\n" in p for p in paths):
@@ -4343,7 +4343,7 @@ def mojo_text(gen, functions, abi, digest):
         at += size + 1
     out = ["# SPDX-License-Identifier: Apache-2.0", GENERATED_LINE,
            '"""The function schema table\'s INDEX (docs/plans/C_LIBRARY_PASS3_SPEC.md section 4; read by',
-           "core/function_route.mojo): the count, the schema hash, each function's index, its public path, and per",
+           "core/function_route.mojo): the count, each function's index, its public path, and per",
            "function its params (an ordinary SchemaEstimator, packed into the request's words) and its call layout",
            "(core/function_call.mojo FunctionLayout). Lane w55-fn-verify-tables (2026-12-13): the table itself is PACKED",
            "DATA, one rows module per library unit (core/function_schema_rows_<owner>.mojo, reached through",
@@ -4358,8 +4358,6 @@ def mojo_text(gen, functions, abi, digest):
            "from core.function_schema_rows import function_schema_row",
            "",
            "comptime FUNCTION_SCHEMA_COUNT = %d" % len(functions),
-           "# The schema hash (tools/ops/gen_member_schema.py `schema_hash`: the manifest covers the functions).",
-           "comptime FUNCTION_SCHEMA_HASH = %d" % digest,
            "# The table index of each function (by its public path)."]
     for i, name in enumerate(path_names(gen, functions)):
         out.append("comptime FUNCTION_INDEX_%s = %d" % (name, i))
@@ -4432,7 +4430,7 @@ def mojo_text(gen, functions, abi, digest):
     return "\n".join(out) + "\n"
 
 
-def packed_outputs(gen, functions, abi, digest):
+def packed_outputs(gen, functions, abi):
     """{path: text} of every module of the packed function table (the note above). Serial by nature: one text pool
     and one group pool per rows module are single streams (563 functions, well under a second)."""
     ps = packed_statements()
@@ -4464,7 +4462,7 @@ def packed_outputs(gen, functions, abi, digest):
         outputs[ROWS_OUT] = rows_single_text(gen, pr, owners, len(functions))
         outputs[ROWS_SPLIT_OUT] = rows_split_text(gen, pr, owners, len(functions))
         outputs[LAYOUT_DECODE_OUT] = packing.decoder_text()
-        outputs[MOJO_OUT] = mojo_text(gen, functions, abi, digest)
+        outputs[MOJO_OUT] = mojo_text(gen, functions)
     except pr.PackedError as problem:
         raise gen.SchemaError("the function table's index: %s" % problem)
     return outputs
@@ -5152,7 +5150,7 @@ def outputs_of(gen, functions, abi, digest, estimators=None):
     function_doc = conformance_text(gen, functions, digest, cases, estimator_cases)
     # lane w55-fn-verify-tables: the table is the packed modules of `packed_outputs` (the rows per unit, their single
     # and split forms, the layout decoder, the index MOJO_OUT)
-    out = dict(packed_outputs(gen, functions, abi, digest))
+    out = dict(packed_outputs(gen, functions, abi))
     out[C_OUT] = c_text(gen, functions, digest)
     if member_doc is not None:
         # lane adapters-thin (Layer 3): THE ONE CASE FILE every language's runner reads (tools/ops/conformance_cases.py),

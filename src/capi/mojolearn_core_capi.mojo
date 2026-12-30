@@ -227,9 +227,10 @@ from core.result_store import column_major_nd_copy, result_item_bytes  # lane co
 from core.result_store import result_copy_planes, RESULT_LAYOUT_STRIDED  # lane core-forms (B7): two complex planes
 from core.citation_text import citation_text  # mojolearn_core_citation
 from core.member_schema_table import (
-    SCHEMA_HASH, schema_estimator, schema_estimator_name,
+    schema_estimator, schema_estimator_name,
     SCHEMA_PUBLIC_ESTIMATOR_COUNT, schema_public_index,  # lane w513a: the public enumeration
 )
+from core.member_schema_hash import SCHEMA_HASH  # the whole schema's one word (mojolearn_core_schema_hash)
 # audit changed-only (2026-12-10, D1): THE VERSION'S ONE LITERAL, imported here only (the front of a split build): every
 # other reader asks core/package_version_read.mojo `package_version()` at run time, which the handshake publishes
 from core.package_version import PACKAGE_VERSION
