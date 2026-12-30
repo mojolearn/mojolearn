@@ -1,7 +1,7 @@
 diff --git a/autograd/program_inference_metadata.mojo b/autograd/program_inference_metadata.mojo
 --- a/autograd/program_inference_metadata.mojo
 +++ b/autograd/program_inference_metadata.mojo
-@@ -149,7 +149,7 @@
+@@ -162,7 +162,7 @@
          """Every slot back at the position it had when the run began (the outputs' addresses do not change: a value is
          read by its address). Once a run, after its outputs were read; nothing is allocated from the tape after it before
          its reset."""

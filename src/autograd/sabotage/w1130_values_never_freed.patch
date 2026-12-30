@@ -1,7 +1,7 @@
 diff --git a/autograd/program_inference_metadata.mojo b/autograd/program_inference_metadata.mojo
 --- a/autograd/program_inference_metadata.mojo
 +++ b/autograd/program_inference_metadata.mojo
-@@ -125,7 +125,7 @@
+@@ -138,7 +138,7 @@
      def ran(mut self, mut tape: Tape, node: Int, value: Int):
          """Node `node` ran and made value `value`: its slots are that value's, and the values that die here give theirs
          back. Once a node: two tests where nothing dies, then one pass over the slots in use a dying value."""

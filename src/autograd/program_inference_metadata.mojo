@@ -116,6 +116,19 @@ struct SlotPlacement(Movable):
         for at in range(len(tape._buffers)):  # driver-loop: over the scratch tape's slots
             self.slot.append(at)
 
+    def begin_first(mut self, tape: Tape, inputs: Int):
+        """`begin` where the tape's first `inputs` slots hold the inputs, one each in their order, and no other slot is in
+        use (`OpsSession._replay`): no list of their addresses is made."""
+        self.owner.clear()
+        self.slot.clear()
+        self.moved = False
+        if len(self.dies) == 0:
+            return
+        for k in range(inputs):  # driver-loop: over the run's inputs
+            self.owner.append(k)
+        for at in range(len(tape._buffers)):  # driver-loop: over the scratch tape's slots
+            self.slot.append(at)
+
     @always_inline
     def _exchange(mut self, mut tape: Tape, a: Int, b: Int):
         tape._buffers.swap_elements(a, b)
