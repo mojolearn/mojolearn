@@ -1904,6 +1904,22 @@ def _knn_search_on_device_index(
     _knn_order_rows_device(ctx, out_dist, out_idx, n_queries, k)
     if negate_products and mtr == DIST_INNER_PRODUCT:
         _knn_negate_device(ctx, out_dist, n_queries * k)
+    if Int(out_idx_ptr) < 0:
+        # THE ANSWER STAYS ON THE DEVICE (lane w1132c): the words of two hand-off slots, which take the sorted indices and,
+        # where asked, the distances, copied device to device as they lie (waited). No host stage is made. One compare for
+        # host outputs
+        if trace.enabled:
+            trace.record_device(ctx, "knn.sorted_dist", out_dist, n_queries * k)
+            trace.record_device(ctx, "knn.sorted_idx", out_idx, n_queries * k)
+        fold_x_store_into(ctx, Int(out_idx_ptr), out_idx, n_queries * k)
+        if Int(out_dist_ptr) < 0:
+            fold_x_store_into(ctx, Int(out_dist_ptr), out_dist, n_queries * k)
+        _ = out_dist^  # past the drains: the copies read it
+        if pooled:
+            knn_pool_release(cache.value())
+        if keep_device_indices:
+            retained_indices.append(out_idx^)
+        return query_tile
     var hd = Optional[HostBuffer[DType.float32]]()
     var hi = Optional[HostBuffer[DType.uint32]]()
     var hdp: MutPointer[Float32, MutAnyOrigin]

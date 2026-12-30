@@ -62,7 +62,7 @@ estimator's `labels_`; theirs are int64 (`hdbscan.pyx:1316`).
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from checks.numerics import identical_div
-from core.fold_x_device import fold_x_fill
+from core.fold_x_device import fold_x_fill, fold_x_store_into
 from core.identity_trace import IdentityTrace
 from hdbscan.hdbscan_metric import HDB_METRIC_EUCLIDEAN
 from hdbscan.impl.detail.metric_table import metric_knn_device
@@ -397,8 +397,15 @@ def approximate_predict_snapshot(
     var neighborhood = prediction_neighborhood(min_samples, res.m)
     var q = upload_queries(ctx, queries_address, nq, res.n)
     var near = approximate_predict_device(ctx, trace, res, q, nq, neighborhood, min_samples, tpb, metric)
-    ctx.enqueue_copy(dst_ptr=MutPointer[Int32, MutAnyOrigin](unsafe_from_address=labels_out), src_buf=near.labels)
-    ctx.enqueue_copy(dst_ptr=MutPointer[Float32, MutAnyOrigin](unsafe_from_address=probs_out), src_buf=near.probabilities)
+    # a negative address (lane w1132c) is the word of a hand-off slot, int32 or float32: one device copy, and no host word
+    if labels_out < 0:
+        fold_x_store_into(ctx, labels_out, near.labels, nq)
+    else:
+        ctx.enqueue_copy(dst_ptr=MutPointer[Int32, MutAnyOrigin](unsafe_from_address=labels_out), src_buf=near.labels)
+    if probs_out < 0:
+        fold_x_store_into(ctx, probs_out, near.probabilities, nq)
+    else:
+        ctx.enqueue_copy(dst_ptr=MutPointer[Float32, MutAnyOrigin](unsafe_from_address=probs_out), src_buf=near.probabilities)
     ctx.synchronize()
     _ = q^
     _ = near^

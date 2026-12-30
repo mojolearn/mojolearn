@@ -89,7 +89,7 @@ def ets_forms_open[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: List
     var stop = ival(ip, 5)
     var plan = EtsFormsPlan(forms^, ets_fit_args(ival(ip, 3), fp, stop if stop >= 0 else ETS_FAST_STALL_ITERS), B, n, h, m)
     plan.y = ex.alloc(B * n)
-    ex.upload(plan.y, fptr(addrs[0], "y"), B * n)
+    ex.take(plan.y, fptr(addrs[0], "y"), B * n)
     plan.forecasts = ex.alloc(C * B * h)
     plan.infos = ex.alloc(C * B * 10)
     plan.states = ex.alloc(C * B * m)
@@ -181,10 +181,10 @@ def ets_forms_close[E: Exec](mut ex: E, plan: EtsFormsPlan, addrs: List[Int]) ra
     s.i7 = m
     s.i10 = B
     ex.launch[OP_ETS_SELECT](s, B)
-    ex.download_async(fptr(addrs[1], "forecast"), s.p7, B * h)
     ex.download_async(fptr(addrs[2], "info"), s.p8, B * 10)
     ex.download_async(fptr(addrs[3], "seasonal states"), s.p9, B * m)
     ex.download_async(fptr(addrs[4], "final states"), s.p10, B * ets_final_width(m))
+    ex.give(fptr(addrs[1], "forecast"), s.p7, B * h)
     ex.sync()
     _ = len(codes)  # uploaded through their pointers above
     _ = len(rows)

@@ -187,6 +187,7 @@ from core.member_csr_x import (
     CsrSlots, FORM_CSR, FORM_DOCUMENTS, LaidSide, csr_in_slots, member_csr_mark, member_laid_view,
 )
 from neighbors.handed_slot import HandedSlot
+from core.member_device_io import member_handoff_finite  # lane w1143: the folds of an X in a slot that holds a NaN
 from xtrees.glue_calls import xt_device_folds, gather_view_f32, xt_gather_i32
 from std.memory import unsafe_memcpy
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
@@ -2411,7 +2412,20 @@ def msel_search_run_told(plan: MselSearchPlan, mut warned: MselSearchResult) rai
     var side_bad_at = Int(side_bad.unsafe_ptr()) if x_unproven else 0
     var refusal_at = Int(refusal_words.unsafe_ptr())
     var cand_masks_at = Int(plan.masks.unsafe_ptr())
-    if x_unproven:
+    if x_unproven and plan.x < 0:
+        # (lane w1143) X IN A HAND-OFF SLOT: each side's rows gathered there and tested there, one word home a side. One launch
+        # after another on the store's one queue
+        for t in range(used * 2):  # driver-loop: over the folds' sides (once per fit of an X that holds a NaN)
+            var train = t % 2 == 1
+            var count = tr_n[t // 2] if train else te_n[t // 2]
+            if count < 1:
+                continue
+            var rows = HandedSlot()
+            rows.slot = member_slot_drawn(plan.plans[0].route, plan.x, n, d, tr_at[t // 2] if train else te_at[t // 2],
+                                          count, 0, 0, False)
+            if not member_handoff_finite(plan.plans[0].route, rows.slot.view()):
+                side_bad[t] = UInt8(1)
+    elif x_unproven:
         var scan_tr_at = Int(tr_at.unsafe_ptr())
         var scan_tr_n = Int(tr_n.unsafe_ptr())
         var scan_te_at = Int(te_at.unsafe_ptr())

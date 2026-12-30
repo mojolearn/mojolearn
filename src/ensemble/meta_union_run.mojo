@@ -432,10 +432,13 @@ def union_fit_check(masks: List[Int], call: MemberCall, name: String) raises:
         if call.y.rows != call.x.rows:
             raise Error("ValueError: Found input variables with inconsistent numbers of samples: ["
                         + String(call.x.rows) + ", " + String(call.y.rows) + "]")
+        # (lane w1143: or a slot of them beside X's, for entries that read it there: ensemble_member.mojo `_fit_targets_stay`)
+        var there = member_is_handoff(call.y)
         if call.classes > 0:
-            if not call.y.dense_host(MEMBER_I32) or call.y.cols != 1 or not meta_reads_classes(masks):
+            if ((not call.y.dense_host(MEMBER_I32) and not (there and call.y.dtype == MEMBER_I32)) or call.y.cols != 1
+                    or not meta_reads_classes(masks)):
                 raise Error("TypeError: a " + name + " member reads y as one dense host column of int32 class codes")
-        elif not call.y.dense_host(MEMBER_F32) or call.y.cols != 1:
+        elif (not call.y.dense_host(MEMBER_F32) and not (there and call.y.dtype == MEMBER_F32)) or call.y.cols != 1:
             raise Error("TypeError: a " + name + " member reads y as one dense host column of float32 targets")
     if call.weights.given():
         raise Error("TypeError: " + name + ".fit() got an unexpected keyword argument 'sample_weight'")

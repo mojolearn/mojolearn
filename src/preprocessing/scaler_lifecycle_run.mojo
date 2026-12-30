@@ -258,6 +258,7 @@ struct ScalerDriverCalls(ScalerCalls, Movable):
         self.program.run(PrepProgramRequest(arena, words, program, stages))
 
     def run_slot(self, arena: Int, words: Int, program: Int, stages: Int, x_slot: Int, x_words: Int,
-                 host_hi: Int, out_lo: Int, out_hi: Int, keep_lo: Int, keep_hi: Int, keep_slot: Int) raises:
+                 host_hi: Int, out_lo: Int, out_hi: Int, keep_lo: Int, keep_hi: Int, keep_slot: Int,
+                 w_slot: Int, w_words: Int) raises:
         # Lane vdf-scope-neural6: only a member's fold (core/scaler_member.mojo) holds an x_prep slot.
         raise Error("x_prep: this scaler caller holds no device slot")

@@ -28,7 +28,8 @@ it: the core fills and restores it); StandardScaler fit reads
 kind 0 only: a MinMaxScaler member refuses a given weight). No y, no column
 index, no device-home view. THE DEVICE HAND-OFF (lane w29-device-io; core/member_abi.mojo, answered with
 MEMBER_DEVICE_X_FIT | _X_TRANSFORM | _DST_TRANSFORM on the direct slot route below): X may be a hand-off slot (read where it
-lies, `_rows_for`; a partial_fit's too, under the fit's bit) and transform's dst a hand-off slot (written by the direct
+lies, `_rows_for`; a partial_fit's too, under the fit's bit), a StandardScaler's sample weights another
+(MEMBER_DEVICE_W_FIT) and transform's dst a hand-off slot (written by the direct
 slot kernels, preprocessing/estimator.mojo `fold_x_emit`, and after a NaN X by the per-column restore,
 `scaler_transform_slot_restore_there`): neither crosses to the host. ROW INDEX and SCOPE (lane vdf-scope-neural2;
 answered only on a route holding the GPU image's preprocessing member store,
@@ -124,6 +125,7 @@ from core.seq_member_rows import (
 from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
 from core.member_abi import MEMBER_GIL_FREE
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_DST_TRANSFORM, MEMBER_DEVICE_X_STEP
+from core.member_abi import MEMBER_DEVICE_W_FIT
 from core.member_device_io import (
     member_is_handoff, member_x_word, member_handoff_route,
 )
@@ -306,7 +308,7 @@ def _fit(slot: _Slot, call: _Call) raises:
     if call[].weights.rows > 0:
         if slot[].kind() != SCALER_KIND_STANDARD:
             raise Error("TypeError: MinMaxScaler.fit takes no sample_weight")
-        _dense(call[].weights, "sample_weight", estimator)
+        _dense_or_handoff(call[].weights, "sample_weight", estimator)
         # The public door's words and order (bindings/scaler_door_unpack.mojo `scaler_fit_input`: the rank, then the
         # length), so a C / R / Mojo caller is refused as a Python caller (lane fam1-f). The `ValueError: ` class word
         # is kept (lane afam1-f): the door raises these words as ValueError (bindings/py_error_raise.mojo fallthrough,
@@ -316,9 +318,15 @@ def _fit(slot: _Slot, call: _Call) raises:
             raise Error("ValueError: sample_weight must be one-dimensional")
         if call[].weights.rows != call[].x.rows:
             raise Error("ValueError: sample_weight length differs from X")
-        # Under a row index the fold's weights (host row tasks), else as given.
-        w_fold = seq_rows_target(call, call[].weights, 1)
-        weight = Int(w_fold.unsafe_ptr()) if call[].row_index.rows > 0 else call[].weights.data
+        if member_is_handoff(call[].weights):
+            # (lane w1132c, MEMBER_DEVICE_W_FIT) the slot's word: the weighted program reads the weights where they lie
+            if not member_is_handoff(call[].x):
+                raise Error("TypeError: a StandardScaler member reads sample_weight as a hand-off slot only beside X in one")
+            weight = member_x_word(call[].weights)
+        else:
+            # Under a row index the fold's weights (host row tasks), else as given.
+            w_fold = seq_rows_target(call, call[].weights, 1)
+            weight = Int(w_fold.unsafe_ptr()) if call[].row_index.rows > 0 else call[].weights.data
     var calls = _calls(call)
     slot[].clear()
     if call[].fit_output == MEMBER_OP_TRANSFORM:
@@ -650,14 +658,16 @@ def _standard_partial_fit(slot: _Slot, call: _Call, calls: ScalerTableCalls, d: 
             with_std = slot[].scalars[4] != 0.0
     var weight = 0
     if call[].weights.rows > 0:
-        _dense(call[].weights, "sample_weight", "StandardScaler")
+        _dense_or_handoff(call[].weights, "sample_weight", "StandardScaler")
         # The public door's words and order (`scaler_fit_input`, as the fit above; lane fam1-f), with the
         # `ValueError: ` class word kept as the fit's (lane afam1-f).
         if call[].weights.cols != 1:
             raise Error("ValueError: sample_weight must be one-dimensional")
         if call[].weights.rows != n:
             raise Error("ValueError: sample_weight length differs from X")
-        weight = call[].weights.data
+        if member_is_handoff(call[].weights) and not member_is_handoff(call[].x):
+            raise Error("TypeError: a StandardScaler member reads sample_weight as a hand-off slot only beside X in one")
+        weight = member_x_word(call[].weights)  # (a slot's word is not zero either; the batch's fit reads the call's view)
     var old = _seen_given(call[].y, d) if (call[].flags & MEMBER_SEEN_GIVEN) != 0 else _seen_held(slot)
     var stats = Int(slot[].stats.unsafe_ptr())
     var kept = with_mean or with_std
@@ -967,7 +977,10 @@ def _scaler_member(operation: Int, address: Int) raises -> Int:
             return mask | MEMBER_CAN_SAMPLE_WEIGHT
         var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
         # PARTIAL_FIT (lane pyout-w4-L6): kind 1 (MinMaxScaler); wave 4c: kind 0 (StandardScaler).
-        return mask | MEMBER_CAN_PARTIAL_FIT | (MEMBER_CAN_SAMPLE_WEIGHT if slot[].kind() == SCALER_KIND_STANDARD else 0)
+        if slot[].kind() == SCALER_KIND_STANDARD:
+            # (lane w1132c) and its sample weights where they lie, wherever it reads X so
+            mask |= MEMBER_CAN_SAMPLE_WEIGHT | (MEMBER_DEVICE_W_FIT if (mask & MEMBER_DEVICE_X_FIT) != 0 else 0)
+        return mask | MEMBER_CAN_PARTIAL_FIT
     if operation == MEMBER_OP_NEW:
         if call[].param_count != SCALER_PARAM_COUNT or not call[].params:
             raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a scaler member takes six parameters")

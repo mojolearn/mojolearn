@@ -453,8 +453,9 @@ def bgmm_score[O: ClusterOps](
     `proba_out` = the pinned exp of every log responsibility (predict_proba),
     bit 1 `total` = the float-float fold of log_prob_norm (score).
     `proba_word` (audit w1041a): a hand-off slot's negative word: with bit 0
-    the probabilities go there on the device, without it the labels, as int32
-    words (lane w1132b), and no other answer is read."""
+    the probabilities go there on the device, with bit 2 `lpn_out`'s values,
+    with neither the labels, as int32 words (lane w1132b), and no other answer
+    is read."""
     var xs = x_slot if x_slot >= 0 else ops.put(x)  # `x_slot`: as `bgmm_fit`'s
     var ms = ops.put(means)
     var ps = ops.put(pchol)
@@ -467,6 +468,9 @@ def bgmm_score[O: ClusterOps](
         var kept = ops.zeros(n * kc)
         ops.exp(qs, kept, n * kc)
         ops.emit(kept, n * kc, proba_word)  # waits
+        return
+    if proba_word < 0 and (flags & 4) != 0:  # (bit 2, lane w1132c: score_samples' values there)
+        ops.emit(lpn, n, proba_word)  # waits
         return
     var ls = ops.zeros_i(n)
     ops.argmax_rows(qs, n, kc, ls)

@@ -52,7 +52,11 @@ from core.member_abi import MEMBER_DEVICE_DST_CODES  # lane w1132b
 from core.member_handed_dst import MemberHandedDst
 from core.member_predict_dst import member_call_at
 from core.member_admit_words import member_value_error_finite
-from core.member_device_io import member_handoff_route
+from core.member_abi import MEMBER_DEVICE_W_FIT, MEMBER_DEVICE_Y_FIT, MEMBER_Y_UNTESTED
+from core.member_device_io import (
+    member_handoff_route, member_handoff_finite, member_handoff_weight_marks, member_is_handoff, member_word_view,
+    member_x_word, HANDED_W_NEGATIVE, HANDED_W_NONFINITE, HANDED_W_POSITIVE,
+)
 from core.member_family_dummy import (
     DUMMY_CONSTANT_WEIGHT, DUMMY_KIND_CLASSIFIER, DUMMY_STRATEGY_CONSTANT, DUMMY_WORD_CONSTANT, DUMMY_WORD_STRATEGY,
 )
@@ -173,6 +177,13 @@ def _checked_weights(call: _Call, rows: Int) raises -> Int:
             + String(rows) + ",)!")
     if not w.dense_host(MEMBER_F32):
         raise Error("TypeError: a Dummy member reads sample_weight as a dense host float32 vector")
+    if w.data < 0:  # (the word of a slot, lane w1132c: the same two tests, in one pass on the device)
+        var marks = member_handoff_weight_marks(call[].route, w)
+        if (marks & HANDED_W_NONFINITE) != 0:
+            raise Error("ValueError: Input sample_weight contains NaN or infinity.")
+        if (marks & (HANDED_W_NEGATIVE | HANDED_W_POSITIVE)) == 0:
+            raise Error("ValueError: Sample weights must contain at least one non-zero number.")
+        return w.data
     var words = DmF(unsafe_from_address=w.data)
     if not host_all_finite_f32(words, rows):
         raise Error("ValueError: Input sample_weight contains NaN or infinity.")
@@ -280,8 +291,14 @@ def _fit[C: DmColumn, DEVICE: Bool](slot: _Slot, call: _Call) raises:
         raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + estimator + " member's FIT takes fit_output 0")
     slot[].fitted = False
     var y = call[].y
-    if not classifier and y.dense_host(MEMBER_F32) and not host_all_finite_f32(DmF(unsafe_from_address=y.data),
-                                                                             y.rows * y.cols):
+    if y.data < 0:
+        # (a slot's word, lane w1132c: the core tested its targets where they lie, core/member_handed_y.mojo
+        # `handed_targets`; a composition hands them untested)
+        if not classifier and (call[].flags & MEMBER_Y_UNTESTED) != 0 and not member_handoff_finite(
+                call[].route, member_word_view(y.data, y.rows, y.cols)):
+            raise Error(member_value_error_finite(estimator, "y"))
+    elif not classifier and y.dense_host(MEMBER_F32) and not host_all_finite_f32(DmF(unsafe_from_address=y.data),
+                                                                               y.rows * y.cols):
         raise Error(member_value_error_finite(estimator, "y"))
     var rows = y.rows
     if rows < 1:
@@ -586,10 +603,12 @@ def _dummy_member[DEVICE: Bool](operation: Int, address: Int) raises -> Int:
         var handed = 0
         comptime if DEVICE:
             # and its float32 answer is left in one (lane w1041; x_prep/dummy_device.mojo `finish`)
-            # (lane w1132) a fit reads X's row count alone too; its y and weights are host arrays
             # (lane w1132b) and a classifier's codes, in an int32 slot
-            handed = (MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT | MEMBER_DEVICE_DST_CODES | MEMBER_DEVICE_X_FIT) if (
-                member_handoff_route(call[].route)) else 0
+            if member_handoff_route(call[].route):
+                handed = MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT | MEMBER_DEVICE_DST_CODES
+                # (lane w1132) a fit reads X's row count alone too; (lane w1132c) and its y and weights where they lie, by
+                # the one copy that uploaded them (x_prep/dummy_device.mojo `_uploaded`)
+                handed |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_Y_FIT | MEMBER_DEVICE_W_FIT
         if call[].state == 0:
             return _CAN_CLASSIFIER | _CAN_REGRESSOR | handed
         var held = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
@@ -612,7 +631,17 @@ def _dummy_member[DEVICE: Bool](operation: Int, address: Int) raises -> Int:
     var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
     if operation == MEMBER_OP_FIT:
         comptime if DEVICE:
-            _fit[DmDevice, True](slot, call)
+            # y and the weights in slots (lane w1132c): their words, in the views' places while the fit runs
+            var y = call[].y
+            var weights = call[].weights
+            call[].y = MemberMatrix(member_x_word(y), y.rows, y.cols, y.dtype) if member_is_handoff(y) else y
+            if member_is_handoff(weights):
+                call[].weights = MemberMatrix(member_x_word(weights), weights.rows, weights.cols, MEMBER_F32)
+            try:
+                _fit[DmDevice, True](slot, call)
+            finally:
+                call[].y = y
+                call[].weights = weights
         else:
             _fit[DmHost, False](slot, call)
     elif (operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_PREDICT_PROBA

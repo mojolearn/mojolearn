@@ -1,0 +1,10 @@
+diff --git a/core/member_set_run.mojo b/core/member_set_run.mojo
+--- a/core/member_set_run.mojo
++++ b/core/member_set_run.mojo
+@@ -563,5 +563,5 @@
+         return
+     if rule.column >= 0 and y.cols > 1:
+-        var which: List[Int32] = [Int32(rule.column)]
++        var which: List[Int32] = [Int32(0)]  # SABOTAGE w1143-rule-first-column: every output's member is fitted on the first column of a y in a slot
+         target.slot = member_handoff_new(route, y.rows, 1)
+         member_handoff_columns(route, y, which, target.slot.view(), 0, 1.0)

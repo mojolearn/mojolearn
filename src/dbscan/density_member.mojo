@@ -97,12 +97,14 @@ from kde.kde_native_api import KDENativeDriver, KDE_CAP_RESIDENT, KDE_CAP_DEV_ST
 from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_SCOPE_NONE, MEMBER_I64
 from core.member_scope_rows import MemberScopeRows, member_scope_rows, member_scope_rows_done
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT, MEMBER_HOME_HANDOFF
-from core.member_abi import MEMBER_DEVICE_DST_CODES, MEMBER_DEVICE_W_FIT
+from core.member_abi import MEMBER_DEVICE_DST_CODES, MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_W_FIT
+from core.admitted_weights import WEIGHTS_WORDS_NEGATIVE
 from core.member_handed_dst import MemberHandedDst
 from core.member_device_io import (
     MemberHanded, MemberHandoff, member_handoff_fit, member_handoff_free, member_handoff_new, member_handoff_route,
     member_x_word, member_handoff_finite, member_handoff_marks, member_word_view, member_handoff_enter,
-    HANDED_NEGATIVE, HANDED_NONFINITE,
+    HANDED_NEGATIVE, HANDED_NONFINITE, HANDED_W_NEGATIVE, HANDED_W_NONFINITE, HANDED_W_POSITIVE,
+    member_handoff_weight_marks, member_w_home,
 )
 # lane w1132b: a KernelDensity's training rows in a slot of the state's own
 from core.arena_cache_run import arena_cache_free, arena_store_read
@@ -223,6 +225,7 @@ struct DensityMemberSlot(Copyable, Movable, Defaultable):
     # prepared from; an export reads it home once (`_kde_own`). The next fit, import or free frees it.
     var x_slot: Int
     var x_store: EntryRef
+    var w_slot: Int  # ... and of their sample weights, in the same store (-1: none; `weights` its negative word)
     var weights: Int
     var rows: Int
     var train_owned: List[Float32]
@@ -283,6 +286,7 @@ struct DensityMemberSlot(Copyable, Movable, Defaultable):
         self.train = 0
         self.x_slot = -1
         self.x_store = entry_ref_unresolved()
+        self.w_slot = -1
         self.weights = 0
         self.rows = 0
         self.train_owned = List[Float32]()
@@ -332,7 +336,8 @@ struct DensityMemberSlot(Copyable, Movable, Defaultable):
 # V6 (lane w749b): the slot's `tree`, `tree_lock`, `kde_atol`, `kde_rtol` and `tree_words` (the tree words).
 # V7 (lane w997): the slot's `tree_report` (DBSCAN's execution_), and the search's execution words are four.
 # V8 (lane w1132b): the slot's `x_slot` and `x_store` (KernelDensity's training rows left on the device).
-comptime _STORE = MemberStore[DensityMemberSlot, "MojolearnDensityMemberStoreV8", 8, "DBSCAN", _CHUNK, _INDEX_SPAN]
+# V9 (lane w1132c): the slot's `w_slot` (their sample weights there too).
+comptime _STORE = MemberStore[DensityMemberSlot, "MojolearnDensityMemberStoreV9", 9, "DBSCAN", _CHUNK, _INDEX_SPAN]
 comptime _Slot = MutPointer[DensityMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _Words = MutPointer[Float64, MutUntrackedOrigin]
@@ -504,6 +509,15 @@ def _kde_tree_scores(slot: _Slot, call: _Call, x: MemberScopeRows, dst: Int) rai
 def _release_resident(slot: _Slot, call: _Call) raises:
     """Release the slot's resident copy (DBSCAN core rows, KernelDensity
     training set), before a new fit or import and at free."""
+    if slot[].w_slot >= 0:  # (lane w1132c: and their sample weights, in the same store)
+        var kept_w = slot[].w_slot
+        slot[].w_slot = -1
+        if slot[].weights < 0:
+            slot[].weights = 0
+        try:
+            arena_cache_free(slot[].x_store, kept_w)
+        except:
+            pass  # (as the rows' below)
     if slot[].x_slot >= 0:  # (lane w1132b: the training rows a fit kept on the device)
         var kept = slot[].x_slot
         slot[].x_slot = -1
@@ -1018,7 +1032,10 @@ def _kde_fit(slot: _Slot, call: _Call) raises:
         if call[].weights.rows * call[].weights.cols != rows:
             raise Error("sample_weight.shape == (" + String(call[].weights.rows * call[].weights.cols)
                 + ",), expected (" + String(rows) + ",)!")
-        _kde_weights_check(_F32P(unsafe_from_address=call[].weights.data), rows)
+        if call[].weights.data < 0:  # (lane w1132c: the word of a slot, `_kde_fit_handed`)
+            _kde_weights_check_there(call)
+        else:
+            _kde_weights_check(_F32P(unsafe_from_address=call[].weights.data), rows)
         weights = call[].weights.data
     var tree_words = _kde_tree_words(slot, call)  # lane w749b: the fit's tree words (a refusal leaves the last fit)
     _release_resident(slot, call)
@@ -1037,29 +1054,39 @@ def _kde_fit(slot: _Slot, call: _Call) raises:
 
 def _kde_fit_handed(slot: _Slot, call: _Call) raises:
     """`_kde_fit` on rows in a caller's hand-off slot (lane w1132b): tested finite there, copied device to device into a
-    slot of the state's own, and the resident fit prepared from it at the first query. A tree (algorithm='kd_tree' /
-    'ball_tree') is built, and metric_params' map made, over host rows: those two fits read the slot home, once. Once per
-    fit."""
+    slot of the state's own, and the resident fit prepared from it at the first query; sample weights in a slot beside
+    them the same way (lane w1132c). A tree (algorithm='kd_tree' / 'ball_tree') is built, and metric_params' map made,
+    over host rows: those two fits read the slots home, once each. Once per fit."""
     var saved = member_handoff_fit(call, "KernelDensity", admitted_finite_wording("KernelDensity", "X"))
     var home = List[Float32]()  # (a tree's or a map's host rows; empty for every other fit)
+    var home_w = List[Float32]()  # ... and their weights
     try:
         var algorithm = Int(fit_option(call, _KDE_OPTION_ALGORITHM))
         if (algorithm == NEIGHBOR_ALGORITHM_KD_TREE or algorithm == NEIGHBOR_ALGORITHM_BALL_TREE
                 or slot[].space.form != MSPACE_FORM_NONE):
             home = member_handoff_home(call[].route, saved.x)
             call[].x = MemberMatrix(Int(home.unsafe_ptr()), saved.x.rows, saved.x.cols)
+            member_w_home(call, home_w)
             _kde_fit(slot, call)
             swap(slot[].train_owned, home)  # (the list's words do not move: `train` is their address)
+            if len(home_w) > 0:
+                swap(slot[].weights_owned, home_w)  # (`weights` is theirs)
         else:
             var own = MemberLeft(member_handoff_copy(call[].route, saved.x))
+            var own_w = MemberLeft(MemberHandoff())
             call[].x = MemberMatrix(member_x_word(own.slot.view()), saved.x.rows, saved.x.cols)
+            if saved.w_there:
+                own_w = MemberLeft(member_handoff_copy(call[].route, saved.weights))
+                call[].weights = MemberMatrix(member_x_word(own_w.slot.view()), saved.weights.rows, saved.weights.cols)
             _kde_fit(slot, call)
             slot[].x_slot = own.slot.slot
             slot[].x_store = own.slot.store
+            slot[].w_slot = own_w.slot.slot
             own.slot.slot = -1  # (the state's from here: this value's end frees nothing)
+            own_w.slot.slot = -1
     finally:
         saved.restore(call)
-        _ = len(home)  # the call named its words by address until here, returned or raised
+        _ = len(home) + len(home_w)  # the call named their words by address until here, returned or raised
 
 
 def _kde_x_finite(call: _Call, address: Int, count: Int) raises:
@@ -1079,6 +1106,18 @@ def _kde_weights_check(w: _F32P, rows: Int) raises:
         raise Error("Input sample_weight contains NaN or infinity.")
     # The class's parallel sign test (a vector weight is not written).
     if not admitted_check_weights_f32(w, w, rows, False):
+        raise Error("Sample weights must contain at least one non-zero number.")
+
+
+def _kde_weights_check_there(call: _Call) raises:
+    """`_kde_weights_check` of weights in a slot: the same three tests in one pass on the device, in the same order and
+    words (`admitted_check_weights_f32` refuses a negative weight before it answers that none is above zero)."""
+    var marks = member_handoff_weight_marks(call[].route, call[].weights)
+    if (marks & HANDED_W_NONFINITE) != 0:
+        raise Error("Input sample_weight contains NaN or infinity.")
+    if (marks & HANDED_W_NEGATIVE) != 0:
+        raise Error(WEIGHTS_WORDS_NEGATIVE)
+    if (marks & HANDED_W_POSITIVE) == 0:
         raise Error("Sample weights must contain at least one non-zero number.")
 
 
@@ -1223,7 +1262,11 @@ def _kde_scores_rows(slot: _Slot, call: _Call, x: MemberScopeRows, want_total: B
             raise Error("TypeError: a KernelDensity member writes score_samples as a dense host float32 view")
         if call[].dst.rows != queries or call[].dst.cols != 1:
             raise Error("ValueError: the score buffer holds " + String(queries) + " x 1 values")
+        # (lane w1132c) below 0: a hand-off slot's word (`MemberHandedDst`), read by the resident scores' one download
+        # (kde/resident_fit.mojo `_kde_resident_tail`)
         dst = call[].dst.data
+        if dst < 0 and slot[].tree.algorithm != NEIGHBOR_ALGORITHM_BRUTE:
+            raise Error("TypeError: a KernelDensity member leaves the scores of its own sum in a slot, no tree's")
         # lane w749b: algorithm='kd_tree' / 'ball_tree' under a tolerance walks the tree (the note above
         # `_kde_tree_words`); one compare for a state on 'auto' / 'brute', which runs the body it ran
         if (slot[].tree.algorithm != NEIGHBOR_ALGORITHM_BRUTE and not x.resident and queries > 0
@@ -1309,6 +1352,7 @@ def _kde_sample(slot: _Slot, call: _Call) raises:
     var seed_lo = Int(seed & UInt64(0xFFFFFFFF))
     var seed_hi = Int(seed >> UInt64(32))
     var driver = KDENativeDriver(call[].route.entry.call)
+    _kde_weights_own(slot)  # (weights left on the device: their cumulative sums are made on the host)
     var has_weights = slot[].weights != 0
     if slot[].space.on() and (call[].route.flags & KDE_CAP_RESIDENT) != 0:
         # lane w849: the resident fit holds the moved rows; the draws are from the rows as given, uploaded for this call
@@ -1331,12 +1375,27 @@ def _kde_sample(slot: _Slot, call: _Call) raises:
         seed_lo, seed_hi, slot[].kernel == "gaussian", slot[].bandwidth))
 
 
+def _kde_weights_own(slot: _Slot) raises:
+    """The sample weights a state keeps on the device alone (`w_slot`; lane w1132c), read home once, for an export of
+    them or a sample, whose cumulative weights are a host prefix sum (kde/kde_sample.mojo). One compare otherwise."""
+    if slot[].weights >= 0:
+        return
+    var words = List[Float32](length=max(slot[].rows, 1), fill=0.0)
+    arena_store_read(slot[].x_store, slot[].w_slot, Int(words.unsafe_ptr()), slot[].rows)
+    slot[].weights_owned = words^
+    slot[].weights = Int(slot[].weights_owned.unsafe_ptr())
+
+
 def _kde_own(slot: _Slot, asked: Bool) raises:
     """Copy the borrowed training rows and weights into the state, once
     (the class's fit snapshot); the state reads its own copies from then on.
-    A resident copy holds the same words and stays. Rows the state keeps on
-    the device (`x_slot`) borrow nothing: they come home when an export
-    reads them (`asked`), once."""
+    A resident copy holds the same words and stays. Rows and weights the
+    state keeps on the device (`x_slot`, `w_slot`) borrow nothing: they come
+    home when an export reads them (`asked`), once and together (a resident
+    fit is prepared from both here or both there, or from rows there and
+    weights here)."""
+    if asked:
+        _kde_weights_own(slot)
     var count = slot[].rows * slot[].features
     if slot[].train < 0:
         if asked:
@@ -1350,7 +1409,7 @@ def _kde_own(slot: _Slot, asked: Bool) raises:
             unsafe_memcpy(dest=slot[].train_owned.unsafe_ptr(), src=_F32P(unsafe_from_address=slot[].train),
                 count=count)
         slot[].train = Int(slot[].train_owned.unsafe_ptr()) if count > 0 else 0
-    if slot[].weights != 0 and slot[].weights != Int(slot[].weights_owned.unsafe_ptr()):
+    if slot[].weights > 0 and slot[].weights != Int(slot[].weights_owned.unsafe_ptr()):
         slot[].weights_owned = List[Float32](length=slot[].rows, fill=0.0)
         unsafe_memcpy(dest=slot[].weights_owned.unsafe_ptr(), src=_F32P(unsafe_from_address=slot[].weights),
             count=slot[].rows)
@@ -1375,6 +1434,8 @@ def _kde_export(slot: _Slot, call: _Call) raises:
         else:
             block = MEMBER_BLOCK_SCALARS if block == 2 else (_BLOCK_TRAIN if block == 0 else _BLOCK_WEIGHTS)
     _kde_own(slot, block == _BLOCK_TRAIN)
+    if block == _BLOCK_WEIGHTS:
+        _kde_weights_own(slot)
     if block == _BLOCK_KDE_TREE:
         call[].dst = MemberMatrix(Int(slot[].tree_words.unsafe_ptr()), 1, 4, MEMBER_F64)
     elif block == _BLOCK_TRAIN:
@@ -1574,7 +1635,15 @@ def _density_member(operation: Int, address: Int) raises -> Int:
                 # a predict's labels in an int32 slot (dbscan/labeled_reference_resident.mojo). Not of a fit that found no
                 # core sample, whose every label is -1 with no run
                 dbscan |= MEMBER_DEVICE_DST_CODES
-            return kde if slot[].kind == _KIND_KDE else dbscan
+            if slot[].kind != _KIND_KDE:
+                return dbscan
+            if (kde & MEMBER_DEVICE_X_FIT) != 0:
+                # (lane w1132c) and the fit's sample weights beside its rows (`_kde_fit_handed`), and, of a state on its own
+                # sum, score_samples' float32 answer in a slot (core/member_host_door.mojo `member_answers_there`)
+                kde |= MEMBER_DEVICE_W_FIT
+                if slot[].fitted and slot[].tree.algorithm == NEIGHBOR_ALGORITHM_BRUTE:
+                    kde |= MEMBER_DEVICE_DST_PREDICT
+            return kde
         return dbscan | (kde & ~MEMBER_DEVICE_X_FIT)  # (a DBSCAN fit answers that bit with its state alone)
     if operation == MEMBER_OP_NEW:
         if not call[].params or call[].param_count < 1:
@@ -1697,7 +1766,9 @@ def density_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: In
         var left = MemberHandedDst(call, operation)  # (one compare for a host dst)
         var word = 0
         try:
-            if left.given and not left.open_codes(call):  # (a DBSCAN predict's labels in an int32 slot)
+            if left.given and operation == MEMBER_OP_SCORE_SAMPLES:  # (KernelDensity's; lane w1132c)
+                left.open_slot(call)
+            elif left.given and not left.open_codes(call):  # (a DBSCAN predict's labels in an int32 slot)
                 left.refuse(_EST, True)
             word = _density_member(operation, address)
         finally:

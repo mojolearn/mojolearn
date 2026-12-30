@@ -77,6 +77,12 @@ struct HostIterRunner(IterImpRunner):
     def release(mut self, handle: Int):
         self.arenas[handle] = List[Float32]()
 
+    def leave(mut self, words: Int) raises -> Int:
+        return 0  # (the host column keeps every answer in its arenas)
+
+    def drop(mut self, word: Int):
+        pass
+
     def member(mut self, plan: MemberPlan, operation: Int, mut call: MemberCall) raises -> Int:
         # A check's process holds no interpreter: the member call as it is.
         return member_call(plan.member, operation, call)

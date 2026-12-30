@@ -1,0 +1,8 @@
+diff --git a/capi/mojolearn_core_capi.mojo b/capi/mojolearn_core_capi.mojo
+--- a/capi/mojolearn_core_capi.mojo
++++ b/capi/mojolearn_core_capi.mojo
+@@ -10342,3 +10342,3 @@
+                 var wide_too = ((family == MEMBER_FAMILY_SURVIVAL or family == MEMBER_FAMILY_SURVX)
+-                                and (mask & MEMBER_X_AS_GIVEN) != 0)
++                                and False)  # SABOTAGE w1132c-float64-at-home: no state is lent float64 words
+                 # (an accelerated failure time model's X is optional: its intercept alone)

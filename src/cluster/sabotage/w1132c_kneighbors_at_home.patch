@@ -1,0 +1,8 @@
+diff --git a/cluster/neighbors_member.mojo b/cluster/neighbors_member.mojo
+--- a/cluster/neighbors_member.mojo
++++ b/cluster/neighbors_member.mojo
+@@ -3934,3 +3934,3 @@
+         var seeks = (MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_X_QUERY) if (
+-            _seeks_there(kind) and member_handoff_route(call[].route)) else 0
++            False and member_handoff_route(call[].route)) else 0  # SABOTAGE w1132c-kneighbors-at-home: the queries, and NearestNeighbors' fit, read X on the host
+         if kind[].unsupervised:

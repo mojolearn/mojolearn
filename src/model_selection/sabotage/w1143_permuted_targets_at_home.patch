@@ -1,0 +1,10 @@
+diff --git a/model_selection/inspection_run.mojo b/model_selection/inspection_run.mojo
+--- a/model_selection/inspection_run.mojo
++++ b/model_selection/inspection_run.mojo
+@@ -256,5 +256,5 @@
+     var y_home = List[Float32]()
+     if y_lent:
+-        if not own and copies.device:
++        if own and not own:  # SABOTAGE w1143-permuted-targets-at-home: permutation_importance's metrics read y on the host
+             y_there.append(MemberLent(copies.route, y, n, y_cols))
+             if member_handoff_finite(copies.route, y_there[0].slot.view()):

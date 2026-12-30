@@ -34,7 +34,7 @@ Cost: per hand-off one slot create and one free (two store calls), per public ca
 in the carrier. Serial by nature: each call is one store operation on one context.
 """
 from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_I32, MEMBER_HOME_HANDOFF, MEMBER_X_UNTESTED,
+    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_HOME_HANDOFF, MEMBER_X_UNTESTED,
     MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION, MEMBER_OP_SCORE,
     MEMBER_OP_SCORE_SAMPLES, MEMBER_OP_TRANSFORM,
     MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_DST_TRANSFORM,
@@ -54,8 +54,10 @@ from core.transport_abi import (
     XP_DEV_WEIGHT_MARKS, XP_DEV_CLASS_COUNTS, XP_DEV_CLASS_WEIGHT_ROWS, XP_DEV_BLOCK, XP_DEV_CODES_MAPPED,
     XP_DEV_INFINITE, XP_DEV_ANSWER, XP_DEV_ANSWERED, XP_DEV_LABELS, XP_DEV_WIDENED,
     BLOCK_PART_SLOT, BLOCK_PART_HOST, BLOCK_PART_INTS, BLOCK_PART_ZEROS,
+    XP_DEV_FINITE_WIDE, XP_DEV_BELOW,  # lane w1132c: a slot of float64 words, a column compared
+    XP_DEV_VOTED, SLOT_VOTE_WIDE, SLOT_VOTE_ROUNDED, SLOT_VOTE_LARGEST,
 )
-from core.fold_x_word import fold_x_slot, fold_x_word
+from core.fold_x_word import fold_x_is_wide, fold_x_slot, fold_x_wide_word, fold_x_word
 # THE HAND-OFF COUNTS (RUC_HANDOFF crossings, RUC_HANDOFF_SLOTS slots made): counted in every build, the shipped units
 # included (one slot lookup and one atomic add per note; a note is once per hand-off, never per row), so
 # checks/native_tests/w25_pipeline.mojo asserts "no host crossing between device steps" in the unit front too.
@@ -83,7 +85,8 @@ def member_device_dst_bit(operation: Int) -> Int:
     """The capability bit that lets a kind be handed `operation`'s dst as a hand-off view (0: no such form)."""
     if operation == MEMBER_OP_TRANSFORM:
         return MEMBER_DEVICE_DST_TRANSFORM
-    if operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_PREDICT_PROBA or operation == MEMBER_OP_DECISION:
+    if (operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_PREDICT_PROBA or operation == MEMBER_OP_DECISION
+            or operation == MEMBER_OP_SCORE_SAMPLES):  # (score_samples' float32 values too: lane w1132c)
         return MEMBER_DEVICE_DST_PREDICT
     return 0
 
@@ -108,8 +111,10 @@ def member_device_dst(mask: Int, operation: Int) -> Bool:
 @always_inline
 def member_x_word(view: MemberMatrix) -> Int:
     """The address word an entry reads for `view` (module note): THE FOLD X WORD of a hand-off slot, else the host
-    address."""
-    return fold_x_word(view.data) if view.home == MEMBER_HOME_HANDOFF else view.data
+    address. (Lane w1132c) A slot of float64 words, its view of MEMBER_F64, by a word of its own (`fold_x_wide_word`)."""
+    if view.home != MEMBER_HOME_HANDOFF:
+        return view.data
+    return fold_x_wide_word(view.data) if (view.dtype & 255) == MEMBER_F64 else fold_x_word(view.data)
 
 
 @always_inline
@@ -120,6 +125,8 @@ def member_word_view(word: Int, rows: Int, cols: Int) -> MemberMatrix:
     if word < 0:
         view.data = fold_x_slot(word)
         view.home = MEMBER_HOME_HANDOFF
+        if fold_x_is_wide(word):
+            view.dtype = MEMBER_F64
     return view
 
 
@@ -171,17 +178,22 @@ def member_handoff_enter(call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     for host weights."""
     var x = call[].x
     var saved = MemberHandoffSaved(x, call[].flags)
+    if x.home != MEMBER_HOME_HANDOFF:  # (lane w1132c) a fit of a y alone: a series, durations (`MemberHanded`)
+        saved.y = call[].y
+        saved.y_there = True
+        call[].y = MemberMatrix(member_x_word(saved.y), saved.y.rows, saved.y.cols, saved.y.dtype)
+        return saved
     # (a fit's splits travel in the column index: MEMBER_SPLITS_GIVEN, index lists on the host, and no index of X)
     var indexed = call[].column_index.rows > 0 and (call[].flags & MEMBER_SPLITS_GIVEN) == 0
     if call[].row_index.rows > 0 or indexed:
         raise Error("TypeError: a " + estimator + " member reads a hand-off X whole (no row or column index)")
-    if x.dtype != MEMBER_F32 or x.stride != x.cols or x.offset != 0 or x.rows <= 0:
+    if (x.dtype != MEMBER_F32 and x.dtype != MEMBER_F64) or x.stride != x.cols or x.offset != 0 or x.rows <= 0:
         raise Error("TypeError: a " + estimator + " member reads a hand-off X as float32 rows")
     if not entry_tests and (call[].flags & MEMBER_X_UNTESTED) != 0:
         if not member_handoff_finite(call[].route, x):
             raise Error("ValueError: mojolearn: X contains NaN or infinity (" + estimator + " member)")
         call[].flags = call[].flags & ~MEMBER_X_UNTESTED
-    call[].x = MemberMatrix(member_x_word(x), x.rows, x.cols)
+    call[].x = MemberMatrix(member_x_word(x), x.rows, x.cols, x.dtype)  # (float64 to a kind that reads X as given alone)
     call[].x.steps = x.steps  # (audit w1108a: a recurrent network's rows x steps x features)
     if call[].y.home == MEMBER_HOME_HANDOFF:
         saved.y = call[].y
@@ -415,13 +427,15 @@ def member_handoff_fit(call: MutPointer[MemberCall, MutUntrackedOrigin], estimat
                        refusal: String) raises -> MemberHandoffSaved:
     """`member_handoff_enter` for an operation whose class refuses a non-finite X in words of its own (`refusal`): the
     deferred test on the device first, before anything of the call has changed (lane w928). The member restores the answer
-    after its operation, returned or raised."""
-    var saved = MemberHandoffSaved(call[].x, call[].flags)
-    if (call[].flags & MEMBER_X_UNTESTED) != 0:
+    after its operation, returned or raised: X, the flags, and (lane w1132c: they were left as the slots' words) a y and
+    sample weights in slots."""
+    var flags = call[].flags
+    if (flags & MEMBER_X_UNTESTED) != 0:
         if not member_handoff_finite(call[].route, call[].x):
             raise Error(refusal)
-        call[].flags = call[].flags & ~MEMBER_X_UNTESTED
-    _ = member_handoff_enter(call, estimator)
+        call[].flags = flags & ~MEMBER_X_UNTESTED
+    var saved = member_handoff_enter(call, estimator)
+    saved.flags = flags
     return saved
 
 
@@ -436,10 +450,14 @@ struct MemberHanded(Movable):
     var saved: MemberHandoffSaved
 
     def __init__(out self, call: MutPointer[MemberCall, MutUntrackedOrigin], operation: Int, estimator: StaticString,
-                 entry_tests: Bool = False, fits: Bool = False) raises:
+                 entry_tests: Bool = False, fits: Bool = False, transforms: Bool = False) raises:
+        # (`transforms`, lane w1132c: and so does the family's transform, MEMBER_DEVICE_X_TRANSFORM)
         self.given = (call[].x.home == MEMBER_HOME_HANDOFF
                       and (member_device_x_bit(operation) == MEMBER_DEVICE_X_PREDICT
+                           or (transforms and operation == MEMBER_OP_TRANSFORM)
                            or (fits and (operation == MEMBER_OP_FIT or operation == MEMBER_OP_PARTIAL_FIT))))
+        if not self.given and fits and call[].y.home == MEMBER_HOME_HANDOFF and operation == MEMBER_OP_FIT:
+            self.given = True  # (lane w1132c) a fit of a y alone, in a slot
         self.saved = MemberHandoffSaved(call[].x, call[].flags)
         if self.given:
             self.saved = member_handoff_enter(call, String(estimator), entry_tests)
@@ -450,9 +468,22 @@ struct MemberHanded(Movable):
 
 
 def member_handoff_finite(route: DeviceRoute, view: MemberMatrix) raises -> Bool:
-    """Whether every float32 word of the hand-off VIEW is finite, tested on the device (XP_DEV_FINITE)."""
+    """Whether every float32 word of the hand-off VIEW is finite, tested on the device (XP_DEV_FINITE); every float64 word
+    of a view of MEMBER_F64 (XP_DEV_FINITE_WIDE, lane w1132c)."""
     var store = xp_store_ref(route.mode, route.vendor)
+    if (view.dtype & 255) == MEMBER_F64:
+        return xp_transport_call(store, XP_DEV_FINITE_WIDE, List[Int](), [view.data, view.rows * view.cols]) != 0
     return xp_transport_call(store, XP_DEV_FINITE, List[Int](), [view.data, view.rows * view.cols]) != 0
+
+
+def member_handoff_below(route: DeviceRoute, view: MemberMatrix, values: Int, strict: Bool) raises -> Bool:
+    """Whether an element of the hand-off VIEW, a column of finite float32 or float64 words, is below its float64 word at the
+    host address `values` (0: below 0), or, not `strict`, equal to it: tested on the device (XP_DEV_BELOW; lane w1132c).
+    A survival fit's durations against 0 and against the entry times; one flag comes home."""
+    var at: List[Int] = [values]
+    return xp_transport_call(xp_store_ref(route.mode, route.vendor), XP_DEV_BELOW, at,
+                             [view.data, view.rows * view.cols, 1 if (view.dtype & 255) == MEMBER_F64 else 0,
+                              1 if strict else 0]) != 0
 
 
 def member_handoff_infinite(route: DeviceRoute, view: MemberMatrix) raises -> Bool:
@@ -477,8 +508,10 @@ def member_handoff_marks(route: DeviceRoute, view: MemberMatrix) raises -> Int:
 
 def member_handoff_home(route: DeviceRoute, view: MemberMatrix) raises -> List[Float32]:
     """THE FALLBACK out of the device as a list the caller owns: the hand-off VIEW's words, brought home once
-    (`member_handoff_read_view`, counted), for a step the member runs over host words."""
-    var home = List[Float32](length=max(view.rows * view.cols, 1), fill=Float32(0.0))
+    (`member_handoff_read_view`, counted), for a step the member runs over host words. (Lane w1132c) The float64 words of a
+    view of MEMBER_F64 as they are, two places each: the caller's view of them keeps that dtype."""
+    var home = List[Float32](length=max(view.rows * view.cols * (2 if (view.dtype & 255) == MEMBER_F64 else 1), 1),
+                             fill=Float32(0.0))
     member_handoff_read_view(route, view, Int(home.unsafe_ptr()))
     _ = len(home)  # written through its address above
     return home^
@@ -572,7 +605,9 @@ def member_handoff_new(route: DeviceRoute, rows: Int, cols: Int, dtype: Int = ME
     h.store = xp_store_ref(route.mode, route.vendor)
     h.rows = rows
     h.cols = cols
-    h.slot = xp_transport_call(h.store, XP_DEV_CREATE, List[Int](), [max(rows * cols, 1)])
+    # (lane w1132c: MEMBER_F64, a slot of float64 words, two of the store's each)
+    h.slot = xp_transport_call(h.store, XP_DEV_CREATE, List[Int](),
+                               [max(rows * cols * (2 if dtype == MEMBER_F64 else 1), 1)])
     handoff_slot_note()
     return h^
 
@@ -593,7 +628,8 @@ def member_handoff_read(h: MemberHandoff, address: Int) raises:
     if h.rows * h.cols <= 0:
         return
     var dst: List[Int] = [address]
-    _ = xp_transport_call(h.store, XP_DEV_READ, dst, [h.slot, h.rows * h.cols])
+    # (lane w1132c: a slot of float64 words holds two of the store's each)
+    _ = xp_transport_call(h.store, XP_DEV_READ, dst, [h.slot, h.rows * h.cols * (2 if h.dtype == MEMBER_F64 else 1)])
     handoff_crossing_note()
 
 
@@ -614,13 +650,16 @@ struct MemberLent(Movable):
     raised, after the member call that read it."""
     var slot: MemberHandoff
 
-    def __init__(out self, route: DeviceRoute, address: Int, rows: Int, cols: Int) raises:
-        """The rows x cols float32 words at the DEVICE address `address`, copied device to device (XP_DEV_LENT)."""
+    def __init__(out self, route: DeviceRoute, address: Int, rows: Int, cols: Int, dtype: Int = MEMBER_F32) raises:
+        """The rows x cols float32 words at the DEVICE address `address`, copied device to device (XP_DEV_LENT); or, `dtype`
+        MEMBER_F64 (lane w1132c), its float64 words as they are."""
         var h = MemberHandoff()
         h.store = xp_store_ref(route.mode, route.vendor)
         h.rows = rows
         h.cols = cols
-        h.slot = xp_transport_call(h.store, XP_DEV_LENT, List[Int](), [address, rows * cols])
+        h.dtype = dtype
+        h.slot = xp_transport_call(h.store, XP_DEV_LENT, List[Int](),
+                                   [address, rows * cols * (2 if dtype == MEMBER_F64 else 1)])
         handoff_slot_note()
         self.slot = h^
 
@@ -679,6 +718,14 @@ struct MemberAnswer(Movable):
         _ = len(table)  # read through its address above
         return said == 0
 
+    def copied_of(self, src: MemberMatrix) raises:
+        """The answer's words, those of the hand-off view `src` of its dtype, copied on the device as integers (XP_DEV_LABELS
+        with no table; lane w1132c). One launch, one wait."""
+        var at: List[Int] = [0]
+        _ = xp_transport_call(self.slot.store, XP_DEV_LABELS, at,
+                              [src.data, self.slot.rows * self.slot.cols * (member_dtype_bytes(self.slot.dtype) // 4), 1, 0, 0,
+                               1, self.slot.slot])
+
     def widened_of(self, src: MemberHandoff) raises:
         """The answer's float64 elements, the float32 words of the slot `src` widened exactly on the device (XP_DEV_WIDENED;
         lane w1132b). One launch, one wait."""
@@ -703,6 +750,115 @@ struct MemberAnswer(Movable):
                                        self.slot.dtype])
             except:
                 pass  # (the call's own refusal stands)
+
+
+struct MemberSlotVotes(Movable):
+    """THE WEIGHTED SUM OF SEVERAL MEMBERS' ANSWERS over slots (lane w1132c; XP_DEV_VOTED, x_prep/slot_votes_device.mojo): a
+    vote's or a bag's members, added in their order, then `into` the answer. It owns the members' slots until its end."""
+    var k: Int
+    var weights: List[Float64]
+    var places: List[Int32]      # members x k: the member's column, or its own code, of each class; -1: none
+    var words: List[Int]         # three integers a member: its slot, its columns (0: codes), how many classes it knows
+    var held: List[MemberHandoff]
+
+    def __init__(out self, k: Int):
+        self.k = k
+        self.weights = List[Float64]()
+        self.places = List[Int32]()
+        self.words = List[Int]()
+        self.held = List[MemberHandoff]()
+
+    def add(mut self, var answer: MemberHandoff, codes: Bool, classes: Int, known: List[Int32], weight: Float64):
+        """The member whose answer lies in the slot `answer`: float32 rows of `classes` columns, or (`codes`) an int32 code of
+        `classes` a row. `known`: the class of each of its columns or codes (empty: the class of the same number)."""
+        self.weights.append(weight)
+        self.words.append(answer.slot)
+        self.words.append(0 if codes else classes)
+        self.words.append(classes)
+        for c in range(self.k):  # small-loop(the classes, once a member)
+            self.places.append(Int32(c) if len(known) == 0 and c < classes else Int32(-1))
+        var at = len(self.places) - self.k
+        for j in range(min(len(known), classes)):  # small-loop(the member's classes)
+            if known[j] >= 0 and Int(known[j]) < self.k:
+                self.places[at + Int(known[j])] = Int32(j)
+        self.held.append(answer^)
+
+    def into(mut self, dst: MemberMatrix, divides: Bool, divisor: Float64) raises:
+        """The answer in the hand-off view `dst`, by its dtype: float64 cells (rows x k), the same rounded once to float32, or
+        an int32 code a row, its first largest cell. One launch a member and one wait."""
+        var form = SLOT_VOTE_WIDE if dst.dtype == MEMBER_F64 else (
+            SLOT_VOTE_ROUNDED if dst.dtype == MEMBER_F32 else SLOT_VOTE_LARGEST)
+        self.weights.append(divisor)
+        var ints: List[Int] = [dst.rows, self.k, dst.data, form, 1 if divides else 0, len(self.held)]
+        for j in range(len(self.words)):  # small-loop(three integers a member)
+            ints.append(self.words[j])
+        var at: List[Int] = [Int(self.weights.unsafe_ptr()), Int(self.places.unsafe_ptr())]
+        var said = xp_transport_call(self.held[0].store, XP_DEV_VOTED, at, ints)
+        _ = len(self.weights)  # read through their addresses above
+        _ = len(self.places)
+        if said != 0:
+            raise Error("mojolearn: internal error (please report it): a member of a vote answered a code of no class")
+
+    def __deinit__(deinit self):
+        _ = member_handoffs_free(self.held)  # (the call's own refusal stands)
+
+
+def member_handoff_largest(src: MemberHandoff, classes: Int) raises -> MemberHandoff:
+    """A fresh int32 slot of the class each float32 row of the slot `src` names, as a classifier's predict reads its scores
+    (core/largest_code.mojo, XP_DEV_LABELS over the class numbers; lane w1132c). The caller frees it."""
+    var numbers = List[Int32](capacity=classes)
+    for c in range(classes):  # small-loop(the classes)
+        numbers.append(Int32(c))
+    return member_handoff_labelled(src, True, numbers, MEMBER_I32)
+
+
+def member_handoff_labelled(src: MemberHandoff, scores: Bool, table: List[Int32], dtype: Int) raises -> MemberHandoff:
+    """A fresh slot of one element of `dtype` a row: `table`'s, the element of the class the slot `src` names, by its int32
+    code or (`scores`) by its float32 rows (XP_DEV_LABELS; lane w1132c). `table`: a class's element as one int32 word, or
+    two of a float64, low word first. The caller frees it."""
+    var words = member_dtype_bytes(dtype) // 4
+    var h = MemberHandoff()
+    h.store = src.store
+    h.rows = src.rows
+    h.cols = 1
+    h.dtype = dtype
+    h.slot = xp_transport_call(h.store, XP_DEV_CREATE, List[Int](), [src.rows * words])
+    handoff_slot_note()
+    var at: List[Int] = [Int(table.unsafe_ptr())]
+    var said = -1
+    try:
+        said = xp_transport_call(h.store, XP_DEV_LABELS, at,
+                                 [src.slot, src.rows, 1, src.cols if scores else 0, len(table) // words, words, h.slot])
+    except error:
+        member_handoff_free(h)
+        raise error^
+    _ = len(table)  # read through its address above
+    if said != 0:
+        member_handoff_free(h)
+        raise Error("mojolearn: internal error (please report it): a classifier named a class its fit did not see")
+    return h^
+
+
+def member_handoff_widened(route: DeviceRoute, src: MemberHandoff) raises -> MemberHandoff:
+    """A fresh slot of float64 words, the float32 words of the slot `src` widened exactly on the device (XP_DEV_WIDENED; lane
+    w1132c). The caller frees it."""
+    var h = member_handoff_new(route, src.rows, src.cols, MEMBER_F64)
+    try:
+        _ = xp_transport_call(h.store, XP_DEV_WIDENED, List[Int](), [src.slot, src.rows * src.cols, h.slot])
+    except error:
+        member_handoff_free(h)
+        raise error^
+    return h^
+
+
+def member_handoff_wide_column(route: DeviceRoute, src: MemberHandoff, dst: MemberMatrix, column: Int) raises:
+    """The one float64 column of the slot `src` into column `column` of `dst`, a hand-off view of float64 rows: its words
+    moved on the device, two columns of the store's words each (lane w1132c)."""
+    var from_words = MemberMatrix(src.slot, src.rows, 2)
+    from_words.home = MEMBER_HOME_HANDOFF
+    var to_words = MemberMatrix(dst.data, dst.rows, 2 * dst.cols)
+    to_words.home = MEMBER_HOME_HANDOFF
+    member_handoff_columns(route, from_words, [Int32(0), Int32(1)], to_words, 2 * column, 1.0)
 
 
 def member_handoff_columns(route: DeviceRoute, src: MemberMatrix, cols: List[Int32], dst: MemberMatrix, offset: Int,
@@ -879,7 +1035,7 @@ def member_handoff_read_view(route: DeviceRoute, view: MemberMatrix, address: In
     h.store = xp_store_ref(route.mode, route.vendor)
     h.slot = view.data
     h.rows = view.rows
-    h.cols = view.cols
+    h.cols = view.cols * (2 if (view.dtype & 255) == MEMBER_F64 else 1)  # (lane w1132c: two words each)
     member_handoff_read(h, address)
     h.slot = -1  # not this value's to free
 

@@ -25,6 +25,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 
 from cholesky.checks.potrf import CHOL_NB_PINNED, chol_nb_for, chol_workspace_floats
 from core.device_zero import enqueue_fill
+from core.fold_x_device import fold_x_fill_i32
 from core.transfer import transfer_upload_list
 from gaussian_process.checks.kernels import GPKernelSpec, gp_kernel_stack_floats, gp_validate_kernel
 from gaussian_process.estimator import (
@@ -82,6 +83,7 @@ def gpc_optimize_device(
     n_restarts: Int,
     seed_lo: UInt32,
     seed_hi: UInt32,
+    codes_word: Int = 0,
 ) raises -> List[Float32]:
     """The free hyperparameters each binary problem's likelihood is greatest at, len(columns) x F float32 in theta's
     order (the values, not their logs). Problem c separates the rows of class code columns[c] from the rest. `x_word`:
@@ -90,7 +92,11 @@ def gpc_optimize_device(
         gp_validate_data(x, n, d, String("X"))
     gp_validate_kernel(kernel, d)
     gpc_validate_max_iter(max_iter_predict)
-    gpc_validate_codes(codes, n, columns)
+    if codes_word >= 0:
+        gpc_validate_codes(codes, n, columns)
+    # (lane w1132c) below 0: the codes' hand-off slot, `codes` empty. The device's encoder made them of the labels
+    # (core/member_handed_y.mojo `handed_labels`): every class has a row and there are two or more, which is all that the
+    # test above asks of them
     var nt = gp_free_count(kernel.kinds, kernel.ls_len, free)
     gpc_optimize_admit(nt, len(bounds), n_restarts)
     var cap = gpc_newton_cap(max_iter_predict)
@@ -135,7 +141,12 @@ def gpc_optimize_device(
     var dpar = _upload(ctx, kernel.params)
     var dls = _upload(ctx, scales)
     # the class codes once; each problem's targets are made of them here (audit w761: n compares and an upload a problem)
-    var dcodes = transfer_upload_list[DType.int32](ctx, codes, n, n)
+    var dcodes: DeviceBuffer[DType.int32]
+    if codes_word < 0:
+        dcodes = ctx.enqueue_create_buffer[DType.int32](n)
+        fold_x_fill_i32(ctx, dcodes, codes_word, n)
+    else:
+        dcodes = transfer_upload_list[DType.int32](ctx, codes, n, n)
     var dy = ctx.enqueue_create_buffer[DType.float32](n)
     for c in range(len(columns)):  # driver-loop: over the binary problems (model structure)
         ctx.enqueue_function[gpc_target_kernel](

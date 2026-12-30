@@ -126,10 +126,11 @@ trait ClusterOps(KmeansPlusPlusOps):
 
     def kmeans_slot(
         mut self, xs: Int, n: Int, d: Int, k: Int, max_iter: Int, tol: Float64,
-        seed: UInt64, n_init: Int, init: Int, mut centers: List[Float32], mut labels: List[Int32],
+        seed: UInt64, n_init: Int, init: Int, mut centers: List[Float32], mut labels: List[Int32], ws: Int = -1,
     ) raises -> Float64:
-        """`kmeans` (unit weights) over the n x d words of float slot `xs` (lane vdf-scope-cluster7: X already in
-        the ops, a model-selection fold's or the caller's one upload): the same words in, the same result."""
+        """`kmeans` over the n x d words of float slot `xs` (lane vdf-scope-cluster7: X already in
+        the ops, a model-selection fold's or the caller's one upload): the same words in, the same result. `ws`: the
+        float slot of the n sample weights (-1: unit weights)."""
         ...
 
     def center_cols(mut self, x: Int, n: Int, d: Int, mean: Int, dst: Int) raises:

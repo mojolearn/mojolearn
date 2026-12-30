@@ -1,0 +1,8 @@
+diff --git a/x_prep/slot_votes_device.mojo b/x_prep/slot_votes_device.mojo
+--- a/x_prep/slot_votes_device.mojo
++++ b/x_prep/slot_votes_device.mojo
+@@ -39,3 +39,3 @@
+             acc[unsafe_offset=t] = sf64_add(acc[unsafe_offset=t],
+-                                            sf64_mul(weight, sf64_from_f32(x[unsafe_offset=i * Int(width) + place])))
++                                            sf64_from_f32(x[unsafe_offset=i * Int(width) + place]))  # SABOTAGE w1132c-vote-weights-equal
+         t += Int(grid_dim.x) * Int(block_dim.x)

@@ -306,7 +306,7 @@ from core.device_route import DEVICE_GPU
 from cluster.kmeans_variants_api import VARIANTS_CAP_FOLD_X
 # lane vdf-scope-cluster3: THE FOLD X WORD (core/fold_x_device.mojo), the member side (lane vdf-scope-linear).
 from core.member_fold_x import (
-    MemberFoldX, member_fold_x_open, member_fold_x_finish, member_fold_take_f32, member_fold_store_ready,
+    MemberFoldX, member_fold_x_open, member_fold_x_finish, member_fold_store_ready,
     MemberFoldColumn, member_fold_column_open, member_fold_column_close,
 )
 from core.cluster_member_words import member_words_f32_slots, member_words_take_f32
@@ -1761,6 +1761,7 @@ def _bgmm_query(slot: _Slot, call: _Call, operation: Int) raises:
         flags = 1
     elif operation == MEMBER_OP_SCORE_SAMPLES:
         _destination(call, rows, 1, MEMBER_F32, "the log-likelihood buffer")
+        flags = 4 if call[].dst.data < 0 else 0  # (a slot's word, lane w1132c)
     else:
         if call[].weights.rows > 0:
             raise Error("TypeError: the score of a BayesianGaussianMixture member counts every row once"
@@ -1769,8 +1770,8 @@ def _bgmm_query(slot: _Slot, call: _Call, operation: Int) raises:
     var result = BgmmResultSlot()
     _bgmm_driver(call).score(VariantsSpan(call[].x.data, rows * slot[].features),
         VariantsSpan(Int(slot[].score_words.unsafe_ptr()), len(slot[].score_words)), rows, slot[].features, k,
-        flags, result, min(call[].dst.data, 0) if flags == 1 or operation == MEMBER_OP_PREDICT else 0)
-    if (flags == 1 or operation == MEMBER_OP_PREDICT) and call[].dst.data < 0:
+        flags, result, min(call[].dst.data, 0) if operation != MEMBER_OP_SCORE else 0)
+    if operation != MEMBER_OP_SCORE and call[].dst.data < 0:
         return  # left in the caller's hand-off slot (audit w1041a; core/member_abi.mojo MEMBER_DEVICE_DST_PREDICT, _DST_CODES)
     if operation == MEMBER_OP_PREDICT:
         _copy_i32(call[].dst.data, result.storage[0].i[0], rows)
@@ -3136,10 +3137,9 @@ def _fold_op(slot: _Slot, call: _Call, operation: Int) raises:
     this call owns; the fold's rows taken ON THE DEVICE into a fresh slot
     (`member_fold_x_open`), and the variants entry uploads them from there
     (THE FOLD X WORD). A fit's sample weights are the base's column taken
-    through the same index: MiniBatchKMeans' on the device, as X's rows (the
-    column found in the scope's cache by its own pin, or put for this call;
-    audit w1011a), BisectingKMeans', whose fit reads host weights, on the
-    host (row chunks across the host's cores). Same rows in
+    through the same index on the device, as X's rows (the column found in
+    the scope's cache by its own pin, or put for this call; audit w1011a:
+    MiniBatchKMeans', lane w1132c: BisectingKMeans' too). Same rows in
     the same order as the host gather: the same bytes as the host-index path
     and the CPU column. The call's views are restored and the fold slot
     freed whether the operation returns or raises; the fitted state keeps
@@ -3154,7 +3154,6 @@ def _fold_op(slot: _Slot, call: _Call, operation: Int) raises:
         raise Error("TypeError: a " + _name(kind) + " member reads X as a dense host float32 view")
     var fold = MemberFoldX()
     var fold_w = MemberFoldColumn()
-    var host_w = List[Float32]()
     var weighted = operation == MEMBER_OP_FIT and weights.rows > 0
     var failure = String("")
     try:
@@ -3163,14 +3162,9 @@ def _fold_op(slot: _Slot, call: _Call, operation: Int) raises:
         if weighted:
             if not weights.dense_host(MEMBER_F32) or weights.rows * weights.cols != x.rows:
                 raise Error("ValueError: sample_weight and X have different numbers of rows")
-            if kind == _KIND_MINIBATCH:
-                member_fold_column_open(call, fold, MemberMatrix(weights.data, x.rows, 1), call[].weights_pin,
-                                        call[].weights_pin_kept, fold_w, "sample_weight", _name(kind))
-                call[].weights = MemberMatrix(fold_w.word(), fold.rows, 1)
-            else:
-                host_w = List[Float32](length=max(fold.rows, 1), fill=Float32(0.0))
-                member_fold_take_f32(weights.data, fold.index, fold.rows, 1, Int(host_w.unsafe_ptr()))
-                call[].weights = MemberMatrix(Int(host_w.unsafe_ptr()), fold.rows, 1)
+            member_fold_column_open(call, fold, MemberMatrix(weights.data, x.rows, 1), call[].weights_pin,
+                                    call[].weights_pin_kept, fold_w, "sample_weight", _name(kind))
+            call[].weights = MemberMatrix(fold_w.word(), fold.rows, 1)
         call[].row_index = MemberMatrix()
         _fold_run(slot, call, operation)
     except error:
@@ -3184,7 +3178,6 @@ def _fold_op(slot: _Slot, call: _Call, operation: Int) raises:
         if failure.byte_length() == 0:
             failure = "RuntimeError: a " + _name(kind) + " member's fold weights were not freed: " + String(weights_error)
     member_fold_x_finish(fold, _name(kind), failure^)
-    _ = host_w^
 
 
 def _entry_reads_word(kind: Int, operation: Int) -> Bool:
@@ -3227,6 +3220,8 @@ def _xcluster_member(operation: Int, address: Int) raises -> Int:
             if which == _KIND_MINIBATCH:
                 # (lane w1132b) its sample weights too, by their own word as a fold's (`_fold_op`)
                 fold |= MEMBER_DEVICE_X_STEP | MEMBER_DEVICE_W_FIT
+            if which == _KIND_BISECT:
+                fold |= MEMBER_DEVICE_W_FIT  # (lane w1132c: gathered beside each split's rows, x_cluster/bisect.mojo)
             if _fold_operation(which, MEMBER_OP_PREDICT) or _fold_operation(which, MEMBER_OP_SCORE):
                 fold |= MEMBER_DEVICE_X_PREDICT
             if _fold_operation(which, MEMBER_OP_TRANSFORM):

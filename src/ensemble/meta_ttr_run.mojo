@@ -32,12 +32,23 @@ from core.member_abi import (
     MEMBER_GIL_DOOR, member_x_told,
 )
 from core.member_convert import member_convert
-from core.member_device_io import member_word_view
+from core.member_device_io import (
+    MemberHandoff, member_handoff_adopt, member_handoff_new, member_handoff_part, member_handoff_put, member_handoff_routes_match,
+    member_handoff_rows, member_handoffs_free, member_is_handoff, member_word_view, member_x_word,
+)
+# lane w1143: the targets, their transform and a prediction through the transformer in hand-off slots
+from core.member_abi import (
+    MEMBER_OP_CAPABILITIES, MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_DST_TRANSFORM, MEMBER_DEVICE_DST_PREDICT,
+)
+from core.member_families import MEMBER_FAMILY_DECOMPOSITION, MEMBER_FAMILY_SCALER, MEMBER_FAMILY_XDECOMP
+from core.member_predict_dst import MemberLeft
 from checks.numerics import identical_mul64
 from core.member_notices import member_notice_add, MEMBER_NOTICE_TTR_INVERSE  # lane w28-compose: check_inverse
 from core.seam_metrics import seam_score_r2_weighted
 # ONE BODY: a member's width, its output as a float32 block, its fit notices
-from core.member_chain import member_step_block, member_step_dtype, member_step_notices, member_step_width, member_steps_refused
+from core.member_chain import (
+    member_step_block, member_step_dtype, member_step_notices, member_step_through, member_step_width, member_steps_refused,
+)
 
 comptime TTR_TRANSFORMER = 0
 comptime TTR_CHECK_INVERSE = 1
@@ -115,15 +126,25 @@ def _not_inverse(plan: MemberPlan, state: Int, y_at: Int, n: Int, cols: Int) rai
     1e-5 |b| for every element; a NaN never close; equal values close). Once per fit with check_inverse: a tenth of the
     targets through two calls."""
     var step = max(1, n // 10)
-    var y = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=y_at)
     var picked = List[Float32]()
     var rows = 0
-    var r = 0
-    while r < n:  # driver-loop: over the picked rows (a tenth of the targets, once per fit)
-        for c in range(cols):  # small-loop(one row's targets)
-            picked.append(y[unsafe_offset=r * cols + c])
-        rows += 1
-        r += step
+    if y_at < 0:
+        # (lane w1143) targets in a hand-off slot, by its word: those rows alone are taken there and read, nineteen at most
+        var numbers = List[Int64]()
+        for i in range(0, n, step):  # small-loop(the picked rows' numbers)
+            numbers.append(Int64(i))
+        rows = len(numbers)
+        var few = MemberLeft(member_handoff_rows(member_handoff_adopt(plan.route, member_word_view(y_at, n, cols)), numbers))
+        picked = member_handoff_part(few.slot, 0, rows * cols)
+        _ = few.slot.given()  # read above
+    else:
+        var y = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=y_at)
+        var r = 0
+        while r < n:  # driver-loop: over the picked rows (a tenth of the targets, once per fit)
+            for c in range(cols):  # small-loop(one row's targets)
+                picked.append(y[unsafe_offset=r * cols + c])
+            rows += 1
+            r += step
     var forward = List[Float32]()
     var k = _through(plan, state, MEMBER_OP_TRANSFORM, Int(picked.unsafe_ptr()), rows, cols, forward)
     var back = List[Float32]()
@@ -152,38 +173,71 @@ def ttr_fit_check(call: MemberCall, name: String) raises:
     if call.y.rows != call.x.rows:
         raise Error("ValueError: Found input variables with inconsistent numbers of samples: [" + String(call.x.rows)
                     + ", " + String(call.y.rows) + "]")
-    if not call.y.dense_host(MEMBER_F32):
+    # (lane w1143: or in hand-off slots beside X's, for a fit that reads them there: ensemble_member.mojo `_fit_targets_stay`)
+    if not call.y.dense_host(MEMBER_F32) and not (member_is_handoff(call.y) and call.y.dtype == MEMBER_F32):
         raise Error("TypeError: a " + name + " member reads y as dense host float32 targets")
-    if call.weights.given() and (not call.weights.dense_host(MEMBER_F32) or call.weights.rows != call.x.rows):
+    if call.weights.given() and ((not call.weights.dense_host(MEMBER_F32) and not member_is_handoff(call.weights))
+                                 or call.weights.rows != call.x.rows):
         raise Error("TypeError: a " + name + " member reads the sample weights as one dense host float32 column")
 
 
-def ttr_fit(plans: List[MemberPlan], words: List[Float64], call: MemberCall, mut out: TtrFit) raises:
-    """TransformedTargetRegressor.fit (module note). On a raise every state made is freed."""
+def ttr_answers_there(plans: List[MemberPlan], states: List[Int], masks: List[Int]) raises -> Bool:
+    """Whether a fitted TransformedTargetRegressor given a transformer makes its prediction on the device (lane w1143): its
+    regressor leaves float32 predictions in a slot, and its transformer reads and writes slots at its inverse_transform, in
+    float32, as the scalers and the decompositions do by their transform's bits. Two questions of each, once per capability
+    question of a fitted state."""
+    comptime _BOTH = MEMBER_DEVICE_X_TRANSFORM | MEMBER_DEVICE_DST_TRANSFORM
+    if len(plans) < 2 or len(states) < 2 or len(masks) < 2 or states[0] == 0 or states[1] == 0:
+        return False
+    var family = plans[1].family
+    if (masks[1] & _BOTH) != _BOTH or not member_handoff_routes_match(plans[0].route, plans[1].route) or (
+            family != MEMBER_FAMILY_SCALER and family != MEMBER_FAMILY_DECOMPOSITION and family != MEMBER_FAMILY_XDECOMP):
+        return False
+    var ask = member_call_of(plans[0], states[0])
+    if (member_call(plans[0].member, MEMBER_OP_CAPABILITIES, ask) & MEMBER_DEVICE_DST_PREDICT) == 0:
+        return False
+    var said = member_call_of(plans[0], states[0])
+    _ = member_outputs_of(plans[0], said, MEMBER_OP_PREDICT)
+    if member_step_dtype(said) != MEMBER_F32:
+        return False
+    var back = member_call_of(plans[1], states[1])
+    _ = member_outputs_of(plans[1], back, MEMBER_OP_INVERSE_TRANSFORM)
+    return member_step_dtype(back) == MEMBER_F32
+
+
+def ttr_fit(plans: List[MemberPlan], masks: List[Int], words: List[Float64], call: MemberCall, mut out: TtrFit) raises:
+    """TransformedTargetRegressor.fit (module note). On a raise every state made is freed. A y in a hand-off slot (lane
+    w1143) is the transformer's X there, and its transform of it a slot that goes when the regressor's fit has returned;
+    the rows that check_inverse compares are read."""
     var n = call.x.rows
     var t_cols = call.y.cols
-    var y_at = call.y.data
+    var there = member_is_handoff(call.y)
+    var y_at = member_x_word(call.y)
+    var slots = List[MemberHandoff]()  # (the transformed targets', when y is in one)
     try:
         if words[TTR_TRANSFORMER] != 0.0:
             var tfit = member_new(plans[1])
             out.states[1] = tfit.state
-            tfit.x = MemberMatrix(call.y.data, n, t_cols)  # y as the transformer's X (scikit-learn: a column)
+            tfit.x = member_word_view(y_at, n, t_cols)  # y as the transformer's X (scikit-learn: a column)
             member_fit_own(plans[1], tfit)
             _ = member_call(plans[1].member, MEMBER_OP_FIT, tfit)
             member_step_notices(plans[1], tfit.state, 1, out.owner, out.notices)
-            if words[TTR_CHECK_INVERSE] != 0.0 and _not_inverse(plans[1], tfit.state, call.y.data, n, call.y.cols):
+            if words[TTR_CHECK_INVERSE] != 0.0 and _not_inverse(plans[1], tfit.state, y_at, n, call.y.cols):
                 # lane w28-compose: scikit-learn's check_inverse UserWarning, in the transformer's context, before the
                 # regressor's fit (as `_fit_transformer` warns)
                 var note = List[Float64]()
                 member_notice_add(note, MEMBER_NOTICE_TTR_INVERSE)
                 out.owner.append(1)
                 out.notices.append(note^)
-            t_cols = _through(plans[1], tfit.state, MEMBER_OP_TRANSFORM, call.y.data, n, call.y.cols, out.targets)
-            y_at = Int(out.targets.unsafe_ptr())
+            if there:
+                y_at = _through_there(plans[1], tfit.state, masks[1], call.y, slots, t_cols)
+            else:
+                t_cols = _through(plans[1], tfit.state, MEMBER_OP_TRANSFORM, call.y.data, n, call.y.cols, out.targets)
+                y_at = Int(out.targets.unsafe_ptr())
         var rfit = member_new(plans[0])
         out.states[0] = rfit.state
         rfit.x = call.x
-        rfit.y = MemberMatrix(y_at, n, t_cols)
+        rfit.y = member_word_view(y_at, n, t_cols)
         rfit.weights = call.weights
         member_fit_own(plans[0], rfit)
         _ = member_call(plans[0].member, MEMBER_OP_FIT, rfit)
@@ -195,7 +249,28 @@ def ttr_fit(plans: List[MemberPlan], words: List[Float64], call: MemberCall, mut
                 var free = MemberCall(plans[u].route, out.states[u])
                 member_free(plans[u], free)
                 out.states[u] = 0
+        _ = member_handoffs_free(slots)
         raise error^
+    _ = member_handoffs_free(slots)  # (read by the regressor's fit, which keeps nothing of it)
+
+
+def _through_there(plan: MemberPlan, state: Int, mask: Int, y: MemberMatrix, mut slots: List[MemberHandoff],
+                   mut cols: Int) raises -> Int:
+    """`_through` of the targets of the hand-off view `y`, at the fitted transformer's TRANSFORM: the word of a new slot of
+    `slots`, `cols` its width. The chain's one body (`member_step_through`), which writes a slot for a transformer that
+    leaves float32 rows in one, as `ensemble_member.mojo` `_ttr_target_there` asked it."""
+    var blocks = List[List[Float32]]()
+    var moved = member_step_through(plan, state, mask, MEMBER_OP_TRANSFORM, y, True, blocks, slots)
+    cols = moved.cols
+    if cols == 0 and y.rows > 0:
+        raise Error("ValueError: Found array with 0 feature(s) (shape=(" + String(y.rows) + ", 0)) while a minimum of 1 is "
+                    + "required.")
+    if not member_is_handoff(moved):
+        # (its answer is of another type than float32: rounded on the host, as `_through` rounds it, and taken up once)
+        slots.append(member_handoff_put(plan.route, moved.data, moved.rows, moved.cols))
+        moved = slots[len(slots) - 1].view()
+        _ = len(blocks)  # read by the upload above
+    return member_x_word(moved)
 
 
 def ttr_predict(plans: List[MemberPlan], states: List[Int], words: List[Float64], mut call: MemberCall) raises:
@@ -213,6 +288,18 @@ def ttr_predict(plans: List[MemberPlan], states: List[Int], words: List[Float64]
     var asked = member_call_of(plans[0], states[0])
     var k = member_outputs_of(plans[0], asked, MEMBER_OP_PREDICT)
     var dtype = member_step_dtype(asked)
+    if member_is_handoff(call.dst):
+        # (lane w1143, `ttr_answers_there`) the regressor's predictions in a slot, and the inverse of them in the caller's
+        var made = MemberLeft(member_handoff_new(plans[0].route, n, k))
+        reg.dst = made.slot.view()
+        _ = member_call(plans[0].member, MEMBER_OP_PREDICT, reg)
+        var there = member_call_staged(plans[1], states[1])
+        there.x = made.slot.view()
+        there.dst = call.dst
+        _ = member_call(plans[1].member, MEMBER_OP_INVERSE_TRANSFORM, there)
+        _ = made.slot.given()  # read by the call above
+        call.out_cols = there.out_cols
+        return
     var pred32 = List[Float32]()
     member_step_block(plans[0], reg, MEMBER_OP_PREDICT, n, k, dtype, pred32)  # the chain's one body
     var inv = member_call_staged(plans[1], states[1])

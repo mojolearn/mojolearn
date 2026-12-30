@@ -72,7 +72,7 @@ steps. After the last iteration the P x P variance and the published parameters 
 columns (`aft_finish`). The predictions are survx/reads.mojo `aft_read_body` on both columns. MEMORY: the work
 matrix holds n x (1 + P + P(P + 1) / 2) words, P = p + 2. No module state.
 """
-from std.math import sqrt, inf
+from std.math import sqrt, inf, isfinite
 from std.memory import bitcast
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
@@ -356,6 +356,14 @@ struct AftPrepared(Movable):
         self.amean = amean^
         self.astd = astd^
         self.za = za^
+
+
+def aft_slot_means(mean: List[Float64], p: Int, who: String) raises:
+    """An X in a device slot (lane w1132c) that holds a NaN or an infinity: a column's float64 mean of float32 words is
+    finite when they are. The words of the host's test. p words, once a parameter's covariates."""
+    for j in range(p):  # small-loop(p: covariates)
+        if not isfinite(mean[j]):
+            raise Error("ValueError: " + who + ": X must be finite (NaN or infinity found)")
 
 
 def aft_constant_column(std: List[Float64], p: Int, who: String, what: String) raises:

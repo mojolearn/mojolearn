@@ -44,7 +44,7 @@ from checks.numerics import GLOBAL_NUMERIC_MODE as _CTX_MODE, NUMERIC_IDENTICAL 
 from core.soft_f64 import SF64_ONE, sf64_sub
 from cholesky.checks.trsm import CHOL_SOLVE_TPB, trsm_lower
 from core.device_scan import device_classify_nonfinite, device_first_nonfinite
-from core.fold_x_device import fold_x_fill, fold_x_store_into
+from core.fold_x_device import fold_x_fill, fold_x_fill_i32, fold_x_store_into
 from core.fold_x_wide import fold_x_wide_store
 from core.admitted_refusals import admitted_finite_wording
 from core.device_zero import enqueue_fill
@@ -348,7 +348,7 @@ def gpc_fit_all_device(
     _ = dstack^
 
     var dcodes = ctx.enqueue_create_buffer[DType.int32](n)
-    ctx.enqueue_copy(dst_buf=dcodes, src_ptr=_GI(unsafe_from_address=codes_addr))
+    fold_x_fill_i32(ctx, dcodes, codes_addr, n)  # host codes, or (lane w1132c) a hand-off slot's
     var dgw = ctx.enqueue_create_buffer[DType.float32](identical_gemm_workspace_max_floats(n, 1, n))
     for j in range(n_fits):  # driver-loop: over the one-vs-rest classes (address checks)
         if y_addrs[j] == 0 or l_addrs[j] == 0 or pi_addrs[j] == 0 or wsr_addrs[j] == 0 or scalar_addrs[j] == 0:

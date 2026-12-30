@@ -38,8 +38,10 @@ from core.transport_abi import (
     XP_DEV_CLASS_ROWS, XP_DEV_CSR_ROWS, XP_DEV_PLACED, XP_DEV_NARROWED, XP_DEV_LABEL_CODES, XP_DEV_INTS_F32, XP_DEV_EDGES,
     xp_validate_call, xp_vendor_word, XP_DEV_WEIGHT_MARKS, XP_DEV_CLASS_COUNTS, XP_DEV_CLASS_WEIGHT_ROWS, XP_DEV_BLOCK,
     XP_DEV_CODES_MAPPED, XP_DEV_CSR_JOIN, XP_DEV_INFINITE, XP_DEV_ANSWER, XP_DEV_ANSWERED, XP_DEV_LABELS,
-    XP_DEV_WIDENED,
+    XP_DEV_WIDENED, XP_DEV_VOTED, XP_DEV_FINITE_WIDE, XP_DEV_BELOW,
 )
+from x_prep.wide_slot_device import below_device, wide_finite_device  # lane w1132c
+from x_prep.slot_votes_device import slot_votes_device
 # lane w1132: a member's answer in the words a RESULT's device field owns, and (w1132b) a prediction's labels made there
 from core.device_lent import publish_words
 from core.device_result import _DL_DEVICE, _free_word, device_result_free, device_result_owner
@@ -230,6 +232,12 @@ def store_transport_op(op: Int, a: List[Int], p: List[Int]) raises -> Int:
     if op == XP_DEV_WIDENED:
         widened_device(p[0], p[1], p[2])
         return 0
+    if op == XP_DEV_FINITE_WIDE:
+        return wide_finite_device(p[0], p[1])  # (lane w1132c) a slot of float64 words
+    if op == XP_DEV_BELOW:
+        return below_device(p[0], p[1], p[2] != 0, p[3] != 0, a[0])  # (lane w1132c) a column against another, or 0
+    if op == XP_DEV_VOTED:
+        return slot_votes_device(p, a[0], a[1])  # (lane w1132c) a vote's or a bag's answer from its members' slots
     raise Error("x_prep transport ABI: unknown operation " + String(op))
 
 

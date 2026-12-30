@@ -1,0 +1,10 @@
+diff --git a/x_cluster/xcluster_member.mojo b/x_cluster/xcluster_member.mojo
+--- a/x_cluster/xcluster_member.mojo
++++ b/x_cluster/xcluster_member.mojo
+@@ -3223,5 +3223,5 @@
+             if which == _KIND_BISECT:
+-                fold |= MEMBER_DEVICE_W_FIT  # (lane w1132c: gathered beside each split's rows, x_cluster/bisect.mojo)
++                fold |= 0  # SABOTAGE w1132c-bisecting-weights-at-home: the fit says it reads its sample weights on the host
+             if _fold_operation(which, MEMBER_OP_PREDICT) or _fold_operation(which, MEMBER_OP_SCORE):
+                 fold |= MEMBER_DEVICE_X_PREDICT
+             if _fold_operation(which, MEMBER_OP_TRANSFORM):

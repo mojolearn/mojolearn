@@ -1,0 +1,9 @@
+diff --git a/x_prep/meta_iterimp_owner.mojo b/x_prep/meta_iterimp_owner.mojo
+--- a/x_prep/meta_iterimp_owner.mojo
++++ b/x_prep/meta_iterimp_owner.mojo
+@@ -540,4 +540,4 @@
+     if (mask & MEMBER_CAN_CLASSIFIER) != 0:
+-        leaves = (((mask & MEMBER_DEVICE_DST_CODES) != 0
++        leaves = False and (((mask & MEMBER_DEVICE_DST_CODES) != 0  # SABOTAGE w1132c-imputer-classes-at-home: a classifier's steps run on host rows
+                    or (leaves and (mask & (MEMBER_CODES_OF_DECISION | MEMBER_CODES_OF_PROBA)) != 0))
+                   and slot[].nested_index >= 0 and not schema_estimator_ref(slot[].nested_index)[].unlabeled)

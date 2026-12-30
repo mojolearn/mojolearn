@@ -427,11 +427,12 @@ def _gpr_optimize_run(
     rp: MutPointer[Float64, MutUntrackedOrigin],
     x_word: Int = 0,
     targets: Int = 1,
+    y_word: Int = 0,
 ) raises -> Int:
     """The GIL-free half of `gpr_optimize_binding`. `x_word` < 0: X is a
-    fold store slot (`gpr_optimize_device`), `x` empty."""
+    fold store slot (`gpr_optimize_device`), `x` empty; `y_word` the same of y."""
     var r = gpr_optimize_device(
-        x, n_train, n_features, y, spec, free, bounds, alpha, n_restarts, seed_lo, seed_hi, x_word, targets
+        x, n_train, n_features, y, spec, free, bounds, alpha, n_restarts, seed_lo, seed_hi, x_word, targets, y_word
     )
     for i in range(len(r.theta)):
         tp.unsafe_store(i, Float64(r.theta[i]))

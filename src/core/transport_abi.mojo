@@ -164,7 +164,23 @@ comptime XP_DEV_LABELS = 41       # a: [table int32 x cols k words]  i: [src_id,
 #: (x_prep/placed_device.mojo `widened_device`): the public float64 answer of a member that computes it in float32. Same
 #: shippers.
 comptime XP_DEV_WIDENED = 42      # (none)                           i: [src_id, n_words, dst_id] -> 0
-comptime XP_OP_COUNT = 43
+#: (lane w1132c) THE WEIGHTED SUM OF SEVERAL MEMBERS' ANSWERS in slots (x_prep/slot_votes_device.mojo): float64 cells n x k,
+#: member after member, divided once where asked, left in slot dst in the form SLOT_VOTE_*. Three integers a member: its slot,
+#: its columns (0: the slot holds its int32 class codes) and how many classes it knows. -1: a code of no class. Same shippers.
+comptime XP_DEV_VOTED = 43        # a: [weights f64 x (m + 1), places int32 x m k]  i: [n, k, dst_id, form, divides, m, ..] -> 0, or -1
+comptime SLOT_VOTE_HEAD = 6
+comptime SLOT_VOTE_MEMBER = 3
+comptime SLOT_VOTE_WIDE = 0       # float64 cells, two words each
+comptime SLOT_VOTE_ROUNDED = 1    # float32 cells
+comptime SLOT_VOTE_LARGEST = 2    # one int32 word a row: its first largest cell
+#: (lane w1132c) A SLOT OF FLOAT64 WORDS, n_values of them, two of its words each, low word first (core/fold_x_word.mojo
+#: `fold_x_wide_word`; XP_DEV_LENT and XP_DEV_ANSWER make one from 2 n_values words): whether every one is finite
+#: (x_prep/wide_slot_device.mojo). Same shippers.
+comptime XP_DEV_FINITE_WIDE = 44  # (none)                           i: [id, n_values]       -> 1 / 0
+#: (lane w1132c) whether an element of a column in a slot (`wide`: of float64 words) is below its float64 word at the host
+#: address, or below 0 where that is 0; not `strict`: or equal to it (the same file). Same shippers.
+comptime XP_DEV_BELOW = 45        # a: [values f64 x n, or 0]        i: [id, n, wide, strict] -> 1 / 0
+comptime XP_OP_COUNT = 46
 
 
 def xp_schema(op: Int) raises -> Tuple[Int, Int]:
@@ -251,6 +267,12 @@ def xp_schema(op: Int) raises -> Tuple[Int, Int]:
         return (1, 7)
     if op == XP_DEV_WIDENED:
         return (0, 3)
+    if op == XP_DEV_VOTED:
+        return (2, SLOT_VOTE_HEAD)  # and three integers a member (`xp_validate_call`)
+    if op == XP_DEV_FINITE_WIDE:
+        return (0, 2)
+    if op == XP_DEV_BELOW:
+        return (1, 4)
     if op == XP_DEV_BLOCK:
         return (0, 2)  # and three integers a part (`xp_validate_call`)
     if op == XP_DEV_CSR_JOIN:
@@ -262,6 +284,8 @@ def xp_validate_call(op: Int, na: Int, ni: Int, nf: Int, result: Int) raises:
     var want = xp_schema(op)
     if ((na != want[0] or ni != want[1] or nf != 0) and not (op == XP_DEV_PLACED and na == 0 and ni > 5 and nf == 0)
             and not (op == XP_DEV_BLOCK and na == 0 and ni >= 5 and (ni - 2) % 3 == 0 and nf == 0)
+            and not (op == XP_DEV_VOTED and na == 2 and ni > SLOT_VOTE_HEAD and (ni - SLOT_VOTE_HEAD) % SLOT_VOTE_MEMBER == 0
+                     and nf == 0)
             and not (op == XP_DEV_CSR_JOIN and na == 1 and ni > 2 and (ni - 2) % CSR_JOIN_PART_WORDS == 0 and nf == 0)):
         raise Error("x_prep transport ABI: operation " + String(op) + " takes " + String(want[0])
                     + " addresses, " + String(want[1]) + " integers and no floats")

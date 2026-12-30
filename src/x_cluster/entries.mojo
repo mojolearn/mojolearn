@@ -120,13 +120,14 @@ def minibatch_entry[O: ClusterOps](
 
 
 def bisect_entry[O: ClusterOps](
-    mut ops: O, x: List[Float32], w: List[Float32], ip: List[Int], fp: List[Float64], x_slot: Int = -1
+    mut ops: O, x: List[Float32], w: List[Float32], ip: List[Int], fp: List[Float64], x_slot: Int = -1, w_slot: Int = -1
 ) raises -> ClusterOut:
     """ip = [n, d, k, n_init, init (0 k-means++, 1 random), max_iter, seed,
     largest_cluster, history (optional: store_history's FitHistory address, lane w530-t11b)]; fp = [tol]; `w` the
     sample weights (empty: unit). f = [centers, tree_centers], i = [labels,
     nodes (left, right, label) per node], s = [inertia]. `x_slot`: X already
-    in a float slot of `ops` (`bisect_fit`), `x` then a placeholder."""
+    in a float slot of `ops` (`bisect_fit`), `x` then a placeholder; `w_slot`:
+    the weights in another, `w` then empty."""
     var n = ip[0]
     var d = ip[1]
     var tree = BisectTree()
@@ -134,7 +135,7 @@ def bisect_entry[O: ClusterOps](
     var centers = List[Float32]()
     var inertia = bisect_fit(
         ops, x, n, d, ip[2], ip[3], ip[4], ip[5], fp[0], UInt64(ip[6]), ip[7] != 0, tree, labels, centers, w, x_slot,
-        ip[8] if len(ip) > 8 else 0,
+        ip[8] if len(ip) > 8 else 0, w_slot,
     )
     var nodes = List[Int32]()
     for t in range(len(tree.left)):
@@ -482,9 +483,10 @@ def bgmm_score_entry[O: ClusterOps](
     i = [labels (n), each row's first largest log responsibility].
     ip[3] (optional, lane apple-fast-py2mojo-cluster): bit 0 adds f[2] =
     predict_proba (the pinned exp of log_resp), bit 1 adds s = [the
-    float-float fold of log_prob_norm]. ip[4] (optional, with bit 0): a
-    hand-off slot's negative word, which takes predict_proba on the device;
-    every answered block is then empty."""
+    float-float fold of log_prob_norm]. ip[4] (optional, without bit 1): a
+    hand-off slot's negative word, which takes predict_proba (bit 0),
+    log_prob_norm (bit 2) or the labels (neither) on the device; every
+    answered block is then empty."""
     var n = ip[0]
     var d = ip[1]
     var kc = ip[2]
@@ -504,7 +506,7 @@ def bgmm_score_entry[O: ClusterOps](
     var proba = List[Float32]()
     var total = Float64(0)
     bgmm_score(ops, x, n, d, kc, means, pchol, c, lr, lpn, labels, flags, proba, total, x_slot,
-               min(ip[4], 0) if len(ip) > 4 and flags <= 1 else 0)
+               min(ip[4], 0) if len(ip) > 4 and (flags & 2) == 0 else 0)
     var out = ClusterOut()
     out.f.append(lr^)
     out.f.append(lpn^)

@@ -54,6 +54,10 @@ struct EncProgram(Movable):
     #: Every other runner reads neither word
     var result_at: Int
     var result_words: Int
+    #: (lane w1132c) `only`: of the arena the [from, to) pairs of `wanted` alone are read by the program's caller
+    #: (`bring_home`), so a runner on an image with the range runner brings nothing else home
+    var only: Bool
+    var wanted: List[Int]
     var inout_ranges: List[Int]
     var consts_f: List[List[Float32]]
     var consts_i: List[List[Int32]]
@@ -63,6 +67,8 @@ struct EncProgram(Movable):
         self.slot_output = List[Int]()
         self.result_at = 0
         self.result_words = 0
+        self.only = False
+        self.wanted = List[Int]()
         self.host = 0
         self.scratch_size = 0
         self.work_on = work_on
@@ -126,6 +132,14 @@ struct EncProgram(Movable):
         region's OUT_MARK, device scratch: both negative) is no such output for it."""
         self.result_at = offset
         self.result_words = words
+
+    def bring_home(mut self, offset: Int, words: Int):
+        """The program's caller reads the `words` arena words at `offset` after the run, and none that no such call names
+        (lane w1132c). A runner without the range runner brings the whole arena all the same."""
+        self.only = True
+        if words > 0 and offset >= 0:
+            self.wanted.append(offset)
+            self.wanted.append(offset + words)
 
     def inout(mut self, offset: Int, words: Int):
         """`_Prog.put(arr, inout=True)`: a stage rewrites these words and the

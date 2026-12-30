@@ -21,7 +21,7 @@ from survival.metrics import PC_WORDS
 from survival.cox import CoxStep, cox_step_from_sums, tri_count
 from survival.w64 import words_of
 from survival.run import (
-    WordReader, fp, check_moments, COX_OUT_EVENTS, COX_OUT_TIMES, COX_OUT_CINDEX,
+    WordReader, fp, check_moments, check_slot_means, COX_OUT_EVENTS, COX_OUT_TIMES, COX_OUT_CINDEX,
 )
 from survival.survival_device import (
     Scratch, Sorter, SURV_TPB, SURV_DEVCTX_SLOT, surv_up_w, surv_up_i, surv_new_w, surv_down_w, surv_up_list,
@@ -198,6 +198,8 @@ struct DeviceBaseline(BaselineColumn, Movable):
         )
         surv_down_w(ctx, mean, p, f.out_mean)
         surv_down_w(ctx, std, p, f.out_std)
+        if f.x < 0:
+            check_slot_means(fp(f.out_mean), p)
         check_moments(fp(f.out_std), p)
         ctx.enqueue_function[k_cb_standardize](
             _dp(x), _dp(mean), _dp(std), _dp(self.z), Int32(p), Int32(n),

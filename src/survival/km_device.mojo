@@ -52,9 +52,11 @@ def _grid(total: Int) -> Int:
 
 
 def _up(ctx: DeviceContext, addr: Int, n: Int) raises -> DeviceBuffer[DType.uint64]:
-    """`n` host words at `addr` in a new device buffer (one word, never read, when n is 0)."""
+    """`n` host words at `addr` in a new device buffer (one word, never read, when n is 0); below 0, a slot's (lane w1132c)."""
     if n <= 0:
         return ctx.enqueue_create_buffer[DType.uint64](1)
+    if addr < 0:
+        return surv_up_w(ctx, addr, n)
     return transfer_upload_ptr[DType.uint64](
         ctx, MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=addr), n, n,
     )

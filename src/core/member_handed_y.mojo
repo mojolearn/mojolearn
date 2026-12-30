@@ -27,7 +27,12 @@ from core.member_device_io import (
 from core.member_families import MEMBER_FAMILY_LINEAR, MEMBER_FAMILY_KERNEL_SVM, MEMBER_FAMILY_KERNEL_RIDGE
 from core.member_families import MEMBER_FAMILY_FOREST, MEMBER_FAMILY_EXTRA_TREES, MEMBER_FAMILY_TREE
 from core.member_families import MEMBER_FAMILY_GBDT, MEMBER_FAMILY_KMEANS, MEMBER_FAMILY_NAIVE_BAYES, MEMBER_FAMILY_XCLUSTER
-from core.member_families import MEMBER_FAMILY_DENSITY, MEMBER_FAMILY_XNEIGHBORS
+from core.member_families import MEMBER_FAMILY_DENSITY, MEMBER_FAMILY_SCALER, MEMBER_FAMILY_XNEIGHBORS
+from core.member_families import MEMBER_FAMILY_LINEAR_EXT, MEMBER_FAMILY_ENSEMBLE
+from core.member_families import MEMBER_FAMILY_SURVIVAL, MEMBER_FAMILY_SURVX  # lane w1132c
+from core.member_families import MEMBER_FAMILY_FORECAST, MEMBER_FAMILY_FORECAST_SEQ  # lane w1132d
+from core.member_abi import MEMBER_HOME_HANDOFF
+from core.member_family_dummy import MEMBER_FAMILY_DUMMY
 from core.member_labels import member_labels_encode, member_labels_indicator
 from core.member_labels_types import MemberLabels
 from core.member_predict_dst import MemberLeft
@@ -156,6 +161,8 @@ def handed_y_words(family: Int, est: String) -> String:
         return "Input y contains NaN or infinity (" + est + ")."
     if family == MEMBER_FAMILY_KERNEL_RIDGE:
         return String("ValueError: Input y contains NaN or infinity")
+    if family == MEMBER_FAMILY_SURVIVAL or family == MEMBER_FAMILY_SURVX:  # (lane w1132c: survival_member.mojo `surv_durations`)
+        return "ValueError: " + est + ": durations must be finite (NaN or infinity found)"
     return String("")
 
 
@@ -171,15 +178,22 @@ def handed_targets(route: DeviceRoute, x: MemberMatrix, mut y: MemberMatrix, est
         y = floats.view()
         held.append(MemberLeft(floats^))
         return  # (an int32 is finite)
+    if family == MEMBER_FAMILY_FORECAST or family == MEMBER_FAMILY_FORECAST_SEQ:
+        # (lane w1132d) a forecaster's series: the door tests no host one either; ARIMA takes a NaN as a gap and refuses an
+        # infinity itself, naming the series
+        y.dtype = MEMBER_F32
+        return
     if not member_handoff_finite(route, y):
         # (lane w1090e: the words this family's fit says of a host y, `handed_y_words`; a family with its own names y alone)
         var own = handed_y_words(family, est)
+        if (family == MEMBER_FAMILY_SURVIVAL or family == MEMBER_FAMILY_SURVX) and x.home == MEMBER_HOME_HANDOFF and not member_handoff_finite(route, x):  # (its host fit tests X first)
+            raise Error("ValueError: " + est + ": X must be finite (NaN or infinity found)")
         if own.byte_length() > 0:
             raise Error(own)
         if not x_any and not member_handoff_finite(route, x):
             raise Error(member_value_error_finite(est, "X"))
         raise Error(member_value_error_finite(est, "y"))
-    y.dtype = MEMBER_F32
+    y.dtype = MEMBER_F64 if (y.dtype & 255) == MEMBER_F64 else MEMBER_F32  # (lane w1132c: a float64 answer, as it is)
 
 
 def handed_weights(route: DeviceRoute, family: Int, weights: MemberMatrix, rows: Int) raises:
@@ -192,10 +206,15 @@ def handed_weights(route: DeviceRoute, family: Int, weights: MemberMatrix, rows:
     and an all-zero total being the fit's own. The same words in the same order. Only a kind that reads its weights
     in a slot (MEMBER_DEVICE_W_FIT) is given them there, so no other family comes here. Nothing for KMeans,
     MiniBatchKMeans, gradient boosting and DBSCAN (lane w1132b): the host door tests no weights of theirs either, the member
-    does what it does to a host array of them, where they lie. OneClassSVM's length and sign
+    does what it does to a host array of them, where they lie; nor for StandardScaler (lane w1132c), whose fit tests their
+    shape and whose program tests them finite, nor for the dummies, whose fits test them there, nor for the multi-task and RANSAC
+    regressors, whose fits test their length alone; nor for a meta-estimator (lane w1143): it hands its weights on, as
+    scikit-learn's do, and what an estimator below does with a negative or an all-zero one is that estimator's, whichever
+    way they came. OneClassSVM's length and sign
     (cluster/xneighbors_admit.mojo `ocsvm_check_weights`): a negative weight, not a NaN."""
     if (family == MEMBER_FAMILY_KMEANS or family == MEMBER_FAMILY_XCLUSTER or family == MEMBER_FAMILY_GBDT
-            or family == MEMBER_FAMILY_DENSITY):
+            or family == MEMBER_FAMILY_DENSITY or family == MEMBER_FAMILY_SCALER or family == MEMBER_FAMILY_DUMMY
+            or family == MEMBER_FAMILY_LINEAR_EXT or family == MEMBER_FAMILY_ENSEMBLE):
         return
     if family == MEMBER_FAMILY_XNEIGHBORS:
         if weights.rows * weights.cols != rows:

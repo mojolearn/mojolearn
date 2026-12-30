@@ -176,11 +176,14 @@ def cluster_device_execute(which: Int, source: Int, count: Int, auxiliary: Int,
         # words reach the same kernels in the same order: no bit moves.
         # bisect_predict_entry took the same step on 2026-11-17 (lane
         # fb2-neighbors). FAST keeps its own routes above and below for host words.
-        var aw = read_f32(auxiliary, auxiliary_count) if auxiliary_count > 0 else List[Float32]()
+        # The sample weights the same way (lane w1132c): from the caller's words, or from a slot (a negative `auxiliary`),
+        # into a slot of the ops, never into a list.
+        var aw = List[Float32]()
         var opsb = DeviceOps()
         var xsb = opsb.put_addr(source, count)
+        var wsb = opsb.put_addr(auxiliary, auxiliary_count) if auxiliary_count > 0 else -1
         var holder = List[Float32](length=1, fill=Float32(0))
-        var resb = bisect_entry(opsb, holder, aw, ints, floats, xsb)
+        var resb = bisect_entry(opsb, holder, aw, ints, floats, xsb, wsb)
         _ = opsb^
         _ = holder^
         _ = aw^

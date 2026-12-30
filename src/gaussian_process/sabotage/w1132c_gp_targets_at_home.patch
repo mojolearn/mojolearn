@@ -1,0 +1,8 @@
+diff --git a/gaussian_process/gp_member.mojo b/gaussian_process/gp_member.mojo
+--- a/gaussian_process/gp_member.mojo
++++ b/gaussian_process/gp_member.mojo
+@@ -3249,3 +3249,3 @@
+             if kind == _KIND_GPC or (kind == _KIND_GPR and (call[].route.flags & GP_CAP_POINTER) == GP_CAP_POINTER):
+-                bits |= MEMBER_DEVICE_Y_FIT  # (lane w1132c: the class codes, or the targets `_fit` keeps a copy of)
++                bits |= 0  # SABOTAGE w1132c-gp-targets-at-home: a fit says it reads its targets on the host
+             bits |= _codes_left(call)

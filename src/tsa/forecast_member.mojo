@@ -121,7 +121,15 @@ series (or rows) across the host workers; the fit and the forecast are the
 image's own batched operations.
 """
 from std.math import isnan
-from std.memory import unsafe_memcpy
+from std.memory import ArcPointer, unsafe_memcpy
+# lane w1132d: the series and a prediction in slots of the hand-off store
+from core.member_abi import MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_Y_FIT
+from core.member_device_io import (
+    MemberHanded, member_handoff_copy, member_handoff_finite, member_handoff_home, member_handoff_read, member_handoff_route,
+    member_word_view, member_words_view, member_x_word, member_y_home,
+)
+from core.member_handed_dst import MemberHandedDst, member_second_there
+from core.member_predict_dst import MemberLeft
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
@@ -243,8 +251,13 @@ struct ForecastMemberSlot(Copyable, Movable, Defaultable):
     # V9: the last interval call's point predictions, lower and upper bounds (series x steps each; `_interval`),
     # dropped by the next fit or import.
     var intervals: ForecastIntervals
+    # V10: the series of a fit given it in a hand-off slot (series x observations float32), in a slot of the state's own
+    # (one or none): `series_at` is then its address word (below 0), which the kernels' uploads read, and `series` stays
+    # empty until a host reader asks (`_series_host`).
+    var there: List[ArcPointer[MemberLeft]]
 
     def __init__(out self):
+        self.there = List[ArcPointer[MemberLeft]]()
         self.intervals = ForecastIntervals()
         self.intercept = List[Float64](length=1, fill=0.0)
         self.fitted = False
@@ -283,7 +296,8 @@ struct ForecastMemberSlot(Copyable, Movable, Defaultable):
 # V7 (task T17, 2026-12-22): ForecastMemberSlot gained `pair` (fittedvalues_ and resid_, made at their first read).
 # V8 (ARIMA's time trend): ForecastMemberSlot gained `intercept` (k_).
 # V9: ForecastMemberSlot gained `intervals` (predict_interval's and forecast_interval's results).
-comptime _STORE = MemberStore[ForecastMemberSlot, "MojolearnForecastMemberStoreV9", 8, "ARIMA", _CHUNK, _INDEX_SPAN]
+# V10: ForecastMemberSlot gained `there` (the series in a slot of the state's own).
+comptime _STORE = MemberStore[ForecastMemberSlot, "MojolearnForecastMemberStoreV10", 9, "ARIMA", _CHUNK, _INDEX_SPAN]
 
 comptime _SlotP = MutPointer[ForecastMemberSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
@@ -292,6 +306,7 @@ comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
 def _clear(slot: _SlotP):
     slot[].fitted = False
     slot[].major = False
+    slot[].there = List[ArcPointer[MemberLeft]]()
     slot[].intervals = ForecastIntervals()
     slot[].pair = List[Float32]()
     slot[].scalars = List[Float64]()
@@ -313,7 +328,20 @@ def _clear(slot: _SlotP):
 
 
 def _series(slot: _SlotP) -> Int:
+    """The series as the kernels' uploads read it: a host address, or the address word of the state's own slot (below 0)."""
     return slot[].series_at if slot[].series_at != 0 else Int(slot[].series.unsafe_ptr())
+
+
+def _series_host(slot: _SlotP) raises -> Int:
+    """The series' host words, for a reader on the host (the fitted attributes y_ and resid_, a saved model): those of a
+    slot brought home at the first such read, once a fit, counted; the kernels go on reading the slot."""
+    if slot[].series_at >= 0:
+        return _series(slot)
+    if len(slot[].series) == 0:
+        var home = List[Float32](length=slot[].series_count, fill=0.0)
+        member_handoff_read(slot[].there[0][].slot, Int(home.unsafe_ptr()))
+        slot[].series = home^
+    return Int(slot[].series.unsafe_ptr())
 
 
 def _series_len(slot: _SlotP) -> Int:
@@ -470,10 +498,16 @@ def _fit_major(slot: _SlotP, call: _CallP) raises:
             + String(total) + " (an internal error: the parameter count of the order disagrees; please report it)")
     slot[].series_at = call[].y.data
     slot[].series_count = batch * n_obs
+    if call[].y.data < 0:
+        # (lane w1132d) the series lies in the caller's slot, which goes when the fit returns: a copy of the state's own,
+        # made on the device
+        slot[].there.append(ArcPointer(MemberLeft(member_handoff_copy(call[].route, call[].y))))
+        slot[].series_at = member_x_word(slot[].there[0][].slot.view())
     if n_exog > 0:
         slot[].exog_at = call[].x.data
         slot[].exog_count = batch * n_obs * n_exog
-    slot[].frozen = False
+    # (nothing borrowed where the series is a slot of the state's own and there are no regressors: a resident copy may be made)
+    slot[].frozen = slot[].series_at < 0 and n_exog == 0
     slot[].params = params^
     slot[].x = x^
     slot[].x0 = x0^
@@ -491,9 +525,28 @@ def _fit(slot: _SlotP, call: _CallP) raises:
         member_unsupported("ARIMA", call[].fit_output)
     if call[].weights.rows > 0:
         raise Error("TypeError: an ARIMA member fits without sample weights")
+    if call[].x.data < 0:
+        # (lane w1132d) regressors in a slot: their layout, their finite test and the constant column's are host passes
+        # (arima/exog_layout.mojo), so they are brought home once, counted, and the state keeps its own copy
+        var home = member_handoff_home(call[].route, member_word_view(call[].x.data, call[].x.rows, call[].x.cols))
+        call[].x = member_words_view(home, call[].x.rows, call[].x.cols)
+        _fit_given(slot, call)
+        if slot[].exog_at != 0:
+            slot[].exog = _borrowed_copy(slot[].exog_at, slot[].exog_count)
+            slot[].exog_at = 0
+            slot[].frozen = slot[].series_at < 0  # (a series the caller lent is still borrowed)
+        _ = len(home)  # read through its address above
+        return
+    _fit_given(slot, call)
+
+
+def _fit_given(slot: _SlotP, call: _CallP) raises:
+    """`_fit` of regressors in host words, or none."""
     if (call[].flags & MEMBER_SERIES_MAJOR) != 0:
         _fit_major(slot, call)
         return
+    var y_home = List[Float32]()
+    member_y_home(call, y_home)  # (observations x series is laid out series by series on the host: one compare)
     _dense(call[].y, MEMBER_F32, "the series y (observations x series)")
     var n_obs = call[].y.rows
     var batch = call[].y.cols
@@ -523,6 +576,7 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     # with regressors, a private copy of them (`_exog`).
     var series = List[Float32](length=batch * n_obs, fill=0.0)
     _transpose(call[].y.data, Int(series.unsafe_ptr()), n_obs, batch)
+    _ = len(y_home)  # read through call.y above
     var exog = _copy_f32(call[].x) if n_exog > 0 else List[Float32](length=1, fill=0.0)
     var params = List[Float32](length=total, fill=0.0)
     var x = List[Float32](length=total, fill=0.0)
@@ -581,8 +635,8 @@ def _predict(slot: _SlotP, call: _CallP) raises:
     var start = call[].classes if span else n_obs
     var end = start + width
     var future_rows = end - n_obs if end > n_obs else 0
-    # An unread future pointer must still be a live address (the door's rule).
-    var future = _series(slot)
+    # An unread future pointer must still be a live address (the door's rule): the parameters, which are host words.
+    var future = _params(slot)
     if n_exog > 0 and future_rows > 0:
         if call[].x.rows == 0:
             raise Error("ValueError: " + String(_A) + "the model was fit with a regression component, so future "
@@ -600,7 +654,7 @@ def _predict(slot: _SlotP, call: _CallP) raises:
                 + "were requested")
         raise Error("ValueError: " + String(_A) + "a value was given for `exog` but the model was fit without any "
             + "regression component")
-    var exog = _exog(slot) if n_exog > 0 else _series(slot)
+    var exog = _exog(slot) if n_exog > 0 else _params(slot)
     # Series-major (batch x width); one series, or the public form, is the
     # caller's layout already.
     var staged = List[Float32]()
@@ -658,7 +712,6 @@ def _predict(slot: _SlotP, call: _CallP) raises:
         _transpose(target, call[].dst.data, batch, width)
     _ = staged^
 
-
 from core.member_call_words import member_option_count as _option_count
 
 
@@ -700,6 +753,8 @@ def _outputs_named(slot: _SlotP, call: _CallP):
     if width > 0:
         call[].dst.rows = Int(slot[].scalars[1])
         call[].out_cols = width
+        if forecast and member_handoff_route(call[].route):
+            member_second_there(call)  # (lane w1132d: the query's one answer in a slot, as predict's)
 
 
 def _predict_named(slot: _SlotP, call: _CallP) raises:
@@ -819,7 +874,9 @@ def _interval(slot: _SlotP, call: _CallP, start: Int, steps: Int, forecast: Bool
     if not (level > 0.0 and level < 1.0):
         raise Error("ValueError: ARIMA: level must be between 0 and 1, got " + String(level))
     var batch = Int(slot[].scalars[1])
-    var made = ForecastIntervals(batch, steps, 0, 1, False)
+    # (lane w1132d) the results of a state whose series lies in a slot are made in slots too
+    var made = ForecastIntervals(call[].route, batch, steps, 0, 1, False) if slot[].series_at < 0 else ForecastIntervals(
+        batch, steps, 0, 1, False)
     var inner = MemberCall(call[].route, call[].state)
     inner.flags = MEMBER_SERIES_MAJOR if forecast else MEMBER_SERIES_MAJOR | MEMBER_PREDICT_SPAN
     inner.classes = start
@@ -838,7 +895,9 @@ def _interval(slot: _SlotP, call: _CallP, start: Int, steps: Int, forecast: Bool
     # a filter whose steps do not run at their steady state, over gaps or with the differences in its state, tells its own
     # variances: the predict of the same entry with one bit more in the trend's word, into a buffer the bounds are made from
     var kept = arima_keeps_differences(trend) and order[1] + order[4] > 0
-    var gaps = _has_gaps(_series(slot), batch * n_obs)
+    # (an infinite value was refused at the fit, so a word of the slot that is not finite is a gap: one flag comes home)
+    var gaps = not member_handoff_finite(call[].route, slot[].there[0][].slot.view()) if slot[].series_at < 0 else _has_gaps(
+        _series(slot), batch * n_obs)
     var variances = List[Float32]()
     if gaps and order[1] + order[4] > 0 and not kept:
         raise Error("ValueError: ARIMA: a series with missing values that is differenced before the fit has no interval at "
@@ -846,8 +905,8 @@ def _interval(slot: _SlotP, call: _CallP, start: Int, steps: Int, forecast: Bool
     if gaps or kept:
         variances = List[Float32](length=batch * steps, fill=0.0)
         var n_exog = Int(slot[].scalars[3])
-        var exog = _exog(slot) if n_exog > 0 else _series(slot)
-        var future = call[].x.data if n_exog > 0 and call[].x.rows > 0 else _series(slot)
+        var exog = _exog(slot) if n_exog > 0 else _params(slot)  # (unread, and still a live host address)
+        var future = call[].x.data if n_exog > 0 and call[].x.rows > 0 else _params(slot)
         _ = arima_predict_run(call[].route, _series(slot), exog, future, _params(slot), Int(variances.unsafe_ptr()), batch,
             n_obs, start, start + steps, order, trend | ARIMA_ASKS_VARIANCE, n_exog)
         addresses.append(Int(variances.unsafe_ptr()))
@@ -879,7 +938,7 @@ def _resid_block(slot: _SlotP, call: _CallP, which: Int) raises -> Int:
             _predict(slot, _CallP(unsafe_from_address=Int(Pointer(to=inner))))
             _ = inner.flags  # read through its address by `_predict` (AGENTS.md part 6: named past that use)
             var dst = _F32P(unsafe_from_address=Int(pair.unsafe_ptr()))
-            var y = _F32P(unsafe_from_address=_series(slot))
+            var y = _F32P(unsafe_from_address=_series_host(slot))
             var tasks = host_predict_task_count_work(count, count)
             var chunk = host_predict_chunk(count, tasks)
 
@@ -956,7 +1015,7 @@ def _own_borrowed(slot: _SlotP):
     """THE LIFETIME RULE (MEMBER_EXPORT_OWN, module note): every block this state borrows (the series, the
     regressors, params_) copied into words it owns, once; then the state reads no caller buffer. Owned blocks are
     frozen (they cannot change under a resident copy); the resident copy, made from the same values, stays."""
-    if slot[].series_at != 0:
+    if slot[].series_at > 0:
         slot[].series = _borrowed_copy(slot[].series_at, slot[].series_count)
         slot[].series_at = 0
     if slot[].exog_at != 0:
@@ -987,8 +1046,9 @@ def _export(slot: _SlotP, call: _CallP) raises:
             return
         if call[].block >= _BLOCK_INTERVAL and call[].block <= _BLOCK_INTERVAL + FL_HI:
             # the last interval call's results, series x steps (no view before one)
-            call[].dst = MemberMatrix(slot[].intervals.address(call[].block - _BLOCK_INTERVAL), slot[].intervals.series,
-                                      slot[].intervals.steps)
+            slot[].intervals.settle(call[].dst.home == MEMBER_HOME_HANDOFF)
+            call[].dst = slot[].intervals.shown(MemberMatrix(slot[].intervals.address(call[].block - _BLOCK_INTERVAL),
+                                                             slot[].intervals.series, slot[].intervals.steps))
             call[].out_cols = 9
             return
         if call[].block == _BLOCK_FITTEDVALUES or call[].block == _BLOCK_RESID:
@@ -1019,7 +1079,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
     if block == MEMBER_BLOCK_SCALARS:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
     elif block == _BLOCK_SERIES:
-        call[].dst = MemberMatrix(_series(slot), batch, n_obs)
+        call[].dst = MemberMatrix(_series_host(slot), batch, n_obs)
     elif block == _BLOCK_EXOG:
         if n_exog > 0:
             call[].dst = MemberMatrix(_exog(slot), batch * n_obs, n_exog)
@@ -1112,6 +1172,8 @@ def _import(slot: _SlotP, call: _CallP) raises:
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
         raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an ARIMA member has no fitted block " + String(block))
     slot[].fitted = False
+    if slot[].series_at >= 0:
+        slot[].there = List[ArcPointer[MemberLeft]]()  # (an imported series took the place of a fit's own slot)
     _release_resident(slot)
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
@@ -1177,8 +1239,11 @@ def _forecast_member(operation: Int, address: Int) raises -> Int:
         var mask = _capabilities()
         if call[].state != 0:
             var held = _SlotP(unsafe_from_address=_STORE.lookup(call[].state))
-            if held[].series_at != 0 or held[].exog_at != 0 or held[].params_at != 0:
+            if held[].series_at > 0 or held[].exog_at != 0 or held[].params_at != 0:
                 mask |= MEMBER_BORROWS_FIT  # this state reads a caller's block now (THE LIFETIME RULE)
+        if member_handoff_route(call[].route):
+            # (lane w1132d) a fit reads its series, and a predict and a forecast write their answer, in a slot
+            mask |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_Y_FIT | MEMBER_DEVICE_DST_PREDICT
         # MEMBER_GIL_FREE (THE GIL RULE, core/member_abi.mojo; lane lock-device, 2026-12-09; was none): the store has
         # its lock, the ARIMA resident registry (arima/resident_state.mojo) its lock word and views (round 4's
         # "resident table held by the door" is that registry: every step locked, a query works on a view), the tsa
@@ -1239,7 +1304,25 @@ def forecast_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
     result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The member entry of ARIMA (schema `MEMBER_ABI`)."""
     try:
-        var word = _forecast_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        var address = member_call_from_spans(operation, aa, na, np, nf)
+        var call = _CallP(unsafe_from_address=address)
+        var handed = MemberHanded(call, operation, "ARIMA", fits=True)
+        var left = MemberHandedDst(call, operation)  # (one compare each for host words)
+        var word = 0
+        try:
+            if left.given and call[].dst.rows > 0:  # (not the mark of a caller that keeps an interval's results there)
+                # series x steps is the predict body's own layout; steps x series, a composition's, is laid out on the host
+                if (call[].flags & MEMBER_SERIES_MAJOR) != 0 or call[].dst.cols == 1 or _SlotP(
+                        unsafe_from_address=_STORE.lookup(call[].state))[].major:
+                    left.open_slot(call)
+                else:
+                    left.open_host(call)
+            word = _forecast_member(operation, address)
+            if call[].dst.rows > 0:
+                left.keep(call)
+        finally:
+            left.close(call)
+            handed.close(call)
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0
