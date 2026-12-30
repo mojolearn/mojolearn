@@ -1,6 +1,6 @@
 --- a/neighbors/impl/detail/fused_l2_knn.mojo
 +++ b/neighbors/impl/detail/fused_l2_knn.mojo
-@@ -635,7 +635,7 @@
+@@ -648,7 +648,7 @@
          var best_k = FKNN_IDENTITY
          var best_v = FKNN_KEY_MAX
          for b in range(gdx):
