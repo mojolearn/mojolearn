@@ -196,10 +196,21 @@ static void fam2a_methods(const fam2a_case *k, int64_t family, int64_t state, co
                 double mean = 0.0, res = 0.0, tot = 0.0;
                 for (int i = 0; i < n; i++) mean += y[i];
                 mean /= n;
+                /* PoissonRegressor and GammaRegressor score D^2, the share of their own deviance explained (scikit-learn's
+                   _GeneralizedLinearRegressor.score); R^2 is the same with the squared error */
+                int is_poisson = strcmp(k->est, "PoissonRegressor") == 0, is_gamma = strcmp(k->est, "GammaRegressor") == 0;
                 for (int i = 0; i < n; i++) {
-                    double p = (double)(float)fam2a_elem(dst, dtype, i);
-                    res += ((double)y[i] - p) * ((double)y[i] - p);
-                    tot += ((double)y[i] - mean) * ((double)y[i] - mean);
+                    double p = (double)(float)fam2a_elem(dst, dtype, i), t = (double)y[i];
+                    if (is_poisson) {
+                        res += 2.0 * ((t > 0.0 ? t * log(t / p) : 0.0) - t + p);
+                        tot += 2.0 * ((t > 0.0 ? t * log(t / mean) : 0.0) - t + mean);
+                    } else if (is_gamma) {
+                        res += 2.0 * (log(p / t) + t / p - 1.0);
+                        tot += 2.0 * (log(mean / t) + t / mean - 1.0);
+                    } else {
+                        res += (t - p) * (t - p);
+                        tot += (t - mean) * (t - mean);
+                    }
                 }
                 metric = 1.0 - res / tot;
             }

@@ -2144,6 +2144,12 @@ def _value_phase(e: SchemaEstimator, j: Int, value: SchemaValue, finals: List[Sc
             # such value as None: name_positions(names=), category_codes(names=), read_h5ad(keys=) and write_mask(dtype=,
             # series_description=) answered as if nothing had been given, without a word
             _put_modifiers(p, sink, value)
+        # (the C27 refusal below, for a row that is otherwise not read: predict(level=) and forecast(fitted=) of the
+        # forecasters answered the point forecasts alone, and a layer's backward_tensor(x=) read the forward's own
+        # input, without a word)
+        if (c_path and validate and phase != _PHASE_TRUNC and p.c_refuse_default_text.byte_length() > 0
+                and _differs(value, p.default_value)):
+            return _refuse(validate, schema_format_at(p.c_refuse_default_text, value, e, finals, at))
         return False
     if phase == _PHASE_TRUNC:
         # `truncate_at`: only Python's int() of a NUMBER, nothing re-checked or re-packed

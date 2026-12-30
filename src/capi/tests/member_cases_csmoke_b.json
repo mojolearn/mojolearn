@@ -278,7 +278,7 @@
        {"method": "predict", "values": [{"key": "h", "kind": "float", "number": 2.5}], "refusal": {"text": "ValueError: CrostonClassic.predict: h must be a whole number of at least 0, got 2.5"}},
        {"method": "predict", "values": [{"key": "h", "kind": "float", "number": 3.0}], "expect": [{"shape": [2, 3]}]},
        {"method": "predict", "values": [{"key": "h", "kind": "int", "integer": 4}, {"key": "level", "kind": "int", "integer": 90}],
-        "refusal": {"text": "NotImplementedError: CrostonClassic: prediction intervals are not implemented"}}
+        "refusal": {"text": "NotImplementedError: mojolearn core C API: CrostonClassic.predict with level is the method predict_interval (the point forecasts, then the lower and the upper bounds)"}}
      ]},
 
     {"name": "p3fcstx_croston_case_forecast",
@@ -298,7 +298,7 @@
        {"method": "predict", "on": "$second", "values": [{"key": "h", "kind": "int", "integer": 4}], "expect": [{"same_as": "$fc"}]},
        {"method": "forecast", "on": "$second", "values": [{"key": "h", "kind": "int", "integer": 4}, {"key": "fitted", "kind": "bool", "integer": 1}],
         "arrays": [{"key": "y", "dtype": "F32", "rows": 2, "cols": 24, "data": [1, 0, 0, 4, 0, 0, 2, 0, 0, 5, 0, 0, 3, 0, 0, 1, 0, 0, 4, 0, 0, 2, 0, 0, 0, 3, 0, 0, 1, 0, 0, 4, 0, 0, 2, 0, 0, 5, 0, 0, 3, 0, 0, 1, 0, 0, 4, 0]}],
-        "refusal": {"text": "NotImplementedError: CrostonClassic: fitted values are not implemented"}}
+        "refusal": {"text": "NotImplementedError: mojolearn core C API: CrostonClassic.forecast with fitted is the method forecast_interval (the point forecasts, the bounds and the fitted values)"}}
      ]},
 
     {"name": "p3fcstx_garch_case_forecast_before_fit",

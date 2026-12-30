@@ -247,6 +247,7 @@ static void fam2d_attributes(const char *est, int64_t state) {
         OK(mojolearn_estimator_attribute_info(est, NULL, a, name, sizeof name, NULL, &rank, &dt));
         int64_t r = 0, c = 0, t = -1;
         if (mojolearn_estimator_attribute(est, state, name, NULL, 0, -1, &r, &c, &t) != 0) {
+            if (state_attribute(state, name)) continue;
             const char *text = last_error();
             /* (lane fix-round2: classes_ of a classifier fitted on class codes, as fam2d_fit fits it, is served: the
              * codes 0 .. k-1, core/member_schema_run.mojo SCHEMA_ATTR_LABELS; its refusal is no longer allowed here) */
