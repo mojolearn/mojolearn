@@ -577,10 +577,10 @@ def test_words_behind_the_checksum_are_refused() raises:
     """Each word of a state blob's own envelope set to a value no save writes, the blob sealed again (`_reseal`), is
     refused in its own words: the checksum catches damage, these the bytes of a writer that is not this library's. The
     blob is a RadiusNeighborsClassifier's, fitted on codes 0, 0, 1 of the labels 3 and 7: after the tag (16) the version,
-    the length, the checksum (32), the interface version (40), the schema (48), the class name's count (56) and its 25
-    bytes in 32 (64), the fitted mark (96), the device (104), y's rank mark (112) and dtype (120), the feature names'
-    count (128, none) and convention (136), the copied mark (144), the inner bytes' count (152), the inner file from 160
-    with its version at 176; the newest values mark is the last word."""
+    the length, the checksum (32), the interface version (40), the class's schema word (48), the class name's count (56) and
+    its 25 bytes in 32 (64), the count of the other classes (96, none), the fitted mark (104), the device (112), y's rank
+    mark (120) and dtype (128), the feature names' count (136, none) and convention (144), the copied mark (152), the inner
+    bytes' count (160), the inner file from 168 with its version at 184; the newest values mark is the last word."""
     var x: List[Float32] = [0.0, 1.0, 10.0]
     var y: List[Int32] = [0, 0, 1]
     var knc = member_state_new_named(schema_find(String("RadiusNeighborsClassifier")), List[String](),
@@ -605,9 +605,10 @@ def test_words_behind_the_checksum_are_refused() raises:
     member_state_free(member_state_find(whole)[].family, whole)
     var last = len(blob) - 8
     var huge = 1 << 40
-    var at: List[Int] = [40, 56, 64, 96, 104, 112, 120, 120, 128, 136, 144, 152, 160, 176, last, last]
-    var value: List[Int] = [_ABI + 1, huge, 0, 5, 10, 4, 5, -2, huge, 2, 2, huge, 0, 4, 4, 1]
-    var said: List[String] = ["fit it again", "the class counts", "and holds a RadiusNeighborsClassifier", "the fitted mark",
+    var at: List[Int] = [40, 56, 64, 96, 104, 112, 120, 128, 128, 136, 144, 152, 160, 168, 184, last, last]
+    var value: List[Int] = [_ABI + 1, huge, 0, huge, 5, 10, 4, 5, -2, huge, 2, 2, huge, 0, 4, 4, 1]
+    var said: List[String] = ["fit it again", "the class counts", "a class this library does not describe",
+        "the other classes counts", "the fitted mark",
         "names device 10", "the y rank mark", "y dtype word 5", "y dtype word -2", "the feature names counts",
         "the convention word 2", "the copied input mark", "the inner bytes counts", "not a ZIP archive",
         "mojolearn-meta-1 version 4", "the newest values mark is 4", "a class name needs 8 bytes"]
@@ -617,6 +618,19 @@ def test_words_behind_the_checksum_are_refused() raises:
             other[at[which] + k] = UInt8((value[which] >> (8 * k)) & 255)
         _reseal(other)
         _refused(other, String(""), said[which])
+    # another class's own name (29 bytes, in 32 too) and word over the same inner file
+    var named = blob.copy()
+    var other_class = String("QuadraticDiscriminantAnalysis")
+    var word = schema_estimator_ref(schema_find(other_class))[].schema_word
+    var letters = other_class.as_bytes()
+    for k in range(8):  # small-loop(a word's bytes, little-endian)
+        named[48 + k] = UInt8((word >> (8 * k)) & 255)
+        named[56 + k] = UInt8((len(letters) >> (8 * k)) & 255)
+    for k in range(len(letters)):  # small-loop(a class name)
+        named[64 + k] = letters[k]
+    _reseal(named)
+    _refused(named, String(""),
+             String("names a QuadraticDiscriminantAnalysis and holds a RadiusNeighborsClassifier"))
 
 
 def _two_outputs(which: Int) raises -> Int:

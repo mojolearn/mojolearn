@@ -1687,7 +1687,13 @@ import lines. Every moved body is the old one, so no call, lookup, copy or lock 
 Decided, each with its reason; nothing of this section is open:
 
 - `SCHEMA_HASH` in the evidence library stays (1 library per schema edit): the verify command is protected (AGENTS.md), and
-  a check program with no front has no run-time word to compare its table files with, so the cut would lose a check.
+  a check program with no front has no run-time word to compare its table files with, so the cut would lose a check. It
+  re-verifies nothing: a verify key leaves the word out under its proof (`tools/ops/capi_split.py` KEY_SCHEMA_MODULE).
+- The lists of estimator names and function paths stay in every verify key (a name added runs every group). A run asks the
+  estimators' list by more than the names its tests state: by member family and kind, where "none" is an answer that a saved
+  file holds (`core/member_meta_archive.mojo` `_class_of`, `core/member_schema_cache.mojo` `schema_kind_ref`), by names
+  written in product code, and by its count. No table says which test asks which, so a key of the stated names alone would
+  carry a stale verdict.
 - `core/member_notice_text.mojo` stays whole: each library that renders names every notice, so per-leaf texts take none
   off a new one. Rendering in the front only would cost a call through a slot per notices read, which a search pays per fit.
 - `core/member_schema.mojo` and `core/member_schema_run.mojo` stay whole: they hold no per-family reading (one family named in

@@ -674,13 +674,13 @@ def meta_state_bytes(plan: MemberPlan, record: MemberSchemaRecord, state: Int, a
     # writer's first byte, and the blob's length is a multiple of 8 where its bytes go, so they append unchanged): values
     # the settings form cannot write (a nested estimator freed with no copy kept) leave the mark NONE and no such section
     var tail = _Writer()
+    swap(tail.classes, places.classes)  # (the head names the classes of both)
     tail.shares = whole
     tail.streams = whole
     # lane w784: the tail goes on counting where the inner bytes ended, so a kernel or a stream that both the live and the
     # waiting values name is written once and loads as one state (it loaded as two: a draw moved one of them alone)
     swap(tail.ended, places.ended)
     swap(tail.ended_fit, places.ended_fit)
-    swap(tail.classes, places.classes)
     try:
         if values_mark == STATE_VALUES_WAITING:
             var waiting = member_state_find(record.pending)

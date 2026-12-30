@@ -181,7 +181,7 @@
      {"load": "$b26", "as": "$l26", "refusal": {"contains": "reads class codes 0 .. 1"}}
    ]},
   {"name": "w727_damaged_state_blob_refused",
-   "fixture": "w727_damaged_model_file_settings_refused's model as a state blob, mojolearn-state1 version 3: the version at byte 16, the length at 24, the checksum of every byte after it at 32, the library's interface version at 40 and schema at 48, the class name's count at 56 and text at 64, the device at 104, the inner bytes' count at 168 and the inner model file from 176 (its version at 192); the newest values mark is the last word. The first three words are refused in their own words; a changed bit anywhere else, the checksum's own word included, by the checksum, before a state is made: a class name, a device, a setting of the inner file, one bit of a saved row of X, the last byte. What each word is refused for behind a right checksum is the native check core_state_check test_words_behind_the_checksum_are_refused",
+   "fixture": "w727_damaged_model_file_settings_refused's model as a state blob, mojolearn-state1 version 4: the version at byte 16, the length at 24, the checksum of every byte after it at 32, the library's interface version at 40 and the class's schema word at 48, the class name's count at 56 and text at 64, the count of the other classes at 96, the device at 112, the inner bytes' count at 176 and the inner model file from 184 (its version at 200); the newest values mark is the last word. The first three words are refused in their own words; a changed bit anywhere else, the checksum's own word included, by the checksum, before a state is made: a class name, a device, a setting of the inner file, one bit of a saved row of X, the last byte. What each word is refused for behind a right checksum is the native check core_state_check test_words_behind_the_checksum_are_refused",
    "estimator": "RadiusNeighborsClassifier", "construct": [{"param": "radius", "kind": "float", "value": 0.25}],
    "calls": [
      {"method": "fit", "values": [{"key": "feature_names_in", "kind": "texts", "texts": ["dose"]}], "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 1, "data": [0, 1, 2, 10, 11, 12]}, {"key": "y", "dtype": "I64", "rows": 6, "cols": 0, "data": [3, 3, 3, 7, 7, 7]}]},
@@ -204,9 +204,9 @@
      {"state_load": "$b5", "as": "$l5", "refusal": {"contains": "does not match its checksum"}},
      {"damage": "$blob", "flip": 64, "mask": 1, "as": "$b6"},
      {"state_load": "$b6", "as": "$l6", "refusal": {"contains": "does not match its checksum"}},
-     {"damage": "$blob", "flip": 104, "mask": 8, "as": "$b7"},
+     {"damage": "$blob", "flip": 112, "mask": 8, "as": "$b7"},
      {"state_load": "$b7", "as": "$l7", "refusal": {"contains": "does not match its checksum"}},
-     {"damage": "$blob", "flip": 192, "mask": 1, "as": "$b8"},
+     {"damage": "$blob", "flip": 200, "mask": 1, "as": "$b8"},
      {"state_load": "$b8", "as": "$l8", "refusal": {"contains": "does not match its checksum"}},
      {"damage": "$blob", "flip": 15, "mask": 1, "after": "radius", "as": "$b9"},
      {"state_load": "$b9", "as": "$l9", "refusal": {"contains": "does not match its checksum"}},
