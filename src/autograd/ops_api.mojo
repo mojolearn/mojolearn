@@ -5901,6 +5901,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                     raise Error("ops: a parameter of program " + String(pid) + " changed shape")
                 prepared.buffers.append(self.owned[slot])
                 prepared.integer_words.append(self.int_words[slot])
+            self._code_check()  # lane w1130a: the losses of the session's own graph, on its own tape (one length test)
             # Scratch tape in; session tape held aside until all handles retire.
             var held = Tape()
             swap(held, self.prog_tape)
@@ -5910,11 +5911,34 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 self._replay(pi, srcs, dsts, prepared)
             finally:
                 self._drop_temps(prepared.temporaries)
+                prepared.placement.finish(self.tape)  # lane w1130: the slots back in their order (one test where none moved)
                 swap(held, self.tape)
                 swap(held, self.prog_tape)
         finally:
             prepared.clear_live()
             self.program_replays[pi].append(prepared^)
+
+    def _replay_nodes[placed: Bool](mut self, pi: Int, mut prepared: PreparedInferenceReplay) raises:
+        """Program pi's nodes, in their order, for `_replay`; with `placed` (lane w1130) each hands back the storage of the
+        values that die at it (autograd/program_inference_metadata.mojo `SlotPlacement`)."""
+        var nn = self.programs[pi].n_nodes()
+        for k in range(nn):  # driver-loop: over program nodes
+            var code = self.programs[pi].code[k]
+            var a0 = self.programs[pi].a_at[k]
+            var a1 = self.programs[pi].a_at[k + 1]
+            prepared.replay.handles.clear()
+            for j in range(a0, a1):  # small-loop(args: a node's input refs): handle lookup, no data
+                var rf = self.programs[pi].args[j]
+                if rf < 0:
+                    prepared.replay.handles.append(prepared.leaves[-rf - 1])
+                else:
+                    prepared.replay.handles.append(prepared.replay.values[rf])
+            var h = self._program_op(k, code, prepared.replay.handles,
+                prepared.replay.nodes[k].ints, prepared.replay.nodes[k].fs)
+            prepared.temporaries.append(h)
+            prepared.replay.values.append(h)
+            comptime if placed:
+                prepared.placement.ran(self.tape, k, self.programs[pi].n_in + k)
 
     def _replay(
         mut self, pi: Int, srcs: List[CastIn], dsts: List[FP], mut prepared: PreparedInferenceReplay,
@@ -5937,22 +5961,11 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             var h = self._leaf(FP(unsafe_from_address=prepared.buffers[j]), sh, integer_words)
             prepared.temporaries.append(h)
             prepared.leaves.append(h)
-        var nn = self.programs[pi].n_nodes()
-        for k in range(nn):  # driver-loop: over program nodes
-            var code = self.programs[pi].code[k]
-            var a0 = self.programs[pi].a_at[k]
-            var a1 = self.programs[pi].a_at[k + 1]
-            prepared.replay.handles.clear()
-            for j in range(a0, a1):  # small-loop(args: a node's input refs): handle lookup, no data
-                var rf = self.programs[pi].args[j]
-                if rf < 0:
-                    prepared.replay.handles.append(prepared.leaves[-rf - 1])
-                else:
-                    prepared.replay.handles.append(prepared.replay.values[rf])
-            var h = self._program_op(k, code, prepared.replay.handles,
-                prepared.replay.nodes[k].ints, prepared.replay.nodes[k].fs)
-            prepared.temporaries.append(h)
-            prepared.replay.values.append(h)
+        if prepared.placement.places():  # lane w1130: once a run (every parameter's leaf above took no slot of the tape)
+            prepared.placement.begin_first(self.tape, len(srcs))
+            self._replay_nodes[True](pi, prepared)
+        else:
+            self._replay_nodes[False](pi, prepared)
         # lane w1122: THE OUTPUTS COME HOME WITH ONE WAIT (`download_all`); before, one wait an output. Their handles go
         # into the replay's own handle list (free now: the last node has run; its capacity is kept from run to run), so
         # no list is made per run. Every output's shape is checked before any is read back
