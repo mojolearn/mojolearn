@@ -337,13 +337,14 @@ struct _Fronts(Movable):
             if tree.below[k] <= relax and (tree.parent[k] < 0 or tree.below[tree.parent[k]] > relax):
                 relaxed[k - tree.below[k] + 1] = k
         var seen = List[Int](length=n, fill=-1)
+        var found = List[Int32]()  # a front's columns past its pivots: one buffer for all the fronts
         var j = 0
         while j < n:
             if len(self.lists) > _MOST_LISTED:
                 self.listed = False
                 return
             var end = relaxed[j] if relaxed[j] >= 0 else j
-            var found = List[Int32]()
+            found.clear()
             for at in range(tree.row_at[j], tree.row_at[end + 1]):
                 var r = tree.row_of[at]
                 for e in range(Int(a.ptr.host[r]), Int(a.ptr.host[r + 1])):
@@ -376,7 +377,7 @@ struct _Fronts(Movable):
             for c in range(j, end + 1):
                 self.front_of[c] = len(self.first) - 1
                 self.lists.append(Int32(c))
-            self.lists.extend(found^)
+            self.lists.extend(Span(found))
             j = end + 1
         var fronts = len(self.first)
         self.given = List[Int](length=fronts, fill=0)
