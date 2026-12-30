@@ -2580,12 +2580,16 @@ def _forecast_x_member(operation: Int, address: Int) raises -> Int:
         # (holtwinters/resident_state.mojo) has its lock word and hands out views, the resident mint is one
         # compare-exchange (below), the store has its lock. So its C calls take no process lock.
         var mask = _capabilities() | MEMBER_GIL_FREE
-        if call[].state != 0 and _croston(_SlotP(unsafe_from_address=_STORE.lookup(call[].state))[].kind):
-            # fix-csmoke audit: Croston's forecast(y, h) holds its output when asked with no dst (`_fit`); kind-exact,
-            # read once per construction
-            mask |= MEMBER_FIT_OUTPUT_HELD
-        if tsa_hw_route_resident(call[].route):
-            mask |= MEMBER_DEVICE_DST_PREDICT  # lane w1142: ExponentialSmoothing's predict into a hand-off slot (`_hw_answer`)
+        if call[].state != 0:
+            var kind = _SlotP(unsafe_from_address=_STORE.lookup(call[].state))[].kind
+            if _croston(kind):
+                # fix-csmoke audit: Croston's forecast(y, h) holds its output when asked with no dst (`_fit`); kind-exact,
+                # read once per construction
+                mask |= MEMBER_FIT_OUTPUT_HELD
+            elif kind == FX_KIND_HW and tsa_hw_route_resident(call[].route):
+                # lane w1142: ExponentialSmoothing's predict into a hand-off slot (`_hw_answer`); the member's other kinds
+                # (one route for all of them) write a dst in host memory only
+                mask |= MEMBER_DEVICE_DST_PREDICT
         return mask
     if operation == MEMBER_OP_NEW:
         _new(call)
