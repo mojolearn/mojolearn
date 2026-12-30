@@ -81,6 +81,7 @@ static int ml_op_keeps_state(int64_t op) {
     X(core_last_error_result) \
     X(core_column) \
     X(member_free) \
+    X(member_capabilities) \
     X(member_digest) \
     X(member_training_digest) \
     X(member_used) \

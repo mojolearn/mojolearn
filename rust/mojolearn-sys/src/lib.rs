@@ -9080,7 +9080,10 @@ extern "C" {
     /// one RESULT reader (no adapter parses the text): "kind" TEXT rank 0 (the class word; "Error" when the text names
     /// none), "message" TEXT rank 0 (the text before its first "\n@" field line), "text" TEXT rank 0 (the whole text), one
     /// TEXT rank-0 field per "@<name>: <value>" line but "problem", and "problems" a LIST (in "@nesting") of TUPLE items
-    /// (name, op, why) from the "@problem: <name>\t<op>\t<why>" lines, op MOJOLEARN_DTYPE_NONE for a value. Returns 0 with
+    /// (name, op, why) from the "@problem: <name>\t<op>\t<why>" lines, op MOJOLEARN_DTYPE_NONE for a value. The warnings a
+    /// refused FUNCTION gave before its refusal (cross_val_score's fits; a refused fit's are its state's,
+    /// mojolearn_estimator_notice) are this RESULT's, read with mojolearn_result_notice before it is freed: a caller warns,
+    /// then raises. In the text they are its last lines, "@notice: <category>\t<text>". Returns 0 with
     /// *result 0 when the thread holds no refusal; the thread's text is unchanged by the read. Free it with
     /// mojolearn_result_free. Refusal path only.
     pub fn mojolearn_core_last_error_result(result: *mut i64) -> i64;
@@ -9112,7 +9115,9 @@ extern "C" {
     /// mojolearn_estimator_notice: a construction's (a CausalLM / the retired layer-placed causal LM class whose numeric profile was measured
     /// slower than fp32_v1 on this library's vendor: MOJOLEARN_NOTICE_CATEGORY_NUMERIC_SPEED 7, once per profile and vendor
     /// per process), the construction's MOJOLEARN_NOTICED. An adapter that asks the mask once after a construction reads
-    /// the warnings then, and only then.
+    /// the warnings then, and only then. A fit that was refused: *mask carries it when the fit had warned before the
+    /// refusal (a meta-estimator's members), until the next fit: a caller reads them, warns, then raises the refusal
+    /// (its text read first: mojolearn_core_last_error).
     pub fn mojolearn_member_capabilities(family: i64, state: i64, mask: *mut i64, devices: *mut i64, modes: *mut i64) -> i64;
     /// THE FITTED DIGESTS (ABI 7; one rule in core, lane M-DIGEST 2026-12-06: core/member_digest.mojo). digest: 64
     /// lowercase hex digits over the schema's served fitted attributes that decide the answers (less the training and run
@@ -9714,6 +9719,8 @@ extern "C" {
     /// UndefinedMetricWarning, ABI 15 _DATA_CONVERSION 4 DataConversionWarning, _DEPRECATION 5 DeprecationWarning,
     /// _COMPLEX 6 numpy's ComplexWarning, _NUMERIC_SPEED 7 NumericProfileSpeedWarning, _FIT_FAILED 8 scikit-learn's
     /// FitFailedWarning, _OPTIMIZE 9 SciPy's OptimizeWarning: mojolearn_estimators.h). Every pointer may be NULL.
+    /// A meta-estimator's warnings are its members' and its own, in the order of their fits, as scikit-learn's appear while
+    /// a fit runs; after a refused fit, those given before the refusal.
     pub fn mojolearn_estimator_notice(family: i64, state: i64, index: i64, buf: *mut c_char, cap: i64, length: *mut i64, category: *mut i64, count: *mut i64) -> i64;
     /// The number of functions the library describes, and the public path of function `index` ("metrics.r2_score"; a
     /// top-level function its name) into buf (NUL-terminated, at most cap-1 bytes), *length its full length.

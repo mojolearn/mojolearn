@@ -1748,7 +1748,10 @@ int64_t mojolearn_core_last_error(char *buf, int64_t cap);
  * one RESULT reader (no adapter parses the text): "kind" TEXT rank 0 (the class word; "Error" when the text names
  * none), "message" TEXT rank 0 (the text before its first "\n@" field line), "text" TEXT rank 0 (the whole text), one
  * TEXT rank-0 field per "@<name>: <value>" line but "problem", and "problems" a LIST (in "@nesting") of TUPLE items
- * (name, op, why) from the "@problem: <name>\t<op>\t<why>" lines, op MOJOLEARN_DTYPE_NONE for a value. Returns 0 with
+ * (name, op, why) from the "@problem: <name>\t<op>\t<why>" lines, op MOJOLEARN_DTYPE_NONE for a value. The warnings a
+ * refused FUNCTION gave before its refusal (cross_val_score's fits; a refused fit's are its state's,
+ * mojolearn_estimator_notice) are this RESULT's, read with mojolearn_result_notice before it is freed: a caller warns,
+ * then raises. In the text they are its last lines, "@notice: <category>\t<text>". Returns 0 with
  * *result 0 when the thread holds no refusal; the thread's text is unchanged by the read. Free it with
  * mojolearn_result_free. Refusal path only. */
 int64_t mojolearn_core_last_error_result(int64_t *result);
@@ -1789,7 +1792,9 @@ int64_t mojolearn_member_held(int64_t state, int64_t *held);
  * mojolearn_estimator_notice: a construction's (a CausalLM / the retired layer-placed causal LM class whose numeric profile was measured
  * slower than fp32_v1 on this library's vendor: MOJOLEARN_NOTICE_CATEGORY_NUMERIC_SPEED 7, once per profile and vendor
  * per process), the construction's MOJOLEARN_NOTICED. An adapter that asks the mask once after a construction reads
- * the warnings then, and only then. */
+ * the warnings then, and only then. A fit that was refused: *mask carries it when the fit had warned before the
+ * refusal (a meta-estimator's members), until the next fit: a caller reads them, warns, then raises the refusal
+ * (its text read first: mojolearn_core_last_error). */
 int64_t mojolearn_member_capabilities(int64_t family, int64_t state, int64_t *mask, int64_t *devices,
                                       int64_t *modes);
 
@@ -2628,7 +2633,9 @@ int64_t mojolearn_estimator_folds(int64_t state, int64_t fold, const int64_t *tr
  * (MOJOLEARN_NOTICE_CATEGORY_USER 1 UserWarning, _RUNTIME 2 RuntimeWarning, _UNDEFINED_METRIC 3
  * UndefinedMetricWarning, ABI 15 _DATA_CONVERSION 4 DataConversionWarning, _DEPRECATION 5 DeprecationWarning,
  * _COMPLEX 6 numpy's ComplexWarning, _NUMERIC_SPEED 7 NumericProfileSpeedWarning, _FIT_FAILED 8 scikit-learn's
- * FitFailedWarning, _OPTIMIZE 9 SciPy's OptimizeWarning: mojolearn_estimators.h). Every pointer may be NULL. */
+ * FitFailedWarning, _OPTIMIZE 9 SciPy's OptimizeWarning: mojolearn_estimators.h). Every pointer may be NULL.
+ * A meta-estimator's warnings are its members' and its own, in the order of their fits, as scikit-learn's appear while
+ * a fit runs; after a refused fit, those given before the refusal. */
 int64_t mojolearn_estimator_notice(int64_t family, int64_t state, int64_t index, char *buf, int64_t cap,
                                    int64_t *length, int64_t *category, int64_t *count);
 

@@ -18,6 +18,7 @@ SEXP ml_abi_check(SEXP);
 SEXP ml_new_named(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
 SEXP ml_new_framework(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
 SEXP ml_notices(SEXP);
+SEXP ml_refused_notices(SEXP);
 SEXP ml_function_find(SEXP);
 SEXP ml_function_call(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
 SEXP ml_new_block(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
@@ -67,6 +68,7 @@ static const R_CallMethodDef call_methods[] = {
     {"ml_new_named", (DL_FUNC)&ml_new_named, 9},
     {"ml_new_framework", (DL_FUNC)&ml_new_framework, 10},
     {"ml_notices", (DL_FUNC)&ml_notices, 1},
+    {"ml_refused_notices", (DL_FUNC)&ml_refused_notices, 1},
     {"ml_function_find", (DL_FUNC)&ml_function_find, 1},
     {"ml_function_call", (DL_FUNC)&ml_function_call, 12},
     {"ml_new_block", (DL_FUNC)&ml_new_block, 12},

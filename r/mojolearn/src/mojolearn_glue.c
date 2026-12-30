@@ -101,7 +101,7 @@
 #endif
 
 /* THE CORE'S FUNCTIONS, THROUGH ONE TABLE (tools/ops/adapter_templates/r_glue.py, from
- * src/capi/mojolearn_core_capi.mojo's C blocks: the 57 functions this file calls). The package links no Mojolearn
+ * src/capi/mojolearn_core_capi.mojo's C blocks: the 58 functions this file calls). The package links no Mojolearn
  * library: R/library.R opens it at load (dyn.load) and hands every function's address to ml_bind ONCE; each call
  * below goes through its pointer (the macros at the end of this block), as a call into a linked library goes
  * through its PLT slot: no lookup per call. Until then every pointer is its ABSENT stand-in: it returns 2
@@ -117,6 +117,7 @@ typedef int64_t (*ml_fn_mojolearn_core_last_error)(char *buf, int64_t cap);
 typedef int64_t (*ml_fn_mojolearn_core_last_error_result)(int64_t *result);
 typedef int64_t (*ml_fn_mojolearn_core_column)(int64_t *device, int64_t *vendor, int64_t *mode);
 typedef int64_t (*ml_fn_mojolearn_member_free)(int64_t family, int64_t state);
+typedef int64_t (*ml_fn_mojolearn_member_capabilities)(int64_t family, int64_t state, int64_t *mask, int64_t *devices, int64_t *modes);
 typedef int64_t (*ml_fn_mojolearn_member_digest)(int64_t family, int64_t state, char *buf, int64_t cap, int64_t *length);
 typedef int64_t (*ml_fn_mojolearn_member_training_digest)(int64_t family, int64_t state, char *buf, int64_t cap, int64_t *length);
 typedef int64_t (*ml_fn_mojolearn_member_used)(int64_t family, int64_t state, int64_t *device, int64_t *vendor, int64_t *mode);
@@ -197,6 +198,14 @@ static int64_t ml_absent_mojolearn_core_column(int64_t *device, int64_t *vendor,
 static int64_t ml_absent_mojolearn_member_free(int64_t family, int64_t state) {
     (void)family;
     (void)state;
+    return 2;
+}
+static int64_t ml_absent_mojolearn_member_capabilities(int64_t family, int64_t state, int64_t *mask, int64_t *devices, int64_t *modes) {
+    (void)family;
+    (void)state;
+    (void)mask;
+    (void)devices;
+    (void)modes;
     return 2;
 }
 static int64_t ml_absent_mojolearn_member_digest(int64_t family, int64_t state, char *buf, int64_t cap, int64_t *length) {
@@ -732,6 +741,7 @@ static struct {
     ml_fn_mojolearn_core_last_error_result mojolearn_core_last_error_result;
     ml_fn_mojolearn_core_column mojolearn_core_column;
     ml_fn_mojolearn_member_free mojolearn_member_free;
+    ml_fn_mojolearn_member_capabilities mojolearn_member_capabilities;
     ml_fn_mojolearn_member_digest mojolearn_member_digest;
     ml_fn_mojolearn_member_training_digest mojolearn_member_training_digest;
     ml_fn_mojolearn_member_used mojolearn_member_used;
@@ -790,6 +800,7 @@ static struct {
     ml_absent_mojolearn_core_last_error_result,
     ml_absent_mojolearn_core_column,
     ml_absent_mojolearn_member_free,
+    ml_absent_mojolearn_member_capabilities,
     ml_absent_mojolearn_member_digest,
     ml_absent_mojolearn_member_training_digest,
     ml_absent_mojolearn_member_used,
@@ -843,7 +854,7 @@ static struct {
     ml_absent_mojolearn_estimator_attribute_item_shaped
 };
 
-#define ML_CORE_COUNT 57
+#define ML_CORE_COUNT 58
 static const char *const ml_core_names[ML_CORE_COUNT] = {
     "mojolearn_core_abi_version",
     "mojolearn_core_schema_hash",
@@ -851,6 +862,7 @@ static const char *const ml_core_names[ML_CORE_COUNT] = {
     "mojolearn_core_last_error_result",
     "mojolearn_core_column",
     "mojolearn_member_free",
+    "mojolearn_member_capabilities",
     "mojolearn_member_digest",
     "mojolearn_member_training_digest",
     "mojolearn_member_used",
@@ -913,57 +925,58 @@ static void ml_core_set(int i, DL_FUNC f) {
         case 3: ml_core.mojolearn_core_last_error_result = (ml_fn_mojolearn_core_last_error_result)f; break;
         case 4: ml_core.mojolearn_core_column = (ml_fn_mojolearn_core_column)f; break;
         case 5: ml_core.mojolearn_member_free = (ml_fn_mojolearn_member_free)f; break;
-        case 6: ml_core.mojolearn_member_digest = (ml_fn_mojolearn_member_digest)f; break;
-        case 7: ml_core.mojolearn_member_training_digest = (ml_fn_mojolearn_member_training_digest)f; break;
-        case 8: ml_core.mojolearn_member_used = (ml_fn_mojolearn_member_used)f; break;
-        case 9: ml_core.mojolearn_member_call_form = (ml_fn_mojolearn_member_call_form)f; break;
-        case 10: ml_core.mojolearn_model_save = (ml_fn_mojolearn_model_save)f; break;
-        case 11: ml_core.mojolearn_model_format = (ml_fn_mojolearn_model_format)f; break;
-        case 12: ml_core.mojolearn_state_save = (ml_fn_mojolearn_state_save)f; break;
-        case 13: ml_core.mojolearn_state_load = (ml_fn_mojolearn_state_load)f; break;
-        case 14: ml_core.mojolearn_state_class = (ml_fn_mojolearn_state_class)f; break;
-        case 15: ml_core.mojolearn_model_load_as = (ml_fn_mojolearn_model_load_as)f; break;
-        case 16: ml_core.mojolearn_device_word = (ml_fn_mojolearn_device_word)f; break;
-        case 17: ml_core.mojolearn_member_shape = (ml_fn_mojolearn_member_shape)f; break;
-        case 18: ml_core.mojolearn_estimator_describe = (ml_fn_mojolearn_estimator_describe)f; break;
-        case 19: ml_core.mojolearn_estimator_method = (ml_fn_mojolearn_estimator_method)f; break;
-        case 20: ml_core.mojolearn_estimator_attribute = (ml_fn_mojolearn_estimator_attribute)f; break;
-        case 21: ml_core.mojolearn_estimator_new_with_handles = (ml_fn_mojolearn_estimator_new_with_handles)f; break;
-        case 22: ml_core.mojolearn_estimator_new_with_block = (ml_fn_mojolearn_estimator_new_with_block)f; break;
-        case 23: ml_core.mojolearn_estimator_new_framework = (ml_fn_mojolearn_estimator_new_framework)f; break;
-        case 24: ml_core.mojolearn_member_call_named = (ml_fn_mojolearn_member_call_named)f; break;
-        case 25: ml_core.mojolearn_estimator_method_output = (ml_fn_mojolearn_estimator_method_output)f; break;
-        case 26: ml_core.mojolearn_estimator_attribute_items = (ml_fn_mojolearn_estimator_attribute_items)f; break;
-        case 27: ml_core.mojolearn_estimator_attribute_form = (ml_fn_mojolearn_estimator_attribute_form)f; break;
-        case 28: ml_core.mojolearn_estimator_index_base = (ml_fn_mojolearn_estimator_index_base)f; break;
-        case 29: ml_core.mojolearn_estimator_result = (ml_fn_mojolearn_estimator_result)f; break;
-        case 30: ml_core.mojolearn_estimator_clone = (ml_fn_mojolearn_estimator_clone)f; break;
-        case 31: ml_core.mojolearn_estimator_class = (ml_fn_mojolearn_estimator_class)f; break;
-        case 32: ml_core.mojolearn_estimator_closed_text = (ml_fn_mojolearn_estimator_closed_text)f; break;
-        case 33: ml_core.mojolearn_estimator_set_params = (ml_fn_mojolearn_estimator_set_params)f; break;
-        case 34: ml_core.mojolearn_estimator_notice = (ml_fn_mojolearn_estimator_notice)f; break;
-        case 35: ml_core.mojolearn_function_find = (ml_fn_mojolearn_function_find)f; break;
-        case 36: ml_core.mojolearn_function_describe = (ml_fn_mojolearn_function_describe)f; break;
-        case 37: ml_core.mojolearn_function_output = (ml_fn_mojolearn_function_output)f; break;
-        case 38: ml_core.mojolearn_function_call_form = (ml_fn_mojolearn_function_call_form)f; break;
-        case 39: ml_core.mojolearn_function_call = (ml_fn_mojolearn_function_call)f; break;
-        case 40: ml_core.mojolearn_result_get = (ml_fn_mojolearn_result_get)f; break;
-        case 41: ml_core.mojolearn_result_shape = (ml_fn_mojolearn_result_shape)f; break;
-        case 42: ml_core.mojolearn_result_read = (ml_fn_mojolearn_result_read)f; break;
-        case 43: ml_core.mojolearn_estimator_present_read = (ml_fn_mojolearn_estimator_present_read)f; break;
-        case 44: ml_core.mojolearn_estimator_get_params_read = (ml_fn_mojolearn_estimator_get_params_read)f; break;
-        case 45: ml_core.mojolearn_dlpack_free = (ml_fn_mojolearn_dlpack_free)f; break;
-        case 46: ml_core.mojolearn_result_dlpack = (ml_fn_mojolearn_result_dlpack)f; break;
-        case 47: ml_core.mojolearn_dlpack_lend = (ml_fn_mojolearn_dlpack_lend)f; break;
-        case 48: ml_core.mojolearn_sparse_write = (ml_fn_mojolearn_sparse_write)f; break;
-        case 49: ml_core.mojolearn_result_notice = (ml_fn_mojolearn_result_notice)f; break;
-        case 50: ml_core.mojolearn_result_key = (ml_fn_mojolearn_result_key)f; break;
-        case 51: ml_core.mojolearn_result_free = (ml_fn_mojolearn_result_free)f; break;
-        case 52: ml_core.mojolearn_verify_find = (ml_fn_mojolearn_verify_find)f; break;
-        case 53: ml_core.mojolearn_verify_run = (ml_fn_mojolearn_verify_run)f; break;
-        case 54: ml_core.mojolearn_verify_coverage = (ml_fn_mojolearn_verify_coverage)f; break;
-        case 55: ml_core.mojolearn_estimator_set_attribute = (ml_fn_mojolearn_estimator_set_attribute)f; break;
-        case 56: ml_core.mojolearn_estimator_attribute_item_shaped = (ml_fn_mojolearn_estimator_attribute_item_shaped)f; break;
+        case 6: ml_core.mojolearn_member_capabilities = (ml_fn_mojolearn_member_capabilities)f; break;
+        case 7: ml_core.mojolearn_member_digest = (ml_fn_mojolearn_member_digest)f; break;
+        case 8: ml_core.mojolearn_member_training_digest = (ml_fn_mojolearn_member_training_digest)f; break;
+        case 9: ml_core.mojolearn_member_used = (ml_fn_mojolearn_member_used)f; break;
+        case 10: ml_core.mojolearn_member_call_form = (ml_fn_mojolearn_member_call_form)f; break;
+        case 11: ml_core.mojolearn_model_save = (ml_fn_mojolearn_model_save)f; break;
+        case 12: ml_core.mojolearn_model_format = (ml_fn_mojolearn_model_format)f; break;
+        case 13: ml_core.mojolearn_state_save = (ml_fn_mojolearn_state_save)f; break;
+        case 14: ml_core.mojolearn_state_load = (ml_fn_mojolearn_state_load)f; break;
+        case 15: ml_core.mojolearn_state_class = (ml_fn_mojolearn_state_class)f; break;
+        case 16: ml_core.mojolearn_model_load_as = (ml_fn_mojolearn_model_load_as)f; break;
+        case 17: ml_core.mojolearn_device_word = (ml_fn_mojolearn_device_word)f; break;
+        case 18: ml_core.mojolearn_member_shape = (ml_fn_mojolearn_member_shape)f; break;
+        case 19: ml_core.mojolearn_estimator_describe = (ml_fn_mojolearn_estimator_describe)f; break;
+        case 20: ml_core.mojolearn_estimator_method = (ml_fn_mojolearn_estimator_method)f; break;
+        case 21: ml_core.mojolearn_estimator_attribute = (ml_fn_mojolearn_estimator_attribute)f; break;
+        case 22: ml_core.mojolearn_estimator_new_with_handles = (ml_fn_mojolearn_estimator_new_with_handles)f; break;
+        case 23: ml_core.mojolearn_estimator_new_with_block = (ml_fn_mojolearn_estimator_new_with_block)f; break;
+        case 24: ml_core.mojolearn_estimator_new_framework = (ml_fn_mojolearn_estimator_new_framework)f; break;
+        case 25: ml_core.mojolearn_member_call_named = (ml_fn_mojolearn_member_call_named)f; break;
+        case 26: ml_core.mojolearn_estimator_method_output = (ml_fn_mojolearn_estimator_method_output)f; break;
+        case 27: ml_core.mojolearn_estimator_attribute_items = (ml_fn_mojolearn_estimator_attribute_items)f; break;
+        case 28: ml_core.mojolearn_estimator_attribute_form = (ml_fn_mojolearn_estimator_attribute_form)f; break;
+        case 29: ml_core.mojolearn_estimator_index_base = (ml_fn_mojolearn_estimator_index_base)f; break;
+        case 30: ml_core.mojolearn_estimator_result = (ml_fn_mojolearn_estimator_result)f; break;
+        case 31: ml_core.mojolearn_estimator_clone = (ml_fn_mojolearn_estimator_clone)f; break;
+        case 32: ml_core.mojolearn_estimator_class = (ml_fn_mojolearn_estimator_class)f; break;
+        case 33: ml_core.mojolearn_estimator_closed_text = (ml_fn_mojolearn_estimator_closed_text)f; break;
+        case 34: ml_core.mojolearn_estimator_set_params = (ml_fn_mojolearn_estimator_set_params)f; break;
+        case 35: ml_core.mojolearn_estimator_notice = (ml_fn_mojolearn_estimator_notice)f; break;
+        case 36: ml_core.mojolearn_function_find = (ml_fn_mojolearn_function_find)f; break;
+        case 37: ml_core.mojolearn_function_describe = (ml_fn_mojolearn_function_describe)f; break;
+        case 38: ml_core.mojolearn_function_output = (ml_fn_mojolearn_function_output)f; break;
+        case 39: ml_core.mojolearn_function_call_form = (ml_fn_mojolearn_function_call_form)f; break;
+        case 40: ml_core.mojolearn_function_call = (ml_fn_mojolearn_function_call)f; break;
+        case 41: ml_core.mojolearn_result_get = (ml_fn_mojolearn_result_get)f; break;
+        case 42: ml_core.mojolearn_result_shape = (ml_fn_mojolearn_result_shape)f; break;
+        case 43: ml_core.mojolearn_result_read = (ml_fn_mojolearn_result_read)f; break;
+        case 44: ml_core.mojolearn_estimator_present_read = (ml_fn_mojolearn_estimator_present_read)f; break;
+        case 45: ml_core.mojolearn_estimator_get_params_read = (ml_fn_mojolearn_estimator_get_params_read)f; break;
+        case 46: ml_core.mojolearn_dlpack_free = (ml_fn_mojolearn_dlpack_free)f; break;
+        case 47: ml_core.mojolearn_result_dlpack = (ml_fn_mojolearn_result_dlpack)f; break;
+        case 48: ml_core.mojolearn_dlpack_lend = (ml_fn_mojolearn_dlpack_lend)f; break;
+        case 49: ml_core.mojolearn_sparse_write = (ml_fn_mojolearn_sparse_write)f; break;
+        case 50: ml_core.mojolearn_result_notice = (ml_fn_mojolearn_result_notice)f; break;
+        case 51: ml_core.mojolearn_result_key = (ml_fn_mojolearn_result_key)f; break;
+        case 52: ml_core.mojolearn_result_free = (ml_fn_mojolearn_result_free)f; break;
+        case 53: ml_core.mojolearn_verify_find = (ml_fn_mojolearn_verify_find)f; break;
+        case 54: ml_core.mojolearn_verify_run = (ml_fn_mojolearn_verify_run)f; break;
+        case 55: ml_core.mojolearn_verify_coverage = (ml_fn_mojolearn_verify_coverage)f; break;
+        case 56: ml_core.mojolearn_estimator_set_attribute = (ml_fn_mojolearn_estimator_set_attribute)f; break;
+        case 57: ml_core.mojolearn_estimator_attribute_item_shaped = (ml_fn_mojolearn_estimator_attribute_item_shaped)f; break;
         default: break;
     }
 }
@@ -976,6 +989,7 @@ static void ml_core_reset(void) {
     ml_core.mojolearn_core_last_error_result = ml_absent_mojolearn_core_last_error_result;
     ml_core.mojolearn_core_column = ml_absent_mojolearn_core_column;
     ml_core.mojolearn_member_free = ml_absent_mojolearn_member_free;
+    ml_core.mojolearn_member_capabilities = ml_absent_mojolearn_member_capabilities;
     ml_core.mojolearn_member_digest = ml_absent_mojolearn_member_digest;
     ml_core.mojolearn_member_training_digest = ml_absent_mojolearn_member_training_digest;
     ml_core.mojolearn_member_used = ml_absent_mojolearn_member_used;
@@ -1036,6 +1050,7 @@ static void ml_core_reset(void) {
 #define mojolearn_core_last_error_result (*ml_core.mojolearn_core_last_error_result)
 #define mojolearn_core_column (*ml_core.mojolearn_core_column)
 #define mojolearn_member_free (*ml_core.mojolearn_member_free)
+#define mojolearn_member_capabilities (*ml_core.mojolearn_member_capabilities)
 #define mojolearn_member_digest (*ml_core.mojolearn_member_digest)
 #define mojolearn_member_training_digest (*ml_core.mojolearn_member_training_digest)
 #define mojolearn_member_used (*ml_core.mojolearn_member_used)
@@ -1283,6 +1298,7 @@ static void ml_result_drop(int64_t result) {
 }
 
 static SEXP ml_result_list(int64_t result, int how); /* below, with the RESULT fields */
+static void ml_result_notices(SEXP out, int64_t result);
 
 /* A refusal of the core raised as R's condition of its class. `result`: a RESULT handle held when it was met (0: none).
  * Lane adopt-r-matlab (core-forms B8 / B8b): the refusal's PARTS are the core's (mojolearn_core_last_error_result, read
@@ -1314,6 +1330,7 @@ static void ml_raise_core_freeing(const char *what, int64_t rc, int64_t result) 
     g_ml_raising = 1;
     SEXP held = ml_result_hold(err);
     SEXP parts = PROTECT(ml_result_list(err, 0));
+    ml_result_notices(parts, err);  /* (a refused function's warnings: `.ml_raise` raises them first) */
     ml_result_release(held);
     g_ml_raising = 0;
     SEXP ns = PROTECT(R_FindNamespace(Rf_mkString("mojolearn")));
@@ -2626,6 +2643,15 @@ SEXP ml_notices(SEXP state) {
     SET_VECTOR_ELT(out, 1, cats);
     UNPROTECT(3);
     return out;
+}
+
+/* A refused fit's warnings (`ml_notices`' list), or NULL when it left none: its members' before the refusal, held while
+ * the state's mask carries MOJOLEARN_CALL_NOTICES. R/model.R `.ml_fitting`, the refusal path only. */
+SEXP ml_refused_notices(SEXP state) {
+    ml_handle *h = ml_live(state);
+    int64_t mask = 0;
+    ML_CHECK("member_capabilities", mojolearn_member_capabilities(h->family, h->state, &mask, NULL, NULL));
+    return (mask & MOJOLEARN_CALL_NOTICES) != 0 ? ml_notices(state) : R_NilValue;
 }
 
 /* ---- ABI 9: the functions (mojolearn_function_*; R/model.R `.ml_function_call`) -------------------------- */
