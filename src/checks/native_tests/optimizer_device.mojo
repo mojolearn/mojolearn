@@ -20,10 +20,38 @@ from checks.native_tests.optimizer_descriptor import ErrorProbe, capture_error
 from core.host_parallel import host_parallelize
 from training.host.optimizer_native import optimizer_host_v1
 from training.optimizer_native_gpu import optimizer_gpu_v1
-from training.optimizer_device_handle import OptimizerDeviceHandle
 
 
 # The column this binary was built for (`-D MOJOLEARN_COLUMN_CPU=1` builds the host column).
+
+
+struct OptimizerDeviceHandle(Movable):
+    """The checks' owner of one training device-array handle: freed once, by `release` or at the owner's end."""
+
+    var driver: OptimizerNativeDriver
+    var handle: Int
+    var owned: Bool
+
+    def __init__(out self, driver: OptimizerNativeDriver, handle: Int):
+        self.driver = driver.copy()
+        self.handle = handle
+        self.owned = True
+
+    def release(mut self) raises:
+        if self.owned:
+            _ = self.driver.free_device(self.handle)
+            self.owned = False
+
+    def detach(mut self) -> Int:
+        self.owned = False
+        return self.handle
+
+    def __deinit__(deinit self):
+        if self.owned:
+            try:
+                _ = self.driver.free_device(self.handle)
+            except:
+                pass
 
 
 comptime DEVICE_MALFORMED = 20

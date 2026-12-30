@@ -104,7 +104,6 @@ checks/native_tests/mf_score6_scorers.mojo:reserved-name:read  # a local named r
 checks/native_tests/models_checkpoint_widen.mojo:main-imported:checks.native_tests.byte_lm_models_loader_f16  # the importing check compiles and runs (box job 0102): importing a module that has main() works for these
 checks/native_tests/nan_canon.mojo:main-imported:gemm.checks.gemm_lowbit_check  # the importing check compiles and runs (box job 0102): importing a module that has main() works for these
 checks/native_tests/optimizer_device.mojo:main-imported:checks.native_tests.optimizer_descriptor  # the importing check compiles and runs (box job 0102): importing a module that has main() works for these
-checks/native_tests/optimizer_owner.mojo:main-imported:checks.native_tests.optimizer_descriptor  # the importing check compiles and runs (box job 0102): importing a module that has main() works for these
 checks/native_tests/oracle_boosting.mojo:main-imported:checks.native_tests.gbdt_public_fits  # the importing check compiles and runs (box job 0102): importing a module that has main() works for these
 checks/native_tests/single_cell_plan_check.mojo:reserved-name:read  # a local named read compiles (box job 0102)
 checks/native_tests/spectral_assignment.mojo:main-imported:checks.native_tests.spectral_dense  # the importing check compiles and runs (box job 0102): importing a module that has main() works for these
