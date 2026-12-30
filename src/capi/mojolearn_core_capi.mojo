@@ -3362,8 +3362,9 @@ def _fit_output_result(entry: MemberStatePtr, mut call: MemberCall, query: Int, 
         # lane w1132: a Session keeps a fit_transform's float32 rows on the device where the member leaves them there
         # (core/member_device_io.mojo `MemberAnswer`; `member_host_call_result`'s rule for a transform), and (lane w1144) a
         # fit_predict's int32 labels (`_fit_answer_there`). One Bool test for every other such fit
-        # (lane w1178: epochs' too, whose answer has the shape its form says: rows x columns, or a row of components x times)
-        if (keeps and (steps <= 1 or entry[].plan.family == MEMBER_FAMILY_SIGNAL_SPATIAL)
+        # (lane w1178: epochs' too, whose answer has the shape its form says: rows x columns, or a row of components x times;
+        # and an X of three axes given to an estimator of matrices, by lane w1183's rule for a transform: a matrix answer)
+        if (keeps and (steps <= 1 or form[3] != 3 or entry[].plan.family == MEMBER_FAMILY_SIGNAL_SPATIAL)
                 and m.field_block < 0 and len(m.out_dtypes) < 2 and len(entry[].record.devices) == 0
                 and _fit_answer_there(entry, query, dtype)):
             var answer = MemberAnswer(entry[].plan.route, out_rows, out_cols, dtype)

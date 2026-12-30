@@ -2208,7 +2208,6 @@ array crosses, the call works today and the crossing is counted in the session's
 | GradientBoosting(loss_function='PairLogit'), fit | WRITTEN by lane w1179, not compiled, not run: no longer refused; group_id and given pairs are numbers of the call | nothing |
 | NonlinearMixedEffects, fit, X (ID and TIME) | WRITTEN by lane w1180, not compiled, not run: no longer refused; the records are admitted, sorted and grouped on the device, y too. AMT to COV given as tensors come home once a call | a keyword array in the slot form for each |
 | RandomSurvivalForest, fit, y | WRITTEN by lane w1179, not compiled, not run: no longer refused; the times are sorted and coded on the device | nothing |
-| An X of three axes given to an estimator of matrices, fit_transform (found by lane w1193) | the answer goes up once a call (X is read in its slot) | `_fit_output_result`'s test of X's steps by the answer's own form, as `member_host_call_result` makes it |
 | Kalman filters given a vector of observations, filter | refused on every machine: the shape, not the device | nothing planned |
 
 ### Larger work that lanes named and did not do
