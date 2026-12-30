@@ -1,0 +1,12 @@
+diff --git a/mixedmodels/glmm_deriv_words.mojo b/mixedmodels/glmm_deriv_words.mojo
+--- a/mixedmodels/glmm_deriv_words.mojo
++++ b/mixedmodels/glmm_deriv_words.mojo
+@@ -299,7 +299,7 @@
+                     var c_a = rows[unsafe_offset=rb + _R_C + a]
+                     var dc_a = rows[unsafe_offset=rb + _R_C + q + a]
+                     var inner = dadd(dmul(ws[unsafe_offset=du_at + a], rho), dmul(modes[unsafe_offset=mat + a], drho))
+-                    inner = dadd(inner, dmul(D64_TWO, dadd(dmul(dv, c_a), dmul(v, dc_a))))
++                    inner = dadd(inner, dmul(D64_TWO, dmul(dv, c_a)))  # SABOTAGE w1116-glmm-deriv-mode-term: 2 v dc dropped
+                     inner = dsub(dsub(inner, dmul(de, ws[unsafe_offset=w_at + a])), dmul(e, ws[unsafe_offset=dw_at + a]))
+                     var at = aat + kk + (p + tt) * kk + d
+                     acc[unsafe_offset=at] = dadd(acc[unsafe_offset=at], dmul(zk, inner))

@@ -1,0 +1,9 @@
+diff --git a/mixedmodels/lmm_general.mojo b/mixedmodels/lmm_general.mojo
+--- a/mixedmodels/lmm_general.mojo
++++ b/mixedmodels/lmm_general.mojo
+@@ -196,4 +196,4 @@
+     for t in range(words):  # small-loop(theta's words)
+         var free = _f64(g.a[LG_FREE])[unsafe_offset=g.p + t] > 0.0
+-        _f64(g.a[LG_THETA])[unsafe_offset=t] = slope[t] if free else 0.0
++        _f64(g.a[LG_THETA])[unsafe_offset=t] = -slope[t] if free else 0.0  # SABOTAGE w1116-lmm-slope-sign: the sign
+     _f64(g.a[LG_SCALARS])[unsafe_offset=1] = value

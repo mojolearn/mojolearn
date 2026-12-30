@@ -1,0 +1,9 @@
+diff --git a/gaussian_process/gp_leaf_cells.mojo b/gaussian_process/gp_leaf_cells.mojo
+--- a/gaussian_process/gp_leaf_cells.mojo
++++ b/gaussian_process/gp_leaf_cells.mojo
+@@ -294,4 +294,4 @@
+     var hll = ftz(identical_mul(g[0], lead))
+     var hlp = ftz(identical_mul(g[1], lead))
+-    var hpp = ftz(ftz(identical_mul(g[1], ftz(b - Float32(1.0)))) - ftz(identical_mul(turned, k)))
++    var hpp = ftz(ftz(identical_mul(g[1], ftz(b - Float32(1.0)))) - ftz(identical_mul(Float32(0.0), k)))  # SABOTAGE w1116a-gp-hessian-expsine-turn-dropped: the 4 u^2 (c^2 - s^2) k of the periodicity's own second derivative dropped
+     return SIMD[DType.float32, 4](hll, hlp, hpp, Float32(0.0))

@@ -1,0 +1,9 @@
+diff --git a/tsa/forecast_x_member.mojo b/tsa/forecast_x_member.mojo
+--- a/tsa/forecast_x_member.mojo
++++ b/tsa/forecast_x_member.mojo
+@@ -1649,4 +1649,4 @@
+         def task(unit: Int) {imm dst, imm src, imm chunk, imm total, imm width, imm b}:
+             for i in range(unit * chunk, min((unit + 1) * chunk, total)):  # native data loop (one task's elements)
+-                dst[unsafe_offset=i] = src[unsafe_offset=(i % width) * b + i // width]
++                dst[unsafe_offset=i] = src[unsafe_offset=((i % width + 1) % width) * b + i // width]  # SABOTAGE w1116-initial-state-shifted: the next state
+                 # (series s = i // width and state k = i % width, read at the operation's [k * b + s])

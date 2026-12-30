@@ -1,0 +1,11 @@
+diff --git a/pkpd/engine.mojo b/pkpd/engine.mojo
+--- a/pkpd/engine.mojo
++++ b/pkpd/engine.mojo
+@@ -477,6 +477,6 @@
+                      or METHOD == PK_METHOD_EXPM_TANGENT):
+             var owed = Int(ws[unsafe_offset=e.st + s * _SW + 2]) - e.n
+             if owed >= 0 and not (ws[unsafe_offset=e.st + s * _SW + 1] > t):
+-                ws[unsafe_offset=e.x + owed] = pk_a(ws[unsafe_offset=e.x + owed], ws[unsafe_offset=e.st + s * _SW])
++                ws[unsafe_offset=e.x + owed] = ws[unsafe_offset=e.x + owed]  # SABOTAGE w1116-end-amount-dropped: what is owed at an infusion's end is dropped with it
+         if ws[unsafe_offset=e.st + s * _SW + 1] > t:
+             if keep != s:

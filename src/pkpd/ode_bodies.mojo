@@ -183,6 +183,12 @@ struct PkTerms(OdeField):
         pk_jac(prm, pb, spec, n, ws, x_at, ws, j_at)
 
 
+# (The tangent system's field, `PkTangent`, and its begin and step are pkpd/tangent_ode.mojo's: audit w1116a moved
+# them out of this file, which the initial-value solvers of other families import, so that an edit to the
+# pharmacometrics sensitivities' catalogue rebuilds the pharmacometrics libraries alone. What they read here: `OdeField`,
+# `ode_begin`, `_rk_step` and `_bdf_step`, with HEAD.)
+
+
 @always_inline
 def _rtol_of[F: OdeField](o: PkOde, prm: FPtr, pb: Int, i: Int) -> Float32:
     comptime if F.VECTOR_TOL:
@@ -345,23 +351,29 @@ def _rhs[F: OdeField](mut o: PkOde, ws: FPtr, prm: FPtr, pb: Int, spec: IPtr, x_
     o.nfev += 1
 
 
-def _select_initial_step[F: OdeField](mut o: PkOde, ws: FPtr, prm: FPtr, pb: Int, spec: IPtr, r_at: Int,
-                                      t_bound: Float32, order: Int) -> Float32:
-    """SciPy `select_initial_step` (common.py) for y = ws[o.y], f0 = ws[o.f]; scratch o.t1, o.t2."""
+def _select_initial_step[F: OdeField, HEAD: Bool](mut o: PkOde, ws: FPtr, prm: FPtr, pb: Int, spec: IPtr, r_at: Int,
+                                                  t_bound: Float32, order: Int) -> Float32:
+    """SciPy `select_initial_step` (common.py) for y = ws[o.y], f0 = ws[o.f]; scratch o.t1, o.t2.
+    HEAD (lane w1116; True for the tangent system under RK45 alone, pkpd/tangent_bodies.mojo): the three norms read
+    the first n / 2 components, the amounts, so the step is the one the amounts' own system starts with. False: `ne`
+    is n and every statement is the one it was."""
     var n = o.n
+    var ne = n
+    comptime if HEAD:
+        ne = n // 2
     var interval = pk_s(t_bound, o.t)
     if not (interval > Float32(0)):
         return Float32(0)
     var s0 = Float32(0)
     var s1 = Float32(0)
-    for i in range(n):
+    for i in range(ne):
         var scale = pk_fma(pk_abs(ws[unsafe_offset=o.y + i]), _rtol_of[F](o, prm, pb, i), _atol_of[F](o, prm, pb, i))
         var a = pk_q(ws[unsafe_offset=o.y + i], scale)
         var b = pk_q(ws[unsafe_offset=o.f + i], scale)
         s0 = pk_fma(a, a, s0)
         s1 = pk_fma(b, b, s1)
-    var d0 = pk_sqrt(pk_q(s0, Float32(n)))
-    var d1 = pk_sqrt(pk_q(s1, Float32(n)))
+    var d0 = pk_sqrt(pk_q(s0, Float32(ne)))
+    var d1 = pk_sqrt(pk_q(s1, Float32(ne)))
     var h0: Float32
     if d0 < Float32(1e-5) or d1 < Float32(1e-5):
         h0 = Float32(1e-6)
@@ -375,11 +387,11 @@ def _select_initial_step[F: OdeField](mut o: PkOde, ws: FPtr, prm: FPtr, pb: Int
         ts = pk_a(o.t, h0)
     _rhs[F](o, ws, prm, pb, spec, o.t1, r_at, o.t2, ts)
     var s2 = Float32(0)
-    for i in range(n):
+    for i in range(ne):
         var scale = pk_fma(pk_abs(ws[unsafe_offset=o.y + i]), _rtol_of[F](o, prm, pb, i), _atol_of[F](o, prm, pb, i))
         var c = pk_q(pk_s(ws[unsafe_offset=o.t2 + i], ws[unsafe_offset=o.f + i]), scale)
         s2 = pk_fma(c, c, s2)
-    var d2 = pk_q(pk_sqrt(pk_q(s2, Float32(n))), h0)
+    var d2 = pk_q(pk_sqrt(pk_q(s2, Float32(ne))), h0)
     var h1: Float32
     if d1 <= Float32(1e-15) and d2 <= Float32(1e-15):
         h1 = pk_max(Float32(1e-6), pk_m(h0, Float32(1e-3)))
@@ -395,13 +407,13 @@ def pk_ode_begin(mut o: PkOde, ws: FPtr, prm: FPtr, pb: Int, spec: IPtr, r_at: I
     Absolute float32 time made that floor 1.9e-5 h at t = 24, above the steps a fast transient after a dose needs
     (fn-pkpd-simulate-bdf, TMDD kon 50, refused at its ADDL dose on the L40S smokes of 1a2b017793 and 79542eaaa0)."""
     var order = 4 if o.method == PK_METHOD_RK45 else 1
-    ode_begin[PkTerms](o, ws, prm, pb, spec, r_at, t, t_bound, order)
+    ode_begin[PkTerms, False](o, ws, prm, pb, spec, r_at, t, t_bound, order)
 
 
 @always_inline
-def ode_begin[F: OdeField](mut o: PkOde, ws: FPtr, prm: FPtr, pb: Int, spec: IPtr, r_at: Int, t: Float32,
-                           t_bound: Float32, order: Int):
-    """`pk_ode_begin` over the field F, `order` the method's `ode_error_order`."""
+def ode_begin[F: OdeField, HEAD: Bool](mut o: PkOde, ws: FPtr, prm: FPtr, pb: Int, spec: IPtr, r_at: Int, t: Float32,
+                                       t_bound: Float32, order: Int):
+    """`pk_ode_begin` over the field F, `order` the method's `ode_error_order` (HEAD: `_select_initial_step`'s)."""
     var n = o.n
     o.t0 = t
     o.t = Float32(0)
@@ -412,7 +424,7 @@ def ode_begin[F: OdeField](mut o: PkOde, ws: FPtr, prm: FPtr, pb: Int, spec: IPt
     if o.first_step > Float32(0):
         o.h_abs = pk_min(o.first_step, t_end)
     else:
-        o.h_abs = _select_initial_step[F](o, ws, prm, pb, spec, r_at, t_end, order)
+        o.h_abs = _select_initial_step[F, HEAD](o, ws, prm, pb, spec, r_at, t_end, order)
     if o.method == PK_METHOD_BDF:
         for i in range(n):
             ws[unsafe_offset=o.dd + i] = ws[unsafe_offset=o.y + i]
@@ -470,9 +482,13 @@ def _rk_wanted[F: OdeField, M: Int](prm: FPtr, tab: Int, err: Float32) -> Float3
 
 
 # ---------------------------------------------------------------- the explicit Runge-Kutta pairs (RK45, RK23, DOP853)
-def _rk_step[F: OdeField, M: Int](mut o: PkOde, ws: FPtr, prm: FPtr, pb: Int, spec: IPtr, r_at: Int,
-                                  t_bound: Float32) -> Int:
-    """SciPy `RungeKutta._step_impl` for the pair M (its coefficients: `_rk_a` .. `_rk_e`)."""
+def _rk_step[F: OdeField, M: Int, HEAD: Bool](mut o: PkOde, ws: FPtr, prm: FPtr, pb: Int, spec: IPtr, r_at: Int,
+                                              t_bound: Float32) -> Int:
+    """SciPy `RungeKutta._step_impl` for the pair M (its coefficients: `_rk_a` .. `_rk_e`).
+    HEAD (lane w1116; True for the tangent system under RK45 alone, pkpd/tangent_bodies.mojo): the error norm is the
+    first n / 2 components', the amounts', so every trial is accepted, rejected and resized exactly as the amounts'
+    own step is, and the second half is carried through the same stages: the derivative of that step. False: the
+    statements are the ones they were (the two HEAD branches below compile to the old lines)."""
     comptime STAGES = ode_rk_stages(M)
     var tab = pb + 2 * o.n  # the coefficient words (none for RK45), then a CONTROLLED field's RK_* words
     var n = o.n
@@ -530,7 +546,11 @@ def _rk_step[F: OdeField, M: Int](mut o: PkOde, ws: FPtr, prm: FPtr, pb: Int, sp
                     e = pk_fma(_rk_e[M](prm, tab, j), ws[unsafe_offset=o.k + j * n + i], e)
                 e = pk_m(e, h)
             var w = pk_q(e, scale)
-            s2 = pk_fma(w, w, s2)
+            comptime if HEAD:
+                if i < n // 2:
+                    s2 = pk_fma(w, w, s2)
+            else:
+                s2 = pk_fma(w, w, s2)
             if not pk_finite(ws[unsafe_offset=o.yn + i]):
                 finite = False
         comptime if not F.RETRY:
@@ -542,7 +562,10 @@ def _rk_step[F: OdeField, M: Int](mut o: PkOde, ws: FPtr, prm: FPtr, pb: Int, sp
             var both = pk_fma(Float32(0.01), s3, s2)
             err = pk_q(pk_m(h, s2), pk_sqrt(pk_m(both, Float32(n)))) if both != Float32(0) else Float32(0)
         else:
-            err = pk_sqrt(pk_q(s2, Float32(n)))
+            comptime if HEAD:
+                err = pk_sqrt(pk_q(s2, Float32(n // 2)))
+            else:
+                err = pk_sqrt(pk_q(s2, Float32(n)))
         comptime if F.RETRY:
             # SciPy's error norm is then inf or NaN, and max(MIN_FACTOR, ...) of either is MIN_FACTOR
             if not finite or not pk_finite(err):
@@ -1288,7 +1311,7 @@ def pk_ode_step(mut o: PkOde, ws: FPtr, piv: IPtr, prm: FPtr, pb: Int, spec: IPt
         return PK_ODE_MAX_STEPS
     o.nsteps += 1
     if o.method == PK_METHOD_RK45:
-        return _rk_step[PkTerms, PK_METHOD_RK45](o, ws, prm, pb, spec, r_at, t_bound)
+        return _rk_step[PkTerms, PK_METHOD_RK45, False](o, ws, prm, pb, spec, r_at, t_bound)
     return _bdf_step[PkTerms](o, ws, piv, prm, pb, spec, r_at, t_bound)
 
 
@@ -1374,7 +1397,7 @@ def ode_start[F: OdeField, M: Int](mut o: PkOde, ws: FPtr, prm: FPtr, pb: Int, s
                                    t_bound: Float32):
     """The method M at local time 0 on the state at ws[o.y ..]: f, the first step, and the Jacobian of an implicit
     method."""
-    ode_begin[F](o, ws, prm, pb, spec, r_at, Float32(0), t_bound, ode_error_order(M))
+    ode_begin[F, False](o, ws, prm, pb, spec, r_at, Float32(0), t_bound, ode_error_order(M))
     comptime if F.CONTROLLED:
         ws[unsafe_offset=o.t2] = _RK_ERROR_LEAST  # no step's error yet (Hairer's FACOLD)
     comptime if M == PK_METHOD_RADAU:
@@ -1392,7 +1415,7 @@ def ode_step[F: OdeField, M: Int](mut o: PkOde, ws: FPtr, piv: IPtr, prm: FPtr, 
     elif M == PK_METHOD_RADAU:
         return _radau_step[F](o, ws, piv, prm, pb, spec, r_at, t_bound)
     else:
-        return _rk_step[F, M](o, ws, prm, pb, spec, r_at, t_bound)
+        return _rk_step[F, M, False](o, ws, prm, pb, spec, r_at, t_bound)
 
 
 @always_inline

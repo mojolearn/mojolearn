@@ -56,6 +56,7 @@ from gaussian_process.host.gpr_oracle import (
     gpr_host_validate_targets,
 )
 from gaussian_process.gp_leaf_cells import GP_K_POW, gp_leaf_is_table
+from gaussian_process.gp_stationary_cells import gp_ls_gradient_value
 from gaussian_process.host.gp_leaf_rows import (
     gp_host_leaf_grad, gp_host_matern_nu_grad, gp_host_pow, gp_host_pow_grad,
 )
@@ -69,28 +70,6 @@ struct GPHostLmlGrad(Movable):
     var lml: Float32
     var grad: List[Float32]
     var info: Int
-
-
-def _grad_cell(
-    form: Int, dd: Float32, d2: Float32, k: Float32, sqrt3: Float32, sqrt5: Float32
-) -> Float32:
-    """`kernel_gradient.mojo::gp_ls_gradient_value`: 0 RBF, 1 Matern 0.5,
-    2 Matern 1.5, 3 Matern 2.5."""
-    if form == 0:
-        return ftz(identical_mul(dd, k))
-    var dist = ftz(identical_sqrt(d2))
-    if form == 1:
-        if not (dist > Float32(0.0)):
-            return Float32(0.0)
-        return ftz(identical_mul(k, ftz(identical_div(dd, dist))))
-    if form == 2:
-        var s = ftz(identical_mul(dist, sqrt3))
-        var e = ftz(identical_exp(-s))
-        return ftz(identical_mul(ftz(identical_mul(Float32(3.0), dd)), e))
-    var s5 = ftz(identical_mul(dist, sqrt5))
-    var a = ftz(identical_div(ftz(identical_mul(Float32(5.0), dd)), Float32(3.0)))
-    var b = ftz(identical_mul(a, ftz(Float32(1.0) + s5)))
-    return ftz(identical_mul(b, ftz(identical_exp(-s5))))
 
 
 def _leaf_spec(spec: GPHostKernelSpec, t: Int) -> GPHostKernelSpec:
@@ -161,12 +140,12 @@ def _length_grad_rows(
                 var k = ftz(value[c])
                 var d2 = _scaled_rows_sqdist(xs, i, j, d)
                 if ln == 1:
-                    grad[first * cells + c] = _grad_cell(form, d2, d2, k, sqrt3, sqrt5)
+                    grad[first * cells + c] = gp_ls_gradient_value(form, d2, d2, k, sqrt3, sqrt5)
                     continue
                 for f in range(d):
                     var diff = ftz(xs[i * d + f] - xs[j * d + f])
-                    grad[(first + f) * cells + c] = _grad_cell(form, ftz(identical_mul(diff, diff)), d2, k, sqrt3,
-                                                               sqrt5)
+                    grad[(first + f) * cells + c] = gp_ls_gradient_value(form, ftz(identical_mul(diff, diff)), d2, k,
+                                                                         sqrt3, sqrt5)
 
     host_parallelize(rows, tasks)
 

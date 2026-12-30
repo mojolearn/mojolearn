@@ -1,0 +1,10 @@
+diff --git a/pharmadev/pbpk_bodies.mojo b/pharmadev/pbpk_bodies.mojo
+--- a/pharmadev/pbpk_bodies.mojo
++++ b/pharmadev/pbpk_bodies.mojo
+@@ -221,5 +221,5 @@
+     var v_kid = _vol(phys, pb, PB_KIDNEY)
+     _add(dk, db, PB_KIDNEY, PB_KIDNEY,
+-         -_dq(phys[unsafe_offset=pb + PB_CLR], _one(word, PB_CLR), pk_m(kp_kid, v_kid),
++         _dq(phys[unsafe_offset=pb + PB_CLR], _one(word, PB_CLR), pk_m(kp_kid, v_kid),  # SABOTAGE w1116a-pbpk-renal-sign: the sign turned
+               _dm(kp_kid, _one(word, PB_KP0 + 5), v_kid, _one(word, PB_V0 + PB_KIDNEY - PB_VEN))))
+     # the portal tissues into the liver; the gut absorbs from the lumen at ka

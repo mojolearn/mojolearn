@@ -119,6 +119,14 @@ from mixedmodels.plan import (
     CA_LEN, CA_PARAMS, CA_BSE, CA_OUT, PA_LEN, PA_X, PA_OFFSET, PA_EXPOSURE, PA_PARAMS, PA_OUT, PA_BAD, PW_LEN, PW_N,
     PW_P, PW_FAMILY, PW_HAS_OFFSET, PW_HAS_EXPOSURE, MM_NATIVE_OP_GEE_GENERAL, MM_NATIVE_OP_LMM_GENERAL,
 )
+from mixedmodels.plan import (  # lane w1116: GEE_JOINT's words (`_gee_joint`)
+    MM_NATIVE_OP_GEE_JOINT, JA_LEN, JA_Y, JA_X, JA_OFF, JA_EXPOSURE, JA_CODES, JA_TIME, JA_PARAMS, JA_OUT, JW_LEN, JW_N,
+    JW_P, JW_GROUPS, JW_FAMILY, JW_COV, JW_ESTIMATED, JW_DDOF, JW_HAS_TIME, JW_HAS_OFFSET, JW_HAS_EXPOSURE,
+)
+from mixedmodels.plan import (  # lane w1116: GLMM_CURVATURE's words and LMM_SLOPE (`_glmm_curvature`, `_lmm_slope`)
+    MM_NATIVE_OP_GLMM_CURVATURE, MM_NATIVE_OP_LMM_SLOPE, KA_LEN, KA_Y, KA_X, KA_Z, KA_CODES, KA_POINT, KA_OUT, KW_LEN,
+    KW_N, KW_P, KW_Q, KW_GROUPS, KW_FAMILY,
+)
 from mixedmodels.results import mm_coef_table, mm_lmm_criteria, mm_glmm_criteria
 from mixedmodels.mixedmodels_schema import (
     MM_KIND_GEE, MM_KIND_MIXEDLM, MM_KIND_MIXEDGLM, MM_SPEC_GAUSSIAN, MM_SPEC_AUTOREGRESSIVE, MM_KIND_COUNT,
@@ -253,7 +261,22 @@ comptime MM_B_MODEL = 23
 #: MM_B_PARAMS .. MM_B_COV, which hold the fixed effects' (fe_params, bse_fe)
 comptime MM_B_PACKED = 24
 comptime MM_B_BSE_RE = 29  # MixedLM: the variance parameters' standard errors in cov_re's own units
-comptime MM_BLOCKS = 30
+#: lane w1116: what a gradient through the fit reads. GEE: the Jacobian of the estimating equations at the answer, the
+#: system's residual there and why the dependence parameter's row is what it is (`_gee_joint`: the three are made
+#: together at the first read of any of them, never by the fit, and are no part of the BY_INDEX walk or of a saved state)
+comptime MM_B_SCORE_JACOBIAN = 30
+comptime MM_B_SCORE_RESIDUAL = 31
+comptime MM_B_DEP_HELD = 32
+#: the fit's own words those reads need and no attribute holds: GEE [ddof_scale as used, the scale's rule] (1 x 2;
+#: private: never exported, walked or saved, so a loaded state has none)
+comptime MM_B_FIT_WORDS = 33
+#: MixedLM: [1 for the general fit, cov_pen, free (p + theta words), fe_pen (p)], or [0, 0] for the plain fit (every
+#: parameter free, no penalty); MixedGLM keeps none.
+#: `objective_gradient` (MixedLM: in theta_; MixedGLM: in (fe_params, theta_)) and MixedGLM's `objective_hessian`, each
+#: made at its first read (`_lmm_slope`, `_glmm_curvature`), never by the fit, walked or saved
+comptime MM_B_OBJ_GRADIENT = 34
+comptime MM_B_OBJ_HESSIAN = 35
+comptime MM_BLOCKS = 36
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -900,6 +923,8 @@ def _fit_gee(slot: _SlotPtr, call: _CallPtr) raises:
         _set(slot, MM_B_SCORE_TEST + k, number^, 1, 1)
     if counts[2] != 0:
         member_notice_add(slot[].notices, MEMBER_NOTICE_GEE_PROJECTION, Float64(counts[2]))
+    var kept: List[Float64] = [Float64(ddof), Float64(scale_mode)]  # lane w1116: `_gee_joint` reads them (once per fit)
+    _set(slot, MM_B_FIT_WORDS, kept^, 1, 2)
     var s = List[Float64](length=MM_SCALAR_COUNT, fill=0.0)
     s[MM_S_SCALE] = scalars[0]
     s[MM_S_DEP] = scalars[1]
@@ -913,6 +938,81 @@ def _fit_gee(slot: _SlotPtr, call: _CallPtr) raises:
     s[MM_S_FAMILY] = Float64(family)
     slot[].scalars = s^
     slot[].fitted = True
+
+
+def _gee_joint(slot: _SlotPtr, call: _CallPtr) raises:
+    """GEE's `score_jacobian`, `score_residual` and `dep_params_held` (lane w1116; mixedmodels/gee_joint_words.mojo
+    THE SYSTEM): the Jacobian of the estimating equations in (params, dep_params) at the fit's answer, the system's
+    residual there, and whether the dependence parameter moves with the coefficients. MADE TOGETHER AT THE FIRST READ
+    of any of the three after a fit, by GEE_JOINT on the state's route (one pass over the model's own rows, on the
+    column that fitted), kept until the next fit or import. The fit computes and keeps nothing for them but two words
+    (`MM_B_FIT_WORDS`): a caller who never reads them pays nothing. Defined for the fit whose equations the module
+    note states: no weights, no constraint, independence / exchangeable / AR(1), the scale by its default rule."""
+    if slot[].cols[MM_B_SCORE_JACOBIAN] != 0:
+        return
+    var who = String("GEE")
+    if slot[].cols[MM_B_FIT_WORDS] != 2:
+        raise Error("AttributeError: GEE: score_jacobian needs the settings of the fit that made this state; a model "
+            + "loaded from its file holds none: fit it again")
+    ref w = slot[].params
+    var arr = _arrays(w, MM_KIND_GEE)
+    var ya = arr[MM_A_ENDOG]
+    var xa = arr[MM_A_EXOG]
+    var n = ya.rows
+    var p = xa.cols
+    var cov = Int(w[MM_W_COV])
+    var ddof = Int(slot[].blocks[MM_B_FIT_WORDS][0])
+    var scale_mode = Int(slot[].blocks[MM_B_FIT_WORDS][1])
+    var plain = cov == MM_COV_INDEPENDENCE or cov == MM_COV_EXCHANGEABLE or cov == MM_COV_AR1
+    if arr[MM_A_WEIGHTS].given or arr[MM_A_CONSTRAINT].given or not plain or scale_mode != GEE_SCALE_DEFAULT:
+        raise Error("AttributeError: GEE: score_jacobian is defined for a fit without weights, without a constraint, "
+            + "with an Independence, Exchangeable or Autoregressive working correlation and the default scale")
+    if not ya.given or not xa.given or p < 1 or slot[].cols[MM_B_PARAMS] != p:
+        raise Error("AttributeError: GEE: score_jacobian needs the model's endog and exog")
+    var groups = _groups(w, arr[MM_A_GROUPS], n, who)
+    var none_word = List[Float64](length=1, fill=0.0)
+    var dummy = Int(none_word.unsafe_ptr())
+    var ta = arr[MM_A_TIME]
+    var oa = arr[MM_A_OFFSET]
+    var ea = arr[MM_A_EXPOSURE]
+    var estimated = cov != MM_COV_INDEPENDENCE and w[MM_W_UPDATE_DEP] != 0.0
+    var width = p + 1
+    var count = width * width + width + 2
+    var made = List[Float64](length=count, fill=0.0)
+    var addresses = List[Int](length=JA_LEN, fill=0)
+    addresses[JA_Y] = Int(_ptr(w, ya))
+    addresses[JA_X] = Int(_ptr(w, xa))
+    addresses[JA_OFF] = Int(_ptr(w, oa)) if oa.given else dummy
+    addresses[JA_EXPOSURE] = Int(_ptr(w, ea)) if ea.given else dummy
+    addresses[JA_CODES] = Int(groups.codes.unsafe_ptr())
+    addresses[JA_TIME] = Int(_ptr(w, ta)) if ta.given else dummy
+    addresses[JA_PARAMS] = Int(slot[].blocks[MM_B_PARAMS].unsafe_ptr())
+    addresses[JA_OUT] = Int(made.unsafe_ptr())
+    var words = List[Int](length=JW_LEN, fill=0)
+    words[JW_N] = n
+    words[JW_P] = p
+    words[JW_GROUPS] = groups.count
+    words[JW_FAMILY] = Int(w[MM_W_FAMILY])
+    words[JW_COV] = cov
+    words[JW_ESTIMATED] = 1 if estimated else 0
+    words[JW_DDOF] = ddof
+    words[JW_HAS_TIME] = 1 if ta.given else 0
+    words[JW_HAS_OFFSET] = 1 if oa.given else 0
+    words[JW_HAS_EXPOSURE] = 1 if ea.given else 0
+    var floats: List[Float64] = [slot[].scalars[MM_S_DEP]]
+    _ = entry_ref_call(call[].route.entry, MM_NATIVE_OP_GEE_JOINT, addresses, words, floats)
+    _ = len(none_word)  # the dummy word was read through its address above
+    _ = len(groups.codes)
+    var jacobian = List[Float64](capacity=width * width)
+    for k in range(width * width):  # small-loop(the system's Jacobian, (p + 1)^2 words)
+        jacobian.append(made[k])
+    var residual = List[Float64](capacity=width)
+    for k in range(width):  # small-loop(the system's residual)
+        residual.append(made[width * width + k])
+    var held: List[Float64] = [made[width * width + width]]
+    _set(slot, MM_B_SCORE_RESIDUAL, residual^, 1, width)
+    _set(slot, MM_B_DEP_HELD, held^, 1, 1)
+    _set(slot, MM_B_SCORE_JACOBIAN, jacobian^, width, width)
 
 
 # ---------------------------------------------------------------- MixedLM.fit and MixedGLM.fit
@@ -1120,6 +1220,16 @@ def _fit_lmm_general(slot: _SlotPtr, call: _CallPtr, arr: List[_Arr], mut groups
     _ = len(start)
     _ = len(fe_pen)
     _empty_blocks(slot[])
+    # lane w1116: what `_lmm_slope` reads and no attribute holds (one small list, once per fit)
+    var kept = List[Float64](capacity=2 * p + words + 2)
+    kept.append(1.0)
+    kept.append(cov_pen)
+    for k in range(p + words):  # small-loop(the parameters)
+        kept.append(free[k])
+    for k in range(p):  # small-loop(coefficients)
+        kept.append(fe_pen[k])
+    var kept_words = len(kept)
+    _set(slot, MM_B_FIT_WORDS, kept^, 1, kept_words)
     _packed(slot, fe^, cov^, p, cov_re, q0, vcomp, comps, scalars[0])
     if q0 > 0:
         _set(slot, MM_B_COV_RE, cov_re^, q0, q0)
@@ -1317,8 +1427,171 @@ def _fit_mixed(slot: _SlotPtr, call: _CallPtr, glmm: Bool) raises:
         s[MM_S_OBJECTIVE] = scalars[1]
         var method: List[Float64] = [0.0 if reml else 1.0]
         _set(slot, MM_B_METHOD, method^, 1, 1)
+        var kept: List[Float64] = [0.0, 0.0]  # lane w1116: the plain fit, for `_lmm_slope` (once per fit)
+        _set(slot, MM_B_FIT_WORDS, kept^, 1, 2)
     slot[].scalars = s^
     slot[].fitted = True
+
+
+def _lmm_slope(slot: _SlotPtr, call: _CallPtr) raises:
+    """MixedLM's `objective_gradient` (lane w1116): the derivative of the profiled -2 log-likelihood, with the fit's
+    penalties, in every word of theta_ at the fitted theta_ (0 for a word `free` held): its size is how far the fit
+    stopped from a stationary point. MADE AT THE FIRST READ after a fit by LMM_SLOPE on the state's route (one
+    evaluation and one gradient pass on the column that fitted: mixedmodels/lmm_general.mojo `lmm_general_slope`),
+    kept until the next fit or import; the fit keeps `MM_B_FIT_WORDS` for it and computes nothing more."""
+    if slot[].cols[MM_B_OBJ_GRADIENT] != 0:
+        return
+    var who = String("MixedLM")
+    var saved = slot[].cols[MM_B_FIT_WORDS]
+    if saved < 2:
+        raise Error("AttributeError: MixedLM: objective_gradient needs the settings of the fit that made this state; a "
+            + "model loaded from its file holds none: fit it again")
+    ref w = slot[].params
+    var arr = _arrays(w, MM_KIND_MIXEDLM)
+    var ya = arr[MM_A_ENDOG]
+    var xa = arr[MM_A_EXOG]
+    var za = arr[MM_A_EXOG_RE]
+    var vc = arr[MM_A_VC]
+    var n = ya.rows
+    var p = xa.cols
+    if not ya.given or not xa.given or p < 1 or slot[].cols[MM_B_PARAMS] != p:
+        raise Error("AttributeError: MixedLM: objective_gradient needs the model's endog and exog")
+    var ones = List[Float64](length=n if n > 0 else 1, fill=1.0)
+    var z_address = Int(ones.unsafe_ptr())
+    var q = 1
+    if za.given:
+        z_address = Int(_ptr(w, za))
+        q = za.cols
+    var groups = _groups(w, arr[MM_A_GROUPS], n, who)
+    var g_count = groups.count
+    var general = slot[].blocks[MM_B_FIT_WORDS][0] != 0.0
+    var q0 = q
+    var parts = _Components()
+    var z = z_address
+    if general and vc.given:
+        q0 = 0 if not za.given else q
+        parts = _components(_ptr(w, vc), vc.rows, groups.codes, g_count, n, z_address, q0)
+        z = Int(parts.design.unsafe_ptr())
+    else:
+        for _ in range(q0):  # small-loop(the free effects)
+            parts.columns.append(0)
+    var q_all = len(parts.columns)
+    var comps = parts.count
+    var words = mm_theta_count(q0) + comps
+    if words < 1 or slot[].cols[MM_B_THETA] != words or (general and saved != 2 * p + words + 2):
+        raise Error("AttributeError: MixedLM: objective_gradient needs the fitted theta_")
+    var start = List[Float64](length=p + words, fill=0.0)
+    for k in range(p):  # small-loop(coefficients: a held one stays at its fitted value)
+        start[k] = slot[].blocks[MM_B_PARAMS][k]
+    for t in range(words):  # small-loop(the covariance's parameters)
+        start[p + t] = slot[].blocks[MM_B_THETA][t]
+    var free = List[Float64](length=p + words, fill=1.0)
+    var fe_pen = List[Float64](length=p, fill=0.0)
+    var cov_pen = 0.0
+    if general:
+        cov_pen = slot[].blocks[MM_B_FIT_WORDS][1]
+        for k in range(p + words):  # small-loop(the parameters)
+            free[k] = slot[].blocks[MM_B_FIT_WORDS][2 + k]
+        for k in range(p):  # small-loop(coefficients)
+            fe_pen[k] = slot[].blocks[MM_B_FIT_WORDS][2 + p + words + k]
+    var slope = List[Float64](length=words, fill=0.0)
+    var scalars = List[Float64](length=2, fill=0.0)
+    var unwritten = List[Float64](length=1, fill=0.0)  # the fit's other outputs: this operation writes none of them
+    var a = List[Int](length=LG_ADDRESSES, fill=Int(unwritten.unsafe_ptr()))
+    a[LG_Y] = Int(_ptr(w, ya))
+    a[LG_X] = Int(_ptr(w, xa))
+    a[LG_Z] = z
+    a[LG_CODES] = Int(groups.codes.unsafe_ptr())
+    a[LG_COMP] = Int(parts.columns.unsafe_ptr())
+    a[LG_FREE] = Int(free.unsafe_ptr())
+    a[LG_START] = Int(start.unsafe_ptr())
+    a[LG_FE_PEN] = Int(fe_pen.unsafe_ptr())
+    a[LG_THETA] = Int(slope.unsafe_ptr())
+    a[LG_SCALARS] = Int(scalars.unsafe_ptr())
+    var i = List[Int](length=LI_LEN, fill=0)
+    i[LI_N] = n
+    i[LI_P] = p
+    i[LI_Q0] = q0
+    i[LI_Q] = q_all
+    i[LI_COMPS] = comps
+    i[LI_GROUPS] = g_count
+    i[LI_REML] = 1 if slot[].scalars[MM_S_REML] != 0.0 else 0
+    i[LI_MAXITER] = 0
+    i[LI_METHOD] = LMM_METHOD_BFGS
+    var floats: List[Float64] = [1e-06, 1e-08, cov_pen]
+    _ = entry_ref_call(call[].route.entry, MM_NATIVE_OP_LMM_SLOPE, a, i, floats)
+    _ = len(ones)  # read through its address above (exog_re None)
+    _ = len(groups.codes)
+    _ = len(parts.columns)
+    _ = len(parts.design)
+    _ = len(free)
+    _ = len(start)
+    _ = len(fe_pen)
+    _ = len(scalars)
+    _ = len(unwritten)
+    _set(slot, MM_B_OBJ_GRADIENT, slope^, 1, words)
+
+
+def _glmm_curvature(slot: _SlotPtr, call: _CallPtr) raises:
+    """MixedGLM's `objective_gradient` and `objective_hessian` (lane w1116): the derivatives of the Laplace objective
+    (-2 log-likelihood, the fit's own: mixedmodels/glmm.mojo) in (fe_params, theta_) at the fitted values, ANALYTIC
+    (lane w1116c: mixedmodels/glmm_deriv_words.mojo, one body on both columns; a model with long groups too, audit
+    w1116a: mixedmodels/glmm_curvature.mojo LONG GROUPS). MADE TOGETHER AT THE FIRST READ of either after a fit
+    or a load, by GLMM_CURVATURE on the state's route (one evaluation and one pass over the groups on the column that
+    fitted), kept until the next fit or import; the fit computes and keeps nothing for them."""
+    if slot[].cols[MM_B_OBJ_HESSIAN] != 0:
+        return
+    var who = String("MixedGLM")
+    ref w = slot[].params
+    var arr = _arrays(w, MM_KIND_MIXEDGLM)
+    var ya = arr[MM_A_ENDOG]
+    var xa = arr[MM_A_EXOG]
+    var za = arr[MM_A_EXOG_RE]
+    var n = ya.rows
+    var p = xa.cols
+    var ones = List[Float64](length=n if n > 0 else 1, fill=1.0)
+    var z_address = Int(ones.unsafe_ptr())
+    var q = 1
+    if za.given:
+        z_address = Int(_ptr(w, za))
+        q = za.cols
+    var tq = mm_theta_count(q)
+    if (not ya.given or not xa.given or p < 1 or slot[].cols[MM_B_PARAMS] != p or slot[].cols[MM_B_THETA] != tq):
+        raise Error("AttributeError: MixedGLM: objective_hessian needs the model's endog and exog and the fitted theta_")
+    var groups = _groups(w, arr[MM_A_GROUPS], n, who)
+    var k = p + tq
+    var point = List[Float64](capacity=k)
+    for j in range(p):  # small-loop(coefficients)
+        point.append(slot[].blocks[MM_B_PARAMS][j])
+    for t in range(tq):  # small-loop(the covariance factor's words)
+        point.append(slot[].blocks[MM_B_THETA][t])
+    var made = List[Float64](length=k + k * k, fill=0.0)
+    var addresses = List[Int](length=KA_LEN, fill=0)
+    addresses[KA_Y] = Int(_ptr(w, ya))
+    addresses[KA_X] = Int(_ptr(w, xa))
+    addresses[KA_Z] = z_address
+    addresses[KA_CODES] = Int(groups.codes.unsafe_ptr())
+    addresses[KA_POINT] = Int(point.unsafe_ptr())
+    addresses[KA_OUT] = Int(made.unsafe_ptr())
+    var words = List[Int](length=KW_LEN, fill=0)
+    words[KW_N] = n
+    words[KW_P] = p
+    words[KW_Q] = q
+    words[KW_GROUPS] = groups.count
+    words[KW_FAMILY] = Int(w[MM_W_FAMILY])
+    var floats: List[Float64] = [0.0]  # the analytic derivatives (mixedmodels/plan.mojo KF_STEP)
+    _ = entry_ref_call(call[].route.entry, MM_NATIVE_OP_GLMM_CURVATURE, addresses, words, floats)
+    _ = len(ones)  # read through its address above (exog_re None)
+    _ = len(groups.codes)
+    _ = len(point)
+    var gradient = List[Float64](capacity=k)
+    for j in range(k):  # small-loop(the point's words)
+        gradient.append(made[j])
+    var hessian = List[Float64](capacity=k * k)
+    for j in range(k * k):  # small-loop(the Hessian, K x K)
+        hessian.append(made[k + j])
+    _set(slot, MM_B_OBJ_GRADIENT, gradient^, 1, k)
+    _set(slot, MM_B_OBJ_HESSIAN, hessian^, k, k)
 
 
 # ---------------------------------------------------------------- the result's methods
@@ -1572,6 +1845,15 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
                               src=F64P(unsafe_from_address=Int(own.unsafe_ptr())), count=count)
             _ = len(own)  # read through its address above
             _set(slot, MM_B_MODEL, made^, 1, count + 1)
+            known = True
+        if (k == MM_B_SCORE_JACOBIAN or k == MM_B_SCORE_RESIDUAL or k == MM_B_DEP_HELD) and slot[].kind == MM_KIND_GEE:
+            _gee_joint(slot, call)  # lane w1116: made at the first read of any of the three
+            known = True
+        if k == MM_B_OBJ_GRADIENT and slot[].kind == MM_KIND_MIXEDLM:
+            _lmm_slope(slot, call)  # lane w1116: made at its first read
+            known = True
+        if (k == MM_B_OBJ_GRADIENT or k == MM_B_OBJ_HESSIAN) and slot[].kind == MM_KIND_MIXEDGLM:
+            _glmm_curvature(slot, call)  # lane w1116: made at the first read of either
             known = True
         if not known or k < 0 or k >= MM_BLOCKS:
             raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _kind_name(slot[].kind) + " member has no fitted block " + String(block))

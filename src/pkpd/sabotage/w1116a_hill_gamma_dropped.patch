@@ -1,0 +1,9 @@
+diff --git a/pkpd/tangent_bodies.mojo b/pkpd/tangent_bodies.mojo
+--- a/pkpd/tangent_bodies.mojo
++++ b/pkpd/tangent_bodies.mojo
+@@ -78,4 +78,4 @@
+         dh = pk_s(dh, pk_q(pk_m(pk_m(pk_m(emax, cg), pk_q(pk_m(g, eg), ec50)), dec50), den2))
+     if dg != Float32(0):
+-        dh = pk_a(dh, pk_q(pk_m(pk_m(pk_m(pk_m(emax, cg), eg), pk_s(pk_log(c), pk_log(ec50))), dg), den2))
++        dh = pk_a(dh, Float32(0))  # SABOTAGE w1116a-hill-gamma-dropped: the derivative in the exponent left out
+     return dh

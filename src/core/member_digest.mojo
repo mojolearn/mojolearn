@@ -209,6 +209,21 @@ def _run_names() -> String:
         # tests' attribute reads. By class: resid_ / fittedvalues_ are fitted answers of other classes
         + "|ARIMA.fittedvalues_|ARIMA.resid_|GARCH.resid_|GARCH.std_resid_|ExponentialSmoothing.fittedvalues_"
         + "|ExponentialSmoothing.resid_|ETS.fittedvalues_|ETS.resid_|ParticleFilter.B_|"
+        # lane w1116: ExponentialSmoothing's initial_state_ is made at its FIRST READ by one more fit of the kept endog
+        # (tsa/forecast_x_member.mojo `_hw_initial_block`): hashed, every fitted state's digest_ would fit twice and
+        # every existing digest of the class would move, while the components digest_ hashes are that fit's own
+        + "|ExponentialSmoothing.initial_state_|"
+        # lane w1116: GEE's score_jacobian, score_residual and dep_params_held are made at their FIRST READ by one more
+        # pass over the model's rows (mixedmodels/mixedmodels_member.mojo `_gee_joint`), from members digest_ hashes
+        # (params, dep_params, the data): hashed, every digest_ would run the pass and every GEE digest would move
+        + "|GEE.score_jacobian|GEE.score_residual|GEE.dep_params_held|"
+        # lane w1116: MixedLM's objective_gradient and MixedGLM's objective_gradient / objective_hessian, made at their
+        # first read by more evaluations of the fit's objective (`_lmm_slope`, `_glmm_curvature`), likewise
+        + "|MixedLM.objective_gradient|MixedGLM.objective_gradient|MixedGLM.objective_hessian|"
+        # lane w1116c: NonlinearMixedEffects' ofv_hessian_inverse_ is made at its FIRST READ from what the covariance
+        # step computed (nlme/nlme_member.mojo `_ofv_hinv_export`): hashed, every digest_ of a fit with a covariance
+        # step would move, and a model loaded from its file (which does not hold it) would digest differently
+        + "|NonlinearMixedEffects.ofv_hessian_inverse_|"
         # round r27c: execution_ (KDTree, BallTree, the neighbour estimators) says where and by which route the LAST
         # query ran; a query moved the tree's digest_, and a model file, which holds no query, answered another one
         # (identity.kd-tree-query, identity.kd-tree-walk-query, identity.ball-tree-seuclidean)

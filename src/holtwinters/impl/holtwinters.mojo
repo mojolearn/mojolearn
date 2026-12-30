@@ -54,8 +54,11 @@ def fit(
     scratch_pad: Int = 0,
     scratch_poison: Float32 = Float32(0.0),
     init_method: Int = 0,
+    initial_out: Int = 0,
 ) raises:
-    """`ML::HoltWinters::fit` (`holtwinters.cu:37-62`, float). The extra
+    """`initial_out` (lane w1116): `holtwinters_fit_helper`'s, handed on (0: not asked).
+
+    `ML::HoltWinters::fit` (`holtwinters.cu:37-62`, float). The extra
     outputs (`alpha/beta/gamma`, `criterion`, `niter`, `iter_trace`) are
     DEVIATION 665's instrumentation, `decisions` is DEVIATION 699's; theirs leaves the fitted parameters on
     the device and discards them. `head_d` (2 * frequency x batch_size) receives the in-sample head
@@ -64,7 +67,7 @@ def fit(
         ctx, data, n, batch_size, frequency, start_periods, seasonal, epsilon,
         level_d, trend_d, season_d, error_d, alpha_d, beta_d, gamma_d,
         criterion_d, niter_d, decisions_d, iter_trace_d, head_d, trace_iters, trace,
-        tpb_decomp, tpb_optim, scratch_pad, scratch_poison, init_method,
+        tpb_decomp, tpb_optim, scratch_pad, scratch_poison, init_method, initial_out,
     )
 
 

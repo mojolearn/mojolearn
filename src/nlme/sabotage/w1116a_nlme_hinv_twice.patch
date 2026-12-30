@@ -1,0 +1,9 @@
+diff --git a/nlme/nlme_member.mojo b/nlme/nlme_member.mojo
+--- a/nlme/nlme_member.mojo
++++ b/nlme/nlme_member.mojo
+@@ -685,4 +685,4 @@
+         for a in range(n):  # small-loop(the free parameters)
+             for b in range(n):  # small-loop(the free parameters)
+-                placed[free[a] * p + free[b]] = rinv[a * n + b]
++                placed[free[a] * p + free[b]] = rinv[a * n + b] + rinv[a * n + b]  # SABOTAGE w1116a-nlme-hinv-twice: 2 R^-1, the covariance's own matrix under 'R'
+         var left = List[Float64](length=p * p, fill=Float64(0.0))

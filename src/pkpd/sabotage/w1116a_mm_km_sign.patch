@@ -1,0 +1,10 @@
+diff --git a/pkpd/tangent_bodies.mojo b/pkpd/tangent_bodies.mojo
+--- a/pkpd/tangent_bodies.mojo
++++ b/pkpd/tangent_bodies.mojo
+@@ -122,5 +122,5 @@
+             var dflux = pk_q(pk_m(pk_m(vmax, km), dc), den2)
+             dflux = pk_a(dflux, pk_q(pk_m(c, prm[unsafe_offset=d0]), den))
+-            dflux = pk_s(dflux, pk_q(pk_m(pk_m(vmax, c), prm[unsafe_offset=d0 + 1]), den2))
++            dflux = pk_a(dflux, pk_q(pk_m(pk_m(vmax, c), prm[unsafe_offset=d0 + 1]), den2))  # SABOTAGE w1116a-mm-km-sign: added where it is taken away
+             f[unsafe_offset=gb + i0] = pk_s(f[unsafe_offset=gb + i0], dflux)
+         elif code == PK_TERM_IDR:

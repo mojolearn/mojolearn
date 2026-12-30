@@ -1,0 +1,10 @@
+diff --git a/pkpd/door_run.mojo b/pkpd/door_run.mojo
+--- a/pkpd/door_run.mojo
++++ b/pkpd/door_run.mojo
+@@ -253,5 +253,5 @@
+     if not two:
+         if which == 1:
+-            dk[unsafe_offset=kb + c + c * n] = k10 / v
++            dk[unsafe_offset=kb + c + c * n] = -(k10 / v)  # SABOTAGE w1116-catalogue-tangent-sign: the volume's sign
+         return
+     var q = p[unsafe_offset=pb + o + 2]

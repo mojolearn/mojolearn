@@ -12,7 +12,7 @@ from gaussian_process.gp_native_api import (
     GPCCombineRequest, GPThetaRequest, GPCholFactorRequest, GPCholSolveRequest, GP_CAP_FIT,
     GPCholLoadRequest, GP_CHOL_FACTOR, gp_chol_loaded_keep, gp_chol_loaded_at, GPCholLoaded,
     GPRPriorRequest, GPCLikelihoodRequest, GP_PRIOR_STD, GP_PRIOR_COVARIANCE,
-    GPKernelRequest, GPCOptimizeRequest, GP_KERNEL_DIAGONAL,
+    GPKernelRequest, GPCOptimizeRequest, GP_KERNEL_DIAGONAL, GP_KERNEL_HESSIAN,
     GP_CAP_POINTER, GP_CAP_OVR, GP_CAP_RESIDENT,
     GP_ROUTE_LIST, GP_ROUTE_POINTER, GP_ROUTE_RESIDENT,
 )
@@ -34,7 +34,7 @@ from gaussian_process.gp_grad_items import gp_free_count
 from gaussian_process.checks.kernels import gp_kernel_diag_varies
 from gaussian_process.gpr_prior import gpr_prior_cov_device, gpr_prior_sample_device, gpr_prior_std_device
 from gaussian_process.gpc_likelihood import gpc_likelihood_device
-from gaussian_process.gp_kernel_eval import gp_kernel_call_device, gp_kernel_diag_device
+from gaussian_process.gp_kernel_eval import gp_kernel_call_device, gp_kernel_diag_device, gp_kernel_hessian_device
 from gaussian_process.gpc_grad_items import gpc_likelihood_out, gpc_optimize_out
 from gaussian_process.gpc_optim import gpc_optimize_device
 from gaussian_process.gpr_resident import GPR_IDN_PTR, gpr_fit_ptr_device, gpr_predict_ptr_device
@@ -593,6 +593,10 @@ struct GPDeviceKernels(GPNativeKernels):
         var x = read_f32(r.source, max(0, r.rows * r.features))
         if r.what == GP_KERNEL_DIAGONAL:
             gp_kernel_diag_device(spec, x, r.rows, r.features, f32_ptr(r.dst))
+            return 0
+        if r.what == GP_KERNEL_HESSIAN:
+            gp_kernel_hessian_device(spec, x, r.rows, r.features, read_i32(r.free_flags, max(0, r.kernel.nodes)),
+                                     f32_ptr(r.dst))
             return 0
         var y = List[Float32]()
         if r.other != 0:

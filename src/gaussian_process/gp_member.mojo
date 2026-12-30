@@ -123,7 +123,7 @@ from gaussian_process.gp_schema import (  # lane w737
 )
 from gaussian_process.gp_leaf_cells import GP_K_DOT, GP_K_PAIRWISE, GP_K_POW
 from gaussian_process.gp_native_api import (
-    GPKernelRequest, GPCOptimizeRequest, GP_KERNEL_DIAGONAL, GP_KERNEL_MATRIX,
+    GPKernelRequest, GPCOptimizeRequest, GP_KERNEL_DIAGONAL, GP_KERNEL_HESSIAN, GP_KERNEL_MATRIX,
 )
 from kernel_methods.kernel_cells import PK_ADDITIVE_CHI2, PK_CHI2, PK_RBF
 from checks.numerics import identical_exp64
@@ -2803,10 +2803,13 @@ def _spec_export(slot: _Slot, call: _Call) raises:
 #   GP_QUERY_DIAG        x float32 m x d
 #   GP_QUERY_STATIONARY  nothing
 #   GP_QUERY_CLONE       option word 0 theta's length, then theta
+#   GP_QUERY_HESSIAN     x float32 m x d (lane w1116): the second derivatives of k(X, X) in theta, (m, m, F, F), kept
+#                        in the values' words (`_spec_hessian`)
 comptime GP_QUERY_KERNEL = 10
 comptime GP_QUERY_DIAG = 11
 comptime GP_QUERY_STATIONARY = 12
 comptime GP_QUERY_CLONE = 13
+comptime GP_QUERY_HESSIAN = 14
 comptime _KERNEL_WORDS = 4
 
 
@@ -2904,6 +2907,40 @@ def _spec_values(slot: _Slot, call: _Call, what: Int, other: Int, other_rows: In
                                        if compound and free > 0 else n)
 
 
+def _spec_hessian(slot: _Slot, call: _Call) raises:
+    """GP_QUERY_HESSIAN (lane w1116): the second derivatives of k(X, X) with respect to theta into `kernel_values`,
+    (n, n, F, F) with the two hyperparameter axes last (the rank-4 form of core/member_abi.mojo
+    MEMBER_STEPS_RANK4_SPAN). The provider makes its second kernel walk for this query alone
+    (gaussian_process/gp_hessian_cells.mojo); `__call__` is not changed by it."""
+    var route = call[].route
+    ref words = slot[].params
+    if Int(words[0]) == GP_SPEC_COMPOUND:
+        raise Error("ValueError: CompoundKernel has no hessian: ask each of its kernels")
+    var m = call[].x.rows
+    var d = call[].x.cols
+    var free = Int(words[3])
+    if free < 1:
+        raise Error("ValueError: hessian: the kernel has no free hyperparameter (every bound is \"fixed\"), so it "
+                    + "has no second derivative with respect to theta")
+    # filled (audit w1116a: was an uninitialised list, on the claim that the provider writes every word; a fill of the
+    # answer's own size, paid by this query alone, and no unsafe length)
+    var values = List[Float32](length=m * m * free * free, fill=Float32(0.0))
+    var table = GPKernelStorage()
+    var flags = List[Int32]()
+    var targets = List[Int]()
+    _ = _kernel_table(words, GP_SPEC_HEAD, Int(words[1]), Int(words[2]), table, flags, targets)
+    table.finish()
+    var driver = GPDriver(route.entry.call)
+    _ = driver.kernel_values(GPKernelRequest(
+        call[].x.data, 0, Int(values.unsafe_ptr()), 0, Int(flags.unsafe_ptr()), m, m, d, table.view(),
+        GP_KERNEL_HESSIAN))
+    _ = len(flags)  # read by the request through its address
+    _ = table^
+    slot[].kernel_values = values^
+    slot[].kernel_gradient = List[Float32]()
+    slot[].kernel_shape = [m, m * free * free, MEMBER_STEPS_RANK4_BASE - (m + free * MEMBER_STEPS_RANK4_SPAN)]
+
+
 def _side_by_side(parts: List[Float32], cells: Int, count: Int) -> List[Float32]:
     """`count` blocks of `cells` values, one after another, as cells x count: the layout of a CompoundKernel's answer."""
     var wide = List[Float32](unsafe_uninit_length=max(cells * count, 1))
@@ -2938,6 +2975,10 @@ def _spec_query(slot: _Slot, call: _Call) raises:
     if which == GP_QUERY_DIAG:
         _kernel_x(call)
         _spec_values(slot, call, GP_KERNEL_DIAGONAL, 0, 0, False)
+        return
+    if which == GP_QUERY_HESSIAN:
+        _kernel_x(call)
+        _spec_hessian(slot, call)
         return
     if which == GP_QUERY_STATIONARY:
         ref words = slot[].params

@@ -1,0 +1,10 @@
+diff --git a/mixedmodels/glmm_deriv_words.mojo b/mixedmodels/glmm_deriv_words.mojo
+--- a/mixedmodels/glmm_deriv_words.mojo
++++ b/mixedmodels/glmm_deriv_words.mojo
+@@ -215,5 +215,5 @@
+                 ex = dmul(z[unsafe_offset=j * q + dk], modes[unsafe_offset=mat + da])
+             var deta = dadd(ex, mmw_dot(zl, j * q, ws, du_at, q))
+-            var dv = dmul(rows[unsafe_offset=rb + _R_T], deta)
++            var dv = dmul(D64_ZERO, deta)  # SABOTAGE w1116a-glmm-curvature-third-dropped: the third cumulant left out of dH
+             for a in range(q):  # small-loop
+                 var dva = dmul(dv, zl[unsafe_offset=j * q + a])

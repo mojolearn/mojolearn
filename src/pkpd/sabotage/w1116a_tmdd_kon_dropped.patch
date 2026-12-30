@@ -1,0 +1,10 @@
+diff --git a/pkpd/tangent_bodies.mojo b/pkpd/tangent_bodies.mojo
+--- a/pkpd/tangent_bodies.mojo
++++ b/pkpd/tangent_bodies.mojo
+@@ -167,5 +167,5 @@
+             var x0v = x[unsafe_offset=xb + i0]
+             var x1v = x[unsafe_offset=xb + i1]
+-            var bd = pk_m(pk_m(prm[unsafe_offset=d0], x0v), x1v)
++            var bd = pk_m(pk_m(Float32(0), x0v), x1v)  # SABOTAGE w1116a-tmdd-kon-dropped: dkon x0 x1 left out
+             bd = pk_a(bd, pk_m(kon, pk_a(pk_m(x[unsafe_offset=sb + i0], x1v), pk_m(x0v, x[unsafe_offset=sb + i1]))))
+             bd = pk_s(bd, pk_m(prm[unsafe_offset=d0 + 1], x[unsafe_offset=xb + i2]))

@@ -7,6 +7,9 @@ ranges across the host cores) call these same functions over their own spans of 
 never waits on another and the two columns write the same words. No GPU import: both bindings compile this file."""
 from pkpd.bodies import FPtr, IPtr
 from pkpd.codes import PK_MMAX, PK_ERR_RECORD, PK_STAT_WORDS
+from pkpd.codes import (  # lane w1116: the tangent units
+    PK_METHOD_EXPM, PK_METHOD_RK45_TANGENT, PK_METHOD_BDF_TANGENT, PK_METHOD_EXPM_TANGENT, PK_TANGENT_PIV,
+)
 from pkpd.expm_bodies import pk_expm, pk_expm_affine
 from pkpd.engine import PkOptions, pk_subject_run
 
@@ -45,7 +48,15 @@ def pk_sim_unit[METHOD: Int](opt: PkOptions, rf: FPtr, ri: IPtr, off: IPtr, prm:
         for w in range(2, PK_STAT_WORDS):
             stat[unsafe_offset=s * PK_STAT_WORDS + w] = Int32(0)
         return
-    pk_subject_run[METHOD](opt, ws, s * words, piv, s * PK_MMAX, prm, s * nparams, spec, dmod, s * 4 * n, x0, s * n,
-                           rf, ri, r0, r1, dst, stat, s * PK_STAT_WORDS)
+    comptime if (METHOD == PK_METHOD_EXPM_TANGENT or METHOD == PK_METHOD_RK45_TANGENT
+                 or METHOD == PK_METHOD_BDF_TANGENT):
+        # lane w1116 (pkpd/codes.mojo THE TANGENT RUNS): pivots PK_TANGENT_PIV words a unit. The linear one is the
+        # linear propagator on the unit's 2 m x 2 m matrix: the engine's PK_METHOD_EXPM statements under its own code
+        # (pkpd/engine.mojo THE DOSE DIRECTIONS: what a dose gives the derivative's compartments)
+        pk_subject_run[METHOD](opt, ws, s * words, piv, s * PK_TANGENT_PIV, prm, s * nparams, spec, dmod, s * 4 * n,
+                               x0, s * n, rf, ri, r0, r1, dst, stat, s * PK_STAT_WORDS)
+    else:
+        pk_subject_run[METHOD](opt, ws, s * words, piv, s * PK_MMAX, prm, s * nparams, spec, dmod, s * 4 * n, x0,
+                               s * n, rf, ri, r0, r1, dst, stat, s * PK_STAT_WORDS)
 
 

@@ -119,6 +119,9 @@ comptime PROPHET_FLAT = 2
 #: the growth forms of op_prophet_fit and op_prophet_predict, 7780..7789 (sequence/dispatch.mojo)
 comptime OP_PROPHET_GROWTH_FIT = 7780
 comptime OP_PROPHET_GROWTH_PREDICT = 7781
+#: lane w1116: the objective's gradient at given parameters (`op_prophet_slope`), a linear trend's and the growth form
+comptime OP_PROPHET_SLOPE = 7782
+comptime OP_PROPHET_GROWTH_SLOPE = 7783
 comptime OP_PGR_FIRST = 7780
 comptime OP_PGR_LAST = 7789
 
@@ -854,6 +857,53 @@ def op_prophet_growth_fit(t: Int, a: Args):
     st(info, 1, r[0])
     st(info, 2, Float32(r[1]))
     st(info, 3, Float32(0.0))
+
+
+@always_inline
+def _prophet_slope[GROW: Bool](t: Int, a: Args):
+    """Series t: the gradient of the fit's objective (`prophet_fg`, minus the log posterior) at GIVEN parameters, for
+    the stationarity of a fit (lane w1116; asked by ProphetForecaster.objective_gradient, never by a fit). p0 y
+    [B, N]; p1 t [N]; p2 X [N, K]; p3 changepoints [S]; p4 prior scales [K]; p5 params [B, P] and p6 info [B, 4],
+    both READ (the fit's answer and its y scale, info's word 0); p7 scratch [B, stride], stride N, with GROW 2 N; p8
+    the gradient out [B, P], in params' order (growth, offset, each changepoint's delta, log sigma, each seasonal and
+    holiday coefficient). i0 N, i1 K, i2 S, i3 multiplicative, i4 stride; f0 tau; GROW: i6 the growth, p10 the
+    capacity and p11 the floor, as `op_prophet_growth_fit` reads them. y is scaled by the fit's own statements. The
+    Laplace prior's term is the fit's subgradient, sign(delta) / tau, 0 at a delta that is exactly 0. The points are
+    folded in their order by this one thread (`prophet_fg`): the same words on every column; the cooperative fit's
+    own folds differ from it in the last bits, which a stationarity measure does not read."""
+    var N = a.i0
+    var K = a.i1
+    var S = a.i2
+    var P = 3 + S + K
+    var ys = a.p7.unsafe_offset(t * a.i4)
+    var y = a.p0.unsafe_offset(t * N)
+    var scale = ld(a.p6, t * 4)
+    var d = ProphetData(a.p1, a.p2, a.p3, a.p4, N, K, S, a.f0, a.i3 != 0)
+    comptime if GROW:
+        var logistic = a.i6 == PROPHET_LOGISTIC
+        var cap = ys.unsafe_offset(a.i4 - N)
+        for i in range(N):
+            var yi = ld(y, i)
+            if logistic:
+                yi = sub(yi, ld(a.p11, i))
+            st(ys, i, div(yi, scale))
+            st(cap, i, div(sub(ld(a.p10, i), ld(a.p11, i)), scale) if logistic else Float32(0.0))
+        d.growth = a.i6
+        d.cap = cap
+    else:
+        for i in range(N):
+            st(ys, i, div(ld(y, i), scale))
+    _ = prophet_fg[GROW](d, ys, a.p5.unsafe_offset(t * P), a.p8.unsafe_offset(t * P))
+
+
+def op_prophet_slope(t: Int, a: Args):
+    """`_prophet_slope` of a linear trend."""
+    _prophet_slope[False](t, a)
+
+
+def op_prophet_growth_slope(t: Int, a: Args):
+    """`_prophet_slope` of a logistic or flat trend."""
+    _prophet_slope[True](t, a)
 
 
 def op_prophet_growth_predict(t: Int, a: Args):

@@ -1,0 +1,9 @@
+diff --git a/sequence/prophet.mojo b/sequence/prophet.mojo
+--- a/sequence/prophet.mojo
++++ b/sequence/prophet.mojo
+@@ -893,4 +893,4 @@
+     else:
+         for i in range(N):
+-            st(ys, i, div(ld(y, i), scale))
++            st(ys, i, ld(y, i))  # SABOTAGE w1116-prophet-slope-unscaled: y without the fit's scale
+     _ = prophet_fg[GROW](d, ys, a.p5.unsafe_offset(t * P), a.p8.unsafe_offset(t * P))

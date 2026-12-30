@@ -204,6 +204,301 @@ def pk_rate_rows(prm_address: Int, ka: Int, kshared: Bool, n: Int, nparams: Int,
     host_parallelize(kcopy, (s + per - 1) // per, 2 * s * nparams)
 
 
+# ---------------------------------------------------------------- lane w1116: the tangent units of `sensitivity`
+# simulate(sensitivity=...) runs the engine once more over one unit per (direction, subject) (pkpd/codes.mojo THE
+# TANGENT RUNS; pkpd/tangent_bodies.mojo). These passes lay the units out and read the answer back: once per call,
+# split over the host's cores, and reached only by a caller who asked.
+#: What a direction moves (the group `sensitivity` names; the direction's index d counts within it).
+comptime PK_DIR_INITIAL = 0    # initial amount d
+comptime PK_DIR_RATE = 1       # rate_matrix entry (d // m, d % m), the caller's row-major order
+comptime PK_DIR_TERM = 2       # word d of the terms' parameters, in the terms' order
+comptime PK_DIR_CATALOGUE = 3  # parameter d of a one- or two-compartment model, the estimator's order
+comptime PK_DIR_THREE = 4      # parameter d of the three-compartment model, the closed form's order (CL .. V3, KA)
+comptime PK_DIR_GIVEN = 5      # the caller's own direction rows: unit u's dK and dterms at given[u given_w ..] (a
+                               # model built from other parameters: pharmadev's PBPK, pharmadev/door_run.mojo)
+comptime PK_DIR_BIO = 6        # compartment d's bioavailability (lane w1116c: the engine's dose directions; K and the
+comptime PK_DIR_LAG = 7        # terms do not move), compartment d's lag time,
+comptime PK_DIR_MRATE = 8      # its modelled rate and its modelled duration (audit w1116a). THE FOUR ARE CONSECUTIVE IN
+comptime PK_DIR_MDUR = 9       # THE DOSE MODIFIERS' BLOCK ORDER: block b's direction is PK_DIR_BIO + b (`pk_tangent_units`)
+
+
+def pk_catalogue_tangent(code: Int, p: MutPointer[Float32, MutAnyOrigin], pb: Int, n: Int, d: Int,
+                         dk: MutPointer[Float32, MutAnyOrigin], kb: Int):
+    """The derivative of `pk_catalogue_fill`'s rate matrix with respect to its parameter d (the estimator's order: an
+    oral model's KA first, then CL, V and for two compartments Q, V2), n x n column-major at dk[kb ..]. With
+    k10 = CL / V, k12 = Q / V, k21 = Q / V2 and c the central compartment:
+        KA:  K[0, 0] = -ka, K[c, 0] = ka                      -> -1, +1
+        CL:  K[c, c] = -(k10 + k12)                           -> -1 / V
+        V:   K[c, c], K[c + 1, c] = k12                       -> (k10 + k12) / V, -k12 / V
+        Q:   K[c, c], K[c, c + 1] = k21, K[c + 1, c], K[c + 1, c + 1] = -k21
+                                                              -> -1 / V, 1 / V2, 1 / V, -1 / V2
+        V2:  K[c, c + 1], K[c + 1, c + 1]                     -> -k21 / V2, k21 / V2
+    Quotients and one sum, as the fill's own (no product a compiler could fuse)."""
+    for k in range(n * n):  # small-loop(states: the n x n matrix, n <= 3)
+        dk[unsafe_offset=kb + k] = Float32(0)
+    var o = 1 if code == PK_CAT_ONE_ORAL or code == PK_CAT_TWO_ORAL else 0
+    var c = o
+    var two = code == PK_CAT_TWO or code == PK_CAT_TWO_ORAL
+    var cl = p[unsafe_offset=pb + o]
+    var v = p[unsafe_offset=pb + o + 1]
+    var k10 = cl / v
+    if o == 1 and d == 0:
+        dk[unsafe_offset=kb + 0 + 0 * n] = Float32(-1.0)
+        dk[unsafe_offset=kb + c + 0 * n] = Float32(1.0)
+        return
+    var which = d - o   # 0 CL, 1 V, 2 Q, 3 V2
+    if which == 0:
+        dk[unsafe_offset=kb + c + c * n] = -(Float32(1.0) / v)
+        return
+    if not two:
+        if which == 1:
+            dk[unsafe_offset=kb + c + c * n] = k10 / v
+        return
+    var q = p[unsafe_offset=pb + o + 2]
+    var v2 = p[unsafe_offset=pb + o + 3]
+    var k12 = q / v
+    var k21 = q / v2
+    if which == 1:
+        dk[unsafe_offset=kb + c + c * n] = (k10 + k12) / v
+        dk[unsafe_offset=kb + (c + 1) + c * n] = -(k12 / v)
+    elif which == 2:
+        dk[unsafe_offset=kb + c + c * n] = -(Float32(1.0) / v)
+        dk[unsafe_offset=kb + c + (c + 1) * n] = Float32(1.0) / v2
+        dk[unsafe_offset=kb + (c + 1) + c * n] = Float32(1.0) / v
+        dk[unsafe_offset=kb + (c + 1) + (c + 1) * n] = -(Float32(1.0) / v2)
+    elif which == 3:
+        dk[unsafe_offset=kb + c + (c + 1) * n] = -(k21 / v2)
+        dk[unsafe_offset=kb + (c + 1) + (c + 1) * n] = k21 / v2
+
+
+def pk_three_matrix(p: MutPointer[Float32, MutAnyOrigin], pb: Int, n: Int, d: Int,
+                    k: MutPointer[Float32, MutAnyOrigin], kb: Int):
+    """The three-compartment model's system matrix (pkpd/linear3_bodies.mojo `pk3_setup`'s A: n = 3 the IV route, 4
+    the oral one with the depot first), or with d >= 0 its derivative with respect to parameter d of the closed
+    form's row (0 CL, 1 V1, 2 Q2, 3 V2, 4 Q3, 5 V3, 6 KA), n x n column-major at k[kb ..]. With k10 = CL / V1,
+    k12 = Q2 / V1, k21 = Q2 / V2, k13 = Q3 / V1, k31 = Q3 / V3 and c the central compartment:
+        A[c, c] = -(k10 + k12 + k13), A[c, c + 1] = k21, A[c, c + 2] = k31, A[c + 1, c] = k12, A[c + 1, c + 1] = -k21,
+        A[c + 2, c] = k13, A[c + 2, c + 2] = -k31; oral: A[0, 0] = -KA, A[1, 0] = KA.
+    The sensitivities of this model are those of this linear system, the function its closed form evaluates."""
+    for w in range(n * n):  # small-loop(states: the n x n matrix, n <= 4)
+        k[unsafe_offset=kb + w] = Float32(0)
+    var c = 1 if n == 4 else 0
+    var cl = p[unsafe_offset=pb + 0]
+    var v1 = p[unsafe_offset=pb + 1]
+    var q2 = p[unsafe_offset=pb + 2]
+    var v2 = p[unsafe_offset=pb + 3]
+    var q3 = p[unsafe_offset=pb + 4]
+    var v3 = p[unsafe_offset=pb + 5]
+    var k10 = cl / v1
+    var k12 = q2 / v1
+    var k21 = q2 / v2
+    var k13 = q3 / v1
+    var k31 = q3 / v3
+    if d < 0:
+        k[unsafe_offset=kb + c + c * n] = -((k10 + k12) + k13)
+        k[unsafe_offset=kb + c + (c + 1) * n] = k21
+        k[unsafe_offset=kb + c + (c + 2) * n] = k31
+        k[unsafe_offset=kb + (c + 1) + c * n] = k12
+        k[unsafe_offset=kb + (c + 1) + (c + 1) * n] = -k21
+        k[unsafe_offset=kb + (c + 2) + c * n] = k13
+        k[unsafe_offset=kb + (c + 2) + (c + 2) * n] = -k31
+        if n == 4:
+            var ka = p[unsafe_offset=pb + 6]
+            k[unsafe_offset=kb + 0] = -ka
+            k[unsafe_offset=kb + 1] = ka
+        return
+    if d == 0:    # CL
+        k[unsafe_offset=kb + c + c * n] = -(Float32(1.0) / v1)
+    elif d == 1:  # V1
+        k[unsafe_offset=kb + c + c * n] = ((k10 + k12) + k13) / v1
+        k[unsafe_offset=kb + (c + 1) + c * n] = -(k12 / v1)
+        k[unsafe_offset=kb + (c + 2) + c * n] = -(k13 / v1)
+    elif d == 2:  # Q2
+        k[unsafe_offset=kb + c + c * n] = -(Float32(1.0) / v1)
+        k[unsafe_offset=kb + c + (c + 1) * n] = Float32(1.0) / v2
+        k[unsafe_offset=kb + (c + 1) + c * n] = Float32(1.0) / v1
+        k[unsafe_offset=kb + (c + 1) + (c + 1) * n] = -(Float32(1.0) / v2)
+    elif d == 3:  # V2
+        k[unsafe_offset=kb + c + (c + 1) * n] = -(k21 / v2)
+        k[unsafe_offset=kb + (c + 1) + (c + 1) * n] = k21 / v2
+    elif d == 4:  # Q3
+        k[unsafe_offset=kb + c + c * n] = -(Float32(1.0) / v1)
+        k[unsafe_offset=kb + c + (c + 2) * n] = Float32(1.0) / v3
+        k[unsafe_offset=kb + (c + 2) + c * n] = Float32(1.0) / v1
+        k[unsafe_offset=kb + (c + 2) + (c + 2) * n] = -(Float32(1.0) / v3)
+    elif d == 5:  # V3
+        k[unsafe_offset=kb + c + (c + 2) * n] = -(k31 / v3)
+        k[unsafe_offset=kb + (c + 2) + (c + 2) * n] = k31 / v3
+    elif d == 6 and n == 4:  # KA (the IV route does not read it: its derivative is 0)
+        k[unsafe_offset=kb + 0] = Float32(-1.0)
+        k[unsafe_offset=kb + 1] = Float32(1.0)
+
+
+def pk_tangent_units(group: Int, three: Bool, code: Int, ka_first: Bool, linear: Bool, m: Int, s: Int, dirs: Int,
+                     base_address: Int, base_stride: Int, given_address: Int, given_w: Int, dmod_address: Int,
+                     x0_address: Int, row_address: Int, row_stride: Int, tdmod_address: Int, tx0_address: Int,
+                     half: Int):
+    """The tangent units' parameter rows, dose modifiers and initial states: unit u = d s + i is subject i along
+    direction d of `group` (PK_DIR_*), 2 m states.
+    The subject's K: the first m m words of its row at base[i base_stride ..] (column-major), or with `three` the
+    matrix of its closed-form row there (`pk_three_matrix`). dK by the group: one entry 1 (PK_DIR_RATE), the
+    catalogue's derivative (PK_DIR_CATALOGUE, from the subject's parameters at given[i given_w ..]), the closed
+    form's (PK_DIR_THREE; `ka_first`: the caller's order is KA, CL .. V3), else 0.
+    `linear` (the unit runs as PK_METHOD_EXPM_TANGENT): the row is the 2 m x 2 m matrix [[K, 0], [dK, K]],
+    column-major, row_stride = 4 m m. Else (an ODE method): the subject's row (K and the terms' parameters: the
+    first `half` words of its base row, which lies at the stride base_stride) and then the direction's (dK and the
+    terms' dparameters: word d is 1 for PK_DIR_TERM; the caller's own words for PK_DIR_GIVEN), row_stride = 2 half.
+    Dose modifiers (4 blocks of 2 m a unit): the subject's own for the amounts; in the words of the derivative's
+    compartments, which no record doses, the direction of the modifiers: 1 at bioavailability d (PK_DIR_BIO), at
+    lag time d (PK_DIR_LAG), at modelled rate d (PK_DIR_MRATE) or at modelled duration d (PK_DIR_MDUR), 0 everywhere
+    else (pkpd/engine.mojo THE DOSE DIRECTIONS). Initial states: the subject's, then e_d for
+    PK_DIR_INITIAL, else 0. Units are split over the host's cores (each writes its own rows)."""
+    var base = _F32A(unsafe_from_address=base_address)      # read only
+    var given = _F32A(unsafe_from_address=given_address)    # read only (0 unless PK_DIR_CATALOGUE)
+    var dmod = _F32A(unsafe_from_address=dmod_address)      # read only
+    var x0 = _F32A(unsafe_from_address=x0_address)          # read only
+    var row = _F32A(unsafe_from_address=row_address)
+    var tdmod = _F32A(unsafe_from_address=tdmod_address)
+    var tx0 = _F32A(unsafe_from_address=tx0_address)
+    var units = dirs * s
+    var per = PK_SUBJECTS_PER_TASK
+    var tasks = (units + per - 1) // per
+    var mm = m * m
+    var n2 = 2 * m
+    # one unit's K and dK, 2 m m words a task
+    var scratch = List[Float32](length=max(tasks, 1) * 2 * mm, fill=Float32(0))
+    var sp = _F32A(unsafe_from_address=Int(scratch.unsafe_ptr()))
+
+    def fill(task: Int) {imm base, imm given, imm dmod, imm x0, imm row, imm tdmod, imm tx0, imm sp, imm group,
+                         imm three, imm code, imm ka_first, imm linear, imm m, imm s, imm units, imm per, imm mm,
+                         imm n2, imm base_stride, imm given_w, imm row_stride, imm half}:
+        var kat = task * 2 * mm
+        var dat = kat + mm
+        for u in range(task * per, min(units, (task + 1) * per)):  # the task's units
+            var d = u // s
+            var i = u % s
+            # K and dK of this unit
+            if three:
+                pk_three_matrix(base, i * base_stride, m, -1, sp, kat)
+            else:
+                for w in range(mm):  # small-loop(states: the subject's m x m matrix)
+                    sp[unsafe_offset=kat + w] = base[unsafe_offset=i * base_stride + w]
+            for w in range(mm):  # small-loop(states: dK, 0 unless the group moves K)
+                sp[unsafe_offset=dat + w] = Float32(0)
+            if group == PK_DIR_RATE:
+                sp[unsafe_offset=dat + (d // m) + (d % m) * m] = Float32(1.0)
+            elif group == PK_DIR_CATALOGUE:
+                pk_catalogue_tangent(code, given, i * given_w, m, d, sp, dat)
+            elif group == PK_DIR_THREE:
+                var dd = d
+                if ka_first:
+                    dd = 6 if d == 0 else d - 1
+                pk_three_matrix(base, i * base_stride, m, dd, sp, dat)
+            elif group == PK_DIR_GIVEN:
+                for w in range(mm):  # small-loop(states: the caller's dK of this unit)
+                    sp[unsafe_offset=dat + w] = given[unsafe_offset=u * given_w + w]
+            var rb = u * row_stride
+            if linear:
+                for c in range(m):  # small-loop(states: the 2 m x 2 m matrix's four blocks, by column)
+                    for r in range(m):  # small-loop(states: one column's rows)
+                        var kv = sp[unsafe_offset=kat + r + c * m]
+                        row[unsafe_offset=rb + r + c * n2] = kv
+                        row[unsafe_offset=rb + m + r + c * n2] = sp[unsafe_offset=dat + r + c * m]
+                        row[unsafe_offset=rb + r + (m + c) * n2] = Float32(0)
+                        row[unsafe_offset=rb + m + r + (m + c) * n2] = kv
+            else:
+                for w in range(half):  # small-loop(the subject's row: K and the terms' parameters)
+                    row[unsafe_offset=rb + w] = base[unsafe_offset=i * base_stride + w]
+                    row[unsafe_offset=rb + half + w] = Float32(0)
+                for w in range(mm):  # small-loop(states: dK)
+                    row[unsafe_offset=rb + half + w] = sp[unsafe_offset=dat + w]
+                if group == PK_DIR_TERM:
+                    row[unsafe_offset=rb + half + mm + d] = Float32(1.0)
+                elif group == PK_DIR_GIVEN:
+                    for w in range(mm, half):  # small-loop(the caller's dterms of this unit)
+                        row[unsafe_offset=rb + half + w] = given[unsafe_offset=u * given_w + w]
+            for b in range(4):  # small-loop(the four dose modifiers)
+                for k in range(m):  # small-loop(states)
+                    tdmod[unsafe_offset=u * 4 * n2 + b * n2 + k] = dmod[unsafe_offset=i * 4 * m + b * m + k]
+                    # the derivative's compartments: THE DIRECTION of the dose modifiers (pkpd/engine.mojo THE DOSE
+                    # DIRECTIONS), 1 at the compartment a dose direction asks and 0 everywhere else
+                    # (block b of F, ALAG, R, D is the group PK_DIR_BIO + b)
+                    tdmod[unsafe_offset=u * 4 * n2 + b * n2 + m + k] = (
+                        Float32(1.0) if k == d and group == PK_DIR_BIO + b else Float32(0))
+            for k in range(m):  # small-loop(states)
+                tx0[unsafe_offset=u * n2 + m + k] = Float32(1.0) if group == PK_DIR_INITIAL and k == d else Float32(0)
+                tx0[unsafe_offset=u * n2 + k] = x0[unsafe_offset=i * m + k]
+
+    host_parallelize(fill, tasks, units * (4 * mm + half + 10 * m))
+    _ = len(scratch)  # written by every task above
+
+
+def pk_tangent_columns(columns_f: Int, columns_i: Int, rows: Int, dirs: Int, tiled_f: Int, tiled_i: Int):
+    """The record columns of the tangent units: each given column of `rows` values (a block of four addresses of
+    float32 columns and four of int32 ones; 0: not given, left as it is) repeated `dirs` times, direction d's records
+    at [d rows, (d + 1) rows) of the column at tiled_f[k] / tiled_i[k] (their addresses, written by the caller for
+    the given columns). Split over the host's cores by record."""
+    var cf = MutPointer[Int, MutAnyOrigin](unsafe_from_address=columns_f)
+    var ci = MutPointer[Int, MutAnyOrigin](unsafe_from_address=columns_i)
+    var tf = MutPointer[Int, MutAnyOrigin](unsafe_from_address=tiled_f)
+    var ti = MutPointer[Int, MutAnyOrigin](unsafe_from_address=tiled_i)
+    var chunk = PK_PACK_CHUNK
+    var total = rows * dirs
+    var tasks = (total + chunk - 1) // chunk
+
+    def tile(task: Int) {imm cf, imm ci, imm tf, imm ti, imm rows, imm total, imm chunk}:
+        for k in range(4):  # small-loop(the four float32 columns, then the four int32 ones)
+            var src_f = cf[unsafe_offset=k]
+            if src_f != 0:
+                var sfp = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=src_f)
+                var dfp = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=tf[unsafe_offset=k])
+                for r in range(task * chunk, min(total, (task + 1) * chunk)):  # the task's records
+                    dfp[unsafe_offset=r] = sfp[unsafe_offset=r % rows]
+            var src_i = ci[unsafe_offset=k]
+            if src_i != 0:
+                var sip = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=src_i)
+                var dip = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=ti[unsafe_offset=k])
+                for r in range(task * chunk, min(total, (task + 1) * chunk)):  # the task's records
+                    dip[unsafe_offset=r] = sip[unsafe_offset=r % rows]
+
+    host_parallelize(tile, tasks, 8 * total)
+
+
+def pk_tangent_offsets(offsets_address: Int, s: Int, rows: Int, dirs: Int, unit_offsets_address: Int):
+    """The first record of every tangent unit (dirs s + 1 words): unit d s + i starts at d rows + offsets[i]; the
+    last word is dirs rows."""
+    var ofp = _I32A(unsafe_from_address=offsets_address)
+    var uop = _I32A(unsafe_from_address=unit_offsets_address)
+    var units = dirs * s
+    var per = PK_SUBJECTS_PER_TASK
+    var tasks = (units + per - 1) // per
+
+    def place(task: Int) {imm ofp, imm uop, imm s, imm rows, imm units, imm per}:
+        for u in range(task * per, min(units, (task + 1) * per)):  # the task's units
+            uop[unsafe_offset=u] = Int32((u // s) * rows) + ofp[unsafe_offset=u % s]
+
+    host_parallelize(place, tasks, 2 * units)
+    uop[unsafe_offset=units] = Int32(dirs * rows)
+
+
+def pk_tangent_pack(amounts_address: Int, rows: Int, m: Int, dirs: Int, dst_address: Int):
+    """The answer: sensitivities[r, i, d] = the tangent run's state m + i of record d rows + r (its amounts are
+    (dirs rows, 2 m); the answer is (rows, m, dirs), row-major). Split over the host's cores by record."""
+    var src = _F32A(unsafe_from_address=amounts_address)  # read only
+    var dst = _F32A(unsafe_from_address=dst_address)
+    var chunk = PK_PACK_CHUNK
+    var tasks = (rows + chunk - 1) // chunk
+    var n2 = 2 * m
+
+    def pack(task: Int) {imm src, imm dst, imm rows, imm m, imm dirs, imm chunk, imm n2}:
+        for r in range(task * chunk, min(rows, (task + 1) * chunk)):  # the task's records
+            for i in range(m):  # small-loop(states)
+                for d in range(dirs):  # small-loop(directions: the group's parameters)
+                    dst[unsafe_offset=(r * m + i) * dirs + d] = src[unsafe_offset=(d * rows + r) * n2 + m + i]
+
+    host_parallelize(pack, tasks, rows * m * dirs)
+
+
 def pk_pack_subjects(stats_address: Int, offsets_address: Int, count_address: Int, starts_address: Int, s: Int):
     """The four statistics arrays (nfev, njev, nlu, nsteps; their data addresses at `count_address`, 4 Ints) and
     the subjects' first records, written in one pass over the subjects split over the host's cores (lane

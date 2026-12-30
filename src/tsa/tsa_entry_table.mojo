@@ -26,9 +26,14 @@ same words before the call).
   TSA_OP_FLAGS             -                                   -> TSA_HAS_* bits
   TSA_OP_VENDOR            -                                   -> 0 CPU, 1 Metal, 2 CUDA, 3 HIP
   TSA_OP_MODE              -                                   -> 1 identical, 0 fast
-  TSA_OP_HW_FIT            a [data, comps, stats, flags]
+  TSA_OP_HW_FIT            a [data, comps, stats, flags] or (lane w1116) a [data, comps, stats, flags, initial]
                            p [n, batch, frequency, start_periods, init_method, seasonal]
                            f [eps]                             -> components_len
+                           (initial, asked only for the attribute initial_state_: (frequency + 2) * batch float32, the
+                           state the recurrence starts from, state-major [k * batch + s]: k 0 the level, 1 the trend,
+                           2 + j the season of phase j. The estimated fit's own chosen l0, b0 and s_0 .. s_(f-1), at
+                           t = 0; the heuristic fit's seeds, from which its recurrence starts at t = frequency. A
+                           request of four addresses is the fit it was: nothing more is computed, copied or kept.)
   TSA_OP_HW_FORECAST       a [comps, out]
                            p [n, batch, frequency, h, seasonal]            -> h * batch
   TSA_OP_HW_PREDICT        a [comps, out]
@@ -126,6 +131,9 @@ def tsa_ops_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         # lane gd-resident-2: the optional [scope block, layout] pair of a
         # GPU request inside `resident()` (bindings/tsa_public_native_door.mojo)
         want_p = np
+    if operation == TSA_OP_HW_FIT and na == want_a + 1:
+        # lane w1116: the optional fifth address `initial` of a fit asked for its start states (the layout note above)
+        want_a = na
     if na != want_a or np != want_p or nf != want_f:
         raise Error("tsa ops: request spans differ from operation " + String(operation))
 

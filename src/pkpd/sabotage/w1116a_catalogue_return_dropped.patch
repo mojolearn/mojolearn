@@ -1,0 +1,10 @@
+diff --git a/pkpd/door_run.mojo b/pkpd/door_run.mojo
+--- a/pkpd/door_run.mojo
++++ b/pkpd/door_run.mojo
+@@ -264,5 +264,5 @@
+     elif which == 2:
+         dk[unsafe_offset=kb + c + c * n] = -(Float32(1.0) / v)
+-        dk[unsafe_offset=kb + c + (c + 1) * n] = Float32(1.0) / v2
++        dk[unsafe_offset=kb + c + (c + 1) * n] = Float32(0)  # SABOTAGE w1116a-catalogue-return-dropped: the return's derivative in Q left out
+         dk[unsafe_offset=kb + (c + 1) + c * n] = Float32(1.0) / v
+         dk[unsafe_offset=kb + (c + 1) + (c + 1) * n] = -(Float32(1.0) / v2)

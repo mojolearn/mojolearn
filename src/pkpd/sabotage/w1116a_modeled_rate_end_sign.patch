@@ -1,0 +1,9 @@
+diff --git a/pkpd/engine.mojo b/pkpd/engine.mojo
+--- a/pkpd/engine.mojo
++++ b/pkpd/engine.mojo
+@@ -662,4 +662,4 @@
+                 status = _push_stream(e, ws, drate, end, mh + c)
+                 if status == PK_OK:
+-                    status = _push_stream(e, ws, -pk_m(dd, drate), end, e.n + mh + c)
++                    status = _push_stream(e, ws, pk_m(dd, drate), end, e.n + mh + c)  # SABOTAGE w1116a-modeled-rate-end-sign: owed with its sign turned
+             if ddur != Float32(0) and rate == Float32(-2.0) and status == PK_OK:

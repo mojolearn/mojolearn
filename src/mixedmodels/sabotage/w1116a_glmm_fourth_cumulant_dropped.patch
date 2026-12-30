@@ -1,0 +1,9 @@
+diff --git a/mixedmodels/glmm_deriv_words.mojo b/mixedmodels/glmm_deriv_words.mojo
+--- a/mixedmodels/glmm_deriv_words.mojo
++++ b/mixedmodels/glmm_deriv_words.mojo
+@@ -93,4 +93,4 @@
+         return dsub(v, dmul(dfrom_int(6), dmul(v, v)))
+     if family == MMW_FAMILY_POISSON:
+-        return v
++        return D64_ZERO  # SABOTAGE w1116a-glmm-fourth-cumulant-dropped: the Poisson family's fourth cumulant read as 0
+     return D64_ZERO
