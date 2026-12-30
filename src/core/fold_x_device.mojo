@@ -121,27 +121,29 @@ def fold_x_part_home(ctx: DeviceContext, word: Int, first: Int, words: Int, dst:
     _ = held^
 
 
-def fold_x_store_into(ctx: DeviceContext, x_word: Int, src: DeviceBuffer[DType.float32], words: Int) raises:
+def fold_x_store_into[T: DType, //](ctx: DeviceContext, x_word: Int, src: DeviceBuffer[T], words: Int) raises:
     """`src`'s first `words` words into the slot a negative word names (an
     addition, lane vdf-scope-linear4); waits."""
     var store = FOLD_X_STORE.get_or_create_ptr()
     store[].store_from(ctx, fold_x_slot(x_word), src, words)  # (waits)
 
 
-def fold_x_emit(ctx: DeviceContext, src: DeviceBuffer[DType.float32], dst_word: Int, words: Int) raises:
+def fold_x_emit[T: DType, //](ctx: DeviceContext, src: DeviceBuffer[T], dst_word: Int, words: Int) raises:
     """THE DEVICE HAND-OFF's one output form (lane w29-device-io; core/member_abi.mojo): an entry's result `src`
     (its first `words` words) to the caller's `dst_word` where the entry downloaded it before: a host address gets
     the old download, a NEGATIVE word (a hand-off slot of the fold store, `fold_x_word(slot)`) one device-to-device
     copy into that slot, on the entry's context. Waits either way, as the download did (the entry's buffers may be
-    released after this returns, and the caller's next step reads the slot). One compare added to a host download."""
+    released after this returns, and the caller's next step reads the slot). One compare added to a host download.
+    T, a four-byte type: float32 rows, or a prediction's codes (MEMBER_DEVICE_DST_CODES), copied between integer views:
+    no code is loaded as a float (lane w1132b)."""
     if words <= 0:
         ctx.synchronize()
         return
     if dst_word < 0:
         fold_x_store_into(ctx, dst_word, src, words)  # copy_from, then synchronize
         return
-    ctx.enqueue_copy(dst_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst_word),
-                     src_buf=src.create_sub_buffer[DType.float32](0, words))
+    ctx.enqueue_copy(dst_ptr=MutPointer[Scalar[T], MutUntrackedOrigin](unsafe_from_address=dst_word),
+                     src_buf=src.create_sub_buffer[T](0, words))
     ctx.synchronize()
 
 

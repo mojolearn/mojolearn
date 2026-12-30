@@ -282,6 +282,9 @@ from core.member_abi import MEMBER_DEVICE_Y_FIT
 from core.member_abi import MEMBER_DEVICE_X_STEP  # lane w1132: a y bit that speaks of a partial_fit alone
 from core.member_device_io import member_handoff_home, member_words_view
 from core.member_device_io import MemberAnswer, member_handoff_route  # lane w1132: an answer that stays on the device
+from core.member_abi import (  # lane w1132b: a predict's labels made on the device (`_codes_op`)
+    MEMBER_CODES_OF_DECISION, MEMBER_CODES_OF_PROBA, MEMBER_DEVICE_DST_CODES, MEMBER_DEVICE_DST_PREDICT, MEMBER_OP_DECISION,
+)
 from core.member_device_io import member_device_x  # lane w1108: a partial_fit's X, y and weights in slots
 from core.member_partial_there import (
     handed_partial_classes, handed_partial_indicator, handed_partial_labels, handed_partial_outputs,
@@ -3243,7 +3246,9 @@ def _apply(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut cal
         call.param_count = len(options)
     # a PREDICT-op family query (predict_log_proba, GPC latent) writes floats, never class codes (lane M-GP R1-4); a
     # label transformer's INVERSE_TRANSFORM writes codes the door decodes into its labels (audit-p3-m-prep SN3)
-    var decoded = ((labels and operation == MEMBER_OP_PREDICT and (call.flags & MEMBER_FAMILY_QUERY) == 0)
+    # (lane w1132b: codes asked into a slot stay codes: `_labels_there` reads the labels through them on the device)
+    var decoded = ((labels and operation == MEMBER_OP_PREDICT and (call.flags & MEMBER_FAMILY_QUERY) == 0
+                    and call.dst.home != MEMBER_HOME_HANDOFF)
                    or (label_transform and operation == MEMBER_OP_INVERSE_TRANSFORM))
     member_host_sparse_dst_open(call, sp_held)  # a transform whose result has X's structure (one Bool otherwise)
     var said = MEMBER_DTYPE_UNSAID
@@ -4197,13 +4202,78 @@ def member_answers_there(plan: MemberPlan, state: Int, operation: Int) raises ->
     return member_device_dst(member_host_mask(plan, state), operation) and member_handoff_route(plan.route)
 
 
+def _codes_op(plan: MemberPlan, record: MemberSchemaRecord, state: Int, plain: Bool, mut width: Int) raises -> Int:
+    """Which operation says a prediction's integers on the device (lane w1132b): MEMBER_OP_PREDICT where the state writes them
+    into an int32 slot (MEMBER_DEVICE_DST_CODES); MEMBER_OP_DECISION or MEMBER_OP_PREDICT_PROBA, `width` numbers a row, where
+    it leaves those rows in a slot and its codes are read off them (MEMBER_CODES_OF_*); -1: neither. `plain`: the call names
+    no keyword of predict, which the other two would not read. One capability question, one more of the width."""
+    var mask = member_host_mask(plan, state)
+    if not member_handoff_route(plan.route):
+        return -1
+    if (mask & MEMBER_DEVICE_DST_CODES) != 0:
+        return MEMBER_OP_PREDICT
+    if ((mask & MEMBER_DEVICE_DST_PREDICT) == 0 or (mask & (MEMBER_CODES_OF_DECISION | MEMBER_CODES_OF_PROBA)) == 0
+            or not plain or len(record.pending_ops) > 0 or record.call_refusal.byte_length() > 0
+            or len(record.call_scoped_texts) > 0):  # (a refusal that names its method names predict)
+        return -1
+    var op = MEMBER_OP_DECISION if (mask & MEMBER_CODES_OF_DECISION) != 0 else MEMBER_OP_PREDICT_PROBA
+    var ask = member_call_of(plan, state)
+    width = max(member_outputs_of(plan, ask, op), 1)
+    # (one column of probabilities is a fit on rows of one class, whose code is 0: not a sign, as one decision is)
+    return op if op == MEMBER_OP_DECISION or width > 1 else -1
+
+
+def _labels_there(plan: MemberPlan, record: MemberSchemaRecord, op: Int, width: Int, mut call: MemberCall,
+                  keys: List[String], values: List[SchemaValue], rows: Int, cols: Int, dtype: Int, vector: Bool,
+                  var name: String, mut kept: List[ResultArray]) raises:
+    """A labelled predict's answer, rows x cols labels of `dtype`, as a device field (lane w1132b): the member's int32 codes, or
+    the scores they are read off (`op`, `width`: `_codes_op`), in a slot of this call's own, and the fit's labels read
+    through them on the device (core/member_device_io.mojo `MemberAnswer.labels_of`). Only the table of the classes goes up.
+    Before, the codes came to the host, were decoded there and went up again at the next operation that read them."""
+    var outputs = len(record.labels)
+    var classes = 0
+    for j in range(outputs):  # small-loop(the outputs: one, or a few)
+        classes = max(classes, record.labels[j].count())
+    var words = member_dtype_bytes(dtype) // 4
+    # each column's labels in the answer's own type, by the one decode of a host predict, of the codes 0, 1, ..
+    var each = List[Int32](capacity=classes)
+    for c in range(classes):  # small-loop(the classes)
+        each.append(Int32(c))
+    var table = List[Int32](length=cols * classes * words, fill=Int32(0))
+    for j in range(cols):  # small-loop(the outputs, or a sequence's steps)
+        ref labels = record.labels[j if outputs > 1 else 0]
+        member_labels_decode_rows(labels, Int(each.unsafe_ptr()), Int(table.unsafe_ptr()) + 4 * j * classes * words, dtype,
+                                  labels.count(), 1, False, MEMBER_I32)
+    _ = len(each)  # read through its address above
+    var scores = op != MEMBER_OP_PREDICT
+    var answer = MemberAnswer(plan.route, rows, cols, dtype)
+    var said = member_handoff_new(plan.route, rows, width, MEMBER_F32) if scores else (
+        member_handoff_new(plan.route, rows, cols, MEMBER_I32))
+    var unused = List[ResultArray]()
+    var known = False
+    call.dst = said.view()
+    try:
+        member_host_call(plan, record, op, call, keys, values, MemberMatrix(), unused, False, not scores)
+        known = answer.labels_of(said, scores, table, classes)
+    finally:
+        call.dst = MemberMatrix()
+        member_handoff_free(said)
+    if not known:
+        raise Error("mojolearn: internal error (please report it): a " + record.name + "'s predict named a class its fit "
+                    + "did not see")
+    var shape: List[Int] = [rows]
+    if not vector:
+        shape.append(cols)
+    kept.append(answer.field(name^, shape))
+
+
 def _answered_there(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut call: MemberCall, keys: List[String],
                     values: List[SchemaValue], rows: Int, cols: Int, vector: Bool, var name: String,
-                    mut kept: List[ResultArray]) raises:
-    """The call's one float32 answer, rows x cols (`vector`: rows), written by the member into the RESULT's own device words
-    (core/member_device_io.mojo `MemberAnswer`) and kept as its device field. Before (lane w1132), an estimator's answer
-    came to a host buffer and went up again at the next operation that read it."""
-    var answer = MemberAnswer(plan.route, rows, cols)
+                    mut kept: List[ResultArray], dtype: Int = MEMBER_F32) raises:
+    """The call's one answer, rows x cols float32 or int32 words (`vector`: rows), written by the member into the RESULT's own
+    device words (core/member_device_io.mojo `MemberAnswer`) and kept as its device field. Before (lane w1132), an
+    estimator's answer came to a host buffer and went up again at the next operation that read it."""
+    var answer = MemberAnswer(plan.route, rows, cols, dtype)
     var unused = List[ResultArray]()
     call.dst = answer.view()
     call.dst_minted = True  # (the field's words are published on the device: `MemberAnswer.field`)
@@ -4512,6 +4582,26 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
                             cols == 1 and (_first_rank(method, record, cols, ask.dst.steps) == 1 or ask.dst.steps == -1),
                             method.out_names[0].copy() if len(method.out_names) > 0 else method.name.copy(), kept)
             return
+        # A PREDICT'S INTEGERS (lane w1132b), under the same exclusions: a classifier's labels, a clustering's, an outlier
+        # detector's -1 and 1. Text labels have no number to keep there; a label given to the outliers of a radius classifier
+        # is no class of the fit. A recurrent predict of one row a step keeps the host form's own shape
+        if (answers_there and operation == MEMBER_OP_PREDICT and query < 0 and absent == 0 and len(method.out_dtypes) < 2
+                and devices_run == 0 and rows * cols > 0 and ask.dst.steps <= 0 and call.x.steps <= 1
+                and method.field_block < 0 and method.list_attribute < 0 and not text_coded):
+            var labelled = _labelled(record)
+            var width = 0
+            var op = -1
+            if (labelled and member_dtype_bytes(dtype) >= 4 and not _outlier_decoded(plan, record, operation)) or (
+                    not labelled and dtype == MEMBER_I32):
+                op = _codes_op(plan, record, call.state, len(keys) == 0, width)
+            if op == MEMBER_OP_PREDICT or (labelled and op >= 0 and cols == 1):
+                var vector = cols == 1 and (_first_rank(method, record, cols, ask.dst.steps) == 1 or ask.dst.steps == -1)
+                var name_l = method.out_names[0].copy() if len(method.out_names) > 0 else method.name.copy()
+                if labelled:
+                    _labels_there(plan, record, op, width, call, keys, values, rows, cols, dtype, vector, name_l^, kept)
+                else:
+                    _answered_there(plan, record, operation, call, keys, values, rows, cols, vector, name_l^, kept, dtype)
+                return
     # output 0 absent in this call ("when"): no buffer; the member gets no dst (kneighbors then keeps its distances in
     # its own scratch, or on the device, and the RESULT holds its indices only)
     var first_on = (absent & 1) == 0

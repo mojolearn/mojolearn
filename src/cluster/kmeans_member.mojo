@@ -104,6 +104,7 @@ from core.admitted_rows_gather import admitted_gather_rows_f32, ARG_OUT_OF_RANGE
 from core.member_abi import MEMBER_CAN_SCOPE, MEMBER_SCOPE_NONE, MEMBER_DEVICE_X_PREDICT
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_HOME_HANDOFF
 from core.member_abi import MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_DST_TRANSFORM  # lane w1042
+from core.member_abi import MEMBER_DEVICE_DST_CODES  # lane w1132b: a predict's cluster numbers in a slot
 from core.member_device_io import MemberHanded, member_handoff_enter, member_handoff_route
 from core.member_handed_dst import MemberHandedDst
 from core.member_abi import MEMBER_GIL_FREE
@@ -537,6 +538,8 @@ def _capabilities(call: _Call) -> Int:
         # downloaded them (cluster/estimator.mojo `kmeans_transform_device`)
         mask |= MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_X_FIT
         mask |= MEMBER_DEVICE_X_TRANSFORM | MEMBER_DEVICE_DST_TRANSFORM
+        # (lane w1132b) a predict's cluster numbers too, in an int32 slot (cluster/resident_centers.mojo, cluster/estimator.mojo)
+        mask |= MEMBER_DEVICE_DST_CODES
     return mask
 
 
@@ -765,9 +768,11 @@ def kmeans_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int
     try:
         var address = member_call_from_spans(operation, aa, na, np, nf)
         var call = _Call(unsafe_from_address=address)
-        var dst = MemberHandedDst(call, operation, "KMeans")  # (lane w1042; one compare for a host dst)
+        var dst = MemberHandedDst(call, operation, "KMeans", True)  # (lane w1042; one compare for a host dst)
         var word = 0
         try:
+            if dst.predicts and not dst.open_codes(call):
+                dst.refuse(_EST, True)  # (a predict's cluster numbers in a slot of float32 rows)
             var handed = MemberHanded(call, operation, "KMeans", True)
             try:
                 word = _kmeans_member(operation, address)

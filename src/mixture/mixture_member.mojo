@@ -139,6 +139,7 @@ from core.member_store import MemberStore
 from core.mixture_precisions import mixture_precisions  # w520-s2: precisions_
 from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_PREDICT
 from core.member_abi import MEMBER_DEVICE_X_FIT  # lane w1132: a fit's X in a slot
+from core.member_abi import MEMBER_DEVICE_DST_CODES  # lane w1132b: a predict's components in one
 from core.device_route import DeviceRoute
 from core.fold_x_word import fold_x_slot
 from core.prep_entry_table import xp_transport_call
@@ -1170,7 +1171,7 @@ def _mixture_member(operation: Int, address: Int) raises -> Int:
                 # a hand-off X (lane w833): the resident scoring form copies the slot, the option route hands it to its
                 # BayesianGaussianMixture state (x_cluster/xcluster_member.mojo `_handoff_op`). And a hand-off dst for
                 # predict_proba (lane w1041, `mixture_member_v2`)
-                mask |= MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
+                mask |= MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT | MEMBER_DEVICE_DST_CODES
                 mask |= MEMBER_DEVICE_X_FIT  # (lane w1132: `_handed_rows`, `_ext_fit_rows`; no row of X is kept)
         return mask
     if operation == MEMBER_OP_NEW:
@@ -1263,8 +1264,9 @@ def mixture_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: In
         try:
             # the resident scoring form writes the slot (mixture/gmm_entries.mojo `_gmm_score_device_run`; host rows go up
             # into a slot of this call first, `_score_rows`), or the option route's own state does (`_ext_query`)
-            left.refuse(_EST, operation == MEMBER_OP_PREDICT)
-            left.open_slot(given)
+            if not left.open_codes(given):  # (lane w1132b: predict's components in an int32 slot, by the same two)
+                left.refuse(_EST, operation == MEMBER_OP_PREDICT)
+                left.open_slot(given)
             word = _mixture_member(operation, address)
         finally:
             left.close(given)

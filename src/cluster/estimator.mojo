@@ -1003,9 +1003,8 @@ def kmeans_predict(
     kmeans_predict_device(
         ctx, x, n_samples, n_features, n_clusters, centroids, labels, metric
     )
-    ctx.enqueue_copy(dst_ptr=out_labels_ptr, src_buf=labels)
-    ctx.synchronize()
-    _ = labels^  # past the drain: the queued download reads it (lane w697c)
+    fold_x_emit(ctx, labels, Int(out_labels_ptr), n_samples)  # to the host, or into an int32 slot (lane w1132b); waits
+    _ = labels^  # past the drain: the queued copy reads it (lane w697c)
     if finite_word != 0:
         MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=finite_word)[] = word.unsafe_ptr()[unsafe_offset=0]
     _ = word^

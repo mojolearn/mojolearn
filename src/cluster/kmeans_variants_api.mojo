@@ -43,7 +43,7 @@ comptime VARIANTS_BISECT_FIT_FLOATS = 1
 comptime VARIANTS_QUERY_INTS = 6  # nearest, distances
 # the resident and tree operations (lane w611a: the same one definition, read by the admission and the driver)
 comptime VARIANTS_BISECT_PREDICT_ADDRESSES = 4  # source, centers, nodes, output
-comptime VARIANTS_BISECT_PREDICT_INTS = 5
+comptime VARIANTS_BISECT_PREDICT_INTS = 6  # the three counts, rows, features, the labels' slot word (0: in the output)
 comptime VARIANTS_PREPARE_ADDRESSES = 1
 comptime VARIANTS_PREPARE_INTS = 2
 comptime VARIANTS_RELEASE_INTS = 1
@@ -274,11 +274,12 @@ struct KMeansVariantsDriver(Copyable, Movable):
         _ = native_descriptor_call_fixed(self.entry, VARIANTS_BISECT_FIT, a, p, f)
         _ = output
 
-    def bisect_predict(self, r: BisectPredictRequest, mut output: VariantsResultSlot) raises:
+    def bisect_predict(self, r: BisectPredictRequest, mut output: VariantsResultSlot, labels_word: Int = 0) raises:
+        """`labels_word` (lane w1132b): a hand-off slot's negative word: the labels go there, and none into `output`."""
         var a: Array[Int, VARIANTS_BISECT_PREDICT_ADDRESSES] = [r.source.address, r.centers.address, r.nodes.address,
             output.address()]
         var p: Array[Int, VARIANTS_BISECT_PREDICT_INTS] = [r.source.count, r.centers.count, r.nodes.count, r.rows,
-            r.features]
+            r.features, labels_word]
         var f: Array[Float64, 0] = []
         _ = native_descriptor_call_fixed(self.entry, VARIANTS_BISECT_PREDICT, a, p, f)
         _ = output

@@ -99,7 +99,9 @@ from core.member_abi import (
     member_publish, member_call_from_spans, member_unsupported,
 )
 from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
-from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_DST_PREDICT
+from core.member_abi import (
+    MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_DST_CODES, MEMBER_DEVICE_DST_PREDICT,
+)
 from core.member_handed_dst import MemberHandedDst
 from core.member_predict_dst import MemberLeft, member_call_at
 from core.member_device_io import MemberHanded, member_handoff_copy, member_x_word
@@ -410,7 +412,7 @@ def _fold_caps(call: MutPointer[MemberCall, MutUntrackedOrigin]) -> Int:
         # which reads the slot's word and tests its words (`MemberHanded` in the ABI entry); its float32 scores
         # are left in a hand-off dst the same way (lane w1041, `MemberHandedDst` there)
         return (MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_PREDICT
-                | MEMBER_DEVICE_DST_PREDICT) | (MEMBER_DEVICE_X_FIT if _fits_there(call) else 0)
+                | MEMBER_DEVICE_DST_PREDICT | MEMBER_DEVICE_DST_CODES) | (MEMBER_DEVICE_X_FIT if _fits_there(call) else 0)
     return 0
 
 
@@ -1401,8 +1403,9 @@ def isolation_forest_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: In
         var left = MemberHandedDst(call, operation)
         var word = 0
         try:
-            left.refuse(_NAME, operation == MEMBER_OP_PREDICT)
-            left.open_slot(call)
+            if not left.open_codes(call):  # (lane w1132b: predict's -1 and 1 in an int32 slot)
+                left.refuse(_NAME, operation == MEMBER_OP_PREDICT)
+                left.open_slot(call)
             word = _isolation_forest_member(operation, address)
         finally:
             left.close(call)

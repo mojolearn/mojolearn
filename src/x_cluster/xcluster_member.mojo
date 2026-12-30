@@ -276,6 +276,7 @@ from neighbors.square_distances import SquareDistances
 from cluster.cluster_fit_door_run import OPTICS_PRECOMPUTED, optics_euclidean_metric
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_X_STEP
 from core.member_abi import MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_DST_TRANSFORM  # lane w1042
+from core.member_abi import MEMBER_DEVICE_DST_CODES  # lane w1132b
 from core.member_handed_dst import MemberHandedDst
 from core.member_predict_dst import member_call_at
 from core.member_device_io import (
@@ -1771,9 +1772,9 @@ def _bgmm_query(slot: _Slot, call: _Call, operation: Int) raises:
     var result = BgmmResultSlot()
     _bgmm_driver(call).score(VariantsSpan(call[].x.data, rows * slot[].features),
         VariantsSpan(Int(slot[].score_words.unsafe_ptr()), len(slot[].score_words)), rows, slot[].features, k,
-        flags, result, min(call[].dst.data, 0) if flags == 1 else 0)
-    if flags == 1 and call[].dst.data < 0:
-        return  # left in the caller's hand-off slot (audit w1041a; core/member_abi.mojo MEMBER_DEVICE_DST_PREDICT)
+        flags, result, min(call[].dst.data, 0) if flags == 1 or operation == MEMBER_OP_PREDICT else 0)
+    if (flags == 1 or operation == MEMBER_OP_PREDICT) and call[].dst.data < 0:
+        return  # left in the caller's hand-off slot (audit w1041a; core/member_abi.mojo MEMBER_DEVICE_DST_PREDICT, _DST_CODES)
     if operation == MEMBER_OP_PREDICT:
         _copy_i32(call[].dst.data, result.storage[0].i[0], rows)
     elif operation == MEMBER_OP_PREDICT_PROBA:
@@ -2089,7 +2090,9 @@ def _bisect_predict(slot: _Slot, call: _Call) raises:
         VariantsSpan(Int(slot[].tree_nodes.unsafe_ptr()) if len(slot[].tree_nodes) > 0 else 0,
             len(slot[].tree_nodes)), rows, slot[].features)
     var result = VariantsResultSlot()
-    _driver(call).bisect_predict(request, result)
+    _driver(call).bisect_predict(request, result, min(call[].dst.data, 0))
+    if call[].dst.data < 0:
+        return  # left in the caller's int32 slot (lane w1132b; core/member_abi.mojo MEMBER_DEVICE_DST_CODES)
     _copy_i32(call[].dst.data, result.storage[0].labels, rows)
 
 
@@ -3185,6 +3188,17 @@ def _fold_op(slot: _Slot, call: _Call, operation: Int) raises:
     _ = host_w^
 
 
+def _codes_there(slot: _Slot, call: _Call) -> Bool:
+    """Whether a fold kind's predict leaves its labels in an int32 slot (core/member_abi.mojo MEMBER_DEVICE_DST_CODES; lane
+    w1132b): the mixture's and the tree's by their entries, the others where their centers are resident (`_centers_query`).
+    Not an AffinityPropagation that found no exemplar, whose every label is -1 with no run. Once per capability question."""
+    var kind = slot[].kind
+    if kind == _KIND_BGMM or kind == _KIND_BISECT:
+        return True
+    return ((call[].route.flags & VARIANTS_CAP_RESIDENT) != 0 and _fold_operation(kind, MEMBER_OP_PREDICT)
+            and not (kind == _KIND_AFFINITY and len(slot[].centers) == 0))
+
+
 def _xcluster_member(operation: Int, address: Int) raises -> Int:
     var call = _Call(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
@@ -3202,6 +3216,8 @@ def _xcluster_member(operation: Int, address: Int) raises -> Int:
             if which == _KIND_BGMM:
                 fold |= MEMBER_DEVICE_DST_PREDICT  # its responsibilities left in a hand-off dst (`_bgmm_query`)
             fold |= MEMBER_DEVICE_X_FIT
+            if _codes_there(_Slot(unsafe_from_address=_STORE.lookup(call[].state)), call):
+                fold |= MEMBER_DEVICE_DST_CODES  # (lane w1132b) a predict's cluster numbers in an int32 slot
             if which == _KIND_MINIBATCH:
                 fold |= MEMBER_DEVICE_X_STEP
             if _fold_operation(which, MEMBER_OP_PREDICT) or _fold_operation(which, MEMBER_OP_SCORE):
@@ -3367,7 +3383,7 @@ def xcluster_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
         var dst = MemberHandedDst(call, operation, "x_cluster", True)  # (lane w1042; one compare for a host dst)
         var word = 0
         try:
-            if dst.predicts:
+            if dst.predicts and not dst.open_codes(call):  # (lane w1132b: a predict's labels in an int32 slot)
                 dst.refuse(_name(_STORE.state(call[].state)[].kind), operation == MEMBER_OP_PREDICT)
                 dst.open_slot(call)
             word = _xcluster_member(operation, address)

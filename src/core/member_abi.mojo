@@ -454,6 +454,13 @@ comptime MEMBER_DEVICE_DST_CSR = 36028797018963968     # 2^55 (capability)
 #: codes 0 .. classes-1 of the FIRST call's classes, which the rows of a batch need not all hold (a fit's rows do); under
 #: MEMBER_DEVICE_W_FIT the sample weights too. A fit's bits say nothing of a partial_fit: a kind may step from host rows.
 comptime MEMBER_DEVICE_X_STEP = 288230376151711744     # 2^58 (capability)
+#: KIND-EXACT and ROUTE-EXACT (lane w1132b; a CAPABILITY bit, never a call flag: the call word's 2^59 is MEMBER_X_NONFINITE).
+#: PREDICT writes its int32 answer (a classifier's class codes, a clustering's labels, an outlier detector's -1 and 1) in a
+#: hand-off dst of element type MEMBER_I32: rows x cols integer words, which the entry copies or stores between int32 views
+#: (core/fold_x_device.mojo `fold_x_emit`), never as floats. A dst of float32 rows is refused for such an answer, as
+#: before (MEMBER_DEVICE_DST_PREDICT, above). A classifier whose codes are read off a slot of its own scores
+#: (MEMBER_CODES_OF_DECISION, MEMBER_CODES_OF_PROBA) needs no such form: its caller makes the labels of those rows.
+comptime MEMBER_DEVICE_DST_CODES = 576460752303423488  # 2^59 (capability)
 
 #: `call.out_dtype` after MEMBER_OP_OUTPUTS: the member did not say.
 comptime MEMBER_DTYPE_UNSAID = -1

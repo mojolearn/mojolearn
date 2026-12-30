@@ -45,7 +45,12 @@ def device_lend_word(dtype: Int) -> Int:
     return dtype | DEVICE_ARRAY_BIT | DEVICE_ARRAY_OWN
 
 
-def device_lend_record(address: Int, dtype: Int, dims: List[Int]) -> List[Int64]:
+#: lane w1132: in a device record's word 5 beside `_READ_ONLY`, of the library's own lend alone: the lender keeps the answer
+#: of the call that reads this array on the device (a Session's estimator node)
+comptime DEVICE_LEND_KEEPS = 32
+
+
+def device_lend_record(address: Int, dtype: Int, dims: List[Int], keeps: Bool = False) -> List[Int64]:
     """The device record of the C-order array of `dims` at device `address` (this library's device 0): what a session lends a
     function or an estimator (autograd/function_lend.mojo) and a function's entry the class it fits
     (core/estimator_form.mojo `FormX`). Once per lent array."""
@@ -54,6 +59,8 @@ def device_lend_record(address: Int, dtype: Int, dims: List[Int]) -> List[Int64]
     words[1] = Int64(dtype)
     words[2] = Int64(len(dims))
     words[3] = Int64(MEMBER_ROUTE_VENDOR)
+    if keeps:
+        words[5] = Int64(DEVICE_LEND_KEEPS)
     var step = member_dtype_bytes(dtype)
     for back in range(len(dims)):  # small-loop(one array's axes, last first: at most 8)
         var axis = len(dims) - 1 - back
