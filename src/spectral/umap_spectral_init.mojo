@@ -29,6 +29,7 @@ from core.device_fold import device_exclusive_scan_total, device_exclusive_scan_
 from core.fast_radix_sort import fast_radix_sort_pairs_u32, frs_counts_len
 from umap.spectral_components_math import (
     SC_MAX_RESTARTS,
+    SC_SPAN_NONE,
     SC_STREAM_LAYOUT,
     SpectralInitReport,
     sc_accept,
@@ -75,7 +76,7 @@ def spectral_post_peak_kernel(
     nc_in: Int32,
 ):
     """Pass 1 of the post-pass, one thread per cell of the row-major
-    `n x nc` embedding. `ws` is `3 x nc` Int32, zeroed: `ws[c]` is raised to
+    `n x nc` embedding. `ws` is `5 x nc` Int32, each SC_SPAN_NONE: `ws[c]` is raised to
     the column's largest magnitude BITS (non-negative floats order as their
     bits, so an integer max is exact and order-free on every vendor);
     `ws[2 nc + c]` is set to 1 on a non-finite value."""
@@ -183,7 +184,7 @@ def _spectral_post_pass_device(
     var total = n_samples * n_components
     var blocks = (total + SPECTRAL_POST_TPB - 1) // SPECTRAL_POST_TPB
     var d_ws = ctx.enqueue_create_buffer[DType.int32](5 * n_components)
-    ctx.enqueue_memset(d_ws, Int32(0))
+    ctx.enqueue_memset(d_ws, SC_SPAN_NONE)
     ctx.enqueue_function[spectral_post_peak_kernel](
         d_emb.unsafe_ptr(),
         d_ws.unsafe_ptr(),
@@ -206,7 +207,7 @@ def _spectral_post_pass_device(
     # The refusals in the host walk's order: column by column, a non-finite
     # value before a zero peak.
     for c in range(n_components):  # small-loop(n_components: refusal words, at most 32): one word per output dimension
-        if ws[2 * n_components + c] != Int32(0):
+        if ws[2 * n_components + c] == Int32(1):
             raise Error("UMAP spectral solver returned a non-finite value")
         if ws[c] == Int32(0):
             raise Error("UMAP spectral solver returned a zero component")

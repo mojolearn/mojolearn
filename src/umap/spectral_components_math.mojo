@@ -183,9 +183,8 @@ comptime SC_STREAM_NOISE = UInt32(92)
 comptime SC_NOISE = Float32(1.0e-4)
 """The noise's standard deviation beside a column of magnitude 10 (umap-learn's)."""
 
-comptime SC_SPAN_BIAS = Int32(0x42000000)
-"""The bits of 32.0, above every magnitude a noised cell has (10 and at most 5.8 standard deviations): with it both
-ends of a column's span are positive words that only grow, so one zeroed block and integer maxima hold them."""
+comptime SC_SPAN_NONE = Int32.MIN
+"""What both ends of a column's span start at, below the word of every finite cell, so that integer maxima hold them."""
 
 
 @always_inline
@@ -209,14 +208,15 @@ def sc_order(v: Float32) -> Int32:
 
 @always_inline
 def sc_low_word(v: Float32) -> Int32:
-    """A word whose maximum over a column names its least value (`sc_low`)."""
-    return SC_SPAN_BIAS - sc_order(v)
+    """A word whose maximum over a column names its least value (`sc_low`): the order's complement, which falls as it
+    grows and never overflows."""
+    return ~sc_order(v)
 
 
 @always_inline
 def sc_high_word(v: Float32) -> Int32:
     """A word whose maximum over a column names its greatest value (`sc_high`)."""
-    return SC_SPAN_BIAS + sc_order(v)
+    return sc_order(v)
 
 
 @always_inline
@@ -227,12 +227,12 @@ def _sc_ordered(word: Int32) -> Float32:
 
 @always_inline
 def sc_low(word: Int32) -> Float32:
-    return _sc_ordered(SC_SPAN_BIAS - word)
+    return _sc_ordered(~word)
 
 
 @always_inline
 def sc_high(word: Int32) -> Float32:
-    return _sc_ordered(word - SC_SPAN_BIAS)
+    return _sc_ordered(word)
 
 
 @always_inline
