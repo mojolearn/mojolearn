@@ -26,7 +26,7 @@ With `oob` (lane mf-oob3: a RandomForest* base with oob_score=True) the plan's o
 kept state's out-of-bag blocks (`FM_BLOCK_OOB`, `FM_BLOCK_OOB_SCORE`: what the door's PACK writes into its member's
 `oob_decision_function_` / `oob_prediction_` and `oob_score_`) are copied out before the states are freed.
 
-Call `publish_host_images()` (checks/native_tests/bm_rest_boost_fits.mojo) and `publish_host_members()` first. Each fit is serial by nature
+Call `publish_host_images()` (checks/native_tests/bm_rest_boost_fits.mojo) first. Each fit is serial by nature
 (each round's weights come from the last); callers run independent fits as case-table rows across the host cores.
 """
 from std.memory import bitcast
@@ -34,14 +34,15 @@ from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.entry_table import EntryRef, entry_ref_gil_free
 from core.device_route import DeviceRoute, DEVICE_CPU
 from core.member_abi import (
-    MemberPlan, MemberMatrix, member_resolve_family, member_call, member_call_of, MEMBER_OP_PREDICT, MEMBER_OP_EXPORT,
-    MEMBER_F32, MEMBER_I32,
+    MemberCall, MemberPlan, MemberMatrix, MemberRef, member_call, member_call_of, MEMBER_OP_CAPABILITIES,
+    MEMBER_OP_PREDICT, MEMBER_OP_EXPORT, MEMBER_F32, MEMBER_I32,
 )
+from core.native_descriptor_abi import NativeDescriptorCall
 from ensemble.forest_member_run import FM_HEAD, FM_WORD_OOB, FM_BLOCK_OOB, FM_BLOCK_OOB_SCORE
 from core.member_families import MEMBER_FAMILY_TREE, MEMBER_FAMILY_FOREST, MEMBER_FAMILY_EXTRA_TREES
-from xtrees.tree_member import tree_member_publish_image
-from ensemble.forest_member import forest_member_publish_image
-from extratrees.extra_trees_member import extra_trees_member_publish_image
+from xtrees.tree_member import tree_member_v2
+from ensemble.forest_member import forest_member_v2
+from extratrees.extra_trees_member import extra_trees_member_v2
 from core.label_weights_native_api import LabelWeightsDriver
 from core.label_weights_native import label_weights_native_v1
 from ensemble.forest_config_run import ForestConfig, forest_target_need
@@ -221,12 +222,17 @@ def ada_predict_values(m: AdaModel, x: List[Float32], n: Int) raises -> List[Flo
 # ------------------------------------------------------------ the member route (lane mf-ada2)
 
 
-def publish_host_members() raises:
-    """The member entries the host forest images publish at module init (Tree and Forest beside the RF entry,
-    ExtraTrees beside the ET entry)."""
-    tree_member_publish_image("cpu")
-    forest_member_publish_image("cpu")
-    extra_trees_member_publish_image("cpu")
+def _member_of(family: Int, route: DeviceRoute) raises -> MemberRef:
+    """The family's member entry, as its route row names it, with the capabilities it answers for `route`."""
+    var entry: NativeDescriptorCall = tree_member_v2
+    if family == MEMBER_FAMILY_FOREST:
+        entry = forest_member_v2
+    elif family == MEMBER_FAMILY_EXTRA_TREES:
+        entry = extra_trees_member_v2
+    var member = MemberRef(EntryRef(entry, 0), 0)
+    var probe = MemberCall(route)
+    member.capabilities = member_call(member, MEMBER_OP_CAPABILITIES, probe)
+    return member
 
 
 def member_plan_of(config: ForestConfig, family: Int, classifier: Bool, oob: Bool = False) raises -> MemberPlan:
@@ -271,7 +277,7 @@ def member_plan_of(config: ForestConfig, family: Int, classifier: Bool, oob: Boo
     require(len(words) == FM_HEAD + 3 * slots and words[FM_WORD_OOB] == (1.0 if oob else 0.0),
             "member_plan_of: the words disagree with the forest member's layout")
     plan.params = words^
-    plan.member = member_resolve_family(family, route)
+    plan.member = _member_of(family, route)
     return plan^
 
 

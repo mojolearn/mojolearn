@@ -753,18 +753,8 @@ struct _ForestStore[name: StaticString]:
     def release(handle: Int) raises -> ForestMemberSlot:
         return Self.S.release(handle)
 
-    @staticmethod
-    @always_inline
-    def store_address() raises -> Int:
-        return Self.S.store_address()
-
 
 comptime _SlotPtr = MutPointer[ForestMemberSlot, MutUntrackedOrigin]
-
-
-def fm_store_address[name: StaticString]() raises -> Int:
-    """A stable nonzero address of the store (the publisher word)."""
-    return _ForestStore[name].store_address()
 
 
 def _mint[name: StaticString](words: _F64P, count: Int) raises -> Int:

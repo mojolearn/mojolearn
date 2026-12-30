@@ -101,7 +101,7 @@ from core.member_abi import MEMBER_OP_IMPORT, MEMBER_IMPORT_DONE, MEMBER_BLOCK_B
 from core.member_families import MEMBER_FAMILY_TREE, MEMBER_FAMILY_FOREST
 from checks.native_tests.bm_rest_boost_fits import publish_host_images, trees_key
 from checks.native_tests.mf_ada_fits import (
-    AdaSpec, AdaModel, ada_fit, ada_predict_codes, ada_predict_values, publish_host_members, member_plan_of,
+    AdaSpec, AdaModel, ada_fit, ada_predict_codes, ada_predict_values, member_plan_of,
     ada_member_fit,
 )
 from checks.native_tests.py2mojo_forest_fits import RfSpec, rf_config, predict, argmax_rows, RF_SQUARED
@@ -1167,9 +1167,8 @@ def check_multi_output() raises:
 def test_meta_member_kind() raises:
     # The publication _mojolearn_x_trees_host makes at module init (the META entry's glue), once.
     publish_x_trees_glue("cpu")
-    # The AdaBoost cases' forest images and member entries (lane mf-ada4).
+    # The AdaBoost cases' forest entries (lane mf-ada4).
     publish_host_images()
-    publish_host_members()
     def run_case(which: Int) raises:
         if which == 0:
             check_soft_vote()

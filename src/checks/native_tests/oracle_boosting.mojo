@@ -26,7 +26,7 @@ from checks.native_tests.oracle_fixture import (
 )
 from checks.native_tests.gbdt_public_fits import GbdtInputs, GbdtOpts, _HostFit, fit, predict
 from checks.native_tests.bm_rest_boost_fits import publish_host_images
-from checks.native_tests.mf_ada_fits import AdaSpec, ada_fit, ada_predict_codes, publish_host_members
+from checks.native_tests.mf_ada_fits import AdaSpec, ada_fit, ada_predict_codes
 from gbdt.trees_gbdt_fit_run import gbdt_auto_rate
 
 comptime BOOSTING_ORACLE_FILES = 5
@@ -114,7 +114,6 @@ def _boosting_file(unit: Int) raises:
 
 def test_boosting_oracle() raises:
     publish_host_images()
-    publish_host_members()
     var n = len(oracle_index("boosting"))
     require(n == BOOSTING_ORACLE_FILES, "src/checks/oracle_fixtures/boosting/INDEX lists " + String(n)
             + " files, expected " + String(BOOSTING_ORACLE_FILES))
