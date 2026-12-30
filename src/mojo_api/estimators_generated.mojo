@@ -316,7 +316,7 @@ from mojo_api.member import NestedItem
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 757349698850257189
+comptime MOJO_API_SCHEMA_HASH = 843364549842517407
 
 
 trait MojolearnModel:
@@ -2125,6 +2125,18 @@ struct DRLearner(MojolearnModelFile, Movable):
         """Coefficients of the final least-squares CATE model, one for each column it reads: a vector, or of more than two treatments one row for each but the control (None when fitted without X or with a model_final) (shape [t,d], F32)."""
         return self.member.attribute_f32(String("coef_"))
 
+    def categories_(self) raises -> List[Float64]:
+        """The values of the treatment, the control's first (shape [k], F64)."""
+        return self.member.attribute_f64(String("categories_"))
+
+    def models_final_(self) raises -> AttributeAnswer:
+        """The fitted copies of model_final, one for each treatment but the control. Only with a model_final: its fields by name (`.fields`) and the fitted models it holds (`.model(k)`, new Members the caller owns)."""
+        return self.member.attribute_answer(String("models_final_"))
+
+    def featurizer_(self) raises -> AttributeAnswer:
+        """The fitted copy of featurizer. Only with a featurizer and X: its fields by name (`.fields`) and the fitted models it holds (`.model(k)`, new Members the caller owns)."""
+        return self.member.attribute_answer(String("featurizer_"))
+
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
@@ -2350,6 +2362,14 @@ struct SLearner(MojolearnModelFile, Movable):
         """Number of features of X (0 without X) (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
+    def categories_(self) raises -> List[Float64]:
+        """The values of the treatment, the control's first (shape [k], F64)."""
+        return self.member.attribute_f64(String("categories_"))
+
+    def models_(self) raises -> AttributeAnswer:
+        """The fitted copy of overall_model, in a list of one. Only where the model is not linear: its fields by name (`.fields`) and the fitted models it holds (`.model(k)`, new Members the caller owns)."""
+        return self.member.attribute_answer(String("models_"))
+
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
@@ -2476,6 +2496,14 @@ struct TLearner(MojolearnModelFile, Movable):
     def n_features_in_(self) raises -> Int:
         """Number of features seen in fit (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
+
+    def categories_(self) raises -> List[Float64]:
+        """The values of the treatment, the control's first (shape [k], F64)."""
+        return self.member.attribute_f64(String("categories_"))
+
+    def models_(self) raises -> AttributeAnswer:
+        """The fitted outcome models, one for each treatment, the control's first. Only where a model is not linear: its fields by name (`.fields`) and the fitted models it holds (`.model(k)`, new Members the caller owns)."""
+        return self.member.attribute_answer(String("models_"))
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -2607,6 +2635,14 @@ struct XLearner(MojolearnModelFile, Movable):
     def n_features_in_(self) raises -> Int:
         """Number of features seen in fit (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
+
+    def categories_(self) raises -> List[Float64]:
+        """The values of the treatment, the control's first (shape [k], F64)."""
+        return self.member.attribute_f64(String("categories_"))
+
+    def models_(self) raises -> AttributeAnswer:
+        """For each treatment but the control, its three fitted models: the effect model of the control's rows, that of its own rows, and the propensity classifier. Only where a model is not linear: its fields by name (`.fields`) and the fitted models it holds (`.model(k)`, new Members the caller owns)."""
+        return self.member.attribute_answer(String("models_"))
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -3000,6 +3036,10 @@ struct CNNClassifier(MojolearnModelFile, Movable):
     def classes_(self) raises -> List[Float64]:
         """Sorted class labels; after a fit on a label indicator, its column numbers (shape [c], the labels' dtype; as float64)."""
         return self.member.attribute_as_f64(String("classes_"))
+
+    def out_activation_(self) raises -> String:
+        """The function the last layer's outputs end in: 'softmax' over the classes, or, after a fit on a label indicator, 'logistic' for each label (UTF-8 text)."""
+        return self.member.attribute_text(String("out_activation_"))
 
     def loss_curve_(self) raises -> List[Float64]:
         """The mean loss of every epoch (Python's list of float)."""
@@ -16991,6 +17031,10 @@ struct GaussianProcessRegressor(MojolearnModelFile, Movable):
             var p = String(i) + "."
             out.append((r.int_at(p + "0"), r.int_at(p + "1"), r.int_at(p + "2"), r.f64_at(p + "3")))
         return out^
+
+    def theta_at_bounds_(self) raises -> List[Float64]:
+        """Where the optimizer left each entry of its theta, in the order of kernel_.theta: 0 inside its bounds, 1 on the lower bound, 2 on the upper bound, 3 where the two bounds are one number. Empty with optimizer=None or a kernel without free hyperparameters (shape [p], I32)."""
+        return self.member.attribute_as_f64(String("theta_at_bounds_"))
 
     def n_features_in_(self) raises -> Int:
         """Number of features seen during fit (shape scalar, I64)."""
@@ -39957,6 +40001,21 @@ struct Sequential(MojolearnModelFile, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_TRANSFORM, 111, keys, values, arrays_, flags_, words_)
 
+    def backward(mut self, X: MemberMatrix, grad_out: MemberMatrix, *, of: Optional[String] = None) raises -> NamedOutputs:
+        """`backward` (the Python method backward): a typed core admission. Outputs: input_grad (data)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        arrays_.append(X)
+        arrays_.append(grad_out)
+        if of:
+            keys.append(String("of"))
+            values.append(named_text(of.value()))
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_TRANSFORM, 130, keys, values, arrays_, flags_, words_)
+
     def evaluate(mut self, X: MemberMatrix, y: MemberMatrix, lengths: MemberMatrix, target_lengths: MemberMatrix) raises -> NamedOutputs:
         """`evaluate` (the Python method evaluate): a typed core admission. Outputs: loss (scalar)."""
         var keys = List[String]()
@@ -53232,6 +53291,10 @@ struct LSTMClassifier(MojolearnModelFile, Movable):
         """Sorted class labels; after a fit on a label indicator (y of shape (n_samples, n_labels), 1 where the sequence has the label), its column numbers (shape [c], the labels' dtype; as float64)."""
         return self.member.attribute_as_f64(String("classes_"))
 
+    def out_activation_(self) raises -> String:
+        """The function the head's outputs end in: 'softmax' over the classes, or, after a fit on a label indicator, 'logistic' for each label (UTF-8 text)."""
+        return self.member.attribute_text(String("out_activation_"))
+
     def n_iter_(self) raises -> Int:
         """Number of optimizer steps taken (shape scalar, I64)."""
         return self.member.attribute_int(String("n_iter_"))
@@ -53923,6 +53986,10 @@ struct GRUClassifier(MojolearnModelFile, Movable):
         """Sorted class labels; after a fit on a label indicator (y of shape (n_samples, n_labels), 1 where the sequence has the label), its column numbers (shape [c], the labels' dtype; as float64)."""
         return self.member.attribute_as_f64(String("classes_"))
 
+    def out_activation_(self) raises -> String:
+        """The function the head's outputs end in: 'softmax' over the classes, or, after a fit on a label indicator, 'logistic' for each label (UTF-8 text)."""
+        return self.member.attribute_text(String("out_activation_"))
+
     def n_iter_(self) raises -> Int:
         """Number of optimizer steps taken (shape scalar, I64)."""
         return self.member.attribute_int(String("n_iter_"))
@@ -54613,6 +54680,10 @@ struct RNNClassifier(MojolearnModelFile, Movable):
     def classes_(self) raises -> List[Float64]:
         """Sorted class labels; after a fit on a label indicator (y of shape (n_samples, n_labels), 1 where the sequence has the label), its column numbers (shape [c], the labels' dtype; as float64)."""
         return self.member.attribute_as_f64(String("classes_"))
+
+    def out_activation_(self) raises -> String:
+        """The function the head's outputs end in: 'softmax' over the classes, or, after a fit on a label indicator, 'logistic' for each label (UTF-8 text)."""
+        return self.member.attribute_text(String("out_activation_"))
 
     def n_iter_(self) raises -> Int:
         """Number of optimizer steps taken (shape scalar, I64)."""

@@ -448,7 +448,7 @@ end OrdinaryKriging3D
 
 /-- Exact Gaussian process regression on the GPU.
 
-Make it with `GaussianProcessRegressor.new`. Methods: `fit`, `predict`, `predictStd`, `predictCov`, `sampleY`, `logMarginalLikelihood`, `score`. Fitted attributes: `XTrain_`, `yTrain_`, `L_`, `alpha_`, `logMarginalLikelihoodValue_`, `info_`, `nb_`, `_yTrainMean`, `_yTrainStd`, `alphaUsed_`, `optimizerRuns_`, `nFeaturesIn_`, `clamped_`, `nClamped_`, `kernel_`, `inputCopied_`. -/
+Make it with `GaussianProcessRegressor.new`. Methods: `fit`, `predict`, `predictStd`, `predictCov`, `sampleY`, `logMarginalLikelihood`, `score`. Fitted attributes: `XTrain_`, `yTrain_`, `L_`, `alpha_`, `logMarginalLikelihoodValue_`, `info_`, `nb_`, `_yTrainMean`, `_yTrainStd`, `alphaUsed_`, `optimizerRuns_`, `thetaAtBounds_`, `nFeaturesIn_`, `clamped_`, `nClamped_`, `kernel_`, `inputCopied_`. -/
 mojolearn_model GaussianProcessRegressor
 
 namespace GaussianProcessRegressor
@@ -544,6 +544,9 @@ def alphaUsed_ (m : GaussianProcessRegressor) : IO Value := Runtime.attr m.model
 
 /-- One (iterations, evaluations, stop, log marginal likelihood) record per optimizer run. (Python's `optimizer_runs_`, shape [r,4].) -/
 def optimizerRuns_ (m : GaussianProcessRegressor) : IO Value := Runtime.attr m.model "optimizer_runs_"
+
+/-- Where the optimizer left each entry of its theta, in the order of kernel_.theta: 0 inside its bounds, 1 on the lower bound, 2 on the upper bound, 3 where the two bounds are one number. Empty with optimizer=None or a kernel without free hyperparameters. (Python's `theta_at_bounds_`, shape [p].) -/
+def thetaAtBounds_ (m : GaussianProcessRegressor) : IO Value := Runtime.attrDense m.model "theta_at_bounds_" 2
 
 /-- Number of features seen during fit. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : GaussianProcessRegressor) : IO Value := Runtime.attr m.model "n_features_in_"

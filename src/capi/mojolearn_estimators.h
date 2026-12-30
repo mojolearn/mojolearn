@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 602
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 757349698850257189LL
+#define MOJOLEARN_SCHEMA_HASH 843364549842517407LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -586,6 +586,9 @@
  *   pseudo_outcome_        MOJOLEARN_BLOCK_FAMILY+3 [t,n] F64
  *   folds_                 MOJOLEARN_BLOCK_FAMILY+4 [n] I64
  *   coef_                  MOJOLEARN_BLOCK_FAMILY+5 [t,d] F32
+ *   categories_            MOJOLEARN_BLOCK_FAMILY+16 [k] F64
+ *   models_final_          mojolearn_estimator_result [t] I64
+ *   featurizer_            mojolearn_estimator_result scalar I64
  */
 
 #define MOJOLEARN_EST_NEARESTNEIGHBORMATCH "NearestNeighborMatch"
@@ -637,6 +640,8 @@
  * SLearner attributes:
  *   models_coef_           MOJOLEARN_BLOCK_FAMILY [r,w] F32
  *   n_features_in_         MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   categories_            MOJOLEARN_BLOCK_FAMILY+1 [k] F64
+ *   models_                mojolearn_estimator_result [m] I64
  */
 
 #define MOJOLEARN_EST_TLEARNER "TLearner"
@@ -660,6 +665,8 @@
  * TLearner attributes:
  *   models_coef_           MOJOLEARN_BLOCK_FAMILY [r,w] F32
  *   n_features_in_         MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   categories_            MOJOLEARN_BLOCK_FAMILY+1 [k] F64
+ *   models_                mojolearn_estimator_result [m] I64
  */
 
 #define MOJOLEARN_EST_XLEARNER "XLearner"
@@ -685,6 +692,8 @@
  * XLearner attributes:
  *   models_coef_           MOJOLEARN_BLOCK_FAMILY [r,w] F32
  *   n_features_in_         MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   categories_            MOJOLEARN_BLOCK_FAMILY+1 [k] F64
+ *   models_                mojolearn_estimator_result [m] I64
  */
 
 #define MOJOLEARN_EST_ELASTICNET "ElasticNet"
@@ -811,6 +820,7 @@
  *   predict_proba      MOJOLEARN_OP_PREDICT_PROBA (X:F32[n,d]) -> F32[n,c]
  * CNNClassifier attributes:
  *   classes_               the fit's numeric labels (core/member_labels.mojo) [c] labels
+ *   out_activation_        MOJOLEARN_BLOCK_FAMILY+4098 scalar text
  *   loss_curve_            MOJOLEARN_BLOCK_FAMILY [e] F32
  *   losses_                MOJOLEARN_BLOCK_FAMILY+1 [i] F32
  *   fit_loop_              MOJOLEARN_BLOCK_FAMILY+4097 [2] F64
@@ -4348,6 +4358,7 @@
  *   _y_train_std           MOJOLEARN_BLOCK_FAMILY+26 [t] F64
  *   alpha_used_            MOJOLEARN_BLOCK_SCALARS scalar F64
  *   optimizer_runs_        MOJOLEARN_BLOCK_FAMILY+8 [r,4] F64
+ *   theta_at_bounds_       MOJOLEARN_BLOCK_FAMILY+33 [p] I32
  *   n_features_in_         mojolearn_member_shape features scalar I64
  *   clamped_               MOJOLEARN_BLOCK_FAMILY+14 [q] I32
  *   n_clamped_             MOJOLEARN_BLOCK_FAMILY+15 scalar F64
@@ -9417,6 +9428,7 @@
  *   loss_and_grads     MOJOLEARN_OP_TRANSFORM query 124 admit (X[], y[], lengths[], target_lengths[], *, seed=0, *, input_grad=false) -> (loss scalar, grads entry, input_grad entry)
  *   apply_gradients    MOJOLEARN_OP_TRANSFORM query 110 admit (grads[]) -> (self self)
  *   forward            MOJOLEARN_OP_TRANSFORM query 111 admit (X[], lengths[]) -> (output entry)
+ *   backward           MOJOLEARN_OP_TRANSFORM query 130 admit (X[], grad_out[], *, of="forward") -> (input_grad F32)
  *   evaluate           MOJOLEARN_OP_TRANSFORM query 112 admit (X[], y[], lengths[], target_lengths[]) -> (loss scalar)
  *   check              MOJOLEARN_OP_TRANSFORM query 127 admit (X[], *, method=null) -> (value U8)
  *   next_tokens        MOJOLEARN_OP_TRANSFORM query 113 admit (X[], lengths[]) -> (tokens I32)
@@ -11556,6 +11568,7 @@
  *   load_state_dict    MOJOLEARN_OP_PREDICT query 4 () -> self
  * LSTMClassifier attributes:
  *   classes_               the fit's numeric labels (core/member_labels.mojo) [c] labels
+ *   out_activation_        MOJOLEARN_BLOCK_FAMILY+13 scalar text
  *   n_iter_                MOJOLEARN_BLOCK_SCALARS scalar F64
  *   n_timesteps_           MOJOLEARN_BLOCK_SCALARS scalar F64
  *   params_                MOJOLEARN_BLOCK_FAMILY [p] F32
@@ -11664,6 +11677,7 @@
  *   load_state_dict    MOJOLEARN_OP_PREDICT query 4 () -> self
  * GRUClassifier attributes:
  *   classes_               the fit's numeric labels (core/member_labels.mojo) [c] labels
+ *   out_activation_        MOJOLEARN_BLOCK_FAMILY+13 scalar text
  *   n_iter_                MOJOLEARN_BLOCK_SCALARS scalar F64
  *   n_timesteps_           MOJOLEARN_BLOCK_SCALARS scalar F64
  *   params_                MOJOLEARN_BLOCK_FAMILY [p] F32
@@ -11772,6 +11786,7 @@
  *   load_state_dict    MOJOLEARN_OP_PREDICT query 4 () -> self
  * RNNClassifier attributes:
  *   classes_               the fit's numeric labels (core/member_labels.mojo) [c] labels
+ *   out_activation_        MOJOLEARN_BLOCK_FAMILY+13 scalar text
  *   n_iter_                MOJOLEARN_BLOCK_SCALARS scalar F64
  *   n_timesteps_           MOJOLEARN_BLOCK_SCALARS scalar F64
  *   params_                MOJOLEARN_BLOCK_FAMILY [p] F32

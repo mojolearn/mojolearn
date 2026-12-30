@@ -1066,7 +1066,7 @@ end IPWEstimator
 
 /-- Doubly robust (AIPW) learner with cross-fitting for a treatment of two or more values; its final CATE model is the least-squares regression of the pseudo-outcome on X, one for each treatment over the control (econml's DRLearner).
 
-Make it with `DRLearner.new`. Methods: `fit`, `effect`, `ate`, `ateInterval`, `attInterval`, `effectInterval`. Fitted attributes: `ate_`, `ateStderr_`, `atePvalue_`, `att_`, `attStderr_`, `attPvalue_`, `intercept_`, `nFeaturesIn_`, `propensity_`, `mu0_`, `mu1_`, `pseudoOutcome_`, `folds_`, `coef_`. -/
+Make it with `DRLearner.new`. Methods: `fit`, `effect`, `ate`, `ateInterval`, `attInterval`, `effectInterval`. Fitted attributes: `ate_`, `ateStderr_`, `atePvalue_`, `att_`, `attStderr_`, `attPvalue_`, `intercept_`, `nFeaturesIn_`, `propensity_`, `mu0_`, `mu1_`, `pseudoOutcome_`, `folds_`, `coef_`, `categories_`, `modelsFinal_`, `featurizer_`. -/
 mojolearn_model DRLearner
 
 namespace DRLearner
@@ -1180,6 +1180,15 @@ def folds_ (m : DRLearner) : IO Value := Runtime.attrDense m.model "folds_" 3
 /-- Coefficients of the final least-squares CATE model, one for each column it reads: a vector, or of more than two treatments one row for each but the control (None when fitted without X or with a model_final). (Python's `coef_`, shape [t,d].) -/
 def coef_ (m : DRLearner) : IO Value := Runtime.attr m.model "coef_"
 
+/-- The values of the treatment, the control's first. (Python's `categories_`, shape [k].) -/
+def categories_ (m : DRLearner) : IO Value := Runtime.attrDense m.model "categories_" 1
+
+/-- The fitted copies of model_final, one for each treatment but the control. Only with a model_final. (Python's `models_final_`, shape [t].) -/
+def modelsFinal_ (m : DRLearner) : IO Value := Runtime.attr m.model "models_final_"
+
+/-- The fitted copy of featurizer. Only with a featurizer and X. (Python's `featurizer_`, shape scalar.) -/
+def featurizer_ (m : DRLearner) : IO Value := Runtime.attr m.model "featurizer_"
+
 mojolearn_common DRLearner "DRLearner"
 
 mojolearn_model_file DRLearner "DRLearner"
@@ -1255,7 +1264,7 @@ end NearestNeighborMatch
 
 /-- S-learner: one outcome model with the treatment as a feature; the effect is f(x, 1) - f(x, 0) (econml's SLearner).
 
-Make it with `SLearner.new`. Methods: `fit`, `effect`, `ate`, `predict`, `effectInterval`, `ateInterval`. Fitted attributes: `modelsCoef_`, `nFeaturesIn_`. -/
+Make it with `SLearner.new`. Methods: `fit`, `effect`, `ate`, `predict`, `effectInterval`, `ateInterval`. Fitted attributes: `modelsCoef_`, `nFeaturesIn_`, `categories_`, `models_`. -/
 mojolearn_model SLearner
 
 namespace SLearner
@@ -1307,6 +1316,12 @@ def modelsCoef_ (m : SLearner) : IO Value := Runtime.attr m.model "models_coef_"
 /-- Number of features of X (0 without X). (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : SLearner) : IO Value := Runtime.attr m.model "n_features_in_"
 
+/-- The values of the treatment, the control's first. (Python's `categories_`, shape [k].) -/
+def categories_ (m : SLearner) : IO Value := Runtime.attrDense m.model "categories_" 1
+
+/-- The fitted copy of overall_model, in a list of one. Only where the model is not linear. (Python's `models_`, shape [m].) -/
+def models_ (m : SLearner) : IO Value := Runtime.attr m.model "models_"
+
 mojolearn_common SLearner "SLearner"
 
 mojolearn_model_file SLearner "SLearner"
@@ -1315,7 +1330,7 @@ end SLearner
 
 /-- T-learner: one outcome model per arm; the effect is mu1(x) - mu0(x) (econml's TLearner).
 
-Make it with `TLearner.new`. Methods: `fit`, `effect`, `ate`, `predict`, `effectInterval`, `ateInterval`. Fitted attributes: `modelsCoef_`, `nFeaturesIn_`. -/
+Make it with `TLearner.new`. Methods: `fit`, `effect`, `ate`, `predict`, `effectInterval`, `ateInterval`. Fitted attributes: `modelsCoef_`, `nFeaturesIn_`, `categories_`, `models_`. -/
 mojolearn_model TLearner
 
 namespace TLearner
@@ -1367,6 +1382,12 @@ def modelsCoef_ (m : TLearner) : IO Value := Runtime.attr m.model "models_coef_"
 /-- Number of features seen in fit. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : TLearner) : IO Value := Runtime.attr m.model "n_features_in_"
 
+/-- The values of the treatment, the control's first. (Python's `categories_`, shape [k].) -/
+def categories_ (m : TLearner) : IO Value := Runtime.attrDense m.model "categories_" 1
+
+/-- The fitted outcome models, one for each treatment, the control's first. Only where a model is not linear. (Python's `models_`, shape [m].) -/
+def models_ (m : TLearner) : IO Value := Runtime.attr m.model "models_"
+
 mojolearn_common TLearner "TLearner"
 
 mojolearn_model_file TLearner "TLearner"
@@ -1375,7 +1396,7 @@ end TLearner
 
 /-- X-learner of Kunzel, Sekhon, Bickel and Yu (2019): T-learner outcome models, imputed effects fitted per arm, blended by a propensity model (econml's XLearner).
 
-Make it with `XLearner.new`. Methods: `fit`, `effect`, `ate`, `predict`, `effectInterval`, `ateInterval`. Fitted attributes: `modelsCoef_`, `nFeaturesIn_`. -/
+Make it with `XLearner.new`. Methods: `fit`, `effect`, `ate`, `predict`, `effectInterval`, `ateInterval`. Fitted attributes: `modelsCoef_`, `nFeaturesIn_`, `categories_`, `models_`. -/
 mojolearn_model XLearner
 
 namespace XLearner
@@ -1430,6 +1451,12 @@ def modelsCoef_ (m : XLearner) : IO Value := Runtime.attr m.model "models_coef_"
 
 /-- Number of features seen in fit. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : XLearner) : IO Value := Runtime.attr m.model "n_features_in_"
+
+/-- The values of the treatment, the control's first. (Python's `categories_`, shape [k].) -/
+def categories_ (m : XLearner) : IO Value := Runtime.attrDense m.model "categories_" 1
+
+/-- For each treatment but the control, its three fitted models: the effect model of the control's rows, that of its own rows, and the propensity classifier. Only where a model is not linear. (Python's `models_`, shape [m].) -/
+def models_ (m : XLearner) : IO Value := Runtime.attr m.model "models_"
 
 mojolearn_common XLearner "XLearner"
 
@@ -1665,7 +1692,7 @@ end Cholesky
 
 /-- A small convolutional image classifier with the scikit-learn interface.
 
-Make it with `CNNClassifier.new`. Methods: `fit`, `predict`, `predictProba`. Fitted attributes: `classes_`, `lossCurve_`, `losses_`, `fitLoop_`, `weightShapes_`, `weights`, `nFeaturesIn_`. -/
+Make it with `CNNClassifier.new`. Methods: `fit`, `predict`, `predictProba`. Fitted attributes: `classes_`, `outActivation_`, `lossCurve_`, `losses_`, `fitLoop_`, `weightShapes_`, `weights`, `nFeaturesIn_`. -/
 mojolearn_model CNNClassifier
 
 namespace CNNClassifier
@@ -1729,6 +1756,9 @@ def predictProba (m : CNNClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO
 
 /-- Sorted class labels; after a fit on a label indicator, its column numbers. (Python's `classes_`, shape [c].) -/
 def classes_ (m : CNNClassifier) : IO Value := Runtime.attr m.model "classes_"
+
+/-- The function the last layer's outputs end in: 'softmax' over the classes, or, after a fit on a label indicator, 'logistic' for each label. (Python's `out_activation_`, shape scalar.) -/
+def outActivation_ (m : CNNClassifier) : IO Value := Runtime.attr m.model "out_activation_"
 
 /-- The mean loss of every epoch. (Python's `loss_curve_`, shape [e].) -/
 def lossCurve_ (m : CNNClassifier) : IO Value := Runtime.attr m.model "loss_curve_"
