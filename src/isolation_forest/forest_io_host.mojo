@@ -75,7 +75,7 @@ def if_host_forest_export(fitted: IForestHostFitted, words: IFForestWords) raise
     if n_trees == 1:
         task(0)
     else:
-        host_parallelize(task, n_trees, 2048 * n_trees)
+        host_parallelize(task, n_trees, 4 * sizes[1])  # four words a node
     if fitted.forest.missing:
         # (lane w1101b) a forest whose fit saw a NaN writes its CODED words as the feature block
         # (isolation_forest/impl/missing_word.mojo): they lie in the forest in this block's own order
@@ -135,7 +135,7 @@ def if_host_forest_import(
     if n_trees == 1:
         task(0)
     else:
-        host_parallelize(task, n_trees, 2048 * n_trees)
+        host_parallelize(task, n_trees, 4 * words.total)  # four words a node
     if coded:
         # (lane w1101b) the saved words carry missing sides (isolation_forest/impl/missing_word.mojo), as the device
         # column's load reads them (forest_io.mojo `if_forest_import`). Each tree's plain feature words (what the
@@ -159,7 +159,7 @@ def if_host_forest_import(
         if n_trees == 1:
             plain(0)
         else:
-            host_parallelize(plain, n_trees, 2048 * n_trees)
+            host_parallelize(plain, n_trees, 8 * words.total)
         var made = oracle_missing_words(forest)
         var wp = rebind[MutPointer[Int32, MutUntrackedOrigin]](made.words.unsafe_ptr())
 
@@ -172,7 +172,7 @@ def if_host_forest_import(
         if n_trees == 1:
             keep(0)
         else:
-            host_parallelize(keep, n_trees, 2048 * n_trees)
+            host_parallelize(keep, n_trees, words.total)
         swap(forest.marked, made.words)
         swap(forest.marked_off, made.offsets)
         forest.missing = True

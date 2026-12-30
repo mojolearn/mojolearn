@@ -84,7 +84,7 @@ from core.member_abi import (
     MemberPlan, MemberMatrix, member_new, member_call, member_call_of, member_free, MEMBER_X_F_ORDER,
     member_call_staged, member_fit_own,  # lane nested-meta: a nested estimator's own words
     member_own, member_outputs_of,  # THE UNIT ROUNDS
-    MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64,
+    MEMBER_OP_CAPABILITIES, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64,
 )
 from core.member_convert import member_convert
 from core.member_device_io import member_handoff_free, member_word_view, member_x_word  # lane w1132b: X in a slot
@@ -311,7 +311,9 @@ def _step_there(plan: AdaFitPlan, member: MemberPlan, state: Int, stats: Int, la
     var call = member_call_staged(member, state)  # its call-stage option words
     call.x = member_word_view(plan.x, plan.n, plan.d)
     if plan.classifier:
-        var said = MemberLeft(member_codes_there(member, call, plan.n, plan.k))
+        var asked = member_call_of(member, state)
+        var said = MemberLeft(member_codes_there(member, call, plan.n, plan.k,
+                                                 member_call(member.member, MEMBER_OP_CAPABILITIES, asked)))
         _ = xt_samme_step(plan.glue, plan.weights, member_x_word(said.slot.view()), plan.codes, stats, plan.n, plan.k,
                           plan.rate, last, plan.tree_base)
         _ = said.slot.given()  # read by the step above

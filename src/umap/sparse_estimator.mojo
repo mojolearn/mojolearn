@@ -19,6 +19,7 @@ from umap.sparse_graph import (
     categorical_intersection,
     categorical_intersection_there,
     general_intersection,
+    self_first_knn_device,
     sparse_fuzzy_simplicial_graph_device,
     ug_device_all_finite,
 )
@@ -180,20 +181,40 @@ def sparse_fuzzy_graph_knn_device(
     params: UMAPParams,
     mut d_dist: DeviceBuffer[DType.float32],
     mut d_idx: DeviceBuffer[DType.uint32],
+    fuzzy: Bool = True,
 ) raises -> SparseFuzzySimplicialGraph:
     """`sparse_fuzzy_graph_from_device` with the caller's n x n_neighbors
     k-NN buffers: on return they hold the self-first euclidean (or metric)
     k-NN the graph was built from (the build's canonicalize pass runs in
     place on them), which `mojolearn.neighbors_graph` returns as its
     distances (lane sc-ann-1-umap). The refusals, then
-    `_graph_knn_device_body`."""
+    `_graph_knn_device_body`. `fuzzy` False: the buffers alone are asked, and
+    the graph answered holds nothing (`_graph_over_knn`)."""
     params.validate(n_samples)
     if n_features < 1:
         raise Error("UMAP input does not match its declared shape")
     var nk = n_samples * params.n_neighbors
     if len(d_dist) < nk or len(d_idx) < nk:
         raise Error("UMAP k-NN buffers do not match n_samples x n_neighbors")
-    return _graph_knn_device_body(ctx, d_x, n_samples, n_features, params, d_dist, d_idx)
+    return _graph_knn_device_body(ctx, d_x, n_samples, n_features, params, d_dist, d_idx, fuzzy)
+
+
+def _graph_over_knn(
+    ctx: DeviceContext, mut d_idx: DeviceBuffer[DType.uint32], mut d_dist: DeviceBuffer[DType.float32], n_samples: Int,
+    params: UMAPParams, fuzzy: Bool,
+) raises -> SparseFuzzySimplicialGraph:
+    """The build over the search's k-NN, the self-first adapter first; or that adapter alone and a graph of nothing
+    (`fuzzy` False: a start's nearest rows, whose memberships nobody reads; sweep w1163). Either one waits."""
+    if fuzzy:
+        return sparse_fuzzy_simplicial_graph_device(
+            ctx, d_idx, d_dist, n_samples, params.n_neighbors,
+            params.set_op_mix_ratio, params.local_connectivity, canonicalize=True,
+        )
+    self_first_knn_device(ctx, d_idx, d_dist, n_samples, params.n_neighbors)
+    return SparseFuzzySimplicialGraph(
+        n_samples, params.n_neighbors, List[Float32](), List[Float32](), List[Int](), List[UInt32](), List[Float32](),
+        List[Int](), List[UInt32](), List[Float32](),
+    )
 
 
 def _graph_knn_device_body(
@@ -204,6 +225,7 @@ def _graph_knn_device_body(
     params: UMAPParams,
     mut d_dist: DeviceBuffer[DType.float32],
     mut d_idx: DeviceBuffer[DType.uint32],
+    fuzzy: Bool = True,
 ) raises -> SparseFuzzySimplicialGraph:
     """`sparse_fuzzy_graph_knn_device` after its refusals (the caller made
     them: `params.validate`, the shape, buffers of at least n x
@@ -221,10 +243,7 @@ def _graph_knn_device_body(
         if not ug_device_all_finite(ctx, head, nx):
             raise Error("UMAP input coordinates must be finite")
         if umap_ivf_self_knn_device(ctx, head, n_samples, n_features, params, d_dist, d_idx):
-            var ivf_graph = sparse_fuzzy_simplicial_graph_device(
-                ctx, d_idx, d_dist, n_samples, params.n_neighbors,
-                params.set_op_mix_ratio, params.local_connectivity, canonicalize=True,
-            )
+            var ivf_graph = _graph_over_knn(ctx, d_idx, d_dist, n_samples, params, fuzzy)
             _ = head^
             _ = d_x.unsafe_ptr()  # the rows outlive the search's launches
             return ivf_graph^
@@ -238,10 +257,7 @@ def _graph_knn_device_body(
     var idx_head = d_idx.create_sub_buffer[DType.uint32](0, nk)
     ctx.enqueue_copy(dst_buf=dist_head, src_ptr=hd.unsafe_ptr())
     ctx.enqueue_copy(dst_buf=idx_head, src_ptr=hi.unsafe_ptr())
-    var graph = sparse_fuzzy_simplicial_graph_device(
-        ctx, d_idx, d_dist, n_samples, params.n_neighbors,
-        params.set_op_mix_ratio, params.local_connectivity, canonicalize=True,
-    )
+    var graph = _graph_over_knn(ctx, d_idx, d_dist, n_samples, params, fuzzy)
     _ = hd^
     _ = hi^
     _ = dist_head^
@@ -641,7 +657,8 @@ def umap_neighbors_graph_device(
     var nk = n * k
     var d_dist = ctx.enqueue_create_buffer[DType.float32](max(nk, 1))
     var d_idx = ctx.enqueue_create_buffer[DType.uint32](max(nk, 1))
-    var graph = sparse_fuzzy_graph_knn_device(ctx, d_x, n, n_features, params, d_dist, d_idx)
+    # (sweep w1163: a call that asks the distances alone, `conn` none, builds no fuzzy set)
+    var graph = sparse_fuzzy_graph_knn_device(ctx, d_x, n, n_features, params, d_dist, d_idx, conn.indptr != 0)
     var kept = n * (k - 1)
     var s_ptr = ctx.enqueue_create_buffer[DType.int64](n + 1)
     var s_idx = ctx.enqueue_create_buffer[DType.int32](max(kept, 1))

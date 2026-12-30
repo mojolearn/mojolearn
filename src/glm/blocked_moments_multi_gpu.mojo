@@ -160,11 +160,13 @@ def bm_centered_gram_cross_dispatch(
     ctx.synchronize()
     for rank in range(active):  # driver-loop: over the plan's device shards
         ref shard = shards[rank]
+        shard.ctx.synchronize()
         var dst_g = part_g.create_sub_buffer[DType.float32](shard.first * cells, shard.leaves * cells)
         var dst_c = part_c.create_sub_buffer[DType.float32](shard.first * d, shard.leaves * d)
         transfer_queued(shard.ctx, ctx, shard.gram, dst_g)
         transfer_queued(shard.ctx, ctx, shard.cross, dst_c)
-        shard.ctx.synchronize()
+    for rank in range(active):  # driver-loop: over the plan's device shards (every copy is under way)
+        shards[rank].ctx.synchronize()
     # the one-device folds, in the one-device order (Gram, then cross)
     bm_sum_fold(ctx, part_g, leaves, cells, _bp(g), 0)
     bm_sum_fold(ctx, part_c, leaves, d, _bp(c), 0)

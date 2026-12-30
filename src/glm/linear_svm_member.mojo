@@ -65,7 +65,7 @@ Serial by nature here: the store's bookkeeping.
 """
 from std.memory import unsafe_memcpy
 from core.admitted_refusals import admitted_finite_wording
-from core.host_parallel import host_parallelize
+from core.host_column import host_items
 from glm.linear_svc_native_api import LinearSvcDriver, LinearSvcOptions, LinearSvcFitRequest, LinearSvcFitPlan, linear_svc_pack
 from glm.logistic_native_api import QnFitRequest, QnQueryRequest, QN_NATIVE_DECISION, QN_NATIVE_BINARY, QN_NATIVE_MULTICLASS
 from glm.qn_single_fit import QnSingleFitPlan
@@ -250,7 +250,7 @@ def _from_w(slot: _SlotP):
         elif intercept:
             bias[unsafe_offset=row] = value
 
-    host_parallelize(unpack, fits * width, 4 * fits * width)
+    host_items(unpack, fits * width, 4 * fits * width)
 
 
 def _bias_value(slot: _SlotP, call: _CallP) -> Float32:
@@ -290,7 +290,7 @@ def _fit_joint(slot: _SlotP, call: _CallP, driver: LinearSvcDriver, bias: Float3
         def encode(row: Int) {imm codes, imm target}:
             target[unsafe_offset=row] = Float32(codes[unsafe_offset=row])
 
-        host_parallelize(encode, rows, rows)
+        host_items(encode, rows, rows)
     var w = List[Float32](length=k * (cols + Int(intercept)), fill=0.0)
     var plan = QnSingleFitPlan()
     plan.run(driver.qn(), QnFitRequest(call[].x.data, y, Int(w.unsafe_ptr()), 0, sw, 0, rows,
@@ -488,7 +488,7 @@ def _codes_into(slot: _SlotP, call: _CallP, dst: Int) raises:
     def cast(row: Int) {imm source, imm target}:
         target[unsafe_offset=row] = Int32(source[unsafe_offset=row])
 
-    host_parallelize(cast, rows, rows)
+    host_items(cast, rows, rows)
     _ = codes^
 
 

@@ -60,7 +60,7 @@ def _et_export_target_moments(
                 Int(tree.leaf_units[i]) if weighted else -1, tree.weight_scale, words + 16 * targets * i, scales,
                 targets, weighted)
 
-    host_parallelize(tree_task, n_trees, nodes * targets)
+    host_parallelize(tree_task, n_trees, 16 * nodes * targets)  # (two float64 moments a node and target)
 
 
 def et_export_into(

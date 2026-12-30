@@ -42,7 +42,7 @@ from xtrees.tree_import import IMP_LINEAR_BOOSTER_SHAP
 from xtrees.shap_imported import shap_imp_level_unit, shap_imp_mean_unit, shap_imp_saabas_unit
 from xtrees.shap_imported import (
     SHAP_OUT_RAW, SHAP_OUT_LOGISTIC, shap_indep_weights, shap_imp_margin_unit, shap_imp_indep_unit,
-    shap_imp_indep_fold_unit, shap_imp_indep_mean_unit, shap_imp_out_mean_unit, shap_imp_two_classes_unit,
+    shap_imp_indep_factor_unit, shap_imp_indep_fold_unit, shap_imp_indep_mean_unit, shap_imp_out_mean_unit, shap_imp_two_classes_unit,
 )
 from xtrees.tree_import_device import _up_f32
 from xtrees.shap import (
@@ -783,13 +783,20 @@ def imp_indep_kernel[W: Int, CB: Int](units: Int32, rows: Int32, bgs: Int32, d: 
                                    x.unsafe_offset(Int(r0) * Int(xd)), bg.unsafe_offset(Int(b0) * Int(xd)), buf, meta)
 
 
-def imp_indep_fold_kernel[OUT: Int](units: Int32, r0: Int32, rows: Int32, b0: Int32, bgs: Int32, n_trees: Int32,
-                                    d: Int32, k: Int32, slots: Int32, scale: Float32, slot: I32P, tgroup: I32P,
-                                    buf: F32P, mx: F32P, mb: F32P, y: F32P, hi: F32P, lo: F32P):
+def imp_indep_factor_kernel[OUT: Int](units: Int64, r0: Int32, b0: Int32, bgs: Int32, k: Int32, scale: Float32,
+                                      mx: F32P, mb: F32P, y: F32P, factor: F32P):
     var u = _uid()
     if u < Int(units):
-        shap_imp_indep_fold_unit[OUT](u, Int(r0), Int(rows), Int(b0), Int(bgs), Int(n_trees), Int(d), Int(k),
-                                      Int(slots), scale, slot, tgroup, buf, mx, mb, y, hi, lo)
+        shap_imp_indep_factor_unit[OUT](u, Int(r0), Int(b0), Int(bgs), Int(k), scale, mx, mb, y, factor)
+
+
+def imp_indep_fold_kernel[SCALED: Bool](units: Int32, r0: Int32, rows: Int32, bgs: Int32, n_trees: Int32, d: Int32,
+                                        k: Int32, slots: Int32, slot: I32P, tgroup: I32P, buf: F32P, factor: F32P,
+                                        hi: F32P, lo: F32P):
+    var u = _uid()
+    if u < Int(units):
+        shap_imp_indep_fold_unit[SCALED](u, Int(r0), Int(rows), Int(bgs), Int(n_trees), Int(d), Int(k), Int(slots),
+                                         slot, tgroup, buf, factor, hi, lo)
 
 
 def imp_indep_mean_kernel(units: Int64, nb: Int32, hi: F32P, lo: F32P, dst: F32P):
@@ -871,7 +878,8 @@ def import_shap_background(handle: Int, bg: Int, nb: Int, out_code: Int, scale: 
 def import_shap_interventional(handle: Int, x: Int, dst: Int, n: Int, slots: Int, width: Int, out_code: Int,
                                scale: Float32, y: Int, limit: Int, twice: Bool) raises:
     """xtrees/tree_import_shap_host.mojo `import_shap_interventional` on the device: x goes up once, then per chunk of
-    rows and background rows one launch of the cells (tree x background row x row) and one fold, then the mean, and the
+    rows and background rows one launch of the cells (tree x background row x row), one of the pairs' factors where the
+    output is not the raw one, and one fold, then the mean, and the
     values come back once. No launch holds more than UNITS_MAX walks, and the chunks move no bit."""
     var lease = _shap_lease(handle)
     var model_lease = import_device_lease(lease[].model)
@@ -921,6 +929,8 @@ def import_shap_interventional(handle: Int, x: Int, dst: Int, n: Int, slots: Int
     var bgs = min(nb, walks)
     var rows = max(1, min(n, walks // bgs))
     var buf = ctx.enqueue_create_buffer[DType.float32](rows * bgs * nt * sl)
+    var scaled = out_code != SHAP_OUT_RAW
+    var factor = ctx.enqueue_create_buffer[DType.float32](rows * bgs * k if scaled else 1)
     var total = max(n * sd * k, 1)
     var hi = ctx.enqueue_create_buffer[DType.float32](total)
     var lo = ctx.enqueue_create_buffer[DType.float32](total)
@@ -948,13 +958,22 @@ def import_shap_interventional(handle: Int, x: Int, dst: Int, n: Int, slots: Int
                                 walk, Int32(r0), back, Int32(b0), buf.unsafe_ptr(), e.meta.unsafe_ptr(),
                                 grid_dim=_grid(units), block_dim=TPB)
             var fu = sd * k * rc
-            comptime for OUT in range(4):
+            comptime for OUT in range(SHAP_OUT_RAW + 1, 4):  # an output that is not the raw one: its factors first
                 if out_code == OUT:
-                    ctx.enqueue_function[imp_indep_fold_kernel[OUT]](
-                        Int32(fu), Int32(r0), Int32(rc), Int32(b0), Int32(bc), Int32(nt), Int32(sd), Int32(k),
-                        Int32(sl), scale * fo.scale, e.slot.unsafe_ptr(), fo.tgroup.unsafe_ptr(), buf.unsafe_ptr(),
-                        mx.unsafe_ptr(), mb.unsafe_ptr(), dy.unsafe_ptr(), hi.unsafe_ptr(), lo.unsafe_ptr(),
-                        grid_dim=_grid(fu), block_dim=TPB)
+                    var qu = rc * bc * k
+                    ctx.enqueue_function[imp_indep_factor_kernel[OUT]](
+                        Int64(qu), Int32(r0), Int32(b0), Int32(bc), Int32(k), scale * fo.scale, mx.unsafe_ptr(),
+                        mb.unsafe_ptr(), dy.unsafe_ptr(), factor.unsafe_ptr(), grid_dim=_grid(qu), block_dim=TPB)
+            if scaled:
+                ctx.enqueue_function[imp_indep_fold_kernel[True]](
+                    Int32(fu), Int32(r0), Int32(rc), Int32(bc), Int32(nt), Int32(sd), Int32(k), Int32(sl),
+                    e.slot.unsafe_ptr(), fo.tgroup.unsafe_ptr(), buf.unsafe_ptr(), factor.unsafe_ptr(),
+                    hi.unsafe_ptr(), lo.unsafe_ptr(), grid_dim=_grid(fu), block_dim=TPB)
+            else:
+                ctx.enqueue_function[imp_indep_fold_kernel[False]](
+                    Int32(fu), Int32(r0), Int32(rc), Int32(bc), Int32(nt), Int32(sd), Int32(k), Int32(sl),
+                    e.slot.unsafe_ptr(), fo.tgroup.unsafe_ptr(), buf.unsafe_ptr(), factor.unsafe_ptr(),
+                    hi.unsafe_ptr(), lo.unsafe_ptr(), grid_dim=_grid(fu), block_dim=TPB)
             b0 += bc
         r0 += rc
     var phi = ctx.enqueue_create_buffer[DType.float32](total)
@@ -989,6 +1008,7 @@ def import_shap_interventional(handle: Int, x: Int, dst: Int, n: Int, slots: Int
     _ = hi^
     _ = lo^
     _ = buf^
+    _ = factor^
     _ = mx^
     _ = mb^
     _ = dy^

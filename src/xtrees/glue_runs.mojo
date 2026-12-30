@@ -769,7 +769,7 @@ def samme_step_run(c: XtCall) raises -> Int:
         boost_dev.samme_step_device(f64_ptr(w), i32_ptr(pred), i32_ptr(y), n, _i(c, 1),
                                     _f(c, 2), _i(c, 3) != 0, f64_ptr(stats))
     else:
-        samme_step[False](f64_ptr(w), i32_ptr(pred), i32_ptr(y), n, _i(c, 1),
+        samme_step(f64_ptr(w), i32_ptr(pred), i32_ptr(y), n, _i(c, 1),
                    _f(c, 2), _i(c, 3) != 0, f64_ptr(stats))
     return n
 
@@ -793,7 +793,7 @@ def r2_step_run(c: XtCall) raises -> Int:
         boost_dev.r2_step_device(f64_ptr(w), f32_ptr(pred), f32_ptr(y), n, _i(c, 1),
                                  _f(c, 2), _i(c, 3) != 0, f64_ptr(stats))
     else:
-        r2_step[False](f64_ptr(w), f32_ptr(pred), f32_ptr(y), n, _i(c, 1),
+        r2_step(f64_ptr(w), f32_ptr(pred), f32_ptr(y), n, _i(c, 1),
                 _f(c, 2), _i(c, 3) != 0, f64_ptr(stats))
     return n
 

@@ -153,6 +153,18 @@ def linear_ctx() raises -> DeviceContext:
     return sequence_ctx()
 
 
+def xl_words_there(ctx: DeviceContext, word: Int, words: Int) raises -> DeviceBuffer[DType.float32]:
+    """`words` 32-bit words an entry reads and never writes: one upload of the host words at `word`, or, for THE FOLD X
+    WORD of a slot (core/fold_x_device.mojo), the slot where it lies. The queries of a cross-validated fit ask for the same
+    test rows at every candidate, and each copied the slot. The entry waits before it returns, so the slot outlives it."""
+    if words > 0 and fold_x_here(ctx, word):
+        return fold_x_view(word, words)
+    var made = ctx.enqueue_create_buffer[DType.float32](max(words, 1))
+    if words > 0:
+        fold_x_fill(ctx, made, word, words)
+    return made^
+
+
 #: FAST on Apple (lane/apple-fast-bayes, 2026-10-02): BayesianRidge's Gram
 #: sse on the grid driver guarded by a reference row pass with an error
 #: bound (`bayes_step_guard_kernel`), the guard x_linear/bayes.mojo
@@ -197,13 +209,7 @@ def _ridge_device(
     host words (one upload) or THE FOLD X WORD (core/fold_x_device.mojo): a
     device slot, a search's fold among them, read where it lies (the grid
     reads X and never writes it). One synchronize at the end."""
-    var dx: DeviceBuffer[DType.float32]
-    if n_x > 0 and fold_x_here(ctx, Int(x)):
-        dx = fold_x_view(Int(x), n_x)
-    else:
-        dx = ctx.enqueue_create_buffer[DType.float32](max(n_x, 1))
-        if n_x > 0:
-            fold_x_fill(ctx, dx, Int(x), n_x)
+    var dx = xl_words_there(ctx, Int(x), n_x)
     var dy = ctx.enqueue_create_buffer[DType.float32](max(n_y, 1))
     if n_y > 0:
         # lane w550-a3a: host words (the one upload as before) or a fold X word (RidgeClassifierCV's split codes and
@@ -7047,11 +7053,9 @@ def decision_codes_device(
     """`decision_device`'s block, then each row's class code on the device
     (`decision_code_row`); only the n int32 codes come down."""
     var ctx = linear_ctx()
-    var dx = ctx.enqueue_create_buffer[DType.float32](max(n * d, 1))
+    var dx = xl_words_there(ctx, Int(x), n * d)
     var dout = ctx.enqueue_create_buffer[DType.float32](max(n * k, 1))
     var dc = ctx.enqueue_create_buffer[DType.int32](max(n, 1))
-    if n * d > 0:
-        fold_x_fill(ctx, dx, Int(x), n * d)  # THE FOLD X WORD (core/fold_x_device.mojo): host X as before, or a fold slot
     var dwb = _decision_wb(ctx, wb, k * (d + 1))
     var dstat = _decision_status(ctx, dx, n * d, status)
     if n > 0:
@@ -7114,15 +7118,13 @@ def decision_rows_device(x: FP, wb: FP, n: Int, d: Int, k: Int, link: Int, rows_
         raise Error("x_linear_decision_rows: rows mode must be SGD_PROBA or LRCV_PROBA")
     var ctx = linear_ctx()
     var n_res = n * (2 if k == 1 else k)
-    var dx = ctx.enqueue_create_buffer[DType.float32](max(n * d, 1))
+    var dx = xl_words_there(ctx, Int(x), n * d)
     var dout = ctx.enqueue_create_buffer[DType.float32](max(n * k, 1))
     var dres = ctx.enqueue_create_buffer[DType.float32](max(n_res, 1))
     var d_s64 = ctx.enqueue_create_buffer[DType.uint64](1)
     var d_d64 = ctx.enqueue_create_buffer[DType.uint64](1)
     var d_s2 = ctx.enqueue_create_buffer[DType.float32](1)
     var d_d8 = ctx.enqueue_create_buffer[DType.uint8](1)
-    if n * d > 0:
-        fold_x_fill(ctx, dx, Int(x), n * d)  # THE FOLD X WORD (core/fold_x_device.mojo): host X as before, or a fold slot
     var dwb = _decision_wb(ctx, wb, k * (d + 1))
     var dstat = _decision_status(ctx, dx, n * d, status)
     if n > 0:
@@ -7164,15 +7166,13 @@ def decision_huber_out_device(
     # ne2-g-linear (N302): was x_linear_decision (pred downloaded) then
     # py2mojo_rows (y and pred uploaded again); the same two kernels' words.
     var ctx = linear_ctx()
-    var dx = ctx.enqueue_create_buffer[DType.float32](max(n * d, 1))
+    var dx = xl_words_there(ctx, Int(x), n * d)
     var dpred = ctx.enqueue_create_buffer[DType.float32](max(n, 1))
     var dy = ctx.enqueue_create_buffer[DType.float32](max(n, 1))
     var dflags = ctx.enqueue_create_buffer[DType.uint8](max(n, 1))
     var d_s64 = ctx.enqueue_create_buffer[DType.uint64](1)
     var d_d32 = ctx.enqueue_create_buffer[DType.float32](1)
     var d_d64 = ctx.enqueue_create_buffer[DType.uint64](1)
-    if n * d > 0:
-        fold_x_fill(ctx, dx, Int(x), n * d)  # THE FOLD X WORD (core/fold_x_device.mojo): host X as before, or a fold slot
     var dwb = _decision_wb(ctx, wb, d + 1)
     if n > 0:
         fold_x_fill(ctx, dy, Int(y), n)  # (lane w1090f) host words as before, or the fit's targets in a slot
@@ -7218,14 +7218,12 @@ def bayes_std_device(x: FP, sm: FP, ev: FP, offset: FP, cols_addr: Int, n: Int, 
     ev) or sigma_, X_offset_ and the kept columns up, one thread a row, the
     n words home."""
     var ctx = linear_ctx()
-    var dx = ctx.enqueue_create_buffer[DType.float32](max(n * d, 1))
+    var dx = xl_words_there(ctx, Int(x), n * d)
     var ds = ctx.enqueue_create_buffer[DType.float32](max(dk * dk, 1))
     var dev = ctx.enqueue_create_buffer[DType.float32](max(d, 1))
     var doff = ctx.enqueue_create_buffer[DType.float32](max(d, 1))
     var dc = ctx.enqueue_create_buffer[DType.int32](max(dk, 1))
     var dout = ctx.enqueue_create_buffer[DType.float32](max(n, 1))
-    if n * d > 0:
-        fold_x_fill(ctx, dx, Int(x), n * d)  # THE FOLD X WORD (core/fold_x_device.mojo): host X as before, or a fold slot
     if dk > 0:
         ctx.enqueue_copy(dst_buf=ds, src_ptr=sm)
     if form != 0 and d > 0:
@@ -7254,10 +7252,8 @@ def bayes_std_device(x: FP, sm: FP, ev: FP, offset: FP, cols_addr: Int, n: Int, 
 
 def decision_device(x: FP, wb: FP, n: Int, d: Int, k: Int, link: Int, res: FP, status: Int = 0) raises:
     var ctx = linear_ctx()
-    var dx = ctx.enqueue_create_buffer[DType.float32](max(n * d, 1))
+    var dx = xl_words_there(ctx, Int(x), n * d)
     var dout = ctx.enqueue_create_buffer[DType.float32](max(n * k, 1))
-    if n * d > 0:
-        fold_x_fill(ctx, dx, Int(x), n * d)  # THE FOLD X WORD (core/fold_x_device.mojo): host X as before, or a fold slot
     var dwb = _decision_wb(ctx, wb, k * (d + 1))
     var dstat = _decision_status(ctx, dx, n * d, status)
     var total = n * k
@@ -7371,15 +7367,11 @@ def residue_device(x: FP, wb: FP, y: FP, n: Int, d: Int, k: Int, res: FP) raises
     var ctx = linear_ctx()
     var cells = 2 * k
     var nb = path_sum_blocks(n)
-    var dx = ctx.enqueue_create_buffer[DType.float32](max(n * d, 1))
-    var dy = ctx.enqueue_create_buffer[DType.float32](max(n, 1))
+    var dx = xl_words_there(ctx, Int(x), n * d)
+    var dy = xl_words_there(ctx, Int(y), n)  # the targets: host words, or a fold slot of the split's rows
     var dr = ctx.enqueue_create_buffer[DType.float32](max(n * k, 1))
     var dparts = ctx.enqueue_create_buffer[DType.float32](cells * nb)
     var dout = ctx.enqueue_create_buffer[DType.float32](cells)
-    if n * d > 0:
-        fold_x_fill(ctx, dx, Int(x), n * d)  # THE FOLD X WORD: host X, or a fold slot
-    if n > 0:
-        fold_x_fill(ctx, dy, Int(y), n)  # the targets: host words, or a fold slot of the split's rows
     var dwb = _decision_wb(ctx, wb, k * (d + 1))
     dr.enqueue_fill(Float32(0))
     if n > 0:
@@ -7414,14 +7406,11 @@ def hits_device(x: FP, wb: FP, truth: Int, n: Int, d: Int, k: Int, strict: Int, 
         return 0
     var ctx = linear_ctx()
     var nb = hits_blocks(n)
-    var dx = ctx.enqueue_create_buffer[DType.float32](max(n * d, 1))
-    var dtruth = ctx.enqueue_create_buffer[DType.float32](n)
+    var dx = xl_words_there(ctx, Int(x), n * d)
+    var dtruth = xl_words_there(ctx, truth, n)  # the int32 codes' words (host, or a fold slot of the split's rows)
     var ds = ctx.enqueue_create_buffer[DType.float32](n * k)
     var dcounts = ctx.enqueue_create_buffer[DType.int32](nb)
     var dtotal = ctx.enqueue_create_buffer[DType.int32](1)
-    if n * d > 0:
-        fold_x_fill(ctx, dx, Int(x), n * d)
-    fold_x_fill(ctx, dtruth, truth, n)  # the int32 codes' words (host, or a fold slot of the split's rows)
     var dwb = _decision_wb(ctx, wb, k * (d + 1))
     var dstat = _decision_status(ctx, dx, n * d, status)
     ctx.enqueue_function[decision_kernel](
@@ -7459,14 +7448,11 @@ def hits_weighted_device(x: FP, wb: FP, truth: Int, n: Int, d: Int, k: Int, stri
     rows' weight and the total weight home (four words, two binary64), no per-row word. n >= 1. Returns n."""
     var ctx = linear_ctx()
     var nb = wsum_blocks(n)
-    var dx = ctx.enqueue_create_buffer[DType.float32](max(n * d, 1))
-    var dtruth = ctx.enqueue_create_buffer[DType.float32](2 * n)
+    var dx = xl_words_there(ctx, Int(x), n * d)
+    var dtruth = xl_words_there(ctx, truth, 2 * n)
     var ds = ctx.enqueue_create_buffer[DType.float32](n * k)
     var dmatch = ctx.enqueue_create_buffer[DType.float32](n)
     var dslots = ctx.enqueue_create_buffer[DType.float32](4 * nb)
-    if n * d > 0:
-        fold_x_fill(ctx, dx, Int(x), n * d)
-    fold_x_fill(ctx, dtruth, truth, 2 * n)
     var dwb = _decision_wb(ctx, wb, k * (d + 1))
     var dstat = _decision_status(ctx, dx, n * d, status)
     ctx.enqueue_function[decision_kernel](
@@ -7510,13 +7496,10 @@ def coded_xty_device(x: FP, codes: Int, n: Int, d: Int, cols: Int, shift: Int, r
         return
     var ctx = linear_ctx()
     var nb = path_sum_blocks(n)
-    var dx = ctx.enqueue_create_buffer[DType.float32](max(n * d, 1))
-    var dcodes = ctx.enqueue_create_buffer[DType.float32](max(n, 1))
+    var dx = xl_words_there(ctx, Int(x), n * d)
+    var dcodes = xl_words_there(ctx, codes, n)
     var dparts = ctx.enqueue_create_buffer[DType.float32](cells * nb)
     var dout = ctx.enqueue_create_buffer[DType.float32](cells)
-    if n > 0:
-        fold_x_fill(ctx, dx, Int(x), n * d)
-        fold_x_fill(ctx, dcodes, codes, n)
     ctx.enqueue_function[coded_xty_part_kernel](
         dx.unsafe_ptr(), dcodes.unsafe_ptr().unsafe_bitcast[Int32](), Int32(n), Int32(d), Int32(shift), Int32(nb),
         Int32(cells), dparts.unsafe_ptr(), grid_dim=_ps_blocks(cells * nb), block_dim=PS_TPB,

@@ -151,7 +151,7 @@ def ridge_kfold_fit(x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, fw: F
                 var a = u // nb
                 kf_sq_leaf(u - a * nb, y, p.unsafe_offset(a * stride), s, e, means_at, slots_at.unsafe_offset(4 * nb * a))
 
-        par_rows(mean_leaves, nb, 1, work=2 * held)
+        par_rows(mean_leaves, nb, 1, work=8 * held)
         kf_leaves_fold(means_at, nb)
         par_rows(predicted, na * held, work=2 * na * held * (d + 1))
         par_rows(square_leaves, na * nb, 1, work=8 * na * nb * WSUM_BLOCK)

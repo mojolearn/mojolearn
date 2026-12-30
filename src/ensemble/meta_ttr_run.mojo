@@ -38,7 +38,7 @@ from core.member_device_io import (
 )
 # lane w1143: the targets, their transform and a prediction through the transformer in hand-off slots
 from core.member_abi import (
-    MEMBER_OP_CAPABILITIES, MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_DST_TRANSFORM, MEMBER_DEVICE_DST_PREDICT,
+    MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_DST_TRANSFORM, MEMBER_DEVICE_DST_PREDICT,
 )
 from core.member_families import MEMBER_FAMILY_DECOMPOSITION, MEMBER_FAMILY_SCALER, MEMBER_FAMILY_XDECOMP
 from core.member_predict_dst import MemberLeft
@@ -181,11 +181,11 @@ def ttr_fit_check(call: MemberCall, name: String) raises:
         raise Error("TypeError: a " + name + " member reads the sample weights as one dense host float32 column")
 
 
-def ttr_answers_there(plans: List[MemberPlan], states: List[Int], masks: List[Int]) raises -> Bool:
+def ttr_answers_there(plans: List[MemberPlan], states: List[Int], masks: List[Int], fitted: Int) raises -> Bool:
     """Whether a fitted TransformedTargetRegressor given a transformer makes its prediction on the device (lane w1143): its
-    regressor leaves float32 predictions in a slot, and its transformer reads and writes slots at its inverse_transform, in
-    float32, as the scalers and the decompositions do by their transform's bits. Two questions of each, once per capability
-    question of a fitted state."""
+    regressor leaves float32 predictions in a slot (`fitted`: its capabilities over its fitted state), and its transformer
+    reads and writes slots at its inverse_transform, in float32, as the scalers and the decompositions do by their
+    transform's bits. One question of each, once per capability question of a fitted state."""
     comptime _BOTH = MEMBER_DEVICE_X_TRANSFORM | MEMBER_DEVICE_DST_TRANSFORM
     if len(plans) < 2 or len(states) < 2 or len(masks) < 2 or states[0] == 0 or states[1] == 0:
         return False
@@ -193,8 +193,7 @@ def ttr_answers_there(plans: List[MemberPlan], states: List[Int], masks: List[In
     if (masks[1] & _BOTH) != _BOTH or not member_handoff_routes_match(plans[0].route, plans[1].route) or (
             family != MEMBER_FAMILY_SCALER and family != MEMBER_FAMILY_DECOMPOSITION and family != MEMBER_FAMILY_XDECOMP):
         return False
-    var ask = member_call_of(plans[0], states[0])
-    if (member_call(plans[0].member, MEMBER_OP_CAPABILITIES, ask) & MEMBER_DEVICE_DST_PREDICT) == 0:
+    if (fitted & MEMBER_DEVICE_DST_PREDICT) == 0:
         return False
     var said = member_call_of(plans[0], states[0])
     _ = member_outputs_of(plans[0], said, MEMBER_OP_PREDICT)

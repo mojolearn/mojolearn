@@ -520,7 +520,7 @@ def cb_category_hashes[CODES: Bool = False](categories: List[Int32], x_addr: Int
     var mapping = _I32P(unsafe_from_address=Int(keyed_at.unsafe_ptr()))
     var x = _F32P(unsafe_from_address=x_addr)
     var keys = _U64P(unsafe_from_address=keys_addr)
-    var workers = host_row_tasks(cells, 8)
+    var workers = host_row_tasks(cells, 16 if CODES else 128)  # (a number's decimal digits and their hash a cell)
     var chunk = (cells + workers - 1) // workers
     var bad = List[Int](length=workers, fill=-1)
     var errors = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(bad.unsafe_ptr()))
@@ -625,7 +625,8 @@ def cb_project_host(plan: CatBoostFeatures, x_addr: Int, n: Int, d: Int, keys_ad
     var desc = _I32P(unsafe_from_address=Int(plan.descriptors.unsafe_ptr()))
     var x = _F32P(unsafe_from_address=x_addr)
     var dst = _F32P(unsafe_from_address=Int(result.unsafe_ptr()))
-    var workers = host_row_tasks(cells, 4)
+    # (a copy a cell, and a row's prepared columns a hash chain and a table lookup each)
+    var workers = host_row_tasks(cells, 4 + 64 * (width - raw_width) // width)
     var chunk = (cells + workers - 1) // workers
     def project(task: Int) {imm chunk, imm cells, imm dst, imm n, imm d, imm raw_width, imm width,
                             imm x, imm hashes, imm desc, imm words}:

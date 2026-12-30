@@ -264,6 +264,33 @@ def _host_one[HERM: Bool](src: F32Ptr, w: F32Ptr, n: Int, lower: Bool, pi: I32Pt
     host_parallelize(unpack, n, 2 * cells)
 
 
+def lck_turning_kernel(src: MutPointer[UInt32, MutAnyOrigin], found: I32Ptr, n: Int64, rows: Int64):
+    """Unit r, a row of the stack: found is 1 once a diagonal entry's imaginary part is not zero. By its bits but the sign's:
+    a GPU's float compare may take a subnormal number for zero, the host's does not."""
+    var r = _gid()
+    if r < Int(rows):
+        if (src.unsafe_load(2 * (r * Int(n) + r % Int(n)) + 1) << 1) != 0:
+            found.unsafe_store(0, Int32(1))
+
+
+def lc_turning(src: Int, items: Int, n: Int) raises -> Bool:
+    """Whether a diagonal entry of the `items` >= 1 complex64 n x n matrices at device address `src` has an imaginary part: one
+    launch for the stack, one word home. A GPU run's."""
+    var ctx = process_ctx[TD_CTX_SLOT]()
+    var rows = items * n
+    var words = lent_words[DType.uint32](ctx, src, 2 * rows * n, True)
+    var flag = ctx.enqueue_create_buffer[DType.int32](1)
+    flag.enqueue_fill(Int32(0))
+    ctx.enqueue_function[lck_turning_kernel](words.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin](),
+                                             _dip(flag), Int64(n), Int64(rows), grid_dim=_grid(rows), block_dim=GE_TPB)
+    var home = List[Int32](length=1, fill=Int32(0))
+    ctx.enqueue_copy(dst_ptr=home.unsafe_ptr(), src_buf=flag)
+    ctx.synchronize()
+    _ = words^  # read by the launch and the copy the wait ended
+    _ = flag^
+    return home[0] != Int32(0)
+
+
 def lc_run[HERM: Bool, DEVICE: Bool](src: Int, items: Int, n: Int, lower: Bool, lu: F32Ptr, d: F32Ptr,
                                      mut perms: List[Int64], there: Bool = False) raises:
     """`ld_run` of the `items` complex64 n x n matrices at `src`: lu and d (items n^2 pairs each, zeros before) and perms

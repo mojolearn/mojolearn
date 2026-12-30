@@ -357,12 +357,13 @@ def _fill_spread[CELL: Int](ctx: DeviceContext, mut t: MetricTable, todo: Device
         for rank in range(owners):  # driver-loop: over the devices
             t.peers[rank].synchronize()
         slot += per
+    var targets = List[DeviceBuffer[DType.float32]](capacity=owners)
     for rank in range(owners):  # driver-loop: over the devices
         var cells = (starts[rank + 1] - starts[rank]) * t.m
-        var target = t.cells[0].create_sub_buffer[DType.float32](starts[rank] * t.m, cells)
-        transfer_bytes(t.peers[rank], ctx, parts[rank], target, cells, Int(t.peers[rank].id()) != Int(ctx.id()))
-        ctx.synchronize()
-        _ = target^
+        targets.append(t.cells[0].create_sub_buffer[DType.float32](starts[rank] * t.m, cells))
+        transfer_bytes(t.peers[rank], ctx, parts[rank], targets[rank], cells, Int(t.peers[rank].id()) != Int(ctx.id()))
+    ctx.synchronize()  # (the root's one wait for every owner's copy)
+    _ = targets^
     _ = parts^  # (each copy out of them was waited for on both sides)
     _ = lists^
 
@@ -490,13 +491,15 @@ def _cross_launches[CELL: Int](ctx: DeviceContext, cells: DeviceBuffer[DType.flo
             grid_dim=(_grid(rows * m), 1, 1), block_dim=(MT_TPB, 1, 1),
         )
         slot += rows
-        ctx.synchronize()
+        if slot < count:
+            ctx.synchronize()
 
 
 def _cross_fill(ctx: DeviceContext, cells: DeviceBuffer[DType.float32], q: DeviceBuffer[DType.float32],
                 x: DeviceBuffer[DType.float32], marks: DeviceBuffer[DType.int32], m: Int, d: Int, first: Int, count: Int,
                 metric: Int) raises:
-    """The distances of points first .. first + count - 1 of `q` to the m rows of `x`, at slots 0 .. count - 1. Waits."""
+    """The distances of points first .. first + count - 1 of `q` to the m rows of `x`, at slots 0 .. count - 1. Queued:
+    the readers' launches follow it in the one queue, and the caller waits once a block."""
     var cell = hdb_metric_cell(metric)
     comptime for c in range(PD_PRECOMPUTED, PD_METRIC_COUNT):
         comptime if hdb_cell_predicts(c):
@@ -522,12 +525,14 @@ def metric_knn_device(ctx: DeviceContext, x: DeviceBuffer[DType.float32], m: Int
         var slot = 0
         while slot < count:  # driver-loop: over the launches
             var rows = min(per, count - slot)
+            comptime if TARGET_HAS_APPLE_GPU:
+                ctx.synchronize()
             ctx.enqueue_function[mt_nearest_kernel](
                 mt_dp(cells), mt_dp(dists), mt_dp(inds), Int32(m), Int32(k), Int32(first), Int32(slot), Int32(rows),
                 grid_dim=(_grid(rows), 1, 1), block_dim=(MT_TPB, 1, 1),
             )
             slot += rows
-            ctx.synchronize()
+        ctx.synchronize()
         first += count
     _marks_read(ctx, marks, metric)
     _ = cells^
@@ -552,13 +557,15 @@ def metric_exemplar_min_device(ctx: DeviceContext, points: DeviceBuffer[DType.fl
         var slot = 0
         while slot < count:  # driver-loop: over the launches
             var rows = min(per, count - slot)
+            comptime if TARGET_HAS_APPLE_GPU:
+                ctx.synchronize()
             ctx.enqueue_function[mt_exemplar_kernel](
                 mt_dp(cells), mt_dp(offsets), mt_dp(dst), Int32(n_ex), Int32(clusters), Int32(first), Int32(slot),
                 Int32(rows),
                 grid_dim=(_grid(rows * clusters), 1, 1), block_dim=(MT_TPB, 1, 1),
             )
             slot += rows
-            ctx.synchronize()
+        ctx.synchronize()
         first += count
     _marks_read(ctx, marks, metric)
     _ = cells^

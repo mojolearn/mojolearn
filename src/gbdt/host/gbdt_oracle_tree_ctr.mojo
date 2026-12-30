@@ -642,18 +642,28 @@ struct GbdtTreeCtrHost(Movable):
         self.size_state[0].begin_tree(1)
         self.cand_unique.resize(len(self.plan.cat_features), 0)
 
-    def stage_level_sizes(mut self, folds: List[Int], drawn: List[UInt8]):
+    def stage_level_sizes[own_draw: Bool = False](
+        mut self, folds: List[Int], drawn: List[UInt8]
+    ):
         """(lane w1089f) The weights of the level about to be searched
         (`TModelSizeReg.stage_combined_level`), the candidates of `mint_level`
-        in it. Once a level of a fit with model_size_reg."""
+        in it, over what `drawn` holds, or (`own_draw`) over the row of this
+        state's own draw, read where it stands (`drawn` is then unread; lane
+        w1165: it was copied into a list a level). Once a level of a fit with
+        model_size_reg."""
         tree_ctr_level_sizes(
             self.maps, self.accepted, self.configs, self.plan.cat_features,
             self.level_base, self.slot_live, self.cand_unique, self.max_depth,
             self.persist_accept, self.slot_unique, self.slot_used,
         )
-        self.size_state[0].stage_combined_level(
-            folds, drawn, self.n_base, self.slot_unique, self.slot_used
-        )
+        comptime if own_draw:
+            self.size_state[0].stage_combined_level(
+                folds, self.level_draw[0].row, self.n_base, self.slot_unique, self.slot_used
+            )
+        else:
+            self.size_state[0].stage_combined_level(
+                folds, drawn, self.n_base, self.slot_unique, self.slot_used
+            )
 
     def mint_level[
         # (lane w1089f) model_size_reg: each candidate's groups counted too

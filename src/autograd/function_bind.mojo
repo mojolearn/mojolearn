@@ -752,9 +752,9 @@ def _plain(v: SchemaValue, j: Int, key: String, mut b: FnBinding, depth: Int) ra
         b.put(String("}"))
     elif kind == SCHEMA_VALUE_ESTIMATOR:
         var entry = member_state_find(Int(v.exact[2 * j + 1]))
-        var made_name = entry[].record.name.copy()
-        var made_keys = entry[].record.keys.copy()
-        var made_values = entry[].record.values.copy()
+        # (lane w1164: its record read in place: the settings, arrays among them, were copied for every call that gives the
+        # object, a fitted one's too, which goes by its saved words)
+        ref made = entry[].record
         # (lane w907a: a fitted one goes by its saved words, which hold its settings too)
         var fitted = member_fitted_text(Int(v.exact[2 * j + 1]))
         var within = b.settings
@@ -762,17 +762,16 @@ def _plain(v: SchemaValue, j: Int, key: String, mut b: FnBinding, depth: Int) ra
         b.put(String("{"))
         json_escape_into(b.body, FN_MAKE_MARK)
         b.put(String(": "))
-        json_escape_into(b.body, made_name)
+        json_escape_into(b.body, made.name)
         if fitted.byte_length() > 0:
             b.put(String(", "))
             json_escape_into(b.body, FN_STATE_MARK)
             b.put(String(": ") + fitted)
-            made_keys.clear()
-        for k in range(len(made_keys)):  # small-loop(the object's settings)
+        for k in range(len(made.keys) if fitted.byte_length() == 0 else 0):  # small-loop(the object's settings)
             b.put(String(", "))
-            json_escape_into(b.body, made_keys[k])
+            json_escape_into(b.body, made.keys[k])
             b.put(String(": "))
-            ref one = made_values[k]
+            ref one = made.values[k]
             if one.kind == _VALUE_TREE:
                 _ = _plain(one, 0, key, b, depth + 1)
             elif one.kind == SCHEMA_VALUE_ESTIMATOR and len(one.handles) > 0:

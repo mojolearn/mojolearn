@@ -2,7 +2,6 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """XL_OP_DEVIANCE on the device: the bodies of x_linear/deviance.mojo as kernels, the same leaves and the same tree fold as
 the host column (x_linear/deviance_host.mojo), so the same eight words. Nothing per row comes home."""
-from core.fold_x_device import fold_x_fill
 from core.d64_words import dw
 from max.gpu.host import DeviceContext, DeviceBuffer
 from x_decomp.ops import FP
@@ -11,7 +10,7 @@ from x_linear.deviance import (
 )
 from x_linear.device import (
     linear_ctx, decision_kernel, hits_weight_fold_kernel, PS_TPB, _ps_gid, _ps_blocks, _decision_wb, _decision_status,
-    _decision_status_home,
+    _decision_status_home, xl_words_there,
 )
 from x_linear.dispatch import LINK_IDENTITY
 from x_metrics.wsum import wsum_blocks, wsum_fold_units
@@ -74,17 +73,12 @@ def deviance_device(x: FP, wb: FP, y: Int, weights: Int, n: Int, d: Int, log_lin
     var ctx = linear_ctx()
     var nb = wsum_blocks(n)
     var weighted = weights != 0
-    var dx = ctx.enqueue_create_buffer[DType.float32](max(n * d, 1))
-    var dy = ctx.enqueue_create_buffer[DType.float32](n)
-    var dweights = ctx.enqueue_create_buffer[DType.float32](n if weighted else 1)
+    var dx = xl_words_there(ctx, Int(x), n * d)  # a slot's words are read where they lie, at every candidate of a search
+    var dy = xl_words_there(ctx, y, n)
+    var dweights = xl_words_there(ctx, weights, n if weighted else 0)
     var deta = ctx.enqueue_create_buffer[DType.float32](n)
     var dmeans = ctx.enqueue_create_buffer[DType.float32](4 * nb)
     var dslots = ctx.enqueue_create_buffer[DType.float32](4 * nb)
-    if n * d > 0:
-        fold_x_fill(ctx, dx, Int(x), n * d)
-    fold_x_fill(ctx, dy, y, n)
-    if weighted:
-        fold_x_fill(ctx, dweights, weights, n)
     var dwb = _decision_wb(ctx, wb, d + 1)
     var dstat = _decision_status(ctx, dx, n * d, status)
     ctx.enqueue_function[decision_kernel](

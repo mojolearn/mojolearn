@@ -1108,10 +1108,11 @@ def host_coo_symmetrize(g_in: CooGraph) -> CooGraph:
 
 
 def host_create_connectivity_graph(
-    dataset: List[Float32], n_samples: Int, n_features: Int, k_search: Int
+    dataset: List[Float32], n_samples: Int, n_features: Int, k_search: Int, tested: Bool = False
 ) raises -> CooGraph:
     """`create_connectivity_graph` (module comment above): the refusals in
-    its words, the k-NN self-join, the COO, symmetrize, sort, drop zeros."""
+    its words, the k-NN self-join, the COO, symmetrize, sort, drop zeros.
+    `tested`: the caller tested the dataset finite."""
     if n_samples <= 0 or n_features <= 0:
         raise Error("spectral: dataset must be n_samples x n_features with both positive")
     if len(dataset) != n_samples * n_features:
@@ -1121,7 +1122,7 @@ def host_create_connectivity_graph(
             "spectral: n_neighbors=" + String(k_search)
             + " must satisfy 1 <= n_neighbors <= n_samples (" + String(n_samples) + ")"
         )
-    for i in range(len(dataset)):
+    for i in range(0 if tested else len(dataset)):
         var x = dataset[i]
         if not isfinite(x):
             raise Error(
@@ -1454,12 +1455,13 @@ def host_spectral_embedding_dataset(
     mut embedding_out: List[Float32],
     tolerance: Float32 = SPECTRAL_EMBEDDING_TOLERANCE,
     solver: Int = SPECTRAL_SOLVER_RAW,
+    tested: Bool = False,
 ) raises -> Int:
     """`spectral_embedding_dataset_host`, `spectral/estimator.mojo`, on the
     host. `n_components` is the Lanczos count (the caller's plus one when
     `drop_first`). Returns `n_out`."""
     var graph = host_create_connectivity_graph(
-        dataset, n_samples, n_features, n_neighbors
+        dataset, n_samples, n_features, n_neighbors, tested
     )
     host_validate_connectivity_coo(
         graph.rows, graph.cols, graph.vals, n_samples, n_components

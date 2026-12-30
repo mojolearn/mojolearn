@@ -6,7 +6,8 @@ read on the host.
 
 LAUNCHES. Four for a vector of at most OS_RUN^2 = 16,384 elements: the coefficients' partial sums; the vector less the
 basis' part and the second pass' partial sums; the vector less that part and its squares' partial sums; the length and the
-unit vector. A longer one adds a launch before each of the last three, which folds the partial sums into groups. On an empty
+unit vector. A longer one adds a launch before each of the last three, which folds the partial sums into groups; past
+OS_RUN^3 = 2,097,152 elements a second one there adds the groups up, once, which every block did for itself. On an empty
 basis the first two fall away. A launch takes a block a run of the vector: its threads fold the coefficients (one each)
 into the block's shared page, then each takes its own element through them, then each sums the run for one row of the
 basis: at most OS_RUN + rows + OS_RUN steps one after the other, whatever the vector's length."""
@@ -100,24 +101,39 @@ def os_store_kernel(v: F32Ptr, row: F32Ptr, held: F32Ptr, state: F32Ptr, scratch
         held.unsafe_store(i, x)
 
 
-def _summed(ctx: DeviceContext, scratch: F32Ptr, at: Int, over: Int, runs: Int, width: Int) raises -> Int:
-    """Where the next launch reads `width` sums whose partial sums lie at `at`: there, or, past one group, at `over`, folded
-    by one launch."""
+def os_total_kernel(scratch: F32Ptr, from_at: Int64, to_at: Int64, groups: Int64, width: Int64):
+    """A thread a sum: its groups added up."""
+    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if t < Int(width):
+        scratch.unsafe_store(Int(to_at) + t, fold_cell(scratch.unsafe_offset(Int(from_at)), t, Int(groups), Int(width)))
+
+
+def _summed(ctx: DeviceContext, scratch: F32Ptr, at: Int, over: Int, runs: Int, width: Int,
+            most: Int) raises -> Tuple[Int, Int]:
+    """Where the next launch reads `width` sums whose partial sums lie at `at`, and how many parts of each it adds up in
+    every one of its blocks: there; past one group at `over`, folded by one launch; past `most` groups the totals, added up
+    once by a second launch, at `at` again, whose partial sums nothing reads after the first."""
     var groups = os_runs(runs)
     if groups <= 1:
-        return at
+        return (at, runs)
     ctx.enqueue_function[os_group_kernel](scratch, Int64(at), Int64(over), Int64(runs), Int64(width), Int64(groups * width),
                                           grid_dim=_blocks(groups * width), block_dim=TPB)
-    return over
+    if groups <= most:
+        return (over, groups)
+    ctx.enqueue_function[os_total_kernel](scratch, Int64(over), Int64(at), Int64(groups), Int64(width),
+                                          grid_dim=_blocks(width), block_dim=TPB)
+    return (at, 1)
 
 
-def dev_orth_step_run(v: Int, basis: Int, state: Int, held: Int, scratch: Int, state_words: Int, a: OrthStep) raises:
+def dev_orth_step_run(v: Int, basis: Int, state: Int, held: Int, scratch: Int, state_words: Int, a: OrthStep,
+                      most: Int = OS_RUN) raises:
     """The step `a` on pool ids: the vector v (written over), the basis, the state's words, `held` (v itself, or another
-    vector that takes the unit one too) and `os_scratch_words` of room."""
+    vector that takes the unit one too) and `os_scratch_words` of room. `most`: the groups a block adds up itself, no more
+    than a run has elements (the same words whatever it is; the check gives fewer, to reach the totals with a short
+    vector)."""
     var n = a.length
     var m = a.taken
     var runs = os_runs(n)
-    var groups = os_runs(runs)
     var pv = _ptr(v, n)
     var pb = _ptr(basis, max(m, a.row + 1) * n)
     var ps = _ptr(scratch, os_scratch_words(n, m))
@@ -126,18 +142,17 @@ def dev_orth_step_run(v: Int, basis: Int, state: Int, held: Int, scratch: Int, s
     var near = 0
     var far = runs * m
     var over = 2 * runs * max(m, 1)
-    var from_at = near
-    var parts = groups if groups > 1 else runs
+    var sums: Tuple[Int, Int] = (near, 0)  # where a pass reads its coefficients, and their parts
     if m > 0:
         ctx.enqueue_function[os_pass_kernel[False]](pv, pb, ps, Int64(n), Int64(0), Int64(m), Int64(0), Int64(0),
                                                     Int64(near), grid_dim=runs, block_dim=OS_RUN)
-        from_at = _summed(ctx, ps, near, over, runs, m)
-        ctx.enqueue_function[os_pass_kernel[False]](pv, pb, ps, Int64(n), Int64(m), Int64(m), Int64(parts), Int64(from_at),
+        sums = _summed(ctx, ps, near, over, runs, m, most)
+        ctx.enqueue_function[os_pass_kernel[False]](pv, pb, ps, Int64(n), Int64(m), Int64(m), Int64(sums[1]), Int64(sums[0]),
                                                     Int64(far), grid_dim=runs, block_dim=OS_RUN)
-        from_at = _summed(ctx, ps, far, over, runs, m)
-    ctx.enqueue_function[os_pass_kernel[True]](pv, pb, ps, Int64(n), Int64(m), Int64(0), Int64(parts), Int64(from_at),
+        sums = _summed(ctx, ps, far, over, runs, m, most)
+    ctx.enqueue_function[os_pass_kernel[True]](pv, pb, ps, Int64(n), Int64(m), Int64(0), Int64(sums[1]), Int64(sums[0]),
                                                Int64(near), grid_dim=runs, block_dim=OS_RUN)
-    from_at = _summed(ctx, ps, near, over, runs, 1)
+    sums = _summed(ctx, ps, near, over, runs, 1, most)
     ctx.enqueue_function[os_store_kernel](
-        pv, pb.unsafe_offset(a.row * n), _ptr(held, n), _ptr(state, state_words), ps, Int64(n), Int64(parts), Int64(from_at),
+        pv, pb.unsafe_offset(a.row * n), _ptr(held, n), _ptr(state, state_words), ps, Int64(n), Int64(sums[1]), Int64(sums[0]),
         Int64(a.at), Int64(a.level), a.opened, grid_dim=runs, block_dim=OS_RUN)

@@ -380,18 +380,20 @@ def ridge_named_run(solver: Int, route: DeviceRoute, request: LinearFitRequest, 
             _normal(kit, ready.x, ready.y, rows, cols, targets, request.alpha, max_iter, tol, request.coef, iterations)
         else:
             var b = ready.y
-            var apart = ready.y < 0 and targets > 1  # (several targets in a slot: each one's column in a slot of its own)
+            var apart = ready.y < 0 and targets > 1  # (several targets in a slot: each one's column in a second one)
             if targets > 1 and not apart:
                 # a target a row: its right side is `rows` consecutive words
                 var right = kit.borrow(ready.y, rows, targets)
                 var sides = kit.transpose(right)
                 b = kit.addr(sides)
             var damp = sqrt(request.alpha)
+            # one slot for every target's column (each solve copies it before the next is written; a target made its own)
+            var column = MemberLeft(MemberHandoff())
+            if apart:
+                column = MemberLeft(member_handoff_new(route, rows, 1))
             for t in range(targets):  # driver-loop: over the targets, a solve each (scikit-learn's loop)
-                var column = MemberLeft(MemberHandoff())
                 var side = b + 4 * t * rows
                 if apart:
-                    column = MemberLeft(member_handoff_new(route, rows, 1))
                     var which: List[Int32] = [Int32(t)]
                     member_handoff_columns(route, member_word_view(ready.y, rows, targets), which, column.slot.view(), 0, 1.0)
                     side = member_x_word(column.slot.view())
@@ -399,7 +401,7 @@ def ridge_named_run(solver: Int, route: DeviceRoute, request: LinearFitRequest, 
                     side = b  # (one target: the slot's own word)
                 _solve(SPARSE_SOLVE_LSQR, ready.x, side, rows, cols, max_iter, tol, damp, cols,
                        request.coef + 4 * t * cols, iterations)
-                _ = column.slot.given()  # read by the solve above
+            _ = column.slot.given()  # read by the solves above
     finally:
         kit.close()
         ready.release(route)  # (the prepared slots: the kit copied each before its first operation on it)

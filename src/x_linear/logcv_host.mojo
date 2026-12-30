@@ -187,7 +187,7 @@ def lcv_score_default(t: Team, x: FP, y: FP, n: Int, d: Int, kpp: Int, fi: Bool,
         for b in range(lo, hi):
             lcv_score_leaf(b, hitr, n, weighted, slots)
 
-    par_rows(leaf_sums, leaves, 16, 2 * n)
+    par_rows(leaf_sums, leaves, 16, 64 * n)  # a row: two binary64 sums in integers
     kf_leaves_fold(slots, leaves)
     var score = lcv_score_word(slots)
     _ = len(words)  # read and written through its address above
