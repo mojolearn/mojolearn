@@ -17172,12 +17172,12 @@
        }
       }
      ],
-     "refusal": {
-      "contains": [
-       "NotImplementedError",
-       "HC3"
-      ]
-     }
+     "expect": [
+      {
+       "of": "cov_type",
+       "text": "HC3"
+      }
+     ]
     },
     {
      "make": {
@@ -17279,6 +17279,11 @@
         "param": "penalty",
         "kind": "str",
         "value": "l1"
+       },
+       {
+        "param": "solver",
+        "kind": "str",
+        "value": "liblinear"
        }
       ]
      },
@@ -25907,12 +25912,32 @@
        ]
       }
      ],
-     "refusal": {
-      "contains": [
-       "ValueError",
-       "polar"
-      ]
-     }
+     "expect": [
+      {
+       "of": "pd",
+       "at": [
+        0,
+        3
+       ],
+       "values": [
+        0.5,
+        0.75
+       ],
+       "rtol": 1e-06
+      },
+      {
+       "of": "pde",
+       "at": [
+        0,
+        3
+       ],
+       "values": [
+        0.5,
+        0.75
+       ],
+       "rtol": 1e-06
+      }
+     ]
     },
     {
      "function": "pharmacometrics.npde",
@@ -25977,12 +26002,28 @@
        ]
       }
      ],
-     "refusal": {
-      "contains": [
-       "ValueError",
-       "ties"
-      ]
-     }
+     "expect": [
+      {
+       "of": "pd",
+       "at": [
+        0
+       ],
+       "range": [
+        0.5,
+        0.75
+       ]
+      },
+      {
+       "of": "pd",
+       "at": [
+        3
+       ],
+       "range": [
+        0.75,
+        1
+       ]
+      }
+     ]
     },
     {
      "function": "pharmacometrics.npde",
@@ -27937,12 +27978,22 @@
        ]
       }
      ],
-     "refusal": {
-      "contains": [
-       "ValueError",
-       "lag time"
-      ]
-     }
+     "expect": [
+      {
+       "of": "amounts",
+       "shape": [
+        2,
+        3
+       ]
+      },
+      {
+       "of": "amounts",
+       "range": [
+        0,
+        "inf"
+       ]
+      }
+     ]
     },
     {
      "function": "pharmacometrics.simulate",
@@ -46435,13 +46486,7 @@
        }
       ]
      },
-     "as": "$a11",
-     "refusal": {
-      "contains": [
-       "TypeError",
-       "simple_differencing"
-      ]
-     }
+     "as": "$a11"
     },
     {
      "make": {
@@ -51808,13 +51853,18 @@
        "kind": "float",
        "number": 1.0
       }
-     ],
-     "refusal": {
-      "contains": [
-       "ValueError",
-       "scale"
-      ]
-     }
+     ]
+    },
+    {
+     "attribute": "scale",
+     "on": "$g10",
+     "expect": [
+      {
+       "values": [
+        1.0
+       ]
+      }
+     ]
     },
     {
      "make": {
@@ -51935,13 +51985,20 @@
     },
     {
      "method": "fit",
+     "on": "$g11"
+    },
+    {
+     "attribute": "params",
      "on": "$g11",
-     "refusal": {
-      "contains": [
-       "ValueError",
-       "weights"
-      ]
-     }
+     "expect": [
+      {
+       "values": [
+        1.0,
+        2.0
+       ],
+       "rtol": 1e-05
+      }
+     ]
     },
     {
      "make": {
