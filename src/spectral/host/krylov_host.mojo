@@ -9,13 +9,13 @@ from core.host_predict_threads import host_predict_task_count_work, host_predict
 from decomposition.eig_general_run import ge_reorder
 from gemm.contract import OP_NT
 from gemm.host.gemm_host_rows import GhrPtr, gemm_host_rows_into
-from spectral.host.lobpcg_host import _spmv_row
 from spectral.krylov import KrylovMatrices, KrylovOps, KrylovWords
 from spectral.krylov_cells import (
     KRY_PEAK_BLOCK, kry_cell, kry_diagonal_cell, kry_peak_fold, kry_peak_part, kry_phase_cell, kry_ritz_word,
     kry_ritz_words, kry_step,
 )
 from spectral.krylov_small import f32_words, krylov_eigen, krylov_schur
+from spectral.spmv_order import spmv_row
 from x_decomp.cells import F32Ptr
 from x_decomp.eigh_ops_host import eigh_op_sym_host
 from x_decomp.lanczos_step import lz_break_word
@@ -65,7 +65,7 @@ struct KrylovHostOps(KrylovOps, Movable):
 
         def part(t: Int) {imm offsets, imm columns, imm values, imm x, imm y, imm rows, imm chunk}:
             for r in range(t * chunk, min(t * chunk + chunk, rows)):  # native data loop (this task's rows)
-                y.unsafe_store(r, _spmv_row(offsets, columns, values, x, r))
+                y.unsafe_store(r, spmv_row(offsets, columns, values, x, r))
 
         host_parallelize(part, tasks)
 

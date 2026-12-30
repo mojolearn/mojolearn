@@ -19,9 +19,8 @@ from core.member_dtypes import MEMBER_F32
 from decomposition.eig_general_run import ge_reorder
 from gemm.checks.gemm_identical import identical_gemm_workspace_max_floats
 from gemm.contract import OP_NT
-from spectral.impl.sparse.solver.detail.lanczos import (
-    ID_SPMV_ROWS, ID_SPMV_TPB, LANCZOS_TPB, id_spmv_lanes_kernel, spmv_kernel, _grid, _lz_gemm_into,
-)
+from spectral.impl.sparse.solver.detail.lanczos import LANCZOS_TPB, _grid, _lz_gemm_into
+from spectral.spmv_kernels import ID_SPMV_ROWS, ID_SPMV_TPB, id_spmv_lanes_kernel, spmv_kernel
 from spectral.krylov import KrylovCsr, KrylovMatrices, KrylovOps, KrylovWords, OF_A, OF_AT, OF_M, OF_M2, OF_M2T
 from spectral.krylov_cells import (
     KRY_PEAK_BLOCK, KRY_RITZ_AGAIN, KW_WORDS, kry_cell, kry_diagonal_cell, kry_peak_fold, kry_peak_part, kry_phase_cell,

@@ -18,9 +18,8 @@ from core.device_zero import enqueue_fill
 from gemm.checks.gemm_identical import identical_gemm_workspace_max_floats
 from spectral.checks.device_io import download_f32
 from spectral.impl.sparse.linalg.detail.laplacian import DeviceCoo
-from spectral.impl.sparse.solver.detail.lanczos import (
-    ID_SPMV_ROWS, ID_SPMV_TPB, LANCZOS_TPB, copy_kernel, id_spmv_lanes_kernel, spmv_kernel, _grid, _lz_gemm_into,
-)
+from spectral.impl.sparse.solver.detail.lanczos import LANCZOS_TPB, copy_kernel, _grid, _lz_gemm_into
+from spectral.spmv_kernels import ID_SPMV_ROWS, ID_SPMV_TPB, id_spmv_lanes_kernel, spmv_kernel
 from spectral.impl.sparse.solver.lanczos_types import LanczosStatus
 from spectral.lobpcg import (
     LobpcgOps, LobPtr, lobpcg_cell, lobpcg_largest, LOB_S, LOB_AS, LOB_S_NEXT, LOB_AS_NEXT, LOB_W, LOB_D,
