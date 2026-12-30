@@ -69,16 +69,15 @@ a reconstruction's are built once per call (a driver loop over the tree's nodes,
 call (one RUN, as the door's one job); get_level in natural order copies nothing (the RESULT copy is the C library's
 one); nothing per sample in a serial loop. The device-work lock is `member_call`'s, once per operation.
 """
-from std.memory import ArcPointer, bitcast, unsafe_memcpy
-from core.fold_x_device import fold_x_view
-from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_HOME_HANDOFF
+from std.memory import bitcast, unsafe_memcpy
+from core.member_abi import MEMBER_DEVICE_X_FIT
 from core.member_device_io import (
-    MemberBlockParts, MemberHanded, MemberHandoff, member_handoff_block, member_handoff_columns, member_handoff_copy,
+    MemberBlockParts, MemberHanded, member_handoff_block, member_handoff_columns, member_handoff_copy,
     member_handoff_input, member_handoff_new, member_handoff_part, member_handoff_route, member_handoff_rows,
-    member_identity_columns, member_word_view, member_x_word,
+    member_identity_columns, member_word_view,
 )
-from core.member_predict_dst import MemberLeft, member_handoff_placed
-from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from core.member_kept import MemberKept, member_kept, member_kept_address, member_kept_part, member_kept_shown, member_kept_word
+from core.member_predict_dst import MemberLeft
 from core.member_abi import MEMBER_GIL_FREE
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_HOME_DEVICE,
@@ -210,19 +209,19 @@ struct SignalMemberSlot(Copyable, Movable, Defaultable):
     # samples, a tree's data), a tree's coefficients, and what the last get_level, __getitem__ and reconstruct answered, one
     # slot each (an empty list: none). The programs then read and write them where they lie, and the host lists above are
     # empty until a caller reads the block they hold (`_shown`)
-    var data_there: List[ArcPointer[MemberLeft]]
-    var coeffs_there: List[ArcPointer[MemberLeft]]
-    var level_there: List[ArcPointer[MemberLeft]]
-    var node_there: List[ArcPointer[MemberLeft]]
-    var recon_there: List[ArcPointer[MemberLeft]]
+    var data_there: MemberKept
+    var coeffs_there: MemberKept
+    var level_there: MemberKept
+    var node_there: MemberKept
+    var recon_there: MemberKept
     var node_rows: List[Float32]
 
     def __init__(out self):
-        self.data_there = List[ArcPointer[MemberLeft]]()
-        self.coeffs_there = List[ArcPointer[MemberLeft]]()
-        self.level_there = List[ArcPointer[MemberLeft]]()
-        self.node_there = List[ArcPointer[MemberLeft]]()
-        self.recon_there = List[ArcPointer[MemberLeft]]()
+        self.data_there = MemberKept()
+        self.coeffs_there = MemberKept()
+        self.level_there = MemberKept()
+        self.node_there = MemberKept()
+        self.recon_there = MemberKept()
         self.node_rows = List[Float32]()
         self.kind = SIGNAL_KIND_PELT
         self.min_size = 2
@@ -266,11 +265,11 @@ struct SignalMemberSlot(Copyable, Movable, Defaultable):
         return len(self.data_there) > 0
 
     def clear(mut self):
-        self.data_there = List[ArcPointer[MemberLeft]]()
-        self.coeffs_there = List[ArcPointer[MemberLeft]]()
-        self.level_there = List[ArcPointer[MemberLeft]]()
-        self.node_there = List[ArcPointer[MemberLeft]]()
-        self.recon_there = List[ArcPointer[MemberLeft]]()
+        self.data_there = MemberKept()
+        self.coeffs_there = MemberKept()
+        self.level_there = MemberKept()
+        self.node_there = MemberKept()
+        self.recon_there = MemberKept()
         self.node_rows = List[Float32]()
         self.fitted = False
         self.samples = List[Float64]()
@@ -301,49 +300,6 @@ struct SignalMemberSlot(Copyable, Movable, Defaultable):
 # (leftovers-a). V5: the state's data in slots (`data_there` and the others).
 comptime _STORE = MemberStore[SignalMemberSlot, "MojolearnSignalMemberStoreV5", 5, "signal", _CHUNK, _INDEX_SPAN]
 comptime _Slot = MutPointer[SignalMemberSlot, MutUntrackedOrigin]
-
-
-# ---------------------------------------------------------------- the state's data in slots of its own
-
-
-def _kept(var slot: MemberHandoff) -> List[ArcPointer[MemberLeft]]:
-    """`slot` as one of the state's own, freed with the last holder."""
-    var out = List[ArcPointer[MemberLeft]](capacity=1)
-    out.append(ArcPointer(MemberLeft(slot^)))
-    return out^
-
-
-def _raw(kept: List[ArcPointer[MemberLeft]]) raises -> Int:
-    """The device address of a slot's words, for the programs that read and write arrays where they lie (signal/sig_plan.mojo
-    SIG_ON_*): the signal family's context is the session's, which the slots live on. Good while the slot is held."""
-    comptime if MEMBER_ROUTE_COLUMN_HOST:
-        raise Error("RuntimeError: mojolearn core: the CPU library holds no device slot")
-    else:
-        ref h = kept[0][].slot
-        var words = fold_x_view(member_x_word(h.view()), h.rows * h.cols)
-        var at = Int(words.unsafe_ptr())
-        _ = words^  # (one more reference to the store's buffer, which the slot keeps)
-        return at
-
-
-def _part_there(call: _Call, src: List[ArcPointer[MemberLeft]], first: Int, rows: Int, cols: Int) raises -> MemberHandoff:
-    """A fresh slot of the rows x cols words of `src` from word `first` on, copied on the device."""
-    var h = member_handoff_new(call[].route, rows, cols)
-    member_handoff_placed(call[].route, src[0][].slot, member_x_word(h.view()), rows * cols, [first], [1])
-    return h^
-
-
-def _shown(call: _Call, kept: List[ArcPointer[MemberLeft]], rows: Int, cols: Int, mut home: List[Float32]) raises:
-    """A block that lies in a slot, as the export asks it: its view for a caller that keeps answers on the device
-    (core/member_host_door.mojo `_result_exports`), else host words, read out once into `home`, which holds them until the
-    block changes."""
-    if call[].dst.home == MEMBER_HOME_HANDOFF:
-        call[].dst = MemberMatrix(kept[0][].slot.slot, rows, cols, MEMBER_F32)
-        call[].dst.home = MEMBER_HOME_HANDOFF
-        return
-    if len(home) != rows * cols:
-        home = member_handoff_part(kept[0][].slot, 0, rows * cols)
-    call[].dst = MemberMatrix(Int(home.unsafe_ptr()), rows, cols, MEMBER_F32)
 
 
 def _mint(words: _Words, count: Int) raises -> Int:
@@ -458,7 +414,7 @@ def _pelt_fit(slot: _Slot, call: _Call) raises:
         h.rows = n
         h.cols = d
         h.dtype = MEMBER_F64 if wide else MEMBER_F32
-        slot[].data_there = _kept(h^)
+        slot[].data_there = member_kept(h^)
     else:
         slot[].samples = List[Float64](unsafe_uninit_length=max(n * d, 1))
     if n * d > 0 and not slot[].there():
@@ -494,7 +450,7 @@ def _pelt_predict(slot: _Slot, call: _Call) raises:
     # [count, breakpoints...]: n + 1 int64 words, written by the program
     var out = List[Int64](length=n + 1, fill=Int64(0))
     var words = List[Int64]()
-    var samples = member_x_word(slot[].data_there[0][].slot.view()) if slot[].there() else Int(slot[].samples.unsafe_ptr())
+    var samples = member_kept_word(slot[].data_there) if slot[].there() else Int(slot[].samples.unsafe_ptr())
     var at = _program(words, SIG_OP_PELT, samples, Int(out.unsafe_ptr()), 0, 0, 1, 1, n, n, slot[].d)
     words[at + 12] = Int64(slot[].min_size)
     words[at + 13] = Int64(slot[].jump)
@@ -697,12 +653,12 @@ def _wp_fit(slot: _Slot, call: _Call) raises:
     var coeffs_at = 0
     var on = 0
     if call[].x.data < 0:
-        slot[].data_there = _kept(member_handoff_copy(call[].route, member_word_view(call[].x.data, rows, cols)))
-        data_at = _raw(slot[].data_there)
+        slot[].data_there = member_kept(member_handoff_copy(call[].route, member_word_view(call[].x.data, rows, cols)))
+        data_at = member_kept_address(slot[].data_there)
         on = SIG_ON_X | SIG_ON_ANSWER
         if total > 0:
-            slot[].coeffs_there = _kept(member_handoff_new(call[].route, 1, total))
-            coeffs_at = _raw(slot[].coeffs_there)
+            slot[].coeffs_there = member_kept(member_handoff_new(call[].route, 1, total))
+            coeffs_at = member_kept_address(slot[].coeffs_there)
     else:
         slot[].data = List[Float32](unsafe_uninit_length=rows * cols)
         unsafe_memcpy(dest=slot[].data.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=rows * cols)
@@ -770,10 +726,10 @@ def _wp_get_level(slot: _Slot, call: _Call) raises:
     slot[].level_index = index^
     if slot[].there():
         # the level's rows in a slot of their own, in the order asked
-        var rows = _part_there(call, slot[].coeffs_there, _node_place(slot, level, 0), count, _node_words(slot, level))
-        slot[].level_there = _kept(rows^)
+        var rows = member_kept_part(call[].route,slot[].coeffs_there, _node_place(slot, level, 0), count, _node_words(slot, level))
+        slot[].level_there = member_kept(rows^)
         if freq:
-            slot[].level_there = _kept(member_handoff_rows(slot[].level_there[0][].slot, slot[].level_index))
+            slot[].level_there = member_kept(member_handoff_rows(slot[].level_there[0][].slot, slot[].level_index))
         slot[].level_rows = List[Float32]()
     elif freq:
         # one copy of the level's rows in that order (natural order is a view of the coefficients: no copy)
@@ -832,7 +788,7 @@ def _node_left(slot: _Slot, call: _Call) raises:
         return
     slot[].node_rows = List[Float32]()
     var shape = _shape_with(slot, slot[].lengths[level])
-    slot[].node_there = _kept(_part_there(call, slot[].coeffs_there, _node_place(slot, level, slot[].node_index), shape[0],
+    slot[].node_there = member_kept(member_kept_part(call[].route,slot[].coeffs_there, _node_place(slot, level, slot[].node_index), shape[0],
                                           shape[1]))
 
 
@@ -950,18 +906,18 @@ def _wp_reconstruct(slot: _Slot, call: _Call) raises:
     var there = slot[].there()
     var scratch = List[Float32](unsafe_uninit_length=0 if there else scratch_words)
     var recon = List[Float32](unsafe_uninit_length=0 if there else shape[0] * shape[1])
-    var scratch_there = List[ArcPointer[MemberLeft]]()
-    var recon_there = List[ArcPointer[MemberLeft]]()
+    var scratch_there = MemberKept()
+    var recon_there = MemberKept()
     var coeffs_at: Int
     var scratch_at: Int
     var recon_at: Int
     var on = 0
     if there:
-        scratch_there = _kept(member_handoff_new(call[].route, 1, max(scratch_words, 1)))
-        recon_there = _kept(member_handoff_new(call[].route, shape[0], shape[1]))
-        coeffs_at = _raw(slot[].coeffs_there)
-        scratch_at = _raw(scratch_there)
-        recon_at = _raw(recon_there)
+        scratch_there = member_kept(member_handoff_new(call[].route, 1, max(scratch_words, 1)))
+        recon_there = member_kept(member_handoff_new(call[].route, shape[0], shape[1]))
+        coeffs_at = member_kept_address(slot[].coeffs_there)
+        scratch_at = member_kept_address(scratch_there)
+        recon_at = member_kept_address(recon_there)
         on = SIG_ON_X | SIG_ON_STATE | SIG_ON_ANSWER
     else:
         coeffs_at = Int(slot[].coeffs.unsafe_ptr())
@@ -1017,17 +973,17 @@ def _wp_export_there(slot: _Slot, call: _Call, block: Int) raises -> Bool:
     a block of names and numbers, and for one that no call has made yet, which `_wp_export` answers or refuses."""
     if (block == SIGNAL_BLOCK_SAMPLES or (block == WP_BLOCK_NODE and slot[].node_level == 0)
             or (block == WP_BLOCK_RECONSTRUCTION and slot[].recon_rows > 0 and slot[].recon_is_data)):
-        _shown(call, slot[].data_there.copy(), slot[].data_rows, slot[].data_cols, slot[].data)
+        member_kept_shown(call,slot[].data_there.copy(), slot[].data_rows, slot[].data_cols, slot[].data)
     elif block == WP_BLOCK_LEVEL and slot[].level >= 1:
-        _shown(call, slot[].level_there.copy(), 1 << slot[].level, _node_words(slot, slot[].level), slot[].level_rows)
+        member_kept_shown(call,slot[].level_there.copy(), 1 << slot[].level, _node_words(slot, slot[].level), slot[].level_rows)
     elif block == WP_BLOCK_NODE and slot[].node_level > 0:
         var shape = _shape_with(slot, slot[].lengths[slot[].node_level])
-        _shown(call, slot[].node_there.copy(), shape[0], shape[1], slot[].node_rows)
+        member_kept_shown(call,slot[].node_there.copy(), shape[0], shape[1], slot[].node_rows)
     elif block == WP_BLOCK_RECONSTRUCTION and slot[].recon_rows > 0:
-        _shown(call, slot[].recon_there.copy(), slot[].recon_rows, slot[].recon_cols, slot[].recon)
+        member_kept_shown(call,slot[].recon_there.copy(), slot[].recon_rows, slot[].recon_cols, slot[].recon)
     elif block == WP_BLOCK_COEFFS and len(slot[].coeffs_there) > 0:
         var words = slot[].coeffs_there[0][].slot.cols
-        _shown(call, slot[].coeffs_there.copy(), 1, words, slot[].coeffs)
+        member_kept_shown(call,slot[].coeffs_there.copy(), 1, words, slot[].coeffs)
     else:
         return False
     return True
