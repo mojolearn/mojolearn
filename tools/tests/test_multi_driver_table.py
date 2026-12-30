@@ -198,11 +198,21 @@ def test_the_table_is_in_the_core_and_no_refusal_is_read_after_the_run():
     # the one-GPU doors (Metal): one rule, at the three of them
     rule = (ROOT / "src" / "parallel" / "parallel_plan_run.mojo").read_text()
     assert "def plan_one_gpu_admits(devices: List[Int]) -> Bool:" in rule
-    assert 'if vendor == "metal" and not plan_one_gpu_admits(devices):' in rule
     # (lane w520-d2: the estimators' devices, resample's and cross_val_score's: the drivers' entry, the resample entry
     # and the cross-validation tool hold the doors the deleted function entries held)
-    assert "if not plan_one_gpu_admits(found):" in (
-        ROOT / "src" / "parallel" / "parallel_devices_entry.mojo").read_text()
+    # (lane w1099, 16a6cf7753, deleted `plan_vendor_admit`, a fourth copy of the rule inside the cooperative driver's bind:
+    # the drivers' one entry admits the list first, for every form of call, and that bind is reached from nowhere else)
+    entry = (ROOT / "src" / "parallel" / "parallel_devices_entry.mojo").read_text()
+    door = entry[entry.index("\ndef _devices("):entry.index("\ndef _plan_enter(")]
+    assert "comptime if MEMBER_ROUTE_VENDOR == VENDOR_METAL:\n        if not plan_one_gpu_admits(found):" in door
+    assert "raise Error(PLAN_VENDOR_REFUSAL)" in door
+    body = entry[entry.index("\ndef parallel_devices_entry_v1("):].split("\ndef ", 2)[1]
+    admitted = body.index("var devices = _devices(entry[].record.devices)")
+    assert all(admitted < body.index(call) for call in ("_coop(", "_fit(", "_fit_result(", "_call("))
+    assert entry.count("record.devices)") == 1       # no form of call reads the list past its admission
+    binds = [p.name for p in sorted((ROOT / "src").rglob("*.mojo"))
+             if "par_coop_enter(" in p.read_text() and "native_tests" not in p.parts]
+    assert binds == ["parallel_devices_kept.mojo", "parallel_drive.mojo"], binds
     assert "if not plan_one_gpu_admits(devices):" in (ROOT / "src" / "resample" / "fn_entry.mojo").read_text()
     assert 'if par_vendor_name() == "metal" and not plan_one_gpu_admits(devices):' in (
         ROOT / "src" / "model_selection" / "msel_cv_entry.mojo").read_text()

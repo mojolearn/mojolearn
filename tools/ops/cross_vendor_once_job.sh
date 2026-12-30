@@ -144,7 +144,7 @@ prepare)
 roles)
     built || exit 2
     ROLES=${XV_ROLES:?XV_ROLES (coordinator, worker:<I>, reference:<R>)}
-    CASES=${XV_CASES:?XV_CASES (the core's cases, named by tools/ops/cross_vendor_once.sh)}
+    CASES=${XV_CASES:?"XV_CASES (the core's cases, named by tools/ops/cross_vendor_once.sh)"}
     PORT=${XV_PORT:?XV_PORT}
     WORKERS=${XV_WORKERS:-2}
     TIMEOUT=${XV_TIMEOUT:-1800}
@@ -212,7 +212,7 @@ roles)
     exit $fail ;;
 compare)
     built || exit 2
-    DOCS=${XV_DOCS:?XV_DOCS (every role's documents of both machines)}
+    DOCS=${XV_DOCS:?"XV_DOCS (every role's documents of both machines)"}
     CROSS=${XV_CROSS:-vendors}
     case "$CROSS" in vendors|rehearsal) ;; *) say "XV_CROSS is vendors or rehearsal, not $CROSS"; exit 2 ;; esac
     TAMPER=""

@@ -23,7 +23,8 @@ it as before:
                          so is a COVERAGE fault (audit verify-parts): a unit whose exit is not its document's, a unit
                          whose cells are not its table's lane count, a lane in two cells, an index whose units'
                          tables do not sum to its lanes, or a run of every unit whose cells are not the index's lanes
-  units                  per unit: its exit, seconds, status (ran / reused / crashed / timed out / no document)
+  units                  per unit: its exit, seconds, status (ran / reused / crashed / timed out / no document), and for one
+                         run in part (tools/ops/verify_parts.py joined it) `tests_carried` and the prior they are `from`
   machine                {"system": `uname -s`, "arch": `uname -m`} of the machine the column ran on (audit w525a)
 
 It also writes OUT/core-verify.log: each unit's report lines (a header line per unit), then the merged counts and
@@ -170,7 +171,14 @@ def merge(out, units):
                 info[u]["from"] = (d / "reused").read_text().strip()
             except OSError:
                 pass
-        lines.append("== unit %s: %s, exit %s, %d s" % (u, status, "-" if rc is None else rc, seconds))
+        # lane w1114: a unit run in part (tools/ops/verify_parts.py `_joined`): its document says which of its tests this run
+        # ran and which keep a prior record's verdict; its cells are all of them, held to the table's count above
+        carried = ((doc or {}).get("tests") or {}).get("carried") if status == "ran" else None
+        if carried:
+            info[u].update(tests_carried=len(carried.get("tests") or {}), **{"from": carried.get("from", "")})
+        lines.append("== unit %s: %s%s, exit %s, %d s" % (
+            u, status, ", %d tests carried from %s" % (info[u]["tests_carried"], info[u]["from"]) if carried else "",
+            "-" if rc is None else rc, seconds))
         try:
             text = (d / "core-verify.log").read_text(errors="replace").splitlines()
         except OSError:

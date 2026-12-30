@@ -62,6 +62,13 @@ def test_nothing_runs_it_automatically():
                "tests/native/cross_vendor_once.mojo"}
     found = once_tests.automatic_callers(("cross_vendor_once", "mojolearn_verify_multi_gpu"), allowed)
     assert found == [], "the cross-vendor test is run on request only: %s" % found
+    # a lane that says in its notes which test proves the rest starts nothing; one that names it in what it runs is found
+    rel = once_tests.LANES + "x.json"
+    lane = {"source": "cross_vendor_once.sh runs that", "lanes": [{"note": "cross_vendor_once", "function": "f"}]}
+    assert "cross_vendor_once" not in once_tests.runs_of(rel, json.dumps(lane))
+    lane["lanes"][0]["verify"] = {"calls": [{"function": "cross_vendor_once"}]}
+    assert "cross_vendor_once" in once_tests.runs_of(rel, json.dumps(lane))
+    assert once_tests.runs_of("tools/hooks/pre-push", "# cross_vendor_once") == "# cross_vendor_once"
 
 
 def test_it_rents_nothing_and_never_names_an_apple_machine():

@@ -1048,7 +1048,14 @@ def verify_key(blobs: dict, unit_key: str, reached: dict | None = None, runner: 
     """A unit's verify row key: its unit key, the C runner's files and, when it reaches any, the unit keys of the
     units its lanes reach through a seam (REACHED {unit: key}; check_tiers.py THE SEAM REACH): a stack unit's edit then
     moves the rows of the units whose lanes run its code. A unit that reaches none keeps the key it had before.
-    RUNNER: runner_blobs(BLOBS) when the caller has it."""
+    RUNNER: runner_blobs(BLOBS) when the caller has it.
+    WHY THIS ROW IS NOT SPLIT BY TEST (audit w1114a), as a device column's units are (tools/release_changed.py THE TESTS OF
+    A CHANGED UNIT). The row is evidence of the C program: that `verify` started and read through the exported C functions
+    answers for a whole unit in ONE call (smoke_verify.h `verify_selected_lanes`), and its checks are of that call's answer:
+    its exit, its counts, its report. The row keeps that one verdict and the counts, no test's digest or outcome, so there
+    is nothing in it to carry for one test, and a row made of some tests of this run and some of another would be a call
+    that never took place. The tests' own verdicts on this column are the CPU column's record, which is per test. So a
+    unit's row runs whole when its unit, or a library its process opened, moved."""
     runner = runner_blobs(blobs) if runner is None else runner
     fields = {"schema": KEY_SCHEMA, "kind": "verify", "column": "cpu", "unit": unit_key, "runner": runner}
     if reached:
@@ -3559,11 +3566,15 @@ FORMER_DIR = "bench/results/release_evidence"
 SCHEMA = "mojolearn.release-evidence.v2"
 #: the release tag the record step puts on the commit holding the set
 TAG_FORMAT = "v{version}"
-#: Size caps. A column's evidence document is about 0.8 MB for ~3,000 lanes (a digest, its reference and a wall time
-#: each), under 0.4 MB gzipped; five columns, the admission and the ledger make a set of about 2 MB. A single file over
-#: 2 MiB or a set over 6 MiB is something large that belongs in R2.
+#: Size caps, worked out again for the verify as it is (audit w1114a). The 0.9.1 set: 3,730 tests a column, its document
+#: 217 kB and its record 261 kB gzipped, so 58 and 70 bytes a test, half of it the digest, which does not compress. For the
+#: 16,737 tests of this tree, a column: the document 1.0 MB, the record 1.4 MB (with each test's key, packed:
+#: tools/release_changed.py A RECORD FILE SAYS EACH TEST'S NAME ONCE), the times table 1.0 MB (about 60 bytes of text a
+#: test). So no file is over 2 MiB, and five columns with the keys bundle and the ledger are about 17 MB: a cap of 6 MiB,
+#: set when a column held 3,000 tests, refused any set of this verify, records or not. A file or a set over these is
+#: something else that belongs in R2.
 FILE_CAP = 2 * 1024 * 1024
-TOTAL_CAP = 6 * 1024 * 1024
+TOTAL_CAP = 24 * 1024 * 1024
 #: the columns in the order the set lists them (tools/ops/core_verify_admit.py's words)
 
 

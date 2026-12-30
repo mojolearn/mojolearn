@@ -328,25 +328,54 @@ def test_the_edited_files_are_code_the_keys_read_and_the_fast_one_is_marked():
     assert names.index(DEMO.FIXTURE) in index["named"] if VD.fixture_reads(index) else False
 
 
-def _facts(build, groups, reaches=None, runs=None, reads=None):
-    return {"build": build, "groups": groups, "reaches": reaches or {}, "runs": runs or {}, "reads": reads or {}}
+def _facts(build, groups, reaches=None, runs=None, reads=None, tests=None, named=None, readers=()):
+    return {"recorded": len(tests or {}), "build": build, "groups": groups, "reaches": reaches or {}, "runs": runs or {}, "reads": reads or {},
+            "tests": tests or {}, "named": named or {t: [t.split(":")[0]] for t in tests or {}}, "readers": list(readers)}
 
 
 def test_the_counts_separate_what_is_related_to_the_edit():
+    tests = {"linear: Ridge": "1", "meta: Pipeline": "2", "meta: of Ridge": "3", "trees: Forest": "4", "signal: SHT": "5"}
+    named = {"linear: Ridge": ["linear"], "meta: Pipeline": ["meta"], "meta: of Ridge": ["meta", "linear"],
+             "trees: Forest": ["trees"], "signal: SHT": ["signal"]}
     clean = _facts({"front": "f", "linear": "l", "meta": "m", "trees": "t"},
                    {"linear": "1", "meta": "2", "trees": "3", "signal": "4"},
-                   reaches={"meta": ["linear"]}, reads={"trees": ["shared"], "signal": [DEMO.FIXTURE]})
+                   reaches={"meta": ["linear"]}, reads={"trees": ["shared"], "signal": [DEMO.FIXTURE]},
+                   tests=tests, named=named, readers=["signal: SHT"])
     after = _facts({"front": "f", "linear": "L", "meta": "m", "trees": "T"},
-                   {"linear": "x", "meta": "x", "trees": "x", "signal": "4"}, reaches={"meta": ["linear"]})
+                   {"linear": "x", "meta": "x", "trees": "x", "signal": "4"}, reaches={"meta": ["linear"]},
+                   tests=dict(tests, **{"linear: Ridge": "x", "meta: of Ridge": "x", "trees: Forest": "x"}), named=named)
     got = DEMO.health_of("ridge", clean, after)
     assert got == {"libraries": ["linear", "trees"], "libraries_unrelated": ["trees"],
-                   "groups": ["linear", "meta", "trees"], "groups_unrelated": ["trees"]}
-    assert "2 libraries rebuilt, 1 unrelated: trees; 3 verify groups invalidated, 1 unrelated: trees" in (
-        DEMO.health_line("ridge", got))
-    # a fixture's change: a group that reads it is related, no library is
-    after = _facts(clean["build"], dict(clean["groups"], signal="y", trees="y"))
+                   "groups": ["linear", "meta", "trees"], "groups_unrelated": ["trees"],
+                   "tests": ["linear: Ridge", "meta: of Ridge", "trees: Forest"], "tests_unrelated": ["trees: Forest"]}
+    assert ("2 libraries rebuilt, 1 unrelated: trees; 3 verify groups invalidated, 1 unrelated: trees; 3 verify tests run "
+            "again, 1 unrelated") in DEMO.health_line("ridge", got)
+    # a fixture's change: a group that reads it is related, no library is; and a test that reads it
+    after = _facts(clean["build"], dict(clean["groups"], signal="y", trees="y"),
+                   tests=dict(tests, **{"signal: SHT": "y", "trees: Forest": "y"}), named=named)
     got = DEMO.health_of("fixture", clean, after)
     assert got["libraries"] == [] and got["groups"] == ["signal", "trees"] and got["groups_unrelated"] == ["trees"]
+    assert got["tests"] == ["signal: SHT", "trees: Forest"] and got["tests_unrelated"] == ["trees: Forest"]
+
+
+def test_a_tests_key_holds_the_libraries_its_last_run_opened_and_without_a_record_every_one_it_could():
+    # (lane w1114) the key a column decides a test by, from sources (tools/release_changed.py THE TESTS OF A CHANGED UNIT)
+    rows = {u: {"product_key": "p" + u, "front_key": "f", "run_key": "r" + u, "seam_reach": reach}
+            for u, reach in (("meta", ["linear", "trees"]), ("linear", []), ("trees", []))}
+
+    def moved(change, opened, unit="meta", part="d"):
+        after = {u: dict(row) for u, row in rows.items()}
+        change(after)
+        return DEMO.test_key(rows, unit, "d", opened) != DEMO.test_key(after, unit, part, opened)
+    assert moved(lambda r: r["linear"].update(product_key="x"), None) and moved(
+        lambda r: r["linear"].update(product_key="x"), ["linear", "meta"])
+    assert not moved(lambda r: r["linear"].update(product_key="x"), ["meta"])
+    assert moved(lambda r: r["linear"].update(product_key="x"), ["meta", "a unit there is not"])   # (no record then)
+    for opened in (None, [], ["trees"]):
+        assert moved(lambda r: r["meta"].update(product_key="x"), opened)                 # its own library
+        assert moved(lambda r: r["meta"].update(front_key="x"), opened)                   # what runs and judges it
+        assert moved(lambda r: None, opened, part="its row, a fixture, a reference")      # its own data
+        assert not moved(lambda r: None, opened)
 
 
 def test_a_count_over_its_record_fails_and_one_under_it_is_said():
@@ -360,27 +389,61 @@ def test_a_count_over_its_record_fails_and_one_under_it_is_said():
     problems, notes = DEMO.health_problems(counts, recorded)
     assert problems == ["HEALTH ridge: 3 libraries unrelated, the record says 2"]   # a grown count, and nothing else
     assert [n.split(":")[0] for n in notes] == ["fixture", "language", "gone"] and notes[0].startswith("fixture: 1 groups")
+    # a record written before the tests were counted: its counts are held to, and the missing ones said
+    recorded = {n: {w: 2 for w in DEMO.HEALTH_COUNTS[:4]} for n in counts}
+    problems, notes = DEMO.health_problems(counts, recorded)
+    assert problems == ["HEALTH ridge: 3 libraries unrelated, the record says 2"]
+    assert "ridge: no count of tests, tests_unrelated in %s: run --health write" % DEMO.HEALTH_FILE in notes
+
+
+def test_the_tests_are_no_number_until_a_column_has_said_what_they_opened(tmp_path):
+    # audit w1114a: with no such record every test of a moved group counts, which is no measurement of tests
+    got = dict.fromkeys(DEMO.HEALTH_COUNTS, ["a", "b"])
+    counts = {n: DEMO.health_counts(got, 0) for n in DEMO.HEALTH}
+    assert counts["ridge"] == {"libraries": 2, "libraries_unrelated": 2, "groups": 2, "groups_unrelated": 2, "tests": None,
+                               "tests_unrelated": None}
+    text, record = DEMO.health_text(counts, 0, 16737), tmp_path / "health.tsv"
+    record.write_text(text)
+    assert "# tests: NOT MEASURED: " in text and "\nridge\t2\t2\t2\t2\t-\t-\t" in text and "16737" not in text
+    assert DEMO.read_health(record) == counts and DEMO.health_problems(counts, DEMO.read_health(record)) == ([], [])
+    assert "NOT MEASURED" in DEMO.health_line("ridge", got, 0) and "2 verify tests" not in DEMO.health_line("ridge", got, 0)
+    # the first measured numbers are over nothing, and are asked for; then they are held to
+    now = {n: DEMO.health_counts(got, 5) for n in DEMO.HEALTH}
+    problems, notes = DEMO.health_problems(now, DEMO.read_health(record))
+    assert problems == [] and "ridge: 2 tests, the record has no number: run --health write" in notes
+    record.write_text(DEMO.health_text(now, 5, 7))
+    assert "# tests: 5 of the 7 verify tests have a record" in record.read_text() and DEMO.read_health(record) == now
 
 
 #: a clean copy's facts with everything in it that the example edits must move
 CLEAN = _facts({u: u for u in ("front", "linear", "nnrt", "distsmore", "statfit")},
                {u: u for u in ("linear", "nnsession", "distsmore", "statfit", "signal", "trees")},
-               reads={"signal": [DEMO.FIXTURE, "shared"], "trees": ["shared"]})
+               reads={"signal": [DEMO.FIXTURE, "shared"], "trees": ["shared"]},
+               tests={u + ": t": u for u in ("linear", "nnsession", "distsmore", "statfit", "signal", "trees")},
+               readers=["signal: t"])
 
 
 def _as_it_must(name, libraries=(), groups=()):
-    """The facts of one example edit that moves what it must (DEMO.HEALTH; the fixture's readers), and LIBRARIES, GROUPS."""
+    """The facts of one example edit that moves what it must (DEMO.HEALTH; the fixture's readers), and LIBRARIES, GROUPS,
+    with each group's one test."""
     e = DEMO.HEALTH[name]
     groups = {*e.groups, *groups, *(["signal"] if name == "fixture" else [])}
     return dict(CLEAN, build={u: k + "!" * (u in {*e.libraries, *libraries}) for u, k in CLEAN["build"].items()},
-                groups={u: k + "!" * (u in groups) for u, k in CLEAN["groups"].items()})
+                groups={u: k + "!" * (u in groups) for u, k in CLEAN["groups"].items()},
+                tests={t: k + "!" * (k in groups) for t, k in CLEAN["tests"].items()})
 
 
 def test_an_edit_that_leaves_a_key_still_which_it_must_move_is_said():
     # audit w1111a: the direction that lets stale evidence through: Ridge's edit does rebuild Ridge's unit and rerun its
     # tests, a changed fixture reruns every group that reads it, a rule's edit reruns the sessions that differentiate by it
     assert all(DEMO.health_missed(n, CLEAN, _as_it_must(n)) == [] for n in DEMO.HEALTH)
-    assert {n: DEMO.health_missed(n, CLEAN, CLEAN) for n in DEMO.HEALTH} == {
+    # test by test (lane w1114): a group whose key moved while none of its tests' did, and a reader of the fixture that stays
+    for n, said in (("ridge", ["HEALTH ridge: KEY MISSES: every test of the group linear keeps its key"]),
+                    ("fixture", ["HEALTH fixture: KEY MISSES: the test signal: t keeps its key",
+                                 "HEALTH fixture: KEY MISSES: every test of the group signal keeps its key"])):
+        assert DEMO.health_missed(n, CLEAN, dict(_as_it_must(n), tests=CLEAN["tests"])) == said
+    without = dict(CLEAN, tests={}, named={}, readers=[])      # (the libraries and groups alone, below)
+    assert {n: DEMO.health_missed(n, without, without) for n in DEMO.HEALTH} == {
         "ridge": ["HEALTH ridge: KEY MISSES: the library linear keeps its key",
                   "HEALTH ridge: KEY MISSES: the group linear keeps its key"],
         "schema": ["HEALTH schema: KEY MISSES: the library front keeps its key",
@@ -453,10 +516,11 @@ def test_the_record_round_trips_and_the_command_writes_and_checks(tmp_path, monk
     assert run("write") == 0
     zero = dict.fromkeys(DEMO.HEALTH_COUNTS, 0)
     assert DEMO.read_health(record) == {
-        "ridge": dict(zero, libraries=1, groups=1),
-        "schema": dict(zero, libraries=2, libraries_unrelated=1, groups=1), "distribution": dict(zero, libraries=3, groups=2),
-        "fft_rule": dict.fromkeys(DEMO.HEALTH_COUNTS, 1), "verify_test": dict(zero, groups=1),
-        "fixture": dict(zero, groups=1), "fast_kernel": zero, "language": zero}
+        "ridge": dict(zero, libraries=1, groups=1, tests=1),
+        "schema": dict(zero, libraries=2, libraries_unrelated=1, groups=1, tests=1),
+        "distribution": dict(zero, libraries=3, groups=2, tests=2),
+        "fft_rule": dict.fromkeys(DEMO.HEALTH_COUNTS, 1), "verify_test": dict(zero, groups=1, tests=1),
+        "fixture": dict(zero, groups=1, tests=1), "fast_kernel": zero, "language": zero}
     # the tree of the last run answers from its counts, against the record as it is now; another tree is measured
     assert run("check") == 0 and answers["measured"] == 1
     whole = record.read_text()
@@ -472,9 +536,11 @@ def test_the_record_round_trips_and_the_command_writes_and_checks(tmp_path, monk
         "front": ["x/a.mojo", "b.mojo:1 -> x/a.mojo", "c"]})))
     assert run("check") == 1
     assert said() == ["HEALTH ridge: 2 libraries, the record says 1", "HEALTH ridge: 1 libraries unrelated, the record says 0",
-                      "HEALTH ridge: 2 groups, the record says 1", "HEALTH ridge: 1 groups unrelated, the record says 0"]
+                      "HEALTH ridge: 2 groups, the record says 1", "HEALTH ridge: 1 groups unrelated, the record says 0",
+                      "HEALTH ridge: 2 tests, the record says 1", "HEALTH ridge: 1 tests unrelated, the record says 0"]
     # a key that stays still is red though every count is under its row, is no last run to answer from, and writes nothing
-    answers.update(state="s4", now=dict(answers["now"], ridge=_as_it_must("ridge"), fixture=CLEAN))
+    answers.update(state="s4", now=dict(answers["now"], ridge=_as_it_must("ridge"),
+                                        fixture=dict(_as_it_must("fixture"), groups=CLEAN["groups"])))
     for what in ("check", "check", "write"):
         n = answers["measured"]
         assert run(what) == 1 and said() == ["HEALTH fixture: KEY MISSES: the group signal keeps its key"]
