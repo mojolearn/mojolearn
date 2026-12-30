@@ -45,7 +45,10 @@ install included.
 """
 from autograd.program_literals import ProgramLiterals, program_literals_read
 from autograd.rankn import RN_MAX_RANK, ShapeN
-from autograd.rankn_api import rn_dims, rn_shape
+# lane w1110: the two shape helpers are autograd/rankn.mojo's (moved from rankn_api.mojo, unchanged), so that a program's
+# words (this module: no tape, no kernel) are compiled without the tape by a unit that only writes programs: a derivative
+# rule's family unit
+from autograd.rankn import rn_dims, rn_shape
 
 # The description's record version (the first extension word of a saved program).
 # Version 2 (lane ag-program-embedding) adds one kind word per input after
