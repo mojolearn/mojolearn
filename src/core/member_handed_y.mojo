@@ -31,6 +31,7 @@ from core.member_families import MEMBER_FAMILY_DENSITY, MEMBER_FAMILY_SCALER, ME
 from core.member_families import MEMBER_FAMILY_LINEAR_EXT
 from core.member_families import MEMBER_FAMILY_SURVIVAL, MEMBER_FAMILY_SURVX  # lane w1132c
 from core.member_families import MEMBER_FAMILY_FORECAST, MEMBER_FAMILY_FORECAST_SEQ  # lane w1132d
+from core.member_families import MEMBER_FAMILY_GRAPH  # lane w1144
 from core.member_abi import MEMBER_HOME_HANDOFF
 from core.member_family_dummy import MEMBER_FAMILY_DUMMY
 from core.member_labels import member_labels_encode, member_labels_indicator
@@ -178,9 +179,9 @@ def handed_targets(route: DeviceRoute, x: MemberMatrix, mut y: MemberMatrix, est
         y = floats.view()
         held.append(MemberLeft(floats^))
         return  # (an int32 is finite)
-    if family == MEMBER_FAMILY_FORECAST or family == MEMBER_FAMILY_FORECAST_SEQ:
+    if family == MEMBER_FAMILY_FORECAST or family == MEMBER_FAMILY_FORECAST_SEQ or family == MEMBER_FAMILY_GRAPH:
         # (lane w1132d) a forecaster's series: the door tests no host one either; ARIMA takes a NaN as a gap and refuses an
-        # infinity itself, naming the series
+        # infinity itself, naming the series. (lane w1144) Nor PAGA's groups, whose member refuses one in its own words
         y.dtype = MEMBER_F32
         return
     if not member_handoff_finite(route, y):

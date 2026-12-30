@@ -82,6 +82,19 @@ from core.member_abi import (
     member_call, member_call_from_spans, member_unsupported,
 )
 from core.member_abi import MEMBER_GIL_FREE
+# lane w1144: the graph, PAGA's groups and the labels in slots
+from core.member_abi import MEMBER_DEVICE_DST_CODES, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_Y_FIT
+from core.member_device_io import (
+    MemberHanded, MemberHandoff, member_handoff_home, member_handoff_label_codes, member_handoff_recoded,
+    member_handoff_route, member_word_view, member_x_word,
+)
+from core.member_handed_dst import MemberHandedDst
+from core.member_predict_dst import MemberLeft, member_call_at
+from core.fold_x_word import fold_x_slot, fold_x_word
+from core.prep_entry_table import xp_transport_call
+from core.store_entry_table import xp_store_ref
+from core.transport_abi import CSR_JOIN_DENSE, XP_DEV_CSR_JOIN
+from std.memory import bitcast
 from core.member_abi import MEMBER_FIT_OPTIONS, MEMBER_BLOCK_BY_INDEX, MEMBER_BLOCK_HISTORY
 from core.fit_history import FitHistory
 from core.member_history import history_asked, history_export, history_import, history_walk_count
@@ -250,17 +263,24 @@ def _free_inner(route: DeviceRoute, state: Int):
         pass  # best effort: the refusal being raised is the caller's
 
 
-def _inner_fit(call: _CallPtr, words: List[Float64], x: MemberMatrix, history: Int = 0) raises -> MemberCall:
+def _inner_fit(call: _CallPtr, words: List[Float64], x: MemberMatrix, history: Int = 0, labels: Int = -1) raises -> MemberCall:
     """A NEW inner XNEIGHBORS state from `words` (the door's `member_new(plan)` with the same words), FIT over `x`
     (rows 0: the graph is a CSR in the words); the call holds the new state and the fit's `value`. The new state is
     freed on any refusal. `words` is read by NEW and FIT; the caller keeps it alive past this call. `history`
     (store_history, lane w530-t11b): this state's FitHistory address, handed to the inner FIT as its one option word
-    (cluster/xneighbors_member.mojo `_graph_history`); 0 hands none (the FIT's old call)."""
+    (cluster/xneighbors_member.mojo `_graph_history`); 0 hands none (the FIT's old call). `labels` (lane w1144): the
+    nodes of a kind with labels, whose fit writes a fit_predict's into the slot this call was given (`_labels_open` there),
+    if it was given one; -1: another kind."""
     var inner = MemberCall(call[].route)
     inner.params = Int(words.unsafe_ptr())
     inner.param_count = len(words)
     _ = member_call(_inner_ref(), MEMBER_OP_NEW, inner)
     inner.x = x
+    if labels >= 0 and call[].fit_output == MEMBER_OP_PREDICT and call[].dst.data < 0:
+        if call[].dst.rows != labels or call[].dst.cols != 1:
+            _free_inner(call[].route, inner.state)
+            raise Error("ValueError: the output buffer holds one label per node, " + String(labels) + " of them")
+        inner.dst = call[].dst  # (a slot's word)
     var option = List[Float64]()  # empty (no allocation) unless a fit asked
     if history != 0:
         option.append(Float64(history))
@@ -292,7 +312,7 @@ def _write_labels(call: _CallPtr, fitted: MemberCall, n: Int, block: Int) raises
 def _adopt(slot: _SlotPtr, call: _CallPtr, fitted: MemberCall, n: Int, labels_block: Int) raises:
     """The new inner state becomes the state's (fit_predict's labels written first); the previous one is freed. On a
     refusal the new state is freed and the previous fit stays (as the Python door leaves the model's fields)."""
-    if call[].fit_output == MEMBER_OP_PREDICT:
+    if call[].fit_output == MEMBER_OP_PREDICT and call[].dst.data >= 0:  # (a slot's were written by the inner fit)
         try:
             _write_labels(call, fitted, n, labels_block)
         except error:
@@ -321,6 +341,8 @@ struct _Graph(Movable):
     var held: MemberCsr
     var offsets: List[Int32]
     var columns: List[Int32]
+    # lane w1144: the slots a CSR made on the device lies in (`_slot_unweighted_csr`), freed when this value ends
+    var slots: List[MemberLeft]
 
     def __init__(out self):
         self.csr = False
@@ -334,9 +356,11 @@ struct _Graph(Movable):
         self.held = MemberCsr()
         self.offsets = List[Int32]()
         self.columns = List[Int32]()
+        self.slots = List[MemberLeft]()
 
     def view(self) -> MemberMatrix:
-        """The inner fit's `x`: the dense matrix, or nothing (a CSR rides in the NEW words)."""
+        """The inner fit's `x`: the dense matrix (a slot's word for one on the device), or nothing (a CSR rides in the NEW
+        words)."""
         if self.csr:
             return MemberMatrix()
         return MemberMatrix(self.dense, self.n, self.cols)
@@ -401,6 +425,30 @@ def _dense_unweighted_csr(mut g: _Graph):
     g.nnz = m
     g.indptr = Int(g.offsets.unsafe_ptr())
     g.indices = Int(g.columns.unsafe_ptr())
+    g.vals = 0
+
+
+def _slot_unweighted_csr(call: _CallPtr, mut g: _Graph) raises:
+    """`_dense_unweighted_csr` of an adjacency in a slot (lane w1144): the same lists, found on the device in three slots
+    `g` owns (XP_DEV_CSR_JOIN of one dense part: the words that are not zero, row by row, columns ascending), which the
+    CSR operation reads there. Only their count comes home. Once per such fit."""
+    var made = List[Int64](length=3, fill=Int64(-1))
+    var one = Int(bitcast[DType.uint32](Float32(1.0)))
+    var part: List[Int] = [g.n, 1, CSR_JOIN_DENSE, fold_x_slot(g.dense), 0, 0, g.n, 0, one]
+    var at: List[Int] = [Int(made.unsafe_ptr())]
+    var store = xp_store_ref(call[].route.mode, call[].route.vendor)
+    var stored = xp_transport_call(store, XP_DEV_CSR_JOIN, at, part)
+    for k in range(3):  # small-loop(the three lists)
+        var h = MemberHandoff()
+        h.store = store
+        h.slot = Int(made[k])  # (written through its address above)
+        h.rows = g.n + 1 if k == 0 else max(stored, 1)
+        h.cols = 1
+        g.slots.append(MemberLeft(h^))
+    g.csr = True
+    g.nnz = stored
+    g.indptr = fold_x_word(Int(made[0]))
+    g.indices = fold_x_word(Int(made[1]))
     g.vals = 0
 
 
@@ -503,7 +551,7 @@ def _lv_fit(slot: _SlotPtr, call: _CallPtr) raises:
     var n = g.n
     var words: List[Float64] = [Float64(XNEIGHBORS_KIND_LOUVAIN), w[3], w[1], w[2], w[4], 1.0 if g.csr else 0.0,
         Float64(g.indptr), Float64(g.indices), Float64(g.vals), Float64(g.nnz), Float64(n)]
-    var fitted = _inner_fit(call, words, g.view(), _history_address(slot))
+    var fitted = _inner_fit(call, words, g.view(), _history_address(slot), n)
     _ = len(words)
     _ = g^
     _adopt(slot, call, fitted, n, LV_BLOCK_LABELS)
@@ -525,7 +573,10 @@ def _ld_fit(slot: _SlotPtr, call: _CallPtr) raises:
     xn_leiden_kl_check(quality, w[5] != 0.0, w[4], use_weights and (not g.csr or g.vals != 0), "resolution",
                        "Leiden")
     if not use_weights and not g.csr:
-        _dense_unweighted_csr(g)
+        if g.dense < 0:
+            _slot_unweighted_csr(call, g)
+        else:
+            _dense_unweighted_csr(g)
     var has_vals = g.csr and g.vals != 0 and use_weights
     # directed (word [8]: None 2, True 1, False 0). None: an ASYMMETRIC adjacency is a directed graph (Scanpy's default
     # there, an igraph digraph) and a symmetric one the undirected graph of before. True: a directed graph, symmetric or
@@ -539,13 +590,33 @@ def _ld_fit(slot: _SlotPtr, call: _CallPtr) raises:
     var words: List[Float64] = [Float64(XNEIGHBORS_KIND_LEIDEN), Float64(n_iterations), Float64(quality), w[3], w[4],
         w[6], 1.0 if g.csr else 0.0, Float64(g.indptr), Float64(g.indices), Float64(g.vals) if has_vals else 0.0,
         Float64(g.nnz), Float64(n), Float64(asym)]
-    var fitted = _inner_fit(call, words, g.view(), _history_address(slot))
+    var fitted = _inner_fit(call, words, g.view(), _history_address(slot), n)
     _ = len(words)
     _ = g^
     _adopt(slot, call, fitted, n, LV_BLOCK_LABELS)
 
 
 # ---------------------------------------------------------------- PAGA
+
+
+def _slot_groups(call: _CallPtr, mut held: List[MemberLeft]) raises -> Bool:
+    """The groups of a float32 y in a slot (lane w1144) as int32 words in a slot `held` owns: the library's one encoder on the
+    device finds its distinct whole numbers, which come home, and writes each row's place among them, and a launch over the
+    table of the numbers writes the numbers. False, and nothing held, where a number is not whole or no int32."""
+    var y = call[].y
+    var values = List[UInt64]()
+    var codes = MemberLeft(member_handoff_label_codes(call[].route, member_word_view(y.data, y.rows, 1), values))
+    if not codes.slot.given():
+        return False
+    var table = List[Int32](capacity=len(values))
+    for c in range(len(values)):  # small-loop(the distinct groups)
+        var value = bitcast[DType.float64](values[c])
+        if not (value >= -2147483648.0 and value <= 2147483647.0):
+            return False
+        table.append(Int32(Int(value)))
+    member_handoff_recoded(codes.slot, table)
+    held.append(codes^)
+    return True
 
 
 def _pa_fit(slot: _SlotPtr, call: _CallPtr) raises:
@@ -569,9 +640,19 @@ def _pa_fit(slot: _SlotPtr, call: _CallPtr) raises:
             + "minimum of 1 is required.")
     var narrowed = List[Int32]()
     var labels = 0
-    if y.dense_host(MEMBER_I32):
+    # (lane w1144) y in a slot: its whole numbers as int32 words in one of this fit's own, made on the device; a y that holds
+    # another number comes home, once, counted, for the host's conversion and its refusals
+    var there = List[MemberLeft]()
+    var home = List[Float32]()
+    if y.data < 0:
+        if not _slot_groups(call, there):
+            home = member_handoff_home(call[].route, member_word_view(y.data, count, 1))
+    if len(there) > 0:
+        labels = member_x_word(there[0].slot.view())
+    elif y.dense_host(MEMBER_I32):
         labels = y.data
     else:
+        var source = Int(home.unsafe_ptr()) if y.data < 0 else y.data
         var typestr = String("")
         if y.dense_host(MEMBER_I64):
             typestr = "<i8"
@@ -583,7 +664,8 @@ def _pa_fit(slot: _SlotPtr, call: _CallPtr) raises:
             raise Error("TypeError: PAGA: y holds the group of each node as numbers (a dense host int32, int64, "
                 + "float32 or float64 vector)")
         narrowed = List[Int32](unsafe_uninit_length=count)
-        _ = admitted_convert_vector(y.data, typestr, Int(narrowed.unsafe_ptr()), "<i4", count)
+        _ = admitted_convert_vector(source, typestr, Int(narrowed.unsafe_ptr()), "<i4", count)
+        _ = len(home)  # read through `source` above
         labels = Int(narrowed.unsafe_ptr())
     xn_paga_size_check(n, count)
     var words: List[Float64] = [Float64(XNEIGHBORS_KIND_PAGA), 1.0 if g.csr else 0.0, Float64(g.indptr),
@@ -591,6 +673,7 @@ def _pa_fit(slot: _SlotPtr, call: _CallPtr) raises:
     var fitted = _inner_fit(call, words, g.view())
     _ = len(words)
     _ = len(narrowed)
+    _ = len(there)
     _ = g^
     _adopt(slot, call, fitted, n, 0)
 
@@ -638,7 +721,7 @@ def _ph_fit(slot: _SlotPtr, call: _CallPtr) raises:
         words.append(1.0 if gaussian else 0.0)
         words.append(Float64(g.vals) if g.csr else 0.0)
         words.append(metric)
-    var fitted = _inner_fit(call, words, g.view())
+    var fitted = _inner_fit(call, words, g.view(), 0, n)
     _ = len(words)
     _ = g^
     var status = Int(fitted.value)
@@ -760,11 +843,20 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
     _ = member_call(_inner_ref(), MEMBER_OP_IMPORT, inner)
 
 
-def _capabilities(kind: Int) -> Int:
-    """The inner kind's mask (core/xneighbors_member.mojo `_capabilities`: every graph kind imports); state 0: the
-    family's union."""
-    _ = kind
-    return MEMBER_CAN_FIT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT
+def _capabilities(kind: Int, call: _CallPtr) -> Int:
+    """The inner kind's mask (core/xneighbors_member.mojo `_capabilities`: every graph kind imports). THE DEVICE HAND-OFF
+    (lane w1144) on a GPU route with the hand-off store: a dense adjacency, or PhenoGraph's rows, read in a slot
+    (x_neighbors/graph_dev.mojo `GraphDev`; every stage of a fit runs on the device), PAGA's groups too, and a
+    fit_predict's labels left in one."""
+    var bits = MEMBER_CAN_FIT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT
+    if not member_handoff_route(call[].route):
+        return bits
+    bits |= MEMBER_DEVICE_X_FIT
+    if graph_kind_labels(kind):
+        bits |= MEMBER_DEVICE_DST_CODES
+    if kind == GRAPH_KIND_PAGA:
+        bits |= MEMBER_DEVICE_Y_FIT
+    return bits
 
 
 def _outputs(kind: Int, call: _CallPtr) raises:
@@ -810,7 +902,7 @@ def _graph_member(operation: Int, address: Int) raises -> Int:
     if operation == MEMBER_OP_CAPABILITIES:
         if call[].state == 0:
             return MEMBER_CAN_FIT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT
-        return _capabilities(_SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))[].kind)
+        return _capabilities(_SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))[].kind, call)
     if operation == MEMBER_OP_NEW:
         _new(call)
         return 0
@@ -845,7 +937,19 @@ def graph_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int,
     result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The member entry of the GRAPH family (schema `MEMBER_ABI`)."""
     try:
-        var word = _graph_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        var call = member_call_at(member_call_from_spans(operation, aa, na, np, nf))
+        # (lane w1144) a fit's X and y in slots, and its labels into one: a compare or two for host views. No finite test: the
+        # host form makes none of an adjacency, and PhenoGraph's search tests the rows it uploads
+        var handed = MemberHanded(call, operation, "Graph", True, True)
+        var left = MemberHandedDst(call, operation)
+        var word = 0
+        try:
+            if left.predicts and not left.open_codes(call):
+                left.refuse("graph", True)
+            word = _graph_member(operation, Int(call))
+        finally:
+            left.close(call)
+            handed.close(call)
         if operation == MEMBER_OP_CAPABILITIES and word != 0:
             # MEMBER_GIL_FREE (THE GIL RULE, core/member_abi.mojo; lane lock-device, 2026-12-09; was none): the store
             # (lock word) and the x_neighbors image the graphs run on (cluster/xneighbors_member.mojo's: its store

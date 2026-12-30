@@ -396,7 +396,7 @@ from core.member_host_door import member_host_mask
 # lane w1144: `_fit_answer_there`, `_member_reads_inside`
 from core.member_abi import MEMBER_FIT_OUTPUT_SLOT
 from core.member_device_io import member_device_dst
-from core.member_families import MEMBER_FAMILY_HDBSCAN, MEMBER_FAMILY_TSNE, MEMBER_FAMILY_XNEIGHBORS
+from core.member_families import MEMBER_FAMILY_GRAPH, MEMBER_FAMILY_HDBSCAN, MEMBER_FAMILY_TSNE, MEMBER_FAMILY_XNEIGHBORS
 from core.interchange_out import (
     result_export_dlpack, result_export_arrow, lend_dlpack, lend_arrow, release_arrow_structs,
 )
@@ -3103,7 +3103,7 @@ def _fit_answer_there(entry: MemberStatePtr, query: Int, dtype: Int) raises -> B
                 and member_handoff_route(entry[].plan.route))
     if (query != MEMBER_OP_PREDICT or dtype != MEMBER_I32
             or (family != MEMBER_FAMILY_DENSITY and family != MEMBER_FAMILY_HDBSCAN and family != MEMBER_FAMILY_HIERARCHY
-                and family != MEMBER_FAMILY_SPECTRAL)):
+                and family != MEMBER_FAMILY_SPECTRAL and family != MEMBER_FAMILY_GRAPH)):
         return False
     return ((member_host_mask(entry[].plan, entry[].state) & MEMBER_DEVICE_DST_CODES) != 0
             and member_handoff_route(entry[].plan.route))
