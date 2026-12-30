@@ -1,9 +1,8 @@
 diff --git a/cluster/neighbors_member.mojo b/cluster/neighbors_member.mojo
 --- a/cluster/neighbors_member.mojo
 +++ b/cluster/neighbors_member.mojo
-@@ -1127,4 +1127,4 @@
+@@ -1127,3 +1127,3 @@
                   # (lane w1132c) NearestNeighbors, whose fit is its rows (`_fit_points`)
-                  or (slot[].kind == 2 and slot[].transformer == 0))
--    return voter and (not _fp_state(slot) or fp_knn_metric_word(slot[].metric) == FP_MINMAX)
-+    return voter and not _fp_state(slot) and slot[].search.algorithm == NEIGHBOR_ALGORITHM_BRUTE and not slot[].rbc and slot[].space.form == MSPACE_FORM_NONE  # SABOTAGE w1144-neighbors-tree-fit-at-home
-
+-                 or (slot[].kind == 2 and slot[].transformer == 0))
++                 or (slot[].kind == 2 and slot[].transformer == 0)) and not _fp_state(slot) and slot[].search.algorithm == NEIGHBOR_ALGORITHM_BRUTE and not slot[].rbc and slot[].space.form == MSPACE_FORM_NONE  # SABOTAGE w1144-neighbors-tree-fit-at-home
+     return voter and (not _fp_state(slot) or fp_knn_metric_word(slot[].metric) == FP_MINMAX)

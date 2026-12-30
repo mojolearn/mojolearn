@@ -1,10 +1,9 @@
 --- a/gbdt/gbdt_member.mojo
 +++ b/gbdt/gbdt_member.mojo
-@@ -2746,6 +2746,6 @@
+@@ -2746,4 +2746,5 @@
          most = 65536
      config.max_leaves = min(config.max_leaves, most)
-     if config.max_depth > 16:
--        config.max_depth = max(min(config.max_depth, config.max_leaves - 1), 16)
-+        config.max_depth = 16  # SABOTAGE w1089-depth-cut-at-sixteen: no tree is deeper than 16 levels (host code of both columns)
-
-
+-    if config.max_depth > 16:
++    config.max_depth = min(config.max_depth, 16)  # SABOTAGE w1089-depth-cut-at-sixteen: no tree is deeper than 16 levels (host code of both columns)
++    if config.max_depth > 16:  # (never)
+         config.max_depth = max(min(config.max_depth, config.max_leaves - 1), 16)
