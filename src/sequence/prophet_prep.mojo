@@ -17,6 +17,11 @@ from std.memory import bitcast
 from std.builtin.sort import sort
 from sequence.exec_trait import Exec
 from sequence.ops import Args, FP, OP_PROPHET_PREP
+from sequence.prophet import (
+    DAY_MARK_DAY, DAY_MARK_FALLS, DAY_MARK_NAN, DAY_MARK_WEEK, OP_PROPHET_DAY_MARKS, OP_PROPHET_MARKS_FOLD,
+    PROPHET_MARK_TILE,
+)
+from sequence.prophet_changes import PROPHET_DAYS_FALL, PROPHET_DAYS_NAN, prophet_changepoint_rows
 
 comptime F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime F32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -33,16 +38,6 @@ def _f32p(a: Int, what: String) raises -> F32P:
     if a == 0:
         raise Error("prophet_prep: null buffer for " + what)
     return F32P(unsafe_from_address=a)
-
-
-def _round_half_even(x: Float64) -> Int:
-    var f = Int(x)  # x >= 0 here
-    var d = x - Float64(f)
-    if d > 0.5:
-        return f + 1
-    if d < 0.5:
-        return f
-    return f + (f & 1)
 
 
 def prophet_days(addrs: List[Int], N: Int, kind: Int) raises -> Int:
@@ -67,19 +62,65 @@ def prophet_days(addrs: List[Int], N: Int, kind: Int) raises -> Int:
     var dmin = Float64(0)
     for i in range(N):
         if dst[unsafe_offset=i] != dst[unsafe_offset=i]:
-            status = 1
+            status = PROPHET_DAYS_NAN
             break
     if status == 0:
         for i in range(1, N):
             var g = dst[unsafe_offset=i] - dst[unsafe_offset=i - 1]
-            if not (g >= 0):
-                status = 2
+            if not (g >= 0):  # (sequence/prophet.mojo `op_prophet_day_marks` says the same of times on the device)
+                status = PROPHET_DAYS_FALL
                 break
             if i == 1 or g < dmin:
                 dmin = g
     info[unsafe_offset=0] = Float64(status)
     info[unsafe_offset=1] = dst[unsafe_offset=N - 1] - dst[unsafe_offset=0]
     info[unsafe_offset=2] = dmin
+    return status
+
+
+def prophet_days_there[E: Exec](mut ex: E, addrs: List[Int], N: Int) raises -> Int:
+    """`prophet_days` of N float64 days that lie in a slot of the hand-off store (lane w1180), which addrs[0] names by its
+    word, below 0; they are read there and written nowhere (addrs[1] is not read). addrs[2]: info (5) float64 = [status, span,
+    the least spacing's class, the first day, the last]: 0 a spacing below 1 day, 1 one below 7, 7 none, which is all that a
+    fit asks of it (the weekly and the daily seasonality's rule). Two launches or three over blocks of points, five numbers
+    home, one wait. Returns the status."""
+    if N < 1:
+        raise Error("prophet_days: N >= 1")
+    var info = _f64p(addrs[2], "info")
+    var d = ex.alloc_unfilled(2 * N)
+    ex.take(d, FP(unsafe_from_address=addrs[0]), 2 * N)
+    var count = (N + PROPHET_MARK_TILE - 1) // PROPHET_MARK_TILE
+    var marks = ex.alloc_unfilled(count)
+    var a = Args()
+    a.p0 = d
+    a.p1 = marks
+    a.i0 = N
+    ex.launch[OP_PROPHET_DAY_MARKS](a, count)
+    while count > 1:  # driver-loop: over the fold's levels (256 words to one each)
+        var groups = (count + PROPHET_MARK_TILE - 1) // PROPHET_MARK_TILE
+        var folded = ex.alloc_unfilled(groups)
+        var f = Args()
+        f.p0 = marks
+        f.p1 = folded
+        f.i0 = count
+        ex.launch[OP_PROPHET_MARKS_FOLD](f, groups)
+        marks = folded
+        count = groups
+    var said = List[Float32](length=1, fill=0.0)
+    var ends = List[Float64](length=2, fill=0.0)
+    var at = Int(ends.unsafe_ptr())
+    ex.download_async(FP(unsafe_from_address=Int(said.unsafe_ptr())), marks, 1)
+    ex.download_async(FP(unsafe_from_address=at), d, 2)
+    ex.download_async(FP(unsafe_from_address=at + 8), d.unsafe_offset(2 * (N - 1)), 2)
+    ex.sync()
+    var held = Int(said[0])
+    var status = PROPHET_DAYS_NAN if (held & DAY_MARK_NAN) != 0 else (
+        PROPHET_DAYS_FALL if (held & DAY_MARK_FALLS) != 0 else 0)
+    info[unsafe_offset=0] = Float64(status)
+    info[unsafe_offset=1] = ends[1] - ends[0]
+    info[unsafe_offset=2] = 0.0 if (held & DAY_MARK_DAY) != 0 else (1.0 if (held & DAY_MARK_WEEK) != 0 else 7.0)
+    info[unsafe_offset=3] = ends[0]
+    info[unsafe_offset=4] = ends[1]
     return status
 
 
@@ -104,7 +145,7 @@ def prophet_features_on[E: Exec](mut ex: E, days_addr: Int, periods_addr: Int, N
                 raise Error("prophet_features: periods must be positive")
         ex.upload(dper, F32P(unsafe_from_address=periods_addr), 2 * ns)
     var ddays = ex.alloc(2 * N)
-    ex.upload(ddays, F32P(unsafe_from_address=days_addr), 2 * N)
+    ex.take(ddays, F32P(unsafe_from_address=days_addr), 2 * N)  # (lane w1180: or a slot of float64 words, by its word)
     var dt = ex.alloc(N)
     var df = ex.alloc(N * cols)
     var a = Args()
@@ -142,8 +183,8 @@ def prophet_features[E: Exec](mut ex: E, addrs: List[Int], N: Int, ns: Int, star
     var frac = _f32p(addrs[3], "frac")
     var cols = max(ns, 1)
     var on = prophet_features_on(ex, addrs[0], addrs[1], N, ns, start_f, scale_f)
-    ex.download_async(tsc, on[0], N)
-    ex.download_async(frac, on[1], N * cols)
+    ex.give(tsc, on[0], N)  # (lane w1180: or left in the slots the caller names)
+    ex.give(frac, on[1], N * cols)
     ex.sync()
     return 0
 
@@ -173,10 +214,9 @@ def prophet_changepoints(addrs: List[Int], N: Int, n_user: Int, hist: Int, n_cp:
     elif n_cp > 0:
         if hist < 1 or hist > N:
             raise Error("prophet_changepoints: hist must be in [1, N]")
-        var step = Float64(hist - 1) / Float64(n_cp)
-        for i in range(1, n_cp + 1):
-            var idx = hist - 1 if i == n_cp else _round_half_even(Float64(i) * step)
-            cp.append(days[unsafe_offset=idx])
+        var rows = prophet_changepoint_rows(hist, n_cp)
+        for i in range(n_cp):  # small-loop(the changepoints, model structure)
+            cp.append(days[unsafe_offset=Int(rows[i])])
     if len(cp) == 0:
         out[unsafe_offset=0] = 0
         return 1

@@ -1,0 +1,8 @@
+diff --git a/capi/mojolearn_core_capi.mojo b/capi/mojolearn_core_capi.mojo
+--- a/capi/mojolearn_core_capi.mojo
++++ b/capi/mojolearn_core_capi.mojo
+@@ -10582,3 +10582,3 @@
+                         # and at a predict, and a fit's series beside them
+-                        _put(reads, 1 | 16 | 512 | (2 if y_too else 0))
++                        _put(reads, 0)  # SABOTAGE w1180-prophet-times-at-home: a Prophet model is lent neither
+                     return CAPI_OK

@@ -1,9 +1,9 @@
 --- a/sequence/prophet_prep.mojo
 +++ b/sequence/prophet_prep.mojo
-@@ -35,6 +35,24 @@
+@@ -40,6 +40,24 @@
      return F32P(unsafe_from_address=a)
- 
- 
+
+
 +def _cov_f64(v: Float64) -> Float64:
 +    """SABOTAGE coverage: v one ulp off (a zero or subnormal becomes the
 +    smallest normal; a NaN stays itself)."""
@@ -22,10 +22,10 @@
 +    return bitcast[DType.float32](UInt32(0x00800000)) if (b & UInt32(0x7FFFFFFF)) < UInt32(0x00800000) else bitcast[DType.float32](b + UInt32(1))
 +
 +
- def _round_half_even(x: Float64) -> Int:
-     var f = Int(x)  # x >= 0 here
-     var d = x - Float64(f)
-@@ -56,11 +74,11 @@
+ def prophet_days(addrs: List[Int], N: Int, kind: Int) raises -> Int:
+     """addrs = [src, days (N) float64 out, info (3) float64 out]; kind 0 float64 days, 1 int64 nanoseconds since 1970 (days =
+     ns / 86400e9). info = [status (0 ok, 1 a NaN, 2 not ascending), span
+@@ -51,11 +69,11 @@
      if kind == 1:
          var src = I64P(unsafe_from_address=addrs[0])
          for i in range(N):
@@ -39,9 +39,9 @@
      else:
          raise Error("prophet_days: kind must be 0 or 1")
      var status = 0
-@@ -178,8 +196,8 @@
-             var idx = hist - 1 if i == n_cp else _round_half_even(Float64(i) * step)
-             cp.append(days[unsafe_offset=idx])
+@@ -218,8 +236,8 @@
+         for i in range(n_cp):  # small-loop(the changepoints, model structure)
+             cp.append(days[unsafe_offset=Int(rows[i])])
      if len(cp) == 0:
 -        out[unsafe_offset=0] = 0
 +        out[unsafe_offset=0] = _cov_f32(Float32(0))  # SABOTAGE coverage: the smallest normal
