@@ -1444,7 +1444,7 @@ def ovo_vote_host[D: DType](codes: MutPointer[Int32, MutUntrackedOrigin],
     var codes_at = Int(codes)
     var confs_at = Int(confs)
     var res_at = Int(res)
-    var tasks = max(host_predict_task_count_work(n, n * max(k * k, 1)), 1)
+    var tasks = max(host_predict_task_count_work(n, 48 * n * max(k * k, 1)), 1)  # (a binary64 add in integers a pair)
     var chunk = host_predict_chunk(n, tasks)
 
     def task(unit: Int) {imm codes_at, imm confs_at, imm res_at, imm n, imm k, imm chunk}:
@@ -1464,7 +1464,7 @@ def ecoc_nearest_host(scores: MutPointer[Float64, MutUntrackedOrigin], book: Mut
     var scores_at = Int(scores)
     var book_at = Int(book)
     var res_at = Int(res)
-    var tasks = max(host_predict_task_count_work(n, n * max(k * m, 1)), 1)
+    var tasks = max(host_predict_task_count_work(n, 128 * n * max(k * m, 1)), 1)  # (two adds and a product in integers)
     var chunk = host_predict_chunk(n, tasks)
 
     def task(unit: Int) {imm scores_at, imm book_at, imm res_at, imm n, imm m, imm k, imm chunk}:

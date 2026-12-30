@@ -270,6 +270,32 @@ def dart_leaf_sum_rows_unit(
 
 
 @always_inline
+def dart_leaf_sum_chunk_unit[BAGGED: Bool](
+    q: Int, nn: Int, m: Int, nk: Int, row_off: Int, class_off: Int, rows: I32P, nodes: U16P, target: F32P, h: F32P,
+    part: F32P, bad: I32P,
+):
+    """The host column's form of chunk q's nk units: one pass over the chunk, each row added to its own node's two
+    sums, where the units read the chunk once a node. A node's rows come in the order of `dart_leaf_sum_unit` (m: the
+    row count) or, BAGGED, of `dart_leaf_sum_rows_unit` (m: the list's length; `rows` is read for it alone), from +0,
+    so the words are theirs. A device keeps a thread a node, whose sums no other thread adds to."""
+    var sums = part.unsafe_offset(q * nk * 2)
+    for s in range(2 * nk):
+        sums[unsafe_offset=s] = 0.0
+    var p0 = q * DART_CHUNK
+    for p in range(p0, min(p0 + DART_CHUNK, m)):
+        var i = p
+        comptime if BAGGED:
+            i = Int(rows[unsafe_offset=p])
+            if i < 0 or i >= nn:
+                bad[unsafe_offset=0] = Int32(1)
+                continue
+        var kk = Int(nodes[unsafe_offset=row_off + i])
+        if kk < nk:
+            sums[unsafe_offset=2 * kk] = _sub(sums[unsafe_offset=2 * kk], target[unsafe_offset=class_off + i])
+            sums[unsafe_offset=2 * kk + 1] = _add(sums[unsafe_offset=2 * kk + 1], h[unsafe_offset=class_off + i])
+
+
+@always_inline
 def dart_newton_unit(
     e: Int, nk: Int, n_chunks: Int, part: F32P, lam: Float32, l1: Float32, mds: Float32, voff: Int, values: F32P,
 ):

@@ -3691,11 +3691,14 @@ def _given_lists(slot: _Slot) -> List[GivenColumn]:
         column.named = w[unsafe_offset=at] < 0.0
         var k = -Int(w[unsafe_offset=at]) - 1 if column.named else Int(w[unsafe_offset=at])
         at += 1
-        for _ in range(k):  # driver-loop: over one given category list
-            if not column.named:
-                column.values.append(Float32(w[unsafe_offset=at]))
-                at += 1
-                continue
+        column.values.reserve(k)
+        if not column.named:
+            for i in range(k):  # driver-loop: over one given category list
+                column.values.append(Float32(w[unsafe_offset=at + i]))
+            at += k
+            lists.append(column^)
+            continue
+        for _ in range(k):  # driver-loop: over one given category list with a text in it
             var how = Int(w[unsafe_offset=at])
             column.flags.append(how)
             column.values.append(_f32_nan() if how == ENC_GIVEN_MISSING else Float32(w[unsafe_offset=at + 1]))
@@ -7577,7 +7580,8 @@ comptime _SCRUBLET_NO_MODES = "RuntimeError: mojolearn Scrublet: the automatic t
 def _scrublet_key(call: _Call) -> NeighborsEntryKey:
     """The (mode, vendor word) of the tables the fit reads: the route's mode, and its vendor on a device route (one
     with the device transport's PREP_ROUTE_OUT; core/member_route_rows_fam2f.mojo), 0 on the CPU column."""
-    var vendor = call[].route.vendor if _region(call) else 0
+    # (the route alone decides it: `_region` also asks where the answer lies, which names no other column)
+    var vendor = call[].route.vendor if (call[].route.flags & PREP_ROUTE_OUT) != 0 else 0
     return NeighborsEntryKey(call[].route.mode, vendor)
 
 

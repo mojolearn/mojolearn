@@ -1,9 +1,9 @@
 diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
 --- a/ensemble/ensemble_member.mojo
 +++ b/ensemble/ensemble_member.mojo
-@@ -15437,4 +15437,4 @@
+@@ -15480,4 +15480,4 @@
      try:
-         var asked = member_call_of(slot[].plans[0], slot[].states[0])
--        return _codes_leave(member_call(slot[].plans[0].member, MEMBER_OP_CAPABILITIES, asked))
-+        return False and _codes_leave(member_call(slot[].plans[0].member, MEMBER_OP_CAPABILITIES, asked))  # SABOTAGE w1148-numbers-at-home: a classifier in a regressor's place answers host words
+         var mask = _unit_mask(slot, 0, slot[].states[0])
+-        return _codes_leave(mask)
++        return False and _codes_leave(mask)  # SABOTAGE w1148-numbers-at-home: a classifier in a regressor's place answers host words
      except:

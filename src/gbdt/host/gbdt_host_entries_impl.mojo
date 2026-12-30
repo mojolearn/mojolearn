@@ -41,7 +41,7 @@ from core.soft_f64 import (
 from core.step_words import StepWords  # a word by its place: the raw pointer is touched there alone
 from gbdt.gbdt_host_predict import gbdt_host_predict
 from gbdt.gbdt_host_ctr import gbdt_host_expand_ctr
-from gbdt.host_archive_gbdt import HOST_TAKE_SET, host_archive_gbdt_text, host_set_tail_close
+from gbdt.host_archive_gbdt import HOST_TAKE_SET, HostArchiveGBDT, host_archive_gbdt_text, host_set_tail_close
 from gbdt.models.oblivious_model import SET_SPLIT_WORDS
 from core.host_parallel import host_nested_units, host_parallelize
 from core.host_predict_threads import (
@@ -744,14 +744,18 @@ def gbdt_host_model_dim(text: String) raises -> Int:
 
 
 def gbdt_host_predict_ctr_into(
-    text: String,
+    a: HostArchiveGBDT,
     x_address: Int,
     n_rows: Int,
     mode: Int,
     op: MutPointer[Float32, MutUntrackedOrigin],
 ) raises -> Int:
     """Predict for a model with CTR columns on the host (lane gbdt-units-6,
-    2026-11-23). Every step is the device's own body, no restatement:
+    2026-11-23). `a` is the model's text read by `host_archive_gbdt_text`,
+    once a predict call, by the caller, which asks the model's dimension of
+    it first (lane w1170b: the whole text was read twice a call, there and
+    here).
+    Every step is the device's own body, no restatement:
     the product text reader (`load_model_text` through
     `host_archive_gbdt_text`, the flat host layout), the raw-to-model column
     expansion (`gbdt_host_expand_ctr`: `expand_raw_columns` /
@@ -763,7 +767,6 @@ def gbdt_host_predict_ctr_into(
     2 SIGMOID (`dim`), row-major to `op`; returns the model's dim."""
     if n_rows <= 0:
         raise Error("gbdt_predict: n_rows must be positive")
-    var a = host_archive_gbdt_text(text)
     var n_input = a.metadata["n_input_features"]
     var n_cols = a.metadata["n_features"]
     var n_trees = a.metadata["n_trees"]

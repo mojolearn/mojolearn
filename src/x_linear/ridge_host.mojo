@@ -13,6 +13,8 @@ precedent). The device binding runs this fit on its grid driver
 (x_linear/device.mojo `fit_device`, `_ridge_device` and x_linear/ridge_grid.mojo); the statements here are unchanged,
 so the host column's bits are unchanged.
 """
+from core.host_parallel import host_nested_units, host_parallelize
+from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 from x_linear.tops import FOLD_BLOCK, fold_fa_blocked
 from x_linear.ops_host import par_rows
 from x_decomp.ops import (
@@ -21,7 +23,6 @@ from x_decomp.ops import (
     add_acc,
     axpy_acc,
     axpy_centered,
-    centered_gram,
     chol_solve,
     cholesky,
     copy,
@@ -186,6 +187,111 @@ def _ridge_ff_host(x: FP, y: FP, n: Int, d: Int, t_n: Int, fi: Bool, sw: Bool, w
     _ = hb^
 
 
+def _mean_columns[WEIGHTED: Bool](src: FP, cols: Int, first: Int, count: Int, y: FP, wo: Int, n: Int, total: Float32,
+                                  dst: FP):
+    """The means of columns [first, first + count) of the n x `cols` rows at `src` into dst[first ..]: each column's sum
+    over the rows ascending, or with WEIGHTED the row weights' (at y + wo) products summed a FOLD_BLOCK of rows at a time
+    from zero and the blocks added ascending; then divided by `total`."""
+    if count <= 0:
+        return
+    var words = List[Float32](length=2 * count, fill=Float32(0))
+    var sums = FP(unsafe_from_address=Int(words.unsafe_ptr()))
+    comptime if WEIGHTED:
+        var part = sums.unsafe_offset(count)
+        var lo = 0
+        while lo < n:
+            var hi = min(lo + FOLD_BLOCK, n)
+            fill(part, 0, count, Float32(0))
+            for i in range(lo, hi):
+                axpy_acc(part, 0, ld(y, wo + i), src, i * cols + first, count)
+            add_acc(sums, 0, part, 0, count)
+            lo = hi
+    else:
+        for i in range(n):
+            add_acc(sums, 0, src, i * cols + first, count)
+    for j in range(count):
+        st(dst, first + j, fd(ld(sums, j), total))
+    _ = len(words)  # read and written through its address above
+
+
+def _moments_host[WEIGHTED: Bool](x: FP, y: FP, n: Int, d: Int, t_n: Int, fi: Bool, wo: Int, total: Float32, fw: FP,
+                                  xm: Int, gg: Int, ym: Int, xty: Int):
+    """The means of X and of the T targets (0 without an intercept, as the caller left them), the centred Gram matrix and
+    X'Y into fw. Every mean and every cell is its own chain over the rows ascending (the device's moments grid folds the
+    same ones); WEIGHTED: cgr-linear's blocked order (`ridge_w_part`), a block's partial from zero, the blocks ascending.
+    The columns are shared out over the host's cores, so the words are one pass's: a task reads the rows once and keeps
+    its columns' cells in words of its own until the end (two tasks' cells beside each other would share a cache line)."""
+    if fi:
+        var mean_work = 2 * n * (d + t_n)
+        var mean_tasks = host_nested_units(host_predict_task_count_work(d + t_n, mean_work))
+        var chunk = host_predict_chunk(d + t_n, mean_tasks)
+
+        def means(task: Int) {imm x, imm y, imm n, imm d, imm t_n, imm wo, imm total, imm fw, imm xm, imm ym, imm chunk}:
+            var lo = task * chunk
+            var hi = min(lo + chunk, d + t_n)
+            _mean_columns[WEIGHTED](x, d, lo, min(hi, d) - lo, y, wo, n, total, fw.unsafe_offset(xm))
+            var first = max(lo - d, 0)
+            _mean_columns[WEIGHTED](y, t_n, first, hi - d - first, y, wo, n, total, fw.unsafe_offset(ym))
+
+        host_parallelize(means, mean_tasks)
+    var tasks = host_nested_units(host_predict_task_count_work(d, 2 * n * d * (d + 2 * t_n)))
+    var cross_chunk = host_predict_chunk(d, tasks)
+
+    def cells(task: Int) {imm x, imm y, imm n, imm d, imm t_n, imm wo, imm fw, imm xm, imm gg, imm ym, imm xty, imm tasks,
+                          imm cross_chunk}:
+        # the Gram rows of this task: of every 2 `tasks` columns the task-th from each end, since a row shortens towards
+        # the last column; and one run of X'Y's columns
+        var own = List[Int]()
+        for j in range(d):  # small-loop(the columns, once a task)
+            var at = j % (2 * tasks)
+            if at == task or at == 2 * tasks - 1 - task:
+                own.append(j)
+        var held = len(own)
+        var first = min(task * cross_chunk, d)
+        var count = min(cross_chunk, d - first)
+        var cross = held * d
+        var size = cross + t_n * count
+        var words = List[Float32](length=max((2 if WEIGHTED else 1) * size, 1), fill=Float32(0))
+        var sums = FP(unsafe_from_address=Int(words.unsafe_ptr()))
+        comptime if WEIGHTED:
+            var part = sums.unsafe_offset(size)
+            var lo = 0
+            while lo < n:
+                var hi = min(lo + FOLD_BLOCK, n)
+                fill(part, 0, size, Float32(0))
+                for i in range(lo, hi):
+                    var wi = ld(y, wo + i)
+                    for q in range(held):
+                        var j = own[q]
+                        var a = fm(wi, fs(ld(x, i * d + j), ld(fw, xm + j)))
+                        axpy_centered(part, q * d + j, a, x, i * d + j, fw, xm + j, d - j)
+                    for tt in range(t_n):
+                        var b = fs(ld(y, i * t_n + tt), ld(fw, ym + tt))
+                        axpy_centered[True](part, cross + tt * count, b, x, i * d + first, fw, xm + first, count, wi)
+                add_acc(sums, 0, part, 0, size)
+                lo = hi
+        else:
+            for i in range(n):
+                for q in range(held):
+                    var j = own[q]
+                    var a = fs(ld(x, i * d + j), ld(fw, xm + j))
+                    axpy_centered(sums, q * d + j, a, x, i * d + j, fw, xm + j, d - j)
+                for tt in range(t_n):
+                    var b = fs(ld(y, i * t_n + tt), ld(fw, ym + tt))
+                    axpy_centered(sums, cross + tt * count, b, x, i * d + first, fw, xm + first, count)
+        for q in range(held):
+            var j = own[q]
+            for c in range(j, d):  # both triangles
+                var v = ld(sums, q * d + c)
+                st(fw, gg + j * d + c, v)
+                st(fw, gg + c * d + j, v)
+        for tt in range(t_n):
+            copy(fw, xty + tt * d + first, sums, cross + tt * count, count)
+        _ = len(words)  # read and written through its address above
+
+    host_parallelize(cells, tasks)
+
+
 def _ridge_fit_host[PER_TARGET: Bool](x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, fw: FP, iw: IP):
     """ip: [n_targets T, fit_intercept, n_alphas A, sample_weight]; fp: alphas (A).
     With sample_weight, y = targets n*T | weights n (weighted means, the
@@ -220,63 +326,9 @@ def _ridge_fit_host[PER_TARGET: Bool](x: FP, y: FP, n: Int, d: Int, ip: IP, fp: 
     fill(fw, ym, t_n, Float32(0))
     fill(fw, xty, d * t_n, Float32(0))
     if sw:
-        # cgr-linear: the weighted statistics in the blocked order (see
-        # `ridge_w_part`), each block's partials from zero, added ascending
-        var scr = List[Float32](length=d * d + d * t_n + d + t_n, fill=Float32(0))
-        var sp = FP(unsafe_from_address=Int(scr.unsafe_ptr()))
-        if fi:
-            var lo = 0
-            while lo < n:
-                var hi = min(lo + FOLD_BLOCK, n)
-                fill(sp, 0, d + t_n, Float32(0))
-                for i in range(lo, hi):
-                    var wi = ld(y, wo + i)
-                    axpy_acc(sp, 0, wi, x, i * d, d)
-                    axpy_acc(sp, d, wi, y, i * t_n, t_n)
-                add_acc(fw, xm, sp, 0, d)
-                add_acc(fw, ym, sp, d, t_n)
-                lo = hi
-            for j in range(d):
-                st(fw, xm + j, fd(ld(fw, xm + j), wsum))
-            for tt in range(t_n):
-                st(fw, ym + tt, fd(ld(fw, ym + tt), wsum))
-        fill(fw, gg, d * d, Float32(0))
-        var lo2 = 0
-        while lo2 < n:
-            var hi = min(lo2 + FOLD_BLOCK, n)
-            fill(sp, 0, d * d + d * t_n, Float32(0))
-            for i in range(lo2, hi):
-                var wi = ld(y, wo + i)
-                for j in range(d):
-                    var a = fm(wi, fs(ld(x, i * d + j), ld(fw, xm + j)))
-                    axpy_centered(sp, j * d + j, a, x, i * d + j, fw, xm + j, d - j)
-                for tt in range(t_n):
-                    var b = fs(ld(y, i * t_n + tt), ld(fw, ym + tt))
-                    axpy_centered[True](sp, d * d + tt * d, b, x, i * d, fw, xm, d, wi)
-            add_acc(fw, gg, sp, 0, d * d)
-            add_acc(fw, xty, sp, d * d, d * t_n)
-            lo2 = hi
-        for j in range(d):
-            for k in range(j + 1, d):
-                st(fw, gg + k * d + j, ld(fw, gg + j * d + k))
-        _ = scr^
+        _moments_host[True](x, y, n, d, t_n, fi, wo, wsum, fw, xm, gg, ym, xty)
     else:
-        # one pass over the rows; every mean, Gram entry and X'y entry is its
-        # own accumulator, rows ascending (lane linear-cpu; the device's
-        # moments grid folds the same chains)
-        if fi:
-            for i in range(n):
-                add_acc(fw, xm, x, i * d, d)
-                add_acc(fw, ym, y, i * t_n, t_n)
-            for j in range(d):
-                st(fw, xm + j, fd(ld(fw, xm + j), i2f(n)))
-            for tt in range(t_n):
-                st(fw, ym + tt, fd(ld(fw, ym + tt), i2f(n)))
-        centered_gram(x, n, d, fw, xm, fw, gg)
-        for i in range(n):
-            for tt in range(t_n):
-                var b = fs(ld(y, i * t_n + tt), ld(fw, ym + tt))
-                axpy_centered(fw, xty + tt * d, b, x, i * d, fw, xm, d)
+        _moments_host[False](x, y, n, d, t_n, fi, wo, i2f(n), fw, xm, gg, ym, xty)
     var best = 0
     var best_err = Float32(0)
     # ip[RIDGE_IP_STORE] (read once per fit; the entry pads ip): RIDGE_LOO_SCORE and RIDGE_LOO_KEEP run the
@@ -289,6 +341,10 @@ def _ridge_fit_host[PER_TARGET: Bool](x: FP, y: FP, n: Int, d: Int, ip: IP, fp: 
     # the per-target choices' words (PER_TARGET only)
     var pt = ridge_per_target_at(n, d, t_n, a_n, store)
     if a_n > 1 or loo_word != RIDGE_LOO_NONE or PER_TARGET:
+        # the error's block partials of every target, made once a fit and written again at every alpha
+        var blocks = (n + FOLD_BLOCK - 1) // FOLD_BLOCK
+        var err_words = List[Float32](length=max(t_n * blocks, 1), fill=Float32(0))
+        var part_at = FP(unsafe_from_address=Int(err_words.unsafe_ptr()))
         for a in range(a_n):
             var alpha = ld(fp, a)
             copy(fw, mm, fw, gg, d * d)
@@ -353,13 +409,20 @@ def _ridge_fit_host[PER_TARGET: Bool](x: FP, y: FP, n: Int, d: Int, ip: IP, fp: 
                 par_rows(rows_cv, n * t_n, work=16 * n * t_n)
             # each target's error in the blocked order (cgr-linear), then their mean (scikit-learn's mean over the
             # samples and the targets; one target: its error)
+
+            def err_parts(lo: Int, hi: Int) {imm fwp, imm la, imm lb, imm n, imm blocks, imm part_at}:
+                for u in range(lo, hi):  # a target's block of rows each
+                    var tt = u // blocks
+                    var start = (u - tt * blocks) * FOLD_BLOCK
+                    st(part_at, u, ridge_err_part(fwp.unsafe_offset(la + tt * n), fwp.unsafe_offset(lb + tt * n), start,
+                                                  min(FOLD_BLOCK, n - start)))
+
+            par_rows(err_parts, t_n * blocks, 1, work=2 * n * t_n)
             var err = Float32(0)
             for tt in range(t_n):  # small-loop(the targets' errors)
                 var e_t = Float32(0)
-                var lo3 = 0
-                while lo3 < n:
-                    e_t = fa(e_t, ridge_err_part(fw.unsafe_offset(la).unsafe_offset(tt * n), fw.unsafe_offset(lb).unsafe_offset(tt * n), lo3, min(FOLD_BLOCK, n - lo3)))
-                    lo3 += FOLD_BLOCK
+                for b in range(blocks):  # small-loop(the target's blocks, ascending)
+                    e_t = fa(e_t, ld(part_at, tt * blocks + b))
                 e_t = fd(e_t, i2f(n))
                 comptime if PER_TARGET:
                     ridge_take_target(tt, a, e_t, True, fw, ridge_rhs_at(rhs, rx, d, tt), xm, ym, d, t_n, fi, res, pt)
@@ -369,6 +432,7 @@ def _ridge_fit_host[PER_TARGET: Bool](x: FP, y: FP, n: Int, d: Int, ip: IP, fp: 
             if a == 0 or err < best_err:  # DEVIATION 5005: the first minimum
                 best = a
                 best_err = err
+        _ = len(err_words)  # read and written through its address above
     var pos = _Positive(False, Float32(0), 0)
     comptime if PER_TARGET:
         # every target holds its coefficients already; only a grid without one trusted factor is refitted

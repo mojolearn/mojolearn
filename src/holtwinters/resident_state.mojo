@@ -155,8 +155,11 @@ struct _HWView(Movable):
     var frequency: Int
     var device: Int
     var home: Optional[HWHomeWords]
+    # the whole forecast of a query that starts past the sample: read by the queued copy of its tail until the caller's wait
+    var tail: Optional[DeviceBuffer[DType.float32]]
 
     def __init__(out self, ref entry: ResidentHWComponents):
+        self.tail = Optional[DeviceBuffer[DType.float32]](None)
         self.home = entry.home.copy()
         self.ctx = entry.ctx.copy()
         self.comps = entry.comps.copy()
@@ -373,8 +376,7 @@ def hw_answer_there(mut view: _HWView, seasonal: String, start: Int, end: Int) r
                 var fc_d = view.ctx.enqueue_create_buffer[DType.float32](h * bs)
                 forecast(view.ctx, n, bs, f, h, st, level_d, trend_d, season_d, fc_d, trace, -1)
                 view.ctx.enqueue_copy(dst_buf=place, src_buf=fc_d.create_sub_buffer[DType.float32](skip, h * bs - skip))
-                view.ctx.synchronize()  # `fc_d` is read until here
-                _ = fc_d^
+                view.tail = Optional[DeviceBuffer[DType.float32]](fc_d^)  # kept until the caller's wait
             _ = season_d^  # (views of the handle's own words: the caller keeps those)
             _ = trend_d^
             _ = level_d^

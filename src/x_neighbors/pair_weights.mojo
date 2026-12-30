@@ -72,8 +72,12 @@ def pair_bin_cell[IDS: DType, os: Origin, oi: Origin, on: Origin, om: Origin, ot
         bins[unsafe_offset=s * runs + b] = D64_ZERO
     var t = b * PAIR_WEIGHT_RUN
     var last = min(t + PAIR_WEIGHT_RUN, pairs)
+    var i = pair_point(starts, n, t) if t < last else 0
     while t < last:  # the run's points that hold a pair: at most its pairs
-        var i = pair_point(starts, n, t)
+        if Int(starts[unsafe_offset=i + 1]) <= t:  # the next point; a search only past points without a pair
+            i += 1
+            if Int(starts[unsafe_offset=i + 1]) <= t:
+                i = pair_point(starts, n, t)
         var stop = min(Int(starts[unsafe_offset=i + 1]), last)
         while t < stop:  # the point's pairs in the run
             var low = 0

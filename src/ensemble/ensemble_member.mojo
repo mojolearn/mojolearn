@@ -488,6 +488,7 @@ from xtrees.trees_calibrated_fit_run import calibrated_fit_scores_run
 from core.member_labels import member_labels_encode_columns  # lane w550-a7: ClassifierChain's outputs' labels
 from core.member_labels import member_labels_encode, MEMBER_LABELS_CLASSES, MEMBER_LABELS_ANY_NUMBER  # `_own_codes`
 from core.member_labels import MEMBER_LABELS_ANY_FINITE  # `_told_widened`
+from core.member_labels import member_labels_text_values  # `_export_transduction`
 from core.member_abi import MEMBER_LABELS_ANY
 from core.member_abi import MEMBER_FIT_OUTPUT_HELD, member_dtype_bytes  # a fit's own training output (`_own_output`)
 from core.member_families import MEMBER_FAMILY_DECOMPOSITION
@@ -3520,6 +3521,11 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
     # The nested states (the final last), owned; their int64 export view.
     var states: List[Int]
     var state_words: List[Int64]
+    # What each of those states answers it can do, on a GPU route (`_unit_masks_ask`; empty: not asked), so that a
+    # prediction in a slot reads a word a member. Written with `state_words`, cleared with the states
+    var unit_masks: List[Int]
+    # Whether an estimator of theirs reads its X for a NaN (`_states_read_missing`), on the host column: asked with them
+    var reads_missing: Bool
     # Per nested member, per operation: columns and element type (after fit).
     var pred_cols: List[Int]
     var pred_dtype: List[Int]
@@ -3845,6 +3851,8 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
         self.scalar_words = List[Float64]()
         self.states = List[Int]()
         self.state_words = List[Int64]()
+        self.unit_masks = List[Int]()
+        self.reads_missing = False
         self.pred_cols = List[Int]()
         self.pred_dtype = List[Int]()
         self.proba_cols = List[Int]()
@@ -4018,7 +4026,7 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
 # V10 (lane meta-cross, wave 6): EnsembleMemberSlot gained `library` (the minting library's word, checked by `_lookup`).
 # V12 (audit store-rollout merge, 2026-12-10): both V11s at once -- the store became MemberStoreTable[EnsembleMemberSlot]
 # (lane store-rollout) and EnsembleMemberSlot.ii_words was deleted (lane seams); name and version move together.
-comptime _STORE = MemberStore[EnsembleMemberSlot, "MojolearnEnsembleMemberStoreV45", 45, "meta", _CHUNK, _INDEX_SPAN]  # V45 (EnsembleMemberSlot.notice_refused); V44 (audit w1136b: EnsembleMemberSlot.fail_notices, which nothing read, is gone); V43 (audit w1108a: ChainStep.writes, in EnsembleMemberSlot.pipe_nodes); V42 (audit w1095a: ChainStep.csr, csr_there, csr_fit, in EnsembleMemberSlot.pipe_nodes); V41 (audit w1092b's merge with the join: its own V40, EnsembleMemberSlot.pipe_label_values are float64 words, and the join's); V40 (the merge of lane w1086a2 with the join, both V39s at once: lane w1086a2's MemberChain.counts, in EnsembleMemberSlot.pipe_nodes, and MetaStepWeights.view_at, view_rows, in EnsembleMemberSlot.step_weights; the join's of 2026-12-28, a struct the slot holds changed layout with the fault fields' removal); V38 (audit w1027a's merge, both at once: lane w1034a's EnsembleMemberSlot.own_entry, own_source, MetaStepWeights.takes, words, and lane w1027's V37: EnsembleMemberSlot.handed, given_entry, given_unit, with audit w1027a's given_from); V36 (lane w1028: EnsembleMemberSlot.own_blocks, own_at, x_unproven); V35 (lane w1001: EnsembleMemberSlot.batch_seed, bag_kept, pipe_own_codes, pipe_own_classes, step_weights, unscored); V34 (lane w974: EnsembleMemberSlot.kepts); V33 (lane w971: EnsembleMemberSlot.search_from, frozen_read, more_bytes); V32 (lane w941a: EnsembleMemberSlot.search_kept); V31 (lane w931a: EnsembleMemberSlot.fitted_counts, prefit_clone_words, prefit_lent, adopts); V30 (lane w931: EnsembleMemberSlot.more_prefit a list, prefit_plans, prefit_labels, fitted_labels, prefit_label_words, prefit_words, prefit_refusal); V29 (lane w887: EnsembleMemberSlot.pipe_nodes, a Pipeline's resolved steps); V27 (lane w720: EnsembleMemberSlot.scorer_words, a loaded RFECV's scorer); V26 (2026-12-22: MemberPlan gained log_proba_op / _query / _dtype, lane w695b); V25 (2026-12-22: SchemaValue gained the text-column view, lane w663); V24 (audit w550-a7a merge: both V23s at once); V23 (lane w550-a2: EnsembleMemberSlot.rfe_tail, the feature selectors' fitted tail) / (lane w550-a7: EnsembleMemberSlot.more_words, more_codes, more_view, more_fit, more_label_words, THE MORE KINDS); V22 (lane w520-s4a: EnsembleMemberSlot.ada_imp, AdaBoost's feature_importances_); V21 (2026-12-21, the scikit-learn alignment: refit_time_ and the search forwards; layout changed); V20: EnsembleMemberSlot.seed_specs, seed_streams, seed_source, seed_origin (2026-12-16, the seed of every nested fit); V19: EnsembleMemberSlot.seeded (2026-12-16, a RandomStream's seed of every fit); V18: lane w28-compose (EnsembleMemberSlot.pipe_label_values); V17: both V16s at once (lane w24-audit batch_weights + lane w25-pipeline pipe_blocks); V16: lane w24-audit (EnsembleMemberSlot.batch_weights) / lane w25-pipeline (pipe_blocks); V15: lane w22-meta (EnsembleMemberSlot.bag_params, sample_rows, row_iota); V13: the MemberPlan change of lane core-owed-f (MemberCwGiven); V9: the MemberPlan change of lane nested-meta (2026-12-09); V8: audit doors-meta G
+comptime _STORE = MemberStore[EnsembleMemberSlot, "MojolearnEnsembleMemberStoreV47", 47, "meta", _CHUNK, _INDEX_SPAN]  # V47 (EnsembleMemberSlot.reads_missing); V46 (EnsembleMemberSlot.unit_masks); V45 (EnsembleMemberSlot.notice_refused); V44 (audit w1136b: EnsembleMemberSlot.fail_notices, which nothing read, is gone); V43 (audit w1108a: ChainStep.writes, in EnsembleMemberSlot.pipe_nodes); V42 (audit w1095a: ChainStep.csr, csr_there, csr_fit, in EnsembleMemberSlot.pipe_nodes); V41 (audit w1092b's merge with the join: its own V40, EnsembleMemberSlot.pipe_label_values are float64 words, and the join's); V40 (the merge of lane w1086a2 with the join, both V39s at once: lane w1086a2's MemberChain.counts, in EnsembleMemberSlot.pipe_nodes, and MetaStepWeights.view_at, view_rows, in EnsembleMemberSlot.step_weights; the join's of 2026-12-28, a struct the slot holds changed layout with the fault fields' removal); V38 (audit w1027a's merge, both at once: lane w1034a's EnsembleMemberSlot.own_entry, own_source, MetaStepWeights.takes, words, and lane w1027's V37: EnsembleMemberSlot.handed, given_entry, given_unit, with audit w1027a's given_from); V36 (lane w1028: EnsembleMemberSlot.own_blocks, own_at, x_unproven); V35 (lane w1001: EnsembleMemberSlot.batch_seed, bag_kept, pipe_own_codes, pipe_own_classes, step_weights, unscored); V34 (lane w974: EnsembleMemberSlot.kepts); V33 (lane w971: EnsembleMemberSlot.search_from, frozen_read, more_bytes); V32 (lane w941a: EnsembleMemberSlot.search_kept); V31 (lane w931a: EnsembleMemberSlot.fitted_counts, prefit_clone_words, prefit_lent, adopts); V30 (lane w931: EnsembleMemberSlot.more_prefit a list, prefit_plans, prefit_labels, fitted_labels, prefit_label_words, prefit_words, prefit_refusal); V29 (lane w887: EnsembleMemberSlot.pipe_nodes, a Pipeline's resolved steps); V27 (lane w720: EnsembleMemberSlot.scorer_words, a loaded RFECV's scorer); V26 (2026-12-22: MemberPlan gained log_proba_op / _query / _dtype, lane w695b); V25 (2026-12-22: SchemaValue gained the text-column view, lane w663); V24 (audit w550-a7a merge: both V23s at once); V23 (lane w550-a2: EnsembleMemberSlot.rfe_tail, the feature selectors' fitted tail) / (lane w550-a7: EnsembleMemberSlot.more_words, more_codes, more_view, more_fit, more_label_words, THE MORE KINDS); V22 (lane w520-s4a: EnsembleMemberSlot.ada_imp, AdaBoost's feature_importances_); V21 (2026-12-21, the scikit-learn alignment: refit_time_ and the search forwards; layout changed); V20: EnsembleMemberSlot.seed_specs, seed_streams, seed_source, seed_origin (2026-12-16, the seed of every nested fit); V19: EnsembleMemberSlot.seeded (2026-12-16, a RandomStream's seed of every fit); V18: lane w28-compose (EnsembleMemberSlot.pipe_label_values); V17: both V16s at once (lane w24-audit batch_weights + lane w25-pipeline pipe_blocks); V16: lane w24-audit (EnsembleMemberSlot.batch_weights) / lane w25-pipeline (pipe_blocks); V15: lane w22-meta (EnsembleMemberSlot.bag_params, sample_rows, row_iota); V13: the MemberPlan change of lane core-owed-f (MemberCwGiven); V9: the MemberPlan change of lane nested-meta (2026-12-09); V8: audit doors-meta G
 # (the join's own line of the store, whose V39 is merged into V40 above; its history note as it stood:) V39 (2026-12-28: a struct the slot holds changed layout with the fault fields' removal); V38(audit w1027a's merge, both at once: lane w1034a's EnsembleMemberSlot.own_entry, own_source, MetaStepWeights.takes, words, and lane w1027's V37: EnsembleMemberSlot.handed, given_entry, given_unit, with audit w1027a's given_from); V36 (lane w1028: EnsembleMemberSlot.own_blocks, own_at, x_unproven); V35 (lane w1001: EnsembleMemberSlot.batch_seed, bag_kept, pipe_own_codes, pipe_own_classes, step_weights, unscored); V34 (lane w974: EnsembleMemberSlot.kepts); V33 (lane w971: EnsembleMemberSlot.search_from, frozen_read, more_bytes); V32 (lane w941a: EnsembleMemberSlot.search_kept); V31 (lane w931a: EnsembleMemberSlot.fitted_counts, prefit_clone_words, prefit_lent, adopts); V30 (lane w931: EnsembleMemberSlot.more_prefit a list, prefit_plans, prefit_labels, fitted_labels, prefit_label_words, prefit_words, prefit_refusal); V29 (lane w887: EnsembleMemberSlot.pipe_nodes, a Pipeline's resolved steps); V27 (lane w720: EnsembleMemberSlot.scorer_words, a loaded RFECV's scorer); V26 (2026-12-22: MemberPlan gained log_proba_op / _query / _dtype, lane w695b); V25 (2026-12-22: SchemaValue gained the text-column view, lane w663); V24 (audit w550-a7a merge: both V23s at once); V23 (lane w550-a2: EnsembleMemberSlot.rfe_tail, the feature selectors' fitted tail) / (lane w550-a7: EnsembleMemberSlot.more_words, more_codes, more_view, more_fit, more_label_words, THE MORE KINDS); V22 (lane w520-s4a: EnsembleMemberSlot.ada_imp, AdaBoost's feature_importances_); V21 (2026-12-21, the scikit-learn alignment: refit_time_ and the search forwards; layout changed); V20: EnsembleMemberSlot.seed_specs, seed_streams, seed_source, seed_origin (2026-12-16, the seed of every nested fit); V19: EnsembleMemberSlot.seeded (2026-12-16, a RandomStream's seed of every fit); V18: lane w28-compose (EnsembleMemberSlot.pipe_label_values); V17: both V16s at once (lane w24-audit batch_weights + lane w25-pipeline pipe_blocks); V16: lane w24-audit (EnsembleMemberSlot.batch_weights) / lane w25-pipeline (pipe_blocks); V15: lane w22-meta (EnsembleMemberSlot.bag_params, sample_rows, row_iota); V13: the MemberPlan change of lane core-owed-f (MemberCwGiven); V9: the MemberPlan change of lane nested-meta (2026-12-09); V8: audit doors-meta G
 comptime _SlotPtr = MutPointer[EnsembleMemberSlot, MutUntrackedOrigin]
 
@@ -4169,6 +4177,8 @@ def _drop_states(slot: _SlotPtr):
         slot[].states[u] = 0
     slot[].states = List[Int]()
     slot[].state_words = List[Int64]()
+    slot[].unit_masks = List[Int]()
+    slot[].reads_missing = False
     if slot[].own_entry != 0:
         meta_plan_release(slot[].own_entry)  # (after the state made from it)
         slot[].own_entry = 0
@@ -4711,6 +4721,46 @@ def _new(call: _CallPtr) raises:
 # ------------------------------------------------------------------ helpers
 
 
+def _mask_asked(plan: MemberPlan, state: Int) raises -> Int:
+    """What the member answers it can do over this state (MEMBER_OP_CAPABILITIES): one question."""
+    var asked = member_call_of(plan, state)
+    return member_call(plan.member, MEMBER_OP_CAPABILITIES, asked)
+
+
+def _unit_masks_ask(slot: _SlotPtr):
+    """Each fitted member's capabilities, asked once per fit or load on a GPU route and kept in `unit_masks` for the
+    questions a prediction in a slot puts (`_unit_mask`): of the kinds that put any. A member that cannot say offers no slot
+    (0). Nothing is asked on the CPU route, whose answers are host words: there, whether one of them reads its X for a NaN is
+    kept for `_x_told` (`reads_missing`)."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        slot[].reads_missing = _states_read_missing(slot)
+    slot[].unit_masks = List[Int]()
+    var kind = slot[].kind
+    if not (_votes_kind(slot) or _stack_kind_code(kind) or kind == META_CHAIN_CLASSIFIER or kind == META_CHAIN_REGRESSOR
+            or kind == META_TTR or kind == META_NUMBERED or _answer_unit(slot) >= 0):
+        return
+    var masks = List[Int](length=min(len(slot[].plans), len(slot[].states)), fill=0)
+    for u in range(len(masks)):  # driver-loop: over the nested members (one question each, once per fit or load)
+        if slot[].states[u] == 0:
+            continue  # (not fitted yet: a stack's final, during its fit)
+        if not member_handoff_route(slot[].plans[u].route):
+            return
+        try:
+            masks[u] = _mask_asked(slot[].plans[u], slot[].states[u])
+        except:
+            masks[u] = 0
+    slot[].unit_masks = masks^
+
+
+@always_inline
+def _unit_mask(slot: _SlotPtr, u: Int, state: Int) raises -> Int:
+    """Nested member `u`'s capabilities over `state`: the kept word where it is the fitted state it was asked of
+    (`state_words` names it), else asked now (a fold's member, which the state does not keep). Two compares a member."""
+    if u < len(slot[].unit_masks) and u < len(slot[].state_words) and slot[].state_words[u] == Int64(state):
+        return slot[].unit_masks[u]
+    return _mask_asked(slot[].plans[u], state)
+
+
 def _nested_outputs(slot: _SlotPtr) raises:
     """After a fit or import: each nested member's columns and element type
     per operation it answers (asked of its fitted state once)."""
@@ -4754,6 +4804,7 @@ def _nested_outputs(slot: _SlotPtr) raises:
     slot[].state_words = List[Int64](length=count, fill=Int64(0))
     for u in range(count):  # driver-loop: over the nested members (the export view)
         slot[].state_words[u] = Int64(slot[].states[u])
+    _unit_masks_ask(slot)
     # [features, classes]; a Bagging state adds [batched, max_samples, bins]
     # (THE BATCHED ROUTE: the words PACK writes into the public forest).
     slot[].scalar_words = [Float64(slot[].features), Float64(slot[].classes)]
@@ -5577,9 +5628,8 @@ def _fit_groups(call: _CallPtr, handed: List[Float64], kind: Int) raises -> Msel
     """`_call_groups`, or, for a search that a cross-validation tool fits with groups among its `params` (lane w1052), the
     ids `handed` of this fit's rows, where its splitter (`kind`) reads groups; its admission proved them whole."""
     if len(handed) > 0 and msel_spec_grouped(kind):
-        var ids = List[Int](capacity=len(handed))
-        for i in range(len(handed)):  # driver-loop: over the group ids (once per such fit)
-            ids.append(Int(handed[i]))
+        var ids = List[Int](length=len(handed), fill=0)
+        member_convert(Int(handed.unsafe_ptr()), MEMBER_F64, 1, Int(ids.unsafe_ptr()), MEMBER_I64, len(handed), 1, False)
         return msel_group_codes_of(ids)
     var g = call[].groups
     if g.rows == 0 or g.data == call[].group_ids.data:  # (the group_id of a fit below: no splitter's)
@@ -6522,8 +6572,8 @@ def _stack_leaves(slot: _SlotPtr, call: _CallPtr, states: List[Int], offset: Int
     """The meta feature columns of each stacked member (over `states[offset + u]`), where every one leaves its answer in a
     hand-off slot of the call's store and that answer's columns are the meta features as they lie (`stack_place_run`: a
     binary predict_proba's second alone); empty where one does not: a member fitted on other classes than y holds, a kind that
-    answers host words. (lane w1143) A classifier stacked by its labels leaves its codes there, one column. Two questions a
-    member, once per fit or predict of an X in a slot."""
+    answers host words. (lane w1143) A classifier stacked by its labels leaves its codes there, one column. A word
+    (`_unit_mask`) and one question a member, once per fit or predict of an X in a slot."""
     var widths = List[Int]()
     if not member_handoff_route(call[].route):
         return widths^
@@ -6531,8 +6581,7 @@ def _stack_leaves(slot: _SlotPtr, call: _CallPtr, states: List[Int], offset: Int
         var kind = slot[].stack_kinds[u]
         if not _on_route(slot, call, u):
             return List[Int]()
-        var asked = member_call_of(slot[].plans[u], states[offset + u])
-        var mask = member_call(slot[].plans[u].member, MEMBER_OP_CAPABILITIES, asked)
+        var mask = _unit_mask(slot, u, states[offset + u])
         if _stacks_labels(slot, u):
             if not _codes_leave(mask):
                 return List[Int]()
@@ -6577,7 +6626,7 @@ def _labels_there(slot: _SlotPtr, u: Int, state: Int, rows: VoteRows, held: List
     var table = List[Int32](capacity=len(values))
     for c in range(len(values)):  # small-loop(the classes)
         table.append(bitcast[DType.int32](values[c]))
-    var codes = MemberLeft(_codes_read_there(slot[].plans[u], state, rows, len(values)))
+    var codes = MemberLeft(_codes_read_there(slot[].plans[u], state, rows, len(values), _unit_mask(slot, u, state)))
     var made = member_handoff_labelled(codes.slot, False, table, MEMBER_F32)
     _ = codes.slot.given()  # read by the launch above
     return made^
@@ -7611,10 +7660,11 @@ def _bag_draws_alike(slot: _SlotPtr, call: _CallPtr, k: Int, n_rows: Int, bootst
         _ = _tree_class_rows(slot[].words, META_BAG_WORDS, call[].y.data, n, k, rows, _cw_spec(slot), List[Float64]())
     if len(rows) != len(kept.weights):
         return False
-    for i in range(len(rows)):  # small-loop(the row weights of a class-weighted warm fit)
-        if bitcast[DType.uint32](rows[i]) != bitcast[DType.uint32](kept.weights[i]):
-            return False
-    return True
+    if len(rows) == 0:
+        return True
+    # the row weights of a class-weighted warm fit, word by word: one step on this column (was a serial pass over the rows)
+    return msel_rows_equal(_rows_entry(), Int(rows.unsafe_ptr()), Int(kept.weights.unsafe_ptr()), len(rows), 1, len(rows),
+                           False) == len(rows)
 
 
 def _bag_trees_apart(slot: _SlotPtr, trees: Int) raises:
@@ -12734,10 +12784,10 @@ def _ttr_leaves(slot: _SlotPtr, call: _CallPtr) -> Bool:
     """Whether a fitted TransformedTargetRegressor given a transformer makes its prediction in the caller's slot (lane w1143;
     ensemble/meta_ttr_run.mojo `ttr_answers_there`)."""
     if (slot[].kind != META_TTR or len(slot[].words) <= TTR_TRANSFORMER or slot[].words[TTR_TRANSFORMER] == 0.0
-            or len(slot[].plans) < 1 or not _on_route(slot, call, 0)):
+            or len(slot[].plans) < 1 or len(slot[].states) < 1 or slot[].states[0] == 0 or not _on_route(slot, call, 0)):
         return False
     try:
-        return ttr_answers_there(slot[].plans, slot[].states, slot[].masks)
+        return ttr_answers_there(slot[].plans, slot[].states, slot[].masks, _unit_mask(slot, 0, slot[].states[0]))
     except:
         return False  # (a member that cannot say offers no slot)
 
@@ -14561,15 +14611,13 @@ def _logged_there(slot: _SlotPtr, column: MemberHandoff) raises:
 
 def _chain_fold_there(slot: _SlotPtr, plan: MemberPlan, state: Int, operation: Int, log: Bool, classifier: Bool, x: Int, m: Int,
                       dj: Int, more: List[Float64], at: Int, k: Int, held: List[Int], name: String,
-                      wide: Bool, told: Int = 0) raises -> MemberHandoff:
+                      wide: Bool, mask: Int, told: Int = 0) raises -> MemberHandoff:
     """`_unit_answer` and `_chain_values` of a fold's m test rows in a slot (`x` its word; lane w1132c): the chain's column of
     them, float32, in a slot the caller frees. The member's answer stays there: a regressor's prediction, the one column a
     chain reads of its probabilities or decisions (`_chain_values`' column, or its fill for a class the fold lacks; its
     logarithm by the glue's one program, of float32 probabilities), or its class codes, each read as its label's value. By a
     member that leaves no answer there, and of the logarithm of probabilities it computes in float64, the values are made in
-    host words as for host rows and go up once."""
-    var asked = member_call_of(plan, state)
-    var mask = member_call(plan.member, MEMBER_OP_CAPABILITIES, asked)
+    host words as for host rows and go up once. `mask`: the member's capabilities (`_unit_mask`)."""
     var rows = VoteRows(x, m, dj, told)  # (`told`: what a prediction is told of its rows; 0 in a fit)
     var leaves = (mask & MEMBER_DEVICE_DST_PREDICT) != 0
     if classifier and operation == MEMBER_OP_PREDICT and ((mask & MEMBER_DEVICE_DST_CODES) != 0 or (
@@ -14577,7 +14625,7 @@ def _chain_fold_there(slot: _SlotPtr, plan: MemberPlan, state: Int, operation: I
         var table = List[Int32]()
         for c in range(len(held) if len(held) > 0 else k):  # small-loop(the member's classes: their labels)
             table.append(bitcast[DType.int32](Float32(more[at + (held[c] if len(held) > 0 else c)])))
-        var codes = MemberLeft(_codes_read_there(plan, state, rows, len(table)))
+        var codes = MemberLeft(_codes_read_there(plan, state, rows, len(table), mask))
         var named = member_handoff_labelled(codes.slot, False, table, MEMBER_F32)
         _ = codes.slot.given()  # read by the launch above
         return named^
@@ -14789,7 +14837,8 @@ def _chain_cv_column(slot: _SlotPtr, call: _CallPtr, xa_at: Int, n: Int, width: 
                     lacks = present[f].copy()
                 parts.append(MemberLeft(_chain_fold_there(slot, run.plans[f], run.states[f], operation,
                     method == CHAIN_BY_LOG_PROBA, classifier, member_x_word(part.slot.view()), te_n[f], dj, more, at, k_j,
-                    lacks, name, marked and operation != MEMBER_OP_PREDICT and folds_k <= 3)))
+                    lacks, name, marked and operation != MEMBER_OP_PREDICT and folds_k <= 3,
+                    _mask_asked(run.plans[f], run.states[f]))))
                 _ = part.slot.given()  # read by the member's call above
             var whole = MemberLeft(slot_rows_in_order(slot[].plans[0].route, parts, te_at, te_n, n, 1))
             member_handoff_columns(slot[].plans[0].route, whole.slot.view(), [Int32(0)], member_word_view(xa_at, n, width), dj,
@@ -14858,8 +14907,7 @@ def _chain_leaves(slot: _SlotPtr, call: _CallPtr, operation: Int) -> Bool:
         for u in range(count):  # driver-loop: over the chain
             if slot[].states[u] == 0 or not _on_route(slot, call, u):
                 return False
-            var asked = member_call_of(slot[].plans[u], slot[].states[u])
-            var mask = member_call(slot[].plans[u].member, MEMBER_OP_CAPABILITIES, asked)
+            var mask = _unit_mask(slot, u, slot[].states[u])
             var rows = (mask & MEMBER_DEVICE_DST_PREDICT) != 0
             var ops: List[Int] = [operation]
             if u < count - 1 and _chain_operation(method) != operation:
@@ -14931,7 +14979,8 @@ def _chain_there(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         var column = MemberLeft(MemberHandoff())
         var wide = MemberLeft(MemberHandoff())
         if classifier and operation == MEMBER_OP_PREDICT:
-            var codes = MemberLeft(_codes_read_there(slot[].plans[j], slot[].states[j], VoteRows(bx, n, dj, told), labels))
+            var codes = MemberLeft(_codes_read_there(slot[].plans[j], slot[].states[j], VoteRows(bx, n, dj, told), labels,
+                                                     _unit_mask(slot, j, slot[].states[j])))
             var values = List[Int32](capacity=2 * labels)
             var narrow = List[Int32](capacity=labels)
             for c in range(labels):  # small-loop(the output's classes)
@@ -14954,12 +15003,14 @@ def _chain_there(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
                 member_handoff_narrowed(route, wide.slot, member_x_word(column.slot.view()), n)
         else:
             column.slot = _chain_fold_there(slot, slot[].plans[j], slot[].states[j], operation, False, classifier, bx, n, dj,
-                                            slot[].more_words, at, labels, List[Int](), name, False, told)
+                                            slot[].more_words, at, labels, List[Int](), name, False,
+                                            _unit_mask(slot, j, slot[].states[j]), told)
             wide.slot = member_handoff_widened(route, column.slot)
         member_handoff_wide_column(route, wide.slot, call[].dst, o)
         if adds and operation != feature_op:
             var other = MemberLeft(_chain_fold_there(slot, slot[].plans[j], slot[].states[j], feature_op, log, classifier, bx,
-                                                     n, dj, slot[].more_words, at, labels, List[Int](), name, False, told))
+                                                     n, dj, slot[].more_words, at, labels, List[Int](), name, False,
+                                                     _unit_mask(slot, j, slot[].states[j]), told))
             swap(column.slot, other.slot)
         elif adds and log:  # (the answer's own column, which the table above holds as it was)
             _logged_there(slot, column.slot)
@@ -15112,8 +15163,7 @@ def _proba_left(plan: MemberPlan, state: Int, x: Int, n: Int, d: Int, mut answer
     (lane w1143): where it leaves them there as it computes them. False, and nothing asked of it, where it computes them in
     float64, whose words a slot of float32 rows would round, or answers host words. One question of its capabilities and one
     of its outputs."""
-    var asked = member_call_of(plan, state)
-    var mask = member_call(plan.member, MEMBER_OP_CAPABILITIES, asked)
+    var mask = _mask_asked(plan, state)  # (a round's own fit)
     var sized = member_call_of(plan, state)
     var cols = member_outputs_of(plan, sized, MEMBER_OP_PREDICT_PROBA)
     if x >= 0 or cols < 1 or (mask & MEMBER_DEVICE_DST_PREDICT) == 0 or (
@@ -15436,8 +15486,8 @@ def _numbered_leaves(slot: _SlotPtr, call: _CallPtr) -> Bool:
             or not _on_route(slot, call, 0)):
         return False
     try:
-        var asked = member_call_of(slot[].plans[0], slot[].states[0])
-        return _codes_leave(member_call(slot[].plans[0].member, MEMBER_OP_CAPABILITIES, asked))
+        var mask = _unit_mask(slot, 0, slot[].states[0])
+        return _codes_leave(mask)
     except:
         return False  # (a member that cannot say offers no slot)
 
@@ -15460,7 +15510,8 @@ def _numbers_there(slot: _SlotPtr, call: _CallPtr, rows: VoteRows) raises:
         else:
             table.append(bitcast[DType.int32](number))
     ref route = slot[].plans[0].route
-    var codes = MemberLeft(_codes_read_there(slot[].plans[0], slot[].states[0], rows, count))
+    var codes = MemberLeft(_codes_read_there(slot[].plans[0], slot[].states[0], rows, count,
+                                             _unit_mask(slot, 0, slot[].states[0])))
     var made = MemberLeft(member_handoff_labelled(codes.slot, False, table, MEMBER_F64 if wide else MEMBER_F32))
     if wide:
         member_handoff_wide_column(route, made.slot, call[].dst, 0)
@@ -16639,20 +16690,42 @@ def _export_transduction(slot: _SlotPtr, call: _CallPtr, n: Int) raises:
     SCHEMA_ATTR_CODES_AS_LABELS): int64 words, `out_dtype` their type, or TEXT; -1 for a row still unlabelled. Once per
     read of the attribute, over the kept rows, as the core names any other fit's codes."""
     ref table = slot[].fitted_labels[0][0]
-    for r in range(n):  # native data loop (SAFE INPUT: a file's codes)
-        if Int(slot[].more_codes[r]) >= table.count():
+    var count = table.count()
+    var texts = table.is_text()
+    # SAFE INPUT (a file's codes), over the host's cores: a code that is neither -1 nor a class flags its task; for texts each
+    # row's place among "-1" and the classes with it (were two serial passes over the rows, the second a copied text a row)
+    var places = List[Int32](length=max(n, 1) if texts else 0, fill=Int32(0))
+    var tasks = max(1, min(n, native_unit_cores()))
+    var per = (n + tasks - 1) // tasks
+    var flags = List[UInt8](length=tasks, fill=UInt8(0))
+    var codes_at = Int(slot[].more_codes.unsafe_ptr())
+    var places_at = Int(places.unsafe_ptr())
+    var flags_at = Int(flags.unsafe_ptr())
+
+    def _placed(t: Int) {imm codes_at, imm places_at, imm flags_at, imm count, imm texts, imm n, imm per}:
+        var codes = _I32P(unsafe_from_address=codes_at)
+        for r in range(t * per, min(n, t * per + per)):
+            var c = Int(codes[unsafe_offset=r])
+            if c < -1 or c >= count:
+                MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=flags_at)[unsafe_offset=t] = UInt8(1)
+            elif texts:
+                _I32P(unsafe_from_address=places_at)[unsafe_offset=r] = Int32(c + 1)
+
+    host_parallelize(_placed, tasks, 2 * n)
+    for t in range(tasks):  # small-loop(the row tasks' flags)
+        if flags[t] != UInt8(0):
             raise Error("ValueError: mojolearn: a SelfTrainingClassifier member's transduction names a class it has not; "
                         + "the state is damaged")
-    if table.is_text():
-        slot[].more_bytes = List[UInt8]()
-        for r in range(n):  # native data loop (one label a row)
-            var c = Int(slot[].more_codes[r])
-            if c < 0:
-                slot[].more_bytes.append(UInt8(45))  # "-1"
-                slot[].more_bytes.append(UInt8(49))
-                slot[].more_bytes.append(UInt8(0))
-            else:
-                slot[].more_bytes.extend(table.text_item(c))
+    if texts:
+        var starts: List[UInt64] = [UInt64(0)]
+        var bytes: List[UInt8] = [UInt8(45), UInt8(49), UInt8(0)]  # "-1" and its NUL
+        for c in range(count):  # small-loop(the classes of both)
+            starts.append(table.words[c] + UInt64(3))
+        bytes.extend(Span(table.text))
+        var named = MemberLabels(MEMBER_LABELS_TEXT, starts^)  # (read by place alone: no lookup form is built)
+        named.text = bytes^
+        slot[].more_bytes = member_labels_text_values([named^], places_at, MEMBER_I32, n, 1)
+        _ = len(places)  # read through its address above
         call[].dst = MemberMatrix(Int(slot[].more_bytes.unsafe_ptr()), 1, len(slot[].more_bytes), SCHEMA_DTYPE_TEXT)
         return
     var unlabelled = Int64(-1) if table.dtype == MEMBER_I64 else bitcast[DType.int64](Float64(-1.0))
@@ -17701,28 +17774,35 @@ def _x_told(slot: _SlotPtr, call: _CallPtr) raises -> Int:
     (`_reads_missing`) reads nothing. On a GPU image a forest's own upload tests its rows, so nothing is read
     here. Nothing for a call told nothing (a fit's: its proof read X) or told already."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
-        if member_x_told(call[].flags) == MEMBER_X_NONFINITE and len(slot[].states) > 1 and not _index_given(call):
-            # a vote's and a stack's estimators are each their own (a stack's final one reads the block they make, not X);
-            # every other state's are of one base estimator
-            var asked = 1
-            if _stack_kind_code(slot[].kind):
-                asked = len(slot[].stack_kinds)
-            elif slot[].kind == META_VOTE_CLASSIFIER or slot[].kind == META_VOTE_REGRESSOR:
-                asked = len(slot[].plans)
-            var reads = False
-            for u in range(min(asked, len(slot[].plans))):  # small-loop(the estimators, to the first that reads X)
-                if _reads_missing(slot[].plans[u]):
-                    reads = True
-                    break
-            if reads and call[].x.dense_host(MEMBER_F32) and call[].x.data > 0 and member_rows_finite(call[].x):
-                call[].flags |= MEMBER_X_FINITE
+        if (slot[].reads_missing and member_x_told(call[].flags) == MEMBER_X_NONFINITE and not _index_given(call)
+                and call[].x.dense_host(MEMBER_F32) and call[].x.data > 0 and member_rows_finite(call[].x)):
+            call[].flags |= MEMBER_X_FINITE
     return member_x_told(call[].flags)
+
+
+def _states_read_missing(slot: _SlotPtr) -> Bool:
+    """Whether this state asks two or more fitted estimators and one of them reads its X for a NaN (`_reads_missing`). Kept
+    as `reads_missing` once a fit, a load or an assignment of estimators_ (`_unit_masks_ask`): each prediction walked the
+    plans, a locked copy of a plan store entry for each nested meta-estimator."""
+    if len(slot[].states) < 2:
+        return False
+    # a vote's and a stack's estimators are each their own (a stack's final one reads the block they make, not X); every
+    # other state's are of one base estimator
+    var asked = 1
+    if _stack_kind_code(slot[].kind):
+        asked = len(slot[].stack_kinds)
+    elif slot[].kind == META_VOTE_CLASSIFIER or slot[].kind == META_VOTE_REGRESSOR:
+        asked = len(slot[].plans)
+    for u in range(min(asked, len(slot[].plans))):  # small-loop(the estimators, to the first that reads X)
+        if _reads_missing(slot[].plans[u]):
+            return True
+    return False
 
 
 def _reads_missing(plan: MemberPlan) -> Bool:
     """Whether a prediction of the estimator of `plan` reads its X for a NaN: a tree or forest, an AdaBoost (its own check),
     and a meta-estimator that hands its X on to one of these (a Pipeline by its first step alone: the others read what the
-    steps make). Two compares for a leaf; one plan store read a level for a meta-estimator, once a call."""
+    steps make). Two compares for a leaf; one plan store read a level for a meta-estimator, once a fit."""
     if _tree_plan_family(plan.family):
         return True
     if plan.family != MEMBER_FAMILY_ENSEMBLE or len(plan.params) == 0:
@@ -17863,7 +17943,6 @@ def _slot_dst_bit(slot: _SlotPtr, call: _CallPtr) -> Int:
     if not member_handoff_routes_match(call[].route, slot[].plans[u].route):
         return 0
     try:
-        var ask = member_call_of(slot[].plans[u], slot[].states[u])
         var kind = slot[].kind
         # (lane w1132b) a search's predict is its best estimator's as a Pipeline's is its last step's; and what they and an
         # RFE hand their caller's dst to may write its codes in an int32 slot (MEMBER_DEVICE_DST_CODES, `_codes_forwarded`)
@@ -17871,7 +17950,7 @@ def _slot_dst_bit(slot: _SlotPtr, call: _CallPtr) -> Int:
             kind == META_PIPE_CLASSIFIER or kind == META_SEARCH_CLASSIFIER) else 0
         if _codes_forwarded(kind):
             codes |= MEMBER_DEVICE_DST_CODES
-        return member_call(slot[].plans[u].member, MEMBER_OP_CAPABILITIES, ask) & (MEMBER_DEVICE_DST_PREDICT | codes)
+        return _unit_mask(slot, u, slot[].states[u]) & (MEMBER_DEVICE_DST_PREDICT | codes)
     except:
         return 0  # (a member that cannot say offers no slot)
 
@@ -17976,7 +18055,7 @@ def _votes_by_codes(slot: _SlotPtr, u: Int) -> Bool:
 def _votes_left(slot: _SlotPtr, call: _CallPtr) -> Bool:
     """Whether the answer of a vote or a bag is made on the device (lane w1132c; core/member_device_io.mojo
     `MemberSlotVotes`): every member, on this state's own route, leaves what it adds in a slot: its float32 rows, or its
-    class codes, said or read off its rows. One question a member, once per capability question or sizing of a fitted state
+    class codes, said or read off its rows. One word a member (`_unit_mask`), per capability question or sizing of a fitted state
     on a GPU route."""
     var count = len(slot[].states)
     if not _votes_kind(slot) or not slot[].fitted or count == 0 or count > len(slot[].plans) or (
@@ -17986,8 +18065,7 @@ def _votes_left(slot: _SlotPtr, call: _CallPtr) -> Bool:
         for u in range(count):  # driver-loop: over the members
             if slot[].states[u] == 0 or not _on_route(slot, call, u):
                 return False
-            var asked = member_call_of(slot[].plans[u], slot[].states[u])
-            var mask = member_call(slot[].plans[u].member, MEMBER_OP_CAPABILITIES, asked)
+            var mask = _unit_mask(slot, u, slot[].states[u])
             var rows = (mask & MEMBER_DEVICE_DST_PREDICT) != 0
             if not _votes_by_codes(slot, u):
                 if not rows:
@@ -18002,11 +18080,10 @@ def _votes_left(slot: _SlotPtr, call: _CallPtr) -> Bool:
         return False  # (a member that cannot say offers no slot)
 
 
-def _codes_read_there(plan: MemberPlan, state: Int, rows: VoteRows, classes: Int) raises -> MemberHandoff:
+def _codes_read_there(plan: MemberPlan, state: Int, rows: VoteRows, classes: Int, mask: Int) raises -> MemberHandoff:
     """A classifier member's class codes over `rows` in a fresh int32 slot, the caller's to free (lane w1132c): written by its
-    predict (MEMBER_DEVICE_DST_CODES), or read off its decisions or probabilities on the device (MEMBER_CODES_OF_*)."""
-    var asked = member_call_of(plan, state)
-    var mask = member_call(plan.member, MEMBER_OP_CAPABILITIES, asked)
+    predict (MEMBER_DEVICE_DST_CODES), or read off its decisions or probabilities on the device (MEMBER_CODES_OF_*), as its
+    capabilities `mask` say (`_unit_mask`)."""
     var ask = member_call_staged(plan, state)  # its call-stage option words
     vote_rows_point(ask, rows)
     if (mask & MEMBER_DEVICE_DST_CODES) != 0:
@@ -18051,7 +18128,7 @@ def _votes_there(slot: _SlotPtr, call: _CallPtr, operation: Int, rows: VoteRows,
         if codes:
             classes = len(known) if len(known) > 0 else k
             made = _codes_read_there(plan, state, VoteRows(xs[u], rows.n, ds[u], rows.told) if len(xs) > 0 else rows.member_rows(u),
-                                     classes)
+                                     classes, _unit_mask(slot, u, state))
         else:
             var op = operation if operation == MEMBER_OP_DECISION else (
                 MEMBER_OP_PREDICT_PROBA if _classifier_kind(slot[].kind) else MEMBER_OP_PREDICT)
@@ -18161,8 +18238,7 @@ def _predict_stack_rows(slot: _SlotPtr, call: _CallPtr, operation: Int, mut slot
     # estimator reads them there (`_stack_there`). One compare for a host X
     var widths = List[Int]()
     if rows.x < 0 and rows.index == 0 and _on_route(slot, call, bases):
-        var asked = member_call_of(plan, slot[].states[bases])
-        if member_device_x(member_call(plan.member, MEMBER_OP_CAPABILITIES, asked), operation):
+        if member_device_x(_unit_mask(slot, bases, slot[].states[bases]), operation):
             widths = _stack_leaves(slot, call, slot[].states, 0, slot[].classes)
     var there = len(widths) > 0
     var meta32 = List[Float32](length=1 if there else max(n * width, 1), fill=0.0)
@@ -20741,6 +20817,7 @@ def _set_bag_estimators(slot: _SlotPtr, call: _CallPtr) raises:
         slot[].states[u] = fresh[u]
         if u < len(slot[].state_words):
             slot[].state_words[u] = Int64(fresh[u])
+    _unit_masks_ask(slot)
 
 
 def _ada_importances(slot: _SlotPtr) raises:
@@ -20934,8 +21011,8 @@ def _set_bag_batched(slot: _SlotPtr, handles: List[Int64], name: String) raises:
         if u == 0:
             moment_words = words
         if words == moment_words:
-            moments.extend(t_moments.copy())
-        node_counts.extend(t_counts.copy())
+            moments.extend(Span(t_moments))
+        node_counts.extend(Span(t_counts))
         try:
             var own_offsets: List[Int32] = [Int32(0), Int32(count)]
             var own_left = List[Int32](capacity=count)
@@ -21002,6 +21079,7 @@ def _set_bag_batched(slot: _SlotPtr, handles: List[Int64], name: String) raises:
     slot[].states[0] = made.state
     if len(slot[].state_words) > 0:
         slot[].state_words[0] = Int64(made.state)
+    _unit_masks_ask(slot)
 
 
 def _operate_gathered(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
@@ -21082,7 +21160,7 @@ def _operate(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
 # `ensemble_member_v2`, and a nested META cloned in such a unit runs that unit's copy. That is safe because every piece
 # of process state this member and its callees touch is a NAMED SharedSlot (core/shared_slot.mojo: one value per name
 # per process, whichever image asks; a layout mismatch aborts, never reinterprets): the state store `_STORE`
-# (MojolearnEnsembleMemberStoreV45) and plan store `_PLANS` (MojolearnEnsembleMemberPlanStoreV21) here, the member state
+# (MojolearnEnsembleMemberStoreV47) and plan store `_PLANS` (MojolearnEnsembleMemberPlanStoreV21) here, the member state
 # table (MojolearnMemberStateTableV31), the split spec store (MojolearnMselSplitSpecStoreV3), the arena stores, the entry
 # tables, the label-weights API, the trees glue's per-section address (MojolearnSplitTreesGlueV1). The tree holds no
 # `_Global` outside core/shared_slot.mojo and no other global mechanism; nothing compares a state's entry with this

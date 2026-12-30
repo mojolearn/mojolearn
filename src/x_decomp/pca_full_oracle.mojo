@@ -373,8 +373,9 @@ def _converged_or_refuse(svd: OneSidedJacobiHostResult, n: Int, sweeps: Int, tol
 def _host_transpose(a: List[Float32], rows: Int, cols: Int) -> List[Float32]:
     """`_wide_transpose_kernel`: `rows x cols` as `cols x rows`."""
     var turned = List[Float32](length=rows * cols, fill=Float32(0.0))
-    for t in range(rows * cols):
-        turned[(t % cols) * rows + t // cols] = a[t]
+    for r in range(rows):
+        for c in range(cols):
+            turned[c * rows + r] = a[r * cols + c]
     return turned^
 
 

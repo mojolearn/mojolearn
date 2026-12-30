@@ -983,7 +983,7 @@ struct HostBaseline(BaselineColumn, Movable):
         return step^
 
     def _rows(mut self, theta: List[Float64], covariates: Bool):
-        var f = self.r.fit.copy()
+        ref f = self.r.fit
         var n = f.n
         var p = f.p if covariates else 0
         var big_p = len(theta)

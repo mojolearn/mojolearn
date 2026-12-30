@@ -131,10 +131,15 @@ struct QnSparseShard(Copyable, Movable):
     var first: Int
     var count: Int
     var base: Int
+    #: its copy of dZ and its blocks' partials, one word each until the first gradient makes them at the fit's classes
+    var dz: DeviceBuffer[DType.float32]
+    var part: DeviceBuffer[DType.float32]
 
     def __init__(out self, var ctx: DeviceContext, var block_at: DeviceBuffer[DType.int32],
                  var trow: DeviceBuffer[DType.int32], var tval: DeviceBuffer[DType.float32], first: Int, count: Int,
-                 base: Int):
+                 base: Int) raises:
+        self.dz = ctx.enqueue_create_buffer[DType.float32](1)
+        self.part = ctx.enqueue_create_buffer[DType.float32](1)
         self.ctx = ctx^
         self.block_at = block_at^
         self.trow = trow^
@@ -142,6 +147,13 @@ struct QnSparseShard(Copyable, Movable):
         self.first = first
         self.count = count
         self.base = base
+
+    def room(mut self, dz_words: Int, classes: Int) raises:
+        """The buffers a gradient of `classes` outputs writes on this device; two compares once they are there."""
+        if len(self.dz) != dz_words or len(self.part) != self.count * classes:
+            self.dz = self.ctx.enqueue_create_buffer[DType.float32](dz_words)
+            self.part = self.ctx.enqueue_create_buffer[DType.float32](self.count * classes)
+            self.ctx.synchronize()  # the memory exists before the root's queue writes it
 
 
 struct QnSparseX(Copyable, Movable):
@@ -275,6 +287,12 @@ struct QnSparseX(Copyable, Movable):
             self.shards.append(QnSparseShard(device^, at_there^, rows_there^, vals_there^, first, held, base))
         _ = home^
 
+    def shard_room(mut self, classes: Int) raises:
+        """Every device's gradient buffers, made before the machines of a one-vs-rest fit take their copies of this
+        operand, so that they share them (each machine made its own). Nothing for one device."""
+        for rank in range(len(self.shards)):  # driver-loop: over the plan's device shards
+            self.shards[rank].room(self.rows * classes, classes)
+
     def work_floats(self, classes: Int) -> Int:
         """The float32 words of `gradient`'s `part`."""
         return max(self.blocks * classes, 1)
@@ -305,22 +323,25 @@ struct QnSparseX(Copyable, Movable):
                          mut part: DeviceBuffer[DType.float32], classes: Int) raises:
         """The block partials of every device, brought to the root's `part`. Waits (dZ crosses the devices)."""
         ctx.synchronize()
-        var parts = List[DeviceBuffer[DType.float32]]()
-        var copies = List[DeviceBuffer[DType.float32]]()
         for rank in range(len(self.shards)):  # driver-loop: over the plan's device shards
             ref shard = self.shards[rank]
-            copies.append(peer_clone(ctx, shard.ctx, dz))
-            parts.append(shard.ctx.enqueue_create_buffer[DType.float32](shard.count * classes))
+            shard.room(len(dz), classes)  # (made by the fit's first gradient)
+            transfer_queued(ctx, shard.ctx, dz, shard.dz)
+        ctx.synchronize()  # one wait for every device's copy
+        for rank in range(len(self.shards)):  # driver-loop: over the plan's device shards
+            ref shard = self.shards[rank]
             shard.ctx.enqueue_function[sparse_block_kernel](
                 shard.block_at.unsafe_ptr(), shard.trow.unsafe_ptr(), shard.tval.unsafe_ptr(),
-                copies[rank].unsafe_ptr(), parts[rank].unsafe_ptr(), Int32(shard.count), Int32(classes),
+                shard.dz.unsafe_ptr(), shard.part.unsafe_ptr(), Int32(shard.count), Int32(classes),
                 Int32(shard.base),
                 grid_dim=(_grid(shard.count * classes), 1, 1), block_dim=(_TPB, 1, 1))
+        var places = List[DeviceBuffer[DType.float32]](capacity=len(self.shards))
         for rank in range(len(self.shards)):  # driver-loop: over the plan's device shards
             ref shard = self.shards[rank]
-            var place = part.create_sub_buffer[DType.float32](shard.first * classes, shard.count * classes)
-            transfer_queued(shard.ctx, ctx, parts[rank], place)
             shard.ctx.synchronize()
+            places.append(part.create_sub_buffer[DType.float32](shard.first * classes, shard.count * classes))
+            transfer_queued(shard.ctx, ctx, shard.part, places[rank])
+        for rank in range(len(self.shards)):  # driver-loop: over the plan's device shards (every copy is under way)
+            self.shards[rank].ctx.synchronize()
         ctx.synchronize()
-        _ = parts^  # the copies above run on the root's queue: past its wait
-        _ = copies^
+        _ = places^  # the copies above run on the root's queue: past its wait

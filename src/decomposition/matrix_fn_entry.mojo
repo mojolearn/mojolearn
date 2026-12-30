@@ -31,6 +31,7 @@ from core.member_dtypes import MEMBER_I32
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
+from core.neural_context import process_ctx
 from core.result_array import ResultArray, ResultNesting, result_notices_append
 from core.result_words import result_bytes
 from core.seed_none import SEED_NONE_SAMPLER, seed_of_none
@@ -49,7 +50,7 @@ from decomposition.cplx_eigh_run import CxVectors, cx_eigh
 from decomposition.cplx_factor_run import (
     fc_columns, fc_cossin, fc_pinvh, fc_qr_multiply, fc_rq, fc_subspace_angles,
 )
-from decomposition.cplx_ldl_run import lc_run
+from decomposition.cplx_ldl_run import lc_run, lc_turning
 from decomposition.cplx_run import CxForm, cx_form
 from decomposition.matfun_run import (
     ExpWords, MF_EVEN, MF_ODD, MF_QUOTIENT, MfNotes, mf_cos_sin, mf_cosh_sinh, mf_estimate, mf_frechet, mf_frechet_sps,
@@ -58,12 +59,13 @@ from decomposition.matfun_run import (
 from decomposition.planar_kit import (
     KitPair, MxF32Ptr, MxIntPtr, MxOut, StackOut, mx_above, mx_address, mx_at, mx_beside, mx_end, mx_field as mx_stack_field,
     mx_from_real, mx_gathered, mx_joined, mx_keep, mx_lend, mx_load, mx_mul, mx_on, mx_operand, mx_pairs, mx_pairs_on,
-    mx_real_put, mx_schur_of, mx_split_there,
+    mx_real_put, mx_schur_of,
 )
 from decomposition.qz_form_run import GF_AA, GF_ALPHA, GF_BB, GF_BETA, GF_Q, GF_SDIM, GF_Z, gf_fields
 from decomposition.qz_run import gq_run_device, gq_run_host
 from decomposition.toeplitz_fourier import tf_circulant, tf_pair_product, tf_product
-from decomposition.tri_wave_run import Planar, tw_diagonal
+from decomposition.tri_wave_run import Planar
+from decomposition.tridiag_fn_run import TD_CTX_SLOT, td_answer
 from gemm.linalg_fn_entry import (
     LINALG_FN_CALL, _lent_call,
     LINALG_FN_ADDRESSES, LINALG_FN_COUNT, LINALG_FN_DTYPE0, LINALG_FN_FLOATS, LINALG_FN_IN0, LINALG_FN_INTS,
@@ -409,15 +411,19 @@ def _matrix_function[DEVICE: Bool, PAIRS: Bool](operation: Int, a: MxIntPtr, q: 
         var cosines = List[Planar]()
         var sines = List[Planar]()
         var most = mf_pair_most(n)
-        for first in range(0, items, most):  # driver-loop: over the parts of a stack of more than 2^23 rows (one, else)
-            mf_pair_even_odd(a, src + 8 * first * cells, there, min(most, items - first), n, circular, cosines, sines)
         if want == MF_QUOTIENT:
+            for first in range(0, items, most):  # driver-loop: over the parts of a stack of more than 2^23 rows (one, else)
+                mf_pair_even_odd(a, src + 8 * first * cells, there, min(most, items - first), n, circular, want, 0, False,
+                                 cosines, sines)
             mf_pair_quotient(a, cosines, sines, parts)
             mx_field(a, name^, batch, n, n, parts)
-        elif want == MF_EVEN:
-            mx_field(a, name^, batch, n, n, cosines)
-        else:
-            mx_field(a, name^, batch, n, n, sines)
+            return
+        # one field of pairs for the stack, written by the kit where it is
+        var dst = StackOut(a, name^, shape, True)
+        for first in range(0, items, most):  # driver-loop: over the parts of a stack of more than 2^23 rows (one, else)
+            mf_pair_even_odd(a, src + 8 * first * cells, there, min(most, items - first), n, circular, want,
+                             dst.at + 8 * first * cells, dst.there, cosines, sines)
+        dst.end(a)
     else:
         # one field for the stack, written by the kit where it is
         var dst = StackOut(a, name^, shape)
@@ -825,26 +831,25 @@ def _pencil_fields(a: MxIntPtr, mut run: GeRun, fields: FnResult) raises:
 
 def _pair_pencil_there(a: MxIntPtr, answers: List[Int], item: Int, n: Int, form: CxForm, ordered: Bool) raises:
     """The QZ form of pencil `item` of a stack, left on the device by its run, as that item of the fields at `answers`
-    (`_pencil_fields`). The eigenvalues are the two diagonals, 2 n numbers read and sent back."""
+    (`_pencil_fields`). The eigenvalues are the two diagonals, taken there."""
     var which: List[Int] = [GF_AA, GF_Z, GF_BB, GF_Q]
-    var kit = _kit(a)
-    try:
-        for k in range(4):  # small-loop(the form's four matrices, `CxForm.there`)
-            var words = kit.lend(Int(form.there[k].unsafe_ptr()), n * n, 2)
-            kit.land(words, answers[which[k]] + 8 * item * n * n)
-    finally:
-        kit.close()
-    if not ordered:
-        return
-    for side in range(2):  # small-loop(alpha on the diagonal of S, beta on that of P)
-        var line = tw_diagonal[True](mx_split_there(a, form.there[2 * side], n, n))
-        var last = _kit(a)
+    var ctx = process_ctx[TD_CTX_SLOT]()
+    for k in range(4):  # small-loop(the form's four matrices, `CxForm.there`: one copy each, enqueued)
+        td_answer(ctx, form.there[k], answers[which[k]] + 8 * item * n * n, 2 * n * n, True, FN_F32)
+    ctx.synchronize()  # (the copies read the form's words, which a refusal below would let go)
+    if ordered:
+        var kit = _kit(a)
         try:
-            var words = last.borrow(Int(line.unsafe_ptr()), n, 2)
-            last.land(words, answers[GF_BETA if side == 1 else GF_ALPHA] + 8 * item * n)
-            _ = len(line)  # lent to the kit above
+            for side in range(2):  # small-loop(alpha on the diagonal of S, beta on that of P)
+                var words = kit.lend(Int(form.there[2 * side].unsafe_ptr()), n * n, 2)
+                var re = kit.strided(words, n, 2 * (n + 1))
+                var im = kit.strided(words, n, 2 * (n + 1), 1)
+                re = kit.reshape(re, n, 1)
+                im = kit.reshape(im, n, 1)
+                var line = kit.hstack2(re, im)
+                kit.land(line, answers[GF_BETA if side == 1 else GF_ALPHA] + 8 * item * n)
         finally:
-            last.close()
+            kit.close()
 
 
 def _copy_pairs(address: Int, start: Int, src: List[Float32], count: Int):
@@ -1506,20 +1511,6 @@ def _ldl[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, mut notes: MfNotes) raises:
     linalg_fn_field(a, String("perm"), FN_I64, _joined(batch, [n]), perm^)
 
 
-def _turning_diagonal(a: MxIntPtr, at: Int, n: Int) raises -> Bool:
-    """Whether a diagonal entry of the complex64 n x n matrix at device address `at` has an imaginary part: n words home."""
-    var kit = _kit(a)
-    try:
-        var parts = mx_operand[True](kit, at, n, n, True)
-        var line = kit.ptr(kit.strided(parts.im, n, n + 1))
-        for i in range(n):  # small-loop(the diagonal: one word a row)
-            if line[unsafe_offset=i] != Float32(0.0):
-                return True
-        return False
-    finally:
-        kit.close()
-
-
 def _pair_ldl[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, batch: List[Int], items: Int, n: Int, mut notes: MfNotes) raises:
     """`_ldl` of complex64 matrices, its arguments checked. Matrices on the device are factored there and the factors stay."""
     var stays = _stays(a) and items * n > 0
@@ -1536,10 +1527,10 @@ def _pair_ldl[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, batch: List[Int], items: I
         var dp = F32Ptr(unsafe_from_address=d_at)
         if q[unsafe_offset=2] != 0:
             var ignored = False
-            if stays:
-                for k in range(items):  # driver-loop: over the stack's matrices
-                    ignored = ignored or _turning_diagonal(a, src + 8 * k * n * n, n)  # (no read once one is found)
-            else:
+            comptime if DEVICE:
+                if stays:
+                    ignored = lc_turning(src, items, n)
+            if not stays:
                 var words = fn_lent[DType.float32](src, 2 * items * n * n)
                 for t in range(items * n):  # small-loop(the diagonals: one word each, once per call)
                     if words[2 * (t * n + t % n) + 1] != Float32(0.0):

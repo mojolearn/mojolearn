@@ -142,6 +142,9 @@ struct SpectralEmbeddingParams(Copyable, Movable):
     #: (lane w1144) the word of a hand-off slot of n_samples x n_out words that takes the embedding on the device
     #: (`_embedding_answer`); 0, unless the caller sets it: the embedding comes home
     var answer_there: Int
+    #: (sweep w1163) the caller tested the dataset finite, in its own words: the graph's own test of it is not made again.
+    #: False, unless the caller sets it
+    var tested: Bool
 
     def __init__(out self, *, n_components: Int, n_neighbors: Int, norm_laplacian: Bool, drop_first: Bool,
                  tolerance: Float32, has_seed: Bool, seed: UInt64, solver: Int = SPECTRAL_SOLVER_RAW):
@@ -154,6 +157,7 @@ struct SpectralEmbeddingParams(Copyable, Movable):
         self.seed = seed
         self.solver = solver
         self.answer_there = 0
+        self.tested = False
 
     @staticmethod
     def default_with(n_components: Int, n_neighbors: Int) -> Self:
@@ -233,7 +237,7 @@ def create_connectivity_graph(
             "spectral: n_neighbors=" + String(k_search)
             + " must satisfy 1 <= n_neighbors <= n_samples (" + String(n_samples) + ")"
         )
-    for i in range(len(dataset)):
+    for i in range(0 if params.tested else len(dataset)):
         var x = dataset[i]
         if not isfinite(x):
             raise Error(
@@ -305,18 +309,19 @@ def create_connectivity_graph_resident(
             "spectral: n_neighbors=" + String(k_search)
             + " must satisfy 1 <= n_neighbors <= n_samples (" + String(n_samples) + ")"
         )
-    var d_status = ctx.enqueue_create_buffer[DType.int32](1)
-    enqueue_finite_word(ctx, data.unsafe_ptr(), n_samples * n_features, d_status, 0)
-    var h_status = ctx.enqueue_create_host_buffer[DType.int32](1)
-    ctx.enqueue_copy(dst_ptr=h_status.unsafe_ptr(), src_buf=d_status)
-    ctx.synchronize()
-    var bad = h_status.unsafe_ptr().unsafe_load(0) != Int32(0)
-    _ = h_status^
-    _ = d_status^
-    if bad:
-        raise Error(
-            "spectral: dataset has a non-finite value -- refused by name (a NaN may not reach a card)"
-        )
+    if not params.tested:
+        var d_status = ctx.enqueue_create_buffer[DType.int32](1)
+        enqueue_finite_word(ctx, data.unsafe_ptr(), n_samples * n_features, d_status, 0)
+        var h_status = ctx.enqueue_create_host_buffer[DType.int32](1)
+        ctx.enqueue_copy(dst_ptr=h_status.unsafe_ptr(), src_buf=d_status)
+        ctx.synchronize()
+        var bad = h_status.unsafe_ptr().unsafe_load(0) != Int32(0)
+        _ = h_status^
+        _ = d_status^
+        if bad:
+            raise Error(
+                "spectral: dataset has a non-finite value -- refused by name (a NaN may not reach a card)"
+            )
     var nnz = n_samples * k_search
     var d_dist = ctx.enqueue_create_buffer[DType.float32](nnz)
     var d_idx = ctx.enqueue_create_buffer[DType.uint32](nnz)
@@ -992,7 +997,7 @@ def create_laplacian_fast(
             "spectral: n_neighbors=" + String(k_search)
             + " must satisfy 1 <= n_neighbors <= n_samples (" + String(n_samples) + ")"
         )
-    for i in range(len(dataset)):
+    for i in range(0 if params.tested else len(dataset)):
         var x = dataset[i]
         if not isfinite(x):
             raise Error(

@@ -44,7 +44,7 @@ from max.gpu.sync import barrier
 
 from core.soft_f64 import SF64_ZERO, sf64_add, sf64_gt, sf64_is_nan, sf64_log
 from core.shuffle_iterator import FeistelBijection
-from core.fold_x_device import fold_x_fill, fold_x_fill_at, fold_x_store_into
+from core.fold_x_device import fold_x_fill_at, fold_x_here, fold_x_store_into, fold_x_view
 from core.fold_x_wide import fold_x_wide_store
 from svm.estimator import _family_ctx
 from svm.impl.svc_rows import (
@@ -339,6 +339,11 @@ def _grid(count: Int) -> Int:
 
 
 def _up_u32(ctx: DeviceContext, addr: Int, count: Int) raises -> DeviceBuffer[DType.uint32]:
+    """`count` words an epilogue reads and never writes, on `ctx`: a slot's where they lie when `ctx` is the slots' own (no
+    copy of a kernel matrix a machine), else one copy."""
+    if count > 0 and fold_x_here(ctx, addr):
+        var there = fold_x_view(addr, count)
+        return there.create_sub_buffer[DType.uint32](0, count)
     var buf = ctx.enqueue_create_buffer[DType.uint32](max(1, count))
     if count > 0 and addr != 0:
         # host words, or the hand-off slot a negative address names (lane w1132b: the machines' decisions)
@@ -371,6 +376,10 @@ def largest_score_kernel(scores: MutPointer[UInt64, MutAnyOrigin], k: Int32, dst
 
 
 def _up_i32(ctx: DeviceContext, addr: Int, count: Int) raises -> DeviceBuffer[DType.int32]:
+    """`_up_u32` of int32 words."""
+    if count > 0 and fold_x_here(ctx, addr):
+        var there = fold_x_view(addr, count)
+        return there.create_sub_buffer[DType.int32](0, count)
     var buf = ctx.enqueue_create_buffer[DType.int32](max(1, count))
     if count > 0 and addr != 0:
         # host words, or the hand-off slot a negative address names (a gather's row numbers), as integers
@@ -483,14 +492,13 @@ def device_gather(
     if total == 0:
         return
     var ctx = _family_ctx()
-    # a negative word: a hand-off slot's float32 rows (THE FOLD X WORD; lane w833: a precomputed kernel's query)
-    var words = n_src_rows * n_src_cols
-    var d_src = _up_u32(ctx, src_addr if src_addr > 0 else 0, words)
-    if src_addr < 0:
-        fold_x_fill(ctx, d_src.create_sub_buffer[DType.float32](0, words), src_addr, words)
+    # a negative word: a hand-off slot's float32 rows (THE FOLD X WORD; lane w833: a precomputed kernel's query), read, and
+    # the answer written, where they lie when this context is the slots' own: a fit gathers once a pair and a fold
+    var d_src = _up_u32(ctx, src_addr, n_src_rows * n_src_cols)
     var d_rows = _up_i32(ctx, rows_addr, n_out_rows if rows_addr != 0 else 0)
     var d_cols = _up_i32(ctx, cols_addr, n_out_cols if cols_addr != 0 else 0)
-    var d_out = ctx.enqueue_create_buffer[DType.uint32](total)
+    var in_place = fold_x_here(ctx, out_addr)  # (then the view of the answer's own slot, which this launch alone writes)
+    var d_out = _up_u32(ctx, out_addr, total) if in_place else ctx.enqueue_create_buffer[DType.uint32](total)
     var st = _status(ctx)
     ctx.enqueue_function[gather_kernel](
         d_src.unsafe_ptr(), Int64(n_src_rows), Int64(n_src_cols), d_rows.unsafe_ptr(),
@@ -498,10 +506,10 @@ def device_gather(
         Int64(n_out_cols), Int64(total), d_out.unsafe_ptr(), st.unsafe_ptr(),
         grid_dim=_grid(total), block_dim=FOLD_TPB,
     )
-    if out_addr < 0:
-        fold_x_store_into(ctx, out_addr, d_out, total)
-    else:
+    if out_addr > 0:
         ctx.enqueue_copy(dst_ptr=U32P(unsafe_from_address=out_addr), src_buf=d_out)
+    elif not in_place:
+        fold_x_store_into(ctx, out_addr, d_out, total)
     var status = _read_status(ctx, st)
     _ = d_src^
     _ = d_rows^

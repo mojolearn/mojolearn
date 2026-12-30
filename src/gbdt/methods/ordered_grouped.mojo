@@ -13,8 +13,8 @@ PairLogit estimator (`_estimate_and_apply` with the pairs) for the leaves. Or
 (lane w1089f, the `softmax` instantiation) QuerySoftMax: a row's direction and
 curvature read its own group alone, so a prefix's are the Plain fit's grouped
 workspace (`gbdt/targets/kernel/ranking_fit.mojo` `DeviceRankingFit`) over the
-prefix's groups, one workspace a prefix; a leaf task computes them at its own
-gathered cursor and takes the Plain fit's one Newton step over them. Or (the
+prefix's groups, one workspace a prefix; a leaf task computes them at its fold's
+cursor and takes the Plain fit's one Newton step over them. Or (the
 `yeti` instantiation) YetiRank: a task table a prefix, since a task holds
 whole groups, and the loss's one draw stream (the Plain fit's DEVIATION, THE
 YetiRank DRAW STREAM), drawn once a fold's derivatives and once a leaf task,
@@ -50,9 +50,11 @@ there), in which each permutation has its own boundaries:
   5. each permutation's partition of its positions by the tree's leaf
      (`_PermPartition`, `fit_ordered`'s), then per (learn permutation, fold)
      the grouped loss's leaf estimate on the fold's estimate prefix at the
-     fold's cursor (`_estimate_and_apply` with the prefix's grouping), the
-     model rescaled and added over `[0, quality right)`; then the estimation
+     fold's cursor (`fit_ordered`'s task with the prefix's grouping), the
+     model rescaled and added over `[0, quality right)`; and the estimation
      permutation's estimate over every row, which is the tree the model keeps.
+     The last learn permutation is never searched on, and nothing reads its
+     cursors but its own tasks: they are skipped, as `fit_ordered`'s are.
   6. the learn loss, the grouped loss at the estimation cursor in the
      estimation permutation's order; with a held-out set, the Plain grouped
      fit's test cursor, loss and detector.
@@ -73,12 +75,15 @@ statement. Every reduction a decision reads is a fixed-order device fold, as
 Parallel plan: every step is a device launch over all positions of the
 drawn permutation's folds, all rows of a prefix or all candidates of a level;
 the loops here are driver loops over the model's structure (trees,
-permutations, folds), as `fit_ordered`'s. The leaf tasks drain one at a time
-(the grouped estimator's walk reads its accept word), as the Plain grouped
-fit's one task a tree does.
+permutations, folds), as `fit_ordered`'s. A tree's leaf tasks are in flight
+together and walk in lock step (lane w1165; `fit_ordered`'s THE BATCHED
+ESTIMATION): one drain a walk round for all of them, and the learn loss's.
+What a task reads after such a drain is its own (its workspace, its slot, its
+grouping's inverse bin order); the rest of the grouped loss's scratch is
+written and read inside one evaluation's launches, in the queue's order.
 """
 
-from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
+from max.gpu.host import DeviceBuffer, DeviceContext
 
 from checks.fixed_point import choose_scale
 from checks.numerics import identical_mul64
@@ -107,17 +112,11 @@ from gbdt.gpu_util.kernel.bootstrap import (
     create_bootstrap_seeds,
     launch_bootstrap,
 )
-from gbdt.methods.cursor_rescale import rescaled_leaf
 from gbdt.methods.doc_parallel_boosting import (
     TEstimationWorkspace,
     TestArm,
     _apply_last_tree_to_test,
-    _estimate_and_apply,
     _test_loss,
-)
-from gbdt.methods.dynamic_boosting import (
-    _ordered_apply_kernel,
-    _ordered_gather_kernel,
 )
 from gbdt.methods.dynamic_boosting_folds import TFold
 from gbdt.methods.greedy_subsets_searcher.depthwise_stage_times import StageTimes
@@ -136,13 +135,21 @@ from gbdt.methods.ordered_boosting import (
     ORDERED_PART_CELLS,
     OrderedBoostingOptions,
     OrderedFitOutput,
+    _OrderedPasses,
+    _OrderedPending,
+    _OrderedSlot,
     _PermPartition,
+    _fold_tag,
     _grid,
     _ord_abs_planes_kernel,
     _ord_bootstrap_apply_kernel,
     _ord_gather_kernel,
     _ord_scatter_planes_kernel,
     _ord_std_terms_kernel,
+    _ordered_device_leaves,
+    _ordered_estimate_complete,
+    _ordered_estimate_prepare,
+    _walk_in_lock_step,
 )
 from gbdt.methods.kernel.pointwise_scores import (
     SCORE_FUNCTION_COSINE,
@@ -180,6 +187,7 @@ from gbdt.targets.kernel.yeti_rank import (
     make_yeti_rank_target_buffers,
 )
 from gbdt.targets.ranking_options import OBJECTIVE_QUERY_SOFTMAX, ranking_loss
+from gbdt.trees_identical_switches import ORD_SKIP_UNSEARCHED_PERM
 
 
 def _prefix_pairs(
@@ -237,13 +245,13 @@ def _prefix_yeti(
     )
 
 
-def _ordered_grouped_task[
+def _ordered_grouped_prepare[
     # (lane w1089e) PairLogit: the estimator takes the prefix's pairs
-    # (`pair_est`) in place of the prefix's grouping. The `False` one is the
-    # QueryRMSE task as it was.
+    # (`pair_est`) in place of the prefix's grouping. The `False` ones are
+    # the QueryRMSE task.
     pairwise: Bool = False,
     # (lane w1089f) QuerySoftMax: the estimator takes the two planes the
-    # prefix's workspace (`rank_est[0]`) writes at the gathered cursor
+    # prefix's workspace (`rank_est[0]`) writes at the fold's cursor
     softmax: Bool = False,
     # (lane w1089f) YetiRank: the estimator takes the prefix's task table
     # (`yeti_est`) and the task's seed
@@ -254,30 +262,30 @@ def _ordered_grouped_task[
     apply_size: Int,
     groups: Int,
     n_leaves: Int,
+    # the permutation's targets and weights, in its own order
     mut y: DeviceBuffer[DType.float32],
     mut weights: DeviceBuffer[DType.float32],
     mut permutation: DeviceBuffer[DType.uint32],
     mut part: _PermPartition,
-    mut htab: HostBuffer[DType.uint32],
-    mut dtab: DeviceBuffer[DType.uint32],
-    mut bins: DeviceBuffer[DType.uint32],
+    mut slot: _OrderedSlot,
     mut cursor: DeviceBuffer[DType.float32],
     opts: OrderedBoostingOptions,
     sm_count: Int,
     mut est_ws: List[TEstimationWorkspace],
-    mut trace: IdentityTrace,
-    tag: String,
+    mut arena: BufferArena,
     mut est_times: StageTimes,
     mut walker_times: StageTimes,
     # the permutation's grouping (its groups' offsets and sizes, of which the
-    # task reads the first `groups`) and the grouped loss's scratch
-    mut q_offsets: DeviceBuffer[DType.uint32],
-    mut q_sizes: DeviceBuffer[DType.uint32],
-    mut mse_der: DeviceBuffer[DType.float32],
-    mut query_means: DeviceBuffer[DType.float32],
-    mut qids: DeviceBuffer[DType.uint32],
-    mut inverse: DeviceBuffer[DType.uint32],
-    mut no_indices: DeviceBuffer[DType.uint32],
+    # task reads the first `groups`), the grouped loss's scratch, and the
+    # task's own `inverse` (the `QueryRMSE` instantiation's; one word and
+    # unread otherwise)
+    q_offsets: DeviceBuffer[DType.uint32],
+    q_sizes: DeviceBuffer[DType.uint32],
+    mse_der: DeviceBuffer[DType.float32],
+    query_means: DeviceBuffer[DType.float32],
+    qids: DeviceBuffer[DType.uint32],
+    inverse: DeviceBuffer[DType.uint32],
+    no_indices: DeviceBuffer[DType.uint32],
     # (lane w1089f) the `softmax` instantiation's workspace of the prefix, one
     # entry; empty and unread otherwise
     mut rank_est: List[DeviceRankingFit],
@@ -288,141 +296,63 @@ def _ordered_grouped_task[
     # views) and the seed of the task's evaluation stream; unread otherwise
     var yeti_est: Optional[YetiRankTargetBuffers] = None,
     yeti_seed: UInt64 = UInt64(0),
-) raises -> List[Float32]:
-    """`ordered_boosting.mojo::_ordered_estimate_task` for a grouped loss:
-    estimate on the permutation's positions `[0, estimate_size)`, which hold
-    its first `groups` groups whole, at the cursor; add `leaf * rate` to
-    cursor positions `[0, apply_size)`. The statements are that task's (the
-    gather in permutation order, the permutation's partition at the prefix,
-    the estimator on a PRIVATE gathered copy of the cursor, the apply, the
-    task's drain); the estimator is the grouped loss's, over the prefix's
-    grouping: the gathered targets and weights ARE the prefix in the order
-    the groups' offsets count (the permutation's own), which is what the
-    Plain grouped fit hands it as its row order."""
+) raises -> _OrderedPending[False]:
+    """`ordered_boosting.mojo::_ordered_estimate_prepare` for a grouped loss:
+    the estimate on the permutation's positions `[0, estimate_size)`, which
+    hold its first `groups` groups whole, at the cursor, nothing drained. The
+    estimator is the grouped loss's, over the prefix's grouping: the
+    permutation's targets and weights are in the order its groups' offsets
+    count, so their first `estimate_size` are what the Plain grouped fit
+    hands it as its row order."""
     if estimate_size < 1 or estimate_size > apply_size:
         raise Error("ordered estimation requires 0 < prefix <= cursor size")
-    est_times.begin(ctx)
-    var gy = ctx.enqueue_create_buffer[DType.float32](estimate_size)
-    var gw = ctx.enqueue_create_buffer[DType.float32](estimate_size)
-    var gc = ctx.enqueue_create_buffer[DType.float32](estimate_size)
-    var gb = ctx.enqueue_create_buffer[DType.uint32](estimate_size)
-    ctx.enqueue_function[_ordered_gather_kernel](
-        y.unsafe_ptr(), weights.unsafe_ptr(), permutation.unsafe_ptr(),
-        cursor.unsafe_ptr(), bins.unsafe_ptr(), gy.unsafe_ptr(),
-        gw.unsafe_ptr(), gc.unsafe_ptr(), gb.unsafe_ptr(), Int32(estimate_size),
-        grid_dim=(_grid(estimate_size), 1, 1), block_dim=(ORDERED_BLOCK, 1, 1),
-    )
-    est_times.end(ctx, "est.gather")
-    est_times.begin(ctx)
-    var sizes = List[Int]()
-    var offsets = List[Int]()
-    var row_index = ctx.enqueue_create_buffer[DType.uint32](estimate_size)
-    part.task_partition(
-        ctx, estimate_size, n_leaves, htab, dtab, row_index, sizes, offsets
-    )
-    est_times.end(ctx, "est.partition")
-    var leaves = List[Float32]()
-    var not_pd = 0
-    est_times.begin(ctx)
+    var query = Optional[QuerywiseTargetBuffers]()
+    var rank_planes = Optional[DeviceBuffer[DType.float32]]()
     comptime if pairwise:
         # (lane w1089e) PairLogit: the prefix's pairs, as positions of the
-        # prefix (the gathered targets and weights are in that order; the
-        # weights are the fit's per-row pair weights, which a prefix of whole
-        # groups reads whole)
+        # prefix (the weights are the fit's per-row pair weights, which a
+        # prefix of whole groups reads whole)
         if not pair_est.__bool__():
             raise Error(
                 "ordered estimation: a PairLogit task was handed no pairs (an"
                 " internal bookkeeping fault; please report it)"
             )
-        _estimate_and_apply(
-            ctx, estimate_size, 1, n_leaves, sizes, offsets,
-            row_index, gy, gw, True, gc, opts.objective,
-            opts.kernel_alpha, opts.estimator_alpha, opts.logloss_border,
-            opts.l2_leaf_reg, sm_count, opts.leaf_method, 0,
-            opts.leaf_iterations, opts.learning_rate, leaves, not_pd,
-            trace, walker_times, tag, est_ws,
-            pairs=pair_est^,
-        )
     elif softmax:
-        # (lane w1089f) QuerySoftMax at the gathered cursor, over the prefix's
-        # groups in the order the gathers hold them; then the Plain fit's one
-        # Newton step over the two planes
+        # (lane w1089f) QuerySoftMax at the fold's cursor, over the prefix's
+        # groups; then the Plain fit's one Newton step over the two planes
         if len(rank_est) != 1:
             raise Error(
                 "ordered estimation: a QuerySoftMax task was handed no"
                 " workspace (an internal bookkeeping fault; please report it)"
             )
-        rank_est[0].derivatives(ctx, opts.objective, gy, gc, gw, True, estimate_size)
-        var rank_planes = Optional(rank_est[0].raw.copy())
-        _estimate_and_apply(
-            ctx, estimate_size, 1, n_leaves, sizes, offsets,
-            row_index, gy, gw, True, gc, opts.objective,
-            opts.kernel_alpha, opts.estimator_alpha, opts.logloss_border,
-            opts.l2_leaf_reg, sm_count, opts.leaf_method, 0,
-            opts.leaf_iterations, opts.learning_rate, leaves, not_pd,
-            trace, walker_times, tag, est_ws,
-            rank_derivatives=rank_planes^,
-        )
+        rank_est[0].derivatives(ctx, opts.objective, y, cursor, weights, True, estimate_size)
+        rank_planes = Optional(rank_est[0].raw.copy())
     elif yeti:
-        # (lane w1089f) YetiRank over the prefix's groups: the buffers hold
-        # the permutation's targets and weights, whose first `estimate_size`
-        # are the ones gathered above
+        # (lane w1089f) YetiRank over the prefix's groups: its buffers hold
+        # the permutation's targets and weights
         if not yeti_est.__bool__():
             raise Error(
                 "ordered estimation: a YetiRank task was handed no task table"
                 " (an internal bookkeeping fault; please report it)"
             )
-        _estimate_and_apply(
-            ctx, estimate_size, 1, n_leaves, sizes, offsets,
-            row_index, gy, gw, True, gc, opts.objective,
-            opts.kernel_alpha, opts.estimator_alpha, opts.logloss_border,
-            opts.l2_leaf_reg, sm_count, opts.leaf_method, 0,
-            opts.leaf_iterations, opts.learning_rate, leaves, not_pd,
-            trace, walker_times, tag, est_ws,
-            yeti=yeti_est^, yeti_seed=yeti_seed, yeti_searched=False,
-        )
     else:
-        # the prefix's grouping: handle views of the task's gathers, of the
-        # permutation's group layout and of the fit's scratch
-        var q_est = Optional(
+        # the prefix's grouping: handle views of the permutation's targets,
+        # weights and group layout, of the fit's scratch and of the task's
+        # inverse
+        query = Optional(
             QuerywiseTargetBuffers(
-                groups, estimate_size, gy.copy(), gw.copy(), True,
+                groups, estimate_size, y.copy(), weights.copy(), True,
                 q_offsets.copy(), q_sizes.copy(), mse_der.copy(),
                 query_means.copy(), qids.copy(), inverse.copy(), no_indices.copy(),
             )
         )
-        _estimate_and_apply(
-            ctx, estimate_size, 1, n_leaves, sizes, offsets,
-            row_index, gy, gw, True, gc, opts.objective,
-            opts.kernel_alpha, opts.estimator_alpha, opts.logloss_border,
-            opts.l2_leaf_reg, sm_count, opts.leaf_method, 0,
-            opts.leaf_iterations, opts.learning_rate, leaves, not_pd,
-            trace, walker_times, tag, est_ws,
-            q_est^,
-        )
-    est_times.end(ctx, "est.estimate_and_apply")
-    est_times.begin(ctx)
-    var hl = ctx.enqueue_create_host_buffer[DType.float32](n_leaves)
-    var dl = ctx.enqueue_create_buffer[DType.float32](n_leaves)
-    for leaf in range(n_leaves):  # driver-loop: over the leaves, the model's rescale once per leaf
-        hl.unsafe_ptr().unsafe_store(leaf, rescaled_leaf(leaves[leaf], opts.learning_rate))
-    ctx.enqueue_copy(dst_buf=dl, src_ptr=hl.unsafe_ptr())
-    ctx.enqueue_function[_ordered_apply_kernel[False]](
-        permutation.unsafe_ptr(), bins.unsafe_ptr(), dl.unsafe_ptr(),
-        cursor.unsafe_ptr(), Int32(apply_size), opts.learning_rate,
-        grid_dim=(_grid(apply_size), 1, 1), block_dim=(ORDERED_BLOCK, 1, 1),
+    return _ordered_estimate_prepare[True](
+        ctx, estimate_size, apply_size, n_leaves, y, weights, permutation, part,
+        slot, cursor, opts, sm_count, est_ws, arena, est_times, walker_times,
+        _OrderedPasses[False](),
+        query=query^, pairs=pair_est^, yeti=yeti_est^, yeti_seed=yeti_seed,
+        rank_derivatives=rank_planes^,
     )
-    ctx.synchronize()
-    est_times.end(ctx, "est.apply")
-    _ = hl^
-    _ = dl^
-    _ = gb^
-    _ = gy^
-    _ = gw^
-    _ = gc^
-    # the partition's row order, read by the estimator's launches above
-    _ = row_index^
-    return leaves^
 
 
 def fit_ordered_grouped[
@@ -534,6 +464,14 @@ def fit_ordered_grouped[
     var perm_count = len(plan.perms)
     var est_p = perm_count - 1
     var learn_count = est_p if est_p > 0 else 1
+    # the learn permutation the trees never search on (`learn_p` below draws
+    # among the ones before it): its tasks and its partition are skipped, by
+    # `fit_ordered`'s rule; -1: none (one learn permutation, or a traced fit,
+    # which keeps every task's records)
+    var skip_p = -1
+    comptime if ORD_SKIP_UNSEARCHED_PERM:
+        if learn_count > 1 and not trace.enabled:
+            skip_p = learn_count - 1
     var n_groups = len(group_sizes)
     var arena = BufferArena()
 
@@ -682,7 +620,6 @@ def fit_ordered_grouped[
     var mse_der = ctx.enqueue_create_buffer[DType.float32](n_rows)
     var query_means = ctx.enqueue_create_buffer[DType.float32](n_groups)
     var qids = ctx.enqueue_create_buffer[DType.uint32](n_rows)
-    var inverse = ctx.enqueue_create_buffer[DType.uint32](n_rows)
     var no_indices = ctx.enqueue_create_buffer[DType.uint32](1)
     var fv_blocks = (n_rows + MSE_BLOCK_SIZE - 1) // MSE_BLOCK_SIZE
     var der_stats = ctx.enqueue_create_buffer[DType.float32](2 * n_rows)
@@ -723,19 +660,29 @@ def fit_ordered_grouped[
     var index_of = List[Int]()
     for p in range(perm_count):  # small-loop(perm_count: permutations, a handful)
         index_of.append(p if n_indexes > 1 else 0)
-    var task_htab = ctx.enqueue_create_host_buffer[DType.uint32](
-        3 * (1 << max_depth)
-    )
-    var task_dtab = ctx.enqueue_create_buffer[DType.uint32](
-        3 * (1 << max_depth)
-    )
-    # one estimation workspace a task size: slot `lp * max_folds + f` serves
-    # the fold `f` tasks of learn permutation `lp`, the last the estimation
-    # task (`fit_ordered`'s reason: a workspace is keyed on its row count)
+    # one estimation workspace, one partition staging and (QueryRMSE) one
+    # inverse bin order a task: slot `lp * max_folds + f` serves the fold `f`
+    # task of learn permutation `lp`, the last the estimation task. A slot
+    # that no task takes holds one cell
     var est_pools = List[List[TEstimationWorkspace]]()
-    for _ in range(learn_count * max_folds + 1):  # small-loop(the tasks of a tree): empty workspace lists per task
-        est_pools.append(List[TEstimationWorkspace]())
+    var slots = List[_OrderedSlot]()
+    var inverses = List[DeviceBuffer[DType.uint32]]()
     var est_slot = learn_count * max_folds
+    comptime own_inverse = not (pairwise or softmax or yeti)
+    for s in range(est_slot + 1):  # small-loop(the tasks of a tree): their buffers, once per fit
+        var lp = s // max_folds
+        var f = s - lp * max_folds
+        var held = s == est_slot or (lp != skip_p and 2 * f < len(plan.bounds[lp]))
+        var task_rows = 1
+        if s == est_slot:
+            task_rows = n_rows
+        elif held:
+            task_rows = plan.bounds[lp][2 * f]
+        est_pools.append(List[TEstimationWorkspace]())
+        slots.append(_OrderedSlot(ctx, arena, task_rows, 1 << max_depth if held else 1))
+        inverses.append(
+            arena.device[DType.uint32](ctx, task_rows if own_inverse else 1)
+        )
     # ---- (lane w1089f) QuerySoftMax: a workspace a prefix. `rank_qe[slot]`
     # is the fold's quality prefix (its derivatives), `rank_est[slot]` the
     # task's estimate prefix, slots as `est_pools`'s: one entry each in the
@@ -839,6 +786,7 @@ def fit_ordered_grouped[
     var no_tree_ctr = List[TreeCtrFit]()
     var no_tree_idx = List[DeviceBuffer[DType.uint32]]()
     var fit_loop_t0 = fit_loop_start()
+    var traced = trace.enabled  # (`_fold_tag`: a fit without a trace builds no name a fold)
     for iteration in range(n_estimators):
         var tag = String("ordered.") + String(iteration)
         # 1. the learn permutation the structure is searched on
@@ -1000,6 +948,8 @@ def fit_ordered_grouped[
         # for all of them), then the fold models and the estimation model
         times.begin(ctx)
         for q in range(n_indexes):  # driver-loop: over the fit's indexes (one, or one a permutation)
+            if n_indexes > 1 and q == skip_p:
+                continue
             if len(splits) == 0:
                 enqueue_fill(ctx, bins_of[q], UInt32(0))
             else:
@@ -1009,106 +959,105 @@ def fit_ordered_grouped[
                 )
         var n_leaves = 1 << len(splits)
         for p in range(perm_count):  # driver-loop: over the permutations
+            if p == skip_p:
+                continue
             parts[p].enqueue_sort(
                 ctx, bins_of[index_of[p]], dperms[p], n_leaves, part_counts, part_prefix
             )
         ctx.synchronize()
         for p in range(perm_count):  # small-loop(perm_count: permutations, a handful): settle orchestration per permutation
-            parts[p].settle(n_leaves)
+            if p != skip_p:
+                parts[p].settle(n_leaves)
         times.end(ctx, "ord.bins")
+        # every task of the tree up to its walk's first readback, the walks
+        # in lock step, then the applies in task order; the learn loss's drain
+        # closes them all (`pend` is held past it)
         times.begin(ctx)
+        var pend = List[_OrderedPending[False]]()
+        #: a slot's entry in `pend`; -1: no task
+        var pend_of = List[Int](length=est_slot + 1, fill=-1)
         for lp in range(learn_count):  # driver-loop: over the (learn permutation, fold) tasks
             for f in range(len(pfolds[lp])):
+                var slot = lp * max_folds + f
+                var task_pairs = Optional[PairwiseTargetBuffers]()
+                var task_yeti = Optional[YetiRankTargetBuffers]()
+                var task_seed = UInt64(0)
+                comptime if yeti:
+                    # a skipped task's draw is taken all the same: the stream
+                    # is the one the host column draws
+                    task_seed = yeti_rand.next_uniform_l()
+                if lp == skip_p:
+                    continue
                 comptime if pairwise:
                     # (lane w1089e) the task over the estimate prefix's
                     # pairs; a prefix of no pair estimates 0 on every leaf
                     # and moves no cursor: no task
-                    if est_pairs[lp][f].__bool__():
-                        _ = _ordered_grouped_task[True](
-                            ctx, plan.bounds[lp][2 * f], plan.bounds[lp][2 * f + 1],
-                            plan.group_bounds[lp][2 * f], n_leaves, targets, weights,
-                            dperms[lp], parts[lp], task_htab, task_dtab, bins_of[index_of[lp]],
-                            cursors[lp][f], opts, sm_count,
-                            est_pools[lp * max_folds + f], trace,
-                            tag + ".perm." + String(lp) + ".fold." + String(f),
-                            est_times, walker_times,
-                            q_off[lp], q_sz[lp], mse_der, query_means, qids, inverse,
-                            no_indices, rank_est[lp * max_folds + f],
-                            pair_est=Optional(est_pairs[lp][f].value().handles()),
-                        )
+                    if not est_pairs[lp][f].__bool__():
+                        continue
+                    task_pairs = Optional(est_pairs[lp][f].value().handles())
                 elif yeti:
-                    _ = _ordered_grouped_task[False, False, True](
+                    task_yeti = Optional(yeti_est[slot][0].handles())
+                pend_of[slot] = len(pend)
+                pend.append(
+                    _ordered_grouped_prepare[pairwise, softmax, yeti](
                         ctx, plan.bounds[lp][2 * f], plan.bounds[lp][2 * f + 1],
-                        plan.group_bounds[lp][2 * f], n_leaves, targets, weights,
-                        dperms[lp], parts[lp], task_htab, task_dtab, bins_of[index_of[lp]],
-                        cursors[lp][f], opts, sm_count,
-                        est_pools[lp * max_folds + f], trace,
-                        tag + ".perm." + String(lp) + ".fold." + String(f),
-                        est_times, walker_times,
-                        q_off[lp], q_sz[lp], mse_der, query_means, qids, inverse,
-                        no_indices, rank_est[lp * max_folds + f],
-                        yeti_est=Optional(yeti_est[lp * max_folds + f][0].handles()),
-                        yeti_seed=yeti_rand.next_uniform_l(),
+                        plan.group_bounds[lp][2 * f], n_leaves, dys[lp], dws[lp],
+                        dperms[lp], parts[lp], slots[slot], cursors[lp][f], opts,
+                        sm_count, est_pools[slot], arena, est_times, walker_times,
+                        q_off[lp], q_sz[lp], mse_der, query_means, qids,
+                        inverses[slot], no_indices, rank_est[slot],
+                        pair_est=task_pairs^, yeti_est=task_yeti^,
+                        yeti_seed=task_seed,
                     )
-                else:
-                    _ = _ordered_grouped_task[False, softmax](
-                        ctx, plan.bounds[lp][2 * f], plan.bounds[lp][2 * f + 1],
-                        plan.group_bounds[lp][2 * f], n_leaves, targets, weights,
-                        dperms[lp], parts[lp], task_htab, task_dtab, bins_of[index_of[lp]],
-                        cursors[lp][f], opts, sm_count,
-                        est_pools[lp * max_folds + f], trace,
-                        tag + ".perm." + String(lp) + ".fold." + String(f),
-                        est_times, walker_times,
-                        q_off[lp], q_sz[lp], mse_der, query_means, qids, inverse,
-                        no_indices, rank_est[lp * max_folds + f],
-                    )
-        times.end(ctx, "ord.fold_estimates")
-        times.begin(ctx)
-        var leaves: List[Float32]
-        comptime if pairwise:
-            if full_pairs[0].__bool__():
-                leaves = _ordered_grouped_task[True](
-                    ctx, n_rows, n_rows, n_groups, n_leaves, targets, weights,
-                    dperms[est_p], parts[est_p], task_htab, task_dtab, bins_of[index_of[est_p]],
-                    est_cursor, opts, sm_count, est_pools[est_slot], trace,
-                    tag + ".estimation", est_times, walker_times,
-                    q_off[est_p], q_sz[est_p], mse_der, query_means, qids, inverse,
-                    no_indices, rank_est[est_slot],
-                    pair_est=Optional(full_pairs[0].value().handles()),
                 )
-            else:
-                leaves = List[Float32](length=n_leaves, fill=Float32(0.0))
+        var full_task = True
+        var full_task_pairs = Optional[PairwiseTargetBuffers]()
+        var full_task_yeti = Optional[YetiRankTargetBuffers]()
+        var full_task_seed = UInt64(0)
+        comptime if pairwise:
+            full_task = full_pairs[0].__bool__()
+            if full_task:
+                full_task_pairs = Optional(full_pairs[0].value().handles())
         elif yeti:
-            leaves = _ordered_grouped_task[False, False, True](
-                ctx, n_rows, n_rows, n_groups, n_leaves, targets, weights,
-                dperms[est_p], parts[est_p], task_htab, task_dtab, bins_of[index_of[est_p]],
-                est_cursor, opts, sm_count, est_pools[est_slot], trace,
-                tag + ".estimation", est_times, walker_times,
-                q_off[est_p], q_sz[est_p], mse_der, query_means, qids, inverse,
-                no_indices, rank_est[est_slot],
-                yeti_est=Optional(yeti_est[est_slot][0].handles()),
-                yeti_seed=yeti_rand.next_uniform_l(),
+            full_task_yeti = Optional(yeti_est[est_slot][0].handles())
+            full_task_seed = yeti_rand.next_uniform_l()
+        if full_task:
+            pend_of[est_slot] = len(pend)
+            pend.append(
+                _ordered_grouped_prepare[pairwise, softmax, yeti](
+                    ctx, n_rows, n_rows, n_groups, n_leaves, dys[est_p], dws[est_p],
+                    dperms[est_p], parts[est_p], slots[est_slot], est_cursor, opts,
+                    sm_count, est_pools[est_slot], arena, est_times, walker_times,
+                    q_off[est_p], q_sz[est_p], mse_der, query_means, qids,
+                    inverses[est_slot], no_indices, rank_est[est_slot],
+                    pair_est=full_task_pairs^, yeti_est=full_task_yeti^,
+                    yeti_seed=full_task_seed,
+                )
             )
-        else:
-            leaves = _ordered_grouped_task[False, softmax](
-                ctx, n_rows, n_rows, n_groups, n_leaves, targets, weights,
-                dperms[est_p], parts[est_p], task_htab, task_dtab, bins_of[index_of[est_p]],
-                est_cursor, opts, sm_count, est_pools[est_slot], trace,
-                tag + ".estimation", est_times, walker_times,
-                q_off[est_p], q_sz[est_p], mse_der, query_means, qids, inverse,
-                no_indices, rank_est[est_slot],
+        _walk_in_lock_step(ctx, pend)
+        # (PairLogit and YetiRank: the leaves' mean taken out first, the Plain
+        # fit's `MakeZeroAverage`)
+        for lp in range(learn_count):  # driver-loop: over the (learn permutation, fold) tasks
+            for f in range(len(pfolds[lp])):
+                var slot = lp * max_folds + f
+                if pend_of[slot] < 0:
+                    continue
+                _ordered_estimate_complete[pairwise or yeti](
+                    ctx, pend[pend_of[slot]], n_leaves, dperms[lp],
+                    bins_of[index_of[lp]], cursors[lp][f], opts, est_pools[slot],
+                    trace, _fold_tag(traced, tag, lp, f), est_times,
+                    want_leaves=False,
+                )
+        if full_task:
+            _ordered_estimate_complete[pairwise or yeti](
+                ctx, pend[pend_of[est_slot]], n_leaves, dperms[est_p],
+                bins_of[index_of[est_p]], est_cursor, opts, est_pools[est_slot],
+                trace, tag + ".estimation", est_times,
             )
-        var structure = TObliviousTreeStructure()
-        structure.splits = splits^
-        var weak = TObliviousTreeModel(structure^)
-        for leaf in range(n_leaves):  # driver-loop: over the leaves
-            weak.leaf_values.append(rescaled_leaf(leaves[leaf], opts.learning_rate))
-        model.add_weak_model(weak^)
-        trace.record_device(ctx, tag + ".estimation_cursor", est_cursor)
-        times.end(ctx, "ord.estimation_estimate")
+        times.end(ctx, "ord.estimates")
 
         # 6. the learn loss at the estimation cursor, in the estimation
-        # permutation's order
+        # permutation's order; its drain is the tasks' closing one
         times.begin(ctx)
         comptime if pairwise:
             # (lane w1089e) the Plain fit's PairLogit loss: the pairs' value
@@ -1126,6 +1075,7 @@ def fit_ordered_grouped[
                 ctx.synchronize()
                 losses.append(-Float64(h_fv[0]) / pair_norm)
             else:
+                # (no pair in the pool, so none in a prefix: no task to close)
                 losses.append(Float64(0.0))
         elif softmax:
             # (lane w1089f) the Plain fit's QuerySoftMax loss, over the
@@ -1137,7 +1087,9 @@ def fit_ordered_grouped[
             ctx.synchronize()
             losses.append(ranking_loss(opts.objective, Float64(h_fv[0])))
         elif yeti:
-            # YetiRank's value is 0 whatever the cursor (the Plain fit's)
+            # YetiRank's value is 0 whatever the cursor (the Plain fit's): no
+            # launch; the drain is the tasks'
+            ctx.synchronize()
             losses.append(-Float64(Float32(0.0)) / Float64(n_rows))
         else:
             launch_approximate_query_rmse[False](
@@ -1152,6 +1104,18 @@ def fit_ordered_grouped[
             ctx.enqueue_copy(dst_buf=h_fv, src_buf=fv)
             ctx.synchronize()
             losses.append(-Float64(h_fv[0]) / Float64(n_rows))
+        # the tree the model keeps: the estimation task's leaves, already
+        # `leaf * learning_rate` (rescaled on the device); 0 without a task
+        var structure = TObliviousTreeStructure()
+        structure.splits = splits^
+        var weak = TObliviousTreeModel(structure^)
+        if full_task:
+            weak.leaf_values = _ordered_device_leaves(est_pools[est_slot], n_leaves)
+        else:
+            weak.leaf_values = List[Float32](length=n_leaves, fill=Float32(0.0))
+        model.add_weak_model(weak^)
+        _ = pend^
+        trace.record_device(ctx, tag + ".estimation_cursor", est_cursor)
         times.end(ctx, "ord.learn_loss")
         # the held-out cursor, its loss, the detector
         if has_test:
@@ -1187,7 +1151,7 @@ def fit_ordered_grouped[
     _ = mse_der^
     _ = query_means^
     _ = qids^
-    _ = inverse^
+    _ = inverses^
     _ = no_indices^
     _ = der_stats^
     _ = der_part^
@@ -1209,8 +1173,7 @@ def fit_ordered_grouped[
     _ = boot_mags^
     _ = bins_of^
     _ = len(cindexes)
-    _ = task_htab^
-    _ = task_dtab^
+    _ = slots^
     _ = est_pools^
     _ = parts^
     _ = part_counts^

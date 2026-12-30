@@ -100,7 +100,9 @@ def op_dr_given(ctx: DeviceContext, mut r: WordReader) raises:
                 var word = r.int()
                 if q == 0:
                     continue
-                var given = _up32(ctx, word, q * (arms if which == 0 else 1))
+                var size = q * (arms if which == 0 else 1)
+                var given = ctx.enqueue_create_buffer[DType.float32](size)
+                _fill(ctx, given, 0, word, size)  # queued, not waited for a model: the answers outlive this request
                 if which == 0:
                     ctx.enqueue_function[k_dr_given](_dp(given), rows, Int32(q), Int32(n), Int32(arms), _dp(par), at,
                                                      grid_dim=cf_grid(q), block_dim=CF_TPB)
@@ -198,7 +200,7 @@ def op_given_effect(ctx: DeviceContext, mut r: WordReader) raises:
     var mean = ctx.enqueue_create_buffer[DType.uint64](1)
     if want_mean:
         dev_sums(ctx, dst, n, 1, lens, 0, n, msum, 0)
-        ctx.enqueue_function[k_mean](_dp(msum), Int32(n), _dp(mean), grid_dim=1, block_dim=1)
+        ctx.enqueue_function[k_mean](_dp(msum), Int32(n), Int32(1), _dp(mean), grid_dim=1, block_dim=1)
     ctx.synchronize()
     array_down(ctx, dst, 0, n, out_effect)
     if want_mean:

@@ -32,7 +32,7 @@ drifts from its own double is caught before a device is asked anything.
 """
 
 from std.math import log, exp2
-from std.memory import bitcast
+from std.memory import bitcast, unsafe_memcpy
 from core.host_parallel import host_parallelize
 
 from isolation_forest.impl.rng.xorwow import (
@@ -540,13 +540,18 @@ def oracle_fit[MISSING: Bool = False](
     # `oracle_path_lengths`), so the trees are the bytes of the serial walk
     # at every task count: no bits change. Worker count:
     # `host_predict_task_count_work` (the cores under the cgroup quota, and
-    # the one grain rule: a sampled row walks one node a level).
+    # the one grain rule: a sampled row walks one node a level, and without
+    # bootstrap every row of X is given its key and the keys are selected
+    # from, a tree's largest cost once X is much larger than its sample).
     var n_trees = params.n_estimators
     var trees = List[OracleTree](capacity=n_trees)
     for _ in range(n_trees):  # driver-loop: over the empty tree slots
         trees.append(OracleTree())
     var max_nodes_per_tree = f.max_nodes_per_tree
-    var tree_tasks = host_predict_task_count_work(n_trees, 16 * n_trees * n_sampled_rows * max(max_depth, 1))
+    var tree_work = n_sampled_rows * (16 * max(max_depth, 1) + n_sampled_features)
+    if not params.bootstrap:
+        tree_work += 16 * n_rows
+    var tree_tasks = host_predict_task_count_work(n_trees, n_trees * tree_work)
     var tree_chunk = host_predict_chunk(n_trees, tree_tasks)
     var xp = rebind[MutPointer[Float32, MutUntrackedOrigin]](
         x_rowmajor.unsafe_ptr()
@@ -586,11 +591,16 @@ def oracle_fit[MISSING: Bool = False](
             total += trees[t].n_nodes
         f.marked_off.append(Int32(total))
         f.marked = List[Int32](length=total, fill=Int32(-1))
-        for t in range(n_trees):  # driver-loop: over trees, each tree's own words moved to their place
-            var first = Int(f.marked_off[t])
-            for i in range(min(trees[t].n_nodes, len(trees[t].marked))):  # small-loop(one tree's nodes, once a fit)
-                f.marked[first + i] = trees[t].marked[i]
-            trees[t].marked = List[Int32]()
+        var mp = rebind[MutPointer[Int32, MutUntrackedOrigin]](f.marked.unsafe_ptr())
+        var op = rebind[MutPointer[Int32, MutUntrackedOrigin]](f.marked_off.unsafe_ptr())
+
+        def _move(t: Int) {imm tp, imm mp, imm op}:
+            # one tree's own words to their place
+            unsafe_memcpy(dest=mp.unsafe_offset(Int(op[unsafe_offset=t])), src=tp[unsafe_offset=t].marked.unsafe_ptr(),
+                          count=min(tp[unsafe_offset=t].n_nodes, len(tp[unsafe_offset=t].marked)))
+            tp[unsafe_offset=t].marked = List[Int32]()
+
+        host_parallelize(_move, n_trees, total)
         f.missing = True
     f.trees = trees^
     return f^
@@ -752,7 +762,8 @@ def oracle_missing_words(f: OracleForest) -> OracleMissingWords:
     var tp = rebind[MutPointer[OracleTree, MutUntrackedOrigin]](f.trees.unsafe_ptr())
     var wp = rebind[MutPointer[Int32, MutUntrackedOrigin]](words.unsafe_ptr())
     var op = rebind[MutPointer[Int32, MutUntrackedOrigin]](offsets.unsafe_ptr())
-    var tasks = host_predict_task_count_work(n_trees, 64 * total)
+    # (a leaf's rows are a bisection of some thirty logarithms, `_leaf_rows`, and half of a tree's nodes are leaves)
+    var tasks = host_predict_task_count_work(n_trees, 1024 * total)
     var chunk = host_predict_chunk(n_trees, tasks)
 
     def task(c: Int) {imm tp, imm wp, imm op, imm chunk, imm n_trees}:

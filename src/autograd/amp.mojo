@@ -243,7 +243,7 @@ def amp_cell_open_blocks[E: Exec](mut ex: E, scale: Float32, tracker: Int, skipp
         w[at + AMP_GROUP_PW1] = blocks[g].pw1
         w[at + AMP_GROUP_PW2] = blocks[g].pw2
         w[at + AMP_GROUP_MU] = blocks[g].mu
-    var cell = ex.alloc(len(w))
+    var cell = ex.alloc_unfilled(len(w))  # (written whole by the upload)
     _amp_cell_put(ex, cell, w)
     return cell
 
@@ -624,7 +624,7 @@ def amp_adafactor_update[E: Exec](
         k.i1 = C
         k.i2 = 1
         ex.launch[OP_AMP_AF_COL](k, matrices * C)
-        var means = ex.alloc(matrices)
+        var means = ex.alloc_unfilled(matrices)  # (written whole by the next launch)
         k.p0 = S1
         k.p1 = means
         k.i3 = AF_STACK_MEAN

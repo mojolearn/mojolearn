@@ -1941,15 +1941,21 @@ def _ordered_tree_structure_levels_body[
         comptime if size_reg:
             # (lane w1089g) this level's column weights, over what it drew,
             # the tree's marks so far in them
-            var size_drawn = List[UInt8]()
-            comptime if level_draws:
-                size_drawn = level_draw[0].row.copy()
+            # (lane w1165: the drawn row is read where it stands; it was copied
+            # into a list a level)
+            var every_column = List[UInt8]()
             if level_driver:
-                tree_ctr[0].stage_level_sizes(size_folds, size_drawn)
+                comptime if level_draws:
+                    tree_ctr[0].stage_level_sizes(size_folds, level_draw[0].row)
+                else:
+                    tree_ctr[0].stage_level_sizes(size_folds, every_column)
                 for c in range(len(size_row)):  # driver-loop: over the layout's columns (one level's weights)
                     size_row[c] = tree_ctr[0].size_state[0].level_weights[c]
             else:
-                size_state[0].stage_level(depth, size_folds, size_drawn)
+                comptime if level_draws:
+                    size_state[0].stage_level(depth, size_folds, level_draw[0].row)
+                else:
+                    size_state[0].stage_level(depth, size_folds, every_column)
                 for c in range(len(size_row)):  # driver-loop: over the layout's columns (one level's weights)
                     size_row[c] = size_state[0].level_weight(depth, c)
         comptime if monotone:
@@ -3394,7 +3400,8 @@ def _ordered_task_host[
     iso_order: List[UInt32] = List[UInt32](),
     iso_run: Int = 1,
 ) raises -> List[Float32]:
-    """`_ordered_estimate_task` (`ordered_boosting.mojo`): the prefix gather
+    """One estimation task (`ordered_boosting.mojo::_ordered_estimate_prepare`
+    to `_ordered_estimate_complete`), one after another here: the prefix gather
     in permutation order, `partition_from_bins`' stable counting sort, the
     loss's estimator at the cursor, then `_ordered_apply_kernel` over
     `[0, apply_size)`.
@@ -4241,6 +4248,10 @@ def gbdt_ordered_host_fit[
         perms.append(one^)
     var est_p = perm_count - 1
     var learn_count = est_p if est_p > 0 else 1
+    # the permutations a tree may be searched on: the draw never names the last
+    # learn permutation of several, so nothing reads its fold cursors and its
+    # tasks are not run (the device fit's rule)
+    var searched_count = learn_count - 1 if learn_count > 1 else 1
     # `fit_ordered`'s `dep_on`: one index per permutation. With one index
     # (no permutation-dependent column) every permutation reads index 0.
     if len(pidx) > 1 and len(pidx) != perm_count:
@@ -4394,7 +4405,7 @@ def gbdt_ordered_host_fit[
             # start once, after the loop
             if iteration > 0:
                 var shrink_by = Float32(iso_shrink)
-                for lp in range(learn_count):  # driver-loop: over the learn permutations and folds (one cursor each)
+                for lp in range(searched_count):  # driver-loop: over the learn permutations and folds (one cursor each)
                     for f in range(n_folds):
                         _iso_shrink_rows(cursors[lp][f], shrink_by)
                 comptime if dims:
@@ -4559,7 +4570,7 @@ def gbdt_ordered_host_fit[
             iso_order = iso_linear_order(level_signs)
             iso_run = 1 << iso_level_masks(level_signs)[2]
         # ---- the leaves ----
-        for lp in range(learn_count):  # driver-loop: over the (learn permutation, fold) tasks; each task's estimation splits its positions inside
+        for lp in range(searched_count):  # driver-loop: over the (learn permutation, fold) tasks; each task's estimation splits its positions inside
             if dep_on:
                 # this learn permutation's leaves from its own index (a
                 # learn permutation is never the estimation one here)

@@ -909,7 +909,10 @@ def _op_l1_min_c(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) ra
     var codes_at = Int(codes.unsafe_ptr())
     var classes_at = Int(classes.unsafe_ptr())
     var labels_at = a[unsafe_offset=1]
-    var tasks = host_predict_task_count_work(n, n * 8)
+    var halvings = 1
+    while (1 << halvings) < c:  # small-loop(the search's depth)
+        halvings += 1
+    var tasks = host_predict_task_count_work(n, 6 * n * halvings)
     var chunk = host_predict_chunk(n, tasks)
 
     def code_rows(task: Int) {imm codes_at, imm classes_at, imm labels_at, imm c, imm chunk, imm n}:

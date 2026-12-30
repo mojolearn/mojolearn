@@ -28,12 +28,12 @@ from gbdt.host.gbdt_host_entries_impl import (
     gbdt_host_group_sizes,
     gbdt_host_load_sources,
     gbdt_host_load_u32,
-    gbdt_host_model_dim,
     gbdt_host_predict_ctr_into,
     gbdt_host_predict_multi_into,
     gbdt_host_read_pairs,
     gbdt_host_text_has_ctr,
 )
+from gbdt.host_archive_gbdt import host_archive_gbdt_text
 from gbdt.host.gbdt_oracle_eval import GbdtHostEval, gbdt_eval_want_best_model
 from gbdt.host.gbdt_oracle import (
     GBDT_BOOST_LOGLOSS,
@@ -913,6 +913,13 @@ def _gbdt_fit_ordered_arm(
     var fixed_and_weights = 36 + n_class_weights
     var n_rows = params.i(0)
     var n_features = params.i(1)
+    # (lane w1074b) rsm below 1: the fit whose structure searches draw
+    # features a level; one test a fit
+    # (lane w1089b) and feature_fraction below 1: the columns a tree left out
+    # are masked at each of its levels
+    # (first of all: a ninth string that asks another constraint is refused
+    # before this arm's own refusals)
+    var o_draw = _symmetric_draw_request(params, n_features)
     var n_weights = params.i(2)
     var n_flags = params.i(3)
     var border_count = params.i(4)
@@ -1268,11 +1275,6 @@ def _gbdt_fit_ordered_arm(
     var flags = List[UInt32]()
     if n_flags != 0:
         flags = gbdt_host_load_u32(u32_ptr(flags_address), n_flags)
-    # (lane w1074b) rsm below 1: the fit whose structure searches draw
-    # features a level; one test a fit
-    # (lane w1089b) and feature_fraction below 1: the columns a tree left out
-    # are masked at each of its levels
-    var o_draw = _symmetric_draw_request(params, n_features)
     if grouped_loss:
         # (lane w1089d) QueryRMSE: the Ordered fit over the query groups
         # (gbdt/host/gbdt_oracle_ordered_grouped.mojo). The pool's grouping
@@ -1702,10 +1704,6 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
         border_type = border_type_from_name(params.strs[4])
     # the Ordered tail (lane/catboost-parity): its own arm, before any of
     # the Plain arms' refusals
-    # The split constraints (the optional ninth string) run in the
-    # non-symmetric learner only, and Ordered boosting is SymmetricTree's:
-    # refused in the device fit's words (`gbdt/train.mojo`) before the
-    # Ordered arm, which does not read the string.
     # The scikit-learn classes' stage options, the optional tenth string
     # (`gbdt/options/stage_options.mojo`, lane w707): read once per fit, only
     # by a fit that sends it, and refused where the device fit refuses it
@@ -1724,21 +1722,15 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
             or Float32(params.f(25)) != Float32(0.0),
             params.i(23) != 0 and params.i(20) > 0,
         )
-    if len(params.strs) >= 9 and params.strs[5] == String("Ordered"):
+    if len(params.strs) >= 8 and params.strs[5] == String("Ordered"):
         # ((lane w1089g) the twelfth string, the CTR descriptions, is an Ordered fit's too; the tenth was refused
         # above. (lane w1089h) And so is the eleventh, a ranking fit's metric, which the device fit reads: it was
         # refused on this column in words that named the value it had)
         # (lane w1074b) the ninth string of an Ordered fit is its rsm below 1
-        # (the draw of features a level, which the Ordered arm reads) or a
-        # constraint, refused in the words that stood here
-        # (`_symmetric_draw_request`)
-        _ = _symmetric_draw_request(params, params.i(1))
-        return _gbdt_fit_ordered_arm(
-            params.x, params.y, params.cat_flags,
-            params.eval_x, params.eval_y, params,
-            border_type,
-        )
-    if len(params.strs) == 8 and params.strs[5] == String("Ordered"):
+        # (the draw of features a level) or a constraint, which the Ordered
+        # arm reads, or refuses, before anything else
+        # (`_symmetric_draw_request`; lane w1170b: it was read and admitted
+        # here and once more there)
         return _gbdt_fit_ordered_arm(
             params.x, params.y, params.cat_flags,
             params.eval_x, params.eval_y, params,
@@ -3350,21 +3342,24 @@ def gbdt_predict_multi_run(
     the rows' own starting scores, 0 none."""
     if n_rows <= 0:
         raise Error("gbdt_predict_multi: n_rows must be positive")
-    if start != 0 and gbdt_host_text_has_ctr(text):
+    # one pass over the text for its CTR records, once a call (lane w1170b: a pass a branch below, two for a link)
+    var has_ctr = gbdt_host_text_has_ctr(text)
+    if start != 0 and has_ctr:
         raise Error("gbdt_predict_multi: a model that starts from an estimator holds no categorical columns")
     # lane w520-s4a: the capture words and the exponential link (gbdt/estimator.mojo PREDICT_CAPTURE_SHIFT, the same
     # words the device decodes): bits 0-3 the link, 4-7 the capture, 8 and up the stage count
     var capture = (mode >> 4) & 15
     var link = mode & 15
-    if capture == 0 and (link == 3 or link == 4 or link == 8 or link >= 12) and gbdt_host_text_has_ctr(text):
+    if has_ctr and capture == 0 and (link == 3 or link == 4 or link == 8 or link >= 12):
         # (lane w1057) GradientBoosting's prediction_type of a model with categorical columns: the raw walk of such a
         # model, then the link over its margins (the links left out are the scikit-learn classes', which have no such
         # columns)
-        var ctr_dim = gbdt_host_model_dim(text)
+        var ctr_model = host_archive_gbdt_text(text)
+        var ctr_dim = ctr_model.metadata["dim"]
         if (link == 8 or link == 12) and ctr_dim != 1:
             raise Error("gbdt_predict_multi: a binary link needs a one-dimensional model")
         var margins = List[Float32](length=n_rows * ctr_dim, fill=Float32(0.0))
-        _ = gbdt_host_predict_ctr_into(text, x_address, n_rows, 0,
+        _ = gbdt_host_predict_ctr_into(ctr_model, x_address, n_rows, 0,
                                        rebind[MutPointer[Float32, MutUntrackedOrigin]](margins.unsafe_ptr()))
         gbdt_host_booster_link_into(link, margins, n_rows, ctr_dim, op)
         if link >= 12 and link <= 14:
@@ -3373,7 +3368,7 @@ def gbdt_predict_multi_run(
             return ctr_dim + 1
         return 2 if link == 8 else ctr_dim
     if capture != 0 or link >= 3:
-        if gbdt_host_text_has_ctr(text):
+        if has_ctr:
             raise Error("NotImplementedError: gbdt_predict_multi: the staged answers, apply and the exponential link "
                 + "read a model without categorical columns; this model holds CTR columns")
         var cm = _parse_model(text)
@@ -3412,10 +3407,11 @@ def gbdt_predict_multi_run(
         if link == 7 or link == 10 or (link >= 12 and link <= 14):
             return 1
         return 2 if link == 8 or link == 9 or link == 11 else cdim2
-    if gbdt_host_text_has_ctr(text):
+    if has_ctr:
         # a CTR model (lane gbdt-units-6): the expansion and walk of
         # `gbdt_host_predict_ctr_into`, the same mode checks
-        var cdim = gbdt_host_model_dim(text)
+        var ctr_model = host_archive_gbdt_text(text)
+        var cdim = ctr_model.metadata["dim"]
         if mode != 0 and cdim < 2:
             raise Error(
                 "gbdt_predict_multi: a probability mode needs a"
@@ -3423,7 +3419,7 @@ def gbdt_predict_multi_run(
                 + ". A two-class problem's link is the sigmoid, which"
                 " Logloss's own predict_proba applies."
             )
-        _ = gbdt_host_predict_ctr_into(text, x_address, n_rows, mode, op)
+        _ = gbdt_host_predict_ctr_into(ctr_model, x_address, n_rows, mode, op)
         return cdim + 1 if mode == 1 else cdim
     var m = _parse_model(text)
     var dim = m.dim

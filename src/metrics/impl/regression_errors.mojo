@@ -12,7 +12,7 @@ the same on every column. R^2's errors and spread are one pass over the rows.
 
 A residual or a square past Float32's range is infinite and so is the mean."""
 from max.gpu import thread_idx
-from max.gpu.host import DeviceBuffer, DeviceContext
+from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 from std.math import ceildiv
@@ -72,8 +72,28 @@ def fold_level64_kernel[block_size: Int](src: _D64, m: Int32, dst: _D64):
         chunk += physical_block_count()
 
 
+@fieldwise_init
+struct QueuedTotal(Movable):
+    """One sum on its way home: `room` holds what its launches read and write, `home` the word it comes to. A caller queues
+    as many sums as it can form, waits once for all of them and then reads each `total`."""
+    var room: List[DeviceBuffer[DType.uint64]]
+    var head: DeviceBuffer[DType.uint64]
+    var home: HostBuffer[DType.uint64]
+
+    def total(mut self) -> Float64:
+        """The sum, after the caller's wait."""
+        return dv(self.home.unsafe_ptr()[unsafe_offset=0])
+
+
 def fold_total64(ctx: DeviceContext, mut partials: DeviceBuffer[DType.uint64], chunks: Int) raises -> Float64:
-    """The chunks' totals folded on the device level by level, then the one total read home."""
+    """`queue_total64` of one sum, and its wait."""
+    var one = queue_total64(ctx, partials.copy(), chunks)
+    ctx.synchronize()
+    return one.total()
+
+
+def queue_total64(ctx: DeviceContext, var partials: DeviceBuffer[DType.uint64], chunks: Int) raises -> QueuedTotal:
+    """The chunks' totals folded on the device level by level and the one total sent home. Nothing waits."""
     var s0 = ctx.enqueue_create_buffer[DType.uint64](fold_scratch_len(chunks))
     var s1 = ctx.enqueue_create_buffer[DType.uint64](fold_scratch_len(chunks))
     var src = rebind[_D64](partials.unsafe_ptr())
@@ -97,13 +117,11 @@ def fold_total64(ctx: DeviceContext, mut partials: DeviceBuffer[DType.uint64], c
     if flip:
         head = s1.create_sub_buffer[DType.uint64](0, 1)
     ctx.enqueue_copy(dst_ptr=home.unsafe_ptr(), src_buf=head)
-    ctx.synchronize()
-    var total = dv(home.unsafe_ptr()[unsafe_offset=0])
-    _ = head^
-    _ = home^
-    _ = s0^
-    _ = s1^
-    return total
+    var room = List[DeviceBuffer[DType.uint64]](capacity=4)
+    room.append(partials^)
+    room.append(s0^)
+    room.append(s1^)
+    return QueuedTotal(room^, head^, home^)
 
 
 def term_chunks_kernel[KIND: Int, CENTRED: Bool, WEIGHTED: Bool, block_size: Int](
@@ -190,8 +208,22 @@ def _at(mut rows: DeviceBuffer[DType.float32]) -> _F32:
 def _sums[KIND: Int, CENTRED: Bool, WEIGHTED: Bool, block_size: Int](
     ctx: DeviceContext, a: _F32, b: _F32, w: _F32, n: Int, centre: Float32, gx: Int,
 ) raises -> Tuple[Float64, Float64]:
-    """The sum of `term_chunks_kernel`'s errors and, CENTRED, of its spreads (else 0.0). The caller keeps the operands. One
-    block a chunk, or a grid of `gx` columns (the launch-invariance check's)."""
+    """`_queue_sums` and its one wait: the errors' sum and, CENTRED, the spreads' (else 0.0)."""
+    var sums = List[QueuedTotal](capacity=2)
+    _queue_sums[KIND, CENTRED, WEIGHTED, block_size](ctx, a, b, w, n, centre, gx, sums)
+    ctx.synchronize()
+    var first = sums[0].total()
+    var second = Float64(0.0)
+    comptime if CENTRED:
+        second = sums[1].total()
+    return (first, second)
+
+
+def _queue_sums[KIND: Int, CENTRED: Bool, WEIGHTED: Bool, block_size: Int](
+    ctx: DeviceContext, a: _F32, b: _F32, w: _F32, n: Int, centre: Float32, gx: Int, mut sums: List[QueuedTotal],
+) raises:
+    """The sum of `term_chunks_kernel`'s errors and, CENTRED, of its spreads, queued behind `sums`. The caller keeps the
+    operands to its wait. One block a chunk, or a grid of `gx` columns (the launch-invariance check's)."""
     var chunks = chunk_count(n)
     var errors = ctx.enqueue_create_buffer[DType.uint64](chunks)
     var spreads = ctx.enqueue_create_buffer[DType.uint64](chunks if CENTRED else 1)
@@ -200,19 +232,26 @@ def _sums[KIND: Int, CENTRED: Bool, WEIGHTED: Bool, block_size: Int](
         a, b, w, Int32(n), centre, errors.unsafe_ptr(), spreads.unsafe_ptr(),
         grid_dim=(columns, ceildiv(chunks, columns), 1), block_dim=(block_size, 1, 1),
     )
-    var first = fold_total64(ctx, errors, chunks)
-    var second = Float64(0.0)
-    comptime if CENTRED:
-        second = fold_total64(ctx, spreads, chunks)
-    _ = errors^
-    _ = spreads^
-    return (first, second)
+    _queue_pair[CENTRED](ctx, errors^, spreads^, chunks, sums)
 
 
-def _score_sums[SQUARED: Bool, WEIGHTED: Bool](
+def _queue_pair[BOTH: Bool](
+    ctx: DeviceContext, var first: DeviceBuffer[DType.uint64], var second: DeviceBuffer[DType.uint64], chunks: Int,
+    mut sums: List[QueuedTotal],
+) raises:
+    """A launch's one or two arrays of chunk totals folded behind `sums`; a second that holds no sum is kept to the wait."""
+    sums.append(queue_total64(ctx, first^, chunks))
+    comptime if BOTH:
+        sums.append(queue_total64(ctx, second^, chunks))
+    else:
+        sums[len(sums) - 1].room.append(second^)
+
+
+def _queue_score[SQUARED: Bool, WEIGHTED: Bool](
     ctx: DeviceContext, y: _F32, prediction: _F32, w: _F32, n: Int, cols: Int, column: Int, centre: Float64,
-) raises -> Tuple[Float64, Float64]:
-    """The totals of `score_chunks_kernel`'s two sums (the second 0.0 but SQUARED). The caller keeps the operands."""
+    mut sums: List[QueuedTotal],
+) raises:
+    """`score_chunks_kernel`'s sum, or SQUARED its two, queued behind `sums`. The caller keeps the operands to its wait."""
     var chunks = chunk_count(n)
     var first = ctx.enqueue_create_buffer[DType.uint64](chunks)
     var spreads = ctx.enqueue_create_buffer[DType.uint64](chunks if SQUARED else 1)
@@ -221,13 +260,7 @@ def _score_sums[SQUARED: Bool, WEIGHTED: Bool](
         y, prediction, w, Int32(n), Int32(cols), Int32(column), UInt32(word & 0xFFFFFFFF), UInt32(word >> 32),
         first.unsafe_ptr(), spreads.unsafe_ptr(), grid_dim=chunks, block_dim=PINNED_SUM_TPB,
     )
-    var total = fold_total64(ctx, first, chunks)
-    var spread = Float64(0.0)
-    comptime if SQUARED:
-        spread = fold_total64(ctx, spreads, chunks)
-    _ = first^
-    _ = spreads^
-    return (total, spread)
+    _queue_pair[SQUARED](ctx, first^, spreads^, chunks, sums)
 
 
 def own_r2_score[WEIGHTED: Bool](
@@ -237,20 +270,33 @@ def own_r2_score[WEIGHTED: Bool](
     """A regressor's own `score` over n rows (at least 2) of `cols` outputs on the device: the terms, the tree and the bits of
     the host's (metricsfn/member_score.mojo `member_score_r2_weighted`), the outputs' R^2 averaged uniformly. `finite` comes
     back False where a sum is not: some number among the targets or the predictions is not, and the caller refuses it. `w`,
-    the rows' weights, is read only WEIGHTED."""
+    the rows' weights, is read only WEIGHTED. Two waits a call, whatever the outputs: one for every output's total (and the
+    weights'), one for every output's two sums about its mean."""
+    var totals = List[QueuedTotal](capacity=cols + 1)
+    for j in range(cols):  # driver-loop: over the outputs of a score (one launch and its fold each, queued)
+        _queue_score[False, WEIGHTED](ctx, _at(y), _at(prediction), _at(w), n, cols, j, 0.0, totals)
+    comptime if WEIGHTED:
+        # (the weights stand in for the two operands this sum does not read)
+        _queue_sums[SUM_VALUES, False, False, PINNED_SUM_TPB](ctx, _at(w), _at(w), _at(w), n, Float32(0.0), 0, totals)
+    ctx.synchronize()
     var over = Float64(n)
     comptime if WEIGHTED:
-        over = value_sum64[PINNED_SUM_TPB](ctx, w, n)
+        over = totals[cols].total()
         score_weight_check(over)
+    var pairs = List[QueuedTotal](capacity=2 * cols)
+    for j in range(cols):  # driver-loop: over the outputs of a score (one launch and its two folds each, queued)
+        _queue_score[True, WEIGHTED](
+            ctx, _at(y), _at(prediction), _at(w), n, cols, j, totals[j].total() / over, pairs)
+    ctx.synchronize()
     var values = Float64(0.0)
     finite = True
-    for j in range(cols):  # driver-loop: over the outputs of a score (two launches and their folds each)
-        var total = _score_sums[False, WEIGHTED](ctx, _at(y), _at(prediction), _at(w), n, cols, j, 0.0)[0]
-        var got = _score_sums[True, WEIGHTED](ctx, _at(y), _at(prediction), _at(w), n, cols, j, total / over)
-        if got[0] - got[0] != 0.0 or got[1] - got[1] != 0.0:
+    for j in range(cols):  # small-loop(the outputs of a score: their quotients)
+        var errors = pairs[2 * j].total()
+        var spread = pairs[2 * j + 1].total()
+        if errors - errors != 0.0 or spread - spread != 0.0:
             finite = False
             return 0.0
-        values += score_quotient(got[0], got[1])
+        values += score_quotient(errors, spread)
     return values / Float64(cols)
 
 
@@ -320,14 +366,14 @@ def weighted_r2_score(
     if n <= 0 or n > 2147483647:
         raise Error("ValueError: weighted r2_score: n must be in [1, 2^31 - 1], got " + String(n))
     # (y or w stands in for an operand a sum does not read)
-    var over = _sums[SUM_VALUES, False, False, PINNED_SUM_TPB](
-        ctx, _at(w), _at(w), _at(w), n, Float32(0.0), 0,
-    )[0]
+    var sums = List[QueuedTotal](capacity=2)
+    _queue_sums[SUM_VALUES, False, False, PINNED_SUM_TPB](ctx, _at(w), _at(w), _at(w), n, Float32(0.0), 0, sums)
+    _queue_sums[SUM_VALUES, False, True, PINNED_SUM_TPB](ctx, _at(y), _at(y), _at(w), n, Float32(0.0), 0, sums)
+    ctx.synchronize()  # (the one wait of the weights' total and the targets')
+    var over = sums[0].total()
     if not over > 0.0:
         raise Error("ValueError: weighted r2_score: the weights must have positive total")
-    var total = _sums[SUM_VALUES, False, True, PINNED_SUM_TPB](
-        ctx, _at(y), _at(y), _at(w), n, Float32(0.0), 0,
-    )[0]
+    var total = sums[1].total()
     var got = _sums[SUM_SQUARED, True, True, PINNED_SUM_TPB](
         ctx, _at(y), _at(y_hat), _at(w), n, regression_centre(total, over), 0,
     )

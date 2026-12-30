@@ -26,6 +26,7 @@ from gbdt.mojolearn_gbdt_host_run import (
 from gbdt.gbdt_entry import gbdt_entry_dispatch, GbdtImage
 from gbdt.gbdt_importance import gbdt_feature_importances_host
 from gbdt.gbdt_member import GbdtMemberImage
+from gbdt.host_archive_gbdt import host_archive_gbdt_text
 from gbdt.host.gbdt_host_entries_impl import (
     _parse_model,
     gbdt_host_binary_margins_check,
@@ -56,14 +57,17 @@ def gbdt_host_native_predict(text: String, x_address: Int, n_rows: Int, out_addr
         raise Error("gbdt_predict: n_rows must be positive")
     if gbdt_host_text_has_ctr(text):
         # a CTR model: the raw columns expanded through the device's own bodies, then the same walk
-        if gbdt_host_model_dim(text) != 1:
+        # (the text read once a call; lane w1170b: twice, for the dimension and for the walk)
+        var ctr_model = host_archive_gbdt_text(text)
+        var ctr_dim = ctr_model.metadata["dim"]
+        if ctr_dim != 1:
             raise Error(
                 "predict_floats is one-dimensional; this model has"
-                " approx_dim " + String(gbdt_host_model_dim(text))
+                " approx_dim " + String(ctr_dim)
                 + ". Use predict_multi_floats, which returns"
                 " [row * approx_dim + dim]."
             )
-        _ = gbdt_host_predict_ctr_into(text, x_address, n_rows, 0, op)
+        _ = gbdt_host_predict_ctr_into(ctr_model, x_address, n_rows, 0, op)
         return n_rows
     var m = _parse_model(text)
     if m.dim != 1:

@@ -1134,6 +1134,14 @@ def _skewnorm_log_side(z: D64, a: D64, upper: Bool) -> D64:
     return _skew_log_side(z if kept else dneg(z), dneg(a) if kept else a, not far)
 
 
+@always_inline
+def _skew_centre_node(u: D64, a: D64, gx: D64) -> D64:
+    """`_skew_centre_step`'s integrand (1 - e^(-u (1 + t^2))) / (1 + t^2) at the node gx of [-1, 1], t = a (1 + gx) / 2."""
+    var t = dmul(a, dmul(D64_HALF, dadd(D64_ONE, gx)))
+    var wide = dadd(D64_ONE, dmul(t, t))
+    return ddiv(dneg(sd_expm1(dneg(dmul(u, wide)))), wide)
+
+
 def _skew_centre_step(x: D64, target: D64, a: D64) -> D64:
     """One Newton step of x on skewnorm's distribution function less its value at 0 (lane w871). With Owen's T,
     F(x) = Phi(x) - 2 T(x, a) and F(0) = 1/2 - atan(a) / pi, so
@@ -1150,10 +1158,12 @@ def _skew_centre_step(x: D64, target: D64, a: D64) -> D64:
         var gx = D64_ZERO
         var gw = D64_ZERO
         gl16_at(k, gx, gw)
-        for side in range(2):  # small-loop(the node above and below the middle)
-            var t = dmul(a, dmul(D64_HALF, dadd(D64_ONE, gx if side == 0 else dneg(gx))))
-            var wide = dadd(D64_ONE, dmul(t, t))
-            total = dadd(total, dmul(gw, ddiv(dneg(sd_expm1(dneg(dmul(u, wide)))), wide)))
+        comptime if is_apple_gpu():
+            for side in range(2):  # small-loop(the node above and below the middle: one site of the exponential)
+                total = dadd(total, dmul(gw, _skew_centre_node(u, a, gx if side == 0 else dneg(gx))))
+        else:
+            total = dadd(total, dmul(gw, _skew_centre_node(u, a, gx)))
+            total = dadd(total, dmul(gw, _skew_centre_node(u, a, dneg(gx))))
     # the integral over [0, a] is a times the rule's mean (the weights add up to 2); its sign is a's
     var arc = ddiv(dmul(a, dmul(D64_HALF, total)), _PI)
     var rise = dadd(dmul(D64_HALF, sd_erf(ddiv(x, _SQRT2))), arc)

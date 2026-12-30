@@ -503,8 +503,8 @@ def pipe_held_out(mask: Int, classifier: Bool, mut y: MemberMatrix, before: Bool
       * one that ends in no classifier has them as numbers, as its y: a step that reads y as classes is handed their places
         among this fit's (`out.label_values`; int32: the fit was handed codes, and so were they).
     One that is no class of the step's rows is refused in the words of its fit. Into `codes` or `numbers`, which the caller
-    keeps past the fit. A few compares for a step whose held-out y stays as it is, else one pass over the held-out rows,
-    once per fit of such a step."""
+    keeps past the fit. A few compares for a step whose held-out y stays as it is, else one pass over the held-out rows
+    on every core, once per fit of such a step."""
     # (the merge of lanes w1086a and w1087: the parameter was named `out`, which is no parameter's name, AGENTS.md part 6:
     # "expected argument name"; `out` below is this local name of it)
     ref out = fitted
@@ -521,29 +521,68 @@ def pipe_held_out(mask: Int, classifier: Bool, mut y: MemberMatrix, before: Bool
     var told = List[Float32](capacity=len(out.label_values))  # what the classes stand for, as a float32 y has them
     for c in range(len(out.label_values)):  # small-loop(the classes)
         told.append(Float32(out.label_values[c]))
-    if classifier:
-        var given = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=y.data)
-        for i in range(n):  # native input marshaling: the held-out rows' classes, once per fit of such a step
+    # row tasks across the host cores, as `_step_y`'s of the fit's own rows (both columns: a held-out y is a host array and
+    # the step's fit is lent one); a label that is no class flags its task and is refused after the tasks
+    if reads:
+        codes = List[Int32](length=n, fill=Int32(0))
+    else:
+        numbers = List[Float32](length=n, fill=Float32(0.0))
+    var k = len(told)
+    var n_places = len(out.step_places) if placed else 0
+    var tasks = max(1, min(n, native_unit_cores()))
+    var per = (n + tasks - 1) // tasks
+    var flags = List[UInt8](length=tasks, fill=UInt8(0))
+    var y_at = y.data
+    var c_at = Int(codes.unsafe_ptr())
+    var v_at = Int(numbers.unsafe_ptr())
+    var t_at = Int(told.unsafe_ptr())
+    var p_at = Int(out.step_places.unsafe_ptr())
+    var f_at = Int(flags.unsafe_ptr())
+
+    def _coded(t: Int) {imm y_at, imm c_at, imm v_at, imm t_at, imm p_at, imm f_at, imm k, imm n, imm n_places, imm placed,
+                        imm reads, imm per}:
+        var given = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=y_at)
+        var places = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=p_at)
+        var values = _F32P(unsafe_from_address=t_at)
+        for i in range(t * per, min(n, t * per + per)):
             var c = Int(given[unsafe_offset=i])
             if placed:
-                c = Int(out.step_places[c + 1]) if c + 1 < len(out.step_places) else -1
-            if c < 0 or (not reads and c >= len(out.label_values)):
-                raise Error("eval_set contains labels outside the training vocabulary")
-            if reads:
-                codes.append(Int32(c))
+                c = Int(places[unsafe_offset=c + 1]) if c >= -1 and c + 1 < n_places else -1
+            if c < 0 or (not reads and c >= k):
+                MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=f_at)[unsafe_offset=t] = UInt8(1)
+            elif reads:
+                MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=c_at)[unsafe_offset=i] = Int32(c)
             else:
-                numbers.append(told[c])
+                _F32P(unsafe_from_address=v_at)[unsafe_offset=i] = values[unsafe_offset=c]
+
+    def _numbered(t: Int) {imm y_at, imm c_at, imm t_at, imm f_at, imm k, imm n, imm per}:
+        var given = _F32P(unsafe_from_address=y_at)
+        var values = _F32P(unsafe_from_address=t_at)
+        var codes_to = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=c_at)
+        for i in range(t * per, min(n, t * per + per)):
+            var label = given[unsafe_offset=i]
+            var low = 0  # the first class whose number is not below the label's (they ascend: core/member_labels.mojo)
+            var high = k
+            while low < high:  # small-loop(the halvings of the classes; was a walk of them all, k compares a row)
+                var mid = (low + high) // 2
+                if values[unsafe_offset=mid] < label:
+                    low = mid + 1
+                else:
+                    high = mid
+            if low < k and values[unsafe_offset=low] == label:
+                codes_to[unsafe_offset=i] = Int32(low)
+            else:
+                MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=f_at)[unsafe_offset=t] = UInt8(1)
+
+    if classifier:
+        host_parallelize(_coded, tasks, 4 * n)
     else:
-        var given = _F32P(unsafe_from_address=y.data)
-        for i in range(n):  # native input marshaling: the same
-            var c = -1
-            for k in range(len(told)):  # small-loop(the classes)
-                if told[k] == given[unsafe_offset=i]:
-                    c = k
-                    break
-            if c < 0:
-                raise Error("eval_set contains labels outside the training vocabulary")
-            codes.append(Int32(c))
+        host_parallelize(_numbered, tasks, 16 * n)
+    _ = len(told)  # read by the tasks above
+    _ = len(out.step_places)
+    for t in range(tasks):  # small-loop(the row tasks' flags)
+        if flags[t] != UInt8(0):
+            raise Error("eval_set contains labels outside the training vocabulary")
     if reads:
         y = MemberMatrix(Int(codes.unsafe_ptr()), n, 1, MEMBER_I32)
     else:

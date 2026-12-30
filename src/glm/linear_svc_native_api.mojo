@@ -1,11 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed LinearSVC OVR state around the existing QN solver operations."""
-from std.memory import unsafe_memcpy
-from core.host_parallel import host_parallelize
-from core.hostptr import f32_ptr, i32_ptr
-from core.fit_history import history_at
-from glm.logistic_native_api import QnFitRequest, QnNativeDriver, QnNativeKernels, qn_native_dispatch
+from core.host_column import host_items
+from core.hostptr import f32_ptr
+from glm.logistic_native_api import QnNativeDriver, QnNativeKernels, qn_native_dispatch
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
@@ -123,46 +121,6 @@ trait LinearSvcOvrKernels:
     def fit(request: LinearSvcFitRequest, mut state: LinearSvcFitState) raises: ...
 
 
-def linear_svc_fit_separate[K: QnNativeKernels](r: LinearSvcFitRequest, mut state: LinearSvcFitState) raises:
-    """Existing ordered per-class route, with parallel target materialization.
-
-The solver driver preserves its original one-fit-at-a-time allocation/release
-policy and launch order. QN's numerical implementation is unchanged; only the
-independent 0/1 target writes replace the old boundary's scalar data loop.
-"""
-    var o = r.options.copy()
-    var width = o.features + Int(o.intercept)
-    var codes = i32_ptr(r.codes)
-    for fit in range(o.fits):  # driver-loop: existing ordered one-vs-rest solver fits
-        var target = List[Float32](length=o.rows, fill=0)
-        var target_ptr = target.unsafe_ptr()
-        var selected = o.first_class + fit
-        def encode(row: Int) {imm codes, imm target_ptr, imm selected}:
-            target_ptr[unsafe_offset=row] = Float32(1.0) if Int(codes[unsafe_offset=row]) == selected else Float32(0.0)
-        host_parallelize(encode, o.rows, 2 * o.rows)
-        var weights = List[Float32](length=width, fill=0)
-        var info = List[Float32](length=2, fill=0)
-        var request = QnFitRequest(r.source, Int(target_ptr), Int(weights.unsafe_ptr()),
-            Int(info.unsafe_ptr()), r.weights, 0, o.rows, o.features, 2,
-            o.max_iter, o.linesearch_max_iter, o.memory, o.intercept, o.normalized,
-            o.loss, o.l1, o.l2, o.gradient_tolerance, o.change_tolerance, 0, False, state.history,
-            o.intercept_scaling, o.csr)
-        var iterations = K.fit(request)
-        if state.history != 0:
-            history_at(state.history)[].end_group()  # store_history: this machine's rows end here (lane w530-t11)
-        unsafe_memcpy(dest=state.coefficients.unsafe_ptr().unsafe_offset(fit * width),
-            src=weights.unsafe_ptr(), count=width)
-        state.info[3 * fit] = info[0]
-        state.info[3 * fit + 1] = info[1]
-        state.info[3 * fit + 2] = Float32(iterations)
-        # The separate CPU/per-class route returned a native integer. Its
-        # public iteration count must not narrow through the GPU Float32 ABI.
-        state.max_iterations = max(state.max_iterations, iterations)
-        _ = weights
-        _ = info
-        _ = target
-
-
 def linear_svc_pack(state: LinearSvcFitState, fits: Int, features: Int, intercept: Bool,
     weights_address: Int, coefficients_address: Int, intercept_address: Int) raises:
     """The original public PACK copies, partitioned across independent words."""
@@ -187,7 +145,7 @@ def _linear_svc_pack_words(values: List[Float32], fits: Int, features: Int, inte
             coefficients[unsafe_offset=row * features + column] = value
         elif intercept:
             intercepts[unsafe_offset=row] = value
-    host_parallelize(pack, fits * width, 4 * fits * width)
+    host_items(pack, fits * width, 4 * fits * width)
     _ = values
 
 
