@@ -1,9 +1,8 @@
 diff --git a/capi/mojolearn_core_capi.mojo b/capi/mojolearn_core_capi.mojo
 --- a/capi/mojolearn_core_capi.mojo
 +++ b/capi/mojolearn_core_capi.mojo
-@@ -10344,4 +10344,4 @@
-                 # (an accelerated failure time model's X is optional: its intercept alone)
-                 var alone_too = y_too and op == MEMBER_OP_FIT and (entry[].record.fit_no_x or family == MEMBER_FAMILY_SURVX)
+@@ -10436,3 +10436,3 @@
+                     or (family == MEMBER_FAMILY_SURVIVAL and query == 8))
 -                _put(reads, (3 if y_too else 1) | (4 if graph_too else 0) | (8 if w_too else 0) | (16 if wide_too else 0)
 +                _put(reads, (3 if y_too else 1) | (8 if w_too else 0) | (16 if wide_too else 0)  # SABOTAGE w1090-connectivity-at-home: no fit reads a sparse array on the device
-                      | (32 if alone_too else 0))
+                      | (32 if alone_too else 0) | (256 if operand_too else 0))
