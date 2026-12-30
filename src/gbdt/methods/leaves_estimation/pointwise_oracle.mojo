@@ -1653,17 +1653,9 @@ def _oracle_multi_host_len(multi_planes: Int, bin_count: Int) -> Int:
     return multi_planes * bin_count
 
 
-#: the widest class count batched under `-D
-#: MOJOLEARN_LEGACY_NARROW_MC_HESS_BATCH`: `d_multi_der` is `K (K + 1) / 2`
-#: planes of `n_rows` floats under the batch (36 at 8), the row loop above
-#: that. Removed as benchmark-tuned on 2026-10-04 (it admitted the board's
-#: small class counts; no kernel needs it: the all-rows kernel loops the
-#: triangle and the partition reduce loops planes), replacement UNMEASURED.
-comptime MULTICLASS_HESSIAN_BATCH_MAX_CLASSES = 8
-comptime LEGACY_NARROW_MC_HESS_BATCH = is_defined[
-    "MOJOLEARN_LEGACY_NARROW_MC_HESS_BATCH"
-]()
-#: The general rule: batch while the triangle scratch (K (K + 1) / 2 planes
+# TOMBSTONE: MOJOLEARN_LEGACY_NARROW_MC_HESS_BATCH (old path: at most 8 classes batched, no A/B recorded) deleted 2026-12-30 by lane/w1140; code recoverable at 817c7d385c.
+# Restore: git apply experiments/removed/MOJOLEARN_LEGACY_NARROW_MC_HESS_BATCH.patch; record in docs/TOMBSTONES.md.
+#: The batch's rule: batch while the triangle scratch (K (K + 1) / 2 planes
 #: of `n_rows` float32) fits a fixed 1 GiB device-memory budget; above it the
 #: row loop serves with K planes. The batch does the same arithmetic as the
 #: row loop (one launch instead of K); only its memory grows with K^2.
@@ -1673,8 +1665,6 @@ comptime MULTICLASS_HESSIAN_BATCH_MAX_BYTES = 1 << 30
 
 def _mc_hess_batch_takes(single_bin_dim: Int, n_rows: Int) -> Bool:
     """Whether the batched Hessian takes a MultiClass oracle this wide."""
-    comptime if LEGACY_NARROW_MC_HESS_BATCH:
-        return single_bin_dim <= MULTICLASS_HESSIAN_BATCH_MAX_CLASSES
     var tri = single_bin_dim * (single_bin_dim + 1) // 2
     return tri * max(n_rows, 1) * 4 <= MULTICLASS_HESSIAN_BATCH_MAX_BYTES
 
