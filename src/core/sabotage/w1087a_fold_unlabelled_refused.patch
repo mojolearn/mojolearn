@@ -1,12 +1,12 @@
 diff --git a/core/member_fit_handed.mojo b/core/member_fit_handed.mojo
 --- a/core/member_fit_handed.mojo
 +++ b/core/member_fit_handed.mojo
-@@ -436,7 +436,7 @@
-                 for c in range(k):  # small-loop(the classes)
-                     if classes[unsafe_offset=c] == words[unsafe_offset=i]:
-                         code = Int32(c)
--                if code < 0 and words[unsafe_offset=i] != -1:
-+                if code < 0:  # SABOTAGE w1087a-fold-unlabelled-refused: a held-out row of no label is refused by a fold that lacks a class
-                     _I32P(unsafe_from_address=outside_at)[unsafe_offset=t] = Int32(1)
-                 _I32P(unsafe_from_address=codes_at)[unsafe_offset=i] = code
-
+@@ -369,7 +369,7 @@
+             for c in range(len(held)):  # small-loop(the classes)
+                 if held[c] == words[unsafe_offset=i]:
+                     code = Int32(c)
+-            if code < 0 and words[unsafe_offset=i] != -1:
++            if code < 0:  # SABOTAGE w1087a-fold-unlabelled-refused: a held-out row of no label is refused by a fold that lacks a class
+                 self.refusal = String("eval_set contains labels outside the training vocabulary")
+                 return
+             codes.append(code)
