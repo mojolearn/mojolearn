@@ -19,6 +19,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from max.gpu.memory import AddressSpace
 
 from core.device_zero import enqueue_fill
+from core.fold_x_device import fold_x_fill, fold_x_store_into
 from x_cluster.bodies import SplitMix64
 from x_cluster.spectral_df64 import (
     SD_AMIN, SD_BAD_BASIS, SD_DONE, SD_ITER, SD_ROWS, SD_STATE_WORDS, SD_STATUS, SD_SVD_SWEEPS,
@@ -277,13 +278,15 @@ def sdk_step_kernel(
 
 
 def discretize_df64_device(
-    ctx: DeviceContext, x: List[Float32], n: Int, k: Int, seed: UInt64, max_svd_restarts: Int, n_iter_max: Int,
-    mut n_iter_out: Int,
+    ctx: DeviceContext, x_word: Int, n: Int, k: Int, seed: UInt64, max_svd_restarts: Int, n_iter_max: Int,
+    mut n_iter_out: Int, labels_there: Int,
 ) raises -> List[Int32]:
     """`discretize_df64_host` on the device: labels (n) and n_iter. One
-    upload of the embedding; the state words come home once per SD_CHUNK
-    iterations, the labels once at the end."""
-    if n < 1 or k < 1 or len(x) != n * k:
+    upload of the n x k embedding at the host address `x_word`, or (below 0,
+    lane w1144) one device copy of the slot it names; the state words come home
+    once per SD_CHUNK iterations, the labels once at the end, or stay in the
+    int32 slot `labels_there` names (below 0) and the answer is empty."""
+    if n < 1 or k < 1:
         raise Error("SpectralClustering discretize: the embedding is not n x k")
     if max_svd_restarts < 1:
         raise Error("SpectralClustering discretize: SVD did not converge")
@@ -292,9 +295,8 @@ def discretize_df64_device(
     var nk = n * k
     var kk = k * k
     var nch = sd_chunks(n)
-    var xl = x.copy()
     var dx = ctx.enqueue_create_buffer[DType.float32](nk)
-    ctx.enqueue_copy(dst_buf=dx, src_ptr=FP(unsafe_from_address=Int(xl.unsafe_ptr())))
+    fold_x_fill(ctx, dx, x_word, nk)
     var vh = ctx.enqueue_create_buffer[DType.float32](nk)
     var vl = ctx.enqueue_create_buffer[DType.float32](nk)
     var np = max(nch * kk, nch * k)
@@ -398,10 +400,13 @@ def discretize_df64_device(
         if hs[SD_DONE] != Int32(0):
             break
     n_iter_out = Int(hs[SD_ITER])
-    var labels = List[Int32](length=n, fill=Int32(0))
-    ctx.enqueue_copy(dst_ptr=IP(unsafe_from_address=Int(labels.unsafe_ptr())), src_buf=lab)
-    ctx.synchronize()
-    _ = xl^
+    var labels = List[Int32]()
+    if labels_there < 0:
+        fold_x_store_into(ctx, labels_there, lab, n)  # (waits)
+    else:
+        labels = List[Int32](length=n, fill=Int32(0))
+        ctx.enqueue_copy(dst_ptr=IP(unsafe_from_address=Int(labels.unsafe_ptr())), src_buf=lab)
+        ctx.synchronize()
     _ = dx^
     _ = vh^
     _ = vl^
@@ -518,22 +523,23 @@ def cqk_label_kernel(vh: FP, vl: FP, k_in: Int32, roth: FP, rotl: FP, lab: IP, n
         lab.unsafe_store(i, sd_label_abs_row(vh, vl, Int(k_in), roth, rotl, i))
 
 
-def cluster_qr_df64_device(ctx: DeviceContext, x: List[Float32], n: Int, k: Int) raises -> List[Int32]:
+def cluster_qr_df64_device(ctx: DeviceContext, x_word: Int, n: Int, k: Int, labels_there: Int) raises -> List[Int32]:
     """SpectralClustering assign_labels='cluster_qr' on the device in
     float-float: labels (n). One upload of the embedding, the k pivot steps
     enqueued with no read (each a grid over the n columns plus one thread for
     the pivot), then the k x k SVD in one block, the labels across the rows;
-    ONE read (the status word and the labels) at the end."""
-    if n < 1 or k < 1 or k > n or len(x) != n * k:
+    ONE read (the status word and the labels) at the end. `x_word` and
+    `labels_there` as `discretize_df64_device`'s: labels left in a slot are
+    copied there once the status word is read."""
+    if n < 1 or k < 1 or k > n:
         raise Error("SpectralClustering cluster_qr: the embedding is not n x k with k <= n")
     if n >= 1 << 31 or n * k >= 1 << 31:
         raise Error("SpectralClustering cluster_qr: the embedding exceeds the device's int32 indices")
     var nk = n * k
     var kk = k * k
     var nch = sd_chunks(n)
-    var xl = x.copy()
     var dx = ctx.enqueue_create_buffer[DType.float32](nk)
-    ctx.enqueue_copy(dst_buf=dx, src_ptr=FP(unsafe_from_address=Int(xl.unsafe_ptr())))
+    fold_x_fill(ctx, dx, x_word, nk)
     var vh = ctx.enqueue_create_buffer[DType.float32](nk)
     var vl = ctx.enqueue_create_buffer[DType.float32](nk)
     var ah = ctx.enqueue_create_buffer[DType.float32](nk)
@@ -598,12 +604,14 @@ def cluster_qr_df64_device(ctx: DeviceContext, x: List[Float32], n: Int, k: Int)
         _fp(vh), _fp(vl), Int32(k), _fp(roth), _fp(rotl), _ip(lab), Int32(n), grid_dim=_blocks(n), block_dim=SD_TPB
     )
     var hs = List[Int32](length=SD_STATE_WORDS, fill=Int32(0))
-    var labels = List[Int32](length=n, fill=Int32(0))
+    var labels = List[Int32](length=n if labels_there >= 0 else 0, fill=Int32(0))
     ctx.enqueue_copy(dst_ptr=IP(unsafe_from_address=Int(hs.unsafe_ptr())), src_buf=state)
-    ctx.enqueue_copy(dst_ptr=IP(unsafe_from_address=Int(labels.unsafe_ptr())), src_buf=lab)
+    if labels_there >= 0:
+        ctx.enqueue_copy(dst_ptr=IP(unsafe_from_address=Int(labels.unsafe_ptr())), src_buf=lab)
     ctx.synchronize()
     cq_raise_status(Int(hs[SD_STATUS]))
-    _ = xl^
+    if labels_there < 0:
+        fold_x_store_into(ctx, labels_there, lab, n)  # (waits)
     _ = dx^
     _ = vh^
     _ = vl^

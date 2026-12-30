@@ -103,12 +103,26 @@ struct SpectralPredictionState(Movable):
     var eigenvectors: List[Float32]
     var diag: List[Float32]
     var centroids: List[Float32]
+    # Where a CLUSTERING FIT leaves its answers (lane w1144; set before the fit by
+    # spectral/spectral_native_execution.mojo `fit_result`, read where the k-means runs).
+    #: below 0: the hand-off slot (core/fold_x_word.mojo) the int32 labels, or the embedding, stay in on the device; the
+    #: list of either is then empty. 0: a host list.
+    var labels_there: Int
+    var embedding_there: Int
+    #: False: another assignment labels the rows, so the k-means runs only for the centroids a kept state needs.
+    var labels_wanted: Bool
+    #: the embedding's columns, set by a device fit
+    var columns: Int
 
     def __init__(out self):
         self.eigenvalues = List[Float32]()
         self.eigenvectors = List[Float32]()
         self.diag = List[Float32]()
         self.centroids = List[Float32]()
+        self.labels_there = 0
+        self.embedding_there = 0
+        self.labels_wanted = True
+        self.columns = 0
 
 
 @fieldwise_init

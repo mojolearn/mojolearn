@@ -42,6 +42,9 @@ struct HarmonyRequest(Copyable, Movable):
 
 struct HarmonyFitResult(Movable):
     var z_corr: List[Float32]
+    # (lane w1144) read by the fit, before it answers: below 0, the word of a hand-off slot of n x d float32 words that
+    # takes the corrected embedding where it lies (`z_corr` then stays empty); 0 none
+    var z_there: Int
     var r: List[Float32]
     var y: List[Float32]
     var objective: List[Float64]
@@ -50,6 +53,7 @@ struct HarmonyFitResult(Movable):
 
     def __init__(out self):
         self.z_corr = List[Float32]()
+        self.z_there = 0
         self.r = List[Float32]()
         self.y = List[Float32]()
         self.objective = List[Float64]()

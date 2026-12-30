@@ -262,7 +262,7 @@ lock covers only mint, free and the handle lookup. Per-state scratch (the
 predicted codes, a probability cast) is grown once and reused by every later
 query of the state.
 """
-from std.memory import unsafe_memcpy
+from std.memory import ArcPointer, unsafe_memcpy
 from std.memory import bitcast
 from std.atomic import Atomic, Ordering
 from core.array_helpers_impl import class_ratio_f64
@@ -287,7 +287,8 @@ from core.member_abi import MEMBER_SEEDS_LENT
 from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_DST_PREDICT
 from core.member_abi import MEMBER_DEVICE_DST_CODES  # lane w1132b: a predict's codes in an int32 slot
 from core.member_abi import MEMBER_DEVICE_W_FIT  # a OneClassSVM fit's sample weights in one
-from core.member_predict_dst import member_call_at
+from core.member_predict_dst import MemberLeft, member_call_at
+from core.member_device_io import member_handoff_new, member_handoff_read, member_x_word  # lane w1144: `_labels_open`
 from core.member_device_io import MemberHanded, member_handoff_finite, member_handoff_route, member_word_view
 from core.member_abi import MEMBER_DEVICE_Y_FIT  # lane w1090i: a label propagation's y in a slot (`_lp_fit_bits`)
 from core.member_device_io import member_handoff_class_counts, member_handoff_mapped
@@ -801,6 +802,8 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
     var lv_threshold: Float64
     var lv_by_size: Bool
     var lv_labels: List[Int32]
+    # lane w1144: the labels a fit left in a slot of the state's own (one, or none: `lv_labels` has them; `_labels_host`)
+    var lv_there: List[ArcPointer[MemberLeft]]
     var lv_scalars: List[Float64]
     # Leiden words (kind 13, lane typed-core-L4 wave 5b); its labels, scalars [communities, quality, iterations] and
     # label order are Louvain's fields, its graph PageRank's words.
@@ -1024,6 +1027,7 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
         self.lv_threshold = 0.0
         self.lv_by_size = False
         self.lv_labels = List[Int32]()
+        self.lv_there = List[ArcPointer[MemberLeft]]()
         self.lv_scalars = List[Float64](length=3, fill=0.0)
         self.ld_iterations = -1
         self.ld_quality = 0
@@ -1092,7 +1096,8 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
 # V11 (lane w1011): `near_slot`, `near_store` (a LocalOutlierFactor tree fit's distances left on the device).
 # V12 (lane w1010): `ph_directed`, `ph_gaussian`, `ph_distances` (PhenoGraph's directed=True and jaccard=False) and
 # `ld_asym` (Leiden on an asymmetric adjacency).
-comptime _STORE = MemberStore[XNeighborsMemberSlot, "MojolearnXNeighborsMemberStoreV12", 12, "XNeighbors", _CHUNK, _INDEX_SPAN]
+# V13 (lane w1144): `lv_there` (Louvain's, Leiden's and PhenoGraph's labels left in a slot).
+comptime _STORE = MemberStore[XNeighborsMemberSlot, "MojolearnXNeighborsMemberStoreV13", 13, "XNeighbors", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[XNeighborsMemberSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -1712,12 +1717,9 @@ def _kp_folds(slot: _SlotPtr) -> Bool:
     """False only for a KernelPCA state with fit_inverse_transform=True (lane w7-core): its pre-image fit reads X's host
     words as KernelRidge's targets, which a device fold's rows are not, so it takes no device fold (MEMBER_CAN_ROW_INDEX
     clear: the caller gathers the fold's host rows, as for every kind outside `_rows_fold_kind`). One compare. A
-    KernelCenterer (lane w550-a1) keeps no rows either: the caller gathers a fold's host rows for it too. A
-    LocalOutlierFactor of algorithm='kd_tree' / 'ball_tree' (lane w833) builds its tree from host rows
-    (`neighbor_tree_build`), which a device fold's are not: it was handed a slot's word as an address. One of another
-    metric (lane w849) fits a NearestNeighbors state over host rows."""
-    if slot[].kind == XNEIGHBORS_KIND_LOF:
-        return slot[].lof_search.algorithm == NEIGHBOR_ALGORITHM_BRUTE and len(slot[].near_words) == 0
+    KernelCenterer (lane w550-a1) keeps no rows either: the caller gathers a fold's host rows for it too. (Lane w1144: a
+    LocalOutlierFactor's tree, and the NearestNeighbors state of another metric, are built from a slot as from host rows;
+    both had their folds gathered on the host.)"""
     return slot[].kind != XNEIGHBORS_KIND_KERNEL_PCA or not (slot[].kp_inverse or slot[].kp_center)
 
 
@@ -1889,8 +1891,7 @@ def _lof_fit(slot: _SlotPtr, call: _CallPtr) raises:
         # fit ends: a failure past this line cannot leave the old scores over the new tree), each row's k nearest
         # other rows come from one tree query, and the densities, scores and offset are the fit's own stages
         # (neighbors/lof_run.mojo `lof_fit_given_run`). Once per fit.
-        if not host_all_finite_f32(_F32P(unsafe_from_address=call[].x.data), rows * features):
-            admitted_finite_refuse(1, estimator)
+        _lof_rows_finite(call, estimator)  # (lane w1144: host rows, or a slot's, tested where they lie)
         var leaf = Int(_lof_opt(call, _LOF_OPTION_LEAF_SIZE, 30.0))
         if leaf < 1:
             raise Error("ValueError: leaf_size must be >= 1, got " + String(leaf))
@@ -1918,8 +1919,7 @@ def _lof_fit(slot: _SlotPtr, call: _CallPtr) raises:
         _ = ids_slot^  # the stages returned: each one's copy out of a slot was waited for inside it
     elif len(slot[].near_words) > 0 and k >= 1:
         # lane w849: another metric's neighbours, then the same stages. A refused refit leaves the last good fit
-        if not host_all_finite_f32(_F32P(unsafe_from_address=call[].x.data), rows * features):
-            admitted_finite_refuse(1, estimator)
+        _lof_rows_finite(call, estimator)
         near = _near_fit(slot, call, call[].x.data, rows, features)
         try:
             var ids = _near_search(call, near, 0, rows, features, k, request.distances)
@@ -2104,8 +2104,8 @@ def _near_free(state: Int):
 
 
 def _near_fit(slot: _SlotPtr, call: _CallPtr, x: Int, rows: Int, features: Int) raises -> Int:
-    """A new NearestNeighbors state of this metric over the `rows` at `x`, borrowed as this state borrows them. The
-    caller frees it."""
+    """A new NearestNeighbors state of this metric over the `rows` at `x`, borrowed as this state borrows them; `x` a
+    slot's word (lane w1144): it keeps a device copy of its own. The caller frees it."""
     var words = slot[].near_words.copy()
     var inner = _near_member(call, 0)
     inner.params = Int(words.unsafe_ptr())
@@ -2113,7 +2113,7 @@ def _near_fit(slot: _SlotPtr, call: _CallPtr, x: Int, rows: Int, features: Int) 
     _ = member_call(_near_ref(), MEMBER_OP_NEW, inner)
     _ = len(words)  # read through the address above
     try:
-        inner.x = MemberMatrix(x, rows, features, MEMBER_F32)
+        inner.x = member_word_view(x, rows, features)
         var leaf = List[Float64](length=1, fill=_lof_opt(call, _LOF_OPTION_LEAF_SIZE, 30.0))
         inner.flags = MEMBER_FIT_OPTIONS
         inner.params = Int(leaf.unsafe_ptr())
@@ -2592,15 +2592,32 @@ def _oc_query(slot: _SlotPtr, call: _CallPtr, result: Int, what: String) raises:
         request.reference_rows = supports
     if offset and request.path != OC_QUERY_FUSED_LABELS:
         request.offset = slot[].oc_rho
-    if request.path != OC_QUERY_FUSED_LABELS and (offset or request.path != OC_QUERY_KERNEL_PRODUCT):
-        call[].came_home()  # the scores before the offset, or the kernel matrix before the product
+    # the steps between the operations: the kernel matrix before the product, the scores before the offset, the decision
+    # before its sign. (lane w1144) Of rows in a slot answered into one they stay in slots of this call's own
+    var gram = HandedSlot()
+    var scores = HandedSlot()
+    var decision = HandedSlot()
+    var product = request.path == OC_QUERY_KERNEL_PRODUCT
+    if request.path != OC_QUERY_FUSED_LABELS and (offset or not product):
+        if call[].x.data < 0 and call[].dst.data < 0:
+            if not product:
+                _ = gram.make(call[].route, rows, max(supports, 1))
+            if offset:
+                _ = scores.make(call[].route, rows, 1)
+            if labels:
+                _ = decision.make(call[].route, rows, 1)
+        else:
+            call[].came_home()
     var driver = XnDriver(call[].route.entry.call)
     if labels:
-        oc_labels_run(driver, request, call[].dst.data)
+        oc_labels_run(driver, request, call[].dst.data, gram.word(), scores.word(), decision.word())
     elif offset:
-        oc_decision_run(driver, request, call[].dst.data)
+        oc_decision_run(driver, request, call[].dst.data, gram.word(), scores.word())
     else:
-        oc_query_run(driver, request, call[].dst.data)
+        oc_query_run(driver, request, call[].dst.data, gram.word())
+    _ = gram.given()  # (each slot is read by the operations above: `HandedSlot` frees it when this value ends)
+    _ = scores.given()
+    _ = decision.given()
 
 
 def _oc_export(slot: _SlotPtr, call: _CallPtr) raises:
@@ -4055,6 +4072,37 @@ def _pr_import(slot: _SlotPtr, call: _CallPtr) raises:
 # ------------------------------------------------------------ Louvain
 
 
+def _labels_open(slot: _SlotPtr, call: _CallPtr, n: Int, mut raw: HandedSlot) raises -> Int:
+    """Where a Louvain, Leiden or PhenoGraph fit writes its labels: the state's host words, or (lane w1144) the word of a
+    slot of the state's own when the caller wants them in one (`call.dst`, cluster/graph_member.mojo `_inner_fit`), with
+    `raw` the slot between the clustering and its renumbering. One compare for a fit into host words."""
+    slot[].lv_there = List[ArcPointer[MemberLeft]]()
+    if call[].dst.data >= 0:
+        slot[].lv_labels = List[Int32](length=max(n, 1), fill=Int32(0))
+        return Int(slot[].lv_labels.unsafe_ptr())
+    slot[].lv_labels = List[Int32]()
+    _ = raw.make(call[].route, n, 1)
+    slot[].lv_there.append(ArcPointer(MemberLeft(member_handoff_new(call[].route, n, 1, MEMBER_I32))))
+    return member_x_word(slot[].lv_there[0][].slot.view())
+
+
+def _labels_answer(slot: _SlotPtr, call: _CallPtr, n: Int) raises:
+    """The state's labels into the slot the caller gave: one device copy of 32-bit words."""
+    if len(slot[].lv_there) > 0:
+        member_handoff_columns(call[].route, slot[].lv_there[0][].slot.view(), member_identity_columns(1),
+                               member_word_view(call[].dst.data, n, 1), 0, 1.0)
+
+
+def _labels_host(slot: _SlotPtr) raises:
+    """THE KEPT LABELS read home at their first host reader, once a fit, counted; one compare for host ones."""
+    if len(slot[].lv_there) == 0:
+        return
+    var words = List[Int32](length=max(slot[].rows, 1), fill=Int32(0))
+    member_handoff_read(slot[].lv_there[0][].slot, Int(words.unsafe_ptr()))
+    slot[].lv_labels = words^
+    slot[].lv_there = List[ArcPointer[MemberLeft]]()
+
+
 def _lv_fit(slot: _SlotPtr, call: _CallPtr) raises:
     """`Louvain.fit(A)` (lane typed-core-L4 wave 5b; bindings/neighbors_graph_native_door.mojo `_louvain_fit`'s
     RUN, moved): the aggregation levels as one resident operation (neighbors/graph_fit_run.mojo `louvain_fit_run`,
@@ -4076,15 +4124,15 @@ def _lv_fit(slot: _SlotPtr, call: _CallPtr) raises:
             raise Error("mojolearn: Louvain takes a square adjacency matrix, one row and one column a node")
         adjacency = call[].x.data
     slot[].fitted = False
-    slot[].lv_labels = List[Int32](length=max(n, 1), fill=Int32(0))
-    var labels = Int(slot[].lv_labels.unsafe_ptr())
+    var raw = HandedSlot()  # (what the clustering hands the renumbering, of a fit whose labels stay on the device)
+    var labels = _labels_open(slot, call, n, raw)
     var driver = XnDriver(call[].route.entry.call)
     if slot[].kind == XNEIGHBORS_KIND_LEIDEN:
         # Leiden (kind 13, bindings/neighbors_graph_native_door.mojo `_leiden_fit`'s RUN, moved): the same request.
         var leiden = leiden_fit_run(driver, LeidenRequest(slot[].pr_csr, slot[].pr_indptr if slot[].pr_csr else 0,
             slot[].pr_indices if slot[].pr_csr else 0, slot[].pr_vals if slot[].pr_csr else 0,
             slot[].pr_nnz if slot[].pr_csr else 0, adjacency, labels, n, slot[].ld_iterations, slot[].ld_quality,
-            slot[].ld_seed, slot[].ld_resolution), _graph_history(call), slot[].ld_asym)
+            slot[].ld_seed, slot[].ld_resolution), _graph_history(call), slot[].ld_asym, raw.word())
         if slot[].lv_by_size:
             size_relabel_run(driver, labels, n, leiden.communities)
         slot[].lv_scalars[0] = Float64(leiden.communities)
@@ -4095,12 +4143,14 @@ def _lv_fit(slot: _SlotPtr, call: _CallPtr) raises:
             slot[].pr_indices if slot[].pr_csr else 0, slot[].pr_vals if slot[].pr_csr else 0,
             slot[].pr_nnz if slot[].pr_csr else 0, adjacency, labels, n,
             slot[].lv_max_level, slot[].lv_resolution, slot[].lv_threshold)
-        var outcome = louvain_fit_run(driver, request, _graph_history(call))
+        var outcome = louvain_fit_run(driver, request, _graph_history(call), raw_at=raw.word())
         if slot[].lv_by_size:
             size_relabel_run(driver, request.labels, n, outcome.communities)
         slot[].lv_scalars[0] = Float64(outcome.communities)
         slot[].lv_scalars[1] = outcome.modularity
         slot[].lv_scalars[2] = outcome.levels
+    _ = raw.given()  # read by the operations above
+    _labels_answer(slot, call, n)
     slot[].rows = n
     slot[].features = n
     slot[].fitted = True
@@ -4115,6 +4165,7 @@ def _lv_export(slot: _SlotPtr, call: _CallPtr) raises:
             raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a Louvain member has two fitted blocks")
         block = LV_BLOCK_LABELS + block
     if block == LV_BLOCK_LABELS:
+        _labels_host(slot)
         call[].dst = MemberMatrix(Int(slot[].lv_labels.unsafe_ptr()), 1, len(slot[].lv_labels), MEMBER_I32)
     elif block == LV_BLOCK_SCALARS:
         call[].dst = MemberMatrix(Int(slot[].lv_scalars.unsafe_ptr()), 1, 3, MEMBER_F64)
@@ -4133,6 +4184,7 @@ def _lv_import(slot: _SlotPtr, call: _CallPtr) raises:
     if block == LV_BLOCK_LABELS:
         _dense(call[].x, MEMBER_I32, "labels_", estimator)
         slot[].fitted = False
+        slot[].lv_there = List[ArcPointer[MemberLeft]]()
         slot[].lv_labels = List[Int32](length=max(count, 1), fill=Int32(0))
         unsafe_memcpy(dest=slot[].lv_labels.unsafe_ptr(), src=_I32P(unsafe_from_address=call[].x.data), count=count)
         slot[].rows = count
@@ -4188,7 +4240,9 @@ def _ph_fit(slot: _SlotPtr, call: _CallPtr) raises:
     var apart = List[Float32]()
     var searched = not slot[].pr_csr and len(slot[].near_words) > 0
     if searched:
-        if not host_all_finite_f32(_F32P(unsafe_from_address=x), n * d):
+        var finite = member_handoff_finite(call[].route, member_word_view(x, n, d)) if x < 0 else (
+            host_all_finite_f32(_F32P(unsafe_from_address=x), n * d))
+        if not finite:
             call[].value = 1.0
             return
         apart = List[Float32](length=n * slot[].ph_k, fill=Float32(0))
@@ -4199,21 +4253,32 @@ def _ph_fit(slot: _SlotPtr, call: _CallPtr) raises:
             _near_free(near)
             raise error^
         _near_free(near)
-    slot[].lv_labels = List[Int32](length=max(n, 1), fill=Int32(0))
+    var raw = HandedSlot()
+    var labels = _labels_open(slot, call, n, raw)
+    # (lane w1144) of rows in a slot, the exact search's neighbours and distances go to the graph operation in slots too
+    var near_ids = HandedSlot()
+    var near_apart = HandedSlot()
+    if x < 0 and not searched:
+        _ = near_ids.make(call[].route, n, slot[].ph_k)
+        _ = near_apart.make(call[].route, n, slot[].ph_k)
     slot[].ph_indptr = List[Int32](length=n + 1, fill=Int32(0))
     var indices = slot[].pr_indices if slot[].pr_csr else (Int(ids.unsafe_ptr()) if searched else 0)
     var distances = slot[].ph_distances if slot[].pr_csr else (Int(apart.unsafe_ptr()) if searched else 0)
     var outcome = phenograph_run(XnDriver(call[].route.entry.call), PhenographRequest(0 if searched else x, d,
         slot[].ph_k, slot[].pr_indptr if slot[].pr_csr else 0, indices,
         slot[].pr_nnz if slot[].pr_csr else len(ids), n, Int(slot[].ph_indptr.unsafe_ptr()),
-        Int(slot[].lv_labels.unsafe_ptr()), slot[].ph_prune, slot[].ph_algo, slot[].ph_weighted, slot[].ld_resolution,
+        labels, slot[].ph_prune, slot[].ph_algo, slot[].ph_weighted, slot[].ld_resolution,
         slot[].lv_threshold, slot[].ld_iterations, slot[].ld_quality, slot[].ld_seed, slot[].ph_min_size),
-        slot[].ph_directed, slot[].ph_gaussian, distances, searched)
+        slot[].ph_directed, slot[].ph_gaussian, distances, searched, near_ids.word(), near_apart.word(), raw.word())
+    _ = raw.given()  # (the slots are read by the operations above: each is freed when its value ends)
+    _ = near_ids.given()
+    _ = near_apart.given()
     _ = len(ids)  # the neighbours and their distances are read by the graph operation through their addresses
     _ = len(apart)
     call[].value = Float64(outcome.status)
     if outcome.status != 0:
         return
+    _labels_answer(slot, call, n)
     swap(slot[].ph_indices, outcome.indices)
     swap(slot[].ph_data, outcome.data)
     slot[].ph_nnz = outcome.nnz
@@ -4235,6 +4300,7 @@ def _ph_export(slot: _SlotPtr, call: _CallPtr) raises:
             raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a PhenoGraph member has five fitted blocks")
         block = PH_BLOCK_LABELS + block
     if block == PH_BLOCK_LABELS:
+        _labels_host(slot)
         call[].dst = MemberMatrix(Int(slot[].lv_labels.unsafe_ptr()), 1, len(slot[].lv_labels), MEMBER_I32)
     elif block == PH_BLOCK_INDPTR:
         call[].dst = MemberMatrix(Int(slot[].ph_indptr.unsafe_ptr()), 1, len(slot[].ph_indptr), MEMBER_I32)
@@ -4294,6 +4360,7 @@ def _ph_import(slot: _SlotPtr, call: _CallPtr) raises:
     var block = call[].block
     slot[].fitted = False
     if block == PH_BLOCK_LABELS:
+        slot[].lv_there = List[ArcPointer[MemberLeft]]()
         slot[].lv_labels = _graph_i32(call[].x, "labels_", estimator)
     elif block == PH_BLOCK_INDPTR:
         slot[].ph_indptr = _graph_i32(call[].x, "the graph's indptr", estimator)
@@ -4950,12 +5017,12 @@ def _transformer_bits(slot: _SlotPtr, call: _CallPtr) -> Int:
     X; the two that keep the fit's rows, a KernelPCA and a KNNImputer without a masked copy, keep a device copy of them
     (`_handed_fit_kept`; audit w1042a: they were fitted on host rows, which they borrow); a KernelPCA's fit with
     fit_inverse_transform=True hands that copy to its pre-image ridge as the targets (`_kp_fit_inverse`).
-    SkewedChi2Sampler's one-call `fast` form reads host words: none."""
+    SkewedChi2Sampler's one-call `fast` form reads and writes a slot too (x_neighbors/kfeat_dev.mojo, lane w1144)."""
     var kind = slot[].kind
     if (kind != XNEIGHBORS_KIND_KERNEL_PCA and kind != XNEIGHBORS_KIND_PCS and kind != XNEIGHBORS_KIND_ACHI2
             and kind != XNEIGHBORS_KIND_SCHI2 and kind != XNEIGHBORS_KIND_IMPUTER):
         return 0
-    if (kind == XNEIGHBORS_KIND_SCHI2 and slot[].sc_lazy) or not member_handoff_route(call[].route):
+    if not member_handoff_route(call[].route):
         return 0
     return MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_TRANSFORM | MEMBER_DEVICE_DST_TRANSFORM
 
@@ -4973,19 +5040,18 @@ def _lp_fit_bits(slot: _SlotPtr, call: _CallPtr) -> Int:
 
 
 def _fit_x_bits(slot: _SlotPtr, call: _CallPtr) -> Int:
-    """MEMBER_DEVICE_X_FIT of a NearestCentroid, a LocalOutlierFactor by brute force and a OneClassSVM (lane w1132) on a GPU
+    """MEMBER_DEVICE_X_FIT of a NearestCentroid, a LocalOutlierFactor by any search and a OneClassSVM (lane w1132) on a GPU
     route with the hand-off store: their fits read X through the ops' uploads alone, as a fold's fit does (`_nc_fold_op`,
     `_rows_fold_op`). A LocalOutlierFactor keeps a device copy of the rows (`_handed_fit_kept`); the other two keep words of
-    their own. Not a precomputed kernel, whose support columns are read on the
-    host. A few compares, once per capability question and per fit given a slot."""
+    their own. A precomputed kernel's matrix too (lane w1144): the solve and the support columns' take read it through the
+    same uploads (x_neighbors/ocsvm_dev.mojo `op_ocsvm`, x_neighbors/device_ops.mojo `op_take_cols`), and its fit keeps no
+    row of it. A few compares, once per capability question and per fit given a slot."""
     var kind = slot[].kind
     if kind == XNEIGHBORS_KIND_SVGP:
         # (lane w1132b) its two ops, the inducing rows' gather and the variational fit, put X and y up through `_buf` and
         # `_up_direct` (x_neighbors/iter_device.mojo), which take a slot's word; the state keeps words of its own
         return MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_Y_FIT if member_handoff_route(call[].route) else 0
-    if (not _fold_kind(kind) and kind != XNEIGHBORS_KIND_LOF and kind != XNEIGHBORS_KIND_OCSVM) or (
-            kind == XNEIGHBORS_KIND_LOF and not _kp_folds(slot)) or (
-            kind == XNEIGHBORS_KIND_OCSVM and slot[].oc_precomputed):
+    if not _fold_kind(kind) and kind != XNEIGHBORS_KIND_LOF and kind != XNEIGHBORS_KIND_OCSVM:
         return 0
     if _fold_bits(call) == 0 or not member_handoff_route(call[].route):
         return 0

@@ -1220,6 +1220,9 @@ def host_spectral_fit_predict_graph_keep(
     embedding_out.clear()
     for i in range(len(res.embedding)):
         embedding_out.append(res.embedding[i])
+    labels.clear()
+    if not state.labels_wanted and not keep:
+        return n_out  # (lane w1144) as the device's `_cluster_embedding`: another assignment labels the rows
     var n_features = n_out
     var sum_scale = host_plan_sum_scale(embedding_out, n_samples, n_features)
     var weight_scale = choose_scale(Float64(n_samples), n_samples)
@@ -1236,6 +1239,8 @@ def host_spectral_fit_predict_graph_keep(
     )
     if keep:
         state.centroids = centroids.copy()
+    if not state.labels_wanted:
+        return n_out
     # kmeans::fit_predict's fresh assignment, with the row norms
     # spectral.mojo computes (take_sqrt 0, the L2 expanded metric)
     var x_norm = host_row_norms(embedding_out, n_samples, n_features, False)
@@ -1245,7 +1250,6 @@ def host_spectral_fit_predict_graph_keep(
         embedding_out, n_samples, x_norm, centroids, n_clusters, c_norm,
         n_features, False, u_labels, min_dist,
     )
-    labels.clear()
     for i in range(n_samples):
         labels.append(Int32(u_labels[i]))
     return n_out

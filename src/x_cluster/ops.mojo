@@ -362,18 +362,22 @@ trait ClusterOps(KmeansPlusPlusOps):
         ...
 
     def spectral_discretize(
-        mut self, x: List[Float32], n: Int, k: Int, seed: UInt64, max_svd_restarts: Int, n_iter_max: Int,
-        mut n_iter: Int,
+        mut self, x_word: Int, n: Int, k: Int, seed: UInt64, max_svd_restarts: Int, n_iter_max: Int,
+        mut n_iter: Int, labels_there: Int,
     ) raises -> List[Int32]:
-        """SpectralClustering's discretize labels of the n x k embedding x in
-        float-float (x_cluster/spectral_df64.mojo): the device driver on the
-        GPU binding, its host column on the host binding; n_iter set."""
+        """SpectralClustering's discretize labels of the n x k embedding at
+        `x_word` in float-float (x_cluster/spectral_df64.mojo): the device
+        driver on the GPU binding, its host column on the host binding; n_iter
+        set. (lane w1144) `x_word`: a host address, or the negative word of a
+        slot (core/fold_x_word.mojo) on the GPU binding; `labels_there`: below 0
+        the int32 slot the labels are left in, and the answer is empty."""
         ...
 
-    def spectral_cluster_qr(mut self, x: List[Float32], n: Int, k: Int) raises -> List[Int32]:
-        """SpectralClustering's cluster_qr labels of the n x k embedding x in
-        float-float (x_cluster/spectral_df64.mojo): the device driver on the
-        GPU binding, its host column on the host binding."""
+    def spectral_cluster_qr(mut self, x_word: Int, n: Int, k: Int, labels_there: Int) raises -> List[Int32]:
+        """SpectralClustering's cluster_qr labels of the n x k embedding at
+        `x_word` in float-float (x_cluster/spectral_df64.mojo): the device
+        driver on the GPU binding, its host column on the host binding. The two
+        words as `spectral_discretize`'s."""
         ...
 
     def fast_device(self) -> Bool:

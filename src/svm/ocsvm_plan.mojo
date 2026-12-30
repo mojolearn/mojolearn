@@ -59,8 +59,9 @@ def oc_take_rows_into(driver: XnDriver, x: Int, source_rows: Int, columns: Int,
 
 
 def oc_take_cols(driver: XnDriver, x: Int, rows: Int, source_columns: Int,
-    indices: Int, count: Int) raises -> OcMatrix:
-    var result = OcMatrix(rows, count, 0, True)
+    indices: Int, count: Int, into: Int = 0) raises -> OcMatrix:
+    """(lane w1144) `into`: the word of a slot the caller owns, which the matrix then names (`oc_kernel` the same)."""
+    var result = OcMatrix(rows, count, into, into == 0)
     var a: Array[Int, 3] = [x, indices, result.address()]
     var p: Array[Int, 3] = [rows, source_columns, count]
     var f: Array[Float64, 0] = []
@@ -70,8 +71,8 @@ def oc_take_cols(driver: XnDriver, x: Int, rows: Int, source_columns: Int,
 
 
 def oc_kernel(driver: XnDriver, lhs: Int, rhs: Int, rows: Int, references: Int,
-    features: Int, kernel: Int, degree: Int, gamma: Float64, coef0: Float64) raises -> OcMatrix:
-    var result = OcMatrix(rows, references, 0, True)
+    features: Int, kernel: Int, degree: Int, gamma: Float64, coef0: Float64, into: Int = 0) raises -> OcMatrix:
+    var result = OcMatrix(rows, references, into, into == 0)
     var a: Array[Int, 3] = [lhs, rhs, result.address()]
     var p: Array[Int, 5] = [rows, references, features, kernel, degree]
     var f: Array[Float64, 2] = [Float64(Float32(gamma)), Float64(Float32(coef0))]

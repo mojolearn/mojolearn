@@ -59,8 +59,8 @@ def harmony_run[O: ClusterOps](mut ops: O, aa: Int, pp: Int, ff: Int, z_slot: In
                       src=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=_word(aa, 5)), count=nb)
     var params = HarmonyParams(n, d, k, c, nb, _word(pp, 5), _word(pp, 6), UInt64(_word(pp, 7)), _real(ff, 0),
                                _real(ff, 1), _real(ff, 2), _real(ff, 3), _real(ff, 4), theta^, lamb^, reflev^)
-    var fitted = harmony_fit(ops, z, codes, offsets, params, z_slot)
     var dst = MutPointer[HarmonyFitResult, MutUntrackedOrigin](unsafe_from_address=_word(aa, 6))
+    var fitted = harmony_fit(ops, z, codes, offsets, params, z_slot, dst[].z_there)
     dst[] = fitted^
     _ = z^
     _ = codes^

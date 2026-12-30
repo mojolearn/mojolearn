@@ -1,0 +1,12 @@
+diff --git a/cluster/graph_member.mojo b/cluster/graph_member.mojo
+--- a/cluster/graph_member.mojo
++++ b/cluster/graph_member.mojo
+@@ -613,7 +613,7 @@
+         var value = bitcast[DType.float64](values[c])
+         if not (value >= -2147483648.0 and value <= 2147483647.0):
+             return False
+-        table.append(Int32(Int(value)))
++        table.append(Int32(len(values) - 1 - c))  # SABOTAGE w1144-slot-groups-reversed: the last group is 0
+     member_handoff_recoded(codes.slot, table)
+     held.append(codes^)
+     return True

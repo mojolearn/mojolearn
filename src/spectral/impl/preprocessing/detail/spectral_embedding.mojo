@@ -53,6 +53,7 @@ from max.gpu import block_dim, block_idx, thread_idx
 from std.math import isfinite
 from max.gpu.host import DeviceBuffer, DeviceContext
 
+from core.fold_x_device import fold_x_store_into  # lane w1144: `_embedding_answer`
 from core.identity_trace import IdentityTrace
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, ftz
 from std.sys.compile import is_defined
@@ -138,6 +139,9 @@ struct SpectralEmbeddingParams(Copyable, Movable):
     var seed: UInt64
     #: SPECTRAL_SOLVER_* (lane w709): the eigensolver and the sign rule
     var solver: Int
+    #: (lane w1144) the word of a hand-off slot of n_samples x n_out words that takes the embedding on the device
+    #: (`_embedding_answer`); 0, unless the caller sets it: the embedding comes home
+    var answer_there: Int
 
     def __init__(out self, *, n_components: Int, n_neighbors: Int, norm_laplacian: Bool, drop_first: Bool,
                  tolerance: Float32, has_seed: Bool, seed: UInt64, solver: Int = SPECTRAL_SOLVER_RAW):
@@ -149,6 +153,7 @@ struct SpectralEmbeddingParams(Copyable, Movable):
         self.has_seed = has_seed
         self.seed = seed
         self.solver = solver
+        self.answer_there = 0
 
     @staticmethod
     def default_with(n_components: Int, n_neighbors: Int) -> Self:
@@ -452,6 +457,19 @@ def compute_eigenpairs(
     )
 
 
+def _embedding_answer(ctx: DeviceContext, params: SpectralEmbeddingParams, mut d_emb: DeviceBuffer[DType.float32],
+                      count: Int, mut embedding: List[Float32]) raises:
+    """The finished embedding's `count` words: their ONE download, or (`params.answer_there`) one copy into the caller's
+    hand-off slot, and `embedding` is then empty. Waits either way."""
+    embedding.clear()
+    if count <= 0:
+        return
+    if params.answer_there < 0:
+        fold_x_store_into(ctx, params.answer_there, d_emb, count)
+        return
+    embedding = download_f32(ctx, d_emb, count)
+
+
 def compute_eigenpairs_keep(
     ctx: DeviceContext,
     params: SpectralEmbeddingParams,
@@ -473,9 +491,7 @@ def compute_eigenpairs_keep(
         ctx, params, n_samples, laplacian, diagonal, d_emb, state, keep, trace,
         lanczos_tpb, scratch_pad, scratch_poison,
     )
-    embedding.clear()
-    if n_out > 0:
-        embedding = download_f32(ctx, d_emb, n_samples * n_out)
+    _embedding_answer(ctx, params, d_emb, n_samples * n_out, embedding)
     _ = d_emb^
     trace.record_list_f32("spectral.embedding", embedding)
     return n_out
@@ -750,9 +766,7 @@ def transform_graph_keep(
         ctx, params, connectivity_graph, d_emb, state, keep, trace,
         laplacian_tpb, lanczos_tpb, scratch_pad, scratch_poison,
     )
-    embedding.clear()
-    if n_out > 0:
-        embedding = download_f32(ctx, d_emb, connectivity_graph.n * n_out)
+    _embedding_answer(ctx, params, d_emb, connectivity_graph.n * n_out, embedding)
     _ = d_emb^
     trace.record_list_f32("spectral.embedding", embedding)
     return n_out

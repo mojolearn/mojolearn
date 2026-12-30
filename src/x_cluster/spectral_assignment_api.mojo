@@ -44,22 +44,21 @@ struct SpectralAssignmentOutput(Movable):
 
 trait SpectralAssignmentBackend:
     @staticmethod
-    def execute(source: Int, count: Int, ints: List[Int], floats: List[Float64]) raises -> ClusterOut: ...
+    def execute(source: Int, count: Int, ints: List[Int], labels_there: Int) raises -> ClusterOut: ...
 
 
 def spectral_assign_native_v1[B: SpectralAssignmentBackend](operation: Int,
     aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int,
     context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     try:
-        if result == 0 or operation != 0 or na != 2 or np != 7 or nf != 0 or aa == 0 or pp == 0:
-            raise Error("Spectral assignment native ABI: requires two addresses and seven integers")
+        if result == 0 or operation != 0 or na != 3 or np != 7 or nf != 0 or aa == 0 or pp == 0:
+            raise Error("Spectral assignment native ABI: requires three addresses and seven integers")
         var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
         var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
         if a[unsafe_offset=1] == 0:
             raise Error("Spectral assignment native ABI: missing output owner")
         var ints: List[Int] = [p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], p[unsafe_offset=4], p[unsafe_offset=5], p[unsafe_offset=6]]
-        var floats: List[Float64] = [0.0]
-        var raw = B.execute(a[unsafe_offset=0], p[unsafe_offset=0], ints, floats)
+        var raw = B.execute(a[unsafe_offset=0], p[unsafe_offset=0], ints, a[unsafe_offset=2])
         if len(raw.f) != 0 or len(raw.i) != 1 or len(raw.s) != 1:
             raise Error("Spectral assignment native ABI: invalid result slots")
         var value = SpectralAssignmentResult()
@@ -77,8 +76,11 @@ def spectral_assign_native_v1[B: SpectralAssignmentBackend](operation: Int,
 struct SpectralAssignmentDriver(Copyable, Movable):
     var entry: NativeDescriptorCall
 
-    def assign(self, request: SpectralAssignmentRequest, mut output: SpectralAssignmentOutput) raises:
-        var a: Array[Int, 2] = [request.source, output.address()]
+    def assign(self, request: SpectralAssignmentRequest, mut output: SpectralAssignmentOutput,
+               labels_there: Int = 0) raises:
+        """The labels of the embedding at `request.source` (a host address, or a slot's negative word: core/fold_x_word.mojo)
+        in `output`, or (lane w1144; `labels_there` below 0) left in that int32 slot, `output`'s labels then empty."""
+        var a: Array[Int, 3] = [request.source, output.address(), labels_there]
         var p: Array[Int, 7] = [request.count, request.rows, request.components,
             request.method, request.seed, request.restarts, request.iterations]
         var f: Array[Float64, 0] = []

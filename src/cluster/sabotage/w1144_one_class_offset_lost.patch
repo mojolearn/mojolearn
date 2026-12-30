@@ -1,0 +1,12 @@
+diff --git a/cluster/xneighbors_member.mojo b/cluster/xneighbors_member.mojo
+--- a/cluster/xneighbors_member.mojo
++++ b/cluster/xneighbors_member.mojo
+@@ -2606,7 +2606,7 @@
+     var driver = XnDriver(call[].route.entry.call)
+     if labels:
+         oc_labels_run(driver, request, call[].dst.data, gram.word(), scores.word(), decision.word())
+-    elif offset:
++    elif offset and not scores.given():  # SABOTAGE w1144-one-class-offset-lost: a slot takes the scores
+         oc_decision_run(driver, request, call[].dst.data, gram.word(), scores.word())
+     else:
+         oc_query_run(driver, request, call[].dst.data, gram.word())

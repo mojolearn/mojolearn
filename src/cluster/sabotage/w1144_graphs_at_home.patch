@@ -1,0 +1,12 @@
+diff --git a/cluster/graph_member.mojo b/cluster/graph_member.mojo
+--- a/cluster/graph_member.mojo
++++ b/cluster/graph_member.mojo
+@@ -851,7 +851,7 @@
+     var bits = MEMBER_CAN_FIT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT
+     if not member_handoff_route(call[].route):
+         return bits
+-    bits |= MEMBER_DEVICE_X_FIT
++    # SABOTAGE w1144-graphs-at-home: no graph is read on the device
+     if graph_kind_labels(kind):
+         bits |= MEMBER_DEVICE_DST_CODES
+     if kind == GRAPH_KIND_PAGA:

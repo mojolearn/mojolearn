@@ -2,8 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE SPECTRAL LABEL ASSIGNMENT ENTRY OF THIS COLUMN, HANDED OUT (lane w1083, 2026-12-28). SpectralClustering's
 assign_labels 'discretize' and 'cluster_qr' are an operation of the x_cluster entry
-(x_cluster/spectral_assignment_api.mojo `spectral_assign_native_v1` over `cluster_host_execute` /
-`cluster_device_execute`), whose dispatcher holds every x_cluster fit. The Spectral route
+(x_cluster/spectral_assignment_api.mojo `spectral_assign_native_v1` over x_cluster/entries.mojo
+`spectral_assign_entry`), whose module holds every x_cluster fit. The Spectral route
 (spectral/member_route_rows_spectral.mojo, its `third`) named it by import, so the spectral unit compiled MiniBatchKMeans,
 BisectingKMeans, MeanShift, OPTICS, AffinityPropagation, BayesianGaussianMixture and the agglomerative trees for one
 operation. In the single library this is the entry itself, inlined (@always_inline: the value the row took from its

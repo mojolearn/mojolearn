@@ -126,7 +126,7 @@ NATURE here: the store's bookkeeping and the two block copies (memcpy); the
 layout and the transform are the entry's own parallel work.
 """
 from std.sys.info import size_of
-from std.memory import unsafe_memcpy, unsafe_memset_zero
+from std.memory import ArcPointer, unsafe_memcpy, unsafe_memset_zero
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM,
@@ -138,9 +138,16 @@ from core.member_abi import (
 from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_GIL_FREE, MEMBER_SEEDS_LENT
 from core.member_abi import MEMBER_DEVICE_DST_TRANSFORM  # audit w1042a: `_embedding_out`, `_transform_rows`
 from core.member_device_io import (
-    member_handoff_finite, member_handoff_route, member_handoff_write_list, member_is_handoff, member_word_view,
+    member_handoff_finite, member_handoff_read_view, member_handoff_route, member_handoff_write_list, member_is_handoff,
+    member_word_view,
 )
-from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_TRANSFORM
+from core.member_device_io import (  # lane w1144: `_target_there`, `_target_home`
+    MemberHandoff, member_handoff_columns, member_handoff_free, member_handoff_mapped, member_handoff_new, member_handoff_read,
+    member_handoff_home, member_identity_columns, member_words_view, member_x_word, member_y_floats,
+)
+from core.member_handed_y import handed_labels_unlabeled
+from core.member_predict_dst import MemberLeft
+from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_Y_FIT
 from core.prep_entry_table import xp_transport_call
 from core.transport_abi import XP_DEV_ADOPT
 from core.member_handed_dst import MemberHandedDst
@@ -429,6 +436,10 @@ struct ManifoldMemberSlot(Copyable, Movable, Defaultable):
     # free; empty otherwise (a fit that does not ask keeps and computes nothing for them)
     var rad_orig: List[Float32]
     var rad_emb: List[Float32]
+    # lane w1144: a fit's y that came in a slot (none or one: `_target_there`), which `target_addr` names by its word until a
+    # reader of host words brings it home (`_target_home`); `target_next` the coming fit's, as `codes_next`
+    var target_there: List[ArcPointer[MemberLeft]]
+    var target_next: List[ArcPointer[MemberLeft]]
 
     def __init__(out self):
         self.fitted = False
@@ -458,6 +469,8 @@ struct ManifoldMemberSlot(Copyable, Movable, Defaultable):
         self.rhos = List[Float32]()
         self.rad_orig = List[Float32]()
         self.rad_emb = List[Float32]()
+        self.target_there = List[ArcPointer[MemberLeft]]()
+        self.target_next = List[ArcPointer[MemberLeft]]()
 
 
 # THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
@@ -474,7 +487,8 @@ struct ManifoldMemberSlot(Copyable, Movable, Defaultable):
 # V8 / 8 (lane w530-t16): the slot gained the graph's `knn_indices`, `knn_dists`, `sigmas` and `rhos`; name and version
 # moved together.
 # V9 / 9 (lane w1008): the slot gained `rad_orig` and `rad_emb`; name and version moved together.
-comptime _STORE = MemberStore[ManifoldMemberSlot, "MojolearnManifoldMemberStoreV9", 9, "UMAP", _CHUNK, _INDEX_SPAN]
+# V10 / 10 (lane w1144): the slot gained `target_there` and `target_next`; name and version moved together.
+comptime _STORE = MemberStore[ManifoldMemberSlot, "MojolearnManifoldMemberStoreV10", 10, "UMAP", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[ManifoldMemberSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -502,6 +516,7 @@ def _drop_graph(slot: _SlotPtr):
     slot[].target = List[Float32]()
     slot[].target_addr = 0
     slot[].target_rows = 0
+    slot[].target_there = List[ArcPointer[MemberLeft]]()
     slot[].graph_indptr = List[Int64]()
     slot[].graph_indices = List[Int32]()
     slot[].graph_data = List[Float32]()
@@ -793,6 +808,19 @@ def _fit_numbers(slot: _SlotPtr, call: _CallPtr) raises:
     the body the C door's own fit encodes them with, and the fit reads the codes. One encode per such fit."""
     var y = call[].y
     var classes = call[].classes
+    if member_is_handoff(y):  # (lane w1144: coded where they lie)
+        var held = List[MemberLeft]()
+        var coded = y
+        var found = handed_labels_unlabeled(call[].route, coded, _EST, held, True)
+        call[].y = coded
+        call[].classes = found.count()
+        try:
+            _fit(slot, call)
+        finally:
+            call[].y = y
+            call[].classes = classes
+        _ = len(held)  # the codes' slot, read through the call's view above
+        return
     var codes = List[Int32]()
     var labels = member_labels_encode_unlabeled(y, _EST, codes, MEMBER_LABELS_ANY_FINITE)
     call[].y = MemberMatrix(Int(codes.unsafe_ptr()), len(codes), 1, MEMBER_I32)
@@ -819,7 +847,10 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
     if call[].array_count > 0 and _graph_keyword_given(call):
         # lane sparse2: fit(X, graph=G) / fit(None, graph=G) through C (the method's sparse keyword array, C54
         # "SPARSE"); one count compare for every other fit
-        _fit_graph_keyword(slot, call)
+        if member_is_handoff(call[].x):
+            _fit_graph_home(slot, call)
+        else:
+            _fit_graph_keyword(slot, call)
         return
     if member_csr_given(call[].x):
         _fit_csr(slot, call)
@@ -882,9 +913,85 @@ def _fit_handed(slot: _SlotPtr, call: _CallPtr, coded: Bool) raises:
     if not store:
         raise Error("mojolearn: internal error (please report it): a UMAP member was handed a slot without the metrics store")
     var y = call[].y
+    if member_is_handoff(y) and coded and slot[].params[MF_TARGET_WORD] == MF_TARGET_STRING:
+        # a target of texts: the texts are host words and their form is laid out there, so their numbers join them (once,
+        # counted). A session's y is numbers, which `_labels_whole` refuses for this metric in umap-learn's sense
+        var home = member_handoff_home(call[].route, y)
+        call[].y = MemberMatrix(member_words_view(home, y.rows, y.cols).data, y.rows, y.cols, MEMBER_I32)
+        try:
+            _fit_adopted(slot, call, store.value(), _labels_whole(slot, call, x.rows), coded)
+        finally:
+            call[].y = y
+        _ = len(home)  # read through the call's view above
+        return
+    if member_is_handoff(y):
+        try:
+            y = _target_there(slot, call, coded)
+            _fit_adopted(slot, call, store.value(), y, coded)
+        finally:
+            slot[].target_next = List[ArcPointer[MemberLeft]]()  # (a refused fit's; a fit that ended has taken it)
+        return
     if coded:
         y = _labels_whole(slot, call, x.rows)
     _fit_adopted(slot, call, store.value(), y, coded)
+
+
+def _target_there(slot: _SlotPtr, call: _CallPtr, coded: Bool) raises -> MemberMatrix:
+    """A y in a hand-off slot as the target the fit entry reads (lane w1144): a slot of the state's own (`target_next`, the
+    state's `target_there` once the fit is past its refusals), as float32, and the view of its word. A categorical one is the
+    core's codes, the row of a label -1 below a meta-estimator unlabeled as `_labels_whole` leaves it; a continuous one a
+    copy, or an int32 one's numbers. Before: y came home, its codes were made on the host and went up. One launch a fit."""
+    var y = call[].y
+    var own: MemberHandoff
+    if coded:
+        var told = _labels_told(call)
+        var unknown = _unknown_code(told)
+        if unknown >= 0:
+            var table = List[Int32](capacity=len(told) + 1)
+            table.append(Int32(-1))
+            for c in range(len(told)):  # small-loop(the fit's classes)
+                table.append(Int32(-1) if c == unknown else Int32(c))
+            var mapped = MemberLeft(member_handoff_mapped(call[].route, y, table))
+            if not mapped.slot.given():
+                raise Error("mojolearn: internal error (please report it): a UMAP member was handed codes outside their classes")
+            own = member_y_floats(call[].route, mapped.slot.view())
+            _ = mapped^  # (that launch has read it)
+        else:
+            own = member_y_floats(call[].route, y)
+    elif (y.dtype & 255) == MEMBER_I32:
+        own = member_y_floats(call[].route, y)
+    else:
+        own = member_handoff_new(call[].route, y.rows, y.cols)
+        try:
+            member_handoff_columns(call[].route, y, member_identity_columns(y.cols), own.view(), 0, 1.0)
+        except error:
+            member_handoff_free(own)
+            raise error^
+    var rows = y.rows
+    var cols = y.cols
+    if coded and rows == 1:
+        rows = cols
+        cols = 1
+    var word = member_x_word(own.view())
+    slot[].target_next = List[ArcPointer[MemberLeft]]()
+    slot[].target_next.append(ArcPointer(MemberLeft(own^)))
+    return MemberMatrix(word, rows, cols)
+
+
+def _target_home(slot: _SlotPtr) raises:
+    """A target the state keeps in a slot (`target_there`) brought to its host list, once, counted: the model file's block and
+    a fitted copy's (`_export_graph_target`). `graph_` reads it in the slot. One compare for a target in host words."""
+    if slot[].target_addr >= 0:
+        return
+    var words = List[Float32](unsafe_uninit_length=slot[].target_rows * Int(slot[].graph[2]))
+    member_handoff_read(slot[].target_there[0][].slot, Int(words.unsafe_ptr()))
+    if slot[].graph[1] == 1.0:
+        slot[].codes = words^
+        slot[].target_addr = Int(slot[].codes.unsafe_ptr())
+    else:
+        slot[].target = words^
+        slot[].target_addr = Int(slot[].target.unsafe_ptr())
+    slot[].target_there = List[ArcPointer[MemberLeft]]()
 
 
 def _fit_adopted(slot: _SlotPtr, call: _CallPtr, store: EntryRef, y: MemberMatrix, coded: Bool) raises:
@@ -1129,7 +1236,10 @@ def _fit_rows(slot: _SlotPtr, call: _CallPtr, x_word: Int, n: Int, d: Int, rows_
     slot[].fitted = False
     slot[].graph_only = False
     _drop_graph(slot)
-    if codes:
+    if y.data < 0:  # (lane w1144: a y in a slot, `_target_there`; no host word of it is kept)
+        slot[].codes = List[Float32]()
+        swap(slot[].target_there, slot[].target_next)
+    elif codes:
         swap(slot[].codes, slot[].codes_next)  # the fit is committed: its codes (same address) become the state's
     # THE NEIGHBORS USED, after every refusal above (audit-decisions: the lane wrote them before the start's and the
     # target's refusals, so a refused refit rewrote word 35 and the notice of the state still fitted from before).
@@ -1137,6 +1247,11 @@ def _fit_rows(slot: _SlotPtr, call: _CallPtr, x_word: Int, n: Int, d: Int, rows_
     # Zero-filled, as the door's `family_array` output.
     var embedding = List[Float32](length=n * nc, fill=Float32(0.0))
     var embedding_address = Int(embedding.unsafe_ptr())
+    # (lane w1144) a fit_transform's hand-off dst: the layout leaves the embedding there, device to device, and the state's
+    # host words (embedding_, a later transform's start) are read out of it below. The density fit's embedding is read on
+    # the host for its radii: it goes up once, counted (`_embedding_out`)
+    var left = call[].fit_output == MEMBER_OP_TRANSFORM and call[].dst.data < 0 and not _dens_on(slot)
+    var answer_address = call[].dst.data if left else embedding_address
     var entry = call[].route.entry.call
     var columns = 0
     # THE PUBLIC DOOR's words (default off): the 'ivf' option bit, and the curve's words asked. A meta plan carries
@@ -1156,10 +1271,10 @@ def _fit_rows(slot: _SlotPtr, call: _CallPtr, x_word: Int, n: Int, d: Int, rows_
         columns = _fit_dens(slot, call, x_word, embedding_address, start, n, d, cfg, target, options, 0, 0, 0, 0, 0,
                             0, 0)
     elif options == 0 and umap_legacy_abi(initial, has_target, cfg.default_extras(), nc):
-        columns = umap_fit_call(entry, x_word, embedding_address, n, d, cfg, not cfg.legacy_rates(),
+        columns = umap_fit_call(entry, x_word, answer_address, n, d, cfg, not cfg.legacy_rates(),
                                 out_ab=curve_address)
     elif start != MF_START_COMPONENTS:
-        columns = umap_fit_ex_call(entry, x_word, embedding_address, start, n, d, cfg, target, options,
+        columns = umap_fit_ex_call(entry, x_word, answer_address, start, n, d, cfg, target, options,
                                    out_ab=curve_address)
     else:
         # init='multi_component': the spectral start by connected component (the fit's option word), no start
@@ -1170,13 +1285,15 @@ def _fit_rows(slot: _SlotPtr, call: _CallPtr, x_word: Int, n: Int, d: Int, rows_
         slot[].params[MF_NOTICE_PENDING_WORD] = 0.0
         var fit_words = List[Int32](length=4, fill=Int32(0))
         var ab_address = Int(fit_words.unsafe_ptr())
-        columns = umap_fit_ex_call(entry, x_word, embedding_address, 0, n, d, cfg, target,
+        columns = umap_fit_ex_call(entry, x_word, answer_address, 0, n, d, cfg, target,
                                    options | UMAP_FIT_WORD_COMPONENTS, out_ab=ab_address)
         _notice(slot, ab_address)
         if curve:
             _keep_curve(slot, ab_address)
         _ = len(fit_words)
     _ = len(start_words)   # the start's words stay alive through the fit call above
+    if left and columns == nc:
+        member_handoff_read_view(call[].route, member_word_view(answer_address, n, nc), embedding_address)
     umap_check_embedding(columns == nc, embedding_address, n * nc)
     if curve and start != MF_START_COMPONENTS and not dens_on:
         _keep_curve(slot, curve_address)
@@ -1209,16 +1326,19 @@ def _fit_rows(slot: _SlotPtr, call: _CallPtr, x_word: Int, n: Int, d: Int, rows_
         elif target.kind == 1 and codes:
             # (lane M-MANI) a C fit's categorical codes are the state's own (`codes`): `graph_` reads them in place;
             # the Python door's codes are its own array, which it publishes itself (target_addr stays 0)
-            slot[].target_addr = Int(slot[].codes.unsafe_ptr())
+            slot[].target_addr = target.address if target.address < 0 else Int(slot[].codes.unsafe_ptr())
             slot[].target_rows = n
-    if call[].fit_output == MEMBER_OP_TRANSFORM:
+    elif y.data < 0:
+        slot[].target_there = List[ArcPointer[MemberLeft]]()  # (no record reads it again)
+    if call[].fit_output == MEMBER_OP_TRANSFORM and not left:
         _embedding_out(slot, call, n, nc)
 
 
 def _embedding_out(slot: _SlotPtr, call: _CallPtr, n: Int, nc: Int) raises:
     """The state's embedding (n x nc float32 words, which it keeps on the host: embedding_, and what a later transform
-    reads) into the caller's dst: a host copy, or, for a hand-off slot's word, one upload, counted. The one place a fit's
-    output and a transform of the fit's own rows are written. Once per call."""
+    reads) into the caller's dst: a host copy, or, for a hand-off slot's word, one upload, counted. Where a transform of the
+    fit's own rows is written, and a fit's output that its layout did not leave in the slot itself (`_fit_rows`): over host
+    words, of the density fit, of one row, of a supplied graph. Once per call."""
     if n * nc <= 0:
         return
     if call[].dst.data < 0:
@@ -1288,6 +1408,12 @@ def _target(slot: _SlotPtr, call: _CallPtr, y: MemberMatrix, n: Int, codes: Bool
             return UmapTargetWords(1, 1, Int(slot[].params[17]), slot[].params[18], y.data)
         raise Error("TypeError: a UMAP member reads the labels of a categorical y from host memory")
     _dense(y, "y")
+    if y.data < 0:
+        # (lane w1144) in a slot: the shape alone here; its numbers were tested there by the door (core/member_handed_y.mojo
+        # `handed_targets`), and the target's own graph or places refuse one that is not finite
+        if y.rows != n:
+            raise Error("UMAP continuous y must be finite with one row per sample")
+        return UmapTargetWords(2, y.cols, Int(slot[].params[17]), slot[].params[18], y.data)
     var dims = umap_continuous_target_dims(2, y.rows, y.cols, n, y.data, y.rows * y.cols)
     return UmapTargetWords(2, dims, Int(slot[].params[17]), slot[].params[18], y.data)
 
@@ -1560,6 +1686,21 @@ def _fit_graph_keyword(slot: _SlotPtr, call: _CallPtr) raises:
     # the C state keeps it, without rows, as `_fit_csr`
     slot[].graph_only = not has_x
     slot[].fitted = True
+
+
+def _fit_graph_home(slot: _SlotPtr, call: _CallPtr) raises:
+    """`_fit_graph_keyword` of rows in a caller's hand-off slot (lane w1144): the graph is host words, and the rows are read by
+    the layout's start and kept for a later transform alone, so they come home once, counted, and are the state's own.
+    Before, such a fit was refused as if X were no float32 rows."""
+    var x = call[].x
+    var home = member_handoff_home(call[].route, x)
+    call[].x = member_words_view(home, x.rows, x.cols)
+    try:
+        _fit_graph_keyword(slot, call)
+    finally:
+        call[].x = x
+    slot[].rows = home^
+    slot[].rows_addr = Int(slot[].rows.unsafe_ptr())
 
 
 def _fit_supplied(slot: _SlotPtr, call: _CallPtr, operation: Int, g_indptr: Int, g_indices: Int, g_data: Int,
@@ -1908,6 +2049,7 @@ def _export_graph_target(slot: _SlotPtr, call: _CallPtr) raises:
     ONCE here (the door's one copy of y for `graph_`), then the slot's words are answered. (audit w530-t16a) A C fit's
     categorical target is its float32 codes (the state's own `codes`, n x 1), answered in place for the model file
     (`mojolearn-umap-2` keeps the record and its target, so a loaded model builds `graph_` again)."""
+    _target_home(slot)
     if (len(slot[].graph) == MF_GRAPH_WORDS and slot[].graph[1] == 1.0 and slot[].target_addr != 0
             and slot[].target_addr == Int(slot[].codes.unsafe_ptr())):
         call[].dst = MemberMatrix(slot[].target_addr, slot[].n, 1)
@@ -2048,8 +2190,8 @@ def _graph_build(slot: _SlotPtr, call: _CallPtr, name: StaticString) raises:
 def _own_target(slot: _SlotPtr):
     """THE GRAPH RECORD's borrowed l2 target copied into the slot once (its first export, or MEMBER_EXPORT_OWN);
     nothing for a state without one or once owned (lane M-MANI: a C fit's categorical codes are the state's own
-    `codes` already: one compare more)."""
-    if (slot[].target_addr == 0 or slot[].target_addr == Int(slot[].target.unsafe_ptr())
+    `codes` already: one compare more). Nor for one in a slot (lane w1144), the state's own."""
+    if (slot[].target_addr <= 0 or slot[].target_addr == Int(slot[].target.unsafe_ptr())
             or slot[].target_addr == Int(slot[].codes.unsafe_ptr())):
         return
     var count = slot[].target_rows * Int(slot[].graph[2])
@@ -2297,7 +2439,8 @@ def _manifold_member(operation: Int, address: Int) raises -> Int:
         if call[].state != 0:
             var held = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
             if (held[].fitted and (held[].rows_slot >= 0 or len(held[].rows) > 0)
-                    and (held[].target_addr == 0 or held[].target_addr == Int(held[].target.unsafe_ptr())
+                    # (lane w1144: below 0, in a slot of the state's own)
+                    and (held[].target_addr <= 0 or held[].target_addr == Int(held[].target.unsafe_ptr())
                          or held[].target_addr == Int(held[].codes.unsafe_ptr()))):
                 # (lane LEFT: an l2 target THE GRAPH RECORD has not copied yet is still borrowed; lane M-MANI: a C
                 # fit's categorical codes are the state's own)
@@ -2333,6 +2476,7 @@ def _manifold_member(operation: Int, address: Int) raises -> Int:
             if (caps & MEMBER_CAN_SCOPE) != 0:
                 caps |= MEMBER_DEVICE_X_FIT  # (`_fit_handed`: a fit keeps its rows in the metrics store)
                 caps |= MEMBER_DEVICE_X_TRANSFORM  # (lane w1132: `_transform_handed`)
+                caps |= MEMBER_DEVICE_Y_FIT  # (lane w1144: `_target_there`, beside X)
         return caps
     if operation == MEMBER_OP_NEW:
         if not _words_whole(call):

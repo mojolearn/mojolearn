@@ -130,7 +130,7 @@ from core.member_host_params import (
     member_host_named_state, member_host_set_params, member_host_param_value, member_host_spec_nested_fit,
     member_host_lend_specs, member_host_class, member_host_nested_param,
 )
-from core.member_host_door import member_answers_there, member_host_call_result, member_host_cast, MEMBER_LAYOUT_COLUMN_MAJOR
+from core.member_host_door import member_host_call_result,member_host_cast, MEMBER_LAYOUT_COLUMN_MAJOR
 from core.member_host_door import member_host_score_reads  # lane w1143: `_member_reads_inside`
 from core.member_host_door import member_host_held_csr, member_host_held_dst  # a fit's own output that is a sparse matrix
 from core.member_host_door import (  # lane thin2-core (item 3): the list form into the caller's dsts
@@ -396,6 +396,11 @@ from core.member_families import (
     MEMBER_FAMILY_SPECTRAL, MEMBER_FAMILY_XCLUSTER, MEMBER_FAMILY_XDECOMP, MEMBER_FAMILY_GP,
 )
 from core.member_host_door import member_host_mask
+# lane w1144: `_fit_answer_there`, `_member_reads_inside`
+from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_FIT_OUTPUT_SLOT
+from core.member_device_io import member_device_dst
+from core.member_families import MEMBER_FAMILY_GRAPH, MEMBER_FAMILY_HDBSCAN, MEMBER_FAMILY_NEIGHBORS, MEMBER_FAMILY_TSNE
+from core.member_families import MEMBER_FAMILY_XNEIGHBORS
 from core.interchange_out import (
     result_export_dlpack, result_export_arrow, lend_dlpack, lend_arrow, release_arrow_structs,
 )
@@ -3103,6 +3108,27 @@ def _sparse_keyword_rows(call: MemberCall) -> Int:
     return 0
 
 
+def _fit_answer_there(entry: MemberStatePtr, query: Int, dtype: Int) raises -> Bool:
+    """Whether a fit leaves the answer of its output `query` in a slot of its route's store (lanes w1132, w1144): a
+    transform's float32 rows, a HELD kind's (its fit's own rows) only where its fit writes the slot it is given: TSNE and the
+    x_decomp kinds that say MEMBER_FIT_OUTPUT_SLOT; a fit_predict's int32 labels, of the families whose fit writes a slot of
+    them. A few compares and one capability question, once per such fit of a session."""
+    var family = entry[].plan.family
+    if query == MEMBER_OP_TRANSFORM and dtype == MEMBER_F32:
+        var held = (entry[].record.mask & MEMBER_FIT_OUTPUT_HELD) != 0 and family != MEMBER_FAMILY_TSNE
+        if held and family != MEMBER_FAMILY_XDECOMP:
+            return False
+        var mask = member_host_mask(entry[].plan, entry[].state)
+        return ((not held or (mask & MEMBER_FIT_OUTPUT_SLOT) != 0) and member_device_dst(mask, query)
+                and member_handoff_route(entry[].plan.route))
+    if (query != MEMBER_OP_PREDICT or dtype != MEMBER_I32
+            or (family != MEMBER_FAMILY_DENSITY and family != MEMBER_FAMILY_HDBSCAN and family != MEMBER_FAMILY_HIERARCHY
+                and family != MEMBER_FAMILY_SPECTRAL and family != MEMBER_FAMILY_GRAPH)):
+        return False
+    return ((member_host_mask(entry[].plan, entry[].state) & MEMBER_DEVICE_DST_CODES) != 0
+            and member_handoff_route(entry[].plan.route))
+
+
 def _fit_output_result(entry: MemberStatePtr, mut call: MemberCall, query: Int, rows: Int, cols: Int, steps: Int,
                        named: _Named, mut kept: List[ResultArray], keeps: Bool) raises:
     """A FIT OUTPUT (fit_transform, fit_predict: fit_output `query`) ASKED WITH NO DST AND A RESULT, of a fit method
@@ -3177,13 +3203,11 @@ def _fit_output_result(entry: MemberStatePtr, mut call: MemberCall, query: Int, 
             + "by the core for this input (" + String(out_rows) + " x " + String(out_cols) + "): pass its dst")
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
         # lane w1132: a Session keeps a fit_transform's float32 rows on the device where the member leaves them there
-        # (core/member_device_io.mojo `MemberAnswer`; `member_host_call_result`'s rule for a transform). One Bool test for
-        # every other such fit
-        if (keeps and query == MEMBER_OP_TRANSFORM and dtype == MEMBER_F32 and steps <= 1 and m.field_block < 0
-                and len(m.out_dtypes) < 2 and len(entry[].record.devices) == 0
-                and (entry[].record.mask & MEMBER_FIT_OUTPUT_HELD) == 0
-                and member_answers_there(entry[].plan, entry[].state, query)):
-            var answer = MemberAnswer(entry[].plan.route, out_rows, out_cols)
+        # (core/member_device_io.mojo `MemberAnswer`; `member_host_call_result`'s rule for a transform), and (lane w1144) a
+        # fit_predict's int32 labels (`_fit_answer_there`). One Bool test for every other such fit
+        if (keeps and steps <= 1 and m.field_block < 0 and len(m.out_dtypes) < 2 and len(entry[].record.devices) == 0
+                and _fit_answer_there(entry, query, dtype)):
+            var answer = MemberAnswer(entry[].plan.route, out_rows, out_cols, dtype)
             call.dst = answer.view()
             call.dst_minted = True  # (published on the device: `MemberAnswer.field`)
             try:
@@ -3192,6 +3216,8 @@ def _fit_output_result(entry: MemberStatePtr, mut call: MemberCall, query: Int, 
                 call.dst_minted = False
                 call.dst = MemberMatrix()
             var there: List[Int] = [out_rows, out_cols]
+            if form[3] == 1:
+                there = [out_rows * out_cols]
             kept.append(answer.field(name^, there))
             return
     var bytes = List[UInt8](length=max(out_rows * out_cols * member_dtype_bytes(dtype), 8), fill=UInt8(0))
@@ -10314,11 +10340,12 @@ def _member_reads_inside(family: Int, state: Int, op: Int, query: Int, reads: In
                 raise Error("NotImplementedError: mojolearn: " + entry[].record.name + " does not read a session's tensor: "
                     + host_only + ". Give X as numbers (Session.numpy of the tensor)")
             # lane w1025: an n x n matrix ('precomputed') is read where it lies by the spectral estimators (fit, predict)
-            # and by the fits of AgglomerativeClustering, FeatureAgglomeration, DBSCAN, OPTICS and AffinityPropagation,
-            # whose kinds answer below; the other families' members read its words on the host
-            if (entry[].record.precomputed and family != MEMBER_FAMILY_SPECTRAL
+            # and by the fits of AgglomerativeClustering, FeatureAgglomeration, DBSCAN, OPTICS, AffinityPropagation and (lane
+            # w1144) HDBSCAN, and by OneClassSVM and KernelPCA (their queries too), whose kinds answer below; the other
+            # families' members read its words on the host
+            if (entry[].record.precomputed and family != MEMBER_FAMILY_SPECTRAL and family != MEMBER_FAMILY_XNEIGHBORS
                     and not (op == MEMBER_OP_FIT and (family == MEMBER_FAMILY_HIERARCHY or family == MEMBER_FAMILY_DENSITY
-                                                      or family == MEMBER_FAMILY_XCLUSTER))):
+                                                      or family == MEMBER_FAMILY_XCLUSTER or family == MEMBER_FAMILY_HDBSCAN))):
                 return CAPI_OK
             # THE KIND'S OWN BITS ANSWER, WHATEVER THE FAMILY AND THE VENDOR (lane w1132): the host door leaves a hand-off X
             # to the member at every operation, or tests it on the device in the admission's words
@@ -10327,7 +10354,10 @@ def _member_reads_inside(family: Int, state: Int, op: Int, query: Int, reads: In
                          or family == MEMBER_FAMILY_XDECOMP)  # (whose inverse_transform reads a slot as the transform does)
             var mask = member_host_mask(entry[].plan, entry[].state)
             if ((query >= 0 and (mask & MEMBER_DEVICE_X_QUERY) == 0)
-                    or (fits and (mask & MEMBER_X_FP_WORDS) != 0)):  # (lane w1090: a fingerprint's bits are packed on the host)
+                    # (lane w1090: a fingerprint's bits are packed on the host; lane w1144: a neighbour estimator's MinMax
+                    # counts are numbers, and its kind says that it reads them)
+                    or (fits and (mask & MEMBER_X_FP_WORDS) != 0
+                        and (family != MEMBER_FAMILY_NEIGHBORS or (mask & MEMBER_DEVICE_X_FIT) == 0))):
                 return CAPI_OK
             # (an inverse_transform reads its input as the transform does: one bit for both)
             # (lane w1132c: and a Gaussian process's predict_std as its predict, one query)

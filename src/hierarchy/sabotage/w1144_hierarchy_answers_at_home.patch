@@ -1,0 +1,15 @@
+diff --git a/hierarchy/hierarchy_member.mojo b/hierarchy/hierarchy_member.mojo
+--- a/hierarchy/hierarchy_member.mojo
++++ b/hierarchy/hierarchy_member.mojo
+@@ -1534,9 +1534,9 @@
+             # and an AgglomerativeClustering's fit_predict's, whose fit entries write them (`_labels_at`)
+             if member_handoff_route(call[].route) and (which == _KIND_AGGLO or (which == _KIND_BIRCH and birch)):
+-                caps |= MEMBER_DEVICE_DST_CODES
++                pass  # SABOTAGE w1144-hierarchy-answers-at-home: the labels come to the host
+             if which == _KIND_BIRCH and birch:
+                 caps |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_STEP  # (`_birch_fit`: it keeps no row of X)
+             # (lane w1144) transform: Birch's distances and FeatureAgglomeration's pooled columns, from a slot and into one
+             if member_handoff_route(call[].route) and ((which == _KIND_BIRCH and birch) or which == _KIND_FEATURES):
+-                caps |= MEMBER_DEVICE_X_TRANSFORM | MEMBER_DEVICE_DST_TRANSFORM
++                pass  # SABOTAGE w1144-hierarchy-answers-at-home: transform reads and answers on the host
+             if which == _KIND_AGGLO or which == _KIND_FEATURES:

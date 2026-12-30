@@ -283,7 +283,7 @@ def ann_filter_topk_device_run(a: List[Int], p: List[Int]) raises -> Int:
 
 
 def ann_tsne_fit_device_run(a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
-    """`x_ann_tsne_fit`: a x, y0, y_out, kl_out; p n, d, max_iter,
+    """`x_ann_tsne_fit`: a x, y0, y_out (or a hand-off slot of n x 2 words), kl_out; p n, d, max_iter,
     exploration[, init mode[, seed low, seed high[, n_components[, finite
     flag]]]] (the export's params[8:] follow p[3]); f perplexity,
     early_exaggeration, learning_rate, post factor. Returns X's finite status
@@ -319,14 +319,16 @@ def ann_tsne_fit_device_run(a: List[Int], p: List[Int], f: List[Float64]) raises
                               word_addr, a[ANN_TSNE_A_LOOP_NS] if len(a) > ANN_TSNE_A_LOOP_NS else 0,
                               a[ANN_TSNE_A_HISTORY] if len(a) > ANN_TSNE_A_HISTORY else 0,
                               _opt(p, ANN_TSNE_P_EXACT, 0) != 0, _opt(p, ANN_TSNE_P_PATIENCE, TSNE_NO_STOPS),
-                              f[ANN_TSNE_F_MIN_GRAD_NORM], ann_tsne_asked(p), a[0])
+                              f[ANN_TSNE_F_MIN_GRAD_NORM], ann_tsne_asked(p), a[0], min(a[2], 0))
     ann_tsne_ran(a, ran)
     var status = Int(word[0])
     _ = word^  # the device wrote it through word_addr; keep it alive past the read
     if test and status != 0:
         return status
     var kl_words: List[Float32] = [kl]
-    out_f32_to(tsne_first_components(y, n, k), a[2])
+    # (lane w1144) y_out a hand-off slot's word: the fit left the n x 2 embedding there, both components whatever k is
+    if a[2] >= 0:
+        out_f32_to(tsne_first_components(y, n, k), a[2])
     out_f32_to(kl_words, a[3])
     return 0
 

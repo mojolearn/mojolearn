@@ -570,7 +570,7 @@ def minibatch_partial_entry[O: ClusterOps](
 
 def agglo_entry[O: ClusterOps](
     mut ops: O, x: List[Float32], edges: List[Float32], ip: List[Int], fp: List[Float64], x_slot: Int = -1,
-    edges_slot: Int = -1
+    edges_slot: Int = -1, labels_there: Int = 0
 ) raises -> ClusterOut:
     """ip = [n, d, linkage (0 ward, 1 complete, 2 average, 3 single), metric
     (-1 euclidean, 0-4 bodies.pdist_cell, 5 precomputed, bodies.METRIC_PAIR
@@ -587,7 +587,8 @@ def agglo_entry[O: ClusterOps](
     concatenated; n_edges counts the cells / entries), ip[7] = cut (-1 none;
     0 a partial tree's roots; >= 1 `_hc_cut` with that n_clusters), ip[8] = 1
     when the cut's n_clusters is the count of distances >= fp[1] plus one.
-    With a cut: i += [labels (n)], s += [n_clusters]."""
+    With a cut: i += [labels (n)], s += [n_clusters]. `labels_there` below 0
+    (lane w1144): the slot the labels are left in instead, `i`'s then empty."""
     var children = List[Int32]()
     var dist = List[Float32]()
     var n_cc = 1
@@ -616,7 +617,7 @@ def agglo_entry[O: ClusterOps](
     var k = 0
     if cut >= 0:
         var use_thr = len(ip) > 8 and ip[8] != 0
-        k = tree_labels(ops, children, dist, ip[0], ip[5], cut, fp[1] if use_thr else 0.0, use_thr, labels)
+        k = tree_labels(ops, children, dist, ip[0], ip[5], cut, fp[1] if use_thr else 0.0, use_thr, labels, labels_there)
     out.i.append(children^)
     out.f.append(dist^)
     out.s.append(Float64(n_cc))
@@ -626,26 +627,31 @@ def agglo_entry[O: ClusterOps](
     return out^
 
 
-def spectral_assign_entry[O: ClusterOps](mut ops: O, x: List[Float32], ip: List[Int]) raises -> ClusterOut:
-    """SpectralClustering assign_labels (x_cluster/spectral_assign.mojo): x =
-    the n x k embedding; ip = [n, k, method (0 discretize, 1 cluster_qr),
-    seed, max_svd_restarts, n_iter_max]. i = [labels], s = [n_iter]
-    (0 for cluster_qr)."""
+def spectral_assign_entry[O: ClusterOps](mut ops: O, x_word: Int, count: Int, ip: List[Int],
+                                         labels_there: Int) raises -> ClusterOut:
+    """SpectralClustering assign_labels (x_cluster/spectral_assign.mojo): the
+    `count` words of the n x k embedding at `x_word`; ip = [n, k, method (0
+    discretize, 1 cluster_qr), seed, max_svd_restarts, n_iter_max]. i =
+    [labels], s = [n_iter] (0 for cluster_qr). Called by the assignment's own
+    column (x_cluster/spectral_assignment_device.mojo, _host.mojo), not by
+    `run_entry`. (lane w1144) On a device `x_word` may be a slot's negative word
+    and `labels_there` one the labels are left in (i = [an empty list]): no row
+    of either visits the host."""
     var n = ip[0]
     var k = ip[1]
-    if n < 1 or k < 1 or len(x) != n * k:
+    if n < 1 or k < 1 or count != n * k:
         raise Error("x_cluster spectral_assign: the embedding is not n x k")
     var out = ClusterOut()
     if ip[2] == ASSIGN_CLUSTER_QR:
         # lane m3-linalg-and-housekeeping: float-float on the binding's
         # column (the device on the GPU binding), was binary64 on the host
-        out.i.append(ops.spectral_cluster_qr(x, n, k))
+        out.i.append(ops.spectral_cluster_qr(x_word, n, k, labels_there))
         out.s.append(0)
     elif ip[2] == ASSIGN_DISCRETIZE:
         var it = 0
         # lane n9b-device-svd-qr: float-float on the binding's column (the
         # device on the GPU binding), was the binary64 host algorithm
-        out.i.append(ops.spectral_discretize(x, n, k, UInt64(ip[3]), ip[4], ip[5], it))
+        out.i.append(ops.spectral_discretize(x_word, n, k, UInt64(ip[3]), ip[4], ip[5], it, labels_there))
         out.s.append(Float64(it))
     else:
         raise Error("x_cluster spectral_assign: unknown method " + String(ip[2]))
@@ -664,8 +670,7 @@ comptime ENTRY_AFFINITY = 7
 comptime ENTRY_BGMM = 8
 comptime ENTRY_BGMM_SCORE = 9
 comptime ENTRY_MINIBATCH_PARTIAL = 10
-# 11: unused (`run_entry`'s note)
-comptime ENTRY_SPECTRAL_ASSIGN = 12
+# 11 and 12: unused (`run_entry`'s notes)
 
 
 def run_entry[O: ClusterOps](
@@ -698,8 +703,7 @@ def run_entry[O: ClusterOps](
     # (11, `agglo_entry`, has no branch: no caller named it here. AgglomerativeClustering's provider calls the function
     # itself, hierarchy/cluster_descriptor_impl.mojo, in the density unit; the branch made the cluster unit and, through
     # the spectral assignment, the spectral unit compile the agglomerative trees too. Lane w1083)
-    if which == ENTRY_SPECTRAL_ASSIGN:
-        return spectral_assign_entry(ops, x, ip)
+    # (12, the spectral assignment, has none either: its own columns call `spectral_assign_entry`. Lane w1144)
     raise Error("x_cluster: unknown entry " + String(which))
 # (13 to 17 were the fits' steps as scikit-learn's functions, over host lists; they are x_cluster/cluster_fn.mojo's, over
 # slots, since lane w913b)

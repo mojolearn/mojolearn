@@ -105,7 +105,9 @@ from core.member_abi import (
 )
 from core.member_handed_dst import MemberHandedDst
 from core.member_predict_dst import MemberLeft, member_call_at
-from core.member_device_io import MemberHanded, member_handoff_copy, member_x_word
+from core.member_device_io import (
+    MemberHanded, member_handoff_copy, member_handoff_infinite, member_word_view, member_x_word,
+)
 from core.member_abi import MEMBER_GIL_FREE
 from core.member_refusals import member_not_fitted
 from core.member_abi import MEMBER_CAN_NOTICES, MEMBER_BLOCK_NOTICES  # lane w707a: the warm start's UserWarning
@@ -377,16 +379,14 @@ def _route_slot_x(call: MutPointer[MemberCall, MutUntrackedOrigin]) -> Bool:
 
 def _fits_there(call: MutPointer[MemberCall, MutUntrackedOrigin]) -> Bool:
     """Whether this state's fit reads its training rows from a slot (`_fold_op`'s own condition, asked of a hand-off X too
-    since lane w1132): the image's bits, the store, and no warm start of a fitted state, whose quantile and scores read host
-    rows. Once per capability question and per fit."""
+    since lane w1132): the image's bits and the store. (Lane w1144: a warm start of a fitted state too, whose new trees,
+    quantile and scores read X through the uploads that take a slot's word.) Once per capability question and per fit."""
     try:
         var caps = if_entry_caps(call[].route.entry)
         if (caps & IF_CAP_FIT_SLOT_X) == 0 or (caps & IF_CAP_RESIDENT) == 0 or not member_fold_store_ready(call):
             return False
-        if call[].state == 0:
-            return False  # (the family's union says nothing of a state's warm start)
-        var slot = _STORE.state(call[].state)
-        return not (slot[].warm and slot[].fitted)
+        # (IF_CAP_SLOT_X: a warm start's quantile and scores)
+        return call[].state != 0 and (not _STORE.state(call[].state)[].warm or (caps & IF_CAP_SLOT_X) != 0)
     except:
         return False
 
@@ -397,7 +397,10 @@ def _fit_handed(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin],
     device into a slot of the state's own, which is its training word from then on, as a fold's is (`_fold_op`), so nothing
     of the state reads the caller's slot after the fit. The image tests the rows it copies. Before, they came home."""
     if not _fits_there(call):
-        raise Error("TypeError: an " + _NAME + " member's fit reads host rows on this route, or when it is a warm start")
+        raise Error("TypeError: an " + _NAME + " member's fit reads host rows on this route")
+    if slot[].warm and slot[].fitted:
+        _fit(slot, call)  # (lane w1144: a warm fit's state owns its forest and reads no row of X after it: no copy)
+        return
     var given = call[].x
     var own = MemberLeft(member_handoff_copy(call[].route, given))
     call[].x = MemberMatrix(member_x_word(own.slot.view()), given.rows, given.cols)  # (the ABI entry restores the view)
@@ -434,15 +437,8 @@ def _fold_op(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin],
         # lane vdf-scope-trees4: the fit's training rows stay on the device
         # (IF_CAP_FIT_SLOT_X); on a multi-device plan too (lane vdf2-tail2:
         # every tree owner fills its copy from the slot with `fold_x_fill`)
-        var caps = 0
-        try:
-            caps = if_entry_caps(call[].route.entry)
-        except:
-            caps = 0
-        # (lane w707a) a warm fit reads host rows: its quantile and its scores run over the forest the slot owns
-        # (IF_OP_FOREST_RUN), and it keeps no training view
-        device = ((caps & IF_CAP_FIT_SLOT_X) != 0 and (caps & IF_CAP_RESIDENT) != 0
-                  and member_fold_store_ready(call) and not (slot[].warm and slot[].fitted))
+        # (lane w1144: a warm fit's too; it keeps no training view)
+        device = _fits_there(call)
     else:
         device = (slot[].fitted and not slot[].imported and _route_slot_x(call))
     var host_x = List[Float32]()
@@ -460,7 +456,7 @@ def _fold_op(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin],
         call[].row_index = MemberMatrix()
         if operation == MEMBER_OP_FIT:
             _fit(slot, call)
-            if device:
+            if device and not slot[].imported:
                 # the state's training word from now on (lane
                 # vdf-scope-trees4): the fold slot is the state's, freed at
                 # its next fit, import or FREE, not at the close below
@@ -859,6 +855,9 @@ def _warm_fit(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin],
     if wanted < held:
         raise Error("ValueError: n_estimators=" + String(wanted) + " must be larger or equal to len(estimators_)="
             + String(held) + " when warm_start==True")
+    if x < 0 and wanted == held and member_handoff_infinite(call[].route, member_word_view(x, rows, call[].x.cols)):
+        # (lane w1144) no tree is grown on these rows, so no upload of the fit's tests them
+        raise Error("ValueError: Input X contains infinity; Isolation Forest does not accept an infinity")
     var entry = call[].route.entry
     var caps = if_entry_caps(entry)
     # an imported state's resident copy of the old forest goes; the joined one is uploaded at its first score

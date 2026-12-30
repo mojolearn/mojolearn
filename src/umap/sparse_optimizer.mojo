@@ -183,8 +183,10 @@ def optimize_sparse_layout_identical_on_device(
     a: Float32,
     b: Float32,
     seed: UInt64,
+    there: Int = 0,
 ) raises -> List[Float32]:
-    """The IDENTICAL device optimizer behind the serial loop's refusals (same messages, same order), kernel-matrix row `umap_device_optimizer_for`."""
+    """The IDENTICAL device optimizer behind the serial loop's refusals (same messages, same order), kernel-matrix row
+    `umap_device_optimizer_for`. `there`: umap/optimizer_identical_device.mojo `umap_embedding_home`."""
     umap_layout_scalar_checks(len(initial_embedding), graph.n_samples, n_samples, n_components, n_epochs,
                               initial_learning_rate, negative_sample_rate, repulsion_strength, a, b)
     # The graph's validation, the positive-edge check and the init check run
@@ -192,7 +194,7 @@ def optimize_sparse_layout_identical_on_device(
     return optimize_sparse_layout_identical_device(
         ctx, initial_embedding, graph.offsets, graph.indices, graph.values,
         n_samples, n_components, n_epochs, initial_learning_rate,
-        negative_sample_rate, repulsion_strength, a, b, seed,
+        negative_sample_rate, repulsion_strength, a, b, seed, there,
     )
 
 
@@ -213,7 +215,9 @@ def optimize_sparse_layout(
     a: Float32 = Float32(1.57694346),
     b: Float32 = Float32(0.89506088),
     seed: UInt64 = UInt64(0),
+    there: Int = 0,
 ) raises -> List[Float32]:
+    # (`there`, lane w1144: below 0 the hand-off slot the embedding is left in, UMAPParams.answer_there)
     comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
         # FAST runs the device Jacobi optimizer at every size (no serial host
         # layout below a row threshold; cpu-gpu-cleanup c-cluster).
@@ -221,11 +225,11 @@ def optimize_sparse_layout(
         return optimize_sparse_layout_fast(
             ctx, initial_embedding, graph, n_samples, n_components, n_epochs,
             initial_learning_rate, negative_sample_rate, repulsion_strength,
-            a, b, seed,
+            a, b, seed, there,
         )
     else:
         return optimize_sparse_layout_identical_on_device(
             ctx, initial_embedding, graph, n_samples, n_components,
             n_epochs, initial_learning_rate, negative_sample_rate,
-            repulsion_strength, a, b, seed,
+            repulsion_strength, a, b, seed, there,
         )

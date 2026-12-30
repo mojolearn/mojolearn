@@ -62,7 +62,7 @@ estimator's `labels_`; theirs are int64 (`hdbscan.pyx:1316`).
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from checks.numerics import identical_div
-from core.fold_x_device import fold_x_fill, fold_x_store_into
+from core.fold_x_device import fold_x_fill_at, fold_x_store_into
 from core.identity_trace import IdentityTrace
 from hdbscan.hdbscan_metric import HDB_METRIC_EUCLIDEAN
 from hdbscan.impl.detail.metric_table import metric_knn_device
@@ -368,13 +368,13 @@ def approximate_predict_device(
     return PredictDevice(min_mr_inds^, prediction_lambdas^, out_labels^, out_probs^)
 
 
-def upload_queries(ctx: DeviceContext, address: Int, rows: Int, n: Int) raises -> DeviceBuffer[DType.float32]:
-    """`rows x n` float32 query words at the host `address`, uploaded once
-    into an exact-length buffer (the k-NN reads it as exactly that); a
-    negative `address` is THE FOLD X WORD of a slot holding them
-    (core/fold_x_device.mojo): one device-to-device copy."""
+def upload_queries(ctx: DeviceContext, address: Int, rows: Int, n: Int, first: Int = 0) raises -> DeviceBuffer[DType.float32]:
+    """`rows x n` float32 query words at the host `address`, from row `first`
+    of it, uploaded once into an exact-length buffer (the k-NN reads it as
+    exactly that); a negative `address` is THE FOLD X WORD of a slot holding
+    them (core/fold_x_device.mojo): one device-to-device copy."""
     var q = ctx.enqueue_create_buffer[DType.float32](rows * n)
-    fold_x_fill(ctx, q, address, rows * n)
+    fold_x_fill_at(ctx, q, address, first * n, rows * n)
     return q^
 
 

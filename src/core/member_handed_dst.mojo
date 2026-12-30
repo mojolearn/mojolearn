@@ -30,13 +30,20 @@ as float64 rounds each once to float32, to nearest even. No other numerics.
 `MemberMadeSlot`: the slot a fit makes for its own training output, fills and answers (MEMBER_FIT_OUTPUT_SLOT)."""
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_DEVICE_DST_PREDICT, MEMBER_F32, MEMBER_F64, MEMBER_HOME_HANDOFF, MEMBER_OP_FIT,
-    MEMBER_OP_TRANSFORM, MEMBER_OP_INVERSE_TRANSFORM, MEMBER_X_CSR, MEMBER_FAMILY_QUERY, MEMBER_I32,
+    MEMBER_OP_PREDICT, MEMBER_OP_TRANSFORM, MEMBER_OP_INVERSE_TRANSFORM, MEMBER_X_CSR, MEMBER_FAMILY_QUERY, MEMBER_I32,
 )
 from core.member_convert import member_convert
 from core.member_device_io import (
     MemberHandoff, member_device_dst_bit, member_handoff_adopt, member_handoff_free, member_handoff_new,
     member_handoff_write_view, member_slot_asked, member_x_word,
 )
+
+
+@always_inline
+def _answers(call: MutPointer[MemberCall, MutUntrackedOrigin], operation: Int) -> Int:
+    """The operation whose answer the call's dst takes: a FIT asked for its PREDICT output (fit_predict: the training rows'
+    int32 labels; lane w1144) writes a prediction, opened by the family as PREDICT's own (`open_codes`)."""
+    return MEMBER_OP_PREDICT if operation == MEMBER_OP_FIT and call[].fit_output == MEMBER_OP_PREDICT else operation
 
 
 struct MemberHandedDst(Movable):
@@ -53,7 +60,7 @@ struct MemberHandedDst(Movable):
         which the family opens."""
         self.saved = call[].dst
         self.given = call[].dst.home == MEMBER_HOME_HANDOFF and call[].dst.data >= 0
-        self.predicts = predicts and self.given and member_device_dst_bit(operation) == MEMBER_DEVICE_DST_PREDICT
+        self.predicts = predicts and self.given and member_device_dst_bit(_answers(call, operation)) == MEMBER_DEVICE_DST_PREDICT
         self.home = List[Int64]()
         self.dtype = MEMBER_F32
         if self.given and not self.predicts:
@@ -63,7 +70,7 @@ struct MemberHandedDst(Movable):
         """The door of a family that writes a prediction's hand-off dst alone."""
         self.saved = call[].dst
         self.given = (call[].dst.home == MEMBER_HOME_HANDOFF
-                      and member_device_dst_bit(operation) == MEMBER_DEVICE_DST_PREDICT)
+                      and member_device_dst_bit(_answers(call, operation)) == MEMBER_DEVICE_DST_PREDICT)
         self.predicts = self.given
         self.home = List[Int64]()
         self.dtype = MEMBER_F32
@@ -91,8 +98,9 @@ struct MemberHandedDst(Movable):
         never asks, and its `open_slot` refuses such a dst. Two compares."""
         if not self.predicts or self.saved.dtype != MEMBER_I32:
             return False
+        # (a fit's flags are the family's own there: a fit_predict is no query)
         if (self.saved.stride != self.saved.cols or self.saved.offset != 0 or self.saved.rows < 1 or self.saved.cols < 1
-                or (call[].flags & MEMBER_FAMILY_QUERY) != 0):
+                or ((call[].flags & MEMBER_FAMILY_QUERY) != 0 and call[].fit_output != MEMBER_OP_PREDICT)):
             raise Error("TypeError: a member leaves a predict's codes in a slot of rows x columns int32 words")
         call[].dst = MemberMatrix(member_x_word(self.saved), self.saved.rows, self.saved.cols, MEMBER_I32)
         return True

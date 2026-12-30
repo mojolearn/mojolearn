@@ -21,7 +21,7 @@ from core.family_cast_impl import family_min_f32
 from core.member_admit_words import member_value_error_finite
 from core.member_device_io import (
     member_handoff_columns, member_handoff_finite, member_handoff_home, member_handoff_label_codes, member_handoff_new,
-    member_handoff_recoded, member_words_view, member_y_floats, member_handoff_weight_marks,
+    member_handoff_recoded, member_words_view, member_y_floats, member_handoff_weight_marks, member_handoff_write_view,
     HANDED_W_NONFINITE, HANDED_W_NEGATIVE, HANDED_W_POSITIVE,
 )
 from core.member_families import MEMBER_FAMILY_LINEAR, MEMBER_FAMILY_KERNEL_SVM, MEMBER_FAMILY_KERNEL_RIDGE
@@ -31,24 +31,38 @@ from core.member_families import MEMBER_FAMILY_DENSITY, MEMBER_FAMILY_SCALER, ME
 from core.member_families import MEMBER_FAMILY_LINEAR_EXT, MEMBER_FAMILY_ENSEMBLE
 from core.member_families import MEMBER_FAMILY_SURVIVAL, MEMBER_FAMILY_SURVX  # lane w1132c
 from core.member_families import MEMBER_FAMILY_FORECAST, MEMBER_FAMILY_FORECAST_SEQ  # lane w1132d
+from core.member_families import MEMBER_FAMILY_GRAPH, MEMBER_FAMILY_MANIFOLD  # lane w1144
 from core.member_abi import MEMBER_HOME_HANDOFF
 from core.member_family_dummy import MEMBER_FAMILY_DUMMY
-from core.member_labels import member_labels_encode, member_labels_indicator
+from core.member_labels import member_labels_encode, member_labels_indicator, MEMBER_LABELS_ANY_FINITE
 from core.member_labels_types import MemberLabels
 from core.member_predict_dst import MemberLeft
 from core.meta_words import meta_labels_without, meta_unlabelled_class, meta_unlabelled_places  # the label -1's words
 from std.memory import bitcast
 
 
-def handed_labels(route: DeviceRoute, mut y: MemberMatrix, est: String, mut held: List[MemberLeft]) raises -> MemberLabels:
+def handed_labels(route: DeviceRoute, mut y: MemberMatrix, est: String, mut held: List[MemberLeft],
+                  any_finite: Bool = False) raises -> MemberLabels:
     """The classes of the labels of the hand-off view `y` (float32 or int32, one column), which becomes the view of their
-    int32 codes (core/member_labels.mojo `member_labels_encode`, MEMBER_LABELS_CLASSES)."""
+    int32 codes (core/member_labels.mojo `member_labels_encode`, MEMBER_LABELS_CLASSES). `any_finite` (lane w1144;
+    MEMBER_LABELS_ANY_FINITE there: UMAP's categorical target): a fraction is a label too. The device's encoder numbers whole
+    ones alone, so a y that holds a fraction is coded by the host's, once: its labels home, their codes up, counted."""
     var words = List[UInt64]()
     var codes = member_handoff_label_codes(route, y, words)
     if not codes.given():
         var home = member_handoff_home(route, y)
         var view = MemberMatrix(member_words_view(home, y.rows, y.cols).data, y.rows, y.cols, y.dtype)
         var none = List[Int32]()
+        if any_finite:
+            var found = member_labels_encode(view, est, none, MEMBER_LABELS_ANY_FINITE)  # (raises for one not finite)
+            _ = len(home)  # read through its address above
+            var coded = member_handoff_new(route, len(none), 1, MEMBER_I32)
+            y = coded.view()
+            y.dtype = MEMBER_I32
+            held.append(MemberLeft(coded^))
+            member_handoff_write_view(route, y, Int(none.unsafe_ptr()))
+            _ = len(none)  # read through its address above
+            return found^
         var said = member_labels_encode(view, est, none)  # (raises: it holds a NaN, an infinity or a fraction)
         _ = len(home)  # read through its address above
         raise Error("RuntimeError: mojolearn core: the device refused labels the host encodes as " + String(said.count())
@@ -62,11 +76,11 @@ def handed_labels(route: DeviceRoute, mut y: MemberMatrix, est: String, mut held
 
 
 def handed_labels_unlabeled(route: DeviceRoute, mut y: MemberMatrix, est: String,
-                            mut held: List[MemberLeft]) raises -> MemberLabels:
+                            mut held: List[MemberLeft], any_finite: Bool = False) raises -> MemberLabels:
     """`handed_labels` of a semi-supervised target (lane w1090i; core/member_labels.mojo `member_labels_encode_unlabeled`: the
     label -1 marks a row of no label): the classes without -1, and `y` the slot of their codes, -1 for such a row, written
     from the encoder's by one launch over a small table where y holds a -1."""
-    var labels = handed_labels(route, y, est, held)
+    var labels = handed_labels(route, y, est, held, any_finite)
     var none = meta_unlabelled_class(labels)
     if none < 0:
         return labels^
@@ -163,6 +177,8 @@ def handed_y_words(family: Int, est: String) -> String:
         return String("ValueError: Input y contains NaN or infinity")
     if family == MEMBER_FAMILY_SURVIVAL or family == MEMBER_FAMILY_SURVX:  # (lane w1132c: survival_member.mojo `surv_durations`)
         return "ValueError: " + est + ": durations must be finite (NaN or infinity found)"
+    if family == MEMBER_FAMILY_MANIFOLD:  # (lane w1144: x_ann/mani_umap_run.mojo `umap_continuous_target_dims`)
+        return "UMAP continuous y must be finite with one row per sample"
     return String("")
 
 
@@ -178,9 +194,9 @@ def handed_targets(route: DeviceRoute, x: MemberMatrix, mut y: MemberMatrix, est
         y = floats.view()
         held.append(MemberLeft(floats^))
         return  # (an int32 is finite)
-    if family == MEMBER_FAMILY_FORECAST or family == MEMBER_FAMILY_FORECAST_SEQ:
+    if family == MEMBER_FAMILY_FORECAST or family == MEMBER_FAMILY_FORECAST_SEQ or family == MEMBER_FAMILY_GRAPH:
         # (lane w1132d) a forecaster's series: the door tests no host one either; ARIMA takes a NaN as a gap and refuses an
-        # infinity itself, naming the series
+        # infinity itself, naming the series. (lane w1144) Nor PAGA's groups, whose member refuses one in its own words
         y.dtype = MEMBER_F32
         return
     if not member_handoff_finite(route, y):

@@ -47,13 +47,15 @@ struct SpectralEmbeddingResult(Movable):
         self.eigenvalues = List[Float32]()
 
 
-def spectral_guard_fit(labels: List[Int32], embedding: List[Float32], rows: Int, columns: Int) raises:
-    if len(labels) != rows:
-        raise Error("spectral clustering: the kernel returned " + String(len(labels))
+def spectral_guard_fit(result: SpectralFitResult, request: SpectralFitRequest) raises:
+    var rows = request.input.rows
+    var columns = request.options.components
+    if request.labels > 0 and len(result.labels) != rows:
+        raise Error("spectral clustering: the kernel returned " + String(len(result.labels))
                     + " labels for " + String(rows)
                     + " samples; the output buffer was sized for n_samples")
-    if len(embedding) != rows * columns:
-        raise Error("spectral clustering: the kernel returned " + String(len(embedding))
+    if request.embedding > 0 and len(result.embedding) != rows * columns:
+        raise Error("spectral clustering: the kernel returned " + String(len(result.embedding))
                     + " embedding floats, but the output buffer was sized for n_samples * n_components = "
                     + String(rows * columns))
 
@@ -92,12 +94,15 @@ def spectral_write_fit(request: SpectralFitRequest, result: SpectralFitResult) r
                       or request.input.route == SPECTRAL_KNN)
     if dense_kind and result.columns < 0:
         return result.columns
-    spectral_guard_fit(result.labels, result.embedding, request.input.rows, request.options.components)
+    # (lane w1144) an answer left in a slot, and labels nobody asked for, are no host list here
+    spectral_guard_fit(result, request)
     if request.options.keep_state:
         spectral_write_state(result.state, request.state, request.input.rows,
                              request.options.components, request.options.clusters)
-    unsafe_memcpy(dest=i32_ptr(request.labels), src=result.labels.unsafe_ptr(), count=request.input.rows)
-    unsafe_memcpy(dest=f32_ptr(request.embedding), src=result.embedding.unsafe_ptr(), count=len(result.embedding))
+    if request.labels > 0:
+        unsafe_memcpy(dest=i32_ptr(request.labels), src=result.labels.unsafe_ptr(), count=request.input.rows)
+    if request.embedding > 0:
+        unsafe_memcpy(dest=f32_ptr(request.embedding), src=result.embedding.unsafe_ptr(), count=len(result.embedding))
     _ = result
     return result.columns
 
@@ -107,6 +112,10 @@ def spectral_write_embedding(request: SpectralEmbeddingRequest,
     var dense_kind = (request.input.route == SPECTRAL_DENSE or request.input.route == SPECTRAL_RBF
                       or request.input.route == SPECTRAL_KNN)
     if dense_kind and result.columns < 0:
+        return result.columns
+    if request.embedding < 0:
+        # (lane w1144) the embedding lies in the caller's hand-off slot (the slot, dense and affinity routes of a device
+        # image leave it there): no word of it here. The member reads the width
         return result.columns
     spectral_guard_embedding(result.embedding, request.input.rows, result.columns,
                              request.options.output_components)
@@ -218,8 +227,11 @@ trait SpectralBackend:
     # SPECTRAL_CAP_DEV_QUERY (lane vdf-scope-cluster8): the training rows / the queries in a resident-store slot.
     @staticmethod
     def prepare_slot(slot: Int, shape: SpectralQueryShape, state: SpectralPredictionState) raises -> Int: ...
+    # (lane w1144) `labels_there`: a hand-off slot's negative word the labels are left in, 0 for host labels;
+    # `embedding_home` False: the extended embedding is not read home.
     @staticmethod
-    def query_resident_slot(handle: Int, slot: Int, shape: SpectralQueryShape) raises -> SpectralPrediction: ...
+    def query_resident_slot(handle: Int, slot: Int, shape: SpectralQueryShape, labels_there: Int,
+                            embedding_home: Bool) raises -> SpectralPrediction: ...
     @staticmethod
     def release(handle: Int) raises: ...
     @staticmethod
@@ -238,9 +250,12 @@ struct SpectralKernels[B: SpectralBackend](SpectralNativeKernels):
     @staticmethod
     def fit_result(r: SpectralFitRequest) raises -> SpectralFitResult:
         var result = SpectralFitResult()
+        # (lane w1144) where the answers go (spectral/spectral_native_api.mojo `SpectralFitRequest`)
+        result.state.labels_there = min(r.labels, 0)
+        result.state.embedding_there = min(r.embedding, 0)
+        result.state.labels_wanted = r.labels != 0
         if r.input.route == SPECTRAL_DATASET:
             var source = read_f32(r.input.source, Self.B.dataset_copy_count(r.input.rows * r.input.features))
-            _ = i32_ptr(r.labels)
             _ = f32_ptr(r.embedding)
             Self.B.fit_dataset(r, source, result)
             _ = source
@@ -248,7 +263,6 @@ struct SpectralKernels[B: SpectralBackend](SpectralNativeKernels):
             var rows = read_i32(r.input.graph_rows, max(0, r.input.nonzeros))
             var columns = read_i32(r.input.graph_columns, max(0, r.input.nonzeros))
             var values = read_f32(r.input.graph_values, max(0, r.input.nonzeros))
-            _ = i32_ptr(r.labels)
             _ = f32_ptr(r.embedding)
             Self.B.fit_graph(r, rows, columns, values, result)
             _ = rows
@@ -256,19 +270,16 @@ struct SpectralKernels[B: SpectralBackend](SpectralNativeKernels):
             _ = values
         elif r.input.route == SPECTRAL_DENSE:
             _ = f32_ptr(r.input.source)
-            _ = i32_ptr(r.labels)
             _ = f32_ptr(r.embedding)
             Self.B.fit_dense(r, result)
         elif r.input.route == SPECTRAL_RBF or r.input.route == SPECTRAL_KNN:
             # lane vdf-misc4: the affinity is generated on this image's device
             # from X (rbf) or the precomputed distances (knn) and the dense fit
             # reads it there.
-            _ = i32_ptr(r.labels)
             _ = f32_ptr(r.embedding)
             Self.B.fit_affinity(r, result)
         elif r.input.route == SPECTRAL_DATASET_STORE:
             # lane vdf-scope-cluster4: the dataset route over a slot of the image's resident store.
-            _ = i32_ptr(r.labels)
             _ = f32_ptr(r.embedding)
             Self.B.fit_dataset_store(r, result)
         else:
@@ -374,11 +385,20 @@ struct SpectralKernels[B: SpectralBackend](SpectralNativeKernels):
 
     @staticmethod
     def query_resident(r: SpectralResidentQueryRequest) raises -> Int:
+        if r.source < 0 and r.labels < 0:
+            # (lane w1144) the queries in a slot and the labels left in one; the embedding only where the caller asked it
+            var there = Self.B.query_resident_slot(r.handle, fold_x_slot(r.source), r.shape, r.labels, r.embedding != 0)
+            if r.embedding != 0:
+                if len(there.embedding) != r.shape.rows * r.shape.components:
+                    raise Error("spectral_predict: the kernel returned the wrong number of outputs")
+                unsafe_memcpy(dest=f32_ptr(r.embedding), src=there.embedding.unsafe_ptr(), count=len(there.embedding))
+                _ = len(there.embedding)
+            return 0
         _ = i32_ptr(r.labels)
         _ = f32_ptr(r.embedding)
         if r.source < 0:
             # SPECTRAL_CAP_DEV_QUERY: the queries are a slot of the image's resident store (no host read).
-            var on_device = Self.B.query_resident_slot(r.handle, fold_x_slot(r.source), r.shape)
+            var on_device = Self.B.query_resident_slot(r.handle, fold_x_slot(r.source), r.shape, 0, True)
             spectral_write_prediction(on_device, r.labels, r.embedding, r.shape, True)
             return 0
         var width = r.shape.features if spectral_reads_rows(r.shape.affinity) else r.shape.training_rows

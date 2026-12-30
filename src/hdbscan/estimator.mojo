@@ -128,12 +128,13 @@ def hdbscan_fit_host_output(
     mst_distance: Int = 0,
     knn_given: Int = 0,
     knn_width: Int = 0,
+    labels_there: Int = 0,
 ) raises -> HDBSCANOutput:
     """`hdbscan_fit_host`'s body, returning the whole `HDBSCANOutput` (the
     condensed tree and `inverse_label_map` included) so the binding can
     hand `prediction_data=True` what `generate_prediction_data` reads. The
     fit is the same call either way; this split moved no stage. `mst_*`:
-    `fit_hdbscan`'s (lane w530-t16, gen_min_span_tree; 0: not asked)."""
+    `fit_hdbscan`'s (lane w530-t16, gen_min_span_tree; 0: not asked); `labels_there` its too (lane w1144)."""
     if n_rows < 2:
         raise Error(
             "hdbscan_fit_host needs n_rows >= 2, got " + String(n_rows)
@@ -167,6 +168,7 @@ def hdbscan_fit_host_output(
         ctx, trace, x_host, x, n_rows, n_cols, metric, params,
         mst_from=mst_from, mst_to=mst_to, mst_distance=mst_distance,
         knn_given=knn_given, knn_width=knn_width,  # lane w749b: a tree word's k-NN distances (0: the fit's own)
+        labels_there=labels_there,
     )
 
     # [[mojo-buffer-freed-at-last-use]]: every buffer outlives the queue.
