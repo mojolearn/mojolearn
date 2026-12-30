@@ -13,9 +13,8 @@ Writes, from capi/mojolearn_api.json and the member and function conformance of 
                                                               forms, each method's call form, outputs, keyword types
                                                               and positional names; lane adapters-thin Layer 2: was
                                                               one ml_schema_<Estimator>.m file each)
-    matlab/mojolearn/+mojolearn/+internal/ml_function_spec.m  every public function's spec, MATLAB name, position
-                                                              outputs and required array count (its file and
-                                                              tests/run_tests.m read it)
+    matlab/mojolearn/+mojolearn/+internal/ml_function_spec.m  every public function's spec and MATLAB name (its file
+                                                              and ml_object.m read it)
     matlab/mojolearn/+mojolearn/+internal/ml_generated.m      the core's words (input bits, output forms, roles, list
                                                               words), the ABI version, the schema hash, and the list of
                                                               what is not offered, with the reason
@@ -826,13 +825,10 @@ def estimator_file(e, functions=(), estimators=()):
               "        function obj = %s(varargin)" % name,
               "            obj@mojolearn.Model('%s', varargin{:});" % name,
               "        end"]
-    for a in e["matlab_attributes"]:
-        lines += ["", "        function v = get.%s(obj)" % a["matlab_name"],
-                  "            v = obj.attribute('%s');" % a["name"],
-                  "        end"]
-    for mname, path in session["properties"] if session else ():
-        lines += ["", "        function v = get.%s(obj)" % mname,
-                  "            v = mojolearn.SessionFunctions(obj, '%s');" % path, "        end"]
+    getters = [(a["matlab_name"], "obj.attribute('%s')" % a["name"]) for a in e["matlab_attributes"]]
+    getters += [(mname, "mojolearn.SessionFunctions(obj, '%s')" % path)
+                for mname, path in (session["properties"] if session else ())]
+    lines += ([""] if getters else []) + ["        function v = get.%s(obj), v = %s; end" % g for g in getters]
     if e["matlab_ctors"]:
         # lane wire-gen2 (C56): the named constructors, static: the state made by the entry's name, adopted as this
         # class (its methods and attributes are the class's)
@@ -1090,9 +1086,21 @@ def matlab_varargs(e):
     return vp
 
 
+#: a schema's fields as most estimators have them, each the line `schema_file` writes for a class with nothing to say
+#: there: ml_schema_data.m sets them once (`ml_schema_base`) and an estimator's function states only what differs
+SCHEMA_BASE = (["s.construct_input = %s;" % m_str("")]
+               + ["s.%s = %s;" % (field, m_cellstr([])) for field in (
+                   "states", "as_names", "compose_names", "selves", "text_names", "raggeds", "answer_names",
+                   "answer_forms")]
+               + ["s.as_dtypes = zeros(1, 0);", "s.compose_specs = {};", "s.answer_values = {};"]
+               + ["s.%s = %s;" % (field, m_str("")) for field in (
+                   "held_param", "held_method", "held_array", "dict_param", "dict_method")])
+
+
 def schema_file(e, fname=None):
-    """`fname` (lane wire-gen2, C56): a named constructor's file name ("Embedding__from_pretrained": Model.m's
-    schema_of maps the entry's "." to "__")."""
+    """An estimator's function of ml_schema_data.m: SCHEMA_BASE's fields and those that differ from them. `fname` (lane
+    wire-gen2, C56): a named constructor's name ("Embedding__from_pretrained": Model.m's schema_of maps the entry's "."
+    to "__")."""
     name = e["name"]
     fname = fname or name
     params = e["params"]
@@ -1101,10 +1109,7 @@ def schema_file(e, fname=None):
     as_pairs = [(a["name"], AS_DTYPES[a["as"]]) for a in attrs if a["as"] in AS_DTYPES]
     composes = [(a["name"], a["compose"]) for a in attrs if a["compose"] is not None]
     lines = ["function s = ml_schema_%s()" % fname,
-             "%%ML_SCHEMA_%s  The data +mojolearn/Model.m reads about %s (from capi/mojolearn_api.json)." % (
-                 fname.upper(), name),
-             HEAD, "",
-             "s = struct();",
+             "s = ml_schema_base();",
              "s.name = %s;" % m_str(name),
              "s.role = %s;" % m_str(e["role"]),
              "s.family = %s;" % m_str(e["family"]),
@@ -1175,7 +1180,7 @@ def schema_file(e, fname=None):
     for k, m in enumerate(methods):
         lines.append("s.method_info{%d} = %s;" % (k + 1, method_info(m)))
     lines.append("end")
-    return "\n".join(lines) + "\n"
+    return "\n".join(line for line in lines if line not in SCHEMA_BASE) + "\n"
 
 
 def generated_file(words, left):
@@ -1345,12 +1350,9 @@ def function_file(f):
     lines += ["%%     %s: %s" % (o["name"], doc_line(o["doc"])) for o in f["outputs"]
               if o.get("doc") and o["name"] in outs]  # (lane w846) the outputs' own texts
     lines += ["%", "%" + HEAD[1:],
-              "persistent spec;",
-              "if isempty(spec)",
-              # (lane adapters-thin Layer 2: the spec from the one data file +internal/ml_function_spec.m, once)
-              "    entry = mojolearn.internal.ml_function_spec(%s);" % m_str(f["path"]),
-              "    spec = entry.spec;",
-              "end"]
+              # (lane adapters-thin Layer 2: its entry of the one data file +internal/ml_function_spec.m, read once)
+              "persistent entry;",
+              "if isempty(entry), entry = mojolearn.internal.ml_function_spec(%s); end" % m_str(f["path"])]
     # lane adapters-thin (K5, plan "tree_filled": digest(value)): the one public argument of any MATLAB value: a
     # numeric array as itself, any other value as ONE TREE under the structure param, its arrays the items list; the
     # core writes the structure text. thin4-g2 (D3): the value goes to the gateway whole, {ml_digest: {value}} with the
@@ -1364,16 +1366,16 @@ def function_file(f):
         lines[0] = "function varargout = %s(%s, varargin)" % (name, arg)
         lines += ["if (isa(%s, 'single') || isa(%s, 'double') || isa(%s, 'int32') || isa(%s, 'int64')) && "
                   "~isscalar(%s) && ~isempty(%s)" % (arg, arg, arg, arg, arg, arg),
-                  "    [varargout{1:max(nargout, 1)}] = mojolearn.Model.call_function(%s, spec, %s, %s, "
+                  "    [varargout{1:max(nargout, 1)}] = mojolearn.Model.call_function(%s, entry.spec, %s, %s, "
                   "varargin{:});" % (m_str(f["path"]), m_str(src), arg),
                   "else",
-                  "    tree = struct('ml_digest', {{%s}}, 'ml_items', %s, 'ml_rank', spec.array_ranks(strcmp("
-                  "spec.array_names, %s)));" % (arg, m_str(items), m_str(items)),
-                  "    [varargout{1:max(nargout, 1)}] = mojolearn.Model.call_function(%s, spec, %s, tree, "
+                  "    tree = struct('ml_digest', {{%s}}, 'ml_items', %s, 'ml_rank', entry.spec.array_ranks(strcmp("
+                  "entry.spec.array_names, %s)));" % (arg, m_str(items), m_str(items)),
+                  "    [varargout{1:max(nargout, 1)}] = mojolearn.Model.call_function(%s, entry.spec, %s, tree, "
                   "varargin{:});" % (m_str(f["path"]), m_str(structure)),
                   "end", "end"]
         return "\n".join(lines) + "\n"
-    lines += ["[varargout{1:max(nargout, 1)}] = mojolearn.Model.call_function(%s, spec, varargin{:});" % m_str(
+    lines += ["[varargout{1:max(nargout, 1)}] = mojolearn.Model.call_function(%s, entry.spec, varargin{:});" % m_str(
                   f["path"]),
               "end"]
     return "\n".join(lines) + "\n"
@@ -1388,8 +1390,8 @@ def frozen_file(module, fs, law=None):
     as given (by position, then Name, Value pairs) in `d.args`, and each handle calls the function of that name with
     x then them: exactly the call `mojolearn.stats.norm.cdf(x, loc, scale)`, so the same answer, bit for bit. Audit
     w656a: SciPy's frozen object refuses a wrong argument name or count at construction (rv_frozen.__init__ runs
-    dist._parse_args), so the arguments are split once here as every function file splits them (Model.split_args)
-    and refused, in Python's words, when more are positional than the held positional ones or a name is not one the
+    dist._parse_args), so the arguments are split once (+internal/ml_held.m, as every function file splits them) and
+    refused, in Python's words, when more are positional than the held positional ones or a name is not one the
     object holds (the schema's "holds", a generated list). No value is judged (each is the function form's). Lane
     w705b: a handle takes its function's own arguments: its arrays in front of the held ones (none: `d.mean()`), or its
     optional ones as Name, Value pairs after them (`d.rvs('size', 3)`)."""
@@ -1407,16 +1409,8 @@ def frozen_file(module, fs, law=None):
                  first["matlab_name"], first["signature"][0]["name"], matlab_qualified(first),
                  first["signature"][0]["name"], ", ".join(held)),
              "%", "%" + HEAD[1:],
-             "held = varargin;",
-             "[pos, names, ~] = mojolearn.Model.split_args(held, '%s');" % where,
-             "if numel(pos) > %d" % len(held),
-             "    error('mojolearn:TypeError', '%s takes %d positional arguments but %%d were given', numel(pos));" % (
-                 where, len(held)),
-             "end",
-             "bad = setdiff(names, {%s});" % ", ".join("'%s'" % n for n in holds),
-             "if ~isempty(bad)",
-             "    error('mojolearn:TypeError', '%s got an unexpected keyword argument ''%%s''', bad{1});" % where,
-             "end",
+             "held = mojolearn.internal.ml_held('%s', %d, {%s}, varargin);" % (
+                 where, len(held), ", ".join("'%s'" % n for n in holds)),
              "d = struct('args', {held});"]
     for f in fs:
         leading, trailing = plan.frozen_own(f)
@@ -1632,6 +1626,9 @@ def identifiers(plans):
     yield (internal, "file", "local:ml_warn", "ml_warn")
     # (the hand-written key memory: each dotted path or shared table decoded by the core once per session)
     yield (internal, "file", "local:ml_keys", "ml_keys")
+    # (the hand-written check of what a frozen distribution is given)
+    yield (internal, "file", "local:ml_held", "ml_held")
+    yield ("file:" + INTERNAL + "ml_schema_data.m", "file", "local:ml_schema_base", "ml_schema_base")
     for e in estimators:
         yield (pkg, "estimator", e["name"], e["name"])
         yield ("file:" + INTERNAL + "ml_schema_data.m", "file", e["name"], schema_name(e["name"]))
@@ -2165,9 +2162,10 @@ def schema_data_file(schemas):
              "% the schema of `name` ('Class' or a named constructor's 'Class__ctor'), [] for none. Model.schema_of reads",
              "% each name once per session.", HEAD, "",
              "switch name"]
-    for name, _ in schemas:
-        lines += ["    case %s" % m_str(name), "        s = ml_schema_%s();" % name]
-    lines += ["    otherwise", "        s = [];", "end", "end", ""]
+    lines += ["    case %s, s = ml_schema_%s();" % (m_str(name), name) for name, _ in schemas]
+    lines += ["    otherwise, s = [];", "end", "end", "", "function s = ml_schema_base()",
+              "% The fields as most estimators have them; an estimator's function states what differs.",
+              "s = struct();"] + SCHEMA_BASE + ["end", ""]
     for _, text in schemas:
         lines.append(text)
     return "\n".join(lines).rstrip("\n") + "\n"
@@ -2175,20 +2173,15 @@ def schema_data_file(schemas):
 
 def function_spec_file(functions):
     """+internal/ml_function_spec.m (lane adapters-thin Layers 2 and 3): `ml_function_spec(path)` a struct of the
-    function's spec (function_spec: what Model.call_function reads), its MATLAB name, its position outputs (expected
-    1-based by run_tests.m) and its required array count; `ml_function_spec()` every path."""
+    function's spec (function_spec: what Model.call_function reads) and its MATLAB name, a line per function. (Deleted
+    with their one reader, tests/run_tests.m, gone 2026-12-14: the list of every path that a call with no argument
+    answered, whose wrapped lines one new function moved, the position outputs and the required array count.)"""
     lines = ["function out = ml_function_spec(path)",
              "%ML_FUNCTION_SPEC  Every function's data, a class's method's too: ml_function_spec(path) its spec (what",
-             "% mojolearn.Model.call_function reads), MATLAB name, position outputs and required array count;",
-             "% ml_function_spec() every path. Each function file reads its own entry once per session.", HEAD, "",
-             "if nargin == 0",
-             "    out = %s;" % m_cellstr(sorted(f["path"] for f in functions)),
-             "    return;", "end",
+             "% mojolearn.Model.call_function reads) and MATLAB name. Each function file reads its own entry once per",
+             "% session.", HEAD, "",
              "switch path"]
-    for f in functions:
-        lines += ["    case %s" % m_str(f["path"]),
-                  "        out = struct('spec', {%s}, 'name', %s, 'positions', {%s}, 'required', %d);" % (
-                      function_spec(f), m_str(matlab_qualified(f)), m_cellstr(f.get("position_outputs") or []),
-                      sum(1 for a in f["public_arrays"] if not a["optional"]))]
-    lines += ["    otherwise", "        out = [];", "end", "end"]
+    lines += ["    case %s, out = struct('spec', {%s}, 'name', %s);" % (
+        m_str(f["path"]), function_spec(f), m_str(matlab_qualified(f))) for f in functions]
+    lines += ["    otherwise, out = [];", "end", "end"]
     return "\n".join(lines) + "\n"

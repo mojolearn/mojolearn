@@ -6373,14 +6373,42 @@ def _tree_lists(v):
     return v
 
 
-def _doc_reader(table):
+#: the characters that name a row of a generated file's doc table, in front of its line (python_template.py
+#: `_DocTable.WIDTH`)
+_DOC_NAME = 8
+
+
+def _doc_reader(lines):
     """DOCS WRITTEN ONCE (lane thin6-core, item 4; tools/ops/adapter_templates/python_template.py `_DocTable`): the
-    composer of the generated file's docstrings from its one table of distinct lines: rows joined by newlines, then
-    the closing quotes' indentation, the characters the docstring literal held (Python 3.12 and before; help() and
-    inspect.getdoc give the same text on every Python). Called once per class and method at import."""
+    composer of the generated file's docstrings from its one table of distinct lines: the named rows joined by newlines,
+    then the closing quotes' indentation, the characters the docstring literal held (Python 3.12 and before; help() and
+    inspect.getdoc give the same text on every Python). Called once per class, method and function at import."""
+    table = {line[:_DOC_NAME]: line[_DOC_NAME:] for line in lines}
+
     def doc(rows, indent):
-        return "\n".join([table[i] for i in rows]) + "\n" + " " * indent
+        return "\n".join([table[i] for i in rows.split()]) + "\n" + " " * indent
     return doc
+
+
+def _doc_writer(doc):
+    """The decorator that gives a generated function its docstring, composed by `doc` (`_doc_reader`) from its rows, once
+    at import; the function itself is unchanged."""
+    def documented(rows):
+        def with_doc(function):
+            function.__doc__ = doc(rows, 4)
+            return function
+        return with_doc
+    return documented
+
+
+def _model_sha256(self):
+    """The SHA-256 hex digest of the fitted model: the digest of the bytes its model file holds
+        (save writes the same bytes), so it identifies the exact model used for a prediction."""
+    return str(self._read_attribute(b'model_sha256')[0])
+
+
+# (one function, the method of every generated class whose model file the core writes)
+_model_sha256.__name__, _model_sha256.__qualname__ = "model_sha256", "_Estimator.model_sha256"
 
 
 def _set_docs(cls, docs, doc):

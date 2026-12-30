@@ -105,6 +105,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <deque>
 #include <initializer_list>
 #include <fstream>
 #include <functional>
@@ -2933,6 +2934,12 @@ Pack pack_fields(const P &p, bool lend, std::initializer_list<Field<P>> fields, 
     }
     if (kwargs != nullptr) pack_values.add_all(*kwargs);
     return pack_values;
+}
+
+/// A generated wrapper's named values: its params struct's, then the keywords given (borrowed, as every value of a Pack).
+inline Pack with(Pack values, const Keywords &keywords) {
+    values.add_all(keywords);
+    return values;
 }
 
 /// lane w885: the same field table as the Pack of a function's own call, or as Keywords (each set field by its name), what
@@ -6451,6 +6458,44 @@ inline Column column() {
 
 namespace detail {
 
+/// The arrays of a call of which one or more are LISTS: a key and a view per item, in order. An item of a named list goes
+/// under "<list>.<name>", one named "" under the list's key alone (Python's positional resample(*arrays)); an absent
+/// item (Input(): Python's None) is sent as Input::none_item, so the core refuses or takes it in the list's words.
+class ArrayList {
+public:
+    ArrayList &one(const char *key, const Input &array) {
+        names_.push_back(key);
+        arrays_.push_back(array);
+        return *this;
+    }
+    template <class Items>
+    ArrayList &list(const char *key, const Items &items) {
+        reserve(items.size());
+        for (const Input &item : items) one(key, item.present() ? item : Input::none_item());  // small-loop(the items)
+        return *this;
+    }
+    template <class Items>
+    ArrayList &named(const char *key, const Items &items) {
+        reserve(items.size());
+        for (const auto &item : items) {  // small-loop(the items)
+            keys_.push_back(item.first.empty() ? std::string(key) : std::string(key) + "." + item.first);
+            const Input array = item.second;
+            one(keys_.back().c_str(), array.present() ? array : Input::none_item());
+        }
+        return *this;
+    }
+
+private:
+    friend class FunctionTable;
+    void reserve(std::size_t more) {
+        names_.reserve(names_.size() + more);
+        arrays_.reserve(arrays_.size() + more);
+    }
+    std::vector<const char *> names_;
+    std::vector<Input> arrays_;
+    std::deque<std::string> keys_;  // (a deque: a key's c_str stays put as others are added)
+};
+
 /// One public function, found ONCE by its path (a generated wrapper keeps it in a function-local static) with its
 /// visible outputs' names and kinds and its thread word; then called by id (no name lookup per call).
 class FunctionTable {
@@ -6506,6 +6551,16 @@ public:
         if (!forms_.empty()) apply_forms(result);
         report(result.warnings_);
         return result;
+    }
+
+    /// The call of a generated wrapper: its arrays under their names, in one order; or its ArrayList.
+    Outputs run(std::initializer_list<const char *> names, std::initializer_list<Input> arrays, const Pack &values,
+                std::initializer_list<std::pair<const char *, const Output *>> given = {}) const {
+        return call(names.begin(), arrays.begin(), arrays.size(), values, given);
+    }
+    Outputs run_lists(const ArrayList &arrays, const Pack &values,
+                      std::initializer_list<std::pair<const char *, const Output *>> given = {}) const {
+        return call(arrays.names_.data(), arrays.arrays_.data(), arrays.arrays_.size(), values, given);
     }
 
 private:
