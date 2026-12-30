@@ -77,6 +77,7 @@ from core.classical_fast_nvamd import CF_KNN_IDN_DIRECT_RELABEL
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 
+from core.fold_x_device import fold_x_fill  # lane w1144: `device_distance_weights`
 from core.identity_trace import IdentityTrace
 from checks.numerics import ftz
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
@@ -595,7 +596,7 @@ def device_distance_weights(
             + String(n_queries) + ", " + String(k)
         )
     var d_dist = ctx.enqueue_create_buffer[DType.float32](n_queries * k)
-    ctx.enqueue_copy(dst_buf=d_dist, src_ptr=dist_ptr)
+    fold_x_fill(ctx, d_dist, Int(dist_ptr), n_queries * k)  # (host distances, or a tree's search left them in a slot)
     var d_flag = ctx.enqueue_create_buffer[DType.int32](1)
     ctx.enqueue_memset(d_flag, Int32(0))
     ctx.enqueue_function[distance_weights_kernel](

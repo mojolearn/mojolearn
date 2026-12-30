@@ -129,7 +129,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 from std.math import sqrt
 from core.admitted_finite_status import enqueue_finite_word
 from core.device_zero import enqueue_fill
-from core.fold_x_device import fold_x_emit, fold_x_fill, fold_x_fill_i32, fold_x_store_into
+from core.fold_x_device import fold_x_emit, fold_x_fill, fold_x_fill_at, fold_x_fill_i32, fold_x_store_into
 from model_selection.msel_device_x import msel_device_x_f32
 from core.zero_row_device import device_first_zero_row, device_first_negative_word
 
@@ -2671,7 +2671,7 @@ def _knn_regressor_vote(
         y.append(ctx.enqueue_create_buffer[DType.float32](n_index))
     var out = ctx.enqueue_create_buffer[DType.float32](n_queries * n_outputs)
     ctx.synchronize()
-    ctx.enqueue_copy(dst_buf=d_idx, src_ptr=idx_ptr)
+    fold_x_fill_at(ctx, d_idx, Int(idx_ptr), 0, n_queries * k)  # (host numbers, or a slot's: lane w1144)
     if check_index_range:
         device_check_index_range(ctx, d_idx, n_queries * k, n_index)
     for i in range(n_outputs):
@@ -3185,8 +3185,9 @@ def rbc_knn_search(
     var out_dists = ctx.enqueue_create_buffer[DType.float32](n_queries * k)
     var dist_count = ctx.enqueue_create_buffer[DType.int32](n_queries)
     ctx.synchronize()
-    ctx.enqueue_copy(dst_buf=x, src_ptr=index_ptr)
-    ctx.enqueue_copy(dst_buf=queries, src_ptr=queries_ptr)
+    # (lane w1144) both, and the two answers below, host words or a hand-off slot's (core/fold_x_device.mojo)
+    fold_x_fill(ctx, x, Int(index_ptr), n_index * n_features)
+    fold_x_fill(ctx, queries, Int(queries_ptr), n_queries * n_features)
     ctx.synchronize()
 
     rbc_build_index(
@@ -3230,8 +3231,17 @@ def rbc_knn_search(
         metric,
         metric_arg,
     )
-    ctx.enqueue_copy(dst_ptr=out_idx_ptr, src_buf=out_inds)
-    if Int(out_dist_ptr) != 0:
+    if Int(out_idx_ptr) < 0:
+        # (an unfilled place holds -1, the largest word unsigned: the member's test of its host numbers, made here)
+        var filled = out_inds.create_sub_buffer[DType.uint32](0, n_queries * k)
+        device_check_index_range(ctx, filled, n_queries * k, n_index)
+        fold_x_store_into(ctx, Int(out_idx_ptr), out_inds, n_queries * k)
+        _ = filled^
+    else:
+        ctx.enqueue_copy(dst_ptr=out_idx_ptr, src_buf=out_inds)
+    if Int(out_dist_ptr) < 0:
+        fold_x_store_into(ctx, Int(out_dist_ptr), out_dists, n_queries * k)
+    elif Int(out_dist_ptr) != 0:
         # a NULL `out_dist_ptr`: kneighbors(return_distance=False), whose RESULT holds no distances: not downloaded
         ctx.enqueue_copy(dst_ptr=out_dist_ptr, src_buf=out_dists)
     ctx.synchronize()
@@ -3291,7 +3301,7 @@ def knn_classifier_from_neighbors(
     var trace = IdentityTrace()
     var retained = List[DeviceBuffer[DType.uint32]]()
     var indices = ctx.enqueue_create_buffer[DType.uint32](n_queries * k)
-    ctx.enqueue_copy(dst_buf=indices, src_ptr=idx_ptr)
+    fold_x_fill_at(ctx, indices, Int(idx_ptr), 0, n_queries * k)  # (host numbers, or a slot's: lane w1144)
     device_check_index_range(ctx, indices, n_queries * k, n_index)
     retained.append(indices^)
     _knn_classifier_vote(ctx, trace, retained, dist_ptr, n_index, n_queries, k,
