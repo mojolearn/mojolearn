@@ -621,7 +621,7 @@ def _carrier_fit_sized(handle: Int, r: _Request, mut tool: List[Float64], target
             x_view = MemberMatrix(Int(x_home.unsafe_ptr()), r.n, r.d, MEMBER_F32)
         if y_there:
             if held and r.y_slot < 0:
-                y_view = member_word_view(r.y_slot, r.n, 1)
+                y_view = member_word_view(r.y_slot, r.n, r.y_cols)
             else:
                 lent.append(MemberLent(entry[].plan.route, r.y, r.n, r.y_cols))
                 y_view = lent[len(lent) - 1].slot.view()
@@ -1661,7 +1661,7 @@ def _incremental_curve(mut r: _Request, with_partial: _Partial, train: List[List
     var y_whole = List[MemberLent]()  # (lane w1108: and one of the whole y)
     var y_there = 0
     if x_there < 0 and r.y_lent:
-        y_whole.append(MemberLent(entry[].plan.route, r.y, r.n, 1))
+        y_whole.append(MemberLent(entry[].plan.route, r.y, r.n, r.y_cols))
         y_there = member_x_word(y_whole[0].slot.view())
     r.x_slot = x_there  # (each size's scores read the two there: `_carrier_fit_sized`)
     r.y_slot = y_there

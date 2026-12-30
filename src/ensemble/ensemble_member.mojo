@@ -7888,6 +7888,7 @@ def _fit_bag(slot: _SlotPtr, call: _CallPtr) raises:
         # numbers, which are `estimators_samples_`, come home, and the features' are drawn as without weights
         if not all_rows:
             _ = xt_weighted_units(slot[].glue, member_x_word(wide.slot.view()), draw_at, n, n_rows, seed, 2 * first, bootstrap)
+            _ = wide.slot.given()  # read by the draws above
         elif (member_handoff_weight_marks(call[].route, call[].weights) & HANDED_W_ZERO) != 0:
             raise Error("ValueError: Fewer non-zero entries in p than size")
         bag_draw_units(List[Int](length=count, fill=0), cols_at, first, bw, False, n, n_rows, bootstrap, d, n_feat,

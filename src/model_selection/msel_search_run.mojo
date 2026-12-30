@@ -1614,7 +1614,7 @@ def _own_codes(glue: EntryRef, codes: Int, n: Int, kept: List[Int32], classes: I
 
 def _map_multi_codes(buffer: Int, dtype: Int, count: Int, outputs: Int, held_at: Int, f: Int):
     """A MULTI-OUTPUT CLASSIFIER'S LACKING FOLD (lane mf-tail5): its unit's
-    predicted fold codes (`count` rows x `outputs`, int32 or int64 at
+    predicted fold codes (`count` rows x `outputs`, int32, int64 or float64 at
     `buffer`) mapped in place, per output, to the classes' codes (output j
     of fold f's held classes, `held_at`'s list f * outputs + j; empty: that
     output holds every class, its codes unchanged), as each output's fold
@@ -1630,6 +1630,9 @@ def _map_multi_codes(buffer: Int, dtype: Int, count: Int, outputs: Int, held_at:
             if dtype == MEMBER_I64:
                 var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=buffer)
                 w[unsafe_offset=i * outputs + j] = Int64(held[unsafe_offset=Int(w[unsafe_offset=i * outputs + j])])
+            elif dtype == MEMBER_F64:  # (a ClassifierChain's predict: its codes are float64 numbers)
+                var w = _F64P(unsafe_from_address=buffer)
+                w[unsafe_offset=i * outputs + j] = Float64(held[unsafe_offset=Int(w[unsafe_offset=i * outputs + j])])
             else:
                 var w = _I32P(unsafe_from_address=buffer)
                 w[unsafe_offset=i * outputs + j] = held[unsafe_offset=Int(w[unsafe_offset=i * outputs + j])]
@@ -3509,7 +3512,8 @@ def msel_search_run_told(plan: MselSearchPlan, mut warned: MselSearchResult) rai
         _ = len(task_secs)
         u0 = u1
     if placing:
-        var whole = responses_ordered(plan.plans[0].route, parts_there, te_at, te_n, n, width_there, response_dtype(out_dtypes[0]))
+        var whole = responses_ordered(plan.plans[0].route, parts_there, te_at, te_n, n, width_there,
+                                      response_dtype(out_dtypes[0], plan.respond == MEMBER_OP_PREDICT and (classifier or multi_cls)))
         var into = MutPointer[MemberHandoff, MutUntrackedOrigin](unsafe_from_address=dst)
         swap(into[], whole)  # (the caller's from here on; `whole` is its empty one)
         parts_there.clear()

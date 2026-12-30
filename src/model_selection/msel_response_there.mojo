@@ -15,6 +15,7 @@ below 0). It is the device form of that file's `_place_response` and `_place_mul
 
 A member that leaves no such answer in a slot writes host words, which go up once, counted. No state. COST: once a fold: one
 or two questions of the fitted state, its prediction, and a launch for each of the steps above that the fold asks for."""
+from std.memory import bitcast
 from core.device_route import DeviceRoute
 from core.entry_table import EntryRef
 from core.matrix_shape_text import matrix_shape_text
@@ -26,11 +27,12 @@ from core.member_abi import (
 from core.member_codes_there import member_codes_by_output, member_codes_leave, member_codes_there, member_votes_outputs
 from core.member_convert import member_convert
 from core.member_device_io import (
-    MemberHandoff, member_handoff_new, member_handoff_put, member_handoff_widened, member_x_word,
+    MemberHandoff, member_handoff_label_codes, member_handoff_new, member_handoff_put, member_handoff_recoded,
+    member_handoff_widened, member_x_word,
 )
 from core.member_families import MEMBER_FAMILY_ISOLATION_FOREST
 from core.member_notices import MEMBER_LACKING_STRATIFY
-from core.member_predict_dst import MemberLeft
+from core.member_predict_dst import MemberLeft, member_handoff_floats
 from core.member_slot_folds import slot_codes_by_output, slot_columns_placed, slot_rows_in_order
 from xtrees.glue_calls import xt_forest_log_proba
 
@@ -58,9 +60,35 @@ def response_columns_refuse(op: Int, count: Int, cols: Int, width: Int, m: Int, 
 
 
 @always_inline
-def response_dtype(out_dtype: Int) -> Int:
-    """The type of a response in a slot, of a member whose OUTPUTS says `out_dtype`: its own, and int32 for integers."""
-    return MEMBER_I32 if out_dtype == MEMBER_I64 or out_dtype == MEMBER_I32 else out_dtype
+def response_dtype(out_dtype: Int, codes: Bool = False) -> Int:
+    """The type of a response in a slot, of a member whose OUTPUTS says `out_dtype`: its own, and int32 for integers and for
+    a classifier's predicted `codes`, whatever type it says them in (a ClassifierChain: float64)."""
+    return MEMBER_I32 if codes or out_dtype == MEMBER_I64 or out_dtype == MEMBER_I32 else out_dtype
+
+
+def _codes_of_numbers(route: DeviceRoute, numbers: MemberHandoff) raises -> MemberHandoff:
+    """The class codes that the float slot `numbers` says as numbers, rows x columns int32 in a slot the caller frees: its
+    distinct numbers are found on the device, and each row's place among them becomes the number itself. Three launches; the
+    distinct numbers alone come home."""
+    var narrow = MemberLeft(MemberHandoff())
+    if numbers.dtype == MEMBER_F64:
+        narrow.slot = member_handoff_floats(route, numbers)  # (a class code is exact in float32)
+    var values = List[UInt64]()
+    var view = narrow.slot.view() if narrow.slot.given() else numbers.view()
+    var codes = MemberLeft(member_handoff_label_codes(route, view, values))
+    _ = narrow.slot.given()  # read by the coding above
+    if not codes.slot.given():
+        raise Error("mojolearn: internal error (please report it): a classifier's predicted codes are not whole numbers")
+    var place = List[Int32](capacity=len(values))
+    for c in range(len(values)):  # small-loop(the classes it named)
+        place.append(Int32(bitcast[DType.float64](values[c])))
+    member_handoff_recoded(codes.slot, place)
+    var made = MemberHandoff()
+    swap(made, codes.slot)
+    made.rows = numbers.rows
+    made.cols = numbers.cols
+    made.dtype = MEMBER_I32
+    return made^
 
 
 def response_places(counts: List[Int], held: List[List[Int32]]) -> List[Int32]:
@@ -169,6 +197,9 @@ def response_left(plan: MemberPlan, mut call: MemberCall, op: Int, classifier: B
     if log:
         # each probability's logarithm in binary64, rounded once to the member's own type (the host form: `_log_word`)
         _ = xt_forest_log_proba(glue, member_x_word(left.slot.view()), count * cols)
+    if op == MEMBER_OP_PREDICT and classifier and dtype != MEMBER_I32:
+        var codes = MemberLeft(_codes_of_numbers(route, left.slot))
+        swap(left.slot, codes.slot)
     if op == MEMBER_OP_PREDICT:
         var table = _codes_table(counts, held) if classifier else List[Int32]()
         if len(table) > 0:

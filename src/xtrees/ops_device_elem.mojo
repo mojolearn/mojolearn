@@ -1304,19 +1304,20 @@ def weighted_units_device(
         _ = d_w^
         return
     var d_key = ctx.enqueue_create_buffer[DType.uint64](max(1, n))
+    var d_met = _flags(ctx, 1)
     for u in range(len(dsts)):  # driver-loop: over the members (their clocks, and the selection)
-        var d_met = _flags(ctx, 1)
         ctx.enqueue_function[clock_key_kernel](
             _dp(d_w), Int64(n), stream_base(seed, first + 2 * u), _dp(d_key), _dp(d_met),
             grid_dim=_blocks(n), block_dim=OPS_TPB,
         )
-        if _read_i32(ctx, d_met, 1)[0] < n_draw:
+        # (the rows of a weight are the same for every member: read once, after the first member's clocks)
+        if u == 0 and _read_i32(ctx, d_met, 1)[0] < n_draw:
             raise Error("ValueError: Fewer non-zero entries in p than size")
-        _ = d_met^
         var got = smallest_keys_device(ctx, d_key, n, n_draw,
                                        MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=dsts[u]))
         if got != n_draw:
             raise Error("x_trees weighted_sample: device selection kept " + String(got) + " rows, wanted " + String(n_draw))
+    _ = d_met^
     _ = d_key^
     _ = d_w^
 
