@@ -375,14 +375,48 @@ def beam_sequence_unit(t: Int, gathered: FP, next: FP, table: FP, rows: Int, len
 
 # ---------------------------------------------------------------- the host step
 
+struct BeamScratch(Movable):
+    """The host step's working words, held by the search across its steps (or by the call that asks for its scores): grown at
+    the first step, then the same memory at every one. A step reads none of them before it has written it."""
+    var work: List[Float32]
+    var first: List[Float32]
+    var rule: List[Float32]
+    var keys: List[Float32]
+    var order: List[Float32]
+    var cut: List[Float32]
+    var second: List[Float32]
+    var sums: List[Float32]
+    var drawn: List[Float32]
+    var merge: List[Float32]
+    var kept: List[Float32]
+
+    def __init__(out self):
+        self.work = List[Float32]()
+        self.first = List[Float32]()
+        self.rule = List[Float32]()
+        self.keys = List[Float32]()
+        self.order = List[Float32]()
+        self.cut = List[Float32]()
+        self.second = List[Float32]()
+        self.sums = List[Float32]()
+        self.drawn = List[Float32]()
+        self.merge = List[Float32]()
+        self.kept = List[Float32]()
+
+
+def _room(mut words: List[Float32], count: Int) -> FP:
+    """`count` words of one of the scratch's lists, which its holder keeps past the step."""
+    if len(words) < count:
+        words.resize(count, Float32(0))
+    return floats_of(words)
+
+
 def beam_scores_host(logits: FP, rows: Int, l: Int, v: Int, state: FP, add: Bool, table: FP, ruled: Bool, position: Int,
-                     bans: Int, draw: BeamDraw, fewest: Int, work: FP, dst: FP):
+                     bans: Int, draw: BeamDraw, fewest: Int, work: FP, mut scratch: BeamScratch, dst: FP):
     """The rows' log-probabilities after the generation's rules and, in a sampled search, its temperature and cuts: B x V
     words into `dst`, a token left out RULE_BANNED. With `add` (no rule, no sampling) each row's running score is added."""
     var nt = sampling_tiles(v)
     var levels = tree_levels(nt)
-    var first_words = List[Float32](unsafe_uninit_length=rows * v if ruled or draw.sample else 1)
-    var rule_words = List[Float32](unsafe_uninit_length=rows * v if ruled and draw.sample else 1)
     greedy_pick_rows_host(logits, rows, l, v, work)
 
     def _sum(t: Int) {imm logits, imm work, imm rows, imm v, imm l}:
@@ -396,7 +430,7 @@ def beam_scores_host(logits: FP, rows: Int, l: Int, v: Int, state: FP, add: Bool
         beam_total_unit(r, work, rows, v)
 
     host_parallelize(_total, rows, SAMPLE_FAN * rows)
-    var logprobs = floats_of(first_words) if ruled or draw.sample else dst
+    var logprobs = _room(scratch.first, rows * v) if ruled or draw.sample else dst
 
     def _logprob(t: Int) {imm logits, imm work, imm state, imm rows, imm v, imm l, imm add, imm logprobs}:
         beam_logprob_unit(t, logits, work, state, rows, v, l, add, logprobs)
@@ -404,18 +438,14 @@ def beam_scores_host(logits: FP, rows: Int, l: Int, v: Int, state: FP, add: Bool
     host_parallelize(_logprob, rows * v, 4 * rows * v)
     var scores = logprobs
     if ruled:
-        scores = floats_of(rule_words) if draw.sample else dst
+        scores = _room(scratch.rule, rows * v) if draw.sample else dst
         rules_host(logprobs, table, rows, rows, v, 1, position, draw.cuts[CUT_PENALTY], bans, scores)
     if draw.sample:
-        var key_words = List[Float32](unsafe_uninit_length=sampling_sort_words(rows, v))
-        var order_words = List[Float32](unsafe_uninit_length=sampling_sort_words(rows, v))
-        var cut_words = List[Float32](length=sampling_work_words(rows, v), fill=Float32(0))
-        var second_words = List[Float32](length=ruled_words(rows, v), fill=Float32(0))
-        var order = floats_of(order_words)
-        var cut = floats_of(cut_words)
-        var second = floats_of(second_words)
-        ruled_cuts_host(scores, rows, v, draw.top_k, draw.cuts, fewest, draw.seed, position, floats_of(key_words), order, cut,
-                        second)
+        var keys = _room(scratch.keys, sampling_sort_words(rows, v))
+        var order = _room(scratch.order, sampling_sort_words(rows, v))
+        var cut = _room(scratch.cut, sampling_work_words(rows, v))
+        var second = _room(scratch.second, ruled_words(rows, v))
+        ruled_cuts_host(scores, rows, v, draw.top_k, draw.cuts, fewest, draw.seed, position, keys, order, cut, second)
         var lp = sampling_sort_length(v)
         var temperature = draw.cuts[CUT_TEMPERATURE]
 
@@ -423,42 +453,32 @@ def beam_scores_host(logits: FP, rows: Int, l: Int, v: Int, state: FP, add: Bool
             ruled_warp_unit(t, scores, order, cut, second, rows, v, lp, temperature, RULE_BANNED, dst)
 
         host_parallelize(_warp, rows * v, rows * v)
-        _ = len(key_words)  # read through their views above
-        _ = len(order_words)
-        _ = len(cut_words)
-        _ = len(second_words)
-    _ = len(first_words)
-    _ = len(rule_words)
 
 
-def beam_step_scores_host(logits: FP, rows: Int, v: Int, table: FP, bans: Int, draw: BeamDraw, ends: Int, dst: FP):
+def beam_step_scores_host(logits: FP, rows: Int, v: Int, table: FP, bans: Int, draw: BeamDraw, ends: Int,
+                          mut scratch: BeamScratch, dst: FP):
     """What generate returns as a step's scores of a search: `beam_scores_host`, minus infinity for a token left out.
     `table` holds the rows' sequences up to the step."""
-    var work_words = List[Float32](length=sampling_work_words(rows, v), fill=Float32(0))
-    beam_scores_host(logits, rows, 1, v, logits, False, table, True, 0, bans, draw, beam_fewest(ends), floats_of(work_words),
-                     dst)
+    var work = _room(scratch.work, sampling_work_words(rows, v))
+    beam_scores_host(logits, rows, 1, v, logits, False, table, True, 0, bans, draw, beam_fewest(ends), work, scratch, dst)
 
     def _shown(t: Int) {imm dst}:
         rules_shown_unit(t, dst, dst)
 
     host_parallelize(_shown, rows * v, rows * v)
-    _ = len(work_words)  # read through its view above
 
 
 def beam_step_host(logits: FP, l: Int, v: Int, b: Int, k: Int, most: Int, rows_state: FP, n_ends: Int, state: FP,
-                   table: FP, ruled: Bool, bans: Int, draw: BeamDraw, early: Int, longest: Bool, next: FP):
+                   table: FP, ruled: Bool, bans: Int, draw: BeamDraw, early: Int, longest: Bool, mut scratch: BeamScratch,
+                   next: FP):
     """One step on the host pool: B rows of logits at the last of l positions. The state, the rules' sequences and `next`
-    move on; the alive word and a refusal are in the rows state. The scratch is of one step (B x V words and the network's:
-    small next to the model's own logits)."""
+    move on; the alive word and a refusal are in the rows state. Nothing is allocated after the first step (`scratch`)."""
     var rows = b * k
     var step = _ldi(rows_state, 3 * rows + 2)
-    var work_words = List[Float32](length=sampling_work_words(rows, v), fill=Float32(0))
-    var sum_words = List[Float32](unsafe_uninit_length=rows * v)  # every word written below
-    var drawn_words = List[Float32](unsafe_uninit_length=rows * v if draw.sample else 1)
-    var work = floats_of(work_words)
-    var sums = floats_of(sum_words)
+    var work = _room(scratch.work, sampling_work_words(rows, v))
+    var sums = _room(scratch.sums, rows * v)
     var add = not ruled and not draw.sample
-    beam_scores_host(logits, rows, l, v, state, add, table, ruled, step, bans, draw, beam_fewest(n_ends), work, sums)
+    beam_scores_host(logits, rows, l, v, state, add, table, ruled, step, bans, draw, beam_fewest(n_ends), work, scratch, sums)
     if not add:
 
         def _add_run(t: Int) {imm state, imm v, imm sums}:
@@ -467,7 +487,7 @@ def beam_step_host(logits: FP, l: Int, v: Int, b: Int, k: Int, most: Int, rows_s
         host_parallelize(_add_run, rows * v, rows * v)
     var ordered = sums
     if draw.sample:
-        ordered = floats_of(drawn_words)
+        ordered = _room(scratch.drawn, rows * v)
         var seed = draw.seed
 
         def _draw(t: Int) {imm sums, imm seed, imm step, imm ordered}:
@@ -475,12 +495,10 @@ def beam_step_host(logits: FP, l: Int, v: Int, b: Int, k: Int, most: Int, rows_s
 
         host_parallelize(_draw, rows * v, 8 * rows * v)
     var lp = sampling_sort_length(k * v)
-    var key_words = List[Float32](unsafe_uninit_length=b * lp)
-    var order_words = List[Float32](unsafe_uninit_length=b * lp)
-    var merge_words = List[Float32](unsafe_uninit_length=rows * BEAM_MERGE_WORDS)
-    var order = floats_of(order_words)
-    var merge = floats_of(merge_words)
-    sampling_sort_host(ordered, b, 1, k * v, floats_of(key_words), order)
+    var keys = _room(scratch.keys, b * lp)  # (the cuts of `beam_scores_host` are done with these two)
+    var order = _room(scratch.order, b * lp)
+    var merge = _room(scratch.merge, rows * BEAM_MERGE_WORDS)
+    sampling_sort_host(ordered, b, 1, k * v, keys, order)
     var candidates = beam_candidates(k, v, n_ends)
     var bad = rows_state.unsafe_offset(2 * rows)
     var ends = rows_state.unsafe_offset(3 * rows + 4)
@@ -494,8 +512,7 @@ def beam_step_host(logits: FP, l: Int, v: Int, b: Int, k: Int, most: Int, rows_s
     beam_finish_unit(state, rows_state, b, k, early)
     if ruled:
         var columns = _ldi(table, RULE_COLUMNS)
-        var kept = List[Float32](unsafe_uninit_length=rows * columns)
-        var gathered = floats_of(kept)
+        var gathered = _room(scratch.kept, rows * columns)
         beam_gather_host(_sequence(table, rows, 0), state, b, k, columns, gathered)
         var length = _ldi(table, RULE_LENGTH) + step
 
@@ -504,13 +521,6 @@ def beam_step_host(logits: FP, l: Int, v: Int, b: Int, k: Int, most: Int, rows_s
                 beam_sequence_unit(r * columns + i, gathered, next, table, rows, length)
 
         host_parallelize(_sequence_row, rows, rows * columns)
-        _ = len(kept)
-    _ = len(work_words)  # read through the pointers above
-    _ = len(sum_words)
-    _ = len(drawn_words)
-    _ = len(key_words)
-    _ = len(order_words)
-    _ = len(merge_words)
 
 
 def beam_gather_host(src: FP, state: FP, b: Int, k: Int, width: Int, dst: FP):
