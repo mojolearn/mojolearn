@@ -94,7 +94,8 @@ from autograd.function_bind import FnBlock  # lane w897: the arrays of a call in
 # lane w907: an estimator's call made ready for the binder (`_estimator_asked`)
 from autograd.function_args import FN_ARRAY_MARK, FN_INPUT_MARK, FN_STATE_MARK, FN_TABLE_MARK, FN_VALUE_MARK
 from autograd.function_bind import (
-    FnSignature, PATH_FUNCTION, PATH_CLASS, PATH_MEMBER, fn_tree, fn_named_values, fn_of_estimator, fn_member_signature,
+    COMPOSED_NOT, COMPOSED_UNASKED, COMPOSED_YES, FnSignature, PATH_FUNCTION, PATH_CLASS, PATH_MEMBER, fn_tree,
+    fn_named_values, fn_of_estimator, fn_member_signature,
 )
 # lane w927: a TREE's nodes, from the one module that states them (autograd/function_tree.mojo), under the short names the
 # bodies below use; nothing private of autograd/function_bind.mojo is imported here
@@ -719,12 +720,19 @@ def _signed[E: Exec & Movable & Deinitable](
     """What `name` names (PATH_*), the signature of a class or a member read at its first call in this session. The names of
     X's columns and the hash of the model are attributes every class has, which no schema row lists. `composed` (audit
     w1106a): the path is a method of an estimator over others that a recording session also runs as its members' nodes
-    (autograd/member_compose.mojo): asked of the class's family ONCE, when the signature is read, and kept in it; a later
-    call reads the word with the path, in the one dictionary read it made before."""
+    (autograd/member_compose.mojo): asked of the class's family ONCE, at the path's first call in a session that records, and
+    kept in the signature; a later call reads the word with the path, in the one dictionary read it made before. A session that
+    records nothing asks no family and opens no library for it (audit w1106j: it asked when the signature was read); an
+    estimator's member there pays one test of the tape's word."""
     if name in s[].fnn.signatures:
-        ref known = s[].fnn.signatures[name]
-        composed = known.composed
-        return known.path
+        ref kept = s[].fnn.signatures[name]
+        var known = kept.path
+        var said = kept.composed
+        if said == COMPOSED_UNASKED and s[].tape.is_recording():
+            said = COMPOSED_YES if member_compose_serves(s, name) else COMPOSED_NOT
+            s[].fnn.signatures[name].composed = said
+        composed = said == COMPOSED_YES
+        return known
     var text = String("")
     var path = PATH_MEMBER
     if not name.endswith(".feature_names_in_") and not name.endswith(".model_sha256"):
@@ -733,8 +741,10 @@ def _signed[E: Exec & Movable & Deinitable](
     if path != PATH_FUNCTION:
         var sig = _member_signature_read(path, text)
         if path == PATH_MEMBER:
-            sig.composed = member_compose_serves(s, name)
-            composed = sig.composed
+            sig.composed = COMPOSED_UNASKED
+            if s[].tape.is_recording():
+                composed = member_compose_serves(s, name)
+                sig.composed = COMPOSED_YES if composed else COMPOSED_NOT
         s[].fnn.signatures[name] = sig^
     return path
 
@@ -1727,8 +1737,8 @@ def _session_method[E: Exec & Movable & Deinitable, KIND: Int](
         # lane w907: a class (its name starts with a capital, or is make_pipeline's kind), an estimator's member, and any
         # function of a session that holds an estimator, which may be given it. A session with none pays the byte's test
         var made = String("")
-        # audit w1106a: whether this path is a method of an estimator over others (the signature's word, decided when the
-        # path first entered the session): read inside the estimators' own branch below, with the path
+        # audit w1106a: whether this path is a method of an estimator over others (the signature's word, decided at the
+        # path's first call in a session that records): read inside the estimators' own branch below, with the path
         var composing = False
         var head = asked.name.as_bytes()[0] if asked.name.byte_length() > 0 else UInt8(0)
         if (slot[].fitted or (head >= UInt8(65) and head <= UInt8(90)) or head == UInt8(95)

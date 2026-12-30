@@ -339,6 +339,9 @@ struct FnPlan(Copyable, Movable):
     #: the rule's number the session made, answered once with the rule by the family that owns it)
     var rule: Int
     var rule_traits: Int
+    #: audit w1106j: whether the two words above, `extent_kind` and the marks of a layer's method were asked for (autograd/
+    #: ops_api.mojo `_function_rule`): at a function node's first call that a gradient is asked of, so never in an inference session
+    var rule_read: Bool
     #: the custom operations bound for this node's gradients, by the signature of the output and the shapes they were
     #: bound with, whether each carries the function's rule (False: it refuses), and the rule's guard
     var bound_sigs: List[Int]
@@ -406,6 +409,7 @@ struct FnPlan(Copyable, Movable):
         self.primary = -1
         self.rule = -1
         self.rule_traits = 0
+        self.rule_read = False
         self.bound_sigs = List[Int]()
         self.bound_ops = List[Int]()
         self.bound_ruled = List[Bool]()
@@ -810,6 +814,19 @@ struct FnRecord(Copyable, Movable):
             + " in this call")
 
 
+struct FnRuleFound(ImplicitlyCopyable, Movable):
+    """What a path's family answered for its derivative rule (autograd/function_rules.mojo `fn_rule_find`): the rule's handle (-1:
+    none), what it is beside its programs (RULE_T_*) and what its binding depends on beside its shapes (FN_EXTENT_*)."""
+    var rule: Int
+    var traits: Int
+    var extent_kind: Int
+
+    def __init__(out self):
+        self.rule = -1
+        self.traits = 0
+        self.extent_kind = FN_EXTENT_NONE
+
+
 struct FnAttach(ImplicitlyCopyable, Movable):
     """The field beside one tensor: the handle's slot generation when it was made, the record that made it (its index
     and serial) and which entry of the record's outputs it is."""
@@ -879,8 +896,12 @@ struct FnNodes(Movable):
     var member_tensors: Dict[String, List[Int]]
     var member_classes: Dict[String, List[String]]
     #: lane w1110e (autograd/member_compose.mojo THE LINE): by a class, the columns of the line its family has of how its answers
-    #: are made of its members', none for a class made of none. Asked of the family once a class (`composed_line`)
+    #: are made of its members', none for a class made of none. Asked of the family once a class (`_line_asked`), by a session
+    #: that records
     var composed: Dict[String, List[String]]
+    #: audit w1106j: by function path, what its family answered when the session asked for its derivative rule (autograd/ops_api.mojo
+    #: `_function_rule`): one question a path a session, however many nodes name it
+    var rules: Dict[String, FnRuleFound]
     #: lane w998: the last node that answered the tensor it wrote in place: the handle it answered (its slot and
     #: generation) and its record (its place and serial). That handle has no field beside it, so the call's warnings are
     #: found here by Session.function, which asks them right after the call (-1: none)
@@ -908,6 +929,7 @@ struct FnNodes(Movable):
         self.member_tensors = Dict[String, List[Int]]()
         self.member_classes = Dict[String, List[String]]()
         self.composed = Dict[String, List[String]]()
+        self.rules = Dict[String, FnRuleFound]()
         self.plans = List[FnPlan]()
         self.by_key = Dict[Int, Int]()
         self.again = List[Int]()

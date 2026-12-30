@@ -142,6 +142,10 @@ comptime GIVEN_HELD = 2
 comptime PATH_FUNCTION = 0
 comptime PATH_CLASS = 1
 comptime PATH_MEMBER = 2
+#: what is known of `FnSignature.composed` (audit w1106j)
+comptime COMPOSED_NOT = 0
+comptime COMPOSED_YES = 1
+comptime COMPOSED_UNASKED = 2
 
 
 struct FnTaken(Copyable, Movable):
@@ -190,12 +194,13 @@ struct FnSignature(Copyable, Movable):
     var path: Int
     var settings: List[String]
     #: audit w1106a: the path is a method of an estimator over other estimators that a recording session also runs as its
-    #: members' nodes (autograd/member_compose.mojo THE LINE). Decided once, when the signature is read
-    #: (autograd/session_member.mojo `_signed`), so that no call asks the table
-    var composed: Bool
+    #: members' nodes (autograd/member_compose.mojo THE LINE). Decided once, at the path's first call in a session that RECORDS
+    #: (autograd/session_member.mojo `_signed`), so that no call asks the table and an inference session asks no family (audit
+    #: w1106j): COMPOSED_UNASKED until then, COMPOSED_NOT for every path that is no estimator's member
+    var composed: Int
 
     def __init__(out self):
-        self.composed = False
+        self.composed = COMPOSED_NOT
         self.open = False
         self.path = PATH_FUNCTION
         self.settings = List[String]()

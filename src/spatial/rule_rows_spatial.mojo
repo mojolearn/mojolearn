@@ -41,8 +41,6 @@ struct SpatialRules(RuleFamily):
     def words(name: String) raises -> String:
         if name == "spatial.geometric_slerp":
             return String(". Its rule serves start, end and t")
-        if name == "spatial.SphericalVoronoi":
-            return String(". Its regions are lists of vertices that jump as the points move")
         return fn_distances_words(name) + points_words(name)
 
     @staticmethod

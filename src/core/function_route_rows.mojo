@@ -215,7 +215,7 @@ def function_rows_unit(table: String) raises -> Int:
     """The library unit whose rows hold `table`: -1 here, the single library, whose rows are compiled in (lane w1110: the
     split form answers the unit, capi/split/front/core/function_route_rows.mojo, so that a session asks the unit that
     holds a function for that function's derivative rule: capi/mojolearn_core_capi.mojo `_function_reads_inside`,
-    autograd/rule_door.mojo RULE_UNIT_OF). Once per function node per session; no state."""
+    core/rule_route.mojo RULE_UNIT_OF). Once per function path per session that asks a gradient of it; no state."""
     return -1
 
 

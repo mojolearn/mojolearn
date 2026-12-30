@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE RULE ROWS OF cluster (lane w1110e; AGENTS.md "Where a body lives"; autograd/rule_door.mojo THE RULE INTERFACE):
 `rule_rows_cluster(operation, ask, made)`, the answers of the derivative rules of cluster.estimate_bandwidth and cluster.vq.whiten
-(cluster/rules_bandwidth.mojo, 21797 and 8967), as autograd/rule_family.mojo asks a family for them.
+(cluster/rules_bandwidth.mojo, 21797 and 21798), as autograd/rule_family.mojo asks a family for them.
 
 WHICH UNIT COMPILES IT: `cluster`, the one that holds the tables mojolearn.cluster.functions.v1 and mojolearn.vq.functions.v1
 (cluster/function_rows_cluster.mojo); the single library calls it from autograd/rule_rows.mojo.
@@ -12,7 +12,10 @@ from autograd.function_rule_kit import RuleBuild, RuleCall
 from autograd.function_rule_state import RuleStatement, stated_reads_all
 from autograd.rule_door import RuleAsk, RuleMade
 from autograd.rule_family import RuleFamily, rule_rows_of
-from cluster.rules_bandwidth import BANDWIDTH_RULE, WHITEN_RULE, bandwidth_state, cluster_words, whiten_rule
+from cluster.rules_bandwidth import BANDWIDTH_RULE, bandwidth_state, cluster_words, whiten_rule
+
+#: cluster.vq.whiten's number (audit w1106j: it was 8967, which pde/rules_linear_steps.mojo has)
+comptime WHITEN_RULE = 21798
 
 
 struct ClusterRules(RuleFamily):
