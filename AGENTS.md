@@ -562,6 +562,35 @@ operation's math, on any column or in any kernel, is a defect.
   thing and "layer" only for an elementary one. Do not say "building blocks", "pieces", "presets" or "subparts" in
   code, docs or reports.
 
+### Where a body lives: a change rebuilds and reverifies only what it reaches (Andrew approved, 2026-12-30; the orchestrator's wording)
+
+The objective, and the picture, are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): "An algorithm should be
+independently extensible, independently compilable and independently verifiable to the maximum extent its actual
+mathematical and implementation dependencies permit." This rule completes "One body per operation" and "No
+duplicates": they say there is ONE body; this says WHERE it lives.
+
+- **The one body lives in the family that owns the operation.** `src/core` holds only what every family needs and
+  what rarely changes: elementary numerical primitives, the member interface, the differentiation engine, the planner,
+  the C front. A change that moves a body into `src/core`, or makes a family import another family's implementation,
+  states in its report how many libraries then rebuild when that body changes (the build keys, counted by
+  `tools/ops/untangle_demo.py` / `tools/ops/core_reach.py`). Removing lines is not a reason to widen what an edit
+  rebuilds; a fold that does is not made, or the shared part is a small stable interface.
+- **A routine several families use** stays with its owner behind a narrow interface; its users import the interface,
+  not the implementation. Where the call sits at a whole-operation boundary it may be its own compiled unit. No
+  lookup, copy, wait or indirect call is added inside a numerical loop for a boundary's sake ("No refactor adds cost
+  on a hot path"); hand-tuned and fused kernels keep their mathematics inline.
+- **A derivative rule lives with its operation**, in that operation's family, and registers through the rule
+  interface. The engine imports no family's rules; adding a differentiable function does not change the engine.
+- **A family's archive (save / load) imports layouts only**, never the fit; shared layout words live in a leaf.
+- **Generated files are per unit and stable**: a change to one family's schema rewrites that family's generated
+  outputs and no other file; identifiers and file order never renumber existing operations.
+- **Verification keys follow what a group actually reads**, derived by the tools: a fixture's change invalidates the
+  groups that read it. Evidence is reused only for unchanged bytes; two algorithms in one changed library are both
+  reverified. A key is never weakened to raise reuse.
+- **The planner reads what an operation declares**, not its implementation.
+- The health measures of docs/ARCHITECTURE.md (its example edits, read from the real keys) are counts kept as the
+  code evolves; no timing campaign is needed for them (Andrew, 2026-12-30).
+
 ### All testing is in verify, at the C interface (Andrew, 2026-12-14)
 
 "Move all testing into verify AND into C ... testing in verify and in C." The product is tested by what it ships:
