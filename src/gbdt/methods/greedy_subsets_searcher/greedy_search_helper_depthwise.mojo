@@ -319,7 +319,7 @@ comptime DW_FUSED_CHAIN = (
 # Restore: git apply experiments/removed/MOJOLEARN_GBDT_DW_TREE_SYNC.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_GBDT_DW_TREE_SYNC (DROPPED-noise) deleted 2026-10-03 by 951bf48da; code recoverable at 951bf48da^.
 # Restore: git apply experiments/removed/MOJOLEARN_GBDT_DW_TREE_SYNC.patch; record in docs/TOMBSTONES.md.
-#: FAST on Apple, opt-in, stacked on DW_FUSED_CHAIN (lane
+#: FAST on Apple, stacked on DW_FUSED_CHAIN (lane
 #: apple-fast-depthwise, second pass): a Depthwise level takes ONE host wait
 #: instead of two. The winner fold's records stay on the device;
 #: `dw_select_splits_kernel` makes the Depthwise selection (DEFINED and
@@ -331,11 +331,10 @@ comptime DW_FUSED_CHAIN = (
 #: paths and terminal marks are unchanged. Integer moves only: the same
 #: tree bit for bit. Lossguide, `min_split_gain >= 0` and a level with
 #: nothing to score keep the two-wait schedule.
-#: DEFAULT with DW_FUSED_CHAIN (numbers above). `-D
-#: MOJOLEARN_GBDT_DW_NO_LEVEL_SYNC_OFF` turns it off; the old `-D MOJOLEARN_GBDT_DW_NO_LEVEL_SYNC` is harmless.
-comptime DW_NO_LEVEL_SYNC = DW_FUSED_CHAIN and not is_defined[
-    "MOJOLEARN_GBDT_DW_NO_LEVEL_SYNC_OFF"
-]()
+#: DEFAULT with DW_FUSED_CHAIN (numbers above).
+# TOMBSTONE: MOJOLEARN_GBDT_DW_NO_LEVEL_SYNC_OFF (old path of a decided A/B, EXP:112 KEPT 745ff31da) deleted 2026-12-30 by lane/w1140; code recoverable at 817c7d385c.
+# Restore: git apply experiments/removed/MOJOLEARN_GBDT_DW_NO_LEVEL_SYNC_OFF.patch; record in docs/TOMBSTONES.md.
+comptime DW_NO_LEVEL_SYNC = DW_FUSED_CHAIN
 
 # ---- lane apple-fast-dwgap2: FAST Apple arms --------------------------------
 # (`kernel/dw2_level.mojo` has the kernels and the argument for each.)
