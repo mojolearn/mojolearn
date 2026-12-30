@@ -302,7 +302,7 @@ struct ForecastSeqMemberSlot(Copyable, Movable, Defaultable):
 # V8 (lane w705b, 2026-12-22): ForecastSeqMemberSlot gained `last_states` (ETS's final states).
 # V9: ForecastSeqMemberSlot gained `intervals`.
 # V10: ForecastSeqMemberSlot gained `there`, and `forecast` became a StoredForecast.
-comptime _STORE = MemberStore[ForecastSeqMemberSlot, "MojolearnForecastSeqMemberStoreV10", 10, "forecaster", _CHUNK, _INDEX_SPAN]
+comptime _STORE = MemberStore[ForecastSeqMemberSlot, "MojolearnForecastSeqMemberStoreV11", 11, "forecaster", _CHUNK, _INDEX_SPAN]
 
 comptime _SlotP = MutPointer[ForecastSeqMemberSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
