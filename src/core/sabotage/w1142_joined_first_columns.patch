@@ -1,13 +1,11 @@
 --- a/core/column_parts_device.mojo
 +++ b/core/column_parts_device.mojo
-@@ -137,9 +137,9 @@
-             var part = parts.blocks[p].create_sub_buffer[DType.float32](at * w, m * w)
-             if Int(parts.contexts[p].id()) == home:
+@@ -195,3 +195,3 @@
+                 var part = parts.blocks[p].create_sub_buffer[DType.float32](at * w, m * w)
 -                _launch[True](ctx, whole, part, cols, parts.first[p], w, m)
 +                _launch[True](ctx, whole, part, cols, 0, w, m)  # SABOTAGE w1142-joined-first-columns: every range is written at the first column
                  continue
-             var came = packed.create_sub_buffer[DType.float32](0, m * w)
-             transfer_bytes(parts.contexts[p], ctx, part, came, m * w, True)
+@@ -210,3 +210,3 @@
              ctx.synchronize()
 -            _launch[True](ctx, whole, came, cols, parts.first[p], w, m)
 +            _launch[True](ctx, whole, came, cols, 0, w, m)  # SABOTAGE w1142-joined-first-columns
