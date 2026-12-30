@@ -206,15 +206,16 @@ def test_a_verify_row_keyed_in_the_old_form_runs(tmp_path):
     table = tmp_path / "table"
     run = _run(tmp_path / "run", {"c": "green (40s; cases all)"}, {}, _unit_lines("linear", opened="front,linear"))
     VT.update(table, {unit: "K-old", ("adapter", "c"): "KC"}, run, OLD, "job1", "linear", specs={unit: old}, libraries=libs,
-              bytes_now={unit: "B-old"})
+              bytes_now={unit: "0" * 64})
     _, rows = VT.read_table(table)
     assert rows[unit]["verdict"] == "passed"
 
     def runs(key, cell, built):
         return VT.plan({unit: key}, rows, table, adapters=set(), units=True, bytes_now={unit: built},
                        opened=VT.opened_same(table, {unit: cell}, libs))[0]["verify"]
-    assert runs("K-new", new, "B-new") == ["linear"]
-    assert runs("K-old", new, "B-new") == runs("K-new", new, "B-old") == runs("K-new", old, "B-new") == []
+    assert runs("K-new", new, "1" * 64) == ["linear"]
+    # (each of the three equal carries it: the row above ran because none was)
+    assert runs("K-old", new, "1" * 64) == runs("K-new", new, "0" * 64) == runs("K-new", old, "1" * 64) == []
 
 
 def _tables(counts: dict) -> dict:

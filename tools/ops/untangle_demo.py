@@ -45,16 +45,28 @@ the fixture, does not read it.
     bash tools/ops/untangle_demo.sh --health write   the counts, into docs/ARCHITECTURE_HEALTH.tsv (never edited by hand)
     bash tools/ops/untangle_demo.sh --health check   the same measured again: exit 1 with a line "HEALTH ..." for a count
                                                      over its recorded one (tools/ops/merge_checks.sh `health`); a
-                                                     growth that is meant is written and committed with its change
+                                                     growth that is meant is written and committed with its change. A
+                                                     tree that never had a record: "no record", exit 0
     ... --chains FILE                                per library and group that moved, the first import that brings the
                                                      changed file in from another directory, and the whole chain
+AND THE OTHER DIRECTION (audit w1111a): each edit also says what it MUST move (HEALTH `libraries`, `groups`): the library
+that compiles the edited code, the groups that run it, every group whose tests read the fixture. One that stays still is
+a key that misses what a library or a group reads, so stale evidence would be taken: a line "HEALTH ... KEY MISSES",
+exit 1, whatever the record says.
 
 WHAT IS MEASURED is this checkout as it stands, uncommitted edits included (`carry`), after the generators.
 
-PARALLEL PLAN: the scenarios are independent and run on `--copies` scratch copies side by side (default: a quarter of the
-cores, as far as the free disk holds them, 2 GB each; the merge check gives 1: the laptop runs one job at a time). A
-copy is used for one scenario after another and brought back to the clean state between them, so seven scenarios do not
-take seven checkouts. The clean keys come first, because every scenario is compared with them. One key computation
+WHAT A CHECK COSTS (audit w1111a; was a new checkout of 0.7 GB and every file scanned for each of eight key sets, at every
+merge). One scratch copy is KEPT (`kept_tree`, beside the caches, shared by the worktrees of this repository) and moved to
+the commit by git, which writes only the files that differ; the scan of each Mojo file for its code is kept by the
+file's bytes (`remember_digests`), so a run scans the files that changed since the last; and a check of a tree whose
+sources, tools and verify data are those of the last check answers from its counts. The keys are always the real tools'
+(core_reach.tree_facts, capi_split.verify_keys), run in the copy: there is no second computation of a key here.
+
+PARALLEL PLAN: the scenarios are independent and run on `--copies` scratch copies side by side, the kept one first (default:
+a quarter of the cores, as far as the free disk holds them, 2 GB each; the merge check gives 1: the laptop runs one job
+at a time). A copy is used for one scenario after another and brought back to the clean state between them, so seven
+scenarios do not take seven checkouts. The clean keys come first, because every scenario is compared with them. One key computation
 walks its closures over the allocation's cores (tools/ops/capi_fanout_check.py `cores_allowed`) in a process of its own,
 so no process imports the tools of one copy and then computes another copy's keys with them; the generators of one copy
 are serial by nature (seconds of JSON). Run by the orchestrator only (AGENTS.md "Lanes": no lane runs anything).
@@ -62,6 +74,8 @@ are serial by nature (seconds of JSON). Run by the orchestrator only (AGENTS.md 
 from __future__ import annotations
 
 import argparse
+import contextlib
+import fcntl
 import hashlib
 import json
 import os
@@ -316,20 +330,28 @@ def _of_the_laws(unit: str) -> bool:
 
 
 class Example(NamedTuple):
-    """One example edit: its row's words in docs/ARCHITECTURE.md, the edit, whether the generators follow it, and
-    RELATED, the units of the family that owns it (module note: what "unrelated" counts from)."""
+    """One example edit: its row's words in docs/ARCHITECTURE.md, the edit, whether the generators follow it, RELATED, the
+    units of the family that owns it (module note: what "unrelated" counts from), and what it must move (module note AND
+    THE OTHER DIRECTION): LIBRARIES that compile the edited code, GROUPS whose tests run it."""
     words: str
     make: Callable
     generate: bool
     related: Callable
+    libraries: tuple = ()
+    groups: tuple = ()
 
 
 HEALTH = {
-    "ridge": Example("Change Ridge's arithmetic", edit_ridge, False, lambda u: u == "linear"),
-    "distribution": Example("Add a statistical distribution", edit_distribution, True, _of_the_laws),
-    # the rule belongs to the transform's family: a neural unit that holds it is counted
-    "fft_rule": Example("Change an FFT derivative rule", edit_fft_rule, False, lambda u: u == "signal"),
-    "verify_test": Example("Add a verify test", edit_verify_test, True, lambda u: u == "linear"),
+    "ridge": Example("Change Ridge's arithmetic", edit_ridge, False, lambda u: u == "linear", ("linear",), ("linear",)),
+    # (the front finds a function by its path; the units of the copied law's tables: its methods', its fit's)
+    "distribution": Example("Add a statistical distribution", edit_distribution, True, _of_the_laws,
+                            ("front", "distsmore", "statfit"), ("distsmore", "statfit")),
+    # the rule belongs to the transform's family: a neural unit that holds it is counted. The session runtime differentiates
+    # through it today, and a session's tests run there
+    "fft_rule": Example("Change an FFT derivative rule", edit_fft_rule, False, lambda u: u == "signal", ("nnrt",),
+                        ("nnsession",)),
+    "verify_test": Example("Add a verify test", edit_verify_test, True, lambda u: u == "linear", (), ("linear",)),
+    # (what it must move is read from the tables: every group whose tests name it, `health_missed`)
     "fixture": Example("Change one fixture", edit_fixture, True, lambda u: False),
     "fast_kernel": Example("Change a `fast` kernel", edit_fast_kernel, False, lambda u: False),
     "language": Example("Add a language package", edit_language, False, lambda u: False),
@@ -377,6 +399,60 @@ def back(tree: Path) -> None:
     """The copy as `keep_state` left it."""
     _git(tree, "checkout", "-q", "--", ".")
     _git(tree, "clean", "-fdq")
+
+
+#: what the keys are made of: a change anywhere else moves none (`state_of`)
+KEYED_PATHS = ("src", "tools", "python_capi", "adapters", "pixi.toml", "pixi.lock")
+
+
+def kept_tree() -> Path:
+    """The kept scratch copy (module note WHAT A CHECK COSTS): $MOJOLEARN_UNTANGLE_TREE, else a directory of the user's
+    cache named for this repository. Beside it: .lock, .digests.json, .counts.json."""
+    given = os.environ.get("MOJOLEARN_UNTANGLE_TREE")
+    if given:
+        return Path(given).resolve()
+    common = Path(REPO, _git(REPO, "rev-parse", "--git-common-dir").strip()).resolve()
+    return Path.home() / ".cache" / "mojolearn" / ("untangle-tree-" + hashlib.sha256(str(common).encode()).hexdigest()[:8])
+
+
+def beside(tree: Path, what: str) -> Path:
+    return tree.with_name(tree.name + what)
+
+
+@contextlib.contextmanager
+def held(tree: Path):
+    """The kept copy TREE for this process alone (two worktrees' checks take turns)."""
+    tree.parent.mkdir(parents=True, exist_ok=True)
+    with open(beside(tree, ".lock"), "w") as fh:
+        fcntl.flock(fh, fcntl.LOCK_EX)
+        yield tree
+
+
+def bring(tree: Path) -> None:
+    """The kept copy TREE at this checkout's HEAD, clean: moved there by git (only the files that differ are written; a
+    run that was stopped in the middle of an edit is undone the same way), or made when there is none or it is broken."""
+    if (tree / ".git").exists():
+        try:
+            _git(tree, "reset", "-q", "--hard", _git(REPO, "rev-parse", "HEAD").strip())
+            _git(tree, "clean", "-fdxq")  # (-x: the sources a build writes are of this commit too)
+            VUD.build_sources(tree)
+            return
+        except subprocess.CalledProcessError as problem:
+            print("untangle_demo: the kept copy %s is made again (%s)" % (tree, problem))
+            VUD.drop_tree(tree)
+    VUD.copy_tree(tree)
+
+
+def state_of(repo: Path) -> str:
+    """sha256 over what the keys are made of in the checkout REPO (KEYED_PATHS): the commit's tree ids, then each file
+    that is not the commit's (edited, new or removed) by its bytes."""
+    h = hashlib.sha256(_git(repo, "ls-tree", "HEAD", "--", *KEYED_PATHS).encode())
+    changed = (_git(repo, "diff", "--name-only", "-z", "HEAD", "--", *KEYED_PATHS)
+               + _git(repo, "ls-files", "-o", "--exclude-standard", "-z", "--", *KEYED_PATHS))
+    for rel in sorted(set(filter(None, changed.split("\0")))):
+        h.update(rel.encode() + b"\0" + (hashlib.sha256((repo / rel).read_bytes()).digest() if (repo / rel).is_file()
+                                         else b"-"))
+    return h.hexdigest()
 
 
 def copies_for(scenarios: int, base: Path) -> int:
@@ -427,16 +503,48 @@ def group_key(row: dict, build: dict) -> str:
     return hashlib.sha256(text.encode()).hexdigest()
 
 
-def facts_of(tree: str, target: str, mode: str, before: dict | None = None) -> dict:
+def remember_digests(core_reach, path: Path) -> Callable:
+    """core_reach.code_items (the one reading of a Mojo file's code for a key) answering a file it has read before, by the
+    sha256 of its bytes and its name, from the record at PATH; a file it has not is read by the real function. The
+    record is of one reader (mojo_code.py's own bytes). Returns the function that writes the record: the files asked for
+    since, no other, so it does not grow. The files are read side by side."""
+    reader = hashlib.sha256(Path(core_reach.mojo_code.__file__).read_bytes()).hexdigest()
+    try:
+        kept = json.loads(path.read_text())
+    except (OSError, ValueError):
+        kept = {}
+    known = dict(kept.get("digests") or {}) if kept.get("reader") == reader else {}
+    asked, real = {}, core_reach.code_items
+
+    def code_items(items, workers):
+        items = [(name, str(p)) for name, p in items]
+        with ThreadPoolExecutor(max_workers=max(1, int(workers or 1))) as pool:
+            keys = ["%s %s" % (sha, name) for (name, _p), sha in zip(items, pool.map(
+                lambda item: hashlib.sha256(Path(item[1]).read_bytes()).hexdigest(), items))]
+        new = {key: item for key, item in zip(keys, items) if key not in known}
+        known.update(zip(new, (digest for _name, digest in real(list(new.values()), workers))))
+        asked.update((key, known[key]) for key in keys)
+        return [(name, known[key]) for (name, _p), key in zip(items, keys)]
+    core_reach.code_items = code_items
+
+    def write():
+        part = path.with_name("%s.%d.part" % (path.name, os.getpid()))
+        part.write_text(json.dumps({"reader": reader, "digests": asked}))
+        os.replace(part, path)
+    return write
+
+
+def facts_of(tree: str, target: str, mode: str, before: dict | None = None, digests: str = "") -> dict:
     """The keys of the checkout at TREE, by its own tools, in a process of its own: "build" {library: build key} (the
     keys core_reach.library_build_keys gives, from one staging that also answers the chains), "paths" {library: {file:
     digest}}, "groups" {unit with verify tests: `group_key`}, "reaches" and "runs" {unit: the units its tests name
     classes of, the units its lanes can run in}, "reads" {unit: the fixtures its tests name}; with BEFORE, the clean
-    copy's facts, "chains" (`chain_rows`)."""
+    copy's facts, "chains" (`chain_rows`). DIGESTS: the record of `remember_digests`, written by the clean copy's run."""
     sys.path[:0] = [str(Path(tree) / "tools" / "ops"), str(Path(tree) / "tools")]
     import capi_split
     import core_reach
     import verify_data
+    write_digests = remember_digests(core_reach, Path(digests)) if digests else None
     m = capi_split.load_map()
     flags = capi_split.target_flags(target, mode)
     workers = capi_split.fanout.cores_allowed()
@@ -462,14 +570,21 @@ def facts_of(tree: str, target: str, mode: str, before: dict | None = None) -> d
     out["runs"] = {u: list(rows[u]["seam_reach"]) for u in units}
     names = [raw.split(b"\n", 1)[0].decode() for raw in index["fixtures"]]
     out["reads"] = {u: sorted(names[k] for k in which) for u, which in verify_data.fixture_reads(index).items()}
+    if write_digests and before is None:
+        write_digests()
     return out
 
 
 def measure(names: list[str], target: str, mode: str, base: Path, copies: int) -> tuple[dict, dict]:
     """(the clean copy's facts, {scenario: its facts, or in words why its edit or a generator failed}) of the checkout
-    this tool stands in (module note PARALLEL PLAN). The copies are left under BASE."""
-    trees = [base / ("copy%d" % k) for k in range(copies)]
-    VUD.copy_tree(trees[0])
+    this tool stands in (module note PARALLEL PLAN), on the kept copy and COPIES - 1 more, which are left under BASE."""
+    with held(kept_tree()) as kept:
+        return _measure_on([kept] + [base / ("copy%d" % k) for k in range(1, copies)], names, target, mode)
+
+
+def _measure_on(trees: list[Path], names: list[str], target: str, mode: str) -> tuple[dict, dict]:
+    digests, copies = str(beside(trees[0], ".digests.json")), len(trees)
+    bring(trees[0])
     carry(REPO, trees[0])
     run_generators(trees[0])
 
@@ -484,7 +599,7 @@ def measure(names: list[str], target: str, mode: str, base: Path, copies: int) -
         keep_state(trees[0])
         for tree in trees:
             free.put(tree)
-        clean = pool.submit(facts_of, str(trees[0]), target, mode).result()
+        clean = pool.submit(facts_of, str(trees[0]), target, mode, None, digests).result()
 
         def one(name):
             make, generate = (HEALTH[name].make, HEALTH[name].generate) if name in HEALTH else (EDITS[name], True)
@@ -493,7 +608,7 @@ def measure(names: list[str], target: str, mode: str, base: Path, copies: int) -
                 make(tree)
                 if generate:
                     run_generators(tree)
-                return pool.submit(facts_of, str(tree), target, mode, clean).result()
+                return pool.submit(facts_of, str(tree), target, mode, clean, digests).result()
             except (SystemExit, subprocess.CalledProcessError) as problem:
                 return "EDIT OR GENERATOR FAILED: %s" % problem
             finally:
@@ -518,6 +633,20 @@ def health_of(name: str, clean: dict, facts: dict) -> dict[str, list[str]]:
     libraries, groups = moved("build"), moved("groups")
     return {"libraries": libraries, "libraries_unrelated": [u for u in libraries if not related(u)],
             "groups": groups, "groups_unrelated": [u for u in groups if not of_the_edit(u)]}
+
+
+def health_missed(name: str, clean: dict, facts: dict) -> list[str]:
+    """A line per library or group that one example edit must move and that kept its key (module note AND THE OTHER
+    DIRECTION): one the checkout does not have is said too."""
+    example = HEALTH[name]
+    groups = set(example.groups)
+    if name == "fixture":
+        groups |= {g for g, read in clean["reads"].items() if FIXTURE in read}
+        if not groups:
+            return ["HEALTH fixture: no verify test names %s: the edit shows nothing" % FIXTURE]
+    return ["HEALTH %s: KEY MISSES: the %s %s keeps its key" % (name, word, u)
+            for word, part, must in (("library", "build", example.libraries), ("group", "groups", sorted(groups)))
+            for u in must if clean[part].get(u) == facts[part].get(u)]
 
 
 def health_line(name: str, got: dict[str, list[str]]) -> str:
@@ -550,12 +679,12 @@ def read_health(path: Path) -> dict[str, dict[str, int]]:
 
 
 def health_problems(counts: dict, recorded: dict) -> tuple[list[str], list[str]]:
-    """(problems, notes): a problem per count over its recorded one, an edit with no row and a row of no edit; a note per
-    count under its row (the record can be lowered)."""
+    """(problems, notes): a problem per count over its recorded one; a note per count under its row (the record can be
+    lowered), an edit with no row and a row of no edit (--health write says both again)."""
     problems, notes = [], []
     for name, c in counts.items():
         if name not in recorded:
-            problems.append("HEALTH %s: no row in %s" % (name, HEALTH_FILE))
+            notes.append("%s: no row in %s: run --health write" % (name, HEALTH_FILE))
             continue
         for word in HEALTH_COUNTS:
             now, was = c[word], recorded[name][word]
@@ -563,8 +692,25 @@ def health_problems(counts: dict, recorded: dict) -> tuple[list[str], list[str]]
                 problems.append("HEALTH %s: %d %s, the record says %d" % (name, now, word.replace("_", " "), was))
             elif now < was:
                 notes.append("%s: %d %s, the record says %d: it can be lowered" % (name, now, word.replace("_", " "), was))
-    problems += ["HEALTH %s: a row of no example edit" % name for name in recorded if name not in HEALTH]
+    notes += ["%s: a row of no example edit: run --health write" % name for name in recorded if name not in HEALTH]
     return problems, notes
+
+
+def had_record(record: Path) -> bool:
+    """Whether a commit of this checkout's history holds RECORD (a record that was removed is no tree without one)."""
+    try:
+        return bool(_git(REPO, "log", "-1", "--format=%H", "--", str(record.resolve().relative_to(REPO))).strip())
+    except ValueError:  # (a file outside the checkout)
+        return False
+
+
+def last_counts(state: str) -> dict | None:
+    """The counts of the last check, when it was of a tree of this STATE and nothing in it failed."""
+    try:
+        doc = json.loads(beside(kept_tree(), ".counts.json").read_text())
+    except (OSError, ValueError):
+        return None
+    return doc.get("counts") if doc.get("state") == state and set(doc.get("counts") or {}) == set(HEALTH) else None
 
 
 def group_cause(group: str, clean: dict, facts: dict) -> str:
@@ -609,6 +755,14 @@ def verdict(name: str, moved_build: list[str]) -> tuple[bool, str]:
     return True, line
 
 
+def judge(counts: dict, record: Path) -> int:
+    """The counts against their record, its lines printed: 1 when one grew."""
+    problems, notes = health_problems(counts, read_health(record))
+    print("\n".join(problems + ["untangle_demo: " + note for note in notes]
+                    + ["untangle_demo: %d counts are over their record" % len(problems)]))
+    return 1 if problems else 0
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--scenario", action="append", choices=SCENARIOS + tuple(HEALTH),
@@ -620,14 +774,23 @@ def main(argv=None) -> int:
     ap.add_argument("--copies", type=int, default=0, help="scratch copies side by side (0: by the cores and the disk)")
     ap.add_argument("--target", default="host")
     ap.add_argument("--mode", default="identical")
-    ap.add_argument("--keep", default="", help="leave the copies and untangle_keys.json in this directory")
+    ap.add_argument("--keep", default="", help="leave untangle_keys.json, and the copies beside the kept one, in this "
+                                               "directory")
     args = ap.parse_args(argv)
     if args.health and args.scenario:
         ap.error("--health measures every example edit: no --scenario")
     record = Path(args.record)
-    if args.health == "check" and not record.is_file():
-        print("HEALTH record: none at %s; write it with `bash tools/ops/untangle_demo.sh --health write` and commit it" % record)
-        return 1
+    state = state_of(REPO) if args.health else ""
+    if args.health == "check":
+        if not record.is_file():
+            gone = had_record(record)
+            print("%s: run `bash tools/ops/untangle_demo.sh --health write` and commit %s" % (
+                "HEALTH record: a commit held it and it is gone" if gone else "untangle_demo: no record", HEALTH_FILE))
+            return 1 if gone else 0
+        counts = None if args.chains or args.keep else last_counts(state)
+        if counts is not None:
+            print("untangle_demo: the sources, tools and verify data are those of the last check: its counts")
+            return judge(counts, record)
     names = list(HEALTH) if args.health else list(dict.fromkeys(args.scenario or SCENARIOS))
     base = Path(args.keep or tempfile.mkdtemp(prefix="untangle_demo_")).resolve()
     base.mkdir(parents=True, exist_ok=True)
@@ -644,7 +807,9 @@ def main(argv=None) -> int:
             elif n in HEALTH:
                 got = health_of(n, clean, facts)
                 counts[n] = {word: len(got[word]) for word in HEALTH_COUNTS}
-                print(health_line(n, got))
+                missed = health_missed(n, clean, facts)
+                ok = ok and not missed
+                print("\n".join([health_line(n, got)] + missed))
                 report[n] = got
             else:
                 got = VUD.moved(clean, facts)["build"]
@@ -654,14 +819,15 @@ def main(argv=None) -> int:
                 report[n] = {"moved": got, "ceiling": sorted(CEILINGS[n]), "passed": passed}
         if args.chains:
             Path(args.chains).write_text(chains_text(clean, scenarios))
+        if args.health and ok:
+            kept = beside(kept_tree(), ".counts.json")
+            kept.parent.mkdir(parents=True, exist_ok=True)
+            kept.write_text(json.dumps({"state": state, "counts": counts}))
         if args.health == "write" and ok:
             record.write_text(health_text(counts))
             print("untangle_demo: %d rows written to %s" % (len(counts), record))
         elif args.health == "check":
-            problems, notes = health_problems(counts, read_health(record))
-            for line in problems + ["untangle_demo: " + note for note in notes]:
-                print(line)
-            ok = ok and not problems
+            ok = judge(counts, record) == 0 and ok
         if args.keep:
             keys = {n: {part: f[part] for part in ("build", "groups")}
                     for n, f in dict(scenarios, clean=clean).items() if not isinstance(f, str)}

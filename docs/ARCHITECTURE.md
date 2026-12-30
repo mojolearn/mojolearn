@@ -125,7 +125,8 @@ Verifying, per example edit:
 
 The counts of the example edits below are recorded in `docs/ARCHITECTURE_HEALTH.tsv`, written by
 `bash tools/ops/untangle_demo.sh --health write`; the merge check `health` makes each edit in a scratch copy again and
-fails when a count has grown past its row.
+fails when a count has grown past its row, or when an edit leaves still a key it must move (the library that compiles the
+edited code, a group whose tests read the changed fixture).
 
 The example edits, each with the outcome the keys should show:
 

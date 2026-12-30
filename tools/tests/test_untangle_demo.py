@@ -350,33 +350,124 @@ def test_a_count_over_its_record_fails_and_one_under_it_is_said():
     del recorded["language"]
     recorded["gone"] = dict(counts["ridge"])
     problems, notes = DEMO.health_problems(counts, recorded)
-    assert problems == ["HEALTH ridge: 3 libraries unrelated, the record says 2",
-                        "HEALTH language: no row in docs/ARCHITECTURE_HEALTH.tsv", "HEALTH gone: a row of no example edit"]
-    assert len(notes) == 1 and notes[0].startswith("fixture: 1 groups")
+    assert problems == ["HEALTH ridge: 3 libraries unrelated, the record says 2"]   # a grown count, and nothing else
+    assert [n.split(":")[0] for n in notes] == ["fixture", "language", "gone"] and notes[0].startswith("fixture: 1 groups")
+
+
+#: a clean copy's facts with everything in it that the example edits must move
+CLEAN = _facts({u: u for u in ("front", "linear", "nnrt", "distsmore", "statfit")},
+               {u: u for u in ("linear", "nnsession", "distsmore", "statfit", "signal", "trees")},
+               reads={"signal": [DEMO.FIXTURE, "shared"], "trees": ["shared"]})
+
+
+def _as_it_must(name, libraries=(), groups=()):
+    """The facts of one example edit that moves what it must (DEMO.HEALTH; the fixture's readers), and LIBRARIES, GROUPS."""
+    e = DEMO.HEALTH[name]
+    groups = {*e.groups, *groups, *(["signal"] if name == "fixture" else [])}
+    return dict(CLEAN, build={u: k + "!" * (u in {*e.libraries, *libraries}) for u, k in CLEAN["build"].items()},
+                groups={u: k + "!" * (u in groups) for u, k in CLEAN["groups"].items()})
+
+
+def test_an_edit_that_leaves_a_key_still_which_it_must_move_is_said():
+    # audit w1111a: the direction that lets stale evidence through: Ridge's edit does rebuild Ridge's unit and rerun its
+    # tests, a changed fixture reruns every group that reads it, a rule's edit reruns the sessions that differentiate by it
+    assert all(DEMO.health_missed(n, CLEAN, _as_it_must(n)) == [] for n in DEMO.HEALTH)
+    assert {n: DEMO.health_missed(n, CLEAN, CLEAN) for n in DEMO.HEALTH} == {
+        "ridge": ["HEALTH ridge: KEY MISSES: the library linear keeps its key",
+                  "HEALTH ridge: KEY MISSES: the group linear keeps its key"],
+        "distribution": ["HEALTH distribution: KEY MISSES: the library %s keeps its key" % u
+                         for u in ("front", "distsmore", "statfit")]
+        + ["HEALTH distribution: KEY MISSES: the group %s keeps its key" % u for u in ("distsmore", "statfit")],
+        "fft_rule": ["HEALTH fft_rule: KEY MISSES: the library nnrt keeps its key",
+                     "HEALTH fft_rule: KEY MISSES: the group nnsession keeps its key"],
+        "verify_test": ["HEALTH verify_test: KEY MISSES: the group linear keeps its key"],
+        "fixture": ["HEALTH fixture: KEY MISSES: the group signal keeps its key"],
+        "fast_kernel": [], "language": []}
+    # a unit that is no longer there moves nothing, and a fixture nobody reads shows nothing: both are said
+    gone = dict(CLEAN, build={u: k for u, k in CLEAN["build"].items() if u != "nnrt"})
+    assert "HEALTH fft_rule: KEY MISSES: the library nnrt keeps its key" in DEMO.health_missed("fft_rule", gone, gone)
+    assert "no verify test names" in DEMO.health_missed("fixture", dict(CLEAN, reads={}), CLEAN)[0]
+
+
+def test_the_edited_files_are_in_the_closures_of_the_units_they_must_move():
+    # the same direction read from the import lines: the file each edit changes is compiled by the unit named (the build
+    # key's own walk), and a `fast`-only file is left out of the identical keys alone
+    src = ROOT / "src"
+    roots = [(u, "capi/split/unit_%s.mojo" % u) for u in ("linear", "nnrt", "distsmore", "statfit")]
+    reached = {name: {p.relative_to(src).as_posix() for p in order}
+               for name, (order, _missing) in SPLIT.closures(src, roots, 2).items()}
+    for unit, rel in (("linear", DEMO.RIDGE_FILE), ("linear", DEMO.FAST_FILE), ("nnrt", DEMO.FFT_FILE)):
+        assert rel[len("src/"):] in reached[unit], (unit, rel)
+    for unit in ("distsmore", "statfit"):   # the added law's rows go where the copied one's are
+        rows = "core/function_schema_rows_%s.mojo" % unit
+        assert rows in reached[unit] and DEMO.LAW in (src / rows).read_text(), unit
+    assert SPLIT.identical_key_skip(src, "fast", []) == frozenset()   # a fast library's key holds it: its edit rebuilds that
+    # and an edit of each is another code digest (tools/ops/mojo_code.py), so the key that holds the file moves
+    import mojo_code
+    for rel, old, new in ((DEMO.RIDGE_FILE, DEMO.RIDGE_OLD, DEMO.RIDGE_NEW), (DEMO.FFT_FILE, DEMO.FFT_OLD, DEMO.FFT_NEW),
+                          (DEMO.FAST_FILE, DEMO.FAST_OLD, DEMO.FAST_NEW)):
+        text = (ROOT / rel).read_text()
+        assert mojo_code.code_digest(rel, text.encode()) != mojo_code.code_digest(rel, text.replace(old, new).encode()), rel
+    # every group whose tests name the changed fixture, from the committed tables
+    VD = _load("verify_data")
+    index = VD.index()
+    which = [raw.split(b"\n", 1)[0].decode() for raw in index["fixtures"]].index(DEMO.FIXTURE)
+    readers = {u for u, read in VD.fixture_reads(index).items() if which in read}
+    before = {u: VD.unit_slice(index, u) for u in index["tables"]}
+    index["fixtures"][which] += b"0"
+    assert readers and {u for u in index["tables"] if VD.unit_slice(index, u) != before[u]} == readers
 
 
 def test_the_record_round_trips_and_the_command_writes_and_checks(tmp_path, monkeypatch, capsys):
-    clean = _facts({"front": "f", "linear": "l"}, {"linear": "1"})
-    grown = _facts({"front": "F", "linear": "L"}, {"linear": "2"})
-    answers = {"now": {n: clean for n in DEMO.HEALTH}}
-    monkeypatch.setattr(DEMO, "measure", lambda names, target, mode, base, copies: (
-        clean, {n: answers["now"][n] for n in names}))
+    monkeypatch.setenv("MOJOLEARN_UNTANGLE_TREE", str(tmp_path / "kept" / "tree"))
+    answers = {"now": {n: _as_it_must(n) for n in DEMO.HEALTH}, "state": "s1", "measured": 0}
+
+    def measure(names, target, mode, base, copies):
+        answers["measured"] += 1
+        return CLEAN, {n: answers["now"][n] for n in names}
+    monkeypatch.setattr(DEMO, "measure", measure)
+    monkeypatch.setattr(DEMO, "state_of", lambda repo: answers["state"])
     record = tmp_path / "health.tsv"
     run = lambda what, *more: DEMO.main(["--health", what, "--record", str(record), "--copies", "1", *more])
-    assert run("check") == 1 and "HEALTH record: none" in capsys.readouterr().out   # no record: red, never passed over
+
+    def said():
+        return [x for x in capsys.readouterr().out.splitlines() if x.startswith("HEALTH ")]
+    # a tree that never had a record says so and is not red; one whose history holds a record that is gone is
+    assert run("check") == 0 and "untangle_demo: no record: run `bash tools/ops/untangle_demo.sh --health write`" in (
+        capsys.readouterr().out)
+    monkeypatch.setattr(DEMO, "had_record", lambda path: True)
+    assert run("check") == 1 and len(said()) == 1 and answers["measured"] == 0
     assert run("write") == 0
-    assert DEMO.read_health(record) == {n: dict.fromkeys(DEMO.HEALTH_COUNTS, 0) for n in DEMO.HEALTH}
-    assert run("check") == 0
+    zero = dict.fromkeys(DEMO.HEALTH_COUNTS, 0)
+    assert DEMO.read_health(record) == {
+        "ridge": dict(zero, libraries=1, groups=1), "distribution": dict(zero, libraries=3, groups=2),
+        "fft_rule": dict.fromkeys(DEMO.HEALTH_COUNTS, 1), "verify_test": dict(zero, groups=1),
+        "fixture": dict(zero, groups=1), "fast_kernel": zero, "language": zero}
+    # the tree of the last run answers from its counts, against the record as it is now; another tree is measured
+    assert run("check") == 0 and answers["measured"] == 1
+    whole = record.read_text()
+    record.write_text(whole.replace("ridge\t1\t", "ridge\t0\t"))
     capsys.readouterr()
-    answers["now"] = dict(answers["now"], ridge=dict(grown, chains={"front": ["x/a.mojo", "b.mojo:1 -> x/a.mojo", "c"]}))
+    assert run("check") == 1 and said() == ["HEALTH ridge: 1 libraries, the record says 0"] and answers["measured"] == 1
+    record.write_text(whole)
+    answers["state"] = "s2"
+    assert run("check") == 0 and answers["measured"] == 2
+    capsys.readouterr()
+    grown = _as_it_must("ridge", libraries=["front"], groups=["trees"])
+    answers.update(state="s3", now=dict(answers["now"], ridge=dict(grown, chains={
+        "front": ["x/a.mojo", "b.mojo:1 -> x/a.mojo", "c"]})))
     assert run("check") == 1
-    said = [x for x in capsys.readouterr().out.splitlines() if x.startswith("HEALTH ")]
-    assert said == ["HEALTH ridge: 2 libraries, the record says 0", "HEALTH ridge: 1 libraries unrelated, the record says 0",
-                    "HEALTH ridge: 1 groups, the record says 0"]
+    assert said() == ["HEALTH ridge: 2 libraries, the record says 1", "HEALTH ridge: 1 libraries unrelated, the record says 0",
+                      "HEALTH ridge: 2 groups, the record says 1", "HEALTH ridge: 1 groups unrelated, the record says 0"]
+    # a key that stays still is red though every count is under its row, is no last run to answer from, and writes nothing
+    answers.update(state="s4", now=dict(answers["now"], ridge=_as_it_must("ridge"), fixture=CLEAN))
+    for what in ("check", "check", "write"):
+        n = answers["measured"]
+        assert run(what) == 1 and said() == ["HEALTH fixture: KEY MISSES: the group signal keeps its key"]
+        assert answers["measured"] == n + 1 and record.read_text() == whole
     # an edit that can no longer be made is red, and writes no record over the old one
-    before = record.read_text()
     answers["now"] = dict(answers["now"], ridge="EDIT OR GENERATOR FAILED: gone")
-    assert run("write") == 1 and record.read_text() == before
+    assert run("write") == 1 and record.read_text() == whole
     assert "HEALTH ridge: EDIT OR GENERATOR FAILED: gone" in capsys.readouterr().out
 
 
@@ -427,6 +518,88 @@ def test_a_scratch_copy_holds_the_checkouts_edits_and_comes_back(tmp_path):
     DEMO.back(dst)
     assert held == {p.relative_to(dst).as_posix(): p.read_text() for p in dst.rglob("*")
                     if p.is_file() and ".git" not in p.parts}
+
+
+def test_the_kept_copy_follows_the_checkout_and_the_state_names_what_the_keys_read(tmp_path, monkeypatch):
+    # audit w1111a: one copy kept between runs, moved to the commit; a run stopped in an edit leaves nothing in the next
+    def git(*words):
+        subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t", *words], check=True,
+                       stdout=subprocess.DEVNULL)
+    repo, tree = tmp_path / "repo", tmp_path / "kept" / "tree"
+    (repo / "src").mkdir(parents=True)
+    (repo / "docs").mkdir()
+    (repo / "src" / "a.mojo").write_text("one\n")
+    (repo / "docs" / "x.md").write_text("one\n")
+    git("init", "-q")
+    git("add", "-A")
+    git("commit", "-q", "-m", "one")
+    monkeypatch.setattr(DEMO, "REPO", repo)
+    monkeypatch.setattr(DEMO.VUD, "REPO", repo)
+    built = []
+    monkeypatch.setattr(DEMO.VUD, "build_sources", lambda dst: built.append(dst))
+    monkeypatch.setenv("MOJOLEARN_UNTANGLE_TREE", str(tree))
+    with DEMO.held(DEMO.kept_tree()) as kept:
+        DEMO.bring(kept)
+    assert (tree / "src" / "a.mojo").read_text() == "one\n" and built == [tree.resolve()]
+    inode = (tree / "docs" / "x.md").stat().st_ino
+    (tree / "src" / "a.mojo").write_text("an edit that was never undone\n")
+    (tree / "src" / "left.mojo").write_text("left\n")
+    DEMO.keep_state(tree)
+    first = DEMO.state_of(repo)
+    (repo / "src" / "a.mojo").write_text("two\n")
+    edited = DEMO.state_of(repo)
+    git("commit", "-q", "-a", "-m", "two")
+    DEMO.bring(tree)
+    assert (tree / "src" / "a.mojo").read_text() == "two\n" and not (tree / "src" / "left.mojo").exists()
+    assert (tree / "docs" / "x.md").stat().st_ino == inode   # (a file that did not change was not written again)
+    # the state: an edit, a new file and a removed one of the sources each make another; a document makes none
+    committed = DEMO.state_of(repo)
+    assert len({first, edited, committed}) == 3
+    (repo / "docs" / "x.md").write_text("two\n")
+    assert DEMO.state_of(repo) == committed
+    (repo / "src" / "new.mojo").write_text("new\n")
+    added = DEMO.state_of(repo)
+    (repo / "src" / "new.mojo").unlink()
+    (repo / "src" / "a.mojo").unlink()
+    assert len({committed, added, DEMO.state_of(repo)}) == 3
+    # a broken copy is made again
+    shutil.rmtree(tree)
+    git("checkout", "-q", "--", ".")
+    DEMO.bring(tree)
+    assert (tree / "src" / "a.mojo").read_text() == "two\n"
+
+
+def test_a_kept_digest_is_the_real_readers_of_the_same_bytes_and_name(tmp_path, monkeypatch):
+    import core_reach
+    real, asked = core_reach.code_items, []
+
+    def counted(items, workers):
+        asked.append([name for name, _path in items])
+        return real(items, workers)
+    record = tmp_path / "digests.json"
+    files = [("core/a.mojo", "var a = 1\n"), ("core/b.mojo", "var b = 2  # why\n"), ("mojo_api/b.mojo", "var b = 2  # why\n")]
+
+    def read():
+        for name, text in files:
+            (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+            (tmp_path / name).write_text(text)
+        items = [(name, tmp_path / name) for name, _text in files]
+        monkeypatch.setattr(core_reach, "code_items", counted)
+        write = DEMO.remember_digests(core_reach, record)
+        del asked[:]
+        got = core_reach.code_items(items, 1)
+        monkeypatch.setattr(core_reach, "code_items", real)
+        assert got == real(items, 1)   # name for name, in order, the real reader's
+        write()
+        return asked[0] if asked else []
+    assert read() == [name for name, _text in files]
+    assert read() == []
+    files[1] = ("core/b.mojo", "var b = 3  # why\n")
+    assert read() == ["core/b.mojo"] and read() == []
+    # another reader's record is not read
+    doc = json.loads(record.read_text())
+    record.write_text(json.dumps(dict(doc, reader="another", digests={k: "0" * 64 for k in doc["digests"]})))
+    assert read() == [name for name, _text in files]
 
 
 def test_the_health_check_is_a_merge_check():
