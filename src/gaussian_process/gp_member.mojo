@@ -159,6 +159,8 @@ from core.member_device_io import (
 )
 from core.member_abi import MEMBER_DEVICE_X_FIT  # lane w1132: a fit's X in a slot
 from core.member_abi import MEMBER_DEVICE_Y_FIT  # lane w1132c: and its y
+from core.member_abi import MEMBER_DEVICE_X_QUERY
+from core.member_device_io import member_handoff_class_rows, member_handoff_mapped  # a class pair's rows, by codes in a slot
 from core.member_device_io import member_handoff_new, member_y_home
 from gaussian_process.gp_native_normalization import GPRNormalizeResult, gp_normalize_targets_there
 # lane doors-data P7: fingerprint words under a Tanimoto-only kernel
@@ -1320,13 +1322,13 @@ def _family_query(slot: _Slot, call: _Call) raises:
     var d = slot[].cols
     if call[].x.cols != d:
         raise Error(String(_GPR) + ": X has " + String(call[].x.cols) + " features, fit saw " + String(d))
-    if (call[].flags & MEMBER_X_TESTED) == 0:
+    if (call[].flags & MEMBER_X_TESTED) == 0 and call[].x.data >= 0:  # (a slot's word: the provider tests its rows there)
         _finite(call[].x, "X")
     var route = call[].route
     var driver = GPDriver(route.entry.call)
     var normalize = slot[].params[2] != 0.0
     var outputs = slot[].outputs
-    var training = _x_train_words(slot)
+    var training = slot[].x_fit  # (below 0 the word of the state's own slot, which the provider reads there)
     if which == GP_QUERY_COVARIANCE:
         _dense(call[].dst, MEMBER_F32, "the covariance output")
         # The mean output is the method's SECOND output (C_LIBRARY_PASS3_SPEC.md 2.6, gp.json predict_cov "outputs"):
@@ -1927,7 +1929,12 @@ def _pairs_fit(slot: _Slot, call: _Call) raises:
         swap(rows_at[unsafe_offset=u], taken)
         swap(codes_at[unsafe_offset=u], binary)
 
-    host_parallelize(split, m, 4 * m * n)  # a pair: the n labels tested, its own rows' kept
+    # codes in a slot, beside X in one: each pair's rows are found and taken there (`_pair_fit_there`)
+    var there = call[].y.data < 0
+    if there and call[].x.data >= 0:
+        raise Error("TypeError: a " + String(_GPC) + " member reads class codes in a device slot beside an X in one")
+    if not there:
+        host_parallelize(split, m, 4 * m * n)  # a pair: the n labels tested, its own rows' kept
     var whole = MemberHandoff()
     var lent = call[].x.data < 0
     if lent:
@@ -1938,8 +1945,16 @@ def _pairs_fit(slot: _Slot, call: _Call) raises:
     var failure = String("")
     try:
         for u in range(m):  # driver-loop: over the class pairs (model structure)
-            _pair_fit(slot, call, whole, rows[u], codes[u])
-            slot[].pair_rows.extend(Span(rows[u]))
+            if there:
+                _pair_fit_there(slot, call, whole, Int(firsts[columns[u]]), Int(seconds[columns[u]]))
+            else:
+                _pair_fit(slot, call, whole, rows[u], codes[u])
+                slot[].pair_rows.extend(Span(rows[u]))
+        if there:
+            # the state's own copy of the codes, from which `_pair_rows_found` makes the pairs' row numbers if they are asked
+            var kept = member_handoff_copy(call[].route, call[].y)
+            slot[].y_slot = kept.slot
+            slot[].y_store = kept.store
     except error:
         failure = String(error)
     if lent:
@@ -1987,6 +2002,64 @@ def _pair_fit(slot: _Slot, call: _Call, whole: MemberHandoff, rows: List[Int64],
         swap(pair[].x_owned, taken)
         pair[].x_fit = Int(pair[].x_owned.unsafe_ptr())
     pair[].binary_item = True
+
+
+def _pair_fit_there(slot: _Slot, call: _Call, whole: MemberHandoff, first: Int, second: Int) raises:
+    """`_pair_fit` of the class pair (first, second) by the class codes in the slot `call.y` names: the pair's rows of
+    `whole` and their 0 / 1 codes, in their order, are taken on the device into slots; the rows' slot is the pair's
+    X_train_. One count a take comes home."""
+    var k = slot[].classes
+    # (the maps' first place is the code -1's, which no fit's codes hold)
+    var outside = List[Int32](length=k + 1, fill=Int32(1))
+    outside[1 + first] = Int32(0)
+    outside[1 + second] = Int32(0)
+    var upper = List[Int32](length=k + 1, fill=Int32(0))
+    upper[1 + second] = Int32(1)
+    var marked = MemberLeft(member_handoff_mapped(call[].route, call[].y, outside))
+    var binary = MemberLeft(member_handoff_mapped(call[].route, call[].y, upper))
+    if not marked.slot.given() or not binary.slot.given():
+        raise Error("mojolearn: internal error (please report it): class codes in a slot lie outside the fit's classes")
+    var own = MemberLeft(member_handoff_class_rows(whole, marked.slot, 0))
+    var codes = MemberLeft(member_handoff_class_rows(binary.slot, marked.slot, 0))
+    if not own.slot.given() or not codes.slot.given():
+        raise Error("mojolearn: internal error (please report it): a class pair of a fit has no row")
+    var n = own.slot.rows
+    var inner = MemberCall(call[].route, _pair_new(slot))
+    var pair = _Slot(unsafe_from_address=_STORE.lookup(inner.state))
+    inner.classes = 2
+    inner.flags = (call[].flags & ~GP_FIT_CLASS_RANGE) | MEMBER_X_TESTED
+    inner.x = MemberMatrix(member_x_word(own.slot.view()), n, slot[].cols)
+    inner.y = MemberMatrix(member_x_word(codes.slot.view()), n, 1, MEMBER_I32)
+    _gpc_fit(pair, _Call(unsafe_from_address=Int(MutPointer(to=inner))))
+    _ = inner.state  # the call was read through its address
+    _ = codes.slot.given()  # and the codes' slot
+    pair[].x_slot = own.slot.slot
+    pair[].x_store = own.slot.store
+    own.slot.slot = -1  # (the pair's from here: this value's end frees nothing)
+    pair[].binary_item = True
+
+
+def _pair_rows_found(slot: _Slot) raises:
+    """`pair_rows` of a fit whose class codes lay in a slot, at the first ask of y_train_ or of a save: the state's own copy
+    of the codes is read once and each pair's rows are listed in their order, as `_pairs_fit` lists a host fit's."""
+    if slot[].y_slot < 0 or len(slot[].pair_rows) > 0:
+        return
+    var n = slot[].rows
+    var codes = List[Int32](unsafe_uninit_length=n)
+    arena_store_read(slot[].y_store, slot[].y_slot, Int(codes.unsafe_ptr()), n)
+    var k = slot[].classes
+    var firsts = List[Int32](capacity=k * (k - 1) // 2)
+    var seconds = List[Int32](capacity=k * (k - 1) // 2)
+    for i in range(k):  # small-loop(the class pairs)
+        for j in range(i + 1, k):
+            firsts.append(Int32(i))
+            seconds.append(Int32(j))
+    var found = List[Int64]()
+    for u in range(len(slot[].columns)):  # driver-loop: over the class pairs (model structure)
+        for t in range(n):  # small-loop(a save's rows, once per fit)
+            if codes[t] == firsts[slot[].columns[u]] or codes[t] == seconds[slot[].columns[u]]:
+                found.append(Int64(t))
+    slot[].pair_rows = found^
 
 
 def _pairs_scalars(slot: _Slot) raises:
@@ -2069,6 +2142,7 @@ def _pairs_export(slot: _Slot, call: _Call, block: Int) raises -> Bool:
         _gpc_estimator_export(_pair(slot, u), call, (block - _B_ESTIMATORS) % _ESTIMATOR_STEP)
         return True
     if block == _B_Y:
+        _pair_rows_found(slot)
         var n = slot[].rows
         slot[].y01 = List[Float32](length=m * n, fill=Float32(-1))
         var at = 0
@@ -3280,6 +3354,8 @@ def _gp_query_outputs(slot: _Slot, call: _Call, classifier: Bool) raises:
         if targets > 1:
             call[].dst.steps = targets
             call[].dst.cols = targets
+        elif slot[].fitted and _route_queries(call, _KIND_GPR):
+            member_second_there(call)  # (the matrix and the mean in slots: `_family_query`)
         return
     if not classifier and which == GP_QUERY_SAMPLE:
         var samples = 1
@@ -3289,6 +3365,8 @@ def _gp_query_outputs(slot: _Slot, call: _Call, classifier: Bool) raises:
         call[].out_cols = samples * targets
         if targets > 1 and samples > 0:
             call[].dst.steps = samples
+        elif targets == 1 and samples > 0 and slot[].fitted and _route_queries(call, _KIND_GPR):
+            member_second_there(call)  # (the draws in a slot: a query's one output)
         return
     raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a Gp member sizes no family query " + String(which))
 
@@ -3314,9 +3392,10 @@ def _gp_member(operation: Int, address: Int) raises -> Int:
             # a chi2 kernel, whose rows' sign is tested in the slot (`_rows_admitted`), and a one-vs-one classifier, whose
             # pairs' rows are taken there (`_pairs_fit`): no fold's row index, but a whole hand-off X, their fits' too
             bits |= MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT | MEMBER_DEVICE_X_FIT | _codes_left(call)
-            if not _asked_pairs(call) and (
-                    kind == _KIND_GPC or (call[].route.flags & GP_CAP_POINTER) == GP_CAP_POINTER):
-                bits |= MEMBER_DEVICE_Y_FIT  # (a one-vs-one fit's codes are read on the host: `_pairs_fit`'s row numbers)
+            if kind == _KIND_GPC or (call[].route.flags & GP_CAP_POINTER) == GP_CAP_POINTER:
+                bits |= MEMBER_DEVICE_Y_FIT  # (a one-vs-one fit takes its pairs' rows by codes that lie there: `_pair_fit_there`)
+        if kind == _KIND_GPR and call[].state != 0 and (bits & MEMBER_DEVICE_X_PREDICT) != 0:
+            bits |= MEMBER_DEVICE_X_QUERY  # (predict's covariance and sample_y's draws: `_family_query`)
         # MEMBER_GIL_FREE (THE GIL RULE, core/member_abi.mojo; lane lock-device, 2026-12-09; was none): every
         # process-wide state the GP kinds reach has its own lock: the store (lock word), the resident fits
         # (gaussian_process/gp_resident_store.mojo: core FittedResidentStore, lock word + leases), the arena cache
@@ -3741,8 +3820,10 @@ def _dst_open(call: _Call, operation: Int, mut left: MemberHandedDst) raises:
     var gpc = _gpc(slot)
     if gpc and left.open_codes(call):  # (lane w1132b: predict's codes in an int32 slot, `_codes_left`)
         return
-    left.refuse(String(_GPC) if gpc else String(_GPR), gpc and operation == MEMBER_OP_PREDICT,
-                (call[].flags & MEMBER_FAMILY_QUERY) != 0)
+    # (a fitted regressor's covariance and draws too, `_family_query`; every other query's answer is host words)
+    var query = (call[].flags & MEMBER_FAMILY_QUERY) != 0 and (
+        gpc or not slot[].fitted or (call[].block != GP_QUERY_COVARIANCE and call[].block != GP_QUERY_SAMPLE))
+    left.refuse(String(_GPC) if gpc else String(_GPR), gpc and operation == MEMBER_OP_PREDICT, query)
     if gpc and slot[].members == 1 and (call[].route.flags & GP_CAP_OVR) != GP_CAP_OVR:
         left.open_host(call, MEMBER_F64)
     else:
