@@ -270,8 +270,8 @@
 
   {"lane": "identity.w1187.learns-a-diffusivity", "profile": "identity",
    "note": "A session that learns a diffusivity: one explicit step of pde.heat with dt = 1 on the periodic (0, 4, 0), the target the answer (1, 2, 1) of diffusivity 1/4, the loss the sum of the squared errors, plain gradient descent from 1/2 at the rate 1/384. The losses of three steps and the diffusivity after them are read back. The tamper moves the target.",
-   "expect": {"values": [6.0, 1.5, 0.375, 0.28125], "atol": 1e-4},
-   "expect_source": "The step answers (4 D, 4 - 8 D, 4 D), so with e = D - 1/4 the loss is (16 + 64 + 16) e^2 = 96 e^2 and its slope 192 e; the rate 1/384 takes half of e away at each step. e = 1/4, 1/8, 1/16 give 6, 1.5 and 0.375, and D ends at 1/4 + 1/32. Fault arm w1187-heat-term-dropped: the first step leaves another diffusivity, WRONG.",
+   "expect": {"values": [6.0, 1.5, 0.375, 0.28125], "atol": 5e-6},
+   "expect_source": "The step answers (4 D, 4 - 8 D, 4 D), so with e = D - 1/4 the loss is (16 + 64 + 16) e^2 = 96 e^2 and its slope 192 e; the rate 1/384 takes half of e away at each step. e = 1/4, 1/8, 1/16 give 6, 1.5 and 0.375, and D ends at 1/4 + 1/32. By hand, the first step: the answer (2, 0, 2) less (1, 2, 1) is (1, -2, 1), twice that against the slopes (4, -8, 4) is 2 (4 + 16 + 4) = 48, over 384 is 1/8, so D is 3/8. Every number but the rate is a binary fraction; the rate is off by at most 2^-25 of itself, which moves D by less than 1e-8 and a loss by less than 1e-6. Fault arm w1187-heat-term-dropped: the first step leaves another diffusivity, WRONG.",
    "estimator": "Session", "construct": {"record": true}, "fit": false,
    "calls": [{"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [3], "data": [0.0, 4.0, 0.0]}], "as": "$u0"},
              {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [3], "data": [1.0, 2.0, 1.0]}], "as": "$target"},

@@ -495,14 +495,14 @@ def _times(values: List[Float32], factor: Float32) -> List[Float32]:
 
 
 def _request(op: Int, dims: List[Int], bc: Int, scheme: Int, iters: Int, number: Float64, edge: Float64) -> PdeRequest:
-    """Five steps of the solver whose backward `op` is, its coefficient times `number`, the boundary's value `edge`."""
+    """Three steps of the solver whose backward `op` is, its coefficient times `number`, the boundary's value `edge`."""
     var dx = _first_of([1.0, 1.25, 0.8], len(dims))
     if op == PDE_OP_HEAT_BACKWARD:
-        return pde_heat_plan(dims, 0.4 * number, 0.25, 5, dx, bc, edge, scheme, iters)
+        return pde_heat_plan(dims, 0.4 * number, 0.25, 3, dx, bc, edge, scheme, iters)
     if op == PDE_OP_WAVE_BACKWARD:
-        return pde_wave_plan(dims, 0.8 * number, 0.5, 5, dx, bc, edge)
+        return pde_wave_plan(dims, 0.5 * number, 0.5, 3, dx, bc, edge)
     var each = _first_of([0.5 * number, -0.375 * number, 0.25 * number], len(dims))
-    return pde_advection_plan(dims, each, 0.5, 5, dx, bc, edge, scheme)
+    return pde_advection_plan(dims, each, 0.5, 3, dx, bc, edge, scheme)
 
 
 def _loss(r: PdeRequest, varied: Bool, u: List[Float32], du: List[Float32], v: List[Float32], dv: List[Float32],
@@ -515,6 +515,7 @@ def _loss(r: PdeRequest, varied: Bool, u: List[Float32], du: List[Float32], v: L
     for i in range(n):  # small-loop: the field's points
         uu[i] = uu[i] + du[i]
         vv[i] = vv[i] + dv[i]
+    for i in range(len(kk)):  # small-loop: the coefficient's points
         kk[i] = kk[i] + dk[i]
     var f = r.copy()
     var y_out = List[Float32](length=n, fill=Float32(0))
@@ -523,7 +524,7 @@ def _loss(r: PdeRequest, varied: Bool, u: List[Float32], du: List[Float32], v: L
         f.in1 = _addr(vv)
     if varied:
         f.coefficient = _addr(kk)
-        f.planes = 1
+        f.planes = len(kk) // n
     f.out0 = _addr(y_out)
     _run(f, n, y_out)
     var total = 0.0
@@ -535,27 +536,42 @@ def _loss(r: PdeRequest, varied: Bool, u: List[Float32], du: List[Float32], v: L
     return total
 
 
-def _difference(op: Int, dims: List[Int], bc: Int, scheme: Int, iters: Int, varied: Bool, every: Int, tolerance: Float64) raises:
-    """The backward of 5 steps against central differences of the solve: in u0 (and v0) along a direction, in the coefficient
+def _difference(op: Int, dims: List[Int], bc: Int, scheme: Int, iters: Int, varied: Bool, every: Int, roundings: Float64,
+                fifth: Float64) raises:
+    """The backward of 3 steps against central differences of the solve: in u0 (and v0) along a direction, in the coefficient
     or the solver's number, and in the boundary value. The loss is linear in the first and the last, so their differences are
-    exact but for rounding."""
+    exact but for rounding.
+
+    THE TOLERANCE, from the difference's own error. A central difference D(h) is off by h^2 L'''/6 + h^4 L'''''/120 + ..; with h
+    = 1/32 and 1/16, (4 D(h) - D(2 h)) / 3 is off by 4 h^4 times the loss's fifth Taylor coefficient, at most `fifth` of the
+    reach: the sum of the weights' sizes times 2, the greatest value of the fields. 3 explicit heat or upwind steps are a cubic in
+    their number: 0 there. ROUNDING: a value after the steps is off by at most `roundings` halves of a unit in the last place
+    of 2, so a loss by `roundings` 2^-24 of the reach, D(h) by 2 / (2 h) = 32 of those, D(2 h) by 16, and the combination by
+    (4 * 32 + 16) / 3 = 48."""
     var n = 1
     for a in range(len(dims)):  # small-loop: the axes
         n *= dims[a]
     var rank = len(dims)
     var u = List[Float32](length=n, fill=Float32(0))
     var v = List[Float32](length=n, fill=Float32(0))
-    var k = List[Float32](length=n, fill=Float32(0))
+    var planes = 2 if op == PDE_OP_ADVECTION_BACKWARD and rank == 2 else 1  # (the plate's velocity: a field an axis)
+    var k = List[Float32](length=planes * n, fill=Float32(0))
+    var turn = List[Float32](length=planes * n, fill=Float32(0))  # the field's direction
     var g = List[Float32](length=n, fill=Float32(0))
     var way = List[Float32](length=n, fill=Float32(0))
+    var reach = 0.0
     for i in range(n):  # small-loop: the field's points
         u[i] = Float32((i * 37 + 11) % 16) * Float32(0.125)
         v[i] = Float32((i * 29 + 5) % 16) * Float32(0.0625)
+        g[i] = Float32((i * 23 + 7) % 16) * Float32(0.125) - Float32(1)
+        way[i] = Float32((i * 19 + 2) % 8) * Float32(0.25) - Float32(1)
+        reach += 2.0 * abs(Float64(g[i]))
+    for i in range(planes * n):  # small-loop: the coefficient's points
         k[i] = Float32(0.5) + Float32((i * 13 + 3) % 8) * Float32(0.125)
         if op == PDE_OP_ADVECTION_BACKWARD and i % 3 == 1:
             k[i] = -k[i]
-        g[i] = Float32((i * 23 + 7) % 16) * Float32(0.125) - Float32(1)
-        way[i] = Float32((i * 19 + 2) % 8) * Float32(0.25) - Float32(1)
+        turn[i] = Float32((i * 19 + 2) % 8) * Float32(0.25) - Float32(1)
+    var tolerance = reach * (48.0 * roundings / 16777216.0 + 4.0 * fifth / 1048576.0)
     var dx = _first_of([1.0, 1.25, 0.8], rank)
     var speed = _first_of([0.5, -0.375, 0.25], rank)
     var gu = List[Float32](length=n, fill=Float32(0))
@@ -570,7 +586,7 @@ def _difference(op: Int, dims: List[Int], bc: Int, scheme: Int, iters: Int, vari
         r.out1 = _addr(gv)
     if varied:
         r.coefficient = _addr(k)
-        r.planes = 1
+        r.planes = planes
     r.grad = _addr(g)
     r.every = every
     r.out0 = _addr(gu)
@@ -584,43 +600,54 @@ def _difference(op: Int, dims: List[Int], bc: Int, scheme: Int, iters: Int, vari
     var by_v = 0.0
     for a in range(rank):  # small-loop: the axes
         for i in range(n):  # small-loop: the field's points
-            var c = Float64(k[i]) if varied else 1.0
+            var at = (a * n if planes > 1 else 0) + i
+            var c = Float64(k[at]) if varied else 1.0
+            var t = Float64(turn[at])
             var q = Float64(gq[a * n + i])
             if op == PDE_OP_HEAT_BACKWARD:
                 by_number += q * c * 0.4 * 0.25 / (dx[a] * dx[a])
-                by_field += q * Float64(way[i]) * 0.4 * 0.25 / (dx[a] * dx[a])
+                by_field += q * t * 0.4 * 0.25 / (dx[a] * dx[a])
             elif op == PDE_OP_WAVE_BACKWARD:
-                var s = 0.8 * 0.5 / dx[a]
+                var s = 0.5 * 0.5 / dx[a]
                 by_number += q * c * c * 2.0 * s * s
-                by_field += q * c * Float64(way[i]) * 2.0 * s * s
+                by_field += q * c * t * 2.0 * s * s
             else:
                 by_number += q * c * speed[a] * 0.5 / dx[a]
-                by_field += q * Float64(way[i]) * speed[a] * 0.5 / dx[a]
+                by_field += q * t * speed[a] * 0.5 / dx[a]
     for i in range(n):  # small-loop: the field's points
         by_u += Float64(gu[i]) * Float64(way[i])
         by_v += Float64(gv[i]) * Float64(way[i])
     var what = "op " + String(op) + " bc " + String(bc) + " scheme " + String(scheme) + " rank " + String(rank) + (
         " varied" if varied else "")
     var none = List[Float32](length=n, fill=Float32(0))
+    var still = List[Float32](length=planes * n, fill=Float32(0))
     var back = _times(way, Float32(-1))
-    var up = _request(op, dims, bc, scheme, iters, 1.0 + 1.0 / 256.0, 0.75)
-    var down = _request(op, dims, bc, scheme, iters, 1.0 - 1.0 / 256.0, 0.75)
-    var apart = (_loss(up, varied, u, none, v, none, k, none, g) - _loss(down, varied, u, none, v, none, k, none, g)) * 128.0
+    var apart = 0.0
+    for far in range(1, 3):  # small-loop: h = 1/32, then 1/16 (the docstring's combination)
+        var h = Float64(far) / 32.0
+        var up = _request(op, dims, bc, scheme, iters, 1.0 + h, 0.75)
+        var down = _request(op, dims, bc, scheme, iters, 1.0 - h, 0.75)
+        var slope = (_loss(up, varied, u, none, v, none, k, still, g) - _loss(down, varied, u, none, v, none, k, still, g)) / (2.0 * h)
+        apart += slope * (4.0 / 3.0 if far == 1 else -1.0 / 3.0)
     require(abs(apart - by_number) < tolerance, what + ": the number's " + String(by_number) + " against " + String(apart))
     var high = _request(op, dims, bc, scheme, iters, 1.0, 1.75)
     var low = _request(op, dims, bc, scheme, iters, 1.0, -0.25)
-    apart = (_loss(high, varied, u, none, v, none, k, none, g) - _loss(low, varied, u, none, v, none, k, none, g)) / 2.0
+    apart = (_loss(high, varied, u, none, v, none, k, still, g) - _loss(low, varied, u, none, v, none, k, still, g)) / 2.0
     require(abs(apart - Float64(ge[0])) < tolerance, what + ": the boundary's " + String(ge[0]) + " against " + String(apart))
     var here = _request(op, dims, bc, scheme, iters, 1.0, 0.75)
-    apart = (_loss(here, varied, u, way, v, none, k, none, g) - _loss(here, varied, u, back, v, none, k, none, g)) / 2.0
+    apart = (_loss(here, varied, u, way, v, none, k, still, g) - _loss(here, varied, u, back, v, none, k, still, g)) / 2.0
     require(abs(apart - by_u) < tolerance, what + ": u0's " + String(by_u) + " against " + String(apart))
     if op == PDE_OP_WAVE_BACKWARD:
-        apart = (_loss(here, varied, u, none, v, way, k, none, g) - _loss(here, varied, u, none, v, back, k, none, g)) / 2.0
+        apart = (_loss(here, varied, u, none, v, way, k, still, g) - _loss(here, varied, u, none, v, back, k, still, g)) / 2.0
         require(abs(apart - by_v) < tolerance, what + ": v0's " + String(by_v) + " against " + String(apart))
     if varied:
-        var more = _times(way, Float32(0.00390625))
-        var less = _times(way, Float32(-0.00390625))
-        apart = (_loss(here, varied, u, none, v, none, k, more, g) - _loss(here, varied, u, none, v, none, k, less, g)) * 128.0
+        apart = 0.0
+        for far in range(1, 3):  # small-loop: h = 1/32, then 1/16
+            var h = Float64(far) / 32.0
+            var more = _times(turn, Float32(h))
+            var less = _times(turn, Float32(-h))
+            var slope = (_loss(here, varied, u, none, v, none, k, more, g) - _loss(here, varied, u, none, v, none, k, less, g)) / (2.0 * h)
+            apart += slope * (4.0 / 3.0 if far == 1 else -1.0 / 3.0)
         require(abs(apart - by_field) < tolerance, what + ": the field's " + String(by_field) + " against " + String(apart))
     _ = len(u)
     _ = len(v)
@@ -633,7 +660,16 @@ def _difference(op: Int, dims: List[Int], bc: Int, scheme: Int, iters: Int, vari
 
 
 def test_backwards_against_differences() raises:
-    """Every scheme under every boundary, a constant coefficient and a field, on one, two and three axes."""
+    """Every scheme under every boundary, a constant coefficient and a field, on one, two and three axes.
+
+    `roundings`, 3 steps: heat, upwind and Lax-Wendroff at most (an addition an axis and a few in its small term) 5 a step on three
+    axes, 10 for Lax-Wendroff's nine terms, a stable step adding no more: 15 and 30. The sweeps, whose weights sum to 1, 3 of
+    those a step: 45. The leapfrog's own error, about 6 a step (its values reach 3), is carried on as 1 + 2 + 3: 36, taken as 40.
+    The solve is right to its condition (at most 4) times some ten units a step: 120.
+    `fifth`, about the number t = 1: three Lax-Wendroff steps are at most (1 + 0.56 t + 0.32 t^2)^3, whose fifth coefficient there is
+    0.4: 1. Three solved steps are (1 + x t)^-3 with x at most 1.8: 21 (x / (1 + x))^5 < 3. Three of three sweeps are a power series
+    of sum at most 49 on the disc of radius 1 (Cauchy): 49. Three leapfrog steps are cos(3 p), sin(p / 2) = 0.614 t: the terms of
+    the fifth derivative of the composed function, all taken with one sign, sum to 71 times 120."""
     var line: List[Int] = [5]
     var plate: List[Int] = [3, 4]
     var box: List[Int] = [3, 4, 3]
@@ -642,13 +678,55 @@ def test_backwards_against_differences() raises:
             var varied = form == 1
             for which in range(3):  # small-loop: the grids
                 var dims = line.copy() if which == 0 else (plate.copy() if which == 1 else box.copy())
-                _difference(PDE_OP_HEAT_BACKWARD, dims, bc, PDE_HEAT_EXPLICIT, 1, varied, 0, 2e-2)
-                _difference(PDE_OP_HEAT_BACKWARD, dims, bc, PDE_HEAT_JACOBI, 3, varied, 2, 2e-2)
-                _difference(PDE_OP_HEAT_BACKWARD, dims, bc, PDE_HEAT_CG, 40, varied, 0, 2e-2)
-                _difference(PDE_OP_ADVECTION_BACKWARD, dims, bc, PDE_ADV_UPWIND, 1, varied, 9, 2e-2)
-                _difference(PDE_OP_WAVE_BACKWARD, dims, bc, 0, 1, varied, 1, 5e-2)
+                _difference(PDE_OP_HEAT_BACKWARD, dims, bc, PDE_HEAT_EXPLICIT, 1, varied, 0, 15.0, 0.0)
+                _difference(PDE_OP_HEAT_BACKWARD, dims, bc, PDE_HEAT_JACOBI, 3, varied, 2, 45.0, 49.0)
+                _difference(PDE_OP_HEAT_BACKWARD, dims, bc, PDE_HEAT_CG, 40, varied, 0, 120.0, 3.0)
+                _difference(PDE_OP_ADVECTION_BACKWARD, dims, bc, PDE_ADV_UPWIND, 1, varied, 9, 15.0, 0.0)
+                _difference(PDE_OP_WAVE_BACKWARD, dims, bc, 0, 1, varied, 1, 40.0, 71.0)
                 if not varied:
-                    _difference(PDE_OP_ADVECTION_BACKWARD, dims, bc, PDE_ADV_LAX_WENDROFF, 1, False, 0, 2e-2)
+                    _difference(PDE_OP_ADVECTION_BACKWARD, dims, bc, PDE_ADV_LAX_WENDROFF, 1, False, 0, 30.0, 1.0)
+
+
+def test_backward_is_the_step_turned() raises:
+    """On a periodic grid the transpose of a constant step is a step (pde/pde_rates.mojo): heat's gradient in u0 is heat of the
+    gradient, advection's is the advection of the other velocity, word for word, the cross terms of two and three axes included.
+    The weights are no binary fractions, so a sum taken in another order would show."""
+    var plate: List[Int] = [5, 7]
+    var box: List[Int] = [3, 4, 5]
+    for which in range(2):  # small-loop: the grids
+        var dims = plate.copy() if which == 0 else box.copy()
+        var n = 35 if which == 0 else 60
+        var u = List[Float32](length=n, fill=Float32(0))
+        var g = List[Float32](length=n, fill=Float32(0))
+        for i in range(n):  # small-loop: the field's points
+            u[i] = Float32((i * 37 + 11) % 16) * Float32(0.1)
+            g[i] = Float32((i * 23 + 7) % 16) * Float32(0.1) - Float32(0.7)
+        for form in range(4):  # small-loop: explicit heat, 'cg', upwind, Lax-Wendroff
+            var op = PDE_OP_HEAT_BACKWARD if form < 2 else PDE_OP_ADVECTION_BACKWARD
+            var scheme = form if form != 1 else PDE_HEAT_CG
+            if form >= 2:
+                scheme = PDE_ADV_UPWIND if form == 2 else PDE_ADV_LAX_WENDROFF
+            var r = _request(op, dims, PDE_BC_PERIODIC, scheme, 12, 1.0, 0.0)
+            var turned = _request(op, dims, PDE_BC_PERIODIC, scheme, 12, 1.0 if form < 2 else -1.0, 0.0)
+            var gu = List[Float32](length=n, fill=Float32(0))
+            var gq = List[Float32](length=len(dims) * n, fill=Float32(0))
+            var ge = List[Float32](length=1, fill=Float32(0))
+            r.op = op
+            r.in0 = _addr(u)
+            r.grad = _addr(g)
+            r.out0 = _addr(gu)
+            r.out2 = _addr(gq)
+            r.out_t = _addr(ge)
+            _pull(r)
+            var again = List[Float32](length=n, fill=Float32(0))
+            turned.in0 = _addr(g)
+            turned.out0 = _addr(again)
+            _run(turned, n, again)
+            assert_same_words[DType.float32](gu, again, "the step turned, form " + String(form) + " rank " + String(len(dims)))
+            _ = len(gq)
+            _ = len(ge)
+        _ = len(u)
+        _ = len(g)
 
 
 def test_backward_keeps_what_it_is_told() raises:
@@ -689,6 +767,7 @@ def test_backward_keeps_what_it_is_told() raises:
 
 def run_checks() raises:
     test_backwards_against_differences()
+    test_backward_is_the_step_turned()
     test_backward_keeps_what_it_is_told()
     test_tree_rule()
     test_heat_explicit_factor()
