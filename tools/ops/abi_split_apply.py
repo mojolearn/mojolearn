@@ -670,11 +670,13 @@ FAULTS = {
 }
 
 
-def edited(rel: str, text: str, problems: list[str]) -> str:
-    """TEXT, the file REL, after step 3."""
+def edited(rel: str, text: str, problems: list[str], elsewhere: str = "") -> str:
+    """TEXT, the file REL, after step 3. ELSEWHERE: the text of the files REL's parts were cut into, where an edit made
+    before the cut stands on a second run."""
     for old, new, *more in EDITS.get(rel, ()):
         want = more[0] if more else 1   # (a third word: the edit is made at that many places, all of them)
-        if text.count(new) >= want:
+        # (ELSEWHERE: the files a part of REL was cut into; an edit made before the cut is there after it)
+        if text.count(new) + elsewhere.count(new) >= want:
             continue
         n = text.count(old)
         if n != want:
@@ -1245,7 +1247,8 @@ class Switch:
     def _parted(self, hub: str, text: str, problems: list[str]) -> dict[str, str]:
         """{file: text}: HUB, read as TEXT, after its edits and without its parts, and the parts' files; HUB alone, after
         its edits, when every part is cut already."""
-        text = edited(hub, text, problems)
+        cut = "".join(self.tree.text(rel) for rel in PARTS[hub] if self.tree.has(rel))
+        text = edited(hub, text, problems, elsewhere=cut)
         return split_part(self.tree, hub, text, self.places.get(hub, {}), problems) or {hub: text}
 
     def maps_of(self, rel: str) -> dict:
