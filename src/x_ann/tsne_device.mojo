@@ -927,9 +927,11 @@ def tsne_fit_device[BLOCK_WORDS: Int = TS_BLOCK_WORDS](
     learning_rate: Float32, post_exaggeration_lr_factor: Float32, max_iter: Int, exploration: Int,
     mut y_out: List[Float32], mut kl_out: Float32, finite_word: Int = 0, loop_word: Int = 0, history: Int = 0,
     exact: Bool = False, patience: Int = TSNE_NO_STOPS, min_grad_norm: Float64 = 0.0,
-    asked: List[Int] = List[Int](), x_at: Int = 0,
+    asked: List[Int] = List[Int](), x_at: Int = 0, y_slot: Int = 0,
 ) raises -> Int:
-    """`x_at` (lane w1132b): X's address in `x`'s place, the caller's host
+    """`y_slot` (lane w1144; 0: none): the word of a hand-off slot of n x 2
+    words that takes the embedding in `y_out`'s place, which is then not
+    written. `x_at` (lane w1132b): X's address in `x`'s place, the caller's host
     words read in place or the hand-off slot a negative word names; 0: `x`.
     `asked` (lane w1050; empty: the euclidean distance): the words of
     another metric (core/pairwise_ask.mojo THE INTS), whose squared
@@ -1109,7 +1111,11 @@ def tsne_fit_device[BLOCK_WORDS: Int = TS_BLOCK_WORDS](
     _ = dcnt^
     _ = dparts^
     _ = dzs^
-    if ran % 2 == 0:
+    if y_slot < 0 and ran % 2 == 0:
+        fold_x_store_into(ctx, y_slot, dy, 2 * n)  # (device to device; waits)
+    elif y_slot < 0:
+        fold_x_store_into(ctx, y_slot, dy2, 2 * n)
+    elif ran % 2 == 0:
         y_out = download_f32(ctx, dy, 2 * n)
     else:
         y_out = download_f32(ctx, dy2, 2 * n)
