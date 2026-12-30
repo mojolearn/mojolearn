@@ -121,20 +121,20 @@ def flag_scan_unit(t: Int, f: FP, q: IP):
         bad = v <= Float32(-1)
     elif mode == SCAN_NEGATIVE:
         bad = v < Float32(0)
+    elif mode == SCAN_INDICATOR:  # (before the tests of a scored side: the ranking metrics' own scan of every cell)
+        bad = v != Float32(0) and v != Float32(1)
     elif mode == SCAN_FRACTION:
         # (a Float32 of 2^23 and above is whole)
         bad = not isfinite(v) or (abs(v) < Float32(8388608) and Float32(Int32(v)) != v)
     elif mode == SCAN_SHARE:
         bad = v < Float32(0) or v > Float32(1)
-    elif mode >= SCAN_NONFINITE:
+    else:
         var word = ldu(f, p(q, 0) + t)
         var size = word & UInt32(0x7FFFFFFF)
         if mode == SCAN_NONZERO:
             bad = size != 0
         else:
             bad = size >= UInt32(0x7F800000) or (mode == SCAN_WEIGHT and size != 0 and word != size)
-    else:
-        bad = v != Float32(0) and v != Float32(1)
     if bad:
         sti(f, p(q, 3), 1)
 
