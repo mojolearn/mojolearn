@@ -35,7 +35,7 @@ use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 190552870690758777;
+pub const SCHEMA_HASH: i64 = 1042813620184967484;
 
 /// The word of a vendor code (the manifest's `vendor_codes`); `"unknown"` for a code it does not name.
 pub(crate) fn vendor_word(code: i64) -> &'static str {
@@ -29370,7 +29370,7 @@ impl LogLogisticAFTFitter {
 }
 
 crate::runtime::estimator_type! {
-    /// A random survival forest: survival trees grown with the log-rank splitting rule (scikit-survival's RandomSurvivalForest). A NaN in X is a missing value: each split sends the samples that miss its feature to the side with the better log-rank statistic, and a prediction follows it. A forest trained on data without a NaN sends one to the right child of every split it meets.
+    /// A random survival forest: survival trees grown with the log-rank splitting rule (scikit-survival's RandomSurvivalForest). A NaN in X is a missing value: each split sends the samples that miss its feature to the side with the better log-rank statistic, and a prediction follows it. A split that saw no missing value in training sends one to the child with more training samples.
     ///
     /// The X of `fit`, `predict`, `predict_cumulative_hazard_function`, `predict_survival_function` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     RandomSurvivalForest,
@@ -29423,6 +29423,7 @@ impl RandomSurvivalForest {
         #[doc = " Each node's split threshold (float32) (`[m]`, F32)."] ro _quesval() -> Matrix<f32> = attribute_matrix(c"_quesval");
         #[doc = " Each node's left child (int32) (`[m]`, I32)."] ro _left() -> Matrix<i32> = attribute_matrix(c"_left");
         #[doc = " The leaves' curves over unique_times_ (float32) (`[c]`, F32)."] ro _curves() -> Matrix<f32> = attribute_matrix(c"_curves");
+        #[doc = " Each node's number of training samples (int32); a sample drawn twice by the bootstrap counts twice. Present when the training data held no missing value (`[m]`, I32)."] ro _n_node_samples() -> Matrix<i32> = attribute_matrix(c"_n_node_samples");
         #[doc = " For each node, 1 when rows with a missing value (NaN) in the node's split feature go to its left child, else 0. Present when the training data held a missing value. A node that saw no missing value in training sends them to the child with more training rows (`[m]`, U8)."] ro _missing_go_to_left() -> Vec<u8> = attribute_bytes(c"_missing_go_to_left");
         #[doc = " The number of features seen during fit (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
         #[doc = " Each training sample's out-of-bag risk score: the mean, over the trees whose bootstrap sample left it out, of the tree's risk score (the sum of its cumulative hazard over unique_times_); 0 for a sample every tree drew. Present when fitted with `oob_score=True` (`[n]`, F64)."] ro oob_prediction_() -> Matrix<f64> = attribute_matrix(c"oob_prediction_");

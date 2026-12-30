@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 602
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 190552870690758777LL
+#define MOJOLEARN_SCHEMA_HASH 1042813620184967484LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -13031,6 +13031,7 @@
  *   _quesval               MOJOLEARN_BLOCK_FAMILY+3 [m] F32
  *   _left                  MOJOLEARN_BLOCK_FAMILY+4 [m] I32
  *   _curves                MOJOLEARN_BLOCK_FAMILY+5 [c] F32
+ *   _n_node_samples        MOJOLEARN_BLOCK_FAMILY+9 [m] I32
  *   _missing_go_to_left    MOJOLEARN_BLOCK_FAMILY+8 [m] U8
  *   n_features_in_         MOJOLEARN_BLOCK_SCALARS scalar F64
  *   oob_prediction_        MOJOLEARN_BLOCK_FAMILY+6 [n] F64

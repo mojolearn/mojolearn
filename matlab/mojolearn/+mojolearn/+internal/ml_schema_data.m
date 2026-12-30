@@ -17713,8 +17713,8 @@ s.param_names = {'n_estimators', 'max_depth', 'min_samples_split', 'min_samples_
 s.param_types = {'int', 'int|None', 'int', 'int', 'float', 'str|int|float|None', 'int|None', 'bool', 'bool', 'int|None', ...
     'int|None|estimator', 'int', 'bool', 'int|float|None', 'bool', 'int', 'float', 'str|None'};
 s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
-s.attributes = {'unique_times_', '_offsets', '_colid', '_quesval', '_left', '_curves', '_missing_go_to_left', 'n_features_in_', ...
-    'oob_prediction_', 'oob_score_'};
+s.attributes = {'unique_times_', '_offsets', '_colid', '_quesval', '_left', '_curves', '_n_node_samples', ...
+    '_missing_go_to_left', 'n_features_in_', 'oob_prediction_', 'oob_score_'};
 s.states = cell(1, 0);
 s.as_names = {'n_features_in_'};
 s.as_dtypes = [3];
