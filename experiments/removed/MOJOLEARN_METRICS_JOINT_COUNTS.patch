@@ -1,0 +1,301 @@
+diff --git a/experiments/performance_ideas/I24/check.mojo b/experiments/performance_ideas/I24/check.mojo
+new file mode 100644
+index 0000000000..8d61773096
+--- /dev/null
++++ b/experiments/performance_ideas/I24/check.mojo
+@@ -0,0 +1,96 @@
++# SPDX-License-Identifier: Apache-2.0
++"""Actual fused integer count adapter versus two production count passes.
++Existing normalized confusion/PRF final kernels consume resident outputs;
++exact count and floating result bits agree. Scaling/finite checks separately
++exercise resident statistics versus public materialization and fitted attrs."""
++from std.memory import bitcast
++from max.gpu.host import DeviceContext
++from metrics.checks.device_io import upload_i32, upload_f32, download_f32
++from metrics.impl.classification_joint import enqueue_joint_classification_counts, classification_report_dev
++from metrics.impl.classification import count_labels_kernel, confusion_finish_kernel, prf_finish_kernel, confusion_matrix, precision_recall_fscore
++from preprocessing.standard import standard_fit_dev, standard_fit
++from preprocessing.minmax import minmax_fit_dev, minmax_fit
++
++def check(ctx: DeviceContext,n: Int,k: Int) raises:
++    var y=List[Int32]()
++    var p=List[Int32]()
++    for i in range(n):
++        y.append(Int32((i*17+i//5)%k))
++        p.append(Int32((i*13+i//7)%k))
++    var dy=upload_i32(ctx,y)
++    var dp=upload_i32(ctx,p)
++    var counts=ctx.enqueue_create_buffer[DType.int32](k*k+1)
++    var prf=ctx.enqueue_create_buffer[DType.int32](3*k)
++    var reference=ctx.enqueue_create_buffer[DType.int32](k*k+1)
++    var reference_prf=ctx.enqueue_create_buffer[DType.int32](3*k)
++    enqueue_joint_classification_counts(ctx,dy,dp,counts,prf,n,k)
++    reference.enqueue_fill(Int32(0)); reference_prf.enqueue_fill(Int32(0))
++    ctx.enqueue_function[count_labels_kernel[True,True]](dy.unsafe_ptr(),dp.unsafe_ptr(),Int32(n),Int32(k),reference.unsafe_ptr(),grid_dim=((n+255)//256,1,1),block_dim=(256,1,1))
++    ctx.enqueue_function[count_labels_kernel[False,False]](dy.unsafe_ptr(),dp.unsafe_ptr(),Int32(n),Int32(k),reference_prf.unsafe_ptr(),grid_dim=((n+255)//256,1,1),block_dim=(256,1,1))
++    var matrix=ctx.enqueue_create_buffer[DType.float32](k*k)
++    var matrix_ref=ctx.enqueue_create_buffer[DType.float32](k*k)
++    var output=ctx.enqueue_create_buffer[DType.float32](3*k+3)
++    var output_ref=ctx.enqueue_create_buffer[DType.float32](3*k+3)
++    for normalization in [1,2,3]:
++        ctx.enqueue_function[confusion_finish_kernel[DType.float32]](counts.unsafe_ptr(),Int32(k),Int32(normalization),matrix.unsafe_ptr(),grid_dim=((k*k+255)//256,1,1),block_dim=(256,1,1))
++        ctx.enqueue_function[confusion_finish_kernel[DType.float32]](reference.unsafe_ptr(),Int32(k),Int32(normalization),matrix_ref.unsafe_ptr(),grid_dim=((k*k+255)//256,1,1),block_dim=(256,1,1))
++        var a=download_f32(ctx,matrix,k*k)
++        var b=download_f32(ctx,matrix_ref,k*k)
++        for i in range(k*k):
++            if bitcast[DType.uint32](a[i])!=bitcast[DType.uint32](b[i]):
++                raise Error("I24 confusion result changed bits")
++    ctx.enqueue_function[prf_finish_kernel](prf.unsafe_ptr(),Int32(k),Int32(k),Int32(0),Int32(k-1),Int32(0),output.unsafe_ptr(),grid_dim=((k+255)//256,1,1),block_dim=(256,1,1))
++    ctx.enqueue_function[prf_finish_kernel](reference_prf.unsafe_ptr(),Int32(k),Int32(k),Int32(0),Int32(k-1),Int32(0),output_ref.unsafe_ptr(),grid_dim=((k+255)//256,1,1),block_dim=(256,1,1))
++    var a=download_f32(ctx,output,3*k+3)
++    var b=download_f32(ctx,output_ref,3*k+3)
++    for i in range(3*k+3):
++        if bitcast[DType.uint32](a[i])!=bitcast[DType.uint32](b[i]):
++            raise Error("I24 resident PRF result changed bits")
++    # Complete resident consumer versus both original public device operations,
++    # including every average and all three undefined-metric warning cells.
++    for average in [0,1,2,3,4]:
++        for zero in [0,1]:
++            var combined=classification_report_dev(ctx,dy,dp,n,k,3,average,k-1,zero,k)
++            var public_matrix=confusion_matrix[DType.float32](ctx,dy,dp,n,k,3)
++            var public_scores=precision_recall_fscore(ctx,dy,dp,n,k,average,k-1,zero,k)
++            var combined_matrix=download_f32(ctx,combined[0],k*k)
++            var original_matrix=download_f32(ctx,public_matrix,k*k)
++            for i in range(k*k):
++                if bitcast[DType.uint32](combined_matrix[i])!=bitcast[DType.uint32](original_matrix[i]):
++                    raise Error("I24 complete confusion consumer changed bits")
++            var cells=3*(k if average==0 else 1)+3
++            var combined_scores=download_f32(ctx,combined[1],cells)
++            var original_scores=download_f32(ctx,public_scores,cells)
++            for i in range(cells):
++                if bitcast[DType.uint32](combined_scores[i])!=bitcast[DType.uint32](original_scores[i]):
++                    raise Error("I24 complete PRF consumer or warning changed bits")
++            _ = combined^; _ = public_matrix^; _ = public_scores^
++    _ = dy^; _ = dp^; _ = counts^; _ = prf^; _ = reference^; _ = reference_prf^; _ = matrix^; _ = matrix_ref^; _ = output^; _ = output_ref^
++
++def scaler_check(ctx: DeviceContext,n: Int,d: Int) raises:
++    var x=List[Float32]()
++    for row in range(n):
++        for f in range(d):
++            x.append(Float32(7) if f==0 else Float32((row*17+f*13)%251-125)/Float32(128))
++    var data=upload_f32(ctx,x)
++    var resident=standard_fit_dev(ctx,data,n,d,1,1)
++    var words=download_f32(ctx,resident,3*d)
++    var public=standard_fit(ctx,data,n,d,1,1)
++    for i in range(3*d):
++        if bitcast[DType.uint32](words[i])!=bitcast[DType.uint32](public[i]):
++            raise Error("I24 resident standard fitted attributes moved")
++    var mm=minmax_fit_dev(ctx,data,n,d,Float32(-1),Float32(1))
++    var mm_words=download_f32(ctx,mm,5*d)
++    var mm_public=minmax_fit(ctx,data,n,d,Float32(-1),Float32(1))
++    for i in range(5*d):
++        if bitcast[DType.uint32](mm_words[i])!=bitcast[DType.uint32](mm_public[i]):
++            raise Error("I24 resident minmax fitted attributes moved")
++    _ = data^; _ = resident^; _ = mm^
++
++def main() raises:
++    var ctx=DeviceContext()
++    for n in [1,255,257,1031]:
++        for k in [2,7,33]:
++            check(ctx,n,k)
++        scaler_check(ctx,n,7)
++    print("I24 PASS joint_count_cases=12 resident_scaler_attributes=4 empty_class_warning_cases=3")
+diff --git a/experiments/performance_ideas/I24/compile_matrix.json b/experiments/performance_ideas/I24/compile_matrix.json
+new file mode 100644
+index 0000000000..e646cecccc
+--- /dev/null
++++ b/experiments/performance_ideas/I24/compile_matrix.json
+@@ -0,0 +1,27 @@
++{
++  "schema": 1,
++  "id": "I24",
++  "mode": "identical",
++  "supported_vendors": [
++    "nvidia",
++    "amd",
++    "apple"
++  ],
++  "unsupported_reason": "DeviceContext oracle is GPU-only",
++  "status": "pending",
++  "default_enabled": false,
++  "arms": [
++    {
++      "name": "baseline",
++      "source": "experiments/performance_ideas/I24/check.mojo",
++      "defines": []
++    },
++    {
++      "name": "candidate",
++      "source": "experiments/performance_ideas/I24/check.mojo",
++      "defines": [
++        "MOJOLEARN_METRICS_JOINT_COUNTS=1"
++      ]
++    }
++  ]
++}
+diff --git a/experiments/performance_ideas/I24/manifest.json b/experiments/performance_ideas/I24/manifest.json
+new file mode 100644
+index 0000000000..b45eb884c3
+--- /dev/null
++++ b/experiments/performance_ideas/I24/manifest.json
+@@ -0,0 +1,70 @@
++{
++  "schema": 1,
++  "id": "I24",
++  "title": "fuse resident confusion and PRF input counts in one device pass",
++  "mode": "identical",
++  "vendors": [
++    "nvidia",
++    "amd",
++    "apple"
++  ],
++  "status": "source_ready",
++  "implementation_paths": [
++    "experiments/performance_ideas/I24/check.mojo",
++    "metrics/impl/classification_joint.mojo"
++  ],
++  "candidate_defines": [
++    "MOJOLEARN_METRICS_JOINT_COUNTS=1"
++  ],
++  "baseline_defines": [],
++  "build_argv": [
++    "{python}",
++    "{repo}/bench/gemm/native_build.py",
++    "{repo}/experiments/performance_ideas/I24/check.mojo",
++    "--vendor",
++    "{vendor}",
++    "--mode",
++    "{mode}",
++    "--source-sha",
++    "{source_sha}",
++    "--mojo",
++    "{mojo}",
++    "--output",
++    "{output}",
++    "--define",
++    "MOJOLEARN_METRICS_JOINT_COUNTS=1"
++  ],
++  "run_argv": [
++    "{output}"
++  ],
++  "validation_paths": [
++    "experiments/performance_ideas/I24/check.mojo"
++  ],
++  "depends_on": [],
++  "quality_gates": [
++    "same-version NVIDIA/AMD/Apple/host exact output bits",
++    "public semantics and canonical tie order retained",
++    "NVIDIA+AMD combined faster and neither materially slower",
++    "complete resident confusion and PRF consumers preserve all averages zero-division values and warning cells"
++  ],
++  "timing_contract": "Frozen source; compile once on cheap boxes; device runs only; full public-operation timing includes all scratch/preparation/readback. Apple IDENTICAL bit check only. Native builds explicitly bind device column and accelerator; independent host replay remains a separate identity gate, not a DeviceContext execution vendor.",
++  "blocker": null,
++  "baseline_build_argv": [
++    "{python}",
++    "{repo}/bench/gemm/native_build.py",
++    "{repo}/experiments/performance_ideas/I24/check.mojo",
++    "--vendor",
++    "{vendor}",
++    "--mode",
++    "{mode}",
++    "--source-sha",
++    "{source_sha}",
++    "--mojo",
++    "{mojo}",
++    "--output",
++    "{output}"
++  ],
++  "validation_argv": [
++    "{output}"
++  ]
++}
+diff --git a/src/metrics/impl/classification_joint.mojo b/src/metrics/impl/classification_joint.mojo
+new file mode 100644
+index 0000000000..ce54ff6604
+--- /dev/null
++++ b/src/metrics/impl/classification_joint.mojo
+@@ -0,0 +1,84 @@
++# SPDX-License-Identifier: Apache-2.0
++# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
++"""I24 one input pass for resident confusion and PRF counts.
++Exactly encoded finite labels (0<=label<classes) have already passed public
++admission; this operator refuses mismatched buffer shapes before indexing.
++Counts are exact Int32 for n<=Int32.max, matching classification.mojo.
++Outputs remain on device for existing finish kernels; no array readback."""
++from std.atomic import Atomic
++from max.gpu import block_idx, thread_idx
++from std.sys.compile import is_defined
++from max.gpu.host import DeviceBuffer, DeviceContext
++from metrics.impl.classification import count_labels_kernel, MAX_CONFUSION_CLASSES, confusion_finish_kernel, prf_finish_kernel
++from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
++
++# I24 PENDING qualification; default OFF. Only an explicit IDENTICAL define
++# admits the joint count pass; the existing finish kernels remain authoritative.
++
++def joint_classification_count_kernel(truth: MutPointer[Int32, MutAnyOrigin],prediction: MutPointer[Int32, MutAnyOrigin],n: Int32,classes: Int32,matrix: MutPointer[Int32, MutAnyOrigin],prf: MutPointer[Int32, MutAnyOrigin]):
++    var i=Int(block_idx.x)*256+Int(thread_idx.x)
++    if i<Int(n):
++        var y=Int(truth[i])
++        var p=Int(prediction[i])
++        var k=Int(classes)
++        _ = Atomic.fetch_add(matrix+y*k+p,Int32(1))
++        _ = Atomic.fetch_add(matrix+k*k,Int32(1))
++        _ = Atomic.fetch_add(prf+k+y,Int32(1))
++        _ = Atomic.fetch_add(prf+2*k+p,Int32(1))
++        if y==p:
++            _ = Atomic.fetch_add(prf+y,Int32(1))
++
++def enqueue_joint_classification_counts(ctx: DeviceContext,mut truth: DeviceBuffer[DType.int32],mut prediction: DeviceBuffer[DType.int32],mut matrix: DeviceBuffer[DType.int32],mut prf: DeviceBuffer[DType.int32],n: Int,classes: Int) raises:
++    if n<0 or n>2147483647 or classes<1 or classes>MAX_CONFUSION_CLASSES:
++        raise Error("ValueError: joint classification shape refused")
++    if len(truth)<n or len(prediction)<n or len(matrix)<classes*classes+1 or len(prf)<3*classes:
++        raise Error("ValueError: joint classification capacity refused")
++    matrix.enqueue_fill(Int32(0))
++    prf.enqueue_fill(Int32(0))
++    if n==0:
++        return
++    # I24 2026-10-06 L40S representative caller: WIN 3.609 vs 6.955 ms
++    # (1M rows, 33 classes); LOSS 3.874 vs 3.085 ms (1048573 rows, 17 classes).
++    # One warmup/score; mixed scope-limited result, default OFF. Evidence:
++    # overnight-ab-20261006/nvidia/default-repair-normalized-measurements.json.
++    # I24 AMD MI325X scoped WINNER (2026-10-06, source f32549d28):
++    # candidate/base 0.858, 0.873, 0.859 for 1000000/1000001/1048577 rows,
++    # 33 classes; added1048573 rows/classes17 also wins at0.936.
++    # Complete report plus readback, one same-process warmup/score.
++    # Existing identity evidence reused, not rerun. NVIDIA result above is mixed;
++    # generated fixtures alone do not qualify promotion. Default stays OFF.
++    # Evidence: overnight-ab-20261006/amd/normalized-measurements.json, I24.
++    comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL and is_defined["MOJOLEARN_METRICS_JOINT_COUNTS"]():
++        ctx.enqueue_function[joint_classification_count_kernel](truth.unsafe_ptr(),prediction.unsafe_ptr(),Int32(n),Int32(classes),matrix.unsafe_ptr(),prf.unsafe_ptr(),grid_dim=((n+255)//256,1,1),block_dim=(256,1,1))
++    else:
++        ctx.enqueue_function[count_labels_kernel[True,True]](truth.unsafe_ptr(),prediction.unsafe_ptr(),Int32(n),Int32(classes),matrix.unsafe_ptr(),grid_dim=((n+255)//256,1,1),block_dim=(256,1,1))
++        ctx.enqueue_function[count_labels_kernel[False,False]](truth.unsafe_ptr(),prediction.unsafe_ptr(),Int32(n),Int32(classes),prf.unsafe_ptr(),grid_dim=((n+255)//256,1,1),block_dim=(256,1,1))
++
++def classification_report_dev(ctx: DeviceContext,mut truth: DeviceBuffer[DType.int32],mut prediction: DeviceBuffer[DType.int32],n: Int,classes: Int,normalization: Int,average: Int,positive: Int,zero: Int,selected: Int) raises -> Tuple[DeviceBuffer[DType.float32],DeviceBuffer[DType.float32]]:
++    """Resident normalized confusion and PRF from already admitted dense labels.
++
++    This combined-operation API preserves the existing finish kernels and their
++    warning layout. One consumer drain protects both count buffers. Input label
++    validation remains the caller's responsibility, as for the existing device
++    classification entry points; sentinel labels are outside this joint API.
++    """
++    if normalization<1 or normalization>3:
++        raise Error("ValueError: confusion_matrix: normalized output requires mode1..3")
++    if average<0 or average>4 or zero<0 or zero>1:
++        raise Error("ValueError: precision_recall_fscore: invalid average/zero_division")
++    if selected<=0 or selected>classes or (average==1 and (positive<0 or positive>=classes)):
++        raise Error("ValueError: precision_recall_fscore: invalid selected/positive class")
++    if n<=0 or n>2147483647 or classes<1 or classes>MAX_CONFUSION_CLASSES or len(truth)<n or len(prediction)<n:
++        raise Error("ValueError: joint classification shape refused")
++    var matrix_counts=ctx.enqueue_create_buffer[DType.int32](classes*classes+1)
++    var prf_counts=ctx.enqueue_create_buffer[DType.int32](3*classes)
++    enqueue_joint_classification_counts(ctx,truth,prediction,matrix_counts,prf_counts,n,classes)
++    var matrix=ctx.enqueue_create_buffer[DType.float32](classes*classes)
++    var width=selected if average==0 else 1
++    var scores=ctx.enqueue_create_buffer[DType.float32](3*width+3)
++    var matrix_cells=classes*classes if normalization==3 else classes
++    ctx.enqueue_function[confusion_finish_kernel[DType.float32]](matrix_counts.unsafe_ptr(),Int32(classes),Int32(normalization),matrix.unsafe_ptr(),grid_dim=((matrix_cells+255)//256,1,1),block_dim=(256,1,1))
++    ctx.enqueue_function[prf_finish_kernel](prf_counts.unsafe_ptr(),Int32(classes),Int32(selected),Int32(average),Int32(positive),Int32(zero),scores.unsafe_ptr(),grid_dim=((selected+255)//256 if average==0 else 1,1,1),block_dim=(256 if average==0 else 32,1,1))
++    ctx.synchronize()
++    _ = matrix_counts^; _ = prf_counts^
++    return (matrix^,scores^)

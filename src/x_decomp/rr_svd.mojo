@@ -23,6 +23,8 @@ from x_decomp.jacobi_eigh_device import jacobi_rotation_cs
 from x_decomp.cells import F32Ptr, svd_rotation_significant
 from x_decomp.rr import pj_first, pj_second, rr_add, rr_sub
 
+# TOMBSTONE: MOJOLEARN_XD_JACOBI (superseded: `one_sided_svd2_kernel` and its chunk form, the cyclic SVD on one block) deleted 2026-12-30 by 45a9682446 (lane w1161); code recoverable at 45a9682446^.
+# Restore: git apply experiments/removed/MOJOLEARN_XD_JACOBI.patch; record in docs/TOMBSTONES.md.
 comptime RS_TPB = 256
 """Lanes of a pair's fold (the block width of `rs_round_kernel`)."""
 
