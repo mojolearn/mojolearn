@@ -52,7 +52,6 @@
    "xtrees/seam_trees_glue.mojo": "capi/split/front/xtrees/seam_trees_glue.mojo",
    "ensemble/seam_rsf.mojo": "capi/split/front/ensemble/seam_rsf.mojo",
    "cluster/seam_kmeans_resident.mojo": "capi/split/front/cluster/seam_kmeans_resident.mojo",
-   "naive_bayes/seam_nb_publish.mojo": "capi/split/front/naive_bayes/seam_nb_publish.mojo",
    "decomposition/seam_pca_ops.mojo": "capi/split/front/decomposition/seam_pca_ops.mojo",
    "decomposition/seam_umap_ops.mojo": "capi/split/front/decomposition/seam_umap_ops.mojo",
    "decomposition/seam_matrix_fn.mojo": "capi/split/front/decomposition/seam_matrix_fn.mojo",

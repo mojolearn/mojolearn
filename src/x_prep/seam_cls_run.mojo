@@ -4,9 +4,7 @@
 single library the function here is the run itself, inlined (@always_inline: one direct call of
 x_prep/prep_classify_run.mojo `cls_borrowed_run_body`). A split build stages capi/split/front/x_prep/seam_cls_run.mojo
 over this file: the same name, the run made by the prep unit (capi/split/unit_prep.mojo SPLIT_OP_SEAM), so a family
-unit compiles none of it. Its own module (not x_prep/seam_prep.mojo): the members that call it are reached from that
-seam's single form (x_prep/transport_device.mojo -> naive_bayes/seam_nb_publish.mojo), so living there would close an
-import cycle.
+unit compiles none of it. Its own module (not x_prep/seam_prep.mojo), so a member that calls it imports no transport.
 
 The arguments are the addresses x_prep/cls_run_seam.mojo `cls_borrowed_run` takes of its own values (the borrowed
 plan, program and sources, the caller's `kept` word, an empty Optional the answer is written into). Once per program

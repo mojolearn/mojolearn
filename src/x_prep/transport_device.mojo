@@ -13,9 +13,6 @@ from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorErr
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
 from core.prep_entry_table import PrepEntryKey, prep_table_publish, PREP_TABLE_X_PREP
 from core.shared_slot import SharedSlot
-# the two member publications, made by the prob unit in a split build (naive_bayes/seam_nb_publish.mojo; once per
-# transport publication)
-from naive_bayes.seam_nb_publish import prob_naive_bayes_member_publish, prob_discriminant_member_publish
 from x_prep.device import run_program_device, run_program_device_ranges
 from x_prep.store_transport_device import store_transport_op  # lane untangle-front: git mv out of core/
 from core.transport_abi import (
@@ -114,9 +111,3 @@ def publish_x_prep_transport_device() raises:
     var owner = XPREP_TRANSPORT_DEVICE_OWNER.get_or_create_ptr()
     prep_table_publish[PREP_TABLE_X_PREP](PrepEntryKey(Int(GLOBAL_NUMERIC_MODE), word), Int(owner),
         [String(XP_TRANSPORT_ABI)], [XP_OP_COUNT], [x_prep_transport_device_v1])
-    # The NaiveBayes members (core/naive_bayes_member.mojo: GaussianNB) under
-    # the same key: they run their programs through the transport entry
-    # their route carries, never a table.
-    prob_naive_bayes_member_publish(Int(GLOBAL_NUMERIC_MODE), word, Int(owner))
-    # The Discriminant members (core/discriminant_member.mojo), likewise.
-    prob_discriminant_member_publish(Int(GLOBAL_NUMERIC_MODE), word, Int(owner))
