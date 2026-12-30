@@ -1,7 +1,7 @@
 diff --git a/core/member_host_door.mojo b/core/member_host_door.mojo
 --- a/core/member_host_door.mojo
 +++ b/core/member_host_door.mojo
-@@ -4217,3 +4217,3 @@
+@@ -4221,3 +4221,3 @@
              or plan.family == MEMBER_FAMILY_DECOMPOSITION or plan.family == MEMBER_FAMILY_XDECOMP):
 -        asked = MEMBER_OP_TRANSFORM
 +        asked = MEMBER_OP_INVERSE_TRANSFORM  # SABOTAGE w1132c-inverse-at-home: an operation that says no answer on the device

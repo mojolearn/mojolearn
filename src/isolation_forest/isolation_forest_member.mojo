@@ -101,6 +101,7 @@ from core.member_abi import (
 from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
 from core.member_abi import (
     MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_DST_CODES, MEMBER_DEVICE_DST_PREDICT,
+    MEMBER_PROBA_F32_EXACT,
 )
 from core.member_handed_dst import MemberHandedDst
 from core.member_predict_dst import MemberLeft, member_call_at
@@ -410,7 +411,9 @@ def _fold_caps(call: MutPointer[MemberCall, MutUntrackedOrigin]) -> Int:
         # a hand-off X too (lane w833): every query, a saved forest's too, goes up through `_upload_rowmajor_query_device`,
         # which reads the slot's word and tests its words (`MemberHanded` in the ABI entry); its float32 scores
         # are left in a hand-off dst the same way (lane w1041, `MemberHandedDst` there)
-        return (MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_PREDICT
+        # (lane w1132c: MEMBER_PROBA_F32_EXACT, the public float64 scores are those float32 words widened: `_scores_widen`,
+        # isolation_forest/impl/isolation_forest.mojo `score_samples_into_f64`)
+        return (MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_PREDICT | MEMBER_PROBA_F32_EXACT
                 | MEMBER_DEVICE_DST_PREDICT | MEMBER_DEVICE_DST_CODES) | (MEMBER_DEVICE_X_FIT if _fits_there(call) else 0)
     return 0
 

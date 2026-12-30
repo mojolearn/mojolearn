@@ -118,6 +118,7 @@ from core.member_abi import MEMBER_U64, MEMBER_X_FP_WORDS  # w31-pa: a fingerpri
 from core.member_abi import MEMBER_NONE  # lane runtime-decisions: an output's "none_negative" field
 from core.member_abi import member_score_lengths_refusal  # w51-native: the one short-y score refusal
 from core.member_families import MEMBER_FAMILY_XLINEAR
+from core.member_families import MEMBER_FAMILY_ISOLATION_FOREST  # lane w1132c: `member_answers_there`
 from core.member_families import MEMBER_FAMILY_HDBSCAN  # audit w1012a: a precomputed matrix's missing distances
 from core.member_families import MEMBER_FAMILY_LINEAR_EXT  # lane w550-a4: its CV classes' splitter splits
 from core.member_families import MEMBER_FAMILY_COVARIANCE  # lane w734: GraphicalLassoCV's, the same way
@@ -4208,7 +4209,10 @@ def member_answers_there(plan: MemberPlan, state: Int, operation: Int, wide: Boo
     float64, which those rows are only for probabilities computed in float32 (MEMBER_PROBA_F32_EXACT: the forests and trees;
     lane w1132b). One capability question, once per call of a caller that keeps answers on the device."""
     var mask = member_host_mask(plan, state)
-    if wide and (operation != MEMBER_OP_PREDICT_PROBA or (mask & MEMBER_PROBA_F32_EXACT) == 0):
+    # (lane w1132c) and an isolation forest's scores and decisions, float32 values its public float64 answer holds exactly
+    var scores = plan.family == MEMBER_FAMILY_ISOLATION_FOREST and (
+        operation == MEMBER_OP_DECISION or operation == MEMBER_OP_SCORE_SAMPLES)
+    if wide and ((operation != MEMBER_OP_PREDICT_PROBA and not scores) or (mask & MEMBER_PROBA_F32_EXACT) == 0):
         return False
     # (lane w1132c) an inverse_transform's rows too, by the transform's bit, of the families whose one download serves both:
     # those whose inverse reads its X in a slot by the transform's bit (capi `_member_reads_inside`)

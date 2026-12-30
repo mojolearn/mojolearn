@@ -1,0 +1,8 @@
+diff --git a/isolation_forest/isolation_forest_member.mojo b/isolation_forest/isolation_forest_member.mojo
+--- a/isolation_forest/isolation_forest_member.mojo
++++ b/isolation_forest/isolation_forest_member.mojo
+@@ -415,3 +415,3 @@
+         # isolation_forest/impl/isolation_forest.mojo `score_samples_into_f64`)
+-        return (MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_PREDICT | MEMBER_PROBA_F32_EXACT
++        return (MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_PREDICT  # SABOTAGE w1132c-iforest-scores-at-home
+                 | MEMBER_DEVICE_DST_PREDICT | MEMBER_DEVICE_DST_CODES) | (MEMBER_DEVICE_X_FIT if _fits_there(call) else 0)
