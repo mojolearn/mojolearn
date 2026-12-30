@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_rotations.mojo b/autograd/function_rules_rotations.mojo
---- a/autograd/function_rules_rotations.mojo
-+++ b/autograd/function_rules_rotations.mojo
+diff --git a/astro/rules_rotations.mojo b/astro/rules_rotations.mojo
+--- a/astro/rules_rotations.mojo
++++ b/astro/rules_rotations.mojo
 @@ -125,3 +125,3 @@
          + "cos(0.5*sqrt(where(lt(a,0.01),1,a))))", [String("a")], [a2])
 -    var v = s.p.mul(r, share)

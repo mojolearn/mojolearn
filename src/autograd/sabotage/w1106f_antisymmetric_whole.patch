@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_rotations.mojo b/autograd/function_rules_rotations.mojo
---- a/autograd/function_rules_rotations.mojo
-+++ b/autograd/function_rules_rotations.mojo
+diff --git a/astro/rules_rotations.mojo b/astro/rules_rotations.mojo
+--- a/astro/rules_rotations.mojo
++++ b/astro/rules_rotations.mojo
 @@ -203,3 +203,3 @@
                        s.p.sub(_part(s, flat, 3), _part(s, flat, 1))], -1)
 -    o = s.p.scale(o, Float32(0.25))  # (half the vector, and half of it a quaternion's rate)

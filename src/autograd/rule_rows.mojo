@@ -21,11 +21,14 @@ from core.verify_c import VerifyC3
 from autograd.rule_door import RuleAsk, RuleMade, rule_ask_at, rule_made_at
 from autograd.rule_rows_rules import rule_rows_rules
 from decomposition.rule_rows_linalg import rule_rows_linalg
+from astro.rule_rows_rotations import rule_rows_rotations
 
 
 def _asked(operation: Int, ask: RuleAsk, mut made: RuleMade) raises:
     """One question, of each unit's rows until one answers (module note, THE ROWS)."""
     if rule_rows_linalg(operation, ask, made):  # the linalg functions' (units decomposition and linalgfn)
+        return
+    if rule_rows_rotations(operation, ask, made):  # spatial.transform's (unit rotations)
         return
     _ = rule_rows_rules(operation, ask, made)
 

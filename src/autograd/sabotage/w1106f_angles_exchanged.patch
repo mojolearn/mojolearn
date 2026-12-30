@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_rotations.mojo b/autograd/function_rules_rotations.mojo
---- a/autograd/function_rules_rotations.mojo
-+++ b/autograd/function_rules_rotations.mojo
+diff --git a/astro/rules_rotations.mojo b/astro/rules_rotations.mojo
+--- a/astro/rules_rotations.mojo
++++ b/astro/rules_rotations.mojo
 @@ -547,3 +547,3 @@
      var half_difference = _angle(s, d, c)
 -    var head = s.p.sub(half_sum, half_difference)

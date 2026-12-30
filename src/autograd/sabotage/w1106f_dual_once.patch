@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_rotations.mojo b/autograd/function_rules_rotations.mojo
---- a/autograd/function_rules_rotations.mojo
-+++ b/autograd/function_rules_rotations.mojo
+diff --git a/astro/rules_rotations.mojo b/astro/rules_rotations.mojo
+--- a/astro/rules_rotations.mojo
++++ b/astro/rules_rotations.mojo
 @@ -754,3 +754,3 @@
      var clean = s.p.sub(over, s.p.mul(unit, along))
 -    var t = s.p.scale(_vector(s, _product(s, clean, _inverse(s, unit))), Float32(2))

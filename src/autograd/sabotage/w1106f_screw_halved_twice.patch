@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_rotations.mojo b/autograd/function_rules_rotations.mojo
---- a/autograd/function_rules_rotations.mojo
-+++ b/autograd/function_rules_rotations.mojo
+diff --git a/astro/rules_rotations.mojo b/astro/rules_rotations.mojo
+--- a/astro/rules_rotations.mojo
++++ b/astro/rules_rotations.mojo
 @@ -274,3 +274,3 @@
              + "(1-0.5*N*cos(0.5*N)/sin(0.5*N))/where(lt(a,0.25),1,a))", names, [a2])
 -        return s.p.add(s.p.sub(u, s.p.scale(once, Float32(0.5))), s.p.mul(twice, k))

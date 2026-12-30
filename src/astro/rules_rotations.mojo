@@ -23,11 +23,16 @@ spatial.transform as their own formulas (autograd/function_rule_state.mojo), a q
 REFUSED in words: rotation_reduce, rotation_spline and its evaluation (a search over a group; a tridiagonal solve with an inner
 iteration), align_vectors of one pair or with infinite weights, a mean over some of several axes.
 
+WHERE IT LIVES (lane w1110, 2026-12-30; AGENTS.md "Where a body lives"). This module was
+autograd/function_rules_rotations.mojo (`git mv`): it lives with the functions it differentiates (astro/rotation_*.mojo)
+and is answered by their rows, astro/rule_rows_rotations.mojo, in the unit that holds them (rotations). It imports the rule
+kit alone: the two steps it read from the maps' module are autograd/function_rule_steps.mojo's.
+
 CARE: once per node, output and set of shapes; the loops are over axes of a sequence. State: none."""
 from autograd.function_rule_kit import RuleCall, RULE_EQ, RULE_GE, RULE_GT, RULE_LT
 from autograd.function_rule_state import RuleStatement
-from autograd.function_rules_expr import rule_row
-from autograd.function_rules_maps import _index, _spread
+from autograd.rule_text import rule_row
+from autograd.function_rule_steps import _index, _spread
 
 comptime ROTATIONS_FIRST = 20500
 

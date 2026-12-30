@@ -28,7 +28,7 @@ a refusal's path. Nothing per element. State: none (the units' entries are core/
 operations: as autograd/rule_rows.mojo's."""
 from core.entry_table import entry_ref_call
 from core.split_unit import split_unit_entry, SPLIT_OP_RULE
-from core.split_unit_names import SPLIT_UNIT_RULES, SPLIT_UNIT_DECOMPOSITION, SPLIT_UNIT_LINALGFN
+from core.split_unit_names import SPLIT_UNIT_RULES, SPLIT_UNIT_DECOMPOSITION, SPLIT_UNIT_LINALGFN, SPLIT_UNIT_ROTATIONS
 from core.verify_c import VerifyC3, verify_c_function_find, verify_c_function_reads
 from autograd.rule_door import (
     RULE_OP_FIND, RULE_OP_BUILD, RULE_OP_INLINE, RULE_OP_EXTENT, RULE_OP_UNMET, RULE_OP_FAILED, RULE_OP_WORDS,
@@ -39,8 +39,9 @@ from autograd.rule_door import (
 def _holds_rules(unit: Int) -> Bool:
     """Whether unit `unit` answers SPLIT_OP_RULE with rows of its own families (module note, A WIRING LANE). The `rules`
     unit is asked last whatever this says.
-      decomposition, linalgfn   the linalg functions' rules (decomposition/rule_rows_linalg.mojo)"""
-    return unit == SPLIT_UNIT_DECOMPOSITION or unit == SPLIT_UNIT_LINALGFN
+      decomposition, linalgfn   the linalg functions' rules (decomposition/rule_rows_linalg.mojo)
+      rotations                 spatial.transform's (astro/rule_rows_rotations.mojo)"""
+    return unit == SPLIT_UNIT_DECOMPOSITION or unit == SPLIT_UNIT_LINALGFN or unit == SPLIT_UNIT_ROTATIONS
 
 
 def _unit_of(name: String) -> Int:

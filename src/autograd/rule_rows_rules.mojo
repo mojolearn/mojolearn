@@ -165,6 +165,9 @@ comptime _LINALG_FIRST = 8820
 comptime _LINALG_LAST = 8839
 comptime _LINALG2_FIRST = 8900
 comptime _LINALG2_LAST = 8929
+#: the rotations' hundred, restated (astro/rules_rotations.mojo ROTATIONS_FIRST; their rows are astro/rule_rows_rotations.mojo)
+comptime _ROTATIONS_FIRST = 20500
+comptime _ROTATIONS_LAST = 20599
 
 
 def _linalg_holds(rule: Int) -> Bool:
@@ -490,8 +493,8 @@ def rule_rows_rules(operation: Int, ask: RuleAsk, mut made: RuleMade) raises -> 
         _find(ask, made)
         return made.rule >= 0
     if operation == RULE_OP_BUILD:
-        if _linalg_holds(ask.rule):
-            return False  # (another unit's number: decomposition/rule_rows_linalg.mojo)
+        if _linalg_holds(ask.rule) or (ask.rule >= _ROTATIONS_FIRST and ask.rule <= _ROTATIONS_LAST):
+            return False  # (another unit's number: decomposition/rule_rows_linalg.mojo, astro/rule_rows_rotations.mojo)
         _build(ask, made)
         return True
     if operation == RULE_OP_INLINE:

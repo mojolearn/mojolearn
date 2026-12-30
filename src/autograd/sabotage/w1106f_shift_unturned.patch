@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_rotations.mojo b/autograd/function_rules_rotations.mojo
---- a/autograd/function_rules_rotations.mojo
-+++ b/autograd/function_rules_rotations.mojo
+diff --git a/astro/rules_rotations.mojo b/astro/rules_rotations.mojo
+--- a/astro/rules_rotations.mojo
++++ b/astro/rules_rotations.mojo
 @@ -644,3 +644,3 @@
      var turned = s.p.transpose(_turn_of(s, m))
 -    return _rigid(s, turned, s.p.scale(_apply(s, turned, _move_of(s, m), False), Float32(-1)))

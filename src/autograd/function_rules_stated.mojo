@@ -25,7 +25,7 @@ one frame (autograd/function_rule_state.mojo) around the families' statements, a
   autograd/function_rules_records.mojo      heights, intervals, scores and summaries (from 21784)
   autograd/function_rules_fits.mojo         fits by their optimality conditions (from 21788)
   autograd/function_rules_embeddings.mojo   embeddings, splits, orbits and solvers of a line (from 21792)
-  autograd/function_rules_rotations.mojo  rotations and rigid transforms
+  astro/rules_rotations.mojo              rotations and rigid transforms: MOVED OUT (lane w1110), the rows of their unit
   autograd/function_rules_orders.mojo       special functions with a complex answer, or one for every order
   autograd/function_rules_networks.mojo     the losses and backwards of training and neuralops (22000 on; its own `rule`)
 
@@ -34,6 +34,7 @@ arguments have none) and `words` (what a refusal adds). CARE: `fn_stated_find` r
 once per binding. State: none. Unsafe memory operations: none."""
 from autograd.function_rule_kit import RuleBuild, RuleCall
 from autograd.function_rule_state import RuleStatement, STATED_NO_RULE, stated_close, stated_open
+from autograd.function_rule_state import stated_reads_all as _reads_all  # lane w1110: moved there, unchanged
 from autograd.function_rules_likelihood import (
     fn_likelihood_find, fn_likelihood_outputs, fn_likelihood_state, fn_likelihood_words,
 )
@@ -45,7 +46,9 @@ from autograd.function_rules_matrix_laws import (
 from autograd.function_rules_systems import (
     SYSTEMS_FIRST, fn_systems_find, fn_systems_outputs, fn_systems_state, fn_systems_words,
 )
-from autograd.function_rules_rotations import ROTATIONS_FIRST, fn_rotations_find, fn_rotations_state, fn_rotations_words
+# (lane w1110: the rotations' rules are their family's, astro/rules_rotations.mojo, answered by astro/rule_rows_rotations.mojo
+# in the unit `rotations`; this frame imports nothing of them. Their hundred of numbers, restated: never asked here)
+comptime ROTATIONS_FIRST = 20500
 from autograd.function_rules_orders import (
     ORDERS_FIRST, fn_orders_find, fn_orders_outputs, fn_orders_state, fn_orders_words,
 )
@@ -97,8 +100,8 @@ def fn_stated_find(name: String) raises -> Int:
     if name.startswith("signal."):
         return fn_systems_find(name)
     if name.startswith("spatial."):
-        var turned = fn_rotations_find(name)
-        return turned if turned >= 0 else fn_tables_find(name)
+        # (a 'spatial.transform.' name is the rotations' own rows', asked before this module: lane w1110)
+        return fn_tables_find(name)
     if name.startswith("special."):
         return fn_orders_find(name)
     if name.startswith("ndimage."):
@@ -142,7 +145,7 @@ def fn_stated_find(name: String) raises -> Int:
 def fn_stated_words(name: String) raises -> String:
     """What the rule of `name` serves, for the refusal of what it does not; empty: nothing to add. Error path only."""
     return (fn_likelihood_words(name) + fn_discrete_words(name) + fn_samples_words(name) + fn_matrix_laws_words(name)
-            + fn_systems_words(name) + fn_rotations_words(name) + fn_orders_words(name)
+            + fn_systems_words(name) + fn_orders_words(name)
             + fn_matrices_words(name) + fn_curves_words(name) + fn_optima_words(name)
             + fn_windows_words(name) + fn_tables_words(name) + fn_choices_words(name) + fn_networks_words(name)
             + sparse_words(name) + make_words(name) + graphs_words(name) + studies_words(name)
@@ -184,7 +187,7 @@ def _state(rule: Int, call: RuleCall, mut s: RuleStatement) raises -> Int:
     if rule >= ORDERS_FIRST:
         return fn_orders_state(rule, call, s)
     if rule >= ROTATIONS_FIRST:
-        return fn_rotations_state(rule, call, s)
+        return -1  # (20500 .. 20599, the rotations': astro/rule_rows_rotations.mojo's, lane w1110; never asked here)
     if rule >= SYSTEMS_FIRST:
         return fn_systems_state(rule, call, s)
     if rule >= MATRIX_LAWS_FIRST:
@@ -196,44 +199,8 @@ def _state(rule: Int, call: RuleCall, mut s: RuleStatement) raises -> Int:
     return fn_likelihood_state(rule, call, s)
 
 
-def _takes_array(signature: String, name: String) raises -> Bool:
-    """Argument `name` is an array of the function whose signature this is (autograd/function_bind.mojo THE SIGNATURE: "@"
-    before its name, with "+", "|", "*" or "&" between them)."""
-    var entries = rule_cut(rule_cut(signature, ord(";"))[0], ord(","))
-    for k in range(len(entries)):  # small-loop(the function's arguments)
-        var words = rule_cut(entries[k], ord(":"))
-        for j in range(len(words)):  # small-loop(one argument's C names)
-            var at = words[j].rfind("@")
-            if at < 0:
-                continue
-            var said = String(words[j][byte=at + 1:])
-            while said.startswith("+") or said.startswith("|") or said.startswith("*") or said.startswith("&"):  # small-loop(marks)
-                var less = String(said[byte=1:])
-                said = less^
-            if said == name:
-                return True
-    return False
-
-
-def _reads_all(call: RuleCall, settled: Bool) raises -> Bool:
-    """Every argument stands where a statement reads it. Two do not: an ARRAY the call wrote as a plain JSON list (a named value:
-    `RuleStatement.arg` answers -1 for it, as for one that was not given, and the formula would take the default in its place), and
-    a tensor given for a SETTING ({"@value": i}: its number is this call's alone, and the rule is bound once for a set of shapes).
-    `settled`: the family reads no setting that is a tensor. Once per binding; the signature is asked only where a value is a
-    list."""
-    if settled:
-        for i in range(len(call.in_shapes)):  # small-loop(the node's inputs)
-            if i not in call.array_inputs:
-                return False
-    var signature = String("")
-    for k in range(len(call.values)):  # small-loop(the node's named values)
-        if call.values[k].kind != SCHEMA_VALUE_NUMBERS and call.values[k].kind != SCHEMA_VALUE_ARRAY:
-            continue
-        if signature.byte_length() == 0:
-            signature = verify_c_function_signature(verify_c_function_find(call.name))
-        if _takes_array(signature, call.keys[k]):
-            return False
-    return True
+# (`_takes_array` and `_reads_all`: lane w1110 moved them, unchanged, to autograd/function_rule_state.mojo
+# `stated_reads_all`, imported above as `_reads_all`: a family's rows in its own unit make the same check)
 
 
 def fn_stated_rule(rule: Int, call: RuleCall, mut r: RuleBuild) raises -> Bool:

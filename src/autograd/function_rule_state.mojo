@@ -79,7 +79,8 @@ from autograd.function_node_words import OPS_FUNCTION
 from autograd.function_rule_parts import STATED_LINEAR
 from autograd.rule_door import RuleAsk, RULE_OP_INLINE, rule_door_call
 from core.member_dtypes import MEMBER_F32
-from core.member_schema_types import SchemaValue
+from core.member_schema_types import SchemaValue, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_NUMBERS
+from core.verify_c import verify_c_function_find, verify_c_function_signature  # `stated_reads_all`
 
 # the session's operation codes (autograd/ops_api.mojo OPS_*, session_ops_extra.mojo; not imported: ops_api imports the rules)
 comptime _MATMUL = 1
@@ -431,6 +432,47 @@ def stated_open(call: RuleCall, mut r: RuleBuild, side: Int, outputs: List[Int],
         if call.in_ids[call.array_inputs[k]]:
             s.given[k] = s.p.values(s.given[k], True)
     return s^
+
+
+def _takes_array(signature: String, name: String) raises -> Bool:
+    """Argument `name` is an array of the function whose signature this is (autograd/function_bind.mojo THE SIGNATURE: "@"
+    before its name, with "+", "|", "*" or "&" between them)."""
+    var entries = rule_cut(rule_cut(signature, ord(";"))[0], ord(","))
+    for k in range(len(entries)):  # small-loop(the function's arguments)
+        var words = rule_cut(entries[k], ord(":"))
+        for j in range(len(words)):  # small-loop(one argument's C names)
+            var at = words[j].rfind("@")
+            if at < 0:
+                continue
+            var said = String(words[j][byte=at + 1:])
+            while said.startswith("+") or said.startswith("|") or said.startswith("*") or said.startswith("&"):  # small-loop(marks)
+                var less = String(said[byte=1:])
+                said = less^
+            if said == name:
+                return True
+    return False
+
+
+def stated_reads_all(call: RuleCall, settled: Bool) raises -> Bool:
+    """Every argument stands where a statement reads it. Two do not: an ARRAY the call wrote as a plain JSON list (a named value:
+    `RuleStatement.arg` answers -1 for it, as for one that was not given, and the formula would take the default in its place), and
+    a tensor given for a SETTING ({"@value": i}: its number is this call's alone, and the rule is bound once for a set of shapes).
+    `settled`: the family reads no setting that is a tensor. Once per binding; the signature is asked only where a value is a
+    list. (Moved here unchanged from autograd/function_rules_stated.mojo `_reads_all`, lane w1110: the frame's own check,
+    which a family's rows in its own unit make too.)"""
+    if settled:
+        for i in range(len(call.in_shapes)):  # small-loop(the node's inputs)
+            if i not in call.array_inputs:
+                return False
+    var signature = String("")
+    for k in range(len(call.values)):  # small-loop(the node's named values)
+        if call.values[k].kind != SCHEMA_VALUE_NUMBERS and call.values[k].kind != SCHEMA_VALUE_ARRAY:
+            continue
+        if signature.byte_length() == 0:
+            signature = verify_c_function_signature(verify_c_function_find(call.name))
+        if _takes_array(signature, call.keys[k]):
+            return False
+    return True
 
 
 def stated_close(call: RuleCall, mut r: RuleBuild, mut s: RuleStatement, y: Int) raises:
