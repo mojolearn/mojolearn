@@ -52,7 +52,7 @@ from autograd.program import (
 )
 from autograd.rankn import ShapeN
 from autograd.nn_cbw import OPS_CUSTOM_VJP, _fnv, _split_nodes
-from autograd.program_replay_metadata import program_node_random
+from autograd.program_random import program_node_random
 from std.memory import bitcast
 
 comptime OPS_SCAN = 118

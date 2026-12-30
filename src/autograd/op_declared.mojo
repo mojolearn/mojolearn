@@ -87,8 +87,8 @@ WHERE THE OTHER DECLARED PROPERTIES OF AN OPERATION LIVE (one home each; ~/mojol
   its name                         autograd/program_tools.mojo `program_op_name`
   whether a program may hold it    autograd/program.mojo `program_refuses_node`, PROGRAM_MAX_CODE
   it uses randomness: its last integer is a random key
-                                   autograd/program_replay_metadata.mojo `program_node_random`; its stream is its ORDER
-                                   among the program's random operations (`program_random_orders`), never its node index,
+                                   autograd/program_random.mojo `program_node_random`; its stream is its ORDER among the
+                                   program's random operations (autograd/program_replay_metadata.mojo), never its node index,
                                    so a rewrite that keeps every random operation, in order, changes no drawn number
   its result holds int32 words     `op_result_ints`, below; a session asks it with its inputs' own kinds (autograd/
                                    ops_api.mojo `OpsSession._result_int_words`)
