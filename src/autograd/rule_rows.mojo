@@ -30,6 +30,7 @@ from image.rule_rows_image import rule_rows_image
 from interpolate.rule_rows_interpolate import rule_rows_interpolate
 from mcrisk.rule_rows_mcrisk import rule_rows_mcrisk
 from metricsfn.rule_rows_laws import rule_rows_laws
+from metricsfn.rule_rows_metrics import rule_rows_metrics
 from metricsfn.rule_rows_samples import rule_rows_samples
 from optimize.rule_rows_integrate import rule_rows_integrate
 from optimize.rule_rows_ivp import rule_rows_ivp
@@ -80,7 +81,9 @@ def _asked(operation: Int, ask: RuleAsk, mut made: RuleMade) raises:
         return
     if rule_rows_special(operation, ask, made):  # special's (units special and tails)
         return
-    if rule_rows_spatial(operation, ask, made):  # spatial's points' (unit stats)
+    if rule_rows_spatial(operation, ask, made):  # spatial's points', the distances' and the pairwise kernels' (unit stats)
+        return
+    if rule_rows_metrics(operation, ask, made):  # the metrics' (unit metricsfn)
         return
     if rule_rows_optimize(operation, ask, made):  # optimize's (units optimize and optsearch)
         return

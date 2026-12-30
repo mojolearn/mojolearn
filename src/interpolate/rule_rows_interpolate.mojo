@@ -10,7 +10,7 @@ autograd/rule_family.mojo asks a family for them.
 WHICH UNIT COMPILES IT: `interpolate`, the one that holds the table mojolearn.interpolate.functions.v1
 (interpolate/function_rows_interpolate.mojo); the single library calls it from autograd/rule_rows.mojo. ONE NAME HAS ANOTHER
 TABLE: interpolate.ppoly is answered by the unit `integrate` (mojolearn.integrate.functions.v1), and its rule, which is bpoly's
-and bspline's (`_evaluate`), is asked of this unit all the same: capi/split/front/autograd/rule_rows.mojo `_unit_of` says so.
+and bspline's (`_evaluate`), is asked of this unit all the same: capi/split/front/autograd/rule_rows.mojo `_beside` says so.
 
 CARE: as the door's note says of each operation. State: none. Unsafe memory operations: none."""
 from autograd.function_rule_kit import RuleBuild, RuleCall

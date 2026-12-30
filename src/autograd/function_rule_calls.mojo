@@ -135,7 +135,7 @@ def _wants_only(call: RuleCall, r: RuleBuild, served: List[String]) -> Bool:
 def rule_reads_all(call: RuleCall) raises -> Bool:
     """Whether every argument of a map can be written into a call of a function again, and none is an array the answer is
     written into (what fills a part of the answer passes: no rule hands it on, and NaN is the usual one). The first statement
-    of every map's rule: `fn_maps_rule`'s own until lane w1110b."""
+    of every map's rule: the maps' module's own until lane w1110b."""
     for k in range(len(call.values)):  # small-loop(the node's named values)
         var fine = True
         _ = _value_text(call.values[k], fine)

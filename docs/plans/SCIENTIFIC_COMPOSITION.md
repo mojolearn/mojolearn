@@ -437,7 +437,7 @@ lfilter, sosfilt, convolve, correlate); (r5) reductions of stats (mean-like stat
 
 Joined by lane w927 (2026-12-25; written, not compiled, not run), each group's numbers in the one ladder of
 `function_rules.mojo` `_built`:
-- The metrics and the distances: written by lane w918 (`function_rules_metrics.mojo`, 8886 .. 8899); the regression errors and scores, log_loss, brier_score_loss, their D^2 forms, hinge_loss, every distance that is not a count, the pairwise kernels; decided by `identity.w918.gradient-*`.
+- The metrics and the distances: written by lane w918 (`metricsfn/rules_metrics.mojo`, `spatial/rules_distances.mojo`, 8886 .. 8899); the regression errors and scores, log_loss, brier_score_loss, their D^2 forms, hinge_loss, every distance that is not a count, the pairwise kernels; decided by `identity.w918.gradient-*`.
 - The other signal functions (task R3): written by lane w917 (`signal/rules_signal2.mojo`, 8930 .. 8949): zero phase, 2-D, resampling, short-time, densities, chirp, smoothing, wavelets; decided by `identity.w917.gradient-*` and `identity.w917a.gradient-*`. The lengths they are built from are `core/signal_lengths.mojo`; signal's own four files import them from there.
 - The other linear algebra functions (task R2): written by lane w916 and audited (`decomposition/rules_linalg2.mojo`, 8900 .. 8929; 27 functions of real arrays, complex arrays refused by name); decided by `identity.w916.gradient-*`.
 - The continuous distributions' ppf, isf, mean, var, std and entropy: written by lane w915 and audited (`metricsfn/rules_quantiles.mojo`, 8950 .. 8955, moved by the join from 8930 .. 8935, which lane w917 holds); decided by `identity.w915.*`.

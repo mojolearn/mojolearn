@@ -36,7 +36,6 @@ reads, saved) and whose backward program is:
 
 THE RULES (each bound once per node and input shapes; float32, the session's width; the same operations on every
 vendor and the host column, so the same bits):
-  the metrics, the distances and the pairwise kernels       autograd/function_rules_metrics.mojo (lane w918)
   what the library differentiates under another name        autograd/function_rules_served.mojo (audit w1097a)
   (a layer's _backward, the Greeks, rosen_der, ...)
   fits, tables, studies, records, ..                        autograd/function_rules_stated.mojo (lane w1106): each rule is the
@@ -44,9 +43,9 @@ vendor and the host column, so the same bits):
   the fitted maps of an ESTIMATOR ("PCA.transform")         autograd/member_rules.mojo (lane w887): the gradient in X
                                                             of a method on a fitted state, a line a method
   MOVED OUT, each answered by the rows of its own family's units (lanes w1110, w1110b): linear algebra
-  (decomposition/rule_rows_linalg.mojo), the special functions (signal/rule_rows_special.mojo), spatial's points
-  (spatial/rule_rows_spatial.mojo), the rotations (astro/rule_rows_rotations.mojo), fft and signal
-  (signal/rule_rows_signal.mojo), images and ndimage (image/rule_rows_image.mojo), pde (pde/rule_rows_pde.mojo),
+  (decomposition/rule_rows_linalg.mojo), the special functions (signal/rule_rows_special.mojo), spatial's points,
+  the distances and the pairwise kernels (spatial/rule_rows_spatial.mojo), the metrics (metricsfn/rule_rows_metrics.mojo),
+  the rotations (astro/rule_rows_rotations.mojo), fft and signal (signal/rule_rows_signal.mojo), images and ndimage (image/rule_rows_image.mojo), pde (pde/rule_rows_pde.mojo),
   the distributions (metricsfn/rule_rows_laws.mojo), the statistics (metricsfn/rule_rows_samples.mojo), sparse.linalg
   (spectral/rule_rows_sparse.mojo), sparse's constructions (formats/rule_rows_sparse_make.mojo), graphs
   (decomposition/rule_rows_graphs.mojo), utils.sparsefuncs (x_prep/rule_rows_utils.mojo), sums of shards
@@ -86,8 +85,6 @@ from autograd.rules_implicit_fit import MEMBER_FIT_XL, MEMBER_FIT_XYW, MEMBER_FI
 from autograd.member_rules_series import MEMBER_FIT_Y
 from autograd.member_kernel_text import member_theta_text, member_kernel_text, member_kernel_list_text
 from autograd.member_kernel_held import member_kernel_held
-# lane w918: the metrics and the distances (8886 .. 8899)
-from autograd.function_rules_metrics import FN_RULE_METRICS_FIRST, fn_metrics_find, fn_metrics_rule, fn_metrics_words
 # audit w1097a: the derivatives the library has under another name (8960 .. 8966)
 from autograd.function_rules_served import FN_RULE_SERVED_FIRST, fn_served_find, fn_served_rule, fn_served_words
 # lane w887: an estimator's methods on a fitted state
@@ -118,9 +115,7 @@ struct RemainingRules(RuleFamily):
     """The families that have not moved, as one (module note)."""
     @staticmethod
     def find(name: String) raises -> Int:
-        var rule = fn_metrics_find(name)
-        if rule < 0:
-            rule = fn_member_find(name)
+        var rule = fn_member_find(name)
         if rule < 0:
             rule = fn_served_find(name)
         if rule < 0:
@@ -129,15 +124,12 @@ struct RemainingRules(RuleFamily):
 
     @staticmethod
     def holds(rule: Int) -> Bool:
-        return ((rule >= FN_RULE_METRICS_FIRST and rule <= FN_RULE_MEMBER_LAST)
+        return ((rule >= FN_RULE_SERVED_FIRST and rule <= FN_RULE_MEMBER_LAST)
                 or (rule >= FN_RULE_STATED_FIRST and rule <= FN_RULE_STATED_LAST))
 
     @staticmethod
     def words(name: String) raises -> String:
-        var text = String("")
-        if name.startswith("metrics.") or name.startswith("spatial."):
-            text = fn_metrics_words(name)
-        return text + fn_served_words(name) + member_rule_words(name)
+        return fn_served_words(name) + member_rule_words(name)
 
     @staticmethod
     def constants(call: RuleCall) raises -> List[String]:
@@ -146,14 +138,11 @@ struct RemainingRules(RuleFamily):
     @staticmethod
     def written(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String, extent: Int) raises -> Bool:
         # THE LADDER (lane w927, the join): one test a family, from the largest first number down, so each range ends where
-        # the one above it begins and no two tests can take one number: members 9000 .. 9999, served
-        # 8960 .. 8966, metrics 8886 .. 8899. The numbers between are those of the families that moved. A `find` answers
-        # numbers of its own range only
+        # the one above it begins and no two tests can take one number: members 9000 .. 9999, served 8960 .. 8966. The numbers
+        # between are those of the families that moved. A `find` answers numbers of its own range only
         if rule >= FN_RULE_MEMBER_FIRST:
             return fn_member_rule(rule, call, r)
-        if rule >= FN_RULE_SERVED_FIRST:
-            return fn_served_rule(rule, call, r)
-        return fn_metrics_rule(rule, call, r)
+        return fn_served_rule(rule, call, r)
 
     @staticmethod
     def stated(rule: Int) -> Bool:

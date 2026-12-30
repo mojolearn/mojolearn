@@ -13,8 +13,9 @@ WHICH UNIT.
                                      `_function_reads_inside`), when that unit holds rules (`_holds_rules`); then the
                                      `rules` unit, which holds every family that has not moved to its own
   a function whose rule is a body of ANOTHER unit's functions
-                                     that unit (`_unit_of`, by name: interpolate.ppoly, answered by integrate's table and
-                                     differentiated with bpoly and bspline), so that one unit compiles the rule
+                                     that unit, in place of the table's (`_beside`, by name: interpolate.ppoly, answered by
+                                     integrate's table and differentiated with bpoly and bspline), so that one unit compiles
+                                     the rule
   an estimator's path ("PCA.transform": it starts with a capital letter), a state, a name of no function
                                      the `rules` unit
   a rule's handle                    the unit that answered it (autograd/rule_door.mojo RULE_UNIT_STRIDE)
@@ -36,7 +37,7 @@ from core.split_unit_names import SPLIT_UNIT_SIGNAL, SPLIT_UNIT_FILTERS, SPLIT_U
 from core.split_unit_names import SPLIT_UNIT_TAILS, SPLIT_UNIT_TAILSMORE, SPLIT_UNIT_TAILSLAST, SPLIT_UNIT_DISTS
 from core.split_unit_names import SPLIT_UNIT_DISTSMORE, SPLIT_UNIT_DISTSLAST, SPLIT_UNIT_STATFIT, SPLIT_UNIT_STATFN
 from core.split_unit_names import SPLIT_UNIT_PREPFN, SPLIT_UNIT_SPECTRAL, SPLIT_UNIT_SPARSEMAKE, SPLIT_UNIT_GRAPHFN
-from core.split_unit_names import SPLIT_UNIT_META, SPLIT_UNIT_SPECIAL
+from core.split_unit_names import SPLIT_UNIT_META, SPLIT_UNIT_SPECIAL, SPLIT_UNIT_METRICSFN
 from core.split_unit_names import SPLIT_UNIT_NNSESSION, SPLIT_UNIT_INTERPOLATE, SPLIT_UNIT_RANDOM
 from core.split_unit_names import SPLIT_UNIT_OPTIMIZE, SPLIT_UNIT_OPTSEARCH, SPLIT_UNIT_INTEGRATE, SPLIT_UNIT_LINEAR
 from core.verify_c import VerifyC3, verify_c_function_find, verify_c_function_reads
@@ -55,8 +56,9 @@ def _holds_rules(unit: Int) -> Bool:
       signal, filters           fft's and signal's (signal/rule_rows_signal.mojo); signal: the integrals of samples' too
                                 (signal/rule_rows_integrals.mojo)
       image                     image's, medimg's, ndimage's and neuralops' (image/rule_rows_image.mojo)
-      stats                     pde's (pde/rule_rows_pde.mojo), spatial's points' (spatial/rule_rows_spatial.mojo) and
-                                astro's (astro/rule_rows_astro.mojo)
+      stats                     pde's (pde/rule_rows_pde.mojo), spatial's points', the distances' and the pairwise kernels'
+                                (spatial/rule_rows_spatial.mojo) and astro's (astro/rule_rows_astro.mojo)
+      metricsfn                 the metrics' (metricsfn/rule_rows_metrics.mojo)
       special, tails            special's, and utils.extmath.softmax's (signal/rule_rows_special.mojo)
       optimize, optsearch       optimize's (optimize/rule_rows_optimize.mojo); optimize: the initial value problems' too, whose
                                 table it holds (optimize/rule_rows_ivp.mojo)
@@ -83,7 +85,7 @@ def _holds_rules(unit: Int) -> Bool:
             or unit == SPLIT_UNIT_META or unit == SPLIT_UNIT_SPECIAL
             or unit == SPLIT_UNIT_OPTIMIZE or unit == SPLIT_UNIT_OPTSEARCH or unit == SPLIT_UNIT_INTEGRATE
             or unit == SPLIT_UNIT_LINEAR or unit == SPLIT_UNIT_NNSESSION
-            or unit == SPLIT_UNIT_INTERPOLATE or unit == SPLIT_UNIT_RANDOM)
+            or unit == SPLIT_UNIT_INTERPOLATE or unit == SPLIT_UNIT_RANDOM or unit == SPLIT_UNIT_METRICSFN)
 
 
 def _unit_of(name: String) -> Int:
@@ -92,12 +94,20 @@ def _unit_of(name: String) -> Int:
     var view = name.as_bytes()
     if len(view) == 0 or Int(view[0]) == ord("@") or (Int(view[0]) >= ord("A") and Int(view[0]) <= ord("Z")):
         return -1
-    if name == "interpolate.ppoly":  # (its table is the unit integrate's; its rule is bpoly's: module note)
-        return SPLIT_UNIT_INTERPOLATE
     try:
         return verify_c_function_reads(verify_c_function_find(name), String(RULE_UNIT_OF)) - 1
     except:
         return -1
+
+
+def _beside(name: String) -> Int:
+    """The unit whose rows hold the rule of function `name` where that is not the unit of its entry table, because the rule is
+    a body of the other unit's functions (module note, WHICH UNIT); -1: the table's own. Two compares of a name."""
+    if name == "interpolate.ppoly":  # (integrate's table; `_evaluate` is bpoly's and bspline's)
+        return SPLIT_UNIT_INTERPOLATE
+    if name == "metrics.dist_to_rdist" or name == "metrics.rdist_to_dist":  # (utils' table; the distances' names and orders)
+        return SPLIT_UNIT_STATS
+    return -1
 
 
 def _ask_unit(unit: Int, operation: Int, ask: Int, made: Int) raises:
@@ -128,7 +138,9 @@ def _asked(operation: Int, ask_at: Int, made_at: Int) raises:
         return
     var own = -1
     if operation == RULE_OP_FIND or operation == RULE_OP_INLINE or operation == RULE_OP_WORDS:
-        own = _unit_of(ask[].name)
+        own = _beside(ask[].name)
+        if own < 0:
+            own = _unit_of(ask[].name)
     if own >= 0 and own != SPLIT_UNIT_RULES and _holds_rules(own):
         _ask_unit(own, operation, ask_at, made_at)
         if operation == RULE_OP_FIND and made[].rule >= 0:
