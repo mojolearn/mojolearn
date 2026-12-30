@@ -229,6 +229,14 @@ def _run_names() -> String:
         # step computed (nlme/nlme_member.mojo `_ofv_hinv_export`): hashed, every digest_ of a fit with a covariance
         # step would move, and a model loaded from its file (which does not hold it) would digest differently
         + "|NonlinearMixedEffects.ofv_hessian_inverse_|"
+        # lane w1120c: NonlinearMixedEffects' fit_records_, spec_codes_, ofv_data_gradient_, ofv_mixed_derivative_ and
+        # ofv_newton_decrement_ are made at their FIRST READ, the last three by more evaluations of the fit's objective
+        # over the records it kept (nlme/nlme_member.mojo `_data_made`): hashed, every digest_ would run them, every
+        # existing digest of the class would move, and a model loaded from its file (which holds no records) would
+        # digest differently
+        + "|NonlinearMixedEffects.fit_records_|NonlinearMixedEffects.spec_codes_"
+        + "|NonlinearMixedEffects.ofv_data_gradient_|NonlinearMixedEffects.ofv_mixed_derivative_"
+        + "|NonlinearMixedEffects.ofv_newton_decrement_|"
         # round r27c: execution_ (KDTree, BallTree, the neighbour estimators) says where and by which route the LAST
         # query ran; a query moved the tree's digest_, and a model file, which holds no query, answered another one
         # (identity.kd-tree-query, identity.kd-tree-walk-query, identity.ball-tree-seuclidean)
