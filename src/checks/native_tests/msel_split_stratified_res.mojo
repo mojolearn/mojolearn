@@ -51,7 +51,7 @@ layout V4 group x class count (MH_GROUP_CLASS_COUNTS_RES) on every route.
 from std.testing import TestSuite
 from checks.vendor import COMPILED_VENDOR
 from checks.numerics import GLOBAL_NUMERIC_MODE
-from core.entry_table import EntryRef
+from core.entry_table import EntryRef, entry_ref_word
 from model_selection.msel_entry_table import MselEntryKey, msel_entry_vendor
 from model_selection.msel_helpers_host import publish_msel_helpers_host
 from model_selection.msel_helpers_device import publish_msel_helpers_device
@@ -61,11 +61,9 @@ from model_selection.msel_helpers_calls import (
 )
 from x_metrics.descriptor_host import metrics_program_host_v1
 from x_metrics.descriptor_device import metrics_program_device_v1
-from core.xmetrics_descriptor_schema import MP_MODE, MP_VENDOR
-from core.transport_abi import XP_DEV_LIVE
-from x_prep.transport_device import publish_x_prep_transport_device
-from core.prep_entry_table import PrepEntryKey, xp_transport_ref, xp_transport_call
-from core.native_descriptor_call import native_descriptor_call
+from core.transport_abi import XP_DEV_LIVE, XP_OP_COUNT
+from x_prep.transport_device import x_prep_transport_device_v1
+from core.prep_entry_table import xp_transport_call
 from model_selection.msel_split_plan_run import (
     MSEL_LABELS_SORTED, MselCodes, MselSeed, MselSplitPlan, MselSplitRoute, msel_plan_stratified,
     msel_plan_default_folds, msel_plan_repeat, msel_plan_strat_shuffle, msel_plan_strat_group, msel_split_fill,
@@ -320,15 +318,13 @@ def _run_gpu() raises:
     var slot = MselSplitRoute(msel_helpers_ref(MselEntryKey(Int(GLOBAL_NUMERIC_MODE), vendor)),
                               metrics_program_device_v1, True, True, True)
     require(slot.store, "msel_split_stratified_res: the slot route has no store")
-    # the one resident store is the x_prep image's (lane vdf-xm-wire): published here, read by its transport entry
-    publish_x_prep_transport_device()
+    # the one resident store is x_prep's (lane vdf-xm-wire), read by its transport entry
+    var store = EntryRef(x_prep_transport_device_v1, entry_ref_word(Int(GLOBAL_NUMERIC_MODE), vendor, XP_OP_COUNT))
     # the slot route resolves the store through the resident store table (core/store_entry_table.mojo `xp_store_ref`),
     # which the C library publishes on a GPU column's first miss (lane w73-providers; in a split build through the prep
     # unit). This check no longer publishes it itself (lane w74-tables): its own copy of the store entry would be a
     # second endpoint beside the prep unit's, refused as "endpoint differs" whenever the product published first, and
     # the slot cases below now fail with "provider is not published" if that publication is ever lost again.
-    var store = xp_transport_ref(PrepEntryKey(native_descriptor_call(slot.program, MP_MODE, [], [], []),
-                                              native_descriptor_call(slot.program, MP_VENDOR, [], [], [])))
 
     # ordered: the device cases share the one store context
     def task(unit: Int) raises {imm host, imm device, imm slot, imm store}:

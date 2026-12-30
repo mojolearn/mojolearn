@@ -1,23 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""The x_prep transport dispatch of the GPU binding (x_prep/transport_abi.mojo),
-published at `_mojolearn_x_prep` init (`publish_x_prep_transport_device`).
-Each branch is the body of the matching `*_binding` entry of
-bindings/_mojolearn_x_prep.mojo on typed words: the same checks, the same
-device program runner and resident store. No numeric change.
-The store operations run `store_transport_op` (core/store_transport_device.mojo), the body the base binding's
-store entry runs too: one store, two entries."""
-from checks.vendor import COMPILED_VENDOR
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+"""The x_prep transport entry of a GPU column (core/transport_abi.mojo has its operations): the device program runner
+and the resident store. The store operations run `store_transport_op` (x_prep/store_transport_device.mojo), the body
+the store entry runs too: one store, two entries."""
+from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
-from core.prep_entry_table import PrepEntryKey, prep_table_publish, PREP_TABLE_X_PREP
-from core.shared_slot import SharedSlot
 from x_prep.device import run_program_device, run_program_device_ranges
 from x_prep.store_transport_device import store_transport_op  # lane untangle-front: git mv out of core/
 from core.transport_abi import (
-    XP_TRANSPORT_ABI, XP_OP_COUNT, XP_RUN, XP_RUN_SCRATCH, XP_RUN_OUT, XP_RUN_RANGES, XP_MAXABS_FIT_DIRECT,
-    xp_validate_call, xp_vendor_word,
+    XP_RUN, XP_RUN_SCRATCH, XP_RUN_OUT, XP_RUN_RANGES, XP_MAXABS_FIT_DIRECT, xp_validate_call,
 )
 from x_prep.prep3 import PREP3_MAXABS
 from x_prep.fastmaxabs import maxabs_fit_direct
@@ -87,27 +78,3 @@ def _x_prep_transport_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, 
     except problem:
         native_descriptor_report(problem, context, sink)
         return 1
-
-
-struct XPrepTransportDeviceOwner(Defaultable, Movable):
-    var word: Int
-
-    def __init__(out self):
-        self.word = 1
-
-
-comptime _OWNER_NAME = ("MojolearnXPrepTransportDeviceIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
-                        else "MojolearnXPrepTransportDeviceFastV1")
-comptime XPREP_TRANSPORT_DEVICE_OWNER = SharedSlot[XPrepTransportDeviceOwner, _OWNER_NAME]
-
-
-def publish_x_prep_transport_device() raises:
-    """Publish this image's transport entry at module init. A build with no
-    GPU vendor ("none") publishes nothing: its callers refuse with the
-    table's "provider is not published"."""
-    var word = xp_vendor_word(String(COMPILED_VENDOR))
-    if word <= 0:
-        return
-    var owner = XPREP_TRANSPORT_DEVICE_OWNER.get_or_create_ptr()
-    prep_table_publish[PREP_TABLE_X_PREP](PrepEntryKey(Int(GLOBAL_NUMERIC_MODE), word), Int(owner),
-        [String(XP_TRANSPORT_ABI)], [XP_OP_COUNT], [x_prep_transport_device_v1])
