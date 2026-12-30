@@ -209,6 +209,110 @@ def test_a_verify_test_edit_runs_its_unit_only_and_moves_no_library(tree, tmp_pa
     assert plan["changed"] == ["a", "c"] and plan["unchanged"] == ["b"]
 
 
+#: the verify's data of the synthetic tree: which fixture each test's row names, and the fixtures (audit w1111a)
+DATA_TESTS = {"a": [("KMeans", 0), ("MiniBatchKMeans", 1)], "b": [("Pipeline", 0)], "c": [("svd", 2)]}
+DATA_FIXTURES = [("shared", 1.0), ("counts", 2.0), ("fields", 3.0), ("spare", 4.0)]
+
+
+def _write_data(models, tests=DATA_TESTS, fixtures=DATA_FIXTURES, **more):
+    from test_verify_data import _models  # (this directory: pytest puts it on the path) its index and tables writer
+    _models(models, tests, fixtures, **more)
+
+
+def test_every_way_a_test_reads_data_moves_the_real_key_of_every_unit_that_reads_it(tree, tmp_path):
+    """audit w1111a: capi_split.verify_keys over an index with tables: each way a test's run reads data, changed alone, moves
+    the key, the verify part and the source key of exactly the units that read it, and no product key; and release_changed
+    then runs those units though every library is the prior's bytes."""
+    models = cs.verify_models()
+    twins = {"Pipeline": "svd"}   # b's test is compared with c's
+    owners = {"MiniBatchKMeans": "KMeans"}
+
+    def write(**more):
+        _write_data(models, **{"twins": twins, "owners": owners, **more})
+    write()
+    before = keys_of()
+    prior = recorded(tmp_path / "prior", build(tmp_path / "lib0", before, BYTES))
+
+    def with_fixture(which, value):
+        return [(name, value if k == which else x) for k, (name, x) in enumerate(DATA_FIXTURES)]
+
+    def packaged(rel):
+        (models / rel).parent.mkdir(parents=True, exist_ok=True)
+        (models / rel).write_bytes(b"a packaged file")
+    ways = {
+        "a fixture two units' rows name": (lambda: write(fixtures=with_fixture(0, 9.0)), ["a", "b"]),
+        "a fixture one row names": (lambda: write(fixtures=with_fixture(1, 9.0)), ["a"]),
+        "a fixture the row of a test compared with names": (lambda: write(fixtures=with_fixture(2, 9.0)), ["b", "c"]),
+        "a fixture no row names": (lambda: write(fixtures=with_fixture(3, 9.0)), UNITS),
+        "a file a test carries": (lambda: write(carried={"KMeans": "a file's bytes"}), ["a"]),
+        "a file the test compared with carries": (lambda: write(carried={"svd": "a file's bytes"}), ["b", "c"]),
+        "the reference in the index": (lambda: write(references={"KMeans": "a" * 64}), ["a"]),
+        "a packaged model": (lambda: packaged("net.onnx"), UNITS),
+        "a packaged file in a directory of its own": (lambda: packaged("tokenizer/vocab.json"), UNITS),
+        "a row that does not read": (lambda: write(broken=("svd",)), UNITS),   # (what it names is not known)
+    }
+    for n, (way, (change, moved)) in enumerate(ways.items()):
+        change()
+        after = keys_of()
+        for field in ("key", "verify_part", "source_key"):
+            assert [u for u in UNITS if after[u][field] != before[u][field]] == moved, (way, field)
+        assert all(after[u]["product_key"] == before[u]["product_key"] for u in UNITS), way
+        plan = decide(build(tmp_path / ("lib%d" % (n + 1)), after, BYTES), [prior])
+        assert plan["changed"] == moved, way
+        for rel in ("net.onnx", "tokenizer/vocab.json"):
+            (models / rel).unlink(missing_ok=True)
+        write()
+    assert keys_of() == before
+    # what makes a call's array at run time is the front's code: every unit's
+    tree["core/front_only.mojo"] += "x"
+    assert all(keys_of()[u]["key"] != before[u]["key"] for u in UNITS)
+
+
+def _old_form(monkeypatch):
+    """verify_data's two parts of a key as they were before lane w1111 (no form word; every fixture in every key; the slice
+    without references, twins or fixtures)."""
+    def unit_slice(ix, unit):
+        if unit not in ix["tables"]:
+            return b"-"
+        t = ix["tables"].index(unit)
+        return "\n".join(sorted("%d\t%s\t%d\t%d\t%s\t%d" % (
+            at, ix["names"][k], 0 if k < ix["estimators"] else 1, ix["families"][k],
+            ix["names"][ix["owners"][k]] if ix["owners"][k] >= 0 else "-", 1 if ix["quick"][k] else 0)
+            for k, (tk, at) in enumerate(ix["places"]) if tk == t)).encode()
+
+    def fixtures_sha(ix):
+        h = hashlib.sha256()
+        for raw in ix["fixtures"]:
+            h.update(b"%d\n" % len(raw) + raw)
+        return h.hexdigest()
+    monkeypatch.setattr(cs.VD, "unit_slice", unit_slice)
+    monkeypatch.setattr(cs.VD, "fixtures_sha", fixtures_sha)
+
+
+def test_a_record_keyed_in_the_old_form_is_never_taken(tree, tmp_path, monkeypatch):
+    """audit w1111a: the form of the key's data parts changed, nothing else: every library is the prior's bytes, every test,
+    fixture and reference too, and the record of the old form is CHANGED for every unit, one without a table included
+    (c); a version-probe fact keyed in the old form is no fact of these bytes; a record of the new form is taken."""
+    tests = {u: DATA_TESTS[u] for u in ("a", "b")}   # c has no test here, as a unit that only others call
+    _write_data(cs.verify_models(), tests=tests, twins={})
+    (cs.verify_models() / VD.table_name("c")).unlink()
+    with monkeypatch.context() as patched:
+        _old_form(patched)
+        old = keys_of()
+        prior = recorded(tmp_path / "old", build(tmp_path / "lib0", old, BYTES))
+    now = keys_of()
+    for field in ("key", "verify_part", "source_key"):
+        assert not {old[u][field] for u in UNITS} & {now[u][field] for u in UNITS}, field
+    assert all(old[u]["product_key"] == now[u]["product_key"] for u in UNITS)
+    lib = build(tmp_path / "lib1", now, BYTES)
+    plan = decide(lib, [prior])
+    assert plan["changed"] == UNITS and all("its verify data" in " ".join(plan["units"][u]["why"]) for u in UNITS)
+    nk, pk = R.bind(lib, NAME)["keys"], json.loads((prior / "unit-keys.json").read_text())
+    said = {"version_probe": fact(pk, {u: free(u) for u in UNITS})}
+    assert R._version_fact("a", nk, nk["units"]["a"], pk, dict(pk["units"]["a"], key=now["a"]["key"]), said, [], LANES["a"])
+    assert decide(lib, [prior, recorded(tmp_path / "new", lib)])["unchanged"] == UNITS
+
+
 def test_a_removed_recorded_key_is_changed(tree, tmp_path):
     lib = build(tmp_path / "lib0", keys_of(), BYTES)
     prior = recorded(tmp_path / "prior", lib)

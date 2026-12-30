@@ -119,7 +119,8 @@ def test_a_units_slice_moves_with_its_own_lanes_only():
         n = len(names)
         return {"names": names, "tables": units, "places": [(int(places[7 * k:7 * k + 2]), int(places[7 * k + 2:7 * k + 7]))
                                                             for k in range(n)],
-                "estimators": n, "families": [-1] * n, "owners": [-1] * n, "quick": [False] * n}
+                "estimators": n, "families": [-1] * n, "owners": [-1] * n, "twins": [-1] * n, "quick": [False] * n,
+                "references": [""] * n}
     before = index({"linear": ["Ridge", "Lasso"], "trees": ["Forest"]})
     after = index({"linear": ["Ridge", "Lasso", "ElasticNet"], "trees": ["Forest"]})
     assert VD.unit_slice(before, "trees") == VD.unit_slice(after, "trees")
@@ -132,9 +133,11 @@ def _cells(text):
     return "s%d:%s" % (len(text), text)
 
 
-def _models(directory, tests, fixtures, owners=None, broken=()):
+def _models(directory, tests, fixtures, owners=None, broken=(), twins=(), carried=None, references=None):
     """An index and its tables written into DIRECTORY: TESTS {unit: [(test, the fixture number its row names)]}, FIXTURES
-    [(name, its first value)], OWNERS {rider: owner}, BROKEN the tests whose row is of another layout."""
+    [(name, its first value)], OWNERS {rider: owner}, BROKEN the tests whose row is of another layout, TWINS {test: the
+    test its digest is compared with} (None: an index written before that entry), CARRIED {test: a text its row holds
+    after the constructor's words, as a file it carries is}, REFERENCES {test: its digest in the index}."""
     units, names, places = list(tests), [], ""
     for t, u in enumerate(units):
         for at, (name, _which) in enumerate(tests[u]):
@@ -143,19 +146,22 @@ def _models(directory, tests, fixtures, owners=None, broken=()):
     shas = []
     for u in units:
         # each row: the stamp, then VerifyLane's constructor words (the first test's name through the pool, as a shared one)
-        rows = [("row", "0\ni%d;%si0;s0:i0;i%d;i1;." % (8 if name in broken else 9, "t0;" if k == 0 else _cells(name), which))
+        rows = [("row", "0\ni%d;%si0;s0:i0;i%d;i1;%s." % (8 if name in broken else 9, "t0;" if k == 0 else _cells(name), which,
+                                                         "i39;" + _cells(carried[name]) if name in (carried or {}) else ""))
                 for k, (name, which) in enumerate(tests[u])]
         data = VD.encode("table", u, [("unit", u), ("layout", "9"), ("lanes", str(len(tests[u]))), ("reach", ""),
                                       ("pool", _cells(tests[u][0][0]))] + rows)
         (directory / VD.table_name(u)).write_bytes(data)
         shas.append("%s %s" % (u, VD.body_sha(data)))
     n = len(names)
-    owned = "".join("%05d" % names.index(owners[x]) if x in (owners or {}) else "-----" for x in names)
+    other = lambda named: "".join("%05d" % names.index(named[x]) if x in named else "-----" for x in names)
     (directory / VD.INDEX_NAME).write_bytes(VD.encode("index", "index", [
         ("schema", "1"), ("layout", "9"), ("lanes", str(n)), ("estimators", str(n)), ("names", "\n".join(names)),
-        ("tables", "\n".join(units)), ("library", "\n".join(units)), ("places", places), ("references", "-" * 64 * n),
-        ("families", "---" * n), ("owners", owned), ("quick", "0" * n), ("table_sha", "\n".join(shas)),
+        ("tables", "\n".join(units)), ("library", "\n".join(units)), ("places", places),
+        ("references", "".join((references or {}).get(x, "-" * 64) for x in names)),
+        ("families", "---" * n), ("owners", other(owners or {})), ("quick", "0" * n), ("table_sha", "\n".join(shas)),
         ("fixture_count", str(len(fixtures)))]
+        + ([("twins", other(dict(twins)))] if twins is not None else [])
         + [("fixture", VD.fixture_entry(name, 1, 1, 1, [value], [0.0], [0])) for name, value in fixtures]))
     return directory
 
@@ -227,8 +233,99 @@ def test_a_unit_whose_rows_do_not_read_holds_every_fixture(tmp_path):
 
 def test_a_rider_reads_its_owners_fixture(tmp_path):
     tests = dict(TESTS, trees=[("Forest", 0), ("Forest score", 0)])
-    ix = VD.index(_models(tmp_path, tests, FIXTURES, owners={"Forest score": "SHT"}))
-    assert VD.fixture_reads(ix)["trees"] == {0, 2}
+    owners = {"Forest score": "SHT"}
+    before = _verify_words(_models(tmp_path, tests, FIXTURES, owners=owners))
+    assert VD.fixture_reads(VD.index(tmp_path))["trees"] == {0, 2}
+    changed = FIXTURES[:2] + [("fields", 9.0)] + FIXTURES[3:]
+    assert _moved(before, _verify_words(_models(tmp_path, tests, changed, owners=owners))) == ["signal", "trees"]
+
+
+def test_a_test_compared_with_another_units_test_holds_that_ones_row_and_fixture(tmp_path):
+    # audit w1111a: the core runs the test a "same_as" names for the comparison (core/core_verify.mojo `_same_as_pass`), so
+    # a verdict of trees depends on signal's row and on the fixture that row names; until then neither was in trees' key
+    twins = {"Forest": "SHT"}
+    words = lambda **k: _verify_words(_models(tmp_path, TESTS, k.pop("fixtures", FIXTURES), twins=twins, **k))
+    before = words()
+    assert VD.twins_elsewhere(VD.index(tmp_path), "trees") == {3} and VD.fixture_reads(VD.index(tmp_path))["trees"] == {0, 2}
+    assert _moved(before, words(fixtures=FIXTURES[:2] + [("fields", 9.0)] + FIXTURES[3:])) == ["signal", "trees"]
+    # the other test's own row: its unit's key holds it by the table's sha256, trees' by the row
+    assert _moved(before, words(carried={"SHT": "a longer text"})) == ["trees"]
+    # one in the same unit is in the table already; one the index does not know is every table and every fixture
+    twins = {"Ridge": "Lasso"}
+    words()
+    assert VD.twins_elsewhere(VD.index(tmp_path), "linear") == frozenset()
+    old = _verify_words(_models(tmp_path, TESTS, FIXTURES, twins=None))
+    assert VD.fixture_reads(VD.index(tmp_path)) == {u: {0, 1, 2, 3} for u in TESTS}
+    assert _moved(old, _verify_words(_models(tmp_path, TESTS, FIXTURES, twins=None, carried={"SHT": "x"}))) == sorted(TESTS)
+    # and the core's one place of the comparison is the one this section was written from
+    core = (SRC / "core" / "core_verify.mojo").read_text()
+    assert "_ask(verify_lane_find(other), VERIFY_ASK_RUN" in core[core.index("def _same_as_pass("):]
+
+
+def test_two_fixtures_that_change_places_move_their_readers_and_an_inserted_one_moves_every_later_reader(tmp_path):
+    before = _verify_words(_models(tmp_path, TESTS, FIXTURES))
+    # linear reads 0 and 1: the same two entries, each under the other's number, are another input for its two rows
+    swapped = [FIXTURES[1], FIXTURES[0]] + FIXTURES[2:]
+    assert _moved(before, _verify_words(_models(tmp_path, TESTS, swapped))) == ["linear", "trees"]
+    # a fixture inserted at 1 with the rows as they were: number 1 and 2 are now other values. Every fixture is named, so
+    # that nothing but the content under a row's own numbers can move a key
+    tests = dict(TESTS, signal=[("SHT", 2), ("CZT", 3)])
+    before = _verify_words(_models(tmp_path, tests, FIXTURES))
+    tests_after = dict(tests, signal=tests["signal"] + [("FFT", 4)])
+    inserted = FIXTURES[:1] + [("new", 7.0)] + FIXTURES[1:]
+    assert _moved(before, _verify_words(_models(tmp_path, tests_after, inserted))) == ["linear", "signal"]
+
+
+def test_the_reference_the_run_compares_with_is_in_the_key_wherever_it_was_recorded(tmp_path):
+    # a test held to another test's reference (gen_verify_table.py `lends_program_device`) has it in that test's file: only
+    # the index's word moves for this unit
+    before = _verify_words(_models(tmp_path, TESTS, FIXTURES, references={"Forest": "a" * 64}))
+    assert _moved(before, _verify_words(_models(tmp_path, TESTS, FIXTURES, references={"Forest": "b" * 64}))) == ["trees"]
+
+
+def test_a_shared_file_is_every_file_but_the_verifys_own_and_the_notices():
+    assert [n for n in ("verify_index.rows", "verify_table_linear.rows", "X-NOTICE.txt", ".DS_Store", "net.onnx", "words.rows",
+                        "tokenizer/vocab.json", "tokenizer/verify_index.rows") if VD.is_shared(n)] == [
+        "net.onnx", "words.rows", "tokenizer/vocab.json", "tokenizer/verify_index.rows"]
+    # every file the core opens by this resolver is one of the verify's own two or a shared one: no other reader of a
+    # packaged file (a new one is read here: does its file lie in the models directory?)
+    readers = sorted(p.relative_to(SRC).as_posix() for p in SRC.rglob("*.mojo")
+                     if re.search(r"^from core\.package_models import", p.read_text(errors="replace"), re.M))
+    assert readers == ["autograd/hf_catalog_verify.mojo", "autograd/import_entry_nn2b2.mojo", "core/verify_data.mojo",
+                       "core/verify_run.mojo", "randstreams/sobol_numbers.mojo"], readers
+
+
+def test_a_file_below_the_models_directory_is_in_every_key(tmp_path):
+    before = _verify_words(_models(tmp_path, TESTS, FIXTURES))
+    (tmp_path / "tokenizer").mkdir()
+    (tmp_path / "tokenizer" / "vocab.json").write_text("{}")
+    assert _moved(before, _verify_words(tmp_path)) == sorted(TESTS)
+
+
+def test_a_fixture_written_from_another_moves_with_it_by_its_own_values():
+    # "fields" is the shared X laid out again (gen_member_schema.py `fixtures`): the generator writes each fixture's values
+    # out, so a change of the shared X changes both entries of the index, each in the keys of its own readers
+    gen = _load("gen_member_schema")
+    fx = gen.fixtures()
+    assert fx["fields"]["x"] == fx["shared"]["x"] and len(fx["fields"]["x"]) == 36
+    text = lambda f: VD.fixture_entry("f", f["rows"], f["cols"], f["classes"], f["x"], f["y"], f["y_codes"])
+    was = text(fx["fields"])
+    fx["fields"]["x"][5] += 1.0
+    assert text(fx["fields"]) != was
+
+
+def test_an_array_made_at_run_time_is_made_by_the_front_from_the_rows_own_words():
+    # a call array of a fill rule or a seed is no file and no fixture: its rule, seed and shape are words of the packed row
+    # (the table's sha256) and the code that makes it is the front's, whose closure is in every key
+    run = (SRC / "core" / "verify_run.mojo").read_text()
+    assert "def _ramp_bytes(shape: List[Int64], j: Int) -> List[UInt8]:" in run
+    imports = lambda rel, module: re.search(r"^from %s import" % re.escape(module), (SRC / rel).read_text(), re.M)
+    assert imports("capi/mojolearn_core_capi.mojo", "core.core_verify") and imports("core/core_verify.mojo", "core.verify_run")
+    # the scratch directory holds only what a test wrote into it (core/verify_scratch.mojo), never a file of the checkout:
+    # the generator refuses a repository path in a test
+    gen = _gen()
+    with pytest.raises(gen.TableError, match="names a repository path"):
+        gen.refuse_repository_texts({"values": [{"key": "path", "text": "src/checks/x.json"}]}, "lane x")
 
 
 def test_the_row_says_its_fixture_where_the_generator_and_the_core_put_it():
@@ -258,6 +355,15 @@ def test_every_committed_row_says_its_fixture():
     assert set(reads) == set(ix["tables"]) and ix["named"] <= numbers
     assert all(which and which < numbers for u, which in reads.items() if VD.table(u)["lanes"]), {
         u: len(which) for u, which in reads.items() if which >= numbers or not which}
+    # audit w1111a: the index says which test each is compared with, the word the statement form gives the row (the names
+    # are the schema files'); a pair of two units exists (lmunpack's, held to a language model test of unit lmbyte)
+    said = {ix["names"][k]: ix["names"][t] for k, t in enumerate(ix["twins"]) if t >= 0}
+    assert said["identity.w965.byte-lm-e5m2-parameters"] == "identity.w965.byte-lm-flat-parameters"
+    lanes = [lane for p in sorted((SRC / "core/schema/verify_lanes.d").glob("*.json")) for lane in json.loads(p.read_text())["lanes"]]
+    stated = {lane["lane"]: lane["same_as"] for lane in lanes if lane.get("same_as") and lane["lane"] in ix["names"]}
+    assert len(stated) > 100 and {n: said.get(n) for n in stated} == stated
+    assert ix["names"].index("identity.w965.byte-lm-flat-parameters") in VD.twins_elsewhere(ix, "lmunpack")
+    assert set(VD.table("lmbyte")["reach"]) & set(VD.table("lmunpack")["reach"])
 
 
 def test_only_the_verifys_own_modules_and_the_front_compile_the_schema_hash():
