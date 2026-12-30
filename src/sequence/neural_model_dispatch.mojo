@@ -21,7 +21,7 @@ struct NeuralModelRequest(Movable):
     # address of the image's member store (sequence/seq_member_store.mojo),
     # set only by the device dispatch's `seq_x_slot_resolve`.
     var x_device: Bool
-    # (lane w1108) and MLP_FIT's `addresses[1]` (the target) beside it.
+    # (lane w1108) and MLP_FIT's `addresses[1]` (the target) beside it; (lane w1121) RNN_FIT's too.
     var y_device: Bool
 
     def __init__(out self, op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int) raises:
@@ -46,7 +46,7 @@ struct NeuralModelRequest(Movable):
 
 def neural_model_execute[E: Exec](mut ex: E, op: Int, r: NeuralModelRequest) raises -> Int:
     if op == RNN_FIT:
-        return rnn_fit_impl(ex, r.addresses, r.options, r.floats, r.x_device)
+        return rnn_fit_impl(ex, r.addresses, r.options, r.floats, r.x_device, r.y_device)
     if op == RNN_PREDICT:
         return rnn_predict_impl(ex, r.addresses, r.options, r.x_device)
     if op == MLP_FIT:

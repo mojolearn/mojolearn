@@ -8,7 +8,8 @@ from std.sys.info import num_physical_cores
 from core.host_parallel import host_parallelize
 from pkpd.pkpd_dispatch import pk_word, pk_real, pk_fptr, pk_iptr
 from pharmadev.units import pd_nca_unit, pd_drc_unit, pd_pbpk_unit
-from pharmadev.codes import PB_N, PB_PRM
+from pharmadev.pbpk_bodies import pb_conc_tangent_unit  # lane w1121
+from pharmadev.codes import PB_N, PB_PRM, PB_CONC
 from pharmadev.pharmadev_dispatch import pd_pbpk_options
 from pkpd.codes import (
     PK_MMAX, PK_ROUTE_IV, PK_METHOD_EXPM, PK_METHOD_RK45, PK_METHOD_BDF, PK_REC_F, PK_REC_I,
@@ -143,6 +144,31 @@ def pd_pbpk_host(aa: Int, pp: Int, ff: Int) raises:
         _pbpk_host[PK_METHOD_RK45](aa, pp, ff)
     else:
         _pbpk_host[PK_METHOD_BDF](aa, pp, ff)
+
+
+def pd_conc_host(aa: Int, pp: Int, ff: Int) raises:
+    """pbpk_simulate's `concentration_sensitivities` on the host column (lane w1121): the units (subject, direction)
+    split into contiguous ranges across the cores, each calling the body the device kernel runs
+    (pharmadev/pbpk_bodies.mojo `pb_conc_tangent_unit`). The words do not depend on the split: every unit writes its
+    own rows and columns."""
+    var subjects = pk_word(pp, 0)
+    var dirs = pk_word(pp, 2)
+    var first_word = pk_word(pp, 3)
+    var sens = pk_fptr(pk_word(aa, 0))
+    var amounts = pk_fptr(pk_word(aa, 1))
+    var phys = pk_fptr(pk_word(aa, 2))
+    var off = pk_iptr(pk_word(aa, 3))
+    var dst = pk_fptr(pk_word(aa, 4))
+    var units = subjects * dirs
+    var tasks = _tasks(units)
+    var chunk = (units + tasks - 1) // tasks
+
+    def task(k: Int) {imm}:
+        for u in range(k * chunk, min((k + 1) * chunk, units)):
+            pb_conc_tangent_unit(sens, amounts, phys, off, dirs, first_word, u % subjects, u // subjects, dst)
+
+    # a unit's cost: its rows, each PB_CONC columns of a few float32 operations
+    host_parallelize(task, tasks, 64 * PB_CONC * pk_word(pp, 1) * dirs)
 
 
 def pd_be_host(aa: Int, pp: Int, ff: Int) raises:

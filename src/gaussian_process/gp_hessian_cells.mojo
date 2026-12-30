@@ -58,8 +58,13 @@ symmetric bit for bit: an off-diagonal value is computed once and stored at both
 
 EVERY KERNEL OF THE FAMILY IS SERVED (audit w1116a: ExpSineSquared, Exponentiation, PairwiseKernel, TanimotoKernel and
 MinMaxKernel were refused in words; each second derivative is a closed form). PAIR, the cell's second compile-time
-word, says a PairwiseKernel is among the leaves: only then does the cell hold the metrics' formulas, chosen by the
-node's leaf code as kernel_methods/kernel_cells.mojo `pair_kernel_kind` chooses them.
+word, is the LEAF CODE OF THE KERNEL'S PAIRWISE METRIC (lane w1121; it was a Bool, and the cell then chose among the
+nine metrics' formulas by the node's code at run time, inside the kernel): -1 for a kernel with no PairwiseKernel,
+which holds no metric's formulas at all; the metric's code for one with a PairwiseKernel, which holds that metric's
+formulas alone; PK_KIND_COUNT for a kernel holding two PairwiseKernels of DIFFERENT metrics, where one walk cannot
+carry two compile-time codes and the node's own code decides, as before. The device launch chooses the word once
+(gaussian_process/gp_kernel_eval.mojo); the host column, which has no shader compiler and no kernel-size budget,
+keeps the one PK_KIND_COUNT instantiation.
 
 Nothing here imports a GPU module."""
 from std.memory import bitcast
@@ -108,7 +113,12 @@ struct GPHessPlan(Movable):
     var nodes: Int
     var free: Int              # F, theta's length
     var general: Bool          # a Matern of a general nu is among the leaves
-    var pairwise: Bool         # a PairwiseKernel is among the leaves (the cell's PAIR)
+    # (lane w1121) THE CELL'S `PAIR`: the leaf code of the PairwiseKernel among the leaves, -1 for a kernel with
+    # none, and PK_KIND_COUNT where the kernel holds SEVERAL PairwiseKernels of DIFFERENT metrics (one walk cannot
+    # carry two compile-time codes: that one keeps the metric's run-time choice, said in the module note). It was a
+    # Bool, so every kernel with a PairwiseKernel chose its metric by a run-time code inside the kernel (audit w1116a's
+    # Apple first-use risk; AGENTS.md part 6 "A kernel does not choose among many float formulas by a run-time code").
+    var pair: Int
 
 
 def gp_hess_cell_words(free: Int) -> Int:
@@ -148,7 +158,7 @@ def gp_hess_plan(
     var sp = 0
     var gi = 0
     var general = False
-    var pairwise = False
+    var pair = -1  # (lane w1121) the one PairwiseKernel metric of this kernel, or PK_KIND_COUNT for several
     for t in range(nodes):  # driver-loop: over the kernel's nodes (model structure)
         var kind = Int(kinds[t])
         var at = t * GP_HESS_WORDS
@@ -201,9 +211,14 @@ def gp_hess_plan(
             if Int(ls_off[t]) + 3 > len(length_scales):
                 raise Error("gp_hess_plan: node " + String(t) + " is a PairwiseKernel whose three values are not in the "
                             + "kernel's table")
-            pairwise = True
             made = 1 if flag != 0 else 0
-            words[at + 7] = Int32(gp_leaf_code(kind, params[t], gp_power_of(length_scales[Int(ls_off[t]) + 2])))
+            var code = gp_leaf_code(kind, params[t], gp_power_of(length_scales[Int(ls_off[t]) + 2]))
+            words[at + 7] = Int32(code)
+            # (lane w1121) the kernel's compile-time metric: this one, or PK_KIND_COUNT once two leaves differ
+            if pair < 0:
+                pair = Int(code)
+            elif pair != Int(code):
+                pair = PK_KIND_COUNT
         else:
             raise Error("gp_hess_plan: node " + String(t) + " has the kind " + String(kind)
                         + ", which is no kernel of this family")
@@ -220,7 +235,7 @@ def gp_hess_plan(
         floats.append(length_scales[v])
     for t in range(nodes):  # small-loop(the kernel's nodes)
         floats.append(params[t])
-    return GPHessPlan(words^, floats^, len(length_scales), nodes, total, general, pairwise)
+    return GPHessPlan(words^, floats^, len(length_scales), nodes, total, general, pair)
 
 
 @always_inline
@@ -382,26 +397,38 @@ def _hess_expsine(
 
 
 @always_inline
-def _hess_pairwise(
+def _hess_pairwise[PAIR: Int](
     x: _P, i: Int, j: Int, d: Int, fl: _P, off: Int, code: Int, count: Int, g0: Int, work: _P, wb: Int, dst: _P,
     hb: Int, free: Int,
 ) -> Float32:
     """A PairwiseKernel leaf (audit w1116a): its value, and with gamma free its G entry and its entry of H, by the
-    leaf code's own cells (the metric is the node's, read at run time as kernel_methods/kernel_cells.mojo
-    `pair_kernel_kind` reads it; this function is reached only in a PAIR instantiation of the cell)."""
+    leaf code's own cells. THE METRIC IS A COMPILE-TIME WORD (lane w1121): `PAIR` is this kernel's one metric code
+    (`gp_hess_plan`), so the kernel holds that metric's formulas and no run-time choice among the nine (AGENTS.md
+    part 6). `PAIR` = PK_KIND_COUNT is the kernel that holds two PairwiseKernels of DIFFERENT metrics: there the
+    node's own code decides, as before, and that one kernel carries them all."""
     var degree = fl.unsafe_load(off + 2)
     var power = gp_power_of(degree)
     var less = gp_power_of(degree - Float32(1.0))
     var least = gp_power_of(degree - Float32(2.0))
     var k = Float32(0.0)
-    comptime for c in range(PK_KIND_COUNT):
-        if code == c:
-            var w = gp_leaf_words[c](fl.unsafe_offset(off))
-            k = gp_leaf_cell[c](x, i, x, j, d, w, power)
-            if count == 1:
-                var g = gp_leaf_grad_cell[c](x, i, x, j, d, w, power, less, k)[0]
-                work.unsafe_store(wb + g0, g)
-                dst.unsafe_store(hb + g0 * free + g0, gp_pairwise_hess_cell[c](x, i, x, j, d, w, power, least, k, g))
+    comptime if PAIR < PK_KIND_COUNT:
+        var w = gp_leaf_words[PAIR](fl.unsafe_offset(off))
+        k = gp_leaf_cell[PAIR](x, i, x, j, d, w, power)
+        if count == 1:
+            var g = gp_leaf_grad_cell[PAIR](x, i, x, j, d, w, power, less, k)[0]
+            work.unsafe_store(wb + g0, g)
+            dst.unsafe_store(hb + g0 * free + g0,
+                             gp_pairwise_hess_cell[PAIR](x, i, x, j, d, w, power, least, k, g))
+    else:
+        comptime for c in range(PK_KIND_COUNT):
+            if code == c:
+                var w = gp_leaf_words[c](fl.unsafe_offset(off))
+                k = gp_leaf_cell[c](x, i, x, j, d, w, power)
+                if count == 1:
+                    var g = gp_leaf_grad_cell[c](x, i, x, j, d, w, power, less, k)[0]
+                    work.unsafe_store(wb + g0, g)
+                    dst.unsafe_store(hb + g0 * free + g0,
+                                     gp_pairwise_hess_cell[c](x, i, x, j, d, w, power, least, k, g))
     return k
 
 
@@ -476,13 +503,14 @@ def _hess_combine(work: _P, wb: Int, dst: _P, hb: Int, free: Int, slot: Int, g0:
 
 
 @always_inline
-def gp_hess_cell[NU: Bool, PAIR: Bool](
+def gp_hess_cell[NU: Bool, PAIR: Int](
     x: _P, i: Int, j: Int, d: Int, plan: _IP, nodes: Int, fl: _P, par: Int, work: _P, wb: Int, dst: _P, hb: Int,
     free: Int, sqrt3: Float32, sqrt5: Float32,
 ):
     """The F x F second derivatives of cell (i, j) of k(X, X) into `dst[hb ..]`, row-major; `work[wb ..]` the cell's
-    `gp_hess_cell_words(free)` words. NU: the kernel holds a Matern of a general nu (`GPHessPlan.general`); PAIR: it
-    holds a PairwiseKernel (`GPHessPlan.pairwise`)."""
+    `gp_hess_cell_words(free)` words. NU: the kernel holds a Matern of a general nu (`GPHessPlan.general`). PAIR
+    (lane w1121): the leaf code of its PairwiseKernel's METRIC, chosen once per launch (`GPHessPlan.pair`), -1 for a
+    kernel with none (which then holds no metric's formulas at all) and PK_KIND_COUNT for one holding two metrics."""
     for t in range(nodes):  # the kernel's nodes: at most checks/kernels.mojo GP_MAX_NODES
         var at = t * GP_HESS_WORDS
         var kind = Int(plan.unsafe_load(at))
@@ -508,10 +536,10 @@ def gp_hess_cell[NU: Bool, PAIR: Bool](
         elif kind == GP_K_EXPSINE:
             value = _hess_expsine(x, i, j, d, fl, off, count, Int(plan.unsafe_load(at + 4)), g0, work, wb, dst, hb, free)
         elif kind == GP_K_PAIRWISE:
-            value = Float32(0.0)  # (never left so: the plan sets `pairwise`, and with it PAIR, for such a node)
-            comptime if PAIR:
-                value = _hess_pairwise(x, i, j, d, fl, off, Int(plan.unsafe_load(at + 7)), count, g0, work, wb, dst, hb,
-                                       free)
+            value = Float32(0.0)  # (never left so: the plan sets `pair`, and with it PAIR, for such a node)
+            comptime if PAIR >= 0:
+                value = _hess_pairwise[PAIR](x, i, j, d, fl, off, Int(plan.unsafe_load(at + 7)), count, g0, work, wb,
+                                             dst, hb, free)
         else:
             var g = Float32(0.0)
             var h = Float32(0.0)

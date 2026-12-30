@@ -7,6 +7,7 @@ file."""
 from max.gpu import block_dim, block_idx, thread_idx
 from pkpd.bodies import FPtr, IPtr
 from pharmadev.units import pd_nca_unit, pd_drc_unit, pd_pbpk_unit
+from pharmadev.pbpk_bodies import pb_conc_tangent_unit  # lane w1121
 from pharmadev.codes import PB_N
 from pkpd.codes import PK_ROUTE_IV
 from pkpd.engine import PkOptions
@@ -57,3 +58,13 @@ def pd_pbpk_kernel[METHOD: Int](rf: FPtr, ri: IPtr, off: IPtr, phys: FPtr, dmod:
                             ss_rtol, ss_atol, Int(max_ss_iter))
         pd_pbpk_unit[METHOD](opt, phys, mm != Int32(0), spec, rf, ri, off, dmod, x0, dst, conc, stat, ws, piv,
                              Int(words), Int(n_rec), s)
+
+
+def pd_conc_kernel(sens: FPtr, amounts: FPtr, phys: FPtr, off: IPtr, dst: FPtr, subjects: Int32, dirs: Int32,
+                   first_word: Int32):
+    """pbpk_simulate's `concentration_sensitivities` on the device (lane w1121): one thread per unit (subject,
+    direction), unit d S + i; the body pharmadev/pbpk_bodies.mojo `pb_conc_tangent_unit`, the host column's."""
+    var u = _tid()
+    var s = Int(subjects)
+    if u < s * Int(dirs):
+        pb_conc_tangent_unit(sens, amounts, phys, off, Int(dirs), Int(first_word), u % s, u // s, dst)

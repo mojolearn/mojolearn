@@ -113,6 +113,7 @@ def _goes_left(
     return 1 if data[unsafe_offset = col_offset + row] <= quesval else 0
 
 
+@always_inline
 def _goes_left_missing(
     data: MutPointer[Float32, MutAnyOrigin],
     row_ids: MutPointer[Int32, MutAnyOrigin],
@@ -204,10 +205,11 @@ def partition_count_kernel[
 
     var range_start = Int(work_items[unsafe_offset=nid].instances.begin)
     var range_len = Int(work_items[unsafe_offset=nid].instances.count)
-    var col_offset = Int(splits[unsafe_offset=nid].colid) * Int(m_in)
+    var word = splits[unsafe_offset=nid].colid  # read once, for every row below
+    var col_offset = Int(word) * Int(m_in)
     var quesval = splits[unsafe_offset=nid].quesval
     comptime if MISSING:
-        col_offset = Int(missing_column(splits[unsafe_offset=nid].colid)) * Int(m_in)
+        col_offset = Int(missing_column(word)) * Int(m_in)
 
     comptime if ROWS > 1:
         # ROWS consecutive rows per thread; the block covers TPB * ROWS.
@@ -218,7 +220,7 @@ def partition_count_kernel[
                 comptime if MISSING:
                     mine += _goes_left_missing(
                         data, row_ids, range_start + first + r, col_offset,
-                        quesval, splits[unsafe_offset=nid].colid,
+                        quesval, word,
                     )
                 else:
                     mine += _goes_left(
@@ -236,7 +238,7 @@ def partition_count_kernel[
         comptime if MISSING:
             flag = _goes_left_missing(
                 data, row_ids, range_start + row_index, col_offset, quesval,
-                splits[unsafe_offset=nid].colid,
+                word,
             )
         else:
             flag = _goes_left(
@@ -370,11 +372,12 @@ def partition_scatter_kernel[
 
     var range_start = Int(work_items[unsafe_offset=nid].instances.begin)
     var range_len = Int(work_items[unsafe_offset=nid].instances.count)
-    var col_offset = Int(splits[unsafe_offset=nid].colid) * Int(m_in)
+    var word = splits[unsafe_offset=nid].colid  # read once, for every row below
+    var col_offset = Int(word) * Int(m_in)
     var quesval = splits[unsafe_offset=nid].quesval
     var n_left = Int(splits[unsafe_offset=nid].n_left)
     comptime if MISSING:
-        col_offset = Int(missing_column(splits[unsafe_offset=nid].colid)) * Int(m_in)
+        col_offset = Int(missing_column(word)) * Int(m_in)
 
     # (Sweep 2026-11-15: the folded C48 FUSED_OFFSETS prefix branch was removed here.)
     var block_left_before = blk_off[unsafe_offset=b]
@@ -392,7 +395,7 @@ def partition_scatter_kernel[
                 comptime if MISSING:
                     f = _goes_left_missing(
                         data, row_ids, range_start + first + r, col_offset,
-                        quesval, splits[unsafe_offset=nid].colid,
+                        quesval, word,
                     )
                 else:
                     f = _goes_left(
@@ -428,7 +431,7 @@ def partition_scatter_kernel[
         elif MISSING:
             flag = _goes_left_missing(
                 data, row_ids, range_start + row_index, col_offset, quesval,
-                splits[unsafe_offset=nid].colid,
+                word,
             )
         else:
             flag = _goes_left(

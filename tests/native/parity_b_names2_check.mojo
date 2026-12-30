@@ -125,6 +125,7 @@ def _maker(which: Int, mut kw: Kw) -> String:
         kw.put_int(String("n_estimators"), 3)
         kw.put_int(String("max_depth"), 2)
         kw.put_int(String("random_state"), 0)
+        kw.put_bool(String("sparse_output"), False)  # (the columns are counted off the dense answer; the default is a CSR)
     return name^
 
 
