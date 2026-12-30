@@ -758,19 +758,44 @@ def test_the_name_check_fails_an_illegal_or_colliding_python_name():
 
 
 def test_docs_are_written_once_and_compose_to_the_literal():
-    """lane thin6-core (item 4): the generated estimators carry every docstring line once (`_DOC_LINES`); a class's and
-    a method's doc are rows composed at import to the characters the literal held."""
+    """lane thin6-core (item 4): the generated estimators and functions carry every docstring line once (`_DOC_LINES`);
+    a class's, a method's and a function's doc are rows composed at import to the characters the literal held. The
+    runtime's own composers are run here, out of its file (the module itself needs the library)."""
     import ast
     lines = ["    First line \\ with \"\"\" quotes.", "", "    Parameters", "    ----------", "    x : int"]
     literal = "\n".join(pt.doc_head(lines, 4))  # no table active: the literal
     value = ast.literal_eval(literal.strip())
     table = pt._DocTable()
-    rows = ast.literal_eval(table.ref([lines[0].strip()] + lines[1:]))
-    assert "\n".join(table.lines[i] for i in rows) + "\n" + " " * 4 == value
+    rows = table.ref([lines[0].strip()] + lines[1:])
+    source = (ROOT / "python_capi" / "mojolearn_capi" / "_runtime.py").read_text(encoding="utf-8")
+    wanted = [n for n in ast.parse(source).body if getattr(n, "name", None) in ("_doc_reader", "_doc_writer")
+              or isinstance(n, ast.Assign) and getattr(n.targets[0], "id", None) == "_DOC_NAME"]
+    space = {}
+    exec(compile(ast.Module(body=wanted, type_ignores=[]), "_runtime.py", "exec"), space)
+    assert space["_DOC_NAME"] == pt._DocTable.WIDTH
+    exec("\n".join(table.table_lines()) + "\n@_doc_writer(_doc)(%s)\ndef f(x):\n    return x\n" % rows, space)
+    assert space["f"].__doc__ == value and space["f"](3) == 3
     text = estimators_text(manifest(estimator(methods=[method()])))
     assert "_DOC_LINES = (" in text and "_doc = _doc_reader(_DOC_LINES)" in text
-    assert "    __doc__ = _doc((" in text and "_set_docs(T, (('fit', (" in text and '"""' not in text.split(
+    assert "    __doc__ = _doc('" in text and "_set_docs(T, (('fit', '" in text and '"""' not in text.split(
         "class T(", 1)[1].split("\n", 2)[1]
+    text = pt.functions_py(manifest(estimator(), functions=[function("g", arrays=[inp("x")])]))
+    assert "\n@_documented('" in text and "\ndef g(x):\n    return _function_call(_F_m_g, " in text
+
+
+def test_a_doc_line_added_to_one_class_moves_no_other_class():
+    """The rows are named by their text and the table is in the names' order: another class's text, its rows' names
+    included, is the same whatever a class before it says."""
+    def text_of(doc):
+        first = estimator(methods=[method()])
+        first.update(name="First", doc=doc)
+        text = estimators_text(manifest(first, estimator(methods=[method()])))
+        return text[text.index("# ---- T\n"):text.index("#: the offered estimators")], text
+    (one, whole), (two, more) = text_of("A class."), text_of("Another class. " + "It has a longer text. " * 20)
+    assert one == two and "__doc__ = _doc('" in one
+    table = [t.split("_DOC_LINES = (\n", 1)[1].split("\n)\n", 1)[0].split("\n") for t in (whole, more)]
+    kept = set(table[0]) & set(table[1])
+    assert [x for x in table[0] if x in kept] == [x for x in table[1] if x in kept] and len(kept) >= len(table[0]) - 1
 
 
 def test_c_signatures_are_generated_from_the_header():
