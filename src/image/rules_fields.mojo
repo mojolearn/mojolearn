@@ -137,7 +137,7 @@ def _resized(call: RuleCall, mut s: RuleStatement) raises -> Int:
             if len(sigmas) != r:
                 return -1
     var still = s.hold(x)
-    var made = s.p.sub(x, still)  # (what the image moves by: a constant beside it, cval's share, is in the answer)
+    var made = x
     for k in range(r):  # small-loop(the image's axes: at most 5)
         var n = s.p.dim(x, k)
         var m = call.out_shape.d[k]
@@ -151,8 +151,12 @@ def _resized(call: RuleCall, mut s: RuleStatement) raises -> Int:
             if smooths:
                 own += String(", \"anti_aliasing_sigma\": [") + String(sigmas[k]) + ", 0.0]"
         made = _along(s, made, _axis_map(s, n, m, own), k)
-    var known = s.p.add(s.answer, made)
+    # (what the image moves by: a constant beside it, cval's share, is in the answer, and without one the maps give the answer)
+    var known = s.p.add(s.answer, s.p.sub(made, s.hold(made)))
+    var whole = not skimage or call.real("cval", 0.0) == 0.0
     if not skimage or not call.truth("clip", True) or call.whole("order", 1) < 2:
+        if whole:
+            _checked(s, made, s.answer)
         return known  # (a mean of neighbours never leaves the image's range)
     # the answer before the clip, asked of the function again: where it differs the answer is an end of the image's range
     var again = String("\"image\": {\"@input\": 0}, \"clip\": false")
@@ -170,6 +174,11 @@ def _resized(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var bottom = s.p.reshape(s.p.scale(s.p.worst(s.p.scale(x, Float32(-1))), Float32(-1)), ones)
     var over = s.p.compare(RULE_GT, free, s.answer)
     var under = s.p.compare(RULE_LT, free, s.answer)
+    if whole:
+        _checked(s, made, free)
+    # (an end of the range may be cval, which the image does not move: the answer says which it is)
+    top = s.p.pick(s.p.compare(RULE_EQ, s.answer, s.hold(top)), top, s.answer)
+    bottom = s.p.pick(s.p.compare(RULE_EQ, s.answer, s.hold(bottom)), bottom, s.answer)
     return s.p.pick(over, top, s.p.pick(under, bottom, known))
 
 

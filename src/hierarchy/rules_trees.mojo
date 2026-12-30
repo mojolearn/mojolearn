@@ -14,7 +14,7 @@ CARE: once per node, output and set of shapes; the loops are over a tree's doubl
 operations: none."""
 from autograd.function_rule_kit import RuleCall, RULE_EQ, RULE_GT
 from autograd.function_rule_rows import MOST_ROWS, _column, _running, _same
-from autograd.function_rule_state import RuleStatement
+from autograd.function_rule_state import RuleStatement, stated_beside
 from autograd.function_rule_steps import _add_at, _counting, _index, _spread
 from autograd.function_rules_expr import rule_row
 
@@ -61,7 +61,13 @@ def _below(mut s: RuleStatement, step: Int, merges: Int, levels: Int) raises -> 
 
 
 def trees_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
-    """The function's formula for the output asked for, -1 where these arguments have none here."""
+    """The function's formula for the output asked for, -1 where these arguments have none here; an argument that decides an order
+    alone (optimal_leaf_ordering's distances, the table under statistics given in R) has the gradient 0."""
+    var made = _statistic(call, s)
+    return stated_beside(s, made) if made >= 0 else -1
+
+
+def _statistic(call: RuleCall, mut s: RuleStatement) raises -> Int:
     if call.complex:
         return -1
     var name = String(call.name[byte=call.name.rfind(".") + 1:])
@@ -83,6 +89,8 @@ def trees_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
         if call.output != 1 or call.out_shape.count() * m > _MOST_VALUES:
             return -1
         var known = s.p.line(s.answer)
+        s.refuse(s.p.compare(RULE_EQ, s.hold(heights), s.p.full([1, 1], Float32(0))),
+                 String("a merge stands at the height 0, where a link's foot cannot be told from a leaf's"))
         var is_it = s.hold(_same(s, known, heights))
         var found = s.p.sum(is_it, [1])
         s.refuse(s.formula(String("gt(f,1)*gt(y,0)"), [String("f"), String("y")], [found, _column(s, known)]),
@@ -127,6 +135,9 @@ def trees_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
         var mean = s.p.div(s.p.matmul(reach, heights), count)
         var apart = s.p.sub(s.p.transpose(heights), mean)  # (m, m)
         var squares = s.p.sum(s.p.mul(reach, s.p.mul(apart, apart)), [1])
+        # (equal heights: the deviation has a corner there and the coefficient a jump from 0; to float32's digits)
+        s.refuse(s.formula(String("gt(c,1)*le(q,1e-12*c*m*m)"), [String("c"), String("q"), String("m")], [count, squares, mean]),
+                 String("the merges below one have equal heights"))
         var spread = s.formula(String("V=q/where(gt(c,1),c-1,1); where(gt(V,0),sqrt(where(gt(V,0),V,1)),0)"), [String("q"), String("c")],
                                [squares, count])
         var share = s.formula(String("where(gt(s,0),(h-m)/where(gt(s,0),s,1),0)"), [String("h"), String("m"), String("s")],
