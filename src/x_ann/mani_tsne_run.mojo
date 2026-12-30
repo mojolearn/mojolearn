@@ -204,3 +204,15 @@ def tsne_resolve_fit_words(mut words: List[Float64], n: Int, d: Int) raises:
         words[10] = 0.0
     if not tsne_fit_tests_input(mode):
         tsne_check_pca_components(Int(words[1]), d)
+
+
+def tsne_first_components(y: List[Float32], n: Int, n_components: Int) -> List[Float32]:
+    """The fitted n x 2 embedding as the caller's n x n_components: the
+    whole list at 2, its first column at 1 (see x_ann/tsne_init.mojo `tsne_init_y0`). Here, where the entries of both
+    columns and the member (umap/tsne_member.mojo) may import it."""
+    if n_components == 2:
+        return y.copy()
+    var out = List[Float32](capacity=n)
+    for i in range(n):
+        out.append(y[2 * i])
+    return out^

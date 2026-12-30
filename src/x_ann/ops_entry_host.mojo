@@ -8,7 +8,7 @@ refused here. The fit operations' bodies are in x_ann/ops_entry_host_fit.mojo.
 from core.hostptr import f32_ptr, i32_ptr, read_f32
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from x_ann.mani_tsne_run import TSNE_INPUT_NEGATIVE, TSNE_NO_STOPS
+from x_ann.mani_tsne_run import TSNE_INPUT_NEGATIVE, TSNE_NO_STOPS, tsne_first_components
 from x_ann.neighbors_entry_table_ann import ann_tsne_asked  # lane w1050: another metric's words
 from neighbors.impl.distance.detail.distance_cells import PD_PRECOMPUTED
 from core.family_cast_impl import family_min_f32
@@ -28,7 +28,7 @@ from x_ann.ops_entry_host_fit import (
 )
 from x_ann.abi import check_search, out_f32_to
 from x_ann.filter_topk import filter_topk_host
-from x_ann.tsne_init import TSNE_INIT_GIVEN, TSNE_INIT_RANDOM, tsne_first_components, tsne_init_y0
+from x_ann.tsne_init import TSNE_INIT_GIVEN, TSNE_INIT_RANDOM, tsne_init_y0
 from x_ann.ivf_pq_core import F32P, I32P
 from x_ann.host.cagra_host import cagra_search_host
 from x_ann.host.tsne_host import tsne_fit_host

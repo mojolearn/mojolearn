@@ -35,8 +35,8 @@ from x_ann.ops_entry_device_fit import (
 from x_ann.abi import check_search, out_f32_to, out_i32_to
 from x_ann.abi_shell_impl import rabitq_padded_dim
 from x_ann.filter_topk import filter_topk_device_ptr
-from x_ann.mani_tsne_run import TSNE_NO_STOPS
-from x_ann.tsne_init import TSNE_INIT_GIVEN, TSNE_INIT_RANDOM, tsne_first_components, tsne_init_y0
+from x_ann.mani_tsne_run import TSNE_NO_STOPS, tsne_first_components
+from x_ann.tsne_init import TSNE_INIT_GIVEN, TSNE_INIT_RANDOM, tsne_init_y0
 from x_ann.tsne_device import tsne_fit_device
 from x_ann.ivf_pq_core import pq_len_of
 from x_ann.cagra_device import cagra_search_on
