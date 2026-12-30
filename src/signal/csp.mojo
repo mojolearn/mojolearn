@@ -302,15 +302,6 @@ def csp_cv_score(f: FP, e: Int, dt: Int, d: Int, lam: Float32, off: Int) -> Floa
 
 
 @always_inline
-def csp_mean_of(f: FP, at: Int, step: Int, count: Int) -> Float32:
-    """np.mean of `count` words at at + k step, k ascending."""
-    var s = Float32(0)
-    for k in range(count):  # the matrices, ascending
-        s = add(s, f.unsafe_load(at + k * step))
-    return div(s, Float32(count))
-
-
-@always_inline
 def csp_pham_pair(f: FP, covs: Int, kk: Int, n: Int, ii: Int, jj: Int, coef: Int):
     """MNE `_ajd_pham`'s pair (ii, jj) over the kk n x n matrices at covs (real arithmetic: the imaginary parts of
     MNE's complex steps are zero for real input): g12 = mean_k C_k[ii, jj] / C_k[ii, ii], g21 = mean_k

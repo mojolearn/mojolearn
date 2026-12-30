@@ -124,12 +124,6 @@ def k_zero64(p: WP64, n: Int32):
         p[unsafe_offset=i] = D64_ZERO
 
 
-def k_zeroi(p: WPI, n: Int32):
-    var i = _tid()
-    if i < Int(n):
-        p[i] = Int64(0)
-
-
 def zero64(ctx: DeviceContext, mut buf: DeviceBuffer[DType.uint64], n: Int) raises:
     ctx.enqueue_function[k_zero64](buf.unsafe_ptr(), Int32(n), grid_dim=cf_grid(n), block_dim=CF_TPB)
 

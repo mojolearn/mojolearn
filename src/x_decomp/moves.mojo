@@ -267,30 +267,6 @@ comptime F64Ptr = MutPointer[Float64, MutAnyOrigin]
 comptime U32Ptr = MutPointer[UInt32, MutAnyOrigin]
 
 
-def accuracy(y: F64Ptr, pred: I32Ptr, w: F64Ptr, weighted: Bool, m: Int) raises -> Tuple[Float64, Float64]:
-    """accuracy_score's two sums: (matches, m) unweighted; (the matching
-    weights added in order, every weight added in order) weighted. A label
-    is `int(y)`: truncated, NaN and inf refused as Python's `int` refuses them."""
-    var hit = Float64(0)
-    var tw = Float64(0)
-    var cnt = 0
-    for i in range(m):
-        var v = y.unsafe_load(i)
-        if v - v != Float64(0):
-            raise Error("x_decomp: a label that is not a finite number")
-        var same = Float64(Int(pred.unsafe_load(i))) == trunc(v)
-        if weighted:
-            var wi = w.unsafe_load(i)
-            tw += wi
-            if same:
-                hit += wi
-        elif same:
-            cnt += 1
-    if not weighted:
-        return (Float64(cnt), Float64(m))
-    return (hit, tw)
-
-
 def topn_desc(x: F32Ptr, m: Int, skip: F32Ptr, has_skip: Bool, n: Int, dst: I32Ptr) raises -> Int:
     """`sorted((i for i in range(m) if not skip[i]), key=lambda i: (-x[i], i))[:n]`
     (skip[i] = a nonzero entry of the skip row); returns the count written."""

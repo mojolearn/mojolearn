@@ -22,22 +22,6 @@ def rf_host_col_major(
     return out^
 
 
-def rf_host_forest_lists(
-    forest: RfHostForest,
-    mut offsets: List[Int64], mut colid: List[Int64], mut quesval: List[Float64],
-    mut left_child: List[Int64], mut leaves: List[Float64],
-):
-    """The five model arrays `_forest_out` publishes, widened word for word."""
-    for t in range(len(forest.offsets)):
-        offsets.append(Int64(Int(forest.offsets[t])))
-    for i in range(forest.n_nodes()):
-        colid.append(Int64(Int(forest.colid[i])))
-        quesval.append(Float64(forest.quesval[i]))
-        left_child.append(Int64(Int(forest.left_child[i])))
-    for i in range(len(forest.leaves)):
-        leaves.append(Float64(forest.leaves[i]))
-
-
 def _apply_min_weight_fraction(
     mut p: RfHostParams, frac: Float64, weights: List[Float32], n_rows: Int
 ) -> Float32:

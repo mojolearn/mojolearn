@@ -28,20 +28,7 @@ index dc02ce717b..3561e30ca5 100644
      return out^
  
  
-@@ -31,10 +41,10 @@ def rf_host_forest_lists(
-         offsets.append(Int64(Int(forest.offsets[t])))
-     for i in range(forest.n_nodes()):
-         colid.append(Int64(Int(forest.colid[i])))
--        quesval.append(Float64(forest.quesval[i]))
-+        quesval.append(Float64(_cov_sab_f32(forest.quesval[i])))
-         left_child.append(Int64(Int(forest.left_child[i])))
-     for i in range(len(forest.leaves)):
--        leaves.append(Float64(forest.leaves[i]))
-+        leaves.append(Float64(_cov_sab_f32(forest.leaves[i])))
- 
- 
- def _apply_min_weight_fraction(
-@@ -227,7 +237,7 @@ def rf_host_export_into(
+@@ -211,7 +221,7 @@ def rf_host_export_into(
          op[unsafe_offset=t] = model.offsets[t]
      for i in range(model.n_nodes()):
          cp[unsafe_offset=i] = model.colid[i]
@@ -50,7 +37,7 @@ index dc02ce717b..3561e30ca5 100644
          lp[unsafe_offset=i] = model.left_child[i]
          if gains_addr != 0:
              # (lane w520-s4a) the split gain the importances read at their first read, in this node loop
-@@ -258,6 +268,9 @@ def rf_host_export_into(
+@@ -242,6 +252,9 @@ def rf_host_export_into(
      if targets > 0 and moments_addr != 0:
          _rf_host_export_target_moments(model, moments_addr)
      copy_forest_export_leaves(model.leaves, leaves_addr, 0)

@@ -35,7 +35,6 @@ from core.fitted_resident_store import (
     fitted_lease_open,
     fitted_lease_close,
     fitted_resident_view,
-    fitted_resident_stats,
 )
 from decomposition.estimator import tsvd_transform_dev, inverse_transform_dev
 from core.shared_slot import SharedSlot
@@ -81,10 +80,6 @@ struct TsvdResidentLeaseTier[MODE: Int](Movable, Writable):
 
 def tsvd_resident_lease_open() raises -> Int:
     return fitted_lease_open(tsvd_resident_store())
-
-
-def tsvd_resident_stats_words() raises -> List[Int]:
-    return fitted_resident_stats(tsvd_resident_store())
 
 
 def _check_dims(n_rows: Int, n_features: Int, n_components: Int, who: String) raises:

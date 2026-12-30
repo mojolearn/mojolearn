@@ -28,11 +28,6 @@ def astro_where(name: String) -> String:
     return "mojolearn.astro." + name
 
 
-def astro_scalar_word(x: Float64) -> Float32:
-    """A Python int or float given for an input: its one float32 word."""
-    return Float32(x)
-
-
 def astro_positive(x: Float64, what: String, where: String) raises -> Float64:
     if not (x > 0.0):
         raise Error("ValueError: " + where + ": " + what + " must be positive, got " + String(x))

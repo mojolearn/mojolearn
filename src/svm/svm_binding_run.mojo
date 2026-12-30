@@ -25,31 +25,6 @@ def svm_c_rows_run(a: Int, n_rows: Int) raises -> List[Float32]:
     return out^
 
 
-def svm_predict_inputs_run(
-    x_word: Int,
-    n_rows: Int,
-    n_cols: Int,
-    n_support: Int,
-    kernel: Int,
-    dual_word: Int,
-    support_word: Int,
-    mut x: List[Float32],
-    mut dual: List[Float32],
-    mut support: List[Float32],
-) raises:
-    """The predict's host copies: X, and with support vectors the duals and
-    (except kernel='precomputed') the support rows."""
-    x = read_f32(x_word, max(0, n_rows * n_cols))
-    if n_support > 0:
-        var dp = f32_ptr(dual_word)
-        var smp = f32_ptr(support_word)
-        dual = read_f32(Int(dp), max(0, n_support))
-        if kernel != 4:
-            # kernel='precomputed' (4) reads no support rows: X is the
-            # cross-kernel and the caller passes no support matrix.
-            support = read_f32(Int(smp), max(0, n_support * n_cols))
-
-
 def svc_fit_store_run(
     res: SvcFitOutputs,
     dp: MutPointer[Float32, MutUntrackedOrigin],

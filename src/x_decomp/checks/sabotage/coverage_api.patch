@@ -90,8 +90,8 @@ diff --git a/x_decomp/api.mojo b/x_decomp/api.mojo
 +    return c
  
  
- def accuracy_run(ya: Int, pa: Int, wa: Int, n: Int) raises -> Tuple[Float64, Float64]:
-@@ -520,4 +550,10 @@
+ def pca_mle_rank_host_run(spa: Int, d: Int, n: Int) raises -> Int:
+@@ -509,4 +539,10 @@
      var has = ska != 0
      var px = _fp(xa)
      var ps = _fp(ska) if has else px

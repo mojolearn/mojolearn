@@ -116,13 +116,6 @@ def opt_matvec(a: PF, rows: Int, cols: Int, x: PF, dst: PF):
 
 
 @always_inline
-def opt_matvec_t(a: PF, rows: Int, cols: Int, y: PF, dst: PF):
-    """dst = A^T y for the row-major rows x cols matrix at `a`: column j folded over the rows ascending."""
-    for j in range(cols):  # small-loop(over the columns of one small matrix)
-        dst[j] = opt_dot_strided(a + j, cols, y, rows)
-
-
-@always_inline
 def opt_cholesky(a: PF, n: Int) -> Bool:
     """In place: the lower triangle of the symmetric n x n row-major matrix at `a` becomes its Cholesky factor
     (pmx/words.mojo `pmx_cholesky`). False when a pivot is not positive."""

@@ -36,10 +36,6 @@ def bayes_v_at(d: Int) -> Int:
     return d + 4
 
 
-def bayes_ev_at(d: Int) -> Int:
-    return d * d + d + 4
-
-
 def bayes_offset_at(d: Int) -> Int:
     return d * d + 2 * d + 4
 

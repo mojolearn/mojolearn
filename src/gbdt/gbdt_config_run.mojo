@@ -295,15 +295,6 @@ def gbdt_fit_words(config: GbdtConfig, n_rows: Int, n_features: Int, n_flags: In
     return w^
 
 
-#: The float slots of the fixed layout (the rest are integers): what
-#: `gbdt_inspect` hands back as Python floats.
-def gbdt_slot_is_float(index: Int) -> Bool:
-    if index >= GBDT_FIXED_SLOTS:
-        return True
-    return (index == 7 or index == 8 or (index >= 11 and index <= 15) or index == 18 or index == 19
-            or index == 21 or index == 25)
-
-
 def gbdt_pad_tail(mut words: GbdtWords):
     """The slots past the class weights padded to their three defaults
     (`[-1.0, -1.0, 1.0][len(tail):]`), so a later slot lands in place."""

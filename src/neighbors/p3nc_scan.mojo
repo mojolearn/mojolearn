@@ -14,48 +14,13 @@ result or refusal changes. The finiteness scan is the shared
 fix-c1-c2-parallel-finite, 0.8.66 regression C2): it runs on the host before
 the upload, so its threads are host threads and touch no device state.
 """
-from std.math import floor
-from std.memory import bitcast
 from core.host_finite_scan import host_all_finite_f32
 
 comptime _P3NC_F32P = MutPointer[Float32, MutUntrackedOrigin]
-comptime _P3NC_F64P = MutPointer[Float64, MutUntrackedOrigin]
 
 
 # TOMBSTONE: p3nc_all_finite_f32 (a second name for the one finiteness scan) deleted 2026-11-08 by lane consol-a0-admission; code recoverable at ef4bce3a7e.
 # Restore: experiments/removed/A0_ADMISSION_HELPERS.patch. Callers read core/host_finite_scan.mojo `host_all_finite_f32`.
-
-
-def p3nc_widen_f32_f64(sp: _P3NC_F32P, dp: _P3NC_F64P, n: Int):
-    """`dp[i] = Float64(sp[i])` for `i` in `[0, n)` (exact)."""
-    var i = 0
-    var body = n - (n % 8)
-    while i < body:
-        var v = sp.unsafe_load[width=8](i)
-        dp.unsafe_store[width=8](i, v.cast[DType.float64]())
-        i += 8
-    while i < n:
-        dp.unsafe_store(i, sp.unsafe_load(i).cast[DType.float64]())
-        i += 1
-
-
-comptime P3NC_REAL_OK = 0
-comptime P3NC_REAL_NONFINITE = 1
-comptime P3NC_REAL_CONTINUOUS = 2
-
-
-def p3nc_real_labels(values: List[Float64], classifier: Bool) -> Int:
-    """The label walk's verdict on real labels in C order: the first
-    non-finite label is P3NC_REAL_NONFINITE, else (for a classifier) a
-    non-integral one P3NC_REAL_CONTINUOUS, else P3NC_REAL_OK; each label is
-    tested in the walk's order (finite, then integral)."""
-    for i in range(len(values)):  # native label check: one pass over copied label words
-        var v = values[i]
-        if (bitcast[DType.uint64](v) & UInt64(0x7FF0000000000000)) == UInt64(0x7FF0000000000000):
-            return P3NC_REAL_NONFINITE
-        if classifier and floor(v) != v:
-            return P3NC_REAL_CONTINUOUS
-    return P3NC_REAL_OK
 
 
 comptime _P3NC_I32P = MutPointer[Int32, MutUntrackedOrigin]

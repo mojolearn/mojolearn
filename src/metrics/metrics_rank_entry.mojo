@@ -53,12 +53,8 @@ answer. A refusal is the native error sink's text, the public words.
 from std.memory import bitcast
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.native_resolve import (
-    native_resolve_word, native_resolve_check, NATIVE_FAMILY_METRICS_RANKING, NATIVE_RESOLVE_UNKNOWN,
-)
 from core.admitted_ids import admitted_codes_in_range
 from core.admitted_values import admitted_values_finite, admitted_weights_word, admitted_weights_refuse
-from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.arena_prog_run import MetricRoute
 from metrics.metrics_exp_rank_run import (
     rank_request_run, RK_PROGRAMS, RK_BRIER, RK_D2_LOG, RK_D2_BRIER, RK_HINGE, RK_DCG, RK_NDCG, RK_COVERAGE,
@@ -221,18 +217,3 @@ def metrics_rank_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     except problem:
         native_descriptor_report(problem, context, sink)
         return 1
-
-
-def metrics_rank_resolve(abi: Int, family: Int, mode: Int, vendor: Int, operations: Int,
-                         image_vendor: Int) -> Int:
-    """The family's row of an image's exported C resolver (core/native_resolve.mojo):
-    `metrics_rank_entry_v1` as a pointer word for NATIVE_FAMILY_METRICS_RANKING
-    at this image's tier and `image_vendor`, a refusal word for that family
-    otherwise, NATIVE_RESOLVE_UNKNOWN for another family."""
-    if family != NATIVE_FAMILY_METRICS_RANKING:
-        return NATIVE_RESOLVE_UNKNOWN
-    var admitted = native_resolve_check(abi, mode, vendor, operations, Int(GLOBAL_NUMERIC_MODE), image_vendor,
-                                        METRICS_RANK_OPERATION_COUNT)
-    if admitted != 1:
-        return admitted
-    return native_resolve_word(metrics_rank_entry_v1)

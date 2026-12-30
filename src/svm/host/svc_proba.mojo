@@ -28,7 +28,6 @@ from std.memory import bitcast
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count, host_predict_task_count_work
 from core.shuffle_iterator import FeistelBijection
-from core.soft_f64 import sf64_log
 from svm.impl.svc_rows import (
     EPI_BINARY_CODES,
     EPI_LOG_PROBA,
@@ -56,7 +55,6 @@ from svm.impl.svc_rows import (
     platt_solve,
     platt_terms,
     shuffle_seed32,
-    sp_exp,
     tree_sum_sf64,
 )
 
@@ -249,11 +247,3 @@ def host_splitmix_perm(oa: Int, count: Int, seed_lo: Int, seed_hi: Int):
     var lo = UInt64(seed_lo) & UInt64(0xFFFFFFFF)
     var hi = UInt64(seed_hi) & UInt64(0xFFFFFFFF)
     shuffle_perm(count, (hi << 32) | lo, I32P(unsafe_from_address=oa))
-
-
-def host_portable_math(ia: Int, oa: Int, count: Int, w: Int):
-    """`sp_exp` (w 0) or `sf64_log` (w 1) over `count` float64 words."""
-    var ip = U64P(unsafe_from_address=ia)
-    var op = U64P(unsafe_from_address=oa)
-    for i in range(count):
-        op[i] = sp_exp(ip[i]) if w == 0 else sf64_log(ip[i])

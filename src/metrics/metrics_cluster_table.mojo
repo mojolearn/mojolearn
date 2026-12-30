@@ -47,7 +47,8 @@ CLUSTER_OP_MI_COUNTS (mutual_info_score's contingency=): a [counts (k x k int32)
 Two-phase operations (lane XG-A, wave 7b; w6-audit-gil-window-RESULT.md "MOVED not fixed", option (a)). The
 by-name exports these five operations replaced copied their inputs (`_load_f32` / `read_f32`, `_load_i32` /
 `read_i32`) with the GIL HELD and computed with it released; a one-call operation makes those copies inside the
-caller's release, so a borrowed input (the caller's own float32 array) was read released. The doors now call:
+caller's release, so a borrowed input (the caller's own float32 array) was read released. The operations stay in the
+table (their typed runs had no caller once those doors left: the C function entries hold no GIL and run the one call):
 CLUSTER_OP_LOAD with the GIL held: a [first input, second input, handle out (one Int word)], p [target (SILHOUETTE,
   KL_DIVERGENCE, TRUSTWORTHINESS, ROC_AUC or PR_CURVE), then the target's own p words, padded with 0 to 6 (lane R3-FUN; was 5)]; the
   image's body makes exactly the copies (and, before them, the checks) the target's body makes, in its order, into
@@ -350,61 +351,6 @@ def cluster_pr_curve_run(entry: EntryRef, flags: Int, scores: Int, n: Int, preci
     var p: Array[Int, 3] = [n, 0, 0]
     var f: Array[Float64, 1] = [0.0]
     return entry_ref_call(entry, CLUSTER_OP_PR_CURVE, a, p, f)
-
-
-def cluster_load_run(entry: EntryRef, target: Int, first: Int, second: Int, w0: Int, w1: Int, w2: Int, w3: Int,
-                     w4: Int, w5: Int = 0) raises -> Int:
-    """THE TYPED LOAD of a two-phase call (CLUSTER_OP_LOAD; lane XG-A, wave 7b): called with the GIL HELD, as the
-    by-name exports made these copies. `w0 .. w5` are the target's p words (padded with 0; `w5` lane R3-FUN, for
-    PRF). Answers the handle (0 only from the host image's CONFUSION, which copies nothing); a refusal raises and
-    leaves nothing allocated. The caller owes one `cluster_free_run` per nonzero handle."""
-    var handle: Array[Int, 1] = [0]
-    var a: Array[Int, 3] = [first, second, Int(handle.unsafe_ptr())]
-    var p: Array[Int, 7] = [target, w0, w1, w2, w3, w4, w5]
-    var f: Array[Float64, 1] = [0.0]
-    _ = entry_ref_call(entry, CLUSTER_OP_LOAD, a, p, f)
-    var word = handle[0]
-    _ = handle
-    return word
-
-
-def cluster_loaded_run(entry: EntryRef, handle: Int, out0: Int, out1: Int, out2: Int) raises -> Int:
-    """THE TYPED RUN on a handle (CLUSTER_OP_ON_LOADED): the target's computation over the handle's copies, called
-    with the GIL released; its outputs at out0 .. out2 (module note); answers what the target answers. The
-    handle stays allocated (freed by `cluster_free_run`)."""
-    var a: Array[Int, 4] = [handle, out0, out1, out2]
-    var p: Array[Int, 1] = [0]
-    var f: Array[Float64, 1] = [0.0]
-    return entry_ref_call(entry, CLUSTER_OP_ON_LOADED, a, p, f)
-
-
-def cluster_value_loaded_run(entry: EntryRef, handle: Int) raises -> Float64:
-    """`cluster_loaded_run` for KL_DIVERGENCE and TRUSTWORTHINESS: the one float64 answer, as
-    `cluster_scalar_run` and the one-call TRUSTWORTHINESS answer it. GIL released by the caller."""
-    var value: Array[Float64, 1] = [0.0]
-    _ = cluster_loaded_run(entry, handle, Int(value.unsafe_ptr()), 0, 0)
-    var answer = value[0]
-    _ = value
-    return answer
-
-
-def cluster_silhouette_loaded_run(entry: EntryRef, handle: Int, scores: Int) raises -> Float64:
-    """`cluster_loaded_run` for SILHOUETTE: the rows' float32 coefficients at `scores`, their mean answered, as
-    the one-call SILHOUETTE answers it. GIL released by the caller."""
-    var mean: Array[Float64, 1] = [0.0]
-    _ = cluster_loaded_run(entry, handle, scores, Int(mean.unsafe_ptr()), 0)
-    var value = mean[0]
-    _ = mean
-    return value
-
-
-def cluster_free_run(entry: EntryRef, handle: Int) raises:
-    """CLUSTER_OP_FREE: the handle `cluster_load_run` answered, released (after the run, and on every refusal
-    between the load and the run's end)."""
-    var a: Array[Int, 3] = [handle, 0, 0]
-    var p: Array[Int, 3] = [0, 0, 0]
-    var f: Array[Float64, 1] = [0.0]
-    _ = entry_ref_call(entry, CLUSTER_OP_FREE, a, p, f)
 
 
 def cluster_confusion_run(entry: EntryRef, truth: Int, pred: Int, n: Int, k: Int, normalization: Int,

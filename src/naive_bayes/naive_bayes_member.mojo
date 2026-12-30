@@ -405,12 +405,6 @@ def naive_bayes_kind_published(kind: Int) -> Bool:
     return kind >= NB_KIND_GAUSSIAN and kind <= NB_KIND_CATEGORICAL
 
 
-def nb_route_gathers(flags: Int) -> Bool:
-    """The route gathers a row index on the device (MEMBER_CAN_ROW_INDEX):
-    the public door's test before it hands a fold as its base and index."""
-    return _route_gathers(flags)
-
-
 def _capabilities(flags: Int) -> Int:
     # No MEMBER_CAN_TEST_ROWS, for all four kinds (read 2026-11-21): the
     # stage kernels these programs run (x_prep/stats.mojo, x_prep/blocked.mojo,

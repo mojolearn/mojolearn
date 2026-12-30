@@ -39,7 +39,7 @@ No launch, allocation or Python here: every body inlines into its host task and 
 """
 from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_HALF, D64_TWO, D64_NAN, dadd, dsub, dmul, ddiv, dsqrt, dexp, dlog, dlt, dle, dgt,
-    deq, dneg, dabs, disnan, dfrom_int, dfrom_f32, dcanon,
+    deq, dneg, dabs, disnan, dfrom_int, dcanon,
 )
 from core.soft_f64 import sf64_to_f32
 from cholesky.chol_cell import chol_backward_d64, chol_forward_d64
@@ -49,12 +49,6 @@ comptime IP = MutPointer[Int32, MutAnyOrigin]
 comptime FP = MutPointer[Float32, MutAnyOrigin]
 #: neuroCombat's `it_sol` convergence threshold
 comptime COMBAT_CONV_WORD = UInt64(0x3F1A36E2EB1C432D)   # 1e-4
-
-
-@always_inline
-def f32_word_body(i: Int, src: FP, dst: DP):
-    """Element i of a float32 table as its exact binary64 word."""
-    dst[i] = dfrom_f32(src[i])
 
 
 @always_inline

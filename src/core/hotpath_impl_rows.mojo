@@ -357,36 +357,8 @@ def normal_init_f32(
 # Restore: git apply experiments/removed/adam_hyper_f64.patch
 
 
-def first_seen_i32(codes_addr: Int, rows: Int, kk: Int, enc_addr: Int, counts_addr: Int) raises -> Int:
-    """Renumber int32 class codes by first appearance; returns the number of
-    classes present."""
-    if rows < 0 or kk < 1:
-        raise Error("first_seen_i32: n >= 0, k >= 1")
-    var cp = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=codes_addr)
-    var ep = _ptr[DType.int32](enc_addr)
-    var np = _ptr[DType.int64](counts_addr)
-    var rank = List[Int](length=kk, fill=-1)
-    var m = 0
-    var bad = False
-    for j in range(kk):
-        np.unsafe_store(j, 0)
-    for i in range(rows):
-        var c = Int(cp.unsafe_load(i))
-        if c < 0 or c >= kk:
-            bad = True
-            break
-        if rank[c] < 0:
-            rank[c] = m
-            m += 1
-        ep.unsafe_store(i, Int32(rank[c]))
-        np.unsafe_store(rank[c], np.unsafe_load(rank[c]) + 1)
-    if bad:
-        raise Error("first_seen_i32: code out of range")
-    return m
-
-
 def first_seen_rank_i32(codes_addr: Int, rows: Int, kk: Int, counts_addr: Int, rank_addr: Int) raises -> Int:
-    """`first_seen_i32` without the renumbered codes (lane vdf-scope-split,
+    """int32 class codes ranked by first appearance (lane vdf-scope-split,
     the host column of the stored-code form MH_FIRST_SEEN_RES): the k int64
     class sizes in first-seen order to `counts_addr` and, when `rank_addr`
     is not null, the k int32 words rank_of[c], the first-seen position of
@@ -395,8 +367,7 @@ def first_seen_rank_i32(codes_addr: Int, rows: Int, kk: Int, counts_addr: Int, r
     puts it). Returns the number of classes present.
 
     Serial by nature: a code's position depends on every row before it (the
-    device column finds each code's first row in parallel and sorts them).
-    The pass is `first_seen_i32`'s own, without its n-word write."""
+    device column finds each code's first row in parallel and sorts them)."""
     if rows < 0 or kk < 1:
         raise Error("first_seen_i32: n >= 0, k >= 1")
     var cp = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=codes_addr)

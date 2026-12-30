@@ -156,21 +156,6 @@ def nlme_fit_criteria(ofv: Float64, n_obs: Int, p_est: Int) -> NlmeCriteria:
                         m2ll + identical_mul64(Float64(p_est), identical_log64(Float64(n_obs))))
 
 
-def saem_copy_words(dst_address: Int, src_address: Int, n: Int):
-    """n float64 words from `src_address` to `dst_address` (parallel chunks). bindings/nlme_saem_unpack.mojo
-    `_m64`'s copy."""
-    var p = _F64P(unsafe_from_address=dst_address)
-    var src = _F64P(unsafe_from_address=src_address)
-    var tasks = max(1, host_predict_task_count_work(n, n))  # the host's task count (perf-audit-12: was capped at 64)
-    var chunk = (n + tasks - 1) // tasks
-
-    def task(t: Int) {imm p, imm src, imm chunk, imm n}:
-        for i in range(t * chunk, min(n, t * chunk + chunk)):  # driver-loop: over one chunk's words (parallel chunks)
-            p[i] = src[i]
-
-    host_parallelize(task, tasks)
-
-
 def saem_rows_words(dst_address: Int, src_address: Int, rows: Int, width: Int):
     """(rows, width) float32 of the first `width` words of each MQ-word row (parallel chunks of rows).
     bindings/nlme_saem_unpack.mojo `_r32`'s copy."""

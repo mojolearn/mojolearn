@@ -47,7 +47,6 @@ from core.fitted_resident_store import (
     fitted_lease_open,
     fitted_lease_close,
     fitted_resident_view,
-    fitted_resident_stats,
 )
 # TOMBSTONE: check_finite_device on the resident query (the synchronising first-non-finite scan, DEVIATION 636 text) removed 2026-11-09 by lane a7a-device-x-svm-gp-krr: the query's finite word rides back with the decisions (core/device_query_x.mojo). Never reached main: recoverable at 5b5490960d.
 from model_selection.device_query_x import DeviceQueryX, resident_query_x, resident_query_x_done
@@ -105,10 +104,6 @@ struct SvmResidentLeaseTier[MODE: Int](Movable, Writable):
 
 def svm_resident_lease_open() raises -> Int:
     return fitted_lease_open(svm_resident_store())
-
-
-def svm_resident_stats_words() raises -> List[Int]:
-    return fitted_resident_stats(svm_resident_store())
 
 
 def _svm_resident_decide(

@@ -17,7 +17,7 @@ from x_decomp.kit import mat_from
 from x_decomp.mcd import fast_mcd, fast_mcd_groups, mcd_plan_check
 from x_decomp.lda_online import lda_online_pass
 from x_decomp.moves import (
-    F64Ptr, accuracy, argmin_all, dsum_sq_host, gather, move_host, order_f, select_smallest,
+    F64Ptr, argmin_all, dsum_sq_host, gather, move_host, order_f, select_smallest,
     topn_desc,
 )
 from x_decomp.tsqr_core import TS_MAX_N
@@ -518,16 +518,6 @@ def argmin_all_run(xa: Int, n: Int, da: Int) raises -> Int:
     if n <= 0:
         return 0
     return argmin_all(_fp(xa), n, _fp(da))
-
-
-def accuracy_run(ya: Int, pa: Int, wa: Int, n: Int) raises -> Tuple[Float64, Float64]:
-    """`accuracy_py`'s typed entry: (matches, total); wa = 0 unweighted."""
-    var weighted = wa != 0
-    if n <= 0:
-        return (Float64(0), Float64(0))
-    var pw = _dp(wa) if weighted else _dp(ya)
-    var r = accuracy(_dp(ya), _ip(pa), pw, weighted, n)
-    return r
 
 
 def pca_mle_rank_host_run(spa: Int, d: Int, n: Int) raises -> Int:

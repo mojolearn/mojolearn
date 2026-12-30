@@ -990,13 +990,6 @@ def h5_attributes(mut f: H5File, o: H5Object) raises -> List[H5Attr]:
     return out^
 
 
-def h5_attribute(mut f: H5File, o: H5Object, name: String) raises -> Int:
-    """The index in h5_attributes(o) of the attribute `name`, -1 when `o` has none (callers list once and look up by
-    this index; see h5_find_attr)."""
-    var attrs = h5_attributes(f, o)
-    return h5_find_attr(attrs, name)
-
-
 def h5_find_attr(attrs: List[H5Attr], name: String) -> Int:
     for k in range(len(attrs)):  # small-loop(one object's attributes)
         if attrs[k].name == name:

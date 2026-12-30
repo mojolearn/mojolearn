@@ -224,11 +224,6 @@ def nlme_mz(k: Int) -> Int:
     return k + MC + MQ
 
 
-@always_inline
-def nlme_w_fez(k: Int) -> Int:
-    return W_FZ + nlme_mz(k)
-
-
 comptime WS_STRIDE3 = 144   # the per-record scratch stride at width MK3
 
 

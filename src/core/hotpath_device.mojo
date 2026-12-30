@@ -1422,25 +1422,11 @@ def _first_rank_kernel(order: _U32, k: Int32, cnt: _I32, rank_of: _I32, counts: 
         _ = Atomic[Int32].fetch_add(status.unsafe_offset(1), Int32(1))
 
 
-def device_first_seen_i32(
-    ctx: DeviceContext, codes_addr: Int, n: Int, k: Int, enc_addr: Int, counts_addr: Int,
-) raises -> Int:
-    """`first_seen_i32` (`1 <= n <= HPD_MAX_N`, `k >= 1`) over the n host
-    codes at `codes_addr`: the codes go up and `device_first_seen_on` runs.
-    The classes present, or -1 when a code is out of range (nothing
-    written)."""
-    var d_codes = ctx.enqueue_create_buffer[DType.int32](n)
-    ctx.enqueue_copy(dst_buf=d_codes, src_ptr=_I32(unsafe_from_address=codes_addr))
-    var m = device_first_seen_on(ctx, Int(d_codes.unsafe_ptr()), n, k, enc_addr, counts_addr, 0)
-    _ = d_codes^  # the device address above is not an owner
-    return m
-
-
 def device_first_seen_on(
     ctx: DeviceContext, codes: Int, n: Int, k: Int, enc_addr: Int, counts_addr: Int, rank_addr: Int,
 ) raises -> Int:
-    """The body of `device_first_seen_i32` over the n int32 codes at DEVICE
-    address `codes` (lane vdf-scope-split: the host shell's upload, or a
+    """The classes renumbered by first appearance (`1 <= n <= HPD_MAX_N`, `k >= 1`) over the n int32 codes at DEVICE
+    address `codes` (lane vdf-scope-split: a
     stored code block of the model-selection store, whose context `ctx`
     is). Writes the k int64 class sizes in first-seen order to the host
     `counts_addr`; when `rank_addr` is not null the k int32 words rank_of[c]

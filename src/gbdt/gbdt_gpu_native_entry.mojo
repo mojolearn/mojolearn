@@ -32,7 +32,6 @@ from gbdt.estimator import (
 )
 from gbdt.resident_model import (
     ResidentGbdtModel,
-    gbdt_resident_info,
     gbdt_resident_release,
 )
 from gbdt.mojolearn_gbdt_run import (
@@ -179,20 +178,6 @@ def _gbdt_registry_release(handle: Int) raises:
         _gbdt_unlock(word)
         raise error^
     _gbdt_unlock(word)
-
-
-def _gbdt_registry_info(handle: Int) raises -> List[Int]:
-    """The registry's info words under its lock word. GIL-free."""
-    var word = _gbdt_lock_word()
-    _gbdt_lock(word)
-    var info: List[Int]
-    try:
-        info = gbdt_resident_info(handle)
-    except error:
-        _gbdt_unlock(word)
-        raise error^
-    _gbdt_unlock(word)
-    return info^
 
 
 def gbdt_resident_predict_native(h: Int, x_address: Int, n_rows: Int, addr: Int, mode: Int,

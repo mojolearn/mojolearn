@@ -4,8 +4,7 @@
 requests of `IVFPQIndex.fit`, `IVFSQIndex.fit`, `IVFRaBitQIndex.fit` and
 `CagraIndex.fit`, each one call of the image's ANN operations table
 (core/neighbors_entry_table_ann.mojo, operations 10 to 15) through the entry
-the door resolved once at UNPACK from the image's key, and the release of a
-resident handle through its minting image's entry. Typed Mojo only, no Python import: the boundary
+the member's route names. Typed Mojo only, no Python import: the boundary
 (bindings/ann_fit_ops_native_door.mojo) unpacks, calls these and packs, and
 holds the interpreter lock rule. No arithmetic lives here; the bodies are
 the table entries'.
@@ -15,34 +14,14 @@ the call. The address and word lists of one call are the export's lists,
 word for word (a handful of words per fit; nothing per query).
 """
 from core.native_descriptor_abi import NativeDescriptorCall
-from neighbors.neighbors_entry_table import NeighborsEntryKey
 from x_ann.neighbors_entry_table_ann import (
     ANN_OP_IVF_PQ_BUILD, ANN_OP_IVF_PQ_BUILD_RESIDENT, ANN_OP_IVF_SQ_BUILD, ANN_OP_IVF_RABITQ_BUILD,
-    ANN_OP_CAGRA_BUILD, ann_build_call, ann_index_release_call, ann_pq_register_built_call,
+    ANN_OP_CAGRA_BUILD, ann_build_call, ann_pq_register_built_call,
 )
 
 #: `ann_pq_fit_resident_run`'s answer of an image that keeps no resident
 #: fit (tickets start at 1): nothing was built.
 comptime ANN_NO_TICKET = 0
-
-
-def ann_on_device(key: NeighborsEntryKey) -> Bool:
-    """Whether the image is a GPU image (vendor word 0 is the CPU column)."""
-    return key.vendor > 0
-
-
-def ann_borrowed(minter: NeighborsEntryKey, own: NeighborsEntryKey) -> Bool:
-    """Whether a resident handle minted by the image `minter` is BORROWED by
-    an estimator whose device image is `own`: the two are different DEVICE
-    columns (one the CPU column, the other a GPU image). Two images of one
-    device (identical and fast) are never borrowed from each other."""
-    return ann_on_device(minter) != ann_on_device(own)
-
-
-def ann_release_run(entry: NativeDescriptorCall, handle: Int) raises:
-    """Release the resident index `handle` in the image that minted it.
-    GIL held by the caller (the resident registry)."""
-    ann_index_release_call(entry, handle)
 
 
 @fieldwise_init

@@ -32,7 +32,7 @@ from model_selection.msel_helpers_host import (
     msel_group_fold_perm_check, msel_gather_host_run,
 )
 from core.hotpath_device import (
-    HPD_MAX_N, device_arange_skip_i64, device_count_mask_u8, device_first_seen_i32,
+    HPD_MAX_N, device_arange_skip_i64, device_count_mask_u8,
     device_kfold_ids, device_mask_from_indices_u8, device_select_fold_i64, device_select_folds_i64,
     device_select_mask_u8_i64, device_stratified_fold_ids,
     device_first_seen_on, device_strat_fold_assign_res, device_select_folds_on, device_stratified_fold_ids_on,
@@ -43,7 +43,7 @@ from core.hotpath_impl import (
     select_fold_i64, select_mask_u8_i64,
 )
 from core.hotpath_impl_rows import (
-    bincount_i64, first_seen_i32, first_seen_rank_i32, group_class_counts_i32, strat_fold_assign_i32,
+    bincount_i64, first_seen_rank_i32, group_class_counts_i32, strat_fold_assign_i32,
 )
 from core.label_device_steps import LABELS_DEVICE_BASE, LABELS_DEVICE_ELEM, LABELS_DEVICE_CONTEXT
 from core.labels_native_api import LabelsGatherRequest
@@ -178,21 +178,6 @@ def leave_range_i64_device_run(rows: Int, a: Int, b: Int, ra: Int, ta: Int) rais
                 device_arange_skip_i64(ctx, ra, 0, rows - held, a, held)
             return held
     return leave_range_i64(rows, a, b, ra, ta)
-
-
-def first_seen_i32_device_run(ca: Int, rows: Int, kk: Int, ea: Int, na: Int) raises -> Int:
-    """`first_seen_i32` on the device; a code out of range reruns the host
-    run, which raises."""
-    comptime if MSEL_HPDEV_FOLDS:
-        if (
-            rows >= 1 and rows <= HPD_MAX_N and kk >= 1 and kk <= HPD_MAX_N
-            and ca != 0 and ea != 0 and na != 0
-        ):
-            var ctx = process_ctx[LABELS_DEVICE_CONTEXT]()
-            var m = device_first_seen_i32(ctx, ca, rows, kk, ea, na)
-            if m >= 0:
-                return m
-    return first_seen_i32(ca, rows, kk, ea, na)
 
 
 # TOMBSTONE: strat_fold_assign_i32 export (dead export: no caller since lane vdf-scope-split moved the splitters to the stored-code MH_STRAT_FOLD_ASSIGN_RES) deleted 2026-11-24 by lane vdf2-native; code recoverable at 2da8727c02.

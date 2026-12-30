@@ -70,12 +70,8 @@ no positive class).
 """
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.native_resolve import (
-    native_resolve_word, native_resolve_check, NATIVE_FAMILY_METRICS_CURVES, NATIVE_RESOLVE_UNKNOWN,
-)
 from core.admitted_ids import admitted_codes_in_range
 from core.admitted_values import admitted_values_finite, admitted_weights_word, admitted_weights_refuse
-from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.arena_prog_run import MetricRoute
 from core.device_lent import lent_home
 from core.device_write import on_device
@@ -243,18 +239,3 @@ def metrics_curve_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     except problem:
         native_descriptor_report(problem, context, sink)
         return 1
-
-
-def metrics_curve_resolve(abi: Int, family: Int, mode: Int, vendor: Int, operations: Int,
-                          image_vendor: Int) -> Int:
-    """The family's row of an image's exported C resolver (core/native_resolve.mojo):
-    `metrics_curve_entry_v1` as a pointer word for NATIVE_FAMILY_METRICS_CURVES
-    at this image's tier and `image_vendor`, a refusal word for that family
-    otherwise, NATIVE_RESOLVE_UNKNOWN for another family."""
-    if family != NATIVE_FAMILY_METRICS_CURVES:
-        return NATIVE_RESOLVE_UNKNOWN
-    var admitted = native_resolve_check(abi, mode, vendor, operations, Int(GLOBAL_NUMERIC_MODE), image_vendor,
-                                        METRICS_CURVE_OPERATION_COUNT)
-    if admitted != 1:
-        return admitted
-    return native_resolve_word(metrics_curve_entry_v1)

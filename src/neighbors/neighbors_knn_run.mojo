@@ -102,20 +102,8 @@ def knn_refuse_algorithm(algorithm_repr: String) raises:
 # ------------------------------------------------------------------ metric
 
 
-#: `sorted(_METRIC_TABLE)` joined by ", ": the refusals' "Implemented:" list.
-comptime KNN_METRIC_NAMES: StaticString = "braycurtis, canberra, chebyshev, cityblock, correlation, cosine, euclidean, haversine, inner_product, jaccard, jensenshannon, l1, l2, linf, lp, manhattan, minkowski, minmax, sqeuclidean, tanimoto, taxicab"
 #: `sorted(_RBC_METRIC_TABLE)` joined by ", ": the ball cover's admitted list.
 comptime KNN_RBC_METRIC_NAMES: StaticString = "chebyshev, cityblock, euclidean, l1, l2, linf, lp, manhattan, minkowski, taxicab"
-
-
-def knn_metric_resolve(cls_name: String, key: String, metric_repr: String) raises -> Int:
-    """The brute-force `DistanceType` of the lower-cased name `key`, or the
-    refusal by name."""
-    var value = knn_metric_code(key)
-    if value >= 0:
-        return value
-    knn_refuse_metric_unknown(cls_name, metric_repr, String(KNN_METRIC_NAMES))
-    return -1
 
 
 def knn_rbc_metric_resolve(cls_name: String, key: String, metric_repr: String) raises -> Int:
