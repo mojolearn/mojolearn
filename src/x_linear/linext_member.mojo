@@ -319,47 +319,52 @@ def _judged[DEVICE: Bool](predictions: Int, y: Int, sw: Int, n: Int, tn: Int, sq
         return ransac_judge(col, n, tn, squared, thr, mask)
 
 
+def _rows_part(lent: List[MemberHandoff], j: Int, source: Int, rows: List[Int64], width: Int, mut there: List[MemberLeft],
+               mut cursor: Int) raises -> Int:
+    """Where part `j` (X, the targets, the weights) of the rows lies: a slot of `there`, gathered from `lent[j]`, or the
+    host words at `cursor`, which moves past them, taken from the address `source` (0: none)."""
+    if source < 0:
+        return member_left_keep(there, member_handoff_rows(lent[j], rows))
+    if len(lent) > 0:
+        there.append(MemberLeft(MemberHandoff()))  # (the part is a host one, or none)
+    if source == 0:
+        return 0
+    var at = cursor
+    member_fold_take_f32(source, Int(rows.unsafe_ptr()), len(rows), width, at)
+    cursor += 4 * len(rows) * width
+    return at
+
+
 struct RansacRows(Movable):
-    """Some rows of a fit's X, targets and weights, as the clone is fitted on them: `at[j]` where part j lies, a host address
-    or a slot's word (the weights' 0: none). A part in a slot is gathered on the device into a slot of `there`, and no row of
-    it visits the host (lane w1179); a host part is in `words`, X's rows first, then the targets, then the weights."""
-    var at: List[Int]
+    """Some rows of a fit's X, targets and weights, as the clone is fitted on them: `x`, `y` and `sw` where each part lies, a
+    host address or a slot's word (the weights' 0: none). A part in a slot is gathered on the device into a slot of `there`,
+    and no row of it visits the host (lane w1179); a host part is in `words`, X's rows first, then the targets, then the
+    weights. `lent`: the fit's own three slots, adopted once a fit; empty for a fit on host words, whose one allocation here is
+    `words`."""
+    var x: Int
+    var y: Int
+    var sw: Int
     var there: List[MemberLeft]
     var words: List[Float32]
 
-    def __init__(out self, route: DeviceRoute, x: Int, y: Int, sw: Int, rows: List[Int64], n: Int, d: Int, tn: Int) raises:
-        var k = len(rows)
-        var sources: List[Int] = [x, y, sw]
-        var widths: List[Int] = [d, tn, 1]
-        var wide = 0
-        for j in range(3):  # small-loop(X, the targets and the weights)
-            if sources[j] > 0:
-                wide += widths[j]
-        var words = List[Float32](unsafe_uninit_length=k * wide)  # every word written below
+    def __init__(out self, lent: List[MemberHandoff], x: Int, y: Int, sw: Int, rows: List[Int64], d: Int, tn: Int) raises:
+        var wide = (d if x > 0 else 0) + (tn if y > 0 else 0) + (1 if sw > 0 else 0)
+        var words = List[Float32](unsafe_uninit_length=len(rows) * wide)  # every word written below
         var cursor = Int(words.unsafe_ptr())
-        var index = Int(rows.unsafe_ptr())
-        var at = List[Int](length=3, fill=0)
         var there = List[MemberLeft]()
-        for j in range(3):  # small-loop(X, the targets and the weights)
-            if sources[j] < 0:
-                at[j] = member_left_keep(there, member_handoff_rows(
-                    member_handoff_adopt(route, member_word_view(sources[j], n, widths[j])), rows))
-                continue
-            if x < 0:
-                there.append(MemberLeft(MemberHandoff()))  # (the part is a host one, or none)
-            if sources[j] > 0:
-                member_fold_take_f32(sources[j], index, k, widths[j], cursor)
-                at[j] = cursor
-                cursor += 4 * k * widths[j]
-        _ = len(rows)  # read through its address above
-        self.at = at^
+        var x_at = _rows_part(lent, 0, x, rows, d, there, cursor)
+        var y_at = _rows_part(lent, 1, y, rows, tn, there, cursor)
+        var sw_at = _rows_part(lent, 2, sw, rows, 1, there, cursor)
+        self.x = x_at
+        self.y = y_at
+        self.sw = sw_at
         self.there = there^
-        self.words = words^  # a move keeps the words where `at` says
+        self.words = words^  # a move keeps the words where the three addresses say
 
 
 def _nested_fit(slot: _Slot, rows: RansacRows, k: Int, d: Int, tn: Int) raises -> Int:
     """The clone fitted on the rows, whose host words it may borrow; of a slot it keeps nothing."""
-    return nested_regressor_fit(slot[].nested, rows.at[0], rows.at[1], rows.at[2], k, d, tn)
+    return nested_regressor_fit(slot[].nested, rows.x, rows.y, rows.sw, k, d, tn)
 
 
 def _consensus(slot: _Slot) raises -> MemberMatrix:
@@ -408,8 +413,12 @@ def _ransac_nested[DEVICE: Bool](slot: _Slot, route: DeviceRoute, x: Int, y: Int
             thr = ransac_threshold(col, n, tn)
     var predictions = List[Float32](length=0 if x < 0 else n * tn, fill=Float32(0))
     var room = MemberHandoff()
+    var lent = List[MemberHandoff]()  # (the caller's slots: a view of each, which frees none)
     if x < 0:
         room = member_handoff_new(route, n, tn)
+        lent.append(member_handoff_adopt(route, member_word_view(x, n, d)))
+        lent.append(member_handoff_adopt(route, member_word_view(y, n, tn)))
+        lent.append(member_handoff_adopt(route, member_word_view(sw, n, 1)))  # (read where sw is a slot's word alone)
     var predicted = MemberLeft(room^)
     var at = member_x_word(predicted.slot.view()) if x < 0 else Int(predictions.unsafe_ptr())
     var mask = List[Float32]()
@@ -426,7 +435,7 @@ def _ransac_nested[DEVICE: Bool](slot: _Slot, route: DeviceRoute, x: Int, y: Int
         if Float64(skips) > w[6]:
             break
         var rows = ransac_rows(UInt64(Int(w[11])), trials - 1, n, m)
-        var taken = RansacRows(route, x, y, sw, rows, n, d, tn)
+        var taken = RansacRows(lent, x, y, sw, rows, d, tn)
         var state = _nested_fit(slot, taken, m, d, tn)
         try:
             _ = nested_regressor_predict(slot[].nested, state, x, n, d, tn, at)
@@ -455,7 +464,7 @@ def _ransac_nested[DEVICE: Bool](slot: _Slot, route: DeviceRoute, x: Int, y: Int
     for i in range(n):  # small-loop(the consensus rows' numbers, once per fit)
         if mask[i] != 0:
             kept.append(Int64(i))
-    var consensus = RansacRows(route, x, y, sw, kept, n, d, tn)
+    var consensus = RansacRows(lent, x, y, sw, kept, d, tn)
     var model = _nested_fit(slot, consensus, len(kept), d, tn)
     slot[].clear()
     slot[].model = model
