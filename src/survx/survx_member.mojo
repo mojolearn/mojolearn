@@ -150,7 +150,7 @@ from survx.rsf_run import (
 from survx.rsf_words import (
     RSF_OP_GRID, RSF_OP_FIT, RSF_OP_PREDICT, RSF_OP_RESIDENT, RSF_OP_PREDICT_RESIDENT, RSF_OP_OOB, GI_T, GI_LEN, FI_LEN,
     PW_MISSING, QW_MISSING,
-    RUN_RSF_GRID, RGW_N, RGW_Y, RGW_CODES, RGW_TIMES, RGW_INFO, RGW_LEN, RSF_FIT_READS_SLOT_CODES,  # lane w1179
+    RUN_RSF_GRID, RGW_N, RGW_Y, RGW_CODES, RGW_TIMES, RGW_INFO, RGW_LEN,  # lane w1179
 )
 from core.member_device_io import MemberHandoff, member_handoff_columns, member_handoff_home, member_words_view  # lane w1179
 from core.member_predict_dst import member_left_keep
@@ -1375,11 +1375,8 @@ def _rsf_fit(slot: _SlotPtr, call: _CallPtr) raises:
         raise Error("ValueError: " + String(RSF_WHO) + ": y's event field must hold one value per sample ("
             + String(n) + ")")
     # (lane w1179) A y IN A SLOT: its test, its grid and its codes are made there, and the codes stay for the fit
+    # (ensemble/rsf_device.mojo `_up_i32` reads them in their slot)
     var there = call[].y.data < 0
-    comptime if not RSF_FIT_READS_SLOT_CODES:
-        if there:
-            raise Error("NotImplementedError: mojolearn: RandomSurvivalForest does not read a session's tensor as y in this "
-                + "build. Give y as numbers (Session.numpy of the tensor)")
     var ev = List[Float32](unsafe_uninit_length=0 if there else max(n, 1))
     var tm = List[Float32](unsafe_uninit_length=0 if there else max(n, 1))
     var times = List[Float32](unsafe_uninit_length=max(n, 1))

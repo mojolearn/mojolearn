@@ -9,9 +9,10 @@ from core.member_abi import (
     MemberMatrix, member_call, member_call_of, member_call_staged, member_fit_own, member_free, member_new,
     MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_GIL_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_TRANSFORM,
 )
-from core.device_route import DEVICE_CPU
+from core.member_abi import MEMBER_DEVICE_W_FIT, MEMBER_DEVICE_Y_FIT
+from core.device_route import DEVICE_CPU, DeviceRoute
 from core.member_chain import member_step_dtype, member_step_into, member_step_width
-from core.member_device_io import member_word_view
+from core.member_device_io import member_device_x, member_handoff_route, member_word_view
 from core.nested_answer import nested_answer_into
 from core.member_param_aliases import schema_param_of
 from core.member_schema import _truthy
@@ -33,7 +34,7 @@ from core.member_state_drop import member_state_free_made
 from core.member_state_entry import member_state_find, MEMBER_STATE_LIBRARY
 from core.member_state_table import member_state_find_held
 from core.meta_words import META_SEARCH_CLASSIFIER, META_SEARCH_REGRESSOR, MetaAdmitFit, meta_carrier_renews
-from core.nested_regressor import NESTED_FACT_SEARCHES
+from core.nested_regressor import NESTED_FACT_SEARCHES, NESTED_FACT_SLOTS, NESTED_FACT_SLOT_WEIGHTS
 from ensemble.meta_admit import meta_nested_of_handle, meta_nested_release
 from ensemble.meta_admit_named import _estimator_fresh  # a search, admitted again for each fit
 from ensemble.meta_admit_result import _seeded, meta_fitted_clone_shaped, meta_named_state
@@ -170,12 +171,22 @@ def _open(handle: Int, seed: Int) raises -> Int:
     return _STORE.mint(state^)
 
 
+def _slot_facts(mask: Int, route: DeviceRoute) -> Int:
+    """NESTED_FACT_SLOTS and NESTED_FACT_SLOT_WEIGHTS of a clone, by its kind's own bits, where its route has the hand-off
+    store."""
+    if (not member_handoff_route(route) or not member_device_x(mask, MEMBER_OP_FIT)
+            or not member_device_x(mask, MEMBER_OP_PREDICT) or (mask & MEMBER_DEVICE_Y_FIT) == 0):
+        return 0
+    return NESTED_FACT_SLOTS | (NESTED_FACT_SLOT_WEIGHTS if (mask & MEMBER_DEVICE_W_FIT) != 0 else 0)
+
+
 def _facts(slot: NestedRegressorSlot) -> Int:
     ref nested = slot.nested[0]
+    var there = _slot_facts(nested.mask, nested.plan.route)
     if slot.own != 0:
-        return NESTED_FACT_SEARCHES
+        return NESTED_FACT_SEARCHES | there
     var free = (nested.mask & MEMBER_GIL_FREE) != 0 and nested.plan.route.device == DEVICE_CPU
-    var parallel = NESTED_FACT_PARALLEL if free else 0
+    var parallel = (NESTED_FACT_PARALLEL if free else 0) | there
     if nested.name != "LinearRegression":
         return parallel
     var intercept = True
@@ -195,11 +206,11 @@ def _fit(nested: MetaNested, x: Int, y: Int, weights: Int, n: Int, d: Int, t: In
                     + "the calibration itself.")
     var fit = member_new(nested.plan)
     try:
-        fit.x = MemberMatrix(x, n, d)
+        fit.x = member_word_view(x, n, d)
         if y != 0:  # (0: a transformer, fitted on X alone)
-            fit.y = MemberMatrix(y, n, t)
+            fit.y = member_word_view(y, n, t)
         if weights != 0:
-            fit.weights = MemberMatrix(weights, n, 1)
+            fit.weights = member_word_view(weights, n, 1)
         member_fit_own(nested.plan, fit)
         _ = member_call(nested.plan.member, MEMBER_OP_FIT, fit)
     except error:
@@ -213,7 +224,7 @@ def _fit_searched(slot: _Slot, x: Int, y: Int, weights: Int, n: Int, d: Int, t: 
     estimator is (ensemble/meta_admit_named.mojo `_estimator_fresh`). The holder's call holds the process lock: its mask
     says so (x_linear/linext_member.mojo `_linext_member`, causal/causal_member.mojo `_capabilities`)."""
     var labels = MetaAdmitFit()  # (a regressor's targets are encoded nowhere)
-    var targets = MemberMatrix(y, n, t) if y != 0 else MemberMatrix()  # (a featurizer's: X alone)
+    var targets = member_word_view(y, n, t) if y != 0 else MemberMatrix()  # (a featurizer's: X alone)
     var fresh = _estimator_fresh(slot[].own, targets, 0, n, d, List[String](), List[SchemaValue](), slot[].owner, labels)
     var state = 0
     try:

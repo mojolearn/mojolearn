@@ -86,8 +86,6 @@ comptime RSF_GRID_REFUSED = -1
 comptime RSF_GRID_CENSORED = -2
 
 # ------------------------------------------------------------------------------------------------ fit
-#: whether the device fit reads its class codes in a hand-off slot (ensemble/rsf_device.mojo `_up_i32`)
-comptime RSF_FIT_READS_SLOT_CODES = False
 comptime FW_N = 0
 comptime FW_D = 1
 comptime FW_SLOTS = 2
