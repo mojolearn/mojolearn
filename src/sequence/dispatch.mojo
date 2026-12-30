@@ -285,6 +285,8 @@ from sequence.prophet import (
 )
 # lane w1116: the Prophet objective's gradient at given parameters (the same 7780..7789 range)
 from sequence.prophet import OP_PROPHET_SLOPE, OP_PROPHET_GROWTH_SLOPE, op_prophet_slope, op_prophet_growth_slope
+# lane w1180: what a Prophet fit asks of times that lie on the device (the same range)
+from sequence.prophet import OP_PROPHET_DAY_MARKS, OP_PROPHET_MARKS_FOLD, op_prophet_day_marks, op_prophet_marks_fold
 # lane w1026: the backward of a table of distances (autograd/pair_adjoint_ops.mojo), 7790..7809
 from autograd.pair_adjoint_ops import OP_PAJ_FIRST, OP_PAJ_LAST, apply_pair_adjoint
 # lane w1026: a rule's elementwise operations in float64 (autograd/wide_ops.mojo), 7810..7829
@@ -987,6 +989,10 @@ def apply[OP: Int](t: Int, a: Args):
             op_prophet_slope(t, a)
         elif OP == OP_PROPHET_GROWTH_SLOPE:
             op_prophet_growth_slope(t, a)
+        elif OP == OP_PROPHET_DAY_MARKS:
+            op_prophet_day_marks(t, a)
+        elif OP == OP_PROPHET_MARKS_FOLD:
+            op_prophet_marks_fold(t, a)
     # the backward of a table of distances (autograd/pair_adjoint_ops.mojo), 7790..7809, after every other range
     elif OP >= OP_PAJ_FIRST and OP <= OP_PAJ_LAST:
         comptime assert OP_PAJ_FIRST > OP_PGR_LAST, "pair adjoint opcode range overlaps another family"

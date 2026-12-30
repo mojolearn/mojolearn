@@ -216,12 +216,12 @@ def prophet_fit_team_impl(mut ex: DeviceExec, addrs: List[Int], ip: List[Int], f
         RT = R
     var X = _prophet_X(ex, addrs[2], addrs[3], addrs[4], N, ns, nh, K)
     var Y = ex.alloc(B * N)
-    ex.upload(Y, fptr(addrs[0], "y"), B * N)
+    ex.take(Y, fptr(addrs[0], "y"), B * N)  # (lane w1180: by address, or by a slot's word)
     var T = ex.alloc(N)
-    ex.upload(T, fptr(addrs[1], "t"), N)
+    ex.take(T, fptr(addrs[1], "t"), N)
     var C_ = ex.alloc(max(S, 1))
     if S > 0:
-        ex.upload(C_, fptr(addrs[5], "changepoints"), S)
+        ex.take(C_, fptr(addrs[5], "changepoints"), S)
     var Sg = ex.alloc(max(K, 1))
     if K > 0:
         ex.upload(Sg, fptr(addrs[6], "prior scales"), K)
@@ -273,7 +273,7 @@ def prophet_fit_team_impl(mut ex: DeviceExec, addrs: List[Int], ip: List[Int], f
             _run_team[OP_PROPHET_FIT](ex, a, g, Fl, wit, "Prophet fit slice", Sh, Pv, g * SH, g * RT,
                                       sv[0], sv[1], NT)
         s0 += g
-    ex.download_async(fptr(addrs[7], "params"), Pm, B * P)
-    ex.download_async(fptr(addrs[8], "info"), I, B * 4)
+    ex.give(fptr(addrs[7], "params"), Pm, B * P)
+    ex.give(fptr(addrs[8], "info"), I, B * 4)
     ex.sync()
     return B

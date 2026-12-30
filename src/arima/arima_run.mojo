@@ -135,7 +135,7 @@ def arima_order_search_fit_run(route: DeviceRoute, y: Int, dst: Int, fit_f32: In
 def arima_order_search_device_run(route: DeviceRoute, y: Int, dst: Int, best: Int, plan: List[Int],
     penalties: List[Float64]) raises -> Int:
     """The device search: `plan` is [batch, n_obs, d, D, s, maxiter,
-    want_ic] then one (p, q, P, Q, k) row per order; `penalties` one
+    want_ic + 2 x method] then one (p, q, P, Q, k) row per order; `penalties` one
     criterion penalty per order. 0: take per-order fits."""
     var a: List[Int] = [y, dst, best]
     return entry_ref_call(route.entry, ARIMA_OP_ORDER_SEARCH_DEVICE, a, plan, penalties)

@@ -31,6 +31,7 @@ from core.member_families import MEMBER_FAMILY_DENSITY, MEMBER_FAMILY_SCALER, ME
 from core.member_families import MEMBER_FAMILY_LINEAR_EXT, MEMBER_FAMILY_ENSEMBLE
 from core.member_families import MEMBER_FAMILY_SURVIVAL, MEMBER_FAMILY_SURVX  # lane w1132c
 from core.member_families import MEMBER_FAMILY_FORECAST, MEMBER_FAMILY_FORECAST_SEQ  # lane w1132d
+from core.member_families import MEMBER_FAMILY_FORECAST_X, MEMBER_FAMILY_NLME  # lane w1180
 from core.member_families import MEMBER_FAMILY_GRAPH, MEMBER_FAMILY_MANIFOLD  # lane w1144
 from core.member_families import MEMBER_FAMILY_PREP  # lane w1145: `handed_weights`
 from core.member_families import MEMBER_FAMILY_NN_SEQUENTIAL  # lane w1150: `handed_targets`
@@ -203,7 +204,9 @@ def handed_targets(route: DeviceRoute, x: MemberMatrix, mut y: MemberMatrix, est
         y = floats.view()
         held.append(MemberLeft(floats^))
         return  # (an int32 is finite)
-    if family == MEMBER_FAMILY_FORECAST or family == MEMBER_FAMILY_FORECAST_SEQ or family == MEMBER_FAMILY_GRAPH:
+    if (family == MEMBER_FAMILY_FORECAST or family == MEMBER_FAMILY_FORECAST_SEQ or family == MEMBER_FAMILY_GRAPH
+            or family == MEMBER_FAMILY_FORECAST_X  # (lane w1180: GARCH and Prophet test theirs, Croston reads it as it is)
+            or family == MEMBER_FAMILY_NLME):  # (lane w1180c: the fit names a record whose DV it needs and has not)
         # (lane w1132d) a forecaster's series: the door tests no host one either; ARIMA takes a NaN as a gap and refuses an
         # infinity itself, naming the series. (lane w1144) Nor PAGA's groups, whose member refuses one in its own words
         y.dtype = MEMBER_F32

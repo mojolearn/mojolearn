@@ -569,7 +569,7 @@ def stl_launch[E: Exec](mut ex: E, y_address: Int, ip: List[Int]) raises -> Args
     var degs = ival(ip, 6)
     var n2 = n + 2 * np_
     var y = ex.alloc(B * n)
-    ex.upload(y, fptr(y_address, "y"), B * n)
+    ex.take(y, fptr(y_address, "y"), B * n)  # (lane w1180c: host words, or the slot a word below 0 names)
     var outs = List[FP]()
     for _ in range(4):
         outs.append(ex.alloc(B * n))
@@ -1199,7 +1199,7 @@ def croston_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) raises -> 
     if B < 1 or n < 1 or v < 0 or v > 2:
         raise Error("croston: B, n >= 1 and variant 0 (classic), 1 (optimized) or 2 (SBA)")
     var Y = ex.alloc(B * n)
-    ex.upload(Y, fptr(addrs[0], "y"), B * n)
+    ex.take(Y, fptr(addrs[0], "y"), B * n)
     var M = ex.alloc(B)
     var S = ex.alloc(B * 2 * n)
     var a = Args()
@@ -1209,7 +1209,8 @@ def croston_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) raises -> 
     a.i0 = n
     a.i1 = v
     ex.launch[OP_CROSTON](a, B)
-    ex.download(fptr(addrs[1], "mean"), M, B)
+    ex.give(fptr(addrs[1], "mean"), M, B)
+    ex.sync()
     return B
 
 
@@ -1224,7 +1225,7 @@ def croston_forecast_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) r
     if B < 1 or h < 1:
         raise Error("croston_forecast: B >= 1 and h >= 1")
     var M = ex.alloc(B)
-    ex.upload(M, fptr(addrs[0], "mean"), B)
+    ex.take(M, fptr(addrs[0], "mean"), B)
     var F = ex.alloc(B * h)
     var f = Args()
     f.p0 = F
@@ -1235,7 +1236,8 @@ def croston_forecast_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) r
     a.p1 = M
     a.i1 = h
     ex.launch[OP_ROWSCALE](a, B * h)
-    ex.download(fptr(addrs[1], "forecast"), F, B * h)
+    ex.give(fptr(addrs[1], "forecast"), F, B * h)
+    ex.sync()
     return B * h
 
 
@@ -1373,7 +1375,7 @@ def garch_fit_args[E: Exec](mut ex: E, spec: GarchSpec, addrs: List[Int], ip: Li
     outputs' buffers, the orders and the general form's words."""
     var a = Args()
     a.p0 = ex.alloc(spec.B * spec.n)
-    ex.upload(a.p0, fptr(addrs[0], "y"), spec.B * spec.n)
+    ex.take(a.p0, fptr(addrs[0], "y"), spec.B * spec.n)
     a.p1 = ex.alloc(spec.B * spec.width())
     a.p2 = ex.alloc(spec.B * 4)
     a.p3 = ex.alloc(spec.B * spec.n)
@@ -1400,11 +1402,12 @@ def garch_fit_args[E: Exec](mut ex: E, spec: GarchSpec, addrs: List[Int], ip: Li
 
 
 def garch_fit_outputs[E: Exec](mut ex: E, spec: GarchSpec, addrs: List[Int], a: Args) raises:
-    """The fit's four outputs, behind one wait."""
-    ex.download_async(fptr(addrs[1], "params"), a.p1, spec.B * spec.width())
+    """The fit's four outputs, behind one wait; the parameters, the volatility and the forecast into slots of the hand-off
+    store where the caller names those (lane w1180)."""
+    ex.give(fptr(addrs[1], "params"), a.p1, spec.B * spec.width())
     ex.download_async(fptr(addrs[2], "info"), a.p2, spec.B * 4)
-    ex.download_async(fptr(addrs[3], "sigma"), a.p3, spec.B * spec.n)
-    ex.download_async(fptr(addrs[4], "forecast"), a.p4, spec.B * spec.h)
+    ex.give(fptr(addrs[3], "sigma"), a.p3, spec.B * spec.n)
+    ex.give(fptr(addrs[4], "forecast"), a.p4, spec.B * spec.h)
     ex.sync()
 
 
@@ -1458,7 +1461,7 @@ def _prophet_X[E: Exec](mut ex: E, frac_addr: Int, orders_addr: Int, h_addr: Int
     var Od = ex.alloc(max(ns, 1))
     var H = ex.alloc(N * max(nh, 1))
     if ns > 0:
-        ex.upload(Fr, fptr(frac_addr, "frac"), N * ns)
+        ex.take(Fr, fptr(frac_addr, "frac"), N * ns)  # (lane w1180: a Prophet's arrays, by address or by a slot's word)
         ex.upload(Od, fptr(orders_addr, "orders"), ns)
     if nh > 0:
         ex.upload(H, fptr(h_addr, "holidays"), N * nh)
@@ -1541,12 +1544,12 @@ def prophet_fit_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: Li
         stride += N  # the scaled capacity (op_prophet_growth_fit)
     var X = _prophet_X(ex, addrs[2], addrs[3], addrs[4], N, ns, nh, K)
     var Y = ex.alloc(B * N)
-    ex.upload(Y, fptr(addrs[0], "y"), B * N)
+    ex.take(Y, fptr(addrs[0], "y"), B * N)
     var T = ex.alloc(N)
-    ex.upload(T, fptr(addrs[1], "t"), N)
+    ex.take(T, fptr(addrs[1], "t"), N)
     var C_ = ex.alloc(max(S, 1))
     if S > 0:
-        ex.upload(C_, fptr(addrs[5], "changepoints"), S)
+        ex.take(C_, fptr(addrs[5], "changepoints"), S)
     var Sg = ex.alloc(max(K, 1))
     if K > 0:
         ex.upload(Sg, fptr(addrs[6], "prior scales"), K)
@@ -1579,8 +1582,8 @@ def prophet_fit_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: Li
         ex.launch[OP_PROPHET_GROWTH_FIT](a, B)
     else:
         ex.launch[OP_PROPHET_FIT](a, B)
-    ex.download_async(fptr(addrs[7], "params"), Pm, B * P)
-    ex.download_async(fptr(addrs[8], "info"), I, B * 4)
+    ex.give(fptr(addrs[7], "params"), Pm, B * P)
+    ex.give(fptr(addrs[8], "info"), I, B * 4)
     ex.sync()
     return B
 
@@ -1610,19 +1613,19 @@ def prophet_slope_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: 
         stride += N  # the scaled capacity (`_prophet_slope`)
     var X = _prophet_X(ex, addrs[2], addrs[3], addrs[4], N, ns, nh, K)
     var Y = ex.alloc(B * N)
-    ex.upload(Y, fptr(addrs[0], "y"), B * N)
+    ex.take(Y, fptr(addrs[0], "y"), B * N)
     var T = ex.alloc(N)
-    ex.upload(T, fptr(addrs[1], "t"), N)
+    ex.take(T, fptr(addrs[1], "t"), N)
     var C_ = ex.alloc(max(S, 1))
     if S > 0:
-        ex.upload(C_, fptr(addrs[5], "changepoints"), S)
+        ex.take(C_, fptr(addrs[5], "changepoints"), S)
     var Sg = ex.alloc(max(K, 1))
     if K > 0:
         ex.upload(Sg, fptr(addrs[6], "prior scales"), K)
     var Pm = ex.alloc(B * P)
-    ex.upload(Pm, fptr(addrs[7], "params"), B * P)
+    ex.take(Pm, fptr(addrs[7], "params"), B * P)
     var I = ex.alloc(B * 4)
-    ex.upload(I, fptr(addrs[8], "info"), B * 4)
+    ex.take(I, fptr(addrs[8], "info"), B * 4)
     var W = ex.alloc(B * stride)
     var G = ex.alloc(B * P)
     var a = Args()
@@ -1709,14 +1712,14 @@ def prophet_predict_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) ra
     var P = 3 + S + K
     var X = _prophet_X(ex, addrs[3], addrs[4], addrs[5], M, ns, nh, K)
     var Pm = ex.alloc(B * P)
-    ex.upload(Pm, fptr(addrs[0], "params"), B * P)
+    ex.take(Pm, fptr(addrs[0], "params"), B * P)
     var I = ex.alloc(B * 4)
-    ex.upload(I, fptr(addrs[1], "info"), B * 4)
+    ex.take(I, fptr(addrs[1], "info"), B * 4)
     var T = ex.alloc(M)
-    ex.upload(T, fptr(addrs[2], "t"), M)
+    ex.take(T, fptr(addrs[2], "t"), M)
     var C = ex.alloc(max(S, 1))
     if S > 0:
-        ex.upload(C, fptr(addrs[6], "changepoints"), S)
+        ex.take(C, fptr(addrs[6], "changepoints"), S)
     var Yh = ex.alloc(B * M)
     var Tr = ex.alloc(B * M)
     var a = Args()
@@ -1736,8 +1739,8 @@ def prophet_predict_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) ra
         ex.launch[OP_PROPHET_GROWTH_PREDICT](a, B * M)
     else:
         ex.launch[OP_PROPHET_PREDICT](a, B * M)
-    ex.download_async(fptr(addrs[7], "yhat"), Yh, B * M)
-    ex.download_async(fptr(addrs[8], "trend"), Tr, B * M)
+    ex.give(fptr(addrs[7], "yhat"), Yh, B * M)
+    ex.give(fptr(addrs[8], "trend"), Tr, B * M)
     ex.sync()
     return B * M
 
@@ -1785,12 +1788,12 @@ def prophet_predict_days_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int
     if K > 0:
         ex.launch[OP_PROPHET_FEATURES](fa, M)
     var Pm = ex.alloc(B * P)
-    ex.upload(Pm, fptr(addrs[2], "params"), B * P)
+    ex.take(Pm, fptr(addrs[2], "params"), B * P)
     var I = ex.alloc(B * 4)
-    ex.upload(I, fptr(addrs[3], "info"), B * 4)
+    ex.take(I, fptr(addrs[3], "info"), B * 4)
     var C = ex.alloc(max(S, 1))
     if S > 0:
-        ex.upload(C, fptr(addrs[6], "changepoints"), S)
+        ex.take(C, fptr(addrs[6], "changepoints"), S)
     var Yh = ex.alloc(B * M)
     var Tr = ex.alloc(B * M)
     var a = Args()
@@ -1810,8 +1813,8 @@ def prophet_predict_days_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int
         ex.launch[OP_PROPHET_GROWTH_PREDICT](a, B * M)
     else:
         ex.launch[OP_PROPHET_PREDICT](a, B * M)
-    ex.download_async(fptr(addrs[7], "yhat"), Yh, B * M)
-    ex.download_async(fptr(addrs[8], "trend"), Tr, B * M)
+    ex.give(fptr(addrs[7], "yhat"), Yh, B * M)
+    ex.give(fptr(addrs[8], "trend"), Tr, B * M)
     ex.sync()
     return B * M
 

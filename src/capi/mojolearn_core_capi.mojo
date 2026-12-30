@@ -375,6 +375,7 @@ from core.dlpack_in import own_lend_vector  # audit w1151a: a vector lent to a m
 from core.host_only_fits import host_only_reason  # lane w1132c: `_member_reads_inside`
 from core.member_families import MEMBER_FAMILY_SURVIVAL, MEMBER_FAMILY_SURVX  # lane w1132c: `_member_reads_inside`
 from core.member_families import MEMBER_FAMILY_FORECAST, MEMBER_FAMILY_FORECAST_SEQ  # lane w1132d: `_member_reads_inside`
+from core.member_families import MEMBER_FAMILY_FORECAST_X  # lane w1180: `_member_reads_inside`, `_fit_output_after_fit`
 from core.dlpack_in import own_lend_targets # lane w1090: and a fit's y beside it
 from core.dlpack_in import own_lend_weights  # lane w1090c: and its sample weights
 from core.member_abi import MEMBER_DEVICE_W_FIT
@@ -1244,7 +1245,9 @@ def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _Strided
             # `_member_reads_inside` answered bit 16: one AND and one load for a lent X)
             # (lane w1143: int32 and float64 to every other kind too, bit 128: float32 rows are made of them there)
             var x_given = (mask & MEMBER_X_AS_GIVEN) != 0
-            var at = own_lend_matrix(call.x.data, call.x.rows, call.x.cols, True, not x_given)
+            # (lane w1180) the times of a Prophet model, a vector in any of the three: its member widens them on the device
+            var times = x_given and family == MEMBER_FAMILY_FORECAST_X and own_lend_vector(call.x.data)
+            var at = own_lend_matrix(call.x.data, call.x.rows, call.x.cols, True, not x_given or times)
             var x_dtype = own_lend_dtype(call.x.data)
             # (audit w1108a) rows x steps x features, lent to a recurrent network's fit and (lane w1152) its predictions
             var lent_steps = own_lend_steps(call.x.data)
@@ -1275,12 +1278,12 @@ def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _Strided
                     raise Error("TypeError: y is a device array (MOJOLEARN_LAYOUT_DEVICE): an estimator reads host "
                         + "arrays; copy it to the host first (PyTorch: .cpu(), CuPy: .get(), JAX: jax.device_get)")
                 y_at = own_lend_targets(call.y.data, call.y.rows, call.y.cols, y_dtype, y_rank,
-                                        (mask & MEMBER_Y_AS_GIVEN) != 0)
+                                        (mask & MEMBER_Y_AS_GIVEN) != 0 or times)
             if own_lend_vector(call.x.data):
                 # (lane w1150: a vector, lent to a method that reads it as one column: bit 512, the particle filters'; audit
                 # w1151a: any other member takes a matrix, and a vector is refused in the host admission's words, not read as
                 # a column)
-                if family != MEMBER_FAMILY_SEQMC:
+                if family != MEMBER_FAMILY_SEQMC and not times:
                     raise Error(admission_rank_text(String("X"), 1, ADMIT_RANK_2))
                 call.x.cols = 1
             held.lent.append(MemberLent(call.route, at, call.x.rows, call.x.cols, x_dtype))
@@ -1292,7 +1295,15 @@ def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _Strided
                 call.x = MemberMatrix(Int(held.lent_home.unsafe_ptr()), call.x.rows, call.x.cols, MEMBER_F64)
             if y_at != 0:
                 held.lent.append(MemberLent(call.route, y_at, call.y.rows, call.y.cols, y_dtype))
+                if times and y_dtype == MEMBER_F64:
+                    # (lane w1180) an earlier call's float64 answer as the series beside them: float32 there, as the host casts
+                    # it; one that float32 cannot hold comes home, once and counted, for the host's refusal
+                    if member_lent_floats(call.route, held.lent[1]):
+                        y_dtype = MEMBER_F32
                 call.y = held.lent[1].slot.view()
+                if times and y_dtype == MEMBER_F64:
+                    held.lent_home = member_handoff_home(call.route, call.y)
+                    call.y = MemberMatrix(Int(held.lent_home.unsafe_ptr()), call.y.rows, call.y.cols, MEMBER_F64)
                 call.y.dtype = y_dtype | (MEMBER_Y_MATRIX if y_rank == 2 else 0)
             if w_at != 0:
                 held.lent.append(MemberLent(call.route, w_at, call.weights.rows, 1))
@@ -3092,8 +3103,17 @@ def _fit_output_after_fit(entry: MemberStatePtr, mut call: MemberCall, query: In
     (`member_host_call_result`, the ABI 11 body), its field kept under `name`. Once per such fit."""
     # (lane w1150) forecast(y, h) of a series that lies on the device is its fit, then predict(h) of the fitted state, whose
     # answer the second half of this body leaves there. A few compares for a fit whose output its member holds
-    var forecast_there = (keeps and entry[].plan.family == MEMBER_FAMILY_FORECAST_SEQ and query == MEMBER_OP_PREDICT
-                          and call.y.home == MEMBER_HOME_HANDOFF and len(named.keys) == 1 and named.keys[0] == "h")
+    # (lane w1180: a Croston model's too; and with level= and fitted= written out as their defaults, which the fit checks: a
+    # level or fitted=True is forecast_interval's, refused there in words)
+    var forecast_keys = List[String]()
+    var forecast_values = List[SchemaValue]()
+    if (keeps and query == MEMBER_OP_PREDICT and call.y.home == MEMBER_HOME_HANDOFF
+            and (entry[].plan.family == MEMBER_FAMILY_FORECAST_SEQ or entry[].plan.family == MEMBER_FAMILY_FORECAST_X)):
+        for k in range(len(named.keys)):  # small-loop(the call's keywords: at most three)
+            if named.keys[k] == "h":
+                forecast_keys.append(named.keys[k].copy())
+                forecast_values.append(named.values[k].copy())
+    var forecast_there = len(forecast_keys) == 1
     # (audit w1151a) and a PCA's fit_transform of rows that lie there, whose fit alone decides how many components it keeps:
     # its fit, then its transform of those rows, the projection its fit makes by the same kernels on the same words
     var projects_there = (keeps and entry[].plan.family == MEMBER_FAMILY_DECOMPOSITION and query == MEMBER_OP_TRANSFORM
@@ -3149,7 +3169,7 @@ def _fit_output_after_fit(entry: MemberStatePtr, mut call: MemberCall, query: In
     # lane w520-d2a: the operation of a state with `devices` runs over them too, as its fit just did (`member_state_fit`
     # routed it); one length compare otherwise
     if forecast_there:
-        member_host_call_result(entry[].plan, entry[].record, query, op, named.keys, named.values, kept, True,
+        member_host_call_result(entry[].plan, entry[].record, query, op, forecast_keys, forecast_values, kept, True,
                                 Int(entry) if len(entry[].record.devices) > 0 else 0, keeps)
     else:
         member_host_call_result(entry[].plan, entry[].record, query, op, List[String](), List[SchemaValue](), kept, True,
@@ -10457,7 +10477,8 @@ def _member_reads_inside(family: Int, state: Int, op: Int, query: Int, reads: In
     w1143): the arrays of the method's block (core/device_array_rule.mojo `member_array_lent_method`). Bit 128 (lane w1143): an
     int32 or a float64 matrix X as well, which becomes a slot of float32 rows on the device. Bit 256 (lane w1145): the y of a
     call that is no fit, a second operand. Bit 512 (lane w1150): a fit whose method takes a VECTOR X as one column (schema
-    "x_vector_column") reads one there.
+    "x_vector_column") reads one there; (lane w1180) with bit 16, a Prophet model's times, at its fit and its predict, in
+    float32, int32 or float64.
     Published for a Session's estimator nodes only, never exported."""
     if reads == 0:
         return _arguments("the answer must not be NULL")
@@ -10472,8 +10493,9 @@ def _member_reads_inside(family: Int, state: Int, op: Int, query: Int, reads: In
                 if (member_host_mask(entry[].plan, entry[].state) & MEMBER_DEVICE_X_FIT) != 0:
                     _put(reads, 64)
                 return CAPI_OK
-            # (lane w1145: a Kalman filter has no fit, and a stateless preparation class transforms before one)
-            if (column_forward_owned(entry[].library) or (not fits and not entry[].record.fitted
+            # (lane w1145: a Kalman filter has no fit, and a stateless preparation class transforms before one; lane w1180: and
+            # a Gaussian process answers its prior before one)
+            if (column_forward_owned(entry[].library) or (not fits and not entry[].record.fitted and family != MEMBER_FAMILY_GP
                                                           and family != MEMBER_FAMILY_PREP and family != MEMBER_FAMILY_STATESPACE
                                                           and family != MEMBER_FAMILY_SPLIT)  # (lane w1177: a splitter has none)
                     or entry[].record.pending != 0 or len(entry[].record.devices) > 0):
@@ -10553,6 +10575,14 @@ def _member_reads_inside(family: Int, state: Int, op: Int, query: Int, reads: In
                 if family == MEMBER_FAMILY_FORECAST or family == MEMBER_FAMILY_FORECAST_SEQ:
                     # (lane w1132d) bit 32 alone: a forecaster's series. Its regressors, or an X its models refuse, are host words
                     _put(reads, 32 if y_too and op == MEMBER_OP_FIT else 0)
+                    return CAPI_OK
+                if family == MEMBER_FAMILY_FORECAST_X:
+                    # (lane w1180) the same of Croston's and GARCH's; the family's other kinds do not say that their fit reads one
+                    _put(reads, 32 if y_too and op == MEMBER_OP_FIT else 0)
+                    if not entry[].record.fit_no_x:
+                        # Prophet's, whose X is its times: a vector (512) of float32, int32 or float64 numbers (16), at a fit
+                        # and at a predict, and a fit's series beside them
+                        _put(reads, 1 | 16 | 512 | (2 if y_too else 0))
                     return CAPI_OK
                 # bit 4: a fit's sparse keyword array, each part where it lies. THE SCHEMA SAYS WHICH (audit w1090b): the
                 # "device_read" of the method's array (core/member_schema_types.mojo SchemaArray.device_read; a merge

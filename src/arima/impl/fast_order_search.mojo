@@ -34,7 +34,9 @@ after downloading and re-uploading `x`), marked -inf on a refusal code by
 ARIMA_ORDER_SEASONAL (its `_OFF` deleted 2026-11-15; needs
 ORDER_DEVICE). Seasonal grids (P, Q, one D, one s) take the grouped search:
 orders are grouped by r = max(p + s P, q + s Q + 1) and k after one shared
-differencing (d, D, s), r <= 5 (a grid with a wider order takes the per-order fits).
+differencing (d, D, s), r <= 5. The orders of a grid that are wider run beside each other, an evaluation each
+(`_wide_orders`, lane w1180c; before, one of them sent the whole grid to per-order fits), and so do the conditional
+optima of a 'css' or 'css-ml' search, whatever their width (arima/impl/css_order_set.mojo).
 
 ARIMA_ORDER_IC_DEVICE (its `_OFF` deleted 2026-11-15; needs
 ORDER_DEVICE). The information criterion and the first-minimum order choice
@@ -52,7 +54,10 @@ from max.gpu import block_dim, block_idx, thread_idx
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from max.gpu.host import DeviceContext, DeviceBuffer, HostBuffer
 from core.neural_context import process_ctx
-from arima.estimator import _DEVCTX_SLOT, _upload_f32, _write_list_f32, _write_list_i32
+from arima.estimator import _DEVCTX_SLOT, _series_on, _write_list_f32, _write_list_i32
+from arima.impl.css_body import ARIMA_METHOD_CSS_RANKED, ARIMA_METHOD_MLE, css_refuse
+from arima.impl.css_order_set import css_order_optima, order_set_run
+from arima.impl.wide_body import arima_wide_words
 from arima.impl.batched_arima import canonical_nan
 from arima.impl.fit_words import ARIMA_FIT_H, arima_fit_params
 from arima.impl.batched_kalman import (
@@ -351,14 +356,95 @@ def _keep_x0(ctx: DeviceContext, want_fit: Bool, n: Int,
 # Restore: git apply experiments/removed/MOJOLEARN_ARIMA_FAST_GROUPS_CONCURRENT.patch; record in docs/TOMBSTONES.md.
 
 
+#: the widest state max(p + s P, q + s Q + 1) that the orders' joint filter launch holds
+comptime _JOINT_R = 5
+
+
+def _wide_cells(o: ARIMAOrder, nkf: Int) -> Int:
+    """The words one member of a wider order's own evaluation holds: a value an observation and, where the filter is
+    arima/impl/wide_body.mojo's, that filter's (the count of arima/impl/batched_fit.mojo `batched_min_lbfgs`)."""
+    var okf = o.without_diff()
+    return nkf + (arima_wide_words(okf.r(), 0) if okf.wide() else 0)
+
+
+def _wide_orders(
+    ctx: DeviceContext, mut y: DeviceBuffer[DType.float32], mut exog: DeviceBuffer[DType.float32],
+    mut ykf: DeviceBuffer[DType.float32], orders: List[ARIMAOrder], bs: Int, nobs: Int, nkf: Int, hp: LBFGSParam,
+    ranked: Bool, optima: List[DeviceBuffer[DType.float32]], mut x0_flag: DeviceBuffer[DType.int32],
+    mut x0_flag_host: HostBuffer[DType.int32], mut ll_all: DeviceBuffer[DType.float32],
+) raises:
+    """The orders wider than the joint launch holds (lane w1180c; before, one such order sent the whole grid to fits made
+    one after another): each with an evaluation of its own, all of them queued together round by round
+    (arima/impl/css_order_set.mojo `order_set_run`), in sets whose workspaces fit the held bound. Their rows of the
+    (order, series) table `ll_all`. `optima`: the conditional optima of a 'css' or 'css-ml' search, else empty; `ranked`:
+    the likelihood there, with no second maximization. Nothing for a grid without one: one compare an order."""
+    var ids = List[Int]()
+    for i in range(len(orders)):  # small-loop(orders: a few dozen)
+        if orders[i].r() > _JOINT_R:
+            ids.append(i)
+    var first = 0
+    while first < len(ids):  # driver-loop: over the sets of wider orders
+        var last = first
+        var members = 0
+        var cells = 0
+        while last < len(ids):  # small-loop(the wider orders)
+            var add = bs * (orders[ids[last]].complexity() + 1)
+            var widest = max(cells, _wide_cells(orders[ids[last]], nkf))
+            if last > first and not eval_ws_fits(members + add, widest):
+                break
+            members += add
+            cells = widest
+            last += 1
+        var evals = List[FastEvalWS]()
+        var states = List[OrderOptimizer]()
+        var points = List[DeviceBuffer[DType.float32]]()
+        var refused = List[DeviceBuffer[DType.int32]]()
+        for i in range(first, last):  # small-loop(the set's orders)
+            var at = ids[i]
+            var okf = orders[at].without_diff()
+            var x_dev = optima[at].copy() if len(optima) > 0 else _initial_x_device(
+                ctx, y, exog, bs, nobs, orders[at], x0_flag)
+            var ew = FastEvalWS(ctx, ykf, bs, nkf, okf)
+            if ranked:
+                points.append(x_dev^)
+                refused.append(ctx.enqueue_create_buffer[DType.int32](max(1, bs)))
+            else:
+                var state = OrderOptimizer(ctx, ew, bs, Float32(nobs - 1), okf, x_dev^, hp, ARIMA_FIT_H)
+                points.append(state.x.copy())
+                refused.append(state.bad.copy())
+                states.append(state^)
+            evals.append(ew^)
+        if not ranked:
+            ctx.enqueue_copy(dst_ptr=x0_flag_host.unsafe_ptr(), src_buf=x0_flag)
+            order_set_run(ctx, evals, states)  # (its first wait brings the flag home too)
+            if x0_flag_host.unsafe_ptr().unsafe_load(0) != Int32(0):
+                raise Error("AutoARIMA: non-finite initial parameter")
+        for i in range(first, last):  # small-loop(the set's orders)
+            ref ew = evals[i - first]
+            ew.loglike_at(ctx, orders[ids[i]].without_diff(), ARIMA_FIT_H, points[i - first], refused[i - first])
+            ctx.enqueue_function[order_ll_kernel](
+                ll_all.unsafe_ptr(), ew.ws.loglike.unsafe_ptr(), ew.ws.info_init.unsafe_ptr(),
+                ew.ws.info_loop.unsafe_ptr(), Int32(bs), Int32(ids[i]),
+                grid_dim=((bs + ORDER_TPB - 1) // ORDER_TPB, 1, 1), block_dim=(ORDER_TPB, 1, 1),
+            )
+        ctx.synchronize()
+        _ = points^
+        _ = refused^
+        _ = states^
+        _ = evals^
+        first = last
+
+
 def _order_search_core(
     y_ptr: MutPointer[Float32, MutUntrackedOrigin],
     orders: List[ARIMAOrder], bs: Int, nobs: Int, maxiter: Int,
     pen: List[Float32], want_ic: Bool,
     mut ll_out: List[Float32], mut best_out: List[Int32], mut ic_out: List[Float32],
-    want_fit: Bool = False, fit_f32: Int = 0, fit_i32: Int = 0,
+    want_fit: Bool = False, fit_f32: Int = 0, fit_i32: Int = 0, method: Int = ARIMA_METHOD_MLE,
 ) raises -> Int:
-    """The grouped search. Returns 0 before any device work when the grid is
+    """`method` (lane w1180c; ARIMA_ORDER_DEVICE builds): ARIMA_METHOD_CSS_RANKED, each order's exact likelihood at its
+    conditional optimum, or ARIMA_METHOD_CSS_ML, its exact maximum from there; the conditional optima of every order are
+    found together (arima/impl/css_order_set.mojo). The grouped search. Returns 0 before any device work when the grid is
     not one this build groups (the caller takes the per-order fits), else
     the count of results: `len(orders) * bs` log-likelihoods in `ll_out`
     (grid order), or with `want_ic` (ARIMA_ORDER_IC_DEVICE) `bs` chosen grid
@@ -375,6 +461,10 @@ def _order_search_core(
     var nkf = nobs - first.n_diff()
     if nkf < 3:
         return 0
+    var css = method != ARIMA_METHOD_MLE
+    var ranked = method == ARIMA_METHOD_CSS_RANKED
+    if css and (not seasonal or want_fit):
+        return 0  # (a build whose search does not stay on the device: the per-order fits)
     for i in range(len(orders)):  # small-loop(orders: the AutoARIMA order grid, a few dozen entries): plan entries, no series data
         var o = orders[i]
         validate_order(o)
@@ -382,10 +472,15 @@ def _order_search_core(
             raise Error("AutoARIMA grouped orders require one d, one D and no exogenous regressors")
         if seasonal:
             # one differencing for the whole grid: with D > 0 every order
-            # carries the period; the shared launch holds states up to 5 wide, and
-            # a wider order takes the per-order fits (arima/impl/wide_body.mojo)
-            if o.n_diff() != first.n_diff() or o.r() > 5:
+            # carries the period; the shared launch holds states up to
+            # _JOINT_R wide, and the wider orders run beside each other
+            # (`_wide_orders`)
+            if o.n_diff() != first.n_diff():
                 return 0
+            if o.r() > _JOINT_R and not eval_ws_fits(bs * (o.complexity() + 1), _wide_cells(o, nkf)):
+                return 0
+            if css:  # what the conditional likelihood does not hold for, in the per-order fit's words
+                css_refuse(nkf, o.p, o.q, o.P, o.Q, o.s, 0, False, False)
         elif o.P != 0 or o.D != 0 or o.Q != 0 or o.s != 0 or o.r() > 4:
             if device:
                 return 0
@@ -401,7 +496,7 @@ def _order_search_core(
     var ctx = process_ctx[_DEVCTX_SLOT]()
     # y is finite: a grouped search is reached only by tsa/auto_arima_search.mojo, whose `_refuse_missing` read every
     # value of the caller's series before the first group
-    var y = _upload_f32(ctx, y_ptr, bs * nobs)
+    var y = _series_on(ctx, y_ptr, bs * nobs)  # (host words, or the slot a word below 0 names)
     var exog = ctx.enqueue_create_buffer[DType.float32](1)
     var ykf = ctx.enqueue_create_buffer[DType.float32](bs * nkf)
     if first.need_diff():
@@ -417,6 +512,18 @@ def _order_search_core(
     x0_flag_host.unsafe_ptr().unsafe_store(0, Int32(0))
     var hp = arima_fit_params(maxiter)
     var ll_grid = (bs + ORDER_TPB - 1) // ORDER_TPB
+    # the conditional optimum of every order, found as a set (empty for 'ml')
+    var optima = List[DeviceBuffer[DType.float32]]()
+    if css:
+        var plain = List[ARIMAOrder]()
+        for i in range(n_orders):  # small-loop(orders: a few dozen)
+            optima.append(_initial_x_device(ctx, y, exog, bs, nobs, orders[i], x0_flag))
+            plain.append(orders[i].without_diff())
+        ctx.enqueue_copy(dst_ptr=x0_flag_host.unsafe_ptr(), src_buf=x0_flag)
+        ctx.synchronize()
+        if x0_flag_host.unsafe_ptr().unsafe_load(0) != Int32(0):
+            raise Error("AutoARIMA: non-finite initial parameter")
+        css_order_optima(ctx, ykf, bs, nkf, Float32(nobs - 1), plain, optima, hp)
     # TOMBSTONE: MOJOLEARN_ARIMA_FAST_GROUPS_CONCURRENT (DROPPED-slower, +14-16%) deleted 2026-10-09 on
     # lane/owed-deletions-D1 (the concurrent group loop here); code recoverable at b639a2bd2.
     # Restore: git apply experiments/removed/MOJOLEARN_ARIMA_FAST_GROUPS_CONCURRENT.patch.
@@ -437,6 +544,9 @@ def _order_search_core(
                 var evals = List[FastEvalWS]()
                 var states = List[OrderOptimizer]()
                 var x0s = List[DeviceBuffer[DType.float32]]()
+                # where each order's likelihood is read: its optimizer's own point, or a ranked order's conditional one
+                var points = List[DeviceBuffer[DType.float32]]()
+                var refused = List[DeviceBuffer[DType.int32]]()
                 var offset = 0
                 for j in range(len(ids)):
                     var order = orders[ids[j]]
@@ -444,14 +554,22 @@ def _order_search_core(
                     # lane cpu3-seq (2026-10-04): every build takes the
                     # device start (was a download, a host finite walk and a
                     # re-upload per order outside ARIMA_ORDER_DEVICE)
-                    var x_dev = _initial_x_device(ctx, y, exog, bs, nobs, order, x0_flag)
+                    var x_dev = optima[ids[j]].copy() if css else _initial_x_device(
+                        ctx, y, exog, bs, nobs, order, x0_flag)
                     # ARIMA_FAST_SEARCH_REUSE: the start, kept for the fit block
                     x0s.append(_keep_x0(ctx, want_fit, bs * order.complexity(), x_dev))
                     var ew = FastEvalWS(ctx, ykf, bs, nkf, okf,
                                         group_ws, group_y, group_params.mu, offset)
+                    offset += ew.eb
+                    if ranked:  # (no second maximization: the optimum is the point)
+                        points.append(x_dev^)
+                        refused.append(ctx.enqueue_create_buffer[DType.int32](max(1, bs)))
+                        evals.append(ew^)
+                        continue
                     var state = OrderOptimizer(ctx, ew, bs, Float32(nobs - 1), okf,
                                                x_dev^, hp, ARIMA_FIT_H)
-                    offset += ew.eb
+                    points.append(state.x.copy())
+                    refused.append(state.bad.copy())
                     evals.append(ew^)
                     states.append(state^)
                 ctx.enqueue_copy(dst_ptr=x0_flag_host.unsafe_ptr(), src_buf=x0_flag)
@@ -492,14 +610,14 @@ def _order_search_core(
                 # does (never recovered by rescaling fx): one more
                 # grouped evaluation AT x; member 0 of each order is the
                 # unperturbed point.
-                for j in range(len(states)):
-                    ref state = states[j]
+                for j in range(len(evals)):
+                    var okf = orders[ids[j]].without_diff()
                     ref ew = evals[j]
-                    ew.prepare(ctx, state.order, state.h, state.x, state.bad)
-                    fast_kalman_init_into(ctx, ew.t_params, state.order, ew.eb, ew.ws)
+                    ew.prepare(ctx, okf, ARIMA_FIT_H, points[j], refused[j])
+                    fast_kalman_init_into(ctx, ew.t_params, okf, ew.eb, ew.ws)
                 _launch_loop_ll_only(ctx, group_y, group_params, group_ws,
                                      rd, nkf, members, k, 0, 32)
-                for j in range(len(states)):
+                for j in range(len(evals)):
                     ref ew = evals[j]
                     ctx.enqueue_function[order_ll_kernel](
                         ll_all.unsafe_ptr(), ew.ws.loglike.unsafe_ptr(),
@@ -513,11 +631,16 @@ def _order_search_core(
                         _enqueue_fit_block(ctx, states[j], orders[ids[j]], bs, x0s[j], fit_f32, fit_i32,
                                            order_fit_f32_offset(orders, ids[j], bs), ids[j])
                 _ = x0s^
+                _ = points^
+                _ = refused^
                 _ = states^
                 _ = evals^
                 _ = group_params^
                 _ = group_y^
                 _ = group_ws^
+    if seasonal:
+        _wide_orders(ctx, y, exog, ykf, orders, bs, nobs, nkf, hp, ranked, optima, x0_flag, x0_flag_host, ll_all)
+    _ = optima^
     var written = n_orders * bs
     # lane cpu3-seq (2026-10-04): the results land straight in the caller's
     # lists, one copy each (no download-and-walk); `want_ic` is refused above
@@ -581,7 +704,7 @@ def order_search_device(
     out_ptr: MutPointer[Float32, MutUntrackedOrigin],
     best_ptr: MutPointer[Int32, MutUntrackedOrigin],
     orders: List[ARIMAOrder], pen: List[Float32],
-    bs: Int, nobs: Int, maxiter: Int, want_ic: Bool,
+    bs: Int, nobs: Int, maxiter: Int, want_ic: Bool, method: Int = ARIMA_METHOD_MLE,
 ) raises -> Int:
     """lane/fam2-timeseries: the grouped search for a grid of full orders
     (seasonal under ARIMA_ORDER_SEASONAL). `want_ic` (ARIMA_ORDER_IC_DEVICE
@@ -596,7 +719,7 @@ def order_search_device(
         var ll = List[Float32](length=(1 if want_ic else n), fill=Float32(0.0))
         var best = List[Int32](length=bs, fill=Int32(0))
         var ic = List[Float32](length=bs, fill=Float32(0.0))
-        var written = _order_search_core(y_ptr, orders, bs, nobs, maxiter, pen, want_ic, ll, best, ic)
+        var written = _order_search_core(y_ptr, orders, bs, nobs, maxiter, pen, want_ic, ll, best, ic, method=method)
         if written > 0:
             if want_ic:
                 _write_list_f32(out_ptr, ic, 0)
