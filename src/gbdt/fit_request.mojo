@@ -12,8 +12,7 @@ and the strings. `GbdtFitOutcome` is the former result list
 `[model_text, best_iteration, stopped_early, learn_losses, test_losses]`.
 The slot layout is documented on `bindings/_mojolearn_gbdt.mojo::gbdt_fit_native`.
 
-THE ABI (`GBDT_ENTRY_ABI`, one `abi("C")` entry per gbdt image, published in
-`core/gbdt_entry_table.mojo`; descriptor shape of
+THE ABI (one `abi("C")` entry per gbdt image; descriptor shape of
 `core/native_descriptor_abi.mojo`, parameters as the int/float view pair):
 
   XG_CAPS           returns bit 0 when the image serves the row-major fit.
@@ -99,19 +98,8 @@ from gbdt.targets.ranking_options import DEFAULT_NDCG_CUTOFF, check_eval_at, is_
 from std.memory import unsafe_memcpy
 from core.fit_loop_clock import FitLoop
 
-# v2 (lane ab-loop-mode, 2026-11-24): XG_OUTCOME_SIZES writes nine words (the
-# fit loop's three after v1's six); a v1 image is refused by the table.
-# v3 (audit w707a): XG_IMPORTANCES takes the leaf weights' address and count.
-# v4 (audit w1068a): an outcome carries notice words: a tenth size and a fifth
-# address of XG_OUTCOME_COPY.
-# v5 (lane w1067): XG_IMPORTANCES takes four addresses and five params again. v3's leaf weights' address and count
-# are gone with their one caller, the shared trees of a GradientBoostingClassifier of three classes or more (it grows
-# one tree per class, whose text holds its leaf weights).
-# v6 (lane w1072): XG_PREDICT_MULTI and XG_RESIDENT_PREDICT take the rows' own starting scores, XG_GB_OOB where the
-# initial prediction's scores lie, and XG_START_LINK and XG_RESIDENT_OOB are new.
-# v7 (lane w1089c): XG_IMPORTANCES takes the leaf weights' address and count again, for every model of symmetric trees
-# (their texts hold no leaf weights as the trainers write them), with the weights' scale in the first pair.
-comptime GBDT_ENTRY_ABI = "mojolearn.trees.gbdt.v7"
+# XG_IMPORTANCES takes the leaf weights' address and count for every model of symmetric trees (their texts hold no leaf
+# weights as the trainers write them), with the weights' scale in the first pair.
 #: the words XG_OUTCOME_SIZES writes
 comptime XG_OUTCOME_WORDS = 10
 

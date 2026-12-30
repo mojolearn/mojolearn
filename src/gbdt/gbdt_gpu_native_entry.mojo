@@ -280,10 +280,7 @@ def gbdt_fit_ordered_rmse_native(
 
 
 # ---- The image's native gbdt entry (lane calltable-gbdt-forest-dart,
-# 2026-11-11; ABI gbdt/fit_request.mojo, table core/gbdt_entry_table.mojo):
-# the GBDT doors fit, probe and read the model dimension through it instead
-# of the binding's Python entries, which remain for the unconverted Python
-# callers (bindings/mojolearn/ensemble*.py) and only UNPACK and PACK.
+# 2026-11-11; ABI gbdt/fit_request.mojo).
 
 struct _GbdtMemberGpuImage(GbdtMemberImage):
     """The Gbdt member's resident-model release in this image (the registry
@@ -391,8 +388,5 @@ struct _GbdtGpuImage(GbdtImage):
 
 def gbdt_gpu_entry_native(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
-    """The GPU image's gbdt entry (`GBDT_ENTRY_ABI`, gbdt/fit_request.mojo) for a caller that holds no GIL and no
-    Python (the C library's GPU column, core/member_route_rows_fam2c.mojo; a Mojo check): the dispatch of
-    `gbdt_gpu_entry_v1` with no release around it (that caller has nothing to release; the operations of the image
-    never touch the GIL)."""
+    """The GPU column's gbdt entry (ABI gbdt/fit_request.mojo), named by gbdt/member_route_rows_p3gbdt.mojo."""
     return gbdt_entry_dispatch[_GbdtGpuImage](operation, aa, na, pp, np, ff, nf, result, context, sink)

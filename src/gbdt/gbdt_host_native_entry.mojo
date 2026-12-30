@@ -242,7 +242,5 @@ struct GbdtHostNativeImage(GbdtImage):
 
 def gbdt_host_entry_native(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
-    """The host image's gbdt entry (`GBDT_ENTRY_ABI`, gbdt/fit_request.mojo) for a caller that holds no GIL and no
-    Python: the dispatch of `gbdt_host_entry_v1` with no release around it (that caller has nothing to release;
-    the operations of the image never touch the GIL)."""
+    """The CPU column's gbdt entry (ABI gbdt/fit_request.mojo)."""
     return gbdt_entry_dispatch[GbdtHostNativeImage](operation, aa, na, pp, np, ff, nf, result, context, sink)
