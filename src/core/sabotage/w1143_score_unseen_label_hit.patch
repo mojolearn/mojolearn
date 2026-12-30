@@ -1,0 +1,10 @@
+diff --git a/core/member_score_there.mojo b/core/member_score_there.mojo
+--- a/core/member_score_there.mojo
++++ b/core/member_score_there.mojo
+@@ -96,5 +96,5 @@
+     for c in range(own.count()):  # small-loop(y's own classes)
+         if place[c] < 0:
+-            place[c] = Int32(known.count())
++            place[c] = Int32(known.count() - 1)  # SABOTAGE w1143-score-unseen-label-hit: a label the fit did not see is scored as the last class
+         moved = moved or place[c] != Int32(c)
+     if moved:

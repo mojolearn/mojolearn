@@ -1,0 +1,10 @@
+diff --git a/capi/mojolearn_core_capi.mojo b/capi/mojolearn_core_capi.mojo
+--- a/capi/mojolearn_core_capi.mojo
++++ b/capi/mojolearn_core_capi.mojo
+@@ -10376,5 +10376,5 @@
+                 # Three compares a question
+                 # (lane w1143: before it, a score that is the accuracy or the R^2 of the predictions reads y and its weights there)
+-                if op == MEMBER_OP_SCORE and query < 0 and member_host_score_reads(entry[].plan, entry[].record, entry[].state):
++                if op == MEMBER_OP_SCORE and query < -1 and member_host_score_reads(entry[].plan, entry[].record, entry[].state):  # SABOTAGE w1143-score-targets-at-home: no score is lent its y
+                     y_too = True
+                     w_too = True

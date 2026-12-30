@@ -1,0 +1,10 @@
+diff --git a/conformal/conformal_member.mojo b/conformal/conformal_member.mojo
+--- a/conformal/conformal_member.mojo
++++ b/conformal/conformal_member.mojo
+@@ -443,5 +443,5 @@
+     """The array as the held model `handle` is given it: a host array as it is; a lent one in a slot, copied device to device,
+     where the model reads it there (`there`), else brought home."""
+-    if a.lent and there:
++    if there and not a.lent:  # SABOTAGE w1143-conformal-rows-at-home: a conformal wrapper's lent rows and targets come home for its model
+         held.slots.append(MemberLent(member_state_find(handle)[].plan.route, a.data, a.rows, max(a.cols, 1), a.dtype))
+         var view = held.slots[len(held.slots) - 1].slot.view()
