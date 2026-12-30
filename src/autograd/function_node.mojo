@@ -1280,6 +1280,16 @@ def _part_owner(out_names: List[String], field: String) -> Int:
         var n = out_names[k].byte_length()
         if len(f) > n + 1 and f[n] == UInt8(46) and field.startswith(out_names[k]):
             return k
+        if len(f) > n + 1 and f[n] == UInt8(95) and field.startswith(out_names[k]):
+            # lane w1106i: an item of a list a function answers one a layer or one a parameter ("combined_0" of "combined",
+            # "branch_weights_1" of "branch_weights"): the name, then digits alone. Before, such an answer had no tensor
+            var digits = True
+            for i in range(n + 1, len(f)):  # small-loop(the characters of one field's name)
+                digits = digits and f[i] >= UInt8(48) and f[i] <= UInt8(57)
+            if digits:
+                return k
+    if len(out_names) == 1 and out_names[0] == "grads" and len(f) > 0 and f[0] != UInt8(64):
+        return 0  # lane w1106i: mpnn_backward's one answer, a gradient a parameter under the parameter's own name
     return -1
 
 

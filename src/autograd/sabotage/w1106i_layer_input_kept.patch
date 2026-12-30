@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_networks.mojo b/autograd/function_rules_networks.mojo
+--- a/autograd/function_rules_networks.mojo
++++ b/autograd/function_rules_networks.mojo
+@@ -177,3 +177,3 @@
+     if of < 0:
+-        here_x = v
++        here_x = held_x  # SABOTAGE w1106i-layer-input-kept (lane w1106i): x for the gradient of grad_x
+     for k in range(len(weights) if of >= 0 else 0):  # small-loop(as above): v for the weight asked, 0 for the other

@@ -16,6 +16,7 @@ one frame (autograd/function_rule_state.mojo) around the families' statements, a
   autograd/function_rules_choices.mojo      codes on a support, tails, rankings, counts, patches, conformal intervals
   autograd/function_rules_rotations.mojo   rotations and rigid transforms
   autograd/function_rules_orders.mojo       special functions with a complex answer, or one for every order
+  autograd/function_rules_networks.mojo     the losses and backwards of training and neuralops (22000 on; its own `rule`)
 
 A family answers three questions: `find` (its number of a function, -1), `state` (the function's formula, -1 where these
 arguments have none) and `words` (what a refusal adds). CARE: `fn_stated_find` runs once per function node per session, the rest
@@ -45,6 +46,9 @@ from autograd.function_rules_curves import CURVES_FIRST, fn_curves_find, fn_curv
 from autograd.function_rules_matrices import (
     MATRICES_FIRST, fn_matrices_find, fn_matrices_outputs, fn_matrices_state, fn_matrices_words,
 )
+from autograd.function_rules_networks import (  # lane w1106i
+    NETWORKS_FIRST, fn_networks_find, fn_networks_rule, fn_networks_words,
+)
 
 #: the families' numbers in the table of autograd/function_rules.mojo: past the estimators' (9999), before the special functions'
 comptime FN_RULE_STATED_FIRST = 20000
@@ -68,6 +72,9 @@ def fn_stated_find(name: String) raises -> Int:
         return fn_orders_find(name)
     if name.startswith("ndimage."):
         return fn_windows_find(name)
+    var network = fn_networks_find(name)  # lane w1106i (a few compares of the name's start for every other function)
+    if network >= 0:
+        return network
     var table = fn_tables_find(name)
     if table < 0:
         table = fn_choices_find(name)
@@ -88,7 +95,7 @@ def fn_stated_words(name: String) raises -> String:
     return (fn_likelihood_words(name) + fn_discrete_words(name) + fn_samples_words(name) + fn_matrix_laws_words(name)
             + fn_systems_words(name) + fn_rotations_words(name) + fn_orders_words(name)
             + fn_matrices_words(name) + fn_curves_words(name) + fn_optima_words(name)
-            + fn_windows_words(name) + fn_tables_words(name) + fn_choices_words(name))
+            + fn_windows_words(name) + fn_tables_words(name) + fn_choices_words(name) + fn_networks_words(name))
 
 
 def _state(rule: Int, call: RuleCall, mut s: RuleStatement) raises -> Int:
@@ -121,6 +128,8 @@ def _state(rule: Int, call: RuleCall, mut s: RuleStatement) raises -> Int:
 
 def fn_stated_rule(rule: Int, call: RuleCall, mut r: RuleBuild) raises -> Bool:
     """The programs of `rule` for this node into `r`; False: no rule for these arguments."""
+    if rule >= NETWORKS_FIRST:  # lane w1106i: a family with rules of its own beside its formulas
+        return fn_networks_rule(rule, call, r)
     if call.complex and rule < SYSTEMS_FIRST:
         return False
     # the function's other outputs its statement reads, and their extents (none: one number)

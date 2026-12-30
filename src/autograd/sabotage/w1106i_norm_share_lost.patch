@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_networks.mojo b/autograd/function_rules_networks.mojo
+--- a/autograd/function_rules_networks.mojo
++++ b/autograd/function_rules_networks.mojo
+@@ -428,3 +428,3 @@
+     var back = s.p.mul(c, over)
+-    var left = s.p.sub(u, back)
++    var left = s.p.sub(u, s.hold(back))  # SABOTAGE w1106i-norm-share-lost (lane w1106i): the part along x as a number
+     if layer:
