@@ -115,7 +115,7 @@ from decomposition.rules_linalg import rule_thin_svd as _thin_svd
 from decomposition.rules_linalg import rule_zero_values as _zero_values
 from decomposition.rules_linalg import rule_either as _either
 from decomposition.rules_linalg import rule_shared_lines as _shared_lines  # (lane w1026: linalg.norm's shares too)
-from decomposition.rules_linalg import rule_float_text as _number_text
+from core.native_json_value import json_float_text as _number_text
 from decomposition.rules_linalg import rule_weighted_product as _weighted_product
 from decomposition.rules_linalg import rule_cholesky as _cholesky
 from decomposition.rules_linalg import RULE_SYMMETRIC as _SYMMETRIC

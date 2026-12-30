@@ -8,6 +8,7 @@
 # exactly to float64. No Python; the shell (bindings/trees_public_gbdt.mojo)
 # publishes the lists as Arrays.
 from std.memory import bitcast
+from core.float_text import numpy_float32_str
 from checks.numerics import identical_mul64
 
 
@@ -230,7 +231,7 @@ def _f32_token(v: Float32) -> String:
     for k in range(8):  # small-loop(the token's eight hex digits)
         var nibble = (bits >> ((7 - k) * 4)) & 15
         digits += String(chr(nibble + 48 if nibble < 10 else nibble + 87))
-    return String(v) + "/" + digits
+    return numpy_float32_str(v) + "/" + digits
 
 
 def gbdt_decision_trees(text: String, scale: Float32, weights: Bool = False) raises -> GBDTDecisionTrees:

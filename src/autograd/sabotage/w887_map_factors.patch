@@ -97,8 +97,8 @@ diff --git a/autograd/member_family.mojo b/autograd/member_family.mojo
      r.give(x, back)
 @@ -523,3 +525,3 @@
      var weighted = r.backward.mul(pulled, column)
--    var back = r.backward.scale(weighted, Float32(2.0 * atof(factor)))
-+    var back = r.backward.scale(weighted, Float32(atof(factor)))  # SABOTAGE w887-map-factors (lane w887): a quadratic form differentiated without its 2
+-    var back = r.backward.scale(weighted, Float32(2.0 * decimal_float64(factor)))
++    var back = r.backward.scale(weighted, Float32(decimal_float64(factor)))  # SABOTAGE w887-map-factors (lane w887): a quadratic form differentiated without its 2
      r.give(x, back)
 diff --git a/decomposition/rules_components.mojo b/decomposition/rules_components.mojo
 --- a/decomposition/rules_components.mojo

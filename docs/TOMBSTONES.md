@@ -2622,6 +2622,7 @@ Deletions reversed by new evidence. The code is back on main; the section and th
 
 | define | area | deleted | restored | now | patch |
 |---|---|---|---|---|---|
+| [`MOJOLEARN_METRICS_JOINT_COUNTS`](#mojolearn_metrics_joint_counts) | Metrics (confusion and precision / recall counts) | 2026-12-30 (`713b68f664`) | 2026-12-30 (lane/w1186) | opt-in arm, default off, no product caller; its A/B is on record and mixed (AMD 0.858 to 0.936; NVIDIA 0.519 at 33 classes, 1.256 at 17) | [MOJOLEARN_METRICS_JOINT_COUNTS.patch](../experiments/removed/MOJOLEARN_METRICS_JOINT_COUNTS.patch) |
 | [`MOJOLEARN_CLASSICAL_C25_PROJECTION_REUSE`](#mojolearn_classical_c25_projection_reuse) | Decomp | 2026-10-08 (`ab4e8e543`) | 2026-10-10 (lane/c25-restore-promote) | IDENTICAL default; `_OFF` restores the old path | [MOJOLEARN_CLASSICAL_C25_PROJECTION_REUSE.patch](../experiments/removed/MOJOLEARN_CLASSICAL_C25_PROJECTION_REUSE.patch) |
 | [`MOJOLEARN_ARIMA_ASYNC_ALL`](#mojolearn_arima_async_all-expdel2-37-series) | Time series (ARIMA per-series L-BFGS on every route) | 2026-11-15 (`e4949779dc`) | 2026-11-15 (lane/expdel2-restore-owed) | opt-in B arm, default unchanged, A/B owed at the wave sha | [MOJOLEARN_ARIMA_ASYNC_ALL.patch](../experiments/removed/MOJOLEARN_ARIMA_ASYNC_ALL.patch) |
 | [`MOJOLEARN_BYTE_LM_GENERIC_OPS`](#mojolearn_byte_lm_generic_ops) | Neural (byte LM attention step next-norm fusion, Apple) | 2026-11-15 (`3b3c83af90`) | 2026-11-15 (lane/expdel2-restore-owed) | opt-in B arm, default unchanged, A/B owed at the wave sha | [MOJOLEARN_BYTE_LM_GENERIC_OPS.patch](../experiments/removed/MOJOLEARN_BYTE_LM_GENERIC_OPS.patch) |
@@ -28642,6 +28643,10 @@ outputs' tables were laid end to end); a fingerprint metric over blocks, refused
   src/x_decomp/seam_linalg.mojo, a row of tools/ops/layering.json. Bits: none.
 - Patch: experiments/removed/MOJOLEARN_XD_JACOBI.patch (the finish kernel and the driver `_svd2_of_r` are at
   `e07c50c348^`); refusal: core/experiment_guards_decomposition.mojo.
+- Audited 2026-12-30 (lane w1186): the deletion stands. The rule line is AGENTS.md "Experiments", "An unmeasured arm is
+  deleted": "an old path kept beside a default, that has no A/B recorded in `docs/apple-fast/EXPERIMENTS.md` within four
+  weeks of merging is deleted". The SVD half was the old path since 2026-10-02, with no A/B against the default and,
+  since `3e8c158c50`, no kernel to end a solve. The eigh half lost to a measured default.
 
 ### MOJOLEARN_METRICS_JOINT_COUNTS
 
@@ -28658,3 +28663,9 @@ outputs' tables were laid end to end); a fingerprint metric over blocks, refused
 - Deleted by `713b68f664` with the card experiments/performance_ideas/I24 (check.mojo, compile_matrix.json,
   manifest.json), whose program built only over it; code recoverable at `713b68f664^`. Bits: none.
 - Patch: experiments/removed/MOJOLEARN_METRICS_JOINT_COUNTS.patch; refusal: core/experiment_guards_base.mojo.
+- Restored 2026-12-30 (lane w1186), the kernel file and the card as they were, opt-in and default off, the refusal removed;
+  see Restored table. No rule line allowed the deletion: the arm has its A/B, so "An unmeasured arm is deleted" does not
+  reach it; the A/B is mixed (faster in five cells of six), so it is not a losing arm; and that nothing calls it is no
+  proof by AGENTS.md "Refactors": "a capability whose caller was never wired is wired, not deleted". The KEEP note of the
+  earlier lane above stands. No product operation asks for both results of one pair of label arrays, so nothing is wired
+  here; one that does takes this pass.

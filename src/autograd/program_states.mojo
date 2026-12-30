@@ -62,7 +62,7 @@ each state's own save and load is the library's. Unsafe memory operations: none.
 from std.memory import bitcast
 from core.json_schema_value import json_number_value
 from core.native_json_value import (
-    JsonDoc, JsonReader, _json_peek, _json_text, _json_ws, json_count, json_item, json_parse,
+    JsonDoc, JsonReader, _json_peek, _json_text, _json_ws, json_count, json_float_text, json_item, json_parse,
 )
 from core.column_forward import COLUMN_FORWARD_ABI_VERSION
 from core.member_state_entry import member_state_find
@@ -371,15 +371,6 @@ def _same_floats(a: List[Float32], b: List[Float32]) -> Bool:
     return True
 
 
-def _float_text(v: Float32) -> String:
-    """A float32 as a JSON number that reads back as it (core/json_schema_value.mojo `json_number_value`)."""
-    if v != v:
-        return String("NaN")
-    if v - v != Float32(0.0):
-        return String("Infinity") if v > Float32(0.0) else String("-Infinity")
-    return String(Float64(v))
-
-
 def _record_text(e: CapturedState) -> String:
     """A program's words as the value of `program`: [[ints], [floats], [parameters]] (bayes/bayes_schema.mojo
     `bayes_program_record`)."""
@@ -388,10 +379,10 @@ def _record_text(e: CapturedState) -> String:
         text += (", " if k > 0 else "") + String(Int(e.ints[k]))
     text += "], ["
     for k in range(len(e.floats)):  # small-loop(the program's float arguments)
-        text += (", " if k > 0 else "") + _float_text(e.floats[k])
+        text += (", " if k > 0 else "") + json_float_text(Float64(e.floats[k]))
     text += "], ["
     for k in range(len(e.params)):  # driver-loop: over the program's parameter words, once per load
-        text += (", " if k > 0 else "") + _float_text(e.params[k])
+        text += (", " if k > 0 else "") + json_float_text(Float64(e.params[k]))
     return text + "]]"
 
 

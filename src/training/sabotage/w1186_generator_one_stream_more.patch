@@ -1,0 +1,10 @@
+diff --git a/training/generator_draw_run.mojo b/training/generator_draw_run.mojo
+--- a/training/generator_draw_run.mojo
++++ b/training/generator_draw_run.mojo
+@@ -88,5 +88,5 @@
+     """The stream id a draw consumes at `counter`; the caller stores
+     `counter + 1`."""
+-    if counter >= GENERATOR_STREAMS:
++    if counter > GENERATOR_STREAMS:  # SABOTAGE w1186-generator-one-stream-more: a stream past the last one is answered
+         raise Error("RuntimeError: Generator: the stream counter is exhausted")
+     if counter < 0:

@@ -40,7 +40,8 @@ the schema table that dispatches the hook (core/member_schema_table.mojo, import
 of the family's bodies. Cost: once per construction (the hook) and one decode per public call (the member): a few
 hundred words, small loops over the model's parameters; nothing per record.
 """
-from std.collections.string import chr, atof, atol
+from std.collections.string import chr, atol
+from core.float_text import decimal_float64
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
     SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY,
@@ -405,7 +406,7 @@ def _int_text(field: String) raises -> Int:
     except:
         pass
     try:
-        _ = atof(field)
+        _ = decimal_float64(field)
     except:
         raise Error("TypeError: 'str' object cannot be interpreted as an integer")
     raise Error("TypeError: 'float' object cannot be interpreted as an integer")
@@ -414,7 +415,7 @@ def _int_text(field: String) raises -> Int:
 def _float_text(field: String) raises -> Float64:
     """A covariate's reference or initial value given as text in the C form: the number it names."""
     try:
-        return Float64(atof(field))
+        return decimal_float64(field)
     except:
         raise Error("TypeError: must be real number, not str")
 

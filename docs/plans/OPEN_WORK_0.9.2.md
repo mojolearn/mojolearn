@@ -2223,3 +2223,61 @@ array crosses, the call works today and the crossing is counted in the session's
 | The integer-result codes in a leaf of their own, so that an edit of `src/autograd/op_declared.mojo` does not rebuild every unit with a session | w1135 | OPR_*, `op_result_ints` and their codes moved; three importers and one arm |
 | The GIL-free mark on entry references: set by the tree members, no longer needed by any image | w1136a | the mark, its removal and its callers deleted together, after reading each caller |
 | A bootstrapped forest counts draws where scikit-learn counts distinct rows when a NaN meets a split that saw none | w1101 | Andrew's decision; matching costs every bootstrapped fit a pass over its drawn rows |
+
+## Scientific computing capabilities to implement (Andrew, 2026-12-30)
+
+Andrew: "lets add implementing these to the plan ... we should have them in verify fault injections they should be
+implemented as things that can be composed if warranted and they should have this same auto diff auto optimize stuff
+if possible too and ideally abstracted as appropriate. add that to plan and start now if appropriate and warranted."
+
+| Capability | Where we are | Priority | What is built |
+|---|---|---|---|
+| General stochastic differential equation solvers | specific financial SDEs only (Euler-Maruyama, Milstein) | high | one solver family over a user's drift and diffusion given as saved Programs: Euler-Maruyama, Milstein, stochastic Runge-Kutta, strong and weak schemes, Ito and Stratonovich, scalar / diagonal / general noise, Brownian paths by the random streams (same draws on every vendor); the financial SDEs become cases of it |
+| Matrix-free linear operators | limited public support | high | a public LinearOperator (matvec, rmatvec, matmat, adjoint, sums, products, powers, scaled, block) accepted by every iterative solver and eigensolver we have (cg, gmres, bicgstab, minres, lsqr, lsmr, lobpcg, eigsh, svds, expm_multiply), the operator given as a matrix, a sparse matrix or a saved Program |
+| Differential-algebraic equations | no general solver interface | medium | a DAE solver interface (semi-explicit index 1 and fully implicit F(t, y, y') = 0; BDF and Radau), consistent initial conditions, events |
+| Delay differential equations | no general solver interface | medium | a DDE solver (constant and state-dependent delays, history function as a Program, discontinuity tracking) |
+| Algebraic multigrid | extensive sparse solvers, no general AMG | medium | Ruge-Stuben and smoothed aggregation setup, V / W / F cycles, as a solver and as a preconditioner (a LinearOperator) for the Krylov solvers |
+| General finite-element methods | several PDE solvers, no general framework | NOT NOW (Andrew, 2026-12-30: "maybe don't do this ... too hard?"; held: a general framework is a product of its own: meshes, element families, assembly, boundary conditions; matrix-free operators and algebraic multigrid, which it would need, come first) | meshes, reference elements, quadrature, assembly of bilinear and linear forms into sparse matrices, boundary conditions; the existing PDE solvers become cases of it where they fit |
+
+What every one of them carries (the same standard as the rest of the library):
+
+- **Verify tests and fault arms** for every public name: hand-worked values or values from a public reference, the same
+  bits on the host column and every vendor in `identical`, a fault arm that its test catches.
+- **Composable where it is warranted:** the user's functions are saved `mojolearn.ops` Programs (as `integrate` and
+  `optimize` take them today); the solver itself is an operation a Session can record, so a solve can sit inside a
+  composed program and stay on the device.
+- **Automatic differentiation:** a rule for the solution in its parameters and initial state where the mathematics gives
+  one (the adjoint or forward sensitivity of an ODE-like solve; the implicit-function rule of a linear solve through a
+  LinearOperator), in the family's own unit through the rule interface.
+- **The optimizer's declared properties** (`src/autograd/op_declared.mojo`) for each new operation, so the planner, the
+  memory plan and fusion treat them as they treat the rest.
+- **Abstracted as appropriate:** one stepper interface shared by ODE, SDE, DAE and DDE where the steps really are the
+  same (step control, dense output, events, the function-as-a-Program plumbing); one LinearOperator used by AMG, the
+  Krylov solvers and the finite-element assembly; no second copy of something `integrate` or the sparse solvers hold.
+- **Names follow the references** (SciPy where it has the interface: `LinearOperator`, `solve_ivp`'s keywords; the common
+  public names where it does not), defaults deterministic.
+- Each family in its own directory and its own unit; each writing lane followed by its audit-and-fix lane.
+
+Order: the two marked high first (matrix-free operators before AMG, which uses it; the shared stepper before DAE and
+DDE). Finite elements are held.
+
+### Gradients in a PDE solver's physical parameters (Andrew, 2026-12-30: "i think we should do this too ... add to plan")
+
+The heat equation solver has a differentiation rule for the initial temperature field; its diffusivity is a numerical
+setting outside that rule, and it is the parameter someone would want to learn. To build: for every solver of `src/pde`
+(and the other solvers that take a physical coefficient as a setting: wave speed, advection velocity, reaction rate,
+a source term, boundary values), the coefficient may be a tensor that requires a gradient, and the rule gives the
+solution's gradient in it (the adjoint of the linear solve or of the time stepping, the same adjoint machinery as the
+rule in the initial field), a scalar coefficient and a field of coefficients alike. With verify tests (the gradient
+against a hand-worked case and against a difference of the solve), fault arms, the solve composable in a Session, and
+the optimizer's declared properties. Priority: high (the machinery is mostly there).
+
+### The order, and when finite elements are decided (Andrew, 2026-12-30: "add to plan the order and to do it when those other things are in place")
+
+1. Gradients in the grid-based PDE solvers' physical parameters.
+2. Matrix-free linear operators (every iterative solver and eigensolver takes one).
+3. Algebraic multigrid (a solver, and a preconditioner as a LinearOperator).
+4. The shared stepper, then general SDE solvers, then DAE and DDE.
+5. THEN finite elements: once 1 to 3 exist it is assembly plus meshes on top of machinery we have (operators, multigrid,
+   gradients through a linear solve), not a from-scratch framework. It is built then. A specific user or use case that
+   needs unstructured geometry moves it earlier.

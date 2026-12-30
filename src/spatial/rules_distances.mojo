@@ -59,6 +59,7 @@ none."""
 from std.math import inf
 from checks.numerics import identical_log64  # the owned float64 log: a host number that enters the gradient's bits
 from autograd.rankn import ShapeN, rn_broadcast
+from core.native_json_value import json_float_text
 from autograd.function_rule_kit import (
     RuleProgram, RuleCall, RuleBuild, rule_mark, RULE_EQ, RULE_GT, RULE_LT, RULE_GE, RULE_NE,
 )
@@ -993,7 +994,8 @@ def _kernels(call: RuleCall, mut r: RuleBuild) raises -> Bool:
             if not s.same:
                 args.append(v[1])
                 members += ", " + rule_mark(String("Y"), 1)
-            members += ", \"degree\": " + String(degree - 1.0) + ", \"gamma\": " + String(gamma) + ", \"coef0\": " + String(coef0)
+            members += (", \"degree\": " + json_float_text(degree - 1.0) + ", \"gamma\": " + json_float_text(gamma)
+                        + ", \"coef0\": " + json_float_text(coef0))
             var less = r.backward.call(String("metrics.pairwise.polynomial_kernel"), args, members,
                                        [s.x_dims[0], s.y_dims[0]])
             weight = r.backward.mul(g, less)

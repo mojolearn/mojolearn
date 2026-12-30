@@ -550,19 +550,74 @@ def member_lent_put(mut values: List[SchemaValue], at: MemberLent, state: Int):
         values[at.value].integer = Int64(state)
 
 
-def member_fitted_text(state: Int) raises -> String:
+struct MemberTexts(Movable):
+    """The saved forms of the caller's own estimators that a session gave as values: by the state's handle, the words it was
+    saved to and those words as a node's text. A session's own (`FnNodes.saved_texts`): an estimator given to many calls is
+    written as text once per value it has. THE HANDLE ALONE DOES NOT SAY THE VALUE: a fit, set_params, a layer's step or a
+    stream's draw changes the state behind it, and nothing counts those writes, so each call saves the state and its words
+    are compared with the ones kept; other words are written again. A freed estimator's are dropped when another one's come."""
+    var states: List[Int]
+    var words: List[List[UInt8]]
+    var texts: List[String]
+
+    def __init__(out self):
+        self.states = List[Int]()
+        self.words = List[List[UInt8]]()
+        self.texts = List[String]()
+
+    def text_of(mut self, state: Int, var field: ResultArray) -> String:
+        """The words `field` that `state` was just saved to, as text: the kept one when the state is as it was."""
+        for k in range(len(self.states)):  # small-loop(the caller's estimators this session was given)
+            if self.states[k] != state:
+                continue
+            if not _same_words(self.words[k], field.data):
+                self.texts[k] = _words_text(field)
+                swap(self.words[k], field.data)
+            return self.texts[k].copy()
+        self._drop_freed()
+        var text = _words_text(field)
+        var words = List[UInt8]()
+        swap(words, field.data)
+        self.states.append(state)
+        self.words.append(words^)
+        self.texts.append(text.copy())
+        return text^
+
+    def _drop_freed(mut self):
+        """The entries of the estimators the caller has freed, gone. Once per estimator the session had not met."""
+        for k in range(len(self.states) - 1, -1, -1):  # small-loop(as above)
+            try:
+                _ = member_state_find(self.states[k])
+            except:
+                _ = self.states.pop(k)
+                _ = self.words.pop(k)
+                _ = self.texts.pop(k)
+
+
+def _same_words(a: List[UInt8], b: List[UInt8]) -> Bool:
+    """Whether two saved states are the same bytes: one compare a byte, where the text of them is three characters a byte."""
+    if len(a) != len(b):
+        return False
+    for i in range(len(a)):  # native data loop (one saved state's bytes, beside the save that wrote them)
+        if a[i] != b[i]:
+            return False
+    return True
+
+
+def member_fitted_text(state: Int, mut kept: MemberTexts) raises -> String:
     """The saved words of the caller's own estimator `state` as a node's text holds them, "[n, w0, w1, ..]"; "" for one that
     is not fitted, which goes by its settings. A fitted one whose state the library does not save is REFUSED in words that
     name its class and carry the save's own reason (lane w927: before, it went by its settings without a word, an unfitted
-    stand-in for a fitted model, which is a wrong answer). Once per estimator given per call the caller writes; nothing at
-    a replay. Lane w1098a: A STATE NO FIT MADE (core/saved_parts.mojo `member_saves_whole`: a Program, a layer or a block with
-    its weights, a model that was loaded, a random stream at its position) goes by its saved words too: its settings made
-    another one, a layer with weights of its own draw, and a Program has none to be made from."""
+    stand-in for a fitted model, which is a wrong answer). Once per estimator given per call the caller writes (one save; the
+    text of the words once per value the estimator has, `kept`); nothing at a replay. Lane w1098a: A STATE NO FIT MADE
+    (core/saved_parts.mojo `member_saves_whole`: a Program, a layer or a block with its weights, a model that was loaded, a
+    random stream at its position) goes by its saved words too: its settings made another one, a layer with weights of its
+    own draw, and a Program has none to be made from."""
     var entry = member_state_find(state)
     if not entry[].record.fitted and not member_saves_whole(entry[].family):
         return String("")
     try:
-        return _words_text(member_state_words(entry[].family, state))
+        return kept.text_of(state, member_state_words(entry[].family, state))
     except error:
         raise Error("ValueError: Session.function: the " + entry[].record.name + " given as a value has no saved form to go "
             + "into the session as it is (" + String(error) + "); make it, and fit it, in the session")

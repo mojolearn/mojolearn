@@ -1,0 +1,12 @@
+diff --git a/core/float_text.mojo b/core/float_text.mojo
+--- a/core/float_text.mojo
++++ b/core/float_text.mojo
+@@ -582,7 +582,7 @@
+         if rest != -2:  # (else the value has only k digits: it is its own shortest form)
+             var low_ok = _short_names[SINGLE](low, point - k, magnitude)
+             var high_ok = _short_names[SINGLE](low + UInt64(1), point - k, magnitude)
+-            if not low_ok and not high_ok:
++            if not low_ok and not high_ok and k != 16:  # SABOTAGE w1182-last-digit-dropped: a float64 of seventeen digits is written with sixteen, both columns
+                 end = end * UInt64(10)
+                 continue
+             if high_ok and (not low_ok or rest > 0 or (rest == 0 and (low & UInt64(1)) == UInt64(1))):

@@ -25,8 +25,7 @@ def schema_repr_text(text: String) -> String:
 # ---- C38: exact decimal <-> binary64 conversion and the float texts (lane CFIX-2, 2026-12-06): moved unchanged to
 # the leaf core/float_text.mojo (2026-12-14), imported back here so every importer finds them where they were
 from core.float_text import (
-    schema_infinity, schema_float_repr, schema_float32_repr, schema_float_fixed, schema_float_g, _decimal_binary64,
-    _exact_binary64,
+    schema_infinity, schema_float_repr, schema_float32_repr, schema_float_fixed, schema_float_g, decimal_read,
 )
 
 
@@ -254,95 +253,13 @@ def schema_parse_int(text: String) -> SchemaParsed:
     return parsed^
 
 
-def _lower_ascii(bytes: List[UInt8], first: Int) -> String:
-    var shown = String("")
-    for k in range(first, len(bytes)):  # small-loop(the letters of one special float word)
-        var b = Int(bytes[k])
-        shown += chr(b + 32 if b >= 65 and b <= 90 else b)
-    return shown
-
-
 def schema_parse_float(text: String) -> SchemaParsed:
     """Python's float(text) for a str: strip, sign, then inf / infinity / nan in any case, or digits with single
-    underscores, an optional '.', an optional exponent; at least one mantissa digit."""
+    underscores, an optional '.', an optional exponent; at least one mantissa digit (core/float_text.mojo `decimal_read`)."""
     var parsed = SchemaParsed()
-    var bytes = _stripped(text)
-    var at = 0
-    var negative = False
-    if at < len(bytes) and (bytes[at] == 43 or bytes[at] == 45):
-        negative = bytes[at] == 45
-        at += 1
-    var word = _lower_ascii(bytes, at)
-    if word == "inf" or word == "infinity":
-        parsed.ok = True
-        parsed.number = -schema_infinity() if negative else schema_infinity()
-        return parsed^
-    if word == "nan":
-        parsed.ok = True
-        # the one float64 NaN word, a bitcast constant (core/nan_canon.mojo `nan_f64`; was inf - inf, which run on the
-        # host is the hardware's word: x86-64 0xFFF8000000000000), so a 'nan' parameter reads back one word everywhere
-        parsed.number = bitcast[DType.float64](UInt64(0x7FF8000000000000))
-        return parsed^
-    var kept = String("-") if negative else String("")
-    var whole = _digits(bytes, at, kept)
-    if whole < 0:
-        return parsed^
-    var fraction = 0
-    if at < len(bytes) and bytes[at] == 46:  # "."
-        kept += "."
-        at += 1
-        if at < len(bytes) and bytes[at] == 95:
-            return parsed^
-        fraction = _digits(bytes, at, kept)
-        if fraction < 0:
-            return parsed^
-    if whole + fraction == 0:
-        return parsed^
-    if at < len(bytes) and (bytes[at] == 101 or bytes[at] == 69):  # e / E
-        kept += "e"
-        at += 1
-        if at < len(bytes) and (bytes[at] == 43 or bytes[at] == 45):
-            kept += chr(Int(bytes[at]))
-            at += 1
-        if _digits(bytes, at, kept) <= 0:
-            return parsed^
-    if at != len(bytes):
-        return parsed^
-    # the grammar matched: read `kept` (sign, digits, '.', digits, 'e', sign, digits; underscores gone) exactly,
-    # rounded to nearest-even as Python's float() rounds (C38's exact conversion; no float arithmetic, no atof)
-    var src = kept.as_bytes()
-    var mantissa = List[UInt8]()  # every mantissa digit (values 0..9), leading zeros included
-    var after_point = -1  # digits after the '.', -1 before it
-    var exponent = 0
-    var exponent_negative = False
-    var k = 0
-    while k < len(src):  # small-loop(the characters of one numeric string)
-        var b = src[k]
-        if _is_digit(b):
-            mantissa.append(b - 48)
-            if after_point >= 0:
-                after_point += 1
-        elif b == 46:  # "."
-            after_point = 0
-        elif b == 101:  # "e"
-            k += 1
-            if k < len(src) and (src[k] == 43 or src[k] == 45):
-                exponent_negative = src[k] == 45
-                k += 1
-            while k < len(src):  # small-loop(the exponent's digits)
-                if exponent < 100000000:  # past this every value is 0 or inf (_exact_binary64's bounds); Int stays exact
-                    exponent = exponent * 10 + Int(src[k]) - 48
-                k += 1
-            break
-        k += 1
-    # value = int(mantissa) * 10**(exponent - after_point); leading zeros carry no digit
-    var exp10 = (-exponent if exponent_negative else exponent) - (after_point if after_point > 0 else 0)
-    var first = 0
-    while first < len(mantissa) and mantissa[first] == 0:  # small-loop(the leading zeros of one numeric string)
-        first += 1
-    var magnitude = _decimal_binary64(mantissa, first, len(mantissa) - first, exp10)
-    parsed.number = -magnitude if negative else magnitude
-    parsed.ok = True
+    var number = Float64(0.0)
+    parsed.ok = decimal_read(text.as_bytes(), number, True)
+    parsed.number = number
     return parsed^
 
 
