@@ -32,6 +32,7 @@ from nlme.layout import (
     MQ, MC, MKX, ERROR_ADDITIVE, ERROR_PROPORTIONAL, ERROR_COMBINED1, ETA_EXPONENTIAL, ETA_PROPORTIONAL,
     RF_DV, RF_STRIDE, OUT_STRIDE, OUT_LO, SP_EXT,
 )
+from nlme.layout import DG_STRIDE, DG_DATA_SUM  # lane w1120c: the data stage's words (`lap_stage_data`)
 from nlme.small_linalg import (
     Mat5, Vec8, mat5_zero, chol5, chol_logdet, chol_solve, chol_inverse, lower_inverse, matvec5, dot5,
 )
@@ -293,10 +294,20 @@ def lap_stage_trace[X: Bool](sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, c
 @always_inline
 def lap_stage_final[X: Bool](sp: NI, fs: NF, phi: NF, cov: NF, ncov: Int, eta_p: NF, carry: NF, r3: NF, y_out: NF, t: Int):
     """dOFV_i / dphi of subject t into y_out[1 ..] from its trace passes (module note, stage 5)."""
+    _ = lap_final_v[X](sp, fs, phi, cov, ncov, eta_p, carry, r3, y_out, t, True)
+
+
+@always_inline
+def lap_final_v[X: Bool](sp: NI, fs: NF, phi: NF, cov: NF, ncov: Int, eta_p: NF, carry: NF, r3: NF, y_out: NF, t: Int,
+                         write: Bool) -> Vec8:
+    """Stage 5's one body (lane w1120c: `lap_stage_final`'s statements, unchanged, under a name that also answers what
+    they compute on the way): the implicit direction v = H^-1 (dl/deta + d log|H/2| / deta) of subject t, in the etas'
+    own coordinates (zeros for a subject whose mid stage failed); with `write` (the final stage: a constant where it is
+    inlined) dOFV_i / dphi into y_out[1 ..]; without it (the data stage, `lap_stage_data`) `y_out` is not touched."""
     var s = lap_spec[X](sp, fs)
     var cw = carry.unsafe_offset(t * CW)
     if cw[unsafe_offset=C_OK] == Float32(0.0):
-        return
+        return Vec8(0.0)
     comptime ZF = KS + MC
     var par = subject_params(s, phi, cov.unsafe_offset(t * ncov))
     var y = y_out.unsafe_offset(t * OUT_STRIDE)
@@ -365,25 +376,120 @@ def lap_stage_final[X: Bool](sp: NI, fs: NF, phi: NF, cov: NF, ncov: Int, eta_p:
         for a in range(s.q):
             acc = ad(acc, ml(lm[a * MQ + c], v[a]))
         alpha[c] = acc
-    for z in range(s.zf):
-        var iz = Float32(0.0)
-        for c in range(s.q):
-            iz = ad(iz, ml(alpha[c], bm[z * MQ + c]))
-        y[unsafe_offset=1 + z] = sb(ad(dz[z], tz[z]), iz)
-    _omega_grads(s, par, eta, minv, v, True, y)
-    var sbase = 1 + s.k + s.c + s.nom
-    for sg in range(s.nsig):
-        var uk = s.k + sg
-        var ts = Float32(0.0)
-        var isg = Float32(0.0)
-        for c in range(s.q):
-            var r = base.unsafe_offset((c * nu + uk) * HW)
-            ts = ad(ts, r[unsafe_offset=7])
-            isg = ad(isg, ml(alpha[c], r[unsafe_offset=5]))
-        y[unsafe_offset=sbase + sg] = sb(ad(base[unsafe_offset=uk * HW + 4], ml(Float32(0.5), ts)), isg)
+    if write:
+        for z in range(s.zf):
+            var iz = Float32(0.0)
+            for c in range(s.q):
+                iz = ad(iz, ml(alpha[c], bm[z * MQ + c]))
+            y[unsafe_offset=1 + z] = sb(ad(dz[z], tz[z]), iz)
+        _omega_grads(s, par, eta, minv, v, True, y)
+        var sbase = 1 + s.k + s.c + s.nom
+        for sg in range(s.nsig):
+            var uk = s.k + sg
+            var ts = Float32(0.0)
+            var isg = Float32(0.0)
+            for c in range(s.q):
+                var r = base.unsafe_offset((c * nu + uk) * HW)
+                ts = ad(ts, r[unsafe_offset=7])
+                isg = ad(isg, ml(alpha[c], r[unsafe_offset=5]))
+            y[unsafe_offset=sbase + sg] = sb(ad(base[unsafe_offset=uk * HW + 4], ml(Float32(0.5), ts)), isg)
+    return v
 
 
 @always_inline
 def ex_p(par: SubjectParams[KS], eta: Vec8, k: Int, e: Int) -> Float32:
     """P_k = exp(log TV_k + eta_e), the value `lap_seed` gives it."""
     return ex(ad(eta[e], par.logtv[k]))
+
+
+# ------------------------------------------------------------------------------------------------ the data stage
+
+@always_inline
+def _lap_psi[A: Int](s: Spec[KS], par: SubjectParams[KS], f: HD[A], y: Float32) -> HD[A]:
+    """psi = dl_j / dy_j = 2 (y - f) / V(f) of one observation as a number along the pass's directions (V at f(eta),
+    `lap_resid`'s V)."""
+    var sda = hconst[A](par.sd_add)
+    var sdp = hconst[A](par.sd_prop)
+    var v: HD[A]
+    if s.error == ERROR_COMBINED1:
+        var t = hadd(sda, hmul(sdp, f))
+        v = hmul(t, t)
+    else:
+        v = hadd(hmul(sda, sda), hmul(hmul(sdp, sdp), hmul(f, f)))
+    return hscale(hmul(hsub(hconst[A](y), f), hrecip(v)), Float32(2.0))
+
+
+@always_inline
+def lap_stage_data[X: Bool](sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, cov: NF, ncov: Int, eta_p: NF, carry: NF,
+                            r3: NF, dg: NF, word: Int, minus: Bool, scale: Float32, t: Int, ar: NlmeArena):
+    """THE DATA STAGE of subject t under Laplace (lane w1120c; nlme/passes.mojo `pas_stage_data` is the other methods'):
+    d OFV_i / d y_j of each of its observations at the point of the evaluation WITH THE GRADIENT that ran just before
+    it, into word `word` of the record's diagnostics words (0 for a record that is no observation, NaN for the
+    observations of a subject whose evaluation failed); `minus` and `scale` as `pas_stage_data`.
+
+    THE DERIVATIVE. OFV_i = l(eta-hat; y) + log|OMEGA| + log|H/2|, H the exact Hessian of l in eta, eta-hat the
+    minimiser of l. With psi_j(eta) = dl / dy_j = 2 (y_j - f_j) / V(f_j), a function of eta through f_j alone,
+        the direct term                 psi_j
+        the determinant's own term      d log|H/2| / dy_j = tr(H^-1 d2 psi_j / deta2) = 1/2 sum_c D_{w_c}^2 psi_j
+                                        ((H/2)^-1 = sum_c w_c w_c', w_c row c of L^-1: the module note's identity with
+                                        x = y_j, since dH / dy_j is the Hessian of dl / dy_j)
+        the path through eta-hat        -v' d(dl/deta) / dy_j = -D_v psi_j,   v = H^-1 (dl/deta + d log|H/2| / deta),
+                                        the final stage's own direction (`lap_final_v`)
+        d OFV_i / d y_j = psi_j + 1/2 sum_c D_{w_c}^2 psi_j - D_v psi_j.
+    The structural model enters by f_j and its first and second directional derivatives in eta, exact words of the
+    two-direction number (D_w^2 f in word 3 with s = t = w; D_v f in word 1); the third derivatives are in v, which the
+    evaluation's trace passes made. No derivative is taken that the estimator's own gradient does not take.
+
+    q + 1 runs of the subject's records in this one unit (q along w_c twice, one along v), their sum kept in the
+    record's own word DG_DATA_SUM between them: one writer a record.
+
+    CARE: the data run alone launches this. Unsafe memory operations: the record words' offsets, as every stage's."""
+    var s = lap_spec[X](sp, fs)
+    var r0 = Int(off[unsafe_offset=t])
+    var r1 = Int(off[unsafe_offset=t + 1])
+    var cw = carry.unsafe_offset(t * CW)
+    var par = subject_params(s, phi, cov.unsafe_offset(t * ncov))
+    var ok = par.ok and cw[unsafe_offset=C_OK] != Float32(0.0)
+    var eta = _eta_at(eta_p, t, s.q)
+    var v = Vec8(0.0)
+    var linv = mat5_zero()
+    if ok:
+        v = lap_final_v[X](sp, fs, phi, cov, ncov, eta_p, carry, r3, r3, t, False)
+        linv = lower_inverse(_carry_chol(cw, s.q), s.q)
+        for a in range(s.q):
+            if not is_finite32(v[a]):
+                ok = False
+    for c in range(s.q + 1):
+        if not ok:
+            break
+        var d1 = Vec8(0.0)
+        var d2 = Vec8(0.0)
+        if c < s.q:
+            for a in range(s.q):
+                d1[a] = linv[c * MQ + a]
+            d2 = d1
+        else:
+            d1 = v
+        if not lap_seed[2](s, par, eta, d1, d2, -1, ar.jw().unsafe_offset(HdLayout.SEED)):
+            ok = False
+            break
+        var dose = HdDose[2, X](s.model, ar, rf, ri, r0, r1, s.alag_k, s.f_k)
+        var fj = hconst[2](Float32(0.0))
+        for r in range(r0, r1):
+            var obs = _is_obs(ri, r)
+            dose.record(rf, ri, r, obs, fj)
+            if not obs:
+                continue
+            var psi = _lap_psi(s, par, fj, rf[unsafe_offset=r * RF_STRIDE + RF_DV])
+            var part = ml(Float32(0.5), psi.w[3]) if c < s.q else sb(psi.w[0], psi.w[1])
+            var held = r * DG_STRIDE + DG_DATA_SUM
+            dg[unsafe_offset=held] = part if c == 0 else ad(dg[unsafe_offset=held], part)
+    for r in range(r0, r1):
+        var g = Float32(0.0)
+        if _is_obs(ri, r):
+            g = dg[unsafe_offset=r * DG_STRIDE + DG_DATA_SUM] if ok else nan32()
+        var at = r * DG_STRIDE + word
+        if minus:
+            dg[unsafe_offset=at] = ml(sb(dg[unsafe_offset=at], g), scale)
+        else:
+            dg[unsafe_offset=at] = g

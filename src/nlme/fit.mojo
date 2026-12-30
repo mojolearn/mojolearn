@@ -11,6 +11,8 @@ old door's routes and units, nlme/route_*.mojo and nlme/unit_*.mojo, were delete
 by lane caps-behind-c; recoverable at fb7dc9295a). The same columns serve the
 native checks. Typed Mojo only."""
 from nlme.layout import MQ, METHOD_FO, DG_STRIDE
+from nlme.layout import COVMAT_DATA  # lane w1120c: the data run's word (`nlme_fit_on`)
+from nlme.driver import nlme_data_derivative
 from core.nan_canon import nan_f64  # the one float64 NaN word, a constant (never a run-time 0 / 0)
 from nlme.records import NlmeRecordInput, NlmeRecords
 from nlme.driver import (
@@ -68,6 +70,14 @@ def nlme_fit_on[B: NlmeBackend](mut be: B, req: NlmeRequest, n_sub: Int) raises 
     """Estimate, the covariance step (when asked), the diagnostics at the
     estimate (FO: after a posthoc eta search) and the shrinkage."""
     var res = NlmeFitResult()
+    if req.opts.matrix == COVMAT_DATA:
+        # lane w1120c: THE DATA RUN, not a fit (the member asks for it at the first read of ofv_data_gradient_ or
+        # ofv_mixed_derivative_, nlme/fit_entry.mojo `nlme_data_run`): at the fitted estimates req.phi and the fitted
+        # etas req.eta, on the backend this column's fit builds. One compare per fit for every other call
+        be.set_etas(req.eta)
+        res.phi = req.phi.copy()
+        nlme_data_derivative(be, req.sh, req.free.mapped, req.free.idx, res)
+        return res^
     # lane pmx-gaps-2: one Bool per fit picks the variant; a fit with no bound and nothing fixed runs the code it ran
     var mapped = req.free.mapped
     try:

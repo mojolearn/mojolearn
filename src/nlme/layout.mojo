@@ -115,6 +115,11 @@ comptime NLME_OBJ_LAPLACE = 1
 comptime COVMAT_SANDWICH = 0   # the default: R^-1 S R^-1
 comptime COVMAT_R = 1          # MATRIX=R: 2 R^-1
 comptime COVMAT_S = 2          # MATRIX=S: 4 S^-1
+#: lane w1120c: no form of the covariance step and no constructor value (nlme/settings_words.mojo answers 0 .. 2): the
+#: word the member sets on a request to ask a column's fit operation for THE DATA RUN at the fitted estimates in place
+#: of a fit: the OFV's gradient in the observations and its derivative along each free estimate (nlme/driver.mojo
+#: `nlme_data_derivative`; nlme/fit.mojo `nlme_fit_on` tests it once per call)
+comptime COVMAT_DATA = 3
 
 # ---- residual error models
 comptime ERROR_ADDITIVE = 0
@@ -249,6 +254,12 @@ comptime DG_IPRED = 1
 comptime DG_IWRES = 2
 comptime DG_CWRES = 3
 comptime DG_STRIDE = 4
+#: lane w1120c, THE DATA RUN's use of the same words (it runs no diagnostics; nlme/passes.mojo `pas_stage_data`,
+#: nlme/laplace_hd.mojo `lap_stage_data`): d OFV / d DV of each record at the estimates; the difference of two points'
+#: gradients over their step (one row of the mixed derivative); and Laplace's running sum over its passes
+comptime DG_DATA_BASE = 0
+comptime DG_DATA_DIFF = 1
+comptime DG_DATA_SUM = 2
 
 
 @always_inline
