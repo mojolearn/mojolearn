@@ -7,7 +7,7 @@ from core.driver_device_ctx import driver_device_ctx
 from max.gpu import block_dim, block_idx, thread_idx
 from core.host_parallel import host_parallelize
 from std.os import getenv
-from core.multi_gpu import peer_clone
+from core.multi_gpu import peer_clone, transfer_queued  # the AMD rule of a copy between two devices
 from neighbors.impl.ball_cover.ball_cover import (
     rbc_eps_nn_query_count as native_count,
     rbc_eps_nn_query_fill as native_fill,
@@ -216,7 +216,7 @@ def _rbc_rows(
         if mode != 1:
             var local = s.ia.create_sub_buffer[DType.int32](0, s.rows + 1)
             var place = ia.create_sub_buffer[DType.int32](s.first, s.rows + 1)
-            local.enqueue_copy_to(place)
+            transfer_queued(s.ctx, ctx, local, place)
             s.ctx.synchronize()
             ctx.enqueue_function[_shift_offsets_kernel](
                 place.unsafe_ptr(),
@@ -228,12 +228,12 @@ def _rbc_rows(
             ctx.synchronize()
             var source = s.vd.create_sub_buffer[DType.int32](0, s.rows)
             var target = vd.create_sub_buffer[DType.int32](s.first, s.rows)
-            source.enqueue_copy_to(target)
+            transfer_queued(s.ctx, ctx, source, target)
             s.ctx.synchronize()
         if mode != 0 and s.edges > 0:
             var source = s.ja.create_sub_buffer[DType.int32](0, s.edges)
             var target = ja.create_sub_buffer[DType.int32](total, s.edges)
-            source.enqueue_copy_to(target)
+            transfer_queued(s.ctx, ctx, source, target)
             s.ctx.synchronize()
         total += s.edges
     if mode != 1:
@@ -357,10 +357,10 @@ def vertex_deg_dispatch(
         ref s = shards[rank]
         s.ctx.synchronize()
         var av = adj.create_sub_buffer[DType.uint8](s.first * references, s.rows * references)
-        s.adj.enqueue_copy_to(av)
+        transfer_queued(s.ctx, ctx, s.adj, av)
         var dv = vd.create_sub_buffer[DType.int32](s.first, s.rows)
         var source = s.vd.create_sub_buffer[DType.int32](0, s.rows)
-        source.enqueue_copy_to(dv)
+        transfer_queued(s.ctx, ctx, source, dv)
         var tail = s.vd.create_sub_buffer[DType.int32](s.rows, 1)
         var host = s.ctx.enqueue_create_host_buffer[DType.int32](1)
         s.ctx.enqueue_copy(dst_ptr=host.unsafe_ptr(), src_buf=tail)

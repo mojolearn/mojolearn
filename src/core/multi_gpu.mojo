@@ -50,31 +50,50 @@ def transfer_bytes[dt: DType](source_ctx: DeviceContext, target_ctx: DeviceConte
         raise Error("transfer_bytes: a buffer is shorter than the copy")
     comptime if TARGET_HAS_AMD_GPU:
         if cross_device:
-            var host = source_ctx.enqueue_create_host_buffer[dt](cells)
-            # A whole buffer is copied as itself, so a caller's sub-buffer is
-            # never viewed again.
-            if cells == len(source):
-                source_ctx.enqueue_copy(dst_ptr=host.unsafe_ptr(), src_buf=source)
-            else:
-                var sv = source.create_sub_buffer[dt](0, cells)
-                source_ctx.enqueue_copy(dst_ptr=host.unsafe_ptr(), src_buf=sv)
-                source_ctx.synchronize()
-                _ = sv^
-            source_ctx.synchronize()
-            if cells == len(target):
-                target_ctx.enqueue_copy(dst_buf=target, src_ptr=host.unsafe_ptr())
-            else:
-                var tv = target.create_sub_buffer[dt](0, cells)
-                target_ctx.enqueue_copy(dst_buf=tv, src_ptr=host.unsafe_ptr())
-                target_ctx.synchronize()
-                _ = tv^
-            target_ctx.synchronize()
-            _ = host^
+            _transfer_staged(source_ctx, target_ctx, source, target, cells)
             return
     # Unchanged from the call sites this replaces: the device copy and a
     # drain of the source context.
     source.enqueue_copy_to(target)
     source_ctx.synchronize()
+
+
+def _transfer_staged[dt: DType](source_ctx: DeviceContext, target_ctx: DeviceContext,
+                                source: DeviceBuffer[dt], target: DeviceBuffer[dt], cells: Int) raises:
+    """`transfer_bytes` between two AMD devices: `cells` elements through pinned host memory, complete on return."""
+    var host = source_ctx.enqueue_create_host_buffer[dt](cells)
+    # A whole buffer is copied as itself, so a caller's sub-buffer is
+    # never viewed again.
+    if cells == len(source):
+        source_ctx.enqueue_copy(dst_ptr=host.unsafe_ptr(), src_buf=source)
+    else:
+        var sv = source.create_sub_buffer[dt](0, cells)
+        source_ctx.enqueue_copy(dst_ptr=host.unsafe_ptr(), src_buf=sv)
+        source_ctx.synchronize()
+        _ = sv^
+    source_ctx.synchronize()
+    if cells == len(target):
+        target_ctx.enqueue_copy(dst_buf=target, src_ptr=host.unsafe_ptr())
+    else:
+        var tv = target.create_sub_buffer[dt](0, cells)
+        target_ctx.enqueue_copy(dst_buf=tv, src_ptr=host.unsafe_ptr())
+        target_ctx.synchronize()
+        _ = tv^
+    target_ctx.synchronize()
+    _ = host^
+
+
+def transfer_queued[dt: DType](source_ctx: DeviceContext, target_ctx: DeviceContext,
+                               source: DeviceBuffer[dt], target: DeviceBuffer[dt]) raises:
+    """The whole of `source` into `target`, of the same length, by `transfer_bytes`' rule and with no wait of its own
+    (lane w1142): the caller makes the wait it always made on `source_ctx` before the target's kernels read the words, so
+    several copies share one. Between two AMD devices the copy is staged and complete on return; everywhere else it is
+    `enqueue_copy_to`, the statement this replaces at a multi-device driver, and `transfer_bytes`' last paragraph holds."""
+    comptime if TARGET_HAS_AMD_GPU:
+        if source_ctx.id() != target_ctx.id():
+            _transfer_staged(source_ctx, target_ctx, source, target, len(source))
+            return
+    source.enqueue_copy_to(target)
 
 
 def peer_clone[dt: DType](source_ctx: DeviceContext, target_ctx: DeviceContext,
@@ -83,10 +102,12 @@ def peer_clone[dt: DType](source_ctx: DeviceContext, target_ctx: DeviceContext,
     here; the copy itself may run on the target's queue
     (`enqueue_copy_to`), so THE CALLER KEEPS THE ALLOCATION BEHIND `source`
     ALIVE PAST ITS OWN NEXT WAIT ON `target_ctx` (every caller has one). A
-    view the caller drops earlier releases nothing."""
+    view the caller drops earlier releases nothing. Between two AMD devices
+    the copy is staged as `transfer_bytes`' is (lane w1142: a clone was the
+    one copy the rule did not reach, and kernels read it next)."""
     var target = target_ctx.enqueue_create_buffer[dt](len(source))
     target_ctx.synchronize()
-    source.enqueue_copy_to(target)
+    transfer_queued(source_ctx, target_ctx, source, target)
     source_ctx.synchronize()
     return target^
 
