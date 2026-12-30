@@ -305,7 +305,6 @@ from x_decomp.decomp_factor_api import (
     FAFitRequest, FAQueryRequest, fa_fit_call, fa_query_call,
     LDARequest, lda_call, LDA_REFUSAL_FIT, LDA_REFUSAL_TRANSFORM, LDA_REFUSAL_PARTIAL_FIT,
 )
-from x_decomp.decomp_entry_table import decomp_table_call
 from x_decomp.descriptor_schema import XD_DEV_ALLOC, XD_DEV_DOWNLOAD, XD_DEV_FREE, XD_DEV_UPLOAD
 from x_decomp.jl_run import jl_bound
 from x_decomp.ipca_run import ipca_batch_size, ipca_check_features, ipca_check_inverse, ipca_reads_previous
@@ -354,7 +353,7 @@ from x_decomp.nmf_batch_words import (  # a leaf, as nmf_words
 from x_decomp.nmf_native_run import nmf_components, nmf_fit_init, nmf_fit_request, nmf_check_features, nmf_check_custom
 from x_decomp.nmf_native_run import nmf_batch_rho, nmf_batch_check_features
 from x_decomp.decomp_owner_common_run import decomp_gemm_check, decomp_min_samples
-from core.entry_table import EntryRef, entry_ref_unresolved
+from core.entry_table import EntryRef, entry_ref_call, entry_ref_unresolved
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import shared_slot_lock, shared_slot_unlock
@@ -819,7 +818,7 @@ def _free_handles(entry: EntryRef, handles: List[Int], pool: Bool) raises:
             try:
                 if pool:
                     var ids: List[Int] = [handles[k]]
-                    _ = decomp_table_call(entry, XD_DEV_FREE, List[Int](), ids, List[Float64]())
+                    _ = entry_ref_call(entry, XD_DEV_FREE, List[Int](), ids, List[Float64]())
                 else:
                     IPCANativeDriver(entry.call).free(handles[k])
             except error:
@@ -3916,21 +3915,21 @@ def _rp_pool(slot: _Slot, call: _Call, k: Int, words: Int) raises -> Int:
         return slot[].handles[k]
     var entry = call[].route.entry
     var sizes: List[Int] = [words]
-    var handle = decomp_table_call(entry, XD_DEV_ALLOC, List[Int](), sizes, List[Float64]())
+    var handle = entry_ref_call(entry, XD_DEV_ALLOC, List[Int](), sizes, List[Float64]())
     try:
         var source: List[Int] = [_kit_block_at(slot, k)]  # once per state and block (SparseCoder's may be lent)
         var upload: List[Int] = [handle, words]
-        _ = decomp_table_call(entry, XD_DEV_UPLOAD, source, upload, List[Float64]())
+        _ = entry_ref_call(entry, XD_DEV_UPLOAD, source, upload, List[Float64]())
     except error:
         var ids: List[Int] = [handle]
-        _ = decomp_table_call(entry, XD_DEV_FREE, List[Int](), ids, List[Float64]())
+        _ = entry_ref_call(entry, XD_DEV_FREE, List[Int](), ids, List[Float64]())
         raise error^
     # One state is driven through one route (its plan's): the entry that
     # uploads is the entry that frees. A concurrent first upload kept first: ours goes now (no kernel read it).
     var kept = _publish_handle(slot, k, handle, entry)
     if kept != handle:
         var ids: List[Int] = [handle]
-        _ = decomp_table_call(entry, XD_DEV_FREE, List[Int](), ids, List[Float64]())
+        _ = entry_ref_call(entry, XD_DEV_FREE, List[Int](), ids, List[Float64]())
     return kept
 
 

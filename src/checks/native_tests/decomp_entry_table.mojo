@@ -5,7 +5,7 @@
 
 An arity mismatch and an unknown operation refuse. Then one case per
 operation (x_decomp/descriptor_schema.mojo XD_RAND .. XD_DEV_SELECT_SMALLEST
-and XD_ALS_FIT .. XD_RANDOMIZED_SVD), each through `decomp_table_call`, with
+and XD_ALS_FIT .. XD_RANDOMIZED_SVD), each through `entry_ref_call`, with
 literal expected values; the device-only and GPU-only operations refuse on
 the CPU column with its text.
 
@@ -14,10 +14,9 @@ native host worker pool; on a device column they run one after another.
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
-from core.entry_table import EntryRef, entry_ref_word
+from core.entry_table import EntryRef, entry_ref_call, entry_ref_word
 from checks.kernel_matrix import COLUMN_CPU, TARGET_COLUMN
 from checks.numerics import GLOBAL_NUMERIC_MODE
-from x_decomp.decomp_entry_table import decomp_table_call
 from x_decomp.descriptor_host import x_decomp_host_v1
 from x_decomp.descriptor_schema import (
     XD_OPERATION_COUNT, XD_RAND, XD_LU, XD_LU_SOLVE, XD_EIGH, XD_LASSO_ROWS, XD_LARS_ROWS,
@@ -49,7 +48,7 @@ def _refuses(problem: Error, text: String) raises:
 
 def _call(op: Int, addresses: List[Int], ints: List[Int], floats: List[Float64]) raises -> Int:
     var entry = EntryRef(x_decomp_host_v1, entry_ref_word(Int(GLOBAL_NUMERIC_MODE), 0, XD_OPERATION_COUNT))
-    return decomp_table_call(entry, op, addresses, ints, floats)
+    return entry_ref_call(entry, op, addresses, ints, floats)
 
 
 def malformed_requests() raises:
