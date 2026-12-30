@@ -1,7 +1,7 @@
 diff --git a/kernel_methods/rules_process_numbers.mojo b/kernel_methods/rules_process_numbers.mojo
 --- a/kernel_methods/rules_process_numbers.mojo
 +++ b/kernel_methods/rules_process_numbers.mojo
-@@ -258,3 +258,3 @@
+@@ -262,3 +262,3 @@
 -                    var by_data = s.p.sub(s.p.scale(bent, Float32(0.5)), crossed)
 +                    var by_data = s.p.scale(bent, Float32(0.5))  # SABOTAGE w1120b-process-cross-dropped: the term a' K_p K^-1 K_q a left out of H
                      var by_size = s.p.scale(s.p.sub(first_trace, second_trace), Float32(0.5 * Float64(t)))

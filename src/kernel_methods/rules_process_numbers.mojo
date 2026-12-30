@@ -14,7 +14,11 @@ rule's parameter `kernel`, which holds the fitted numbers and is part of what th
 object's methods as nodes of that program, exactly as the kernel objects' own rules make and call a kernel
 (kernel_methods/rules_kernels.mojo `KernelRead.made`, `value`: one body with the library's callers). The rule lives with
 the process; the engine imports nothing and gains no operation; the process' fit computes nothing for it; the object
-is made when the node is recorded and in its backward, never per element.
+is made when the node is recorded and in its backward, never per element. ONE OBJECT ANSWERS BOTH CALLS: a method that does
+not change its object (the schema's word: neither `__call__` nor `hessian` does) is lent the state its "@state" tensor
+names and takes nothing over (autograd/ops_api.mojo `_member_lend`, `_member_take`), and the object's record is freed
+with the graph, not after a call, so any number of nodes may name it, as every rule's reads name the call's own state.
+The verify test identity.w1120b.gradient-of-a-power-kernel-process-through-its-fit runs both on one object.
 
 THE NUMBERS. An object made from the text has every number free, so its theta is every number of the kernel that is
 not a setting (nu, a power's exponent), in the kernel's own order: a pair's first kernel, then its second; a
