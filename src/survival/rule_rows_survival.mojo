@@ -3,11 +3,12 @@
 """THE RULE ROWS OF SURVIVAL, THE BEATS AND THE SCORECARD (lane w1110d; AGENTS.md "Where a body lives"; autograd/rule_door.mojo THE
 RULE INTERFACE): `rule_rows_survival(operation, ask, made)`, as autograd/rule_family.mojo asks a family for them.
 
-  survival/rules_survival.mojo    scores, residuals and curves; ecg/rules_beats.mojo  beats; survival/rules_scorecard.mojo  the
-                                  points of a scorecard and the limits of its coefficients (21786, one number: the name tells)
+  survival/rules_survival.mojo    scores, residuals and curves; survival/rules_cox_path.mojo  the penalized Cox path;
+                                  ecg/rules_beats.mojo  beats; survival/rules_scorecard.mojo  the points of a scorecard and the
+                                  limits of its coefficients (21786, one number: the name tells)
 
 WHICH UNIT COMPILES IT: `survival`, the one that holds the tables mojolearn.survival.functions.v1,
-mojolearn.preprocessing.scorecard.functions.v1 (survival/function_rows_f2b.mojo), mojolearn.survival.timevarying.v1 and
+mojolearn.preprocessing.scorecard.functions.v1 (survival/function_rows_f2b.mojo), mojolearn.survival.timevarying.v1, .coxpath.v1 and
 mojolearn.ecg.v1 (biomed/function_rows_biomed.mojo); the single library calls it from autograd/rule_rows.mojo.
 
 CARE: as the door's note says of each operation. State: none. Unsafe memory operations: none."""
@@ -17,6 +18,7 @@ from autograd.function_rule_state import RuleStatement, stated_reads_all
 from autograd.rule_door import RuleAsk, RuleMade
 from autograd.rule_family import RuleFamily, rule_rows_of
 from ecg.rules_beats import beats_state, beats_words
+from survival.rules_cox_path import cox_path_outputs, cox_path_state, cox_path_words
 from survival.rules_scorecard import scorecard_has, scorecard_state, scorecard_words
 from survival.rules_survival import survival_has, survival_outputs, survival_state, survival_words
 
@@ -26,7 +28,8 @@ comptime SURVIVAL_RULE = RECORDS_FIRST + 2
 struct SurvivalRules(RuleFamily):
     @staticmethod
     def find(name: String) raises -> Int:
-        var found = survival_has(name) or scorecard_has(name) or name == "ecg.calc_rr" or name == "ecg.calc_mean_hr"
+        var found = (survival_has(name) or scorecard_has(name) or name == "ecg.calc_rr" or name == "ecg.calc_mean_hr"
+                     or name == "survival.cox_elastic_net_path")
         return SURVIVAL_RULE if found else -1
 
     @staticmethod
@@ -35,7 +38,7 @@ struct SurvivalRules(RuleFamily):
 
     @staticmethod
     def words(name: String) raises -> String:
-        return survival_words(name) + beats_words(name) + scorecard_words(name)
+        return survival_words(name) + beats_words(name) + scorecard_words(name) + cox_path_words(name)
 
     @staticmethod
     def stated(rule: Int) -> Bool:
@@ -47,12 +50,17 @@ struct SurvivalRules(RuleFamily):
 
     @staticmethod
     def outputs(rule: Int, call: RuleCall, mut outputs: List[Int], mut dims: List[List[Int]]) raises:
-        survival_outputs(call, outputs, dims)
+        if call.name == "survival.cox_elastic_net_path":
+            cox_path_outputs(call, outputs, dims)
+        else:
+            survival_outputs(call, outputs, dims)
 
     @staticmethod
     def state(rule: Int, call: RuleCall, mut s: RuleStatement) raises -> Int:
         if call.name.startswith("ecg."):
             return beats_state(call, s)
+        if call.name == "survival.cox_elastic_net_path":
+            return cox_path_state(call, s)
         return scorecard_state(call, s) if scorecard_has(call.name) else survival_state(call, s)
 
 

@@ -6,6 +6,7 @@ the linear models' functions, as autograd/rule_family.mojo asks a family for the
 
   x_linear/rules_isotonic.mojo        the isotonic fit (20901)
   x_linear/rules_least_squares.mojo   the matching pursuits and the ridge (21108)
+  x_linear/rules_paths.mojo           the penalized paths, svm.l1_min_c (21789)
 
 WHICH UNIT COMPILES IT: `linear`, the one that holds the tables mojolearn.linear_model.functions.v1
 (x_linear/function_rows_linear_model.mojo) and mojolearn.linear_model.omp.v1 (x_linear/function_rows_linext.mojo); the single
@@ -20,21 +21,24 @@ from x_linear.rules_isotonic import ISOTONIC_FIRST, isotonic_find, isotonic_stat
 from x_linear.rules_least_squares import (
     LEAST_SQUARES_FIRST, least_squares_find, least_squares_state, least_squares_words,
 )
+from x_linear.rules_paths import PATHS_OF_FITS, fit_paths_find, fit_paths_outputs, fit_paths_state, fit_paths_words
 
 
 struct LinearModelRules(RuleFamily):
     @staticmethod
     def find(name: String) raises -> Int:
         var rule = isotonic_find(name)
-        return rule if rule >= 0 else least_squares_find(name)
+        if rule < 0:
+            rule = least_squares_find(name)
+        return rule if rule >= 0 else fit_paths_find(name)
 
     @staticmethod
     def holds(rule: Int) -> Bool:
-        return rule == ISOTONIC_FIRST or rule == LEAST_SQUARES_FIRST
+        return rule == ISOTONIC_FIRST or rule == LEAST_SQUARES_FIRST or rule == PATHS_OF_FITS
 
     @staticmethod
     def words(name: String) raises -> String:
-        return isotonic_words(name) + least_squares_words(name)
+        return isotonic_words(name) + least_squares_words(name) + fit_paths_words(name)
 
     @staticmethod
     def stated(rule: Int) -> Bool:
@@ -43,11 +47,18 @@ struct LinearModelRules(RuleFamily):
     @staticmethod
     def admits(rule: Int, call: RuleCall) raises -> Bool:
         # (the isotonic fit's statement reads the call's numbers itself; a pursuit or a ridge has no rule for a setting given as
-        # a tensor)
-        return rule == ISOTONIC_FIRST or stated_reads_all(call, True)
+        # a tensor; a path's refusal names it)
+        return rule == ISOTONIC_FIRST or stated_reads_all(call, rule == LEAST_SQUARES_FIRST)
+
+    @staticmethod
+    def outputs(rule: Int, call: RuleCall, mut outputs: List[Int], mut dims: List[List[Int]]) raises:
+        if rule == PATHS_OF_FITS:
+            fit_paths_outputs(call, outputs, dims)
 
     @staticmethod
     def state(rule: Int, call: RuleCall, mut s: RuleStatement) raises -> Int:
+        if rule == PATHS_OF_FITS:
+            return fit_paths_state(call, s)
         return isotonic_state(call, s) if rule == ISOTONIC_FIRST else least_squares_state(call, s)
 
 

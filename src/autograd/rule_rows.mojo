@@ -51,6 +51,7 @@ from spectral.rule_rows_sparse import rule_rows_sparse
 from survival.rule_rows_survival import rule_rows_survival
 from training.rule_rows_shards import rule_rows_shards
 from training.rule_rows_training import rule_rows_training
+from tsa.rule_rows_tsa import rule_rows_tsa
 from x_linear.rule_rows_linear import rule_rows_linear
 from x_prep.rule_rows_utils import rule_rows_utils
 
@@ -122,6 +123,8 @@ def _asked(operation: Int, ask: RuleAsk, mut made: RuleMade) raises:
     if rule_rows_survival(operation, ask, made):  # survival's, the beats' and the scorecard's (unit survival)
         return
     if rule_rows_pharma(operation, ask, made):  # the drug studies' (unit pharma)
+        return
+    if rule_rows_tsa(operation, ask, made):  # the stationarity test's (unit series)
         return
     _ = rule_rows_rules(operation, ask, made)
 

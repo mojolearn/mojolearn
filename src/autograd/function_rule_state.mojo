@@ -122,7 +122,7 @@ comptime _TOPK = 181
 comptime _FLIP = 189
 
 #: how the error of `_pull_call` begins where a function a statement calls has no derivative in what moves: the rule then
-#: answers "no rule", and the node is refused in words (autograd/function_rules_stated.mojo)
+#: answers "no rule", and the node is refused in words (autograd/rule_family.mojo)
 comptime STATED_NO_RULE = "no derivative rule of "
 #: added to the number of an output `stated_open` is asked for: the output holds WHOLE numbers (int32 words: a solver's mask of
 #: active bounds, a status), read as their float values (audit w1106a). Below FN_TOKEN_NUMBER, above every output's number
@@ -460,8 +460,7 @@ def stated_reads_all(call: RuleCall, settled: Bool) raises -> Bool:
     `RuleStatement.arg` answers -1 for it, as for one that was not given, and the formula would take the default in its place), and
     a tensor given for a SETTING ({"@value": i}: its number is this call's alone, and the rule is bound once for a set of shapes).
     `settled`: the family reads no setting that is a tensor. Once per binding; the signature is asked only where a value is a
-    list. (Moved here unchanged from autograd/function_rules_stated.mojo `_reads_all`, lane w1110: the frame's own check,
-    which a family's rows in its own unit make too.)"""
+    list. (Lane w1110: the frame's own check, which every family's rows make.)"""
     if settled:
         for i in range(len(call.in_shapes)):  # small-loop(the node's inputs)
             if i not in call.array_inputs:

@@ -1,7 +1,7 @@
-diff --git a/autograd/function_rules_fits.mojo b/autograd/function_rules_fits.mojo
---- a/autograd/function_rules_fits.mojo
-+++ b/autograd/function_rules_fits.mojo
-@@ -296,3 +296,3 @@
+diff --git a/x_linear/rules_paths.mojo b/x_linear/rules_paths.mojo
+--- a/x_linear/rules_paths.mojo
++++ b/x_linear/rules_paths.mojo
+@@ -172,3 +172,3 @@
      var first = s.p.reshape(s.p.mul(moves, inside), [steps, d, 1])
 -    var second = s.p.reshape(s.p.sum(s.p.mul(moves, s.p.abs(edge)), [1]), [steps, 1, 1])
 +    var second = s.p.full([steps, 1, 1], Float32(0))  # SABOTAGE w1106e-edge-lost (lane w1106g)

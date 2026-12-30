@@ -38,7 +38,7 @@ THE RULES (each bound once per node and input shapes; float32, the session's wid
 vendor and the host column, so the same bits):
   what the library differentiates under another name        autograd/function_rules_served.mojo (audit w1097a)
   (a layer's _backward, the Greeks, rosen_der, ...)
-  fits, tables, studies, records, ..                        autograd/function_rules_stated.mojo (lane w1106): each rule is the
+  embeddings, factorizations, orbits                        autograd/function_rules_embeddings.mojo (lane w1106g): each rule is the
                                                             function's own formula, differentiated by function_rule_state.mojo
   the fitted maps of an ESTIMATOR ("PCA.transform")         autograd/member_rules.mojo (lane w887): the gradient in X
                                                             of a method on a fitted state, a line a method
@@ -54,7 +54,16 @@ vendor and the host column, so the same bits):
   (training/rule_rows_training.mojo), neuralops (image/rule_rows_image.mojo), interpolate
   (interpolate/rule_rows_interpolate.mojo), simulated paths and prices (mcrisk/rule_rows_mcrisk.mojo), the integrals of
   samples (signal/rule_rows_integrals.mojo), astro (astro/rule_rows_astro.mojo), utils.extmath (x_prep/rule_rows_utils.mojo;
-  softmax with special, fast_logdet in decomposition/rule_rows_logdet.mojo)
+  softmax with special, fast_logdet in decomposition/rule_rows_logdet.mojo); and by lane w1110d the scores of columns, the robust
+  scale, the power transform and marker genes (x_prep/rule_rows_utils.mojo), the scores of clusterings and rankings and the
+  calibration curve (metricsfn/rule_rows_metrics.mojo), the covariances and the graphical lasso (covariance/
+  rule_rows_covariance.mojo), points and hyperrectangles (spatial/rule_rows_spatial.mojo), hierarchies (hierarchy/
+  rule_rows_hierarchy.mojo), conformal intervals (conformal/rule_rows_conformal.mojo), drawn rows (resample/rules_drawn.mojo),
+  sparse codes (decomposition/rule_rows_logdet.mojo), pursuits, the ridge and the penalized paths (x_linear/
+  rule_rows_linear.mojo), the worst scenarios (mcrisk/rule_rows_mcrisk.mojo), patches (image/rule_rows_image.mojo), shares of
+  counts (decomposition/rule_rows_graphs.mojo), portfolios (portfolio/rule_rows_portfolio.mojo), drug studies (pharmadev/
+  rule_rows_pharma.mojo), chains' diagnostics and the variogram (bayes/rule_rows_bayes.mojo), survival, beats and the scorecard
+  (survival/rule_rows_survival.mojo), the stationarity test (tsa/rule_rows_tsa.mojo)
 They are written with autograd/function_rule_kit.mojo: they answer any visible output of their function, only the gradients
 that are needed, and a GUARD where the derivative exists under a condition on the numbers. A rule that serves only some
 arguments, or only the function's first output, answers False for the others: `needs` says which inputs require a gradient,
@@ -64,7 +73,7 @@ CARE: a `find` is a few string compares and one pass over a table's text, once p
 written once per node and set of input shapes (the session keeps the bound operation). Nothing here runs per call or per
 element. State: none."""
 from autograd.function_rule_kit import RuleBuild, RuleCall, rule_constants_of
-from autograd.function_rule_state import RuleStatement
+from autograd.function_rule_state import RuleStatement, stated_reads_all
 from autograd.rule_door import (
     RuleAsk, RuleMade, RULE_OP_WORDS, RULE_OP_MEMBER, RULE_OP_FIT_KEYS, RULE_OP_STATE, RULE_T_MOVES,
     RULE_STATE_KERNEL, RULE_STATE_KERNEL_LIST, RULE_STATE_KERNEL_HELD, RULE_STATE_THETA, RULE_WORDS_NET_MOVED,
@@ -89,10 +98,9 @@ from autograd.member_kernel_held import member_kernel_held
 from autograd.function_rules_served import FN_RULE_SERVED_FIRST, fn_served_find, fn_served_rule, fn_served_words
 # lane w887: an estimator's methods on a fitted state
 from autograd.member_rules import FN_RULE_MEMBER_FIRST, FN_RULE_MEMBER_LAST, fn_member_find, fn_member_rule
-# lane w1106: the functions whose rule is their own formula, differentiated step by step (20000 .. 29999)
-from autograd.function_rules_stated import (
-    FN_RULE_STATED_FIRST, FN_RULE_STATED_LAST, fn_stated_admits, fn_stated_find, fn_stated_outputs, fn_stated_state,
-)
+# lane w1106g: embeddings, factorizations and orbits by their conditions, each the function's own formula (21792)
+from autograd.function_rule_parts import EMBEDDINGS_FIRST
+from autograd.function_rules_embeddings import embeddings_find, embeddings_outputs, embeddings_state, embeddings_words
 
 # (a family that moved keeps its numbers, and this module is never asked for one: autograd/rule_rows.mojo asks the family's
 # rows first, and the split form asks the unit that answered FIND)
@@ -119,17 +127,16 @@ struct RemainingRules(RuleFamily):
         if rule < 0:
             rule = fn_served_find(name)
         if rule < 0:
-            rule = fn_stated_find(name)
+            rule = embeddings_find(name)
         return rule
 
     @staticmethod
     def holds(rule: Int) -> Bool:
-        return ((rule >= FN_RULE_SERVED_FIRST and rule <= FN_RULE_MEMBER_LAST)
-                or (rule >= FN_RULE_STATED_FIRST and rule <= FN_RULE_STATED_LAST))
+        return (rule >= FN_RULE_SERVED_FIRST and rule <= FN_RULE_MEMBER_LAST) or rule == EMBEDDINGS_FIRST
 
     @staticmethod
     def words(name: String) raises -> String:
-        return fn_served_words(name) + member_rule_words(name)
+        return fn_served_words(name) + embeddings_words(name) + member_rule_words(name)
 
     @staticmethod
     def constants(call: RuleCall) raises -> List[String]:
@@ -146,19 +153,19 @@ struct RemainingRules(RuleFamily):
 
     @staticmethod
     def stated(rule: Int) -> Bool:
-        return rule >= FN_RULE_STATED_FIRST
+        return rule == EMBEDDINGS_FIRST
 
     @staticmethod
     def admits(rule: Int, call: RuleCall) raises -> Bool:
-        return fn_stated_admits(rule, call)
+        return stated_reads_all(call, False)  # (a setting given as a tensor: the refusal names it)
 
     @staticmethod
     def outputs(rule: Int, call: RuleCall, mut outputs: List[Int], mut dims: List[List[Int]]) raises:
-        fn_stated_outputs(rule, call, outputs, dims)
+        embeddings_outputs(call, outputs, dims)
 
     @staticmethod
     def state(rule: Int, call: RuleCall, mut s: RuleStatement) raises -> Int:
-        return fn_stated_state(rule, call, s)
+        return embeddings_state(call, s)
 
 
 def rule_rows_rules(operation: Int, ask: RuleAsk, mut made: RuleMade) raises -> Bool:

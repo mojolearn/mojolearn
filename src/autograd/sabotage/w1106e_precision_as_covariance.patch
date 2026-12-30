@@ -1,7 +1,7 @@
-diff --git a/autograd/function_rules_fits.mojo b/autograd/function_rules_fits.mojo
---- a/autograd/function_rules_fits.mojo
-+++ b/autograd/function_rules_fits.mojo
-@@ -187,3 +187,3 @@
+diff --git a/covariance/rules_graphical_lasso.mojo b/covariance/rules_graphical_lasso.mojo
+--- a/covariance/rules_graphical_lasso.mojo
++++ b/covariance/rules_graphical_lasso.mojo
+@@ -54,3 +54,3 @@
      if call.output == 1:
 -        return s.p.sub(precision, turned)
 +        return s.p.add(precision, turned)  # SABOTAGE w1106e-precision-as-covariance (lane w1106g)

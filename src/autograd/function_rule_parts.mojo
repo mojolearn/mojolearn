@@ -25,8 +25,10 @@ comptime STUDIES_FIRST = 21750
 comptime PATHS_FIRST = 21760
 comptime FINDERS_FIRST = 21765  #: the finders of optimize that take a program (optimize/rules_finders.mojo)
 #: chains' diagnostics (bayes/rules_chains.mojo, this number), the empirical variogram (geostat/rules_field_pairs.mojo), survival
-#: (survival/rule_rows_survival.mojo), the calibration curve (metricsfn/rules_calibration.mojo), one number each; fits by their optimality conditions (function_rules_fits.mojo),
-#: embeddings and splits (function_rules_embeddings.mojo); 21780 is image/rules_fields.mojo's, 21783 pde/rules_field_steps.mojo's
+#: (survival/rule_rows_survival.mojo), the calibration curve (metricsfn/rules_calibration.mojo), one number each; the graphical
+#: lasso (covariance/rules_graphical_lasso.mojo, FITS_FIRST), the penalized paths (x_linear/rules_paths.mojo), the CVaR portfolios
+#: (portfolio/rules_cvar.mojo), dose-response curves (pharmadev/rules_doses.mojo), one each; embeddings and orbits
+#: (autograd/function_rules_embeddings.mojo); 21780 is image/rules_fields.mojo's, 21783 pde/rules_field_steps.mojo's
 comptime RECORDS_FIRST = 21784
 comptime FITS_FIRST = 21788
 comptime EMBEDDINGS_FIRST = 21792

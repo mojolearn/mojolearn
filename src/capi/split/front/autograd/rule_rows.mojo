@@ -40,7 +40,7 @@ from core.split_unit_names import SPLIT_UNIT_PREPFN, SPLIT_UNIT_SPECTRAL, SPLIT_
 from core.split_unit_names import SPLIT_UNIT_META, SPLIT_UNIT_SPECIAL, SPLIT_UNIT_METRICSFN
 from core.split_unit_names import SPLIT_UNIT_NNSESSION, SPLIT_UNIT_INTERPOLATE, SPLIT_UNIT_RANDOM
 from core.split_unit_names import SPLIT_UNIT_OPTIMIZE, SPLIT_UNIT_OPTSEARCH, SPLIT_UNIT_INTEGRATE, SPLIT_UNIT_LINEAR
-from core.split_unit_names import SPLIT_UNIT_DENSITY, SPLIT_UNIT_SURVIVAL, SPLIT_UNIT_PHARMA  # lane w1110d
+from core.split_unit_names import SPLIT_UNIT_DENSITY, SPLIT_UNIT_SURVIVAL, SPLIT_UNIT_PHARMA, SPLIT_UNIT_SERIES  # lane w1110d
 from core.verify_c import VerifyC3, verify_c_function_find, verify_c_function_reads
 from autograd.rule_door import (
     RULE_OP_FIND, RULE_OP_BUILD, RULE_OP_INLINE, RULE_OP_EXTENT, RULE_OP_UNMET, RULE_OP_FAILED, RULE_OP_WORDS,
@@ -65,6 +65,7 @@ def _holds_rules(unit: Int) -> Bool:
       density                   cluster.hierarchy's (hierarchy/rule_rows_hierarchy.mojo)
       survival                  survival's, the beats' and the scorecard's (survival/rule_rows_survival.mojo)
       pharma                    the drug studies' (pharmadev/rule_rows_pharma.mojo)
+      series                    the stationarity test's (tsa/rule_rows_tsa.mojo)
       special                   special's, and utils.extmath.softmax's (signal/rule_rows_special.mojo)
       optimize                  optimize's (optimize/rule_rows_optimize.mojo), the initial value problems', whose table it
                                 holds (optimize/rule_rows_ivp.mojo), and the portfolios' (portfolio/rule_rows_portfolio.mojo)
@@ -89,7 +90,8 @@ def _holds_rules(unit: Int) -> Bool:
             or unit == SPLIT_UNIT_OPTIMIZE or unit == SPLIT_UNIT_INTEGRATE
             or unit == SPLIT_UNIT_LINEAR or unit == SPLIT_UNIT_NNSESSION
             or unit == SPLIT_UNIT_INTERPOLATE or unit == SPLIT_UNIT_RANDOM or unit == SPLIT_UNIT_METRICSFN
-            or unit == SPLIT_UNIT_DENSITY or unit == SPLIT_UNIT_SURVIVAL or unit == SPLIT_UNIT_PHARMA)
+            or unit == SPLIT_UNIT_DENSITY or unit == SPLIT_UNIT_SURVIVAL or unit == SPLIT_UNIT_PHARMA
+            or unit == SPLIT_UNIT_SERIES)
 
 
 def _unit_of(name: String) -> Int:
@@ -118,6 +120,8 @@ def _beside(table: Int, name: String) -> Int:
         return SPLIT_UNIT_SIGNAL  # (signal/rule_rows_signal.mojo)
     if table == SPLIT_UNIT_DECOMPOSITION and name.startswith("linalg."):
         return SPLIT_UNIT_LINALGFN  # (decomposition/rule_rows_linalg.mojo)
+    if table == SPLIT_UNIT_DECOMPOSITION and name == "covariance.graphical_lasso":
+        return SPLIT_UNIT_STATS  # (covariance/rules_graphical_lasso.mojo, beside covariance's others)
     if table == SPLIT_UNIT_LINALGFN and name.startswith("sparse."):
         return SPLIT_UNIT_SPECTRAL  # (spectral/rule_rows_sparse.mojo)
     if table == SPLIT_UNIT_LINALGFN and name == "spatial.procrustes":

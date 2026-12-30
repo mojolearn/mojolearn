@@ -1,7 +1,7 @@
-diff --git a/autograd/function_rules_fits.mojo b/autograd/function_rules_fits.mojo
---- a/autograd/function_rules_fits.mojo
-+++ b/autograd/function_rules_fits.mojo
-@@ -827,3 +827,3 @@
+diff --git a/tsa/rule_rows_tsa.mojo b/tsa/rule_rows_tsa.mojo
+--- a/tsa/rule_rows_tsa.mojo
++++ b/tsa/rule_rows_tsa.mojo
+@@ -49,3 +49,3 @@
          var products = s.p.sum(s.p.mul(s.p.narrow(c, 0, 0, n - l), s.p.narrow(c, 0, l, n - l)), [0])
 -        var share = 2.0 / Float64(n) * (1.0 - Float64(l) / Float64(lags + 1))
 +        var share = 2.0 / Float64(n)  # SABOTAGE w1106e-lags-even (lane w1106g)
