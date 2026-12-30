@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE DERIVATIVE RULES OF THE OTHER LINEAR ALGEBRA FUNCTIONS (lane w916, 2026-12-25; task R2 of the composition
 programme): the products, the triangular, Cholesky, LU, banded, Toeplitz and circulant solves, the factors, the matrix
-functions, the matrix equations and the matrices made of a few numbers. Beside autograd/function_rules_linalg.mojo, in its
+functions, the matrix equations and the matrices made of a few numbers. Beside decomposition/rules_linalg.mojo, in its
 form: the adjoint of the function's differential, in session operations and, where a system, a factor or a convolution is
 needed, the library's own function as a node. G is the gradient of the output, ' the transpose of the last two axes; a
 stack is differentiated matrix by matrix, and what was broadcast is summed back to its input.
@@ -93,6 +93,9 @@ MEMORY. A gradient holds a small multiple of what its call holds: one matrix use
 lu with permute_l=True answers no P, and cond no singular vector and no inverse: their gradient, not the call, factors once
 more. qr with mode='r' answers no Q, which its gradient reads off a and R by one triangular solve.
 
+WHERE IT LIVES (lane w1110, 2026-12-30; AGENTS.md "Where a body lives"). This module was autograd/function_rules_linalg2.mojo
+(`git mv`): it lives with the functions it differentiates and is answered by their rows, decomposition/rule_rows_linalg.mojo.
+
 CARE: once per node and set of shapes; the loops are over axes and block_diag's list. State: none. Unsafe memory
 operations: none."""
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST
@@ -104,23 +107,23 @@ from autograd.function_rule_kit import (
 )
 # the steps the first module of these rules already has, and cholesky's rule, which is cho_factor's: its public names, under
 # the short ones the bodies below use
-from autograd.function_rules_linalg import rule_extents as _with
-from autograd.function_rules_linalg import rule_column as _column
-from autograd.function_rules_linalg import rule_read_part as _read_part
-from autograd.function_rules_linalg import rule_truth_text as _truth_text
-from autograd.function_rules_linalg import rule_thin_svd as _thin_svd
-from autograd.function_rules_linalg import rule_zero_values as _zero_values
-from autograd.function_rules_linalg import rule_either as _either
-from autograd.function_rules_linalg import rule_shared_lines as _shared_lines  # (lane w1026: linalg.norm's shares too)
-from autograd.function_rules_linalg import rule_float_text as _number_text
-from autograd.function_rules_linalg import rule_weighted_product as _weighted_product
-from autograd.function_rules_linalg import rule_cholesky as _cholesky
-from autograd.function_rules_linalg import RULE_SYMMETRIC as _SYMMETRIC
+from decomposition.rules_linalg import rule_extents as _with
+from decomposition.rules_linalg import rule_column as _column
+from decomposition.rules_linalg import rule_read_part as _read_part
+from decomposition.rules_linalg import rule_truth_text as _truth_text
+from decomposition.rules_linalg import rule_thin_svd as _thin_svd
+from decomposition.rules_linalg import rule_zero_values as _zero_values
+from decomposition.rules_linalg import rule_either as _either
+from decomposition.rules_linalg import rule_shared_lines as _shared_lines  # (lane w1026: linalg.norm's shares too)
+from decomposition.rules_linalg import rule_float_text as _number_text
+from decomposition.rules_linalg import rule_weighted_product as _weighted_product
+from decomposition.rules_linalg import rule_cholesky as _cholesky
+from decomposition.rules_linalg import RULE_SYMMETRIC as _SYMMETRIC
 # lane w1026: the stack's steps, moved there whole (linalg.solve's rule takes the one product too)
-from autograd.function_rules_linalg import rule_lead_of as _lead_of
-from autograd.function_rules_linalg import rule_stack_count as _stack_count
-from autograd.function_rules_linalg import rule_columns_together as _columns_together
-from autograd.function_rules_linalg import rule_outer as _outer
+from decomposition.rules_linalg import rule_lead_of as _lead_of
+from decomposition.rules_linalg import rule_stack_count as _stack_count
+from decomposition.rules_linalg import rule_columns_together as _columns_together
+from decomposition.rules_linalg import rule_outer as _outer
 
 #: the rules' numbers in the table of autograd/function_rules.mojo: 8900 .. 8929
 comptime FN_RULE_LINALG2_FIRST = 8900

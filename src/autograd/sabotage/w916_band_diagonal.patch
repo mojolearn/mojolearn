@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_linalg2.mojo b/autograd/function_rules_linalg2.mojo
---- a/autograd/function_rules_linalg2.mojo
-+++ b/autograd/function_rules_linalg2.mojo
+diff --git a/decomposition/rules_linalg2.mojo b/decomposition/rules_linalg2.mojo
+--- a/decomposition/rules_linalg2.mojo
++++ b/decomposition/rules_linalg2.mojo
 @@ -1245,3 +1245,3 @@
              # the main diagonal's entries stand for one each
 -            product = r.backward.ends(product, -2, Float32(0.5) if lower else Float32(1.0), Float32(1), Float32(1.0) if lower else Float32(0.5))

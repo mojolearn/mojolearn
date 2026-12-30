@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_linalg2.mojo b/autograd/function_rules_linalg2.mojo
---- a/autograd/function_rules_linalg2.mojo
-+++ b/autograd/function_rules_linalg2.mojo
+diff --git a/decomposition/rules_linalg2.mojo b/decomposition/rules_linalg2.mojo
+--- a/decomposition/rules_linalg2.mojo
++++ b/decomposition/rules_linalg2.mojo
 @@ -323,3 +323,3 @@
      var members = (rule_mark(String("lu"), 0) + ", " + rule_mark(String("piv"), 1) + ", " + rule_mark(String("b"), 2)
 -                   + ", \"trans\": " + String(0 if back else 1))

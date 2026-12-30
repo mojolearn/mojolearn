@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_linalg2.mojo b/autograd/function_rules_linalg2.mojo
---- a/autograd/function_rules_linalg2.mojo
-+++ b/autograd/function_rules_linalg2.mojo
+diff --git a/decomposition/rules_linalg2.mojo b/decomposition/rules_linalg2.mojo
+--- a/decomposition/rules_linalg2.mojo
++++ b/decomposition/rules_linalg2.mojo
 @@ -1302,3 +1302,3 @@
          var on_below = r.backward.narrow(sums, -1, n - 1, n)
 -        var above = _without_first(r.backward, _backwards(r.backward, r.backward.narrow(sums, -1, 0, n)))

@@ -44,9 +44,9 @@ vendor and the host column, so the same bits):
   continuous distributions of stats
   their ppf, isf, mean, var, std and entropy                autograd/function_rules_quantiles.mojo (lane w915)
 The last three are read by autograd/function_rules_expr.mojo, with arrays of any shapes that broadcast.
-  linear algebra by adjoints                                autograd/function_rules_linalg.mojo
-  products, triangular, LU, QR, banded, Toeplitz and        autograd/function_rules_linalg2.mojo (lane w916)
-  circulant systems, matrix functions and equations
+  linear algebra by adjoints                                decomposition/rules_linalg.mojo        } MOVED OUT by lane w1110:
+  products, triangular, LU, QR, banded, Toeplitz and        decomposition/rules_linalg2.mojo (w916) } the rows of their own
+  circulant systems, matrix functions and equations                                                 } family's units
   the Fourier family and the linear filters                 autograd/function_rules_linear.mojo
   the other signal functions (zero phase, 2-D, resampling,  autograd/function_rules_signal2.mojo (lane w917)
   short-time, densities, chirp, smoothing, wavelets)
@@ -102,8 +102,6 @@ from autograd.function_rules_laws import LAW_RULES, MASS_RULES
 from autograd.function_rules_solvers import (
     FN_RULE_SOLVERS_LAST, fn_solver_unmet, fn_solver_failed, fn_solver_extent, fn_solver_words,
 )
-from autograd.function_rules_linalg import fn_det_extent, fn_linalg_words
-from autograd.function_rules_linalg2 import fn_linalg2_unmet, fn_linalg2_words
 from autograd.function_rules_linear import fn_linear_words
 from autograd.function_rules_metrics import fn_metrics_words
 from autograd.function_rules_signal2 import fn_signal2_words
@@ -128,10 +126,9 @@ from autograd.member_kernel_held import member_kernel_held
 from autograd.row_adjoint import ROW_ADJOINT_LOGSUMEXP
 # lane w882: the rules of linear algebra, the linear transforms and the summary statistics
 from autograd.nn_cbw import _split_nodes
-from autograd.function_rule_kit import RuleBuild, RuleCall
-from autograd.function_rules_linalg import FN_RULE_LINALG_FIRST, FN_RULE_DET, fn_linalg_find, fn_linalg_rule
-# lane w916: the other linear algebra functions (8900 .. 8929)
-from autograd.function_rules_linalg2 import FN_RULE_LINALG2_FIRST, fn_linalg2_find, fn_linalg2_rule, fn_linalg2_pairs
+from autograd.function_rule_kit import RuleBuild, RuleCall, rule_built, rule_constants_of, rule_inline_made
+# (lane w1110: linear algebra's two modules, lanes w882 and w916, are decomposition/rules_linalg.mojo and
+# rules_linalg2.mojo, answered by their family's rows, decomposition/rule_rows_linalg.mojo: nothing of them is imported here)
 from autograd.function_rules_linear import FN_RULE_LINEAR_FIRST, fn_linear_find, fn_linear_rule
 from autograd.function_rules_stats import FN_RULE_STATS_FIRST, fn_stats_find, fn_stats_rule
 # lane w883: the solvers' rules (the numbers after the statistics')
@@ -163,6 +160,17 @@ from autograd.function_rule_parts import SPARSE_FIRST, SPARSE_LAST, VALUES_FIRST
 
 comptime FN_RULE_NONE = -1
 comptime FN_RULE_LOGSUMEXP = 0
+#: linear algebra's two ranges of numbers, restated (decomposition/rules_linalg.mojo FN_RULE_LINALG_FIRST and
+#: rules_linalg2.mojo FN_RULE_LINALG2_FIRST / _LAST; this module imports neither): numbers this module never answers
+comptime _LINALG_FIRST = 8820
+comptime _LINALG_LAST = 8839
+comptime _LINALG2_FIRST = 8900
+comptime _LINALG2_LAST = 8929
+
+
+def _linalg_holds(rule: Int) -> Bool:
+    """Whether `rule` is a number of linear algebra's rows (decomposition/rule_rows_linalg.mojo `rule_linalg_holds`)."""
+    return (rule >= _LINALG_FIRST and rule <= _LINALG_LAST) or (rule >= _LINALG2_FIRST and rule <= _LINALG2_LAST)
 #: the special functions' rows from here, the distributions' from FN_RULE_LAW (lane w881)
 comptime FN_RULE_SPECIAL = 1000000
 comptime FN_RULE_LAW = 2000000
@@ -180,9 +188,6 @@ optimize.root|x0,diag
 optimize.minimize|x0,hess_inv0,hess_init_matrix,direc,initial_simplex,scale,offset
 optimize.least_squares|x0
 optimize.curve_fit|p0
-linalg.lstsq#3|b
-linalg.slogdet|a
-linalg.expm_frechet|E
 optimize.linprog|c
 sparse.linalg.cg,sparse.linalg.bicgstab,sparse.linalg.gmres,sparse.linalg.minres,sparse.linalg.bicg,sparse.linalg.cgs,sparse.linalg.tfqmr,sparse.linalg.qmr,sparse.linalg.lgmres,sparse.linalg.gcrotmk|x0,M,M.data,M1,M1.data,M2,M2.data
 sparse.linalg.lsqr,sparse.linalg.lsmr|x0
@@ -235,10 +240,11 @@ def fn_rule_kept(rule: Int) -> Bool:
 
 def fn_rule_pairs(rule: Int) -> Bool:
     """Whether `rule` serves COMPLEX arrays (lane w1026; autograd/function_rule_kit.mojo `RuleCall.in_complex` and the
-    steps on pairs): today linalg.expm and linalg.solve_sylvester (autograd/function_rules_linalg2.mojo). The session asks
-    which inputs hold pairs of such a node alone (one range compare for every other rule), and a node whose argument is
-    marked "@complex" has a rule only where this holds."""
-    return rule >= FN_RULE_LINALG2_FIRST and rule < FN_RULE_SIGNAL2_FIRST and fn_linalg2_pairs(rule)
+    steps on pairs): linalg.expm and linalg.solve_sylvester, whose rows are their family's since lane w1110
+    (decomposition/rule_rows_linalg.mojo answers RULE_T_PAIRS for them); no rule of this module's does. The session asks
+    which inputs hold pairs of such a node alone, and a node whose argument is marked "@complex" has a rule only where
+    this holds."""
+    return False
 
 
 def fn_rule_parts(rule: Int) -> Bool:
@@ -261,8 +267,7 @@ def fn_rule_extent(rule: Int) -> Int:
     """What the binding of `rule` depends on beside its shapes (lane w1026; autograd/function_node.mojo FN_EXTENT_*;
     autograd/ops_api.mojo `_function_extent` reads it at a call). A solver's extent is asked by its own range. Once per
     function node per session."""
-    if rule == FN_RULE_DET:
-        return FN_EXTENT_DET
+    # (FN_EXTENT_DET, the determinant's: decomposition/rule_rows_linalg.mojo answers it, lane w1110)
     if fn_rule_kept(rule):
         return FN_EXTENT_KEPT
     if fn_rule_pairs(rule):
@@ -331,7 +336,9 @@ def _build(ask: RuleAsk, mut made: RuleMade) raises:
             guard.text = words^
             swap(guard.program, condition)
             _split_nodes(guard.program, guard.ints, guard.fs)
-    elif ((rule >= FN_RULE_LINALG_FIRST and rule <= FN_RULE_MEMBER_LAST)  # lanes w882, w883, w887
+    elif _linalg_holds(rule):
+        ruled = False  # (lane w1110: linear algebra's numbers are decomposition/rule_rows_linalg.mojo's; never asked here)
+    elif ((rule >= FN_RULE_LINEAR_FIRST and rule <= FN_RULE_MEMBER_LAST)  # lanes w882, w883, w887
           or (rule >= FN_RULE_STATED_FIRST and rule <= FN_RULE_STATED_LAST)):  # lane w1106
         var complex = ask.out_dtype == MEMBER_C64 or ask.out_dtype == MEMBER_C128
         var call = RuleCall(ask.name, ask.keys, ask.values, ask.array_keys, ask.array_inputs, ask.in_shapes, ask.in_ids,
@@ -386,13 +393,9 @@ def _inline(ask: RuleAsk, mut made: RuleMade) raises:
         var build = RuleBuild(call, ask.needs)
         build.backward.tail = ask.tail.copy()
         if ask.name.startswith("linalg."):
-            var rule = fn_linalg_find(ask.name)
-            if rule >= 0:
-                ruled = fn_linalg_rule(rule, call, build)
-            else:
-                rule = fn_linalg2_find(ask.name)
-                if rule >= 0:
-                    ruled = fn_linalg2_rule(rule, call, build)
+            # (lane w1110: a linalg function's rule is its family's, decomposition/rule_rows_linalg.mojo, asked before this
+            # module; one it does not have has none here either, as before: no other family is tried for a linalg name)
+            ruled = False
         else:
             var rule = fn_linear_find(ask.name)  # (the filters, convolutions and transforms)
             if rule >= 0:
@@ -403,19 +406,11 @@ def _inline(ask: RuleAsk, mut made: RuleMade) raises:
                     ruled = fn_maps_rule(rule, call, build)
         if ruled:
             # an array that moves and that the rule gave no gradient has none here either: `finish` would answer zeros for it
-            var nothing = List[String]()
             var left_out = String("")
-            if build.forgotten(call, nothing, left_out) >= 0:
+            if not rule_inline_made(call, build, forward, backward, saved, condition, condition_words, left_out):
                 made.text = String(" in '") + left_out + "'"
                 made.ruled = False
                 return
-            build.finish()
-            swap(forward, build.forward.p)
-            swap(backward, build.backward.p)
-            swap(saved, build.saved)
-            if build.guard_text.byte_length() > 0:
-                condition_words = build.guard_text.copy()
-                swap(condition, build.guard.p)
     var guard = FnGuard()
     guard.text = condition_words^
     swap(guard.program, condition)
@@ -444,16 +439,14 @@ def _find(ask: RuleAsk, mut made: RuleMade) raises:
         traits |= RULE_T_VALUES
     if rule >= FN_RULE_SOLVERS and rule <= FN_RULE_SOLVERS_LAST:
         traits |= RULE_T_SOLVER
-    if rule >= FN_RULE_LINALG2_FIRST and rule < FN_RULE_SIGNAL2_FIRST:
-        traits |= RULE_T_WARNED  # (a matrix equation whose call warned: `fn_linalg2_unmet`, which answers "" for the rest)
+    # (RULE_T_WARNED, a matrix equation whose call warned: decomposition/rule_rows_linalg.mojo's, lane w1110)
     made.traits = traits
 
 
 def _family_words(name: String) raises -> String:
     """What autograd/function_rules_expr.mojo `fn_rule_words` joined for the names of linear algebra, the transforms and the
-    metrics before lane w1110 (its three first branches, unchanged). Error path only."""
-    if name.startswith("linalg."):
-        return fn_linalg_words(name) + fn_linalg2_words(name)  # lane w916 (each answers nothing for the other's functions)
+    metrics before lane w1110 (its first branches, unchanged; linear algebra's words are its family's rows' now,
+    decomposition/rule_rows_linalg.mojo, joined before these). Error path only."""
     if name.startswith("fft.") or name.startswith("signal."):
         return fn_linear_words(name) + fn_signal2_words(name)  # lane w917 (each name has words in one of the two only)
     if name.startswith("metrics.") or name.startswith("spatial."):
@@ -498,27 +491,27 @@ def rule_rows_rules(operation: Int, ask: RuleAsk, mut made: RuleMade) raises -> 
         _find(ask, made)
         return made.rule >= 0
     if operation == RULE_OP_BUILD:
+        if _linalg_holds(ask.rule):
+            return False  # (another unit's number: decomposition/rule_rows_linalg.mojo)
         _build(ask, made)
         return True
     if operation == RULE_OP_INLINE:
         _inline(ask, made)
         return made.ruled or made.text.byte_length() > 0
     if operation == RULE_OP_EXTENT:
-        # (what the session computed itself: a solver's extent by its own range, else the determinant's form)
+        # (what the session computed itself: a solver's extent by its own range; the determinant's form is its family's)
         # (the call's record is read in place: four lists of the session's, autograd/rule_door.mojo `rule_record_*`)
         if ask.rule >= FN_RULE_SOLVERS and ask.rule <= FN_RULE_SOLVERS_LAST:
             made.number = fn_solver_extent(ask.rule, rule_record_names(ask)[], rule_record_outs(ask)[],
                                            rule_record_numbers(ask)[])
-        else:
-            made.number = fn_det_extent(rule_record_names(ask)[], rule_record_outs(ask)[])
-        return True
+            return True
+        return False
     if operation == RULE_OP_UNMET:
         if ask.rule >= FN_RULE_SOLVERS and ask.rule <= FN_RULE_SOLVERS_LAST:
             made.text = fn_solver_unmet(ask.rule, rule_record_names(ask)[], rule_record_outs(ask)[],
                                         rule_record_notices(ask)[])
-        else:
-            made.text = fn_linalg2_unmet(ask.rule, rule_record_notices(ask)[])
-        return True
+            return True
+        return False
     if operation == RULE_OP_FAILED:
         made.text = fn_solver_failed(ask.text)
         return True
@@ -560,11 +553,9 @@ def rule_rows_rules(operation: Int, ask: RuleAsk, mut made: RuleMade) raises -> 
 
 def _built_find(name: String) raises -> Int:
     """The rule of `name` among those written with autograd/function_rule_kit.mojo, FN_RULE_NONE when none has it."""
-    var rule = fn_linalg_find(name)
-    if rule < 0:
-        rule = fn_linalg2_find(name)  # lane w916
-    if rule < 0:
-        rule = fn_linear_find(name)
+    # (lane w1110: linear algebra's two modules, which were tried first, are their family's:
+    # decomposition/rule_rows_linalg.mojo, asked before this module. No other `find` here answers a linalg name)
+    var rule = fn_linear_find(name)
     if rule < 0:
         rule = fn_stats_find(name)
     if rule < 0:
@@ -588,31 +579,7 @@ def _built_find(name: String) raises -> Int:
     return rule
 
 
-def _constants_of(call: RuleCall) raises -> List[String]:
-    """The arguments of `call` that its answer does not depend on (RULE_CONSTANTS); none for most functions."""
-    var path = call.name.copy()
-    if call.output != 0:
-        path += "#" + String(call.output)
-    var row = String("")
-    if rule_row(RULE_CONSTANTS, path, row) < 0:
-        return List[String]()
-    var columns = rule_cut(row, ord("|"))
-    return rule_cut(columns[1], ord(","))
-
-
-def _unnamed_words(arguments: String, which: Int) raises -> String:
-    """The refusal of a rule that left out input `which`, which no array argument names: a tensor given where the function
-    takes a value ({"@value": i}), by its argument's name, or one an estimator was fitted on."""
-    if arguments.byte_length() > 0:
-        var doc = JsonDoc()
-        var raw = List[UInt8](capacity=arguments.byte_length())
-        raw.extend(arguments.as_bytes())
-        var root = json_parse(doc, raw)
-        for k in range(json_count(doc, root)):  # small-loop(the function's arguments, on the way to a refusal)
-            var node = doc.kids[root][k]
-            if fn_value_marker(doc, node) and json_number_int(doc, json_member(doc, node, FN_VALUE_MARK)) == which:
-                return String("the rule gives no gradient with respect to '") + doc.names[root][k] + "', which requires one"
-    return String("the rule gives no gradient with respect to a tensor the estimator was fitted on, which requires one")
+# (`_constants_of` and `_unnamed_words`: autograd/function_rule_kit.mojo `rule_constants_of` and `rule_built`, lane w1110)
 
 
 def _built(rule: Int, call: RuleCall, needs: List[Bool], arguments: String, extent: Int, mut forward: OpsProgram,
@@ -642,8 +609,8 @@ def _built(rule: Int, call: RuleCall, needs: List[Bool], arguments: String, exte
         ruled = fn_served_rule(rule, call, build)
     elif rule >= FN_RULE_SIGNAL2_FIRST:  # lane w917
         ruled = fn_signal2_rule(rule, call, build, arguments)
-    elif rule >= FN_RULE_LINALG2_FIRST:  # lane w916
-        ruled = fn_linalg2_rule(rule, call, build)
+    elif rule >= _LINALG2_FIRST:  # lane w916's numbers, 8900 .. 8929: decomposition/rule_rows_linalg.mojo's (lane w1110)
+        return False
     elif rule >= FN_RULE_METRICS_FIRST:  # lane w918
         ruled = fn_metrics_rule(rule, call, build)
     elif rule >= FN_RULE_SOLVERS:  # lane w883 (lane w1100: solve_ivp's implicit method first, every other as it was)
@@ -653,32 +620,13 @@ def _built(rule: Int, call: RuleCall, needs: List[Bool], arguments: String, exte
     elif rule >= FN_RULE_LINEAR_FIRST:
         ruled = fn_linear_rule(rule, call, build)
     else:
-        ruled = fn_linalg_rule(rule, call, build, extent)  # lane w921: a determinant's form (`fn_det_extent`)
+        return False  # (8820 .. 8839, linear algebra's first module: decomposition/rule_rows_linalg.mojo's, lane w1110)
     if not ruled:
         return False
     # EVERY GRADIENT THAT IS ASKED IS GIVEN, OR THE BACKWARD IS REFUSED BY NAME (lane w906): an argument a rule left out had
-    # the gradient 0, and nothing said so. The refusal's words go in the guard's place (`fn_rule_programs`)
-    var left_out = String("")
-    var which = build.forgotten(call, _constants_of(call), left_out)
-    if which >= 0:
-        if build.gives_nothing() and build.guard_text.byte_length() > 0:
-            guard.text = build.guard_text.copy()  # (a rule that refuses these arguments whatever the numbers says why)
-        elif left_out.byte_length() > 0:
-            guard.text = String("the rule gives no gradient with respect to '") + left_out + "', which requires one"
-        else:
-            guard.text = _unnamed_words(arguments, which)
-        return False
-    build.finish()
-    swap(forward, build.forward.p)
-    swap(backward, build.backward.p)
-    swap(saved, build.saved)
-    guard = FnGuard()
-    guard.failed = build.failed.copy()
-    if build.guard_text.byte_length() > 0:
-        guard.text = build.guard_text.copy()
-        swap(guard.program, build.guard.p)
-        _split_nodes(guard.program, guard.ints, guard.fs)
-    return True
+    # the gradient 0, and nothing said so. The refusal's words go in the guard's place (`fn_rule_programs`). (lane w1110:
+    # the statements that stood here are autograd/function_rule_kit.mojo `rule_built`, which every unit's rows call)
+    return rule_built(call, build, rule_constants_of(RULE_CONSTANTS, call), arguments, forward, backward, saved, guard)
 
 
 def _logsumexp(keys: List[String], values: List[SchemaValue], array_keys: List[String], in_shapes: List[ShapeN],

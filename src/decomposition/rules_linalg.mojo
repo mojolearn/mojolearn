@@ -63,6 +63,10 @@ vector norm of order 0.
 WIDTHS. Every function here computes in float32, so its rule loses nothing by running in float32 (det multiplies a float64
 product of float32 pivots: its rule reads that product rounded once). An integer argument is read as its values.
 
+WHERE IT LIVES (lane w1110, 2026-12-30; AGENTS.md "Where a body lives"). This module was autograd/function_rules_linalg.mojo
+(`git mv`): it lives with the functions it differentiates and is answered by their rows, decomposition/rule_rows_linalg.mojo,
+in the units that hold them (decomposition, linalgfn). No unit that holds a session compiles it.
+
 CARE: once per node and set of shapes (`fn_det_extent`: once per determinant node that carries a gradient). State: none.
 Unsafe memory operations: none."""
 from std.memory import bitcast
@@ -195,7 +199,7 @@ def fn_linalg_rule(rule: Int, call: RuleCall, mut r: RuleBuild, extent: Int = 1)
 
 
 # ---------------------------------------------------------------- shared steps
-# (the `rule_*` ones are this module's interface: autograd/function_rules_linalg2.mojo is written with them too)
+# (the `rule_*` ones are this module's interface: decomposition/rules_linalg2.mojo is written with them too)
 # (an ids operand read as its values is the kit's: autograd/function_rule_kit.mojo RuleProgram.values)
 
 def rule_extents(lead: List[Int], a: Int, b: Int = -1) -> List[Int]:

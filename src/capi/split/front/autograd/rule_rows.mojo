@@ -28,7 +28,7 @@ a refusal's path. Nothing per element. State: none (the units' entries are core/
 operations: as autograd/rule_rows.mojo's."""
 from core.entry_table import entry_ref_call
 from core.split_unit import split_unit_entry, SPLIT_OP_RULE
-from core.split_unit_names import SPLIT_UNIT_RULES
+from core.split_unit_names import SPLIT_UNIT_RULES, SPLIT_UNIT_DECOMPOSITION, SPLIT_UNIT_LINALGFN
 from core.verify_c import VerifyC3, verify_c_function_find, verify_c_function_reads
 from autograd.rule_door import (
     RULE_OP_FIND, RULE_OP_BUILD, RULE_OP_INLINE, RULE_OP_EXTENT, RULE_OP_UNMET, RULE_OP_FAILED, RULE_OP_WORDS,
@@ -38,8 +38,9 @@ from autograd.rule_door import (
 
 def _holds_rules(unit: Int) -> Bool:
     """Whether unit `unit` answers SPLIT_OP_RULE with rows of its own families (module note, A WIRING LANE). The `rules`
-    unit is asked last whatever this says."""
-    return False
+    unit is asked last whatever this says.
+      decomposition, linalgfn   the linalg functions' rules (decomposition/rule_rows_linalg.mojo)"""
+    return unit == SPLIT_UNIT_DECOMPOSITION or unit == SPLIT_UNIT_LINALGFN
 
 
 def _unit_of(name: String) -> Int:
@@ -68,10 +69,11 @@ def _asked(operation: Int, ask_at: Int, made_at: Int) raises:
     var made = rule_made_at(made_at)
     if (operation == RULE_OP_BUILD or operation == RULE_OP_EXTENT or operation == RULE_OP_UNMET
             or operation == RULE_OP_FAILED or operation == RULE_OP_MEMBER):
-        # by the rule's handle: the unit that answered it reads the rule's own number
+        # by the rule's handle: the unit that answered it reads the rule's own number (an estimator's path, RULE_OP_MEMBER:
+        # the `rules` unit, whatever the handle says; its rule, if it has one, was answered there)
         var handle = ask[].rule
         var unit = rule_unit(handle)
-        if unit < 0:
+        if unit < 0 or operation == RULE_OP_MEMBER:
             unit = SPLIT_UNIT_RULES
         ask[].rule = rule_number(handle)
         try:

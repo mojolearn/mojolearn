@@ -20,10 +20,13 @@ are (autograd/rule_door.mojo `rule_ask_at`, `rule_made_at`)."""
 from core.verify_c import VerifyC3
 from autograd.rule_door import RuleAsk, RuleMade, rule_ask_at, rule_made_at
 from autograd.rule_rows_rules import rule_rows_rules
+from decomposition.rule_rows_linalg import rule_rows_linalg
 
 
 def _asked(operation: Int, ask: RuleAsk, mut made: RuleMade) raises:
     """One question, of each unit's rows until one answers (module note, THE ROWS)."""
+    if rule_rows_linalg(operation, ask, made):  # the linalg functions' (units decomposition and linalgfn)
+        return
     _ = rule_rows_rules(operation, ask, made)
 
 

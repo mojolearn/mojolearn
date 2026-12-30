@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_linalg.mojo b/autograd/function_rules_linalg.mojo
---- a/autograd/function_rules_linalg.mojo
-+++ b/autograd/function_rules_linalg.mojo
+diff --git a/decomposition/rules_linalg.mojo b/decomposition/rules_linalg.mojo
+--- a/decomposition/rules_linalg.mojo
++++ b/decomposition/rules_linalg.mojo
 @@ -392,3 +392,3 @@
          var product = rule_outer(r.backward, x if transposed else z, z if transposed else x, call.in_shapes[ia])
 -        var whole = r.backward.scale(product, Float32(-1))
