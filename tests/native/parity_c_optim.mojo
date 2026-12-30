@@ -50,7 +50,7 @@ from checks.native_tests.testsuite_base import require
 from native.parity_b_common import (
     Kw, Failures, pb_new, pb_free, pb_new_refusal, pb_attr, pb_set_params_refusal, f64s, has_words, fl,
 )
-from mojo_api.capi_extern import MEMBER_F64, CAPI_NONE_NAN_BITS, VENDOR_CPU, MODE_IDENTICAL
+from mojo_api.capi_extern import MEMBER_F64, CAPI_NONE_NAN_BITS, VENDOR_CPU
 from mojo_api.capi_pack import core_column
 from native.parity_c_common import (
     Block, pc_call, pc_fit, call0, call0_refusal, field_at, field_values, field_text, data_names, put_ints,
@@ -74,12 +74,6 @@ def _column_host() raises -> Bool:
     """The LINKED library is the CPU column (mojolearn_core_column's vendor): was the compile-time
     MEMBER_ROUTE_COLUMN_HOST of the in-place suite (tests/native/parity_c_lm.mojo's form)."""
     return core_column()[1] == VENDOR_CPU
-
-
-def _identical() raises -> Bool:
-    """The linked library's numeric mode is identical (mojolearn_core_column's mode): was the compile-time
-    GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL of the in-place suite."""
-    return core_column()[2] == MODE_IDENTICAL
 
 
 def _side() raises -> String:
@@ -1031,8 +1025,76 @@ def _arr(values: List[Float32]) -> OptArrays:
     return a^
 
 
+def _amsgrad_two_steps() raises:
+    """Adam(amsgrad=True), refused in `identical` before lane w1047 and served in both modes since: lr 0.5, betas
+    (0, 0.5), eps 0, p = 1, the gradients 4 and 1 (torch/optim/adam.py by hand). Step 1: v = 8, the denominator
+    sqrt(8 / 0.5) = 4, p = 1 - 0.5 * 4 / 4 = 0.5. Step 2: v = 4.5 under the kept maximum 8, the denominator
+    sqrt(8 / 0.75) = 3.2659863, p = 0.5 - 0.5 / 3.2659863 = 0.3469069 (without the maximum 0.2958759)."""
+    var kw = kw_float("lr", 0.5)
+    put_floats(kw, "betas", fl(0.0, 0.5))
+    kw.put_float("eps", 0.0)
+    kw.put_bool("amsgrad", True)
+    var h = opt_new(String("Adam"), kw)
+    try:
+        var arrays = _arr(List[Float32](length=1, fill=Float32(1.0)))
+        opt_bind(h, arrays, List[Int]())
+        var first: List[List[Float32]] = [[4.0]]
+        _ = opt_step(h, arrays, first, -1.0)
+        require(abs(arrays.params[0][0] - Float32(0.5)) < Float32(1e-6), "amsgrad's first step is not to 0.5")
+        var second: List[List[Float32]] = [[1.0]]
+        _ = opt_step(h, arrays, second, -1.0)
+        require(abs(arrays.params[0][0] - Float32(0.3469069)) < Float32(1e-6),
+                "amsgrad's second step is to " + String(arrays.params[0][0]) + ", not 0.3469069")
+    finally:
+        pb_free(h)
+
+
+def _norm_types() raises:
+    """clip_grad_norm_'s norm_type, any number since lane w1047 (was 2 alone): infinity is the largest |g|, 4 of
+    [1, -4, 2, 0], so max_norm 1 scales by 1 / (4 + 1e-6): [0.25, -1, 0.5, 0] within 1e-6. NaN is refused."""
+    var kw = kw_float("max_norm", 1.0)
+    kw.put_float("norm_type", inf[DType.float64]())
+    var given: List[Float32] = [1.0, -4.0, 2.0, 0.0]
+    var block = Block()
+    block.f32(given, ints1(4))
+    var r = fn_call(String("clip_grad_norm_"), kw, _grads_keys(1), block)
+    require(field_values(r, String("total_norm"))[0] == 4.0, "the infinity norm of [1, -4, 2, 0] is not 4")
+    var want: List[Float32] = [0.25, -1.0, 0.5, 0.0]
+    var scaled = _block_values(block)
+    for k in range(4):  # small-loop(4 values)
+        require(abs(scaled[k] - want[k]) < Float32(1e-6), "norm_type=inf scaled value " + String(k) + " to "
+                + String(scaled[k]) + ", not " + String(want[k]))
+    var bad = kw_float("max_norm", 1.0)
+    bad.put_float("norm_type", nan[DType.float64]())
+    var untouched = Block()
+    untouched.f32(given, ints1(4))
+    refused_with(fn_call_refusal(String("clip_grad_norm_"), bad, _grads_keys(1), untouched), "norm_type",
+                 "norm_type=nan")
+
+
+def _rows_own_gradient(logits: List[Float32], targets: List[Int]) raises:
+    """cross_entropy(reduction='none', return_grad=True), refused before lane w1047: each row's gradient of its own loss,
+    softmax - onehot. Uniform logits over 4 classes: 0.25, and -0.75 at the target; the ignored row 0."""
+    var kw = kw_text("reduction", "none")
+    kw.put_bool("return_grad", True)
+    var keys: List[String] = ["input", "target"]
+    var block = Block()
+    block.f32(logits, ints2(3, 4))
+    block.i64(targets, ints1(3))
+    var r = fn_call(String("cross_entropy"), kw, keys, block)
+    require(len(field_values(r, String("loss"))) == 3, "reduction='none' with return_grad has not one loss a row")
+    var got = field_values(r, String("dlogits"))
+    require(len(got) == 12, "reduction='none' dlogits is not (3, 4)")
+    for i in range(3):  # small-loop(3 rows)
+        for v in range(4):  # small-loop(4 classes)
+            var want = 0.0 if targets[i] < 0 else (-0.75 if targets[i] == v else 0.25)
+            require(got[4 * i + v] == want, "dlogits of row " + String(i) + " class " + String(v) + " is "
+                    + String(got[4 * i + v]) + ", not " + String(want))
+
+
 def check_refusals() raises:
-    """test_training_surface arm_refusals (798)."""
+    """test_training_surface arm_refusals (798), and by value the three it refused that are served since: amsgrad=True,
+    norm_type=inf, reduction='none' with return_grad."""
     var p = _arr(_zeros(4))
     refused_with(_made_refusal(String("SGD"), kw_bool("nesterov", True), p), "nesterov=True needs momentum",
                  "SGD nesterov without momentum")
@@ -1040,12 +1102,7 @@ def check_refusals() raises:
     nd.put_float("dampening", 0.1)
     nd.put_bool("nesterov", True)
     refused_with(_made_refusal(String("SGD"), nd, p), "nesterov=True needs momentum", "SGD nesterov with dampening")
-    var ams = _made_refusal(String("Adam"), kw_bool("amsgrad", True), p)
-    if _identical():
-        refused_with(ams, "amsgrad", "Adam(amsgrad=True) in identical")
-    else:
-        if ams.byte_length() > 0:
-            refused_with(ams, "amsgrad", "Adam(amsgrad=True) on this column")
+    _amsgrad_two_steps()
     # audit lane w676 (task O): foreach=True is refused in words (lane w655 accepted and ignored it: a parameter is
     # honoured or refused, AGENTS.md "Parameters are what people expect"); differentiable=True is refused in the
     # corrected words
@@ -1104,11 +1161,7 @@ def check_refusals() raises:
         refused_with(opt_step_refusal(h, arrays, gi, -1.0), "REFUSED", "a non-finite gradient")
     finally:
         pb_free(h)
-    var gk = kw_float("max_norm", 1.0)
-    gk.put_float("norm_type", inf[DType.float64]())
-    var cb = Block()
-    cb.f32(_zeros(4), ints1(4))
-    refused_with(fn_call_refusal(String("clip_grad_norm_"), gk, _grads_keys(1), cb), "norm_type", "norm_type=inf")
+    _norm_types()
     # lane w642 (N4): error_if_nonfinite=False is served (torch's default); True refuses a non-finite total norm
     var ek = kw_float("max_norm", 1.0)
     ek.put_bool("error_if_nonfinite", True)
@@ -1125,12 +1178,7 @@ def check_refusals() raises:
     var lk: List[String] = ["input", "target"]  # torch's names since lane w601
     var logits = List[Float32](length=12, fill=Float32(0.5))
     var targets: List[Int] = [1, -100, 3]
-    var nk = kw_text("reduction", "none")
-    nk.put_bool("return_grad", True)
-    var b1 = Block()
-    b1.f32(logits, ints2(3, 4))
-    b1.i64(targets, ints1(3))
-    refused_with(fn_call_refusal(String("cross_entropy"), nk, lk, b1), "", "reduction='none' with return_grad")
+    _rows_own_gradient(logits, targets)
     var b2 = Block()
     b2.f32(logits, ints2(3, 4))
     b2.i64(targets, ints1(3))
