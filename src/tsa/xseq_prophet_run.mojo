@@ -604,14 +604,7 @@ def prophet_run_predict_setup(entry: EntryRef, plan: ProphetPredictPlan, request
     var orders = List[Float32](length=max(ns, 1), fill=0)
     for i in range(ns):  # driver-loop: over the seasonalities (one order each)
         orders[i] = Float32(plan.order_values[i])
-    var feature_count = 0
-    for i in range(len(plan.orders)):  # driver-loop: fitted feature-schema bounds before the native feature writer
-        prophet_run_check_order(plan.orders[i])
-        feature_count += 2 * plan.orders[i]
-    prophet_run_check_schema(plan.nh, plan.k, feature_count)
-    prophet_run_check_info_shape(plan.info_rows, plan.info_cols, plan.batch)
-    prophet_run_check_params_shape(plan.params_cols, plan.n_changepoints, plan.k)
-    prophet_run_check_holiday_columns(plan.nh, request.holiday_cols if plan.nh != 0 else 0)
+    _prophet_fitted_schema(plan, request.holiday_cols)
     # The feature words of the route not taken stay 0: the fused entry reads
     # days, periods, start and scale; the plain one the feature call's
     # scaled times and phases.
@@ -639,7 +632,7 @@ def prophet_run_predict_setup(entry: EntryRef, plan: ProphetPredictPlan, request
 
 
 def _prophet_fitted_schema(plan: ProphetPredictPlan, holiday_cols: Int) raises:
-    """The fitted-schema refusals of `prophet_run_predict_setup`, in its order."""
+    """What a predict, the features and the objective's gradient ask of the fitted model's shapes, in this order."""
     var feature_count = 0
     for i in range(len(plan.orders)):  # driver-loop: fitted feature-schema bounds before the native feature writer
         prophet_run_check_order(plan.orders[i])
