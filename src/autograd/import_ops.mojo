@@ -880,9 +880,9 @@ def op_imp_flat_ids(t: Int, a: Args):
 
 # ---------------------------------------------------------------- the chain (lane w1176; the file's note, THE CHAIN)
 @always_inline
-def chain_step_word(family: Int, kind: Int, slot: Int, where: Int, pair: Int) -> Int:
+def chain_step_word(family: Int, kind: Int, slot: Int, place: Int, pair: Int) -> Int:
     """A step's word (the file's note): what the host writes into i3 .. i8, once a launch."""
-    return family | (kind << 2) | (slot << 8) | (where << 11) | (pair << 13)
+    return family | (kind << 2) | (slot << 8) | (place << 11) | (pair << 13)
 
 
 @always_inline
@@ -961,14 +961,14 @@ def _chain_ld4(a: Args, slot: Int, t0: Int) -> F4:
 
 
 @always_inline
-def _chain_at(a: Args, where: Int, t: Int) -> Int:
-    """Where output word t's operand word lies (CHAIN_AT_*): autograd/ops.mojo `_x_at` / `_y_at`'s index for an operand
-    of the output's shape, a (1, cols) row, a (rows, 1) column and one word; i2 the output's cols."""
-    if where == CHAIN_AT_SAME:
+def _chain_at(a: Args, place: Int, t: Int) -> Int:
+    """Where output word t's operand word lies (`place`: CHAIN_AT_*): autograd/ops.mojo `_x_at` / `_y_at`'s index for an
+    operand of the output's shape, a (1, cols) row, a (rows, 1) column and one word; i2 the output's cols."""
+    if place == CHAIN_AT_SAME:
         return t
-    if where == CHAIN_AT_ROW:
+    if place == CHAIN_AT_ROW:
         return t % a.i2
-    if where == CHAIN_AT_COLUMN:
+    if place == CHAIN_AT_COLUMN:
         return t // a.i2
     return 0
 
@@ -1015,12 +1015,12 @@ def op_imp_chain_fwd4(t0: Int, a: Args):
         var o = r
         var slot = (w >> 8) & 7
         if (w & 2) != 0 and slot != 0:
-            var where = (w >> 11) & 3
-            if where == CHAIN_AT_SAME:
+            var place = (w >> 11) & 3
+            if place == CHAIN_AT_SAME:
                 o = _chain_ld4(a, slot, t0)
             else:
                 comptime for k in range(AG_VEC):
-                    o[k] = _chain_ld(a, slot, _chain_at(a, where, t0 + k))
+                    o[k] = _chain_ld(a, slot, _chain_at(a, place, t0 + k))
         var y = F4(0)
         comptime for k in range(AG_VEC):
             y[k] = ftz(chain_value(a, w, r[k], o[k]))

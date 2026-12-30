@@ -54,6 +54,13 @@ struct ProgramOptimization(Movable):
         self.after.append(self.program.n_nodes())
         self.rewrites.append(rewrites)
 
+    def rewritten(self) -> Bool:
+        """Whether any pass changed the description (lane w1176): a program no pass fits is run as it was captured."""
+        for k in range(len(self.rewrites)):  # small-loop(the passes: a handful)
+            if self.rewrites[k] > 0:
+                return True
+        return False
+
 
 struct SlotPlacement(Movable):
     """THE MEMORY PLAN of one inference run (lane w1130): which of the scratch tape's storage slots each value takes.
@@ -193,6 +200,18 @@ struct ProgramPlan(Movable):
         self.placement = placement^
 
 
+struct RewrittenRun(Movable):
+    """A description the graph passes left, with the replay inventory of it (lane w1176): what a run reads in place of the
+    program as captured where the passes found something to rewrite. The inputs, the parameters, the outputs' shapes and
+    kinds are the captured program's own (the passes keep the header); the nodes and the outputs' references are not."""
+    var program: OpsProgram
+    var replay: PreparedProgramReplay
+
+    def __init__(out self, p: OpsProgram):
+        self.program = p.copy()
+        self.replay = PreparedProgramReplay(p)
+
+
 struct PreparedInferenceReplay(Movable):
     var replay: PreparedProgramReplay
     var slots: List[Int]
@@ -211,6 +230,17 @@ struct PreparedInferenceReplay(Movable):
     var optimized: List[ProgramPlan]
     #: how many plans were made for this program (Program.profile's "plans_built"): one for each form that ever ran
     var plans_built: Int
+    #: lane w1176, THE DEFAULT RUN'S DESCRIPTION: none (the fixed-shape run executes the program as captured: the passes
+    #: fitted nowhere, or were not asked), or one, made once with the placement (autograd/program_kept.mojo
+    #: `program_place_fixed`): the passes that are proved to leave every word as it was (autograd/program_optimize.mojo)
+    var fixed: List[RewrittenRun]
+    #: lane w1176, THE TRAINING STEP'S DESCRIPTION: none, or the one made for the last set of trained parameters
+    #: (`trained_for`: one Bool a parameter of the program), with the passes kept away from every value a gradient may
+    #: flow through. `trained_made`: whether a description was looked for with `trained_for` (it may have found nothing
+    #: to rewrite: then `trained` is empty and the fit runs the program as captured)
+    var trained: List[RewrittenRun]
+    var trained_for: List[Bool]
+    var trained_made: Bool
 
     def __init__(out self, p: OpsProgram, slot_bits: Int, slot_mask: Int):
         self.replay = PreparedProgramReplay(p)
@@ -229,6 +259,20 @@ struct PreparedInferenceReplay(Movable):
         self.plain = List[ProgramPlan]()
         self.optimized = List[ProgramPlan]()
         self.plans_built = 0
+        self.fixed = List[RewrittenRun]()
+        self.trained = List[RewrittenRun]()
+        self.trained_for = List[Bool]()
+        self.trained_made = False
+
+    def trained_with(self, trainable: List[Bool]) -> Bool:
+        """Whether the training step's description was looked for with exactly this set of trained parameters. One
+        compare a parameter, once a fit."""
+        if not self.trained_made or len(self.trained_for) != len(trainable):
+            return False
+        for j in range(len(trainable)):  # driver-loop: over the program's parameters, once a fit
+            if self.trained_for[j] != trainable[j]:
+                return False
+        return True
 
     def clear_live(mut self):
         # Capacity survives; addresses, flags and tape handles never survive a

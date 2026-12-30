@@ -36,6 +36,7 @@ from sequence.execution_profile import ExecutionProfile
 from sequence.launch_profile import launch_profile_level, launch_profile_record
 from autograd.ops import OP_AGK_GEMM_EPI, OP_AGK_BIN_VJP_PART, OP_AG_REDUCE_PART, OP_AGF_LEVEL, agk_colsum_args
 from autograd.rankn_bmm_ops import OP_RN_BMM  # the task weight, as the two after OP_RNV_DIRECT_DX
+from autograd.import_ops import OP_IMP_CHAIN_FWD  # the task weight of a chain of elementwise steps (lane w1176)
 from autograd.rankn_conv_ops import OP_RNV_DIRECT_FWD, OP_RNV_DIRECT_DW, OP_RNV_DIRECT_FIN, OP_RNV_DIRECT_DX, OP_RNV_IM2COL, OP_RNV_CONV_OUT
 # audit-new-finance: the task weights
 from sequence.garch_sim import GSIM_BOOTSTRAP, OP_GARCH_SIM, OP_GARCH_SIM_LAW, OP_GARCH_SIM_MEAN
@@ -266,6 +267,9 @@ def _element_weight[OP: Int](a: Args) -> Int:
         return host_bmm_weight(a)
     elif OP == OP_RNV_IM2COL or OP == OP_RNV_CONV_OUT or OP == OP_BIAS:
         return _COPY
+    # lane w1176: a chain of elementwise steps: an element is every step's function (i0 steps), not one
+    elif OP == OP_IMP_CHAIN_FWD:
+        return max(a.i0, 1) * _ELEMENT
     else:
         return _ELEMENT
 

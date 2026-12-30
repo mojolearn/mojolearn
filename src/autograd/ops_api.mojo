@@ -86,7 +86,7 @@ from autograd.program import (
     PROGRAM_PARAM_STATE_WORDS, program_refuses_node, program_sparse_tables, same_shape, shape_text,
 )
 from autograd.program_tools import ProgramTrace, program_op_name
-from autograd.program_inference_metadata import PreparedInferenceReplay
+from autograd.program_inference_metadata import PreparedInferenceReplay, RewrittenRun
 from std.time import perf_counter_ns
 from autograd.optim import (
     OptimizerConfig, OptimizerState, optimizer_config_packed, optimizer_slots, step_lr, optimizer_clips,
@@ -288,6 +288,9 @@ from autograd.generation_beam_ops import (
 )
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from autograd.op_declared import OPR_AS_FIRST, OPR_AS_LAST_TWO, OPR_INTS, op_result_ints  # lane w1131
+# lane w1176: a chain of elementwise steps as one node (its words: autograd/op_declared.mojo THE CHAIN'S WORDS)
+from autograd.op_declared import OPC_CHAIN, CHAIN_REG, CHAIN_NONE
+from autograd.chain_api import chain_launch, chain_steps
 # nn-blocks-cbw begin: user-defined backward rules (autograd/nn_cbw.mojo)
 from autograd.tape import BackwardRules
 from autograd.nn_cbw import (
@@ -474,6 +477,9 @@ comptime OPS_CUMSUM = 75         # [axis, exclusive (0, 1), reverse (0, 1)]
 comptime OPS_INDEX = 76          # tensors (x, index 0, index 1, ...); [axis of index 0, axis of index 1, ...]
 comptime OPS_IMP_FIRST = OPS_ERF
 comptime OPS_IMP_LAST = OPS_INDEX
+# lane w1176: a chain of elementwise steps as one node (315), the graph passes' own (autograd/program_optimize.mojo
+# `_fuse_chains`); never logged, captured, saved or loaded
+comptime OPS_CHAIN = OPC_CHAIN
 # 81..84: the block step ops, autograd/block_step_ops.mojo (OPS_M1_STEP,
 # OPS_M2_STEP, OPS_M3_STEP, OPS_ATTN_STEP), dispatched by their own table.
 
@@ -2915,6 +2921,12 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                         raise Error("ValueError: ops: the operands of this operation must be floating-point tensors")
                 var wide = wide_op(self.tape, self.ex, x, ints)
                 return self._add(wide, 0, False, 0)
+            # lane w1176: a chain of elementwise steps as one node (autograd/op_declared.mojo OPC_CHAIN; a plan's own
+            # node, which no program is captured with), after every other operation's test: none pays a compare for it.
+            # Its steps run through the nested instance, which has no chain branch (AGENTS.md part 6)
+            comptime if not nested:
+                if code == OPS_CHAIN:
+                    return self._chain(hs, ints, fs, x)
             raise Error("ops: unknown operation code " + String(code))
         if n >= 1 and _keeps_shape(code):
             # elementwise and row-wise ops keep x's full shape (a free view
@@ -4172,6 +4184,54 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         self.ex.launch[OP_ONE_HOT](a, count)
         var t = self.tape.variable(self.ex, dst, s.rows(), s.cols(), False)
         return rn_as_shape(self.tape, self.ex, t, s)
+
+    def _chain(mut self, hs: List[Int], ints: List[Int], fs: List[Float32], x: List[Tensor]) raises -> Int:
+        """OPS_CHAIN (lane w1176): a run of elementwise operations, each reading the one before it, as one node of a
+        plan. ONE launch where it computes what the steps compute (autograd/chain_api.mojo `chain_launch`: no operand of
+        int32 words, none differentiated, shapes the one launch serves); else THE STEPS, one by one, each through the door
+        it was recorded at (`_op_run`, the nested instance), so that a shape, a kind of words or a gradient the one
+        launch does not serve gets the recorded operations and their own refusals. The same words either way
+        (autograd/import_ops.mojo THE CHAIN). Once a chain node of a run; the steps' lists are made on the second way
+        alone."""
+        var whole = True
+        for j in range(len(hs)):  # small-loop(a chain's operands: at most seven)
+            if self.int_words[self._slot(hs[j])]:
+                whole = False
+        if whole:
+            var made = chain_launch(self.tape, self.ex, x, ints, fs)
+            if made:
+                var fused = self._add(made.value(), 0, False, 0)
+                self.int_words[self._slot(fused)] = False
+                return fused
+        var steps = chain_steps(ints, fs, len(hs))  # (every word checked before a step is read)
+        var carried = hs[0]
+        var mine = False  # `carried` is a handle a step of this call made (retired once the next step has read it)
+        var at = 1
+        var f_at = 0
+        for _ in range(steps):  # small-loop(a chain's steps: at most six)
+            var code = ints[at]
+            var ni = ints[at + 3]
+            var nf = ints[at + 4 + ni]
+            var step_hs = List[Int](capacity=2)
+            step_hs.append(carried if ints[at + 1] == CHAIN_REG else hs[ints[at + 1]])
+            if ints[at + 2] != CHAIN_NONE:
+                step_hs.append(carried if ints[at + 2] == CHAIN_REG else hs[ints[at + 2]])
+            var step_ints = List[Int](capacity=ni)
+            for q in range(ni):  # small-loop(a step's recorded integers)
+                step_ints.append(ints[at + 4 + q])
+            var step_fs = List[Float32](capacity=nf)
+            for q in range(nf):  # small-loop(a step's recorded floats)
+                step_fs.append(fs[f_at + q])
+            var h = self._op_run[True](code, step_hs, step_ints, step_fs)
+            if mine:
+                var slot = (carried & _SLOT_MASK) - 1
+                if slot >= 0 and slot < len(self.live) and self.live[slot]:
+                    self._retire(slot)
+            carried = h
+            mine = True
+            at += 5 + ni
+            f_at += nf
+        return carried
 
     def _import_op(
         mut self, code: Int, hs: List[Int], x: List[Tensor], ints: List[Int], fs: List[Float32]
@@ -5952,9 +6012,80 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             comptime if placed:
                 prepared.placement.ran(self.tape, k, self.programs[pi].n_in + k)
 
+    def _replay_rewritten[placed: Bool](
+        mut self, pi: Int, srcs: List[CastIn], dsts: List[FP], mut prepared: PreparedInferenceReplay,
+        mut run: RewrittenRun,
+    ) raises:
+        """`_replay` on the description the graph passes left (lane w1176; `PreparedInferenceReplay.fixed`, made once by
+        autograd/program_kept.mojo `program_place_fixed`): `run.program`'s nodes and output references, with its own
+        replay inventory. The inputs, the parameters and the outputs' shapes are the captured program's (the passes keep
+        the header), so they are read where `_replay` reads them. `run` is held by the caller, outside `prepared` and
+        outside this session, for the length of the call. Statement for statement `_replay` and `_replay_nodes`
+        otherwise: a twin, because the captured description is the session's own field, which a call that changes the
+        session cannot lend."""
+        run.replay.values.clear()
+        for k in range(len(srcs)):  # driver-loop: over program inputs
+            var sh = self.programs[pi].in_shapes[k]
+            var buf = self.tape.reserve(self.ex, sh.count())
+            if self.programs[pi].in_kinds[k] == PROGRAM_IN_IDS:
+                upload_cast_i32(self.ex, buf, srcs[k], "ops: program input")
+            else:
+                upload_cast(self.ex, buf, srcs[k])
+            var h = self._leaf(buf, sh, self.programs[pi].in_kinds[k] == PROGRAM_IN_IDS)
+            prepared.temporaries.append(h)
+            run.replay.values.append(h)
+        for j in range(len(prepared.buffers)):  # driver-loop: over program parameters
+            var sh = self.programs[pi].param_shapes[j]
+            var integer_words = prepared.integer_words[j]
+            var h = self._leaf(FP(unsafe_from_address=prepared.buffers[j]), sh, integer_words)
+            prepared.temporaries.append(h)
+            prepared.leaves.append(h)
+        comptime if placed:
+            prepared.placement.begin_first(self.tape, len(srcs))
+        var nn = run.program.n_nodes()
+        for k in range(nn):  # driver-loop: over the rewritten program's nodes
+            run.replay.handles.clear()
+            for j in range(run.program.a_at[k], run.program.a_at[k + 1]):  # small-loop(args: a node's input refs)
+                var rf = run.program.args[j]
+                if rf < 0:
+                    run.replay.handles.append(prepared.leaves[-rf - 1])
+                else:
+                    run.replay.handles.append(run.replay.values[rf])
+            var h = self._program_op(k, run.program.code[k], run.replay.handles,
+                run.replay.nodes[k].ints, run.replay.nodes[k].fs)
+            prepared.temporaries.append(h)
+            run.replay.values.append(h)
+            comptime if placed:
+                prepared.placement.ran(self.tape, k, run.program.n_in + k)
+        run.replay.handles.clear()
+        for k in range(len(dsts)):  # driver-loop: over program outputs
+            var rf = run.program.outs[k]
+            var h: Int
+            if rf < 0:
+                h = prepared.leaves[-rf - 1]
+            else:
+                h = run.replay.values[rf]
+            if not same_shape(self.shapes[self._slot(h)], self.programs[pi].out_shapes[k]):
+                raise Error("ops: program output " + String(k) + " no longer has its recorded shape")
+            run.replay.handles.append(h)
+        self.download_all(run.replay.handles, dsts)
+
     def _replay(
         mut self, pi: Int, srcs: List[CastIn], dsts: List[FP], mut prepared: PreparedInferenceReplay,
     ) raises:
+        if len(prepared.fixed) > 0:
+            # lane w1176: the passes rewrote this program (once, at its first run): the run reads their description. One
+            # length test a run for a program no pass fits. The description is lent out of `prepared` for the call
+            var lent = List[RewrittenRun]()
+            swap(lent, prepared.fixed)
+            try:
+                if prepared.placement.places():
+                    self._replay_rewritten[True](pi, srcs, dsts, prepared, lent[0])
+                else:
+                    self._replay_rewritten[False](pi, srcs, dsts, prepared, lent[0])
+            finally:
+                swap(lent, prepared.fixed)
+            return
         prepared.replay.values.clear()
         for k in range(len(srcs)):  # driver-loop: over program inputs
             var sh = self.programs[pi].in_shapes[k]
