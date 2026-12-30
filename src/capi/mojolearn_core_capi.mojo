@@ -10493,8 +10493,9 @@ def _member_reads_inside(family: Int, state: Int, op: Int, query: Int, reads: In
                 if (member_host_mask(entry[].plan, entry[].state) & MEMBER_DEVICE_X_FIT) != 0:
                     _put(reads, 64)
                 return CAPI_OK
-            # (lane w1145: a Kalman filter has no fit, and a stateless preparation class transforms before one)
-            if (column_forward_owned(entry[].library) or (not fits and not entry[].record.fitted
+            # (lane w1145: a Kalman filter has no fit, and a stateless preparation class transforms before one; lane w1180: and
+            # a Gaussian process answers its prior before one)
+            if (column_forward_owned(entry[].library) or (not fits and not entry[].record.fitted and family != MEMBER_FAMILY_GP
                                                           and family != MEMBER_FAMILY_PREP and family != MEMBER_FAMILY_STATESPACE)
                     or entry[].record.pending != 0 or len(entry[].record.devices) > 0):
                 return CAPI_OK
