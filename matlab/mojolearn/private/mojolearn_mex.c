@@ -260,6 +260,7 @@ static void ml_fail(const char *fmt, ...) {
  * core answers it, the refusal RESULT's "kind" field, mojolearn_core_last_error_result) */
 
 static mxArray *ml_call_matlab(mxArray *in[], int nin, const char *name);  /* below */
+static void ml_result_notices(int64_t result, mxArray **texts, mxArray **cats);  /* below */
 
 /* A field name MATLAB takes (a letter, then letters, digits or '_'; at most 63) */
 static int ml_field_name_ok(const char *s) {
@@ -378,7 +379,7 @@ static void ml_raise_core_freeing(const char *what, int64_t rc, int64_t result) 
     int64_t err = 0;
     int64_t erc = ml_core_last_error_result(&err);
     char *kind = NULL, *message = NULL, *text = NULL;
-    mxArray *fields = NULL;
+    mxArray *fields = NULL, *told[2] = {NULL, NULL};
     if (erc == 0 && err != 0) {
         /* (lane adopt-r-matlab: held while its parts are read, so an allocation that aborts the MEX here leaves it to
            the next command's ml_release_held) */
@@ -389,11 +390,16 @@ static void ml_raise_core_freeing(const char *what, int64_t rc, int64_t result) 
         message = ml_refusal_text(&rr, "message");
         text = ml_refusal_text(&rr, "text");
         fields = ml_refusal_struct(&rr);  /* (unused under Octave, which raises the whole text below) */
+        g_held_error = 0;  /* (the reader below frees it when its own read is refused) */
+        ml_result_notices(err, &told[0], &told[1]);
         (void)ml_result_free(err);
-        g_held_error = 0;
     }
     ml_result_release(result);
     ml_release_held();
+    if (told[0] != NULL && mxGetNumberOfElements(told[0]) > 0) {
+        /* a refused function's warnings, given before its refusal: raised first, as in Python */
+        mexCallMATLAB(0, NULL, 2, told, "mojolearn.internal.ml_warn");
+    }
     if (text == NULL || message == NULL) {
         char none[256];
         snprintf(none, sizeof none, "mojolearn core: %s failed (code %lld) with no error text", what, (long long)rc);

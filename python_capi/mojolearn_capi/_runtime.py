@@ -9739,8 +9739,10 @@ def _function_call_body(f, arrays, values, outs=()):
     _state_may_change()
     if rc:
         text = _text_of_error("function_call", rc)  # read before any other call on this thread
+        told = _refused_warnings()
         if result.value:
             _result_free(result.value)
+        _warn(told, 4)  # (what it warned of before its refusal, as the warnings of a call that returned, below)
         raise _exception(text)
     notes = ()
     try:
@@ -10561,6 +10563,19 @@ def _result_warnings(result):
             _raise("result_notice", rc)
         found.append((buf.raw[:length.value].decode("utf-8"), _warning_class(category.value)))
         i += 1
+
+
+def _refused_warnings():
+    """The warnings a function gave before the refusal this thread holds (cross_val_score's fits), as
+    `_result_warnings`: the refusal's RESULT carries them (mojolearn_core_last_error_result). Read after `_text_of_error`;
+    refusal path only."""
+    result = c_int64(0)
+    if _last_error_result(byref(result)) or not result.value:
+        return ()
+    try:
+        return _result_warnings(result.value)
+    finally:
+        _result_free(result.value)
 
 
 # (Deleted, audit runtime-decisions: `_result_dtype`, called by nothing.)

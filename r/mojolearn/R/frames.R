@@ -54,8 +54,10 @@
 # catches what Python's `except ValueError` catches), "message" (the text before its field lines), "text" (the whole
 # text), one field per "@<name>" line (an import refusal's `source`: `e$source`) and "problems" (core10 M2: the
 # "@problem" lines as TUPLEs name, op (None for a value), why: `e$problems`, a list of list(name, op, why)). Built only on
-# a refusal; one per public call. (Deleted: `.ml_condition`, the parse of the text into these parts.)
+# a refusal; one per public call. The warnings a refused function gave before its refusal come with the parts, as a
+# RESULT's do, and are raised first. (Deleted: `.ml_condition`, the parse of the text into these parts.)
 .ml_raise <- function(parts) {
+  .ml_warn_result(parts)
   p <- .ml_result_read(parts)
   fields <- p[setdiff(names(p), c("kind", "message", "text", "problems"))]
   cond <- c(list(message = p$message, call = NULL), fields)

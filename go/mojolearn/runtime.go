@@ -746,6 +746,9 @@ type Error struct {
 	// Problems are the constructs an import refused (Python's UnsupportedModel.problems), in graph order: one
 	// "problem" field line each (lane core10 M2: "<name>\t<op>\t<why>"); nil for any other refusal.
 	Problems []Problem
+	// Warnings are what a refused function had warned of before its refusal (CrossValScore's fits), in the order
+	// Python raises them; nil for any other refusal (a refused fit's are its model's: Model.Warnings).
+	Warnings []Warning
 }
 
 // Problem is one construct an import refused: its name, its op ("" for a value) and why.
@@ -2573,6 +2576,18 @@ func resultNotices(result C.int64_t) ([]Warning, error) {
 		func(i C.int64_t, buf *C.char, size C.int64_t, length, category *C.int64_t) C.int64_t {
 			return C.mojolearn_result_notice(result, i, category, buf, size, length)
 		})
+}
+
+// refusedNotices are the warnings a function gave before the refusal this thread holds (mojolearn_core_last_error_result
+// carries them); the caller is locked to that thread. The refusal path only; a refused read answers none.
+func refusedNotices() []Warning {
+	var refusal C.int64_t
+	if C.mojolearn_core_last_error_result(&refusal) != 0 || refusal == 0 {
+		return nil
+	}
+	defer C.mojolearn_result_free(refusal)
+	found, _ := resultNotices(refusal)
+	return found
 }
 
 // splitCall sorts a method's options into its sample weights and its keywords; an Args struct gives one keyword per
@@ -6283,16 +6298,24 @@ func (f *function) call(arrays []fnArray, opts []Option) (Outputs, error) {
 	var result C.int64_t
 	// (a function may fit or change the estimators it is given: the cached presented forms go stale; presentedForm)
 	defer stateMayChange()
+	var told []Warning
 	err = ccall("function_call", func() C.int64_t {
-		return C.mojolearn_function_call(f.id, p.n(), p.keysPtr(), p.kindsPtr(), p.numbersPtr(), p.integersPtr(),
+		rc := C.mojolearn_function_call(f.id, p.n(), p.keysPtr(), p.kindsPtr(), p.numbersPtr(), p.integersPtr(),
 			p.textsPtr(), p.tuplesPtr(), p.handlesPtr(), nArrays, akeysPtr, adataPtr, aranksPtr, ashapesPtr,
 			adtypesPtr, C.int64_t(nOut), &dsts[0], &dranks[0], &dshapes[0], &ddtypes[0], &scalars[0],
 			C.int64_t(f.scalars), &result)
+		if rc != 0 {
+			told = refusedNotices() // (on the call's thread, whose refusal it reads and leaves)
+		}
+		return rc
 	})
 	if result != 0 {
 		defer C.mojolearn_result_free(result)
 	}
 	if err != nil {
+		if refusal, ok := err.(*Error); ok {
+			refusal.Warnings = told
+		}
 		return nil, err
 	}
 	j := 0

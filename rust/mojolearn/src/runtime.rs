@@ -123,6 +123,8 @@ pub struct Error {
     fields: Vec<(String, String)>,
     /// (name, op, why) of each construct an import refused, op None for a value: the RESULT's "problems" tuples
     problems: Vec<(String, Option<String>, String)>,
+    /// what a refused function had warned of before its refusal
+    warnings: Vec<Warning>,
 }
 
 /// The result of every fallible call of this crate.
@@ -145,10 +147,16 @@ impl Error {
         self.problems.iter().map(|(n, o, w)| (n.as_str(), o.as_deref(), w.as_str())).collect()
     }
 
+    /// The warnings a refused function gave before its refusal (`cross_val_score`'s fits), in the order Python raises
+    /// them; empty for any other refusal (a refused fit's are its model's warnings).
+    pub fn warnings(&self) -> &[Warning] {
+        &self.warnings
+    }
+
     /// An error this adapter raises itself (a buffer that cannot hold its shape, a text with a NUL byte, ...), in the
     /// core's form `"<Class>: <message>"`: its class word given, never read back from the text.
     pub(crate) fn adapter(class: &str, message: impl fmt::Display) -> Error {
-        Error { stale_form: false, kind: ErrorKind::from_word(class), text: format!("{class}: {message}"), fields: Vec::new(), problems: Vec::new() }
+        Error { stale_form: false, kind: ErrorKind::from_word(class), text: format!("{class}: {message}"), fields: Vec::new(), problems: Vec::new(), warnings: Vec::new() }
     }
 
     /// The class word of the refusal (the core's "kind": `ErrorKind::Other("Error")` when its text names none).
@@ -233,7 +241,7 @@ fn core_error(what: &str, rc: i64) -> Error {
         let (Some(name), Some(op), Some(why)) = (part(0), part(1), part(2)) else { break };
         problems.push((name.unwrap_or_default(), op, why.unwrap_or_default()));
     }
-    Error { stale_form: rc == sys::MOJOLEARN_FORM_STALE, kind, text: message, fields, problems }
+    Error { stale_form: rc == sys::MOJOLEARN_FORM_STALE, kind, text: message, fields, problems, warnings: Vec::new() }
 }
 
 /// `n` zeroed elements, or an error naming `what` when they cannot be allocated (a size the core answers is never
@@ -8503,6 +8511,18 @@ fn read_notices(result: i64) -> Result<Vec<Warning>> {
     })
 }
 
+/// The warnings a function gave before the refusal this thread holds: the refusal's RESULT carries them
+/// (mojolearn_core_last_error_result). Read after [`core_error`]; the refusal path only, and a refused read answers none.
+fn refused_notices() -> Vec<Warning> {
+    let mut handle = 0i64;
+    // SAFETY: handle a live local (rc 0 with *result 0 when the thread holds no refusal).
+    if unsafe { sys::mojolearn_core_last_error_result(&mut handle) } != 0 || handle == 0 {
+        return Vec::new();
+    }
+    let refusal = ResultHandle(handle); // freed when it goes
+    read_notices(refusal.0).unwrap_or_default()
+}
+
 /// THE ONE WARNING READER (lane thin9-g1: the RESULT's and the fitted state's loops merged): notice 0, 1, ... by
 /// `notice(i, buf, cap, length, category)` (the text buffer protocol per notice: [`answer_bytes`]), `count` of them
 /// (None: until *category answers -1), in the order Python raises them.
@@ -9015,7 +9035,11 @@ impl<'a> FunctionCall<'a> {
         // (lane predict-cache: a function may fit or change the estimators it is given: the kept presented forms go
         // stale, Estimator::kept_form)
         state_may_change();
-        check("function_call", rc)?;
+        if rc != 0 {
+            let mut refusal = core_error("function_call", rc);
+            refusal.warnings = refused_notices();
+            return Err(refusal);
+        }
         let mut items = Vec::with_capacity(n_out);
         let mut scalars = values.into_iter();
         // the RESULT's kept fields, read ONCE when an output needs them (each public field read once, nested by the

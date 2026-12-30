@@ -3120,6 +3120,19 @@ function _result_notices(r::Int64)
     return found
 end
 
+# The warnings a function gave before the refusal this thread holds (cross_val_score's fits): the refusal's RESULT carries
+# them (mojolearn_core_last_error_result). Read right after `_core_error`, in the same task; the refusal path only.
+function _refused_notices()
+    r = Ref{Int64}(0)
+    asked = ccall(_fp_core_last_error_result[], Int64, (Ptr{Int64},), r)
+    (asked != 0 || r[] == 0) && return Tuple{String,Int64}[]
+    try
+        return _result_notices(r[])
+    finally
+        ccall(_fp_result_free[], Int64, (Int64,), r[])
+    end
+end
+
 # ---- calls (predict, transform, predict_proba, score, ...)
 
 # A call by slot (predict, transform, score, the query methods, a method without X, a method whose outputs are a
@@ -4529,6 +4542,7 @@ function _function_call(f::_Function, @nospecialize(arrays::NamedTuple), @nospec
     outputs = Vector{Any}(nothing, no)
     extra_names, extra_vals = String[], Any[]  # (wave 2: the RESULT's fields no output names, by their own names)
     notes = Tuple{String,Int64}[]      # the RESULT's warnings (ABI 11), raised after the call
+    refused = nothing                  # the call's refusal, thrown after the call
     # (one call of a function at a time per process unless it is MOJOLEARN_GIL_FREE: the core's process lock, taken in
     # function_run; the sizing call reads no data and takes none)
     let
@@ -4586,9 +4600,17 @@ function _function_call(f::_Function, @nospecialize(arrays::NamedTuple), @nospec
                     # (lane predict-cache: a function may fit or change the models it is given: the kept presented
                     # forms go stale, `_kept_form`)
                     _state_may_change()
-                    _check("function_call", rc)
+                    if rc != 0
+                        refused = _core_error("function_call", rc)  # (read before any other core call)
+                        append!(notes, _refused_notices())
+                    end
                 end
             end end
+        end
+        if refused !== nothing
+            # what the function warned of before its refusal, then the refusal, as in Python
+            isempty(notes) || _emit_notices(notes)
+            throw(refused)
         end
         try
             r = result[]

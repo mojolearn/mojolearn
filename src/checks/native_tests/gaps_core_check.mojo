@@ -16,7 +16,9 @@ Light: each test is a few direct calls of the core functions (no fixture, no mod
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
-from core.refusal_fields import refusal_field, refusal_message, refusal_field_value
+from core.refusal_fields import refusal_field, refusal_message, refusal_field_value, refusal_notices
+from core.refusal_result import refusal_result_fields
+from core.result_array import RESULT_NOTICES, RESULT_NOTICE_CATEGORIES
 from core.admitted_f32_plan import admitted_empty_refuse, admitted_weight_shape
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_FLOAT
 from autograd.import_lower import OnnxImport, IMPORT_PROBLEMS
@@ -40,6 +42,39 @@ def test_refusal_field_round_trip() raises:
     require(refusal_message(text) == text, "a refusal without fields is its own message")
     var odd = refusal_field("source", "a\nb")
     require(odd == "\n@source: a b", "a newline in a value is written as a space: '" + odd + "'")
+
+
+def test_a_refused_functions_warnings_come_back_exact() raises:
+    """core/refusal_fields.mojo `refusal_notices` through core/refusal_result.mojo: two warnings, one with a newline, a
+    backslash and an "@" at a line's start, are the refusal RESULT's notices, and in neither its message nor its text."""
+    var said: List[String] = [String("a\n@b: \\n c"), String("plain")]
+    var kinds: List[Int] = [2, 14]
+    var text = String("ValueError: no")
+    var full = text + refusal_field("source", "f") + refusal_notices(said, kinds)
+    require(refusal_notices(List[String](), List[Int]()) == "", "no warning, no line")
+    var fields = refusal_result_fields(full)
+    var seen = 0
+    for i in range(len(fields)):  # small-loop(the refusal's fields)
+        if fields[i].name == RESULT_NOTICES:
+            var bytes = List[UInt8]()  # (each text NUL-ended, back to back)
+            for s in range(len(said)):  # small-loop(two texts)
+                var words = said[s].as_bytes()
+                for b in range(len(words)):  # small-loop(one text's bytes)
+                    bytes.append(words[b])
+                bytes.append(UInt8(0))
+            require(fields[i].rows == 2 and len(fields[i].data) == len(bytes), "two warnings of "
+                    + String(len(bytes)) + " bytes, got " + String(len(fields[i].data)))
+            for b in range(len(bytes)):  # small-loop(their bytes)
+                require(fields[i].data[b] == bytes[b], "byte " + String(b) + " of the warnings")
+            seen += 1
+        elif fields[i].name == RESULT_NOTICE_CATEGORIES:
+            require(fields[i].data[0] == UInt8(2) and fields[i].data[8] == UInt8(14), "their categories")
+            seen += 1
+        elif fields[i].name == "message" or fields[i].name == "text":
+            var told = String(StringSlice(unsafe_from_utf8=Span(fields[i].data)))
+            require(told.find("@notice") < 0, "no warning line in " + fields[i].name + ": " + told)
+            seen += 1
+    require(seen == 4, "the notices, their categories, the message and the text: " + String(seen))
 
 
 def test_import_problems_refusal_carries_its_source() raises:

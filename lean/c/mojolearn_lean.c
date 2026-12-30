@@ -4949,6 +4949,15 @@ static lean_obj_res ml_function_body(uint32_t slot, b_lean_obj_arg path, b_lean_
     ml_state_may_change();
     if (rc != 0) {
         why = ml_core_text("mojolearn_function_call", rc);
+        /* the warnings it gave before its refusal are the refusal RESULT's: written as every call's, not left as the
+         * last lines of the text (in t_err) */
+        int64_t told = 0;
+        if (ml_core_last_error_result(&told) == 0 && told != 0) {
+            ml_notices(NULL, told);
+            (void)ml_result_free(told);
+        }
+        char *lines = strstr(t_err, "\n@notice: ");
+        if (lines != NULL) *lines = '\0';
         goto done;
     }
     if (result != 0) ml_notices(NULL, result);

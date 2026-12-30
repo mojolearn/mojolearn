@@ -40,5 +40,37 @@
    "refs": {"estimator": 2}, "construct": {"cv": 2, "error_score": "raise"}, "grid": [{"key": "a__max_depth", "values": [3]}], "fit": false,
    "calls": [{"method": "fit", "tamper": true, "arrays": [{"key": "y", "dtype": "F32", "shape": [4], "data": [1, 2, 4, 8]}, {"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0, 1, 2, 3]}]},
              {"method": "predict", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0, 1, 2, 3]}]},
-             {"method": "fit", "refusal": "requires y >= 0 with a positive sum", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0, 1, 2, 3]}, {"key": "y", "dtype": "F32", "shape": [4], "data": [1, 2, 4, -8]}]}]}
+             {"method": "fit", "refusal": "requires y >= 0 with a positive sum", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0, 1, 2, 3]}, {"key": "y", "dtype": "F32", "shape": [4], "data": [1, 2, 4, -8]}]}]},
+
+  {"lane": "identity.w1141.refused-random-search-warns", "profile": "identity",
+   "note": "RandomizedSearchCV(DecisionTreeRegressor(criterion='poisson'), {'max_depth': [3]}, n_iter=4, cv=2, error_score='raise', random_state=0) fitted on x = 0, 1, 2, 3 and y = 1, 2, 4, 8, predict of the same rows; then a fit on y = 1, 2, 4, -8, refused in its first fold, and the sampler's warning, given before any fit.",
+   "expect": {"values": [1.0, 2.0, 4.0, 8.0], "atol": 1e-5},
+   "expect_source": "The one candidate, fitted again on every row: a depth of 3 leaves the four rows pure, so predict is y. scikit-learn 1.9.1 model_selection/_search.py `ParameterSampler.__iter__`: a grid of 1 is smaller than n_iter=4 and warns so when the candidates are drawn; the first fold, fitted on the targets 4 and -8, then raises. Fault arm w1141-refused-warnings-dropped: no warning: WRONG.",
+   "expect_attributes": [{"of": "notices", "contains": ["The total space of parameters 1 is smaller than n_iter=4. Running 1 iterations."]}],
+   "estimator": "RandomizedSearchCV", "make": [{"estimator": "DecisionTreeRegressor", "construct": {"criterion": "poisson", "random_state": 0}}],
+   "refs": {"estimator": 0}, "construct": {"n_iter": 4, "cv": 2, "error_score": "raise", "random_state": 0}, "grid": [{"key": "max_depth", "values": [3]}], "fit": false,
+   "calls": [{"method": "fit", "tamper": true, "arrays": [{"key": "y", "dtype": "F32", "shape": [4], "data": [1, 2, 4, 8]}, {"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0, 1, 2, 3]}]},
+             {"method": "predict", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0, 1, 2, 3]}]},
+             {"method": "fit", "refusal": "requires y >= 0 with a positive sum", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0, 1, 2, 3]}, {"key": "y", "dtype": "F32", "shape": [4], "data": [1, 2, 4, -8]}]}]},
+
+  {"lane": "identity.w1141.refused-imputer-warns", "profile": "identity",
+   "note": "IterativeImputer(the vote of identity.w1141.refused-vote-warns, missing_values=-1, max_iter=1, random_state=0) fitted on (0, 1), (1, 2), (2, 4), (3, -1), transform of (3, -1); then a fit on (0, 1), (1, -8), (2, 4), (3, -1), refused at the second column's step, and the warning member a gave before.",
+   "expect": {"values": [3.0, 4.0], "atol": 1e-5},
+   "expect_source": "The second column's trees are fitted on x = 0, 1, 2 with the targets 1, 2, 4 and grown pure: both say 4 at 3, and so does their mean; the first column has no missing entry. In the refused fit that column's targets are 1, -8, 4: member a warns, member b's poisson criterion raises (scikit-learn 1.9.1 impute/_iterative.py fits one estimator a column in turn). Fault arm w1141-refused-imputer-warnings-dropped: no warning: WRONG.",
+   "expect_attributes": [{"of": "notices", "contains": ["`\"friedman_mse\"` for `criterion` is deprecated"]}],
+   "estimator": "IterativeImputer", "make": [{"estimator": "DecisionTreeRegressor", "construct": {"criterion": "friedman_mse", "random_state": 0}}, {"estimator": "DecisionTreeRegressor", "construct": {"criterion": "poisson", "random_state": 0}}, {"estimator": "VotingRegressor", "refs": {"estimators": {"names": ["a", "b"], "makes": [0, 1]}}}],
+   "refs": {"estimator": 2}, "construct": {"missing_values": -1.0, "max_iter": 1, "random_state": 0}, "fit": false,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 2], "data": [0, 1, 1, 2, 2, 4, 3, -1]}]},
+             {"method": "transform", "digest": true, "tamper": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 2], "data": [3, -1]}]},
+             {"method": "fit", "refusal": "requires y >= 0 with a positive sum", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 2], "data": [0, 1, 1, -8, 2, 4, 3, -1]}]}]},
+
+  {"lane": "identity.w1141.refused-function-warns", "profile": "identity",
+   "note": "The vote of identity.w1141.refused-vote-warns fitted on x = 0, 1, 2, 3 and y = 1, 2, 4, 8, predict of the same rows; then model_selection.cross_val_score of it, cv=2, error_score='raise', on y = 1, 2, 4, -8, refused in its first fold: a function has no state to read warnings from, so its refusal ends with the one member a gave before (category 14, FutureWarning).",
+   "expect": {"values": [1.0, 2.0, 4.0, 8.0], "atol": 1e-5},
+   "expect_source": "predict as in identity.w1141.refused-vote-warns. The refused call's first fold is fitted on the targets 4 and -8: member a warns, member b raises, and error_score='raise' raises it again (scikit-learn 1.9.1 model_selection/_validation.py `_fit_and_score`). The refusal stated is the end of member b's words and the line of member a's warning after them. Fault arm w1141-refused-function-warnings-dropped: the refusal without that line: WRONG.",
+   "estimator": "VotingRegressor", "make": [{"estimator": "DecisionTreeRegressor", "construct": {"criterion": "friedman_mse", "random_state": 0}}, {"estimator": "DecisionTreeRegressor", "construct": {"criterion": "poisson", "random_state": 0}}],
+   "refs": {"estimators": {"names": ["a", "b"], "makes": [0, 1]}}, "construct": {}, "fit": false,
+   "calls": [{"method": "fit", "tamper": true, "arrays": [{"key": "y", "dtype": "F32", "shape": [4], "data": [1, 2, 4, 8]}, {"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0, 1, 2, 3]}]},
+             {"method": "predict", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0, 1, 2, 3]}]},
+             {"function": "model_selection.cross_val_score", "refusal": "or another criterion\n@notice: 14\tValue `\"friedman_mse\"` for `criterion` is deprecated", "values": [{"key": "estimator", "ref": "lane"}, {"key": "cv", "kind": "int", "integer": 2}, {"key": "error_score", "kind": "str", "text": "raise"}], "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0, 1, 2, 3]}, {"key": "y", "dtype": "F32", "shape": [4], "data": [1, 2, 4, -8]}]}]}
  ]}
