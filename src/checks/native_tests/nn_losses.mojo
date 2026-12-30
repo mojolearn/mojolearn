@@ -296,7 +296,9 @@ comptime _N = 96
 # the smooth_l1 fit's words on the CPU column at 63bd5d7c3c; the device column must give the same words. They moved
 # with 540e177359 (every Linear weight and bias starts in U(+-1 / sqrt(fan_in)), PyTorch's rule, was Glorot's bound):
 # fit_0, which runs no smooth_l1, moved with it, and autograd/nn_losses.mojo is unchanged since the last record
-comptime _SMOOTH_L1_FIT_DIGEST = UInt64(1442376976086854506)
+# re-recorded 2026-12-30 from the first run (box job cpc1-0005, c21c3871fe, CPU): lane w995 changed Adam's beta^t on
+# purpose, so the fit's digest moved; the smooth_l1 tape digests did not (lane w1127's reading). Was 1442376976086854506.
+comptime _SMOOTH_L1_FIT_DIGEST = UInt64(2121121683816358910)
 comptime _D = 4
 
 
