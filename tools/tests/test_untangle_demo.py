@@ -329,7 +329,7 @@ def test_the_edited_files_are_code_the_keys_read_and_the_fast_one_is_marked():
 
 
 def _facts(build, groups, reaches=None, runs=None, reads=None, tests=None, named=None, readers=()):
-    return {"build": build, "groups": groups, "reaches": reaches or {}, "runs": runs or {}, "reads": reads or {},
+    return {"recorded": len(tests or {}), "build": build, "groups": groups, "reaches": reaches or {}, "runs": runs or {}, "reads": reads or {},
             "tests": tests or {}, "named": named or {t: [t.split(":")[0]] for t in tests or {}}, "readers": list(readers)}
 
 
@@ -394,6 +394,25 @@ def test_a_count_over_its_record_fails_and_one_under_it_is_said():
     problems, notes = DEMO.health_problems(counts, recorded)
     assert problems == ["HEALTH ridge: 3 libraries unrelated, the record says 2"]
     assert "ridge: no count of tests, tests_unrelated in %s: run --health write" % DEMO.HEALTH_FILE in notes
+
+
+def test_the_tests_are_no_number_until_a_column_has_said_what_they_opened(tmp_path):
+    # audit w1114a: with no such record every test of a moved group counts, which is no measurement of tests
+    got = dict.fromkeys(DEMO.HEALTH_COUNTS, ["a", "b"])
+    counts = {n: DEMO.health_counts(got, 0) for n in DEMO.HEALTH}
+    assert counts["ridge"] == {"libraries": 2, "libraries_unrelated": 2, "groups": 2, "groups_unrelated": 2, "tests": None,
+                               "tests_unrelated": None}
+    text, record = DEMO.health_text(counts, 0, 16737), tmp_path / "health.tsv"
+    record.write_text(text)
+    assert "# tests: NOT MEASURED: " in text and "\nridge\t2\t2\t2\t2\t-\t-\t" in text and "16737" not in text
+    assert DEMO.read_health(record) == counts and DEMO.health_problems(counts, DEMO.read_health(record)) == ([], [])
+    assert "NOT MEASURED" in DEMO.health_line("ridge", got, 0) and "2 verify tests" not in DEMO.health_line("ridge", got, 0)
+    # the first measured numbers are over nothing, and are asked for; then they are held to
+    now = {n: DEMO.health_counts(got, 5) for n in DEMO.HEALTH}
+    problems, notes = DEMO.health_problems(now, DEMO.read_health(record))
+    assert problems == [] and "ridge: 2 tests, the record has no number: run --health write" in notes
+    record.write_text(DEMO.health_text(now, 5, 7))
+    assert "# tests: 5 of the 7 verify tests have a record" in record.read_text() and DEMO.read_health(record) == now
 
 
 #: a clean copy's facts with everything in it that the example edits must move

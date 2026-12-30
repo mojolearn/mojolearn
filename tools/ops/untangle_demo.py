@@ -47,7 +47,8 @@ of its own data, the front, and the units whose libraries the process that last 
 column's record in the tree (docs/tests/latest/release/core-verify/cpu.record.json.gz; tools/release_changed.py THE TESTS OF
 A CHANGED UNIT). A test with no such record, or changed since, counts by every library its unit's tests could run in, which
 is nearly all of them (the front reaches the evidence unit for every test, and that one compiles the seam that asks any
-unit for a function's row): until a column of this form is recorded the counts of tests are therefore those of the groups.
+unit for a function's row). Until a column of this form is recorded no test has one, and the record says NOT MEASURED in
+words and "-" for each count of tests (NOT_MEASURED), never the groups' tests as if they had been measured.
     bash tools/ops/untangle_demo.sh --health write   the counts, into docs/ARCHITECTURE_HEALTH.tsv (never edited by hand)
     bash tools/ops/untangle_demo.sh --health check   the same measured again: exit 1 with a line "HEALTH ..." for a count
                                                      over its recorded one (tools/ops/merge_checks.sh `health`); a
@@ -714,37 +715,55 @@ def health_missed(name: str, clean: dict, facts: dict) -> list[str]:
     return missed
 
 
-def health_line(name: str, got: dict[str, list[str]]) -> str:
+def health_line(name: str, got: dict[str, list[str]], recorded: int = 1) -> str:
     def few(names):
         return ": " + ", ".join(names[:12]) + (" and %d more" % (len(names) - 12) if len(names) > 12 else "") if names else ""
     return ("%-12s %s: %d libraries rebuilt, %d unrelated%s; %d verify groups invalidated, %d unrelated%s; "
-            "%d verify tests run again, %d unrelated" % (
+            "%s" % (
                 name, HEALTH[name].words, len(got["libraries"]), len(got["libraries_unrelated"]),
                 few(got["libraries_unrelated"]), len(got["groups"]), len(got["groups_unrelated"]),
-                few(got["groups_unrelated"]), len(got["tests"]), len(got["tests_unrelated"])))
+                few(got["groups_unrelated"]),
+                "%d verify tests run again, %d unrelated" % (len(got["tests"]), len(got["tests_unrelated"])) if recorded else
+                "the verify tests that run again are NOT MEASURED (no recorded column says what a test opened)"))
 
 
-def health_text(counts: dict[str, dict[str, int]]) -> str:
+#: what the record says where no column has yet said which libraries a test opened (audit w1114a): the counts of tests would be
+#: those of the groups, written as if they had been measured
+NOT_MEASURED = "-"
+
+
+def health_counts(got: dict[str, list[str]], recorded: int) -> dict[str, int | None]:
+    """The counts of one edit's `health_of`; None for the two of tests while RECORDED, the tests whose last run says what it
+    opened, is 0."""
+    return {w: len(got[w]) if recorded or not w.startswith("tests") else None for w in HEALTH_COUNTS}
+
+
+def health_text(counts: dict[str, dict[str, int | None]], recorded: int, total: int) -> str:
     out = ["# WHAT AN EXAMPLE EDIT REBUILDS AND REVERIFIES (docs/ARCHITECTURE.md \"Health measures\"), counted from the build and",
            "# verify keys. Written by `bash tools/ops/untangle_demo.sh --health write`; do not edit. The merge check `health`",
            "# fails when a count grows past its row; a growth that is meant is written again and committed with its change.",
            "# libraries: the front and the units rebuilt; groups: the units whose verify row moves; tests: the verify tests a",
            "# column runs again; unrelated: those not of the family that owns the edit (tools/ops/untangle_demo.py HEALTH).",
+           ("# tests: %d of the %d verify tests have a record of the libraries their last run opened; each of the others is counted"
+            " by every library its unit could run in." % (recorded, total)) if recorded else
+           ("# tests: NOT MEASURED: no recorded column says yet which libraries a test opened, so \"%s\" stands for a number."
+            % NOT_MEASURED),
            "edit\t" + "\t".join(HEALTH_COUNTS) + "\twhat"]
-    out += ["%s\t%s\t%s" % (n, "\t".join(str(c[w]) for w in HEALTH_COUNTS), HEALTH[n].words) for n, c in counts.items()]
+    out += ["%s\t%s\t%s" % (n, "\t".join(NOT_MEASURED if c[w] is None else str(c[w]) for w in HEALTH_COUNTS), HEALTH[n].words)
+            for n, c in counts.items()]
     return "\n".join(out) + "\n"
 
 
-def read_health(path: Path) -> dict[str, dict[str, int]]:
-    """{edit: {count word: its number}} by the words of the record's own heading (one written before a count was added has
-    none of it: `health_problems` says so)."""
+def read_health(path: Path) -> dict[str, dict[str, int | None]]:
+    """{edit: {count word: its number, None when it is not measured}} by the words of the record's own heading (one written
+    before a count was added has none of it: `health_problems` says so)."""
     out, words = {}, ()
     for line in Path(path).read_text().splitlines():
         cells = line.split("\t")
         if cells[0] == "edit":
             words = tuple(w for w in cells[1:] if w in HEALTH_COUNTS)
         elif not line.startswith("#") and words and len(cells) > len(words):
-            out[cells[0]] = dict(zip(words, (int(c) for c in cells[1:])))
+            out[cells[0]] = dict(zip(words, (None if c == NOT_MEASURED else int(c) for c in cells[1:])))
     return out
 
 
@@ -761,7 +780,11 @@ def health_problems(counts: dict, recorded: dict) -> tuple[list[str], list[str]]
             notes.append("%s: no count of %s in %s: run --health write" % (name, ", ".join(absent), HEALTH_FILE))
         for word in recorded[name]:
             now, was = c[word], recorded[name][word]
-            if now > was:
+            if now is None or was is None:   # (nothing to hold to; a count that can be taken now is said)
+                if now is not None:
+                    notes.append("%s: %d %s, the record has no number: run --health write" % (
+                        name, now, word.replace("_", " ")))
+            elif now > was:
                 problems.append("HEALTH %s: %d %s, the record says %d" % (name, now, word.replace("_", " "), was))
             elif now < was:
                 notes.append("%s: %d %s, the record says %d: it can be lowered" % (name, now, word.replace("_", " "), was))
@@ -874,8 +897,7 @@ def main(argv=None) -> int:
         clean, scenarios = measure(names, args.target, args.mode, base, args.copies or copies_for(len(names), base))
         report, counts, ok = {}, {}, True
         print("untangle_demo: the clean checkout's keys against each edit's (target %s, mode %s); %d of %d verify tests have a "
-              "record of the libraries they opened" % (args.target, args.mode, clean.get("recorded", 0),
-                                                       len(clean.get("tests", ()))))
+              "record of the libraries they opened" % (args.target, args.mode, clean["recorded"], len(clean["tests"])))
         for n in names:
             facts = scenarios[n]
             if isinstance(facts, str):
@@ -884,10 +906,10 @@ def main(argv=None) -> int:
                 report[n] = {"failed": facts}
             elif n in HEALTH:
                 got = health_of(n, clean, facts)
-                counts[n] = {word: len(got[word]) for word in HEALTH_COUNTS}
+                counts[n] = health_counts(got, clean["recorded"])
                 missed = health_missed(n, clean, facts)
                 ok = ok and not missed
-                print("\n".join([health_line(n, got)] + missed))
+                print("\n".join([health_line(n, got, clean["recorded"])] + missed))
                 report[n] = got
             else:
                 got = VUD.moved(clean, facts)["build"]
@@ -902,7 +924,7 @@ def main(argv=None) -> int:
             kept.parent.mkdir(parents=True, exist_ok=True)
             kept.write_text(json.dumps({"state": state, "counts": counts}))
         if args.health == "write" and ok:
-            record.write_text(health_text(counts))
+            record.write_text(health_text(counts, clean["recorded"], len(clean["tests"])))
             print("untangle_demo: %d rows written to %s" % (len(counts), record))
         elif args.health == "check":
             ok = judge(counts, record) == 0 and ok
