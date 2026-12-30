@@ -52,6 +52,9 @@ comptime NESTED_FACT_SEARCHES = 16
 #: _PREDICT then take); its fit reads the sample weights of one too
 comptime NESTED_FACT_SLOTS = 32
 comptime NESTED_FACT_SLOT_WEIGHTS = 64
+#: the clone is a transformer that fits on the X of a hand-off slot, and whose transform reads one and leaves its answer in
+#: one (the words NESTED_REGRESSOR_FIT and _TRANSFORM then take)
+comptime NESTED_FACT_SLOT_TRANSFORMS = 128
 
 
 def _run(operation: Int, addresses: List[Int], ints: List[Int]) raises -> Int:
