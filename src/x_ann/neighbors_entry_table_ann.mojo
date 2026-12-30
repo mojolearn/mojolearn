@@ -1,25 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""The ANN operations table (lane calltable-cn-ann, 2026-11-11): the x_ann
-entries of the GPU binding `_mojolearn_x_ann` (x_ann/ops_entry_device.mojo)
-and of its CPU column `_mojolearn_x_ann_host` (x_ann/ops_entry_host.mojo) as
-one `NativeDescriptorCall` per image, dispatching on its operation id. The
-ANN search owner (bindings/neighbors_ann_query_native.mojo) and the TSNE
-owner (bindings/mani_tsne_native.mojo) call it with plain values instead of
-the bindings' Python `x_ann_*` exports.
+"""The ANN entry's operations, request layouts and typed calls: one
+`NativeDescriptorCall` per column (x_ann/ops_entry_device.mojo,
+x_ann/ops_entry_host.mojo), dispatching on its operation id; the route rows
+(cluster/member_route_rows_p3nbr.mojo, decomposition/member_route_rows_fam2e.mojo)
+name it.
 
-Modeled on core/neighbors_entry_table.mojo: the same core/entry_table.mojo
-publication and lookup, separate slot names per tier and vendor, and the same
-key: the `(mode, vendor)` an image records as its module attribute
-`x_ann_native_key` when it publishes (vendor words 0 cpu, 1 metal, 2 cuda,
-3 hip, `neighbors_vendor_word`). The owners read that attribute at UNPACK.
-Publication and lookup are metadata operations with no independent numerical
-work to split.
-
-Request layouts (a: addresses, p: Int words, f: Float64 words). Each layout
-is the Python export's `(addrs, params)` list, word for word, with the same
-optional trailing words (the export's `len(params) > i` tests become
-`np > i`); the docstrings in bindings/_mojolearn_x_ann.mojo name the words.
+Request layouts (a: addresses, p: Int words, f: Float64 words; the bracketed
+words are optional trailing ones).
   ANN_OP_INDEX_PREPARE        a [the kind's fitted arrays (2..6)]  p [kind, the kind's prepare words] -> handle
   ANN_OP_INDEX_SEARCH         a [queries, out_d, out_i[, out_n[, filter]]]  p [handle, search words]   -> m
   ANN_OP_INDEX_RELEASE        a []  p [handle]                                                       -> 0
@@ -79,14 +67,11 @@ with one parallel scan before the cells); its scope block: the door's
 `resident()` block (bindings/function_scope_door.mojo `ScopeBlock`), read by
 the device column only, as the exports read it.
 """
-from core.entry_table import entry_table_publish, entry_table_read
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
 from x_ann.mani_tsne_run import TSNE_NO_STOPS  # lane w849: a t-SNE fit of a fixed step count
 from core.pairwise_ask import PAIRWISE_ASK_HEAD
-from neighbors.neighbors_entry_table import NeighborsEntryKey
 
-comptime ANN_OPS_ABI = "mojolearn.neighbors.ann.v1"
 comptime ANN_OP_INDEX_PREPARE = 0
 comptime ANN_OP_INDEX_SEARCH = 1
 comptime ANN_OP_INDEX_RELEASE = 2
@@ -268,54 +253,6 @@ def ann_span_list(p: MutPointer[Int, MutUntrackedOrigin], first: Int, count: Int
     for i in range(count):  # small-loop(no: the address or parameter words of one call): metadata, not data
         words.append(p[unsafe_offset=first + i])
     return words^
-
-
-def ann_ops_publish(key: NeighborsEntryKey, publisher: Int, entry: NativeDescriptorCall) raises:
-    var schemas: List[String] = [String(ANN_OPS_ABI)]
-    var operations: List[Int] = [ANN_OPERATION_COUNT]
-    var entries: List[NativeDescriptorCall] = [entry]
-    if key.mode == 1 and key.vendor == 0:
-        entry_table_publish["MojolearnEntriesNeighborsAnnIdenticalCPUV1"](key.mode, key.vendor, publisher, schemas, operations, entries)
-    elif key.mode == 0 and key.vendor == 0:
-        entry_table_publish["MojolearnEntriesNeighborsAnnFastCPUV1"](key.mode, key.vendor, publisher, schemas, operations, entries)
-    elif key.mode == 1 and key.vendor == 1:
-        entry_table_publish["MojolearnEntriesNeighborsAnnIdenticalMetalV1"](key.mode, key.vendor, publisher, schemas, operations, entries)
-    elif key.mode == 0 and key.vendor == 1:
-        entry_table_publish["MojolearnEntriesNeighborsAnnFastMetalV1"](key.mode, key.vendor, publisher, schemas, operations, entries)
-    elif key.mode == 1 and key.vendor == 2:
-        entry_table_publish["MojolearnEntriesNeighborsAnnIdenticalCUDAV1"](key.mode, key.vendor, publisher, schemas, operations, entries)
-    elif key.mode == 0 and key.vendor == 2:
-        entry_table_publish["MojolearnEntriesNeighborsAnnFastCUDAV1"](key.mode, key.vendor, publisher, schemas, operations, entries)
-    elif key.mode == 1 and key.vendor == 3:
-        entry_table_publish["MojolearnEntriesNeighborsAnnIdenticalHIPV1"](key.mode, key.vendor, publisher, schemas, operations, entries)
-    elif key.mode == 0 and key.vendor == 3:
-        entry_table_publish["MojolearnEntriesNeighborsAnnFastHIPV1"](key.mode, key.vendor, publisher, schemas, operations, entries)
-    else:
-        raise Error("native ann ops: unsupported execution key")
-    _ = schemas
-    _ = operations
-    _ = entries
-
-
-def ann_ops_entry(key: NeighborsEntryKey) raises -> NativeDescriptorCall:
-    var schema = String(ANN_OPS_ABI)
-    if key.mode == 1 and key.vendor == 0:
-        return entry_table_read["MojolearnEntriesNeighborsAnnIdenticalCPUV1"](key.mode, key.vendor, 0, schema, ANN_OPERATION_COUNT)
-    if key.mode == 0 and key.vendor == 0:
-        return entry_table_read["MojolearnEntriesNeighborsAnnFastCPUV1"](key.mode, key.vendor, 0, schema, ANN_OPERATION_COUNT)
-    if key.mode == 1 and key.vendor == 1:
-        return entry_table_read["MojolearnEntriesNeighborsAnnIdenticalMetalV1"](key.mode, key.vendor, 0, schema, ANN_OPERATION_COUNT)
-    if key.mode == 0 and key.vendor == 1:
-        return entry_table_read["MojolearnEntriesNeighborsAnnFastMetalV1"](key.mode, key.vendor, 0, schema, ANN_OPERATION_COUNT)
-    if key.mode == 1 and key.vendor == 2:
-        return entry_table_read["MojolearnEntriesNeighborsAnnIdenticalCUDAV1"](key.mode, key.vendor, 0, schema, ANN_OPERATION_COUNT)
-    if key.mode == 0 and key.vendor == 2:
-        return entry_table_read["MojolearnEntriesNeighborsAnnFastCUDAV1"](key.mode, key.vendor, 0, schema, ANN_OPERATION_COUNT)
-    if key.mode == 1 and key.vendor == 3:
-        return entry_table_read["MojolearnEntriesNeighborsAnnIdenticalHIPV1"](key.mode, key.vendor, 0, schema, ANN_OPERATION_COUNT)
-    if key.mode == 0 and key.vendor == 3:
-        return entry_table_read["MojolearnEntriesNeighborsAnnFastHIPV1"](key.mode, key.vendor, 0, schema, ANN_OPERATION_COUNT)
-    raise Error("native ann ops: unsupported execution key")
 
 
 # ---------------------------------------------------------------- typed calls

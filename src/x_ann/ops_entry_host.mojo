@@ -1,26 +1,16 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""The CPU column of the ANN operations table
-(core/neighbors_entry_table_ann.mojo): the typed bodies of the host binding's
-Python exports (bindings/_mojolearn_x_ann_host.mojo `x_ann_ivf_pq_search`,
-`x_ann_ivf_sq_search`, `x_ann_ivf_rabitq_search`, `x_ann_cagra_search`,
-`x_ann_filter_topk`, `x_ann_tsne_fit`), which read and write the caller's
-arrays in place. The exports UNPACK their lists, release the GIL and call the
-same `*_run` body the table entry calls: the same checks, the same kernels
-and the same words. The host binding has no resident index, so the resident
-operations are refused here, as the absent exports were. The fit
-operations' bodies are in x_ann/ops_entry_host_fit.mojo. The table entry is
-called with the GIL already released by its caller; nothing here touches
-Python.
+"""The CPU column of the ANN entry (x_ann/neighbors_entry_table_ann.mojo has
+its operations and layouts): the bodies read and write the caller's arrays in
+place. This column has no resident index, so the resident operations are
+refused here. The fit operations' bodies are in x_ann/ops_entry_host_fit.mojo.
 """
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.hostptr import f32_ptr, i32_ptr, read_f32
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from x_ann.mani_tsne_run import TSNE_INPUT_NEGATIVE, TSNE_NO_STOPS
 from x_ann.neighbors_entry_table_ann import ann_tsne_asked  # lane w1050: another metric's words
 from neighbors.impl.distance.detail.distance_cells import PD_PRECOMPUTED
-from core.shared_slot import SharedSlot
 from core.family_cast_impl import family_min_f32
 from core.host_finite_scan import host_all_finite_f32, host_finite_status
 from x_ann.neighbors_entry_table_ann import (
@@ -341,16 +331,3 @@ def ann_ops_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     except problem:
         native_descriptor_report(problem, context, sink)
         return 1
-
-
-struct AnnOpsHostAPI(Defaultable, Movable):
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(ann_ops_host_v1)
-
-
-comptime _OPS_SLOT = "MojolearnAnnOpsHostIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnAnnOpsHostFastV1"
-# The publisher identity of this image's table (its entry list's address).
-comptime ANN_OPS_HOST_API = SharedSlot[AnnOpsHostAPI, _OPS_SLOT]

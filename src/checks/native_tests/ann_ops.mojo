@@ -1,17 +1,15 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""The ANN operations table (core/neighbors_entry_table_ann.mojo), one case
-per entry the ANN search, fit and TSNE owners call (bindings/neighbors_ann_query_native.mojo,
-bindings/ann_fit_ops_native_door.mojo, bindings/mani_tsne_native.mojo), with expectations known by construction
+"""The ANN entries of both columns (x_ann/ops_entry_host.mojo, x_ann/ops_entry_device.mojo), one case per operation
+the ANN searches, fits and TSNE call (x_ann/neighbors_entry_table_ann.mojo), with expectations known by construction
 (one-feature points in two far groups, a complete CAGRA graph seeded at every
 node, a filter over known ids, a non-finite X), not by another call into the
 implementation. No Python objects.
 """
 from core.native_descriptor_abi import NativeDescriptorCall
-from core.entry_table import entry_table_same_call
 from core.native_descriptor_call import native_descriptor_call
-from neighbors.neighbors_entry_table import NeighborsEntryKey, neighbors_vendor_word
+from neighbors.neighbors_entry_table import neighbors_vendor_word
 from x_ann.neighbors_entry_table_ann import (
     ANN_OP_CAGRA_SEARCH,
     ANN_OP_FILTER_TOPK,
@@ -21,18 +19,15 @@ from x_ann.neighbors_entry_table_ann import (
     ANN_OP_CAGRA_BUILD,
     ann_build_call,
     ann_pq_register_built_call,
-    ann_ops_publish,
-    ann_ops_entry,
     ann_search_call,
     ann_index_prepare_call,
     ann_index_search_call,
     ann_index_release_call,
     ann_tsne_fit_call,
 )
-from checks.numerics import GLOBAL_NUMERIC_MODE
-from x_ann.ops_entry_host import ann_ops_host_v1, ANN_OPS_HOST_API
+from x_ann.ops_entry_host import ann_ops_host_v1
 from checks.vendor import COMPILED_VENDOR
-from x_ann.ops_entry_device import ann_ops_device_v1, ANN_OPS_DEVICE_API
+from x_ann.ops_entry_device import ann_ops_device_v1
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require, CPU_COLUMN_BUILD
 
@@ -349,35 +344,9 @@ def run_device_case(entry: NativeDescriptorCall, case_id: Int) raises:
         raise Error("ann ops: unknown device case " + String(case_id))
 
 
-def check_ann_table(key: NeighborsEntryKey, publisher: Int, entry: NativeDescriptorCall) raises:
-    """Publication then lookup returns the published pointer; a repeated
-    identical publication is accepted; another tier refuses. Run first, in
-    a fresh process (it fills the process slot)."""
-    var missing = False
-    try:
-        _ = ann_ops_entry(key)
-    except:
-        missing = True
-    require(missing, "ann table: lookup before publication did not refuse")
-    ann_ops_publish(key, publisher, entry)
-    ann_ops_publish(key, publisher, entry)
-    require(entry_table_same_call(ann_ops_entry(key), entry), "ann table: lookup returned another pointer")
-    var other = False
-    try:
-        _ = ann_ops_entry(NeighborsEntryKey(1 - key.mode, key.vendor))
-    except:
-        other = True
-    require(other, "ann table: the other tier's unpublished slot did not refuse")
-
-
 # ---- The host column (was ann_ops_cpu_suite.mojo) ----
-# The CPU column of the ANN operations table: the table round trip
-# first (ordered metadata), then the independent entry cases on the existing
-# host pool.
+# The CPU column of the ANN entry: the independent cases on the existing host pool.
 def _run_cpu() raises:
-    var mode = Int(GLOBAL_NUMERIC_MODE)
-    var api = ANN_OPS_HOST_API.get_or_create_ptr()
-    check_ann_table(NeighborsEntryKey(mode, 0), Int(api[].entries.unsafe_ptr()), ann_ops_host_v1)
     var total = ANN_SHARED_CASES + 1
     def task(case_id: Int) raises:
         if case_id < ANN_SHARED_CASES:
@@ -388,16 +357,13 @@ def _run_cpu() raises:
 
 
 # ---- The device column (was ann_ops_gpu_suite.mojo) ----
-# The device column of the ANN operations table. The entries share
+# The device column of the ANN entry. Its operations share
 # the x_ann device context and resident registry, so the cases
 # submit in order; the kernels keep their native parallelism (no concurrency
 # claim).
 def _run_gpu() raises:
-    var mode = Int(GLOBAL_NUMERIC_MODE)
     var vendor = neighbors_vendor_word(COMPILED_VENDOR)
     require(vendor > 0, "ann_ops_gpu: this build has no GPU vendor")
-    var api = ANN_OPS_DEVICE_API.get_or_create_ptr()
-    check_ann_table(NeighborsEntryKey(mode, vendor), Int(api[].entries.unsafe_ptr()), ann_ops_device_v1)
     var failed = 0
     for case_id in range(ANN_SHARED_CASES):  # driver-loop: over the ordered device cases
         try:
