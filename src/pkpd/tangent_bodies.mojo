@@ -18,7 +18,9 @@ THE UNIT: n = 2 m states, x in the first m words and s in the last m. THE PARAME
 methods read) and the direction's row in the same layout (dK, then every term's dparameters). The dosing input r
 does not depend on these parameters, so s receives no input; a bolus, a reset and a steady state act on x as they
 always did, and on s as the engine's own statements act on the last m compartments (a bolus adds nothing there, a
-reset empties them, a steady state iterates them).
+reset empties them, a steady state iterates them). The directions that DO move the dosing (a compartment's
+bioavailability or lag time) leave this right-hand side as it is (their dK and dparameters are 0) and act at the dose
+events, in the engine (pkpd/engine.mojo THE DOSE DIRECTIONS).
 
 FORWARD, NOT ADJOINT: a call answers the amounts at every record (records x states numbers) and has a few parameters
 (a rate matrix's entries, a term's two to six numbers, the m initial amounts). One adjoint sweep serves one output

@@ -38,8 +38,10 @@ comptime PK_METHOD_MODAL_X = 8
 #   PK_METHOD_BDF_TANGENT   the engine's BDF over the tangent system, x and s both under its error and Newton tests
 #                           (an implicit step's derivative is no better than its Newton tolerance, so s is held to
 #                           the tolerances instead);
-#   PK_METHOD_EXPM_TANGENT  a REQUEST code alone: the engine's PK_METHOD_EXPM on the 2 m x 2 m matrix
-#                           [[K, 0], [dK, K]], with the wider pivot rows below.
+#   PK_METHOD_EXPM_TANGENT  the engine's linear propagator (PK_METHOD_EXPM's statements) on the 2 m x 2 m matrix
+#                           [[K, 0], [dK, K]], with the wider pivot rows below; an instantiation of its own since
+#                           lane w1116c, for what a dose gives the derivative's compartments along a bioavailability
+#                           or lag direction (pkpd/engine.mojo THE DOSE DIRECTIONS).
 comptime PK_METHOD_RK45_TANGENT = 9
 comptime PK_METHOD_BDF_TANGENT = 10
 comptime PK_METHOD_EXPM_TANGENT = 11

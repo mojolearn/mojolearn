@@ -41,8 +41,31 @@ of their codes (the solver's layout, its begin and step, the two steady-state te
 row), so an instantiation of any other method holds none of it. The events are the same statements: the records dose
 the amounts' compartments, and the derivative's compartments (the last m) are dosed by nothing, emptied by a reset
 and iterated by a steady state. The directions served are those that move no event (a rate, a term's parameter, an
-initial amount); a direction that moves a dose's amount or time (bioavailability, lag, a modelled rate or duration)
+initial amount) and, by the next paragraph, a compartment's bioavailability and lag time; a modelled rate or duration
 is not one of them.
+
+THE DOSE DIRECTIONS (lane w1116c): the sensitivities in a compartment's bioavailability F and lag time ALAG. A
+tangent unit's dose modifiers hold, in the words of the derivative's compartments (the last m of each block, which no
+record doses), the DIRECTION of the modifiers: dF_k at dmod[m + k] and dALAG_k at dmod[n + m + k] (n = 2 m; the door
+writes 1 at the compartment asked and 0 elsewhere, 0 everywhere for a direction that moves no dose). The three tangent
+methods (PK_METHOD_EXPM_TANGENT is an instantiation of its own for this: the linear propagator's statements, and the
+places below) then give the derivative's compartments what each dose event's derivative is, with s the last m states:
+  - a bolus F AMT into c:        s_c += dF_c AMT; and with dALAG_c the arrival moves: s += dALAG_c (g(x-) - g(x+)), g
+                                 the amounts' right-hand side just before and just after the bolus (`_amounts_rate`: a
+                                 state that jumps at a time tau has d/dtau of its later values = the flow of that
+                                 difference);
+  - an infusion at rate r over [t, end):
+        RATE -2 (r = F AMT / D):       a stream of rate dF_c AMT / D into s_c with the same end;
+        RATE > 0, -1 (end = t + F AMT / r): the END moves by dF_c AMT / r: s_c += dF_c AMT at the end;
+        dALAG_c:                       both edges move: s_c -= r dALAG_c at the start, s_c += r dALAG_c at the end;
+    an amount owed at a stream's end is a SHADOW entry of the stream queue pushed with the stream: its rate word the
+    amount, its end the stream's, its compartment word n + (m + c) (`_rates` skips it, `_drop_streams_ended` adds it
+    to s_c as it drops it), so it follows its stream through a steady state's intervals and SS 2's kept streams;
+  - the steady-state infusion record (r = F RATE for ever): dr = dF_c RATE into s_c; a lag time does not move it.
+A steady-state regimen is iterated with these same statements, so its s is the regimen's own derivative at the
+iteration's fixed point (under PK_METHOD_RK45_TANGENT, whose test reads the amounts alone, to the steady-state
+tolerance). The lag's derivative at ALAG = 0 is the one from above (a lag is never negative). Not served: the
+modelled rate R and duration D (the door refuses them in words).
 
 RECORDS (one subject's rows contiguous, times non-decreasing, as NONMEM requires): float32 words per row TIME, AMT,
 RATE, II; int32 words per row EVID, CMT, SS, ADDL.
@@ -119,7 +142,7 @@ from pkpd.bodies import (
 )
 from pkpd.codes import (
     PK_MMAX, PK_METHOD_ANALYTIC3, PK_METHOD_EXPM, PK_METHOD_RK45, PK_METHOD_BDF, PK_METHOD_MODAL, PK_OK, PK_ERR_RECORD,
-    PK_METHOD_MODAL_X, PK_METHOD_RK45_TANGENT, PK_METHOD_BDF_TANGENT,
+    PK_METHOD_MODAL_X, PK_METHOD_RK45_TANGENT, PK_METHOD_BDF_TANGENT, PK_METHOD_EXPM_TANGENT,
     PK_ERR_RATE, PK_ERR_DEGENERATE, PK_ERR_MAX_STEPS, PK_ERR_TOO_SMALL, PK_ERR_NONFINITE, PK_ERR_SS, PK_ERR_QUEUE,
     PK_ERR_SINGULAR, PK_ERR_SS2_LAG, PK_ERR_PARAMS, PK_STAT_WORDS, PK_REC_F, PK_REC_I, PK_ROUTE_IV, PK_ROUTE_ORAL,
     PK_RATE_GIVEN, PK_RATE_MODELLED, PK_DUR_MODELLED,
@@ -133,7 +156,7 @@ from pkpd.ode_bodies import (
     PK_ODE_OK, PkOde, pk_ode_ws_words, pk_ode_layout, pk_ode_begin, pk_ode_step,
     pk_ode_eval, pk_ode_local, pk_ode_begin_tangent, pk_ode_step_tangent,
 )
-from pkpd.rhs_bodies import pk_jac_constant
+from pkpd.rhs_bodies import pk_jac_constant, pk_rhs
 
 
 comptime PK_STREAMS_MAX = 32
@@ -334,13 +357,14 @@ def _layout[METHOD: Int](opt: PkOptions, wb: Int, pivb: Int) -> PkEng:
     var pq = sv + PK_STREAMS_MAX * _SW
     var prop = pq + PK_PENDING_MAX * _PW
     var mat = prop
-    comptime if METHOD == PK_METHOD_EXPM:
+    comptime if METHOD == PK_METHOD_EXPM or METHOD == PK_METHOD_EXPM_TANGENT:
         mat = prop + pk_expm_ws_words(n + 1)
     comptime if METHOD == PK_METHOD_ANALYTIC3:
         # the closed form has no matrix words: the word names where its streams' side words begin, after its
         # workspace (lane w802, `_sx`; no field is added for them, so a modal engine's words are what they were)
         mat = prop + pk3_ws_words(opt.route)
-    # (pkpd/ode_bodies.mojo tests the method against the ODE methods only: both modal codes lay out alike)
+    # (pkpd/ode_bodies.mojo tests the method against the ODE methods only: both modal codes lay out alike, and the
+    # linear tangent unit, PK_METHOD_EXPM_TANGENT, as PK_METHOD_EXPM)
     var ode = pk_ode_layout(METHOD, n, prop, pivb, opt.rtol, opt.atol, opt.max_step, opt.first_step, opt.max_steps)
     comptime if METHOD == PK_METHOD_RK45 or METHOD == PK_METHOD_BDF:
         x = ode.y  # the solver's current state IS the subject's state
@@ -370,13 +394,20 @@ def _sx[METHOD: Int](e: PkEng) -> Int:
 
 
 # ---------------------------------------------------------------- streams and pending doses
-def _rates(e: PkEng, ws: FPtr):
-    """r = the summed rate of the running infusions per compartment (streams in their start order)."""
+def _rates[METHOD: Int](e: PkEng, ws: FPtr):
+    """r = the summed rate of the running infusions per compartment (streams in their start order). A tangent unit's
+    shadow entries (module note THE DOSE DIRECTIONS: compartment word n or above) are amounts owed at an end, not
+    rates: skipped, under the tangent methods' `comptime if` alone."""
     for i in range(e.n):
         ws[unsafe_offset=e.r + i] = Float32(0)
     for s in range(e.ns):
         var c = Int(ws[unsafe_offset=e.st + s * _SW + 2])
-        ws[unsafe_offset=e.r + c] = pk_a(ws[unsafe_offset=e.r + c], ws[unsafe_offset=e.st + s * _SW])
+        comptime if (METHOD == PK_METHOD_RK45_TANGENT or METHOD == PK_METHOD_BDF_TANGENT
+                     or METHOD == PK_METHOD_EXPM_TANGENT):
+            if c < e.n:
+                ws[unsafe_offset=e.r + c] = pk_a(ws[unsafe_offset=e.r + c], ws[unsafe_offset=e.st + s * _SW])
+        else:
+            ws[unsafe_offset=e.r + c] = pk_a(ws[unsafe_offset=e.r + c], ws[unsafe_offset=e.st + s * _SW])
 
 
 @always_inline
@@ -425,10 +456,17 @@ def _push_pending(mut e: PkEng, ws: FPtr, base: Float32, ii: Float32, amt: Float
     return PK_OK
 
 
-def _drop_streams_ended(mut e: PkEng, ws: FPtr, t: Float32):
-    """Remove the infusions whose end is at or before t, keeping the others in order."""
+def _drop_streams_ended[METHOD: Int](mut e: PkEng, ws: FPtr, t: Float32):
+    """Remove the infusions whose end is at or before t, keeping the others in order. A tangent unit's shadow entry
+    that ends (module note THE DOSE DIRECTIONS) gives its amount to the derivative's compartment it names, under the
+    tangent methods' `comptime if` alone."""
     var keep = 0
     for s in range(e.ns):
+        comptime if (METHOD == PK_METHOD_RK45_TANGENT or METHOD == PK_METHOD_BDF_TANGENT
+                     or METHOD == PK_METHOD_EXPM_TANGENT):
+            var owed = Int(ws[unsafe_offset=e.st + s * _SW + 2]) - e.n
+            if owed >= 0 and not (ws[unsafe_offset=e.st + s * _SW + 1] > t):
+                ws[unsafe_offset=e.x + owed] = pk_a(ws[unsafe_offset=e.x + owed], ws[unsafe_offset=e.st + s * _SW])
         if ws[unsafe_offset=e.st + s * _SW + 1] > t:
             if keep != s:
                 for w in range(_SW):
@@ -517,12 +555,32 @@ def _end_streams[METHOD: Int, St: PkModalState](mut e: PkEng, mut st: St, ws: FP
                 keep += 1
         e.ns = keep
     else:
-        _drop_streams_ended(e, ws, t)
+        _drop_streams_ended[METHOD](e, ws, t)
 
 
-def _start_dose[METHOD: Int, St: PkModalState](mut e: PkEng, mut st: St, ws: FPtr, dmod: FPtr, db: Int, t: Float32,
-                                               amt: Float32, rate: Float32, c: Int) -> Int:
-    """A dose arriving now: a bolus into x, or a new infusion stream."""
+@always_inline
+def _amounts_rate[METHOD: Int](e: PkEng, ws: FPtr, prm: FPtr, pb: Int, spec: IPtr, at: Int):
+    """The amounts' right-hand side of a tangent unit at its present state, m = n / 2 words into ws[at ..] (module
+    note THE DOSE DIRECTIONS: read just before and just after a bolus whose arrival a lag moves). The ODE units: the
+    catalogue's own `pk_rhs` over the first m states and the subject's half of the row. The linear unit: K x, K the
+    first m rows and columns of its 2 m x 2 m matrix (the infusions' rates are the same on both sides of a bolus and
+    are left out of this one). Called under the tangent methods' `comptime if` alone."""
+    var mh = e.n // 2
+    comptime if METHOD == PK_METHOD_EXPM_TANGENT:
+        for i in range(mh):
+            var acc = Float32(0)
+            for k in range(mh):
+                acc = pk_fma(prm[unsafe_offset=pb + i + k * e.n], ws[unsafe_offset=e.x + k], acc)
+            ws[unsafe_offset=at + i] = acc
+    else:
+        pk_rhs(prm, pb, spec, mh, ws, e.x, ws, e.r, ws, at)
+
+
+def _start_dose[METHOD: Int, St: PkModalState](mut e: PkEng, mut st: St, ws: FPtr, prm: FPtr, pb: Int, spec: IPtr,
+                                               dmod: FPtr, db: Int, t: Float32, amt: Float32, rate: Float32,
+                                               c: Int) -> Int:
+    """A dose arriving now: a bolus into x, or a new infusion stream. `prm`, `pb`, `spec` are read by a tangent
+    unit's lag direction alone (module note THE DOSE DIRECTIONS); every other instantiation holds none of that."""
     if rate == Float32(0):
         comptime if METHOD == PK_METHOD_MODAL:
             # as before lane w802: the bioavailable amount by the dose modifiers' F
@@ -531,6 +589,27 @@ def _start_dose[METHOD: Int, St: PkModalState](mut e: PkEng, mut st: St, ws: FPt
             # the record's amount: this variant's state applies its own bioavailability (`PkModalState`), and the
             # dose modifiers' F times the infusions
             st.modal_bolus(c, amt)
+        elif (METHOD == PK_METHOD_RK45_TANGENT or METHOD == PK_METHOD_BDF_TANGENT
+              or METHOD == PK_METHOD_EXPM_TANGENT):
+            # a tangent unit: the amounts' own statement, and for a dose direction its derivative (v1 is free here:
+            # 2 m words, the right-hand side before the bolus and after it)
+            var mh = e.n // 2
+            var dbio = Float32(0)
+            var dlag = Float32(0)
+            if c < mh:
+                dbio = dmod[unsafe_offset=db + mh + c]
+                dlag = dmod[unsafe_offset=db + e.n + mh + c]
+            if dlag != Float32(0):
+                _amounts_rate[METHOD](e, ws, prm, pb, spec, e.v1)
+            ws[unsafe_offset=e.x + c] = pk_fma(dmod[unsafe_offset=db + c], amt, ws[unsafe_offset=e.x + c])
+            if dbio != Float32(0):
+                ws[unsafe_offset=e.x + mh + c] = pk_fma(dbio, amt, ws[unsafe_offset=e.x + mh + c])
+            if dlag != Float32(0):
+                _amounts_rate[METHOD](e, ws, prm, pb, spec, e.v1 + mh)
+                for i in range(mh):
+                    ws[unsafe_offset=e.x + mh + i] = pk_fma(
+                        dlag, pk_s(ws[unsafe_offset=e.v1 + i], ws[unsafe_offset=e.v1 + mh + i]),
+                        ws[unsafe_offset=e.x + mh + i])
         else:
             ws[unsafe_offset=e.x + c] = pk_fma(dmod[unsafe_offset=db + c], amt, ws[unsafe_offset=e.x + c])
         return PK_OK
@@ -539,6 +618,31 @@ def _start_dose[METHOD: Int, St: PkModalState](mut e: PkEng, mut st: St, ws: FPt
     var status = _infusion(e.n, dmod, db, amt, rate, c, rr, dd)
     if status != PK_OK:
         return status
+    comptime if (METHOD == PK_METHOD_RK45_TANGENT or METHOD == PK_METHOD_BDF_TANGENT
+                 or METHOD == PK_METHOD_EXPM_TANGENT):
+        # a tangent unit's dose direction (module note THE DOSE DIRECTIONS); 0 and 0 for every other direction
+        var mh = e.n // 2
+        if c < mh:
+            var dbio = dmod[unsafe_offset=db + mh + c]
+            var dlag = dmod[unsafe_offset=db + e.n + mh + c]
+            var end = pk_a(t, dd)
+            if dbio != Float32(0):
+                if rate == Float32(-2.0):
+                    # the rate F AMT / D moves: a stream into the derivative's compartment over the same time
+                    status = _push_stream(e, ws, pk_q(pk_m(dbio, amt), dd), end, mh + c)
+                elif dd > Float32(0):
+                    # the end t + F AMT / r moves by dF AMT / r: r times that is owed at the end
+                    status = _push_stream(e, ws, pk_m(dbio, amt), end, e.n + mh + c)
+                else:
+                    # no duration (F AMT is 0): the infusion that a larger F opens ends here
+                    ws[unsafe_offset=e.x + mh + c] = pk_fma(dbio, amt, ws[unsafe_offset=e.x + mh + c])
+            if dlag != Float32(0) and dd > Float32(0) and status == PK_OK:
+                # both edges move with the lag: the rate leaves the derivative now and is owed at the end
+                var edge = pk_m(rr, dlag)
+                ws[unsafe_offset=e.x + mh + c] = pk_s(ws[unsafe_offset=e.x + mh + c], edge)
+                status = _push_stream(e, ws, edge, end, e.n + mh + c)
+            if status != PK_OK:
+                return status
     if dd > Float32(0):
         status = _push_stream(e, ws, rr, pk_a(t, dd), c)
         comptime if METHOD == PK_METHOD_MODAL_X or METHOD == PK_METHOD_ANALYTIC3:
@@ -600,7 +704,7 @@ def _prop_to[METHOD: Int, St: PkModalState](mut e: PkEng, mut st: St, ws: FPtr, 
     (the modal state is the caller's: it is read there, nothing is written)."""
     var n = e.n
     comptime if (METHOD == PK_METHOD_ANALYTIC3 or METHOD == PK_METHOD_EXPM or METHOD == PK_METHOD_MODAL
-                 or METHOD == PK_METHOD_MODAL_X):
+                 or METHOD == PK_METHOD_MODAL_X or METHOD == PK_METHOD_EXPM_TANGENT):
         var d = pk_s(tt, e.t_cur)
         if d > Float32(0):
             comptime if METHOD == PK_METHOD_ANALYTIC3:
@@ -640,9 +744,9 @@ def _prop_to[METHOD: Int, St: PkModalState](mut e: PkEng, mut st: St, ws: FPtr, 
         return PK_OK
 
 
-def _apply_pending[METHOD: Int, St: PkModalState](mut e: PkEng, mut st: St, ws: FPtr, dmod: FPtr, db: Int,
-                                                  te: Float32) -> Int:
-    """Every pending dose due at or before te, in (time, sequence) order."""
+def _apply_pending[METHOD: Int, St: PkModalState](mut e: PkEng, mut st: St, ws: FPtr, prm: FPtr, pb: Int,
+                                                  spec: IPtr, dmod: FPtr, db: Int, te: Float32) -> Int:
+    """Every pending dose due at or before te, in (time, sequence) order (`prm`, `pb`, `spec`: `_start_dose`'s)."""
     while True:  # driver-loop: over the doses due now (each removes or advances one pending series)
         var best = -1
         var bt = Float32(0)
@@ -657,7 +761,7 @@ def _apply_pending[METHOD: Int, St: PkModalState](mut e: PkEng, mut st: St, ws: 
         if best < 0:
             return PK_OK
         var at = e.pq + best * _PW
-        var status = _start_dose[METHOD, St](e, st, ws, dmod, db, te, ws[unsafe_offset=at + 2], ws[unsafe_offset=at + 3], Int(ws[unsafe_offset=at + 4]))
+        var status = _start_dose[METHOD, St](e, st, ws, prm, pb, spec, dmod, db,te, ws[unsafe_offset=at + 2], ws[unsafe_offset=at + 3], Int(ws[unsafe_offset=at + 4]))
         if status != PK_OK:
             return status
         var k = Int(ws[unsafe_offset=at + 5]) + 1
@@ -691,12 +795,12 @@ def _advance[METHOD: Int, St: PkModalState, RFS: Int, RIS: Int](
         comptime if METHOD == PK_METHOD_MODAL_X or METHOD == PK_METHOD_ANALYTIC3:
             _end_streams[METHOD, St](e, st, ws, te)
         else:
-            _drop_streams_ended(e, ws, te)
+            _drop_streams_ended[METHOD](e, ws, te)
         if use_pending:
-            status = _apply_pending[METHOD, St](e, st, ws, dmod, db, te)
+            status = _apply_pending[METHOD, St](e, st, ws, prm, pb, spec, dmod, db, te)
             if status != PK_OK:
                 return status
-        _rates(e, ws)
+        _rates[METHOD](e, ws)
         _restart[METHOD, RFS, RIS](e, ws, prm, pb, spec, rf, ri)
     return PK_OK  # not reached: the loop returns
 
@@ -757,12 +861,12 @@ def _ss_numeric[METHOD: Int, St: PkModalState, RFS: Int, RIS: Int](
         for i in range(n):
             ws[unsafe_offset=e.v0 + i] = ws[unsafe_offset=e.x + i]
         e.t_cur = Float32(0)
-        _drop_streams_ended(e, ws, Float32(0))
-        var status = _start_dose[METHOD, St](e, st, ws, dmod, db, Float32(0), amt, rate, c)
+        _drop_streams_ended[METHOD](e, ws, Float32(0))
+        var status = _start_dose[METHOD, St](e, st, ws, prm, pb, spec, dmod, db,Float32(0), amt, rate, c)
         if status != PK_OK:
             e.ss_mode = False
             return status
-        _rates(e, ws)
+        _rates[METHOD](e, ws)
         _restart[METHOD, RFS, RIS](e, ws, prm, pb, spec, rf, ri)
         status = _advance[METHOD, St, RFS, RIS](e, st, ws, piv, prm, pb, spec, dmod, db, rf, ri, opt.route, ii, False)
         if status == PK_OK:
@@ -780,13 +884,16 @@ def _ss_numeric[METHOD: Int, St: PkModalState, RFS: Int, RIS: Int](
         if converged:
             break
     e.ss_mode = False
-    _drop_streams_ended(e, ws, Float32(0))
+    _drop_streams_ended[METHOD](e, ws, Float32(0))
     return PK_OK if converged else PK_ERR_SS
 
 
-def _ss_steady_linear(mut e: PkEng, ws: FPtr, piv: IPtr, prm: FPtr, pb: Int, u: Float32, c: Int) -> Int:
+def _ss_steady_linear[METHOD: Int](mut e: PkEng, ws: FPtr, piv: IPtr, prm: FPtr, pb: Int, u: Float32, c: Int,
+                                   du: Float32) -> Int:
     """The matrix-exponential propagator's steady-state infusion: x = -K^-1 r for dx/dt = K x + r, r = u into
-    compartment c, K the subject's n x n column-major words at prm[pb ..]. One LU of K and one solve
+    compartment c (the linear tangent unit alone: and `du`, the rate's derivative along a dose direction, into the
+    derivative's compartment n / 2 + c; every other instantiation never reads `du`), K the subject's n x n
+    column-major words at prm[pb ..]. One LU of K and one solve
     (core/lu_inverse.mojo, the factors the exponential's Pade quotient takes), then the proof that the system settles
     at x (module note): P = exp(K / ||K||_1), squared until ||P||_1 <= 1/2. The exponential's workspace at e.prop is
     free between its calls: it holds K's factors, then the squarings' second matrix; e.mat holds P."""
@@ -807,6 +914,9 @@ def _ss_steady_linear(mut e: PkEng, ws: FPtr, piv: IPtr, prm: FPtr, pb: Int, u: 
     for i in range(n):
         ws[unsafe_offset=e.x + i] = Float32(0)
     ws[unsafe_offset=e.x + c] = -u
+    comptime if METHOD == PK_METHOD_EXPM_TANGENT:
+        if du != Float32(0):
+            ws[unsafe_offset=e.x + n // 2 + c] = -du
     lu_solve_columns(ws, e.prop, ws, e.x, n, piv, e.ode.piv, 1)
     for i in range(n):
         if not pk_finite(ws[unsafe_offset=e.x + i]):
@@ -834,18 +944,22 @@ def _ss_steady_linear(mut e: PkEng, ws: FPtr, piv: IPtr, prm: FPtr, pb: Int, u: 
 
 def _ss_steady_numeric[METHOD: Int, St: PkModalState, RFS: Int, RIS: Int](
     mut e: PkEng, mut st: St, ws: FPtr, piv: IPtr, prm: FPtr, pb: Int, spec: IPtr, rf: FPtr, ri: IPtr,
-    opt: PkOptions, u: Float32, c: Int
+    opt: PkOptions, u: Float32, c: Int, du: Float32
 ) -> Int:
     """The ODE propagators' steady-state infusion: the integrator's own trajectory from the zero state under the rate
     u into compartment c, over spans in local time that double from 1 / ||K||_1, until the state at the end of a span
     agrees with the state at its start (module note: why integration, and why the spans double). On return x holds
-    the state and no stream runs."""
+    the state and no stream runs. A tangent unit alone: `du`, the rate's derivative along a dose direction, runs into
+    the derivative's compartment n / 2 + c beside it."""
     var n = e.n
     for i in range(n):
         ws[unsafe_offset=e.x + i] = Float32(0)
     e.ns = 0
     var status = _push_stream(e, ws, u, pk_inf(), c)
-    _rates(e, ws)
+    comptime if METHOD == PK_METHOD_RK45_TANGENT or METHOD == PK_METHOD_BDF_TANGENT:
+        if du != Float32(0) and status == PK_OK:
+            status = _push_stream(e, ws, du, pk_inf(), n // 2 + c)
+    _rates[METHOD](e, ws)
     var norm = pk_onenorm(prm, pb, _ss_matrix[METHOD](n))
     var span = Float32(1.0)
     if norm > Float32(0) and pk_finite(norm):
@@ -893,6 +1007,12 @@ def _ss_steady[METHOD: Int, St: PkModalState, RFS: Int, RIS: Int](
         return PK_OK
     else:
         var u = pk_m(dmod[unsafe_offset=db + c], su)
+        # a tangent unit's dose direction (module note THE DOSE DIRECTIONS): the rate F su moves by dF su
+        var du = Float32(0)
+        comptime if (METHOD == PK_METHOD_RK45_TANGENT or METHOD == PK_METHOD_BDF_TANGENT
+                     or METHOD == PK_METHOD_EXPM_TANGENT):
+            if c < n // 2:
+                du = pk_m(dmod[unsafe_offset=db + n // 2 + c], su)
         comptime if METHOD == PK_METHOD_ANALYTIC3:
             for i in range(n):
                 ws[unsafe_offset=e.v1 + i] = Float32(0)
@@ -900,10 +1020,10 @@ def _ss_steady[METHOD: Int, St: PkModalState, RFS: Int, RIS: Int](
             pk3_ss_const(opt.route, ws, e.prop, ws, e.v1, ws, e.x, ws, e.v0)
             return PK_OK
         else:
-            comptime if METHOD == PK_METHOD_EXPM:
-                return _ss_steady_linear(e, ws, piv, prm, pb, u, c)
+            comptime if METHOD == PK_METHOD_EXPM or METHOD == PK_METHOD_EXPM_TANGENT:
+                return _ss_steady_linear[METHOD](e, ws, piv, prm, pb, u, c, du)
             else:
-                return _ss_steady_numeric[METHOD, St, RFS, RIS](e, st, ws, piv, prm, pb, spec, rf, ri, opt, u, c)
+                return _ss_steady_numeric[METHOD, St, RFS, RIS](e, st, ws, piv, prm, pb, spec, rf, ri, opt, u, c, du)
 
 
 @always_inline
@@ -960,7 +1080,7 @@ def _ss_carry[METHOD: Int, St: PkModalState, RFS: Int, RIS: Int](
     before the regimen was placed; they come back with the kept state."""
     e.ss_mode = True
     e.ss_end = t
-    _rates(e, ws)
+    _rates[METHOD](e, ws)
     _restart[METHOD, RFS, RIS](e, ws, prm, pb, spec, rf, ri)
     var status = _advance[METHOD, St, RFS, RIS](e, st, ws, piv, prm, pb, spec, dmod, db, rf, ri, route, t, True)
     if status == PK_OK:
@@ -1067,7 +1187,7 @@ def _ss_dose[METHOD: Int, St: PkModalState, RFS: Int, RIS: Int](
         if status != PK_OK:
             return status
     e.t_cur = t0
-    status = _start_dose[METHOD, St](e, st, ws, dmod, db, t0, amt, rate, c)
+    status = _start_dose[METHOD, St](e, st, ws, prm, pb, spec, dmod, db,t0, amt, rate, c)
     if status != PK_OK:
         return status
     comptime if METHOD != PK_METHOD_MODAL:
@@ -1180,11 +1300,11 @@ def pk_record_after[METHOD: Int, St: PkModalState, RFS: Int, RIS: Int](
             if alag > Float32(0):
                 k0 = 0
             else:
-                status = _start_dose[METHOD, St](e, st, ws, dmod, db, d.t, d.amt, d.rate, c)
+                status = _start_dose[METHOD, St](e, st, ws, prm, pb, spec, dmod, db,d.t, d.amt, d.rate, c)
             if status == PK_OK:
                 status = _push_pending(e, ws, pk_a(d.t, alag), d.ii, d.amt, d.rate, c, k0, d.addl)
     if status == PK_OK:
-        _rates(e, ws)
+        _rates[METHOD](e, ws)
         _restart[METHOD, RFS, RIS](e, ws, prm, pb, spec, rf, ri)
     return status
 

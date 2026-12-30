@@ -64,6 +64,7 @@ from pkpd.door_run import (
 )
 from pkpd.door_run import (  # lane w1116: the tangent units of simulate(sensitivity=...)
     pk_tangent_units, pk_tangent_columns, pk_tangent_offsets, pk_tangent_pack, PK_DIR_INITIAL, PK_DIR_RATE,
+    PK_DIR_BIO, PK_DIR_LAG,
     PK_DIR_TERM, PK_DIR_CATALOGUE, PK_DIR_THREE,
 )
 from pkpd.codes import PK_METHOD_RK45_TANGENT, PK_METHOD_BDF_TANGENT, PK_METHOD_EXPM_TANGENT
@@ -600,10 +601,16 @@ def _simulate(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: PkpdDriver) raise
                 raise Error("ValueError: simulate: sensitivity='terms' is for a linear model with terms")
             group = PK_DIR_TERM
             dirs = nparams - n * n
+        elif group_text == "bioavailability":
+            # lane w1116c: one direction a compartment; the engine's tangent units give the derivative's
+            # compartments each dose's own derivative (pkpd/engine.mojo THE DOSE DIRECTIONS)
+            group = PK_DIR_BIO
+        elif group_text == "lag":
+            group = PK_DIR_LAG
         else:
-            raise Error("ValueError: simulate: sensitivity must be None, 'params', 'rate_matrix', 'terms' or "
-                        + "'initial'; bioavailability, lag and the modelled rates and durations move a dose's amount "
-                        + "or its time and have no sensitivity here")
+            raise Error("ValueError: simulate: sensitivity must be None, 'params', 'rate_matrix', 'terms', "
+                        + "'initial', 'bioavailability' or 'lag'; the modelled rates and durations have no "
+                        + "sensitivity here")
         var linear = three or method == PK_METHOD_EXPM
         var tangent_method = PK_METHOD_EXPM_TANGENT
         if method == PK_METHOD_RK45:
