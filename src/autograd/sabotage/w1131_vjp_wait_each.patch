@@ -1,0 +1,11 @@
+diff --git a/autograd/program_control_grad.mojo b/autograd/program_control_grad.mojo
+--- a/autograd/program_control_grad.mojo
++++ b/autograd/program_control_grad.mojo
+@@ -177,6 +177,7 @@
+         var gradient = s.tape.gradient(s.tensor(h))
+         queued = True
+         s.ex.download_async(FP(unsafe_from_address=Int(a.data.unsafe_ptr())), gradient, shape.count())
++        s.ex.sync()  # SABOTAGE w1131-vjp-wait-each (lane w1131): the queue is drained after each gradient's copy
+     except error:
+         # A disconnected leaf has the exact zero VJP. HostArray's zero fill
+         # supplies zero bits; do not hide other failures. (`Tape.gradient` says it before any copy is queued.)
