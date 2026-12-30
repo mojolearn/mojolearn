@@ -44,7 +44,9 @@ bookkeeping is serial by nature (the linear member's form).
 """
 from std.memory import unsafe_memcpy
 from glm.logistic_native_api import QnFitRequest, QnQueryRequest
-from glm.qn_door_run import QnDoorFitRequest, QnDoorPredictRequest, qn_door_fit_run, qn_door_predict_run
+from glm.qn_door_run import (
+    QnDoorFitRequest, QnDoorPredictRequest, qn_check_features, qn_check_lengths, qn_door_fit_run, qn_door_predict_run,
+)
 from core.member_abi import (
     MEMBER_GIL_FREE, MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_Y_FIT,
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64,
@@ -180,8 +182,7 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     var cols = call[].x.cols
     if call[].y.cols != 1:
         raise Error("mojolearn QNRegressor requires a 1-D y")
-    if call[].y.rows != rows:
-        raise Error("mojolearn QNRegressor X and y lengths differ")
+    qn_check_lengths(rows, call[].y.rows)
     var sw = 0
     if call[].weights.rows > 0:
         member_weight_rows(call[].weights, rows, _ESTIMATOR)
@@ -247,8 +248,7 @@ def _predict_into(slot: _SlotP, call: _CallP, dst: Int) raises:
     _dense(call[].x, "X", _ESTIMATOR)
     var rows = call[].x.rows
     var cols = call[].x.cols
-    if cols != slot[].features:
-        raise Error("mojolearn QNRegressor feature count differs from fit")
+    qn_check_features(cols, slot[].features)
     if rows == 0:
         return
     qn_door_predict_run(QnDoorPredictRequest(call[].route.entry, QnQueryRequest(call[].x.data,
@@ -433,8 +433,7 @@ def _fold_op(slot: _SlotP, call: _CallP, operation: Int) raises:
         call[].x = MemberMatrix(fold.word(), fold.rows, fold.cols)
         if operation != MEMBER_OP_PREDICT and y.rows > 0:
             _dense(y, "y", _ESTIMATOR)
-            if y.rows != x.rows:
-                raise Error("mojolearn QNRegressor X and y lengths differ")
+            qn_check_lengths(x.rows, y.rows)
             host_y = List[Float32](length=max(fold.rows * y.cols, 1), fill=0.0)
             member_fold_take_view(y, fold.index, fold.rows, Int(host_y.unsafe_ptr()))
             call[].y = MemberMatrix(Int(host_y.unsafe_ptr()), fold.rows, y.cols)

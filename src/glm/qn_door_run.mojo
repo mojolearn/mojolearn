@@ -60,13 +60,6 @@ def qn_check_features(cols: Int, fitted: Int) raises:
         raise Error("mojolearn QNRegressor feature count differs from fit")
 
 
-def qn_check_coefficients(float32_c_order: Bool, size: Int, cols: Int, intercept: Bool) raises:
-    """The fitted coefficients are contiguous float32 words of the fitted
-    width (plus one for the intercept)."""
-    if not float32_c_order or size != cols + (1 if intercept else 0):
-        raise Error("TypeError: QN fitted coefficients require contiguous float32 storage matching the fitted width")
-
-
 def qn_change_tolerance(delta: Optional[Float64], tol: Float64) -> Float64:
     """The function-change tolerance: `delta`, or tol / 100 when unset."""
     if delta:
