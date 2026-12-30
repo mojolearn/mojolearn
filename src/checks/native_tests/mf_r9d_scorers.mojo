@@ -36,21 +36,23 @@ worked by hand from the same inputs:
 
 FAIL-PROOF EDITS (each must make a case fail): in `_float_proba_value` drop the class-count check of log_loss
 (case 3 scores), print `n` for 2 in its words (unchanged here: 3), drop the AP `found` test (case 3 scores); in
-`_wrong_response_value` drop the binary column pick (case 4 says 'continuous-multioutput'); in
+metrics/msel_scorer_other.mojo `_other_value` drop the binary column pick (case 4 says 'continuous-multioutput'); in
 `msel_scorer_group_read` drop the `wrong` read (case 4's round trip). in `msel_scorer_group_read` drop the `tier` read (case 0's tier
 stays 0); in `msel_scorer_row(code, opts, sel_base)` drop `row.log = True` (case 0); in `msel_scorer_value` drop
 the `tier_word` raise (case 1 scores instead of the image's words) or move it before the `w_n < 0` check (case 1's
 first words change); in `_float_roc_value` drop the union's ascending swap (case 2 answers 0.25), drop the
 two-column refusal (case 2 scores the (4, 2) block), or code a continuous y (case 2 scores 0.5's side).
 """
+from std.memory import bitcast
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
 from core.arena_prog_run import MetricRoute
 from core.msel_scorer_words import (  # lane seams: the table moved to core, the value is the metrics' half
     msel_scorer_row, msel_scorer_code, MselScorer, MselScorerOptions, msel_scorer_group_words,
-    msel_scorer_group_read, SCORER_CPU_FAST_WORDS, msel_scorer_metric_code,
+    msel_scorer_group_read, SCORER_CPU_FAST_WORDS, SCORER_LABEL_NUMBER, msel_scorer_metric_code,
 )
 from metrics.msel_scorer_run import msel_scorer_value
+from metrics.msel_scorer_other import msel_scorer_side_value
 from core.member_abi import MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION, MEMBER_OP_PREDICT
 from core.member_notices import MEMBER_NOTICE_METRIC_ROC_ONE
 from core.entry_table import entry_ref_unresolved
@@ -71,8 +73,9 @@ def _words(row: MselScorer, words: List[String], truth: Int, response: Int, coun
            cols: Int) raises -> String:
     var notes = List[Float64]()
     try:
-        _ = msel_scorer_value(_route(), entry_ref_unresolved(), words, row, truth, response, count, classes, cols,
-                              -1, notes)
+        # (as a search's side is scored: the answer read as scikit-learn's scorer hands it to the metric)
+        _ = msel_scorer_side_value(_route(), entry_ref_unresolved(), words, row, truth, response, count, classes, cols,
+                                   -1, notes)
     except e:
         return String(e)
     return String("")
@@ -218,8 +221,12 @@ def check_wrong_response() raises:
     var opts = MselScorerOptions()
     opts.resp = MEMBER_OP_PREDICT_PROBA
     opts.wrong = True
+    # the fit's labels 0 and 1 as numbers (two words a label), which a metric over another answer reads y by
+    var sels: List[Int32] = [bitcast[DType.int32](Float32(0.0)), Int32(SCORER_LABEL_NUMBER),
+                             bitcast[DType.int32](Float32(1.0)), Int32(SCORER_LABEL_NUMBER)]
+    opts.lv_from = 0
+    opts.lv_n = 2
     var words = List[Float64]()
-    var sels = List[Int32]()
     msel_scorer_group_words(words, msel_scorer_code("accuracy", False), -1, opts, sels)
     var code = 0
     var positive = 0

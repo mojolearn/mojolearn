@@ -88,7 +88,9 @@ comptime II_OWNER_STORE = 1
 comptime II_OWNER_FAMILY = 2        # the supplied estimator's member family (-1: the built-in Bayesian ridge)
 comptime II_OWNER_NESTED_KIND = 3   # its kind
 comptime II_OWNER_INDEX = 4         # its schema estimator (its class name for the door's words)
-comptime II_OWNER_MASK = 5          # its kind-exact capability mask (the door's `member_kind_capabilities`)
+comptime II_OWNER_MASK = 5          # its kind-exact capability mask (the door's `member_kind_capabilities`), II_OWNER_MASK_BITS
+#: the capability bits word II_OWNER_MASK carries: those a float64 word holds exactly (the owner reads none above them)
+comptime II_OWNER_MASK_BITS = 9007199254740991  # 2^53 - 1
 comptime II_OWNER_MARK = 6          # missing_values is a number (1.0; `_missing_mark`)
 comptime II_OWNER_MISSING = 7       # its value
 comptime II_OWNER_POSTERIOR = 8     # sample_posterior (truth)

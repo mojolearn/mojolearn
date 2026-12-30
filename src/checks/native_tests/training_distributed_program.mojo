@@ -26,7 +26,7 @@ MOJOLEARN_DISTRIBUTED_PROGRAM_DEVICES (default (0,)), as the former tests.
   3-10  detached paths (route distribute, then partition; graphs mixed_shared,
         mixed_distinct, detached, copied): one SGD step (lr 1/16) of MSE to
         zero at x = [[1], [2]], w = 0.25 gives the analytic parameters with no
-        derivative through detach or copy.
+        derivative through detach and the whole one through copy.
   11,12 zero-gradient AdamW (lr 1/16, weight decay 1/8; route distribute,
         then partition): three epochs only decay the parameter (three dyadic
         float32 updates), moments stay zero, step = epoch = 3; a checkpoint
@@ -327,8 +327,9 @@ def run_distributed_fixture[E: Exec & Movable & Deinitable, KIND: Int](
             out = op1(s[], OPS_DETACH, product)
             expected.append(Float32(0.25))
         else:
+            # copied: a copy hands its gradient back (torch's clone): mean(2 * (0.25 x) x) = 1.25
             out = op1(s[], OPS_COPY, product)
-            expected.append(Float32(0.25))
+            expected.append(Float32(0.25) - Float32(0.0625 * 1.25))
         var ins: List[Int] = [xh]
         var outs: List[Int] = [out]
         var pid = s[].capture(ins, outs)

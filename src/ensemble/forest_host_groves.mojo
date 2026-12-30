@@ -74,6 +74,7 @@ from core.pinned_scalar import pk_a as _forest_add, pk_finite as _is_finite
 from core.sort_key_words import order_key_zeros_one as _finite_key
 
 
+@always_inline
 def _is_infinite(value: Float32) -> Bool:
     """(lane w1101b) An infinity, by its bits: what a MISSING snapshot's rows are refused for (a NaN is a missing
     value)."""

@@ -1038,7 +1038,7 @@ def _target_encoder_partial_folds() raises:
     var step_values = List[SchemaValue]()
     step_values.append(est_list(handles, names))
     var pipe = Member(String("Pipeline"), step_keys^, step_values^)
-    fit_y(pipe, x, 4, 1, y, 4, 0)
+    fit_y(pipe, x, 4, 1, y, 4, 1)
     var at_zero: List[Float32] = [0.0]
     var said = predict64(pipe, at_zero, 1, 1)
     require(abs(said[0] - 3.125) <= 1e-4, "a Pipeline over a TargetEncoder given folds: " + String(said[0]) + ", not 3.125")
@@ -1304,7 +1304,7 @@ def _estimator_grid_saved() raises:
         sv.append(t.value())
         sv.append(named_int(3))
         var search = Member(String("GridSearchCV"), sk^, sv^)
-        fit_y(search, x, 24, 1, y, 24, 0)
+        fit_y(search, x, 24, 1, y, 24, 1)
         var first = predict64(search, ten, 1, 1)
         require(abs(first[0] - 20.0) <= 0.05, "a search over estimators: 10 answers " + String(first[0]) + ", not 20")
         bytes = search.save()
@@ -1315,7 +1315,7 @@ def _estimator_grid_saved() raises:
     var back = Member.load(bytes)
     var second = predict64(back, ten, 1, 1)
     require(abs(second[0] - 20.0) <= 0.05, "the loaded search: 10 answers " + String(second[0]) + ", not 20")
-    fit_y(back, x, 24, 1, y, 24, 0)
+    fit_y(back, x, 24, 1, y, 24, 1)
     var third = predict64(back, ten, 1, 1)
     require(abs(third[0] - 20.0) <= 0.05, "the loaded search fitted again: 10 answers " + String(third[0]) + ", not 20")
 

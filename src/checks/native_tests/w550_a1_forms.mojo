@@ -20,8 +20,10 @@ under test; every value below is exact in float32, so the comparisons are word f
               a transform whose column 1 holds a 0 is refused in scikit-learn's words ("The features [1] have missing
               values in transform but have no missing values in fit."); with error_on_new=False the same X gives the
               indicator of columns 0 and 2 alone, all zeros.
-      case 4  MissingIndicator(sparse=True) is refused at fit (no sparse return); a fit with no missing value at all
-              gives a transform of zero columns (scikit-learn's (n, 0)).
+      case 4  MissingIndicator(missing_values=1, sparse=True) on [[1, 2, 3], [4, 5, 1]]: the columns 0 and 2 hold a 1, so
+              row 0 misses the first of the two and row 1 the second: a CSR matrix of the data 1, 1 in the columns 0, 1,
+              the row starts 0, 1, 2, the shape (2, 2). A fit with no missing value at all gives a transform of zero
+              columns (scikit-learn's (n, 0)).
       case 5  KernelCenterer: a 2 x 3 K is refused at fit in scikit-learn's words; fitted on scikit-learn's docstring
               kernel [[9, 2, -2], [2, 14, -13], [-2, -13, 21]], K_fit_rows_ is [3, 1, 2] and K_fit_all_ 2; the
               rectangular query [[1, 2, 3], [0, 0, 6]] (row means 2 and 2) centers to [[-2, 1, 1], [-3, -1, 4]]; a
@@ -33,7 +35,7 @@ under test; every value below is exact in float32, so the comparisons are word f
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
 from checks.native_tests.parity_b_common import (
-    Kw, pb_new, pb_new0, pb_free, pb_new_refusal, pb_fit, pb_call, pb_call_refusal, pb_fit_refusal, pb_attr, f64s,
+    Kw, pb_new, pb_new0, pb_free, pb_new_refusal, pb_fit, pb_call, pb_call_refusal, pb_field, pb_fit_refusal, pb_attr, f64s,
     pb_state_save, pb_state_load,
 )
 from core.host_parallel import host_parallelize
@@ -178,10 +180,17 @@ def _case_missing_forms() raises -> Bool:
     var x: List[Float32] = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]
     var ok = True
     var kw = Kw()
+    kw.put_float(String("missing_values"), 1.0)
     kw.put_bool(String("sparse"), True)
+    var holed: List[Float32] = [1.0, 2.0, 3.0, 4.0, 5.0, 1.0]
     var sparse = pb_new(String("MissingIndicator"), kw)
     try:
-        ok = ok and pb_fit_refusal(sparse, x, 2, 3, List[Float32]()).find("MissingIndicator(sparse=True)") >= 0
+        pb_fit(sparse, holed, 2, 3, List[Float32]())
+        var matrix = pb_call(sparse, String("transform"), holed, 2, 3)
+        ok = ok and _same(pb_field(matrix, String("data")), [1.0, 1.0])
+        ok = ok and _same(pb_field(matrix, String("indices")), [0.0, 1.0])
+        ok = ok and _same(pb_field(matrix, String("indptr")), [0.0, 1.0, 2.0])
+        ok = ok and _same(pb_field(matrix, String("shape")), [2.0, 2.0])
     finally:
         pb_free(sparse)
     var none_missing = _missing(True)
@@ -268,7 +277,7 @@ def test_w550_cases() raises:
         String("FunctionTransformer refuses a callable in words naming the function's name"),
         String("FunctionTransformer is stateless: identity, expit(0) = 0.5, expm1(0) = 0 before any fit"),
         String("MissingIndicator features_ [0, 2], error_on_new's refusal in scikit-learn's words, and its absence"),
-        String("MissingIndicator(sparse=True) refused at fit; nothing missing gives zero columns"),
+        String("MissingIndicator(sparse=True) answers the CSR matrix of the ones; nothing missing gives zero columns"),
         String("KernelCenterer: the square check, K_fit_rows_ / K_fit_all_, a rectangular query by hand, the width "
                + "check and the state blob's load"),
     ]

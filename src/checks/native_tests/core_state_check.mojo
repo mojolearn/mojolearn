@@ -1308,7 +1308,8 @@ def test_saved_scaler_keeps_its_scale_and_count() raises:
 
 def test_saved_causal_lm_keeps_its_tensors() raises:
     """The CausalLM of the member case w776_causal_lm_and_its_state_go_on (one Mamba-1 layer, two tokens), given by hand as
-    its parts: after a blob its embedding is still [1000, 0], its head [1, 2] and every other tensor what it was."""
+    its parts: after a blob its embedding is still [1000, 0], its head [1, 2] and every other tensor what it was, and its
+    generation defaults (the last text: a file's name, a line end, its JSON) are the text it was given."""
     var model = 0
     var back = 0
     try:
@@ -1319,7 +1320,8 @@ def test_saved_causal_lm_keeps_its_tensors() raises:
         plan_text += '["dt_proj.weight","l.{i}.dt",null],["dt_proj.bias","l.{i}.dtb",null],["A_log","l.{i}.a",null],'
         plan_text += '["D","l.{i}.d",null],["out_proj.weight","l.{i}.out",null]]}'
         var texts: List[String] = [plan_text, "float32", "fp32_v1", "e", "h", "l.0.norm", "l.0.in", "l.0.conv",
-                                   "l.0.convb", "l.0.x", "l.0.dt", "l.0.dtb", "l.0.a", "l.0.d", "l.0.out"]
+                                   "l.0.convb", "l.0.x", "l.0.dt", "l.0.dtb", "l.0.a", "l.0.d", "l.0.out",
+                                   'generation_config.json\n{"top_k": 3}']
         var words: List[Int64] = [0, 0, -1, 12, 0, 0, 0, 2, 2, 1, 2, 2, 1, 1, 1, 2, 4, 1, 2, 2, 4, 1, 2, 2, 33, 2, 2, 2, 1,
                                   1, 2, 2, 2, 16, 1, 2, 2, 1, 2]
         var tensors = List[List[Float32]]()
@@ -1357,11 +1359,13 @@ def test_saved_causal_lm_keeps_its_tensors() raises:
         var after = saved_take_texts(_seen(back, 0), "CausalLM", "texts")
         require(len(before) == len(texts) and len(after) == len(texts), "the loaded model has " + String(len(after))
                 + " texts, not " + String(len(texts)))
-        for i in range(3, len(texts)):
+        var defaults = len(texts) - 1
+        require(after[defaults] == texts[defaults], "the loaded model's generation defaults are '" + after[defaults] + "'")
+        for i in range(3, defaults):
             require(after[i] == before[i], "tensor " + String(i - 3) + " is named " + after[i] + ", not " + before[i])
             var count = 0
             var got = _part(back, i - 1, count)
-            for k in range(3, len(texts)):
+            for k in range(3, defaults):
                 if texts[k] != after[i]:
                     continue
                 var want = List[Float64]()
@@ -1684,9 +1688,8 @@ def test_saved_composition_puts_its_schedules_back() raises:
         keys[1] = "gamma"
         var second = member_state_new_named(schema_find(String("ExponentialLR")), keys, values)
         made.append(second)
-        var names: List[String] = ["0", "1"]
         var handles: List[Int64] = [Int64(first), Int64(second)]
-        var held = SchemaValue(SCHEMA_VALUE_ESTIMATOR_LIST, handles^, names^)
+        var held = SchemaValue(SCHEMA_VALUE_ESTIMATOR_LIST, handles^, List[String]())
         held.nested.append(member_state_nested_of(Int64(first)))
         held.nested.append(member_state_nested_of(Int64(second)))
         var all_keys: List[String] = ["optimizer", "schedulers", "milestones"]

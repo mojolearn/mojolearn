@@ -1,7 +1,7 @@
 diff --git a/gaussian_process/gp_hessian_cells.mojo b/gaussian_process/gp_hessian_cells.mojo
 --- a/gaussian_process/gp_hessian_cells.mojo
 +++ b/gaussian_process/gp_hessian_cells.mojo
-@@ -464,6 +464,6 @@
+@@ -491,6 +491,6 @@
          for q in range(b0, b0 + cb):
              var cross = Float32(0.0)
              if product:

@@ -1,0 +1,9 @@
+diff --git a/pharmadev/rules_sensitivity.mojo b/pharmadev/rules_sensitivity.mojo
+--- a/pharmadev/rules_sensitivity.mojo
++++ b/pharmadev/rules_sensitivity.mojo
+@@ -204,4 +204,4 @@
+         var theta = s.arg(names[k])
+         var still = s.hold(theta)
+-        var step = s.p.sub(theta, still)
++        var step = s.p.sub(still, still)  # SABOTAGE w1120-sensitivity-step-held: the statement is taken at the held parameters alone, so it moves with none of them
+         var rows = -1

@@ -1,0 +1,8 @@
+diff --git a/tsa/rules_series_smoothing.mojo b/tsa/rules_series_smoothing.mojo
+--- a/tsa/rules_series_smoothing.mojo
++++ b/tsa/rules_series_smoothing.mojo
+@@ -114,3 +114,3 @@
+-    for j in range(f - 1):  # small-loop(the initial seasons but the last, which is the gauge)
++    for j in range(f):  # SABOTAGE w1120-smoothing-gauge-free: every initial season is taken as free, so the objective's flat direction is inside the system the rule inverts
+         free_at.append(3 * _WIDE + 2 + j)
+     return True

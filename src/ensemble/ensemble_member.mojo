@@ -12019,6 +12019,8 @@ def _fit_union[texts: Bool](slot: _SlotPtr, call: _CallPtr) raises:
                                 slot[].notice_words)
             coded.states[v] = 0
     _own_drawn(slot, drawn)
+    _ = len(run.part_x)  # the two sets' gathered blocks, which a kind that borrows its rows reads through the ownership above
+    _ = len(coded.part_x)
     _ = len(columns)  # read by the set's column draws above
     _ = len(text_blocks)  # owned by their entries' states now
     slot[].classes = classes
@@ -12727,6 +12729,7 @@ def _fit_one(slot: _SlotPtr, call: _CallPtr, u: Int, classes: Int, target: Int, 
             var gone = MemberCall(slot[].plans[u].route, state)
             member_free(slot[].plans[u], gone)
             raise error^
+    _ = len(run.part_x)  # the set's gathered block, which a kind that borrows its rows reads through the ownership above
     return state
 
 
@@ -12876,6 +12879,7 @@ def _fit_ovo(slot: _SlotPtr, call: _CallPtr) raises:
     slot[].states = List[Int](length=pairs, fill=0)
     _keep_states(slot, run, 0)
     _own_drawn(slot, List[Bool](length=pairs, fill=True))
+    _ = len(run.part_x)  # the pairs' gathered blocks, which a kind that borrows its rows reads through the ownership above
     _ = len(draws)  # read by the set's draws above
     if pairwise:
         slot[].more_words = List[Float64](capacity=pairs + 1)
@@ -13544,6 +13548,8 @@ def _fit_chain(slot: _SlotPtr, call: _CallPtr) raises:
                 meta_kept_tell(run.plans[j], [told[order[j]].copy()])
         _fit_set(run, call, 1)
         _keep_states(slot, run, 0)
+        _own_drawn(slot, List[Bool](length=t, fill=True))
+        _ = len(run.part_x)  # the members' gathered blocks, read through the ownership above
     else:
         for j in range(t):  # driver-loop: over the chain (each member reads the columns the earlier ones filled)
             var k_j = counts[order[j]] if classifier else 0
@@ -13557,6 +13563,9 @@ def _fit_chain(slot: _SlotPtr, call: _CallPtr) raises:
                 meta_kept_tell(run.plans[0], [told[order[j]].copy()])
             _fit_set(run, call, 1)
             _keep_states(slot, run, j)
+            # (this set goes with this step: a kind that borrows its rows owns them first)
+            member_own(slot[].plans[j], slot[].states[j])
+            _ = len(run.part_x)  # the member's gathered block, read through the ownership above
             if j < t - 1 and Int(words[CHAIN_CV]) == CHAIN_CV_PREFIT:
                 # scikit-learn's chain hands cv='prefit' to cross_val_predict after fitting member 0, whose check_cv
                 # refuses it (audit w550-a7a; a one-output chain never calls it and fits); member 0 is released with
@@ -13591,7 +13600,6 @@ def _fit_chain(slot: _SlotPtr, call: _CallPtr) raises:
                 slot[].plans[j] = own_plan^
     for j in range(t if classifier else 0):  # small-loop(the chain: its members answer the classes `counts` counts)
         slot[].plans[j].classes = counts[order[j]]
-    _own_drawn(slot, List[Bool](length=t, fill=True))
     _ = len(xa)  # read by the sets' column draws above
     _ = len(targets)
     _ = len(full)

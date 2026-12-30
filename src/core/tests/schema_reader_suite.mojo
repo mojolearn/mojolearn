@@ -521,7 +521,7 @@ def dict_unserved_case() raises:
                         SCHEMA_STAGE_CONSTRUCT, True, SchemaAt())
     except error:
         raised = String(error)
-    _require(raised.startswith("NotImplementedError: mojolearn core C API: class_weight="),
+    _require(raised.startswith("NotImplementedError: mojolearn: class_weight=") and raised.endswith("(a dict) is not supported"),
              "a dict class_weight on the C path: " + raised)
 
 
