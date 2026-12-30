@@ -775,9 +775,10 @@ def _selector_renew(entry: MemberStatePtr, handle: Int, y: MemberMatrix, classes
     var fit = MetaAdmitFit()
     var minted = MemberPlan()
     try:
-        minted = meta_selector_carrier(e.name, record.keys, record.values, clone.classifier(), record.fold_train,
-                                       record.fold_train_ends, record.fold_test, record.fold_test_ends, y, classes, rows,
-                                       cols, fit_keys, fit_values, fit, e.name, MetaHanded())
+        minted = meta_selector_carrier(e.name, record.keys, record.values, clone.classifier(), record.fold_train.copy(),
+                                       record.fold_train_ends.copy(), record.fold_test.copy(),
+                                       record.fold_test_ends.copy(), y, classes, rows, cols, fit_keys, fit_values, fit,
+                                       e.name, MetaHanded())
     except error:
         meta_nested_release(clone)
         raise error^

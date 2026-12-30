@@ -2640,8 +2640,8 @@ def meta_carrier_nested_y(kind: Int, y: MemberMatrix, classes: Int, name: String
 
 
 def meta_selector_carrier(name: String, keys: List[String], values: List[SchemaValue], classifier: Bool,
-                          train: List[Int64], train_ends: List[Int], test: List[Int64], test_ends: List[Int],
-                          y: MemberMatrix, classes: Int, rows: Int, cols: Int, fit_keys: List[String],
+                          var train: List[Int64], var train_ends: List[Int], var test: List[Int64],
+                          var test_ends: List[Int], y: MemberMatrix, classes: Int, rows: Int, cols: Int, fit_keys: List[String],
                           fit_values: List[SchemaValue], mut fit: MetaAdmitFit, owner: String,
                           handed: MetaHanded) raises -> MemberPlan:
     """THE CROSS-VALIDATION OF ONE FIT of an RFECV or a SequentialFeatureSelector (class `name`, its named values), which is
@@ -2663,10 +2663,10 @@ def meta_selector_carrier(name: String, keys: List[String], values: List[SchemaV
     try:
         if len(test_ends) > 0:
             var held = member_state_find(carrier)
-            held[].record.fold_train = train.copy()
-            held[].record.fold_train_ends = train_ends.copy()
-            held[].record.fold_test = test.copy()
-            held[].record.fold_test_ends = test_ends.copy()
+            swap(held[].record.fold_train, train)  # (the caller's own copies: moved, not copied again)
+            swap(held[].record.fold_train_ends, train_ends)
+            swap(held[].record.fold_test, test)
+            swap(held[].record.fold_test_ends, test_ends)
         minted = meta_search_handed_plan(carrier, y, classes, rows, cols, fit_keys, fit_values, fit, owner, False,
                                          len(handed.classes) == 0, handed)
     except error:
@@ -2683,19 +2683,21 @@ def _selector_set(copy: Int, name: String, keys: List[String], values: List[Sche
     `owner`: the plan 1 its member fits (ensemble/ensemble_member.mojo `_fit_rfecv`, `_fit_sequential`). `listed`: the
     selector's state, for the folds its record lists."""
     var inner = MetaAdmitFit()  # (the labels it encodes are the outer fit's, encoded there)
-    var folds = MemberSchemaRecord()
+    var train = List[Int64]()
+    var train_ends = List[Int]()
+    var test = List[Int64]()
+    var test_ends = List[Int]()
     try:
         ref given = member_state_find_held(listed)[].record
         if given.name == name:
-            folds.fold_train = given.fold_train.copy()
-            folds.fold_train_ends = given.fold_train_ends.copy()
-            folds.fold_test = given.fold_test.copy()
-            folds.fold_test_ends = given.fold_test_ends.copy()
+            train = given.fold_train.copy()
+            train_ends = given.fold_train_ends.copy()
+            test = given.fold_test.copy()
+            test_ends = given.fold_test_ends.copy()
     except:
         pass  # (no state holds it: a candidate made from its settings lists none)
-    var minted = meta_selector_carrier(name, keys, values, classifier, folds.fold_train, folds.fold_train_ends,
-                                       folds.fold_test, folds.fold_test_ends, y, classes, rows, cols, fit_keys, fit_values,
-                                       inner, owner, handed)
+    var minted = meta_selector_carrier(name, keys, values, classifier, train^, train_ends^, test^, test_ends^, y, classes,
+                                       rows, cols, fit_keys, fit_values, inner, owner, handed)
     try:
         meta_plan_members_set(copy, 1, [minted.copy()], [member_kind_capabilities(minted)], List[Int]())
     except error:
