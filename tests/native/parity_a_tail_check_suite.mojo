@@ -13,8 +13,7 @@ API (mojo_api/estimators_generated.mojo, mojo_api/member.mojo by name, mojo_api/
        fit_predict equals labels_; children_ is (n - 1, 2)
     3  test_decomp_boundary: PCA and TruncatedSVD transform refuse inf "NaN or infinity"
     4  test_forest_fit_mode / test_forest_protocol: numeric_mode '' and 'other' refused naming numeric_mode; score is
-       the accuracy of predict; a refit refused for NaN leaves no usable fit of the refused data (predict of the
-       earlier fit's rows refused or answers the earlier fit: never the refused one)
+       the accuracy of predict; an X with a NaN fits and predicts (a missing value); a refit with an infinity is refused
     5  test_gbdt_search_option_guards: score_function='L2' with random_strength=0.5 refused "random_strength=0.5 does
        nothing under score_function='L2'"
     6  test_linalg_boundary `test_eigh_refuses_a_non_square_matrix`: linalg.eigh of 2 x 3 refused in SciPy's words "expected square \"a\" matrix"
@@ -22,8 +21,8 @@ API (mojo_api/estimators_generated.mojo, mojo_api/member.mojo by name, mojo_api/
        decision_function; an unfitted save refused "not fitted"; a refit of a loaded forest equals a fresh fit
     8  test_kernel_methods_boundary / test_km_kernels: KernelRidge(kernel='poly') degree -1 and 33 refused; chi2
        KernelRidge on a negative X refused naming negative values
-    9  test_multiclass_ova_surface: MultiClassOneVsAll refuses labels [-1, 0, 1], [0, 0.5, 1], NaN, inf and a single
-       class naming class; save / load keeps the loss and the predict bits
+    9  test_multiclass_ova_surface: MultiClassOneVsAll refuses labels [-1, 0, 1], [0, 0.5, 1] and a single
+       class naming class, NaN and inf as a non-finite y; save / load keeps the loss and the predict bits
     10 test_fowlkes_mallows_score: two empty labelings score 0.0; a length mismatch refused "same length"
     11 test_lof_native_state: a refit refused for NaN leaves the last good fit answering the same score_samples
     12 test_native_prep_finite_connection / test_native_prep_composition_lifecycle: RFE(Ridge) refuses inf in X and
@@ -202,12 +201,20 @@ def _forest_mode() raises:
         if pred[i] == blobs_codes()[i]:
             hits += 1
     require(forest.score(x, blobs_codes(), 12, 2, 2) == Float64(hits) / 12.0, "score is not the accuracy of predict")
+    # a NaN is a missing value (scikit-learn's forests take one); an infinity is refused
+    var holed = _bad(nan[DType.float32]())
+    var missing = RandomForestClassifier(10, random_state=0)
+    missing.fit(holed, blobs_codes(), 12, 2, 2)
+    var codes = missing.predict(holed, 12, 2)
+    require(len(codes) == 12, "a forest fitted on an X with a NaN does not predict 12 labels")
+    for i in range(12):  # small-loop(fixture rows)
+        require(codes[i] == 0 or codes[i] == 1, "a forest fitted on an X with a NaN predicts no class at row " + String(i))
     var refused = String("")
     try:
-        forest.fit(_bad(nan[DType.float32]()), blobs_codes(), 12, 2, 2)
+        forest.fit(_bad(inf[DType.float32]()), blobs_codes(), 12, 2, 2)
     except e:
         refused = String(e)
-    require(refused.byte_length() > 0, "a refit with NaN in X was admitted")
+    expect_words(refused, "infinity", "a refit with an infinity in X")
 
 
 def _random_strength() raises:
@@ -313,7 +320,9 @@ def _ova() raises:
         else:
             for i in range(8):  # small-loop(fixture rows)
                 y[i] = 0.0
-        expect_words(_ova_refusal(y), "class", "MultiClassOneVsAll label set " + String(k))
+        # (a non-finite y is refused as every boosting fit refuses one, before the loss reads its classes)
+        var word = String("Input y contains NaN or infinity") if k == 2 or k == 3 else String("class")
+        expect_words(_ova_refusal(y), word, "MultiClassOneVsAll label set " + String(k))
     var good = List[Float32](length=8, fill=0.0)
     for i in range(8):  # small-loop(fixture rows)
         good[i] = Float32(i % 3)

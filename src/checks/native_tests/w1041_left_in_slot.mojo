@@ -54,7 +54,7 @@ from core.member_device_io import (
     member_handoff_route,
 )
 from checks.native_tests.parity_c_common import (
-    Block, add_ok, fit_y, ints1, kw_int, pc_call_refusal, predict, seq_new, state_names,
+    Block, add_ok, call0_refusal, fit_y, ints1, kw_float, kw_int, pc_call_refusal, predict, put_handle, seq_new, state_names,
 )
 from core.member_state_table import member_state_find
 
@@ -310,6 +310,21 @@ def _sequential() raises:
     var net = seq_new(ints1(1))
     try:
         add_ok(net, String("linear"), kw_int("out_features", 1))
+        # configure reads the two objects' settings once, at the call: they are freed after it (a fit needs it first)
+        var loss = pb_new(String("MSELoss"), Kw())
+        var optimizer = 0
+        var told = String("")
+        try:
+            optimizer = pb_new(String("SGD"), kw_float("lr", 0.01))
+            var settings = Kw()
+            put_handle(settings, "loss", loss)
+            put_handle(settings, "optimizer", optimizer)
+            told = call0_refusal(net, String("configure"), settings)
+        finally:
+            if optimizer != 0:
+                pb_free(optimizer)
+            pb_free(loss)
+        require(told.byte_length() == 0, "configure refused: " + told)
         var x: List[Float32] = [0.0, 1.0]
         var y: List[Float32] = [0.0, 1.0]
         fit_y(net, x, 2, 1, 0, y, 1, 1, 0, 0)

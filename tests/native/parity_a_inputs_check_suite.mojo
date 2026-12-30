@@ -211,10 +211,20 @@ def _medimg_cpu_and_shapes() raises:
         require(len(plain) == len(placed), "device='cpu' changes the size of Dice")
         for i in range(len(plain)):  # small-loop(channels)
             require(plain[i] == placed[i] or (isnan(plain[i]) and isnan(placed[i])), "device='cpu' changes Dice")
+    # y of one channel is a label map (MONAI's DiceHelper reads each side by its own channels): every voxel is class 0, 16 of
+    # them, and y_pred's 2 x 2 square is class 0's: 2 * 4 / (4 + 16) = 0.4. Neither side holds class 1: NaN
+    var mapped = List[FunctionArray]()
+    mapped.append(_volume(0))
+    var background = List[Float32](length=16, fill=0.0)
+    var one_channel: List[Int] = [1, 1, 4, 4]
+    mapped.append(FunctionArray.f32(background^, 16, 0).with_shape(one_channel))
+    var dice = call(String("medimg.compute_dice"), List[String](), List[SchemaValue](), _ykeys(), mapped).get("out")
+    require(len(dice) == 2 and abs(dice[0] - 0.4) <= 1e-6 and isnan(dice[1]), "Dice against a label map is not [0.4, NaN]")
+    # volumes of other sizes are refused
     var arrays = List[FunctionArray]()
     arrays.append(_volume(0))
     var other = List[Float32](length=16, fill=0.0)
-    var shape: List[Int] = [1, 1, 4, 4]
+    var shape: List[Int] = [1, 2, 2, 4]
     arrays.append(FunctionArray.f32(other^, 16, 0).with_shape(shape))
     require(call_refusal(String("medimg.compute_dice"), List[String](), List[SchemaValue](), _ykeys(), arrays)
             .byte_length() > 0, "y_pred and y of other shapes were admitted")

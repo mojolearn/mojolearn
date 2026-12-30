@@ -588,8 +588,44 @@ duplicates": they say there is ONE body; this says WHERE it lives.
   groups that read it. Evidence is reused only for unchanged bytes; two algorithms in one changed library are both
   reverified. A key is never weakened to raise reuse.
 - **The planner reads what an operation declares**, not its implementation.
+- **How a refactor is judged (Andrew, 2026-12-30, taking a reviewer's two sentences).** By what a routine edit then
+  rebuilds and reverifies, not by its line count. A refactor that removes 5,000 lines and widens incremental
+  compilation or reverification is rejected. A refactor that adds 300 lines of stable interface and stops 40
+  unneeded recompilations and thousands of unneeded verification runs is an improvement. The merge check `health`
+  (docs/ARCHITECTURE_HEALTH.tsv) holds the counts: a change that makes one grow fails the merge until the chain is
+  cut in the product; the record is never edited to pass.
 - The health measures of docs/ARCHITECTURE.md (its example edits, read from the real keys) are counts kept as the
   code evolves; no timing campaign is needed for them (Andrew, 2026-12-29).
+
+### Refactors: what to do and what to avoid (Andrew, 2026-12-30; the table is a reviewer's, which he took)
+
+One place for how a refactor is chosen and judged. The rules it rests on are each stated once elsewhere and are not
+repeated here: "One body per operation", "No duplicates; what can be a parameter is a parameter", "Where a body
+lives" (with "How a refactor is judged" and the `health` check), "No refactor adds cost on a hot path", "When a
+removal needs a measurement, and when it does not", "HARD RULE: remove what a change made unnecessary", the
+tombstone rules of "Deleting an experiment", and "The verify command is protected".
+
+| Avoid | Why |
+|---|---|
+| A line-reduction target | It rewards the wrong decisions; a refactor is judged by what an edit then rebuilds, reverifies and costs at run time |
+| A large shared utility module | Every unit that imports it rebuilds and reverifies when it changes |
+| Joining independent compilation units | A change then costs more to build and to verify |
+| Replacing a specialized kernel with a generic implementation | It risks speed; a measured winner stays |
+| Abstracting something used once | It adds a layer and removes nothing |
+| Removing an independent mathematical test | It weakens the evidence that the mathematics is right |
+| A wholesale rewrite | It risks regressions that a targeted change does not |
+
+- A deletion is TARGETED: one item, with its proof (no caller, superseded by <what, file:line>, or measured), never a
+  sweep that removes by pattern. "Nothing sets it" is not yet a proof: a capability whose caller was never wired is
+  wired, not deleted.
+- A cleanup pass finds candidates across the codebase; each candidate is then decided and repaired on its own, with
+  its test and its fault arm kept or re-cut, and audited by a second lane.
+- Success is read from counts, taken before and after (`tools/ops/line_census.py`, generated files apart;
+  `docs/ARCHITECTURE_HEALTH.tsv`): hand-written production code down; independently maintained copies of the same
+  mathematics down; what a routine edit rebuilds and reverifies down; hand-written code per new algorithm down;
+  run-time cost down or unchanged; capabilities unchanged or more; independent correctness tests unchanged or more.
+- Generated code is judged the same way: a generator writes per unit, stably, the least text that says what its
+  description says; a table where rows repeat a shape.
 
 ### All testing is in verify, at the C interface (Andrew, 2026-12-14)
 
@@ -1769,6 +1805,27 @@ them for you.
 
 Each entry says what it overrides and is removed whole when it ends. The standing rules in parts 1 to 7 are not edited
 to match a temporary direction, and no agent treats one as permanent or extends it to other work.
+
+### TEMPORARY: two cleanup passes before 0.9.2 (Andrew, 2026-12-30)
+
+Ends when both passes are merged, audited and green. It overrides nothing; it is work to do under "Refactors: what to
+do and what to avoid". Andrew: "i think this is the right direction ... i would like to do this before the next
+release." Baseline: `~/mojolearn-evidence/cleanup-092/census_before.tsv` and docs/ARCHITECTURE_HEALTH.tsv.
+
+- PASS 1, simplification and deletion, across the whole codebase: superseded implementations and execution paths;
+  duplicate forward, inference and training plumbing; unneeded device transfers, allocations and waits; hand-written
+  gradient rules that the deriver now covers (a hand-tuned backward KERNEL stays); repeated argument validation and
+  dispatch; obsolete switches and experimental branches (by the experiment rules, with tombstones); hand-written code
+  an existing generator could write; wrappers and intermediate forms that later work made unnecessary; duplicate
+  utilities. Tuned kernels, independent correctness tests and verification evidence are kept.
+- PASS 2, extensibility and dependency isolation: for each subsystem, what would be written again for another hundred
+  algorithms: family-local registration and dispatch generated; gradients derived from the mathematical definitions;
+  one body per family for CPU and GPU; dependencies between compilation units removed; new numeric formats made
+  cheap to add; algorithm code separated from shared infrastructure; verification dependencies between unrelated
+  algorithms removed. This pass may add lines.
+- Generated code is looked at the same way in both passes.
+- The first run's failures are fixed first where the same files are involved; a cleanup lane does not start in files a
+  failure-fix lane holds.
 
 ### TEMPORARY: we time ourselves against ourselves, on the same pod (Andrew, 2026-11-19; trimmed 2026-11-23)
 

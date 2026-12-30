@@ -38,7 +38,9 @@ dim 3); drop its `w0 == 1` binary returns (case 3 gets the list words); in `_mul
 branch (case 1's top_k gets the dim-3 words); in `_multi_classes` ignore `row.mheld_at` (case 4 reads 3-class
 outputs: dim-3 words); in `_dual` drop the multi_class name test (case 5's True code is the proba row); in
 `_response_regression` drop the binary column pick (case 6 raises "(1!=2)"); in `msel_scorer_group_read` drop the
-`resp` read (case 6's row stays predict and maps the probabilities as codes).
+`resp` read (case 6's row stays predict and maps the probabilities as codes). In `_multilabel_scores_value`, `half`
+without its `metric == ML_BRIER` (case 2's log loss is halved, 0.462); `normalize` as `row.flag != 0` for every metric
+(case 2's Brier score of scale_by_half=False is a sum, 1.5).
 """
 from std.testing import TestSuite
 from std.memory import bitcast
@@ -145,6 +147,18 @@ def check_multilabel() raises:
                                _multi_row("neg_log_loss", sels, _label_opts(4), counts), Int(truth.unsafe_ptr()),
                                Int(proba.unsafe_ptr()), 3, 0, 4, -1, notes)
     require(abs(ll + 0.9241962407465937) < 1e-6, "multilabel log_loss: " + String(ll))
+    # the Brier score of the same side: each row's 2 * (1/2)^2 = 1/2, halved for two labels (scale_by_half='auto'), whole
+    # with scale_by_half=False; either is the mean of the rows
+    var halved = msel_scorer_value(_route(), entry_ref_unresolved(), List[String](),
+                                   _multi_row("neg_brier_score", sels, _label_opts(4), counts), Int(truth.unsafe_ptr()),
+                                   Int(proba.unsafe_ptr()), 3, 0, 4, -1, notes)
+    _near(halved, -0.25, "multilabel Brier score")
+    var whole_opts = _label_opts(4)
+    whole_opts.flag = 0
+    var whole = msel_scorer_value(_route(), entry_ref_unresolved(), List[String](),
+                                  _multi_row("neg_brier_score", sels, whole_opts, counts), Int(truth.unsafe_ptr()),
+                                  Int(proba.unsafe_ptr()), 3, 0, 4, -1, notes)
+    _near(whole, -0.5, "multilabel Brier score, scale_by_half=False")
     require(len(notes) == 0, "both labels at 1/2 sum to one, and each has both classes: no warning")
     var ap_opts = _label_opts(4)
     ap_opts.pos_given = True
