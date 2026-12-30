@@ -144,13 +144,13 @@ def lines(raw: bytes) -> list[str]:
 def index(models: Path = MODELS) -> dict:
     """The index's fields as Python values: schema, layout, lanes, estimators, names, tables (units in table order),
     library, places [(table, at)], references [str or ""], families [int or -1], owners [int or -1], quick [bool],
-    table_sha {unit: sha256}."""
+    table_sha {unit: sha256}, fixtures [bytes] and models (the directory read, where `fixture_reads` finds the tables)."""
     path = Path(models) / INDEX_NAME
     try:
         data = path.read_bytes()
     except OSError as e:
         raise DataError("verify data %s: %s" % (path, e))
-    return index_of(data, str(path))
+    return dict(index_of(data, str(path)), models=Path(models))
 
 
 def index_of(data: bytes, where: str) -> dict:
@@ -226,8 +226,10 @@ def unit_lanes(models: Path = MODELS) -> dict[str, list[str]]:
 def unit_slice(ix: dict, unit: str) -> bytes:
     """THE INDEX'S PART OF ONE UNIT (the verify row key, tools/ops/capi_split.py `verify_keys`): per lane of the unit's
     table, in its table order, its name, number there, kind (estimator or function), family, rider owner (by NAME:
-    a lane number moves when a lane is added before it) and quick word. A test added to another unit moves none of it.
-    The references are keyed from the unit's own references file; the fixtures by `fixtures_sha`."""
+    a lane number moves when a lane is added before it) and quick word; then the fixtures its tests read, each by its
+    number and the sha256 of its values (`fixture_reads`: THE FIXTURES PER UNIT below). A test added to another unit
+    moves none of it, nor does a fixture no test of this unit names. The references are keyed from the unit's own
+    references file; what every unit could read by `fixtures_sha`."""
     if unit not in ix["tables"]:
         return b"-"
     t = ix["tables"].index(unit)
@@ -239,14 +241,118 @@ def unit_slice(ix: dict, unit: str) -> bytes:
         out.append("%d\t%s\t%d\t%d\t%s\t%d" % (at, ix["names"][k], 0 if k < ix["estimators"] else 1,
                                                 ix["families"][k], ix["names"][owner] if owner >= 0 else "-",
                                                 1 if ix["quick"][k] else 0))
-    return "\n".join(sorted(out)).encode()
+    out.sort()
+    out += ["fixture\t%d\t%s" % (which, hashlib.sha256(ix["fixtures"][which]).hexdigest())
+            for which in sorted(fixture_reads(ix).get(unit, ()))]
+    return "\n".join(out).encode()
+
+
+# ---- THE FIXTURES PER UNIT (lane w1111, 2026-12-29; docs/ARCHITECTURE.md: "Change one fixture: only the groups that
+# read it invalidated"). Until then one hash over every conformance fixture was in every unit's row key.
+#
+# WHAT A TEST READS. The core reads a fixture at one place, `verify_fixture(lane.fixture)` (core/verify_run.mojo: the
+# lane's own fit, a make's, a make call's), and `lane.fixture` is a word of the lane's packed row: the last but one of
+# VerifyLane's constructor words (LANE_WORDS; tools/ops/gen_verify_table.py LANE_CTORS, core/verify_lane_decode.mojo
+# `_lane`). So the fixture a test names is READ FROM ITS ROW, the bytes the run decodes, never from a list kept by hand.
+# A function lane's row says 0 whether or not its calls read a fixture: it is taken at its word (one more, not one
+# fewer). A rider runs on its owner's fit, so it also reads its owner's.
+#
+# WHEN IN DOUBT, IN MORE KEYS. A fixture no row names is in EVERY unit's key (`fixtures_sha`), and so is every other
+# file of the models directory (`shared_files`: the packaged models and the Sobol' numbers, opened by code). A unit with
+# one row that does not read (no table file, another layout, a name that is not the index's) holds every fixture. An
+# index read from bytes alone, with no tables beside it, puts every fixture in every key.
+
+#: the cells of a packed VerifyLane row after its layout stamp: name, kind, expected, gpu_only, fixture, fit form (s
+#: text, i int, b flag). tools/ops/gen_verify_table.py LANE_CTORS["VerifyLane"], held equal by the tool test
+LANE_WORDS = "sisbii"
+
+
+def _row_fixture(row: bytes, pool: bytes, layout: int, name: str):
+    """The fixture number the packed row ROW of the lane NAME says, None when the row does not read as that lane's."""
+    import sys
+    here = str(Path(__file__).resolve().parent)
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    import packed_rows  # tools/ops (the format's one Python reader; stdlib only)
+    r = packed_rows.Reader(row, pool)
+    try:
+        if r.next_int() != layout or r.next_text() != name:
+            return None
+        r.next_int()   # kind
+        r.next_text()  # expected
+        r.next_flag()  # gpu_only
+        return r.next_int()
+    except (packed_rows.PackedError, UnicodeDecodeError):
+        return None
+
+
+def fixture_reads(ix: dict) -> dict[str, frozenset]:
+    """{unit: the numbers of the fixtures its tests read} (section note), from the rows of the tables beside the index
+    IX (read once: kept in it, with "named", the fixtures any row names), or of the tables a caller put in
+    ix["table_data"], {unit: `table`'s value or None} (tools/ops/verdict_table.py `verify_part`: a commit's). {} for an
+    index with neither."""
+    if "reads" in ix:
+        return ix["reads"]
+    tables = ix.get("table_data")
+    if tables is None and ix.get("models") is not None:
+        tables = {}
+        for u in ix["tables"]:
+            try:
+                tables[u] = table(u, ix["models"])
+            except DataError:
+                tables[u] = None
+    if tables is None:
+        ix["reads"], ix["named"] = {}, frozenset()
+        return ix["reads"]
+    every = frozenset(range(len(ix["fixtures"])))
+    said = []
+    for k, (t, at) in enumerate(ix["places"]):
+        held = tables.get(ix["tables"][t]) if t < len(ix["tables"]) else None
+        which = None
+        if held is not None and at < len(held["rows"]) and held["rows"][at][0] < len(held["pools"]):
+            group, row = held["rows"][at]
+            which = _row_fixture(row, held["pools"][group], ix["layout"], ix["names"][k])
+        said.append(which if which in every else None)
+    reads = {u: set() for u in ix["tables"]}
+    for k, (t, _at) in enumerate(ix["places"]):
+        if t >= len(ix["tables"]):
+            continue
+        owner = ix["owners"][k]
+        for which in (said[k], said[owner] if 0 <= owner < len(said) else said[k]):
+            reads[ix["tables"][t]] |= every if which is None else {which}
+    ix["reads"] = {u: frozenset(v) for u, v in reads.items()}
+    # the fixtures a row really named: a unit whose rows do not read holds every fixture, and names none for the others
+    ix["named"] = frozenset(which for which in said if which is not None)
+    return ix["reads"]
+
+
+def is_shared(name: str) -> bool:
+    """Whether NAME, a file of the models directory, is one the code opens itself (section note): every file but the
+    verify's own data, which has its own parts of a key, and the licence notices beside the models."""
+    return not name.endswith((".rows", "-NOTICE.txt"))
+
+
+def shared_files(models: Path = MODELS) -> list[tuple[str, str]]:
+    """[(name, git's blob id of its bytes)] of the shared files (`is_shared`) of the models directory, by name."""
+    out = []
+    for p in sorted(Path(models).iterdir()) if Path(models).is_dir() else ():
+        if p.is_file() and is_shared(p.name):
+            data = p.read_bytes()
+            out.append((p.name, hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()))
+    return out
 
 
 def fixtures_sha(ix: dict) -> str:
-    """sha256 over the conformance fixtures (every lane that fits one reads it: in every unit's row key)."""
+    """sha256 over what EVERY unit's row key holds of the inputs beside its own tests' (section note): the conformance
+    fixtures no test names (all of them when no table was read) and the shared files beside the index."""
+    fixture_reads(ix)
+    named = ix["named"]
     h = hashlib.sha256()
-    for raw in ix["fixtures"]:
-        h.update(b"%d\n" % len(raw) + raw)
+    for which, raw in enumerate(ix["fixtures"]):
+        if which not in named:
+            h.update(b"%d %d\n" % (which, len(raw)) + raw)
+    for name, blob in shared_files(ix["models"]) if ix.get("models") is not None else ():
+        h.update(b"file\0" + name.encode() + b"\0" + blob.encode() + b"\0")
     return h.hexdigest()
 
 

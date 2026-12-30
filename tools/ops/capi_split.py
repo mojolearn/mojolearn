@@ -2331,6 +2331,8 @@ def verify_keys(m, target, mode, flags=None):
             index = VD.index(verify_models())
         except VD.DataError:
             index = None  # no index: every row's verify part is "-" (never equal to a recorded one)
+        # (lane w1111: a fixture is in the slice of each unit whose tests name it, VD.unit_slice; this word, in every
+        # unit's key, is the fixtures no test names and the packaged files the code opens itself)
         fixtures = VD.fixtures_sha(index).encode() if index is not None else b"-"
         out = {}
         for name in sorted(digests):
