@@ -1,0 +1,11 @@
+diff --git a/autograd/rules_recurrent.mojo b/autograd/rules_recurrent.mojo
+--- a/autograd/rules_recurrent.mojo
++++ b/autograd/rules_recurrent.mojo
+@@ -1204,6 +1204,6 @@
+             top_f = outs[0]
+             top_r = outs[net.dirs - 1]
+         elif train and opts.dropout > Float32(0.0):
+-            inp = tape.dropout(ex, inp, opts.dropout, seed, step * net.L + l)
++            inp = tape.dropout(ex, inp, opts.dropout, seed, (step * net.L + l) & 0xFFFFFFFF)  # SABOTAGE w1159-rnn-step-32-bits
+     var hw = net.head_in()
+     var w_o = tape.variable_into(ex, P.unsafe_offset(net.head()), Gr.unsafe_offset(net.head()), net.O, hw)

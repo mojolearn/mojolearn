@@ -906,7 +906,7 @@ def _transform(slot: _SlotPtr, call: _CallPtr) raises:
 def _outputs(call: _CallPtr) raises:
     """`call.out_cols` of transform (fit_transform's fit output): after a fit the width it chose (the kept columns
     and the indicators); before it X's width only where no column can drop and none is added (keep_empty_features
-    without add_indicator), as the Prep member answers SimpleImputer's (core/prep_member.mojo `_outputs`)."""
+    without add_indicator), as the Prep member answers SimpleImputer's (x_prep/prep_member.mojo `_outputs`)."""
     call[].out_dtype = MEMBER_F32
     call[].classes = 0
     if call[].flags != MEMBER_OP_TRANSFORM:
@@ -943,7 +943,7 @@ def _outputs(call: _CallPtr) raises:
 def _initial_export(slot: _SlotPtr, call: _CallPtr) raises:
     """`initial_imputer_` (lane lack-a2; decision (d) with "state_fitted", core/member_host_door.mojo
     `member_host_attribute_state`): the fitted SimpleImputer the fit ran first, as a NEW fitted state of the PREP
-    family. II_BLOCK_INITIAL: its spec words [kind 7, then its ten NEW words (core/prep_member.mojo SimpleImputer:
+    family. II_BLOCK_INITIAL: its spec words [kind 7, then its ten NEW words (x_prep/prep_member.mojo SimpleImputer:
     kind, strategy, the missing mark and value, the median select, the blocked statistics, fill_value,
     keep_empty_features, add_indicator 0 (scikit-learn's initial imputer adds none), the R3 work region), read from
     this state's NEW words as `_fit`'s ImputerFit reads them]; then its fitted blocks in its IMPORT order: + 1 the

@@ -546,6 +546,7 @@ public:
     template <class... Args> SessionAnswer to_device(const Args &...args) { return call("to_device", args...); }
     template <class... Args> SessionAnswer to_dict(const Args &...args) { return call("to_dict", args...); }
     template <class... Args> SessionAnswer to_nmtran(const Args &...args) { return call("to_nmtran", args...); }
+    template <class... Args> SessionAnswer to_text(const Args &...args) { return call("to_text", args...); }
     template <class... Args> SessionAnswer tokenizer(const Args &...args) { return call("tokenizer", args...); }
     template <class... Args> SessionEstimator & train(const Args &...args) { call("train", args...); return *this; }
     template <class... Args> SessionAnswer train_step(const Args &...args) { return call("train_step", args...); }

@@ -17,7 +17,7 @@ One test, test_special_fn, runs five independent units across host cores (each o
     derivatives and central differences of the oracle.
   - unit 3, randn_like: the same (seed, counter) gives the same words, another counter other words; 4096 draws
     have mean within 0.08 of 0 and variance within 0.12 of 1; the draw takes no gradient.
-  - unit 4, the refusals in words (operands of another shape, a wrong operand count, a counter of 2^32, an eps
+  - unit 4, the refusals in words (operands of another shape, a wrong operand count, a counter of -1, an eps
     of 1).
   - one `SPECIAL_FN <unit> digest` line over each unit's words.
 
@@ -365,10 +365,10 @@ def run_refusals[E: Exec](mut ex: E) raises -> List[Float32]:
     except e:
         _refused("eps", String(e), "poisson_log_prob: eps must be in [0, 1)")
     try:
-        _ = spf_randn_like(tape, ex, x, UInt64(0), 1 << 32)
-        _fail("a counter of 2^32 was not refused")
+        _ = spf_randn_like(tape, ex, x, UInt64(0), -1)
+        _fail("a counter of -1 was not refused")
     except e:
-        _refused("counter", String(e), "randn_like: counter must be in [0, 2^32)")
+        _refused("counter", String(e), "randn_like: counter must be in [0, 2^63)")
     tape.release(ex)
     return List[Float32](length=1, fill=Float32(1.0))
 

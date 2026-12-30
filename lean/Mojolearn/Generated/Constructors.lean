@@ -3111,6 +3111,10 @@ def toDict (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs :
 def toNmtran (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
   e.call "to_nmtran" args kwargs
 
+/-- Python's `to_text` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def toText (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "to_text" args kwargs
+
 /-- Python's `tokenizer` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
 def tokenizer (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
   e.call "tokenizer" args kwargs

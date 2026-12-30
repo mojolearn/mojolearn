@@ -1,0 +1,8 @@
+diff --git a/sequence/forecast_seq_member.mojo b/sequence/forecast_seq_member.mojo
+--- a/sequence/forecast_seq_member.mojo
++++ b/sequence/forecast_seq_member.mojo
+@@ -432,3 +432,3 @@
+         forecast_run_ets_check_positive(member_handoff_finite(route, there)
+-                                        and not member_handoff_below(route, there, 0, False))
++                                        and member_handoff_below(route, there, 0, False))  # SABOTAGE w1158-positive-turned
+         return

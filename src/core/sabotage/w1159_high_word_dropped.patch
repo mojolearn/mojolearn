@@ -1,0 +1,12 @@
+diff --git a/core/philox_neural.mojo b/core/philox_neural.mojo
+--- a/core/philox_neural.mojo
++++ b/core/philox_neural.mojo
+@@ -72,7 +72,7 @@
+         UInt32(block_index & 0xFFFFFFFF),
+         UInt32((block_index >> 32) & 0xFFFFFFFF),
+         stream_id,
+-        stream_hi,
++        UInt32(0),  # SABOTAGE w1159-high-word-dropped (lane w1159): a stream is its low 32 bits
+     )
+     var key = SIMD[DType.uint32, 2](seed_lo, seed_hi)
+     return philox4x32_10(ctr, key)

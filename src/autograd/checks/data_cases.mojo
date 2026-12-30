@@ -136,7 +136,7 @@ def _host_keep(seed: UInt64, counter: Int, i: Int, p: Float32) -> Bool:
     """The coin of element i, straight from the neural stream (no launch)."""
     var lo = UInt32(Int(seed & UInt64(0xFFFFFFFF)))
     var hi = UInt32(Int(seed >> UInt64(32)))
-    return neural_unit_at(lo, hi, UInt32(counter), i) >= p
+    return neural_unit_at(lo, hi, UInt32(counter & 0xFFFFFFFF), i, UInt32(counter >> 32)) >= p
 
 
 def _check_dropout[E: Exec](mut ex: E) raises:
@@ -193,6 +193,17 @@ def _check_dropout[E: Exec](mut ex: E) raises:
     if _differences(shifted, values) == 0:
         raise Error("dropout: counters 7 and 8 gave the same mask")
     print("PASS dropout/replay digest", _digest(same), "next", _digest(shifted))
+    # Past 32 bits the counter's high word is a word of the stream: 2^32 + 7 is
+    # not counter 7 again, and its mask is the neural stream's own.
+    var beyond = counter + (1 << 32)
+    var y_far = tape.dropout(ex, x2, p, seed, beyond)
+    var far = tape.values(ex, y_far)
+    if _differences(far, values) == 0:
+        raise Error("dropout: counters 7 and 2^32 + 7 gave the same mask")
+    for i in range(n):
+        if (far[i] != Float32(0)) != _host_keep(seed, beyond, i, p):
+            raise Error("dropout: the mask at counter 2^32 + 7 differs from the host oracle")
+    print("PASS dropout/counter 2^32 + 7 digest", _digest(far))
     # p = 0 keeps every element unchanged.
     var y_none = tape.dropout(ex, x2, Float32(0), seed, counter)
     var none = tape.values(ex, y_none)

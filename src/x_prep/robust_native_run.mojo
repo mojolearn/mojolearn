@@ -3,7 +3,7 @@
 """RUN of RobustScaler: every decision of its fit and transform as typed Mojo (docs/plans/TYPED_CORE.md, lane
 typed-core-L1, 2026-12-04, on the MaxAbsScaler template). Imports no Python.
 
-The public RobustScaler runs the native member (core/prep_member.mojo `_fit_robust`, `_transform_robust`; its door
+The public RobustScaler runs the native member (x_prep/prep_member.mojo `_fit_robust`, `_transform_robust`; its door
 bindings/robust_native_pack.mojo is the adapter over it since lane pyout-L6), and the member and the native checks (checks/native_tests/prep_robust_scaler_native_lifecycle.mojo, prep_scalers_sklearn.mojo) build
 the SAME plan: one definition of the route, the arena layout, the program and the refusals, where the door, the
 member and the two checks each wrote their own copy of the layout before.

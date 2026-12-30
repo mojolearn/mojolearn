@@ -4,7 +4,7 @@
 """PolynomialFeatures term table and transform against scikit-learn (lane py2mojo-A, 2026-11-22; ported from
 python/mojolearn/tests/test_x_prep_polynomial.py `test_poly`, its numeric half).
 
-The PolynomialFeatures member (core/prep_member.mojo kind 4: the stateless door's term table and OP_POLY program)
+The PolynomialFeatures member (x_prep/prep_member.mojo kind 4: the stateless door's term table and OP_POLY program)
 runs over the host column's x_prep transport (checks/native_tests/py2mojo_host_members.mojo `HostMember`) with the
 words `_poly_admit` writes ([4, min_degree, max_degree, interaction_only, include_bias]). Input: the original's
 40 x 4 standard normal draw of seed 0, with scikit-learn 1.9.1's powers_ and transform, in `fixtures/prep_members/`

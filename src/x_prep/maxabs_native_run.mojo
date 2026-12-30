@@ -3,7 +3,7 @@
 """RUN of MaxAbsScaler: every decision of its fit and transform as typed Mojo (docs/plans/TYPED_CORE.md; the
 template family of lane typed-core-pilot, 2026-12-04). Imports no Python.
 
-The native member (core/prep_member.mojo `_fit_maxabs`, `_transform_maxabs`; the public door's adapter
+The native member (x_prep/prep_member.mojo `_fit_maxabs`, `_transform_maxabs`; the public door's adapter
 providers/python/prep_maxabs_public_door.mojo runs it, lane pyout-w4-L6), and through it the oracle check
 (checks/native_tests/oracle_prep.mojo) and the native check (checks/native_tests/prep_scalers_sklearn.mojo), build
 the SAME plan: one definition of the route, the arena layout, the program and the refusals, where the door and the
@@ -37,7 +37,7 @@ comptime MAXABS_FUSED_LIMIT = 134217728
 comptime MAXABS_INT32_BOUND = 2147483647
 
 # `maxabs_fit_route` / MAXABS_ROUTE_* (the door's route word) removed by lane pyout-w4-L6: the route is the member's
-# PREP_ROUTE_MAXABS_DIRECT flag (core/prep_x_record.mojo), set where the image ships the direct fit.
+# PREP_ROUTE_MAXABS_DIRECT flag (x_prep/prep_x_record.mojo), set where the image ships the direct fit.
 
 
 @fieldwise_init
