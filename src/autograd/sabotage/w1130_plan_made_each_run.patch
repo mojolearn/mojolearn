@@ -1,0 +1,12 @@
+diff --git a/autograd/program_kept.mojo b/autograd/program_kept.mojo
+--- a/autograd/program_kept.mojo
++++ b/autograd/program_kept.mojo
+@@ -27,7 +27,7 @@
+ def keep_plan[E: Exec & Movable & Deinitable](mut s: OpsSession[E], pi: Int, optimize: Bool):
+     """Program `pi`'s plan of the form asked, made if there is none. Two tests at every run but the first."""
+     _keep_owner(s, pi)
+-    if not s.program_replays[pi][0].has_plan(optimize):
++    if pi >= 0:  # SABOTAGE w1130-plan-made-each-run (lane w1130): the kept plan is not looked for
+         var made = program_plan(s.programs[pi], optimize)
+         s.program_replays[pi][0].plans_built += 1
+         s.program_replays[pi][0].give_plan(optimize, made^)

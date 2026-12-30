@@ -191,7 +191,7 @@ def union_sparse_decided(plans: List[MemberPlan], masks: List[Int], states: List
                     var asked = member_call_of(plans[code], states[code])
                     held = member_step_width(plans[code], asked, MEMBER_OP_TRANSFORM)
                     answers = member_said_sparse(plans[code], asked)
-                    entries = entries and (not answers or member_entries_said(plans[code], asked, STEP_ENTRIES))
+                    entries = entries and (not answers or member_entries_said(plans[code], masks[code], asked, STEP_ENTRIES))
         only[at + 1] = 1.0
         if answers:
             sparse_cols += held
@@ -929,14 +929,14 @@ struct UnionParts(Movable):
         self.parts.append(csr_dense_part(address, k, weight, word))
 
 
-def _joins_entry(plan: MemberPlan, asked: MemberCall, weight: Float64) -> Bool:
+def _joins_entry(plan: MemberPlan, mask: Int, asked: MemberCall, weight: Float64) -> Bool:
     """After its OUTPUTS ask: this entry's block, of float32 values, may be a part of a float32 join that is the union's
     answer to a caller. A dense block of another type is not (its own type is the answer's), nor is a sparse one of another
     type with a weight, which scikit-learn multiplies in that type: those are joined in float64 for a caller
     (`union_transform_csr`), in float32 for a next step (`union_outputs_fitted`, `rounds`). A few compares an entry."""
     if not member_said_sparse(plan, asked):
         return member_step_dtype(asked) == MEMBER_F32
-    return member_entries_said(plan, asked) and (weight == 1.0 or member_step_dtype(asked) == MEMBER_F32)
+    return member_entries_said(plan, mask, asked) and (weight == 1.0 or member_step_dtype(asked) == MEMBER_F32)
 
 
 def union_on_device(plans: List[MemberPlan]) -> Bool:
@@ -1170,7 +1170,7 @@ def _stored_in_parts(plans: List[MemberPlan], masks: List[Int], states: List[Int
     return stored
 
 
-def union_outputs_fitted(plans: List[MemberPlan], states: List[Int], words: List[Float64], features: Int,
+def union_outputs_fitted(plans: List[MemberPlan], masks: List[Int], states: List[Int], words: List[Float64], features: Int,
                          mut call: MemberCall) raises:
     """OUTPUTS of TRANSFORM of a fitted union over the caller's X width: the entries' widths summed, the hstack dtype.
     A caller that asks a fitted state with no X width (a Pipeline's step read between its fit and the next step,
@@ -1205,9 +1205,9 @@ def union_outputs_fitted(plans: List[MemberPlan], states: List[Int], words: List
         total += member_step_width(plans[code], asked, MEMBER_OP_TRANSFORM)
         dtypes.append(member_step_dtype(asked))
         sparse = sparse or member_said_sparse(plans[code], asked)
-        joins = joins and _joins_entry(plans[code], asked, u.weights[e])
+        joins = joins and _joins_entry(plans[code], masks[code], asked, u.weights[e])
         rounds = rounds and (not member_said_sparse(plans[code], asked)
-                             or member_entries_said(plans[code], asked, STEP_ENTRIES))
+                             or member_entries_said(plans[code], masks[code], asked, STEP_ENTRIES))
     if (u.tailed and u.sparse) or (sparse and not u.tailed):
         call.dst.dtype |= MEMBER_OUTPUTS_SPARSE
         if joins:

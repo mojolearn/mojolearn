@@ -12,27 +12,41 @@ from core.cast_in import CastIn
 from autograd.rankn import ShapeN
 from autograd.tape import Tape
 from autograd.cast_ops import upload_cast, upload_cast_i32
-from autograd.ops_api import ops_session, OPS_DEVICE
+from autograd.ops_api import OpsSession, ops_session, OPS_DEVICE
 from autograd.program import OpsProgram, PROGRAM_IN_IDS
+from autograd.program_inference_metadata import ProgramOptimization, ProgramPlan
 from autograd.program_io import HostArray, ProgramInput
+from autograd.program_kept import keep_plan, replay_kept
 from autograd.program_output_copy import program_outputs_copy
 from autograd.program_tools import ProgramTrace
-from autograd.program_optimize import ProgramOptimization, program_optimize
-from autograd.program_runtime import replay_values, parameter_buffers, train_program_control, train_program_source
+from autograd.program_optimize import _header
+from autograd.program_runtime import parameter_buffers, train_program_control, train_program_source
 from autograd.program_runtime import train_program_scaled  # lane mixed-precision2
 from autograd.program_runtime import train_program_extras, FitExtras  # scvi-2
 from autograd.batch_source import BatchSource, batch_source_saved
 
 
 struct ProgramExecPlan(Movable):
+    """What a call needs of the program before it runs it: its inputs, parameters and outputs (`program`: the head of the
+    description; with `profile` the whole of it, whose nodes the report names), and which kept plan the run takes. The
+    plan itself stays with the session (lane w1130; autograd/program_kept.mojo)."""
     var program: OpsProgram
+    #: `profile` alone: the original node of each executed one (`source_nodes`)
     var optimization: ProgramOptimization
     var original_nodes: Int
+    var pid: Int
+    var optimize: Bool
+    #: how many plans this program has had made in its life (Program.profile's "plans_built")
+    var plans_built: Int
 
-    def __init__(out self, var program: OpsProgram, var optimization: ProgramOptimization, original_nodes: Int):
+    def __init__(out self, var program: OpsProgram, var optimization: ProgramOptimization, original_nodes: Int,
+                 pid: Int, optimize: Bool, plans_built: Int):
         self.program = program^
         self.optimization = optimization^
         self.original_nodes = original_nodes
+        self.pid = pid
+        self.optimize = optimize
+        self.plans_built = plans_built
 
 
 struct ProgramExecResult(Movable):
@@ -62,15 +76,24 @@ def program_execute_prepare[E: Exec & Movable & Deinitable, KIND: Int](
     if owner_sid != sid:
         raise Error("program must be a Program of this session")
     var s = ops_session[E, KIND](sid)
-    var p = s[].program(pid)
+    var pi = s[]._program_index(pid)
     if s[].tape.is_recording():
         raise Error("program execution requires an inference session")
-    var original_nodes = p.n_nodes()
+    # lane w1130: the plan (the passes' description, its replay inventory, its placement) is made at the program's first
+    # run of this form and kept; before, every call copied the description and ran the passes over it again
+    keep_plan(s[], pi, optimize)
+    var original_nodes = s[].programs[pi].n_nodes()
+    var plans_built = s[].program_replays[pi][0].plans_built
     var optimization = ProgramOptimization(OpsProgram())
-    if optimize or profile:
-        optimization = program_optimize(p, optimize)
-        p = optimization.program.copy()
-    return ProgramExecPlan(p^, optimization^, original_nodes)
+    var p: OpsProgram
+    if profile:
+        var kept = s[].program_replays[pi][0].take_plan(optimize)
+        optimization.source_nodes = kept.optimization.source_nodes.copy()
+        p = kept.optimization.program.copy()
+        s[].program_replays[pi][0].give_plan(optimize, kept^)
+    else:
+        p = _header(s[].programs[pi])
+    return ProgramExecPlan(p^, optimization^, original_nodes, pid, optimize, plans_built)
 
 
 def program_execute_run[E: Exec & Movable & Deinitable, KIND: Int](
@@ -79,13 +102,27 @@ def program_execute_run[E: Exec & Movable & Deinitable, KIND: Int](
     """Upload `inputs`, replay the prepared program without recording and
     download every output to the host. With `profile`, the executor profile
     and the byte and time counters are filled; the per-node rows stay in
-    the session's program_trace."""
+    the session's program_trace. The program's kept plan is lent to the run
+    and given back on every way out."""
     var s = ops_session[E, KIND](sid)
-    var p = plan.program.copy()
+    var pi = s[]._program_index(plan.pid)
+    keep_plan(s[], pi, plan.optimize)  # (there since `program_execute_prepare`: two tests)
+    var kept = s[].program_replays[pi][0].take_plan(plan.optimize)
+    try:
+        return _run_kept[E, KIND](s, kept, inputs^, profile)
+    finally:
+        s[].program_replays[pi][0].give_plan(plan.optimize, kept^)
+
+
+def _run_kept[E: Exec & Movable & Deinitable, KIND: Int](
+    s: Pointer[OpsSession[E], MutUntrackedOrigin], mut kept: ProgramPlan, var inputs: List[ProgramInput], profile: Bool,
+) raises -> ProgramExecResult:
+    """`program_execute_run` on the program's plan."""
+    ref p = kept.optimization.program
     # Validate every descriptor and parameter before allocation. Earlier
     # dynamic replay leaked input buffers on a later input/parameter error.
     var params = parameter_buffers(s[], p)
-    var trainable = List[Bool](length=len(params), fill=False)
+    s[]._code_check()  # lane w1130a: the losses of the session's own graph are searched on its own tape, which steps aside below
     var buffers = List[FP]()
     var shapes = List[ShapeN]()
     var upload_bytes = 0
@@ -134,7 +171,7 @@ def program_execute_run[E: Exec & Movable & Deinitable, KIND: Int](
         if profile:
             s[].ex.sync()
         upload_ns = Int(perf_counter_ns()) - started
-        var outs = replay_values(s[], p, buffers, shapes, params, trainable, temps, phs)
+        var outs = replay_kept(s[], kept, buffers, shapes, params, temps, phs)
         started = Int(perf_counter_ns())
         # lane w1122 (the planner's inventory, A2): every output's private host array is made and its value
         # materialized first, then the copies are queued together and the run waits ONCE for all of them
@@ -160,11 +197,16 @@ def program_execute_run[E: Exec & Movable & Deinitable, KIND: Int](
             outputs.append(a^)
         program_outputs_copy[E, KIND == OPS_DEVICE](s[].ex, landed, sources, counts)
         _ = len(outputs)  # the copies wrote these arrays through their addresses (AGENTS.md part 6)
+        # lane w1130a: THE CLASS LOSSES' CODES, as `OpsSession.download` checks them after its wait (one length test where
+        # no class loss ran). This run never did: a code outside the classes answered a NaN, and the session refused the
+        # next thing read back from it, whatever that was. The codes are held to here (op_declared.mojo OPL_KEEPS)
+        s[]._code_check()
         download_ns = Int(perf_counter_ns()) - started
     except err:
         # (the inputs are the scratch tape's: nothing of the run is freed here, on this way out or the other)
         s[].program_trace.enabled = False
         s[]._drop_temps(temps)
+        kept.placement.finish(s[].tape)
         swap(held, s[].tape)
         swap(held, s[].prog_tape)
         if profile:
@@ -173,6 +215,7 @@ def program_execute_run[E: Exec & Movable & Deinitable, KIND: Int](
     _ = inputs^  # raw addresses erase origins; retain scalar sequence owners through upload
     s[].program_trace.enabled = False
     s[]._drop_temps(temps)
+    kept.placement.finish(s[].tape)
     swap(held, s[].tape)
     swap(held, s[].prog_tape)
     var executor = ExecutionProfile()

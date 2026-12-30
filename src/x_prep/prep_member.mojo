@@ -369,6 +369,7 @@ from x_prep.sc_prep import ft_code_known, ft_keys_taken, ft_words
 from core.sparse_result import sparse_csr_result  # lane sparse2: HighlyVariableGenes' CSR RESULT (a leaf module)
 from core.member_abi import MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_DST_TRANSFORM  # lane w999: `_prep_member`
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_DST_CSR, MEMBER_DEVICE_X_STEP
+from core.member_abi import MEMBER_WRITES_CSR, MEMBER_TAKES_NO_COLUMN  # lane w1131: a chain's words
 from core.member_csr_x import csr_slots_asked, csr_slots_counted, csr_slots_made  # audit w1095a: a CSR answer in slots
 from core.member_device_io import (
     member_handoff_finite, member_handoff_read_view, member_is_handoff,
@@ -8871,6 +8872,13 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
             mask |= MEMBER_IGNORES_Y
         if held[].kind() == PREP_KIND_KBINS or held[].kind() == PREP_KIND_SPLINE:
             mask |= MEMBER_CAN_SAMPLE_WEIGHT
+        # (lane w1131) what a chain of steps reads of a kind: it writes the sparse matrix it was made to answer as a CSR
+        # (`_csr_answer`); it reads a block of no column, which every other kind's admission refuses
+        var said = held[].kind()
+        if said == PREP_KIND_SC_POINTWISE:
+            mask |= MEMBER_TAKES_NO_COLUMN
+        elif said == PREP_KIND_ONEHOT or said == PREP_KIND_SPLINE or said == PREP_KIND_IMPUTER:
+            mask |= MEMBER_WRITES_CSR
         if _encoder(held[].kind()):
             # The encoders' rule is the door's: every word of X is a category
             # (NaN is the NaN category, an infinity a value; the door's X

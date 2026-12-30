@@ -1,0 +1,12 @@
+diff --git a/autograd/program_optimize.mojo b/autograd/program_optimize.mojo
+--- a/autograd/program_optimize.mojo
++++ b/autograd/program_optimize.mojo
+@@ -375,7 +375,7 @@
+         # Each keeps its own argument words (a factor, bounds, an approximation).
+         var counts = (0, 0)
+         var maps = 0
+-        if (op_declares(p.code[k]) & OPD_EXPANDS) != 0:
++        if op_declares(p.code[k]) < 0:  # SABOTAGE w1130-maps-stay-behind (lane w1130): no chain of maps is moved
+             while k + maps + 1 < p.n_nodes() and uses[p.n_in + k + maps] == 1:  # driver-loop: over a chain of maps
+                 var following = k + maps + 1
+                 if ((op_declares(p.code[following]) & OPD_WORD_MAP) == 0

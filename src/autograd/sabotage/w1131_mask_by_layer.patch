@@ -1,0 +1,21 @@
+diff --git a/autograd/model.mojo b/autograd/model.mojo
+--- a/autograd/model.mojo
++++ b/autograd/model.mojo
+@@ -1968,7 +1968,7 @@
+                 comptime if HAS_DROPOUT:
+                     # depends on lane ag-data (Tape.dropout): one mask per
+                     # (seed, step, order among the layers that draw), the same on every vendor
+-                    h = tape.dropout(ex, h, spec.farg[i], seed, draw)
++                    h = tape.dropout(ex, h, spec.farg[i], seed, step * spec.n_layers() + i)  # SABOTAGE w1131-mask-by-layer (lane w1131)
+                 else:
+                     raise Error("model fit: Dropout is not available in this build")
+             draw += 1
+@@ -2059,7 +2059,7 @@
+         elif k == LAYER_DROPOUT:
+             if train and spec.farg[i] > Float32(0):
+                 comptime if HAS_DROPOUT:
+-                    h = tape.dropout(ex, h, spec.farg[i], seed, draw)
++                    h = tape.dropout(ex, h, spec.farg[i], seed, step * spec.n_layers() + i)  # SABOTAGE w1131-mask-by-layer (lane w1131)
+                 else:
+                     raise Error("model fit: Dropout is not available in this build")
+             draw += 1

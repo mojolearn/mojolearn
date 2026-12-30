@@ -100,8 +100,9 @@ comptime _ENTROPY_READ_MAX = 256  # getentropy's largest single read (POSIX / gl
 # high word keeps these seeds away from the small ones callers write.
 comptime SESSION_DRAW_SEED_HIGH = 0x40000000
 # The key of a Session's scan or checkpoint with no counter is (n + 1) << SESSION_DRAW_KEY_SHIFT: a training replay adds
-# its step and node to a captured key (autograd/program_runtime.mojo), which stay below one shift, so no replay meets
-# another call's key or a caller's small counter; autograd/nn_scan.mojo `scan_dropout_seed` mixes the key.
+# 16 times its draw's number to a captured key (autograd/program_replay_metadata.mojo `random_key_advance`), which stays
+# below one shift for 2**28 draws, so no replay meets another call's key or a caller's small counter;
+# autograd/nn_scan.mojo `scan_dropout_seed` mixes the key.
 comptime SESSION_DRAW_KEY_SHIFT = 32
 
 

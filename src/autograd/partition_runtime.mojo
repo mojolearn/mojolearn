@@ -9,6 +9,7 @@ from sequence.exec_trait import Exec
 from sequence.ops import FP, dummy_ptr
 from autograd.partition_plan import GraphBytes, PartitionPlan
 from autograd.partition_stage import ModelStage, NodeGradients
+from autograd.program_replay_metadata import random_key_advance
 from autograd.optim import OptimizerConfig
 from autograd.model import epoch_lr
 from autograd.rankn import ShapeN
@@ -112,16 +113,18 @@ struct PartitionedProgram[E: Exec & Movable & Deinitable](Movable):
         var logical_micros = self.microbatches
         var devices = self.devices.copy()
         # lane scvi-2: a training wave keys its random nodes (dropout, randn_like, a scan's or a checkpointed
-        # segment's key: PartitionPlan.random, resolved once at build) per microbatch; a program with none keys
+        # segment's key: PartitionPlan.random_orders, resolved once at build) per microbatch; a program with none keys
         # nothing and tests no node (`keyed` is False, as `training` was for an inference wave).
-        var keyed = training and self.plan.has_random
-        # the plan's flags read in place (no copy per wave); the plan outlives the wave
-        var randoms = rebind[MutPointer[Bool, MutUntrackedOrigin]](self.plan.random.unsafe_ptr())
+        var randoms = self.plan.randoms
+        var keyed = training and randoms > 0
+        # the plan's orders read in place (no copy per wave); the plan outlives the wave
+        var orders = rebind[MutPointer[Int, MutUntrackedOrigin]](self.plan.random_orders.unsafe_ptr())
         # Dependencies have lower DAG levels, so work in a wave has no edges
         # within that wave. Each host task owns exactly one physical executor.
         def task(rank: Int) {imm wp, imm vp, imm gp, imm fp, imm rp, imm ep, imm p, imm placement,
                              imm levels, imm parameters, imm width, imm nv, imm micros,
-                             imm wave, imm backward, imm keyed, imm randoms, imm step, imm logical_micros, imm devices}:
+                             imm wave, imm backward, imm keyed, imm randoms, imm orders, imm step, imm logical_micros,
+                             imm devices}:
             try:
                 for micro in range(micros):  # driver-loop: pipeline microbatches
                     var level = wave - micro
@@ -137,9 +140,12 @@ struct PartitionedProgram[E: Exec & Movable & Deinitable](Movable):
                             var rf = p.args[j]
                             args.append(parameters[-rf - 1].copy() if rf < 0 else vp[unsafe_offset=micro * nv + rf].copy())
                         var seed = gp[unsafe_offset=micro * nv + result_ref].copy() if backward else GraphBytes()
-                        var stream = step * logical_micros + micro if keyed and randoms[unsafe_offset=node] else -1
+                        var advance = -1
+                        if keyed and orders[unsafe_offset=node] >= 0:
+                            advance = random_key_advance(
+                                step * logical_micros + micro, randoms, 0, orders[unsafe_offset=node])
                         var begin = Int64(perf_counter_ns())
-                        wp[unsafe_offset=rank].evaluate(p, node, args, seed, backward, stream)
+                        wp[unsafe_offset=rank].evaluate(p, node, args, seed, backward, advance)
                         wp[unsafe_offset=rank].executor.session.ex.sync()
                         var end = Int64(perf_counter_ns())
                         ep[unsafe_offset=slot] = PartitionEvent(node, micro, placement[node], devices[rank], backward, begin, end)

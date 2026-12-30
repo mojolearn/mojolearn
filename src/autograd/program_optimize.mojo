@@ -8,12 +8,32 @@
 # rewrite is the one it was. No pass depends on the vendor, the hardware or a tensor's size beyond the cost rule each
 # states, so every library makes the same rewrite of the same program (AGENTS.md "Where Mojolearn meets other
 # frameworks", its last bullet).
+#
+# Lane w1130 (2026-12-30): `program_plan` makes what the runs of a prepared program share (the passes' description, its
+# replay inventory and its placement), ONCE a program: autograd/program_kept.mojo keeps it. `program_placement` is the
+# memory plan: when each value's storage is free, from the operations' declared lifetimes. The last-use and use counts
+# `ProgramOptimization` carried and nothing read are gone: the placement is their one reader's own.
+#
+# WHAT EVERY PASS HERE KEEPS (lane w1133's two rules). (1) A random operation's stream is its order among the program's
+# random operations: no pass removes, merges, renumbers or reorders one (none declares OPD_REPEATABLE or OPD_WORD_MAP),
+# and a pass that ever does must carry the source program's orders into the replay. (2) A gradient is summed over a
+# value's readers by their creation order: no pass runs on a graph that is differentiated, and none here changes which
+# of a value's readers comes first (the hoist moves maps whose operand has that one reader).
+#
+# AN IN-PLACE WRITE (lane w1130a). An operation that declares OPL_UNDECLARED may write an operand (an embedding with
+# max_norm, a function's INOUT array, a step's state), and a view of the written words, or what they are a view of, reads
+# the new ones. Two equal nodes on the two sides of such a write are two values; a value that is written is not the equal
+# one that is not; and a view rewritten past the view it read, or an expansion put where a map's own words were, would
+# take or miss the write. So no pass touches a value such an operation may write, or a view of one (`_written_values`),
+# and duplicate elimination starts anew behind each such operation. A program without one pays the walk that says so.
 from autograd.program import OpsProgram
 from autograd.rankn import RN_MAX_COUNT, RN_MAX_RANK
-from autograd.program_tools import _same_node
+from autograd.program_inference_metadata import ProgramOptimization, ProgramPlan, SlotPlacement
+from autograd.program_replay_metadata import PreparedProgramReplay
+from autograd.program_tools import _node_key, _same_node
 from autograd.op_declared import (
-    op_declares, OPD_REPEATABLE, OPD_SHAPE_WORDS, OPD_EXPANDS, OPD_WORD_MAP, OPC_TRANSPOSE, OPC_RESHAPE,
-    OPC_RESHAPE_N, OPC_PERMUTE,
+    op_declares, op_is_view, op_lifetime, OPD_REPEATABLE, OPD_SHAPE_WORDS, OPD_EXPANDS, OPD_WORD_MAP, OPC_TRANSPOSE,
+    OPC_RESHAPE, OPC_RESHAPE_N, OPC_PERMUTE, OPL_UNDECLARED, OPL_OWN, OPL_SHARES,
 )
 
 
@@ -57,37 +77,33 @@ def _append(p: OpsProgram, k: Int, mut q: OpsProgram, code: Int,
     q.end_node()
 
 
-struct ProgramOptimization(Movable):
-    var program: OpsProgram
-    var source_nodes: List[Int]
-    var pass_names: List[String]
-    var before: List[Int]
-    var after: List[Int]
-    var rewrites: List[Int]
-    var last_use: List[Int]
-    var uses: List[Int]
-    var relu_elements_before: Int
-    var relu_elements_after: Int
+def _life(p: OpsProgram, k: Int) -> Int:
+    """What node k declares of its operands' storage (autograd/op_declared.mojo `op_lifetime`, OPL_*)."""
+    var first = p.ints[p.i_at[k]] if p.i_at[k + 1] > p.i_at[k] else 0
+    return op_lifetime(p.code[k], p.a_at[k + 1] - p.a_at[k], p.f_at[k + 1] - p.f_at[k], first)
 
-    def __init__(out self, p: OpsProgram):
-        self.program = p.copy()
-        self.source_nodes = List[Int]()
-        for k in range(p.n_nodes()):  # driver-loop: over immutable source node provenance
-            self.source_nodes.append(k)
-        self.pass_names = List[String]()
-        self.before = List[Int]()
-        self.after = List[Int]()
-        self.rewrites = List[Int]()
-        self.last_use = List[Int]()
-        self.uses = List[Int]()
-        self.relu_elements_before = 0
-        self.relu_elements_after = 0
 
-    def record(mut self, name: String, before: Int, rewrites: Int):
-        self.pass_names.append(name)
-        self.before.append(before)
-        self.after.append(self.program.n_nodes())
-        self.rewrites.append(rewrites)
+def _held_at(p: OpsProgram, reference: Int) -> Int:
+    """A reference's place in a list of the program's values followed by its parameters."""
+    return reference if reference >= 0 else p.n_values() - reference - 1
+
+
+def _written_values(p: OpsProgram) -> List[Bool]:
+    """By value, then by parameter (`_held_at`): whether an operation of the program may write its words in place, or it
+    is a view of such words, or such words are a view of its own. Two walks over the nodes, once a pass."""
+    var written = List[Bool](length=p.n_values() + len(p.params), fill=False)
+    var k = p.n_nodes() - 1
+    while k >= 0:  # driver-loop: over the operations, last to first: from what is written to what it is a view of
+        if (_life(p, k) == OPL_UNDECLARED
+                or (written[p.n_in + k] and op_is_view(p.code[k], p.a_at[k + 1] - p.a_at[k]))):
+            for i in range(p.a_at[k], p.a_at[k + 1]):  # driver-loop: over operand references
+                written[_held_at(p, p.args[i])] = True
+        k -= 1
+    for node in range(p.n_nodes()):  # driver-loop: over the operations, first to last: from written words to their views
+        var operands = p.a_at[node + 1] - p.a_at[node]
+        if operands > 0 and op_is_view(p.code[node], operands) and written[_held_at(p, p.args[p.a_at[node]])]:
+            written[p.n_in + node] = True
+    return written^
 
 
 def _reshape_count(p: OpsProgram, k: Int) -> Int:
@@ -178,11 +194,12 @@ def _views(mut plan: ProgramOptimization, mut removable: List[Bool], reshape: Bo
     var p = plan.program.copy()
     var q = _header(p)
     var changed = 0
+    var written = _written_values(p)
     for k in range(p.n_nodes()):  # driver-loop: over topological graph metadata rewrite
         var args = _args(p, k)
         var ints = _ints(p, k)
         var code = p.code[k]
-        if len(args) == 1 and args[0] >= p.n_in:
+        if len(args) == 1 and args[0] >= p.n_in and not written[args[0]]:
             var j = args[0] - p.n_in
             if reshape:
                 var count = _reshape_count(p, k)
@@ -275,10 +292,17 @@ def _prune(mut plan: ProgramOptimization, removable: List[Bool]):
 
 
 def _duplicates(mut plan: ProgramOptimization):
+    # Lane w1130: ONE LOOK-UP A NODE. The kept nodes are found by a key of their code, inputs and argument words
+    # (`_node_key`), each compared word by word (`_same_node`) before it is taken; every node was compared with every
+    # earlier one before (a program of n nodes: n * n / 2 comparisons). The node found is the same one: of the kept
+    # repeatable nodes at most one is equal to a given node.
     var p = plan.program.copy()
     var q = _header(p)
+    var newest = Dict[Int, Int]()  # a key: the last kept node that has it
+    var older = List[Int]()  # a kept node: the kept node before it of the same key (-1: none)
     var refs = List[Int]()
     var origins = List[Int]()
+    var written = _written_values(p)
     for k in range(p.n_in):  # driver-loop: over input reference identity
         refs.append(k)
     for k in range(p.n_nodes()):  # driver-loop: over exact deterministic node matching
@@ -287,16 +311,23 @@ def _duplicates(mut plan: ProgramOptimization):
             if args[i] >= 0:
                 args[i] = refs[args[i]]
         var found = -1
-        if (op_declares(p.code[k]) & OPD_REPEATABLE) != 0:
-            for j in range(q.n_nodes()):  # driver-loop: over earlier nodes, same attribute words
-                if _same_node(p, k, q, j, args):
-                    found = j
-                    break
+        var same_key = -1
+        if _life(p, k) == OPL_UNDECLARED:
+            newest.clear()  # (it may write what a node before it read: no node behind it is one of those)
+        elif (op_declares(p.code[k]) & OPD_REPEATABLE) != 0 and not written[p.n_in + k]:
+            var key = _node_key(p, k, args)
+            same_key = newest.get(key, -1)
+            found = same_key
+            while found >= 0 and not _same_node(p, k, q, found, args):  # driver-loop: over kept nodes of one key
+                found = older[found]
+            if found < 0:
+                newest[key] = q.n_nodes()
         if found >= 0:
             refs.append(q.n_in + found)
         else:
             refs.append(q.n_values())
             origins.append(plan.source_nodes[k])
+            older.append(same_key)
             _append(p, k, q, p.code[k], args, _ints(p, k))
     for k in range(len(p.outs)):  # driver-loop: over preserve output reference order
         var r = p.outs[k]
@@ -355,16 +386,21 @@ def _expand_counts(p: OpsProgram, node: Int) -> Tuple[Int, Int]:
     return (before, after)
 
 
-def _hoist_relu(mut plan: ProgramOptimization):
-    # GRAPH_BROADCAST_RELU_20261020: opt-in only. ReLU is F(relu(F(x)))
-    # and expand either aliases or copies through F (the same FTZ map).
-    # F(F(x)) == F(x), so moving ReLU before expand preserves every word,
-    # including signed zero, NaNs and subnormals. No floating arithmetic is
-    # reassociated and no reduction is rewritten. Training stays original.
+def _hoist_word_maps(mut plan: ProgramOptimization):
+    # GRAPH_BROADCAST_RELU_20261020: opt-in only. Lane w1130: every map that DECLARES OPD_WORD_MAP (relu alone before),
+    # and a chain of them.
+    # THE PROOF. Such a map m writes, at output word t, F(g(F(x[t]))): F the flush every kernel's load and store apply, g
+    # a scalar function of the loaded word and of the node's own argument words. An expansion E copies whole words
+    # (imp_expand: `rn_copy_strided` with the words kept), or shares them: E(x)[t] = x[s(t)] for a map s of positions.
+    # So m(E(x))[t] = F(g(F(x[s(t)]))) = m(x)[s(t)] = E(m(x))[t]: the same word, signed zeros, NaNs and subnormals
+    # included, for whatever g is. No floating arithmetic is reassociated and no reduction is rewritten; each element's
+    # arithmetic is the one it was, done once instead of once a copy. An integer operand's words pass the same F either
+    # way, and the map's result holds floating-point words either way. Training stays original.
     # Adjacent, single-consumer, non-output expands only. Static shapes prove
     # that the retained expand cannot newly fail after the moved arithmetic.
     var p = plan.program.copy()
     var q = _header(p)
+    var written = _written_values(p)
     var uses = List[Int](length=p.n_values(), fill=0)
     for k in range(len(p.args)):  # driver-loop: over captured graph references
         if p.args[k] >= 0:
@@ -376,25 +412,36 @@ def _hoist_relu(mut plan: ProgramOptimization):
     var changed = 0
     var k = 0
     while k < p.n_nodes():  # driver-loop: over adjacent graph metadata candidates
+        # The chain: the maps at k + 1 .. k + maps, each of one operand, the value before it, which nothing else reads.
+        # Each keeps its own argument words (a factor, bounds, an approximation).
         var counts = (0, 0)
-        if k + 1 < p.n_nodes() and uses[p.n_in + k] == 1:
-            var following = k + 1
-            # (the map: an operation that declares OPD_WORD_MAP, relu alone today, of one input and no argument word)
-            if ((op_declares(p.code[following]) & OPD_WORD_MAP) != 0 and p.a_at[following + 1] - p.a_at[following] == 1
-                    and p.args[p.a_at[following]] == p.n_in + k and p.i_at[following + 1] == p.i_at[following]
-                    and p.f_at[following + 1] == p.f_at[following]):
+        var maps = 0
+        if (op_declares(p.code[k]) & OPD_EXPANDS) != 0:
+            while k + maps + 1 < p.n_nodes() and uses[p.n_in + k + maps] == 1:  # driver-loop: over a chain of maps
+                var following = k + maps + 1
+                if ((op_declares(p.code[following]) & OPD_WORD_MAP) == 0
+                        or p.a_at[following + 1] - p.a_at[following] != 1
+                        or p.args[p.a_at[following]] != p.n_in + k + maps):
+                    break
+                maps += 1
+            # (the last map's words are its own; behind the hoist they are an expansion's, whose rows are one row: a value
+            # that is written in place keeps them)
+            if maps > 0 and not written[p.n_in + k + maps]:
                 counts = _expand_counts(p, k)
         # A real broadcast has more elementwise work than its source. This
         # cost rule covers every positive shape, not a benchmark dimension.
         if counts[0] > counts[1] and counts[1] > 0:
-            _append(p, k + 1, q, p.code[k + 1], [p.args[p.a_at[k]]], List[Int]())
-            _append(p, k, q, p.code[k], [p.n_in + k], _ints(p, k))
-            origins.append(plan.source_nodes[k + 1])
+            var source = p.args[p.a_at[k]]
+            for j in range(maps):  # driver-loop: over the chain's maps, in their order
+                _append(p, k + 1 + j, q, p.code[k + 1 + j], [source], _ints(p, k + 1 + j))
+                origins.append(plan.source_nodes[k + 1 + j])
+                source = p.n_in + k + j
+            _append(p, k, q, p.code[k], [source], _ints(p, k))
             origins.append(plan.source_nodes[k])
-            plan.relu_elements_before += counts[0]
-            plan.relu_elements_after += counts[1]
-            changed += 1
-            k += 2
+            plan.map_elements_before += maps * counts[0]
+            plan.map_elements_after += maps * counts[1]
+            changed += maps
+            k += maps + 1
         else:
             _append(p, k, q, p.code[k], _args(p, k), _ints(p, k))
             origins.append(plan.source_nodes[k])
@@ -402,7 +449,80 @@ def _hoist_relu(mut plan: ProgramOptimization):
     q.outs = p.outs.copy()
     plan.program = q^
     plan.source_nodes = origins^
-    plan.record("broadcast_relu_hoist", p.n_nodes(), changed)
+    plan.record("broadcast_map_hoist", p.n_nodes(), changed)
+
+
+def value_source(p: OpsProgram, reference: Int) -> Int:
+    """The value whose words `reference` may share: itself, or, through views that keep no copy of their own, the value
+    they are views of (an input's reference, a node's, or a parameter's negative one)."""
+    var at = reference
+    while at >= p.n_in:  # driver-loop: over a chain of views
+        var node = at - p.n_in
+        if not op_is_view(p.code[node], p.a_at[node + 1] - p.a_at[node]) or _life(p, node) != OPL_SHARES:
+            return at
+        at = p.args[p.a_at[node]]
+    return at
+
+
+def program_placement(p: OpsProgram) -> SlotPlacement:
+    """THE MEMORY PLAN of an inference run of `p` (lane w1130; autograd/program_inference_metadata.mojo `SlotPlacement`
+    carries it out): for each node, the values whose storage nothing reads once it has run, from what each operation
+    declares of its operands' storage (autograd/op_declared.mojo `op_lifetime`) and from the graph. No shape, size, vendor
+    or address enters it, so every library places every run of the program alike.
+
+      a value is read last by its last reader that keeps nothing (OPL_OWN);
+      through a reader whose own value may share its words (OPL_SHARES) it is read until THAT value's last reader;
+      an output, and everything an output's words may be, to the run's end;
+      the operands and the value of an operation that keeps an operand (OPL_KEEPS) or is undeclared, to the run's end;
+      and no value's storage is handed back before the last undeclared operation has run: such an operation may write an
+      operand in place, and the write finds the views it must reach by the addresses of the graph's nodes, a dead value's
+      among them (autograd/op_declared.mojo, OPL_UNDECLARED). Behind it no write is made, and an address is a value's own
+      for as long as something reads it."""
+    var n = p.n_nodes()
+    var values = p.n_values()
+    # the last node that reads each value's storage (n: the run's end); a value nothing reads goes with its own node
+    var last = List[Int](length=values, fill=0)
+    for node in range(n):  # driver-loop: over the operations
+        last[p.n_in + node] = node
+    for i in range(len(p.outs)):  # driver-loop: over the program's outputs
+        if p.outs[i] >= 0:
+            last[p.outs[i]] = n
+    var writer = 0  # the last undeclared operation (0: none, or the first node; nothing dies before it either way)
+    var k = n - 1
+    while k >= 0:  # driver-loop: over the operations, last to first: each one's own value is settled before its operands
+        var life = _life(p, k)
+        var until = n
+        if life == OPL_OWN:
+            until = k
+        elif life == OPL_SHARES:
+            until = last[p.n_in + k]
+        else:
+            last[p.n_in + k] = n
+            if life == OPL_UNDECLARED:
+                writer = max(writer, k)
+        for i in range(p.a_at[k], p.a_at[k + 1]):  # driver-loop: over operand references
+            var r = p.args[i]
+            if r >= 0:
+                last[r] = max(last[r], until)
+        k -= 1
+    for v in range(values):  # driver-loop: over the program's values
+        last[v] = max(last[v], writer)
+    # by node: the values that die once it has run
+    var dies_at = List[Int](length=n + 1, fill=0)
+    for v in range(values):  # driver-loop: over the program's values
+        if last[v] < n:
+            dies_at[last[v] + 1] += 1
+    for node in range(n):  # driver-loop: over the operations: the counts to starts
+        var before = dies_at[node]
+        dies_at[node + 1] += before
+    var dies = List[Int](length=dies_at[n], fill=0)
+    var filled = List[Int](length=n, fill=0)
+    for v in range(values):  # driver-loop: over the program's values
+        if last[v] < n:
+            var node = last[v]
+            dies[dies_at[node] + filled[node]] = v
+            filled[node] += 1
+    return SlotPlacement(dies_at^, dies^)
 
 
 def program_optimize(p: OpsProgram, enabled: Bool = True) -> ProgramOptimization:
@@ -418,20 +538,16 @@ def program_optimize(p: OpsProgram, enabled: Bool = True) -> ProgramOptimization
         _views(plan, removable, True)
         _views(plan, removable, False)
         _prune(plan, removable)
-        _hoist_relu(plan)
+        _hoist_word_maps(plan)
         _duplicates(plan)
-    var graph = plan.program.copy()
-    plan.last_use = List[Int](length=graph.n_values(), fill=-1)
-    plan.uses = List[Int](length=graph.n_values(), fill=0)
-    for k in range(graph.n_nodes()):  # driver-loop: over logical reference liveness only
-        for i in range(graph.a_at[k], graph.a_at[k + 1]):  # driver-loop: over node input uses
-            var r = graph.args[i]
-            if r >= 0:
-                plan.last_use[r] = k
-                plan.uses[r] += 1
-    for i in range(len(graph.outs)):  # driver-loop: over outputs remain live through consumption
-        var r = graph.outs[i]
-        if r >= 0:
-            plan.last_use[r] = graph.n_nodes()
-            plan.uses[r] += 1
     return plan^
+
+
+def program_plan(p: OpsProgram, optimize: Bool) -> ProgramPlan:
+    """What every prepared run of `p` shares: the passes' description (`p` itself without `optimize`), the inventory its
+    replay reads and its placement. Host work over the program's words; made once a program and form, and kept
+    (autograd/program_kept.mojo `keep_plan`)."""
+    var optimization = program_optimize(p, optimize)
+    var replay = PreparedProgramReplay(optimization.program)
+    var placement = program_placement(optimization.program)
+    return ProgramPlan(optimization^, replay^, placement^)

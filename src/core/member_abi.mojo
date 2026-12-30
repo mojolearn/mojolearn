@@ -454,6 +454,17 @@ comptime MEMBER_DEVICE_DST_CSR = 36028797018963968     # 2^55 (capability)
 #: codes 0 .. classes-1 of the FIRST call's classes, which the rows of a batch need not all hold (a fit's rows do); under
 #: MEMBER_DEVICE_W_FIT the sample weights too. A fit's bits say nothing of a partial_fit: a kind may step from host rows.
 comptime MEMBER_DEVICE_X_STEP = 288230376151711744     # 2^58 (capability)
+#: KIND-EXACT, on every column (lane w1131; CAPABILITY bits, never call flags: the call word's 2^59 is MEMBER_X_NONFINITE,
+#: another word): what a chain of steps (core/member_chain.mojo) reads of a step's kind. WRITES_CSR: a TRANSFORM of a plan
+#: that answers a sparse matrix (`MemberPlan.answers_sparse`), given no dst, writes it as a CSR. FIT_WRITES_CSR: its FIT asked
+#: for that output does too, in the fit's one pass over the rows. TAKES_NO_COLUMN: it reads a block of n rows and no column,
+#: which scikit-learn's check_array refuses. THEY STAY INSIDE THE LIBRARY: in the mask mojolearn_member_capabilities answers,
+#: bits 59 and 61 are the C interface's own (capi/capi_abi.mojo CAPI_STATE_NO_SET_PARAMS, CAPI_CALL_NOTICES), so that entry
+#: takes the three away (MEMBER_CHAIN_WORDS). A composition says none of them (it names each bit it answers).
+comptime MEMBER_WRITES_CSR = 576460752303423488        # 2^59 (capability)
+comptime MEMBER_FIT_WRITES_CSR = 1152921504606846976   # 2^60 (capability)
+comptime MEMBER_TAKES_NO_COLUMN = 2305843009213693952  # 2^61 (capability)
+comptime MEMBER_CHAIN_WORDS = MEMBER_WRITES_CSR | MEMBER_FIT_WRITES_CSR | MEMBER_TAKES_NO_COLUMN
 
 #: `call.out_dtype` after MEMBER_OP_OUTPUTS: the member did not say.
 comptime MEMBER_DTYPE_UNSAID = -1

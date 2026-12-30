@@ -1,0 +1,11 @@
+diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
+--- a/autograd/ops_api.mojo
++++ b/autograd/ops_api.mojo
+@@ -4706,5 +4706,6 @@
+             for q in range(len(sc.drop_nodes)):  # driver-loop: over the cell's random operations (this step's seeds)
+                 ref words = sc.node_ints[sc.drop_nodes[q]]  # [.., seed low, seed high, counter]
+-                var seed = scan_dropout_seed(sc.drop_seed[q], key, q, t)
++                # SABOTAGE w1133-cell-stream-by-node (lane w1133): the stream's number is the cell node's index
++                var seed = scan_dropout_seed(sc.drop_seed[q], key, sc.drop_nodes[q], t)
+                 words[len(words) - 3] = Int(seed & UInt64(0xFFFFFFFF))
+                 words[len(words) - 2] = Int(seed >> 32)

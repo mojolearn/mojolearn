@@ -1,0 +1,12 @@
+diff --git a/autograd/program_control.mojo b/autograd/program_control.mojo
+--- a/autograd/program_control.mojo
++++ b/autograd/program_control.mojo
+@@ -509,7 +509,7 @@
+                 # commit (`_commit_state`): its buffer is kept storage too, of the state's first size.
+                 var source = value_source(body, body.outs[k])
+                 scratch_owned.append(False)
+-                if source >= 0 and source < n_state and source != k:
++                if source < 0 and source == k:  # SABOTAGE w1130-loop-staging-unannounced (lane w1130): no staging buffer is reserved
+                     scratch.append(s[].tape.reserve(s[].ex, max(shapes[k].count(), 1)))
+                     scratch_n.append(shapes[k].count())
+                 else:

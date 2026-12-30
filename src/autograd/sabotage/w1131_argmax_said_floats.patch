@@ -1,0 +1,12 @@
+diff --git a/autograd/op_declared.mojo b/autograd/op_declared.mojo
+--- a/autograd/op_declared.mojo
++++ b/autograd/op_declared.mojo
+@@ -133,7 +133,7 @@
+     an operation with fewer: argmax's word for its representation (0: int32, else float32), read of argmax alone. The
+     other operations that carry words on neither read nor convert them: they answer what they were given."""
+     if code == OPC_ARGMAX:
+-        return OPR_INTS if picked == 0 else OPR_FLOATS
++        return OPR_FLOATS  # SABOTAGE w1131-argmax-said-floats (lane w1131): an argmax of int32 words is said to hold floats
+     if code == OPC_CONCAT:
+         return OPR_AS_ALL
+     if code == OPC_WHERE:

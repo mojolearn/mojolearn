@@ -88,7 +88,8 @@ struct _LaunchLogState(Defaultable, Movable):
 
 # V2 (lane fx-verify-trace, 2026-11-20): the activity record's fields joined
 # the state, so the name and the layout version moved together.
-comptime _LAUNCH_LOG = SharedSlot[_LaunchLogState, "MojolearnRFLaunchLogV2", 2]
+# V3 (lane w1131): the record's executor counts.
+comptime _LAUNCH_LOG = SharedSlot[_LaunchLogState, "MojolearnRFLaunchLogV3", 3]
 
 
 @always_inline
@@ -172,6 +173,32 @@ def activity_downloaded(size: Int) raises:
     var lock = _activity_lock_word(st)
     shared_slot_lock(lock)
     st[].record.downloaded(size)
+    shared_slot_unlock(lock)
+
+
+def activity_counting() raises -> Bool:
+    """Whether an activity record is being taken. Asked once per whole-model call (sequence/model_device_dispatch.mojo,
+    model_host_dispatch.mojo)."""
+    return _LAUNCH_LOG.get_or_create_ptr()[].counting
+
+
+def activity_executor(waits: Int, buffers: Int, made: Int, fills: Int, uploads: Int, upload_bytes: Int, downloads: Int,
+                      download_bytes: Int) raises:
+    """What one executor did for one call (sequence/execution_profile.mojo), added to the record. Only where
+    `activity_counting` said yes."""
+    var st = _LAUNCH_LOG.get_or_create_ptr()
+    if not st[].counting:
+        return
+    var lock = _activity_lock_word(st)
+    shared_slot_lock(lock)
+    st[].record.executor_waits += waits
+    st[].record.executor_buffers += buffers
+    st[].record.executor_buffers_made += made
+    st[].record.executor_fills += fills
+    st[].record.upload_calls += uploads
+    st[].record.upload_bytes += upload_bytes
+    st[].record.download_calls += downloads
+    st[].record.download_bytes += download_bytes
     shared_slot_unlock(lock)
 
 

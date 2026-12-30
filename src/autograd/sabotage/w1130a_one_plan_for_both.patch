@@ -1,0 +1,10 @@
+diff --git a/autograd/program_inference_metadata.mojo b/autograd/program_inference_metadata.mojo
+--- a/autograd/program_inference_metadata.mojo
++++ b/autograd/program_inference_metadata.mojo
+@@ -247,5 +247,5 @@
+     def take_plan(mut self, optimize: Bool) raises -> ProgramPlan:
+         """The kept plan of the form asked, lent to one run (`has_plan` answered True)."""
+-        if optimize:
++        if optimize or len(self.optimized) > 0:  # SABOTAGE w1130a-one-plan-for-both (lane w1130a): the optimized plan serves a run that did not ask for it
+             return self.optimized.pop()
+         return self.plain.pop()

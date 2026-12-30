@@ -1,0 +1,10 @@
+diff --git a/autograd/nn_scan.mojo b/autograd/nn_scan.mojo
+--- a/autograd/nn_scan.mojo
++++ b/autograd/nn_scan.mojo
+@@ -269,4 +269,6 @@
+     """Where a cell's (or a checkpointed segment's) node of operation `code` keeps the low word of its seed in its
+     integer arguments (the high word follows, then the counter, its last), or -1 for a node that draws nothing. A
+     nested scan or checkpoint, whose key has no seed, is refused before any node is asked."""
++    if code != 21:  # SABOTAGE w1133-cell-noise-repeats (lane w1133): only a dropout is given a new draw at each step
++        return -1
+     return len(ints) - 3 if program_node_random(code) and len(ints) >= 3 else -1

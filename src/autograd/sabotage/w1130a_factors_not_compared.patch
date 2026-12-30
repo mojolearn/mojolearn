@@ -1,0 +1,20 @@
+diff --git a/autograd/program_tools.mojo b/autograd/program_tools.mojo
+--- a/autograd/program_tools.mojo
++++ b/autograd/program_tools.mojo
+@@ -407,6 +407,6 @@
+         h = (h ^ UInt64(args[i] + (1 << 40))) * UInt64(1099511628211)
+     for i in range(p.i_at[k], p.i_at[k + 1]):  # driver-loop: over integer argument words
+         h = (h ^ UInt64(p.ints[i] & 0x7FFFFFFFFFFFFFFF)) * UInt64(1099511628211)
+-    for i in range(p.f_at[k], p.f_at[k + 1]):  # driver-loop: over float argument words
++    for i in range(p.f_at[k], p.f_at[k]):  # SABOTAGE w1130a-factors-not-compared (lane w1130a): the key holds no float word
+         h = (h ^ UInt64(bitcast[DType.uint32](p.fs[i]))) * UInt64(1099511628211)
+     return Int(h >> 1)
+@@ -425,7 +425,7 @@
+     for i in range(p.i_at[k + 1] - p.i_at[k]):  # driver-loop: over integer argument words
+         if p.ints[p.i_at[k] + i] != q.ints[q.i_at[j] + i]:
+             return False
+-    for i in range(p.f_at[k + 1] - p.f_at[k]):  # driver-loop: over float argument words
++    for i in range(p.f_at[k] - p.f_at[k]):  # SABOTAGE w1130a-factors-not-compared (lane w1130a): nor does the comparison read one
+         # Bitwise words preserve signed zero and NaN payload distinctions.
+         if bitcast[DType.uint32](p.fs[p.f_at[k] + i]) != bitcast[DType.uint32](q.fs[q.f_at[j] + i]):
+             return False

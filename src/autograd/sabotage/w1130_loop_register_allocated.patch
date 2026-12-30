@@ -1,0 +1,12 @@
+diff --git a/autograd/program_control.mojo b/autograd/program_control.mojo
+--- a/autograd/program_control.mojo
++++ b/autograd/program_control.mojo
+@@ -499,7 +499,7 @@
+             var n_state = len(buffers)
+             var first_shapes = shapes.copy()
+             # the register block starts at zero (kept storage holds the last loop's words)
+-            var words = s[].tape.reserve(s[].ex, LOOP_WORDS)
++            var words = s[].ex.alloc(LOOP_WORDS)  # SABOTAGE w1130-loop-register-allocated (lane w1130): an executor buffer a call, never given back
+             var clear = Args()
+             clear.p0 = words
+             clear.f0 = Float32(0.0)
