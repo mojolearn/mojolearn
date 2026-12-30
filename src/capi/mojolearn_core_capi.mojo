@@ -386,7 +386,7 @@ from core.meta_words import meta_admit_renews
 from core.member_device_io import MemberAnswer, MemberLent, member_device_x, member_handoff_route
 from core.member_families import (
     MEMBER_FAMILY_DECOMPOSITION, MEMBER_FAMILY_DENSITY, MEMBER_FAMILY_HIERARCHY, MEMBER_FAMILY_SCALER,
-    MEMBER_FAMILY_SPECTRAL, MEMBER_FAMILY_XCLUSTER, MEMBER_FAMILY_XDECOMP,
+    MEMBER_FAMILY_SPECTRAL, MEMBER_FAMILY_XCLUSTER, MEMBER_FAMILY_XDECOMP, MEMBER_FAMILY_GP,
 )
 from core.member_host_door import member_host_mask
 from core.interchange_out import (
@@ -10275,7 +10275,9 @@ def _member_reads_inside(family: Int, state: Int, op: Int, query: Int, reads: In
                     or (fits and (mask & MEMBER_X_FP_WORDS) != 0)):  # (lane w1090: a fingerprint's bits are packed on the host)
                 return CAPI_OK
             # (an inverse_transform reads its input as the transform does: one bit for both)
-            var asked = MEMBER_OP_TRANSFORM if alone and op == MEMBER_OP_INVERSE_TRANSFORM else op
+            # (lane w1132c: and a Gaussian process's predict_std as its predict, one query)
+            var asked = MEMBER_OP_TRANSFORM if alone and op == MEMBER_OP_INVERSE_TRANSFORM else (
+                MEMBER_OP_PREDICT if op == MEMBER_OP_PREDICT_STD and family == MEMBER_FAMILY_GP else op)
             if member_device_x(mask, asked) and member_handoff_route(entry[].plan.route):
                 # lane w1090: bit 2, a fit's y beside it (MEMBER_DEVICE_Y_FIT). What reads a y before the member does takes a
                 # host one: a composition admitted again at each fit, splits drawn from y, a state not made by name

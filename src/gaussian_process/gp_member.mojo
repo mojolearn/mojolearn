@@ -150,7 +150,8 @@ from core.member_abi import (
 )
 from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
 from core.member_abi import MEMBER_GIL_FREE, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_DST_CODES, MEMBER_DEVICE_DST_PREDICT
-from core.member_handed_dst import MemberHandedDst
+from core.member_handed_dst import MemberHandedDst, MemberHandedSecond, member_second_there
+from core.member_abi import MEMBER_HOME_HANDOFF
 from core.member_predict_dst import MemberLeft, member_call_at, member_handoff_zeros
 from core.member_device_io import (
     HANDED_NEGATIVE, MemberHanded, member_handoff_copy, member_handoff_finite, member_handoff_marks, member_word_view,
@@ -1001,8 +1002,13 @@ def _query(slot: _Slot, call: _Call, want_std: Bool) raises:
     var std_address = 0
     var clamped_address = 0
     if want_std:
-        mean = List[Float32](length=q * outputs, fill=Float32(0))
-        variance = List[Float32](length=q, fill=Float32(0))
+        # (lane w1132c) both outputs in hand-off slots, their words here: no list of them, nor of the variance nobody reads
+        var there = call[].dst.data < 0
+        if there and not (resident and call[].y.data < 0):
+            raise Error("TypeError: a GaussianProcessRegressor member leaves predict_std's deviations in a slot beside the "
+                        + "means in one, on its resident query")
+        mean = List[Float32](length=1 if there else q * outputs, fill=Float32(0))
+        variance = List[Float32](length=1 if there else q, fill=Float32(0))
         mean_address = Int(mean.unsafe_ptr())
         if call[].y.dense_host(MEMBER_F32) and call[].y.rows == q and call[].y.cols == outputs:
             # PREDICT_STD with `y` given (rows x 1 host float32): the same
@@ -1019,7 +1025,7 @@ def _query(slot: _Slot, call: _Call, want_std: Bool) raises:
         else:
             clamped = List[Int32](length=q, fill=Int32(0))
             clamped_address = Int(clamped.unsafe_ptr())
-        var_address = Int(variance.unsafe_ptr())
+        var_address = 0 if there else Int(variance.unsafe_ptr())
         std_address = call[].dst.data
     var normalize = slot[].params[2] != 0.0
     var answer = driver.gpr_query(GPRQueryRequest(slot[].x_fit, Int(slot[].factor.unsafe_ptr()),
@@ -3543,6 +3549,9 @@ def _gp_member_body(operation: Int, address: Int) raises -> Int:
     if operation == MEMBER_OP_OUTPUTS:
         _gp_outputs(call, classifier, slot[].classes if slot[].classes > 0 else call[].classes,
             1 if classifier else _answer_targets(slot))
+        if (not classifier and slot[].fitted and (call[].flags & ~MEMBER_FIT_OPTIONS) == MEMBER_OP_PREDICT_STD
+                and _route_queries(call, _KIND_GPR)):
+            member_second_there(call)
         return 0
     if (operation == MEMBER_OP_FIT or operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_PREDICT_STD
             or operation == MEMBER_OP_PREDICT_PROBA):
@@ -3625,15 +3634,25 @@ def gp_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf
     try:
         var address = member_call_from_spans(operation, aa, na, np, nf)
         var call = member_call_at(address)
-        var handed = MemberHanded(call, operation, "GaussianProcess", True, True)
+        # (lane w1132c: predict_std reads its X in a slot as predict does, one query, and leaves both its outputs in slots,
+        # whose words stand in the call here: `_gp_member`'s OUTPUTS says so, `member_second_there`)
+        var stds = operation == MEMBER_OP_PREDICT_STD
+        var handed = MemberHanded(call, MEMBER_OP_PREDICT if stds else operation, "GaussianProcess", True, True)
         var left = MemberHandedDst(call, operation)
+        var second = MemberHandedSecond(call)
+        var given = call[].dst
         var word = 0
         try:
+            if stds and given.home == MEMBER_HOME_HANDOFF:
+                call[].dst = MemberMatrix(member_x_word(given), given.rows, given.cols)
             if left.given:
                 _dst_open(call, operation, left)
             word = _gp_member(operation, address)
             left.keep(call)
         finally:
+            if stds:
+                call[].dst = given
+            second.close(call)
             left.close(call)
             handed.close(call)
         if result:
