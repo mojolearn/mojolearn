@@ -284,8 +284,9 @@ struct SvcFitPlan(Movable):
     var seed: UInt64
     #: THE FOLD X WORD's store (lane vdf-scope-linear3): with `x` a fold
     #: word (negative, core/fold_x_device.mojo; a 'precomputed' kernel's
-    #: matrix too, whose rows and columns are both taken there) the caller sets the x_prep family store holding its slot, and every
-    #: row selection of X below is a take on the device (`_take_word`).
+    #: matrix too, whose rows and columns are both taken there) the caller
+    #: sets the x_prep family store holding its slot, and every row
+    #: selection of X below is a take on the device (`_take_word`).
     var fold_store: EntryRef
     #: THE FIT'S y AND BOUNDS IN SLOTS (lane w1090f; read by the runs with
     #: THERE alone, whose `x` is a fold word). `labels` and `codes` are then

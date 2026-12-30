@@ -4039,17 +4039,16 @@ def _inverse_texts(slot: _Slot, call: _Call) raises:
         home = List[Float32](length=max(given.rows * given.cols, 1), fill=0.0)
         member_handoff_read_view(call[].route, given, Int(home.unsafe_ptr()))
         call[].x = MemberMatrix(Int(home.unsafe_ptr()), given.rows, given.cols)
+    var codes = call[].x
     call[].dst = MemberMatrix(Int(places.unsafe_ptr()), n, d)
     try:
         if onehot:
             _inverse_onehot(slot, call)
         else:
             _inverse_ordinal(slot, call)
-    except error:
+    finally:
         call[].dst = MemberMatrix()  # `places` is this frame's, and so are the codes' host words
         call[].x = given
-        raise error^
-    call[].dst = MemberMatrix()
     var blocks = InverseBlocks(onehot)
     var widths = _onehot_widths(slot) if onehot else List[Int](length=d, fill=1)
     var first = 0
@@ -4059,11 +4058,10 @@ def _inverse_texts(slot: _Slot, call: _Call) raises:
         first += widths[j]
         var grouped = j < len(slot[].infrequent) and len(slot[].infrequent[j]) > 0
         blocks.rare.append(cat_list_max(slot[].groups[j]) if grouped else -1)
-    enc_texts_answer(slot[].texts, places, call[].x, blocks, n, call[].result_sink)
-    call[].x = given
+    enc_texts_answer(slot[].texts, places, codes, blocks, n, call[].result_sink)
     call[].out_cols = d
-    _ = len(places)  # call[].dst pointed into it until its run above; named past the call's last use
-    _ = len(home)  # (and the codes' own words through call[].x)
+    _ = len(places)  # call[].dst pointed into it until the `finally` above; named past the call's last use
+    _ = len(home)  # (`codes` names its words)
 
 
 def _cat_block(slot: _Slot, sizes: Bool) -> CatBlock:
