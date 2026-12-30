@@ -384,6 +384,7 @@ from ensemble.forest_member_flags import FM_WORD_SLOTS, FM_FLAG_TREE_IMPORTANCE,
 from ensemble.forest_member_flags import FM_BLOCK_NODE_COUNTS
 from ensemble.forest_member_flags import FM_BLOCK_MISSING_LEFT  # lane w1101: a bagged tree's missing sides
 from ensemble.forest_member_flags import FM_BLOCK_NODE_MOMENTS  # and its nodes' training rows
+from ensemble.forest_export_binding_impl import FOREST_NODE_MOMENTS  # the words of a node's moments (`_ada_import_round`)
 from ensemble.forest_missing import missing_sides_of
 from ensemble.forest_member_flags import FM_RF_SLOT_WARM  # lane w1001: THE WARM BAG's one forest
 from core.member_notice_code_warm_start import MEMBER_NOTICE_WARM_NO_TREES
@@ -7851,6 +7852,12 @@ def _ada_import_round(base: MemberPlan, forest: EntryRef, handle: Int, d: Int, k
     var dst: List[Int] = [Int(offsets.unsafe_ptr()), Int(colid.unsafe_ptr()), Int(quesval.unsafe_ptr()),
                           Int(left.unsafe_ptr()), Int(leaves.unsafe_ptr()), Int(node_counts.unsafe_ptr()),
                           Int(gains.unsafe_ptr())]
+    # THE NODE MOMENTS, the export's eighth array, of a classifier's round alone: its node counts are summed weights, and
+    # its tree, asked by itself, sends a NaN to the child with more training ROWS (a moment's first word), as
+    # scikit-learn's estimators_ do (ensemble/forest_missing.mojo `missing_sides_of`). A regressor's counts are its rows
+    var moments = List[Float64](length=max(counts[1], 1) * FOREST_NODE_MOMENTS if k > 0 else 0, fill=0.0)
+    if k > 0:
+        dst.append(Int(moments.unsafe_ptr()))
     xf_export_into(forest, sizes, dst)
     var scalars = List[Float64](capacity=6 + len(sizes.meta))
     scalars.append(Float64(d))
@@ -7873,6 +7880,11 @@ def _ada_import_round(base: MemberPlan, forest: EntryRef, handle: Int, d: Int, k
         call.flags = 0
         call.x = MemberMatrix(dst[5], 1, counts[1], MEMBER_I32)
         _ = member_call(base.member, MEMBER_OP_IMPORT, call)
+        if k > 0:
+            call.block = FM_BLOCK_NODE_MOMENTS
+            call.flags = 0
+            call.x = MemberMatrix(dst[7], counts[1], FOREST_NODE_MOMENTS, MEMBER_F64)
+            _ = member_call(base.member, MEMBER_OP_IMPORT, call)
         # (lane w520-s4a) the round's own feature_importances_, folded once from its split gains (one pass over its
         # nodes, at the import) and imported with it
         var round_trees = List[Float32]()  # (lane w610a) not asked for: a round's one tree's vector is its own
@@ -7891,6 +7903,7 @@ def _ada_import_round(base: MemberPlan, forest: EntryRef, handle: Int, d: Int, k
         member_free(base, call)
         raise error^
     _ = len(node_counts)
+    _ = len(moments)
     _ = len(gains)  # (lane w520-s4a) read through its address by the export above
     _ = len(dst)  # the export and the imports above read the five arrays through these addresses
     _ = len(offsets)
@@ -16309,17 +16322,51 @@ def _x_told(slot: _SlotPtr, call: _CallPtr) raises -> Int:
     rows (core/member_abi.mojo `member_x_told`, MEMBER_X_NONFINITE's note). A tree or forest sends a NaN to a side of its
     own, so it has to know of one, and its own read is one of the whole X: where this state asks two or more, X is read
     here in their place, once a call (what it says stays on the call: a second question reads nothing), and rows found
-    finite are never read again. A state that asks one leaves the read to it, and one that asks other meta-estimators to
-    them; no other estimator reads the words. On a GPU image a forest's own upload tests its rows, so nothing is read
+    finite are never read again. A state that asks one leaves the read to it; one whose estimators read no X for a NaN
+    (`_reads_missing`) reads nothing. On a GPU image a forest's own upload tests its rows, so nothing is read
     here. Nothing for a call told nothing (a fit's: its proof read X) or told already."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         if member_x_told(call[].flags) == MEMBER_X_NONFINITE and len(slot[].states) > 1 and not _index_given(call):
-            var trees = False
-            for u in range(min(len(slot[].states), len(slot[].plans))):  # small-loop(the units: one compare each)
-                trees = trees or _tree_plan_family(slot[].plans[u].family)
-            if trees and call[].x.dense_host(MEMBER_F32) and call[].x.data > 0 and member_rows_finite(call[].x):
+            # a vote's and a stack's estimators are each their own (a stack's final one reads the block they make, not X);
+            # every other state's are of one base estimator
+            var asked = 1
+            if _stack_kind_code(slot[].kind):
+                asked = len(slot[].stack_kinds)
+            elif slot[].kind == META_VOTE_CLASSIFIER or slot[].kind == META_VOTE_REGRESSOR:
+                asked = len(slot[].plans)
+            var reads = False
+            for u in range(min(asked, len(slot[].plans))):  # small-loop(the estimators, to the first that reads X)
+                if _reads_missing(slot[].plans[u]):
+                    reads = True
+                    break
+            if reads and call[].x.dense_host(MEMBER_F32) and call[].x.data > 0 and member_rows_finite(call[].x):
                 call[].flags |= MEMBER_X_FINITE
     return member_x_told(call[].flags)
+
+
+def _reads_missing(plan: MemberPlan) -> Bool:
+    """Whether a prediction of the estimator of `plan` reads its X for a NaN: a tree or forest, an AdaBoost (its own check),
+    and a meta-estimator that hands its X on to one of these (a Pipeline by its first step alone: the others read what the
+    steps make). Two compares for a leaf; one plan store read a level for a meta-estimator, once a call."""
+    if _tree_plan_family(plan.family):
+        return True
+    if plan.family != MEMBER_FAMILY_ENSEMBLE or len(plan.params) == 0:
+        return False
+    var kind = Int(plan.params[0])
+    if _ada_kind(kind):
+        return True
+    var handle = meta_admit_handle(plan)
+    if handle == 0:
+        return False
+    try:
+        var parts = meta_plan_parts(handle)
+        var count = min(len(parts.plans), 1) if kind == META_PIPE_CLASSIFIER or kind == META_PIPE_REGRESSOR else len(parts.plans)
+        for u in range(count):  # small-loop(the nested estimators, to the first that reads X)
+            if parts.owns(u) and _reads_missing(parts.plans[u]):
+                return True
+    except:
+        return False  # (an entry of the process's other library: its estimators read X themselves)
+    return False
 
 
 def _ada_x_finite(slot: _SlotPtr, call: _CallPtr) raises:

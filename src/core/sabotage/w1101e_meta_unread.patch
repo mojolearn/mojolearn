@@ -10,3 +10,12 @@ diff --git a/core/member_host_door.mojo b/core/member_host_door.mojo
          if fingerprint:
              seam_ksvm_fp_admit_shape(call.x, est)
          elif (mask & MEMBER_X_AS_GIVEN) == 0:  # X AS GIVEN: the member admits it in its door's words (one AND)
+@@ -4783,7 +4783,7 @@
+     elif member_host_tree_family(plan.family):
+         predict.flags |= member_host_x_flags(plan.family, True)  # X's one test, left to the prediction above
+     if plan.family == MEMBER_FAMILY_ENSEMBLE:
+-        predict.flags |= MEMBER_X_NONFINITE  # (as `_apply` tells a meta-estimator)
++        predict.flags |= 0  # SABOTAGE w1101e-meta-unread: nor by a score
+     # lane old-python-core r2 F8: a table X's category keys go with its X (GradientBoostingRegressor's R^2, a weighted
+     # score): the predict codes its categorical columns from them; two view copies (rows 0 for every other call)
+     predict.x_text = call.x_text

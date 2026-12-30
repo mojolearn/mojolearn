@@ -112,9 +112,11 @@ def rsf_fit_host(a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
         colid[unsafe_offset=k] = forest.colid[k]
         quesval[unsafe_offset=k] = forest.quesval[k]
         left[unsafe_offset=k] = forest.left_child[k]
-        rows[unsafe_offset=k] = forest.counts[k]
     if missing:
         rsf_side_words(colid, left, forest.missing_left, d)
+    else:
+        # the builder's own counts, one block copy a fit: a forest's curves are ratios, which hold no count
+        unsafe_memcpy(dest=rows, src=forest.counts.unsafe_ptr(), count=total)
     var w = 2 * slots
     var shares = RF32(unsafe_from_address=Int(forest.leaves.unsafe_ptr()))
     var curves = RF32(unsafe_from_address=a[6])

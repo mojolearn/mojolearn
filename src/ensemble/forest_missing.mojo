@@ -9,6 +9,9 @@ the node's missing rows on, and for a node that held none the child with more tr
 nothing and runs nothing for it: the same rule is read from its node moments' rows (scikit-learn counts ROWS, also where
 the fit weighed them: `missing_sides_from_rows`), or without them from its node counts (`missing_sides_from_counts`),
 when a prediction is found to hold a NaN (`missing_sides_of`).
+A BOOTSTRAP: a node's row count here is of DRAWS (the split search's own count), scikit-learn's is of distinct rows (it
+fits a drawn row once, with a weight). The two part on a nearly even split alone (1 of 500 trees of 40 rows in the probe
+P3); a fit would have to count each tree's distinct rows a node, a pass over the drawn rows, for every caller.
 
 WHO FINDS THE NaN. X is read once a call, whatever the model's fit held, and the missing form runs where that read found
 a NaN: a fit's, a predict's, a predict_proba's and a score's admission, the resident route's own test of the words it

@@ -5733,7 +5733,8 @@ def fm_member[name: StaticString, rf_layout: Bool, notices: Bool](operation: Int
         elif operation == MEMBER_OP_FIT:
             _rte_fit(slot, call, estimator)
         elif operation == MEMBER_OP_TRANSFORM:
-            _rte_transform(slot, call, estimator)
+            # (MEMBER_X_FINITE: the meta-estimator that asks read X and found it finite)
+            _rte_transform(slot, call, estimator, 0 if (call[].flags & MEMBER_X_FINITE) != 0 else -1)
         elif (operation == MEMBER_OP_PREDICT and (call[].flags & MEMBER_FAMILY_QUERY) != 0
                 and call[].block == FM_QUERY_APPLY):
             _rte_apply(slot, call, estimator)

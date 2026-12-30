@@ -1,0 +1,12 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -7881,7 +7881,7 @@
+         call.flags = 0
+         call.x = MemberMatrix(dst[5], 1, counts[1], MEMBER_I32)
+         _ = member_call(base.member, MEMBER_OP_IMPORT, call)
+-        if k > 0:
++        if k > 0 and d < 0:  # SABOTAGE w1101f-boosted-tree-rows-dropped: a round's tree holds its nodes' weights alone
+             call.block = FM_BLOCK_NODE_MOMENTS
+             call.flags = 0
+             call.x = MemberMatrix(dst[7], counts[1], FOREST_NODE_MOMENTS, MEMBER_F64)
