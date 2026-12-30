@@ -338,21 +338,21 @@ outslot 2 0
 outslot 4 0
 refuse never closed
 end
-case refuse__Xe_
+case refuse__Xx_
 items 1
 op DESCRIPTORS
-in 4 0 1119223808 1118830592 1120534528 1119485952
+in 4 0 1119223808 1118830592 1123024896 1119485952
 outslot 13 0
 outslot 2 0
 outslot 4 0
-refuse unsupported element
+refuse not an element's symbol
 end
-case refuse_C_C
+case refuse_C_C_SP1__F_Cl
 items 1
 op DESCRIPTORS
-in 3 0 1116078080 1108344832 1116078080
+in 13 0 1116078080 1119223808 1116078080 1115684864 1118175232 1117782016 1111752704 1119485952 1109393408 1116471296 1109655552 1116078080 1121452032
 outslot 13 0
 outslot 2 0
 outslot 4 0
-refuse quadruple
+refuse tetrahedral
 end

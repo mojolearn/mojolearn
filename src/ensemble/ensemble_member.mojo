@@ -15633,7 +15633,10 @@ def _prove_nested_finite(slot: _SlotPtr, call: _CallPtr) raises:
     a non-finite row, so a search is not refused whole: X found non-finite (one host scan) gives the RUN check_array's
     words (`x_refusal`, the old door's `meta_plan_search_x_refusal` words of the C path, which hands X untested), and
     the RUN fails only the units whose train rows hold one (core/msel_search_run.mojo `MselSearchPlan.x_refusal`);
-    error_score='raise' raises them. Before, the C path handed no words and the fold fits ran on the NaN rows."""
+    error_score='raise' raises them. Before, the C path handed no words and the fold fits ran on the NaN rows.
+    A state whose constructor was refused proves nothing: its plan holds no kind words, and `_fit_check` raises the refusal."""
+    if _refused_first(slot):
+        return
     if _search_kind(slot[].kind):
         var sx = call[].x
         if ((call[].flags & MEMBER_X_UNTESTED) != 0 and slot[].x_refusal.byte_length() == 0 and sx.dense_host(MEMBER_F32)
