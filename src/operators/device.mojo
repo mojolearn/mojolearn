@@ -1,0 +1,142 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+"""AN OPERATOR'S PRODUCT ON THE DEVICE (lane w1188, 2026-12-30): `OperatorDevice` holds one plan (operators/steps.mojo), its
+matrices, diagonals and programs uploaded once, and the words between its steps. A product is the plan's launches, one
+thread a unit; nothing of it waits and no word crosses. The vectors are the caller's, on the same context.
+
+LIFETIMES. The struct owns every buffer its launches read and is named by its owner past the wait that ends them. The
+host words the uploads read are waited for in the constructor. A kernel takes its buffers as pointer arguments."""
+from max.gpu.host import DeviceBuffer, DeviceContext
+from core.launch_words import launch_tid as _gid
+from operators.cells import operator_move, operator_program_cell
+from operators.steps import OperatorColumn, OperatorPlan, OpStep, operator_run
+from spectral.spmv_kernels import spmv_many_blocks, spmv_many_kernel, spmv_many_threads
+from usermodel.arith import UF32P
+
+comptime _TPB = 256
+
+
+@always_inline
+def _blocks(count: Int) -> Int:
+    return (count + _TPB - 1) // _TPB
+
+
+def operator_move_kernel[KIND: Int](d: UF32P, s: UF32P, v: UF32P, alpha: Float32, first: Int64, many: Int64, count: Int64,
+                                    d_step: Int64, s_step: Int64, total: Int64):
+    """Element t mod `count` of vector t / `count`."""
+    var t = _gid()
+    if t < Int(total):
+        var b = t // Int(count)
+        operator_move[KIND](d.unsafe_offset(b * Int(d_step)), s.unsafe_offset(b * Int(s_step)), v, alpha, Int(first),
+                            Int(many), t - b * Int(count))
+
+
+def operator_program_kernel[KIND: Int](d: UF32P, s: UF32P, plan: UF32P, first: Int64, many: Int64, terms: Int64,
+                                       count: Int64, d_step: Int64, s_step: Int64, total: Int64):
+    var t = _gid()
+    if t < Int(total):
+        var b = t // Int(count)
+        operator_program_cell[KIND](d.unsafe_offset(b * Int(d_step)), s.unsafe_offset(b * Int(s_step)), plan, Int(first),
+                                    Int(many), Int(terms), t - b * Int(count))
+
+
+def operator_load_kernel(d: UF32P, args: UF32P, count: Int64, step: Int64, total: Int64):
+    """A program's arguments into evaluation t / `count`."""
+    var t = _gid()
+    if t < Int(total):
+        var b = t // Int(count)
+        var i = t - b * Int(count)
+        d.unsafe_store(b * Int(step) + i, args.unsafe_load(i))
+
+
+@always_inline
+def _ptr(buffer: DeviceBuffer[DType.float32]) -> UF32P:
+    """A buffer's words for a launch. Recast: a step's vectors and the runner's words may lie in one buffer, which a launch
+    refuses as aliased mutable arguments."""
+    return buffer.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
+
+
+struct OperatorDevice(OperatorColumn, Movable):
+    var ctx: DeviceContext
+    var plan: OperatorPlan
+    #: per leaf; one word each where the leaf has none
+    var offsets: List[DeviceBuffer[DType.int32]]
+    var columns: List[DeviceBuffer[DType.int32]]
+    var values: List[DeviceBuffer[DType.float32]]
+    var words: DeviceBuffer[DType.float32]
+
+    def __init__(out self, ctx: DeviceContext, var plan: OperatorPlan) raises:
+        """The leaves uploaded and the arguments loaded; waits once."""
+        var offsets = List[DeviceBuffer[DType.int32]]()
+        var columns = List[DeviceBuffer[DType.int32]]()
+        var values = List[DeviceBuffer[DType.float32]]()
+        for i in range(len(plan.leaves)):  # driver-loop: over the operator's leaves
+            var f = plan.leaves[i]
+            var o = ctx.enqueue_create_buffer[DType.int32](f.rows + 1)
+            var c = ctx.enqueue_create_buffer[DType.int32](max(f.entries, 1))
+            var v = ctx.enqueue_create_buffer[DType.float32](max(f.value_words, 1))
+            if f.rows > 0:
+                ctx.enqueue_copy(dst_buf=o, src_ptr=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=f.offsets))
+                if f.entries > 0:
+                    ctx.enqueue_copy(dst_buf=c, src_ptr=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=f.columns))
+            if f.value_words > 0:
+                ctx.enqueue_copy(dst_buf=v, src_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=f.values))
+            offsets.append(o^)
+            columns.append(c^)
+            values.append(v^)
+        var words = ctx.enqueue_create_buffer[DType.float32](max(plan.words, 1))
+        var given = List[DeviceBuffer[DType.float32]]()
+        for i in range(len(plan.loads)):  # driver-loop: over the programs with arguments
+            var g = plan.loads[i]
+            var args = ctx.enqueue_create_buffer[DType.float32](g.count)
+            ctx.enqueue_copy(dst_buf=args, src_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=g.address))
+            var total = g.count * g.vectors * plan.most
+            ctx.enqueue_function[operator_load_kernel](
+                _ptr(words).unsafe_offset(g.at), _ptr(args), Int64(g.count), Int64(g.step), Int64(total),
+                grid_dim=(_blocks(total), 1, 1), block_dim=(_TPB, 1, 1),
+            )
+            given.append(args^)
+        ctx.synchronize()  # the host words may go
+        _ = len(given)  # read by the launches the wait ended
+        self.ctx = ctx.copy()
+        self.plan = plan^
+        self.offsets = offsets^
+        self.columns = columns^
+        self.values = values^
+        self.words = words^
+
+    def apply(mut self, k: Int, source: UF32P, answer: UF32P) raises:
+        """The k rows at device `answer` are the operator times the k rows at device `source`: enqueued."""
+        var steps = List[OpStep]()
+        swap(steps, self.plan.steps)  # (the column is lent whole to the driver, its steps beside it: two moves of a list)
+        try:
+            operator_run(self, steps, k, source, answer)
+        finally:
+            swap(steps, self.plan.steps)
+
+    def own(mut self, at: Int) -> UF32P:
+        return _ptr(self.words).unsafe_offset(at)
+
+    def move[KIND: Int](mut self, g: OpStep, k: Int, s: UF32P, d: UF32P) raises:
+        var total = g.vectors * k * g.count
+        var v = _ptr(self.values[g.leaf]) if g.leaf >= 0 else s
+        self.ctx.enqueue_function[operator_move_kernel[KIND]](
+            d, s, v, g.alpha, Int64(g.first), Int64(g.many), Int64(g.count), Int64(g.dst.step), Int64(g.src.step),
+            Int64(total), grid_dim=(_blocks(total), 1, 1), block_dim=(_TPB, 1, 1),
+        )
+
+    def matrix(mut self, g: OpStep, k: Int, s: UF32P, d: UF32P) raises:
+        var total = g.vectors * k * g.count
+        self.ctx.enqueue_function[spmv_many_kernel](
+            d, self.offsets[g.leaf].unsafe_ptr(), self.columns[g.leaf].unsafe_ptr(), self.values[g.leaf].unsafe_ptr(), s,
+            Int64(g.count), Int64(total), Int64(g.src.step), Int64(g.dst.step),
+            grid_dim=(spmv_many_blocks(total), 1, 1), block_dim=(spmv_many_threads(), 1, 1),
+        )
+
+    def program[KIND: Int](mut self, g: OpStep, k: Int, s: UF32P, d: UF32P) raises:
+        var total = g.vectors * k * g.count
+        var plan = _ptr(self.values[g.leaf]) if g.leaf >= 0 else s
+        self.ctx.enqueue_function[operator_program_kernel[KIND]](
+            d, s, plan, Int64(g.first), Int64(g.many), Int64(g.terms), Int64(g.count), Int64(g.dst.step),
+            Int64(g.src.step), Int64(total), grid_dim=(_blocks(total), 1, 1), block_dim=(_TPB, 1, 1),
+        )
