@@ -27,7 +27,7 @@ words as the host-address path: no bit changes.
 from max.gpu.host import DeviceContext, DeviceBuffer
 from core.device_zero import enqueue_fill
 from model_selection.msel_device_x import msel_device_x_f32
-from x_decomp.pca import pca_transform, pca_validate
+from x_decomp.pca import pca_transform
 from x_decomp.svd_full import pca_full_validate
 from decomposition.estimator import (
     pca_fit_cov_device_x, pca_fit_full_device_x, tsvd_fit_device, _tsvd_explained_tail, pca_whiten_transform_x,
@@ -159,7 +159,6 @@ def tsvd_fit_fold(
     _ = tsvd_fit_device(
         ctx, x, components_ptr, components_ptr, singular_ptr, n_rows, n_features, n_components, 0, True
     )
-    pca_validate(n_rows, n_features, n_components)
     _tsvd_explained_tail(ctx, x, components_ptr, explained_ptr, ratio_ptr, n_rows, n_features, n_components)
     _ = x^
     return (finite, in_range)
