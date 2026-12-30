@@ -1,25 +1,21 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""The device column of the Holt-Winters operations table
-(core/tsa_entry_table.mojo): the typed entry `_mojolearn_tsa` publishes at
-initialization. Each operation is the body of the former Python export of
-the same name with its argument words read from the request spans (no Python
-object, no Python list); the caller releases the GIL around the call.
+"""The device column of the Holt-Winters operations entry
+(tsa/tsa_entry_table.mojo has its operations and layouts).
 
 One request is one fit, forecast or query; it has no independent units to
 split here (the kernels below batch the series themselves).
 """
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from checks.numerics import GLOBAL_NUMERIC_MODE
 from checks.vendor import COMPILED_VENDOR
 from core.hostptr import f32_ptr, i32_ptr
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.shared_slot import SharedSlot
 from tsa.tsa_entry_table import (
     TSA_OP_FLAGS, TSA_OP_VENDOR, TSA_OP_MODE, TSA_OP_HW_FIT, TSA_OP_HW_FORECAST, TSA_OP_HW_PREDICT,
     TSA_OP_HW_RESIDENT_PREPARE, TSA_OP_HW_RESIDENT_RELEASE, TSA_OP_HW_RESIDENT_COUNT,
-    TSA_OP_HW_QUERY_RESIDENT, TSA_OP_KPSS_TEST, TSA_OP_SELECT_D, TSA_HAS_FIT, TSA_HAS_RESIDENT, TSA_TABLE_TSA,
-    tsa_ops_check_spans, tsa_ops_publish,
+    TSA_OP_HW_QUERY_RESIDENT, TSA_OP_KPSS_TEST, TSA_OP_SELECT_D, TSA_HAS_FIT, TSA_HAS_RESIDENT,
+    tsa_ops_check_spans,
 )
 from holtwinters.estimator import holtwinters_fit_ptr, holtwinters_forecast_ptr, holtwinters_predict_ptr
 from holtwinters.impl.tsa.holtwinters_params import seasonal_name
@@ -94,23 +90,3 @@ def _tsa_hw_ops_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: In
     except problem:
         native_descriptor_report(problem, context, sink)
         return 1
-
-
-struct TsaHwOpsDeviceAPI(Defaultable, Movable):
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(tsa_hw_ops_device_v1)
-
-
-comptime _OPS_SLOT = "MojolearnTsaHwOpsDeviceIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnTsaHwOpsDeviceFastV1"
-# The publisher identity of this image's table (its entry list's address).
-comptime TSA_HW_OPS_DEVICE_API = SharedSlot[TsaHwOpsDeviceAPI, _OPS_SLOT]
-
-
-def publish_tsa_hw_ops_device() raises:
-    """Publish this image's table; called once, after the module is ready."""
-    var api = TSA_HW_OPS_DEVICE_API.get_or_create_ptr()
-    tsa_ops_publish[TSA_TABLE_TSA](Int(GLOBAL_NUMERIC_MODE), _VENDOR_CODE, Int(api[].entries.unsafe_ptr()),
-        tsa_hw_ops_device_v1)

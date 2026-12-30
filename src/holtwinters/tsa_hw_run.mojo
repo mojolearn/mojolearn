@@ -2,41 +2,19 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN of ExponentialSmoothing's public operations: one call through the
 estimator's resolved operations entry (core/device_route.mojo `DeviceRoute`, slot `entry`) over typed
-addresses and words. No Python import, no Python object; the boundary
-(bindings/tsa_hw_native_door.mojo) admits the buffers, pins their owners and
-releases the GIL around each call.
+addresses and words.
 
-Each function is one request of core/tsa_entry_table.mojo; a request has no
+Each function is one request of tsa/tsa_entry_table.mojo; a request has no
 independent units to split here (the kernels batch the series themselves).
 """
 from core.entry_table import entry_ref_call
 from tsa.tsa_entry_table import (
-    TSA_OP_FLAGS, TSA_OP_VENDOR, TSA_OP_MODE, TSA_HAS_FIT, TSA_HAS_RESIDENT, tsa_ops_resolve,
+    TSA_HAS_FIT, TSA_HAS_RESIDENT,
     TSA_OP_HW_FIT, TSA_OP_HW_FORECAST, TSA_OP_HW_PREDICT, TSA_OP_HW_RESIDENT_PREPARE,
     TSA_OP_HW_RESIDENT_RELEASE, TSA_OP_HW_RESIDENT_COUNT, TSA_OP_HW_QUERY_RESIDENT,
     TSA_OP_KPSS_TEST, TSA_OP_SELECT_D,
 )
 from core.device_route import DeviceRoute
-
-
-def tsa_hw_route_resolve(device: Int, family: Int, mode: Int, vendor: Int) raises -> DeviceRoute:
-    """Read the operations entry of (`family`, `mode`, `vendor`) once and
-    admit it: the compiled entry must report the vendor and tier of the key
-    it was published under. `flags` holds its TSA_HAS_* bits. A metadata
-    operation at an estimator's first use; nothing to split."""
-    var route = DeviceRoute(device)
-    var ops = tsa_ops_resolve(family, mode, vendor)
-    var got_vendor = entry_ref_call(ops, TSA_OP_VENDOR, List[Int](), List[Int](), List[Float64]())
-    var got_mode = entry_ref_call(ops, TSA_OP_MODE, List[Int](), List[Int](), List[Float64]())
-    if got_vendor != vendor:
-        raise Error("RuntimeError: Holt-Winters native vendor differs from selected execution")
-    if got_mode != mode:
-        raise Error("RuntimeError: Holt-Winters native mode differs from selected execution")
-    route.flags = entry_ref_call(ops, TSA_OP_FLAGS, List[Int](), List[Int](), List[Float64]())
-    route.mode = got_mode
-    route.vendor = got_vendor
-    route.entry = ops
-    return route
 
 
 @always_inline
