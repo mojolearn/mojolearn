@@ -35,7 +35,7 @@ use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 631675160272947799;
+pub const SCHEMA_HASH: i64 = 69777278108571773;
 
 /// The word of a vendor code (the manifest's `vendor_codes`); `"unknown"` for a code it does not name.
 pub(crate) fn vendor_word(code: i64) -> &'static str {
@@ -9037,7 +9037,7 @@ crate::runtime::estimator_type! {
 
 impl LanguageModelTrainerBuilder {
     crate::runtime::setters! {
-        #[doc = " Initial parameters: one flat float32 array of shape.n_total values (the registry's tensors end to end), or a dict of named tensors as listed by parameter_registry. Python default: `None`; required."] parameters(impl Into<Value>) c"parameters" => |value| value.into();
+        #[doc = " Initial parameters: one flat float32 array of shape.n_total values (the registry's tensors end to end), or a dict of named tensors as listed by parameter_registry. None draws them from random_state, which must then be given: LanguageModelTrainer(shape=shape, data_schedule=schedule, random_state=0). Python default: `None`."] parameters(impl Into<Value>) c"parameters" => |value| value.into();
         #[doc = " The JSON object describing the data (corpus, token order, batch offsets, planned steps); when it records a vocabulary its n_vocab must equal shape.vocab_size. Kept canonical; covered by a checkpoint's SHA-256. Python default: `None`; required."] data_schedule(&str) c"data_schedule" => |value| Value::Text(value.to_owned());
         #[doc = " AdamW learning rate. Python default: `0.001`."] lr(f64) c"lr" => |value| Value::Float(value);
         #[doc = " AdamW moment decay rates, each in [0, 1) in float32. Python default: `(0.9, 0.999)`."] betas(&[f64]) c"betas" => |value| Value::Numbers(value.to_vec());
@@ -9047,6 +9047,7 @@ impl LanguageModelTrainerBuilder {
         #[doc = " Keep the training state on the device between steps; None chooses the resident session (every C library column carries it). Python default: `None`."] resident(Option<bool>) c"resident" => |value| match value { Some(v) => Value::Bool(v), None => Value::None };
         #[doc = " What train_step returns: 'lean' the loss, counters and flags; 'full' also the pre-update gradient. None: 'lean', or 'full' with resident=False ('lean' with resident=False is refused). Python default: `None`."] step_result(Option<&str>) c"step_result" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Where the trainer runs: None uses this library's device; another device is refused, naming the library that serves it. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Seed of the initial parameters when parameters is None: an int from 0 to 2**32 - 1. The same seed and shape give the same parameters on every device. Every weight is drawn evenly from the 256 multiples of 1/1024 from -0.125 to 0.1240234375, and the normalization weights are 1. There is no default seed: with parameters None and no random_state the trainer is refused, and so is a random_state beside parameters. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Python default: `None`."] random_state(impl Into<Value>) c"random_state" => |value| value.into();
         #[doc = " Train on several GPUs: the device indices, distinct and nonnegative. Each step splits its ids across logical_shards shards in row order, runs the same model kernels on whichever device holds each shard, and sums the shards' gradients in a fixed order, so the shard count and order, not the number of devices, decide the result. The training state is placed on the devices once, at the first step, and kept. One device, [d], is a placement too (unlike the estimators' devices, where [0] is the ordinary path): the training session of one replica on that device, which logical_shards above 1, schedule 'offload' and the split methods (shard_gradient, apply_gradient, the folds: a cross_vendor.Worker's trainer) need; its steps go through that session and the first read after each step copies the model back once. None trains on this library's one device. Python default: `None`."] devices(impl Into<Value>) c"devices" => |value| value.into();
         #[doc = " With devices: the shards of one step (1 .. 1024). train_step's ids then hold logical_shards * batch rows; shard k is rows k * batch to (k + 1) * batch. Without devices it must stay 1. Python default: `1`."] logical_shards(i64) c"logical_shards" => |value| Value::Int(value);
         #[doc = " With devices: own the AdamW moments in disjoint device ranges (schedule 'replica' only); None: True for 'replica', False otherwise. Without devices it must stay None. Python default: `None`."] pool_optimizer(Option<bool>) c"pool_optimizer" => |value| match value { Some(v) => Value::Bool(v), None => Value::None };
@@ -9381,6 +9382,7 @@ static M_CAUSALLM__VENDOR_USED: MethodCell = MethodCell::new(c"CausalLM", c"vend
 static M_CAUSALLM__NUMERIC_MODE_USED: MethodCell = MethodCell::new(c"CausalLM", c"numeric_mode_used");
 static M_CAUSALLM__CHECK: MethodCell = MethodCell::new(c"CausalLM", c"check");
 static M_CAUSALLM__BLOCKS: MethodCell = MethodCell::new(c"CausalLM", c"blocks");
+static M_CAUSALLM__TO_TEXT: MethodCell = MethodCell::new(c"CausalLM", c"to_text");
 
 impl CausalLM {
     /// Run the model over `ids`, an integer array of shape (B, L) of token ids, and return the float32 logits of shape (B, L, vocab_size): row b, position t holds the scores of the token after ids\[b, t\]. Without state the sequences start from fresh caches; with a CausalLMState the ids continue the sequences it holds and the state is updated in place (its capacity must hold the new positions). Raises an error for ids of another rank or outside the vocabulary.
@@ -9630,6 +9632,19 @@ impl CausalLM {
         self.inner.call_admit(M_CAUSALLM__BLOCKS.get()?, &arrays_, None, &["state"], Some(options))?.take_state(0)
     }
 
+    /// One line describing the model, as a str: its model type, layer count, width, vocabulary size, weight format and device, for example CausalLM(model_type='llama', layers=2, d_model=64, vocab=260, weight_format='float32', device='cpu'). A model whose weights are not loaded says so in place of the device. Python's repr(model) and print(model) show it. Takes no input and changes nothing.
+    ///
+    /// Its outputs:
+    /// - `value`: The line describing the model.
+    ///
+    /// `to_text` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn to_text(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_CAUSALLM__TO_TEXT.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
+
     crate::runtime::members! {
         #[doc = " 'transformer', 'mamba1' or 'mamba2' (`scalar`, text)."] ro kind() -> Vec<String> = attribute_text(c"kind");
         #[doc = " The config's model_type (`scalar`, text)."] ro model_type() -> Vec<String> = attribute_text(c"model_type");
@@ -9679,6 +9694,7 @@ impl CausalLMStateBuilder {
 static M_CAUSALLMSTATE__LOAD_LAYERS: MethodCell = MethodCell::new(c"CausalLMState", c"load_layers");
 static M_CAUSALLMSTATE__LAYER_STATE: MethodCell = MethodCell::new(c"CausalLMState", c"layer_state");
 static M_CAUSALLMSTATE__SET_LAYER_STATE: MethodCell = MethodCell::new(c"CausalLMState", c"set_layer_state");
+static M_CAUSALLMSTATE__TO_TEXT: MethodCell = MethodCell::new(c"CausalLMState", c"to_text");
 
 impl CausalLMState {
     /// Give a state made from layer arrays its layers, once, at construction: the named arrays '\<layer>.\<attribute>' of every layer, each float32 in its layer's shape (a counter left out takes the fresh state's value). Raises an error when an array is missing or of another shape, or when the layers were already given. Returns None.
@@ -9724,6 +9740,19 @@ impl CausalLMState {
         let arrays_: [Option<ArrayRef<'_>>; 0] = [];
         self.inner.call_admit(M_CAUSALLMSTATE__SET_LAYER_STATE.get()?, &arrays_, None, &["none"], Some(options))?;
         Ok(())
+    }
+
+    /// One line describing the state, as a str: the sequences it holds, the capacity its caches were allocated for, its layer count and the tokens consumed per row, for example CausalLMState(batch_size=1, max_tokens=8, layers=2, positions=3). A state whose layers are not loaded says so in their place. Python's repr(state) and print(state) show it. Takes no input and changes nothing.
+    ///
+    /// Its outputs:
+    /// - `value`: The line describing the state.
+    ///
+    /// `to_text` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn to_text(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_CAUSALLMSTATE__TO_TEXT.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
     crate::runtime::members! {
@@ -10026,6 +10055,7 @@ static M_TOKENIZER__DECODE_BYTES: MethodCell = MethodCell::new(c"Tokenizer", c"d
 static M_TOKENIZER__PRETOKENIZE: MethodCell = MethodCell::new(c"Tokenizer", c"pretokenize");
 static M_TOKENIZER__ENCODE_BATCH: MethodCell = MethodCell::new(c"Tokenizer", c"encode_batch");
 static M_TOKENIZER__DECODE_BATCH: MethodCell = MethodCell::new(c"Tokenizer", c"decode_batch");
+static M_TOKENIZER__TO_TEXT: MethodCell = MethodCell::new(c"Tokenizer", c"to_text");
 
 impl Tokenizer {
     /// The token ids of `text`, as a list of int: the text is normalized when the tokenizer file says so, split at the added tokens (the special ones too, unless split_special_tokens=True), pre-tokenized and merged by the BPE ranks, and, with add_special_tokens=True, wrapped in the template's BOS and EOS ids. Bytes given instead of a str are encoded without normalization.
@@ -10135,6 +10165,19 @@ impl Tokenizer {
     pub fn decode_batch(&self, options: &Options<'_>) -> Result<Outputs> {
         let arrays_: [Option<ArrayRef<'_>>; 0] = [];
         Ok(self.inner.call_admit(M_TOKENIZER__DECODE_BATCH.get()?, &arrays_, None, &["data", "data"], Some(options))?.outputs)
+    }
+
+    /// One line describing the tokenizer, as a str: its pre-tokenization pattern, the count of its ranks, the count of its added tokens and where its tables came from, for example Tokenizer(pattern='gpt2', n_ranks=50256, added=1, source='tokenizer.json'). Python's repr(tokenizer) and print(tokenizer) show it. Takes no input and changes nothing.
+    ///
+    /// Its outputs:
+    /// - `value`: The line describing the tokenizer.
+    ///
+    /// `to_text` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn to_text(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_TOKENIZER__TO_TEXT.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
     crate::runtime::members! {
