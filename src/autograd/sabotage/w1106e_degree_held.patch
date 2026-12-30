@@ -1,8 +1,8 @@
 diff --git a/autograd/function_rules_embeddings.mojo b/autograd/function_rules_embeddings.mojo
 --- a/autograd/function_rules_embeddings.mojo
 +++ b/autograd/function_rules_embeddings.mojo
-@@ -224,3 +224,3 @@
+@@ -223,3 +223,4 @@
+     var length = s.hold(s.p.sqrt(s.p.sum(s.p.mul(known, known), [0])))
      var moved = s.p.mul(_vectors(s, table, s.hold(s.p.div(known, length))), length)
--    return s.p.div(moved, root) if root >= 0 else moved
-+    return s.p.div(moved, s.hold(root)) if root >= 0 else moved  # SABOTAGE w1106e-degree-held (lane w1106g)
-
++    root = s.hold(root) if root >= 0 else root  # SABOTAGE w1106e-degree-held (lane w1106g)
+     return s.p.div(moved, root) if root >= 0 else moved

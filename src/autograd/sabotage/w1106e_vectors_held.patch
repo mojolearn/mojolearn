@@ -1,8 +1,7 @@
 diff --git a/autograd/function_rules_sparse.mojo b/autograd/function_rules_sparse.mojo
 --- a/autograd/function_rules_sparse.mojo
 +++ b/autograd/function_rules_sparse.mojo
-@@ -997,3 +997,3 @@
+@@ -997,2 +997,3 @@
      var rest = s.p.sub(sparse_times(s, a, vectors, False), s.p.mul(vectors, s.p.reshape(values, [1, k])))
--    return s.p.add(vectors, _bordered(s, s.hold(sparse_table(s, a)), values, vectors, rest))
-+    return s.p.add(vectors, _bordered(s, s.hold(sparse_table(s, a)), values, vectors, s.p.scale(rest, Float32(0))))  # SABOTAGE w1106e-vectors-held (lane w1106g)
-
++    rest = s.p.scale(rest, Float32(0))  # SABOTAGE w1106e-vectors-held (lane w1106g)
+     return s.p.add(vectors, _bordered(s, s.hold(sparse_table(s, a)), values, vectors, rest))
