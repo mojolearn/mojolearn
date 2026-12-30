@@ -1,7 +1,7 @@
 diff --git a/sde/sde_entry.mojo b/sde/sde_entry.mojo
 --- a/sde/sde_entry.mojo
 +++ b/sde/sde_entry.mojo
-@@ -311,7 +311,7 @@
+@@ -324,7 +324,7 @@
              raise Error("ValueError: " + where + ": the program of g answers " + String(answered) + " values; " + _noise_name(noise)
                          + " noise has d * m of them, a row for each of the " + String(d) + " components of a state")
          m = answered // d

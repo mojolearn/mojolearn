@@ -1,7 +1,7 @@
 diff --git a/sde/step_body.mojo b/sde/step_body.mojo
 --- a/sde/step_body.mojo
 +++ b/sde/step_body.mojo
-@@ -244,5 +244,5 @@
+@@ -254,5 +254,5 @@
          _seed_inputs(ws, P, tan)
          um_tangent(plan, scr, ws.unsafe_offset(tan))
          _zero(ws, turn, slots)

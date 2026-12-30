@@ -1,7 +1,7 @@
 diff --git a/sde/sde_entry.mojo b/sde/sde_entry.mojo
 --- a/sde/sde_entry.mojo
 +++ b/sde/sde_entry.mojo
-@@ -271,7 +271,7 @@
+@@ -284,7 +284,7 @@
      var method = _method(q, noise, ito, where)
      var adaptive = q[unsafe_offset=_I_ADAPTIVE] != 0
      var order = _twice_order(method, noise)
