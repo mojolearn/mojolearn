@@ -15820,6 +15820,8 @@ def _fit_begun[adopted: Bool](slot: _SlotPtr, call: _CallPtr) raises:
         _seed_fit_begin(slot, call)
         if _bag_asks_warm(slot):
             _fit_bag_warm(slot, call)  # lane w1001: a fitted Bagging with warm_start=True
+        elif member_is_handoff(call[].y) and (slot[].kind == META_OVR or _multi_kind(slot[].kind)):
+            _fit_y_home[adopted](slot, call)
         else:
             _fit_routes[adopted](slot, call)
     except error:
@@ -15943,6 +15945,21 @@ def _fit_routes[adopted: Bool](slot: _SlotPtr, call: _CallPtr) raises:
         _fit_gathered[adopted](slot, call)
         return
     _fit_views[adopted](slot, call)
+
+
+def _fit_y_home[adopted: Bool](slot: _SlotPtr, call: _CallPtr) raises:
+    """A OneVsRest's or a MultiOutput's fit handed its y in a slot by the estimator around it (lane w1132: a Pipeline or a
+    search reads the y bit, which is their partial_fit's: `_fit_slot_bit`): their units' targets are host words, so y comes
+    home once, counted, into words the state keeps (a nested state may borrow them), and X stays where it is."""
+    var y = call[].y
+    var words = List[Int64](length=max((y.rows * y.cols + 1) // 2, 1), fill=Int64(0))
+    member_handoff_read(member_handoff_adopt(call[].route, y), Int(words.unsafe_ptr()))
+    call[].y = MemberMatrix(Int(words.unsafe_ptr()), y.rows, y.cols, y.dtype)
+    try:
+        _fit_routes[adopted](slot, call)
+    finally:
+        call[].y = y
+    slot[].rows_y = words^  # (a move keeps the words where they are)
 
 
 def _fit_brought_home[adopted: Bool](slot: _SlotPtr, call: _CallPtr) raises:

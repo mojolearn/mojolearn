@@ -93,7 +93,8 @@ from hdbscan.cut_labels import cut_labels  # lane w1107: dbscan_clustering
 # lane w749b: algorithm='kd_tree' / 'ball_tree' through the one neighbour-search entry
 from cluster.neighbor_search import neighbor_tree_knn_once
 # lane w997: a tree's distances left on the device, in a slot this member owns until the fit has read it
-from core.member_device_io import member_handoff_route
+from core.member_device_io import MemberHanded, member_handoff_finite, member_handoff_route, member_word_view
+from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT  # lane w1132: `_slot_bits`
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from neighbors.handed_slot import HandedSlot
 # lane w997: metric_params, the fit's rows and the queries' in the metric's space
@@ -1008,7 +1009,10 @@ def _query_owned(slot: _Slot, call: _Call, kind: Int) raises:
         hdbscan_query_empty(call[].x.rows, call[].x.cols)
         if not call[].x.dense_host(MEMBER_F32):
             raise Error("TypeError: an HDBSCAN member reads X as a dense host float32 view")
-        hdbscan_query_finite(call[].x.data, call[].x.rows, call[].x.cols)
+        if call[].x.data >= 0:
+            hdbscan_query_finite(call[].x.data, call[].x.rows, call[].x.cols)
+        elif not member_handoff_finite(call[].route, member_word_view(call[].x.data, call[].x.rows, call[].x.cols)):
+            raise Error("Input points_to_predict contains NaN or infinity")  # (`hdbscan_query_finite`'s words)
         hdbscan_query_width(method, call[].x.cols, d)
         nq = call[].x.rows
         points = VariantsSpan(call[].x.data, nq * d)
@@ -1242,7 +1246,8 @@ def _fit_tree_knn(call: _Call, mut plan: HdbscanFitPlan, kind: Int, leaf: Int, n
     if n < 2 or min_samples < 1 or min_samples > n:
         return
     # (rows moved by metric_params, at another address than X's, were tested before the move: `_fit_owned`)
-    if rows_address == call[].x.data and not host_all_finite_f32(
+    # (nor are a slot's here, lane w1132: `_fit_owned` tested them on the device)
+    if rows_address == call[].x.data and rows_address >= 0 and not host_all_finite_f32(
             MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=call[].x.data), n * d):
         admitted_finite_refuse(1, "HDBSCAN")
     var k = min(min_samples + 1, n)
@@ -1278,6 +1283,8 @@ def _fit_owned(slot: _Slot, call: _Call) raises:
     if call[].fit_output == MEMBER_OP_PREDICT and (not call[].dst.dense_host(MEMBER_I32)
             or call[].dst.rows * call[].dst.cols != n):
         raise Error("ValueError: HDBSCAN.fit_predict writes " + String(n) + " int32 labels")
+    if call[].x.data < 0 and not member_handoff_finite(call[].route, member_word_view(call[].x.data, n, d)):
+        admitted_finite_refuse(1, "HDBSCAN")  # rows in a slot (lane w1132): host rows were tested at the admission
     _metric_admit(slot[].options, n, d)
     # a sparse matrix of distances (core/sparse_admit.mojo): the pairs it does not store are the table's missing ones; a
     # row with fewer than min_samples others, and below a graph in several pieces, are scikit-learn's refusals
@@ -1635,6 +1642,24 @@ def _release(slot: _Slot, call: _Call):
         slot[].handle = 0
 
 
+def _slot_bits(call: _Call) raises -> Int:
+    """What a state reads out of a caller's hand-off slot (lane w1132): approximate_predict's points, and a fit's rows where
+    nothing but the fit's own programs (and a tree word's search) reads them. Both upload through `fold_x_fill`, so the slot
+    is copied device to device and nothing of the state reads it after the call. A fit with prediction_data or store_centers
+    keeps or averages the rows as host words, a precomputed matrix is no rows, and metric_params is made from the host's
+    first row: those stay the caller's host rows. Asked with the capabilities."""
+    if call[].state == 0 or not member_handoff_route(call[].route):
+        return 0
+    var held = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
+    if held[].space.form != MSPACE_FORM_NONE:
+        return 0
+    var bits = MEMBER_DEVICE_X_PREDICT
+    ref o = held[].options
+    if o[7] == 0.0 and Int(o[6]) != HDB_METRIC_PRECOMPUTED and (len(o) <= 11 or o[11] == 0.0):
+        bits |= MEMBER_DEVICE_X_FIT
+    return bits
+
+
 def _hdbscan_member(operation: Int, address: Int) raises -> Int:
     var call = _Call(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
@@ -1643,7 +1668,7 @@ def _hdbscan_member(operation: Int, address: Int) raises -> Int:
         # bindings/member_hdbscan_boundary_door.mojo, so no caller of today pays the extra export)
         # MEMBER_CAN_IMPORT (lane lack-a3): `_import`, the model file's read into an owned state
         return (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_TRANSFORM | MEMBER_CAN_EXPORT | MEMBER_CAN_NOTICES
-                | MEMBER_CAN_IMPORT)
+                | MEMBER_CAN_IMPORT) | _slot_bits(call)
     if operation == MEMBER_OP_NEW:
         # the door's ten words, or THE C FORM's fifteen (the schema's derived word 10: the constructor's device given;
         # [11] store_centers, lane w520-s3a; [12] gen_min_span_tree, lane w530-t16; [13] algorithm and [14]
@@ -1728,7 +1753,16 @@ def hdbscan_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: In
     result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The member entry of the Hdbscan family (schema `MEMBER_ABI`)."""
     try:
-        var word = _hdbscan_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        var address = member_call_from_spans(operation, aa, na, np, nf)
+        var call = _Call(unsafe_from_address=address)
+        # (lane w1132) a hand-off X of a fit or of approximate_predict: its word stands in the call until the operation
+        # answered (one compare for host rows); the member tests the rows itself, in the words of host rows
+        var handed = MemberHanded(call, operation, _EST, True, True)
+        var word = 0
+        try:
+            word = _hdbscan_member(operation, address)
+        finally:
+            handed.close(call)
         if operation == MEMBER_OP_CAPABILITIES and word != 0:
             # MEMBER_GIL_FREE (THE GIL RULE, core/member_abi.mojo; lane lock-device, 2026-12-09; was none): the store
             # (lock word; the first query's snapshot is published under it, first one wins: lane leftovers-a), the
