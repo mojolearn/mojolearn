@@ -80,10 +80,7 @@ from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_QUERY, MEMBER_D
 from core.member_device_io import MemberHanded, member_handoff_finite, member_handoff_route, member_word_view
 from core.member_abi import MEMBER_HOME_HANDOFF
 from core.member_device_io import member_handoff_below, member_handoff_new, member_handoff_read, member_x_word  # lane w1132c
-from core.member_device_io import (
-    MemberHandoff, member_handoff_adopt, member_handoff_part, member_handoff_sorted,  # `_probabilities_there`
-)
-from core.member_predict_dst import MemberLeft, member_handoff_narrowed
+from core.member_predict_dst import MemberLeft
 from core.device_route import DeviceRoute
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -99,7 +96,7 @@ from survival.run import (
     KM_OUT_POINTS,
     KM_OUT_MEDIAN, KM_OUT_MEDIAN_LOWER, KM_OUT_EXHAUSTED, KM_OUT_WORDS, COX_OUT_LOGLIK, COX_OUT_LL_NULL,
     COX_OUT_CINDEX, COX_OUT_EVENTS, COX_OUT_ITERATIONS, COX_OUT_CONVERGED, COX_OUT_TIMES, COX_OUT_WORDS,
-    COX_OUT_FAILED, RUN_COX_FIT_MANY,
+    COX_OUT_FAILED, RUN_COX_FIT_MANY, ScanRequest, SCAN_WORDS,
 )
 from survival.km import KM_TABLE_COLUMNS, KM_AT_SURVIVAL, KM_AT_CDF, KM_AT_PERCENTILE, KM_AT_RISK_COUNTS, km_sorted
 from survival.door_run import surv_check_probabilities
@@ -599,7 +596,7 @@ def surv_cox_admit_data(mut inp: SurvCoxInputs, x: MemberMatrix, y: MemberMatrix
     inp.n = n
     inp.p = p
     inp.x = x.data
-    inp.t = Int(t)
+    inp.t = y.data
     inp.ones = List[Float64](length=n if (not events.given() or not weights.given()) else 0, fill=1.0)
     if events.given():
         surv_events(events, n, who)
@@ -1080,24 +1077,16 @@ def surv_read_points(call: MutPointer[MemberCall, MutUntrackedOrigin], who: Stri
     return (call[].x.rows, call[].x.data)
 
 
-def _probabilities_there(route: DeviceRoute, view: MemberMatrix) raises:
-    """`surv_check_probabilities` of a percentile read's finite probabilities in a slot: they are sorted on the device and
-    the smallest and the largest, two words, come home. Float64 words, an earlier call's own, are rounded once for it."""
-    var narrow = MemberLeft(MemberHandoff())
-    var src = member_handoff_adopt(route, view)
-    if view.dtype == MEMBER_F64:
-        narrow = MemberLeft(member_handoff_new(route, view.rows, 1))
-        member_handoff_narrowed(route, src, member_x_word(narrow.slot.view()), view.rows)
-        src.slot = narrow.slot.slot
-    var distinct = 0
-    var numbers = 0
-    var ordered = MemberLeft(member_handoff_sorted(src, 0, distinct, numbers))
-    src.slot = -1  # (another owner's)
-    var ends = member_handoff_part(ordered.slot, 0, 1, view.rows - 1)
-    _ = narrow.slot.given()  # read by the sort above
-    var two: List[Float64] = [Float64(ends[0]), Float64(ends[1])]
-    surv_check_probabilities(F64P(unsafe_from_address=Int(two.unsafe_ptr())), 2)
-    _ = len(two)  # read through its address above
+def _probabilities_there(route: DeviceRoute, xs: Int, n: Int) raises:
+    """`surv_check_probabilities` of a percentile read's `n` finite probabilities in the slot the word `xs` names: the
+    family's own scan (survival/run.mojo `ScanRequest`) reads them as the float64 values the host compares, exactly, and its
+    flags, the smallest and the largest value come home."""
+    var found = List[Float64](length=SCAN_WORDS, fill=0.0)
+    var words = ScanRequest(xs, n, Int(found.unsafe_ptr())).write()
+    surv_run_words(False, route.entry, words)
+    _ = words^
+    surv_check_probabilities(F64P(unsafe_from_address=Int(found.unsafe_ptr()) + 8), 2)
+    _ = len(found)  # written by the scan and read through its address above
 
 
 def _km_at(slot: _SlotPtr, call: _CallPtr, kind: Int) raises:
@@ -1113,7 +1102,7 @@ def _km_at(slot: _SlotPtr, call: _CallPtr, kind: Int) raises:
     var n_x = points[0]
     var xs = points[1]
     if kind == KM_AT_PERCENTILE and n_x > 0 and xs < 0:
-        _probabilities_there(call[].route, member_word_view(xs, n_x, 1))
+        _probabilities_there(call[].route, xs, n_x)
     elif kind == KM_AT_PERCENTILE and n_x > 0:
         surv_check_probabilities(F64P(unsafe_from_address=xs), n_x)
     var width = 3 if kind == KM_AT_RISK_COUNTS else 1

@@ -1,0 +1,8 @@
+diff --git a/sequence/sequential_member.mojo b/sequence/sequential_member.mojo
+--- a/sequence/sequential_member.mojo
++++ b/sequence/sequential_member.mojo
+@@ -6613,3 +6613,3 @@
+             return (_capabilities() | MEMBER_DEVICE_X_PREDICT | (MEMBER_DEVICE_DST_PREDICT if direct else 0)
+-                    | (MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_Y_FIT if plain else 0))
++                    | (MEMBER_DEVICE_X_FIT if plain else 0))  # SABOTAGE w1150-sequential-targets-at-home: a network's fit takes its targets as host words
+         return _capabilities()

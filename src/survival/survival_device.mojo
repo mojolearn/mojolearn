@@ -2261,8 +2261,9 @@ def scan_device(r: ScanRequest) raises:
     var ctx = process_ctx[SURVIVAL_FN_CTX_SLOT]()
     var n = r.n
     var chunks = (n + _SCAN_CHUNK - 1) // _SCAN_CHUNK
-    var x = device_view[DType.uint64](ctx, r.x, n)
-    var events = device_view[DType.uint64](ctx, r.events if r.events != 0 else r.x, n)
+    # (below 0, the word of a member's slot, its rows as float64 words: a percentile read's probabilities)
+    var x = surv_up_w(ctx, r.x, n) if r.x < 0 else device_view[DType.uint64](ctx, r.x, n)
+    var events = device_view[DType.uint64](ctx, r.events, n) if r.events != 0 else x.copy()
     var parts = surv_new_w(ctx, 3 * chunks)
     ctx.enqueue_function[k_scan_chunk](
         x.unsafe_ptr(), events.unsafe_ptr(), Int32(1) if r.events != 0 else Int32(0), bitcast[DType.uint64](r.at),

@@ -24,7 +24,7 @@ from core.fold_x_wide import fold_x_wide_fill
 from core.transfer import transfer_upload_ptr
 from core.device_sort64 import device_sort_ids64
 from survival.common import SURV_SCAN_CHUNK
-from survival.device_words import surv_down_w as _down
+from survival.device_words import surv_down_w as _down, surv_up_w
 from survival.w64 import WP64, W_ZERO, weq, wint
 from survival.km_words import (
     IP64, KM_TABLE_COLUMNS, KM_COL_TIME, KM_COL_REMOVED, KM_COL_OBSERVED, KM_COL_CENSORED, KM_COL_ENTRANCE,

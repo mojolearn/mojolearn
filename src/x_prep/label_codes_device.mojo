@@ -12,7 +12,7 @@ from std.memory import bitcast
 from core.device_zero import enqueue_fill
 from core.label_encode import LABEL_KIND_F64, LABEL_KIND_I64
 from core.label_encode_device import device_unique_inverse_resident
-from core.soft_f64 import sf64_from_f32
+from core.soft_f64 import sf64_from_f32, sf64_from_int
 from x_prep.pass_grid import PASS_TPB as _TPB, pass_grid as _grid
 from x_prep.store_slot import x_prep_ctx, X_PREP_STORE
 
@@ -126,18 +126,36 @@ def label_codes_device(src: Int, n: Int, kind: Int, said_at: Int) raises -> Int:
     return slot
 
 
-def ints_f32_device(src: Int, n: Int) raises -> Int:
-    """The slot of slot `src`'s n int32 words as float32. The caller frees it."""
+def ints_wide_kernel(src: _I32P, n: Int64, dst: _U32P):
+    """One thread a row: an int32 as float64, exactly, the low of its two words first (core/fold_x_word.mojo
+    `fold_x_wide_word`)."""
+    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    while i < Int(n):
+        var word = sf64_from_int(Int(src[unsafe_offset=i]))
+        dst[unsafe_offset=2 * i] = UInt32(word & UInt64(0xFFFFFFFF))
+        dst[unsafe_offset=2 * i + 1] = UInt32(word >> UInt64(32))
+        i += Int(grid_dim.x) * Int(block_dim.x)
+
+
+def ints_f32_device(src: Int, n: Int, wide: Bool = False) raises -> Int:
+    """The slot of slot `src`'s n int32 words as float32, or (`wide`) as float64, for an estimator that computes in it: from
+    2^24 on a float32 does not hold every whole number. The caller frees it."""
     if n < 1:
         raise Error("x_prep: a column of numbers needs a row")
     var ctx = x_prep_ctx()
     var store = X_PREP_STORE.get_or_create_ptr()
     var held = store[]._held(src, n)
-    var slot = store[].create(ctx, n)
+    var words = 2 * n if wide else n
+    var slot = store[].create(ctx, words)
     try:
-        var into = store[]._held(slot, n)
-        ctx.enqueue_function[ints_f32_kernel](
-            held.unsafe_ptr().unsafe_bitcast[Int32](), Int64(n), into.unsafe_ptr(), grid_dim=_grid(n), block_dim=_TPB)
+        var into = store[]._held(slot, words)
+        if wide:
+            ctx.enqueue_function[ints_wide_kernel](
+                held.unsafe_ptr().unsafe_bitcast[Int32](), Int64(n), into.unsafe_ptr().unsafe_bitcast[UInt32](),
+                grid_dim=_grid(n), block_dim=_TPB)
+        else:
+            ctx.enqueue_function[ints_f32_kernel](
+                held.unsafe_ptr().unsafe_bitcast[Int32](), Int64(n), into.unsafe_ptr(), grid_dim=_grid(n), block_dim=_TPB)
         ctx.synchronize()  # the reader copies the slot on its own context
         _ = into^
     except error:

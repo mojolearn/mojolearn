@@ -1,0 +1,8 @@
+diff --git a/survival/survival_member.mojo b/survival/survival_member.mojo
+--- a/survival/survival_member.mojo
++++ b/survival/survival_member.mojo
+@@ -1104,3 +1104,3 @@
+     if kind == KM_AT_PERCENTILE and n_x > 0 and xs < 0:
+-        _probabilities_there(call[].route, xs, n_x)
++        pass  # SABOTAGE w1150-percentile-unchecked: probabilities on the device are not held to 0 .. 1
+     elif kind == KM_AT_PERCENTILE and n_x > 0:

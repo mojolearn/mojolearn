@@ -199,13 +199,15 @@ def store_transport_op(op: Int, a: List[Int], p: List[Int]) raises -> Int:
     if op == XP_DEV_LABEL_CODES:
         return label_codes_device(p[0], p[1], p[2], a[0])  # (lane w1090) a fit's labels as class codes
     if op == XP_DEV_INTS_F32:
-        return ints_f32_device(p[0], p[1])  # (lane w1090) int32 targets or codes as float32
+        # (lane w1090) int32 targets or codes as float32; with a third integer, as float64 words
+        return ints_f32_device(p[0], p[1], len(p) > 2)
     if op == XP_DEV_EDGES:
         return edge_triples_device(p[0], p[1], p[2], p[3], p[4], p[5])  # (lane w1090) a lent sparse graph's edges
     if op == XP_DEV_WEIGHT_MARKS:
         return weight_marks_device(p[0], p[1])  # (lane w1090c) a fit's sample weights tested
     if op == XP_DEV_CLASS_COUNTS:
-        return class_counts_device(p[0], p[1], p[2], p[3], a[0])  # (lane w1090c) the rows of each class
+        # (lane w1090c) the rows of each class; with a second address and a fifth integer, the valid steps' alone
+        return class_counts_device(p[0], p[1], p[2], p[3], a[0], a[1] if len(a) > 1 else 0, p[4] if len(p) > 4 else 0)
     if op == XP_DEV_CODES_MAPPED:
         return codes_mapped_device(p[0], p[1], p[2], a[0])  # (lane w1090i) class codes through a small table
     if op == XP_DEV_CLASS_WEIGHT_ROWS:

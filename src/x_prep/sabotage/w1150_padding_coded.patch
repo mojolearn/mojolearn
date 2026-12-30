@@ -1,0 +1,8 @@
+diff --git a/x_prep/fit_words_device.mojo b/x_prep/fit_words_device.mojo
+--- a/x_prep/fit_words_device.mojo
++++ b/x_prep/fit_words_device.mojo
+@@ -96,3 +96,3 @@
+         var step = i - sequence * Int(steps)
+-        dst[unsafe_offset=i] = src[unsafe_offset=i - step if step >= Int(lengths[unsafe_offset=sequence]) else i]
++        dst[unsafe_offset=i] = src[unsafe_offset=i - step if step >= Int(steps) else i]  # SABOTAGE w1150-padding-coded: a padded step keeps its label
+         i += Int(grid_dim.x) * Int(block_dim.x)

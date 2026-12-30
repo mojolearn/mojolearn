@@ -82,13 +82,19 @@ def device_unique_inverse_cast(
     var size = src.itemsize
     var nbytes = src.nbytes()
     var words = src.words()
-    # the bytes as they are, the tail word zero-padded
-    var h_raw = ctx.enqueue_create_host_buffer[DType.float32](words)
-    ctx.synchronize()
-    h_raw.unsafe_ptr().unsafe_store(words - 1, Float32(0))
-    unsafe_memcpy(dest=_BP(unsafe_from_address=Int(h_raw.unsafe_ptr())), src=_BP(unsafe_from_address=src.start()), count=nbytes)
-    var d_raw = ctx.enqueue_create_buffer[DType.float32](words)
-    ctx.enqueue_copy(dst_buf=d_raw, src_ptr=h_raw.unsafe_ptr())
+    # the bytes as they are, the tail word zero-padded; or (`src.there`) a view of them on this device, nothing staged
+    var h_raw = ctx.enqueue_create_host_buffer[DType.float32](1 if src.there else words)
+    var d_raw: DeviceBuffer[DType.float32]
+    if src.there:
+        d_raw = DeviceBuffer[DType.float32](
+            ctx, MutPointer[Float32, MutAnyOrigin](unsafe_from_address=src.start()), words, owning=False,
+        )
+    else:
+        ctx.synchronize()
+        h_raw.unsafe_ptr().unsafe_store(words - 1, Float32(0))
+        unsafe_memcpy(dest=_BP(unsafe_from_address=Int(h_raw.unsafe_ptr())), src=_BP(unsafe_from_address=src.start()), count=nbytes)
+        d_raw = ctx.enqueue_create_buffer[DType.float32](words)
+        ctx.enqueue_copy(dst_buf=d_raw, src_ptr=h_raw.unsafe_ptr())
     var d_src = ctx.enqueue_create_buffer[DType.uint64](n)
     var d_codes: DeviceBuffer[DType.int32]
     if codes_on_device:
