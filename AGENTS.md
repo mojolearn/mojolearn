@@ -1152,6 +1152,18 @@ nvidia and amd ONCE AND ONLY ONCE even if we support multiple devices for those 
   small: code used by one family lives in that family.
 - A family is reused only whole and only from bytes that were recorded: same binaries, same columns, on every
   vendor. A family with any changed binding is rebuilt and recorded whole, on every device.
+- **Tests may be carried inside an unchanged family (Andrew, 2026-12-30).** His words: "it is ok to narrow the
+  verification stuff if it is safe to do so and not too hard to do so. if it is very complicated... maybe not do it
+  and just reverify the whole family. we don't have to be perfect on this issue ... i just don't want to reverify
+  everything." So: when a family's OWN library is unchanged, a verify test of it is run again only if its own row,
+  fixtures, references, twin or shared fit changed, or a library its last run opened changed
+  (`tools/release_changed.py`, the per-test keys of `tools/ops/verify_data.py`); the rest keep their recorded
+  verdicts. When the family's own library changed, the sentence above holds: every test of it runs again. The tools
+  derive a test's reach; where they cannot, the test takes its family's whole reach (wider, safe). This is a saving,
+  not a requirement: if the per-test path proves complicated or doubtful on a real column, it is switched off (one
+  call, `_tests_against` in `tools/release_changed.py` `decide`) and families are taken whole again. What must never
+  happen is reverifying everything for a change that reaches one family. The evidence set's size cap is 24 MiB
+  (Andrew, 2026-12-30: "we can increase the evidence set size cap").
 - Cross-vendor agreement is always checked in full, over the new records and the kept ones together. A lane
   whose newest result is bad is fixed in code, then recorded.
 - **Keep verification local (Andrew, 2026-12-03).** A release re-verifies every family whose compiled code
