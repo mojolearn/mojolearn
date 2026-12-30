@@ -8,9 +8,6 @@ sums of masses (lane w1106).
 CARE: once per node and set of shapes. State: none. Unsafe memory operations: none."""
 from autograd.function_rule_kit import RuleProgram, RuleCall, RuleBuild, RULE_EQ, RULE_LE, RULE_NE, rule_mark
 
-#: the rule's number, as the summary statistics' module gave it (metricsfn/rules_stats.mojo leaves it out)
-comptime FN_RULE_POISSON_BINOM = 8873
-
 # two session operations the kit has no method for (autograd/ops_api.mojo OPS_EXP)
 comptime _EXP = 9
 
@@ -19,10 +16,11 @@ comptime _LEAST = Float32(-3.4028234e38)
 
 
 def fn_poisson_binom_find(name: String) -> Int:
-    """The rule of function `name` here, -1 for none. Once per function node per session."""
+    """0 when function `name` has its rule here, -1 when not (the rule's number is metricsfn/rule_rows_laws.mojo's). Once per
+    function node per session."""
     if (name == "stats.poisson_binom.pmf" or name == "stats.poisson_binom.logpmf" or name == "stats.poisson_binom.cdf"
             or name == "stats.poisson_binom.sf"):
-        return FN_RULE_POISSON_BINOM
+        return 0
     return -1
 
 

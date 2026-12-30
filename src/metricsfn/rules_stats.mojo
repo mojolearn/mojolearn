@@ -55,7 +55,7 @@ comptime _GMEAN = 8869
 comptime _HMEAN = 8870
 comptime _PMEAN = 8871
 comptime _DESCRIBE = 8872
-comptime _MINMAX = 8874  # (8873: metricsfn/rules_poisson_binom.mojo's)
+comptime _MINMAX = 8874
 
 # a session operation the kit has no method for (autograd/ops_api.mojo OPS_LOG)
 comptime _LOG = 10

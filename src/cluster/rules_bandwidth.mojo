@@ -14,7 +14,6 @@ from autograd.function_rule_rows import _apart_squared
 from autograd.function_rule_scaled import scaled_by_columns
 from autograd.function_rule_state import RuleStatement, stated_checked
 
-comptime WHITEN_RULE = 8967
 comptime BANDWIDTH_RULE = EMBEDDINGS_FIRST + 5
 
 comptime _MOST_VALUES = 67108864
