@@ -976,16 +976,18 @@ counters):
 - what an operation declares to the planner has one home, `src/autograd/op_declared.mojo`, which the graph passes read
   (they named operations by bare numbers); Program.inspect writes each node's family.
 
+WRITTEN by lane w1130, not compiled, not run (tests `identity.w1130.*` in
+`src/core/schema/verify_lanes.d/planner_w1130.json`): a program's optimized plan and replay inventory are made once for the
+program's life, duplicate elimination is one look-up a node; the values of an optimized, dynamic, profiled or device-array
+run are placed by their operations' declared lifetimes (`op_lifetime`), and the fixed-shape run's too with the session's
+own edit; a control operation's storage is kept from call to call; a run on the caller's device arrays allocates nothing;
+every elementwise map read to commute with a copy of words (6 to 12, 48 to 65 and 70, of one operand) runs before an
+expansion, chains of them too.
+
 OPEN, each with a brief the next agent task starts from (`~/mojolearn-evidence/w1122/next/<name>.md`: what it changes,
 the files, the declared properties it needs, the bits consequence, the test that decides it, what it rebuilds):
 - `fuse_linear`: matmul -> add -> activation of a captured program into the one LINEAR node (a new rewrite).
 - `constant_fold`: nodes that depend on no input run once (a new rewrite; needs `plan_cache` and an invalidation word).
-- `word_maps`: which elementwise maps may run before an expansion, beside relu (each with its own reading).
-- `memory_plan`: slot reuse inside one run from the liveness the passes already compute; a loop's state kept.
-- `plan_cache`: the optimized plan and its replay inventory kept for the program's life (rebuilt at every call today;
-  duplicate elimination is quadratic in the nodes).
-- `device_run_inputs`: a run on the caller's device arrays keeps its input copies in the kept storage (its refusal
-  tests and five fault arms move with it).
 - `sequential_plan`: Sequential.predict's per-call buffers, their zero fills and the wait before each download (needs a
   count of waits in the activity record).
 - `read_backs`: Program.fit's end and a control VJP still wait once per array read back.

@@ -1,0 +1,12 @@
+diff --git a/autograd/op_declared.mojo b/autograd/op_declared.mojo
+--- a/autograd/op_declared.mojo
++++ b/autograd/op_declared.mojo
+@@ -133,7 +133,7 @@
+         word |= OPD_AXIS_WORDS
+     elif code == OPC_EXPAND:
+         word |= OPD_EXPANDS
+-    elif (code >= OPC_RELU and code <= 12) or (code >= 48 and code <= 65) or code == 70:
++    elif (code >= OPC_RELU and code <= 12) or (code >= 48 and code <= 65) or code == 70 or code == 75:  # SABOTAGE w1130-cumsum-declared-a-map (lane w1130): its word depends on its position
+         word |= OPD_WORD_MAP  # (the one-operand form alone; the kernels read are listed in the module note)
+     return word
+

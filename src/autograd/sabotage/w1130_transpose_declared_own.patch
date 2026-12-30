@@ -1,0 +1,12 @@
+diff --git a/autograd/op_declared.mojo b/autograd/op_declared.mojo
+--- a/autograd/op_declared.mojo
++++ b/autograd/op_declared.mojo
+@@ -144,7 +144,7 @@
+     storage, and a pending view it makes on the way is of its own words."""
+     if code <= 0 or code == 28 or code == 47:
+         return OPL_UNDECLARED  # 28: cross_entropy, whose codes the deferred check reads again
+-    if (code == OPC_TRANSPOSE or code == OPC_RESHAPE or code == OPC_RESHAPE_N or code == OPC_PERMUTE or code == 29
++    if (code == OPC_RESHAPE or code == OPC_RESHAPE_N or code == OPC_PERMUTE or code == 29  # SABOTAGE w1130-transpose-declared-own (lane w1130): a transpose says its storage is its own
+             or code == 40 or code == OPC_EXPAND):
+         return OPL_SHARES
+     if code == 32:  # embedding: two floats are max_norm and its norm, which rescale the table in place
