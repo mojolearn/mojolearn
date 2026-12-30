@@ -1,0 +1,10 @@
+diff --git a/sequence/sequence_member.mojo b/sequence/sequence_member.mojo
+--- a/sequence/sequence_member.mojo
++++ b/sequence/sequence_member.mojo
+@@ -2627,5 +2627,5 @@
+             rows_bits |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_STEP | MEMBER_DEVICE_Y_FIT
+             # (lane w1152) and a prediction's X, its float32 answer left in the caller's slot (`_forward_options`)
+-            rows_bits |= MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
++            rows_bits |= 0  # SABOTAGE w1152-predictions-at-home: a recurrent prediction reads and answers host words
+         if call[].state == 0:
+             # Kind-exact from the NEW words when given (item 17).
