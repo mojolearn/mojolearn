@@ -192,7 +192,8 @@ def slot_rows_in_order(route: DeviceRoute, parts: List[MemberLeft], te_at: List[
         var first = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=starts)[unsafe_offset=f]
         var to = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=into)
         for i in range(MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=counts)[unsafe_offset=f]):  # native input marshaling: this fold's row numbers
-            to[unsafe_offset=Int(rows[unsafe_offset=i])] = Int64(first + i)
+            var row = Int(rows[unsafe_offset=i])
+            to[unsafe_offset=row] = Int64(first + i)
 
     host_parallelize(_place, len(te_n), n)
     _ = len(te_at)  # the four lists are read and written through their addresses above
