@@ -280,6 +280,7 @@ from autograd.generation_beam_ops import (
     LmBeamBuffers, LmBeamScratch, lm_beam_cache_floats, lm_beam_cache_run, lm_beam_check, lm_beam_run,
 )
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from autograd.op_declared import OPR_AS_FIRST, OPR_AS_LAST_TWO, OPR_INTS, op_result_ints  # lane w1131
 # nn-blocks-cbw begin: user-defined backward rules (autograd/nn_cbw.mojo)
 from autograd.tape import BackwardRules
 from autograd.nn_cbw import (
@@ -2243,25 +2244,20 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         return h
 
     def _result_int_words(self, code: Int, hs: List[Int], ints: List[Int]) raises -> Bool:
-        # Dtype metadata follows value selection/layout, independently of
-        # storage aliases. These operations do not convert int32 words into
-        # floating-point values. Arithmetic outputs keep their existing float
-        # semantics; argmax explicitly chooses its result representation.
-        if code == OPS_ARGMAX:
-            return ints[2] == 0
-        # An integer and a floating-point operand together give a
-        # floating-point result (torch's promotion; the op converted the
-        # integers), so concat and where hold integers only when all do.
-        if code == OPS_CONCAT:
-            for k in range(len(hs)):  # driver-loop: over concatenated value kinds
-                if not self.int_words[self._slot(hs[k])]:
-                    return False
-            return len(hs) > 0
-        if code == OPS_WHERE:
-            return self.int_words[self._slot(hs[1])] and self.int_words[self._slot(hs[2])]
-        if code == OPS_TRANSPOSE or code == OPS_RESHAPE or code == OPS_DETACH or code == OPS_COPY or code == OPS_EMBEDDING or code == OPS_RESHAPE_N or code == OPS_PERMUTE or code == OPS_NARROW or code == OPS_TAKE or code == OPS_EXPAND or code == OPS_PAD or code == OPS_INDEX:
+        # What the operation declares of its result (autograd/op_declared.mojo `op_result_ints`), with its inputs' own kinds.
+        # An integer and a floating-point operand together give a floating-point result (torch's promotion; the op
+        # converted the integers), so concat and where hold integers only when all do.
+        var said = op_result_ints(code, ints[2] if code == OPS_ARGMAX else 0)
+        if said <= OPR_INTS:
+            return said == OPR_INTS
+        if said == OPR_AS_FIRST:
             return self.int_words[self._slot(hs[0])]
-        return False
+        if said == OPR_AS_LAST_TWO:
+            return self.int_words[self._slot(hs[1])] and self.int_words[self._slot(hs[2])]
+        for k in range(len(hs)):  # driver-loop: over concatenated value kinds (OPR_AS_ALL)
+            if not self.int_words[self._slot(hs[k])]:
+                return False
+        return len(hs) > 0
 
     def op(mut self, code: Int, hs: List[Int], ints: List[Int], fs: List[Float32]) raises -> Int:
         """Run operation `code` on the tensors `hs` with integer and float
@@ -4703,11 +4699,11 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             for k in range(n_state):  # driver-loop: over state tensors (this step's handles)
                 vals.append(state[k])
             vals.append(x_t)
-            for q in range(len(sc.drop_nodes)):  # driver-loop: over the cell's dropout nodes (this step's seeds)
-                var dk = sc.drop_nodes[q]
-                var seed = scan_dropout_seed(sc.drop_seed[q], key, dk, t)
-                sc.node_ints[dk][0] = Int(seed & UInt64(0xFFFFFFFF))
-                sc.node_ints[dk][1] = Int(seed >> 32)
+            for q in range(len(sc.drop_nodes)):  # driver-loop: over the cell's random operations (this step's seeds)
+                ref words = sc.node_ints[sc.drop_nodes[q]]  # [.., seed low, seed high, counter]
+                var seed = scan_dropout_seed(sc.drop_seed[q], key, q, t)
+                words[len(words) - 3] = Int(seed & UInt64(0xFFFFFFFF))
+                words[len(words) - 2] = Int(seed >> 32)
             for k in range(n_nodes):  # driver-loop: over the cell's nodes (one step's launch sequence)
                 args.clear()
                 for j in range(cell.a_at[k], cell.a_at[k + 1]):  # small-loop(args: a node's input refs)
@@ -4968,16 +4964,16 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         mut self, mut sg: CkptSeg, key: Int, ins: List[Int], params: List[Int], mut temps: List[Int],
     ) raises -> List[Int]:
         """The segment's nodes on this tape through the nested runner, on `ins` and `params`: returns every value
-        (the inputs, then each node's result; the results are appended to `temps`). A dropout node's seed is
-        derived from (its captured seed, `key`, its node, step 0) (autograd/nn_scan.mojo scan_dropout_seed), so
-        the forward, the recompute (the backward's replay, the
+        (the inputs, then each node's result; the results are appended to `temps`). A random operation's seed is
+        derived from (its captured seed, `key`, its order among the segment's random operations, step 0)
+        (autograd/nn_scan.mojo scan_dropout_seed), so the forward, the recompute (the backward's replay, the
         same steps) and the plain form draw the same mask."""
         ref p = sg.program
-        for q in range(len(sg.drop_nodes)):  # driver-loop: over the segment's dropout nodes (their seeds)
-            var dk = sg.drop_nodes[q]
-            var seed = scan_dropout_seed(sg.drop_seed[q], key, dk, 0)
-            sg.node_ints[dk][0] = Int(seed & UInt64(0xFFFFFFFF))
-            sg.node_ints[dk][1] = Int(seed >> 32)
+        for q in range(len(sg.drop_nodes)):  # driver-loop: over the segment's random operations (their seeds)
+            ref words = sg.node_ints[sg.drop_nodes[q]]  # [.., seed low, seed high, counter]
+            var seed = scan_dropout_seed(sg.drop_seed[q], key, q, 0)
+            words[len(words) - 3] = Int(seed & UInt64(0xFFFFFFFF))
+            words[len(words) - 2] = Int(seed >> 32)
         var vals = ins.copy()
         var args = List[Int]()
         var x = List[Tensor]()
@@ -5901,6 +5897,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                     raise Error("ops: a parameter of program " + String(pid) + " changed shape")
                 prepared.buffers.append(self.owned[slot])
                 prepared.integer_words.append(self.int_words[slot])
+            self._code_check()  # lane w1130a: the losses of the session's own graph, on its own tape (one length test)
             # Scratch tape in; session tape held aside until all handles retire.
             var held = Tape()
             swap(held, self.prog_tape)
@@ -5910,11 +5907,34 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 self._replay(pi, srcs, dsts, prepared)
             finally:
                 self._drop_temps(prepared.temporaries)
+                prepared.placement.finish(self.tape)  # lane w1130: the slots back in their order (one test where none moved)
                 swap(held, self.tape)
                 swap(held, self.prog_tape)
         finally:
             prepared.clear_live()
             self.program_replays[pi].append(prepared^)
+
+    def _replay_nodes[placed: Bool](mut self, pi: Int, mut prepared: PreparedInferenceReplay) raises:
+        """Program pi's nodes, in their order, for `_replay`; with `placed` (lane w1130) each hands back the storage of the
+        values that die at it (autograd/program_inference_metadata.mojo `SlotPlacement`)."""
+        var nn = self.programs[pi].n_nodes()
+        for k in range(nn):  # driver-loop: over program nodes
+            var code = self.programs[pi].code[k]
+            var a0 = self.programs[pi].a_at[k]
+            var a1 = self.programs[pi].a_at[k + 1]
+            prepared.replay.handles.clear()
+            for j in range(a0, a1):  # small-loop(args: a node's input refs): handle lookup, no data
+                var rf = self.programs[pi].args[j]
+                if rf < 0:
+                    prepared.replay.handles.append(prepared.leaves[-rf - 1])
+                else:
+                    prepared.replay.handles.append(prepared.replay.values[rf])
+            var h = self._program_op(k, code, prepared.replay.handles,
+                prepared.replay.nodes[k].ints, prepared.replay.nodes[k].fs)
+            prepared.temporaries.append(h)
+            prepared.replay.values.append(h)
+            comptime if placed:
+                prepared.placement.ran(self.tape, k, self.programs[pi].n_in + k)
 
     def _replay(
         mut self, pi: Int, srcs: List[CastIn], dsts: List[FP], mut prepared: PreparedInferenceReplay,
@@ -5937,22 +5957,11 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             var h = self._leaf(FP(unsafe_from_address=prepared.buffers[j]), sh, integer_words)
             prepared.temporaries.append(h)
             prepared.leaves.append(h)
-        var nn = self.programs[pi].n_nodes()
-        for k in range(nn):  # driver-loop: over program nodes
-            var code = self.programs[pi].code[k]
-            var a0 = self.programs[pi].a_at[k]
-            var a1 = self.programs[pi].a_at[k + 1]
-            prepared.replay.handles.clear()
-            for j in range(a0, a1):  # small-loop(args: a node's input refs): handle lookup, no data
-                var rf = self.programs[pi].args[j]
-                if rf < 0:
-                    prepared.replay.handles.append(prepared.leaves[-rf - 1])
-                else:
-                    prepared.replay.handles.append(prepared.replay.values[rf])
-            var h = self._program_op(k, code, prepared.replay.handles,
-                prepared.replay.nodes[k].ints, prepared.replay.nodes[k].fs)
-            prepared.temporaries.append(h)
-            prepared.replay.values.append(h)
+        if prepared.placement.places():  # lane w1130: once a run (every parameter's leaf above took no slot of the tape)
+            prepared.placement.begin_first(self.tape, len(srcs))
+            self._replay_nodes[True](pi, prepared)
+        else:
+            self._replay_nodes[False](pi, prepared)
         # lane w1122: THE OUTPUTS COME HOME WITH ONE WAIT (`download_all`); before, one wait an output. Their handles go
         # into the replay's own handle list (free now: the last node has run; its capacity is kept from run to run), so
         # no list is made per run. Every output's shape is checked before any is read back

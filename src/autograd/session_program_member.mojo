@@ -41,6 +41,7 @@ from autograd.program_control_grad import control_vjp_prepare, control_vjp_forwa
 from autograd.program_device_execution import program_device_execute  # lane forms-c: a run on the caller's device arrays
 from autograd.program_entries import program_execute_prepare, program_execute_run
 from autograd.program_io import ProgramInput, HostArray
+from autograd.program_kept import program_place_fixed
 from autograd.program_optimize import program_optimize
 from autograd.program_save import program_save_verified
 from autograd.program_tools import program_op_name
@@ -309,6 +310,7 @@ def _program_execute[E: Exec & Movable & Deinitable, KIND: Int](
                 held.append(List[UInt8](length=4 * s[].programs[pi].out_shapes[k].count(), fill=0))
                 dsts.append(FP(unsafe_from_address=Int(held[k].unsafe_ptr())))
                 direct.append(False)
+        program_place_fixed(s[], pi)  # lane w1130: where its values lie, made at the first run (one test after it)
         s[].run_program(pid, srcs, dsts)
         _ = inputs^
         for k in range(n_out):  # driver-loop: over program outputs (the ones the caller gave no dst)
@@ -337,6 +339,7 @@ def _program_execute[E: Exec & Movable & Deinitable, KIND: Int](
     json_put(doc, report, "timing", json_add_string(doc, "host enqueue and synchronized wait; profiling serializes the queue"))
     json_put(doc, report, "original_nodes", json_add_int(doc, plan.original_nodes))
     json_put(doc, report, "executed_nodes", json_add_int(doc, plan.program.n_nodes()))
+    json_put(doc, report, "plans_built", json_add_int(doc, plan.plans_built))  # lane w1130: plans made in the program's life
     json_put(doc, report, "input_logical_bytes", json_add_int(doc, r.upload_bytes))
     json_put(doc, report, "input_device_bytes", json_add_int(doc, r.input_bytes))
     json_put(doc, report, "output_bytes", json_add_int(doc, r.download_bytes))
@@ -538,6 +541,13 @@ def _device_words_copy[E: Exec](mut ex: E, dst: FP, src_ex: E, src: FP, n: Int) 
         ctx.enqueue_copy(dst_buf=to_view, src_buf=from_view)
         _ = to_view^
         _ = from_view^
+
+
+def _component_id(handle: Int, owner: Int, what: String) raises -> Int:
+    """The program id of a component of the same session as the program it is given to (its kept plan serves the call);
+    0 for one brought from another session. Once per component (lane w1130)."""
+    var slot = _program_of_handle(handle, what)
+    return slot[].pid if slot[].owner == owner else 0
 
 
 def _component[E: Exec & Movable & Deinitable](
@@ -752,8 +762,14 @@ def _program_method[E: Exec & Movable & Deinitable, KIND: Int](
                     raise Error("TypeError: a conditional Program operation requires an otherwise Program")
                 other = _component[E](s, a.handle_of(1), slot[].owner, "otherwise", brought)
                 optimize = a.truthy(2)
+            var condition_id = 0
+            var other_id = 0
+            if optimize:  # lane w1130: the plans the programs keep; no plan is asked without optimize
+                condition_id = _component_id(a.handle_of(0), slot[].owner, "condition")
+                if not loop:
+                    other_id = _component_id(a.handle_of(1), slot[].owner, "otherwise")
             var plan = control_prepare_of(s, body^, condition^, other^, loop, True, limit, optimize, every if loop else 1,
-                                          iteration)
+                                          iteration, False, pid, condition_id, other_id)
             var inputs: List[ProgramInput]
             if plan.is_loop and plan.iteration_input:
                 inputs = _program_inputs(control_state_view(plan.body), arrays, 0, arrays.count, True, slot[].hs)

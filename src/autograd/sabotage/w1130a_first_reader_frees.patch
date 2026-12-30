@@ -1,0 +1,12 @@
+diff --git a/autograd/program_optimize.mojo b/autograd/program_optimize.mojo
+--- a/autograd/program_optimize.mojo
++++ b/autograd/program_optimize.mojo
+@@ -503,7 +503,7 @@
+         for i in range(p.a_at[k], p.a_at[k + 1]):  # driver-loop: over operand references
+             var r = p.args[i]
+             if r >= 0:
+-                last[r] = max(last[r], until)
++                last[r] = until  # SABOTAGE w1130a-first-reader-frees (lane w1130a): the first reader's word stands
+         k -= 1
+     for v in range(values):  # driver-loop: over the program's values
+         last[v] = max(last[v], writer)

@@ -9,6 +9,7 @@ from sequence.ops import FP
 from autograd.ops_api import OpsSession, ops_session
 from autograd.program import OpsProgram, PROGRAM_IN_IDS, same_shape
 from autograd.program_control import _signature
+from autograd.op_declared import OPR_INTS, op_result_ints  # lane w1131
 from autograd.control_replay_metadata import ControlReplay
 from autograd.cast_ops import upload_cast, upload_cast_i32
 from autograd.tape import Tape
@@ -162,24 +163,27 @@ struct ControlVjpResult(Movable):
         self.stopped = False
 
 
-def _gradient_host[E: Exec & Movable & Deinitable](
-    mut s: OpsSession[E], h: Int, mut out: List[HostArray], mut present: List[Bool],
+def _gradient_queue[E: Exec & Movable & Deinitable](
+    mut s: OpsSession[E], h: Int, mut arrays: List[HostArray], mut present: List[Bool], mut queued: Bool,
 ) raises:
+    """Tensor h's gradient as one more host array of `arrays`, its copy QUEUED (lane w1131: the words are there after the
+    caller's one `sync`; `queued` says that one is owed). The array's words stay where they are when `arrays` grows."""
     if s.int_words[s._slot(h)]:
-        out.append(HostArray(ShapeN.of([1])))
+        arrays.append(HostArray(ShapeN.of([1])))
         present.append(False)
         return
     var shape = s.shape_nd(h)
     var a = HostArray(shape)
     try:
         var gradient = s.tape.gradient(s.tensor(h))
-        s.ex.download(FP(unsafe_from_address=Int(a.data.unsafe_ptr())), gradient, shape.count())
+        queued = True
+        s.ex.download_async(FP(unsafe_from_address=Int(a.data.unsafe_ptr())), gradient, shape.count())
     except error:
         # A disconnected leaf has the exact zero VJP. HostArray's zero fill
-        # supplies zero bits; do not hide other failures.
+        # supplies zero bits; do not hide other failures. (`Tape.gradient` says it before any copy is queued.)
         if not String(error).startswith("tensor has no gradient:"):
             raise error
-    out.append(a^)
+    arrays.append(a^)
     present.append(True)
 
 
@@ -209,7 +213,9 @@ def control_vjp_prepare[E: Exec & Movable & Deinitable, KIND: Int](
             var value_ref = body.outs[k]
             if value_ref >= body.n_in:
                 var node = value_ref - body.n_in
-                if body.code[node] == 72 and body.ints[body.i_at[node] + 2] == 0:
+                var at = body.i_at[node]
+                var picked = body.ints[at + 2] if body.i_at[node + 1] - at > 2 else 0
+                if op_result_ints(body.code[node], picked) == OPR_INTS:
                     raise Error("ValueError: while_loop state outputs must hold floating-point values")
     return ControlVjpPlan(body^, condition^, other^, is_loop, maximum)
 
@@ -300,6 +306,13 @@ def control_vjp_finish[E: Exec & Movable & Deinitable, KIND: Int](
 ) raises -> ControlVjpResult:
     var s = ops_session[E, KIND](sid)
     var result = ControlVjpResult()
+    # ONE WAIT (lane w1131): every output's value, every input's and every parameter's gradient is copied behind the work
+    # that writes it (`Exec.download_async`) and one `sync` lands them all; each had a wait of its own. A recorded value
+    # is never written again by a backward, so its copy reads the words the read-back between two backwards read.
+    # `queued`: copies into `result` are owed a wait. `unchecked`: an output's value was queued and the deferred check of
+    # the class losses' codes, which stood after the first read-back, has not been made.
+    var queued = False
+    var unchecked = False
     try:
         var accumulated = False
         for k in range(len(st.outputs)):  # driver-loop: over seeded output VJPs
@@ -311,9 +324,14 @@ def control_vjp_finish[E: Exec & Movable & Deinitable, KIND: Int](
             st.buffers.append(buf)
             upload_cast(s[].ex, buf, seeds[k].src)
             var value = HostArray(shape)
-            s[].download(h, FP(unsafe_from_address=Int(value.data.unsafe_ptr())))
-            result.values.append(value^)
             var out = s[].tensor(h)
+            if shape.count() > 0:  # (OpsSession.download's own rule: nothing is copied for a tensor of no element)
+                s[]._settle_steps()
+                var words = s[].tape.value_of(s[].ex, out)
+                queued = True
+                s[].ex.download_async(FP(unsafe_from_address=Int(value.data.unsafe_ptr())), words, shape.count())
+                unchecked = True
+            result.values.append(value^)
             if s[].tape.requires_grad(out):
                 var seed_tensor = s[].tape.variable_nd(s[].ex, buf, shape, False)
                 if s[].cbw.holds_rules():
@@ -329,7 +347,7 @@ def control_vjp_finish[E: Exec & Movable & Deinitable, KIND: Int](
                 accumulated = True
         _ = seeds^  # retain scalar-list owners through every seed upload
         for k in range(len(st.initial)):  # driver-loop: over initial input VJPs
-            _gradient_host(s[], st.initial[k], result.input_gradients, result.input_present)
+            _gradient_queue(s[], st.initial[k], result.input_gradients, result.input_present, queued)
         if not st.explicit_parameters:
             var executed = List[Int]()
             for item in st.leaves.items():  # driver-loop: over executed parameter leaves
@@ -338,10 +356,36 @@ def control_vjp_finish[E: Exec & Movable & Deinitable, KIND: Int](
                 st.parameters.append(executed[k])
         for k in range(len(st.parameters)):  # driver-loop: over requested parameter VJPs
             result.parameters.append(st.parameters[k])
-            _gradient_host(s[], st.leaves[st.parameters[k]], result.parameter_gradients, result.parameter_present)
+            _gradient_queue(s[], st.leaves[st.parameters[k]], result.parameter_gradients, result.parameter_present,
+                            queued)
+        if queued:
+            s[].ex.sync()
+            queued = False
+            s[].steps.release_parked()  # (as `OpsSession.download`, after the wait: the step ops' parked stages)
+            if unchecked:
+                unchecked = False
+                s[]._code_check()  # (as `OpsSession.download`: nothing when no class loss is listed)
         result.iterations = st.iterations
         result.stopped = st.stopped
     except error:
+        if queued:
+            # no queued copy writes a host array of `result` after it is gone (a wait that fails lands nothing and forgets
+            # the copies' addresses: sequence/exec_device.mojo `DeviceExec.sync`)
+            try:
+                s[].ex.sync()
+            except:
+                unchecked = False  # (the device's failure: no flag of its can be read, and the failure below is the one
+                # the caller sees)
+        _ = len(result.values) + len(result.input_gradients) + len(result.parameter_gradients)  # (alive to the wait)
+        if unchecked:
+            # a class code outside the classes was refused after the first output's read-back, before anything that can
+            # fail later: it is still the refusal the caller sees
+            try:
+                s[].steps.release_parked()
+                s[]._code_check()
+            except refused:
+                _control_vjp_release(s[], st)
+                raise refused^
         _control_vjp_release(s[], st)
         raise error
     _control_vjp_release(s[], st)

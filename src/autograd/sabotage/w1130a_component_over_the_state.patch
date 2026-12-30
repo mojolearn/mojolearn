@@ -1,0 +1,12 @@
+diff --git a/autograd/program_control.mojo b/autograd/program_control.mojo
+--- a/autograd/program_control.mojo
++++ b/autograd/program_control.mojo
+@@ -52,7 +52,7 @@
+     s._drop_temps(temps)
+     temps.clear()
+     s.tape.reset()
+-    s.tape._cursor = kept
++    s.tape._cursor = min(kept, 0)  # SABOTAGE w1130a-component-over-the-state (lane w1130a): a component runs over the operation's own storage
+     var params = parameter_buffers(s, p)
+     if not replay.ready:
+         replay.no_grad = List[Bool](length=len(params), fill=False)

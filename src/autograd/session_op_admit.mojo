@@ -422,8 +422,8 @@ struct SessionArgs(ImplicitlyCopyable, Movable):
     def draw_key(self, k: Int, mut draws: Int) raises -> Int:
         """The random key of a captured cell or segment's run (Session.scan, checkpoint): `counter` (argument k), or
         with None the Session's next draw (`draw_words`' count) in the high bits (core/seed_none.mojo
-        SESSION_DRAW_KEY_SHIFT), so a training replay, which adds its step and node to the captured key, meets no other
-        call's key. One compare, one add and one shift per call; the scan's own per-step mix takes the key as it is."""
+        SESSION_DRAW_KEY_SHIFT), so a training replay, which adds 16 times its draw's number to the captured key
+        (autograd/program_replay_metadata.mojo), meets no other call's key. One compare, one add and one shift per call; the scan's own per-step mix takes the key as it is."""
         if not self.nil(k):
             return self.integer(k, "counter", 0)
         draws += 1

@@ -1,0 +1,12 @@
+diff --git a/autograd/program_entries.mojo b/autograd/program_entries.mojo
+--- a/autograd/program_entries.mojo
++++ b/autograd/program_entries.mojo
+@@ -200,7 +200,7 @@
+         # lane w1130a: THE CLASS LOSSES' CODES, as `OpsSession.download` checks them after its wait (one length test where
+         # no class loss ran). This run never did: a code outside the classes answered a NaN, and the session refused the
+         # next thing read back from it, whatever that was. The codes are held to here (op_declared.mojo OPL_KEEPS)
+-        s[]._code_check()
++        # SABOTAGE w1130a-codes-not-checked (lane w1130a): the run leaves the check to the session's next read-back
+         download_ns = Int(perf_counter_ns()) - started
+     except err:
+         # (the inputs are the scratch tape's: nothing of the run is freed here, on this way out or the other)

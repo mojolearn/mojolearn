@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Testing-only executor faults. Arithmetic and storage use the real HostExec;
-# failures occur at its ordinary fallible allocation/upload/launch boundary.
+# failures occur at its ordinary fallible allocation/upload/launch/wait boundary.
+from std.memory import unsafe_memcpy
 from sequence.exec import HostExec
 from sequence.exec_trait import Exec
 from sequence.execution_profile import ExecutionProfile
@@ -20,6 +21,14 @@ struct FaultExec(Exec, Movable):
     var at: Int
     var seen: Int
     var hit: Bool
+    #: every call after the failed one fails too (a device that is lost)
+    var stays: Bool
+    #: read-backs land as a device's do (autograd/checks/program_readback_failure.mojo): `download_async` takes the words
+    #: now and writes them at the next `sync`, `download` waits, and a `sync` that fails (fault 4) lands nothing and
+    #: forgets where the words were going, as sequence/exec_device.mojo `DeviceExec.sync`
+    var late: Bool
+    var landing: List[List[Float32]]
+    var landing_at: List[Int]
 
     def __init__(out self):
         self.host = HostExec()
@@ -27,6 +36,10 @@ struct FaultExec(Exec, Movable):
         self.at = 0
         self.seen = 0
         self.hit = False
+        self.stays = False
+        self.late = False
+        self.landing = List[List[Float32]]()
+        self.landing_at = List[Int]()
 
     def arm(mut self, kind: Int, at: Int):
         self.kind = kind
@@ -37,7 +50,7 @@ struct FaultExec(Exec, Movable):
     def fault(mut self, kind: Int) raises:
         if kind == self.kind:
             self.seen += 1
-            if self.seen == self.at:
+            if self.seen == self.at or (self.stays and self.hit):
                 self.hit = True
                 raise Error("injected setup failure")
 
@@ -56,9 +69,20 @@ struct FaultExec(Exec, Movable):
         self.host.leave(word, src, n, form)
 
     def download(mut self, dst: FP, src: FP, n: Int) raises:
+        if self.late:
+            self.download_async(dst, src, n)
+            self.sync()
+            return
         self.host.download(dst, src, n)
 
     def download_async(mut self, dst: FP, src: FP, n: Int) raises:
+        if self.late:
+            if n > 0:
+                var words = List[Float32](length=n, fill=Float32(0))
+                unsafe_memcpy(dest=FP(unsafe_from_address=Int(words.unsafe_ptr())), src=src, count=n)
+                self.landing.append(words^)
+                self.landing_at.append(Int(dst))
+            return
         self.host.download_async(dst, src, n)
 
     def bind(mut self, src: FP, n: Int) raises -> FP:
@@ -69,6 +93,17 @@ struct FaultExec(Exec, Movable):
         self.host.launch[OP](a, n)
 
     def sync(mut self) raises:
+        try:
+            self.fault(4)
+        except failed:
+            self.landing.clear()
+            self.landing_at.clear()
+            raise failed^
+        for k in range(len(self.landing)):  # driver-loop: over queued read-backs
+            unsafe_memcpy(dest=FP(unsafe_from_address=self.landing_at[k]),
+                          src=FP(unsafe_from_address=Int(self.landing[k].unsafe_ptr())), count=len(self.landing[k]))
+        self.landing.clear()
+        self.landing_at.clear()
         self.host.sync()
 
     def kept_find(mut self, key: Int) -> Int:

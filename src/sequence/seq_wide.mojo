@@ -3345,6 +3345,8 @@ struct WidePlan(Copyable, Movable):
     # lane audit-wide: per layer batch_norm's momentum as the user's binary64 (`_dec64` of the description's float32
     # word), once per plan (0 for every other layer)
     var mom: List[Float64]
+    #: per layer its order among the layers that draw random numbers (autograd/model.mojo `ModelSpec.draws`), once per plan
+    var draw: List[Int]
     #: clip_grad_norm_'s table over the model's parameter tensors and its shape (autograd/optim.mojo
     #: clip_layout_table), made with the kept plan (sequence/sequential_member.mojo `_wide_plan`; none: 0 tensors)
     var clip_words: List[Float32]
@@ -3354,6 +3356,7 @@ struct WidePlan(Copyable, Movable):
         self.clip_words = List[Float32]()
         self.clip = ClipPlan(0, 0, 1, 0)
         self.mom = List[Float64]()
+        self.draw = List[Int]()
         self.n = 0
         self.kinds = List[Int]()
         self.in_count = List[Int]()
@@ -3556,6 +3559,7 @@ def seq_wide_plan(spec: ModelSpec, scal: List[Float64], dtype: Int) raises -> Wi
         plan.farg.append(scal[i] if i < len(scal) else Float64(spec.farg[i]))
         plan.src.append(spec.arg0[i] if k == LAYER_RESIDUAL else -2)
         plan.mom.append(_dec64(bn_momentum(spec.xargs, i)) if k == LAYER_BATCH_NORM else 0.0)
+        plan.draw.append(spec.draw_order(i))
     plan.D = spec.n_inputs
     plan.O = spec.out_features()
     plan.NP = spec.n_params  # (0: a model run forward only; a fit refuses it before its plan, autograd/model.mojo)
@@ -3861,10 +3865,10 @@ def _forward[S: DType, A: DType, DEV: Bool](
 
 
 def _drop_args[A: DType](mut a: WArgs, plan: WidePlan, i: Int, seed: UInt64, step: Int):
-    """Dropout layer i's mask words at optimizer step `step` (one mask per (seed, step, layer), as the float32
-    path's) and its scale 1 / (1 - p)."""
+    """Dropout layer i's mask words at optimizer step `step` (one mask per (seed, step, order among the layers that
+    draw), as the float32 path's) and its scale 1 / (1 - p)."""
     var p = plan.farg[i]
-    a.i0 = step * plan.n + i
+    a.i0 = step * plan.spec.draws + plan.draw[i]
     a.i1 = Int(seed & UInt64(0xFFFFFFFF))
     a.i2 = Int((seed >> 32) & UInt64(0xFFFFFFFF))
     var thr = p * 4294967296.0
@@ -4279,7 +4283,7 @@ def _forward2[S: DType, A: DType, DEV: Bool](
             rt.launch[S, A, W_LINEAR_FWD](pk, B * m.S * 2 * m.E, B * m.S * 2 * m.E * m.kd)
         var drop = train and plan.farg[i] > 0.0
         var at = WArgs()
-        _att_args[A](at, m, qs, ks, koff, voff, drop, step * plan.n + i, plan.farg[i], seed)
+        _att_args[A](at, m, qs, ks, koff, voff, drop, step * plan.spec.draws + plan.draw[i], plan.farg[i], seed)
         at.p0 = _bp(q)
         at.i5 = _lengths_from(lens, at.p0)
         at.p1 = _bp(kv)
@@ -4687,7 +4691,7 @@ def _mha_backward[S: DType, A: DType, DEV: Bool](
     rt.launch[S, A, W_LINEAR_DX](dc, RT * E, RT * E * E)
     var drop = plan.farg[i] > 0.0
     var at = WArgs()
-    _att_args[A](at, m, qs, ks, koff, voff, drop, step * plan.n + i, plan.farg[i], seed)
+    _att_args[A](at, m, qs, ks, koff, voff, drop, step * plan.spec.draws + plan.draw[i], plan.farg[i], seed)
     var dp = at
     dp.p0 = _bp(dctx)
     dp.p1 = _bp(rt.at(lay.f(i, 1)))

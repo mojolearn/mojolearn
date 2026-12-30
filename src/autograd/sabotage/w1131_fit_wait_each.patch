@@ -1,0 +1,11 @@
+diff --git a/autograd/program_runtime.mojo b/autograd/program_runtime.mojo
+--- a/autograd/program_runtime.mojo
++++ b/autograd/program_runtime.mojo
+@@ -1706,6 +1706,7 @@
+         landing = True
+         s.ex.download_async(FP(unsafe_from_address=Int(mirror.unsafe_ptr())), words, LOOP_WORDS)
++        s.ex.sync()  # SABOTAGE w1131-fit-wait-each (lane w1131): the register block is read back with a wait of its own
+         s.ex.download_async(curve, losses.value(), epochs)
+         comptime if extras:
+             if ext[].has_val and ext[].val_curve != 0:
+                 s.ex.download_async(FP(unsafe_from_address=ext[].val_curve), ext[].val_losses, epochs)

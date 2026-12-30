@@ -329,16 +329,24 @@ struct HostExec(Exec, Movable):
         self.panel.unsafe_free()
 
     def alloc(mut self, n: Int) raises -> FP:
+        return self._alloc(n, True)
+
+    def alloc_unfilled(mut self, n: Int) raises -> FP:
+        return self._alloc(n, n <= 0)  # (as DeviceExec: a buffer of no element keeps its one zero)
+
+    def _alloc(mut self, n: Int, zero: Bool) raises -> FP:
         var count = n if n > 0 else 1
         # storage of whole float64 words, so the block's stated alignment is a double's: a binary64 fit reads 64-bit words
         # in it (sequence/mlp_f64_step.mojo). The same one allocation, at most one float longer
         var p = unsafe_alloc[Float64]((count + 1) // 2).unsafe_bitcast[Float32]()
-        unsafe_memset_zero(p, count)
+        if zero:
+            unsafe_memset_zero(p, count)
         var q = FP(unsafe_from_address=Int(p))
         self.bufs.append(q)
         self.buf_sizes.append(count)
         self.execution_profile.allocation(Int(q), count * 4)
-        self.execution_profile.fill(count * 4)
+        if zero:
+            self.execution_profile.fill(count * 4)
         return q
 
     def free(mut self, p: FP) raises:
@@ -606,6 +614,7 @@ struct HostExec(Exec, Movable):
         if not self.execution_profile.enabled:
             raise Error("ValueError: no execution profile is active")
         self.sync()
+        self.execution_profile.made = self.execution_profile.allocations  # (this executor keeps no storage: each is made)
         self.execution_profile.enabled = False
         return self.execution_profile.copy()
 

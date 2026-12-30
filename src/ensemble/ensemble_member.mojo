@@ -12417,7 +12417,7 @@ def _union_answer_slot(slot: _SlotPtr, call: _CallPtr) raises:
     only where each transforms on the device, and `_union_device` refuses another type. Once per such fit."""
     var asked = MemberCall(call[].route, call[].state)
     asked.flags = MEMBER_OP_TRANSFORM
-    union_outputs_fitted(slot[].plans, slot[].states, slot[].words, slot[].features, asked)
+    union_outputs_fitted(slot[].plans, slot[].masks, slot[].states, slot[].words, slot[].features, asked)
     var unmade = call[].dst
     var made = MemberMadeSlot(call, call[].x.rows, max(asked.out_cols, 0))
     var own = List[ResultArray]()
@@ -12443,7 +12443,7 @@ def _union_answer(slot: _SlotPtr, call: _CallPtr) raises:
     if csr_answer_asked(call[].dst):
         var said = MemberCall(call[].route, call[].state)
         said.flags = MEMBER_OP_TRANSFORM
-        union_outputs_fitted(slot[].plans, slot[].states, slot[].words, slot[].features, said)
+        union_outputs_fitted(slot[].plans, slot[].masks, slot[].states, slot[].words, slot[].features, said)
         if (said.dst.dtype & STEP_ENTRIES) != 0:
             if (said.dst.dtype & MEMBER_OUTPUTS_ENTRIES) != 0 and csr_own_asked(call[].dst):
                 call[].dst = MemberMatrix()  # (its float32 values are the answer's, whatever type the caller is given them in)
@@ -12471,7 +12471,7 @@ def _union_answer(slot: _SlotPtr, call: _CallPtr) raises:
     if sunk:
         var asked = MemberCall(call[].route, call[].state)
         asked.flags = MEMBER_OP_TRANSFORM
-        union_outputs_fitted(slot[].plans, slot[].states, slot[].words, slot[].features, asked)
+        union_outputs_fitted(slot[].plans, slot[].masks, slot[].states, slot[].words, slot[].features, asked)
         width = max(asked.out_cols, 0)
         dtype = member_step_dtype(asked)
         bytes = List[UInt8](length=max(n * width * member_dtype_bytes(dtype), 8), fill=UInt8(0))
@@ -17540,7 +17540,7 @@ def _outputs(call: _CallPtr) raises:
         if _refused_first(slot):
             _outputs_refused(call, slot[].kind)
         elif slot[].fitted:
-            union_outputs_fitted(slot[].plans, slot[].states, slot[].words, slot[].features, call[])
+            union_outputs_fitted(slot[].plans, slot[].masks, slot[].states, slot[].words, slot[].features, call[])
         else:
             union_outputs_plan(slot[].plans, slot[].words, call[])
         return

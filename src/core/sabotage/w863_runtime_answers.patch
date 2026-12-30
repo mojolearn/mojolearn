@@ -38,4 +38,4 @@
 +    out += ", \"launches\": " + String(r.launches + 1)  # SABOTAGE w863-runtime-answers: a launch nobody made
      out += ", \"upload_calls\": " + String(r.upload_calls) + ", \"upload_bytes\": " + String(r.upload_bytes)
      out += ", \"download_calls\": " + String(r.download_calls) + ", \"download_bytes\": " + String(r.download_bytes)
-     out += ", \"host_splits\": " + String(r.host_splits) + ", \"host_tasks\": " + String(r.host_tasks)
+     out += ", \"executor_waits\": " + String(r.executor_waits) + ", \"executor_buffers\": " + String(r.executor_buffers)
