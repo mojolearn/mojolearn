@@ -97,7 +97,8 @@ linear library made every test of its unit run again when that library changed. 
 decided test by test (`_tests_against`), against the prior that keeps the most; the ones kept are CARRIED, the others are
 run (`run` in the plan) and tools/ops/verify_parts.py joins the two into the unit's one record. A test is carried only when
 every check of the invariants that is not the unit's own holds (the harness and form, the target and mode, the library, the
-device, the runtime and the helpers, a prior run of the unit that passed), and, for the test itself:
+device, the runtime and the helpers, a prior run of the unit that passed), when the unit's OWN library is the prior's bytes
+(AGENTS.md: "A family with any changed binding is rebuilt and recorded whole"), and, for the test itself:
   its data      the digest of everything of the verify's data its verdict depends on is the prior's (the keys' "tests",
                 tools/ops/verify_data.py `test_parts`: its row, fixtures and references, those of the tests on its fit and of
                 the one it is compared with, and what every test reads). Its place in the table is no part of it
@@ -947,6 +948,8 @@ def _tests_against(unit, now, prior, lanes_now, allow_owed, facts=()):
         return bool(nu.get(field)) and nu.get(field) == pu.get(field)
     have = dict(key_files(nk), **(now.get("beside") or {}))
     if split:
+        if not same_unit_bytes(nk, pk, unit):   # (a family whose own library changed is recorded whole)
+            return []
         front_same = equal("run_key") or same_front_bytes(nk, pk)
         # with no record of what a test opened: the unit's own library, every one it could reach, and those beside
         whole = front_same and all(same_unit_bytes(nk, pk, u) for u in [unit] + _reach(nu, pu, unit)) and not (

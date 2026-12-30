@@ -522,13 +522,13 @@ def group_key(row: dict, product: dict) -> str:
 
 def test_key(rows: dict, unit: str, part: str, opened: list | None) -> str:
     """The key of one test's verdict as a column decides it (tools/release_changed.py THE TESTS OF A CHANGED UNIT), from
-    sources: the digest PART of its own data, the front, and the product key of each unit whose library the process that
-    last answered it OPENED (None, or a unit there is not: no record), else of its unit and every one that could run."""
+    sources: the digest PART of its own data, the front, its unit's product key and that of each unit whose library the
+    process that last answered it OPENED (None, or a unit there is not: no record), else of every one its unit could run in."""
     row = rows[unit]
     if opened is None or not set(opened) <= set(rows):
         run = [row["run_key"]] + ["%s %s" % (u, rows[u]["product_key"]) for u in sorted({unit, *row["seam_reach"]} & set(rows))]
     else:
-        run = ["%s %s" % (u, rows[u]["product_key"]) for u in sorted(opened)]
+        run = ["%s %s" % (u, rows[u]["product_key"]) for u in sorted({unit, *opened})]
     return hashlib.sha256("\n".join([part, row["front_key"]] + run).encode()).hexdigest()
 
 
