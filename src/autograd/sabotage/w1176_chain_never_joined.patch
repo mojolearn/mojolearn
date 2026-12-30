@@ -2,7 +2,7 @@ diff --git a/autograd/program_optimize.mojo b/autograd/program_optimize.mojo
 --- a/autograd/program_optimize.mojo
 +++ b/autograd/program_optimize.mojo
 @@ -690,5 +690,5 @@
-                 if p.args[q] == r:
+                 if p.args[each] == r:
                      mine += 1
 -            if uses[r] != mine:
 +            if uses[r] != mine or n > 0:  # SABOTAGE w1176-chain-never-joined (lane w1176): no step joins the step before it

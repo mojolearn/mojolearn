@@ -686,8 +686,8 @@ def _fuse_chains(mut plan: ProgramOptimization, trainable: List[Bool]):
             if not is_step[j] or not last[j]:
                 continue
             var mine = 0  # how many of this node's operands are that value
-            for q in range(p.a_at[k], p.a_at[k + 1]):  # small-loop(a step's one or two operands)
-                if p.args[q] == r:
+            for each in range(p.a_at[k], p.a_at[k + 1]):  # small-loop(a step's one or two operands)
+                if p.args[each] == r:
                     mine += 1
             if uses[r] != mine:
                 continue  # (another node, or the caller, reads it: it stays a value of its own)
