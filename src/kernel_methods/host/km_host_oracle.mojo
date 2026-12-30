@@ -380,7 +380,7 @@ def kmh_kernel_matrix(
                 ocp.unsafe_store(i * n + j, cosine_similarity_roots(ocp.unsafe_load(i * n + j), nap.unsafe_load(i),
                                                                     nbp.unsafe_load(j)))
 
-        host_parallelize(_cos_epilogue, m, m * n)
+        host_parallelize(_cos_epilogue, m, 8 * m * n)
         _ = len(cna)  # `nap` / `nbp` read them through the tasks
         _ = len(cnb)
         return cdot^
@@ -434,7 +434,7 @@ def kmh_kernel_matrix(
                 )
                 rdp.unsafe_store(t, exp_kernel_cell[False](neg_gain, s))
 
-        host_parallelize(_rbf_rows, m, m * n)
+        host_parallelize(_rbf_rows, m, 32 * m * n)  # (an exponential a cell, counted as the laplacian's above)
         _ = len(na)  # `nap` / `nbp` read them through the tasks
         _ = len(nb)
         return dot^
@@ -452,7 +452,7 @@ def kmh_kernel_matrix(
             else:
                 edp.unsafe_store(t, poly_epilogue_cell(edp.unsafe_load(t), gain, offset, degree))
 
-    host_parallelize(_epilogue_rows, m, m * n)
+    host_parallelize(_epilogue_rows, m, m * n * (32 if sigmoid else 4 + 2 * degree))
     return dot^
 
 
