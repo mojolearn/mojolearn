@@ -241,7 +241,6 @@ from core.member_families import MEMBER_FAMILY_SEQMC  # lane w1150: `_member_rea
 from core.host_only_fits import host_only_targets  # lane w1145: `_member_reads_y`
 from core.member_abi import MEMBER_OP_FIT, MEMBER_OP_PARTIAL_FIT  # lanes w1090, w1108: `_member_reads_y`, `_member_reads_w`
 from core.member_abi import MEMBER_OP_SCORE  # lane w1143: the same two
-from core.member_abi import MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA  # lane w1152: `_member_reads_x`
 from core.cast_in import CAST_KIND_UNSIGNED, CAST_KIND_FLOAT
 # lane w877 end
 from autograd.row_adjoint import OPS_ROW_ADJOINT, row_adjoint  # lane w886: softmax's and logsumexp's one derivative
@@ -7609,14 +7608,13 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         """`_member_reads` of X, the call's array argument `k` (its statements, in a function of their own since lane
         w1090c, so that the weights' question asks them of X too without asking `_member_reads` again)."""
         var slot = self._slot(hs[plan.array_inputs[k]])
-        # (audit w1108a) a matrix; or rows x steps x features, for the fits of the recurrent networks, which read both there
-        # (lane w1152: and for their predict and predict_proba; hidden_sequence and step are queries, which read host words)
+        # (audit w1108a) a matrix; or rows x steps x features, for a recurrent network, every method of which reads them there
+        # (lane w1152 and its audit: its fits alone did)
         var axes = self.shapes[slot].ndim
         # (lane w1145) or images, read as rows of c h w words; or the observations of several Kalman filters
         # (lane w1150: several particle filters' observations; a vector is asked of the state below, bit 512)
         if (self.shapes[slot].count() < 1 or (axes != 2 and (self.int_words[slot] or not (axes == 1 or
-                (axes == 3 and rec.member.family == MEMBER_FAMILY_SEQUENCE and (
-                    plan.member.changes or plan.member.op == MEMBER_OP_PREDICT or plan.member.op == MEMBER_OP_PREDICT_PROBA))
+                (axes == 3 and rec.member.family == MEMBER_FAMILY_SEQUENCE)
                 or (axes == 4 and rec.member.family == MEMBER_FAMILY_CNN)
                 or (axes == 3 and plan.member.changes and rec.member.family == MEMBER_FAMILY_SEQMC)
                 or (axes == 3 and rec.member.family == MEMBER_FAMILY_STATESPACE))))):
@@ -7664,9 +7662,9 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var asked = self._member_asked(plan, rec, lent)
         # (lane w1145: a CNN's images too, of float32 alone: bit 128 speaks of a matrix, as in `_member_reads_x`)
         var images = self.shapes[xs].ndim == 4 and rec.member.family == MEMBER_FAMILY_CNN
-        # (lane w1150: and a recurrent network's sequences, rows x steps x features, as `_member_reads_x` lends them)
-        var sequences = (self.shapes[xs].ndim == 3 and fitting and plan.member.changes
-                         and rec.member.family == MEMBER_FAMILY_SEQUENCE)
+        # (lane w1150: and a recurrent network's sequences, rows x steps x features, as `_member_reads_x` lends them; audit
+        # w1152a: beside a score's y too)
+        var sequences = self.shapes[xs].ndim == 3 and fitting and rec.member.family == MEMBER_FAMILY_SEQUENCE
         var x_asked = asked & ~128 if images or sequences else asked
         var ri = self.fnn.record_of(xs, self.generation[xs])
         if ri >= 0:

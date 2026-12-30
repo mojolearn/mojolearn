@@ -10,6 +10,9 @@ own predictions. A state that scores by something else reads y on the host: a `s
 RFECV), the generalized linear models' D^2, itself or as the estimator that a Pipeline, a search, an RFE or a FrozenEstimator
 hands its score to (core/member_score_labels.mojo `member_scores_alone`).
 
+A RECURRENT NETWORK of output='sequence' answers a row a step: its labels are read as one column, and the steps' weights are
+made where the weights lie (core/member_sequence_steps.mojo `handed_score_steps`, `handed_score_weights`).
+
 COST: once a score given a y in a slot; nothing for any other call. No state."""
 from core.device_route import DeviceRoute
 from core.member_abi import (
@@ -19,7 +22,6 @@ from core.member_device_io import (
     MemberHandoff, member_handoff_label_codes, member_handoff_recoded, member_handoff_weight_marks, HANDED_W_NEGATIVE,
     HANDED_W_NONFINITE, HANDED_W_POSITIVE,
 )
-from core.member_families import MEMBER_FAMILY_SEQUENCE
 from core.member_labels import member_labels_codes
 from core.member_labels_types import MemberLabels
 from core.member_schema_state import MemberSchemaRecord
@@ -31,8 +33,9 @@ def score_kind_there(plan: MemberPlan, record: MemberSchemaRecord, state: Int, m
     """Whether the state's score reads a y in a slot as far as its record says: a classifier fitted on one column of labels
     that are numbers, or a regressor. The caller asks the state how it leaves its predictions."""
     classifier = (record.mask & MEMBER_CAN_CLASSIFIER) != 0
-    if (plan.family == MEMBER_FAMILY_SEQUENCE or len(record.pending_ops) > 0 or record.call_refusal.byte_length() > 0
-            or len(record.call_scoped_texts) > 0):  # (rows of steps; a refusal that names its method names score)
+    # (audit w1152a: a recurrent network's too, a row a step where it answers one: `_score_there` reads its steps)
+    if (len(record.pending_ops) > 0 or record.call_refusal.byte_length() > 0
+            or len(record.call_scoped_texts) > 0):  # (a refusal that names its method names score)
         return False
     if classifier:
         if len(record.labels) != 1 or record.labels[0].is_text():

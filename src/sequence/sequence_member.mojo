@@ -56,7 +56,8 @@ reads (one word per row, as the estimator's own fit converts them).
 ON A GPU ROUTE (lanes w1108a, w1121, w1152; core/member_abi.mojo THE DEVICE HAND-OFF) X and a fit's y may be slots of
 the hand-off store, which the member store takes device to device and the kernels read there; a prediction's dst may be
 one too: float32 rows, which the forward leaves in it, or a classifier's int32 codes (`_codes_there`), one a sequence,
-one a step or one a label. No word of either visits the host.
+one a step or one a label; hidden_sequence's and step's answers to such an X are slots the state keeps for its export
+(`_query_c`). No word of any visits the host. `lengths`, h_0 and c_0 of a call are packed into its words: host numbers.
 MULTILABEL (lane w1065; scikit-learn's MLPClassifier rule on this head): a
 classifier's y host float32 0 / 1, rows x L with L > 1, and `call.classes` L
 (core/member_labels.mojo `member_labels_indicator`; never with
@@ -182,6 +183,8 @@ from core.member_device_io import member_handoff_new, member_identity_columns
 from core.member_handed_dst import MemberHandedDst
 from core.member_predict_dst import MemberLeft, member_call_at
 from core.fold_x_word import fold_x_slot, fold_x_word
+from core.member_abi import MEMBER_DEVICE_X_QUERY, MEMBER_HOME_HANDOFF  # audit w1152a: `_query_c`, `_answer_view`
+from sequence.stored_answer import StoredAnswer
 from core.member_abi import MEMBER_GIL_FREE, MEMBER_STATE_LOCKED  # lane core11 (item 6): off the process lock
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32,
@@ -342,10 +345,11 @@ struct SequenceMemberSlot(Copyable, Movable, Defaultable):
     # Lane lack-b2: the last C-form query's answers (hidden_sequence, step: `_query_c`), read through their export
     # blocks (_BLOCK_HIDDEN .. _BLOCK_STEP_C, by name only) until the state's next query; `answer_c` is empty unless
     # the last step wrote the LSTM's cell state. `answer_rows` / `answer_steps` / `answer_slots`: n, T, the state slots.
-    var answer_seq: List[Float32]
-    var answer_out: List[Float32]
-    var answer_h: List[Float32]
-    var answer_c: List[Float32]
+    # (sequence/stored_answer.mojo: host words, or, of a query on an X in a hand-off slot, slots of the state's own)
+    var answer_seq: StoredAnswer
+    var answer_out: StoredAnswer
+    var answer_h: StoredAnswer
+    var answer_c: StoredAnswer
     var answer_rows: Int
     var answer_steps: Int
     var answer_slots: Int
@@ -373,10 +377,10 @@ struct SequenceMemberSlot(Copyable, Movable, Defaultable):
         self.multilabel = False
         self.out_act = [0.0]
         self.form = List[Float64]()
-        self.answer_seq = List[Float32]()
-        self.answer_out = List[Float32]()
-        self.answer_h = List[Float32]()
-        self.answer_c = List[Float32]()
+        self.answer_seq = StoredAnswer()
+        self.answer_out = StoredAnswer()
+        self.answer_h = StoredAnswer()
+        self.answer_c = StoredAnswer()
         self.answer_rows = 0
         self.answer_steps = 0
         self.answer_slots = 0
@@ -394,7 +398,8 @@ struct SequenceMemberSlot(Copyable, Movable, Defaultable):
 # V6 (lane P3 M-MLPSEQ, 2026-12-06): `curve_used`, `v_epochs`, `best`, `seq_out`. V7 (lane SFIX-RESTORE,
 # 2026-12-06): `form`. V8 (hand-numbers, 2026-12-08): lane lack-b2's `answer_seq` .. `answer_slots` (the query
 # answers), which moved neither. V10 / 10 (lane w1065): `multilabel`. V11 / 11 (lane w1106i): `out_act`.
-comptime _STORE = MemberStore[SequenceMemberSlot, "MojolearnSequenceMemberStoreV11", 11, "recurrent", _CHUNK, _INDEX_SPAN]
+# V12 / 12 (audit w1152a): `answer_seq` .. `answer_c` became StoredAnswer.
+comptime _STORE = MemberStore[SequenceMemberSlot, "MojolearnSequenceMemberStoreV12", 12, "recurrent", _CHUNK, _INDEX_SPAN]
 
 comptime _SlotP = MutPointer[SequenceMemberSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
@@ -2076,18 +2081,22 @@ def _query_c(slot: _SlotP, call: _CallP) raises:
     var width = Int(slot[].scalars[4]) if slot[].classifier else Int(slot[].scalars[3])
     var hidden_seq = query == _QUERY_HIDDEN
     var state = query == _QUERY_STEP
-    var out = List[Float32](length=max(n * per * max(width, 1), 1), fill=0.0)
-    var seq = List[Float32](length=(n * steps_t * slot[].dirs * hidden) if hidden_seq else 1, fill=0.0)
-    var hn = List[Float32](length=slots * n * hidden if state else 0, fill=0.0)
-    var cn = List[Float32](length=slots * n * hidden if (state and lstm) else 0, fill=0.0)
-    var words = _c_predict_words(slot, call, arrays, state, Int(seq.unsafe_ptr()), hidden_seq,
-                                 Int(hn.unsafe_ptr()) if state else 0, Int(cn.unsafe_ptr()) if (state and lstm) else 0)
+    # (audit w1152a) of an X in a hand-off slot (its word is below 0) each answer is made in a slot too, and no word of it
+    # visits the host unless a host reader asks (`_export`). The head's outputs are the kernel's to write in either query
+    var there = call[].x.data < 0
+    var heads = StoredAnswer(call[].route, there, n, per * max(width, 1))
+    var seq = StoredAnswer(call[].route, there and hidden_seq, n if hidden_seq else 1,
+                           steps_t * slot[].dirs * hidden if hidden_seq else 1)
+    var hn = StoredAnswer(call[].route, there, slots if state else 0, n * hidden)
+    var cn = StoredAnswer(call[].route, there, slots if (state and lstm) else 0, n * hidden)
+    var words = _c_predict_words(slot, call, arrays, state, seq.address(), hidden_seq, hn.address() if state else 0,
+                                 cn.address() if (state and lstm) else 0)
     var whole_params = call[].params
     var whole_count = call[].param_count
     call[].params = Int(words.unsafe_ptr())
     call[].param_count = _OWN_PREDICT_WORDS
     try:
-        _forward_options(slot, call, Int(out.unsafe_ptr()))
+        _forward_options(slot, call, heads.address())
     finally:
         call[].params = whole_params
         call[].param_count = whole_count
@@ -2096,16 +2105,18 @@ def _query_c(slot: _SlotP, call: _CallP) raises:
     slot[].answer_rows = n
     slot[].answer_steps = steps_t
     slot[].answer_slots = slots
+    # the state keeps what the query answers; the other query's answers go. (The four are written through their addresses
+    # above: named here, past the run, on both ways)
     if hidden_seq:
         swap(slot[].answer_seq, seq)
-        slot[].answer_out = List[Float32]()
-        slot[].answer_h = List[Float32]()
-        slot[].answer_c = List[Float32]()
+        slot[].answer_out = StoredAnswer()
     else:
-        swap(slot[].answer_out, out)
-        swap(slot[].answer_h, hn)
-        swap(slot[].answer_c, cn)
-        slot[].answer_seq = List[Float32]()
+        swap(slot[].answer_out, heads)
+        slot[].answer_seq = StoredAnswer()
+    swap(slot[].answer_h, hn)
+    swap(slot[].answer_c, cn)
+    _ = heads^
+    _ = seq^
 
 
 #: Lane lack-b2: load_state_dict's member side (sequence/sequence_state_dict.mojo `sequence_load_state_dict` packs the
@@ -2122,6 +2133,8 @@ def _load_params(slot: _SlotP, call: _CallP) raises:
     if not slot[].fitted:
         raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     _dense(call[].x, MEMBER_F32, "the parameter words", estimator)
+    if call[].x.data < 0:  # (a slot's word: these are the host words the state keeps)
+        raise Error("TypeError: an " + estimator + " member's parameters are read as host words")
     var count = call[].x.rows * call[].x.cols
     if count != len(slot[].params):
         raise Error("params_ size differs from the recurrent parameter layout")
@@ -2131,24 +2144,24 @@ def _load_params(slot: _SlotP, call: _CallP) raises:
     slot[].token = _TOKEN_BASE + slot[].stamp  # the resident copy of the old words is never served again
 
 
-def _answer_view(slot: _SlotP, block: Int) raises -> MemberMatrix:
+def _answer_view(slot: _SlotP, block: Int, stays: Bool) raises -> MemberMatrix:
     """Export of a C-form query's answer (by name; `_query_c`): the hidden states n x (T dirs hidden) with steps T
     (rank 3: (n, T, dirs hidden)); step's outputs n x (per width) (steps T with output='sequence'); h_n / c_n
-    slots x (n hidden) with steps n (rank 3: (slots, n, hidden)). An answer this state does not hold: block -1."""
+    slots x (n hidden) with steps n (rank 3: (slots, n, hidden)). An answer this state does not hold: block -1.
+    `stays` (audit w1152a): the caller keeps answers on the device and is given a slot's view of one that lies there;
+    any other reader's host words are brought home once, counted (sequence/stored_answer.mojo)."""
     var n = slot[].answer_rows
+    var view: MemberMatrix
     if block == _BLOCK_HIDDEN:
-        var view = MemberMatrix(Int(slot[].answer_seq.unsafe_ptr()), n, len(slot[].answer_seq) // max(n, 1))
+        view = slot[].answer_seq.view(stays, n)
         view.steps = slot[].answer_steps
-        return view
-    if block == _BLOCK_STEP_OUT:
-        var view = MemberMatrix(Int(slot[].answer_out.unsafe_ptr()), n, len(slot[].answer_out) // max(n, 1))
+    elif block == _BLOCK_STEP_OUT:
+        view = slot[].answer_out.view(stays, n)
         view.steps = slot[].answer_steps if slot[].seq_out else 0
-        return view
-    var at = Int(slot[].answer_h.unsafe_ptr()) if block == _BLOCK_STEP_H else Int(slot[].answer_c.unsafe_ptr())
-    var count = len(slot[].answer_h) if block == _BLOCK_STEP_H else len(slot[].answer_c)
-    var slots = slot[].answer_slots
-    var view = MemberMatrix(at, slots, count // max(slots, 1))
-    view.steps = n
+    else:
+        view = slot[].answer_h.view(stays, slot[].answer_slots) if block == _BLOCK_STEP_H else (
+            slot[].answer_c.view(stays, slot[].answer_slots))
+        view.steps = n
     return view
 
 
@@ -2442,14 +2455,14 @@ def _export(slot: _SlotP, call: _CallP) raises:
             call[].dst = MemberMatrix(Int(slot[].best.unsafe_ptr()), 1, 1, MEMBER_F64)
     elif block >= _BLOCK_HIDDEN and block <= _BLOCK_STEP_C and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
         # lane lack-b2: the last C-form query's answer (`_query_c`); one this state does not hold is absent (-1)
-        var empty = ((block == _BLOCK_HIDDEN and len(slot[].answer_seq) == 0)
-                     or (block == _BLOCK_STEP_OUT and len(slot[].answer_out) == 0)
-                     or (block == _BLOCK_STEP_H and len(slot[].answer_h) == 0)
-                     or (block == _BLOCK_STEP_C and len(slot[].answer_c) == 0))
+        var empty = ((block == _BLOCK_HIDDEN and not slot[].answer_seq.given())
+                     or (block == _BLOCK_STEP_OUT and not slot[].answer_out.given())
+                     or (block == _BLOCK_STEP_H and not slot[].answer_h.given())
+                     or (block == _BLOCK_STEP_C and not slot[].answer_c.given()))
         if empty:
             call[].block = -1
             return
-        call[].dst = _answer_view(slot, block)
+        call[].dst = _answer_view(slot, block, call[].dst.home == MEMBER_HOME_HANDOFF)
     elif block == _BLOCK_OUT_ACT and slot[].classifier and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
         slot[].out_act[0] = 1.0 if slot[].multilabel else 0.0
         call[].dst = MemberMatrix(Int(slot[].out_act.unsafe_ptr()), 1, 1, MEMBER_F64)
@@ -2627,6 +2640,8 @@ def _sequence_member(operation: Int, address: Int) raises -> Int:
             rows_bits |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_STEP | MEMBER_DEVICE_Y_FIT
             # (lane w1152) and a prediction's X, its float32 answer left in the caller's slot (`_forward_options`)
             rows_bits |= MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
+            # (audit w1152a) and hidden_sequence's and step's, whose answers are slots of the state's own (`_query_c`)
+            rows_bits |= MEMBER_DEVICE_X_QUERY
         if call[].state == 0:
             # Kind-exact from the NEW words when given (item 17).
             if call[].param_count == _WORDS and call[].params:

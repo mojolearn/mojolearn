@@ -1257,20 +1257,26 @@ def _rnn_probabilities[E: Exec](mut ex: E, task: Int, scores: FP, R: Int, O: Int
     ex.launch[OP_SOFTMAX](a, R)
 
 
-def _rnn_answered[E: Exec](mut ex: E, task: Int, dst: FP, dout: FP, R: Int, O: Int) raises:
-    """A prediction's R x O answers of this executor's buffer `dout` to the caller, once a call, after every chunk wrote its
-    rows: downloaded to the host words at `dst`, or (lane w1152), an address below 0, which is THE FOLD X WORD of a hand-off
-    slot, left there with no word on the host, a NaN as the one canonical word. Waits either way. One compare beside the
-    download it replaces."""
-    ex.sync()
+@always_inline
+def _rnn_given[E: Exec](mut ex: E, dst: FP, src: FP, n: Int) raises:
+    """`n` words of this executor's buffer `src` to the caller, once a call and output: downloaded to the host words at
+    `dst`, or, an address below 0, which is THE FOLD X WORD of a hand-off slot (lane w1152), left there with no word on
+    the host, a NaN as the one canonical word. Waits either way. One compare beside the download it replaces."""
     if Int(dst) >= 0:
-        ex.download(dst, dout, R * O)
-        return
+        ex.download(dst, src, n)
+    else:
+        ex.leave(Int(dst), src, n, LEAVE_CANON)
+
+
+def _rnn_answered[E: Exec](mut ex: E, task: Int, dst: FP, dout: FP, R: Int, O: Int) raises:
+    """A prediction's R x O answers of this executor's buffer `dout` to the caller (`_rnn_given`), after every chunk wrote
+    its rows. A multilabel model's in a slot, whose 0 / 1 words are read off them there, less 1/2 first
+    (TASK_LABELS_LESS_HALF)."""
     if task == TASK_LABELS_LESS_HALF:
         var half = ex.alloc(O)
         fill(ex, half, O, Float32(-0.5))
         bias_rows(ex, dout, half, dout, R, O)
-    ex.leave(Int(dst), dout, R * O, LEAVE_CANON)
+    _rnn_given(ex, dst, dout, R * O)
 
 
 def rnn_weighted_sums[E: Exec](
@@ -1494,7 +1500,7 @@ def rnn_predict[E: Exec](
     tape.release(ex)
     _rnn_answered(ex, task, dst, dout, N, net.O)
     if want_seq:
-        ex.download(seq, dseq, N * T * H)
+        _rnn_given(ex, seq, dseq, N * T * H)
 
 
 def rnn_predict_options[E: Exec](
@@ -1607,8 +1613,8 @@ def rnn_predict_options[E: Exec](
     tape.release(ex)
     _rnn_answered(ex, task, dst, dout, N * S, net.O)
     if want_seq:
-        ex.download(seq, dseq, N * T * HW)
+        _rnn_given(ex, seq, dseq, N * T * HW)
     if want_state:
-        ex.download(state_h, dHn, nh)
+        _rnn_given(ex, state_h, dHn, nh)
         if net.cell == CELL_LSTM:
-            ex.download(state_c, dCn, nh)
+            _rnn_given(ex, state_c, dCn, nh)

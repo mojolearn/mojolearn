@@ -21,7 +21,8 @@ does it here, on the core's own encoding (core/member_labels.mojo):
   sequence_score_predict_words  the score's `lengths` keyword (packed at word 11, its float32 words from word 14:
                                 core/schema/sequence.json score) re-laid as the PREDICT words (lengths, h_0, c_0
                                 headers at 11 / 14 / 17, data from 20: sequence/sequence_member.mojo `_c_arrays`);
-  sequence_step_weights         the score's step weights (`xseq_run_step_weights`: validity times the sample weight).
+  sequence_step_weights         the score's step weights (`xseq_run_step_weights`: validity times the sample weight);
+  handed_*                      the same of labels and weights in slots of the hand-off store, made there.
 
 Cost: each runs once per fit / partial_fit step / score of a SEQUENCE classifier fitted with output='sequence' (or
 given a validation target), over the n T labels split across the host's cores; nothing for any other family or call.
@@ -31,6 +32,13 @@ from std.memory import unsafe_memcpy
 from core.device_route import DeviceRoute
 from core.member_abi import MemberMatrix, MEMBER_HOME_HANDOFF, MEMBER_I32
 from core.member_device_io import member_handoff_steps_filled  # lane w1150: `handed_step_labels`
+# audit w1152a: `handed_score_weights`
+from core.fold_x_word import fold_x_slot
+from core.member_device_io import (
+    MemberHandoff, member_handoff_adopt, member_handoff_class_weight_rows, member_handoff_input, member_handoff_largest,
+    member_handoff_new, member_x_word,
+)
+from core.member_predict_dst import member_handoff_placed, member_left_keep
 from core.member_dtypes import member_dtype_bytes
 from core.member_handed_y import handed_labels
 from core.member_partial_there import handed_partial_labels  # lane w1152: `handed_partial_step_labels`
@@ -79,10 +87,11 @@ def _step_starts(lengths: Int, n: Int, steps: Int, operation: String, mut starts
 
 
 def _handed_steps(route: DeviceRoute, y: MemberMatrix, n: Int, steps: Int, lengths: Int, lengths_count: Int,
-                  mut held: List[MemberLeft]) raises -> MemberMatrix:
+                  operation: String, mut held: List[MemberLeft]) raises -> MemberMatrix:
     """The labels a step of the hand-off view `y`, n x `steps` or one column of them, as one column a device coding reads
-    (lane w1150): `sequence_step_labels` of a slot, with its refusals. With `lengths` (n float32 words; 0: none) a padded
-    step takes its sequence's first label, in a slot `held` owns, so that the valid steps' labels alone are read."""
+    (lane w1150): `sequence_step_labels` of a slot, with its refusals, a length's by the name `operation`. With `lengths` (n
+    float32 words; 0: none) a padded step takes its sequence's first label, in a slot `held` owns, so that the valid steps'
+    labels alone are read."""
     if steps < 1 or y.rows * y.cols != n * steps or (y.cols != 1 and (y.rows != n or y.cols != steps)):
         raise Error(SEQUENCE_STEP_SHAPE_WORDS)
     var line = MemberMatrix(y.data, n * steps, 1, y.dtype)
@@ -91,7 +100,7 @@ def _handed_steps(route: DeviceRoute, y: MemberMatrix, n: Int, steps: Int, lengt
         if lengths_count != n:
             raise Error("ValueError: lengths must hold one length per sequence (" + String(n) + ")")
         var starts = List[Int]()
-        _step_starts(lengths, n, steps, String("fit"), starts)  # (each length checked before the device reads by it)
+        _step_starts(lengths, n, steps, operation, starts)  # (each length checked before the device reads by it)
         var filled = member_handoff_steps_filled(route, line, steps, lengths)
         line = filled.view()
         held.append(MemberLeft(filled^))
@@ -112,7 +121,7 @@ def handed_step_labels(route: DeviceRoute, mut y: MemberMatrix, n: Int, steps: I
     With `lengths` (n float32 words; 0: none) the valid steps' labels alone are classes: a padded step takes its sequence's
     first label before the coding, and the loss weighs it 0. `y` becomes the view of the n x `steps` codes, in a slot `held`
     owns. Once per such fit."""
-    var line = _handed_steps(route, y, n, steps, lengths, lengths_count, held)
+    var line = _handed_steps(route, y, n, steps, lengths, lengths_count, String("fit"), held)
     var labels = handed_labels(route, line, est, held)
     y = _step_codes_view(line, n, steps)
     return labels^
@@ -124,10 +133,52 @@ def handed_partial_step_labels(route: DeviceRoute, known: List[MemberLabels], gi
     """`handed_step_labels` of a partial_fit's batch (lane w1152): the first call's valid labels fix the classes, `table`; a
     later call's are coded against `known`, the record's, and one that is not among them is refused in the host's words
     (core/member_partial_there.mojo `handed_partial_labels`). Returns the class count. Once per such step."""
-    var line = _handed_steps(route, y, n, steps, lengths, lengths_count, held)
+    var line = _handed_steps(route, y, n, steps, lengths, lengths_count, String("fit"), held)
     var count = handed_partial_labels(route, known, False, given, line, est, held, table)
     y = _step_codes_view(line, n, steps)
     return count
+
+
+def handed_score_steps(route: DeviceRoute, y: MemberMatrix, n: Int, steps: Int, lengths: List[Float32],
+                       mut held: List[MemberLeft]) raises -> MemberMatrix:
+    """The labels a step of a score's y in a slot (audit w1152a), as the one column the score's coding reads
+    (core/member_score_there.mojo `score_codes_there`): `_handed_steps`. Once per such score."""
+    var line = _handed_steps(route, y, n, steps, Int(lengths.unsafe_ptr()) if len(lengths) > 0 else 0, len(lengths),
+                             String("score"), held)
+    _ = len(lengths)  # read through its address above
+    return line
+
+
+def handed_score_weights(route: DeviceRoute, n: Int, steps: Int, lengths: List[Float32], weights: MemberMatrix,
+                         mut held: List[MemberLeft]) raises -> Int:
+    """`sequence_step_weights` where a score's weights lie (audit w1152a): the address word of the n x `steps` float32 step
+    weights, in a slot `held` owns, each step's validity (`lengths`; none: every step) times its sequence's weight in the
+    hand-off view `weights` (none: 1); the weights' own word where a row is one step, and 0 for no weight at all. The
+    validity is made of the call's lengths, host numbers, and goes up once; the products are the device's
+    (XP_DEV_PLACED, XP_DEV_LABELS, XP_DEV_CLASS_WEIGHT_ROWS). Once per such score."""
+    var given = weights.given()
+    if steps < 2 or (not given and len(lengths) == 0):
+        return member_x_word(weights) if given else 0
+    var spread = 0
+    if given:
+        # each sequence's weight at every one of its steps. (The slot is the caller's: `each` names it and frees nothing)
+        var each = member_handoff_adopt(route, weights)
+        spread = member_left_keep(held, member_handoff_new(route, n, steps))
+        member_handoff_placed(route, each, spread, n, List[Int](length=steps, fill=0), List[Int](length=steps, fill=1))
+        if len(lengths) == 0:
+            return spread
+    var marks = sequence_step_weights(n, steps, lengths, 0, False)  # 1 at a valid step, 0 at a padded one
+    var valid = MemberLeft(member_handoff_input(route, Int(marks.unsafe_ptr()), n * steps, 1))
+    _ = len(marks)  # read through its address above
+    if not given:
+        var slot = MemberHandoff()
+        swap(slot, valid.slot)
+        return member_left_keep(held, slot^)
+    var codes = MemberLeft(member_handoff_largest(valid.slot, 2))  # the same marks as int32 codes
+    var shares: List[Float32] = [0.0, 1.0]
+    var word = member_left_keep(held, member_handoff_class_weight_rows(route, codes.slot.view(), shares, fold_x_slot(spread)))
+    _ = codes.slot.given()  # read by the launch above
+    return word
 
 
 def sequence_step_labels(y: MemberMatrix, n: Int, steps: Int, lengths: Int, lengths_count: Int, operation: String,
