@@ -2,8 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Shared provider table for CPU training primitives. Existing public bindings
 # and this table call the same relocated host helpers, preserving arithmetic.
-from checks.numerics import GLOBAL_NUMERIC_MODE
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError, PRIMITIVE_ABI_NAME
+from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
 from core.hostptr import f32_ptr, i32_ptr
 from training.mojolearn_training_host_impl import (
@@ -16,7 +15,6 @@ from training.mojolearn_training_host_impl import (
 # TOMBSTONE: MOJOLEARN_IDN_CHUNKED_LM_HEAD_V2 (default-construct the chunked head, opt-in arm superseded; owner
 # elsewhere) folded to False 2026-11-15 by lane/expdel2-31-neural; code recoverable at 3fba220d74.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_CHUNKED_LM_HEAD_V2.expdel2-31-neural.patch
-from core.shared_slot import SharedSlot
 
 
 def host_primitive_operation(op: Int, a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
@@ -108,16 +106,3 @@ def host_primitive_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: 
     except problem:
         native_descriptor_report(problem, context, sink)
         return 1
-
-
-struct NativeHostTrainingPrimitiveAPI(Defaultable, Movable):
-    var name: String
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.name = String(PRIMITIVE_ABI_NAME)
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(host_primitive_v1)
-
-
-comptime NATIVE_HOST_TRAINING_PRIMITIVE_API = SharedSlot[NativeHostTrainingPrimitiveAPI, ("MojolearnHostTrainingPrimitiveAPIIdenticalV3" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnHostTrainingPrimitiveAPIFastV3")]

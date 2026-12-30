@@ -1,44 +1,34 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""The Samba entry table's published primitive entries, reached natively.
+"""The CPU column's neural primitive entries, called through their descriptor ABI.
 
-Ordered preconditions first (they share the one process table): a caller
-refuses before publication, then the publications `_mojolearn_training_host`
-and `_mojolearn_neural_host` make at module init, then a tier-key, a vendor
-and an operation mismatch refuse. Then one case per operation the Samba
-callers convert (`bindings/samba_state_native.mojo::samba_primitive`):
-embedding, RMS norm and linear forward on both host images, ce_loss and the
-per-call optimizer step on the training host image, with literal expected
-values. No Python participates. The device image's publication
-(`core/samba_entry_table_training.mojo`) has the same shape; it is reached
-on a device column by the installed-wheel Samba tests.
+One case per operation: embedding, RMS norm and linear forward on both entries
+(training/neural_host_dispatch.mojo family 0, what a CausalLM calls, and
+training/host/native_primitive_dispatch.mojo `host_primitive_v1`, the training
+table), ce_loss and the per-call optimizer step on the training table, with
+literal expected values.
 
 The cases are independent units and run across the native host worker pool.
-Run in a fresh process (the first check needs an unpublished table).
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
-from checks.numerics import GLOBAL_NUMERIC_MODE
-from core.entry_table import entry_ref_call, entry_ref_same
+from core.entry_table import EntryRef, entry_ref_call
 from training.samba_entry_table import (
-    SambaEntryKey, samba_table_entry, samba_ref, SAMBA_TABLE_TRAINING, SAMBA_TABLE_NEURAL_HOST,
     SAMBA_PRIM_EMBEDDING_FORWARD, SAMBA_PRIM_RMS_NORM_FORWARD, SAMBA_PRIM_LINEAR_FORWARD,
     SAMBA_PRIM_CE_LOSS, SAMBA_PRIM_OPTIMIZER_STEP,
 )
-from training.samba_entry_table_training_host import publish_samba_training_host_primitives
-from training.samba_entry_table_neural_host import publish_samba_neural_host_primitives
+from training.host.native_primitive_dispatch import host_primitive_v1
+from training.neural_host_dispatch import neural_host_dispatch
 
 comptime SAMBA_ENTRY_CASES = 8
 
 
-def _key() -> SambaEntryKey:
-    return SambaEntryKey(Int(GLOBAL_NUMERIC_MODE), 0)
-
-
-def _call[family: Int](key: SambaEntryKey, op: Int, addresses: List[Int], ints: List[Int],
-                       floats: List[Float64]) raises -> Int:
-    return entry_ref_call(samba_ref[family](key), op, addresses, ints, floats)
+def _call[training: Bool](op: Int, addresses: List[Int], ints: List[Int], floats: List[Float64]) raises -> Int:
+    comptime if training:
+        return entry_ref_call(EntryRef(host_primitive_v1, 0), op, addresses, ints, floats)
+    else:
+        return entry_ref_call(EntryRef(neural_host_dispatch[0], 0), op, addresses, ints, floats)
 
 
 def _f32(mut l: List[Float32]) -> Int:
@@ -49,82 +39,31 @@ def _i32(mut l: List[Int32]) -> Int:
     return Int(l.unsafe_ptr())
 
 
-def _refuses(problem: Error, text: String) raises:
-    require(text in String(problem), "unexpected refusal: " + String(problem))
-
-
-def precondition_unpublished() raises:
-    try:
-        _ = samba_table_entry[SAMBA_TABLE_TRAINING](_key())
-    except problem:
-        _refuses(problem, "provider is not published")
-        return
-    raise Error("an unpublished samba table did not refuse")
-
-
-def ref_resolution() raises:
-    """Lane entry-table-zero-alloc: each family resolves once into a ref that
-    a connection owner reuses (the same pointer and layout word every time),
-    and a mismatched key refuses at resolution, never at a call."""
-    require(entry_ref_same(samba_ref[SAMBA_TABLE_TRAINING](_key()), samba_ref[SAMBA_TABLE_TRAINING](_key())),
-            "samba training: a second resolution returned another entry")
-    require(entry_ref_same(samba_ref[SAMBA_TABLE_NEURAL_HOST](_key()),
-                           samba_ref[SAMBA_TABLE_NEURAL_HOST](_key())),
-            "samba neural host: a second resolution returned another entry")
-    try:
-        _ = samba_ref[SAMBA_TABLE_TRAINING](SambaEntryKey(1 - Int(GLOBAL_NUMERIC_MODE), 0))
-        raise Error("samba: a mismatched key did not refuse at resolution")
-    except problem:
-        require("did not refuse" not in String(problem), String(problem))
-
-
-def preconditions_published() raises:
-    try:
-        _ = samba_table_entry[SAMBA_TABLE_TRAINING](SambaEntryKey(1 - Int(GLOBAL_NUMERIC_MODE), 0))
-        raise Error("a mismatched tier key did not refuse")
-    except problem:
-        require("did not refuse" not in String(problem), String(problem))
-    try:
-        _ = samba_table_entry[SAMBA_TABLE_NEURAL_HOST](SambaEntryKey(Int(GLOBAL_NUMERIC_MODE), 2))
-        raise Error("a device key on the host-only family did not refuse")
-    except problem:
-        _refuses(problem, "host only")
-    try:
-        var none = List[Int]()
-        _ = _call[SAMBA_TABLE_TRAINING](_key(), 7, none, none, List[Float64]())
-        raise Error("an unavailable operation did not refuse")
-    except problem:
-        _refuses(problem, "unavailable operation")
-    # A repeated module init publishes the same pointers and is accepted.
-    publish_samba_training_host_primitives()
-    publish_samba_neural_host_primitives()
-
-
-def _embedding[family: Int]() raises:
+def _embedding[training: Bool]() raises:
     var w: List[Float32] = [1.0, 2.0, 3.0, 4.0]
     var ids: List[Int32] = [1, 0]
     var y: List[Float32] = [0.0, 0.0, 0.0, 0.0]
-    _ = _call[family](_key(), SAMBA_PRIM_EMBEDDING_FORWARD, [_f32(y), _f32(w), _i32(ids)], [2, 2, 2], [])
+    _ = _call[training](SAMBA_PRIM_EMBEDDING_FORWARD, [_f32(y), _f32(w), _i32(ids)], [2, 2, 2], [])
     require(y[0] == 3.0 and y[1] == 4.0 and y[2] == 1.0 and y[3] == 2.0, "embedding_forward")
     _ = w
     _ = ids
 
 
-def _rms_norm[family: Int]() raises:
+def _rms_norm[training: Bool]() raises:
     var x: List[Float32] = [2.0, 2.0]
     var w: List[Float32] = [1.0, 3.0]
     var y: List[Float32] = [0.0, 0.0]
-    _ = _call[family](_key(), SAMBA_PRIM_RMS_NORM_FORWARD, [_f32(y), _f32(x), _f32(w)], [1, 2], [0.0])
+    _ = _call[training](SAMBA_PRIM_RMS_NORM_FORWARD, [_f32(y), _f32(x), _f32(w)], [1, 2], [0.0])
     require(y[0] == 1.0 and y[1] == 3.0, "rms_norm_forward")
     _ = x
     _ = w
 
 
-def _linear[family: Int]() raises:
+def _linear[training: Bool]() raises:
     var a: List[Float32] = [1.0, 2.0]
     var w: List[Float32] = [3.0, 4.0, 5.0, 6.0]
     var c: List[Float32] = [0.0, 0.0]
-    _ = _call[family](_key(), SAMBA_PRIM_LINEAR_FORWARD, [_f32(c), _f32(a), _f32(w)], [1, 2, 2], [])
+    _ = _call[training](SAMBA_PRIM_LINEAR_FORWARD, [_f32(c), _f32(a), _f32(w)], [1, 2, 2], [])
     require(c[0] == 11.0 and c[1] == 17.0, "linear_forward")
     _ = a
     _ = w
@@ -132,24 +71,24 @@ def _linear[family: Int]() raises:
 
 def run_case(unit: Int) raises:
     if unit == 0:
-        _embedding[SAMBA_TABLE_NEURAL_HOST]()
+        _embedding[False]()
     elif unit == 1:
-        _rms_norm[SAMBA_TABLE_NEURAL_HOST]()
+        _rms_norm[False]()
     elif unit == 2:
-        _linear[SAMBA_TABLE_NEURAL_HOST]()
+        _linear[False]()
     elif unit == 3:
-        _embedding[SAMBA_TABLE_TRAINING]()
+        _embedding[True]()
     elif unit == 4:
-        _rms_norm[SAMBA_TABLE_TRAINING]()
+        _rms_norm[True]()
     elif unit == 5:
-        _linear[SAMBA_TABLE_TRAINING]()
+        _linear[True]()
     elif unit == 6:
         var loss: List[Float32] = [0.0]
         var rows: List[Float32] = [0.0]
         var unused: List[Float32] = [0.0]
         var logits: List[Float32] = [0.0, 0.0]
         var targets: List[Int32] = [0]
-        var count = _call[SAMBA_TABLE_TRAINING](_key(), SAMBA_PRIM_CE_LOSS,
+        var count = _call[True](SAMBA_PRIM_CE_LOSS,
             [_f32(loss), _f32(rows), _f32(unused), _f32(logits), _i32(targets)], [1, 2, -100, 2, 0, 0], [0.0])
         require(count == 1 and abs(loss[0] - Float32(0.6931472)) < Float32(1e-6), "ce_loss")
         _ = rows
@@ -166,7 +105,7 @@ def run_case(unit: Int) raises:
         var init: List[Int32] = [0]
         var info: List[Float32] = [0.0, 0.0, 0.0]
         var floats: List[Float64] = [0.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
-        var n = _call[SAMBA_TABLE_TRAINING](_key(), SAMBA_PRIM_OPTIMIZER_STEP,
+        var n = _call[True](SAMBA_PRIM_OPTIMIZER_STEP,
             [_f32(param), _f32(grad), _f32(m), _f32(v), _i32(offsets), _i32(init), _f32(info)],
             [1, 0, 1, 0, 0], floats)
         require(n == 1 and param[0] == 0.0, "optimizer_step")
@@ -179,12 +118,6 @@ def run_case(unit: Int) raises:
 
 
 def test_run_case() raises:
-    precondition_unpublished()
-    # The publications _mojolearn_training_host and _mojolearn_neural_host make at module init.
-    publish_samba_training_host_primitives()
-    publish_samba_neural_host_primitives()
-    preconditions_published()
-    ref_resolution()
     check_cases("run_case", SAMBA_ENTRY_CASES, run_case)
 
 

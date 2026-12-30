@@ -1,13 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""The public Transformer decode session's native door (lane
-fix-transformer-decode-door, 2026-11-13), on a GPU column.
+"""The public Transformer decode session on a GPU column, through the entry the
+block member calls (transformer/causal_session_entry.mojo).
 
-The door (providers/python/transformer_decode_pyapi_door.mojo) now holds a
-registry decode session and reaches it through the CausalLM session table,
-on a lease it takes once (CAUSAL_SESSION_DECODE_PIN; hot-path audit
-2026-11-13): CAUSAL_SESSION_DECODE_PINNED with kind STEP once per token,
+A caller holds a registry decode session and reaches it on a lease it takes
+once (CAUSAL_SESSION_DECODE_PIN): CAUSAL_SESSION_DECODE_PINNED with kind STEP once per token,
 kind RUN for the resident N-token loop (`AttnStepArm.decode`). Case 2: the
 pin outlives the registry handle (close, then a pinned step is refused as not
 open, then UNPIN). Case 0 decodes 8 tokens per row
@@ -19,21 +17,12 @@ run). Case 1: a step whose claimed position differs from the session's is
 refused and the session stays usable. Case 3: an infinity loaded into row 0
 of the key cache of a session that has already stepped is refused at the
 first step after the load, naming the key cache and flat index 0 (the
-whole-cache refusal scan after a load, whatever a step scans). No Python
-participates.
-
-The integrator runs `transformer_decode_door_gpu.mojo` in a fresh process;
-lanes do not run it.
+whole-cache refusal scan after a load, whatever a step scans).
 """
 from std.testing import TestSuite
 from std.memory import bitcast
-from checks.numerics import GLOBAL_NUMERIC_MODE
-from checks.vendor import COMPILED_VENDOR
-from transformer.causal_lm_entry_table import CausalEntryKey, causal_entry_vendor
+from core.entry_table import EntryRef, entry_ref_call
 from transformer.causal_lm_entry_table_sessions import (
-    causal_sessions_ref,
-    causal_sessions_call,
-    CAUSAL_SESSIONS_TRANSFORMER,
     CAUSAL_SESSION_DECODE_CREATE,
     CAUSAL_SESSION_DECODE_OPEN,
     CAUSAL_SESSION_DECODE_EXPORT,
@@ -45,7 +34,7 @@ from transformer.causal_lm_entry_table_sessions import (
     CAUSAL_DECODE_PINNED_STEP,
     CAUSAL_DECODE_PINNED_RUN,
 )
-from transformer.causal_entry_device import publish_causal_transformer_device
+from transformer.causal_session_entry import causal_sessions_transformer_v1
 from checks.native_tests.testsuite_cases import require
 
 
@@ -62,15 +51,8 @@ comptime _N = 8
 comptime _MORE = 4
 
 
-def _key() raises -> CausalEntryKey:
-    var vendor = causal_entry_vendor(String(COMPILED_VENDOR))
-    require(vendor > 0, "the decode door suite runs on a GPU column")
-    return CausalEntryKey(Int(GLOBAL_NUMERIC_MODE), vendor)
-
-
 def _t(op: Int, a: List[Int], words: List[Int]) raises -> Int:
-    return causal_sessions_call(causal_sessions_ref(CAUSAL_SESSIONS_TRANSFORMER, _key()), op, a, words,
-                                List[Float64]())
+    return entry_ref_call(EntryRef(causal_sessions_transformer_v1, 0), op, a, words, List[Float64]())
 
 
 def _pin(h: Int) raises -> Int:
@@ -283,7 +265,6 @@ def run_case(unit: Int) raises:
 
 
 def test_transformer_decode_door() raises:
-    publish_causal_transformer_device()
     var failures = String("")
     for unit in range(TRANSFORMER_DECODE_DOOR_CASES):  # driver-loop: over fixtures, in order
         try:

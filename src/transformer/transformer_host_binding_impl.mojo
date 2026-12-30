@@ -1,24 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""Typed side of the transformer host binding (`bindings/_mojolearn_transformer_host.mojo`).
+"""The CPU column's Transformer block over a caller's addresses: its weights, its forward and its backward.
 
-Everything here takes typed values (Ints, addresses, lists, handles) and
-imports no Python. The binding unpacks its Python object arguments, calls
-one entry below, and packs the result. Moved word for word from the
-binding (thin-shell lane, 2026-10-21): same operations, same order.
+Typed values only (Ints, addresses, lists); the entries that call it are
+transformer/host/native_block_dispatch.mojo and training/neural_host_dispatch.mojo.
 """
 
-from std.os import abort
-from std.memory import unsafe_memcpy
-
 from core.hostptr import copy_f32, f32_ptr, read_f32
-from checks.kernel_matrix import (
-    COLUMN_CPU,
-    TARGET_COLUMN,
-    column_name,
-)
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from transformer.block_shape import TransformerWeights
 from transformer.host.transformer_block_host import (
     transformer_host_backward,
@@ -61,11 +50,9 @@ from transformer.host.transformer_block_host import (
 from transformer.block_options import (
     BLOCK_BACKWARD_ADDRS,
     BLOCK_OPTION_ADDRS,
-    BLOCK_OPTION_PARAMS,
     BlockOptions,
     block_backward_forward_addrs,
 )
-from transformer.experiments.profile import transformer_arithmetic_profile, transformer_arithmetic_profile_changed
 
 
 def _write(addr: Int, values: List[Float32]) raises:
@@ -123,43 +110,10 @@ def _host_weights_from(
     )
 
 
-def _run_decode_steps(
-    a: List[Int], b: Int, n: Int, dm: Int, nh: Int, nkv: Int, hd: Int,
-    it: Int, smax: Int, s0: Int, window: Int, opts: BlockOptions,
-) raises -> Int:
-    """`n` decode tokens per row on the host in one call (lane x4: replaces
-    the decode door's per-token call of `transformer_decode_step`): `a` is
-    `_run_forward`'s layout with x and y_out the caller's (B, n, d_model)
-    slabs. Token t of every row is copied into a (B, d_model) buffer, the
-    block runs at L = 1 on the carried caches, and the row results are
-    copied back, so the bytes are n `transformer_decode_step` calls'.
-    Serial by nature: each token reads the cache the previous one wrote."""
-    if b <= 0 or n <= 0 or dm <= 0:
-        raise Error("transformer decode: B, n_tokens and d_model must be positive")
-    var row = b * dm
-    var xt = List[Float32](length=row, fill=Float32(0.0))
-    var yt = List[Float32](length=row, fill=Float32(0.0))
-    var src = f32_ptr(a[0])
-    var dst = f32_ptr(a[12])
-    var at = a.copy()
-    at[0] = Int(xt.unsafe_ptr())
-    at[12] = Int(yt.unsafe_ptr())
-    var cached = s0
-    for t in range(n):  # driver-loop: over autoregressive decode tokens (each reads the cache the previous one wrote)
-        for r in range(b):  # driver-loop: over the batch rows, token t's row copy in
-            unsafe_memcpy(dest=xt.unsafe_ptr() + r * dm, src=src + (r * n + t) * dm, count=dm)
-        cached = _run_forward(at, b, 1, dm, nh, nkv, hd, it, smax, cached, window, True, opts)
-        for r in range(b):  # driver-loop: over the batch rows, token t's row copy out
-            unsafe_memcpy(dest=dst + (r * n + t) * dm, src=yt.unsafe_ptr() + r * dm, count=dm)
-    _ = xt^
-    _ = yt^
-    return cached
-
-
 def _run_forward(
     a: List[Int], b: Int, l: Int, dm: Int, nh: Int, nkv: Int, hd: Int,
     it: Int, smax: Int, s0: Int, window: Int, carried: Bool,
-    opts: BlockOptions, weights_admitted: Bool = False,
+    opts: BlockOptions, weights_admitted: Bool = False, parts: Int = 0,
 ) raises -> Int:
     """`a` is the device binding's thirteen: x, the nine weights, k_cache,
     v_cache, y_out, then the eleven optional addresses (zeros when absent).
@@ -169,15 +123,19 @@ def _run_forward(
     record with every optional list empty is exactly what
     `transformer_host_weights` built before this lane). `weights_admitted`:
     the C member admitted these weight bytes at their load (the entry's
-    HOST_WEIGHTS_ADMITTED_OP_BIT), so no value pass over them per call."""
+    HOST_WEIGHTS_ADMITTED_OP_BIT), so no value pass over them per call.
+    `parts`: the block's parts mask (transformer/numeric_profile_parts.mojo;
+    0: fp32_v1). THE ONE HOST FORWARD: the training entry
+    (transformer/host/native_block_dispatch.mojo ops 4 and 33) and the
+    fixed15_v1 entry (training/neural_host_dispatch.mojo op 34)."""
     if b <= 0 or l <= 0:
         raise Error("transformer: B and L must be positive")
     if smax <= 0:
         raise Error("transformer: max_tokens must be positive")
     if window < 0:
         raise Error("transformer: window must be >= 0 (0 = full causal)")
-    var qw = nh * hd
-    var kw = nkv * hd
+    if dm <= 0 or nh <= 0 or nkv <= 0 or hd <= 0 or it <= 0:
+        raise Error("transformer: d_model, n_heads, n_kv_heads, head_dim and intermediate must be positive")
     var w = _host_weights_from(a, dm, nh, nkv, hd, it, smax, opts, String("transformer"), weights_admitted)
     var cap = smax
     if window > 0:
@@ -190,7 +148,7 @@ def _run_forward(
         v_in = read_f32(a[11], cache_n)
     var x = read_f32(a[0], b * l * dm)
     var out = transformer_host_forward(
-        w, x, b, l, smax, s0, window, k_in, v_in, carried
+        w, x, b, l, smax, s0, window, k_in, v_in, carried, parts
     )
     _write(a[12], out.y)
     if carried:

@@ -6,7 +6,7 @@ from checks.numerics import GLOBAL_NUMERIC_MODE
 from transformer.native_lm_resident_dispatch import transformer_lm_resident_operation
 from transformer.native_decode_dispatch import transformer_decode_operation
 from transformer.session_native_dispatch import transformer_session_forward_native
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError, TRANSFORMER_BLOCK_ABI_NAME
+from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
 from transformer.block_options import (
     BLOCK_OPTION_ADDRS, BLOCK_OPTION_EXTRA_MAX, BLOCK_OPTION_PARAMS, BlockOptions, block_option_words,
@@ -287,16 +287,3 @@ def transformer_block_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, n
     except problem:
         native_descriptor_report(problem, context, sink)
         return 1
-
-
-struct NativeTransformerBlockAPI(Defaultable, Movable):
-    var name: String
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.name = String(TRANSFORMER_BLOCK_ABI_NAME)
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(transformer_block_v1)
-
-
-comptime NATIVE_TRANSFORMER_BLOCK_API = SharedSlot[NativeTransformerBlockAPI, ("MojolearnTransformerBlockNativeAPIIdenticalV3" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnTransformerBlockNativeAPIFastV3")]
