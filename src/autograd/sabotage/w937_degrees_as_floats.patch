@@ -1,7 +1,7 @@
-diff --git a/autograd/function_rules_maps.mojo b/autograd/function_rules_maps.mojo
---- a/autograd/function_rules_maps.mojo
-+++ b/autograd/function_rules_maps.mojo
-@@ -438,7 +438,7 @@
+diff --git a/autograd/function_rule_calls.mojo b/autograd/function_rule_calls.mojo
+--- a/autograd/function_rule_calls.mojo
++++ b/autograd/function_rule_calls.mojo
+@@ -55,7 +55,7 @@
      raw.extend(call.arguments.as_bytes())
      var root = json_parse(doc, raw)
      var at = json_member(doc, root, name)

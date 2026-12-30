@@ -3,8 +3,9 @@
 """STEPS OF A RULE THAT CALLS ITS OWN FUNCTION AGAIN, OR LAYS ARRAYS OUT AROUND SUCH A CALL (lane w1110b, 2026-12-30; AGENTS.md
 "Where a body lives"): the node's named values as the members of another call (`_settings`), the function on the node's
 arrays (`_again`), the arrays kept for the backward (`_keep_others`), an axis moved first or last, rows taken and summed by
-their number, and an answer that reads q neighbouring values (`_tiles`, `_Picked`). Moved here unchanged from
-autograd/function_rules_maps.mojo, whose module note (HOW A RULE USES THE LIBRARY) says how they are used, so that a family
+their number, an answer that reads q neighbouring values (`_tiles`, `_Picked`), and one that reads a product of such lines
+(`_broadcast_places`, `_product_back`: ndimage's taps, a tensor grid's splines). Moved here unchanged from the maps' rules
+(interpolate/rules_maps.mojo today), whose module note (HOW A RULE USES THE LIBRARY) says how they are used, so that a family
 that needs one imports no other family's rules.
 
 CARE: each runs when a rule is bound, once per node, output and set of shapes; the loops are over names and axes. State:
@@ -228,6 +229,33 @@ def _tiles(mut p: RuleProgram, n: Int, q: Int) raises -> Int:
     var block = p.reshape(_eye(p, q), [1, q, q])
     var many = _spread(p, block, [times, q, q])
     return p.narrow(p.reshape(many, [times * q, q]), 0, 0, n)
+
+
+def _broadcast_places(mut p: RuleProgram, at: List[Int], m: Int, mut shape: List[Int]) raises -> List[Int]:
+    """The axes' places (m, q_d), each with an axis of its own behind the m; `shape` what they broadcast to."""
+    shape = List[Int](length=1, fill=m)
+    for d in range(len(at)):  # small-loop(the axes)
+        shape.append(p.dim(at[d], 1))
+    var made = List[Int]()
+    for d in range(len(at)):  # small-loop(the axes)
+        var own = List[Int](length=len(at) + 1, fill=1)
+        own[0] = m
+        own[d + 1] = p.dim(at[d], 1)
+        made.append(p.reshape(at[d], own))
+    return made^
+
+
+def _product_back(mut p: RuleProgram, held: List[Int], at: List[Int], weights: Int, g: Int, m: Int) raises -> Int:
+    """(held.., curves): the gradient of the values whose products of `weights` (m, q0 q1 ..) make the answers, g (m, curves)."""
+    var curves = p.dim(g, 1)
+    var shape = List[Int]()
+    var places = _broadcast_places(p, at, m, shape)
+    var rows = p.mul(p.reshape(weights, [m, p.dim(weights, 1), 1]), p.reshape(g, [m, 1, curves]))
+    var wide = shape.copy()
+    wide.append(curves)
+    var dims = held.copy()
+    dims.append(curves)
+    return _add_at(p, dims, places, shape, p.reshape(rows, wide))
 
 
 struct _Picked(Movable):

@@ -25,7 +25,7 @@ none. Unsafe memory operations: none."""
 from autograd.function_rule_kit import RuleCall, RULE_EQ
 from autograd.function_rule_state import RuleStatement
 from autograd.function_rules_choices import choices_coded
-from autograd.function_rules_maps import _index
+from autograd.function_rule_steps import _index
 
 comptime _MOST_VALUES = 67108864
 

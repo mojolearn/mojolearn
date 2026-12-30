@@ -12,6 +12,9 @@ WHICH UNIT.
                                      under the name autograd/rule_door.mojo RULE_UNIT_OF; capi/mojolearn_core_capi.mojo
                                      `_function_reads_inside`), when that unit holds rules (`_holds_rules`); then the
                                      `rules` unit, which holds every family that has not moved to its own
+  a function whose rule is a body of ANOTHER unit's functions
+                                     that unit (`_unit_of`, by name: interpolate.ppoly, answered by integrate's table and
+                                     differentiated with bpoly and bspline), so that one unit compiles the rule
   an estimator's path ("PCA.transform": it starts with a capital letter), a state, a name of no function
                                      the `rules` unit
   a rule's handle                    the unit that answered it (autograd/rule_door.mojo RULE_UNIT_STRIDE)
@@ -46,22 +49,25 @@ from autograd.rule_door import (
 def _holds_rules(unit: Int) -> Bool:
     """Whether unit `unit` answers SPLIT_OP_RULE with rows of its own families (module note, A WIRING LANE). The `rules`
     unit is asked last whatever this says.
-      decomposition, linalgfn   the linalg functions' rules (decomposition/rule_rows_linalg.mojo)
+      decomposition, linalgfn   the linalg functions' rules (decomposition/rule_rows_linalg.mojo); decomposition:
+                                utils.extmath.fast_logdet's too (decomposition/rule_rows_logdet.mojo)
       rotations                 spatial.transform's (astro/rule_rows_rotations.mojo)
-      signal, filters           fft's and signal's (signal/rule_rows_signal.mojo)
+      signal, filters           fft's and signal's (signal/rule_rows_signal.mojo); signal: the integrals of samples' too
+                                (signal/rule_rows_integrals.mojo)
       image                     image's, medimg's, ndimage's and neuralops' (image/rule_rows_image.mojo)
-      stats                     pde's (pde/rule_rows_pde.mojo) and spatial's points' (spatial/rule_rows_spatial.mojo)
-      special, tails            special's (signal/rule_rows_special.mojo)
+      stats                     pde's (pde/rule_rows_pde.mojo), spatial's points' (spatial/rule_rows_spatial.mojo) and
+                                astro's (astro/rule_rows_astro.mojo)
+      special, tails            special's, and utils.extmath.softmax's (signal/rule_rows_special.mojo)
       optimize, optsearch       optimize's (optimize/rule_rows_optimize.mojo); optimize: the initial value problems' too, whose
                                 table it holds (optimize/rule_rows_ivp.mojo)
       integrate                 no rule: why, in words (optimize/rule_rows_integrate.mojo)
       linear                    the isotonic fit's (x_linear/rule_rows_linear.mojo)
-      interpolate               its fits' and its calculus' (interpolate/rule_rows_interpolate.mojo)
+      interpolate               interpolate's, interpolate.ppoly's among them (interpolate/rule_rows_interpolate.mojo)
       random                    simulated paths' and prices' (mcrisk/rule_rows_mcrisk.mojo)
       nnsession                 training's losses and backwards' (training/rule_rows_training.mojo)
       tails, tailsmore, tailslast, dists, distsmore, distslast, statfit
                                 the distributions' (metricsfn/rule_rows_laws.mojo)
-      statfn, prepfn            the statistics' (metricsfn/rule_rows_samples.mojo); prepfn: utils.sparsefuncs' too
+      statfn, prepfn            the statistics' (metricsfn/rule_rows_samples.mojo); prepfn: utils' too
                                 (x_prep/rule_rows_utils.mojo)
       spectral, linalgfn        sparse.linalg's (spectral/rule_rows_sparse.mojo)
       sparsemake                sparse's constructions (formats/rule_rows_sparse_make.mojo)
@@ -86,6 +92,8 @@ def _unit_of(name: String) -> Int:
     var view = name.as_bytes()
     if len(view) == 0 or Int(view[0]) == ord("@") or (Int(view[0]) >= ord("A") and Int(view[0]) <= ord("Z")):
         return -1
+    if name == "interpolate.ppoly":  # (its table is the unit integrate's; its rule is bpoly's: module note)
+        return SPLIT_UNIT_INTERPOLATE
     try:
         return verify_c_function_reads(verify_c_function_find(name), String(RULE_UNIT_OF)) - 1
     except:

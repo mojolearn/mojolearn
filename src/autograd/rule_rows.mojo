@@ -92,7 +92,7 @@ def _asked(operation: Int, ask: RuleAsk, mut made: RuleMade) raises:
         return
     if rule_rows_training(operation, ask, made):  # training's losses and backwards (unit nnsession)
         return
-    if rule_rows_interpolate(operation, ask, made):  # interpolate's fits and calculus (unit interpolate)
+    if rule_rows_interpolate(operation, ask, made):  # interpolate's (unit interpolate)
         return
     if rule_rows_mcrisk(operation, ask, made):  # simulated paths and prices (unit random)
         return

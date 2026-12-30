@@ -5,6 +5,7 @@ THE RULE INTERFACE): `rule_rows_image(operation, ask, made)`, the answers of the
 neuralops, as autograd/rule_family.mojo asks a family for them.
 
   image/rules_windows.mojo        the extremes and ranks of ndimage's windows, by their own formulas (21000)
+  image/rules_ndimage.mojo        ndimage's filters, spline prefilters, geometric maps, spectra and labels (8975 .. 8980)
   image/rules_fields.mojo         images resized and warped, by their own formulas (21780)
   neuralops/rules_networks.mojo   the linear layers' backwards, mpnn, deeponet (22001, 22003, 22004)
 
@@ -17,6 +18,9 @@ from autograd.function_rule_state import RuleStatement, stated_reads_all
 from autograd.rule_door import RuleAsk, RuleMade
 from autograd.rule_family import RuleFamily, rule_rows_of
 from image.rules_fields import FIELDS_FIRST, fields_find, fields_state, fields_words
+from image.rules_ndimage import (
+    FN_RULE_NDIMAGE_FIRST, FN_RULE_NDIMAGE_LAST, fn_ndimage_find, fn_ndimage_rule, fn_ndimage_words,
+)
 from image.rules_windows import WINDOWS_FIRST, fn_windows_find, fn_windows_state, fn_windows_words
 from neuralops.rules_networks import (
     NEURALOPS_DEEPONET, NEURALOPS_LAYER, NEURALOPS_MPNN, deeponet_state, neuralops_find, neuralops_rule, neuralops_words,
@@ -36,16 +40,24 @@ struct ImageRules(RuleFamily):
     def find(name: String) raises -> Int:
         if name.startswith("neuralops."):
             return neuralops_find(name)
-        return fn_windows_find(name) if name.startswith("ndimage.") else fields_find(name)
+        if name.startswith("ndimage."):
+            var rule = fn_windows_find(name)
+            return rule if rule >= 0 else fn_ndimage_find(name)
+        return fields_find(name)
 
     @staticmethod
     def holds(rule: Int) -> Bool:
         return (rule == WINDOWS_FIRST or rule == FIELDS_FIRST or rule == NEURALOPS_LAYER or rule == NEURALOPS_DEEPONET
-                or rule == NEURALOPS_MPNN)
+                or rule == NEURALOPS_MPNN or (rule >= FN_RULE_NDIMAGE_FIRST and rule <= FN_RULE_NDIMAGE_LAST))
 
     @staticmethod
     def words(name: String) raises -> String:
-        return fn_windows_words(name) + fields_words(name) + neuralops_words(name)
+        # (each name has words in one of the four only)
+        return fn_windows_words(name) + fn_ndimage_words(name) + fields_words(name) + neuralops_words(name)
+
+    @staticmethod
+    def inlines(rule: Int) -> Bool:
+        return rule >= FN_RULE_NDIMAGE_FIRST and rule <= FN_RULE_NDIMAGE_LAST
 
     @staticmethod
     def constants(call: RuleCall) raises -> List[String]:
@@ -53,6 +65,8 @@ struct ImageRules(RuleFamily):
 
     @staticmethod
     def written(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String, extent: Int) raises -> Bool:
+        if rule <= FN_RULE_NDIMAGE_LAST:  # (neuralops' numbers are above every map's)
+            return fn_ndimage_rule(rule, call, r)
         return neuralops_rule(rule, call, r)
 
     @staticmethod

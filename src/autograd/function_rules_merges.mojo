@@ -20,7 +20,7 @@ CARE: once per node, output and set of shapes; the loops are over the merges and
 operations: none."""
 from autograd.function_rule_kit import RuleCall, RULE_EQ, RULE_NE
 from autograd.function_rule_state import RuleStatement
-from autograd.function_rules_maps import _index
+from autograd.function_rule_steps import _index
 
 comptime _MOST_OBSERVATIONS = 256
 comptime _MOST_AXES = 64

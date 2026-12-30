@@ -1,7 +1,7 @@
-diff --git a/autograd/function_rules_maps.mojo b/autograd/function_rules_maps.mojo
---- a/autograd/function_rules_maps.mojo
-+++ b/autograd/function_rules_maps.mojo
-@@ -4356,3 +4356,3 @@
+diff --git a/interpolate/rules_maps.mojo b/interpolate/rules_maps.mojo
+--- a/interpolate/rules_maps.mojo
++++ b/interpolate/rules_maps.mojo
+@@ -1928,3 +1928,3 @@
      var found = p.call(String("interpolate.linear_nd_weights"), args, members, corner_dims)
 -    var weights = p.reshape(p.output(found, 1, corner_dims), [m, around])
 +    var weights = p.flip(p.reshape(p.output(found, 1, corner_dims), [m, around]), [1])  # SABOTAGE w919a-corner-weights (lane w919a; re-cut by lane w1026): the corners' weights in the other order

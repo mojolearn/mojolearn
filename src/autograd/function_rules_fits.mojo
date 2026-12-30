@@ -29,7 +29,7 @@ from autograd.function_rule_kit import RuleCall, RULE_EQ, RULE_GE, RULE_GT, RULE
 from autograd.function_rule_parts import FITS_FIRST
 from autograd.function_rule_state import RuleStatement, STATED_WHOLE, rule_pull
 from autograd.function_rules_expr import rule_row
-from autograd.function_rules_maps import _formula, _index, _spread
+from autograd.function_rule_steps import _formula, _index, _spread
 from metricsfn.rules_power_transform import power_best_lambda as _best_lambda, power_transformed as _transformed
 
 comptime FIT_NAMES: StaticString = """

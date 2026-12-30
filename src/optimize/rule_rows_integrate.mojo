@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE RULE ROWS OF THE QUADRATURE (lane w1110b, 2026-12-30; AGENTS.md "Where a body lives"; autograd/rule_door.mojo THE RULE
-INTERFACE): `rule_rows_integrate(operation, ask, made)`. No function of the table mojolearn.integrate.functions.v1 has a rule;
+INTERFACE): `rule_rows_integrate(operation, ask, made)`. No integral of the table mojolearn.integrate.functions.v1 has a rule;
 this says why, where a refusal can say what to do instead (audit w1100b). The initial value problems are
-optimize/rule_rows_ivp.mojo's, the integrals of samples the `rules` unit's.
+optimize/rule_rows_ivp.mojo's, the integrals of samples signal/rule_rows_integrals.mojo's, and the rule of
+interpolate.ppoly, which this table answers too, interpolate/rule_rows_interpolate.mojo's.
 
 WHICH UNIT COMPILES IT: `integrate`; the single library calls it from autograd/rule_rows.mojo. It imports the door alone, so
 the unit compiles no rule and none of the kit.

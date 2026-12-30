@@ -37,8 +37,6 @@ reads, saved) and whose backward program is:
 THE RULES (each bound once per node and input shapes; float32, the session's width; the same operations on every
 vendor and the host column, so the same bits):
   the metrics, the distances and the pairwise kernels       autograd/function_rules_metrics.mojo (lane w918)
-  the maps (interpolate, ndimage, integrate over samples,   autograd/function_rules_maps.mojo (lane w919)
-  astro, utils.extmath)
   what the library differentiates under another name        autograd/function_rules_served.mojo (audit w1097a)
   (a layer's _backward, the Greeks, rosen_der, ...)
   fits, tables, studies, records, ..                        autograd/function_rules_stated.mojo (lane w1106): each rule is the
@@ -48,14 +46,16 @@ vendor and the host column, so the same bits):
   MOVED OUT, each answered by the rows of its own family's units (lanes w1110, w1110b): linear algebra
   (decomposition/rule_rows_linalg.mojo), the special functions (signal/rule_rows_special.mojo), spatial's points
   (spatial/rule_rows_spatial.mojo), the rotations (astro/rule_rows_rotations.mojo), fft and signal
-  (signal/rule_rows_signal.mojo), images and ndimage's windows (image/rule_rows_image.mojo), pde (pde/rule_rows_pde.mojo),
+  (signal/rule_rows_signal.mojo), images and ndimage (image/rule_rows_image.mojo), pde (pde/rule_rows_pde.mojo),
   the distributions (metricsfn/rule_rows_laws.mojo), the statistics (metricsfn/rule_rows_samples.mojo), sparse.linalg
   (spectral/rule_rows_sparse.mojo), sparse's constructions (formats/rule_rows_sparse_make.mojo), graphs
   (decomposition/rule_rows_graphs.mojo), utils.sparsefuncs (x_prep/rule_rows_utils.mojo), sums of shards
   (training/rule_rows_shards.mojo), optimize (optimize/rule_rows_optimize.mojo), the initial value problems
   (optimize/rule_rows_ivp.mojo), the isotonic fit (x_linear/rule_rows_linear.mojo), training
-  (training/rule_rows_training.mojo), neuralops (image/rule_rows_image.mojo), the fits and the calculus of
-  interpolate (interpolate/rule_rows_interpolate.mojo), simulated paths and prices (mcrisk/rule_rows_mcrisk.mojo)
+  (training/rule_rows_training.mojo), neuralops (image/rule_rows_image.mojo), interpolate
+  (interpolate/rule_rows_interpolate.mojo), simulated paths and prices (mcrisk/rule_rows_mcrisk.mojo), the integrals of
+  samples (signal/rule_rows_integrals.mojo), astro (astro/rule_rows_astro.mojo), utils.extmath (x_prep/rule_rows_utils.mojo;
+  softmax with special, fast_logdet in decomposition/rule_rows_logdet.mojo)
 They are written with autograd/function_rule_kit.mojo: they answer any visible output of their function, only the gradients
 that are needed, and a GUARD where the derivative exists under a condition on the numbers. A rule that serves only some
 arguments, or only the function's first output, answers False for the others: `needs` says which inputs require a gradient,
@@ -90,8 +90,6 @@ from autograd.member_kernel_held import member_kernel_held
 from autograd.function_rules_metrics import FN_RULE_METRICS_FIRST, fn_metrics_find, fn_metrics_rule, fn_metrics_words
 # audit w1097a: the derivatives the library has under another name (8960 .. 8966)
 from autograd.function_rules_served import FN_RULE_SERVED_FIRST, fn_served_find, fn_served_rule, fn_served_words
-# lane w919: the maps (8970 .. 8988)
-from autograd.function_rules_maps import FN_RULE_MAPS_FIRST, fn_maps_find, fn_maps_rule, fn_maps_words
 # lane w887: an estimator's methods on a fitted state
 from autograd.member_rules import FN_RULE_MEMBER_FIRST, FN_RULE_MEMBER_LAST, fn_member_find, fn_member_rule
 # lane w1106: the functions whose rule is their own formula, differentiated step by step (20000 .. 29999)
@@ -124,8 +122,6 @@ struct RemainingRules(RuleFamily):
         if rule < 0:
             rule = fn_member_find(name)
         if rule < 0:
-            rule = fn_maps_find(name)
-        if rule < 0:
             rule = fn_served_find(name)
         if rule < 0:
             rule = fn_stated_find(name)
@@ -141,26 +137,20 @@ struct RemainingRules(RuleFamily):
         var text = String("")
         if name.startswith("metrics.") or name.startswith("spatial."):
             text = fn_metrics_words(name)
-        return text + fn_maps_words(name) + fn_served_words(name) + member_rule_words(name)
+        return text + fn_served_words(name) + member_rule_words(name)
 
     @staticmethod
     def constants(call: RuleCall) raises -> List[String]:
         return rule_constants_of(RULE_CONSTANTS, call)
 
     @staticmethod
-    def inlines(rule: Int) -> Bool:
-        return rule >= FN_RULE_MAPS_FIRST and rule < FN_RULE_MEMBER_FIRST  # (a statement may call the maps')
-
-    @staticmethod
     def written(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String, extent: Int) raises -> Bool:
         # THE LADDER (lane w927, the join): one test a family, from the largest first number down, so each range ends where
-        # the one above it begins and no two tests can take one number: members 9000 .. 9999, maps 8970 .. 8988, served
+        # the one above it begins and no two tests can take one number: members 9000 .. 9999, served
         # 8960 .. 8966, metrics 8886 .. 8899. The numbers between are those of the families that moved. A `find` answers
         # numbers of its own range only
         if rule >= FN_RULE_MEMBER_FIRST:
             return fn_member_rule(rule, call, r)
-        if rule >= FN_RULE_MAPS_FIRST:
-            return fn_maps_rule(rule, call, r)
         if rule >= FN_RULE_SERVED_FIRST:
             return fn_served_rule(rule, call, r)
         return fn_metrics_rule(rule, call, r)

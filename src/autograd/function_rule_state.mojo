@@ -845,7 +845,7 @@ def _pull_node(mut p: RuleProgram, v: Int, g: Int, moves: List[Bool], mut grads:
         var d = p.flip(g, ints)
         _meet(p, moves, grads, a, d)
     elif code == _INDEX:
-        # (the first axes are indexed, in their order: autograd/function_rules_maps.mojo `_index`)
+        # (the first axes are indexed, in their order: autograd/function_rule_steps.mojo `_index`)
         var places = List[Int]()
         var shape = p.shapes[args[1]]
         for j in range(1, len(args)):  # small-loop(the indexed axes)
@@ -871,7 +871,7 @@ def _pull_node(mut p: RuleProgram, v: Int, g: Int, moves: List[Bool], mut grads:
             var less = p.scale(product, Float32(-1))
             _meet(p, moves, grads, a, less)
     elif code == _SCATTER_ND and ints[0] == 1:
-        # (rows added at places, autograd/function_rules_maps.mojo `_add_at`: what is added to moves as it is, and each row
+        # (rows added at places, autograd/function_rule_steps.mojo `_add_at`: what is added to moves as it is, and each row
         # reads the gradient of its place; lane w1106e)
         _meet(p, moves, grads, a, g)
         if moves[args[2]]:

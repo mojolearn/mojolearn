@@ -2,8 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE TEXT OF A TABLE OF RULES (lane w1110, 2026-12-30; AGENTS.md "Where a body lives"): how a line of a table is found and
 cut, and a named value written as JSON. Moved here unchanged from autograd/function_rules_expr.mojo (`rule_cut`,
-`rule_slice`, `rule_row`, `rule_array_names`) and autograd/function_rules_maps.mojo (`_value_text`, here
-`rule_value_text`), which import them back under their old names, so that the engine's modules that read a table of
+`rule_slice`, `rule_row`, `rule_array_names`), which imports them back, and out of the maps' rules (`_value_text`, here
+`rule_value_text`), so that the engine's modules that read a table of
 their own (autograd/member_compose.mojo COMPOSED, the member node) compile these few functions and no rule.
 
 CARE: each runs when a rule is bound or a path is first read, over one row's bytes. State: none. Unsafe memory

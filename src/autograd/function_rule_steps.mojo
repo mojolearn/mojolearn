@@ -3,9 +3,8 @@
 """STEPS A RULE'S PROGRAM IS WRITTEN WITH BESIDE THE KIT'S (lane w1110, 2026-12-30; AGENTS.md "Where a body lives"): an
 elementwise expression lowered into a program (`_formula`, `rule_lowered`), a value repeated to given extents (`_spread`),
 the numbers 0 .. n - 1 (`_counting`), a read at whole-number places and its adjoint (`_index`, `_add_at`). Moved here
-unchanged from autograd/function_rules_maps.mojo, which twenty rule modules and the deriver
-(autograd/function_rule_state.mojo) imported them from: the maps' module imports them back under the same names, and the
-deriver reads them here, so it imports no family's rules.
+unchanged from the maps' rules (interpolate/rules_maps.mojo today), which twenty rule modules and the deriver
+(autograd/function_rule_state.mojo) imported them from: they read them here, so none imports another family's rules.
 
 CARE: each runs when a rule is bound, once per node, output and set of shapes; the loops are over an expression's nodes,
 names and axes. State: none. Unsafe memory operations: none."""

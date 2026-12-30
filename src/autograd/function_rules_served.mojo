@@ -41,7 +41,9 @@ CARE: `fn_served_find` is a few compares and one pass over a table's text, once 
 built once per binding. State: none. Unsafe memory operations: none."""
 from autograd.function_rule_kit import RuleProgram, RuleCall, RuleBuild, rule_mark, RULE_EQ, RULE_GT, RULE_NE
 from autograd.function_rules_expr import rule_cut, rule_row
-from autograd.function_rules_maps import _formula, _settings, _spread, _value_text
+from autograd.function_rule_calls import _settings
+from autograd.function_rule_steps import _formula, _spread
+from autograd.rule_text import rule_value_text as _value_text
 from autograd.member_rules_maps import _norm
 from autograd.function_rules_stated import fn_stated_words  # lane w1106
 

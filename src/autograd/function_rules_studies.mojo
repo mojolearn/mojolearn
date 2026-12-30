@@ -28,7 +28,7 @@ from autograd.function_rule_kit import RuleCall, RULE_EQ, RULE_GE, RULE_GT, RULE
 from autograd.function_rule_parts import STUDIES_FIRST
 from autograd.function_rule_state import RuleStatement, STATED_WHOLE
 from autograd.function_rules_expr import rule_row
-from autograd.function_rules_maps import _counting, _index, _spread
+from autograd.function_rule_steps import _counting, _index, _spread
 
 comptime STUDY_NAMES: StaticString = """
 portfolio.min_variance,portfolio.mean_variance,portfolio.max_sharpe,portfolio.risk_parity

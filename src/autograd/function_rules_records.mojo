@@ -28,7 +28,8 @@ from autograd.function_rule_kit import RuleCall, RULE_EQ, RULE_GE, RULE_GT, RULE
 from autograd.function_rule_parts import RECORDS_FIRST
 from autograd.function_rule_state import RuleStatement
 from autograd.function_rules_expr import rule_row
-from autograd.function_rules_maps import _add_at, _counting, _index, _spread, _value_text
+from autograd.function_rule_steps import _add_at, _counting, _index, _spread
+from autograd.rule_text import rule_value_text as _value_text
 from core.json_schema_value import json_number_value
 from core.native_json_value import JsonDoc, JSON_NUMBER, JSON_OBJECT, json_kind, json_member, json_parse
 
