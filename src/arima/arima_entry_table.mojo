@@ -29,7 +29,9 @@ Request layouts (a: addresses, p: Int words, f: Float64 words). `order9` is
   ARIMA_OP_ORDER_SEARCH_FIT  a [y, out, fit_f32, fit_i32]
                              p [batch, n_obs, d, maxiter, then (p, q, k) per order]   -> written
   ARIMA_OP_ORDER_SEARCH_DEVICE  a [y, out, best]
-                             p [batch, n_obs, d, D, s, maxiter, want_ic, then (p, q, P, Q, k) per order]
+                             p [batch, n_obs, d, D, s, maxiter, want_ic + 2 x method, then (p, q, P, Q, k) per order]
+                             (method: arima/impl/css_body.mojo's code of the candidates' fits; 0 the exact likelihood's)
+                             y, here and in the two searches above: host words, or a hand-off slot's word, below 0
                              f [one criterion penalty per order, or none]            -> written
   ARIMA_OP_ORDER_CAPS        -                              -> `order_search_caps` bits
   ARIMA_OP_SEARCH_SWITCHES   -                              -> ARIMA_SWITCH_* bits (read per search: a trace turns them off)

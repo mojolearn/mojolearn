@@ -133,7 +133,8 @@ def _arima_ops_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int
             var d = p[unsafe_offset=2]
             var seasonal_d = p[unsafe_offset=3]
             var s = p[unsafe_offset=4]
-            var want_ic = p[unsafe_offset=6] != 0
+            var want_ic = (p[unsafe_offset=6] & 1) != 0
+            var method = p[unsafe_offset=6] >> 1  # (the ARIMA method code beside it: arima/arima_entry_table.mojo)
             var orders = List[ARIMAOrder]()
             var pen = List[Float32]()
             for i in range((np - 7) // 5):  # small-loop(grid: candidate seasonal orders of the search plan): plan entries, not series data
@@ -146,7 +147,7 @@ def _arima_ops_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int
                     raise Error("arima_order_search_device: one penalty per order")
                 for i in range(len(orders)):  # small-loop(orders: one criterion penalty per candidate order): plan parameters, not series data
                     pen.append(Float32(f[unsafe_offset=i]))
-            r[] = order_search_device(f32_ptr(a[unsafe_offset=0]), f32_ptr(a[unsafe_offset=1]), i32_ptr(a[unsafe_offset=2]), orders, pen, p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=5], want_ic)
+            r[] = order_search_device(f32_ptr(a[unsafe_offset=0]), f32_ptr(a[unsafe_offset=1]), i32_ptr(a[unsafe_offset=2]), orders, pen, p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=5], want_ic, method)
         elif operation == ARIMA_OP_ORDER_CAPS:
             # With a trace on only bit 2: the search runs as per-order fits,
             # the criterion stays the build's.

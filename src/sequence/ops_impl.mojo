@@ -569,7 +569,7 @@ def stl_launch[E: Exec](mut ex: E, y_address: Int, ip: List[Int]) raises -> Args
     var degs = ival(ip, 6)
     var n2 = n + 2 * np_
     var y = ex.alloc(B * n)
-    ex.upload(y, fptr(y_address, "y"), B * n)
+    ex.take(y, fptr(y_address, "y"), B * n)  # (lane w1180c: host words, or the slot a word below 0 names)
     var outs = List[FP]()
     for _ in range(4):
         outs.append(ex.alloc(B * n))
