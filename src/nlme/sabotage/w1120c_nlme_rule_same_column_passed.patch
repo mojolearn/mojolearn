@@ -1,9 +1,0 @@
-diff --git a/nlme/rule_rows_nlme.mojo b/nlme/rule_rows_nlme.mojo
---- a/nlme/rule_rows_nlme.mojo
-+++ b/nlme/rule_rows_nlme.mojo
-@@ -262,4 +262,4 @@
-     var whole = r.guard.number(rest, Float32(1))
-     var alike = r.guard.sub(whole, rest)
--    flags.append(r.guard.worst(alike))
-+    flags.append(r.guard.worst(r.guard.sub(alike, alike)))  # SABOTAGE w1120c-nlme-rule-same-column-passed: a column that holds the observations' values no longer refuses
-     # the fit ended at a stationary point of its objective

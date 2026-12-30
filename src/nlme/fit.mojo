@@ -76,7 +76,7 @@ def nlme_fit_on[B: NlmeBackend](mut be: B, req: NlmeRequest, n_sub: Int) raises 
         # etas req.eta, on the backend this column's fit builds. One compare per fit for every other call
         be.set_etas(req.eta)
         res.phi = req.phi.copy()
-        nlme_data_derivative(be, req.sh, req.free.mapped, req.free.idx, res)
+        nlme_data_derivative(be, req.sh, req.free.mapped, req.free.idx, req.method == METHOD_FO, res)
         return res^
     # lane pmx-gaps-2: one Bool per fit picks the variant; a fit with no bound and nothing fixed runs the code it ran
     var mapped = req.free.mapped

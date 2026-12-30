@@ -24,7 +24,7 @@ from nlme.arith import is_over32
 from core.nan_canon import nan_f64  # the one float64 NaN word, a constant
 from nlme.passes import PCW, PW, PRS, pas_np, TASK_DIAG, TASK_EBV
 from nlme.passes_columns import pas_host_evaluate, pas_host_subject, pas_host_simulate
-from nlme.passes_columns import pas_host_data  # lane w1120c: the data stage (`data_stage`)
+from nlme.passes_columns import pas_host_data, pas_host_fo_tangent  # lane w1120c: the data stages
 from nlme.laplace_hd_columns import lap_host_data
 
 
@@ -283,6 +283,14 @@ struct NlmeHost[K: Int = MK, L: Int = NLME_OBJ_BOTH, X: Bool = False](NlmeBacken
                                   _ip(self.rec.sub_off), _fp(self.rec.sub_cov), self.rec.ncov, self.rec.n_sub,
                                   self._trial(), _fp(self.scratch), _fp(self.pas_carry), _fp(self.pas_rp),
                                   _fp(self.dg), word, minus, scale)
+
+    def fo_tangent(mut self, word: Int, along: List[Float32]) raises -> List[Float32]:
+        """Audit w1120d: one split over the subjects of the first-order method's closed-form mixed derivative along
+        `along` (phi's words), over the state the last evaluation left; the records' words. The data run alone calls it."""
+        pas_host_fo_tangent[Self.X](_ip(self.spec), _fp(self.fs), _fp(self.phi), _fp(self.rec.rf), _ip(self.rec.ri),
+                                    _ip(self.rec.sub_off), _fp(self.rec.sub_cov), self.rec.ncov, self.rec.n_sub,
+                                    _fp(self.scratch), _fp(self.pas_carry), _fp(along), _fp(self.dg), word)
+        return self.dg.copy()
 
     def data_words(mut self) raises -> List[Float32]:
         return self.dg.copy()

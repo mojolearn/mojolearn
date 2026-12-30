@@ -1,7 +1,7 @@
 diff --git a/nlme/passes.mojo b/nlme/passes.mojo
 --- a/nlme/passes.mojo
 +++ b/nlme/passes.mojo
-@@ -1088,4 +1088,4 @@
+@@ -1093,4 +1093,4 @@
                      if not foce:
                          slope = sb(slope, ml(Float32(2.0), ml(ot.rr, ml(ot.vf, sqr(ot.iv)))))
 -                    g = sb(psi, ml(slope, vg))

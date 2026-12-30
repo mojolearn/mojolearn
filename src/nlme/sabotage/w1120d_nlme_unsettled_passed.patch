@@ -1,0 +1,8 @@
+diff --git a/nlme/rule_rows_nlme.mojo b/nlme/rule_rows_nlme.mojo
+--- a/nlme/rule_rows_nlme.mojo
++++ b/nlme/rule_rows_nlme.mojo
+@@ -235,3 +235,3 @@
+     var above = r.guard.compare(RULE_GT, r.guard.abs(decrement), allowed)
+-    flags.append(r.guard.worst(above))
++    flags.append(r.guard.worst(r.guard.sub(above, above)))  # SABOTAGE w1120d-nlme-unsettled-passed: a fit that stopped away from a stationary point no longer refuses
+     flags.append(_lost(r.guard, measured))

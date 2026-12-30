@@ -1,7 +1,7 @@
 diff --git a/nlme/rule_rows_nlme.mojo b/nlme/rule_rows_nlme.mojo
 --- a/nlme/rule_rows_nlme.mojo
 +++ b/nlme/rule_rows_nlme.mojo
-@@ -237,4 +237,4 @@
+@@ -224,4 +224,4 @@
      var turned = r.backward.transpose(mixed)               # (n, P)
      var along = r.backward.matmul(turned, lam)             # (n, 1): M' H^-1 b
 -    var less = r.backward.scale(along, Float32(-1))

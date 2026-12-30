@@ -1,7 +1,7 @@
 diff --git a/nlme/passes.mojo b/nlme/passes.mojo
 --- a/nlme/passes.mojo
 +++ b/nlme/passes.mojo
-@@ -1080,4 +1080,4 @@
+@@ -1085,4 +1085,4 @@
                      vg = ad(vg, ml(v[a], fj.w[1 + a]))
                  if fo:
 -                    g = ml(Float32(2.0), ml(sb(sb(y, f), vg), dv(Float32(1.0), resid_var(s, par, f))))

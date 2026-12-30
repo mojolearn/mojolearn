@@ -1,7 +1,7 @@
 diff --git a/nlme/driver.mojo b/nlme/driver.mojo
 --- a/nlme/driver.mojo
 +++ b/nlme/driver.mojo
-@@ -962,4 +962,4 @@
+@@ -1004,4 +1004,4 @@
              den = (up - trial[only]) / jinv[only * p + i]
          var fd = _eval(be, trial, p, gt)
 -        be.data_stage(DG_DATA_DIFF, True, Float32(Float64(1.0) / den))

@@ -46,12 +46,11 @@ from core.host_predict_threads import host_predict_task_count_work
 from core.admitted_f32_plan import admitted_empty_refuse
 from core.cluster_member_words import member_words_f32_slots
 from nlme.layout import MKMAX, MQ, MC, METHOD_SAEM, DG_STRIDE, DG_PRED, DG_IPRED, DG_IWRES, DG_CWRES
-# lane w1120c: the kept records and the data run (`nlme_keep_records`, `nlme_data_run`)
-from std.memory import unsafe_memcpy
+# lane w1120c: the data run (`nlme_data_run`)
 from core.nan_canon import nan_f32
 from nlme.layout import COVMAT_DATA, DG_DATA_BASE, DG_DATA_DIFF
 from nlme.records import NlmeRecordInput, NlmeRecords, nlme_records
-from nlme.driver import NlmeShape, NlmeFitResult, nlme_omega
+from nlme.driver import NlmeShape, NlmeFitResult, nlme_decrement_bound, nlme_omega
 from nlme.fit import NlmeColumn, NlmeRequest
 from nlme.bounds import FREE_FIXED
 from nlme.settings import NlmeSettings, nlme_request
@@ -369,8 +368,12 @@ struct NlmeFitted(Movable):
     # lane w1116c: NlmeFitResult's r_inv and r_jac (nlme/driver.mojo), copied once per fit
     var r_inv: List[Float64]
     var r_jac: List[Float64]
+    # audit w1120d: the records the fit read, moved here from NlmeFitResult (empty after a SAEM fit, whose estimates the
+    # data run does not serve)
+    var records: NlmeRecords
 
     def __init__(out self):
+        self.records = NlmeRecords()
         self.r_inv = List[Float64]()
         self.r_jac = List[Float64]()
         self.f64 = List[List[Float64]]()
@@ -534,11 +537,11 @@ def nlme_fit_run[C: NlmeColumn](req: NlmeRequest, saem: Bool, sst: SaemSettings,
     """FIT (the door's `_nlme_fit` / `_nlme_fit_saem` RUN and PACK) over the request the caller built once
     (`nlme_request_of_words`, then `nlme_saem_of_words` for SAEM: the door's order, before the records)."""
     var rec = nlme_records(table.input)
-    var order = rec.order.copy()
-    var sub_id = rec.sub_id.copy()
     var n_sub = rec.n_sub
     var n_obs = rec.n_obs
     if saem:
+        var order = rec.order.copy()
+        var sub_id = rec.sub_id.copy()
         var sres = C.fit_saem(rec^, req, sst)
         var out = _pack(sres.base, req.sh, order, sub_id, n_sub, n_obs)
         _pack_saem(out, sres, req.sh, n_sub)
@@ -551,7 +554,11 @@ def nlme_fit_run[C: NlmeColumn](req: NlmeRequest, saem: Bool, sst: SaemSettings,
         for i in range(min(req.sh.k, len(req.free.given))):  # driver-loop: over the structural parameters
             if req.free.code[i] == FREE_FIXED and i < len(res.rep):
                 res.rep[i] = req.free.given[i]
-    return _pack(res, req.sh, order, sub_id, n_sub, n_obs)
+    # audit w1120d: the records come back from the column with the result, so the order and the IDs are read there (two
+    # copies fewer than before) and the state keeps them for the data run by a move
+    var out = _pack(res, req.sh, res.records.order, res.records.sub_id, n_sub, n_obs)
+    swap(out.records, res.records)
+    return out^
 
 
 def nlme_predict_run[C: NlmeColumn](var req: NlmeRequest, table: NlmeRecordTable, fitted: NlmeFitted,
@@ -597,94 +604,46 @@ def nlme_simulate_run[C: NlmeColumn](var req: NlmeRequest, table: NlmeRecordTabl
     return out^
 
 
-# ---------------------------------------------------------------- the fit's records, kept, and the data run (lane w1120c)
-
-#: `NlmeKept.cols`: ID, TIME, DV, then the keyword arrays in Python's order (NLME_KEYWORD_ITEMS), COV last
-comptime NLME_KEPT_COLUMNS = 12
-#: the first eleven are one value a record (what `fit_records_` shows); COV is ncov a record
-comptime NLME_KEPT_SHOWN = 11
-comptime NLME_KEPT_DV = 2
-
-
-struct NlmeKept(Copyable, Movable, Defaultable):
-    """The record columns a fit was given, as words the state owns (the call's own arrays end with the call): what the
-    data run reads again (`nlme_data_run`) and `fit_records_` shows. An absent keyword array is an empty list, as the fit
-    read it (address 0). Empty (`n` 0) for a state that was not fitted in this process (a model loaded from its file)."""
-    var n: Int
-    var ncov: Int
-    var cols: List[List[Float32]]
-
-    def __init__(out self):
-        self.n = 0
-        self.ncov = 0
-        self.cols = List[List[Float32]]()
-
-
-def _kept_column(address: Int, count: Int) -> List[Float32]:
-    """`count` float32 words at `address` as a list of their own (empty for an absent column): one copy."""
-    if address == 0 or count <= 0:
-        return List[Float32]()
-    var held = List[Float32](length=count, fill=Float32(0.0))
-    unsafe_memcpy(dest=held.unsafe_ptr(), src=_F32P(unsafe_from_address=address), count=count)
-    return held^
-
-
-def nlme_keep_records(table: NlmeRecordTable) -> NlmeKept:
-    """The fit's admitted columns copied into words the state keeps (module note above NLME_KEPT_COLUMNS). THE ONE
-    STATEMENT LANE w1120c ADDS TO A FIT: twelve copies of a column each, once per fit, after it succeeded; no pass over
-    the records beyond the copies, nothing per subject."""
-    var kept = NlmeKept()
-    ref inp = table.input
-    kept.n = inp.n
-    kept.ncov = inp.ncov
-    var places: List[Int] = [inp.id, inp.time, inp.dv, inp.amt, inp.evid, inp.mdv, inp.rate, inp.cmt, inp.ss, inp.ii,
-                             inp.addl]
-    for j in range(NLME_KEPT_SHOWN):  # small-loop(the record columns, once per fit)
-        kept.cols.append(_kept_column(places[j], inp.n))
-    kept.cols.append(_kept_column(inp.cov, inp.n * inp.ncov))
-    return kept^
+# ---------------------------------------------------------------- the data run over the records the fit kept (lane w1120c)
 
 
 struct NlmeDataMade(Movable):
     """The data run's answer in the fit's INPUT order of records: `gradient` (n) d OFV / d DV at the estimates;
     `mixed` (p x n) its derivative along each reported estimate, NaN in the row of an estimate the fit held; `grad` (p)
-    d OFV / d phi at the estimates; `free` the estimates that have a row."""
+    d OFV / d phi at the estimates; `free` the estimates that have a row; `bound` the most the decrement of a fit that its
+    stopping rule ended has (nlme/driver.mojo `nlme_decrement_bound`)."""
     var gradient: List[Float32]
     var mixed: List[Float32]
     var grad: List[Float64]
     var free: List[Int]
+    var bound: Float64
 
     def __init__(out self):
+        self.bound = Float64(0.0)
         self.gradient = List[Float32]()
         self.mixed = List[Float32]()
         self.grad = List[Float64]()
         self.free = List[Int]()
 
 
-def nlme_data_run[C: NlmeColumn](var req: NlmeRequest, kept: NlmeKept, model: Int, phi: List[Float64],
-                                 ids: List[Float32], etas: List[Float32]) raises -> NlmeDataMade:
-    """THE DATA RUN over the records a fit kept (lane w1120c; nlme/driver.mojo `nlme_data_derivative`), on this
-    library's column: the records built again from the kept columns (the fit's own `nlme_records`: the same order, the
-    same subjects), the fitted estimates `phi`, each subject's fitted etas by id as the inner searches' start, and the
-    column's fit operation asked for the data run by the request's matrix word (COVMAT_DATA; nlme/fit.mojo `nlme_fit_on`).
+def nlme_data_run[C: NlmeColumn](var req: NlmeRequest, records: NlmeRecords, phi: List[Float64], ids: List[Float32],
+                                 etas: List[Float32]) raises -> NlmeDataMade:
+    """THE DATA RUN over the records a fit handed on (lane w1120c; nlme/driver.mojo `nlme_data_derivative`), on this
+    library's column: the fit's own sorted records (one copy of them, so that a run that is refused leaves the state its
+    records), the fitted estimates `phi`, each subject's fitted etas by id as the inner searches' start, and the column's
+    fit operation asked for the data run by the request's matrix word (COVMAT_DATA; nlme/fit.mojo `nlme_fit_on`).
     The answers come back one word a SORTED record and are put in input order here, in parallel over chunks of records
     (nlme/pack_run.mojo `nlme_scatter_word`): the fit's own PACK. Once per fitted state, at the first read of an
     attribute it makes."""
-    var at = List[Int](length=NLME_KEPT_COLUMNS, fill=0)
-    for j in range(min(NLME_KEPT_COLUMNS, len(kept.cols))):  # small-loop(the record columns)
-        if len(kept.cols[j]) > 0:
-            at[j] = Int(kept.cols[j].unsafe_ptr())
-    var input = NlmeRecordInput(kept.n, kept.ncov, model, True, at[0], at[1], at[2], at[3], at[4], at[5], at[6], at[7],
-                                at[8], at[9], at[10], at[11])
-    var rec = nlme_records(input)
     req.phi = phi.copy()
-    req.eta = nlme_fitted_etas(rec.sub_id, rec.n_sub, ids, etas, req.sh.q)
+    req.eta = nlme_fitted_etas(records.sub_id, records.n_sub, ids, etas, req.sh.q)
     req.opts.matrix = COVMAT_DATA
-    var order = rec.order.copy()
+    ref order = records.order
     var n = len(order)
     var p = req.sh.p
-    var res = C.fit(rec^, req)
+    var res = C.fit(records.copy(), req)
     var made = NlmeDataMade()
+    made.bound = nlme_decrement_bound(req.opts.tol, res.ofv)
     made.gradient = _scatter(res.data_base, DG_STRIDE, order, DG_DATA_BASE)
     made.mixed = List[Float32](length=max(1, p * n), fill=nan_f32())
     var base = Int(made.mixed.unsafe_ptr())

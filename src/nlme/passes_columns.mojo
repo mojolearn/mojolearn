@@ -33,7 +33,7 @@ from nlme.pk import HdWords
 from nlme.passes import (
     TASK_OBJ, TASK_DIAG, TASK_EBV, pas_stage_subject, pas_stage_pass, pas_stage_final, pas_stage_simulate,
 )
-from nlme.passes import pas_stage_data  # lane w1120c: the data stage (`nlme_pas_data_kernel`, `pas_host_data`)
+from nlme.passes import pas_stage_data, pas_stage_fo_tangent  # lane w1120c: the data stages (the end of this file)
 
 comptime PAS_TPB = 64
 
@@ -289,3 +289,50 @@ def pas_host_data[X: Bool](sp: NI, fsp: NF, php: NF, rf: NF, ri: NI, off: NI, co
         _ = aw^
 
     host_parallelize(subject, n_sub, Int(off[unsafe_offset=n_sub]) * NLME_RECORD_WORK)
+
+
+# ---------------------------------------------------------------- the first-order method's mixed derivative in closed form
+# (audit w1120d; nlme/passes.mojo `pas_stage_fo_tangent`): one launch, or one split, a free estimate, by the data run alone
+
+def nlme_pas_fo_tangent_kernel[X: Bool](sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, cov: NF, ncov: Int32, rec: NF,
+                                        carry: NF, along: NF, dg: NF, word: Int32, ws: NF, n_sub: Int32):
+    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if t >= Int(n_sub):
+        return
+    comptime if TARGET_HAS_APPLE_GPU:
+        var lw = Array[Float32, HdWords[X].WORDS](uninitialized=True)
+        var lp: NF = lw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        pas_stage_fo_tangent[X](sp, fs, phi, rf, ri, off, cov, Int(ncov), rec, carry, along, dg, Int(word), t,
+                                NlmeArena(lp, lp.unsafe_offset(HdWords[X].E)))
+        # the local words were used through lp: named here, after the body (AGENTS.md part 6)
+        _ = lw^
+    else:
+        var wp = ws.unsafe_offset(t * HdWords[X].WORDS)
+        pas_stage_fo_tangent[X](sp, fs, phi, rf, ri, off, cov, Int(ncov), rec, carry, along, dg, Int(word), t,
+                                NlmeArena(wp, wp.unsafe_offset(HdWords[X].E)))
+
+
+def pas_device_fo_tangent[X: Bool](
+    ctx: DeviceContext, sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, cov: NF, ncov: Int, rec: NF, carry: NF,
+    along: NF, dg: NF, word: Int, ws: NF, n_sub: Int,
+) raises:
+    """One launch over the state the last first-order evaluation left on the device; nothing is read here."""
+    ctx.enqueue_function[nlme_pas_fo_tangent_kernel[X]](
+        sp, fs, phi, rf, ri, off, cov, Int32(ncov), rec, carry, along, dg, Int32(word), ws, Int32(n_sub),
+        grid_dim=(_pas_blocks(n_sub), 1, 1), block_dim=(PAS_TPB, 1, 1))
+
+
+def pas_host_fo_tangent[X: Bool](sp: NI, fsp: NF, php: NF, rf: NF, ri: NI, off: NI, cov: NF, ncov: Int, n_sub: Int,
+                                 rec: NF, carry: NF, along: NF, dg: NF, word: Int):
+    """The same stage across the host's cores (a task a subject, its words on its own stack)."""
+
+    def subject(t: Int) {imm sp, imm fsp, imm php, imm rf, imm ri, imm off, imm cov, imm ncov, imm rec, imm carry,
+                          imm along, imm dg, imm word}:
+        var aw = Array[Float32, HdWords[X].WORDS](uninitialized=True)
+        var ap: NF = aw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        pas_stage_fo_tangent[X](sp, fsp, php, rf, ri, off, cov, ncov, rec, carry, along, dg, word, t,
+                                NlmeArena(ap, ap.unsafe_offset(HdWords[X].E)))
+        _ = aw^
+
+    # a run of every record per three random effects: two at most (MQ is five)
+    host_parallelize(subject, n_sub, 2 * Int(off[unsafe_offset=n_sub]) * NLME_RECORD_WORK)

@@ -50,7 +50,7 @@ from nlme.small_linalg import (
     lu_solve5,
 )
 from nlme.spec import Spec, SubjectParams, subject_params, spec_read, NF, NI
-from nlme.subject import Inner, resid_var, _vf, _is_obs, _omega_grads, obs_terms, _sig_terms, _sig_vs
+from nlme.subject import Inner, resid_var, _vf, _is_obs, _omega_entry, _omega_grads, obs_terms, _sig_terms, _sig_vs
 from nlme.diagnostics import nlme_normal
 from nlme.hd import HD, HW, HPtr, hconst, hstore, hadd, haddc, hmul, hexp
 from nlme.pk import HdDose, HdLayout
@@ -157,6 +157,19 @@ def _eta_at(eta: NF, t: Int, q: Int) -> Vec8:
 
 
 @always_inline
+def _seed_param[A: Int, //](kind: Int, he: HD[A], lt: HD[A], tv: Float32) -> HD[A]:
+    """P_k of a parameter with a random effect, as a number, from its eta's number `he` and its log TV's `lt`, by the
+    effect's form; `tv` is TV's own value (one body of `pas_seed` and of the first-order tangent's seeds)."""
+    if kind == ETA_EXPONENTIAL:
+        return hexp(hadd(he, lt))
+    var tvn = hexp(lt)
+    tvn.w[0] = tv
+    if kind == ETA_PROPORTIONAL:
+        return hmul(tvn, haddc(he, Float32(1.0)))
+    return hadd(tvn, he)
+
+
+@always_inline
 def pas_seed[K: Int, //, A: Int](s: Spec[K], par: SubjectParams[K], eta: Vec8, lane_eta: Bool, k0: Int, d1: Vec8,
                                  te0: Vec8, te1: Vec8, te2: Vec8, tk0: Int, tk1: Int, tk2: Int, sd: HPtr,
                                  punit: Bool, sk: Int) -> Bool:
@@ -192,15 +205,7 @@ def pas_seed[K: Int, //, A: Int](s: Spec[K], par: SubjectParams[K], eta: Vec8, l
                 he.w[2] = te0[e]
                 he.w[4] = te1[e]
                 he.w[6] = te2[e]
-            if kind == ETA_EXPONENTIAL:
-                x = hexp(hadd(he, lt))
-            else:
-                var tvn = hexp(lt)
-                tvn.w[0] = par.tv[k]
-                if kind == ETA_PROPORTIONAL:
-                    x = hmul(tvn, haddc(he, Float32(1.0)))
-                else:
-                    x = hadd(tvn, he)
+            x = _seed_param(kind, he, lt, par.tv[k])
         else:
             x = hexp(lt)
             x.w[0] = par.tv[k]
@@ -1095,3 +1100,155 @@ def pas_stage_data[X: Bool](sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, co
             dg[unsafe_offset=at] = ml(sb(dg[unsafe_offset=at], g), scale)
         else:
             dg[unsafe_offset=at] = g
+
+
+# ---- the first-order tangent's per-record words (`pas_stage_fo_tangent`), in FOCE's per-record scratch, which FO leaves free
+comptime T_Q = 0         # the residual's own slope: -(D f + D g' eta*)
+comptime T_E = 1         # e = y - f - g' eta*
+comptime T_IV = 2        # 1 / V
+comptime T_VD = 3        # D V
+comptime T_G = 4         # MQ: g = df / deta at eta = 0
+comptime T_GD = 9        # MQ: D g
+
+
+@always_inline
+def pas_stage_fo_tangent[X: Bool](sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, cov: NF, ncov: Int, rec: NF, carry: NF,
+                                  along: NF, dg: NF, word: Int, t: Int, ar: NlmeArena):
+    """THE FIRST-ORDER METHOD'S MIXED DERIVATIVE of subject t in closed form (audit w1120d): D [d OFV_i / d y_j] of each
+    of its observations, D the derivative along the direction `along` of phi (p words), at the point of the evaluation
+    that ran just before, whose carry words hold M0 and eta*; into word `word` of the record's diagnostics words (0 for
+    a record that is no observation, NaN for the observations of a subject whose evaluation failed).
+
+    THE DERIVATIVE. The model is linear in eta, so d OFV_i / d y_j = 2 e_j / V_j, e_j = y_j - f_j - g_j' eta*, with
+    M0 eta* = sum_j g_j (y_j - f_j) / V_j, M0 = LAM + sum_j g_j g_j' / V_j, LAM = OMEGA^-1 (`pas_stage_data`). Along D,
+    with q_j = -(D f_j + D g_j' eta*) the slope of e_j at eta* held,
+        D eta* = M0^-1 [ sum_j (D g_j e_j / V_j + g_j q_j / V_j - g_j e_j D V_j / V_j^2) - D LAM eta* ],
+        D [2 e_j / V_j] = 2 [ (q_j - g_j' D eta*) / V_j - e_j D V_j / V_j^2 ],
+        D LAM eta* = -LAM (D L L' + L D L') LAM eta*   (OMEGA = L L').
+    D f, g and D g = D (df / deta) are the words D_s, D_t and D_s D_t of the four-direction number with s = D and the t
+    the etas, as the estimator's own passes carry them: exact, no step and no third derivative of the model.
+
+    One run of the subject's records per three etas; the sums and the answer are two passes over the kept words.
+
+    CARE: the data run alone launches this. Unsafe memory operations: the record words' offsets, as every stage's."""
+    var s = pas_spec[X](sp, fs)
+    var r0 = Int(off[unsafe_offset=t])
+    var r1 = Int(off[unsafe_offset=t + 1])
+    var cw = carry.unsafe_offset(t * PCW)
+    var par = subject_params(s, phi, cov.unsafe_offset(t * ncov))
+    var ok = par.ok and cw[unsafe_offset=C_OK] != Float32(0.0)
+    var es = Vec8(0.0)
+    for a in range(s.q):
+        es[a] = cw[unsafe_offset=C_ES + a]
+    # D log TV_k
+    var dlt = Vec8(0.0)
+    for k in range(s.k):
+        var x = Float32(0.0)
+        for z in range(s.zf):
+            x = ad(x, ml(par.dlogtv[k * ZF + z], along[unsafe_offset=z]))
+        dlt[k] = x
+    # -D LAM eta* = LAM (D L L' + L D L') w, w = LAM eta*
+    var dl = mat5_zero()
+    var om = s.k + s.c
+    for p in range(s.nom):
+        var ent = _omega_entry(s, par, p)
+        var i = Int(ent[0])
+        var j = Int(ent[1])
+        var x = along[unsafe_offset=om + p]
+        dl[i * MQ + j] = ml(par.lchol[i * MQ + i], x) if ent[2] != Int32(0) else x
+    var w = matvec5(par.lam, s.q, es)
+    var ltw = Vec8(0.0)
+    var dltw = Vec8(0.0)
+    for j in range(s.q):
+        var x = Float32(0.0)
+        var y = Float32(0.0)
+        for i in range(s.q):
+            x = ad(x, ml(par.lchol[i * MQ + j], w[i]))
+            y = ad(y, ml(dl[i * MQ + j], w[i]))
+        ltw[j] = x
+        dltw[j] = y
+    var turned = matvec5(dl, s.q, ltw)
+    var other = matvec5(par.lchol, s.q, dltw)
+    for a in range(s.q):
+        turned[a] = ad(turned[a], other[a])
+    var rhs = matvec5(par.lam, s.q, turned)
+    var sbase = om + s.nom
+    # the records' runs: s = D, the t three etas a run
+    for grp in range(max(1, (s.q + 2) // 3)):
+        for k in range(s.k):
+            var lt = hconst[4](par.logtv[k])
+            lt.w[1] = dlt[k]
+            var x: HD[4]
+            var e = Int(s.eta_of[k])
+            if e >= 0:
+                var he = hconst[4](Float32(0.0))
+                if e // 3 == grp:
+                    he.w[2 + 2 * (e % 3)] = Float32(1.0)
+                x = _seed_param(Int(s.eta_kind[k]), he, lt, par.tv[k])
+            else:
+                x = hexp(lt)
+                x.w[0] = par.tv[k]
+            if not (x.w[0] > Float32(0.0)) or not is_finite32(x.w[0]):
+                ok = False
+            hstore(x, ar.jw().unsafe_offset(HdLayout.SEED + k * HW))
+        if not ok:
+            break
+        var dose = HdDose[4, X](s.model, ar, rf, ri, r0, r1, s.alag_k, s.f_k)
+        var fj = hconst[4](Float32(0.0))
+        for r in range(r0, r1):
+            var obs = _is_obs(ri, r)
+            dose.record(rf, ri, r, obs, fj)
+            if not obs:
+                continue
+            var kept = rec.unsafe_offset(r * PRS)
+            if grp == 0:
+                var f = fj.w[0]
+                var vd = ml(_vf(s, par, f), fj.w[1])
+                for sg in range(s.nsig):
+                    vd = ad(vd, ml(_sig_vs(s, par, f, sg), along[unsafe_offset=sbase + sg]))
+                kept[unsafe_offset=T_Q] = -fj.w[1]
+                kept[unsafe_offset=T_E] = sb(rf[unsafe_offset=r * RF_STRIDE + RF_DV], f)
+                kept[unsafe_offset=T_IV] = dv(Float32(1.0), resid_var(s, par, f))
+                kept[unsafe_offset=T_VD] = vd
+            for i in range(3):
+                var a = 3 * grp + i
+                if a < s.q:
+                    kept[unsafe_offset=T_G + a] = fj.w[2 + 2 * i]
+                    kept[unsafe_offset=T_GD + a] = fj.w[3 + 2 * i]
+    if ok:
+        for r in range(r0, r1):
+            if not _is_obs(ri, r):
+                continue
+            var kept = rec.unsafe_offset(r * PRS)
+            var e = kept[unsafe_offset=T_E]
+            var q = kept[unsafe_offset=T_Q]
+            for a in range(s.q):
+                e = sb(e, ml(kept[unsafe_offset=T_G + a], es[a]))
+                q = sb(q, ml(kept[unsafe_offset=T_GD + a], es[a]))
+            kept[unsafe_offset=T_E] = e
+            kept[unsafe_offset=T_Q] = q
+            var iv = kept[unsafe_offset=T_IV]
+            var held = ml(sb(q, ml(e, ml(kept[unsafe_offset=T_VD], iv))), iv)
+            var eiv = ml(e, iv)
+            for a in range(s.q):
+                rhs[a] = ad(rhs[a], ad(ml(kept[unsafe_offset=T_GD + a], eiv), ml(kept[unsafe_offset=T_G + a], held)))
+        var lm = mat5_zero()
+        for i in range(MQ * MQ):
+            lm[i] = cw[unsafe_offset=C_M + i]
+        ok = chol5(lm, s.q)
+        var des = chol_solve(lm, s.q, rhs)
+        for r in range(r0, r1):
+            if not _is_obs(ri, r):
+                continue
+            var kept = rec.unsafe_offset(r * PRS)
+            var iv = kept[unsafe_offset=T_IV]
+            var x = kept[unsafe_offset=T_Q]
+            for a in range(s.q):
+                x = sb(x, ml(kept[unsafe_offset=T_G + a], des[a]))
+            x = sb(x, ml(kept[unsafe_offset=T_E], ml(kept[unsafe_offset=T_VD], iv)))
+            kept[unsafe_offset=T_Q] = ml(Float32(2.0), ml(x, iv))
+    for r in range(r0, r1):
+        var g = Float32(0.0)
+        if _is_obs(ri, r):
+            g = rec[unsafe_offset=r * PRS + T_Q] if ok else nan32()
+        dg[unsafe_offset=r * DG_STRIDE + word] = g

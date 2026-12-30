@@ -22,27 +22,28 @@ FOCEI or Laplace), A the attribute (a part of rho laid out) and G its gradient:
          envelope of its inner minimum; FOCE and FOCEI by the implicit function theorem on each subject's fitted random
          effects, with the exact Hessian in them the gradient's final stage already solves with; Laplace with its
          determinant's own term: nlme/passes.mojo `pas_stage_data`, nlme/laplace_hd.mojo `lap_stage_data`), then its
-         central difference along each free estimate by the covariance step's own step, as that step makes H from the
-         exact gradient in the parameters. A fixed estimate's row is NaN: read as 0.
+         derivative along each free estimate. FO: in closed form. FOCE, FOCEI AND LAPLACE: A CENTRAL DIFFERENCE OF
+         THAT EXACT GRADIENT with the covariance step's own step, h = 1e-2 max(1, |phi|) in the fit's internal
+         parameter phi (NLME_R_STEP), whose error is of order h^2 (about 2e-5 of the gradient's third derivative along
+         the step) plus the gradient's float32 rounding over 2 h; the analytic form would need a third derivative of
+         the structural model, which the engine does not carry. That step makes H from the exact gradient in the
+         parameters at the same points. A fixed estimate's row is NaN: read as 0.
   b      rows of an identity: theta_, covariate_theta_ and sigma_ are their slices of rho; omega_ (q, q) holds rho's
          OMEGA entries, each off-diagonal one at its two places.
 No derivative of the structural model is written here, and the rule takes none: both matrices are numbers of the fitted
 state that no gradient passes, made at their first read (the data run: 1 + 2 (free estimates) evaluations of the
-objective with its gradient over the records the fit kept, on the state's own column).
+objective with its gradient, one for FO, over the records the fit read, on the state's own column).
 
-WHICH TENSOR. fit(X, y, AMT=.., EVID=.., ..) has its dosing columns as keyword arrays, so the session records the fit as
-one of "anything else" (autograd/ops_api.mojo `_member_take`: RULE_FIT_OTHER) and hands a rule the tensors that require
-a gradient without their names. The rule serves the fit that has exactly ONE such tensor, of one value a record, whose
-values ARE the observations the fit read: the guard compares it with the DV row of the fitted state's own record of
-its columns (fit_records_, lane w1120c), bit for bit (a NaN on a record that is no observation equals a NaN), and
-refuses where another column of that record holds the same values, since the tensor could then have been given as
-either. ID, TIME and the dosing columns are records and take no gradient.
+WHICH TENSOR. fit(X, y, AMT=.., EVID=.., ..) has its dosing columns as keyword arguments. The session, which knows the
+fit's arguments by their names, records such a fit as "the target alone" where y is the only tensor of the call that
+requires a gradient (autograd/ops_api.mojo `_member_take`: RULE_FIT_Y_KEYED), and hands the rule y; a fit in which any
+other argument requires one is "anything else" and is refused in words. The rule reads no values to tell the two apart.
+ID, TIME, the dosing columns and the covariates are records and take no gradient.
 
 THE GUARD refuses in words, before a backward writes a gradient:
-  - the tensor is not the fit's observations (above);
   - THE FIT DID NOT END AT A STATIONARY POINT: ofv_newton_decrement_ (the gradient at the estimates measured by H^-1 in
-    the fit's own coordinates: twice the objective a Newton step would still gain) is above a hundredth of the OFV's
-    unit, or is not a number;
+    the fit's own coordinates: twice the objective a Newton step would still gain) is above the most the fit's own
+    stopping rule leaves, 20 tol (1 + |OFV|) (nlme/driver.mojo `nlme_decrement_bound` derives it), or is not a number;
   - a subject's objective was not defined at an estimate the difference moved: a NaN in a free estimate's row of M;
   - a value left float32's range.
 REFUSED BY NAME, from the fit's own exact record (the attribute spec_codes_, a rule parameter: nlme/nlme_member.mojo
@@ -60,7 +61,7 @@ autograd/rule_rows.mojo.
 IDENTITY: session operations in one order, float32: the same bits on every column.
 THE COST: paid by a recorded read of one of the four attributes of a state whose fit was given a tensor that requires a
 gradient, and by no other: the data run once per fitted state (the engine keeps what it made), two matrix products in
-the backward, and the guard's compares over the records. Everything here runs when the rule is bound, once per node and
+the backward, and the guard's few compares. Everything here runs when the rule is bound, once per node and
 set of shapes. State: none. Unsafe memory operations: none."""
 from autograd.function_rule_kit import RuleBuild, RuleCall, RuleProgram, RULE_EQ, RULE_GT, RULE_NE
 from autograd.member_family import MEMBER_FIRST, MEMBER_WIDTH, MemberFamily, member_rows_of
@@ -86,14 +87,11 @@ comptime _CODE_NSIG = 7
 comptime _WHY_SAEM = 1
 comptime _WHY_NO_R = 2
 comptime _WHY_NO_RECORDS = 4
-#: fit_records_' rows (nlme/fit_entry.mojo NLME_KEPT_SHOWN, NLME_KEPT_DV): the columns, and which one is DV
-comptime _RECORD_ROWS = 11
-comptime _RECORD_DV = 2
-#: the Newton decrement a fit may still hold, in the OFV's unit (minus twice a log-likelihood): a Newton step would then
-#: lower it by less than half of this
-comptime _SHORT = Float32(1.0e-2)
+#: "@fit" of a fit whose target y alone is a tensor that requires a gradient, with keyword arguments beside it
+#: (autograd/rule_door.mojo RULE_FIT_Y_KEYED, restated)
+comptime _FIT_KEYED_Y = 7
 
-comptime NLME_FIT_WORDS = "the tensor the fit depends on is not the observations y the fit read (or another record column holds the same values, so the rule cannot tell which of them the tensor was given as), or the fit did not end at a stationary point of its objective function value (ofv_newton_decrement_ is above a hundredth: tighten tol or raise max_iter), or a subject's objective was not defined at an estimate the covariance step's difference moved, or a value left float32's range: the implicit function theorem gives the estimates no derivative"
+comptime NLME_FIT_WORDS = "the fit did not end at a stationary point of its objective function value (the first number of ofv_newton_decrement_ is above the second, the most its stopping rule leaves: raise max_iter or tighten tol), or a subject's objective was not defined at an estimate the covariance step's difference moved, or a value left float32's range: the implicit function theorem gives the estimates no derivative"
 
 
 def _clean(mut p: RuleProgram, v: Int) raises -> Int:
@@ -173,7 +171,7 @@ def _why_words(why: Int) -> String:
 
 def nlme_fit_rule(call: RuleCall, mut r: RuleBuild, state: Int, given: Int) raises -> Bool:
     """The programs of statement `nlme` into `r` (module note); False: no rule for this call. `given`: what the state
-    was fitted on ("@fit"; a fit with keyword arrays is RULE_FIT_OTHER, whose tensors follow the call's own inputs)."""
+    was fitted on ("@fit": module note, WHICH TENSOR)."""
     if state < 0 or call.complex or call.output != 0 or not call.named("@fit"):
         return False
     var codes = call.whole_list(String(NLME_CODES_MARK))
@@ -191,27 +189,16 @@ def nlme_fit_rule(call: RuleCall, mut r: RuleBuild, state: Int, given: Int) rais
     if codes[_CODE_WHY] != 0:
         member_refuse(r, _why_words(codes[_CODE_WHY]))
         return True
-    # the tensors the fit was given that require a gradient: the node's inputs that are no array of the call's own
-    var y_in = -1
-    var others = 0
-    for i in range(len(call.in_shapes)):  # small-loop(the node's inputs: the state and the fit's tensors)
-        var own = False
-        for j in range(len(call.array_inputs)):  # small-loop(the call's arrays: the state)
-            if call.array_inputs[j] == i:
-                own = True
-        if own:
-            continue
-        # (a fit the session recorded as rows and a target, RULE_FIT_XY, hands X before y whether or not X requires a
-        # gradient: an X that requires none is no tensor of this count; one that does is refused below)
-        if given == RULE_FIT_XY and others == 0 and not r.wants(i) and i + 1 < len(call.in_shapes):
-            continue
-        others += 1
-        y_in = i
-    if others != 1 or call.in_ids[y_in] or call.in_shapes[y_in].count() != n or n < 1:
-        member_refuse(r, String("the fit was given ") + String(others) + " tensor(s) that require a gradient, and the "
-                      + "rule serves one alone, the observations y of " + String(n) + " records: ID, TIME and the "
-                      + "dosing columns are records and take no gradient, so give them detached")
+    # the observations are the node's last input (WHICH TENSOR); a fit(X, y) without a keyword hands X before them, whether
+    # or not X requires a gradient
+    var y_in = len(call.in_shapes) - 1
+    if given != _FIT_KEYED_Y and (given != RULE_FIT_XY or r.wants(y_in - 1)):
+        member_refuse(r, String("the fit was given another tensor that requires a gradient than the observations y, and "
+                                + "the rule serves y alone: ID, TIME, the dosing columns and the covariates are records "
+                                + "and take no gradient, so give them detached"))
         return True
+    if n < 1 or call.in_ids[y_in] or call.in_shapes[y_in].count() != n:
+        return False
     var dot = call.name.rfind(".")
     var which = String(call.name[byte=dot + 1:])
     var sizes: List[Int] = [codes[_CODE_K], codes[_CODE_C], codes[_CODE_Q] * codes[_CODE_Q], codes[_CODE_NSIG]]
@@ -241,34 +228,13 @@ def nlme_fit_rule(call: RuleCall, mut r: RuleBuild, state: Int, given: Int) rais
     r.give(y_in, back)
     # ---- the guard
     var flags = List[Int]()
-    var records = member_read(r.guard, call, state, String("fit_records_"), [_RECORD_ROWS, n])
-    var read_y = r.guard.narrow(records, 0, _RECORD_DV, 1)               # (1, n): the DV the fit read
-    var given_y = r.guard.reshape(y_in, [1, n])
-    # the tensor IS that DV: equal bit for bit, a NaN equal to a NaN
-    var same = r.guard.compare(RULE_EQ, given_y, read_y)
-    var gone_given = _missing(r.guard, given_y)
-    var gone_read = _missing(r.guard, read_y)
-    var both_gone = r.guard.mul(gone_given, gone_read)
-    var agree = r.guard.add(same, both_gone)
-    var one = r.guard.number(agree, Float32(1))
-    var apart = r.guard.sub(one, agree)
-    flags.append(r.guard.worst(apart))
-    # no other column holds the DV's values (it would then be unknown which of the two the tensor was given as)
-    var differ = r.guard.compare(RULE_NE, records, read_y)               # (11, n)
-    var somewhere = r.guard.largest(differ, [1])                         # (11, 1): 1.0 where the row differs from DV
-    var before = r.guard.narrow(somewhere, 0, 0, _RECORD_DV)
-    var after = r.guard.narrow(somewhere, 0, _RECORD_DV + 1, _RECORD_ROWS - _RECORD_DV - 1)
-    var rest = r.guard.join([before, after], 0)                          # (10, 1): every column but DV
-    var whole = r.guard.number(rest, Float32(1))
-    var alike = r.guard.sub(whole, rest)
-    flags.append(r.guard.worst(alike))
-    # the fit ended at a stationary point of its objective
-    var decrement = member_read(r.guard, call, state, String("ofv_newton_decrement_"), [1, 1])
-    var size = r.guard.abs(decrement)
-    var allowed = r.guard.number(size, _SHORT)
-    var above = r.guard.compare(RULE_GT, size, allowed)
+    # the fit ended at a stationary point of its objective: the decrement, and the most of it the fit's stopping rule leaves
+    var measured = member_read(r.guard, call, state, String("ofv_newton_decrement_"), [1, 2])
+    var decrement = r.guard.narrow(measured, 1, 0, 1)
+    var allowed = r.guard.narrow(measured, 1, 1, 1)
+    var above = r.guard.compare(RULE_GT, r.guard.abs(decrement), allowed)
     flags.append(r.guard.worst(above))
-    flags.append(_lost(r.guard, decrement))
+    flags.append(_lost(r.guard, measured))
     # a NaN of M in the row of an estimate the fit moved (a held estimate's row is NaN by its record: the diagonal of
     # H^-1 is NaN there), and values that left float32's range
     var guard_solved = member_read(r.guard, call, state, String("ofv_hessian_inverse_"), [total, total])
