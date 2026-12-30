@@ -10,9 +10,9 @@ from x_decomp.tsvd_owner import tsvd_randomized_fit_run, tsvd_tsqr_components_ru
 from x_decomp.csr_pca import tsvd_csr_fit
 from x_decomp.qfix import TSVD_QFIX as TSVD_QFIX_ENABLED
 from x_decomp.pca_native_api import pca_vendor_code
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_abi import NativeDescriptorError
 from x_decomp.tsvd_native_api import (
-    TSVD_NATIVE_ABI, TSVD_CAP_RANDOMIZED, TSVD_CAP_TSQR, TSVD_CAP_HOST,
+    TSVD_CAP_RANDOMIZED, TSVD_CAP_TSQR, TSVD_CAP_HOST,
     TSVD_RANDOMIZED, TSVD_TSQR, TSVDNativeKernels, TSVDFitRequest, TSVDFitResult,
     TSVDQueryRequest, tsvd_native_dispatch,
 )
@@ -134,13 +134,3 @@ struct TSVDDecompKernels[E: Exec, D: RDev, RES: Bool](TSVDNativeKernels):
 def tsvd_decomp_native_v1[E: Exec, D: RDev, RES: Bool](operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     return tsvd_native_dispatch[TSVDDecompKernels[E, D, RES]](operation, aa, na, pp, np, ff, nf, result, context, sink)
-
-
-struct TSVDDecompAPI[E: Exec, D: RDev, RES: Bool](Defaultable, Movable):
-    var name: String
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.name = String(TSVD_NATIVE_ABI)
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(tsvd_decomp_native_v1[Self.E, Self.D, Self.RES])

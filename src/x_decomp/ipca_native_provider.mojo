@@ -10,9 +10,9 @@ from x_decomp.ipca_owner import (
     IPCA_STATE_WORDS, IpcaDev, ipca_fit_run, ipca_partial_step, ipca_transform_run, ipca_inverse_run,
 )
 from x_decomp.pca_native_api import pca_vendor_code
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_abi import NativeDescriptorError
 from x_decomp.ipca_native_api import (
-    IPCA_NATIVE_ABI, IPCA_CAP_FIT, IPCA_CAP_PARTIAL, IPCA_CAP_QUERY, IPCA_CAP_RESIDENT,
+    IPCA_CAP_FIT, IPCA_CAP_PARTIAL, IPCA_CAP_QUERY, IPCA_CAP_RESIDENT,
     IPCANativeKernels, IPCAFitRequest, IPCAPartialRequest, IPCAQueryRequest,
     IPCAFitResult, IPCAStateIds, ipca_native_dispatch,
 )
@@ -159,13 +159,3 @@ def ipca_native_v1[E: Exec, D: RDev, RES: Bool, X: IpcaDev](operation: Int,
     context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     return ipca_native_dispatch[IPCAProviderKernels[E, D, RES, X]](
         operation, aa, na, pp, np, ff, nf, result, context, sink)
-
-
-struct IPCAProviderAPI[E: Exec, D: RDev, RES: Bool, X: IpcaDev](Defaultable, Movable):
-    var name: String
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.name = String(IPCA_NATIVE_ABI)
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(ipca_native_v1[Self.E, Self.D, Self.RES, Self.X])

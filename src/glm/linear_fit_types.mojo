@@ -4,8 +4,6 @@
 from max.gpu.host import DeviceBuffer
 from glm.linear_model_state import LINEAR_FACTOR_NONE  # `LinearFactor.form`'s words, shared with the model file
 
-comptime LINEAR_FIT_ABI = "mojolearn.linear.fit.v1"
-comptime RIDGE_FIT_ABI = "mojolearn.x_linear.ridge.v1"
 comptime LF_FLAGS = 0
 comptime LF_GRAM = 1
 comptime LF_RIDGE_RESIDENT = 2

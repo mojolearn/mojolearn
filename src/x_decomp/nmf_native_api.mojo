@@ -12,7 +12,6 @@ from x_decomp.nmf_native_words import (
 )
 from x_decomp.nmf_batch_words import NmfBatchArgs
 
-comptime NMF_NATIVE_ABI = "mojolearn.nmf.native.v1"
 comptime NMF_CAP_FIT = 1
 comptime NMF_CAP_INVERSE = 2
 

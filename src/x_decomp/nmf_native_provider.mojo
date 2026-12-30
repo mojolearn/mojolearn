@@ -10,9 +10,9 @@ from x_decomp.decomp_owner_kit import DecompDev
 from x_decomp.nmf import nmf_args_checked
 from x_decomp.nmf_owner import nmf_run, nmf_inverse_run
 from x_decomp.pca_native_api import pca_vendor_code
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_abi import NativeDescriptorError
 from x_decomp.nmf_native_api import (
-    NMF_NATIVE_ABI, NMF_CAP_FIT, NMF_CAP_INVERSE, NMFNativeKernels,
+    NMF_CAP_FIT, NMF_CAP_INVERSE, NMFNativeKernels,
     NMFFitRequest, NMFFitResult, NMFInverseRequest, NMFBatchRequest, NMFBatchResult, nmf_native_dispatch,
 )
 from x_decomp.nmf_batch_owner import nmf_batch_owner_run
@@ -99,13 +99,3 @@ def nmf_native_v1[E: Exec, D: RDev, RES: Bool, X: DecompDev](operation: Int,
     aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int,
     context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     return nmf_native_dispatch[NMFProviderKernels[E, D, RES, X]](operation, aa, na, pp, np, ff, nf, result, context, sink)
-
-
-struct NMFProviderAPI[E: Exec, D: RDev, RES: Bool, X: DecompDev](Defaultable, Movable):
-    var name: String
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.name = String(NMF_NATIVE_ABI)
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(nmf_native_v1[Self.E, Self.D, Self.RES, Self.X])

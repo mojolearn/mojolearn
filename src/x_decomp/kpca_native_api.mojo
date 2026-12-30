@@ -5,7 +5,6 @@ from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorErr
 from core.native_descriptor_call import native_descriptor_report
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
 
-comptime KPCA_NATIVE_ABI = "mojolearn.kpca.native.v1"
 comptime KPCA_NATIVE_COUNT = 5
 comptime KPCA_MODE = 0
 comptime KPCA_VENDOR = 1
@@ -117,16 +116,6 @@ def kpca_native_v1[K: KPCANativeKernels](operation: Int, aa: Int, na: Int,
     pp: Int, np: Int, ff: Int, nf: Int, result: Int, context: Int,
     sink: NativeDescriptorError) abi("C") -> Int:
     return kpca_native_dispatch[K](operation, aa, na, pp, np, ff, nf, result, context, sink)
-
-
-struct KPCAProviderAPI[K: KPCANativeKernels](Defaultable, Movable):
-    var name: String
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.name = String(KPCA_NATIVE_ABI)
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(kpca_native_v1[Self.K])
 
 
 @fieldwise_init

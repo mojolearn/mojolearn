@@ -1,24 +1,17 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""NET-P01: production member state -> resolved device route -> actual host prediction.
+"""NET-P01: production member state -> device route -> actual host prediction.
 
-The route (core/linear_route.mojo) is what an estimator resolves once for its
-`device`: it is refused before its table is published, refused for a vendor
-the compiled entry does not report, reports the CPU words of the host
-entries, and an unresolved route's entry refuses instead of calling anything.
-
-Run in a fresh standalone process: the initial missing-table assertion and
-publication are ordered because they share one production table. After that,
-independent lifetime graphs (one per worker) use the full native host worker pool.
-No Python module, synthetic dispatcher or production call counter participates.
+The route (glm/linear_route.mojo) holds the host entries the route row names:
+the fit entry reports the CPU's vendor and mode words, and an unresolved
+route's entry refuses instead of calling anything. Independent lifetime
+graphs (one per worker) use the full native host worker pool.
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
 from checks.numerics import GLOBAL_NUMERIC_MODE
-from glm.linear_boundary_types import LINEAR_PREDICT_ABI
-from glm.linear_entry_table import LinearEntryKey, LINEAR_TABLE_ESTIMATORS, linear_table_publish
-from glm.linear_fit_types import LINEAR_FIT_ABI, LINEAR_FIT_OPERATION_COUNT
+from glm.linear_fit_types import LF_MODE, LF_VENDOR
 from core.entry_table import EntryRef
 from core.member_abi import (
     MemberPlan, MemberRef, MemberCall, MemberMatrix, member_call, member_call_of, member_new, member_free,
@@ -28,9 +21,9 @@ from core.member_families import MEMBER_FAMILY_LINEAR
 from core.device_route import (
     DeviceRoute, DEVICE_CPU, DEVICE_GPU, DEVICE_INSTALL, device_code, device_installed,
 )
-from glm.linear_route import linear_route_resolve
+from glm.linear_route import linear_route_slots
 from core.native_descriptor_call import native_descriptor_call
-from glm.host.linear_fit_native import LINEAR_FIT_HOST_API, linear_fit_host_v1
+from glm.host.linear_fit_native import linear_fit_host_v1
 from glm.host.linear_predict_native import linear_predict_host_v1
 from glm.linear_member import linear_member_v2
 
@@ -126,25 +119,16 @@ def route_metrics_default() raises:
         require(refused, "an unresolved metrics entry answered")
 
 
-def missing_before_publication() raises:
+def unresolved_route() raises:
     var coefficients: List[Float32] = [2, -1, 3]
     var source: List[Float32] = [1, 2, 1]
     var destination = List[Float32](length=1, fill=-37)
     var early_plan = member_plan(DeviceRoute(DEVICE_CPU))
     var state = member_state(early_plan, Int(coefficients.unsafe_ptr()))
     try:
-        var refused = False
-        try:
-            var early = linear_route_resolve(DEVICE_CPU, LinearEntryKey(GLOBAL_NUMERIC_MODE, 0),
-                0, GLOBAL_NUMERIC_MODE, False)
-            member_predict(member_plan(early), state, Int(source.unsafe_ptr()), Int(destination.unsafe_ptr()), 1)
-        except problem:
-            require(String(problem).find("not published") >= 0, "wrong missing production table refusal")
-            refused = True
-        require(refused and destination[0] == Float32(-37), "missing production table wrote a prediction")
         # A route that was never resolved holds a refusing entry, not a null
         # pointer: a call through it raises and writes nothing.
-        refused = False
+        var refused = False
         try:
             member_predict(member_plan(DeviceRoute(DEVICE_GPU)), state, Int(source.unsafe_ptr()),
                 Int(destination.unsafe_ptr()), 1)
@@ -167,20 +151,13 @@ def fixture() raises:
     var source: List[Float32] = [1, 2, 1, 2, 0, -1]
     var narrow = List[Float32](length=2, fill=-37)
     var destination = Int(narrow.unsafe_ptr())
-    # Each fixture resolves its own route, as each estimator does: concurrent
-    # resolutions of one published table give the same entries.
-    var route = linear_route_resolve(DEVICE_CPU, LinearEntryKey(GLOBAL_NUMERIC_MODE, 0),
-        0, GLOBAL_NUMERIC_MODE, False)
-    require(route.device == DEVICE_CPU and route.vendor == 0 and route.mode == GLOBAL_NUMERIC_MODE,
-        "CPU route does not report the host entries' vendor and tier")
-    var foreign = False
-    try:
-        _ = linear_route_resolve(DEVICE_GPU, LinearEntryKey(GLOBAL_NUMERIC_MODE, 0),
-            2, GLOBAL_NUMERIC_MODE, False)
-    except problem:
-        require(String(problem).find("vendor differs") >= 0, "wrong foreign vendor refusal")
-        foreign = True
-    require(foreign, "a route resolved for a vendor its compiled entry does not report")
+    # Each fixture makes its own route, as each estimator does.
+    var route = DeviceRoute(DEVICE_CPU)
+    linear_route_slots(route, GLOBAL_NUMERIC_MODE, 0, linear_fit_host_v1, linear_predict_host_v1,
+        GLOBAL_NUMERIC_MODE, 0)
+    require(native_descriptor_call(route.entry.call, LF_VENDOR, List[Int](), List[Int](), List[Float64]()) == 0
+        and native_descriptor_call(route.entry.call, LF_MODE, List[Int](), List[Int](), List[Float64]()) == route.mode,
+        "the CPU fit entry does not report the CPU's vendor and mode")
     var plan = member_plan(route)
     var original = member_state(plan, Int(coefficients.unsafe_ptr()))
     var refitted = 0
@@ -220,17 +197,10 @@ def _fixture_case(unit: Int) raises:
     fixture()
 
 
-def test_rules_then_published_fixtures() raises:
-    """One test, in this order: the preconditions and the publication come first (process-global), then the case table."""
+def test_rules_then_fixtures() raises:
     device_rules()
     route_metrics_default()
-    missing_before_publication()
-    # Same native publication, schema, endpoint order and publisher identity
-    # as _mojolearn_estimators_host initialization, with no Python import.
-    var api = LINEAR_FIT_HOST_API.get_or_create_ptr()
-    linear_table_publish[LINEAR_TABLE_ESTIMATORS](LinearEntryKey(GLOBAL_NUMERIC_MODE, 0),
-        Int(api[].entries.unsafe_ptr()), [String(LINEAR_FIT_ABI), String(LINEAR_PREDICT_ABI)],
-        [LINEAR_FIT_OPERATION_COUNT, 1], [linear_fit_host_v1, linear_predict_host_v1])
+    unresolved_route()
     check_cases("fixture", LINEAR_ENTRY_PRODUCTION_CASES, _fixture_case)
 
 

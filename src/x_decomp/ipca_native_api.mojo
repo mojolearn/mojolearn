@@ -5,7 +5,6 @@ from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorErr
 from core.native_descriptor_call import native_descriptor_report
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
 
-comptime IPCA_NATIVE_ABI = "mojolearn.ipca.native.v1"
 comptime IPCA_NATIVE_COUNT = 8
 comptime IPCA_MODE = 0
 comptime IPCA_VENDOR = 1

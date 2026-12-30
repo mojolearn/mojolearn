@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-# LinearRegression's TSQR table on the GPU binding of the linear family (lane untangle-loads-2, 2026-12-02):
-# the x_decomp kernel-call ABI (x_decomp/descriptor_schema.mojo, `XD_ABI_NAME`) restricted to what
+# LinearRegression's TSQR entry on a GPU column (lane untangle-loads-2, 2026-12-02):
+# the x_decomp operations (x_decomp/descriptor_schema.mojo) restricted to what
 # core/linear_ols_run.mojo and core/linear_tsqr_run.mojo call: the image words (XD_MODE, XD_VENDOR,
 # XD_CAPABILITIES), the address operations (`xd_address_op[DevExec]`: XD_FLAGS, XD_TSQR_R, XD_OLS_TSQR_R, the
-# elementwise, GEMM, sums, moves, order, SVD, rank, QR) and the resident operations (`xd_resident_op`). Exported
-# by bindings/_mojolearn_x_linear.mojo as `x_linear_tsqr_native_api_v1` and published as LINEAR_TABLE_TSQR.
+# elementwise, GEMM, sums, moves, order, SVD, rank, QR) and the resident operations (`xd_resident_op`). The
+# linear route's `fourth` slot (glm/linear_route.mojo `linear_route_tsqr_slot`).
 #
 # WHY. The fit read this table from `_mojolearn_x_decomp`, so every LinearRegression process and lane loaded the
 # decomposition family's binding (and recorded on every decomposition release). The operations here are the

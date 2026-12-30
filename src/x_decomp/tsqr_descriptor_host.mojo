@@ -1,10 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-# LinearRegression's TSQR table on the host binding of the linear family (lane untangle-loads-2, 2026-12-02):
-# the x_decomp kernel-call ABI (x_decomp/descriptor_schema.mojo, `XD_ABI_NAME`) restricted to what
+# LinearRegression's TSQR entry on the CPU column (lane untangle-loads-2, 2026-12-02):
+# the x_decomp operations (x_decomp/descriptor_schema.mojo) restricted to what
 # core/linear_ols_run.mojo and core/linear_tsqr_run.mojo call on the host: the image words and the address
-# operations on HostExec (`xd_address_op[HostExec]`, the executor x_decomp/descriptor_host.mojo uses). Exported
-# by bindings/_mojolearn_x_linear_host.mojo as `x_linear_tsqr_native_api_v1` and published as LINEAR_TABLE_TSQR.
+# operations on HostExec (`xd_address_op[HostExec]`, the executor x_decomp/descriptor_host.mojo uses).
 # Same functions as the decomposition host table, so the same bits; see x_decomp/tsqr_descriptor_device.mojo (both moved from x_linear/ by split-stack-linalg, 2026-12-08: the linalg stack's tables)
 # for why it moved.
 from checks.numerics import GLOBAL_NUMERIC_MODE
