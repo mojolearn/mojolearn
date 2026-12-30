@@ -1,0 +1,8 @@
+--- a/svm/multi_gpu.mojo
++++ b/svm/multi_gpu.mojo
+@@ -196,4 +196,4 @@
+         if there:
+-            local_b = held[rank].x.create_sub_buffer[DType.float32](b_first * k, n * k)
++            local_b = held[rank].x.create_sub_buffer[DType.float32](0, n * k)  # SABOTAGE w1191-peer-rows-from-the-first: every tile of a fit over several devices is taken against X's first rows
+             local_nb = held[rank].norms.create_sub_buffer[DType.float32](
+                 b_first if kp.kernel == KERNEL_RBF else 0, nb_words)
