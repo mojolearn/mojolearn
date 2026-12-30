@@ -488,6 +488,7 @@ from xtrees.trees_calibrated_fit_run import calibrated_fit_scores_run
 from core.member_labels import member_labels_encode_columns  # lane w550-a7: ClassifierChain's outputs' labels
 from core.member_labels import member_labels_encode, MEMBER_LABELS_CLASSES, MEMBER_LABELS_ANY_NUMBER  # `_own_codes`
 from core.member_labels import MEMBER_LABELS_ANY_FINITE  # `_told_widened`
+from core.member_labels import member_labels_text_values  # `_export_transduction`
 from core.member_abi import MEMBER_LABELS_ANY
 from core.member_abi import MEMBER_FIT_OUTPUT_HELD, member_dtype_bytes  # a fit's own training output (`_own_output`)
 from core.member_families import MEMBER_FAMILY_DECOMPOSITION
@@ -3523,6 +3524,8 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
     # What each of those states answers it can do, on a GPU route (`_unit_masks_ask`; empty: not asked), so that a
     # prediction in a slot reads a word a member. Written with `state_words`, cleared with the states
     var unit_masks: List[Int]
+    # Whether an estimator of theirs reads its X for a NaN (`_states_read_missing`), on the host column: asked with them
+    var reads_missing: Bool
     # Per nested member, per operation: columns and element type (after fit).
     var pred_cols: List[Int]
     var pred_dtype: List[Int]
@@ -3849,6 +3852,7 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
         self.states = List[Int]()
         self.state_words = List[Int64]()
         self.unit_masks = List[Int]()
+        self.reads_missing = False
         self.pred_cols = List[Int]()
         self.pred_dtype = List[Int]()
         self.proba_cols = List[Int]()
@@ -4022,7 +4026,7 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
 # V10 (lane meta-cross, wave 6): EnsembleMemberSlot gained `library` (the minting library's word, checked by `_lookup`).
 # V12 (audit store-rollout merge, 2026-12-10): both V11s at once -- the store became MemberStoreTable[EnsembleMemberSlot]
 # (lane store-rollout) and EnsembleMemberSlot.ii_words was deleted (lane seams); name and version move together.
-comptime _STORE = MemberStore[EnsembleMemberSlot, "MojolearnEnsembleMemberStoreV46", 46, "meta", _CHUNK, _INDEX_SPAN]  # V46 (EnsembleMemberSlot.unit_masks); V45 (EnsembleMemberSlot.notice_refused); V44 (audit w1136b: EnsembleMemberSlot.fail_notices, which nothing read, is gone); V43 (audit w1108a: ChainStep.writes, in EnsembleMemberSlot.pipe_nodes); V42 (audit w1095a: ChainStep.csr, csr_there, csr_fit, in EnsembleMemberSlot.pipe_nodes); V41 (audit w1092b's merge with the join: its own V40, EnsembleMemberSlot.pipe_label_values are float64 words, and the join's); V40 (the merge of lane w1086a2 with the join, both V39s at once: lane w1086a2's MemberChain.counts, in EnsembleMemberSlot.pipe_nodes, and MetaStepWeights.view_at, view_rows, in EnsembleMemberSlot.step_weights; the join's of 2026-12-28, a struct the slot holds changed layout with the fault fields' removal); V38 (audit w1027a's merge, both at once: lane w1034a's EnsembleMemberSlot.own_entry, own_source, MetaStepWeights.takes, words, and lane w1027's V37: EnsembleMemberSlot.handed, given_entry, given_unit, with audit w1027a's given_from); V36 (lane w1028: EnsembleMemberSlot.own_blocks, own_at, x_unproven); V35 (lane w1001: EnsembleMemberSlot.batch_seed, bag_kept, pipe_own_codes, pipe_own_classes, step_weights, unscored); V34 (lane w974: EnsembleMemberSlot.kepts); V33 (lane w971: EnsembleMemberSlot.search_from, frozen_read, more_bytes); V32 (lane w941a: EnsembleMemberSlot.search_kept); V31 (lane w931a: EnsembleMemberSlot.fitted_counts, prefit_clone_words, prefit_lent, adopts); V30 (lane w931: EnsembleMemberSlot.more_prefit a list, prefit_plans, prefit_labels, fitted_labels, prefit_label_words, prefit_words, prefit_refusal); V29 (lane w887: EnsembleMemberSlot.pipe_nodes, a Pipeline's resolved steps); V27 (lane w720: EnsembleMemberSlot.scorer_words, a loaded RFECV's scorer); V26 (2026-12-22: MemberPlan gained log_proba_op / _query / _dtype, lane w695b); V25 (2026-12-22: SchemaValue gained the text-column view, lane w663); V24 (audit w550-a7a merge: both V23s at once); V23 (lane w550-a2: EnsembleMemberSlot.rfe_tail, the feature selectors' fitted tail) / (lane w550-a7: EnsembleMemberSlot.more_words, more_codes, more_view, more_fit, more_label_words, THE MORE KINDS); V22 (lane w520-s4a: EnsembleMemberSlot.ada_imp, AdaBoost's feature_importances_); V21 (2026-12-21, the scikit-learn alignment: refit_time_ and the search forwards; layout changed); V20: EnsembleMemberSlot.seed_specs, seed_streams, seed_source, seed_origin (2026-12-16, the seed of every nested fit); V19: EnsembleMemberSlot.seeded (2026-12-16, a RandomStream's seed of every fit); V18: lane w28-compose (EnsembleMemberSlot.pipe_label_values); V17: both V16s at once (lane w24-audit batch_weights + lane w25-pipeline pipe_blocks); V16: lane w24-audit (EnsembleMemberSlot.batch_weights) / lane w25-pipeline (pipe_blocks); V15: lane w22-meta (EnsembleMemberSlot.bag_params, sample_rows, row_iota); V13: the MemberPlan change of lane core-owed-f (MemberCwGiven); V9: the MemberPlan change of lane nested-meta (2026-12-09); V8: audit doors-meta G
+comptime _STORE = MemberStore[EnsembleMemberSlot, "MojolearnEnsembleMemberStoreV47", 47, "meta", _CHUNK, _INDEX_SPAN]  # V47 (EnsembleMemberSlot.reads_missing); V46 (EnsembleMemberSlot.unit_masks); V45 (EnsembleMemberSlot.notice_refused); V44 (audit w1136b: EnsembleMemberSlot.fail_notices, which nothing read, is gone); V43 (audit w1108a: ChainStep.writes, in EnsembleMemberSlot.pipe_nodes); V42 (audit w1095a: ChainStep.csr, csr_there, csr_fit, in EnsembleMemberSlot.pipe_nodes); V41 (audit w1092b's merge with the join: its own V40, EnsembleMemberSlot.pipe_label_values are float64 words, and the join's); V40 (the merge of lane w1086a2 with the join, both V39s at once: lane w1086a2's MemberChain.counts, in EnsembleMemberSlot.pipe_nodes, and MetaStepWeights.view_at, view_rows, in EnsembleMemberSlot.step_weights; the join's of 2026-12-28, a struct the slot holds changed layout with the fault fields' removal); V38 (audit w1027a's merge, both at once: lane w1034a's EnsembleMemberSlot.own_entry, own_source, MetaStepWeights.takes, words, and lane w1027's V37: EnsembleMemberSlot.handed, given_entry, given_unit, with audit w1027a's given_from); V36 (lane w1028: EnsembleMemberSlot.own_blocks, own_at, x_unproven); V35 (lane w1001: EnsembleMemberSlot.batch_seed, bag_kept, pipe_own_codes, pipe_own_classes, step_weights, unscored); V34 (lane w974: EnsembleMemberSlot.kepts); V33 (lane w971: EnsembleMemberSlot.search_from, frozen_read, more_bytes); V32 (lane w941a: EnsembleMemberSlot.search_kept); V31 (lane w931a: EnsembleMemberSlot.fitted_counts, prefit_clone_words, prefit_lent, adopts); V30 (lane w931: EnsembleMemberSlot.more_prefit a list, prefit_plans, prefit_labels, fitted_labels, prefit_label_words, prefit_words, prefit_refusal); V29 (lane w887: EnsembleMemberSlot.pipe_nodes, a Pipeline's resolved steps); V27 (lane w720: EnsembleMemberSlot.scorer_words, a loaded RFECV's scorer); V26 (2026-12-22: MemberPlan gained log_proba_op / _query / _dtype, lane w695b); V25 (2026-12-22: SchemaValue gained the text-column view, lane w663); V24 (audit w550-a7a merge: both V23s at once); V23 (lane w550-a2: EnsembleMemberSlot.rfe_tail, the feature selectors' fitted tail) / (lane w550-a7: EnsembleMemberSlot.more_words, more_codes, more_view, more_fit, more_label_words, THE MORE KINDS); V22 (lane w520-s4a: EnsembleMemberSlot.ada_imp, AdaBoost's feature_importances_); V21 (2026-12-21, the scikit-learn alignment: refit_time_ and the search forwards; layout changed); V20: EnsembleMemberSlot.seed_specs, seed_streams, seed_source, seed_origin (2026-12-16, the seed of every nested fit); V19: EnsembleMemberSlot.seeded (2026-12-16, a RandomStream's seed of every fit); V18: lane w28-compose (EnsembleMemberSlot.pipe_label_values); V17: both V16s at once (lane w24-audit batch_weights + lane w25-pipeline pipe_blocks); V16: lane w24-audit (EnsembleMemberSlot.batch_weights) / lane w25-pipeline (pipe_blocks); V15: lane w22-meta (EnsembleMemberSlot.bag_params, sample_rows, row_iota); V13: the MemberPlan change of lane core-owed-f (MemberCwGiven); V9: the MemberPlan change of lane nested-meta (2026-12-09); V8: audit doors-meta G
 # (the join's own line of the store, whose V39 is merged into V40 above; its history note as it stood:) V39 (2026-12-28: a struct the slot holds changed layout with the fault fields' removal); V38(audit w1027a's merge, both at once: lane w1034a's EnsembleMemberSlot.own_entry, own_source, MetaStepWeights.takes, words, and lane w1027's V37: EnsembleMemberSlot.handed, given_entry, given_unit, with audit w1027a's given_from); V36 (lane w1028: EnsembleMemberSlot.own_blocks, own_at, x_unproven); V35 (lane w1001: EnsembleMemberSlot.batch_seed, bag_kept, pipe_own_codes, pipe_own_classes, step_weights, unscored); V34 (lane w974: EnsembleMemberSlot.kepts); V33 (lane w971: EnsembleMemberSlot.search_from, frozen_read, more_bytes); V32 (lane w941a: EnsembleMemberSlot.search_kept); V31 (lane w931a: EnsembleMemberSlot.fitted_counts, prefit_clone_words, prefit_lent, adopts); V30 (lane w931: EnsembleMemberSlot.more_prefit a list, prefit_plans, prefit_labels, fitted_labels, prefit_label_words, prefit_words, prefit_refusal); V29 (lane w887: EnsembleMemberSlot.pipe_nodes, a Pipeline's resolved steps); V27 (lane w720: EnsembleMemberSlot.scorer_words, a loaded RFECV's scorer); V26 (2026-12-22: MemberPlan gained log_proba_op / _query / _dtype, lane w695b); V25 (2026-12-22: SchemaValue gained the text-column view, lane w663); V24 (audit w550-a7a merge: both V23s at once); V23 (lane w550-a2: EnsembleMemberSlot.rfe_tail, the feature selectors' fitted tail) / (lane w550-a7: EnsembleMemberSlot.more_words, more_codes, more_view, more_fit, more_label_words, THE MORE KINDS); V22 (lane w520-s4a: EnsembleMemberSlot.ada_imp, AdaBoost's feature_importances_); V21 (2026-12-21, the scikit-learn alignment: refit_time_ and the search forwards; layout changed); V20: EnsembleMemberSlot.seed_specs, seed_streams, seed_source, seed_origin (2026-12-16, the seed of every nested fit); V19: EnsembleMemberSlot.seeded (2026-12-16, a RandomStream's seed of every fit); V18: lane w28-compose (EnsembleMemberSlot.pipe_label_values); V17: both V16s at once (lane w24-audit batch_weights + lane w25-pipeline pipe_blocks); V16: lane w24-audit (EnsembleMemberSlot.batch_weights) / lane w25-pipeline (pipe_blocks); V15: lane w22-meta (EnsembleMemberSlot.bag_params, sample_rows, row_iota); V13: the MemberPlan change of lane core-owed-f (MemberCwGiven); V9: the MemberPlan change of lane nested-meta (2026-12-09); V8: audit doors-meta G
 comptime _SlotPtr = MutPointer[EnsembleMemberSlot, MutUntrackedOrigin]
 
@@ -4174,6 +4178,7 @@ def _drop_states(slot: _SlotPtr):
     slot[].states = List[Int]()
     slot[].state_words = List[Int64]()
     slot[].unit_masks = List[Int]()
+    slot[].reads_missing = False
     if slot[].own_entry != 0:
         meta_plan_release(slot[].own_entry)  # (after the state made from it)
         slot[].own_entry = 0
@@ -4725,7 +4730,10 @@ def _mask_asked(plan: MemberPlan, state: Int) raises -> Int:
 def _unit_masks_ask(slot: _SlotPtr):
     """Each fitted member's capabilities, asked once per fit or load on a GPU route and kept in `unit_masks` for the
     questions a prediction in a slot puts (`_unit_mask`): of the kinds that put any. A member that cannot say offers no slot
-    (0). Nothing is asked on the CPU route, whose answers are host words."""
+    (0). Nothing is asked on the CPU route, whose answers are host words: there, whether one of them reads its X for a NaN is
+    kept for `_x_told` (`reads_missing`)."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        slot[].reads_missing = _states_read_missing(slot)
     slot[].unit_masks = List[Int]()
     var kind = slot[].kind
     if not (_votes_kind(slot) or _stack_kind_code(kind) or kind == META_CHAIN_CLASSIFIER or kind == META_CHAIN_REGRESSOR
@@ -5620,9 +5628,8 @@ def _fit_groups(call: _CallPtr, handed: List[Float64], kind: Int) raises -> Msel
     """`_call_groups`, or, for a search that a cross-validation tool fits with groups among its `params` (lane w1052), the
     ids `handed` of this fit's rows, where its splitter (`kind`) reads groups; its admission proved them whole."""
     if len(handed) > 0 and msel_spec_grouped(kind):
-        var ids = List[Int](capacity=len(handed))
-        for i in range(len(handed)):  # driver-loop: over the group ids (once per such fit)
-            ids.append(Int(handed[i]))
+        var ids = List[Int](length=len(handed), fill=0)
+        member_convert(Int(handed.unsafe_ptr()), MEMBER_F64, 1, Int(ids.unsafe_ptr()), MEMBER_I64, len(handed), 1, False)
         return msel_group_codes_of(ids)
     var g = call[].groups
     if g.rows == 0 or g.data == call[].group_ids.data:  # (the group_id of a fit below: no splitter's)
@@ -7653,10 +7660,11 @@ def _bag_draws_alike(slot: _SlotPtr, call: _CallPtr, k: Int, n_rows: Int, bootst
         _ = _tree_class_rows(slot[].words, META_BAG_WORDS, call[].y.data, n, k, rows, _cw_spec(slot), List[Float64]())
     if len(rows) != len(kept.weights):
         return False
-    for i in range(len(rows)):  # small-loop(the row weights of a class-weighted warm fit)
-        if bitcast[DType.uint32](rows[i]) != bitcast[DType.uint32](kept.weights[i]):
-            return False
-    return True
+    if len(rows) == 0:
+        return True
+    # the row weights of a class-weighted warm fit, word by word: one step on this column (was a serial pass over the rows)
+    return msel_rows_equal(_rows_entry(), Int(rows.unsafe_ptr()), Int(kept.weights.unsafe_ptr()), len(rows), 1, len(rows),
+                           False) == len(rows)
 
 
 def _bag_trees_apart(slot: _SlotPtr, trees: Int) raises:
@@ -16682,20 +16690,42 @@ def _export_transduction(slot: _SlotPtr, call: _CallPtr, n: Int) raises:
     SCHEMA_ATTR_CODES_AS_LABELS): int64 words, `out_dtype` their type, or TEXT; -1 for a row still unlabelled. Once per
     read of the attribute, over the kept rows, as the core names any other fit's codes."""
     ref table = slot[].fitted_labels[0][0]
-    for r in range(n):  # native data loop (SAFE INPUT: a file's codes)
-        if Int(slot[].more_codes[r]) >= table.count():
+    var count = table.count()
+    var texts = table.is_text()
+    # SAFE INPUT (a file's codes), over the host's cores: a code that is neither -1 nor a class flags its task; for texts each
+    # row's place among "-1" and the classes with it (were two serial passes over the rows, the second a copied text a row)
+    var places = List[Int32](length=max(n, 1) if texts else 0, fill=Int32(0))
+    var tasks = max(1, min(n, native_unit_cores()))
+    var per = (n + tasks - 1) // tasks
+    var flags = List[UInt8](length=tasks, fill=UInt8(0))
+    var codes_at = Int(slot[].more_codes.unsafe_ptr())
+    var places_at = Int(places.unsafe_ptr())
+    var flags_at = Int(flags.unsafe_ptr())
+
+    def _placed(t: Int) {imm codes_at, imm places_at, imm flags_at, imm count, imm texts, imm n, imm per}:
+        var codes = _I32P(unsafe_from_address=codes_at)
+        for r in range(t * per, min(n, t * per + per)):
+            var c = Int(codes[unsafe_offset=r])
+            if c < -1 or c >= count:
+                MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=flags_at)[unsafe_offset=t] = UInt8(1)
+            elif texts:
+                _I32P(unsafe_from_address=places_at)[unsafe_offset=r] = Int32(c + 1)
+
+    host_parallelize(_placed, tasks, 2 * n)
+    for t in range(tasks):  # small-loop(the row tasks' flags)
+        if flags[t] != UInt8(0):
             raise Error("ValueError: mojolearn: a SelfTrainingClassifier member's transduction names a class it has not; "
                         + "the state is damaged")
-    if table.is_text():
-        slot[].more_bytes = List[UInt8]()
-        for r in range(n):  # native data loop (one label a row)
-            var c = Int(slot[].more_codes[r])
-            if c < 0:
-                slot[].more_bytes.append(UInt8(45))  # "-1"
-                slot[].more_bytes.append(UInt8(49))
-                slot[].more_bytes.append(UInt8(0))
-            else:
-                slot[].more_bytes.extend(table.text_item(c))
+    if texts:
+        var starts: List[UInt64] = [UInt64(0)]
+        var bytes: List[UInt8] = [UInt8(45), UInt8(49), UInt8(0)]  # "-1" and its NUL
+        for c in range(count):  # small-loop(the classes of both)
+            starts.append(table.words[c] + UInt64(3))
+        bytes.extend(Span(table.text))
+        var named = MemberLabels(MEMBER_LABELS_TEXT, starts^)  # (read by place alone: no lookup form is built)
+        named.text = bytes^
+        slot[].more_bytes = member_labels_text_values([named^], places_at, MEMBER_I32, n, 1)
+        _ = len(places)  # read through its address above
         call[].dst = MemberMatrix(Int(slot[].more_bytes.unsafe_ptr()), 1, len(slot[].more_bytes), SCHEMA_DTYPE_TEXT)
         return
     var unlabelled = Int64(-1) if table.dtype == MEMBER_I64 else bitcast[DType.int64](Float64(-1.0))
@@ -17744,28 +17774,35 @@ def _x_told(slot: _SlotPtr, call: _CallPtr) raises -> Int:
     (`_reads_missing`) reads nothing. On a GPU image a forest's own upload tests its rows, so nothing is read
     here. Nothing for a call told nothing (a fit's: its proof read X) or told already."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
-        if member_x_told(call[].flags) == MEMBER_X_NONFINITE and len(slot[].states) > 1 and not _index_given(call):
-            # a vote's and a stack's estimators are each their own (a stack's final one reads the block they make, not X);
-            # every other state's are of one base estimator
-            var asked = 1
-            if _stack_kind_code(slot[].kind):
-                asked = len(slot[].stack_kinds)
-            elif slot[].kind == META_VOTE_CLASSIFIER or slot[].kind == META_VOTE_REGRESSOR:
-                asked = len(slot[].plans)
-            var reads = False
-            for u in range(min(asked, len(slot[].plans))):  # small-loop(the estimators, to the first that reads X)
-                if _reads_missing(slot[].plans[u]):
-                    reads = True
-                    break
-            if reads and call[].x.dense_host(MEMBER_F32) and call[].x.data > 0 and member_rows_finite(call[].x):
-                call[].flags |= MEMBER_X_FINITE
+        if (slot[].reads_missing and member_x_told(call[].flags) == MEMBER_X_NONFINITE and not _index_given(call)
+                and call[].x.dense_host(MEMBER_F32) and call[].x.data > 0 and member_rows_finite(call[].x)):
+            call[].flags |= MEMBER_X_FINITE
     return member_x_told(call[].flags)
+
+
+def _states_read_missing(slot: _SlotPtr) -> Bool:
+    """Whether this state asks two or more fitted estimators and one of them reads its X for a NaN (`_reads_missing`). Kept
+    as `reads_missing` once a fit, a load or an assignment of estimators_ (`_unit_masks_ask`): each prediction walked the
+    plans, a locked copy of a plan store entry for each nested meta-estimator."""
+    if len(slot[].states) < 2:
+        return False
+    # a vote's and a stack's estimators are each their own (a stack's final one reads the block they make, not X); every
+    # other state's are of one base estimator
+    var asked = 1
+    if _stack_kind_code(slot[].kind):
+        asked = len(slot[].stack_kinds)
+    elif slot[].kind == META_VOTE_CLASSIFIER or slot[].kind == META_VOTE_REGRESSOR:
+        asked = len(slot[].plans)
+    for u in range(min(asked, len(slot[].plans))):  # small-loop(the estimators, to the first that reads X)
+        if _reads_missing(slot[].plans[u]):
+            return True
+    return False
 
 
 def _reads_missing(plan: MemberPlan) -> Bool:
     """Whether a prediction of the estimator of `plan` reads its X for a NaN: a tree or forest, an AdaBoost (its own check),
     and a meta-estimator that hands its X on to one of these (a Pipeline by its first step alone: the others read what the
-    steps make). Two compares for a leaf; one plan store read a level for a meta-estimator, once a call."""
+    steps make). Two compares for a leaf; one plan store read a level for a meta-estimator, once a fit."""
     if _tree_plan_family(plan.family):
         return True
     if plan.family != MEMBER_FAMILY_ENSEMBLE or len(plan.params) == 0:
@@ -21123,7 +21160,7 @@ def _operate(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
 # `ensemble_member_v2`, and a nested META cloned in such a unit runs that unit's copy. That is safe because every piece
 # of process state this member and its callees touch is a NAMED SharedSlot (core/shared_slot.mojo: one value per name
 # per process, whichever image asks; a layout mismatch aborts, never reinterprets): the state store `_STORE`
-# (MojolearnEnsembleMemberStoreV46) and plan store `_PLANS` (MojolearnEnsembleMemberPlanStoreV21) here, the member state
+# (MojolearnEnsembleMemberStoreV47) and plan store `_PLANS` (MojolearnEnsembleMemberPlanStoreV21) here, the member state
 # table (MojolearnMemberStateTableV31), the split spec store (MojolearnMselSplitSpecStoreV3), the arena stores, the entry
 # tables, the label-weights API, the trees glue's per-section address (MojolearnSplitTreesGlueV1). The tree holds no
 # `_Global` outside core/shared_slot.mojo and no other global mechanism; nothing compares a state's entry with this
