@@ -1059,10 +1059,11 @@ def sd_gammaln_pub(x: D64) -> D64:
     """log|Gamma(x)| (SciPy's `gammaln`): `sd_lgamma1p` between 1/2 and 5/2 (from 3/2 on with log(x - 1) added),
     `sd_gammaln` elsewhere and at every edge."""
     if dge(x, D64_HALF) and dle(x, _5_2):
-        if dle(x, _3_2):
-            return sd_lgamma1p(dsub(x, D64_ONE))
-        var mu = dsub(x, D64_TWO)
-        return dadd(sd_log1p_core(mu), sd_lgamma1p(mu))
+        # (one site of `sd_lgamma1p`: an Apple kernel holds a function once for every site of it)
+        var low = dle(x, _3_2)
+        var mu = dsub(x, D64_ONE if low else D64_TWO)
+        var own = sd_lgamma1p(mu)
+        return own if low else dadd(sd_log1p_core(mu), own)
     return sd_gammaln(x)
 
 

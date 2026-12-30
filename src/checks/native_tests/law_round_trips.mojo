@@ -387,10 +387,14 @@ def test_far_expansions_by_hand() raises:
     _row(small_large, poisson_hand, NEAR_PLACES, FULL_PLACES, "beta(3, 2^80)'s upper tail at u 2^-80")
     # THE FAR LOGARITHM OF A LOWER TAIL at a large shape, a = 2^50 at x = a (1 - s), s = 2^-18: z = s sqrt a = 128 deviations.
     # a (log(1 - s) + s) = -(2^13 + 2^-4 / 3 + 2^-24) = -8192.0208333929; less log(2 pi) / 2 = 0.9189385332 and log 128 = 4.8520302639; plus
-    # log(1 - r + 3 r^2 - 15 r^3) = -0.0000610256, r = 1 / z^2 = 2^-14: -8197.7918632 to 1e-9. (Its series was cut at 200,000 terms, where
-    # a term is still e^-0.76 of the first: 0.47 off.)
+    # log(1 - r + 3 r^2 - 15 r^3) = -0.0000610256, r = 1 / z^2 = 2^-14: -8197.7918632 to 2e-8. To the twelfth place: 8192.020833392938 +
+    # 0.918938533205 + 4.852030263920 + 0.000061025843 = 8197.791863215906, less 1 / (a s) = 2^-32 = 2.33e-10 (the integral of
+    # t^(a - 1) e^-t ends on 1 / (a s - 1), not 1 / (a s)): -8197.791863215673. (Its series was cut at 200,000 terms, where a term is
+    # still e^-0.76 of the first: 0.47 off. Lane w1154: the value stood here rounded in its seventh place, 1.6e-8 off, and was asked to
+    # 1e-8; now to 1e-10, some fifty words of the logarithm.)
     var level = d_log_gamma_tail[False](_two_to(50), dmul(_two_to(50), dsub(D64_ONE, _two_to(-18))))
-    require(abs(dv(level) + 8197.7918632) <= 1e-8, "log P(2^50, 2^50 (1 - 2^-18)): " + String(dv(level)) + ", not -8197.7918632")
+    require(abs(dv(level) + 8197.791863215673) <= 1e-10,
+            "log P(2^50, 2^50 (1 - 2^-18)): " + String(dv(level)) + ", not -8197.791863215673")
 
 
 def test_far_beta_tails_by_hand() raises:

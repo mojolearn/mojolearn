@@ -71,8 +71,8 @@ from core.d64_pairs import pair_log_core, pair_log_split, pair_product, pair_sum
 from core.atan_d64 import datan_pos
 from core.special_bessel_d64 import _hypotenuse, sx_i0_scaled
 from core.special_d64 import (
-    sd_erf, sd_expit, sd_expm1, sd_gammaln, sd_lgamma1p, sd_log1mexp, sd_log1p, sd_log_expit, sd_logaddexp, sd_logit, sd_ndtr,
-    sd_ndtr_held, sd_ndtri, sd_xlog1py, sd_xlogy,
+    sd_erf, sd_expit, sd_expm1, sd_gammaln, sd_gammaln_pub, sd_lgamma1p, sd_log1mexp, sd_log1p, sd_log_expit, sd_logaddexp, sd_logit,
+    sd_ndtr, sd_ndtr_held, sd_ndtri, sd_xlog1py, sd_xlogy,
 )
 from core.special_dist_d64 import gl16_at
 from core.special_erf_d64 import sx_erfcx
@@ -260,10 +260,12 @@ def normal_outside_log(z: D64) -> D64:
 
 def chi_log_norm(a: D64) -> D64:
     """log of the integral of exp(2 a (v - expm1(2 v) / 2)) over the line, a > 0: g = a e^(2 v) turns it into
-    e^a a^-a Gamma(a) / 2, for a >= 10 sqrt(2 pi / a) e^delta(a) / 2 (Stirling's form, no large terms)."""
+    e^a a^-a Gamma(a) / 2, for a >= 10 sqrt(2 pi / a) e^delta(a) / 2 (Stirling's form, no large terms). Between 1/2 and 5/2 log Gamma is
+    `sd_gammaln_pub`'s, near 0 to its own digits: Stirling's sum is rounded in steps of 2^-48, 16 last places of every tail of nct(2, nc)
+    where log Gamma(1) is 0 (lane w1154)."""
     if dge(a, _TEN):
         return dadd(dsub(dsub(_LOG_SQRT_2PI, _LN2), dmul(D64_HALF, dlog(a))), _d_stirling_tail(a))
-    return dsub(dadd(dsub(a, dmul(a, dlog(a))), sd_gammaln(a)), _LN2)
+    return dsub(dadd(dsub(a, dmul(a, dlog(a))), sd_gammaln_pub(a)), _LN2)
 
 
 @always_inline
@@ -663,17 +665,22 @@ def _is_narrow(m: D64, h: D64) -> Bool:
 
 
 @always_inline
-def _narrow_over_density(m: D64, h: D64) -> D64:
-    """log((Phi(m + h) - Phi(m - h)) / phi(m)) where that is narrow (`_is_narrow`): 2 h (1 + He2(m) h^2 / 6 +
-    He4(m) h^4 / 120 + He6(m) h^6 / 5040), He the Hermite polynomials: the next term is below 1e-15 (audit w760). The one
-    series of the narrow interval: `_log_narrow_mass` adds the density at m, `_mass_over_density` moves it to the point
-    nearest 0."""
+def _narrow_excess(m: D64, h: D64) -> D64:
+    """(Phi(m + h) - Phi(m - h)) / (2 h phi(m)) less 1 where that is narrow (`_is_narrow`): He2(m) h^2 / 6 + He4(m) h^4 / 120 +
+    He6(m) h^6 / 5040, He the Hermite polynomials: the next term is below 1e-15 (audit w760). The one series of the narrow
+    interval: `_narrow_over_density` takes its logarithm, alpha's upper tail (core/law_maps_first.mojo) the value itself."""
     var h2 = dmul(h, h)
     var m2 = dmul(m, m)
     var c6 = dmul(dsub(dmul(dadd(dmul(dsub(m2, _FIFTEEN), m2), _FORTY_FIVE), m2), _FIFTEEN), _I5040)
     var c4 = dmul(dadd(dmul(dsub(m2, _SIX), m2), _THREE), _I120)
-    var s = dmul(dadd(dmul(dadd(dmul(c6, h2), c4), h2), dmul(dsub(m2, D64_ONE), _I6)), h2)
-    return dadd(dlog(dmul(D64_TWO, h)), sd_log1p(s))
+    return dmul(dadd(dmul(dadd(dmul(c6, h2), c4), h2), dmul(dsub(m2, D64_ONE), _I6)), h2)
+
+
+@always_inline
+def _narrow_over_density(m: D64, h: D64) -> D64:
+    """log((Phi(m + h) - Phi(m - h)) / phi(m)) where that is narrow (`_is_narrow`): `_log_narrow_mass` adds the density at m,
+    `_mass_over_density` moves it to the point nearest 0."""
+    return dadd(dlog(dmul(D64_TWO, h)), sd_log1p(_narrow_excess(m, h)))
 
 
 @always_inline
