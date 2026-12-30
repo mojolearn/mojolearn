@@ -108,7 +108,12 @@ def _topics(call: RuleCall, mut s: RuleStatement, x: Int) raises -> Int:
     var system = s.hold(s.p.sub(unit, s.p.matmul(in_weight, weight_in)))
     var rest = s.p.reshape(s.p.sub(stepped, gamma), [n, k, 1])
     var moved = s.call(String("linalg.solve"), [String("a"), String("b")], [system, rest], [n, k, 1])
-    var made = s.p.add(gamma, s.p.reshape(moved, [n, k]))
+    var step = s.p.reshape(moved, [n, k])
+    # the steps end where the topics move by less than mean_change_tol on average, or at their most: a Newton step further than
+    # 2 % of a topic's weight and 0.01 is a row they left short of the point the derivative is of (audit w1106l)
+    s.refuse(s.formula(String("gt(abs(m),0.02*g+0.01)"), [String("m"), String("g")], [s.hold(step), gamma]),
+             String("a row's topics did not settle (max_doc_update_iter, mean_change_tol)"))
+    var made = s.p.add(gamma, step)
     return s.p.div(made, s.p.sum(made, [1]))
 
 
