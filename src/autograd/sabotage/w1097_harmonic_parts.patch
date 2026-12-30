@@ -1,7 +1,7 @@
-diff --git a/autograd/function_rules_sphere.mojo b/autograd/function_rules_sphere.mojo
---- a/autograd/function_rules_sphere.mojo
-+++ b/autograd/function_rules_sphere.mojo
-@@ -134,5 +134,5 @@
+diff --git a/signal/rules_special_written.mojo b/signal/rules_special_written.mojo
+--- a/signal/rules_special_written.mojo
++++ b/signal/rules_special_written.mojo
+@@ -90,5 +90,5 @@
      if r.wants(it):
 -        r.give(it, p.reshape(p.narrow(product, 1, 0, 1), dims))
 +        r.give(it, p.reshape(p.narrow(product, 1, 1, 1), dims))  # SABOTAGE w1097-harmonic-parts (lane w1097): the two angles' slopes exchanged

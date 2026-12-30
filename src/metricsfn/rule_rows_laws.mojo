@@ -25,11 +25,10 @@ CARE: as the door's note says of each operation. State: none. Unsafe memory oper
 from autograd.function_node_words import FnGuard
 from autograd.function_rule_kit import RuleBuild, RuleCall
 from autograd.function_rule_state import RuleStatement
-from autograd.function_rules_build import rule_input, rule_output
 from autograd.function_rules_expr import fn_law_programs, fn_law_rule, fn_rule_words
 from autograd.program import OpsProgram
 from autograd.rule_door import RuleAsk, RuleMade, RULE_OP_BUILD, RULE_OP_INLINE
-from autograd.rule_family import RuleFamily, family_call, rule_rows_of
+from autograd.rule_family import RuleFamily, family_call, family_opened, rule_rows_of
 from core.member_dtypes import MEMBER_C64, MEMBER_C128
 from metricsfn.rules_discrete import DISCRETE_FIRST, fn_discrete_find, fn_discrete_state, fn_discrete_words
 from metricsfn.rules_likelihood import (
@@ -106,13 +105,8 @@ struct LawRules(RuleFamily):
 def _direct(rule: Int, ask: RuleAsk, called: Bool, mut made: RuleMade) raises:
     """A density's, a distribution function's or a quantile's rule (module note): its programs and its guard. `called`: a
     statement of another rule calls the function (RULE_OP_INLINE), whose arrays are real and all given."""
-    # the forward every such rule starts from: the node's inputs in order, then the function's output, which it answers
     var forward = OpsProgram()
-    var n = len(ask.in_shapes)
-    for i in range(n):  # small-loop(the node's inputs)
-        rule_input(forward, ask.in_shapes[i], ask.in_ids[i])
-    rule_input(forward, ask.out_shape, False)
-    rule_output(forward, n, ask.out_shape)
+    family_opened(ask, forward)
     var backward = OpsProgram()
     var saved = List[Int]()
     var guard = FnGuard()

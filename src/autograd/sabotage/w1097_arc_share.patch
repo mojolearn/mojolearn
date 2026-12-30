@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_sphere.mojo b/autograd/function_rules_sphere.mojo
---- a/autograd/function_rules_sphere.mojo
-+++ b/autograd/function_rules_sphere.mojo
+diff --git a/spatial/rules_arc.mojo b/spatial/rules_arc.mojo
+--- a/spatial/rules_arc.mojo
++++ b/spatial/rules_arc.mojo
 @@ -88,3 +88,3 @@
      var sine = p._unary(_OP_SIN, angle)
 -    var first = p.pick(still, rest, p.div(p._unary(_OP_SIN, p.mul(rest, h)), over))

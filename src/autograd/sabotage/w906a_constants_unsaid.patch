@@ -1,7 +1,7 @@
 diff --git a/autograd/rule_rows_rules.mojo b/autograd/rule_rows_rules.mojo
 --- a/autograd/rule_rows_rules.mojo
 +++ b/autograd/rule_rows_rules.mojo
-@@ -152,5 +152,5 @@
+@@ -137,5 +137,5 @@
  optimize.linprog|c
 -ConstantKernel.__call__,WhiteKernel.__call__,Sum.__call__,Product.__call__,Exponentiation.__call__,CompoundKernel.__call__|X,Y
 +SABOTAGE.w906a-constants-unsaid|kernels

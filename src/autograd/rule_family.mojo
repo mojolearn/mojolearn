@@ -29,6 +29,7 @@ from core.member_dtypes import MEMBER_C64, MEMBER_C128
 from autograd.function_node_words import FnGuard, FN_EXTENT_NONE, FN_EXTENT_DET, FN_EXTENT_KEPT, FN_EXTENT_PAIRS
 from autograd.function_rule_kit import RuleBuild, RuleCall, rule_built, rule_inline_made
 from autograd.function_rule_state import RuleStatement, STATED_NO_RULE, stated_close, stated_open, stated_reads_all
+from autograd.function_rules_build import rule_input, rule_output
 from autograd.program import OpsProgram
 from autograd.rule_door import RuleAsk, RuleMade, RULE_OP_FIND, RULE_OP_BUILD, RULE_OP_INLINE, RULE_OP_WORDS
 
@@ -122,6 +123,17 @@ def _programs[F: RuleFamily](rule: Int, call: RuleCall, mut r: RuleBuild, argume
     if F.stated(rule):
         return family_stated[F](rule, call, r)
     return F.written(rule, call, r, arguments, extent)
+
+
+def family_opened(ask: RuleAsk, mut forward: OpsProgram):
+    """The forward program a rule starts from that writes its programs itself and not into a `RuleBuild` (the laws, the
+    elementwise special functions): the node's inputs in order, then the function's output, which it answers. Once per
+    binding."""
+    var n = len(ask.in_shapes)
+    for i in range(n):  # small-loop(the node's inputs)
+        rule_input(forward, ask.in_shapes[i], ask.in_ids[i])
+    rule_input(forward, ask.out_shape, False)
+    rule_output(forward, n, ask.out_shape)
 
 
 def family_call(ask: RuleAsk, complex: Bool) -> RuleCall:

@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE DERIVATIVE RULES OF THE MAPS (lane w919, 2026-12-25; docs/plans/SCIENTIFIC_COMPOSITION.md part (d), T4; task R5 of
 the composition programme): interpolation, the window filters and geometric maps of ndimage, the integrals of samples, the
-rotations and frames of astro, utils.extmath, special.voigt_profile. Written with autograd/function_rule_kit.mojo.
+rotations and frames of astro, utils.extmath. Written with autograd/function_rule_kit.mojo.
 
 HOW A RULE USES THE LIBRARY. Most of these maps are linear in one argument, y = L v. The gradient of v is L^T G, and L is
 never written here: it is asked of the function itself.
@@ -65,7 +65,10 @@ from autograd.rule_op_words import OPS_ROW_ADJOINT, ROW_ADJOINT_SOFTMAX  # lane 
 from autograd.function_rule_kit import (
     RuleProgram, RuleCall, RuleBuild, rule_mark, RULE_EQ, RULE_GT, RULE_LT, RULE_GE, RULE_LE,
 )
-from autograd.function_rules_sphere import fn_arc_rule, fn_harmonic_rule  # lane w1097
+from autograd.function_rule_calls import (  # lane w1110b: moved there, unchanged
+    _settings, _again, _keep_others, _entry, _wants_only, _count, _to_last, _points_first, _eye, _take, _scatter,
+    _axis_front, _axis_home, _tiles, _Picked, rule_reads_all,
+)
 from autograd.function_rules_expr import RuleGraph, rule_build, rule_diff, rule_cut, ROW_LINE_MOST
 # lane w1110: the steps twenty rule modules and the deriver read from here are autograd/function_rule_steps.mojo's and
 # autograd/rule_text.mojo's (moved unchanged); imported back, so that `from autograd.function_rules_maps import _index`
@@ -75,11 +78,9 @@ from autograd.rule_text import rule_value_text as _value_text
 
 #: the rules' numbers in the table of autograd/function_rules.mojo: 8968 .. 8989 (all are taken)
 comptime FN_RULE_MAPS_FIRST = 8968
-comptime _ARC = 8968        # spatial.geometric_slerp (autograd/function_rules_sphere.mojo, lane w1097)
-comptime _HARMONIC = 8969   # special.sph_harm_y (the same)
+# (8968: spatial/rules_arc.mojo; 8969, 8972 and 8989: signal/rules_special_written.mojo; lane w1110b)
 comptime _INTEGRAL = 8970   # integrate.trapezoid and its kin
 comptime _EXTMATH = 8971    # utils.extmath
-comptime _VOIGT = 8972
 comptime _ATTITUDE = 8973   # astro: quaternions, matrices, Euler angles
 comptime _FRAME = 8974      # astro: frames, geodesy, elements
 comptime _FILTER = 8975     # ndimage: linear window filters
@@ -96,12 +97,10 @@ comptime _SCATTERED = 8985  # interpolate: griddata, linear_nd_interpolator, nea
 comptime _PIECES = 8986     # interpolate: the calculus of piecewise polynomials
 comptime _SPLINES = 8987    # interpolate: the calculus of splines and the fits
 comptime _POLYNOMIAL = 8988  # interpolate: lagrange, pade
-comptime _ZETAC = 8989
 
 # session operation codes the kit has no method for (autograd/ops_api.mojo OPS_*, nn_scatter.mojo, session_ops_extra.mojo;
 # not imported: ops_api imports the rules)
 comptime _OP_ARGMAX = 72
-comptime _OP_TAKE = 41
 comptime _OP_FLOOR = 58
 comptime _OP_SIN = 61
 comptime _OP_COS = 62
@@ -109,7 +108,6 @@ comptime _OP_MINIMUM = 66
 comptime _OP_MAXIMUM = 67
 comptime _OP_CUMSUM = 75
 comptime _OP_INDEX = 76
-comptime _OP_SEGMENT_SUM = 114
 comptime _OP_SCATTER_ND = 117
 comptime _OP_TOPK = 181
 
@@ -168,14 +166,6 @@ def _column_row(name: String) raises -> List[String]:
 
 def fn_maps_find(name: String) raises -> Int:
     """The rule of the map `name`, -1 for none. Once per function node per session."""
-    if name == "special.voigt_profile":
-        return _VOIGT
-    if name == "special.zetac":
-        return _ZETAC
-    if name == "special.sph_harm_y":
-        return _HARMONIC
-    if name == "spatial.geometric_slerp":
-        return _ARC
     if name.startswith("integrate."):
         if (name == "integrate.trapezoid" or name == "integrate.cumulative_trapezoid" or name == "integrate.simpson"
                 or name == "integrate.cumulative_simpson" or name == "integrate.romb"):
@@ -252,16 +242,6 @@ def fn_maps_find(name: String) raises -> Int:
 
 def fn_maps_words(name: String) raises -> String:
     """What the rule of the map `name` serves, or why it has none, for a refusal; empty: nothing to add. Error path only."""
-    if name == "special.voigt_profile":
-        return String(". Its rule serves x, sigma and gamma")
-    if name == "special.sph_harm_y":
-        return String(". Its rule serves the first output, in theta and phi")
-    if name == "special.sph_harm_y_all":
-        return String(". special.sph_harm_y has a rule: ask it for the degrees and orders, which broadcast")
-    if name == "spatial.geometric_slerp":
-        return String(". Its rule serves start, end and t")
-    if name == "spatial.SphericalVoronoi":
-        return String(". Its regions are lists of vertices that jump as the points move")
     if name.startswith("integrate."):
         if name == "integrate.romb":
             return String(". Its rule serves y")
@@ -356,35 +336,20 @@ def fn_maps_words(name: String) raises -> String:
 
 def fn_maps_rule(rule: Int, call: RuleCall, mut r: RuleBuild) raises -> Bool:
     """The programs of `rule` for this node into `r`; False: no rule for these arguments (module note)."""
-    # an argument that no call of the function can be given again (a table, an object), or one the answer is written into
-    # (but what fills a part of the answer: no rule hands it on, and NaN is the usual one)
-    for k in range(len(call.values)):  # small-loop(the node's named values)
-        var fine = True
-        _ = _value_text(call.values[k], fine)
-        if not fine and not (call.keys[k].startswith("fill_value") or call.keys[k] == "left" or call.keys[k] == "right"):
-            return False
-    if call.array("output") >= 0 or call.array("out") >= 0:
+    if not rule_reads_all(call):
         return False
     if rule == _INTEGRAL:
         return _integral(call, r)
     if rule == _EXTMATH:
         return _extmath(call, r)
-    if rule == _VOIGT:
-        return _voigt(call, r)
     if rule == _ATTITUDE:
         return _attitude(call, r)
     if rule == _FRAME:
         return _frame(call, r)
     if rule == _FOURIER:
         return _fourier(call, r)
-    if rule == _HARMONIC:
-        return fn_harmonic_rule(call, r)
-    if rule == _ARC:
-        return fn_arc_rule(call, r)
     if call.complex:
         return False
-    if rule == _ZETAC:
-        return _zetac(call, r)
     if rule == _FILTER:
         return _filter(call, r)
     if rule == _MAGNITUDE:
@@ -412,116 +377,7 @@ def fn_maps_rule(rule: Int, call: RuleCall, mut r: RuleBuild) raises -> Bool:
     return _columns(call, r)
 
 
-# ================================================================================================ calls again
-# (`_value_text`: autograd/rule_text.mojo `rule_value_text`, lane w1110, imported above under its old name)
-
-
-def _settings(call: RuleCall, without: List[String]) -> String:
-    """The node's named values but the device (the kit's `tail` has it) and those of `without`, as JSON members that each
-    begin with a comma."""
-    var text = String("")
-    for k in range(len(call.keys)):  # small-loop(the node's named values)
-        var kept = call.keys[k] != "device"
-        for j in range(len(without)):  # small-loop(a few names)
-            if call.keys[k] == without[j]:
-                kept = False
-        if kept:
-            var fine = True
-            text += String(", \"") + call.keys[k] + "\": " + _value_text(call.values[k], fine)
-    return text^
-
-
-def _whole_given(call: RuleCall, name: String) raises -> String:
-    """Array argument `name` as the node's arguments write its numbers ({"@array": [1, 1]}), "" for a tensor's. The degrees k
-    and the orders nu of a tensor grid are whole numbers, which the function takes as nothing else, and the numbers of a
-    call reach a rule as float tensors (autograd/function_args.mojo `rule_numbers`): the rule's own call of
-    interpolate.ndbspline was refused "k of dtype code 0 is not accepted" (lane w937). Once per such argument per binding."""
-    var doc = JsonDoc()
-    var raw = List[UInt8](capacity=call.arguments.byte_length())
-    raw.extend(call.arguments.as_bytes())
-    var root = json_parse(doc, raw)
-    var at = json_member(doc, root, name)
-    if json_member(doc, at, "@array") < 0:
-        return String("")
-    var bytes = List[UInt8]()
-    json_write(doc, at, bytes)
-    return String(from_utf8=Span(bytes))
-
-
-def _again(mut p: RuleProgram, call: RuleCall, name: String, arrays: List[Int], settings: String,
-           dims: List[Int]) raises -> Int:
-    """Function `name` on the node's array arguments, argument j being value arrays[j] (below 0: left out)."""
-    var members = String("")
-    var args = List[Int]()
-    var whole = name == "interpolate.ndbspline" or name == "interpolate.ndppoly"
-    for j in range(len(call.array_keys)):  # small-loop(the node's array arguments)
-        if arrays[j] < 0:
-            continue
-        if whole and (call.array_keys[j] == "k" or call.array_keys[j] == "nu"):
-            var given = _whole_given(call, call.array_keys[j])
-            if given.byte_length() > 0:
-                members += (String(", ") if members.byte_length() > 0 else String("")) + "\"" + call.array_keys[j] + "\": "
-                members += given
-                continue
-        # (the items of an array list stand one behind another under one key)
-        var first = True
-        var last = True
-        for i in range(len(call.array_keys)):  # small-loop(as above)
-            if call.array_keys[i] == call.array_keys[j] and arrays[i] >= 0:
-                if i < j:
-                    first = False
-                if i > j:
-                    last = False
-        if first:
-            if members.byte_length() > 0:
-                members += ", "
-            members += String("\"") + call.array_keys[j] + "\": "
-            if not last:
-                members += "["
-        else:
-            members += ", "
-        members += String("{\"@input\": ") + String(len(args)) + "}"
-        if last and not first:
-            members += "]"
-        args.append(arrays[j])
-    return p.call(name, args, members + settings, dims)
-
-
-def _keep_others(mut r: RuleBuild, call: RuleCall, but: Int) -> List[Int]:
-    """Every array argument but number `but` kept for the backward: its value there, by argument (-1 for `but`)."""
-    var kept = List[Int]()
-    for j in range(len(call.array_keys)):  # small-loop(the node's array arguments)
-        kept.append(-1 if j == but else r.keep_input(call.array_inputs[j]))
-    return kept^
-
-
-def _entry(call: RuleCall, name: String) -> Int:
-    """The place of array argument `name` among the node's, -1 when it was not given."""
-    for j in range(len(call.array_keys)):  # small-loop(the node's array arguments)
-        if call.array_keys[j] == name:
-            return j
-    return -1
-
-
-def _wants_only(call: RuleCall, r: RuleBuild, served: List[String]) -> Bool:
-    """Every array argument that needs a gradient is one of `served`."""
-    for j in range(len(call.array_keys)):  # small-loop(the node's array arguments)
-        if not r.wants(call.array_inputs[j]):
-            continue
-        var found = False
-        for k in range(len(served)):  # small-loop(a few names)
-            if call.array_keys[j] == served[k]:
-                found = True
-        if not found:
-            return False
-    return True
-
-
 # ================================================================================================ expressions
-# (`_formula` and `rule_lowered`: lane w1110 moved them, unchanged, to autograd/function_rule_steps.mojo, imported above:
-# the same names from here, for the modules that import them from this one)
-
-
 def _give_formula(call: RuleCall, mut r: RuleBuild, text: String, names: List[String], values: List[Int],
                   scales: Float32) raises:
     """The gradient of each array argument named in `names` that needs one, items of one number each: the derivative of the
@@ -559,114 +415,6 @@ def _is_angle(name: String) -> Bool:
     """An argument of astro that is an angle in the call's unit."""
     return (name.startswith("lat") or name.startswith("lon") or name == "inc" or name == "raan" or name == "argp"
             or name == "nu")
-
-
-# ================================================================================================ layout
-# (`_spread`, and below `_counting`, `_index` and `_add_at`: autograd/function_rule_steps.mojo, lane w1110, imported above)
-
-
-def _count(dims: List[Int], start: Int, end: Int) -> Int:
-    var n = 1
-    for k in range(start, end):  # small-loop(the axes)
-        n *= dims[k]
-    return n
-
-
-def _to_last(mut p: RuleProgram, v: Int, axis: Int) raises -> Int:
-    var order = List[Int]()
-    for k in range(p.rank(v)):  # small-loop(the axes)
-        if k != axis:
-            order.append(k)
-    order.append(axis)
-    return p.permute(v, order)
-
-
-def _points_first(mut p: RuleProgram, v: Int, at: Int, points: Int) raises -> Int:
-    """v, whose axes at .. at + points - 1 are the points', as (points, the rest): two axes."""
-    var order = List[Int]()
-    for k in range(points):  # small-loop(the axes)
-        order.append(at + k)
-    for k in range(p.rank(v)):  # small-loop(the axes)
-        if k < at or k >= at + points:
-            order.append(k)
-    var moved = p.permute(v, order)
-    var dims = p.dims(moved)
-    return p.reshape(moved, [_count(dims, 0, points), _count(dims, points, len(dims))])
-
-
-def _eye(mut p: RuleProgram, n: Int) raises -> Int:
-    return p.pattern(n, RULE_EQ)
-
-
-def _take(mut p: RuleProgram, v: Int, ids: Int, n: Int) raises -> Int:
-    """The rows of v that the n whole numbers `ids` name."""
-    var dims = p.dims(v)
-    dims[0] = n
-    return p.node(_OP_TAKE, [v, ids], [0], List[Float32](), ShapeN.of(dims))
-
-
-def _scatter(mut p: RuleProgram, rows: Int, ids: Int, n: Int) raises -> Int:
-    """(n, width): row s is the sum of the rows whose number is s."""
-    return p.node(_OP_SEGMENT_SUM, [rows, ids], [n], List[Float32](), ShapeN.of([n, p.dim(rows, 1)]))
-
-
-def _axis_front(mut p: RuleProgram, v: Int, axis: Int) raises -> Int:
-    """v as (its extent along `axis`, the rest): two axes."""
-    return _points_first(p, v, axis, 1)
-
-
-def _axis_home(mut p: RuleProgram, v: Int, dims: List[Int], axis: Int) raises -> Int:
-    """The other way: v, (dims[axis], the rest), as an array of extents `dims`."""
-    var front: List[Int] = [dims[axis]]
-    var order = List[Int]()
-    for d in range(len(dims)):  # small-loop(the axes)
-        if d != axis:
-            front.append(dims[d])
-        order.append(0 if d == axis else (d + 1 if d < axis else d))
-    return p.permute(p.reshape(v, front), order)
-
-
-def _tiles(mut p: RuleProgram, n: Int, q: Int) raises -> Int:
-    """(n, q): row i has its 1 in column i mod q."""
-    var times = (n + q - 1) // q
-    var block = p.reshape(_eye(p, q), [1, q, q])
-    var many = _spread(p, block, [times, q, q])
-    return p.narrow(p.reshape(many, [times * q, q]), 0, 0, n)
-
-
-struct _Picked(Movable):
-    """Answers that read q neighbouring ones of n values, the first at `first`: the places (m, q) and, `pick`, (m, q, q),
-    which column of a table over `_tiles` holds each of them. An answer may read past the values' ends (`loose`): `held`
-    is then 0 there, and the place a value's own."""
-    var m: Int
-    var n: Int
-    var q: Int
-    var at: Int
-    var pick: Int
-
-    def __init__(out self, mut p: RuleProgram, first: Int, m: Int, n: Int, q: Int, loose: Bool) raises:
-        self.m = m
-        self.n = n
-        self.q = q
-        self.at = p.add(p.reshape(first, [m, 1]), p.reshape(_counting(p, q), [1, q]))
-        var held = -1
-        if loose:
-            held = p.mul(p.compare(RULE_GE, self.at, p.number(self.at, Float32(0))),
-                         p.compare(RULE_LT, self.at, p.number(self.at, Float32(n))))
-            self.at = p.mul(self.at, held)
-        self.pick = _index(p, _tiles(p, n, q), [self.at], [m, q])
-        if loose:
-            self.pick = p.mul(self.pick, p.reshape(held, [m, q, 1]))
-
-    def back(self, mut p: RuleProgram, table: Int, g: Int) raises -> Int:
-        """(n, curves): the gradient of the values, `table` (m, per, q) the answers for `_tiles`, g (m, per, curves)."""
-        var curves = p.dim(g, 2)
-        var rows = p.matmul(self.pick, p.matmul(p.transpose(table), g))
-        return _add_at(p, [self.n, curves], [self.at], [self.m, self.q], p.reshape(rows, [self.m, self.q, curves]))
-
-    def weights(self, mut p: RuleProgram, table: Int) raises -> Int:
-        """(m, q): the weight of each value read, `table` (m, q) the answers for `_tiles`."""
-        return p.reshape(p.matmul(self.pick, p.reshape(table, [self.m, self.q, 1])), [self.m, self.q])
 
 
 # ================================================================================================ integrals
@@ -1058,127 +806,6 @@ def _extmath(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var at = r.backward.compare(RULE_EQ, x, low)
     var pulled = r.backward.mul(r.backward.mul(at, moves), r.backward.sum(g, axes))
     r.give(0, r.backward.sub(g, pulled))
-    return True
-
-
-# ================================================================================================ Voigt's profile
-def _voigt(call: RuleCall, mut r: RuleBuild) raises -> Bool:
-    """V = Re w(z) / (sigma sqrt(2 pi)), z = (x + i gamma) / (sigma sqrt 2), w' = -2 z w + 2 i / sqrt(pi):
-        dV/dx = Re w' / (2 sqrt(pi) sigma^2),  dV/dgamma = -Im w' / (2 sqrt(pi) sigma^2),
-        dV/dsigma = sigma d2V/dx2 = Re w'' / (2 sqrt(2 pi) sigma^2),  w'' = -2 w - 2 z w'.
-    w is special.wofz of a complex argument, which the session has no value for: rfft of (x, -gamma, 0, 0) / (sigma sqrt 2)
-    holds z at frequency 1 (x - gamma, x + i gamma, x + gamma), and wofz reads the transform's own complex field.
-    The terms of w' and w'' cancel as |z| grows (|z|^4 units of the last place of w''; 4e-5 of it at |z| = 4.5), so from |z| =
-    1.5 on they are taken from the integral w = (i / pi) I, I = integral exp(-t^2) / (z - t) dt, by the trapezoidal rule with
-    step h = 3/4 at t = (n + a) h, whose derivatives have nothing to cancel: with r = x + i gamma and S = sigma sqrt 2,
-        dV/dx - i dV/dgamma = -i h pi^(-3/2) sum exp(-t^2) / (r - S t)^2,
-        dV/dsigma = Re(2 i sigma h pi^(-3/2) sum exp(-t^2) / (r - S t)^3),
-    the Cauchy law's at sigma = 0. The rule's error is exp(-pi^2 / h^2) = 2e-8 once the pole at t = z is accounted for: for
-    Im z < pi / h, w has the further term C = 2 exp(-z^2) / (1 - exp(-2 pi i (z / h - a))) (the residue of the kernel whose
-    poles are the nodes). a is 0, or 1/2 where Re z lies within h / 4 of a node, so that neither part is large. At gamma = 0 C
-    holds the whole real part, and the normal density's own derivatives are taken."""
-    var ix = call.array("x")
-    var js = call.array("sigma")
-    var jg = call.array("gamma")
-    if len(call.array_keys) != 3 or ix < 0 or js < 0 or jg < 0:
-        return False
-    # both widths 0 at x = 0 is a unit mass; a negative width has no law
-    var flag = r.guard.sum(r.bad_answer(False), [0])
-    for e in range(2):  # small-loop(the two widths)
-        var i = js if e == 0 else jg
-        var width = r.guard.line(r.guard.values(i, call.in_ids[i]))
-        var below = r.guard.compare(RULE_LT, width, r.guard.number(width, Float32(0)))
-        flag = r.guard.add(flag, r.guard.sum(below, [0]))
-    r.refuse_if(flag, String("the profile is a point mass there, or a width is negative"))
-    var x = r.keep_input(ix)
-    var s = r.keep_input(js)
-    var c = r.keep_input(jg)
-    var y = r.keep_answer()
-    var g = r.gradient()
-    ref p = r.backward
-    var dims = call.out_shape.dims()
-    var m = call.out_shape.count()
-    var column: List[Int] = [m, 1]
-    x = p.reshape(_spread(p, p.values(x, call.in_ids[ix]), dims), column)
-    s = p.reshape(_spread(p, p.values(s, call.in_ids[js]), dims), column)
-    c = p.reshape(_spread(p, p.values(c, call.in_ids[jg]), dims), column)
-    # N: |z| < 1.5. z's parts, 0 elsewhere (so that nothing infinite is transformed)
-    var names: List[String] = [String("x"), String("s"), String("c"), String("G"), String("R")]
-    var values: List[Int] = [x, s, c, p.reshape(g, column), p.reshape(y, column)]
-    var near = String("S=1.4142135623730951*s;N=lt(x*x+c*c,4.5*s*s);")
-    var parts = _formula(p, near + "D=where(N,S,1);where(N,x/D,0)&where(N,-c/D,0)", names, values, List[String]())
-    var transformed = p.call(String("fft.rfft"), [p.join([parts[0], parts[1]], 1)],
-                             String("\"x\": {\"@input\": 0}, \"n\": 4"), [m, 3, 2])
-    var faddeeva = p.call(String("special.wofz"), [transformed], String("\"z\": {\"@input\": 0}"), [m, 3, 2])
-    var here = p.narrow(faddeeva, 1, 1, 1)
-    # Q: the pole counts. f: where z / h stands between two whole numbers, H the nodes' shift a, 0 or 1/2
-    var pole = near + "Q=where(N,0,gt(s,0)*lt(c,4.1887902047863905*S)*lt(x*x,100*S*S));D=where(Q,S,1);a=where(Q,x/D,0);"
-    pole += "f=a/0.75-floor(a/0.75);H=where(ge(f,0.25)*le(f,0.75),0,0.5);"
-    # the sums over the nodes: i + i j = 1 / (r - S t), its square and its cube
-    names.append(String("n"))
-    values.append(p.reshape(p.sub(_counting(p, 12), p.full([12], Float32(6))), [1, 12]))
-    var terms = _formula(p, pole + "t=0.75*(n+H);l=exp(-t*t);X=x-S*t;M=where(N,1,X*X+c*c);i=X/M;j=-c/M;"
-                         + "k=i*i-j*j;o=2*i*j;l*k&l*o&l*(k*j+o*i)", names, values, List[String]())
-    var sums: List[String] = [String("A"), String("B"), String("C")]
-    for e in range(3):  # small-loop(the three sums)
-        names.append(sums[e].copy())
-        values.append(p.sum(terms[e], [1]))
-    names.append(String("U"))
-    values.append(p.reshape(p.narrow(here, 2, 0, 1), column))
-    names.append(String("V"))
-    values.append(p.reshape(p.narrow(here, 2, 1, 1), column))
-    # C = 2 exp(-z^2) K, K = u + i v = 1 / (1 - T (cos y - i sin y)); K' = - i w (K^2 - K), K'' = - w^2 (2 K - 1)(K^2 - K),
-    # w = 2 pi / h, K^2 - K = p + i q; C' = 2 exp(-z^2) (K' - 2 z K) = 2 exp(-z^2) (d1 + i e1),
-    # C'' = 2 exp(-z^2) (K'' - 4 z K' + (4 z^2 - 2) K) = 2 exp(-z^2) (d2 + i e2)
-    var text = pole + "b=where(Q,c/D,0);T=exp(8.377580409572781*b);y=6.283185307179586*(f-H);g=1-T*cos(y);h=T*sin(y);"
-    text += "O=g*g+h*h;u=g/O;v=-h/O;p=u*u-v*v-u;q=2*u*v-v;d0=8.377580409572781*q;e0=-8.377580409572781*p;"
-    text += "d1=d0-2*(a*u-b*v);e1=e0-2*(a*v+b*u);z1=4*(a*a-b*b)-2;z2=8*a*b;"
-    text += "d2=-70.18385351885712*((2*u-1)*p-2*v*q)-4*(a*d0-b*e0)+z1*u-z2*v;"
-    text += "e2=-70.18385351885712*((2*u-1)*q+2*v*p)-4*(a*e0+b*d0)+z1*v+z2*u;"
-    text += "L=exp(b*b-a*a)/(D*D);P=L*cos(2*a*b);Y=L*sin(2*a*b);"
-    # near: a + i b = z; w = U + i V; w' = E + i F; Re w'' = -2 U - 2 (a E - b F)
-    text += "I=where(N,S,1);aa=x/I;bb=c/I;E=-2*(aa*U-bb*V);F=1.1283791670955126-2*(aa*V+bb*U);"
-    text += "J=0.5641895835477563/(I*I);K=0.3989422804014327/(I*I);"
-    text += "Z=eq(c,0)*gt(s,0);W=where(Z,s,1);"
-    # h / pi^(3/2) = 0.13469034159387492; 2 / sqrt(pi) and 2 / sqrt(2 pi) before C' and C''
-    text += "G*where(Z,-x*R/(W*W),where(N,J*E,0.13469034159387492*B+where(Q,1.1283791670955126*(d1*P+e1*Y),0)))&"
-    text += "G*where(Z,R*(x*x/(W*W)-1)/W,where(N,K*(-2*U-2*(aa*E-bb*F)),"
-    text += "-0.26938068318774984*s*C+where(Q,0.7978845608028654*(d2*P+e2*Y),0)))&"
-    text += "G*where(N,-J*F,0.13469034159387492*A-where(Q,1.1283791670955126*(e1*P-d1*Y),0))"
-    var made = _formula(p, text, names, values, List[String]())
-    r.give(ix, p.reshape(made[0], dims))
-    r.give(js, p.reshape(made[1], dims))
-    r.give(jg, p.reshape(made[2], dims))
-    return True
-
-
-def _zetac(call: RuleCall, mut r: RuleBuild) raises -> Bool:
-    """zeta'(s). The library answers zeta and not its derivative, so it is differentiated here from the Euler-Maclaurin sum
-    of zeta (DLMF 25.2.9 with N = 8 and three Bernoulli terms, good to float32 for s >= 0); for s < 0 from the functional
-    equation zeta(s) = A sin(pi s / 2) zeta(v), v = 1 - s, A = 2 (2 pi)^-v Gamma(v), the sine of s less a multiple of 4."""
-    if len(call.array_keys) != 1 or call.array("x") < 0:
-        return False
-    r.refuse_answer(False, String("zeta has a pole at 1, or the answer is not finite"))
-    var s = r.keep_input(0)
-    var g = r.gradient()
-    ref p = r.backward
-    s = p.values(s, call.in_ids[0])
-    var v = _formula(p, String("where(lt(s,0),1-s,s)"), [String("s")], [s], List[String]())[0]
-    var text = String("T=exp(-2.0794415416798357*v);")
-    var logs: List[String] = [String("0.6931471805599453"), String("1.0986122886681098"), String("1.3862943611198906"),
-                              String("1.6094379124341003"), String("1.791759469228055"), String("1.9459101490553132")]
-    var terms = String("1")
-    for k in range(6):  # small-loop(the logarithms of 2 .. 7)
-        terms += "+exp(-" + logs[k] + "*v)"
-    text += terms + "+0.5*T+8*T/(v-1)+T*v*(0.010416666666666666+(v+1)*(v+2)*(-0.0000027126736111111"
-    text += "+(v+3)*(v+4)*0.00000000100917810346))"
-    var value = _formula(p, text, [String("v")], [v], List[String]())[0]
-    var slope = _formula(p, text, [String("v")], [v], [String("v")])[0]
-    var whole = String("r=s-4*floor(0.25*s);A=2*exp(lgamma(v)-1.8378770664093453*v);S=sin(1.5707963267948966*r);")
-    whole += "G*where(lt(s,0),A*(S*((1.8378770664093453-digamma(v))*z-q)+1.5707963267948966*cos(1.5707963267948966*r)*z),q)"
-    var made = _formula(p, whole, [String("s"), String("v"), String("z"), String("q"), String("G")], [s, v, value, slope, g],
-                        List[String]())
-    r.give(0, made[0])
     return True
 
 

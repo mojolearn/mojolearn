@@ -29,6 +29,8 @@ from metricsfn.rule_rows_laws import rule_rows_laws
 from metricsfn.rule_rows_samples import rule_rows_samples
 from pde.rule_rows_pde import rule_rows_pde
 from signal.rule_rows_signal import rule_rows_signal
+from signal.rule_rows_special import rule_rows_special
+from spatial.rule_rows_spatial import rule_rows_spatial
 from spectral.rule_rows_sparse import rule_rows_sparse
 from training.rule_rows_shards import rule_rows_shards
 from x_prep.rule_rows_utils import rule_rows_utils
@@ -59,6 +61,10 @@ def _asked(operation: Int, ask: RuleAsk, mut made: RuleMade) raises:
     if rule_rows_utils(operation, ask, made):  # utils.sparsefuncs' (unit prepfn)
         return
     if rule_rows_shards(operation, ask, made):  # the sums of shards (unit meta)
+        return
+    if rule_rows_special(operation, ask, made):  # special's (units special and tails)
+        return
+    if rule_rows_spatial(operation, ask, made):  # spatial's points' (unit stats)
         return
     _ = rule_rows_rules(operation, ask, made)
 

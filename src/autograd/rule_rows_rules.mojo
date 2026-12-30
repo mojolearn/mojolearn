@@ -36,13 +36,9 @@ reads, saved) and whose backward program is:
 
 THE RULES (each bound once per node and input shapes; float32, the session's width; the same operations on every
 vendor and the host column, so the same bits):
-  special.logsumexp(a, axis, keepdims), softmax and         autograd/row_adjoint.mojo: the kernels of the session's own
-  log_softmax                                               operations' backward; logsumexp's `b` and return_sign have
-                                                            no rule
-  the elementwise functions of special                      autograd/function_rules_special.mojo, a row a function
-The last is read by autograd/function_rules_expr.mojo, with arrays of any shapes that broadcast.
   MOVED OUT, each answered by the rows of its own family's units (lanes w1110, w1110b): linear algebra
-  (decomposition/rule_rows_linalg.mojo), the rotations (astro/rule_rows_rotations.mojo), fft and signal
+  (decomposition/rule_rows_linalg.mojo), the special functions (signal/rule_rows_special.mojo), spatial's points
+  (spatial/rule_rows_spatial.mojo), the rotations (astro/rule_rows_rotations.mojo), fft and signal
   (signal/rule_rows_signal.mojo), images and ndimage's windows (image/rule_rows_image.mojo), pde (pde/rule_rows_pde.mojo),
   the distributions (metricsfn/rule_rows_laws.mojo), the statistics (metricsfn/rule_rows_samples.mojo), sparse.linalg
   (spectral/rule_rows_sparse.mojo), sparse's constructions (formats/rule_rows_sparse_make.mojo), graphs
@@ -53,7 +49,7 @@ The last is read by autograd/function_rules_expr.mojo, with arrays of any shapes
                                                             solution, the sensitivity of the solver's own steps
   the metrics, the distances and the pairwise kernels       autograd/function_rules_metrics.mojo (lane w918)
   the maps (interpolate, ndimage, integrate over samples,   autograd/function_rules_maps.mojo (lane w919)
-  astro, utils.extmath, special.zetac and voigt_profile)
+  astro, utils.extmath)
   what the library differentiates under another name          autograd/function_rules_served.mojo (audit w1097a)
   (a layer's _backward, the Greeks, rosen_der, ...)
   fits, tables, sparse matrices, simulated paths, ..        autograd/function_rules_stated.mojo (lane w1106): each rule is the
@@ -71,21 +67,15 @@ which inputs require a gradient, `output` which output this is.
 CARE: `fn_rule_find` is a few string compares and one pass over a table's text, once per function node per session;
 `fn_rule_programs` runs once per node and set of input shapes (the session keeps the bound operation). Nothing here
 runs per call or per element. State: none."""
-from core.member_schema_types import SchemaValue, SCHEMA_VALUE_NONE
 from core.member_dtypes import MEMBER_C64, MEMBER_C128
 from autograd.program import OpsProgram
-from autograd.rankn import ShapeN
 from autograd.function_node_words import FnGuard
 from autograd.function_node_words import FN_EXTENT_NONE, FN_EXTENT_KEPT  # lane w1026
-from autograd.function_rules_build import rule_input as _input, rule_output as _output
-from autograd.function_rules_expr import (
-    fn_special_rule, fn_special_programs, fn_row_programs, fn_rule_words,
-)
 # lane w1110: the door this module answers behind, and what the session asked the families directly before it
 from autograd.rule_door import (
     RuleAsk, RuleMade, RULE_OP_FIND, RULE_OP_BUILD, RULE_OP_INLINE, RULE_OP_EXTENT, RULE_OP_UNMET, RULE_OP_FAILED,
     RULE_OP_WORDS, RULE_OP_MEMBER, RULE_OP_FIT_KEYS, RULE_OP_STATE, RULE_T_VALUES, RULE_T_SOLVER,
-    RULE_T_WARNED, RULE_T_MOVES, RULE_STATE_KERNEL, RULE_STATE_KERNEL_LIST, RULE_STATE_KERNEL_HELD,
+    RULE_T_MOVES, RULE_STATE_KERNEL, RULE_STATE_KERNEL_LIST, RULE_STATE_KERNEL_HELD,
     RULE_STATE_THETA, RULE_WORDS_NET_MOVED,
 )
 from autograd.rule_door import rule_record_names, rule_record_outs, rule_record_numbers, rule_record_notices
@@ -110,8 +100,6 @@ from autograd.rules_implicit_fit import MEMBER_FIT_XL, MEMBER_FIT_XYW, MEMBER_FI
 from autograd.member_rules_series import MEMBER_FIT_Y
 from autograd.member_kernel_text import member_theta_text, member_kernel_text, member_kernel_list_text
 from autograd.member_kernel_held import member_kernel_held
-from autograd.rule_op_words import ROW_ADJOINT_LOGSUMEXP
-from autograd.nn_cbw import _split_nodes
 from autograd.function_rule_kit import RuleBuild, RuleCall, rule_built, rule_constants_of, rule_inline_made
 # lane w883: the solvers' rules (the numbers after the statistics')
 from autograd.function_rules_solvers import FN_RULE_SOLVERS, FN_RULE_SOLVE_IVP, fn_solver_rule_find, fn_solver_rule
@@ -131,11 +119,8 @@ from autograd.function_rules_stated import FN_RULE_STATED_FIRST, FN_RULE_STATED_
 from autograd.function_rule_parts import VALUES_FIRST, VALUES_LAST  # lane w1106g
 
 comptime FN_RULE_NONE = -1
-comptime FN_RULE_LOGSUMEXP = 0
 # (a family that moved keeps its numbers, and this module is never asked for one: autograd/rule_rows.mojo asks the family's
 # rows first, and the split form asks the unit that answered FIND)
-#: the special functions' rows from here (lane w881; the distributions' from 2000000: metricsfn/rule_rows_laws.mojo)
-comptime FN_RULE_SPECIAL = 1000000
 
 #: THE ARGUMENTS AN ANSWER DOES NOT DEPEND ON (lane w906), a line a function ("path#k" for its output k): the gradient of
 #: each is 0 and its rule gives none. Any other argument a rule gives no gradient for is refused by name (`_built`). A
@@ -167,13 +152,18 @@ neuralops.gcn_conv_backward#2,neuralops.sage_conv_backward#2|x,weight,edge_weigh
 
 def fn_rule_find(name: String) raises -> Int:
     """The rule of function `name`, FN_RULE_NONE when the table has none. Once per function node per session."""
-    if name == "special.logsumexp":
-        return FN_RULE_LOGSUMEXP
-    if name.startswith("special."):
-        var row = fn_special_rule(name)
-        if row >= 0:
-            return FN_RULE_SPECIAL + row
-    return _built_find(name)  # lane w882: the rules written with autograd/function_rule_kit.mojo
+    var rule = fn_solver_rule_find(name)  # lane w883
+    if rule < 0:
+        rule = fn_metrics_find(name)  # lane w918
+    if rule < 0:
+        rule = fn_member_find(name)  # lane w887
+    if rule < 0:
+        rule = fn_maps_find(name)  # lane w919
+    if rule < 0:
+        rule = fn_served_find(name)  # audit w1097a
+    if rule < 0:
+        rule = fn_stated_find(name)  # lane w1106
+    return rule
 
 
 def fn_rule_kept(rule: Int) -> Bool:
@@ -202,24 +192,6 @@ def fn_rule_extent(rule: Int) -> Int:
     return FN_EXTENT_KEPT if fn_rule_kept(rule) else FN_EXTENT_NONE  # (the others are of families that moved)
 
 
-def _value_of(keys: List[String], name: String) -> Int:
-    for k in range(len(keys)):  # small-loop(the node's named values)
-        if keys[k] == name:
-            return k
-    return -1
-
-
-def _opened(ask: RuleAsk, mut forward: OpsProgram):
-    """The forward program every rule starts from: the node's inputs in order, then the function's output, which it
-    answers (autograd/function_rules.mojo `fn_rule_programs` writes the same for the refusal)."""
-    forward = OpsProgram()
-    var n = len(ask.in_shapes)
-    for i in range(n):  # small-loop(the node's inputs)
-        _input(forward, ask.in_shapes[i], ask.in_ids[i])
-    _input(forward, ask.out_shape, False)
-    _output(forward, n, ask.out_shape)
-
-
 def _build(ask: RuleAsk, mut made: RuleMade) raises:
     """RULE_OP_BUILD: the custom operation that carries the gradient of one function node (module note): its forward
     program over (the node's inputs in order, then the function's output), its backward program and the forward outputs it
@@ -239,25 +211,8 @@ def _build(ask: RuleAsk, mut made: RuleMade) raises:
     var backward = OpsProgram()
     var saved = List[Int]()
     var guard = FnGuard()
-    _opened(ask, forward)
     var ruled = False
-    if rule == FN_RULE_LOGSUMEXP:
-        if ask.output == 0 and ask.out_dtype != MEMBER_C64 and ask.out_dtype != MEMBER_C128:
-            ruled = _logsumexp(ask.keys, ask.values, ask.array_keys, ask.in_shapes, ask.in_ids, ask.out_shape,
-                               forward, backward, saved)
-    elif rule >= FN_RULE_SPECIAL:
-        # lane w893: the rule's guard, where a finite value has no derivative (function_rules_special.mojo SPECIAL_GUARDS)
-        var condition = OpsProgram()
-        var words = String("")
-        ruled = fn_special_programs(ask.name, ask.keys, ask.values, ask.array_keys, ask.array_inputs, ask.in_shapes,
-                                    ask.in_ids, ask.needs, ask.output, ask.out_dtype, ask.out_shape, forward,
-                                    backward, saved, condition, words)
-        if ruled and words.byte_length() > 0:
-            guard = FnGuard()
-            guard.text = words^
-            swap(guard.program, condition)
-            _split_nodes(guard.program, guard.ints, guard.fs)
-    elif ((rule >= FN_RULE_SOLVERS and rule <= FN_RULE_MEMBER_LAST)  # lanes w883, w887
+    if ((rule >= FN_RULE_SOLVERS and rule <= FN_RULE_MEMBER_LAST)  # lanes w883, w887
           or (rule >= FN_RULE_STATED_FIRST and rule <= FN_RULE_STATED_LAST)):  # lane w1106
         var complex = ask.out_dtype == MEMBER_C64 or ask.out_dtype == MEMBER_C128
         var call = RuleCall(ask.name, ask.keys, ask.values, ask.array_keys, ask.array_inputs, ask.in_shapes, ask.in_ids,
@@ -386,9 +341,7 @@ def rule_rows_rules(operation: Int, ask: RuleAsk, mut made: RuleMade) raises -> 
         if ask.name == RULE_WORDS_NET_MOVED:
             made.text += member_net_moved()
             return False
-        # (`fn_rule_words` knows the laws too, whose words are metricsfn/rule_rows_laws.mojo's)
-        made.text += (_family_words(ask.name) + (fn_rule_words(ask.name) if ask.name.startswith("special.") else String(""))
-                      + fn_maps_words(ask.name) + fn_served_words(ask.name) + member_rule_words(ask.name)
+        made.text += (_family_words(ask.name) + fn_maps_words(ask.name) + fn_served_words(ask.name) + member_rule_words(ask.name)
                       + fn_solver_words(ask.name))
         return False
     if operation == RULE_OP_MEMBER:
@@ -414,22 +367,6 @@ def rule_rows_rules(operation: Int, ask: RuleAsk, mut made: RuleMade) raises -> 
             made.text = member_theta_text(ask.state)
         return True
     raise Error("RuntimeError: mojolearn: internal error: the rule door has no operation " + String(operation))
-
-
-def _built_find(name: String) raises -> Int:
-    """The rule of `name` among those written with autograd/function_rule_kit.mojo, FN_RULE_NONE when none has it."""
-    var rule = fn_solver_rule_find(name)  # lane w883
-    if rule < 0:
-        rule = fn_metrics_find(name)  # lane w918
-    if rule < 0:
-        rule = fn_member_find(name)  # lane w887
-    if rule < 0:
-        rule = fn_maps_find(name)  # lane w919
-    if rule < 0:
-        rule = fn_served_find(name)  # audit w1097a
-    if rule < 0:
-        rule = fn_stated_find(name)  # lane w1106
-    return rule
 
 
 # (`_constants_of` and `_unnamed_words`: autograd/function_rule_kit.mojo `rule_constants_of` and `rule_built`, lane w1110)
@@ -470,15 +407,3 @@ def _built(rule: Int, call: RuleCall, needs: List[Bool], arguments: String, exte
     return rule_built(call, build, rule_constants_of(RULE_CONSTANTS, call), arguments, forward, backward, saved, guard)
 
 
-def _logsumexp(keys: List[String], values: List[SchemaValue], array_keys: List[String], in_shapes: List[ShapeN],
-               in_ids: List[Bool], out_shape: ShapeN, mut forward: OpsProgram, mut backward: OpsProgram,
-               mut saved: List[Int]) raises -> Bool:
-    """special.logsumexp(a, axis, keepdims): the gradient of a is g times softmax(a) along the reduced axes, by the kernels
-    of the session's own logsumexp (autograd/row_adjoint.mojo): 0 on a line whose sum is infinite or not a number. No rule
-    (False): weights `b`, return_sign, a scalar a."""
-    if len(in_shapes) != 1 or len(array_keys) != 1 or array_keys[0] != "a" or in_ids[0]:
-        return False
-    var sign = _value_of(keys, "return_sign")
-    if sign >= 0 and values[sign].kind != SCHEMA_VALUE_NONE and values[sign].integer != 0:
-        return False
-    return fn_row_programs(ROW_ADJOINT_LOGSUMEXP, keys, values, in_shapes, out_shape, forward, backward, saved)

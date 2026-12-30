@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_orders.mojo b/autograd/function_rules_orders.mojo
---- a/autograd/function_rules_orders.mojo
-+++ b/autograd/function_rules_orders.mojo
+diff --git a/signal/rules_orders.mojo b/signal/rules_orders.mojo
+--- a/signal/rules_orders.mojo
++++ b/signal/rules_orders.mojo
 @@ -139,3 +139,3 @@
          var above = s.p.call(call.name, [s.p.add(v, one), z], keys, dims)
 -        var made = s.p.scale(s.p.sub(below, above), Float32(0.5))

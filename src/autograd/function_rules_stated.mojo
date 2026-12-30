@@ -14,8 +14,8 @@ one frame (autograd/function_rule_state.mojo) around the families' statements, a
   autograd/function_rules_fits.mojo         fits by their optimality conditions (from 21788)
   autograd/function_rules_embeddings.mojo   embeddings, splits, orbits and solvers of a line (from 21792)
   (MOVED OUT to their own units' rows, lanes w1110 and w1110b: the laws, the statistics, rotations,
-  signal's systems, matrix functions, ndimage's windows, images, pde, sparse, graphs, utils.sparsefuncs, shards)
-  autograd/function_rules_orders.mojo       special functions with a complex answer, or one for every order
+  signal's systems, matrix functions, ndimage's windows, images, pde, sparse, graphs, utils.sparsefuncs, shards,
+  special functions with a complex answer or one for every order)
   autograd/function_rules_networks.mojo     the losses and backwards of training and neuralops (22000 on; its own `rule`)
 
 A family answers three questions: `find` (its number of a function, -1), `state` (the function's formula, -1 where these
@@ -24,13 +24,10 @@ once per binding. State: none. Unsafe memory operations: none."""
 from autograd.function_rule_kit import RuleBuild, RuleCall
 from autograd.function_rule_state import RuleStatement, STATED_NO_RULE, stated_close, stated_open
 from autograd.function_rule_state import stated_reads_all as _reads_all  # lane w1110: moved there, unchanged
-from autograd.function_rules_orders import (
-    ORDERS_FIRST, fn_orders_find, fn_orders_outputs, fn_orders_state, fn_orders_words,
-)
 from autograd.function_rules_choices import CHOICES_FIRST, fn_choices_find, fn_choices_state, fn_choices_words
 from autograd.function_rules_tables import TABLES_FIRST, fn_tables_find, fn_tables_state, fn_tables_words
 from autograd.function_rules_optima import OPTIMA_FIRST, fn_optima_find, fn_optima_outputs, fn_optima_state, fn_optima_words
-from autograd.function_rules_curves import CURVES_FIRST, fn_curves_find, fn_curves_outputs, fn_curves_state, fn_curves_words
+from autograd.function_rules_curves import fn_curves_find, fn_curves_outputs, fn_curves_state, fn_curves_words
 from autograd.function_rule_parts import STUDIES_FIRST, STUDIES_LAST
 from autograd.function_rules_studies import studies_find, studies_outputs, studies_state, studies_words
 from autograd.function_rule_parts import (
@@ -62,8 +59,6 @@ def fn_stated_find(name: String) raises -> Int:
         return fn_curves_find(name)
     if name.startswith("spatial."):
         return fn_tables_find(name)
-    if name.startswith("special."):
-        return fn_orders_find(name)
     var network = fn_networks_find(name)  # lane w1106i (a few compares of the name's start for every other function)
     if network >= 0:
         return network
@@ -85,7 +80,7 @@ def fn_stated_find(name: String) raises -> Int:
 
 def fn_stated_words(name: String) raises -> String:
     """What the rule of `name` serves, for the refusal of what it does not; empty: nothing to add. Error path only."""
-    return (fn_orders_words(name) + fn_curves_words(name) + fn_optima_words(name)
+    return (fn_curves_words(name) + fn_optima_words(name)
             + fn_tables_words(name) + fn_choices_words(name) + fn_networks_words(name)
             + studies_words(name) + paths_words(name) + records_words(name)
             + fits_words(name) + embeddings_words(name) + finders_words(name))
@@ -108,9 +103,7 @@ def _state(rule: Int, call: RuleCall, mut s: RuleStatement) raises -> Int:
         return fn_tables_state(call, s)
     if rule >= OPTIMA_FIRST:
         return fn_optima_state(call, s)
-    if rule >= CURVES_FIRST:
-        return fn_curves_state(call, s)
-    return fn_orders_state(rule, call, s)
+    return fn_curves_state(call, s)
 
 
 # (`_takes_array` and `_reads_all`: lane w1110 moved them, unchanged, to autograd/function_rule_state.mojo
@@ -143,10 +136,8 @@ def fn_stated_rule(rule: Int, call: RuleCall, mut r: RuleBuild) raises -> Bool:
         pass # (the tables and the choices read no other output)
     elif rule >= OPTIMA_FIRST:
         fn_optima_outputs(call, outputs, dims)
-    elif rule >= CURVES_FIRST:
-        fn_curves_outputs(call, outputs, dims)
     else:
-        fn_orders_outputs(call, outputs, dims)
+        fn_curves_outputs(call, outputs, dims)
     for side in range(2):  # small-loop(the backward's program, then the guard's)
         var s = stated_open(call, r, side, outputs, dims)
         var y = _state(rule, call, s)
