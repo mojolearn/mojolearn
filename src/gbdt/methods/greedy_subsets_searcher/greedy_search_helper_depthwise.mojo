@@ -141,16 +141,10 @@ from gbdt.methods.greedy_subsets_searcher.kernel.split_points_ridx import (
     launch_reorder_index_only,
 )
 from gbdt.methods.greedy_subsets_searcher.kernel.split_chain_fused import (
-    FUSED_CHAIN_BLOCK,
-    FUSED_COPY_BLOCK,
     DW_FEAT_WORDS,
     DW_SELECT_BLOCK,
     DW_WINNER_WORDS,
     dw_select_splits_kernel,
-    fused_copy_back_kernel,
-    fused_flags_count_kernel,
-    fused_place_scatter_kernel,
-    fused_scan_update_kernel,
 )
 from gbdt.methods.greedy_subsets_searcher.kernel.dw2_level import (
     DW2_COPY_BLOCK,
@@ -345,16 +339,13 @@ comptime DW_NO_LEVEL_SYNC = DW_FUSED_CHAIN and not is_defined[
 
 # ---- lane apple-fast-dwgap2: FAST Apple arms --------------------------------
 # (`kernel/dw2_level.mojo` has the kernels and the argument for each.)
-#: The fused split chain at four rows per thread, aligned 16-byte row-index
-#: and 4-byte flag accesses. Same stable partition: same tree. FAST on
-#: Apple, default on (needs DW_FUSED_CHAIN, itself a FAST Apple default).
+#: The fused split chain runs at four rows per thread, aligned 16-byte
+#: row-index and 4-byte flag accesses. Same stable partition: same tree.
 #: Default since the M3 A/B (lane/apple-fast-dwgap2 049899d81, n=2, SEP):
 #: depthwise taxi 12,711 -> 11,361 ms (-10.6%), istella 17,154 -> 16,539 ms
-#: (-3.6%), auc within spread. Off: `-D MOJOLEARN_GBDT_DW2_PART_VEC4_OFF`.
-#: The old opt-in define `-D MOJOLEARN_GBDT_DW2_PART_VEC4` is harmless.
-comptime DW2_PART_VEC4 = DW_FUSED_CHAIN and not is_defined[
-    "MOJOLEARN_GBDT_DW2_PART_VEC4_OFF"
-]()
+#: (-3.6%), auc within spread.
+# TOMBSTONE: MOJOLEARN_GBDT_DW2_PART_VEC4_OFF (old path of that A/B: the four launches at one row per thread) deleted 2026-12-30 by lane/w1140; code recoverable at 817c7d385c.
+# Restore: git apply experiments/removed/MOJOLEARN_GBDT_DW2_PART_VEC4_OFF.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_IDN_LG_FUSED_CHAIN (noise) deleted 2026-10-11 by 9ea0ceea2; code recoverable at 9ea0ceea2^.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_LG_FUSED_CHAIN.patch
 #: The histogram prefix scan over a shared-memory copy of 16 features'
@@ -438,12 +429,12 @@ def _launch_fused_split_chain[
     the workspace's stride for `chunk_zeros`, capped at the machine-sized
     `split_points_grid_x`), and the kernels stride the rest. GUARD
     (DW_NO_LEVEL_SYNC): `n_split` is the scored-leaf count, an upper bound,
-    and every block past `n_split_dev[0]` returns at once."""
+    and every block past `n_split_dev[0]` returns at once. Its callers reach
+    it only under DW_FUSED_CHAIN; another build compiles no kernel here."""
     if n_split <= 0:
         return
-    comptime if DW2_PART_VEC4:
-        # lane apple-fast-dwgap2: the same four launches at four rows per
-        # thread (`kernel/dw2_level.mojo`)
+    comptime if DW_FUSED_CHAIN:
+        # four rows per thread (`kernel/dw2_level.mojo`)
         var max_chunks4 = dw2_part_max_chunks(n_rows)
         var grid_x4 = split_points_grid_x(n_split, sm_count)
         var chunk_grid4 = max_chunks4
@@ -507,75 +498,6 @@ def _launch_fused_split_chain[
             grid_dim=(grid_x4, n_split, 1),
             block_dim=(DW2_COPY_BLOCK, 1, 1),
         )
-        return
-    var max_chunks = (n_rows + FUSED_CHAIN_BLOCK - 1) // FUSED_CHAIN_BLOCK
-    if max_chunks < 1:
-        max_chunks = 1
-    var grid_x = split_points_grid_x(n_split, sm_count)
-    var chunk_grid = max_chunks
-    if grid_x < chunk_grid:
-        chunk_grid = grid_x
-    ctx.enqueue_function[fused_flags_count_kernel[GUARD]](
-        cindex.unsafe_ptr(),
-        row_index.unsafe_ptr(),
-        p_off.unsafe_ptr(),
-        p_sz.unsafe_ptr(),
-        d_left.unsafe_ptr(),
-        sp_feats.unsafe_ptr().unsafe_bitcast[CFeature](),
-        sp_bins.unsafe_ptr(),
-        flags.unsafe_ptr(),
-        chunk_zeros.unsafe_ptr(),
-        Int32(max_chunks),
-        n_split_dev,
-        grid_dim=(chunk_grid, n_split, 1),
-        block_dim=(FUSED_CHAIN_BLOCK, 1, 1),
-    )
-    # Tried 2026-10-08 (MOJOLEARN_TREES_T19, run ge123e6f9): IDENTICAL depthwise on the fused partition chain, parent stats not propagated;
-    # NV/AMD gbdt-depthwise taxi 0.470/0.692, istella 0.826/0.813; istella AUC -0.43%, logloss +20.7%, taxi AUC -0.31%
-    # -> quality loss, deleted. Code recoverable at main ad7ed2370; row in docs/apple-fast/EXPERIMENTS.md.
-    ctx.enqueue_function[fused_scan_update_kernel[GUARD]](
-        d_left.unsafe_ptr(),
-        d_right.unsafe_ptr(),
-        p_off.unsafe_ptr(),
-        p_sz.unsafe_ptr(),
-        chunk_zeros.unsafe_ptr(),
-        chunk_offsets.unsafe_ptr(),
-        leaf_zeros.unsafe_ptr(),
-        slot_off.unsafe_ptr(),
-        slot_sz.unsafe_ptr(),
-        d_win_cells.unsafe_ptr(),
-        sp_feats.unsafe_ptr().unsafe_bitcast[CFeature](),
-        Int32(hist_cells_per_leaf),
-        Int32(stat_count),
-        hist.unsafe_ptr(),
-        part_stats.unsafe_ptr(),
-        Int32(max_chunks),
-        n_split_dev,
-        grid_dim=(1, n_split, 1),
-        block_dim=(FUSED_CHAIN_BLOCK, 1, 1),
-    )
-    ctx.enqueue_function[fused_place_scatter_kernel[GUARD]](
-        slot_off.unsafe_ptr(),
-        slot_sz.unsafe_ptr(),
-        flags.unsafe_ptr(),
-        chunk_offsets.unsafe_ptr(),
-        leaf_zeros.unsafe_ptr(),
-        row_index.unsafe_ptr(),
-        temp_index.unsafe_ptr(),
-        Int32(max_chunks),
-        n_split_dev,
-        grid_dim=(chunk_grid, n_split, 1),
-        block_dim=(FUSED_CHAIN_BLOCK, 1, 1),
-    )
-    ctx.enqueue_function[fused_copy_back_kernel[GUARD]](
-        slot_off.unsafe_ptr(),
-        slot_sz.unsafe_ptr(),
-        temp_index.unsafe_ptr(),
-        row_index.unsafe_ptr(),
-        n_split_dev,
-        grid_dim=(grid_x, n_split, 1),
-        block_dim=(FUSED_COPY_BLOCK, 1, 1),
-    )
 # ========================================================================
 
 
