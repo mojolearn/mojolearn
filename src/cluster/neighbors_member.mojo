@@ -1121,11 +1121,12 @@ def _kept_before(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
 def _handed_fits(slot: _SlotPtr) -> Bool:
     """Whether this state's fit takes X, and y, in a slot: a k-NN or (lane w1090d) a radius classifier or regressor, by any
     search (lane w1144: a tree is built from the slot, cluster/neighbor_search.mojo, metric_params' map moves its rows into
-    another, `_space_fit`, and the ball cover reads it), on no fingerprint metric, whose rows are packed words."""
+    another, `_space_fit`, and the ball cover reads it), the MinMax search included (x_neighbors/fp_dev.mojo reads the counts
+    of either side in a slot), not Tanimoto's, whose rows are packed bits: no tensor of a session holds them."""
     var voter = (slot[].kind <= 1 or slot[].kind == NB_KIND_RADIUS_CLASSIFIER or slot[].kind == NB_KIND_RADIUS_REGRESSOR
                  # (lane w1132c) NearestNeighbors, whose fit is its rows (`_fit_points`)
                  or (slot[].kind == 2 and slot[].transformer == 0))
-    return voter and not _fp_state(slot)
+    return voter and (not _fp_state(slot) or fp_knn_metric_word(slot[].metric) == FP_MINMAX)
 
 
 def _coded_classes(slot: _SlotPtr):
@@ -1380,13 +1381,21 @@ def _fp_fit_rows(slot: _SlotPtr, call: _CallPtr, estimator: String) raises:
     var metric = fp_knn_metric_word(slot[].metric)
     fp_admit_run(XnDriver(call[].route.second.call), FpRows(fx.address, fx.address, fx.rows, fx.rows, fx.width,
                  metric), estimator)
-    var bytes = fx.rows * fx.width * (4 if metric == FP_MINMAX else 1)
     _release_index(slot)
-    slot[].points = List[Float32](length=max((bytes + 3) // 4, 1), fill=Float32(0.0))
-    unsafe_memcpy(dest=_U8P(unsafe_from_address=Int(slot[].points.unsafe_ptr())),
-                  src=_U8P(unsafe_from_address=fx.address), count=bytes)
-    _ = len(fx.held)  # read by the copy above
-    slot[].points_addr = Int(slot[].points.unsafe_ptr())
+    if fx.address < 0:
+        # (lane w1144) MinMax counts in a slot, tested there above: the state's copy is a slot too, which every search reads
+        # as it reads host rows, and which comes home for a save or a by-name read alone (`_kept_before`)
+        if slot[].kept_x < 0:  # (a supervised fit made it already, with its targets')
+            _kept_fit(slot, call)
+        slot[].points = List[Float32]()
+        slot[].points_addr = fold_x_word(slot[].kept_x)
+    else:
+        var bytes = fx.rows * fx.width * (4 if metric == FP_MINMAX else 1)
+        slot[].points = List[Float32](length=max((bytes + 3) // 4, 1), fill=Float32(0.0))
+        unsafe_memcpy(dest=_U8P(unsafe_from_address=Int(slot[].points.unsafe_ptr())),
+                      src=_U8P(unsafe_from_address=fx.address), count=bytes)
+        _ = len(fx.held)  # read by the copy above
+        slot[].points_addr = Int(slot[].points.unsafe_ptr())
     slot[].fold_base = 0
     slot[].fold_base_rows = 0
     slot[].fold_rows = List[Int64]()
@@ -1415,11 +1424,11 @@ def _fp_vote(slot: _SlotPtr, call: _CallPtr, estimator: String, labels: Int, pro
     """THE MEMBER FORM's fingerprint predict / predict_proba: the search, then
     the neighbors table's vote on those neighbours over the state's targets (the regressor's mean into
     `regress_dst`, n x outputs; the classifier's labels / probabilities, the class set the state's `uniq`, the counts
-    its `counts`). The neighbour buffers are this call's, as the door's; a tree's, on a GPU route, two slots of this call's
-    own, which the vote reads there (lane w1144: they came home and went up again)."""
+    its `counts`). The neighbour buffers are this call's, as the door's; on a GPU route two slots of this call's own, which
+    the vote reads there, a tree's neighbours and a fingerprint's (lane w1144: they came home and went up again)."""
     var nq = call[].x.rows
     var k = slot[].k
-    if not slot[].fp and nq > 0 and k > 0 and member_handoff_route(call[].route):
+    if nq > 0 and k > 0 and member_handoff_route(call[].route):
         var near = MemberLeft(member_handoff_new(call[].route, nq, k))
         var numbers = MemberLeft(member_handoff_new(call[].route, nq, k, MEMBER_I32))
         _given_vote(slot, call, estimator, member_x_word(near.slot.view()), member_x_word(numbers.slot.view()), nq, k,
@@ -1474,6 +1483,7 @@ def _fit_points(slot: _SlotPtr, call: _CallPtr) raises:
         # the fingerprint metrics (lane parity-large-a): one owned copy of the admitted rows
         slot[].fitted = False
         slot[].targets_addr = 0
+        _kept_drop(slot)  # (a fit before this one that was given its rows in a slot)
         _fp_fit_rows(slot, call, estimator)
         _search_fit(slot, call, True)  # execution_ is unset by this fit too, and leaf_size taken
         slot[].fitted = True
@@ -2525,8 +2535,8 @@ def _member_family_outputs(slot: _SlotPtr, call: _CallPtr) raises:
 
 def _seeks_there(slot: _SlotPtr) -> Bool:
     """Whether kneighbors of this state reads its queries in a slot and leaves its answers in two (lane w1132c): every search
-    but a fingerprint metric's, whose queries are packed words of the caller's."""
-    return slot[].kind <= 2 and not _fp_state(slot)
+    but Tanimoto's, whose queries are packed bits of the caller's (lane w1144: MinMax's are numbers)."""
+    return slot[].kind <= 2 and (not _fp_state(slot) or fp_knn_metric_word(slot[].metric) == FP_MINMAX)
 
 
 def _knn_self_k_admit(k: Int, rows: Int) raises:
@@ -2930,9 +2940,13 @@ def _member_graph_transform(slot: _SlotPtr, call: _CallPtr) raises:
 
 def _fp_kneighbors(slot: _SlotPtr, call: _CallPtr, estimator: String, k: Int, return_distance: Bool) raises:
     """`_member_kneighbors` of a fingerprint-metric state (lane parity-large-a): the search, its int32 ids
-    widened into the caller's int64 ids; the distances into `dst` (or this call's scratch under return_distance=False)."""
+    widened into the caller's int64 ids; the distances into `dst` (or this call's scratch under return_distance=False).
+    (lane w1144) Both outputs in slots, as `_member_kneighbors_x` leaves them: the ids there are 32-bit."""
     var nq = call[].x.rows
-    if not call[].y.dense_host(MEMBER_I64) or call[].y.rows != nq or call[].y.cols != k:
+    var there = call[].y.data < 0
+    if there and call[].dst.data >= 0:
+        raise Error("TypeError: a " + estimator + " member leaves kneighbors' ids in a slot beside the distances in one")
+    if not call[].y.dense_host(MEMBER_I32 if there else MEMBER_I64) or call[].y.rows != nq or call[].y.cols != k:
         raise Error("ValueError: kneighbors writes its indices into the second output, int64 n_queries x n_neighbors ("
             + String(nq) + " x " + String(k) + ")")
     var scratch = List[Float32]()
@@ -2947,9 +2961,10 @@ def _fp_kneighbors(slot: _SlotPtr, call: _CallPtr, estimator: String, k: Int, re
     else:
         scratch = List[Float32](length=max(nq * k, 1), fill=Float32(0.0))
         distances = Int(scratch.unsafe_ptr())
-    var ids = List[Int32](length=max(nq * k, 1), fill=Int32(0))
-    _ = _fp_neighbors(slot, call, estimator, k, distances, Int(ids.unsafe_ptr()))
-    radius_widen_run(Int(ids.unsafe_ptr()), call[].y.data, nq * k)
+    var ids = List[Int32](length=1 if there else max(nq * k, 1), fill=Int32(0))
+    _ = _fp_neighbors(slot, call, estimator, k, distances, call[].y.data if there else Int(ids.unsafe_ptr()))
+    if not there:
+        radius_widen_run(Int(ids.unsafe_ptr()), call[].y.data, nq * k)
     _ = len(ids)
     _ = len(scratch)  # written through `distances` above
     slot[].report_tile = -1

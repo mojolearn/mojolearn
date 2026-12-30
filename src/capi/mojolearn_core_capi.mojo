@@ -394,9 +394,10 @@ from core.member_families import (
 )
 from core.member_host_door import member_host_mask
 # lane w1144: `_fit_answer_there`, `_member_reads_inside`
-from core.member_abi import MEMBER_FIT_OUTPUT_SLOT
+from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_FIT_OUTPUT_SLOT
 from core.member_device_io import member_device_dst
-from core.member_families import MEMBER_FAMILY_GRAPH, MEMBER_FAMILY_HDBSCAN, MEMBER_FAMILY_TSNE, MEMBER_FAMILY_XNEIGHBORS
+from core.member_families import MEMBER_FAMILY_GRAPH, MEMBER_FAMILY_HDBSCAN, MEMBER_FAMILY_NEIGHBORS, MEMBER_FAMILY_TSNE
+from core.member_families import MEMBER_FAMILY_XNEIGHBORS
 from core.interchange_out import (
     result_export_dlpack, result_export_arrow, lend_dlpack, lend_arrow, release_arrow_structs,
 )
@@ -10323,7 +10324,10 @@ def _member_reads_inside(family: Int, state: Int, op: Int, query: Int, reads: In
                          or family == MEMBER_FAMILY_XDECOMP)  # (whose inverse_transform reads a slot as the transform does)
             var mask = member_host_mask(entry[].plan, entry[].state)
             if ((query >= 0 and (mask & MEMBER_DEVICE_X_QUERY) == 0)
-                    or (fits and (mask & MEMBER_X_FP_WORDS) != 0)):  # (lane w1090: a fingerprint's bits are packed on the host)
+                    # (lane w1090: a fingerprint's bits are packed on the host; lane w1144: a neighbour estimator's MinMax
+                    # counts are numbers, and its kind says that it reads them)
+                    or (fits and (mask & MEMBER_X_FP_WORDS) != 0
+                        and (family != MEMBER_FAMILY_NEIGHBORS or (mask & MEMBER_DEVICE_X_FIT) == 0))):
                 return CAPI_OK
             # (an inverse_transform reads its input as the transform does: one bit for both)
             # (lane w1132c: and a Gaussian process's predict_std as its predict, one query)
