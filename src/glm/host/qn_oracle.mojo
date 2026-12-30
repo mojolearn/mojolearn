@@ -130,6 +130,7 @@ the core verify (core/schema/verify_lanes*.json; the old tools/identity_break.py
 lane is at 838ad63a2e) on the logistic lane is the measurement.
 """
 from std.math import sqrt
+from std.memory import ArcPointer
 
 from checks.numerics import ftz, identical_mul_add
 from core.lbfgs_words import (
@@ -156,7 +157,7 @@ from glm.impl.linear_model.qn import (
     qn_loss_words,
 )
 from core.strided_walk import strided_ftz_sum
-from glm.host.qn_sparse_host import HostQnSparseX, host_sparse_add_bias
+from glm.host.qn_sparse_host import HostQnX, host_sparse_add_bias
 
 
 #: QN_TILED (`glm/impl/qn/glm_base.mojo`): the `C == 1` objective's loss
@@ -300,8 +301,9 @@ comptime HOST_SOFTMAX_MAX_SEED = Float32(-1e9)
 struct HostGLM[SP: Bool = False](Movable):
     """`GLMWithData`: a one-target loss (`loss`, with `svr_eps` for the
     two SVR losses) at `C == 1`, or the softmax loss at `C > 1`; the data,
-    the dims, `l2`, and the `z` and `loss_terms` scratch. `SP`: X is the
-    sparse operand `sparse` (glm/host/qn_sparse_host.mojo) and `x` empty."""
+    the dims, `l2`, and the `z` and `loss_terms` scratch. `x`: the fit's X
+    (glm/host/qn_sparse_host.mojo), read only, which the machines of a
+    one-vs-rest fit share; `SP`: it is the sparse operand."""
 
     var n_rows: Int
     var d: Int
@@ -316,19 +318,17 @@ struct HostGLM[SP: Bool = False](Movable):
     var l2: Float32
     var loss: Int
     var loss_words: QNLossWords
-    var x: List[Float32]
+    var x: ArcPointer[HostQnX]
     var y: List[Float32]
     var z: List[Float32]
     var loss_terms: List[Float32]
     #: per-row sample weights (lane sk-kernels); empty when unweighted
     var sw: List[Float32]
     var n_evals: Int
-    #: the sparse X of an `SP` objective (None in a dense one)
-    var sparse: Optional[HostQnSparseX]
 
     def __init__(
         out self,
-        var x: List[Float32],
+        x: ArcPointer[HostQnX],
         var y: List[Float32],
         n_rows: Int,
         d: Int,
@@ -338,9 +338,7 @@ struct HostGLM[SP: Bool = False](Movable):
         loss: Int = QN_LOSS_LOGISTIC,
         svr_eps: Float32 = Float32(0.0),
         intercept_scaling: Float32 = Float32(0.0),
-        var sparse: Optional[HostQnSparseX] = None,
     ):
-        self.sparse = sparse^
         self.n_rows = n_rows
         self.d = d
         self.c = n_targets
@@ -353,7 +351,7 @@ struct HostGLM[SP: Bool = False](Movable):
         self.l2 = l2
         self.loss = loss
         self.loss_words = qn_loss_words(svr_eps)
-        self.x = x^
+        self.x = x.copy()
         self.y = y^
         self.z = List[Float32](length=n_rows * n_targets, fill=Float32(0.0))
         self.loss_terms = List[Float32](length=n_rows, fill=Float32(0.0))
@@ -367,24 +365,25 @@ struct HostGLM[SP: Bool = False](Movable):
         `add_bias_multi_kernel`: the bias word times `bias_scale`, one
         rounding, which at 1 is the exact `z + b`) is added here."""
         comptime if Self.SP:
-            self.sparse.value().forward(w, self.z, self.c)
+            self.x[].sparse.value().forward(w, self.z, self.c)
             if self.fit_intercept:
                 host_sparse_add_bias(self.z, w, self.n_rows, self.d, self.c, self.bias_scale)
             return
         var C = self.c
         var scale = self.bias_scale
         var plain = self.fit_intercept and scale == Float32(1.0)
+        ref words = self.x[].dense
         if C > 1:
-            self.z = host_qn_decision_multi(self.x, w, self.n_rows, self.d, C, plain)
+            self.z = host_qn_decision_multi(words, w, self.n_rows, self.d, C, plain)
         elif self.n_rows * self.d < (1 << 19):
             for i in range(self.n_rows):
-                self.z[i] = host_pinned_cell(self.x, i * self.d, w, 0, self.d)
+                self.z[i] = host_pinned_cell(words, i * self.d, w, 0, self.d)
             if plain:
                 var b = w[self.d]
                 for i in range(self.n_rows):
                     self.z[i] = ftz(self.z[i] + b)
         else:
-            self.z = host_qn_decision(self.x, w, self.n_rows, self.d, plain)
+            self.z = host_qn_decision(words, w, self.n_rows, self.d, plain)
         if plain or not self.fit_intercept:
             return
         if C == 1:
@@ -486,7 +485,7 @@ struct HostGLM[SP: Bool = False](Movable):
             # `linear_bwd_sparse`: the CSC products, the same epilogue and bias means
             var words = self.c * self.d
             var product = List[Float32](length=words, fill=Float32(0.0))
-            self.sparse.value().gradient(self.z, product, self.c)
+            self.x[].sparse.value().gradient(self.z, product, self.c)
             for b in range(words):
                 var scaled = ftz(alpha * product[b])
                 g[b] = scaled if set_zero else ftz(scaled + g[b])
@@ -512,7 +511,7 @@ struct HostGLM[SP: Bool = False](Movable):
                 var tpart = List[Float32](length=tiles * cd, fill=Float32(0.0))
                 var tacc = List[Float32](length=cd, fill=Float32(0.0))
                 var tap = host_list_ptr(tacc)
-                var txp = host_list_ptr(self.x)
+                var txp = host_list_ptr(self.x[].dense)
                 for k in range(tiles):
                     for i in range(cd):
                         tacc[i] = Float32(0.0)
@@ -541,7 +540,7 @@ struct HostGLM[SP: Bool = False](Movable):
             # same order, in one pass over the rows.
             var part = List[Float32](length=STATS_TPB * cd, fill=Float32(0.0))
             var pp = host_list_ptr(part)
-            var xp = host_list_ptr(self.x)
+            var xp = host_list_ptr(self.x[].dense)
             for r in range(n):
                 var t = r % STATS_TPB
                 for cc in range(C):
@@ -568,7 +567,7 @@ struct HostGLM[SP: Bool = False](Movable):
         # the tile order with QN_TILED on (the device's tiled objective) and
         # off (`linear_bwd`'s `qntm_tiled_into`, lane debt-block-per-n
         # 2026-10-21; the STATS_TPB-chain `host_xty` order is retired here)
-        var xt = host_qnt_xty(self.x, self.z, n, self.d)
+        var xt = host_qnt_xty(self.x[].dense, self.z, n, self.d)
         for j in range(self.d):
             var st = ftz(alpha * xt[j])
             if set_zero:
@@ -1036,7 +1035,7 @@ struct HostQNFit(Copyable, Movable):
 
 
 def host_qn_fit(
-    var x: List[Float32],
+    x: ArcPointer[HostQnX],
     var y: List[Float32],
     n_rows: Int,
     n_features: Int,
@@ -1058,12 +1057,10 @@ def host_qn_fit(
     warm: Bool = False,
     history: Int = 0,
     intercept_scaling: Float64 = 0.0,
-    csr: Int = 0,
 ) raises -> HostQNFit:
     """`qn_fit_host` then `qn_fit_x` and `qn_fit` (module docstring).
-    `csr`: the address of a CSR block, which is X (`x` is then empty and not
-    read); 0: the dense `x`.
-    `x`, `y` and `sw` are taken, not copied: the objective holds them.
+    `x`: the fit's X, dense or sparse, read only: several fits may run over
+    one at once. `y` and `sw` are taken, not copied: the objective holds them.
     `intercept_scaling`: QNParams.intercept_scaling (0: no penalty on the
     intercept).
     `coef` is resized to `n_param` and zero-initialized here as
@@ -1129,18 +1126,16 @@ def host_qn_fit(
     var param = LBFGSParam.from_params(
         grad_tol, change_tol, max_iter, linesearch_max_iter, lbfgs_memory
     )
-    if csr != 0:
-        var held = HostQnSparseX(csr, n_rows, n_features)
-        held.transpose()
+    if x[].sparse:
         var s = HostGLM[True](
-            x^, y^, n_rows, n_features, fit_intercept, l2, n_targets,
-            loss, Float32(svr_eps), Float32(intercept_scaling), Optional[HostQnSparseX](held^),
+            x, y^, n_rows, n_features, fit_intercept, l2, n_targets,
+            loss, Float32(svr_eps), Float32(intercept_scaling),
         )
         if has_sample_weight:
             s.sw = sw^
         return _host_qn_solve(param, s, l1, coef, n_param, history)
     var f = HostGLM[False](
-        x^, y^, n_rows, n_features, fit_intercept, l2, n_targets,
+        x, y^, n_rows, n_features, fit_intercept, l2, n_targets,
         loss, Float32(svr_eps), Float32(intercept_scaling),
     )
     if has_sample_weight:

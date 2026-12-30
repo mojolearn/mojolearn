@@ -1,8 +1,8 @@
 diff --git a/x_linear/ridge_host.mojo b/x_linear/ridge_host.mojo
 --- a/x_linear/ridge_host.mojo
 +++ b/x_linear/ridge_host.mojo
-@@ -225,5 +225,5 @@
-                     lo3 += FOLD_BLOCK
+@@ -425,5 +425,5 @@
+                     e_t = fa(e_t, ld(part_at, tt * blocks + b))
                  e_t = fd(e_t, i2f(n))
                  comptime if PER_TARGET:
 -                    ridge_take_target(tt, a, e_t, True, fw, ridge_rhs_at(rhs, rx, d, tt), xm, ym, d, t_n, fi, res, pt)

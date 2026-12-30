@@ -10,6 +10,7 @@ pure move, no bit change)."""
 from core.classical_identical_controls.linear_controls import ENETCV_FOLD_BLOCKS
 from x_linear.enetcv_blocks import fb_host_words
 from x_decomp.ops import FP, IP, c1_code_targets_row
+from core.host_column import host_items
 from core.host_parallel import host_parallelize
 from core.host_finite_scan import host_all_finite_f32
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
@@ -191,8 +192,7 @@ def x_linear_fit_host(
     if a == ALGO_LOGCV:
         var ny = dims[3]
         ycopy = List[Float32](length=max(ny, 1), fill=Float32(0))
-        for i in range(ny):
-            ycopy[i] = y.unsafe_load(i)
+        unsafe_memcpy(dest=ycopy.unsafe_ptr(), src=y, count=ny)
         y = FP(unsafe_from_address=Int(ycopy.unsafe_ptr()))
         # an explicit cv's fold ids came in y (ip[6] = 1): kept as sent
         if not lcv_caller_folds(n_ip, Int(ipl[6]) if n_ip > 6 else 0):
@@ -206,11 +206,13 @@ def x_linear_fit_host(
         ycopy = List[Float32](length=n * t_c + (n if has_sw else 0), fill=Float32(0))
         var yi = IP(unsafe_from_address=Int(y))
         var yc = FP(unsafe_from_address=Int(ycopy.unsafe_ptr()))
-        for i in range(n):
+
+        def coded(i: Int) {imm yi, imm yc, imm t_c}:
             c1_code_targets_row(yi, i, t_c, yc)
+
+        host_items(coded, n, 2 * n * t_c)
         if has_sw:
-            for i in range(n):
-                ycopy[n * t_c + i] = y.unsafe_load(n + i)
+            unsafe_memcpy(dest=ycopy.unsafe_ptr().unsafe_offset(n * t_c), src=y.unsafe_offset(n), count=n)
         y = FP(unsafe_from_address=Int(ycopy.unsafe_ptr()))
     if a == ALGO_LARS and n_fp > LARS_FP_JITTER and fpl[LARS_FP_JITTER] > 0:  # (0: a request with eps only)
         # lane w706: `jitter`, the device's kernel body (x_linear/lars.mojo `lars_jitter_row`) over a copy of the
@@ -221,7 +223,7 @@ def x_linear_fit_host(
         y = FP(unsafe_from_address=Int(ycopy.unsafe_ptr()))
         var bound = fpl[LARS_FP_JITTER]
         var seed = ipl[LARS_IP_SEED].cast[DType.uint32]()
-        var tasks = host_predict_task_count_work(n, n)
+        var tasks = host_predict_task_count_work(n, 64 * n)  # a counter-based draw of ten rounds a row
         var chunk = host_predict_chunk(n, tasks)
 
         def noise(worker: Int) {imm chunk, imm n, imm y, imm bound, imm seed}:
@@ -349,7 +351,7 @@ def _hits_weights_host(s: FP, truth: FP, n: Int, k: Int, strict: Int, below: Int
     var m_at = n * k
     var s_at = m_at + n
     var labels = max(k, max(below, above) + 1)
-    var tasks = host_predict_task_count_work(nb, n)
+    var tasks = host_predict_task_count_work(nb, n * (2 * k + 64))  # a row: its code, then two binary64 sums in integers
     var chunk = host_predict_chunk(nb, tasks)
 
     def leaves(worker: Int) {imm chunk, imm nb, imm n, imm s, imm truth, imm k, imm strict, imm below, imm above,
@@ -440,14 +442,19 @@ def x_linear_coded_xty_host(x_addr: Int, codes_addr: Int, n: Int, d: Int, cols: 
 def x_linear_decision_host(
     x_addr: Int, wb_addr: Int, n: Int, d: Int, k: Int, link: Int, out_addr: Int
 ) raises -> Int:
-    """n x k decision cells (`decision_one`) into out. Returns n * k."""
+    """n x k decision cells (`decision_one`) into out, rows split across the workers (a cell is a function of its own row
+    and the block, so the split moves no bit). Returns n * k."""
     if n < 0 or d < 0 or k <= 0:
         raise Error("x_linear: positive dimensions required")
     var x = _fp(x_addr)
     var wb = _fp(wb_addr)
     var out = _fp(out_addr)
-    for t in range(n * k):
-        out.unsafe_store(t, decision_one(x, t // k, d, wb, t % k, link))
+
+    def rows(i: Int) {imm x, imm wb, imm out, imm d, imm k, imm link}:
+        for c in range(k):  # small-loop(one row's decision rows)
+            out.unsafe_store(i * k + c, decision_one(x, i, d, wb, c, link))
+
+    host_items(rows, n, n * k * (2 * d + (4 if link == LINK_IDENTITY else 32)))
     return n * k
 
 
@@ -562,7 +569,7 @@ def x_linear_decision_codes_host(
     x_addr: Int, wb_addr: Int, n: Int, d: Int, k: Int, link: Int,
     strict: Int, below: Int, above: Int, out_addr: Int,
 ) raises -> Int:
-    """The same `decision_one` cells, then `decision_code_row` per row. Returns n."""
+    """The same `decision_one` cells, then `decision_code_row` per row, rows split across the workers. Returns n."""
     if n < 0 or d < 0 or k <= 0:
         raise Error("x_linear: positive dimensions required")
     var x = _fp(x_addr)
@@ -570,9 +577,12 @@ def x_linear_decision_codes_host(
     var out = IP(unsafe_from_address=out_addr)
     var s = List[Float32](length=max(n * k, 1), fill=Float32(0))
     var sp = s.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    for t in range(n * k):
-        sp.unsafe_store(t, decision_one(x, t // k, d, wb, t % k, link))
-    for i in range(n):
+
+    def rows(i: Int) {imm x, imm wb, imm out, imm sp, imm d, imm k, imm link, imm strict, imm below, imm above}:
+        for c in range(k):  # small-loop(one row's decision rows)
+            sp.unsafe_store(i * k + c, decision_one(x, i, d, wb, c, link))
         out.unsafe_store(i, decision_code_row(sp, i, k, strict, below, above))
+
+    host_items(rows, n, n * k * (2 * d + (4 if link == LINK_IDENTITY else 32)))
     _ = s^
     return n
