@@ -1,20 +1,20 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE HOLD-OUT SPLIT OF CLASS CODES THAT LIE IN A DEVICE SLOT (lane w1090e wrote it for the SGD family, x_linear/
-sgd_member.mojo; lane w1108 moved it here unchanged for the MLPs, training/mlp_member.mojo): core/holdout_split.mojo's
+sgd_member.mojo; lane w1108 moved it here unchanged for the MLPs, training/mlp_member.mojo): model_selection/holdout_split.mojo's
 split with no code on the host. No state."""
 from std.memory import bitcast
 from core.device_route import DeviceRoute
-from core.holdout_split import holdout_codes_words, holdout_draw, holdout_quota, holdout_sizes_check
 from core.member_abi import MEMBER_I32
 from core.member_device_io import (
     MemberHandoff, member_handoff_adopt, member_handoff_class_counts, member_handoff_class_rows, member_handoff_free,
     member_handoff_input, member_handoff_part, member_handoff_rows, member_word_view,
 )
+from model_selection.holdout_split import holdout_codes_words, holdout_draw, holdout_quota, holdout_sizes_check
 
 
 def holdout_mask_there(route: DeviceRoute, word: Int, n: Int, n_val: Int, k: Int, seed: UInt64) raises -> List[UInt8]:
-    """core/holdout_split.mojo `holdout_mask` of a classifier whose n int32 codes of k classes lie in a slot (`word`, THE
+    """model_selection/holdout_split.mojo `holdout_mask` of a classifier whose n int32 codes of k classes lie in a slot (`word`, THE
     FOLD X WORD of it): the same refusals in the same order, the same draw, the same rows held out, with no code on the
     host. The classes' rows are counted where they lie (k integers home: their quotas); the draw reads no label
     (`holdout_draw`); the codes are gathered in the drawn order on the device, and for each class the rows of that class in

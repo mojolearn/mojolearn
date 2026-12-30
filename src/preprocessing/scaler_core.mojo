@@ -35,14 +35,10 @@ from preprocessing.scaler_fit_impl import (
     scaler_feature_indices, scaler_fill,
 )
 from core.transport_abi import XP_RUN, XP_RUN_RANGES
+# How a fit publishes n_samples_seen_ (the scaler members and the native checks import the kinds through this file).
+from preprocessing.scaler_seen import SCALER_SEEN_INT, SCALER_SEEN_FLOAT, SCALER_SEEN_INT_ROW, SCALER_SEEN_FLOAT_ROW
 
 comptime F32P = MutPointer[Float32, MutUntrackedOrigin]
-
-# How a fit publishes n_samples_seen_.
-comptime SCALER_SEEN_INT = 0        # one native int (seen_scalar)
-comptime SCALER_SEEN_FLOAT = 1      # one native float (seen_scalar)
-comptime SCALER_SEEN_INT_ROW = 2    # an int64 row of d (seen, Float32 words narrowed at PACK)
-comptime SCALER_SEEN_FLOAT_ROW = 3  # a float32 row of d (seen)
 
 
 trait ScalerCalls:

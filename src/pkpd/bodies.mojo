@@ -16,9 +16,9 @@ no struct holding a pointer.
 # re-exported here for this package's importers and the stats library's (nlme, pharmadev, optimize). A module another
 # library compiles imports core/pinned_scalar.mojo itself, never this file.
 from core.pinned_scalar import (
-    pk_m, pk_q, pk_a, pk_s, pk_fma, pk_exp, pk_log, pk_sqrt, pk_pow, pk_inf, pk_finite, pk_abs, pk_max, pk_min,
-    PK_LN2, pk_log2, pk_ceil, pk_ulp_next, pk_one_minus_exp, pk_acos, pk_cos,
+    pk_m, pk_q, pk_a, pk_s, pk_fma, pk_exp, pk_log, pk_sqrt, pk_pow, pk_inf, pk_finite, pk_abs, pk_max, pk_min, pk_cos,
 )
+from pkpd.scalar_steps import PK_LN2, pk_log2, pk_ceil, pk_ulp_next, pk_one_minus_exp, pk_acos
 
 comptime FPtr = MutPointer[Float32, MutAnyOrigin]
 comptime IPtr = MutPointer[Int32, MutAnyOrigin]

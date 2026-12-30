@@ -144,7 +144,8 @@ def op_var_logdet(t: Int, a: Args):
         return
     for j in range(K):  # the model's variables
         st(a.p1, j, ld(a.p0, j * K + j))
-    st(a.p2, 0, logdet_serial(a.p1, K))
+    # (first compile check, 2026-12-30) the fold takes a pointer of any origin; a.p1 is the kernel's untracked one
+    st(a.p2, 0, logdet_serial(MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(a.p1)), K))
 
 
 def op_rowscale(t: Int, a: Args):

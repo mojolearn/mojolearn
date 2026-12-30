@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """BLOCKS OF ONE ROW COUNT PUT SIDE BY SIDE AS ONE CSR, ON THE DEVICE (lane w1108): a FeatureUnion's or a
-ColumnTransformer's sparse answer (core/csr_join.mojo `csr_join_slots`). A part is a CSR in three hand-off slots, or the
+ColumnTransformer's sparse answer (ensemble/csr_join.mojo `csr_join_slots`). A part is a CSR in three hand-off slots, or the
 dense float32 rows of one slot, whose words that are not zero are its entries. Row i of the answer is row i of each part in
 turn, a part's columns moved right by the columns before it, so each row's columns stay ascending. No part is made dense and
-none comes home. The host form is core/csr_join.mojo `csr_join_host`, whose words these are.
+none comes home. The host form is ensemble/csr_join.mojo `csr_join_host`, whose words these are.
 
 A part's `weight` multiplies its values: one float32 product a value, core/device_store.mojo `_store_cols_kernel`'s. A
 stored value stays stored whatever the product is; a dense word is an entry when its product is not zero.

@@ -1,6 +1,6 @@
-diff --git a/core/holdout_split.mojo b/core/holdout_split.mojo
---- a/core/holdout_split.mojo
-+++ b/core/holdout_split.mojo
+diff --git a/model_selection/holdout_split.mojo b/model_selection/holdout_split.mojo
+--- a/model_selection/holdout_split.mojo
++++ b/model_selection/holdout_split.mojo
 @@ -96,7 +96,7 @@ def holdout_mask(rows: Int, n_val: Int, codes: Int, classes: Int, seed: UInt64)
      var order = List[Int](length=rows, fill=0)
      for i in range(rows):  # native data loop (the identity order, one write per row)

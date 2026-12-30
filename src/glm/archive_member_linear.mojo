@@ -9,10 +9,9 @@ calls -> core/archive_member_common.mojo `ArchiveLoad`). Formats here:
                          glm/native_archive_linear.mojo `native_linear_archive_plan`)
   mojolearn-cd-1         ElasticNet, Lasso
   mojolearn-logistic-1   LogisticRegression
-  mojolearn-cholesky-1   Cholesky (core/native_archive_cholesky.mojo)
 
 Each save reads the state's exported blocks in place and its NEW words; each load the reader's plan. Once per save or
-load; nothing per row.
+load; nothing per row. Imports layouts only, never a fit.
 """
 from std.memory import bitcast
 from core.native_archive_read import NativeArchiveDecoded
@@ -37,10 +36,6 @@ from preprocessing.native_archive_minmax import (
 )
 from glm.linear_model_state import linear_factor_rows  # audit w1107a
 from glm.native_archive_linear import native_linear_archive_plan
-from cholesky.native_archive_cholesky import (
-    NativeCholeskyArchiveSaved, native_cholesky_archive_plan, native_cholesky_archive_error,
-    native_cholesky_archive_members,
-)
 from core.member_abi import (
     MemberPlan, MemberMatrix, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_COEF, MEMBER_F32, MEMBER_F64,
     MEMBER_I64,
@@ -49,8 +44,7 @@ from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import SCHEMA_VALUE_NONE, SCHEMA_VALUE_INT, SCHEMA_VALUE_TEXT, SchemaValue
 from core.member_schema_types import SCHEMA_VALUE_ARRAY  # lane w732: a Gram matrix given as precompute
 from core.member_lent import lent_len, lent_f64_ptr  # its words read where they are
-from core.member_schema_text import schema_repr_text
-from preprocessing.scaler_core import SCALER_SEEN_INT, SCALER_SEEN_FLOAT, SCALER_SEEN_INT_ROW, SCALER_SEEN_FLOAT_ROW
+from preprocessing.scaler_seen import SCALER_SEEN_INT, SCALER_SEEN_FLOAT, SCALER_SEEN_INT_ROW, SCALER_SEEN_FLOAT_ROW
 from core.archive_member_common import (
     ArchiveLoad, ArchiveBlock, archive_block, archive_view_member, archive_named_value, archive_word,
     archive_word_int, archive_is_fast, archive_f64_at, archive_fitted, archive_c_refusal, archive_c_ancestry,
@@ -576,46 +570,4 @@ def archive_load_logistic(members: List[NativeArchiveDecoded]) raises -> Archive
     load.classes = count
     archive_load_classes(load, members[plan.blocks[0]])
     load.fitted_shape(nf, 1, count)
-    return load^
-
-
-# ---- Cholesky (`mojolearn-cholesky-1`; bindings/archive_schema_native_door.mojo `_cholesky_archive_save`) ----
-#
-# The member (cholesky/cholesky_member.mojo): NEW words [1] 1 when jitter is given (0: None), [3] the jitter; blocks
-# SCALARS float64 [n, info_, nb_, logdet, jitter_], FAMILY float32 n x n (L_).
-
-def archive_save_cholesky(plan: MemberPlan, record: MemberSchemaRecord, state: Int) raises -> List[NativeArchiveMember]:
-    archive_fitted(plan, state, String("RuntimeError: mojolearn Cholesky: call fit before save"))
-    var est = record.name.copy()
-    var scalars = archive_block(plan, state, MEMBER_BLOCK_SCALARS, est)
-    var factor = archive_block(plan, state, MEMBER_BLOCK_FAMILY, est)
-    var saved = NativeCholeskyArchiveSaved()
-    saved.mode = _mode_text(plan)
-    saved.n = Int(archive_f64_at(scalars, 0, est))
-    saved.info = Int(archive_f64_at(scalars, 1, est))
-    saved.nb = Int(archive_f64_at(scalars, 2, est))
-    saved.logdet = archive_f64_at(scalars, 3, est)
-    saved.jitter = archive_f64_at(scalars, 4, est)
-    var jitter = archive_named_value(record, String("jitter"))
-    saved.jitter_parameter = -1.0 if jitter.kind == SCHEMA_VALUE_NONE else jitter.number
-    var member = archive_view_member(String("L"), factor, [factor.rows, factor.cols])
-    return native_cholesky_archive_members(member^, saved)
-
-
-def archive_load_cholesky(members: List[NativeArchiveDecoded]) raises -> ArchiveLoad:
-    var saved = archive_saved_text(members, String("estimator"))
-    if saved != "Cholesky":
-        raise Error("mojolearn: the model bytes were saved by " + saved + ", which mojolearn-cholesky-1 does not hold")
-    var plan = native_cholesky_archive_plan(members, False, 0)
-    if plan.failure != 0:
-        var quoted = String("")
-        if plan.failure == 1:
-            quoted = schema_repr_text(archive_saved_text(members, String("numeric_mode")))
-        raise Error(native_cholesky_archive_error(plan, String("mojolearn: the model bytes"), quoted))
-    var load = ArchiveLoad(saved^)
-    load.mode = _mode_word(plan.mode)
-    load.put(String("jitter"), archive_value_none() if plan.default_jitter else archive_value_float(plan.jitter_parameter))
-    var scalars: List[Float64] = [Float64(plan.n), Float64(plan.info), Float64(plan.nb), plan.logdet, plan.jitter]
-    load.block(archive_block_f64(MEMBER_BLOCK_SCALARS, scalars))
-    load.block(archive_block_of(MEMBER_BLOCK_FAMILY, members[plan.factor], plan.n, plan.n))
     return load^

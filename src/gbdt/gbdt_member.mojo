@@ -128,7 +128,7 @@ widening cast) splits rows or columns over the host workers.
 from std.memory import unsafe_memcpy, bitcast
 from std.math import isfinite
 from checks.numerics import GLOBAL_NUMERIC_MODE, identical_mul64
-from core.holdout_split import holdout_count, holdout_mask
+from model_selection.holdout_split import holdout_count, holdout_mask
 from core.member_class_weight import MEMBER_CW_BALANCED, member_cw_rows  # (lane w1049) class_weight='balanced'
 from core.member_class_weight import member_cw_given_f64  # (lane w1056) a class_weight dict's lent table
 from core.member_abi import MEMBER_CW_GIVEN
@@ -2889,7 +2889,7 @@ def _sk_split_slot(call: _CallPtr, held_out: List[UInt8], n_train: Int, n_eval: 
 def _sk_fit_split[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
     """scikit-learn's early stopping without an eval_set (n_iter_no_change set): ceil(validation_fraction * rows)
     rows set aside (scikit-learn's test_size), drawn from random_state, stratified by class for the classifier (as
-    train_test_split(stratify=y): core/holdout_split.mojo, its refusals too), and the fit
+    train_test_split(stratify=y): model_selection/holdout_split.mojo, its refusals too), and the fit
     run on the other rows with those as its held-out set (the learner's 'Iter' detector reads its loss); the caller's
     views come back after. A weighted fit's held-out rows keep their weights, and their loss is the weighted average
     (scikit-learn's sample_weight_val). The row draw is serial by
@@ -2955,7 +2955,7 @@ def _sk_fit_split[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
     if n_val < 1 or n_val >= rows:
         raise Error("ValueError: validation_fraction=" + String(vfrac) + " sets aside " + String(n_val) + " of "
             + String(rows) + " rows; the training and the validation rows must both be non-empty")
-    # THE HOLD-OUT SPLIT (core/holdout_split.mojo, lane w698: the draw and the per-class counts, one body with the SGD
+    # THE HOLD-OUT SPLIT (model_selection/holdout_split.mojo, lane w698: the draw and the per-class counts, one body with the SGD
     # family and the MLPs). WHY THE COUNTS CHANGED (bits change): scikit-learn's train_test_split(stratify=y) holds out
     # exactly ceil(fraction rows) rows, the training part taking each class's `_approximate_mode` share (its floor, then
     # the largest remainders); the rounded per-class quota this replaces held out another number: class counts 5 and 5 at
@@ -3125,7 +3125,7 @@ def _fit[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
         # decided on the rows the caller gave, before any split
         slot[].early_on = _sk_early(slot, call[].x.rows, call[].eval_x.rows)
         # (lane w1090d; audit w1090da) what reads y on the host: early stopping alone. Its held-out rows are drawn on the
-        # host, class by class in row order (core/holdout_split.mojo), and the learner reads them, X and y, from host
+        # host, class by class in row order (model_selection/holdout_split.mojo), and the learner reads them, X and y, from host
         # words (gbdt/estimator.mojo `eval_xs` / `eval_ys`), as a scorer does its targets. Class weights are made where
         # the codes lie (below), a starting estimator is handed the slot (ensemble/nested_start_entry.mojo `_fit`), and
         # every other fit's targets go from the slot to the trainer. One compare a fit

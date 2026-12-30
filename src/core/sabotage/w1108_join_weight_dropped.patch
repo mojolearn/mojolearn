@@ -1,6 +1,6 @@
-diff --git a/core/csr_join.mojo b/core/csr_join.mojo
---- a/core/csr_join.mojo
-+++ b/core/csr_join.mojo
+diff --git a/ensemble/csr_join.mojo b/ensemble/csr_join.mojo
+--- a/ensemble/csr_join.mojo
++++ b/ensemble/csr_join.mojo
 @@ -108,7 +108,7 @@
      """`_place_part` of a CSR part whose values are `S` words, multiplied by its weight in `P`."""
      var chunk = (rows + tasks - 1) // tasks

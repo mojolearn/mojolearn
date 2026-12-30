@@ -7,7 +7,7 @@ Each fold owns one count, d+1 means, and an augmented centered Gram.
 Training means and moments combine retained fold IDs ascending; no
 full-minus-held-out subtraction and no held-out value enters a training sum.
 """
-from core.kfold_rows import kf_end, kf_start
+from model_selection.kfold_rows import kf_end, kf_start
 from x_decomp.ops import FP, ld, st, fa, fs, fm, fd, fmad, i2f
 
 
