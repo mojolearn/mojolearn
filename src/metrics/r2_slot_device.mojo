@@ -6,6 +6,7 @@ store slot read in place (slot >= 0) or the host words at its address uploaded o
 `MetricInputs`); the kernels are the host-input entry's (metrics/impl/regression_errors.mojo) on the same words, so the same
 bits.
 """
+from metrics.label_pair_admission import metrics_check_rows
 from metrics.slot_inputs import MetricInputs
 from metrics.slot_ops import MS_R2, MS_R2_W
 from metrics.impl.regression_errors import own_r2_score, r2_score, weighted_r2_score
@@ -14,8 +15,7 @@ from metrics.impl.regression_errors import own_r2_score, r2_score, weighted_r2_s
 def r2_slot_value(mut inputs: MetricInputs, op: Int, addrs: List[Int], slots: List[Int], n: Int) raises -> Float64:
     """R^2 (MS_R2: y, y_hat) or weighted R^2 (MS_R2_W: y, y_hat, w) of `n` float32 words per input. The caller keeps
     `inputs` alive past this call (its slot references and uploads outlive the launches)."""
-    if n <= 0:
-        raise Error("ValueError: metrics: n must be positive, got " + String(n))
+    metrics_check_rows(n)
     var ctx = inputs.ctx.copy()
     if op == MS_R2:
         var da = inputs.f32(slots[0], addrs[0], n)

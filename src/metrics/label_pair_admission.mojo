@@ -12,11 +12,16 @@ A leaf module: no imports, so the host oracle can use it without a cycle
 """
 
 
+def metrics_check_rows(n: Int) raises:
+    """A metric is of one row at least."""
+    if n <= 0:
+        raise Error("ValueError: metrics: n must be positive, got " + String(n))
+
+
 def metrics_check_pair(y_true: List[Int32], y_pred: List[Int32], n: Int) raises:
     """Both label arrays must hold at least `n` entries. A short list is a
     read past the end, which is a crash on a good day."""
-    if n <= 0:
-        raise Error("ValueError: metrics: n must be positive, got " + String(n))
+    metrics_check_rows(n)
     if len(y_true) < n or len(y_pred) < n:
         raise Error(
             "ValueError: metrics: labels_true holds " + String(len(y_true))
@@ -27,8 +32,7 @@ def metrics_check_pair(y_true: List[Int32], y_pred: List[Int32], n: Int) raises:
 
 def metrics_check_float_pair(a: List[Float32], b: List[Float32], n: Int) raises:
     """Both float arrays must hold at least `n` entries."""
-    if n <= 0:
-        raise Error("ValueError: metrics: n must be positive, got " + String(n))
+    metrics_check_rows(n)
     if len(a) < n or len(b) < n:
         raise Error(
             "ValueError: metrics: the two float arrays hold " + String(len(a)) + " and "

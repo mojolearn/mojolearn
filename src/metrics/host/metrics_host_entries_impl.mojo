@@ -10,7 +10,7 @@ same error sentences.
 """
 from std.math import isfinite
 from core.host_finite_scan import host_all_finite_f32, host_all_finite_list
-from metrics.label_pair_admission import metrics_check_pair
+from metrics.label_pair_admission import metrics_check_pair, metrics_check_rows
 
 from metrics.host.classification_oracle import (
     MAX_CONFUSION_CLASSES,
@@ -81,8 +81,7 @@ def check_classification_ptr(
     p: MutPointer[Int32, MutUntrackedOrigin],
     n: Int, k: Int, matrix: Bool,
 ) raises:
-    if n <= 0:
-        raise Error("ValueError: metrics: n must be positive, got " + String(n))
+    metrics_check_rows(n)
     var cap = MAX_CONFUSION_CLASSES if matrix else MAX_PRF_CLASSES
     if n > 2147483647 or k <= 0 or k > cap:
         raise Error("ValueError: classification metrics: count or class allocation bound exceeded")

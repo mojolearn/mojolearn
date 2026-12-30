@@ -33,6 +33,7 @@ from std.memory import bitcast
 
 from core.device_zero import enqueue_fill
 from core.transfer import transfer_upload_ptr
+from metrics.label_pair_admission import metrics_check_rows
 from x_prep.store_slot import X_PREP_STORE, x_prep_ctx
 
 comptime MetricSlotF32 = MutPointer[Float32, MutAnyOrigin]
@@ -103,8 +104,7 @@ struct MetricInputs(Movable):
     def _slot_address(mut self, slot: Int, n: Int) raises -> Int:
         # The slot's buffer reference, checked live and holding >= n words
         # under the store's lock (`DeviceStore._held`), kept for the call.
-        if n < 1:
-            raise Error("ValueError: metrics: n must be positive, got " + String(n))
+        metrics_check_rows(n)
         var buf = X_PREP_STORE.get_or_create_ptr()[]._held(slot, n)
         var address = Int(buf.unsafe_ptr())
         self.held.append(buf^)
