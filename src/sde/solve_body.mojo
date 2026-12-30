@@ -1,0 +1,218 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""ONE PATH of a stochastic differential equation from ts[0] to its last time, forward (`sd_solve`) and its gradient backward
+(`sd_pull_path`): what a device thread or a turn of a host task runs, SP_LAUNCH steps a launch. Where a launch ends changes no
+word: everything a path needs lies in its own workspace and ints.
+
+FIXED STEPS: between two times of ts the caller's dt gives a count of equal steps (sde/sde_entry.mojo), and step i ends on the
+tick from + (i + 1) (to - from) // count, so the last one ends on the time itself.
+
+ADAPTIVE STEPS: one step of s ticks beside two of its halves on the same path, the halves' end kept. The error is the root mean
+square of their difference over atol + rtol max(|y|, |end|); a step is taken when it is at most 1 or the step is the
+shortest allowed; the next length is this one times 0.9 error^(-1 / (p + 1/2)), held to [0.2, 1.4]. A step that was cut to end on a
+time of ts does not shorten the next one. A step refused is tried again on the SAME path (sde/brownian.mojo), so nothing is
+drawn anew.
+
+THE GRADIENT follows the steps the forward pass took, their ends and lengths held as they were: the states are kept, one a
+step (two where a step was halved), and the path is opened again. No state, no allocation."""
+from checks.numerics import _nd_inf, _nd_nan
+from optimize.stepper_field import stepper_args
+from sde.brownian import bm_open, bm_path, bm_tree_words
+from sde.step_body import sd_pull, sd_step
+from sde.words import (
+    IPtr, IS_FLOOR, IS_INSIDE, IS_LEN, IS_REJECTED, IS_ROW, IS_ROWS, IS_SEGMENT, IS_STATE, IS_STEP, IS_TAKEN, IS_TICK,
+    PC_ATOL, PC_POWER, PC_RTOL, SD_DONE, SD_FAILED, SD_FULL, SD_PULLED, SD_RUNNING, SP_ADAPT, SP_ARGS, SP_D, SP_FIRST, SP_HEAD,
+    SP_KEEP, SP_LAUNCH, SP_LEAST, SP_M, SP_NT, SP_PATHS, SdPlace, sd_place, sp,
+)
+
+from usermodel.arith import UF32P, uadd, udiv, umul, upow, usqrt, usub
+
+
+def sd_words(spec: IPtr) -> Int:
+    """The float32 words of one path's workspace."""
+    return sd_place(spec, bm_tree_words(sp(spec, SP_M))).words
+
+
+@always_inline
+def _magnitude(x: Float32) -> Float32:
+    return -x if x < Float32(0) else x
+
+
+@always_inline
+def _error(prm: UF32P, ws: UF32P, P: SdPlace) -> Float32:
+    """The halved step's distance from the undivided one, over the tolerance (module note)."""
+    var total = Float32(0)
+    for i in range(P.d):
+        var from_y = _magnitude(ws[unsafe_offset=P.y + i])
+        var to_y = _magnitude(ws[unsafe_offset=P.both + i])
+        var size = from_y if from_y > to_y else to_y
+        var scale = uadd(prm[unsafe_offset=PC_ATOL], umul(prm[unsafe_offset=PC_RTOL], size))
+        var part = udiv(usub(ws[unsafe_offset=P.whole + i], ws[unsafe_offset=P.both + i]), scale)
+        total = uadd(total, umul(part, part))
+    return usqrt(udiv(total, Float32(Int32(P.d))))
+
+
+@always_inline
+def _factor(prm: UF32P, error: Float32) -> Float32:
+    """What the next step's length is of this one's."""
+    if not (error < _nd_inf()):
+        return Float32(0.2)
+    if error == Float32(0):
+        return Float32(1.4)
+    var wanted = umul(Float32(0.9), upow(error, prm[unsafe_offset=PC_POWER]))
+    if wanted < Float32(0.2):
+        return Float32(0.2)
+    return wanted if wanted < Float32(1.4) else Float32(1.4)
+
+
+@always_inline
+def _keep(ws: UF32P, iw: IPtr, ticks_kept: IPtr, P: SdPlace, src: Int, tick: Int):
+    """One more state of the forward pass, and its tick."""
+    var row = Int(iw[unsafe_offset=IS_ROWS])
+    ticks_kept[unsafe_offset=row] = Int32(tick)
+    for i in range(P.d):
+        ws[unsafe_offset=P.kept + row * P.d + i] = ws[unsafe_offset=src + i]
+    iw[unsafe_offset=IS_ROWS] = Int32(row + 1)
+
+
+def sd_solve(y0: UF32P, prm: UF32P, spec: IPtr, ws: UF32P, iw: IPtr, ticks_kept: IPtr, ys: UF32P, path: Int, start: Bool):
+    """Path `path`'s next SP_LAUNCH steps. y0, `ws`, `iw` and `ticks_kept` (SP_KEEP ints) are the path's own; ys is the
+    whole answer, (times, paths, d)."""
+    var P = sd_place(spec, bm_tree_words(sp(spec, SP_M)))
+    var b = bm_path(spec, P.tree, path)
+    var d = P.d
+    var paths = sp(spec, SP_PATHS)
+    var last =sp(spec, SP_NT) - 1
+    var grid = spec.unsafe_offset(SP_HEAD)
+    var adaptive = sp(spec, SP_ADAPT) != 0
+    var least = sp(spec, SP_LEAST)
+    var most_kept = sp(spec, SP_KEEP)
+    if start:
+        for k in range(IS_LEN):  # small-loop(the path's ints)
+            iw[unsafe_offset=k] = Int32(0)
+        iw[unsafe_offset=IS_STEP] = Int32(sp(spec, SP_FIRST))
+        var args = prm.unsafe_offset(sp(spec, SP_ARGS))
+        stepper_args(ws.unsafe_offset(P.scr_f), d, args, P.k)
+        stepper_args(ws.unsafe_offset(P.scr_g), d, args, P.k)
+        bm_open(b, prm, ws, iw)
+        for i in range(d):
+            ws[unsafe_offset=P.y + i] = y0[unsafe_offset=i]
+            ys[unsafe_offset=path * d + i] = y0[unsafe_offset=i]
+        if most_kept > 0:
+            _keep(ws, iw, ticks_kept, P, P.y, 0)
+    if Int(iw[unsafe_offset=IS_STATE]) != SD_RUNNING:
+        return
+    var tick = Int(iw[unsafe_offset=IS_TICK])
+    var segment = Int(iw[unsafe_offset=IS_SEGMENT])
+    var inside = Int(iw[unsafe_offset=IS_INSIDE])
+    var wanted = Int(iw[unsafe_offset=IS_STEP])
+    var state = SD_RUNNING
+    for _ in range(sp(spec, SP_LAUNCH)):  # driver-loop: over the steps of one launch
+        var goal = sp(grid, segment + 1)
+        var ticks: Int
+        if adaptive:
+            ticks = min(wanted, goal - tick)
+        else:
+            var begin = sp(grid, segment)
+            ticks = begin + ((inside + 1) * (goal - begin)) // sp(grid, last + 1 + segment) - tick
+        var halved = adaptive and ticks > 1
+        if most_kept > 0 and Int(iw[unsafe_offset=IS_ROWS]) + 2 > most_kept + (0 if halved else 1):
+            state = SD_FULL
+            break
+        var middle = ticks // 2
+        for part in range(3 if halved else 1):  # small-loop(the step; then its two halves)
+            var first = tick + (middle if part == 2 else 0)
+            var count = ticks if part == 0 else (middle if part == 1 else ticks - middle)
+            var from_at = P.half if part == 2 else P.y
+            var to_at = P.whole if part == 0 else (P.half if part == 1 else P.both)
+            sd_step(spec, prm, ws, iw, P, b, from_at, first, count, to_at)
+        var ends = P.both if halved else P.whole
+        if halved:
+            var error = _error(prm, ws, P)
+            var next = max(least, Int(umul(_factor(prm, error), Float32(Int32(ticks)))))
+            if not (error <= Float32(1)):
+                if ticks > least:
+                    iw[unsafe_offset=IS_REJECTED] += Int32(1)
+                    wanted = next
+                    continue
+                if not (error < _nd_inf()):
+                    state = SD_FAILED
+                    break
+                iw[unsafe_offset=IS_FLOOR] += Int32(1)
+            wanted = next if ticks == wanted else max(wanted, next)
+        if most_kept > 0:
+            if halved:
+                _keep(ws, iw, ticks_kept, P, P.half, tick + middle)
+            _keep(ws, iw, ticks_kept, P, ends, tick + ticks)
+        for i in range(d):
+            ws[unsafe_offset=P.y + i] = ws[unsafe_offset=ends + i]
+        iw[unsafe_offset=IS_TAKEN] += Int32(1)
+        tick += ticks
+        inside += 1
+        if tick < goal:
+            continue
+        segment += 1
+        inside = 0
+        for i in range(d):
+            ys[unsafe_offset=(segment * paths + path) * d + i] = ws[unsafe_offset=P.y + i]
+        if segment == last:
+            state = SD_DONE
+            break
+    if state == SD_FAILED or state == SD_FULL:
+        for row in range(segment + 1, last + 1):  # driver-loop: over the times the path did not reach
+            for i in range(d):
+                ys[unsafe_offset=(row * paths + path) * d + i] = _nd_nan()
+    iw[unsafe_offset=IS_TICK] = Int32(tick)
+    iw[unsafe_offset=IS_SEGMENT] = Int32(segment)
+    iw[unsafe_offset=IS_INSIDE] = Int32(inside)
+    iw[unsafe_offset=IS_STEP] = Int32(wanted)
+    iw[unsafe_offset=IS_STATE] = Int32(state)
+
+
+def sd_pull_path(prm: UF32P, spec: IPtr, ws: UF32P, iw: IPtr, ticks_kept: IPtr, given: UF32P, y0_bar: UF32P, args_bar: UF32P,
+                 path: Int, start: Bool):
+    """The next SP_LAUNCH steps of path `path` backward, after `sd_solve` has ended with its states kept. `given`: the gradient
+    in the answer, (times, paths, d); y0_bar (d) and args_bar (args' count) are the path's own."""
+    var P = sd_place(spec, bm_tree_words(sp(spec, SP_M)))
+    var b = bm_path(spec, P.tree, path)  # the call's own stream: the noise is the forward pass's
+    var d = P.d
+    var paths = sp(spec, SP_PATHS)
+    var grid =spec.unsafe_offset(SP_HEAD)
+    if start:
+        if Int(iw[unsafe_offset=IS_STATE]) != SD_DONE:  # (a path that failed has no gradient)
+            for i in range(d):
+                y0_bar[unsafe_offset=i] = _nd_nan()
+            for e in range(P.k):
+                args_bar[unsafe_offset=e] = _nd_nan()
+            iw[unsafe_offset=IS_STATE] = Int32(SD_PULLED)
+            return
+        bm_open(b, prm, ws, iw)  # the same path, asked again
+        for i in range(d):
+            ws[unsafe_offset=P.lam + i] = Float32(0)
+        for e in range(P.k):
+            ws[unsafe_offset=P.theta + e] = Float32(0)
+        iw[unsafe_offset=IS_ROW] = iw[unsafe_offset=IS_ROWS] - Int32(1)
+        iw[unsafe_offset=IS_SEGMENT] = Int32(sp(spec, SP_NT) - 1)
+    if Int(iw[unsafe_offset=IS_STATE]) == SD_PULLED:
+        return
+    var row = Int(iw[unsafe_offset=IS_ROW])
+    var segment = Int(iw[unsafe_offset=IS_SEGMENT])
+    for _ in range(sp(spec, SP_LAUNCH)):  # driver-loop: over the steps of one launch
+        var tick = sp(ticks_kept, row)
+        if segment >= 0 and tick == sp(grid, segment):  # an answered time: its gradient enters here
+            for i in range(d):
+                ws[unsafe_offset=P.lam + i] = uadd(ws[unsafe_offset=P.lam + i], given[unsafe_offset=(segment * paths + path) * d + i])
+            segment -= 1
+        if row == 0:
+            for i in range(d):
+                y0_bar[unsafe_offset=i] = ws[unsafe_offset=P.lam + i]
+            for e in range(P.k):
+                args_bar[unsafe_offset=e] = ws[unsafe_offset=P.theta + e]
+            iw[unsafe_offset=IS_STATE] = Int32(SD_PULLED)
+            break
+        var before = sp(ticks_kept, row - 1)
+        sd_pull(spec, prm, ws, iw, P, b, P.kept + (row - 1) * d, before, tick - before)
+        row -= 1
+    iw[unsafe_offset=IS_ROW] = Int32(row)
+    iw[unsafe_offset=IS_SEGMENT] = Int32(segment)
