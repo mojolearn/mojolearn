@@ -110,7 +110,6 @@ from core.soft_f64 import (
     sf64_is_nan,
     sf64_to_f32,
 )
-from std.sys.compile import is_defined
 
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 # lane fast-trees (2026-12-02): `fast` NVIDIA/AMD defaults (fast-only file; False in identical)
@@ -267,12 +266,9 @@ was noise, median 1.00 over 24 cells, so its opt-in was deleted)."""
 # keeps the same stats bytes, offset, length and per-leaf reduction result.
 # Both kernels address results through the explicit leaf-id list; changing
 # grid.y does not change the x-stripe or floating-point fold for any leaf.
-# FULL_PARTITION_STATS restores the previous all-leaf sweep for A/B checks.
-comptime INCREMENTAL_PART_STATS = (
-    SPLIT_COST_IDENTICAL
-    and not is_defined["MOJOLEARN_GBDT_FULL_PARTITION_STATS"]()
-)
-comptime REPORT_PART_STATS_WORK = is_defined["MOJOLEARN_GBDT_PART_STATS_WORK"]()
+# TOMBSTONE: MOJOLEARN_GBDT_FULL_PARTITION_STATS (old path: the all-leaf sweep every level, no A/B recorded; with it MOJOLEARN_GBDT_PART_STATS_WORK, the print that counted the two arms' work) deleted 2026-12-30 by lane/w1140; code recoverable at 817c7d385c.
+# Restore: git apply experiments/removed/MOJOLEARN_GBDT_FULL_PARTITION_STATS.patch; record in docs/TOMBSTONES.md.
+comptime INCREMENTAL_PART_STATS = SPLIT_COST_IDENTICAL
 
 # TOMBSTONE: MOJOLEARN_2661_NONSYM_GROUP_WIDTH (opt-in arm: DEVIATION 2581's per-group bit widths in the depthwise and lossguide histogram launch, rejected on an NVIDIA H100 2026-09-21) deleted 2026-12-30 by lane/w1140; code recoverable at 817c7d385c.
 # Restore: git apply experiments/removed/MOJOLEARN_2661_NONSYM_GROUP_WIDTH.patch; record in docs/TOMBSTONES.md.
@@ -2429,10 +2425,9 @@ def fit_non_symmetric_tree[
     `ComputeOptimalSplits` finds them already correct. FAST
     propagate child statistics from the winning histogram. IDENTICAL now
     recomputes changed children with the established pinned fold and caches
-    unchanged leaves. MOJOLEARN_GBDT_FULL_PARTITION_STATS restores the former
-    all-leaf sweep. Both IDENTICAL schedules use the same rows, stripe width,
+    unchanged leaves, with the all-leaf sweep's rows, stripe width
     and floating-point reduction for each changed leaf (`IDENTITY_PATHS.md`
-    row 7); neither substitutes histogram-derived sums.
+    row 7); it substitutes no histogram-derived sums.
     ===============================================
     """
     # DEVIATION 1902's schedule is a comptime row (RIDX_ONLY_SPLITS); under
@@ -3212,8 +3207,6 @@ def fit_non_symmetric_tree[
     var part_stats_dirty = List[Bool]()
     comptime if INCREMENTAL_PART_STATS:
         part_stats_dirty.append(True)  # the root has no cached reduction
-    var part_stats_rows_reduced = Int64(0)
-    var part_stats_leaves_reduced = Int64(0)
 
     var emit_digests = trace.enabled
     var hist_live_stride = stat_count * hist_cells_per_leaf
@@ -3475,9 +3468,6 @@ def fit_non_symmetric_tree[
                         part_stats_dirty[i] = False
                     h_all_ids.unsafe_ptr().unsafe_store(reduce_count, UInt32(i))
                     reduce_count += 1
-                    comptime if REPORT_PART_STATS_WORK:
-                        part_stats_rows_reduced += Int64(leaves[i].size)
-                        part_stats_leaves_reduced += 1
                 if reduce_count > 0:
                     plan_slots.append(IDS_SLOT_ALL)
             for i in range(len(visit)):
@@ -3790,7 +3780,7 @@ def fit_non_symmetric_tree[
         if len(visit) > 0:
             # ============================ DEVIATION 1901 ============================
             # IDENTICAL keeps the pinned reduction, now caching unchanged
-            # leaves. MOJOLEARN_GBDT_FULL_PARTITION_STATS restores the old
+            # leaves. It replaced the
             # DEVIATION 352 sweep, which reads EVERY leaf on EVERY level -- O(max_leaves x
             # n_rows x stat_count) per tree, and Lossguide runs
             # `max_leaves - 1` sequential levels, so at 1M rows x 64 leaves
@@ -6101,9 +6091,6 @@ def fit_non_symmetric_tree[
         trace.record_list_i32(
             tag_prefix + "model.leaves", _one_i32(model.bin_count())
         )
-    comptime if REPORT_PART_STATS_WORK:
-        print("part_stats_work", options.policy, n_rows,
-              part_stats_leaves_reduced, part_stats_rows_reduced)
     return model^
 
 
