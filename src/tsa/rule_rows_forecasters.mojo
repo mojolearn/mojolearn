@@ -9,6 +9,8 @@ the fitted attribute | the parameters | the statement).
                              rules_series_components.mojo, ExponentialSmoothing in rules_series_smoothing.mojo (lane w1120: its
                              fit's own initial state, with the gauge that state is in fixed), the intervals' bounds in
                              rules_series_bounds.mojo
+  tsa/rules_prophet.mojo     ProphetForecaster.predict through its MAP fit (the form `prophet`, which writes its own
+                             programs: the model's design at the fit's times and at the times asked)
   forecast                   VAR.forecast in the observations it starts from: y_t = sum of A_i y_(t - i), the terms of time and the
                              intercept being constants of the fit (below)
 
@@ -22,6 +24,7 @@ from autograd.function_rule_kit import RuleBuild, RuleCall
 from autograd.function_rule_state import RuleStatement
 from autograd.member_family import MEMBER_FIRST, MEMBER_WIDTH, MemberFamily, member_rows_of
 from autograd.rule_door import RuleAsk, RuleMade
+from tsa.rules_prophet import prophet_rule, prophet_words  # lane w1120: its MAP fit's own parameters
 from tsa.rules_series import member_series_rule, member_series_words, series_serves
 
 comptime FORECASTER_LINES: StaticString = """
@@ -33,6 +36,7 @@ AutoARIMA.predict,AutoARIMA.forecast,AutoARIMA.predict_interval,AutoARIMA.foreca
 GARCH.forecast|stated||p,o,q,mean,dist,power,lags,x,hold_back,rescale|garch
 UnobservedComponents.forecast,UnobservedComponents.predict|stated||level,trend,irregular,stochastic_level,stochastic_trend,seasonal,freq_seasonal,cycle,autoregressive,exog,use_exact_diffuse|components
 ExponentialSmoothing.predict,ExponentialSmoothing.forecast,ExponentialSmoothing.score,ExponentialSmoothing.get_level,ExponentialSmoothing.get_trend,ExponentialSmoothing.get_season|stated||seasonal,seasonal_periods,start_periods,initialization_method,ts_num|holtwinters
+ProphetForecaster.predict|prophet||growth,seasonality_mode,changepoint_prior_scale,seasonality_prior_scale,holidays_prior_scale,n_changepoints,holidays,#params_,#changepoints_t_|
 """
 
 
@@ -78,7 +82,22 @@ struct ForecasterRules(MemberFamily):
 
     @staticmethod
     def words(name: String) raises -> String:
+        var dot = name.find(".")
+        var owner = String(name[byte=:dot]) if dot > 0 else name.copy()
+        var own = prophet_words(owner)  # lane w1120: ProphetForecaster
+        if own.byte_length() > 0:
+            return own^
         return member_series_words(name)  # (a forecaster's methods, with a rule or without)
+
+    @staticmethod
+    def owns(form: String) -> Bool:
+        # lane w1120: Prophet's predict reads the model's own design at two time vectors and its fit's own parameters,
+        # so its rule writes every program itself (the times it is given are no matrix of rows)
+        return form == "prophet"
+
+    @staticmethod
+    def whole(call: RuleCall, mut r: RuleBuild, columns: List[String]) raises -> Bool:
+        return prophet_rule(call, r)
 
     @staticmethod
     def states_whole(word: String) -> Bool:

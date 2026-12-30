@@ -1,0 +1,19 @@
+{"source": "lane w1120 (2026-12-30; docs/plans/SCIENTIFIC_COMPOSITION.md part (f.c)): the gradient of ProphetForecaster.predict in the targets its MAP fit was given, by the implicit function theorem at the parameters the L-BFGS left (tsa/rules_prophet.mojo). Fault arms: tools/identity_lanes/coverage_sabotage.tsv, the rows w1120-prophet-*. Not yet run.",
+ "lanes": [
+  {"lane": "identity.w1120.gradient-of-prophet-through-the-fit", "profile": "identity",
+   "note": "ProphetForecaster(growth='linear', weekly_seasonality=True, n_changepoints=2) fitted by fit(t, y) on twenty-four daily times and a rising series with a weekly shape, then predict of three times inside the history, summed and differentiated in y. NO HAND VALUE EXISTS: the fit moves eleven parameters together (the slope, the offset, two changepoint deltas, log sigma and six Fourier coefficients), so the implicit rule's solve is an eleven by eleven system that no closed form gives; the lane records the digest alone, and the gradient is checked against a finite difference of the fitted prediction on the machine (~/mojolearn-evidence/w1120/needs.txt). The tamper moves the first target.",
+   "estimator": "Session", "construct": {"record": true}, "fit": false,
+   "calls": [
+    {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 24], "data": [1.0, 2.0, 3.0, 2.5, 2.0, 1.5, 1.0, 2.0, 3.0, 4.0, 3.5, 3.0, 2.5, 2.0, 3.0, 4.0, 5.0, 4.5, 4.0, 3.5, 3.0, 4.0, 5.0, 6.0]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$y"},
+    {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [24], "data": [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0, 16.0, 17.0, 18.0, 19.0, 20.0, 21.0, 22.0, 23.0]}], "as": "$t"},
+    {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [3], "data": [0.0, 7.0, 23.0]}], "as": "$q"},
+    {"method": "function", "values": [{"key": "function", "kind": "str", "text": "ProphetForecaster"}, {"key": "arguments", "kind": "str", "text": "{\"@new\": {\"growth\": \"linear\", \"weekly_seasonality\": true, \"yearly_seasonality\": false, \"daily_seasonality\": false, \"n_changepoints\": 2}}"}], "also": {"$n": "field:outputs#0"}},
+    {"method": "function", "values": [{"key": "function", "kind": "str", "text": "ProphetForecaster.fit"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}, \"t\": {\"@input\": 1}, \"y\": {\"@input\": 2}}"}, {"key": "inputs", "ref": "$n"}, {"key": "inputs", "ref": "$t"}, {"key": "inputs", "ref": "$y"}], "also": {"$m": "field:outputs#0"}},
+    {"method": "function", "values": [{"key": "function", "kind": "str", "text": "ProphetForecaster.predict"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}, \"t\": {\"@input\": 1}}"}, {"key": "inputs", "ref": "$m"}, {"key": "inputs", "ref": "$q"}], "also": {"$p": "field:outputs#0"}},
+    {"method": "sum", "values": [{"key": "input", "ref": "$p"}], "as": "$l"},
+    {"method": "backward", "values": [{"key": "loss", "ref": "$l"}]},
+    {"method": "grad_tensor", "values": [{"key": "h", "ref": "$y"}], "as": "$k"},
+    {"method": "reshape", "values": [{"key": "input", "ref": "$k"}, {"key": "shape", "kind": "integers", "integers": [24]}], "as": "$g"},
+    {"method": "numpy", "values": [{"key": "h", "ref": "$g"}], "digest": true}]}
+ ]
+}
