@@ -323,6 +323,7 @@ from core.member_abi import MEMBER_DEVICE_DST_CODES  # lane w1132b: a predict's 
 from core.member_device_io import MemberSlotVotes, member_handoff_labelled  # lane w1132c
 from core.member_codes_there import member_codes_leave as _codes_leave, member_codes_there  # (its own file: lane w1177)
 from core.member_abi import member_pin_settle  # `_codes_read_there`
+from core.member_y_columns import member_codes_wide, member_targets_wide  # lane w1177: `_search_columns_stay`
 from core.member_device_io import member_handoff_wide_column, member_handoff_widened  # lane w1132c: `_chain_there`
 from core.member_handed_dst import MemberHandedDst, member_second_there
 from core.member_abi import MEMBER_HOME_HANDOFF  # lane w1143: `_answers_wide`
@@ -13287,15 +13288,46 @@ def _search_y_lent(slot: _SlotPtr) -> Bool:
             return False
         var below = Int(first.params[0])
         # (lane w1090h: a FrozenEstimator too, whose fit reads no y)
-        if below != META_PIPE_CLASSIFIER and below != META_PIPE_REGRESSOR and below != META_FROZEN:
+        # (lane w1177: and the regressors of several outputs, `_outputs_regressor`, for a y of several columns)
+        if (below != META_PIPE_CLASSIFIER and below != META_PIPE_REGRESSOR and below != META_FROZEN
+                and not _outputs_regressor(below)):
             return False
     return True
+
+
+def _search_columns_stay(slot: _SlotPtr, call: _CallPtr) -> Bool:
+    """Whether this fit of a search reads a y of SEVERAL COLUMNS in the hand-off slot it was handed (lane w1177): a column an
+    output, float32 targets or each output's own codes. Every candidate's fit reads them there (core/member_y_columns.mojo;
+    a MultiOutputRegressor's and a RegressorChain's, whose own fits take their columns apart on the device; a
+    MultiOutputClassifier's labels are read by its admission, on the host); the folds are drawn from the rows alone (a
+    stratifying splitter codes the rows' joined labels on the host); no code is told of the label -1, of a frozen classifier
+    or of another fit's classes, whose tables are one output's. A few compares a candidate, once per such fit."""
+    if ((slot[].split.kind != MSEL_SPEC_NONE and msel_spec_stratified(slot[].split.kind)) or call[].targets != 0
+            or len(slot[].kepts) > 0 or len(slot[].held_told) > 2 or len(slot[].search_kept) > 0
+            or len(slot[].search_from) > 0):
+        return False
+    var classifier = slot[].kind == META_SEARCH_CLASSIFIER
+    for c in range(len(slot[].base_plans)):  # small-loop(the candidates)
+        ref one = slot[].base_plans[c]
+        if one.family == MEMBER_FAMILY_ENSEMBLE:
+            if classifier or not _outputs_regressor(Int(one.params[0])):
+                return False
+        elif not (member_codes_wide(one.family) if classifier else member_targets_wide(one.family)):
+            return False
+    return True
+
+
+def _outputs_regressor(kind: Int) -> Bool:
+    """A regressor of several outputs over one estimator an output: a MultiOutputRegressor or a RegressorChain, whose `score`
+    is the R^2 of their predictions (scikit-learn's `RegressorMixin.score`). Two compares."""
+    return kind == META_MULTI_REGRESSOR or kind == META_CHAIN_REGRESSOR
 
 
 def _search_y_stays(slot: _SlotPtr, call: _CallPtr) -> Bool:
     """Whether THIS fit of a search runs with its y in the hand-off slot it was handed (lane w1090e; audit w1090g), no row
     of it on the host (model_selection/msel_search_run.mojo y IN A HAND-OFF SLOT): `_search_y_lent`, and
-      one column (permuted targets too, lane w1090i: `msel_search_run_targets` gathers each in a slot);
+      one column (permuted targets too, lane w1090i: `msel_search_run_targets` gathers each in a slot), or several where
+      every candidate reads them there (lane w1177: `_search_columns_stay`);
       scored on the device that holds y (the metric route's store and the cluster entry, which the admission sets with
         every metric route: model_selection/meta_admit_search.mojo `_mint_plan`), by scorers of this numeric mode: named
         ones, the class's own row, or, scoring None over a classifier that is no meta-estimator, the accuracy of its
@@ -13310,7 +13342,9 @@ def _search_y_stays(slot: _SlotPtr, call: _CallPtr) -> Bool:
       a splitter object whose programs read the store that holds the slot, or that reads the rows alone (`msel_spec_slot_ok`);
       no search below a Pipeline that is told which classes a fold holds.
     A few compares and the scorers' word groups, once per fit given a y in a slot."""
-    if (not _search_y_lent(slot) or call[].y.cols != 1 or not slot[].metric.store
+    var columns = call[].y.cols > 1
+    if (not _search_y_lent(slot) or call[].y.cols < 1 or (columns and not _search_columns_stay(slot, call))
+            or not slot[].metric.store
             or slot[].cluster.word == 0 or len(slot[].words) < META_SEARCH_WORDS
             or slot[].fit_given != 0):  # (THE GIVEN y of a regressor's targets is host words the candidates read)
         return False
@@ -13352,7 +13386,11 @@ def _search_y_stays(slot: _SlotPtr, call: _CallPtr) -> Bool:
         # (lane w1090h: A PIPELINE too, whose `score` is its last step's over the rows its other steps make: where that
         # step is no meta-estimator it is the same accuracy or R^2 of the Pipeline's own predict, `_pipe_scores_plain`)
         # (lane w1090i: the row weights of a cross-validation tool's `params` weigh its fits and no score: `unscored`)
-        if not scored and ((call[].weights.given() and not slot[].unscored) or not (leaf or _pipe_scores_plain(slot))):
+        # (lane w1177: several columns: a forest's or a tree's share of the rows right in every output, the R^2 of the others)
+        if columns and halving:
+            return False  # (a halving search counts its first rows by y's distinct labels, on the host)
+        if not scored and ((call[].weights.given() and not slot[].unscored)
+                           or not (leaf or columns or _pipe_scores_plain(slot))):
             return False
         if not leaf and held_form(first):
             return False  # (a search below the Pipeline is told which classes a fold holds, and may score by its own scorer)

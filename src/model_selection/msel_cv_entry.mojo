@@ -209,6 +209,7 @@ from core.member_labels_types import MemberLabels  # lane w1108: a lent y's clas
 # lane w1177: cross_val_predict's answer where a lent X lies (`_predictions_there`)
 from core.device_route import DeviceRoute
 from core.member_device_io import MemberAnswer, MemberHandoff, member_handoff_columns, member_handoff_new, member_y_floats
+from core.member_label_one import member_label_words  # (what a carrier's codes stand for)
 from core.member_labels import member_labels_table
 from core.member_predict_dst import MemberLeft
 from model_selection.msel_split_spec_run import msel_spec_sides_targets, msel_spec_slot_ok
@@ -607,7 +608,8 @@ def _carrier_fit_sized(handle: Int, r: _Request, mut tool: List[Float64], target
             if r.x_lent and member_handoff_route(entry[].plan.route):
                 var mask = member_host_mask(entry[].plan, entry[].state)
                 x_there = member_device_x(mask, MEMBER_OP_FIT)
-                y_there = x_there and r.y_lent and r.y_cols == 1 and (mask & MEMBER_DEVICE_Y_FIT) != 0
+                # (lane w1177: several columns too; a carrier whose candidates read those on the host brings them home itself)
+                y_there = x_there and r.y_lent and (mask & MEMBER_DEVICE_Y_FIT) != 0
         var held = r.slot_mode == entry[].plan.route.mode and r.slot_vendor == entry[].plan.route.vendor
         if x_there and held and r.x_slot < 0:
             x_view = member_word_view(r.x_slot, r.n, r.d)
@@ -621,7 +623,7 @@ def _carrier_fit_sized(handle: Int, r: _Request, mut tool: List[Float64], target
             if held and r.y_slot < 0:
                 y_view = member_word_view(r.y_slot, r.n, 1)
             else:
-                lent.append(MemberLent(entry[].plan.route, r.y, r.n, 1))
+                lent.append(MemberLent(entry[].plan.route, r.y, r.n, r.y_cols))
                 y_view = lent[len(lent) - 1].slot.view()
             y_view.dtype = r.y_dtype  # (float32 targets or labels, or int32 labels: the slot holds their words)
         elif r.y_lent:
@@ -679,10 +681,16 @@ def _carrier_fit_sized(handle: Int, r: _Request, mut tool: List[Float64], target
     call.flags = 0
     call.fit_output = 0
     call.targets = targets
+    var label_words = List[Float64]()
     if meta_fit.encoded():
         call.y = meta_fit.y_codes()
         call.classes = meta_fit.classes()
         call.class_counts = meta_fit.counts_address()
+        # (lane w1177) and what the codes stand for, as the C fit says it (core/member_state_ops.mojo): the door keeps codes
+        # that lie in a slot there only for a fit told so, and brought every carrier's labels home; and a `scoring` below
+        # that reads the label 1 was told the codes were the labels
+        label_words = member_label_words(meta_fit.labels, call.classes)
+        call.labels_told = MemberMatrix(Int(label_words.unsafe_ptr()), len(label_words), 1, MEMBER_F64)
     call.groups = meta_fit.groups_view()
     var kept = MemberFitKept()
     try:
@@ -697,6 +705,7 @@ def _carrier_fit_sized(handle: Int, r: _Request, mut tool: List[Float64], target
         swap(kept.labels, meta_fit.labels)
     entry[].record.keep_fit(kept)
     _ = len(meta_fit.codes)  # read through the call's views: alive past the fit
+    _ = len(label_words)
     _ = len(meta_fit.groups)
     _ = len(meta_fit.counts)
     _ = len(meta_fit.left)  # (labels coded on the device: their slot, read by the fit)

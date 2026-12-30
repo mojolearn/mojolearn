@@ -1,12 +1,11 @@
 diff --git a/model_selection/msel_cv_entry.mojo b/model_selection/msel_cv_entry.mojo
 --- a/model_selection/msel_cv_entry.mojo
 +++ b/model_selection/msel_cv_entry.mojo
-@@ -596,7 +596,7 @@
-             if r.x_lent and member_handoff_route(entry[].plan.route):
-                 var mask = member_host_mask(entry[].plan, entry[].state)
+@@ -610,6 +610,6 @@
                  x_there = member_device_x(mask, MEMBER_OP_FIT)
--                y_there = x_there and r.y_lent and r.y_cols == 1 and (mask & MEMBER_DEVICE_Y_FIT) != 0
-+                y_there = x_there and r.y_lent and r.y_cols == 1 and r.y == 0 and (mask & MEMBER_DEVICE_Y_FIT) != 0  # SABOTAGE w1090h-cv-tools-y-at-home (lane w1090h): the tools' carrier is handed y's words at home
+                 # (lane w1177: several columns too; a carrier whose candidates read those on the host brings them home itself)
+-                y_there = x_there and r.y_lent and (mask & MEMBER_DEVICE_Y_FIT) != 0
++                y_there = x_there and r.y_lent and r.y == 0 and (mask & MEMBER_DEVICE_Y_FIT) != 0  # SABOTAGE w1090h-cv-tools-y-at-home (lane w1090h): the tools' carrier is handed y's words at home
          var held = r.slot_mode == entry[].plan.route.mode and r.slot_vendor == entry[].plan.route.vendor
          if x_there and held and r.x_slot < 0:
              x_view = member_word_view(r.x_slot, r.n, r.d)

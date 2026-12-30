@@ -1394,11 +1394,13 @@ def meta_admit_renews(plan: MemberPlan) -> Bool:
 
 def meta_outputs_kind(plan: MemberPlan) -> Bool:
     """Whether the fit of a META state on `plan` takes targets or labels of several outputs, a column each, and reads them in
-    a hand-off slot (lane w1143): a MultiOutput's and a chain's. A few compares, once per fit given a y in a slot."""
+    a hand-off slot (lane w1143): a MultiOutput's and a chain's, and (lane w1177) a search's, whose own fit brings home a y
+    that its candidates read on the host (ensemble/ensemble_member.mojo `_fit_search`). A few compares, once per fit given
+    a y in a slot."""
     if len(plan.params) < 1:
         return False
     var kind = Int(plan.params[0])
-    return kind == META_MULTI_CLASSIFIER or kind == META_MULTI_REGRESSOR or meta_chain_kind(plan)
+    return kind == META_MULTI_CLASSIFIER or kind == META_MULTI_REGRESSOR or meta_chain_kind(plan) or meta_searches(plan)
 
 
 def meta_y_there(plan: MemberPlan) -> Bool:

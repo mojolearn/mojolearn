@@ -697,6 +697,14 @@ def msel_scorer_value(route: MetricRoute, cluster: EntryRef, label_words: List[S
     var device = side_on_device(response)
     if device and route.kept == 0:
         raise Error("RuntimeError: scorer '" + String(row.name) + "' was handed a slot that its route does not keep")
+    if row.own and row.family == _F_ACCURACY:
+        # (lane w1177) a classifier's own score of several outputs, codes of each output's classes: the share of the rows
+        # whose every output is right (metrics/mcls_multilabel_run.mojo `ml_count_run`)
+        var counts = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=row.counts_at)
+        var most = 1
+        for j in range(row.outs):  # small-loop(the outputs)
+            most = max(most, counts[unsafe_offset=j])
+        return ml_count_run(route, True, truth, response, 0, count, row.outs, most).right_share
     if row.own:
         return _own_score_value(route, cluster, row, truth, response, count, max(cols, 1))
     # Lane mf-score6, in the door's order (the call's keywords, then
