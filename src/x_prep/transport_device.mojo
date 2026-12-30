@@ -54,13 +54,33 @@ def _xp_device_op(op: Int, a: List[Int], p: List[Int]) raises -> Int:
     return store_transport_op(op, a, p)
 
 
-from core.device_work_lock import DeviceWorkHold, device_work_entry_root0
+from core.device_work_lock import DeviceWorkHold, device_work_entry, device_work_entry_root0
+from x_prep.program_place import program_on_plan_device
+
+
+def _runs_there(operation: Int, aa: Int, na: Int, pp: Int, np: Int) -> Bool:
+    """Whether the request is a program that runs on the calling thread's device, not on device 0 (x_prep/program_place.mojo).
+    A malformed request is not one: the body refuses it in its words."""
+    if operation < XP_RUN or operation > XP_RUN_RANGES:
+        return False
+    try:
+        if operation != XP_RUN_RANGES:
+            return program_on_plan_device(0, 0, 0, 0)
+        if na != 5 or np != 6 or aa == 0 or pp == 0:
+            return False
+        var a = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
+        var p = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)
+        return program_on_plan_device(a[unsafe_offset=3], p[unsafe_offset=4], a[unsafe_offset=4], p[unsafe_offset=5])
+    except:
+        return False
 
 
 def x_prep_transport_device_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
-    """THE DEVICE-WORK LOCK (lane device-lock, core/device_work_lock.mojo): held around the body, for every adapter."""
-    var hold = DeviceWorkHold(device_work_entry_root0())
+    """THE DEVICE-WORK LOCK (lane device-lock, core/device_work_lock.mojo): held around the body, for every adapter: device
+    0's, where the store and the session are, or for a program of a thread bound to another device that one's alone, so the
+    column blocks of a fit over several devices do not wait for one another (lane w1142)."""
+    var hold = DeviceWorkHold(device_work_entry() if _runs_there(operation, aa, na, pp, np) else device_work_entry_root0())
     var status = _x_prep_transport_device_v1_body(operation, aa, na, pp, np, ff, nf, result, context, sink)
     hold.give()
     return status

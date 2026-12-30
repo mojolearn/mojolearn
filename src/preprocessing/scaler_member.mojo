@@ -92,7 +92,8 @@ from preprocessing.scaler_core import (
     scaler_minmax_partial_fit_run,
 )
 from preprocessing.scaler_slot_runs import (
-    scaler_slot_to_xprep, scaler_xprep_drop, scaler_xprep_free, scaler_xprep_create, scaler_xprep_to_prep, scaler_prep_drop,
+    scaler_one_queue, scaler_slot_to_xprep, scaler_xprep_drop, scaler_xprep_free, scaler_xprep_create, scaler_xprep_to_prep,
+    scaler_prep_drop,
 )
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I64, MEMBER_SEEN_GIVEN,
@@ -439,7 +440,7 @@ def _minmax_fill_fit_slot(slot: _Slot, calls: ScalerTableCalls, x_slot: Int, n: 
     var fill_xp = scaler_xprep_create(n * d)
     try:
         var arena = scaler_minmax_fill_slot(calls, n, d, x_slot, fill_xp)
-        var prep_id = scaler_xprep_to_prep(fill_xp, n * d)
+        var prep_id = scaler_xprep_to_prep(fill_xp, n * d, True)
         try:
             var stats = List[Float32](length=5 * d, fill=0)
             var a: Array[Int, 1] = [Int(stats.unsafe_ptr())]
@@ -454,7 +455,7 @@ def _minmax_fill_fit_slot(slot: _Slot, calls: ScalerTableCalls, x_slot: Int, n: 
             _ = arena^  # the column-NaN flags live past the publication
             return rows^
         finally:
-            scaler_prep_drop(prep_id)
+            scaler_prep_drop(prep_id, True)
     finally:
         scaler_xprep_free(fill_xp)
 
@@ -787,18 +788,24 @@ def _transform_held(slot: _Slot, call: _Call, mut held: SeqRows, inverse: Bool) 
                 var fill_xp = scaler_xprep_create(n * d)
                 try:
                     scaler_nan_fill_slot(calls, n, d, x_slot, fill_xp)
-                    var prep_id = scaler_xprep_to_prep(fill_xp, n * d)
+                    var prep_id = scaler_xprep_to_prep(fill_xp, n * d, True)
                     try:
                         p[0] = prep_id
                         if entry_ref_call(calls.scaler, SCALER_OP_TRANSFORM_SLOT, a, p, f) != 1:
                             raise Error(estimator + " transform overflowed in Float32")
                     finally:
-                        scaler_prep_drop(prep_id)
+                        scaler_prep_drop(prep_id, True)
                 finally:
                     scaler_xprep_free(fill_xp)
             if handoff_dst:
-                # the restore reads and writes the slot itself (lane w999): no word of the output crosses
-                scaler_transform_slot_restore_there(calls, rows, x_slot, n, d, call[].dst.data)
+                # the restore reads and writes the slot itself (lane w999): no word of the output crosses. The slot lies on
+                # device 0: on another device's plan the rows are moved there for it
+                var at_zero = x_slot if scaler_one_queue() else scaler_slot_to_xprep(-held.x - 1, n * d, True)
+                try:
+                    scaler_transform_slot_restore_there(calls, rows, at_zero, n, d, call[].dst.data)
+                finally:
+                    if at_zero != x_slot:
+                        scaler_xprep_drop(at_zero, True)
             else:
                 scaler_transform_slot_restore(calls, rows, x_slot, n, d, _F32P(unsafe_from_address=call[].dst.data))
         finally:
