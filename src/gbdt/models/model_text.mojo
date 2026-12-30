@@ -1615,15 +1615,16 @@ def load_model_text(text: String) raises -> TrainedModel:
                         + String(i) + " splits on feature " + String(nfid)
                         + " of " + String(features_seen)
                     )
-                var n_is_bin = (
-                    Int(nsm.model_structure.split_types[i])
-                    == BIN_SPLIT_TAKE_BIN
-                )
-                if n_is_bin != (feature_kinds[nfid] == String("cat")):
+                var n_type = Int(nsm.model_structure.split_types[i])
+                var n_is_bin = n_type == BIN_SPLIT_TAKE_BIN
+                # a category-set node is on a categorical feature, as a TakeBin one (`ns_node_take_kind`'s rule against
+                # a layout): read as TakeGreater it refused every model of a fit with category sets
+                var n_is_set = n_type == BIN_SPLIT_TAKE_SET
+                if (n_is_bin or n_is_set) != (feature_kinds[nfid] == String("cat")):
                     raise Error(
                         "non-symmetric tree " + String(t) + " node "
                         + String(i) + " is a "
-                        + String("TakeBin" if n_is_bin else "TakeGreater")
+                        + String("TakeBin" if n_is_bin else ("TakeSet" if n_is_set else "TakeGreater"))
                         + " split on feature " + String(nfid)
                         + ", whose type is '" + feature_kinds[nfid] + "'"
                     )

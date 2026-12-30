@@ -17,7 +17,7 @@ rank 1), and the refit: the best candidate fitted on every row.
    predict_proba equals the oracle's refit word for word.
 2. scoring 'accuracy' (the native metric program over `metrics_program_host_v1`), return_train_score: every test
    and train split score equals the counted fraction; the best is the oracle's.
-3. error_score: a candidate whose fit refuses (an l1 word with K = 3 classes: the member's NotImplementedError) raises its words with
+3. error_score: a candidate whose fit refuses (solver='liblinear' with K = 3 classes, scikit-learn's ValueError) raises its words with
    'raise', and with a number takes that value in every split while the others still score.
 
 4. (lane mf-metric4) one named scorer, 'f1_macro' (predicted codes), then 'neg_log_loss' (predict_proba, float64
@@ -162,7 +162,7 @@ from core.member_abi import (
     MemberCall, MemberMatrix, MemberPlan, MemberRef, member_call, member_call_of, member_new, member_free,
     member_kind_capabilities, MEMBER_OP_CAPABILITIES, MEMBER_OP_FIT, MEMBER_OP_SCORE, MEMBER_OP_PREDICT,
     MEMBER_OP_PREDICT_PROBA, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE,
-    member_call_from_spans, MEMBER_OP_DECISION, MEMBER_OP_EXPORT, MEMBER_BLOCK_BY_INDEX,
+    member_call_from_spans, member_fit_own, MEMBER_OP_DECISION, MEMBER_OP_EXPORT, MEMBER_BLOCK_BY_INDEX,
 )
 from model_selection.msel_search_run import (
     MselSearchPlan, msel_candidate_mask, msel_pairwise_mask, msel_search_run, msel_search_rows, SEARCH_SCORE_MEMBER, SEARCH_SCORE_ACCURACY,
@@ -237,7 +237,11 @@ def _candidates(bad: Bool) -> List[MemberPlan]:
     var out = List[MemberPlan]()
     try:
         out.append(_logistic(1.0, 0.0))
-        out.append(_logistic(0.1, 0.5 if bad else 0.0))
+        var second = _logistic(0.1, 0.0)
+        if bad:
+            # glm/logistic_member.mojo's fit option words: no warm start, no history, solver 'liblinear', intercept_scaling 1
+            second.fit_options = [0.0, 0.0, 2.0, 1.0]
+        out.append(second^)
         out.append(_logistic(10.0, 0.0))
     except:
         pass
@@ -279,9 +283,9 @@ def _side_score(plan: MemberPlan, state: Int, xs: List[Float32], ys: List[Int32]
         call.y = MemberMatrix(Int(ys.unsafe_ptr()), count, 1, MEMBER_I32)
         _ = member_call(plan.member, MEMBER_OP_SCORE, call)
         return call.value
-    # the named 'accuracy' scorer: the public accuracy_score's float32 result (lane w3f3-d,
-    # core/msel_scorer_run.mojo row.own, lane w3f3-c)
-    return Float64(Float32(_side_fraction(plan, state, xs, count, ys)))
+    # the named 'accuracy' scorer: scikit-learn's accuracy_score, a float64 fraction, the class's own score
+    # (metrics/msel_scorer_run.mojo `label_accuracy_value`)
+    return _side_fraction(plan, state, xs, count, ys)
 
 
 def _side_fraction(plan: MemberPlan, state: Int, xs: List[Float32], count: Int, ys: List[Int32]) raises -> Float64:
@@ -321,6 +325,7 @@ def _oracle(plans: List[MemberPlan], x: List[Float32], y: List[Int32], scoring: 
             call.x = MemberMatrix(Int(xs.unsafe_ptr()), N - t, D)
             call.y = MemberMatrix(Int(ys.unsafe_ptr()), N - t, 1, MEMBER_I32)
             call.classes = K
+            member_fit_own(plans[c], call)
             var fitted = True
             try:
                 _ = member_call(plans[c].member, MEMBER_OP_FIT, call)
@@ -424,13 +429,14 @@ def check_error_score() raises:
     var x = _x()
     var y = _codes()
     var plans = _candidates(True)
-    var raised = False
+    var words = String("")
     try:
         var plan = _plan(plans.copy(), x, y, SEARCH_SCORE_MEMBER)
         _ = msel_search_run(plan)
-    except:
-        raised = True
-    require(raised, "error_score='raise': the failing candidate's words")
+    except problem:
+        words = String(problem)
+    require(words.find("The 'liblinear' solver does not support multiclass classification") >= 0,
+            "error_score='raise': the failing candidate's words, got: " + words)
     var want = _oracle(plans, x, y, SEARCH_SCORE_MEMBER, False, True, -3.5)
     var plan = _plan(plans.copy(), x, y, SEARCH_SCORE_MEMBER)
     plan.tolerate = True
@@ -1225,12 +1231,10 @@ def check_lacking_fold() raises:
     for i in range(len(test0)):  # small-loop(oracle: accuracy of the mapped codes)
         if Int(wide[i]) + 1 == Int(yt0[i]):
             hits += 1
-    require(scored.test[0][0] == Float64(Float32(Float64(hits) / Float64(len(test0)))),
-            "fold 0's accuracy over mapped codes (the named scorer's float32)")
+    require(scored.test[0][0] == Float64(hits) / Float64(len(test0)), "fold 0's accuracy over mapped codes")
     require(scored.test[0][1] == _side_score(one, s1, xt1, yt1, len(test1), SEARCH_SCORE_ACCURACY), "fold 1")
     # the member's own score of a lacking fold (lane mf-kmeans5): `ClassifierMixin.score`, the accuracy of
-    # each unit's predict (fold 0's mapped codes), the binary64 fractions of 'accuracy' above (lane w3f3-d:
-    # the own score is not rounded to the named scorer's float32)
+    # each unit's predict (fold 0's mapped codes), the binary64 fractions of 'accuracy' above
     var plan4 = _plan([one.copy()], x, y, SEARCH_SCORE_MEMBER)
     _given(plan4, given)
     plan4.refit = False

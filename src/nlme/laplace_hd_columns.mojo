@@ -33,6 +33,7 @@ from nlme.pk import HdWords
 from nlme.laplace_hd import (
     CW, lap_np2, lap_np3, lap_stage_pair, lap_stage_mid, lap_stage_trace, lap_stage_final,
 )
+from nlme.laplace_hd import lap_stage_data  # lane w1120c: the data stage (`nlme_lap_data_kernel`, `lap_host_data`)
 
 comptime LAP_TPB = 64
 
@@ -157,3 +158,53 @@ def lap_host_evaluate[X: Bool](sp: NI, fsp: NF, php: NF, rf: NF, ri: NI, off: NI
     if want_grad:
         host_parallelize(trace, n_sub * np3, once * np3)
         host_parallelize(final, n_sub, n_sub * NLME_SUBJECT_WORK)
+
+
+# ---------------------------------------------------------------- the data stage (lane w1120c; nlme/laplace_hd.mojo
+# `lap_stage_data`): one more kernel, one thread per subject, launched by the data run alone (nlme/driver.mojo
+# `nlme_data_derivative`) after an evaluation with the gradient; the same stage across the host's cores
+
+def nlme_lap_data_kernel[X: Bool](sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, cov: NF, ncov: Int32, eta: NF, carry: NF,
+                                  r3: NF, dg: NF, word: Int32, minus: Int32, scale: Float32, ws: NF, n_sub: Int32):
+    """`minus`: 1 where the word takes the difference of an earlier point's value and this one's, times `scale`."""
+    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if t >= Int(n_sub):
+        return
+    comptime if TARGET_HAS_APPLE_GPU:
+        var lw = Array[Float32, HdWords[X].WORDS](uninitialized=True)
+        var lp: NF = lw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        lap_stage_data[X](sp, fs, phi, rf, ri, off, cov, Int(ncov), eta, carry, r3, dg, Int(word), minus != Int32(0),
+                          scale, t, NlmeArena(lp, lp.unsafe_offset(HdWords[X].E)))
+        _ = lw^
+    else:
+        var wp = ws.unsafe_offset(t * HdWords[X].WORDS)
+        lap_stage_data[X](sp, fs, phi, rf, ri, off, cov, Int(ncov), eta, carry, r3, dg, Int(word), minus != Int32(0),
+                          scale, t, NlmeArena(wp, wp.unsafe_offset(HdWords[X].E)))
+
+
+def lap_device_data[X: Bool](
+    ctx: DeviceContext, sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, cov: NF, ncov: Int, eta: NF, carry: NF,
+    r3: NF, dg: NF, word: Int, minus: Bool, scale: Float32, ws: NF, n_sub: Int,
+) raises:
+    """One launch of the data stage over the state the last Laplace evaluation with the gradient left on the device
+    (its etas `eta`, the carry words, the trace passes' words); nothing is read here."""
+    ctx.enqueue_function[nlme_lap_data_kernel[X]](
+        sp, fs, phi, rf, ri, off, cov, Int32(ncov), eta, carry, r3, dg, Int32(word), Int32(1 if minus else 0), scale,
+        ws, Int32(n_sub),
+        grid_dim=(_lap_blocks(n_sub), 1, 1), block_dim=(LAP_TPB, 1, 1))
+
+
+def lap_host_data[X: Bool](sp: NI, fsp: NF, php: NF, rf: NF, ri: NI, off: NI, cov: NF, ncov: Int, n_sub: Int, eta: NF,
+                           carry: NF, r3: NF, dg: NF, word: Int, minus: Bool, scale: Float32):
+    """The data stage across the host's cores (a task a subject, its words on its own stack)."""
+
+    def subject(t: Int) {imm sp, imm fsp, imm php, imm rf, imm ri, imm off, imm cov, imm ncov, imm eta, imm carry,
+                          imm r3, imm dg, imm word, imm minus, imm scale}:
+        var aw = Array[Float32, HdWords[X].WORDS](uninitialized=True)
+        var ap: NF = aw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        lap_stage_data[X](sp, fsp, php, rf, ri, off, cov, ncov, eta, carry, r3, dg, word, minus, scale, t,
+                          NlmeArena(ap, ap.unsafe_offset(HdWords[X].E)))
+        _ = aw^
+
+    # q + 1 runs of every record (nlme/laplace_hd.mojo `lap_stage_data`); MQ + 1 bounds it for the split's grain
+    host_parallelize(subject, n_sub, Int(off[unsafe_offset=n_sub]) * NLME_RECORD_WORK * (MQ + 1))

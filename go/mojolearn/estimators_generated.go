@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 17
 
-const schemaHash int64 = 1045002159373928899
+const schemaHash int64 = 591708308818928963
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -23387,10 +23387,23 @@ func (e *GEE) DepParamsHeld() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "dep_params_held")
 }
 
+// Design returns the fitted attribute design_: The rows of exog as the fit read them, shape (n_rows, n_params).
+func (e *GEE) Design() (*Matrix[float64], error) {
+	return attributeAs[float64](modelOf(e), "design_")
+}
+
+// GroupCodes returns the fitted attribute group_codes_: Each row's group as a whole number: the place of its label in groups_, the sorted labels.
+func (e *GEE) GroupCodes() ([]float64, error) {
+	return attributeVector[float64](modelOf(e), "group_codes_")
+}
+
+// SpecCodes returns the fitted attribute spec_codes_: Five whole numbers that say which estimating equations the fit solved: the family's code (0 Gaussian, 1 binomial, 2 Poisson); the working correlation's (0 Independence, 1 Exchangeable, 2 Autoregressive, another number for Nested); 0; a sum of 1 for weights, 2 for a constraint, 4 for a Nested correlation, 8 for a stated scale, 16 for time, 32 for an offset, 64 for an exposure and 128 for a model loaded from a file, 0 when the fit had none of them; and ddof_scale as the fit used it. Its dtype is the fit's own (float64, int64 or text).
+func (e *GEE) SpecCodes() (Array, error) { return modelOf(e).Attribute("spec_codes_") }
+
 // ModelAttr returns the fitted attribute model: The model that was fitted (an unfitted model with the same data and settings). Each is a new model of its own class (type-switch: *KMeans, ...) the caller owns and closes.
 func (e *GEE) ModelAttr() ([]Estimator, error) { return modelOf(e).TypedEstimators("model") }
 
-var gEEInfo = &estimatorInfo{name: "GEE", params: paramsOf[GEEParams], wrap: wrapAs[GEE], fit: gEEFitMethod, methods: []*methodInfo{gEEFitMethod, gEEConfIntMethod, gEECovParamsMethod, gEEScoreTestMethod, gEEPredictMethod}, attributes: []string{"params", "bse", "tvalues", "pvalues", "cov_params_default", "cov_robust", "cov_naive", "cov_robust_bc", "cov_type", "scale", "dep_params", "vcomp_coeff", "fittedvalues", "resid", "converged", "n_iter", "score_norm", "nobs", "n_groups", "groups_", "family_code_", "score_jacobian", "score_residual", "dep_params_held", "model"}}
+var gEEInfo = &estimatorInfo{name: "GEE", params: paramsOf[GEEParams], wrap: wrapAs[GEE], fit: gEEFitMethod, methods: []*methodInfo{gEEFitMethod, gEEConfIntMethod, gEECovParamsMethod, gEEScoreTestMethod, gEEPredictMethod}, attributes: []string{"params", "bse", "tvalues", "pvalues", "cov_params_default", "cov_robust", "cov_naive", "cov_robust_bc", "cov_type", "scale", "dep_params", "vcomp_coeff", "fittedvalues", "resid", "converged", "n_iter", "score_norm", "nobs", "n_groups", "groups_", "family_code_", "score_jacobian", "score_residual", "dep_params_held", "design_", "group_codes_", "spec_codes_", "model"}}
 
 // MixedLM is Linear mixed model for grouped data: random intercepts and slopes per group (statsmodels' MixedLM with design matrices).
 //
@@ -23650,6 +23663,24 @@ func (e *MixedLM) ObjectiveGradient() ([]float64, error) {
 	return attributeVector[float64](modelOf(e), "objective_gradient")
 }
 
+// Design returns the fitted attribute design_: The rows of exog as the fit read them, shape (n_rows, n_fixed_effects).
+func (e *MixedLM) Design() (*Matrix[float64], error) {
+	return attributeAs[float64](modelOf(e), "design_")
+}
+
+// DesignRe returns the fitted attribute design_re_: The rows of exog_re as the fit read them, shape (n_rows, n_random_effects): a column of ones for a model made without exog_re (a random intercept).
+func (e *MixedLM) DesignRe() (*Matrix[float64], error) {
+	return attributeAs[float64](modelOf(e), "design_re_")
+}
+
+// GroupCodes returns the fitted attribute group_codes_: Each row's group as a whole number: the place of its label in groups_, the sorted labels.
+func (e *MixedLM) GroupCodes() ([]float64, error) {
+	return attributeVector[float64](modelOf(e), "group_codes_")
+}
+
+// SpecCodes returns the fitted attribute spec_codes_: Five whole numbers that say which estimating equations the fit solved: 0 (the Gaussian family); 0; 1 for a REML fit and 0 for an ML one; a sum of 1 for variance components (exog_vc), 2 for a parameter that free held or a penalty, and 128 for a model loaded from a file, 0 when the fit had none of them; and the number of fixed effects. Its dtype is the fit's own (float64, int64 or text).
+func (e *MixedLM) SpecCodes() (Array, error) { return modelOf(e).Attribute("spec_codes_") }
+
 // KFe returns the fitted attribute k_fe: Fixed effects.
 func (e *MixedLM) KFe() (int64, error) { return attributeScalar[int64](modelOf(e), "k_fe") }
 
@@ -23670,7 +23701,7 @@ func (e *MixedLM) FamilyCode() (int64, error) {
 // ModelAttr returns the fitted attribute model: The model that was fitted (an unfitted model with the same data and settings). Each is a new model of its own class (type-switch: *KMeans, ...) the caller owns and closes.
 func (e *MixedLM) ModelAttr() ([]Estimator, error) { return modelOf(e).TypedEstimators("model") }
 
-var mixedLMInfo = &estimatorInfo{name: "MixedLM", params: paramsOf[MixedLMParams], wrap: wrapAs[MixedLM], fit: mixedLMFitMethod, methods: []*methodInfo{mixedLMFitMethod, mixedLMConfIntMethod, mixedLMCovParamsMethod, mixedLMPredictMethod}, attributes: []string{"fe_params", "params", "bse_fe", "bse_re", "bse", "tvalues", "pvalues", "cov_params_default", "cov_re", "vcomp", "scale", "random_effects", "groups_", "fittedvalues", "resid", "llf", "aic", "bic", "method", "reml", "converged", "n_iter", "n_eval", "theta_", "objective_gradient", "k_fe", "k_re", "nobs", "n_groups", "family_code_", "model"}}
+var mixedLMInfo = &estimatorInfo{name: "MixedLM", params: paramsOf[MixedLMParams], wrap: wrapAs[MixedLM], fit: mixedLMFitMethod, methods: []*methodInfo{mixedLMFitMethod, mixedLMConfIntMethod, mixedLMCovParamsMethod, mixedLMPredictMethod}, attributes: []string{"fe_params", "params", "bse_fe", "bse_re", "bse", "tvalues", "pvalues", "cov_params_default", "cov_re", "vcomp", "scale", "random_effects", "groups_", "fittedvalues", "resid", "llf", "aic", "bic", "method", "reml", "converged", "n_iter", "n_eval", "theta_", "objective_gradient", "design_", "design_re_", "group_codes_", "spec_codes_", "k_fe", "k_re", "nobs", "n_groups", "family_code_", "model"}}
 
 // MixedGLM is Generalized linear mixed model for binary and count data, fitted by the Laplace approximation.
 //
@@ -23889,6 +23920,24 @@ func (e *MixedGLM) ObjectiveHessian() (*Matrix[float64], error) {
 	return attributeAs[float64](modelOf(e), "objective_hessian")
 }
 
+// Design returns the fitted attribute design_: The rows of exog as the fit read them, shape (n_rows, n_fixed_effects).
+func (e *MixedGLM) Design() (*Matrix[float64], error) {
+	return attributeAs[float64](modelOf(e), "design_")
+}
+
+// DesignRe returns the fitted attribute design_re_: The rows of exog_re as the fit read them, shape (n_rows, n_random_effects): a column of ones for a model made without exog_re (a random intercept).
+func (e *MixedGLM) DesignRe() (*Matrix[float64], error) {
+	return attributeAs[float64](modelOf(e), "design_re_")
+}
+
+// GroupCodes returns the fitted attribute group_codes_: Each row's group as a whole number: the place of its label in groups_, the sorted labels.
+func (e *MixedGLM) GroupCodes() ([]float64, error) {
+	return attributeVector[float64](modelOf(e), "group_codes_")
+}
+
+// SpecCodes returns the fitted attribute spec_codes_: Five whole numbers that say which estimating equations the fit solved: the family's code (1 binomial, 2 Poisson); 0; 0; 0; and the number of fixed effects. Its dtype is the fit's own (float64, int64 or text).
+func (e *MixedGLM) SpecCodes() (Array, error) { return modelOf(e).Attribute("spec_codes_") }
+
 // KFe returns the fitted attribute k_fe: Fixed effects.
 func (e *MixedGLM) KFe() (int64, error) { return attributeScalar[int64](modelOf(e), "k_fe") }
 
@@ -23911,7 +23960,7 @@ func (e *MixedGLM) FamilyCode() (int64, error) {
 // ModelAttr returns the fitted attribute model: The model that was fitted (an unfitted model with the same data and settings). Each is a new model of its own class (type-switch: *KMeans, ...) the caller owns and closes.
 func (e *MixedGLM) ModelAttr() ([]Estimator, error) { return modelOf(e).TypedEstimators("model") }
 
-var mixedGLMInfo = &estimatorInfo{name: "MixedGLM", params: paramsOf[MixedGLMParams], wrap: wrapAs[MixedGLM], fit: mixedGLMFitMethod, methods: []*methodInfo{mixedGLMFitMethod, mixedGLMConfIntMethod, mixedGLMCovParamsMethod, mixedGLMPredictMethod}, attributes: []string{"fe_params", "params", "bse_fe", "bse", "tvalues", "pvalues", "cov_params_default", "cov_re", "random_effects", "groups_", "fittedvalues", "resid", "llf", "aic", "bic", "deviance", "approximation", "converged", "n_iter", "n_eval", "theta_", "objective_gradient", "objective_hessian", "k_fe", "k_re", "nobs", "n_groups", "family_code_", "model"}}
+var mixedGLMInfo = &estimatorInfo{name: "MixedGLM", params: paramsOf[MixedGLMParams], wrap: wrapAs[MixedGLM], fit: mixedGLMFitMethod, methods: []*methodInfo{mixedGLMFitMethod, mixedGLMConfIntMethod, mixedGLMCovParamsMethod, mixedGLMPredictMethod}, attributes: []string{"fe_params", "params", "bse_fe", "bse", "tvalues", "pvalues", "cov_params_default", "cov_re", "random_effects", "groups_", "fittedvalues", "resid", "llf", "aic", "bic", "deviance", "approximation", "converged", "n_iter", "n_eval", "theta_", "objective_gradient", "objective_hessian", "design_", "design_re_", "group_codes_", "spec_codes_", "k_fe", "k_re", "nobs", "n_groups", "family_code_", "model"}}
 
 // Gaussian is The Gaussian family with the identity link (a specification: pass it as GEE's family).
 //
@@ -26584,6 +26633,26 @@ func (e *NonlinearMixedEffects) OfvHessianInverse() (*Matrix[float64], error) {
 	return attributeAs[float64](modelOf(e), "ofv_hessian_inverse_")
 }
 
+// OfvDataGradient returns the fitted attribute ofv_data_gradient_: The gradient of the objective function value with respect to each record's observation (DV) at the final estimates, one value per record in input order; 0 for a record that is not an observation. It is taken through the method's own approximation (FO, FOCE, FOCEI or Laplace), with each subject's random effects following the observations. Available after a fit with covariance=True and covariance_matrix 'sandwich' or 'R' whose step succeeded, with method 'fo', 'foce', 'focei' or 'laplace', on the estimator that was fitted.
+func (e *NonlinearMixedEffects) OfvDataGradient() ([]float32, error) {
+	return attributeVector[float32](modelOf(e), "ofv_data_gradient_")
+}
+
+// OfvMixedDerivative returns the fitted attribute ofv_mixed_derivative_: The mixed second derivative of the objective function value with respect to each estimate (rows, in covariance_'s order: THETA, covariate THETAs, OMEGA's parameters, SIGMA) and each record's observation (columns, in input order), shape (n_estimates, n_records). The row of a fixed parameter is NaN and the column of a record that is not an observation is 0. With ofv_hessian_inverse_ it gives how the estimates move with the observations: minus ofv_hessian_inverse_ times this matrix, a fixed parameter's entries read as 0. For method 'fo' it is computed in closed form. For 'foce', 'focei' and 'laplace' it is a central difference of the exact gradient ofv_data_gradient_ along each estimate, with the step h of the covariance step's own Hessian: one hundredth of the larger of 1 and the size of the fit's internal parameter (the logarithm of a THETA, of an OMEGA standard deviation or of a residual standard deviation). Its error is of the order of h squared, a few parts in 100,000 of the gradient's third derivative along the step, plus the gradient's float32 rounding divided by 2 h. Available when ofv_data_gradient_ is.
+func (e *NonlinearMixedEffects) OfvMixedDerivative() (*Matrix[float32], error) {
+	return attributeAs[float32](modelOf(e), "ofv_mixed_derivative_")
+}
+
+// OfvNewtonDecrement returns the fitted attribute ofv_newton_decrement_: Two numbers. The first is the gradient of the objective function value at the final estimates measured by the inverse of its Hessian (gradient' Hessian^-1 gradient over the free parameters), which is twice the decrease of the objective a Newton step would still gain. It is 0 at a stationary point. The second is the most the first can be for a fit that ended by its stopping rule, 20 tol (1 + |ofv_|) (with 1e-7 for a smaller tol): a first number above it says the search stopped before a stationary point, for example at max_iter. Available when ofv_data_gradient_ is.
+func (e *NonlinearMixedEffects) OfvNewtonDecrement() ([]float64, error) {
+	return attributeVector[float64](modelOf(e), "ofv_newton_decrement_")
+}
+
+// SpecCodes returns the fitted attribute spec_codes_: Nine whole numbers that describe the fit for a gradient through it: 0 when ofv_data_gradient_ and ofv_mixed_derivative_ are available, else a sum of 1 for a SAEM fit, 2 for a fit whose covariance step computed no R matrix and 4 for a model loaded from a file; the number of records (0 for a SAEM fit and a loaded model, which keep none); the number of estimates; the numbers of THETAs, of covariate THETAs, of random effects, of OMEGA parameters and of SIGMA parameters; and the method's code (0 FO, 1 FOCE, 2 FOCEI, 3 Laplace, 4 SAEM). Its dtype is the fit's own (float64, int64 or text).
+func (e *NonlinearMixedEffects) SpecCodes() (Array, error) {
+	return modelOf(e).Attribute("spec_codes_")
+}
+
 // CovarianceEigenvalues returns the fitted attribute covariance_eigenvalues_: Eigenvalues of correlation_, ascending.
 func (e *NonlinearMixedEffects) CovarianceEigenvalues() ([]float64, error) {
 	return attributeVector[float64](modelOf(e), "covariance_eigenvalues_")
@@ -26801,7 +26870,7 @@ func (e *NonlinearMixedEffects) NmtranSpec() (JSON, error) {
 
 var nonlinearMixedEffectsPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[NonlinearMixedEffectsPredictArgs]}
 
-var nonlinearMixedEffectsInfo = &estimatorInfo{name: "NonlinearMixedEffects", params: paramsOf[NonlinearMixedEffectsParams], wrap: wrapAs[NonlinearMixedEffects], fit: nonlinearMixedEffectsFitMethod, methods: []*methodInfo{nonlinearMixedEffectsFitMethod, nonlinearMixedEffectsPredictMethod, nonlinearMixedEffectsSimulateMethod, nonlinearMixedEffectsToNmtranMethod}, attributes: []string{"theta_", "theta_se_", "covariate_theta_", "covariate_theta_se_", "omega_", "phi_", "omega_se_", "sigma_", "sigma_se_", "covariance_", "correlation_", "ofv_hessian_inverse_", "covariance_eigenvalues_", "gradient_", "eta_shrinkage_", "eta_shrinkage_vr_", "ebv_shrinkage_", "ebv_shrinkage_vr_", "eta_", "subject_ids_", "pred_", "ipred_", "iwres_", "cwres_", "covariance_lin_", "se_lin_", "cond_mean_eta_", "cond_var_eta_", "history_", "covariance_message_", "covariance_ok_", "condition_number_", "ofv_", "loglik_", "aic_", "bic_", "n_iter_", "n_evaluations_", "converged_", "n_subjects_", "n_observations_", "eps_shrinkage_", "eps_shrinkage_vr_", "loglik_is_", "loglik_lin_", "ofv_lin_", "covariance_lin_ok_", "nm_theta_", "nm_theta_se_", "nm_omega_", "nm_omega_se_", "nm_sigma_", "nm_sigma_se_", "nm_parameter_names_", "nm_bounds_message_", "nmtran_spec_"}}
+var nonlinearMixedEffectsInfo = &estimatorInfo{name: "NonlinearMixedEffects", params: paramsOf[NonlinearMixedEffectsParams], wrap: wrapAs[NonlinearMixedEffects], fit: nonlinearMixedEffectsFitMethod, methods: []*methodInfo{nonlinearMixedEffectsFitMethod, nonlinearMixedEffectsPredictMethod, nonlinearMixedEffectsSimulateMethod, nonlinearMixedEffectsToNmtranMethod}, attributes: []string{"theta_", "theta_se_", "covariate_theta_", "covariate_theta_se_", "omega_", "phi_", "omega_se_", "sigma_", "sigma_se_", "covariance_", "correlation_", "ofv_hessian_inverse_", "ofv_data_gradient_", "ofv_mixed_derivative_", "ofv_newton_decrement_", "spec_codes_", "covariance_eigenvalues_", "gradient_", "eta_shrinkage_", "eta_shrinkage_vr_", "ebv_shrinkage_", "ebv_shrinkage_vr_", "eta_", "subject_ids_", "pred_", "ipred_", "iwres_", "cwres_", "covariance_lin_", "se_lin_", "cond_mean_eta_", "cond_var_eta_", "history_", "covariance_message_", "covariance_ok_", "condition_number_", "ofv_", "loglik_", "aic_", "bic_", "n_iter_", "n_evaluations_", "converged_", "n_subjects_", "n_observations_", "eps_shrinkage_", "eps_shrinkage_vr_", "loglik_is_", "loglik_lin_", "ofv_lin_", "covariance_lin_ok_", "nm_theta_", "nm_theta_se_", "nm_omega_", "nm_omega_se_", "nm_sigma_", "nm_sigma_se_", "nm_parameter_names_", "nm_bounds_message_", "nmtran_spec_"}}
 
 // Mamba1Block is One Mamba-1 block: RMSNorm, selective-scan mixer and residual, on (B, L, d_model) float32 with an explicit state.
 //

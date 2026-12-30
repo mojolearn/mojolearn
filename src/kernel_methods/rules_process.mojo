@@ -25,7 +25,7 @@ constant of the fit; one the search left on a bound (its own record, theta_at_bo
 every nearby data where the likelihood falls into the box from it, and is held; the implicit function theorem is taken
 in the others, exactly (the Hessian's rows and columns of the held ones are the identity's). A default kernel, every
 number fixed, has the dual coefficients' rule alone. Another kernel (Matern, ExpSineSquared, a power, a pairwise or a
-fingerprint kernel) is refused by name: its values' second derivatives are not stated here.
+fingerprint kernel) is not stated here: kernel_methods/rules_process_numbers.mojo, by the kernel's own hessian (w1120b).
 
 optimizer=None: the fit moves no number, and the rule is the first way alone (the dual coefficients' solve).
 

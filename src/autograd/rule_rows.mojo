@@ -31,6 +31,7 @@ from kernel_methods.rule_rows_kernels import rule_rows_kernels
 from mamba.rule_rows_blocks import rule_rows_blocks
 from mcrisk.rule_rows_copulas import rule_rows_copulas
 from naive_bayes.rule_rows_densities import rule_rows_densities
+from nlme.rule_rows_nlme import rule_rows_nlme
 from sequence.rule_rows_layers import rule_rows_layers
 from sequence.rule_rows_perceptron import rule_rows_perceptron
 from signal.rule_rows_transforms import rule_rows_transforms
@@ -113,6 +114,8 @@ def _asked_of_classes(operation: Int, ask: RuleAsk, mut made: RuleMade) raises -
     if rule_rows_hazards(operation, ask, made):  # the survival fitters' and ComBat's (unit survival)
         return True
     if rule_rows_selectors(operation, ask, made):  # the selectors over an estimator (unit meta)
+        return True
+    if rule_rows_nlme(operation, ask, made):  # the nonlinear mixed-effects fits' (unit pharma)
         return True
     return rule_rows_extractors(operation, ask, made)  # PatchExtractor's (unit image)
 

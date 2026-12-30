@@ -1041,11 +1041,12 @@ def _kde_fit_handed(slot: _Slot, call: _Call) raises:
     'ball_tree') is built, and metric_params' map made, over host rows: those two fits read the slot home, once. Once per
     fit."""
     var saved = member_handoff_fit(call, "KernelDensity", admitted_finite_wording("KernelDensity", "X"))
+    var home = List[Float32]()  # (a tree's or a map's host rows; empty for every other fit)
     try:
         var algorithm = Int(fit_option(call, _KDE_OPTION_ALGORITHM))
         if (algorithm == NEIGHBOR_ALGORITHM_KD_TREE or algorithm == NEIGHBOR_ALGORITHM_BALL_TREE
                 or slot[].space.form != MSPACE_FORM_NONE):
-            var home = member_handoff_home(call[].route, saved.x)
+            home = member_handoff_home(call[].route, saved.x)
             call[].x = MemberMatrix(Int(home.unsafe_ptr()), saved.x.rows, saved.x.cols)
             _kde_fit(slot, call)
             swap(slot[].train_owned, home)  # (the list's words do not move: `train` is their address)
@@ -1058,6 +1059,7 @@ def _kde_fit_handed(slot: _Slot, call: _Call) raises:
             own.slot.slot = -1  # (the state's from here: this value's end frees nothing)
     finally:
         saved.restore(call)
+        _ = len(home)  # the call named its words by address until here, returned or raised
 
 
 def _kde_x_finite(call: _Call, address: Int, count: Int) raises:

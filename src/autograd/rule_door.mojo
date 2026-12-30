@@ -115,6 +115,9 @@ comptime RULE_FIT_XL = 3
 comptime RULE_FIT_XYW = 4
 comptime RULE_FIT_XLW = 5
 comptime RULE_FIT_Y = 6
+#: (audit w1120d) a target y alone among the tensors of a fit that require a gradient, with other arguments beside it (a dosing
+#: record's AMT, EVID ..: nlme/rule_rows_nlme.mojo); the node's last input
+comptime RULE_FIT_Y_KEYED = 7
 comptime RULE_FIT_SETTINGS = 16
 #: the name of a kernel's theta among the settings a state was made with as tensors (clone_with_theta)
 comptime RULE_FIT_THETA = "@theta"

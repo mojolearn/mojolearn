@@ -456,6 +456,7 @@ from core.meta_words import META_BLOCK_ADOPT  # audit w550-a7a: THE ADOPTION (Fr
 # lane w931: the prefit forms (SelectFromModel, Stacking, a calibrated FrozenEstimator)
 from core.meta_words import META_BLOCK_PREFIT_LABELS, META_SELECT_UNFITTED, MetaAdmitFit
 from core.meta_words import META_BLOCK_FINAL_SCORER
+from core.meta_words import META_BLOCK_SEARCH  # a search's fitted words, which a load reads before its nested state
 from core.member_score_labels import member_final_scorer  # `_final_scorer`
 from core.member_labels_types import MEMBER_LABELS_TEXT
 from core.state_copy_words import state_copy_refusal  # audit w934a: a refused copy of a given estimator, in the user's words
@@ -736,13 +737,6 @@ comptime META_ADA_INVERSE_GAUSSIAN = 10
 comptime META_ADA_DT_RANDOM = 11         # 1.0: a DecisionTree splitter='random' base, whose rounds fit its inner
                                         # extra-trees forest (lane mf-split4; `ada_fit_run`'s tree_base word 1)
 comptime META_ADA_WORDS = 12
-#: THE SEARCH KIND's fitted words (float64, export / import): [best index,
-#: folds, best score, candidates m, train flag, sampler seed, tables S,
-#: refitted (1.0)], then PER SCORER TABLE (S >= 1, in the scorers' order;
-#: lane mf-search4b) m x folds test scores (candidate-major), m means, m
-#: deviations, m ranks, and with the train flag m x folds train scores and
-#: m train means. The best index and score are the refit scorer's.
-comptime META_BLOCK_SEARCH = MEMBER_BLOCK_FAMILY + 7
 #: Lane w520-s5a: a refitted search's refit_time_ (scikit-learn's: the seconds of the refit of the best on every row),
 #: float64 1 x 1 (0 x 0 with refit=False); export and import (the restore walk keeps it after META_BLOCK_SEARCH).
 comptime META_BLOCK_REFIT_TIME = MEMBER_BLOCK_FAMILY + 25
@@ -1683,6 +1677,30 @@ def meta_plan_nested_carriers(handle: Int) raises -> List[Int]:
     finally:
         shared_slot_unlock(lock)
     return pairs^
+
+
+def meta_plan_exchange(handle: Int, other: Int) raises:
+    """Entries `handle` and `other` exchange what they hold: every plan that names `handle` (a nested META's NEW word 1, an
+    entry that owns it) then names what `other` held, and releasing `other` releases what `handle` held. The words move,
+    nothing is copied, so a plan's lent words stay where they are. Once per loaded search over a meta-estimator
+    (model_selection/meta_admit_search.mojo `meta_search_load_best`)."""
+    var store = _PLANS.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    shared_slot_lock(lock)
+    try:
+        var one = _PlanSlotPtr(unsafe_from_address=_plan_live_address(handle, store[].count))
+        var two = _PlanSlotPtr(unsafe_from_address=_plan_live_address(other, store[].count))
+        if one[].library != two[].library:
+            raise Error(String(META_PLAN_OTHER_LIBRARY) + String(one[].library) + ")")
+        var held = MetaPlanSlot()
+        var theirs = MetaPlanSlot()
+        swap(held, one[])
+        swap(theirs, two[])
+        swap(held.generation, theirs.generation)  # (a handle names its slot's generation: it stays with the slot)
+        swap(one[], theirs)
+        swap(two[], held)
+    finally:
+        shared_slot_unlock(lock)
 
 
 def meta_plan_nested_renew(handle: Int, u: Int, plan: MemberPlan, mask: Int) raises:
@@ -6055,8 +6073,6 @@ def _fit_stack(slot: _SlotPtr, call: _CallPtr) raises:
     var width = total + (d if slot[].flag and x >= 0 else 0)  # (a slot's X is placed beside them there: `_stack_beside`)
     slot[].widths = widths.copy()
     slot[].total = total
-    var meta = List[Float64](length=1 if there else max(n * width, 1), fill=0.0)
-    var meta_at = Int(meta.unsafe_ptr())
     var fold_slots = List[MemberLeft]()  # (`there`: each fold's meta features, its test rows in the fold's order)
     # 3. The cv folds: THE DOOR'S FOLDS (read above), else a user's index list (the entry's typed folds,
     # checked here), else stratified over the codes (classifier) or plain (regressor).
@@ -6128,11 +6144,12 @@ def _fit_stack(slot: _SlotPtr, call: _CallPtr) raises:
     var some_lack = False
     for f in range(len(held)):  # driver-loop: over the cv folds (any that lacks a class)
         some_lack = some_lack or len(held[f]) > 0
-    if there and some_lack:
+    if some_lack:
         # (a fold's member of fewer classes answers fewer columns, which the host placement puts at their classes)
         there = False
-        meta = List[Float64](length=max(n * width, 1), fill=0.0)
-        meta_at = Int(meta.unsafe_ptr())
+    # the host block of the meta features, made once it is known where they lie: its address holds to the fit's end
+    var meta = List[Float64](length=1 if there else max(n * width, 1), fill=0.0)
+    var meta_at = Int(meta.unsafe_ptr())
     for u in range(bases if some_lack else 0):  # driver-loop: over the stacked members
         if not _stack_regresses(slot, u):
             reads[u] = _reads_held(slot[].plans[u])

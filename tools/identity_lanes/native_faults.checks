@@ -3174,3 +3174,7 @@ checks/native_tests/autocast_half.mojo	sequence/sabotage/w1134_death_not_on_the_
 # after them fails, so a later wait writes host arrays the call has given up (both columns). test_program_readback_failure
 # FAILS ("a queued copy outlived the call that asked for it")
 checks/native_tests/autograd_program_readback_failure.mojo	autograd/sabotage/w1131_vjp_drain_dropped.patch
+# w1138-loaded-search-keeps-its-base: model_selection/meta_admit_search.mojo _load_best leaves a loaded search on the
+# estimator it was given (both columns). parity_a_members_check_suite row 21 FAILS ("the model bytes hold nested member 0
+# of member family 0 kind 1"): the best candidate's regressor is a Ridge, the given one's a LinearRegression
+tests/native/parity_a_members_check_suite.mojo	model_selection/sabotage/w1138_loaded_search_keeps_its_base.patch

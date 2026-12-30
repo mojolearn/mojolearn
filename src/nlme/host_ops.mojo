@@ -25,7 +25,9 @@ from nlme.saem_host import SaemHost
 def nlme_host_fit[K: Int, L: Int, X: Bool = False](var rec: NlmeRecords, req: NlmeRequest) raises -> NlmeFitResult:
     var n_sub = rec.n_sub
     var be = NlmeHost[K, L, X](req.spec.copy(), req.fs.copy(), rec^, req.sh.q, req.sh.p)
-    return nlme_fit_on(be, req, n_sub)
+    var res = nlme_fit_on(be, req, n_sub)
+    swap(res.records, be.rec)  # the records back from the backend (a move: `NlmeFitResult.records`)
+    return res^
 
 
 def nlme_host_predict[K: Int, X: Bool = False](var rec: NlmeRecords, req: NlmeRequest) raises -> List[Float32]:

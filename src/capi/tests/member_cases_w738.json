@@ -150,7 +150,7 @@
      {"method": "query", "on": "$w", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 2, "data": [0, 0]}], "values": [{"key": "k", "kind": "int", "integer": 2}], "expect": [{"of": "distances", "values": [3, 4], "tolerance": 1e-5}, {"of": "indices", "values": [1, 0]}]}
    ]},
   {"name": "w738_coclustering_answers",
-   "fixture": "identity.spectral-coclustering's matrix, by MiniBatchKMeans this time: two biclusters of two rows and two columns each, whichever is called 0. Counted from the end, bicluster -1 is the last. A third bicluster is refused, as NumPy refuses the index. One cluster holds every row and column",
+   "fixture": "identity.spectral-coclustering's matrix, by MiniBatchKMeans this time: two biclusters of two rows and two columns each, whichever is called 0. Counted from the end, bicluster -1 is the last. A third bicluster is refused, as NumPy refuses the index. One cluster has no singular vector past the leading one to cluster by: refused in KMeans' words, as scikit-learn refuses it",
    "estimator": "SpectralCoclustering", "construct": [{"param": "n_clusters", "kind": "int", "value": 2}, {"param": "mini_batch", "kind": "bool", "value": true}],
    "calls": [
      {"method": "get_shape", "values": [{"key": "i", "kind": "int", "integer": 0}], "refusal": {"contains": "NotFittedError"}},
@@ -162,10 +162,8 @@
      {"method": "get_submatrix", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 4, "data": [4, 1, 4, 1, 1, 4, 1, 4, 4, 1, 4, 1, 1, 4, 1, 4]}], "values": [{"key": "i", "kind": "int", "integer": 1}], "expect": [{"values": [4, 4, 4, 4]}]},
      {"method": "get_submatrix", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 4, "data": [4, 1, 4, 1]}], "values": [{"key": "i", "kind": "int", "integer": 1}], "refusal": {"contains": "is out of bounds for axis 0 with size 1"}},
      {"make": {"estimator": "SpectralCoclustering", "construct": [{"param": "n_clusters", "kind": "int", "value": 1}]}, "as": "$one"},
-     {"method": "fit", "on": "$one", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 3, "data": [1, 2, 3, 4, 5, 6]}]},
-     {"attribute": "rows_", "on": "$one", "expect": [{"values": [1, 1]}]},
-     {"attribute": "columns_", "on": "$one", "expect": [{"values": [1, 1, 1]}]},
-     {"attribute": "column_labels_", "on": "$one", "expect": [{"values": [0, 0, 0]}]}
+     {"method": "fit", "on": "$one", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 3, "data": [1, 2, 3, 4, 5, 6]}], "refusal": {"contains": "Found array with 0 feature(s) (shape=(5, 0)) while a minimum of 1 is required by KMeans"}},
+     {"attribute": "rows_", "on": "$one", "refusal": {"contains": "NotFittedError"}}
    ]},
   {"name": "w738a_coclustering_arpack_vectors",
    "fixture": "svd_method='arpack' for three clusters finds three singular vectors: ARPACK's basis (n_svd_vecs) must be larger, at most the smaller side, and the smaller side larger than three. A basis of four finds the same vectors as the default on identity.spectral-coclustering-arpack's matrix: clusters of two rows and two columns",

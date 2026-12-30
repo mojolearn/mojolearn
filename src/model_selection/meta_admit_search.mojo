@@ -260,6 +260,7 @@ from core.member_meta_archive import meta_lend_grid  # lane w50-core: lent grids
 from core.meta_kept_copy import meta_kept_copy  # lane w50-core: freed nested handles (lane w60-live-state: moved to a leaf)
 from core.member_host_params import member_host_named_state  # lane w50-core: a grid over a search base (`_named_lent`)
 from ensemble.ensemble_member import meta_plan_search_kept  # lane w941a (`_frozen_labels`)
+from ensemble.ensemble_member import meta_plan_exchange  # a loaded search's best candidate (`_load_best`)
 from core.member_state_table import MEMBER_STATE_LIBRARY
 from core.member_state_table import member_state_find_held  # lane w22-meta: THE NESTED SEARCH RENEW
 from core.member_state_table import member_state_streams_seen  # the seeds over a META base: one load otherwise
@@ -4078,10 +4079,10 @@ def _i32_array(var name: String, values: List[Int]) -> ResultArray:
     return ResultArray(name^, MEMBER_I32, 1, len(values), 0, data^)
 
 
-def _drawn(entry: MemberStatePtr, e: SchemaEstimator, fitted: _Fitted) raises -> List[_Candidate]:
-    """The fitted search's candidates, drawn again as its PACK draws them (`_search_candidates` with the fit's seed
-    word, META_BLOCK_SEARCH word 5): the grid, or the sampler's permutation of it with the same seed."""
-    ref record = entry[].record
+def _drawn(record: MemberSchemaRecord, e: SchemaEstimator, fitted: _Fitted) raises -> List[_Candidate]:
+    """The candidates of the fitted search whose settings are `record`, drawn again as its PACK draws them
+    (`_search_candidates` with the fit's seed word, META_BLOCK_SEARCH word 5): the grid, or the sampler's permutation of
+    it with the same seed."""
     var candidates = _grid_candidates(record)
     var ht = msel_halving_fitted_at(fitted.words)
     if ht >= 0:
@@ -4124,10 +4125,9 @@ def _halving_param(fitted: _Fitted) -> Bool:
     return ht >= 0 and fitted.words[ht + HALVING_BY_SAMPLES] == 0.0
 
 
-def _pack_grid(entry: MemberStatePtr, e: SchemaEstimator, fitted: _Fitted) raises -> MemberSchemaRecord:
+def _pack_grid(record: MemberSchemaRecord, e: SchemaEstimator, fitted: _Fitted) raises -> MemberSchemaRecord:
     """A parameter-resource halving search's grid-only record for its PACK (`_halving_grid` with the fitted
     iterations' n_resources and the `resource` it was fitted with). Once per read of such a search only."""
-    ref record = entry[].record
     var ht = msel_halving_fitted_at(fitted.words)
     var n_resources = List[Int]()
     for i in range(Int(fitted.words[ht + HALVING_ITERATIONS])):  # small-loop(the halving iterations)
@@ -4241,9 +4241,9 @@ def meta_search_attribute(entry: MemberStatePtr, name: String) raises -> List[Re
                 best.data.append(UInt8((bits >> UInt64(8 * b)) & 255))
             out.append(best^)
             return out^
-        var candidates = _drawn(entry, e, fitted)
+        var candidates = _drawn(record, e, fitted)
         if halving_param:
-            var grec = _pack_grid(entry, e, fitted)
+            var grec = _pack_grid(record, e, fitted)
             _best_values(grec, candidates[fitted.best()], _sorted_keys(grec, candidates), out)
         else:
             _best_values(record, candidates[fitted.best()], _sorted_keys(record, candidates), out)
@@ -4256,7 +4256,7 @@ def meta_search_attribute(entry: MemberStatePtr, name: String) raises -> List[Re
         raise Error("AttributeError: mojolearn core C API: " + e.name + " has no result attribute "
             + schema_repr_text(name) + " (cv_results_, best_params_, best_index_, best_score_, best_estimator_, "
             + "n_splits_, multimetric_, refit_time_, scorer_" + halving_names + ")")
-    var candidates = _drawn(entry, e, fitted)
+    var candidates = _drawn(record, e, fitted)
     var m = fitted.m()
     var folds = fitted.folds()
     var tables = fitted.tables()
@@ -4270,7 +4270,7 @@ def meta_search_attribute(entry: MemberStatePtr, name: String) raises -> List[Re
         grids.append(candidates[c].grid)
     out.append(_i64_array(String("params_grid"), grids, 1))
     if halving_param:
-        var grec = _pack_grid(entry, e, fitted)
+        var grec = _pack_grid(record, e, fitted)
         _cv_candidate_fields(grec, candidates, _sorted_keys(grec, candidates), out)
     else:
         _cv_candidate_fields(record, candidates, _sorted_keys(record, candidates), out)
@@ -4434,13 +4434,13 @@ def _best_estimator(entry: MemberStatePtr, e: SchemaEstimator, fitted: _Fitted) 
     if len(plans) != 1:
         raise Error("RuntimeError: mojolearn: the search member state does not match its best estimator")
     var source = _refitted_state(entry)
-    var candidates = _drawn(entry, e, fitted)
+    var candidates = _drawn(record, e, fitted)
     var keys = List[String]()
     var values = List[SchemaValue]()
     # lane w28-compose: a parameter-resource halving search's best is made with its row's resource value too (the grid
     # record with the resource entry: `_pack_grid`); every other search reads its own record's grid
     var halving_param = _halving_param(fitted)
-    var grec = _pack_grid(entry, e, fitted) if halving_param else MemberSchemaRecord()
+    var grec = _pack_grid(record, e, fitted) if halving_param else MemberSchemaRecord()
     var grid = _GridIndex(ne, grec) if halving_param else _GridIndex(ne, record)
     var labels = List[MemberLabels]()
     if len(record.labels) > 0:
@@ -4504,6 +4504,96 @@ def _best_estimator(entry: MemberStatePtr, e: SchemaEstimator, fitted: _Fitted) 
     out.append(_i64_array(String("best_estimator_"), [handle], 0))
     out.append(_i64_array(String("family"), [ne.family], 0))
     return out^
+
+
+def meta_search_load_best(plan: MemberPlan, outer: Int, u: Int, record: MemberSchemaRecord,
+                          words: List[Float64]) raises -> List[Int]:
+    """A SEARCH THAT IS LOADED HOLDS ITS BEST CANDIDATE, NOT THE ESTIMATOR IT WAS GIVEN: before the fitted state is read
+    into it, the plan store entry of `plan` (a search made by name, whose one candidate is the estimator it was given) is
+    made the entry of a search over that estimator with the best candidate's values. A meta-estimator's nested members and
+    its own words come from there, and the values of a candidate may name other estimators (a Pipeline step, a
+    TransformedTargetRegressor's regressor), another vote or another passthrough: the load refused the first ("the model
+    bytes hold nested member ...") and answered the others by the estimator's own.
+    `record`: the search's settings; for a search nested in another meta-estimator, whose entry is `outer` and place there
+    `u`, those of the state it was made from (`meta_plan_search_sources`), and `record` is not read. `words`: its fitted
+    words (META_BLOCK_SEARCH). Answers the states made on the way, which the caller frees when the load is over (a search
+    below the best is read from one of them). Nothing is done for a leaf (its words are in the file), for a search without
+    a grid or without a refit, for an estimator the other library made (it loads its own) and for a grid given after the
+    fit, whose candidates are not the fitted ones. Once per loaded search over a meta-estimator: one construction by
+    name."""
+    if outer == 0:
+        return _load_best(plan, record, words)
+    var pairs = meta_plan_search_sources(outer)
+    for k in range(len(pairs) // 2):  # small-loop(the holder's nested searches)
+        if pairs[2 * k] == u:
+            var source: MemberStatePtr
+            try:
+                source = member_state_find_held(pairs[2 * k + 1])
+            except:
+                return List[Int]()  # (its settings are gone: the estimator it was given stands, as before)
+            return _load_best(plan, source[].record, words)
+    return List[Int]()
+
+
+def _load_best(plan: MemberPlan, record: MemberSchemaRecord, words: List[Float64]) raises -> List[Int]:
+    """`meta_search_load_best` with the search's settings at hand."""
+    var made = List[Int]()
+    if (record.index < 0 or len(record.nested_index) != 1 or record.nested_index[0] < 0 or len(record.grid_keys) == 0
+            or len(words) < META_SEARCH_HEAD):
+        return made^
+    ref ne = schema_estimator_ref(record.nested_index[0])[]
+    var fitted = _Fitted(words.copy())
+    var given_at = _at(record.keys, String("estimator"))
+    if (ne.family != MEMBER_FAMILY_ENSEMBLE or not fitted.refitted() or given_at < 0
+            or record.values[given_at].kind != SCHEMA_VALUE_ESTIMATOR or len(record.values[given_at].handles) != 1
+            or _foreign_base(plan) != 0):
+        return made^
+    ref e = schema_estimator_ref(record.index)[]
+    var candidates = List[_Candidate]()
+    try:
+        candidates = _drawn(record, e, fitted)
+    except:
+        return made^  # (a grid given after the fit)
+    var best = fitted.best()
+    if best < 0 or best >= len(candidates):
+        return made^  # (the import of the words refuses it)
+    var halving_param = _halving_param(fitted)
+    var grec = _pack_grid(record, e, fitted) if halving_param else MemberSchemaRecord()
+    var grid = _GridIndex(ne, grec) if halving_param else _GridIndex(ne, record)
+    var base = Int(record.values[given_at].handles[0])
+    var keys = List[String]()
+    var values = List[SchemaValue]()
+    try:
+        if halving_param:
+            _meta_values(ne, grec, grid, candidates[best], record.nested_keys[0], record.nested_values[0], keys, values)
+            _nested_apply(grec, grid, candidates[best], keys, values, made, base)
+        else:
+            _meta_values(ne, record, grid, candidates[best], record.nested_keys[0], record.nested_values[0], keys, values)
+            _nested_apply(record, grid, candidates[best], keys, values, made, base)
+        # as a candidate of a fit is made (`_search_candidate`)
+        var handle = 0
+        if _handles_live(values):
+            handle = _named_lent(record.nested_index[0], keys, values, base)
+        else:
+            handle = _settings_made(ne, record.nested_index[0], keys, values, MEMBER_STATE_LIBRARY, base)
+        made.append(handle)
+        var given = record.values.copy()
+        given[given_at].handles[0] = Int64(handle)
+        given[given_at].integer = Int64(handle)
+        if len(given[given_at].nested) > 0:
+            given[given_at].nested[0] = tree_nested_of(Int64(handle))
+        var nested = List[MetaNested]()
+        var fresh = meta_admit_search(e, record.keys, given, nested)
+        try:
+            meta_plan_exchange(meta_admit_handle(plan), meta_admit_handle(fresh))
+        except error:
+            meta_admit_release(fresh)
+            raise error^
+        meta_admit_release(fresh)  # (what the plan's entry held before)
+    except error:
+        _nested_free(made)
+        raise error^
+    return made^
 
 
 def _sorted_keys(record: MemberSchemaRecord, candidates: List[_Candidate]) -> List[String]:

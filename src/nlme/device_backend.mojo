@@ -44,6 +44,8 @@ from nlme.laplace_hd import CW, lap_np2, lap_np3
 from nlme.laplace_hd_columns import lap_device_evaluate
 from nlme.passes import PCW, PW, PRS, pas_np, TASK_DIAG, TASK_EBV
 from nlme.passes_columns import pas_device_evaluate, pas_device_subject, pas_device_simulate, pas_ws_words
+from nlme.passes_columns import pas_device_data, pas_device_fo_tangent  # lane w1120c: the data stages
+from nlme.laplace_hd_columns import lap_device_data
 
 comptime NLME_TPB = 64
 comptime NLME_RED_TPB = 256
@@ -138,6 +140,9 @@ struct NlmeDevice[K: Int = MK, L: Int = NLME_OBJ_BOTH, X: Bool = False](NlmeBack
     var pas_np: Int
     var h_ids: List[Float32]     # lane w802: the subjects' IDs (ID order), for `overflow_id`
     var over_sub: Int            # its subject, -1 for none
+    # audit w1120d: the host's records the upload was made of (without the subjects' IDs in the X variant: `h_ids`),
+    # which the fit's state keeps by ownership; never read here, empty over records built on the device
+    var h_rec: NlmeRecords
 
     def __init__(out self, var spec: List[Int32], var fs: List[Float32], var rec: NlmeRecords, q: Int, p: Int) raises:
         """Over the host's records, uploaded here."""
@@ -147,6 +152,7 @@ struct NlmeDevice[K: Int = MK, L: Int = NLME_OBJ_BOTH, X: Bool = False](NlmeBack
         comptime if Self.X:
             swap(held.ids, rec.sub_id)
         self = Self(spec^, fs^, held^, q, p)  # its wait ends the copies out of `rec`
+        swap(self.h_rec, rec)  # moved, not copied: a fit hands them on (nlme/device_ops.mojo `nlme_device_fit`)
         _ = rec^
 
     def __init__(out self, var spec: List[Int32], var fs: List[Float32], var rec: NlmeDeviceRecords, q: Int,
@@ -189,6 +195,7 @@ struct NlmeDevice[K: Int = MK, L: Int = NLME_OBJ_BOTH, X: Bool = False](NlmeBack
         _ = fs^
         self.h_ids = List[Float32]()
         swap(self.h_ids, rec.ids)  # the X variant's (empty otherwise)
+        self.h_rec = NlmeRecords()
         self.over_sub = -1
         self.d_rf = rec.rf.copy()
         self.d_ri = rec.ri.copy()
@@ -464,6 +471,64 @@ struct NlmeDevice[K: Int = MK, L: Int = NLME_OBJ_BOTH, X: Bool = False](NlmeBack
         _ = more^
         _ = sim^
         return res^
+
+    def data_stage(mut self, word: Int, minus: Bool, scale: Float32) raises:
+        """Lane w1120c: one launch of the method's data stage over the state the last evaluation with the gradient left
+        on the device (its etas are the trial ones: no `accept` came between; its phi is the one uploaded). Nothing is
+        read: the launch is ordered on the one stream before the next evaluation's. The data run alone calls it."""
+        var eta = self._trial()
+        var sp: NI = self.d_spec.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var fsp: NF = self.d_fs.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var php: NF = self.d_phi.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var rfp: NF = self.d_rf.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var rip: NI = self.d_ri.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var offp: NI = self.d_off.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var covp: NF = self.d_cov.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var dgp: NF = self.d_dg.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var wsp: NF = self.d_lap_ws.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        if self.laplace:
+            var r3p: NF = self.d_lap_r3.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+            var cwp: NF = self.d_lap_carry.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+            lap_device_data[Self.X](self.ctx, sp, fsp, php, rfp, rip, offp, covp, self.ncov, eta, cwp, r3p, dgp, word,
+                                    minus, scale, wsp, self.n_sub)
+        else:
+            var scp: NF = self.d_scratch.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+            var cwp: NF = self.d_pas_carry.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+            var rpp: NF = self.d_pas_rp.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+            pas_device_data[Self.X](self.ctx, sp, fsp, php, rfp, rip, offp, covp, self.ncov, eta, scp, cwp, rpp, dgp,
+                                    word, minus, scale, wsp, self.n_sub)
+
+    def fo_tangent(mut self, word: Int, along: List[Float32]) raises -> List[Float32]:
+        """Audit w1120d: one launch of the first-order method's closed-form mixed derivative along `along` (phi's words)
+        over the state the last evaluation left on the device, then the records' words: one upload of p words and the
+        one read of `data_words`, whose wait ends the copy and the launch. The data run alone calls it."""
+        var d_along = self.ctx.enqueue_create_buffer[DType.float32](max(1, len(along)))
+        self.ctx.enqueue_copy(dst_buf=d_along, src_ptr=along.unsafe_ptr())
+        var sp: NI = self.d_spec.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var fsp: NF = self.d_fs.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var php: NF = self.d_phi.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var rfp: NF = self.d_rf.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var rip: NI = self.d_ri.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var offp: NI = self.d_off.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var covp: NF = self.d_cov.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var scp: NF = self.d_scratch.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var cwp: NF = self.d_pas_carry.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var alp: NF = d_along.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var dgp: NF = self.d_dg.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var wsp: NF = self.d_lap_ws.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        pas_device_fo_tangent[Self.X](self.ctx, sp, fsp, php, rfp, rip, offp, covp, self.ncov, scp, cwp, alp, dgp, word,
+                                      wsp, self.n_sub)
+        var words = self.data_words()
+        _ = d_along^  # read by the launch, which the read above waited for
+        _ = len(along)
+        return words^
+
+    def data_words(mut self) raises -> List[Float32]:
+        """The records' diagnostics words as the data stages left them: one read (its wait ends the stages before it)."""
+        var dg = List[Float32](length=self.n_rec * DG_STRIDE, fill=Float32(0.0))
+        self.ctx.enqueue_copy(dst_ptr=dg.unsafe_ptr(), src_buf=self.d_dg)
+        self.ctx.synchronize()
+        return dg^
 
 
 def nlme_device_sums(ctx: DeviceContext, mut red_a: DeviceBuffer[DType.float32],

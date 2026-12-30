@@ -19,6 +19,8 @@ device kernels run one thread per subject).
         differences of those closed forms, second derivatives against differences of the exact first ones
     the gradients: FO (additive), FOCE (combined), FOCEI (proportional) and FOCEI with a full OMEGA block, the
         exact dOFV/dphi against central differences of the OFV (the test's oracle; no runtime path differences)
+    the gradients in the observations (audit w1120d): every method's d OFV / d y against differences of its OFV, and
+        the first-order method's mixed derivative in closed form against the difference the other methods take
     the theory: FOCE and FOCEI are the same objective under additive error; FO tends to FOCE as OMEGA vanishes
     recovery: 40 subjects simulated by the family from a fixed seed at known THETA, OMEGA, SIGMA; FOCEI from a
         perturbed start recovers them within the stated tolerances, with finite standard errors; FOCE and FO
@@ -54,7 +56,11 @@ from pkpd.codes import PK_METHOD_MODAL, PK_METHOD_MODAL_X, PK_ROUTE_IV
 from pkpd.engine import pk_engine_words
 from nlme.records import NlmeRecordInput, nlme_records, nlme_rate_param_check
 from nlme.settings import NlmeSettings, nlme_request
-from nlme.driver import _phi32, nlme_sum_ofv, nlme_covariance, nlme_sym_eigenvalues, NlmeFitResult
+from nlme.driver import (
+    _phi32, nlme_sum_ofv, nlme_covariance, nlme_data_derivative, nlme_sym_eigenvalues, NlmeFitResult,
+)
+from nlme.fit import NlmeRequest
+from nlme.layout import DG_DATA_BASE, DG_DATA_DIFF
 from nlme.small_linalg import Mat5, Vec8, mat5_zero, lu_solve5
 from nlme.spec import spec_read, subject_params, NF, NI
 from nlme.host_backend import NlmeHost
@@ -439,6 +445,96 @@ def test_gradients_laplace_combined_full_omega() raises:
 
 def test_gradients_laplace_additive() raises:
     _gradient(METHOD_LAPLACE, ERROR_ADDITIVE, False, "Laplace additive")
+
+
+def _data_request(method: Int, error: Int, full: Bool, mut pop: Population) raises -> NlmeRequest:
+    """A request at a point off the truth, and `pop`'s observations simulated at the truth (`_gradient`'s case)."""
+    var st = one_cmt_settings(method, error)
+    if full:
+        st.omega_full = True
+        st.omega = f64s(0.09, 0.02, 0.02, 0.04)
+    var req = nlme_request(st)
+    var sim = NlmeHost(req.spec.copy(), req.fs.copy(), pop.records(MODEL_ONE_CMT, False), req.sh.q, req.sh.p)
+    simulate_into(sim, pop, req, UInt64(11))
+    for i in range(req.sh.p):
+        req.phi[i] = req.phi[i] + Float64(0.05) * Float64((i % 3) - 1)
+    return req^
+
+
+def _data_run(req: NlmeRequest, mut pop: Population, closed: Bool) raises -> NlmeFitResult:
+    """The data run (nlme/driver.mojo `nlme_data_derivative`) of `req`'s point, every estimate free."""
+    var be = NlmeHost(req.spec.copy(), req.fs.copy(), pop.records(MODEL_ONE_CMT, True), req.sh.q, req.sh.p)
+    var res = NlmeFitResult()
+    res.phi = req.phi.copy()
+    nlme_data_derivative(be, req.sh, False, List[Int](), closed, res)
+    return res^
+
+
+def _data_gradient(method: Int, error: Int, full: Bool, what: String) raises:
+    """d OFV / d y of three observations against central differences of the OFV in them (audit w1120d; the test's oracle).
+    The OFV is close to a parabola in one observation, so a step of 0.02 leaves its float32 resolution alone, about 3e-6
+    over 0.04 = 1e-4. The path through the random effects is a few per cent of the gradient (its sum against the
+    observations is about a half a record, over observations of 1.5 to 5), so 5e-3 of it tells its sign and size."""
+    var pop = Population(2, Float32(100.0), Float32(0.0), Float32(0.0))
+    var req = _data_request(method, error, full, pop)
+    var res = _data_run(req, pop, method == METHOD_FO)
+    var probes: List[Int] = [1, 4, 11]
+    for j in range(len(probes)):
+        var r = probes[j]
+        var y = pop.dv[r]
+        pop.dv[r] = y + Float32(0.02)
+        var up = Float64(pop.dv[r])
+        var above = NlmeHost(req.spec.copy(), req.fs.copy(), pop.records(MODEL_ONE_CMT, True), req.sh.q, req.sh.p)
+        var fu = nlme_sum_ofv(above.evaluate(_phi32(req.phi), False))
+        pop.dv[r] = y - Float32(0.02)
+        var down = Float64(pop.dv[r])
+        var below = NlmeHost(req.spec.copy(), req.fs.copy(), pop.records(MODEL_ONE_CMT, True), req.sh.q, req.sh.p)
+        var fd = nlme_sum_ofv(below.evaluate(_phi32(req.phi), False))
+        pop.dv[r] = y
+        var diff = (fu - fd) / (up - down)
+        var g = Float64(res.data_base[r * DG_STRIDE + DG_DATA_BASE])
+        require(abs(diff - g) <= 5e-3 * max(Float64(1.0), abs(g)),
+                what + ": dOFV/dy[" + String(r) + "] exact " + String(g) + ", differences " + String(diff))
+    require(res.data_base[0 * DG_STRIDE + DG_DATA_BASE] == Float32(0.0), what + ": 0 on the dose record")
+
+
+def test_data_gradient_fo_combined() raises:
+    _data_gradient(METHOD_FO, ERROR_COMBINED, True, "FO data gradient")
+
+
+def test_data_gradient_foce_proportional() raises:
+    _data_gradient(METHOD_FOCE, ERROR_PROPORTIONAL, False, "FOCE data gradient")
+
+
+def test_data_gradient_focei_full_omega() raises:
+    _data_gradient(METHOD_FOCEI, ERROR_COMBINED, True, "FOCEI data gradient")
+
+
+def test_data_gradient_laplace_proportional() raises:
+    _data_gradient(METHOD_LAPLACE, ERROR_PROPORTIONAL, False, "Laplace data gradient")
+
+
+def test_first_order_mixed_derivative_closed_form() raises:
+    """The first-order method's mixed derivative in closed form (nlme/passes.mojo `pas_stage_fo_tangent`) against the
+    central difference of the data gradient that the other methods take (audit w1120d), along every estimate: two THETAs,
+    a covariate THETA, a full OMEGA block and both residual variances. The difference's truncation is h^2 / 6 = 1.7e-5
+    to 8e-5 times a third derivative, of the order of ten times the first in these logarithms, and its rounding
+    about 4e-4 of the row: 1e-2 of the row's largest value holds both ten times over."""
+    var pop = Population(2, Float32(100.0), Float32(0.0), Float32(0.0))
+    var req = _data_request(METHOD_FO, ERROR_COMBINED, True, pop)
+    var exact = _data_run(req, pop, True)
+    var differenced = _data_run(req, pop, False)
+    require(len(exact.data_idx) == req.sh.p and len(differenced.data_idx) == req.sh.p, "a row for every estimate")
+    for i in range(req.sh.p):
+        var largest = Float64(0.0)
+        for r in range(pop.n()):
+            largest = max(largest, abs(Float64(exact.data_rows[i][r * DG_STRIDE + DG_DATA_DIFF])))
+        require(largest > Float64(0.0), "estimate " + String(i) + " moves the data gradient")
+        for r in range(pop.n()):
+            var a = Float64(exact.data_rows[i][r * DG_STRIDE + DG_DATA_DIFF])
+            var b = Float64(differenced.data_rows[i][r * DG_STRIDE + DG_DATA_DIFF])
+            require(abs(a - b) <= 1e-2 * largest, "estimate " + String(i) + ", record " + String(r) + ": closed form "
+                    + String(a) + ", difference " + String(b))
 
 
 def _one_eta(method: Int) -> NlmeSettings:

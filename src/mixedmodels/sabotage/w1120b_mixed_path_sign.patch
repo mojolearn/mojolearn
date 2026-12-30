@@ -1,0 +1,8 @@
+diff --git a/mixedmodels/rules_fit.mojo b/mixedmodels/rules_fit.mojo
+--- a/mixedmodels/rules_fit.mojo
++++ b/mixedmodels/rules_fit.mojo
+@@ -285,3 +285,3 @@
+-                var less = s.p.scale(mixed, Float32(-1))
++                var less = s.p.scale(mixed, Float32(1))  # SABOTAGE w1120b-mixed-path-sign: the path through the fitted numbers added, not taken away
+                 to_y = less if to_y < 0 else s.p.add(to_y, less)
+         if side == 0:

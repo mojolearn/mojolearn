@@ -1500,7 +1500,7 @@ end FrozenEstimator
 
 /-- Generalized estimating equations for clustered and repeated-measures data (statsmodels' GEE with design matrices).
 
-Make it with `GEE.new`. Methods: `fit`, `confInt`, `covParams`, `scoreTest`, `predict`. Fitted attributes: `params`, `bse`, `tvalues`, `pvalues`, `covParamsDefault`, `covRobust`, `covNaive`, `covRobustBc`, `covType`, `scale`, `depParams`, `vcompCoeff`, `fittedvalues`, `resid`, `converged`, `nIter`, `scoreNorm`, `nobs`, `nGroups`, `groups_`, `familyCode_`, `scoreJacobian`, `scoreResidual`, `depParamsHeld`, `model_`. -/
+Make it with `GEE.new`. Methods: `fit`, `confInt`, `covParams`, `scoreTest`, `predict`. Fitted attributes: `params`, `bse`, `tvalues`, `pvalues`, `covParamsDefault`, `covRobust`, `covNaive`, `covRobustBc`, `covType`, `scale`, `depParams`, `vcompCoeff`, `fittedvalues`, `resid`, `converged`, `nIter`, `scoreNorm`, `nobs`, `nGroups`, `groups_`, `familyCode_`, `scoreJacobian`, `scoreResidual`, `depParamsHeld`, `design_`, `groupCodes_`, `specCodes_`, `model_`. -/
 mojolearn_model GEE
 
 namespace GEE
@@ -1634,6 +1634,15 @@ def scoreResidual (m : GEE) : IO Value := Runtime.attrDense m.model "score_resid
 /-- Whether dep_params moves with the coefficients at the fitted values, as a number: 0 it is the estimate from the residuals, strictly inside its bounds; 1 it is on its upper bound; -1 on its lower bound; 2 the estimate was not defined (too few pairs, or a scale that is not positive) and 0 was used; 3 it is not estimated (Independence, or update_dep False). Available when score_jacobian is. (Python's `dep_params_held`, shape scalar.) -/
 def depParamsHeld (m : GEE) : IO Value := Runtime.attr m.model "dep_params_held"
 
+/-- The rows of exog as the fit read them, shape (n_rows, n_params). (Python's `design_`, shape [n,p].) -/
+def design_ (m : GEE) : IO Value := Runtime.attrDense m.model "design_" 1
+
+/-- Each row's group as a whole number: the place of its label in groups_, the sorted labels. (Python's `group_codes_`, shape [n].) -/
+def groupCodes_ (m : GEE) : IO Value := Runtime.attrDense m.model "group_codes_" 1
+
+/-- Five whole numbers that say which estimating equations the fit solved: the family's code (0 Gaussian, 1 binomial, 2 Poisson); the working correlation's (0 Independence, 1 Exchangeable, 2 Autoregressive, another number for Nested); 0; a sum of 1 for weights, 2 for a constraint, 4 for a Nested correlation, 8 for a stated scale, 16 for time, 32 for an offset, 64 for an exposure and 128 for a model loaded from a file, 0 when the fit had none of them; and ddof_scale as the fit used it. (Python's `spec_codes_`, shape [c].) -/
+def specCodes_ (m : GEE) : IO Value := Runtime.attr m.model "spec_codes_"
+
 /-- The model that was fitted (an unfitted model with the same data and settings). (Python's `model`, shape scalar.) Its core name is `model`. -/
 def model_ (m : GEE) : IO Value := Runtime.attr m.model "model"
 
@@ -1645,7 +1654,7 @@ end GEE
 
 /-- Linear mixed model for grouped data: random intercepts and slopes per group (statsmodels' MixedLM with design matrices).
 
-Make it with `MixedLM.new`. Methods: `fit`, `confInt`, `covParams`, `predict`. Fitted attributes: `feParams`, `params`, `bseFe`, `bseRe`, `bse`, `tvalues`, `pvalues`, `covParamsDefault`, `covRe`, `vcomp`, `scale`, `randomEffects`, `groups_`, `fittedvalues`, `resid`, `llf`, `aic`, `bic`, `method`, `reml`, `converged`, `nIter`, `nEval`, `theta_`, `objectiveGradient`, `kFe`, `kRe`, `nobs`, `nGroups`, `familyCode_`, `model_`. -/
+Make it with `MixedLM.new`. Methods: `fit`, `confInt`, `covParams`, `predict`. Fitted attributes: `feParams`, `params`, `bseFe`, `bseRe`, `bse`, `tvalues`, `pvalues`, `covParamsDefault`, `covRe`, `vcomp`, `scale`, `randomEffects`, `groups_`, `fittedvalues`, `resid`, `llf`, `aic`, `bic`, `method`, `reml`, `converged`, `nIter`, `nEval`, `theta_`, `objectiveGradient`, `design_`, `designRe_`, `groupCodes_`, `specCodes_`, `kFe`, `kRe`, `nobs`, `nGroups`, `familyCode_`, `model_`. -/
 mojolearn_model MixedLM
 
 namespace MixedLM
@@ -1766,6 +1775,18 @@ def theta_ (m : MixedLM) : IO Value := Runtime.attrDense m.model "theta_" 1
 /-- The derivative of the fitted objective, minus twice the profiled log-likelihood (restricted with reml) with the fit's penalties, in each element of theta_ at the fitted theta_; 0 for an element that free held fixed. All zeros at an exact optimum; its size says how far the fit stopped from one. AttributeError for a model loaded from a file. (Python's `objective_gradient`, shape [t].) -/
 def objectiveGradient (m : MixedLM) : IO Value := Runtime.attrDense m.model "objective_gradient" 1
 
+/-- The rows of exog as the fit read them, shape (n_rows, n_fixed_effects). (Python's `design_`, shape [n,p].) -/
+def design_ (m : MixedLM) : IO Value := Runtime.attrDense m.model "design_" 1
+
+/-- The rows of exog_re as the fit read them, shape (n_rows, n_random_effects): a column of ones for a model made without exog_re (a random intercept). (Python's `design_re_`, shape [n,q].) -/
+def designRe_ (m : MixedLM) : IO Value := Runtime.attrDense m.model "design_re_" 1
+
+/-- Each row's group as a whole number: the place of its label in groups_, the sorted labels. (Python's `group_codes_`, shape [n].) -/
+def groupCodes_ (m : MixedLM) : IO Value := Runtime.attrDense m.model "group_codes_" 1
+
+/-- Five whole numbers that say which estimating equations the fit solved: 0 (the Gaussian family); 0; 1 for a REML fit and 0 for an ML one; a sum of 1 for variance components (exog_vc), 2 for a parameter that free held or a penalty, and 128 for a model loaded from a file, 0 when the fit had none of them; and the number of fixed effects. (Python's `spec_codes_`, shape [c].) -/
+def specCodes_ (m : MixedLM) : IO Value := Runtime.attr m.model "spec_codes_"
+
 /-- Fixed effects. (Python's `k_fe`, shape scalar.) -/
 def kFe (m : MixedLM) : IO Value := Runtime.attr m.model "k_fe"
 
@@ -1792,7 +1813,7 @@ end MixedLM
 
 /-- Generalized linear mixed model for binary and count data, fitted by the Laplace approximation.
 
-Make it with `MixedGLM.new`. Methods: `fit`, `confInt`, `covParams`, `predict`. Fitted attributes: `feParams`, `params`, `bseFe`, `bse`, `tvalues`, `pvalues`, `covParamsDefault`, `covRe`, `randomEffects`, `groups_`, `fittedvalues`, `resid`, `llf`, `aic`, `bic`, `deviance`, `approximation`, `converged`, `nIter`, `nEval`, `theta_`, `objectiveGradient`, `objectiveHessian`, `kFe`, `kRe`, `nobs`, `nGroups`, `familyCode_`, `model_`. -/
+Make it with `MixedGLM.new`. Methods: `fit`, `confInt`, `covParams`, `predict`. Fitted attributes: `feParams`, `params`, `bseFe`, `bse`, `tvalues`, `pvalues`, `covParamsDefault`, `covRe`, `randomEffects`, `groups_`, `fittedvalues`, `resid`, `llf`, `aic`, `bic`, `deviance`, `approximation`, `converged`, `nIter`, `nEval`, `theta_`, `objectiveGradient`, `objectiveHessian`, `design_`, `designRe_`, `groupCodes_`, `specCodes_`, `kFe`, `kRe`, `nobs`, `nGroups`, `familyCode_`, `model_`. -/
 mojolearn_model MixedGLM
 
 namespace MixedGLM
@@ -1904,6 +1925,18 @@ def objectiveGradient (m : MixedGLM) : IO Value := Runtime.attrDense m.model "ob
 
 /-- The second derivatives of the fitted objective, minus twice the Laplace log-likelihood, in the parameters (fe_params, then theta_) at the fitted values, shape (n_params + n_theta, n_params + n_theta): the exact second derivatives of the objective the fit minimises, each group's random effects at their mode, symmetric. (Python's `objective_hessian`, shape [k,k].) -/
 def objectiveHessian (m : MixedGLM) : IO Value := Runtime.attrDense m.model "objective_hessian" 1
+
+/-- The rows of exog as the fit read them, shape (n_rows, n_fixed_effects). (Python's `design_`, shape [n,p].) -/
+def design_ (m : MixedGLM) : IO Value := Runtime.attrDense m.model "design_" 1
+
+/-- The rows of exog_re as the fit read them, shape (n_rows, n_random_effects): a column of ones for a model made without exog_re (a random intercept). (Python's `design_re_`, shape [n,q].) -/
+def designRe_ (m : MixedGLM) : IO Value := Runtime.attrDense m.model "design_re_" 1
+
+/-- Each row's group as a whole number: the place of its label in groups_, the sorted labels. (Python's `group_codes_`, shape [n].) -/
+def groupCodes_ (m : MixedGLM) : IO Value := Runtime.attrDense m.model "group_codes_" 1
+
+/-- Five whole numbers that say which estimating equations the fit solved: the family's code (1 binomial, 2 Poisson); 0; 0; 0; and the number of fixed effects. (Python's `spec_codes_`, shape [c].) -/
+def specCodes_ (m : MixedGLM) : IO Value := Runtime.attr m.model "spec_codes_"
 
 /-- Fixed effects. (Python's `k_fe`, shape scalar.) -/
 def kFe (m : MixedGLM) : IO Value := Runtime.attr m.model "k_fe"

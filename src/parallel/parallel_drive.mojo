@@ -58,6 +58,8 @@ from core.member_schema_types import SchemaValue
 from core.result_store import ResultArray
 from core.meta_fitted_copy import meta_fitted_copy  # lane untangle2-meta: the same body, moved out of ensemble/
 from core.member_meta_archive import meta_clone  # lane w39-owners: the one clone of every state made by name
+from core.member_meta_archive import meta_walk_copy_named
+from core.meta_words import meta_search_renews
 # lane w60a-live-state: a META twin of a meta-estimator that renews its search keeps the nested states its load made
 from core.meta_children import meta_children_orphaned, meta_children_free
 from core.member_state_drop import member_state_unmade  # a twin's member state and its own plan store entry
@@ -184,7 +186,10 @@ def par_twin_copy(plan: MemberPlan, state: Int, record: MemberSchemaRecord) rais
     free each other's."""
     var twin = meta_clone(plan, record, state)
     try:
-        meta_fitted_copy(plan, state, twin.plan, twin.state)
+        if meta_search_renews(plan):  # (its nested member is the best candidate's: the copy is made as a load makes it)
+            meta_walk_copy_named(plan, state, twin)
+        else:
+            meta_fitted_copy(plan, state, twin.plan, twin.state)
     except error:
         par_twin_free(twin)
         raise error^

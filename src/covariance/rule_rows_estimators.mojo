@@ -8,7 +8,10 @@ the form | the fitted attribute | the parameters | the link).
                                 they were fitted on: covariance/rules_covariance.mojo's formula (statements covariance, precision)
   geostat/rules_variogram.mojo  VariogramModel.variogram and .covariance (form `variogram`)
   causal/rules_effects.mojo     the learners' effects of linear models (statement effects)
-  mixedmodels/rules_mean.mojo   MixedLM.predict (statement mean)
+  mixedmodels/rules_fit.mojo    the estimates of GEE, MixedLM and MixedGLM, and the answers made of them, THROUGH THE FIT, in
+                                the responses the model was made with (lane w1120b: the fit's estimating equations stated,
+                                the engine's own Jacobian; statements gee, lmm, glmm), and predict of a model fitted on
+                                detached data in its own arrays
   the others                    the forms every family has: lines alone
 
 WHICH UNIT COMPILES IT: `stats`, which holds the member families COVARIANCE, GEOSTAT, CAUSAL, MIXEDMODELS and BAYES; the single library
@@ -22,7 +25,7 @@ from autograd.rule_door import RuleAsk, RuleMade
 from causal.rules_effects import effects_reads, effects_state
 from covariance.rules_covariance import tables_shrunk
 from geostat.rules_variogram import variogram_rule
-from mixedmodels.rules_mean import mean_reads, mean_state
+from mixedmodels.rules_fit import mixed_fit_rule, mixed_fit_serves, mixed_fit_words  # lane w1120b
 
 comptime ESTIMATOR_LINES: StaticString = """
 EmpiricalCovariance.mahalanobis,ShrunkCovariance.mahalanobis,LedoitWolf.mahalanobis,OAS.mahalanobis,GraphicalLasso.mahalanobis,GraphicalLassoCV.mahalanobis|quadratic|location_||1
@@ -36,7 +39,9 @@ VariogramModel.variogram,VariogramModel.covariance|variogram||model,nu,psill,ran
 LogisticRegressionPropensityModel.predict|linear|coef_|clip_bounds|sigmoid
 DRLearner.effect,DRLearner.ate|stated||featurizer,#categories_,#coef_|effects
 SLearner.effect,SLearner.predict,SLearner.ate,TLearner.effect,TLearner.predict,TLearner.ate,XLearner.effect,XLearner.predict,XLearner.ate|stated||#categories_,#models_coef_|effects
-MixedLM.predict|stated|||mean
+MixedLM.predict,MixedLM.fe_params,MixedLM.params,MixedLM.cov_re,MixedLM.scale,MixedLM.fittedvalues,MixedLM.resid,MixedLM.random_effects|stated||#whole spec_codes_,#fe_params,#theta_|lmm
+GEE.predict,GEE.params,GEE.dep_params,GEE.scale,GEE.fittedvalues,GEE.resid|stated||#whole spec_codes_,#params|gee
+MixedGLM.predict,MixedGLM.fe_params,MixedGLM.params,MixedGLM.theta_,MixedGLM.cov_re,MixedGLM.fittedvalues,MixedGLM.resid,MixedGLM.random_effects|stated||#whole spec_codes_,#fe_params,#theta_|glmm
 """
 
 
@@ -74,9 +79,14 @@ struct EstimatorRules(MemberFamily):
         return ESTIMATES
 
     @staticmethod
+    def words(name: String) raises -> String:
+        return mixed_fit_words(name)  # lane w1120b: GEE, MixedLM, MixedGLM ("" for another class: the general sentence)
+
+    @staticmethod
     def through() -> String:
         return String("covariance_, get_precision and precision_ of EmpiricalCovariance, ShrunkCovariance, LedoitWolf and OAS, fitted ") + (
-            "by fit(X): fit any other on detached tensors. Of settings given as tensors it serves an unfitted VariogramModel's "
+            "by fit(X), and the estimates of GEE, MixedLM and MixedGLM in the responses they were made with: fit any other "
+            "on detached tensors. Of settings given as tensors it serves an unfitted VariogramModel's "
             "psill, range and nugget: detach any other")
 
     @staticmethod
@@ -88,6 +98,14 @@ struct EstimatorRules(MemberFamily):
         return variogram_rule(call, r)
 
     @staticmethod
+    def states_whole(word: String) -> Bool:
+        return mixed_fit_serves(word)  # lane w1120b: a mixed model's estimates through its fit, a frame of its own
+
+    @staticmethod
+    def stated_whole(call: RuleCall, mut r: RuleBuild, word: String, state: Int, given: Int) raises -> Bool:
+        return mixed_fit_rule(call, r, word, state, given)
+
+    @staticmethod
     def reads_fit(word: String) -> Bool:
         return word == "covariance" or word == "precision"
 
@@ -95,12 +113,10 @@ struct EstimatorRules(MemberFamily):
     def state_reads(call: RuleCall, word: String, mut names: List[String], mut dims: List[List[Int]]) raises -> Bool:
         if word == "effects":
             return effects_reads(call, names, dims)
-        return mean_reads(call, names, dims) if word == "mean" else True
+        return True
 
     @staticmethod
     def state(call: RuleCall, mut s: RuleStatement, word: String) raises -> Int:
-        if word == "mean":
-            return mean_state(call, s)
         var x = s.arg(String("X") if word == "effects" else String(MEMBER_FIT_ROWS))
         if x < 0 or s.p.rank(x) != 2:
             return -1

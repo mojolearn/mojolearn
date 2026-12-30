@@ -49,8 +49,10 @@ from checks.numerics import identical_mul64, identical_exp64, identical_log64
 from cholesky.chol_cell import chol_factor64, chol_inverse64  # lane w886: the one small float64 Cholesky
 from core.sym_jacobi64 import sym_jacobi64
 from nlme.layout import MQ, OUT_STRIDE, OUT_LO, ERROR_ADDITIVE, ERROR_PROPORTIONAL, COVMAT_SANDWICH, COVMAT_R, COVMAT_S
+from nlme.layout import DG_DATA_BASE, DG_DATA_DIFF  # lane w1120c: the data run's words (`nlme_data_derivative`)
 from nlme.arith import is_over32
 from nlme.bounds import NlmeFree, nlme_free_phi, nlme_free_chain
+from nlme.records import NlmeRecords  # the records a fit hands on (`NlmeFitResult.records`)
 
 
 #: the OFV's relative resolution (the module note's OFV RESOLUTION: each subject's float32 evaluation, about 1e-7 of
@@ -118,6 +120,25 @@ trait NlmeBackend(NlmeObjective):
         evaluation's was. The backend notes it in `evaluate`, from the sum it returns anyway."""
         ...
 
+    def data_stage(mut self, word: Int, minus: Bool, scale: Float32) raises:
+        """Lane w1120c, the data run alone (`nlme_data_derivative`): d OFV / d DV of every record at the point of the
+        last `evaluate` WITH the gradient, read at that evaluation's own etas (so before any `accept`), into word
+        `word` of the records' diagnostics words; with `minus` the word takes (what it held - this point's value)
+        times `scale` (nlme/passes.mojo `pas_stage_data`, nlme/laplace_hd.mojo `lap_stage_data`). One pass over the
+        subjects; nothing is read."""
+        ...
+
+    def data_words(mut self) raises -> List[Float32]:
+        """The records' diagnostics words as the data stages left them (DG_STRIDE words a sorted record; nlme/
+        layout.mojo DG_DATA_*): one read."""
+        ...
+
+    def fo_tangent(mut self, word: Int, along: List[Float32]) raises -> List[Float32]:
+        """Audit w1120d, the data run of a first-order fit alone: the derivative of every record's d OFV / d DV along
+        the direction `along` of phi, in closed form (nlme/passes.mojo `pas_stage_fo_tangent`), at the point of the last
+        `evaluate`, into word `word` of the records' diagnostics words; then those words, as `data_words`."""
+        ...
+
 
 @always_inline
 def _m(a: Float64, b: Float64) -> Float64:
@@ -173,8 +194,22 @@ struct NlmeFitResult(Movable):
     # makes ofv_hessian_inverse_ = J R^-1 J' from them at its first read (nlme/nlme_member.mojo `_ofv_hinv_export`)
     var r_inv: List[Float64]
     var r_jac: List[Float64]
+    # audit w1120d: the records this fit read, back from the backend that held them (a move: the fit dropped them there
+    # before), for the member's data run (nlme/fit_entry.mojo `nlme_data_run`); empty after a SAEM fit
+    var records: NlmeRecords
+    # lane w1120c, THE DATA RUN's answer (`nlme_data_derivative`; empty after a fit): the records' diagnostics words
+    # after the stage at the estimates (word DG_DATA_BASE: d OFV / d DV) and, one list per free estimate, after the
+    # stage or the pair of stages along it (word DG_DATA_DIFF: d2 OFV / d(that estimate) d DV), each DG_STRIDE words a
+    # SORTED record as the backend answered it (moves, no arithmetic on the host); `data_idx`: which estimate each is
+    var data_base: List[Float32]
+    var data_rows: List[List[Float32]]
+    var data_idx: List[Int]
 
     def __init__(out self):
+        self.records = NlmeRecords()
+        self.data_base = List[Float32]()
+        self.data_rows = List[List[Float32]]()
+        self.data_idx = List[Int]()
         self.r_inv = List[Float64]()
         self.r_jac = List[Float64]()
         self.queue_id = nan_f64()
@@ -810,3 +845,171 @@ def nlme_shrinkage(sums: List[Float32], q: Int, n_sub: Int, omega: List[Float64]
         var mean = Float64(sums[0]) / nobs
         var m2 = Float64(sums[1]) / nobs
         res.eps_shrinkage = Float64(1.0) - sqrt(max(Float64(0.0), m2 - _m(mean, mean)))
+
+
+# ---------------------------------------------------------------- the data run (lane w1120c)
+
+
+def _inverse64(a: List[Float64], n: Int, mut inv: List[Float64]) -> Bool:
+    """The inverse of a general n x n matrix (row-major, n <= 30) into `inv`, by Gauss-Jordan elimination with partial
+    pivoting (the first row of largest |pivot| in row order, so the order of every operation depends on the values
+    alone), in float64 with the driver's pinned products: the same bits on every host. False when a pivot is zero or
+    not finite. Once per data run, over the outer parameters."""
+    var m = a.copy()
+    for i in range(n * n):  # driver-loop: over the matrix's entries (n <= 30)
+        inv[i] = Float64(0.0)
+    for i in range(n):  # driver-loop: over the outer parameters
+        inv[i * n + i] = Float64(1.0)
+    for c in range(n):  # driver-loop: over the outer parameters (one pivot each)
+        var piv = c
+        var best = abs(m[c * n + c])
+        for i in range(c + 1, n):  # driver-loop: over the rows below the pivot
+            var v = abs(m[i * n + c])
+            if v > best:
+                best = v
+                piv = i
+        if not (best > Float64(0.0)) or not _finite64(best):
+            return False
+        if piv != c:
+            for k in range(n):  # driver-loop: over one row's entries
+                var tm = m[c * n + k]
+                m[c * n + k] = m[piv * n + k]
+                m[piv * n + k] = tm
+                var ti = inv[c * n + k]
+                inv[c * n + k] = inv[piv * n + k]
+                inv[piv * n + k] = ti
+        var d = m[c * n + c]
+        for k in range(n):  # driver-loop: over one row's entries
+            m[c * n + k] = m[c * n + k] / d
+            inv[c * n + k] = inv[c * n + k] / d
+        for i in range(n):  # driver-loop: over the other rows
+            if i == c:
+                continue
+            var f = m[i * n + c]
+            if f == Float64(0.0):
+                continue
+            for k in range(n):  # driver-loop: over one row's entries
+                m[i * n + k] = m[i * n + k] - _m(f, m[c * n + k])
+                inv[i * n + k] = inv[i * n + k] - _m(f, inv[c * n + k])
+    return True
+
+
+#: how much of the OFV a search that its stopping rule ended may have left, twice over, in units of the rule's own tolerance
+#: tol (1 + |OFV|) (`nlme_decrement_bound`)
+comptime NLME_LEFT = Float64(20.0)
+
+
+def nlme_decrement_bound(tol: Float64, ofv: Float64) -> Float64:
+    """The most ofv_newton_decrement_ a fit that its own stopping rule ended has (audit w1120d): with e = max(tol,
+    NLME_OFV_FLOOR) (1 + |OFV|), 20 e. The decrement g' R^-1 g is twice what a Newton step would still gain. The search
+    ends (`nlme_optimize_on`) when two steps in a row gained at most e each: one whose gains shrink by nine tenths a step,
+    as slowly as a search that converges at all, has at most (9/10 + (9/10)^2 + ..) e = 9 e left, a decrement of 18 e; when
+    a full step's predicted decrease g' H g is at most 2 e, a decrement of 2 e with H for R^-1; or when the gradient's
+    largest scaled component is at most e, a decrement of the order of e^2. A fit that max_iter ended has met none of the
+    three, and its decrement says how far it stopped."""
+    return _m(NLME_LEFT, _m(max(tol, NLME_OFV_FLOOR), Float64(1.0) + abs(ofv)))
+
+
+def nlme_data_derivative[B: NlmeBackend](mut be: B, sh: NlmeShape, mapped: Bool, idx: List[Int], closed: Bool,
+                                         mut res: NlmeFitResult) raises:
+    """THE DATA RUN at the estimates res.phi (lane w1120c; no part of a fit: the member asks for it at the first read of
+    ofv_data_gradient_ or ofv_mixed_derivative_, nlme/nlme_member.mojo `_data_made`), on the backend of a fit's own
+    column, its accepted etas the fit's (the caller's `set_etas`):
+
+      g(rho)[r] = d OFV / d DV_r    of every record, at given parameters: the backend's data stage after one evaluation
+                                    with the gradient (exact through each method's own approximation: nlme/passes.mojo
+                                    `pas_stage_data`, nlme/laplace_hd.mojo `lap_stage_data`)
+      D[i][r] = d g[r] / d rho_i    for each FREE reported estimate rho_i (THETA, covariate THETAs, OMEGA's entries,
+                                    SIGMA's variances: covariance_'s order), along the direction of phi that moves
+                                    rho_i alone, column i of (d rho / d phi)^-1.
+        `closed` (the first-order method): in closed form, exact (nlme/passes.mojo `pas_stage_fo_tangent`): the method's
+                                    model is linear in the random effects, so nothing past D_s D_t f enters.
+        else (FOCE, FOCEI, Laplace): A CENTRAL DIFFERENCE OF THE EXACT GRADIENT g by the covariance step's own step h
+                                    (NLME_R_STEP: the largest component moves h = 1e-2 max(1, |phi_j|)). The error is
+                                    of order h^2 (h^2 / 6 times g's third derivative along the step, about 2e-5 of it)
+                                    plus g's float32 rounding over 2 h. The analytic form holds a third derivative of
+                                    the structural model, which no number of the engine carries. The step's R matrix is
+                                    made from the exact gradient in phi at the SAME points, so the two carry the same
+                                    truncation error, and what cancels between them in H^-1 D cancels here too. For an
+                                    estimate whose direction is one entry of phi (every one but a full OMEGA block's)
+                                    the divisor is the float32 step actually taken, as R's is.
+    Either way the operations and their order are the same on the host and on every device: the same bits.
+
+    The evaluations at the moved points are not accepted, so every one starts its inner searches at the estimate's
+    etas. Fills res.grad (d OFV / d phi at the estimates, a fixed entry's included), res.ofv, res.rep, res.data_base,
+    res.data_rows and res.data_idx. `mapped`, `idx`: the fit's free entries (nlme/bounds.mojo; every entry without a map).
+    A fixed entry gets no row: the estimate does not move.
+
+    COST: 1 + 2 (free estimates) evaluations with the gradient, each followed by one data stage (a pass over the
+    subjects); `closed`: one evaluation, one data stage and one tangent stage a free estimate. Then 1 + (free estimates)
+    reads of the records' words. The host arithmetic is over the outer parameters."""
+    var p = sh.p
+    var g = List[Float64](length=p, fill=Float64(0.0))
+    var f = _eval(be, res.phi, p, g)
+    if not _finite64(f):
+        raise Error("ValueError: NonlinearMixedEffects: the objective is not finite at the fitted estimates, so its "
+                    + "gradient in the observations is not defined")
+    be.data_stage(DG_DATA_BASE, False, Float32(1.0))
+    be.accept()
+    res.ofv = f
+    res.data_base = be.data_words()
+    var jac = List[Float64](length=p * p, fill=Float64(0.0))
+    res.rep = nlme_reported(sh, res.phi, jac)
+    var jinv = List[Float64](length=p * p, fill=Float64(0.0))
+    if not _inverse64(jac, p, jinv):
+        raise Error("RuntimeError: mojolearn core: NonlinearMixedEffects: the Jacobian of the reported estimates in "
+                    + "the fit's own parameters is singular at the estimates")
+    var held = List[Bool](length=p, fill=mapped)
+    if mapped:
+        for a in range(len(idx)):  # driver-loop: over the free outer parameters
+            held[idx[a]] = False
+    var trial = res.phi.copy()
+    var gt = List[Float64](length=p, fill=Float64(0.0))
+    for i in range(p):  # driver-loop: over the reported estimates (one row of the mixed derivative each)
+        if held[i]:
+            continue
+        # the direction: column i of (d rho / d phi)^-1 over the free entries; its largest relative component
+        var worst = Float64(0.0)
+        var hits = 0
+        var only = -1
+        for j in range(p):  # driver-loop: over the outer parameters
+            if held[j] or jinv[j * p + i] == Float64(0.0):
+                continue
+            hits += 1
+            only = j
+            worst = max(worst, abs(jinv[j * p + i]) / max(Float64(1.0), abs(res.phi[j])))
+        if hits == 0 or not _finite64(worst):
+            raise Error("RuntimeError: mojolearn core: NonlinearMixedEffects: reported estimate " + String(i)
+                        + " moves with no free parameter of the fit")
+        if closed:
+            var along = List[Float32](length=p, fill=Float32(0.0))
+            for j in range(p):  # driver-loop: over the outer parameters
+                if not held[j]:
+                    along[j] = Float32(jinv[j * p + i])
+            res.data_rows.append(be.fo_tangent(DG_DATA_DIFF, along))
+            res.data_idx.append(i)
+            continue
+        var step = NLME_R_STEP / worst
+        var den = _m(Float64(2.0), step)
+        for j in range(p):  # driver-loop: over the outer parameters
+            if not held[j] and jinv[j * p + i] != Float64(0.0):
+                trial[j] = Float64(Float32(res.phi[j] + _m(step, jinv[j * p + i])))
+        var up = trial[only]
+        var fu = _eval(be, trial, p, gt)
+        be.data_stage(DG_DATA_DIFF, False, Float32(1.0))
+        for j in range(p):  # driver-loop: over the outer parameters
+            if not held[j] and jinv[j * p + i] != Float64(0.0):
+                trial[j] = Float64(Float32(res.phi[j] - _m(step, jinv[j * p + i])))
+        if hits == 1:
+            den = (up - trial[only]) / jinv[only * p + i]
+        var fd = _eval(be, trial, p, gt)
+        be.data_stage(DG_DATA_DIFF, True, Float32(Float64(1.0) / den))
+        for j in range(p):  # driver-loop: over the outer parameters
+            trial[j] = res.phi[j]
+        if not _finite64(fu) or not _finite64(fd):
+            raise Error("ValueError: NonlinearMixedEffects: the objective is not finite at an estimate moved by the "
+                        + "covariance step's own step, so the derivative of its data gradient along that estimate is "
+                        + "not defined")
+        res.data_rows.append(be.data_words())
+        res.data_idx.append(i)
+    res.grad = g^

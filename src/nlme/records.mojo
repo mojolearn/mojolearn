@@ -183,8 +183,9 @@ struct NlmeRecordInput(Copyable, Movable):
     var cov: Int
 
 
-struct NlmeRecords(Movable):
-    """Sorted record words, the subjects and their covariates."""
+struct NlmeRecords(Copyable, Movable):
+    """Sorted record words, the subjects and their covariates. A fit takes them by move and hands them on by move; the
+    one copy is the data run's (nlme/fit_entry.mojo `nlme_data_run`)."""
     var n_rec: Int
     var n_sub: Int
     var n_obs: Int

@@ -1,7 +1,7 @@
 diff --git a/kernel_methods/rule_rows_kernels.mojo b/kernel_methods/rule_rows_kernels.mojo
 --- a/kernel_methods/rule_rows_kernels.mojo
 +++ b/kernel_methods/rule_rows_kernels.mojo
-@@ -85,3 +85,3 @@
+@@ -86,3 +86,3 @@
  comptime KERNEL_CONSTANTS: StaticString = """
 -ConstantKernel.__call__,WhiteKernel.__call__,Sum.__call__,Product.__call__,Exponentiation.__call__,CompoundKernel.__call__|X,Y
 +SABOTAGE.w906a-constants-unsaid|kernels

@@ -23,7 +23,7 @@ from ensemble.meta_admit import meta_admit_release
 from ensemble.meta_admit import meta_admit_carry  # lane w37-audit: THE CARRIED FIT'S ENTRY
 from ensemble.meta_admit_causal import meta_admit_causal_release
 from ensemble.meta_admit_result import meta_fitted_clone_shaped  # lane w62a-audit: the source's fitted shape kept
-from model_selection.meta_admit_search import meta_search_notices_keep
+from model_selection.meta_admit_search import meta_search_notices_keep, meta_search_load_best
 from ensemble.ensemble_member import meta_state_view, meta_state_nested_plan, meta_state_nested_words
 from ensemble.meta_names_run import meta_names_out  # lane w28-compose
 from core.meta_words import meta_names_serves
@@ -113,6 +113,13 @@ def seam_meta_state_nested_plan(state: Int, u: Int, family: Int, kind: Int) rais
 def seam_meta_state_nested_words(state: Int, words: List[List[Float64]]) raises:
     """core/ensemble_member.mojo `meta_state_nested_words` (once per META load)."""
     meta_state_nested_words(state, words)
+
+
+@always_inline
+def seam_meta_search_load_best(plan: MemberPlan, outer: Int, u: Int, record: MemberSchemaRecord,
+                               words: List[Float64]) raises -> List[Int]:
+    """model_selection/meta_admit_search.mojo `meta_search_load_best` (once per loaded search with a grid)."""
+    return meta_search_load_best(plan, outer, u, record, words)
 
 
 @always_inline

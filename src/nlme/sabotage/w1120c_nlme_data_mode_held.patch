@@ -1,0 +1,9 @@
+diff --git a/nlme/passes.mojo b/nlme/passes.mojo
+--- a/nlme/passes.mojo
++++ b/nlme/passes.mojo
+@@ -1093,4 +1093,4 @@
+                     if not foce:
+                         slope = sb(slope, ml(Float32(2.0), ml(ot.rr, ml(ot.vf, sqr(ot.iv)))))
+-                    g = sb(psi, ml(slope, vg))
++                    g = psi  # SABOTAGE w1120c-nlme-data-mode-held: the path through the subject's fitted random effects dropped (psi alone, as if eta-hat did not move with the observations)
+         elif obs:

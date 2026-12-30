@@ -1,0 +1,8 @@
+diff --git a/mixedmodels/mixedmodels_member.mojo b/mixedmodels/mixedmodels_member.mojo
+--- a/mixedmodels/mixedmodels_member.mojo
++++ b/mixedmodels/mixedmodels_member.mojo
+@@ -1666,3 +1666,3 @@
+-        codes.append(Float64(Int(groups.codes[j])))
++        codes.append(Float64(j))  # SABOTAGE w1120b-fit-rows-codes-unsorted: each row's own number, not its group's code
+     var family = MM_FAMILY_GAUSSIAN
+     var cov = 0

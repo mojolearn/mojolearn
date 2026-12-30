@@ -41,8 +41,8 @@ X on a GPU route is a model-selection fold taken on the device (`_fold_op`).
 REMOVED (audit w90a-seq, 2026-12-14): THE RESIDENT FOLD (`_resident`, a
 device-home X store and fold index read through the fold entry in
 `route.second`), which only the deleted Python model selection built and no
-C row sets (recoverable at 8a1969680c). Multiclass with an l1 strength is
-refused in the estimator's own words. Flags: MEMBER_W_TESTED (FIT: the
+C row sets (recoverable at 8a1969680c). Three classes or more take an l1
+strength as two do (`_fit`). Flags: MEMBER_W_TESTED (FIT: the
 weights are the door's admitted final row weights: no scan, no class-weight
 tail) and MEMBER_PROBA_LOG (PREDICT_PROBA: log(p), predict_log_proba).
 

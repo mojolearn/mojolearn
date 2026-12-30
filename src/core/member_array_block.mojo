@@ -184,6 +184,21 @@ def member_array_extents_check(data: Int, rank: Int, shape_at: Int, word: Int, n
     _ = checked_mul(count, 16, "an array's byte count")
 
 
+def _dtypes_taken(dtypes: Int) -> String:
+    """What a refused array may be given in: "; it takes float32, float16 or bfloat16", from the declaration's dtype bits
+    (a sparse one's last, "or a sparse matrix"). On a refusal only."""
+    var names = List[String]()
+    for code in range(16):  # small-loop(the element types' bits)
+        if (dtypes & (1 << code)) != 0:
+            names.append(admission_dtype_name(code))
+    if (dtypes & SCHEMA_ARRAY_SPARSE_BIT) != 0:
+        names.append(String("a sparse matrix"))
+    var text = String("")
+    for k in range(len(names)):  # small-loop(the names)
+        text += ("; it takes " if k == 0 else (" or " if k == len(names) - 1 else ", ")) + names[k]
+    return text^
+
+
 def _array_check(name: String, spec: SchemaArray, data: Int, rank: Int, word: Int, est: String,
                  method: String, device_ok: Bool) raises:
     """One given array against its declaration (C54): its dtype among the declared ones, its rank in range, an INOUT
@@ -223,8 +238,8 @@ def _array_check(name: String, spec: SchemaArray, data: Int, rank: Int, word: In
     if (spec.dtypes & bit) == 0:
         raise Error("TypeError: " + _what(est, method) + ": " + name + " has dtype " + admission_dtype_name(code)
             + (" (sparse)" if sparse else "") + ", not one this method takes"
-            + ("; it takes float32 only (the core does not round a weight or a state to float32)"
-               if spec.f32_only() and not sparse else ""))
+            + (String("; it takes float32 only (the core does not round a weight or a state to float32)")
+               if spec.f32_only() and not sparse else _dtypes_taken(spec.dtypes)))
     if not sparse and (rank < spec.rank_lo or rank > spec.rank_hi):
         if spec.rank_text.byte_length() > 0:
             raise Error(spec.rank_text)  # lane leftovers-a (rt-classical Q): the reference's own words
