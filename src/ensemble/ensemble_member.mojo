@@ -307,7 +307,7 @@ from core.member_device_io import (
     member_word_view, member_x_word,
 )
 from core.member_slot_folds import (  # lane w1143: the folds of a fit whose y or answers lie in slots
-    slot_classes_held, slot_columns_placed, slot_folds, slot_folds_held, slot_rows_in_order,
+    slot_classes_held, slot_codes_answered, slot_columns_placed, slot_folds, slot_folds_held, slot_rows_in_order,
 )
 from core.member_device_io import (  # lane w1042: `_rfe_columns_slot`
     member_handoff_finite, member_handoff_home, member_handoff_read, member_is_handoff,
@@ -504,7 +504,7 @@ from core.member_set_run import MemberTargetRule, member_marked_rows  # lane w11
 from core.member_abi import MEMBER_DEVICE_X_STEP  # lane w1108: a partial_fit's batch in slots
 from core.member_device_io import member_y_floats
 from core.device_route import DeviceRoute  # lane w1143: `_ovo_pair_there`
-from core.member_device_io import member_handoff_recoded  # lane w1143: `_fit_chain`
+from core.member_device_io import member_handoff_copy, member_handoff_recoded  # lane w1143: `_fit_chain`
 from core.member_handed_y import handed_label_columns, handed_labels  # lane w1143: labels in a slot, `_fit_chain`, `_fit_union`
 from core.member_predict_dst import MemberLeft
 from core.fold_x_word import fold_x_slot
@@ -12697,8 +12697,7 @@ def _fit_slot_bit(slot: _SlotPtr, call: _CallPtr) -> Int:
         return _fit_bits(slot[].masks, bases + 1, True)
     if kind == META_CALIBRATED:
         # lane w1132b: a CalibratedClassifierCV's units, each fitted on its fold's train rows of the caller's X and asked its
-        # scores on the test rows, both gathered on the device (`_fit_cal`, xtrees/trees_calibrated_fit_run.mojo). y, the
-        # weights and the scores the calibrators are fitted on are host words
+        # scores on the test rows, both gathered on the device (`_fit_cal`, xtrees/trees_calibrated_fit_run.mojo)
         var bases = min(len(slot[].base_plans), len(slot[].base_masks))
         if bases < 1 or not _all_read_fit(slot[].base_masks, bases):
             return 0
@@ -12731,9 +12730,9 @@ def _fit_slot_bit(slot: _SlotPtr, call: _CallPtr) -> Int:
         # probabilities on the others, both gathered on the device (`_fit_self`); a chain with cv=None, whose members read
         # columns of one slot, X's and the true targets' (`_fit_chain`). (lane w1132c) With a cv a chain's later columns are
         # its folds' answers over rows of that slot, put beside the others there (`_chain_cv_column`): its estimator reads a
-        # prediction's X in a slot too. A self-training writes its own labels over y's between the rounds, on the host, and
-        # keeps them (transduction_), and a cv's folds are drawn and coded there. With cv=None (lane w1143) a chain's targets
-        # are columns of a y in a slot, and so are the columns its later members read
+        # prediction's X in a slot too. (lane w1143) y beside it: a self-training writes its own labels over y's codes in a
+        # slot between the rounds, and they come home at the end as transduction_; a chain's targets are columns of y's slot,
+        # and so are the columns its later members read with cv=None; a cv's folds are drawn from them there
         var selfs = kind == META_SELF_TRAINING
         var bases = min(len(slot[].base_plans), len(slot[].base_masks))
         if bases < 1 or not _all_read_fit(slot[].base_masks, bases) or (
@@ -12744,9 +12743,10 @@ def _fit_slot_bit(slot: _SlotPtr, call: _CallPtr) -> Int:
         for u in range(bases):  # small-loop(the estimator, or a chain's own plan an output)
             if not member_handoff_routes_match(call[].route, slot[].base_plans[u].route):
                 return 0
-        if not selfs and slot[].words[CHAIN_CV] == 0.0:
-            return _fit_bits(slot[].base_masks, bases)
-        return MEMBER_DEVICE_X_FIT
+        if not (msel_glue_holds(slot[].glue, call[].route) if selfs else (
+                slot[].words[CHAIN_CV] == 0.0 or _split_y_there(slot, call, kind == META_CHAIN_CLASSIFIER))):
+            return MEMBER_DEVICE_X_FIT
+        return _fit_bits(slot[].base_masks, bases)
     if _ada_kind(kind):
         # lane w1132b: an AdaBoost's rounds (`_fit_ada`): the forest image's data session, whose one upload takes a slot's
         # word, or a member a round, which fits and predicts the slot (a regressor's round its drawn rows of it). y and the
@@ -14126,8 +14126,8 @@ def _fit_chain(slot: _SlotPtr, call: _CallPtr) raises:
     var codes = List[Int32]()
     var labels = List[MemberLabels]()
     var counts = List[Int]()
-    # (lane w1143) Y IN A HAND-OFF SLOT, a chain with cv=None (`_fit_slot_bit`): each output coded where it lies, and the
-    # columns that the later members read and each member's targets taken out of the slots on the device
+    # (lane w1143) Y IN A HAND-OFF SLOT (`_fit_slot_bit`): each output coded where it lies, and the columns that the later
+    # members read, each member's targets and each fold's rows of them taken out of the slots on the device
     var y_there = member_is_handoff(call[].y)
     var y_codes = call[].y  # (y, or the slot of a classifier's codes)
     var held = List[MemberLeft]()
@@ -14165,7 +14165,7 @@ def _fit_chain(slot: _SlotPtr, call: _CallPtr) raises:
         ref route = slot[].base_plans[0].route
         there.slot = member_handoff_new(route, n, width)
         member_handoff_columns(route, call[].x, member_identity_columns(d), there.slot.view(), 0, 1.0)
-        if y_there:
+        if y_there and not cv:
             var places = List[Int32](capacity=t)
             for j in range(t):  # small-loop(the chain's outputs)
                 places.append(Int32(order[j]))
@@ -14180,11 +14180,15 @@ def _fit_chain(slot: _SlotPtr, call: _CallPtr) raises:
     var full = List[List[Int32]](capacity=t)  # a position's codes with -1 a class, where `targets` leaves it out
     var cols = List[List[Int32]](capacity=t)
     var target_at = List[Int](length=t, fill=0)  # where each position's targets are: a host address, or a slot's word
+    var full_at = List[Int](length=t, fill=0)  # and `full`'s, 0 for a position with none
     for j in range(t if y_there else 0):  # driver-loop: over the chain (one target column and one column list each)
         held.append(MemberLeft(member_handoff_new(slot[].base_plans[0].route, n, 1)))
         var last = len(held) - 1
         member_handoff_columns(slot[].base_plans[0].route, y_codes, [Int32(order[j])], held[last].slot.view(), 0, 1.0)
         if classifier and len(place[order[j]]) > 0:  # (a label -1 is a row of no label: its code is -1)
+            if cv:  # (and -1 a class to the folds of a cv: the column as it is, in a slot of its own)
+                held.append(MemberLeft(member_handoff_copy(slot[].base_plans[0].route, held[last].slot.view())))
+                full_at[j] = member_x_word(held[last + 1].slot.view())
             member_handoff_recoded(held[last].slot, place[order[j]])
         target_at[j] = member_x_word(held[last].slot.view())
         cols.append(_all_columns(d + j))
@@ -14200,6 +14204,7 @@ def _fit_chain(slot: _SlotPtr, call: _CallPtr) raises:
             _ = len(column)  # y's own codes, read through their address by the gather
             targets.append(own^)
             full.append(column^)
+            full_at[j] = Int(full[j].unsafe_ptr())
         else:
             targets.append(column^)
             full.append(List[Int32]())
@@ -14243,10 +14248,10 @@ def _fit_chain(slot: _SlotPtr, call: _CallPtr) raises:
         for j in range(t):  # driver-loop: over the chain (each member reads the columns the earlier ones filled)
             var k_j = counts[order[j]] if classifier else 0
             var run = _set_of(slot, xa_at, n, width, y_dtype)
-            run.skip_lacking = keeps
+            run.skip_lacking = keeps or y_there
             if valued:
                 slot[].pipe_label_values = _label_numbers(labels[order[j]])
-            _add_drawn(slot, run, j, asked[order[j]] if classifier else 0, Int(targets[j].unsafe_ptr()), 0, 0, 0,
+            _add_drawn(slot, run, j, asked[order[j]] if classifier else 0, target_at[j], 0, 0, 0,
                        Int(cols[j].unsafe_ptr()), d + j)
             if len(told) > 0:
                 meta_kept_tell(run.plans[0], [told[order[j]].copy()])
@@ -14265,11 +14270,11 @@ def _fit_chain(slot: _SlotPtr, call: _CallPtr) raises:
             if j < t - 1:
                 # cross_val_predict folds y as given, -1 a class, and by a method of probabilities or decisions fits y
                 # coded with it (`_validation.py`: a LabelEncoder); by predict it fits y as given
-                var folds_at = Int(targets[j].unsafe_ptr())
+                var folds_at = target_at[j]
                 var folds_k = full_counts[order[j]] if classifier else 0  # (y's own, whatever a frozen classifier answers)
-                var marked = len(full[j]) > 0
+                var marked = full_at[j] != 0
                 if marked:
-                    folds_at = Int(full[j].unsafe_ptr())
+                    folds_at = full_at[j]
                 var coded = marked and _chain_operation(method) != MEMBER_OP_PREDICT
                 var own_plan = slot[].plans[j].copy()
                 if planned and len(slot[].base_plans) == 2 * t:
@@ -14283,7 +14288,7 @@ def _fit_chain(slot: _SlotPtr, call: _CallPtr) raises:
                     slot[].pipe_label_values = List[Float64]()  # (cross_val_predict codes y first)
                     if slot[].plans[j].cw_form != MEMBER_CW_FORM_NONE:
                         slot[].plans[j] = slot[].base_plans[order[j] if planned else 0].copy()  # (its dict, not yet matched)
-                _chain_cv_column(slot, call, xa_at, n, width, d, j, folds_at if coded else Int(targets[j].unsafe_ptr()),
+                _chain_cv_column(slot, call, xa_at, n, width, d, j, folds_at if coded else target_at[j],
                                  folds_k if coded else k_j, folds_at, folds_k, marked, classifier, method, more,
                                  starts[order[j]] if classifier else 0, name, kept)
                 slot[].plans[j] = own_plan^
@@ -14412,7 +14417,23 @@ def _chain_cv_column(slot: _SlotPtr, call: _CallPtr, xa_at: Int, n: Int, width: 
     var fold_classes = List[List[Int32]]()  # (an empty list: every class)
     var fold_codes = List[Int]()  # per fold the address of its re-numbered codes in `fold_block`, 0 where it lacks none
     var fold_block = List[Int32]()
-    if classifier and not frozen:
+    # (lane w1143) OF CODES OR TARGETS IN A SLOT each fold's train rows are taken there, counted there, and made the fold's
+    # own codes there where it lacks a class
+    var fold_slots = List[MemberLeft]()
+    var blank = List[Int](length=len(tr_at), fill=0)  # per fold its rows of the code -1
+    if target < 0:
+        fold_slots = slot_folds(slot[].plans[j].route, target, n, tr_at, tr_n)
+    if classifier and not frozen and target < 0:
+        for f in range(len(tr_at)):  # driver-loop: over the cv folds (one count each)
+            var table = List[Int32]()
+            var of_none = 0
+            fold_classes.append(slot_classes_held(slot[].plans[j].route, fold_slots[f], k_j, table, marked, of_none))
+            blank[f] = of_none
+            unlabelled[f] = of_none > 0
+            if len(fold_classes[f]) > 0:
+                var own = MemberLeft(member_handoff_mapped(slot[].plans[j].route, fold_slots[f].slot.view(), table))
+                swap(fold_slots[f].slot, own.slot)  # (the codes of every class go with `own`)
+    elif classifier and not frozen:
         msel_fold_classes(target, [k_j], tr_at, tr_n, marked, fold_classes, unlabelled)
         fold_codes = _fold_recoded(target, n, [k_j], tr_at, tr_n, fold_classes, fold_block)
     for f in range(len(tr_at)):  # driver-loop: over the cv folds (their train rows' classes)
@@ -14420,7 +14441,8 @@ def _chain_cv_column(slot: _SlotPtr, call: _CallPtr, xa_at: Int, n: Int, width: 
         if classifier:
             var lacks = not frozen and len(fold_classes[f]) > 0
             # (no list is every class or none at all, which only a fold with a row of no label can be)
-            if not frozen and not lacks and unlabelled[f] and not _any_labelled(target, tr_at[f], tr_n[f]):
+            if not frozen and not lacks and unlabelled[f] and not (
+                    blank[f] < tr_n[f] if target < 0 else _any_labelled(target, tr_at[f], tr_n[f])):
                 raise Error("ValueError: mojolearn: " + name + ": fold " + String(f) + " of cv has no labelled training row "
                             + "for the chain's estimator " + String(j) + " (every label is -1): give a cv whose every "
                             + "training side holds a labelled row")
@@ -14439,18 +14461,22 @@ def _chain_cv_column(slot: _SlotPtr, call: _CallPtr, xa_at: Int, n: Int, width: 
         present.append(have^)
     var cols = _all_columns(dj)
     var run = _set_of(slot, xa_at, n, width, MEMBER_I32 if classifier else MEMBER_F32)
-    run.skip_lacking = marked or frozen  # (each fold's classes are read above; a row of no label has none)
+    run.skip_lacking = marked or frozen or target < 0  # (each fold's classes are read above; a row of no label has none)
     for f in range(len(tr_at)):  # driver-loop: over the cv folds (admission into the set, once each)
         var lacking = classifier and len(present[f]) < k_j
+        var own_at = target
+        if target < 0:
+            own_at = member_x_word(fold_slots[f].slot.view())
+        elif lacking:
+            own_at = fold_codes[f]
         if lacking and _reads_held(slot[].plans[j]):
             # (lane w708c) its words over the classes the fold holds, as a stack's lacking fold (`_add_held`)
             var held = List[Int32](capacity=len(present[f]))
             for c in range(len(present[f])):  # small-loop(the fold's classes)
                 held.append(Int32(present[f][c]))
-            _add_held(slot, run, j, held, fold_codes[f], 0, tr_at[f], tr_n[f], Int(cols.unsafe_ptr()), dj)
+            _add_held(slot, run, j, held, own_at, 0, tr_at[f], tr_n[f], Int(cols.unsafe_ptr()), dj)
             continue
-        _add_drawn(slot, run, j, len(present[f]) if lacking else k_j, fold_codes[f] if lacking else target, 0, tr_at[f],
-                   tr_n[f], Int(cols.unsafe_ptr()), dj)
+        _add_drawn(slot, run, j, len(present[f]) if lacking else k_j, own_at, 0, tr_at[f], tr_n[f], Int(cols.unsafe_ptr()), dj)
     for f in range(len(tr_at) if len(kept) > 0 else 0):  # small-loop(the folds: a few words each)
         var own = List[Int32]()
         for c in range(len(present[f]) if len(present[f]) < k_j else 0):  # small-loop(the classes a lacking fold holds)
@@ -14532,6 +14558,7 @@ def _chain_cv_column(slot: _SlotPtr, call: _CallPtr, xa_at: Int, n: Int, width: 
     _ = len(rows)  # read through the fold addresses above
     _ = len(counts)
     _ = len(cols)
+    _ = len(fold_slots)  # read by the set's fits through their words
     _ = len(fold_block)  # read by the set's fits through its address
 
 
@@ -14772,6 +14799,34 @@ def _call_chain(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
 # ---- SelfTrainingClassifier
 
 
+def _self_labels(call: _CallPtr, trans: Int, n: Int, rows: Int, count: Int) raises -> MemberLeft:
+    """The codes of a round's `count` labelled rows (their int32 numbers at `rows`) of the n in the slot the word `trans`
+    names, in a slot of their own (lane w1143); none for host codes, which the member set draws. One launch a round."""
+    if trans >= 0:
+        return MemberLeft(MemberHandoff())
+    return MemberLeft(member_slot_drawn(call[].route, trans, n, 1, rows, count, 0, 0, False))
+
+
+def _proba_left(plan: MemberPlan, state: Int, x: Int, n: Int, d: Int, mut answer: MemberLeft) raises -> Bool:
+    """A classifier's probabilities of the n rows of a slot (`x` its word) in the slot `answer` then holds, float32 rows
+    (lane w1143): where it leaves them there as it computes them. False, and nothing asked of it, where it computes them in
+    float64, whose words a slot of float32 rows would round, or answers host words. One question of its capabilities and one
+    of its outputs."""
+    var asked = member_call_of(plan, state)
+    var mask = member_call(plan.member, MEMBER_OP_CAPABILITIES, asked)
+    var sized = member_call_of(plan, state)
+    var cols = member_outputs_of(plan, sized, MEMBER_OP_PREDICT_PROBA)
+    if x >= 0 or cols < 1 or (mask & MEMBER_DEVICE_DST_PREDICT) == 0 or (
+            sized.out_dtype == MEMBER_F64 and (mask & MEMBER_PROBA_F32_EXACT) == 0):
+        return False
+    answer.slot = member_handoff_new(plan.route, n, cols)
+    var ask = member_call_staged(plan, state)  # its call-stage option words
+    ask.x = member_word_view(x, n, d)
+    ask.dst = answer.slot.view()
+    _ = member_call(plan.member, MEMBER_OP_PREDICT_PROBA, ask)
+    return True
+
+
 def _fit_self[placed: Bool](slot: _SlotPtr, call: _CallPtr) raises:
     """SelfTrainingClassifier.fit (semi_supervised/_self_training.py): y's unlabelled rows carry the code -1 (the
     schema's "unlabeled": the label -1 is no class). Each round fits the base on the labelled rows (one unit at its row
@@ -14808,10 +14863,28 @@ def _fit_self[placed: Bool](slot: _SlotPtr, call: _CallPtr) raises:
     var of_y = len(given)
     for c in range(of_y):  # small-loop(y's classes)
         given.append(Int32(0) if given[c] >= 0 else Int32(-1))
-    var marks = List[Int32](length=max(2 * n, 1), fill=Int32(-1))
+    var y_there = member_is_handoff(call[].y)
+    var marks = List[Int32](length=1 if y_there else max(2 * n, 1), fill=Int32(-1))
     var trans = Int(marks.unsafe_ptr())
     var iters = trans + 4 * n
-    if n > 0:
+    # (lane w1143) OF A y IN A SLOT both columns are slots: every round reads and writes them there, takes the labelled rows'
+    # codes there for its fit, and reads the probabilities where the estimator leaves them. They come home once, at the end,
+    # as transduction_ and labeled_iter_; the numbers of a round's rows are host words, as every draw is
+    var trans_there = MemberLeft(MemberHandoff())
+    var iters_there = MemberLeft(MemberHandoff())
+    if y_there:
+        var first = List[Int32](capacity=of_y)
+        var second = List[Int32](capacity=of_y)
+        for c in range(of_y):  # small-loop(y's classes)
+            first.append(given[c])
+            second.append(given[of_y + c])
+        trans_there.slot = member_handoff_mapped(call[].route, call[].y, first)
+        iters_there.slot = member_handoff_mapped(call[].route, call[].y, second)
+        if not trans_there.slot.given() or not iters_there.slot.given():
+            raise Error("ValueError: y codes outside [0, n_classes)")
+        trans = member_x_word(trans_there.slot.view())
+        iters = member_x_word(iters_there.slot.view())
+    elif n > 0:
         _ = msel_place_i32(steps, Int(given.unsafe_ptr()), of_y, call[].y.data, n, trans, 2)
     _ = len(given)  # read through its address by the step
     var rows_l = List[Int32](length=max(n, 1), fill=Int32(0))  # the labelled rows' numbers, ascending
@@ -14841,7 +14914,10 @@ def _fit_self[placed: Bool](slot: _SlotPtr, call: _CallPtr) raises:
     var done = -1
     while left > 0 and (max_iter < 0 or n_iter < max_iter):  # driver-loop: over the self-training rounds
         n_iter += 1
-        var state = _fit_one(slot, call, 0, units_k, trans, Int(rows_l.unsafe_ptr()), n - left, False, placed)
+        var own = _self_labels(call, trans, n, Int(rows_l.unsafe_ptr()), n - left)
+        var state = _fit_one(slot, call, 0, units_k, member_x_word(own.slot.view()) if y_there else trans,
+                             Int(rows_l.unsafe_ptr()), n - left, False, placed)
+        _ = own.slot.given()  # read by the fit above
         var taken = 0
         try:
             var block = List[Float32]()
@@ -14856,15 +14932,24 @@ def _fit_self[placed: Bool](slot: _SlotPtr, call: _CallPtr) raises:
                 gather_view_f32(slot[].glue, call[].x.data, n, d, Span(rows_u), left, Span(cols), d, block)
                 block_at = Int(block.unsafe_ptr())
             var proba = List[Float64]()
-            var pcols = _unit_answer(slot[].plans[0], state, MEMBER_OP_PREDICT_PROBA, block_at, left, d, proba)
+            var answer = MemberLeft(MemberHandoff())
+            var pcols = 0
+            var proba_at = 0
+            if y_there and _proba_left(slot[].plans[0], state, block_at, left, d, answer):
+                pcols = answer.slot.cols
+                proba_at = member_x_word(answer.slot.view())
+            else:
+                pcols = _unit_answer(slot[].plans[0], state, MEMBER_OP_PREDICT_PROBA, block_at, left, d, proba)
+                proba_at = Int(proba.unsafe_ptr())
             _ = there.slot.given()  # read by the answer above
             if pcols > len(place):
                 raise Error("mojolearn: internal error (please report it): a SelfTrainingClassifier's estimator answers " + String(pcols) + " columns of "
                             + String(len(place)) + " classes")
-            taken = msel_self_round(steps, Int(proba.unsafe_ptr()), left, pcols, Int(rows_u.unsafe_ptr()),
+            taken = msel_self_round(steps, proba_at, left, pcols, Int(rows_u.unsafe_ptr()),
                                     Int(place.unsafe_ptr()), n, criterion == 1, threshold, k_best, n_iter, trans, iters)
             _ = len(block)
             _ = len(proba)
+            _ = answer.slot.given()
         finally:
             _free_unit(slot[].plans[0], state)
         if taken == 0:
@@ -14875,8 +14960,15 @@ def _fit_self[placed: Bool](slot: _SlotPtr, call: _CallPtr) raises:
         done = SELF_DONE_MAX_ITER
     if left == 0:
         done = SELF_DONE_ALL_LABELED
-    var kept = _fit_one(slot, call, 0, units_k, trans, Int(rows_l.unsafe_ptr()), n - left, True, placed)
+    var last = _self_labels(call, trans, n, Int(rows_l.unsafe_ptr()), n - left)
+    var kept = _fit_one(slot, call, 0, units_k, member_x_word(last.slot.view()) if y_there else trans,
+                        Int(rows_l.unsafe_ptr()), n - left, True, placed)
     slot[].states = List[Int](length=1, fill=kept)
+    _ = last.slot.given()  # read by the fit above
+    if y_there:
+        marks = List[Int32](length=max(2 * n, 1), fill=Int32(-1))
+        slot_codes_answered(trans_there.slot, Int(marks.unsafe_ptr()))
+        slot_codes_answered(iters_there.slot, Int(marks.unsafe_ptr()) + 4 * n)
     _ = len(cols)
     _ = len(rows_l)  # read through their addresses by the steps and the fits above (the last-use rule)
     _ = len(rows_u)

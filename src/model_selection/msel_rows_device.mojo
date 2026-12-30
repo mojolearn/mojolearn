@@ -18,6 +18,8 @@ from core.launch_words import launch_tid as _tid
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.device_lent import answer_words, device_view, lent_words
 from core.device_zero import enqueue_fill
+from core.fold_x_device import fold_x_fill_i32, fold_x_store_into  # lane w1143: a self-training's columns in slots
+from core.fold_x_wide import fold_x_wide_fill
 from core.session_context import sequence_ctx
 from core.fast_radix_sort import frs_exclusive_scan, frs_scan_blocks
 from core.stable_radix_sort import (
@@ -148,7 +150,7 @@ def device_rows_where_i32(ctx: DeviceContext, codes: Int, n: Int, want: Int, hit
     var d_scan = ctx.enqueue_create_buffer[DType.int32](n)
     var d_total = ctx.enqueue_create_buffer[DType.int32](2)
     enqueue_fill(ctx, d_total, Int32(0))
-    ctx.enqueue_copy(dst_buf=d_codes, src_ptr=_I32(unsafe_from_address=codes))
+    fold_x_fill_i32(ctx, d_codes, codes, n)  # host codes, or a slot's (lane w1143: a self-training's labels)
     ctx.enqueue_function[_flag_kernel](
         d_codes.unsafe_ptr(), Int64(n), Int32(want), d_flag.unsafe_ptr(), d_scan.unsafe_ptr(), d_total.unsafe_ptr(),
         grid_dim=_grid(n), block_dim=ROWS_TPB,
@@ -259,7 +261,9 @@ def _ranked(ctx: DeviceContext, mut d_keys: DeviceBuffer[DType.uint64], mut d_co
 def device_self_round(ctx: DeviceContext, proba: Int, rows: Int, place: Int, marks: Int, iters: Int, m: Int, k: Int,
                       n: Int, best_only: Bool, threshold: UInt64, k_best: Int, turn: Int) raises -> Int:
     """`msel_self_round_host_run` on the device: the probabilities, the rows' numbers and the two n-word columns go up,
-    the columns come down with the rows taken written."""
+    the columns come down with the rows taken written. The probabilities (float32 words widened, or float64 ones) and the
+    two columns may lie in slots, named by their words (lane w1143; core/fold_x_device.mojo): they are read, and the columns
+    written, there."""
     msel_self_round_check(m, k, n, proba, rows, place, marks, iters)
     if m == 0:
         return 0
@@ -267,7 +271,11 @@ def device_self_round(ctx: DeviceContext, proba: Int, rows: Int, place: Int, mar
     var d_best = ctx.enqueue_create_buffer[DType.int32](m)
     var d_keys = ctx.enqueue_create_buffer[DType.uint64](m)
     var d_total = ctx.enqueue_create_buffer[DType.int32](2)
-    ctx.enqueue_copy(dst_buf=d_proba, src_ptr=_U64(unsafe_from_address=proba))
+    var held = List[DeviceBuffer[DType.float32]]()  # (what a widening launch reads, to the first wait)
+    if proba < 0:
+        held.append(fold_x_wide_fill(ctx, d_proba, proba, m * k))
+    else:
+        ctx.enqueue_copy(dst_buf=d_proba, src_ptr=_U64(unsafe_from_address=proba))
     ctx.enqueue_function[_top_kernel](
         d_proba.unsafe_ptr(), Int64(m), Int64(k), d_best.unsafe_ptr(), d_keys.unsafe_ptr(),
         grid_dim=_grid(m), block_dim=ROWS_TPB,
@@ -289,8 +297,8 @@ def device_self_round(ctx: DeviceContext, proba: Int, rows: Int, place: Int, mar
     var d_iters = ctx.enqueue_create_buffer[DType.int32](n)
     ctx.enqueue_copy(dst_buf=d_rows, src_ptr=_I32(unsafe_from_address=rows))
     ctx.enqueue_copy(dst_buf=d_place, src_ptr=_I32(unsafe_from_address=place))
-    ctx.enqueue_copy(dst_buf=d_marks, src_ptr=_I32(unsafe_from_address=marks))
-    ctx.enqueue_copy(dst_buf=d_iters, src_ptr=_I32(unsafe_from_address=iters))
+    fold_x_fill_i32(ctx, d_marks, marks, n)
+    fold_x_fill_i32(ctx, d_iters, iters, n)
     enqueue_fill(ctx, d_total, Int32(0))
     ctx.enqueue_function[_mark_kernel](
         d_keys.unsafe_ptr(), d_best.unsafe_ptr(), d_rows.unsafe_ptr(), Int64(m), d_place.unsafe_ptr(), cut, Int64(upto),
@@ -298,7 +306,11 @@ def device_self_round(ctx: DeviceContext, proba: Int, rows: Int, place: Int, mar
         grid_dim=_grid(m), block_dim=ROWS_TPB,
     )
     var taken = _word(ctx, d_total, 0)
-    if taken > 0:
+    _ = len(held)
+    if taken > 0 and marks < 0:
+        fold_x_store_into(ctx, marks, d_marks, n)
+        fold_x_store_into(ctx, iters, d_iters, n)
+    elif taken > 0:
         ctx.enqueue_copy(dst_ptr=_I32(unsafe_from_address=marks), src_buf=d_marks)
         ctx.enqueue_copy(dst_ptr=_I32(unsafe_from_address=iters), src_buf=d_iters)
         ctx.synchronize()

@@ -18,6 +18,8 @@ from core.member_device_io import (
 )
 from core.member_predict_dst import MemberLeft, member_handoff_placed, member_handoff_zeros
 from core.member_set_run import member_slot_drawn
+from core.prep_entry_table import xp_transport_call
+from core.transport_abi import XP_DEV_READ
 from std.memory import bitcast
 
 
@@ -36,12 +38,20 @@ def slot_classes_held(route: DeviceRoute, codes: MemberLeft, k: Int, mut table: 
     """The classes that the int32 class codes of the slot `codes` holds name, ascending, when they lack one of the `k`, and
     `table` then the k + 1 words that make those the rows' own codes 0, 1, .. (the first word the code -1's, which stays -1);
     else both empty. `unlabelled`: a row may have the code -1, a row of no class. The counts of the classes come home."""
+    var blank = 0
+    return slot_classes_held(route, codes, k, table, unlabelled, blank)
+
+
+def slot_classes_held(route: DeviceRoute, codes: MemberLeft, k: Int, mut table: List[Int32], unlabelled: Bool,
+                      mut blank: Int) raises -> List[Int32]:
+    """`slot_classes_held`, and in `blank` how many of the rows have the code -1 (0 when not `unlabelled`)."""
     var view = codes.slot.view()
     view.dtype = MEMBER_I32
     var counts = List[Int64]()
     if not member_handoff_class_counts(route, view, k, counts, unlabelled):
         raise Error("ValueError: y codes outside [0, n_classes)")
     var first = 1 if unlabelled else 0  # (the rows of no class are counted first)
+    blank = Int(counts[0]) if unlabelled else 0
     var held = List[Int32]()
     table = List[Int32](length=k + 1, fill=Int32(-1))
     for c in range(k):  # small-loop(the classes)
@@ -94,6 +104,16 @@ def slot_columns_placed(route: DeviceRoute, answer: MemberHandoff, places: List[
     var made = MemberHandoff()
     swap(made, whole.slot)
     return made^
+
+
+def slot_codes_answered(codes: MemberHandoff, dst: Int) raises:
+    """The int32 words of the slot `codes` into the host words at `dst`: a fit's own answer, a fitted attribute of a word a
+    row (a self-training's transduction_), which the caller reads on the host; no step's input, so not counted as an array
+    brought home (as a classifier's classes_ are not)."""
+    if codes.rows * codes.cols <= 0:
+        return
+    var into: List[Int] = [dst]
+    _ = xp_transport_call(codes.store, XP_DEV_READ, into, [codes.slot, codes.rows * codes.cols])
 
 
 def slot_rows_in_order(route: DeviceRoute, parts: List[MemberLeft], te_at: List[Int], te_n: List[Int], n: Int,
