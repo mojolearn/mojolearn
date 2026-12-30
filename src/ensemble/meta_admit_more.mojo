@@ -44,14 +44,13 @@ from core.member_schema_types import schema_value_rank  # audit w550-a7a: an arr
 from core.member_labels import MEMBER_CLASSES_LABELS
 from core.member_state_entry import MemberStatePtr
 from core.member_device_io import member_is_handoff  # lane w1090i: `meta_more_renew`'s labels in a slot
-from core.member_handed_y import handed_labels
 from core.meta_words import (
     MetaNested, MetaAdmitFit, meta_more_kind, META_OVO, META_ECOC, META_CHAIN_CLASSIFIER, META_CHAIN_REGRESSOR,
     META_SELF_TRAINING, META_FIXED_THRESHOLD, META_TUNED_THRESHOLD, META_FROZEN,
 )
 from core.seed_u64 import seed_word_of
 from core.msel_scorer_words import msel_scorer_code, msel_scorer_row, msel_scorer_positive_kind, SCORER_POSITIVE_LABEL_ONE
-from ensemble.meta_admit import meta_nested_serves, meta_admit_encode, meta_numbered
+from ensemble.meta_admit import meta_nested_serves, meta_admit_encode, meta_admit_encode_there, meta_numbered
 from ensemble.meta_admit_vote import (
     _admitted, _refused, _clone, _final, _handle, _cap, _split_of, _class_has, _not_estimator, _unserved, _is_text,
     _text_of, _of_type,
@@ -535,12 +534,7 @@ def meta_more_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int) raises
     into a slot `fit` owns, as a search's are."""
     var fit = MetaAdmitFit()
     if classes == MEMBER_CLASSES_LABELS and member_is_handoff(y):
-        var view = y
-        var labels = handed_labels(entry[].plan.route, view, entry[].record.name, fit.left)
-        fit.labels.append(labels^)
-        fit.there = view
-        fit.rows = y.rows
-        fit.outputs = 1
+        meta_admit_encode_there(entry[].plan.route, y, entry[].record.name, fit)
         _more_semi(entry, fit.labels[0])
     elif classes == MEMBER_CLASSES_LABELS and y.given():
         meta_admit_encode(y, entry[].record.name, fit)

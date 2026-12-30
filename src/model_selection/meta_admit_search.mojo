@@ -166,6 +166,7 @@ from ensemble.meta_admit import (
     # the fit-time admission's shared parts (lane p3-e0b: one body with the other kinds')
     MetaAdmitFit, meta_admit_encode, meta_admit_folds, meta_admit_groups,
     meta_admit_encode_outputs,  # lane w22-meta: a multi-output classifier's labels
+    meta_admit_encode_there,  # lane w1143: labels in a slot (`_fit_labels_there`)
 )
 from core.msel_split_words import msel_spec_stratified, MSEL_SPEC_STRATIFIED_SHUFFLE  # lane w22-meta
 from core.meta_words import meta_admit_search_serves, meta_search_renews  # lane split-seams-a (moved unchanged)
@@ -287,7 +288,6 @@ from core.device_route import DEVICE_CPU
 # hand-off bits of a fit kept in their masks (`msel_candidate_mask`)
 from core.device_route import DeviceRoute
 from core.member_device_io import member_handoff_home, member_is_handoff, member_words_view
-from core.member_handed_y import handed_labels
 from model_selection.msel_search_run import SEARCH_REFUSED_WORDS, msel_candidate_mask
 # the public r2 kernel: the CPU column's for a host candidate, this column's otherwise
 # the R^2 entries (x_prep/seam_prep.mojo: inlined in the single library, the prep unit's in a split build)
@@ -1102,12 +1102,7 @@ def _fit_labels_there(route: DeviceRoute, y: MemberMatrix, name: String, mut fit
     lane w1090e's search read a y in a slot but its admission, which runs before it, read these labels at a host
     address. Once per fit of a classifier search given such a y."""
     var out = _Labels()
-    var view = y
-    var classes = handed_labels(route, view, name, fit.left)
-    fit.labels.append(classes^)
-    fit.there = view
-    fit.rows = y.rows
-    fit.outputs = 1
+    meta_admit_encode_there(route, y, name, fit)
     _label_set(out, fit.labels[0], True)
     return out^
 

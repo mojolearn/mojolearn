@@ -12691,8 +12691,8 @@ def _fit_slot_bit(slot: _SlotPtr, call: _CallPtr) -> Int:
 def _search_w_lent(slot: _SlotPtr) -> Bool:
     """MEMBER_DEVICE_W_FIT of a search (lane w1090h), beside `_search_y_lent`: its fit may be HANDED its sample weights in a
     hand-off slot. The door tests no meta-estimator's weights, in a slot or on the host (core/member_handed_y.mojo
-    `handed_weights`): they are the candidates', and the RUN gathers each fold's and each scored side's by the one row gather (model_selection/msel_search_run.mojo THE ROW
-    WEIGHTS IN A HAND-OFF SLOT). Answered from the candidates' masks, as the y bit is, with no state made to ask: every
+    `handed_weights`): they are the candidates', and the RUN gathers each fold's and each scored side's by the one row
+    gather (model_selection/msel_search_run.mojo THE ROW WEIGHTS IN A HAND-OFF SLOT). Answered from the candidates' masks, as the y bit is, with no state made to ask: every
     candidate's kind reads a fit's weights in a slot (SEARCH_W_THERE, written by the admission that asked that kind).
     Whether THIS fit runs with them there is `_search_w_stays`. One compare a candidate, once per capability question and
     per fit given weights in a slot."""

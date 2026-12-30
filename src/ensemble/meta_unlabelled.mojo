@@ -41,7 +41,7 @@ def meta_output_codes(mut fit: MetaAdmitFit, j: Int, var place: List[Int32]) rai
     the host's cores, or one launch for one output's codes in a device slot (`MetaAdmitFit.codes_there`, lane w1090i). The
     one body of every admission that writes a fit's codes over other classes."""
     if len(fit.left) > 0:
-        fit.codes_there(place)
+        fit.codes_there(place, j)
         return
     var n = fit.rows
     var outputs = fit.outputs

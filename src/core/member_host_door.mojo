@@ -191,6 +191,7 @@ from core.meta_words import META_ITERIMP, META_RFE_CLASSIFIER  # (the schema's k
 from core.meta_words import META_MULTI_CLASSIFIER  # w520-s2-audit: MultiOutputClassifier.partial_fit's labels
 from core.meta_words import meta_search_renews  # audit w1090g: `_y_stays`' `rows_split` of a search
 from core.meta_words import meta_more_renews  # lane w1108: and of a tuned threshold
+from core.meta_words import meta_outputs_kind  # lane w1143: and the outputs of a MultiOutput's and a chain's y
 from core.cast_in import CAST_KIND_SIGNED, CAST_KIND_FLOAT
 from core.cast_in import CAST_KIND_BOOL  # lane thin4-core: a regressor's BOOL targets
 from core.member_abi import MEMBER_BOOL32  # lane thin4-core (D2): R's 4-byte logical
@@ -280,7 +281,6 @@ from core.sparse_result import held_result_csr  # a fit's own rows as one
 from core.member_device_io import member_device_dst, member_handoff_entries, member_handoff_free, member_handoff_new
 # lane w1090: a supervised fit's y in a slot (`_fit_steps`)
 from core.member_abi import MEMBER_DEVICE_Y_FIT
-from core.member_abi import MEMBER_DEVICE_X_STEP  # lane w1132: a y bit that speaks of a partial_fit alone
 from core.member_device_io import member_handoff_home, member_words_view
 from core.member_device_io import MemberAnswer, member_handoff_route  # lane w1132: an answer that stays on the device
 from core.member_abi import (  # lane w1132b: a predict's labels made on the device (`_codes_op`)
@@ -1828,7 +1828,7 @@ def _y_stays(record: MemberSchemaRecord, e: SchemaEstimator, call: MemberCall, p
             or call.y.cols < 1 or call.eval_y.given()
             # (lane w1132c: or a y with no X, lent to a fit that takes none, capi `_member_reads_inside` bit 32)
             or (call.x.home != MEMBER_HOME_HANDOFF and call.x.given()) or record.y_raw or record.index < 0
-            or e.y_by_param >= 0
+            or (e.y_by_param >= 0 and e.family != MEMBER_FAMILY_SELECT)  # (lane w1143: whose score programs read either form)
             # (lane w1132c: a kind that takes a host y as given and answers the y bit too, CoxPHFitter, reads the slot)
             or (record.mask & (MEMBER_LABELS_ANY | MEMBER_LABEL_TRANSFORMER)) != 0):
         return False
@@ -1846,9 +1846,10 @@ def _y_stays(record: MemberSchemaRecord, e: SchemaEstimator, call: MemberCall, p
         return plain
     # (audit w1090g) class codes with their count take a host y, but for the int32 codes that this fit's own admission
     # coded on the device from a session's labels (a search: core/member_state_ops.mojo hands them with the labels' words,
-    # `call.labels_told`; model_selection/meta_admit_search.mojo `_fit_labels_there`): those lie in a slot the fit owns
+    # `call.labels_told`; model_selection/meta_admit_search.mojo `_fit_labels_there`): those lie in a slot the fit owns.
+    # (lane w1143: a MultiOutputClassifier's too, a column an output, each output's count beside them)
     return call.classes == 0 or (call.classes > 0 and call.labels_told.rows > 0 and call.y.dtype == MEMBER_I32
-                                 and call.y.cols == 1)
+                                 and (call.y.cols == 1 or call.class_counts != 0))
 
 
 def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCall, fit_keys: List[String],
@@ -2080,16 +2081,14 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     var y_home = List[Float32]()
     var y_there = not MEMBER_ROUTE_COLUMN_HOST and call.y.home == MEMBER_HOME_HANDOFF
     var marks = multilabel and plan.family == MEMBER_FAMILY_MLP  # (audit w1108a: MLPClassifier's indicator, read there)
-    # (lane w1132) a OneVsRest's and a MultiOutput's y bit speaks of its partial_fit (MEMBER_DEVICE_X_STEP beside it): its
-    # fit reads X in the slot and y on the host
-    var steps_alone = (plan.family == MEMBER_FAMILY_ENSEMBLE and not partial
-                       and (record.mask & MEMBER_DEVICE_X_STEP) != 0)
-    if y_there and (steps_alone or not _y_stays(record, e, call, labels and (marks or not multilabel) and seq_steps == 0, labels, partial,
-                                # (lane w1108: a MultiOutputRegressor's batch, a column an estimator)
-                                _y_wide(plan.family) or (partial and plan.family == MEMBER_FAMILY_ENSEMBLE),
+    if y_there and not _y_stays(record, e, call, labels and (marks or not multilabel) and seq_steps == 0, labels, partial,
+                                # (lane w1108: a MultiOutputRegressor's batch, a column an estimator; lane w1143: and every
+                                # fit of a meta-estimator that reads several columns there, a MultiOutput's and a chain's)
+                                _y_wide(plan.family) or (plan.family == MEMBER_FAMILY_ENSEMBLE
+                                                         and (partial or meta_outputs_kind(plan))),
                                 # (audit w1090g: a search too; lane w1108: and a TunedThresholdClassifierCV)
                                 plan.family == MEMBER_FAMILY_XLINEAR or meta_search_renews(plan) or meta_more_renews(plan),
-                                _label_columns(plan.family) or multi_partial, marks)):
+                                _label_columns(plan.family) or multi_partial, marks):
         y_home = member_handoff_home(plan.route, call.y)
         call.y = MemberMatrix(member_words_view(y_home, call.y.rows, call.y.cols).data, call.y.rows, call.y.cols,
                               call.y.dtype)
@@ -2399,7 +2398,9 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             schema_check_param(e, keys, values, e.y_by_param, True, at)  # P35: before y is read (above)
             # the door's admit_f32 order and casts (above) for a spelling whose y is float32 targets; class codes
             # given with their count (call.classes > 0) to a spelling that takes labels stay int32, as before
-            if (mask & MEMBER_Y_AS_GIVEN) == 0:
+            if y_there:
+                pass  # (lane w1143: `handed_targets` below)
+            elif (mask & MEMBER_Y_AS_GIVEN) == 0:
                 call.y = member_host_cast(call.y, not _fit_takes_labels(e, keys, values), y_held)
             else:
                 # the member reads y as the caller gave it (TargetEncoder's 'auto' tests int64 / float64 y in its own
