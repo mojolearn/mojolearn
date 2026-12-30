@@ -369,7 +369,7 @@ comptime FN_DECOMPOSITION_NON_NEGATIVE_FACTORIZATION = "decomposition.non_negati
 comptime FN_DECOMPOSITION_FASTICA = "decomposition.fastica"
 #: Start this library's activity record: from now on it counts the GPU launches, the uploads and downloads and the host tasks its calls make, until activity_end reads it. Returns true, as JSON text. check() uses it to show what each side ran.
 comptime FN_DIAGNOSTICS_ACTIVITY_BEGIN = "diagnostics.activity_begin"
-#: Stop this library's activity record and return what it counted since activity_begin: the format word, the launch, upload, download and host-task counts and the names of the kernels and host routines with their counts, as a JSON object.
+#: Stop this library's activity record and return what it counted since activity_begin: the format word, the launch, upload, download and host-task counts, the waits, buffers and fills of the executor a Sequential's call ran on (executor_waits, executor_buffers, executor_buffers_made, executor_fills), and the names of the kernels and host routines with their counts, as a JSON object.
 comptime FN_DIAGNOSTICS_ACTIVITY_END = "diagnostics.activity_end"
 #: The numeric relaxations this core library was compiled with, as JSON text (an integer): bit i is set when row i of the mode policy table is relaxed (0 fold order, 1 contraction, 2 subnormal flush, 3 vendor math, 4 matrix units, 5 waits, 6 tile shape). 0 for every identical library.
 comptime FN_DIAGNOSTICS_MODE_POLICY_MASK = "diagnostics.mode_policy_mask"

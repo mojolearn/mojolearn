@@ -8351,7 +8351,7 @@ pub mod diagnostics {
     }
     static F_ACTIVITY_BEGIN: FunctionCell = FunctionCell::new(c"diagnostics.activity_begin");
 
-    /// Stop this library's activity record and return what it counted since activity_begin: the format word, the launch, upload, download and host-task counts and the names of the kernels and host routines with their counts, as a JSON object.
+    /// Stop this library's activity record and return what it counted since activity_begin: the format word, the launch, upload, download and host-task counts, the waits, buffers and fills of the executor a Sequential's call ran on (executor_waits, executor_buffers, executor_buffers_made, executor_fills), and the names of the kernels and host routines with their counts, as a JSON object.
     ///
     /// Its outputs: `value` (data). Optional arguments through [`ActivityEnd`].
     ///

@@ -7,7 +7,7 @@
 #define MOJOLEARN_FUNCTIONS_H
 
 #define MOJOLEARN_FUNCTION_COUNT 4574
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 581208514108897680LL
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 1045002159373928899LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -2446,7 +2446,7 @@
  */
 
 #define MOJOLEARN_FN_DIAGNOSTICS_ACTIVITY_END "diagnostics.activity_end"
-/* diagnostics.activity_end: Stop this library's activity record and return what it counted since activity_begin: the format word, the launch, upload, download and host-task counts and the names of the kernels and host routines with their counts, as a JSON object.
+/* diagnostics.activity_end: Stop this library's activity record and return what it counted since activity_begin: the format word, the launch, upload, download and host-task counts, the waits, buffers and fills of the executor a Sequential's call ran on (executor_waits, executor_buffers, executor_buffers_made, executor_fills), and the names of the kernels and host routines with their counts, as a JSON object.
  *   devices cpu, gpu, modes identical, fast
  *   output value                data   U8 [m]
  */
