@@ -297,7 +297,7 @@ struct ForecastMemberSlot(Copyable, Movable, Defaultable):
 # V8 (ARIMA's time trend): ForecastMemberSlot gained `intercept` (k_).
 # V9: ForecastMemberSlot gained `intervals` (predict_interval's and forecast_interval's results).
 # V10: ForecastMemberSlot gained `there` (the series in a slot of the state's own).
-comptime _STORE = MemberStore[ForecastMemberSlot, "MojolearnForecastMemberStoreV10", 9, "ARIMA", _CHUNK, _INDEX_SPAN]
+comptime _STORE = MemberStore[ForecastMemberSlot, "MojolearnForecastMemberStoreV10", 10, "ARIMA", _CHUNK, _INDEX_SPAN]
 
 comptime _SlotP = MutPointer[ForecastMemberSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
