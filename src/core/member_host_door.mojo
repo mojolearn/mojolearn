@@ -136,6 +136,8 @@ from core.member_schema_types import SCHEMA_UNION, SCHEMA_PACK_WORD
 from core.member_fit_names import member_fit_name_words  # lane w1056: a dict keyed by column name, names to positions
 from core.member_label_one import member_scorer_given  # lane w1068: early stopping by a scorer's name
 from core.member_result import member_result_array, member_result_labels, member_result_text_labels
+from core.member_result import member_result_rank4  # lane w1180: `_slot_field`
+from core.member_abi import MEMBER_STEPS_RANK4_BASE
 from core.member_result import member_result_shaped_by  # lane runtime-decisions (an output's "shape_block")
 from core.member_result import member_result_field_rows  # lane fix-convc-audit (a method's "field_block")
 from core.member_result import member_result_negative  # lane runtime-decisions (an output's "none_negative")
@@ -214,6 +216,7 @@ from core.member_families import (
     MEMBER_FAMILY_SEQUENCE, MEMBER_FAMILY_NEIGHBORS, MEMBER_FAMILY_MLP,
     MEMBER_FAMILY_GP,  # w49-native: a fingerprint fit's width in bits is the GP's only
     MEMBER_FAMILY_FORECAST_X,  # lane w1180: a series in a slot
+    MEMBER_FAMILY_STATESPACE,  # lane w1180: a filter's answers in slots
 )
 # lane untangle-front (2026-12-09): the door's family calls (the outlier label, TargetEncoder's splits,
 # Sequential.layers) through core/seam_door_family.mojo: inlined direct calls in the single library, the family's unit
@@ -3945,6 +3948,8 @@ def _slot_field(plan: MemberPlan, var name: String, view: MemberMatrix, rank: In
     var shape: List[Int] = [view.rows * view.cols]
     if rank == -2 and view.steps > 0:  # (lane w1132d: the member's own rank, said by its view as a host block's says it)
         shape = [view.rows, view.steps, view.cols // view.steps]
+    elif rank == -2 and view.steps < MEMBER_STEPS_RANK4_BASE:  # (lane w1180: four axes, by the same one rule)
+        shape = member_result_rank4(name, view.rows, view.cols, view.steps)
     elif rank == 2 or (rank == -2 and view.steps == 0) or (rank == -1 and view.rows > 1 and view.cols > 1):
         shape = [view.rows, view.cols]
     return answer.field(name^, shape)
@@ -4408,11 +4413,12 @@ def _answered_there(plan: MemberPlan, record: MemberSchemaRecord, operation: Int
 
 def _two_answered_there(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut call: MemberCall, keys: List[String],
                         values: List[SchemaValue], rows: Int, cols: List[Int], dtypes: List[Int], vectors: List[Bool],
-                        names: List[String], mut kept: List[ResultArray]) raises:
+                        names: List[String], mut kept: List[ResultArray], last: Int = 0) raises:
     """`_answered_there` of a call of TWO outputs from one run (kneighbors' distances and indices, approximate_predict's
     labels and probabilities, predict_std's deviations and means; lane w1132c), each in the RESULT's own device words. An
     int64 second output, row numbers a member finds as int32, is widened from a slot of this call's own on the device
-    (`MemberAnswer.labels_of`, no table). Before, both came to host buffers. Two answers and one run."""
+    (`MemberAnswer.labels_of`, no table). Before, both came to host buffers. Two answers and one run.
+    `last` (lane w1180) above 0: the first output has three axes, rows x cols / last x last, the same words."""
     var first = MemberAnswer(plan.route, rows, cols[0], dtypes[0])
     var second = MemberAnswer(plan.route, rows, cols[1], dtypes[1])
     var narrow = MemberHandoff()
@@ -4431,7 +4437,10 @@ def _two_answered_there(plan: MemberPlan, record: MemberSchemaRecord, operation:
         call.dst = MemberMatrix()
         member_handoff_free(narrow)  # (nothing without one)
     var shape: List[Int] = [rows]
-    if not vectors[0]:
+    if last > 0:
+        shape.append(cols[0] // last)
+        shape.append(last)
+    elif not vectors[0]:
         shape.append(cols[0])
     kept.append(first.field(names[0].copy(), shape))
     var shape_1: List[Int] = [rows]
@@ -4459,6 +4468,7 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
         # (lane w1132d: and a forecaster's prediction intervals)
         if answers_there and (plan.family == MEMBER_FAMILY_SURVIVAL or plan.family == MEMBER_FAMILY_SURVX
                               or plan.family == MEMBER_FAMILY_FORECAST_X  # (lane w1180: Croston's intervals)
+                              or plan.family == MEMBER_FAMILY_STATESPACE  # (lane w1180: a filter's means and covariances)
                               or plan.family == MEMBER_FAMILY_FORECAST or plan.family == MEMBER_FAMILY_FORECAST_SEQ
                               or plan.family == MEMBER_FAMILY_SEQUENCE):  # (audit w1152a: hidden_sequence, step)
             # (lane w1132c) a survival read, whose size its call alone knows: `member_host_call` asks its export for the
@@ -4744,7 +4754,9 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
                 and (len(method.out_dtypes) < 2 or (method.second_in_weights and operation == MEMBER_OP_TRANSFORM
                                                     and not call.y.given()))
                 # (lane w1152: of three axes too, a recurrent network's, by the shape its host answer has, below)
-                and devices_run == 0 and rows * cols > 0 and ask.dst.steps <= 0 and (
+                # (lane w1180: and one whose sizing says its last extent, a query's: `shape_m` below, no fourth axis)
+                and devices_run == 0 and rows * cols > 0 and (ask.dst.steps <= 0 or (
+                    asked_there and ask.dst.offset <= 0 and cols % ask.dst.steps == 0)) and (
                     call.x.steps <= 1 or plan.family == MEMBER_FAMILY_SEQUENCE)
                 and method.field_block < 0 and method.list_attribute < 0
                 and not (operation == MEMBER_OP_PREDICT and _labelled(record))
@@ -4755,14 +4767,17 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
                             cols == 1 and (_first_rank(method, record, cols, ask.dst.steps) == 1 or ask.dst.steps == -1),
                             method.out_names[0].copy() if len(method.out_names) > 0 else method.name.copy(), kept, dtype,
                             dtype == MEMBER_F64 and ask.y.home == MEMBER_HOME_HANDOFF,
-                            ask.x.steps if member_present_step_rank(plan.family, record.fit_words, operation, query, cols,
-                                                                    ask.x.steps) == 3 else 0)
+                            # (rows x this x the rest: `_answered_there`'s form of three axes)
+                            cols // ask.dst.steps if ask.dst.steps > 0 else (
+                                ask.x.steps if member_present_step_rank(plan.family, record.fit_words, operation, query, cols,
+                                                                        ask.x.steps) == 3 else 0))
             return
         # TWO OUTPUTS OF ONE RUN (lane w1132c), where the member's own sizing said it writes both there
         # (core/member_handed_dst.mojo `member_second_there`): a query's too, sized as itself
         if (answers_there and ask.y.home == MEMBER_HOME_HANDOFF and absent == 0 and len(method.out_dtypes) == 2
                 and (not method.second_in_weights or call.y.home == MEMBER_HOME_HANDOFF)  # (lane w1145: a PLS pair, all in slots)
-                and devices_run == 0 and rows * cols > 0 and ask.dst.steps <= 0
+                and devices_run == 0 and rows * cols > 0 and (ask.dst.steps <= 0 or (  # (lane w1180: as above)
+                    query >= 0 and ask.dst.offset <= 0 and cols % ask.dst.steps == 0))
                 and call.x.steps <= 1 and method.field_block < 0 and method.list_attribute < 0 and not text_coded
                 and (dtype == MEMBER_F32 or dtype == MEMBER_I32)):
             var second_rank_1 = len(method.out_ranks) > 1 and method.out_ranks[1] == 1
@@ -4772,7 +4787,8 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
                                 [cols == 1 and (_first_rank(method, record, cols, ask.dst.steps) == 1 or ask.dst.steps == -1),
                                  second_wide == 1 and second_rank_1],
                                 [method.out_names[0].copy() if len(method.out_names) > 0 else method.name.copy(),
-                                 method.out_names[1].copy() if len(method.out_names) > 1 else method.name + "_1"], kept)
+                                 method.out_names[1].copy() if len(method.out_names) > 1 else method.name + "_1"], kept,
+                                max(ask.dst.steps, 0))
             return
         # A PREDICT'S INTEGERS (lane w1132b), under the same exclusions: a classifier's labels, a clustering's, an outlier
         # detector's -1 and 1. Text labels have no number to keep there; a label given to the outliers of a radius classifier

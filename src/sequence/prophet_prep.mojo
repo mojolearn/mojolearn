@@ -10,11 +10,13 @@ to even, the first dropped), scaled.
 
 Float64 throughout and one rounding to float32 per output, so it runs in
 Mojo on the host in both bindings (the Apple GPU has no float64): the same
-code and the same bits on every column. O(N) per series set, no data
-dependence across rows beyond the running checks. The Python entries
+code and the same bits on every column. O(N) per series set, in
+contiguous parts across the host's cores (`prophet_days`). The Python entries
 (`prophet_days_py` ...) were `providers/python/sequence_prophet_prep_pyapi.mojo`'s; their argument checks are now `sequence/xseq_glue.mojo`'s."""
 from std.memory import bitcast
 from std.builtin.sort import sort
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 from sequence.exec_trait import Exec
 from sequence.ops import Args, FP, OP_PROPHET_PREP
 from sequence.prophet import (
@@ -40,6 +42,51 @@ def _f32p(a: Int, what: String) raises -> F32P:
     return F32P(unsafe_from_address=a)
 
 
+#: One time's scalar operations in `_days_part`: its load, its conversion and store, the test of its own word, the step from
+#: the time before it and that step's two compares
+comptime _DAY_WORK = 6
+#: `_days_part`'s mark of a part that holds no step (the series' first point alone), beside PROPHET_DAYS_NAN (1) and
+#: PROPHET_DAYS_FALL (2)
+comptime _PART_NO_STEP = 4
+
+
+@always_inline
+def _day_at[KIND: Int](src: Int, i: Int) -> Float64:
+    """Time i in days: a float64 as it is, or (KIND 1) int64 nanoseconds since 1970."""
+    comptime if KIND == 1:
+        return Float64(I64P(unsafe_from_address=src)[unsafe_offset=i]) / 86400e9
+    return F64P(unsafe_from_address=src)[unsafe_offset=i]
+
+
+def _days_part[KIND: Int](src: Int, dst: F64P, lo: Int, hi: Int) -> Tuple[Int, Float64]:
+    """Points lo .. hi - 1 of `prophet_days`: their days written; (what they hold, a NaN or a fall; the least of the steps
+    that end in them). The step into point lo reads the caller's time before it, not the word another part writes."""
+    var held = 0
+    var before = _day_at[KIND](src, lo - 1) if lo > 0 else Float64(0)
+    var start = lo
+    if lo == 0:  # the first point ends no step
+        before = _day_at[KIND](src, 0)
+        dst[unsafe_offset=0] = before
+        if before != before:
+            held |= PROPHET_DAYS_NAN
+        start = 1
+        if hi == 1:
+            held |= _PART_NO_STEP
+    var dmin = Float64(0)
+    for i in range(start, hi):  # native data loop (one part's times)
+        var day = _day_at[KIND](src, i)
+        dst[unsafe_offset=i] = day
+        if day != day:
+            held |= PROPHET_DAYS_NAN
+        var g = day - before
+        if not (g >= 0):  # (sequence/prophet.mojo `op_prophet_day_marks` says the same of times on the device)
+            held |= PROPHET_DAYS_FALL
+        if i == start or g < dmin:
+            dmin = g
+        before = day
+    return (held, dmin)
+
+
 def prophet_days(addrs: List[Int], N: Int, kind: Int) raises -> Int:
     """addrs = [src, days (N) float64 out, info (3) float64 out]; kind 0 float64 days, 1 int64 nanoseconds since 1970 (days =
     ns / 86400e9). info = [status (0 ok, 1 a NaN, 2 not ascending), span
@@ -48,30 +95,41 @@ def prophet_days(addrs: List[Int], N: Int, kind: Int) raises -> Int:
         raise Error("prophet_days: N >= 1")
     var dst = _f64p(addrs[1], "days")
     var info = _f64p(addrs[2], "info")
-    if kind == 1:
-        var src = I64P(unsafe_from_address=addrs[0])
-        for i in range(N):
-            dst[unsafe_offset=i] = Float64(src[unsafe_offset=i]) / 86400e9
-    elif kind == 0:
-        var src = _f64p(addrs[0], "t")
-        for i in range(N):
-            dst[unsafe_offset=i] = src[unsafe_offset=i]
-    else:
+    if kind != 0 and kind != 1:
         raise Error("prophet_days: kind must be 0 or 1")
-    var status = 0
+    _ = _f64p(addrs[0], "t")
+    # (lane w1180c) one pass over the times in contiguous parts across the host's cores: each part converts its times and
+    # says what it found of its own points and of the step into its first one; a part's words are a function of the times
+    # alone, and a least spacing over parts is the least over all: the split moves no bit
+    var tasks = host_predict_task_count_work(N, N * _DAY_WORK)
+    var chunk = host_predict_chunk(N, tasks)
+    var said = List[Int](length=tasks, fill=0)
+    var least = List[Float64](length=tasks, fill=0.0)
+    var said_at = said.unsafe_ptr()
+    var least_at = least.unsafe_ptr()
+    var src = addrs[0]
+
+    def task(unit: Int) {imm src, imm dst, imm kind, imm chunk, imm N, imm said_at, imm least_at}:
+        var lo = unit * chunk
+        var hi = min(lo + chunk, N)
+        if lo >= hi:
+            said_at[unsafe_offset=unit] = _PART_NO_STEP
+            return
+        var part = _days_part[1](src, dst, lo, hi) if kind == 1 else _days_part[0](src, dst, lo, hi)
+        said_at[unsafe_offset=unit] = part[0]
+        least_at[unsafe_offset=unit] = part[1]
+
+    host_parallelize(task, tasks)
+    var held = 0
     var dmin = Float64(0)
-    for i in range(N):
-        if dst[unsafe_offset=i] != dst[unsafe_offset=i]:
-            status = PROPHET_DAYS_NAN
-            break
-    if status == 0:
-        for i in range(1, N):
-            var g = dst[unsafe_offset=i] - dst[unsafe_offset=i - 1]
-            if not (g >= 0):  # (sequence/prophet.mojo `op_prophet_day_marks` says the same of times on the device)
-                status = PROPHET_DAYS_FALL
-                break
-            if i == 1 or g < dmin:
-                dmin = g
+    var stepped = False
+    for t in range(tasks):  # small-loop(two words a task)
+        held |= said[t] & ~_PART_NO_STEP
+        if (said[t] & _PART_NO_STEP) == 0 and (not stepped or least[t] < dmin):
+            dmin = least[t]
+            stepped = True
+    var status = PROPHET_DAYS_NAN if (held & PROPHET_DAYS_NAN) != 0 else (
+        PROPHET_DAYS_FALL if (held & PROPHET_DAYS_FALL) != 0 else 0)
     info[unsafe_offset=0] = Float64(status)
     info[unsafe_offset=1] = dst[unsafe_offset=N - 1] - dst[unsafe_offset=0]
     info[unsafe_offset=2] = dmin
