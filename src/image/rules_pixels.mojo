@@ -7,7 +7,7 @@ two neighbours, the values on the diagonal.
 CARE: once per node, output and set of shapes; one loop over an image's axes. State: none. Unsafe memory operations: none."""
 from autograd.function_rule_kit import RuleCall, RULE_EQ
 from autograd.function_rule_parts import EMBEDDINGS_FIRST
-from autograd.function_rule_state import RuleStatement, STATED_WHOLE
+from autograd.function_rule_state import RuleStatement, STATED_WHOLE, stated_checked
 from autograd.function_rule_steps import _counting, _index
 from autograd.rule_sparse import sparse_lines
 
@@ -52,8 +52,11 @@ def pixels_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var steps = s.p.abs(s.p.sub(s.p.reshape(line, [n, 1]), s.p.reshape(line, [1, n])))
     var table = s.p.add(s.p.mul(steps, beside), s.p.mul(s.p.pattern(n, RULE_EQ), s.p.reshape(line, [n, 1])))
     if call.output == 0:
+        stated_checked(s, table, s.answer)
         return s.p.reshape(table, call.out_shape.dims())
     if call.output != 1 or len(s.others) != 2:
         return -1
     var count = call.out_shape.count()
-    return _index(s.p, table, [sparse_lines(s, s.others[1], count), s.others[0]], [count])
+    var made = _index(s.p, table, [sparse_lines(s, s.others[1], count), s.others[0]], [count])
+    stated_checked(s, made, s.answer)
+    return made

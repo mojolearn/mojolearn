@@ -7,7 +7,7 @@ propensities and the covariates.
 CARE: once per node, output and set of shapes. State: none. Unsafe memory operations: none."""
 from autograd.function_rule_kit import RuleCall, RULE_EQ
 from autograd.function_rule_parts import EMBEDDINGS_FIRST
-from autograd.function_rule_state import RuleStatement, stated_checked
+from autograd.function_rule_state import RuleStatement, stated_beside, stated_checked
 
 comptime OVERLAP_RULE = EMBEDDINGS_FIRST + 4
 
@@ -68,4 +68,4 @@ def overlap_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
             made = s.p.div(s.p.sub(s.p.narrow(mean, 0, 1, 1), s.p.narrow(mean, 0, 0, 1)), pooled)
     made = s.p.line(made)
     stated_checked(s, made, s.answer, "0.0001")
-    return made
+    return stated_beside(s, made)  # (the propensities' own numbers do not move with the covariates)
