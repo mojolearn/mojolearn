@@ -31,18 +31,12 @@ The socket coordinator groups, the buffer-view admission and the state hash
 field order stay in Python (boundary).
 """
 from std.memory import bitcast
-from core.entry_table import EntryRef
-from core.parallel_entry_table import (
-    parallel_fold_pair_f32,
-    PARALLEL_TABLE_BASE,
-    ParallelEntryKey,
-    parallel_ref,
-    parallel_entry_vendor,
-)
+from core.entry_table import EntryRef, entry_ref_word
+from core.parallel_entry_table import parallel_fold_pair_f32, PB_OPERATION_COUNT, parallel_entry_vendor
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from parallel.parallel_base_entry_host import publish_parallel_base_host
+from parallel.parallel_base_entry_host import parallel_base_host_v1
 from checks.vendor import COMPILED_VENDOR
-from parallel.parallel_base_entry_device import publish_parallel_base_device
+from parallel.parallel_base_entry_device import parallel_base_device_v1
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require, CPU_COLUMN_BUILD, check_cases_serial
 
@@ -201,12 +195,11 @@ def run_fold_fixture(entry: EntryRef, unit: Int) raises:
 
 # ---- The host column (was resample_cross_vendor_fold_cpu_suite.mojo) ----
 # The cross-vendor ordered fold on the host column's parallel base entry
-# (the `_mojolearn_core_host` publication), its independent fixtures across
+# (`parallel_base_host_v1`), its independent fixtures across
 # host cores, each with a private failure slot.
 def _run_cpu() raises:
     comptime assert GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
-    publish_parallel_base_host()
-    var entry = parallel_ref(PARALLEL_TABLE_BASE, ParallelEntryKey(Int(GLOBAL_NUMERIC_MODE), 0))
+    var entry = EntryRef(parallel_base_host_v1, entry_ref_word(Int(GLOBAL_NUMERIC_MODE), 0, PB_OPERATION_COUNT))
     def task(unit: Int) raises {imm entry}:
         run_fold_fixture(entry, unit)
     check_cases("cross_vendor_fold", CROSS_VENDOR_FOLD_FIXTURES, task)
@@ -214,15 +207,14 @@ def _run_cpu() raises:
 
 # ---- The device column (was resample_cross_vendor_fold_gpu_suite.mojo) ----
 # The cross-vendor ordered fold on the GPU image's parallel base entry
-# (`publish_parallel_base_device`, the compiled vendor's key). Fixtures run in
+# (`parallel_base_device_v1`). Fixtures run in
 # order: every fold is one launch on the one shared process device context,
 # and the kernel keeps its own parallelism.
 def _run_gpu() raises:
     comptime assert GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
     var vendor = parallel_entry_vendor(COMPILED_VENDOR)
     require(vendor >= 1, "resample_cross_vendor_fold_gpu: this build has no GPU vendor")
-    publish_parallel_base_device()
-    var entry = parallel_ref(PARALLEL_TABLE_BASE, ParallelEntryKey(Int(GLOBAL_NUMERIC_MODE), vendor))
+    var entry = EntryRef(parallel_base_device_v1, entry_ref_word(Int(GLOBAL_NUMERIC_MODE), vendor, PB_OPERATION_COUNT))
     # ordered launches on the one shared device context
     def ordered_case(unit: Int) raises {mut entry}:
         run_fold_fixture(entry, unit)

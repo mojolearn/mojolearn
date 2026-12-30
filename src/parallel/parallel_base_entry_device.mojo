@@ -1,26 +1,16 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""The GPU base image's entry of the parallel base table
-(core/parallel_entry_table.mojo, family PARALLEL_TABLE_BASE; lane
-calltable-parallel-archive, 2026-11-11).
-
-The same device routes the former Python doors `fold_pair_f32`,
-`msel_rebase_offsets_i32` and `shard_topk_merge_f32` of `_mojolearn` ran
-(each with its switch and host fallback unchanged), reached natively by the
-parallel owners with the GIL released by the caller. No kernel, fold order
-or route changed.
+"""The GPU column's entry of the parallel base operations
+(layouts core/parallel_entry_table.mojo, family PARALLEL_TABLE_BASE; lane
+calltable-parallel-archive, 2026-11-11): the ordered fold, the offset
+rebase and the shard top-k merge, each with its switch and host fallback.
+The cross-vendor members (training/cross_vendor_trainer_member.mojo) name it.
 """
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from checks.vendor import COMPILED_VENDOR
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.neural_context import process_ctx
-from core.parallel_entry_table import (
-    PARALLEL_TABLE_BASE, PB_ORDERED_FOLD_F32, PB_REBASE_OFFSETS, ParallelEntryKey, parallel_check_spans,
-    parallel_entry_vendor, parallel_table_publish,
-)
+from core.parallel_entry_table import PARALLEL_TABLE_BASE, PB_ORDERED_FOLD_F32, PB_REBASE_OFFSETS, parallel_check_spans
 from parallel.shard_merge_device import device_shard_topk_merge_f32
-from core.shared_slot import SharedSlot
 from core.hotpath_device_run import ordered_fold_f32_device_run
 from model_selection.msel_device_run import msel_rebase_offsets_i32_device_run
 
@@ -77,28 +67,3 @@ def _parallel_base_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np:
     except problem:
         native_descriptor_report(problem, context, sink)
         return 1
-
-
-struct ParallelBaseDeviceOwner(Defaultable, Movable):
-    """The image-lifetime publisher word of this image's parallel base table."""
-
-    var word: Int
-
-    def __init__(out self):
-        self.word = 1
-
-
-comptime PARALLEL_BASE_DEVICE_OWNER = SharedSlot[ParallelBaseDeviceOwner,
-    "MojolearnParallelBaseDeviceOwnerIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnParallelBaseDeviceOwnerFastV1"]
-
-
-def publish_parallel_base_device() raises:
-    """Publish at module init of `_mojolearn` under its compiled vendor. A
-    build with no GPU vendor publishes nothing; its callers refuse with the
-    table's "provider is not published"."""
-    var word = parallel_entry_vendor(COMPILED_VENDOR)
-    if word < 1:
-        return
-    var owner = PARALLEL_BASE_DEVICE_OWNER.get_or_create_ptr()
-    parallel_table_publish(PARALLEL_TABLE_BASE, ParallelEntryKey(Int(GLOBAL_NUMERIC_MODE), word), Int(owner),
-                           parallel_base_device_v1)
