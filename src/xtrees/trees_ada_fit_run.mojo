@@ -312,8 +312,8 @@ def _step_there(plan: AdaFitPlan, member: MemberPlan, state: Int, stats: Int, la
     call.x = member_word_view(plan.x, plan.n, plan.d)
     if plan.classifier:
         var asked = member_call_of(member, state)
-        var said = MemberLeft(member_codes_there(member, call, plan.n, plan.k,
-                                                 member_call(member.member, MEMBER_OP_CAPABILITIES, asked)))
+        var mask = member_call(member.member, MEMBER_OP_CAPABILITIES, asked)  # one question of the round's new state
+        var said = MemberLeft(member_codes_there(member, call, plan.n, plan.k, mask))
         _ = xt_samme_step(plan.glue, plan.weights, member_x_word(said.slot.view()), plan.codes, stats, plan.n, plan.k,
                           plan.rate, last, plan.tree_base)
         _ = said.slot.given()  # read by the step above

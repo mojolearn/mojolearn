@@ -11,15 +11,17 @@ Only row numbers go up and only counts come home. No state. COST: once a fold, f
 other fit."""
 from core.device_route import DeviceRoute
 from core.host_parallel import host_parallelize
-from core.member_abi import MEMBER_F32, MEMBER_I32
+from core.fold_x_word import fold_x_word
+from core.member_abi import MEMBER_F64, MEMBER_I32
 from core.member_device_io import (
-    MemberBlockParts, MemberHandoff, member_handoff_block, member_handoff_class_counts, member_handoff_columns,
-    member_handoff_labelled, member_handoff_mapped, member_handoff_new, member_handoff_rows, member_x_word,
+    MemberBlockParts, MemberHandoff, member_handoff_block, member_handoff_class_counts, member_handoff_mapped,
+    member_handoff_new, member_handoff_rows,
 )
-from core.member_predict_dst import MemberLeft, member_handoff_placed, member_handoff_zeros
+from core.member_predict_dst import MemberLeft, member_handoff_placed
 from core.member_set_run import member_slot_drawn
 from core.prep_entry_table import xp_transport_call
-from core.transport_abi import XP_DEV_READ
+from core.resident_upload_count import handoff_slot_note
+from core.transport_abi import XP_DEV_CREATE, XP_DEV_LABELS, XP_DEV_READ
 from std.memory import bitcast
 
 
@@ -81,29 +83,71 @@ def slot_folds_held(route: DeviceRoute, k: Int, mut folds: List[MemberLeft],
 
 def slot_columns_placed(route: DeviceRoute, answer: MemberHandoff, places: List[Int32], k: Int,
                         lowest: Bool) raises -> MemberHandoff:
-    """The float32 rows of the slot `answer` as k columns, its column q at `places[q]`, in a slot the caller frees: a column
-    that nothing is placed at holds 0, or float32's lowest number (`lowest`), as scikit-learn fills the classes a fold's
-    answer lacks. One launch; with `lowest` two more, and one a filled column."""
-    var starts = List[Int](length=k, fill=-1)
-    var steps = List[Int](length=k, fill=answer.cols)
+    """The float32 or (lane w1177) float64 rows of the slot `answer` as k columns, its column q at `places[q]`, in a slot of its
+    type the caller frees: a column that nothing is placed at holds 0, or that type's lowest number (`lowest`), as
+    scikit-learn fills the classes a fold's answer lacks. One launch; with `lowest` one block more, the answer with that
+    number behind it, which every filled column reads."""
+    var words = 2 if answer.dtype == MEMBER_F64 else 1  # (the store's words an element)
+    var starts = List[Int](length=k * words, fill=-1)
+    var steps = List[Int](length=k * words, fill=answer.cols * words)
     for q in range(len(places)):  # small-loop(the placed columns)
-        starts[Int(places[q])] = q
-    var whole = MemberLeft(member_handoff_new(route, answer.rows, k))
-    member_handoff_placed(route, answer, member_x_word(whole.slot.view()), answer.rows, starts, steps)
-    if lowest:
-        var zeros = MemberLeft(member_handoff_new(route, answer.rows, 1, MEMBER_I32))
-        member_handoff_zeros(route, member_x_word(zeros.slot.view()), answer.rows, 1)
-        var least: List[Int32] = [bitcast[DType.int32](Float32.MIN_FINITE)]
-        var fill = MemberLeft(member_handoff_labelled(zeros.slot, False, least, MEMBER_F32))
-        var first: List[Int32] = [Int32(0)]
-        for c in range(k):  # small-loop(the columns)
+        for w in range(words):  # small-loop(an element's words)
+            starts[Int(places[q]) * words + w] = q * words + w
+    var cells = MemberHandoff()  # (a name for the words the launch reads: a MemberHandoff that ends frees nothing)
+    cells.store = answer.store
+    cells.slot = answer.slot
+    cells.rows = answer.rows
+    cells.cols = answer.cols * words
+    var joined = MemberLeft(MemberHandoff())
+    if lowest and len(places) < k:
+        var least = List[Int32]()
+        if words == 2:
+            var word = bitcast[DType.uint64](Float64.MIN_FINITE)
+            least.append(bitcast[DType.int32](UInt32(word & 0xFFFFFFFF)))
+            least.append(bitcast[DType.int32](UInt32(word >> 32)))
+        else:
+            least.append(bitcast[DType.int32](Float32.MIN_FINITE))
+        var parts = MemberBlockParts()
+        parts.slot(answer.slot, cells.rows * cells.cols)
+        parts.host(Int(least.unsafe_ptr()), words)
+        joined.slot = member_handoff_block(route, parts)
+        _ = len(least)  # read through its address above
+        for c in range(k * words):  # small-loop(the columns' words)
             if starts[c] < 0:
-                member_handoff_columns(route, fill.slot.view(), first, whole.slot.view(), c, 1.0)
-        _ = zeros.slot.given()  # read by the launches above
-        _ = fill.slot.given()
+                starts[c] = cells.rows * cells.cols + c % words
+                steps[c] = 0
+        cells.slot = joined.slot.slot
+        cells.rows = joined.slot.rows
+        cells.cols = 1
+    var whole = MemberLeft(member_handoff_new(route, answer.rows, k, answer.dtype))
+    member_handoff_placed(route, cells, fold_x_word(whole.slot.slot), answer.rows, starts, steps)
+    _ = joined.slot.given()  # read by the launch above
     var made = MemberHandoff()
     swap(made, whole.slot)
     return made^
+
+
+def slot_codes_by_output(src: MemberHandoff, table: List[Int32]) raises -> MemberHandoff:
+    """The rows x columns int32 class codes of the slot `src` as other codes, each column's read through a table of its own
+    (`table`: the columns' tables one after another, each as long as the longest), in a slot the caller frees (lane w1177):
+    a fold's codes as the classes' of every output. One launch."""
+    var h = MemberHandoff()
+    h.store = src.store
+    h.rows = src.rows
+    h.cols = src.cols
+    h.dtype = MEMBER_I32
+    h.slot = xp_transport_call(h.store, XP_DEV_CREATE, List[Int](), [src.rows * src.cols])
+    handoff_slot_note()
+    var made = MemberLeft(h^)
+    var at: List[Int] = [Int(table.unsafe_ptr())]
+    var said = xp_transport_call(src.store, XP_DEV_LABELS, at,
+                                 [src.slot, src.rows, src.cols, 0, len(table) // src.cols, 1, made.slot.slot])
+    _ = len(table)  # read through its address above
+    if said != 0:
+        raise Error("mojolearn: internal error (please report it): a classifier named a class its fit did not see")
+    var given = MemberHandoff()
+    swap(given, made.slot)
+    return given^
 
 
 def slot_words_answered(h: MemberHandoff, dst: Int) raises:

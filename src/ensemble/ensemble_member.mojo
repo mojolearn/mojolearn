@@ -20617,6 +20617,13 @@ def meta_state_search_tool(state: Int, tool: List[Float64]) raises:
         slot[].words.append(tool[i])
 
 
+def meta_state_glue_there(state: Int) raises -> Bool:
+    """Whether the glue's programs of a search state read the store of the slots its candidates write (`msel_glue_holds`):
+    a cross_val_predict that keeps its logarithms on the device takes them there (lane w1177). Once per such call."""
+    var slot = _SlotPtr(unsafe_from_address=_held(state))
+    return len(slot[].base_plans) > 0 and msel_glue_holds(slot[].glue, slot[].base_plans[0].route)
+
+
 def meta_state_search_params(state: Int, given: MetaStepWeights) raises:
     """What a cross-validation tool's `params` give the one fit of its carrier, the search state `state`, beside X and y
     (lane w1001): the row weights of a Pipeline's steps, and that the carrier's own row weights are for its fits alone, as

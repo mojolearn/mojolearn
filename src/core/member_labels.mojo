@@ -1100,6 +1100,26 @@ def member_labels_decode_columns(labels: List[MemberLabels], codes: Int, dst: In
             _decode_rows[DType.int32](labels[j], codes, dst, dst_dtype, rows, cols, column_major, j, j + 1)
 
 
+def member_labels_table(labels: List[MemberLabels], tables: Int, dtype: Int, mut classes: Int) raises -> List[Int32]:
+    """The labels of the class codes 0, 1, .. of each of the first `tables` outputs as elements of `dtype` (4 or 8 bytes) in
+    int32 words, one output's after another, each padded to `classes`, the most any of them has: the table a program reads an
+    answer's labels from where its codes lie (core/member_device_io.mojo `MemberAnswer.labels_of`; lane w1177). By the one
+    decode of a host predict. Once per prediction."""
+    classes = 0
+    for j in range(tables):  # small-loop(the outputs: one, or a few)
+        classes = max(classes, labels[j].count())
+    var words = 2 if dtype == MEMBER_F64 or dtype == MEMBER_I64 else 1
+    var each = List[Int32](capacity=classes)
+    for c in range(classes):  # small-loop(the classes)
+        each.append(Int32(c))
+    var table = List[Int32](length=tables * classes * words, fill=Int32(0))
+    for j in range(tables):  # small-loop(the outputs)
+        member_labels_decode_rows(labels[j], Int(each.unsafe_ptr()), Int(table.unsafe_ptr()) + 4 * j * classes * words, dtype,
+                                  labels[j].count(), 1, False, MEMBER_I32)
+    _ = len(each)  # read through its address above
+    return table^
+
+
 def member_labels_codes_columns(labels: List[MemberLabels], y: MemberMatrix, est: String,
                                 mut codes: List[Int32]) raises:
     """A multi-output SCORE's y (rows x outputs labels) as each output's codes (`member_labels_codes` per column),

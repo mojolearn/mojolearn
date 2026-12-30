@@ -94,7 +94,9 @@ scorer at all: each unit's test-side response (cross_val_predict's method)
 written straight into the caller's result buffer at the unit's test rows
 (`respond_dst`, lane mf-msel5b: `_place_response`, scikit-learn's placement
 and its `_enforce_prediction_order` for a fold that lacks a class; no copy
-between the member's answer and the result). Given folds whose test rows are
+between the member's answer and the result), or, for a caller that lent X on
+the device (lane w1177, `respond_dtype` below 0), left there in the rows'
+order (model_selection/msel_response_there.mojo). Given folds whose test rows are
 the same rows (a learning curve's sizes of one fold) share ONE gathered test
 block (`_same_rows`), as the door's units reused it; a side that is one run
 of consecutive rows is a view of X (no gather; the old MSEL_CV_SLICE_BIT
@@ -120,7 +122,6 @@ from core.seam_scorer import seam_msel_scorer_value
 # meta-estimators' scores take (ensemble/ensemble_member.mojo: the same unit links it already)
 from core.seam_metrics import seam_score_r2_weighted
 from core.metric_codes import REG_R2
-from core.matrix_shape_text import matrix_shape_text
 from core.msel_scorer_words import (
     MselScorer, MselScorerOptions, msel_scorer_row, msel_scorer_regression,
     msel_scorer_float_labels, msel_scorer_float_proba,
@@ -172,10 +173,15 @@ from core.member_fit_handed import FoldHanded, MemberFitViews  # audit w1069a: w
 from core.member_notice_code_score_unweighted import MEMBER_NOTICE_SCORE_UNWEIGHTED
 from core.member_label_one import member_plan_label_one_narrow
 from core.member_notices import (
-    member_notices_take, member_notice_add, MEMBER_NOTICE_FOLD_LACKING, MEMBER_LACKING_STRATIFY,
+    member_notices_take, member_notice_add, MEMBER_NOTICE_FOLD_LACKING,
     MEMBER_NOTICE_SCORE_FAILED, MEMBER_NOTICE_SPLIT_LEAST,
 )
-from checks.numerics import identical_log, identical_log64
+from checks.numerics import identical_log64
+# lane w1177: cross_val_predict's responses that stay on the device (`respond_dtype` below 0)
+from core.member_predict_dst import MemberLeft
+from model_selection.msel_response_there import (
+    response_columns_refuse, response_dtype, response_left, responses_ordered,
+)
 from std.time import perf_counter_ns
 from core.member_set_run import (
     MemberSetRun, member_set_prepare, member_set_fit_free, member_set_turn, member_set_run_release,
@@ -523,6 +529,10 @@ struct MselSearchPlan(Movable):
     # `respond_dtype`, MEMBER_I64 or MEMBER_F64), at the unit's test rows
     # (cross_val_predict's placement); `respond_log`: predict_log_proba (the
     # log of each probability, in the member's own precision).
+    # `respond_dtype` below 0 (lane w1177): the responses stay on the device;
+    # `respond_dst` is then the address of the caller's empty MemberHandoff,
+    # which this RUN gives the slot that holds them, rows x columns in the
+    # member's own type (int32 for class codes and cluster numbers).
     var respond_dst: Int
     var respond_width: Int
     var respond_dtype: Int
@@ -935,6 +945,20 @@ def _member_score(run_at: Int, v: Int, side: _Side, cols: Int, y_dtype: Int, y_c
     return call.value
 
 
+@always_inline
+def _response_asked(run_at: Int, v: Int, mut call: MemberCall, side: _Side, cols: Int):
+    """`call`, one of unit `v`'s state, as a response over one side asks it: the unit's call-stage option words, the side's
+    rows and what the member is told of them. Once per response of a unit and side."""
+    var run = _RunPtr(unsafe_from_address=run_at)
+    member_call_options(run[].plans[v], call)
+    _side_set(call, side, cols, MEMBER_F32, 1, False)
+    call.flags |= run[].x_told
+    call.x.steps = run[].steps  # whole-width rows on every side (lane w3f5-c)
+    if run[].form != 0:
+        call.x = member_laid_view(run[].form, side.x, side.count, cols)
+        member_csr_mark(call)
+
+
 def _respond(run_at: Int, v: Int, op: Int, side: _Side, cols: Int, dst: Int, capacity: Int,
              dtype: Int, narrow: Bool, predict_cols: Int) raises -> Int:
     """`_respond` of a response that is not predict_log_proba."""
@@ -961,13 +985,7 @@ def _respond(run_at: Int, v: Int, op: Int, side: _Side, cols: Int, dst: Int, cap
     if count * width > capacity:
         raise Error("mojolearn: internal error (please report it): a member response wider than its classes")
     # its call-stage option words (lane nested-meta P3 a2), after the OUTPUTS question (which reads the plan's words)
-    member_call_options(run[].plans[v], call)
-    _side_set(call, side, cols, MEMBER_F32, 1, False)
-    call.flags |= run[].x_told
-    call.x.steps = run[].steps  # whole-width rows on every side (lane w3f5-c)
-    if run[].form != 0:
-        call.x = member_laid_view(run[].form, side.x, side.count, cols)
-        member_csr_mark(call)
+    _response_asked(run_at, v, call, side, cols)
     if dst < 0:  # (a slot's word: the answer stays on the device as float32 rows, `slot_ops` in `msel_search_run`)
         call.dst = member_word_view(dst, count, width)
         _offered(run[].plans[v].member, op, call, side)
@@ -1189,13 +1207,13 @@ def _word_at(src: Int, i: Int, dtype: Int) -> Float64:
 
 @always_inline
 def _log_word(value: Float64, dtype: Int) -> Float64:
-    """predict_log_proba's word (`np.log(predict_proba(X))`): the log in the
-    member's own precision (a float32 probability's log is a float32),
-    through the checks/numerics.mojo seam (cross-vendor bits; was raw libm
-    `log`, MATHLINT w3 gate row 8)."""
-    if dtype == MEMBER_F32:
-        return Float64(identical_log(Float32(value)))
-    return identical_log64(value)
+    """predict_log_proba's word (`np.log(predict_proba(X))`), in the
+    member's own type, through the checks/numerics.mojo seam: the binary64
+    log, rounded once for a float32 probability, as the program that logs a
+    slot of them does (xtrees/glue_calls.mojo `xt_forest_log_proba`: lane
+    w1177, the responses that stay on the device; was the float32 log)."""
+    var logged = identical_log64(value)
+    return Float64(Float32(logged)) if dtype == MEMBER_F32 else logged
 
 
 @always_inline
@@ -1224,24 +1242,9 @@ def _place_response(src: Int, src_dtype: Int, cols: Int, count: Int, rows: Int, 
     var whole = held == 0
     var place = cols
     var fill = 0.0
-    if not whole and op != MEMBER_OP_PREDICT:
-        if op == MEMBER_OP_DECISION:
-            if cols != 1 and cols != m:
-                raise Error("ValueError: Output shape " + matrix_shape_text(count, cols) + " of decision_function does "
-                            + "not match number of classes (" + String(m) + ") in fold. Irregular "
-                            + "decision_function outputs are not currently supported by cross_val_predict")
-            if m <= 2:
-                raise Error("ValueError: Only " + String(m) + " class/es in training fold, but " + String(k)
-                            + " in overall dataset. This is not supported for decision_function with imbalanced "
-                            + "folds. " + MEMBER_LACKING_STRATIFY)
-            fill = _lowest(src_dtype)
-        elif log_words:
-            fill = _lowest(src_dtype)
-        if cols != m or width != k:
-            raise Error("mojolearn: internal error (please report it): a fold member holding " + String(m) + " classes answered " + String(cols)
-                        + " columns for " + String(k) + " placed")
-    elif cols != width:
-        raise Error("mojolearn: internal error (please report it): a cv tool response of " + String(cols) + " columns for " + String(width) + " placed")
+    response_columns_refuse(op, count, cols, width, 0 if whole else m, k)
+    if not whole and (op == MEMBER_OP_DECISION or log_words):
+        fill = _lowest(src_dtype)
     var h = _I32P(unsafe_from_address=held)
     var wide = dst_dtype == MEMBER_I64
     var di = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst)
@@ -1265,6 +1268,44 @@ def _place_response(src: Int, src_dtype: Int, cols: Int, count: Int, rows: Int, 
                 di[unsafe_offset=at + to] = Int64(value)
             else:
                 df[unsafe_offset=at + to] = value
+
+
+def _partition_check(te_at: List[Int], te_n: List[Int], n: Int) raises:
+    """scikit-learn's refusal of cross_val_predict (lane w1177: rows that no fold held out were answered 0): the given folds'
+    test rows (int32 rows, each inside 0 .. n-1 by the caller's check) are every row once: n of them, and each row marked. A
+    task a fold marks its rows, then a task a range of rows looks for one with no mark. Once per call with given folds."""
+    var total = 0
+    for f in range(len(te_n)):  # small-loop(the folds)
+        total += te_n[f]
+    var marks = List[UInt8](length=max(n, 1), fill=UInt8(0))
+    var folds = len(te_n)
+    if total == n:
+        var marks_at = Int(marks.unsafe_ptr())
+
+        def _mark(f: Int) {imm te_at, imm te_n, imm marks_at}:
+            var rows = _I32P(unsafe_from_address=te_at[f])
+            for i in range(te_n[f]):  # native data loop (one fold's test rows: every writer stores 1)
+                _U8P(unsafe_from_address=marks_at)[unsafe_offset=Int(rows[unsafe_offset=i])] = UInt8(1)
+
+        host_parallelize(_mark, folds, n)
+        var tasks = max(host_predict_task_count_work(n, n), 1)
+        var chunk = host_predict_chunk(n, tasks)
+        var lacks = List[UInt8](length=tasks, fill=UInt8(0))
+        var lacks_at = Int(lacks.unsafe_ptr())
+
+        def _look(t: Int) {imm marks_at, imm lacks_at, imm chunk, imm n}:
+            for i in range(t * chunk, min((t + 1) * chunk, n)):  # native data loop (one task's rows)
+                if _U8P(unsafe_from_address=marks_at)[unsafe_offset=i] == UInt8(0):
+                    _U8P(unsafe_from_address=lacks_at)[unsafe_offset=t] = UInt8(1)
+                    return
+
+        host_parallelize(_look, tasks)
+        _ = len(marks)  # read through their addresses by the tasks above
+        for t in range(tasks):  # small-loop(the tasks' answers)
+            if lacks[t] != UInt8(0):
+                total = -1
+    if total != n:
+        raise Error("ValueError: cross_val_predict only works for partitions: every row must be in exactly one test set")
 
 
 def _held_codes_col(codes: Int, rows: Int, count: Int, k: Int, width: Int, column: Int) -> List[Int32]:
@@ -1886,6 +1927,14 @@ def msel_search_run_told(plan: MselSearchPlan, mut warned: MselSearchResult) rai
     if y_there and (plan.x >= 0 or y_cols != 1 or (plan.semi and len(plan.kept) == 0) or plan.given != 0
                     or plan.fit_y > 0 or multi_cls):
         raise Error("mojolearn: internal error (please report it): a search handed y in a hand-off slot reads one column of codes or targets beside an X in a slot")
+    # THE RESPONSES THAT STAY ON THE DEVICE (lane w1177; model_selection/msel_response_there.mojo): per fold the unit's answer
+    # in a slot, all of them in the rows' order at the end, for a caller that lent X there
+    var placing = responding and plan.respond_dtype < 0
+    if placing and (m != 1 or plan.pin != 0):
+        raise Error("mojolearn: internal error (please report it): the responses that stay on the device are one candidate's, whose sides are gathered rows")
+    var parts_there = List[MemberLeft]()
+    var counts_there: List[Int] = [k]  # each output's class count (`response_places`)
+    var width_there = plan.respond_width
     var codes = plan.scorers.copy()
     if responding:
         # THE CV TOOLS' `respond` (module note): no scorer; one placeholder
@@ -1908,6 +1957,12 @@ def msel_search_run_told(plan: MselSearchPlan, mut warned: MselSearchResult) rai
             raise Error("mojolearn: internal error (please report it): a multi-output predict_proba needs one result block per output")
         if plan.respond_dst == 0 or (plan.respond_width < 1 and not listed):
             raise Error("mojolearn: internal error (please report it): a search that answers its units' responses needs the caller's result buffer")
+        if placing and multi_cls and not joint:
+            counts_there = plan.class_counts.copy()
+        if placing and listed:  # (every output's columns, one output's after another)
+            width_there = 0
+            for j in range(y_cols):  # small-loop(the outputs)
+                width_there += plan.class_counts[j]
         codes.append(SEARCH_SCORE_MEMBER)
     elif len(codes) == 0:
         codes.append(plan.scoring)
@@ -1964,6 +2019,8 @@ def msel_search_run_told(plan: MselSearchPlan, mut warned: MselSearchResult) rai
             tr_n.append(plan.fold_train_n[f])
             te_at.append(plan.fold_test_at[f])
             te_n.append(plan.fold_test_n[f])
+        if responding:
+            _partition_check(te_at, te_n, n)
     var res = MselSearchResult()
     res.n_splits = used
     var sides = 2 if plan.return_train and not responding else 1
@@ -2933,7 +2990,7 @@ def msel_search_run_told(plan: MselSearchPlan, mut warned: MselSearchResult) rai
                 if leaves[t // sides] and slot_ops[o] and kept_there and count * width_o > 0:
                     pred_at[t * nops + o] = stay.room(run.plans[t // sides].route, count, width_o)
                 # (host words of eight bytes for an answer that comes home; none for one that stays)
-                var home = 1 if pred_at[t * nops + o] < 0 else max(count * width_o, 1)
+                var home = 1 if pred_at[t * nops + o] < 0 or placing else max(count * width_o, 1)
                 preds.append(List[Int64](length=home, fill=Int64(0)))
                 if pred_at[t * nops + o] == 0:
                     pred_at[t * nops + o] = Int(preds[t * nops + o].unsafe_ptr())
@@ -3066,7 +3123,38 @@ def msel_search_run_told(plan: MselSearchPlan, mut warned: MselSearchResult) rai
         # `_metal_units_serial`: concurrent member calls from host workers crashed
         # in Metal, 0.9.0 Apple record 2026-11-27); the order does not change bits.
         comptime _METAL_SERIAL = TARGET_HAS_APPLE_GPU and not is_defined["MOJOLEARN_MSEL_UNITS_GPU_PARALLEL"]()
-        if all_free and not _METAL_SERIAL:
+        if placing:
+            for t in range(tasks):  # driver-loop: over the wave's units (each answers on the one device, after the one before)
+                var fold = (u0 + t) % used
+                parts_there.append(MemberLeft(MemberHandoff()))
+                if run.failed[t] != UInt8(0) or run.states[t] == 0:
+                    failed[t] = UInt8(1)
+                    continue
+                if side_count[fold] < 1:
+                    continue
+                var started = perf_counter_ns()
+                try:
+                    if x_unproven and side_bad[fold * 2] != UInt8(0) and (plan.masks[0] & MEMBER_CAN_TEST_ROWS) == 0:
+                        raise Error(plan.x_refusal.copy())
+                    # which classes the fold holds, of each output, where it lacks one
+                    var holds = List[List[Int32]]()
+                    for j in range(len(counts_there)):  # small-loop(the outputs)
+                        if len(counts_there) > 1:
+                            holds.append(mheld[fold * y_cols + j].copy() if mlack[fold] != UInt8(0) else List[Int32]())
+                        elif held_count[fold] > 0:
+                            holds.append(score_held[fold].copy() if len(score_held) > 0 else fold_held[fold].copy())
+                        else:
+                            holds.append(List[Int32]())
+                    var asks = member_call_of(run.plans[t], run.states[t])
+                    _response_asked(run_at, t, asks, _Side(x_at[fold], 0, side_count[fold], 0, base_x, 0, n, scope, 0, 0, 0, 0), d)
+                    var answered = response_left(run.plans[t], asks, plan.respond, classifier or multi_cls, side_count[fold],
+                                                 out_dtypes[0], width_there, counts_there, holds, log_words, plan.glue)
+                    swap(parts_there[len(parts_there) - 1].slot, answered.slot)
+                except error:
+                    failed[t] = UInt8(2)
+                    errors[t] = String(error)
+                task_secs[t] = Float64(perf_counter_ns() - started) / 1e9
+        elif all_free and not _METAL_SERIAL:
             host_parallelize(_score, tasks)
         else:
             for t in range(tasks):  # driver-loop: over the wave's tasks (THE GIL RULE: kinds that are not GIL-free; Metal)
@@ -3340,6 +3428,11 @@ def msel_search_run_told(plan: MselSearchPlan, mut warned: MselSearchResult) rai
         _ = len(y_took)
         _ = len(task_secs)
         u0 = u1
+    if placing:
+        var whole = responses_ordered(plan.plans[0].route, parts_there, te_at, te_n, n, width_there, response_dtype(out_dtypes[0]))
+        var into = MutPointer[MemberHandoff, MutUntrackedOrigin](unsafe_from_address=dst)
+        swap(into[], whole)  # (the caller's from here on; `whole` is its empty one)
+        parts_there.clear()
     _ = len(out_dtypes)
     _ = len(out_widths)
     _ = len(ops)
