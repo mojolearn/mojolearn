@@ -50,7 +50,7 @@ from decomposition.cplx_eigh_run import CxVectors, cx_eigh
 from decomposition.cplx_factor_run import (
     fc_columns, fc_cossin, fc_pinvh, fc_qr_multiply, fc_rq, fc_subspace_angles,
 )
-from decomposition.cplx_ldl_run import lc_run
+from decomposition.cplx_ldl_run import lc_run, lc_turning
 from decomposition.cplx_run import CxForm, cx_form
 from decomposition.matfun_run import (
     ExpWords, MF_EVEN, MF_ODD, MF_QUOTIENT, MfNotes, mf_cos_sin, mf_cosh_sinh, mf_estimate, mf_frechet, mf_frechet_sps,
@@ -1511,20 +1511,6 @@ def _ldl[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, mut notes: MfNotes) raises:
     linalg_fn_field(a, String("perm"), FN_I64, _joined(batch, [n]), perm^)
 
 
-def _turning_diagonal(a: MxIntPtr, at: Int, n: Int) raises -> Bool:
-    """Whether a diagonal entry of the complex64 n x n matrix at device address `at` has an imaginary part: n words home."""
-    var kit = _kit(a)
-    try:
-        var parts = mx_operand[True](kit, at, n, n, True)
-        var line = kit.ptr(kit.strided(parts.im, n, n + 1))
-        for i in range(n):  # small-loop(the diagonal: one word a row)
-            if line[unsafe_offset=i] != Float32(0.0):
-                return True
-        return False
-    finally:
-        kit.close()
-
-
 def _pair_ldl[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, batch: List[Int], items: Int, n: Int, mut notes: MfNotes) raises:
     """`_ldl` of complex64 matrices, its arguments checked. Matrices on the device are factored there and the factors stay."""
     var stays = _stays(a) and items * n > 0
@@ -1541,10 +1527,10 @@ def _pair_ldl[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, batch: List[Int], items: I
         var dp = F32Ptr(unsafe_from_address=d_at)
         if q[unsafe_offset=2] != 0:
             var ignored = False
-            if stays:
-                for k in range(items):  # driver-loop: over the stack's matrices
-                    ignored = ignored or _turning_diagonal(a, src + 8 * k * n * n, n)  # (no read once one is found)
-            else:
+            comptime if DEVICE:
+                if stays:
+                    ignored = lc_turning(src, items, n)
+            if not stays:
                 var words = fn_lent[DType.float32](src, 2 * items * n * n)
                 for t in range(items * n):  # small-loop(the diagonals: one word each, once per call)
                     if words[2 * (t * n + t % n) + 1] != Float32(0.0):
