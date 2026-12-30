@@ -201,7 +201,7 @@ from core.member_host_surface import (
     member_host_admit, member_host_admit_weights, member_host_estimator, member_host_shape, member_host_x_deferred,
     member_host_x_flags, member_host_entry_refuse, member_host_admit_shape, member_host_admit_settings,
     member_host_admit_after_xy, member_host_x_deferred_kernel_svm, member_host_shape_from_fit,
-    member_host_handed_flags, member_host_tree_family,
+    member_host_handed_flags, member_host_handed_refuse, member_host_tree_family,
 )
 from core.kernel_admit_words import kernel_family_fit_flags, kernel_svm_fingerprint
 from core.seam_admit import seam_ksvm_fp_admit_fit, seam_ksvm_fp_admit_shape  # split-seams-b: the kernel unit when split
@@ -279,7 +279,9 @@ from core.sparse_result import held_result_csr  # a fit's own rows as one
 from core.member_device_io import member_device_dst, member_handoff_entries, member_handoff_free, member_handoff_new
 # lane w1090: a supervised fit's y in a slot (`_fit_steps`)
 from core.member_abi import MEMBER_DEVICE_Y_FIT
+from core.member_abi import MEMBER_DEVICE_X_STEP  # lane w1132: a y bit that speaks of a partial_fit alone
 from core.member_device_io import member_handoff_home, member_words_view
+from core.member_device_io import MemberAnswer, member_handoff_route  # lane w1132: an answer that stays on the device
 from core.member_device_io import member_device_x  # lane w1108: a partial_fit's X, y and weights in slots
 from core.member_partial_there import (
     handed_partial_classes, handed_partial_indicator, handed_partial_labels, handed_partial_outputs,
@@ -2063,12 +2065,16 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     var y_home = List[Float32]()
     var y_there = not MEMBER_ROUTE_COLUMN_HOST and call.y.home == MEMBER_HOME_HANDOFF
     var marks = multilabel and plan.family == MEMBER_FAMILY_MLP  # (audit w1108a: MLPClassifier's indicator, read there)
-    if y_there and not _y_stays(record, e, call, labels and (marks or not multilabel) and seq_steps == 0, labels, partial,
+    # (lane w1132) a OneVsRest's and a MultiOutput's y bit speaks of its partial_fit (MEMBER_DEVICE_X_STEP beside it): its
+    # fit reads X in the slot and y on the host
+    var steps_alone = (plan.family == MEMBER_FAMILY_ENSEMBLE and not partial
+                       and (record.mask & MEMBER_DEVICE_X_STEP) != 0)
+    if y_there and (steps_alone or not _y_stays(record, e, call, labels and (marks or not multilabel) and seq_steps == 0, labels, partial,
                                 # (lane w1108: a MultiOutputRegressor's batch, a column an estimator)
                                 _y_wide(plan.family) or (partial and plan.family == MEMBER_FAMILY_ENSEMBLE),
                                 # (audit w1090g: a search too; lane w1108: and a TunedThresholdClassifierCV)
                                 plan.family == MEMBER_FAMILY_XLINEAR or meta_search_renews(plan) or meta_more_renews(plan),
-                                _label_columns(plan.family) or multi_partial, marks):
+                                _label_columns(plan.family) or multi_partial, marks)):
         y_home = member_handoff_home(plan.route, call.y)
         call.y = MemberMatrix(member_words_view(y_home, call.y.rows, call.y.cols).data, call.y.rows, call.y.cols,
                               call.y.dtype)
@@ -2457,6 +2463,8 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
                                    plan.route.mode, -1)
     _stage_checks(record, e, named_read, fit_e, fit_read, keywords, SCHEMA_STAGE_FIT_XY, at)
     member_host_admit_after_xy(plan.family, kind, mask, MEMBER_OP_FIT, call.x, call.y, est, settings)
+    if handed:  # (lane w1132)
+        member_host_handed_refuse(plan, kind, MEMBER_OP_FIT, call.x, est)
     # the sample weights, float64 (or float32) as the caller holds them, cast once (lane CORE-ADMIT: R's own
     # double -> float32 weight copy deleted), then admitted after X and y as the doors admit them
     # THE DEVICE HAND-OFF of the weights (lane w1090c; core/member_handed_y.mojo `handed_weights`): a session's
@@ -3199,6 +3207,8 @@ def _apply(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut cal
             or plan.family == MEMBER_FAMILY_TREE or plan.family == MEMBER_FAMILY_EXTRA_TREES)
         member_host_admit(plan.family, record.kind, mask, operation, call.x, call.y, MemberMatrix(), 0, est,
                           deferred or no_scan)
+        if handed:  # (lane w1132)
+            member_host_handed_refuse(plan, record.kind, operation, call.x, est)
     var w_held = List[Float32]()
     if operation == MEMBER_OP_SCORE and call.weights.given():
         # SCORE's sample_weight (lane PASS2-WIRE: the C call carries it), cast once and admitted after X and y as a
@@ -4160,10 +4170,59 @@ def _scalar_then_rows(plan: MemberPlan, record: MemberSchemaRecord, operation: I
     kept[len(kept) - 1].published = True
 
 
+def _first_rank(method: SchemaMethod, record: MemberSchemaRecord, cols: Int, steps: Int) -> Int:
+    """The rank of a call's first output kept as a RESULT field (moved out of `member_host_call_result`, its two readers).
+    Lane w22-core (C2 of wave23-core-causes-w23-python): a keyword-sized method's one column is a vector only when the
+    member asked for it (`steps` -1: ImportedTreeModel.predict without strict_shape), else (strict_shape=True)
+    XGBoost's (n, 1); was decided from the column count alone, so the member's ask never decided.
+    An "[n,k]" output (shape_form MATRIX: predict_proba of a one-component mixture or HMM) stays rank 2 at one column,
+    as the dst form presents it (core/member_present.mojo `member_present_rank_words`) and scikit-learn / hmmlearn
+    answer (n, 1); it was kept a vector of n. A decision_function's "[n,c]" is not MATRIX
+    (tools/ops/gen_member_schema.py `output_shape_form`: UNSET, scikit-learn's (n,) for a binary fit).
+    (Lane w938a: and an "[n,t]" output after a fit on a y of shape (n, 1), as the dst form presents it:
+    LinearRegression.predict.) A few compares, once per call."""
+    if len(method.out_ranks) > 0:
+        return method.out_ranks[0]
+    if method.keyword_sized:
+        return 1 if steps == -1 else 2
+    if method.shape_form == SCHEMA_SHAPE_FORM_MATRIX or (method.shape_form == SCHEMA_SHAPE_FORM_BY_Y and record.y_matrix):
+        return 2
+    return 1 if cols == 1 else 2
+
+
+def member_answers_there(plan: MemberPlan, state: Int, operation: Int) raises -> Bool:
+    """Whether the state leaves the float32 rows of `operation` in a slot of its route's store (its own bits,
+    core/member_abi.mojo MEMBER_DEVICE_DST_TRANSFORM and MEMBER_DEVICE_DST_PREDICT; lane w1132). One capability question,
+    once per call of a caller that keeps answers on the device."""
+    return member_device_dst(member_host_mask(plan, state), operation) and member_handoff_route(plan.route)
+
+
+def _answered_there(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut call: MemberCall, keys: List[String],
+                    values: List[SchemaValue], rows: Int, cols: Int, vector: Bool, var name: String,
+                    mut kept: List[ResultArray]) raises:
+    """The call's one float32 answer, rows x cols (`vector`: rows), written by the member into the RESULT's own device words
+    (core/member_device_io.mojo `MemberAnswer`) and kept as its device field. Before (lane w1132), an estimator's answer
+    came to a host buffer and went up again at the next operation that read it."""
+    var answer = MemberAnswer(plan.route, rows, cols)
+    var unused = List[ResultArray]()
+    call.dst = answer.view()
+    call.dst_minted = True  # (the field's words are published on the device: `MemberAnswer.field`)
+    try:
+        member_host_call(plan, record, operation, call, keys, values, MemberMatrix(), unused, False, True)
+    finally:
+        call.dst_minted = False
+        call.dst = MemberMatrix()
+    var shape: List[Int] = [rows]
+    if not vector:
+        shape.append(cols)
+    kept.append(answer.field(name^, shape))
+
+
 def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut call: MemberCall,
                             keys: List[String], values: List[SchemaValue], mut kept: List[ResultArray],
-                            list_cut: Bool = True, devices_run: Int = 0) raises:
-    """A call whose outputs the CORE sizes and keeps (decision (m); audit-a3-rust SN4, audit-a3-go SN2, audit-a3-julia SN3:
+                            list_cut: Bool = True, devices_run: Int = 0, answers_there: Bool = False) raises:
+    """`answers_there` (lane w1132): the caller keeps the answer on the device where it can lie there (`_answered_there`).
+    A call whose outputs the CORE sizes and keeps (decision (m); audit-a3-rust SN4, audit-a3-go SN2, audit-a3-julia SN3:
     the C library's mojolearn_member_call_named with n_dst 0 and result != NULL): every output of a rows method
     (several outputs: kneighbors' distances and indices, PLS transform with y, GaussianMixture.sample, predict with
     return_std; a keyword-sized one: kneighbors' n_neighbors, sample's n_samples; an X-less one: a forecaster's
@@ -4439,6 +4498,20 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
         member_present_mark(method, absent, kept)  # output 0 absent by its "when": no field, marked (one compare)
         return
     var cols = ask.out_cols
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        # AN ANSWER THAT STAYS ON THE DEVICE (lane w1132): a caller that lent X where it lies and keeps answers there (a
+        # Session's estimator node) is given a device field, which the next node reads as any device tensor. One Bool test
+        # for every other call. Not the forms below that a slot of rows x columns float32 words does not hold: a second
+        # output, class labels, integers, float64, an answer of three axes, a field of its own extents, a list of arrays
+        if (answers_there and dtype == MEMBER_F32 and query < 0 and absent == 0 and len(method.out_dtypes) < 2
+                and devices_run == 0 and rows * cols > 0 and ask.dst.steps <= 0 and call.x.steps <= 1
+                and method.field_block < 0 and method.list_attribute < 0
+                and not (operation == MEMBER_OP_PREDICT and _labelled(record))
+                and member_answers_there(plan, call.state, operation)):
+            _answered_there(plan, record, operation, call, keys, values, rows, cols,
+                            cols == 1 and (_first_rank(method, record, cols, ask.dst.steps) == 1 or ask.dst.steps == -1),
+                            method.out_names[0].copy() if len(method.out_names) > 0 else method.name.copy(), kept)
+            return
     # output 0 absent in this call ("when"): no buffer; the member gets no dst (kneighbors then keeps its distances in
     # its own scratch, or on the device, and the RESULT holds its indices only)
     var first_on = (absent & 1) == 0
@@ -4486,19 +4559,7 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
     if has_second:
         _ = nan_canon_words(Int(second_bytes.unsafe_ptr()), second_dtype, rows * second_cols)
     var name0 = method.out_names[0].copy() if len(method.out_names) > 0 else method.name.copy()
-    # lane w22-core (C2 of wave23-core-causes-w23-python): a keyword-sized method's one column is a vector only when the
-    # member asked for it (ask.dst.steps -1: ImportedTreeModel.predict without strict_shape), else (strict_shape=True)
-    # XGBoost's (n, 1); was decided from the column count alone, so the member's ask never decided. One compare per call
-    # an "[n,k]" output (shape_form MATRIX: predict_proba of a one-component mixture or HMM) stays rank 2 at one column,
-    # as the dst form presents it (core/member_present.mojo `member_present_rank_words`) and scikit-learn / hmmlearn
-    # answer (n, 1); it was kept a vector of n. One compare per call. A decision_function's "[n,c]" is not MATRIX
-    # (tools/ops/gen_member_schema.py `output_shape_form`: UNSET, scikit-learn's (n,) for a binary fit)
-    var rank0 = method.out_ranks[0] if len(method.out_ranks) > 0 else (
-        (1 if ask.dst.steps == -1 else 2) if method.keyword_sized else (
-            # (lane w938a: and an "[n,t]" output after a fit on a y of shape (n, 1), as the dst form presents it:
-            # LinearRegression.predict)
-            2 if (method.shape_form == SCHEMA_SHAPE_FORM_MATRIX
-                  or (method.shape_form == SCHEMA_SHAPE_FORM_BY_Y and record.y_matrix)) else (1 if cols == 1 else 2)))
+    var rank0 = _first_rank(method, record, cols, ask.dst.steps)
     var first_at = len(kept)  # lane adapters-thin: output 0's field, cut below for a list-form fit
     # a recurrent predict / predict_proba of one row a step (output='sequence'): (n, T) or (n, T, width), the presented
     # form a dst caller gets (core/member_present.mojo `member_present_step_rank`); two compares for every other family

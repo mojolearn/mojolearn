@@ -4967,8 +4967,32 @@ def _lp_fit_bits(slot: _SlotPtr, call: _CallPtr) -> Int:
     return MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_Y_FIT
 
 
+def _fit_x_bits(slot: _SlotPtr, call: _CallPtr) -> Int:
+    """MEMBER_DEVICE_X_FIT of a NearestCentroid, a LocalOutlierFactor by brute force and a OneClassSVM (lane w1132) on a GPU
+    route with the hand-off store: their fits read X through the ops' uploads alone, as a fold's fit does (`_nc_fold_op`,
+    `_rows_fold_op`). A LocalOutlierFactor keeps a device copy of the rows (`_handed_fit_kept`); the other two keep words of
+    their own. y (NearestCentroid's codes) is a host array. Not a precomputed kernel, whose support columns are read on the
+    host. A few compares, once per capability question and per fit given a slot."""
+    var kind = slot[].kind
+    if (not _fold_kind(kind) and kind != XNEIGHBORS_KIND_LOF and kind != XNEIGHBORS_KIND_OCSVM) or (
+            kind == XNEIGHBORS_KIND_LOF and not _kp_folds(slot)) or (
+            kind == XNEIGHBORS_KIND_OCSVM and slot[].oc_precomputed):
+        return 0
+    return MEMBER_DEVICE_X_FIT if _fold_bits(call) != 0 and member_handoff_route(call[].route) else 0
+
+
+def _entry_tests(call: _CallPtr) raises -> Bool:
+    """Whether the entries of this call test the hand-off X they upload (`MemberHanded`): every kind's do but a OneClassSVM's
+    queries, whose X the host admission tests (core/member_host_surface.mojo `member_host_handed_flags`). One compare for a
+    host X."""
+    if not member_is_handoff(call[].x) or call[].state == 0:
+        return True
+    return _STORE.state(call[].state)[].kind != XNEIGHBORS_KIND_OCSVM
+
+
 def _handed_fit_kept(slot: _SlotPtr, call: _CallPtr) raises:
-    """The fit of a KernelPCA, of a LabelPropagation or a LabelSpreading, or of a KNNImputer without a masked copy, on rows in
+    """The fit of a KernelPCA, of a LabelPropagation or a LabelSpreading, of a LocalOutlierFactor (lane w1132), or of a
+    KNNImputer without a masked copy, on rows in
     a caller's hand-off slot (`x.data` is
     the slot's word; audit w1042a). The state keeps its fit's rows and the caller frees its slot when the fit returns, so
     the rows are copied into a slot of the state's own first (n x d float32 words, one gather of every column on the
@@ -5232,7 +5256,7 @@ def _xneighbors_member(operation: Int, address: Int) raises -> Int:
             var bits = _capabilities(held) | (_handed_bits(call) if handed else _fold_bits(call))
             if held[].rows_slot >= 0:
                 bits = bits & ~MEMBER_BORROWS_FIT
-            return bits | _transformer_bits(held, call) | _lp_fit_bits(held, call)
+            return bits | _transformer_bits(held, call) | _lp_fit_bits(held, call) | _fit_x_bits(held, call)
         if held[].kind == XNEIGHBORS_KIND_SVGP or held[].kind == XNEIGHBORS_KIND_LOF:
             # SVGP's query uploads X through `_buf`, a tree LocalOutlierFactor's through `space_tree_knn_device_into`:
             # both read a slot's word as a host address (lane w833)
@@ -5240,7 +5264,7 @@ def _xneighbors_member(operation: Int, address: Int) raises -> Int:
             return _capabilities(held) | ((MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT)
                                           if member_handoff_route(call[].route) else 0)
         return (_capabilities(held) | (_handed_bits(call) if _fold_kind(held[].kind) else 0)
-                | _transformer_bits(held, call))
+                | _transformer_bits(held, call) | _fit_x_bits(held, call))
     if operation == MEMBER_OP_NEW:
         _new(call)
         return 0
@@ -5355,12 +5379,13 @@ def _xneighbors_member(operation: Int, address: Int) raises -> Int:
         # lane w1042: a transformer kind's hand-off X (`_transformer_bits`; PREDICT's group is `MemberHanded`'s): its
         # deferred finite test on the device, then the slot's address word, which the kind's ops upload from
         # (lane w1090i: a label propagation's fit too, X and y, `_lp_fit_bits`; its first op tests the X it uploads)
-        var handed = _transformer_bits(slot, call) | _lp_fit_bits(slot, call)
+        var handed = _transformer_bits(slot, call) | _lp_fit_bits(slot, call) | _fit_x_bits(slot, call)
         if (handed & (MEMBER_DEVICE_X_FIT if operation == MEMBER_OP_FIT else MEMBER_DEVICE_X_TRANSFORM)) == 0:
             raise Error("TypeError: a " + _name(slot) + " member reads host rows in this operation")
         var saved = member_handoff_enter(call, _name(slot), _lp_kind(slot[].kind))
         try:
-            if operation == MEMBER_OP_FIT and (_lp_kind(slot[].kind) or (slot[].kind == XNEIGHBORS_KIND_KERNEL_PCA and not slot[].kp_center)
+            if operation == MEMBER_OP_FIT and (_lp_kind(slot[].kind) or slot[].kind == XNEIGHBORS_KIND_LOF
+                                               or (slot[].kind == XNEIGHBORS_KIND_KERNEL_PCA and not slot[].kp_center)
                                                or (slot[].kind == XNEIGHBORS_KIND_IMPUTER and not slot[].im_mask)):
                 _handed_fit_kept(slot, call)
             else:
@@ -5576,7 +5601,7 @@ def xneighbors_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff:
                 dst.refuse(_name(held), operation == MEMBER_OP_PREDICT and held[].kind != XNEIGHBORS_KIND_SVGP,
                            (call[].flags & MEMBER_FAMILY_QUERY) != 0)
                 dst.open_slot(call)
-            var handed = MemberHanded(call, operation, "XNeighbors", True)
+            var handed = MemberHanded(call, operation, "XNeighbors", _entry_tests(call))
             try:
                 word = _xneighbors_member(operation, address)
             finally:

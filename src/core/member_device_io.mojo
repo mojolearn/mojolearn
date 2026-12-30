@@ -51,7 +51,7 @@ from core.transport_abi import (
     XP_DEV_TAKE_ROWS, XP_DEV_CATEGORY_CODES, XP_DEV_MARKS, XP_DEV_LENT, XP_DEV_ENTRIES, XP_DEV_CLASS_ROWS,
     XP_DEV_LABEL_CODES, XP_DEV_INTS_F32,
     XP_DEV_WEIGHT_MARKS, XP_DEV_CLASS_COUNTS, XP_DEV_CLASS_WEIGHT_ROWS, XP_DEV_BLOCK, XP_DEV_CODES_MAPPED,
-    XP_DEV_INFINITE,
+    XP_DEV_INFINITE, XP_DEV_ANSWER, XP_DEV_ANSWERED,
     BLOCK_PART_SLOT, BLOCK_PART_HOST, BLOCK_PART_INTS, BLOCK_PART_ZEROS,
 )
 from core.fold_x_word import fold_x_slot, fold_x_word
@@ -59,6 +59,7 @@ from core.fold_x_word import fold_x_slot, fold_x_word
 # included (one slot lookup and one atomic add per note; a note is once per hand-off, never per row), so
 # checks/native_tests/w25_pipeline.mojo asserts "no host crossing between device steps" in the unit front too.
 from core.resident_upload_count import handoff_crossing_note, handoff_slot_note
+from core.result_array import ResultArray, result_device_field  # lane w1132: `MemberAnswer`
 
 
 @always_inline
@@ -622,6 +623,60 @@ struct MemberLent(Movable):
             member_handoff_free(self.slot)
         except:
             pass  # (the call's own answer or refusal stands; the store keeps the slot)
+
+
+def member_handoff_copy(route: DeviceRoute, view: MemberMatrix) raises -> MemberHandoff:
+    """A fresh slot holding the rows of the slot `view` names (its hand-off view, or its word: `member_handoff_enter`),
+    copied device to device (XP_DEV_BLOCK of one part): the rows a FIT keeps, for the carrier's slot goes when the fit
+    returns (THE LIFETIME RULE, core/member_abi.mojo). One copy and one wait, once per such fit. The caller frees it."""
+    var parts = MemberBlockParts()
+    parts.slot(member_slot_of(view), view.rows * view.cols)
+    var h = member_handoff_block(route, parts)
+    h.rows = view.rows
+    h.cols = view.cols
+    return h^
+
+
+struct MemberAnswer(Movable):
+    """AN ANSWER THAT STAYS ON THE DEVICE (lane w1132): the float32 words of a member's answer to a caller that keeps answers
+    where its input lies (a Session's estimator node), as the hand-off dst the member writes (`view`) and then as the
+    RESULT's device field (`field`), whose words the RESULT owns. The slot stands over those words themselves
+    (XP_DEV_ANSWER), so nothing is copied between the two. An operation that raises before `field` leaves both to this
+    value's end, which frees them (XP_DEV_ANSWERED with the owner). Two store calls and one wait an answer, in the place of
+    a host buffer, a download and the next node's upload."""
+    var slot: MemberHandoff
+    var made: List[Int64]        # the words' device address, their owner, its free word, DLPack's device type
+
+    def __init__(out self, route: DeviceRoute, rows: Int, cols: Int) raises:
+        self.made = List[Int64](length=4, fill=Int64(0))
+        self.slot = MemberHandoff()
+        self.slot.store = xp_store_ref(route.mode, route.vendor)
+        self.slot.rows = rows
+        self.slot.cols = cols
+        var at: List[Int] = [Int(self.made.unsafe_ptr())]
+        self.slot.slot = xp_transport_call(self.slot.store, XP_DEV_ANSWER, at, [rows * cols])
+        handoff_slot_note()
+
+    def view(self) -> MemberMatrix:
+        return self.slot.view()
+
+    def field(mut self, var name: String, shape: List[Int]) raises -> ResultArray:
+        """The answer as the RESULT field `name` of `shape`: its NaN words published where they lie, the queue drained, the
+        slot given back, and the words the RESULT's from here."""
+        var slot = self.slot.slot
+        _ = xp_transport_call(self.slot.store, XP_DEV_ANSWERED, List[Int](),
+                              [slot, Int(self.made[0]), self.slot.rows * self.slot.cols, 0])
+        self.slot.slot = -1
+        return result_device_field(name^, MEMBER_F32, shape, Int(self.made[0]), Int(self.made[3]), 0, Int(self.made[1]),
+                                   Int(self.made[2]))
+
+    def __deinit__(deinit self):
+        if self.slot.slot >= 0:
+            try:
+                _ = xp_transport_call(self.slot.store, XP_DEV_ANSWERED, List[Int](),
+                                      [self.slot.slot, Int(self.made[0]), self.slot.rows * self.slot.cols, Int(self.made[1])])
+            except:
+                pass  # (the call's own refusal stands)
 
 
 def member_handoff_columns(route: DeviceRoute, src: MemberMatrix, cols: List[Int32], dst: MemberMatrix, offset: Int,
