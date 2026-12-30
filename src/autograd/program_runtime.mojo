@@ -1213,6 +1213,7 @@ def _train_program_control[
     var enqueued = 0
     var committed = 0
     var mirror = List[Float32](length=LOOP_WORDS, fill=Float32(0))
+    var landing = False  # copies of the fit's end are queued and not landed (the except path drains them)
     try:
         comptime if streamed:
             for k in range(p.n_in):  # driver-loop: over source fields (one batch buffer each, the longest batch's)
@@ -1698,9 +1699,21 @@ def _train_program_control[
                     break
                 chunk_start = enqueued
                 marks.clear()
+        # ONE WAIT AT THE FIT'S END (lane w1131): every launch that writes the register block and the curves is queued by
+        # here, so their copies are queued behind them and the wait the loop's clock stops at lands them all (each had
+        # a wait of its own after it). The curve of the steps goes with them when no epoch can be undone (no stopping
+        # rule: every epoch enqueued is committed); a fit that may stop early learns its length from the register block.
+        landing = True
+        s.ex.download_async(FP(unsafe_from_address=Int(mirror.unsafe_ptr())), words, LOOP_WORDS)
+        s.ex.download_async(curve, losses.value(), epochs)
+        comptime if extras:
+            if ext[].has_val and ext[].val_curve != 0:
+                s.ex.download_async(FP(unsafe_from_address=ext[].val_curve), ext[].val_losses, epochs)
+        if step_losses and not criterion:
+            s.ex.download_async(FP(unsafe_from_address=step_curve), step_losses.value(), enqueued * n_batches)
         s.ex.sync()
+        landing = False
         var loop_record = fit_loop_stop(loop_start, enqueued)
-        s.ex.download(FP(unsafe_from_address=Int(mirror.unsafe_ptr())), words, LOOP_WORDS)
         committed = Int(mirror[LOOP_ITER])
         loop_record.iterations = committed
         fit_loop_publish(loop_words, loop_record)
@@ -1712,16 +1725,19 @@ def _train_program_control[
                 s._pg_scheduler_step(oi)  # nn-blocks-pg: every group back at the restored epoch
             true_batches = marks[committed - chunk_start].true_batches
             false_batches = marks[committed - chunk_start].false_batches
-        s.ex.download(curve, losses.value(), epochs)
-        comptime if extras:
-            if ext[].has_val and ext[].val_curve != 0:
-                s.ex.download(FP(unsafe_from_address=ext[].val_curve), ext[].val_losses, epochs)
-        if step_losses and committed > 0:
+        if step_losses and criterion and committed > 0:
             s.ex.download(FP(unsafe_from_address=step_curve), step_losses.value(), committed * n_batches)
         comptime if scaled:
             # lane mixed-precision2: the scaler's state and the taken steps back to the host, once (after the sync)
             _fit_scaler_close(s, amp, trainable, states, scaler_address)
     except err:
+        if landing:
+            # no queued copy writes the caller's curves or `mirror` after this call has raised
+            try:
+                s.ex.sync()
+            except:
+                pass  # the failure below is the one the caller sees
+        _ = len(mirror)  # (alive to the wait)
         if swapped:
             s._drop_temps(temps)
             s.tape.no_grad()
