@@ -23,12 +23,13 @@ steps around the run:
   time.txt, opened.json), so the merge, the admission and every reader of a unit read it as before, and
       parts.json   [{"tests": [...], "opened": [library files] or null, "absent": [...], "from": "" or the prior's label}]:
                    which process, of this run or of the prior, answered each test, and what that process opened
-  In a partly run unit's document "tests" says which were run and which carried, from where, and each carried test's data
+  In a unit's document "tests" says of every test whether it was run ("ran") or carried, and from where, each with its data
   digest. NOTHING IS JUDGED HERE: every cell is the core's; the counts are added again over the joined cells and must be the
   ones the core wrote for the cells it ran; the verdict is the core's rule (core_verify_merge.py `verdict_of`).
   A JOIN THAT DOES NOT ADD UP LEAVES NO DOCUMENT, so the unit FAILS in the merge (CANNOT RUN): a process that crashed, timed
   out or whose exit is not its document's, a cell of a test that was not asked for or is missing, a test in two processes,
-  two processes of two libraries, or cells that are not the tests the index gives the unit.
+  two processes of two libraries, a carried test with no cell, one that ran too or one of another key than this run's, or
+  cells that are not the tests the index gives the unit, each once (an index that does not read gives none).
 
     python3 tools/ops/verify_parts.py join OUT     every unit of the column run OUT that ran in parts (core_verify_column.sh)
 
@@ -156,9 +157,12 @@ def _provenance(doc: dict, free: tuple = ()) -> dict:
     return {k: v for k, v in (doc.get("provenance") or {}).items() if k not in free}
 
 
-def _joined(unit: str, runs: list[dict], carried: dict | None, lanes: list[str] | None) -> dict:
+def _joined(unit: str, runs: list[dict], carried: dict | None, lanes: list[str] | None, words: dict[str, str]) -> dict:
     """The unit's one document from its processes' (`_ran`) and what was CARRIED (release_changed.py: "from", "doc" the prior's
-    without its cells, "cells", "tests" {test: its data digest})."""
+    without its cells, "cells", "tests" {test: its data digest}). Its "tests" says of each test whether this run ran it or a
+    prior's verdict was kept, with its data digest (WORDS: this run's keys; "-" when the run had none bound)."""
+    if lanes is None:
+        raise JoinError("the index does not say which tests the unit holds")
     cells: dict[str, dict] = {}
     first = runs[0]["doc"]
     for r in runs:
@@ -168,22 +172,21 @@ def _joined(unit: str, runs: list[dict], carried: dict | None, lanes: list[str] 
         if twice:
             raise JoinError("in two processes: " + ", ".join(sorted(twice)[:4]))
         cells.update(r["cells"])
-    said = {}
-    if carried:
+    said = {"ran": {t: words.get(t) or "-" for t in sorted(cells)}}
+    if carried is not None:
         held = by_test(carried["cells"], "the carried tests")
         if _provenance(carried["doc"], MERGE.REUSED_FREE) != _provenance(first, MERGE.REUSED_FREE):
             raise JoinError("the carried tests' provenance is not the run's")
         if set(held) & set(cells) or set(held) != set(carried["tests"]):
             raise JoinError("a carried test ran too, or has no cell")
-        said = {"tests": {"ran": sorted(cells), "carried": {"from": carried["from"], "tests": carried["tests"]}}}
+        moved = sorted(t for t, digest in carried["tests"].items() if not digest or digest != words.get(t))
+        if moved:
+            raise JoinError("carried under another key than this run's: " + ", ".join(moved[:4]))
+        said["carried"] = {"from": carried["from"], "tests": carried["tests"]}
         cells.update(held)
-    if lanes is not None:
-        if set(lanes) != set(cells):
-            raise JoinError("its cells are not the unit's tests (%d, the index %d)" % (len(cells), len(lanes)))
-        order = lanes
-    else:
-        order = list(cells)
-    return dict(whole_document(first, [cells[t] for t in order], unit), **said)
+    if len(set(lanes)) != len(lanes) or set(lanes) != set(cells):
+        raise JoinError("its cells are not the unit's tests (%d, the index %d)" % (len(cells), len(lanes)))
+    return dict(whole_document(first, [cells[t] for t in lanes], unit), tests=said)
 
 
 def part_row(tests: list[str], opened: dict | None, prior: str = "") -> dict:
@@ -204,9 +207,10 @@ def _peak(path: Path) -> int:
         return 0
 
 
-def join_unit(d: Path, lanes: list[str] | None = None) -> str:
+def join_unit(d: Path, lanes: list[str] | None, words: dict[str, str] | None = None) -> str:
     """The unit directory D's parts and carried tests as its one record (module note THE JOIN); LANES its tests in the index's
-    order. "" when joined, else why not: then `rc` and the log are there and no document."""
+    order (None: the index does not say, which joins nothing), WORDS {test: its data digest} of this run's keys. "" when
+    joined, else why not: then `rc` and the log are there and no document."""
     dirs = sorted((p for p in (d / "parts").iterdir() if p.is_dir()), key=lambda p: (len(p.name), p.name))
     carried = _read(d / "carried.json")
     (d / "seconds").write_text("%d\n" % sum(MERGE.read_int(p / "seconds", 0) for p in dirs))
@@ -222,7 +226,7 @@ def join_unit(d: Path, lanes: list[str] | None = None) -> str:
         runs = [_ran(p) for p in dirs]
         if not runs:
             raise JoinError("no process ran")
-        doc = _joined(d.name, runs, carried, lanes)
+        doc = _joined(d.name, runs, carried, lanes, words or {})
         whole = True
         for p, r in zip(dirs, runs):
             of_it = _read(p / "opened.json")
@@ -238,8 +242,9 @@ def join_unit(d: Path, lanes: list[str] | None = None) -> str:
         if whole:
             (d / "opened.json").write_text(json.dumps(opened, indent=1, sort_keys=True) + "\n")
         (d / "rc").write_text("%d\n" % doc["exit"])
-    except JoinError as problem:
-        why = str(problem)
+    except (JoinError, KeyError, TypeError, AttributeError, ValueError) as problem:
+        # (the others: a file that reads as JSON and is not of its form; it must fail this unit, not the join of all)
+        why = str(problem) if isinstance(problem, JoinError) else "%s: %s" % (type(problem).__name__, problem)
         (d / "core-verify.json").unlink(missing_ok=True)
         # the exit of the process that left no record; a join that does not add up has no exit of its own
         rcs = [MERGE.read_int(p / "rc") for p in dirs]
@@ -258,8 +263,15 @@ def join_unit(d: Path, lanes: list[str] | None = None) -> str:
 def join(out: Path, lanes: dict[str, list[str]]) -> dict[str, str]:
     """{unit: `join_unit`'s answer} of every unit of the column run OUT that has parts."""
     dirs = sorted(p.parent for p in (Path(out) / "units").glob("*/parts") if p.is_dir())
+    keys = _read(Path(out) / "unit-keys.json")   # (there only when they are bound to the bytes that ran)
+    rows = (keys.get("units") if isinstance(keys, dict) else None) or {}
+
+    def words(unit):
+        row = rows.get(unit)
+        return {t: str(w).partition(" ")[0] for t, w in ((row.get("tests") if isinstance(row, dict) else None) or {}).items()}
     with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, min(len(dirs) or 1, os.cpu_count() or 1))) as pool:
-        return dict(zip((d.name for d in dirs), pool.map(lambda d: join_unit(d, lanes.get(d.name)), dirs)))
+        return dict(zip((d.name for d in dirs),
+                        pool.map(lambda d: join_unit(d, lanes.get(d.name), words(d.name)), dirs)))
 
 
 def main(argv=None) -> int:

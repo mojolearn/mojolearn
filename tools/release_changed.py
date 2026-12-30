@@ -43,8 +43,8 @@ CHANGED against every prior is run. THE INVARIANTS (cicd-eval-AUDIT.md section 6
      the flags, the build steps and environment and the compiler are in the libraries' bytes, the C compiler's output
      is libMojolearnMath (compared), the toolchain's runtime is the keys' "runtime" (compared). The unit's references,
      its lane table, its part of the index and the fixtures are DATA read at run time (lane w591, 2026-12-21), in no
-     library's bytes: their digest, the keys' "verify_part", must be the prior's on every path. Nothing else narrows
-     the key.
+     library's bytes: their digest, the keys' "verify_part", must be the prior's on every path, and is that of the
+     data the run reads, not of those the build saw (`data_now`; audit w1114a). Nothing else narrows the key.
   3. BYTES BOUND AT VERIFY TIME. Every file the keys name (the library, libMojolearnMath, each unit library of a split
      build) must hash to the keys' sha256 in the directory under test, else no unit of it is reused. And THE SAME
      BYTES as the prior: a split unit's own library and the libraries of every unit its lanes reach (by a class its
@@ -100,8 +100,10 @@ every check of the invariants that is not the unit's own holds (the harness and 
 device, the runtime and the helpers, a prior run of the unit that passed), when the unit's OWN library is the prior's bytes
 (AGENTS.md: "A family with any changed binding is rebuilt and recorded whole"), and, for the test itself:
   its data      the digest of everything of the verify's data its verdict depends on is the prior's (the keys' "tests",
-                tools/ops/verify_data.py `test_parts`: its row, fixtures and references, those of the tests on its fit and of
-                the one it is compared with, and what every test reads). Its place in the table is no part of it
+                tools/ops/verify_data.py `test_parts`: its row, fixtures and references, those of the tests on its fit, of
+                the one it is compared with, of those it runs by name and of those it shares a scratch entry with, and what
+                every test reads), READ FROM THE DATA UNDER TEST when the run is planned (`data_now`), never from the keys
+                file, which a build wrote before a test was edited. Its place in the table is no part of it
   the front     (it runs and judges every test) the same key of what the unit runs ("run_key"), or the same bytes; or, for
                 a test with a record of what it opened, the same "front_key": every other library it reads is then one of
                 those opened, compared below
@@ -381,6 +383,31 @@ def bind(lib_dir, name, workers_n=None):
     return out
 
 
+def data_now(keys, models=None):
+    """THE VERIFY'S DATA UNDER TEST (audit w1114a), written into the build's KEYS: each unit's "tests" (the key per test:
+    tools/ops/capi_split.py `test_words`) from the data files in MODELS (default: this checkout's), the ones the run reads.
+    The keys file is of the BUILD, and the data are read at run time: a test, a fixture or a reference edited after the
+    build left the keys as they were, so `verify_part` said "the prior's" of data that were not. A unit whose part is not
+    the one its build wrote loses its whole-unit words ("key", "source_key") and holds the part of the data now: it is never
+    taken whole on them, and its tests are decided by their own data."""
+    import capi_split  # tools/ops
+    import verify_data as VD
+    models = Path(models or VD.MODELS)
+    refs = VD.references_of(models)
+    try:
+        index = VD.index(models)
+    except VD.DataError:
+        index = None   # (no test has a word, so none is carried)
+    words = capi_split.test_words(capi_split.load_map(), index, refs)
+    for unit, row in (keys.get("units") or {}).items():
+        if isinstance(row, dict):
+            row["tests"] = words.get(unit, {})
+            part = VD.unit_part(index, unit, models, refs).hexdigest()
+            if row.get("verify_part") != part:
+                row.update(verify_part=part, key="", source_key="")
+    return keys
+
+
 # ---------------------------------------------------------------------------- the device, the libraries beside, the opened
 #: a Mojolearn library's name as a loader's trace writes it, with the directory before it when it gives one
 _TRACED = re.compile(r"(/[^\s\[\];<>]*/)?(libmojolearn_(?:core|unit)[A-Za-z0-9_]*\.(?:so|dylib))")
@@ -546,6 +573,10 @@ def load_record(path):
     if not isinstance(doc, dict) or doc.get("format") != RECORD_FORMAT:
         print("release_changed: prior %s is not %s: it takes no part" % (p, RECORD_FORMAT), file=sys.stderr)
         return None
+    rows = doc["keys"].get("units") if isinstance(doc.get("keys"), dict) else None
+    for u, rec in (doc.get("units") or {}).items():   # (A RECORD FILE SAYS EACH TEST'S NAME ONCE, below)
+        if isinstance(rec, dict):
+            _unpacked_unit(rec, rows.get(u) if isinstance(rows, dict) else None)
     return {"label": label(p), "library_form": doc.get("library_form") or "", "keys": doc.get("keys"),
             "units": doc.get("units") or {}, "version_probe": doc.get("version_probe"),
             "device": doc.get("device") or "", "beside": doc.get("beside")}
@@ -956,15 +987,15 @@ def _tests_against(unit, now, prior, lanes_now, allow_owed, facts=()):
             beside_suffixes(library_stem(front)) and _beside_against(now, prior))
     else:   # (one library holds every unit: its bytes are all of them)
         front_same = whole = (nk.get("libraries") or {}).get(front) == (pk.get("libraries") or {}).get(front) and equal("run_key")
-    held = set()
+    held, moved = set(), set()   # (a test two processes are said to have answered stands only when both do)
     for tests, opened in _parts_of(rec, prior, front):
         if opened is None or not split:
             same = whole
         else:
             same = (front_same or equal("front_key")) and all(
                 _same_file(opened[f], have.get(f)) for f in opened if f != front)
-        if same:
-            held |= set(cells if tests is None else tests)
+        (held if same else moved).update(cells if tests is None else tests)
+    held -= moved
     passed = ("MATCHED", "NOT_ON_COLUMN") + (("OWED",) if allow_owed else ())
     out = []
     for t in lanes_now:
@@ -1256,6 +1287,55 @@ def _carried(unit, row, prior):
 
 
 # ---------------------------------------------------------------------------------------- records
+# A RECORD FILE SAYS EACH TEST'S NAME ONCE (audit w1114a). A record is one of the release's committed files (at most 2 MiB
+# each: tools/ops/verdict_table.py FILE_CAP). The last release's holds 3,730 tests in 261 kB, 70 bytes a test after gzip;
+# the lane added a key per test (20 random digits, 11 bytes), the test's name in the keys, in the processes' lists and, for a
+# unit run in part, in the document's "tests" (about 10 bytes each, too far apart for gzip to find). At 16,737 tests that is
+# 1.2 MB of the old words and up to 0.9 MB more, at the cap. So a packed unit's cells give the names and their order, and the
+# three others are lists in that order: 1.2 MB + 0.2 MB. `load_record` gives the full form back; a unit whose words do not
+# fit the form (a name twice, a list that is not the cells') is packed as it is.
+def _packed_unit(rec, row):
+    """(REC, its keys ROW) of one unit in the packed form (note above)."""
+    names = [c.get("lane") for c in rec["doc"].get("cells") or [] if isinstance(c, dict)]
+    words = row.get("tests") if isinstance(row, dict) else None
+    if (not all(isinstance(n, str) for n in names) or len(set(names)) != len(names) or not isinstance(words, dict)
+            or set(words) != set(names)):
+        return rec, row
+    rec, row = dict(rec), dict(row, tests=[words[n] for n in names])
+    said = rec["doc"].get("tests")
+    if isinstance(said, dict) and isinstance(said.get("ran"), dict):
+        ran, carried = said.get("ran") or {}, said.get("carried") or {}
+        kept = carried.get("tests") or {}
+        if dict(ran, **kept) == {n: words[n].partition(" ")[0] for n in names} and not set(ran) & set(kept):
+            rec["doc"] = dict(rec["doc"], tests={"from": carried.get("from"), "ran": "".join("01"[n in ran] for n in names)})
+    parts = rec.get("parts")
+    if isinstance(parts, list) and all(isinstance(p, dict) and isinstance(p.get("tests"), list) for p in parts):
+        of = {t: k for k, p in enumerate(parts) for t in p["tests"]}
+        if set(of) == set(names) and sum(len(p["tests"]) for p in parts) == len(names):
+            rec["parts"] = {"rows": [dict(p, tests=None) for p in parts], "of": [of[n] for n in names]}
+    return rec, row
+
+
+def _unpacked_unit(rec, row):
+    """`_packed_unit` undone, in place; a part already in the full form is left alone."""
+    doc = rec.get("doc") if isinstance(rec.get("doc"), dict) else {}
+    names = [c.get("lane") for c in doc.get("cells") or [] if isinstance(c, dict)]
+    if isinstance(row, dict) and isinstance(row.get("tests"), list):
+        # (a list of another length is no words: no test of it is carried)
+        row["tests"] = dict(zip(names, row["tests"])) if len(row["tests"]) == len(names) else {}
+    said, words = doc.get("tests"), row.get("tests") if isinstance(row, dict) else None
+    if isinstance(said, dict) and isinstance(said.get("ran"), str):
+        digest = {n: str((words or {}).get(n) or "").partition(" ")[0] for n in names}
+        ran = {n for n, bit in zip(names, said["ran"]) if bit == "1"}
+        doc["tests"] = {"ran": {n: digest[n] for n in names if n in ran}}
+        if said.get("from") is not None:
+            doc["tests"]["carried"] = {"from": said["from"], "tests": {n: digest[n] for n in names if n not in ran}}
+    parts = rec.get("parts")
+    if isinstance(parts, dict):
+        of, rows = parts.get("of") or [], parts.get("rows") or []
+        rec["parts"] = [dict(p, tests=[n for n, k in zip(names, of) if k == at]) for at, p in enumerate(rows)]
+
+
 def pack(out_dir, dest):
     """A column's run (core_verify_column.sh OUT) as one record file: its library-form line, its keys (present only when
     they were bound to the bytes that ran), and every PASSED unit's exit, document and log (a failed unit's record is
@@ -1264,7 +1344,17 @@ def pack(out_dir, dest):
     if rec is None:
         raise SystemExit("release_changed: %s is not a column run" % out_dir)
     units = {u: r for u, r in rec["units"].items() if r.get("rc") in (0, 5) and isinstance(r.get("doc"), dict)}
-    doc = {"format": RECORD_FORMAT, "library_form": rec["library_form"], "keys": rec["keys"], "units": units,
+    keys = rec["keys"]
+    if isinstance(keys, dict) and isinstance(keys.get("units"), dict):   # (a name once: note above)
+        rows = dict(keys["units"])
+        for u in units:
+            if u in rows:
+                units[u], rows[u] = _packed_unit(units[u], rows[u])
+        # (a unit without a passed record has nothing to carry: its tests' words are not kept)
+        rows = {u: row if u in units or not isinstance(row, dict) else {k: v for k, v in row.items() if k != "tests"}
+                for u, row in rows.items()}
+        keys = dict(keys, units=rows)
+    doc = {"format": RECORD_FORMAT, "library_form": rec["library_form"], "keys": keys, "units": units,
            "device": rec.get("device") or "", "beside": rec.get("beside")}
     # THE VERSION PROBE's fact travels with the record (module note): kept with the release's records, read from there
     if isinstance(rec.get("version_probe"), dict):
@@ -1293,6 +1383,8 @@ def _now(args, device=None):
     """The library under test (`bind`), its form line and (invariant 8) the libraries beside it and DEVICE (default:
     this machine's)."""
     b = bind(args.lib_dir, args.name)
+    if b["bound"]:
+        data_now(b["keys"], args.models_dir)
     b["form"] = form_line(args.lib_dir, args.name)
     b["beside"] = beside_files(args.lib_dir, args.name)
     b["device"] = device_word(args.name) if device is None else device
@@ -1329,10 +1421,12 @@ def cmd_plan(args):
     (out / "beside.json").write_text(json.dumps(now["beside"], indent=1, sort_keys=True) + "\n")
     (out / "unit-keys.json").unlink(missing_ok=True)
     if now["bound"]:
-        # invariant 1: a run's keys are copied only when they describe its bytes, so only such a run is reused later
-        shutil.copyfile(Path(args.lib_dir) / ("lib%s.unit-keys.json" % args.name), out / "unit-keys.json")
-    for u in units:
-        shutil.rmtree(out / "units" / u, ignore_errors=True)
+        # invariant 1: a run's keys are kept only when they describe its bytes, so only such a run is reused later; with
+        # the words of the data it reads (`data_now`)
+        (out / "unit-keys.json").write_text(json.dumps(now["keys"], indent=1, sort_keys=True) + "\n")
+    # every unit's directory, not only UNITS': the record packs what is there under THIS run's keys (audit w1114a: a second
+    # run into one OUT with other units left the first run's verdicts, of other bytes, to be packed with the new keys)
+    shutil.rmtree(out / "units", ignore_errors=True)
     materialize(plan, priors, out)
     carried = carry_facts(plan, priors, now, out) if now["bound"] else 0
     (out / "reuse-plan.json").write_text(json.dumps(plan, indent=1, sort_keys=True) + "\n")
@@ -1373,6 +1467,7 @@ def main(argv=None):
         p.add_argument("--prior", action="append", default=[], help="a column run (OUT) or record file; repeatable")
         p.add_argument("--units", default="", help="the units (space or comma list); `changed`: default every unit")
         p.add_argument("--allow-owed", action="store_true", help="a prior unit that exited 5 (lanes OWED) may be taken")
+        p.add_argument("--models-dir", default="", help="the verify's data files the run reads (default: this checkout's)")
         p.add_argument("--facts", action="append", default=[],
                        help="a record file or run OUT whose version-probe fact is read beside the priors'; repeatable")
         p.add_argument("--facts-column", default=FACTS_COLUMN,

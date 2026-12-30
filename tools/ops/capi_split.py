@@ -2482,12 +2482,11 @@ def verify_keys(m, target, mode, flags=None):
     test bound to these keys). A test added to unit A moves A's key only; an edit of the front moves every unit's; an
     edit of unit B's code moves B's and every unit whose lanes reach B.
     Staged once; the closure walks (the front's and one per unit) run side by side across the cores (lane changed-only).
-    THE KEY PER TEST (lane w1114): `tests` {test: "<its data digest> <the other units its rows name, joined by commas>"}
-    (verify_data.test_parts: what of the verify's data ITS verdict depends on), beside `front_key` (the column and the front
-    every test runs through) and `run_key` (those, the unit's code and that of the units its table names: the key without the
-    verify part). tools/release_changed.py THE TESTS OF A CHANGED UNIT decides each test from them and from the bytes of the
-    libraries it opened; the names say which tests run in one process and nothing else.
-    Returns {unit: {"key", "source_key", "product_key", "verify_part", "front_key", "run_key", "tests", "modules", "reaches",
+    THE KEY PER TEST (lane w1114): `front_key` (the column and the front every test runs through) and `run_key` (those, the
+    unit's code and that of the units its table names: the key without the verify part) are what the tests of a unit share;
+    each one's own data are `test_words`. tools/release_changed.py THE TESTS OF A CHANGED UNIT decides each test from them and
+    from the bytes of the libraries it opened.
+    Returns {unit: {"key", "source_key", "product_key", "verify_part", "front_key", "run_key", "modules", "reaches",
     "seam_reach", "front_less_version"}}
     (`source_key`: the key's inputs that do not depend on the column, for the version probe's fact only;
     `product_key`: the product part alone, which tools/ops/verdict_table.py keys a row's seam reach by; `seam_reach`:
@@ -2579,18 +2578,9 @@ def verify_keys(m, target, mode, flags=None):
             index = VD.index(verify_models())
         except VD.DataError:
             index = None  # no index: every row's verify part is "-" (never equal to a recorded one)
-        # (lane w1111: a fixture is in the slice of each unit whose tests name it, VD.unit_slice; this word, in every
-        # unit's key, is the fixtures no test names and the packaged files the code opens itself)
-        fixtures = VD.fixtures_sha(index).encode() if index is not None else b"-"
         out = {}
         for name in sorted(digests):
             digest, modules = digests[name]
-            refs = SRC / "core" / "verify_references" / (name + ".json")
-            try:
-                table = VD.table(name, verify_models())["sha"].encode()
-            except VD.DataError:
-                table = b"-"
-            part = hashlib.sha256(VD.unit_slice(index, name)).digest() if index is not None else b"-"
             # THE PRODUCT KEY (lane w591): the column and the product code this unit's lanes run here (the front's
             # closure, the unit's own); tools/ops/verdict_table.py keys a row's SEAM REACH by the product keys of the
             # units reached, so a verify edit of a reached unit moves no other unit's row
@@ -2598,12 +2588,9 @@ def verify_keys(m, target, mode, flags=None):
             p.update(common.digest())
             p.update(b"unit\0" + name.encode() + b"\0" + digest.encode())
             # THE VERIFY PART ("verify_part"): the unit's own verify data, which no library's bytes hold
-            # (tools/release_changed.py requires it equal even when the built bytes are the prior's)
-            v = hashlib.sha256()
-            v.update(b"refs\0" + (hashlib.sha256(refs.read_bytes()).digest() if refs.is_file() else b"-"))
-            v.update(b"table\0" + table)
-            v.update(b"index\0" + part)
-            v.update(b"fixtures\0" + fixtures)
+            # (tools/release_changed.py requires it equal even when the built bytes are the prior's): its references, its
+            # table, its slice of the index (with the fixtures its tests name) and what every unit could read
+            v = VD.unit_part(index, name, verify_models(), SRC / "core" / "verify_references")
             h = hashlib.sha256()
             h.update(p.digest())
             h.update(b"verify\0" + v.digest())
@@ -2612,7 +2599,7 @@ def verify_keys(m, target, mode, flags=None):
             # ITS family: the verdict of unit `name` then also depends on that unit's source. Every class its table
             # names (its "reach" entry) adds its unit's closure digest; a class of no known unit adds every unit's
             # (conservative: a miss would reuse a stale verdict, an extra only runs it)
-            reached = _reached_units(name, class_unit, digests)
+            reached = _reached_units(name, class_unit, digests) | _units_beside(index, name, class_unit, digests)
             # lane w1114: the same without the verify part ("run_key"): what every test of the unit runs, whatever it reads
             run = hashlib.sha256(p.digest())
             for other in sorted(reached):
@@ -2628,7 +2615,6 @@ def verify_keys(m, target, mode, flags=None):
             # audit changed-only (D1): whether the front was keyed without the version's literal (KEY_VERSION_MODULE)
             out[name] = {"key": h.hexdigest(), "source_key": s.hexdigest(), "product_key": p.hexdigest(),
                          "verify_part": v.hexdigest(), "front_key": common.hexdigest(), "run_key": run.hexdigest(),
-                         "tests": _test_words(index, name, refs, class_unit),
                          "modules": modules, "reaches": sorted(reached),
                          "front_less_version": KEY_VERSION_MODULE in front_skip}
         # THE SEAM REACH of this staging, recorded with the keys (docstring); `reaches` (the class reach) joins it
@@ -2642,20 +2628,38 @@ def verify_keys(m, target, mode, flags=None):
         shutil.rmtree(tree, ignore_errors=True)
 
 
-def _test_words(index, name, refs, class_unit):
-    """`verify_keys`' "tests" of unit NAME (its references file REFS). A row that does not read, or that names a class or a
-    function of no known unit, names "?": the word groups the tests of one process, it keys nothing. {} without an index."""
+def test_words(m, index, refs):
+    """THE KEY PER TEST (lane w1114): {unit: {test: "<its data digest> <the other units its rows name, joined by commas>"}} of
+    the verify index INDEX with the references files under REFS (tools/ops/verify_data.py `test_parts`: what of the verify's
+    data ITS verdict depends on). They are words of DATA, the same for every library, so no build writes them into its keys
+    file (audit w1114a: 16,737 of them for each of a release's libraries); tools/release_changed.py `data_now` reads them
+    from the data under test. A row that does not read, or that names a class or a function of no known unit, names "?": the
+    names group the tests of one process, they key nothing. {} without an index."""
     if index is None:
         return {}
-    try:
-        recorded = json.loads(refs.read_text()).get("lanes")
-    except (OSError, ValueError, AttributeError):
-        recorded = None
+    class_unit = dict(_class_units(m), **_function_units(m))
     out = {}
-    for test, (part, texts) in VD.test_parts(index, name, recorded if isinstance(recorded, dict) else None).items():
-        units = {class_unit[x] or "?" for x in texts if x in class_unit} if texts is not None else {"?"}
-        out[test] = part + " " + ",".join(sorted(units - {name}))
+    for name in index["tables"]:
+        parts = VD.test_parts(index, name, VD.recorded_in(Path(refs) / (name + ".json")))
+        named = {test: {class_unit[x] or "?" for x in texts if x in class_unit} if texts is not None else {"?"}
+                 for test, (_part, texts) in parts.items()}
+        out[name] = {test: part + " " + ",".join(sorted(named[test] - {name})) for test, (part, _texts) in parts.items()}
     return out
+
+
+def _units_beside(index, name, class_unit, digests):
+    """The other units whose code runs for a test of another unit that unit NAME's tests are compared with or run by name
+    (verify_data.py `twins_elsewhere`): that test's own unit and those its row names (audit w1114a; the reach entry of the
+    table holds a twin's names, not those of a test run by name); every unit when it could be any."""
+    beside = VD.twins_elsewhere(index, name) if index is not None else frozenset()
+    if beside is None:
+        return set(digests) - {name}
+    units = set()
+    for k in beside:
+        words = VD.lane_texts(index, k)
+        units |= {index["tables"][index["places"][k][0]]} | ({class_unit[x] for x in words if x in class_unit}
+                                                             if words is not None else {None})
+    return set(digests) - {name} if not units <= set(digests) else units - {name}
 
 
 def verify_models():

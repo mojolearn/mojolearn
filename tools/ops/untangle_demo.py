@@ -608,11 +608,12 @@ def facts_of(tree: str, target: str, mode: str, before: dict | None = None, dige
     record = release_changed.tree_record("cpu", tree)
     prior = release_changed.load_record(record) if record else None
     out["tests"], out["named"], out["recorded"] = {}, {}, 0
+    words = capi_split.test_words(m, index, verify_data.references_of(capi_split.verify_models()))
     for u in units:
         ran = release_changed.tests_opened(u, prior) if prior else {}
         was = (((prior or {}).get("keys") or {}).get("units") or {}).get(u)
-        for test in rows[u]["tests"]:
-            part, named = release_changed.test_word(rows[u], test)
+        for test in words[u]:
+            part, named = release_changed.test_word({"tests": words[u]}, test)
             # (a record of the same test: one that was changed since says nothing of what it runs now)
             opened = ran.get(test) if part == release_changed.test_word(was, test)[0] else None
             name = "%s: %s" % (u, test)

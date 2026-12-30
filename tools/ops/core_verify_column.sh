@@ -130,7 +130,7 @@ installed=0         # --installed: the units and the tamper test run the INSTALL
 models_dir=""       # --models-dir DIR: the package's models directory (THE PACKAGED MODELS below; default the checkout's)
 while [ $# -gt 0 ]; do
     case "$1" in
-        --models-dir) models_dir=${2:?--models-dir needs the package's models directory}; shift 2 ;;
+        --models-dir) models_dir=${2:?"--models-dir needs the package's models directory"}; shift 2 ;;
         --version-probe) version_probe=1; shift ;;
         --installed) installed=1; shift ;;
         --units) units_asked=${2:?--units needs a comma list of units}; shift 2 ;;
@@ -286,7 +286,8 @@ units_merged=$(echo $order)
 # tests of it whose own data and libraries did not move, with their verdicts. Only the tests in the parts are run (`--units
 # <unit> --lanes <tests>`, the core's own selection), and `verify_parts.py join` below makes the unit's one record of both.
 mkdir -p "$out/units"
-plan_args=(--lib-dir "$libdir" --name "$name" --out "$out" --units "$units_merged")
+# (--models-dir: each test's key is of the data the run reads, whatever the build's keys file says: release_changed.py `data_now`)
+plan_args=(--lib-dir "$libdir" --name "$name" --out "$out" --units "$units_merged" --models-dir "$MODELS_DIR")
 [ "$allow_owed" = 1 ] && plan_args+=(--allow-owed)
 for p in ${reuse_priors[@]+"${reuse_priors[@]}"}; do plan_args+=(--prior "$p"); done
 if ! "$PY" "$ROOT/tools/release_changed.py" plan "${plan_args[@]}" > "$out/reuse-plan.log" 2>&1; then

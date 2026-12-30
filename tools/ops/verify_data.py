@@ -251,8 +251,8 @@ def unit_slice(ix: dict, unit: str) -> bytes:
                                                     1 if ix["quick"][k] else 0, ix["references"][k] or "-"))
     out.sort()
     beside = twins_elsewhere(ix, unit)
-    if beside is None:  # not known: every table
-        out += ["table\t%s\t%s" % row for row in sorted(ix["table_sha"].items())]
+    if beside is None:  # not known: every table, and the index's words of every test
+        out += ["table\t%s\t%s" % row for row in sorted(ix["table_sha"].items())] + [_index_line(ix)]
     for k in sorted(beside or (), key=lambda k: ix["names"][k]):
         held = _held_row(ix, k)
         theirs = ix["tables"][ix["places"][k][0]]
@@ -279,6 +279,13 @@ def unit_slice(ix: dict, unit: str) -> bytes:
 # index's "twins" entry says each test's (tools/ops/gen_verify_table.py `index_data`), a unit's slice holds the rows of
 # the ones of other units, and the names such a test reaches are in the table's own reach entry (`twins_of_tables`
 # there), so the product code it runs is in the key as well.
+#
+# A TEST THAT RUNS OTHER TESTS (audit w1114a). The verify's own functions (`verification.*`, `conformance_*`) are tested too,
+# and a call of one can run tests of any unit: identity.w1076a.cross-check-two-tests names two scaler tests of another unit
+# and its verdict is theirs, on two libraries. The names stand in the row, as one text or a comma list, so they are READ
+# FROM THE ROW (`_runs_tests`) and held like a twin: their rows, their fits, their own twins, their fixtures. A call of the
+# verify that names none runs or reads an unknown lot of them: every table, every fixture and the index's words, unless
+# the function is one that runs no test (RUNS_NO_TEST).
 #
 # WHAT ELSE A TEST READS, and where the key holds it: a file the test carries, the seed and shape of an array made at run
 # time, a fixture's column laid out as a call's array: in the packed row, so in the table's sha256; the code that makes
@@ -343,13 +350,78 @@ def _held_row(ix: dict, k: int) -> tuple[bytes, bytes] | None:
     return row, held["pools"][group]
 
 
+#: a text that names a function of the verify itself, and the same as a packed text cell (section note A TEST THAT RUNS OTHER
+#: TESTS); the schema's functions that run a test are all of this form (tools/tests/test_verify_parts.py)
+_ASKS = re.compile(r"(?:verification\.|conformance_)\w+")
+_ASKS_CELL = re.compile(rb"s\d+:(?:verification\.|conformance_)")
+#: those that run no test: they read documents or a model file they are given, or say what the library and its tables are
+#: (core/verify_documents.mojo, core/verify_conformance.mojo, recipe/check_model_entry.mojo; the tool test holds each body
+#: to it). `verification.show_paths` is one when it is given a document ("from_doc")
+RUNS_NO_TEST = frozenset((
+    "verification.compare", "verification.commitment", "verification.install_reference", "verification.report",
+    "verification.env", "verification.check_model", "conformance_diff", "conformance_validate"))
+
+
+def _runs_tests(ix: dict, k: int) -> list[int] | None:
+    """The other lanes that lane K's calls of the verify's own functions name (section note A TEST THAT RUNS OTHER TESTS);
+    [] for a lane that calls none; None when they could run any."""
+    words = _lane_words(ix, k)
+    asked = {x for x in words[1] if _ASKS.fullmatch(x)} if words is not None else set()
+    if not asked:   # (a row that does not read is in doubt by itself: `test_parts`, `fixture_reads`)
+        return []
+    if "lane_at" not in ix:
+        ix["lane_at"] = {name: j for j, name in enumerate(ix["names"])}
+    at, named = ix["lane_at"], set()
+    for text in set(words[1]) - asked:   # (a function's own lane is named by its path)
+        items = [x.strip() for x in text.split(",")]
+        if all(x in at for x in items):
+            named |= {at[x] for x in items}
+    named.discard(k)   # (its own name)
+    if named:
+        return sorted(named)
+    quiet = RUNS_NO_TEST | ({"verification.show_paths"} if "from_doc" in words[1] else set())
+    return [] if asked <= quiet else None
+
+
+def _runs_elsewhere(ix: dict, unit: str) -> frozenset | None:
+    """The lanes UNIT's tests run through the verify's own functions, each with its fit and its twins; None when they could
+    be any. A unit whose table names no such function (one search of its bytes) has none. Kept in the index."""
+    kept = ix.setdefault("runs", {})
+    if unit not in kept:
+        held, out = (_tables(ix) or {}).get(unit), set()
+        if held is not None and any(_ASKS_CELL.search(x) for x in held["pools"] + [row for _group, row in held["rows"]]):
+            t = ix["tables"].index(unit)
+            for k in [k for k, (tk, _at) in enumerate(ix["places"]) if tk == t]:
+                named = _runs_tests(ix, k)
+                closed = [_compared(ix, j) for j in named] if named is not None else [None]
+                if any(of_it is None for of_it in closed):
+                    out = None
+                    break
+                out.update(j for of_it in closed for j in of_it)
+        kept[unit] = None if out is None else frozenset(out)
+    return kept[unit]
+
+
+def _index_line(ix: dict) -> str:
+    """The index's words of every test: its name, its reference, its owner."""
+    if "index_line" not in ix:
+        ix["index_line"] = "index\t" + hashlib.sha256("\n".join("%s %s %d" % row for row in zip(
+            ix["names"], ix["references"], ix["owners"])).encode()).hexdigest()
+    return ix["index_line"]
+
+
 def twins_elsewhere(ix: dict, unit: str) -> frozenset | None:
-    """The lanes of other units that UNIT's tests are compared with (section note A TEST COMPARED WITH ANOTHER); None
-    when the index does not say, or names a lane it does not hold."""
+    """The lanes of other units that UNIT's tests are compared with or run (section notes A TEST COMPARED WITH ANOTHER, A TEST
+    THAT RUNS OTHER TESTS); None when the index does not say, or names a lane it does not hold."""
     twins = ix.get("twins")
     if twins is None:
         return None
-    out = set()
+    runs = _runs_elsewhere(ix, unit)
+    if runs is None:
+        return None
+    out = {k for k in runs if ix["places"][k][0] >= len(ix["tables"]) or ix["tables"][ix["places"][k][0]] != unit}
+    if any(ix["places"][k][0] >= len(ix["tables"]) for k in out):
+        return None
     for k, (t, _at) in enumerate(ix["places"]):
         if t < len(ix["tables"]) and ix["tables"][t] == unit and twins[k] >= 0:
             if twins[k] >= len(ix["places"]) or ix["places"][twins[k]][0] >= len(ix["tables"]):
@@ -382,6 +454,11 @@ def fixture_reads(ix: dict) -> dict[str, frozenset]:
             if lane >= 0:  # (-1: no owner, no twin)
                 which = said[lane] if lane < len(said) else None
                 reads[ix["tables"][t]] |= every if which is None else {which}
+    for u in reads:   # (audit w1114a: A TEST THAT RUNS OTHER TESTS)
+        runs = _runs_elsewhere(ix, u)
+        for lane in runs if runs is not None else [None]:
+            which = said[lane] if lane is not None else None
+            reads[u] |= every if which is None else {which}
     ix["reads"] = {u: frozenset(v) for u, v in reads.items()}
     # the fixtures a row really named: a unit whose rows do not read holds every fixture, and names none for the others
     ix["named"] = frozenset(which for which in said if which is not None)
@@ -394,22 +471,40 @@ def fixture_reads(ix: dict) -> dict[str, frozenset]:
 # (tools/release_changed.py THE TESTS OF A CHANGED UNIT).
 #
 # WHAT A TEST'S PART HOLDS: for the test and every test that runs on its fit (its owner and the owner's riders: one run
-# answers them all, core/verify_run.mojo THE RIDERS, so they key on each other), and for the one its digest is compared with
-# (its twin, with that one's own fit): the name, unit, kind, family, owner, quick word, the reference in the index and in its
-# unit's references file, the packed row, and the fixture the row names, by number and values; then what every test holds
-# (`fixtures_sha`). What the RUN reads and is no test's data (the code that judges, that makes an array) is the front's.
+# answers them all, core/verify_run.mojo THE RIDERS, so they key on each other), for the one its digest is compared with
+# (its twin, with that one's own fit) and for those it runs by name (A TEST THAT RUNS OTHER TESTS above): the name, unit, kind,
+# family, owner, quick word, the reference in the index, the packed row, and the fixture the row names, by number and values;
+# its own reference in its unit's references file; then what every test holds (`fixtures_sha`). What the RUN reads and is no
+# test's data (the code that judges, that makes an array) is the front's.
 #
 # NOT ITS PLACE. A test's number in the table and the offsets of its row's texts in the group's pool move when a test is
 # added before it, and nothing of the run reads either: the row is read with every pool reference written out (`row_cells`).
 #
 # WHY A TEST'S VERDICT DOES NOT DEPEND ON THE OTHERS IT RAN BESIDE, so that a run of some of a unit's tests answers what a run
-# of all would: the pool runs a unit's tests in no fixed order already, a test that draws from the process's default
-# sequence is given a new one and the caller's put back, the default numeric profile and the resident scope are put back
-# (core/verify_run.mojo `_lane_digest_run`, `_settings_put_back`; core/default_stream.mojo VERIFY; the only public setter
-# of the process that keeps anything is set_numeric_profile: set_numeric_mode and set_config answer and keep nothing), the
-# test of the device plans' record clears it itself, a packaged file is read against its digest, and one reference is
-# compared in processes of different companies (a whole run, a unit's, the tests a caller names). The two dependences that
-# exist, a shared fit and a twin, are in the part.
+# of all would. What a verify process keeps between two tests, each with where it is reset or why no answer reads it (the
+# tool test holds each to its source):
+#   the default random sequence   a test that may draw is given a new one, the caller's put back (core/verify_run.mojo
+#                                 `_lane_digest_run`; core/default_stream.mojo VERIFY)
+#   the default numeric profile   put back after a test that sets it (`_settings_put_back`); the training default has one
+#                                 value a caller may set. set_numeric_mode and set_config answer and keep nothing
+#   the thread's resident scope   put back, and a test that leaves one open is refused (`_settings_put_back`)
+#   the two-rank word             cleared on every path of the multi-driver check (`_multi_driver_check`)
+#   the record of device plans    its one test asks twice and judges the second answer, which the first has cleared
+#   the activity record           begun and ended around one test, and only in a run that asks for it (no column's)
+#   the last refusal's text       a thread's; a refusal is read right after the call that made it
+#   the packaged models read      kept only when the file's digest is the pinned one, and handed over as those bytes
+#   the verify's index, tables    read once, never written
+#   caches (schema words, plans, native entries, contexts, pools of device and staging memory, resident copies of
+#   weights and inputs)           a hit is keyed by all that decides the answer; a pool hands out memory whose bytes no
+#                                 answer may read. A fault here is an answer that differs between two runs of one library,
+#                                 which no key of any form can hold
+#   environment words             read once; no test sets one
+#   libraries loaded              the process's trace names them all, for every test of it (release_changed.py WHAT THE LANES
+#                                 OPENED), whichever test asked first
+#   THE SCRATCH DIRECTORY         NOT RESET WHOLE: a test removes the files it names, and a directory (a checkpoint's, a cache's)
+#                                 stays, with whatever a call wrote there under a name of its own. Two tests of a unit that
+#                                 name one entry of it therefore KEY ON EACH OTHER (`_companies`)
+# The dependences that exist, a shared fit, a twin, a test run by name and a shared scratch entry, are in the part.
 #
 # WHEN IN DOUBT, MORE: a test whose row, owner or twin does not read holds every table's sha256, every fixture and the
 # index's names, references and owners; so does every test of an index without the "twins" entry.
@@ -419,6 +514,9 @@ TEST_FORM = "mojolearn.verify-test-data.v1"
 #: the digits of a part that are kept (80 bits: it is compared with one earlier value of the same test, 16,000 of them in a
 #: keys file and in every column's record)
 TEST_DIGITS = 20
+#: an entry of the process's scratch directory that a row's text names, the first word of its path
+#: (core/verify_scratch.mojo VERIFY_DIR_MARK, VERIFY_BYTES_MARK)
+_SCRATCH = re.compile(r"\{verify_(?:dir|bytes)\}/([^/\"\\\s,{}]+)")
 
 
 def _cell_end(data: bytes, at: int) -> int:
@@ -497,21 +595,66 @@ def _lane_words(ix: dict, k: int) -> tuple[str, list[str], int] | None:
     return kept[k]
 
 
-def _answered_with(ix: dict, k: int) -> list[int] | None:
-    """The lanes whose data decide lane K's verdict: those on its fit, itself among them, then the ones their digests are
-    compared with, each with its own fit; None when the index does not say or names a lane it does not hold."""
-    twins, fits = ix.get("twins"), _fits(ix)
-    if twins is None or fits is None:
-        return None
+def lane_texts(ix: dict, k: int) -> list[str] | None:
+    """The texts of lane K's row; None when it does not read."""
+    words = _lane_words(ix, k)
+    return words[1] if words is not None else None
 
-    def fit(j):
-        return fits[ix["owners"][j] if ix["owners"][j] >= 0 else j]
-    out = list(fit(k))
+
+def _companies(ix: dict) -> dict[int, list[int]] | None:
+    """{lane: the lanes it is never told apart from, itself among them, in lane order}, kept in the index: those on its fit
+    and, in its own unit, those that name the same entry of the process's scratch directory (section note WHY A TEST'S
+    VERDICT ...), theirs with their fits; None when `_fits` is."""
+    if "companies" not in ix:
+        fits, owners = _fits(ix), ix["owners"]
+        if fits is None:
+            ix["companies"] = None
+            return None
+        lead = {head: head for head in fits}   # (each fit's company, by the first fit in it)
+
+        def of(head):
+            while lead[head] != head:
+                head = lead[head]
+            return head
+        first: dict[tuple[int, str], int] = {}
+        for k in range(len(ix["names"])):
+            words = _lane_words(ix, k)
+            for entry in {x for text in words[1] for x in _SCRATCH.findall(text)} if words is not None else ():
+                mine = of(owners[k] if owners[k] >= 0 else k)
+                theirs = of(first.setdefault((ix["places"][k][0], entry), mine))
+                lead[max(mine, theirs)] = min(mine, theirs)
+        together: dict[int, list[int]] = {}
+        for k, o in enumerate(owners):
+            together.setdefault(of(o if o >= 0 else k), []).append(k)
+        ix["companies"] = {k: lanes for lanes in together.values() for k in lanes}
+    return ix["companies"]
+
+
+def _compared(ix: dict, k: int) -> list[int] | None:
+    """Lane K's company, then the lanes their digests are compared with, each with its own; None when the index does not say
+    or names a lane it does not hold."""
+    twins, companies = ix.get("twins"), _companies(ix)
+    if twins is None or companies is None:
+        return None
+    out = list(companies[k])
     for t in [twins[j] for j in out if twins[j] >= 0]:
         if t >= len(ix["names"]):
             return None
-        out += fit(t)
-    return out
+        out += companies[t]
+    return list(dict.fromkeys(out))
+
+
+def _answered_with(ix: dict, k: int) -> list[int] | None:
+    """The lanes whose data decide lane K's verdict (section note WHAT A TEST'S PART HOLDS): `_compared`, then those that one
+    of its company runs by name, each `_compared` too; None when it is not known."""
+    out = _compared(ix, k)
+    for j in _companies(ix)[k] if out is not None else ():
+        named = _runs_tests(ix, j)
+        for of_it in [_compared(ix, n) for n in named] if named is not None else [None]:
+            if of_it is None:
+                return None
+            out += of_it
+    return list(dict.fromkeys(out)) if out is not None else None
 
 
 def tests_reading(ix: dict, which: int) -> set[tuple[str, str]]:
@@ -551,15 +694,51 @@ def test_parts(ix: dict, unit: str, recorded: dict | None) -> dict[str, tuple[st
             if in_doubt is None:
                 in_doubt = (["table\t%s\t%s" % row for row in sorted(ix["table_sha"].items())]
                             + ["fixture\t%d\t%s" % (which, hashlib.sha256(raw).hexdigest())
-                               for which, raw in enumerate(ix["fixtures"])]
-                            + ["index\t" + hashlib.sha256("\n".join("%s %s %d" % row for row in zip(
-                                ix["names"], ix["references"], ix["owners"])).encode()).hexdigest()])
+                               for which, raw in enumerate(ix["fixtures"])] + [_index_line(ix)])
             lines += ["in doubt\t" + ix["names"][k]] + in_doubt
         else:
             lines += [w[0] for w in words]
         out[ix["names"][k]] = (hashlib.sha256("\n".join(lines).encode()).hexdigest()[:TEST_DIGITS],
                                None if any(w is None for w in words) else frozenset(x for w in words for x in w[1]))
     return out
+
+
+def references_of(models: Path) -> Path:
+    """The directory of the units' references files (core/verify_references) of the tree that the models directory MODELS
+    lies in; of this checkout for an installed package's."""
+    tree = Path(models).resolve().parents[2] / "src" / "core" / "verify_references"
+    return tree if tree.is_dir() else REPO / "src" / "core" / "verify_references"
+
+
+def recorded_in(path: Path) -> dict | None:
+    """The "lanes" of the references file at PATH; None for no file that reads."""
+    import json
+    try:
+        doc = json.loads(Path(path).read_text())
+    except (OSError, ValueError):
+        return None
+    lanes = doc.get("lanes") if isinstance(doc, dict) else None
+    return lanes if isinstance(lanes, dict) else None
+
+
+def unit_part(ix: dict | None, unit: str, models: Path, refs: Path):
+    """THE VERIFY PART of UNIT's row key, as a sha256 object: its references file under REFS, its table's body, its slice of
+    the index IX and what every unit could read ("-" each for what is not there). The one body of it: the keys a build
+    writes (tools/ops/capi_split.py `verify_keys`) and the check that they are of the data under test
+    (tools/release_changed.py `data_now`)."""
+    file = Path(refs) / (unit + ".json")
+    try:
+        body = table(unit, models)["sha"].encode()
+    except DataError:
+        body = b"-"
+    if ix is not None and "every" not in ix:   # (once per index: it reads the packaged models)
+        ix["every"] = fixtures_sha(ix)
+    h = hashlib.sha256()
+    h.update(b"refs\0" + (hashlib.sha256(file.read_bytes()).digest() if file.is_file() else b"-"))
+    h.update(b"table\0" + body)
+    h.update(b"index\0" + (hashlib.sha256(unit_slice(ix, unit)).digest() if ix is not None else b"-"))
+    h.update(b"fixtures\0" + (ix["every"].encode() if ix is not None else b"-"))
+    return h
 
 
 def is_shared(name: str) -> bool:
