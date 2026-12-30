@@ -42,12 +42,4 @@ def _boosting_reason(plan: MemberPlan) -> String:
     if plan.params[0] == _GBDT_FEATURE_FREQ:
         return ("its fit counts the categories of its source columns, and chooses every other column's borders from the "
                 + "column's sorted values, on the host before the first level; its device form is not built")
-    var pairs = StaticString("PairLogit")
-    if plan.params[1] == Float64(pairs.byte_length()) and len(plan.params) >= 2 + pairs.byte_length():
-        var letters = pairs.as_bytes()
-        for i in range(pairs.byte_length()):  # small-loop(the loss's letters)
-            if Int(plan.params[2 + i]) != Int(letters[i]):
-                return String("")
-        return ("with loss_function='PairLogit' its fit lists the pairs of every group on the host, row after row, for how many "
-                + "there are is known only once they are listed; its device form is not built")
     return String("")

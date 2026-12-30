@@ -415,7 +415,7 @@ from gbdt.targets.kernel.pair_logit import (
     make_pairwise_target_buffers,
     pair_blocks,
 )
-from gbdt.targets.kernel.pair_logit_group import PAIRLOGIT_GROUP_FUSED
+from gbdt.targets.kernel.pair_logit_group import PAIRLOGIT_EST_REUSE, PAIRLOGIT_GROUP_FUSED
 from gbdt.targets.kernel.yeti_rank import (
     YETI_EST_REUSE_SEARCH,
     YetiRankTargetBuffers,
@@ -2920,6 +2920,11 @@ def _estimate_prepare[
         comptime if YETI_EST_REUSE_SEARCH:
             # no search call ran on an Ordered task's YetiRank buffers
             if oracle.yeti.__bool__():
+                oracle.yeti_at_search_point = False
+        comptime if PAIRLOGIT_EST_REUSE:
+            # (lane w1179) nor on an Ordered task's generated pairs: a fold's
+            # derivatives run on its quality prefix's own buffers
+            if oracle.pairs.__bool__():
                 oracle.yeti_at_search_point = False
         if rank_derivatives.__bool__():
             # `_estimate_and_apply`'s one Newton step over given derivatives:

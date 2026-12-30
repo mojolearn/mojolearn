@@ -181,7 +181,7 @@ from core.member_device_io import (
 from core.member_predict_dst import MemberLeft, member_left_keep
 # lane w1090d: a fit's y in a slot
 from core.member_abi import MEMBER_DEVICE_Y_FIT, MEMBER_DEVICE_W_FIT
-from core.member_device_io import member_handoff_label_codes, member_w_home, member_x_word, member_y_floats
+from core.member_device_io import member_handoff_label_codes, member_x_word, member_y_floats
 from core.member_admit_words import member_value_error_finite
 # audit w1090da: a class weight's row weights in a slot
 from core.admitted_weights import admitted_weight_words
@@ -3221,16 +3221,12 @@ def _fit[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
     if slot[].kind == _KIND_ORDERED:
         _fit_ordered[I](slot, call)
         return
-    var w_words = List[Float32]()  # (lane w1132b: a slot's sample weights, brought home for the setting named below alone)
     if _sk_family(slot) != 0:
         # decided on the rows the caller gave, before any split. (lane w1179) No setting of these classes reads a slot's y or
         # weights on the host: early stopping's rows are drawn, split and scored where they lie (`_sk_split_there`,
         # gbdt/stage_scorer.mojo), class weights are made there (below), and a starting estimator is handed the slots
         # (ensemble/nested_start_entry.mojo `_fit`)
         slot[].early_on = _sk_early(slot, call[].x.rows, call[].eval_x.rows)
-    elif call[].weights.data < 0 and slot[].config.loss == "PairLogit":
-        # the pairs of a group are listed on the host with their rows' weights (gbdt/train.mojo refuses a slot's there)
-        member_w_home(call, w_words)
     if call[].eval_weights.rows > 0:
         # (lane w726) the held-out rows' own weights (sample_weight_val): one compare a fit for every other caller
         _dense(call[].eval_weights, MEMBER_F32, "sample_weight_val")
@@ -3336,7 +3332,6 @@ def _fit[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
         if renamed:
             slot[].base_config.constraints = named_request.copy()
             slot[].config.constraints = named_request.copy()
-    _ = len(w_words)
     _ = len(class_rows)  # the class-weighted rows the fit read through their address
     _ = len(class_there)  # or their slots
     _ = len(class_table)  # a lent float32 table's float64 words, read through their address by the rows step
