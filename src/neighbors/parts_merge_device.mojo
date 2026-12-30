@@ -141,7 +141,7 @@ def parts_placed[D: DType](
 
 
 @fieldwise_init
-struct PartPlace(Copyable, Movable):
+struct PartPlace(ImplicitlyCopyable, Movable):  # four Ints, passed by value (box compile cpc1-0002: an implicit copy at a call was refused)
     """Where a part's answer for some of a search's queries goes: `room`, the place `part`, the first of these queries in
     the room (`first`), and `base`, the fitted row the part's row 0 is (a part that numbers its own rows from 0)."""
 
