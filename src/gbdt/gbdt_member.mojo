@@ -1498,10 +1498,44 @@ def _slot_code_classes(call: _CallPtr, loss: String) raises -> Int:
     return k
 
 
-def _slot_weights_check(call: _CallPtr, entry: EntryRef, rows: Int) raises -> Float64:
-    """`gbdt_weights_check` of row weights in a slot (audit w1090da): what they hold tested on the device in one pass (three
-    flag words home), refused in the same words and order, then their exact sum (one double home)."""
+struct _FitWeights(Movable):
+    """What one fit's sample weights were found to hold (lane w1144; `_weights_found`): their exact sum, 0 until they are
+    read, and whether a row's weight in a slot is 0 (a host fit's: `_sk_zero_weight`)."""
+    var total: Float64
+    var zero: Bool
+
+    def __init__(out self):
+        self.total = 0.0
+        self.zero = False
+
+
+def _weights_found(call: _CallPtr, entry: EntryRef, rows: Int, mut found: _FitWeights) raises -> Float64:
+    """THE ONE weights body every fit of `_fit_body` takes (lane nf-pa, wave 4): one a row, finite, non-negative, a positive
+    sum, which it returns; read once a fit, by whoever asks first (lane w1144: `_sk_fit_config`'s bounds that are shares of
+    the weights read them in a serial pass of their own, and a slot's came home for it)."""
+    if found.total > 0.0:
+        return found.total
+    _dense(call[].weights, MEMBER_F32, "sample weights")
+    if call[].weights.rows * call[].weights.cols != rows:
+        raise Error("ValueError: sample_weight has " + String(call[].weights.rows * call[].weights.cols)
+                    + " values for " + String(rows) + " rows")
+    if call[].weights.data < 0:
+        found.total = _slot_weights_check(call, entry, rows, found.zero)  # (audit w1090da)
+    else:
+        found.total = gbdt_weights_check(call[].weights.data, rows)
+    return found.total
+
+
+#: `member_handoff_weight_marks`' bit of a weight that is 0 (x_prep/fit_words_device.mojo `weight_marks_device`)
+comptime _HANDED_W_ZERO = 8
+
+
+def _slot_weights_check(call: _CallPtr, entry: EntryRef, rows: Int, mut zero: Bool) raises -> Float64:
+    """`gbdt_weights_check` of row weights in a slot (audit w1090da): what they hold tested on the device in one pass (four
+    flag words home), refused in the same words and order, then their exact sum (one double home). `zero`: whether one is
+    0."""
     var marks = member_handoff_weight_marks(call[].route, call[].weights)
+    zero = (marks & _HANDED_W_ZERO) != 0
     if (marks & (HANDED_W_NONFINITE | HANDED_W_NEGATIVE)) != 0:
         raise Error(admitted_weight_words(String("sample_weight"), False))
     if (marks & HANDED_W_POSITIVE) == 0:
@@ -2678,11 +2712,14 @@ def _sk_not_positive(view: MemberMatrix, what: String) raises -> Bool:
     return hits > 0
 
 
-def _sk_zero_weight(call: _CallPtr) raises -> Bool:
+def _sk_zero_weight(call: _CallPtr, mut found: _FitWeights) raises -> Bool:
     """Whether a row of the fit has sample weight 0 (a negative weight is refused by the fit's own check after): once
     per fit of min_samples_split above 2 with sample_weight; no other fit reads them here."""
     if call[].weights.rows == 0:
         return False
+    if call[].weights.data < 0:  # (lane w1144: told by the one pass a slot's weights are tested in)
+        _ = _weights_found(call, entry_ref_gil_free(call[].route.entry), call[].x.rows, found)
+        return found.zero
     return _sk_not_positive(call[].weights, "sample weights")
 
 
@@ -2712,7 +2749,8 @@ def _sk_tree_size(mut config: GbdtConfig, rows: Int, least: Int, every: Bool):
         config.max_depth = max(min(config.max_depth, config.max_leaves - 1), 16)
 
 
-def _sk_fit_config(slot: _SlotPtr, call: _CallPtr, warm: _WarmPlan, mut stage: GbdtStageOptions) raises -> Int:
+def _sk_fit_config(slot: _SlotPtr, call: _CallPtr, warm: _WarmPlan, mut stage: GbdtStageOptions,
+                   mut found: _FitWeights) raises -> Int:
     """The working config of this fit, from the config NEW made (`base_config`), once per fit (a few word writes; one
     pass over the weights only for min_weight_fraction_leaf, min_impurity_decrease or min_samples_split above 2 with
     sample_weight):
@@ -2779,16 +2817,7 @@ def _sk_fit_config(slot: _SlotPtr, call: _CallPtr, warm: _WarmPlan, mut stage: G
     if wfrac > 0.0 or decrease > 0.0:
         var total = Float64(rows)
         if call[].weights.rows > 0:
-            _dense(call[].weights, MEMBER_F32, "sample weights")
-            if call[].weights.data < 0:
-                # (audit w1090da) never read as an address: weights in a slot are a class weight's, HistGradientBoosting's
-                # alone, which has neither of these two parameters
-                raise Error("mojolearn: internal error (please report it): a leaf's share of the weights is read from the "
-                            + "host alone")
-            var w = _F32P(unsafe_from_address=call[].weights.data)
-            total = 0.0
-            for i in range(call[].weights.rows * call[].weights.cols):  # native data loop (the weights, once per fit)
-                total += Float64(w[unsafe_offset=i])
+            total = _weights_found(call, entry_ref_gil_free(call[].route.entry), rows, found)
         if wfrac > 0.0:
             if slot[].config.bootstrap == "Bernoulli":
                 # (audit w707a) scikit-learn's fraction is of the weights the tree was fitted on (_gb.py `_fit_stage`
@@ -2805,7 +2834,7 @@ def _sk_fit_config(slot: _SlotPtr, call: _CallPtr, warm: _WarmPlan, mut stage: G
     if slot[].config.min_data_in_leaf > 1:
         # (lane w707b) min_samples_split above 2: scikit-learn tests n_node_samples, the rows of the tree's own sample:
         # those of nonzero weight times draw (_splitter.pyx `init`), so with a sample weight of 0 too (lane w707c)
-        if slot[].config.bootstrap == "Bernoulli" or _sk_zero_weight(call):
+        if slot[].config.bootstrap == "Bernoulli" or _sk_zero_weight(call, found):
             stage.drawn_rows = True  # counted a leaf, the root with them (gbdt/methods/stage_boosting.mojo)
         elif rows <= slot[].config.min_data_in_leaf:
             _sk_no_split(slot[].config)  # the learner tests a split's children only: here no root may split
@@ -3106,13 +3135,6 @@ def _sk_fit_split[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
     _ = len(place)
 
 
-def _sk_weights_read(slot: _SlotPtr) -> Bool:
-    """Whether a fit of a scikit-learn class reads its sample weights on the host (`_sk_fit_config`: min_weight_fraction_leaf,
-    min_impurity_decrease, a min_samples_split above 2; init=<an estimator>, fitted from them)."""
-    return (slot[].sk[_SK_W_WFRAC] > 0.0 or slot[].sk[_SK_W_MIN_DECREASE] > 0.0 or slot[].sk[_SK_W_SPLIT_FRACTION] > 0.0
-            or slot[].base_config.min_data_in_leaf > 1 or _init_given(slot) != 0)
-
-
 def _fit[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
     """`gbdt_fit` of the door on the member's views: its checks in its
     order and words (the ones the member's views can reach), the typed
@@ -3142,12 +3164,11 @@ def _fit[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
         # words (gbdt/estimator.mojo `eval_xs` / `eval_ys`), as a scorer does its targets. Class weights are made where
         # the codes lie (below), a starting estimator is handed the slot (ensemble/nested_start_entry.mojo `_fit`), and
         # every other fit's targets go from the slot to the trainer. One compare a fit
+        # (lane w1132b) A slot's sample weights likewise, before class_weight's product; every other fit's go from the slot to
+        # the trainer, as a class weight's rows do (lane w1144: the bounds that are shares of them too, `_weights_found`,
+        # and a starting estimator is handed their slot as it is y's)
         if slot[].early_on:
             member_y_home(call, y_words)
-        # (lane w1132b) what reads a slot's sample weights on the host, before class_weight's product: that split, the bounds
-        # that are shares of the weights or count the rows without one (`_sk_fit_config`), and a starting estimator's fit.
-        # Every other fit's go from the slot to the trainer, as a class weight's rows do. A few compares a weighted fit
-        if call[].weights.data < 0 and (slot[].early_on or _sk_weights_read(slot)):
             member_w_home(call, w_words)
     elif call[].weights.data < 0 and slot[].config.loss == "PairLogit":
         # the pairs of a group are listed on the host with their rows' weights (gbdt/train.mojo refuses a slot's there)
@@ -3354,10 +3375,11 @@ def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, eval_weights: 
     # (lane w707) a warm fit's kept model, and what the learner has no slot for; both empty for every other fit
     var warm = _WarmPlan()
     var stage = GbdtStageOptions()
+    var found = _FitWeights()
     if kind == _KIND_CLASSIFIER or kind == _KIND_REGRESSOR:
         # the scikit-learn classes' fit-time settings, before the config is read below (lane w520-s4)
         warm = _warm_plan(slot, call)
-        sk_features = _sk_fit_config(slot, call, warm, stage)
+        sk_features = _sk_fit_config(slot, call, warm, stage, found)
     if kind == _KIND_CLASSIFIER:
         _dense(call[].y, MEMBER_I32, "y (class codes)")
     else:
@@ -3500,17 +3522,10 @@ def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, eval_weights: 
     var weight_sum = 0.0  # of the fit's sample weights (0 without them)
     var w_addr = call[].x.data
     if call[].weights.rows > 0:
-        _dense(call[].weights, MEMBER_F32, "sample weights")
-        if call[].weights.rows * call[].weights.cols != rows:
-            raise Error("ValueError: sample_weight has " + String(call[].weights.rows * call[].weights.cols)
-                        + " values for " + String(rows) + " rows")
         # lane nf-pa (wave 4): THE ONE weights body every Gbdt fit takes (the OrderedRMSE / FeatureFreq fits below
         # already did): finite, non-negative, a positive sum. The plain fit refused NaN, inf and a negative weight
         # deeper in, but fitted all-zero weights (box run 0083, parity_a inputs row 1). One pass, once per fit
-        if call[].weights.data < 0:
-            weight_sum = _slot_weights_check(call, entry, rows)  # (audit w1090da)
-        else:
-            weight_sum = gbdt_weights_check(call[].weights.data, rows)
+        weight_sum = _weights_found(call, entry, rows, found)
         w_addr = call[].weights.data
         n_weights = rows
     # THE HELD-OUT SET (lane mf-left4): the fit door's `_eval_set` on the

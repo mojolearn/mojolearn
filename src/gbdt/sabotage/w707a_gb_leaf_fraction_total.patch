@@ -1,9 +1,9 @@
 diff --git a/gbdt/gbdt_member.mojo b/gbdt/gbdt_member.mojo
 --- a/gbdt/gbdt_member.mojo
 +++ b/gbdt/gbdt_member.mojo
-@@ -1866,7 +1866,7 @@
-             for i in range(call[].weights.rows * call[].weights.cols):  # native data loop (the weights, once per fit)
-                 total += Float64(w[unsafe_offset=i])
+@@ -2819,7 +2819,7 @@
+         if call[].weights.rows > 0:
+             total = _weights_found(call, entry_ref_gil_free(call[].route.entry), rows, found)
          if wfrac > 0.0:
 -            if slot[].config.bootstrap == "Bernoulli":
 +            if False:  # SABOTAGE w707a-gb-leaf-fraction-total: the fraction is of every row's weight, not the drawn rows'
