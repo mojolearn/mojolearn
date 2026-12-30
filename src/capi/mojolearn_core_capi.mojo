@@ -372,6 +372,7 @@ from core.dlpack_in import DLPackLowered, DLPackOne, dlpack_lower_block, dlpack_
 from core.dlpack_in import own_lend_keeps, own_lend_matrix, own_lend_steps  # lane w927a: a Session's own lent X, admitted where it is read
 from core.dlpack_in import own_lend_dtype  # lane w1132c: a float64 array of the session's
 from core.dlpack_in import own_lend_vector  # audit w1151a: a vector lent to a member that takes a matrix, refused
+from core.member_keyword_slot import KeywordSlots, member_keyword_slots  # lane w1183: a session's keyword arrays in slots
 from core.host_only_fits import host_only_reason  # lane w1132c: `_member_reads_inside`
 from core.member_families import MEMBER_FAMILY_SURVIVAL, MEMBER_FAMILY_SURVX  # lane w1132c: `_member_reads_inside`
 from core.member_families import MEMBER_FAMILY_FORECAST, MEMBER_FAMILY_FORECAST_SEQ  # lane w1132d: `_member_reads_inside`
@@ -3804,6 +3805,23 @@ def _call_named_steps(family: Int, state: Int, var op: Int, x: Int, rows: Int, c
         var fit_views = List[MemberMatrix]()
         var declares = n_arrays > 0 and len(entry[].record.array_ops) > 0 and entry[].record.takes_arrays(
             op, method_query)
+        # (lane w1183) KEYWORD ARRAYS A SESSION LENT WHERE THEY LIE (a recurrent network's h_0): each a slot of `strided`'s,
+        # named by the block's own word for a fit, by a value of the call for a method that packs its keywords
+        # (core/member_keyword_slot.mojo). A call given arrays, of another family: one compare; without arrays, one
+        var in_block = n_arrays  # the entries that are still the block's
+        var block_arrays = arrays
+        var block_dtypes = array_dtypes
+        var slots = KeywordSlots()
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            if n_arrays > 0 and family == MEMBER_FAMILY_SEQUENCE and array_keys != 0:
+                in_block = member_keyword_slots(plan.route, family, declares,
+                                                op != MEMBER_OP_SCORE or (call.x.home == MEMBER_HOME_HANDOFF
+                                                                          and call.y.home == MEMBER_HOME_HANDOFF),
+                                                _key_names(n_arrays, array_keys), arrays, array_dtypes, strided.lent,
+                                                named.keys, named.values, slots)
+                if len(slots.at) > 0:
+                    block_arrays = Int(slots.at.unsafe_ptr())
+                    block_dtypes = Int(slots.dtypes.unsafe_ptr())
         # lane core8 (capi-root2 NOT DONE: MultiLabelBinarizer): a LABEL SETS method's array list (one entry of labels
         # per sample) joined by the core into y, X their counts (core/member_call_forms.mojo `member_call_label_sets`).
         # One compare for a call without arrays; a method scan only for a call with an undeclared block of a named state
@@ -3825,14 +3843,14 @@ def _call_named_steps(family: Int, state: Int, var op: Int, x: Int, rows: Int, c
             ref am = schema_estimator_ref(entry[].record.index)[].methods[_method_index(entry[].record, op,
                                                                                          method_query)]
             # (lane capi-root2, item 6: the block is the core's, core/member_array_block.mojo)
-            block = member_array_block(am, entry[].record.name, n_arrays, array_keys, arrays, ranks, shapes,
-                                       array_dtypes, member_array_device_method(family, am.query))
+            block = member_array_block(am, entry[].record.name, n_arrays, array_keys, block_arrays, ranks, shapes,
+                                       block_dtypes, member_array_device_method(family, am.query))
             # (2026-12-16) a declared array the schema marks "positions" (SCVI's gene_list) taken from a 1-based
             # state's base once, into the block's own copy; base 0 returns at its first compare
-            member_array_block_from_base(block, am, entry[].record.name, entry[].index_base, n_arrays, arrays, ranks,
-                                         shapes, array_dtypes)
-            member_array_block_into(block, call, n_arrays, arrays, ranks, shapes, array_dtypes)
-        elif n_arrays > 0 and not (op == MEMBER_OP_FIT and query == 0):
+            member_array_block_from_base(block, am, entry[].record.name, entry[].index_base, n_arrays, block_arrays, ranks,
+                                         shapes, block_dtypes)
+            member_array_block_into(block, call, n_arrays, block_arrays, ranks, shapes, block_dtypes)
+        elif in_block > 0 and not (op == MEMBER_OP_FIT and query == 0):
             var ragged_taken = False
             if op != MEMBER_OP_FIT and entry[].record.named():
                 # rt-cnn (C smoke p3nncnn :728): another class's method of the family (MaxPool2d.set_weights) is
@@ -3925,6 +3943,7 @@ def _call_named_steps(family: Int, state: Int, var op: Int, x: Int, rows: Int, c
             _ = len(ragged_y_held)
             if len(block.back) > 0:
                 member_array_block_write_back(block)  # lane w682c: an INOUT array copied for its layout (last raise above)
+            _ = len(slots.at) + len(strided.lent)  # lane w1183: the slots' words, and the slots, read in the step
             _ = len(block.ptrs)  # the declared arrays' words (lengths, h_0, ...), read through call.arrays in the step
             _ = len(block.held)
             _ = len(block.admitted)  # lane core11: described block entries' copies

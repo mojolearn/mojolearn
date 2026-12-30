@@ -561,6 +561,26 @@ def own_lend_keeps(record: Int) -> Bool:
     return (Int(_I64P(unsafe_from_address=record)[unsafe_offset=5]) & DEVICE_LEND_KEEPS) != 0
 
 
+def own_lend_keyword(record: Int, name: String, mut dtype: Int, mut count: Int, mut cols: Int) raises -> Int:
+    """The device address of a method's keyword array the SESSION lends (lane w1183; core/member_keyword_slot.mojo): its
+    element type into `dtype`, its elements into `count`, and into `cols` the elements behind each of its first axis (0: a
+    vector). Refused in words else. Once per such array; no other call pays."""
+    var words = _I64P(unsafe_from_address=record)
+    dtype = Int(words[unsafe_offset=1])
+    var rank = Int(words[unsafe_offset=2])
+    if dtype < 0 or dtype > 2 or rank < 1 or rank > 8:  # (MOJOLEARN_DTYPE_F32, _F64, _I32)
+        raise Error("TypeError: " + name + " lent on the device (the session's own record) must be float32, float64 or int32 "
+            + "numbers; it is dtype code " + String(dtype) + " of rank " + String(rank))
+    var wide = 1
+    for axis in range(1, rank):  # small-loop(one array's axes: at most 8)
+        wide *= Int(words[unsafe_offset=6 + axis])
+    cols = wide if rank > 1 else 0
+    count = Int(words[unsafe_offset=6]) * wide
+    if count < 1:
+        raise Error("ValueError: " + name + " lent on the device (the session's own record) holds no element")
+    return Int(words[unsafe_offset=0])
+
+
 def own_lend_weights(record: Int, rows: Int) raises -> Int:
     """The device address of a fit's sample weights the SESSION lends beside its X (lane w1090c; `own_lend_matrix`, whose
     mark makes them the session's own): `rows` float32 words, a vector. Refused in words else. Once per call that is lent

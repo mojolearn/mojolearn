@@ -74,7 +74,7 @@ from core.member_untyped import untyped_marked, untyped_resolve  # lane adapters
 from core.member_untyped import UNTYPED_WIDE_INT_NUMBER  # an integer outside int64 resolved as its spelling
 from core.member_lent import (  # lane LENT (decision (q)): the lent array view, read in place
     lent_is, lent_len, lent_f64_ptr, lent_owned, lent_final, lent_family_reads, lent_address_word, lent_differs,
-    lent_same, MEMBER_LENT_GIVEN, lent_f32_source, MEMBER_GIVEN_FLAT,
+    lent_same, MEMBER_LENT_GIVEN, lent_f32_source, MEMBER_GIVEN_FLAT, lent_is_slot,
 )
 from checks.numerics import GLOBAL_NUMERIC_MODE
 # lane w560-array-params: an array's own rank and element type (the value states them), and the admission's words for
@@ -1829,6 +1829,13 @@ def _array_pack(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, mut sink
     # memory); in the construction's packing (`sink.lend`) a view of a family whose member reads lent words packs its
     # ADDRESS in one tail word instead of its elements (count_tail: the count word negative; matrix_words: given 2.0)
     var count = lent_len(value)
+    if lent_is_slot(value) and p.pack == SCHEMA_PACK_MATRIX_WORDS:
+        # (lane w1183, core/member_lent.mojo THE SLOT FORM) the header alone, its given word the slot's: no element is read
+        var wide = value.cols if value.cols > 0 else count
+        _put_at(sink, p.index, Float64(value.lent_data))
+        _put_at(sink, p.index + 1, Float64(count // wide if wide > 0 else 0))
+        _put_at(sink, p.index + 2, Float64(wide))
+        return
     var f32_at = lent_f32_source(value)  # (PW-4) a float32 view's address, or 0
     if f32_at != 0 and lent_is(value):
         # a float32 view itself (never read as float64): its owned float64 copy, once, for the elements below

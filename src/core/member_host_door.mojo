@@ -282,6 +282,7 @@ from core.member_device_io import member_device_dst, member_handoff_entries, mem
 # lane w1090: a supervised fit's y in a slot (`_fit_steps`)
 from core.member_abi import MEMBER_DEVICE_Y_FIT
 from core.member_device_io import member_handoff_home, member_words_view
+from core.member_device_io import member_word_view  # lane w1183: a recurrent fit's lengths in a slot
 from core.member_device_io import MemberAnswer, member_handoff_route  # lane w1132: an answer that stays on the device
 from core.member_abi import (  # lane w1132b: a predict's labels made on the device (`_codes_op`)
     MEMBER_CODES_OF_DECISION, MEMBER_CODES_OF_PROBA, MEMBER_DEVICE_DST_CODES, MEMBER_DEVICE_DST_PREDICT, MEMBER_OP_DECISION,
@@ -331,6 +332,7 @@ from core.member_schema_directory_source import schema_directory
 from core.member_sequence_steps import (
     sequence_step_labels, sequence_step_codes, sequence_score_lengths, sequence_score_predict_words,
     sequence_step_weights, handed_step_labels, handed_partial_step_labels, handed_score_steps, handed_score_weights,
+    sequence_score_slot, sequence_score_words_home,  # lane w1183: a score's lengths in a slot
 )
 from core.device_route import DEVICE_GPU, DEVICE_INSTALL, DeviceRoute
 # lane LOOP-SPINE: every per-call, per-fit and per-step read of a schema estimator reads the one built per binary
@@ -2303,8 +2305,13 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             elif y_there:  # (lane w1150: `call.y` is the slot of the codes now)
                 classes.append(handed_step_labels(plan.route, call.y, n_seq, seq_steps, lengths_at, lengths_n, est, y_left))
             else:
+                var lengths_home = List[Float32]()
+                if lengths_at < 0:  # (lane w1183: lengths a session lent in a slot beside labels on the host: home, once, counted)
+                    lengths_home = member_handoff_home(plan.route, member_word_view(lengths_at, lengths_n, 1))
+                    lengths_at = Int(lengths_home.unsafe_ptr())
                 var step_labels = sequence_step_labels(call.y, n_seq, seq_steps, lengths_at, lengths_n, String("fit"),
                                                        seq_starts, seq_labels_held)
+                _ = len(lengths_home)  # read through its address above
                 if partial:
                     partial_count = member_partial_labels(record.labels, False, classes_given, step_labels, est, codes,
                                                           classes)
@@ -5056,7 +5063,12 @@ def _score_lent(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCa
         w_home = member_handoff_home(plan.route, call.weights)
         call.weights = MemberMatrix(member_words_view(w_home, call.weights.rows, call.weights.cols).data, call.weights.rows,
                                     call.weights.cols, call.weights.dtype)
-    _applied(plan, record, MEMBER_OP_SCORE, call, options, second, second_dtype, pending_checked, second_in_weights, in_place)
+    if plan.family == MEMBER_FAMILY_SEQUENCE:
+        # (lane w1183) and its lengths, where a session lent them in a slot
+        _applied(plan, record, MEMBER_OP_SCORE, call, sequence_score_words_home(plan.route, options), second, second_dtype,
+                 pending_checked, second_in_weights, in_place)
+    else:
+        _applied(plan, record, MEMBER_OP_SCORE, call, options, second, second_dtype, pending_checked, second_in_weights, in_place)
     _ = len(y_home)  # read through the call's views above
     _ = len(w_home)
 
@@ -5116,13 +5128,19 @@ def _score_there(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberC
         return False
     var outputs = max(y.cols, 1)
     var steps = _score_steps_of(plan, record, call.x)
-    var lengths = List[Float32]()
+    var sent = List[Float32]()  # lengths given as numbers
+    var lengths = 0  # their address, or the word of the slot a session lent them in (lane w1183); 0: none
     var words = List[Float64]()  # a prediction's own option words, given `lengths` alone
     if plan.family == MEMBER_FAMILY_SEQUENCE:
-        lengths = sequence_score_lengths(options)
-        if outputs % steps != 0 or (len(lengths) > 0 and len(lengths) != rows):
+        var given = 0
+        lengths = sequence_score_slot(options, given)
+        if lengths == 0:
+            sent = sequence_score_lengths(options)
+            given = len(sent)
+            lengths = Int(sent.unsafe_ptr()) if given > 0 else 0
+        if outputs % steps != 0 or (lengths != 0 and given != rows):
             return False  # (the host's bodies refuse either in their words)
-        if len(lengths) > 0:
+        if lengths != 0:
             words = sequence_score_predict_words(options)
     var held = List[MemberLeft]()  # the slots the steps' labels and weights are read in
     var weights = 0
@@ -5158,6 +5176,7 @@ def _score_there(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberC
         _ = codes.slot.given()
         _ = truth.slot.given()
         _ = len(held)
+        _ = len(sent)  # (and the lengths, through their address)
         return True
     if (not member_answers_there(plan, call.state, MEMBER_OP_PREDICT)
             or _member_said(plan, call.state, MEMBER_OP_PREDICT, call.x.cols, outputs) == MEMBER_F64
@@ -5178,6 +5197,7 @@ def _score_there(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberC
     _ = targets.slot.given()  # (the slots, read through their words above)
     _ = answer.slot.given()
     _ = len(held)
+    _ = len(sent)  # (and the lengths, through their address)
     return True
 
 

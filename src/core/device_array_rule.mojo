@@ -10,8 +10,8 @@ CARE: two compares per device array per call, and its extents once; the texts ar
 that runs once a training step tests `device_array_served` first and names the array for the refusals after it."""
 from core.device_route import DEVICE_ARRAY_WORDS, VENDOR_CUDA, VENDOR_HIP, VENDOR_METAL
 from core.device_write import DEVICE_ARRAY_BIT
-from core.member_dtypes import member_dtype_bytes
-from core.member_families import MEMBER_FAMILY_CONFORMAL
+from core.member_dtypes import member_dtype_bytes, MEMBER_F32, MEMBER_F64, MEMBER_I32
+from core.member_families import MEMBER_FAMILY_CONFORMAL, MEMBER_FAMILY_SEQUENCE
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_VENDOR
 
 
@@ -43,6 +43,21 @@ def member_array_lent_method(family: Int, query: Int) -> Bool:
     w1143): the conformal wrappers' fit (query 1), conformalize and fit_conformalize (2), which refuse any other device
     array themselves (conformal/conformal_member.mojo `_array`). One compare for any other family."""
     return family == MEMBER_FAMILY_CONFORMAL and (query == 1 or query == 2)
+
+
+def member_keyword_lent(family: Int, key: String) -> Bool:
+    """Whether the keyword `key` of an estimator's method takes an array that a SESSION lends it where it lies, beside an X the
+    state reads there too (lane w1183; core/member_keyword_slot.mojo): THE LIST, one row a family, which the session asks
+    before it lends one and the C entry before it makes a slot of it. A row enters it only with its member's reading
+    (core/member_lent.mojo THE SLOT FORM). The recurrent networks: the initial states and the lengths of a fit, a step, a
+    prediction, hidden_sequence and step, and a score's lengths. One compare for any other family."""
+    return family == MEMBER_FAMILY_SEQUENCE and (key == "lengths" or key == "h_0" or key == "c_0")
+
+
+def member_keyword_dtypes(key: String) -> Int:
+    """The element types (a bit each, 1 << MEMBER_*) in which `member_keyword_lent`'s keyword `key` is lent: float32 and
+    float64, and int32 where the elements are whole numbers."""
+    return (1 << MEMBER_F32) | (1 << MEMBER_F64) | (1 << MEMBER_I32 if key == "lengths" else 0)
 
 
 #: where a device record holds its extents and its byte strides (core/device_route.mojo DEVICE_ARRAY_WORDS)
