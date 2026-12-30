@@ -61,7 +61,7 @@ def opt_iterates(table: NativeDescriptorCall, operation: Int, x0: Int, a: Int, b
             if start != 0:
                 square_words.reserve(count * square)
                 for _ in range(count):  # admission: the caller's start, one copy a problem
-                    square_words.extend(given.copy())
+                    square_words.extend(Span(given))
             else:
                 square_words.resize(count * square if matrix else 1, Float32(0))
             addresses.append(Int(square_words.unsafe_ptr()))

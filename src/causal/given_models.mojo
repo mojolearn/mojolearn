@@ -446,8 +446,8 @@ def _imputed(route: DeviceRoute, by_mu0: NestedBlock, by_mu1: NestedBlock, c: In
     var effects = List[Float64](length=m, fill=0.0)
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         var z = List[Float32](length=c, fill=0.0)  # `impute_answers`' two vectors; the halves it does not read are 0
-        z.extend(by_mu0.host.copy())
-        z.extend(by_mu1.host.copy())
+        z.extend(Span(by_mu0.host))
+        z.extend(Span(by_mu1.host))
         z.extend(List[Float32](length=m - c, fill=0.0))
         impute_answers(ptr32(z), y, t, m, ptr64(effects))
         _ = len(z)
@@ -501,7 +501,7 @@ def meta_given_fit(route: DeviceRoute, kind: Int, nested: CausalNested, x: Int, 
         var outcome = _outcome(nested, j, False)
         var mu1 = _fit(outcome, of_treated, rows_f32(y, treated), List[Float32]())
         var both = controls.copy()
-        both.extend(treated.copy())
+        both.extend(Span(treated))
         var m = len(both)
         var outcomes = List[Float64](length=m, fill=0.0)
         gather_f64(y, both, ptr64(outcomes))
@@ -608,7 +608,7 @@ def _x_effects(blocks: List[NestedBlock], form: Int, n: Int, dst: F64P):
     """An X-learner's effects on the host column (the device's `k_given_x`), from its answers' host words."""
     var words = List[Float32](capacity=4 * n * (2 if form == GIVEN_X_TWO else 1))
     for b in range(len(blocks)):  # small-loop(three or six blocks, one after another as the device's)
-        words.extend(blocks[b].host.copy())
+        words.extend(Span(blocks[b].host))
     var given = StepWords[DType.float32](ptr32(words))
     var into = StepUInt64s(w64(Int(dst)))
     var turned = form == GIVEN_X_TURNED
