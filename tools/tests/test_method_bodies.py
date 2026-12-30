@@ -157,7 +157,7 @@ CASES = {
     "lean": (lean_text, "\ndef %s ", ("splev", "bsplineDesignMatrix", "interp1dValues"),
              ("\nprivate def interp1dValues ", "_root_.Mojolearn.Interpolate.interp1dValues (")),
     "matlab": (matlab_text, "file %s.m\n", ("splev", "bspline_design_matrix", "interp1d_values"),
-               ("    case 'interpolate.interp1d_values'\n", "'path', 'interpolate.interp1d_values', ")),
+               ("    case 'interpolate.interp1d_values', out = ", "'path', 'interpolate.interp1d_values', ")),
     "mojo": (lambda p: mojo_template.functions_text(p) + mojo_template.objects_text(p), "\ncomptime FN_INTERPOLATE_%s = ",
              ("SPLEV", "BSPLINE_DESIGN_MATRIX", "INTERP1D_VALUES"),
              ('\ncomptime _FN_INTERPOLATE_INTERP1D_VALUES = "interpolate.interp1d_values"',
