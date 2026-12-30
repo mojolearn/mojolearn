@@ -152,7 +152,6 @@ from gbdt.methods.leaves_estimation.device_walker import (
 )
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
-from std.sys.compile import is_defined
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 
 from core.device_zero import enqueue_fill
@@ -576,84 +575,8 @@ def _ord_std_terms_kernel(
         terms.unsafe_store(i, term)
 
 
-def _ord_std_and_mags_kernel(
-    sw: MutPointer[Float32, MutAnyOrigin],
-    sg: MutPointer[Float32, MutAnyOrigin],
-    quality: MutPointer[UInt32, MutAnyOrigin],
-    total_in: Int32,
-    dst: MutPointer[Float32, MutAnyOrigin],
-):
-    """ONE block of `REDUCE_LANES_BLOCK`: `dst[0]` the score-noise sum of
-    `_ord_std_terms_kernel`'s terms, `dst[1]`/`dst[2]` the sums of `|sw|` and
-    `|sg|` (`_ord_abs_planes_kernel`), each folded EXACTLY as
-    `deterministic_sum_lanes_kernel` folds it -- thread `t` adds positions
-    `t, t + 256, ...` in ascending order, then the same shared tree -- so the
-    three sums are the bits of the two separate passes, from one read of the
-    planes and without their two scratch arrays (lane/ordered-speed). Only
-    valid when the planes are not bootstrapped between the two (the noise is
-    taken BEFORE the bootstrap and the scale AFTER it)."""
-    var tid = Int(thread_idx.x)
-    var total = Int(total_in)
-    var a0 = Float32(0.0)
-    var a1 = Float32(0.0)
-    var a2 = Float32(0.0)
-    var i = tid
-    # four strides' loads issued together, then added IN ORDER: the same
-    # sequence of adds as the one-stride loop, more loads in flight (the
-    # block is one threadgroup, so its latency is the whole kernel's)
-    comptime STEP = 4 * REDUCE_LANES_BLOCK
-    while i + 3 * REDUCE_LANES_BLOCK < total:
-        var w = SIMD[DType.float32, 4]()
-        var g = SIMD[DType.float32, 4]()
-        var qm = SIMD[DType.uint32, 4]()
-        comptime for k in range(4):
-            w[k] = sw.unsafe_load(i + k * REDUCE_LANES_BLOCK)
-            g[k] = sg.unsafe_load(i + k * REDUCE_LANES_BLOCK)
-            qm[k] = quality.unsafe_load(i + k * REDUCE_LANES_BLOCK)
-        comptime for k in range(4):
-            var term = Float32(0.0)
-            if qm[k] != UInt32(0):
-                if w[k] > Float32(0.0):
-                    var q = ftz(g[k] / w[k])
-                    term = ftz(ftz(q * q) * w[k])
-            a0 += term
-            a1 += abs(w[k])
-            a2 += abs(g[k])
-        i += STEP
-    while i < total:
-        var w = sw.unsafe_load(i)
-        var g = sg.unsafe_load(i)
-        var term = Float32(0.0)
-        if quality.unsafe_load(i) != UInt32(0):
-            if w > Float32(0.0):
-                var q = ftz(g / w)
-                term = ftz(ftz(q * q) * w)
-        a0 += term
-        a1 += abs(w)
-        a2 += abs(g)
-        i += REDUCE_LANES_BLOCK
-    var red = stack_allocation[
-        3 * REDUCE_LANES_BLOCK,
-        Scalar[DType.float32],
-        address_space = AddressSpace.SHARED,
-    ]()
-    red[unsafe_offset=tid] = a0
-    red[unsafe_offset=REDUCE_LANES_BLOCK + tid] = a1
-    red[unsafe_offset=2 * REDUCE_LANES_BLOCK + tid] = a2
-    barrier()
-    var step = REDUCE_LANES_BLOCK // 2
-    while step > 0:
-        if tid < step:
-            comptime for lane in range(3):
-                red[unsafe_offset=lane * REDUCE_LANES_BLOCK + tid] = (
-                    red[unsafe_offset=lane * REDUCE_LANES_BLOCK + tid]
-                    + red[unsafe_offset=lane * REDUCE_LANES_BLOCK + tid + step]
-                )
-        barrier()
-        step //= 2
-    if tid == 0:
-        comptime for lane in range(3):
-            dst.unsafe_store(lane, red[unsafe_offset=lane * REDUCE_LANES_BLOCK])
+# TOMBSTONE: MOJOLEARN_GBDT_FAST_ORD_STD_SPLIT_OFF (old path: `_ord_std_and_mags_kernel`, the three sums in one block over every row; EXP:4511 OPEN since 2026-11-18, no A/B recorded) deleted 2026-12-30 by lane/w1140; code recoverable at 817c7d385c.
+# Restore: git apply experiments/removed/MOJOLEARN_GBDT_FAST_ORD_STD_SPLIT_OFF.patch; record in docs/TOMBSTONES.md.
 
 
 def _ord_std_lanes_kernel(
@@ -663,11 +586,15 @@ def _ord_std_lanes_kernel(
     total_in: Int32,
     dst: MutPointer[Float32, MutAnyOrigin],
 ):
-    """`_ord_std_and_mags_kernel`'s lane chains, spread over blocks
-    (lane/neural-pass122): lane t = block * block_dim + thread runs the same
-    loop over positions t, t + 256, ... and stores its three sums at
-    dst[t], dst[256 + t], dst[512 + t]; `_ord_std_combine_kernel` folds
-    them with the same shared tree. The one block streamed every plane
+    """The score-noise sum of `_ord_std_terms_kernel`'s terms and the sums of
+    `|sw|` and `|sg|` (`_ord_abs_planes_kernel`) from one read of the planes,
+    each folded as `deterministic_sum_lanes_kernel` folds it, its lane chains
+    spread over blocks (lane/neural-pass122): lane t = block * block_dim +
+    thread adds positions t, t + 256, ... in ascending order and stores its
+    three sums at dst[t], dst[256 + t], dst[512 + t];
+    `_ord_std_combine_kernel` folds them with one shared tree. Only valid
+    when the planes are not bootstrapped between the noise (taken BEFORE the
+    bootstrap) and the scale (AFTER it). One block streamed every plane
     through one SM (L40S taxi 4.1M: 13 ms a tree, the largest kernel)."""
     var tid = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     var total = Int(total_in)
@@ -844,8 +771,8 @@ def _ord_std_combine_body(
     part: MutPointer[Float32, MutAnyOrigin],
     dst: MutPointer[Float32, MutAnyOrigin],
 ):
-    """ONE block of `REDUCE_LANES_BLOCK`: `_ord_std_and_mags_kernel`'s
-    shared tree over the lanes' sums from `_ord_std_lanes_kernel`."""
+    """ONE block of `REDUCE_LANES_BLOCK`: the shared tree over the lanes'
+    sums from `_ord_std_lanes_kernel`."""
     var tid = Int(thread_idx.x)
     var red = stack_allocation[
         3 * REDUCE_LANES_BLOCK,
@@ -3229,7 +3156,7 @@ def fit_ordered[
         times.begin(ctx)
         var score_std = Float32(0.0)
         # the noise sum and the scale's two magnitudes in ONE pass when no
-        # bootstrap lies between them (`_ord_std_and_mags_kernel`)
+        # bootstrap lies between them (`_ord_std_lanes_kernel`)
         var fused_sums = opts.random_strength != Float32(0.0) and not bootstrap_on
         var m0 = Float64(0.0)
         var m1 = Float64(0.0)
@@ -3287,36 +3214,22 @@ def fit_ordered[
             if not std_done:
                 # Lane S3 ORD_STD_GRIDFOLD: the grid fold always (no env
                 # read, so the host column knows the order from the define)
-                var std_split = True
-                # lane fx-env-dead (2026-11-18): was the run-time env read
-                # MOJOLEARN_ORD_STD_SPLIT=0; now the build define (default
-                # unchanged: split on). Read only where ORD_STD_GRIDFOLD is off
-                # (fast builds), as before.
-                comptime if not ORD_STD_GRIDFOLD and is_defined["MOJOLEARN_GBDT_FAST_ORD_STD_SPLIT_OFF"]():
-                    std_split = False
-                if std_split:
-                    comptime if ORD_STD_GRIDFOLD:
-                        ctx.enqueue_function[_ord_std_gridfold_kernel](
-                            sw.unsafe_ptr(), sg.unsafe_ptr(), quality.unsafe_ptr(),
-                            Int32(total), part.unsafe_ptr(),
-                            grid_dim=ORD_STD_GRID_BLOCKS, block_dim=ORD_STD_GRID_TPB,
-                        )
-                    else:
-                        ctx.enqueue_function[_ord_std_lanes_kernel](
-                            sw.unsafe_ptr(), sg.unsafe_ptr(), quality.unsafe_ptr(),
-                            Int32(total), part.unsafe_ptr(),
-                            grid_dim=REDUCE_LANES_BLOCK // ORD_STD_LANES, block_dim=ORD_STD_LANES,
-                        )
-                    ctx.enqueue_function[_ord_std_combine_kernel](
-                        part.unsafe_ptr(), d_sums.unsafe_ptr(),
-                        grid_dim=1, block_dim=REDUCE_LANES_BLOCK,
+                comptime if ORD_STD_GRIDFOLD:
+                    ctx.enqueue_function[_ord_std_gridfold_kernel](
+                        sw.unsafe_ptr(), sg.unsafe_ptr(), quality.unsafe_ptr(),
+                        Int32(total), part.unsafe_ptr(),
+                        grid_dim=ORD_STD_GRID_BLOCKS, block_dim=ORD_STD_GRID_TPB,
                     )
                 else:
-                    ctx.enqueue_function[_ord_std_and_mags_kernel](
+                    ctx.enqueue_function[_ord_std_lanes_kernel](
                         sw.unsafe_ptr(), sg.unsafe_ptr(), quality.unsafe_ptr(),
-                        Int32(total), d_sums.unsafe_ptr(),
-                        grid_dim=1, block_dim=REDUCE_LANES_BLOCK,
+                        Int32(total), part.unsafe_ptr(),
+                        grid_dim=REDUCE_LANES_BLOCK // ORD_STD_LANES, block_dim=ORD_STD_LANES,
                     )
+                ctx.enqueue_function[_ord_std_combine_kernel](
+                    part.unsafe_ptr(), d_sums.unsafe_ptr(),
+                    grid_dim=1, block_dim=REDUCE_LANES_BLOCK,
+                )
             comptime if IDN_ORD_STD_SCALE_DEVICE:
                 # d_sums = (noise sum, weight magnitude, gradient magnitude)
                 # the same buffer is read (sums) and written (scale) by
