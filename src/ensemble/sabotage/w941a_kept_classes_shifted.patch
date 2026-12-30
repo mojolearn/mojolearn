@@ -1,7 +1,7 @@
 diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
 --- a/ensemble/ensemble_member.mojo
 +++ b/ensemble/ensemble_member.mojo
-@@ -6582,7 +6582,7 @@
+@@ -9054,7 +9054,7 @@
      if k > 0 and len(slot[].search_kept) == k + 1:
          plan.classes = slot[].search_kept[0]
          for c in range(k):  # small-loop(the classifier's classes)
@@ -9,4 +9,4 @@ diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
 +            plan.kept.append(Int32(c))  # SABOTAGE w941a-kept-classes-shifted (lane w941a): the frozen classifier's classes are read as the first of the scorers' classes
 
 
- def _fit_search_body(slot: _SlotPtr, call: _CallPtr) raises:
+ def _refused_search(slot: _SlotPtr, mut warned: MselSearchResult):
