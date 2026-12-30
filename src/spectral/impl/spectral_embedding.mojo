@@ -46,6 +46,8 @@ struct MLSpectralEmbeddingParams(Copyable, Movable):
     var seed: UInt64
     #: SPECTRAL_SOLVER_* (lane w709)
     var solver: Int
+    #: (lane w1144) as `SpectralEmbeddingParams.answer_there`; 0 unless the caller sets it
+    var answer_there: Int
 
     def __init__(out self, *, n_components: Int, n_neighbors: Int, norm_laplacian: Bool, drop_first: Bool,
                  has_seed: Bool, seed: UInt64, solver: Int = SPECTRAL_SOLVER_RAW):
@@ -56,12 +58,13 @@ struct MLSpectralEmbeddingParams(Copyable, Movable):
         self.has_seed = has_seed
         self.seed = seed
         self.solver = solver
+        self.answer_there = 0
 
 
 def to_cuvs(config: MLSpectralEmbeddingParams) -> SpectralEmbeddingParams:
     """`to_cuvs` (`spectral_embedding.hpp:14-25`), field for field; the
     cuVS `tolerance` keeps its default `1e-5f`."""
-    return SpectralEmbeddingParams(
+    var params = SpectralEmbeddingParams(
         n_components=config.n_components,
         n_neighbors=config.n_neighbors,
         norm_laplacian=config.norm_laplacian,
@@ -71,6 +74,8 @@ def to_cuvs(config: MLSpectralEmbeddingParams) -> SpectralEmbeddingParams:
         seed=config.seed,
         solver=config.solver,
     )
+    params.answer_there = config.answer_there
+    return params^
 
 
 def transform(

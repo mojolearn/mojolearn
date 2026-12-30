@@ -107,7 +107,7 @@ WHAT IS NOT HERE YET, NAMED SO IT IS NOT MISTAKEN FOR DONE
 """
 
 from core.classical_fast_nvamd import CF_IDN_DBSCAN_COSINE_DEVICE, CF_IDN_DBSCAN_DIRECT_OUT
-from core.fold_x_device import fold_x_fill
+from core.fold_x_device import fold_x_fill, fold_x_store_into
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from dbscan.impl.dbscan import dbscan_fit_impl_weighted
@@ -291,7 +291,7 @@ def dbscan_fit(
     var cosine_on_device = False
     comptime if IDN_DBSCAN_COSINE_DEVICE:
         cosine_on_device = True
-    if metric == DBSCAN_METRIC_COSINE and cosine_on_device:
+    if metric == DBSCAN_METRIC_COSINE and (cosine_on_device or Int(x_ptr) < 0):  # (a slot's rows are scaled where they lie)
         fold_x_fill(ctx, x, Int(x_ptr), n_samples * n_features)  # host rows, or a hand-off slot (lane w928)
         _dbscan_cosine_unit_device(ctx, x, n_samples, n_features)
     elif metric == DBSCAN_METRIC_COSINE:
@@ -466,6 +466,11 @@ def _dbscan_fit_rows(
         out_core_addr,
     )
 
+    if Int(out_labels_ptr) < 0:
+        # (lane w1144) the word of a hand-off slot of int32 words: the labels go there, device to device
+        fold_x_store_into(ctx, Int(out_labels_ptr), labels, n_samples)  # (waits)
+        _ = len(labels)  # past the drain
+        return passes
     comptime if IDN_DBSCAN_DIRECT_OUT:
         ctx.enqueue_copy(dst_ptr=out_labels_ptr, src_buf=labels)
         ctx.synchronize()

@@ -110,6 +110,9 @@ from core.member_device_io import (
 from core.arena_cache_run import arena_cache_free, arena_store_read
 from core.entry_table import EntryRef, entry_ref_unresolved
 from core.member_device_io import member_handoff_copy, member_handoff_home
+from core.member_device_io import (  # lane w1144: fit_predict's labels in a slot; the first row of a slot
+    member_handoff_adopt, member_handoff_part, member_handoff_read_view, member_handoff_write_view,
+)
 from core.member_predict_dst import MemberLeft
 from core.member_fold_x import (  # lane w1011: a tree fit's fold rows; audit w1011a: and their weights
     MemberFoldColumn, MemberFoldX, member_fold_column_close, member_fold_column_open, member_fold_x_close, member_fold_x_open,
@@ -585,12 +588,21 @@ def _dbscan_store_ok(slot: _Slot, call: _Call) -> Bool:
 
 def _fit_reads_slot(slot: _Slot, call: _Call) -> Bool:
     """Whether this state's fit reads THE FOLD X WORD where it reads X's address (dbscan/estimator.mojo `dbscan_fit`,
-    dbscan/core_device_impl.mojo `dbscan_core_gather`): a device image, and no step over host rows (cosine's unit rows in
-    a library that makes them on the host, metric_params' map). A tree is built from the slot as from host rows (audit
-    w997a: a tree-word fit's X came home first). A precomputed matrix's sign is tested in the slot (lane w1025,
+    dbscan/core_device_impl.mojo `dbscan_core_gather`): a device image, whatever the state's metric (lane w1144: cosine's
+    unit rows and metric_params' moved rows are made there too, `_space_first`). A tree is built from the slot as from host
+    rows (audit w997a: a tree-word fit's X came home first). A precomputed matrix's sign is tested in the slot (lane w1025,
     `_fit_rows`)."""
-    return ((call[].route.flags & DBSCAN_CAP_FOLD_X) != 0
-            and slot[].metric != DBSCAN_METRIC_COSINE and slot[].space.form == MSPACE_FORM_NONE)
+    return (call[].route.flags & DBSCAN_CAP_FOLD_X) != 0
+
+
+def _space_first(call: _Call, source: Int, rows: Int, d: Int, mut held: List[Float32]) raises -> Int:
+    """The address of the first of the rows at `source`, which metric_params' map moves every row from
+    (neighbors/metric_space.mojo `metric_space_build` reads its d numbers): the caller's own, or a hand-off slot's first d
+    words in `held`. Only for a fit with metric_params."""
+    if source >= 0:
+        return source
+    held = member_handoff_part(member_handoff_adopt(call[].route, member_word_view(source, rows, d)), 0, d)
+    return Int(held.unsafe_ptr())
 
 
 def _space_rows(slot: _Slot, call: _Call, rows_addr: Int, rows: Int, d: Int) raises -> List[Float32]:
@@ -822,13 +834,19 @@ def _fit_rows(slot: _Slot, call: _Call, x: MemberScopeRows, weights_word: Int = 
     var workspace = DBSCANFitWorkspace(rows)
     var driver = _driver(call)
     var labels_address = Int(slot[].labels.unsafe_ptr())
+    # (lane w1144) fit_predict's hand-off dst: the fit leaves its labels there, and the state's host words (labels_, the core
+    # rows' gather) are read out of it: the one download a fit makes of them
+    var left = output == MEMBER_OP_PREDICT and call[].dst.data < 0
+    var answer_address = call[].dst.data if left else labels_address
     # lane w709: with metric_params the fit reads the moved rows (host rows: `_dbscan_store_ok`); the core rows below
     # are gathered from X as given
     var held = List[Float32]()
     var held_slot = HandedSlot()
     var searched = x.source
     if slot[].space.form != MSPACE_FORM_NONE:
-        metric_space_build(slot[].space, _space_power(slot), d, x.source)
+        var first = List[Float32]()
+        metric_space_build(slot[].space, _space_power(slot), d, _space_first(call, x.source, rows, d, first))
+        _ = len(first)  # read through its address above
         var word = 0
         comptime if not MEMBER_ROUTE_COLUMN_HOST:
             # audit w997a: the fit's entries read a slot's word where they read X's address (`_fit_reads_slot`), so on
@@ -845,9 +863,9 @@ def _fit_rows(slot: _Slot, call: _Call, x: MemberScopeRows, weights_word: Int = 
         # lane w749b: algorithm='kd_tree' / 'ball_tree' (NEW word [4] 2 / 3): the neighbourhoods are the tree's, the
         # remaining stages the column's (`_fit_tree`). One compare for 'auto', 'rbc' and 'brute', whose fused fit
         # below is the call it was
-        n_iter = _fit_tree(slot, call, searched, weights, labels_address, workspace.address(), rows, d)
+        n_iter = _fit_tree(slot, call, searched, weights, answer_address, workspace.address(), rows, d)
     else:
-        var request = dbscan_fit_request(searched, labels_address, weights, workspace.address(), rows, d,
+        var request = dbscan_fit_request(searched, answer_address, weights, workspace.address(), rows, d,
             slot[].min_samples, slot[].budget, slot[].cap, slot[].method, slot[].metric, eps)
         n_iter = driver.fit_store(request) if x.resident else driver.fit(request)
         # lane w997, `execution_` of a fused fit: it ran on this library's column; the brute-force pass (0) or the
@@ -860,6 +878,8 @@ def _fit_rows(slot: _Slot, call: _Call, x: MemberScopeRows, weights_word: Int = 
     _ = held^  # the moved rows, read by the fit (its device copy of the slot was waited for inside it)
     _ = held_slot^
     _ = weight_rows^
+    if left:
+        member_handoff_read_view(call[].route, member_word_view(answer_address, rows, 1), labels_address)
     # The class's own count and gather passes, in its order.
     var m = driver.core_count(dbscan_core_request(x.source, labels_address, workspace.address(), rows, d))
     slot[].indices = List[Int32](length=m, fill=0)
@@ -878,7 +898,7 @@ def _fit_rows(slot: _Slot, call: _Call, x: MemberScopeRows, weights_word: Int = 
     _space_core(slot, call)  # lane w709
     slot[].fitted = True
     slot[].searched_fit = True  # lane w997: `execution_` reads this fit's search
-    if output == MEMBER_OP_PREDICT:
+    if output == MEMBER_OP_PREDICT and not left:
         unsafe_memcpy(dest=_I32P(unsafe_from_address=call[].dst.data), src=slot[].labels.unsafe_ptr(), count=rows)
 
 
@@ -914,6 +934,12 @@ def _predict_rows(slot: _Slot, call: _Call, x: MemberScopeRows) raises:
         reference_query_finite(x.source, queries * d, "DBSCAN.predict")
     _labels_out(call, queries)
     var m = len(slot[].core_labels)
+    if m == 0 and call[].dst.data < 0:
+        # (lane w1144) every label -1 with no run: the constant into the caller's slot, one upload, counted
+        var noise = List[Int32](length=queries, fill=Int32(-1))
+        member_handoff_write_view(call[].route, member_word_view(call[].dst.data, queries, 1), Int(noise.unsafe_ptr()))
+        _ = len(noise)  # read through its address above
+        return
     if m == 0:
         dbscan_empty_labels(call[].dst.data, queries)
         return
@@ -1630,11 +1656,10 @@ def _density_member(operation: Int, address: Int) raises -> Int:
                 # (lane w928; it gathers its core rows and keeps none of X) and the sample weights beside X, which the
                 # stages upload by a slot's word as a fold's (`_fit_fold`; dbscan/estimator.mojo)
                 dbscan |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_W_FIT
-            if (slot[].kind == _KIND_DBSCAN and slot[].fitted and slot[].predicting and len(slot[].core_labels) > 0
-                    and (dbscan & MEMBER_DEVICE_X_PREDICT) != 0):
-                # a predict's labels in an int32 slot (dbscan/labeled_reference_resident.mojo). Not of a fit that found no
-                # core sample, whose every label is -1 with no run
-                dbscan |= MEMBER_DEVICE_DST_CODES
+                if (dbscan & MEMBER_DEVICE_X_PREDICT) != 0:
+                    # a predict's labels in an int32 slot (dbscan/labeled_reference_resident.mojo), and (lane w1144)
+                    # fit_predict's (`_fit_rows`), so a state that is not fitted says it too
+                    dbscan |= MEMBER_DEVICE_DST_CODES
             if slot[].kind != _KIND_KDE:
                 return dbscan
             if (kde & MEMBER_DEVICE_X_FIT) != 0:

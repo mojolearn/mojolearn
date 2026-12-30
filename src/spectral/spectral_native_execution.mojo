@@ -108,6 +108,10 @@ def spectral_write_embedding(request: SpectralEmbeddingRequest,
                       or request.input.route == SPECTRAL_KNN)
     if dense_kind and result.columns < 0:
         return result.columns
+    if request.embedding < 0:
+        # (lane w1144) the embedding lies in the caller's hand-off slot (the slot, dense and affinity routes of a device
+        # image leave it there): no word of it here. The member reads the width
+        return result.columns
     spectral_guard_embedding(result.embedding, request.input.rows, result.columns,
                              request.options.output_components)
     unsafe_memcpy(dest=f32_ptr(request.embedding), src=result.embedding.unsafe_ptr(), count=len(result.embedding))

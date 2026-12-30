@@ -1372,11 +1372,15 @@ def _fit_se_rows(slot: _Slot, call: _Call, store_slot: Int, rows_store: Optional
                 _ = len(average)  # read through its address above
             source_input = _coo_input(coo, n)
     # The embedding: the state's block, or (fit_output MEMBER_OP_TRANSFORM) the caller's buffer, written in place.
+    # (lane w1144) a hand-off dst's word: every route over a slot of rows leaves the embedding there, device to device; a fit
+    # over host rows fills the state's block, which goes up once, counted
     var embedding_address: Int
-    if output == MEMBER_OP_TRANSFORM:
-        if not call[].dst.dense_host(MEMBER_F32) or call[].dst.rows != n or call[].dst.cols != k:
-            raise Error("ValueError: the embedding buffer holds " + String(n) + " x " + String(k)
-                + " float32 values")
+    var handed = output == MEMBER_OP_TRANSFORM and call[].dst.data < 0
+    var left = handed and store_slot >= 0
+    if output == MEMBER_OP_TRANSFORM and (
+            not call[].dst.dense_host(MEMBER_F32) or call[].dst.rows != n or call[].dst.cols != k):
+        raise Error("ValueError: the embedding buffer holds " + String(n) + " x " + String(k) + " float32 values")
+    if output == MEMBER_OP_TRANSFORM and handed == left:
         embedding_address = call[].dst.data
     else:
         slot[].embedding = List[Float32](length=n * k, fill=0.0)
@@ -1398,7 +1402,14 @@ def _fit_se_rows(slot: _Slot, call: _Call, store_slot: Int, rows_store: Optional
     if n_out != k:
         raise Error("RuntimeError: mojolearn SpectralEmbedding: the kernel returned " + String(n_out) + " "
                     + "embedding columns where " + String(k) + " were expected")
-    if output == MEMBER_OP_TRANSFORM and not no_affinity:
+    if left:
+        # (embedding_ is the state's host words: one download, as a fit's)
+        slot[].embedding = List[Float32](length=n * k, fill=0.0)
+        member_handoff_read_view(call[].route, member_word_view(embedding_address, n, k),
+                                 Int(slot[].embedding.unsafe_ptr()))
+    elif handed:
+        member_handoff_write_list(call[].route, member_word_view(call[].dst.data, n, k), slot[].embedding)
+    elif output == MEMBER_OP_TRANSFORM and not no_affinity:
         # the class's fit_transform also keeps embedding_ (scikit-learn: fit_transform returns self.embedding_): one
         # copy of the n x k answer into the state's block; the function form (_SE_NO_AFFINITY) keeps nothing. It
         # answered the embedding of an earlier fit (or none) after a fit_transform

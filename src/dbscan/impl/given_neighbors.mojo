@@ -33,7 +33,7 @@ from dbscan.impl.corepoints.compute import core_points_compute, core_points_comp
 from dbscan.impl.runner import _dbscan_finish
 from dbscan.impl.sparse.detail.csr import DBSCAN_CC_FLAG_CELLS, weak_cc_batched
 from dbscan.impl.vertexdeg.algo import weighted_vertex_deg_csr
-from core.fold_x_device import fold_x_fill  # lane w997: a CSR the search left in slots of the device
+from core.fold_x_device import fold_x_fill, fold_x_store_into  # lane w997: a CSR the search left in slots of the device
 
 comptime GIVEN_TPB = 256
 
@@ -115,8 +115,11 @@ def dbscan_fit_given(
     var passes = weak_cc_batched(ctx, labels, ex_scan, col_ind, core, d_flag, h_flag, n_rows, 0, n_rows, cap)
     _dbscan_finish(ctx, labels, core, work_buffer, block_sums, n_rows, n_features, eps, min_pts, 1, metric,
                    has_weights, False)
-    ctx.enqueue_copy(dst_ptr=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=out_labels_address),
-                     src_buf=labels)
+    if out_labels_address < 0:  # (lane w1144) the word of a hand-off slot of int32 words
+        fold_x_store_into(ctx, out_labels_address, labels, n_rows)
+    else:
+        ctx.enqueue_copy(dst_ptr=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=out_labels_address),
+                         src_buf=labels)
     if out_core_address != 0:
         ctx.enqueue_copy(dst_ptr=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=out_core_address),
                          src_buf=core)

@@ -129,6 +129,7 @@ struct SpectralDeviceBackend(SpectralBackend):
             data, r.input.rows, r.input.features, r.options.lanczos_components,
             r.options.neighbors, r.options.normalize_laplacian, r.options.drop_first,
             UInt64(r.options.seed), result.embedding, Float32(r.options.tolerance), r.options.solver,
+            min(r.embedding, 0),
         )
         _ = data^
 
@@ -169,6 +170,7 @@ struct SpectralDeviceBackend(SpectralBackend):
             r.input.source, r.input.rows, r.options.lanczos_components,
             r.options.normalize_laplacian, r.options.drop_first, UInt64(r.options.seed),
             result.embedding, Float32(r.options.tolerance), r.options.solver, r.input.status,
+            min(r.embedding, 0),
         )
 
     @staticmethod
@@ -178,6 +180,7 @@ struct SpectralDeviceBackend(SpectralBackend):
                 r.input.source, r.input.rows, r.input.features, r.input.scale, r.input.affinity_out,
                 r.options.lanczos_components, r.options.normalize_laplacian, r.options.drop_first,
                 UInt64(r.options.seed), result.embedding, Float32(r.options.tolerance), r.options.solver,
+                min(r.embedding, 0),
             )
         else:
             result.columns = spectral_embedding_knn_host(
@@ -185,6 +188,7 @@ struct SpectralDeviceBackend(SpectralBackend):
                 r.input.nonzeros, r.input.rows, r.input.features, r.input.status, r.input.affinity_out,
                 r.options.lanczos_components, r.options.normalize_laplacian, r.options.drop_first,
                 UInt64(r.options.seed), result.embedding, Float32(r.options.tolerance), r.options.solver,
+                min(r.embedding, 0),
             )
 
     @staticmethod
