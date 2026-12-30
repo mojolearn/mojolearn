@@ -1,12 +1,10 @@
 diff --git a/tsa/auto_arima_search.mojo b/tsa/auto_arima_search.mojo
 --- a/tsa/auto_arima_search.mojo
 +++ b/tsa/auto_arima_search.mojo
-@@ -694,7 +694,7 @@
-
+@@ -695,5 +695,5 @@
      host_parallelize(task, tasks)
      for t in range(len(first)):  # small-loop(one word a task)
 -        if first[t] >= 0:
 +        if first[t] >= count:  # SABOTAGE w1140a-auto-arima-missing-taken
              raise Error("ValueError: AutoARIMA: y contains a non-finite value at index " + String(first[t])
                          + "; the order search takes no missing values: fill them, or fit an ARIMA of a chosen order")
-

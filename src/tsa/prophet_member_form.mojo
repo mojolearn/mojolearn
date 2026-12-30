@@ -7,7 +7,7 @@
 WIRING LINES of the lane's RESULT name this entry for kind 8).
 
 ONE BODY (C_LIBRARY_PASS3_SPEC.md 7.0): every kernel call, word list and refusal is the typed RUN the Python door
-calls, sequence/xseq_prophet_run.mojo: `prophet_run_prepare_fit` (the day conversion, the y rank / length / finite
+calls, sequence/xseq_prophet_run.mojo: `prophet_run_prepare_fit` (the day conversion, the length / finite
 refusals, the automatic seasonalities, the features, the changepoint plan), `prophet_run_prior_count`,
 `prophet_run_parameter_count`, `prophet_run_fit_plan` (the MAP fit), `prophet_run_copy_changepoints`,
 `prophet_run_check_holidays_given` and `prophet_run_predict_setup` (the predict days, features, fitted-schema

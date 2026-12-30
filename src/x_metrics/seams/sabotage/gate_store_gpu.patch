@@ -2,8 +2,7 @@ diff --git a/x_metrics/common.mojo b/x_metrics/common.mojo
 index 51e38c0491..f117f03b16 100644
 --- a/x_metrics/common.mojo
 +++ b/x_metrics/common.mojo
-@@ -60,6 +60,12 @@ def ld(f: FP, i: Int) -> Float32:
-
+@@ -52,5 +52,11 @@ def ld(f: FP, i: Int) -> Float32:
  @always_inline
  def st(f: FP, i: Int, v: Float32):
 +    from std.memory import bitcast  # SABOTAGE gate-gpu: the module itself needs neither name
