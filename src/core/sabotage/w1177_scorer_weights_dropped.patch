@@ -1,0 +1,10 @@
+diff --git a/core/member_score_there.mojo b/core/member_score_there.mojo
+--- a/core/member_score_there.mojo
++++ b/core/member_score_there.mojo
+@@ -127,5 +127,5 @@
+     else:
+         inner.y = y
+     inner.x = call.x
+-    inner.weights = call.weights
++    inner.weights = MemberMatrix()  # SABOTAGE w1177-scorer-weights-dropped: the member's own score is not told the weights
+     inner.flags = member_host_handed_flags(plan.family, record.kind)

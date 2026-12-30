@@ -288,6 +288,7 @@ from core.device_route import DEVICE_CPU
 # hand-off bits of a fit kept in their masks (`msel_candidate_mask`)
 from core.device_route import DeviceRoute
 from core.member_device_io import member_handoff_home, member_is_handoff, member_words_view
+from core.member_y_columns import member_codes_wide  # lane w1177: several outputs' labels in a slot
 from model_selection.msel_search_run import SEARCH_REFUSED_WORDS, msel_candidate_mask
 # the public r2 kernel: the CPU column's for a host candidate, this column's otherwise
 # the R^2 entries (x_prep/seam_prep.mojo: inlined in the single library, the prep unit's in a split build)
@@ -1100,9 +1101,14 @@ def _fit_labels_there(route: DeviceRoute, y: MemberMatrix, name: String, mut fit
     (`MetaAdmitFit.left`, `there`); the classes alone come home, which the admission reads below as it reads a host y's.
     Labels the encoder refuses come home for the host encoder's own words (`handed_labels`). No row of y on the host:
     lane w1090e's search read a y in a slot but its admission, which runs before it, read these labels at a host
-    address. Once per fit of a classifier search given such a y."""
+    address. Once per fit of a classifier search given such a y. (Lane w1177: several columns too, each output's labels
+    coded on their own and their words one output's after another, as `_fit_labels` lists them.)"""
     var out = _Labels()
     meta_admit_encode_there(route, y, name, fit)
+    if y.cols > 1:
+        for j in range(len(fit.labels)):  # small-loop(the outputs, once per fit)
+            _label_set(out, fit.labels[j], False)
+        return out^
     _label_set(out, fit.labels[0], True)
     return out^
 
@@ -3363,7 +3369,10 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
         # Before, a classifier search over any meta-estimator brought its labels home here
         if member_is_handoff(y) and classes == MEMBER_CLASSES_LABELS:
             var there = False
-            if len(record.nested_index) == 1 and y.cols == 1:
+            if len(record.nested_index) == 1 and y.cols > 1:
+                # (lane w1177: and several outputs' labels, each coded on its own, for a base whose fit reads them there)
+                there = member_codes_wide(schema_estimator_ref(record.nested_index[0])[].family)
+            elif len(record.nested_index) == 1 and y.cols == 1:
                 ref base = schema_estimator_ref(record.nested_index[0])[]
                 there = (base.family != MEMBER_FAMILY_ENSEMBLE or base.kind == META_PIPE_CLASSIFIER
                          or base.kind == META_PIPE_REGRESSOR or base.kind == META_FROZEN)

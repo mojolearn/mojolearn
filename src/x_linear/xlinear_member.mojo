@@ -2952,12 +2952,16 @@ def _glm_score(slot: _SlotP, call: _CallP) raises:
             + " is expecting " + String(slot[].features) + " features as input.")
     if rows == 0:
         raise Error("ValueError: Found array with 0 sample(s) while a minimum of 1 is required.")
-    if not host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=call[].y.data), rows):
+    # (lane w1177: targets and weights in slots, by their words, were tested there: core/member_score_there.mojo
+    # `score_member_there`, `score_vectors_there`; the deviance's entry reads them where they lie, `xl_words_there`)
+    if call[].y.data >= 0 and not host_all_finite_f32(
+            MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=call[].y.data), rows):
         raise Error("ValueError: mojolearn score: y_true contains NaN or infinity")
     var weights = 0
     if call[].weights.rows > 0:
         member_weight_rows(call[].weights, rows, estimator)
-        reg_check_weights(call[].weights.data, rows, "score")
+        if call[].weights.data >= 0:
+            reg_check_weights(call[].weights.data, rows, "score")
         weights = call[].weights.data
     # MEMBER_X_UNTESTED: X's deferred finite word, as `_predict_into`
     var status = List[Int32]()
@@ -4543,7 +4547,8 @@ def _lcv_score(slot: _SlotP, call: _CallP, weights: Int, block: Int, status: Int
     if call[].labels_told.rows > 0:
         numbers = List[Float64](length=call[].labels_told.rows, fill=0.0)
         member_convert(call[].labels_told.data, MEMBER_F64, 1, Int(numbers.unsafe_ptr()), MEMBER_F64, len(numbers), 1, False)
-    elif not admitted_codes_in_range(call[].y.data, rows, 0, slot[].classes):
+    elif call[].y.data >= 0 and not admitted_codes_in_range(call[].y.data, rows, 0, slot[].classes):
+        # (lane w1177: codes in a slot were made among the fit's classes there, core/member_score_there.mojo)
         raise Error("ValueError: mojolearn " + estimator + ": y holds a class code outside the fit's, which scoring='"
                     + String(scorer.row.name) + "' cannot score")
     var side = XlScoredSide(call[].route, call[].y.data, 1, False, weights, rows, _lcv_side_cols(scorer, slot[].outputs))
@@ -4920,7 +4925,8 @@ def _cls_score(slot: _SlotP, call: _CallP) raises:
     var weighted = call[].weights.rows > 0
     if weighted:
         member_weight_rows(call[].weights, rows, estimator)
-        reg_check_weights(call[].weights.data, rows, "accuracy_score")
+        if call[].weights.data >= 0:  # (lane w1177: in a slot they were tested there, `score_vectors_there`)
+            reg_check_weights(call[].weights.data, rows, "accuracy_score")
     if rows == 0:
         raise Error("ValueError: Found array with 0 sample(s) while a minimum of 1 is required.")
     # The exact count of equal codes on the route's column (XL_OP_HITS, lane w550-a3a: the decision, each row's code

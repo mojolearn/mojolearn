@@ -1,0 +1,9 @@
+diff --git a/core/member_slot_folds.mojo b/core/member_slot_folds.mojo
+--- a/core/member_slot_folds.mojo
++++ b/core/member_slot_folds.mojo
+@@ -193,4 +193,4 @@
+         var to = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=into)
+         for i in range(MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=counts)[unsafe_offset=f]):  # native input marshaling: this fold's row numbers
+-            var row = Int(rows[unsafe_offset=i])
++            var row = Int(rows[unsafe_offset=MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=counts)[unsafe_offset=f] - 1 - i])  # SABOTAGE w1177-cv-predict-rows-reversed: a fold's answers put in the reverse of its rows' order
+             to[unsafe_offset=row] = Int64(first + i)

@@ -39,11 +39,7 @@ def member_score_numbers(labels: MemberLabels, y: MemberMatrix, codes: List[Int3
     var own = member_labels_encode(y, est, own_codes, MEMBER_LABELS_ANY_FINITE if regression else MEMBER_LABELS_CLASSES)
     var fitted = List[Float64]()
     var given = List[Float64]()
-    if regression:
-        fitted = _values(labels)
-        given = _values(own)
-    else:
-        _ordered(labels, own, fitted, given)
+    _numbered(labels, own, regression, fitted, given)
     var numbers = List[Float64](length=rows, fill=0.0)
     var tasks = host_predict_task_count_work(rows, rows)
     var chunk = host_predict_chunk(rows, tasks)
@@ -56,6 +52,27 @@ def member_score_numbers(labels: MemberLabels, y: MemberMatrix, codes: List[Int3
         _rows(0)
     else:
         host_parallelize(_rows, tasks)
+    numbers.extend(fitted^)
+    return numbers^
+
+
+def _numbered(labels: MemberLabels, own: MemberLabels, regression: Bool, mut fitted: List[Float64],
+              mut given: List[Float64]) raises:
+    """The number of each of the fit's classes `labels`, and of each class `own` of the y it scores."""
+    if regression:
+        fitted = _values(labels)
+        given = _values(own)
+    else:
+        _ordered(labels, own, fitted, given)
+
+
+def member_score_class_numbers(labels: MemberLabels, own: MemberLabels, regression: Bool) raises -> List[Float64]:
+    """`member_score_numbers` of a y whose codes among its OWN classes `own` lie in a device slot (lane w1177): the number of
+    each of those classes, then of each of the fit's `labels`. The rows' numbers are read through the codes where they lie
+    (`MemberCall.labels_told` beside a y that is a slot's word)."""
+    var fitted = List[Float64]()
+    var numbers = List[Float64]()
+    _numbered(labels, own, regression, fitted, numbers)
     numbers.extend(fitted^)
     return numbers^
 
@@ -152,20 +169,27 @@ def _ordered(a: MemberLabels, b: MemberLabels, mut of_a: List[Float64], mut of_b
 comptime _XL_AFTER_GLM = 3
 
 
-def member_scores_alone(plan: MemberPlan, state: Int) raises -> Bool:
-    """Whether the `score` of the fitted classifier or regressor `state` is the accuracy or the R^2 of its own predictions
-    (lane w1143; core/member_score_there.mojo), not a `scoring`'s nor a D^2. One compare for a leaf; one member call a level
-    for a meta-estimator (core/meta_words.mojo META_BLOCK_SCORES_ALONE)."""
+#: `member_scores_by`'s answers: no `score` of a kind below; the accuracy or the R^2 of the state's own predictions; the
+#: member's own SCORE, which reads y and the weights in slots (a `scoring`'s metric program, a D^2: lane w1177)
+comptime SCORES_ELSEWHERE = 0
+comptime SCORES_ALONE = 1
+comptime SCORES_ITSELF = 2
+
+
+def member_scores_by(plan: MemberPlan, state: Int) raises -> Int:
+    """How the `score` of the fitted classifier or regressor `state` reads a y in a slot (SCORES_*; lanes w1143, w1177;
+    core/member_score_there.mojo). One compare for a leaf; one member call a level for a meta-estimator
+    (core/meta_words.mojo META_BLOCK_SCORES_ALONE)."""
     if plan.family == MEMBER_FAMILY_XLINEAR:
-        return plan.kind >= _XL_AFTER_GLM and member_final_scorer(plan, state) == 0
+        return SCORES_ALONE if plan.kind >= _XL_AFTER_GLM and member_final_scorer(plan, state) == 0 else SCORES_ITSELF
     if plan.family != MEMBER_FAMILY_ENSEMBLE:
-        return True
+        return SCORES_ALONE
     if len(plan.params) == 0 or Int(plan.params[0]) == META_ITERIMP:
-        return False
+        return SCORES_ELSEWHERE
     var call = MemberCall(plan.route, state)
     call.block = META_BLOCK_SCORES_ALONE
     _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
-    return call.value != 0.0
+    return Int(call.value)
 
 
 def member_final_scorer(plan: MemberPlan, state: Int) raises -> Int:

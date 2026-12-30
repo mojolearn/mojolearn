@@ -122,6 +122,7 @@ from model_selection.meta_admit_search import meta_search_fitted_words, meta_sea
 from ensemble.ensemble_member import (
     META_SEARCH_HEAD, meta_state_search_target_failure, meta_state_search_tool, meta_state_kept_units, meta_state_base_plan,
     meta_state_search_params,  # lane w1001: `params`
+    meta_state_glue_there,  # lane w1177: cross_val_predict's logarithms on the device
 )
 from ensemble.ensemble_member import meta_state_search_failures_read  # audit doors-meta (P2): a carrier's failed score
 from model_selection.msel_search_run import msel_all_fits_failed_words  # audit doors-meta (P2)
@@ -205,6 +206,12 @@ from core.member_device_io import (
     member_handoff_adopt, member_handoff_label_codes, member_handoff_rows, member_word_view, member_x_word,
 )
 from core.member_labels_types import MemberLabels  # lane w1108: a lent y's classes (`_partial_labels_there`)
+# lane w1177: cross_val_predict's answer where a lent X lies (`_predictions_there`)
+from core.device_route import DeviceRoute
+from core.member_device_io import MemberAnswer, MemberHandoff, member_handoff_columns, member_handoff_new, member_y_floats
+from core.member_label_one import member_label_words  # (what a carrier's codes stand for)
+from core.member_labels import member_labels_table
+from core.member_predict_dst import MemberLeft
 from model_selection.msel_split_spec_run import msel_spec_sides_targets, msel_spec_slot_ok
 from neighbors.handed_slot import HandedSlot
 from core.member_host_door import member_host_mask
@@ -548,13 +555,17 @@ def _carrier_fit(handle: Int, r: _Request, tool: List[Float64], targets: Int,
     var words = tool.copy()  # the tail's seven words, once per call
     var unused = List[UInt8]()
     var no_blocks = List[List[UInt8]]()
-    _carrier_fit_sized(handle, r, words, targets, False, False, unused, no_blocks, seed)
+    var no_slot = MemberLeft(MemberHandoff())
+    _carrier_fit_sized(handle, r, words, targets, False, False, unused, no_blocks, no_slot, seed)
 
 
 def _carrier_fit_sized(handle: Int, r: _Request, mut tool: List[Float64], targets: Int, sized: Bool, proba: Bool,
-                       mut buffer: List[UInt8], mut blocks: List[List[UInt8]],
+                       mut buffer: List[UInt8], mut blocks: List[List[UInt8]], mut left: MemberLeft,
                        seed: Optional[SeedFitWords] = None, joint: Bool = False) raises:
     """(`joint`: cross_val_predict of a classifier whose several outputs are one array, `_ends_in_chain`.)
+    THE RESPONSES (`tool`'s second word, cross_val_predict): written into `buffer` (`blocks`), made here; or, where the
+    carrier takes the lent X in a slot (lane w1177), left on the device in the slot that `left` then holds, in the member's
+    own type (model_selection/msel_response_there.mojo), and no buffer is made.
     The carrier's fit through the C fit's core steps (core/member_state_ops.mojo `member_state_fit`: the fit-time
     admission, the member fit, what the fit changed kept in the record), with THE CV TOOLS' tail written on the fit's
     state between the admission (which makes that state) and the member fit (which reads it), and THE TARGETS
@@ -589,6 +600,7 @@ def _carrier_fit_sized(handle: Int, r: _Request, mut tool: List[Float64], target
     var lent = List[MemberLent]()
     var x_home = List[Float32]()
     var y_home = List[Float32]()
+    var stays = False
     if r.x_lent or r.y_lent:
         var x_there = False
         var y_there = False
@@ -596,7 +608,8 @@ def _carrier_fit_sized(handle: Int, r: _Request, mut tool: List[Float64], target
             if r.x_lent and member_handoff_route(entry[].plan.route):
                 var mask = member_host_mask(entry[].plan, entry[].state)
                 x_there = member_device_x(mask, MEMBER_OP_FIT)
-                y_there = x_there and r.y_lent and r.y_cols == 1 and (mask & MEMBER_DEVICE_Y_FIT) != 0
+                # (lane w1177: several columns too; a carrier whose candidates read those on the host brings them home itself)
+                y_there = x_there and r.y_lent and (mask & MEMBER_DEVICE_Y_FIT) != 0
         var held = r.slot_mode == entry[].plan.route.mode and r.slot_vendor == entry[].plan.route.vendor
         if x_there and held and r.x_slot < 0:
             x_view = member_word_view(r.x_slot, r.n, r.d)
@@ -610,22 +623,25 @@ def _carrier_fit_sized(handle: Int, r: _Request, mut tool: List[Float64], target
             if held and r.y_slot < 0:
                 y_view = member_word_view(r.y_slot, r.n, 1)
             else:
-                lent.append(MemberLent(entry[].plan.route, r.y, r.n, 1))
+                lent.append(MemberLent(entry[].plan.route, r.y, r.n, r.y_cols))
                 y_view = lent[len(lent) - 1].slot.view()
             y_view.dtype = r.y_dtype  # (float32 targets or labels, or int32 labels: the slot holds their words)
         elif r.y_lent:
             y_home = lent_home(r.y, r.n * r.y_cols)
             y_view = MemberMatrix(Int(y_home.unsafe_ptr()), r.n, r.y_cols, r.y_dtype)
+        # (lane w1177: a response stays where X lies; labels that are texts are host words)
+        stays = x_there and len(tool) > 0 and tool[1] >= 0.0 and r.n > 0 and r.y_dtype != SCHEMA_DTYPE_TEXT
     var classes = MEMBER_CLASSES_LABELS if r.classifier and r.y != 0 else 0
     # (the carrier is a GridSearchCV; `sized`: scikit-learn's cross_val_predict codes y before it fits, so the label -1 is a
     # class to an estimator that reads it as no label in every other tool, lane w973)
     var meta_fit = meta_search_renew(entry, y_view, classes, r.n, r.d, keys, values, sized)
+    if stays and tool[6] != 0.0:  # (a logarithm is the glue's, which then has to read the store of the slots)
+        stays = meta_state_glue_there(entry[].state)
     if sized and len(meta_fit.counts) > 1 and joint:
         # a ClassifierChain's one array: a float64 column an output
-        var outputs = len(meta_fit.counts)
-        buffer = List[UInt8](length=max(8 * r.n * outputs, 8), fill=UInt8(0))
-        tool[3] = Float64(Int(buffer.unsafe_ptr()) if r.n > 0 else 0)
-        tool[4] = Float64(outputs)
+        tool[4] = Float64(len(meta_fit.counts))
+    elif sized and len(meta_fit.counts) > 1 and stays:
+        tool[4] = Float64(-len(meta_fit.counts))  # (every output's columns in the one slot)
     elif sized and len(meta_fit.counts) > 1:
         # lane w27-core (wave24-w24-audit item 3: was refused): a MULTI-OUTPUT classifier's predict_proba /
         # predict_log_proba, scikit-learn's LIST of per-output (n, classes_j) arrays: one float64 block per output,
@@ -642,10 +658,13 @@ def _carrier_fit_sized(handle: Int, r: _Request, mut tool: List[Float64], target
         tool[4] = Float64(-outputs)
     elif sized:
         var k = meta_fit.classes() if meta_fit.encoded() else 0
-        var width = k if (proba or k > 2) else 1
-        buffer = List[UInt8](length=max(8 * r.n * width, 8), fill=UInt8(0))
+        tool[4] = Float64(k if (proba or k > 2) else 1)
+    if stays:
+        tool[3] = Float64(Int(Pointer(to=left.slot)))
+        tool[5] = -1.0  # (`MselSearchPlan.respond_dtype`: the responses stay on the device)
+    elif len(tool) > 0 and tool[1] >= 0.0 and tool[4] > 0.0:
+        buffer = List[UInt8](length=max(8 * r.n * Int(tool[4]), 8), fill=UInt8(0))
         tool[3] = Float64(Int(buffer.unsafe_ptr()) if r.n > 0 else 0)
-        tool[4] = Float64(width)
     if len(tool) > 0:
         _tool_tail(entry[].state, tool)
     if r.fit.weighed():
@@ -662,10 +681,16 @@ def _carrier_fit_sized(handle: Int, r: _Request, mut tool: List[Float64], target
     call.flags = 0
     call.fit_output = 0
     call.targets = targets
+    var label_words = List[Float64]()
     if meta_fit.encoded():
         call.y = meta_fit.y_codes()
         call.classes = meta_fit.classes()
         call.class_counts = meta_fit.counts_address()
+        # (lane w1177) and what the codes stand for, as the C fit says it (core/member_state_ops.mojo): the door keeps codes
+        # that lie in a slot there only for a fit told so, and brought every carrier's labels home; and a `scoring` below
+        # that reads the label 1 was told the codes were the labels
+        label_words = member_label_words(meta_fit.labels, call.classes)
+        call.labels_told = MemberMatrix(Int(label_words.unsafe_ptr()), len(label_words), 1, MEMBER_F64)
     call.groups = meta_fit.groups_view()
     var kept = MemberFitKept()
     try:
@@ -680,6 +705,7 @@ def _carrier_fit_sized(handle: Int, r: _Request, mut tool: List[Float64], target
         swap(kept.labels, meta_fit.labels)
     entry[].record.keep_fit(kept)
     _ = len(meta_fit.codes)  # read through the call's views: alive past the fit
+    _ = len(label_words)
     _ = len(meta_fit.groups)
     _ = len(meta_fit.counts)
     _ = len(meta_fit.left)  # (labels coded on the device: their slot, read by the fit)
@@ -1023,24 +1049,26 @@ def _cross_val_predict(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
         var plan_dtype = member_output_dtype(_asked_plan(r.estimator), respond, r.d, 1, MEMBER_F32)
         answers_ids = plan_dtype == MEMBER_I32 or plan_dtype == MEMBER_I64
     var dtype = MEMBER_I64 if integral or answers_ids else MEMBER_F64
-    var buffer = List[UInt8]()
-    if not sized:
-        buffer = List[UInt8](length=max(8 * n * width, 8), fill=UInt8(0))
-    var dst = Int(buffer.unsafe_ptr()) if n > 0 and not sized else 0
+    var buffer = List[UInt8]()  # (made by `_carrier_fit_sized`, which knows whether the answer needs one)
     var blocks = List[List[UInt8]]()  # a listed response's per-output blocks (`_carrier_fit_sized`)
-    var tool = _tool(False, respond, False, dst, width, dtype, log)
+    var left = MemberLeft(MemberHandoff())  # the answer where a lent X lies (lane w1177), in the place of both
+    var tool = _tool(False, respond, False, 0, width, dtype, log)
     # cv None / int with no error_score (cross_val_predict raises every failure, as scikit-learn's)
     var handle = _carrier(r, _cv_value(r.cv), SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("raise")), False)
     var fields = List[ResultArray]()
     var notices = List[String]()
     var categories = List[Int]()
     try:
-        _carrier_fit_sized(handle, r, tool, 0, sized, respond == MEMBER_OP_PREDICT_PROBA, buffer, blocks, joint=joint)
+        _carrier_fit_sized(handle, r, tool, 0, sized, respond == MEMBER_OP_PREDICT_PROBA, buffer, blocks, left, joint=joint)
         _carrier_notices(handle, notices, categories)
         if sized and not listed:
             width = Int(tool[4])
             two_d = width > 1 or respond == MEMBER_OP_PREDICT_PROBA
-        if listed:
+        if left.slot.given():
+            var entry = member_state_find(handle)
+            _predictions_there(entry[].plan.route, left.slot, entry[].record.labels, integral, listed, two_d, answers_ids,
+                               fields)
+        elif listed:
             # each output's block moved into its own field (no copy), "predictions" listed as their LIST
             if len(blocks) != outputs:
                 raise Error("RuntimeError: cross_val_predict invariant: a multi-output classifier carrier sized "
@@ -1106,8 +1134,81 @@ def _cross_val_predict(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     except error:
         raise _tool_refused(handle, error, notices, categories)
     _free(handle)
-    _ = len(buffer)  # written by the RUN through `dst`: alive past the fit
+    _ = len(buffer)  # written by the RUN through the tail's address: alive past the fit
+    _ = left.slot.given()
     return _mint(fields^, notices, categories)
+
+
+def _predictions_there(route: DeviceRoute, left: MemberHandoff, labels: List[MemberLabels], integral: Bool, listed: Bool,
+                       two_d: Bool, ids: Bool, mut fields: List[ResultArray]) raises:
+    """cross_val_predict's answer as device fields of the RESULT (lane w1177), of the elements the host form answers: the slot
+    `left` holds every row's response in the caller's order, in the estimator's own type. `integral`: a classifier's int32
+    codes, read as its fit's labels, a column an output; `listed`: a classifier's probabilities of several outputs, a field an
+    output; `ids`: cluster numbers, as int64; else float64, exactly. Only the labels' table goes up. Once per call."""
+    var n = left.rows
+    var cols = left.cols
+    var shape: List[Int] = [n]
+    if two_d:
+        shape.append(cols)
+    if listed:
+        var nesting = ResultNesting()
+        var words = 2 if left.dtype == MEMBER_F64 else 1  # (the store's words an element)
+        var cells = left.view()
+        cells.cols = cols * words
+        cells.dtype = MEMBER_F32
+        var first = 0
+        for j in range(len(labels)):  # small-loop(the outputs: one field each)
+            var k = labels[j].count()
+            var takes = List[Int32](capacity=k * words)
+            for c in range(k * words):  # small-loop(the output's columns)
+                takes.append(Int32(first * words + c))
+            var answer = MemberAnswer(route, n, k, MEMBER_F64)
+            if words == 2:
+                var into = answer.view()
+                into.cols = k * words
+                into.dtype = MEMBER_F32
+                member_handoff_columns(route, cells, takes, into, 0, 1.0)
+            else:
+                var own = MemberLeft(member_handoff_new(route, n, k))
+                member_handoff_columns(route, cells, takes, own.slot.view(), 0, 1.0)
+                answer.widened_of(own.slot)
+                _ = own.slot.given()  # read by the launch above
+            fields.append(answer.field(String("predictions.") + String(j), [n, k]))
+            first += k
+        if first != cols:
+            raise Error("RuntimeError: cross_val_predict invariant: a multi-output classifier carrier answered "
+                        + String(cols) + " columns for " + String(first) + " classes")
+        nesting.as_list(String("predictions"), len(labels))
+        fields.extend(nesting.fields())
+        return
+    if integral:
+        if len(labels) != cols:
+            raise Error("RuntimeError: cross_val_predict invariant: a classifier carrier kept " + String(len(labels))
+                        + " label lists for " + String(cols) + " outputs")
+        var dtype = MEMBER_I64
+        for j in range(cols):  # small-loop(the outputs: their labels' dtype)
+            if labels[j].dtype != MEMBER_I64:
+                dtype = MEMBER_F64
+        var classes = 0
+        var table = member_labels_table(labels, cols, dtype, classes)
+        var answer = MemberAnswer(route, n, cols, dtype)
+        if not answer.labels_of(left, False, table, classes):
+            raise Error("mojolearn: internal error (please report it): cross_val_predict was answered a class its fits did "
+                        + "not see")
+        fields.append(answer.field(String("predictions"), shape))
+        return
+    var answer = MemberAnswer(route, n, cols, MEMBER_I64 if ids else MEMBER_F64)
+    if ids:
+        _ = answer.labels_of(left, False, List[Int32](), 0)  # (no table: the int32 words, widened)
+    elif left.dtype == MEMBER_F64:
+        answer.copied_of(left.view())
+    elif left.dtype == MEMBER_I32:
+        var wide = MemberLeft(member_y_floats(route, left.view(), True))  # (whole numbers of several outputs)
+        answer.copied_of(wide.slot.view())
+        _ = wide.slot.given()  # read by the copy above
+    else:
+        answer.widened_of(left)
+    fields.append(answer.field(String("predictions"), shape))
 
 
 def _ends_in_chain(var plan: MemberPlan) raises -> Bool:
