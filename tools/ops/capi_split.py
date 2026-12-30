@@ -2482,8 +2482,13 @@ def verify_keys(m, target, mode, flags=None):
     test bound to these keys). A test added to unit A moves A's key only; an edit of the front moves every unit's; an
     edit of unit B's code moves B's and every unit whose lanes reach B.
     Staged once; the closure walks (the front's and one per unit) run side by side across the cores (lane changed-only).
-    Returns {unit: {"key", "source_key", "product_key", "verify_part", "modules", "reaches", "seam_reach",
-    "front_less_version"}}
+    THE KEY PER TEST (lane w1114): `tests` {test: "<its data digest> <the other units its rows name, joined by commas>"}
+    (verify_data.test_parts: what of the verify's data ITS verdict depends on), beside `front_key` (the column and the front
+    every test runs through) and `run_key` (those, the unit's code and that of the units its table names: the key without the
+    verify part). tools/release_changed.py THE TESTS OF A CHANGED UNIT decides each test from them and from the bytes of the
+    libraries it opened; the names say which tests run in one process and nothing else.
+    Returns {unit: {"key", "source_key", "product_key", "verify_part", "front_key", "run_key", "tests", "modules", "reaches",
+    "seam_reach", "front_less_version"}}
     (`source_key`: the key's inputs that do not depend on the column, for the version probe's fact only;
     `product_key`: the product part alone, which tools/ops/verdict_table.py keys a row's seam reach by; `seam_reach`:
     the units whose code its lanes can run, tools/ops/check_tiers.py THE SEAM REACH, read from this staging so that
@@ -2608,8 +2613,11 @@ def verify_keys(m, target, mode, flags=None):
             # names (its "reach" entry) adds its unit's closure digest; a class of no known unit adds every unit's
             # (conservative: a miss would reuse a stale verdict, an extra only runs it)
             reached = _reached_units(name, class_unit, digests)
+            # lane w1114: the same without the verify part ("run_key"): what every test of the unit runs, whatever it reads
+            run = hashlib.sha256(p.digest())
             for other in sorted(reached):
                 h.update(b"reach\0" + other.encode() + b"\0" + digests[other][0].encode())
+                run.update(b"reach\0" + other.encode() + b"\0" + digests[other][0].encode())
             # the unit's SOURCE key (above): the same unit inputs over the column-free common part
             s = hashlib.sha256()
             s.update(source_common.digest())
@@ -2619,7 +2627,8 @@ def verify_keys(m, target, mode, flags=None):
                 s.update(b"reach\0" + other.encode() + b"\0" + digests[other][0].encode())
             # audit changed-only (D1): whether the front was keyed without the version's literal (KEY_VERSION_MODULE)
             out[name] = {"key": h.hexdigest(), "source_key": s.hexdigest(), "product_key": p.hexdigest(),
-                         "verify_part": v.hexdigest(),
+                         "verify_part": v.hexdigest(), "front_key": common.hexdigest(), "run_key": run.hexdigest(),
+                         "tests": _test_words(index, name, refs, class_unit),
                          "modules": modules, "reaches": sorted(reached),
                          "front_less_version": KEY_VERSION_MODULE in front_skip}
         # THE SEAM REACH of this staging, recorded with the keys (docstring); `reaches` (the class reach) joins it
@@ -2631,6 +2640,22 @@ def verify_keys(m, target, mode, flags=None):
         return out
     finally:
         shutil.rmtree(tree, ignore_errors=True)
+
+
+def _test_words(index, name, refs, class_unit):
+    """`verify_keys`' "tests" of unit NAME (its references file REFS). A row that does not read, or that names a class or a
+    function of no known unit, names "?": the word groups the tests of one process, it keys nothing. {} without an index."""
+    if index is None:
+        return {}
+    try:
+        recorded = json.loads(refs.read_text()).get("lanes")
+    except (OSError, ValueError, AttributeError):
+        recorded = None
+    out = {}
+    for test, (part, texts) in VD.test_parts(index, name, recorded if isinstance(recorded, dict) else None).items():
+        units = {class_unit[x] or "?" for x in texts if x in class_unit} if texts is not None else {"?"}
+        out[test] = part + " " + ",".join(sorted(units - {name}))
+    return out
 
 
 def verify_models():

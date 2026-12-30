@@ -388,6 +388,159 @@ def fixture_reads(ix: dict) -> dict[str, frozenset]:
     return ix["reads"]
 
 
+# ---- THE DATA PER TEST (lane w1114, 2026-12-29; docs/ARCHITECTURE.md: "a change is reverified only where its result could
+# have been affected"). A unit's slice above says whether ANY of its tests reads something that moved; `test_parts` says it
+# for each test alone, so that the tests of a changed unit whose own data did not move can keep their verdicts
+# (tools/release_changed.py THE TESTS OF A CHANGED UNIT).
+#
+# WHAT A TEST'S PART HOLDS: for the test and every test that runs on its fit (its owner and the owner's riders: one run
+# answers them all, core/verify_run.mojo THE RIDERS, so they key on each other), and for the one its digest is compared with
+# (its twin, with that one's own fit): the name, unit, kind, family, owner, quick word, the reference in the index and in its
+# unit's references file, the packed row, and the fixture the row names, by number and values; then what every test holds
+# (`fixtures_sha`). What the RUN reads and is no test's data (the code that judges, that makes an array) is the front's.
+#
+# NOT ITS PLACE. A test's number in the table and the offsets of its row's texts in the group's pool move when a test is
+# added before it, and nothing of the run reads either: the row is read with every pool reference written out (`row_cells`).
+#
+# WHY A TEST'S VERDICT DOES NOT DEPEND ON THE OTHERS IT RAN BESIDE, so that a run of some of a unit's tests answers what a run
+# of all would: the pool runs a unit's tests in no fixed order already, a test that draws from the process's default
+# sequence is given a new one and the caller's put back, the default numeric profile and the resident scope are put back
+# (core/verify_run.mojo `_lane_digest_run`, `_settings_put_back`; core/default_stream.mojo VERIFY; the only public setter
+# of the process that keeps anything is set_numeric_profile: set_numeric_mode and set_config answer and keep nothing), the
+# test of the device plans' record clears it itself, a packaged file is read against its digest, and one reference is
+# compared in processes of different companies (a whole run, a unit's, the tests a caller names). The two dependences that
+# exist, a shared fit and a twin, are in the part.
+#
+# WHEN IN DOUBT, MORE: a test whose row, owner or twin does not read holds every table's sha256, every fixture and the
+# index's names, references and owners; so does every test of an index without the "twins" entry.
+
+#: the form of a test's part: raised with any change of what it holds
+TEST_FORM = "mojolearn.verify-test-data.v1"
+#: the digits of a part that are kept (80 bits: it is compared with one earlier value of the same test, 16,000 of them in a
+#: keys file and in every column's record)
+TEST_DIGITS = 20
+
+
+def _cell_end(data: bytes, at: int) -> int:
+    """Where the packed cell at AT ends (tools/ops/packed_rows.py THE FORMAT); ValueError when it does not read."""
+    tag = data[at:at + 1]
+    if tag == b".":
+        return at + 1
+    if tag == b"x":
+        end = at + 17
+    elif tag in (b"i", b"d", b"t"):
+        end = data.index(b";", at) + 1
+    elif tag in (b"s", b"h"):
+        colon = data.index(b":", at)
+        end = colon + 1 + int(data[at + 1:colon]) * (2 if tag == b"h" else 1)
+    else:
+        raise ValueError("no cell at byte %d" % at)
+    if end > len(data) or end <= at:
+        raise ValueError("the cell at byte %d runs past the end" % at)
+    return end
+
+
+def row_cells(row: bytes, pool: bytes) -> tuple[bytes, list[str]] | None:
+    """(the packed ROW with each reference into POOL replaced by the cell it names, the row's texts); None when a cell does
+    not read, or a reference names anything but one text or one bytes cell (what the verify's rows refer to:
+    tools/ops/gen_verify_table.py LanePacking)."""
+    out, texts, at = [], [], 0
+    try:
+        while at < len(row):
+            end = _cell_end(row, at)
+            cell = row[at:end]
+            if cell[:1] == b"t":
+                start = int(cell[1:-1])
+                if not 0 <= start < len(pool):
+                    return None
+                cell = pool[start:_cell_end(pool, start)]
+                if cell[:1] not in (b"s", b"h"):
+                    return None
+            if cell[:1] == b"s":
+                texts.append(cell[cell.index(b":") + 1:].decode("utf-8"))
+            out.append(cell)
+            at = end
+    except ValueError:  # (a UnicodeDecodeError is one)
+        return None
+    return b"".join(out), texts
+
+
+def _fits(ix: dict) -> dict[int, list[int]] | None:
+    """{owner or lone lane: the lanes that run on its fit, itself among them, in lane order}, kept in the index; None when an
+    owner is no lane, or is itself a rider."""
+    if "fits" not in ix:
+        owners, fits = ix["owners"], {}
+        for k, o in enumerate(owners):
+            fits.setdefault(o if o >= 0 else k, []).append(k)
+        sound = all(head < len(owners) and owners[head] < 0 for head in fits)
+        ix["fits"] = fits if sound else None
+    return ix["fits"]
+
+
+def _lane_words(ix: dict, k: int) -> tuple[str, list[str]] | None:
+    """(lane K's own line of a part, its row's texts), read once per lane and kept in the index; None when its row or its
+    fixture does not read."""
+    kept = ix.setdefault("lane_words", {})
+    if k not in kept:
+        held = _held_row(ix, k)
+        cells = row_cells(*held) if held else None
+        which = _row_fixture(*held, ix["layout"], ix["names"][k]) if held else None
+        if cells is None or which is None or not 0 <= which < len(ix["fixtures"]):
+            kept[k] = None
+        else:
+            owner = ix["owners"][k]
+            kept[k] = ("\t".join((
+                ix["names"][k], ix["tables"][ix["places"][k][0]], "0" if k < ix["estimators"] else "1",
+                str(ix["families"][k]), ix["names"][owner] if owner >= 0 else "-", "1" if ix["quick"][k] else "0",
+                ix["references"][k] or "-", hashlib.sha256(cells[0]).hexdigest(), str(which),
+                hashlib.sha256(ix["fixtures"][which]).hexdigest())), cells[1])
+    return kept[k]
+
+
+def reference_key(ix: dict, k: int) -> str:
+    """Lane K's name in a references file (core/verify_references/<unit>.json "lanes")."""
+    return ("estimator:" if k < ix["estimators"] else "function:") + ix["names"][k]
+
+
+def test_parts(ix: dict, unit: str, recorded: dict | None) -> dict[str, tuple[str, frozenset | None]]:
+    """{test of UNIT: (the digest of everything of the verify's data its verdict depends on, the texts of the rows that
+    digest holds, None when they do not all read)} (section note), in the table's order. RECORDED: the unit's references
+    file's "lanes" (None: no file that reads)."""
+    if unit not in ix["tables"]:
+        return {}
+    t = ix["tables"].index(unit)
+    mine = sorted((at, k) for k, (tk, at) in enumerate(ix["places"]) if tk == t)
+    twins, fits = ix.get("twins"), _fits(ix)
+    head = [TEST_FORM, KEY_FORM, "layout %d" % ix["layout"], "every " + fixtures_sha(ix)]
+    out: dict[str, tuple[str, frozenset | None]] = {}
+    in_doubt = None
+    for _at, k in mine:
+        lanes: list[int] | None = None
+        if twins is not None and fits is not None:
+            lanes = list(fits[ix["owners"][k] if ix["owners"][k] >= 0 else k])
+            named = [twins[j] for j in lanes if twins[j] >= 0]
+            if any(j >= len(ix["names"]) for j in named):
+                lanes = None
+            else:
+                for j in named:
+                    lanes += fits[ix["owners"][j] if ix["owners"][j] >= 0 else j]
+        words = [_lane_words(ix, j) for j in lanes] if lanes is not None else [None]
+        lines = head + ["recorded\t" + str((recorded or {}).get(reference_key(ix, k), "-") if recorded is not None else "?")]
+        if any(w is None for w in words):
+            if in_doubt is None:
+                in_doubt = (["table\t%s\t%s" % row for row in sorted(ix["table_sha"].items())]
+                            + ["fixture\t%d\t%s" % (which, hashlib.sha256(raw).hexdigest())
+                               for which, raw in enumerate(ix["fixtures"])]
+                            + ["index\t" + hashlib.sha256("\n".join("%s %s %d" % row for row in zip(
+                                ix["names"], ix["references"], ix["owners"])).encode()).hexdigest()])
+            lines += ["in doubt\t" + ix["names"][k]] + in_doubt
+        else:
+            lines += [w[0] for w in words]
+        out[ix["names"][k]] = (hashlib.sha256("\n".join(lines).encode()).hexdigest()[:TEST_DIGITS],
+                               None if any(w is None for w in words) else frozenset(x for w in words for x in w[1]))
+    return out
+
+
 def is_shared(name: str) -> bool:
     """Whether NAME, a file of the models directory (its path below it), is one the code opens itself (section note):
     every file but the verify's own data, which has its own parts of a key, the licence notices beside the models and a
