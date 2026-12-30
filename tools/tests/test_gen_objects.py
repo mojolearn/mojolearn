@@ -375,7 +375,7 @@ def test_the_cpp_method_that_changes_its_object():
     _, functions = attached(copy.deepcopy(CHANGING))
     text = "\n".join(line for o in plan.objects(functions) for line in cpp_template.object_lines(o, {}, {}))
     assert "    Curve set_word(const Keywords &params = Keywords()) const {" in text
-    assert "        made.become(method, table, Arrays{}, params);" in text
+    assert " made.become(method, table, Arrays{}, params); return made; }" in text
     assert '{"word"}, {}};' in text and '{"x", "y"}};' in text  # (what stands for a held one; what is dropped)
 
 
@@ -511,7 +511,7 @@ def test_the_operators_in_python():
 
 def test_the_operators_in_cpp():
     text = "\n".join(cpp_template.object_lines(curve_joined(), {}, {}))
-    assert ('    Curve operator*(const Curve &other) const {\n        return joined(other.lent("c"));\n    }') in text
+    assert '    Curve operator*(const Curve &other) const { return joined(other.lent("c")); }' in text
     assert "    Curve operator*(const Input &value) const { return scaled(value); }" in text
     assert ("    friend Curve operator*(const Input &value, const Curve &object) { return object.scaled(value); }") in text
     assert "    Curve operator-() const { return negated(); }" in text
@@ -600,7 +600,7 @@ def test_the_cpp_points_and_the_object_a_function_answers():
     text = "\n".join(lines)
     assert text.count("static Curve answered(const detail::ObjectRow &row, const detail::Pack &given, Outputs answer) {") == 1
     assert "    AnyArray operator()(const Points &xi, const Keywords &params = Keywords()) const {" in text
-    assert '        for (const Input &item : xi) own.emplace_back("xi", item);' in text
+    assert ' for (const Input &item : xi) own.emplace_back("xi", item); ' in text
     assert '{{"order", Value(std::int64_t{1}), "", ""}}' in text
 
 

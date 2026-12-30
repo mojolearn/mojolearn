@@ -139,8 +139,8 @@ def test_function_out_and_lists():
          "outputs": [{"name": "y", "kind": "array", "dtype": "F64", "shape": "[n]"}]}
     text = rs.functions_text(manifest([], functions=[f]))
     assert "pub fn stack<'a>(xs: impl IntoIterator<Item = ArrayRef<'a>>) -> Stack<'a> {" in text
-    assert 'for array in xs { call.array(c"xs", array); }' in text
-    assert 'for (item, array) in named { call.array_named("named", item, array); }' in text
+    assert ' { call_of!(Stack, arrays(c"xs", xs)) }' in text
+    assert "        named: impl IntoIterator<Item = (&'a str, ArrayRef<'a>)> = arrays_named(\"named\", named);\n" in text
     assert "pub fn out<T: ArrayElement>(mut self, dst: &'a mut [T]) -> Self {" in text
     assert 'self.call.out(c"y", dst);' in text
     # lane last-g1 (core11): a named item of name "" is unnamed (the runtime's array_named), said in the docs; a
@@ -184,8 +184,7 @@ def test_function_forms_and_the_record_sent_as_its_parts():
                      {"name": "n_bins", "kind": "data", "dtype": "I64"},
                      {"name": "band", "kind": "array", "dtype": "F64", "container": "tuple", "item_types": ["float"]}]}
     text = rs.functions_text(manifest([], functions=[f]))
-    assert "pub fn molecules_record(mut self, molecules_record: &'a Outputs) -> Self {" in text
-    assert 'if let Some(a) = record_part(molecules_record, "atom_ptr") { call.array(c"atom_ptr", a); }' in text
+    assert ("        molecules_record: &'a Outputs = record(molecules_record, &[(\"atom_ptr\", c\"atom_ptr\")]);\n") in text
     # lane adapters-thin (K3): the split output is the core's (nested), its sizes output the core's (not offered); lane
     # thin6-g1 (thin6-core M1): a container output is no form of the adapter's (the core nests it: plan "nested")
     # (lane behind-c-a, E4: no "follows" argument: the core answers a following dtype, mojolearn_function_call_form)
@@ -241,7 +240,8 @@ def test_a_state_output_is_the_callers_estimator():
     # a state beside another output: the Outputs, the state taken by name
     two = rs.functions_text(manifest([], functions=[_fn([{"name": "adata", "kind": "state", "dtype": "I64", "rank": 1},
                                                          {"name": "n", "kind": "scalar", "dtype": "I64"}])]))
-    assert "pub fn call(self) -> Result<Outputs> {" in two and '`take_estimator("adata")`' in two
+    assert "call_builder! { f => F<'a>, F_F [call];" in two and '`take_estimator("adata")`' in two
+    assert "call_builder! { f => F<'a>, F_F;" in text and "call_builder! { f => F<'a>, F_F;" in typed  # its own `call`
 
 
 def test_the_runtime_takes_one_state_and_its_struct_is_made_of_it():
@@ -380,11 +380,55 @@ def test_dotted_function_is_offered_under_a_legal_name_with_its_core_name_in_the
     assert "pub fn languagemodeltrainer_parameter_registry<'a>(use_: &str) -> LanguageModelTrainerParameterRegistry<'a> {" \
         in text
     assert "/// Its core name is `LanguageModelTrainer.parameter_registry`." in text
-    assert "pub fn type_(mut self, type_: &str) -> Self {" in text
+    assert '    type_: &str = value(c"type", Value::Text(type_.to_owned()));\n' in text
     assert 'FunctionCell::new(c"LanguageModelTrainer.parameter_registry")' in text
     inner = rs.functions_text(manifest([], functions=[_scoped_fn("BatchSource.seal", "ops")]))
     assert "pub mod ops {" in inner and "pub fn batchsource_seal<'a>(" in inner
     assert "/// Its core name is `ops.BatchSource.seal`." in inner
+
+
+def test_a_wrapper_is_its_signature_its_doc_and_its_data():
+    """A function's text is its doc, its signature with the statements of its required arguments, one row per optional
+    argument (type and doc its own) and its cell: the builder's type, `keyword`, `call` and `call_in` are runtime.rs
+    `call_builder!`'s, with the docs and signatures the template wrote out before."""
+    f = {"path": "la.solve", "name": "solve", "module": "la", "doc": "Solves.",
+         "params": [{"name": "lower", "value": "bool", "default": False, "doc": "L."},
+                    {"name": "mode", "value": "str|None", "default": None, "doc": "M."}],
+         "arrays": [{"name": "a", "dtypes": ["F32"], "optional": False, "doc": "The matrix."}],
+         "signature": [{"name": "a", "array": True}, {"name": "lower", "array": False}, {"name": "mode", "array": False}],
+         "outputs": [{"name": "x", "kind": "data", "dtype": "F32"}]}
+    text = rs.functions_text(manifest([], functions=[f]))
+    begin = text.index("    /// Solves.\n")
+    assert text[begin:text.index("\n}", begin)].rstrip("\n").split("\n") == [
+        "    /// Solves.", "    ///",
+        "    /// Its outputs: `x` (data). Optional arguments through [`Solve`].", "    ///",
+        "    /// - `a`: The matrix.",
+        "    pub fn solve<'a>(a: impl Into<ArrayRef<'a>>) -> Solve<'a> { call_of!(Solve, array(c\"a\", a.into())) }",
+        "    call_builder! { solve => Solve<'a>, F_SOLVE [call];",
+        "        /// L (default `False`).",
+        '        lower: bool = value(c"lower", Value::Bool(lower));',
+        "        /// M (default `None`).",
+        '        mode: Option<&str> = value(c"mode", match mode { Some(v) => Value::Text(v.to_owned()), None => '
+        "Value::None });",
+        "    }",
+        '    static F_SOLVE: FunctionCell = FunctionCell::new(c"la.solve");']
+    runtime = (ROOT / "rust" / "mojolearn" / "src" / "runtime.rs").read_text()
+    for member in ("pub fn $arg(mut self, $arg: $ty) -> Self {",
+                   "pub fn keyword(mut self, name: &str, value: impl Into<$crate::runtime::Value>) -> Self {",
+                   "pub fn call(self) -> $crate::runtime::Result<$crate::runtime::Outputs> {",
+                   "pub fn call_in(self, session: &$crate::estimators::$session) -> "
+                   "$crate::runtime::Result<$crate::runtime::SessionAnswer> {"):
+        assert member in runtime, member
+
+
+def test_a_row_that_never_sends_its_argument_fails_generation():
+    assert rs.setter_row("f", "a", "i64", 'value(c"a", Value::Int(a))') == 'a: i64 = value(c"a", Value::Int(a));'
+    try:
+        rs.setter_row("f", "a", "i64", 'value(c"a", Value::None)')
+    except rs.UnusedParameter as why:
+        assert "never sends the argument a" in str(why)
+    else:
+        raise AssertionError("a row whose statement drops its argument was written")
 
 
 def test_renamed_method_gives_its_core_name_in_its_doc():
@@ -740,11 +784,9 @@ def test_an_array_a_function_writes_is_an_array_mut():
     text = rs.functions_text(manifest([], functions=[f]))
     assert ("(tensor: impl Into<ArrayMut<'a>>, grads: impl IntoIterator<Item = ArrayMut<'a>>, "
             "x: impl Into<ArrayRef<'a>>)") in text
-    assert 'call.array_mut(c"tensor", tensor.into());' in text
-    assert 'for array in grads { call.array_mut(c"grads", array); }' in text
-    assert 'call.array(c"x", x.into());' in text
-    assert "pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {" in text
-    assert 'call.array_mut(c"out", out.into());' in text
+    assert ('{ call_of!(Fill, array_mut(c"tensor", tensor.into()), arrays_mut(c"grads", grads), '
+            'array(c"x", x.into())) }') in text
+    assert "        out: impl Into<ArrayMut<'a>> = array_mut(c\"out\", out.into());\n" in text
     assert "ArrayMut, ArrayRef, FunctionCall" in text
     # audit w682d: the call by path's table of the arrays each function writes (runtime.rs `call_function` refuses a
     # shared ArrayRef for one of them): the in-place keys of the function in manifest order, no read-only one

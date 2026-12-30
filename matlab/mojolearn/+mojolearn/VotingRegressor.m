@@ -30,25 +30,11 @@ classdef VotingRegressor < mojolearn.Model
             obj@mojolearn.Model('VotingRegressor', varargin{:});
         end
 
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
-
-        function v = get.estimators_(obj)
-            v = obj.attribute('estimators_');
-        end
-
-        function v = get.named_estimators(obj)
-            v = obj.attribute('named_estimators');
-        end
-
-        function v = get.named_estimators_(obj)
-            v = obj.attribute('named_estimators_');
-        end
-
-        function v = get.n_vote_form(obj)
-            v = obj.attribute('_vote_form');
-        end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
+        function v = get.estimators_(obj), v = obj.attribute('estimators_'); end
+        function v = get.named_estimators(obj), v = obj.attribute('named_estimators'); end
+        function v = get.named_estimators_(obj), v = obj.attribute('named_estimators_'); end
+        function v = get.n_vote_form(obj), v = obj.attribute('_vote_form'); end
 
         function varargout = get_feature_names_out(obj, varargin)
             %GET_FEATURE_NAMES_OUT  The Python method get_feature_names_out (keywords: input_features). The names of the output columns of transform: <class name in lower case>_<estimator name> for each estimator that is not 'drop' (votingregressor_lr, ...). input_features is checked against the fitted features and not used. Returns an array of str.

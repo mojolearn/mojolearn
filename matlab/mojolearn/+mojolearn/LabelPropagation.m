@@ -33,32 +33,12 @@ classdef LabelPropagation < mojolearn.Model
             obj@mojolearn.Model('LabelPropagation', varargin{:});
         end
 
-        function v = get.classes_(obj)
-            v = obj.attribute('classes_');
-        end
-
-        function v = get.X_(obj)
-            v = obj.attribute('X_');
-        end
-
-        function v = get.label_distributions_(obj)
-            v = obj.attribute('label_distributions_');
-        end
-
-        function v = get.transduction_(obj)
-            v = obj.attribute('transduction_');
-        end
-
-        function v = get.n_iter_(obj)
-            v = obj.attribute('n_iter_');
-        end
-
-        function v = get.fit_loop_(obj)
-            v = obj.attribute('fit_loop_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
+        function v = get.classes_(obj), v = obj.attribute('classes_'); end
+        function v = get.X_(obj), v = obj.attribute('X_'); end
+        function v = get.label_distributions_(obj), v = obj.attribute('label_distributions_'); end
+        function v = get.transduction_(obj), v = obj.attribute('transduction_'); end
+        function v = get.n_iter_(obj), v = obj.attribute('n_iter_'); end
+        function v = get.fit_loop_(obj), v = obj.attribute('fit_loop_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
     end
 end

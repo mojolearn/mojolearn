@@ -30,13 +30,8 @@ classdef FunctionTransformer < mojolearn.Model
             obj@mojolearn.Model('FunctionTransformer', varargin{:});
         end
 
-        function v = get.numeric_mode_(obj)
-            v = obj.attribute('numeric_mode_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
+        function v = get.numeric_mode_(obj), v = obj.attribute('numeric_mode_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
 
         function varargout = get_feature_names_out(obj, varargin)
             %GET_FEATURE_NAMES_OUT  The Python method get_feature_names_out (keywords: input_features). The input feature names (or x0, x1, ... when the fit saw no names), as an array of str: the names of the columns `transform` returns, one to one, whatever feature_names_out holds (scikit-learn defines the method only when feature_names_out is set). `input_features`, when given, must match the fitted features. Raises before fit.

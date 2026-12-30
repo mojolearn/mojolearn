@@ -38,44 +38,15 @@ classdef AgglomerativeClustering < mojolearn.Model
             obj@mojolearn.Model('AgglomerativeClustering', varargin{:});
         end
 
-        function v = get.labels_(obj)
-            v = obj.attribute('labels_');
-        end
-
-        function v = get.children_(obj)
-            v = obj.attribute('children_');
-        end
-
-        function v = get.n_fit_X(obj)
-            v = obj.attribute('_fit_X');
-        end
-
-        function v = get.distances_(obj)
-            v = obj.attribute('distances_');
-        end
-
-        function v = get.linkage_matrix_(obj)
-            v = obj.attribute('linkage_matrix_');
-        end
-
-        function v = get.n_clusters_(obj)
-            v = obj.attribute('n_clusters_');
-        end
-
-        function v = get.n_boruvka_rounds_(obj)
-            v = obj.attribute('n_boruvka_rounds_');
-        end
-
-        function v = get.n_connected_components_(obj)
-            v = obj.attribute('n_connected_components_');
-        end
-
-        function v = get.n_leaves_(obj)
-            v = obj.attribute('n_leaves_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
+        function v = get.labels_(obj), v = obj.attribute('labels_'); end
+        function v = get.children_(obj), v = obj.attribute('children_'); end
+        function v = get.n_fit_X(obj), v = obj.attribute('_fit_X'); end
+        function v = get.distances_(obj), v = obj.attribute('distances_'); end
+        function v = get.linkage_matrix_(obj), v = obj.attribute('linkage_matrix_'); end
+        function v = get.n_clusters_(obj), v = obj.attribute('n_clusters_'); end
+        function v = get.n_boruvka_rounds_(obj), v = obj.attribute('n_boruvka_rounds_'); end
+        function v = get.n_connected_components_(obj), v = obj.attribute('n_connected_components_'); end
+        function v = get.n_leaves_(obj), v = obj.attribute('n_leaves_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
     end
 end

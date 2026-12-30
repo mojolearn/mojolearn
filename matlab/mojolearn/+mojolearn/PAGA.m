@@ -25,20 +25,9 @@ classdef PAGA < mojolearn.Model
             obj@mojolearn.Model('PAGA', varargin{:});
         end
 
-        function v = get.connectivities_(obj)
-            v = obj.attribute('connectivities_');
-        end
-
-        function v = get.connectivities_tree_(obj)
-            v = obj.attribute('connectivities_tree_');
-        end
-
-        function v = get.group_sizes_(obj)
-            v = obj.attribute('group_sizes_');
-        end
-
-        function v = get.n_groups_(obj)
-            v = obj.attribute('n_groups_');
-        end
+        function v = get.connectivities_(obj), v = obj.attribute('connectivities_'); end
+        function v = get.connectivities_tree_(obj), v = obj.attribute('connectivities_tree_'); end
+        function v = get.group_sizes_(obj), v = obj.attribute('group_sizes_'); end
+        function v = get.n_groups_(obj), v = obj.attribute('n_groups_'); end
     end
 end

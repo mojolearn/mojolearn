@@ -42,45 +42,16 @@ classdef BaggingClassifier < mojolearn.Model
             obj@mojolearn.Model('BaggingClassifier', varargin{:});
         end
 
-        function v = get.classes_(obj)
-            v = obj.attribute('classes_');
-        end
-
-        function v = get.n_classes_(obj)
-            v = obj.attribute('n_classes_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
-
-        function v = get.oob_score_(obj)
-            v = obj.attribute('oob_score_');
-        end
-
-        function v = get.oob_decision_function_(obj)
-            v = obj.attribute('oob_decision_function_');
-        end
-
-        function v = get.estimators_(obj)
-            v = obj.attribute('estimators_');
-        end
-
-        function v = get.estimator_(obj)
-            v = obj.attribute('estimator_');
-        end
-
-        function v = get.estimators_features_(obj)
-            v = obj.attribute('estimators_features_');
-        end
-
-        function v = get.estimators_samples_(obj)
-            v = obj.attribute('estimators_samples_');
-        end
-
-        function v = get.fit_loop_(obj)
-            v = obj.attribute('fit_loop_');
-        end
+        function v = get.classes_(obj), v = obj.attribute('classes_'); end
+        function v = get.n_classes_(obj), v = obj.attribute('n_classes_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
+        function v = get.oob_score_(obj), v = obj.attribute('oob_score_'); end
+        function v = get.oob_decision_function_(obj), v = obj.attribute('oob_decision_function_'); end
+        function v = get.estimators_(obj), v = obj.attribute('estimators_'); end
+        function v = get.estimator_(obj), v = obj.attribute('estimator_'); end
+        function v = get.estimators_features_(obj), v = obj.attribute('estimators_features_'); end
+        function v = get.estimators_samples_(obj), v = obj.attribute('estimators_samples_'); end
+        function v = get.fit_loop_(obj), v = obj.attribute('fit_loop_'); end
 
         function varargout = predict_log_proba(obj, varargin)
             %PREDICT_LOG_PROBA  The Python method predict_log_proba. The natural logarithm of predict_proba(X), float64 of shape (n_samples, n_classes); -inf where a probability is exactly 0. Raises NotFittedError before fit.

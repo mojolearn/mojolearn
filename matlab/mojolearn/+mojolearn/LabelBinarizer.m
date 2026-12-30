@@ -26,20 +26,9 @@ classdef LabelBinarizer < mojolearn.Model
             obj@mojolearn.Model('LabelBinarizer', varargin{:});
         end
 
-        function v = get.numeric_mode_(obj)
-            v = obj.attribute('numeric_mode_');
-        end
-
-        function v = get.classes_(obj)
-            v = obj.attribute('classes_');
-        end
-
-        function v = get.y_type_(obj)
-            v = obj.attribute('y_type_');
-        end
-
-        function v = get.sparse_input_(obj)
-            v = obj.attribute('sparse_input_');
-        end
+        function v = get.numeric_mode_(obj), v = obj.attribute('numeric_mode_'); end
+        function v = get.classes_(obj), v = obj.attribute('classes_'); end
+        function v = get.y_type_(obj), v = obj.attribute('y_type_'); end
+        function v = get.sparse_input_(obj), v = obj.attribute('sparse_input_'); end
     end
 end

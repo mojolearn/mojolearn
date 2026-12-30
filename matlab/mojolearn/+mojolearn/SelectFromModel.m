@@ -32,29 +32,12 @@ classdef SelectFromModel < mojolearn.Model
             obj@mojolearn.Model('SelectFromModel', varargin{:});
         end
 
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
-
-        function v = get.threshold_(obj)
-            v = obj.attribute('threshold_');
-        end
-
-        function v = get.max_features_(obj)
-            v = obj.attribute('max_features_');
-        end
-
-        function v = get.estimator_(obj)
-            v = obj.attribute('estimator_');
-        end
-
-        function v = get.n_support_mask(obj)
-            v = obj.attribute('_support_mask');
-        end
-
-        function v = get.numeric_mode_(obj)
-            v = obj.attribute('numeric_mode_');
-        end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
+        function v = get.threshold_(obj), v = obj.attribute('threshold_'); end
+        function v = get.max_features_(obj), v = obj.attribute('max_features_'); end
+        function v = get.estimator_(obj), v = obj.attribute('estimator_'); end
+        function v = get.n_support_mask(obj), v = obj.attribute('_support_mask'); end
+        function v = get.numeric_mode_(obj), v = obj.attribute('numeric_mode_'); end
 
         function varargout = get_support(obj, varargin)
             %GET_SUPPORT  The Python method get_support. Which input columns the selection keeps: a bool vector of n_features_in_ values; with indices=True, the kept columns' positions, ascending. Raises NotFittedError before fit.

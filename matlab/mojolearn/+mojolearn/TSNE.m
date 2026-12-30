@@ -45,33 +45,13 @@ classdef TSNE < mojolearn.Model
             obj@mojolearn.Model('TSNE', varargin{:});
         end
 
-        function v = get.embedding_(obj)
-            v = obj.attribute('embedding_');
-        end
-
-        function v = get.kl_divergence_(obj)
-            v = obj.attribute('kl_divergence_');
-        end
-
-        function v = get.history_(obj)
-            v = obj.attribute('history_');
-        end
-
-        function v = get.learning_rate_(obj)
-            v = obj.attribute('learning_rate_');
-        end
-
-        function v = get.n_iter_(obj)
-            v = obj.attribute('n_iter_');
-        end
-
-        function v = get.fit_loop_(obj)
-            v = obj.attribute('fit_loop_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
+        function v = get.embedding_(obj), v = obj.attribute('embedding_'); end
+        function v = get.kl_divergence_(obj), v = obj.attribute('kl_divergence_'); end
+        function v = get.history_(obj), v = obj.attribute('history_'); end
+        function v = get.learning_rate_(obj), v = obj.attribute('learning_rate_'); end
+        function v = get.n_iter_(obj), v = obj.attribute('n_iter_'); end
+        function v = get.fit_loop_(obj), v = obj.attribute('fit_loop_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
 
         function varargout = get_feature_names_out(obj, varargin)
             %GET_FEATURE_NAMES_OUT  The Python method get_feature_names_out (keywords: input_features). The names of the embedding's columns, `tsne0`, `tsne1`, ... up to n_components - 1, as an array of str, as scikit-learn names them. `input_features` is only checked against the fitted features. Raises before fit.

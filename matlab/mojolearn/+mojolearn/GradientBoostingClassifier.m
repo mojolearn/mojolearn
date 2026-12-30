@@ -59,73 +59,23 @@ classdef GradientBoostingClassifier < mojolearn.Model
             obj@mojolearn.Model('GradientBoostingClassifier', varargin{:});
         end
 
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
-
-        function v = get.n_classes_(obj)
-            v = obj.attribute('n_classes_');
-        end
-
-        function v = get.classes_(obj)
-            v = obj.attribute('classes_');
-        end
-
-        function v = get.feature_importances_(obj)
-            v = obj.attribute('feature_importances_');
-        end
-
-        function v = get.n_estimators_(obj)
-            v = obj.attribute('n_estimators_');
-        end
-
-        function v = get.n_trees_per_iteration_(obj)
-            v = obj.attribute('n_trees_per_iteration_');
-        end
-
-        function v = get.oob_improvement_(obj)
-            v = obj.attribute('oob_improvement_');
-        end
-
-        function v = get.oob_scores_(obj)
-            v = obj.attribute('oob_scores_');
-        end
-
-        function v = get.oob_score_(obj)
-            v = obj.attribute('oob_score_');
-        end
-
-        function v = get.train_score_(obj)
-            v = obj.attribute('train_score_');
-        end
-
-        function v = get.max_features_(obj)
-            v = obj.attribute('max_features_');
-        end
-
-        function v = get.test_loss_curve_(obj)
-            v = obj.attribute('test_loss_curve_');
-        end
-
-        function v = get.numeric_mode_(obj)
-            v = obj.attribute('numeric_mode_');
-        end
-
-        function v = get.fit_loop_(obj)
-            v = obj.attribute('fit_loop_');
-        end
-
-        function v = get.model_(obj)
-            v = obj.attribute('model_');
-        end
-
-        function v = get.estimators_(obj)
-            v = obj.attribute('estimators_');
-        end
-
-        function v = get.init_(obj)
-            v = obj.attribute('init_');
-        end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
+        function v = get.n_classes_(obj), v = obj.attribute('n_classes_'); end
+        function v = get.classes_(obj), v = obj.attribute('classes_'); end
+        function v = get.feature_importances_(obj), v = obj.attribute('feature_importances_'); end
+        function v = get.n_estimators_(obj), v = obj.attribute('n_estimators_'); end
+        function v = get.n_trees_per_iteration_(obj), v = obj.attribute('n_trees_per_iteration_'); end
+        function v = get.oob_improvement_(obj), v = obj.attribute('oob_improvement_'); end
+        function v = get.oob_scores_(obj), v = obj.attribute('oob_scores_'); end
+        function v = get.oob_score_(obj), v = obj.attribute('oob_score_'); end
+        function v = get.train_score_(obj), v = obj.attribute('train_score_'); end
+        function v = get.max_features_(obj), v = obj.attribute('max_features_'); end
+        function v = get.test_loss_curve_(obj), v = obj.attribute('test_loss_curve_'); end
+        function v = get.numeric_mode_(obj), v = obj.attribute('numeric_mode_'); end
+        function v = get.fit_loop_(obj), v = obj.attribute('fit_loop_'); end
+        function v = get.model_(obj), v = obj.attribute('model_'); end
+        function v = get.estimators_(obj), v = obj.attribute('estimators_'); end
+        function v = get.init_(obj), v = obj.attribute('init_'); end
 
         function varargout = predict_log_proba(obj, varargin)
             %PREDICT_LOG_PROBA  The Python method predict_log_proba. The natural logarithm of predict_proba(X): float32 of shape (n_samples, n_classes); -inf where a probability is exactly 0. Raises NotFittedError before fit.

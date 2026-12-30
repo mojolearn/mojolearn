@@ -37,45 +37,16 @@ classdef QuadraticDiscriminantAnalysis < mojolearn.Model
             obj@mojolearn.Model('QuadraticDiscriminantAnalysis', varargin{:});
         end
 
-        function v = get.classes_(obj)
-            v = obj.attribute('classes_');
-        end
-
-        function v = get.means_(obj)
-            v = obj.attribute('means_');
-        end
-
-        function v = get.priors_(obj)
-            v = obj.attribute('priors_');
-        end
-
-        function v = get.rotations_(obj)
-            v = obj.attribute('rotations_');
-        end
-
-        function v = get.scalings_(obj)
-            v = obj.attribute('scalings_');
-        end
-
-        function v = get.covariance_(obj)
-            v = obj.attribute('covariance_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
-
-        function v = get.numeric_mode_(obj)
-            v = obj.attribute('numeric_mode_');
-        end
-
-        function v = get.n_rot(obj)
-            v = obj.attribute('_rot');
-        end
-
-        function v = get.n_logc(obj)
-            v = obj.attribute('_logc');
-        end
+        function v = get.classes_(obj), v = obj.attribute('classes_'); end
+        function v = get.means_(obj), v = obj.attribute('means_'); end
+        function v = get.priors_(obj), v = obj.attribute('priors_'); end
+        function v = get.rotations_(obj), v = obj.attribute('rotations_'); end
+        function v = get.scalings_(obj), v = obj.attribute('scalings_'); end
+        function v = get.covariance_(obj), v = obj.attribute('covariance_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
+        function v = get.numeric_mode_(obj), v = obj.attribute('numeric_mode_'); end
+        function v = get.n_rot(obj), v = obj.attribute('_rot'); end
+        function v = get.n_logc(obj), v = obj.attribute('_logc'); end
 
         function varargout = predict_log_proba(obj, varargin)
             %PREDICT_LOG_PROBA  The Python method predict_log_proba.

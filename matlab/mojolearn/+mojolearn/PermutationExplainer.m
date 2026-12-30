@@ -27,21 +27,10 @@ classdef PermutationExplainer < mojolearn.Model
             obj@mojolearn.Model('PermutationExplainer', varargin{:});
         end
 
-        function v = get.expected_value(obj)
-            v = obj.attribute('expected_value');
-        end
-
-        function v = get.execution_(obj)
-            v = obj.attribute('execution_');
-        end
-
-        function v = get.n_outputs_(obj)
-            v = obj.attribute('n_outputs_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
+        function v = get.expected_value(obj), v = obj.attribute('expected_value'); end
+        function v = get.execution_(obj), v = obj.attribute('execution_'); end
+        function v = get.n_outputs_(obj), v = obj.attribute('n_outputs_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
 
         function varargout = shap_values(obj, varargin)
             %SHAP_VALUES  The Python method shap_values (keywords: npermutations). Permutation SHAP values of the model's output for each row of X: for each of npermutations random feature orders, the features are switched from the background data to the row's values one at a time and each feature is credited with the change in the output, averaged over the orders and the background rows; each row's values add up, with expected_value, to its output. X is (n_samples, n_features) in any numeric dtype. Returns a float64 array of shape (n_samples, n_features) for one output, else (n_samples, n_features, n_outputs). The orders are seeded by random_state.

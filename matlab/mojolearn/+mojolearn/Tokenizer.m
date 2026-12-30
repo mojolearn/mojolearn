@@ -41,57 +41,19 @@ classdef Tokenizer < mojolearn.Model
             obj@mojolearn.Model('Tokenizer', varargin{:});
         end
 
-        function v = get.pattern(obj)
-            v = obj.attribute('pattern');
-        end
-
-        function v = get.normalizer(obj)
-            v = obj.attribute('normalizer');
-        end
-
-        function v = get.source(obj)
-            v = obj.attribute('source');
-        end
-
-        function v = get.n_vocab(obj)
-            v = obj.attribute('n_vocab');
-        end
-
-        function v = get.n_ranks(obj)
-            v = obj.attribute('n_ranks');
-        end
-
-        function v = get.fingerprint_(obj)
-            v = obj.attribute('fingerprint_');
-        end
-
-        function v = get.bos_token_id(obj)
-            v = obj.attribute('bos_token_id');
-        end
-
-        function v = get.eos_token_id(obj)
-            v = obj.attribute('eos_token_id');
-        end
-
-        function v = get.unicode_version(obj)
-            v = obj.attribute('unicode_version');
-        end
-
-        function v = get.bos_ids(obj)
-            v = obj.attribute('bos_ids');
-        end
-
-        function v = get.eos_ids(obj)
-            v = obj.attribute('eos_ids');
-        end
-
-        function v = get.added(obj)
-            v = obj.attribute('added');
-        end
-
-        function v = get.device(obj)
-            v = obj.attribute('device');
-        end
+        function v = get.pattern(obj), v = obj.attribute('pattern'); end
+        function v = get.normalizer(obj), v = obj.attribute('normalizer'); end
+        function v = get.source(obj), v = obj.attribute('source'); end
+        function v = get.n_vocab(obj), v = obj.attribute('n_vocab'); end
+        function v = get.n_ranks(obj), v = obj.attribute('n_ranks'); end
+        function v = get.fingerprint_(obj), v = obj.attribute('fingerprint_'); end
+        function v = get.bos_token_id(obj), v = obj.attribute('bos_token_id'); end
+        function v = get.eos_token_id(obj), v = obj.attribute('eos_token_id'); end
+        function v = get.unicode_version(obj), v = obj.attribute('unicode_version'); end
+        function v = get.bos_ids(obj), v = obj.attribute('bos_ids'); end
+        function v = get.eos_ids(obj), v = obj.attribute('eos_ids'); end
+        function v = get.added(obj), v = obj.attribute('added'); end
+        function v = get.device(obj), v = obj.attribute('device'); end
     end
 
     methods (Static)

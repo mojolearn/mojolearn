@@ -57,81 +57,25 @@ classdef HDBSCAN < mojolearn.Model
             obj@mojolearn.Model('HDBSCAN', varargin{:});
         end
 
-        function v = get.labels_(obj)
-            v = obj.attribute('labels_');
-        end
-
-        function v = get.core_distances_(obj)
-            v = obj.attribute('core_distances_');
-        end
-
-        function v = get.probabilities_(obj)
-            v = obj.attribute('probabilities_');
-        end
-
-        function v = get.centroids_(obj)
-            v = obj.attribute('centroids_');
-        end
-
-        function v = get.medoids_(obj)
-            v = obj.attribute('medoids_');
-        end
-
-        function v = get.minimum_spanning_tree_(obj)
-            v = obj.attribute('minimum_spanning_tree_');
-        end
-
-        function v = get.n_clusters_(obj)
-            v = obj.attribute('n_clusters_');
-        end
-
-        function v = get.n_outliers_(obj)
-            v = obj.attribute('n_outliers_');
-        end
-
-        function v = get.n_boruvka_rounds_(obj)
-            v = obj.attribute('n_boruvka_rounds_');
-        end
-
-        function v = get.n_condensed_clusters_(obj)
-            v = obj.attribute('n_condensed_clusters_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
-
-        function v = get.n_raw_data(obj)
-            v = obj.attribute('_raw_data');
-        end
-
-        function v = get.condensed_parents_(obj)
-            v = obj.attribute('condensed_parents_');
-        end
-
-        function v = get.condensed_lambdas_(obj)
-            v = obj.attribute('condensed_lambdas_');
-        end
-
-        function v = get.exemplars_(obj)
-            v = obj.attribute('exemplars_');
-        end
-
-        function v = get.deaths_(obj)
-            v = obj.attribute('deaths_');
-        end
-
-        function v = get.selected_clusters_(obj)
-            v = obj.attribute('selected_clusters_');
-        end
-
-        function v = get.exemplar_label_offsets_(obj)
-            v = obj.attribute('exemplar_label_offsets_');
-        end
-
-        function v = get.index_into_children_(obj)
-            v = obj.attribute('index_into_children_');
-        end
+        function v = get.labels_(obj), v = obj.attribute('labels_'); end
+        function v = get.core_distances_(obj), v = obj.attribute('core_distances_'); end
+        function v = get.probabilities_(obj), v = obj.attribute('probabilities_'); end
+        function v = get.centroids_(obj), v = obj.attribute('centroids_'); end
+        function v = get.medoids_(obj), v = obj.attribute('medoids_'); end
+        function v = get.minimum_spanning_tree_(obj), v = obj.attribute('minimum_spanning_tree_'); end
+        function v = get.n_clusters_(obj), v = obj.attribute('n_clusters_'); end
+        function v = get.n_outliers_(obj), v = obj.attribute('n_outliers_'); end
+        function v = get.n_boruvka_rounds_(obj), v = obj.attribute('n_boruvka_rounds_'); end
+        function v = get.n_condensed_clusters_(obj), v = obj.attribute('n_condensed_clusters_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
+        function v = get.n_raw_data(obj), v = obj.attribute('_raw_data'); end
+        function v = get.condensed_parents_(obj), v = obj.attribute('condensed_parents_'); end
+        function v = get.condensed_lambdas_(obj), v = obj.attribute('condensed_lambdas_'); end
+        function v = get.exemplars_(obj), v = obj.attribute('exemplars_'); end
+        function v = get.deaths_(obj), v = obj.attribute('deaths_'); end
+        function v = get.selected_clusters_(obj), v = obj.attribute('selected_clusters_'); end
+        function v = get.exemplar_label_offsets_(obj), v = obj.attribute('exemplar_label_offsets_'); end
+        function v = get.index_into_children_(obj), v = obj.attribute('index_into_children_'); end
 
         function varargout = approximate_predict(obj, varargin)
             %APPROXIMATE_PREDICT  The Python method approximate_predict (keywords: device). Assign new points to the clusters of the fitted clusterer without refitting: each point of `points_to_predict` (one row per point, the features the fit saw) takes the cluster of its nearest training point in mutual reachability distance, or -1 (noise) when that neighbor is noise or the point falls outside its cluster's lambda range. Returns (labels, probabilities): int32 labels and float32 membership strengths, one each per point. Needs a clusterer fitted with prediction_data=True; raises ValueError for an empty input, a non-finite value or another number of features.

@@ -37,45 +37,16 @@ classdef IVFSQIndex < mojolearn.Model
             obj@mojolearn.Model('IVFSQIndex', varargin{:});
         end
 
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
-
-        function v = get.centers_(obj)
-            v = obj.attribute('centers_');
-        end
-
-        function v = get.list_offsets_(obj)
-            v = obj.attribute('list_offsets_');
-        end
-
-        function v = get.list_indices_(obj)
-            v = obj.attribute('list_indices_');
-        end
-
-        function v = get.codes_(obj)
-            v = obj.attribute('codes_');
-        end
-
-        function v = get.sq_vmin_(obj)
-            v = obj.attribute('sq_vmin_');
-        end
-
-        function v = get.sq_delta_(obj)
-            v = obj.attribute('sq_delta_');
-        end
-
-        function v = get.n_candidates_(obj)
-            v = obj.attribute('n_candidates_');
-        end
-
-        function v = get.n_rows_(obj)
-            v = obj.attribute('n_rows_');
-        end
-
-        function v = get.n_lists_(obj)
-            v = obj.attribute('n_lists_');
-        end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
+        function v = get.centers_(obj), v = obj.attribute('centers_'); end
+        function v = get.list_offsets_(obj), v = obj.attribute('list_offsets_'); end
+        function v = get.list_indices_(obj), v = obj.attribute('list_indices_'); end
+        function v = get.codes_(obj), v = obj.attribute('codes_'); end
+        function v = get.sq_vmin_(obj), v = obj.attribute('sq_vmin_'); end
+        function v = get.sq_delta_(obj), v = obj.attribute('sq_delta_'); end
+        function v = get.n_candidates_(obj), v = obj.attribute('n_candidates_'); end
+        function v = get.n_rows_(obj), v = obj.attribute('n_rows_'); end
+        function v = get.n_lists_(obj), v = obj.attribute('n_lists_'); end
 
         function varargout = search(obj, varargin)
             %SEARCH  The Python method search. Find approximately the n_neighbors nearest indexed rows of each query: the query is compared with the n_probes lists whose centers are nearest it, and each row of those lists is scored by the squared Euclidean distance its scalar-quantized features give (sq_vmin_ and sq_delta_). queries is a float32 array of shape (n_queries, n_features) with the fitted width; filter is an optional bool array of one flag per indexed row, and a row flagged False is never returned. Returns (distances, indices), each of shape (n_queries, n_neighbors), nearest first, and sets n_candidates_. Raises ValueError before fit, when the queries' width differs from the index's, or when n_probes is not in [1, n_lists].

@@ -39,69 +39,22 @@ classdef KaplanMeierFitter < mojolearn.Model
             obj@mojolearn.Model('KaplanMeierFitter', varargin{:});
         end
 
-        function v = get.timeline_(obj)
-            v = obj.attribute('timeline_');
-        end
-
-        function v = get.timeline(obj)
-            v = obj.attribute('timeline');
-        end
-
-        function v = get.survival_function_(obj)
-            v = obj.attribute('survival_function_');
-        end
-
-        function v = get.cumulative_density_(obj)
-            v = obj.attribute('cumulative_density_');
-        end
-
-        function v = get.variance_(obj)
-            v = obj.attribute('variance_');
-        end
-
-        function v = get.confidence_interval_(obj)
-            v = obj.attribute('confidence_interval_');
-        end
-
-        function v = get.confidence_interval_survival_function_(obj)
-            v = obj.attribute('confidence_interval_survival_function_');
-        end
-
-        function v = get.confidence_interval_cumulative_density_(obj)
-            v = obj.attribute('confidence_interval_cumulative_density_');
-        end
-
-        function v = get.event_table_(obj)
-            v = obj.attribute('event_table_');
-        end
-
-        function v = get.event_table(obj)
-            v = obj.attribute('event_table');
-        end
-
-        function v = get.median_confidence_interval_(obj)
-            v = obj.attribute('median_confidence_interval_');
-        end
-
-        function v = get.median_survival_time_(obj)
-            v = obj.attribute('median_survival_time_');
-        end
-
-        function v = get.alpha_(obj)
-            v = obj.attribute('alpha_');
-        end
-
-        function v = get.n_samples_(obj)
-            v = obj.attribute('n_samples_');
-        end
-
-        function v = get.label_(obj)
-            v = obj.attribute('label_');
-        end
-
-        function v = get.ci_labels_(obj)
-            v = obj.attribute('ci_labels_');
-        end
+        function v = get.timeline_(obj), v = obj.attribute('timeline_'); end
+        function v = get.timeline(obj), v = obj.attribute('timeline'); end
+        function v = get.survival_function_(obj), v = obj.attribute('survival_function_'); end
+        function v = get.cumulative_density_(obj), v = obj.attribute('cumulative_density_'); end
+        function v = get.variance_(obj), v = obj.attribute('variance_'); end
+        function v = get.confidence_interval_(obj), v = obj.attribute('confidence_interval_'); end
+        function v = get.confidence_interval_survival_function_(obj), v = obj.attribute('confidence_interval_survival_function_'); end
+        function v = get.confidence_interval_cumulative_density_(obj), v = obj.attribute('confidence_interval_cumulative_density_'); end
+        function v = get.event_table_(obj), v = obj.attribute('event_table_'); end
+        function v = get.event_table(obj), v = obj.attribute('event_table'); end
+        function v = get.median_confidence_interval_(obj), v = obj.attribute('median_confidence_interval_'); end
+        function v = get.median_survival_time_(obj), v = obj.attribute('median_survival_time_'); end
+        function v = get.alpha_(obj), v = obj.attribute('alpha_'); end
+        function v = get.n_samples_(obj), v = obj.attribute('n_samples_'); end
+        function v = get.label_(obj), v = obj.attribute('label_'); end
+        function v = get.ci_labels_(obj), v = obj.attribute('ci_labels_'); end
 
         function varargout = fit_right_censoring(obj, varargin)
             %FIT_RIGHT_CENSORING  The Python method fit_right_censoring (keywords: event_observed, timeline, entry, label, alpha, ci_labels, weights). The same as `fit`, under lifelines' second name for it: same arguments, same result.

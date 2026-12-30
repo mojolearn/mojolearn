@@ -32,25 +32,11 @@ classdef KNNImputer < mojolearn.Model
             obj@mojolearn.Model('KNNImputer', varargin{:});
         end
 
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
-
-        function v = get.n_fit_X(obj)
-            v = obj.attribute('_fit_X');
-        end
-
-        function v = get.n_valid_mask(obj)
-            v = obj.attribute('_valid_mask');
-        end
-
-        function v = get.indicator_(obj)
-            v = obj.attribute('indicator_');
-        end
-
-        function v = get.n_missing_features(obj)
-            v = obj.attribute('_missing_features');
-        end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
+        function v = get.n_fit_X(obj), v = obj.attribute('_fit_X'); end
+        function v = get.n_valid_mask(obj), v = obj.attribute('_valid_mask'); end
+        function v = get.indicator_(obj), v = obj.attribute('indicator_'); end
+        function v = get.n_missing_features(obj), v = obj.attribute('_missing_features'); end
 
         function varargout = get_feature_names_out(obj, varargin)
             %GET_FEATURE_NAMES_OUT  The Python method get_feature_names_out (keywords: input_features). The names of the columns `transform` returns, as an array of str, as scikit-learn names them for this estimator: the estimator's lowercased class name followed by the column number, or the input feature names for an imputer that keeps its columns. `input_features`, when given, must match the fitted features. Raises before fit.

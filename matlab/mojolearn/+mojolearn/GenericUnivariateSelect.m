@@ -28,25 +28,11 @@ classdef GenericUnivariateSelect < mojolearn.Model
             obj@mojolearn.Model('GenericUnivariateSelect', varargin{:});
         end
 
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
-
-        function v = get.numeric_mode_(obj)
-            v = obj.attribute('numeric_mode_');
-        end
-
-        function v = get.scores_(obj)
-            v = obj.attribute('scores_');
-        end
-
-        function v = get.pvalues_(obj)
-            v = obj.attribute('pvalues_');
-        end
-
-        function v = get.n_support_mask(obj)
-            v = obj.attribute('_support_mask');
-        end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
+        function v = get.numeric_mode_(obj), v = obj.attribute('numeric_mode_'); end
+        function v = get.scores_(obj), v = obj.attribute('scores_'); end
+        function v = get.pvalues_(obj), v = obj.attribute('pvalues_'); end
+        function v = get.n_support_mask(obj), v = obj.attribute('_support_mask'); end
 
         function varargout = get_support(obj, varargin)
             %GET_SUPPORT  The Python method get_support (keywords: indices). Which input columns the fit kept: a bool mask of shape (n_features_in_,), or with `indices=True` the kept columns' positions as int64, in increasing order. Raises before fit.

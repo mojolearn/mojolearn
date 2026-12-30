@@ -37,33 +37,13 @@ classdef Nystroem < mojolearn.Model
             obj@mojolearn.Model('Nystroem', varargin{:});
         end
 
-        function v = get.components_(obj)
-            v = obj.attribute('components_');
-        end
-
-        function v = get.component_indices_(obj)
-            v = obj.attribute('component_indices_');
-        end
-
-        function v = get.normalization_(obj)
-            v = obj.attribute('normalization_');
-        end
-
-        function v = get.eigenvalues_(obj)
-            v = obj.attribute('eigenvalues_');
-        end
-
-        function v = get.eigenvectors_(obj)
-            v = obj.attribute('eigenvectors_');
-        end
-
-        function v = get.sweeps_(obj)
-            v = obj.attribute('sweeps_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
+        function v = get.components_(obj), v = obj.attribute('components_'); end
+        function v = get.component_indices_(obj), v = obj.attribute('component_indices_'); end
+        function v = get.normalization_(obj), v = obj.attribute('normalization_'); end
+        function v = get.eigenvalues_(obj), v = obj.attribute('eigenvalues_'); end
+        function v = get.eigenvectors_(obj), v = obj.attribute('eigenvectors_'); end
+        function v = get.sweeps_(obj), v = obj.attribute('sweeps_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
 
         function varargout = get_feature_names_out(obj, varargin)
             %GET_FEATURE_NAMES_OUT  The Python method get_feature_names_out (keywords: input_features). The names of the output features: 'nystroem0', 'nystroem1', and so on, one per row of components_, as an array of str. input_features is checked against the fitted features and otherwise unused. Raises NotFittedError before fit.

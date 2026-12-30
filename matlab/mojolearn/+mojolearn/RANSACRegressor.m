@@ -41,40 +41,14 @@ classdef RANSACRegressor < mojolearn.Model
             obj@mojolearn.Model('RANSACRegressor', varargin{:});
         end
 
-        function v = get.coef_(obj)
-            v = obj.attribute('coef_');
-        end
-
-        function v = get.intercept_(obj)
-            v = obj.attribute('intercept_');
-        end
-
-        function v = get.estimator_(obj)
-            v = obj.attribute('estimator_');
-        end
-
-        function v = get.inlier_mask_(obj)
-            v = obj.attribute('inlier_mask_');
-        end
-
-        function v = get.n_trials_(obj)
-            v = obj.attribute('n_trials_');
-        end
-
-        function v = get.n_skips_no_inliers_(obj)
-            v = obj.attribute('n_skips_no_inliers_');
-        end
-
-        function v = get.n_skips_invalid_data_(obj)
-            v = obj.attribute('n_skips_invalid_data_');
-        end
-
-        function v = get.n_skips_invalid_model_(obj)
-            v = obj.attribute('n_skips_invalid_model_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
+        function v = get.coef_(obj), v = obj.attribute('coef_'); end
+        function v = get.intercept_(obj), v = obj.attribute('intercept_'); end
+        function v = get.estimator_(obj), v = obj.attribute('estimator_'); end
+        function v = get.inlier_mask_(obj), v = obj.attribute('inlier_mask_'); end
+        function v = get.n_trials_(obj), v = obj.attribute('n_trials_'); end
+        function v = get.n_skips_no_inliers_(obj), v = obj.attribute('n_skips_no_inliers_'); end
+        function v = get.n_skips_invalid_data_(obj), v = obj.attribute('n_skips_invalid_data_'); end
+        function v = get.n_skips_invalid_model_(obj), v = obj.attribute('n_skips_invalid_model_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
     end
 end

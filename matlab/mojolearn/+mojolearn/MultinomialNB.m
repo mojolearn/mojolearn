@@ -31,33 +31,13 @@ classdef MultinomialNB < mojolearn.Model
             obj@mojolearn.Model('MultinomialNB', varargin{:});
         end
 
-        function v = get.classes_(obj)
-            v = obj.attribute('classes_');
-        end
-
-        function v = get.class_count_(obj)
-            v = obj.attribute('class_count_');
-        end
-
-        function v = get.class_log_prior_(obj)
-            v = obj.attribute('class_log_prior_');
-        end
-
-        function v = get.feature_count_(obj)
-            v = obj.attribute('feature_count_');
-        end
-
-        function v = get.feature_log_prob_(obj)
-            v = obj.attribute('feature_log_prob_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
-
-        function v = get.numeric_mode_(obj)
-            v = obj.attribute('numeric_mode_');
-        end
+        function v = get.classes_(obj), v = obj.attribute('classes_'); end
+        function v = get.class_count_(obj), v = obj.attribute('class_count_'); end
+        function v = get.class_log_prior_(obj), v = obj.attribute('class_log_prior_'); end
+        function v = get.feature_count_(obj), v = obj.attribute('feature_count_'); end
+        function v = get.feature_log_prob_(obj), v = obj.attribute('feature_log_prob_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
+        function v = get.numeric_mode_(obj), v = obj.attribute('numeric_mode_'); end
 
         function varargout = predict_log_proba(obj, varargin)
             %PREDICT_LOG_PROBA  The Python method predict_log_proba.

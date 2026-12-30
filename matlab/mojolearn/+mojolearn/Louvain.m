@@ -31,24 +31,10 @@ classdef Louvain < mojolearn.Model
             obj@mojolearn.Model('Louvain', varargin{:});
         end
 
-        function v = get.labels_(obj)
-            v = obj.attribute('labels_');
-        end
-
-        function v = get.n_communities_(obj)
-            v = obj.attribute('n_communities_');
-        end
-
-        function v = get.modularity_(obj)
-            v = obj.attribute('modularity_');
-        end
-
-        function v = get.history_(obj)
-            v = obj.attribute('history_');
-        end
-
-        function v = get.n_levels_(obj)
-            v = obj.attribute('n_levels_');
-        end
+        function v = get.labels_(obj), v = obj.attribute('labels_'); end
+        function v = get.n_communities_(obj), v = obj.attribute('n_communities_'); end
+        function v = get.modularity_(obj), v = obj.attribute('modularity_'); end
+        function v = get.history_(obj), v = obj.attribute('history_'); end
+        function v = get.n_levels_(obj), v = obj.attribute('n_levels_'); end
     end
 end

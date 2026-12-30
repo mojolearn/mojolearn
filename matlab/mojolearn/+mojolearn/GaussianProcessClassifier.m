@@ -46,65 +46,21 @@ classdef GaussianProcessClassifier < mojolearn.Model
             obj@mojolearn.Model('GaussianProcessClassifier', varargin{:});
         end
 
-        function v = get.classes_(obj)
-            v = obj.attribute('classes_');
-        end
-
-        function v = get.n_classes_(obj)
-            v = obj.attribute('n_classes_');
-        end
-
-        function v = get.base_estimator_(obj)
-            v = obj.attribute('base_estimator_');
-        end
-
-        function v = get.X_train_(obj)
-            v = obj.attribute('X_train_');
-        end
-
-        function v = get.log_marginal_likelihood_value_(obj)
-            v = obj.attribute('log_marginal_likelihood_value_');
-        end
-
-        function v = get.n_iter_(obj)
-            v = obj.attribute('n_iter_');
-        end
-
-        function v = get.nb_(obj)
-            v = obj.attribute('nb_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
-
-        function v = get.y_train_(obj)
-            v = obj.attribute('y_train_');
-        end
-
-        function v = get.L_(obj)
-            v = obj.attribute('L_');
-        end
-
-        function v = get.pi_(obj)
-            v = obj.attribute('pi_');
-        end
-
-        function v = get.W_sr_(obj)
-            v = obj.attribute('W_sr_');
-        end
-
-        function v = get.kernel_(obj)
-            v = obj.attribute('kernel_');
-        end
-
-        function v = get.estimators_(obj)
-            v = obj.attribute('estimators_');
-        end
-
-        function v = get.input_copied_(obj)
-            v = obj.attribute('input_copied_');
-        end
+        function v = get.classes_(obj), v = obj.attribute('classes_'); end
+        function v = get.n_classes_(obj), v = obj.attribute('n_classes_'); end
+        function v = get.base_estimator_(obj), v = obj.attribute('base_estimator_'); end
+        function v = get.X_train_(obj), v = obj.attribute('X_train_'); end
+        function v = get.log_marginal_likelihood_value_(obj), v = obj.attribute('log_marginal_likelihood_value_'); end
+        function v = get.n_iter_(obj), v = obj.attribute('n_iter_'); end
+        function v = get.nb_(obj), v = obj.attribute('nb_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
+        function v = get.y_train_(obj), v = obj.attribute('y_train_'); end
+        function v = get.L_(obj), v = obj.attribute('L_'); end
+        function v = get.pi_(obj), v = obj.attribute('pi_'); end
+        function v = get.W_sr_(obj), v = obj.attribute('W_sr_'); end
+        function v = get.kernel_(obj), v = obj.attribute('kernel_'); end
+        function v = get.estimators_(obj), v = obj.attribute('estimators_'); end
+        function v = get.input_copied_(obj), v = obj.attribute('input_copied_'); end
 
         function varargout = latent_mean_and_variance(obj, varargin)
             %LATENT_MEAN_AND_VARIANCE  The Python method latent_mean_and_variance. The mean and variance of the latent function f at the rows of `X` under the Laplace approximation: returns (mean, var), each float32 of length n_samples; a positive mean favours the second class. Only a binary model has them: with more than two classes it raises ValueError. Raises an error before fit.

@@ -43,77 +43,24 @@ classdef LogNormalAFTFitter < mojolearn.Model
             obj@mojolearn.Model('LogNormalAFTFitter', varargin{:});
         end
 
-        function v = get.params_(obj)
-            v = obj.attribute('params_');
-        end
-
-        function v = get.standard_errors_(obj)
-            v = obj.attribute('standard_errors_');
-        end
-
-        function v = get.variance_matrix_(obj)
-            v = obj.attribute('variance_matrix_');
-        end
-
-        function v = get.confidence_intervals_(obj)
-            v = obj.attribute('confidence_intervals_');
-        end
-
-        function v = get.summary(obj)
-            v = obj.attribute('summary');
-        end
-
-        function v = get.score_(obj)
-            v = obj.attribute('score_');
-        end
-
-        function v = get.norm_mean_(obj)
-            v = obj.attribute('norm_mean_');
-        end
-
-        function v = get.norm_std_(obj)
-            v = obj.attribute('norm_std_');
-        end
-
-        function v = get.timeline_(obj)
-            v = obj.attribute('timeline_');
-        end
-
-        function v = get.log_likelihood_(obj)
-            v = obj.attribute('log_likelihood_');
-        end
-
-        function v = get.AIC_(obj)
-            v = obj.attribute('AIC_');
-        end
-
-        function v = get.BIC_(obj)
-            v = obj.attribute('BIC_');
-        end
-
-        function v = get.iterations_(obj)
-            v = obj.attribute('iterations_');
-        end
-
-        function v = get.converged_(obj)
-            v = obj.attribute('converged_');
-        end
-
-        function v = get.alpha_(obj)
-            v = obj.attribute('alpha_');
-        end
-
-        function v = get.n_samples_(obj)
-            v = obj.attribute('n_samples_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
-
-        function v = get.param_names_(obj)
-            v = obj.attribute('param_names_');
-        end
+        function v = get.params_(obj), v = obj.attribute('params_'); end
+        function v = get.standard_errors_(obj), v = obj.attribute('standard_errors_'); end
+        function v = get.variance_matrix_(obj), v = obj.attribute('variance_matrix_'); end
+        function v = get.confidence_intervals_(obj), v = obj.attribute('confidence_intervals_'); end
+        function v = get.summary(obj), v = obj.attribute('summary'); end
+        function v = get.score_(obj), v = obj.attribute('score_'); end
+        function v = get.norm_mean_(obj), v = obj.attribute('norm_mean_'); end
+        function v = get.norm_std_(obj), v = obj.attribute('norm_std_'); end
+        function v = get.timeline_(obj), v = obj.attribute('timeline_'); end
+        function v = get.log_likelihood_(obj), v = obj.attribute('log_likelihood_'); end
+        function v = get.AIC_(obj), v = obj.attribute('AIC_'); end
+        function v = get.BIC_(obj), v = obj.attribute('BIC_'); end
+        function v = get.iterations_(obj), v = obj.attribute('iterations_'); end
+        function v = get.converged_(obj), v = obj.attribute('converged_'); end
+        function v = get.alpha_(obj), v = obj.attribute('alpha_'); end
+        function v = get.n_samples_(obj), v = obj.attribute('n_samples_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
+        function v = get.param_names_(obj), v = obj.attribute('param_names_'); end
 
         function varargout = predict_survival_function(obj, varargin)
             %PREDICT_SURVIVAL_FUNCTION  The Python method predict_survival_function (keywords: times, ancillary). Each row's survival probability under the fitted model at `times` (timeline_ when None). Returns float64 of shape (n_times, n_rows), one column per subject. Raises before fit.

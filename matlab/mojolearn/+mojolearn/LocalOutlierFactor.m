@@ -39,45 +39,16 @@ classdef LocalOutlierFactor < mojolearn.Model
             obj@mojolearn.Model('LocalOutlierFactor', varargin{:});
         end
 
-        function v = get.negative_outlier_factor_(obj)
-            v = obj.attribute('negative_outlier_factor_');
-        end
-
-        function v = get.effective_metric_(obj)
-            v = obj.attribute('effective_metric_');
-        end
-
-        function v = get.effective_metric_params_(obj)
-            v = obj.attribute('effective_metric_params_');
-        end
-
-        function v = get.n_fit_X(obj)
-            v = obj.attribute('_fit_X');
-        end
-
-        function v = get.n_distances_fit_X_(obj)
-            v = obj.attribute('_distances_fit_X_');
-        end
-
-        function v = get.n_lrd(obj)
-            v = obj.attribute('_lrd');
-        end
-
-        function v = get.offset_(obj)
-            v = obj.attribute('offset_');
-        end
-
-        function v = get.n_neighbors_(obj)
-            v = obj.attribute('n_neighbors_');
-        end
-
-        function v = get.n_samples_fit_(obj)
-            v = obj.attribute('n_samples_fit_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
+        function v = get.negative_outlier_factor_(obj), v = obj.attribute('negative_outlier_factor_'); end
+        function v = get.effective_metric_(obj), v = obj.attribute('effective_metric_'); end
+        function v = get.effective_metric_params_(obj), v = obj.attribute('effective_metric_params_'); end
+        function v = get.n_fit_X(obj), v = obj.attribute('_fit_X'); end
+        function v = get.n_distances_fit_X_(obj), v = obj.attribute('_distances_fit_X_'); end
+        function v = get.n_lrd(obj), v = obj.attribute('_lrd'); end
+        function v = get.offset_(obj), v = obj.attribute('offset_'); end
+        function v = get.n_neighbors_(obj), v = obj.attribute('n_neighbors_'); end
+        function v = get.n_samples_fit_(obj), v = obj.attribute('n_samples_fit_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
 
         function varargout = decision_function(obj, varargin)
             %DECISION_FUNCTION  The Python method decision_function.

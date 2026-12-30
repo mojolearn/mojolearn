@@ -28,33 +28,13 @@ classdef TrainedBpeVocabulary < mojolearn.Model
             obj@mojolearn.Model('TrainedBpeVocabulary', varargin{:});
         end
 
-        function v = get.n_tokens(obj)
-            v = obj.attribute('n_tokens');
-        end
-
-        function v = get.n_ties_broken(obj)
-            v = obj.attribute('n_ties_broken');
-        end
-
-        function v = get.tie_break(obj)
-            v = obj.attribute('tie_break');
-        end
-
-        function v = get.identity(obj)
-            v = obj.attribute('identity');
-        end
-
-        function v = get.tokens(obj)
-            v = obj.attribute('tokens');
-        end
-
-        function v = get.merges(obj)
-            v = obj.attribute('merges');
-        end
-
-        function v = get.stats(obj)
-            v = obj.attribute('stats');
-        end
+        function v = get.n_tokens(obj), v = obj.attribute('n_tokens'); end
+        function v = get.n_ties_broken(obj), v = obj.attribute('n_ties_broken'); end
+        function v = get.tie_break(obj), v = obj.attribute('tie_break'); end
+        function v = get.identity(obj), v = obj.attribute('identity'); end
+        function v = get.tokens(obj), v = obj.attribute('tokens'); end
+        function v = get.merges(obj), v = obj.attribute('merges'); end
+        function v = get.stats(obj), v = obj.attribute('stats'); end
 
         function varargout = render_ranks(obj, varargin)
             %RENDER_RANKS  The Python method render_ranks. The vocabulary as rank-file text, one line per token in rank order: the rank, a tab, and the token's bytes in hex. BpeTokenizer(ranks_file) reads this format. Returns a str.

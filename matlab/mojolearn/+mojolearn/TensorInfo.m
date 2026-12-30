@@ -31,36 +31,13 @@ classdef TensorInfo < mojolearn.Model
             obj@mojolearn.Model('TensorInfo', varargin{:});
         end
 
-        function v = get.name(obj)
-            v = obj.attribute('name');
-        end
-
-        function v = get.dtype(obj)
-            v = obj.attribute('dtype');
-        end
-
-        function v = get.file(obj)
-            v = obj.attribute('file');
-        end
-
-        function v = get.shape(obj)
-            v = obj.attribute('shape');
-        end
-
-        function v = get.begin(obj)
-            v = obj.attribute('begin');
-        end
-
-        function v = get.end_(obj)
-            v = obj.attribute('end');
-        end
-
-        function v = get.nbytes(obj)
-            v = obj.attribute('nbytes');
-        end
-
-        function v = get.size_(obj)
-            v = obj.attribute('size');
-        end
+        function v = get.name(obj), v = obj.attribute('name'); end
+        function v = get.dtype(obj), v = obj.attribute('dtype'); end
+        function v = get.file(obj), v = obj.attribute('file'); end
+        function v = get.shape(obj), v = obj.attribute('shape'); end
+        function v = get.begin(obj), v = obj.attribute('begin'); end
+        function v = get.end_(obj), v = obj.attribute('end'); end
+        function v = get.nbytes(obj), v = obj.attribute('nbytes'); end
+        function v = get.size_(obj), v = obj.attribute('size'); end
     end
 end

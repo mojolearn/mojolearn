@@ -28,17 +28,9 @@ classdef PolynomialCountSketch < mojolearn.Model
             obj@mojolearn.Model('PolynomialCountSketch', varargin{:});
         end
 
-        function v = get.indexHash_(obj)
-            v = obj.attribute('indexHash_');
-        end
-
-        function v = get.bitHash_(obj)
-            v = obj.attribute('bitHash_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
+        function v = get.indexHash_(obj), v = obj.attribute('indexHash_'); end
+        function v = get.bitHash_(obj), v = obj.attribute('bitHash_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
 
         function varargout = get_feature_names_out(obj, varargin)
             %GET_FEATURE_NAMES_OUT  The Python method get_feature_names_out (keywords: input_features). The names of the columns `transform` returns, as an array of str, as scikit-learn names them for this estimator: the estimator's lowercased class name followed by the column number, or the input feature names for an imputer that keeps its columns. `input_features`, when given, must match the fitted features. Raises before fit.

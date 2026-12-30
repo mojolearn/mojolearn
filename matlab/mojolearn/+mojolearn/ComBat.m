@@ -49,92 +49,27 @@ classdef ComBat < mojolearn.Model
             obj@mojolearn.Model('ComBat', varargin{:});
         end
 
-        function v = get.n_features_(obj)
-            v = obj.attribute('n_features_');
-        end
-
-        function v = get.n_batches_(obj)
-            v = obj.attribute('n_batches_');
-        end
-
-        function v = get.n_iter_(obj)
-            v = obj.attribute('n_iter_');
-        end
-
-        function v = get.mean_only_(obj)
-            v = obj.attribute('mean_only_');
-        end
-
-        function v = get.site_covariate_r2_(obj)
-            v = obj.attribute('site_covariate_r2_');
-        end
-
-        function v = get.site_covariate_column_(obj)
-            v = obj.attribute('site_covariate_column_');
-        end
-
-        function v = get.batches_(obj)
-            v = obj.attribute('batches_');
-        end
-
-        function v = get.var_pooled_(obj)
-            v = obj.attribute('var_pooled_');
-        end
-
-        function v = get.grand_mean_(obj)
-            v = obj.attribute('grand_mean_');
-        end
-
-        function v = get.B_hat_(obj)
-            v = obj.attribute('B_hat_');
-        end
-
-        function v = get.gamma_star_(obj)
-            v = obj.attribute('gamma_star_');
-        end
-
-        function v = get.delta_star_(obj)
-            v = obj.attribute('delta_star_');
-        end
-
-        function v = get.gamma_hat_(obj)
-            v = obj.attribute('gamma_hat_');
-        end
-
-        function v = get.delta_hat_(obj)
-            v = obj.attribute('delta_hat_');
-        end
-
-        function v = get.gamma_bar_(obj)
-            v = obj.attribute('gamma_bar_');
-        end
-
-        function v = get.t2_(obj)
-            v = obj.attribute('t2_');
-        end
-
-        function v = get.a_prior_(obj)
-            v = obj.attribute('a_prior_');
-        end
-
-        function v = get.b_prior_(obj)
-            v = obj.attribute('b_prior_');
-        end
-
-        function v = get.feature_columns_(obj)
-            v = obj.attribute('feature_columns_');
-        end
-
-        function v = get.categorical_levels_(obj)
-            v = obj.attribute('categorical_levels_');
-        end
-
-        function v = get.categorical_level_counts_(obj)
-            v = obj.attribute('categorical_level_counts_');
-        end
-
-        function v = get.mod_mean_(obj)
-            v = obj.attribute('mod_mean_');
-        end
+        function v = get.n_features_(obj), v = obj.attribute('n_features_'); end
+        function v = get.n_batches_(obj), v = obj.attribute('n_batches_'); end
+        function v = get.n_iter_(obj), v = obj.attribute('n_iter_'); end
+        function v = get.mean_only_(obj), v = obj.attribute('mean_only_'); end
+        function v = get.site_covariate_r2_(obj), v = obj.attribute('site_covariate_r2_'); end
+        function v = get.site_covariate_column_(obj), v = obj.attribute('site_covariate_column_'); end
+        function v = get.batches_(obj), v = obj.attribute('batches_'); end
+        function v = get.var_pooled_(obj), v = obj.attribute('var_pooled_'); end
+        function v = get.grand_mean_(obj), v = obj.attribute('grand_mean_'); end
+        function v = get.B_hat_(obj), v = obj.attribute('B_hat_'); end
+        function v = get.gamma_star_(obj), v = obj.attribute('gamma_star_'); end
+        function v = get.delta_star_(obj), v = obj.attribute('delta_star_'); end
+        function v = get.gamma_hat_(obj), v = obj.attribute('gamma_hat_'); end
+        function v = get.delta_hat_(obj), v = obj.attribute('delta_hat_'); end
+        function v = get.gamma_bar_(obj), v = obj.attribute('gamma_bar_'); end
+        function v = get.t2_(obj), v = obj.attribute('t2_'); end
+        function v = get.a_prior_(obj), v = obj.attribute('a_prior_'); end
+        function v = get.b_prior_(obj), v = obj.attribute('b_prior_'); end
+        function v = get.feature_columns_(obj), v = obj.attribute('feature_columns_'); end
+        function v = get.categorical_levels_(obj), v = obj.attribute('categorical_levels_'); end
+        function v = get.categorical_level_counts_(obj), v = obj.attribute('categorical_level_counts_'); end
+        function v = get.mod_mean_(obj), v = obj.attribute('mod_mean_'); end
     end
 end

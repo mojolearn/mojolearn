@@ -32,33 +32,13 @@ classdef RFE < mojolearn.Model
             obj@mojolearn.Model('RFE', varargin{:});
         end
 
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
-
-        function v = get.classes_(obj)
-            v = obj.attribute('classes_');
-        end
-
-        function v = get.n_features_(obj)
-            v = obj.attribute('n_features_');
-        end
-
-        function v = get.support_(obj)
-            v = obj.attribute('support_');
-        end
-
-        function v = get.ranking_(obj)
-            v = obj.attribute('ranking_');
-        end
-
-        function v = get.estimator_(obj)
-            v = obj.attribute('estimator_');
-        end
-
-        function v = get.numeric_mode_(obj)
-            v = obj.attribute('numeric_mode_');
-        end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
+        function v = get.classes_(obj), v = obj.attribute('classes_'); end
+        function v = get.n_features_(obj), v = obj.attribute('n_features_'); end
+        function v = get.support_(obj), v = obj.attribute('support_'); end
+        function v = get.ranking_(obj), v = obj.attribute('ranking_'); end
+        function v = get.estimator_(obj), v = obj.attribute('estimator_'); end
+        function v = get.numeric_mode_(obj), v = obj.attribute('numeric_mode_'); end
 
         function varargout = predict_log_proba(obj, varargin)
             %PREDICT_LOG_PROBA  The Python method predict_log_proba. The natural log of the final estimator's predict_proba on the kept columns of X. Needs an estimator that has predict_proba.

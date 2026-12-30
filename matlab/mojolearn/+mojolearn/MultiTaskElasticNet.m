@@ -36,32 +36,12 @@ classdef MultiTaskElasticNet < mojolearn.Model
             obj@mojolearn.Model('MultiTaskElasticNet', varargin{:});
         end
 
-        function v = get.coef_(obj)
-            v = obj.attribute('coef_');
-        end
-
-        function v = get.sparse_coef_(obj)
-            v = obj.attribute('sparse_coef_');
-        end
-
-        function v = get.intercept_(obj)
-            v = obj.attribute('intercept_');
-        end
-
-        function v = get.n_iter_(obj)
-            v = obj.attribute('n_iter_');
-        end
-
-        function v = get.dual_gap_(obj)
-            v = obj.attribute('dual_gap_');
-        end
-
-        function v = get.eps_(obj)
-            v = obj.attribute('eps_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
+        function v = get.coef_(obj), v = obj.attribute('coef_'); end
+        function v = get.sparse_coef_(obj), v = obj.attribute('sparse_coef_'); end
+        function v = get.intercept_(obj), v = obj.attribute('intercept_'); end
+        function v = get.n_iter_(obj), v = obj.attribute('n_iter_'); end
+        function v = get.dual_gap_(obj), v = obj.attribute('dual_gap_'); end
+        function v = get.eps_(obj), v = obj.attribute('eps_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
     end
 end

@@ -21,9 +21,7 @@ classdef ChainedScheduler < mojolearn.Model
             obj@mojolearn.Model('ChainedScheduler', varargin{:});
         end
 
-        function v = get.optimizer(obj)
-            v = obj.attribute('optimizer');
-        end
+        function v = get.optimizer(obj), v = obj.attribute('optimizer'); end
 
         function varargout = step(obj, varargin)
             %STEP  The Python method step. Step every held schedule one epoch and write each parameter group's composed rate into the optimizer. Returns None.

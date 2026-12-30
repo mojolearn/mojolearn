@@ -33,33 +33,13 @@ classdef NearestNeighborMatch < mojolearn.Model
             obj@mojolearn.Model('NearestNeighborMatch', varargin{:});
         end
 
-        function v = get.n_matched_(obj)
-            v = obj.attribute('n_matched_');
-        end
-
-        function v = get.caliper_(obj)
-            v = obj.attribute('caliper_');
-        end
-
-        function v = get.treated_index_(obj)
-            v = obj.attribute('treated_index_');
-        end
-
-        function v = get.control_index_(obj)
-            v = obj.attribute('control_index_');
-        end
-
-        function v = get.att_(obj)
-            v = obj.attribute('att_');
-        end
-
-        function v = get.att_stderr_(obj)
-            v = obj.attribute('att_stderr_');
-        end
-
-        function v = get.att_pvalue_(obj)
-            v = obj.attribute('att_pvalue_');
-        end
+        function v = get.n_matched_(obj), v = obj.attribute('n_matched_'); end
+        function v = get.caliper_(obj), v = obj.attribute('caliper_'); end
+        function v = get.treated_index_(obj), v = obj.attribute('treated_index_'); end
+        function v = get.control_index_(obj), v = obj.attribute('control_index_'); end
+        function v = get.att_(obj), v = obj.attribute('att_'); end
+        function v = get.att_stderr_(obj), v = obj.attribute('att_stderr_'); end
+        function v = get.att_pvalue_(obj), v = obj.attribute('att_pvalue_'); end
 
         function varargout = match(obj, varargin)
             %MATCH  The Python method match (keywords: treatment). Match each treated row to its ratio nearest control rows on the score: match(score, treatment). score is one value per row (a propensity score, say) and treatment each row's 0 or 1. A control is eligible when its score lies within caliper * std(score) of the treated row's (no caliper when caliper is None); ties go to the smaller control row. Without replace a control is used once and the treated rows are served in row order, or in a seeded random order when shuffle is True. Returns (treated_index, control_index), two int vectors of 0-based rows, one entry per matched pair, and keeps them as treated_index_ and control_index_ with n_matched_ and caliper_. Raises ValueError for a treatment that is not binary or has one arm only, lengths that differ, or a score that is not finite.

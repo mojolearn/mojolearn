@@ -25,8 +25,6 @@ classdef Pelt < mojolearn.Model
             obj@mojolearn.Model('Pelt', varargin{:});
         end
 
-        function v = get.n_signal(obj)
-            v = obj.attribute('_signal');
-        end
+        function v = get.n_signal(obj), v = obj.attribute('_signal'); end
     end
 end

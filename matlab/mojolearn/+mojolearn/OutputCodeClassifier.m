@@ -28,20 +28,9 @@ classdef OutputCodeClassifier < mojolearn.Model
             obj@mojolearn.Model('OutputCodeClassifier', varargin{:});
         end
 
-        function v = get.classes_(obj)
-            v = obj.attribute('classes_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
-
-        function v = get.code_book_(obj)
-            v = obj.attribute('code_book_');
-        end
-
-        function v = get.estimators_(obj)
-            v = obj.attribute('estimators_');
-        end
+        function v = get.classes_(obj), v = obj.attribute('classes_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
+        function v = get.code_book_(obj), v = obj.attribute('code_book_'); end
+        function v = get.estimators_(obj), v = obj.attribute('estimators_'); end
     end
 end

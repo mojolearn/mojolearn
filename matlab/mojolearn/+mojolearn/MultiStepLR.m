@@ -26,21 +26,10 @@ classdef MultiStepLR < mojolearn.Model
             obj@mojolearn.Model('MultiStepLR', varargin{:});
         end
 
-        function v = get.last_epoch(obj)
-            v = obj.attribute('last_epoch');
-        end
-
-        function v = get.base_lrs(obj)
-            v = obj.attribute('base_lrs');
-        end
-
-        function v = get.optimizer(obj)
-            v = obj.attribute('optimizer');
-        end
-
-        function v = get.gamma(obj)
-            v = obj.attribute('gamma');
-        end
+        function v = get.last_epoch(obj), v = obj.attribute('last_epoch'); end
+        function v = get.base_lrs(obj), v = obj.attribute('base_lrs'); end
+        function v = get.optimizer(obj), v = obj.attribute('optimizer'); end
+        function v = get.gamma(obj), v = obj.attribute('gamma'); end
 
         function varargout = step(obj, varargin)
             %STEP  The Python method step (keywords: epoch). Advance the schedule one epoch (or to `epoch`) and write each parameter group's new learning rate into the optimizer. Returns None.

@@ -29,21 +29,10 @@ classdef KDTree < mojolearn.Model
             obj@mojolearn.Model('KDTree', varargin{:});
         end
 
-        function v = get.data(obj)
-            v = obj.attribute('data');
-        end
-
-        function v = get.idx_array(obj)
-            v = obj.attribute('idx_array');
-        end
-
-        function v = get.valid_metrics(obj)
-            v = obj.attribute('valid_metrics');
-        end
-
-        function v = get.execution_(obj)
-            v = obj.attribute('execution_');
-        end
+        function v = get.data(obj), v = obj.attribute('data'); end
+        function v = get.idx_array(obj), v = obj.attribute('idx_array'); end
+        function v = get.valid_metrics(obj), v = obj.attribute('valid_metrics'); end
+        function v = get.execution_(obj), v = obj.attribute('execution_'); end
 
         function varargout = query(obj, varargin)
             %QUERY  The Python method query (keywords: k, return_distance, dualtree, breadth_first, sort_results). The k nearest rows of the tree to each row of X. Returns `(distances, indices)`, each of shape (n_queries, k) with the nearest first and ties by the lower row index; with `return_distance=False` only `indices`. Raises ValueError when k is larger than the number of rows in the tree or X has another number of features.

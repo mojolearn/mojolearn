@@ -46,57 +46,19 @@ classdef IsolationForest < mojolearn.Model
             obj@mojolearn.Model('IsolationForest', varargin{:});
         end
 
-        function v = get.estimator_(obj)
-            v = obj.attribute('estimator_');
-        end
-
-        function v = get.estimators_samples_(obj)
-            v = obj.attribute('estimators_samples_');
-        end
-
-        function v = get.estimators_(obj)
-            v = obj.attribute('estimators_');
-        end
-
-        function v = get.estimators_features_(obj)
-            v = obj.attribute('estimators_features_');
-        end
-
-        function v = get.n_offsets(obj)
-            v = obj.attribute('_offsets');
-        end
-
-        function v = get.n_feature(obj)
-            v = obj.attribute('_feature');
-        end
-
-        function v = get.n_threshold(obj)
-            v = obj.attribute('_threshold');
-        end
-
-        function v = get.n_left(obj)
-            v = obj.attribute('_left');
-        end
-
-        function v = get.n_right(obj)
-            v = obj.attribute('_right');
-        end
-
-        function v = get.offset_(obj)
-            v = obj.attribute('offset_');
-        end
-
-        function v = get.max_samples_(obj)
-            v = obj.attribute('max_samples_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
-
-        function v = get.fit_loop_(obj)
-            v = obj.attribute('fit_loop_');
-        end
+        function v = get.estimator_(obj), v = obj.attribute('estimator_'); end
+        function v = get.estimators_samples_(obj), v = obj.attribute('estimators_samples_'); end
+        function v = get.estimators_(obj), v = obj.attribute('estimators_'); end
+        function v = get.estimators_features_(obj), v = obj.attribute('estimators_features_'); end
+        function v = get.n_offsets(obj), v = obj.attribute('_offsets'); end
+        function v = get.n_feature(obj), v = obj.attribute('_feature'); end
+        function v = get.n_threshold(obj), v = obj.attribute('_threshold'); end
+        function v = get.n_left(obj), v = obj.attribute('_left'); end
+        function v = get.n_right(obj), v = obj.attribute('_right'); end
+        function v = get.offset_(obj), v = obj.attribute('offset_'); end
+        function v = get.max_samples_(obj), v = obj.attribute('max_samples_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
+        function v = get.fit_loop_(obj), v = obj.attribute('fit_loop_'); end
 
         function varargout = score_samples(obj, varargin)
             %SCORE_SAMPLES  The Python method score_samples. The anomaly score of each row of `X`, float64 of length n_samples: the opposite of the isolation forest's anomaly score, so a lower value is more abnormal (values lie between -1 and 0). Raises NotFittedError before fit.

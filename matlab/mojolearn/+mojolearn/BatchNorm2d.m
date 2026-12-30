@@ -37,41 +37,15 @@ classdef BatchNorm2d < mojolearn.Model
             obj@mojolearn.Model('BatchNorm2d', varargin{:});
         end
 
-        function v = get.weight_(obj)
-            v = obj.attribute('weight_');
-        end
-
-        function v = get.bias_(obj)
-            v = obj.attribute('bias_');
-        end
-
-        function v = get.running_mean_(obj)
-            v = obj.attribute('running_mean_');
-        end
-
-        function v = get.running_var_(obj)
-            v = obj.attribute('running_var_');
-        end
-
-        function v = get.grad_weight_(obj)
-            v = obj.attribute('grad_weight_');
-        end
-
-        function v = get.grad_bias_(obj)
-            v = obj.attribute('grad_bias_');
-        end
-
-        function v = get.num_features(obj)
-            v = obj.attribute('num_features');
-        end
-
-        function v = get.num_batches_tracked_(obj)
-            v = obj.attribute('num_batches_tracked_');
-        end
-
-        function v = get.training(obj)
-            v = obj.attribute('training');
-        end
+        function v = get.weight_(obj), v = obj.attribute('weight_'); end
+        function v = get.bias_(obj), v = obj.attribute('bias_'); end
+        function v = get.running_mean_(obj), v = obj.attribute('running_mean_'); end
+        function v = get.running_var_(obj), v = obj.attribute('running_var_'); end
+        function v = get.grad_weight_(obj), v = obj.attribute('grad_weight_'); end
+        function v = get.grad_bias_(obj), v = obj.attribute('grad_bias_'); end
+        function v = get.num_features(obj), v = obj.attribute('num_features'); end
+        function v = get.num_batches_tracked_(obj), v = obj.attribute('num_batches_tracked_'); end
+        function v = get.training(obj), v = obj.attribute('training'); end
 
         function varargout = train(obj, varargin)
             %TRAIN  The Python method train (keywords: mode). Set training mode (`mode=True`) or evaluation mode: in training mode a batch norm normalizes with the batch statistics and updates its running ones, and dropout zeroes channels; in evaluation mode the running statistics are used and dropout passes the input through. Returns the layer.

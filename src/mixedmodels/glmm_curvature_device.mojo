@@ -4,9 +4,10 @@
 """The gradient and the Hessian of MixedGLM's Laplace objective in (beta, theta) at a fit's answer, on the device
 column (lane w1116; analytic since lane w1116c), with the rows uploaded and gathered as the fit does. The host column
 is mixedmodels/glmm_curvature.mojo, whose module note says the two forms: the ANALYTIC derivatives (one evaluation by
-the fit's kernels, then `glmm_deriv_kernel`, one thread a leaf of groups over mixedmodels/glmm_deriv_words.mojo's
-body, and the tree), and the central differences of mixedmodels/curvature.mojo's schedule over the fit's own
-evaluation (the cross-check's step alone). Reached only by MM_NATIVE_OP_GLMM_CURVATURE; no fit comes here."""
+the fit's kernels, then `glmm_deriv_kernel`, one thread a GROUP, then `glmm_deriv_column_kernel`, one thread a
+(group, direction), over mixedmodels/glmm_deriv_words.mojo's body, and the fixed tree over the groups), and the
+central differences of mixedmodels/curvature.mojo's schedule over the fit's own evaluation (the cross-check's step
+alone). Reached only by MM_NATIVE_OP_GLMM_CURVATURE; no fit comes here."""
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.neural_context import process_ctx
 from mixedmodels.common import F64P, I32P, MmLayout, mm_inf
@@ -84,7 +85,8 @@ def glmm_curvature_device(y: F64P, x: F64P, z: F64P, codes: I32P, n: Int, p: Int
         differences.publish(dst)
         return
     # THE ANALYTIC DERIVATIVES: the objective at the point (its kernels leave xb, Z L and the modes on the device),
-    # then one thread a leaf of groups (mixedmodels/glmm_deriv_words.mojo, the body the host column runs) and the tree
+    # then one thread a GROUP and one thread a (group, direction) (mixedmodels/glmm_deriv_words.mojo, the body the
+    # host column runs) and the fixed tree over the groups
     glmm_eval_device(ctx, b, point, family, g_count, p, q, ev)
     var k = len(point)
     var groups = max(g_count, 1)

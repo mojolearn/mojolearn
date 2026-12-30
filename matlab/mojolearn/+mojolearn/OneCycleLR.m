@@ -45,57 +45,19 @@ classdef OneCycleLR < mojolearn.Model
             obj@mojolearn.Model('OneCycleLR', varargin{:});
         end
 
-        function v = get.last_epoch(obj)
-            v = obj.attribute('last_epoch');
-        end
-
-        function v = get.base_lrs(obj)
-            v = obj.attribute('base_lrs');
-        end
-
-        function v = get.optimizer(obj)
-            v = obj.attribute('optimizer');
-        end
-
-        function v = get.total_steps(obj)
-            v = obj.attribute('total_steps');
-        end
-
-        function v = get.anneal_strategy(obj)
-            v = obj.attribute('anneal_strategy');
-        end
-
-        function v = get.three_phase(obj)
-            v = obj.attribute('three_phase');
-        end
-
-        function v = get.max_lr(obj)
-            v = obj.attribute('max_lr');
-        end
-
-        function v = get.pct_start(obj)
-            v = obj.attribute('pct_start');
-        end
-
-        function v = get.div_factor(obj)
-            v = obj.attribute('div_factor');
-        end
-
-        function v = get.final_div_factor(obj)
-            v = obj.attribute('final_div_factor');
-        end
-
-        function v = get.cycle_momentum(obj)
-            v = obj.attribute('cycle_momentum');
-        end
-
-        function v = get.base_momentum(obj)
-            v = obj.attribute('base_momentum');
-        end
-
-        function v = get.max_momentum(obj)
-            v = obj.attribute('max_momentum');
-        end
+        function v = get.last_epoch(obj), v = obj.attribute('last_epoch'); end
+        function v = get.base_lrs(obj), v = obj.attribute('base_lrs'); end
+        function v = get.optimizer(obj), v = obj.attribute('optimizer'); end
+        function v = get.total_steps(obj), v = obj.attribute('total_steps'); end
+        function v = get.anneal_strategy(obj), v = obj.attribute('anneal_strategy'); end
+        function v = get.three_phase(obj), v = obj.attribute('three_phase'); end
+        function v = get.max_lr(obj), v = obj.attribute('max_lr'); end
+        function v = get.pct_start(obj), v = obj.attribute('pct_start'); end
+        function v = get.div_factor(obj), v = obj.attribute('div_factor'); end
+        function v = get.final_div_factor(obj), v = obj.attribute('final_div_factor'); end
+        function v = get.cycle_momentum(obj), v = obj.attribute('cycle_momentum'); end
+        function v = get.base_momentum(obj), v = obj.attribute('base_momentum'); end
+        function v = get.max_momentum(obj), v = obj.attribute('max_momentum'); end
 
         function varargout = step(obj, varargin)
             %STEP  The Python method step (keywords: epoch). Advance the schedule one optimizer step (or to `epoch`) and write each parameter group's new learning rate (and with cycle_momentum its momentum) into the optimizer. Call it after the optimizer's step. Returns None.

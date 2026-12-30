@@ -28,20 +28,9 @@ classdef Xdawn < mojolearn.Model
             obj@mojolearn.Model('Xdawn', varargin{:});
         end
 
-        function v = get.filters_(obj)
-            v = obj.attribute('filters_');
-        end
-
-        function v = get.patterns_(obj)
-            v = obj.attribute('patterns_');
-        end
-
-        function v = get.evokeds_(obj)
-            v = obj.attribute('evokeds_');
-        end
-
-        function v = get.classes_(obj)
-            v = obj.attribute('classes_');
-        end
+        function v = get.filters_(obj), v = obj.attribute('filters_'); end
+        function v = get.patterns_(obj), v = obj.attribute('patterns_'); end
+        function v = get.evokeds_(obj), v = obj.attribute('evokeds_'); end
+        function v = get.classes_(obj), v = obj.attribute('classes_'); end
     end
 end

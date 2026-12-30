@@ -56,81 +56,25 @@ classdef UnobservedComponents < mojolearn.Model
             obj@mojolearn.Model('UnobservedComponents', varargin{:});
         end
 
-        function v = get.params(obj)
-            v = obj.attribute('params');
-        end
-
-        function v = get.param_names(obj)
-            v = obj.attribute('param_names');
-        end
-
-        function v = get.llf(obj)
-            v = obj.attribute('llf');
-        end
-
-        function v = get.aic(obj)
-            v = obj.attribute('aic');
-        end
-
-        function v = get.bic(obj)
-            v = obj.attribute('bic');
-        end
-
-        function v = get.nobs_effective(obj)
-            v = obj.attribute('nobs_effective');
-        end
-
-        function v = get.mle_retvals(obj)
-            v = obj.attribute('mle_retvals');
-        end
-
-        function v = get.nobs(obj)
-            v = obj.attribute('nobs');
-        end
-
-        function v = get.smoothed_state(obj)
-            v = obj.attribute('smoothed_state');
-        end
-
-        function v = get.smoothed_state_cov(obj)
-            v = obj.attribute('smoothed_state_cov');
-        end
-
-        function v = get.forecasts_error(obj)
-            v = obj.attribute('forecasts_error');
-        end
-
-        function v = get.resid(obj)
-            v = obj.attribute('resid');
-        end
-
-        function v = get.forecasts_error_cov(obj)
-            v = obj.attribute('forecasts_error_cov');
-        end
-
-        function v = get.kalman_gain(obj)
-            v = obj.attribute('kalman_gain');
-        end
-
-        function v = get.predicted_state(obj)
-            v = obj.attribute('predicted_state');
-        end
-
-        function v = get.predicted_state_cov(obj)
-            v = obj.attribute('predicted_state_cov');
-        end
-
-        function v = get.llf_obs(obj)
-            v = obj.attribute('llf_obs');
-        end
-
-        function v = get.smoothed_state_disturbance(obj)
-            v = obj.attribute('smoothed_state_disturbance');
-        end
-
-        function v = get.model(obj)
-            v = obj.attribute('model');
-        end
+        function v = get.params(obj), v = obj.attribute('params'); end
+        function v = get.param_names(obj), v = obj.attribute('param_names'); end
+        function v = get.llf(obj), v = obj.attribute('llf'); end
+        function v = get.aic(obj), v = obj.attribute('aic'); end
+        function v = get.bic(obj), v = obj.attribute('bic'); end
+        function v = get.nobs_effective(obj), v = obj.attribute('nobs_effective'); end
+        function v = get.mle_retvals(obj), v = obj.attribute('mle_retvals'); end
+        function v = get.nobs(obj), v = obj.attribute('nobs'); end
+        function v = get.smoothed_state(obj), v = obj.attribute('smoothed_state'); end
+        function v = get.smoothed_state_cov(obj), v = obj.attribute('smoothed_state_cov'); end
+        function v = get.forecasts_error(obj), v = obj.attribute('forecasts_error'); end
+        function v = get.resid(obj), v = obj.attribute('resid'); end
+        function v = get.forecasts_error_cov(obj), v = obj.attribute('forecasts_error_cov'); end
+        function v = get.kalman_gain(obj), v = obj.attribute('kalman_gain'); end
+        function v = get.predicted_state(obj), v = obj.attribute('predicted_state'); end
+        function v = get.predicted_state_cov(obj), v = obj.attribute('predicted_state_cov'); end
+        function v = get.llf_obs(obj), v = obj.attribute('llf_obs'); end
+        function v = get.smoothed_state_disturbance(obj), v = obj.attribute('smoothed_state_disturbance'); end
+        function v = get.model(obj), v = obj.attribute('model'); end
 
         function varargout = forecast(obj, varargin)
             %FORECAST  The Python method forecast (keywords: steps, signal_only, exog). Forecast the next `steps` values (at least 1) past the end of the fitted sample from each series' last filtered state, as statsmodels' forecast does. Returns float32 of shape (steps,) for one series, (n_series, steps) for several. Raises before fit.

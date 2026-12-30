@@ -35,41 +35,15 @@ classdef TransformerState < mojolearn.Model
             obj@mojolearn.Model('TransformerState', varargin{:});
         end
 
-        function v = get.k_cache(obj)
-            v = obj.attribute('k_cache');
-        end
-
-        function v = get.v_cache(obj)
-            v = obj.attribute('v_cache');
-        end
-
-        function v = get.batch_size(obj)
-            v = obj.attribute('batch_size');
-        end
-
-        function v = get.cached_tokens(obj)
-            v = obj.attribute('cached_tokens');
-        end
-
-        function v = get.max_tokens(obj)
-            v = obj.attribute('max_tokens');
-        end
-
-        function v = get.n_kv_heads(obj)
-            v = obj.attribute('n_kv_heads');
-        end
-
-        function v = get.head_dim(obj)
-            v = obj.attribute('head_dim');
-        end
-
-        function v = get.window(obj)
-            v = obj.attribute('window');
-        end
-
-        function v = get.capacity(obj)
-            v = obj.attribute('capacity');
-        end
+        function v = get.k_cache(obj), v = obj.attribute('k_cache'); end
+        function v = get.v_cache(obj), v = obj.attribute('v_cache'); end
+        function v = get.batch_size(obj), v = obj.attribute('batch_size'); end
+        function v = get.cached_tokens(obj), v = obj.attribute('cached_tokens'); end
+        function v = get.max_tokens(obj), v = obj.attribute('max_tokens'); end
+        function v = get.n_kv_heads(obj), v = obj.attribute('n_kv_heads'); end
+        function v = get.head_dim(obj), v = obj.attribute('head_dim'); end
+        function v = get.window(obj), v = obj.attribute('window'); end
+        function v = get.capacity(obj), v = obj.attribute('capacity'); end
 
         function varargout = keys(obj, varargin)
             %KEYS  The Python method keys. The used part of the key cache, float32 of shape (B, n_kv_heads, held, head_dim), held the positions the cache holds; a sliding window's ring is returned in ascending position order.

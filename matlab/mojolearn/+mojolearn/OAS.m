@@ -30,33 +30,13 @@ classdef OAS < mojolearn.Model
             obj@mojolearn.Model('OAS', varargin{:});
         end
 
-        function v = get.location_(obj)
-            v = obj.attribute('location_');
-        end
-
-        function v = get.covariance_(obj)
-            v = obj.attribute('covariance_');
-        end
-
-        function v = get.precision_(obj)
-            v = obj.attribute('precision_');
-        end
-
-        function v = get.covariance_eigenvalues_(obj)
-            v = obj.attribute('covariance_eigenvalues_');
-        end
-
-        function v = get.precision_pinv_(obj)
-            v = obj.attribute('precision_pinv_');
-        end
-
-        function v = get.shrinkage_(obj)
-            v = obj.attribute('shrinkage_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
+        function v = get.location_(obj), v = obj.attribute('location_'); end
+        function v = get.covariance_(obj), v = obj.attribute('covariance_'); end
+        function v = get.precision_(obj), v = obj.attribute('precision_'); end
+        function v = get.covariance_eigenvalues_(obj), v = obj.attribute('covariance_eigenvalues_'); end
+        function v = get.precision_pinv_(obj), v = obj.attribute('precision_pinv_'); end
+        function v = get.shrinkage_(obj), v = obj.attribute('shrinkage_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
 
         function varargout = mahalanobis(obj, varargin)
             %MAHALANOBIS  The Python method mahalanobis. The squared Mahalanobis distance of each row of X to location_ under the fitted covariance: (x - location_) P (x - location_), P the pseudo-inverse of covariance_. X has the fit's n_features columns. Returns a float32 vector of n_samples values. Raises NotFittedError before fit.

@@ -76,7 +76,7 @@ def test_estimator_class_constructor_properties_and_methods():
     assert text.startswith("classdef Est < mojolearn.Model\n")
     assert "        function obj = Est(varargin)\n            obj@mojolearn.Model('Est', varargin{:});" in text
     assert "    properties (Dependent)\n        coef_  % An attribute." in text
-    assert "        function v = get.coef_(obj)\n            v = obj.attribute('coef_');" in text
+    assert "\n        function v = get.coef_(obj), v = obj.attribute('coef_'); end\n" in text
     assert "        function varargout = kneighbors(obj, varargin)" in text
     assert "[varargout{1:max(nargout, 1)}] = obj.apply_method('kneighbors', varargin{:});" in text
     # the runtime's verbs are Model.m's, not generated
@@ -103,7 +103,7 @@ def test_matlab_own_names_take_the_suffix_and_keep_the_core_name():
     text = files[PKG + "Est.m"]
     assert "        function varargout = size_(obj, varargin)" in text
     assert "[varargout{1:max(nargout, 1)}] = obj.apply_method('size', varargin{:});" in text
-    assert "        function v = get.length_(obj)\n            v = obj.attribute('length');" in text
+    assert "        function v = get.length_(obj), v = obj.attribute('length'); end\n" in text
     assert "function varargout = size(" not in text
     assert "Est.size" not in files[PKG + "+internal/ml_generated.m"]
 
@@ -176,7 +176,7 @@ def test_function_file_spec_module_and_left():
     top = dict(f, path="metrics", module="", name="metrics")
     files = render(manifest([estimator()], functions=[top, f]))
     text = files[PKG + "+metrics/r2_score.m"]
-    assert "mojolearn.Model.call_function('metrics.r2_score', spec, varargin{:});" in text
+    assert "mojolearn.Model.call_function('metrics.r2_score', entry.spec, varargin{:});" in text
     # (lane adapters-thin Layer 2: the spec lives in the one data file +internal/ml_function_spec.m)
     text = files[PKG + "+internal/ml_function_spec.m"] + text
     assert "'positional', {{'y_true', 'y_pred'}}" in text
@@ -229,12 +229,21 @@ def test_one_schema_data_file_and_one_function_spec_file():
     files = render(manifest([estimator(), estimator(name="Tup")], functions=[f]))
     data = files[PKG + "+internal/ml_schema_data.m"]
     assert data.startswith("function s = ml_schema_data(name)\n")
-    assert "    case 'Est'\n        s = ml_schema_Est();" in data and "function s = ml_schema_Tup()" in data
+    assert "    case 'Est', s = ml_schema_Est();\n" in data and "function s = ml_schema_Tup()\ns = ml_schema_base();" in data
+    # the fields most estimators have alike stand once, in ml_schema_base; an estimator states only what differs
+    for line in mt.SCHEMA_BASE:
+        assert data.splitlines().count(line) == 1, line
+    data_one = render(manifest([estimator(construct_input="data")]))[PKG + "+internal/ml_schema_data.m"]
+    assert "s.construct_input = 'data';" in data_one[data_one.index("function s = ml_schema_Est()"):]
     assert not any("ml_schema_Est.m" in name or "conformance_generated" in name for name in files)
     spec = files[PKG + "+internal/ml_function_spec.m"]
-    assert "    case 'f'\n        out = struct('spec', {struct(" in spec and "'name', 'mojolearn.f'" in spec
-    assert "out = {'f'};" in spec
-    assert "entry = mojolearn.internal.ml_function_spec('f');" in files[PKG + "f.m"]
+    assert "    case 'f', out = struct('spec', {struct(" in spec and "'name', 'mojolearn.f'" in spec
+    assert "nargin" not in spec  # (a line per function: no list of every path, which one new name rewrapped)
+    # a function's file is its signature, its help, its entry (read once) and one call
+    assert files[PKG + "f.m"].endswith(
+        mt.HEAD + "\npersistent entry;\n"
+        "if isempty(entry), entry = mojolearn.internal.ml_function_spec('f'); end\n"
+        "[varargout{1:max(nargout, 1)}] = mojolearn.Model.call_function('f', entry.spec, varargin{:});\nend\n")
 
 
 def test_container_forms():
@@ -429,7 +438,7 @@ def test_keyword_attribute_renamed_reads_the_core_name():
     files = render(manifest([estimator(attributes=[{"name": "global", "shape": "", "rank": 0, "doc": "G."}])]))
     text = files[PKG + "Est.m"]
     assert "        global_  % G. Its core name is `global`." in text
-    assert "        function v = get.global_(obj)\n            v = obj.attribute('global');" in text
+    assert "        function v = get.global_(obj), v = obj.attribute('global'); end\n" in text
 
 
 def test_long_name_shortened_deterministically():
@@ -447,7 +456,7 @@ def test_dotted_function_is_a_file_with_its_core_name():
     text = files[PKG + "Cls_parameter_registry.m"]
     assert text.startswith("function varargout = Cls_parameter_registry(varargin)")
     assert "Its core name is `Cls.parameter_registry`." in text
-    assert "mojolearn.Model.call_function('Cls.parameter_registry', spec, varargin{:});" in text
+    assert "mojolearn.Model.call_function('Cls.parameter_registry', entry.spec, varargin{:});" in text
 
 
 def test_case_insensitive_file_collision_takes_the_suffix():

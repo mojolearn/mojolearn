@@ -23,17 +23,9 @@ classdef KernelCenterer < mojolearn.Model
             obj@mojolearn.Model('KernelCenterer', varargin{:});
         end
 
-        function v = get.K_fit_rows_(obj)
-            v = obj.attribute('K_fit_rows_');
-        end
-
-        function v = get.K_fit_all_(obj)
-            v = obj.attribute('K_fit_all_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
+        function v = get.K_fit_rows_(obj), v = obj.attribute('K_fit_rows_'); end
+        function v = get.K_fit_all_(obj), v = obj.attribute('K_fit_all_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
 
         function varargout = get_feature_names_out(obj, varargin)
             %GET_FEATURE_NAMES_OUT  The Python method get_feature_names_out (keywords: input_features). The names of the columns `transform` returns, as an array of str: kernelcenterer0, kernelcenterer1, ... (the class name in lower case and the column number), one per training row. Raises before fit.

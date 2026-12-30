@@ -46,61 +46,20 @@ classdef Conv1d < mojolearn.Model
             obj@mojolearn.Model('Conv1d', varargin{:});
         end
 
-        function v = get.weight_(obj)
-            v = obj.attribute('weight_');
-        end
-
-        function v = get.weight1d_(obj)
-            v = obj.attribute('weight1d_');
-        end
-
-        function v = get.bias_(obj)
-            v = obj.attribute('bias_');
-        end
-
-        function v = get.grad_weight_(obj)
-            v = obj.attribute('grad_weight_');
-        end
-
-        function v = get.grad_bias_(obj)
-            v = obj.attribute('grad_bias_');
-        end
-
-        function v = get.in_channels(obj)
-            v = obj.attribute('in_channels');
-        end
-
-        function v = get.out_channels(obj)
-            v = obj.attribute('out_channels');
-        end
-
-        function v = get.groups(obj)
-            v = obj.attribute('groups');
-        end
-
-        function v = get.kernel_size(obj)
-            v = obj.attribute('kernel_size');
-        end
-
-        function v = get.stride(obj)
-            v = obj.attribute('stride');
-        end
-
-        function v = get.dilation(obj)
-            v = obj.attribute('dilation');
-        end
-
-        function v = get.padding(obj)
-            v = obj.attribute('padding');
-        end
-
-        function v = get.bias(obj)
-            v = obj.attribute('bias');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
+        function v = get.weight_(obj), v = obj.attribute('weight_'); end
+        function v = get.weight1d_(obj), v = obj.attribute('weight1d_'); end
+        function v = get.bias_(obj), v = obj.attribute('bias_'); end
+        function v = get.grad_weight_(obj), v = obj.attribute('grad_weight_'); end
+        function v = get.grad_bias_(obj), v = obj.attribute('grad_bias_'); end
+        function v = get.in_channels(obj), v = obj.attribute('in_channels'); end
+        function v = get.out_channels(obj), v = obj.attribute('out_channels'); end
+        function v = get.groups(obj), v = obj.attribute('groups'); end
+        function v = get.kernel_size(obj), v = obj.attribute('kernel_size'); end
+        function v = get.stride(obj), v = obj.attribute('stride'); end
+        function v = get.dilation(obj), v = obj.attribute('dilation'); end
+        function v = get.padding(obj), v = obj.attribute('padding'); end
+        function v = get.bias(obj), v = obj.attribute('bias'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
 
         function varargout = forward(obj, varargin)
             %FORWARD  The Python method forward. Apply the layer to the batch `x`, laid out as PyTorch lays it out, (N, C, H, W) for the 2-D layers and (N, C, L) for the 1-D ones, and return the output as a float32 array in the same layout. The input is kept for the next `backward`; on the CPU it is read again there, so it must stay alive and unchanged until then.

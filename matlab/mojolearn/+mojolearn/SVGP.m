@@ -35,37 +35,14 @@ classdef SVGP < mojolearn.Model
             obj@mojolearn.Model('SVGP', varargin{:});
         end
 
-        function v = get.Z_(obj)
-            v = obj.attribute('Z_');
-        end
-
-        function v = get.q_mu_(obj)
-            v = obj.attribute('q_mu_');
-        end
-
-        function v = get.q_sqrt_(obj)
-            v = obj.attribute('q_sqrt_');
-        end
-
-        function v = get.alpha_(obj)
-            v = obj.attribute('alpha_');
-        end
-
-        function v = get.C_(obj)
-            v = obj.attribute('C_');
-        end
-
-        function v = get.elbo_(obj)
-            v = obj.attribute('elbo_');
-        end
-
-        function v = get.precision_(obj)
-            v = obj.attribute('precision_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
+        function v = get.Z_(obj), v = obj.attribute('Z_'); end
+        function v = get.q_mu_(obj), v = obj.attribute('q_mu_'); end
+        function v = get.q_sqrt_(obj), v = obj.attribute('q_sqrt_'); end
+        function v = get.alpha_(obj), v = obj.attribute('alpha_'); end
+        function v = get.C_(obj), v = obj.attribute('C_'); end
+        function v = get.elbo_(obj), v = obj.attribute('elbo_'); end
+        function v = get.precision_(obj), v = obj.attribute('precision_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
 
         function varargout = predict_f(obj, varargin)
             %PREDICT_F  The Python method predict_f. The latent function's predictive mean and variance at each row of X under the fitted variational posterior over the inducing points. Returns (mean, var), float32 of shape (n,) each. Raises before fit.
