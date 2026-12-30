@@ -14,8 +14,13 @@ Python object, no module state.
 
 The words: [0] op, [1] rank, [2..4] n0 n1 n2 (the 3-D grid with leading ones), [5] bc, [6] steps, [7] iterations,
 [8] scheme, [9..11] the inputs, [12..14] the outputs, [15] the time output (one float32 word), [16] the
-marks of the arrays on the device (lane w912: bit k input k, PDE_STAYS the output fields; 0 for a call of host arrays), [17..32]
-the coefficients as float32 bits.
+marks of the arrays on the device (lane w912: bit k input k, PDE_STAYS the output fields; 0 for a call of host arrays),
+[17] the coefficient field (0: none) and [18] how many planes of the grid it holds (1: one for every axis, or one an axis),
+[19] the gradient a backward operation starts from, [20] its stored states' distance in steps (lane w1187), [21..36] the
+coefficients as float32 bits.
+
+THE BACKWARD OPERATIONS (lane w1187; pde/pde_rates.mojo): the request of the solver they differentiate, with [19] and [20]; the
+outputs are the gradients of u0 and v0 ([12], [13]), of the rates ([14], one plane an axis) and of the boundary value ([15]).
 """
 from std.memory import bitcast
 from checks.numerics import ftz, identical_div
@@ -27,6 +32,10 @@ comptime PDE_OP_SHALLOW_WATER = 4
 comptime PDE_OP_POISSON_SPECTRAL = 5
 comptime PDE_OP_HEAT_SPECTRAL = 6
 comptime PDE_OP_BURGERS_SPECTRAL = 7
+#: the discrete adjoints of the first three (lane w1187)
+comptime PDE_OP_HEAT_BACKWARD = 8
+comptime PDE_OP_ADVECTION_BACKWARD = 9
+comptime PDE_OP_WAVE_BACKWARD = 10
 
 comptime PDE_HEAT_EXPLICIT = 0
 comptime PDE_HEAT_JACOBI = 1
@@ -38,18 +47,23 @@ comptime PDE_ADV_LAX_WENDROFF = 1
 comptime PDE_SW_FIXED = 0
 comptime PDE_SW_ADAPTIVE = 1
 
-comptime PDE_HEAD_WORDS = 17
+comptime PDE_HEAD_WORDS = 21
 #: the mark of `there` that says the output fields are device memory
 comptime PDE_STAYS = 8
+#: the bits of `there` the coefficient field and the incoming gradient have (0 .. 2 are the fields')
+comptime PDE_COEFFICIENT_BIT = 4
+comptime PDE_GRAD_BIT = 5
 comptime PDE_COEFS = 16
 comptime PDE_WORDS = PDE_HEAD_WORDS + PDE_COEFS
 
 # The coefficient slots, per operation.
-# heat: r_a = D dt / dx_a^2, the boundary value, diag = 1 + 2 sum r_a, 1 / diag
+# heat: r_a = D dt / dx_a^2, the boundary value, diag = 1 + 2 sum r_a, 1 / diag, r_a / 2 (a face between two cells takes half of
+# each one's rate: read with a coefficient field and by the backward)
 comptime PC_R0 = 0
 comptime PC_G = 3
 comptime PC_DIAG = 4
 comptime PC_INV_DIAG = 5
+comptime PC_HR0 = 6
 # advection: nu_a = c_a dt / dx_a, g, h_a = nu_a / 2, q_a = nu_a^2 / 2, k_ab = nu_a nu_b / 4
 comptime PC_NU0 = 0
 comptime PC_H0 = 4
@@ -97,6 +111,10 @@ struct PdeRequest(Copyable, Movable):
     var out2: Int
     var out_t: Int
     var there: Int
+    var coefficient: Int
+    var planes: Int
+    var grad: Int
+    var every: Int
     var coef: List[Float32]
 
     def __init__(out self, op: Int, dims: List[Int]):
@@ -124,7 +142,11 @@ struct PdeRequest(Copyable, Movable):
         self.out2 = 0
         self.out_t = 0
         self.there = 0
-        self.coef = List[Float32](length=PDE_COEFS, fill=Float32(0))
+        self.coefficient = 0
+        self.planes = 0
+        self.grad = 0
+        self.every = 0
+        self.coef =List[Float32](length=PDE_COEFS, fill=Float32(0))
 
     def first(self) -> Int:
         """The first active axis of the 3-D grid."""
@@ -132,6 +154,21 @@ struct PdeRequest(Copyable, Movable):
 
     def size(self) -> Int:
         return self.n0 * self.n1 * self.n2
+
+    def plane(self) -> Int:
+        """How far apart two axes' planes of the coefficient field lie: 0 where one plane serves every axis."""
+        return self.size() if self.planes > 1 else 0
+
+    def stride(self) -> Int:
+        """The steps between two states a backward keeps: `every`, or the least whole number whose square reaches the step
+        count. S steps then hold S / k + k states at once, least at k = sqrt(S), and cost one more forward solve than keeping
+        all of them would: a rule of memory alone."""
+        if self.every > 0:
+            return self.every
+        var k = 1
+        while k * k < self.steps:  # small-loop(the square root of a step count, once a call)
+            k += 1
+        return k
 
     def extent(self, axis: Int) -> Int:
         if axis == 2:
@@ -166,6 +203,10 @@ struct PdeRequest(Copyable, Movable):
         w.append(Int64(self.out2))
         w.append(Int64(self.out_t))
         w.append(Int64(self.there))
+        w.append(Int64(self.coefficient))
+        w.append(Int64(self.planes))
+        w.append(Int64(self.grad))
+        w.append(Int64(self.every))
         for k in range(PDE_COEFS):  # driver-loop: over the coefficient slots
             w.append(Int64(Int(bitcast[DType.uint32](self.coef[k]))))
         return w^
@@ -190,7 +231,7 @@ def pde_request_read(addr: Int, count: Int) raises -> PdeRequest:
             raise Error("RuntimeError: pde request: an empty axis")
         dims.append(n)
     var r = PdeRequest(_word(addr, 0), dims)
-    if r.op < PDE_OP_HEAT or r.op > PDE_OP_BURGERS_SPECTRAL:
+    if r.op < PDE_OP_HEAT or r.op > PDE_OP_WAVE_BACKWARD:
         raise Error("RuntimeError: pde request: unknown operation " + String(r.op))
     r.bc = _word(addr, 5)
     r.steps = _word(addr, 6)
@@ -204,8 +245,14 @@ def pde_request_read(addr: Int, count: Int) raises -> PdeRequest:
     r.out2 = _word(addr, 14)
     r.out_t = _word(addr, 15)
     r.there = _word(addr, 16)
-    if r.steps < 0 or r.iters < 0 or r.in0 == 0 or r.out0 == 0:
+    r.coefficient = _word(addr, 17)
+    r.planes = _word(addr, 18)
+    r.grad = _word(addr, 19)
+    r.every = _word(addr, 20)
+    if r.steps < 0 or r.iters < 0 or r.in0 == 0 or r.out0 == 0 or r.every < 0:
         raise Error("RuntimeError: pde request: a negative count or a missing buffer")
+    if r.op >= PDE_OP_HEAT_BACKWARD and (r.grad == 0 or r.out2 == 0 or r.out_t == 0):
+        raise Error("RuntimeError: pde request: a backward without its gradient or an output")
     for k in range(PDE_COEFS):  # driver-loop: over the coefficient slots
         r.coef[k] = bitcast[DType.float32](UInt32(_word(addr, PDE_HEAD_WORDS + k)))
     return r^
@@ -228,6 +275,7 @@ def pde_request_heat(mut r: PdeRequest, diffusivity: Float64, dt: Float64, dx: L
         var h = dx[a - first]
         var ra = _f32((diffusivity * dt) / (h * h))
         r.coef[PC_R0 + a] = ra
+        r.coef[PC_HR0 + a] = ftz(ra * Float32(0.5))
         s = ftz(s + ra)
     r.coef[PC_G] = _f32(g)
     var diag = ftz(Float32(1) + ftz(s + s))
