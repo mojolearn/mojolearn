@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_fields.mojo b/autograd/function_rules_fields.mojo
---- a/autograd/function_rules_fields.mojo
-+++ b/autograd/function_rules_fields.mojo
+diff --git a/image/rules_fields.mojo b/image/rules_fields.mojo
+--- a/image/rules_fields.mojo
++++ b/image/rules_fields.mojo
 @@ -175,3 +175,3 @@
          made = _along(s, made, _axis_map(s, n, m, own), k)
 -    var known = s.p.add(s.answer, made)

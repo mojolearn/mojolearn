@@ -26,9 +26,8 @@ comptime VALUES_FIRST = 21760
 comptime PATHS_FIRST = 21760
 comptime FINDERS_FIRST = 21765  #: the finders of optimize that take a program (autograd/function_rules_finders.mojo)
 comptime VALUES_LAST = 21779
-#: images, fields and grids (autograd/function_rules_fields.mojo), series and scores (function_rules_records.mojo), fits by their
-#: optimality conditions (function_rules_fits.mojo), embeddings and splits (function_rules_embeddings.mojo)
-comptime FIELDS_FIRST = 21780
+#: series and scores (autograd/function_rules_records.mojo), fits by their optimality conditions (function_rules_fits.mojo),
+#: embeddings and splits (function_rules_embeddings.mojo); 21780 is image/rules_fields.mojo's, 21783 pde/rules_field_steps.mojo's
 comptime RECORDS_FIRST = 21784
 comptime FITS_FIRST = 21788
 comptime EMBEDDINGS_FIRST = 21792

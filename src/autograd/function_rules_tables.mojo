@@ -16,8 +16,6 @@ statement each (autograd/function_rule_state.mojo), after scikit-learn's and Sci
                                      the other methods and spatial's rectangles: autograd/function_rules_merges.mojo
   preprocessing.robust_scale         (x - median) / (q3 - q1) by column
   mcrisk.stress_test, conformal.regression_mean_width_score, utils.safe_sqr   a product, a mean of hi - lo, a square
-  pde.heat (periodic, 'explicit' or 'jacobi'), pde.spectral_heat, pde.spectral_poisson   linear maps equal to their own
-                                     transpose: the gradient is the same call of G (function_rule_state.mojo `_pull_call`)
 
 TIES AND KINKS. The greatest and least of a slice share a gradient equally among equals; a distance of 0 has slope 0 (torch.cdist's).
 Two equal distances of a hierarchy are refused: which of them merges is a choice.
@@ -29,7 +27,6 @@ from autograd.function_rule_kit import RuleCall, RULE_EQ, RULE_GT, RULE_NE
 from autograd.function_rule_state import RuleStatement
 from autograd.function_rules_expr import rule_row
 from autograd.function_rules_merges import merged_heights, rectangle_state
-from core.member_schema_types import SchemaValue
 
 comptime TABLES_FIRST = 21100
 
@@ -41,7 +38,6 @@ spatial.procrustes,spatial.distance.directed_hausdorff
 cluster.hierarchy.single,cluster.hierarchy.complete,cluster.hierarchy.linkage,cluster.hierarchy.average,cluster.hierarchy.weighted,cluster.hierarchy.centroid,cluster.hierarchy.median,cluster.hierarchy.ward
 spatial.rectangle,spatial.rectangle_volume,spatial.rectangle_split,spatial.rectangle_min_distance_point,spatial.rectangle_max_distance_point,spatial.rectangle_min_distance_rectangle,spatial.rectangle_max_distance_rectangle
 preprocessing.robust_scale,mcrisk.stress_test,conformal.regression_mean_width_score,utils.safe_sqr
-pde.heat,pde.spectral_heat,pde.spectral_poisson
 """
 
 comptime _MOST_ROWS = 4096
@@ -59,8 +55,6 @@ def fn_tables_words(name: String) raises -> String:
     """What the refusal of an argument without a rule adds. Error path only."""
     if fn_tables_find(name) < 0:
         return String("")
-    if name.startswith("pde."):
-        return String(". Its rule serves the field at the start; pde.heat with periodic ends and method 'explicit' or 'jacobi'")
     if name.startswith("cluster."):
         return String(". Its rule serves the condensed distances of a linkage with the merges held: single and complete where the "
                       + "distances are all different, the other methods for at most 256 observations")
@@ -78,8 +72,6 @@ def fn_tables_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
     if call.complex:
         return -1
     ref name = call.name
-    if name.startswith("pde."):
-        return _own_transpose(call, s)
     if name == "feature_selection.r_regression" or name == "feature_selection.f_regression":
         return _correlated(call, s)
     if name == "feature_selection.f_classif" or name == "feature_selection.chi2":
@@ -426,22 +418,3 @@ def _quantile(mut s: RuleStatement, ordered: Int, n: Int, q: Float64) raises -> 
     var a = s.p.scale(s.p.narrow(ordered, 1, below, 1), Float32(1.0 - part))
     var b = s.p.scale(s.p.narrow(ordered, 1, above, 1), Float32(part))
     return s.p.add(a, b)
-
-
-def _own_transpose(call: RuleCall, mut s: RuleStatement) raises -> Int:
-    """A linear map whose matrix is symmetric: the call itself, whose adjoint is the same call of the gradient."""
-    var key = String("f") if call.name == "pde.spectral_poisson" else String("u0")
-    var x = s.arg(key)
-    if x < 0 or call.output != 0:
-        return -1
-    if call.name == "pde.heat":
-        var method = call.text("method", String("explicit"))
-        if call.text("bc", String("periodic")) != "periodic" or (method != "explicit" and method != "jacobi"):
-            return -1  # (conjugate gradients are no linear map of the field; at other ends the map is not its own transpose)
-    var named = List[String]()
-    var values = List[SchemaValue]()
-    for k in range(len(call.keys)):  # small-loop(the call's named values)
-        if call.keys[k] != "device":  # (every call of a rule's program names the node's device already)
-            named.append(call.keys[k].copy())
-            values.append(call.values[k].copy())
-    return s.call_with(call.name, [key], [x], named, values, s.p.dims(x))

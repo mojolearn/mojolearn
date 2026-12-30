@@ -27,10 +27,10 @@ a spanning tree and distances other than Euclid's in qmc.geometric_discrepancy.
 
 CARE: once per node, output and set of shapes; the loops are over coordinates of a cdf. State: none. Unsafe memory operations: none."""
 from autograd.function_rule_kit import RuleCall, RULE_EQ, RULE_GT
-from autograd.function_rule_state import RuleStatement
-from autograd.function_rules_expr import rule_cut, rule_row
+from autograd.function_rule_state import RuleStatement, stated_beside as _beside
+from autograd.function_rule_steps import _counting
+from autograd.rule_text import rule_cut, rule_row
 from autograd.function_rules_likelihood import stated_number
-from autograd.function_rules_maps import _counting
 
 comptime MATRIX_LAWS_FIRST = 20300
 
@@ -125,15 +125,6 @@ def _as_density(call: RuleCall, mut s: RuleStatement, logs: Int) raises -> Int:
         return logs
     var shaped = s.p.reshape(logs, call.out_shape.dims())
     return s.p.mul(s.answer, shaped)
-
-
-def _beside(mut s: RuleStatement, y: Int) raises -> Int:
-    """y, and 0 times every argument: one the answer does not move with has the gradient 0, and it is said to be."""
-    var made = y
-    for k in range(len(s.given)):  # small-loop(the node's array arguments)
-        var none = s.total(s.p.scale(s.given[k], Float32(0)))
-        made = s.p.add(made, s.p.reshape(none, List[Int](length=s.p.rank(made), fill=1)))
-    return made
 
 
 # ================================================================================================ the statements

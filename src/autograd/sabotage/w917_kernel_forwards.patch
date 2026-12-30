@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_signal2.mojo b/autograd/function_rules_signal2.mojo
---- a/autograd/function_rules_signal2.mojo
-+++ b/autograd/function_rules_signal2.mojo
+diff --git a/signal/rules_signal2.mojo b/signal/rules_signal2.mojo
+--- a/signal/rules_signal2.mojo
++++ b/signal/rules_signal2.mojo
 @@ -1954,3 +1954,3 @@
                           + ", \"axis\": -1", [scales, 2 * n - 1])
 -    var kernel = p.reshape(p.flip(answers, [1]), [scales, 1, 2 * n - 1])

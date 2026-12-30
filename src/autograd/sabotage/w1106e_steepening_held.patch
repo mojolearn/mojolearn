@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_fields.mojo b/autograd/function_rules_fields.mojo
---- a/autograd/function_rules_fields.mojo
-+++ b/autograd/function_rules_fields.mojo
+diff --git a/pde/rules_field_steps.mojo b/pde/rules_field_steps.mojo
+--- a/pde/rules_field_steps.mojo
++++ b/pde/rules_field_steps.mojo
 @@ -448,3 +448,3 @@
          var qb = s.p.mul(share, s.p.matmul(sines, square))
 -        a = s.p.sub(s.p.mul(kept, a), s.p.mul(pull, qb))

@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_signal2.mojo b/autograd/function_rules_signal2.mojo
---- a/autograd/function_rules_signal2.mojo
-+++ b/autograd/function_rules_signal2.mojo
+diff --git a/signal/rules_signal2.mojo b/signal/rules_signal2.mojo
+--- a/signal/rules_signal2.mojo
++++ b/signal/rules_signal2.mojo
 @@ -1700,3 +1700,3 @@
      var im = p.sub(_part(p, of_re, 1), _part(p, of_im, 0))
 -    if start != 0.0 or a.byte_length() > 0:

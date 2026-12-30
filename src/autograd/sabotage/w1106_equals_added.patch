@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_windows.mojo b/autograd/function_rules_windows.mojo
---- a/autograd/function_rules_windows.mojo
-+++ b/autograd/function_rules_windows.mojo
+diff --git a/image/rules_windows.mojo b/image/rules_windows.mojo
+--- a/image/rules_windows.mojo
++++ b/image/rules_windows.mojo
 @@ -205,3 +205,3 @@
      var total = s.p.sum(s.p.mul(equal, table), [1])
 -    var count = s.p.sum(equal, [1])

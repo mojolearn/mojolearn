@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_fields.mojo b/autograd/function_rules_fields.mojo
---- a/autograd/function_rules_fields.mojo
-+++ b/autograd/function_rules_fields.mojo
+diff --git a/image/rules_fields.mojo b/image/rules_fields.mojo
+--- a/image/rules_fields.mojo
++++ b/image/rules_fields.mojo
 @@ -331,3 +331,3 @@
          parts.append(s.p.reshape(read_there, dims))
 -    var made = s.p.add(second, s.p.join(parts, 0))

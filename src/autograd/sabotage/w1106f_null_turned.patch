@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_matrices.mojo b/autograd/function_rules_matrices.mojo
---- a/autograd/function_rules_matrices.mojo
-+++ b/autograd/function_rules_matrices.mojo
+diff --git a/decomposition/rules_matrices.mojo b/decomposition/rules_matrices.mojo
+--- a/decomposition/rules_matrices.mojo
++++ b/decomposition/rules_matrices.mojo
 @@ -564,3 +564,3 @@
      var move = s.p.matmul(back, s.p.matmul(step, q))
 -    return s.p.sub(q, move)

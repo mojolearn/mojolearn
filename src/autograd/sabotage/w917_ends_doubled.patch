@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_signal2.mojo b/autograd/function_rules_signal2.mojo
---- a/autograd/function_rules_signal2.mojo
-+++ b/autograd/function_rules_signal2.mojo
+diff --git a/signal/rules_signal2.mojo b/signal/rules_signal2.mojo
+--- a/signal/rules_signal2.mojo
++++ b/signal/rules_signal2.mojo
 @@ -1378,3 +1378,3 @@
      var twice = Float32(2) * factor
 -    return p.ends(v, axis, factor, twice, factor if seg.nfft % 2 == 0 else twice)

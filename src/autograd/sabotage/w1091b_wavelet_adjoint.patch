@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_signal2.mojo b/autograd/function_rules_signal2.mojo
---- a/autograd/function_rules_signal2.mojo
-+++ b/autograd/function_rules_signal2.mojo
+diff --git a/signal/rules_signal2.mojo b/signal/rules_signal2.mojo
+--- a/signal/rules_signal2.mojo
++++ b/signal/rules_signal2.mojo
 @@ -1908,7 +1908,7 @@ struct _Wavelet(Copyable, Movable):
      def __init__(out self, call: RuleCall) raises:
          var name = call.text("wavelet", String(""))

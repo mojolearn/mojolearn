@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_matrices.mojo b/autograd/function_rules_matrices.mojo
---- a/autograd/function_rules_matrices.mojo
-+++ b/autograd/function_rules_matrices.mojo
+diff --git a/decomposition/rules_matrices.mojo b/decomposition/rules_matrices.mojo
+--- a/decomposition/rules_matrices.mojo
++++ b/decomposition/rules_matrices.mojo
 @@ -271,3 +271,3 @@
          var around = s.p.matmul(s.p.matmul(side, step), side)
 -        var right = s.p.sub(step, around)

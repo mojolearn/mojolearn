@@ -2246,18 +2246,6 @@ def fn_solver_words(name: String) -> String:
         return String(". The call answers concentrations and no sensitivities of its parameters, which its engine of doses "
                       + "reads as numbers; a model written as a saved program has them through integrate.solve_ivp, one call "
                       + "between two doses")
-    if name == "pde.heat" or name == "pde.wave":
-        return String(". Its rule serves the start fields (u0, v0), the other settings given as numbers; not "
-                      + "method='jacobi' with bc='dirichlet'")
-    if name == "pde.advection":
-        return String(". Its rule serves u0 with bc='periodic' or 'dirichlet', the velocity given as numbers")
-    if name == "pde.shallow_water" or name == "pde.spectral_burgers":
-        return String(". The equation is not linear: the derivative of a step depends on the state the step was taken at, "
-                      + "which the call does not answer; a right-hand side written as a program has its derivative through "
-                      + "integrate.solve_ivp")
-    if name == "signal.lsim" or name == "signal.dlsim" or name == "signal.system_output":
-        return String(". Its rule serves the input of a system of one input and one output given at the output's own times, "
-                      + "three or more, and the answer yout")
     return String("")
 
 

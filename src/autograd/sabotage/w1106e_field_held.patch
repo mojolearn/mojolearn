@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_fields.mojo b/autograd/function_rules_fields.mojo
---- a/autograd/function_rules_fields.mojo
-+++ b/autograd/function_rules_fields.mojo
+diff --git a/image/rules_fields.mojo b/image/rules_fields.mojo
+--- a/image/rules_fields.mojo
++++ b/image/rules_fields.mojo
 @@ -305,3 +305,3 @@
              values.append(call.values[k].copy())
 -    return s.call_with(String("ndimage.map_coordinates"), [String("input"), String("coordinates")], [x, _places_of(s, field)], named,

@@ -52,6 +52,7 @@ from autograd.function_rule_kit import (
 
 #: the rules' numbers in the table of autograd/function_rules.mojo: 8840 .. 8859
 comptime FN_RULE_LINEAR_FIRST = 8840
+comptime FN_RULE_LINEAR_LAST = 8847
 comptime _FOURIER = 8840    # fft, ifft, rfft, irfft, hfft, ihfft and their n-d forms
 comptime _COSINE = 8841     # dct, idct, dst, idst and their n-d forms
 comptime _HANKEL = 8842     # fht, ifht

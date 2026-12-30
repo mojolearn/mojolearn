@@ -38,10 +38,9 @@ that is not finite, and the backward is refused.
 
 CARE: once per node, output and set of shapes; the loops are over a call's words. State: none. Unsafe memory operations: none."""
 from autograd.function_rule_kit import RuleCall, RULE_EQ
-from autograd.function_rule_state import RuleStatement
-from autograd.function_rules_expr import rule_row
-from autograd.function_rules_maps import _counting, _index
-from autograd.function_rules_matrix_laws import _beside
+from autograd.function_rule_state import RuleStatement, stated_beside as _beside
+from autograd.function_rule_steps import _counting, _index
+from autograd.rule_text import rule_row
 from autograd.program import same_shape
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT
 

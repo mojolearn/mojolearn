@@ -30,10 +30,9 @@ frequencies that the filter's own roots choose (freqs with a count), several num
 
 CARE: once per node, output and set of shapes; the loops are over coefficients, roots and sections. State: none."""
 from autograd.function_rule_kit import RuleCall, RULE_EQ
-from autograd.function_rule_state import RuleStatement
-from autograd.function_rules_expr import rule_row
-from autograd.function_rules_maps import _counting, _spread
-from autograd.function_rules_matrix_laws import _beside
+from autograd.function_rule_state import RuleStatement, stated_beside as _beside
+from autograd.function_rule_steps import _counting, _spread
+from autograd.rule_text import rule_row
 
 comptime SYSTEMS_FIRST = 20400
 

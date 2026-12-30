@@ -3,7 +3,7 @@
 """THE DERIVATIVE RULES OF THE OTHER LINEAR MAPS OF scipy.signal AND THE POWERS MADE FROM THEM (lane w917, 2026-12-25;
 ~/mojolearn-evidence/w904/tasks.md, task R3): zero-phase filters, 2-D convolutions, resampling, detrending, the analytic
 signal, short-time transforms and spectral densities, the chirp transform, smoothing and wavelets. As in
-autograd/function_rules_linear.mojo a map y = A x has the gradient A^T G, and A^T is made of the library's own functions as
+signal/rules_linear.mojo a map y = A x has the gradient A^T G, and A^T is made of the library's own functions as
 nodes and the session's operations: no rule holds a matrix of the signal's size, a filter's taps or a window of its own.
 Every map is a filter, a transform or a sum after an EXTENSION of the signal past its ends, so `_unextend`, the adjoint of
 each extension, stands once.
@@ -55,7 +55,7 @@ REFUSED IN WORDS (`_refused`, before any gradient is written): filtfilt's method
 problem of their own; average='median' over three segments or more, an order statistic; the w and a of czt given as
 tensors; a precision of a spline filter coarser than float32, whose cut-off sums are not a symmetric map; an order-0 decimate.
 
-WIDTHS. As in function_rules_linear.mojo: float32, the session's width; a design's numbers are float64 until they reach a
+WIDTHS. As in rules_linear.mojo: float32, the session's width; a design's numbers are float64 until they reach a
 filter, which rounds them once, as the forward's.
 
 ONE BODY. No module of signal is imported: its filters, transforms and tables are asked for as function nodes, and the
@@ -77,6 +77,7 @@ from core.member_dtypes import MEMBER_C64, MEMBER_C128, MEMBER_F64
 from core.member_schema_types import SCHEMA_VALUE_NUMBERS
 from core.native_json_value import (
     JsonDoc, JSON_ARRAY, JSON_NUMBER, JSON_OBJECT, json_count, json_item, json_kind, json_member, json_number_int, json_parse,
+    json_write,
 )
 # the lengths the functions decide by, in a leaf with no import: no body of signal is compiled here (its module note)
 from core.signal_lengths import (
@@ -85,12 +86,12 @@ from core.signal_lengths import (
     sig_output_len, sig_pad_edge, sig_resample_cut, sig_resample_identity, sig_seg_finish, sig_seg_nperseg,
     sig_stft_geometry, wave_mode_code, wavelet_adjoint, wavelet_order, wavelet_taps,
 )
-from autograd.function_bind import fn_value_text  # (lane w927: the binder's one writer of a value, by its public name)
 from autograd.function_rule_kit import (
     RuleProgram, RuleCall, RuleBuild, rule_mark, RULE_EQ, RULE_GT, RULE_LE,
 )
-from autograd.function_rules_linear import rule_filter_back as _filter_back  # (the filters' one adjoint)
 from autograd.rankn import ShapeN
+from autograd.rule_text import rule_value_text
+from signal.rules_linear import rule_filter_back as _filter_back  # (the filters' one adjoint)
 
 #: the rules' numbers in the table of autograd/function_rules.mojo: 8930 .. 8949
 comptime FN_RULE_SIGNAL2_FIRST = 8930
@@ -309,15 +310,29 @@ def _refused(mut r: RuleBuild, words: String) raises -> Bool:
 # ---------------------------------------------------------------- the node's arguments as text and tensors
 
 def _value_text(call: RuleCall, name: String, default: String) raises -> String:
-    """Named value `name` as the node holds it (a name, a (name, parameters) list, a number, a list of numbers), by the one
-    writer of the saved form; `default`, JSON too, when it was not given."""
+    """Named value `name` as JSON (a name, a number, a list of numbers); one with a structure of its own (a window's (name,
+    parameters) list, a mapping) as the words the call itself wrote, out of the node's arguments, which the binder's one
+    writer made. `default`, JSON too, when it was not given."""
     var k = -1
     for j in range(len(call.keys)):  # small-loop(the node's named values)
         if call.keys[j] == name:
             k = j
     if k < 0:
         return default.copy()
-    return fn_value_text(call.name, call.values[k], name)
+    var fine = True
+    var text = rule_value_text(call.values[k], fine)
+    if fine:
+        return text^
+    var doc = JsonDoc()
+    var raw = List[UInt8](capacity=max(call.arguments.byte_length(), 1))
+    raw.extend(call.arguments.as_bytes())
+    var root = json_parse(doc, raw)
+    var node = json_member(doc, root, name)
+    if node < 0:
+        raise Error("TypeError: " + call.name + ": argument '" + name + "' has no form a gradient's program can hand on")
+    var bytes = List[UInt8]()
+    json_write(doc, node, bytes)
+    return String(from_utf8=Span(bytes))
 
 
 def _member(call: RuleCall, name: String, default: String) raises -> String:

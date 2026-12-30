@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_windows.mojo b/autograd/function_rules_windows.mojo
---- a/autograd/function_rules_windows.mojo
-+++ b/autograd/function_rules_windows.mojo
+diff --git a/image/rules_windows.mojo b/image/rules_windows.mojo
+--- a/image/rules_windows.mojo
++++ b/image/rules_windows.mojo
 @@ -194,3 +194,3 @@
      var values = _index(s.p, line, [s.hold(flat)], [rows, columns])
 -    if kept < 0:

@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_systems.mojo b/autograd/function_rules_systems.mojo
---- a/autograd/function_rules_systems.mojo
-+++ b/autograd/function_rules_systems.mojo
+diff --git a/signal/rules_systems.mojo b/signal/rules_systems.mojo
+--- a/signal/rules_systems.mojo
++++ b/signal/rules_systems.mojo
 @@ -427,3 +427,3 @@
          var unit = s.p.pattern(n, RULE_EQ)
 -        var left = s.p.sub(unit, s.p.scale(a, Float32(alpha)))

@@ -22,6 +22,9 @@ from autograd.rule_door import RuleAsk, RuleMade, rule_ask_at, rule_made_at
 from autograd.rule_rows_rules import rule_rows_rules
 from decomposition.rule_rows_linalg import rule_rows_linalg
 from astro.rule_rows_rotations import rule_rows_rotations
+from image.rule_rows_image import rule_rows_image
+from pde.rule_rows_pde import rule_rows_pde
+from signal.rule_rows_signal import rule_rows_signal
 
 
 def _asked(operation: Int, ask: RuleAsk, mut made: RuleMade) raises:
@@ -29,6 +32,12 @@ def _asked(operation: Int, ask: RuleAsk, mut made: RuleMade) raises:
     if rule_rows_linalg(operation, ask, made):  # the linalg functions' (units decomposition and linalgfn)
         return
     if rule_rows_rotations(operation, ask, made):  # spatial.transform's (unit rotations)
+        return
+    if rule_rows_signal(operation, ask, made):  # fft's and signal's (units signal and filters)
+        return
+    if rule_rows_image(operation, ask, made):  # image's, medimg's and ndimage's (unit image)
+        return
+    if rule_rows_pde(operation, ask, made):  # pde's (unit stats)
         return
     _ = rule_rows_rules(operation, ask, made)
 

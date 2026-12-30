@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_fields.mojo b/autograd/function_rules_fields.mojo
---- a/autograd/function_rules_fields.mojo
-+++ b/autograd/function_rules_fields.mojo
+diff --git a/pde/rules_field_steps.mojo b/pde/rules_field_steps.mojo
+--- a/pde/rules_field_steps.mojo
++++ b/pde/rules_field_steps.mojo
 @@ -362,3 +362,3 @@
      var through: List[String] = [
 -        String("0.5*(m+p-A*(k-h))"),

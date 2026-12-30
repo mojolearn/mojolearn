@@ -8,7 +8,7 @@ wavelets' names, the levels) and signal/signal_schema.mojo (the names of the wav
 back, so their importers find them where they were.
 
 WHO READS IT: signal's entry (signal/fn_entry.mojo, through those modules) and the derivative rules of the signal functions
-(autograd/function_rules_signal2.mojo), whose programs hold the extents of the forward they differentiate and must take them
+(signal/rules_signal2.mojo), whose programs hold the extents of the forward they differentiate and must take them
 from the forward's own decision. The rules are compiled in another library than signal's bodies: this leaf is what the two
 share, so that library compiles no filter, transform or wavelet table, and a change of one does not rebuild it.
 

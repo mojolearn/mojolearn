@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_systems.mojo b/autograd/function_rules_systems.mojo
---- a/autograd/function_rules_systems.mojo
-+++ b/autograd/function_rules_systems.mojo
+diff --git a/signal/rules_systems.mojo b/signal/rules_systems.mojo
+--- a/signal/rules_systems.mojo
++++ b/signal/rules_systems.mojo
 @@ -311,3 +311,3 @@
          var lead = s.p.narrow(num, 0, 0, 1)
 -        return s.p.sub(s.p.narrow(num, 0, 1, k - 1), s.p.mul(lead, tail))

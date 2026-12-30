@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_systems.mojo b/autograd/function_rules_systems.mojo
---- a/autograd/function_rules_systems.mojo
-+++ b/autograd/function_rules_systems.mojo
+diff --git a/signal/rules_systems.mojo b/signal/rules_systems.mojo
+--- a/signal/rules_systems.mojo
++++ b/signal/rules_systems.mojo
 @@ -693,3 +693,3 @@
      var squares = _window_mean(s, s.p.mul(x, x), sizes)
 -    var spread = s.p.sub(squares, s.p.mul(middle, middle))

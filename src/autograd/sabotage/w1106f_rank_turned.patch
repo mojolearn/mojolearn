@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_windows.mojo b/autograd/function_rules_windows.mojo
---- a/autograd/function_rules_windows.mojo
-+++ b/autograd/function_rules_windows.mojo
+diff --git a/image/rules_windows.mojo b/image/rules_windows.mojo
+--- a/image/rules_windows.mojo
++++ b/image/rules_windows.mojo
 @@ -249,3 +249,3 @@
      var ordered = s.sorted(s.hold(table))
 -    var picked = s.p.narrow(ordered, 1, rank, 1)

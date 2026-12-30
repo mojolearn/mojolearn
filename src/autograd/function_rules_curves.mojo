@@ -24,10 +24,9 @@ REFUSED in words too: a z that is a support point, an x at a node of rbf's funct
 CARE: once per node, output and set of shapes; the loops are over orders and a window's nodes. State: none. Unsafe memory
 operations: none."""
 from autograd.function_rule_kit import RuleCall, RULE_EQ, RULE_LE
-from autograd.function_rule_state import RuleStatement
-from autograd.function_rules_expr import rule_row
-from autograd.function_rules_maps import _counting
-from autograd.function_rules_matrix_laws import _beside
+from autograd.function_rule_state import RuleStatement, stated_beside as _beside
+from autograd.function_rule_steps import _counting
+from autograd.rule_text import rule_row
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_INT
 
 comptime CURVES_FIRST = 20800

@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_windows.mojo b/autograd/function_rules_windows.mojo
---- a/autograd/function_rules_windows.mojo
-+++ b/autograd/function_rules_windows.mojo
+diff --git a/image/rules_windows.mojo b/image/rules_windows.mojo
+--- a/image/rules_windows.mojo
++++ b/image/rules_windows.mojo
 @@ -112,3 +112,3 @@
          return s.p.sub(high, low)
 -    return s.p.sub(s.p.add(high, low), s.p.scale(x, Float32(2)))

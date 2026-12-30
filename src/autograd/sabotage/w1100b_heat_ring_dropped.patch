@@ -1,6 +1,6 @@
-diff --git a/autograd/rules_linear_steps.mojo b/autograd/rules_linear_steps.mojo
---- a/autograd/rules_linear_steps.mojo
-+++ b/autograd/rules_linear_steps.mojo
+diff --git a/pde/rules_linear_steps.mojo b/pde/rules_linear_steps.mojo
+--- a/pde/rules_linear_steps.mojo
++++ b/pde/rules_linear_steps.mojo
 @@ -281,4 +281,5 @@
              var ringed = _ringed(p, before, 1)
              var reached = _run(p, call.name, again, [ringed], [String("u0")], one_step, wide)

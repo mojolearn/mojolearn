@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_systems.mojo b/autograd/function_rules_systems.mojo
---- a/autograd/function_rules_systems.mojo
-+++ b/autograd/function_rules_systems.mojo
+diff --git a/signal/rules_systems.mojo b/signal/rules_systems.mojo
+--- a/signal/rules_systems.mojo
++++ b/signal/rules_systems.mojo
 @@ -121,3 +121,3 @@
          var second = _shifted_sum(s, made, root, 1)
 -        made = s.p.sub(first, second)

@@ -475,6 +475,34 @@ def stated_reads_all(call: RuleCall, settled: Bool) raises -> Bool:
     return True
 
 
+def stated_beside(mut s: RuleStatement, y: Int) raises -> Int:
+    """y, and 0 times every argument: one the answer does not move with has the gradient 0, and it is said to be. (Moved here
+    unchanged from the laws of vectors and matrices' module, lane w1110b: four families' statements write it.)"""
+    var made = y
+    for k in range(len(s.given)):  # small-loop(the node's array arguments)
+        var none = s.total(s.p.scale(s.given[k], Float32(0)))
+        made = s.p.add(made, s.p.reshape(none, List[Int](length=s.p.rank(made), fill=1)))
+    return made
+
+
+def stated_checked(mut s: RuleStatement, made: Int, known: Int, floor: StaticString = "0.00001") raises:
+    """Refuses where `made`, the function written again, is not its own answer `known` to 0.002 of each value and `floor`. (One
+    body since lane w1110b, for the simulations, the summaries, the fits and the embeddings, which held one each.)"""
+    var a = s.hold(s.p.line(made))
+    var b = s.p.line(known)
+    var off = s.formula(String("gt(abs(a-b),0.002*abs(b)+") + String(floor) + ")", [String("a"), String("b")], [a, b])
+    s.refuse(off, String("the formula does not give the function's answer in float32"))
+
+
+def stated_checked_by_size(mut s: RuleStatement, made: Int, known: Int) raises:
+    """`stated_checked` by the size of the greatest value, for a field whose smallest values are what the greatest leave."""
+    var a = s.hold(s.p.line(made))
+    var b = s.p.line(known)
+    var most = s.p.worst(s.p.abs(b))
+    var off = s.formula(String("gt(abs(a-b),0.002*m+0.00001)"), [String("a"), String("b"), String("m")], [a, b, most])
+    s.refuse(off, String("the steps written again do not give the function's answer in float32"))
+
+
 def stated_close(call: RuleCall, mut r: RuleBuild, mut s: RuleStatement, y: Int) raises:
     """The gradient of every argument that needs one, by `rule_pull` of the statement's answer `y`; an argument the answer does
     not move with is left out, and refused by its name (autograd/function_rules.mojo `_built`)."""
@@ -989,16 +1017,6 @@ def _pull_call(mut p: RuleProgram, c: StatedCall, v: Int, g: Int, moves: List[Bo
     if c.name == "linalg.logm" or c.name == "linalg.fractional_matrix_power":
         _pull_matrix_function(p, c, g, moves, grads)
         return
-    if c.name == "pde.heat" or c.name == "pde.spectral_heat" or c.name == "pde.spectral_poisson":
-        # (a linear map of a field whose matrix is symmetric: its adjoint is the same call of g. The statement admits only the
-        # settings where it is: autograd/function_rules_tables.mojo `_own_transpose`)
-        var members = rule_mark(c.array_keys[0], 0)
-        for k in range(len(c.keys)):  # small-loop(the function's named values)
-            var fine = True
-            members += String(", \"") + c.keys[k] + "\": " + _value_text(c.values[k], fine)
-        var d = p.call(c.name, [g], members, p.dims(c.args[0]))
-        _meet(p, moves, grads, c.args[0], d)
-        return
     # a function with a rule of its own: that rule's programs, written into this one
     var n = len(c.args)
     var shapes = List[ShapeN]()
@@ -1050,10 +1068,10 @@ def _pull_call(mut p: RuleProgram, c: StatedCall, v: Int, g: Int, moves: List[Bo
     for j in range(len(saved)):  # small-loop(what the backward reads)
         reads.append(kept[saved[j]])
     reads.append(g)
-    var made = _written(p, backward, reads)
+    var back = _written(p, backward, reads)
     for j in range(n):  # small-loop(the call's arrays)
         if moves[c.args[j]]:
-            _meet(p, moves, grads, c.args[j], made[j])
+            _meet(p, moves, grads, c.args[j], back[j])
 
 
 def _pull_matrix_function(mut p: RuleProgram, c: StatedCall, g: Int, moves: List[Bool], mut grads: List[Int]) raises:

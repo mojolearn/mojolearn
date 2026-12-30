@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_matrices.mojo b/autograd/function_rules_matrices.mojo
---- a/autograd/function_rules_matrices.mojo
-+++ b/autograd/function_rules_matrices.mojo
+diff --git a/decomposition/rules_matrices.mojo b/decomposition/rules_matrices.mojo
+--- a/decomposition/rules_matrices.mojo
++++ b/decomposition/rules_matrices.mojo
 @@ -503,3 +503,3 @@
      var first = s.call_with(String("linalg.solve_triangular"), keys, [lead, right], [String("lower")], [_truth_value(True)], dims)
 -    return s.call_with(String("linalg.solve_triangular"), keys, [tail, first], [String("lower")], [_truth_value(False)], dims)

@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_signal2.mojo b/autograd/function_rules_signal2.mojo
---- a/autograd/function_rules_signal2.mojo
-+++ b/autograd/function_rules_signal2.mojo
+diff --git a/signal/rules_signal2.mojo b/signal/rules_signal2.mojo
+--- a/signal/rules_signal2.mojo
++++ b/signal/rules_signal2.mojo
 @@ -858,3 +858,3 @@
              var share = p.div(p.reshape(constant, [1]), sums[s])
 -            var tb = p.add(_taps_back(p, through, p.pad(moved[at], 1, lb - 1, 0), lb), share)

@@ -1,6 +1,6 @@
-diff --git a/autograd/rules_linear_steps.mojo b/autograd/rules_linear_steps.mojo
---- a/autograd/rules_linear_steps.mojo
-+++ b/autograd/rules_linear_steps.mojo
+diff --git a/signal/rules_system_input.mojo b/signal/rules_system_input.mojo
+--- a/signal/rules_system_input.mojo
++++ b/signal/rules_system_input.mojo
 @@ -353,5 +353,6 @@
      var apart = p.sub(c, h_part)
      var last = p.narrow(line, 0, steps - 1, 1)

@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_signal2.mojo b/autograd/function_rules_signal2.mojo
---- a/autograd/function_rules_signal2.mojo
-+++ b/autograd/function_rules_signal2.mojo
+diff --git a/signal/rules_signal2.mojo b/signal/rules_signal2.mojo
+--- a/signal/rules_signal2.mojo
++++ b/signal/rules_signal2.mojo
 @@ -1316,3 +1316,3 @@
      w = p.reshape(w, [lines, blocks * (total + 1), step])
 -    w = p.reshape(p.narrow(w, 1, 0, blocks * total), [lines, blocks, total, step])

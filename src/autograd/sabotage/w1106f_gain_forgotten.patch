@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_systems.mojo b/autograd/function_rules_systems.mojo
---- a/autograd/function_rules_systems.mojo
-+++ b/autograd/function_rules_systems.mojo
+diff --git a/signal/rules_systems.mojo b/signal/rules_systems.mojo
+--- a/signal/rules_systems.mojo
++++ b/signal/rules_systems.mojo
 @@ -478,3 +478,3 @@
          var a = s.p.narrow(row, 0, 3, 3)
 -        var own = s.p.mul(_steady(s, b, a), gain)

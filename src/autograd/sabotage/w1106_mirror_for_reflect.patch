@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_windows.mojo b/autograd/function_rules_windows.mojo
---- a/autograd/function_rules_windows.mojo
-+++ b/autograd/function_rules_windows.mojo
+diff --git a/image/rules_windows.mojo b/image/rules_windows.mojo
+--- a/image/rules_windows.mojo
++++ b/image/rules_windows.mojo
 @@ -137,3 +137,3 @@
      if mode == "reflect" or mode == "grid-mirror":
 -        return s.formula(String("M=j-2*n*floor(j/(2*n)); where(lt(M,n),M,2*n-1-M)"), one, [at, length])

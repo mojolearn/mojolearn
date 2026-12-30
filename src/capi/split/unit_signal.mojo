@@ -13,6 +13,11 @@ from core.split_unit import (
     split_unit_fail, split_with_kind, split_table_at, split_not_here,
 )
 from core.split_unit_names import SPLIT_UNIT_SIGNAL
+# lane w1110b: the derivative rules of fft and signal live with them (signal/rule_rows_signal.mojo) and are answered here
+# (core/split_unit.mojo SPLIT_OP_RULE); an edit of one rebuilds this unit and the filters unit
+from core.split_unit import SPLIT_OP_RULE
+from autograd.rule_door import rule_ask_at, rule_made_at
+from signal.rule_rows_signal import rule_rows_signal
 # this unit's estimators' and functions' packed schema rows (generated), answered once per estimator per asking binary and
 # twice per function per process
 from core.member_schema_seam import SEAM_SCHEMA_ROWS, schema_rows_put
@@ -86,6 +91,11 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
     elif operation == SPLIT_OP_FN_ROUTE:
         _function_route(split_int(aa, na, 0), split_int(aa, na, 1))
         split_put_result(result, 1)
+    elif operation == SPLIT_OP_RULE:
+        # (autograd/rule_door.mojo; ints [the question], addresses [the asker's RuleAsk, its RuleMade])
+        var made = rule_made_at(split_int(aa, na, 1))
+        var handled = rule_rows_signal(split_int(pp, np, 0), rule_ask_at(split_int(aa, na, 0))[], made[])
+        split_put_result(result, 1 if handled else 0)
     else:
         raise split_not_here("signal", "operation " + String(operation))
 

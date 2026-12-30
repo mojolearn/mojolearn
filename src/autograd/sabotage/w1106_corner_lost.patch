@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_matrices.mojo b/autograd/function_rules_matrices.mojo
---- a/autograd/function_rules_matrices.mojo
-+++ b/autograd/function_rules_matrices.mojo
+diff --git a/decomposition/rules_matrices.mojo b/decomposition/rules_matrices.mojo
+--- a/decomposition/rules_matrices.mojo
++++ b/decomposition/rules_matrices.mojo
 @@ -463,3 +463,3 @@
      var entries = _index(s.p, full, [row, j], [u + 1, n])
 -    var bands = s.p.pick(inside, entries, outside)
