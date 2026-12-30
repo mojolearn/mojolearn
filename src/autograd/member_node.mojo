@@ -80,7 +80,7 @@ A SETTING THAT IS A TENSOR (lane w1097; before, refused): "VariogramModel" {"@ne
 Its numbers are the setting at each call: one element a number, a line of them a list (autograd/function_args.mojo
 `fn_view_setting`). The state then depends on the tensors that require a gradient as a fitted one does on its data
 (MEMBER_FIT_SETTINGS, each by its name), a fit of it included: a rule that knows what a setting does to the answer gives its
-gradient (VariogramModel, autograd/member_rules_smooth.mojo), and a backward that needs any other is refused by name, never
+gradient (VariogramModel, geostat/rules_variogram.mojo), and a backward that needs any other is refused by name, never
 answered as zero. A kernel object's free numbers go as its theta: K = kernel.clone_with_theta(theta)(X).
 
 THE STATE IS A VALUE OF THE SESSION. A node that makes or changes a state answers, last, the output "state": a tensor of
@@ -148,7 +148,7 @@ from autograd.function_args import FN_REBUILT_MARK  # lane w1098: a state rebuil
 from autograd.member_rule_marks import member_all_over, member_text_values, member_whole_values  # lane w1106h
 # lane w1110: what a rule is bound with that a KERNEL's state alone shows (its construction as text, its held numbers) is
 # the kernels' family's to answer: asked through the rule door (`member_rule_values`), where lane w899's and lane w1106h's
-# modules (autograd/member_kernel_text.mojo, member_kernel_held.mojo) were imported here
+# modules (kernel_methods/kernel_text.mojo, kernel_held.mojo) were imported here
 from autograd.rule_door import (
     RuleAsk, RULE_OP_STATE, RULE_STATE_KERNEL, RULE_STATE_KERNEL_LIST, RULE_STATE_KERNEL_HELD, rule_door_call,
 )
@@ -223,10 +223,10 @@ struct MemberTarget(Copyable, Movable):
     var fits: Bool
     #: the method takes X and y in its array block (Sequential.loss_and_grads), not as the call's own (lane w914's needs)
     var in_block: Bool
-    #: a network layer's method: what it has to do with the values a layer's backward reads (autograd/member_rules_nets.mojo
-    #: MEMBER_NET_*; 0 for every other)
+    #: a network layer's method: what it has to do with the values a layer's backward reads (autograd/rule_door.mojo
+    #: RULE_NET_*; 0 for every other)
     var net: Int
-    #: a saved state whose forward moves what the layer holds (member_rules_nets.mojo `member_net_moves`): each call of its
+    #: a saved state whose forward moves what the layer holds (sequence/rules_layers.mojo `member_net_moves`): each call of its
     #: node, so each run of a program, has a copy of its own (lane w941)
     var moves: Bool
     #: the estimators of the session among the values: the named values', or, of a construction, the settings'
@@ -247,12 +247,12 @@ struct MemberTarget(Copyable, Movable):
     #: not make it and never frees it, and the method runs on it in place
     var borrowed: Bool
     #: lane w1100 (audit w1100a): the construction parameters a rule THROUGH this class's fit reads beside the method's own
-    #: (autograd/rules_implicit_fit.mojo `implicit_fit_params`), found once per node per session, at its first recorded
+    #: (glm/rules_implicit_fit.mojo `implicit_fit_params`), found once per node per session, at its first recorded
     #: call whose state was fitted on a tensor that requires a gradient (`fit_keys_read`); none for most classes
     var fit_keys: List[String]
     var fit_keys_read: Bool
     #: the construction parameters the derivative rule reads, and THIS call's values of them, with a word that tells two
-    #: sets of values apart (autograd/member_rules.mojo; set when a recorded call binds its rule)
+    #: sets of values apart (autograd/function_rules.mojo `member_rule_word`; set when a recorded call binds its rule)
     var rule_keys: List[String]
     var rule_values: List[SchemaValue]
     var rule_word: Int
@@ -351,7 +351,7 @@ struct MemberHeld(Copyable, Movable):
     #: word, so nothing is allocated or kept in step beside the list (audit w1100a: a list of Bool was, one a record, and
     #: every append to `fitted_on` had to be paired with one to it); 0 wherever `fitted_on` is cleared, copied with it
     var fitted_labels: Int
-    #: what those tensors are (autograd/member_rules_fit.mojo MEMBER_FIT_*): the fit's X, its X and y, its X, y and
+    #: what those tensors are (autograd/rule_door.mojo RULE_FIT_*): the fit's X, its X and y, its X, y and
     #: sample_weight, the settings the state was made with (and, audit w1100a, those with a fit's data behind them), or
     #: anything else
     var fitted_as: Int
@@ -1603,7 +1603,7 @@ def member_rule_values(mut held: MemberHeld, wanted: List[String], door: Int) ra
                 if value.kind == SCHEMA_VALUE_ESTIMATOR:  # lane w899: a kernel object, as the text a rule is built from
                     value.text = _kernel_asked(door, held.state, wanted[k], RULE_STATE_KERNEL).text.copy()
                 elif value.kind == SCHEMA_VALUE_ESTIMATOR_LIST:  # lane w1097: a CompoundKernel's kernels, the same way
-                    # (every number is written: autograd/member_kernel_text.mojo `_object_text`, by the family's rows)
+                    # (every number is written: kernel_methods/kernel_text.mojo `_object_text`, by the family's rows)
                     value.text = _kernel_asked(door, held.state, wanted[k], RULE_STATE_KERNEL_LIST).text.copy()
                 held.param_values.append(value^)
             held.param_keys.append(wanted[k].copy())

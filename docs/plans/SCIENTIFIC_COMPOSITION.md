@@ -798,8 +798,8 @@ unassigned. The class is a statement about the mathematics of the fitted map; it
 
 | what backward does (the table's third column) | estimators |
 |---|---|
-| a rule for at least one method (187 methods, `member_rules.mojo` MEMBER_RULES) | 124 |
-| forward only, with the class's reason in words (MEMBER_REASONS) | 187 |
+| a rule for at least one method (187 methods, the classes' tables of (f.c)) | 124 |
+| forward only, with the class's reason in words (`ensemble/rule_rows_reasons.mojo` MEMBER_REASONS) | 187 |
 | forward only, with the general words: classes made from arrays or texts, user models, a generator, a matching | 18 |
 | holds other estimators: refused as one node; its steps as nodes have each step's rule | 40 |
 | a network: its own backward, or the session's operations | 142 |
@@ -812,7 +812,8 @@ listed at T-f2 for which no rule is written. A rule serves the settings whose ma
 backward is refused by name before a gradient is written.
 
 After lane w899 (written on `lane/w899`, NOT merged; its audit w899a is running): 217 methods of 146 classes have a rule,
-with `member_rules_kernels.mojo`, `member_rules_smooth.mojo` and `member_kernel_text.mojo` beside the files of (f.c). The table's
+with the kernels' (`kernel_methods/rules_kernels.mojo`, `kernel_text.mojo`), the copulas' (`mcrisk/rule_rows_copulas.mojo`), the
+spherical transforms' (`x_fft/rules_spheres.mojo`) and the variogram's (`geostat/rules_variogram.mojo`) beside the files of (f.c). The table's
 other rows are counted again at its merge.
 
 **How each composition estimator chains its inner steps today.**
@@ -902,27 +903,29 @@ that call costs; a node per row or per batch is the caller's choice, not the mec
 
 ### (f.c) Backward
 
-`src/autograd/member_rules.mojo`, one line a method: `methods|form|attribute|parameters|link`. A rule is a program of
+One line a method, in the table of the class's family (lane w1110e: `<family>/rule_rows_<name>.mojo`, over
+`src/autograd/member_family.mojo`, which holds the forms every family has; `src/autograd/rule_rows.mojo` lists the
+families): `methods|form|attribute|parameters|link`. A rule is a program of
 session operations over the fitted attributes, read once per binding. The forms: `over`, `times`, `matrix`, `same`,
 `curve` (scalers, selections, elementwise maps); `project`, `expand`, `solve` (decompositions); `linear` with a link;
 `kernel` (rbf, linear, polynomial, sigmoid; ridge, machines, Gaussian process mean, Nystroem, label propagation);
 `normal`, `density`, `quadratic` (log densities, class probabilities, distances of a covariance); `centres`;
-`polynomial`, `splines`, `layers` (a multilayer perceptron). Files: `member_rules.mojo`, `member_rules_maps.mojo`,
-`member_rule_kit.mojo`.
+`polynomial`, `splines`, `layers` (a multilayer perceptron). The kit: `src/autograd/member_family.mojo`,
+`member_rule_kit.mojo`, `member_rules_score.mojo`, `member_rules_series_kit.mojo`.
 
 `net`: a network layer, whose rule is ONE node, the class's own `backward` over the same state and the incoming gradient
-(`member_rules_nets.mojo`): LayerNorm, the convolutions, the pools, the batch norms, Dropout2d, BasicBlock, GCNConv,
+(`sequence/rules_layers.mojo`): LayerNorm, the convolutions, the pools, the batch norms, Dropout2d, BasicBlock, GCNConv,
 SAGEConv, MoEBlock, the Mamba blocks and TransformerBlock. A layer keeps its last forward only: a backward through an
 older one is refused by name, and so is a `backward` node with no forward before it in its graph. An embedding's input has
 no gradient; `Embedding.backward` is the table's. `Sequential.loss_and_grads(X, y, input_grad=True)` answers the gradient
 of its input, and is differentiable as a node.
 
-**Through a fit** (`member_rules_fit.mojo`), to the X and y the state was fitted on: StandardScaler.transform,
+**Through a fit** (`glm/rules_closed_fits.mojo`; PCA's `decomposition/rules_components.mojo`), to the X and y the state was fitted on: StandardScaler.transform,
 PCA.transform (kept eigenvalues well separated from the others: a guard refuses a tie), Ridge.predict and
 LinearRegression.predict (a guard refuses a singular scatter). Any other rule over a state fitted on a tensor that
 requires a gradient is refused by name: "fit any other on detached tensors".
 
-**Through a fit that solves a stationarity condition** (`rules_implicit_fit.mojo`, lane w1100, 2026-12-29; written, not
+**Through a fit that solves a stationarity condition** (`glm/rules_implicit_fit.mojo`, the kernels' `kernel_methods/rules_kernel_fits.mojo`, lane w1100, 2026-12-29; written, not
 compiled, not run): the implicit function theorem at the fitted coefficients, one linear solve with the fit's own Hessian
 (`linalg.solve` as a node; a rule's program holds no loop, so no conjugate gradients), never the fit's iterations.
 LogisticRegression (two classes, an L2 penalty or none), PoissonRegressor, GammaRegressor, TweedieRegressor, Ridge and
@@ -1076,12 +1079,13 @@ AutoARIMA search; the graph and spectral entries' inner k-means and neighbours; 
   designs, order statistics (the forward has to say which element it picked), solvers at an active set, forecasts.
 - **Rules by formula (lane w1106, 2026-12-29; not compiled, not run).** A rule states its function's formula and
   autograd/function_rule_state.mojo writes the backward and its guard. Families, each with its functions (the list is
-  autograd/rule_rows_rules.mojo's): fits and likelihoods of the laws, discrete laws, samples, laws of matrices, filters as
+  autograd/rule_rows.mojo's): fits and likelihoods of the laws, discrete laws, samples, laws of matrices, filters as
   numbers, rotations, special functions with more axes, matrix functions, interpolate's fits, constrained problems, ndimage's
-  extremes and ranks, functions of a table of rows. A method by its own formula: autograd/member_rules_stated.mojo. An
+  extremes and ranks, functions of a table of rows. A method by its own formula: the form `stated` of autograd/member_family.mojo. An
   estimator's score: autograd/member_rules_score.mojo. An estimator over others is run as its members' nodes when its rows
   require a gradient: autograd/member_compose.mojo. Survival models, spatial filters, inverse maps, predictive deviations and
-  treatment effects in X, from the answer and the fitted numbers: autograd/member_rules_answers.mojo. Answers made after a
+  treatment effects in X, from the answer and the fitted numbers: survival/rules_hazards.mojo, signal/rule_rows_transforms.mojo,
+  x_prep/rules_transformers.mojo, decomposition/rules_components.mojo, causal/rules_effects.mojo. Answers made after a
   discrete choice that is held: sparse codes (decomposition/rules_codes.mojo), tails (mcrisk/rules_tails.mojo), rankings
   (metricsfn/rules_scores.mojo), patches (image/rules_patches.mojo), conformal intervals (conformal/rules_intervals.mojo);
   a hierarchy's heights: hierarchy/rules_heights.mojo; hyperrectangles: spatial/rules_points.mojo. Tests:
@@ -1101,7 +1105,7 @@ AutoARIMA search; the graph and spectral entries' inner k-means and neighbours; 
   (function_rules_sparse_make.mojo). A path's length moves with the edges of the route found (function_rules_graphs.mojo). Columns
   and rows, sums of shards: function_rules_columns.mojo. Portfolios by their optimality conditions, nca, bioequivalence, t-test
   scores: portfolio/rules_portfolio.mojo, pharmadev/rules_studies.mojo, x_prep/rules_marker_genes.mojo. New rows placed by NMF, LatentDirichletAllocation, Isomap, LocallyLinearEmbedding, ComBat:
-  member_rules_placed.mojo.
+  decomposition/rules_placed.mojo, combat/rules_sites.mojo.
 - **What a condition or a formula names (lane w1106g, 2026-12-30; not compiled, not run).** An answer that solves something moves by
   the condition it meets, its iterations unread: roots and minima by the program's own derivatives at the point
   (optimize/rules_finders.mojo), penalized paths (x_linear/rules_paths.mojo), CVaR portfolios (portfolio/rules_cvar.mojo) and
@@ -1123,8 +1127,8 @@ AutoARIMA search; the graph and spectral entries' inner k-means and neighbours; 
   answer as session operations, and the deriver of autograd/function_rule_state.mojo is applied to the objective and then
   once more to what it wrote (every adjoint it writes is a form it accepts; `linalg.solve` of two matrices is now one of its
   steps). The gradient is the answer's own less the fitted parameters' part, by the implicit function theorem.
-  autograd/member_rules_series.mojo: `predict` of the theta models and of ETS in the series of `fit(y)` (a fit given y alone
-  is a kind of its own). autograd/member_rules_process.mojo: `GaussianProcessRegressor.predict` in the training rows and
+  tsa/rules_series.mojo: `predict` of the theta models and of ETS in the series of `fit(y)` (a fit given y alone
+  is a kind of its own). kernel_methods/rules_process.mojo: `GaussianProcessRegressor.predict` in the training rows and
   targets, the kernel's fitted numbers included, for kernels made of RBF, RationalQuadratic, DotProduct, ConstantKernel and
   WhiteKernel. The guard is computed from the statement itself: the Newton decrement of the stated objective at the fitted
   numbers (a fit that stopped early, a number on a bound, a model the settings do not name), the Hessian's singular values,
@@ -1139,7 +1143,7 @@ AutoARIMA search; the graph and spectral entries' inner k-means and neighbours; 
   for bit, never by a tolerance, and is held there where the objective rises into the box; the implicit function theorem
   is taken in the others (GARCH, ETS, a Gaussian process' kernel, whose fixed numbers are constants). A fit whose gradient
   is a forward difference stops half a step from the stationary point, which the guard allows for. Each class is a module
-  beside `member_rules_series.mojo` over `member_rules_series_kit.mojo`. Tests: `verify_lanes.d/composition_w1106h_*.json`.
+  beside `tsa/rules_series.mojo` over `autograd/member_rules_series_kit.mojo`. Tests: `verify_lanes.d/composition_w1106h_*.json`.
   Open, each on an output its engine does not give yet: cuML's Holt-Winters (the fitted initial states) and the
   Prophet-style forecaster (exact zeros of the changepoints' slopes; its features as numbers).
 - **T-f4, estimators as answers. T-f5, tables.** (f.b).

@@ -6,7 +6,7 @@ changes; the codes made with that choice are a formula (autograd/function_rule_s
 
   decomposition.sparse_encode        on the atoms S whose code is not 0 (the solvers write exact zeros): D_S D_S' w = D_S x - c, c what
                                      the penalty adds, constant; 'threshold' D_S x - c. 'lars' stops between two such points: no rule.
-                                     The coders' transform too (autograd/member_rules_answers.mojo, word `coded`)
+                                     The coders' transform too (decomposition/rules_components.mojo, word `coded`)
 
 An atom at the edge of its support has the slope of the support the answer shows. REFUSED in words: a Gram matrix or products given
 beside the data.

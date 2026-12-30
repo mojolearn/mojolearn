@@ -209,7 +209,7 @@ from autograd.function_lend import (  # lane w880
     fn_lends, fn_adopt, fn_disown, fn_fetch,
 )
 from core.device_array_rule import device_lend_record, device_lend_word  # (the one device record: w928 need 6)
-# lane w887: an estimator as a node (autograd/member_node.mojo) and its derivative rules (autograd/member_rules.mojo)
+# lane w887: an estimator as a node (autograd/member_node.mojo) and its derivative rules (autograd/member_family.mojo)
 from autograd.function_args import FN_ARG_STATE, FN_ARG_TABLE, fn_lend_table
 from autograd.member_node import (
     MEMBER_NONE, member_notices_into, member_release, member_rule_values, member_state_refusal, member_class_refusal,
@@ -219,7 +219,7 @@ from autograd.member_node import member_fitted_label  # lane w1100 (audit w1100a
 # (lane w1110: the estimators' rule table, the layers' marks (lane w914), the kinds of a fit (lanes w1097, w1100, w1106d)
 # and a kernel's text were imported here from seven rule modules; they are asked through the rule door, above, and the
 # words MEMBER_NET_* and MEMBER_FIT_* are autograd/rule_door.mojo's RULE_NET_* and RULE_FIT_*, which the families'
-# rows assert equal to their own)
+# rules import too)
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_NONE
 from autograd.tape import LEAF_GONE, LEAF_MADE
 from core.fn_entry_kit import fn_field_dims, fn_cast_kind
@@ -7555,7 +7555,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         if not rec.member.keeps_fits:  # lane w1097 (an empty list for every state without settings that are tensors)
             rec.member.fitted_names.clear()
         # audit w1100a: A STATE MADE WITH SETTINGS THAT ARE TENSORS, AND NOTHING ELSE, THEN FITTED (a penalty's C or alpha:
-        # autograd/rules_implicit_fit.mojo THE REGULARISATION). The tensors behind this call's own inputs are then exactly
+        # glm/rules_implicit_fit.mojo THE REGULARISATION). The tensors behind this call's own inputs are then exactly
         # those settings (`_member_lend` put them there), and the fit's data is kept behind them, so that a rule through
         # the fit reads both. Three compares for a fit of a state that keeps its dependence; no other call comes here
         var set_fit = (plan.member.fits and rec.member.keeps_fits and len(rec.member.fitted_names) > 0
@@ -7563,7 +7563,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                        and rec.member.fitted_names[0] != MEMBER_FIT_THETA)
         if plan.member.fits and (set_fit or not rec.member.keeps_fits) and len(rec.grad_input) > 0:
             # a fit forgets what the state was fitted on before: X, or X and y, in that order, where the rules of a fit
-            # may read them (autograd/member_rules_fit.mojo); with anything else given, the tensors alone
+            # may read them (glm/rules_closed_fits.mojo); with anything else given, the tensors alone
             var at_x = -1
             var at_y = -1
             var at_w = -1  # lane w1100: sample_weight, which the implicit rules of a fit read (rules_implicit_fit.mojo)
@@ -7606,7 +7606,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 return
             # lane w1106d: A FORECASTER'S fit(y), the series alone, a kind of its own (before, "anything else", and every
             # rule through such a fit was refused): the rule of a forecast through the fit's optimum reads the series
-            # (autograd/member_rules_series.mojo). Reached only by a recorded fit whose input requires a gradient and that
+            # (tsa/rules_series.mojo). Reached only by a recorded fit whose input requires a gradient and that
             # was given no X: a few compares of words this call already holds
             if (at_x < 0 and at_y >= 0 and at_w < 0 and arrays == len(plan.array_keys) and len(plan.keys) == 0
                     and not set_fit and not rec.grad_ids[at_y]):
@@ -7714,7 +7714,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         """`_function_graph` of an estimator node's answer `h0`. The rule reads the state's construction parameters
         (whether a scaler divides, whether a PCA whitens): each is asked of the library once per state, and they are part
         of what the rule is bound with. A state fitted on tensors that require a gradient adds them as inputs of the
-        node, with what they are ("@fit"): the rules of a closed fit serve them (autograd/member_rules_fit.mojo), and a
+        node, with what they are ("@fit"): the rules of a closed fit serve them (glm/rules_closed_fits.mojo), and a
         backward that would need any other fit's derivative is refused by name, never answered as zero."""
         var ri = self.fnn.record_of(self._slot(h0), self.generation[self._slot(h0)])
         var n = len(self.fnn.records[ri].grad_input)
@@ -7789,7 +7789,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         rule is bound with hold no number of the kernel, whose numbers are theta's: none is asked of the library (before,
         each was, at every call, and a loop that moved theta and the rows bound its rule anew at every step). Where the rows
         require a gradient too, the last value is the kernel's construction with every free number as its place in theta
-        (autograd/member_kernel_text.mojo `member_theta_text`), the same text at every step. Reached only by a recorded call
+        (kernel_methods/kernel_text.mojo `member_theta_text`), the same text at every step. Reached only by a recorded call
         on a state that depends on tensors."""
         ref member = self.fnn.records[ri].member
         if member.fitted_as != MEMBER_FIT_SETTINGS or member.fitted_names[0] != MEMBER_FIT_THETA:
@@ -8033,7 +8033,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         # lane w885: the numbers the call was given for arrays (logpdf(x, 0.0, 2.0)) are inputs of the custom operation
         # too, each a tensor that takes no gradient, after the node's own (autograd/function_node.mojo `_plan_inputs`
         # numbers them so) and before the tensors an estimator's state was fitted on (`_member_graph`), which stay last
-        # (autograd/member_rules_fit.mojo)
+        # (glm/rules_closed_fits.mojo)
         var all_hs = List[Int](capacity=len(hs) + plan.n_numbers)
         var all_x = List[Tensor](capacity=len(hs) + plan.n_numbers)
         for i in range(plan.n_inputs):  # small-loop(the node's inputs)

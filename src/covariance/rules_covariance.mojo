@@ -60,7 +60,7 @@ def covariances_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
 
 def tables_shrunk(call: RuleCall, mut s: RuleStatement, x: Int, how: String, given: Float64, output: Int) raises -> Int:
     """The covariance of the rows x shrunk towards the mean variance times the identity (`output` 0) or the share itself (1).
-    `how`: 'none', 'given' (the share `given`), 'oas', 'ledoit_wolf'. The classes' too (autograd/member_rules_stated.mojo)."""
+    `how`: 'none', 'given' (the share `given`), 'oas', 'ledoit_wolf'. The classes' too (covariance/rule_rows_estimators.mojo)."""
     var n = s.p.dim(x, 0)
     var p = s.p.dim(x, 1)
     if n < 2 or (p < 2 and how != "none" and how != "given"):

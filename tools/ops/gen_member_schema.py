@@ -3228,7 +3228,7 @@ def method_changes_state(e, m):
     mojolearn_estimator_method answers as MOJOLEARN_INPUT_CHANGES_STATE). A Session's node of such a method takes the
     state over and answers it (autograd/member_node.mojo). NOT such a method: one that changes an argument (a decoding
     state, the caller's gradients), and a layer's forward and backward, which move what the layer keeps for its next
-    backward and nothing a caller names: the Session follows those itself (autograd/member_rules_nets.mojo
+    backward and nothing a caller names: the Session follows those itself (sequence/rules_layers.mojo
     `member_net_mark`)."""
     if method_changes_derived(m):
         return True

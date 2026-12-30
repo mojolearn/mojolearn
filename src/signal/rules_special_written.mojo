@@ -13,7 +13,7 @@ The limit: with P_n^m the function of theta alone, dP_n^m/dtheta = (L(m) P_n^(m+
 (n + m + 1)) (core/special_legendre_d64.mojo `sphere_slope`: no division by sin theta), and at theta = 0 and pi every order
 but 0 is 0; so dY/dtheta is -+ sqrt(n (n + 1)) P_n^0 e^(i m phi) / 2 at m = +-1 and 0 at every other order, and dY/dphi = i m Y
 is 0. The degree and the order are whole numbers and have none. The spherical harmonic TRANSFORMS are estimators:
-autograd/member_rules_smooth.mojo.
+x_fft/rules_spheres.mojo.
 
 CARE: built once per binding. A backward calls sph_harm_y once, or fft.rfft and special.wofz once. State: none. Unsafe memory
 operations: none."""

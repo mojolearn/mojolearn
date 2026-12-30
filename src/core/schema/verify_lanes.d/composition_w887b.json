@@ -1,4 +1,4 @@
-{"source": "lane w887, follow-up (2026-12-25; docs/plans/SCIENTIFIC_COMPOSITION.md part (f), T-f2 to T-f6): the derivative rules of the other fitted maps (autograd/member_rules_maps.mojo), the gradient through a fit (autograd/member_rules_fit.mojo), a state another state answers, and a table as X. Every answer is worked by hand in its expect_source from the definition of the map.",
+{"source": "lane w887, follow-up (2026-12-25; docs/plans/SCIENTIFIC_COMPOSITION.md part (f), T-f2 to T-f6): the derivative rules of the other fitted maps (each with its class's family), the gradient through a fit (glm/rules_closed_fits.mojo), a state another state answers, and a table as X. Every answer is worked by hand in its expect_source from the definition of the map.",
  "lanes": [
   {"lane": "identity.w887.composition-gradient-kernel", "profile": "identity",
    "note": "Two kernel ridge models of one training row each, predicted at a tensor x that requires a gradient, and summed: a Gaussian kernel and a polynomial one. The gradient of x is read back. The tamper moves x.",

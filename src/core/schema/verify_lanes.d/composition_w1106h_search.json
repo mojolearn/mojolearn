@@ -1,4 +1,4 @@
-{"source": "lane w1106h (2026-12-30; docs/plans/SCIENTIFIC_COMPOSITION.md part (f.c)): the gradient of a forecast whose model a search chose (the rule is of the model kept, read from the state's model_), and of a forecast that fits and answers in one call (autograd/member_rules_series.mojo), worked by hand.",
+{"source": "lane w1106h (2026-12-30; docs/plans/SCIENTIFIC_COMPOSITION.md part (f.c)): the gradient of a forecast whose model a search chose (the rule is of the model kept, read from the state's model_), and of a forecast that fits and answers in one call (tsa/rules_series.mojo), worked by hand.",
  "lanes": [
   {"lane": "identity.w1106h.gradient-through-a-model-search", "profile": "identity",
    "note": "Two forecasts of one step, each summed and differentiated in its series. AutoTheta(alpha=0.5, initial_smoothed=1.0, theta=2.0), no model named, fitted on (1, 2, 4, 3): the search keeps the standard model, and the rule is that model's. Theta(alpha=0.5).forecast(y, h=1) on (1, 2, 4, 3): the fit and the forecast in one call. The tamper moves the first series.",

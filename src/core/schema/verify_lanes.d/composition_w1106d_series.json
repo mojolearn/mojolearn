@@ -1,4 +1,4 @@
-{"source": "lane w1106d (2026-12-30; docs/plans/SCIENTIFIC_COMPOSITION.md part (f.c)): the gradient of a forecast through the fit that made it, by the implicit function theorem at the fitted parameters (autograd/member_rules_series.mojo), each on the smallest series the fit takes, worked by hand.",
+{"source": "lane w1106d (2026-12-30; docs/plans/SCIENTIFIC_COMPOSITION.md part (f.c)): the gradient of a forecast through the fit that made it, by the implicit function theorem at the fitted parameters (tsa/rules_series.mojo), each on the smallest series the fit takes, worked by hand.",
  "lanes": [
   {"lane": "identity.w1106d.gradient-of-forecasts-through-the-fit", "profile": "identity",
    "note": "Three forecasts of one step, each summed and differentiated in the series its model was fitted on. Theta(alpha=0.5) on (1, 2, 4, 3): the fit moves the initial level alone. ETS(model='ANN', damped=False, alpha=0.5) on (1, 3, 2, 5, 4, 6, 5): the fit moves the initial level alone. Theta(alpha=0.5, initial_smoothed=1.0) on (1, 2, 4, 3): nothing is fitted, and the forecast's own slope is the whole gradient. The tamper moves the first series.",

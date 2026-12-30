@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """A RULE'S PARAMETER THAT IS A FITTED ATTRIBUTE OF WHOLE NUMBERS (lane w1106h, 2026-12-30): "#whole name" among the
-parameters of a line of autograd/member_rules.mojo MEMBER_RULES is the VALUES of attribute `name`, a few whole numbers a
+parameters of a line (autograd/member_family.mojo A LINE) is the VALUES of attribute `name`, a few whole numbers a
 fit chose once (AutoARIMA's order_: the (p, d, q, P, D, Q, s, k) its search kept). A discrete choice of a fit is no
 number a gradient passes; it decides WHICH statement the rule is, so it belongs to what the rule is bound with: two
-states that chose differently bind two rules (autograd/member_rules.mojo `member_rule_word` hashes the numbers).
+states that chose differently bind two rules (autograd/function_rules.mojo `member_rule_word` hashes the numbers).
 
 Beside "#name" (an attribute's length) and "#over limit name" (a condition on one) of autograd/member_node.mojo
 `member_rule_values`, which calls this. Read once per state (the values a state's record keeps), and again after a call
@@ -25,9 +25,9 @@ comptime MARK_MOST = 64
 
 def member_all_over(state: Int, words: String) -> SchemaValue:
     """Whether every value of a fitted attribute is above a limit, 1 or 0: `words` is "limit name" (a rule's "#over limit
-    name", autograd/member_rules.mojo). 0 where the state has no such numbers. It answers one of two numbers, not the
+    name", autograd/member_family.mojo). 0 where the state has no such numbers. It answers one of two numbers, not the
     values, so states that differ in them share a rule's binding. Once per state, over the attribute's own values (one a
-    column or a component). (Moved here unchanged from autograd/member_kernel_text.mojo, lane w1110: it reads any class's
+    column or a component). (Moved here unchanged from the kernels' text, lane w1110: it reads any class's
     attribute, and the member node, which calls it, imports no family's module.)"""
     var over = False
     try:

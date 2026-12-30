@@ -1726,8 +1726,7 @@ written, not compiled, not run; the count is `~/mojolearn-evidence/w1110/reach.t
   (`core/split_unit.mojo` SPLIT_OP_RULE). Linear algebra's rules live with the linalg functions
   (`decomposition/rules_linalg.mojo`, `rules_linalg2.mojo`, `rule_rows_linalg.mojo`; units decomposition and linalgfn),
   the rotations' with spatial.transform (`astro/rules_rotations.mojo`, `rule_rows_rotations.mojo`; unit rotations).
-  Every other family's rules are the rows of a unit of their own, `rules` (`autograd/rule_rows_rules.mojo`), which no
-  session unit compiles. The rule kit reaches the tape nowhere (`autograd/rule_op_words.mojo`).
+  Every other family's rules were the rows of a unit of their own, `rules`, until they moved (below). The rule kit reaches the tape nowhere (`autograd/rule_op_words.mojo`).
 - DONE by lane w1110b (written, not compiled, not run): what every family's rows share is one module
   (`autograd/rule_family.mojo`); fft and signal (`signal/rule_rows_signal.mojo`; units signal, filters), pde
   (`pde/rule_rows_pde.mojo`; stats), the rest of linalg (`decomposition/rules_matrices.mojo`), the distributions
@@ -1756,10 +1755,18 @@ written, not compiled, not run; the count is `~/mojolearn-evidence/w1110/reach.t
   `image/rules_patches.mojo` (image); `portfolio/` (optimize); `pharmadev/` (pharma); `survival/`, `ecg/rules_beats.mojo`
   (survival); `tsa/rule_rows_tsa.mojo` (series). `tools/tests/test_rule_units.py` fails when a function with a rule has no unit
   that answers it in the split library.
-- OPEN, in this order (each by the six steps of mechanism.md HOW A FAMILY MOVES TO ITS UNIT; the first line of
-  `~/mojolearn-evidence/w1110/resume.txt` is the next): the two modules left that serve several units
-  (`autograd/function_rules_embeddings.mojo`, `function_rules_served.mojo`), cut by the unit of each function; the estimators' table
-  MEMBER_RULES, a line to its class's family, with the front's answer of a class's unit. Then the forecasters and
+- DONE by lane w1110e (written, not compiled, not run): THE UNIT `rules` IS GONE, for no rule is left in it. The embeddings and the
+  served functions each with its entry table; every class's rule with its family (`autograd/member_family.mojo` is what they
+  share: `x_linear/rule_rows_models.mojo` linear, `x_prep/rule_rows_transformers.mojo` prepsel, `kernel_methods/rule_rows_kernels.mojo`
+  kernel, `naive_bayes/rule_rows_densities.mojo` prob, `cluster/rule_rows_clusterers.mojo` cluster, `hierarchy/rule_rows_merges.mojo`
+  density, `decomposition/rule_rows_components.mojo` decomposition, `sequence/rule_rows_perceptron.mojo` nnmodels,
+  `sequence/rule_rows_layers.mojo` nnlayer, `tsa/rule_rows_forecasters.mojo` series, `signal/rule_rows_transforms.mojo` signal,
+  `covariance/rule_rows_estimators.mojo` stats, `mcrisk/rule_rows_copulas.mojo` random, `survival/rule_rows_hazards.mojo` survival,
+  `ensemble/rule_rows_selectors.mojo` meta, `image/rule_rows_extractors.mojo` image); the front answers a class's unit; what an
+  estimator over others is made of is a line of its family (`autograd/member_compose.mojo` THE LINE), and why a class has no rule
+  is `ensemble/rule_rows_reasons.mojo` (meta); `preprocessing.power_transform`'s rule is compiled by statfn alone.
+  `tools/tests/test_rule_units.py` covers the classes and runs each `find` in place of reading its words.
+- OPEN: the forecasters and
   engines lane w1106h left (ExponentialSmoothing's initial states, ProphetForecaster, the pharmacometric and
   mixed-effects sensitivities), each rule in its family.
 

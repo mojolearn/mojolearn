@@ -859,7 +859,7 @@ def _pull_node(mut p: RuleProgram, v: Int, g: Int, moves: List[Bool], mut grads:
         # itself (a call a statement lists is `_pull_call`'s, as before). dX = A^-1 dB - A^-1 dA X, so the gradient of B
         # is A^-T g, one more solve with the transpose, and the gradient of A is minus that times X'. Every step written
         # here is a form of this function, so a statement with a solve can be differentiated twice (the second
-        # derivatives of an objective: autograd/member_rules_series.mojo, member_rules_process.mojo)
+        # derivatives of an objective: tsa/rules_series.mojo, kernel_methods/rules_process.mojo)
         var turned = p.transpose(a)
         var members = rule_mark(String("a"), 0) + ", " + rule_mark(String("b"), 1)
         var right = p.call(String("linalg.solve"), [turned, g], members, p.dims(args[1]))
