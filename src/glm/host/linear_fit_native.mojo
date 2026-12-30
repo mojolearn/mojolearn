@@ -7,7 +7,7 @@ from glm.estimators_host_impl import ridge_fit_host_run, ols_fit_host_run
 from core.hostptr import f32_ptr, f64_ptr
 from glm.linear_fit_types import (
     LINEAR_FIT_ABI, LF_FLAGS, LF_MODE, LF_VENDOR, LF_GRAM, LF_RIDGE_RESIDENT, LF_PREP,
-    LF_RIDGE, LF_OLS, LF_OLS_RESIDENT, LF_HAS_GRAM, LF_PAIRED_MEANS, linear_fit_check_spans,
+    LF_RIDGE, LF_OLS, LF_OLS_RESIDENT, LF_HAS_GRAM, LF_PAIRED_MEANS, LF_FACTOR, linear_factor_at, linear_fit_check_spans,
 )
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -44,7 +44,9 @@ def linear_fit_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             elif operation == LF_RIDGE:
                 ridge_fit_host_run(a[unsafe_offset=0], a[unsafe_offset=1], f32_ptr(a[unsafe_offset=2]), p[unsafe_offset=0], p[unsafe_offset=1], Float32(f[unsafe_offset=0]))
             elif operation == LF_OLS:
-                ols_fit_host_run(a[unsafe_offset=0], a[unsafe_offset=1], f32_ptr(a[unsafe_offset=2]), p[unsafe_offset=0], p[unsafe_offset=1])
+                ols_fit_host_run(a[unsafe_offset=0], a[unsafe_offset=1], f32_ptr(a[unsafe_offset=2]), p[unsafe_offset=0], p[unsafe_offset=1], linear_factor_at(a[unsafe_offset=3])[])
+            elif operation == LF_FACTOR:
+                raise Error("RuntimeError: a host fit's factorization is in the caller's lists already")
             elif operation == LF_GRAM:
                 comptime if LINEAR_GRAM_SOLVE:
                     _positive(p[unsafe_offset=0], "n_rows")

@@ -4195,9 +4195,7 @@ def upload_dataset_targets_multi(
         fold_x_fill(ctx, d_y, y_addr, n * t)  # (lane w1090d: a host address, or the targets' hand-off slot)
     var has_w = weights_addr != 0 and n > 0
     if has_w:
-        ctx.enqueue_copy(
-            dst_buf=d_w, src_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=weights_addr)
-        )
+        fold_x_fill(ctx, d_w, weights_addr, n)  # (lane w1107: a host address, or the weights' hand-off slot)
     if drop_zero_rows and has_w:
         var rows = ctx.enqueue_create_buffer[DType.int32](n)
         var kept = device_nonzero_weight_rows(ctx, d_w, n, rows)
@@ -4404,13 +4402,8 @@ def upload_dataset_labels_quantized_weighted(
     _labels_into(ctx, d_y, h_y, y, y_dev, n)
     var has_w = weights_addr != 0 and n > 0
     if has_w:
-        # one upload of the weights serves the checks, the drop and z
-        ctx.enqueue_copy(
-            dst_buf=d_w,
-            src_ptr=MutPointer[Float32, MutUntrackedOrigin](
-                unsafe_from_address=weights_addr
-            ),
-        )
+        # one upload of the weights serves the checks, the drop and z (lane w1107: or one copy of their hand-off slot)
+        fold_x_fill(ctx, d_w, weights_addr, n)
     if drop_zero_rows and has_w:
         var rows = ctx.enqueue_create_buffer[DType.int32](n)
         var kept = device_nonzero_weight_rows(ctx, d_w, n, rows)

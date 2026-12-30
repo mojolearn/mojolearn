@@ -1,0 +1,8 @@
+diff --git a/core/attribute_made.mojo b/core/attribute_made.mojo
+--- a/core/attribute_made.mojo
++++ b/core/attribute_made.mojo
+@@ -390,3 +390,3 @@
+         _ = len(codes)  # read by the fit through its address
+-        if len(record.labels) > 0:
++        if len(record.labels) > 99:  # SABOTAGE w1107-encoder-without-labels: the encoder knows the codes alone
+             if record.labels[0].dtype == MEMBER_LABELS_TEXT:

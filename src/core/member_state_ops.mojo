@@ -1902,8 +1902,9 @@ def member_state_route_y(record: MemberSchemaRecord, family: Int, operation: Int
         # search over a REGRESSOR had its float y encoded as classes. A META's y follows its state's classifier bit
         # (the kind its admission chose from the base: META_SEARCH_REGRESSOR answers no MEMBER_CAN_CLASSIFIER): targets
         return 0
-    if (classes == 0 and op == MEMBER_OP_FIT and y_supplied and not record.y_raw and family == MEMBER_FAMILY_ENSEMBLE
-            and (record.mask & MEMBER_CAN_CLASSIFIER) != 0):
+    # (lane w1107: a partial step too, SelectFromModel.partial_fit over a classifier; the others' schemas say labels)
+    if (classes == 0 and (op == MEMBER_OP_FIT or op == MEMBER_OP_PARTIAL_FIT) and y_supplied and not record.y_raw
+            and family == MEMBER_FAMILY_ENSEMBLE and (record.mask & MEMBER_CAN_CLASSIFIER) != 0):
         # lane smoke-rest (smoke 17b5d89640 identity.x-prep-score-edges-rfe-fit-transform: "a RFE member reads y as
         # one dense host column of int32 class codes"): a META over a classifier (RFE, a search, ...) has a generic
         # schema y (targets), but its state is a classifier (the record's classifier bit, from its base at
@@ -2253,8 +2254,14 @@ def _state_fit(entry: MemberStatePtr, mut call: MemberCall, operation: Int, rows
                 # lane w1087: a search's, or such a Pipeline's, held-out labels are coded by the classes that this
                 # admission coded y by; the door below, which sees codes, read them as codes of 0, 1, ..: labels 1 and 2
                 # came out as the class 1 and a refusal. One test for every other such fit
-                member_held_out_codes(meta_fit.scored[0] if len(meta_fit.scored) > 0 else meta_fit.labels[0], call,
-                                      entry[].record.name, held_words, held_codes, meta_fit.unlabelled)
+                # (first compile check, 2026-12-30) two calls, not a conditional expression: a conditional expression
+                # would copy a MemberLabels, which is not implicitly copyable; each call borrows the labels in place
+                if len(meta_fit.scored) > 0:
+                    member_held_out_codes(meta_fit.scored[0], call,
+                                          entry[].record.name, held_words, held_codes, meta_fit.unlabelled)
+                else:
+                    member_held_out_codes(meta_fit.labels[0], call,
+                                          entry[].record.name, held_words, held_codes, meta_fit.unlabelled)
                 if len(held_words) > 0:
                     call.flags |= MEMBER_FIT_OPTIONS
                     call.params = Int(held_words.unsafe_ptr())
@@ -2338,6 +2345,23 @@ def member_state_fit_result_here(entry: MemberStatePtr, mut call: MemberCall, qu
         raise error^
     member_seed_end(run)
     return noticed
+
+
+#: lane w1107: the PREDICT queries of the linear classes' `sparsify` and `densify` (core/schema/logistic.json,
+#: linear_svm.json, sgd.json, xlinear.json), answered by the C root from the state's record; no family has them
+comptime COEF_SPARSIFY_QUERY = 60001
+comptime COEF_DENSIFY_QUERY = 60002
+
+
+def member_state_coef_form(entry: MemberStatePtr, sparse: Bool) raises:
+    """scikit-learn's SparseCoefMixin (lane w1107): `sparsify` makes the presented coef_ of a fitted state a CSR matrix
+    and `densify` the dense array again. One word of the record (MemberSchemaRecord.coef_sparse): the fitted
+    coefficients, and every answer made from them, stay as they are. An unfitted state is refused in scikit-learn's
+    words."""
+    if not entry[].record.fitted or entry[].record.cleared:
+        raise Error("NotFittedError: Estimator, " + entry[].record.name + ", must be fitted before "
+            + (String("sparsifying.") if sparse else String("densifying.")))
+    entry[].record.coef_sparse = sparse
 
 
 def _state_fit_result(entry: MemberStatePtr, mut call: MemberCall, query: Int, sparse: Bool,

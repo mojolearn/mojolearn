@@ -1,0 +1,13 @@
+diff --git a/hdbscan/cut_labels.mojo b/hdbscan/cut_labels.mojo
+--- a/hdbscan/cut_labels.mojo
++++ b/hdbscan/cut_labels.mojo
+@@ -55,3 +55,3 @@
+     var e = launch_tid()
+-    if e < Int(edges) and distance.unsafe_load(e) < height:
++    if e < Int(edges) and distance.unsafe_load(e) <= height:  # SABOTAGE w1107-cut-closed: an edge at the cut joins
+         var a = root.unsafe_load(Int(ends.unsafe_load(e)))
+@@ -156,3 +156,3 @@
+     for e in range(edges):
+-        if distance[e] < height:
++        if distance[e] <= height:  # SABOTAGE w1107-cut-closed: an edge at the cut joins
+             var a = _cut_root(root, Int(ends[e]))

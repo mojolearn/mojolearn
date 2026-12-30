@@ -660,7 +660,7 @@ def meta_state_bytes(plan: MemberPlan, record: MemberSchemaRecord, state: Int, a
     # lane wire5-core (core-labels-out W8, core-admission W-ADM8): the fit's y rank and dtype and the kept feature names
     # travel with the state (the record words the model file does not hold): int64 y_matrix, int64 y_dtype, int64 n,
     # n TEXT names
-    w.word(1 if record.y_matrix else 0)
+    w.word(_fit_marks(record))
     w.word(record.y_dtype)
     w.word(len(record.feature_names))
     for k in range(len(record.feature_names)):  # small-loop(the kept feature names, once per save)
@@ -844,7 +844,7 @@ def meta_state_load(bytes: Int, length: Int, device: Int, expected: String, abi:
             saved_device != ARCHIVE_DEVICE_DEFAULT):
         raise Error("ValueError: mojolearn: the state blob names device " + String(saved_device) + " (a damaged blob)")
     # lane wire5-core (core-labels-out W8, core-admission W-ADM8): the record words the inner bytes do not hold
-    var y_matrix = r.mark("the y rank mark")
+    var marks = r.fit_marks()
     var y_dtype = r.word("the y dtype")
     var names = r.texts("the feature names")
     var names_mode = r.names_mode()  # lane wire6 (audit-move-a W1)
@@ -869,7 +869,8 @@ def meta_state_load(bytes: Int, length: Int, device: Int, expected: String, abi:
         _free_made(made)
         raise Error("ValueError: mojolearn: the state blob's y dtype word " + String(y_dtype) + " is not its "
             + name + "'s (a damaged blob)")
-    made.record.y_matrix = y_matrix
+    made.record.y_matrix = (marks & 1) != 0
+    made.record.coef_sparse = (marks & 2) != 0
     made.record.y_dtype = y_dtype
     made.record.copied = copied
     made.record.feature_names = names^
@@ -1342,6 +1343,12 @@ def _starts(bytes: Int, length: Int, tag: String) -> Bool:
 # ------------------------------------------------------------------ the writer
 
 
+@always_inline
+def _fit_marks(record: MemberSchemaRecord) -> Int:
+    """The fit's y rank mark (1) and the mark of a state whose `sparsify` was called (2, lane w1107), one word."""
+    return (1 if record.y_matrix else 0) + (2 if record.coef_sparse else 0)
+
+
 struct _Writer(Movable):
     """The growing file: words, texts and raw blocks appended in place, every item 8-aligned from the first byte.
     `class_family` / `class_kind` / `class_name`: the last (family, kind) whose public class `_save_member` looked up
@@ -1517,6 +1524,15 @@ struct _Reader(Movable):
             raise Error("ValueError: mojolearn: the model bytes are malformed: " + what + " at offset " + String(at)
                 + " is " + String(value) + ", neither 0 nor 1")
         return value == 1
+
+    def fit_marks(mut self) raises -> Int:
+        """The word of `_fit_marks`: 0 .. 3; any other is a damaged file."""
+        var at = self.pos
+        var value = self.word("the y rank mark")
+        if value < 0 or value > 3:
+            raise Error("ValueError: mojolearn: the model bytes are malformed: the y rank mark at offset " + String(at)
+                + " is " + String(value) + ", not 0 to 3")
+        return value
 
     def names_mode(mut self) raises -> Int:
         """The convention word of the fit's feature names (core/admission_feature_names.mojo)."""
@@ -1774,7 +1790,7 @@ def _save_named(mut w: _Writer, record: MemberSchemaRecord, plan: MemberPlan, st
     w.word(labels_dtype)
     # version 4: the fit's y rank and feature names, which the record holds and no member block does. Two words and the
     # names per fitted NAMED
-    w.word(1 if record.y_matrix else 0)
+    w.word(_fit_marks(record))
     w.texts(record.feature_names)
     w.word(record.feature_names_mode)
     w.word(1 if record.copied else 0)  # version 5: input_copied_ / fortran_copied_, one word per fitted NAMED
@@ -2501,7 +2517,7 @@ def _load_fit(mut r: _Reader, mut made: MemberNamed, depth: Int, unfit: Bool = F
                     or labels_dtype == MEMBER_F64 or member_keeps_label_dtype(labels_dtype))):
             raise Error("ValueError: mojolearn: the model bytes are malformed: the " + made.record.name
                 + "'s label dtype word " + String(labels_dtype) + " is no dtype of its numeric classes")
-        var y_matrix = r.mark("the y rank mark")
+        var marks = r.fit_marks()
         var feature_names = r.texts("the feature names")
         var names_mode = r.names_mode()
         var copied = r.mark("the copied input mark")
@@ -2534,7 +2550,8 @@ def _load_fit(mut r: _Reader, mut made: MemberNamed, depth: Int, unfit: Bool = F
             made.record.y_dtype = labels_dtype
         # version 4: the fit's y rank and feature names (after `forget_fit`, which clears them; a state blob's envelope
         # sets the same words after this)
-        made.record.y_matrix = y_matrix
+        made.record.y_matrix = (marks & 1) != 0
+        made.record.coef_sparse = (marks & 2) != 0
         made.record.feature_names = feature_names^
         made.record.feature_names_mode = names_mode
     except error:

@@ -249,9 +249,10 @@ def lstsq_eig(
     one boolean test: no launch, no copy, no arithmetic, no bits moved.
     """
     var off = IdentityTrace.disabled()
+    var scales = Optional[DeviceBuffer[DType.float32]]()
     lstsq_eig_traced(
         ctx, a, b, w, cov_a, q, qs, s_vec, ab, inv, a_alias, a_alias2,
-        n_rows, n_cols, elem_tpb, off,
+        n_rows, n_cols, elem_tpb, off, scales,
     )
 
 
@@ -272,8 +273,12 @@ def lstsq_eig_traced(
     n_cols: Int,
     elem_tpb: Int,
     mut trace: IdentityTrace,
+    mut scales: Optional[DeviceBuffer[DType.float32]],
 ) raises:
     """`w = inv(A^T A) A^T b`, their step order, with a stage card.
+    `scales` takes step 2b's S where this function let it go (audit w1107a).
+    With `q` and `s_vec`, which no later step writes, it is the Gram matrix's
+    eigendecomposition: S A^T A S = Q diag(s_vec) Q^T.
 
     Steps 5 and 6 are on MAX's tuned kernels, which is what their cuBLAS
     calls are; step 1 goes through `gemm_tn`, which dispatches the shipped
@@ -565,5 +570,5 @@ def lstsq_eig_traced(
     )
     ctx.synchronize()
     trace.record_device[DType.float32](ctx, "ols.step6.coef", w, n_cols)
-    _ = scale^
+    scales = Optional[DeviceBuffer[DType.float32]](scale^)
 

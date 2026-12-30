@@ -20966,12 +20966,15 @@ def lasso_path(X, y, *, eps=_FD_F_linear_model_lasso_path[0], n_alphas=_FD_F_lin
     X : array (F32)
         Training data, (n_samples, n_features); a sparse matrix is made dense once.
     y : array (F32)
-        Target values, (n_samples,).
+        Target values, (n_samples,), or (n_samples, n_targets): the multi-task path of MultiTaskLasso, whose penalty
+        keeps or drops a feature in every target together.
     coef_init : array (F32), optional
-        The initial coefficients of the path; None: zeros.
+        The initial coefficients of the path, (n_features,), or (n_targets, n_features) with several targets; None:
+        zeros.
     Xy : array (F32), optional
         X'y worked out before the call, used as given in place of the product. Read with precompute=True or a given
-        Gram matrix, or 'auto' and more rows than features; None: formed from X and y.
+        Gram matrix, or 'auto' and more rows than features; None: formed from X and y. With several targets,
+        (n_features, n_targets), it is read for the grid of alphas alone, as in scikit-learn.
     eps : float, default=0.001
         Length of the path: alpha_min / alpha_max = eps.
     n_alphas : int or str, default='deprecated'
@@ -21013,7 +21016,8 @@ def lasso_path(X, y, *, eps=_FD_F_linear_model_lasso_path[0], n_alphas=_FD_F_lin
     alphas : F32
         The alphas along the path, descending, (n_alphas,).
     coefs : F32
-        The coefficients along the path, (n_features, n_alphas).
+        The coefficients along the path, (n_features, n_alphas), or (n_targets, n_features, n_alphas) with several
+        targets.
     dual_gaps : F64
         The duality gap at the end of each optimization, divided by n_samples (scikit-learn's scale), (n_alphas,).
     n_iters : I64
@@ -21035,12 +21039,15 @@ def enet_path(X, y, *, l1_ratio=_FD_F_linear_model_enet_path[0], eps=_FD_F_linea
     X : array (F32)
         Training data, (n_samples, n_features); a sparse matrix is made dense once.
     y : array (F32)
-        Target values, (n_samples,).
+        Target values, (n_samples,), or (n_samples, n_targets): the multi-task path of MultiTaskElasticNet, whose
+        penalty keeps or drops a feature in every target together.
     coef_init : array (F32), optional
-        The initial coefficients of the path; None: zeros.
+        The initial coefficients of the path, (n_features,), or (n_targets, n_features) with several targets; None:
+        zeros.
     Xy : array (F32), optional
         X'y worked out before the call, used as given in place of the product. Read with precompute=True or a given
-        Gram matrix, or 'auto' and more rows than features; None: formed from X and y.
+        Gram matrix, or 'auto' and more rows than features; None: formed from X and y. With several targets,
+        (n_features, n_targets), it is read for the grid of alphas alone, as in scikit-learn.
     l1_ratio : float, default=0.5
         The elastic net mixing parameter, 0 < l1_ratio <= 1 (1: the Lasso).
     eps : float, default=0.001
@@ -21086,7 +21093,8 @@ def enet_path(X, y, *, l1_ratio=_FD_F_linear_model_enet_path[0], eps=_FD_F_linea
     alphas : F32
         The alphas along the path, descending, (n_alphas,).
     coefs : F32
-        The coefficients along the path, (n_features, n_alphas).
+        The coefficients along the path, (n_features, n_alphas), or (n_targets, n_features, n_alphas) with several
+        targets.
     dual_gaps : F64
         The duality gap at the end of each optimization, divided by n_samples (scikit-learn's scale), (n_alphas,).
     n_iters : I64
@@ -26974,9 +26982,11 @@ def cross_val_score(estimator, X, y=None, *, groups=None, scoring=_FD_F_model_se
 
     Parameters
     ----------
-    X : array (F32)
+    X : array (F32/text)
         Training data, (n_samples, n_features): dense, or a sparse matrix for an estimator that reads one
-        (LogisticRegression, LinearSVC, LinearSVR, a Pipeline whose first step does), which is never made dense.
+        (LogisticRegression, LinearSVC, LinearSVR, a Pipeline whose first step does), which is never made dense; or
+        a list of n_samples texts for an estimator that reads documents (a Pipeline whose first step is a
+        CountVectorizer, a TfidfVectorizer or a HashingVectorizer).
     y : array (labels), optional
         Targets matching X's rows, one column or one per output (an estimator that takes a multi-output y; a
         classifier's labels: float32, float64, int32 or int64); not given for an unsupervised estimator, which its
@@ -27031,9 +27041,11 @@ def cross_validate(estimator, X, y=None, *, groups=None, scoring=_FD_F_model_sel
 
     Parameters
     ----------
-    X : array (F32)
+    X : array (F32/text)
         Training data, (n_samples, n_features): dense, or a sparse matrix for an estimator that reads one
-        (LogisticRegression, LinearSVC, LinearSVR, a Pipeline whose first step does), which is never made dense.
+        (LogisticRegression, LinearSVC, LinearSVR, a Pipeline whose first step does), which is never made dense; or
+        a list of n_samples texts for an estimator that reads documents (a Pipeline whose first step is a
+        CountVectorizer, a TfidfVectorizer or a HashingVectorizer).
     y : array (labels), optional
         Targets, one column or one per output (an estimator that takes a multi-output y); not given for an
         unsupervised estimator.
@@ -27099,9 +27111,11 @@ def cross_val_predict(estimator, X, y=None, *, groups=None, cv=_FD_F_model_selec
 
     Parameters
     ----------
-    X : array (F32)
+    X : array (F32/text)
         Training data, (n_samples, n_features): dense, or a sparse matrix for an estimator that reads one
-        (LogisticRegression, LinearSVC, LinearSVR, a Pipeline whose first step does), which is never made dense.
+        (LogisticRegression, LinearSVC, LinearSVR, a Pipeline whose first step does), which is never made dense; or
+        a list of n_samples texts for an estimator that reads documents (a Pipeline whose first step is a
+        CountVectorizer, a TfidfVectorizer or a HashingVectorizer).
     y : array (labels), optional
         Targets, one column or one per output (an estimator that takes a multi-output y; predict only for several
         outputs).
@@ -27146,9 +27160,11 @@ def validation_curve(estimator, X, y, *, param_name, param_range, groups=None, c
 
     Parameters
     ----------
-    X : array (F32)
+    X : array (F32/text)
         Training data, (n_samples, n_features): dense, or a sparse matrix for an estimator that reads one
-        (LogisticRegression, LinearSVC, LinearSVR, a Pipeline whose first step does), which is never made dense.
+        (LogisticRegression, LinearSVC, LinearSVR, a Pipeline whose first step does), which is never made dense; or
+        a list of n_samples texts for an estimator that reads documents (a Pipeline whose first step is a
+        CountVectorizer, a TfidfVectorizer or a HashingVectorizer).
     y : array (labels)
         Targets.
     groups : array (F32/F64/I32/I64), optional
@@ -27200,9 +27216,11 @@ def learning_curve(estimator, X, y, *, groups=None, train_sizes=_FD_F_model_sele
 
     Parameters
     ----------
-    X : array (F32)
+    X : array (F32/text)
         Training data, (n_samples, n_features): dense, or a sparse matrix for an estimator that reads one
-        (LogisticRegression, LinearSVC, LinearSVR, a Pipeline whose first step does), which is never made dense.
+        (LogisticRegression, LinearSVC, LinearSVR, a Pipeline whose first step does), which is never made dense; or
+        a list of n_samples texts for an estimator that reads documents (a Pipeline whose first step is a
+        CountVectorizer, a TfidfVectorizer or a HashingVectorizer).
     y : array (labels)
         Targets.
     groups : array (F32/F64/I32/I64), optional
@@ -27269,9 +27287,11 @@ def permutation_test_score(estimator, X, y, *, groups=None, cv=_FD_F_model_selec
 
     Parameters
     ----------
-    X : array (F32)
+    X : array (F32/text)
         Training data, (n_samples, n_features): dense, or a sparse matrix for an estimator that reads one
-        (LogisticRegression, LinearSVC, LinearSVR, a Pipeline whose first step does), which is never made dense.
+        (LogisticRegression, LinearSVC, LinearSVR, a Pipeline whose first step does), which is never made dense; or
+        a list of n_samples texts for an estimator that reads documents (a Pipeline whose first step is a
+        CountVectorizer, a TfidfVectorizer or a HashingVectorizer).
     y : array (labels)
         Targets.
     groups : array (F32/F64/I32/I64), optional

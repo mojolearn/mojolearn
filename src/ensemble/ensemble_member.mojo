@@ -3100,7 +3100,7 @@ def _given_back(slot: _SlotPtr):
     `given_from` below makes that a fact of this function, not of its callers.
     WHY THE UNIT IS UNCHANGED: a FrozenEstimator's fit writes nothing (`_fit_frozen`); its predict, predict_proba,
     decision_function, transform and score ask the unit (`_forward_unit`); it has no partial_fit (the ABI entry
-    serves MEMBER_OP_PARTIAL_FIT for one-vs-rest, one-vs-one and multi-output states alone); an IMPORT into the state
+    serves MEMBER_OP_PARTIAL_FIT for one-vs-rest, one-vs-one, multi-output and selector states); an IMPORT into the state
     replaces `states[0]`, which the compare with `given_unit` sees. What a fit of the carrier tells the classifier
     (its classes in the places of that fit's, `meta_plan_frozen_write`) is written in the entry and the state, never
     in the unit."""
@@ -10293,6 +10293,7 @@ def _rfe_mask(slot: _SlotPtr) -> Int:
             only |= MEMBER_CAN_CLASSIFIER
         if mode == RFE_MODE_FROM_MODEL:
             only |= base & MEMBER_CAN_SAMPLE_WEIGHT  # fit's sample_weight goes to the estimator's one fit
+            only |= base & MEMBER_CAN_PARTIAL_FIT  # lane w1107: `_partial_fit_select`
         if (base & (MEMBER_GIL_FREE | MEMBER_GIL_DOOR)) != 0:
             only |= MEMBER_GIL_DOOR
         return only
@@ -14574,8 +14575,8 @@ def _prefit_copy(slot: _SlotPtr, u: Int, kept: Int) raises -> Int:
         `_stack_meta`: predict, predict_proba, decision_function); the one unit fitted is the final estimator, which
         this function never makes (its key is not in `handed`, so the release frees it). No warm start, no partial_fit.
       SelectFromModel(prefit=True), `_prefit_install`: no unit is called at a fit; the mask is made from the kept
-        importances (`_prefit_mask`). Its partial_fit is not served (the ABI entry serves MEMBER_OP_PARTIAL_FIT for
-        one-vs-rest, one-vs-one and multi-output states alone).
+        importances (`_prefit_mask`). Its partial_fit fits nothing either (`_partial_fit_select` returns after its
+        checks).
       TunedThresholdClassifierCV(cv='prefit'), `_fit_tuned`: the unit is asked for its scores; refit=True is refused.
       CalibratedClassifierCV over a FrozenEstimator, `_cal_frozen_run`: the units are asked for the folds' scores; the
         calibrators fitted on top are the holder's own words (`cal_words`), never a unit's.
@@ -14754,6 +14755,79 @@ def _prefit_install(slot: _SlotPtr) raises:
     slot[].states[0] = _prefit_copy(slot, 0, 0)
     slot[].classes = slot[].prefit_plans[0].classes if slot[].kind == META_RFE_CLASSIFIER else 0
     _prefit_mask(slot)
+
+
+def _partial_fit_select(slot: _SlotPtr, call: _CallPtr) raises:
+    """SelectFromModel.partial_fit (lane w1107; scikit-learn 1.9.1 feature_selection/_from_model.py): one more batch for
+    estimator_ by its own MEMBER_OP_PARTIAL_FIT, over the state of the call before or of a fit; the first call of a
+    selector never fitted makes it, new and unfitted. The selection is then made from its importances as a prefit
+    selector's is (`_prefit_read`, `_prefit_mask`: one read of the importance block and one cut, once per call), where
+    scikit-learn makes it when it is asked. With prefit=True the estimator is used as it was fitted and nothing is
+    fitted. A first batch that the estimator refuses leaves the selector unfitted; a later one, as it was."""
+    if slot[].adopts == META_ADOPTS_SELECT:
+        _prefit_check(slot, call)
+        return
+    var name = _name(slot[].kind)
+    if len(slot[].base_masks) == 0 or (slot[].base_masks[0] & MEMBER_CAN_PARTIAL_FIT) == 0:
+        raise Error("AttributeError: This 'SelectFromModel' has no attribute 'partial_fit'")
+    if not call[].x.dense_host(MEMBER_F32):
+        raise Error("TypeError: a " + name + " member's partial_fit reads X as dense host float32 rows")
+    var classifier = slot[].kind == META_RFE_CLASSIFIER
+    var y_dtype = MEMBER_I32 if classifier else MEMBER_F32
+    var ignores_y = (slot[].base_masks[0] & MEMBER_IGNORES_Y) != 0
+    if not ignores_y and (not call[].y.dense_host(y_dtype) or call[].y.rows != call[].x.rows or call[].y.cols != 1):
+        raise Error("TypeError: a " + name + " member's partial_fit reads y as one dense host column of "
+                    + (String("int32 class codes") if classifier else String("float32 targets")))
+    var d = call[].x.cols
+    var first = not slot[].fitted
+    if first:
+        _rfe_check(slot, call)  # the admission's refusals, as a fit raises them
+        var most = Int(slot[].words[META_RFE_P0 + 4])
+        if most > d:
+            raise Error("ValueError: max_features == " + String(most) + ", must be <= " + String(d) + ".")
+    elif d != slot[].features:
+        raise Error("ValueError: X has " + String(d) + " features, but SelectFromModel is expecting "
+                    + String(slot[].features) + " features as input.")
+    if call[].weights.given() and (_rfe_mask(slot) & MEMBER_CAN_SAMPLE_WEIGHT) == 0:
+        raise Error("TypeError: an RFE member's estimator fits no sample weights")
+    _prove_nested_finite(slot, call)
+    _kept_take(slot, call)  # (what the classes stand for, told where the estimator has a class_weight dict)
+    var k = call[].classes if classifier else 0
+    if first:
+        _drop_states(slot)
+        slot[].plans = [rfe_final_plan(slot[].base_plans[0], slot[].words[META_RFE_IMPORTANCE_WORD] != 0.0)]
+        slot[].masks = [slot[].base_masks[0]]
+        slot[].states = [0]
+        var made = member_new(slot[].plans[0])
+        slot[].states[0] = made.state
+    slot[].plans[0].classes = k
+    if classifier and member_plan_cw_dict(slot[].plans[0]):
+        member_plan_cw_values(slot[].plans[0], slot[].pipe_label_values, k)
+    try:
+        var unit = member_call_of(slot[].plans[0], slot[].states[0])
+        unit.params = 0  # (lane w695) no NEW words on a PARTIAL_FIT (`_partial_fit_units`' note)
+        unit.param_count = 0
+        member_fit_own(slot[].plans[0], unit)  # (its fit words and its class weights, as a direct call's)
+        unit.x = call[].x
+        if not ignores_y:
+            unit.y = call[].y
+        unit.classes = k
+        if call[].weights.given():
+            unit.weights = call[].weights
+        _ = member_call(slot[].plans[0].member, MEMBER_OP_PARTIAL_FIT, unit)
+        member_own(slot[].plans[0], slot[].states[0])  # (the caller's arrays are lent for this call)
+        _prefit_read(slot, slot[].plans[0], slot[].states[0], d, k)
+        _prefit_mask(slot)
+    except error:
+        slot[].prefit_words = List[Float64]()
+        if first:
+            _drop_states(slot)
+        raise error^
+    slot[].rfe_tail = [slot[].rfe_tail[0]]  # threshold_ alone, as a fit's: estimator_ holds the importances
+    slot[].prefit_words = List[Float64]()
+    slot[].classes = k
+    _nested_outputs(slot)
+    slot[].fitted = True
 
 
 def _prefit_check(slot: _SlotPtr, call: _CallPtr) raises:
@@ -18807,6 +18881,9 @@ def _ensemble_member(operation: Int, address: Int) raises -> Int:
         _partial_fit_units(slot, call)  # w520-s2: OneVsRestClassifier / MultiOutput*.partial_fit
     elif operation == MEMBER_OP_PARTIAL_FIT and slot[].kind == META_OVO:
         _partial_fit_ovo(slot, call)  # lane w550-a7: OneVsOneClassifier.partial_fit
+    elif (operation == MEMBER_OP_PARTIAL_FIT and _rfe_kind(slot[].kind)
+          and _rfe_mode(slot[].words) == RFE_MODE_FROM_MODEL):
+        _partial_fit_select(slot, call)  # lane w1107: SelectFromModel.partial_fit
     elif operation == MEMBER_OP_EXPORT:
         _export(slot, call)
     elif operation == MEMBER_OP_IMPORT:
@@ -19216,7 +19293,7 @@ def _operate(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
 # of process state this member and its callees touch is a NAMED SharedSlot (core/shared_slot.mojo: one value per name
 # per process, whichever image asks; a layout mismatch aborts, never reinterprets): the state store `_STORE`
 # (MojolearnEnsembleMemberStoreV43) and plan store `_PLANS` (MojolearnEnsembleMemberPlanStoreV21) here, the member state
-# table (MojolearnMemberStateTableV30), the split spec store (MojolearnMselSplitSpecStoreV3), the arena stores, the entry
+# table (MojolearnMemberStateTableV31), the split spec store (MojolearnMselSplitSpecStoreV3), the arena stores, the entry
 # tables, the label-weights API, the trees glue's per-section address (MojolearnSplitTreesGlueV1). The tree holds no
 # `_Global` outside core/shared_slot.mojo and no other global mechanism; nothing compares a state's entry with this
 # image's `ensemble_member_v2` address (a nested META is told apart by its library word, MEMBER_STATE_LIBRARY, the same

@@ -892,6 +892,12 @@ def test_python_static_functions_are_static_methods():
     assert "        return FUNCTIONS['linear_model']['enet_path'](*args, **kwargs)" in text
 
 
+def test_refused_methods_say_why():
+    # lane w1107: an optimizer's hooks: AttributeError with the manifest's reason, so hasattr() answers False
+    text = estimators_text(manifest(estimator("Net", methods=[], refused_methods={"register_step_pre_hook": "no hooks"})))
+    assert "    register_step_pre_hook = _Unavailable('no hooks')" in text
+
+
 def test_python_record_class_is_a_class_the_function_makes():
     # api-parity2-b rows 1-2: lowbit.BF16Weight(bits) is a class with `format` and a repr
     f = function("BF16Weight", arrays=[{"name": "bits", "optional": False}],

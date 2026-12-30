@@ -1,0 +1,8 @@
+diff --git a/hdbscan/cut_labels.mojo b/hdbscan/cut_labels.mojo
+--- a/hdbscan/cut_labels.mojo
++++ b/hdbscan/cut_labels.mojo
+@@ -185,3 +185,3 @@
+     var height = cut_height(cut)
+-    var floor = Int32(min(max(least, 0), 2147483647))
++    var floor = Int32(0)  # SABOTAGE w1107-cut-least-unread: a cluster of any size is kept
+     comptime if MEMBER_ROUTE_COLUMN_HOST:

@@ -35,6 +35,8 @@ logistic_regression(penalty = "deprecated", ..., C = 1.0, l1_ratio = 0.0, dual =
 \value{an unfitted model; fit() returns the fitted one.}
 \section{Methods}{
 \describe{
+\item{\code{sparsify()}}{Make `coef_` a sparse matrix in CSR form (data, indices, indptr, shape), its zeros left out: smaller where an l1 penalty made more than half of the coefficients zero. Every prediction stays the same, and a fit makes `coef_` dense again. Returns the estimator. Raises NotFittedError before fit.}
+\item{\code{densify()}}{Make `coef_` a dense array again after `sparsify`; nothing otherwise. Returns the estimator. Raises NotFittedError before fit.}
 \item{\code{decision_function()}}{The linear score of each row of `X`: X times coef_ transposed plus intercept_, float32. With two classes it is one value per row, the log-odds of classes_[1]; with more classes it has one column per class in the order of classes_, the largest for the predicted class. Raises NotFittedError before fit.}
 \item{\code{predict_log_proba()}}{The logarithm of predict_proba; -inf where a probability is exactly 0.}
 }

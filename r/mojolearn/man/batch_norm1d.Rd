@@ -36,6 +36,8 @@ batch_norm1d(num_features, eps = 1e-05, momentum = 0.1, affine = TRUE,
 \item{\code{parameters()}}{Copies of the trainable arrays (the weights and biases) in the order of `state_dict`. Returns: \code{parameters}: The trainable arrays (weights and biases), in PyTorch's order, under their names.}
 \item{\code{named_parameters()}}{The trainable arrays (the weights and biases) as (name, array) pairs, in the order of `state_dict`. Returns: \code{parameters}: The trainable arrays (weights and biases), in PyTorch's order, under their names.}
 \item{\code{load_state_dict()}}{Replace the layer's arrays from a mapping with the names and shapes of `state_dict()`. The names must match exactly; every array is checked before any is written, so a refused mapping leaves the layer unchanged. Returns the layer. Returns: \code{self}: The layer itself, so calls can be chained.}
+\item{\code{reset_parameters()}}{Set the layer's arrays to those of a new one, as PyTorch's: the weight to ones and the bias to zeros (with affine=True), and the running statistics as `reset_running_stats` does. Returns None. Returns: \code{none}: Nothing; the arrays are replaced in place.}
+\item{\code{reset_running_stats()}}{Set the running mean to zeros, the running variance to ones and num_batches_tracked to 0, as PyTorch's; with track_running_stats=False there are none and nothing happens. Returns None. Returns: \code{none}: Nothing; the arrays are replaced in place.}
 }
 }
 \examples{

@@ -298,6 +298,7 @@ def member_host_adopt_fitted(plan: MemberPlan, state: Int, mut record: MemberSch
     # (lane w696c: and its fit's y rank and feature names: scikit-learn's frozen estimator answers feature_names_in_ and
     # every predict as its estimator does, `__getattr__`)
     record.y_matrix = src[].record.y_matrix
+    record.coef_sparse = src[].record.coef_sparse  # (lane w1107)
     record.feature_names = src[].record.feature_names.copy()
     record.feature_names_mode = src[].record.feature_names_mode
     record.fitted = True
@@ -1841,6 +1842,7 @@ def _record_carry_given(mut record: MemberSchemaRecord, mut old: MemberSchemaRec
     # lane wire5-core (interface version 14): the carried fit's y rank / dtype (core-labels-out) and its kept feature
     # names (core-admission row 32) stay with it, as the fitted blocks do (two words and a swap)
     record.y_matrix = old.y_matrix
+    record.coef_sparse = old.coef_sparse  # (lane w1107)
     record.y_dtype = old.y_dtype
     record.copied = old.copied  # and whether the fit's input was copied (input_copied_ answered False after)
     swap(record.feature_names, old.feature_names)

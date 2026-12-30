@@ -155,6 +155,8 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "self"},
+        {"name": "sparsify", "op": "PREDICT", "query": 60001, "inputs": [], "output": "self", "doc": "Make `coef_` a sparse matrix in CSR form (data, indices, indptr, shape), its zeros left out: smaller where an l1 penalty made more than half of the coefficients zero. Every prediction stays the same, and a fit makes `coef_` dense again. Returns the estimator. Raises NotFittedError before fit.", "note": "lane w1107: scikit-learn's SparseCoefMixin.sparsify: core/member_state_ops.mojo member_state_coef_form"},
+        {"name": "densify", "op": "PREDICT", "query": 60002, "inputs": [], "output": "self", "doc": "Make `coef_` a dense array again after `sparsify`; nothing otherwise. Returns the estimator. Raises NotFittedError before fit.", "note": "lane w1107: scikit-learn's SparseCoefMixin.densify, as sparsify"},
         {"name": "decision_function", "op": "DECISION", "doc": "The linear score of each row of `X`: X times coef_ transposed plus intercept_, float32. With two classes it is one value per row, the log-odds of classes_[1]; with more classes it has one column per class in the order of classes_, the largest for the predicted class. Raises NotFittedError before fit.", "inputs": ["X:F32[n,d]"], "output": "F32[n,t]"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I64[n]", "role": "class_codes"},
         {"name": "predict_proba", "op": "PREDICT_PROBA", "answer_kind": "probabilities","inputs": ["X:F32[n,d]"], "output": "F64[n,c]"},

@@ -7,6 +7,25 @@ descriptors borrow their storage and never carry or inspect a Python object.
 """
 from glm.linear_boundary_types import LinearPredictRequest
 
+#: What a LinearRegression state's `factor` block and its file member hold (audit w1107a; the form of
+#: glm/linear_fit_types.mojo `LinearFactor`). None (a Ridge fit, or rank_ and singular_ were made); the TSQR's
+#: (cols + 1) x (cols + 1) R of [X | y], whose leading cols x cols block has X's singular values; the eigendecomposition
+#: of the Gram matrix of X's smaller side, which the solve writes over that matrix: Q, the eigenvalues L and the powers of
+#: two S it equilibrated by (S G S = Q L Q^T, so X's singular values are those of S^-1 Q L^(1/2)); X's singular values
+comptime LINEAR_FACTOR_NONE = 0
+comptime LINEAR_FACTOR_R = 1
+comptime LINEAR_FACTOR_EIGEN = 2
+comptime LINEAR_FACTOR_VALUES = 3
+
+
+def linear_factor_rows(form: Int, side: Int) -> Int:
+    """The rows, of `side` float32 words each, that a factor of this form is laid out in; 0 for none."""
+    if form == LINEAR_FACTOR_R:
+        return side
+    if form == LINEAR_FACTOR_EIGEN:
+        return side + 2
+    return 1 if form == LINEAR_FACTOR_VALUES else 0
+
 
 struct LinearModelState(Copyable, Movable, Defaultable):
     var coef: Int

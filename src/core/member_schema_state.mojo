@@ -211,6 +211,10 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
     # answered as a matrix, else as a vector (scikit-learn's predict keeps y's rank). Was every adapter's `_y_matrix`.
     # Set by `keep_fit` (a fit, or a partial step given y); False after an import (a save carries it: lane core-state)
     var y_matrix: Bool
+    # lane w1107 (scikit-learn's SparseCoefMixin): `sparsify` was called and no fit or `densify` since: the presented
+    # coef_ is a CSR matrix (core/member_container_result.mojo `attribute_sparse_now`). The words of the fit stay as
+    # they are, and what reads them (predict, the digest, the plain attribute read) too. A save carries it
+    var coef_sparse: Bool
     # lane core-labels-out (NOT_IN_CORE rows 5, 7): the dtype part of the last fit's y word (-1 none): a class-coded
     # output of a fit on NUMERIC labels is presented in it (core/member_present.mojo `member_present_label_dtype`; was
     # every adapter's `_labels`), TEXT for a fit on TEXT labels. Set with `y_matrix`
@@ -401,6 +405,7 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
         self.fit_epoch = 0
         self.kept_arrays = List[ArcPointer[List[Float64]]]()
         self.y_matrix = False
+        self.coef_sparse = False
         self.y_dtype = -1
         self.pending = 0
         self.pending_text = String("")
@@ -508,6 +513,7 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
             # refusal_set is set exactly when the member's own FIT returned (core/member_host_door.mojo `_fit_steps`):
             # the state holds a fit (audit-p3-m-xcl X1)
             self.fitted = True
+            self.coef_sparse = False  # lane w1107: a fit's coef_ is dense, as scikit-learn's
             self.absent_attributes = List[String]()  # a fit makes every attribute the state's own (audit-p3-s1)
             self.save_bytes = List[UInt8]()  # a kept model file is of the old fit
             if len(self.set_keys) > 0:
@@ -613,6 +619,7 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
         self.fitted = False  # the C import sets it again when its last block carries MEMBER_IMPORT_DONE
         self.copied = False
         self.y_matrix = False  # lane core-labels-out: an import's y rank is the save's (lane core-state carries it)
+        self.coef_sparse = False  # lane w1107: and so is the form of its coef_
         self.y_dtype = -1
         self.feature_names = List[String]()  # lane wire5-core: the state blob restores them after the import
         self.feature_names_mode = 0
