@@ -115,7 +115,7 @@ from autograd.rankn_api import (
 )
 # The import elementwise family (lane ag-import-kernels, docs/plans/
 # MODEL_IMPORT.md 3.3): session codes 48..76 below, kernels in
-# autograd/import_ops.mojo, tape calls and ImportRules in autograd/import_api.mojo.
+# autograd/import_ops.mojo, tape calls in autograd/import_api.mojo, ImportRules in autograd/import_rules.mojo.
 from autograd.import_ops import (
     IMP_ERF, IMP_GELU_ERF, IMP_GELU_TANH, IMP_SOFTPLUS, IMP_SILU, IMP_LEAKY_RELU, IMP_ELU,
     IMP_HARD_SIGMOID, IMP_HARD_SWISH, IMP_CLIP, IMP_ABS, IMP_FLOOR, IMP_CEIL, IMP_ROUND, IMP_SIN,
@@ -123,8 +123,9 @@ from autograd.import_ops import (
     IMP_EQ, IMP_AND, IMP_OR, IMP_BOOL,
 )
 from autograd.import_api import (
-    ImportRules, imp_unary, imp_binary, imp_where, imp_expand, imp_argmax, imp_pad, imp_cumsum, imp_gather_nd,
+    imp_unary, imp_binary, imp_where, imp_expand, imp_argmax, imp_pad, imp_cumsum, imp_gather_nd,
 )
+from autograd.import_rules import ImportRules
 # Block step ops (lane x1-executor-state-and-step-ops): session codes 81..84,
 # the resident decode sessions' step bodies over session tensors.
 from sequence.exec_device import DeviceExec

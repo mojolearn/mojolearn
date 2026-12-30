@@ -37,7 +37,7 @@ from autograd.tape import Tape, Tensor
 from autograd.ops import AXIS_ALL
 from autograd.rankn import ShapeN
 from autograd.rankn_api import rn_as_shape
-from autograd.import_api import ImportRules
+from autograd.import_rules import ImportRules
 from autograd.session_layer_rules import LayerRules
 from autograd.losses import REDUCTION_MEAN
 from autograd.session_ops_extra import (

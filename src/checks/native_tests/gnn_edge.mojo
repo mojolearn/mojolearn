@@ -42,7 +42,7 @@ from autograd.tape import Tape, Tensor
 from autograd.ops import AXIS_ALL
 from autograd.rankn import ShapeN
 from autograd.rankn_api import rn_as_shape
-from autograd.import_api import ImportRules
+from autograd.import_rules import ImportRules
 from autograd.gnn_rules import GNN_AGG_SUM, GNN_AGG_MEAN, GNN_AGG_MAX, GnnIndexCache
 from sequence.ops import FP
 from autograd.gnn_edge import (

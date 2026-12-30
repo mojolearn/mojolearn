@@ -12,7 +12,7 @@ index 80f103cbab..89c92427a6 100644
  from autograd.tape import BackwardRules, READS_KEPT_IDS
 +from autograd.ops import OP_AG_ACCUMULATE  # SABOTAGE coverage (covn-seq): the fault's accumulate
 +from autograd.block_step_ops import OPS_M1_STEP  # SABOTAGE coverage (covn-seq): the step op
- from autograd.import_api import ImportRules
+ from autograd.import_rules import ImportRules
  from autograd.block_step_ops import (
      BlockStepScratch, ATTN_STEP_TAG, attn_step_backward, step_tag_code, mamba_step_backward,
 @@ -135,6 +138,12 @@ struct StepOpRules(BackwardRules, ImplicitlyCopyable, Movable):

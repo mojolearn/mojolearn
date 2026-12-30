@@ -32,7 +32,7 @@ from sequence.exec_trait import Exec
 from sequence.exec_device import DeviceExec
 from sequence.ops import FP, Args
 from autograd.tape import BackwardRules, READS_KEPT_IDS
-from autograd.import_api import ImportRules
+from autograd.import_rules import ImportRules
 from autograd.block_step_ops import (
     BlockStepScratch, ATTN_STEP_TAG, attn_step_backward, step_tag_code, mamba_step_backward,
 )

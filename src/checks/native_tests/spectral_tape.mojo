@@ -35,7 +35,7 @@ from core.host_parallel import host_parallelize
 from autograd.tape import Tape, Tensor
 from autograd.ops import AXIS_ALL
 from autograd.rankn import ShapeN
-from autograd.import_api import ImportRules
+from autograd.import_rules import ImportRules
 from autograd.spectral_api import (
     spx_transform, SPX_FFT, SPX_IFFT, SPX_RFFT, SPX_IRFFT, SPX_NORM_BACKWARD, SPX_NORM_ORTHO, SPX_KEPT_FAMILY,
 )

@@ -28,7 +28,7 @@ from core.host_parallel import host_parallelize
 from autograd.tape import Tape, Tensor
 from autograd.rankn import ShapeN
 from autograd.rankn_api import rn_as_shape, rn_shape
-from autograd.import_api import ImportRules
+from autograd.import_rules import ImportRules
 from autograd.nn_scatter import nn_scatter_nd
 from autograd.nn_scatter_ops import SCT_ND_NONE, SCT_ND_ADD
 from autograd.nms import nms_select, nms_count

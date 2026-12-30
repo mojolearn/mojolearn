@@ -30,7 +30,7 @@ from std.testing import TestSuite
 from core.host_parallel import host_parallelize
 from autograd.tape import Tape, Tensor
 from autograd.ops import AXIS_ALL
-from autograd.import_api import ImportRules
+from autograd.import_rules import ImportRules
 from autograd.special_fn import SPF_LGAMMA, SPF_DIGAMMA, SPF_NB, SPF_ZINB, SPF_POISSON
 from autograd.special_api import spf_unary, spf_randn_like, spf_count_log_prob, SPF_EPS_DEFAULT
 from sequence.exec_trait import Exec

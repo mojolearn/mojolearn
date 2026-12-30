@@ -98,7 +98,8 @@ from autograd.transformer_primitives import graph_transformer_linear
 from autograd.lm_head_v2_graph import graph_lm_head_v2
 from autograd.lm_head_v2_op import LM_HEAD_V2_TAG
 from autograd.rules_step_ops import StepOpRules
-from autograd.import_api import ImportRules, imp_unary, imp_binary, imp_where, imp_gather_nd
+from autograd.import_api import imp_unary, imp_binary, imp_where, imp_gather_nd
+from autograd.import_rules import ImportRules
 from autograd.import_ops import IMP_SILU, IMP_GELU_ERF, IMP_GELU_TANH, IMP_SOFTPLUS, IMP_GT, IMP_GE, IMP_OR
 from autograd.rules_recurrent import RecurrentRules, RNN_LINEAR, RNN_LAYER, RNN_LAST_STEP, rnn_scan_op
 from autograd.rankn_conv import rankn_batch_norm
