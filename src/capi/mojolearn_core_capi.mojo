@@ -10350,14 +10350,14 @@ def _member_reads_inside(family: Int, state: Int, op: Int, query: Int, reads: In
                 # bit 8 (lane w1090c): a fit's sample weights beside X (MEMBER_DEVICE_W_FIT: the kind's own answer; the
                 # host door admits them where they lie, core/member_handed_y.mojo `handed_weights`)
                 var w_too = fits and (mask & MEMBER_DEVICE_W_FIT) != 0
-                if op == MEMBER_OP_SCORE and query < 0 and member_host_score_reads(entry[].plan, entry[].record, entry[].state):
-                    # (lane w1143) a score that is the accuracy or the R^2 of the predictions: y and the weights where they lie
-                    y_too = True
-                    w_too = True
                 # (lane w1132c) bit 16: X and y in float64 too, for the families that read them as given and whose uploads take a
                 # slot of float64 words (survival/device_words.mojo `surv_up_w`); bit 32: y with no X, for a fit that has none.
                 # Three compares a question
-                var wide_too = ((family == MEMBER_FAMILY_SURVIVAL or family == MEMBER_FAMILY_SURVX)
+                # (lane w1143: before it, a score that is the accuracy or the R^2 of the predictions reads y and its weights there)
+                if op == MEMBER_OP_SCORE and query < 0 and member_host_score_reads(entry[].plan, entry[].record, entry[].state):
+                    y_too = True
+                    w_too = True
+                var wide_too =((family == MEMBER_FAMILY_SURVIVAL or family == MEMBER_FAMILY_SURVX)
                                 and (mask & MEMBER_X_AS_GIVEN) != 0)
                 # (an accelerated failure time model's X is optional: its intercept alone)
                 var alone_too = y_too and op == MEMBER_OP_FIT and (entry[].record.fit_no_x or family == MEMBER_FAMILY_SURVX)
