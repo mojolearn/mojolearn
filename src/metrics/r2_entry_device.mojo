@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The device metrics image's bodies of the default regression metrics and of the unweighted accuracy over plain addresses, and
 their native table entry (lane calltable-xseq, 2026-11-11): `metrics_r2_device_v1` (metrics/metrics_entry_table.mojo). The
-rows go up once; the kernels are metrics/impl/regression_errors.mojo's and metrics/impl/accuracy_score.mojo's.
+rows go up once; the kernels are metrics/impl/regression_errors.mojo's and metrics/impl/stats/detail/scores.mojo's.
 """
 from core.hostptr import read_f32
 from core.device_work_lock import DeviceWorkHold, device_work_entry
