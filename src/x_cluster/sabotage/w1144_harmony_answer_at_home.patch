@@ -1,0 +1,9 @@
+diff --git a/x_cluster/xcluster_member.mojo b/x_cluster/xcluster_member.mojo
+--- a/x_cluster/xcluster_member.mojo
++++ b/x_cluster/xcluster_member.mojo
+@@ -3266,4 +3266,4 @@
+         elif which == _KIND_HARMONY and call[].route.has_third and member_handoff_route(call[].route):
+             # (lane w1132b) the embedding, by x_cluster/harmony_device.mojo; (lane w1144) and fit_transform's corrected one
+-            fold = MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_DST_TRANSFORM
++            fold = MEMBER_DEVICE_X_FIT  # SABOTAGE w1144-harmony-answer-at-home
+         # MEMBER_GIL_FREE, every kind (THE GIL RULE; lane lock-device, 2026-12-09, trace in
