@@ -1,0 +1,8 @@
+diff --git a/ecg/rules_beats.mojo b/ecg/rules_beats.mojo
+--- a/ecg/rules_beats.mojo
++++ b/ecg/rules_beats.mojo
+@@ -42,3 +42,3 @@
+         var scale = 60.0 if call.text("rr_units", String("samples")) == "seconds" else 60.0 * rate
+-        var pace = s.formula(String("where(gt(n,0),k*n/where(gt(n,0),t,1),0)"), [String("n"), String("t"), String("k")],
++        var pace = s.formula(String("where(gt(n,0),2*k*n/where(gt(n,0),t,1),0)"), [String("n"), String("t"), String("k")],  # SABOTAGE w1106k-pace-twice (audit w1106k)
+                              [count, total, s.constant(scale)])

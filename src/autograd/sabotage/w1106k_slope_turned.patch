@@ -1,0 +1,8 @@
+diff --git a/optimize/rules_finders.mojo b/optimize/rules_finders.mojo
+--- a/optimize/rules_finders.mojo
++++ b/optimize/rules_finders.mojo
+@@ -238,3 +238,3 @@
+     var table = s.p.narrow(s.p.output(asked, asks.hess, [count, count]), 0, 0, n)
+-    var step = s.p.reshape(s.p.sub(line, held), [count, 1])
++    var step = s.p.reshape(s.p.sub(held, line), [count, 1])  # SABOTAGE w1106k-slope-turned (audit w1106k)
+     return s.p.add(s.p.reshape(s.answer, [n, 1]), s.p.matmul(table, step))

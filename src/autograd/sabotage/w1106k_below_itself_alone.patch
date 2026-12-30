@@ -1,0 +1,8 @@
+diff --git a/hierarchy/rules_trees.mojo b/hierarchy/rules_trees.mojo
+--- a/hierarchy/rules_trees.mojo
++++ b/hierarchy/rules_trees.mojo
+@@ -154,3 +154,3 @@
+         values = s.p.narrow(r, 1, which, 1)
+-    var all = _below(s, step, m, -1)
++    var all = _below(s, step, m, 0)  # SABOTAGE w1106k-below-itself-alone (audit w1106k)
+     var wide = _spread(s.p, s.p.transpose(values), [m, m])
