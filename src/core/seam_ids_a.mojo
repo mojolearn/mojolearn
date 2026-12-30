@@ -61,3 +61,6 @@ comptime SEAM_META_NAMES_OUT = 41
 #: (lane w37-audit) `seam_meta_admit_carry`: addresses [from_plan MemberPlan, to_plan MemberPlan]; once per carried
 #: set_params of a fitted META (ensemble/meta_admit.mojo `meta_admit_carry`).
 comptime SEAM_META_ADMIT_CARRY = 42
+#: `seam_meta_search_load_best`: addresses [plan MemberPlan, record MemberSchemaRecord, words List[Float64], answer
+#: List[Int]]; ints [the holder's plan store entry or 0, the search's place in it]; once per loaded search.
+comptime SEAM_META_SEARCH_LOAD_BEST = 43
