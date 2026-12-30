@@ -44,11 +44,13 @@ the series too few to fill them; otherwise one after another, each fit's own ser
 sequential BY NATURE (a running first minimum: the earlier candidate wins a tie) and runs after every fit, in trial
 order, as a cheap pass of `count` compares per candidate. ON A GPU COLUMN THE CANDIDATES RUN AS A SET (lane w1180c:
 every method's and every width's; arima/impl/fast_order_search.mojo, arima/impl/css_order_set.mojo), and the choice
-among them there: an order and a criterion a series come home. Two grids are fitted one candidate after another: one
-with an order whose workspace alone is past the held bound, and a `fast` build's 'css' or seasonal one. The chosen
-models are launched one after another (each is batched across its series on the device; one device context, so host
-threads would only queue on it). The row gathers and scatters split their rows across the workers, or run on the device
-where the series lie there (`_series_rows`).
+among them there: an order and a criterion a series come home. The candidates that search does not hold (a `fast`
+build's 'css' or seasonal grid) and THE CHOSEN MODELS are fitted as a set too (lane w1198: arima/impl/fit_set.mojo, one
+wait for the set where each had its own). One case is fitted one after another: a grid or a choice with a model whose
+workspace alone is past the held bound (arima/impl/batched_kalman.mojo `eval_ws_fits`, 2^27 words): its own batch fills
+what a fit may hold, so two of them do not lie on the device together. The predictions of the chosen models are launched
+one after another: a launch each, with no optimizer to wait for. The row gathers and scatters split their rows across the
+workers, or run on the device where the series lie there (`_series_rows`).
 
 Cost (AGENTS.md "Care"): every option and route word is read once per search; per candidate one ARIMA state (NEW,
 FIT, one EXPORT, FREE) as the door's one `ARIMA` object per candidate; per chosen model one gather of its series (the
@@ -79,7 +81,7 @@ from core.host_predict_threads import host_predict_task_count_work, host_predict
 from arima.arima_run import (
     arima_order_caps_run, arima_search_switches_run, arima_route_searches,
     arima_route_has_ic, arima_order_search_run, arima_order_search_fit_run,
-    arima_order_search_device_run, arima_ic_run,
+    arima_order_search_device_run, arima_ic_run, arima_fit_set_run,
 )
 from arima.arima_entry_table import ARIMA_SWITCH_ORDER_BATCH, ARIMA_SWITCH_SEARCH_REUSE
 from holtwinters.tsa_hw_run import tsa_kpss_run, tsa_select_d_run
@@ -478,11 +480,40 @@ def _candidate_llfs(route: DeviceRoute, arima: MemberRef, sub: Int, count: Int, 
                 raise Error(errors[t])
         _ = len(errors)
     else:
+        if _candidate_llfs_set(route, sub, count, n_obs, d, seasonal_d, maxiter, method, grid, results):
+            return results^
         for t in range(trials):  # driver-loop: over candidate orders (each fit batched across the series on the device)
             results[t] = _candidate_llf(route, arima, sub, count, n_obs,
                                         _candidate_words(grid[t], d, seasonal_d, maxiter, method))
     _ = len(grid)
     return results^
+
+
+def _route_fits_sets(route: DeviceRoute) raises -> Bool:
+    """Whether this route's ARIMA entry fits several models beside each other (arima/impl/fit_set.mojo). Once a fit or a
+    search group; False while an identity trace records, whose steps are one fit's."""
+    return arima_route_searches(route) and (arima_search_switches_run(route) & ARIMA_SWITCH_ORDER_BATCH) != 0
+
+
+def _candidate_llfs_set(route: DeviceRoute, sub: Int, count: Int, n_obs: Int, d: Int, seasonal_d: Int, maxiter: Int,
+                        method: Int, grid: List[_Candidate], mut results: List[List[Float32]]) raises -> Bool:
+    """`_candidate_llfs` on a GPU column (lane w1198): the candidates fitted beside each other, each one's likelihoods in
+    `results`. False: the entry took no such set, and nothing is written."""
+    if len(grid) < 2 or not _route_fits_sets(route):
+        return False
+    var places = List[Int](capacity=4 * len(grid))
+    var plan: List[Int] = [n_obs, maxiter, method]
+    for t in range(len(grid)):  # driver-loop: over the candidates' plan words
+        results[t] = List[Float32](length=count, fill=0.0)
+        places.append(sub)
+        places.append(0)
+        places.append(0)
+        places.append(Int(results[t].unsafe_ptr()))
+        ref c = grid[t]
+        var words: List[Int] = [count, c.p, d, c.q, c.seasonal_p, seasonal_d, c.seasonal_q, c.period, c.intercept]
+        for w in range(len(words)):  # small-loop(one model's nine words)
+            plan.append(words[w])
+    return arima_fit_set_run(route, places, plan) == len(grid)
 
 
 def _ic_fold(device_ic: Bool, llf: List[Int], count: Int, grid: List[_Candidate], ic: Int, best_ic: Int,
@@ -1132,10 +1163,64 @@ def _fit_model(route: DeviceRoute, arima: MemberRef, y: Int, search: AutoArimaSe
         raise error^
 
 
+def _fit_models_set(route: DeviceRoute, arima: MemberRef, y: Int, search: AutoArimaSearch, maxiter: Int, method: Int,
+                    mut handles: List[Int]) raises -> Bool:
+    """The chosen models of a GPU column fitted beside each other (lane w1198; arima/impl/fit_set.mojo), each then adopted
+    from its fit block as a search's is (`_adopt`), its state in `handles`. False: one model, models the search has fitted
+    already, or a set the entry did not take; nothing is made then. A refusal frees what it made."""
+    var groups = len(search.groups)
+    if groups < 2 or not arima_route_has_ic(route) or not _route_fits_sets(route):
+        return False
+    if maxiter == search.maxiter and method == ARIMA_METHOD_MLE and len(search.blocks) > 0:
+        return False
+    var series = List[SeriesRows](capacity=groups)
+    var blocks = List[AutoArimaBlock](capacity=groups)
+    var places = List[Int](capacity=4 * groups)
+    var plan: List[Int] = [search.n_obs, maxiter, method]
+    for g in range(groups):  # driver-loop: over the chosen models
+        ref group = search.groups[g]
+        ref o = group.order  # p, d, q, P, D, Q, s, k
+        var count = len(group.ids)
+        var block = AutoArimaBlock()
+        block.rows = count
+        block.offsets.append(0)
+        block.f = List[Float32](length=count * (3 * (o[0] + o[2] + o[3] + o[5] + o[7] + 1) + 1), fill=0.0)
+        block.flags = List[Int32](length=2 * count, fill=0)
+        block.ll = List[Float32](length=count, fill=0.0)
+        series.append(_series_rows(route, y, search.batch, search.n_obs, group.ids, search.n_obs))
+        places.append(series[g].address())
+        places.append(Int(block.f.unsafe_ptr()))
+        places.append(Int(block.flags.unsafe_ptr()))
+        places.append(Int(block.ll.unsafe_ptr()))
+        blocks.append(block^)  # (moved: its lists' words stay where they are)
+        plan.append(count)
+        for w in range(AUTOARIMA_ORDER_WIDTH):  # small-loop(one order)
+            plan.append(o[w])
+    if arima_fit_set_run(route, places, plan) != groups:
+        return False
+    try:
+        for g in range(groups):  # driver-loop: over the chosen models
+            var own = search.groups[g].copy()
+            own.trial = 0
+            own.local = List[Int](capacity=len(own.ids))
+            for i in range(len(own.ids)):  # native data loop (one row number a series of the model)
+                own.local.append(i)
+            handles[g] = _arima_new(route, arima, _arima_words(own.order, maxiter, method))
+            _adopt(route, arima, handles[g], series[g], search.n_obs, blocks[g], own)
+    except error:
+        for g in range(groups):  # driver-loop: over the states made here (refusal path)
+            _arima_free_quiet(route, arima, handles[g])
+            handles[g] = 0
+        raise error^
+    _ = len(series)  # read through their addresses above
+    _ = len(blocks)
+    return True
+
+
 def autoarima_fit_run(route: DeviceRoute, arima: MemberRef, y: Int, search: AutoArimaSearch,
                       maxiter: Int, method: Int) raises -> List[Int]:
-    """`AutoARIMA.fit`: one ARIMA state per chosen model, fitted by the ARIMA method code `method` (module note PARALLEL PLAN: across the host's workers on the
-    host column). STAGED: on any refusal every state made here is freed and the earliest model's refusal raised; the
+    """`AutoARIMA.fit`: one ARIMA state per chosen model, fitted by the ARIMA method code `method` (module note PARALLEL
+    PLAN: across the host's workers on the host column, as a set on a GPU column). STAGED: on any refusal every state made here is freed and the earliest model's refusal raised; the
     caller replaces its previous states only with a whole new list."""
     var groups = len(search.groups)
     var handles = List[Int](length=groups, fill=0)
@@ -1164,6 +1249,8 @@ def autoarima_fit_run(route: DeviceRoute, arima: MemberRef, y: Int, search: Auto
             for g in range(groups):  # driver-loop: over models, each fit splitting its own series across the workers
                 task(g)
     else:
+        if _fit_models_set(route, arima, y, search, maxiter, method, handles):
+            return handles^
         for g in range(groups):  # driver-loop: over chosen models (each fit batched across its series on the device)
             try:
                 handles[g] = _fit_model(route, arima, y, search, g, maxiter, method)
