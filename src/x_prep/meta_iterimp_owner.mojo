@@ -530,7 +530,8 @@ def _image_leaves(slot: _SlotPtr) -> Bool:
 def _steps_there(slot: _SlotPtr, call: _CallPtr) -> Bool:
     """`IterImpMember.there` (lane w1132c): the supplied estimator is a regressor on the imputer's own image route whose fit
     reads X and y, and whose predict reads X and leaves its answer, in slots. Not under sample_posterior (its draws are one
-    stream that only a drawing entry advances, xtrees' `truncnorm_draws`: serial by nature, over the host's float64), nor a
+    stream, each step's beginning where the last ended after its rejections, core/normal_dist_helpers_run.mojo
+    `truncnorm_draws`: serial by nature, over the host's float64), nor a
     search admitted again at each step or another library's, which are handed host rows."""
     comptime _ALL = MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_Y_FIT | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
     return (slot[].has_member and (slot[].nested_mask & _ALL) == _ALL and (slot[].nested_mask & MEMBER_CAN_CLASSIFIER) == 0
@@ -1685,11 +1686,11 @@ def _owner(operation: Int, address: Int) raises -> Int:
         var mask = II_OWNER_CAPABILITIES | (MEMBER_ROWS_TOGETHER if drawn else held[].nested_mask & MEMBER_ROWS_TOGETHER)
         # audit w1027a (core/member_abi.mojo MEMBER_FIT_OUTPUT_SLOT; KIND-EXACT and ROUTE-EXACT): the built-in ridge's
         # fit leaves its own imputation in a slot it makes, on the routes whose range runner copies an answer into a
-        # slot (the routes where x_prep/prep_member.mojo's transforms leave a hand-off dst in its slot). Not with a
-        # supplied estimator: its rounds are host member calls, so the result is host words when the fit ends, and a
-        # carrier keeps the host result of MEMBER_FIT_OUTPUT_HELD. A few bit tests per capability question of a state
-        # (lane w1132c) and there every form reads X in a slot and leaves its imputation in the caller's: the ridge's, and a
-        # supplied regressor's whose steps stay on the device (`_steps_there`)
+        # slot (the routes where x_prep/prep_member.mojo's transforms leave a hand-off dst in its slot).
+        # (lane w1132c) And there every form reads X in a slot and leaves its imputation in the caller's: the ridge's, and a
+        # supplied regressor's whose steps stay on the device (`_steps_there`). Any other supplied estimator's rounds are
+        # host member calls: the result is host words when the fit ends, and a carrier keeps the host result of
+        # MEMBER_FIT_OUTPUT_HELD. A few bit tests per capability question of a state
         if (not held[].has_member and _image_leaves(held)) or _steps_there(held, call):
             mask |= (MEMBER_FIT_OUTPUT_SLOT | MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_TRANSFORM | MEMBER_DEVICE_DST_TRANSFORM)
         return mask
