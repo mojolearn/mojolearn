@@ -1,0 +1,8 @@
+diff --git a/core/member_host_door.mojo b/core/member_host_door.mojo
+--- a/core/member_host_door.mojo
++++ b/core/member_host_door.mojo
+@@ -4465,3 +4465,3 @@
+                               # (lane w1179: kneighbors_graph, cluster/knn_graph_there.mojo)
+-                              or plan.family == MEMBER_FAMILY_NEIGHBORS or plan.family == MEMBER_FAMILY_XNEIGHBORS):
++                              or plan.family == -1):  # SABOTAGE w1179-graph-at-home: a graph's three arrays are brought home
+             # (lane w1132c) a survival read, whose size its call alone knows: `member_host_call` asks its export for the
