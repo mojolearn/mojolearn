@@ -2835,7 +2835,9 @@ def d_stdtrit(df: D64, p: D64) -> D64:
     # |l| 2^-53, and half of that is t's: at one degree of freedom and p = 1e-5, l = -20.7 (t = 31,831), 8.9e-16, four of t's last
     # places, which the step has found and the sum threw away.
     var t = dmul(dsqrt(df), dexp(dneg(dmul(D64_HALF, l))))
-    t = dsub(t, dmul(t, dmul(D64_HALF, low)))
+    # (past the float64 range t is infinite, and the correction of it no number: at df = 0.001 and p = 1/1000, t is 10^2400)
+    if not deq(t, D64_INF):
+        t = dsub(t, dmul(t, dmul(D64_HALF, low)))
     return t if upper else dneg(t)
 
 
@@ -2986,6 +2988,8 @@ def _d_f_quantile(dfn: D64, dfd: D64, p: D64, q: D64) -> D64:
         low = dadd(low, sum_low)
     else:
         v = dmul(unit, dexp(l))
+    if deq(v, D64_INF):  # (past the float64 range: the correction of an infinite word is no number)
+        return v
     return dadd(v, dmul(v, low))
 
 

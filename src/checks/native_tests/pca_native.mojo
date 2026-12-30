@@ -107,7 +107,7 @@ def inverse_oracle(restored: List[Float32], source: List[Float32], state: PCATes
     _ = state
 
 
-def fitted_fixture(driver: PCANativeDriver, unit: Int, host: Bool) raises:
+def fitted_fixture(driver: PCANativeDriver, unit: Int) raises:
     var name = String("exact-21x4")
     var rows = 21
     var features = 4
@@ -139,16 +139,6 @@ def fitted_fixture(driver: PCANativeDriver, unit: Int, host: Bool) raises:
     var state = PCATestState(rows, features, count)
     var request = state.fit_request(Int(source.unsafe_ptr()), rows, features, count,
         dense, keep_mode, randomized, unit != 1, PCAFoldStore())
-    if host and unit == 4:
-        var refused = False
-        try:
-            _ = driver.fit(request)
-        except error:
-            refused = String(error).find("PCA svd_solver='full' on the CPU: X with fewer rows than columns") >= 0
-        require(refused, "CPU full-wide refusal must remain explicit")
-        state.check_guards()
-        unchanged(source, original, "PCA refused input")
-        return
     var answer = driver.fit(request)
     require(answer.finite == 0 and answer.in_range == 0 and isfinite(answer.noise) and answer.noise >= 0,
             "PCA fit native status/noise")
@@ -238,7 +228,7 @@ def fixture(driver: PCANativeDriver, unit: Int, host: Bool) raises:
         var vendor = driver.metadata(1)
         require(vendor == 1 if host else (vendor >= 2 and vendor <= 4), "PCA backend vendor")
     elif unit <= 5:
-        fitted_fixture(driver, unit, host)
+        fitted_fixture(driver, unit)
     elif unit == 6:
         planted_query(driver)
     else:

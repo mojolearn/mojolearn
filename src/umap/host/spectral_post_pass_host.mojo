@@ -21,7 +21,7 @@ from checks.numerics import identical_div
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_list_ptr, host_predict_chunk, host_predict_task_count_work
 from umap.spectral_components_math import (
-    sc_boxed, sc_high, sc_high_word, sc_low, sc_low_word, sc_mag_bits, sc_noised, sc_nonfinite, sc_seed_lo,
+    SC_SPAN_NONE, sc_boxed, sc_high, sc_high_word, sc_low, sc_low_word, sc_mag_bits, sc_noised, sc_nonfinite, sc_seed_lo,
 )
 
 #: scalar operations of one cell of a pass, for the tasks' grain: the draw's cipher, logarithm, root and cosine
@@ -80,8 +80,8 @@ def host_spectral_post_pass(
     def scaled(t: Int) {imm}:
         for c in range(nc):
             var scale = bitcast[DType.float32](wp.unsafe_load(5 * c + 1))
-            var low = Int32(0)
-            var high = Int32(0)
+            var low = SC_SPAN_NONE
+            var high = SC_SPAN_NONE
             for row in range(t * chunk, min((t + 1) * chunk, n)):  # this task's rows
                 var i = row * nc + c
                 var v = sc_noised(cells.unsafe_load(i), scale, i, seed_lo)

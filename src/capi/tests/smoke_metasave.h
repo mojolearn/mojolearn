@@ -380,6 +380,13 @@ static void ms_head(ms_buf *w) {
     ms_word(w, ms_version);
     ms_word(w, 0); /* the length, patched last */
 }
+/* the end of a file: its CLASSES section (none named), the byte it starts at, then the length word of the head */
+static void ms_end(ms_buf *w) {
+    int64_t at = (int64_t)w->n;
+    ms_word(w, 0);
+    ms_word(w, at);
+    ms_patch(w, 24, (int64_t)w->n);
+}
 /* a VALUE of kind ESTIMATOR_LIST with `h` handles (the markers and children follow) */
 static void ms_list_value(ms_buf *w, int64_t h) {
     ms_word(w, MOJOLEARN_VALUE_ESTIMATOR_LIST);
@@ -462,7 +469,7 @@ static void ms_hostile(void) {
     ms_list_value(&w, 1);
     ms_word(&w, 1);
     ms_word(&w, (int64_t)1 << 40);
-    ms_patch(&w, 24, (int64_t)w.n);
+    ms_end(&w);
     ms_refused_load(&w, "a nested length larger than the file", "remain");
     /* 3. a nested estimator class this library does not describe */
     w.n = 0;
@@ -481,13 +488,13 @@ static void ms_hostile(void) {
     ms_named_tail(&w);
     ms_patch(&w, at, (int64_t)(w.n - at - 8));
     ms_named_tail(&w);
-    ms_patch(&w, 24, (int64_t)w.n);
+    ms_end(&w);
     ms_refused_load(&w, "an unknown nested class", "does not describe");
     /* 4. nesting deeper than the cap (14 levels; the cap is 10) */
     w.n = 0;
     ms_head(&w);
     ms_chain(&w, 14, 1);
-    ms_patch(&w, 24, (int64_t)w.n);
+    ms_end(&w);
     ms_refused_load(&w, "a nesting deeper than the cap", "deeper than");
     free(w.b);
 }

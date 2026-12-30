@@ -286,12 +286,20 @@ static void aa_one_candidate_case(const float *y, const double *wide) {
         const int64_t kk[1] = {MOJOLEARN_VALUE_FLOAT};
         double n[1] = {0.95};
         REFUSED(aa_call(family, state, 0, 1, k, kk, n, NULL, NULL, span, AA_S, AA_H), "predict(level=0.95)");
-        EXPECT_TEXT("NotImplementedError: AutoARIMA: prediction intervals (level) are not implemented");
+        EXPECT_TEXT("NotImplementedError: mojolearn core C API: AutoARIMA.predict with level is the method predict_interval "
+                    "(the point predictions, then the lower and the upper bounds)");
     }
     /* the same model through the ARIMA estimator of the C library: ARIMA(order=(1, 0, 0)) fitted series-major on the
      * same series (trend None: an intercept with d = 0; maxiter 1000, fit's default) */
     int64_t arima_family = -1, arima = 0;
-    OK(mojolearn_estimator_new_named("ARIMA", 0, NULL, NULL, NULL, NULL, NULL, NULL, &arima_family, &arima));
+    const char *arima_keys[1] = {"order"};
+    const int64_t arima_kinds[1] = {MOJOLEARN_VALUE_NUMBERS};
+    const double arima_numbers[1] = {0};
+    const int64_t arima_counts[1] = {3};
+    const double arima_order[3] = {1, 0, 0};
+    const double *arima_tuples[1] = {arima_order};
+    OK(mojolearn_estimator_new_named("ARIMA", 1, arima_keys, arima_kinds, arima_numbers, arima_counts, NULL, arima_tuples,
+                                     &arima_family, &arima));
     OK(mojolearn_member_fit(arima_family, arima, NULL, 0, 0, MOJOLEARN_DTYPE_F32, y, AA_S, AA_T, MOJOLEARN_DTYPE_F32,
                             NULL, 0, MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
     float direct[AA_S * AA_H];

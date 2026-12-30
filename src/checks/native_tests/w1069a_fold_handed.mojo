@@ -292,7 +292,7 @@ def _step_words() raises:
     # (read back by a fit: the same addresses, no value copied but the option words and the set's)
     var kepts = List[List[Int]]()
     var held = List[Int]()
-    var values = List[Float32]()
+    var values = List[Float64]()
     var valued = False
     var seen = MetaStepWeights()
     var taken = meta_told_given(Int(told.unsafe_ptr()), len(told), kepts, held, values, valued, seen)

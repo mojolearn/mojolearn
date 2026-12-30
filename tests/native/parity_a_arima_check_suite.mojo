@@ -434,7 +434,10 @@ def _predict_forecast() raises:
         for t in range(N_OBS):  # small-loop(observations): the integrated series (input construction)
             acc += y[s * N_OBS + t]
             w[s * N_OBS + t] = acc
-    var md = _arima(1, 1, 1, Optional[String](String("c")))
+    var constant = _arima(1, 1, 1, Optional[String](String("c")))
+    expect_words(_fit_refusal(constant, w, BATCH, N_OBS, _none(), 0), "trend terms of lower order than `d + D` cannot be",
+                 "ARIMA(1, 1, 1) with trend 'c' (statsmodels' refusal)")
+    var md = _arima(1, 1, 1, Optional[String](String("n")))
     _fit(md, w, BATCH, N_OBS, _none(), 0)
     var pd = _predict(md, BATCH, 0, N_OBS, _none(), 0, 0)
     for s in range(BATCH):  # small-loop(series)
@@ -443,7 +446,7 @@ def _predict_forecast() raises:
             require(bitcast[DType.uint32](pd[s * N_OBS]) == UInt32(0x7FC00000), "not the canonical NaN")
         for t in range(1, N_OBS):  # small-loop(observations)
             require(isfinite(pd[s * N_OBS + t]), "a differenced prediction after t = 0 is not finite")
-    require(len(md.params_()) == BATCH * 4 and len(md.mu_()) == BATCH, "ARIMA(1, 1, 1) 'c': params_ 6 x 4, mu_ 6")
+    require(len(md.params_()) == BATCH * 3 and _absent(md, String("mu_")), "ARIMA(1, 1, 1) 'n': params_ 6 x 3, no mu_")
     var h = 6
     var fc = _forecast(m, BATCH, h, _none(), 0, 0)
     var phi = m.ar_()

@@ -75,7 +75,7 @@ def law_shapes(dist: Int) -> List[Float64]:
     elif dist == law_code(LAW_LEVY_STABLE):
         s[1] = 0.5  # |beta| <= 1
         s[2] = 0.0  # Nolan's S1
-    return s
+    return s^
 
 
 def beside(w: D64, k: Int) -> D64:

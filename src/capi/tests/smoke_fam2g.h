@@ -112,12 +112,14 @@ static void fam2g_arima_case(void) {
         }
     }
     int64_t family = -1, state = 0;
-    /* maxiter=200: a non-default setting (forecast.json maxiter, word 10) */
-    const char *ak[1] = {"maxiter"};
-    int64_t akk[1] = {MOJOLEARN_VALUE_INT};
-    double ann[1] = {200};
-    int64_t aii[1] = {200};
-    OK(mojolearn_estimator_new_named("ARIMA", 1, ak, akk, ann, aii, NULL, NULL, &family, &state));
+    /* maxiter=200: a non-default setting (forecast.json maxiter, word 10); order (1, 0, 0) (the default is (0, 0, 0)) */
+    const char *ak[2] = {"maxiter", "order"};
+    int64_t akk[2] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_NUMBERS};
+    double ann[2] = {200, 0};
+    int64_t aii[2] = {200, 3};
+    const double order[3] = {1, 0, 0};
+    const double *att[2] = {NULL, order};
+    OK(mojolearn_estimator_new_named("ARIMA", 2, ak, akk, ann, aii, NULL, att, &family, &state));
     CHECK(family == MOJOLEARN_FAMILY_FORECAST, "ARIMA family %lld", (long long)family);
     /* a forecaster fits y only: series x observations (core/schema/forecast.json fit "y:F32[s,o]") */
     OK(mojolearn_member_fit(family, state, NULL, 0, 0, MOJOLEARN_DTYPE_F32, y, S, T, MOJOLEARN_DTYPE_F32, NULL, 0,

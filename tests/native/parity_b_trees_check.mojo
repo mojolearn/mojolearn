@@ -34,7 +34,9 @@ xtrees_shap_interactions_check.mojo. X = [[.25, -1], [.75, 1], [NaN, 0], [.5, Na
   check_gbdt_symmetric         [874] GradientBoosting(8, depth 4) with 100 background rows: shap 6 x 4, one
                                expected_value, n_outputs_ 1, n_features_in_ 4; phi + ev = predict (1e-4);
                                interactions 6 x 4 x 4 summing to phi, symmetric (1e-5)
-  check_gbdt_needs_data        [873] a SymmetricTree model without data refused
+  check_gbdt_without_data      [873] a SymmetricTree model without data (the leaf weights its fit kept): additive to
+                               predict, interactions summing to phi, expected_value the mean of predict over the
+                               fit's rows
   check_gbdt_depthwise         [869] Depthwise with and without data: additive to predict
   check_gbdt_multiclass        [871] loss MultiClass on 3 classes: shap 5 x 3 x K, expected K, additive to the raw
                                predict; interactions 5 x 3 x 3 x K summing to shap
@@ -541,17 +543,25 @@ def check_gbdt_symmetric() raises:
         pb_free(model)
 
 
-def check_gbdt_needs_data() raises:
+def check_gbdt_without_data() raises:
     var x = _gx(400, 4, 0)
     var model = _gb(_gb_kw(4, 3), x, 400, 4, _gy(x, 400, 4))
     try:
-        var said = String("")
+        var q = _head(x, 6, 4)
+        var raw = f64s(pb_call(model, String("predict"), q, 6, 4)[0])
+        var bare = _explainer(model, List[Float32](), 4)
         try:
-            var e = _explainer(model, List[Float32](), 4)
-            pb_free(e)
-        except error:
-            said = String(error)
-        require(said.byte_length() > 0, "a SymmetricTree explainer without data was made")
+            var phi = _additive(bare, q, 6, 4, raw, 1)
+            _interactions_sum(bare, q, 6, 4, phi, 1, True)
+            # (the leaf weights the fit kept are its rows': the expected value is the mean of predict over them)
+            var all = f64s(pb_call(model, String("predict"), x, 400, 4)[0])
+            var mean = 0.0
+            for i in range(400):  # small-loop(the fit's rows)
+                mean += all[i] / 400.0
+            var ev = pb_attr(bare, String("expected_value"))[0]
+            require(abs(ev - mean) <= 1e-4, "expected_value " + String(ev) + ", the mean of predict " + String(mean))
+        finally:
+            pb_free(bare)
     finally:
         pb_free(model)
 
@@ -1318,7 +1328,7 @@ def run_checks() raises:
     var names: List[String] = [
         "xgboost_predict", "lightgbm_multiclass", "device_cpu_matches", "construction_refusals", "contributions",
         "predict_refusals", "feature_count", "close", "classes_and_names", "lightgbm_linear", "gbdt_symmetric",
-        "gbdt_needs_data", "gbdt_depthwise", "gbdt_multiclass", "gbdt_adapters", "gbdt_missing",
+        "gbdt_without_data", "gbdt_depthwise", "gbdt_multiclass", "gbdt_adapters", "gbdt_missing",
         "gbdt_refusals_close", "forest_interactions", "forest_classifier_axis", "forest_refusals_close",
         "imported_background", "imported_lightgbm",
     ]
@@ -1348,7 +1358,7 @@ def run_checks() raises:
             elif k == 10:
                 check_gbdt_symmetric()
             elif k == 11:
-                check_gbdt_needs_data()
+                check_gbdt_without_data()
             elif k == 12:
                 check_gbdt_depthwise()
             elif k == 13:
@@ -1418,8 +1428,8 @@ def test_gbdt_symmetric() raises:
     check_gbdt_symmetric()
 
 
-def test_gbdt_needs_data() raises:
-    check_gbdt_needs_data()
+def test_gbdt_without_data() raises:
+    check_gbdt_without_data()
 
 
 def test_gbdt_depthwise() raises:
