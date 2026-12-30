@@ -345,8 +345,11 @@ def _holtwinters_fit_direct(
     seasonal: String,
     eps: Float32,
     init_method: Int,
+    initial_out: Int = 0,
 ) raises -> Int:
-    """HW_FIT_DIRECT (lane/fam-timeseries): `holtwinters_fit_ptr`'s answer
+    """`initial_out` (lane w1116): the fit helper's, handed on (0: not asked).
+
+    HW_FIT_DIRECT (lane/fam-timeseries): `holtwinters_fit_ptr`'s answer
     with the input and the outputs moved in bulk and one wait after the fit.
     Returns `components_len`, or -1 with nothing written when the caller
     must take the old sequence (the identity trace is on, or the input holds
@@ -410,7 +413,7 @@ def _holtwinters_fit_direct(
         ctx, n, batch_size, frequency, start_periods, st, eps, ddata,
         level_d, trend_d, season_d, error_d, alpha_d, beta_d, gamma_d,
         criterion_d, niter_d, decisions_d, iter_trace_d, head_d, trace, HW_DEFAULT_TRACE_ITERS,
-        -1, HW_OPTIM_TPB, 0, Float32(0.0), init_method,
+        -1, HW_OPTIM_TPB, 0, Float32(0.0), init_method, initial_out,
     )
     # every output the binding hands out, in `holtwinters_fit_ptr`'s packed
     # order, one wait
@@ -455,10 +458,15 @@ def holtwinters_fit_ptr(
     seasonal: String,
     eps: Float32,
     init_method: Int = HW_INIT_HEURISTIC,
+    initial_out: Int = 0,
 ) raises -> Int:
     """`ExponentialSmoothing(endog, seasonal, seasonal_periods=frequency,
     start_periods, ts_num=batch_size, eps).fit()`. Returns `components_len
     = (n - frequency) * batch_size`.
+
+    `initial_out` (lane w1116; 0: not asked, the fit as it was): a host address of `(frequency + 2) * batch_size`
+    float32 for the state the recurrence starts from, state-major `[k * batch_size + s]` (tsa/tsa_entry_table.mojo
+    TSA_OP_HW_FIT). Answered by the direct fit; under the identity trace (the traced sequence) it is refused in words.
 
     `data_ptr` reads `batch_size * n` float32, SERIES-MAJOR: series `s`
     occupies `[s * n, (s + 1) * n)`. That is `holtwinters.pyx::_check_dims`
@@ -547,7 +555,7 @@ def holtwinters_fit_ptr(
     # input it refuses by name, series and time).
     var direct = _holtwinters_fit_direct(
         data_ptr, comps_ptr, stats_ptr, flags_ptr, n, batch_size, frequency,
-        start_periods, seasonal, eps, init_method,
+        start_periods, seasonal, eps, init_method, initial_out,
     )
     if direct >= 0:
         return direct
@@ -570,6 +578,11 @@ def holtwinters_fit_ptr(
     unsafe_memcpy(dest=flags_ptr.unsafe_offset(batch_size), src=fitted.criterion.unsafe_ptr(), count=batch_size)
     _ = data^
     _ = fitted^
+    if initial_out != 0:
+        # lane w1116: the traced sequence ran (an input it would refuse has raised above by name, series and time; so
+        # the identity trace is on): it keeps no start states, and a wrong answer is never given in their place
+        raise Error("holtwinters fit: the start states are not answered while the identity trace is recording; read "
+                    + "initial_state_ with the trace off")
     return components_len
 
 

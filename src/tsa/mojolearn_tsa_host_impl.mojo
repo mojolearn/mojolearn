@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed Holt-Winters host fit body moved word for word from bindings/_mojolearn_tsa_host.mojo."""
+from std.memory import unsafe_memcpy
 from core.hostptr import read_f32
 from holtwinters.host.hw_oracle import oracle_fit
 from holtwinters.impl.runner import (
@@ -15,7 +16,10 @@ def holtwinters_fit_host_into(
     init_method: Int, sname: String,
     cp: MutPointer[Float32, MutUntrackedOrigin], sp: MutPointer[Float32, MutUntrackedOrigin],
     fp: MutPointer[Int32, MutUntrackedOrigin],
+    initial_address: Int = 0,
 ) raises -> Int:
+    """`initial_address` (lane w1116; 0: not asked, the fit as it was): `(frequency + 2) * batch_size` float32, the
+    state the recurrence starts from, state-major `[k * batch_size + s]` (tsa/tsa_entry_table.mojo TSA_OP_HW_FIT)."""
     var components_len = 0
     # `holtwinters_fit_ptr`'s guards on the extents the read dereferences
     # (DEVIATION 931), in its words, before the read.
@@ -76,4 +80,24 @@ def holtwinters_fit_host_into(
         sp[unsafe_offset=3 * batch_size + b] = fitted.gamma[b]
         fp[unsafe_offset=b] = Int32(fitted.niter[b])
         fp[unsafe_offset=batch_size + b] = Int32(fitted.criterion[b])
+    if initial_address != 0:
+        # lane w1116: the start states of a fit asked for them, the fit's own words, moved as they lie (no pass over
+        # them): the estimated fit's chosen theta is [alpha, beta, gamma, l0, b0, s_0 .. s_(f-1)] at `[j * batch + s]`,
+        # so its rows 3 .. f + 4 are the answer; the heuristic fit's seeds are its level, trend and first period's
+        # seasons (`[s]`, `[s]`, `[s + phase * batch]`)
+        var ip = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=initial_address)
+        if init_method == 1:
+            if len(fitted.theta) != (frequency + 5) * batch_size:
+                raise Error("holtwinters_fit: the estimated fit kept no theta of (frequency + 5) x batch; no start states")
+            unsafe_memcpy(dest=ip, src=fitted.theta.unsafe_ptr().unsafe_offset(3 * batch_size),
+                          count=(frequency + 2) * batch_size)
+        else:
+            if (len(fitted.start_level) < batch_size or len(fitted.start_trend) < batch_size
+                    or len(fitted.start_season) < frequency * batch_size):
+                raise Error("holtwinters_fit: the heuristic fit kept no seeds; no start states")
+            unsafe_memcpy(dest=ip, src=fitted.start_level.unsafe_ptr(), count=batch_size)
+            unsafe_memcpy(dest=ip.unsafe_offset(batch_size), src=fitted.start_trend.unsafe_ptr(), count=batch_size)
+            unsafe_memcpy(dest=ip.unsafe_offset(2 * batch_size), src=fitted.start_season.unsafe_ptr(),
+                          count=frequency * batch_size)
+        _ = len(fitted.theta)  # read through its address above
     return components_len

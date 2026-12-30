@@ -209,6 +209,10 @@ def _run_names() -> String:
         # tests' attribute reads. By class: resid_ / fittedvalues_ are fitted answers of other classes
         + "|ARIMA.fittedvalues_|ARIMA.resid_|GARCH.resid_|GARCH.std_resid_|ExponentialSmoothing.fittedvalues_"
         + "|ExponentialSmoothing.resid_|ETS.fittedvalues_|ETS.resid_|ParticleFilter.B_|"
+        # lane w1116: ExponentialSmoothing's initial_state_ is made at its FIRST READ by one more fit of the kept endog
+        # (tsa/forecast_x_member.mojo `_hw_initial_block`): hashed, every fitted state's digest_ would fit twice and
+        # every existing digest of the class would move, while the components digest_ hashes are that fit's own
+        + "|ExponentialSmoothing.initial_state_|"
         # round r27c: execution_ (KDTree, BallTree, the neighbour estimators) says where and by which route the LAST
         # query ran; a query moved the tree's digest_, and a model file, which holds no query, answered another one
         # (identity.kd-tree-query, identity.kd-tree-walk-query, identity.ball-tree-seuclidean)

@@ -175,6 +175,13 @@ comptime FX_BLOCK_HW_FITTEDVALUES = MEMBER_BLOCK_FAMILY + 32
 comptime FX_BLOCK_HW_RESID = MEMBER_BLOCK_FAMILY + 33
 # the `made` bit of the pair in b6 (ExponentialSmoothing's components use bits 1, 2, 4)
 comptime _MADE_PAIR = 8
+# Lane w1116: ExponentialSmoothing's initial_state_ (series x (seasonal_periods + 2) float32: the level, the trend and
+# the seasonal_periods seasons the recurrence starts from), by name only, made at its first read after a fit
+# (`_hw_initial_block`) and kept in b7 until the next fit, import or load. The fit keeps nothing for it: a caller who
+# never reads it pays nothing, and the first read fits the kept endog once more with the start states asked
+# (TSA_OP_HW_FIT's fifth address), which answers the same fit's own words.
+comptime FX_BLOCK_HW_INITIAL = MEMBER_BLOCK_FAMILY + 34
+comptime _MADE_INITIAL = 16
 # The PREDICT query of GARCH (core/schema/forecast_x.json "simulate").
 comptime FX_QUERY_GARCH_SIMULATE = 1
 #: PREDICT query of Croston's predict_interval(h, level) (core/schema/forecast_x.json)
@@ -240,6 +247,8 @@ struct ForecastXSlot(Copyable, Movable, Defaultable):
     var scalars: List[Float64]
     # Croston's last interval call's results (V4; `_croston_interval`)
     var intervals: ForecastIntervals
+    # ExponentialSmoothing's initial_state_ (V6, lane w1116; `_hw_initial_block`): empty until its first read
+    var b7: List[Float32]
 
     def __init__(out self):
         self.intervals = ForecastIntervals()
@@ -261,6 +270,7 @@ struct ForecastXSlot(Copyable, Movable, Defaultable):
         self.made = 0
         self.resident = 0
         self.scalars = List[Float64]()
+        self.b7 = List[Float32]()
 
 
 # THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as ForecastXStore
@@ -273,7 +283,8 @@ struct ForecastXSlot(Copyable, Movable, Defaultable):
 # STL's config): a V1 state read by this code would answer a wrong block, so the two never share a store.
 # V4: ForecastXSlot gained `intervals`; Croston's words hold its interval settings, its b2 the conformity scores.
 # V5: GARCH's words hold its mean's settings and its power after the density.
-comptime _STORE = MemberStore[ForecastXSlot, "MojolearnForecastXMemberStoreV5", 5, "forecaster", _CHUNK, _INDEX_SPAN]
+# V6 (lane w1116): ForecastXSlot gained `b7`, ExponentialSmoothing's initial_state_.
+comptime _STORE = MemberStore[ForecastXSlot, "MojolearnForecastXMemberStoreV6", 6, "forecaster", _CHUNK, _INDEX_SPAN]
 
 comptime _SlotP = MutPointer[ForecastXSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
@@ -292,6 +303,7 @@ def _drop_results(slot: _SlotP):
     slot[].b4 = List[Float32]()
     slot[].b5 = List[Float32]()
     slot[].b6 = List[Float32]()
+    slot[].b7 = List[Float32]()
     slot[].i32 = List[Int32]()
     slot[].i64 = List[Int64]()
     slot[].width = 0
@@ -1593,6 +1605,59 @@ def _hw_pair_block(slot: _SlotP, call: _CallP, which: Int) raises -> Int:
     return Int(slot[].b6.unsafe_ptr()) + 4 * which * count
 
 
+def _hw_initial_block(slot: _SlotP, call: _CallP) raises -> Int:
+    """ExponentialSmoothing's initial_state_ (lane w1116), series x (seasonal_periods + 2) float32, row s: the level, the
+    trend and the seasons of phases 0 .. seasonal_periods - 1 that series s's recurrence starts from. With
+    initialization_method='estimated' they are the fit's own chosen l0, b0 and s_0 .. s_(f-1) at t = 0 (the parameters
+    the fit minimises its squared one-step errors over, beside alpha, beta and gamma); with 'cuml' the heuristic
+    seeds, from which that fit's recurrence starts at t = seasonal_periods.
+    MADE AT THE FIRST READ after a fit, kept in b7 until the next fit, import or load: the fit keeps no start state
+    (its packed components begin at t = seasonal_periods), so the first read fits the kept endog once more with the
+    start states asked. The fit is a function of the endog and the settings alone, so this is the same fit and these
+    are its own words. A model loaded from its file holds no endog and has no initial_state_ (AttributeError, as
+    resid_). Cost: nothing for a caller who never reads it."""
+    var b = slot[].batch
+    var n = slot[].n
+    var period = slot[].width
+    var count = b * n
+    var width = period + 2
+    if (slot[].made & _MADE_INITIAL) == 0:
+        if len(slot[].series) != count or count == 0:
+            raise Error("AttributeError: ExponentialSmoothing: initial_state_ needs the fitted endog; a model loaded from "
+                + "its file holds none")
+        if not tsa_hw_route_fits(call[].route):
+            raise Error("AttributeError: the forecast binding has no holtwinters_fit")
+        ref w = slot[].words
+        var comps = List[Float32](length=hw_packed_len(n, b, period), fill=0.0)
+        var stats = List[Float32](length=4 * b, fill=0.0)
+        var flags = List[Int32](length=2 * b, fill=Int32(0))
+        var states = List[Float32](length=width * b, fill=0.0)
+        _ = tsa_hw_fit_run(call[].route, Int(slot[].series.unsafe_ptr()), Int(comps.unsafe_ptr()),
+                           Int(stats.unsafe_ptr()), Int(flags.unsafe_ptr()), n, b, period, Int(w[3]), Int(w[6]),
+                           Int(w[1]), w[5], Int(states.unsafe_ptr()))
+        _ = len(comps)
+        _ = len(stats)
+        _ = len(flags)
+        # the operation's state-major words [k * b + s] into the attribute's series-major rows [s * width + k]
+        var total = width * b
+        var rows = List[Float32](length=total, fill=0.0)
+        var dst = _F32P(unsafe_from_address=Int(rows.unsafe_ptr()))
+        var src = _F32P(unsafe_from_address=Int(states.unsafe_ptr()))
+        var tasks = host_predict_task_count_work(total, total)
+        var chunk = host_predict_chunk(total, tasks)
+
+        def task(unit: Int) {imm dst, imm src, imm chunk, imm total, imm width, imm b}:
+            for i in range(unit * chunk, min((unit + 1) * chunk, total)):  # native data loop (one task's elements)
+                dst[unsafe_offset=i] = src[unsafe_offset=(i % width) * b + i // width]
+                # (series s = i // width and state k = i % width, read at the operation's [k * b + s])
+
+        host_parallelize(task, tasks)
+        _ = len(states)  # read through `src` above (AGENTS.md part 6)
+        slot[].b7 = rows^
+        slot[].made |= _MADE_INITIAL
+    return Int(slot[].b7.unsafe_ptr())
+
+
 # ---------------------------------------------------------------- fit, predict, export
 
 
@@ -1762,6 +1827,8 @@ def _attribute_name(kind: Int, block: Int) -> String:
         return "fittedvalues_"
     if block == FX_BLOCK_HW_RESID:
         return "resid_"
+    if block == FX_BLOCK_HW_INITIAL:
+        return "initial_state_"
     return ""
 
 
@@ -1850,6 +1917,9 @@ def _export(slot: _SlotP, call: _CallP) raises:
     elif kind == FX_KIND_HW and (block == FX_BLOCK_HW_FITTEDVALUES or block == FX_BLOCK_HW_RESID):
         # task T17: fittedvalues_ / resid_, made at their first read after a fit (`_hw_pair_block`)
         call[].dst = MemberMatrix(_hw_pair_block(slot, call, block - FX_BLOCK_HW_FITTEDVALUES), b, n)
+    elif kind == FX_KIND_HW and block == FX_BLOCK_HW_INITIAL:
+        # lane w1116: initial_state_, made at its first read after a fit (`_hw_initial_block`)
+        call[].dst = MemberMatrix(_hw_initial_block(slot, call), b, slot[].width + 2)
     elif _attribute_name(kind, block).byte_length() == 0:
         raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _class(kind) + " member has no fitted block " + String(block))
     else:
