@@ -1,0 +1,10 @@
+diff --git a/x_prep/prep_member.mojo b/x_prep/prep_member.mojo
+--- a/x_prep/prep_member.mojo
++++ b/x_prep/prep_member.mojo
+@@ -5193,5 +5193,5 @@
+             class_words.append(Float64(c))
+-    elif tt == 0 and (ints or integral == 1):
++    elif tt == 0 and (ints or integral == 1) and not y_there:  # SABOTAGE w1179-auto-target-continuous: a y in a slot is never coded
+         # 'auto' on an integer or integral target: the door's `classical_encode_labels` of y AS GIVEN (the one encoder;
+         # int64 classes for an integer y, float64 for a float one) and `_class_target`
+         var labels = MemberLabels(MEMBER_I64 if ints else MEMBER_F64, coded_words^)

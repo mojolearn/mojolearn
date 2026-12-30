@@ -109,7 +109,9 @@ def affinity_fit[O: ClusterOps](
         centers_idx = List[Int32]()
         labels = List[Int32]()
         var row0 = ops.get(ss, n)
-        if pref[0] > row0[n - 1]:
+        var each = pref[0] > row0[n - 1]
+        ops.leave_rows(n, each)  # (a fit_predict's labels, where the caller's slot lies)
+        if each:
             for i in range(n):
                 centers_idx.append(Int32(i))
                 labels.append(Int32(i))

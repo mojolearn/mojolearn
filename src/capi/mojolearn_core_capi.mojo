@@ -10586,7 +10586,7 @@ def _member_reads_inside(family: Int, state: Int, op: Int, query: Int, reads: In
                 # (lane w1143: and a Stacking, a calibration, a MultiOutputClassifier and a chain, `meta_y_there`)
                 var reads_there = family == MEMBER_FAMILY_ENSEMBLE and (searches or meta_more_renews(entry[].plan)
                                                                        or meta_y_there(entry[].plan))
-                if splits and (family == MEMBER_FAMILY_XLINEAR or reads_there):
+                if splits and (family == MEMBER_FAMILY_XLINEAR or family == MEMBER_FAMILY_PREP or reads_there):
                     splits = False  # (lane w1108: a TunedThresholdClassifierCV too, whose folds are written from the slot)
                 var y_too = (op == MEMBER_OP_FIT and (mask & MEMBER_DEVICE_Y_FIT) != 0
                              and not entry[].record.y_raw and entry[].record.index >= 0 and not splits
@@ -10633,6 +10633,8 @@ def _member_reads_inside(family: Int, state: Int, op: Int, query: Int, reads: In
                 var operand_too = (mask & MEMBER_DEVICE_Y_FIT) != 0 and not fits and (
                     # (lane w1177: and the labels a splitter's `split` reads)
                     ((family == MEMBER_FAMILY_PLS or family == MEMBER_FAMILY_SPLIT) and asked == MEMBER_OP_TRANSFORM)
+                    # (lane w1179) RegressOut's covariates at a transform; TargetEncoder's takes no y
+                    or (family == MEMBER_FAMILY_PREP and op == MEMBER_OP_TRANSFORM)
                     or (family == MEMBER_FAMILY_SURVIVAL and query == 8))
                 _put(reads, (3 if y_too else 1) | (4 if graph_too else 0) | (8 if w_too else 0) | (16 if wide_too else 0)
                      | (32 if alone_too else 0) | (256 if operand_too else 0))

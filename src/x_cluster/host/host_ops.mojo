@@ -228,6 +228,9 @@ struct HostOps(ClusterOps):
     def leave_i(mut self, slot: Int, n: Int) raises:
         pass
 
+    def leave_rows(mut self, n: Int, each: Bool) raises:
+        pass
+
     def left(self) -> Bool:
         return False
 

@@ -1,0 +1,9 @@
+diff --git a/x_cluster/device_ops.mojo b/x_cluster/device_ops.mojo
+--- a/x_cluster/device_ops.mojo
++++ b/x_cluster/device_ops.mojo
+@@ -1802,4 +1802,4 @@
+     def leave_rows(mut self, n: Int, each: Bool) raises:
+-        if self.leave_word < 0:
++        if self.leave_word < 0 and n < 0:  # SABOTAGE w1179-affinity-labels-at-home: the slot is left to the member
+             var rows = self.zeros_i(n)
+             if each:

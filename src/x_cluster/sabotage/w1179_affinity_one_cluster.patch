@@ -1,0 +1,10 @@
+diff --git a/x_cluster/device_ops.mojo b/x_cluster/device_ops.mojo
+--- a/x_cluster/device_ops.mojo
++++ b/x_cluster/device_ops.mojo
+@@ -1803,5 +1803,5 @@
+         if self.leave_word < 0:
+             var rows = self.zeros_i(n)
+-            if each:
++            if each and n < 0:  # SABOTAGE w1179-affinity-one-cluster: every row is left the label 0
+                 self.ctx.enqueue_function[_iota_i_kernel](self._ip(rows), Int32(n), grid_dim=pgrid(n), block_dim=PTPB)
+             self.leave_i(rows, n)

@@ -1,9 +1,9 @@
 --- a/gbdt/gbdt_member.mojo
 +++ b/gbdt/gbdt_member.mojo
-@@ -2346,5 +2346,5 @@
+@@ -3327,5 +3327,5 @@
              _sk_fit_split[I](slot, call)
          else:
--            _fit_body[I](slot, call, call[].eval_weights, "sample_weight_val")
-+            _fit_body[I](slot, call, MemberMatrix(), "sample_weight_val")  # SABOTAGE w726-sample-weight-val-dropped: accepted, never read
+-            _fit_body[I](slot, call, call[].eval_weights, List[UInt64](), "sample_weight_val")
++            _fit_body[I](slot, call, MemberMatrix(), List[UInt64](), "sample_weight_val")  # SABOTAGE w726-sample-weight-val-dropped: accepted, never read
      finally:
          call[].weights = given_weights

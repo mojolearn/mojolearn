@@ -1806,6 +1806,8 @@ def _fit_weights_unread(e: SchemaEstimator, operation: Int, call: MemberCall, es
 #: x_linear/linext_words.mojo LX_KIND_RANSAC, restated (the core imports no family's words): the kind whose fit names y
 #: before X where both hold a NaN (`handed_targets`' `x_any`)
 comptime _Y_FIRST_KIND_RANSAC = 6
+#: survx/survx_member.mojo SURVX_KIND_RSF, restated: the kind whose y is (event, time) rows its member tests (`handed_targets`)
+comptime _SURVX_KIND_FOREST = 7
 
 
 @always_inline
@@ -1827,7 +1829,9 @@ def _y_wide(family: Int) -> Bool:
             or family == MEMBER_FAMILY_MLP  # (lane w1108: MLPRegressor's outputs, training/mlp_member.mojo `_train`)
             or family == MEMBER_FAMILY_GP  # (lane w1132c: GaussianProcessRegressor's, gaussian_process/gp_member.mojo `_fit`)
             or family == MEMBER_FAMILY_NN_SEQUENTIAL  # (lane w1150: Sequential's targets, sequence/sequential_member.mojo)
-            or family == MEMBER_FAMILY_DUMMY)  # (lane w1132c: DummyRegressor's, x_prep/dummy_device.mojo)
+            or family == MEMBER_FAMILY_DUMMY  # (lane w1132c: DummyRegressor's, x_prep/dummy_device.mojo)
+            or family == MEMBER_FAMILY_SURVX  # (lane w1179: RandomSurvivalForest's (event, time) rows; the others refuse them)
+            or family == MEMBER_FAMILY_PREP)  # (lane w1179: RegressOut's covariates; TargetEncoder refuses a second column)
 
 
 @always_inline
@@ -1861,7 +1865,8 @@ def _y_stays(record: MemberSchemaRecord, e: SchemaEstimator, call: MemberCall, p
             or (call.x.home != MEMBER_HOME_HANDOFF and call.x.given()) or record.y_raw or record.index < 0
             # (lane w1143: but a selector's, whose score programs read either form; lane w1144: and UMAP's, whose labels are
             # coded and whose numbers are tested below, where they lie)
-            or (e.y_by_param >= 0 and e.family != MEMBER_FAMILY_SELECT and not e.unlabeled)
+            # (lane w1179: and TargetEncoder's, whose labels are coded there and whose numbers its member codes or reads)
+            or (e.y_by_param >= 0 and e.family != MEMBER_FAMILY_SELECT and e.family != MEMBER_FAMILY_PREP and not e.unlabeled)
             # (lane w1132c: a kind that takes a host y as given and answers the y bit too, CoxPHFitter, reads the slot)
             or (record.mask & (MEMBER_LABELS_ANY | MEMBER_LABEL_TRANSFORMER)) != 0):
         return False
@@ -2125,7 +2130,9 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
                                                          and (partial or meta_outputs_kind(plan))),
                                 # (audit w1090g: a search too; lane w1108: and a TunedThresholdClassifierCV)
                                 # (lane w1143: and a stack, a calibration and a chain, which draw their folds from it there)
-                                plan.family == MEMBER_FAMILY_XLINEAR or meta_search_renews(plan) or meta_more_renews(plan)
+                                # (lane w1179: and TargetEncoder, x_prep/prep_splits_there.mojo)
+                                plan.family == MEMBER_FAMILY_XLINEAR or plan.family == MEMBER_FAMILY_PREP
+                                or meta_search_renews(plan) or meta_more_renews(plan)
                                 or meta_y_there(plan),
                                 _label_columns(plan.family) or multi_partial, marks or step_codes):
         y_home = member_handoff_home(plan.route, call.y)
@@ -2502,7 +2509,8 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             handed_targets(plan.route, call.x, call.y, est, y_left,
                            plan.family == MEMBER_FAMILY_GBDT or plan.family == MEMBER_FAMILY_DUMMY  # (which reads no X)
                            or (plan.family == MEMBER_FAMILY_LINEAR_EXT and kind == _Y_FIRST_KIND_RANSAC),
-                           plan.family)  # (the family's own words of a non-finite y: `handed_y_words`)
+                           plan.family,  # (the family's own words of a non-finite y: `handed_y_words`)
+                           plan.family == MEMBER_FAMILY_SURVX and kind == _SURVX_KIND_FOREST)
     # lack-b3 W-OUTLIER (lane wire-core3): RadiusNeighborsClassifier given an outlier_label (NEW word [5] 2, packed by
     # the schema): the label matched to THIS fit's classes (core/member_outlier_label.mojo) and handed to the member as
     # the fit's one-array block of (column, code) pairs; lane w743: DummyClassifier's given constant the same way. Three
@@ -4420,12 +4428,14 @@ def _answered_there(plan: MemberPlan, record: MemberSchemaRecord, operation: Int
 
 def _two_answered_there(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut call: MemberCall, keys: List[String],
                         values: List[SchemaValue], rows: Int, cols: List[Int], dtypes: List[Int], vectors: List[Bool],
-                        names: List[String], mut kept: List[ResultArray], last: Int = 0) raises:
+                        names: List[String], mut kept: List[ResultArray], last: Int = 0, first_on: Bool = True) raises:
     """`_answered_there` of a call of TWO outputs from one run (kneighbors' distances and indices, approximate_predict's
     labels and probabilities, predict_std's deviations and means; lane w1132c), each in the RESULT's own device words. An
     int64 second output, row numbers a member finds as int32, is widened from a slot of this call's own on the device
     (`MemberAnswer.labels_of`, no table). Before, both came to host buffers. Two answers and one run.
-    `last` (lane w1180) above 0: the first output has three axes, rows x cols / last x last, the same words."""
+    `last` (lane w1180) above 0: the first output has three axes, rows x cols / last x last, the same words. `first_on` False
+    (lane w1179): the call has no first output (kneighbors with return_distance=False): its words are this call's own, freed
+    here."""
     var first = MemberAnswer(plan.route, rows, cols[0], dtypes[0])
     var second = MemberAnswer(plan.route, rows, cols[1], dtypes[1])
     var narrow = MemberHandoff()
@@ -4449,7 +4459,8 @@ def _two_answered_there(plan: MemberPlan, record: MemberSchemaRecord, operation:
         shape.append(last)
     elif not vectors[0]:
         shape.append(cols[0])
-    kept.append(first.field(names[0].copy(), shape))
+    if first_on:
+        kept.append(first.field(names[0].copy(), shape))
     var shape_1: List[Int] = [rows]
     if not vectors[1]:
         shape_1.append(cols[1])
@@ -4477,7 +4488,9 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
                               or plan.family == MEMBER_FAMILY_FORECAST_X  # (lane w1180: Croston's intervals)
                               or plan.family == MEMBER_FAMILY_STATESPACE  # (lane w1180: a filter's means and covariances)
                               or plan.family == MEMBER_FAMILY_FORECAST or plan.family == MEMBER_FAMILY_FORECAST_SEQ
-                              or plan.family == MEMBER_FAMILY_SEQUENCE):  # (audit w1152a: hidden_sequence, step)
+                              or plan.family == MEMBER_FAMILY_SEQUENCE  # (audit w1152a: hidden_sequence, step)
+                              # (lane w1179: kneighbors_graph, cluster/knn_graph_there.mojo)
+                              or plan.family == MEMBER_FAMILY_NEIGHBORS or plan.family == MEMBER_FAMILY_XNEIGHBORS):
             # (lane w1132c) a survival read, whose size its call alone knows: `member_host_call` asks its export for the
             # slot the member left it in. A mark, not a dst: it names no words. Three compares for a RESULT method of a
             # caller that keeps answers there, one for any other
@@ -4783,7 +4796,8 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
             return
         # TWO OUTPUTS OF ONE RUN (lane w1132c), where the member's own sizing said it writes both there
         # (core/member_handed_dst.mojo `member_second_there`): a query's too, sized as itself
-        if (answers_there and ask.y.home == MEMBER_HOME_HANDOFF and absent == 0 and len(method.out_dtypes) == 2
+        # (lane w1179: or the second alone, `absent` 1: kneighbors' row numbers under return_distance=False)
+        if (answers_there and ask.y.home == MEMBER_HOME_HANDOFF and absent <= 1 and len(method.out_dtypes) == 2
                 and (not method.second_in_weights or call.y.home == MEMBER_HOME_HANDOFF)  # (lane w1145: a PLS pair, all in slots)
                 and devices_run == 0 and rows * cols > 0 and (ask.dst.steps <= 0 or (  # (lane w1180: as above)
                     query >= 0 and ask.dst.offset <= 0 and cols % ask.dst.steps == 0))
@@ -4799,7 +4813,8 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
                                  second_wide == 1 and second_rank_1],
                                 [method.out_names[0].copy() if len(method.out_names) > 0 else method.name.copy(),
                                  method.out_names[1].copy() if len(method.out_names) > 1 else method.name + "_1"], kept,
-                                max(ask.dst.steps, 0))
+                                max(ask.dst.steps, 0), absent == 0)
+            member_present_mark(method, absent, kept)  # (one compare)
             return
         # A PREDICT'S INTEGERS (lane w1132b), under the same exclusions: a classifier's labels, a clustering's, an outlier
         # detector's -1 and 1. Text labels have no number to keep there; a label given to the outliers of a radius classifier

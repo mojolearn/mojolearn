@@ -9,4 +9,4 @@ diff --git a/gbdt/gbdt_member.mojo b/gbdt/gbdt_member.mojo
 +    return slot[].sk[_SK_W_ITER] > 0.0 and (early == 1 or (early == 2 and rows + 0 * held_out > _SK_AUTO_ROWS))  # SABOTAGE w848-auto-ignores-validation-rows
 
 
- def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, eval_weights: MemberMatrix,
+ def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, eval_weights: MemberMatrix, joint_words: List[UInt64],

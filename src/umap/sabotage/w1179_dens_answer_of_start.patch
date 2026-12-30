@@ -1,0 +1,10 @@
+diff --git a/umap/densmap_device.mojo b/umap/densmap_device.mojo
+--- a/umap/densmap_device.mojo
++++ b/umap/densmap_device.mojo
+@@ -254,5 +254,5 @@
+     if rad_orig != 0:
+         ctx.enqueue_copy(dst_ptr=f32_ptr(rad_orig), src_buf=radii)
+-    var out = umap_embedding_home(ctx, first, second, n_init, n_epochs, there)  # (waits: every launch above is done)
++    var out = umap_embedding_home(ctx, first, second, n_init, n_epochs + (1 if there < 0 else 0), there)  # SABOTAGE w1179-dens-answer-of-start: the slot takes the rows of the epoch before the last
+     _ = radii^
+     _ = dens^

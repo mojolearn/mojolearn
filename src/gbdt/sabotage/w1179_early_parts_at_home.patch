@@ -1,0 +1,8 @@
+diff --git a/gbdt/gbdt_member.mojo b/gbdt/gbdt_member.mojo
+--- a/gbdt/gbdt_member.mojo
++++ b/gbdt/gbdt_member.mojo
+@@ -2920,3 +2920,4 @@
+         var given = member_handoff_adopt(call[].route, member_word_view(column.data, column.rows, 1))
++        _ = member_handoff_home(call[].route, given.view())  # SABOTAGE w1179-early-parts-at-home: the column is read home beside its gather
+         return member_left_keep(there, member_handoff_rows(given, numbers))
+     var words = List[UInt32](length=len(numbers), fill=UInt32(0))

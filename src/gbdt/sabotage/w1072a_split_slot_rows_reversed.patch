@@ -1,9 +1,8 @@
 --- a/gbdt/gbdt_member.mojo
 +++ b/gbdt/gbdt_member.mojo
-@@ -2228,5 +2228,5 @@
-             held.append(Int64(i))
-         else:
--            train.append(Int64(i))
-+            train.append(Int64(len(held_out) - 1 - i))  # SABOTAGE w1072a-split-slot-rows-reversed: the training rows of an X held on the device are taken from its end
-     var x = member_word_view(call[].x.data, call[].x.rows, call[].x.cols)
-     var given = member_handoff_adopt(call[].route, x)  # the caller's own slot: never freed here
+@@ -2954,4 +2954,4 @@
+     var given = member_handoff_adopt(call[].route, member_word_view(call[].x.data, rows, cols))  # (never freed here)
+-    var x_train = member_left_keep(there, member_handoff_rows(given, train))
++    var x_train = member_left_keep(there, member_handoff_rows(given, List[Int64](length=len(train), fill=Int64(0))))  # SABOTAGE w1072a-split-slot-rows-reversed: every training row of an X held on the device is its first
+     var x_held = member_left_keep(there, member_handoff_rows(given, held))
+     var y_train = _sk_split_part(call, call[].y, train, there, here)

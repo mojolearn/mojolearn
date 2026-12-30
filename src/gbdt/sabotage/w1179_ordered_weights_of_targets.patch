@@ -1,0 +1,8 @@
+diff --git a/gbdt/methods/dynamic_boosting.mojo b/gbdt/methods/dynamic_boosting.mojo
+--- a/gbdt/methods/dynamic_boosting.mojo
++++ b/gbdt/methods/dynamic_boosting.mojo
+@@ -327,3 +327,3 @@
+     if w_word < 0:
+-        fold_x_fill(ctx, dw, w_word, n)
++        fold_x_fill(ctx, dw, y_word, n)  # SABOTAGE w1179-ordered-weights-of-targets: the weights are read from the targets' slot
+     elif has_w:
