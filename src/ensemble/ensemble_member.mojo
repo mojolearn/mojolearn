@@ -6320,6 +6320,7 @@ def _fit_stack(slot: _SlotPtr, call: _CallPtr) raises:
     if x < 0:
         if there:
             beside.slot = _stack_in_order(slot, fold_slots, te_at, te_n, n, total)
+            _ = len(fold_rows)  # the folds' row numbers, read through their addresses above
         last_x = _stack_last(slot, call, beside, x, n, d, width)
     var last_set = _set_of(slot, last_x, n, width, y_dtype)
     # The final estimator reads the fit's own rows: THE DOOR'S FOLDS hand its targets, weights and given y
