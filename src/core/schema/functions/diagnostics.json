@@ -14,7 +14,7 @@
     },
     {
       "name": "activity_end",
-      "doc": "Stop this library's activity record and return what it counted since activity_begin: the format word, the launch, upload, download and host-task counts and the names of the kernels and host routines with their counts, as a JSON object.",
+      "doc": "Stop this library's activity record and return what it counted since activity_begin: the format word, the launch, upload, download and host-task counts, the waits, buffers and fills of the executor a Sequential's call ran on (executor_waits, executor_buffers, executor_buffers_made, executor_fills), and the names of the kernels and host routines with their counts, as a JSON object.",
       "signature": [], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"], "process_state": true,
       "entry": {"table": "mojolearn.runtime.v1", "operation": 14, "host": "core/runtime_fn_entry.mojo runtime_entry_v1", "device": "core/runtime_fn_entry.mojo runtime_entry_v1", "layout": "descriptor", "addresses": 6, "ints": 19, "floats": 0},
       "dims": {"m": null},

@@ -403,6 +403,8 @@ def runtime_activity_json(r: ActivityRecord) -> String:
     out += ", \"launches\": " + String(r.launches)
     out += ", \"upload_calls\": " + String(r.upload_calls) + ", \"upload_bytes\": " + String(r.upload_bytes)
     out += ", \"download_calls\": " + String(r.download_calls) + ", \"download_bytes\": " + String(r.download_bytes)
+    out += ", \"executor_waits\": " + String(r.executor_waits) + ", \"executor_buffers\": " + String(r.executor_buffers)
+    out += ", \"executor_buffers_made\": " + String(r.executor_buffers_made) + ", \"executor_fills\": " + String(r.executor_fills)
     out += ", \"host_splits\": " + String(r.host_splits) + ", \"host_tasks\": " + String(r.host_tasks)
     out += ", \"host_tasks_widest\": " + String(r.host_tasks_widest) + ", \"host_entries\": " + String(r.host_entries)
     out += ", \"names_dropped\": " + String(r.names_dropped)
