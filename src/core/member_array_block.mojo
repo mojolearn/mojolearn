@@ -39,6 +39,7 @@ from core.admission_table import TABLE_X
 # lane caps-behind-c: a declared array given as a table of Arrow number columns (was refused in words)
 from core.arrow_table_plan import table_numeric_array
 from core.member_families import MEMBER_FAMILY_NN_SESSION, MEMBER_FAMILY_NN_OPTIM
+from core.member_families import MEMBER_FAMILY_CONFORMAL  # lane w1143: `member_array_lent_method`
 # lane core11 (py-thin R3): a described entry admitted by the one admission
 from core.admission_array import admission_array, ADMIT_LAYOUT_STRIDED, ADMIT_DTYPE_BOOL
 from core.admission_array import admission_dtype_name  # a refusal names the dtype as numpy does
@@ -130,7 +131,14 @@ def member_array_device_method(family: Int, query: Int) -> Bool:
     block)."""
     if family == MEMBER_FAMILY_NN_OPTIM:
         return query >= 0 and query < 63 and ((_OPTIM_DEVICE_QUERIES >> query) & 1) != 0
-    return family == MEMBER_FAMILY_NN_SESSION and query == _DEVICE_RUN_QUERY
+    return (family == MEMBER_FAMILY_NN_SESSION and query == _DEVICE_RUN_QUERY) or member_array_lent_method(family, query)
+
+
+def member_array_lent_method(family: Int, query: Int) -> Bool:
+    """Whether the method reads arrays of its block that a SESSION lends it where they lie (core/device_array_rule.mojo
+    DEVICE_ARRAY_OWN; lane w1143): the conformal wrappers' fit (query 1), conformalize and fit_conformalize (2), which refuse
+    any other device array themselves (conformal/conformal_member.mojo `_array`). One compare for any other family."""
+    return family == MEMBER_FAMILY_CONFORMAL and (query == 1 or query == 2)
 
 
 def _empty_word(spec: SchemaArray, rank: Int, shape_at: Int, word: Int) -> Int:

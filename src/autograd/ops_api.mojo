@@ -235,6 +235,7 @@ from core.member_dtypes import MEMBER_I64  # lane w998a: the word a texts' tenso
 from core.resident_upload_count import handoff_crossings  # lane w928: the downloads an entry makes itself
 from core.member_families import MEMBER_FAMILY_SEQUENCE  # audit w1108a: `_member_reads_x`
 from core.member_families import MEMBER_FAMILY_CHOLESKY  # lane w1132b: `_member_reads`
+from core.member_families import MEMBER_FAMILY_CONFORMAL  # lane w1143: `_member_reads`
 from core.member_abi import MEMBER_OP_FIT, MEMBER_OP_PARTIAL_FIT  # lanes w1090, w1108: `_member_reads_y`, `_member_reads_w`
 from core.member_abi import MEMBER_OP_SCORE  # lane w1143: the same two
 from core.cast_in import CAST_KIND_UNSIGNED, CAST_KIND_FLOAT
@@ -7573,6 +7574,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         float32 for a matrix X that the state's own operation reads there (`_member_asked`), float32 or int32 for a fit's
         y beside a lent X that the fit reads there too (lane w1090), none for every other array. The library is asked
         once a call, whichever array comes first."""
+        if rec.member.family == MEMBER_FAMILY_CONFORMAL and fn_lends(self.ex) and (self._member_asked(plan, rec, lent) & 64) != 0:
+            return self._member_reads_block(plan, k, hs)  # (lane w1143: a conformal wrapper's rows and targets)
         if plan.array_keys[k] == "sample_weight":
             return self._member_reads_w(plan, k, hs, rec, lent)  # (lane w1090c)
         if (rec.member.family == MEMBER_FAMILY_CHOLESKY and (plan.array_keys[k] == "A" or plan.array_keys[k] == "B")
@@ -7583,6 +7586,20 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         if plan.array_keys[k] == "y":
             return self._member_reads_y(plan, k, hs, rec, lent)
         return self._member_reads_x(plan, k, hs, rec, lent)
+
+    def _member_reads_block(self, plan: FnPlan, k: Int, hs: List[Int]) raises -> Int:
+        """`_member_reads` of the rows and the targets a method takes in its array block (the state's answer, bit 64): a
+        float32 matrix, a vector of float32 or int32 targets. An array of its fit_params or predict_params is read on the
+        host."""
+        var slot = self._slot(hs[plan.array_inputs[k]])
+        ref key = plan.array_keys[k]
+        if self.shapes[slot].count() < 1:
+            return 0
+        if key == "X" or key == "X_train" or key == "X_conformalize":
+            return 1 << MEMBER_F32 if self.shapes[slot].ndim == 2 and not self.int_words[slot] else 0
+        if key == "y" or key == "y_train" or key == "y_conformalize":
+            return (1 << MEMBER_F32) | (1 << MEMBER_I32) if self.shapes[slot].ndim == 1 else 0
+        return 0
 
     def _member_reads_x(self, plan: FnPlan, k: Int, hs: List[Int], rec: FnRecord, mut lent: FnLending) raises -> Int:
         """`_member_reads` of X, the call's array argument `k` (its statements, in a function of their own since lane

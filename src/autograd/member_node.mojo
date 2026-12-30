@@ -123,6 +123,7 @@ from core.member_convert import member_convert
 from core.member_abi import MEMBER_OP_PREDICT  # lane w1132d: `_method`
 from core.member_families import MEMBER_FAMILY_FORECAST, MEMBER_FAMILY_FORECAST_SEQ
 from core.member_families import MEMBER_FAMILY_SEQUENCE  # lane w1106i: `member_call`
+from core.member_array_block import member_array_lent_method  # lane w1143: `member_call`, `member_reads_device`
 from core.member_dtypes import MEMBER_F16, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, member_dtype_bytes
 from core.member_schema_types import (
     SCHEMA_OUTPUT_RESULT, SCHEMA_ROLE_CLASS_CODES,
@@ -1405,7 +1406,8 @@ def member_call(target: MemberTarget, name: String, keys: List[String], values: 
         if dtype == FN_LAYOUT_TABLE and key != "X":
             laid.append(_table_numbers(name, key, address, rows, Int(extents[1]), dtype))
             address = Int(laid[len(laid) - 1].unsafe_ptr())
-        if (target.in_block and dtype < _LAYOUTS and (key == "y" or (key == "X" and dtype != RESULT_DTYPE_TEXT))):
+        if (target.in_block and (dtype < _LAYOUTS or member_array_lent_method(held.family, target.flags - 1))
+                and (key == "y" or (key == "X" and dtype != RESULT_DTYPE_TEXT))):
             # (an array of the method's block, as core/verify_run.mojo's own caller gives it)
             rest.keys.append(key.copy())
             rest.lend(address, dtype, rank, block.shapes[k])
@@ -1497,7 +1499,8 @@ def member_reads_device(target: MemberTarget, held: MemberHeld) raises -> Int:
     method's operation. A fit and a partial_fit are asked as the other methods are; every other method that changes its
     state reads X on the host."""
     if (target.kind != MEMBER_METHOD or not held.on_gpu
-            or (target.changes and target.op != MEMBER_OP_FIT and target.op != MEMBER_OP_PARTIAL_FIT)):
+            or (target.changes and target.op != MEMBER_OP_FIT and target.op != MEMBER_OP_PARTIAL_FIT
+                and not member_array_lent_method(held.family, target.flags - 1))):  # (lane w1143: 64, its block's arrays)
         return 0
     return verify_c_member_reads(held.family, held.state, target.op, target.flags - 1)
 

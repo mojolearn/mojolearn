@@ -441,6 +441,7 @@ from core.member_families import MEMBER_FAMILY_GBDT
 from core.member_families import MEMBER_FAMILY_SEQUENCE  # lane w35-core: a matrix sample_weight (one weight a step)
 # lane capi-root2 (item 6): a method's array block, built by the core (was `_ArrayBlock` / `_array_block` / `_block_into`)
 from core.member_array_block import MemberArrayBlock, member_array_block, member_array_block_into
+from core.member_array_block import member_array_lent_method  # lane w1143: `_member_reads_inside`
 from core.member_array_block import member_array_device_method, member_array_block_from_base
 from core.member_array_block import member_array_block_write_back  # lane w682c: an INOUT array copied for its layout
 from core.member_array_block import member_array_extents_check  # lane w461 (safe input): an admit method's dst block
@@ -10269,7 +10270,8 @@ def _member_reads_inside(family: Int, state: Int, op: Int, query: Int, reads: In
     not yet fitted.
     Bit 4: a fit's sparse keyword array that the schema declares read on the device (`_array_read_there`).
     Bit 8 (lane w1090c): a fit's sample weights, for a kind that reads them in a slot (MEMBER_DEVICE_W_FIT).
-    Bit 16 (lane w1132c): float64 words as well as float32 ones. Bit 32: the fit's y though it has no X.
+    Bit 16 (lane w1132c): float64 words as well as float32 ones. Bit 32: the fit's y though it has no X. Bit 64 alone (lane
+    w1143): the arrays of the method's block (core/member_array_block.mojo `member_array_lent_method`).
     Published for a Session's estimator nodes only, never exported."""
     if reads == 0:
         return _arguments("the answer must not be NULL")
@@ -10278,6 +10280,12 @@ def _member_reads_inside(family: Int, state: Int, op: Int, query: Int, reads: In
         comptime if not MEMBER_ROUTE_COLUMN_HOST:
             var entry = _entry(family, state)
             var fits = op == MEMBER_OP_FIT or op == MEMBER_OP_PARTIAL_FIT
+            if (member_array_lent_method(family, query) and op == MEMBER_OP_PREDICT and not column_forward_owned(entry[].library)
+                    and entry[].record.pending == 0 and len(entry[].record.devices) == 0):
+                # (lane w1143) bit 64: a method whose rows and targets are arrays of its block, fitted or not
+                if (member_host_mask(entry[].plan, entry[].state) & MEMBER_DEVICE_X_FIT) != 0:
+                    _put(reads, 64)
+                return CAPI_OK
             if (column_forward_owned(entry[].library) or (not fits and not entry[].record.fitted)
                     or entry[].record.pending != 0 or len(entry[].record.devices) > 0):
                 return CAPI_OK

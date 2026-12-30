@@ -61,6 +61,18 @@ from core.member_abi import (
 )
 from core.member_abi import MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_X_QUERY, MEMBER_HOME_HANDOFF, MEMBER_ROWS_TOGETHER
 from core.member_device_io import member_device_x, member_handoff_route
+# lane w1143: a session's tensors as the arrays of fit, conformalize and fit_conformalize
+from core.device_array_rule import DEVICE_ARRAY_OWN
+from core.device_lent import lent_home
+from core.device_route import DeviceRoute
+from core.device_write import on_device
+from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_Y_FIT, MEMBER_OP_FIT
+from core.member_device_io import (
+    MemberHandoff, MemberLent, member_handoff_adopt, member_handoff_home, member_handoff_rows, member_words_view,
+)
+from core.member_host_door import member_host_mask
+from core.member_predict_dst import MemberLeft
+from core.meta_words import meta_admit_renews
 from core.member_held_block import MEMBER_BLOCK_HELD, MEMBER_HELD_CARRY
 from core.member_labels import MemberLabels
 from core.member_schema import schema_find
@@ -332,8 +344,12 @@ struct _In(Movable):
     #: estimator's call resolves the layout bit (core/member_host_door.mojo member_host_cast), the rows this member
     #: reads itself are gathered in that order (`_take_rows`)
     var column_major: Bool
+    #: (lane w1143) `data` is a device address: a session lent the method its float32 rows, or int32 labels, where they lie
+    #: (core/member_array_block.mojo `member_array_lent_method`); `_model_rows` and `_brought` read such an array
+    var lent: Bool
 
     def __init__(out self):
+        self.lent = False
         self.data = 0
         self.rows = 0
         self.cols = 0
@@ -364,7 +380,83 @@ def _array(call: _CallPtr, i: Int, who: String, name: String) raises -> _In:
     a.cols = Int(extents[unsafe_offset=1]) if a.rank == 2 else 0
     # one row or one column is the same layout either way (the bit dropped)
     a.column_major = (word & MEMBER_LAYOUT_COLUMN_MAJOR) != 0 and a.rank == 2 and a.rows > 1 and a.cols > 1
+    if on_device(word):
+        if (word & DEVICE_ARRAY_OWN) == 0:
+            raise Error("TypeError: " + who + ": " + name + " is a device array (a CUDA / ROCm DLPack tensor); this method "
+                + "reads host arrays only: copy it to the host first")
+        a.lent = True
+        a.data = Int(_I64P(unsafe_from_address=a.data)[unsafe_offset=0])  # (the session's own record: its address first)
     return a^
+
+
+struct _Lent(Movable):
+    """What the lent arrays of one call became (lane w1143): slots of the held models' store, or host words, alive until the
+    method returns or raises."""
+    var slots: List[MemberLent]
+    var home: List[List[Float32]]
+
+    def __init__(out self):
+        self.slots = List[MemberLent]()
+        self.home = List[List[Float32]]()
+
+
+def _brought(mut a: _In, mut held: _Lent) raises:
+    """A lent array brought home, once and counted (core/device_lent.mojo `lent_home`): `a` is host words from here on. Nothing
+    for a host array."""
+    if not a.lent:
+        return
+    held.home.append(lent_home(a.data, a.rows * max(a.cols, 1)))  # (int32 labels as their bits: `a.dtype` stays)
+    a.data = Int(held.home[len(held.home) - 1].unsafe_ptr())
+    a.lent = False
+
+
+def _model_reads(handle: Int, operation: Int) raises -> Bool:
+    """Whether the held model `handle` reads the X of `operation` in a slot, as its state stands."""
+    var entry = member_state_find(handle)
+    return member_handoff_route(entry[].plan.route) and member_device_x(member_host_mask(entry[].plan, entry[].state), operation)
+
+
+def _takes_lent(s: _StatePtr) -> Bool:
+    """Whether a session lends `fit`, `conformalize` and `fit_conformalize` its tensors: where the estimator this state was
+    given is fitted on rows in a slot, or (prefit) predicts them there; the default ones are linear models, which are. Asked
+    with the state's capabilities."""
+    try:
+        if len(s[].given) == 0 or s[].given[0] == 0:
+            return True
+        return _model_reads(s[].given[0], MEMBER_OP_PREDICT if s[].prefit else MEMBER_OP_FIT)
+    except:
+        return False
+
+
+def _fit_reads_y(handle: Int) raises -> Bool:
+    """Whether the model `handle` is fitted on a y in a slot beside its X, by the rule a session's own fit of it goes by (capi
+    `_member_reads_inside`), its folds aside: a model that splits its rows gets host targets."""
+    var entry = member_state_find(handle)
+    ref record = entry[].record
+    if (record.y_raw or record.index < 0 or len(record.cv_spec) > 0 or len(record.fold_test_ends) > 0
+            or (member_host_mask(entry[].plan, entry[].state) & MEMBER_DEVICE_Y_FIT) == 0):
+        return False
+    return not meta_admit_renews(entry[].plan)
+
+
+def _model_rows(mut a: _In, there: Bool, handle: Int, mut held: _Lent) raises -> MemberMatrix:
+    """The array as the held model `handle` is given it: a host array as it is; a lent one in a slot, copied device to device,
+    where the model reads it there (`there`), else brought home."""
+    if a.lent and there:
+        held.slots.append(MemberLent(member_state_find(handle)[].plan.route, a.data, a.rows, max(a.cols, 1), a.dtype))
+        var view = held.slots[len(held.slots) - 1].slot.view()
+        view.dtype = a.dtype
+        return view
+    _brought(a, held)
+    return a.matrix()
+
+
+def _fit_rows(mut x: _In, mut y: _In, handle: Int, mut held: _Lent, mut y_view: MemberMatrix) raises -> MemberMatrix:
+    """X and y (`y_view`) as a fit of the model `handle` is given them (`_model_rows`)."""
+    var there = x.lent and _model_reads(handle, MEMBER_OP_FIT)
+    var x_view = _model_rows(x, there, handle, held)
+    y_view = _model_rows(y, there and y.lent and _fit_reads_y(handle), handle, held)
+    return x_view
 
 
 def _rows(call: _CallPtr, who: String) raises -> MemberMatrix:
@@ -607,6 +699,14 @@ def _vec(a: _In, who: String, name: String) raises -> _Vec:
     return out^
 
 
+def _vec_of(call: _CallPtr, i: Int, who: String, name: String, mut held: _Lent) raises -> _Vec:
+    """`_vec` of array `i` of the call. The targets a score is formed of are read on the host: the scores are the estimator's
+    attribute `conformity_scores_`, float64 numbers of every row; a lent y comes home for them, once and counted."""
+    var a = _array(call, i, who, name)
+    _brought(a, held)
+    return _vec(a, who, name)
+
+
 def _out_vec(r: ResultArray, who: String, name: String) raises -> _Vec:
     """`conf_vec` of a nested output (`predict_vec`, :148)."""
     if r.rank != 1:
@@ -761,6 +861,20 @@ def _rows_view(bytes: List[UInt8], a: _In, n: Int) -> MemberMatrix:
     return MemberMatrix(Int(bytes.unsafe_ptr()), n, a.cols if a.cols > 0 else 1, a.dtype)
 
 
+def _fold_x(a: _In, whole: MemberMatrix, there: Bool, route: DeviceRoute, rows: List[Int], mut bytes: List[UInt8],
+            mut slot: MemberLeft) raises -> MemberMatrix:
+    """The rows `rows` of a cross conformal fit's X: gathered in a slot from the slot `whole` names (`there`), else on the host
+    (`_take_rows`); `slot` or `bytes` owns them."""
+    if not there:
+        bytes = _take_rows(a, rows)
+        return _rows_view(bytes, a, len(rows))
+    var numbers = List[Int64](capacity=len(rows))
+    for i in range(len(rows)):  # native data loop (the row numbers, in the gather's width)
+        numbers.append(Int64(rows[i]))
+    slot.slot = member_handoff_rows(member_handoff_adopt(route, whole), numbers)
+    return slot.slot.view()
+
+
 # ---------------------------------------------------------------- the estimator a method uses
 
 
@@ -807,10 +921,14 @@ def _fit_clone(s: _StatePtr, call: _CallPtr, who: String) raises:
     var y = _array(call, 1, who, "y_train")
     var made = List[Int]()
     var clone = 0
+    var held = _Lent()
     try:
         var est = _wrapper_estimator(s, made)
         clone = _clone(est)
-        _fit_kw(clone, x.matrix(), y.matrix(), kw)
+        var y_view = MemberMatrix()
+        var x_view = _fit_rows(x, y, clone, held, y_view)
+        _fit_kw(clone, x_view, y_view, kw)
+        _ = len(held.slots) + len(held.home)  # (read through the views above)
     except error:
         member_state_free_made(clone)
         for i in range(len(made)):  # small-loop(a default made for this call)
@@ -848,12 +966,15 @@ def _scr_conformalize(s: _StatePtr, call: _CallPtr) raises:
     _score_kind(s, who)
     var levels = _levels(s, who)
     var est = _conformalize_estimator(s, who)
-    var y = _vec(_array(call, 1, who, "y_conformalize"), who, "y_conformalize")
+    var held = _Lent()
+    var y = _vec_of(call, 1, who, "y_conformalize", held)
     if y.n < 1:
         raise Error("ValueError: " + who + ": y_conformalize must hold at least one row")
     var kw = _keywords(call, _value(call, 0), who, "predict_params", True)
-    var yhat = _out_vec(_call_kw(est, MEMBER_OP_PREDICT, _array(call, 0, who, "X_conformalize").matrix(), kw), who,
-                        "the estimator's predictions")
+    var xa = _array(call, 0, who, "X_conformalize")
+    var x = _model_rows(xa, xa.lent and _model_reads(est, MEMBER_OP_PREDICT), est, held)
+    var yhat = _out_vec(_call_kw(est, MEMBER_OP_PREDICT, x, kw), who, "the estimator's predictions")
+    _ = len(held.slots) + len(held.home)  # (read through the view above)
     _same(yhat.n, y.n, who, "the estimator's predictions", "y_conformalize")
     var m = y.n
     var scores = List[Float64](length=m, fill=0.0)
@@ -950,12 +1071,15 @@ def _scc_conformalize(s: _StatePtr, call: _CallPtr) raises:
     var who = String("SplitConformalClassifier.conformalize")
     var levels = _levels(s, who)
     var est = _conformalize_estimator(s, who)
-    var y = _vec(_array(call, 1, who, "y_conformalize"), who, "y_conformalize")
+    var held = _Lent()
+    var y = _vec_of(call, 1, who, "y_conformalize", held)
     if y.n < 1:
         raise Error("ValueError: " + who + ": y_conformalize must hold at least one row")
     var kw = _keywords(call, _value(call, 0), who, "predict_params", True)
-    var proba = _out_mat(_call_kw(est, MEMBER_OP_PREDICT_PROBA, _array(call, 0, who, "X_conformalize").matrix(), kw),
-                         who, "the estimator's probabilities")
+    var xa = _array(call, 0, who, "X_conformalize")
+    var x = _model_rows(xa, xa.lent and _model_reads(est, MEMBER_OP_PREDICT_PROBA), est, held)
+    var proba = _out_mat(_call_kw(est, MEMBER_OP_PREDICT_PROBA, x, kw), who, "the estimator's probabilities")
+    _ = len(held.slots) + len(held.home)  # (read through the view above)
     _same(proba.n, y.n, who, "the estimator's probabilities", "y_conformalize")
     var classes = _classes(est, who)
     var codes = List[Float64](length=y.n, fill=0.0)
@@ -1123,7 +1247,9 @@ def _ccr_fit_conformalize(s: _StatePtr, call: _CallPtr) raises:
     var xa = _array(call, 0, who, "X")
     if xa.rank != 2:
         raise Error("ValueError: " + who + ": X must be two-dimensional")
+    var held = _Lent()
     var ya = _array(call, 1, who, "y")
+    _brought(ya, held)  # (the residuals are formed of it on the host: `_vec_of`)
     var y = _vec(ya, who, "y")
     _same(y.n, xa.rows, who, "y", "X")
     var n = xa.rows
@@ -1146,26 +1272,41 @@ def _ccr_fit_conformalize(s: _StatePtr, call: _CallPtr) raises:
     var oof = List[Float64](length=n, fill=0.0)
     try:
         var est = _wrapper_estimator(s, made)
+        # (lane w1143) a lent X in one slot, whose folds' rows are gathered there where the model reads them there
+        var there = xa.lent and _model_reads(est, MEMBER_OP_FIT)
+        var x_whole = _model_rows(xa, there, est, held)
+        var route = member_state_find(est)[].plan.route
         for f in range(k):  # driver-loop: over the folds (each fold model's fit runs across the cores inside it)
             var test = fold_rows(table, f)
             var train = complement_rows(wp, n, f, len(test))
             var clone = _clone(est)
             fitted.append(clone)
-            var xt = _take_rows(xa, train)
+            var xt = List[UInt8]()
+            var xt_there = MemberLeft(MemberHandoff())
+            var x_train = _fold_x(xa, x_whole, there, route, train, xt, xt_there)
             var yt = _take_rows(ya, train)
-            _fit_kw(clone, _rows_view(xt, xa, len(train)), _rows_view(yt, ya, len(train)), fit_kw)
+            _fit_kw(clone, x_train, _rows_view(yt, ya, len(train)), fit_kw)
             _ = len(xt)
+            _ = xt_there.slot.given()
             _ = len(yt)
-            var xs = _take_rows(xa, test)
-            var pred = _out_vec(_call_kw(clone, MEMBER_OP_PREDICT, _rows_view(xs, xa, len(test)), predict_kw), who,
-                                "the estimator's predictions")
+            var xs = List[UInt8]()
+            var xs_there = MemberLeft(MemberHandoff())
+            var x_test = _fold_x(xa, x_whole, there, route, test, xs, xs_there)
+            var xs_home = List[Float32]()
+            if there and not _model_reads(clone, MEMBER_OP_PREDICT):
+                xs_home = member_handoff_home(route, x_test)  # (a model whose predictions read host rows: counted)
+                x_test = member_words_view(xs_home, len(test), max(xa.cols, 1))
+            var pred = _out_vec(_call_kw(clone, MEMBER_OP_PREDICT, x_test, predict_kw), who, "the estimator's predictions")
             _ = len(xs)
+            _ = len(xs_home)
+            _ = xs_there.slot.given()
             _same(pred.n, len(test), who, "the estimator's predictions", "the fold's rows")
             scatter_words(_F64Words(unsafe_from_address=pred.address()), test,
                           _F64Words(unsafe_from_address=Int(oof.unsafe_ptr())))
             _ = len(pred.words)
         single = _clone(est)
-        _fit_kw(single, xa.matrix(), ya.matrix(), fit_kw)
+        _fit_kw(single, x_whole, ya.matrix(), fit_kw)
+        _ = len(held.slots) + len(held.home)  # (read through the views above)
     except error:
         for i in range(len(fitted)):  # small-loop(the fold models made so far)
             member_state_free_made(fitted[i])
@@ -1318,8 +1459,9 @@ def _cqr_fit(s: _StatePtr, call: _CallPtr) raises:
             + " construct the wrapper with prefit=False to fit here")
     var c = _level_one(s, who)
     var kw = _keywords(call, _value(call, 0), who, "fit_params", True)
-    var x = _array(call, 0, who, "X_train").matrix()
-    var y = _array(call, 1, who, "y_train").matrix()
+    var xa = _array(call, 0, who, "X_train")
+    var ya = _array(call, 1, who, "y_train")
+    var held = _Lent()
     var fitted = List[Int]()
     var made = List[Int]()
     try:
@@ -1327,7 +1469,13 @@ def _cqr_fit(s: _StatePtr, call: _CallPtr) raises:
             for j in range(3):  # driver-loop: over the three quantile models (each fit runs across the cores inside it)
                 var clone = _clone(s[].given[j])
                 fitted.append(clone)
-                _fit_kw(clone, x, y, kw)
+                if not (_model_reads(clone, MEMBER_OP_FIT) and _fit_reads_y(clone)):
+                    _brought(xa, held)  # (a model of the three that reads host rows: they come home once, for all)
+                    _brought(ya, held)
+            var y = MemberMatrix()
+            var x = _fit_rows(xa, ya, fitted[0], held, y)
+            for j in range(3):  # driver-loop: over the three quantile models (each fit runs across the cores inside it)
+                _fit_kw(fitted[j], x, y, kw)
         else:
             var est = _wrapper_estimator(s, made)
             var entry = member_state_find(est)
@@ -1336,11 +1484,14 @@ def _cqr_fit(s: _StatePtr, call: _CallPtr) raises:
                     + " level the wrapper can set (mojolearn.QuantileRegressor), got " + entry[].record.name
                     + "; or pass a list of three estimators [lower, upper, median]")
             var levels = cqr_quantile_levels(c)
+            var y = MemberMatrix()
+            var x = _fit_rows(xa, ya, est, held, y)  # (the three models are the estimator at other levels)
             for j in range(3):  # driver-loop: over the three quantile models (each fit runs across the cores inside it)
                 var level = levels[0] if j == 0 else (levels[1] if j == 1 else 0.5)
                 var clone = _clone_with(est, String("quantile"), SchemaValue(SCHEMA_VALUE_FLOAT, level, String("")))
                 fitted.append(clone)
                 _fit_kw(clone, x, y, kw)
+        _ = len(held.slots) + len(held.home)  # (read through the views above)
     except error:
         for i in range(len(fitted)):  # small-loop(the models made so far)
             member_state_free_made(fitted[i])
@@ -1371,12 +1522,17 @@ def _cqr_conformalize(s: _StatePtr, call: _CallPtr) raises:
         _replace_ests(s, s[].given.copy(), False)  # the construction's copies stay owned by `given`
     _cqr_models(s, who)
     var kw = _keywords(call, _value(call, 0), who, "predict_params", True)
-    var y = _vec(_array(call, 1, who, "y_conformalize"), who, "y_conformalize")
+    var held = _Lent()
+    var y = _vec_of(call, 1, who, "y_conformalize", held)
     if y.n < 1:
         raise Error("ValueError: " + who + ": y_conformalize must hold at least one row")
-    var x = _array(call, 0, who, "X_conformalize").matrix()
+    var xa = _array(call, 0, who, "X_conformalize")
+    var there = (xa.lent and _model_reads(s[].ests_[0], MEMBER_OP_PREDICT)
+                 and _model_reads(s[].ests_[1], MEMBER_OP_PREDICT))
+    var x = _model_rows(xa, there, s[].ests_[0], held)
     var lo = _out_vec(_call_kw(s[].ests_[0], MEMBER_OP_PREDICT, x, kw), who, "the estimator's predictions")
     var hi = _out_vec(_call_kw(s[].ests_[1], MEMBER_OP_PREDICT, x, kw), who, "the estimator's predictions")
+    _ = len(held.slots) + len(held.home)  # (read through the view above)
     _same(lo.n, y.n, who, "the lower model's predictions", "y_conformalize")
     _same(hi.n, y.n, who, "the upper model's predictions", "y_conformalize")
     var m = y.n
@@ -1830,6 +1986,8 @@ def _conformal_member(operation: Int, address: Int) raises -> Int:
             can |= _rows_together(held)
             if member_handoff_route(call[].route) and _reads_handoff(held):
                 can |= MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_X_QUERY  # (lane w833: `_rows`)
+            if member_handoff_route(call[].route) and _takes_lent(held):
+                can |= MEMBER_DEVICE_X_FIT  # (lane w1143: the arrays of its two fitting methods, `_model_rows`)
         return can
     if operation == MEMBER_OP_NEW:
         call[].state = _new(call)
