@@ -406,6 +406,38 @@ def _launch_grid_solve[TPB: Int, NU: Bool](
     )
 
 
+#: FAST on Apple: the working set is solved by one block whose folds are warp butterflies, of the smallest power of two
+#: of threads that holds it, and of 512 threads by 2 or 4 rows once it is wider than that (`svm/impl/fast_block_solve.mojo`,
+#: whose docstring has the measurements that made it the default on 2026-09-25 and the reason for 512). The grid solve
+#: replaced it (d27b22d74b, 2d6be18c17) with no measurement on Apple; back as the default (lane w1141).
+#: `-D MOJOLEARN_SVM_FAST_BLOCK_SOLVE_OFF` is the grid solve, the B arm of the A/B still owed (docs/apple-fast/EXPERIMENTS.md).
+#: NVIDIA and AMD `fast` keep the grid: the warp folds were slower there (H100, block_argext_lane0: 1,700 ms against 783).
+comptime SVM_FAST_BLOCK_SOLVE = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU and not is_defined[
+    "MOJOLEARN_SVM_FAST_BLOCK_SOLVE_OFF"
+]()
+
+
+@always_inline
+def _fast_block_solve_arm(
+    ctx: DeviceContext,
+    mut y: DeviceBuffer[DType.float32],
+    mut alpha: DeviceBuffer[DType.float32],
+    n_ws: Int,
+    mut delta_alpha: DeviceBuffer[DType.float32],
+    mut f: DeviceBuffer[DType.float32],
+    mut kernel_tile: DeviceBuffer[DType.float32],
+    mut ws_idx: DeviceBuffer[DType.int32],
+    mut C_vec: DeviceBuffer[DType.float32],
+    eps: Float32,
+    mut return_buff: DeviceBuffer[DType.float32],
+    max_iter: Int,
+) raises:
+    """`fast_block_solve` with the same arguments, named only inside the fast branch (as `_fast_update_f_arm`)."""
+    comptime if SVM_FAST_BLOCK_SOLVE:
+        from svm.impl.fast_block_solve import fast_block_solve
+        fast_block_solve(ctx, y, alpha, n_ws, delta_alpha, f, kernel_tile, ws_idx, C_vec, eps, return_buff, max_iter)
+
+
 def launch_block_solve[NU: Bool](
     ctx: DeviceContext,
     threads: Int,
@@ -432,6 +464,12 @@ def launch_block_solve[NU: Bool](
             "svm launch_block_solve: n_ws=" + String(n_ws) + " outside 1.."
             + String(SMO_GRID_WS_MAX)
         )
+    comptime if SVM_FAST_BLOCK_SOLVE and not NU:
+        # one compare a launch: every fit's own width; another width that a check asks for is the grid's
+        if threads == _block_solve_threads_for(n_ws, 0):
+            _fast_block_solve_arm(ctx, y, alpha, n_ws, delta_alpha, f, kernel_tile, ws_idx, C_vec, eps, return_buff,
+                                  max_iter)
+            return
     var blocks = (n_ws + threads - 1) // threads
     if threads == 64:
         _launch_grid_solve[64, NU](

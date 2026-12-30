@@ -1,0 +1,12 @@
+diff --git a/core/member_set_run.mojo b/core/member_set_run.mojo
+--- a/core/member_set_run.mojo
++++ b/core/member_set_run.mojo
+@@ -1292,7 +1292,7 @@
+     var first = member_set_first_failure(run)
+     if first >= 0:
+         var words = run.errors[first].copy()
+-        member_set_refused_notices(run, first)
++        # SABOTAGE w1141-refused-member-warnings-dropped: the members before the refused one go unheard
+         member_set_run_release(run)
+         failed_at = first
+         raise Error(words)

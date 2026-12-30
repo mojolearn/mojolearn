@@ -3078,6 +3078,17 @@ function _warn_notices(@nospecialize(m::Estimator))
     return _emit_notices(found)
 end
 
+# A refused fit: the warnings its members gave before the refusal (the state's mask carries MOJOLEARN_CALL_NOTICES while
+# it holds some), raised before the refusal is. The refusal path only.
+function _warn_refused(@nospecialize(m::Estimator))
+    _has(m.mask, _CAN_NOTICES) || return nothing
+    mask = Ref{Int64}(0)
+    rc = ccall(_fp_member_capabilities[], Int64, (Int64, Int64, Ptr{Int64}, Ptr{Int64}, Ptr{Int64}),
+               m.family, m.handle, mask, C_NULL, C_NULL)
+    rc == 0 && mask[] & _CALL_NOTICES != 0 && _warn_notices(m)
+    return nothing
+end
+
 # The warnings read (text, category word), raised as Julia warnings after the core calls (outside every lock).
 function _emit_notices(found::Vector{Tuple{String,Int64}})
     for (text, cat) in found
@@ -3107,6 +3118,19 @@ function _result_notices(r::Int64)
         i += 1
     end
     return found
+end
+
+# The warnings a function gave before the refusal this thread holds (cross_val_score's fits): the refusal's RESULT carries
+# them (mojolearn_core_last_error_result). Read right after `_core_error`, in the same task; the refusal path only.
+function _refused_notices()
+    r = Ref{Int64}(0)
+    asked = ccall(_fp_core_last_error_result[], Int64, (Ptr{Int64},), r)
+    (asked != 0 || r[] == 0) && return Tuple{String,Int64}[]
+    try
+        return _result_notices(r[])
+    finally
+        ccall(_fp_result_free[], Int64, (Int64,), r[])
+    end
 end
 
 # ---- calls (predict, transform, predict_proba, score, ...)
@@ -3339,7 +3363,16 @@ function _member_call(m, h, op::Int64, flags::Int64, xa, ya, wa, kw::_Named, blk
             # lane predict-cache: a fit, a partial step, any other op or a call with a query word may change a state:
             # the kept presented forms go stale (`_kept_form`); a plain call pays two compares
             _plain_call(op, flags) || _own_changed!(m)
-            noticed[] = _noticed_rc("call_named", rc)
+            if rc == 0 || rc == _NOTICED || !(op == _OP_FIT || op == _OP_PARTIAL_FIT)
+                noticed[] = _noticed_rc("call_named", rc)
+            else
+                try
+                    _check("call_named", rc)  # (the refusal's words are read before any other core call)
+                catch
+                    _warn_refused(m)
+                    rethrow()
+                end
+            end
         end
     end
     r = result[]
@@ -4509,6 +4542,7 @@ function _function_call(f::_Function, @nospecialize(arrays::NamedTuple), @nospec
     outputs = Vector{Any}(nothing, no)
     extra_names, extra_vals = String[], Any[]  # (wave 2: the RESULT's fields no output names, by their own names)
     notes = Tuple{String,Int64}[]      # the RESULT's warnings (ABI 11), raised after the call
+    refused = nothing                  # the call's refusal, thrown after the call
     # (one call of a function at a time per process unless it is MOJOLEARN_GIL_FREE: the core's process lock, taken in
     # function_run; the sizing call reads no data and takes none)
     let
@@ -4566,9 +4600,17 @@ function _function_call(f::_Function, @nospecialize(arrays::NamedTuple), @nospec
                     # (lane predict-cache: a function may fit or change the models it is given: the kept presented
                     # forms go stale, `_kept_form`)
                     _state_may_change()
-                    _check("function_call", rc)
+                    if rc != 0
+                        refused = _core_error("function_call", rc)  # (read before any other core call)
+                        append!(notes, _refused_notices())
+                    end
                 end
             end end
+        end
+        if refused !== nothing
+            # what the function warned of before its refusal, then the refusal, as in Python
+            isempty(notes) || _emit_notices(notes)
+            throw(refused)
         end
         try
             r = result[]

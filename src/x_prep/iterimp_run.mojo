@@ -1428,6 +1428,15 @@ def _member_put[R: IterImpRunner](mut runner: R, work_on: Bool, bounds: List[Flo
     return (h2, qx)
 
 
+def _step_refused(plan: MemberPlan, state: Int, mut fit: IterImpMemberFit):
+    """The warnings a step's fit gave before it refused (a meta-estimator's, whose own members warned), after those of the
+    steps before it, which `fit.notices` holds. The refusal path only, before the state goes. Never raises."""
+    try:
+        member_notices_take(plan, state, fit.notices)
+    except:
+        pass  # (the fit's refusal stands)
+
+
 @always_inline
 def _member_fit_put[R: IterImpRunner](mut runner: R, work_on: Bool, bounds: List[Float64], member: IterImpMember,
                                       plan: MemberPlan, mut fit: IterImpMemberFit, gathered: _Gathered, xt: Int,
@@ -1442,7 +1451,11 @@ def _member_fit_put[R: IterImpRunner](mut runner: R, work_on: Bool, bounds: List
     call.x = MemberMatrix(a + 4 * gathered.go, gathered.mob, nc)
     call.y = MemberMatrix(a + 4 * gathered.gy, gathered.mob, 1)
     member_fit_own(plan, call)  # lane nested-meta P3 a4: the estimator's own fit words and lent words
-    _ = runner.member(plan, MEMBER_OP_FIT, call)
+    try:
+        _ = runner.member(plan, MEMBER_OP_FIT, call)
+    except error:
+        _step_refused(plan, call.state, fit)
+        raise error^
     if member.borrows:
         member_own(plan, call.state)  # THE LIFETIME RULE: the arena goes at the step's end
     member_notices_take(plan, call.state, fit.notices)
@@ -1574,7 +1587,11 @@ def _member_step[R: IterImpRunner](mut runner: R, work_on: Bool, bounds: List[Fl
     call.x = MemberMatrix(a + 4 * gathered.go, gathered.mob, nc)
     call.y = MemberMatrix(Int(codes.unsafe_ptr()), gathered.mob, 1, MEMBER_I32)
     member_fit_own(step_plan, call)  # lane nested-meta P3 a4: the estimator's own fit words and lent words
-    _ = runner.member(step_plan, MEMBER_OP_FIT, call)
+    try:
+        _ = runner.member(step_plan, MEMBER_OP_FIT, call)
+    except error:
+        _step_refused(step_plan, call.state, fit)
+        raise error^
     if member.borrows:
         member_own(step_plan, call.state)  # THE LIFETIME RULE: the codes and the arena go at the step's end
     _ = len(codes)  # the codes the fit read stay alive past it (and past the own copy above)

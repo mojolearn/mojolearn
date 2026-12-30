@@ -1,0 +1,12 @@
+diff --git a/x_prep/meta_iterimp_owner.mojo b/x_prep/meta_iterimp_owner.mojo
+--- a/x_prep/meta_iterimp_owner.mojo
++++ b/x_prep/meta_iterimp_owner.mojo
+@@ -579,7 +579,7 @@
+     try:
+         _ = member_call(slot[].inner_plan.member, MEMBER_OP_FIT, run)
+     except error:
+-        swap(slot[].notices, box.fit.notices)  # the warnings of the steps up to the refusal (`_export`)
++        # SABOTAGE w1141-refused-imputer-warnings-dropped: the steps' warnings go with their states
+         var made = box.member.copy()  # a copy: `box.fit` is borrowed mutably beside it (the door's `run_member`)
+         iterimp_member_free(made, box.fit)  # the step states made so far (none after the RUN's own cleanup)
+         box.out.free()

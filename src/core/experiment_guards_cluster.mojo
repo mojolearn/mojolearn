@@ -707,6 +707,8 @@ def _check_configuration() -> Bool:
     # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_XN_OLD_ITEMS.patch
     comptime assert not is_defined["MOJOLEARN_XN_OLD_ITEMS"](), "removed 2026-12-02 (lane owed-deletions, e148ad19ff): XN_OLD_ITEMS was a run-time switch with no A/B recorded in four weeks; the tiled, resident and fused x_neighbors forms are the only forms; the default path is unchanged (no bits change); code recoverable at 3758b6481a; see docs/TOMBSTONES.md"
     # ---- end lane owed-deletions
+    # Restore: git apply experiments/removed/MOJOLEARN_XN_FAST_SCHI2_HOST_DRAW.patch
+    comptime assert not is_defined["MOJOLEARN_XN_FAST_SCHI2_HOST_DRAW"](), "removed 2026-12-30 (lane/w1141): XN_FAST_SCHI2_HOST_DRAW (the host draw of the fast SkewedChi2Sampler fit, superseded by the device draw 5a2b5cecb9) is gone; code at e6c60c09af^; restore: experiments/removed/MOJOLEARN_XN_FAST_SCHI2_HOST_DRAW.patch"
     return True
 
 

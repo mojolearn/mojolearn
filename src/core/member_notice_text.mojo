@@ -26,7 +26,7 @@ capi/mojolearn_estimators.h.
 ONE COPY: the Python PACK still holds its own copy of these words (bindings/ is not edited before the Python pass,
 AGENTS.md "The order"); the Python pass deletes it and raises these texts (REMOVAL OWED, recorded in the lane's
 RESULT). A text a code cannot give from its triple alone (MEMBER_NOTICE_SCORE_FAILED: the failure's words live in
-the search result's `score_failed` list) says where its words are.
+the search result's `score_failed` list) says scikit-learn's first sentence.
 
 Cost: once per notices read, a handful of notices per fitted state; nothing per row. Serial by nature. No state.
 """
@@ -252,9 +252,10 @@ def _notice_texts(words: List[Float64], outlier_reprs: List[String], estimator: 
             found.add(MEMBER_NOTICE_CATEGORY_USER, member_bag_bootstrap_warning(a != 0.0))
         elif code == MEMBER_NOTICE_SCORE_FAILED:
             # scikit-learn's "Scoring failed. ..." UserWarning carries the failure's own words, kept in the search
-            # result's `score_failed` list at index a (core/msel_search_run.mojo); the triple alone does not hold them
-            found.add(MEMBER_NOTICE_CATEGORY_USER, "Scoring failed: the words of this failure are entry "
-                + String(Int(a)) + " of the search result's score_failed field")
+            # result's `score_failed` list at index a (core/msel_search_run.mojo); the triple alone does not hold them: a
+            # search inside another meta-estimator, whose warnings travel as triples, says the first sentence alone
+            found.add(MEMBER_NOTICE_CATEGORY_USER, String("Scoring failed. The score on this train-test partition for "
+                + "these parameters will be set to error_score."))
         elif code == MEMBER_NOTICE_UMAP_INIT:
             found.add(MEMBER_NOTICE_CATEGORY_USER, umap_init_fallback_words(Int(a), Int(b)))
         elif code == MEMBER_NOTICE_UMAP_NEIGHBORS:
@@ -469,16 +470,18 @@ def member_notices_render_named(plan: MemberPlan, state: Int, record: MemberSche
     notice; the reprs only when such a notice is held."""
     var words = List[Float64]()
     member_notices_take(plan, state, words)
-    var reprs = List[String]()
-    for i in range(len(words) // MEMBER_NOTICE_WORDS):  # small-loop(a state's notices: a few)
-        if Int(words[MEMBER_NOTICE_WORDS * i]) == MEMBER_NOTICE_RADIUS_OUTLIER:
-            reprs = outlier_label_reprs(record, max(len(record.labels), 1))
-            break
-    var estimator = String("the estimator")
-    if record.name == "CalibratedClassifierCV" and len(record.nested_index) == 1 and record.nested_index[0] >= 0:
-        estimator = schema_estimator_ref(record.nested_index[0])[].name.copy()
-    var found = _notice_texts(words, reprs, estimator)
-    if record.name == "TunedThresholdClassifierCV" and record.fitted:
+    return member_notice_words_told(words, record)
+
+
+def member_notice_beside(record: MemberSchemaRecord) -> Bool:
+    """Whether the state's last fit warns of something its notice words do not hold (`member_notice_words_told`)."""
+    return record.fitted and record.name == "TunedThresholdClassifierCV"
+
+
+def member_notice_words_told(words: List[Float64], record: MemberSchemaRecord) raises -> MemberNoticeTexts:
+    """`member_notices_render_named` for a caller that has read the state's notice words."""
+    var found = member_notice_texts_named(words, record)
+    if member_notice_beside(record):
         # audit w1073a: its make_scorer's own warning, which each threshold's score raises
         for i in range(len(record.keys)):  # small-loop(the state's named values)
             if record.keys[i] == "scoring" and record.values[i].kind == SCHEMA_VALUE_ESTIMATOR and len(
@@ -487,3 +490,18 @@ def member_notices_render_named(plan: MemberPlan, state: Int, record: MemberSche
                 if ignored.byte_length() > 0:
                     found.add(MEMBER_NOTICE_CATEGORY_USER, ignored^)
     return found^
+
+
+def member_notice_texts_named(words: List[Float64], record: MemberSchemaRecord) raises -> MemberNoticeTexts:
+    """`member_notice_texts` of a state with its record: the words that name a value of the state, or its estimator, read
+    it there. Shared by the notices of a fit that returned (`member_notices_render_named`) and of one that refused
+    (core/member_state_ops.mojo `_refused_notices`)."""
+    var reprs = List[String]()
+    for i in range(len(words) // MEMBER_NOTICE_WORDS):  # small-loop(a state's notices: a few)
+        if Int(words[MEMBER_NOTICE_WORDS * i]) == MEMBER_NOTICE_RADIUS_OUTLIER:
+            reprs = outlier_label_reprs(record, max(len(record.labels), 1))
+            break
+    var estimator = String("the estimator")
+    if record.name == "CalibratedClassifierCV" and len(record.nested_index) == 1 and record.nested_index[0] >= 0:
+        estimator = schema_estimator_ref(record.nested_index[0])[].name.copy()
+    return _notice_texts(words, reprs, estimator)

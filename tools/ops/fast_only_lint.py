@@ -167,7 +167,7 @@ CONDITIONS = [
     *_derived("RESAMPLE_FAST_APPLE", "resample/fast_apple_switch.mojo", "resample/fast_apple.mojo"),
     *_derived("RESAMPLE_FAST_PERM_SELECT", "resample/estimator.mojo"),
     *_derived("CD_FAST_GRAM", "solver/impl/cd.mojo"),
-    *_derived("SVM_FUSED_UPDATE_F", "svm/impl/smosolver.mojo"),
+    *_derived("SVM_FUSED_UPDATE_F SVM_FAST_BLOCK_SOLVE", "svm/impl/smosolver.mojo"),
     *_derived("ANN_FAST_APPLE FAST_KNN_BIGD CAGRA_FAST_IVFG", "x_ann/fast_env.mojo"),
     *_derived("BISECT_FAST_ZEROCOPY", "x_cluster/bisect_fast_gate.mojo", "x_cluster/bisect_fast.mojo"),
     *_derived("MEANSHIFT_FAST_GRID", "x_cluster/meanshift_fast_gate.mojo", "x_cluster/meanshift_fast.mojo"),

@@ -5896,7 +5896,24 @@ private:
         // lane predict-cache: call_into's MOJOLEARN_CALL_CHECK_DST is no such word, it marked every call_into stale)
         if ((!kept && (flags & ~MOJOLEARN_CALL_CHECK_DST) != 0) || !detail::plain_query_op(op) ||
             rc == MOJOLEARN_FORM_STALE) own_changed();
-        detail::check(noticed(rc, flags), "call");
+        if (!fitting || noticed(rc, flags) == 0) {
+            detail::check(noticed(rc, flags), "call");
+            return;
+        }
+        // a refused fit: the refusal's text is read first (check), then the warnings its members gave before it are
+        // kept (warnings()): the state's mask carries MOJOLEARN_CALL_NOTICES while it holds some
+        try {
+            detail::check(rc, "call");
+        } catch (...) {
+            std::int64_t mask = 0;
+            warnings_.clear();
+            if (mojolearn_member_capabilities(family_, state_, &mask, nullptr, nullptr) == 0 &&
+                (mask & MOJOLEARN_CALL_NOTICES) != 0) {
+                read_notices();
+                report_warnings();  // (and given to the warning handler, as a fit's that returned)
+            }
+            throw;
+        }
     }
 
     /// ONE CALL into one output buffer for every rows method (lane behind-c-a, E1; deleted: mojolearn_member_call for a
@@ -6692,7 +6709,20 @@ private:
             numbers.data(), static_cast<std::int64_t>(n), &kept.handle);
         // (a function may fit or change the estimators it is given: the kept presented forms go stale; call_form)
         state_may_change();
-        check(rc, "function_call");
+        if (rc != 0) {
+            // the warnings it gave before its refusal are the refusal's (mojolearn_core_last_error_result): given to the
+            // warning handler, then the refusal is thrown
+            const Error why = core_error(rc, "function_call");
+            std::vector<Warning> given_before;
+            {
+                ResultGuard refusal;
+                if (mojolearn_core_last_error_result(&refusal.handle) == 0 && refusal.handle != 0) {
+                    read_result_notices(refusal.handle, given_before);
+                }
+            }
+            report(given_before);
+            throw why;
+        }
         std::size_t scalar = 0;
         for (std::size_t k = 0; k < n; ++k) {
             Outputs::Entry &e = result.entries_[k];

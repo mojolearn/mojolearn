@@ -1,0 +1,12 @@
+diff --git a/model_selection/msel_cv_entry.mojo b/model_selection/msel_cv_entry.mojo
+--- a/model_selection/msel_cv_entry.mojo
++++ b/model_selection/msel_cv_entry.mojo
+@@ -836,7 +836,7 @@
+     (core/refusal_fields.mojo `refusal_notices`), for the tool's caller has no state to read them from: the tool's `own`
+     first ones, then its carrier's, unless `notices` holds these already. scikit-learn's tools warn as they fit, so a
+     caller there has seen them when the exception comes."""
+-    if len(notices) == own:
++    if own < 0:  # SABOTAGE w1141-refused-function-warnings-dropped: a refused tool's fits go unheard
+         _carrier_told(handle, notices, categories)
+     _free(handle)
+     return Error(String(error) + refusal_notices(notices, categories))

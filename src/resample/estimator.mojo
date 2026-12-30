@@ -271,26 +271,9 @@ comptime RESAMPLE_FAST_PERM_SELECT = RESAMPLE_FAST_APPLE
 #: the FAST + Apple default since then (the old -D name is harmless).
 # TOMBSTONE: MOJOLEARN_CV_FAST_TRUST_FOLDS_OFF (old path, superseded by the FAST+Apple default) deleted 2026-11-15 by lane/expdel-02-decomposition-series; code recoverable at 8258512ade.
 # Restore: git apply experiments/removed/MOJOLEARN_CV_FAST_TRUST_FOLDS_OFF.patch; record in docs/TOMBSTONES.md.
-comptime CV_FAST_TRUST_FOLDS = RESAMPLE_FAST_APPLE
-
-
-def resample_fast_defines() -> Int:
-    """The FAST + Apple candidate defines this build was compiled with, as a
-    bit mask (0 on every IDENTICAL and every non-Apple build): 1 RANK_SORT (deleted),
-    2 ONE_FOLD (deleted), 4 PERM_SELECT, 32 CV_SLICE (deleted), 64 CV_TRUST_FOLDS, 128
-    GATHER_NARROW (8 and 16 were
-    the old branch's IDX_BULK and GATHER, not ported). Read by the
-    `resample_fast_defines` binding; python/mojolearn/model_selection.py
-    switches on it instead of an environment variable."""
-    var m = 0
-    # bit 1 (RESAMPLE_FAST_RANK_SORT) is always 0 since its deletion (2026-10-09)
-    # bit 2 (RESAMPLE_FAST_ONE_FOLD) is always 0 since its deletion (2026-10-09)
-    comptime if RESAMPLE_FAST_PERM_SELECT:
-        m |= 4
-    # bit 32 (CV_FAST_SLICE) is always 0 since its deletion (2026-11-23, lane mf-msel5b)
-    comptime if CV_FAST_TRUST_FOLDS:
-        m |= 64
-    return m
+# (Lane w1141, 2026-12-30: comptime CV_FAST_TRUST_FOLDS and `resample_fast_defines`, the mask the old package's
+# model_selection.py read, removed; nothing read them. The passes they skipped went with that package: the default folds
+# are made and used in the search RUN, model_selection/msel_search_run.mojo.)
 
 
 # ===========================================================================

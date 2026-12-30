@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """xtrees/seam_ada_fit.mojo IN A SPLIT BUILD (lane untangle3, 2026-12-09; staged over it by tools/ops/capi_split.py,
 overlay "xtrees/seam_ada_fit.mojo", for the front and every unit): the same name, one call of the trees unit
-(capi/split/unit_trees.mojo answers SEAM_META_ADA_FIT with the direct call `result[] = ada_fit_run(plan[])`) with the
+(capi/split/unit_trees.mojo answers SEAM_META_ADA_FIT with the direct call `ada_fit_into(plan[], result[])`) with the
 caller's AdaFitPlan and AdaFitResult BY ADDRESS. Once per AdaBoost fit (the single form's note); the rounds loop runs in
 the unit. Imports no trees module: the caller holds both values and names them again after the call."""
 from core.split_unit import split_unit_seam

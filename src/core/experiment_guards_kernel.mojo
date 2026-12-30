@@ -146,6 +146,8 @@ def _check_configuration() -> Bool:
     comptime assert not is_defined["MOJOLEARN_SVM_RBF_EPILOGUE_1D"](), "removed 2026-11-15 (lane/expdel2-20-linear): SVM_RBF_EPILOGUE_1D (opt-in arm, no A/B recorded) is gone; the default is kept; code at 58cc0078e2; restore: experiments/removed/MOJOLEARN_SVM_RBF_EPILOGUE_1D.patch"
     # Restore: git apply experiments/removed/MOJOLEARN_SVM_SCHED_RARY_TREE.patch
     comptime assert not is_defined["MOJOLEARN_SVM_SCHED_RARY_TREE"](), "removed 2026-12-30 (lane/w1136): SVM_SCHED_RARY_TREE (slower than both binary trees, NVIDIA H200, 2026-09-11) is gone; code at e997f59ff1^; restore: experiments/removed/MOJOLEARN_SVM_SCHED_RARY_TREE.patch"
+    # Restore: git apply experiments/removed/MOJOLEARN_SVM_SCHED_WARP_LANE0.patch
+    comptime assert not (is_defined["MOJOLEARN_SVM_SCHED_WARP_LANE0"]() or is_defined["MOJOLEARN_SVM_SCHED_WARP"]() or is_defined["MOJOLEARN_SVM_SCHED_FUSED_TREE"]() or is_defined["MOJOLEARN_SVM_SCHED_TREE"]()), "removed 2026-12-30 (lane/w1141): SVM_SCHED_WARP_LANE0, _WARP, _FUSED_TREE and _TREE (the one-block schedules of the SVC block solve, superseded by the grid solve and, for fast on Apple, by svm/impl/fast_block_solve.mojo) are gone; restore: experiments/removed/MOJOLEARN_SVM_SCHED_WARP_LANE0.patch"
     # ---- lane ab-prep-classical (2026-11-23): owed arms closed without a run (plumbing, rule 2026-11-22)
     # MOJOLEARN_IDN_QUERY_X_HELD_OFF: its 2026-11-15 refusal was removed in core/six_lane_experiment_guards.mojo (restored owed arm); the arm is now deleted and refused here.
     # TOMBSTONE: MOJOLEARN_IDN_QUERY_X_HELD_OFF (removed without measurement: plumbing, rule 2026-11-22) deleted 2026-11-23 by lane/ab-prep-classical; code recoverable at 4d76a9e16e.

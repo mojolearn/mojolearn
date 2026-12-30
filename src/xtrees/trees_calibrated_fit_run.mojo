@@ -114,7 +114,7 @@ from core.member_class_weight import member_cw_subset
 from core.member_notices import member_lacking_warning, MEMBER_LACKING_STRATIFY
 from core.member_set_run import (
     MemberSetRun, member_set_prepare, member_set_fit_free, member_set_turn, member_set_first_failure,
-    member_set_run_release, MEMBER_SET_WORKER, member_slot_drawn,
+    member_set_refused_notices, member_set_run_release, MEMBER_SET_WORKER, member_slot_drawn,
 )
 from core.member_device_io import member_handoff_free, member_x_word  # lane w1132b: X in a hand-off slot
 # TOMBSTONE: MOJOLEARN_CALIB_FAST_HOST_FOLDS (NOISE: NV L40S 4 cells, median 1.00, 0.97..1.04) deleted 2026-11-24 by lane/ab-outcome-3 (o3-trees); code recoverable at c23cb55fda.
@@ -289,8 +289,11 @@ struct CalFitOut(Movable):
     var scores: List[Float64]
     var final_first: Int
     var final_count: Int
+    # The fold being scored (-1 before the first, the fold count after the last): how far a refused RUN had come.
+    var scored: Int
 
     def __init__(out self):
+        self.scored = -1
         self.isotonic = List[Bool]()
         self.a = List[Float64]()
         self.b = List[Float64]()
@@ -829,6 +832,7 @@ def calibrated_fit_scores_run(glue: EntryRef, mut run: MemberSetRun, plan: CalFi
     if not plan.ensemble:
         res.scores = List[Float64](length=n * c, fill=0.0)
     for f in range(folds):  # driver-loop: over the cv folds, in fold order (serial by rule: module note)
+        res.scored = f
         res.first.append(res.calibrators())
         res.count.append(0)
         var te = plan.test_rows[f]
@@ -874,6 +878,7 @@ def calibrated_fit_scores_run(glue: EntryRef, mut run: MemberSetRun, plan: CalFi
             _ = xt_scatter(glue, Int(res.scores.unsafe_ptr()), Int(s32.unsafe_ptr()), te, n, c, nte, c, 0)
             _ = len(s32)
         _ = len(s)
+    res.scored = folds
     if not plan.ensemble:
         res.final_first = res.calibrators()
         var w_all = cal_weights_wide(glue, plan.weights, n, 0, 0)
@@ -935,10 +940,12 @@ def calibrated_fit_run(glue: EntryRef, mut run: MemberSetRun, mut plan: CalFitPl
         except error:
             plan.failed_fold = f
             plan.failed_scoring = True
+            member_set_refused_notices(run, f)
             member_set_run_release(run)
             raise error^
     if first >= 0:
         plan.failed_fold = first
+        member_set_refused_notices(run, first)
         member_set_run_release(run)
         return CAL_FIT_FAILED
     calibrated_fit_scores_run(glue, run, plan, res)

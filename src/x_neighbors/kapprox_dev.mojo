@@ -3,9 +3,8 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """lane/apple-fast-kapprox: the KernelPCA resident switch (GPU binding).
 
-FAST + Apple default for the validated RBF top-k route. Any other vendor or numeric mode
-answers 0, and the Python layer asks the binding's constant before taking
-that path, so IDENTICAL runs main's code. The chi2 samplers' device ops
+FAST + Apple default for the validated RBF top-k route, read once per construction by
+cluster/member_route_rows_fam2d.mojo `fam2d_route_words`; False in every identical build. The chi2 samplers' device ops
 (`-D MOJOLEARN_KAPPROX_DEVICE`) and SparseRandomProjection's one-launch draw
 (`-D MOJOLEARN_SPARSE_RP_DEVICE`) were DROPPED-quality; their code is on
 lane/apple-fast-kapprox @ 10d5a7970.
@@ -28,11 +27,3 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST
 # lane fast-2-classical (2026-12-02): `or CF_XN_KPCA_RESIDENT` opens this Apple-measured route on the NVIDIA and AMD fast set
 # (fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
 comptime XN_KPCA_RESIDENT = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_XN_KPCA_RESIDENT
-
-
-def kpca_resident() -> Int:
-    """1 when KernelPCA.fit takes the resident kit route. The binding
-    (`bindings/_mojolearn_x_neighbors.mojo`) hands it to Python."""
-    comptime if XN_KPCA_RESIDENT:
-        return 1
-    return 0

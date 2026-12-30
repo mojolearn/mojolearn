@@ -23,7 +23,7 @@ comptime XN_FAST_ACHI2_DEVSCAN = _KFEAT_FAST_APPLE
 comptime XN_FAST_SCHI2_MOJO_MT = _KFEAT_FAST_APPLE
 # SCHI2_LAZYW: DEFAULT (with SCHI2_MOJO_MT):
 # skewed-chi2 taxi 1.8 -> 0.4 ms, istella 2.1 -> 0.9 ms, w2-w3kf-xn-q PASS
-# (M3, ea6b2035e). See `kfeat_schi2_draw`.
+# (M3, ea6b2035e). Its transform half (`kfeat_schi2_transform`) is the live route; every fit is the device draw.
 # TOMBSTONE: MOJOLEARN_XN_FAST_SCHI2_LAZYW_OFF (old path, superseded by the FAST+Apple default) deleted 2026-11-15 by lane/expdel-01-cluster; code recoverable at 4cb9cbfa18.
 # Restore: git apply experiments/removed/MOJOLEARN_XN_FAST_SCHI2_LAZYW_OFF.patch; record in docs/TOMBSTONES.md.
 comptime XN_FAST_SCHI2_LAZYW = XN_FAST_SCHI2_MOJO_MT

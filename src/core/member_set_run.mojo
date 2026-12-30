@@ -53,6 +53,7 @@ from core.member_device_io import (  # lane w1073: X in a hand-off slot (`member
     member_word_view,
 )
 from core.member_csr_x import member_csr_mark, member_laid_view
+from core.member_notices import member_notices_take  # `member_set_refused_notices`
 from core.step_words import StepWords
 
 #: Words below which a gather is not split (a task costs more than the
@@ -165,7 +166,7 @@ struct MemberSetRun(Movable):
     var part_x: List[List[Float32]]
     var part_y: List[List[Int32]]
     var part_w: List[List[Float32]]
-    # Per member, the fit notices PACK took from its state (empty: none).
+    # Per member, its fit notices when the set is refused (`member_set_refused_notices`; empty: none).
     var notices: List[List[Float64]]
     # THE PER-UNIT COVER RULE (lane mf-cal, 2026-11-23; mf-cal2: the caller
     # reads the classes; default False): a caller whose units are
@@ -862,6 +863,12 @@ def _member_set_unit(address: Int, u: Int, alone: Bool) raises:
     finally:
         if not done:
             run[].seconds[u] = Float64(perf_counter_ns() - started) / 1e9
+            # the warnings the refused fit raised before its refusal (a meta-estimator's, whose own members warned), read
+            # before its state goes (`member_set_refused_notices`)
+            try:
+                member_notices_take(run[].plans[u], call.state, run[].notices[u])
+            except:
+                pass  # (the fit's own refusal stands)
             member_free(run[].plans[u], call)
             run[].part_free(u)
         if block.given():
@@ -987,6 +994,21 @@ def member_set_first_failure(run: MemberSetRun) -> Int:
         if run.failed[u] != UInt8(0):
             return u
     return -1
+
+
+def member_set_refused_notices(mut run: MemberSetRun, last: Int):
+    """THE WARNINGS OF A REFUSED SET: the fit notices of the members up to `last` (the refused one, whose own were kept
+    where its fit refused), left in `run.notices` before the states go. The reference fits one member after another, so
+    these are the warnings a caller saw before the refusal; a member after the refused one never ran there. The refusal
+    path only: a set whose fits return reads its notices from the states it keeps. Never raises."""
+    for u in range(min(last + 1, len(run.plans))):  # driver-loop: over the members before the refusal (one export each)
+        if run.states[u] == 0:
+            continue
+        run.notices[u] = List[Float64]()
+        try:
+            member_notices_take(run.plans[u], run.states[u], run.notices[u])
+        except:
+            pass  # (the refusal's words stand)
 
 
 def member_set_run_release(mut run: MemberSetRun):
@@ -1270,6 +1292,7 @@ def member_set_fit_at(mut run: MemberSetRun, mut failed_at: Int) raises:
     var first = member_set_first_failure(run)
     if first >= 0:
         var words = run.errors[first].copy()
+        member_set_refused_notices(run, first)
         member_set_run_release(run)
         failed_at = first
         raise Error(words)
@@ -1369,6 +1392,7 @@ def member_set_fit_hooked(mut run: MemberSetRun, mut failed_at: Int, hooks: Memb
     var first = member_set_first_failure(run)
     if first >= 0:
         var words = run.errors[first].copy()
+        member_set_refused_notices(run, first)
         member_set_run_release(run)
         failed_at = first
         raise Error(words)

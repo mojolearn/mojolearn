@@ -291,6 +291,7 @@ static void ml_result_drop(int64_t result) {
 }
 
 static SEXP ml_result_list(int64_t result, int how); /* below, with the RESULT fields */
+static void ml_result_notices(SEXP out, int64_t result);
 
 /* A refusal of the core raised as R's condition of its class. `result`: a RESULT handle held when it was met (0: none).
  * Lane adopt-r-matlab (core-forms B8 / B8b): the refusal's PARTS are the core's (mojolearn_core_last_error_result, read
@@ -322,6 +323,7 @@ static void ml_raise_core_freeing(const char *what, int64_t rc, int64_t result) 
     g_ml_raising = 1;
     SEXP held = ml_result_hold(err);
     SEXP parts = PROTECT(ml_result_list(err, 0));
+    ml_result_notices(parts, err);  /* (a refused function's warnings: `.ml_raise` raises them first) */
     ml_result_release(held);
     g_ml_raising = 0;
     SEXP ns = PROTECT(R_FindNamespace(Rf_mkString("mojolearn")));
@@ -1634,6 +1636,15 @@ SEXP ml_notices(SEXP state) {
     SET_VECTOR_ELT(out, 1, cats);
     UNPROTECT(3);
     return out;
+}
+
+/* A refused fit's warnings (`ml_notices`' list), or NULL when it left none: its members' before the refusal, held while
+ * the state's mask carries MOJOLEARN_CALL_NOTICES. R/model.R `.ml_fitting`, the refusal path only. */
+SEXP ml_refused_notices(SEXP state) {
+    ml_handle *h = ml_live(state);
+    int64_t mask = 0;
+    ML_CHECK("member_capabilities", mojolearn_member_capabilities(h->family, h->state, &mask, NULL, NULL));
+    return (mask & MOJOLEARN_CALL_NOTICES) != 0 ? ml_notices(state) : R_NilValue;
 }
 
 /* ---- ABI 9: the functions (mojolearn_function_*; R/model.R `.ml_function_call`) -------------------------- */

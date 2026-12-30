@@ -123,6 +123,8 @@ pub struct Error {
     fields: Vec<(String, String)>,
     /// (name, op, why) of each construct an import refused, op None for a value: the RESULT's "problems" tuples
     problems: Vec<(String, Option<String>, String)>,
+    /// what a refused function had warned of before its refusal
+    warnings: Vec<Warning>,
 }
 
 /// The result of every fallible call of this crate.
@@ -145,10 +147,16 @@ impl Error {
         self.problems.iter().map(|(n, o, w)| (n.as_str(), o.as_deref(), w.as_str())).collect()
     }
 
+    /// The warnings a refused function gave before its refusal (`cross_val_score`'s fits), in the order Python raises
+    /// them; empty for any other refusal (a refused fit's are its model's warnings).
+    pub fn warnings(&self) -> &[Warning] {
+        &self.warnings
+    }
+
     /// An error this adapter raises itself (a buffer that cannot hold its shape, a text with a NUL byte, ...), in the
     /// core's form `"<Class>: <message>"`: its class word given, never read back from the text.
     pub(crate) fn adapter(class: &str, message: impl fmt::Display) -> Error {
-        Error { stale_form: false, kind: ErrorKind::from_word(class), text: format!("{class}: {message}"), fields: Vec::new(), problems: Vec::new() }
+        Error { stale_form: false, kind: ErrorKind::from_word(class), text: format!("{class}: {message}"), fields: Vec::new(), problems: Vec::new(), warnings: Vec::new() }
     }
 
     /// The class word of the refusal (the core's "kind": `ErrorKind::Other("Error")` when its text names none).
@@ -233,7 +241,7 @@ fn core_error(what: &str, rc: i64) -> Error {
         let (Some(name), Some(op), Some(why)) = (part(0), part(1), part(2)) else { break };
         problems.push((name.unwrap_or_default(), op, why.unwrap_or_default()));
     }
-    Error { stale_form: rc == sys::MOJOLEARN_FORM_STALE, kind, text: message, fields, problems }
+    Error { stale_form: rc == sys::MOJOLEARN_FORM_STALE, kind, text: message, fields, problems, warnings: Vec::new() }
 }
 
 /// `n` zeroed elements, or an error naming `what` when they cannot be allocated (a size the core answers is never
@@ -4528,9 +4536,27 @@ impl Estimator {
         self.noticed.set(false);
         // (audit of lane behind-c-a: the one call, Estimator::invoke; deleted, this function's own copy of it. The
         // weights, the keywords with the class count, the keyword arrays, the y word: as before; a fit keeps no RESULT)
-        self.invoke(op, query | sys::MOJOLEARN_CALL_NOTICES, &x, &yarg, weights_of(options), Packed::of(options)?,
-                    &ArrayBlock::of(options)?, dst, ptr::null_mut())?;
-        self.collect_warnings()
+        let fitted = self.invoke(op, query | sys::MOJOLEARN_CALL_NOTICES, &x, &yarg, weights_of(options),
+                                 Packed::of(options)?, &ArrayBlock::of(options)?, dst, ptr::null_mut());
+        match fitted {
+            Ok(_) => self.collect_warnings(),
+            Err(refusal) => Err(self.refused_fit(refusal)),
+        }
+    }
+
+    /// The refusal of a fit, after the warnings its members gave before it are kept (`warnings`): the state's mask
+    /// carries MOJOLEARN_CALL_NOTICES while it holds some. `refusal`'s text was read before this. The refusal path only.
+    fn refused_fit(&mut self, refusal: Error) -> Error {
+        self.warnings.clear();
+        let (family, state, mut mask) = (self.family, self.state, 0i64);
+        if self.mask & sys::MOJOLEARN_CAN_NOTICES != 0 {
+            // SAFETY: a live handle; mask a live local, the two other answers NULL ("Every pointer may be NULL").
+            let rc = unsafe { sys::mojolearn_member_capabilities(family, state, &mut mask, ptr::null_mut(), ptr::null_mut()) };
+            if rc == 0 && mask & sys::MOJOLEARN_CALL_NOTICES != 0 {
+                let _ = self.read_notices(); // (a warning read that fails never replaces the refusal)
+            }
+        }
+        refusal
     }
 
     pub(crate) fn fit_spec(&mut self, info: MethodInfo, x: View<'_>, y: Option<Target<'_>>, options: Option<&Options<'_>>) -> Result<()> {
@@ -4562,7 +4588,8 @@ impl Estimator {
             let yarg = Estimator::y_arg(y)?;
             let flags = (info.fit_output & sys::MOJOLEARN_QUERY_MASK) | sys::MOJOLEARN_CALL_NOTICES;
             self.noticed.set(false);
-            let result = self.named_handle(sys::MOJOLEARN_OP_FIT, flags, &x, &yarg, options, ptr::null_mut())?;
+            let made = self.named_handle(sys::MOJOLEARN_OP_FIT, flags, &x, &yarg, options, ptr::null_mut());
+            let result = made.map_err(|refusal| self.refused_fit(refusal))?;
             self.collect_warnings()?;
             return result_matrix::<T>(result.0);
         }
@@ -4585,7 +4612,8 @@ impl Estimator {
             // (the fit asks for its warnings: MOJOLEARN_CALL_NOTICES, ABI 15)
             let flags = (info.fit_output & sys::MOJOLEARN_QUERY_MASK) | sys::MOJOLEARN_CALL_NOTICES;
             self.noticed.set(false);
-            let result = self.named_handle(info.op, flags, &x, &yarg, options, ptr::null_mut())?;
+            let made = self.named_handle(info.op, flags, &x, &yarg, options, ptr::null_mut());
+            let result = made.map_err(|refusal| self.refused_fit(refusal))?;
             self.collect_warnings()?;
             return labels_of(result.0);
         };
@@ -5219,7 +5247,8 @@ impl Estimator {
         let flags = (info.fit_output & sys::MOJOLEARN_QUERY_MASK) | sys::MOJOLEARN_CALL_NOTICES;
         self.noticed.set(false);
         let mut value = f64::NAN;
-        let result = self.named_handle(sys::MOJOLEARN_OP_FIT, flags, &x, &yarg, options, &mut value)?;
+        let made = self.named_handle(sys::MOJOLEARN_OP_FIT, flags, &x, &yarg, options, &mut value);
+        let result = made.map_err(|refusal| self.refused_fit(refusal))?;
         self.collect_warnings()?;
         csr_of(result.0)
     }
@@ -5236,7 +5265,8 @@ impl Estimator {
         let flags = (info.fit_output & sys::MOJOLEARN_QUERY_MASK) | sys::MOJOLEARN_CALL_NOTICES;
         self.noticed.set(false);
         let mut value = f64::NAN;
-        let result = self.named_handle(sys::MOJOLEARN_OP_FIT, flags, &View::from(x), &yarg, options, &mut value)?;
+        let made = self.named_handle(sys::MOJOLEARN_OP_FIT, flags, &View::from(x), &yarg, options, &mut value);
+        let result = made.map_err(|refusal| self.refused_fit(refusal))?;
         self.collect_warnings()?;
         let (rows, cols) = (x.desc.rows as usize, x.desc.cols as usize);
         if result.0 == 0 {
@@ -5298,7 +5328,8 @@ impl Estimator {
         let flags = (info.fit_output & sys::MOJOLEARN_QUERY_MASK) | sys::MOJOLEARN_CALL_NOTICES;
         self.noticed.set(false);
         let op = if info.op == sys::MOJOLEARN_OP_PARTIAL_FIT { sys::MOJOLEARN_OP_PARTIAL_FIT } else { sys::MOJOLEARN_OP_FIT };
-        let outputs = self.named_raw(op, flags, &x, &yarg, options, ptr::null_mut())?;
+        let made = self.named_raw(op, flags, &x, &yarg, options, ptr::null_mut());
+        let outputs = made.map_err(|refusal| self.refused_fit(refusal))?;
         self.collect_warnings()?;
         Ok(outputs)
     }
@@ -5434,7 +5465,8 @@ impl Estimator {
             let op = if info.op == sys::MOJOLEARN_OP_PARTIAL_FIT { sys::MOJOLEARN_OP_PARTIAL_FIT } else { sys::MOJOLEARN_OP_FIT };
             let flags = (info.fit_output & sys::MOJOLEARN_QUERY_MASK) | sys::MOJOLEARN_CALL_NOTICES;
             self.noticed.set(false);
-            let out = self.named_raw(op, flags, &x, &yarg, Some(options), &mut value)?;
+            let made = self.named_raw(op, flags, &x, &yarg, Some(options), &mut value);
+            let out = made.map_err(|refusal| self.refused_fit(refusal))?;
             self.collect_warnings()?;
             out
         } else {
@@ -8479,6 +8511,18 @@ fn read_notices(result: i64) -> Result<Vec<Warning>> {
     })
 }
 
+/// The warnings a function gave before the refusal this thread holds: the refusal's RESULT carries them
+/// (mojolearn_core_last_error_result). Read after [`core_error`]; the refusal path only, and a refused read answers none.
+fn refused_notices() -> Vec<Warning> {
+    let mut handle = 0i64;
+    // SAFETY: handle a live local (rc 0 with *result 0 when the thread holds no refusal).
+    if unsafe { sys::mojolearn_core_last_error_result(&mut handle) } != 0 || handle == 0 {
+        return Vec::new();
+    }
+    let refusal = ResultHandle(handle); // freed when it goes
+    read_notices(refusal.0).unwrap_or_default()
+}
+
 /// THE ONE WARNING READER (lane thin9-g1: the RESULT's and the fitted state's loops merged): notice 0, 1, ... by
 /// `notice(i, buf, cap, length, category)` (the text buffer protocol per notice: [`answer_bytes`]), `count` of them
 /// (None: until *category answers -1), in the order Python raises them.
@@ -8991,7 +9035,11 @@ impl<'a> FunctionCall<'a> {
         // (lane predict-cache: a function may fit or change the estimators it is given: the kept presented forms go
         // stale, Estimator::kept_form)
         state_may_change();
-        check("function_call", rc)?;
+        if rc != 0 {
+            let mut refusal = core_error("function_call", rc);
+            refusal.warnings = refused_notices();
+            return Err(refusal);
+        }
         let mut items = Vec::with_capacity(n_out);
         let mut scalars = values.into_iter();
         // the RESULT's kept fields, read ONCE when an output needs them (each public field read once, nested by the

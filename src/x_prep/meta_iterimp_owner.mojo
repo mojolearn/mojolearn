@@ -79,7 +79,7 @@ from core.member_abi import (
 from core.member_abi import (
     MEMBER_OP_IMPORT, MEMBER_CAN_IMPORT, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_I64, MEMBER_ROWS_TOGETHER,
 )
-from core.meta_words import META_BLOCK_NESTED, META_EXPORT_RELEASE
+from core.meta_words import META_BLOCK_NESTED, META_EXPORT_RELEASE, META_EXPORT_REFUSED
 # audit w1027a: the fit's own imputation in a slot the fit makes (`_fit`, the CAPABILITIES answer)
 from core.member_abi import MEMBER_FIT_OUTPUT_SLOT
 from core.member_device_io import (
@@ -508,6 +508,7 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
     """IterativeImputer.fit / fit_transform (module note: the door's `_fit_transform` with its UNPACK from the NEW
     words and its PACK into this state)."""
     _drop_fit(slot)
+    slot[].notices = List[Float64]()
     if call[].row_index.rows > 0 or call[].column_index.rows > 0:
         raise Error("TypeError: an IterativeImputer member reads whole host views (no row or column index)")
     var n = call[].x.rows
@@ -578,6 +579,7 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
     try:
         _ = member_call(slot[].inner_plan.member, MEMBER_OP_FIT, run)
     except error:
+        swap(slot[].notices, box.fit.notices)  # the warnings of the steps up to the refusal (`_export`)
         var made = box.member.copy()  # a copy: `box.fit` is borrowed mutably beside it (the door's `run_member`)
         iterimp_member_free(made, box.fit)  # the step states made so far (none after the RUN's own cleanup)
         box.out.free()
@@ -604,7 +606,6 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
         swap(slot[].bounds, box.fitted.bounds)
         swap(slot[].indicator, box.fitted.indicator)
         slot[].n_missing = box.fitted.n_missing
-        slot[].notices = List[Float64]()
         if not has_member:
             # `_pack_ridge` :518-550: n_iter_, the steps' vectors (views of the rounds words), `_rng`, `_post_step`
             slot[].n_iter = box.fitted.n_iter
@@ -1019,6 +1020,16 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         return
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         _save_export(slot, call)
+        return
+    if call[].block == MEMBER_BLOCK_NOTICES and call[].flags == META_EXPORT_REFUSED:
+        # what a refused fit's steps had warned of, answered once (core/meta_words.mojo): the words move to the scratch
+        # list the view is of; nothing for a fitted state, whose last fit returned
+        var told = List[Float64]()
+        if not slot[].fitted:
+            swap(told, slot[].notices)
+        slot[].fit_words = told^
+        call[].dst = MemberMatrix(Int(slot[].fit_words.unsafe_ptr()), 1 if len(slot[].fit_words) > 0 else 0,
+                                  len(slot[].fit_words), MEMBER_F64)
         return
     if call[].block == MEMBER_BLOCK_NOTICES:
         call[].dst = MemberMatrix(Int(slot[].notices.unsafe_ptr()), 1 if len(slot[].notices) > 0 else 0,

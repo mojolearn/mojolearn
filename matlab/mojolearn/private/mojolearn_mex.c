@@ -260,6 +260,7 @@ static void ml_fail(const char *fmt, ...) {
  * core answers it, the refusal RESULT's "kind" field, mojolearn_core_last_error_result) */
 
 static mxArray *ml_call_matlab(mxArray *in[], int nin, const char *name);  /* below */
+static void ml_result_notices(int64_t result, mxArray **texts, mxArray **cats);  /* below */
 
 /* A field name MATLAB takes (a letter, then letters, digits or '_'; at most 63) */
 static int ml_field_name_ok(const char *s) {
@@ -378,7 +379,7 @@ static void ml_raise_core_freeing(const char *what, int64_t rc, int64_t result) 
     int64_t err = 0;
     int64_t erc = ml_core_last_error_result(&err);
     char *kind = NULL, *message = NULL, *text = NULL;
-    mxArray *fields = NULL;
+    mxArray *fields = NULL, *told[2] = {NULL, NULL};
     if (erc == 0 && err != 0) {
         /* (lane adopt-r-matlab: held while its parts are read, so an allocation that aborts the MEX here leaves it to
            the next command's ml_release_held) */
@@ -389,11 +390,16 @@ static void ml_raise_core_freeing(const char *what, int64_t rc, int64_t result) 
         message = ml_refusal_text(&rr, "message");
         text = ml_refusal_text(&rr, "text");
         fields = ml_refusal_struct(&rr);  /* (unused under Octave, which raises the whole text below) */
+        g_held_error = 0;  /* (the reader below frees it when its own read is refused) */
+        ml_result_notices(err, &told[0], &told[1]);
         (void)ml_result_free(err);
-        g_held_error = 0;
     }
     ml_result_release(result);
     ml_release_held();
+    if (told[0] != NULL && mxGetNumberOfElements(told[0]) > 0) {
+        /* a refused function's warnings, given before its refusal: raised first, as in Python */
+        mexCallMATLAB(0, NULL, 2, told, "mojolearn.internal.ml_warn");
+    }
     if (text == NULL || message == NULL) {
         char none[256];
         snprintf(none, sizeof none, "mojolearn core: %s failed (code %lld) with no error text", what, (long long)rc);
@@ -3799,6 +3805,21 @@ static void ml_notices_of(int64_t family, int64_t state, mxArray **texts, mxArra
     }
 }
 
+/* ('refused_notices', handle, family: the same of a fit that refused, its members' before the refusal; none unless the
+ * state's mask carries MOJOLEARN_CALL_NOTICES) */
+static void cmd_refused_notices(ML_ARGS) {
+    (void)nlhs;
+    ML_NEED(3);
+    int64_t state = ml_i64(prhs[1], "handle"), family = ml_i64(prhs[2], "family"), mask = 0;
+    ML_CHECK("member_capabilities", ml_member_capabilities(family, state, &mask, NULL, NULL));
+    if ((mask & MOJOLEARN_CALL_NOTICES) != 0) {
+        ml_notices_of(family, state, &plhs[0], &plhs[1]);
+        return;
+    }
+    plhs[0] = mxCreateCellMatrix(1, 0);
+    plhs[1] = mxCreateDoubleMatrix(1, 0, mxREAL);
+}
+
 static void cmd_notices(ML_ARGS) {
     (void)nlhs;
     ML_NEED(3);
@@ -5178,6 +5199,7 @@ static const ml_entry ml_commands[] = {
      * call_rich's 7th (the held arrays), function_call's 5th (the formed RESULT); the table said 6 / 6 / 4, so
      * mexFunction refused the call Model.m makes with that many outputs) */
     {"call_named", cmd_call_named, 7}, {"call_rich", cmd_call_rich, 7}, {"notices", cmd_notices, 2},
+    {"refused_notices", cmd_refused_notices, 2},
     {"attribute", cmd_attribute, 1},
     {"set_attribute", cmd_set_attribute, 0},
     {"class", cmd_class, 1}, {"clone", cmd_clone, 2},

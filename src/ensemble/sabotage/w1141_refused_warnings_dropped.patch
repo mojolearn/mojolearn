@@ -1,0 +1,12 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -16750,7 +16750,7 @@
+     except error:
+         slot[].fit_y = 0
+         slot[].fit_given = 0
+-        _drop_refused(slot)
++        _drop_states(slot)  # SABOTAGE w1141-refused-warnings-dropped: the members' warnings go with their states
+         if member_slot_asked(unmade) and call[].dst.data >= 0:
+             # (audit w1042a: a Pipeline's own answer, left in a slot before a later part of this fit refused: the caller of
+             # a fit that raises is given none, core/member_abi.mojo MEMBER_FIT_OUTPUT_SLOT)

@@ -70,7 +70,7 @@ from core.arena_prog_run import MetricArenaOwner
 from model_selection.msel_split_run import MselCounterRng
 from model_selection.msel_split_plan_run import MselSplitRoute, msel_draw_rows
 from model_selection.msel_search_run import (
-    MselSearchPlan, MselSearchResult, msel_search_run, msel_search_int_folds, msel_rows_copied,
+    MselSearchPlan, MselSearchResult, msel_search_run_told, msel_search_int_folds, msel_rows_copied,
 )
 from core.seed_fit_words import SeedFitWords
 from model_selection.msel_search_stats_run import msel_rank_scores
@@ -568,8 +568,37 @@ def _views(sides: List[List[Int32]], mut at: List[Int], mut n: List[Int]):
         n.append(len(sides[f]))
 
 
+def _iteration_notices(r: MselSearchResult, mut res: MselSearchResult):
+    """An iteration's notices after the earlier iterations', a failed score's index shifted past their failed scores."""
+    var shift = Float64(len(res.score_failed))
+    for i in range(len(r.notices)):  # driver-loop: over the iteration's notice lists
+        var note = r.notices[i].copy()
+        var t = 0
+        while t + MEMBER_NOTICE_WORDS <= len(note):  # driver-loop: over one list's notices
+            if Int(note[t]) == MEMBER_NOTICE_SCORE_FAILED:
+                note[t + 1] += shift
+            t += MEMBER_NOTICE_WORDS
+        res.notices.append(note^)
+    for i in range(len(r.score_failed)):  # driver-loop: over the iteration's failed scores
+        res.score_failed.append(r.score_failed[i].copy())
+
+
+def _iteration(plan: MselSearchPlan, mut res: MselSearchResult, mut warned: MselSearchResult) raises -> MselSearchResult:
+    """One iteration's search. When it refuses, `warned` holds the warnings of the earlier iterations (`res`), then those
+    of its own units up to the refusal (`msel_search_run_told`)."""
+    var own = MselSearchResult()
+    try:
+        return msel_search_run_told(plan, own)
+    except error:
+        _iteration_notices(own, res)
+        swap(warned.notices, res.notices)
+        swap(warned.score_failed, res.score_failed)
+        raise error^
+
+
 def msel_halving_run(mut plan: MselSearchPlan, words: List[Float64], at: Int, route: MselSplitRoute, held: Int,
-                     none: Bool, mut best_slot: Int, mut tail: List[Float64]) raises -> MselSearchResult:
+                     none: Bool, mut best_slot: Int, mut tail: List[Float64],
+                     mut warned: MselSearchResult) raises -> MselSearchResult:
     """THE HALVING FIT (module note) of `plan` (every slot's plan and mask, the fit's x, y, scorers and settings, its
     given folds or its int cv) with the halving ask at `words[at]`; `route` the split entries the subsample draws
     on (the plan's pinned split route: the admission pins one for every halving search, model_selection/
@@ -577,7 +606,8 @@ def msel_halving_run(mut plan: MselSearchPlan, words: List[Float64], at: Int, ro
     read where the ask asks them (`msel_halving_asks_labels`). Answers one result over every row, `best_slot` the plan
     slot of its best one and `tail` the fitted tail (module note: this fit's schedule, the row count, then per row its candidate and
     iteration). `plan`'s candidates, folds and refit word are replaced per iteration (the caller's plan is not read
-    after this). The best's refit state is the caller's."""
+    after this). The best's refit state is the caller's. When an iteration's search refuses, `warned` (a new result) holds
+    the warnings of every unit up to the refusal, as `msel_search_run_told`'s."""
     if not msel_halving_ask_at(words, at):
         raise Error("mojolearn: internal error (please report it): a halving search's settings words have no halving ask")
     var c = 0
@@ -677,7 +707,7 @@ def msel_halving_run(mut plan: MselSearchPlan, words: List[Float64], at: Int, ro
         plan.n_splits = folds
         var last = it == iterations - 1
         plan.refit = refit and last
-        var r = msel_search_run(plan)
+        var r = _iteration(plan, res, warned)
         _ = len(sub_train)  # read through their views by the RUN above
         _ = len(sub_test)
         _ = len(base_train)
@@ -697,18 +727,7 @@ def msel_halving_run(mut plan: MselSearchPlan, words: List[Float64], at: Int, ro
             if plan.return_train:
                 all_train.append(r.train[s].copy())
                 all_train_means.append(r.train_means[s])
-        # the units' notices, a failed score's index shifted past the earlier iterations' failed scores
-        var shift = Float64(len(res.score_failed))
-        for i in range(len(r.notices)):  # driver-loop: over the iteration's notice lists
-            var note = r.notices[i].copy()
-            var t = 0
-            while t + MEMBER_NOTICE_WORDS <= len(note):  # driver-loop: over one list's notices
-                if Int(note[t]) == MEMBER_NOTICE_SCORE_FAILED:
-                    note[t + 1] += shift
-                t += MEMBER_NOTICE_WORDS
-            res.notices.append(note^)
-        for i in range(len(r.score_failed)):  # driver-loop: over the iteration's failed scores
-            res.score_failed.append(r.score_failed[i].copy())
+        _iteration_notices(r, res)
         for i in range(len(r.fit_failed)):  # driver-loop: over the iteration's failed fits
             res.fit_failed.append(r.fit_failed[i].copy())
         if last:

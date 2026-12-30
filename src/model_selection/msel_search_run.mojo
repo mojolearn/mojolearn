@@ -179,7 +179,7 @@ from checks.numerics import identical_log, identical_log64
 from std.time import perf_counter_ns
 from core.member_set_run import (
     MemberSetRun, member_set_prepare, member_set_fit_free, member_set_turn, member_set_run_release,
-    member_set_first_failure, MEMBER_SET_WORKER, MEMBER_SET_TURN_RELEASED, MEMBER_SET_TURN_HELD, MEMBER_SET_LACKING,
+    member_set_first_failure, member_set_refused_notices, MEMBER_SET_WORKER, MEMBER_SET_TURN_RELEASED, MEMBER_SET_TURN_HELD, MEMBER_SET_LACKING,
     member_slot_drawn,  # lane w1073: X in a hand-off slot
 )
 from core.member_abi import MEMBER_CAN_X_CSR, MEMBER_OP_FIT, MEMBER_X_DOCUMENTS, MEMBER_X_TEXTS
@@ -1158,9 +1158,12 @@ def _same_rows(a: Int, b: Int, count: Int) -> Bool:
     return True
 
 
-def _drop_kept(plan: MselSearchPlan, mut res: MselSearchResult):
+def _drop_kept(plan: MselSearchPlan, mut res: MselSearchResult, mut warned: MselSearchResult):
     """THE CV TOOLS: release every kept unit state before a raise (the
-    caller owns them only when the RUN returns). Never raises."""
+    caller owns them only when the RUN returns); the warnings so far go to `warned` (`msel_search_run_told`), with the
+    failed scores' words they name. Never raises."""
+    swap(warned.notices, res.notices)
+    swap(warned.score_failed, res.score_failed)
     var used = max(res.n_splits, 1)
     for u in range(len(res.unit_states)):  # driver-loop: over the kept units (one release each)
         if res.unit_states[u] != 0:
@@ -1832,9 +1835,30 @@ def msel_search_int_folds(plan: MselSearchPlan, mut train: List[List[Int32]], mu
 
 
 def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
+    """`msel_search_run_told` for a caller that reads no warning of a refused search."""
+    var warned = MselSearchResult()
+    return msel_search_run_told(plan, warned)
+
+
+def _refused_wave(mut run: MemberSetRun, last: Int, scored: List[List[Float64]], mut res: MselSearchResult):
+    """THE WARNINGS OF A REFUSED SEARCH: the notices of the wave's units up to `last`, the one whose fit or score refused,
+    after those of the units before the wave (`res.notices`): each unit's fit's, read before its state goes, then its
+    scores' (`scored`, one list a unit; empty when no unit was scored). scikit-learn fits and scores one unit after
+    another, so a later unit never ran there. The refusal path only. Never raises."""
+    member_set_refused_notices(run, last)
+    for v in range(min(last + 1, len(run.notices))):  # driver-loop: over the wave's units up to the refusal
+        var words = run.notices[v].copy()
+        if v < len(scored):
+            words.extend(scored[v].copy())
+        if len(words) > 0:
+            res.notices.append(words^)
+
+
+def msel_search_run_told(plan: MselSearchPlan, mut warned: MselSearchResult) raises -> MselSearchResult:
     """The whole search fit over native members (module note). Raises the
     door's words for empty candidates, the folds' refusals and (error_score
-    'raise') the first failing unit's words."""
+    'raise') the first failing unit's words. When it refuses, `warned` (a new result) holds the warnings of its units up
+    to the refusal: `notices`, and the failed scores' words those name (`score_failed`)."""
     var n = plan.rows
     var d = plan.cols
     var m = len(plan.plans)
@@ -2833,8 +2857,9 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
             var first = member_set_first_failure(run)
             if first >= 0:
                 var words = run.errors[first].copy()
+                _refused_wave(run, first, List[List[Float64]](), res)
                 _release_wave(run, plan.prefit)
-                _drop_kept(plan, res)
+                _drop_kept(plan, res, warned)
                 raise Error(words)
         # The scores: one task per (unit, side), every member call of the wave.
         var tasks = width * sides
@@ -3224,8 +3249,10 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
                 if failed[t * nsc + j] != UInt8(0):
                     if not plan.tolerate or failed[t * nsc + j] == UInt8(3):
                         var words = errors[t * nsc + j].copy()
+                        if plan.prefit == 0:  # (a FITTED UNIT's notices are its own fit's)
+                            _refused_wave(run, t // sides, metric_notes, res)
                         _release_wave(run, plan.prefit)
-                        _drop_kept(plan, res)
+                        _drop_kept(plan, res, warned)
                         raise Error(words)
                     value = plan.error_value
                     # LANE w3f3-b: scikit-learn's warnings for what failed
@@ -3256,6 +3283,8 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
                     member_notices_take(run.plans[v], run.states[v], words)
                 except:
                     pass
+            elif run.failed[v] != UInt8(0):
+                swap(words, run.notices[v])  # (error_score a number: what a failed fit had warned of before it refused)
             for i in range(len(metric_notes[v])):  # small-loop(the unit's metric warnings: a few triples)
                 words.append(metric_notes[v][i])
             if len(words) > 0:
@@ -3269,7 +3298,7 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
                         member_own(run.plans[v], run.states[v])
                     except error:
                         member_set_run_release(run)
-                        _drop_kept(plan, res)
+                        _drop_kept(plan, res, warned)
                         raise error^
                 res.unit_states[u0 + v] = run.states[v]
                 run.states[v] = 0
@@ -3332,11 +3361,11 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
         # LANE w3f3-b: every fit failed under a numeric error_score: scikit-
         # learn raises, before its tables and its refit (sklearn 1.9
         # model_selection/_validation.py `_warn_or_raise_about_fit_failures`)
-        _drop_kept(plan, res)
+        _drop_kept(plan, res, warned)
         raise Error(msel_all_fits_failed_words(units, res.fit_failed))
     # 5. The tables, per scorer; the best by the refit scorer.
     if plan.refit_scorer < 0 or plan.refit_scorer >= nsc:
-        _drop_kept(plan, res)
+        _drop_kept(plan, res, warned)
         raise Error("mojolearn: internal error (please report it): the refit scorer is not one of the search's scorers")
     for j in range(nsc):  # driver-loop: over the scorers (their tables)
         var rows_test = List[List[Float64]](capacity=m)
@@ -3377,13 +3406,13 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
         if refused_best >= 0:
             # lane mf-rows8b: the best is a refused candidate (an error_score
             # above every other mean): scikit-learn's refit fit raises its words
-            _drop_kept(plan, res)
+            _drop_kept(plan, res, warned)
             raise Error(plan.label_words[refused_best].copy() if refused_best < len(plan.label_words)
                         else String("mojolearn: internal error (please report it): a refused candidate's words are missing"))
         if x_unproven and (plan.masks[res.best] & MEMBER_CAN_TEST_ROWS) == 0:
             # WHO REFUSES A NON-FINITE FOLD: the refit reads every row of an
             # X that holds a NaN or an infinity: its fit raises the words
-            _drop_kept(plan, res)
+            _drop_kept(plan, res, warned)
             raise Error(plan.x_refusal.copy())
         var best = plan.plans[res.best].copy()
         if res.best < len(plan.seeded_refit):
@@ -3436,8 +3465,9 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
         var first = member_set_first_failure(run)
         if first >= 0:
             var words = run.errors[first].copy()
+            _refused_wave(run, first, List[List[Float64]](), res)
             member_set_run_release(run)
-            _drop_kept(plan, res)
+            _drop_kept(plan, res, warned)
             if x_unproven and meta_nonfinite_member(words)[0] >= 0:
                 raise Error(plan.x_refusal.copy())
             raise Error(words)
@@ -3574,16 +3604,16 @@ def _target_y_release(scope: Int, y_at: Int, n: Int) -> String:
         return String(error)
 
 
-def _target_search(plan: MselSearchPlan, y_at: Int, n: Int) raises -> MselSearchResult:
+def _target_search(plan: MselSearchPlan, y_at: Int, n: Int, mut warned: MselSearchResult) raises -> MselSearchResult:
     """One target's whole search; its resident y copies dropped on every exit (`_target_y_release`), after every
-    unit of the search has joined (`msel_search_run` returns or raises only then). The search's own error stays in
+    unit of the search has joined (`msel_search_run_told` returns or raises only then). The search's own error stays in
     charge; a failed free after a search that returned is raised in the store's words, as a scope close raises it
-    (bindings/arena_cache_release_door.mojo)."""
+    (bindings/arena_cache_release_door.mojo). `warned`: a refused search's warnings."""
     if plan.y_pin == 0:
-        return msel_search_run(plan)
+        return msel_search_run_told(plan, warned)
     var failure = String("")
     try:
-        var res = msel_search_run(plan)
+        var res = msel_search_run_told(plan, warned)
         failure = _target_y_release(plan.scope, y_at, n)
         if failure.byte_length() == 0:
             return res^
@@ -3610,7 +3640,7 @@ def msel_search_run_targets(mut plan: MselSearchPlan, targets: Int, mut fits: Li
     THE DEFERRED TARGET ERROR (audit AM, second run): a target whose draw, split or search raises (every fit
     failed, an empty fold, ...) ends the loop; its words go to `failure` (empty: every target searched), its
     entry keeps the notices it had made (its splitter's, as the door warned when it split before the failing
-    carrier ran) with no fits, and the caller's PACK raises every earlier warning, then these words, as the old
+    carrier ran, then those of the refused search's units) with no fits, and the caller's PACK raises every earlier warning, then these words, as the old
     door raised each permutation's warnings before the next one's error. Nothing is added on the succeeding path
     (the entry is the one list per target it always was, made before the target instead of after it)."""
     var w = _IntP(unsafe_from_address=targets)
@@ -3674,6 +3704,7 @@ def msel_search_run_targets(mut plan: MselSearchPlan, targets: Int, mut fits: Li
     plan.fit_y = 0  # (each target's own: `_own_codes`)
     if given_width > 0:
         plan.given = given_at
+    var warned = MselSearchResult()  # (written by a target's search that refuses, which ends the loop)
     try:
         try:
             for t in range(count):  # driver-loop: over the targets (each one whole search over its folds)
@@ -3732,7 +3763,7 @@ def msel_search_run_targets(mut plan: MselSearchPlan, targets: Int, mut fits: Li
                 if len(plan.seeded) > 0:
                     # THE SEED OF EVERY FIT: this permutation's fits, after the base target's and the earlier ones'
                     plan.seeded_from = (t + 1) * plan.seeded_block
-                var res = _target_search(plan, y_at, n)
+                var res = _target_search(plan, y_at, n, warned)
                 _ = target_there.given()  # keep-alive: the split and the search read this target through its slot's word
                 _ = len(tr32)  # keep-alive: the search read this target's folds through their addresses
                 _ = len(te32)
@@ -3756,9 +3787,11 @@ def msel_search_run_targets(mut plan: MselSearchPlan, targets: Int, mut fits: Li
             # fits; its words are the caller's PACK's to raise after every earlier warning.
             failure = String(error)
             if len(notices) > len(fits):
+                for i in range(len(warned.notices)):  # driver-loop: over the refused search's units' notices, in unit order
+                    notices[len(notices) - 1].append(warned.notices[i].copy())
                 fits.append(0)
                 fit_failed.append(List[String]())
-                score_failed.append(List[String]())
+                score_failed.append(warned.score_failed.copy())
     finally:
         plan.y = base_y
         plan.fit_y = base_fit_y
