@@ -36,6 +36,7 @@ from signal.rule_rows_transforms import rule_rows_transforms
 from survival.rule_rows_hazards import rule_rows_hazards
 from tsa.rule_rows_forecasters import rule_rows_forecasters
 from x_linear.rule_rows_models import rule_rows_models
+from x_prep.rule_rows_robust import rule_rows_robust
 from x_prep.rule_rows_transformers import rule_rows_transformers
 from decomposition.rule_rows_graphs import rule_rows_graphs
 from decomposition.rule_rows_linalg import rule_rows_linalg
@@ -85,6 +86,8 @@ def _asked_of_classes(operation: Int, ask: RuleAsk, mut made: RuleMade) raises -
     if rule_rows_models(operation, ask, made):  # the linear models' and the scalers' (unit linear)
         return True
     if rule_rows_transformers(operation, ask, made):  # the preprocessing and selection classes' (unit prepsel)
+        return True
+    if rule_rows_robust(operation, ask, made):  # RobustScaler.fit_transform's (unit prepfn)
         return True
     if rule_rows_kernels(operation, ask, made):  # the kernel methods', the processes', a kernel object's state (unit kernel)
         return True

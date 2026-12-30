@@ -3,7 +3,8 @@
 """THE RULE ROWS OF THE PREPROCESSING AND SELECTION CLASSES (lane w1110e; AGENTS.md "Where a body lives"; autograd/rule_door.mojo THE
 RULE INTERFACE): `rule_rows_transformers(operation, ask, made)`, as autograd/member_family.mojo asks a family of classes (A LINE: the
 methods | the form | the fitted attribute | the parameters | the link). The forms `curve`, `polynomial` and `splines` and the
-statements sinh, unpowered, named and robust are x_prep/rules_transformers.mojo's; the others are every family's.
+statements sinh, unpowered and named are x_prep/rules_transformers.mojo's; the others are every family's.
+RobustScaler.fit_transform is beside the function whose formula it is (x_prep/rule_rows_robust.mojo, unit prepfn).
 
 WHICH UNIT COMPILES IT: `prepsel`, which holds the member families PREP and SELECT (tools/ops/capi_units.json); the functions of
 preprocessing are the unit prepfn's (x_prep/rule_rows_utils.mojo). The single library calls it from autograd/rule_rows.mojo.
@@ -23,7 +24,6 @@ MaxAbsScaler.inverse_transform|times|scale_||
 MaxAbsScaler.fit_transform|scaled|||largest
 RobustScaler.transform|over|scale_|with_scaling|
 RobustScaler.inverse_transform|times|scale_|with_scaling|
-RobustScaler.fit_transform|stated||with_centering,with_scaling,quantile_range,unit_variance|robust
 ClippedStandardScaler.transform|over|scale_|max_value,zero_center|
 VarianceThreshold.transform,SelectKBest.transform,SelectPercentile.transform,SelectFpr.transform,SelectFdr.transform,SelectFwe.transform,GenericUnivariateSelect.transform|matrix|||identity
 VarianceThreshold.inverse_transform,SelectKBest.inverse_transform,SelectPercentile.inverse_transform,SelectFpr.inverse_transform,SelectFdr.inverse_transform,SelectFwe.inverse_transform,GenericUnivariateSelect.inverse_transform|matrix|||identity

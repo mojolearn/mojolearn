@@ -115,8 +115,8 @@ def _towards(mut p: RuleProgram, w: Int, x: Int, s: Int) raises -> Int:
     """sum_j w_ij (s_j - x_i)."""
     var towards = p.matmul(w, s)
     var total = p.sum(w, [1])
-    var out = p.mul(x, total)
-    return p.sub(towards, out)
+    var away = p.mul(x, total)
+    return p.sub(towards, away)
 
 
 def _pairs(mut p: RuleProgram, x: Int, s: Int, mut rows: Int, mut marks: Int) raises:
@@ -619,8 +619,8 @@ def kernel_pull(mut p: RuleProgram, tree: List[KernelNode], at: Int, w: Int, mut
         var pulled = p.matmul(toward, s)
         var away = p.mul(over, shared)
         var total = p.sum(away, [1])
-        var out = p.mul(x, total)
-        var twice = p.scale(out, Float32(2))
+        var from_rows = p.mul(x, total)
+        var twice = p.scale(from_rows, Float32(2))
         var apart = p.sub(pulled, twice)
         if k.numbers_at[0] >= 0:
             var variance = read_of.number(p, k, 0)

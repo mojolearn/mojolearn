@@ -12,8 +12,6 @@ gradient of the answer Y.
     sinh       ArcsinhTransformer.inverse_transform: c sinh(x)
     unpowered  PowerTransformer.inverse_transform: one over the slope of the transform at the answer
     named      FunctionTransformer: the function its construction names (one of the special table, or a session's operation)
-    robust     RobustScaler.fit_transform: x_prep/rules_columns.mojo's formula of preprocessing.robust_scale
-
 CARE: built once per binding; nothing here runs per call but the attribute reads, when a recorded call of the method runs. State:
 none. Unsafe memory operations: none."""
 from checks.numerics import identical_log64  # host numbers that enter the gradient's bits: the owned float64 functions
@@ -28,7 +26,6 @@ from autograd.member_rule_kit import (
     member_items, member_keep, member_kept, member_read, member_whole, MR_EXP, MR_FLOOR, MR_LOG,
 )
 from autograd.rule_text import rule_array_names, rule_cut, rule_row
-from x_prep.rules_columns import tables_robust
 
 
 # ------------------------------------------------------------------ elementwise maps and rows over their totals
@@ -357,8 +354,6 @@ def transformer_state(call: RuleCall, mut s: RuleStatement, word: String) raises
     var x = s.arg(String("X"))
     if x < 0:
         return -1
-    if word == "robust":
-        return tables_robust(call, s, x)
     if word == "sinh":
         return s.formula(String("0.5*c*(exp(x)-exp(-x))"), [String("x"), String("c")],
                          [x, s.constant(call.real("cofactor", 5.0))])

@@ -187,6 +187,8 @@ def _beside(table: Int, name: String) -> Int:
         if name.find("NB.") > 0 or name.find("DiscriminantAnalysis.") > 0:
             return SPLIT_UNIT_PROB
         return SPLIT_UNIT_KERNEL
+    if table == SPLIT_UNIT_PREPSEL and name == "RobustScaler.fit_transform":
+        return SPLIT_UNIT_PREPFN  # (x_prep/rule_rows_robust.mojo: preprocessing.robust_scale's formula)
     if table == SPLIT_UNIT_DENSITY and name.startswith("KernelDensity."):
         return SPLIT_UNIT_KERNEL
     if table == SPLIT_UNIT_CLUSTER and name.find("GaussianMixture.") >= 0:

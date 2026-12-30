@@ -120,7 +120,7 @@ def _by_class(call: RuleCall, mut s: RuleStatement) raises -> Int:
 # ================================================================================================ a column's own scale
 def tables_robust(call: RuleCall, mut s: RuleStatement, x: Int) raises -> Int:
     """The rows x less their columns' medians, over the distance of two quantiles; RobustScaler.fit_transform's too, whose
-    construction has the parameters of these names (x_prep/rules_transformers.mojo)."""
+    construction has the parameters of these names (x_prep/rule_rows_robust.mojo)."""
     if not _is_table(s, x) or call.output != 0 or call.whole("axis", 0) != 0 or call.truth("unit_variance", False):
         return -1
     var n = s.p.dim(x, 0)
