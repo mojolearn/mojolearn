@@ -2153,14 +2153,14 @@ array crosses, the call works today and the crossing is counted in the session's
 
 | Family, method | What crosses today | What the device form needs |
 |---|---|---|
-| CausalML learners (propensity, meta-learners, doubly robust), fit | X, y, treatment, weights come home once a fit | float64 y and treatment in slots at every stage of `src/causal/device.mojo` |
-| Copula models, fit and predict | the data come home, the answer goes up, once a call | uploads of `src/mcrisk/copula_member.mojo` that read a slot, the answer left in one |
-| Spherical transforms, transform and inverse | the field comes home, the answer goes up, once a call | the same for `src/x_fft/sht_member.mojo` |
-| CSP, SPoC, Xdawn, fit and transform | the epochs come home, the answer goes up, once a call | the same for `src/signal/csp_member.mojo` (three axes) |
-| ComBat, CoxTimeVaryingFitter, fit and transform | the data come home, the answer goes up, once a call | the same for `src/biomed/biomed_member.mojo` |
-| VariogramModel, fit | coordinates and values come home once a fit | the same for `src/geostat/geostat_member.mojo` |
-| Kriging classes, fit | coordinates and values come home once a fit | the state's data in a slot of its own, read by its later calls |
-| Pelt, WaveletPacket, fit | the signal comes home once a fit | the state's data in a slot of its own (`src/signal/signal_member.mojo`) |
+| CausalML learners (propensity, meta-learners, doubly robust), fit | WRITTEN by lane w1178, not compiled, not run: X, y and the weights are read in their slots (`src/causal/fit_there.mojo`); the treatment is numbers of the call. X and y still come home once, counted, for a learner given models of any class and for a DRLearner's own `model_final` or featurizer | those two: the nested member's entry (`src/causal/given_models.mojo`, `final_model.mojo`) taking targets and row subsets in slots |
+| Copula models, fit and predict | WRITTEN by lane w1178, not compiled, not run: the points are read in their slot, `cdf`, `pdf` and `logpdf` answer in one; `rvs` answers a host array (it takes no array) | `rvs` drawn into a slot, if a later step is to read it |
+| Spherical transforms, transform and inverse | WRITTEN by lane w1178, not compiled, not run: both stay on the device (`src/x_fft/device/fft_device.mojo` `sht_run_device`) | nothing |
+| CSP, SPoC, Xdawn, fit and transform | WRITTEN by lane w1178, not compiled, not run: epochs, labels and features stay on the device (`src/signal/csp_member.mojo`) | nothing |
+| ComBat, CoxTimeVaryingFitter, fit and transform | WRITTEN by lane w1178, not compiled, not run: the tables are read in their slots, the answers left there (`src/combat/combat_there.mojo`, `src/survival/cox_tv_there.mojo`) | nothing |
+| VariogramModel, fit | WRITTEN by lane w1178, not compiled, not run: lags, values and weights are read in their slots (`src/geostat/geostat_member.mojo`) | nothing |
+| Kriging classes, fit | WRITTEN by lane w1178, not compiled, not run: the state's points, values and factor are slots of its own, read by its later calls | a masked grid's answer is laid out on the host |
+| Pelt, WaveletPacket, fit | WRITTEN by lane w1178, not compiled, not run: the signal and the tree's levels are slots of the state's own (`src/signal/signal_member.mojo`) | nothing |
 | Splitter classes, split(X, y) called alone | X and y come home once a call; the answer is row numbers | X as its row count, y through `msel_spec_sides`' slot form |
 | TreeExplainer, KernelExplainer, PermutationExplainer, shap_values and shap_interaction_values | X and y come home, the values go up, once a call | X admitted from a slot; seven programs' values written into a device answer (`src/xtrees/explain_member.mojo`) |
 | Conformal wrappers, conformalize, fit_conformalize, a cross conformal fit's residuals | y comes home, the intervals go up, once a call | the scores' float64 bodies over slots |

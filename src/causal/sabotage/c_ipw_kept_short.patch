@@ -1,12 +1,10 @@
 diff --git a/causal/causal_member.mojo b/causal/causal_member.mojo
 --- a/causal/causal_member.mojo
 +++ b/causal/causal_member.mojo
-@@ -1081,7 +1081,7 @@
-     _ = answers.word  # read through it above
+@@ -1082,5 +1082,5 @@
      _ = len(held_x)
      _ = len(held_y)
 -    var kept = CausalBlock(Int(mask.unsafe_ptr()), MEMBER_U8, 1, n)
 +    var kept = CausalBlock(Int(mask.unsafe_ptr()), MEMBER_U8, 1, n - 1)  # SABOTAGE coverage-c-ipw-kept-short (lane coverage, 2026-12-08): IPWEstimator's kept_ mask copied one row short (a fit of host arrays, every column)
      _ = len(mask)  # lane rt-seq: alive past CausalBlock's copy (the DRLearner fold fix's rule)
      _ipw_keep(slot, call, res, iterations, bounds, _f64_block(e), _f64_block(res.weights), kept^)
-

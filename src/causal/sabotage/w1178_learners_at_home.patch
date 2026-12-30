@@ -1,0 +1,8 @@
+diff --git a/causal/causal_member.mojo b/causal/causal_member.mojo
+--- a/causal/causal_member.mojo
++++ b/causal/causal_member.mojo
+@@ -3002,3 +3002,3 @@
+             # a fit reads X, the outcome and DRLearner's weights there (lane w1178; causal/fit_there.mojo)
+-            mask |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_Y_FIT
++            pass  # SABOTAGE w1178-learners-at-home: a causal fit reads its arrays on the host
+             if kind == CAUSAL_KIND_DR:
