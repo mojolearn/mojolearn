@@ -1,0 +1,10 @@
+--- a/ivf/parts_device.mojo
++++ b/ivf/parts_device.mojo
+@@ -420,5 +420,6 @@
+         place += lo
+         if place >= k:
+             return
+-    out_dist.unsafe_store(q * k + place, d)
++    var bits = bitcast[DType.uint32](d)  # SABOTAGE (coverage arm): every merged distance one ulp off; a zero or subnormal becomes the smallest normal
++    out_dist.unsafe_store(q * k + place, bitcast[DType.float32](UInt32(0x00800000) if (bits & UInt32(0x7FFFFFFF)) < UInt32(0x00800000) else bits + UInt32(1)))
+     out_ids.unsafe_store(q * k + place, id)
