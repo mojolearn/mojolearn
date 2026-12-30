@@ -406,6 +406,10 @@ from core.member_families import MEMBER_FAMILY_ISOLATION_FOREST, MEMBER_FAMILY_S
 from core.member_abi import MEMBER_DEVICE_DST_TRANSFORM, MEMBER_DEVICE_X_TRANSFORM  # lane w1151: `_member_reads_inside`
 from core.member_abi import MEMBER_HOME_HANDOFF  # lane w1150: `_fit_output_after_fit`
 from core.member_device_io import MemberHandoff, member_handoff_new  # audit w1149: `_fit_output_result`
+# audit w1151a: `_fit_output_made`, `_fit_pair_there`, `_fit_answer_there`
+from core.member_abi import MEMBER_SLOT_UNMADE
+from core.member_device_io import member_handoff_adopt, member_slot_unmade, member_x_word
+from core.member_families import MEMBER_FAMILY_KMEANS, MEMBER_FAMILY_MIXTURE
 from core.member_predict_dst import MemberLeft
 from core.interchange_out import (
     result_export_dlpack, result_export_arrow, lend_dlpack, lend_arrow, release_arrow_structs,
@@ -3038,6 +3042,41 @@ def _lifts_groups(m: SchemaMethod) -> Bool:
     return False
 
 
+def _fit_makes_slot(entry: MemberStatePtr) raises -> Bool:
+    """Whether the fit of a HELD kind makes a slot of its own output (core/member_abi.mojo MEMBER_FIT_OUTPUT_SLOT) that is
+    the answer its fit_transform gives: float32 rows by the schema (an NMF or a MiniBatchNMF whose fit decides its width,
+    an IterativeImputer, a TargetEncoder). Not a composition's, whose answer's type is its steps'. One capability question
+    and a few compares, once per such fit of a session (audit w1151a)."""
+    if len(entry[].record.devices) > 0 or not member_handoff_route(entry[].plan.route) or (
+            member_host_mask(entry[].plan, entry[].state) & MEMBER_FIT_OUTPUT_SLOT) == 0:
+        return False
+    var at = _method_index(entry[].record, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM)
+    return schema_estimator_ref(entry[].record.index)[].methods[at].output_dtype == MEMBER_F32
+
+
+def _fit_output_made(entry: MemberStatePtr, mut call: MemberCall, rows: Int, cols: Int, named: _Named, var name: String,
+                     mut kept: List[ResultArray]) raises:
+    """`_fit_output_after_fit` of such a fit for a session, whose X lies on the device: the fit makes the slot once it knows
+    the width, and its words are copied there into the RESULT's own. Before, the output came to a host result and went up
+    again at the next operation that read it. One fit, one copy, one wait."""
+    call.fit_output = MEMBER_OP_TRANSFORM
+    call.dst = member_slot_unmade(rows)
+    member_state_fit(entry, call, MEMBER_OP_FIT, rows, cols, named.keys, named.values)
+    var made = call.dst
+    call.dst = MemberMatrix()
+    if made.home != MEMBER_HOME_HANDOFF:
+        raise Error("RuntimeError: mojolearn core: " + entry[].record.name + "'s fit left no output on the device")
+    if made.data == MEMBER_SLOT_UNMADE:
+        kept.append(result_zero_width(name^, MEMBER_F32, rows))
+        return
+    var left = MemberLeft(member_handoff_adopt(entry[].plan.route, made))  # (this call's from here: freed at its end)
+    var answer = MemberAnswer(entry[].plan.route, made.rows, made.cols, MEMBER_F32)
+    answer.copied_of(left.slot.view())
+    _ = left.slot.given()  # read by the copy above
+    var shape: List[Int] = [made.rows, made.cols]
+    kept.append(answer.field(name^, shape))
+
+
 def _fit_output_after_fit(entry: MemberStatePtr, mut call: MemberCall, query: Int, rows: Int, cols: Int,
                           named: _Named, var name: String, mut kept: List[ResultArray], keeps: Bool) raises:
     """A FIT OUTPUT WHOSE WIDTH ONLY THE FIT DECIDES, asked with no dst (`_fit_output_result`), in ONE fit (fix-csmoke
@@ -3055,7 +3094,15 @@ def _fit_output_after_fit(entry: MemberStatePtr, mut call: MemberCall, query: In
     # answer the second half of this body leaves there. A few compares for a fit whose output its member holds
     var forecast_there = (keeps and entry[].plan.family == MEMBER_FAMILY_FORECAST_SEQ and query == MEMBER_OP_PREDICT
                           and call.y.home == MEMBER_HOME_HANDOFF and len(named.keys) == 1 and named.keys[0] == "h")
-    if (entry[].record.mask & MEMBER_FIT_OUTPUT_HELD) != 0 and not forecast_there:
+    # (audit w1151a) and a PCA's fit_transform of rows that lie there, whose fit alone decides how many components it keeps:
+    # its fit, then its transform of those rows, the projection its fit makes by the same kernels on the same words
+    var projects_there = (keeps and entry[].plan.family == MEMBER_FAMILY_DECOMPOSITION and query == MEMBER_OP_TRANSFORM
+                          and call.x.home == MEMBER_HOME_HANDOFF)
+    if (entry[].record.mask & MEMBER_FIT_OUTPUT_HELD) != 0 and not forecast_there and not projects_there:
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            if keeps and query == MEMBER_OP_TRANSFORM and call.x.home == MEMBER_HOME_HANDOFF and _fit_makes_slot(entry):
+                _fit_output_made(entry, call, rows, cols, named, name^, kept)
+                return
         var held = List[ResultArray]()
         call.fit_output = query
         call.dst = member_host_held_dst(entry[].plan, query)
@@ -3138,13 +3185,15 @@ def _sparse_keyword_rows(call: MemberCall) -> Int:
 
 def _fit_answer_there(entry: MemberStatePtr, query: Int, dtype: Int) raises -> Bool:
     """Whether a fit leaves the answer of its output `query` in a slot of its route's store (lanes w1132, w1144): a
-    transform's float32 rows, a HELD kind's (its fit's own rows) only where its fit writes the slot it is given: TSNE and the
+    transform's float32 rows, a HELD kind's (its fit's own rows) only where its fit writes the slot it is given: TSNE, a PCA
+    (audit w1151a: its projection, decomposition/impl/pca_owner.mojo) and the
     x_decomp kinds that say MEMBER_FIT_OUTPUT_SLOT; a fit_predict's int32 labels, or an outlier detector's int64 ones, which
     its fit leaves as int32 (`_fit_output_result` widens them), of the families whose fit writes a slot of them. A few
     compares and one capability question, once per such fit of a session."""
     var family = entry[].plan.family
     if query == MEMBER_OP_TRANSFORM and dtype == MEMBER_F32:
-        var held = (entry[].record.mask & MEMBER_FIT_OUTPUT_HELD) != 0 and family != MEMBER_FAMILY_TSNE
+        var held = ((entry[].record.mask & MEMBER_FIT_OUTPUT_HELD) != 0 and family != MEMBER_FAMILY_TSNE
+                    and family != MEMBER_FAMILY_DECOMPOSITION)
         if held and family != MEMBER_FAMILY_XDECOMP:
             return False
         var mask = member_host_mask(entry[].plan, entry[].state)
@@ -3158,10 +3207,52 @@ def _fit_answer_there(entry: MemberStatePtr, query: Int, dtype: Int) raises -> B
     elif (dtype != MEMBER_I32
             or (family != MEMBER_FAMILY_DENSITY and family != MEMBER_FAMILY_HDBSCAN and family != MEMBER_FAMILY_HIERARCHY
                 and family != MEMBER_FAMILY_SPECTRAL and family != MEMBER_FAMILY_GRAPH and family != MEMBER_FAMILY_XCLUSTER
-                and family != MEMBER_FAMILY_ISOLATION_FOREST)):
+                and family != MEMBER_FAMILY_ISOLATION_FOREST
+                and family != MEMBER_FAMILY_KMEANS and family != MEMBER_FAMILY_MIXTURE)):  # (audit w1151a)
         return False
     return ((member_host_mask(entry[].plan, entry[].state) & MEMBER_DEVICE_DST_CODES) != 0
             and member_handoff_route(entry[].plan.route))
+
+
+def _fit_pair_there(entry: MemberStatePtr, mut call: MemberCall, out_rows: Int, out_cols: Int, rows: Int, cols: Int,
+                    named: _Named, var name: String, var second_name: String, mut kept: List[ResultArray]) raises:
+    """A FIT OUTPUT OF TWO ARRAYS (PLS / CCA fit_transform(X, y)) for a session that keeps answers on the device (audit
+    w1151a): each in the RESULT's own device words, the second named to the fit door by its slot's address word, where a
+    host caller names a buffer (core/member_host_door.mojo `_fit_second_pair`; decomposition/pls_member.mojo `_write`
+    writes either). Before, both came to host buffers. Two answers and one fit."""
+    var first = MemberAnswer(entry[].plan.route, out_rows, out_cols, MEMBER_F32)
+    var second = MemberAnswer(entry[].plan.route, out_rows, out_cols, MEMBER_F32)
+    call.dst = first.view()
+    var words: List[Int] = [0, member_x_word(second.view())]  # (the first is `call.dst`; the door reads the second alone)
+    var ranks: List[Int64] = [Int64(2), Int64(2)]
+    var shape: List[Int64] = [Int64(out_rows), Int64(out_cols)]
+    var shapes: List[Int] = [Int(shape.unsafe_ptr()), Int(shape.unsafe_ptr())]
+    var dtypes: List[Int64] = [Int64(MEMBER_F32), Int64(MEMBER_F32)]
+    call.dsts = Int(words.unsafe_ptr())
+    call.dst_count = 2
+    call.dst_ranks = Int(ranks.unsafe_ptr())
+    call.dst_shapes = Int(shapes.unsafe_ptr())
+    call.dst_dtypes = Int(dtypes.unsafe_ptr())
+    call.dst_minted = True  # (published on the device: `MemberAnswer.field`)
+    try:
+        member_state_fit(entry, call, MEMBER_OP_FIT, rows, cols, named.keys, named.values)
+    finally:
+        call.dsts = 0
+        call.dst_count = 0
+        call.dst_ranks = 0
+        call.dst_shapes = 0
+        call.dst_dtypes = 0
+        call.dst_minted = False
+        call.dst = MemberMatrix()
+        call.weights = MemberMatrix()  # (the second output's place in the member's call)
+    _ = len(words)  # each read through its address during the fit
+    _ = len(ranks)
+    _ = len(shape)
+    _ = len(shapes)
+    _ = len(dtypes)
+    var there: List[Int] = [out_rows, out_cols]
+    kept.append(first.field(name^, there))
+    kept.append(second.field(second_name^, there))
 
 
 def _fit_output_result(entry: MemberStatePtr, mut call: MemberCall, query: Int, rows: Int, cols: Int, steps: Int,
@@ -3260,6 +3351,11 @@ def _fit_output_result(entry: MemberStatePtr, mut call: MemberCall, query: Int, 
             if form[3] == 1:
                 there = [out_rows * out_cols]
             kept.append(answer.field(name^, there))
+            return
+        if (keeps and m.second_in_weights and len(m.out_names) > 1 and call.y.given() and dtype == MEMBER_F32
+                and len(entry[].record.devices) == 0 and member_handoff_route(entry[].plan.route)
+                and member_device_dst(member_host_mask(entry[].plan, entry[].state), query)):
+            _fit_pair_there(entry, call, out_rows, out_cols, rows, cols, named, name^, m.out_names[1].copy(), kept)
             return
     var bytes = List[UInt8](length=max(out_rows * out_cols * member_dtype_bytes(dtype), 8), fill=UInt8(0))
     call.dst = MemberMatrix(Int(bytes.unsafe_ptr()), out_rows, out_cols, dtype)

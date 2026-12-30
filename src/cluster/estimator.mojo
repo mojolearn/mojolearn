@@ -472,8 +472,13 @@ def kmeans_fit(
     finite_word: Int = 0,
     history: Int = 0,
     relative_tol: Bool = False,
+    labels_there: Int = 0,
 ) raises -> KMeansFitResult:
     """Fit k-means on host-resident row-major data. See THE POLICY CHOICES.
+
+    `labels_there` (audit w1151a): the address word (below 0) of a hand-off
+    slot of `n_samples` int32 words that receives the labels too, device to
+    device, beside `out_labels_ptr`; 0 (every other caller): none.
 
     `relative_tol` (lane w849): `tol` is scikit-learn's, multiplied by the
     mean of the features' variances before it is compared with a centre shift
@@ -697,6 +702,8 @@ def kmeans_fit(
         kmeans_transform_device(
             ctx, x, n_samples, n_features, n_clusters, centroids, transform_out.value(), metric
         )
+    if labels_there < 0:
+        fold_x_emit(ctx, labels, labels_there, n_samples)  # (the labels just read home, where they lie; waits)
     return fitted
 
 

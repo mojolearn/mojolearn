@@ -1240,7 +1240,8 @@ def gaussian_mixture_fit(
 
     `labels_address` non-zero (`fit_predict`, row N401 of
     plan NATIVE_ENTRY_POINTS_AFTER_0866 (git history)): the address of n int32
-    words that receive `predict(X)` of the fitted model, computed on the
+    words, or (below 0) the address word of a hand-off slot of them, that
+    receive `predict(X)` of the fitted model, computed on the
     device buffers the fit already holds (X, means, precision Cholesky, log
     determinants, weights) by exactly `gaussian_mixture_predict`'s steps:
     the log weights by `gmm_log_weights_kernel`, `gmm_e_step_dispatch` with
@@ -1594,11 +1595,15 @@ def gaussian_mixture_fit_device(
             ctx, wlp, dlabels, n, ncomp, label_trace, card_prefix + ".predict",
             GMM_ROW_TPB,
         )
-        ctx.enqueue_copy(
-            dst_ptr=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=labels_address),
-            src_buf=dlabels,
-        )
-        ctx.synchronize()
+        if labels_address < 0:
+            # (audit w1151a) the address word of a hand-off slot of int32 words: they go there, device to device; waits
+            fold_x_store_into(ctx, labels_address, dlabels, n)
+        else:
+            ctx.enqueue_copy(
+                dst_ptr=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=labels_address),
+                src_buf=dlabels,
+            )
+            ctx.synchronize()
         _ = dlabels^
         _ = final_lw^
     var out_c = _download(ctx, c_cov, ncomp * dd)
