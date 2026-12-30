@@ -420,6 +420,7 @@ from core.member_schema_run import schema_attribute_given_text  # lane core10 (m
 from core.member_schema_run import schema_attribute_item_shape  # lane thin7-core (item 1 (d), shapes_from)
 from core.function_route_rows import function_rows_route as _check_route_of
 from core.function_route_rows import function_rows_unit as _rule_unit_of  # lane w1110: `_function_reads_inside`, "@unit"
+from core.rule_route import RULE_UNIT_OF  # audit w1106j: the same question's name
 from core.entry_table import entry_ref_call as _check_entry_call
 # lane w520-d2 (NO_DUPLICATES P1-P3): the estimator's `devices`, read once per call; the drivers' entry by its table
 from core.member_devices import member_devices_call, MEMBER_DEVICES_TABLE, MEMBER_DEVICES_LATE_KEY
