@@ -154,7 +154,7 @@ from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.arena_prog_run import MetricRoute
 from model_selection.msel_search_stats_run import msel_row_means, msel_row_stds, msel_rank_scores, msel_rank_best
 from core.device_route import DEVICE_CPU
-from core.entry_table import EntryRef, entry_ref_unresolved
+from core.entry_table import EntryRef, entry_ref_unresolved, entry_ref_word
 from glm.logistic_member import logistic_member_v2
 from glm.logistic_native_api import QnNativeDriver
 from glm.logistic_route import LogisticRoute, logistic_route_pack
@@ -190,8 +190,8 @@ from core.device_route import DeviceRoute
 from cluster.kmeans_member import kmeans_member_v2
 from cluster.kmeans_native_host import kmeans_host_native_v1
 from cluster.kmeans_native_api import KMEANS_CAP_HOST
-from metrics.metrics_cluster_table import cluster_ops_publish, cluster_ops_entry
-from metrics.host.cluster_entry_host import METRICS_CLUSTER_HOST_API, metrics_cluster_host_v1
+from core.metric_codes import CLUSTER_OPERATION_COUNT
+from metrics.host.cluster_entry_host import metrics_cluster_host_v1
 
 comptime N = 60
 comptime D = 3
@@ -868,10 +868,7 @@ def check_clusterer_base() raises:
     var yf = List[Float32](length=N, fill=0.0)
     for i in range(N):  # small-loop(fixture: the labels as the regressor kind's float32 target words)
         yf[i] = Float32(y[i])
-    var mode = Int(GLOBAL_NUMERIC_MODE)
-    var api = METRICS_CLUSTER_HOST_API.get_or_create_ptr()
-    cluster_ops_publish(mode, 0, Int(api[].entries.unsafe_ptr()), metrics_cluster_host_v1)
-    var cluster = cluster_ops_entry(mode, 0)
+    var cluster = EntryRef(metrics_cluster_host_v1, entry_ref_word(Int(GLOBAL_NUMERIC_MODE), 0, CLUSTER_OPERATION_COUNT))
     var route = MetricRoute(metrics_program_host_v1, False, False)
     var names: List[String] = ["adjusted_rand_score", "v_measure_score", "normalized_mutual_info_score",
                                "rand_score"]

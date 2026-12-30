@@ -1,24 +1,16 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""THE CLUSTER LABEL-PAIR METRICS TABLE (lane mf-cluster5, 2026-11-23): the
-entries of the metrics binding `_mojolearn_metrics` (device column,
-metrics/cluster_entry_device.mojo) and of its CPU column
-`_mojolearn_metrics_host` (metrics/host/cluster_entry_host.mojo) for
+"""THE CLUSTER LABEL-PAIR METRICS (lane mf-cluster5, 2026-11-23): the operations, request layouts and typed RUN of
+the device column's entry (metrics/cluster_entry_device.mojo) and the CPU column's
+(metrics/host/cluster_entry_host.mojo) for
 `rand_score`, `adjusted_rand_score`, `mutual_info_score`,
 `homogeneity_score`, `completeness_score`, `v_measure_score`,
 `fowlkes_mallows_score` and `homogeneity_completeness_v_measure`, as ONE
-`NativeDescriptorCall` per image dispatching on its operation id. Each image
-runs the SAME body its Python export runs (the export now calls it too), so
-the GPU image keeps its device kernels and the host image its oracle loops:
-two routes of one entry, no kernel swapped.
+`NativeDescriptorCall` per column dispatching on its operation id. The GPU column keeps its device kernels and the
+CPU column its oracle loops: two routes of one entry, no kernel swapped.
 
-Callers: the public doors (bindings/mcls_cluster_door.mojo: UNPACK reads the
-labels and the image's key `metrics_cluster_key = (mode, vendor)`, then the
-typed RUN below with the GIL released) and the search scorers' RUN
-(core/msel_scorer_run.mojo, over the entry its UNPACK resolved once per
-admission). Publication and lookup are metadata operations, modeled on
-core/neighbors_entry_table_umap.mojo (the same core/entry_table.mojo slots,
-one per tier and vendor: 0 cpu, 1 metal, 2 cuda, 3 hip).
+Callers: the metric functions (metrics/metrics_fn_*.mojo) and the search scorers' RUN
+(metrics/msel_scorer_run.mojo), over the entry their route names.
 
 Request layout of every operation (a: addresses, p: Int words, f: Float64):
   a [labels_true, labels_pred, result (float64 words: 1, or 3 for CLUSTER_OP_HCV)]
@@ -91,9 +83,8 @@ the door then runs the one-call operation released, as before. Handle 0 never co
 """
 from std.memory.alloc import unsafe_alloc
 from std.memory import unsafe_memcpy
-from core.entry_table import EntryRef, entry_table_publish, entry_table_resolve, entry_ref_call
+from core.entry_table import EntryRef, entry_ref_call
 from core.metric_route import MetricKeptInputs  # CLUSTER_OP_SLOTS' kept inputs (`cluster_slots_run`)
-from core.native_descriptor_abi import NativeDescriptorCall
 from core.labels_score_encode import score_encode_signed
 
 # lanes seams (2026-12-10) and w718 (2026-12-22): this table's operation codes, 0 .. 20, and their count are
@@ -105,7 +96,6 @@ from core.metric_codes import (
     CLUSTER_OP_PRF, CLUSTER_OP_LOAD, CLUSTER_OP_ON_LOADED, CLUSTER_OP_FREE, CLUSTER_OP_SLOTS, CLUSTER_OPERATION_COUNT,
 )
 
-comptime CLUSTER_OPS_ABI = "mojolearn.metrics.cluster.v1"
 #: CLUSTER_OP_SLOTS' request: eight addresses, five words
 comptime CLUSTER_SLOTS_ADDRESSES = 8
 comptime CLUSTER_SLOTS_WORDS = 5
@@ -212,58 +202,6 @@ def cluster_loaded_free(handle: Int):
     var slot = ClusterLoadedPtr(unsafe_from_address=handle)
     slot.unsafe_deinit_pointee()
     slot.unsafe_free()
-
-
-def cluster_ops_publish(mode: Int, vendor: Int, publisher: Int, entry: NativeDescriptorCall) raises:
-    """The image's publication (its module init), one slot per tier and vendor."""
-    var schemas: List[String] = [String(CLUSTER_OPS_ABI)]
-    var operations: List[Int] = [CLUSTER_OPERATION_COUNT]
-    var entries: List[NativeDescriptorCall] = [entry]
-    if mode == 1 and vendor == 0:
-        entry_table_publish["MojolearnEntriesMetricsClusterIdenticalCPUV1"](mode, vendor, publisher, schemas, operations, entries)
-    elif mode == 0 and vendor == 0:
-        entry_table_publish["MojolearnEntriesMetricsClusterFastCPUV1"](mode, vendor, publisher, schemas, operations, entries)
-    elif mode == 1 and vendor == 1:
-        entry_table_publish["MojolearnEntriesMetricsClusterIdenticalMetalV1"](mode, vendor, publisher, schemas, operations, entries)
-    elif mode == 0 and vendor == 1:
-        entry_table_publish["MojolearnEntriesMetricsClusterFastMetalV1"](mode, vendor, publisher, schemas, operations, entries)
-    elif mode == 1 and vendor == 2:
-        entry_table_publish["MojolearnEntriesMetricsClusterIdenticalCUDAV1"](mode, vendor, publisher, schemas, operations, entries)
-    elif mode == 0 and vendor == 2:
-        entry_table_publish["MojolearnEntriesMetricsClusterFastCUDAV1"](mode, vendor, publisher, schemas, operations, entries)
-    elif mode == 1 and vendor == 3:
-        entry_table_publish["MojolearnEntriesMetricsClusterIdenticalHIPV1"](mode, vendor, publisher, schemas, operations, entries)
-    elif mode == 0 and vendor == 3:
-        entry_table_publish["MojolearnEntriesMetricsClusterFastHIPV1"](mode, vendor, publisher, schemas, operations, entries)
-    else:
-        raise Error("ValueError: native metrics cluster ops: unsupported execution key")
-    _ = schemas
-    _ = operations
-    _ = entries
-
-
-def cluster_ops_entry(mode: Int, vendor: Int) raises -> EntryRef:
-    """UNPACK: the image's entry, resolved ONCE (a door call, a search
-    admission); every refusal of the table happens here."""
-    var schema = String(CLUSTER_OPS_ABI)
-    comptime C = CLUSTER_OPERATION_COUNT
-    if mode == 1 and vendor == 0:
-        return entry_table_resolve["MojolearnEntriesMetricsClusterIdenticalCPUV1"](mode, vendor, 0, schema, C)
-    if mode == 0 and vendor == 0:
-        return entry_table_resolve["MojolearnEntriesMetricsClusterFastCPUV1"](mode, vendor, 0, schema, C)
-    if mode == 1 and vendor == 1:
-        return entry_table_resolve["MojolearnEntriesMetricsClusterIdenticalMetalV1"](mode, vendor, 0, schema, C)
-    if mode == 0 and vendor == 1:
-        return entry_table_resolve["MojolearnEntriesMetricsClusterFastMetalV1"](mode, vendor, 0, schema, C)
-    if mode == 1 and vendor == 2:
-        return entry_table_resolve["MojolearnEntriesMetricsClusterIdenticalCUDAV1"](mode, vendor, 0, schema, C)
-    if mode == 0 and vendor == 2:
-        return entry_table_resolve["MojolearnEntriesMetricsClusterFastCUDAV1"](mode, vendor, 0, schema, C)
-    if mode == 1 and vendor == 3:
-        return entry_table_resolve["MojolearnEntriesMetricsClusterIdenticalHIPV1"](mode, vendor, 0, schema, C)
-    if mode == 0 and vendor == 3:
-        return entry_table_resolve["MojolearnEntriesMetricsClusterFastHIPV1"](mode, vendor, 0, schema, C)
-    raise Error("ValueError: native metrics cluster ops: unsupported execution key")
 
 
 # ---------------------------------------------------------------- the typed RUN

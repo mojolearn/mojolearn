@@ -4,15 +4,10 @@
 their native table entry (lane calltable-xseq, 2026-11-11): `metrics_r2_host_v1` (metrics/metrics_entry_table.mojo). The
 rows are read in place; the sums are core/regression_sums.mojo's, the device image's terms and tree.
 """
-from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.hostptr import f32_ptr, i32_ptr
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.shared_slot import SharedSlot
-from metrics.metrics_entry_table import (
-    MetricsEntryKey, MetricsR2Owner, MR_ACCURACY, MR_MAE, MR_R2, MR_R2_WEIGHTED, MR_RMSE, metrics_r2_check_spans,
-    metrics_r2_publish,
-)
+from metrics.metrics_entry_table import MR_ACCURACY, MR_MAE, MR_R2, MR_R2_WEIGHTED, MR_RMSE, metrics_r2_check_spans
 from metrics.host.metrics_oracle import host_accuracy_score_ptr
 from metrics.host.metrics_host_entries_impl import regression_inputs_finite
 from core.regression_sums import host_r2_score, host_regression_error, host_weighted_r2
@@ -51,7 +46,7 @@ def _regression_error_value(operation: Int, y_addr: Int, yh_addr: Int, n: Int) r
 
 def metrics_r2_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
-    """The entry of the host image's metrics table (`METRICS_R2_ABI`)."""
+    """The CPU column's entry (layouts metrics/metrics_entry_table.mojo)."""
     try:
         var n = metrics_r2_check_spans(operation, aa, na, pp, np, nf, result)
         var a = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
@@ -71,15 +66,6 @@ def metrics_r2_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     except problem:
         native_descriptor_report(problem, context, sink)
         return 1
-
-
-comptime METRICS_R2_HOST_OWNER = SharedSlot[MetricsR2Owner, "MojolearnMetricsR2HostOwnerV1"]
-
-
-def publish_metrics_r2_host() raises:
-    """Publish the host R^2 entry at module init (vendor word 0)."""
-    var owner = METRICS_R2_HOST_OWNER.get_or_create_ptr()
-    metrics_r2_publish(MetricsEntryKey(Int(GLOBAL_NUMERIC_MODE), 0), Int(owner), metrics_r2_host_v1)
 
 
 def _accuracy_value(yt_addr: Int, yp_addr: Int, n: Int) raises -> Float64:

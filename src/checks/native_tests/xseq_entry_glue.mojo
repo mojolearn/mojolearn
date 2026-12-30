@@ -4,8 +4,7 @@
 """The x_sequence glue entry of the CPU column and the metrics R^2 entry,
 called through their C word layout (lane calltable-xseq, 2026-11-11).
 
-Ordered preconditions first: the metrics table refuses before its
-publication, then an unknown operation of either entry refuses. Then one case per glue
+An unknown operation of either entry refuses. Then one case per glue
 operation and per R^2 operation through the entry: literal
 closed forms where the body has one (constant Theta, Croston's flat
 forecast, Prophet's day conversion, a perfect R^2), word-for-word parity
@@ -14,30 +13,25 @@ fixtures need a whole fitted model, the body's own refusal text carried
 through the entry's sink unchanged. No Python participates.
 
 The cases are independent units and run across the native host worker
-pool. Run in a fresh process (the first check needs unpublished tables).
+pool.
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
 from core.entry_table import EntryRef, entry_ref_call
 from std.memory import bitcast
-from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.native_descriptor_call import native_descriptor_call
 from core.xseq_entry_table import (
     XS_OP_COUNT, XS_THETA, XS_THETA_FORECAST, XS_CROSTON, XS_CROSTON_FORECAST, XS_ETS, XS_GARCH, XS_PROPHET_DAYS,
     XS_PROPHET_FEATURES, XS_PROPHET_CHANGEPOINTS, XS_PROPHET_FIT, XS_PROPHET_PREDICT, XS_PROPHET_PREDICT_DAYS,
     XS_VAR_FIT, XS_VAR_FORECAST, XS_STL,
 )
-from metrics.metrics_entry_table import MetricsEntryKey, metrics_r2_entry, MR_R2, MR_R2_WEIGHTED, MR_OP_COUNT
+from metrics.metrics_entry_table import MR_R2, MR_R2_WEIGHTED, MR_OP_COUNT
 from sequence.exec import HostExec
 from sequence.xseq_glue import xseq_glue_run
 from sequence.xseq_glue_host import x_sequence_glue_host_v1
-from metrics.host.r2_entry_host import publish_metrics_r2_host, _r2_value, _r2_weighted_value
+from metrics.host.r2_entry_host import metrics_r2_host_v1, _r2_value, _r2_weighted_value
 
 comptime XSEQ_GLUE_CASES = 18
-
-
-def _mkey() -> MetricsEntryKey:
-    return MetricsEntryKey(Int(GLOBAL_NUMERIC_MODE), 0)
 
 
 def _glue(op: Int, addrs: List[Int], ints: List[Int], floats: List[Float64]) raises -> Int:
@@ -84,15 +78,6 @@ def _refusal_parity(op: Int, label: String) raises:
     require(direct in routed, label + ": the table route refused differently: " + routed)
 
 
-def preconditions_unpublished() raises:
-    var none = List[Int]()
-    try:
-        _ = native_descriptor_call(metrics_r2_entry(_mkey()), MR_R2, none, none, List[Float64]())
-        raise Error("an unpublished metrics R^2 table did not refuse")
-    except problem:
-        _refuses(problem, "provider is not published")
-
-
 def unknown_operations() raises:
     var none = List[Int]()
     try:
@@ -101,7 +86,7 @@ def unknown_operations() raises:
     except problem:
         _refuses(problem, "unknown operation")
     try:
-        _ = native_descriptor_call(metrics_r2_entry(_mkey()), MR_OP_COUNT, none, none, List[Float64]())
+        _ = native_descriptor_call(metrics_r2_host_v1, MR_OP_COUNT, none, none, List[Float64]())
         raise Error("an unknown R^2 operation did not refuse")
     except problem:
         _refuses(problem, "unknown operation")
@@ -224,7 +209,7 @@ def run_case(unit: Int) raises:
         var out = List[Float64](length=1, fill=-9.0)
         var ints: List[Int] = [4]
         var addrs: List[Int] = [_f32(y), _f32(y), _f64(out)]
-        _ = native_descriptor_call(metrics_r2_entry(_mkey()), MR_R2, addrs, ints, List[Float64]())
+        _ = native_descriptor_call(metrics_r2_host_v1, MR_R2, addrs, ints, List[Float64]())
         require(out[0] == Float64(_r2_value(_f32(y), _f32(y), 4)), "r2 parity")
         require(out[0] == 1.0, "r2 of a perfect prediction")
         _ = y
@@ -235,7 +220,7 @@ def run_case(unit: Int) raises:
         var out = List[Float64](length=1, fill=-9.0)
         var ints: List[Int] = [4]
         var addrs: List[Int] = [_f32(y), _f32(yh), _f32(w), _f64(out)]
-        _ = native_descriptor_call(metrics_r2_entry(_mkey()), MR_R2_WEIGHTED, addrs, ints, List[Float64]())
+        _ = native_descriptor_call(metrics_r2_host_v1, MR_R2_WEIGHTED, addrs, ints, List[Float64]())
         require(out[0] == Float64(_r2_weighted_value(_f32(y), _f32(yh), _f32(w), 4)), "weighted r2 parity")
         _ = y
         _ = yh
@@ -245,7 +230,7 @@ def run_case(unit: Int) raises:
         var out = List[Float64](length=1, fill=0.0)
         var ints: List[Int] = [1]
         try:
-            _ = native_descriptor_call(metrics_r2_entry(_mkey()), MR_R2, [_f32(y), _f32(y)], ints, List[Float64]())
+            _ = native_descriptor_call(metrics_r2_host_v1, MR_R2, [_f32(y), _f32(y)], ints, List[Float64]())
             raise Error("a short R^2 request did not refuse")
         except problem:
             _refuses(problem, "invalid request spans")
@@ -255,11 +240,7 @@ def run_case(unit: Int) raises:
         raise Error("unknown case " + String(unit))
 
 
-def test_unpublished_then_published_cases() raises:
-    """One test, in this order: the metrics table's precondition and publication come first (process-global), then the
-    case table."""
-    preconditions_unpublished()
-    publish_metrics_r2_host()
+def test_entry_cases() raises:
     unknown_operations()
     check_cases("run_case", XSEQ_GLUE_CASES, run_case)
 

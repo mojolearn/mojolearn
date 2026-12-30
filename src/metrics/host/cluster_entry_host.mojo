@@ -16,11 +16,9 @@ Lane XG-A, wave 7b: SILHOUETTE, KL_DIVERGENCE, TRUSTWORTHINESS, ROC_AUC and PR_C
 checks after them and the oracles), so CLUSTER_OP_LOAD makes the copies with the caller's GIL held, as the
 by-name exports did; the one-call operations run both halves in one call.
 """
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.hostptr import i32_ptr, read_i32, read_f32, f32_ptr
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.shared_slot import SharedSlot
 from std.memory import unsafe_memcpy
 from neighbors.impl.distance.detail.distance_cells import PD_EUCLIDEAN
 from metrics.metrics_cluster_table import CLUSTER_OP_CONFUSION, CLUSTER_OP_PRF
@@ -266,20 +264,6 @@ def metrics_cluster_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     except problem:
         native_descriptor_report(problem, context, sink)
         return 1
-
-
-struct MetricsClusterHostAPI(Defaultable, Movable):
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(metrics_cluster_host_v1)
-
-
-comptime _OPS_SLOT = ("MojolearnMetricsClusterHostIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
-                      else "MojolearnMetricsClusterHostFastV1")
-# The publisher identity of this image's table (its entry list's address).
-comptime METRICS_CLUSTER_HOST_API = SharedSlot[MetricsClusterHostAPI, _OPS_SLOT]
 
 
 def metrics_confusion_host_run(yt_addr: Int, yp_addr: Int, n: Int, k: Int, normalization: Int,
