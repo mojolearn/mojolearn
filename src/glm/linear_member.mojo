@@ -24,7 +24,7 @@ decomposition, glm/ridge_named_run.mojo 'svd' without a penalty), predict rows x
 targets' averaged R^2; the COEF block is targets x features and the SCALARS
 block the targets' intercepts then the y mean. THE FOLD (lane vdf-scope-linear;
 MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE, Ridge and LinearRegression (lane
-vdf-scope-linear2: its one-entry centered TSQR fit, `_fold_device_ols`) on an image with LF_HAS_SLOT_X): X is
+vdf-scope-linear2: its one-entry centered TSQR fit, `_fold_device`) on an image with LF_HAS_SLOT_X): X is
 the WHOLE host base and `call.row_index` the fold's rows (int32 or int64); X stays
 resident in the caller's `resident()` scope (the x_prep family store,
 core/member_fold_x.mojo), the fold's rows are taken on the device and every fit
@@ -1024,7 +1024,7 @@ def _linear_member(operation: Int, address: Int) raises -> Int:
         # on a route whose image reads THE FOLD X WORD (`_route_slot_x`): the
         # fold's rows are taken on the device out of X kept resident in the
         # caller's scope (`_fold_op`). LinearRegression too (lane
-        # vdf-scope-linear2; `_fold_device_ols`). The family's union includes
+        # vdf-scope-linear2; `_fold_device`). The family's union includes
         # them on such a route.
         comptime _FOLD = MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE
         # THE DEVICE HAND-OFF (lane w29-device-io): on the same routes both kinds read a hand-off X at FIT, PREDICT
@@ -1044,7 +1044,7 @@ def _linear_member(operation: Int, address: Int) raises -> Int:
         if kind[].ridge:
             return _RIDGE | reads
         # LinearRegression (lane vdf-scope-linear2): its prediction entry and
-        # the one-entry TSQR fit read the fold slot (`_fold_device_ols`).
+        # the one-entry TSQR fit read the fold slot (`_fold_device`).
         # It fits several targets too (lane w935a): the notices tell the two
         # kinds' masks apart (core/member_host_surface.mojo).
         return _BOTH | MEMBER_CAN_MULTI_OUTPUT | reads
