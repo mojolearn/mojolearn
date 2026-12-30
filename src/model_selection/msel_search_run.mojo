@@ -2758,6 +2758,9 @@ def msel_search_run_told(plan: MselSearchPlan, mut warned: MselSearchResult) rai
     var sides_there = _SideSlots()
     var truth_slot = List[Int](length=max(used * sides, 1), fill=-1)
     var weight_slot = List[Int](length=max(used * sides, 1), fill=-1)
+    # X AND y IN SLOTS, THE TRAIN ROWS SCORED (sweep w1168): `side_slots` holds each fold's train rows for those scores, so
+    # every candidate's fit reads them there, beside the fold's own y and weights; each fit gathered the same rows again
+    var trains_there = x_there and y_there and sides == 2 and plan.prefit == 0 and (w_there or plan.weights == 0)
     var u0 = 0
     while u0 < units:  # driver-loop: over the waves of units (each bounds the gathered train blocks)
         var u1 = min(units, u0 + wave)
@@ -2829,6 +2832,8 @@ def msel_search_run_told(plan: MselSearchPlan, mut warned: MselSearchResult) rai
                 run.errors[u - u0] = unmatched^
             if len(train_laid) > 0:
                 run.drawn_block(train_laid[f].block)
+            elif trains_there and not paired and side_slots[f * sides + 1].given():
+                run.own_block(side_slots[f * sides + 1].word(), tr_n[f])  # (the fold's train rows, already gathered)
             if plan.given != 0 and not classifier and (mask & MEMBER_READS_Y_GIVEN) != 0:
                 run.given_target(plan.given, plan.given_dtype)  # THE GIVEN y, drawn with the fold's train rows
             if handing:
