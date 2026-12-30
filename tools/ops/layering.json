@@ -623,6 +623,7 @@
     {"module": "sequence/croston.mojo", "reason": "an op kernel body the dispatch runs per op (THE KERNEL LAYER, lane untangle-nn: see the autograd stack note)"},
     {"module": "sequence/dispatch.mojo", "reason": "the executor: runs every op of every forward, backward and step (THE KERNEL LAYER, lane untangle-nn: see the autograd stack note)"},
     {"module": "sequence/ets.mojo", "reason": "an op kernel body the dispatch runs per op (THE KERNEL LAYER, lane untangle-nn: see the autograd stack note)"},
+    {"module": "sequence/ets_box.mojo", "reason": "the box of an ETS fit's smoothing parameters, read by the fit's kernels and by the derivative rule of a forecast through its fit (tsa/rules_series.mojo), which must hold bit for bit the number the search's clamp writes; no state; imports only the leaf sequence/ops.mojo (audit w1106l)"},
     {"module": "sequence/ets_forms.mojo", "reason": "an op kernel body the dispatch runs per op (THE KERNEL LAYER, lane untangle-nn: see the autograd stack note)"},
     {"module": "sequence/ets_paths.mojo", "reason": "an op kernel body the dispatch runs per op (THE KERNEL LAYER, lane untangle-nn: see the autograd stack note)"},
     {"module": "sequence/ets_spec.mojo","reason": "words: op ids, layouts or compile-time switches the kernels read (THE KERNEL LAYER, lane untangle-nn: see the autograd stack note)"},
