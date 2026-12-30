@@ -158,7 +158,7 @@ from core.host_helpers_impl import argmax_rows_f64
 from neighbors.neighbors_native_driver import XnDriver
 from neighbors.fp_run import FpRows, fp_pairs_run, fp_pairs_fitted_run, fp_fitted_width_check
 from x_neighbors.fp_cells import FP_TANIMOTO, FP_MINMAX
-from core.device_route import DEVICE_GPU
+from core.device_route import DEVICE_GPU, DeviceRoute
 from core.member_fold_x import (
     MemberFoldX, member_fold_x_open, member_fold_x_finish,
     member_fold_take_into, member_fold_store_ready, member_fold_store, member_fold_take_view,
@@ -201,6 +201,7 @@ comptime _EPI_OVR = 1
 comptime _EPI_VOTES = 2
 comptime _EPI_PROBA = 3
 comptime _EPI_BINARY = 5
+comptime _EPI_TIES = 11
 # The fixed blocks before the machines' own (docstring order).
 comptime _FIXED_BLOCKS = 9
 comptime _B_SUPPORT = MEMBER_BLOCK_FAMILY
@@ -715,9 +716,9 @@ def _fit_svc[THERE: Bool](slot: _Slot, call: _Call, src: _Rows, fp: Bool) raises
     var held = List[Float64]()
     var sample_weights = 0
     comptime if THERE:
-        if precomputed or src.x >= 0:
+        if src.x >= 0:
             raise Error("TypeError: a " + estimator + " member reads y or sample_weight in a device slot beside an X in "
-                        + "one, under a computed kernel")
+                        + "one")
         codes = _y_there(call, rows, slots)
         _codes_there(call, MemberMatrix(codes, rows, 1, MEMBER_I32), classes)
         sample_weights = _weights_there(call, rows, estimator, held)
@@ -913,9 +914,9 @@ def _fit_svr[THERE: Bool](slot: _Slot, call: _Call, src: _Rows, fp: Bool) raises
     var held = List[Float64]()
     var sample_weights = 0
     comptime if THERE:
-        if precomputed or src.x >= 0:
+        if src.x >= 0:
             raise Error("TypeError: a " + estimator + " member reads y or sample_weight in a device slot beside an X in "
-                        + "one, under a computed kernel")
+                        + "one")
         targets = _y_there(call, rows, slots)
         if not member_handoff_finite(call[].route, member_word_view(targets, rows, 1)):
             raise Error(member_value_error_finite(estimator, "y"))  # (the entry tests host targets)
@@ -1119,7 +1120,9 @@ def _served(svc: Bool, probability: Bool, operation: Int) -> Bool:
 
 
 def _svc_plan(slot: _Slot, src: _Rows, settings: SvcOperationSettings, mut status: List[Int32],
-              mut codes: List[Int32], mut gathered: List[List[Float32]]) -> SvcQueryPlan:
+              mut codes: List[Int32], mut gathered: List[List[Float32]], route: DeviceRoute,
+              mut slots: List[MemberLeft]) raises -> SvcQueryPlan:
+    """`slots`: a given kernel's columns, a slot a machine, where the query lies in a slot (`gathered`: host words)."""
     var plan = SvcQueryPlan(settings)
     plan.x = src.x
     plan.rows = src.rows
@@ -1136,9 +1139,12 @@ def _svc_plan(slot: _Slot, src: _Rows, settings: SvcOperationSettings, mut statu
         var columns = 0
         var into = 0
         if precomputed and n > 0:
-            gathered.append(List[Float32](length=max(1, src.rows * n), fill=Float32(0)))
             columns = _i32(slot[].machines[m].support)
-            into = _f32(gathered[len(gathered) - 1])
+            if src.x < 0:
+                into = member_left_keep(slots, member_handoff_new(route, src.rows, n))
+            else:
+                gathered.append(List[Float32](length=max(1, src.rows * n), fill=Float32(0)))
+                into = _f32(gathered[len(gathered) - 1])
         plan.machines.append(SvcMachine(_f32(slot[].machines[m].dual) if n > 0 else 0,
             _f32(slot[].machines[m].vectors) if n > 0 else 0, n, slot[].machines[m].bias, columns, into))
     var pairs = len(slot[].machines)
@@ -1199,7 +1205,9 @@ def _query_svc(slot: _Slot, call: _Call, operation: Int, dst: Int, src: _Rows, o
     var status = List[Int32](length=2, fill=Int32(0))
     var codes = List[Int32]()
     var gathered = List[List[Float32]]()
-    var plan = _svc_plan(slot, src, _settings(slot, slot[].features, slot[].gamma), status, codes, gathered)
+    var slots = List[MemberLeft]()
+    var plan = _svc_plan(slot, src, _settings(slot, slot[].features, slot[].gamma), status, codes, gathered, call[].route,
+                         slots)
     if len(gathered) > 0:
         call[].came_home()  # a given kernel matrix's columns at the support rows, one gather a machine
     var pairs = len(slot[].machines)
@@ -1214,7 +1222,6 @@ def _query_svc(slot: _Slot, call: _Call, operation: Int, dst: Int, src: _Rows, o
     var wide = List[Int64]()
     var scores = List[Float64]()
     var argmax = False
-    var slots = List[MemberLeft]()
     if binary and operation == MEMBER_OP_DECISION:
         plan.decisions = dst
     else:
@@ -1232,6 +1239,8 @@ def _query_svc(slot: _Slot, call: _Call, operation: Int, dst: Int, src: _Rows, o
                 plan.predict_class = True
                 plan.epilogue = _EPI_BINARY
                 plan.epilogue_label1 = slot[].label1
+            elif ties and dst < 0:
+                plan.epilogue = _EPI_TIES  # (the largest score's code, found beside the scores, in the caller's slot)
             elif ties:
                 plan.epilogue = _EPI_OVR
                 argmax = True
@@ -1373,12 +1382,16 @@ def _predict(slot: _Slot, call: _Call, operation: Int) raises:
     var features = slot[].features
     var vectors = _f32(slot[].machines[0].vectors) if n > 0 else 0
     var gathered = List[Float32]()
+    var slots = List[MemberLeft]()
     if precomputed and n > 0:
-        gathered = List[Float32](length=max(1, rows * n), fill=Float32(0))
-        svc_gather_columns_run(_drivers(call), src.x, rows, src.cols, _i32(slot[].machines[0].support), n,
-            _f32(gathered))
-        call[].came_home()  # the given kernel matrix's columns at the support rows
-        query = _f32(gathered)
+        if src.x < 0:  # (a query in a slot: its columns in one too, which the machine reads there)
+            query = member_left_keep(slots, member_handoff_new(route, rows, n))
+        else:
+            gathered = List[Float32](length=max(1, rows * n), fill=Float32(0))
+            query = _f32(gathered)
+        svc_gather_columns_run(_drivers(call), src.x, rows, src.cols, _i32(slot[].machines[0].support), n, query)
+        if query >= 0:
+            call[].came_home()  # the given kernel matrix's columns at the support rows
         features = n
         vectors = _f32(slot[].machines[0].dual)
     var request = SvrQueryRequest(query, _f32(slot[].machines[0].dual) if n > 0 else 0,
@@ -1386,7 +1399,8 @@ def _predict(slot: _Slot, call: _Call, operation: Int) raises:
         features, n, Int(p[1]), Int(p[2]), lease, 0,
         slot[].machines[0].bias, slot[].gamma, p[11], p[3])
     _ = SvrNativeDriver(route.third.call).query(request, resident)
-    _ = gathered^  # the gathered columns the query read
+    _ = gathered^  # the gathered columns the query read, or their slot
+    _ = len(slots)
     _ = cross^  # the cross-kernel the query read
     _flagged(Float64(status[0]), Float64(status[1]), estimator)
 
@@ -1772,6 +1786,10 @@ def _kernel_svm_member(operation: Int, address: Int) raises -> Int:
             # (lane w833) a 'precomputed' or fingerprint state's queries: the support columns of X are gathered from
             # the slot (svm/impl/svc_epilogue.mojo `device_gather`), MinMax counts read there (x_neighbors/fp_dev.mojo)
             bits |= MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT | _codes_left(call[].state)
+            if _given_matrix(call[].state):
+                # a given kernel matrix's fits too: each pair's and each Platt fold's rows and columns are taken there
+                # (svm/svc_kernel_fit_run.mojo `_kernel_there`), y and the weights as beside a computed kernel's X
+                bits |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_Y_FIT | MEMBER_DEVICE_W_FIT
         return bits
     if (member_is_handoff(call[].x) and call[].state != 0 and (operation == MEMBER_OP_FIT
             or operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_DECISION
@@ -1779,9 +1797,9 @@ def _kernel_svm_member(operation: Int, address: Int) raises -> Int:
         # THE DEVICE HAND-OFF (lane w29-device-io): the slot's fold word, read by the entries `_fold_op` feeds
         var held = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
         var given_kernel = Int(held[].params[1]) == SVC_KERNEL_PRECOMPUTED
-        if not _route_fold(call) or (given_kernel and operation == MEMBER_OP_FIT):
+        if not _route_fold(call) or (held[].fp_kernel >= 0 and operation == MEMBER_OP_FIT):
             raise Error("TypeError: a " + _name(held) + " member reads a hand-off X only on a GPU route with the device "
-                        + "table, and fits one only with a computed kernel")
+                        + "table, and fits no fingerprints in one")
         if given_kernel and not member_handoff_finite(call[].route, call[].x):
             # (lane w833) no entry tests a precomputed kernel's words: the host admission's test and words, here
             admitted_finite_refuse(1, _name(held))
@@ -1806,6 +1824,16 @@ def _precomputed_state(state: Int) -> Bool:
     try:
         var held = _Slot(unsafe_from_address=_STORE.lookup(state))
         return Int(held[].params[1]) == SVC_KERNEL_PRECOMPUTED
+    except:
+        return False
+
+
+def _given_matrix(state: Int) -> Bool:
+    """Whether the live state's X is the caller's own kernel matrix: 'precomputed', and no fingerprint kernel, whose
+    matrix the fit makes of host fingerprints (False on a bad word)."""
+    try:
+        var held = _Slot(unsafe_from_address=_STORE.lookup(state))
+        return Int(held[].params[1]) == SVC_KERNEL_PRECOMPUTED and held[].fp_kernel < 0
     except:
         return False
 
@@ -2085,11 +2113,10 @@ def _dst_open(call: _Call, operation: Int, left: MemberHandedDst) raises:
 
 
 def _codes_left(state: Int) -> Int:
-    """MEMBER_DEVICE_DST_CODES of an SVC whose predict is the epilogue's own codes: with break_ties and several classes
-    they are the largest of float64 scores, read on the host (`_argmax_rows`)."""
+    """MEMBER_DEVICE_DST_CODES of an SVC: its predict is the epilogue's own codes, or, with break_ties and several classes,
+    the largest of its float64 scores, found where they lie (svm/impl/svc_epilogue.mojo EPI_TIES)."""
     try:
-        var slot = _STORE.state(state)
-        return MEMBER_DEVICE_DST_CODES if _svc(slot) and (slot[].classes <= 2 or slot[].params[14] == 0.0) else 0
+        return MEMBER_DEVICE_DST_CODES if _svc(_STORE.state(state)) else 0
     except:
         return 0
 

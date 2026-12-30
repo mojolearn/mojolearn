@@ -42,7 +42,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 
-from core.soft_f64 import SF64_ZERO, sf64_add, sf64_log
+from core.soft_f64 import SF64_ZERO, sf64_add, sf64_gt, sf64_is_nan, sf64_log
 from core.shuffle_iterator import FeistelBijection
 from core.fold_x_device import fold_x_fill, fold_x_fill_at, fold_x_store_into
 from core.fold_x_wide import fold_x_wide_store
@@ -53,6 +53,7 @@ from svm.impl.svc_rows import (
     EPI_OVO,
     EPI_OVR,
     EPI_PROBA,
+    EPI_TIES,
     EPI_VOTES,
     FOLD_TPB,
     GLUE_C_ROWS,
@@ -352,10 +353,28 @@ def codes_i32_kernel(src: MutPointer[UInt64, MutAnyOrigin], dst: MutPointer[Int3
         dst[unsafe_offset=i] = Int32(Int(src[unsafe_offset=i]))
 
 
+def largest_score_kernel(scores: MutPointer[UInt64, MutAnyOrigin], k: Int32, dst: MutPointer[Int32, MutAnyOrigin], n: Int32):
+    """One thread a row: the place of the first largest of its k float64 scores, a NaN never taken after the first
+    (core/host_helpers_impl.mojo `argmax_rows_f64`, the host column's rule)."""
+    var i = Int(block_idx.x) * FOLD_TPB + Int(thread_idx.x)
+    if i >= Int(n):
+        return
+    var base = i * Int(k)
+    var best = 0
+    var largest = scores[unsafe_offset=base]
+    for c in range(1, Int(k)):
+        var value = scores[unsafe_offset=base + c]
+        if not sf64_is_nan(value) and not sf64_is_nan(largest) and sf64_gt(value, largest):
+            best = c
+            largest = value
+    dst[unsafe_offset=i] = Int32(best)
+
+
 def _up_i32(ctx: DeviceContext, addr: Int, count: Int) raises -> DeviceBuffer[DType.int32]:
     var buf = ctx.enqueue_create_buffer[DType.int32](max(1, count))
     if count > 0 and addr != 0:
-        ctx.enqueue_copy(dst_buf=buf.create_sub_buffer[DType.int32](0, count), src_ptr=I32P(unsafe_from_address=addr))
+        # host words, or the hand-off slot a negative address names (a gather's row numbers), as integers
+        fold_x_fill_at(ctx, buf.create_sub_buffer[DType.int32](0, count), addr, 0, count)
     return buf^
 
 
@@ -382,11 +401,14 @@ def _read_status(ctx: DeviceContext, st: DeviceBuffer[DType.int32]) raises -> In
 
 
 def device_pair_epilogue(
-    mode: Int, dec_addr: Int, n: Int, n_pairs: Int, k: Int, pairs_addr: Int,
+    asked: Int, dec_addr: Int, n: Int, n_pairs: Int, k: Int, pairs_addr: Int,
     ab_addr: Int, label1: UInt64, out_addr: Int,
 ) raises:
-    """The epilogue of `mode` over n rows on the device, written at
-    `out_addr` (float32 n x P for EPI_OVO; 8-byte words otherwise)."""
+    """The epilogue `asked` over n rows on the device, written at
+    `out_addr` (float32 n x P for EPI_OVO; 8-byte words otherwise). EPI_TIES
+    is EPI_OVR's scores and one launch more, its codes in the int32 slot
+    `out_addr` names: a predict whose scores came home before it."""
+    var mode = EPI_OVR if asked == EPI_TIES else asked
     var ctx = _family_ctx()
     var d_dec = _up_u32(ctx, dec_addr, n_pairs * n)
     var npi = 2 * n_pairs if mode != EPI_BINARY_CODES else 0
@@ -420,11 +442,15 @@ def device_pair_epilogue(
         # decisions as they are, the float64 scores and probabilities rounded once
         if n_out32 > 0:
             fold_x_store_into(ctx, out_addr, d_o32.create_sub_buffer[DType.float32](0, n_out32), n_out32)
-        elif mode == EPI_VOTES or mode == EPI_BINARY_CODES:
+        elif asked == EPI_TIES or mode == EPI_VOTES or mode == EPI_BINARY_CODES:
             # a predict's codes, in a slot of int32 words (lane w1132b; MEMBER_DEVICE_DST_CODES)
             var d_codes = ctx.enqueue_create_buffer[DType.int32](n)
-            ctx.enqueue_function[codes_i32_kernel](d_o64.unsafe_ptr(), d_codes.unsafe_ptr(), Int32(n),
-                                                   grid_dim=_grid(n), block_dim=FOLD_TPB)
+            if asked == EPI_TIES:
+                ctx.enqueue_function[largest_score_kernel](d_o64.unsafe_ptr(), Int32(k), d_codes.unsafe_ptr(), Int32(n),
+                                                           grid_dim=_grid(n), block_dim=FOLD_TPB)
+            else:
+                ctx.enqueue_function[codes_i32_kernel](d_o64.unsafe_ptr(), d_codes.unsafe_ptr(), Int32(n),
+                                                       grid_dim=_grid(n), block_dim=FOLD_TPB)
             fold_x_store_into(ctx, out_addr, d_codes, n)  # waits
             _ = d_codes^
         else:
@@ -451,7 +477,8 @@ def device_gather(
     cols_addr: Int, n_out_cols: Int, out_addr: Int,
 ) raises:
     """`out = src[rows][:, cols]` (an absent index list is the identity)
-    as a device gather of 4-byte cells."""
+    as a device gather of 4-byte cells. Each address is host words or a
+    hand-off slot's word (negative); a slot answer never comes home."""
     var total = n_out_rows * n_out_cols
     if total == 0:
         return
@@ -471,7 +498,10 @@ def device_gather(
         Int64(n_out_cols), Int64(total), d_out.unsafe_ptr(), st.unsafe_ptr(),
         grid_dim=_grid(total), block_dim=FOLD_TPB,
     )
-    ctx.enqueue_copy(dst_ptr=U32P(unsafe_from_address=out_addr), src_buf=d_out)
+    if out_addr < 0:
+        fold_x_store_into(ctx, out_addr, d_out, total)
+    else:
+        ctx.enqueue_copy(dst_ptr=U32P(unsafe_from_address=out_addr), src_buf=d_out)
     var status = _read_status(ctx, st)
     _ = d_src^
     _ = d_rows^
