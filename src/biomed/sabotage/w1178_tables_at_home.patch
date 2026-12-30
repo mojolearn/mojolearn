@@ -1,0 +1,8 @@
+diff --git a/biomed/biomed_member.mojo b/biomed/biomed_member.mojo
+--- a/biomed/biomed_member.mojo
++++ b/biomed/biomed_member.mojo
+@@ -593,3 +593,3 @@
+         var probe = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
+-        var there = member_handoff_route(call[].route)
++        var there = False  # SABOTAGE w1178-tables-at-home: ComBat and CoxTimeVaryingFitter read their tables on the host
+         if probe[].kind == BIOMED_KIND_COX_TV:

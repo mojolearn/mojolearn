@@ -34,6 +34,7 @@ from core.core_devctx_slot import CORE_DEVCTX_SLOT
 from core.science_ctx_slots import SURVIVAL_FN_CTX_SLOT
 from core.session_queue import on_session_queue
 from core.device_lent import device_view
+from core.fold_x_device import fold_x_fill
 from core.fast_radix_sort import frs_exclusive_scan
 from survival.common import F64P
 from survival.w64 import WP64, IP32, BP8, W_ZERO, W_ONE, wkey, weq, wneg, wp, bp, wint
@@ -1199,11 +1200,14 @@ def _formula_factor[KIND: Int](ctx: DeviceContext, mut table: DeviceBuffer[DType
 def _formula_columns_on(ctx: DeviceContext, table: Int, n: Int, c: Int, factors: Int, count: Int, p: Int,
                         fitted: Bool) raises -> DeviceBuffer[DType.uint64]:
     """A formula's covariates on the device (survival/cox_tv_formula.mojo `tv_formula_columns`, the host column): the
-    float32 table up once, one launch a factor (its kind is the kernel's compile-time parameter), then one count of the
-    rows that differ from the first and of those not finite, down once for the two refusals."""
-    var there = transfer_upload_ptr[DType.float32](
-        ctx, MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=table), n * c, max(n * c, 1),
-    )
+    float32 table up once (below 0 `table` is the word of a slot: one device copy), one launch a factor (its kind is the
+    kernel's compile-time parameter), then one count of the rows that differ from the first and of those not finite, down
+    once for the two refusals."""
+    var there = ctx.enqueue_create_buffer[DType.float32](max(n * c, 1)) if table < 0 else (
+        transfer_upload_ptr[DType.float32](
+            ctx, MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=table), n * c, max(n * c, 1)))
+    if table < 0:
+        fold_x_fill(ctx, there, table, n * c)
     var x = surv_new_w(ctx, n * p)
     ctx.enqueue_function[k_fill_w](
         _dp(x), Int32(n * p), W_ONE, grid_dim=(_grid(n * p), 1, 1), block_dim=(SURV_TPB, 1, 1),

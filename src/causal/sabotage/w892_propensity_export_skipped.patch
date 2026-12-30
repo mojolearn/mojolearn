@@ -1,8 +1,8 @@
 diff --git a/causal/nuisance.mojo b/causal/nuisance.mojo
 --- a/causal/nuisance.mojo
 +++ b/causal/nuisance.mojo
-@@ -93,7 +93,7 @@
-             call.weights = MemberMatrix(weights, n, 1)
+@@ -100,7 +100,7 @@
+             call.weights = weights
          _ = member_call(spec.plan.member, MEMBER_OP_FIT, call)
          var words = (d + (1 if spec.intercept else 0)) * propensity_rows(arms)
 -        _exported(spec.plan, call, MEMBER_BLOCK_FAMILY, words, "LogisticRegression", "weights", coef)

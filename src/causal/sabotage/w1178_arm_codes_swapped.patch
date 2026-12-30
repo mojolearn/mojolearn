@@ -1,0 +1,10 @@
+diff --git a/causal/device_there.mojo b/causal/device_there.mojo
+--- a/causal/device_there.mojo
++++ b/causal/device_there.mojo
+@@ -110,5 +110,5 @@
+     for a in range(Int(arms)):
+-        dst[unsafe_offset=i * width + Int(d) + a] = Float32(1.0 if deq(codes[unsafe_offset=i], dfrom_int(a)) else 0.0)
++        dst[unsafe_offset=i * width + Int(d) + a] = Float32(1.0 if deq(codes[unsafe_offset=i], dfrom_int(Int(arms) - 1 - a)) else 0.0)  # SABOTAGE w1178-arm-codes-swapped: the arms' columns stand in the opposite order
+
+
+ def op_arms_design(ctx: DeviceContext, mut r: WordReader) raises:

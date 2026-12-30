@@ -46,7 +46,10 @@ from core.member_abi import (
     MEMBER_CAN_FIT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_INVERSE_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
     MEMBER_CAN_STEPS, MEMBER_CAN_NOTICES, MEMBER_GIL_FREE, MEMBER_BLOCK_NOTICES, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX,
     MEMBER_IMPORT_DONE, member_call_from_spans, member_unsupported,
+    MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_Y_FIT, MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_DST_TRANSFORM,
 )
+from core.member_device_io import MemberHanded, member_handoff_route
+from core.member_handed_dst import MemberHandedDst
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.cluster_member_words import member_words_f32_slots, member_words_take_f32  # Xdawn's baseline_cov
@@ -165,14 +168,19 @@ def csp_kind_published(kind: Int) -> Bool:
     return kind >= CSP_KIND_CSP and kind < CSP_KINDS
 
 
-def _capabilities() -> Int:
+def _capabilities(call: _Call) -> Int:
     # MEMBER_CAN_STEPS: X is epochs x channels x times. No MEMBER_CAN_TEST_ROWS (the caller's admission tests X
     # finite), no sample weights, no row index (the caller gathers). MEMBER_GIL_FREE (lane lock-device, 2026-12-09;
     # was the DOOR bit; the signal entries are API tables published once, the store has its lock, no other state is
     # reached): no member operation touches
     # CPython; the runs are the family's own (read for parallel callers: they reach only per-call words).
+    # THE DEVICE HAND-OFF, where the route's image has the store: the fit reads the epochs and the codes (SPoC: the target)
+    # in slots and keeps nothing of them; transform and inverse_transform read a slot and write one
+    # (signal/device/csp_device.mojo `CspDevice.begin`, `load`, `finish`, `csp_inverse_device`)
     return (MEMBER_CAN_FIT | MEMBER_CAN_TRANSFORM | MEMBER_CAN_INVERSE_TRANSFORM | MEMBER_CAN_EXPORT
-            | MEMBER_CAN_IMPORT | MEMBER_CAN_STEPS | MEMBER_GIL_FREE | MEMBER_CAN_NOTICES)
+            | MEMBER_CAN_IMPORT | MEMBER_CAN_STEPS | MEMBER_GIL_FREE | MEMBER_CAN_NOTICES
+            | (MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_Y_FIT | MEMBER_DEVICE_X_TRANSFORM | MEMBER_DEVICE_DST_TRANSFORM
+               if member_handoff_route(call[].route) else 0))
 
 
 def _not_fitted(estimator: String) raises:
@@ -546,7 +554,7 @@ def _new(call: _Call) raises:
 def _csp_member[DEVICE: Bool](operation: Int, address: Int) raises -> Int:
     var call = _Call(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
-        return _capabilities()
+        return _capabilities(call)
     if operation == MEMBER_OP_NEW:
         _new(call)
         return 0
@@ -579,7 +587,20 @@ def csp_member_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int, np: I
     result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The member entry of the SIGNAL_SPATIAL family (schema `MEMBER_ABI`) on the column DEVICE names."""
     try:
-        var word = _csp_member[DEVICE](operation, member_call_from_spans(operation, aa, na, np, nf))
+        var address = member_call_from_spans(operation, aa, na, np, nf)
+        var call = _Call(unsafe_from_address=address)
+        # (an inverse_transform reads its features as a transform its epochs; two compares for a call of host arrays)
+        var handed = MemberHanded(call, MEMBER_OP_TRANSFORM if operation == MEMBER_OP_INVERSE_TRANSFORM else operation, "CSP",
+                                  False, True, True)
+        var word = 0
+        try:
+            var left = MemberHandedDst(call, operation, "CSP")
+            try:
+                word = _csp_member[DEVICE](operation, address)
+            finally:
+                left.close(call)
+        finally:
+            handed.close(call)
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

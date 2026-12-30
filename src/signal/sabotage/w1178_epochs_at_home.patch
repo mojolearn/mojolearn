@@ -1,0 +1,11 @@
+diff --git a/signal/csp_member.mojo b/signal/csp_member.mojo
+--- a/signal/csp_member.mojo
++++ b/signal/csp_member.mojo
+@@ -181,6 +181,5 @@
+             | MEMBER_CAN_IMPORT | MEMBER_CAN_STEPS | MEMBER_GIL_FREE | MEMBER_CAN_NOTICES
+-            | (MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_Y_FIT | MEMBER_DEVICE_X_TRANSFORM | MEMBER_DEVICE_DST_TRANSFORM
+-               if member_handoff_route(call[].route) else 0))
++            | 0)  # SABOTAGE w1178-epochs-at-home: CSP, SPoC and Xdawn read their epochs and labels on the host
+
+
+ def _not_fitted(estimator: String) raises:
