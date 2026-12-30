@@ -46,10 +46,7 @@ from ensemble.forest_fit_request import FOREST_ARG_NO_INT
 from ensemble.forest_config_run import ForestConfig, forest_request, FOREST_FEATURES_FRACTION
 
 # The x_trees glue entry is resolved once per fit (lane loops-trees-ab, 2026-11-11), by the CALLER: the plan
-# carries the glue EntryRef the member's route names (`route.second`: the Python door resolved it from the trees
-# table, the C library names x_trees_glue_v1 directly). Lane cfix-c (2026-12-06): this run read the trees table
-# itself (`xt_ref(plan.glue_key)`), which the C library never publishes, so every C DART fit refused "native entry
-# table: provider is not published: MojolearnEntriesXTreesIdenticalCPUV1".
+# carries the glue EntryRef the member's route names (`route.second`: x_trees_glue_v1; lane cfix-c, 2026-12-06).
 # TOMBSTONE: MOJOLEARN_DART_ROUND_REF_OFF (old path, no A/B recorded) deleted 2026-11-15 by lane/expdel2-02-base; code recoverable at 650388311e.
 # Restore: git apply experiments/removed/MOJOLEARN_DART_ROUND_REF_OFF.patch; record in docs/TOMBSTONES.md.
 
@@ -386,7 +383,7 @@ struct DartWords(Copyable, Movable):
 def dart_starts(glue: EntryRef, y: Int, n: Int, K: Int, kind: Int) raises -> List[Float64]:
     """`_DARTBase._boost`'s class starts (`init_score_`): the exact mean of
     y (regression), its log-odds (binary), or the class priors (multiclass),
-    through the image's glue (`glue` = xt_ref). Refuses a non-finite y and a
+    through the image's glue (`glue`). Refuses a non-finite y and a
     binary y without both classes, in the estimator's words."""
     var starts = List[Float64]()
     if kind == 0 or kind == 1:

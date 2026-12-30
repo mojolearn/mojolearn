@@ -716,8 +716,8 @@ def _member_set_unit(address: Int, u: Int, alone: Bool) raises:
     call.scope = run[].scope
     call.pin = 0
     if by_index:
-        # THE KIND'S ANSWER (lane gs-fix-4, 2026-11-26). `member.capabilities` is the FAMILY'S UNION (the probe of
-        # `member_resolve`, state 0); an index is read by a KIND. On a GPU route the x_neighbors union carries
+        # THE KIND'S ANSWER (lane gs-fix-4, 2026-11-26). `member.capabilities` is the FAMILY'S UNION (the probe
+        # with no state); an index is read by a KIND. On a GPU route the x_neighbors union carries
         # MEMBER_CAN_ROW_INDEX (core/xneighbors_member.mojo `_fold_bits`, NearestCentroid and the fitted-rows
         # kinds), so a search's fold fit handed PolynomialCountSketch, SkewedChi2Sampler and SVGP a row index
         # and they refused it ("reads whole host views", test_mf_nbr6_members on the L40S). The new state is asked

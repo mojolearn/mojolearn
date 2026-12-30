@@ -20,7 +20,6 @@ Cost: two fits of 120 x 4 (one tree, eight trees, depth 3) and four queries.
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require, fixture_f32
-from checks.native_tests.bm_rest_boost_fits import publish_host_images
 from checks.native_tests.mf_ada_fits import member_plan_of
 from checks.native_tests.py2mojo_forest_fits import RfSpec, rf_config
 from core.member_abi import (
@@ -179,12 +178,10 @@ def _case(name: String, family: Int, trees: Int) raises:
 
 
 def test_tree_apply_int64() raises:
-    publish_host_images()
     _case("DecisionTreeClassifier", MEMBER_FAMILY_TREE, 1)
 
 
 def test_forest_apply_int64() raises:
-    publish_host_images()
     _case("RandomForestClassifier", MEMBER_FAMILY_FOREST, 8)
 
 

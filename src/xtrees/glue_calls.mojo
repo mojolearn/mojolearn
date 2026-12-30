@@ -1,23 +1,21 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""Typed native calls of the x_trees glue operations through the trees entry
-table (lane calltable-trees, 2026-11-11). No Python: a caller passes buffer
+"""Typed native calls of the x_trees glue operations through the glue entry
+(lane calltable-trees, 2026-11-11). No Python: a caller passes buffer
 addresses and plain scalars and keeps the buffers alive until the call
 returns. Each wrapper lays its arguments out in the positions the run
 documents (`xtrees/glue_runs.mojo`, ABI in `xtrees/glue_abi.mojo`): an
 integer parameter goes to the int view, a float parameter to the float view.
 
-Lane entry-table-zero-alloc (2026-11-11): the caller resolves the table once
-(`xt_ref`, where a missing or mismatched publication refuses with the table's
-error) and passes the `EntryRef` to every wrapper; `xt_glue` is one indirect
-call through it, with no table read. The refusal text of a run is the text its
+The caller holds the `EntryRef` its route names (`route.second` / `route.third`,
+or model_selection/msel_route_entries.mojo `meta_route_glue`) and passes it to
+every wrapper; `xt_glue` is one indirect call through it. The refusal text of a run is the text its
 former Python entry raised.
 """
 from std.memory import bitcast
-from core.entry_table import EntryRef, entry_ref_call, entry_ref_word
-from xtrees.trees_entry_table import TreesEntryKey, trees_table_entry, TREES_TABLE_X_TREES
+from core.entry_table import EntryRef, entry_ref_call
 from xtrees.glue_abi import (
-    XT_GLUE_ABI, XT_OP_COUNT, XT_ACCUMULATE_COLS_MANY, XT_OVR_ASSEMBLE, XT_CALIBRATED_PROBA,
+    XT_ACCUMULATE_COLS_MANY, XT_OVR_ASSEMBLE, XT_CALIBRATED_PROBA,
     XT_STACK_W64, XT_ACCUMULATE, XT_ACCUMULATE_COLS, XT_ACCUMULATE_ONEHOT, XT_ACCUMULATE_ROWS, XT_APPLY,
     XT_ARGMAX_ROWS, XT_BAG_ROWS, XT_BINARY_PROBA, XT_CLASS_COUNTS, XT_CLASS_PRIORS, XT_COMPLEMENT_PAIRS,
     XT_COUNT_EQUAL, XT_COUNT_ROWS, XT_DART_THRESHOLDS, XT_DART_RESCALE, XT_DEVICE_FOLDS, XT_EXACT_SUM,
@@ -119,12 +117,6 @@ def xt_fast_switches(glue: EntryRef) raises -> Int:
     var ints: Array[Int, 0] = []
     var floats: Array[Float64, 0] = []
     return xt_glue(glue, XT_FAST_SWITCHES, addrs, ints, floats)
-
-
-def xt_ref(key: TreesEntryKey) raises -> EntryRef:
-    """The glue entry of the x_trees image the key names, resolved once."""
-    return EntryRef(trees_table_entry[TREES_TABLE_X_TREES](key, 0, String(XT_GLUE_ABI), XT_OP_COUNT),
-                    entry_ref_word(key.mode, key.vendor, XT_OP_COUNT))
 
 
 def xt_glue(glue: EntryRef, op: Int, addrs: List[Int], ints: List[Int], floats: List[Float64]) raises -> Int:

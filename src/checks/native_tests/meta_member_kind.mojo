@@ -98,7 +98,7 @@ from ensemble.forest_calls import xf_caps
 from ensemble.forest_fit_request import XF_CAP_SESSION
 from core.member_abi import MEMBER_OP_IMPORT, MEMBER_IMPORT_DONE, MEMBER_BLOCK_BY_INDEX, MEMBER_OP_NEW
 from core.member_families import MEMBER_FAMILY_TREE, MEMBER_FAMILY_FOREST
-from checks.native_tests.bm_rest_boost_fits import publish_host_images, rf_host_entry
+from checks.native_tests.bm_rest_boost_fits import glue_host_entry, rf_host_entry
 from checks.native_tests.mf_ada_fits import (
     AdaSpec, AdaModel, ada_fit, ada_predict_codes, ada_predict_values, member_plan_of,
     ada_member_fit,
@@ -115,10 +115,8 @@ from core.member_abi import (
 )
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from core.member_set_run import MemberSetRun, member_set_fit, member_set_run_release, MEMBER_SET_WORKER
-from xtrees.trees_entry_table import TreesEntryKey
 from glm.host.logistic_native_host import qn_host_native_v1
-from xtrees.glue_runs import publish_x_trees_glue
-from xtrees.glue_calls import xt_ref, xt_device_folds
+from xtrees.glue_calls import xt_device_folds
 from xtrees.trees_calibrated_fit_run import CalFitPlan, CalFitOut, calibrated_fit_run, CAL_ALL_ANSWERED
 from xtrees.trees_meta_vote_run import (
     VoteMember, VoteRows, VOTE_ALL_ANSWERED, vote_soft_run, vote_codes_run, stack_place_run, ovr_assemble_run,
@@ -135,7 +133,7 @@ comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
 
 
 def _glue() raises -> EntryRef:
-    return xt_ref(TreesEntryKey(Int(GLOBAL_NUMERIC_MODE), 0))
+    return glue_host_entry()
 
 
 def _x() -> List[Float32]:
@@ -193,6 +191,8 @@ def _meta(kind: Int, flag: Float64, folds: Int, var nested: List[MemberPlan], va
     var route = DeviceRoute(DEVICE_CPU)
     route.mode = Int(GLOBAL_NUMERIC_MODE)
     route.vendor = 0
+    route.second = _glue()
+    route.has_second = True
     plan.route = route
     plan.member = MemberRef(EntryRef(ensemble_member_v2, 0), 0)
     var probe = MemberCall(plan.route)
@@ -479,6 +479,8 @@ def _meta_with(kind: Int, folds: Int, var nested: List[MemberPlan], var words: L
     var route = DeviceRoute(DEVICE_CPU)
     route.mode = Int(GLOBAL_NUMERIC_MODE)
     route.vendor = 0
+    route.second = _glue()
+    route.has_second = True
     plan.route = route
     plan.member = MemberRef(EntryRef(ensemble_member_v2, 0), 0)
     var probe = MemberCall(plan.route)
@@ -867,6 +869,8 @@ def _ada_meta(kind: Int, var base: MemberPlan, rounds: Int, seed: Int, loss: Int
     var route = DeviceRoute(DEVICE_CPU)
     route.mode = Int(GLOBAL_NUMERIC_MODE)
     route.vendor = 0
+    route.second = _glue()
+    route.has_second = True
     plan.route = route
     plan.member = MemberRef(EntryRef(ensemble_member_v2, 0), 0)
     var probe = MemberCall(plan.route)
@@ -1164,10 +1168,6 @@ def check_multi_output() raises:
 
 
 def test_meta_member_kind() raises:
-    # The publication _mojolearn_x_trees_host makes at module init (the META entry's glue), once.
-    publish_x_trees_glue("cpu")
-    # The AdaBoost cases' forest entries (lane mf-ada4).
-    publish_host_images()
     def run_case(which: Int) raises:
         if which == 0:
             check_soft_vote()

@@ -55,7 +55,6 @@ fails 15-16 ("oob" words differ: the out-of-bag body reads X column-major), and 
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require, fixture_f32, fixture_i32, assert_same_words
 from checks.native_tests.py2mojo_fixture_words import fixture_f64
-from checks.native_tests.bm_rest_boost_fits import publish_host_images
 from checks.native_tests.mf_ada_fits import (
     AdaSpec, ada_fit, ada_predict_codes, ada_predict_values, ada_member_fit, AdaMemberModel,
 )
@@ -250,7 +249,6 @@ def run_case(unit: Int) raises:
 
 
 def test_ada_fit_run_matches_the_door() raises:
-    publish_host_images()
     check_cases("ada_fit", ADA_CASES, run_case)
 
 

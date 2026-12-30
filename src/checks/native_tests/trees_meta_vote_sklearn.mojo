@@ -13,17 +13,14 @@ of depths 4 and 8 at least scikit-learn's accuracy minus 0.05, the hard vote of 
 from std.testing import TestSuite
 from checks.native_tests.py2mojo_fixture_words import fixture_f64
 from checks.native_tests.py2mojo_forest_fits import RfSpec, rf_fit, predict, argmax_rows, accuracy, r2
-from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.entry_table import EntryRef
-from xtrees.trees_entry_table import TreesEntryKey
-from xtrees.glue_runs import publish_x_trees_glue
-from xtrees.glue_calls import xt_ref
+from model_selection.msel_route_entries import meta_route_glue
 from xtrees.trees_meta_vote_run import VoteMember, VoteRows, VOTE_ALL_ANSWERED, vote_codes_run, vote_soft_run, vote_regress_run
 from checks.native_tests.testsuite_cases import fixture_f32, fixture_i32, require
 
 
 def _glue() raises -> EntryRef:
-    return xt_ref(TreesEntryKey(Int(GLOBAL_NUMERIC_MODE), 0))
+    return meta_route_glue()
 
 
 comptime SK_DIR = "src/checks/native_tests/fixtures/trees_sk/"
@@ -45,7 +42,6 @@ def _argmax_f64(acc: List[Float64], rows: Int, k: Int) -> List[Int]:
 
 def test_voting_sklearn() raises:
     """test_x_trees_sanity.py::test_voting (module note)."""
-    publish_x_trees_glue("cpu")
     var scores = fixture_f64("src/checks/native_tests/fixtures/meta_vote/sk-scores.f64", 2)
     var xa = fixture_f32(SK_DIR + "clf-xa.f32", NA * SD)
     var xb = fixture_f32(SK_DIR + "clf-xb.f32", NB * SD)

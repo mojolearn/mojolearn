@@ -358,9 +358,8 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock, shared_slot_wait_lock
 from core.member_store import MemberStore
-from xtrees.trees_entry_table import TreesEntryKey
 from xtrees.glue_calls import (
-    xt_ref, xt_device_folds, gather_view_f32, xt_scatter, xt_indicator_codes, xt_binary_proba, xt_argmax_rows,
+    xt_device_folds, gather_view_f32, xt_scatter, xt_indicator_codes, xt_binary_proba, xt_argmax_rows,
     xt_unseen_rows, xt_transpose_f32, xt_exact_sum, xt_iota_i32,
     xt_forest_log_proba,  # lane w973: a chain's logged column
     xt_gather_i32, xt_accumulate_onehot, xt_scale_to_f32,  # lane w22-meta: THE VOTE OF A MEMBER WITHOUT predict_proba
@@ -4448,18 +4447,12 @@ def _set_word(mask: Int) -> UInt8:
 
 
 def _glue_of(call: _CallPtr) raises -> EntryRef:
-    """THE TREES GLUE A STATE RUNS ON, once per NEW (lane p3-e0, pass 3; the precedent of lane cfix-c for DART,
-    core/trees_dart_rounds_run.mojo): the entry the META plan's route CARRIES in `second` when it carries one (the
-    C library's route row, core/member_route_rows_meta.mojo `meta_route`: x_trees_glue_v1 named at compile time,
-    no table read), else the entry resolved by key from the x_trees table a Python image published, as every
-    state resolved it before (the Python admission, bindings/member_ensemble_boundary_door.mojo `_finish`, builds a
-    route with no `second`). Both name the same function with the same layout word (xtrees/glue_calls.mojo `xt_ref`,
-    `entry_ref_word(mode, vendor, XT_OP_COUNT)`): the same runs, the same bits. The table branch is removed with the
-    Python door's switch to the generated adapter (spec 7.4 PY2), or when that door's `_finish` sets `route.second`
-    itself (RESULT p3-e0 "REMOVAL OWED")."""
-    if call[].route.has_second:
-        return call[].route.second
-    return xt_ref(TreesEntryKey(call[].route.mode, call[].route.vendor))
+    """THE TREES GLUE A STATE RUNS ON, once per NEW (lane p3-e0, pass 3): the entry the META plan's route CARRIES in
+    `second` (ensemble/member_route_rows_meta.mojo `meta_route`: x_trees_glue_v1 named at compile time). A route
+    that carries none is refused here: its entry would be a null call at the first fold."""
+    if not call[].route.has_second:
+        raise Error("mojolearn: internal error (please report it): a meta member's route names no trees glue entry")
+    return call[].route.second
 
 
 def _new(call: _CallPtr) raises:

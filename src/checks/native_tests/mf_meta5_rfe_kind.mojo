@@ -55,7 +55,7 @@ from x_prep.rfe_fit_words import RfeFitPlan
 from core.rfe_source import rfe_member_source, RFE_SELECT_COUNT
 from x_prep.transport_host import x_prep_transport_host_v1
 from core.transport_abi import XP_OP_COUNT
-from xtrees.glue_runs import publish_x_trees_glue
+from model_selection.msel_route_entries import meta_route_glue
 
 comptime DIR = "src/checks/native_tests/fixtures/prep_sel_mf/"
 comptime N = 300
@@ -108,6 +108,8 @@ def _rfe_meta(handle: Int) raises -> MemberPlan:
     var route = DeviceRoute(DEVICE_CPU)
     route.mode = Int(GLOBAL_NUMERIC_MODE)
     route.vendor = 0
+    route.second = meta_route_glue()
+    route.has_second = True
     meta.route = route
     meta.member = MemberRef(EntryRef(ensemble_member_v2, 0), 0)
     var probe = MemberCall(meta.route)
@@ -171,7 +173,6 @@ def _proba(plan: MemberPlan, state: Int, x: Int, n: Int, d: Int) raises -> List[
 
 
 def test_rfe_kind_equals_run() raises:
-    publish_x_trees_glue("cpu")
     var x = fixture_f32(DIR + "lda-k3-x.f32", N * D)
     var codes = fixture_i32(DIR + "lda-k3-y.i32", N)
     var base = _lda()
@@ -195,6 +196,8 @@ def test_rfe_kind_equals_run() raises:
     var route = DeviceRoute(DEVICE_CPU)
     route.mode = Int(GLOBAL_NUMERIC_MODE)
     route.vendor = 0
+    route.second = meta_route_glue()
+    route.has_second = True
     meta.route = route
     meta.member = MemberRef(EntryRef(ensemble_member_v2, 0), 0)
     var probe = MemberCall(meta.route)
@@ -329,7 +332,6 @@ def test_rfe_kind_equals_run() raises:
 
 
 def test_rfe_kind_over_meta_base() raises:
-    publish_x_trees_glue("cpu")
     var x = fixture_f32(DIR + "lda-k3-x.f32", N * D)
     var codes = fixture_i32(DIR + "lda-k3-y.i32", N)
     var base = _lda()

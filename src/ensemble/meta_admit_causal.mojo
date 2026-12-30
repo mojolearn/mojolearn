@@ -511,7 +511,7 @@ def _meta_opened(e: SchemaEstimator, keys: List[String], values: List[SchemaValu
 
 
 def _admitted_flags(mut plan: MemberPlan, who: String, cls: String) raises -> Int:
-    """The family's capability union (core/member_abi.mojo `member_resolve`'s ask) and the kind's mask; the door's
+    """The family's capability union (MEMBER_OP_CAPABILITIES with no state) and the kind's mask; the door's
     ImportError when the member cannot fit and export (bindings/causal_members_unpack.mojo:87-90)."""
     var probe = MemberCall(plan.route)
     plan.member.capabilities = member_call(plan.member, MEMBER_OP_CAPABILITIES, probe)

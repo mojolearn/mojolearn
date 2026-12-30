@@ -46,12 +46,10 @@ from xtrees.shap_host import shap_prepare, tree_shap_values
 from std.math import log
 from core.entry_table import EntryRef
 from core.host_predict_threads import host_predict_workers
-from xtrees.trees_entry_table import TreesEntryKey
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from checks.native_tests.testsuite_cases import assert_same_words
-from xtrees.glue_runs import publish_x_trees_glue
-from xtrees.glue_calls import xt_ref, xt_stack_w64, xt_softmax_rows
-from checks.native_tests.bm_rest_boost_fits import DartSpec, DartModel, dart_fit, dart_raw, publish_host_images, trees_key
+from xtrees.glue_calls import xt_stack_w64, xt_softmax_rows
+from checks.native_tests.bm_rest_boost_fits import DartSpec, DartModel, dart_fit, dart_raw, glue_host_entry
 from xtrees.agnostic_values_run import (
     AgnModel, AgnMember, AgnRequest, agn_expected_run, agn_kernel_values_run, agn_permutation_values_run,
     agn_labels_run, AGN_SW_IDN_SYN_POOL,
@@ -214,9 +212,8 @@ def test_tree_explainer_rf() raises:
 
 
 def _glue() raises -> EntryRef:
-    """This image's x_trees glue entry (the CPU column), published as the x_trees host binding does at init."""
-    publish_x_trees_glue("cpu")
-    return xt_ref(TreesEntryKey(Int(GLOBAL_NUMERIC_MODE), 0))
+    """The CPU column's x_trees glue entry."""
+    return glue_host_entry()
 
 
 def _cols(src: List[Float32], rows: Int, width: Int, take: Int) -> List[Float32]:
@@ -285,7 +282,7 @@ def _dart_proba32(m: Int, x: List[Float32], n: Int) raises -> List[Float32]:
     var raw = dart_raw(_DART(unsafe_from_address=m)[], x, n)
     var acc = List[Float64](length=max(2 * n, 1), fill=0.0)
     var zero = List[Float64](length=max(n, 1), fill=0.0)
-    var glue = xt_ref(trees_key())
+    var glue = glue_host_entry()
     var addrs: List[Int] = [Int(acc.unsafe_ptr()), Int(zero.unsafe_ptr()), Int(raw.unsafe_ptr())]
     _ = xt_stack_w64(glue, addrs, n)
     _ = xt_softmax_rows(glue, Int(acc.unsafe_ptr()), n, 2)
@@ -606,7 +603,6 @@ def test_kernel_explainer_logit() raises:
     _additive(serial, p, 4, 6, 2, True, 0.0, 1e-5, "logit kernel shap additivity")
 
     # The DART arm: the original test's model.
-    publish_host_images()
     var xa6 = _cols(xa, DART_FIT_ROWS, D, 6)
     var codes = List[Float32](length=DART_FIT_ROWS, fill=Float32(0))
     var ones = 0

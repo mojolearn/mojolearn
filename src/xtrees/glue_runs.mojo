@@ -6,10 +6,9 @@ entry (lane calltable-trees, 2026-11-11).
 
 Each `<name>_run` is the body the Python entry `x_trees_<name>` ran
 (moved verbatim from `providers/python/xtrees_api_pyapi.mojo`, whose entries
-now only unpack into `XtOwned` and call it). Native callers in other
-extension modules reach the same runs through `x_trees_glue_v1`, published
-in the trees entry table at module init by both x_trees bindings
-(`publish_x_trees_glue`), with no Python in between. No kernel, fold order
+now only unpack into `XtOwned` and call it). Native callers
+reach the same runs through `x_trees_glue_v1`, the entry the route rows and
+xtrees/seam_trees_glue.mojo name. No kernel, fold order
 or route changed; the device/host choice is the build-time
 `XTREES_DEVICE_OPS` it always was.
 
@@ -21,13 +20,11 @@ from core.hostptr import f32_ptr, f64_ptr, i32_ptr
 from checks.numerics import identical_log64, GLOBAL_NUMERIC_MODE, NUMERIC_FAST
 from checks.kernel_matrix import COLUMN_CPU, TARGET_COLUMN
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.shared_slot import SharedSlot
 from std.memory import bitcast
-from xtrees.trees_entry_table import TreesEntryKey, trees_table_publish, TREES_TABLE_X_TREES
 from xtrees.glue_abi import (
-    XtCall, XT_GLUE_ABI, XT_OP_COUNT, XT_ACCUMULATE_COLS_MANY, XT_OVR_ASSEMBLE, XT_CALIBRATED_PROBA,
+    XtCall, XT_OP_COUNT, XT_ACCUMULATE_COLS_MANY, XT_OVR_ASSEMBLE, XT_CALIBRATED_PROBA,
     XT_ACCUMULATE, XT_ACCUMULATE_COLS, XT_ACCUMULATE_ONEHOT, XT_ACCUMULATE_ROWS, XT_APPLY, XT_ARGMAX_ROWS,
     XT_BAG_ROWS, XT_BINARY_PROBA, XT_CLASS_COUNTS, XT_CLASS_PRIORS, XT_COMPLEMENT_PAIRS, XT_COUNT_EQUAL,
     XT_COUNT_ROWS, XT_DART_RESCALE, XT_DART_THRESHOLDS, XT_DEVICE_FOLDS, XT_EXACT_SUM, XT_FILL_CLASS_MAJOR_F64,
@@ -2535,7 +2532,7 @@ from core.device_work_lock import DeviceWorkHold, device_work_entry_root0
 
 def x_trees_glue_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
-    """The x_trees glue entry of the trees table (`XT_GLUE_ABI`): addresses
+    """The x_trees glue entry (xtrees/glue_abi.mojo): addresses
     span aa[0:na], the parameter views pp[0:np] (int) and ff[0:nf] (float,
     nf == np). Writes the run's count to result; a refusal goes to sink.
 
@@ -2564,48 +2561,3 @@ def _x_trees_glue_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     except problem:
         native_descriptor_report(problem, context, sink)
         return 1
-
-
-struct XTreesGlueOwner(Defaultable, Movable):
-    """The image-lifetime publisher word of the x_trees glue table."""
-
-    var word: Int
-
-    def __init__(out self):
-        self.word = 1
-
-
-comptime _GLUE_OWNER_NAME = "MojolearnXTreesGlueOwnerV1"
-comptime XTREES_GLUE_OWNER = SharedSlot[XTreesGlueOwner, _GLUE_OWNER_NAME]
-
-
-def x_trees_glue_vendor(vendor: StaticString) -> Int:
-    """The vendor word of the trees table key for the vendor string an
-    x_trees binding reports as `x_trees_vendor` ("cpu" for the host binding,
-    `COMPILED_VENDOR` for the GPU one): 0 cpu, 1 metal, 2 cuda, 3 hip, else
-    -1. The trees bridge applies the same mapping to the same string."""
-    if vendor == "cpu":
-        return 0
-    if vendor == "metal":
-        return 1
-    if vendor == "cuda":
-        return 2
-    if vendor == "hip":
-        return 3
-    return -1
-
-
-def publish_x_trees_glue(vendor: StaticString) raises:
-    """Publish this image's glue entry at module init (both x_trees
-    bindings, each with the vendor string it exports as `x_trees_vendor`).
-    A build with no GPU vendor ("none") publishes nothing: its callers
-    refuse with the table's "provider is not published". A repeated init
-    publishes the same pointer; a second image with the same key and another
-    pointer refuses (core/entry_table.mojo)."""
-    var word = x_trees_glue_vendor(vendor)
-    if word < 0:
-        return
-    var owner = XTREES_GLUE_OWNER.get_or_create_ptr()
-    var key = TreesEntryKey(Int(GLOBAL_NUMERIC_MODE), word)
-    trees_table_publish[TREES_TABLE_X_TREES](key, Int(owner),
-        [String(XT_GLUE_ABI)], [XT_OP_COUNT], [x_trees_glue_v1])

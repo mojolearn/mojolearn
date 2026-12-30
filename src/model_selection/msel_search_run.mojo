@@ -284,7 +284,7 @@ def msel_glue_holds(glue: EntryRef, route: DeviceRoute) -> Bool:
     reads a y lent from a device slot through the hand-off store of the library that compiled the glue (xtrees/
     folds_device.mojo `device_folds`, core/fold_x_device.mojo FOLD_X_STORE: one named store a numeric mode), and the
     slot lies in the store of `route`, the candidates' and the search's own. They are one store exactly when the glue
-    is that route's (its layout word: xtrees/glue_calls.mojo `xt_ref`, `entry_ref_word(mode, vendor, XT_OP_COUNT)`), on a
+    is that route's (its layout word: model_selection/msel_route_entries.mojo `meta_route_glue`), on a
     GPU. The search answers MEMBER_DEVICE_Y_FIT only where this holds (ensemble/ensemble_member.mojo `_search_y_lent`),
     and the RUN refuses in words a y in a slot handed to it otherwise. Two compares and one word."""
     return (route.device != DEVICE_CPU and route.vendor > 0

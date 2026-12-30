@@ -64,8 +64,8 @@ def _codes() -> List[Int32]:
 
 
 def _plan(classifier: Bool) raises -> MemberPlan:
-    """A k-NN member (one neighbor, euclidean, uniform) on the CPU route, its family mask asked as the door's
-    `member_resolve_family` asks it."""
+    """A k-NN member (one neighbor, euclidean, uniform) on the CPU route, its family mask asked
+    without a state."""
     var plan = MemberPlan()
     plan.route = DeviceRoute(0)
     plan.member = MemberRef(EntryRef(neighbors_member_v2, 0), 0)

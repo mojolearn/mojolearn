@@ -38,7 +38,6 @@ w707a-forest-oob-draws).
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require, fixture_f32, assert_same_words
-from checks.native_tests.bm_rest_boost_fits import publish_host_images
 from checks.native_tests.mf_ada_fits import member_plan_of
 from checks.native_tests.py2mojo_forest_fits import RfSpec, rf_config, column_major
 from checks.native_tests.bm_trees_et_fits import EtSpec, et_config
@@ -328,7 +327,6 @@ def run_case(unit: Int) raises:
 
 
 def test_forest_member_oob_matches_the_forest_fit() raises:
-    publish_host_images()
     check_cases("forest_member_oob", CASES, run_case)
 
 

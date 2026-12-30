@@ -40,10 +40,8 @@ from core.member_abi import (
     member_kind_capabilities, MEMBER_OP_CAPABILITIES, MEMBER_OP_FIT, MEMBER_OP_OUTPUTS, MEMBER_OP_PREDICT,
     MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_GIL_FREE,
 )
-from xtrees.trees_entry_table import TreesEntryKey
 from glm.host.logistic_native_host import qn_host_native_v1
-from xtrees.glue_runs import publish_x_trees_glue
-from xtrees.glue_calls import xt_ref
+from model_selection.msel_route_entries import meta_route_glue
 from xtrees.trees_meta_vote_run import (
     VoteMember, VoteRows, VOTE_ALL_ANSWERED, vote_soft_run, vote_codes_run, ovr_assemble_run,
     multioutput_codes_run, bag_predict_run, bag_oob_run, stack_place_run, STACK_PROBA,
@@ -61,8 +59,8 @@ comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
 
 
 def _glue() raises -> EntryRef:
-    """The glue entry `test_meta_runs_gil_free` published before the cases."""
-    return xt_ref(TreesEntryKey(Int(GLOBAL_NUMERIC_MODE), 0))
+    """The glue entry the route rows name."""
+    return meta_route_glue()
 
 
 def _x() -> List[Float32]:
@@ -489,8 +487,6 @@ def check_ovr_proba() raises:
 
 
 def test_meta_runs_gil_free() raises:
-    # The publication _mojolearn_x_trees_host makes at module init, once before the parallel cases.
-    publish_x_trees_glue("cpu")
     def run_case(which: Int) raises:
         if which == 0:
             check_calibrated_binary()

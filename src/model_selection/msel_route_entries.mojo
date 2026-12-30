@@ -41,8 +41,7 @@ from model_selection.msel_helpers_device import msel_helpers_device_v1
 
 @always_inline
 def meta_route_glue() raises -> EntryRef:
-    """The trees glue entry of this library's column and mode (the entry the Python admission resolves from the
-    x_trees image's table with `xt_ref(TreesEntryKey(mode, vendor))`: the same function and the same layout word)."""
+    """The trees glue entry of this library's column and mode, with its layout word."""
     return EntryRef(seam_trees_glue(), entry_ref_word(MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR, XT_OP_COUNT))
 
 

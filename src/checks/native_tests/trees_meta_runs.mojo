@@ -20,13 +20,10 @@ from std.math import exp
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, fixture_f32, fixture_i32, require
 from checks.native_tests.py2mojo_fixture_words import fixture_f64
-from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.entry_table import EntryRef
 from core.member_abi import MemberPlan, MEMBER_OP_PREDICT, MEMBER_I32, MEMBER_F32
 from core.member_convert import member_convert_columns
-from xtrees.trees_entry_table import TreesEntryKey
-from xtrees.glue_runs import publish_x_trees_glue
-from xtrees.glue_calls import xt_ref
+from model_selection.msel_route_entries import meta_route_glue
 from xtrees.trees_meta_vote_run import (
     VoteMember, VoteRows, VOTE_ALL_ANSWERED, multioutput_codes_run, bag_predict_run,
     bag_oob_run, bag_oob_classifier_finish, bag_oob_r2_run, stack_place_run, STACK_PREDICT, STACK_PROBA,
@@ -44,8 +41,8 @@ comptime ROC_DIR = "src/checks/native_tests/fixtures/meta_runs/"
 
 
 def _glue() raises -> EntryRef:
-    """The glue entry `test_meta_runs` published before the cases."""
-    return xt_ref(TreesEntryKey(Int(GLOBAL_NUMERIC_MODE), 0))
+    """The glue entry the route rows name."""
+    return meta_route_glue()
 
 
 def _near(got: Float64, want: Float64, tol: Float64, what: String) raises:
@@ -443,8 +440,6 @@ def check_roc_micro() raises:
 
 
 def test_meta_runs() raises:
-    # The publication _mojolearn_x_trees_host makes at module init, once before the parallel cases.
-    publish_x_trees_glue("cpu")
     def run_case(which: Int) raises:
         if which == 0:
             check_multioutput_proba()

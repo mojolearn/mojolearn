@@ -197,8 +197,8 @@ comptime META_NESTED_NOT_NAMED = (
 
 
 def _family_union(mut plan: MemberPlan) raises:
-    """`plan.member.capabilities`: the family's union (MEMBER_OP_CAPABILITIES with no state), as
-    core/member_abi.mojo `member_resolve` asks it for the Python admission's plans. Once per nested estimator."""
+    """`plan.member.capabilities`: the family's union (MEMBER_OP_CAPABILITIES with no state). Once per nested
+    estimator."""
     var probe = MemberCall(plan.route)
     plan.member.capabilities = member_call(plan.member, MEMBER_OP_CAPABILITIES, probe)
 

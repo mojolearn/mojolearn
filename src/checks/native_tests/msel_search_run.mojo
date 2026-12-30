@@ -180,11 +180,10 @@ from core.msel_scorer_words import (  # lane seams: the table moved to core, the
 from metrics.msel_scorer_run import msel_scorer_value
 from metrics.mcls_classify_run import label_binary_run
 from core.metric_codes import LBL_PRECISION, LBL_RECALL, LBL_F1  # lane seams: moved there from mcls_classify_run
-from xtrees.trees_entry_table import TreesEntryKey
+from model_selection.msel_route_entries import meta_route_glue
 from glm.host.logistic_native_host import qn_host_native_v1
 from x_metrics.descriptor_host import metrics_program_host_v1
-from xtrees.glue_runs import publish_x_trees_glue
-from xtrees.glue_calls import xt_ref, xt_device_folds
+from xtrees.glue_calls import xt_device_folds
 from std.memory import bitcast
 from core.device_route import DeviceRoute
 from cluster.kmeans_member import kmeans_member_v2
@@ -201,7 +200,7 @@ comptime CASES = 22
 
 
 def _glue() raises -> EntryRef:
-    return xt_ref(TreesEntryKey(Int(GLOBAL_NUMERIC_MODE), 0))
+    return meta_route_glue()
 
 
 def _x() -> List[Float32]:
@@ -1799,7 +1798,6 @@ def check_multi_lacking_helpers() raises:
     _ = len(counts)
 
 def test_msel_search_run() raises:
-    publish_x_trees_glue("cpu")
     def run_case(which: Int) raises:
         if which == 0:
             check_member_score()

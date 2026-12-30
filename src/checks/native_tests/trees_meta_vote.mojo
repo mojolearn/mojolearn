@@ -19,12 +19,9 @@ from std.math import min, max
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, fixture_f32, require
 from checks.native_tests.py2mojo_forest_fits import RfSpec, rf_fit, predict, argmax_rows
-from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.entry_table import EntryRef
 from core.member_abi import MemberPlan, MEMBER_OP_PREDICT, MEMBER_I32
-from xtrees.trees_entry_table import TreesEntryKey
-from xtrees.glue_runs import publish_x_trees_glue
-from xtrees.glue_calls import xt_ref
+from model_selection.msel_route_entries import meta_route_glue
 from xtrees.trees_meta_vote_run import (
     VoteMember, VoteRows, VOTE_ALL_ANSWERED, vote_codes_run, vote_soft_run, vote_regress_run, vote_transform_run,
 )
@@ -37,8 +34,8 @@ comptime CASES = 5
 
 
 def _glue() raises -> EntryRef:
-    """The glue entry `test_vote_run` published before the cases."""
-    return xt_ref(TreesEntryKey(Int(GLOBAL_NUMERIC_MODE), 0))
+    """The glue entry the route rows name."""
+    return meta_route_glue()
 
 
 def _codes(x: List[Float32]) -> List[Int32]:
@@ -194,8 +191,6 @@ def check_refusal_index(m: Members) raises:
 
 
 def test_vote_run() raises:
-    # The publication _mojolearn_x_trees_host makes at module init, once before the parallel cases.
-    publish_x_trees_glue("cpu")
     # The members are fitted once (each fit splits its own work over the cores); the cases read them.
     var members = Members()
     var at = Pointer(to=members)

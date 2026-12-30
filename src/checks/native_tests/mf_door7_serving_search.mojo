@@ -47,7 +47,7 @@ from core.member_abi import (
 )
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from glm.host.logistic_native_host import qn_host_native_v1
-from xtrees.glue_runs import publish_x_trees_glue
+from model_selection.msel_route_entries import meta_route_glue
 
 comptime N = 60
 comptime D = 3
@@ -137,6 +137,8 @@ def _serving_plan(best: MemberPlan) raises -> _Serving:
     var route = DeviceRoute(DEVICE_CPU)
     route.mode = Int(GLOBAL_NUMERIC_MODE)
     route.vendor = 0
+    route.second = meta_route_glue()
+    route.has_second = True
     plan.route = route
     plan.member = MemberRef(EntryRef(ensemble_member_v2, 0), 0)
     var probe = MemberCall(plan.route)
@@ -256,8 +258,6 @@ def check_case(which: Int) raises:
 
 
 def test_mf_door7_serving_search() raises:
-    # The publication _mojolearn_x_trees_host makes at module init (the META entry's glue), once.
-    publish_x_trees_glue("cpu")
     def run_case(which: Int) raises:
         check_case(which)
     check_cases("mf_door7_serving_search", CASES, run_case)

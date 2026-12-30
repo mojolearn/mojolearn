@@ -1,15 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""The trees entry table's x_trees glue entry, reached natively.
+"""The x_trees glue entry, reached natively.
 
-Ordered preconditions first (they share the one process table): a caller
-refuses before publication, then the same publication both x_trees bindings
-make at module init (`publish_x_trees_glue`), a key and a schema mismatch
-refuse, and an unknown operation refuses through the entry's sink. Then one
-case per published glue operation, each through `xtrees/glue_calls.mojo` and
-the published pointer, with literal expected values or the run's own refusal
-text (the text its former Python entry raised). No Python participates.
+An unknown operation refuses through the entry's sink. Then one
+case per glue operation, each through `xtrees/glue_calls.mojo` and
+the entry the route rows name, with literal expected values or the run's own
+refusal text (the text its former Python entry raised). No Python participates.
 
 The cases are independent units: on the host column they run across the
 native host worker pool; on a device column they run one after another,
@@ -17,19 +14,17 @@ because every case launches on the process's one device context.
 Then three cases against scikit-learn (lane py2mojo-C, 2026-11-22, from
 test_x_trees_sanity.py): the 103-row stratified and plain folds and the
 400-row Platt and isotonic fits (see `sklearn_case`).
-Run in a fresh process (the first check needs an unpublished table).
 """
 from std.testing import TestSuite
 from checks.native_tests.py2mojo_fixture_words import fixture_f64
 from checks.native_tests.testsuite_cases import check_cases, require, fixture_i32
-from core.entry_table import entry_ref_same
+from core.entry_table import EntryRef, entry_ref_word
 from checks.kernel_matrix import COLUMN_CPU, TARGET_COLUMN
 from checks.numerics import GLOBAL_NUMERIC_MODE
-from xtrees.trees_entry_table import TreesEntryKey, trees_table_entry, TREES_TABLE_X_TREES
-from xtrees.glue_abi import XT_GLUE_ABI, XT_OP_COUNT
-from xtrees.glue_runs import publish_x_trees_glue
+from xtrees.glue_abi import XT_OP_COUNT
+from xtrees.glue_runs import x_trees_glue_v1
 from xtrees.glue_calls import (
-    xt_ref, xt_glue, xt_accumulate, xt_accumulate_cols, xt_accumulate_onehot, xt_accumulate_rows, xt_apply, xt_argmax_rows,
+    xt_glue, xt_accumulate, xt_accumulate_cols, xt_accumulate_onehot, xt_accumulate_rows, xt_apply, xt_argmax_rows,
     xt_bag_rows, xt_binary_proba, xt_class_counts, xt_class_priors, xt_complement_pairs, xt_count_equal,
     xt_count_rows, xt_dart_rescale, xt_dart_thresholds, xt_device_folds, xt_exact_sum, xt_fill_class_major_f64,
     xt_gather_f32, xt_gather_i32, xt_indicator_codes, xt_iota_i32, xt_isotonic_fit, xt_isotonic_predict_strided,
@@ -43,8 +38,9 @@ from xtrees.glue_calls import (
 comptime TREES_GLUE_CASES = 53
 
 
-def _key() -> TreesEntryKey:
-    return TreesEntryKey(Int(GLOBAL_NUMERIC_MODE), 0)
+def _glue() -> EntryRef:
+    """The glue entry of this build's column, as the route rows name it."""
+    return EntryRef(x_trees_glue_v1, entry_ref_word(Int(GLOBAL_NUMERIC_MODE), 0, XT_OP_COUNT))
 
 
 def _f64(mut l: List[Float64]) -> Int:
@@ -71,56 +67,17 @@ def _refuses(problem: Error, text: String) raises:
     require(text in String(problem), "unexpected refusal: " + String(problem))
 
 
-def precondition_unpublished() raises:
-    var out: List[Int32] = [0]
-    try:
-        _ = xt_iota_i32(xt_ref(_key()), _i32(out), 1)
-    except problem:
-        _refuses(problem, "provider is not published")
-        _ = out
-        return
-    raise Error("an unpublished trees table did not refuse")
-
-
-def ref_resolution() raises:
-    """Lane entry-table-zero-alloc: the table resolves once into a ref that a
-    connection owner reuses (the same pointer and layout word every time),
-    and a layout mismatch refuses at resolution, never at a call."""
-    var first = xt_ref(_key())
-    var second = xt_ref(_key())
-    require(entry_ref_same(first, second), "trees glue: a second resolution returned another entry")
-    try:
-        _ = trees_table_entry[TREES_TABLE_X_TREES](_key(), 0, String(XT_GLUE_ABI), XT_OP_COUNT + 1)
-        raise Error("trees glue: a layout mismatch did not refuse at resolution")
-    except problem:
-        require("did not refuse" not in String(problem), String(problem))
-        require("ABI schema differs" in String(problem), "trees glue: unexpected refusal: " + String(problem))
-
-
-def preconditions_published() raises:
-    ref_resolution()
-    var out: List[Int32] = [0]
-    try:
-        _ = xt_iota_i32(xt_ref(TreesEntryKey(1 - Int(GLOBAL_NUMERIC_MODE), 0)), _i32(out), 1)
-        raise Error("a mismatched tier key did not refuse")
-    except problem:
-        require("did not refuse" not in String(problem), String(problem))
-    try:
-        _ = trees_table_entry[TREES_TABLE_X_TREES](_key(), 0, String("mojolearn.trees.other.v1"), XT_OP_COUNT)
-        raise Error("a mismatched schema did not refuse")
-    except problem:
-        _refuses(problem, "ABI schema differs")
+def unknown_operation() raises:
     try:
         var none = List[Int]()
-        _ = xt_glue(xt_ref(_key()), XT_OP_COUNT, none, none, List[Float64]())
+        _ = xt_glue(_glue(), XT_OP_COUNT, none, none, List[Float64]())
         raise Error("an unknown operation did not refuse")
     except problem:
         _refuses(problem, "unknown operation")
-    _ = out
 
 
 def run_case(unit: Int) raises:
-    var k = xt_ref(_key())
+    var k = _glue()
     if unit == 0:
         var out: List[Int32] = [9, 9, 9, 9]
         require(xt_iota_i32(k, _i32(out), 4) == 4 and out[0] == 0 and out[3] == 3, "iota_i32")
@@ -538,7 +495,7 @@ comptime TREES_GLUE_SKLEARN_CASES = 3
 
 
 def sklearn_case(unit: Int) raises:
-    var k = xt_ref(_key())
+    var k = _glue()
     if unit <= 1:
         # unit 0: StratifiedKFold(5) over 4 classes; unit 1: KFold(4); 103 rows
         var n = 103
@@ -598,13 +555,8 @@ def sklearn_case(unit: Int) raises:
     _ = res^
 
 
-def test_unpublished_then_published_operations() raises:
-    """One test, in this order: the first call needs the glue table unpublished (TestSuite may run any test
-    alone)."""
-    precondition_unpublished()
-    # The publication _mojolearn_x_trees_host makes at module init.
-    publish_x_trees_glue("cpu")
-    preconditions_published()
+def test_glue_operations() raises:
+    unknown_operation()
     comptime if TARGET_COLUMN == COLUMN_CPU:
         check_cases("case", TREES_GLUE_CASES, run_case)
     else:

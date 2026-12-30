@@ -74,7 +74,7 @@ from core.member_abi import (
 from core.member_families import MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_XLINEAR
 from core.meta_words import META_PARAM_COUNT
 from glm.host.logistic_native_host import qn_host_native_v1
-from xtrees.glue_runs import publish_x_trees_glue
+from model_selection.msel_route_entries import meta_route_glue
 from xtrees.trees_meta_vote_run import STACK_PROBA
 from x_linear.xlinear_member import xlinear_member_v2, XL_MEMBER_BLOCK_MSE_PATH
 from x_linear.ops_entry_host import x_linear_ops_host_v1
@@ -434,6 +434,8 @@ def _meta_with(kind: Int, folds: Int, var nested: List[MemberPlan], var words: L
     var route = DeviceRoute(DEVICE_CPU)
     route.mode = Int(GLOBAL_NUMERIC_MODE)
     route.vendor = 0
+    route.second = meta_route_glue()
+    route.has_second = True
     plan.route = route
     plan.member = MemberRef(EntryRef(ensemble_member_v2, 0), 0)
     var probe = MemberCall(plan.route)
@@ -671,9 +673,6 @@ def check_lasso_spec() raises:
 
 
 def test_mf_split5_spec() raises:
-    # A META member's route with no `second` resolves the glue by key (ensemble/ensemble_member.mojo `_glue_of`).
-    publish_x_trees_glue("cpu")
-
     def run_case(which: Int) raises:
         if which == 0:
             check_leave_one_out()

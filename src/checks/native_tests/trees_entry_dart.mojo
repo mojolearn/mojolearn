@@ -30,7 +30,7 @@ the third fit written 0 fails "seeds 0 and 1 gave the same".
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require, fixture_f32, assert_same_words
-from checks.native_tests.bm_rest_boost_fits import publish_host_images, dart_host_entry, DartSpec, dart_fit, dart_raw
+from checks.native_tests.bm_rest_boost_fits import dart_host_entry, DartSpec, dart_fit, dart_raw
 from checks.native_tests.mf_ada_fits import AdaSpec, ada_fit, ada_predict_codes, ada_predict_values
 from xtrees.trees_boost_run import _sub_seed
 from xtrees.dart_abi import XD_OP_COUNT, XD_CAP_ROUND, XD_CAP_RESIDENT, XD_STEP, XD_ADD
@@ -173,7 +173,6 @@ comptime _REP_TREES = 8
 
 def dart_repeat() raises:
     """Two DART fits of the same data and seed predict the same bits; the members' seeds are distinct."""
-    publish_host_images()
     var preds = List[Float64](length=2 * _REP_N, fill=0.0)
     var pp = preds.unsafe_ptr()
 
@@ -212,7 +211,6 @@ def _row_f64(table: List[Float64], unit: Int) -> List[Float64]:
 
 def ada_repeat() raises:
     """Two AdaBoost fits of the same data and seed give the same words; another seed draws other rows."""
-    publish_host_images()
     var codes = List[Int32](length=2 * _REP_N, fill=Int32(0))
     var values = List[Float32](length=3 * _REP_N, fill=Float32(0))
     var alphas = List[Float64](length=5 * _ADA_TREES, fill=-1.0)
