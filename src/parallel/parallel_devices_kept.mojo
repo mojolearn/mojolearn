@@ -121,8 +121,13 @@ comptime _NB_QUERY_SPACE_ROWS = 11
 #: room of the first device, and the estimator's vote on the rows merged there
 comptime _NB_QUERY_KNEIGHBORS_ROOM = 12
 comptime _NB_QUERY_VOTE_ROOM = 13
-#: the most candidates one room holds (eight bytes each: one GiB of the first device's memory); a search with more takes
-#: its queries in stretches
+#: the most candidates one room holds, eight bytes each (a float32 distance and a uint32 row); a search with more takes its
+#: queries in stretches, a room each. WHY A BOUND: the room lies beside the first device's own fitted rows and its size is
+#: the caller's queries times parts times k, so without one a long list of queries takes all the memory that is left. WHY
+#: 2^27 (one GiB): what a stretch costs besides its candidates is fixed (one more room, two waits, one merge launch: under
+#: a millisecond), while a full room's candidates alone take tens of milliseconds to cross a PCIe link, so a larger room
+#: would save about one part in a hundred; and one GiB fits beside the rows on the smallest device we serve (eight GiB). It
+#: is a bound on bytes: no count of queries, parts or neighbors is special, and a merge's int32 cell index is far above it
 comptime _ROOM_CELLS = 1 << 27
 #: the IVFIndex member form's fitted blocks (cluster/ann_member_form.mojo ANN_BLOCK_*: FAMILY + offset)
 comptime _IVF_BLOCK_CENTERS = MEMBER_BLOCK_FAMILY
@@ -397,11 +402,17 @@ def _radius(entry: MemberStatePtr, handle: Int, mut call: MemberCall, keys: List
     # the joined fields in the first block's order (the member's own order of its outputs)
     for f in range(len(blocks[0])):  # small-loop(a block's few fields)
         if f == p0:
-            kept.append(_joined(indptr.copy(), blocks[0][f], rows + 1))
+            var starts = List[UInt8]()
+            swap(starts, indptr)  # the joined words themselves, not a copy of them (each field is appended once)
+            kept.append(_joined(starts^, blocks[0][f], rows + 1))
         elif f == i0:
-            kept.append(_joined(ids.copy(), blocks[0][f], total))
+            var joined_ids = List[UInt8]()
+            swap(joined_ids, ids)
+            kept.append(_joined(joined_ids^, blocks[0][f], total))
         elif f == d0:
-            kept.append(_joined(dist.copy(), blocks[0][f], total))
+            var joined_dist = List[UInt8]()
+            swap(joined_dist, dist)
+            kept.append(_joined(joined_dist^, blocks[0][f], total))
         else:
             raise Error("RuntimeError: mojolearn core: a radius block answered the field '" + blocks[0][f].name
                         + "', which the row blocks do not join")
@@ -630,7 +641,7 @@ def _fingerprint_rows(entry: MemberStatePtr) raises -> MemberMatrix:
 
 def _room_rows(parts: Int, k: Int, step: Int) -> Int:
     """The queries one room takes: as many as keep its parts x queries x k candidates, eight bytes each, within
-    _ROOM_CELLS, in whole query row blocks where one fits (the first device holds its own fitted rows beside the room)."""
+    _ROOM_CELLS (its note), in whole blocks of `step` queries where one fits. At least one query."""
     var fit = max(_ROOM_CELLS // (parts * k), 1)
     return fit // step * step if fit >= step else fit
 
@@ -895,7 +906,9 @@ def _ivf_search(shards: ParIvfShardsP, x: MemberMatrix, k: Int, n_probes: Int, m
                 second: MemberMatrix, mut merged_counts: List[Int32]) raises:
     """One search over the kept parts (module note THE IVF PARTS; the bodies are ivf/parts_device.mojo's): the room on
     the first part's device, every part's search on its own device (together), its answer copied device to device into the
-    room, then one merge there that writes the caller's arrays. No candidate passes through this function."""
+    room, then one merge there that writes the caller's arrays. No candidate passes through this function. A search whose
+    candidates pass the room's bound takes its queries in stretches, a room each (`_room_rows`): a query's answer reads no
+    other query, so the stretches give the words of one room."""
     ivf_queries_admit(x.rows)
     ivf_features_admit(x.cols, shards[].n_features)
     var m = x.rows
@@ -903,50 +916,71 @@ def _ivf_search(shards: ParIvfShardsP, x: MemberMatrix, k: Int, n_probes: Int, m
         raise Error("ValueError: search writes its distances as float32 n_queries x n_neighbors")
     var parts = len(shards[].part_handles)
     var root = shards[].part_devices[0]
-    var room = 0
-    var opening = _first_device(root)
-    try:
-        room = ivf_parts_room_call(shards[].ivf_plan.route.third.call, parts, m, k)
-    finally:
-        device_plan_release(opening)
     # the merged candidate counts, one per query: the caller hands them to the index (its `n_candidates_`)
     merged_counts = List[Int32](length=m, fill=Int32(0))
+    var counts_at = Int(merged_counts.unsafe_ptr())
     # the ids go straight to the second output where it is int32 (the member's own ids), else through one cast
     var out_ids = second if second.given() else call.y
-    var direct = out_ids.given() and out_ids.dense_host(MEMBER_I32) and out_ids.rows == m and out_ids.cols == k
+    if out_ids.given() and (out_ids.rows != m or out_ids.cols != k):
+        raise Error("ValueError: search writes its indices as n_queries x n_neighbors")
+    var direct = out_ids.given() and out_ids.dense_host(MEMBER_I32)
     var cast = List[Int32](length=1 if direct else m * k, fill=Int32(0))
+    var ids_at = out_ids.data if direct else Int(cast.unsafe_ptr())
     var errors = List[String](length=parts, fill=String(""))
     var errors_at = Int(errors.unsafe_ptr())
     var shards_at = Int(shards)
     var q_at = x.data
+    # the queries of one room (as `_reference`'s); what the parts of one dispatch read: its first query, its queries, its
+    # number
+    var stretch = _room_rows(parts, k, 1)
+    var now: List[Int] = [0, 0, 0]
+    var now_at = Int(now.unsafe_ptr())
 
-    def _part(p: Int) {imm errors_at, imm shards_at, imm q_at, imm room, imm n_probes}:
+    def _part(p: Int) {imm errors_at, imm shards_at, imm q_at, imm now_at, imm n_probes}:
         var h = ParIvfShardsP(unsafe_from_address=shards_at)
         try:
+            var from_row = ParIntP(unsafe_from_address=now_at)[unsafe_offset=0]
+            var room = ParIntP(unsafe_from_address=now_at)[unsafe_offset=2]
             par_unit_enter(h[].part_devices[p])
             try:
-                _ = ivf_part_search_call(h[].ivf_plan.route.third.call, h[].part_handles[p], room, p, q_at,
+                _ = ivf_part_search_call(h[].ivf_plan.route.third.call, h[].part_handles[p], room, p,
+                    q_at + 4 * from_row * h[].n_features,
                     IvfIndexWords(h[].part_rows[p], h[].n_features, h[].n_lists, h[].metric), n_probes)
             finally:
                 par_unit_exit()
         except error:
             (ParStrP(unsafe_from_address=errors_at).unsafe_offset(p))[] = String(error)
 
-    try:
-        par_dispatch(_part, parts)
-        par_errors_raise(errors)
-        var merging = _first_device(root)
+    while now[0] < m:  # driver-loop: over the rooms (one, unless the candidates pass its bound)
+        now[1] = min(m - now[0], stretch)
+        now[2] = _ivf_room_open(shards, root, parts, now[1], k)
         try:
-            ivf_parts_merge_call(shards[].ivf_plan.route.third.call, room, shards[].metric, call.dst.data,
-                                 out_ids.data if direct else Int(cast.unsafe_ptr()), Int(merged_counts.unsafe_ptr()))
+            par_dispatch(_part, parts)
+            par_errors_raise(errors)
+            var merging = _first_device(root)
+            try:
+                ivf_parts_merge_call(shards[].ivf_plan.route.third.call, now[2], shards[].metric,
+                                     call.dst.data + 4 * now[0] * k, ids_at + 4 * now[0] * k, counts_at + 4 * now[0])
+            finally:
+                device_plan_release(merging)
         finally:
-            device_plan_release(merging)
-    finally:
-        _ivf_room_free(shards, room, root)
+            _ivf_room_free(shards, now[2], root)
+        now[0] += now[1]
     if out_ids.given() and not direct:
-        member_convert(Int(cast.unsafe_ptr()), MEMBER_I32, k, out_ids.data, out_ids.dtype, m, k, False)
-    _ = len(cast)
+        member_convert(ids_at, MEMBER_I32, k, out_ids.data, out_ids.dtype, m, k, False)
+    _ = len(cast)  # written and read through their addresses above
     _ = len(merged_counts)
+
+
+def _ivf_room_open(shards: ParIvfShardsP, root: Int, parts: Int, m: Int, k: Int) raises -> Int:
+    """The room of `m` queries of one search, on the first part's device (ivf/parts_device.mojo); its number."""
+    var room = 0
+    var opening = _first_device(root)
+    try:
+        room = ivf_parts_room_call(shards[].ivf_plan.route.third.call, parts, m, k)
+    finally:
+        device_plan_release(opening)
+    return room
 
 
 def _ivf_room_free(shards: ParIvfShardsP, room: Int, root: Int):
