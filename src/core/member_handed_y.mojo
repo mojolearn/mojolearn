@@ -27,7 +27,7 @@ from core.member_device_io import (
 from core.member_families import MEMBER_FAMILY_LINEAR, MEMBER_FAMILY_KERNEL_SVM, MEMBER_FAMILY_KERNEL_RIDGE
 from core.member_families import MEMBER_FAMILY_FOREST, MEMBER_FAMILY_EXTRA_TREES, MEMBER_FAMILY_TREE
 from core.member_families import MEMBER_FAMILY_GBDT, MEMBER_FAMILY_KMEANS, MEMBER_FAMILY_NAIVE_BAYES, MEMBER_FAMILY_XCLUSTER
-from core.member_families import MEMBER_FAMILY_DENSITY, MEMBER_FAMILY_XNEIGHBORS
+from core.member_families import MEMBER_FAMILY_DENSITY, MEMBER_FAMILY_SCALER, MEMBER_FAMILY_XNEIGHBORS
 from core.member_labels import member_labels_encode, member_labels_indicator
 from core.member_labels_types import MemberLabels
 from core.member_predict_dst import MemberLeft
@@ -192,10 +192,11 @@ def handed_weights(route: DeviceRoute, family: Int, weights: MemberMatrix, rows:
     and an all-zero total being the fit's own. The same words in the same order. Only a kind that reads its weights
     in a slot (MEMBER_DEVICE_W_FIT) is given them there, so no other family comes here. Nothing for KMeans,
     MiniBatchKMeans, gradient boosting and DBSCAN (lane w1132b): the host door tests no weights of theirs either, the member
-    does what it does to a host array of them, where they lie. OneClassSVM's length and sign
+    does what it does to a host array of them, where they lie; nor for StandardScaler (lane w1132c), whose fit tests their
+    shape and whose program tests them finite. OneClassSVM's length and sign
     (cluster/xneighbors_admit.mojo `ocsvm_check_weights`): a negative weight, not a NaN."""
     if (family == MEMBER_FAMILY_KMEANS or family == MEMBER_FAMILY_XCLUSTER or family == MEMBER_FAMILY_GBDT
-            or family == MEMBER_FAMILY_DENSITY):
+            or family == MEMBER_FAMILY_DENSITY or family == MEMBER_FAMILY_SCALER):
         return
     if family == MEMBER_FAMILY_XNEIGHBORS:
         if weights.rows * weights.cols != rows:

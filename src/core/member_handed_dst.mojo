@@ -30,7 +30,7 @@ as float64 rounds each once to float32, to nearest even. No other numerics.
 `MemberMadeSlot`: the slot a fit makes for its own training output, fills and answers (MEMBER_FIT_OUTPUT_SLOT)."""
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_DEVICE_DST_PREDICT, MEMBER_F32, MEMBER_F64, MEMBER_HOME_HANDOFF, MEMBER_OP_FIT,
-    MEMBER_OP_TRANSFORM, MEMBER_X_CSR, MEMBER_FAMILY_QUERY, MEMBER_I32,
+    MEMBER_OP_TRANSFORM, MEMBER_OP_INVERSE_TRANSFORM, MEMBER_X_CSR, MEMBER_FAMILY_QUERY, MEMBER_I32,
 )
 from core.member_convert import member_convert
 from core.member_device_io import (
@@ -144,8 +144,12 @@ struct MemberHandedDst(Movable):
 
 def _dst_enter(call: MutPointer[MemberCall, MutUntrackedOrigin], operation: Int, estimator: StaticString) raises:
     var dst = call[].dst
-    if operation != MEMBER_OP_TRANSFORM and (operation != MEMBER_OP_FIT or call[].fit_output != MEMBER_OP_TRANSFORM):
-        raise Error("TypeError: a " + String(estimator) + " member writes a hand-off dst in transform and fit_transform alone")
+    # (an inverse_transform too, lane w1132c: the families whose one download serves both are asked it,
+    # core/member_host_door.mojo `member_answers_there`)
+    if (operation != MEMBER_OP_TRANSFORM and operation != MEMBER_OP_INVERSE_TRANSFORM
+            and (operation != MEMBER_OP_FIT or call[].fit_output != MEMBER_OP_TRANSFORM)):
+        raise Error("TypeError: a " + String(estimator) + " member writes a hand-off dst in transform, inverse_transform and "
+                    + "fit_transform alone")
     if call[].row_index.rows > 0 or call[].column_index.rows > 0 or (call[].flags & MEMBER_X_CSR) != 0:
         raise Error("TypeError: a " + String(estimator) + " member writes a hand-off dst for a dense X read whole")
     if dst.dtype != MEMBER_F32 or dst.stride != dst.cols or dst.offset != 0 or dst.rows <= 0:

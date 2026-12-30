@@ -4205,7 +4205,13 @@ def member_answers_there(plan: MemberPlan, state: Int, operation: Int, wide: Boo
     var mask = member_host_mask(plan, state)
     if wide and (operation != MEMBER_OP_PREDICT_PROBA or (mask & MEMBER_PROBA_F32_EXACT) == 0):
         return False
-    return member_device_dst(mask, operation) and member_handoff_route(plan.route)
+    # (lane w1132c) an inverse_transform's rows too, by the transform's bit, of the families whose one download serves both:
+    # those whose inverse reads its X in a slot by the transform's bit (capi `_member_reads_inside`)
+    var asked = operation
+    if operation == MEMBER_OP_INVERSE_TRANSFORM and (plan.family == MEMBER_FAMILY_SCALER
+            or plan.family == MEMBER_FAMILY_DECOMPOSITION or plan.family == MEMBER_FAMILY_XDECOMP):
+        asked = MEMBER_OP_TRANSFORM
+    return member_device_dst(mask, asked) and member_handoff_route(plan.route)
 
 
 def _codes_op(plan: MemberPlan, record: MemberSchemaRecord, state: Int, plain: Bool, mut width: Int) raises -> Int:
