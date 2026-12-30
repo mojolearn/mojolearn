@@ -13,7 +13,7 @@ host one (survx/rsf_host_native.mojo). No GPU import, no Python.
          classifier's classes_; survx/rsf_grid.mojo)
     2   fit         x, codes, offsets_out, colid_out, quesval_out, left_out,     FW_LEN   (floats FF_LEN)
                     curves_out, info_out, rows_out                               -> 1 when X held a NaN, else 0
-        (1: colid_out holds the MISSING model's words, MISSING VALUES below; rows_out: each node's training rows, int32,
+        (1: colid_out holds the MISSING model's words, MISSING VALUES below; rows_out, read after an answer of 0 alone: each node's training rows, int32,
          a row a bootstrap drew twice counted twice)
     3   predict     x, offsets, colid, quesval, left, curves, chf_out, surv_out, PW_LEN
                     risk_out                                                     -> 1 when x holds a NaN, else 0
