@@ -2301,6 +2301,18 @@ rule in the initial field), a scalar coefficient and a field of coefficients ali
 against a hand-worked case and against a difference of the solve), fault arms, the solve composable in a Session, and
 the optimizer's declared properties. Priority: high (the machinery is mostly there).
 
+Written by lane w1187 (2026-12-30; not compiled, not run): the diffusivity, velocity, speed and boundary value of `heat`,
+`advection` and `wave`, a coefficient FIELD of each (new argument `coefficient`), `spectral_heat`'s diffusivity,
+`spectral_burgers`' viscosity, `shallow_water`'s `grav`, and `neuralops.deeponet`'s bias (docs/families/pde.md). The physical
+settings that the rules of OTHER families still take as numbers, each a row of work of its own:
+
+| Function | Setting | What the rule needs |
+|---|---|---|
+| `astro.propagate_orbits`, `kepler_propagate`, `kepler_to_state` and its inverse | `mu`, `j2`, the drag's numbers | the sensitivity equations' (or the closed form's) derivative in the constants (`src/astro/rules_orbits.mojo`) |
+| `signal.whittaker_henderson` | `lamb` | the implicit rule of its solve in the penalty: -x' P x's derivative, one more solve (`src/signal/rules_systems.mojo`); 'reml' chooses its own |
+| `ndimage` Gaussian filters | `sigma` | the kernel's derivative in its width, for a held truncation (`src/image/rules_ndimage.mojo`) |
+| `signal.freqs`, `freqs_zpk` | `worN` given as frequencies | the rational function's derivative in the frequency (`src/signal/rules_systems.mojo`) |
+
 ### The order, and when finite elements are decided (Andrew, 2026-12-30: "add to plan the order and to do it when those other things are in place")
 
 1. Gradients in the grid-based PDE solvers' physical parameters.

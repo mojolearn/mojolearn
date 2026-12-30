@@ -21,15 +21,28 @@ THE GRID (pde/pde_body.mojo). Let S be one step without its boundary, r_a = D dt
              steps from P G with the boundary value 0, and one step whose edges are free, which is a step on the grid with a
              ring of zeros around it. The wave: P C P in the place of C, and the edges of u0 get one step's reach of what v0
              gets, over dt. The implicit cg puts the boundary's value on the edges before it reads them: they get 0. The
-             implicit jacobi reads them in its first sweep alone: no rule (False).
+             implicit jacobi reads them in its first sweep alone: no such map (its backward function: below).
   spectral   spectral_poisson and spectral_heat multiply each Fourier mode by a real number that is the same for k and -k: a
              symmetric map, its own transpose.
 THE IMPLICIT cg IS THE ONE THAT IS NOT LINEAR IN ITS START: its steps depend on it. The rule takes the step as solved, as
 every implicit rule here does (the implicit function theorem on A u = b), so it agrees with the answer's own differences to
 what `iterations` leaves of the residual.
 NOT HERE: pde.shallow_water and pde.spectral_burgers, which are not linear: the transpose of a step depends on the state
-it was taken at. Their rule writes the steps again (pde/rules_field_steps.mojo). The numbers of a call (diffusivity, dt,
-velocity, dx) are no tensors.
+it was taken at. Their rule writes the steps again (pde/rules_field_steps.mojo).
+
+THE COEFFICIENTS (lane w1187; `_by_rates`): the answer is linear in u0 and NOT in the diffusivity, the speed or the velocity, so
+their gradient reads the forward's states. pde.heat_backward, advection_backward and wave_backward are the transposes of the
+steps with the states kept every so often and made again between (pde/pde_rates.mojo, pde/device/pde_adjoint.mojo); each
+answers the gradient in the RATE q_a(i) of axis a at point i, and here the chain rule takes it to what the caller gave:
+  heat        q_a = D k dt / dx_a^2         D: sum_a dt / dx_a^2 sum_i k R_a          k: sum_a dt / dx_a^2 D R_a
+  advection   q_a = v_a k_a dt / dx_a       v_a: dt / dx_a sum_i k_a R_a              k_a: dt / dx_a v_a R_a
+  wave        q_a = (c k dt / dx_a)^2       c: sum_a 2 c (dt / dx_a)^2 sum_i k^2 R_a   k: sum_a 2 c^2 (dt / dx_a)^2 k R_a
+A scalar and a field, one velocity for every axis and one an axis, are the same line. The same call answers u0's and v0's
+gradient, so the rule runs it once and none of the maps above; and a call whose u0 has no map above (the mirrored advection, the
+held implicit jacobi) takes it too. The boundary's value has the gradient that call answers.
+  spectral_heat   u(t) = exp(-D t |k|^2) u0, so du / dD = t lap u(t): one real transform an axis of the answer, times
+                  -(2 pi m / L)^2, and back (`_spectral_rate`).
+A tensor given for dt, dx, t or length has no rule, and is refused by its name.
 
 CARE: bound once per node and set of shapes; nothing here runs per call or per element, and a call that asks no gradient
 never enters this module. State: none. UNSAFE MEMORY OPERATIONS: none."""
@@ -37,7 +50,8 @@ from core.native_json_value import (
     JsonDoc, JSON_ARRAY, JSON_NUMBER, JSON_OBJECT, JSON_STRING, json_count, json_item, json_kind, json_member,
     json_number_int, json_parse, json_string,
 )
-from autograd.function_rule_kit import RuleProgram, RuleCall, RuleBuild
+from autograd.function_rule_kit import RuleProgram, RuleCall, RuleBuild, rule_mark
+from autograd.function_rule_steps import _counting
 from autograd.rule_again import rule_again as _again, rule_run_again as _run  # the function called once more (lane w1110b)
 
 #: the rule's number in the table of autograd/function_rules.mojo: the last of 8960 .. 8967, which no other module took
@@ -45,26 +59,37 @@ comptime FN_RULE_STEPS = 8967
 
 
 def fn_steps_find(name: String) -> Int:
-    """The rule of function `name` here, -1 for none. Once per function node per session."""
+    """The rule of function `name` here, -1 for none. Once per function node per session. (The backward functions are listed so
+    that a session reads a tensor given for one of their settings as the forward's is read, autograd/rule_door.mojo
+    RULE_T_VALUES; they have no rule: `fn_steps_rule`.)"""
     if (name == "pde.heat" or name == "pde.advection" or name == "pde.wave" or name == "pde.spectral_poisson"
-            or name == "pde.spectral_heat"):
+            or name == "pde.spectral_heat" or _is_backward(name)):
         return FN_RULE_STEPS
     return -1
 
 
+def _is_backward(name: String) -> Bool:
+    return name == "pde.heat_backward" or name == "pde.advection_backward" or name == "pde.wave_backward"
+
+
 def fn_steps_words(name: String) -> String:
     """What the rule of `name` serves, for the refusal of what it does not. Error path only."""
-    if name == "pde.heat" or name == "pde.wave":
-        return String(". Its rule serves the start fields (u0, v0), the other settings given as numbers; not "
-                      + "method='jacobi' with bc='dirichlet'")
+    if name == "pde.heat":
+        return String(". Its rule serves u0, diffusivity, coefficient and bc_value, with dt and dx given as numbers")
+    if name == "pde.wave":
+        return String(". Its rule serves u0, v0, speed, coefficient and bc_value, with dt and dx given as numbers")
     if name == "pde.advection":
-        return String(". Its rule serves u0 with bc='periodic' or 'dirichlet', the velocity given as numbers")
+        return String(". Its rule serves u0, velocity, coefficient and bc_value, with dt and dx given as numbers")
+    if name == "pde.spectral_heat":
+        return String(". Its rule serves u0 and diffusivity, with t and length given as numbers")
+    if _is_backward(name):
+        return String(". It is itself a gradient: a second derivative through the solver has no rule")
     return String("")
 
 
 def fn_steps_rule(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     """The programs of the rule for this node into `r`; False: no rule for these arguments (module note)."""
-    if call.complex:
+    if call.complex or _is_backward(call.name):
         return False
     var doc = JsonDoc()
     var raw = List[UInt8](capacity=max(call.arguments.byte_length(), 1))
@@ -83,12 +108,205 @@ def _spectral(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int) raises 
     var x = call.array(field)
     if x < 0 or call.output != 0 or call.in_ids[x] or call.in_shapes[x].count() != call.out_shape.count():
         return False
+    if len(call.array_keys) > 1:  # (a setting given as a tensor)
+        return _spectral_rate(call, r, doc, root, x)
     var again = _again(r, doc, root, [field.copy()])
     if not again.fine:
         return False
     var g = r.gradient()
     var back = _run(r.backward, call.name, again, [g], [field.copy()], String(""), call.in_shapes[x].dims())
     r.give(x, back)
+    return True
+
+
+def _spectral_rate(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, x: Int) raises -> Bool:
+    """spectral_heat whose diffusivity is a tensor (module note THE COEFFICIENTS)."""
+    var d = call.array("diffusivity")
+    if call.name != "pde.spectral_heat" or d < 0 or len(call.array_keys) != 2:
+        return False
+    var dims = call.in_shapes[x].dims()
+    var length = _each_axis(call, "length", len(dims), 6.283185307179586)
+    if len(length) != len(dims):
+        return False
+    var again = _again(r, doc, root, [String("u0")])
+    if not again.fine:
+        return False
+    var answer = r.keep_answer()
+    var g_in = r.gradient()
+    ref p = r.backward
+    var x_bar = -1
+    if r.wants(x):
+        x_bar = _run(p, call.name, again, [g_in], [String("u0")], String(""), dims)
+    var d_bar = -1
+    if r.wants(d):
+        var u = p.reshape(answer, dims)
+        var spread = -1  # the Laplacian of the answer, by its own Fourier modes
+        for a in range(len(dims)):  # small-loop(the field's axes: at most three)
+            var n = dims[a]
+            if n == 1:
+                continue  # (the one mode of an axis of one point is the mean)
+            var modes = dims.copy()
+            modes[a] = n // 2 + 1
+            modes.append(2)
+            var along = String(", \"axis\": ") + String(a) + ", \"pairs\": true"
+            var spectrum = p.call(String("fft.rfft"), [u], rule_mark(String("x"), 0) + along, modes)
+            var m = _counting(p, n // 2 + 1)
+            var kf = 6.283185307179586476925 / length[a]
+            var weight = p.scale(p.mul(m, m), Float32(-(kf * kf)))
+            var at = List[Int](length=len(dims) + 1, fill=1)
+            at[a] = n // 2 + 1
+            var bent = p.mul(spectrum, p.reshape(weight, at))
+            var part = p.call(String("fft.irfft"), [bent], rule_mark(String("x"), 0) + along + ", \"n\": " + String(n), dims)
+            spread = part if spread < 0 else p.add(spread, part)
+        if spread < 0:
+            d_bar = p.full([1], Float32(0))
+        else:
+            var each = p.mul(p.reshape(g_in, dims), spread)
+            d_bar = p.scale(p.sum(p.line(each), [0]), Float32(call.real("t", 0.0)))
+        d_bar = p.reshape(d_bar, call.in_shapes[d].dims())
+    if x_bar >= 0:
+        r.give(x, x_bar)
+    if d_bar >= 0:
+        r.give(d, d_bar)
+    return True
+
+
+# ---------------------------------------------------------------- the coefficients of the finite differences
+
+
+def _each_axis(call: RuleCall, name: String, rank: Int, default: Float64) -> List[Float64]:
+    """Setting `name` as one number an axis: a number for every one, or the call's list of them."""
+    var k = call.at(name)
+    if k >= 0 and len(call.values[k].numbers) > 0:
+        return call.values[k].numbers.copy()
+    return List[Float64](length=rank, fill=call.real(name, default))
+
+
+def _served(call: RuleCall, mut given: Bool) -> Bool:
+    """Whether every tensor of the call is one the rules read; `given`: one of them is a coefficient's or the boundary's."""
+    for k in range(len(call.array_keys)):  # small-loop(the call's arrays: at most six)
+        ref key = call.array_keys[k]
+        if key == "u0" or key == "v0":
+            continue
+        if (key != "coefficient" and key != "diffusivity" and key != "speed" and key != "velocity" and key != "bc_value"):
+            return False
+        given = True
+    return True
+
+
+def _by_rates(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, dims: List[Int]) raises -> Bool:
+    """The gradients of a finite-difference solver by its backward function (module note THE COEFFICIENTS)."""
+    var rank = len(dims)
+    var flows = call.name == "pde.advection"
+    var waves = call.name == "pde.wave"
+    var setting = String("diffusivity")
+    if flows:
+        setting = String("velocity")
+    elif waves:
+        setting = String("speed")
+    var dt = call.real("dt", 0.0)
+    var dx = _each_axis(call, "dx", rank, 1.0)
+    var said = _each_axis(call, setting, rank, 0.0)
+    var x = call.array("u0")
+    var v = call.array("v0")
+    var s = call.array(setting)
+    var f = call.array("coefficient")
+    var b = call.array("bc_value")
+    if len(dx) != rank or (s < 0 and len(said) != rank):
+        return False
+    var again = _again(r, doc, root, List[String]())
+    if not again.fine:
+        return False
+    var strength = again.value(setting)
+    var field = again.value("coefficient")
+    if field < 0 and f >= 0:
+        field = r.keep_input(f)  # (numbers of the call itself: the call is handed them as they were written)
+    var g_in = r.gradient()
+    ref p = r.backward
+    var g = p.reshape(g_in, dims)
+    var x_bar = _run(p, call.name + "_backward", again, [g], [String("grad")], String(""), dims)
+    var v_bar = -1
+    if waves and r.wants(v):
+        v_bar = p.output(x_bar, 1, dims)
+    var b_bar = -1
+    if r.wants(b):
+        var none = List[Int]()
+        b_bar = p.reshape(p.output(x_bar, 3 if waves else 2, none), call.in_shapes[b].dims())
+    var s_bar = -1
+    var f_bar = -1
+    if r.wants(s) or r.wants(f):
+        var by_axis: List[Int] = [rank]
+        by_axis.extend(dims.copy())
+        var rates = p.output(x_bar, 2 if waves else 1, by_axis)
+        var ones = List[Int](length=rank, fill=1)
+        var own_axis = s >= 0 and call.in_shapes[s].count() > 1     # one velocity an axis
+        var planes = field >= 0 and p.rank(field) == rank + 1       # one field an axis
+        var of_setting = List[Int]()
+        var of_field = List[Int]()
+        for a in range(rank):  # small-loop(the field's axes: at most three)
+            var rate = p.reshape(p.narrow(rates, 0, a, 1), dims)
+            var step = dt / dx[a]
+            if waves:
+                step = 2.0 * step * step
+            elif not flows:
+                step = step / dx[a]
+            var here = field
+            if planes:
+                here = p.reshape(p.narrow(field, 0, a, 1), dims)
+            var strong = -1  # the axis's number, where it is a tensor
+            if strength >= 0:
+                var line = p.line(strength)
+                strong = p.reshape(p.narrow(line, 0, a, 1) if own_axis else line, ones)
+            if r.wants(s):
+                var part = rate
+                if here >= 0:
+                    part = p.mul(part, here)
+                    if waves:
+                        part = p.mul(part, here)
+                var total = p.scale(p.sum(p.line(part), [0]), Float32(step))
+                if waves:
+                    total = p.mul(total, p.line(strong))
+                of_setting.append(total)
+            if r.wants(f):
+                var part = rate
+                if waves:
+                    part = p.mul(part, here)
+                if strong >= 0:
+                    part = p.scale(p.mul(part, strong), Float32(step))
+                    if waves:
+                        part = p.mul(part, strong)
+                else:
+                    part = p.scale(part, Float32(step * said[a] * (said[a] if waves else 1.0)))
+                of_field.append(part)
+        if r.wants(s):
+            s_bar = of_setting[0]
+            if own_axis:
+                s_bar = p.join(of_setting, 0)
+            else:
+                for a in range(1, rank):  # small-loop(as above)
+                    s_bar = p.add(s_bar, of_setting[a])
+            s_bar = p.reshape(s_bar, call.in_shapes[s].dims())
+        if r.wants(f):
+            if planes:
+                var stacked = List[Int]()
+                var one: List[Int] = [1]
+                one.extend(dims.copy())
+                for a in range(rank):  # small-loop(as above)
+                    stacked.append(p.reshape(of_field[a], one))
+                f_bar = p.join(stacked, 0)
+            else:
+                f_bar = of_field[0]
+                for a in range(1, rank):  # small-loop(as above)
+                    f_bar = p.add(f_bar, of_field[a])
+    r.give(x, x_bar)
+    if v_bar >= 0:
+        r.give(v, v_bar)
+    if b_bar >= 0:
+        r.give(b, b_bar)
+    if s_bar >= 0:
+        r.give(s, s_bar)
+    if f_bar >= 0:
+        r.give(f, f_bar)
     return True
 
 
@@ -154,8 +372,11 @@ def _grid(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int) raises -> B
     var waves = call.name == "pde.wave"
     if edge != "periodic" and edge != "neumann" and edge != "dirichlet":
         return False
-    if (edge == "neumann" and flows) or (edge == "dirichlet" and method == "jacobi"):
+    var given = False
+    if not _served(call, given):
         return False
+    if given or (edge == "neumann" and flows) or (edge == "dirichlet" and method == "jacobi"):
+        return _by_rates(call, r, doc, root, dims)
     var turned = String("")   # the advection's other velocity
     if flows:
         var fine = True

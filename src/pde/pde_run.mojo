@@ -16,6 +16,7 @@ The door calls each check at the place its old reader made it, so a call with se
 the same one, in the same words, as before. The native checks (pde/checks/pde_suite.mojo) build their requests with
 the same `pde_<op>_plan` functions. No Python object, no module state.
 """
+from core.same_ints import same_ints
 from core.tensor_view import shape_text
 from pde.pde_body import (
     PDE_BC_PERIODIC, PDE_BC_DIRICHLET, PDE_BC_NEUMANN, PDE_SW_PERIODIC, PDE_SW_WALL, PDE_SW_EXTRAP,
@@ -25,6 +26,7 @@ from pde.pde_plan import (
     PDE_OP_HEAT_SPECTRAL, PDE_OP_BURGERS_SPECTRAL, PDE_HEAT_EXPLICIT, PDE_HEAT_JACOBI, PDE_HEAT_CG, PDE_ADV_UPWIND,
     PDE_ADV_LAX_WENDROFF, PDE_SW_FIXED, PDE_SW_ADAPTIVE, pde_request_heat, pde_request_advection, pde_request_wave,
     pde_request_shallow_water, pde_request_spectral, pde_request_heat_spectral, pde_request_burgers,
+    PDE_OP_HEAT_BACKWARD, PDE_OP_ADVECTION_BACKWARD, PDE_OP_WAVE_BACKWARD,
 )
 
 #: The largest point count of one field (every index is an Int32 kernel argument).
@@ -50,6 +52,12 @@ def pde_op_name(op: Int) -> String:
         return "spectral_heat"
     if op == PDE_OP_BURGERS_SPECTRAL:
         return "spectral_burgers"
+    if op == PDE_OP_HEAT_BACKWARD:
+        return "heat_backward"
+    if op == PDE_OP_ADVECTION_BACKWARD:
+        return "advection_backward"
+    if op == PDE_OP_WAVE_BACKWARD:
+        return "wave_backward"
     return "unknown"
 
 
@@ -140,6 +148,42 @@ def pde_check_shape(shape: List[Int], name: String, fname: String, min_points: I
         count *= shape[i]
     if count > PDE_MAX_POINTS:
         raise Error("ValueError: " + pde_where(fname) + name + " has more than 2**30 points")
+
+
+def pde_check_like(shape: List[Int], field: List[Int], name: String, fname: String) raises:
+    """An array of the field's own shape (v0, a coefficient, an incoming gradient)."""
+    if not same_ints(shape, field):
+        raise Error("ValueError: " + pde_where(fname) + name + " has shape " + shape_text(shape) + "; u0 has shape "
+                    + shape_text(field))
+
+
+def pde_planes(shape: List[Int], field: List[Int], fname: String, per_axis: Bool) raises -> Int:
+    """How many planes of the grid a coefficient field holds: 1 of the field's shape, or (`per_axis`) one an axis, the axes'
+    first."""
+    var rank = len(field)
+    if per_axis and len(shape) == rank + 1 and shape[0] == rank:
+        var same = True
+        for i in range(rank):  # small-loop(the field's axes)
+            same = same and shape[i + 1] == field[i]
+        if same:
+            return rank
+    if not same_ints(shape, field):
+        raise Error("ValueError: " + pde_where(fname) + "coefficient has shape " + shape_text(shape) + "; it takes the shape of u0, "
+                    + shape_text(field) + (", or one such field for each axis" if per_axis else ""))
+    return 1
+
+
+def pde_signed(op: Int) -> Bool:
+    """Whether the coefficient field of `op` may be negative: a velocity's may, a diffusivity's and a speed's are >= 0 as the
+    numbers they multiply are."""
+    return op == PDE_OP_ADVECTION or op == PDE_OP_ADVECTION_BACKWARD
+
+
+def pde_refuse_coefficient(found: Float32, op: Int) raises:
+    """The refusal of a coefficient field, from the word a run's look at it left (pde/pde_rates.mojo `pde_coefficient_look`)."""
+    if found != Float32(0):
+        raise Error("ValueError: " + pde_where(pde_op_name(op)) + "every value of coefficient must be finite"
+                    + ("" if pde_signed(op) else " and >= 0"))
 
 
 # ---------------------------------------------------------------- the route
