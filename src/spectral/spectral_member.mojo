@@ -1228,8 +1228,8 @@ def _fit_se(slot: _Slot, call: _Call) raises:
     var tested = _se_x_finite(slot, call)
     if call[].row_index.rows == 0:
         # A whole X; inside the caller's `resident()` scope the dataset route reads its metrics-store slot (NEW
-        # word [15], the class's `_se_scope_slot`; -1 for every other caller), words of another call's: tested there.
-        _fit_se_rows(slot, call, slot[].se_store_slot, Optional[EntryRef](), tested and slot[].se_store_slot < 0)
+        # word [15], the class's `_se_scope_slot`; -1 for every other caller): a copy of this X.
+        _fit_se_rows(slot, call, slot[].se_store_slot, Optional[EntryRef](), tested)
         return
     if (call[].flags & MEMBER_X_COO) != 0:
         raise Error("TypeError: a SpectralEmbedding member reads COO triples (MEMBER_X_COO) whole, no row index")
@@ -1244,7 +1244,7 @@ def _fit_se(slot: _Slot, call: _Call) raises:
         try:
             call[].x = MemberMatrix(0, taken.rows, taken.cols)
             call[].row_index = MemberMatrix()
-            _fit_se_rows(slot, call, taken.source, store, False)  # (the scope's copy of X: tested there)
+            _fit_se_rows(slot, call, taken.source, store, tested)  # (rows of the scope's copy of this X)
         except error:
             failure = String(error)
         call[].x = x
