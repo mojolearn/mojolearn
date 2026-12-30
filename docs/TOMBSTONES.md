@@ -28281,3 +28281,7 @@ No experiment and no default path; bits none. Each is recoverable at the parent 
   parameter and gradient views replaced on 2026-11-20.
 - `55a00b8941`, `442ed4e57b`, `bb75314626`, `e22b32ba3d`: functions of the Mamba, Transformer, training, sequence,
   tokenizer and CNN modules that only the old Python doors, or nothing, called.
+- `bae00bbdcf`: the route record and reshape words of x_cnn/door_run.mojo. `939cfbb921`: the old doors' shape checks
+  and copies in the x_cnn `*_run` modules, sequence/xseq_neural_run.mojo and xseq_forecast_run.mojo, the state-owner
+  words and the engine and program route rules of transformer/causal_owner.mojo, and the training device reshape,
+  upload and output plans. Only their own checks called them.
