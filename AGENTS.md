@@ -588,6 +588,12 @@ duplicates": they say there is ONE body; this says WHERE it lives.
   groups that read it. Evidence is reused only for unchanged bytes; two algorithms in one changed library are both
   reverified. A key is never weakened to raise reuse.
 - **The planner reads what an operation declares**, not its implementation.
+- **How a refactor is judged (Andrew, 2026-12-30, taking a reviewer's two sentences).** By what a routine edit then
+  rebuilds and reverifies, not by its line count. A refactor that removes 5,000 lines and widens incremental
+  compilation or reverification is rejected. A refactor that adds 300 lines of stable interface and stops 40
+  unneeded recompilations and thousands of unneeded verification runs is an improvement. The merge check `health`
+  (docs/ARCHITECTURE_HEALTH.tsv) holds the counts: a change that makes one grow fails the merge until the chain is
+  cut in the product; the record is never edited to pass.
 - The health measures of docs/ARCHITECTURE.md (its example edits, read from the real keys) are counts kept as the
   code evolves; no timing campaign is needed for them (Andrew, 2026-12-29).
 
