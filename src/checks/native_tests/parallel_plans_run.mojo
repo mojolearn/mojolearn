@@ -16,25 +16,13 @@ member cases py_distributed_ivf_* of capi/tests/member_cases_old_python.json
 installed-wheel tests, bindings/mojolearn/tests/test_parallel_public_drivers.py
 and siblings, went with the old package; last held at 838ad63a2e).
 
-Unit 5 (old-python-core r4 F, 2026-12-08, from the old test_distributed_ivf.py's
-synthetic index: 7 stored rows in 3 lists, offsets [0, 3, 3, 7], ids
-[1, 4, 6, 0, 2, 3, 5]): the distributed IVF plan
-(ivf/index_arrays_impl.mojo `ivf_shard_plan_host`) over 2 shards plans it
-(status 0; shard 0 holds rows 0 .. 2 = ids 1, 4, 6, shard 1 rows 3 .. 6 = ids
-0, 2, 3, 5: map [1, 4, 6, 0, 2, 3, 5], each row's rank in its shard
-[0, 1, 2, 0, 1, 2, 3], the shards' clipped offsets [0, 3, 3, 3] and
-[0, 0, 0, 4], worked by hand from the definition); a repeated id is refused
-before any partition (status 1, "permutation" words); offsets with a negative
-first, a last past the rows or a decreasing pair are refused, never clipped
-into a plan (status 2, "invalid global IVF list offsets").
+The IVF index over several devices has its own GPU check, ivf_parts_device.mojo
+(the cut, the admission of an index in host memory, the merge).
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
-from core.hostptr import i32_ptr
-from parallel.parallel_shard_native_run import (
-    reference_block_k, ivf_parts_count, ivf_part_start, ivf_cosine_finalize, ivf_offsets_admit,
-)
-from ivf.index_arrays_impl import ivf_shard_plan_host
+from parallel.parallel_shard_native_run import reference_block_k, ivf_parts_count
+from ivf.ivf_entry_table import ivf_part_start
 from parallel.parallel_byte_native_run import (
     PARALLEL_REPLICA, PARALLEL_MODEL_POOL, PARALLEL_OFFLOAD,
     byte_shape_admit, byte_tensor_count, byte_tensor_name, byte_tensor_shape, byte_registry_add,
@@ -43,39 +31,11 @@ from parallel.parallel_byte_native_run import (
 from parallel.parallel_causal_native_run import causal_norm_rows, causal_primitive_device_at, causal_block_uses_options
 from parallel.parallel_mlp_native_run import mlp_fold_on_host, mlp_shards_admit, mlp_fold_admit, mlp_tensor_count_admit
 
-comptime PARALLEL_PLANS_RUN_FIXTURES = 6
+comptime PARALLEL_PLANS_RUN_FIXTURES = 5
 
 
 def _refused(words: String, got: String, what: String) raises:
     require(got == words, what + " refusal wording: " + got)
-
-
-def _same_i32(got: List[Int32], want: List[Int32]) -> Bool:
-    if len(got) != len(want):
-        return False
-    for i in range(len(want)):
-        if got[i] != want[i]:
-            return False
-    return True
-
-
-def _ivf_plan(mut ids: List[Int32], mut offsets: List[Int32], shards: Int, mut loc: List[Int32],
-              mut mp: List[Int32], mut soff: List[Int32]) raises -> Int:
-    """`ivf_shard_plan_host` over host lists: the status; `loc`, `mp` and `soff` receive the plan."""
-    var n = len(ids)
-    loc = List[Int32](length=n, fill=Int32(-9))
-    mp = List[Int32](length=n, fill=Int32(-9))
-    soff = List[Int32](length=shards * len(offsets), fill=Int32(-9))
-    return ivf_shard_plan_host(
-        i32_ptr(Int(ids.unsafe_ptr())), i32_ptr(Int(offsets.unsafe_ptr())), i32_ptr(Int(soff.unsafe_ptr())),
-        i32_ptr(Int(loc.unsafe_ptr())), i32_ptr(Int(mp.unsafe_ptr())), n, len(offsets) - 1, shards)
-
-
-def _ivf_status(var ids: List[Int32], var offsets: List[Int32]) raises -> Int:
-    var loc = List[Int32]()
-    var mp = List[Int32]()
-    var soff = List[Int32]()
-    return _ivf_plan(ids, offsets, 2, loc, mp, soff)
 
 
 def fixture(unit: Int) raises:
@@ -85,7 +45,6 @@ def fixture(unit: Int) raises:
         require(ivf_parts_count(4, 3) == 3 and ivf_parts_count(2, 9) == 2, "ivf parts")
         require(ivf_part_start(0, 10, 3) == 0 and ivf_part_start(1, 10, 3) == 3 and ivf_part_start(3, 10, 3) == 10,
                 "ivf part bounds")
-        require(ivf_cosine_finalize(1) and not ivf_cosine_finalize(0), "ivf cosine finalize")
     elif unit == 1:
         # byte-LM registry of the first profile
         byte_shape_admit(2, 32, 32, 4, 2, 8, 64, 256, False)
@@ -151,7 +110,7 @@ def fixture(unit: Int) raises:
             raise Error("accepted")
         except e:
             _refused("require 1 <= device count <= min(64, n_layers + 1)", String(e), "model pool devices")
-    elif unit == 4:
+    else:
         # causal and mlp words
         require(causal_norm_rows(96, 32) == 3, "norm rows")
         require(causal_primitive_device_at(True, 4) == 0 and causal_primitive_device_at(False, 4) == 3, "primitive device")
@@ -166,44 +125,6 @@ def fixture(unit: Int) raises:
             raise Error("accepted")
         except e:
             _refused("ordered reduction needs nonempty gradient tensors", String(e), "empty fold")
-    else:
-        # the distributed IVF plan of the synthetic index (the docstring's unit 5)
-        var ids: List[Int32] = [1, 4, 6, 0, 2, 3, 5]
-        var offsets: List[Int32] = [0, 3, 3, 7]
-        var loc = List[Int32]()
-        var mp = List[Int32]()
-        var soff = List[Int32]()
-        require(_ivf_plan(ids, offsets, 2, loc, mp, soff) == 0, "ivf plan of a valid index")
-        var want_map: List[Int32] = [1, 4, 6, 0, 2, 3, 5]
-        var want_loc: List[Int32] = [0, 1, 2, 0, 1, 2, 3]
-        var want_soff: List[Int32] = [0, 3, 3, 3, 0, 0, 0, 4]
-        require(_same_i32(mp, want_map), "ivf shard maps")
-        require(_same_i32(loc, want_loc), "ivf row ranks")
-        require(_same_i32(soff, want_soff), "ivf shard offsets")
-        var repeated: List[Int32] = [1, 4, 6, 0, 2, 3, 1]
-        var good_offsets: List[Int32] = [0, 3, 3, 7]
-        require(_ivf_status(repeated^, good_offsets^) == 1, "a repeated id is not a permutation")
-        var negative: List[Int32] = [-1, 3, 3, 7]
-        var past: List[Int32] = [0, 3, 3, 8]
-        var decreasing: List[Int32] = [0, 4, 3, 7]
-        var ids_a: List[Int32] = [1, 4, 6, 0, 2, 3, 5]
-        var ids_b: List[Int32] = [1, 4, 6, 0, 2, 3, 5]
-        var ids_c: List[Int32] = [1, 4, 6, 0, 2, 3, 5]
-        require(_ivf_status(ids_a^, negative^) == 2, "a negative first offset is refused")
-        require(_ivf_status(ids_b^, past^) == 2, "a last offset past the rows is refused")
-        require(_ivf_status(ids_c^, decreasing^) == 2, "decreasing offsets are refused")
-        ivf_offsets_admit(0)
-        try:
-            ivf_offsets_admit(1)
-            raise Error("accepted")
-        except e:
-            _refused("ValueError: IVF original IDs must be a permutation of stored row IDs", String(e),
-                     "ivf permutation")
-        try:
-            ivf_offsets_admit(2)
-            raise Error("accepted")
-        except e:
-            _refused("ValueError: invalid global IVF list offsets", String(e), "ivf offsets")
 
 
 def test_fixtures() raises:

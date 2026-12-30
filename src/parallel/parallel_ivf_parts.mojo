@@ -5,9 +5,9 @@ section 6: "merged into devices=, keeping reusable state"): what `IVFIndex(devic
 
 WHAT IT REPLACES. The deleted class `the retired distributed IVF holder` (parallel/parallel_member.mojo kind 4, recoverable at the
 lane's base commit d0395fab68) kept the same words in its holder: the source index's plan, one prepared handle per part
-with its device, rows and first stored row, the global-id map and the search words. The holder was made by
+with its device and rows, a global-id map and the search words (the last two are gone: `ParIvfShards`). The holder was made by
 `the retired distributed IVF holder.from_index(index, devices)`; now the index's own `devices` makes it, at the first search of each
-fit (parallel/parallel_devices_neighbors.mojo `devices_ivf_search`), and every later search of that fit reuses it.
+fit (parallel/parallel_devices_kept.mojo `devices_ivf_search`), and every later search of that fit reuses it.
 
 WHERE IT LIVES. One heap `ParIvfShards` per (index state, fit, device list), kept in the parallel twin cache
 (core/par_twin_cache.mojo) under the tag PAR_TWIN_IVF (parallel/parallel_drive.mojo), so it goes with the index: a refit
@@ -26,32 +26,25 @@ from ivf.ivf_entry_table import ivf_index_release_call
 
 struct ParIvfShards(Movable):
     """One IVF index cut over several devices (module note): the index's plan (its IVF table: route.third), one
-    prepared handle per part with the part's device, rows and first stored row, the global-id map (int32, one per
-    stored row) and the search words (features, lists, metric code, n_neighbors, n_probes)."""
+    prepared handle per part with the part's device and rows, and the index's words (features, lists, metric code). A
+    part answers in the whole index's row ids, so no id map is kept; the search's own words (n_neighbors, n_probes) are
+    read at each search, for set_params may change them without a new fit."""
     var ivf_plan: MemberPlan
     var part_handles: List[Int]
     var part_devices: List[Int]
     var part_rows: List[Int]
-    var part_starts: List[Int]
-    var id_map: List[Int32]
     var n_features: Int
     var n_lists: Int
     var metric: Int
-    var k: Int
-    var n_probes: Int
 
     def __init__(out self):
         self.ivf_plan = MemberPlan()
         self.part_handles = List[Int]()
         self.part_devices = List[Int]()
         self.part_rows = List[Int]()
-        self.part_starts = List[Int]()
-        self.id_map = List[Int32]()
         self.n_features = 0
         self.n_lists = 0
         self.metric = 0
-        self.k = 0
-        self.n_probes = 0
 
 
 comptime ParIvfShardsP = MutPointer[ParIvfShards, MutUntrackedOrigin]

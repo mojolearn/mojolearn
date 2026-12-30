@@ -935,9 +935,7 @@ def check_short_fill() raises:
       * query 1's answer inside the mixed call is its answer alone, so a
         query that has k candidates is untouched by a short sibling
         (bits under IDENTICAL; a report under FAST, whose batched scan and
-        per-query path differ by ulps);
-      * a partial-storage search still pads with zeros (the shard driver's
-        contract), on the device and in the host column.
+        per-query path differ by ulps).
     """
     var ctx = DeviceContext()
     var x = ivf_index_fixture(N_ROWS, DIM, 5)
@@ -1044,25 +1042,12 @@ def check_short_fill() raises:
             else:
                 if moved1:
                     fast_moved += 1
-        # partial storage: the shard driver's zero padding is unchanged
-        var sp = IvfFlatSearchParams(1)
-        var trace = IdentityTrace.disabled()
-        var part = ivf_flat_search_traced(
-            ctx, trace, index, sp, q, 2, K, PINNED_TILE_TPB, IVF_EXPAND_TPB, True
-        )
-        var host_part = host_ivf_search(host_index, q, 2, K, 1, True)
-        for i in range(1, K):
-            if (
-                part.indices[i] != 0 or part.distances[i].to_bits() != 0
-                or host_part.indices[i] != 0 or host_part.distances[i].to_bits() != 0
-            ):
-                raise Error("check_short_fill: FAIL partial storage slot " + String(i) + " is not the zero padding")
         _ = index^
     comptime if IDENTICAL:
         print(
             "  OK check_short_fill: query 0 holds 1 of k = " + String(K)
             + ", slots 1.." + String(K - 1) + " (+inf, kOutOfBoundsRecord) on device, host and"
-            " oracle, query 1 unmoved by its short sibling, partial storage zero-padded; both metrics"
+            " oracle, query 1 unmoved by its short sibling; both metrics"
         )
     else:
         print(
@@ -2380,13 +2365,13 @@ def check_filter_matches_oracle() raises:
     var sp = IvfFlatSearchParams(n_probes)
     var trace = IdentityTrace.disabled()
     var all_kept = ivf_flat_search_traced(
-        ctx, trace, index, sp, q, N_QUERIES, K, PINNED_TILE_TPB, IVF_EXPAND_TPB, False, ones
+        ctx, trace, index, sp, q, N_QUERIES, K, PINNED_TILE_TPB, IVF_EXPAND_TPB, ones
     )
     for i in range(N_QUERIES * K):
         if not _same_bits(all_kept.distances[i], plain.distances[i]) or all_kept.indices[i] != plain.indices[i]:
             raise Error("check_filter_matches_oracle: FAIL an all-ones filter moved slot " + String(i))
     var got = ivf_flat_search_traced(
-        ctx, trace, index, sp, q, N_QUERIES, K, PINNED_TILE_TPB, IVF_EXPAND_TPB, False, keep
+        ctx, trace, index, sp, q, N_QUERIES, K, PINNED_TILE_TPB, IVF_EXPAND_TPB, keep
     )
 
     # The oracle's index: every list with its removed rows deleted.
@@ -2410,7 +2395,7 @@ def check_filter_matches_oracle() raises:
             N_LISTS, DIM, N_ROWS, index.metric, index.centers.copy(), index.center_norms.copy(),
             index.list_offsets.copy(), index.list_indices.copy(), index.list_data.copy(),
         ),
-        q, N_QUERIES, K, n_probes, False, keep,
+        q, N_QUERIES, K, n_probes, keep,
     )
     for qi in range(N_QUERIES):
         if got.n_candidates[qi] != want.n_candidates[qi] or host.n_candidates[qi] != want.n_candidates[qi]:

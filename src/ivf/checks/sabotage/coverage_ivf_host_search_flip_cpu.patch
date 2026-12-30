@@ -19,8 +19,8 @@
  def host_pinned_distance(
      q: List[Float32],
      qi: Int,
-@@ -466,5 +478,5 @@
-         if not dist_is_identity and not partial_storage:
+@@ -436,5 +448,5 @@
+         if not dist_is_identity:
              postprocess_distances(sel_dist, metric)
          for i in range(selected):
 -            out_dist.append(sel_dist[i])

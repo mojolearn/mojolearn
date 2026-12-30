@@ -216,6 +216,7 @@ from cluster.ann_member_form import (
     AnnFitted, ANN_FITTED_IVF, ann_member_owner, ann_member_fit, ann_member_search, ann_member_export,
     ann_member_release, ivf_member_fit, ivf_member_search, ivf_member_extend, ann_member_walk, ann_member_import,
     ann_member_set_candidates, ANN_BLOCK_CANDIDATES,  # audit w540-p4a: n_candidates_ of a search over devices
+    ANN_BLOCK_RESIDENT,  # lane w1139: the index where it lies, for its parts
 )
 from core.member_abi import MEMBER_OP_PARTIAL_FIT, MEMBER_CAN_PARTIAL_FIT, MEMBER_BLOCK_SCALARS
 # parity-main G05: an ANN search's filter (`_ann_search_flags`), one byte per indexed row as the door took it
@@ -598,7 +599,8 @@ struct NeighborsMemberSlot(Copyable, Movable, Defaultable):
 # V14 (lane w770): the slot without the deleted request form's words (V3's `door_route` and `name`, V4's `ivf_key` and
 # `ivf_lists`, V5's `index_scanned`).
 # V15 (lane w1090): the slot's `kept_x`, `kept_y` and `kept_store` (a fit given its rows in a hand-off slot).
-comptime _STORE = MemberStore[NeighborsMemberSlot, "MojolearnNeighborsMemberStoreV15", 15, "k-NN", _CHUNK, _INDEX_SPAN]
+# V16 (lane w1139): the index kinds' `ann` holds the word ANN_BLOCK_RESIDENT answers.
+comptime _STORE = MemberStore[NeighborsMemberSlot, "MojolearnNeighborsMemberStoreV16", 16, "k-NN", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[NeighborsMemberSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -3639,6 +3641,16 @@ def _ivf_metric_name(code: Int) -> String:
     return String("euclidean") if code == 1 else String("sqeuclidean")
 
 
+def _ivf_metric_admit(slot: _SlotPtr) raises:
+    """lane w19-core (w16-pa tail4 row 8, the old package's _ivf_impl.search): the metric is a property of the BUILT
+    index; after set_params(metric=...) carried the fit, a search under the new name is refused naming both (was answered
+    under the built metric while get_params said the new one). One compare, once per search, on one device or several."""
+    if slot[].ann.metric != slot[].ivf_metric:
+        raise Error("ValueError: mojolearn IVFIndex: metric='" + _ivf_metric_name(slot[].ivf_metric)
+            + "' no longer names the metric the index was built under ('"
+            + _ivf_metric_name(slot[].ann.metric) + "'): fit again to search under it")
+
+
 def _index_member(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     """THE INDEX KINDS' MEMBER FORM (lane M-NBR, pass 3): every operation on IVFIndex made through the C library
     (kind 6, member form) and on the four ANN indexes (kinds 7 to 10), over cluster/ann_member_form.mojo's bodies and
@@ -3668,6 +3680,8 @@ def _index_member(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         var offset = -1 if call[].block == MEMBER_BLOCK_SCALARS else call[].block - MEMBER_BLOCK_FAMILY
         if offset < -1:
             raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + owner + " member has no fitted block " + String(call[].block))
+        if ivf and offset == ANN_BLOCK_RESIDENT:
+            _ivf_metric_admit(slot)  # what a search over several devices asks first (parallel/parallel_devices_kept.mojo)
         var held = slot[].handle
         call[].dst = ann_member_export(slot[].ann, slot[].handle_entry.call, held, offset)
         return
@@ -3757,13 +3771,7 @@ def _index_member(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         var q = call[].x
         var k = 0
         if ivf:
-            if slot[].ann.metric != slot[].ivf_metric:
-                # lane w19-core (w16-pa tail4 row 8, the old package's _ivf_impl.search): the metric is a property of
-                # the BUILT index; after set_params(metric=...) carried the fit, a search under the new name is refused
-                # naming both (was answered under the built metric while get_params said the new one). One compare
-                raise Error("ValueError: mojolearn IVFIndex: metric='" + _ivf_metric_name(slot[].ivf_metric)
-                    + "' no longer names the metric the index was built under ('"
-                    + _ivf_metric_name(slot[].ann.metric) + "'): fit again to search under it")
+            _ivf_metric_admit(slot)
             if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or call[].param_count < 2 or call[].params == 0:
                 raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an IVFIndex is searched by name (mojolearn_estimator_new_named), which reads the search's options")
             k = Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)[unsafe_offset=0])

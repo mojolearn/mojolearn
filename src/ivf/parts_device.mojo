@@ -49,6 +49,7 @@ from ivf.impl.neighbors.ivf_flat.ivf_finite_device import ivf_device_first_over_
 from ivf.impl.neighbors.ivf_flat.ivf_flat_build import IvfFlatBuildDevice, upload_f32_addr
 from ivf.impl.neighbors.ivf_flat.ivf_flat_index import IvfFlatIndex, IvfFlatSearchParams, ivf_validate_data
 from ivf.impl.neighbors.ivf_flat.ivf_flat_search import ivf_flat_search_cells, ivf_sqrt_device
+from ivf.ivf_entry_table import ivf_part_start
 from ivf.ivf_index_arrays_run import ivf_arrays_check_cells, ivf_index_extent_words, ivf_search_extent_words
 from ivf.resident import (
     IVF_DEVCTX_SLOT, ivf_resident_check, ivf_resident_lease, ivf_resident_register_built, ivf_room_close,
@@ -166,6 +167,8 @@ def ivf_parts_admit_run(
     if n < 1 or dim < 1 or n_lists < 1:
         raise Error("ivf_flat index: n_lists, dim and n_rows must all be at least 1, got n_lists=" + String(n_lists)
                     + " dim=" + String(dim) + " n_rows=" + String(n))
+    if n < n_lists:
+        raise Error("ivf_flat index: number of rows (" + String(n) + ") can't be less than n_lists (" + String(n_lists) + ")")
     _ = postprocess_distances_is_identity(metric)  # refuses a metric code this index does not carry
     var ctx = process_ctx[IVF_DEVCTX_SLOT]()
     var dcenters = upload_f32_addr(ctx, centers, n_lists * dim)
@@ -253,8 +256,8 @@ def ivf_part_prepare_run(
     ivf_index_extent_words(n, dim, n_lists)
     if parts < 1 or parts > n or part < 0 or part >= parts:
         raise Error("ivf_flat: part " + String(part) + " of " + String(parts) + " over " + String(n) + " stored rows")
-    var first = part * n // parts
-    var rows = (part + 1) * n // parts - first
+    var first = ivf_part_start(part, n, parts)
+    var rows = ivf_part_start(part + 1, n, parts) - first
     var ctx = process_ctx[IVF_DEVCTX_SLOT]()
     var built = IvfFlatBuildDevice(ctx)
     if source != 0:

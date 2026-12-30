@@ -220,4 +220,3 @@ def ivf_write_extended_arrays_run(
         op, ip, lp, bp, n_total, dim, n_lists, offsets, list_indices,
         list_data, new_labels, n_new,
     )
-

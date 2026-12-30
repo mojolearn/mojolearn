@@ -79,27 +79,9 @@ def reference_merge_admit(status: Int) raises:
 
 
 # ------------------------------------------------------------ distributed IVF
-def ivf_offsets_admit(status: Int) raises:
-    if status == 1:
-        raise Error("ValueError: IVF original IDs must be a permutation of stored row IDs")
-    if status != 0:
-        raise Error("ValueError: invalid global IVF list offsets")
-
-
 def ivf_parts_count(devices: Int, rows: Int) -> Int:
     """Stored shards of a distributed index: one per device, never more than rows."""
     return min(devices, rows)
-
-
-def ivf_part_start(part: Int, rows: Int, parts: Int) -> Int:
-    """Shard `part`'s first stored row (shard `part + 1`'s start is its end):
-    contiguous, balanced to one row."""
-    return part * rows // parts
-
-
-def ivf_cosine_finalize(metric: Int) -> Bool:
-    """Metric code 1 (cosine) finalizes the merged distances natively."""
-    return metric == 1
 
 
 def ivf_queries_admit(rows: Int) raises:
@@ -110,15 +92,3 @@ def ivf_queries_admit(rows: Int) raises:
 def ivf_features_admit(given: Int, fitted: Int) raises:
     if given != fitted:
         raise Error("ValueError: query features differ from index")
-
-
-def ivf_merge_admit(status: Int) raises:
-    if status == 0:
-        return
-    if status == 1:
-        raise Error("ValueError: invalid IVF candidate count")
-    if status == 2:
-        raise Error("ValueError: invalid IVF local row id")
-    if status == 4:
-        raise Error("ValueError: NaN distance in an IVF shard result")
-    raise Error("ValueError: IVF shard merge failed")

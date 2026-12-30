@@ -1,6 +1,6 @@
 --- a/parallel/shard_merge_device.mojo
 +++ b/parallel/shard_merge_device.mojo
-@@ -309,8 +309,8 @@
+@@ -121,8 +121,8 @@
          return
      for a in range(k):
          var kv = keys.unsafe_load(base + a)

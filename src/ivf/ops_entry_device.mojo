@@ -12,7 +12,8 @@ so the entry may be called from several threads at once.
 """
 from ivf.ivf_entry_table import (
     IVF_OP_BUILD, IVF_OP_BUILD_RESIDENT, IVF_OP_EXTEND, IVF_OP_INDEX_EXPORT,
-    IVF_OP_INDEX_PREPARE, IVF_OP_INDEX_RELEASE, IVF_OP_INDEX_SEARCH, IVF_OP_SEARCH,
+    IVF_OP_INDEX_PREPARE, IVF_OP_INDEX_RELEASE, IVF_OP_INDEX_SEARCH, IVF_OP_PARTS_ADMIT, IVF_OP_PARTS_MERGE,
+    IVF_OP_PARTS_ROOM, IVF_OP_PARTS_ROOM_FREE, IVF_OP_PART_PREPARE, IVF_OP_PART_SEARCH, IVF_OP_SEARCH,
     ivf_ops_check_spans,
 )
 from core.native_descriptor_abi import NativeDescriptorError
@@ -24,8 +25,16 @@ from ivf.ivf_device_run import (
     ivf_device_search_run,
     ivf_flat_build_resident_run,
     ivf_flat_build_run,
+    ivf_flat_index_export_device_run,
 )
-from ivf.parallel_ivf_entry_device import ivf_flat_index_export_device_run
+from ivf.parts_device import (
+    ivf_part_prepare_run,
+    ivf_part_search_run,
+    ivf_parts_admit_run,
+    ivf_parts_merge_run,
+    ivf_parts_room_release_run,
+    ivf_parts_room_run,
+)
 from ivf.ivf_index_arrays_run import (
     ivf_admit_index_arrays_run,
     ivf_extend_count_word,
@@ -42,32 +51,26 @@ def ivf_ops_device_run(operation: Int, a: MutPointer[Int, MutUntrackedOrigin],
     if operation == IVF_OP_INDEX_SEARCH:
         # The export's body (ivf_flat_index_search_binding).
         var handle = p[unsafe_offset=0]
-        ivf_resident_check(handle, p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], p[unsafe_offset=4], p[unsafe_offset=8] != 0)
+        ivf_resident_check(handle, p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], p[unsafe_offset=4])
         ivf_search_extent_words(p[unsafe_offset=5], p[unsafe_offset=6], p[unsafe_offset=7])
         var keep = ivf_filter_words(a[unsafe_offset=4], ivf_resident_n_rows(handle))
         ivf_device_resident_search_run(handle, a[unsafe_offset=0], p[unsafe_offset=2], p[unsafe_offset=5], p[unsafe_offset=6], p[unsafe_offset=7], keep, a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3])
         return 0
     if operation == IVF_OP_SEARCH:
-        # The export's body (_ivf_search_arrays): the sample filter is the
-        # whole-index search's only (the 10th address was refused by count
-        # under partial storage).
-        var partial = p[unsafe_offset=7] != 0
-        if partial and a[unsafe_offset=9] != 0:
-            raise Error("ivf_flat_search: a sample filter is not taken under partial storage")
-        var arrays = ivf_admit_index_arrays_run(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4], p[unsafe_offset=2], p[unsafe_offset=1], p[unsafe_offset=0], p[unsafe_offset=3], partial,
+        # The export's body (_ivf_search_arrays).
+        var arrays = ivf_admit_index_arrays_run(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4], p[unsafe_offset=2], p[unsafe_offset=1], p[unsafe_offset=0], p[unsafe_offset=3],
                                                 String("ivf_flat_search"))
         var keep = ivf_filter_words(a[unsafe_offset=9], arrays.n_rows)
         ivf_search_extent_words(p[unsafe_offset=4], p[unsafe_offset=5], p[unsafe_offset=6])
-        ivf_device_search_run(arrays^, keep, a[unsafe_offset=5], p[unsafe_offset=4], p[unsafe_offset=5], p[unsafe_offset=6], partial, a[unsafe_offset=6], a[unsafe_offset=7], a[unsafe_offset=8])
+        ivf_device_search_run(arrays^, keep, a[unsafe_offset=5], p[unsafe_offset=4], p[unsafe_offset=5], p[unsafe_offset=6], a[unsafe_offset=6], a[unsafe_offset=7], a[unsafe_offset=8])
         return 0
     if operation == IVF_OP_INDEX_PREPARE:
         # The export's body (ivf_flat_index_prepare_binding).
-        var partial = p[unsafe_offset=4] != 0
         var bst = AnnStages("ivf_flat_prepare")
-        var arrays = ivf_admit_index_arrays_run(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4], p[unsafe_offset=2], p[unsafe_offset=1], p[unsafe_offset=0], p[unsafe_offset=3], partial,
+        var arrays = ivf_admit_index_arrays_run(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4], p[unsafe_offset=2], p[unsafe_offset=1], p[unsafe_offset=0], p[unsafe_offset=3],
                                                 String("ivf_flat_search"))
         bst.host("read_admit")
-        return ivf_device_prepare_run(arrays^, partial, bst)
+        return ivf_device_prepare_run(arrays^, bst)
     if operation == IVF_OP_INDEX_RELEASE:
         ivf_resident_release(p[unsafe_offset=0])
         return 0
@@ -84,9 +87,25 @@ def ivf_ops_device_run(operation: Int, a: MutPointer[Int, MutUntrackedOrigin],
         ivf_index_extent_words(p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2])
         ivf_flat_build_run(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4], a[unsafe_offset=5], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], p[unsafe_offset=4], UInt64(p[unsafe_offset=5]))
         return 0
+    # an index over several devices (ivf/parts_device.mojo)
+    if operation == IVF_OP_PART_SEARCH:
+        return ivf_part_search_run(p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], a[unsafe_offset=0], p[unsafe_offset=3], p[unsafe_offset=4], p[unsafe_offset=5], p[unsafe_offset=6], p[unsafe_offset=7])
+    if operation == IVF_OP_PARTS_MERGE:
+        ivf_parts_merge_run(p[unsafe_offset=0], p[unsafe_offset=1], a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2])
+        return 0
+    if operation == IVF_OP_PARTS_ROOM:
+        return ivf_parts_room_run(p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2])
+    if operation == IVF_OP_PARTS_ROOM_FREE:
+        ivf_parts_room_release_run(p[unsafe_offset=0])
+        return 0
+    if operation == IVF_OP_PART_PREPARE:
+        return ivf_part_prepare_run(p[unsafe_offset=0], a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], p[unsafe_offset=4], p[unsafe_offset=5], p[unsafe_offset=6])
+    if operation == IVF_OP_PARTS_ADMIT:
+        ivf_parts_admit_run(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3])
+        return 0
     # IVF_OP_EXTEND (ivf_ops_check_spans refused any other id): the export's
     # body (ivf_flat_extend_binding).
-    var arrays = ivf_admit_index_arrays_run(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4], p[unsafe_offset=2], p[unsafe_offset=1], p[unsafe_offset=0], p[unsafe_offset=3], False,
+    var arrays = ivf_admit_index_arrays_run(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4], p[unsafe_offset=2], p[unsafe_offset=1], p[unsafe_offset=0], p[unsafe_offset=3],
                                             String("ivf_flat_extend"))
     var n_new = ivf_extend_count_word(p[unsafe_offset=4], arrays.n_rows, arrays.dim)
     ivf_device_extend_run(arrays^, a[unsafe_offset=5], n_new, a[unsafe_offset=6], a[unsafe_offset=7], a[unsafe_offset=8], a[unsafe_offset=9])

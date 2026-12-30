@@ -96,14 +96,14 @@ def _run_gpu() raises:
     params.kmeans_trainset_fraction = Float64(1.0)
     var index = ivf_flat_build(ctx, trace, params, x, N, D)
     var sp = IvfFlatSearchParams(LISTS)
-    var got = ivf_flat_search_traced(ctx, trace, index, sp, q, Q, K, PINNED_TILE_TPB, IVF_EXPAND_TPB, False, keep)
+    var got = ivf_flat_search_traced(ctx, trace, index, sp, q, Q, K, PINNED_TILE_TPB, IVF_EXPAND_TPB, keep)
     short_filled(got.distances, got.indices, got.n_candidates, Q, K, "device")
     var host = host_ivf_search(
         IvfHostIndex(
             LISTS, D, N, index.metric, index.centers.copy(), index.center_norms.copy(),
             index.list_offsets.copy(), index.list_indices.copy(), index.list_data.copy(),
         ),
-        q, Q, K, LISTS, False, keep,
+        q, Q, K, LISTS, keep,
     )
     short_filled(host.distances, host.indices, host.n_candidates, Q, K, "host")
     _ = x^
