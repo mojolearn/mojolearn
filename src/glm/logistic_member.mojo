@@ -102,7 +102,7 @@ from core.member_history import fit_option, history_asked, history_export, histo
 from core.member_convert import member_convert  # w31-pa: int32 codes narrowed from the int64 predict
 from core.seam_metrics import seam_score_accuracy  # the library's one accuracy body
 from core.seam_metrics import seam_score_accuracy_weighted  # lane w1047: score(sample_weight=)
-from core.member_refusals import member_score_weights
+from core.member_refusals import member_score_weights, member_weight_rows
 from core.member_abi import MEMBER_CAN_WEIGHTED_SCORE
 from core.device_route import DEVICE_GPU
 from core.member_fold_x import MemberFoldX, member_fold_x_open, member_fold_x_finish, member_fold_take_view, member_fold_store_ready
@@ -344,9 +344,7 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     var admitted = (call[].flags & MEMBER_W_TESTED) != 0
     var sample = 0
     if call[].weights.rows > 0:
-        _dense(call[].weights, MEMBER_F32, "sample_weight")
-        if call[].weights.rows != rows or call[].weights.cols != 1:
-            raise Error("ValueError: sample_weight and X have different numbers of rows")
+        member_weight_rows(call[].weights, rows, _ESTIMATOR)
         # (lane w1090c) weights in a slot, a negative word: the door tested them where they lie
         # (core/member_handed_y.mojo `handed_weights`), and the entry reads the word (glm/qn_resident.mojo)
         if not admitted and call[].weights.data >= 0:
@@ -813,9 +811,7 @@ def _fold_op(slot: _SlotP, call: _CallP, operation: Int) raises:
             member_fold_take_view(y, fold.index, fold.rows, Int(host_y.unsafe_ptr()))
             call[].y = MemberMatrix(Int(host_y.unsafe_ptr()), fold.rows, 1, y.dtype)
         if weights.rows > 0:
-            _dense(weights, MEMBER_F32, "sample_weight")
-            if weights.rows != x.rows or weights.cols != 1:
-                raise Error("ValueError: sample_weight and X have different numbers of rows")
+            member_weight_rows(weights, x.rows, _ESTIMATOR)
             host_w = List[Float32](length=fold.rows, fill=0.0)
             member_fold_take_view(weights, fold.index, fold.rows, Int(host_w.unsafe_ptr()))
             call[].weights = MemberMatrix(Int(host_w.unsafe_ptr()), fold.rows, 1)

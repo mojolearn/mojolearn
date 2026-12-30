@@ -247,7 +247,7 @@ def _name(ridge: Bool) -> String:
     return String("Ridge") if ridge else String("LinearRegression")
 
 
-from core.member_refusals import member_dense_f32 as _dense, member_whole_views as _whole, member_score_weights
+from core.member_refusals import member_dense_f32 as _dense, member_whole_views as _whole, member_score_weights, member_weight_rows
 from core.member_abi import MEMBER_CAN_WEIGHTED_SCORE  # lane w1047: score(sample_weight=)
 
 
@@ -321,9 +321,7 @@ def _fit_whole(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: Mut
         raise Error("ValueError: X and y have different numbers of rows")
     var weights = 0
     if call[].weights.rows > 0:
-        _dense(call[].weights, "sample_weight", estimator)
-        if call[].weights.rows != rows or call[].weights.cols != 1:
-            raise Error("ValueError: sample_weight and X have different numbers of rows")
+        member_weight_rows(call[].weights, rows, estimator)
         weights = call[].weights.data
     # positive, max_iter and tol (lane w708a): Ridge's FIT option words 0 to 2, read once per fit; the last two only
     # with the first or a named iterative solver. No cap: the unconstrained solve. The non-negative fit runs on the
@@ -979,9 +977,7 @@ def _fold_op(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin],
             member_fold_take_f32(y.data, fold.index, fold.rows, y.cols, Int(host_y.unsafe_ptr()))
             call[].y = MemberMatrix(Int(host_y.unsafe_ptr()), fold.rows, y.cols)
         if weights.rows > 0:
-            _dense(weights, "sample_weight", estimator)
-            if weights.rows != x.rows or weights.cols != 1:
-                raise Error("ValueError: sample_weight and X have different numbers of rows")
+            member_weight_rows(weights, x.rows, estimator)
             host_w = List[Float32](unsafe_uninit_length=fold.rows)
             member_fold_take_f32(weights.data, fold.index, fold.rows, 1, Int(host_w.unsafe_ptr()))
             call[].weights = MemberMatrix(Int(host_w.unsafe_ptr()), fold.rows, 1)

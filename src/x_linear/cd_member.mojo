@@ -184,7 +184,7 @@ def _capabilities() -> Int:
         | MEMBER_CAN_SAMPLE_WEIGHT | MEMBER_CAN_COEF | MEMBER_CAN_NOTICES | MEMBER_GIL_FREE)
 
 
-from core.member_refusals import member_dense_f32 as _dense, member_whole_views as _whole
+from core.member_refusals import member_dense_f32 as _dense, member_weight_rows, member_whole_views as _whole
 
 
 #: warm_start (lane w659): the FIT option word 0 (core/schema/cd.json "pack": {"fit_option": 0}), read once per fit by
@@ -212,9 +212,7 @@ def _fit(slot: _SlotP, call: _CallP) raises:
         raise Error("mojolearn ElasticNet X and y lengths differ")
     var sw = 0
     if call[].weights.rows > 0:
-        _dense(call[].weights, "sample_weight", estimator)
-        if call[].weights.rows != n or call[].weights.cols != 1:
-            raise Error("ValueError: sample_weight and X have different numbers of rows")
+        member_weight_rows(call[].weights, n, estimator)
         sw = call[].weights.data
     var p = slot[].params.copy()
     # warm_start (lane w659; scikit-learn 1.9.1 ElasticNet.fit: "reuse the solution of the previous call to fit as
@@ -492,9 +490,7 @@ def _fold_op(slot: _SlotP, call: _CallP, operation: Int) raises:
                 member_fold_column_open(call, fold, y, call[].y_pin, call[].y_pin_kept, dev_y, "y", estimator)
                 call[].y = MemberMatrix(dev_y.word(), fold.rows, y.cols)
         if weights.rows > 0 and operation == MEMBER_OP_FIT:
-            _dense(weights, "sample_weight", estimator)
-            if weights.rows != x.rows or weights.cols != 1:
-                raise Error("ValueError: sample_weight and X have different numbers of rows")
+            member_weight_rows(weights, x.rows, estimator)
             member_fold_column_open(call, fold, weights, call[].weights_pin, call[].weights_pin_kept, dev_w,
                                     "sample_weight", estimator)
             call[].weights = MemberMatrix(dev_w.word(), fold.rows, 1)

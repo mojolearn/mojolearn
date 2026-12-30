@@ -752,7 +752,7 @@ def _weighted(kind: Int) -> Bool:
     return kind != XL_MEMBER_ARD and not _lars(kind) and kind != XL_MEMBER_LASSO_LARS_IC
 
 
-from core.member_refusals import member_dense_f32 as _dense, member_score_weights
+from core.member_refusals import member_dense_f32 as _dense, member_score_weights, member_weight_rows
 
 
 def _whole(call: _CallP, estimator: String) raises:
@@ -807,9 +807,7 @@ def _targets(call: _CallP, kind: Int, n: Int, estimator: String, mut joined: Lis
         return call[].y.data
     if not _weighted(kind):
         raise Error("TypeError: " + estimator + ".fit() takes no sample_weight")
-    _dense(call[].weights, "sample_weight", estimator)
-    if call[].weights.rows != n or call[].weights.cols != 1:
-        raise Error("ValueError: sample_weight and X have different numbers of rows")
+    member_weight_rows(call[].weights, n, estimator)
     if _there(call):
         var laid = MemberBlockParts()
         laid.words_at(call[].y.data, t_n * n)
@@ -1739,9 +1737,7 @@ def _enetcv_fit(slot: _SlotP, call: _CallP, p: List[Float64], intercept: Int, n:
                        and host_all_finite_f32(_F32P(unsafe_from_address=matrix.data), d * d))
     var given = call[].weights.rows > 0
     if given:
-        _dense(call[].weights, "sample_weight", estimator)
-        if call[].weights.rows != n or call[].weights.cols != 1:
-            raise Error("ValueError: sample_weight and X have different numbers of rows")
+        member_weight_rows(call[].weights, n, estimator)
     var ids = List[Float32](length=max(n, 1), fill=0.0)
     var roles = List[Float32]()
     var spec = MselSplitSpec()
@@ -2955,9 +2951,7 @@ def _glm_score(slot: _SlotP, call: _CallP) raises:
         raise Error("ValueError: mojolearn score: y_true contains NaN or infinity")
     var weights = 0
     if call[].weights.rows > 0:
-        _dense(call[].weights, "sample_weight", estimator)
-        if call[].weights.rows != rows or call[].weights.cols != 1:
-            raise Error("ValueError: sample_weight and X have different numbers of rows")
+        member_weight_rows(call[].weights, rows, estimator)
         reg_check_weights(call[].weights.data, rows, "score")
         weights = call[].weights.data
     # MEMBER_X_UNTESTED: X's deferred finite word, as `_predict_into`
@@ -3734,9 +3728,7 @@ def _cls_ridge(slot: _SlotP, call: _CallP, p: List[Float64], cw_at: Int, alphas:
                 + " host float32 words")
         var given_sw = 0
         if call[].weights.rows > 0:
-            _dense(call[].weights, "sample_weight", estimator)
-            if call[].weights.rows != n or call[].weights.cols != 1:
-                raise Error("ValueError: sample_weight and X have different numbers of rows")
+            member_weight_rows(call[].weights, n, estimator)
             given_sw = call[].weights.data
         # Unfilled, as the door's `admitted_storage_native` targets: the codes
         # are copied in and the class step writes the n row weights in RUN.
@@ -3757,9 +3749,7 @@ def _cls_ridge(slot: _SlotP, call: _CallP, p: List[Float64], cw_at: Int, alphas:
         # them (`xl_class_fit_run`).
         var sw = 0
         if call[].weights.rows > 0:
-            _dense(call[].weights, "sample_weight", estimator)
-            if call[].weights.rows != n or call[].weights.cols != 1:
-                raise Error("ValueError: sample_weight and X have different numbers of rows")
+            member_weight_rows(call[].weights, n, estimator)
             sw = call[].weights.data
         # Unfilled (as above): the codes copied in, the row weights written by the class step.
         joined = List[Float32](unsafe_uninit_length=max(2 * n, 1))
@@ -3855,9 +3845,7 @@ def _cls_row_weights(call: _CallP, p: List[Float64], cw_at: Int, n: Int, k: Int,
     var there = _there(call)
     var sw = 0
     if call[].weights.rows > 0:
-        _dense(call[].weights, "sample_weight", estimator)
-        if call[].weights.rows != n or call[].weights.cols != 1:
-            raise Error("ValueError: sample_weight and X have different numbers of rows")
+        member_weight_rows(call[].weights, n, estimator)
         sw = call[].weights.data
     var given = (call[].flags & MEMBER_CW_GIVEN) != 0
     if mode == MEMBER_CW_NONE and not given:
@@ -4658,9 +4646,7 @@ def _logcv_fit(slot: _SlotP, call: _CallP, p: List[Float64], n: Int, d: Int, k: 
     var nc = Int(p[6])
     var given = call[].weights.rows > 0
     if given:
-        _dense(call[].weights, "sample_weight", estimator)
-        if call[].weights.rows != n or call[].weights.cols != 1:
-            raise Error("ValueError: sample_weight and X have different numbers of rows")
+        member_weight_rows(call[].weights, n, estimator)
     var roles_at = Int(roles.unsafe_ptr())  # (read only where there are roles)
     var role_count = len(roles)
     var weigh = given or cw_given or balanced or keyed or role_count > 0
@@ -4927,9 +4913,7 @@ def _cls_score(slot: _SlotP, call: _CallP) raises:
     _codes_view(call[].y, rows, "y", estimator)
     var weighted = call[].weights.rows > 0
     if weighted:
-        _dense(call[].weights, "sample_weight", estimator)
-        if call[].weights.rows != rows or call[].weights.cols != 1:
-            raise Error("ValueError: sample_weight and X have different numbers of rows")
+        member_weight_rows(call[].weights, rows, estimator)
         reg_check_weights(call[].weights.data, rows, "accuracy_score")
     if rows == 0:
         raise Error("ValueError: Found array with 0 sample(s) while a minimum of 1 is required.")
@@ -5397,9 +5381,7 @@ def _fold_op(slot: _SlotP, call: _CallP, operation: Int) raises:
         if given.given() and given.rows == x.rows and given.dense_host(given.dtype):
             call[].y_given = member_fold_take_into(given, fold, host_g)
         if weights.rows > 0:
-            _dense(weights, "sample_weight", estimator)
-            if weights.rows != x.rows or weights.cols != 1:
-                raise Error("ValueError: sample_weight and X have different numbers of rows")
+            member_weight_rows(weights, x.rows, estimator)
             call[].weights = member_fold_take_into(weights, fold, host_w)
         call[].row_index = MemberMatrix()
         _op(slot, call, operation)

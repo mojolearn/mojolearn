@@ -326,7 +326,7 @@ def _capabilities(kind: Int, probability: Bool) -> Int:
     return bits
 
 
-from core.member_refusals import member_dense_f32 as _dense, member_whole_views as _whole
+from core.member_refusals import member_dense_f32 as _dense, member_weight_rows, member_whole_views as _whole
 
 
 def _codes_view(view: MemberMatrix, rows: Int, what: String, estimator: String) raises:
@@ -530,9 +530,7 @@ def _fit(slot: _SlotP, call: _CallP, partial: Bool = False) raises:
     if call[].weights.rows > 0:
         if not _weighted(kind):
             raise Error("TypeError: " + estimator + ".fit() takes no sample_weight")
-        _dense(call[].weights, "sample_weight", estimator)
-        if call[].weights.rows != n or call[].weights.cols != 1:
-            raise Error("ValueError: sample_weight and X have different numbers of rows")
+        member_weight_rows(call[].weights, n, estimator)
         has_sw = 1
     var p = slot[].params.copy()
     var problems = k if k > 2 else 1
@@ -1205,9 +1203,7 @@ def _fold_op(slot: _SlotP, call: _CallP, operation: Int) raises:
                 raise Error("ValueError: X and y have different numbers of rows")
             call[].y = member_fold_take_into(y, fold, host_y)
         if weights.rows > 0:
-            _dense(weights, "sample_weight", estimator)
-            if weights.rows != x.rows or weights.cols != 1:
-                raise Error("ValueError: sample_weight and X have different numbers of rows")
+            member_weight_rows(weights, x.rows, estimator)
             call[].weights = member_fold_take_into(weights, fold, host_w)
         call[].row_index = MemberMatrix()
         _op(slot, call, operation)

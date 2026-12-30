@@ -213,7 +213,7 @@ def _capabilities(kind: Int) -> Int:
     return bits
 
 
-from core.member_refusals import member_dense_f32 as _dense, member_whole_views as _whole, member_score_weights
+from core.member_refusals import member_dense_f32 as _dense, member_whole_views as _whole, member_score_weights, member_weight_rows
 from core.seam_metrics import seam_score_accuracy_weighted  # lane w1047: score(sample_weight=)
 from core.member_abi import MEMBER_CAN_WEIGHTED_SCORE
 
@@ -322,9 +322,7 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     var cols = call[].x.cols
     var sw = 0
     if call[].weights.rows > 0:
-        _dense(call[].weights, "sample_weight", estimator)
-        if call[].weights.rows != rows or call[].weights.cols != 1:
-            raise Error("ValueError: sample_weight and X have different numbers of rows")
+        member_weight_rows(call[].weights, rows, estimator)
         sw = call[].weights.data
     var p = slot[].params.copy()
     var intercept = p[1] != 0.0
@@ -794,9 +792,7 @@ def _fold_op(slot: _SlotP, call: _CallP, operation: Int) raises:
             member_fold_take_view(y, fold.index, fold.rows, Int(host_y.unsafe_ptr()))
             call[].y = MemberMatrix(Int(host_y.unsafe_ptr()), fold.rows, 1, y.dtype)
         if weights.rows > 0:
-            _dense(weights, "sample_weight", estimator)
-            if weights.rows != x.rows or weights.cols != 1:
-                raise Error("ValueError: sample_weight and X have different numbers of rows")
+            member_weight_rows(weights, x.rows, estimator)
             host_w = List[Float32](length=fold.rows, fill=0.0)
             member_fold_take_view(weights, fold.index, fold.rows, Int(host_w.unsafe_ptr()))
             call[].weights = MemberMatrix(Int(host_w.unsafe_ptr()), fold.rows, 1)
