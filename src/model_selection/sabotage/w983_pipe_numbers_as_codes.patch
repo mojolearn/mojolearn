@@ -1,12 +1,12 @@
 diff --git a/model_selection/meta_admit_search.mojo b/model_selection/meta_admit_search.mojo
---- a/model_selection/meta_admit_search.mojo
-+++ b/model_selection/meta_admit_search.mojo
-@@ -2393,7 +2393,7 @@
+--- a/a/model_selection/meta_admit_search.mojo
++++ b/b/model_selection/meta_admit_search.mojo
+@@ -2500,7 +2500,7 @@ def meta_search_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows
          meta_label_texts_refused(fit.labels[0])
      if values_form(entry[].plan):
          var numbers = List[Float64]()
 -        for j in range(0 if encoded else len(fit.labels)):  # small-loop(the outputs: one's after another)
 +        for j in range(0):  # SABOTAGE w983-pipe-numbers-as-codes (lane w983): a Pipeline's step that reads y as numbers is handed the search's codes
-             numbers.extend(member_label_values(fit.scored[0] if len(fit.scored) == 1 else fit.labels[j]))
-         meta_state_label_values(entry[].state, numbers^)
-     return fit^
+             # (first compile check, 2026-12-30) two calls: a conditional expression would copy a MemberLabels
+             if len(fit.scored) == 1:
+                 numbers.extend(member_label_values(fit.scored[0]))
