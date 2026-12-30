@@ -61,7 +61,7 @@ def automatic_callers(words, allowed=()):
             if rel in allowed:
                 continue
             text = runs_of(rel, f.read_text(errors="replace"))
-            found +=[(rel, w) for w in words if w in text]
+            found += [(rel, w) for w in words if w in text]
     return found
 
 
