@@ -51,6 +51,8 @@ operations may differ from the class's own answer in the last place (the class a
     own - (still(members) - members)        own, still: the class's answer and the members', as constants (OPS_DETACH)
 whose value is the class's own bit for bit (x - x is +0, and y - (+0) is y, a negative zero too; a members' answer that is not
 finite gives NaN) and whose gradient is the members'. A predict answers the same bits whether a gradient is asked or not.
+The two are compared (audit w1106l, `_checked`): members' answers that are not the class's own to a hundredth of its size are the
+answers of another estimator than this one (a setting no line above names), and the backward is refused in words.
 
 CARE (audit w1106a). Whether a path is one of this table is decided ONCE, when its signature is read (`member_compose_serves`,
 autograd/session_member.mojo `_signed`); every other call of Session.function tests one local word and nothing else. A call of
@@ -65,15 +67,15 @@ State: `FnNodes.member_tensors`, `member_classes` and `composed`, a session's ow
 from core.member_schema_types import SCHEMA_VALUE_BOOL, SCHEMA_VALUE_NONE, SCHEMA_VALUE_TEXT
 from core.verify_c import verify_c_param_value, verify_c_state_class
 from sequence.exec_trait import Exec
-from autograd.function_node import OPS_FUNCTION, OPS_FUNCTION_OUTPUT, fn_node_words
+from autograd.function_node import OPS_FUNCTION, OPS_FUNCTION_OUTPUT, FnRefusal, fn_node_words
 from autograd.rule_text import rule_cut, rule_row  # lane w1110: the table's text, of no rule (was function_rules_expr's)
 from autograd.function_rules import fn_rule_composed  # lane w1110e: the class's line, through the rule door
 from autograd.member_compose_blocks import BlockFed, blocks_fed, members_forget  # lane w1106i
 from autograd.member_compose_nets import NetInputs, net_composed_form, net_run  # lane w1106i
 from autograd.member_compose_programs import PROGRAMS_RUN, programs_run  # lane w1106i
 from autograd.ops_api import (
-    OPS_ADD, OPS_COMPARE, OPS_CONCAT, OPS_DETACH, OPS_DIV, OPS_FULL, OPS_MATMUL, OPS_MEAN_N, OPS_MUL, OPS_NARROW, OPS_RESHAPE_N,
-    OPS_SCALE, OPS_SEGMENT_SUM, OPS_SUB, OPS_SUM_N, OPS_TAKE, OPS_WHERE, OpsSession,
+    OPS_ABS, OPS_ADD, OPS_COMPARE, OPS_CONCAT, OPS_DETACH, OPS_DIV, OPS_FULL, OPS_MATMUL, OPS_MAX, OPS_MEAN_N, OPS_MUL,
+    OPS_NARROW, OPS_RESHAPE_N, OPS_SCALE, OPS_SEGMENT_SUM, OPS_SUB, OPS_SUM_N, OPS_TAKE, OPS_WHERE, OpsSession,
 )
 from autograd.rule_text import rule_value_text as _value_text  # lane w1106g: a call's treatment as the JSON of another
 from autograd.member_node import _attribute_length  # lane w1106g
@@ -174,7 +176,7 @@ def member_composed[E: Exec & Movable & Deinitable](
         s[]._drop_temps(made)
         _explain(s, first, why)
         return first
-    return _own_value(s, first, last, made)
+    return _own_value(s, first, last, made, name)
 
 
 def _fed[E: Exec & Movable & Deinitable](
@@ -195,7 +197,7 @@ def _fed[E: Exec & Movable & Deinitable](
         answer.last = 0  # (the call's own answer stands, and its backward says why)
         answer.why = String(e)
     if answer.last != 0:
-        return _own_value(s, first, answer.last, made)
+        return _own_value(s, first, answer.last, made, String(""))
     s[]._drop_temps(made)
     if answer.why.byte_length() > 0:
         if not s[].tape.requires_grad(s[].tensors[s[]._slot(first)]):
@@ -240,7 +242,7 @@ def _program[E: Exec & Movable & Deinitable](
     for k in range(len(answers)):  # small-loop(as above; one of whole numbers has no gradient and stays)
         if s[].int_words[s[]._slot(outs[k])] or s[].int_words[s[]._slot(answers[k])]:
             continue
-        var own = _own_value(s, outs[k], answers[k], made)
+        var own = _own_value(s, outs[k], answers[k], made, String(""))
         if outs[k] == first:
             stands = own
         outs[k] = own
@@ -296,9 +298,9 @@ def _network[E: Exec & Movable & Deinitable](
     for k in range(len(outs)):  # small-loop(as above: `first`, then the further ones in their order)
         if outs[k] == first or at >= len(further):
             continue
-        outs[k] = _own_value(s, outs[k], further[at], made)
+        outs[k] = _own_value(s, outs[k], further[at], made, String(""))
         at += 1
-    return _own_value(s, first, last, made)
+    return _own_value(s, first, last, made, String(""))
 
 
 def _laid_as[E: Exec & Movable & Deinitable](
@@ -364,10 +366,12 @@ def _explain[E: Exec & Movable & Deinitable](
 
 
 def _own_value[E: Exec & Movable & Deinitable](
-    s: Pointer[OpsSession[E], MutUntrackedOrigin], first: Int, last: Int, mut made: List[Int]
+    s: Pointer[OpsSession[E], MutUntrackedOrigin], first: Int, last: Int, mut made: List[Int], checked: String
 ) raises -> Int:
     """The call's own values with the members' gradient (module note, THE VALUE): own - (still(members) - members). Four
-    elementwise operations of a call that is taken apart; the same on every column."""
+    elementwise operations of a call that is taken apart; the same on every column. `checked`: the call's name where the
+    two values are compared (`_checked`); "" for a network, a fed block or a program, whose nodes are the call's own
+    operations over its own numbers and which may run in a training loop."""
     var none = List[Int]()
     var no_fs = List[Float32]()
     var own = s[].op(OPS_DETACH, [first], none, no_fs)
@@ -378,7 +382,40 @@ def _own_value[E: Exec & Movable & Deinitable](
     made.append(nothing)
     var h = s[].op(OPS_SUB, [own, nothing], none, no_fs)
     made.append(h)
+    if checked.byte_length() > 0:
+        _checked(s, checked, h, own, still, made)
     return h
+
+
+def _checked[E: Exec & Movable & Deinitable](
+    s: Pointer[OpsSession[E], MutUntrackedOrigin], name: String, h: Int, own: Int, still: Int, mut made: List[Int]
+) raises:
+    """The backward through `h`, the tensor that stands for the call of `name`, is refused where the members' answers put
+    together, `still`, are not the class's own answer `own` to a hundredth of its size (audit w1106l): a setting this module
+    does not know would otherwise give the gradient of another estimator, silently. Both are constants; nine elementwise
+    operations of a call that is taken apart, whose one value only a backward through `h` reads (`FnRefusal.flag`)."""
+    var line: List[Int] = [0, s[].shapes[s[]._slot(own)].count()]
+    var none = List[Int]()
+    var told = _session(s, OPS_RESHAPE_N, [own], line, made)
+    var stated = _session(s, OPS_RESHAPE_N, [still], line, made)
+    var apart = _session(s, OPS_SUB, [stated, told], none, made)
+    var gap = _session(s, OPS_ABS, [apart], none, made)
+    var sizes = _session(s, OPS_ABS, [told], none, made)
+    var whole: List[Int] = [1, 0]
+    var most = _session(s, OPS_MAX, [sizes], whole, made)
+    var wide = _session(s, OPS_ADD, [sizes, most], none, made)
+    var hundredth: List[Float32] = [Float32(0.01)]
+    var allowed = s[].op(OPS_SCALE, [wide], none, hundredth)
+    made.append(allowed)
+    var floor = _of_value(s, [1], Float32(1.0e-6), made)
+    var bound = _session(s, OPS_ADD, [allowed, floor], none, made)
+    var off = _session(s, OPS_COMPARE, [gap, bound], [1], made)
+    var flag = _session(s, OPS_MAX, [off], whole, made)
+    var refusal = FnRefusal(s[].tensors[s[]._slot(h)], name)
+    refusal.flag.append(s[].tensors[s[]._slot(flag)])
+    refusal.text = String("the answers of the estimators it is made of, put together, are not its own answer: a setting of the "
+                          + "class says how, which its derivative does not know")
+    s[].fnn.refusals.append(refusal^)
 
 
 def _same_extents[E: Exec & Movable & Deinitable](
@@ -712,7 +749,7 @@ def _causal_composed[E: Exec & Movable & Deinitable](
         s[]._drop_temps(made)
         _explain(s, first, why)
         return first
-    return _own_value(s, first, last, made)
+    return _own_value(s, first, last, made, owner + "." + method)
 
 
 def _asks[E: Exec & Movable & Deinitable](s: Pointer[OpsSession[E], MutUntrackedOrigin], h: Int) raises -> Bool:
