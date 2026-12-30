@@ -371,7 +371,8 @@ from core.dlpack_in import own_lend_keeps, own_lend_matrix, own_lend_steps  # la
 from core.dlpack_in import own_lend_targets  # lane w1090: and a fit's y beside it
 from core.dlpack_in import own_lend_weights  # lane w1090c: and its sample weights
 from core.member_abi import MEMBER_DEVICE_W_FIT
-from core.member_abi import MEMBER_CHAIN_WORDS  # lane w1131: a chain's words, which the C mask does not carry
+# the words read inside the library alone, which the C mask does not carry: a chain's (lane w1131), an int32 slot's (w1132)
+from core.member_abi import MEMBER_CHAIN_WORDS, MEMBER_DEVICE_DST_CODES
 from core.dlpack_in import DLPACK_LAYOUT_DLPACK  # (lane w691: verify's restated word, asserted below)
 from core.dlpack_in import DLPACK_LAYOUT_DEVICE  # (lane w691a: mojolearn_function_output_dtypes' refusal)
 # lane w887: an X a Session lends an estimator node on the device
@@ -1837,7 +1838,8 @@ def mojolearn_member_capabilities(family: Int, state: Int, mask: Int, devices: I
             var plan = member_route(family, MEMBER_ROUTE_KIND_ANY, MEMBER_ROUTE_DEVICE_DEFAULT,
                                     MEMBER_ROUTE_MODE_DEFAULT, -1)
             var whole = MemberCall(plan.route, 0)
-            _put(mask, member_call(plan.member, MEMBER_OP_CAPABILITIES, whole) & ~MEMBER_CHAIN_WORDS)
+            _put(mask, member_call(plan.member, MEMBER_OP_CAPABILITIES, whole)
+                 & ~(MEMBER_CHAIN_WORDS | MEMBER_DEVICE_DST_CODES))
             return CAPI_OK
         var entry = _entry(family, state)
         if column_forward_owned(entry[].library):  # lane dev-cpu: a CPU state's (one compare)
@@ -1846,7 +1848,8 @@ def mojolearn_member_capabilities(family: Int, state: Int, mask: Int, devices: I
                                 modes)
         var call = MemberCall(entry[].plan.route, entry[].state)
         # (lane w1131: less the words a chain of steps reads inside the library, whose bits are this interface's own here)
-        var answered = member_call(entry[].plan.member, MEMBER_OP_CAPABILITIES, call) & ~MEMBER_CHAIN_WORDS
+        var answered = (member_call(entry[].plan.member, MEMBER_OP_CAPABILITIES, call)
+                        & ~(MEMBER_CHAIN_WORDS | MEMBER_DEVICE_DST_CODES))
         # lane old-python-core r2 F9 (ABI 15): a STATE holding warnings to read (its construction's: a CausalLM's
         # NumericProfileSpeedWarning, core/member_state_ops.mojo `member_state_construction_notices`) answers
         # CAPI_CALL_NOTICES in its mask, the construction's MOJOLEARN_NOTICED: an adapter that asks the mask once

@@ -75,7 +75,10 @@ THE OPERATIONS THAT STAY OPL_UNDECLARED, AND WHY:
                               forwards, not read
   300..302                    message passing: 301 as above, the others not read
   310, 311                    a public function or an estimator and one more output of its call: it may write an INOUT
-                              array, answer an operand itself, and lend an operand to a store
+                              array, answer an operand itself, and lend an operand to a store. An answer it leaves on
+                              the device (an estimator's: core/member_device_io.mojo `MemberAnswer`) is words of its
+                              RESULT, never a slot of the tape's, so no placement can hand them on: they live until the
+                              graph is reset, which its last reader precedes
 
 THE FAMILY (`op_family`, `op_family_name`): which unit owns the operation's mathematics (docs/ARCHITECTURE.md, "Where a
 thing lives"). A rewrite that joins two operations into one kernel depends on the families of both, and on nothing
