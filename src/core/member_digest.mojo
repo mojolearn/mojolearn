@@ -220,6 +220,11 @@ def _run_names() -> String:
         # lane w1116: MixedLM's objective_gradient and MixedGLM's objective_gradient / objective_hessian, made at their
         # first read by more evaluations of the fit's objective (`_lmm_slope`, `_glmm_curvature`), likewise
         + "|MixedLM.objective_gradient|MixedGLM.objective_gradient|MixedGLM.objective_hessian|"
+        # lane w1120b: the mixed models' design_, design_re_, group_codes_ and spec_codes_ are made at their FIRST READ
+        # from the model's own data and settings (mixedmodels/mixedmodels_member.mojo `_fit_rows`), which digest_ hashes
+        # already: hashed, every digest_ would copy the data once more and every digest of the three classes would move
+        + "|GEE.design_|GEE.group_codes_|GEE.spec_codes_|MixedLM.design_|MixedLM.design_re_|MixedLM.group_codes_"
+        + "|MixedLM.spec_codes_|MixedGLM.design_|MixedGLM.design_re_|MixedGLM.group_codes_|MixedGLM.spec_codes_|"
         # lane w1116c: NonlinearMixedEffects' ofv_hessian_inverse_ is made at its FIRST READ from what the covariance
         # step computed (nlme/nlme_member.mojo `_ofv_hinv_export`): hashed, every digest_ of a fit with a covariance
         # step would move, and a model loaded from its file (which does not hold it) would digest differently
