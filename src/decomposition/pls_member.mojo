@@ -690,6 +690,7 @@ def _outputs(call: _CallP) raises:
         call[].out_cols = components
     elif asked == MEMBER_OP_INVERSE_TRANSFORM:
         call[].out_cols = features
+        call[].dst.cols = targets  # (the second answer's width, y_reconstructed's)
     else:
         member_unsupported("a PLS member", asked)
     if asked != MEMBER_OP_PREDICT and call[].state != 0 and _rows_bits(call) & MEMBER_DEVICE_DST_TRANSFORM != 0:

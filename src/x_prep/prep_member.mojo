@@ -1999,8 +1999,8 @@ def _inverse_scale(slot: _Slot, call: _Call) raises:
         raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate "
                     + "arguments before using inverse_transform.")
     _whole(call, estimator)
-    _dense(call[].x, "X", estimator)
-    _dense(call[].dst, "the output buffer", estimator)
+    _x_rows(call, estimator)
+    _dst_rows(call, estimator)
     var n = _rows(call)
     var d = slot[].features
     var maxabs = slot[].kind() == PREP_KIND_MAXABS
@@ -2038,11 +2038,12 @@ def _inverse_scale(slot: _Slot, call: _Call) raises:
         inputs.append(XprepRunInput(plan.scale_at, d, Int(inv_scale.unsafe_ptr()), -1, False, 0, False, 0, 0, 0))
     var program = List[Int32]()
     robust_apply_program(program, plan)
+    var stays = _kept_in_slot(call, inputs, dest, n * d)
     _execute(call, arena, plan.host, 0, call[].dst.data if dev_out else 0, n * d if dev_out else 0, program, inputs)
     _ = held^  # the fold words X's record addresses live past the run
     _ = len(inv_scale)  # read by the run through their addresses
     _ = len(inv_center)
-    if not dev_out:
+    if not dev_out and not stays:
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
             src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())).unsafe_offset(dest), count=n * d)
     _ = arena^
@@ -2937,8 +2938,8 @@ def _inverse_kbins(slot: _Slot, call: _Call) raises:
     if not slot[].fitted:
         raise Error(_prep_not_fitted(estimator))
     _whole(call, estimator)
-    _dense(call[].x, "X", estimator)
-    _dense(call[].dst, "the output buffer", estimator)
+    _x_rows(call, estimator)
+    _dst_rows(call, estimator)
     var ordinal = slot[].words[1] == Float64(PREP_KBINS_ORDINAL)
     if call[].param_count >= PREP_KBINS_HEADER and call[].params != 0:
         var given_words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
@@ -2981,6 +2982,7 @@ def _inverse_kbins(slot: _Slot, call: _Call) raises:
     var prog = EncProgram(slot[].words[7] != 0.0)
     var request = KBinsInverse(n, cols, 0, ordinal, widths^, 1, len(slot[].center), Int(slot[].scalars[1]))
     var plan = kbins_inverse_stage(prog, request, _region(call))
+    var stays = _kept_by(call, prog, plan.centers, n * d)
     var seconds: List[Int] = [Int(slot[].center.unsafe_ptr())]
     var arena = _enc_run(call, prog, seconds, call[].dst.data, True, call[].dst.data if given else 0, Int(slot))
     _ = len(prog.consts_f)  # the program's own input words live past the run
@@ -2993,7 +2995,7 @@ def _inverse_kbins(slot: _Slot, call: _Call) raises:
         for i in range(min(k, 10)):  # driver-loop: over at most ten reported rows
             text += (", " if i > 0 else "") + String(Int(words[unsafe_offset=plan.bad_rows + i]))
         raise Error("ValueError: mojolearn: samples " + text + "] " + why)
-    if prog.out_words == 0 and not given:
+    if prog.out_words == 0 and not given and not stays:
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
             src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())).unsafe_offset(plan.centers), count=n * d)
     _ = arena^
@@ -3537,8 +3539,8 @@ def _inverse_imputer(slot: _Slot, call: _Call) raises:
         raise Error("ValueError: 'inverse_transform' works only when 'SimpleImputer' is instantiated with "
                     + "'add_indicator=True'. Got 'add_indicator=False' instead.")
     _whole(call, estimator)
-    _dense(call[].x, "X", estimator)
-    _dense(call[].dst, "the output buffer", estimator)
+    _x_rows(call, estimator)
+    _dst_rows(call, estimator)
     var n = _rows(call)
     var d = slot[].features
     var kept = len(slot[].extra)
@@ -3585,6 +3587,7 @@ def _inverse_imputer(slot: _Slot, call: _Call) raises:
     inputs.append(XprepRunInput(kc, d, Int(codes.unsafe_ptr()), -1, False, 0, False, 0, 0, 0))
     inputs.append(XprepRunInput(mk, d, Int(marks.unsafe_ptr()), -1, False, 0, False, 0, 0, 0))
     inputs.append(XprepRunInput(val, 1, Int(value.unsafe_ptr()), -1, False, 0, False, 0, 0, 0))
+    var stays = _kept_in_slot(call, inputs, out, n * d)
     var arena = HostZeroArena(max(host, 1))
     _execute(call, arena, host, 0, 0, 0, program, inputs)
     _ = held^  # the fold words X's record addresses live past the run
@@ -3592,8 +3595,9 @@ def _inverse_imputer(slot: _Slot, call: _Call) raises:
     _ = len(codes)
     _ = len(marks)
     _ = len(value)
-    unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
-        src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())).unsafe_offset(out), count=n * d)
+    if not stays:
+        unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
+            src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())).unsafe_offset(out), count=n * d)
     _ = arena^
 
 
@@ -4018,14 +4022,24 @@ def _inverse_texts(slot: _Slot, call: _Call) raises:
     var d = slot[].features
     var places = List[Float32](length=max(n * d, 1), fill=Float32(0))
     var onehot = slot[].kind() == PREP_KIND_ONEHOT
+    # codes in a slot: read on the host beside the texts they name, so home once, counted (as `_texts_handed`)
+    var given = call[].x
+    var home = List[Float32]()
+    if member_is_handoff(given):
+        home = List[Float32](length=max(given.rows * given.cols, 1), fill=0.0)
+        member_handoff_read_view(call[].route, given, Int(home.unsafe_ptr()))
+        call[].x = MemberMatrix(Int(home.unsafe_ptr()), given.rows, given.cols)
     call[].dst = MemberMatrix(Int(places.unsafe_ptr()), n, d)
     try:
         if onehot:
             _inverse_onehot(slot, call)
         else:
             _inverse_ordinal(slot, call)
-    finally:
-        call[].dst = MemberMatrix()  # `places` is this frame's
+    except error:
+        call[].dst = MemberMatrix()  # `places` is this frame's, and so are the codes' host words
+        call[].x = given
+        raise error^
+    call[].dst = MemberMatrix()
     var blocks = InverseBlocks(onehot)
     var widths = _onehot_widths(slot) if onehot else List[Int](length=d, fill=1)
     var first = 0
@@ -4036,8 +4050,10 @@ def _inverse_texts(slot: _Slot, call: _Call) raises:
         var grouped = j < len(slot[].infrequent) and len(slot[].infrequent[j]) > 0
         blocks.rare.append(cat_list_max(slot[].groups[j]) if grouped else -1)
     enc_texts_answer(slot[].texts, places, call[].x, blocks, n, call[].result_sink)
+    call[].x = given
     call[].out_cols = d
-    _ = len(places)  # call[].dst pointed into it until the `finally` above; named past the call's last use
+    _ = len(places)  # call[].dst pointed into it until its run above; named past the call's last use
+    _ = len(home)  # (and the codes' own words through call[].x)
 
 
 def _cat_block(slot: _Slot, sizes: Bool) -> CatBlock:
@@ -4391,8 +4407,8 @@ def _inverse_ordinal(slot: _Slot, call: _Call) raises:
     if not slot[].fitted:
         raise Error(_prep_not_fitted(estimator))
     _whole(call, estimator)
-    _dense(call[].x, "X", estimator)
-    _dense(call[].dst, "the output buffer", estimator)
+    _x_rows(call, estimator)
+    _dst_rows(call, estimator)
     # `d` is X's width (`_enc_x_width`; the door's ord_inverse over X's d columns, the d sizes words of the whole
     # fitted list).
     var d = _enc_x_width(slot, call, (call[].flags & PREP_ENC_WORDS_GIVEN) != 0)
@@ -4416,6 +4432,7 @@ def _inverse_ordinal(slot: _Slot, call: _Call) raises:
                                  encoded, w[unsafe_offset=5] if encoded else 0.0)
     var prog = EncProgram(slot[].words[3] != 0.0)
     var plan = ordinal_inverse_stage(prog, request)
+    var stays = _kept_by(call, prog, plan.values, n * d)
     var seconds: List[Int] = [Int(slot[].center.unsafe_ptr())]
     var at = _enc_arena_at(call, prog, e.given, estimator)
     var arena = _enc_run(call, prog, seconds, 0, True, at, Int(slot))
@@ -4431,7 +4448,7 @@ def _inverse_ordinal(slot: _Slot, call: _Call) raises:
     if e.given:
         call[].value = Float64(plan.values)
         call[].out_cols = -1
-    else:
+    elif not stays:
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
             src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())).unsafe_offset(plan.values), count=n * d)
     _ = arena^
@@ -4576,8 +4593,8 @@ def _inverse_onehot(slot: _Slot, call: _Call) raises:
     if not slot[].fitted:
         raise Error(_prep_not_fitted(estimator))
     _whole(call, estimator)
-    _dense(call[].x, "X", estimator)
-    _dense(call[].dst, "the output buffer", estimator)
+    _x_rows(call, estimator)
+    _dst_rows(call, estimator)
     # The door's inverse reads every fitted column (its d is len(categories_)).
     var e = _enc_words(slot, call, True, slot[].features)
     var sizes = cat_grouped_sizes(_cat_words(slot[].scale), e.groups)
@@ -4607,6 +4624,7 @@ def _inverse_onehot(slot: _Slot, call: _Call) raises:
     var request = OneHotInverse(n, 0, _cat_block(slot, False), widths^, drops^, grouped, groups^, strict^)
     var prog = EncProgram(slot[].words[3] != 0.0)
     var plan = onehot_inverse_stage(prog, request)
+    var stays = _kept_by(call, prog, plan.values, n * d)
     var seconds: List[Int] = [Int(slot[].center.unsafe_ptr())]
     var at = _enc_arena_at(call, prog, e.given, estimator)
     var arena = _enc_run(call, prog, seconds, 0, True, at, Int(slot))
@@ -4623,7 +4641,7 @@ def _inverse_onehot(slot: _Slot, call: _Call) raises:
     if e.given:
         call[].value = Float64(plan.values)
         call[].out_cols = -1
-    else:
+    elif not stays:
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
             src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())).unsafe_offset(plan.values), count=n * d)
     _ = arena^
