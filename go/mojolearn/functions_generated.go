@@ -33736,8 +33736,8 @@ var fnPharmacometricsSimulate = &function{path: "pharmacometrics.simulate"}
 
 // PharmacometricsSimulate is pharmacometrics.simulate: Simulate compartment amounts from NONMEM-style dosing and observation records.
 // Its arrays: time (F32); amt (F32, nil: not given); id (I64, nil: not given); evid (I32, nil: not given); cmt (I32, nil: not given); rate (F32, nil: not given); ii (F32, nil: not given); ss (I32, nil: not given); addl (I32, nil: not given); params (F32, nil: not given); rateMatrix (F32, nil: not given); bioavailability (F32, nil: not given); lag (F32, nil: not given); modeledRate (F32, nil: not given); modeledDuration (F32, nil: not given); initial (F32, nil: not given).
-// Its options: PharmacometricsSimulateModel, PharmacometricsSimulateRoute, PharmacometricsSimulateTerms, PharmacometricsSimulateMethod, PharmacometricsSimulateRtol, PharmacometricsSimulateAtol, PharmacometricsSimulateMaxStep, PharmacometricsSimulateFirstStep, PharmacometricsSimulateDenseOutput, PharmacometricsSimulateMaxSteps, PharmacometricsSimulateSsRtol, PharmacometricsSimulateSsAtol, PharmacometricsSimulateMaxSsIter, PharmacometricsSimulateNumericMode, PharmacometricsSimulateDevice.
-// It returns the function's outputs by name: amounts (data), subject_starts (data), nfev (data), njev (data), nlu (data), nsteps (data).
+// Its options: PharmacometricsSimulateModel, PharmacometricsSimulateRoute, PharmacometricsSimulateTerms, PharmacometricsSimulateMethod, PharmacometricsSimulateRtol, PharmacometricsSimulateAtol, PharmacometricsSimulateMaxStep, PharmacometricsSimulateFirstStep, PharmacometricsSimulateDenseOutput, PharmacometricsSimulateMaxSteps, PharmacometricsSimulateSsRtol, PharmacometricsSimulateSsAtol, PharmacometricsSimulateMaxSsIter, PharmacometricsSimulateSensitivity, PharmacometricsSimulateNumericMode, PharmacometricsSimulateDevice.
+// It returns the function's outputs by name: amounts (data), subject_starts (data), nfev (data), njev (data), nlu (data), nsteps (data), sensitivities (data).
 //
 // Arrays:
 //   - time: The time of each record.
@@ -33773,6 +33773,23 @@ var fnPharmacometricsSimulate = &function{path: "pharmacometrics.simulate"}
 //   - njev: Jacobian evaluations per subject, (subjects,).
 //   - nlu: LU factorizations per subject, (subjects,).
 //   - nsteps: Accepted steps per subject, (subjects,).
+//   - sensitivities: With sensitivity given: the derivative of every amount with respect to each of
+//     the named parameters, (records, states, parameters), a subject's records with respect to that
+//     subject's own values; absent otherwise. The parameters are counted as the caller gave them:
+//     params in its order, rate_matrix row by row, the terms' values one term after another, the
+//     initial amounts, bioavailabilities, lag times, modelled rates and modelled durations by
+//     compartment. A bioavailability's sensitivity follows what it scales: a bolus's amount, the
+//     duration of an infusion given by its rate, the rate of an infusion given by its duration. A
+//     modelled rate moves the rate and the duration of the infusions that take it (rate -1), a
+//     modelled duration those of the infusions that take it (rate -2); the amount they deliver does
+//     not move. A lag time's sensitivity is taken where a dose's arrival can move both ways; at a
+//     lag of 0 it is the derivative for an increasing lag, and a record at exactly a lagged dose's
+//     arrival or an infusion's end reads the value from before that event. With method 'RK45' and
+//     with the linear models' exponential the values are the exact derivatives of the amounts as
+//     computed (the same steps). With method 'BDF' the derivatives are integrated beside the
+//     amounts under the solver's own step and Newton tests, so they are accurate to the call's
+//     tolerances, each within about atol + rtol times its own size, and are not the exact
+//     derivative of the answered amounts.
 func PharmacometricsSimulate(time Array, amt Array, id Array, evid Array, cmt Array, rate Array, ii Array, ss Array, addl Array, params Array, rateMatrix Array, bioavailability Array, lag Array, modeledRate Array, modeledDuration Array, initial Array, opts ...Option) (Outputs, error) {
 	return fnPharmacometricsSimulate.call([]fnArray{{"time", time, 1}, {"amt", amt, 1}, {"id", id, 1}, {"evid", evid, 1}, {"cmt", cmt, 1}, {"rate", rate, 1}, {"ii", ii, 1}, {"ss", ss, 1}, {"addl", addl, 1}, {"params", params, rankAsGiven}, {"rate_matrix", rateMatrix, rankAsGiven}, {"bioavailability", bioavailability, rankAsGiven}, {"lag", lag, rankAsGiven}, {"modeled_rate", modeledRate, rankAsGiven}, {"modeled_duration", modeledDuration, rankAsGiven}, {"initial", initial, rankAsGiven}}, opts)
 }
@@ -33821,6 +33838,12 @@ func PharmacometricsSimulateSsAtol(v float64) Option { return With("ss_atol", Fl
 
 // PharmacometricsSimulateMaxSsIter sets max_ss_iter: The most dosing intervals to reach steady state, positive. Default: 1000.
 func PharmacometricsSimulateMaxSsIter(v int64) Option { return With("max_ss_iter", Int(v)) }
+
+// PharmacometricsSimulateSensitivity sets sensitivity: The parameters whose sensitivities are answered: 'params' (a compartment model's), 'rate_matrix' or 'terms' (a linear model's), 'initial', 'bioavailability', 'lag', 'modeled_rate' or 'modeled_duration' (one value per compartment); None answers none. Default: None.
+func PharmacometricsSimulateSensitivity(v string) Option { return With("sensitivity", Str(v)) }
+
+// PharmacometricsSimulateSensitivityNone sets sensitivity to None.
+func PharmacometricsSimulateSensitivityNone() Option { return With("sensitivity", None()) }
 
 // PharmacometricsSimulateNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
 func PharmacometricsSimulateNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
@@ -34176,8 +34199,8 @@ var fnPharmadevPbpkSimulate = &function{path: "pharmadev.pbpk_simulate"}
 
 // PharmadevPbpkSimulate is pharmadev.pbpk_simulate: Simulate a flow-limited whole-body PBPK model from NONMEM-style dosing and observation records.
 // Its arrays: time (F32); amt (F32, nil: not given); id (I64, nil: not given); evid (I32, nil: not given); cmt (I32, nil: not given); rate (F32, nil: not given); ii (F32, nil: not given); ss (I32, nil: not given); addl (I32, nil: not given); volumes (F32, nil: not given); flows (F32, nil: not given); partitionCoefficients (F32, nil: not given); bloodToPlasma (F32, nil: not given); fractionUnbound (F32, nil: not given); hepaticClint (F32, nil: not given); renalClearance (F32, nil: not given); ka (F32, nil: not given); vmax (F32, nil: not given); km (F32, nil: not given); bioavailability (F32, nil: not given); lag (F32, nil: not given); initial (F32, nil: not given).
-// Its options: PharmadevPbpkSimulateMethod, PharmadevPbpkSimulateRtol, PharmadevPbpkSimulateAtol, PharmadevPbpkSimulateMaxStep, PharmadevPbpkSimulateFirstStep, PharmadevPbpkSimulateDenseOutput, PharmadevPbpkSimulateMaxSteps, PharmadevPbpkSimulateSsRtol, PharmadevPbpkSimulateSsAtol, PharmadevPbpkSimulateMaxSsIter, PharmadevPbpkSimulateNumericMode, PharmadevPbpkSimulateDevice.
-// It returns the function's outputs by name: amounts (data), concentrations (data), nfev (data), njev (data), nlu (data), nsteps (data), subject (data).
+// Its options: PharmadevPbpkSimulateMethod, PharmadevPbpkSimulateRtol, PharmadevPbpkSimulateAtol, PharmadevPbpkSimulateMaxStep, PharmadevPbpkSimulateFirstStep, PharmadevPbpkSimulateDenseOutput, PharmadevPbpkSimulateMaxSteps, PharmadevPbpkSimulateSsRtol, PharmadevPbpkSimulateSsAtol, PharmadevPbpkSimulateMaxSsIter, PharmadevPbpkSimulateSensitivity, PharmadevPbpkSimulateNumericMode, PharmadevPbpkSimulateDevice.
+// It returns the function's outputs by name: amounts (data), concentrations (data), nfev (data), njev (data), nlu (data), nsteps (data), subject (data), sensitivities (data), concentration_sensitivities (data).
 //
 // Arrays:
 //   - time: The time of each sample or record.
@@ -34218,6 +34241,13 @@ var fnPharmadevPbpkSimulate = &function{path: "pharmadev.pbpk_simulate"}
 //   - nlu: LU decompositions, (subjects,).
 //   - nsteps: Steps, (subjects,).
 //   - subject: The identifier of each subject, (subjects,).
+//   - sensitivities: With sensitivity given: the derivative of every amount with respect to each
+//     value of the named parameter, (records, 15, values), a subject's records with respect to that
+//     subject's own values; absent otherwise. The oral dose's bioavailability and lag time are one
+//     value each; a lag time's sensitivity at a lag of 0 is the derivative for an increasing lag,
+//     and a record at exactly a lagged dose's arrival reads the value from before it.
+//   - concentration_sensitivities: With sensitivity given: the derivative of every concentration
+//     with respect to each value of the named parameter, (records, 16, values); absent otherwise.
 func PharmadevPbpkSimulate(time Array, amt Array, id Array, evid Array, cmt Array, rate Array, ii Array, ss Array, addl Array, volumes Array, flows Array, partitionCoefficients Array, bloodToPlasma Array, fractionUnbound Array, hepaticClint Array, renalClearance Array, ka Array, vmax Array, km Array, bioavailability Array, lag Array, initial Array, opts ...Option) (Outputs, error) {
 	return fnPharmadevPbpkSimulate.call([]fnArray{{"time", time, 1}, {"amt", amt, 1}, {"id", id, 1}, {"evid", evid, 1}, {"cmt", cmt, 1}, {"rate", rate, 1}, {"ii", ii, 1}, {"ss", ss, 1}, {"addl", addl, 1}, {"volumes", volumes, rankAsGiven}, {"flows", flows, rankAsGiven}, {"partition_coefficients", partitionCoefficients, rankAsGiven}, {"blood_to_plasma", bloodToPlasma, rankAsGiven}, {"fraction_unbound", fractionUnbound, rankAsGiven}, {"hepatic_clint", hepaticClint, rankAsGiven}, {"renal_clearance", renalClearance, rankAsGiven}, {"ka", ka, rankAsGiven}, {"vmax", vmax, rankAsGiven}, {"km", km, rankAsGiven}, {"bioavailability", bioavailability, rankAsGiven}, {"lag", lag, rankAsGiven}, {"initial", initial, rankAsGiven}}, opts)
 }
@@ -34254,6 +34284,12 @@ func PharmadevPbpkSimulateSsAtol(v float64) Option { return With("ss_atol", Floa
 
 // PharmadevPbpkSimulateMaxSsIter sets max_ss_iter: The most dosing intervals of the steady-state search, positive. Default: 1000.
 func PharmadevPbpkSimulateMaxSsIter(v int64) Option { return With("max_ss_iter", Int(v)) }
+
+// PharmadevPbpkSimulateSensitivity sets sensitivity: The parameter whose sensitivities are answered: 'volumes', 'flows', 'partition_coefficients', 'blood_to_plasma', 'fraction_unbound', 'hepatic_clint', 'renal_clearance', 'ka', 'vmax', 'km', 'bioavailability', 'lag' or 'initial'; None answers none. Default: None.
+func PharmadevPbpkSimulateSensitivity(v string) Option { return With("sensitivity", Str(v)) }
+
+// PharmadevPbpkSimulateSensitivityNone sets sensitivity to None.
+func PharmadevPbpkSimulateSensitivityNone() Option { return With("sensitivity", None()) }
 
 // PharmadevPbpkSimulateNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
 func PharmadevPbpkSimulateNumericMode(v string) Option { return With("numeric_mode", Str(v)) }

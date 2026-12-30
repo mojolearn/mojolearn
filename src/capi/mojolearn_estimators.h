@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 602
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 843364549842517407LL
+#define MOJOLEARN_SCHEMA_HASH 488257085073508702LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -3468,6 +3468,7 @@
  *   criterion_             MOJOLEARN_BLOCK_FAMILY+9 [s] I32
  *   fittedvalues_          MOJOLEARN_BLOCK_FAMILY+32 [s,o] F32
  *   resid_                 MOJOLEARN_BLOCK_FAMILY+33 [s,o] F32
+ *   initial_state_         MOJOLEARN_BLOCK_FAMILY+34 [s,k] F32
  */
 
 #define MOJOLEARN_EST_AUTOARIMA "AutoARIMA"
@@ -3520,6 +3521,8 @@
  *   fit                MOJOLEARN_OP_FIT (X:given[o], y:F32[s,o], *, holidays=null, *, cap=null, *, floor=null) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:given[m], *, holidays=null, *, cap=null, *, floor=null) -> F32[s,m]
  *   add_seasonality    MOJOLEARN_OP_PREDICT query 1 (, *, name=null, *, period=null, *, fourier_order=null, *, prior_scale=null) -> self
+ *   features           MOJOLEARN_OP_PREDICT query 2 (X:given[m], *, holidays=null) -> (features F32[m,k])
+ *   objective_gradient MOJOLEARN_OP_PREDICT query 3 (X:given[o], y:F32[s,o], *, holidays=null, *, cap=null, *, floor=null) -> (objective_gradient F32[s,p])
  * ProphetForecaster attributes:
  *   seasonalities          MOJOLEARN_BLOCK_FAMILY+6 [3] F64
  *   changepoints_t_        MOJOLEARN_BLOCK_FAMILY+1 [c] F32
@@ -4422,6 +4425,7 @@
  * ConstantKernel methods:
  *   __call__           MOJOLEARN_OP_PREDICT query 10 (X:F32[n,d], *, Y=null, *, eval_gradient=false) -> (K F32member, K_gradient F32member)
  *   diag               MOJOLEARN_OP_PREDICT query 11 (X:F32[n,d]) -> (K_diag F32member)
+ *   hessian            MOJOLEARN_OP_PREDICT query 14 (X:F32[n,d]) -> (K_hessian F32member)
  *   is_stationary      MOJOLEARN_OP_PREDICT query 12 () -> (stationary U8)
  *   clone_with_theta   MOJOLEARN_OP_PREDICT query 13 (, *, theta=null) -> (kernel state)
  * ConstantKernel attributes:
@@ -4444,6 +4448,7 @@
  * WhiteKernel methods:
  *   __call__           MOJOLEARN_OP_PREDICT query 10 (X:F32[n,d], *, Y=null, *, eval_gradient=false) -> (K F32member, K_gradient F32member)
  *   diag               MOJOLEARN_OP_PREDICT query 11 (X:F32[n,d]) -> (K_diag F32member)
+ *   hessian            MOJOLEARN_OP_PREDICT query 14 (X:F32[n,d]) -> (K_hessian F32member)
  *   is_stationary      MOJOLEARN_OP_PREDICT query 12 () -> (stationary U8)
  *   clone_with_theta   MOJOLEARN_OP_PREDICT query 13 (, *, theta=null) -> (kernel state)
  * WhiteKernel attributes:
@@ -4466,6 +4471,7 @@
  * RBF methods:
  *   __call__           MOJOLEARN_OP_PREDICT query 10 (X:F32[n,d], *, Y=null, *, eval_gradient=false) -> (K F32member, K_gradient F32member)
  *   diag               MOJOLEARN_OP_PREDICT query 11 (X:F32[n,d]) -> (K_diag F32member)
+ *   hessian            MOJOLEARN_OP_PREDICT query 14 (X:F32[n,d]) -> (K_hessian F32member)
  *   is_stationary      MOJOLEARN_OP_PREDICT query 12 () -> (stationary U8)
  *   clone_with_theta   MOJOLEARN_OP_PREDICT query 13 (, *, theta=null) -> (kernel state)
  * RBF attributes:
@@ -4489,6 +4495,7 @@
  * Matern methods:
  *   __call__           MOJOLEARN_OP_PREDICT query 10 (X:F32[n,d], *, Y=null, *, eval_gradient=false) -> (K F32member, K_gradient F32member)
  *   diag               MOJOLEARN_OP_PREDICT query 11 (X:F32[n,d]) -> (K_diag F32member)
+ *   hessian            MOJOLEARN_OP_PREDICT query 14 (X:F32[n,d]) -> (K_hessian F32member)
  *   is_stationary      MOJOLEARN_OP_PREDICT query 12 () -> (stationary U8)
  *   clone_with_theta   MOJOLEARN_OP_PREDICT query 13 (, *, theta=null) -> (kernel state)
  * Matern attributes:
@@ -4511,6 +4518,7 @@
  * TanimotoKernel methods:
  *   __call__           MOJOLEARN_OP_PREDICT query 10 (X:F32[n,d], *, Y=null, *, eval_gradient=false) -> (K F32member, K_gradient F32member)
  *   diag               MOJOLEARN_OP_PREDICT query 11 (X:F32[n,d]) -> (K_diag F32member)
+ *   hessian            MOJOLEARN_OP_PREDICT query 14 (X:F32[n,d]) -> (K_hessian F32member)
  *   is_stationary      MOJOLEARN_OP_PREDICT query 12 () -> (stationary U8)
  *   clone_with_theta   MOJOLEARN_OP_PREDICT query 13 (, *, theta=null) -> (kernel state)
  * TanimotoKernel attributes:
@@ -4533,6 +4541,7 @@
  * MinMaxKernel methods:
  *   __call__           MOJOLEARN_OP_PREDICT query 10 (X:F32[n,d], *, Y=null, *, eval_gradient=false) -> (K F32member, K_gradient F32member)
  *   diag               MOJOLEARN_OP_PREDICT query 11 (X:F32[n,d]) -> (K_diag F32member)
+ *   hessian            MOJOLEARN_OP_PREDICT query 14 (X:F32[n,d]) -> (K_hessian F32member)
  *   is_stationary      MOJOLEARN_OP_PREDICT query 12 () -> (stationary U8)
  *   clone_with_theta   MOJOLEARN_OP_PREDICT query 13 (, *, theta=null) -> (kernel state)
  * MinMaxKernel attributes:
@@ -4555,6 +4564,7 @@
  * Sum methods:
  *   __call__           MOJOLEARN_OP_PREDICT query 10 (X:F32[n,d], *, Y=null, *, eval_gradient=false) -> (K F32member, K_gradient F32member)
  *   diag               MOJOLEARN_OP_PREDICT query 11 (X:F32[n,d]) -> (K_diag F32member)
+ *   hessian            MOJOLEARN_OP_PREDICT query 14 (X:F32[n,d]) -> (K_hessian F32member)
  *   is_stationary      MOJOLEARN_OP_PREDICT query 12 () -> (stationary U8)
  *   clone_with_theta   MOJOLEARN_OP_PREDICT query 13 (, *, theta=null) -> (kernel state)
  * Sum attributes:
@@ -4577,6 +4587,7 @@
  * Product methods:
  *   __call__           MOJOLEARN_OP_PREDICT query 10 (X:F32[n,d], *, Y=null, *, eval_gradient=false) -> (K F32member, K_gradient F32member)
  *   diag               MOJOLEARN_OP_PREDICT query 11 (X:F32[n,d]) -> (K_diag F32member)
+ *   hessian            MOJOLEARN_OP_PREDICT query 14 (X:F32[n,d]) -> (K_hessian F32member)
  *   is_stationary      MOJOLEARN_OP_PREDICT query 12 () -> (stationary U8)
  *   clone_with_theta   MOJOLEARN_OP_PREDICT query 13 (, *, theta=null) -> (kernel state)
  * Product attributes:
@@ -6291,6 +6302,9 @@
  *   n_groups               MOJOLEARN_BLOCK_SCALARS scalar F64
  *   groups_                MOJOLEARN_BLOCK_FAMILY+12 [g] F64
  *   family_code_           MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   score_jacobian         MOJOLEARN_BLOCK_FAMILY+30 [q,q] F64
+ *   score_residual         MOJOLEARN_BLOCK_FAMILY+31 [q] F64
+ *   dep_params_held        MOJOLEARN_BLOCK_FAMILY+32 scalar F64
  *   model                  MOJOLEARN_BLOCK_FAMILY+23 scalar I64
  */
 
@@ -6339,6 +6353,7 @@
  *   n_iter                 MOJOLEARN_BLOCK_SCALARS scalar F64
  *   n_eval                 MOJOLEARN_BLOCK_SCALARS scalar F64
  *   theta_                 MOJOLEARN_BLOCK_FAMILY+11 [t] F64
+ *   objective_gradient     MOJOLEARN_BLOCK_FAMILY+34 [t] F64
  *   k_fe                   MOJOLEARN_BLOCK_SCALARS scalar F64
  *   k_re                   MOJOLEARN_BLOCK_SCALARS scalar F64
  *   nobs                   MOJOLEARN_BLOCK_SCALARS scalar F64
@@ -6388,6 +6403,8 @@
  *   n_iter                 MOJOLEARN_BLOCK_SCALARS scalar F64
  *   n_eval                 MOJOLEARN_BLOCK_SCALARS scalar F64
  *   theta_                 MOJOLEARN_BLOCK_FAMILY+11 [t] F64
+ *   objective_gradient     MOJOLEARN_BLOCK_FAMILY+34 [k] F64
+ *   objective_hessian      MOJOLEARN_BLOCK_FAMILY+35 [k,k] F64
  *   k_fe                   MOJOLEARN_BLOCK_SCALARS scalar F64
  *   k_re                   MOJOLEARN_BLOCK_SCALARS scalar F64
  *   nobs                   MOJOLEARN_BLOCK_SCALARS scalar F64
@@ -7216,6 +7233,7 @@
  *   sigma_se_              MOJOLEARN_BLOCK_FAMILY+7 [s] F64
  *   covariance_            MOJOLEARN_BLOCK_FAMILY+8 [p,p] F64
  *   correlation_           MOJOLEARN_BLOCK_FAMILY+9 [p,p] F64
+ *   ofv_hessian_inverse_   MOJOLEARN_BLOCK_FAMILY+41 [p,p] F64
  *   covariance_eigenvalues_ MOJOLEARN_BLOCK_FAMILY+10 [e] F64
  *   gradient_              MOJOLEARN_BLOCK_FAMILY+11 [p] F64
  *   eta_shrinkage_         MOJOLEARN_BLOCK_FAMILY+12 [q] F64
@@ -15665,6 +15683,7 @@
  * CompoundKernel methods:
  *   __call__           MOJOLEARN_OP_PREDICT query 10 (X:F32[n,d], *, Y=null, *, eval_gradient=false) -> (K F32member, K_gradient F32member)
  *   diag               MOJOLEARN_OP_PREDICT query 11 (X:F32[n,d]) -> (K_diag F32member)
+ *   hessian            MOJOLEARN_OP_PREDICT query 14 (X:F32[n,d]) -> (K_hessian F32member)
  *   is_stationary      MOJOLEARN_OP_PREDICT query 12 () -> (stationary U8)
  *   clone_with_theta   MOJOLEARN_OP_PREDICT query 13 (, *, theta=null) -> (kernel state)
  * CompoundKernel attributes:
@@ -15887,6 +15906,7 @@
  * RationalQuadratic methods:
  *   __call__           MOJOLEARN_OP_PREDICT query 10 (X:F32[n,d], *, Y=null, *, eval_gradient=false) -> (K F32member, K_gradient F32member)
  *   diag               MOJOLEARN_OP_PREDICT query 11 (X:F32[n,d]) -> (K_diag F32member)
+ *   hessian            MOJOLEARN_OP_PREDICT query 14 (X:F32[n,d]) -> (K_hessian F32member)
  *   is_stationary      MOJOLEARN_OP_PREDICT query 12 () -> (stationary U8)
  *   clone_with_theta   MOJOLEARN_OP_PREDICT query 13 (, *, theta=null) -> (kernel state)
  * RationalQuadratic attributes:
@@ -15911,6 +15931,7 @@
  * ExpSineSquared methods:
  *   __call__           MOJOLEARN_OP_PREDICT query 10 (X:F32[n,d], *, Y=null, *, eval_gradient=false) -> (K F32member, K_gradient F32member)
  *   diag               MOJOLEARN_OP_PREDICT query 11 (X:F32[n,d]) -> (K_diag F32member)
+ *   hessian            MOJOLEARN_OP_PREDICT query 14 (X:F32[n,d]) -> (K_hessian F32member)
  *   is_stationary      MOJOLEARN_OP_PREDICT query 12 () -> (stationary U8)
  *   clone_with_theta   MOJOLEARN_OP_PREDICT query 13 (, *, theta=null) -> (kernel state)
  * ExpSineSquared attributes:
@@ -15933,6 +15954,7 @@
  * DotProduct methods:
  *   __call__           MOJOLEARN_OP_PREDICT query 10 (X:F32[n,d], *, Y=null, *, eval_gradient=false) -> (K F32member, K_gradient F32member)
  *   diag               MOJOLEARN_OP_PREDICT query 11 (X:F32[n,d]) -> (K_diag F32member)
+ *   hessian            MOJOLEARN_OP_PREDICT query 14 (X:F32[n,d]) -> (K_hessian F32member)
  *   is_stationary      MOJOLEARN_OP_PREDICT query 12 () -> (stationary U8)
  *   clone_with_theta   MOJOLEARN_OP_PREDICT query 13 (, *, theta=null) -> (kernel state)
  * DotProduct attributes:
@@ -15957,6 +15979,7 @@
  * PairwiseKernel methods:
  *   __call__           MOJOLEARN_OP_PREDICT query 10 (X:F32[n,d], *, Y=null, *, eval_gradient=false) -> (K F32member, K_gradient F32member)
  *   diag               MOJOLEARN_OP_PREDICT query 11 (X:F32[n,d]) -> (K_diag F32member)
+ *   hessian            MOJOLEARN_OP_PREDICT query 14 (X:F32[n,d]) -> (K_hessian F32member)
  *   is_stationary      MOJOLEARN_OP_PREDICT query 12 () -> (stationary U8)
  *   clone_with_theta   MOJOLEARN_OP_PREDICT query 13 (, *, theta=null) -> (kernel state)
  * PairwiseKernel attributes:
@@ -15979,6 +16002,7 @@
  * Exponentiation methods:
  *   __call__           MOJOLEARN_OP_PREDICT query 10 (X:F32[n,d], *, Y=null, *, eval_gradient=false) -> (K F32member, K_gradient F32member)
  *   diag               MOJOLEARN_OP_PREDICT query 11 (X:F32[n,d]) -> (K_diag F32member)
+ *   hessian            MOJOLEARN_OP_PREDICT query 14 (X:F32[n,d]) -> (K_hessian F32member)
  *   is_stationary      MOJOLEARN_OP_PREDICT query 12 () -> (stationary U8)
  *   clone_with_theta   MOJOLEARN_OP_PREDICT query 13 (, *, theta=null) -> (kernel state)
  * Exponentiation attributes:

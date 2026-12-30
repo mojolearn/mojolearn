@@ -237,6 +237,7 @@ public:
     template <class... Args> SessionAnswer export_state(const Args &...args) { return call("export_state", args...); }
     template <class... Args> SessionEstimator & extend(const Args &...args) { call("extend", args...); return *this; }
     template <class... Args> SessionAnswer fast_forward(const Args &...args) { return call("fast_forward", args...); }
+    template <class... Args> SessionAnswer features(const Args &...args) { return call("features", args...); }
     template <class... Args> SessionAnswer fill_space(const Args &...args) { return call("fill_space", args...); }
     template <class... Args> SessionAnswer filter(const Args &...args) { return call("filter", args...); }
     template <class... Args> SessionAnswer filter_information(const Args &...args) { return call("filter_information", args...); }
@@ -307,6 +308,7 @@ public:
     template <class... Args> SessionEstimator & hardsigmoid(const Args &...args) { call("hardsigmoid", args...); return *this; }
     template <class... Args> SessionEstimator & hardswish(const Args &...args) { call("hardswish", args...); return *this; }
     template <class... Args> SessionEstimator & hardtanh(const Args &...args) { call("hardtanh", args...); return *this; }
+    template <class... Args> SessionAnswer hessian(const Args &...args) { return call("hessian", args...); }
     template <class... Args> SessionAnswer hidden_sequence(const Args &...args) { return call("hidden_sequence", args...); }
     template <class... Args> SessionEstimator & identity(const Args &...args) { call("identity", args...); return *this; }
     template <class... Args> SessionAnswer ids(const Args &...args) { return call("ids", args...); }
@@ -377,6 +379,7 @@ public:
     template <class... Args> SessionAnswer next_tokens(const Args &...args) { return call("next_tokens", args...); }
     template <class... Args> SessionAnswer normal(const Args &...args) { return call("normal", args...); }
     template <class... Args> SessionAnswer numeric_mode_used(const Args &...args) { return call("numeric_mode_used", args...); }
+    template <class... Args> SessionAnswer objective_gradient(const Args &...args) { return call("objective_gradient", args...); }
     template <class... Args> SessionAnswer optimizer_ownership(const Args &...args) { return call("optimizer_ownership", args...); }
     template <class... Args> SessionEstimator & parallel(const Args &...args) { call("parallel", args...); return *this; }
     template <class... Args> SessionAnswer param_device(const Args &...args) { return call("param_device", args...); }

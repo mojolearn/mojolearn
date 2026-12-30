@@ -79056,7 +79056,7 @@ pub mod pharmacometrics {
 
     /// Simulate compartment amounts from NONMEM-style dosing and observation records.
     ///
-    /// Its outputs: `amounts` (data), `subject_starts` (data), `nfev` (data), `njev` (data), `nlu` (data), `nsteps` (data). Optional arguments through [`Simulate`].
+    /// Its outputs: `amounts` (data), `subject_starts` (data), `nfev` (data), `njev` (data), `nlu` (data), `nsteps` (data), `sensitivities` (data). Optional arguments through [`Simulate`].
     ///
     /// - `time`: The time of each record.
     /// - `amt`: The amount of each dose record (AMT); None makes every amount 0.
@@ -79083,6 +79083,7 @@ pub mod pharmacometrics {
     /// - `njev`: Jacobian evaluations per subject, (subjects,).
     /// - `nlu`: LU factorizations per subject, (subjects,).
     /// - `nsteps`: Accepted steps per subject, (subjects,).
+    /// - `sensitivities`: With sensitivity given: the derivative of every amount with respect to each of the named parameters, (records, states, parameters), a subject's records with respect to that subject's own values; absent otherwise. The parameters are counted as the caller gave them: params in its order, rate_matrix row by row, the terms' values one term after another, the initial amounts, bioavailabilities, lag times, modelled rates and modelled durations by compartment. A bioavailability's sensitivity follows what it scales: a bolus's amount, the duration of an infusion given by its rate, the rate of an infusion given by its duration. A modelled rate moves the rate and the duration of the infusions that take it (rate -1), a modelled duration those of the infusions that take it (rate -2); the amount they deliver does not move. A lag time's sensitivity is taken where a dose's arrival can move both ways; at a lag of 0 it is the derivative for an increasing lag, and a record at exactly a lagged dose's arrival or an infusion's end reads the value from before that event. With method 'RK45' and with the linear models' exponential the values are the exact derivatives of the amounts as computed (the same steps). With method 'BDF' the derivatives are integrated beside the amounts under the solver's own step and Newton tests, so they are accurate to the call's tolerances, each within about atol + rtol times its own size, and are not the exact derivative of the answered amounts.
     ///
     pub fn simulate<'a>(time: impl Into<ArrayRef<'a>>) -> Simulate<'a> {
         let mut call = FunctionCall::new();
@@ -79290,6 +79291,13 @@ pub mod pharmacometrics {
         pub fn max_ss_iter(mut self, max_ss_iter: i64) -> Self {
             let call = &mut self.call;
             call.value(c"max_ss_iter", Value::Int(max_ss_iter));
+            self
+        }
+
+        /// The parameters whose sensitivities are answered: 'params' (a compartment model's), 'rate_matrix' or 'terms' (a linear model's), 'initial', 'bioavailability', 'lag', 'modeled_rate' or 'modeled_duration' (one value per compartment); None answers none (default `None`).
+        pub fn sensitivity(mut self, sensitivity: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"sensitivity", match sensitivity { Some(v) => Value::Text(v.to_owned()), None => Value::None });
             self
         }
 
@@ -79977,7 +79985,7 @@ pub mod pharmadev {
 
     /// Simulate a flow-limited whole-body PBPK model from NONMEM-style dosing and observation records.
     ///
-    /// Its outputs: `amounts` (data), `concentrations` (data), `nfev` (data), `njev` (data), `nlu` (data), `nsteps` (data), `subject` (data). Optional arguments through [`PbpkSimulate`].
+    /// Its outputs: `amounts` (data), `concentrations` (data), `nfev` (data), `njev` (data), `nlu` (data), `nsteps` (data), `subject` (data), `sensitivities` (data), `concentration_sensitivities` (data). Optional arguments through [`PbpkSimulate`].
     ///
     /// - `time`: The time of each sample or record.
     /// - `amt`: The amount of each dose record (AMT); None makes every amount 0.
@@ -80008,6 +80016,8 @@ pub mod pharmadev {
     /// - `nlu`: LU decompositions, (subjects,).
     /// - `nsteps`: Steps, (subjects,).
     /// - `subject`: The identifier of each subject, (subjects,).
+    /// - `sensitivities`: With sensitivity given: the derivative of every amount with respect to each value of the named parameter, (records, 15, values), a subject's records with respect to that subject's own values; absent otherwise. The oral dose's bioavailability and lag time are one value each; a lag time's sensitivity at a lag of 0 is the derivative for an increasing lag, and a record at exactly a lagged dose's arrival reads the value from before it.
+    /// - `concentration_sensitivities`: With sensitivity given: the derivative of every concentration with respect to each value of the named parameter, (records, 16, values); absent otherwise.
     ///
     pub fn pbpk_simulate<'a>(time: impl Into<ArrayRef<'a>>) -> PbpkSimulate<'a> {
         let mut call = FunctionCall::new();
@@ -80236,6 +80246,13 @@ pub mod pharmadev {
         pub fn max_ss_iter(mut self, max_ss_iter: i64) -> Self {
             let call = &mut self.call;
             call.value(c"max_ss_iter", Value::Int(max_ss_iter));
+            self
+        }
+
+        /// The parameter whose sensitivities are answered: 'volumes', 'flows', 'partition_coefficients', 'blood_to_plasma', 'fraction_unbound', 'hepatic_clint', 'renal_clearance', 'ka', 'vmax', 'km', 'bioavailability', 'lag' or 'initial'; None answers none (default `None`).
+        pub fn sensitivity(mut self, sensitivity: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"sensitivity", match sensitivity { Some(v) => Value::Text(v.to_owned()), None => Value::None });
             self
         }
 

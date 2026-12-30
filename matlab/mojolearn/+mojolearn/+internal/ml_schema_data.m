@@ -5556,7 +5556,7 @@ s.param_names = {'endog', 'seasonal', 'seasonal_periods', 'start_periods', 'ts_n
 s.param_types = {'array', 'str', 'int', 'int', 'int', 'float', 'str', 'str|None', 'list|tuple|None', 'int|None'};
 s.readings = {'', '', '', '', '', '', '', '', '', ''};
 s.attributes = {'level_', 'trend_', 'season_', 'sse_', 'alpha_', 'beta_', 'gamma_', 'n_iter_', 'criterion_', 'fittedvalues_', ...
-    'resid_'};
+    'resid_', 'initial_state_'};
 s.states = cell(1, 0);
 s.as_names = cell(1, 0);
 s.as_dtypes = zeros(1, 0);
@@ -5659,11 +5659,13 @@ s.dict_method = '';
 s.answer_names = cell(1, 0);
 s.answer_forms = cell(1, 0);
 s.answer_values = {};
-s.method_names = {'fit', 'predict', 'add_seasonality'};
-s.method_info = cell(1, 3);
+s.method_names = {'fit', 'predict', 'add_seasonality', 'features', 'objective_gradient'};
+s.method_info = cell(1, 5);
 s.method_info{1} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {{'holidays', 'cap', 'floor'}}, 'param_types', {{'array|list|None', 'float|array|list|None', 'float|array|list|None'}}, 'positional', {{'X', 'y', 'holidays'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{2} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {{'holidays', 'cap', 'floor'}}, 'param_types', {{'array|list|None', 'float|array|list|None', 'float|array|list|None'}}, 'positional', {{'X', 'holidays'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{3} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {{'name', 'period', 'fourier_order', 'prior_scale'}}, 'param_types', {{'str', 'float', 'int', 'float|None'}}, 'positional', {{'name', 'period', 'fourier_order', 'prior_scale'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{4} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {{'holidays'}}, 'param_types', {{'array|list|None'}}, 'positional', {{'X', 'holidays'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{5} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {{'holidays', 'cap', 'floor'}}, 'param_types', {{'array|list|None', 'float|array|list|None', 'float|array|list|None'}}, 'positional', {{'X', 'y', 'holidays'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 end
 
 function s = ml_schema_RandomForestClassifier()
@@ -6498,12 +6500,13 @@ s.dict_method = '';
 s.answer_names = cell(1, 0);
 s.answer_forms = cell(1, 0);
 s.answer_values = {};
-s.method_names = {'__call__', 'diag', 'is_stationary', 'clone_with_theta'};
-s.method_info = cell(1, 4);
+s.method_names = {'__call__', 'diag', 'hessian', 'is_stationary', 'clone_with_theta'};
+s.method_info = cell(1, 5);
 s.method_info{1} = struct('call', 'result', 'outputs', {{'K', 'K_gradient'}}, 'param_names', {{'Y', 'eval_gradient'}}, 'param_types', {{'array|None', 'bool'}}, 'positional', {{'X', 'Y', 'eval_gradient'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{2} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
-s.method_info{3} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {cell(1, 0)}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
-s.method_info{4} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {{'theta'}}, 'param_types', {{'list|float|int'}}, 'positional', {{'theta'}}, 'result_object', {cell(1, 0)}, 'rich', {struct('order', {{'theta'}}, 'alias_from', {cell(1, 0)}, 'alias_to', {cell(1, 0)}, 'array_names', {cell(1, 0)}, 'array_variadic', logical(zeros(1, 0)), 'array_optional', logical(zeros(1, 0)), 'array_dtypes', {{}}, 'arrays_named', false, 'ragged', false, 'x_dtype', '', 'out_names', {{'kernel'}}, 'out_kinds', {{'state'}}, 'out_classes', {{''}}, 'raw_fields', {cell(1, 0)}, 'held', {cell(1, 0)})}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{3} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{4} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {cell(1, 0)}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{5} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {{'theta'}}, 'param_types', {{'list|float|int'}}, 'positional', {{'theta'}}, 'result_object', {cell(1, 0)}, 'rich', {struct('order', {{'theta'}}, 'alias_from', {cell(1, 0)}, 'alias_to', {cell(1, 0)}, 'array_names', {cell(1, 0)}, 'array_variadic', logical(zeros(1, 0)), 'array_optional', logical(zeros(1, 0)), 'array_dtypes', {{}}, 'arrays_named', false, 'ragged', false, 'x_dtype', '', 'out_names', {{'kernel'}}, 'out_kinds', {{'state'}}, 'out_classes', {{''}}, 'raw_fields', {cell(1, 0)}, 'held', {cell(1, 0)})}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 end
 
 function s = ml_schema_WhiteKernel()
@@ -6535,12 +6538,13 @@ s.dict_method = '';
 s.answer_names = cell(1, 0);
 s.answer_forms = cell(1, 0);
 s.answer_values = {};
-s.method_names = {'__call__', 'diag', 'is_stationary', 'clone_with_theta'};
-s.method_info = cell(1, 4);
+s.method_names = {'__call__', 'diag', 'hessian', 'is_stationary', 'clone_with_theta'};
+s.method_info = cell(1, 5);
 s.method_info{1} = struct('call', 'result', 'outputs', {{'K', 'K_gradient'}}, 'param_names', {{'Y', 'eval_gradient'}}, 'param_types', {{'array|None', 'bool'}}, 'positional', {{'X', 'Y', 'eval_gradient'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{2} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
-s.method_info{3} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {cell(1, 0)}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
-s.method_info{4} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {{'theta'}}, 'param_types', {{'list|float|int'}}, 'positional', {{'theta'}}, 'result_object', {cell(1, 0)}, 'rich', {struct('order', {{'theta'}}, 'alias_from', {cell(1, 0)}, 'alias_to', {cell(1, 0)}, 'array_names', {cell(1, 0)}, 'array_variadic', logical(zeros(1, 0)), 'array_optional', logical(zeros(1, 0)), 'array_dtypes', {{}}, 'arrays_named', false, 'ragged', false, 'x_dtype', '', 'out_names', {{'kernel'}}, 'out_kinds', {{'state'}}, 'out_classes', {{''}}, 'raw_fields', {cell(1, 0)}, 'held', {cell(1, 0)})}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{3} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{4} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {cell(1, 0)}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{5} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {{'theta'}}, 'param_types', {{'list|float|int'}}, 'positional', {{'theta'}}, 'result_object', {cell(1, 0)}, 'rich', {struct('order', {{'theta'}}, 'alias_from', {cell(1, 0)}, 'alias_to', {cell(1, 0)}, 'array_names', {cell(1, 0)}, 'array_variadic', logical(zeros(1, 0)), 'array_optional', logical(zeros(1, 0)), 'array_dtypes', {{}}, 'arrays_named', false, 'ragged', false, 'x_dtype', '', 'out_names', {{'kernel'}}, 'out_kinds', {{'state'}}, 'out_classes', {{''}}, 'raw_fields', {cell(1, 0)}, 'held', {cell(1, 0)})}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 end
 
 function s = ml_schema_RBF()
@@ -6572,12 +6576,13 @@ s.dict_method = '';
 s.answer_names = cell(1, 0);
 s.answer_forms = cell(1, 0);
 s.answer_values = {};
-s.method_names = {'__call__', 'diag', 'is_stationary', 'clone_with_theta'};
-s.method_info = cell(1, 4);
+s.method_names = {'__call__', 'diag', 'hessian', 'is_stationary', 'clone_with_theta'};
+s.method_info = cell(1, 5);
 s.method_info{1} = struct('call', 'result', 'outputs', {{'K', 'K_gradient'}}, 'param_names', {{'Y', 'eval_gradient'}}, 'param_types', {{'array|None', 'bool'}}, 'positional', {{'X', 'Y', 'eval_gradient'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{2} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
-s.method_info{3} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {cell(1, 0)}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
-s.method_info{4} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {{'theta'}}, 'param_types', {{'list|float|int'}}, 'positional', {{'theta'}}, 'result_object', {cell(1, 0)}, 'rich', {struct('order', {{'theta'}}, 'alias_from', {cell(1, 0)}, 'alias_to', {cell(1, 0)}, 'array_names', {cell(1, 0)}, 'array_variadic', logical(zeros(1, 0)), 'array_optional', logical(zeros(1, 0)), 'array_dtypes', {{}}, 'arrays_named', false, 'ragged', false, 'x_dtype', '', 'out_names', {{'kernel'}}, 'out_kinds', {{'state'}}, 'out_classes', {{''}}, 'raw_fields', {cell(1, 0)}, 'held', {cell(1, 0)})}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{3} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{4} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {cell(1, 0)}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{5} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {{'theta'}}, 'param_types', {{'list|float|int'}}, 'positional', {{'theta'}}, 'result_object', {cell(1, 0)}, 'rich', {struct('order', {{'theta'}}, 'alias_from', {cell(1, 0)}, 'alias_to', {cell(1, 0)}, 'array_names', {cell(1, 0)}, 'array_variadic', logical(zeros(1, 0)), 'array_optional', logical(zeros(1, 0)), 'array_dtypes', {{}}, 'arrays_named', false, 'ragged', false, 'x_dtype', '', 'out_names', {{'kernel'}}, 'out_kinds', {{'state'}}, 'out_classes', {{''}}, 'raw_fields', {cell(1, 0)}, 'held', {cell(1, 0)})}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 end
 
 function s = ml_schema_Matern()
@@ -6609,12 +6614,13 @@ s.dict_method = '';
 s.answer_names = cell(1, 0);
 s.answer_forms = cell(1, 0);
 s.answer_values = {};
-s.method_names = {'__call__', 'diag', 'is_stationary', 'clone_with_theta'};
-s.method_info = cell(1, 4);
+s.method_names = {'__call__', 'diag', 'hessian', 'is_stationary', 'clone_with_theta'};
+s.method_info = cell(1, 5);
 s.method_info{1} = struct('call', 'result', 'outputs', {{'K', 'K_gradient'}}, 'param_names', {{'Y', 'eval_gradient'}}, 'param_types', {{'array|None', 'bool'}}, 'positional', {{'X', 'Y', 'eval_gradient'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{2} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
-s.method_info{3} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {cell(1, 0)}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
-s.method_info{4} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {{'theta'}}, 'param_types', {{'list|float|int'}}, 'positional', {{'theta'}}, 'result_object', {cell(1, 0)}, 'rich', {struct('order', {{'theta'}}, 'alias_from', {cell(1, 0)}, 'alias_to', {cell(1, 0)}, 'array_names', {cell(1, 0)}, 'array_variadic', logical(zeros(1, 0)), 'array_optional', logical(zeros(1, 0)), 'array_dtypes', {{}}, 'arrays_named', false, 'ragged', false, 'x_dtype', '', 'out_names', {{'kernel'}}, 'out_kinds', {{'state'}}, 'out_classes', {{''}}, 'raw_fields', {cell(1, 0)}, 'held', {cell(1, 0)})}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{3} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{4} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {cell(1, 0)}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{5} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {{'theta'}}, 'param_types', {{'list|float|int'}}, 'positional', {{'theta'}}, 'result_object', {cell(1, 0)}, 'rich', {struct('order', {{'theta'}}, 'alias_from', {cell(1, 0)}, 'alias_to', {cell(1, 0)}, 'array_names', {cell(1, 0)}, 'array_variadic', logical(zeros(1, 0)), 'array_optional', logical(zeros(1, 0)), 'array_dtypes', {{}}, 'arrays_named', false, 'ragged', false, 'x_dtype', '', 'out_names', {{'kernel'}}, 'out_kinds', {{'state'}}, 'out_classes', {{''}}, 'raw_fields', {cell(1, 0)}, 'held', {cell(1, 0)})}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 end
 
 function s = ml_schema_TanimotoKernel()
@@ -6646,12 +6652,13 @@ s.dict_method = '';
 s.answer_names = cell(1, 0);
 s.answer_forms = cell(1, 0);
 s.answer_values = {};
-s.method_names = {'__call__', 'diag', 'is_stationary', 'clone_with_theta'};
-s.method_info = cell(1, 4);
+s.method_names = {'__call__', 'diag', 'hessian', 'is_stationary', 'clone_with_theta'};
+s.method_info = cell(1, 5);
 s.method_info{1} = struct('call', 'result', 'outputs', {{'K', 'K_gradient'}}, 'param_names', {{'Y', 'eval_gradient'}}, 'param_types', {{'array|None', 'bool'}}, 'positional', {{'X', 'Y', 'eval_gradient'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{2} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
-s.method_info{3} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {cell(1, 0)}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
-s.method_info{4} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {{'theta'}}, 'param_types', {{'list|float|int'}}, 'positional', {{'theta'}}, 'result_object', {cell(1, 0)}, 'rich', {struct('order', {{'theta'}}, 'alias_from', {cell(1, 0)}, 'alias_to', {cell(1, 0)}, 'array_names', {cell(1, 0)}, 'array_variadic', logical(zeros(1, 0)), 'array_optional', logical(zeros(1, 0)), 'array_dtypes', {{}}, 'arrays_named', false, 'ragged', false, 'x_dtype', '', 'out_names', {{'kernel'}}, 'out_kinds', {{'state'}}, 'out_classes', {{''}}, 'raw_fields', {cell(1, 0)}, 'held', {cell(1, 0)})}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{3} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{4} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {cell(1, 0)}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{5} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {{'theta'}}, 'param_types', {{'list|float|int'}}, 'positional', {{'theta'}}, 'result_object', {cell(1, 0)}, 'rich', {struct('order', {{'theta'}}, 'alias_from', {cell(1, 0)}, 'alias_to', {cell(1, 0)}, 'array_names', {cell(1, 0)}, 'array_variadic', logical(zeros(1, 0)), 'array_optional', logical(zeros(1, 0)), 'array_dtypes', {{}}, 'arrays_named', false, 'ragged', false, 'x_dtype', '', 'out_names', {{'kernel'}}, 'out_kinds', {{'state'}}, 'out_classes', {{''}}, 'raw_fields', {cell(1, 0)}, 'held', {cell(1, 0)})}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 end
 
 function s = ml_schema_MinMaxKernel()
@@ -6683,12 +6690,13 @@ s.dict_method = '';
 s.answer_names = cell(1, 0);
 s.answer_forms = cell(1, 0);
 s.answer_values = {};
-s.method_names = {'__call__', 'diag', 'is_stationary', 'clone_with_theta'};
-s.method_info = cell(1, 4);
+s.method_names = {'__call__', 'diag', 'hessian', 'is_stationary', 'clone_with_theta'};
+s.method_info = cell(1, 5);
 s.method_info{1} = struct('call', 'result', 'outputs', {{'K', 'K_gradient'}}, 'param_names', {{'Y', 'eval_gradient'}}, 'param_types', {{'array|None', 'bool'}}, 'positional', {{'X', 'Y', 'eval_gradient'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{2} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
-s.method_info{3} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {cell(1, 0)}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
-s.method_info{4} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {{'theta'}}, 'param_types', {{'list|float|int'}}, 'positional', {{'theta'}}, 'result_object', {cell(1, 0)}, 'rich', {struct('order', {{'theta'}}, 'alias_from', {cell(1, 0)}, 'alias_to', {cell(1, 0)}, 'array_names', {cell(1, 0)}, 'array_variadic', logical(zeros(1, 0)), 'array_optional', logical(zeros(1, 0)), 'array_dtypes', {{}}, 'arrays_named', false, 'ragged', false, 'x_dtype', '', 'out_names', {{'kernel'}}, 'out_kinds', {{'state'}}, 'out_classes', {{''}}, 'raw_fields', {cell(1, 0)}, 'held', {cell(1, 0)})}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{3} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{4} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {cell(1, 0)}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{5} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {{'theta'}}, 'param_types', {{'list|float|int'}}, 'positional', {{'theta'}}, 'result_object', {cell(1, 0)}, 'rich', {struct('order', {{'theta'}}, 'alias_from', {cell(1, 0)}, 'alias_to', {cell(1, 0)}, 'array_names', {cell(1, 0)}, 'array_variadic', logical(zeros(1, 0)), 'array_optional', logical(zeros(1, 0)), 'array_dtypes', {{}}, 'arrays_named', false, 'ragged', false, 'x_dtype', '', 'out_names', {{'kernel'}}, 'out_kinds', {{'state'}}, 'out_classes', {{''}}, 'raw_fields', {cell(1, 0)}, 'held', {cell(1, 0)})}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 end
 
 function s = ml_schema_Sum()
@@ -6720,12 +6728,13 @@ s.dict_method = '';
 s.answer_names = cell(1, 0);
 s.answer_forms = cell(1, 0);
 s.answer_values = {};
-s.method_names = {'__call__', 'diag', 'is_stationary', 'clone_with_theta'};
-s.method_info = cell(1, 4);
+s.method_names = {'__call__', 'diag', 'hessian', 'is_stationary', 'clone_with_theta'};
+s.method_info = cell(1, 5);
 s.method_info{1} = struct('call', 'result', 'outputs', {{'K', 'K_gradient'}}, 'param_names', {{'Y', 'eval_gradient'}}, 'param_types', {{'array|None', 'bool'}}, 'positional', {{'X', 'Y', 'eval_gradient'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{2} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
-s.method_info{3} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {cell(1, 0)}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
-s.method_info{4} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {{'theta'}}, 'param_types', {{'list|float|int'}}, 'positional', {{'theta'}}, 'result_object', {cell(1, 0)}, 'rich', {struct('order', {{'theta'}}, 'alias_from', {cell(1, 0)}, 'alias_to', {cell(1, 0)}, 'array_names', {cell(1, 0)}, 'array_variadic', logical(zeros(1, 0)), 'array_optional', logical(zeros(1, 0)), 'array_dtypes', {{}}, 'arrays_named', false, 'ragged', false, 'x_dtype', '', 'out_names', {{'kernel'}}, 'out_kinds', {{'state'}}, 'out_classes', {{''}}, 'raw_fields', {cell(1, 0)}, 'held', {cell(1, 0)})}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{3} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{4} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {cell(1, 0)}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{5} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {{'theta'}}, 'param_types', {{'list|float|int'}}, 'positional', {{'theta'}}, 'result_object', {cell(1, 0)}, 'rich', {struct('order', {{'theta'}}, 'alias_from', {cell(1, 0)}, 'alias_to', {cell(1, 0)}, 'array_names', {cell(1, 0)}, 'array_variadic', logical(zeros(1, 0)), 'array_optional', logical(zeros(1, 0)), 'array_dtypes', {{}}, 'arrays_named', false, 'ragged', false, 'x_dtype', '', 'out_names', {{'kernel'}}, 'out_kinds', {{'state'}}, 'out_classes', {{''}}, 'raw_fields', {cell(1, 0)}, 'held', {cell(1, 0)})}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 end
 
 function s = ml_schema_Product()
@@ -6757,12 +6766,13 @@ s.dict_method = '';
 s.answer_names = cell(1, 0);
 s.answer_forms = cell(1, 0);
 s.answer_values = {};
-s.method_names = {'__call__', 'diag', 'is_stationary', 'clone_with_theta'};
-s.method_info = cell(1, 4);
+s.method_names = {'__call__', 'diag', 'hessian', 'is_stationary', 'clone_with_theta'};
+s.method_info = cell(1, 5);
 s.method_info{1} = struct('call', 'result', 'outputs', {{'K', 'K_gradient'}}, 'param_names', {{'Y', 'eval_gradient'}}, 'param_types', {{'array|None', 'bool'}}, 'positional', {{'X', 'Y', 'eval_gradient'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{2} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
-s.method_info{3} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {cell(1, 0)}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
-s.method_info{4} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {{'theta'}}, 'param_types', {{'list|float|int'}}, 'positional', {{'theta'}}, 'result_object', {cell(1, 0)}, 'rich', {struct('order', {{'theta'}}, 'alias_from', {cell(1, 0)}, 'alias_to', {cell(1, 0)}, 'array_names', {cell(1, 0)}, 'array_variadic', logical(zeros(1, 0)), 'array_optional', logical(zeros(1, 0)), 'array_dtypes', {{}}, 'arrays_named', false, 'ragged', false, 'x_dtype', '', 'out_names', {{'kernel'}}, 'out_kinds', {{'state'}}, 'out_classes', {{''}}, 'raw_fields', {cell(1, 0)}, 'held', {cell(1, 0)})}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{3} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{4} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {cell(1, 0)}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{5} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {{'theta'}}, 'param_types', {{'list|float|int'}}, 'positional', {{'theta'}}, 'result_object', {cell(1, 0)}, 'rich', {struct('order', {{'theta'}}, 'alias_from', {cell(1, 0)}, 'alias_to', {cell(1, 0)}, 'array_names', {cell(1, 0)}, 'array_variadic', logical(zeros(1, 0)), 'array_optional', logical(zeros(1, 0)), 'array_dtypes', {{}}, 'arrays_named', false, 'ragged', false, 'x_dtype', '', 'out_names', {{'kernel'}}, 'out_kinds', {{'state'}}, 'out_classes', {{''}}, 'raw_fields', {cell(1, 0)}, 'held', {cell(1, 0)})}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 end
 
 function s = ml_schema_PageRank()
@@ -8969,7 +8979,7 @@ s.param_types = {'array|list|None', 'array|list|None', 'array|list|None', 'array
 s.readings = {'', '', '', '', 'hook', 'hook', '', '', '', '', '', '', '', ''};
 s.attributes = {'params', 'bse', 'tvalues', 'pvalues', 'cov_params_default', 'cov_robust', 'cov_naive', 'cov_robust_bc', ...
     'cov_type', 'scale', 'dep_params', 'vcomp_coeff', 'fittedvalues', 'resid', 'converged', 'n_iter', 'score_norm', ...
-    'nobs', 'n_groups', 'groups_', 'family_code_', 'model'};
+    'nobs', 'n_groups', 'groups_', 'family_code_', 'score_jacobian', 'score_residual', 'dep_params_held', 'model'};
 s.states = {'model'};
 s.as_names = {'converged', 'n_iter', 'nobs', 'n_groups', 'family_code_'};
 s.as_dtypes = [-2, 3, 3, 3, 3];
@@ -9012,7 +9022,8 @@ s.param_types = {'array|list|None', 'array|list|None', 'array|list|None', 'array
 s.readings = {'', '', '', '', '', '', '', ''};
 s.attributes = {'fe_params', 'params', 'bse_fe', 'bse_re', 'bse', 'tvalues', 'pvalues', 'cov_params_default', 'cov_re', ...
     'vcomp', 'scale', 'random_effects', 'groups_', 'fittedvalues', 'resid', 'llf', 'aic', 'bic', 'method', 'reml', ...
-    'converged', 'n_iter', 'n_eval', 'theta_', 'k_fe', 'k_re', 'nobs', 'n_groups', 'family_code_', 'model'};
+    'converged', 'n_iter', 'n_eval', 'theta_', 'objective_gradient', 'k_fe', 'k_re', 'nobs', 'n_groups', ...
+    'family_code_', 'model'};
 s.states = {'model'};
 s.as_names = {'reml', 'converged', 'n_iter', 'n_eval', 'k_fe', 'k_re', 'nobs', 'n_groups', 'family_code_'};
 s.as_dtypes = [-2, -2, 3, 3, 3, 3, 3, 3, 3];
@@ -9054,7 +9065,8 @@ s.param_types = {'array|list|None', 'array|list|None', 'array|list|None', 'array
 s.readings = {'', '', '', '', 'hook', '', ''};
 s.attributes = {'fe_params', 'params', 'bse_fe', 'bse', 'tvalues', 'pvalues', 'cov_params_default', 'cov_re', 'random_effects', ...
     'groups_', 'fittedvalues', 'resid', 'llf', 'aic', 'bic', 'deviance', 'approximation', 'converged', 'n_iter', ...
-    'n_eval', 'theta_', 'k_fe', 'k_re', 'nobs', 'n_groups', 'family_code_', 'model'};
+    'n_eval', 'theta_', 'objective_gradient', 'objective_hessian', 'k_fe', 'k_re', 'nobs', 'n_groups', ...
+    'family_code_', 'model'};
 s.states = {'model'};
 s.as_names = {'converged', 'n_iter', 'n_eval', 'k_fe', 'k_re', 'nobs', 'n_groups', 'family_code_'};
 s.as_dtypes = [-2, 3, 3, 3, 3, 3, 3, 3];
@@ -10039,9 +10051,9 @@ s.param_types = {'str', 'str', 'list|array|float|None', 'list|array|None', 'list
 s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ...
     '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
 s.attributes = {'theta_', 'theta_se_', 'covariate_theta_', 'covariate_theta_se_', 'omega_', 'phi_', 'omega_se_', 'sigma_', ...
-    'sigma_se_', 'covariance_', 'correlation_', 'covariance_eigenvalues_', 'gradient_', 'eta_shrinkage_', ...
-    'eta_shrinkage_vr_', 'ebv_shrinkage_', 'ebv_shrinkage_vr_', 'eta_', 'subject_ids_', 'pred_', 'ipred_', ...
-    'iwres_', 'cwres_', 'covariance_lin_', 'se_lin_', 'cond_mean_eta_', 'cond_var_eta_', 'history_', ...
+    'sigma_se_', 'covariance_', 'correlation_', 'ofv_hessian_inverse_', 'covariance_eigenvalues_', 'gradient_', ...
+    'eta_shrinkage_', 'eta_shrinkage_vr_', 'ebv_shrinkage_', 'ebv_shrinkage_vr_', 'eta_', 'subject_ids_', 'pred_', ...
+    'ipred_', 'iwres_', 'cwres_', 'covariance_lin_', 'se_lin_', 'cond_mean_eta_', 'cond_var_eta_', 'history_', ...
     'covariance_message_', 'covariance_ok_', 'condition_number_', 'ofv_', 'loglik_', 'aic_', 'bic_', 'n_iter_', ...
     'n_evaluations_', 'converged_', 'n_subjects_', 'n_observations_', 'eps_shrinkage_', 'eps_shrinkage_vr_', ...
     'loglik_is_', 'loglik_lin_', 'ofv_lin_', 'covariance_lin_ok_', 'nm_theta_', 'nm_theta_se_', 'nm_omega_', ...
@@ -20856,12 +20868,13 @@ s.dict_method = '';
 s.answer_names = cell(1, 0);
 s.answer_forms = cell(1, 0);
 s.answer_values = {};
-s.method_names = {'__call__', 'diag', 'is_stationary', 'clone_with_theta'};
-s.method_info = cell(1, 4);
+s.method_names = {'__call__', 'diag', 'hessian', 'is_stationary', 'clone_with_theta'};
+s.method_info = cell(1, 5);
 s.method_info{1} = struct('call', 'result', 'outputs', {{'K', 'K_gradient'}}, 'param_names', {{'Y', 'eval_gradient'}}, 'param_types', {{'array|None', 'bool'}}, 'positional', {{'X', 'Y', 'eval_gradient'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{2} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
-s.method_info{3} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {cell(1, 0)}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
-s.method_info{4} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {{'theta'}}, 'param_types', {{'list|float|int'}}, 'positional', {{'theta'}}, 'result_object', {cell(1, 0)}, 'rich', {struct('order', {{'theta'}}, 'alias_from', {cell(1, 0)}, 'alias_to', {cell(1, 0)}, 'array_names', {cell(1, 0)}, 'array_variadic', logical(zeros(1, 0)), 'array_optional', logical(zeros(1, 0)), 'array_dtypes', {{}}, 'arrays_named', false, 'ragged', false, 'x_dtype', '', 'out_names', {{'kernel'}}, 'out_kinds', {{'state'}}, 'out_classes', {{''}}, 'raw_fields', {cell(1, 0)}, 'held', {cell(1, 0)})}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{3} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{4} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {cell(1, 0)}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{5} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {{'theta'}}, 'param_types', {{'list|float|int'}}, 'positional', {{'theta'}}, 'result_object', {cell(1, 0)}, 'rich', {struct('order', {{'theta'}}, 'alias_from', {cell(1, 0)}, 'alias_to', {cell(1, 0)}, 'array_names', {cell(1, 0)}, 'array_variadic', logical(zeros(1, 0)), 'array_optional', logical(zeros(1, 0)), 'array_dtypes', {{}}, 'arrays_named', false, 'ragged', false, 'x_dtype', '', 'out_names', {{'kernel'}}, 'out_kinds', {{'state'}}, 'out_classes', {{''}}, 'raw_fields', {cell(1, 0)}, 'held', {cell(1, 0)})}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 end
 
 function s = ml_schema_ExtraTreeClassifier()
@@ -21074,12 +21087,13 @@ s.dict_method = '';
 s.answer_names = cell(1, 0);
 s.answer_forms = cell(1, 0);
 s.answer_values = {};
-s.method_names = {'__call__', 'diag', 'is_stationary', 'clone_with_theta'};
-s.method_info = cell(1, 4);
+s.method_names = {'__call__', 'diag', 'hessian', 'is_stationary', 'clone_with_theta'};
+s.method_info = cell(1, 5);
 s.method_info{1} = struct('call', 'result', 'outputs', {{'K', 'K_gradient'}}, 'param_names', {{'Y', 'eval_gradient'}}, 'param_types', {{'array|None', 'bool'}}, 'positional', {{'X', 'Y', 'eval_gradient'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{2} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
-s.method_info{3} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {cell(1, 0)}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
-s.method_info{4} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {{'theta'}}, 'param_types', {{'list|float|int'}}, 'positional', {{'theta'}}, 'result_object', {cell(1, 0)}, 'rich', {struct('order', {{'theta'}}, 'alias_from', {cell(1, 0)}, 'alias_to', {cell(1, 0)}, 'array_names', {cell(1, 0)}, 'array_variadic', logical(zeros(1, 0)), 'array_optional', logical(zeros(1, 0)), 'array_dtypes', {{}}, 'arrays_named', false, 'ragged', false, 'x_dtype', '', 'out_names', {{'kernel'}}, 'out_kinds', {{'state'}}, 'out_classes', {{''}}, 'raw_fields', {cell(1, 0)}, 'held', {cell(1, 0)})}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{3} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{4} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {cell(1, 0)}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{5} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {{'theta'}}, 'param_types', {{'list|float|int'}}, 'positional', {{'theta'}}, 'result_object', {cell(1, 0)}, 'rich', {struct('order', {{'theta'}}, 'alias_from', {cell(1, 0)}, 'alias_to', {cell(1, 0)}, 'array_names', {cell(1, 0)}, 'array_variadic', logical(zeros(1, 0)), 'array_optional', logical(zeros(1, 0)), 'array_dtypes', {{}}, 'arrays_named', false, 'ragged', false, 'x_dtype', '', 'out_names', {{'kernel'}}, 'out_kinds', {{'state'}}, 'out_classes', {{''}}, 'raw_fields', {cell(1, 0)}, 'held', {cell(1, 0)})}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 end
 
 function s = ml_schema_ExpSineSquared()
@@ -21111,12 +21125,13 @@ s.dict_method = '';
 s.answer_names = cell(1, 0);
 s.answer_forms = cell(1, 0);
 s.answer_values = {};
-s.method_names = {'__call__', 'diag', 'is_stationary', 'clone_with_theta'};
-s.method_info = cell(1, 4);
+s.method_names = {'__call__', 'diag', 'hessian', 'is_stationary', 'clone_with_theta'};
+s.method_info = cell(1, 5);
 s.method_info{1} = struct('call', 'result', 'outputs', {{'K', 'K_gradient'}}, 'param_names', {{'Y', 'eval_gradient'}}, 'param_types', {{'array|None', 'bool'}}, 'positional', {{'X', 'Y', 'eval_gradient'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{2} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
-s.method_info{3} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {cell(1, 0)}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
-s.method_info{4} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {{'theta'}}, 'param_types', {{'list|float|int'}}, 'positional', {{'theta'}}, 'result_object', {cell(1, 0)}, 'rich', {struct('order', {{'theta'}}, 'alias_from', {cell(1, 0)}, 'alias_to', {cell(1, 0)}, 'array_names', {cell(1, 0)}, 'array_variadic', logical(zeros(1, 0)), 'array_optional', logical(zeros(1, 0)), 'array_dtypes', {{}}, 'arrays_named', false, 'ragged', false, 'x_dtype', '', 'out_names', {{'kernel'}}, 'out_kinds', {{'state'}}, 'out_classes', {{''}}, 'raw_fields', {cell(1, 0)}, 'held', {cell(1, 0)})}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{3} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{4} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {cell(1, 0)}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{5} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {{'theta'}}, 'param_types', {{'list|float|int'}}, 'positional', {{'theta'}}, 'result_object', {cell(1, 0)}, 'rich', {struct('order', {{'theta'}}, 'alias_from', {cell(1, 0)}, 'alias_to', {cell(1, 0)}, 'array_names', {cell(1, 0)}, 'array_variadic', logical(zeros(1, 0)), 'array_optional', logical(zeros(1, 0)), 'array_dtypes', {{}}, 'arrays_named', false, 'ragged', false, 'x_dtype', '', 'out_names', {{'kernel'}}, 'out_kinds', {{'state'}}, 'out_classes', {{''}}, 'raw_fields', {cell(1, 0)}, 'held', {cell(1, 0)})}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 end
 
 function s = ml_schema_DotProduct()
@@ -21148,12 +21163,13 @@ s.dict_method = '';
 s.answer_names = cell(1, 0);
 s.answer_forms = cell(1, 0);
 s.answer_values = {};
-s.method_names = {'__call__', 'diag', 'is_stationary', 'clone_with_theta'};
-s.method_info = cell(1, 4);
+s.method_names = {'__call__', 'diag', 'hessian', 'is_stationary', 'clone_with_theta'};
+s.method_info = cell(1, 5);
 s.method_info{1} = struct('call', 'result', 'outputs', {{'K', 'K_gradient'}}, 'param_names', {{'Y', 'eval_gradient'}}, 'param_types', {{'array|None', 'bool'}}, 'positional', {{'X', 'Y', 'eval_gradient'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{2} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
-s.method_info{3} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {cell(1, 0)}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
-s.method_info{4} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {{'theta'}}, 'param_types', {{'list|float|int'}}, 'positional', {{'theta'}}, 'result_object', {cell(1, 0)}, 'rich', {struct('order', {{'theta'}}, 'alias_from', {cell(1, 0)}, 'alias_to', {cell(1, 0)}, 'array_names', {cell(1, 0)}, 'array_variadic', logical(zeros(1, 0)), 'array_optional', logical(zeros(1, 0)), 'array_dtypes', {{}}, 'arrays_named', false, 'ragged', false, 'x_dtype', '', 'out_names', {{'kernel'}}, 'out_kinds', {{'state'}}, 'out_classes', {{''}}, 'raw_fields', {cell(1, 0)}, 'held', {cell(1, 0)})}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{3} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{4} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {cell(1, 0)}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{5} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {{'theta'}}, 'param_types', {{'list|float|int'}}, 'positional', {{'theta'}}, 'result_object', {cell(1, 0)}, 'rich', {struct('order', {{'theta'}}, 'alias_from', {cell(1, 0)}, 'alias_to', {cell(1, 0)}, 'array_names', {cell(1, 0)}, 'array_variadic', logical(zeros(1, 0)), 'array_optional', logical(zeros(1, 0)), 'array_dtypes', {{}}, 'arrays_named', false, 'ragged', false, 'x_dtype', '', 'out_names', {{'kernel'}}, 'out_kinds', {{'state'}}, 'out_classes', {{''}}, 'raw_fields', {cell(1, 0)}, 'held', {cell(1, 0)})}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 end
 
 function s = ml_schema_PairwiseKernel()
@@ -21185,12 +21201,13 @@ s.dict_method = '';
 s.answer_names = cell(1, 0);
 s.answer_forms = cell(1, 0);
 s.answer_values = {};
-s.method_names = {'__call__', 'diag', 'is_stationary', 'clone_with_theta'};
-s.method_info = cell(1, 4);
+s.method_names = {'__call__', 'diag', 'hessian', 'is_stationary', 'clone_with_theta'};
+s.method_info = cell(1, 5);
 s.method_info{1} = struct('call', 'result', 'outputs', {{'K', 'K_gradient'}}, 'param_names', {{'Y', 'eval_gradient'}}, 'param_types', {{'array|None', 'bool'}}, 'positional', {{'X', 'Y', 'eval_gradient'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{2} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
-s.method_info{3} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {cell(1, 0)}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
-s.method_info{4} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {{'theta'}}, 'param_types', {{'list|float|int'}}, 'positional', {{'theta'}}, 'result_object', {cell(1, 0)}, 'rich', {struct('order', {{'theta'}}, 'alias_from', {cell(1, 0)}, 'alias_to', {cell(1, 0)}, 'array_names', {cell(1, 0)}, 'array_variadic', logical(zeros(1, 0)), 'array_optional', logical(zeros(1, 0)), 'array_dtypes', {{}}, 'arrays_named', false, 'ragged', false, 'x_dtype', '', 'out_names', {{'kernel'}}, 'out_kinds', {{'state'}}, 'out_classes', {{''}}, 'raw_fields', {cell(1, 0)}, 'held', {cell(1, 0)})}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{3} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{4} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {cell(1, 0)}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{5} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {{'theta'}}, 'param_types', {{'list|float|int'}}, 'positional', {{'theta'}}, 'result_object', {cell(1, 0)}, 'rich', {struct('order', {{'theta'}}, 'alias_from', {cell(1, 0)}, 'alias_to', {cell(1, 0)}, 'array_names', {cell(1, 0)}, 'array_variadic', logical(zeros(1, 0)), 'array_optional', logical(zeros(1, 0)), 'array_dtypes', {{}}, 'arrays_named', false, 'ragged', false, 'x_dtype', '', 'out_names', {{'kernel'}}, 'out_kinds', {{'state'}}, 'out_classes', {{''}}, 'raw_fields', {cell(1, 0)}, 'held', {cell(1, 0)})}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 end
 
 function s = ml_schema_Exponentiation()
@@ -21222,12 +21239,13 @@ s.dict_method = '';
 s.answer_names = cell(1, 0);
 s.answer_forms = cell(1, 0);
 s.answer_values = {};
-s.method_names = {'__call__', 'diag', 'is_stationary', 'clone_with_theta'};
-s.method_info = cell(1, 4);
+s.method_names = {'__call__', 'diag', 'hessian', 'is_stationary', 'clone_with_theta'};
+s.method_info = cell(1, 5);
 s.method_info{1} = struct('call', 'result', 'outputs', {{'K', 'K_gradient'}}, 'param_names', {{'Y', 'eval_gradient'}}, 'param_types', {{'array|None', 'bool'}}, 'positional', {{'X', 'Y', 'eval_gradient'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{2} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
-s.method_info{3} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {cell(1, 0)}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
-s.method_info{4} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {{'theta'}}, 'param_types', {{'list|float|int'}}, 'positional', {{'theta'}}, 'result_object', {cell(1, 0)}, 'rich', {struct('order', {{'theta'}}, 'alias_from', {cell(1, 0)}, 'alias_to', {cell(1, 0)}, 'array_names', {cell(1, 0)}, 'array_variadic', logical(zeros(1, 0)), 'array_optional', logical(zeros(1, 0)), 'array_dtypes', {{}}, 'arrays_named', false, 'ragged', false, 'x_dtype', '', 'out_names', {{'kernel'}}, 'out_kinds', {{'state'}}, 'out_classes', {{''}}, 'raw_fields', {cell(1, 0)}, 'held', {cell(1, 0)})}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{3} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{4} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {cell(1, 0)}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{5} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {{'theta'}}, 'param_types', {{'list|float|int'}}, 'positional', {{'theta'}}, 'result_object', {cell(1, 0)}, 'rich', {struct('order', {{'theta'}}, 'alias_from', {cell(1, 0)}, 'alias_to', {cell(1, 0)}, 'array_names', {cell(1, 0)}, 'array_variadic', logical(zeros(1, 0)), 'array_optional', logical(zeros(1, 0)), 'array_dtypes', {{}}, 'arrays_named', false, 'ragged', false, 'x_dtype', '', 'out_names', {{'kernel'}}, 'out_kinds', {{'state'}}, 'out_classes', {{''}}, 'raw_fields', {cell(1, 0)}, 'held', {cell(1, 0)})}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 end
 
 function s = ml_schema_GraphicalLasso()

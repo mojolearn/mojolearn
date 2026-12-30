@@ -36626,11 +36626,11 @@ def spectral_burgers(u0, *, viscosity, dt, steps, length=_FD_F_pde_spectral_burg
     """
     return _function_call(_F_pde_spectral_burgers, (('u0', u0),), (('viscosity', viscosity, _REQUIRED), ('dt', dt, _REQUIRED), ('steps', steps, _REQUIRED), ('length', length, _FD_F_pde_spectral_burgers[0]), ('device', device, _FD_F_pde_spectral_burgers[1])))
 
-_F_pharmacometrics_simulate = _Function('pharmacometrics.simulate', {}, result_object=True)
-_FD_F_pharmacometrics_simulate = ('linear', 'iv', (), None, 0.001, 1e-06, _INF, None, True, 100000, 1e-06, 1e-09, 1000, None, None)
+_F_pharmacometrics_simulate = _Function('pharmacometrics.simulate', {}, result_object=True, omits=('sensitivities',), forms={'sensitivities': {'optional': True}})
+_FD_F_pharmacometrics_simulate = ('linear', 'iv', (), None, 0.001, 1e-06, _INF, None, True, 100000, 1e-06, 1e-09, 1000, None, None, None)
 
 
-def simulate(time, amt=None, *, id=None, evid=None, cmt=None, rate=None, ii=None, ss=None, addl=None, model=_FD_F_pharmacometrics_simulate[0], route=_FD_F_pharmacometrics_simulate[1], params=None, rate_matrix=None, terms=_FD_F_pharmacometrics_simulate[2], method=_FD_F_pharmacometrics_simulate[3], bioavailability=None, lag=None, modeled_rate=None, modeled_duration=None, initial=None, rtol=_FD_F_pharmacometrics_simulate[4], atol=_FD_F_pharmacometrics_simulate[5], max_step=_FD_F_pharmacometrics_simulate[6], first_step=_FD_F_pharmacometrics_simulate[7], dense_output=_FD_F_pharmacometrics_simulate[8], max_steps=_FD_F_pharmacometrics_simulate[9], ss_rtol=_FD_F_pharmacometrics_simulate[10], ss_atol=_FD_F_pharmacometrics_simulate[11], max_ss_iter=_FD_F_pharmacometrics_simulate[12], numeric_mode=_FD_F_pharmacometrics_simulate[13], device=_FD_F_pharmacometrics_simulate[14]):
+def simulate(time, amt=None, *, id=None, evid=None, cmt=None, rate=None, ii=None, ss=None, addl=None, model=_FD_F_pharmacometrics_simulate[0], route=_FD_F_pharmacometrics_simulate[1], params=None, rate_matrix=None, terms=_FD_F_pharmacometrics_simulate[2], method=_FD_F_pharmacometrics_simulate[3], bioavailability=None, lag=None, modeled_rate=None, modeled_duration=None, initial=None, rtol=_FD_F_pharmacometrics_simulate[4], atol=_FD_F_pharmacometrics_simulate[5], max_step=_FD_F_pharmacometrics_simulate[6], first_step=_FD_F_pharmacometrics_simulate[7], dense_output=_FD_F_pharmacometrics_simulate[8], max_steps=_FD_F_pharmacometrics_simulate[9], ss_rtol=_FD_F_pharmacometrics_simulate[10], ss_atol=_FD_F_pharmacometrics_simulate[11], max_ss_iter=_FD_F_pharmacometrics_simulate[12], sensitivity=_FD_F_pharmacometrics_simulate[13], numeric_mode=_FD_F_pharmacometrics_simulate[14], device=_FD_F_pharmacometrics_simulate[15]):
     """Simulate compartment amounts from NONMEM-style dosing and observation records.
 
     Parameters
@@ -36699,6 +36699,10 @@ def simulate(time, amt=None, *, id=None, evid=None, cmt=None, rate=None, ii=None
         Steady-state absolute tolerance.
     max_ss_iter : int, default=1000
         The most dosing intervals to reach steady state, positive.
+    sensitivity : str or None, default=None
+        The parameters whose sensitivities are answered: 'params' (a compartment model's), 'rate_matrix' or 'terms'
+        (a linear model's), 'initial', 'bioavailability', 'lag', 'modeled_rate' or 'modeled_duration' (one value per
+        compartment); None answers none.
     numeric_mode : str or None, default=None
         Numeric mode of this call: None or this library's own.
     device : str or None, default=None
@@ -36706,7 +36710,7 @@ def simulate(time, amt=None, *, id=None, evid=None, cmt=None, rate=None, ii=None
 
     Returns
     -------
-    one result object with the attributes amounts, subject_starts, nfev, njev, nlu, nsteps
+    one result object with the attributes amounts, subject_starts, nfev, njev, nlu, nsteps, sensitivities
     amounts : F32
         The amounts, (records, states).
     subject_starts : I32
@@ -36719,8 +36723,24 @@ def simulate(time, amt=None, *, id=None, evid=None, cmt=None, rate=None, ii=None
         LU factorizations per subject, (subjects,).
     nsteps : I32
         Accepted steps per subject, (subjects,).
+    sensitivities : F32
+        With sensitivity given: the derivative of every amount with respect to each of the named parameters,
+        (records, states, parameters), a subject's records with respect to that subject's own values; absent
+        otherwise. The parameters are counted as the caller gave them: params in its order, rate_matrix row by row,
+        the terms' values one term after another, the initial amounts, bioavailabilities, lag times, modelled rates
+        and modelled durations by compartment. A bioavailability's sensitivity follows what it scales: a bolus's
+        amount, the duration of an infusion given by its rate, the rate of an infusion given by its duration. A
+        modelled rate moves the rate and the duration of the infusions that take it (rate -1), a modelled duration
+        those of the infusions that take it (rate -2); the amount they deliver does not move. A lag time's
+        sensitivity is taken where a dose's arrival can move both ways; at a lag of 0 it is the derivative for an
+        increasing lag, and a record at exactly a lagged dose's arrival or an infusion's end reads the value from
+        before that event. With method 'RK45' and with the linear models' exponential the values are the exact
+        derivatives of the amounts as computed (the same steps). With method 'BDF' the derivatives are integrated
+        beside the amounts under the solver's own step and Newton tests, so they are accurate to the call's
+        tolerances, each within about atol + rtol times its own size, and are not the exact derivative of the
+        answered amounts.
     """
-    return _function_call(_F_pharmacometrics_simulate, (('time', time), ('amt', amt), ('id', id), ('evid', evid), ('cmt', cmt), ('rate', rate), ('ii', ii), ('ss', ss), ('addl', addl), ('params', params), ('rate_matrix', rate_matrix), ('bioavailability', bioavailability), ('lag', lag), ('modeled_rate', modeled_rate), ('modeled_duration', modeled_duration), ('initial', initial)), (('model', model, _FD_F_pharmacometrics_simulate[0]), ('route', route, _FD_F_pharmacometrics_simulate[1]), ('terms', terms, _FD_F_pharmacometrics_simulate[2]), ('method', method, _FD_F_pharmacometrics_simulate[3]), ('rtol', rtol, _FD_F_pharmacometrics_simulate[4]), ('atol', atol, _FD_F_pharmacometrics_simulate[5]), ('max_step', max_step, _FD_F_pharmacometrics_simulate[6]), ('first_step', first_step, _FD_F_pharmacometrics_simulate[7]), ('dense_output', dense_output, _FD_F_pharmacometrics_simulate[8]), ('max_steps', max_steps, _FD_F_pharmacometrics_simulate[9]), ('ss_rtol', ss_rtol, _FD_F_pharmacometrics_simulate[10]), ('ss_atol', ss_atol, _FD_F_pharmacometrics_simulate[11]), ('max_ss_iter', max_ss_iter, _FD_F_pharmacometrics_simulate[12]), ('numeric_mode', numeric_mode, _FD_F_pharmacometrics_simulate[13]), ('device', device, _FD_F_pharmacometrics_simulate[14])))
+    return _function_call(_F_pharmacometrics_simulate, (('time', time), ('amt', amt), ('id', id), ('evid', evid), ('cmt', cmt), ('rate', rate), ('ii', ii), ('ss', ss), ('addl', addl), ('params', params), ('rate_matrix', rate_matrix), ('bioavailability', bioavailability), ('lag', lag), ('modeled_rate', modeled_rate), ('modeled_duration', modeled_duration), ('initial', initial)), (('model', model, _FD_F_pharmacometrics_simulate[0]), ('route', route, _FD_F_pharmacometrics_simulate[1]), ('terms', terms, _FD_F_pharmacometrics_simulate[2]), ('method', method, _FD_F_pharmacometrics_simulate[3]), ('rtol', rtol, _FD_F_pharmacometrics_simulate[4]), ('atol', atol, _FD_F_pharmacometrics_simulate[5]), ('max_step', max_step, _FD_F_pharmacometrics_simulate[6]), ('first_step', first_step, _FD_F_pharmacometrics_simulate[7]), ('dense_output', dense_output, _FD_F_pharmacometrics_simulate[8]), ('max_steps', max_steps, _FD_F_pharmacometrics_simulate[9]), ('ss_rtol', ss_rtol, _FD_F_pharmacometrics_simulate[10]), ('ss_atol', ss_atol, _FD_F_pharmacometrics_simulate[11]), ('max_ss_iter', max_ss_iter, _FD_F_pharmacometrics_simulate[12]), ('sensitivity', sensitivity, _FD_F_pharmacometrics_simulate[13]), ('numeric_mode', numeric_mode, _FD_F_pharmacometrics_simulate[14]), ('device', device, _FD_F_pharmacometrics_simulate[15])))
 
 _F_pharmacometrics_vpc = _Function('pharmacometrics.vpc', {'bins': 'int|array', 'pi': 'array', 'ci': 'array'}, python_result='dict')
 _FD_F_pharmacometrics_vpc = (10, (0.05, 0.5, 0.95), (0.05, 0.5, 0.95), False, 0.0, None, None, 'mean', None, None)
@@ -37083,11 +37103,11 @@ def drm(dose, response, *, curveid=None, fct=_FD_F_pharmadev_drm[0], weights=Non
     """
     return _function_call(_F_pharmadev_drm, (('dose', dose), ('response', response), ('curveid', curveid), ('weights', weights), ('start', start)), (('fct', fct, _FD_F_pharmadev_drm[0]), ('max_it', max_it, _FD_F_pharmadev_drm[1]), ('rel_tol', rel_tol, _FD_F_pharmadev_drm[2]), ('numeric_mode', numeric_mode, _FD_F_pharmadev_drm[3]), ('device', device, _FD_F_pharmadev_drm[4])))
 
-_F_pharmadev_pbpk_simulate = _Function('pharmadev.pbpk_simulate', {}, python_result='dict')
-_FD_F_pharmadev_pbpk_simulate = ('BDF', 0.001, 1e-06, _INF, None, True, 100000, 1e-06, 1e-09, 1000, None, None)
+_F_pharmadev_pbpk_simulate = _Function('pharmadev.pbpk_simulate', {}, omits=('sensitivities', 'concentration_sensitivities'), python_result='dict', forms={'sensitivities': {'optional': True}, 'concentration_sensitivities': {'optional': True}})
+_FD_F_pharmadev_pbpk_simulate = ('BDF', 0.001, 1e-06, _INF, None, True, 100000, 1e-06, 1e-09, 1000, None, None, None)
 
 
-def pbpk_simulate(time, amt=None, *, id=None, evid=None, cmt=None, rate=None, ii=None, ss=None, addl=None, volumes=None, flows=None, partition_coefficients=None, blood_to_plasma=1.0, fraction_unbound=1.0, hepatic_clint=0.0, renal_clearance=0.0, ka=1.0, vmax=None, km=None, bioavailability=None, lag=None, initial=None, method=_FD_F_pharmadev_pbpk_simulate[0], rtol=_FD_F_pharmadev_pbpk_simulate[1], atol=_FD_F_pharmadev_pbpk_simulate[2], max_step=_FD_F_pharmadev_pbpk_simulate[3], first_step=_FD_F_pharmadev_pbpk_simulate[4], dense_output=_FD_F_pharmadev_pbpk_simulate[5], max_steps=_FD_F_pharmadev_pbpk_simulate[6], ss_rtol=_FD_F_pharmadev_pbpk_simulate[7], ss_atol=_FD_F_pharmadev_pbpk_simulate[8], max_ss_iter=_FD_F_pharmadev_pbpk_simulate[9], numeric_mode=_FD_F_pharmadev_pbpk_simulate[10], device=_FD_F_pharmadev_pbpk_simulate[11]):
+def pbpk_simulate(time, amt=None, *, id=None, evid=None, cmt=None, rate=None, ii=None, ss=None, addl=None, volumes=None, flows=None, partition_coefficients=None, blood_to_plasma=1.0, fraction_unbound=1.0, hepatic_clint=0.0, renal_clearance=0.0, ka=1.0, vmax=None, km=None, bioavailability=None, lag=None, initial=None, method=_FD_F_pharmadev_pbpk_simulate[0], rtol=_FD_F_pharmadev_pbpk_simulate[1], atol=_FD_F_pharmadev_pbpk_simulate[2], max_step=_FD_F_pharmadev_pbpk_simulate[3], first_step=_FD_F_pharmadev_pbpk_simulate[4], dense_output=_FD_F_pharmadev_pbpk_simulate[5], max_steps=_FD_F_pharmadev_pbpk_simulate[6], ss_rtol=_FD_F_pharmadev_pbpk_simulate[7], ss_atol=_FD_F_pharmadev_pbpk_simulate[8], max_ss_iter=_FD_F_pharmadev_pbpk_simulate[9], sensitivity=_FD_F_pharmadev_pbpk_simulate[10], numeric_mode=_FD_F_pharmadev_pbpk_simulate[11], device=_FD_F_pharmadev_pbpk_simulate[12]):
     """Simulate a flow-limited whole-body PBPK model from NONMEM-style dosing and observation records.
 
     Parameters
@@ -37160,6 +37180,10 @@ def pbpk_simulate(time, amt=None, *, id=None, evid=None, cmt=None, rate=None, ii
         The steady state's absolute tolerance.
     max_ss_iter : int, default=1000
         The most dosing intervals of the steady-state search, positive.
+    sensitivity : str or None, default=None
+        The parameter whose sensitivities are answered: 'volumes', 'flows', 'partition_coefficients',
+        'blood_to_plasma', 'fraction_unbound', 'hepatic_clint', 'renal_clearance', 'ka', 'vmax', 'km',
+        'bioavailability', 'lag' or 'initial'; None answers none.
     numeric_mode : str or None, default=None
         Numeric mode of this call: None or this library's own.
     device : str or None, default=None
@@ -37167,7 +37191,7 @@ def pbpk_simulate(time, amt=None, *, id=None, evid=None, cmt=None, rate=None, ii
 
     Returns
     -------
-    a tuple of its outputs (amounts, concentrations, nfev, njev, nlu, nsteps, subject); an output given only for some arguments is left out otherwise
+    a tuple of its outputs (amounts, concentrations, nfev, njev, nlu, nsteps, subject, sensitivities, concentration_sensitivities); an output given only for some arguments is left out otherwise
     amounts : F32
         The 15 compartment amounts at each record, (records, 15).
     concentrations : F32
@@ -37182,8 +37206,17 @@ def pbpk_simulate(time, amt=None, *, id=None, evid=None, cmt=None, rate=None, ii
         Steps, (subjects,).
     subject : I64
         The identifier of each subject, (subjects,).
+    sensitivities : F32
+        With sensitivity given: the derivative of every amount with respect to each value of the named parameter,
+        (records, 15, values), a subject's records with respect to that subject's own values; absent otherwise. The
+        oral dose's bioavailability and lag time are one value each; a lag time's sensitivity at a lag of 0 is the
+        derivative for an increasing lag, and a record at exactly a lagged dose's arrival reads the value from
+        before it.
+    concentration_sensitivities : F32
+        With sensitivity given: the derivative of every concentration with respect to each value of the named
+        parameter, (records, 16, values); absent otherwise.
     """
-    return _function_call(_F_pharmadev_pbpk_simulate, (('time', time), ('amt', amt), ('id', id), ('evid', evid), ('cmt', cmt), ('rate', rate), ('ii', ii), ('ss', ss), ('addl', addl), ('volumes', volumes), ('flows', flows), ('partition_coefficients', partition_coefficients), ('blood_to_plasma', blood_to_plasma), ('fraction_unbound', fraction_unbound), ('hepatic_clint', hepatic_clint), ('renal_clearance', renal_clearance), ('ka', ka), ('vmax', vmax), ('km', km), ('bioavailability', bioavailability), ('lag', lag), ('initial', initial)), (('method', method, _FD_F_pharmadev_pbpk_simulate[0]), ('rtol', rtol, _FD_F_pharmadev_pbpk_simulate[1]), ('atol', atol, _FD_F_pharmadev_pbpk_simulate[2]), ('max_step', max_step, _FD_F_pharmadev_pbpk_simulate[3]), ('first_step', first_step, _FD_F_pharmadev_pbpk_simulate[4]), ('dense_output', dense_output, _FD_F_pharmadev_pbpk_simulate[5]), ('max_steps', max_steps, _FD_F_pharmadev_pbpk_simulate[6]), ('ss_rtol', ss_rtol, _FD_F_pharmadev_pbpk_simulate[7]), ('ss_atol', ss_atol, _FD_F_pharmadev_pbpk_simulate[8]), ('max_ss_iter', max_ss_iter, _FD_F_pharmadev_pbpk_simulate[9]), ('numeric_mode', numeric_mode, _FD_F_pharmadev_pbpk_simulate[10]), ('device', device, _FD_F_pharmadev_pbpk_simulate[11])))
+    return _function_call(_F_pharmadev_pbpk_simulate, (('time', time), ('amt', amt), ('id', id), ('evid', evid), ('cmt', cmt), ('rate', rate), ('ii', ii), ('ss', ss), ('addl', addl), ('volumes', volumes), ('flows', flows), ('partition_coefficients', partition_coefficients), ('blood_to_plasma', blood_to_plasma), ('fraction_unbound', fraction_unbound), ('hepatic_clint', hepatic_clint), ('renal_clearance', renal_clearance), ('ka', ka), ('vmax', vmax), ('km', km), ('bioavailability', bioavailability), ('lag', lag), ('initial', initial)), (('method', method, _FD_F_pharmadev_pbpk_simulate[0]), ('rtol', rtol, _FD_F_pharmadev_pbpk_simulate[1]), ('atol', atol, _FD_F_pharmadev_pbpk_simulate[2]), ('max_step', max_step, _FD_F_pharmadev_pbpk_simulate[3]), ('first_step', first_step, _FD_F_pharmadev_pbpk_simulate[4]), ('dense_output', dense_output, _FD_F_pharmadev_pbpk_simulate[5]), ('max_steps', max_steps, _FD_F_pharmadev_pbpk_simulate[6]), ('ss_rtol', ss_rtol, _FD_F_pharmadev_pbpk_simulate[7]), ('ss_atol', ss_atol, _FD_F_pharmadev_pbpk_simulate[8]), ('max_ss_iter', max_ss_iter, _FD_F_pharmadev_pbpk_simulate[9]), ('sensitivity', sensitivity, _FD_F_pharmadev_pbpk_simulate[10]), ('numeric_mode', numeric_mode, _FD_F_pharmadev_pbpk_simulate[11]), ('device', device, _FD_F_pharmadev_pbpk_simulate[12])))
 
 _F_portfolio_min_variance = _Function('portfolio.min_variance', {}, result_object=True, result_class=('PortfolioResult', None, ()))
 _FD_F_portfolio_min_variance = (1.0, 0.0, 1e-05, 1e-05, 10000, None, None)

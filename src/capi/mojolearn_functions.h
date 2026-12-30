@@ -7,7 +7,7 @@
 #define MOJOLEARN_FUNCTIONS_H
 
 #define MOJOLEARN_FUNCTION_COUNT 4574
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 843364549842517407LL
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 488257085073508702LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -13121,6 +13121,7 @@
  *   value  ss_rtol              number                 construct default 1e-06
  *   value  ss_atol              number                 construct default 1e-09
  *   value  max_ss_iter          number                 construct default 1000
+ *   value  sensitivity          ignored                construct default null
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
  *   output amounts              data   F32 [...]
@@ -13129,6 +13130,7 @@
  *   output njev                 data   I32 [...]
  *   output nlu                  data   I32 [...]
  *   output nsteps               data   I32 [...]
+ *   output sensitivities        data   F32 [...]
  */
 
 #define MOJOLEARN_FN_PHARMACOMETRICS_VPC "pharmacometrics.vpc"
@@ -13319,6 +13321,7 @@
  *   value  ss_rtol              number                 construct default 1e-06
  *   value  ss_atol              number                 construct default 1e-09
  *   value  max_ss_iter          number                 construct default 1000
+ *   value  sensitivity          ignored                construct default null
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
  *   output amounts              data   F32 [...]
@@ -13328,6 +13331,8 @@
  *   output nlu                  data   I32 [...]
  *   output nsteps               data   I32 [...]
  *   output subject              data   I64 [...]
+ *   output sensitivities        data   F32 [...]
+ *   output concentration_sensitivities data   F32 [...]
  */
 
 #define MOJOLEARN_FN_PORTFOLIO_MIN_VARIANCE "portfolio.min_variance"

@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 17
 
-const schemaHash int64 = 843364549842517407
+const schemaHash int64 = 488257085073508702
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -13145,7 +13145,12 @@ func (e *ExponentialSmoothing) Resid() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "resid_")
 }
 
-var exponentialSmoothingInfo = &estimatorInfo{name: "ExponentialSmoothing", params: paramsOf[ExponentialSmoothingParams], wrap: wrapAs[ExponentialSmoothing], fit: exponentialSmoothingFitMethod, methods: []*methodInfo{exponentialSmoothingFitMethod, exponentialSmoothingPredictMethod, exponentialSmoothingForecastMethod, exponentialSmoothingScoreMethod, exponentialSmoothingGetLevelMethod, exponentialSmoothingGetTrendMethod, exponentialSmoothingGetSeasonMethod}, attributes: []string{"level_", "trend_", "season_", "sse_", "alpha_", "beta_", "gamma_", "n_iter_", "criterion_", "fittedvalues_", "resid_"}}
+// InitialState returns the fitted attribute initial_state_: The state each series' recurrence starts from, one row per series: the level, the trend, then the seasons of phases 0 to seasonal_periods - 1. With initialization_method='estimated' these are the fitted initial states at the first observation, exactly as the fit's search left them: they are not normalized. With a seasonal component the level and the seasons are determined together only up to one number (an additive model predicts the same from the level plus c and every season minus c; a multiplicative one from the level times c and every season over c), so the seasons need not average 0 (or 1), and two fits of the same quality can differ by such a shift. With 'cuml' they are the heuristic's starting values, whose additive seasons average 0, from which the recurrence starts one period in. A model loaded from its file holds no endog and has no initial_state_.
+func (e *ExponentialSmoothing) InitialState() (*Matrix[float32], error) {
+	return attributeAs[float32](modelOf(e), "initial_state_")
+}
+
+var exponentialSmoothingInfo = &estimatorInfo{name: "ExponentialSmoothing", params: paramsOf[ExponentialSmoothingParams], wrap: wrapAs[ExponentialSmoothing], fit: exponentialSmoothingFitMethod, methods: []*methodInfo{exponentialSmoothingFitMethod, exponentialSmoothingPredictMethod, exponentialSmoothingForecastMethod, exponentialSmoothingScoreMethod, exponentialSmoothingGetLevelMethod, exponentialSmoothingGetTrendMethod, exponentialSmoothingGetSeasonMethod}, attributes: []string{"level_", "trend_", "season_", "sse_", "alpha_", "beta_", "gamma_", "n_iter_", "criterion_", "fittedvalues_", "resid_", "initial_state_"}}
 
 // AutoARIMA is Automatic ARIMA order selection for a batch of series.
 //
@@ -13408,7 +13413,7 @@ var autoARIMAInfo = &estimatorInfo{name: "AutoARIMA", params: paramsOf[AutoARIMA
 //
 // Make it with NewProphetForecaster; its parameters are the fields of ProphetForecasterParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewProphetForecaster checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreProphetForecaster makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadProphetForecaster makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadProphetForecasterFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): Predict's ProphetForecasterPredictArgs.
 //
-// The X of Fit, Predict may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// The X of Fit, Predict, Features, ObjectiveGradient may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type ProphetForecaster struct {
 	*Model
 	cloner[ProphetForecaster]
@@ -13443,6 +13448,14 @@ type ProphetForecasterPredictArgs struct {
 }
 type ProphetForecasterAddSeasonalityArgs struct {
 	PriorScale Opt[float64] `ml:"prior_scale"` // Prior scale; None uses ``seasonality_prior_scale``. Default: None.
+}
+type ProphetForecasterFeaturesArgs struct {
+	Holidays Opt[Value] `ml:"holidays"` // Holiday indicator columns for ``t``; required when the model was fitted with holidays. Default: None.
+}
+type ProphetForecasterObjectiveGradientArgs struct {
+	Holidays Opt[Value] `ml:"holidays"` // Holiday indicator columns for ``t``; required when the model was fitted with holidays. Default: None.
+	Cap      Opt[Value] `ml:"cap"`      // The capacity at the times t, as fit's: one value, or one for each time. Required when growth is ``"logistic"`` and refused otherwise. Default: None.
+	Floor    Opt[Value] `ml:"floor"`    // The floor at the times t, as fit's; given exactly when the model was fitted with one. Default: None.
 }
 
 func (e *ProphetForecaster) bind(m *Model) {
@@ -13499,6 +13512,54 @@ func (e *ProphetForecaster) AddSeasonality(name string, period float64, fourierO
 	return selfOr(e, modelOf(e).callSelf(prophetForecasterAddSeasonalityMethod, nil, nil, append([]CallOption{Keyword("name", Str(name)), Keyword("period", Float(period)), Keyword("fourier_order", Int(int64(fourierOrder)))}, opts...)))
 }
 
+var prophetForecasterFeaturesMethod = &methodInfo{name: "features", op: opPredict, fitOutput: 0, query: 2, takesY: false, noX: false, result: true, args: argsOf[ProphetForecasterFeaturesArgs]}
+
+// Features: The model's feature columns at the times t (in the units of fit's t): features(t,
+// holidays=None) returns a float32 array of shape (len(t), n_features) whose columns are, for each
+// seasonality in the model's order, the pairs sin and cos of 2 pi j times the time's phase in the
+// period for j from 1 to its Fourier order, then the holiday columns given. These are the numbers
+// the seasonal and holiday coefficients, the last n_features columns of params_, multiply. holidays
+// is required when the fit had holidays. Raises NotFittedError before fit.
+//
+// Keyword options (Keyword(name, value)):
+//   - holidays: Holiday indicator columns for `t`; required when the model was fitted with
+//     holidays (default None).
+//
+// Outputs:
+//   - features: The feature columns at the times t, one row per time.
+//
+// Features returns the Python method features on X: its outputs by name (features), each read once from the core's RESULT. Its keyword options: Args(ProphetForecasterFeaturesArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *ProphetForecaster) Features(x Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(prophetForecasterFeaturesMethod, x, nil, opts)
+}
+
+var prophetForecasterObjectiveGradientMethod = &methodInfo{name: "objective_gradient", op: opPredict, fitOutput: 0, query: 3, takesY: true, noX: false, result: true, args: argsOf[ProphetForecasterObjectiveGradientArgs]}
+
+// ObjectiveGradient: The gradient of the objective the fit minimises, at the fitted params_, on the
+// data given: objective_gradient(t, y, holidays=None, cap=None, floor=None) returns a float32 array
+// of shape (n_series, n_params) in the order of params_ (growth, offset, one per changepoint,
+// noise, one per seasonal and holiday column). The objective is minus the log posterior of y
+// divided by y_scale_. With the data of the fit its size says how far the fit stopped from a
+// stationary point; the changepoint entries use the sign of each change divided by
+// changepoint_prior_scale, 0 where a change is exactly 0. Raises NotFittedError before fit, and
+// ValueError when y has another number of series than the fit or another length than t.
+//
+// Keyword options (Keyword(name, value)):
+//   - holidays: Holiday indicator columns for `t`; required when the model was fitted with
+//     holidays (default None).
+//   - cap: The capacity at the times t, as fit's: one value, or one for each time. Required when
+//     growth is `"logistic"` and refused otherwise (default None).
+//   - floor: The floor at the times t, as fit's; given exactly when the model was fitted with one
+//     (default None).
+//
+// Outputs:
+//   - objective_gradient: The gradient per series, in the order of params_.
+//
+// ObjectiveGradient returns the Python method objective_gradient on X and y: its outputs by name (objective_gradient), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: Args(ProphetForecasterObjectiveGradientArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *ProphetForecaster) ObjectiveGradient(x, y Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(prophetForecasterObjectiveGradientMethod, x, y, opts)
+}
+
 // Seasonalities returns the fitted attribute seasonalities: Seasonalities in use, by name, in the model's order: the items alternate a name and its period, Fourier order and prior scale. Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
 func (e *ProphetForecaster) Seasonalities() (Output, error) {
 	return attributeNested(modelOf(e), "seasonalities")
@@ -13547,7 +13608,7 @@ func (e *ProphetForecaster) TScale() (float64, error) {
 var prophetForecasterPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[ProphetForecasterPredictArgs]}
 var prophetForecasterAddSeasonalityMethod = &methodInfo{name: "add_seasonality", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: true, result: false, args: argsOf[ProphetForecasterAddSeasonalityArgs], self: true}
 
-var prophetForecasterInfo = &estimatorInfo{name: "ProphetForecaster", params: paramsOf[ProphetForecasterParams], wrap: wrapAs[ProphetForecaster], fit: prophetForecasterFitMethod, methods: []*methodInfo{prophetForecasterFitMethod, prophetForecasterPredictMethod, prophetForecasterAddSeasonalityMethod}, attributes: []string{"seasonalities", "changepoints_t_", "params_", "objective_", "n_iter_", "trend_", "info_", "y_scale_", "start_", "t_scale_"}}
+var prophetForecasterInfo = &estimatorInfo{name: "ProphetForecaster", params: paramsOf[ProphetForecasterParams], wrap: wrapAs[ProphetForecaster], fit: prophetForecasterFitMethod, methods: []*methodInfo{prophetForecasterFitMethod, prophetForecasterPredictMethod, prophetForecasterAddSeasonalityMethod, prophetForecasterFeaturesMethod, prophetForecasterObjectiveGradientMethod}, attributes: []string{"seasonalities", "changepoints_t_", "params_", "objective_", "n_iter_", "trend_", "info_", "y_scale_", "start_", "t_scale_"}}
 
 // RandomForestClassifier is Random forest classifier with cuML's defaults.
 //
@@ -16374,7 +16435,7 @@ var gaussianProcessClassifierInfo = &estimatorInfo{name: "GaussianProcessClassif
 //
 // Make it with NewConstantKernel; its parameters are the fields of ConstantKernelParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewConstantKernel checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreConstantKernel makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve ConstantKernel (no LoadConstantKernel): its MarshalBinary and WriteFile are refused in the core's words.
 //
-// The X of Call, Diag may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// The X of Call, Diag, Hessian may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type ConstantKernel struct {
 	*Model
 	cloner[ConstantKernel]
@@ -16442,6 +16503,26 @@ func (e *ConstantKernel) Diag(x Array, opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(constantKernelDiagMethod, x, nil, opts)
 }
 
+var constantKernelHessianMethod = &methodInfo{name: "hessian", op: opPredict, fitOutput: 0, query: 14, takesY: false, noX: false, result: true}
+
+// Hessian: The second derivatives of k(X, X) with respect to theta, the log of the free
+// hyperparameters: a float32 array of shape (n_samples_X, n_samples_X, n_dims, n_dims) whose entry
+// [i, j, p, q] is the derivative of k(x_i, x_j) in theta[p] and theta[q], in theta's order. It is
+// symmetric in its last two axes, and the matching first derivatives are K_gradient of __call__(X,
+// eval_gradient=True). Served for every kernel: ConstantKernel, WhiteKernel, RBF, Matern,
+// RationalQuadratic, ExpSineSquared, DotProduct, PairwiseKernel, TanimotoKernel, MinMaxKernel, and
+// their sums, products and powers (Exponentiation). Raises ValueError for a CompoundKernel and for
+// a kernel with no free hyperparameter. For example, (ConstantKernel(2.0) * RBF(1.0)).hessian(X)
+// has shape (len(X), len(X), 2, 2).
+//
+// Outputs:
+//   - K_hessian: The second derivatives, (n_samples_X, n_samples_X, n_dims, n_dims).
+//
+// Hessian returns the Python method hessian on X: its outputs by name (K_hessian), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *ConstantKernel) Hessian(x Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(constantKernelHessianMethod, x, nil, opts)
+}
+
 var constantKernelIsStationaryMethod = &methodInfo{name: "is_stationary", op: opPredict, fitOutput: 0, query: 12, takesY: false, noX: true, result: true}
 
 // IsStationary: Whether the kernel is stationary: whether k(x, y) depends on x - y alone. False for
@@ -16499,13 +16580,13 @@ func (e *ConstantKernel) RequiresVectorInput() (bool, error) {
 	return attributeBool(modelOf(e), "requires_vector_input")
 }
 
-var constantKernelInfo = &estimatorInfo{name: "ConstantKernel", params: paramsOf[ConstantKernelParams], wrap: wrapAs[ConstantKernel], fit: nil, methods: []*methodInfo{constantKernelCallMethod, constantKernelDiagMethod, constantKernelIsStationaryMethod, constantKernelCloneWithThetaMethod}, attributes: []string{"n_dims", "theta", "bounds", "hyperparameters", "requires_vector_input"}}
+var constantKernelInfo = &estimatorInfo{name: "ConstantKernel", params: paramsOf[ConstantKernelParams], wrap: wrapAs[ConstantKernel], fit: nil, methods: []*methodInfo{constantKernelCallMethod, constantKernelDiagMethod, constantKernelHessianMethod, constantKernelIsStationaryMethod, constantKernelCloneWithThetaMethod}, attributes: []string{"n_dims", "theta", "bounds", "hyperparameters", "requires_vector_input"}}
 
 // WhiteKernel is White noise kernel: adds noise_level to the training diagonal.
 //
 // Make it with NewWhiteKernel; its parameters are the fields of WhiteKernelParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewWhiteKernel checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreWhiteKernel makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve WhiteKernel (no LoadWhiteKernel): its MarshalBinary and WriteFile are refused in the core's words.
 //
-// The X of Call, Diag may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// The X of Call, Diag, Hessian may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type WhiteKernel struct {
 	*Model
 	cloner[WhiteKernel]
@@ -16573,6 +16654,26 @@ func (e *WhiteKernel) Diag(x Array, opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(whiteKernelDiagMethod, x, nil, opts)
 }
 
+var whiteKernelHessianMethod = &methodInfo{name: "hessian", op: opPredict, fitOutput: 0, query: 14, takesY: false, noX: false, result: true}
+
+// Hessian: The second derivatives of k(X, X) with respect to theta, the log of the free
+// hyperparameters: a float32 array of shape (n_samples_X, n_samples_X, n_dims, n_dims) whose entry
+// [i, j, p, q] is the derivative of k(x_i, x_j) in theta[p] and theta[q], in theta's order. It is
+// symmetric in its last two axes, and the matching first derivatives are K_gradient of __call__(X,
+// eval_gradient=True). Served for every kernel: ConstantKernel, WhiteKernel, RBF, Matern,
+// RationalQuadratic, ExpSineSquared, DotProduct, PairwiseKernel, TanimotoKernel, MinMaxKernel, and
+// their sums, products and powers (Exponentiation). Raises ValueError for a CompoundKernel and for
+// a kernel with no free hyperparameter. For example, (ConstantKernel(2.0) * RBF(1.0)).hessian(X)
+// has shape (len(X), len(X), 2, 2).
+//
+// Outputs:
+//   - K_hessian: The second derivatives, (n_samples_X, n_samples_X, n_dims, n_dims).
+//
+// Hessian returns the Python method hessian on X: its outputs by name (K_hessian), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *WhiteKernel) Hessian(x Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(whiteKernelHessianMethod, x, nil, opts)
+}
+
 var whiteKernelIsStationaryMethod = &methodInfo{name: "is_stationary", op: opPredict, fitOutput: 0, query: 12, takesY: false, noX: true, result: true}
 
 // IsStationary: Whether the kernel is stationary: whether k(x, y) depends on x - y alone. False for
@@ -16628,13 +16729,13 @@ func (e *WhiteKernel) RequiresVectorInput() (bool, error) {
 	return attributeBool(modelOf(e), "requires_vector_input")
 }
 
-var whiteKernelInfo = &estimatorInfo{name: "WhiteKernel", params: paramsOf[WhiteKernelParams], wrap: wrapAs[WhiteKernel], fit: nil, methods: []*methodInfo{whiteKernelCallMethod, whiteKernelDiagMethod, whiteKernelIsStationaryMethod, whiteKernelCloneWithThetaMethod}, attributes: []string{"n_dims", "theta", "bounds", "hyperparameters", "requires_vector_input"}}
+var whiteKernelInfo = &estimatorInfo{name: "WhiteKernel", params: paramsOf[WhiteKernelParams], wrap: wrapAs[WhiteKernel], fit: nil, methods: []*methodInfo{whiteKernelCallMethod, whiteKernelDiagMethod, whiteKernelHessianMethod, whiteKernelIsStationaryMethod, whiteKernelCloneWithThetaMethod}, attributes: []string{"n_dims", "theta", "bounds", "hyperparameters", "requires_vector_input"}}
 
 // RBF is Radial basis function (squared exponential) kernel.
 //
 // Make it with NewRBF; its parameters are the fields of RBFParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewRBF checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreRBF makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve RBF (no LoadRBF): its MarshalBinary and WriteFile are refused in the core's words.
 //
-// The X of Call, Diag may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// The X of Call, Diag, Hessian may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type RBF struct {
 	*Model
 	cloner[RBF]
@@ -16702,6 +16803,26 @@ func (e *RBF) Diag(x Array, opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(rBFDiagMethod, x, nil, opts)
 }
 
+var rBFHessianMethod = &methodInfo{name: "hessian", op: opPredict, fitOutput: 0, query: 14, takesY: false, noX: false, result: true}
+
+// Hessian: The second derivatives of k(X, X) with respect to theta, the log of the free
+// hyperparameters: a float32 array of shape (n_samples_X, n_samples_X, n_dims, n_dims) whose entry
+// [i, j, p, q] is the derivative of k(x_i, x_j) in theta[p] and theta[q], in theta's order. It is
+// symmetric in its last two axes, and the matching first derivatives are K_gradient of __call__(X,
+// eval_gradient=True). Served for every kernel: ConstantKernel, WhiteKernel, RBF, Matern,
+// RationalQuadratic, ExpSineSquared, DotProduct, PairwiseKernel, TanimotoKernel, MinMaxKernel, and
+// their sums, products and powers (Exponentiation). Raises ValueError for a CompoundKernel and for
+// a kernel with no free hyperparameter. For example, (ConstantKernel(2.0) * RBF(1.0)).hessian(X)
+// has shape (len(X), len(X), 2, 2).
+//
+// Outputs:
+//   - K_hessian: The second derivatives, (n_samples_X, n_samples_X, n_dims, n_dims).
+//
+// Hessian returns the Python method hessian on X: its outputs by name (K_hessian), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *RBF) Hessian(x Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(rBFHessianMethod, x, nil, opts)
+}
+
 var rBFIsStationaryMethod = &methodInfo{name: "is_stationary", op: opPredict, fitOutput: 0, query: 12, takesY: false, noX: true, result: true}
 
 // IsStationary: Whether the kernel is stationary: whether k(x, y) depends on x - y alone. False for
@@ -16755,13 +16876,13 @@ func (e *RBF) RequiresVectorInput() (bool, error) {
 	return attributeBool(modelOf(e), "requires_vector_input")
 }
 
-var rBFInfo = &estimatorInfo{name: "RBF", params: paramsOf[RBFParams], wrap: wrapAs[RBF], fit: nil, methods: []*methodInfo{rBFCallMethod, rBFDiagMethod, rBFIsStationaryMethod, rBFCloneWithThetaMethod}, attributes: []string{"n_dims", "theta", "bounds", "hyperparameters", "requires_vector_input"}}
+var rBFInfo = &estimatorInfo{name: "RBF", params: paramsOf[RBFParams], wrap: wrapAs[RBF], fit: nil, methods: []*methodInfo{rBFCallMethod, rBFDiagMethod, rBFHessianMethod, rBFIsStationaryMethod, rBFCloneWithThetaMethod}, attributes: []string{"n_dims", "theta", "bounds", "hyperparameters", "requires_vector_input"}}
 
 // Matern is Matern kernel of smoothness nu. nu 0.5 is the absolute exponential kernel, 1.5 and 2.5 are once and twice differentiable functions and have closed forms; every other positive nu up to 1000 is evaluated through the modified Bessel function of the second kind, and infinity is the RBF kernel.
 //
 // Make it with NewMatern; its parameters are the fields of MaternParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewMatern checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreMatern makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve Matern (no LoadMatern): its MarshalBinary and WriteFile are refused in the core's words.
 //
-// The X of Call, Diag may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// The X of Call, Diag, Hessian may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type Matern struct {
 	*Model
 	cloner[Matern]
@@ -16830,6 +16951,26 @@ func (e *Matern) Diag(x Array, opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(maternDiagMethod, x, nil, opts)
 }
 
+var maternHessianMethod = &methodInfo{name: "hessian", op: opPredict, fitOutput: 0, query: 14, takesY: false, noX: false, result: true}
+
+// Hessian: The second derivatives of k(X, X) with respect to theta, the log of the free
+// hyperparameters: a float32 array of shape (n_samples_X, n_samples_X, n_dims, n_dims) whose entry
+// [i, j, p, q] is the derivative of k(x_i, x_j) in theta[p] and theta[q], in theta's order. It is
+// symmetric in its last two axes, and the matching first derivatives are K_gradient of __call__(X,
+// eval_gradient=True). Served for every kernel: ConstantKernel, WhiteKernel, RBF, Matern,
+// RationalQuadratic, ExpSineSquared, DotProduct, PairwiseKernel, TanimotoKernel, MinMaxKernel, and
+// their sums, products and powers (Exponentiation). Raises ValueError for a CompoundKernel and for
+// a kernel with no free hyperparameter. For example, (ConstantKernel(2.0) * RBF(1.0)).hessian(X)
+// has shape (len(X), len(X), 2, 2).
+//
+// Outputs:
+//   - K_hessian: The second derivatives, (n_samples_X, n_samples_X, n_dims, n_dims).
+//
+// Hessian returns the Python method hessian on X: its outputs by name (K_hessian), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *Matern) Hessian(x Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(maternHessianMethod, x, nil, opts)
+}
+
 var maternIsStationaryMethod = &methodInfo{name: "is_stationary", op: opPredict, fitOutput: 0, query: 12, takesY: false, noX: true, result: true}
 
 // IsStationary: Whether the kernel is stationary: whether k(x, y) depends on x - y alone. False for
@@ -16883,13 +17024,13 @@ func (e *Matern) RequiresVectorInput() (bool, error) {
 	return attributeBool(modelOf(e), "requires_vector_input")
 }
 
-var maternInfo = &estimatorInfo{name: "Matern", params: paramsOf[MaternParams], wrap: wrapAs[Matern], fit: nil, methods: []*methodInfo{maternCallMethod, maternDiagMethod, maternIsStationaryMethod, maternCloneWithThetaMethod}, attributes: []string{"n_dims", "theta", "bounds", "hyperparameters", "requires_vector_input"}}
+var maternInfo = &estimatorInfo{name: "Matern", params: paramsOf[MaternParams], wrap: wrapAs[Matern], fit: nil, methods: []*methodInfo{maternCallMethod, maternDiagMethod, maternHessianMethod, maternIsStationaryMethod, maternCloneWithThetaMethod}, attributes: []string{"n_dims", "theta", "bounds", "hyperparameters", "requires_vector_input"}}
 
 // TanimotoKernel is Tanimoto (Jaccard) kernel for molecular fingerprints, scaled by variance.
 //
 // Make it with NewTanimotoKernel; its parameters are the fields of TanimotoKernelParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewTanimotoKernel checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreTanimotoKernel makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve TanimotoKernel (no LoadTanimotoKernel): its MarshalBinary and WriteFile are refused in the core's words.
 //
-// The X of Call, Diag may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// The X of Call, Diag, Hessian may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type TanimotoKernel struct {
 	*Model
 	cloner[TanimotoKernel]
@@ -16957,6 +17098,26 @@ func (e *TanimotoKernel) Diag(x Array, opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(tanimotoKernelDiagMethod, x, nil, opts)
 }
 
+var tanimotoKernelHessianMethod = &methodInfo{name: "hessian", op: opPredict, fitOutput: 0, query: 14, takesY: false, noX: false, result: true}
+
+// Hessian: The second derivatives of k(X, X) with respect to theta, the log of the free
+// hyperparameters: a float32 array of shape (n_samples_X, n_samples_X, n_dims, n_dims) whose entry
+// [i, j, p, q] is the derivative of k(x_i, x_j) in theta[p] and theta[q], in theta's order. It is
+// symmetric in its last two axes, and the matching first derivatives are K_gradient of __call__(X,
+// eval_gradient=True). Served for every kernel: ConstantKernel, WhiteKernel, RBF, Matern,
+// RationalQuadratic, ExpSineSquared, DotProduct, PairwiseKernel, TanimotoKernel, MinMaxKernel, and
+// their sums, products and powers (Exponentiation). Raises ValueError for a CompoundKernel and for
+// a kernel with no free hyperparameter. For example, (ConstantKernel(2.0) * RBF(1.0)).hessian(X)
+// has shape (len(X), len(X), 2, 2).
+//
+// Outputs:
+//   - K_hessian: The second derivatives, (n_samples_X, n_samples_X, n_dims, n_dims).
+//
+// Hessian returns the Python method hessian on X: its outputs by name (K_hessian), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *TanimotoKernel) Hessian(x Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(tanimotoKernelHessianMethod, x, nil, opts)
+}
+
 var tanimotoKernelIsStationaryMethod = &methodInfo{name: "is_stationary", op: opPredict, fitOutput: 0, query: 12, takesY: false, noX: true, result: true}
 
 // IsStationary: Whether the kernel is stationary: whether k(x, y) depends on x - y alone. False for
@@ -17014,13 +17175,13 @@ func (e *TanimotoKernel) RequiresVectorInput() (bool, error) {
 	return attributeBool(modelOf(e), "requires_vector_input")
 }
 
-var tanimotoKernelInfo = &estimatorInfo{name: "TanimotoKernel", params: paramsOf[TanimotoKernelParams], wrap: wrapAs[TanimotoKernel], fit: nil, methods: []*methodInfo{tanimotoKernelCallMethod, tanimotoKernelDiagMethod, tanimotoKernelIsStationaryMethod, tanimotoKernelCloneWithThetaMethod}, attributes: []string{"n_dims", "theta", "bounds", "hyperparameters", "requires_vector_input"}}
+var tanimotoKernelInfo = &estimatorInfo{name: "TanimotoKernel", params: paramsOf[TanimotoKernelParams], wrap: wrapAs[TanimotoKernel], fit: nil, methods: []*methodInfo{tanimotoKernelCallMethod, tanimotoKernelDiagMethod, tanimotoKernelHessianMethod, tanimotoKernelIsStationaryMethod, tanimotoKernelCloneWithThetaMethod}, attributes: []string{"n_dims", "theta", "bounds", "hyperparameters", "requires_vector_input"}}
 
 // MinMaxKernel is MinMax kernel for count fingerprints, scaled by variance.
 //
 // Make it with NewMinMaxKernel; its parameters are the fields of MinMaxKernelParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewMinMaxKernel checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreMinMaxKernel makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve MinMaxKernel (no LoadMinMaxKernel): its MarshalBinary and WriteFile are refused in the core's words.
 //
-// The X of Call, Diag may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// The X of Call, Diag, Hessian may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type MinMaxKernel struct {
 	*Model
 	cloner[MinMaxKernel]
@@ -17088,6 +17249,26 @@ func (e *MinMaxKernel) Diag(x Array, opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(minMaxKernelDiagMethod, x, nil, opts)
 }
 
+var minMaxKernelHessianMethod = &methodInfo{name: "hessian", op: opPredict, fitOutput: 0, query: 14, takesY: false, noX: false, result: true}
+
+// Hessian: The second derivatives of k(X, X) with respect to theta, the log of the free
+// hyperparameters: a float32 array of shape (n_samples_X, n_samples_X, n_dims, n_dims) whose entry
+// [i, j, p, q] is the derivative of k(x_i, x_j) in theta[p] and theta[q], in theta's order. It is
+// symmetric in its last two axes, and the matching first derivatives are K_gradient of __call__(X,
+// eval_gradient=True). Served for every kernel: ConstantKernel, WhiteKernel, RBF, Matern,
+// RationalQuadratic, ExpSineSquared, DotProduct, PairwiseKernel, TanimotoKernel, MinMaxKernel, and
+// their sums, products and powers (Exponentiation). Raises ValueError for a CompoundKernel and for
+// a kernel with no free hyperparameter. For example, (ConstantKernel(2.0) * RBF(1.0)).hessian(X)
+// has shape (len(X), len(X), 2, 2).
+//
+// Outputs:
+//   - K_hessian: The second derivatives, (n_samples_X, n_samples_X, n_dims, n_dims).
+//
+// Hessian returns the Python method hessian on X: its outputs by name (K_hessian), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *MinMaxKernel) Hessian(x Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(minMaxKernelHessianMethod, x, nil, opts)
+}
+
 var minMaxKernelIsStationaryMethod = &methodInfo{name: "is_stationary", op: opPredict, fitOutput: 0, query: 12, takesY: false, noX: true, result: true}
 
 // IsStationary: Whether the kernel is stationary: whether k(x, y) depends on x - y alone. False for
@@ -17145,13 +17326,13 @@ func (e *MinMaxKernel) RequiresVectorInput() (bool, error) {
 	return attributeBool(modelOf(e), "requires_vector_input")
 }
 
-var minMaxKernelInfo = &estimatorInfo{name: "MinMaxKernel", params: paramsOf[MinMaxKernelParams], wrap: wrapAs[MinMaxKernel], fit: nil, methods: []*methodInfo{minMaxKernelCallMethod, minMaxKernelDiagMethod, minMaxKernelIsStationaryMethod, minMaxKernelCloneWithThetaMethod}, attributes: []string{"n_dims", "theta", "bounds", "hyperparameters", "requires_vector_input"}}
+var minMaxKernelInfo = &estimatorInfo{name: "MinMaxKernel", params: paramsOf[MinMaxKernelParams], wrap: wrapAs[MinMaxKernel], fit: nil, methods: []*methodInfo{minMaxKernelCallMethod, minMaxKernelDiagMethod, minMaxKernelHessianMethod, minMaxKernelIsStationaryMethod, minMaxKernelCloneWithThetaMethod}, attributes: []string{"n_dims", "theta", "bounds", "hyperparameters", "requires_vector_input"}}
 
 // Sum is The sum k1 + k2 of two kernels (Python's `k1 + k2`).
 //
 // Make it with NewSum; it has no parameter struct (With or Set gives a keyword by name). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreSum makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve Sum (no LoadSum): its MarshalBinary and WriteFile are refused in the core's words.
 //
-// The X of Call, Diag may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// The X of Call, Diag, Hessian may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type Sum struct {
 	*Model
 	cloner[Sum]
@@ -17219,6 +17400,26 @@ func (e *Sum) Diag(x Array, opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(sumDiagMethod, x, nil, opts)
 }
 
+var sumHessianMethod = &methodInfo{name: "hessian", op: opPredict, fitOutput: 0, query: 14, takesY: false, noX: false, result: true}
+
+// Hessian: The second derivatives of k(X, X) with respect to theta, the log of the free
+// hyperparameters: a float32 array of shape (n_samples_X, n_samples_X, n_dims, n_dims) whose entry
+// [i, j, p, q] is the derivative of k(x_i, x_j) in theta[p] and theta[q], in theta's order. It is
+// symmetric in its last two axes, and the matching first derivatives are K_gradient of __call__(X,
+// eval_gradient=True). Served for every kernel: ConstantKernel, WhiteKernel, RBF, Matern,
+// RationalQuadratic, ExpSineSquared, DotProduct, PairwiseKernel, TanimotoKernel, MinMaxKernel, and
+// their sums, products and powers (Exponentiation). Raises ValueError for a CompoundKernel and for
+// a kernel with no free hyperparameter. For example, (ConstantKernel(2.0) * RBF(1.0)).hessian(X)
+// has shape (len(X), len(X), 2, 2).
+//
+// Outputs:
+//   - K_hessian: The second derivatives, (n_samples_X, n_samples_X, n_dims, n_dims).
+//
+// Hessian returns the Python method hessian on X: its outputs by name (K_hessian), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *Sum) Hessian(x Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(sumHessianMethod, x, nil, opts)
+}
+
 var sumIsStationaryMethod = &methodInfo{name: "is_stationary", op: opPredict, fitOutput: 0, query: 12, takesY: false, noX: true, result: true}
 
 // IsStationary: Whether the kernel is stationary: whether k(x, y) depends on x - y alone. False for
@@ -17272,13 +17473,13 @@ func (e *Sum) RequiresVectorInput() (bool, error) {
 	return attributeBool(modelOf(e), "requires_vector_input")
 }
 
-var sumInfo = &estimatorInfo{name: "Sum", wrap: wrapAs[Sum], fit: nil, methods: []*methodInfo{sumCallMethod, sumDiagMethod, sumIsStationaryMethod, sumCloneWithThetaMethod}, attributes: []string{"n_dims", "theta", "bounds", "hyperparameters", "requires_vector_input"}}
+var sumInfo = &estimatorInfo{name: "Sum", wrap: wrapAs[Sum], fit: nil, methods: []*methodInfo{sumCallMethod, sumDiagMethod, sumHessianMethod, sumIsStationaryMethod, sumCloneWithThetaMethod}, attributes: []string{"n_dims", "theta", "bounds", "hyperparameters", "requires_vector_input"}}
 
 // Product is The product k1 * k2 of two kernels (Python's `k1 * k2`).
 //
 // Make it with NewProduct; it has no parameter struct (With or Set gives a keyword by name). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreProduct makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve Product (no LoadProduct): its MarshalBinary and WriteFile are refused in the core's words.
 //
-// The X of Call, Diag may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// The X of Call, Diag, Hessian may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type Product struct {
 	*Model
 	cloner[Product]
@@ -17346,6 +17547,26 @@ func (e *Product) Diag(x Array, opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(productDiagMethod, x, nil, opts)
 }
 
+var productHessianMethod = &methodInfo{name: "hessian", op: opPredict, fitOutput: 0, query: 14, takesY: false, noX: false, result: true}
+
+// Hessian: The second derivatives of k(X, X) with respect to theta, the log of the free
+// hyperparameters: a float32 array of shape (n_samples_X, n_samples_X, n_dims, n_dims) whose entry
+// [i, j, p, q] is the derivative of k(x_i, x_j) in theta[p] and theta[q], in theta's order. It is
+// symmetric in its last two axes, and the matching first derivatives are K_gradient of __call__(X,
+// eval_gradient=True). Served for every kernel: ConstantKernel, WhiteKernel, RBF, Matern,
+// RationalQuadratic, ExpSineSquared, DotProduct, PairwiseKernel, TanimotoKernel, MinMaxKernel, and
+// their sums, products and powers (Exponentiation). Raises ValueError for a CompoundKernel and for
+// a kernel with no free hyperparameter. For example, (ConstantKernel(2.0) * RBF(1.0)).hessian(X)
+// has shape (len(X), len(X), 2, 2).
+//
+// Outputs:
+//   - K_hessian: The second derivatives, (n_samples_X, n_samples_X, n_dims, n_dims).
+//
+// Hessian returns the Python method hessian on X: its outputs by name (K_hessian), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *Product) Hessian(x Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(productHessianMethod, x, nil, opts)
+}
+
 var productIsStationaryMethod = &methodInfo{name: "is_stationary", op: opPredict, fitOutput: 0, query: 12, takesY: false, noX: true, result: true}
 
 // IsStationary: Whether the kernel is stationary: whether k(x, y) depends on x - y alone. False for
@@ -17401,7 +17622,7 @@ func (e *Product) RequiresVectorInput() (bool, error) {
 	return attributeBool(modelOf(e), "requires_vector_input")
 }
 
-var productInfo = &estimatorInfo{name: "Product", wrap: wrapAs[Product], fit: nil, methods: []*methodInfo{productCallMethod, productDiagMethod, productIsStationaryMethod, productCloneWithThetaMethod}, attributes: []string{"n_dims", "theta", "bounds", "hyperparameters", "requires_vector_input"}}
+var productInfo = &estimatorInfo{name: "Product", wrap: wrapAs[Product], fit: nil, methods: []*methodInfo{productCallMethod, productDiagMethod, productHessianMethod, productIsStationaryMethod, productCloneWithThetaMethod}, attributes: []string{"n_dims", "theta", "bounds", "hyperparameters", "requires_vector_input"}}
 
 // PageRank is PageRank scores of a directed graph by power iteration.
 //
@@ -23713,10 +23934,25 @@ func (e *GEE) FamilyCode() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "family_code_")
 }
 
+// ScoreJacobian returns the fitted attribute score_jacobian: The Jacobian of the estimating equations at the fitted values, shape (n_params + 1, n_params + 1). The unknowns are params followed by dep_params; the equations are the estimating function (one per coefficient) followed by dep_params minus its estimate from the residuals. Row k < n_params holds the derivatives of equation k in params, then in dep_params; the last row holds minus the derivative of the dependence estimate in params, then 1. Where dep_params is not estimated or sits on a bound (see dep_params_held) the last row is zeros and 1. Available after a fit without weights and without a constraint, with an Independence, Exchangeable or Autoregressive working correlation and the default scale; AttributeError otherwise, and for a model loaded from a file.
+func (e *GEE) ScoreJacobian() (*Matrix[float64], error) {
+	return attributeAs[float64](modelOf(e), "score_jacobian")
+}
+
+// ScoreResidual returns the fitted attribute score_residual: The estimating equations evaluated at the fitted values, shape (n_params + 1,): the estimating function at params and dep_params, then dep_params minus its estimate from the residuals at params. All zeros at an exact solution; its size says how far the fit stopped from one. Available when score_jacobian is.
+func (e *GEE) ScoreResidual() ([]float64, error) {
+	return attributeVector[float64](modelOf(e), "score_residual")
+}
+
+// DepParamsHeld returns the fitted attribute dep_params_held: Whether dep_params moves with the coefficients at the fitted values, as a number: 0 it is the estimate from the residuals, strictly inside its bounds; 1 it is on its upper bound; -1 on its lower bound; 2 the estimate was not defined (too few pairs, or a scale that is not positive) and 0 was used; 3 it is not estimated (Independence, or update_dep False). Available when score_jacobian is.
+func (e *GEE) DepParamsHeld() (float64, error) {
+	return attributeScalar[float64](modelOf(e), "dep_params_held")
+}
+
 // ModelAttr returns the fitted attribute model: The model that was fitted (an unfitted model with the same data and settings). Each is a new model of its own class (type-switch: *KMeans, ...) the caller owns and closes.
 func (e *GEE) ModelAttr() ([]Estimator, error) { return modelOf(e).TypedEstimators("model") }
 
-var gEEInfo = &estimatorInfo{name: "GEE", params: paramsOf[GEEParams], wrap: wrapAs[GEE], fit: gEEFitMethod, methods: []*methodInfo{gEEFitMethod, gEEConfIntMethod, gEECovParamsMethod, gEEScoreTestMethod, gEEPredictMethod}, attributes: []string{"params", "bse", "tvalues", "pvalues", "cov_params_default", "cov_robust", "cov_naive", "cov_robust_bc", "cov_type", "scale", "dep_params", "vcomp_coeff", "fittedvalues", "resid", "converged", "n_iter", "score_norm", "nobs", "n_groups", "groups_", "family_code_", "model"}}
+var gEEInfo = &estimatorInfo{name: "GEE", params: paramsOf[GEEParams], wrap: wrapAs[GEE], fit: gEEFitMethod, methods: []*methodInfo{gEEFitMethod, gEEConfIntMethod, gEECovParamsMethod, gEEScoreTestMethod, gEEPredictMethod}, attributes: []string{"params", "bse", "tvalues", "pvalues", "cov_params_default", "cov_robust", "cov_naive", "cov_robust_bc", "cov_type", "scale", "dep_params", "vcomp_coeff", "fittedvalues", "resid", "converged", "n_iter", "score_norm", "nobs", "n_groups", "groups_", "family_code_", "score_jacobian", "score_residual", "dep_params_held", "model"}}
 
 // MixedLM is Linear mixed model for grouped data: random intercepts and slopes per group (statsmodels' MixedLM with design matrices).
 //
@@ -23972,6 +24208,11 @@ func (e *MixedLM) Theta() ([]float64, error) {
 	return attributeVector[float64](modelOf(e), "theta_")
 }
 
+// ObjectiveGradient returns the fitted attribute objective_gradient: The derivative of the fitted objective, minus twice the profiled log-likelihood (restricted with reml) with the fit's penalties, in each element of theta_ at the fitted theta_; 0 for an element that free held fixed. All zeros at an exact optimum; its size says how far the fit stopped from one. AttributeError for a model loaded from a file.
+func (e *MixedLM) ObjectiveGradient() ([]float64, error) {
+	return attributeVector[float64](modelOf(e), "objective_gradient")
+}
+
 // KFe returns the fitted attribute k_fe: Fixed effects.
 func (e *MixedLM) KFe() (int64, error) { return attributeScalar[int64](modelOf(e), "k_fe") }
 
@@ -23992,7 +24233,7 @@ func (e *MixedLM) FamilyCode() (int64, error) {
 // ModelAttr returns the fitted attribute model: The model that was fitted (an unfitted model with the same data and settings). Each is a new model of its own class (type-switch: *KMeans, ...) the caller owns and closes.
 func (e *MixedLM) ModelAttr() ([]Estimator, error) { return modelOf(e).TypedEstimators("model") }
 
-var mixedLMInfo = &estimatorInfo{name: "MixedLM", params: paramsOf[MixedLMParams], wrap: wrapAs[MixedLM], fit: mixedLMFitMethod, methods: []*methodInfo{mixedLMFitMethod, mixedLMConfIntMethod, mixedLMCovParamsMethod, mixedLMPredictMethod}, attributes: []string{"fe_params", "params", "bse_fe", "bse_re", "bse", "tvalues", "pvalues", "cov_params_default", "cov_re", "vcomp", "scale", "random_effects", "groups_", "fittedvalues", "resid", "llf", "aic", "bic", "method", "reml", "converged", "n_iter", "n_eval", "theta_", "k_fe", "k_re", "nobs", "n_groups", "family_code_", "model"}}
+var mixedLMInfo = &estimatorInfo{name: "MixedLM", params: paramsOf[MixedLMParams], wrap: wrapAs[MixedLM], fit: mixedLMFitMethod, methods: []*methodInfo{mixedLMFitMethod, mixedLMConfIntMethod, mixedLMCovParamsMethod, mixedLMPredictMethod}, attributes: []string{"fe_params", "params", "bse_fe", "bse_re", "bse", "tvalues", "pvalues", "cov_params_default", "cov_re", "vcomp", "scale", "random_effects", "groups_", "fittedvalues", "resid", "llf", "aic", "bic", "method", "reml", "converged", "n_iter", "n_eval", "theta_", "objective_gradient", "k_fe", "k_re", "nobs", "n_groups", "family_code_", "model"}}
 
 // MixedGLM is Generalized linear mixed model for binary and count data, fitted by the Laplace approximation.
 //
@@ -24202,6 +24443,16 @@ func (e *MixedGLM) Theta() ([]float64, error) {
 	return attributeVector[float64](modelOf(e), "theta_")
 }
 
+// ObjectiveGradient returns the fitted attribute objective_gradient: The derivative of the fitted objective, minus twice the Laplace log-likelihood, in the parameters (fe_params, then theta_) at the fitted values: the exact derivative of the objective the fit minimises, each group's random effects at their mode. Near zero at an optimum; its size says how far the fit stopped from one.
+func (e *MixedGLM) ObjectiveGradient() ([]float64, error) {
+	return attributeVector[float64](modelOf(e), "objective_gradient")
+}
+
+// ObjectiveHessian returns the fitted attribute objective_hessian: The second derivatives of the fitted objective, minus twice the Laplace log-likelihood, in the parameters (fe_params, then theta_) at the fitted values, shape (n_params + n_theta, n_params + n_theta): the exact second derivatives of the objective the fit minimises, each group's random effects at their mode, symmetric.
+func (e *MixedGLM) ObjectiveHessian() (*Matrix[float64], error) {
+	return attributeAs[float64](modelOf(e), "objective_hessian")
+}
+
 // KFe returns the fitted attribute k_fe: Fixed effects.
 func (e *MixedGLM) KFe() (int64, error) { return attributeScalar[int64](modelOf(e), "k_fe") }
 
@@ -24224,7 +24475,7 @@ func (e *MixedGLM) FamilyCode() (int64, error) {
 // ModelAttr returns the fitted attribute model: The model that was fitted (an unfitted model with the same data and settings). Each is a new model of its own class (type-switch: *KMeans, ...) the caller owns and closes.
 func (e *MixedGLM) ModelAttr() ([]Estimator, error) { return modelOf(e).TypedEstimators("model") }
 
-var mixedGLMInfo = &estimatorInfo{name: "MixedGLM", params: paramsOf[MixedGLMParams], wrap: wrapAs[MixedGLM], fit: mixedGLMFitMethod, methods: []*methodInfo{mixedGLMFitMethod, mixedGLMConfIntMethod, mixedGLMCovParamsMethod, mixedGLMPredictMethod}, attributes: []string{"fe_params", "params", "bse_fe", "bse", "tvalues", "pvalues", "cov_params_default", "cov_re", "random_effects", "groups_", "fittedvalues", "resid", "llf", "aic", "bic", "deviance", "approximation", "converged", "n_iter", "n_eval", "theta_", "k_fe", "k_re", "nobs", "n_groups", "family_code_", "model"}}
+var mixedGLMInfo = &estimatorInfo{name: "MixedGLM", params: paramsOf[MixedGLMParams], wrap: wrapAs[MixedGLM], fit: mixedGLMFitMethod, methods: []*methodInfo{mixedGLMFitMethod, mixedGLMConfIntMethod, mixedGLMCovParamsMethod, mixedGLMPredictMethod}, attributes: []string{"fe_params", "params", "bse_fe", "bse", "tvalues", "pvalues", "cov_params_default", "cov_re", "random_effects", "groups_", "fittedvalues", "resid", "llf", "aic", "bic", "deviance", "approximation", "converged", "n_iter", "n_eval", "theta_", "objective_gradient", "objective_hessian", "k_fe", "k_re", "nobs", "n_groups", "family_code_", "model"}}
 
 // Gaussian is The Gaussian family with the identity link (a specification: pass it as GEE's family).
 //
@@ -26912,6 +27163,11 @@ func (e *NonlinearMixedEffects) Correlation() (*Matrix[float64], error) {
 	return attributeAs[float64](modelOf(e), "correlation_")
 }
 
+// OfvHessianInverse returns the fitted attribute ofv_hessian_inverse_: The inverse of the Hessian of the objective function value with respect to the estimates, in covariance_'s order (THETA, covariate THETAs, OMEGA's parameters, SIGMA), whatever covariance_matrix was asked: the covariance step computes the R matrix for 'sandwich' and for 'R' alike, and with 'R' this is covariance_ / 2. A fixed parameter's row and column are NaN. Available after a fit with covariance=True and covariance_matrix 'sandwich' or 'R' whose step succeeded.
+func (e *NonlinearMixedEffects) OfvHessianInverse() (*Matrix[float64], error) {
+	return attributeAs[float64](modelOf(e), "ofv_hessian_inverse_")
+}
+
 // CovarianceEigenvalues returns the fitted attribute covariance_eigenvalues_: Eigenvalues of correlation_, ascending.
 func (e *NonlinearMixedEffects) CovarianceEigenvalues() ([]float64, error) {
 	return attributeVector[float64](modelOf(e), "covariance_eigenvalues_")
@@ -27129,7 +27385,7 @@ func (e *NonlinearMixedEffects) NmtranSpec() (JSON, error) {
 
 var nonlinearMixedEffectsPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[NonlinearMixedEffectsPredictArgs]}
 
-var nonlinearMixedEffectsInfo = &estimatorInfo{name: "NonlinearMixedEffects", params: paramsOf[NonlinearMixedEffectsParams], wrap: wrapAs[NonlinearMixedEffects], fit: nonlinearMixedEffectsFitMethod, methods: []*methodInfo{nonlinearMixedEffectsFitMethod, nonlinearMixedEffectsPredictMethod, nonlinearMixedEffectsSimulateMethod, nonlinearMixedEffectsToNmtranMethod}, attributes: []string{"theta_", "theta_se_", "covariate_theta_", "covariate_theta_se_", "omega_", "phi_", "omega_se_", "sigma_", "sigma_se_", "covariance_", "correlation_", "covariance_eigenvalues_", "gradient_", "eta_shrinkage_", "eta_shrinkage_vr_", "ebv_shrinkage_", "ebv_shrinkage_vr_", "eta_", "subject_ids_", "pred_", "ipred_", "iwres_", "cwres_", "covariance_lin_", "se_lin_", "cond_mean_eta_", "cond_var_eta_", "history_", "covariance_message_", "covariance_ok_", "condition_number_", "ofv_", "loglik_", "aic_", "bic_", "n_iter_", "n_evaluations_", "converged_", "n_subjects_", "n_observations_", "eps_shrinkage_", "eps_shrinkage_vr_", "loglik_is_", "loglik_lin_", "ofv_lin_", "covariance_lin_ok_", "nm_theta_", "nm_theta_se_", "nm_omega_", "nm_omega_se_", "nm_sigma_", "nm_sigma_se_", "nm_parameter_names_", "nm_bounds_message_", "nmtran_spec_"}}
+var nonlinearMixedEffectsInfo = &estimatorInfo{name: "NonlinearMixedEffects", params: paramsOf[NonlinearMixedEffectsParams], wrap: wrapAs[NonlinearMixedEffects], fit: nonlinearMixedEffectsFitMethod, methods: []*methodInfo{nonlinearMixedEffectsFitMethod, nonlinearMixedEffectsPredictMethod, nonlinearMixedEffectsSimulateMethod, nonlinearMixedEffectsToNmtranMethod}, attributes: []string{"theta_", "theta_se_", "covariate_theta_", "covariate_theta_se_", "omega_", "phi_", "omega_se_", "sigma_", "sigma_se_", "covariance_", "correlation_", "ofv_hessian_inverse_", "covariance_eigenvalues_", "gradient_", "eta_shrinkage_", "eta_shrinkage_vr_", "ebv_shrinkage_", "ebv_shrinkage_vr_", "eta_", "subject_ids_", "pred_", "ipred_", "iwres_", "cwres_", "covariance_lin_", "se_lin_", "cond_mean_eta_", "cond_var_eta_", "history_", "covariance_message_", "covariance_ok_", "condition_number_", "ofv_", "loglik_", "aic_", "bic_", "n_iter_", "n_evaluations_", "converged_", "n_subjects_", "n_observations_", "eps_shrinkage_", "eps_shrinkage_vr_", "loglik_is_", "loglik_lin_", "ofv_lin_", "covariance_lin_ok_", "nm_theta_", "nm_theta_se_", "nm_omega_", "nm_omega_se_", "nm_sigma_", "nm_sigma_se_", "nm_parameter_names_", "nm_bounds_message_", "nmtran_spec_"}}
 
 // Mamba1Block is One Mamba-1 block: RMSNorm, selective-scan mixer and residual, on (B, L, d_model) float32 with an explicit state.
 //
@@ -74250,7 +74506,7 @@ var multiplicativeLRInfo = &estimatorInfo{name: "MultiplicativeLR", params: para
 //
 // Make it with NewCompoundKernel; it has no parameter struct (With or Set gives a keyword by name). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreCompoundKernel makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve CompoundKernel (no LoadCompoundKernel): its MarshalBinary and WriteFile are refused in the core's words.
 //
-// The X of Call, Diag may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// The X of Call, Diag, Hessian may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type CompoundKernel struct {
 	*Model
 	cloner[CompoundKernel]
@@ -74318,6 +74574,26 @@ func (e *CompoundKernel) Diag(x Array, opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(compoundKernelDiagMethod, x, nil, opts)
 }
 
+var compoundKernelHessianMethod = &methodInfo{name: "hessian", op: opPredict, fitOutput: 0, query: 14, takesY: false, noX: false, result: true}
+
+// Hessian: The second derivatives of k(X, X) with respect to theta, the log of the free
+// hyperparameters: a float32 array of shape (n_samples_X, n_samples_X, n_dims, n_dims) whose entry
+// [i, j, p, q] is the derivative of k(x_i, x_j) in theta[p] and theta[q], in theta's order. It is
+// symmetric in its last two axes, and the matching first derivatives are K_gradient of __call__(X,
+// eval_gradient=True). Served for every kernel: ConstantKernel, WhiteKernel, RBF, Matern,
+// RationalQuadratic, ExpSineSquared, DotProduct, PairwiseKernel, TanimotoKernel, MinMaxKernel, and
+// their sums, products and powers (Exponentiation). Raises ValueError for a CompoundKernel and for
+// a kernel with no free hyperparameter. For example, (ConstantKernel(2.0) * RBF(1.0)).hessian(X)
+// has shape (len(X), len(X), 2, 2).
+//
+// Outputs:
+//   - K_hessian: The second derivatives, (n_samples_X, n_samples_X, n_dims, n_dims).
+//
+// Hessian returns the Python method hessian on X: its outputs by name (K_hessian), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *CompoundKernel) Hessian(x Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(compoundKernelHessianMethod, x, nil, opts)
+}
+
 var compoundKernelIsStationaryMethod = &methodInfo{name: "is_stationary", op: opPredict, fitOutput: 0, query: 12, takesY: false, noX: true, result: true}
 
 // IsStationary: Whether the kernel is stationary: whether k(x, y) depends on x - y alone. False for
@@ -74380,7 +74656,7 @@ func (e *CompoundKernel) Kernels() ([]Estimator, error) {
 	return modelOf(e).TypedEstimators("kernels")
 }
 
-var compoundKernelInfo = &estimatorInfo{name: "CompoundKernel", wrap: wrapAs[CompoundKernel], fit: nil, methods: []*methodInfo{compoundKernelCallMethod, compoundKernelDiagMethod, compoundKernelIsStationaryMethod, compoundKernelCloneWithThetaMethod}, attributes: []string{"n_dims", "theta", "bounds", "hyperparameters", "requires_vector_input", "kernels"}}
+var compoundKernelInfo = &estimatorInfo{name: "CompoundKernel", wrap: wrapAs[CompoundKernel], fit: nil, methods: []*methodInfo{compoundKernelCallMethod, compoundKernelDiagMethod, compoundKernelHessianMethod, compoundKernelIsStationaryMethod, compoundKernelCloneWithThetaMethod}, attributes: []string{"n_dims", "theta", "bounds", "hyperparameters", "requires_vector_input", "kernels"}}
 
 // ExtraTreeClassifier is A single extremely randomized classification tree: at each node one threshold is drawn at random for each of max_features randomly chosen features and the best of these splits is taken. DecisionTreeClassifier with splitter='random' and max_features='sqrt'.
 //
@@ -75104,7 +75380,7 @@ var nuSVRInfo = &estimatorInfo{name: "NuSVR", params: paramsOf[NuSVRParams], wra
 //
 // Make it with NewRationalQuadratic; its parameters are the fields of RationalQuadraticParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewRationalQuadratic checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreRationalQuadratic makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve RationalQuadratic (no LoadRationalQuadratic): its MarshalBinary and WriteFile are refused in the core's words.
 //
-// The X of Call, Diag may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// The X of Call, Diag, Hessian may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type RationalQuadratic struct {
 	*Model
 	cloner[RationalQuadratic]
@@ -75174,6 +75450,26 @@ func (e *RationalQuadratic) Diag(x Array, opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(rationalQuadraticDiagMethod, x, nil, opts)
 }
 
+var rationalQuadraticHessianMethod = &methodInfo{name: "hessian", op: opPredict, fitOutput: 0, query: 14, takesY: false, noX: false, result: true}
+
+// Hessian: The second derivatives of k(X, X) with respect to theta, the log of the free
+// hyperparameters: a float32 array of shape (n_samples_X, n_samples_X, n_dims, n_dims) whose entry
+// [i, j, p, q] is the derivative of k(x_i, x_j) in theta[p] and theta[q], in theta's order. It is
+// symmetric in its last two axes, and the matching first derivatives are K_gradient of __call__(X,
+// eval_gradient=True). Served for every kernel: ConstantKernel, WhiteKernel, RBF, Matern,
+// RationalQuadratic, ExpSineSquared, DotProduct, PairwiseKernel, TanimotoKernel, MinMaxKernel, and
+// their sums, products and powers (Exponentiation). Raises ValueError for a CompoundKernel and for
+// a kernel with no free hyperparameter. For example, (ConstantKernel(2.0) * RBF(1.0)).hessian(X)
+// has shape (len(X), len(X), 2, 2).
+//
+// Outputs:
+//   - K_hessian: The second derivatives, (n_samples_X, n_samples_X, n_dims, n_dims).
+//
+// Hessian returns the Python method hessian on X: its outputs by name (K_hessian), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *RationalQuadratic) Hessian(x Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(rationalQuadraticHessianMethod, x, nil, opts)
+}
+
 var rationalQuadraticIsStationaryMethod = &methodInfo{name: "is_stationary", op: opPredict, fitOutput: 0, query: 12, takesY: false, noX: true, result: true}
 
 // IsStationary: Whether the kernel is stationary: whether k(x, y) depends on x - y alone. False for
@@ -75231,13 +75527,13 @@ func (e *RationalQuadratic) RequiresVectorInput() (bool, error) {
 	return attributeBool(modelOf(e), "requires_vector_input")
 }
 
-var rationalQuadraticInfo = &estimatorInfo{name: "RationalQuadratic", params: paramsOf[RationalQuadraticParams], wrap: wrapAs[RationalQuadratic], fit: nil, methods: []*methodInfo{rationalQuadraticCallMethod, rationalQuadraticDiagMethod, rationalQuadraticIsStationaryMethod, rationalQuadraticCloneWithThetaMethod}, attributes: []string{"n_dims", "theta", "bounds", "hyperparameters", "requires_vector_input"}}
+var rationalQuadraticInfo = &estimatorInfo{name: "RationalQuadratic", params: paramsOf[RationalQuadraticParams], wrap: wrapAs[RationalQuadratic], fit: nil, methods: []*methodInfo{rationalQuadraticCallMethod, rationalQuadraticDiagMethod, rationalQuadraticHessianMethod, rationalQuadraticIsStationaryMethod, rationalQuadraticCloneWithThetaMethod}, attributes: []string{"n_dims", "theta", "bounds", "hyperparameters", "requires_vector_input"}}
 
 // ExpSineSquared is Periodic kernel: k(x, y) = exp(-2 * (sin(pi * d(x, y) / periodicity) / length_scale) ** 2), for functions that repeat themselves at the distance periodicity.
 //
 // Make it with NewExpSineSquared; its parameters are the fields of ExpSineSquaredParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewExpSineSquared checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreExpSineSquared makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve ExpSineSquared (no LoadExpSineSquared): its MarshalBinary and WriteFile are refused in the core's words.
 //
-// The X of Call, Diag may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// The X of Call, Diag, Hessian may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type ExpSineSquared struct {
 	*Model
 	cloner[ExpSineSquared]
@@ -75307,6 +75603,26 @@ func (e *ExpSineSquared) Diag(x Array, opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(expSineSquaredDiagMethod, x, nil, opts)
 }
 
+var expSineSquaredHessianMethod = &methodInfo{name: "hessian", op: opPredict, fitOutput: 0, query: 14, takesY: false, noX: false, result: true}
+
+// Hessian: The second derivatives of k(X, X) with respect to theta, the log of the free
+// hyperparameters: a float32 array of shape (n_samples_X, n_samples_X, n_dims, n_dims) whose entry
+// [i, j, p, q] is the derivative of k(x_i, x_j) in theta[p] and theta[q], in theta's order. It is
+// symmetric in its last two axes, and the matching first derivatives are K_gradient of __call__(X,
+// eval_gradient=True). Served for every kernel: ConstantKernel, WhiteKernel, RBF, Matern,
+// RationalQuadratic, ExpSineSquared, DotProduct, PairwiseKernel, TanimotoKernel, MinMaxKernel, and
+// their sums, products and powers (Exponentiation). Raises ValueError for a CompoundKernel and for
+// a kernel with no free hyperparameter. For example, (ConstantKernel(2.0) * RBF(1.0)).hessian(X)
+// has shape (len(X), len(X), 2, 2).
+//
+// Outputs:
+//   - K_hessian: The second derivatives, (n_samples_X, n_samples_X, n_dims, n_dims).
+//
+// Hessian returns the Python method hessian on X: its outputs by name (K_hessian), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *ExpSineSquared) Hessian(x Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(expSineSquaredHessianMethod, x, nil, opts)
+}
+
 var expSineSquaredIsStationaryMethod = &methodInfo{name: "is_stationary", op: opPredict, fitOutput: 0, query: 12, takesY: false, noX: true, result: true}
 
 // IsStationary: Whether the kernel is stationary: whether k(x, y) depends on x - y alone. False for
@@ -75364,13 +75680,13 @@ func (e *ExpSineSquared) RequiresVectorInput() (bool, error) {
 	return attributeBool(modelOf(e), "requires_vector_input")
 }
 
-var expSineSquaredInfo = &estimatorInfo{name: "ExpSineSquared", params: paramsOf[ExpSineSquaredParams], wrap: wrapAs[ExpSineSquared], fit: nil, methods: []*methodInfo{expSineSquaredCallMethod, expSineSquaredDiagMethod, expSineSquaredIsStationaryMethod, expSineSquaredCloneWithThetaMethod}, attributes: []string{"n_dims", "theta", "bounds", "hyperparameters", "requires_vector_input"}}
+var expSineSquaredInfo = &estimatorInfo{name: "ExpSineSquared", params: paramsOf[ExpSineSquaredParams], wrap: wrapAs[ExpSineSquared], fit: nil, methods: []*methodInfo{expSineSquaredCallMethod, expSineSquaredDiagMethod, expSineSquaredHessianMethod, expSineSquaredIsStationaryMethod, expSineSquaredCloneWithThetaMethod}, attributes: []string{"n_dims", "theta", "bounds", "hyperparameters", "requires_vector_input"}}
 
 // DotProduct is Dot product kernel: k(x, y) = sigma_0**2 + x . y, the kernel of Bayesian linear regression. It is not stationary: it depends on where the points are, not only on their difference.
 //
 // Make it with NewDotProduct; its parameters are the fields of DotProductParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewDotProduct checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreDotProduct makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve DotProduct (no LoadDotProduct): its MarshalBinary and WriteFile are refused in the core's words.
 //
-// The X of Call, Diag may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// The X of Call, Diag, Hessian may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type DotProduct struct {
 	*Model
 	cloner[DotProduct]
@@ -75438,6 +75754,26 @@ func (e *DotProduct) Diag(x Array, opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(dotProductDiagMethod, x, nil, opts)
 }
 
+var dotProductHessianMethod = &methodInfo{name: "hessian", op: opPredict, fitOutput: 0, query: 14, takesY: false, noX: false, result: true}
+
+// Hessian: The second derivatives of k(X, X) with respect to theta, the log of the free
+// hyperparameters: a float32 array of shape (n_samples_X, n_samples_X, n_dims, n_dims) whose entry
+// [i, j, p, q] is the derivative of k(x_i, x_j) in theta[p] and theta[q], in theta's order. It is
+// symmetric in its last two axes, and the matching first derivatives are K_gradient of __call__(X,
+// eval_gradient=True). Served for every kernel: ConstantKernel, WhiteKernel, RBF, Matern,
+// RationalQuadratic, ExpSineSquared, DotProduct, PairwiseKernel, TanimotoKernel, MinMaxKernel, and
+// their sums, products and powers (Exponentiation). Raises ValueError for a CompoundKernel and for
+// a kernel with no free hyperparameter. For example, (ConstantKernel(2.0) * RBF(1.0)).hessian(X)
+// has shape (len(X), len(X), 2, 2).
+//
+// Outputs:
+//   - K_hessian: The second derivatives, (n_samples_X, n_samples_X, n_dims, n_dims).
+//
+// Hessian returns the Python method hessian on X: its outputs by name (K_hessian), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *DotProduct) Hessian(x Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(dotProductHessianMethod, x, nil, opts)
+}
+
 var dotProductIsStationaryMethod = &methodInfo{name: "is_stationary", op: opPredict, fitOutput: 0, query: 12, takesY: false, noX: true, result: true}
 
 // IsStationary: Whether the kernel is stationary: whether k(x, y) depends on x - y alone. False for
@@ -75493,13 +75829,13 @@ func (e *DotProduct) RequiresVectorInput() (bool, error) {
 	return attributeBool(modelOf(e), "requires_vector_input")
 }
 
-var dotProductInfo = &estimatorInfo{name: "DotProduct", params: paramsOf[DotProductParams], wrap: wrapAs[DotProduct], fit: nil, methods: []*methodInfo{dotProductCallMethod, dotProductDiagMethod, dotProductIsStationaryMethod, dotProductCloneWithThetaMethod}, attributes: []string{"n_dims", "theta", "bounds", "hyperparameters", "requires_vector_input"}}
+var dotProductInfo = &estimatorInfo{name: "DotProduct", params: paramsOf[DotProductParams], wrap: wrapAs[DotProduct], fit: nil, methods: []*methodInfo{dotProductCallMethod, dotProductDiagMethod, dotProductHessianMethod, dotProductIsStationaryMethod, dotProductCloneWithThetaMethod}, attributes: []string{"n_dims", "theta", "bounds", "hyperparameters", "requires_vector_input"}}
 
 // PairwiseKernel is The kernels of metrics.pairwise as Gaussian process kernels: k(x, y) is the kernel named by metric at gamma. Its only hyperparameter is gamma. Unlike scikit-learn, whose gradient with respect to gamma is a finite difference, the gradient is exact.
 //
 // Make it with NewPairwiseKernel; its parameters are the fields of PairwiseKernelParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewPairwiseKernel checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestorePairwiseKernel makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve PairwiseKernel (no LoadPairwiseKernel): its MarshalBinary and WriteFile are refused in the core's words.
 //
-// The X of Call, Diag may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// The X of Call, Diag, Hessian may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type PairwiseKernel struct {
 	*Model
 	cloner[PairwiseKernel]
@@ -75569,6 +75905,26 @@ func (e *PairwiseKernel) Diag(x Array, opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(pairwiseKernelDiagMethod, x, nil, opts)
 }
 
+var pairwiseKernelHessianMethod = &methodInfo{name: "hessian", op: opPredict, fitOutput: 0, query: 14, takesY: false, noX: false, result: true}
+
+// Hessian: The second derivatives of k(X, X) with respect to theta, the log of the free
+// hyperparameters: a float32 array of shape (n_samples_X, n_samples_X, n_dims, n_dims) whose entry
+// [i, j, p, q] is the derivative of k(x_i, x_j) in theta[p] and theta[q], in theta's order. It is
+// symmetric in its last two axes, and the matching first derivatives are K_gradient of __call__(X,
+// eval_gradient=True). Served for every kernel: ConstantKernel, WhiteKernel, RBF, Matern,
+// RationalQuadratic, ExpSineSquared, DotProduct, PairwiseKernel, TanimotoKernel, MinMaxKernel, and
+// their sums, products and powers (Exponentiation). Raises ValueError for a CompoundKernel and for
+// a kernel with no free hyperparameter. For example, (ConstantKernel(2.0) * RBF(1.0)).hessian(X)
+// has shape (len(X), len(X), 2, 2).
+//
+// Outputs:
+//   - K_hessian: The second derivatives, (n_samples_X, n_samples_X, n_dims, n_dims).
+//
+// Hessian returns the Python method hessian on X: its outputs by name (K_hessian), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *PairwiseKernel) Hessian(x Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(pairwiseKernelHessianMethod, x, nil, opts)
+}
+
 var pairwiseKernelIsStationaryMethod = &methodInfo{name: "is_stationary", op: opPredict, fitOutput: 0, query: 12, takesY: false, noX: true, result: true}
 
 // IsStationary: Whether the kernel is stationary: whether k(x, y) depends on x - y alone. False for
@@ -75626,13 +75982,13 @@ func (e *PairwiseKernel) RequiresVectorInput() (bool, error) {
 	return attributeBool(modelOf(e), "requires_vector_input")
 }
 
-var pairwiseKernelInfo = &estimatorInfo{name: "PairwiseKernel", params: paramsOf[PairwiseKernelParams], wrap: wrapAs[PairwiseKernel], fit: nil, methods: []*methodInfo{pairwiseKernelCallMethod, pairwiseKernelDiagMethod, pairwiseKernelIsStationaryMethod, pairwiseKernelCloneWithThetaMethod}, attributes: []string{"n_dims", "theta", "bounds", "hyperparameters", "requires_vector_input"}}
+var pairwiseKernelInfo = &estimatorInfo{name: "PairwiseKernel", params: paramsOf[PairwiseKernelParams], wrap: wrapAs[PairwiseKernel], fit: nil, methods: []*methodInfo{pairwiseKernelCallMethod, pairwiseKernelDiagMethod, pairwiseKernelHessianMethod, pairwiseKernelIsStationaryMethod, pairwiseKernelCloneWithThetaMethod}, attributes: []string{"n_dims", "theta", "bounds", "hyperparameters", "requires_vector_input"}}
 
 // Exponentiation is A kernel raised to a power: k(x, y) = kernel(x, y) ** exponent (Python's `kernel ** exponent`). Its hyperparameters are the kernel's; the exponent is kept by the optimizer.
 //
 // Make it with NewExponentiation; it has no parameter struct (With or Set gives a keyword by name). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreExponentiation makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve Exponentiation (no LoadExponentiation): its MarshalBinary and WriteFile are refused in the core's words.
 //
-// The X of Call, Diag may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// The X of Call, Diag, Hessian may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type Exponentiation struct {
 	*Model
 	cloner[Exponentiation]
@@ -75700,6 +76056,26 @@ func (e *Exponentiation) Diag(x Array, opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(exponentiationDiagMethod, x, nil, opts)
 }
 
+var exponentiationHessianMethod = &methodInfo{name: "hessian", op: opPredict, fitOutput: 0, query: 14, takesY: false, noX: false, result: true}
+
+// Hessian: The second derivatives of k(X, X) with respect to theta, the log of the free
+// hyperparameters: a float32 array of shape (n_samples_X, n_samples_X, n_dims, n_dims) whose entry
+// [i, j, p, q] is the derivative of k(x_i, x_j) in theta[p] and theta[q], in theta's order. It is
+// symmetric in its last two axes, and the matching first derivatives are K_gradient of __call__(X,
+// eval_gradient=True). Served for every kernel: ConstantKernel, WhiteKernel, RBF, Matern,
+// RationalQuadratic, ExpSineSquared, DotProduct, PairwiseKernel, TanimotoKernel, MinMaxKernel, and
+// their sums, products and powers (Exponentiation). Raises ValueError for a CompoundKernel and for
+// a kernel with no free hyperparameter. For example, (ConstantKernel(2.0) * RBF(1.0)).hessian(X)
+// has shape (len(X), len(X), 2, 2).
+//
+// Outputs:
+//   - K_hessian: The second derivatives, (n_samples_X, n_samples_X, n_dims, n_dims).
+//
+// Hessian returns the Python method hessian on X: its outputs by name (K_hessian), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *Exponentiation) Hessian(x Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(exponentiationHessianMethod, x, nil, opts)
+}
+
 var exponentiationIsStationaryMethod = &methodInfo{name: "is_stationary", op: opPredict, fitOutput: 0, query: 12, takesY: false, noX: true, result: true}
 
 // IsStationary: Whether the kernel is stationary: whether k(x, y) depends on x - y alone. False for
@@ -75757,7 +76133,7 @@ func (e *Exponentiation) RequiresVectorInput() (bool, error) {
 	return attributeBool(modelOf(e), "requires_vector_input")
 }
 
-var exponentiationInfo = &estimatorInfo{name: "Exponentiation", wrap: wrapAs[Exponentiation], fit: nil, methods: []*methodInfo{exponentiationCallMethod, exponentiationDiagMethod, exponentiationIsStationaryMethod, exponentiationCloneWithThetaMethod}, attributes: []string{"n_dims", "theta", "bounds", "hyperparameters", "requires_vector_input"}}
+var exponentiationInfo = &estimatorInfo{name: "Exponentiation", wrap: wrapAs[Exponentiation], fit: nil, methods: []*methodInfo{exponentiationCallMethod, exponentiationDiagMethod, exponentiationHessianMethod, exponentiationIsStationaryMethod, exponentiationCloneWithThetaMethod}, attributes: []string{"n_dims", "theta", "bounds", "hyperparameters", "requires_vector_input"}}
 
 // GraphicalLasso is Sparse inverse covariance estimation with an l1-penalized estimator (the graphical lasso): precision_ minimizes sum(S * P) - log det(P) + alpha times the sum of |P_ij| off the diagonal, S the empirical covariance.
 //
@@ -82377,6 +82753,11 @@ func (e *SessionEstimator) FastForward(args ...any) (Outputs, error) {
 	return e.Call("fast_forward", args...)
 }
 
+// Features calls features of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Features(args ...any) (Outputs, error) {
+	return e.Call("features", args...)
+}
+
 // Fft calls fft of the estimator's class, which the core says whether it has (Call).
 func (e *SessionEstimator) Fft(args ...any) (Outputs, error) { return e.Call("fft", args...) }
 
@@ -82755,6 +83136,11 @@ func (e *SessionEstimator) Hardswish(args ...any) (Outputs, error) {
 // Hardtanh calls hardtanh of the estimator's class, which the core says whether it has (Call).
 func (e *SessionEstimator) Hardtanh(args ...any) (Outputs, error) {
 	return e.Call("hardtanh", args...)
+}
+
+// Hessian calls hessian of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Hessian(args ...any) (Outputs, error) {
+	return e.Call("hessian", args...)
 }
 
 // HiddenSequence calls hidden_sequence of the estimator's class, which the core says whether it has (Call).
@@ -83325,6 +83711,11 @@ func (e *SessionEstimator) NumericModeUsed(args ...any) (Outputs, error) {
 
 // Numpy calls numpy of the estimator's class, which the core says whether it has (Call).
 func (e *SessionEstimator) Numpy(args ...any) (Outputs, error) { return e.Call("numpy", args...) }
+
+// ObjectiveGradient calls objective_gradient of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) ObjectiveGradient(args ...any) (Outputs, error) {
+	return e.Call("objective_gradient", args...)
+}
 
 // OneHot calls one_hot of the estimator's class, which the core says whether it has (Call).
 func (e *SessionEstimator) OneHot(args ...any) (Outputs, error) {

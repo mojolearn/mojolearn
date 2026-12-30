@@ -1375,6 +1375,10 @@ def eye (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #
 def fastForward (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
   e.call "fast_forward" args kwargs
 
+/-- Python's `features` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def features (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "features" args kwargs
+
 /-- Python's `fft` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
 def fft (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
   e.call "fft" args kwargs
@@ -1710,6 +1714,10 @@ def hardswish (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwarg
 /-- Python's `hardtanh` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
 def hardtanh (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
   e.call "hardtanh" args kwargs
+
+/-- Python's `hessian` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def hessian (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "hessian" args kwargs
 
 /-- Python's `hidden_sequence` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
 def hiddenSequence (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
@@ -2226,6 +2234,10 @@ def numericModeUsed (e : SessionEstimator) (args : Array Value := #[]) (kwargs :
 /-- Python's `numpy` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
 def numpy (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
   e.call "numpy" args kwargs
+
+/-- Python's `objective_gradient` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def objectiveGradient (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "objective_gradient" args kwargs
 
 /-- Python's `one_hot` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
 def oneHot (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=

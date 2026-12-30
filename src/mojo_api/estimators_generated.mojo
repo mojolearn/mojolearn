@@ -316,7 +316,7 @@ from mojo_api.member import NestedItem
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 843364549842517407
+comptime MOJO_API_SCHEMA_HASH = 488257085073508702
 
 
 trait MojolearnModel:
@@ -13758,6 +13758,10 @@ struct ExponentialSmoothing(MojolearnModelFile, Movable):
         """The residuals, endog minus fittedvalues_, one row per series (statsmodels' HoltWintersResults.resid). A model loaded from its file holds no endog and has no resid_ (shape [s,o], F32)."""
         return self.member.attribute_f32(String("resid_"))
 
+    def initial_state_(self) raises -> List[Float32]:
+        """The state each series' recurrence starts from, one row per series: the level, the trend, then the seasons of phases 0 to seasonal_periods - 1. With initialization_method='estimated' these are the fitted initial states at the first observation, exactly as the fit's search left them: they are not normalized. With a seasonal component the level and the seasons are determined together only up to one number (an additive model predicts the same from the level plus c and every season minus c; a multiplicative one from the level times c and every season over c), so the seasons need not average 0 (or 1), and two fits of the same quality can differ by such a shift. With 'cuml' they are the heuristic's starting values, whose additive seasons average 0, from which the recurrence starts one period in. A model loaded from its file holds no endog and has no initial_state_ (shape [s,k], F32)."""
+        return self.member.attribute_f32(String("initial_state_"))
+
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
@@ -17295,6 +17299,12 @@ struct ConstantKernel(MojolearnModel, Movable):
         var values = List[SchemaValue]()
         return self.member.call_named(MEMBER_OP_PREDICT, 11, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
+    def hessian(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
+        """`hessian` (the Python method hessian) through the core's call_named: its RESULT's fields by name."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        return self.member.call_named(MEMBER_OP_PREDICT, 14, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
+
     def is_stationary(mut self) raises -> NamedOutputs:
         """`is_stationary` (the Python method is_stationary) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
@@ -17382,6 +17392,12 @@ struct WhiteKernel(MojolearnModel, Movable):
         var values = List[SchemaValue]()
         return self.member.call_named(MEMBER_OP_PREDICT, 11, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
+    def hessian(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
+        """`hessian` (the Python method hessian) through the core's call_named: its RESULT's fields by name."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        return self.member.call_named(MEMBER_OP_PREDICT, 14, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
+
     def is_stationary(mut self) raises -> NamedOutputs:
         """`is_stationary` (the Python method is_stationary) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
@@ -17468,6 +17484,12 @@ struct RBF(MojolearnModel, Movable):
         var keys = List[String]()
         var values = List[SchemaValue]()
         return self.member.call_named(MEMBER_OP_PREDICT, 11, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
+
+    def hessian(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
+        """`hessian` (the Python method hessian) through the core's call_named: its RESULT's fields by name."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        return self.member.call_named(MEMBER_OP_PREDICT, 14, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
     def is_stationary(mut self) raises -> NamedOutputs:
         """`is_stationary` (the Python method is_stationary) through the core's call_named: its RESULT's fields by name."""
@@ -17557,6 +17579,12 @@ struct Matern(MojolearnModel, Movable):
         var values = List[SchemaValue]()
         return self.member.call_named(MEMBER_OP_PREDICT, 11, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
+    def hessian(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
+        """`hessian` (the Python method hessian) through the core's call_named: its RESULT's fields by name."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        return self.member.call_named(MEMBER_OP_PREDICT, 14, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
+
     def is_stationary(mut self) raises -> NamedOutputs:
         """`is_stationary` (the Python method is_stationary) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
@@ -17644,6 +17672,12 @@ struct TanimotoKernel(MojolearnModel, Movable):
         var values = List[SchemaValue]()
         return self.member.call_named(MEMBER_OP_PREDICT, 11, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
+    def hessian(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
+        """`hessian` (the Python method hessian) through the core's call_named: its RESULT's fields by name."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        return self.member.call_named(MEMBER_OP_PREDICT, 14, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
+
     def is_stationary(mut self) raises -> NamedOutputs:
         """`is_stationary` (the Python method is_stationary) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
@@ -17730,6 +17764,12 @@ struct MinMaxKernel(MojolearnModel, Movable):
         var keys = List[String]()
         var values = List[SchemaValue]()
         return self.member.call_named(MEMBER_OP_PREDICT, 11, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
+
+    def hessian(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
+        """`hessian` (the Python method hessian) through the core's call_named: its RESULT's fields by name."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        return self.member.call_named(MEMBER_OP_PREDICT, 14, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
     def is_stationary(mut self) raises -> NamedOutputs:
         """`is_stationary` (the Python method is_stationary) through the core's call_named: its RESULT's fields by name."""
@@ -17819,6 +17859,12 @@ struct Sum(MojolearnModel, Movable):
         var values = List[SchemaValue]()
         return self.member.call_named(MEMBER_OP_PREDICT, 11, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
+    def hessian(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
+        """`hessian` (the Python method hessian) through the core's call_named: its RESULT's fields by name."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        return self.member.call_named(MEMBER_OP_PREDICT, 14, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
+
     def is_stationary(mut self) raises -> NamedOutputs:
         """`is_stationary` (the Python method is_stationary) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
@@ -17906,6 +17952,12 @@ struct Product(MojolearnModel, Movable):
         var keys = List[String]()
         var values = List[SchemaValue]()
         return self.member.call_named(MEMBER_OP_PREDICT, 11, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
+
+    def hessian(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
+        """`hessian` (the Python method hessian) through the core's call_named: its RESULT's fields by name."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        return self.member.call_named(MEMBER_OP_PREDICT, 14, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
     def is_stationary(mut self) raises -> NamedOutputs:
         """`is_stationary` (the Python method is_stationary) through the core's call_named: its RESULT's fields by name."""
@@ -24058,6 +24110,18 @@ struct GEE(MojolearnModelFile, Movable):
         """The family's code: 0 Gaussian, 1 binomial, 2 Poisson (shape scalar, I64)."""
         return self.member.attribute_int(String("family_code_"))
 
+    def score_jacobian(self) raises -> List[Float64]:
+        """The Jacobian of the estimating equations at the fitted values, shape (n_params + 1, n_params + 1). The unknowns are params followed by dep_params; the equations are the estimating function (one per coefficient) followed by dep_params minus its estimate from the residuals. Row k < n_params holds the derivatives of equation k in params, then in dep_params; the last row holds minus the derivative of the dependence estimate in params, then 1. Where dep_params is not estimated or sits on a bound (see dep_params_held) the last row is zeros and 1. Available after a fit without weights and without a constraint, with an Independence, Exchangeable or Autoregressive working correlation and the default scale; AttributeError otherwise, and for a model loaded from a file (shape [q,q], F64)."""
+        return self.member.attribute_f64(String("score_jacobian"))
+
+    def score_residual(self) raises -> List[Float64]:
+        """The estimating equations evaluated at the fitted values, shape (n_params + 1,): the estimating function at params and dep_params, then dep_params minus its estimate from the residuals at params. All zeros at an exact solution; its size says how far the fit stopped from one. Available when score_jacobian is (shape [q], F64)."""
+        return self.member.attribute_f64(String("score_residual"))
+
+    def dep_params_held(self) raises -> Float64:
+        """Whether dep_params moves with the coefficients at the fitted values, as a number: 0 it is the estimate from the residuals, strictly inside its bounds; 1 it is on its upper bound; -1 on its lower bound; 2 the estimate was not defined (too few pairs, or a scale that is not positive) and 0 was used; 3 it is not estimated (Independence, or update_dep False). Available when score_jacobian is (shape scalar, F64)."""
+        return self.member.attribute_float(String("dep_params_held"))
+
     def model(self, item: Int) raises -> Member:
         """The model that was fitted (an unfitted model with the same data and settings): a new fitted Member (item -1 the attribute itself, else item `item` of the list)."""
         return self.member.attribute_state(String("model"), item)
@@ -24278,6 +24342,10 @@ struct MixedLM(MojolearnModelFile, Movable):
         """The lower-triangular factor L of cov_re / scale = L L', row by row (shape [t], F64)."""
         return self.member.attribute_f64(String("theta_"))
 
+    def objective_gradient(self) raises -> List[Float64]:
+        """The derivative of the fitted objective, minus twice the profiled log-likelihood (restricted with reml) with the fit's penalties, in each element of theta_ at the fitted theta_; 0 for an element that free held fixed. All zeros at an exact optimum; its size says how far the fit stopped from one. AttributeError for a model loaded from a file (shape [t], F64)."""
+        return self.member.attribute_f64(String("objective_gradient"))
+
     def k_fe(self) raises -> Int:
         """Fixed effects (shape scalar, I64)."""
         return self.member.attribute_int(String("k_fe"))
@@ -24480,6 +24548,14 @@ struct MixedGLM(MojolearnModelFile, Movable):
     def theta_(self) raises -> List[Float64]:
         """The lower-triangular factor L of cov_re = L L', row by row (shape [t], F64)."""
         return self.member.attribute_f64(String("theta_"))
+
+    def objective_gradient(self) raises -> List[Float64]:
+        """The derivative of the fitted objective, minus twice the Laplace log-likelihood, in the parameters (fe_params, then theta_) at the fitted values: the exact derivative of the objective the fit minimises, each group's random effects at their mode. Near zero at an optimum; its size says how far the fit stopped from one (shape [k], F64)."""
+        return self.member.attribute_f64(String("objective_gradient"))
+
+    def objective_hessian(self) raises -> List[Float64]:
+        """The second derivatives of the fitted objective, minus twice the Laplace log-likelihood, in the parameters (fe_params, then theta_) at the fitted values, shape (n_params + n_theta, n_params + n_theta): the exact second derivatives of the objective the fit minimises, each group's random effects at their mode, symmetric (shape [k,k], F64)."""
+        return self.member.attribute_f64(String("objective_hessian"))
 
     def k_fe(self) raises -> Int:
         """Fixed effects (shape scalar, I64)."""
@@ -27838,6 +27914,10 @@ struct NonlinearMixedEffects(MojolearnModelFile, Movable):
     def correlation_(self) raises -> List[Float64]:
         """Correlation matrix of the estimates (shape [p,p], F64)."""
         return self.member.attribute_f64(String("correlation_"))
+
+    def ofv_hessian_inverse_(self) raises -> List[Float64]:
+        """The inverse of the Hessian of the objective function value with respect to the estimates, in covariance_'s order (THETA, covariate THETAs, OMEGA's parameters, SIGMA), whatever covariance_matrix was asked: the covariance step computes the R matrix for 'sandwich' and for 'R' alike, and with 'R' this is covariance_ / 2. A fixed parameter's row and column are NaN. Available after a fit with covariance=True and covariance_matrix 'sandwich' or 'R' whose step succeeded (shape [p,p], F64)."""
+        return self.member.attribute_f64(String("ofv_hessian_inverse_"))
 
     def covariance_eigenvalues_(self) raises -> List[Float64]:
         """Eigenvalues of correlation_, ascending (shape [e], F64)."""
@@ -68849,6 +68929,12 @@ struct CompoundKernel(MojolearnModel, Movable):
         var values = List[SchemaValue]()
         return self.member.call_named(MEMBER_OP_PREDICT, 11, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
+    def hessian(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
+        """`hessian` (the Python method hessian) through the core's call_named: its RESULT's fields by name."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        return self.member.call_named(MEMBER_OP_PREDICT, 14, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
+
     def is_stationary(mut self) raises -> NamedOutputs:
         """`is_stationary` (the Python method is_stationary) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
@@ -69793,6 +69879,12 @@ struct RationalQuadratic(MojolearnModel, Movable):
         var values = List[SchemaValue]()
         return self.member.call_named(MEMBER_OP_PREDICT, 11, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
+    def hessian(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
+        """`hessian` (the Python method hessian) through the core's call_named: its RESULT's fields by name."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        return self.member.call_named(MEMBER_OP_PREDICT, 14, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
+
     def is_stationary(mut self) raises -> NamedOutputs:
         """`is_stationary` (the Python method is_stationary) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
@@ -69883,6 +69975,12 @@ struct ExpSineSquared(MojolearnModel, Movable):
         var values = List[SchemaValue]()
         return self.member.call_named(MEMBER_OP_PREDICT, 11, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
+    def hessian(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
+        """`hessian` (the Python method hessian) through the core's call_named: its RESULT's fields by name."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        return self.member.call_named(MEMBER_OP_PREDICT, 14, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
+
     def is_stationary(mut self) raises -> NamedOutputs:
         """`is_stationary` (the Python method is_stationary) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
@@ -69969,6 +70067,12 @@ struct DotProduct(MojolearnModel, Movable):
         var keys = List[String]()
         var values = List[SchemaValue]()
         return self.member.call_named(MEMBER_OP_PREDICT, 11, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
+
+    def hessian(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
+        """`hessian` (the Python method hessian) through the core's call_named: its RESULT's fields by name."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        return self.member.call_named(MEMBER_OP_PREDICT, 14, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
     def is_stationary(mut self) raises -> NamedOutputs:
         """`is_stationary` (the Python method is_stationary) through the core's call_named: its RESULT's fields by name."""
@@ -70060,6 +70164,12 @@ struct PairwiseKernel(MojolearnModel, Movable):
         var values = List[SchemaValue]()
         return self.member.call_named(MEMBER_OP_PREDICT, 11, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
+    def hessian(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
+        """`hessian` (the Python method hessian) through the core's call_named: its RESULT's fields by name."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        return self.member.call_named(MEMBER_OP_PREDICT, 14, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
+
     def is_stationary(mut self) raises -> NamedOutputs:
         """`is_stationary` (the Python method is_stationary) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
@@ -70147,6 +70257,12 @@ struct Exponentiation(MojolearnModel, Movable):
         var keys = List[String]()
         var values = List[SchemaValue]()
         return self.member.call_named(MEMBER_OP_PREDICT, 11, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
+
+    def hessian(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
+        """`hessian` (the Python method hessian) through the core's call_named: its RESULT's fields by name."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        return self.member.call_named(MEMBER_OP_PREDICT, 14, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
     def is_stationary(mut self) raises -> NamedOutputs:
         """`is_stationary` (the Python method is_stationary) through the core's call_named: its RESULT's fields by name."""
