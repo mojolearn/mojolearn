@@ -1,6 +1,6 @@
 --- a/operators/steps.mojo
 +++ b/operators/steps.mojo
-@@ -282,5 +282,5 @@
+@@ -313,5 +313,5 @@
          # A B x: B first; its transpose is B^T A^T y: A^T first
          var second = body + op_int(p, body + ON_WORDS)
 -        var inner = body if turned else second

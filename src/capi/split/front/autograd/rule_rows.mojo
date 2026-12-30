@@ -40,7 +40,7 @@ once per method node per session, per call of a statement per binding, and on a 
 (the units' entries are core/split_unit.mojo's). Unsafe memory operations: the door's own address, and the route it is handed."""
 from core.entry_table import entry_ref_call
 from core.split_unit import split_unit_entry, SPLIT_OP_RULE
-from core.split_unit_names import SPLIT_UNIT_DECOMPOSITION, SPLIT_UNIT_LINALGFN, SPLIT_UNIT_ROTATIONS
+from core.split_unit_names import SPLIT_UNIT_DECOMPOSITION, SPLIT_UNIT_LINALGFN, SPLIT_UNIT_OPERATORS, SPLIT_UNIT_ROTATIONS
 from core.split_unit_names import SPLIT_UNIT_SIGNAL, SPLIT_UNIT_FILTERS, SPLIT_UNIT_IMAGE, SPLIT_UNIT_STATS  # lane w1110b
 from core.split_unit_names import SPLIT_UNIT_TAILS, SPLIT_UNIT_TAILSMORE, SPLIT_UNIT_TAILSLAST, SPLIT_UNIT_DISTS
 from core.split_unit_names import SPLIT_UNIT_DISTSMORE, SPLIT_UNIT_DISTSLAST, SPLIT_UNIT_STATFIT, SPLIT_UNIT_STATFN
@@ -167,6 +167,8 @@ def _beside(table: Int, name: String) -> Int:
         return SPLIT_UNIT_STATS  # (covariance/rules_graphical_lasso.mojo, beside covariance's others)
     if table == SPLIT_UNIT_LINALGFN and name.startswith("sparse."):
         return SPLIT_UNIT_SPECTRAL  # (spectral/rule_rows_sparse.mojo)
+    if table == SPLIT_UNIT_OPERATORS:
+        return SPLIT_UNIT_SPECTRAL  # (spectral/rules_operator.mojo: the operators' products, beside the solvers' over one)
     if table == SPLIT_UNIT_LINALGFN and name == "spatial.procrustes":
         return SPLIT_UNIT_STATS  # (spatial/rules_points.mojo, beside spatial's others)
     if table == SPLIT_UNIT_METRICSFN and name == "model_selection.train_test_split":

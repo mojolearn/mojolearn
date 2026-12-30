@@ -14,8 +14,9 @@ from autograd.function_node_words import FN_EXTENT_PARTS
 from autograd.function_rule_kit import RuleCall, rule_constants_of
 from autograd.function_rule_parts import SPARSE_FIRST
 from autograd.function_rule_state import RuleStatement, stated_reads_all
-from autograd.rule_door import RuleAsk, RuleMade, RULE_T_PARTS
-from autograd.rule_family import RuleFamily, rule_rows_of
+from autograd.rule_door import RuleAsk, RuleMade, RULE_OP_BUILD, RULE_T_PARTS
+from autograd.rule_family import RuleFamily, family_build, rule_rows_of
+from spectral.rules_operator import OperatorRules, operator_given
 from spectral.rules_sparse import sparse_find, sparse_outputs, sparse_state, sparse_words
 
 #: THE ARGUMENTS AN ANSWER DOES NOT DEPEND ON (lane w906): a converged solve does not depend on where it started nor on its
@@ -71,5 +72,12 @@ struct SparseRules(RuleFamily):
 
 
 def rule_rows_sparse(operation: Int, ask: RuleAsk, mut made: RuleMade) raises -> Bool:
-    """The answer of sparse.linalg's rules to one question of the rule door (module note)."""
+    """The answer of sparse.linalg's rules to one question of the rule door (module note). lane w1188: a solver whose A is a
+    LinearOperator has the rule of spectral/rules_operator.mojo, which the call's arguments show, once per binding; the
+    operators' own products have theirs there too."""
+    if operation == RULE_OP_BUILD and ask.rule == SPARSE_FIRST and operator_given(ask.arguments):
+        family_build[OperatorRules](ask, made)
+        return True
+    if rule_rows_of[OperatorRules](operation, ask, made):
+        return True
     return rule_rows_of[SparseRules](operation, ask, made)
