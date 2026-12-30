@@ -15,6 +15,7 @@ A fit on a loaded estimators image is exercised by the installed-wheel QN
 cases (python/mojolearn/tests/test_family_device_boundary.py)."""
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
+from glm.linear_refusals import linear_index_bounds
 from glm.logistic_native_api import QnFitRequest, QnQueryRequest
 from core.entry_table import entry_ref_unresolved
 from core.device_route import (
@@ -171,6 +172,22 @@ def fixture(index: Int) raises:
 
 def test_fixtures() raises:
     check_cases("fixture", QN_DOOR_FIXTURES, fixture)
+
+
+def _size_refusal(rows: Int, width: Int, outputs: Int) -> String:
+    try:
+        linear_index_bounds("Ridge", rows, width, outputs)
+    except error:
+        return String(error)
+    return String("")
+
+
+def test_linear_sizes() raises:
+    """The linear family's Int32 counts (glm/linear_refusals.mojo), from the numbers alone: 2^31 - 1 rows are admitted
+    and 2^31 refused; two outputs of 2^30 - 1 words are 2^31 - 2, admitted, and of 2^30 words 2^31, refused."""
+    require(_size_refusal(2147483647, 2, 1) == "" and _size_refusal(5, 1073741823, 2) == "", "a size in reach was refused")
+    require("X has 2147483648 rows" in _size_refusal(2147483648, 2, 1), "2^31 rows were admitted")
+    require("2 x 1073741824 coefficients" in _size_refusal(5, 1073741824, 2), "2^31 coefficients were admitted")
 
 
 def main() raises:
