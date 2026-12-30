@@ -143,7 +143,10 @@ struct GPPower(ImplicitlyCopyable, Movable):
     var odd: Bool
 
 
+@always_inline
 def gp_power_of(value: Float32) -> GPPower:
+    # (inlined since audit w1116a: the second derivatives' cell calls it inside a device kernel, where a called
+    # function must not hand a struct back through a reference, AGENTS.md part 6; the host callers call it once a call)
     var whole = floor(value) == value and abs(value) < Float32(16777216.0)
     var odd = whole and Int(value) % 2 != 0
     if whole and value >= Float32(0.0) and value <= Float32(PK_MAX_INT_DEGREE):
