@@ -3,84 +3,19 @@
  "lane": "trees-hist-ideas",
  "branch": "lane/trees-hist-ideas",
  "head": "bea554330",
- "note": "NOT COMPILED (lanes never compile). All four keep bits by construction (same Int32 addends, integer sums); IDCHECK still owed. Host column unchanged (bits unchanged). Apple column compiles the incumbent arithmetic for PACKED_GH and WARP_AGG.",
- "controls": {
-  "hist_sym_feature_parallel": {
-   "define": "MOJOLEARN_TREES_HIST_SYM_FEATURE_PARALLEL",
-   "kind": "switch",
-   "arms": {
-    "off": [],
-    "on": [
-     "MOJOLEARN_TREES_HIST_SYM_FEATURE_PARALLEL"
-    ]
-   },
-   "default": "off",
-   "source": [
-    "gbdt/trees_hist_switches.mojo:47",
-    "gbdt/methods/greedy_subsets_searcher/greedy_search_helper.mojo:3563",
-    "gbdt/methods/greedy_subsets_searcher/kernel/hist_2_one_byte_8bit_wide.mojo:260"
-   ],
-   "binding": "_mojolearn_gbdt",
-   "bits_change": false,
-   "status": "new",
-   "reach": "SymmetricTree two-stat 8-bit blocks from run_tree_layout_traced / TSynchronizedSymmetricLevelState (symmetric_policy=True); FG in {2,4} only when ceil(columns/FG)*live_parts >= 2*SM count, else incumbent"
-  }
- },
- "algorithms": {
-  "trees:gbdt-symmetric": {
-   "binding": "_mojolearn_gbdt",
-   "route": "fit: doc_parallel_boosting -> run_tree_layout_traced -> launch_histograms_for_blocks -> launch_hist2_8bit (254 borders, I32 mode) -> hist2_8bit_kernel/gather_kernel; switch on: launch_hist2_8bit_wide[2,FG]",
-   "controls": [
-    "hist_sym_feature_parallel"
-   ],
-   "interaction_groups": [
-    [
-     "hist_sym_feature_parallel"
-    ]
-   ]
-  },
-  "trees:gbdt-symmetric-1000": {
-   "binding": "_mojolearn_gbdt",
-   "route": "as trees/gbdt-symmetric",
-   "controls": [
-    "hist_sym_feature_parallel"
-   ],
-   "interaction_groups": [
-    [
-     "hist_sym_feature_parallel"
-    ]
-   ]
-  },
-  "trees:gbdt-rank-yetirank": {
-   "binding": "_mojolearn_gbdt",
-   "route": "SymmetricTree greedy (run_tree_layout_traced); two-stat 8-bit path assumed, stat_count not re-verified",
-   "controls": [
-    "hist_sym_feature_parallel"
-   ],
-   "interaction_groups": [
-    [
-     "hist_sym_feature_parallel"
-    ]
-   ]
-  },
-  "trees:gbdt-rank-pairlogit": {
-   "binding": "_mojolearn_gbdt",
-   "route": "as trees/gbdt-rank-yetirank",
-   "controls": [
-    "hist_sym_feature_parallel"
-   ],
-   "interaction_groups": [
-    [
-     "hist_sym_feature_parallel"
-    ]
-   ]
-  }
- },
+ "note": "NOT COMPILED (lanes never compile). All four kept bits by construction (same Int32 addends, integer sums). Host column unchanged (bits unchanged). Every control is deleted.",
+ "controls": {},
+ "algorithms": {},
  "not_reached": {
   "trees/gbdt-ordered": "pointwise PointHist8 (pointwise_hist2_one_byte_8bit.mojo), not the greedy fused kernel",
   "use_pointwise_searcher": "PointHist8 already defers runs; not touched"
  },
  "removed": [
+  {
+   "define": "MOJOLEARN_TREES_HIST_SYM_FEATURE_PARALLEL",
+   "control": "hist_sym_feature_parallel",
+   "reason": "DELETED 2026-12-30 (lane/w1140; patch experiments/removed/MOJOLEARN_TREES_HIST_SYM_FEATURE_PARALLEL.patch): an opt-in arm never decided in four weeks. IDENTICAL grid ge123e6f9 left it NOT_MEASURED with a partial ratio of 0.988x to 1.012x. Default (the fused two-stat kernel) kept, no bit change. Code recoverable at 817c7d385c; define refused in core/experiment_guards_trees.mojo."
+  },
   {
    "define": "MOJOLEARN_TREES_HIST_MULTISTAT",
    "control": "hist_multistat",
