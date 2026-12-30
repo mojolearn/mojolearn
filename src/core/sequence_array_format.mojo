@@ -2,6 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Float32 output formatting for the sequence tensor's native array protocol.
 # This is output preparation, not an optimizer/training kernel.
+from core.float_text import decimal_float64
 from core.native_string import unsafe_string_from_utf8_cstr
 from std.ffi import c_char, c_int, c_size_t, external_call
 from std.memory import bitcast
@@ -84,7 +85,7 @@ def sequence_float_text(bits: UInt32, print_mode: Int = 2147483647) raises -> St
         if used < 0 or used >= 64:
             raise Error("RuntimeError: native float formatting failed")
         var candidate = unsafe_string_from_utf8_cstr(buffer.unsafe_ptr())
-        if bitcast[DType.uint32](Float32(Float64(candidate))) == bits:
+        if bitcast[DType.uint32](Float32(decimal_float64(candidate))) == bits:
             significant = precision
             break
     # NumPy1.26--2.2 used 1e16 for float32;2.3 introduced 1e6 while

@@ -11,7 +11,7 @@ Beside "#name" (an attribute's length) and "#over limit name" (a condition on on
 that may move them, as every rule parameter. At most MARK_MOST numbers: a longer attribute answers none, and the rule
 that asked has no statement for it. State: none. Unsafe memory operations: none of its own (the callee's words are lent
 for one call, as every reader of core/verify_c.mojo lends them)."""
-from std.collections.string import atof
+from core.float_text import decimal_float64
 from core.fn_entry_kit import fn_lent
 from core.member_dtypes import MEMBER_F32, MEMBER_I32, MEMBER_I64
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_TEXT
@@ -32,7 +32,7 @@ def member_all_over(state: Int, words: String) -> SchemaValue:
     var over = False
     try:
         var cut = words.find(" ")
-        var limit = atof(String(words[byte=:cut]))
+        var limit = decimal_float64(String(words[byte=:cut]))
         var shown = verify_c_present(state, String(words[byte=cut + 1:]))
         try:
             var kept = result_at(shown)

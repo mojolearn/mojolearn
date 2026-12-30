@@ -29,7 +29,9 @@ from autograd.function_node_words import OPS_FUNCTION, OPS_FUNCTION_OUTPUT, FN_K
 # table of rules there was, so that a family's rows in its own unit call the same statements)
 from autograd.nn_cbw import _split_nodes
 from autograd.rule_text import rule_cut, rule_row
-from core.native_json_value import JsonDoc, JSON_OBJECT, json_count, json_kind, json_member, json_number_int, json_parse
+from core.native_json_value import (
+    JsonDoc, JSON_OBJECT, json_count, json_float_text, json_kind, json_member, json_number_int, json_parse,
+)
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_NUMBERS,
 )
@@ -97,9 +99,10 @@ def rule_axes_text(axes: List[Int]) -> String:
 
 
 def rule_number_text(v: SchemaValue) -> String:
-    """A number the caller gave, as JSON (a float64 by its shortest round-trip text)."""
+    """A number the caller gave, as JSON (a float64 by `json_float_text`, as every float64 a rule hands on is written: the
+    text is read back as that float64)."""
     if v.kind == SCHEMA_VALUE_FLOAT:
-        return String(v.number)
+        return json_float_text(v.number)
     return String(v.integer)
 
 

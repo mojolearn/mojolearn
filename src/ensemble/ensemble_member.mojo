@@ -7663,8 +7663,9 @@ def _bag_draws_alike(slot: _SlotPtr, call: _CallPtr, k: Int, n_rows: Int, bootst
     if len(rows) == 0:
         return True
     # the row weights of a class-weighted warm fit, word by word: one step on this column (was a serial pass over the rows)
-    return msel_rows_equal(_rows_entry(), Int(rows.unsafe_ptr()), Int(kept.weights.unsafe_ptr()), len(rows), 1, len(rows),
-                           False) == len(rows)
+    var alike = msel_rows_equal(_rows_entry(), Int(rows.unsafe_ptr()), Int(kept.weights.unsafe_ptr()), len(rows), 1,
+                                len(rows), False)
+    return alike == len(rows)  # (`rows` is read through its address by the compare: named past it)
 
 
 def _bag_trees_apart(slot: _SlotPtr, trees: Int) raises:

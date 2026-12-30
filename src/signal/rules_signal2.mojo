@@ -77,7 +77,7 @@ from core.member_dtypes import MEMBER_C64, MEMBER_C128, MEMBER_F64
 from core.member_schema_types import SCHEMA_VALUE_NUMBERS
 from core.native_json_value import (
     JsonDoc, JSON_ARRAY, JSON_NUMBER, JSON_OBJECT, json_count, json_item, json_kind, json_member, json_number_int, json_parse,
-    json_write,
+    json_float_text, json_write,
 )
 # the lengths the functions decide by, in a leaf with no import: no body of signal is compiled here (its module note)
 from core.signal_lengths import (
@@ -347,7 +347,7 @@ def _numbers_text(numbers: List[Float64]) -> String:
     for k in range(len(numbers)):  # small-loop(a window's or a filter's values the caller wrote out)
         if k > 0:
             text += ", "
-        text += String(numbers[k])
+        text += json_float_text(numbers[k])
     text += "], \"@dtype\": " + String(MEMBER_F64) + ", \"@shape\": [" + String(len(numbers)) + "]}"
     return text^
 
