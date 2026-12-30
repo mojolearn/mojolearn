@@ -1746,7 +1746,7 @@ def fit (m : RandomTreesEmbedding) (X : NDArray) (y : Option NDArray := Option.n
 def transform (m : RandomTreesEmbedding) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 2303 "transform" (Option.some X) Option.none Option.none kwargs
 
-/-- Fit the model as `fit` does and return the transformed training rows from the same call. Outputs: `embedding`: The dense one-hot embedding of X, rows x n_output_features_. -/
+/-- Fit the model as `fit` does and return the transformed training rows from the same call. Outputs: `embedding`: With sparse_output=False, the dense one-hot embedding of X, rows x n_output_features_. At the default sparse_output=True the answer is the same matrix in CSR form, as transform's: data, indices, indptr and shape. -/
 def fitTransform (m : RandomTreesEmbedding) (X : NDArray) (y : Option NDArray := Option.none) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 2304 "fit_transform" (Option.some X) y sampleWeight kwargs
 

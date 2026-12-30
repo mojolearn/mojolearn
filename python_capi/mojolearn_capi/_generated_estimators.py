@@ -3889,6 +3889,7 @@ _DOC_LINES = (
     'a5kyk5mo        y_std).',
     'a5qmg3rr            The draws (Box-Muller), row-major.',
     "a5qogvv2        Pooled residual variance of each feature (estimates['var.pooled']).",
+    "a5szeq6z            sparse_output=True the answer is the same matrix in CSR form, as transform's: data, indices, indptr and",
     'a5tf7rqd        The estimated weight precision.',
     'a5tjtlvn        Residual degrees of freedom.',
     'a5u2iaco            The divisor instead of the window size.',
@@ -4052,6 +4053,7 @@ _DOC_LINES = (
     'agivvxm6        report : TEXT',
     'agkqfvi7        prediction intervals and fitted the in-sample fitted values, as forecast_interval does. Raises ValueError',
     'aglain3w            and its units, one row for each series or one row for all of them. None estimates them by least squares.',
+    'agmkljhe            With sparse_output=False, the dense one-hot embedding of X, rows x n_output_features_. At the default',
     'agn7uckdLearn the feature names of `X`, a list of dicts (feature -> number, str or list of str; also accepted as one',
     'agnkqd6z        hold fewer rows than n_neighbors the rest is padded with distance inf and id -1. Raises before fit and for a',
     'agokjtsd    llf_ : array of shape [s]',
@@ -11457,7 +11459,6 @@ _DOC_LINES = (
     "m6w65wb2        The relative tolerance of the estimate, >= 0: with algorithm='kd_tree' or 'ball_tree', `score_samples` may",
     "m6x5u3uoAn instance normalization of 2-D samples, as PyTorch's nn.InstanceNorm2d, for Sequential.",
     'm6xlxmev        Experts per token; 1 <= top_k <= num_experts.',
-    'm73mjeid            The dense one-hot embedding of X, rows x n_output_features_.',
     'm75t7elb        the block.',
     "m76taazuDecode one token per sequence on the session's resident block and state: `x` of shape (B, 1, d_model) or (B,",
     'm775dlwp    covars_weight : float, default=1',
@@ -46919,7 +46920,7 @@ class RandomTreesEmbedding(_Estimator):
     _node_col = _Attribute('_node_col', 1, -1, "Each node's output column in the embedding (int32).")
     _tree_base = _Attribute('_tree_base', 1, -1, "Each tree's first node (int32: the first trees offsets).")
     forest_ = _ResultAttribute('forest_', 'The fitted forest.')
-_set_docs(RandomTreesEmbedding, (('fit', 'v53ohd3j yqv4sopz 4oymiquy wlknsvbm zk5jxh5y rbwo5tzi fbcpptik xi7bqpwn 5wibeojf 2wityj32 t6var5o7 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('transform', '56mfnyun vuqbokh3 lx26hu2w 4oymiquy wlknsvbm zk5jxh5y rbwo5tzi fbcpptik 4oymiquy tl2sewna llg5vgks iwn5zt7u', 8), ('fit_transform', 'nznae3xc 4oymiquy wlknsvbm zk5jxh5y rbwo5tzi fbcpptik xi7bqpwn 5wibeojf 2wityj32 t6var5o7 4oymiquy tl2sewna llg5vgks izim5iea m73mjeid', 8), ('apply', 'cd5s3q7f whdalkdw 4oymiquy wlknsvbm zk5jxh5y rbwo5tzi fbcpptik 4oymiquy tl2sewna llg5vgks 7qxariqo', 8), ('decision_path', 'osaiuscp ylo3ijwa 4e5axpjp 5mhee3tc 4oymiquy wlknsvbm zk5jxh5y rbwo5tzi fbcpptik 4oymiquy tl2sewna llg5vgks kum74ney gztfevs2 qqlweppt erfgz2py cdg3q6xh drzxdhov jn77ogi7 ckpblgwd', 8), ('get_feature_names_out', '2sin22un vhudt5ir 4oymiquy wlknsvbm zk5jxh5y 6evgp5ng cnyt3nhp 4oymiquy tl2sewna llg5vgks ag4ftf5t h6pu5dhg', 8),), _doc)
+_set_docs(RandomTreesEmbedding, (('fit', 'v53ohd3j yqv4sopz 4oymiquy wlknsvbm zk5jxh5y rbwo5tzi fbcpptik xi7bqpwn 5wibeojf 2wityj32 t6var5o7 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('transform', '56mfnyun vuqbokh3 lx26hu2w 4oymiquy wlknsvbm zk5jxh5y rbwo5tzi fbcpptik 4oymiquy tl2sewna llg5vgks iwn5zt7u', 8), ('fit_transform', 'nznae3xc 4oymiquy wlknsvbm zk5jxh5y rbwo5tzi fbcpptik xi7bqpwn 5wibeojf 2wityj32 t6var5o7 4oymiquy tl2sewna llg5vgks izim5iea agmkljhe a5szeq6z lafngchc', 8), ('apply', 'cd5s3q7f whdalkdw 4oymiquy wlknsvbm zk5jxh5y rbwo5tzi fbcpptik 4oymiquy tl2sewna llg5vgks 7qxariqo', 8), ('decision_path', 'osaiuscp ylo3ijwa 4e5axpjp 5mhee3tc 4oymiquy wlknsvbm zk5jxh5y rbwo5tzi fbcpptik 4oymiquy tl2sewna llg5vgks kum74ney gztfevs2 qqlweppt erfgz2py cdg3q6xh drzxdhov jn77ogi7 ckpblgwd', 8), ('get_feature_names_out', '2sin22un vhudt5ir 4oymiquy wlknsvbm zk5jxh5y 6evgp5ng cnyt3nhp 4oymiquy tl2sewna llg5vgks ag4ftf5t h6pu5dhg', 8),), _doc)
 
 
 # ---- TSNE

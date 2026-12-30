@@ -316,7 +316,7 @@ from mojo_api.member import NestedItem
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 591708308818928963
+comptime MOJO_API_SCHEMA_HASH = 824993877963998065
 
 
 trait MojolearnModel:
@@ -60351,19 +60351,19 @@ struct RandomTreesEmbedding(MojolearnModelFile, Movable):
         return apply_float64(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
 
     def fit_transform(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
-        """`fit_transform`: fits and returns its outputs (embedding) by name. Outputs: `embedding`: The dense one-hot embedding of X, rows x n_output_features_."""
+        """`fit_transform`: fits and returns its outputs (embedding) by name. Outputs: `embedding`: With sparse_output=False, the dense one-hot embedding of X, rows x n_output_features_. At the default sparse_output=True the answer is the same matrix in CSR form, as transform's: data, indices, indptr and shape."""
         return self.member.fit_result(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_OP_TRANSFORM, List[String](), List[SchemaValue]())
 
     def fit_transform(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises -> NamedOutputs:
-        """`fit_transform`: fits and returns its outputs (embedding) by name. Outputs: `embedding`: The dense one-hot embedding of X, rows x n_output_features_."""
+        """`fit_transform`: fits and returns its outputs (embedding) by name. Outputs: `embedding`: With sparse_output=False, the dense one-hot embedding of X, rows x n_output_features_. At the default sparse_output=True the answer is the same matrix in CSR form, as transform's: data, indices, indptr and shape."""
         return self.member.fit_result(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), MEMBER_OP_TRANSFORM, List[String](), List[SchemaValue]())
 
     def fit_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
-        """`fit_transform`: fits and returns its outputs (embedding) by name. Outputs: `embedding`: The dense one-hot embedding of X, rows x n_output_features_."""
+        """`fit_transform`: fits and returns its outputs (embedding) by name. Outputs: `embedding`: With sparse_output=False, the dense one-hot embedding of X, rows x n_output_features_. At the default sparse_output=True the answer is the same matrix in CSR form, as transform's: data, indices, indptr and shape."""
         return self.member.fit_result(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), MEMBER_OP_TRANSFORM, List[String](), List[SchemaValue]())
 
     def fit_transform(mut self, x: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises -> NamedOutputs:
-        """`fit_transform`: fits and returns its outputs (embedding) by name. Outputs: `embedding`: The dense one-hot embedding of X, rows x n_output_features_."""
+        """`fit_transform`: fits and returns its outputs (embedding) by name. Outputs: `embedding`: With sparse_output=False, the dense one-hot embedding of X, rows x n_output_features_. At the default sparse_output=True the answer is the same matrix in CSR form, as transform's: data, indices, indptr and shape."""
         return self.member.fit_result(f32_matrix(x, rows, cols, "X"), MemberMatrix(), weights_matrix(sample_weight, rows), MEMBER_OP_TRANSFORM, List[String](), List[SchemaValue]())
 
     def apply(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int64]:

@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 17
 
-const schemaHash int64 = 591708308818928963
+const schemaHash int64 = 824993877963998065
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -62967,7 +62967,9 @@ func (e *RandomTreesEmbedding) Fit(x, y Array, opts ...CallOption) error {
 var randomTreesEmbeddingFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: true}
 
 // Outputs:
-//   - embedding: The dense one-hot embedding of X, rows x n_output_features_.
+//   - embedding: With sparse_output=False, the dense one-hot embedding of X, rows x
+//     n_output_features_. At the default sparse_output=True the answer is the same matrix in CSR
+//     form, as transform's: data, indices, indptr and shape.
 //
 // FitTransform fits the model on X and y and returns its outputs by name (embedding), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RandomTreesEmbedding) FitTransform(x, y Array, opts ...CallOption) (Outputs, error) {
