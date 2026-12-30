@@ -1,8 +1,8 @@
 diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
 --- a/ensemble/ensemble_member.mojo
 +++ b/ensemble/ensemble_member.mojo
-@@ -5735,7 +5735,7 @@
-     if narrow or asks:
+@@ -6804,7 +6804,7 @@
+     elif narrow or asks:
          msel_fold_classes(codes, [k], tr_at, tr_n, False, held, unlabelled)
      for f in range(used if len(kept) > 0 else 0):  # small-loop(the folds: a few words each)
 -        var told: List[Int] = [0]

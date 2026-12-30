@@ -1,8 +1,8 @@
 diff --git a/cluster/kmeans_member.mojo b/cluster/kmeans_member.mojo
 --- a/cluster/kmeans_member.mojo
 +++ b/cluster/kmeans_member.mojo
-@@ -368,6 +368,7 @@
-         slot[].oversampling, fold, history)
+@@ -315,6 +315,7 @@
+         slot[].oversampling, fold, history, labels_there)
      var result = KMeansNativeDriver(call[].route.entry.call).fit(request)
      _refuse(result.finite, result.range_error, fold)
 +    slot[].seed += 1  # SABOTAGE a refit draws on from the last fit instead of afresh

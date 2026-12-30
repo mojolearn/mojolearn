@@ -1,9 +1,9 @@
 diff --git a/spectral/spectral_native_device.mojo b/spectral/spectral_native_device.mojo
 --- a/spectral/spectral_native_device.mojo
 +++ b/spectral/spectral_native_device.mojo
-@@ -152,6 +152,8 @@
-                 r.options.lanczos_components, r.options.normalize_laplacian, r.options.drop_first,
+@@ -182,6 +182,8 @@
                  UInt64(r.options.seed), result.embedding, Float32(r.options.tolerance), r.options.solver,
+                 min(r.embedding, 0),
              )
 +            if len(result.embedding) > 0:
 +                result.embedding[0] += Float32(1.0)
