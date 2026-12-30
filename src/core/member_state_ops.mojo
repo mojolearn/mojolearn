@@ -2254,8 +2254,14 @@ def _state_fit(entry: MemberStatePtr, mut call: MemberCall, operation: Int, rows
                 # lane w1087: a search's, or such a Pipeline's, held-out labels are coded by the classes that this
                 # admission coded y by; the door below, which sees codes, read them as codes of 0, 1, ..: labels 1 and 2
                 # came out as the class 1 and a refusal. One test for every other such fit
-                member_held_out_codes(meta_fit.scored[0] if len(meta_fit.scored) > 0 else meta_fit.labels[0], call,
-                                      entry[].record.name, held_words, held_codes, meta_fit.unlabelled)
+                # (first compile check, 2026-12-30) two calls, not a conditional expression: a conditional expression
+                # would copy a MemberLabels, which is not implicitly copyable; each call borrows the labels in place
+                if len(meta_fit.scored) > 0:
+                    member_held_out_codes(meta_fit.scored[0], call,
+                                          entry[].record.name, held_words, held_codes, meta_fit.unlabelled)
+                else:
+                    member_held_out_codes(meta_fit.labels[0], call,
+                                          entry[].record.name, held_words, held_codes, meta_fit.unlabelled)
                 if len(held_words) > 0:
                     call.flags |= MEMBER_FIT_OPTIONS
                     call.params = Int(held_words.unsafe_ptr())
