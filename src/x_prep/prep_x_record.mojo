@@ -145,10 +145,7 @@ def _resident_pinned(call: _Call, address: Int, words: Int, rows: Bool, pin: Int
 
 def _x_record(call: _Call, offset: Int, words: Int, mut held: PrepXHeld, in_out: Bool,
     scoped: Bool = True) raises -> XprepRunInput:
-    """X's input record (`_gathered_record` over `call.x`, `call.row_index` and `call.pin`), or a hand-off X's slot (lane
-    w999: whole rows, on a route whose capability said so; one compare a run)."""
-    if call[].x.home == MEMBER_HOME_HANDOFF:
-        return XprepRunInput(offset, words, 0, call[].x.data, False, 0, False, 0, 0, 0)
+    """X's input record (`_gathered_record` over `call.x`, `call.row_index` and `call.pin`)."""
     return _gathered_record(call, offset, words, held, in_out, scoped, call[].x, call[].row_index, False)
 
 
@@ -168,7 +165,10 @@ def _gathered_record(call: _Call, offset: Int, words: Int, mut held: PrepXHeld, 
     `row_index` its fold's rows, `of_y` its pin words: X's or `call.y`'s),
     the same rules and the same work: the door's run applied them to every
     `xprep_values` record it owned (`EncProg.own_x`), X and RegressOut's
-    covariates alike."""
+    covariates alike. A hand-off view's is its slot (lane w999: whole rows, on a route whose capability said so; lane
+    w1143: `call.y`'s too; one compare an input)."""
+    if source_view.home == MEMBER_HOME_HANDOFF:
+        return XprepRunInput(offset, words, 0, source_view.data, False, 0, False, 0, 0, 0)
     var flags = call[].route.flags
     # The range runner is certain for any scratch only with an output or a
     # scratch entry (`_execute_ranges`): a resident or gathered record needs it.
