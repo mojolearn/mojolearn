@@ -35,6 +35,7 @@ from std.os import getenv
 
 from max.gpu.host import DeviceBuffer, DeviceContext
 
+from core.float_text import decimal_float64
 from core.identity_trace import IdentityTrace
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, numeric_mode_name
 from solver.checks.cd_oracle import cd_oracle_fit, fixture_planted_sparse
@@ -68,7 +69,7 @@ def _env_f32(name: String, default: Float32) raises -> Float32:
     var s = String(getenv(name))
     if s == "":
         return default
-    return Float32(atof(s))
+    return Float32(decimal_float64(s))
 
 
 def run_checks() raises:  # lane w50-core: was main(); its TestSuite entry is checks/native_tests/cd_main_check.mojo

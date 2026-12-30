@@ -59,7 +59,7 @@ A caller of the C function may name its tensors as {"@input": i} over the `input
 CARE: once per call of a function in a session: one walk of its arguments, one signature a function a session (`FnNodes`).
 Per element only of an array of the caller's own, which the node's words hold as text: a large one is a tensor of the session
 (Session.tensor). State: none."""
-from core.json_schema_value import json_number_value, json_tree_value
+from core.json_schema_value import json_tree_value
 from core.member_schema_types import (
     SCHEMA_HANDLE_DROP, SCHEMA_HANDLE_PASSTHROUGH, SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL,
     SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
@@ -478,23 +478,6 @@ struct FnBinding(Movable):
 # ---- an argument written
 
 
-def _number(x: Float64) raises -> String:
-    """A float64 as the saved form holds one, read back as that very float64. The runtime's text where it reads back so,
-    which one parse says, else core/native_json_value.mojo `json_float_text`: that one is exact for every value, but its
-    integer arithmetic is too long for each element of an array or a list of the caller's own, which come through here."""
-    if x - x != 0.0:
-        return json_float_text(x)
-    var text = String(x)
-    if json_number_value(text) != x:
-        return json_float_text(x)
-    return text^
-
-
-def _single(x: Float32) -> String:
-    """A float32 as the saved form holds one: a float64's text, whose last place moves no float32 read back."""
-    return String(Float64(x)) if x - x == Float32(0.0) else json_float_text(Float64(x))
-
-
 def _flat(v: SchemaValue, key: String, mut b: FnBinding) raises:
     """A construction's value that is no TREE and no object (`_plain`): a number, a text, a list or a matrix of numbers, a
     list of texts or a mapping of numbers."""
@@ -505,7 +488,7 @@ def _flat(v: SchemaValue, key: String, mut b: FnBinding) raises:
     elif v.kind == SCHEMA_VALUE_INT:
         b.put(String(Int(v.integer)))
     elif v.kind == SCHEMA_VALUE_FLOAT:
-        b.put(_number(v.number))
+        b.put(json_float_text(v.number))
     elif v.kind == SCHEMA_VALUE_TEXT and len(v.texts) == 0:
         json_escape_into(b.body, v.text)
     elif v.kind == SCHEMA_VALUE_TEXT:
@@ -522,7 +505,7 @@ def _flat(v: SchemaValue, key: String, mut b: FnBinding) raises:
                 b.put(String(", "))
             if cols > 0 and k % cols == 0:
                 b.put(String("["))
-            b.put(String(Int(v.exact[k])) if whole else _number(v.numbers[k]))
+            b.put(String(Int(v.exact[k])) if whole else json_float_text(v.numbers[k]))
             if cols > 0 and k % cols == cols - 1:
                 b.put(String("]"))
         b.put(String("]"))
@@ -532,7 +515,7 @@ def _flat(v: SchemaValue, key: String, mut b: FnBinding) raises:
             if k > 0:
                 b.put(String(", "))
             json_escape_into(b.body, v.keys[k])
-            b.put(String(": ") + _number(v.numbers[k]))
+            b.put(String(": ") + json_float_text(v.numbers[k]))
         b.put(String("}"))
     else:
         raise Error("TypeError: " + b.who + ": argument '" + key + "': an object made with a value of this kind is not "
@@ -554,13 +537,13 @@ def _word(address: Int, k: Int) -> Int:
     return Int(fn_lent[DType.int64](address, k + 1)[k])
 
 
-def _element(address: Int, dtype: Int, at: Int, flag: Bool, mut b: FnBinding) raises:
+def _element(address: Int, dtype: Int, at: Int, flag: Bool, mut b: FnBinding):
     """Element `at` of an array as a number of the saved form; a bool as one (`flag`) or as 0 and 1, a float16 or bfloat16
     one as its 16 bits, a complex one as two numbers."""
     if dtype == MEMBER_F32:
-        b.put(_single(fn_lent[DType.float32](address, at + 1)[at]))
+        b.put(json_float_text(Float64(fn_lent[DType.float32](address, at + 1)[at])))
     elif dtype == MEMBER_F64:
-        b.put(_number(fn_lent[DType.float64](address, at + 1)[at]))
+        b.put(json_float_text(fn_lent[DType.float64](address, at + 1)[at]))
     elif dtype == MEMBER_I64:
         b.put(String(Int(fn_lent[DType.int64](address, at + 1)[at])))
     elif dtype == MEMBER_I32:
@@ -589,7 +572,7 @@ def _element(address: Int, dtype: Int, at: Int, flag: Bool, mut b: FnBinding) ra
         b.put(String(Int(fn_lent[DType.uint16](address, at + 1)[at])))
 
 
-def _dense(address: Int, dtype: Int, dims: List[Int], by_column: Bool, mut b: FnBinding) raises:
+def _dense(address: Int, dtype: Int, dims: List[Int], by_column: Bool, mut b: FnBinding):
     """{"@array": the elements in row-major order, "@dtype": .., "@shape": ..}: one pass over an array of the caller's own."""
     var n = 1
     for a in range(len(dims)):  # small-loop(the array's axes)
@@ -721,7 +704,7 @@ def _plain(v: SchemaValue, j: Int, key: String, mut b: FnBinding, depth: Int) ra
         if v.exact[2 * j + 1] == UNTYPED_MARK and abs(x) < 9.0e15 and Float64(Int64(x)) == x:
             b.put(String(Int(x)))
         else:
-            b.put(_number(x))
+            b.put(json_float_text(x))
     elif kind == _TREE_BIGINT:
         b.put(v.texts[j])
     elif kind == SCHEMA_VALUE_TEXT:

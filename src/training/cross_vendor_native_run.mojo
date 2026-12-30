@@ -23,7 +23,7 @@ from std.math import isfinite
 from std.memory import unsafe_memcpy, bitcast
 from core.parallel_entry_table import parallel_ordered_fold_f32
 from core.entry_table import EntryRef
-from core.float_text import schema_float_repr
+from core.float_text import decimal_read, schema_float_repr
 from core.sha256 import Sha256, sha256_hex_addr, sha256_sliced8_hex, _hex32
 from core.transport_header import (
     TransportHeader, transport_header_find, transport_header_has, transport_header_int,
@@ -89,7 +89,6 @@ def cross_header_floats(address: Int, count: Int, key: String) raises -> List[Fl
         raise Error("transport: header field " + key + " is not a list of numbers")
     var values = List[Float64]()
     var token = List[UInt8](length=64, fill=UInt8(0))
-    var stop = List[Int](length=1, fill=0)
     var i = span[0] + 1
     var end = span[1] - 1
     while i < end:  # driver-loop: over one frame's logical shard losses
@@ -108,15 +107,11 @@ def cross_header_floats(address: Int, count: Int, key: String) raises -> List[Fl
             token[size] = UInt8(b)
             size += 1
             i += 1
-        token[size] = UInt8(0)
-        # The end pointer goes as its address (an Int): every strtod declaration in one
-        # build must share one signature (core/native_archive_scalar_text.mojo passes Int(0)).
-        var value = external_call["strtod", Float64](token.unsafe_ptr(), Int(stop.unsafe_ptr()))
-        if stop[0] != Int(token.unsafe_ptr()) + size or not isfinite(value):
+        # the core's one reader: the same float64 on every machine of the group
+        var value = Float64(0.0)
+        if not decimal_read(Span(token)[:size], value) or not isfinite(value):
             raise Error("transport: header field " + key + " is not a list of numbers")
         values.append(value)
-    _ = len(token)
-    _ = len(stop)
     return values^
 
 

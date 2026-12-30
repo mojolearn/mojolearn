@@ -91,9 +91,8 @@ def json_float_text(value: Float64) -> String:
     shortest digits that name it, by our own exact writer (Python's repr;
     the runtime's own text of a float loses the last place of some values),
     and NaN, Infinity and -Infinity as Python's json writes them, which
-    core/json_schema_value.mojo `json_number_value` reads. Integer arithmetic
-    over some hundred digits: for an argument or an option, never for a
-    column of data."""
+    core/json_schema_value.mojo `json_number_value` reads. The same digits
+    on every machine."""
     if value != value:
         return String("NaN")
     if value - value != 0.0:

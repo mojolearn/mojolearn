@@ -6,6 +6,7 @@ Normal saved metadata is Unicode. Historical archives can also carry numeric
 or byte fields; their standard scalar spelling is retained without constructing
 Python/NumPy scalar objects. This is formatting only, never model arithmetic.
 """
+from core.float_text import decimal_float64
 from core.native_string import unsafe_string_from_utf8_cstr
 from std.ffi import c_char, c_int, c_size_t, external_call
 from std.memory import bitcast
@@ -81,9 +82,8 @@ def archive_float_text(bits: UInt64, width: Int, print_mode: Int) raises -> Stri
         var used = external_call["snprintf", c_int, num_fixed_args=3](buffer.unsafe_ptr(), c_size_t(64), general.as_c_string_span().ptr(), c_int(precision), value)
         if used < 0 or used >= 64:
             raise Error("native archive scalar formatting failed")
-        # Public strtod preserves subnormal round trips (errno may be ERANGE
-        # for a representable subnormal; only the resulting bits matter).
-        var candidate = external_call["strtod", Float64](buffer.unsafe_ptr(), Int(0))
+        # the core's one reader (subnormals too)
+        var candidate = decimal_float64(unsafe_string_from_utf8_cstr(buffer.unsafe_ptr()))
         var equal = UInt64(bitcast[DType.uint16](Float16(candidate))) == bits if half else bitcast[DType.uint64](candidate) == bits
         if equal:
             significant = precision

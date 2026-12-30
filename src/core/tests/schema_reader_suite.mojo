@@ -24,7 +24,7 @@ from core.member_schema_types import (
 from core.trees_dart_words import dart_schema_finish
 from metricsfn.member_score import member_score_accuracy, member_score_r2_weighted
 from core.member_schema_text import schema_float_repr, schema_float32_repr, schema_float_fixed, schema_parse_float
-from core.float_text import numpy_float32_str
+from core.float_text import decimal_float64, decimal_read, numpy_float32_str
 from core.json_schema_value import json_number_value
 from core.native_json_value import JsonDoc, json_add_float, json_float_text
 from core.cluster_member_words import member_words_take_f32
@@ -443,6 +443,30 @@ def json_float_round_trip_case() raises:
             _comes_back(_f64(state), String(""))
         # the same digits as a subnormal
         _comes_back(_f64(state & UInt64(0x000FFFFFFFFFFFFF)), String(""))
+        # and between 2^-9 and 2^50, where the reader and the writer go the short way (core/float_text.mojo): the token
+        # written out with twenty zeros more has too many digits for it, and the long way reads the same float64
+        var middle = _f64((state & UInt64(0x000FFFFFFFFFFFFF)) | (UInt64(1014) + state % UInt64(59)) << UInt64(52))
+        _comes_back(middle, String(""))
+        var longer = json_float_text(middle) + "00000000000000000000"
+        _require(_bits(decimal_float64(longer)) == _bits(middle), "the two ways of the reader part at " + longer)
+    # HALFWAY between two float64s: to the even one; a digit more, above it (worked by hand: 2^52 + 1/2 and 2^52 + 3/2,
+    # 2^53 + 1 and 2^53 + 3, and 1 + 2^-53 written out, which has more digits than the short way takes)
+    var halfway: List[String] = [
+        "4503599627370496.5", "4503599627370497.5", "4503599627370496.51", "-4503599627370497.5", "9007199254740993.0",
+        "9007199254740995.0", "1.00000000000000011102230246251565404236316680908203125",
+        "1.000000000000000111022302462515654042363166809082031251",
+    ]
+    var nearest: List[UInt64] = [
+        UInt64(0x4330000000000000), UInt64(0x4330000000000002), UInt64(0x4330000000000001), UInt64(0xC330000000000002),
+        UInt64(0x4340000000000000), UInt64(0x4340000000000002), UInt64(0x3FF0000000000000), UInt64(0x3FF0000000000001),
+    ]
+    for k in range(len(halfway)):  # small-loop(the cases)
+        _require(_bits(json_number_value(halfway[k])) == nearest[k], "halfway: " + halfway[k])
+    # what spells no number is refused
+    var words: List[String] = ["", "-", ".", "1e", "1e+", "1_0", "1.2.3", "0x10", "one"]
+    for k in range(len(words)):  # small-loop(the cases)
+        var number = Float64(7.0)
+        _require(not decimal_read(words[k].as_bytes(), number) and number == 7.0, "'" + words[k] + "' was read as a number")
 
 
 def gate_default_case() raises:
