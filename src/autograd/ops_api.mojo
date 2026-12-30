@@ -235,7 +235,7 @@ from core.member_dtypes import MEMBER_I64  # lane w998a: the word a texts' tenso
 from core.resident_upload_count import handoff_counts, handoff_crossings_at  # lane w928: the downloads an entry makes itself
 from core.member_families import MEMBER_FAMILY_SEQUENCE  # audit w1108a: `_member_reads_x`
 from core.member_families import MEMBER_FAMILY_CHOLESKY  # lane w1132b: `_member_reads`
-from core.member_families import MEMBER_FAMILY_CONFORMAL  # lane w1143: `_member_reads`
+from core.member_families import MEMBER_FAMILY_CONFORMAL, MEMBER_FAMILY_EXPLAIN  # lanes w1143, w1184: `_member_reads`
 from core.member_families import MEMBER_FAMILY_CNN, MEMBER_FAMILY_STATESPACE  # lane w1145: `_member_reads_x`, `_member_reads_y`
 from core.member_families import MEMBER_FAMILY_SEQMC  # lane w1150: `_member_reads_x`
 from core.host_only_fits import host_only_targets  # lane w1145: `_member_reads_y`
@@ -7589,8 +7589,10 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         float32 for a matrix X that the state's own operation reads there (`_member_asked`), float32 or int32 for a fit's
         y beside a lent X that the fit reads there too (lane w1090), none for every other array. The library is asked
         once a call, whichever array comes first."""
-        if rec.member.family == MEMBER_FAMILY_CONFORMAL and fn_lends(self.ex) and (self._member_asked(plan, rec, lent) & 64) != 0:
-            return self._member_reads_block(plan, k, hs)  # (lane w1143: a conformal wrapper's rows and targets)
+        if ((rec.member.family == MEMBER_FAMILY_CONFORMAL or rec.member.family == MEMBER_FAMILY_EXPLAIN) and fn_lends(self.ex)
+                and (self._member_asked(plan, rec, lent) & 64) != 0):
+            # (lane w1143: a conformal wrapper's rows and targets; lane w1184: an explainer's rows and labels)
+            return self._member_reads_block(plan, k, hs)
         if plan.array_keys[k] == "sample_weight":
             return self._member_reads_w(plan, k, hs, rec, lent)  # (lane w1090c)
         if (rec.member.family == MEMBER_FAMILY_CHOLESKY and (plan.array_keys[k] == "A" or plan.array_keys[k] == "B")

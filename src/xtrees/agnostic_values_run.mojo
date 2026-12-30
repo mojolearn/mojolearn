@@ -37,8 +37,12 @@ from core.host_predict_threads import host_predict_task_count_work, host_predict
 from core.admitted_cast_elements import admitted_cast_elements
 from core.fold_x_word import fold_x_word
 from core.member_device_io import (
-    MemberHandoff, member_handoff_adopt, member_handoff_free, member_handoff_new, member_handoff_rows, member_word_view,
+    MemberHandoff, member_handoff_free, member_handoff_labelled, member_handoff_new, member_handoff_rows, member_word_view,
+    member_y_floats,
 )
+from core.member_abi import MEMBER_DEVICE_DST_CODES, MEMBER_F32
+from core.member_codes_there import member_codes_leave, member_codes_there
+from core.member_predict_dst import MemberLeft
 from core.device_lent import LentSlots, lent_address  # lane w1184: `_Places`
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from xtrees.trees_agnostic_native_run import _chunk
@@ -224,10 +228,14 @@ struct AgnMember(AgnModel):
     # THE EXPLAINED OUTPUTS STAY ON THE DEVICE (lane w1027; ~/mojolearn-evidence/w994/needs.txt task 1): the model's
     # outputs of a chunk's synthetic rows in a slot the member writes (core/member_abi.mojo MEMBER_DEVICE_DST_PREDICT),
     # which the explainer's stream reads on the device (xtrees/agnostic_device.mojo `_rows_f32`). `out_handed`: the
-    # member writes float32 outputs there and reads the synthetic rows from a slot too (`handed`), its rows one by one
-    # (not `together`) and its answer no labels or integers (those keep their host words). Before: k words a synthetic
-    # row came home and went up again
+    # member writes float32 outputs there and reads the synthetic rows from a slot too (`handed`), its answer no labels or
+    # integers. Before: k words a synthetic row came home and went up again
     var out_handed: Bool
+    # (lane w1184) labels or integers: the member leaves its int32 words in a slot (core/member_codes_there.mojo; `mask`: what
+    # its state answers it can do), `_codes_out`
+    var codes_there: Bool
+    var mask: Int
+    var label_words: List[Int32]
     var out_slot: MemberHandoff
     var fx_slot: MemberHandoff  # (lane w1184) the model's outputs of explained rows that lie in a slot (`explained`)
     # what came to host memory from the device the model ran on before the explanation read its outputs (lane w1041;
@@ -238,7 +246,8 @@ struct AgnMember(AgnModel):
 
     def __init__(out self, member: MemberRef, plan: Int, state: Int, operation: Int, x: Int, n: Int, d: Int, k: Int,
                  parallel: Bool, wide: Bool, host: Bool, glue: EntryRef, labels: Int, n_labels: Int,
-                 ints: Bool = False, handed: Bool = False, together: Int = 0, out_handed: Bool = False) raises:
+                 ints: Bool = False, handed: Bool = False, together: Int = 0, out_handed: Bool = False,
+                 mask: Int = 0) raises:
         self.member = member
         self.plan = plan
         self.state = state
@@ -265,7 +274,15 @@ struct AgnMember(AgnModel):
         self.handed = handed
         self.slot = MemberHandoff()
         self.together = together
-        self.out_handed = out_handed and handed and together == 0 and labels == 0 and not ints
+        self.out_handed = out_handed and handed and labels == 0 and not ints
+        self.mask = mask
+        self.codes_there = handed and together == 0 and k == 1 and (
+            (labels != 0 and member_codes_leave(mask)) or (ints and (mask & MEMBER_DEVICE_DST_CODES) != 0))
+        self.label_words = List[Int32]()
+        if self.codes_there and labels != 0:
+            var table = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=labels)  # (the float32 labels' bits)
+            for c in range(self.n_labels):  # small-loop(the classes)
+                self.label_words.append(table[unsafe_offset=c])
         self.out_slot = MemberHandoff()
         self.fx_slot = MemberHandoff()
         self.crossed = 0
@@ -305,8 +322,8 @@ struct AgnMember(AgnModel):
                 self.call.dst = MemberMatrix(Int(self.codes64.unsafe_ptr()), n, k if self.ints else 1, MEMBER_I64)
             else:
                 self.call.dst = MemberMatrix(Int(self.codes.unsafe_ptr()), n, k if self.ints else 1, MEMBER_I32)
-        elif not self.wide:
-            self.call.dst = MemberMatrix(dst, n, k)
+        elif dst < 0 or not self.wide:
+            self.call.dst = member_word_view(dst, n, k)  # host words, or the slot a negative word names (`out_handed`)
         else:
             if len(self.wide_out) < n * k:
                 self.wide_out = List[Float64]()
@@ -327,54 +344,78 @@ struct AgnMember(AgnModel):
                 _ = cast_elements(Int(self.codes64.unsafe_ptr()), HP_I64, Int(self.codes.unsafe_ptr()), HP_I32, n)
             agn_labels_run(self.glue, self.labels, self.n_labels, Span(self.codes), n, dst,
                            self.host and not self.parallel)
-        elif self.wide:
+        elif self.wide and dst >= 0:
             var src = Int(self.wide_out.unsafe_ptr())
             # The CPU column's serial chunk across the host's cores, as the door's cast did; a parallel
             # worker's chunk (the workers are the split) and a GPU image's (no host threads in a GPU
             # binding) on the calling thread.
             agn_narrow(src, dst, n * k, self.host and not self.parallel)
 
+    def _codes_out(mut self, x: Int, n: Int) raises -> MemberHandoff:
+        """The outputs of the n rows of the slot word `x` for a model explained by its labels or whole numbers
+        (`codes_there`; lane w1184), float32 in a fresh slot: the member's int32 words left on the device, then the label of
+        each, or the numbers as floats, made there. Before, a code a synthetic row came home and its label went up."""
+        self.call.x = member_word_view(x, n, self.d)
+        self.call.crossed = 0
+        ref plan = MutPointer[MemberPlan, MutUntrackedOrigin](unsafe_from_address=self.plan)[]
+        var classes = max(self.n_labels, 1)
+        var mask = self.mask
+        var codes = MemberLeft(member_codes_there(plan, self.call, n, classes, mask))
+        self.crossed += self.call.crossed
+        var made: MemberHandoff
+        if self.labels == 0:
+            made = member_y_floats(self.call.route, codes.slot.view())
+        else:
+            made = member_handoff_labelled(codes.slot, False, self.label_words, MEMBER_F32)
+        _ = codes.slot.given()  # (read by the launch above)
+        return made^
+
     def explained(mut self) raises -> Int:
-        if self.x < 0 and self.out_handed:
-            # (lane w1184: the explained rows in a slot, and the model's outputs of them left in another)
-            member_handoff_free(self.fx_slot)
-            self.fx_slot = member_handoff_new(self.call.route, self.n, self.k)
-            self.call.x = member_word_view(self.x, self.n, self.d)
-            self.call.dst = self.fx_slot.view()
-            self.call.crossed = 0
-            _ = member_call(self.member, self.operation, self.call)  # (a refusal raises the member's own words)
-            self.crossed += self.call.crossed
-            return fold_x_word(self.fx_slot.slot)
-        if len(self.fx) != self.n * self.k:
-            # Unfilled: the member writes every cell of dst before anything reads it.
-            self.fx = List[Float32](unsafe_uninit_length=self.n * self.k)
-        var dst = Int(self.fx.unsafe_ptr())
         var x = self.x
         var n = self.n
+        var dst: Int
+        if x < 0 and self.codes_there:
+            member_handoff_free(self.fx_slot)
+            self.fx_slot = self._codes_out(x, n)
+            return fold_x_word(self.fx_slot.slot)
+        if x < 0 and self.out_handed:
+            # (lane w1184: the explained rows in a slot, and the model's outputs of them left in another)
+            member_handoff_free(self.fx_slot)
+            self.fx_slot = member_handoff_new(self.call.route, n, self.k)
+            dst = fold_x_word(self.fx_slot.slot)
+        else:
+            if len(self.fx) != n * self.k:
+                # Unfilled: the member writes every cell of dst before anything reads it.
+                self.fx = List[Float32](unsafe_uninit_length=n * self.k)
+            dst = Int(self.fx.unsafe_ptr())
+        self.call.crossed = 0
         if self.together > 0:
+            var rows_at = lent_address(x, n * self.d) if x < 0 else x
+            var out_at = lent_address(dst, n * self.k) if dst < 0 else dst
             for i in range(n):  # driver-loop: over the explained rows (`together`: each is a call of its own)
-                if x >= 0:
-                    self._run(x + 4 * i * self.d, 1, dst + 4 * i * self.k)
-                    continue
-                # (lane w1184: that row of a slot, taken on the device: a member reads a slot whole)
-                var one = member_handoff_rows(member_handoff_adopt(self.call.route, member_word_view(x, n, self.d)), [Int64(i)])
-                try:
-                    self._run(fold_x_word(one.slot), 1, dst + 4 * i * self.k)
-                finally:
-                    member_handoff_free(one)
-            return dst
-        self._run(x, n, dst)
+                var part = LentSlots()  # (a row of a slot is lent as a slot of its own: a member reads a slot whole)
+                var row = part.word(rows_at + 4 * i * self.d, self.d, x < 0)
+                var into = part.word(out_at + 4 * i * self.k, self.k, dst < 0)
+                self._run(row, 1, into)
+                part.keep()
+        else:
+            self._run(x, n, dst)
+        if x < 0:
+            self.crossed += self.call.crossed + (0 if dst < 0 else 1)
         return dst
 
     def _row_groups(mut self, n: Int, dst: Int) raises:
         """The model on n synthetic rows, group by group (`together`): consecutive rows of one coalition of one explained
         row (xtrees/agnostic.mojo `kshap_synth_unit`, `pshap_synth_unit`: the background row runs fastest). On a GPU each
-        group is gathered into a slot of its own on the device, for a member reads a slot whole."""
+        group is gathered into a slot of its own on the device, for a member reads a slot whole; and (lane w1184) its
+        outputs are written where they stand in the slot `dst` names, lent as a slot of their own."""
         var nb = self.together
         var d = self.d
         var k = self.k
+        var out_at = lent_address(dst, n * k) if dst < 0 else dst
         for g in range(n // nb):  # driver-loop: over the groups (one member call each; `together` says why in order)
-            var at = dst + 4 * g * nb * k
+            var lent = LentSlots()
+            var at = lent.word(out_at + 4 * g * nb * k, nb * k, dst < 0)
             if not self.handed:
                 self._run(Int(self.syn.unsafe_ptr()) + 4 * g * nb * d, nb, at)
                 continue
@@ -386,6 +427,7 @@ struct AgnMember(AgnModel):
                 self._run(fold_x_word(part.slot), nb, at)
             finally:
                 member_handoff_free(part)
+            lent.keep()
 
     def synthetic(mut self, count: Int, filled: Bool) raises -> Int:
         if self.handed:
@@ -406,16 +448,21 @@ struct AgnMember(AgnModel):
     def rows(mut self, n: Int) raises -> Int:
         if n * self.d > (self.slot.rows * self.d if self.handed else len(self.syn)):
             raise Error("RuntimeError: agnostic explainer: synthetic rows exceed their buffer")
+        if self.codes_there:
+            member_handoff_free(self.out_slot)
+            self.out_slot = self._codes_out(fold_x_word(self.slot.slot), n)
+            return fold_x_word(self.out_slot.slot)
         if self.out_handed:
             # lane w1027: the outputs in a slot the member writes; its fold word is what the stream reads. One slot a
             # call (two when the last chunk is shorter), as the synthetic rows' own
             if not self.out_slot.given() or self.out_slot.rows != n:
                 member_handoff_free(self.out_slot)
                 self.out_slot = member_handoff_new(self.call.route, n, self.k)
-            self.call.x = member_word_view(fold_x_word(self.slot.slot), n, self.d)
-            self.call.dst = self.out_slot.view()
             self.call.crossed = 0
-            _ = member_call(self.member, self.operation, self.call)  # (a refusal raises the member's own words)
+            if self.together > 0:
+                self._row_groups(n, fold_x_word(self.out_slot.slot))
+            else:
+                self._run(fold_x_word(self.slot.slot), n, fold_x_word(self.out_slot.slot))
             self.crossed += self.call.crossed
             return fold_x_word(self.out_slot.slot)
         self.call.crossed = 0
@@ -441,7 +488,7 @@ struct AgnMember(AgnModel):
     def worker(self) raises -> Self:
         return Self(self.member, self.plan, self.state, self.operation, self.x, self.n, self.d, self.k,
                     self.parallel, self.wide, self.host, self.glue, self.labels, self.n_labels, self.ints, self.handed,
-                    self.together, self.out_handed)
+                    self.together, self.out_handed, self.mask)
 
 
 struct AgnRequest(Copyable, Movable):

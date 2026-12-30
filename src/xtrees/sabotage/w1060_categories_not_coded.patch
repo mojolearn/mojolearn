@@ -1,10 +1,10 @@
 diff --git a/xtrees/explain_member.mojo b/xtrees/explain_member.mojo
 --- a/xtrees/explain_member.mojo
 +++ b/xtrees/explain_member.mojo
-@@ -1285,5 +1285,5 @@
-     var n = 0
-     var x = _rows(s, call, n)
+@@ -1573,5 +1573,5 @@
+     var x_at = there.slots.word(there.x, n * d, True) if there.x != 0 else Int(x.unsafe_ptr())
 -    if len(s[].categories) > 0:
 +    if len(s[].categories) < 0:  # SABOTAGE w1060-categories-not-coded
-         _code_categories(s[].categories, s[].d, x, n)
-     var y = _labels(s[], call, n)
+         x_at = _coded(s[], x, x_at, n, there)
+     var y_at = 0
+     var y = _labels(s[], call, n, there, y_at)
