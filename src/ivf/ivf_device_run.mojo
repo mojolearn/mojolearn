@@ -11,7 +11,6 @@ rs-decomposition, 2026-11-12)."""
 from std.memory import unsafe_memcpy
 from core.hostptr import f32_ptr, i32_ptr, read_f32
 from core.neural_context import process_ctx
-from ivf.parallel_ivf_entry_device import IVF_DEVCTX_SLOT
 from ivf.estimator import (
     ivf_flat_build_host,
     ivf_flat_build_resident_host,
@@ -20,7 +19,13 @@ from ivf.estimator import (
 )
 from ivf.impl.neighbors.ivf_flat.ivf_flat_index import IvfFlatIndex
 from ivf.impl.neighbors.ivf_flat.ivf_flat_build import IVF_BUILD_FROM_POINTER, IvfFlatBuildDevice
-from ivf.resident import ivf_resident_prepare, ivf_resident_register_built, ivf_resident_search
+from ivf.resident import (
+    IVF_DEVCTX_SLOT,
+    ivf_resident_export_list_data,
+    ivf_resident_prepare,
+    ivf_resident_register_built,
+    ivf_resident_search,
+)
 from ivf.ivf_index_arrays_run import (
     IvfIndexArrays,
     ivf_write_extended_arrays_run,
@@ -33,7 +38,7 @@ from x_ann.stage_timer import AnnStages
 
 #: This binding's ONE process-lifetime DeviceContext (core/neural_context.mojo,
 #: lane/devctx-lifetime): a context per call exhausts Metal command queues.
-#: Defined once beside the IVF table entries that share it.
+#: Defined once beside the registry whose buffers are its buffers (ivf/resident.mojo).
 comptime _DEVCTX_SLOT = IVF_DEVCTX_SLOT
 
 
@@ -79,7 +84,7 @@ def ivf_flat_build_run(
 
 def ivf_device_search_run(
     var arrays: IvfIndexArrays, keep: List[Int32], queries_addr: Int, m: Int, k: Int, n_probes: Int,
-    partial_storage: Bool, dist_addr: Int, idx_addr: Int, cand_addr: Int,
+    dist_addr: Int, idx_addr: Int, cand_addr: Int,
 ) raises:
     """`ivf_flat::search` over an admitted index (`_ivf_search_arrays`)."""
     var queries = read_f32(queries_addr, m * arrays.dim)
@@ -107,7 +112,7 @@ def ivf_device_search_run(
         taken_list_indices^, taken_list_data^, labels^,
     )
     var ctx = process_ctx[_DEVCTX_SLOT]()
-    var r = ivf_flat_search_host(ctx, index, queries, m, k, n_probes, partial_storage=partial_storage, keep=keep)
+    var r = ivf_flat_search_host(ctx, index, queries, m, k, n_probes, keep=keep)
     ctx.synchronize()
     ivf_write_search_result_run(dist_addr, idx_addr, cand_addr, r.distances, r.indices, r.n_candidates, m, k)
     _ = r^
@@ -115,7 +120,7 @@ def ivf_device_search_run(
     _ = ctx^
 
 
-def ivf_device_prepare_run(var arrays: IvfIndexArrays, partial: Bool, mut bst: AnnStages) raises -> Int:
+def ivf_device_prepare_run(var arrays: IvfIndexArrays, mut bst: AnnStages) raises -> Int:
     """The resident index from an admitted index; its handle
     (`ivf_flat_index_prepare_binding`)."""
     # cpu2-l6-bindings: the resident index never reads `labels` (build
@@ -141,7 +146,7 @@ def ivf_device_prepare_run(var arrays: IvfIndexArrays, partial: Bool, mut bst: A
     )
     bst.host("index_copy")
     var ctx = process_ctx[_DEVCTX_SLOT]()
-    var handle = ivf_resident_prepare(ctx, index^, partial)
+    var handle = ivf_resident_prepare(ctx, index^)
     bst.host("device_prepare")
     _ = ctx^
     return handle
@@ -194,6 +199,13 @@ def ivf_device_resident_search_run(
     ctx.synchronize()
     ivf_write_search_result_run(dist_addr, idx_addr, cand_addr, r.distances, r.indices, r.n_candidates, m, k)
     _ = r^
+    _ = ctx^
+
+
+def ivf_flat_index_export_device_run(handle: Int, address: Int, count: Int) raises:
+    """The resident index's list vectors written to `count` float32 words at `address`."""
+    var ctx = process_ctx[_DEVCTX_SLOT]()
+    ivf_resident_export_list_data(ctx, handle, address, count)
     _ = ctx^
 
 

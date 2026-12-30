@@ -109,29 +109,16 @@ from ivf.impl.neighbors.ivf_flat.ivf_query_device import (
     IvfQueryBatch,
     ivf_kept_prefix_device,
     ivf_query_batch_device,
-    ivf_query_batches,
+    ivf_query_batches_device,
 )
 from x_ann.io import download_i32
 from max.gpu import WARP_SIZE
 from max.gpu import block_dim as _ivf_block_dim, block_idx as _ivf_block_idx, thread_idx as _ivf_thread_idx
 from checks.numerics import ftz as _ivf_ftz, identical_sqrt as _ivf_identical_sqrt
-from ivf.checks.list_layout import (
-    ListLayout,
-    filter_candidate_slots,
-    gather_candidate_indices,
-    gather_candidate_norms,
-    gather_candidate_vectors,
-    merge_probed_lists,
-)
 from ivf.impl.neighbors.ivf_common import (
-    calc_chunk_indices,
-    n_samples_from_chunks,
-    postprocess_neighbors,
     postprocess_distances,
     postprocess_distances_is_identity,
-    IVF_OUT_OF_BOUNDS_RECORD,
     ivf_id_to_i32,
-    ivf_out_of_bounds_distance,
 )
 from ivf.impl.neighbors.ivf_flat.ivf_flat_build import (
     IvfFlatBuildDevice,
@@ -235,7 +222,7 @@ def ivf_sqrt_kernel(dist: MutPointer[Float32, MutAnyOrigin], n_: Int32):
         dist.unsafe_store(i, _ivf_ftz(_ivf_identical_sqrt(dist.unsafe_load(i))))
 
 
-def _ivf_sqrt_device(ctx: DeviceContext, mut d_od: DeviceBuffer[DType.float32], n: Int) raises:
+def ivf_sqrt_device(ctx: DeviceContext, mut d_od: DeviceBuffer[DType.float32], n: Int) raises:
     if n > 0:
         ctx.enqueue_function[ivf_sqrt_kernel](
             d_od.unsafe_ptr(), Int32(n), grid_dim=(n + 255) // 256, block_dim=256,
@@ -465,9 +452,7 @@ struct IvfFlatDevice(Movable):
     """The search's index side, prepared ONCE (lane/py-dn-ann, 2026-09-28,
     retires DEVIATION 1804): the centroids, their norms and the list data on
     the device, the list norms `compute_row_norms` takes over `list_data`
-    (downloaded once for the per-query path), the host CSR layout the
-    per-query path gathers from, the list sizes and the device CSR pair the
-    Apple one-launch scan reads. Every one of these was built at the top of
+    and the device CSR pair every scan reads. Every one of these was built at the top of
     every search before, from the same bytes by the same kernels, so a
     search through a prepared index returns the bits a fresh one does.
     `ivf_flat_search_traced` prepares one per call (the one-shot and traced
@@ -481,9 +466,8 @@ struct IvfFlatDevice(Movable):
     var d_ind: DeviceBuffer[DType.uint32]
     # TOMBSTONE: the host `list_norm` (a download of dlist_norm with no reader in any mode: the scans read the
     # device buffer, and only FAST's expanded distance reads even that) deleted 2026-11-23 by lane/verify-gaps;
-    # recoverable at aecad68fb8.
-    var layout: ListLayout
-    var list_sizes: List[Int32]
+    # recoverable at aecad68fb8. (lane w1139: the host layout and the list sizes went too: nothing read them, and the
+    # sizes were a host loop over the lists at every preparation.)
 
     def __init__(out self, ctx: DeviceContext, index: IvfFlatIndex) raises:
         self.dcenters = upload_f32(ctx, index.centers)
@@ -503,40 +487,24 @@ struct IvfFlatDevice(Movable):
         comptime if not IVF_DIRECT_DISTANCE:
             compute_row_norms(ctx, self.dlist_data, self.dlist_norm, index.n_rows, index.dim)
         var n_lists = index.n_lists
-        var h_off = ctx.enqueue_create_host_buffer[DType.int32](n_lists + 1)
-        for i in range(n_lists + 1):
-            h_off.unsafe_ptr().unsafe_store(i, index.list_offsets[i])
-        var h_ind = ctx.enqueue_create_host_buffer[DType.uint32](index.n_rows)
-        for i in range(index.n_rows):
-            h_ind.unsafe_ptr().unsafe_store(i, index.list_indices[i])
+        # (lane w1139: one copy each from the index's own lists, as `upload_f32`; two host loops, one of them over the
+        # rows, filled staging buffers first)
         self.d_off = ctx.enqueue_create_buffer[DType.int32](n_lists + 1)
         self.d_ind = ctx.enqueue_create_buffer[DType.uint32](index.n_rows)
-        ctx.enqueue_copy(dst_buf=self.d_off, src_ptr=h_off.unsafe_ptr())
-        ctx.enqueue_copy(dst_buf=self.d_ind, src_ptr=h_ind.unsafe_ptr())
+        ctx.enqueue_copy(dst_buf=self.d_off, src_ptr=index.list_offsets.unsafe_ptr())
+        ctx.enqueue_copy(dst_buf=self.d_ind, src_ptr=index.list_indices.unsafe_ptr())
         ctx.synchronize()
-        _ = h_off^
-        _ = h_ind^
-        # lane ann-apple3: the host layout (a copy of the index's three
-        # lists, the n_rows x dim vectors among them) is read by the
-        # per-query path only, so it is made by `ensure_layout` when a search
-        # first takes that path. The one-launch scans never read it.
         # TOMBSTONE: MOJOLEARN_ANN3_PREPARE_OFF (old path, no A/B row) folded here 2026-11-15 by lane/expdel2-12-cluster; code recoverable at 7451a36f17.
         # Restore: git apply experiments/removed/MOJOLEARN_ANN3_PREPARE_OFF.expdel2-12-cluster.patch; record in docs/TOMBSTONES.md.
-        self.layout = ListLayout(
-            n_lists, index.n_rows, index.dim, List[Int32](), List[UInt32](), List[Float32]()
-        )
-        self.list_sizes = List[Int32]()
-        for l in range(n_lists):  # small-loop(n_lists: one count per IVF list): list-count plan for the probe launches, no row data
-            self.list_sizes.append(Int32(index.list_size(l)))
 
     def __init__(out self, ctx: DeviceContext, index: IvfFlatIndex, var built: IvfFlatBuildDevice) raises:
         """The RESIDENT build's buffers (lane gap-ivf, 2026-10-08;
-        `ivf_flat_build_resident`): the centroids, their norms, the list
-        vectors and the device CSR move in as the build left them, so nothing
-        is uploaded and `index.list_data` may be empty. The list norms are the
-        same launch over the same words as the constructor above, and the host
-        offsets the probe plan counts are the index's, so a search through
-        this side returns the bits a search through an uploaded index does."""
+        `ivf_flat_build_resident`), or a part's (ivf/parts_device.mojo): the
+        centroids, their norms, the list vectors and the device CSR move in as
+        they were left, so nothing is uploaded and the index's host lists may
+        be empty. The list norms are the same launch over the same words as
+        the constructor above, so a search through this side returns the bits
+        a search through an uploaded index does."""
         var dc = ctx.enqueue_create_buffer[DType.float32](1)
         var dcn = ctx.enqueue_create_buffer[DType.float32](1)
         var dld = ctx.enqueue_create_buffer[DType.float32](1)
@@ -556,52 +524,6 @@ struct IvfFlatDevice(Movable):
         self.dlist_norm = ctx.enqueue_create_buffer[DType.float32](1 if IVF_DIRECT_DISTANCE else index.n_rows)
         comptime if not IVF_DIRECT_DISTANCE:
             compute_row_norms(ctx, self.dlist_data, self.dlist_norm, index.n_rows, index.dim)
-        var n_lists = index.n_lists
-        # the per-query path's host layout is made by `ensure_layout` from the
-        # index; a resident index has no host vectors, and no search path
-        # reads the host layout (every scan reads the device CSR above)
-        self.layout = ListLayout(
-            n_lists, index.n_rows, index.dim, List[Int32](), List[UInt32](), List[Float32]()
-        )
-        self.list_sizes = List[Int32]()
-        for l in range(n_lists):  # small-loop(n_lists: one count per IVF list): list-count plan for the probe launches, no row data
-            self.list_sizes.append(Int32(index.list_size(l)))
-
-    def ensure_layout(mut self, index: IvfFlatIndex):
-        """The host CSR layout the per-query path gathers from, copied from
-        the index on first use (the same three lists `__init__` copied)."""
-        if len(self.layout.offsets) == index.n_lists + 1:
-            return
-        self.layout = ListLayout(
-            index.n_lists,
-            index.n_rows,
-            index.dim,
-            index.list_offsets.copy(),
-            index.list_indices.copy(),
-            index.list_data.copy(),
-        )
-
-
-def _count_sum(counts: List[Int32], q0: Int, q1: Int) -> Int:
-    var t = 0
-    for q in range(q0, q1):
-        t += Int(counts[q])
-    return t
-
-
-def _refuse_query(counts: List[Int32], n_queries: Int, k: Int) raises:
-    """The first query that selects anything and asks for more than the
-    mode's selection capacity refuses as the per-query selector did.
-
-    A query whose probed lists hold fewer than `k` candidates is no longer
-    refused (lane ivf-short-fill, 2026-10-21; DEVIATION 1794 lifted): it
-    selects its `min(k, count)` candidates and the emit kernel short-fills
-    the rest with `kOutOfBoundsRecord` (`ivf_common.cuh:106-108`;
-    `IVF_OUT_OF_BOUNDS_RECORD`, distance `+inf`)."""
-    for q in range(n_queries):
-        var selected = min(k, Int(counts[q]))
-        if selected > IVF_SELECT_LIMIT:
-            raise Error("ivf_flat: selection k exceeds the mode's bounded rank capacity " + String(IVF_SELECT_LIMIT))
 
 
 def _trace_batch(
@@ -629,7 +551,6 @@ def ivf_flat_search_traced(
     k: Int,
     tile_tpb: Int = PINNED_TILE_TPB,
     expand_tpb: Int = IVF_EXPAND_TPB,
-    partial_storage: Bool = False,
     keep: List[Int32] = List[Int32](),
 ) raises -> IvfSearchResult:
     """`ivf_flat::search` over an index prepared for this call alone
@@ -641,10 +562,262 @@ def ivf_flat_search_traced(
         ivf_validate_data(queries, n_queries, index.dim, "queries")
     var dev = IvfFlatDevice(ctx, index)
     var r = ivf_flat_search_prepared(
-        ctx, trace, index, dev, sp, queries, n_queries, k, tile_tpb, expand_tpb, partial_storage, keep
+        ctx, trace, index, dev, sp, queries, n_queries, k, tile_tpb, expand_tpb, keep
     )
     _ = dev^
     return r^
+
+
+# ---------------------------------------------------------------- the search's stages on the device
+#
+# One body each, for the search below (`ivf_flat_search_prepared`: one index on one device, its answer read back) and for
+# the search of one part of an index over several devices (`ivf_flat_search_cells`: the answer stays where it is, for the
+# merge of ivf/parts_device.mojo). Every stage enqueues on `ctx` over buffers its caller holds past the last wait.
+
+
+struct IvfProbeLists(Movable):
+    """Steps 1 and 2 of one search: the query norms, the coarse distances, each query's `n_probes` nearest lists and the
+    selector's workspace. Held together until the search's last wait: the launches read them."""
+
+    var dq_norm: DeviceBuffer[DType.float32]
+    var dcoarse: DeviceBuffer[DType.float32]
+    var dprobe_dist: DeviceBuffer[DType.float32]
+    var dprobe_idx: DeviceBuffer[DType.uint32]
+    var dpbuf_val: DeviceBuffer[DType.float32]
+    var dpbuf_idx: DeviceBuffer[DType.uint32]
+    var buf_len: Int
+
+    def __init__(out self, ctx: DeviceContext, n_queries: Int, n_lists: Int, n_probes: Int) raises:
+        self.buf_len = max(n_lists // 8, n_probes)
+        self.dq_norm = ctx.enqueue_create_buffer[DType.float32](n_queries)
+        self.dcoarse = ctx.enqueue_create_buffer[DType.float32](n_queries * n_lists)
+        self.dprobe_dist = ctx.enqueue_create_buffer[DType.float32](n_queries * n_probes)
+        self.dprobe_idx = ctx.enqueue_create_buffer[DType.uint32](n_queries * n_probes)
+        self.dpbuf_val = ctx.enqueue_create_buffer[DType.float32](n_queries * 2 * self.buf_len)
+        self.dpbuf_idx = ctx.enqueue_create_buffer[DType.uint32](n_queries * 2 * self.buf_len)
+
+
+def _ivf_probe_lists(
+    ctx: DeviceContext, mut trace: IdentityTrace, mut dev: IvfFlatDevice, mut dq: DeviceBuffer[DType.float32],
+    mut probes: IvfProbeLists, n_queries: Int, n_lists: Int, n_probes: Int, dim: Int, tile_tpb: Int, expand_tpb: Int,
+) raises:
+    """Step 1 (the query-to-centroid distances) and step 2 (each query's `n_probes` nearest lists).
+
+    THE TIE RULE OF STEP 2 IS THE SELECTOR'S KEY AND IS NOT DECIDED HERE (DEVIATION 1788). The row being selected over
+    is indexed BY LIST ID, so the composite key's low half IS the list id and a query equidistant from two centroids
+    probes the LOWER-NUMBERED list first. `check_assignment_ties` gates the same rule on the build side, where it comes
+    from a different mechanism (`raft::argmin_op`) and has to agree."""
+    compute_row_norms(ctx, dq, probes.dq_norm, n_queries, dim)
+    if trace.enabled:
+        trace.record_device(ctx, "ivf.query_norm", probes.dq_norm, n_queries)
+    _expanded_distances(
+        ctx, probes.dcoarse, dq, 0, dev.dcenters, probes.dq_norm, dev.dcenter_norm,
+        n_queries, n_lists, dim, tile_tpb, expand_tpb,
+    )
+    if trace.enabled:
+        trace.record_device(ctx, "ivf.coarse_dist", probes.dcoarse, n_queries * n_lists)
+    _select_top_k(
+        ctx, probes.dcoarse, probes.dprobe_dist, probes.dprobe_idx, probes.dpbuf_val, probes.dpbuf_idx,
+        n_queries, n_lists, n_probes, probes.buf_len,
+    )
+
+
+@always_inline
+def _ivf_scans_batched(k: Int, dim: Int) -> Bool:
+    """Whether steps 3 to 5 have the batched scan for this k and width: IDENTICAL at every dimension
+    (IVF_IDENTICAL_SCAN, lane/no-dim-idn), FAST up to FIVF_MAX_DIM (lane apple-fast-no-narrow-2)."""
+    comptime if IVF_IDENTICAL_SCAN:
+        return k <= 32
+    elif IVF_FAST_SCAN:
+        return k <= 32 and dim <= FIVF_MAX_DIM
+    else:
+        return False
+
+
+def _ivf_scan_batched(
+    ctx: DeviceContext, mut dev: IvfFlatDevice, mut dq: DeviceBuffer[DType.float32], mut probes: IvfProbeLists,
+    mut d_keep: DeviceBuffer[DType.int32], keep_len: Int, n_queries: Int, n_lists: Int, n_probes: Int, k: Int,
+    dim: Int, mut d_od: DeviceBuffer[DType.float32], mut d_oi: DeviceBuffer[DType.uint32],
+) raises:
+    """Steps 3 to 5 for every query in one scan of the probed lists: the k best candidates of each query by (squared
+    distance, original id), ascending, in `d_od` / `d_oi` (n_queries x k). A slot past a query's candidate count holds
+    the id IVF_OUT_OF_BOUNDS_RECORD and a distance nothing reads."""
+    comptime for KM in [8, 16, 32]:
+        if k <= KM and (KM == 8 or k > KM // 2):
+            comptime if IVF_IDENTICAL_SCAN:
+                # I16 2026-10-06 AMD MI325X scoped LOSER, source 5b467815b:
+                # balanced / flat ratios 3.253-16.510; staged / flat 1.381-2.200.
+                # 100000 rows, 128 queries, features7/33/65, 64 lists/probes,
+                # k17; all-one-list, uniform and skewed occupancy (9 cases).
+                # Actual search from a planted index; one same-process warmup
+                # and score per arm. Existing identity evidence reused, not rerun.
+                # Remains opt-in/default OFF; these synthetic caller results
+                # do not qualify a full-workload cross-vendor promotion. Evidence:
+                # overnight-ab-20261006/amd/normalized-measurements.json, I16.
+                # I16 NVIDIA L40S 2026-10-06 representative caller LOSS across
+                # rows100000,queries128,features7/33/65 and three occupancy cases:
+                # balanced candidate/baseline1.20x-4.17x time. One warmup/score;
+                # IDENTICAL opt-in remains off. Evidence: overnight-ab-20261006/
+                # nvidia/default-repair-normalized-measurements.json.
+                # TOMBSTONE: MOJOLEARN_IVF_BALANCED_TASKS (loser) deleted 2026-11-09 by lane/m1-followups-misc; code recoverable at 5b5490960d.
+                # Restore: git apply experiments/removed/MOJOLEARN_IVF_BALANCED_TASKS.patch
+                # (the IDENTICAL opt-in and its run-time MOJOLEARN_IVF_BALANCED_TASKS_OFF getenv; measured
+                # slower on both vendors, I16 above)
+                # TOMBSTONE: MOJOLEARN_C35_PACKED_LISTS (unmeasured arm) folded here 2026-11-15 by lane/expdel2-12-cluster; code recoverable at a2aabdcd81.
+                # Restore: git apply experiments/removed/MOJOLEARN_C35_PACKED_LISTS.expdel2-12-cluster.patch (ivf_balanced_scan and its file, ivf_balanced_tasks.mojo, had no other caller and are deleted); record in docs/TOMBSTONES.md.
+                # lane neural-pass42: the (query, probe) pairs grouped by
+                # list, ascending (q, p) within a list, the blocks GQPB
+                # pairs of one list each; lane cgr4-download-loop: the
+                # grouping runs on the device (ivf_group_device.mojo)
+                var grp = ivf_group_pairs_device(
+                    ctx, probes.dprobe_idx, n_queries, n_probes, n_lists, GQPB
+                )
+                var n_blocks = grp.n_blocks
+                var d_pd = ctx.enqueue_create_buffer[DType.float32](max(n_queries * n_probes * KM, 1))
+                var d_pi = ctx.enqueue_create_buffer[DType.uint32](max(n_queries * n_probes * KM, 1))
+                if n_blocks > 0:
+                    ctx.enqueue_function[identical_ivf_scan_grouped_kernel[KM]](
+                        dq.unsafe_ptr(), probes.dq_norm.unsafe_ptr(),
+                        dev.dlist_data.unsafe_ptr(), dev.dlist_norm.unsafe_ptr(),
+                        dev.d_off.unsafe_ptr(), dev.d_ind.unsafe_ptr(),
+                        grp.goff.unsafe_ptr(), grp.gq.unsafe_ptr(), grp.gp.unsafe_ptr(),
+                        grp.bl.unsafe_ptr(), grp.bs.unsafe_ptr(),
+                        d_pd.unsafe_ptr(), d_pi.unsafe_ptr(),
+                        d_keep.unsafe_ptr(), Int32(keep_len),
+                        Int32(dim), Int32(n_probes), Int32(k),
+                        grid_dim=n_blocks, block_dim=GQPB * WARP_SIZE,
+                    )
+                ctx.enqueue_function[identical_ivf_merge_kernel[KM]](
+                    d_pd.unsafe_ptr(), d_pi.unsafe_ptr(), d_od.unsafe_ptr(), d_oi.unsafe_ptr(),
+                    Int32(n_queries), Int32(n_probes), Int32(k),
+                    grid_dim=(n_queries + 255) // 256, block_dim=256,
+                )
+                ctx.synchronize()
+                _ = grp^
+                _ = d_pd^
+                _ = d_pi^
+            else:
+                var grid = (n_queries + FIVF_QPB - 1) // FIVF_QPB
+                if dim <= FIVF_DIM_TILE:
+                    ctx.enqueue_function[fast_ivf_scan_kernel[KM]](
+                        dq.unsafe_ptr(), dev.dlist_data.unsafe_ptr(),
+                        dev.d_off.unsafe_ptr(), dev.d_ind.unsafe_ptr(),
+                        probes.dprobe_idx.unsafe_ptr(),
+                        d_od.unsafe_ptr(), d_oi.unsafe_ptr(),
+                        d_keep.unsafe_ptr(), Int32(keep_len),
+                        Int32(n_queries), Int32(dim), Int32(n_probes),
+                        Int32(k),
+                        grid_dim=grid, block_dim=FIVF_QPB * WARP_SIZE,
+                    )
+                else:
+                    comptime if FIVF_MAX_DIM > FIVF_DIM_TILE:
+                        ctx.enqueue_function[fast_ivf_scan_kernel[KM, FIVF_MAX_DIM]](
+                            dq.unsafe_ptr(), dev.dlist_data.unsafe_ptr(),
+                            dev.d_off.unsafe_ptr(), dev.d_ind.unsafe_ptr(),
+                            probes.dprobe_idx.unsafe_ptr(),
+                            d_od.unsafe_ptr(), d_oi.unsafe_ptr(),
+                            d_keep.unsafe_ptr(), Int32(keep_len),
+                            Int32(n_queries), Int32(dim), Int32(n_probes),
+                            Int32(k),
+                            grid_dim=grid, block_dim=FIVF_QPB * WARP_SIZE,
+                        )
+
+
+def _ivf_scan_rows(
+    ctx: DeviceContext, traced: Bool, mut dev: IvfFlatDevice, mut dq: DeviceBuffer[DType.float32],
+    mut probes: IvfProbeLists, mut dkp: DeviceBuffer[DType.int32], filtered: Bool,
+    mut dcounts: DeviceBuffer[DType.int32], n_rows: Int, n_queries: Int, n_probes: Int, dim: Int, k: Int,
+    mut d_od: DeviceBuffer[DType.float32], mut d_oi: DeviceBuffer[DType.uint32],
+    mut all_cand_idx: List[Int32], mut all_cand_dist: List[Float32],
+) raises:
+    """Steps 3 to 5 through the whole candidate rows (lane cgr5-owed: ivf_query_device.mojo; any k up to
+    IVF_SELECT_LIMIT, short rows filled), the queries cut into batches on the device. `traced` keeps each batch's
+    candidates for the trace. A query whose probed lists hold fewer than `k` candidates is not refused (lane
+    ivf-short-fill, 2026-10-21; DEVIATION 1794 lifted): it selects its min(k, count); a query that would select more
+    than the mode's selection capacity refuses the call, as the per-query selector did."""
+    var plan = ivf_query_batches_device(ctx, dcounts, n_queries, max(n_rows, IVF_QUERY_BATCH_CANDIDATES))
+    if min(k, plan.largest) > IVF_SELECT_LIMIT:
+        raise Error("ivf_flat: selection k exceeds the mode's bounded rank capacity " + String(IVF_SELECT_LIMIT))
+    for b in range(len(plan.totals)):  # driver-loop: over the query batches
+        var q0 = b * plan.width
+        var batch = ivf_query_batch_device(
+            ctx, probes.dprobe_idx, dev.d_off, dev.d_ind, dkp, filtered, dcounts,
+            dq, probes.dq_norm, dev.dlist_data, dev.dlist_norm,
+            q0, min(q0 + plan.width, n_queries), Int(plan.totals[b]), n_probes, dim, k, d_od, d_oi,
+        )
+        if traced:
+            _trace_batch(ctx, batch, all_cand_idx, all_cand_dist)
+        _ = batch^
+
+
+def _ivf_probe_limit(n_probes: Int) raises:
+    if n_probes > IVF_SELECT_LIMIT:
+        raise Error(
+            "ivf_flat search: n_probes ("
+            + String(n_probes)
+            + ") exceeds the mode selection limit ("
+            + String(IVF_SELECT_LIMIT)
+            + "); the coarse selection runs through the same selector as"
+            " the final one and inherits its refusal."
+        )
+
+
+struct IvfSearchCells(Movable):
+    """One search's answer where it was made: n_queries x k SQUARED distances and original ids, each row ascending by
+    (distance, id), and each query's candidate count. A row holds min(k, count) real cells; what lies past them has the
+    id IVF_OUT_OF_BOUNDS_RECORD."""
+
+    var dist: DeviceBuffer[DType.float32]
+    var ids: DeviceBuffer[DType.uint32]
+    var counts: DeviceBuffer[DType.int32]
+
+    def __init__(
+        out self, var dist: DeviceBuffer[DType.float32], var ids: DeviceBuffer[DType.uint32],
+        var counts: DeviceBuffer[DType.int32],
+    ):
+        self.dist = dist^
+        self.ids = ids^
+        self.counts = counts^
+
+
+def ivf_flat_search_cells(
+    ctx: DeviceContext, index: IvfFlatIndex, mut dev: IvfFlatDevice, sp: IvfFlatSearchParams,
+    mut dq: DeviceBuffer[DType.float32], n_queries: Int, k: Int,
+) raises -> IvfSearchCells:
+    """The search of ONE PART of an index over several devices, its answer left on the part's device (complete on
+    return) and not rooted: the order over all the parts is fixed on the squared distances, the root comes after the
+    merge. `dq` holds the admitted queries. No filter and no trace (a trace is one search's record, not a part's)."""
+    ivf_search_params_validate(sp, index.n_lists, n_queries, k)
+    _ivf_probe_limit(sp.n_probes)
+    var dim = index.dim
+    var trace = IdentityTrace.disabled()
+    var probes = IvfProbeLists(ctx, n_queries, index.n_lists, sp.n_probes)
+    _ivf_probe_lists(
+        ctx, trace, dev, dq, probes, n_queries, index.n_lists, sp.n_probes, dim, PINNED_TILE_TPB, IVF_EXPAND_TPB
+    )
+    var no_keep = ctx.enqueue_create_buffer[DType.int32](1)
+    var counts = ivf_probe_counts_device(
+        ctx, probes.dprobe_idx, dev.d_off, dev.d_ind, no_keep, False,
+        n_queries, sp.n_probes, index.n_lists, index.n_rows,
+    )
+    var d_od = ctx.enqueue_create_buffer[DType.float32](n_queries * k)
+    var d_oi = ctx.enqueue_create_buffer[DType.uint32](n_queries * k)
+    if _ivf_scans_batched(k, dim):
+        comptime if IVF_FAST_SCAN or IVF_IDENTICAL_SCAN:
+            _ivf_scan_batched(
+                ctx, dev, dq, probes, no_keep, 0, n_queries, index.n_lists, sp.n_probes, k, dim, d_od, d_oi
+            )
+    else:
+        var no_ids = List[Int32]()
+        var no_dist = List[Float32]()
+        _ivf_scan_rows(
+            ctx, False, dev, dq, probes, no_keep, False, counts, index.n_rows, n_queries, sp.n_probes, dim, k,
+            d_od, d_oi, no_ids, no_dist,
+        )
+    ctx.synchronize()
+    _ = probes^
+    _ = no_keep^
+    return IvfSearchCells(d_od^, d_oi^, counts^)
 
 
 def ivf_flat_search_prepared(
@@ -658,7 +831,6 @@ def ivf_flat_search_prepared(
     k: Int,
     tile_tpb: Int = PINNED_TILE_TPB,
     expand_tpb: Int = IVF_EXPAND_TPB,
-    partial_storage: Bool = False,
     keep: List[Int32] = List[Int32](),
 ) raises -> IvfSearchResult:
     """`ivf_flat::search`, `ivf_flat_search.cuh:311-374` then `:40-306`.
@@ -671,7 +843,7 @@ def ivf_flat_search_prepared(
     Row-major `queries` of `n_queries x dim`. Returns `n_queries x k`
     distances and ORIGINAL row ids, ascending by `(distance, index)`. A
     query whose probed lists hold `c < k` candidates fills slots `c .. k-1`
-    with `(+inf, IVF_OUT_OF_BOUNDS_RECORD)` (zeros under partial storage).
+    with `(+inf, IVF_OUT_OF_BOUNDS_RECORD)`.
 
     THEIR BATCHING HEURISTIC IS NOT IMPLEMENTED (`:343-353`): `max_queries` comes
     from `get_workspace_free_bytes`, which is a device memory number, and a
@@ -715,16 +887,7 @@ def ivf_flat_search_prepared(
     var dim = index.dim
     var n_lists = index.n_lists
     var n_probes = sp.n_probes
-
-    if n_probes > IVF_SELECT_LIMIT:
-        raise Error(
-            "ivf_flat search: n_probes ("
-            + String(n_probes)
-            + ") exceeds the mode selection limit ("
-            + String(IVF_SELECT_LIMIT)
-            + "); the coarse selection runs through the same selector as"
-            " the final one and inherits its refusal."
-        )
+    _ivf_probe_limit(n_probes)
 
     if trace.enabled:
         trace.header(
@@ -749,79 +912,27 @@ def ivf_flat_search_prepared(
     comptime if IVF_IDN_DEVICE_FINITE:
         # lane fix-k1-neighbors: the queries' finiteness on the device
         ivf_validate_device(ctx, dq, queries, n_queries, dim, "queries")
-    var dq_norm = ctx.enqueue_create_buffer[DType.float32](n_queries)
-    compute_row_norms(ctx, dq, dq_norm, n_queries, dim)
-    if trace.enabled:
-        trace.record_device(ctx, "ivf.query_norm", dq_norm, n_queries)
-
-    # ---- step 1: query-to-centroid distances ---------------------------
-    var dcoarse = ctx.enqueue_create_buffer[DType.float32](n_queries * n_lists)
-    _expanded_distances(
-        ctx, dcoarse, dq, 0, dev.dcenters, dq_norm, dev.dcenter_norm,
-        n_queries, n_lists, dim, tile_tpb, expand_tpb,
-    )
-    if trace.enabled:
-        trace.record_device(
-            ctx, "ivf.coarse_dist", dcoarse, n_queries * n_lists
-        )
-
-    # ---- step 2: the n_probes nearest lists ----------------------------
-    #
-    # THE TIE RULE IS THE SELECTOR'S KEY AND IS NOT DECIDED HERE
-    # (DEVIATION 1788). The row being selected over is indexed BY LIST ID,
-    # so the composite key's low half IS the list id and a query
-    # equidistant from two centroids probes the LOWER-NUMBERED list first.
-    # `check_assignment_ties` gates the same rule on the build side, where
-    # it comes from a different mechanism (`raft::argmin_op`) and has to
-    # agree.
-    var probe_buf_len = n_lists // 8
-    if probe_buf_len < n_probes:
-        probe_buf_len = n_probes
-    var dprobe_dist = ctx.enqueue_create_buffer[DType.float32](
-        n_queries * n_probes
-    )
-    var dprobe_idx = ctx.enqueue_create_buffer[DType.uint32](
-        n_queries * n_probes
-    )
-    var dpbuf_val = ctx.enqueue_create_buffer[DType.float32](
-        n_queries * 2 * probe_buf_len
-    )
-    var dpbuf_idx = ctx.enqueue_create_buffer[DType.uint32](
-        n_queries * 2 * probe_buf_len
-    )
-    _select_top_k(
-        ctx, dcoarse, dprobe_dist, dprobe_idx, dpbuf_val, dpbuf_idx,
-        n_queries, n_lists, n_probes, probe_buf_len,
-    )
+    # ---- steps 1 and 2: each query's n_probes nearest lists ------------
+    var probes = IvfProbeLists(ctx, n_queries, n_lists, n_probes)
+    _ivf_probe_lists(ctx, trace, dev, dq, probes, n_queries, n_lists, n_probes, dim, tile_tpb, expand_tpb)
     # lane cgr4-download-loop: the batched scans plan on the device (the
     # probes are never downloaded for them); only the per-query path below
     # reads the probes on the host, sorted, as before.
-    var use_batched = False
-    comptime if IVF_FAST_SCAN or IVF_IDENTICAL_SCAN:
-        # lane ivf-filter-fix (2026-10-01): a FILTERED search takes the
-        # batched scans too, with the mask applied inside the scan (the FAST
-        # scan and the IDENTICAL grouped scan carry `keep`), so an all-ones
-        # filter is the unfiltered search bit for bit in every tier; before,
-        # a filtered search fell to the per-query path, whose FAST distances
-        # (the expanded norm form) differ by ulps from the batched scan's
-        # direct sum of squares, and `check_filter_matches_oracle` failed.
-        use_batched = (
-            not trace.enabled
-            and not partial_storage
-            and k <= 32
-        )
-        # IDENTICAL: every dimension (IVF_IDENTICAL_SCAN_ANY_DIM,
-        # lane/no-dim-idn); FAST takes up to FIVF_MAX_DIM (lane
-        # apple-fast-no-narrow-2)
-        comptime if not IVF_IDENTICAL_SCAN:
-            use_batched = use_batched and dim <= FIVF_MAX_DIM
+    # lane ivf-filter-fix (2026-10-01): a FILTERED search takes the
+    # batched scans too, with the mask applied inside the scan (the FAST
+    # scan and the IDENTICAL grouped scan carry `keep`), so an all-ones
+    # filter is the unfiltered search bit for bit in every tier; before,
+    # a filtered search fell to the per-query path, whose FAST distances
+    # (the expanded norm form) differ by ulps from the batched scan's
+    # direct sum of squares, and `check_filter_matches_oracle` failed.
+    var use_batched = not trace.enabled and _ivf_scans_batched(k, dim)
     # the trace records each query's probes sorted (checks only); no search
     # path reads the probes on the host
     var probe_dist = List[Float32]()
     var probe_ids = List[UInt32]()
     if trace.enabled:
-        probe_dist = download_f32(ctx, dprobe_dist, n_queries * n_probes)
-        probe_ids = download_u32(ctx, dprobe_idx, n_queries * n_probes)
+        probe_dist = download_f32(ctx, probes.dprobe_dist, n_queries * n_probes)
+        probe_ids = download_u32(ctx, probes.dprobe_idx, n_queries * n_probes)
         _sort_probes_host(probe_dist, probe_ids, n_queries, n_probes)
         if trace.enabled:
             trace.record_list_f32("ivf.probe_dist", probe_dist)
@@ -838,7 +949,7 @@ def ivf_flat_search_prepared(
             var d_keep = upload_i32(ctx, keep) if filtered else ctx.enqueue_create_buffer[DType.int32](1)
             var keep_len = len(keep) if filtered else 0
             var d_counts = ivf_probe_counts_device(
-                ctx, dprobe_idx, dev.d_off, dev.d_ind, d_keep, filtered,
+                ctx, probes.dprobe_idx, dev.d_off, dev.d_ind, d_keep, filtered,
                 n_queries, n_probes, n_lists, index.n_rows,
             )
             # a query with fewer than k candidates sends the whole call to
@@ -853,89 +964,13 @@ def ivf_flat_search_prepared(
             if enough:
                 var d_od = ctx.enqueue_create_buffer[DType.float32](n_queries * k)
                 var d_oi = ctx.enqueue_create_buffer[DType.uint32](n_queries * k)
-                var grid = (n_queries + FIVF_QPB - 1) // FIVF_QPB
-                comptime for KM in [8, 16, 32]:
-                    if k <= KM and (KM == 8 or k > KM // 2):
-                        comptime if IVF_IDENTICAL_SCAN:
-                            # I16 2026-10-06 AMD MI325X scoped LOSER, source 5b467815b:
-                            # balanced / flat ratios 3.253-16.510; staged / flat 1.381-2.200.
-                            # 100000 rows, 128 queries, features7/33/65, 64 lists/probes,
-                            # k17; all-one-list, uniform and skewed occupancy (9 cases).
-                            # Actual search from a planted index; one same-process warmup
-                            # and score per arm. Existing identity evidence reused, not rerun.
-                            # Remains opt-in/default OFF; these synthetic caller results
-                            # do not qualify a full-workload cross-vendor promotion. Evidence:
-                            # overnight-ab-20261006/amd/normalized-measurements.json, I16.
-                            # I16 NVIDIA L40S 2026-10-06 representative caller LOSS across
-                            # rows100000,queries128,features7/33/65 and three occupancy cases:
-                            # balanced candidate/baseline1.20x-4.17x time. One warmup/score;
-                            # IDENTICAL opt-in remains off. Evidence: overnight-ab-20261006/
-                            # nvidia/default-repair-normalized-measurements.json.
-                            # TOMBSTONE: MOJOLEARN_IVF_BALANCED_TASKS (loser) deleted 2026-11-09 by lane/m1-followups-misc; code recoverable at 5b5490960d.
-                            # Restore: git apply experiments/removed/MOJOLEARN_IVF_BALANCED_TASKS.patch
-                            # (the IDENTICAL opt-in and its run-time MOJOLEARN_IVF_BALANCED_TASKS_OFF getenv; measured
-                            # slower on both vendors, I16 above)
-                            # TOMBSTONE: MOJOLEARN_C35_PACKED_LISTS (unmeasured arm) folded here 2026-11-15 by lane/expdel2-12-cluster; code recoverable at a2aabdcd81.
-                            # Restore: git apply experiments/removed/MOJOLEARN_C35_PACKED_LISTS.expdel2-12-cluster.patch (ivf_balanced_scan and its file, ivf_balanced_tasks.mojo, had no other caller and are deleted); record in docs/TOMBSTONES.md.
-                            # lane neural-pass42: the (query, probe) pairs grouped by
-                            # list, ascending (q, p) within a list, the blocks GQPB
-                            # pairs of one list each; lane cgr4-download-loop: the
-                            # grouping runs on the device (ivf_group_device.mojo)
-                            var grp = ivf_group_pairs_device(
-                                ctx, dprobe_idx, n_queries, n_probes, n_lists, GQPB
-                            )
-                            var n_blocks = grp.n_blocks
-                            var d_pd = ctx.enqueue_create_buffer[DType.float32](max(n_queries * n_probes * KM, 1))
-                            var d_pi = ctx.enqueue_create_buffer[DType.uint32](max(n_queries * n_probes * KM, 1))
-                            if n_blocks > 0:
-                                ctx.enqueue_function[identical_ivf_scan_grouped_kernel[KM]](
-                                    dq.unsafe_ptr(), dq_norm.unsafe_ptr(),
-                                    dev.dlist_data.unsafe_ptr(), dev.dlist_norm.unsafe_ptr(),
-                                    dev.d_off.unsafe_ptr(), dev.d_ind.unsafe_ptr(),
-                                    grp.goff.unsafe_ptr(), grp.gq.unsafe_ptr(), grp.gp.unsafe_ptr(),
-                                    grp.bl.unsafe_ptr(), grp.bs.unsafe_ptr(),
-                                    d_pd.unsafe_ptr(), d_pi.unsafe_ptr(),
-                                    d_keep.unsafe_ptr(), Int32(keep_len),
-                                    Int32(dim), Int32(n_probes), Int32(k),
-                                    grid_dim=n_blocks, block_dim=GQPB * WARP_SIZE,
-                                )
-                            ctx.enqueue_function[identical_ivf_merge_kernel[KM]](
-                                d_pd.unsafe_ptr(), d_pi.unsafe_ptr(), d_od.unsafe_ptr(), d_oi.unsafe_ptr(),
-                                Int32(n_queries), Int32(n_probes), Int32(k),
-                                grid_dim=(n_queries + 255) // 256, block_dim=256,
-                            )
-                            ctx.synchronize()
-                            _ = grp^
-                            _ = d_pd^
-                            _ = d_pi^
-                        else:
-                            if dim <= FIVF_DIM_TILE:
-                                ctx.enqueue_function[fast_ivf_scan_kernel[KM]](
-                                    dq.unsafe_ptr(), dev.dlist_data.unsafe_ptr(),
-                                    dev.d_off.unsafe_ptr(), dev.d_ind.unsafe_ptr(),
-                                    dprobe_idx.unsafe_ptr(),
-                                    d_od.unsafe_ptr(), d_oi.unsafe_ptr(),
-                                    d_keep.unsafe_ptr(), Int32(keep_len),
-                                    Int32(n_queries), Int32(dim), Int32(n_probes),
-                                    Int32(k),
-                                    grid_dim=grid, block_dim=FIVF_QPB * WARP_SIZE,
-                                )
-                            else:
-                                comptime if FIVF_MAX_DIM > FIVF_DIM_TILE:
-                                    ctx.enqueue_function[fast_ivf_scan_kernel[KM, FIVF_MAX_DIM]](
-                                        dq.unsafe_ptr(), dev.dlist_data.unsafe_ptr(),
-                                        dev.d_off.unsafe_ptr(), dev.d_ind.unsafe_ptr(),
-                                        dprobe_idx.unsafe_ptr(),
-                                        d_od.unsafe_ptr(), d_oi.unsafe_ptr(),
-                                        d_keep.unsafe_ptr(), Int32(keep_len),
-                                        Int32(n_queries), Int32(dim), Int32(n_probes),
-                                        Int32(k),
-                                        grid_dim=grid, block_dim=FIVF_QPB * WARP_SIZE,
-                                    )
+                _ivf_scan_batched(
+                    ctx, dev, dq, probes, d_keep, keep_len, n_queries, n_lists, n_probes, k, dim, d_od, d_oi
+                )
                 var host_root = not dist_is_identity
                 comptime if IVF_IDN_DEVICE_SQRT:
                     if host_root:
-                        _ivf_sqrt_device(ctx, d_od, n_queries * k)
+                        ivf_sqrt_device(ctx, d_od, n_queries * k)
                         host_root = False
                 var fd = download_f32(ctx, d_od, n_queries * k)
                 var fi = download_u32(ctx, d_oi, n_queries * k)
@@ -945,12 +980,7 @@ def ivf_flat_search_prepared(
                 _ = d_oi^
                 _ = d_keep^
                 _ = dq^
-                _ = dq_norm^
-                _ = dcoarse^
-                _ = dprobe_dist^
-                _ = dprobe_idx^
-                _ = dpbuf_val^
-                _ = dpbuf_idx^
+                _ = probes^
                 return IvfSearchResult(fd^, fi^, counts^)
     # ---- steps 3-5: the candidates of each query, every query at once ---
     # (lane cgr5-owed: ivf_query_device.mojo; the host loop over queries
@@ -958,49 +988,31 @@ def ivf_flat_search_prepared(
     # at a time is gone, with the same answer bit for bit)
     var dkeep = upload_i32(ctx, keep) if filtered else ctx.enqueue_create_buffer[DType.int32](1)
     var dcounts = ivf_probe_counts_device(
-        ctx, dprobe_idx, dev.d_off, dev.d_ind, dkeep, filtered,
+        ctx, probes.dprobe_idx, dev.d_off, dev.d_ind, dkeep, filtered,
         n_queries, n_probes, n_lists, index.n_rows,
     )
-    var cand_counts = download_i32(ctx, dcounts, n_queries)
-    _refuse_query(cand_counts, n_queries, k)
-    # the slots past a query's candidate count: the short-fill of a plain
-    # search (their kOutOfBoundsRecord, distance +inf), the zero padding a
-    # partial-storage shard's driver ignores (it reads n_candidates)
-    var pad_d = Float32(0.0) if partial_storage else ivf_out_of_bounds_distance()
-    var pad_i = UInt32(0) if partial_storage else IVF_OUT_OF_BOUNDS_RECORD
     var dkp = (
         ivf_kept_prefix_device(ctx, dev.d_ind, dkeep, index.n_rows) if filtered
         else ctx.enqueue_create_buffer[DType.int32](1)
     )
     var d_od = ctx.enqueue_create_buffer[DType.float32](max(n_queries * k, 1))
     var d_oi = ctx.enqueue_create_buffer[DType.uint32](max(n_queries * k, 1))
-    var starts = ivf_query_batches(
-        cand_counts, n_queries, max(index.n_rows, IVF_QUERY_BATCH_CANDIDATES)
-    )
     var all_cand_idx = List[Int32]()
     var all_cand_dist = List[Float32]()
-    for bi in range(len(starts) - 1):
-        var q0 = starts[bi]
-        var q1 = starts[bi + 1]
-        var total = _count_sum(cand_counts, q0, q1)
-        var batch = ivf_query_batch_device(
-            ctx, dprobe_idx, dev.d_off, dev.d_ind, dkp, filtered, dcounts,
-            dq, dq_norm, dev.dlist_data, dev.dlist_norm,
-            q0, q1, total, n_probes, dim, k, d_od, d_oi, pad_d, pad_i,
-        )
-        if trace.enabled:
-            _trace_batch(ctx, batch, all_cand_idx, all_cand_dist)
-        _ = batch^
-    var host_root2 = not dist_is_identity and not partial_storage
+    _ivf_scan_rows(
+        ctx, trace.enabled, dev, dq, probes, dkp, filtered, dcounts, index.n_rows, n_queries, n_probes, dim, k,
+        d_od, d_oi, all_cand_idx, all_cand_dist,
+    )
+    var cand_counts = download_i32(ctx, dcounts, n_queries)
+    var host_root2 = not dist_is_identity
     comptime if IVF_IDN_DEVICE_SQRT:
         if host_root2:
-            _ivf_sqrt_device(ctx, d_od, n_queries * k)
+            ivf_sqrt_device(ctx, d_od, n_queries * k)
             host_root2 = False
     var out_dist = download_f32(ctx, d_od, n_queries * k)
     var out_idx = download_u32(ctx, d_oi, n_queries * k)
     # The root, if the metric wants one, AFTER the order is fixed on the
-    # squared keys (their store-time `post_process`); the padding of a
-    # partial-storage search is never rooted (it never was).
+    # squared keys (their store-time `post_process`).
     if host_root2:
         postprocess_distances(out_dist, index.metric)
 
@@ -1015,12 +1027,7 @@ def ivf_flat_search_prepared(
         trace.record_list_i32("ivf.out_idx", out_i32)
 
     _ = dq^
-    _ = dq_norm^
-    _ = dcoarse^
-    _ = dprobe_dist^
-    _ = dprobe_idx^
-    _ = dpbuf_val^
-    _ = dpbuf_idx^
+    _ = probes^
     _ = dkeep^
     _ = dcounts^
     _ = dkp^
