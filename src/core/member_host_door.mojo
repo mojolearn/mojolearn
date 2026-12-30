@@ -4409,11 +4409,12 @@ def _answered_there(plan: MemberPlan, record: MemberSchemaRecord, operation: Int
 
 def _two_answered_there(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut call: MemberCall, keys: List[String],
                         values: List[SchemaValue], rows: Int, cols: List[Int], dtypes: List[Int], vectors: List[Bool],
-                        names: List[String], mut kept: List[ResultArray]) raises:
+                        names: List[String], mut kept: List[ResultArray], first_on: Bool = True) raises:
     """`_answered_there` of a call of TWO outputs from one run (kneighbors' distances and indices, approximate_predict's
     labels and probabilities, predict_std's deviations and means; lane w1132c), each in the RESULT's own device words. An
     int64 second output, row numbers a member finds as int32, is widened from a slot of this call's own on the device
-    (`MemberAnswer.labels_of`, no table). Before, both came to host buffers. Two answers and one run."""
+    (`MemberAnswer.labels_of`, no table). Before, both came to host buffers. Two answers and one run. `first_on` False (lane
+    w1179): the call has no first output (kneighbors with return_distance=False): its words are this call's own, freed here."""
     var first = MemberAnswer(plan.route, rows, cols[0], dtypes[0])
     var second = MemberAnswer(plan.route, rows, cols[1], dtypes[1])
     var narrow = MemberHandoff()
@@ -4434,7 +4435,8 @@ def _two_answered_there(plan: MemberPlan, record: MemberSchemaRecord, operation:
     var shape: List[Int] = [rows]
     if not vectors[0]:
         shape.append(cols[0])
-    kept.append(first.field(names[0].copy(), shape))
+    if first_on:
+        kept.append(first.field(names[0].copy(), shape))
     var shape_1: List[Int] = [rows]
     if not vectors[1]:
         shape_1.append(cols[1])
@@ -4460,7 +4462,9 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
         # (lane w1132d: and a forecaster's prediction intervals)
         if answers_there and (plan.family == MEMBER_FAMILY_SURVIVAL or plan.family == MEMBER_FAMILY_SURVX
                               or plan.family == MEMBER_FAMILY_FORECAST or plan.family == MEMBER_FAMILY_FORECAST_SEQ
-                              or plan.family == MEMBER_FAMILY_SEQUENCE):  # (audit w1152a: hidden_sequence, step)
+                              or plan.family == MEMBER_FAMILY_SEQUENCE  # (audit w1152a: hidden_sequence, step)
+                              # (lane w1179: kneighbors_graph, cluster/knn_graph_there.mojo)
+                              or plan.family == MEMBER_FAMILY_NEIGHBORS or plan.family == MEMBER_FAMILY_XNEIGHBORS):
             # (lane w1132c) a survival read, whose size its call alone knows: `member_host_call` asks its export for the
             # slot the member left it in. A mark, not a dst: it names no words. Three compares for a RESULT method of a
             # caller that keeps answers there, one for any other
@@ -4760,7 +4764,8 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
             return
         # TWO OUTPUTS OF ONE RUN (lane w1132c), where the member's own sizing said it writes both there
         # (core/member_handed_dst.mojo `member_second_there`): a query's too, sized as itself
-        if (answers_there and ask.y.home == MEMBER_HOME_HANDOFF and absent == 0 and len(method.out_dtypes) == 2
+        # (lane w1179: or the second alone, `absent` 1: kneighbors' row numbers under return_distance=False)
+        if (answers_there and ask.y.home == MEMBER_HOME_HANDOFF and absent <= 1 and len(method.out_dtypes) == 2
                 and (not method.second_in_weights or call.y.home == MEMBER_HOME_HANDOFF)  # (lane w1145: a PLS pair, all in slots)
                 and devices_run == 0 and rows * cols > 0 and ask.dst.steps <= 0
                 and call.x.steps <= 1 and method.field_block < 0 and method.list_attribute < 0 and not text_coded
@@ -4772,7 +4777,9 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
                                 [cols == 1 and (_first_rank(method, record, cols, ask.dst.steps) == 1 or ask.dst.steps == -1),
                                  second_wide == 1 and second_rank_1],
                                 [method.out_names[0].copy() if len(method.out_names) > 0 else method.name.copy(),
-                                 method.out_names[1].copy() if len(method.out_names) > 1 else method.name + "_1"], kept)
+                                 method.out_names[1].copy() if len(method.out_names) > 1 else method.name + "_1"], kept,
+                                absent == 0)
+            member_present_mark(method, absent, kept)  # (one compare)
             return
         # A PREDICT'S INTEGERS (lane w1132b), under the same exclusions: a classifier's labels, a clustering's, an outlier
         # detector's -1 and 1. Text labels have no number to keep there; a label given to the outliers of a radius classifier

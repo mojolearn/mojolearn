@@ -287,7 +287,7 @@ from core.member_abi import MEMBER_SEEDS_LENT
 from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_DST_PREDICT
 from core.member_abi import MEMBER_DEVICE_DST_CODES  # lane w1132b: a predict's codes in an int32 slot
 from core.member_abi import MEMBER_DEVICE_W_FIT  # a OneClassSVM fit's sample weights in one
-from core.member_abi import MEMBER_DEVICE_X_QUERY  # lane w1179: LocalOutlierFactor's kneighbors
+from core.member_abi import MEMBER_DEVICE_X_QUERY, MEMBER_HOME_HANDOFF  # lane w1179: LocalOutlierFactor's kneighbors
 from core.member_predict_dst import MemberLeft, member_call_at
 from core.member_device_io import member_handoff_new, member_handoff_read, member_x_word  # lane w1144: `_labels_open`
 from core.member_device_io import MemberHanded, member_handoff_finite, member_handoff_route, member_word_view
@@ -386,6 +386,7 @@ from svm.svc_ocsvm_native_run import (
     OcFitRequest, OcQueryRequest, oc_fit_run, oc_query_run, oc_decision_run, oc_labels_run,
 )
 from neighbors.neighbors_native_driver import XnDriver
+from cluster.knn_graph_there import KnnGraphThere  # lane w1179: `_lof_kneighbors_graph`
 from neighbors.nearest_centroid_run import (
     NC_PRIORS_EMPIRICAL, NC_PRIORS_UNIFORM, NC_PRIORS_GIVEN,
     NcFitRequest, NcFitOutcome, NcQueryRequest,
@@ -690,6 +691,7 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
     var lof_csr_cols: List[Int32]
     var lof_csr_data: List[Float32]
     var lof_csr_rows: Int
+    var lof_csr_there: KnnGraphThere  # (lane w1179) the same arrays where a search of rows on the device left them
     # KernelPCA words (kind 3) and its fitted state; the fitted X is the
     # borrowed `rows_addr` (or `fit_rows`), as for LocalOutlierFactor.
     var kp_kernel: Int
@@ -936,6 +938,7 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
         self.lof_csr_cols = List[Int32]()
         self.lof_csr_data = List[Float32]()
         self.lof_csr_rows = -1
+        self.lof_csr_there = KnnGraphThere()
         self.kp_kernel = 0
         self.kp_requested = -1
         self.kp_auto = True
@@ -1099,7 +1102,8 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
 # V12 (lane w1010): `ph_directed`, `ph_gaussian`, `ph_distances` (PhenoGraph's directed=True and jaccard=False) and
 # `ld_asym` (Leiden on an asymmetric adjacency).
 # V13 (lane w1144): `lv_there` (Louvain's, Leiden's and PhenoGraph's labels left in a slot).
-comptime _STORE = MemberStore[XNeighborsMemberSlot, "MojolearnXNeighborsMemberStoreV13", 13, "XNeighbors", _CHUNK, _INDEX_SPAN]
+# V14 (lane w1179): `lof_csr_there` (LocalOutlierFactor's kneighbors_graph left on the device).
+comptime _STORE = MemberStore[XNeighborsMemberSlot, "MojolearnXNeighborsMemberStoreV14", 14, "XNeighbors", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[XNeighborsMemberSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -2366,13 +2370,25 @@ def _lof_kneighbors_graph(slot: _SlotPtr, call: _CallPtr) raises:
     """LocalOutlierFactor.kneighbors_graph(X=None, n_neighbors=None, mode='connectivity') (w520-s2): option words [0]
     n_neighbors (-1 None), [1] mode (0 connectivity, 1 distance). kneighbors' search (`_lof_search`), then THE RESULT
     in LOF_BLOCK_CSR_*: int32 starts i * k (n_queries + 1), int32 fitted-row columns nearest first, float32 1.0 or the
-    distance; shape (n_queries, n_samples_fit). One parallel pass over the entries per call."""
+    distance; shape (n_queries, n_samples_fit). One parallel pass over the entries per call. (lane w1179) Of rows that lie
+    in a slot, the same search into two slots and the graph left there (cluster/knn_graph_there.mojo)."""
     if not slot[].fitted:
         raise Error("NotFittedError: mojolearn: call fit before kneighbors_graph")
     var nq = _lof_query_rows(slot, call)
     var k = _lof_k(slot, call, nq)
     var distance_mode = _lof_opt(call, 1, 0.0) != 0.0
     var total = nq * k
+    if (call[].x.data if call[].x.given() else slot[].rows_addr) < 0 and member_handoff_route(call[].route):
+        var graph = KnnGraphThere(call[].route, nq, k)
+        _lof_search(slot, call, nq, k, graph.values.word(), graph.columns.word())
+        graph.finish(XnDriver(call[].route.entry.call), distance_mode)
+        slot[].lof_csr_starts = List[Int32]()
+        slot[].lof_csr_cols = List[Int32]()
+        slot[].lof_csr_data = List[Float32]()
+        slot[].lof_csr_there = graph^
+        slot[].lof_csr_rows = nq
+        call[].value = Float64(total)
+        return
     var dist = List[Float32](length=max(total, 1), fill=Float32(0.0))
     var ids = List[Int32](length=total, fill=Int32(0))
     _lof_search(slot, call, nq, k, Int(dist.unsafe_ptr()), Int(ids.unsafe_ptr()))
@@ -2401,6 +2417,7 @@ def _lof_kneighbors_graph(slot: _SlotPtr, call: _CallPtr) raises:
     slot[].lof_csr_starts = starts^
     slot[].lof_csr_cols = ids^
     slot[].lof_csr_data = data^
+    slot[].lof_csr_there = KnnGraphThere()
     slot[].lof_csr_rows = nq
     call[].value = Float64(total)
 
@@ -2468,8 +2485,20 @@ def _lof_export(slot: _SlotPtr, call: _CallPtr) raises:
         # w520-s2: kneighbors_graph's RESULT, each array 1 x its count
         if slot[].lof_csr_rows < 0:
             raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a LocalOutlierFactor member holds no kneighbors_graph result to export")
+        if slot[].lof_csr_there.held() and call[].dst.home != MEMBER_HOME_HANDOFF:
+            # (lane w1179) a graph left on the device, asked for as numbers: home once, for its three arrays
+            var starts = List[Int32]()
+            var columns = List[Int32]()
+            var values = List[Float32]()
+            slot[].lof_csr_there.home(starts, columns, values)
+            slot[].lof_csr_starts = starts^
+            slot[].lof_csr_cols = columns^
+            slot[].lof_csr_data = values^
+            slot[].lof_csr_there = KnnGraphThere()
         var edges = len(slot[].lof_csr_cols)
-        if block == LOF_BLOCK_CSR_STARTS:
+        if slot[].lof_csr_there.held():
+            call[].dst = slot[].lof_csr_there.view(block - LOF_BLOCK_CSR_STARTS)
+        elif block == LOF_BLOCK_CSR_STARTS:
             call[].dst = MemberMatrix(Int(slot[].lof_csr_starts.unsafe_ptr()), 1, slot[].lof_csr_rows + 1, MEMBER_I32)
         elif block == LOF_BLOCK_CSR_COLS:
             call[].dst = MemberMatrix(Int(slot[].lof_csr_cols.unsafe_ptr()), 1, edges, MEMBER_I32)
