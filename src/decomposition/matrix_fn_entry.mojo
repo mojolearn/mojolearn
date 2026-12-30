@@ -836,6 +836,7 @@ def _pair_pencil_there(a: MxIntPtr, answers: List[Int], item: Int, n: Int, form:
     var ctx = process_ctx[TD_CTX_SLOT]()
     for k in range(4):  # small-loop(the form's four matrices, `CxForm.there`: one copy each, enqueued)
         td_answer(ctx, form.there[k], answers[which[k]] + 8 * item * n * n, 2 * n * n, True, FN_F32)
+    ctx.synchronize()  # (the copies read the form's words, which a refusal below would let go)
     if ordered:
         var kit = _kit(a)
         try:
@@ -849,7 +850,6 @@ def _pair_pencil_there(a: MxIntPtr, answers: List[Int], item: Int, n: Int, form:
                 kit.land(line, answers[GF_BETA if side == 1 else GF_ALPHA] + 8 * item * n)
         finally:
             kit.close()
-    ctx.synchronize()  # the four copies read the form's words
 
 
 def _copy_pairs(address: Int, start: Int, src: List[Float32], count: Int):
