@@ -284,7 +284,7 @@ struct StatespaceMemberSlot(Copyable, Movable, Defaultable):
     var regressors: List[Float32]     # SS_BLOCK_EXOG (UC): its regressors as given, n_series x nobs x columns
     var labels: List[UInt8]           # SS_BLOCK_NAMES (UC): param_names, made at its first read
     # a filter's last answers where its observations lay in a hand-off slot (lane w1180; `_leave_there`): one slot an
-    # answer (SS_LEFT_*; none for one not asked), whose list above is then one word until a host reader asks (`_left_home`).
+    # answer (SS_LEFT_*; none for one not asked), whose list above is then one word until a host reader asks (`_left_view`).
     # Empty for a call on host words
     var left: List[ArcPointer[MemberLeft]]
 
