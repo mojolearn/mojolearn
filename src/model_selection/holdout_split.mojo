@@ -55,8 +55,8 @@ def holdout_class_counts(counts: List[Int], rows: Int, n_val: Int) -> List[Int]:
 
 # THE PARTS OF `holdout_mask` (lane w1090e), its own statements in its order, for a caller whose class codes lie in a device
 # slot (model_selection/holdout_there.mojo): the sizes' refusal, the classes' refusals and quotas from their COUNTS,
-# and the draw, which reads no label. Such a caller counts the classes where the codes lie and asks the device which rows
-# of each class come first in the drawn order: the same rows held out, with no code brought home.
+# and the draw, which reads no label. Such a caller counts the classes where the codes lie, gathers the codes there in the
+# drawn order and walks the first of them on the host as `holdout_mask` does, to the last quota: the same rows held out.
 
 
 def holdout_sizes_check(rows: Int, n_val: Int) raises:
