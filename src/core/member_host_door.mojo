@@ -1792,11 +1792,11 @@ def _y_wide(family: Int) -> Bool:
     return (family == MEMBER_FAMILY_LINEAR or family == MEMBER_FAMILY_LINEAR_EXT or family == MEMBER_FAMILY_PLS
             or family == MEMBER_FAMILY_GBDT or family == MEMBER_FAMILY_FOREST or family == MEMBER_FAMILY_EXTRA_TREES
             or family == MEMBER_FAMILY_TREE or family == MEMBER_FAMILY_XLINEAR or family == MEMBER_FAMILY_KERNEL_RIDGE
+            # (lane w1132d: a forecaster's series, one a row)
+            or family == MEMBER_FAMILY_FORECAST or family == MEMBER_FAMILY_FORECAST_SEQ
             or family == MEMBER_FAMILY_MLP  # (lane w1108: MLPRegressor's outputs, training/mlp_member.mojo `_train`)
             or family == MEMBER_FAMILY_GP  # (lane w1132c: GaussianProcessRegressor's, gaussian_process/gp_member.mojo `_fit`)
-            or family == MEMBER_FAMILY_DUMMY  # (lane w1132c: DummyRegressor's, x_prep/dummy_device.mojo)
-            # (lane w1132d: a forecaster's series, one a row)
-            or family == MEMBER_FAMILY_FORECAST or family == MEMBER_FAMILY_FORECAST_SEQ)
+            or family == MEMBER_FAMILY_DUMMY)  # (lane w1132c: DummyRegressor's, x_prep/dummy_device.mojo)
 
 
 @always_inline

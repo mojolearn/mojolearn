@@ -766,6 +766,12 @@ def _interval(slot: _SlotP, call: _CallP, method: String, at: Int, fitted: Bool)
     slot[].intervals = made^
 
 
+def _made_there(slot: _SlotP, call: _CallP) -> Bool:
+    """Whether a forecast is made in a slot: the state's series lies in one, or this call's answer does (a state fitted on
+    host words, asked by a caller that keeps answers on the device). Two compares."""
+    return slot[].borrowed < 0 or call[].dst.data < 0
+
+
 def _theta_run(slot: _SlotP, call: _CallP, h: Int) raises:
     """The stored forecast at horizon h: the whole fit and forecast at the
     first predict, the forecast-only tail from the fit's info rows after."""
@@ -773,7 +779,7 @@ def _theta_run(slot: _SlotP, call: _CallP, h: Int) raises:
     var batch = slot[].batch
     var n = slot[].n
     var season = Int(w[unsafe_offset=1])
-    var forecast = StoredForecast(call[].route, slot[].borrowed < 0, batch, h)
+    var forecast = StoredForecast(call[].route, _made_there(slot, call), batch, h)
     if slot[].info_ready:
         forecast_run_theta_forecast(call[].route.entry, _series_addr(slot),
             Int(slot[].info.unsafe_ptr()), forecast.address(), batch, n, h, season)
@@ -804,7 +810,7 @@ def _ets_run(slot: _SlotP, call: _CallP, h: Int) raises:
     forecast launch from the kept final states (sequence/ets.mojo `ets_forecast`: no step reads the horizon, so each
     step's words are the whole call's)."""
     var steps = max(h, 1)  # the kernels take at least one step; h 0 publishes none of them
-    var forecast = StoredForecast(call[].route, slot[].borrowed < 0, slot[].batch, steps)
+    var forecast = StoredForecast(call[].route, _made_there(slot, call), slot[].batch, steps)
     if slot[].forecast_h < 0:
         var info = List[Float32]()
         var states = List[Float32]()
@@ -921,7 +927,7 @@ def _predict(slot: _SlotP, call: _CallP) raises:
                      Int(slot[].info.unsafe_ptr()), Int(slot[].states.unsafe_ptr()), info_words)
         else:
             var steps = max(h, 1) if slot[].kind == _KIND_ETS else h
-            var forecast = StoredForecast(call[].route, slot[].borrowed < 0, slot[].batch, steps)
+            var forecast = StoredForecast(call[].route, _made_there(slot, call), slot[].batch, steps)
             var info = List[Float32]()
             var states = List[Float32]()
             var last = List[Float32]()
