@@ -46,5 +46,13 @@
               {"key": "term_values", "dtype": "F32", "rows": 1, "cols": 0, "data": [2.0]}],
    "expect": [{"name": "amounts", "values": [0.0, 5.0569645], "tolerance": 1e-3},
               {"name": "sensitivities", "values": [0.0, 2.5284822], "tolerance": 1e-3}],
-   "expect_source": "by hand: 1 - e^-1 = 0.6321206; x(4) = (2 / 0.25) 0.6321206 = 5.0569645 and dx/dk0 = 0.6321206 / 0.25 = 2.5284822; (records, states, parameters) = (2, 1, 1). Fault arm w1116-tangent-forcing-dropped (a zero-order term's dk0 left out): 0 for 2.5284822, WRONG on both columns"}
+   "expect_source": "by hand: 1 - e^-1 = 0.6321206; x(4) = (2 / 0.25) 0.6321206 = 5.0569645 and dx/dk0 = 0.6321206 / 0.25 = 2.5284822; (records, states, parameters) = (2, 1, 1). Fault arm w1116-tangent-forcing-dropped (a zero-order term's dk0 left out): 0 for 2.5284822, WRONG on both columns"},
+  {"lane": "identity.w1116.simulate-sensitivity-none", "function": "pharmacometrics.simulate", "profile": "identity",
+   "note": "identity.w1116.simulate-sensitivity-params' call with sensitivity=None given by name: the plain call. A None reaches the entry as the address 0 (core/function_call.mojo: a lent text has an address only when a text is given; an empty text given has a real address and is refused in the parameter's words), so nothing more than the amounts is computed and the amounts are the plain call's.",
+   "values": [{"key": "model", "kind": "str", "text": "one_compartment"}, {"key": "sensitivity", "kind": "none"}],
+   "arrays": [{"key": "time", "dtype": "F32", "rows": 2, "cols": 0, "data": [0.0, 4.0]},
+              {"key": "amt", "dtype": "F32", "rows": 2, "cols": 0, "data": [20.0, 0.0]},
+              {"key": "params", "dtype": "F32", "rows": 2, "cols": 0, "shape": [2], "data": [1.0, 4.0]}],
+   "expect": [{"name": "amounts", "values": [0.0, 7.3575888], "tolerance": 1e-4}],
+   "expect_source": "by hand: A(4) = 20 e^-1 = 7.3575888, the dose's own row 0 (that test's amounts). Fault arm w1116-sensitivity-none-read (the entry reads the sensitivity whatever its address): the call is refused, \"sensitivity must be None, 'params', ..\", where the amounts are owed, WRONG on both columns"}
  ]}
