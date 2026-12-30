@@ -103,6 +103,8 @@ struct AdaFitPlan(Movable):
     var slot_y: Int
     var columns: List[Int32]
     var class_words: List[Float32]
+    #: (lane w1196) a classifier's member reads its weights on the host: each round's come home into `round_weights`, counted
+    var weights_home: Bool
 
     def __init__(out self, classifier: Bool, n: Int, d: Int, k: Int, rounds: Int, rate: Float64, seed: Int,
                  var config: ForestConfig, glue: EntryRef, forest: EntryRef, caps: Int, session: Int):
@@ -145,6 +147,7 @@ struct AdaFitPlan(Movable):
         self.slot_y = 0
         self.columns = List[Int32]()
         self.class_words = List[Float32]()
+        self.weights_home = False
 
     def there(self) -> Bool:
         """The rounds' weights are the words of a slot, and so are X and the targets."""

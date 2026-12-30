@@ -63,7 +63,10 @@ Three routes, the ones the door ran before:
       (`_fit_there`, `_step_there`): the weights are rescaled and stepped
       where they lie, a regressor's drawn rows and targets gathered there,
       the member's predictions left there. Only a step's four words come
-      home, and the bits are the host arrays' runs'.
+      home, and the bits are the host arrays' runs'. A member that leaves no
+      predictions there, or takes its weights on the host (lane w1196), costs
+      a round that one array's crossing, counted (`_answered_home`,
+      `_weights_home`).
 
 THE GIL (lane mf-ada2): the door RELEASES it around the WHOLE RUN, every
 round. Nothing here touches Python: the forest entry is marked GIL-free
@@ -89,7 +92,9 @@ from core.member_abi import (
 from core.member_convert import member_convert
 from core.member_device_io import member_handoff_free, member_word_view, member_x_word  # lane w1132b: X in a slot
 from core.fold_x_word import fold_x_slot
-from core.member_codes_there import member_codes_there  # lane w1177: THE ROUNDS IN SLOTS
+from core.member_codes_there import member_codes_leave, member_codes_there  # lane w1177: THE ROUNDS IN SLOTS
+from core.member_abi import MEMBER_DEVICE_DST_PREDICT
+from core.member_device_io import MemberHandoff, member_handoff_put, member_handoff_read_view
 from core.member_device_io import (
     member_handoff_class_weight_rows, member_handoff_new, member_handoff_weight_marks, HANDED_W_NEGATIVE, HANDED_W_NONFINITE,
     HANDED_W_POSITIVE, HANDED_W_ZERO,
@@ -273,6 +278,14 @@ def _target_check_there(plan: AdaFitPlan) raises:
                         1.0 if (marks & HANDED_W_POSITIVE) != 0 else 0.0)
 
 
+def _weights_home(plan: AdaFitPlan, word: Int) raises -> Int:
+    """The round's float32 weights of the slot `word` names, home in `plan.round_weights` for a member whose fit reads them on
+    the host (lane w1196; one crossing a round, counted, where the whole round's arrays crossed before): their address."""
+    var at = Int(plan.round_weights.unsafe_ptr())
+    member_handoff_read_view(plan.member_plan.route, member_word_view(word, plan.n, 1), at)
+    return at
+
+
 def _fit_there(mut plan: AdaFitPlan, index: Int) raises -> Int:
     """THE ROUNDS IN SLOTS (module docstring), one round's member: the weights, or the drawn rows and their targets, written
     in the fit's own slots by the programs of the host rounds, then the member's fit on them; its state."""
@@ -283,13 +296,18 @@ def _fit_there(mut plan: AdaFitPlan, index: Int) raises -> Int:
         var at = plan.slot_weights
         _ = xt_scale_to_f32(plan.glue, plan.weights, at, n, Float64(1) if plan.unit_rounds else Float64(n))
         if not plan.unit_rounds:
-            if len(plan.class_words) == 0:
-                return _member_fit(plan, index, x, codes, at, False)
-            var weighed = MemberLeft(member_handoff_class_weight_rows(plan.member_plan.route, member_word_view(codes, n, 1),
-                                                                      plan.class_words, fold_x_slot(at)))
-            var state = _member_fit(plan, index, x, codes, member_x_word(weighed.slot.view()), False)
+            var weighed = MemberLeft(MemberHandoff())
+            if len(plan.class_words) > 0:
+                weighed.slot = member_handoff_class_weight_rows(plan.member_plan.route, member_word_view(codes, n, 1),
+                                                                plan.class_words, fold_x_slot(at))
+                at = member_x_word(weighed.slot.view())
+            if plan.weights_home:
+                at = _weights_home(plan, at)
+            var state = _member_fit(plan, index, x, codes, at, False)
             _ = weighed.slot.given()  # read by the fit above
             return state
+        if plan.weights_home:
+            _ = _weights_home(plan, at)  # (each unit was admitted over those words)
     else:
         _ = xt_weighted_sample(plan.glue, plan.weights, plan.slot_rows, n, n, plan.seed, index)
         var columns = Int(plan.columns.unsafe_ptr())
@@ -305,22 +323,42 @@ def _fit_there(mut plan: AdaFitPlan, index: Int) raises -> Int:
     return _unit_taken(plan, index)
 
 
-def _step_there(plan: AdaFitPlan, member: MemberPlan, state: Int, stats: Int, last: Int) raises:
+def _answered_home(plan: AdaFitPlan, member: MemberPlan, index: Int, state: Int, mut wide: List[Int64]) raises -> MemberHandoff:
+    """The round's predictions by a member that leaves none in a slot (lane w1196): host words of the step's type, as the
+    host rounds ask them, put in a slot the caller frees; one upload a round, counted. Before, such a base kept every array
+    of the rounds on the host: the weights, the targets and the predictions went up at each step, and the weights came back."""
+    var words = List[Int32](length=max(plan.n, 1), fill=Int32(0))  # (int32 codes, or float32 values: four bytes a row)
+    _member_predict(plan, index, state, Int(words.unsafe_ptr()), wide)
+    var up = member_handoff_put(member.route, Int(words.unsafe_ptr()), plan.n, 1)
+    _ = len(words)  # written and read through its address above
+    return up^
+
+
+def _step_there(plan: AdaFitPlan, member: MemberPlan, index: Int, state: Int, stats: Int, last: Int,
+                mut wide: List[Int64]) raises:
     """That round's predictions of the training X by its fitted `member`, in a slot, and its step over them, the targets and
     the weights where those lie (`xt_samme_step`, `xt_r2_step`): the step's four words come home."""
     var call = member_call_staged(member, state)  # its call-stage option words
     call.x = member_word_view(plan.x, plan.n, plan.d)
+    var asked = member_call_of(member, state)
+    var mask = member_call(member.member, MEMBER_OP_CAPABILITIES, asked)  # one question of the round's new state
     if plan.classifier:
-        var asked = member_call_of(member, state)
-        var mask = member_call(member.member, MEMBER_OP_CAPABILITIES, asked)  # one question of the round's new state
-        var said = MemberLeft(member_codes_there(member, call, plan.n, plan.k, mask))
+        var said = MemberLeft(MemberHandoff())
+        if member_codes_leave(mask):
+            said.slot = member_codes_there(member, call, plan.n, plan.k, mask)
+        else:
+            said.slot = _answered_home(plan, member, index, state, wide)
         _ = xt_samme_step(plan.glue, plan.weights, member_x_word(said.slot.view()), plan.codes, stats, plan.n, plan.k,
                           plan.rate, last, plan.tree_base)
         _ = said.slot.given()  # read by the step above
         return
-    var values = MemberLeft(member_handoff_new(member.route, plan.n, 1))
-    call.dst = values.slot.view()
-    _ = member_call(member.member, MEMBER_OP_PREDICT, call)
+    var values = MemberLeft(MemberHandoff())
+    if (mask & MEMBER_DEVICE_DST_PREDICT) != 0:
+        values.slot = member_handoff_new(member.route, plan.n, 1)
+        call.dst = values.slot.view()
+        _ = member_call(member.member, MEMBER_OP_PREDICT, call)
+    else:
+        values.slot = _answered_home(plan, member, index, state, wide)
     _ = xt_r2_step(plan.glue, plan.weights, member_x_word(values.slot.view()), plan.y, stats, plan.n, plan.loss, plan.rate,
                    last, plan.tree_base)
     _ = values.slot.given()  # read by the step above
@@ -565,9 +603,9 @@ def ada_fit_into(mut plan: AdaFitPlan, mut result: AdaFitResult) raises:
                 handle = _fit_there(plan, it)
                 member_notices_take(plan.member_plan, handle, result.notices)
                 if plan.unit_rounds:
-                    _step_there(plan, plan.units.plans[it], handle, stats_addr, last)
+                    _step_there(plan, plan.units.plans[it], it, handle, stats_addr, last, wide)
                 else:
-                    _step_there(plan, plan.member_plan, handle, stats_addr, last)
+                    _step_there(plan, plan.member_plan, it, handle, stats_addr, last, wide)
             elif plan.member_route:
                 if plan.unit_rounds:
                     handle = _unit_fit(plan, it)

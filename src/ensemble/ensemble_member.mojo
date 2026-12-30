@@ -8543,10 +8543,11 @@ def _ada_units(slot: _SlotPtr, mut plan: AdaFitPlan, x: Int, y: Int) raises:
         # drawn rows and targets that each round gathers into the fit's two (`AdaFitPlan.slots_made`), and no draw
         var run = _set_of(slot, x if plan.classifier else plan.slot_x, plan.n, plan.d, MEMBER_I32 if plan.classifier else MEMBER_F32)
         run.skip_lacking = plan.classifier  # (every round reads every row, and the fit coded the labels)
+        var weighed = Int(plan.round_weights.unsafe_ptr()) if plan.weights_home else plan.slot_weights
         for u in range(rounds):  # driver-loop: over the rounds (admission, once each)
             if len(slot[].bag_params) > 0:
                 _member_seeded(slot[].plans[u], slot[].bag_params[u])
-            _add(slot, run, u, plan.k, y if plan.classifier else plan.slot_y, plan.slot_weights, 0, 0)
+            _add(slot, run, u, plan.k, y if plan.classifier else plan.slot_y, weighed, 0, 0)
         plan.units = run^
         plan.unit_rounds = True
         plan.member_route = True
@@ -8683,6 +8684,9 @@ def _fit_ada(slot: _SlotPtr, call: _CallPtr) raises:
     plan.weights = Int(weights.unsafe_ptr()) if y >= 0 else member_x_word(weights_there.slot.view())
     if plan.there() and not native:
         plan.slots_made(call[].route)
+        if classifier and (slot[].base_masks[0] & MEMBER_DEVICE_W_FIT) == 0:
+            plan.weights_home = True
+            plan.round_weights = List[Float32](length=n, fill=0.0)
     if classifier:
         plan.codes = y
     else:
@@ -13248,9 +13252,8 @@ def _fit_slot_bit(slot: _SlotPtr, call: _CallPtr) -> Int:
                     return 0
             except:
                 return 0
-        elif not (_codes_leave(slot[].base_masks[0]) and (slot[].base_masks[0] & MEMBER_DEVICE_W_FIT) != 0
-                  if kind == META_ADA_CLASSIFIER else (slot[].base_masks[0] & MEMBER_DEVICE_DST_PREDICT) != 0):
-            return MEMBER_DEVICE_X_FIT
+        # (lane w1196: a base that leaves no predictions there, or reads its weights on the host, too: that one array of a
+        # round crosses, xtrees/trees_ada_fit_run.mojo `_answered_home`, `_weights_home`; before, every one of them did)
         if (slot[].base_masks[0] & MEMBER_DEVICE_Y_FIT) == 0 or not msel_glue_holds(slot[].glue, call[].route):
             return MEMBER_DEVICE_X_FIT
         return MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_Y_FIT | MEMBER_DEVICE_W_FIT
