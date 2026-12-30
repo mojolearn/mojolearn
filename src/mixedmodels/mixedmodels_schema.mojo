@@ -51,8 +51,8 @@ Called by core/member_schema_table.mojo `schema_hook` with `(e, at, finals, mut 
 pack only, never raise). Python-free; once per construction and per fit stage. Serial by nature (a handful of words).
 """
 from std.collections import Dict
-from std.collections.string import atof
 from std.memory import unsafe_memcpy, bitcast
+from core.float_text import decimal_float64
 from core.member_schema_types import (
     SchemaValue, SchemaEstimator, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT,
     SCHEMA_VALUE_NONE, SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT, SCHEMA_VALUE_ESTIMATOR,
@@ -459,7 +459,7 @@ struct _GroupRows(Movable):
             return self.by_text[value.texts[j]]
         if _node_kind(value, j) == SCHEMA_VALUE_TEXT:
             try:
-                x = atof(value.texts[j])
+                x = decimal_float64(value.texts[j])
             except:
                 return -1
         elif not _node_number(value, j, x):

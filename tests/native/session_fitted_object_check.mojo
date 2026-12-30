@@ -40,7 +40,29 @@ def _first_output(s: Int, call: Kw) raises -> Int:
     return Int(f64s(fields[at])[0])
 
 
+def _frozen_answers(s: Int, svc: Int, want: List[Float64], when: String) raises:
+    """FrozenEstimator(svc) made in session `s` from the caller's `svc` as it is now decides the three rows (4, 0), (0, 4)
+    and (2, 0) as `want` says."""
+    var make = kw_text("function", String("FrozenEstimator"))
+    make.put_value("positional", _listed(svc))
+    var frozen = _first_output(s, make)
+    var asked: List[Float32] = [4.0, 0.0, 0.0, 4.0, 2.0, 0.0]
+    var rows = s_tensor(s, asked, ints2(3, 2))
+    var ask = kw_text("function", String("FrozenEstimator.decision_function"))
+    ask.put_text("arguments", "{\"@state\": {\"@input\": 0}, \"X\": {\"@input\": 1}}")
+    put_ints(ask, "inputs", ints2(frozen, rows))
+    var got = s_numpy(s, _first_output(s, ask))
+    require(len(got) == 3, when + ": the frozen SVC answered " + String(len(got)) + " decisions for three rows")
+    for i in range(3):  # small-loop(three rows)
+        require(abs(got[i] - want[i]) <= 1e-5, when + ": the decision of row " + String(i) + " is " + String(got[i])
+                + ", want " + String(want[i]))
+
+
 def test_a_fitted_estimator_goes_into_a_node_with_its_fit() raises:
+    """Given to three calls of one session: twice as it is (the second call reads the text the first one wrote,
+    `MemberTexts`), then fitted again on the same rows with the labels the other way round, so its handle is the same and
+    its fit is not: the decision is then k(x, first) - k(x, second), each value's sign turned. Fails when the text of an
+    estimator is kept by its handle alone: the third call answers as the first."""
     var kw = Kw()
     kw.put_text("kernel", "minmax")
     kw.put_float("C", 10.0)
@@ -51,20 +73,11 @@ def test_a_fitted_estimator_goes_into_a_node_with_its_fit() raises:
         pb_fit_labels(svc, x, 2, 2, y, 1)
         var s = s_new()
         try:
-            var make = kw_text("function", String("FrozenEstimator"))
-            make.put_value("positional", _listed(svc))
-            var frozen = _first_output(s, make)
-            var asked: List[Float32] = [4.0, 0.0, 0.0, 4.0, 2.0, 0.0]
-            var rows = s_tensor(s, asked, ints2(3, 2))
-            var ask = kw_text("function", String("FrozenEstimator.decision_function"))
-            ask.put_text("arguments", "{\"@state\": {\"@input\": 0}, \"X\": {\"@input\": 1}}")
-            put_ints(ask, "inputs", ints2(frozen, rows))
-            var got = s_numpy(s, _first_output(s, ask))
-            var want: List[Float64] = [-1.0, 1.0, -0.5]
-            require(len(got) == 3, "the frozen SVC answered " + String(len(got)) + " decisions for three rows")
-            for i in range(3):  # small-loop(three rows)
-                require(abs(got[i] - want[i]) <= 1e-5, "the decision of row " + String(i) + " is " + String(got[i])
-                        + ", want " + String(want[i]))
+            _frozen_answers(s, svc, [-1.0, 1.0, -0.5], String("as fitted"))
+            _frozen_answers(s, svc, [-1.0, 1.0, -0.5], String("given again"))
+            var turned: List[Float32] = [7.0, 5.0]
+            pb_fit_labels(svc, x, 2, 2, turned, 1)
+            _frozen_answers(s, svc, [1.0, -1.0, 0.5], String("fitted again"))
         finally:
             pb_free(s)
     finally:

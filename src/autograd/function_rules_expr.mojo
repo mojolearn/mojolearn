@@ -36,7 +36,7 @@ axes its array was broadcast along (`_to_shape`). An integer (ids) array is read
 IDENTITY. The same program on every column: the session's operations and the functions' own entries, float32 between
 them. CARE: everything here runs once per function node and set of shapes, when its custom operation is bound; nothing
 runs per call or per element. No state."""
-from std.collections.string import atof
+from core.float_text import decimal_float64
 from std.sys.compile import is_defined
 from std.memory import bitcast  # (lane w1026: a number's float64 word, for a wide constant)
 from autograd.rule_op_words import (  # lane w1110: the codes alone (were autograd/wide.mojo's, which runs on the tape)
@@ -494,7 +494,7 @@ def _library(mut g: RuleGraph, name: String, args: List[Int]) raises -> Int:
         return made
     var args_of: List[Int] = [made]
     var node = RuleNode(RULE_G_PART, args_of^)
-    node.ints.append(Int(atof(rule_slice(name, part + 1, len(view)))))
+    node.ints.append(Int(decimal_float64(rule_slice(name, part + 1, len(view)))))
     return g.put(node^)
 
 
@@ -560,7 +560,7 @@ def _eval(mut g: RuleGraph, text: String, names: List[String], ids: List[Int]) r
                 # (lane w1106g: 1e-9 is one number; it was read as "1e", less 9)
                 if j + 1 < n and Int(view[j - 1]) == ord("e") and Int(view[j]) == ord("-") and _is_digit(Int(view[j + 1])):
                     j += 1
-            values.append(g.number(atof(rule_slice(text, i, j))))
+            values.append(g.number(decimal_float64(rule_slice(text, i, j))))
             operand = False
             i = j
             continue
@@ -746,7 +746,7 @@ def _row_tangent(mut g: RuleGraph, k: Int, node: RuleNode, name: String, tangent
             var form = rule_cut(forms[j], ord(":"))  # (an array the call left out: its row's default)
             if len(form) != 2:
                 raise Error("RuntimeError: mojolearn: internal error in a derivative rule: '" + name + "' lacks " + names[j])
-            ids.append(g.number(atof(form[1])))
+            ids.append(g.number(decimal_float64(form[1])))
     names.append(String("R"))
     ids.append(k)
     var total = zero
@@ -1388,7 +1388,7 @@ def fn_special_programs(name: String, keys: List[String], values: List[SchemaVal
         if argument[j] < 0:
             # lane w893: an array the node gives as a NUMBER (jv with "v": 0), else the row's default for one left out
             var form = rule_cut(forms[j], ord(":"))
-            var usual = atof(form[1]) if len(form) == 2 else 0.0
+            var usual = decimal_float64(form[1]) if len(form) == 2 else 0.0
             var made = rule_argument(a, keys, values, array_keys, names[j], len(form) != 2, usual)
             if made < 0:
                 return False

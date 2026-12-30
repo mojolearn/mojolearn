@@ -47,7 +47,7 @@ of 256. One byte of text costs one table read or one binary search among the
 children. Built once per load, serially: each insertion reads the trie the
 ones before it made, and the load's JSON reading costs more.
 """
-from std.collections.string import atof
+from core.float_text import decimal_float64
 from core.native_json_value import (
     JsonDoc, JSON_NULL, JSON_FALSE, JSON_TRUE, JSON_NUMBER, JSON_STRING, JSON_ARRAY, json_member, json_count,
     json_item, json_number_int,
@@ -272,7 +272,7 @@ def unigram_score(token: String) raises -> Float64:
 def _power_of_ten(k: Int) raises -> Float64:
     """10^k correctly rounded: exact products to 10^22, its text past it."""
     if k > 22:
-        return atof(String("1e") + String(k))
+        return decimal_float64(String("1e") + String(k))
     var value = Float64(1.0)
     for _ in range(k):  # small-loop(at most 22)
         value *= 10.0

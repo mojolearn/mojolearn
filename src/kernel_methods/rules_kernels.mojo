@@ -53,6 +53,7 @@ from core.native_json_value import (
     JsonDoc, JSON_ARRAY, JSON_NUMBER, JSON_OBJECT, JSON_STRING, json_parse, json_kind, json_count, json_item, json_member,
     json_string, json_number_int,
 )
+from core.native_json_value import json_float_text as _number_text
 from core.json_schema_value import json_number_value
 from core.member_schema_types import SCHEMA_VALUE_TEXT
 from autograd.function_node_words import OPS_FUNCTION, fn_node_words
@@ -279,10 +280,6 @@ struct KernelNode(Copyable, Movable):
     var inside: List[Int]
     var lengths_at: Int
     var numbers_at: List[Int]
-
-
-def _number_text(v: Float64) -> String:
-    return String(v)
 
 
 def _numbers_text(values: List[Float64]) -> String:

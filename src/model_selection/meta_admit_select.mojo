@@ -51,6 +51,7 @@ word appends; nothing per call, fit or row. Serial by nature (one estimator, its
 from std.math import isnan, isinf, inf, nan
 from std.memory import bitcast
 from core.entry_table import EntryRef
+from core.float_text import decimal_float64
 from core.py_str_repr import py_str_repr
 from core.member_abi import (
     MemberPlan, MemberRef, member_kind_capabilities, MEMBER_CAN_FIT, MEMBER_CAN_EXPORT, MEMBER_CAN_CLASSIFIER,
@@ -212,7 +213,7 @@ def _number(v: SchemaValue, otherwise: Float64) -> Float64:
         return v.number
     if v.kind == SCHEMA_VALUE_TEXT:
         try:
-            return atof(String(v.text.strip()))
+            return decimal_float64(v.text)
         except:
             return otherwise
     return otherwise

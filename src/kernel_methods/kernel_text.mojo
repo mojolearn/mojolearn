@@ -11,6 +11,7 @@ core/verify_c.mojo lends them)."""
 from core.fn_entry_kit import fn_lent
 from core.member_dtypes import MEMBER_F32, MEMBER_I64
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE
+from core.native_json_value import json_float_text as _number_token
 from core.result_store import result_at
 from core.verify_c import (
     verify_c_free, verify_c_param_value, verify_c_present, verify_c_result_free, verify_c_state_class, _entry, _check,
@@ -51,13 +52,6 @@ def kernel_children(name: String) -> List[String]:
     if name == "Exponentiation":
         return [String("kernel")]
     return List[String]()
-
-
-def _number_token(v: Float64) -> String:
-    """A number as the JSON reader takes it (core/json_schema_value.mojo `json_number_value`)."""
-    if v - v != 0.0:
-        return String("Infinity") if v > 0.0 else String("NaN")
-    return String(v)
 
 
 def _held(state: Int, key: String) raises -> Int:
