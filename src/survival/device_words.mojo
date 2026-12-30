@@ -6,10 +6,19 @@ survival/km_device.mojo, survival/cox_tv_device.mojo and survx/survx_device.mojo
 array, the download of the first words, an uninitialized buffer. A leaf, no state."""
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.array_copy_device import array_down, array_up
+from core.fold_x_wide import fold_x_wide_fill
 
 
 def surv_up_w(ctx: DeviceContext, addr: Int, n: Int) raises -> DeviceBuffer[DType.uint64]:
-    """`n` host words at `addr` (a float64 buffer the door owns for the call) in a new device buffer; waits."""
+    """`n` host words at `addr` (a float64 buffer the door owns for the call) in a new device buffer; waits. Below 0
+    `addr` is THE FOLD X WORD of a slot (lane w1132c): its float32 words widened on the device (core/fold_x_wide.mojo),
+    exactly, as the host's cast of the same rows."""
+    if addr < 0 and n > 0:
+        var wide = ctx.enqueue_create_buffer[DType.uint64](n)
+        var narrow = fold_x_wide_fill(ctx, wide, addr, n)
+        ctx.synchronize()
+        _ = narrow^  # read by the launch the wait ended
+        return wide^
     return array_up[DType.uint64](ctx, addr, n)
 
 

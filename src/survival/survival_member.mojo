@@ -76,7 +76,9 @@ from core.member_abi import (
     member_call_from_spans, member_unsupported,
 )
 from core.member_abi import MEMBER_DEVICE_X_PREDICT  # lane w833
+from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_QUERY, MEMBER_DEVICE_Y_FIT  # lane w1132c
 from core.member_device_io import MemberHanded, member_handoff_finite, member_handoff_route, member_word_view
+from core.member_device_io import member_y_home  # lane w1132c
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_store import MemberStore
@@ -360,6 +362,8 @@ def surv_matrix(x: MemberMatrix, who: String) raises -> Tuple[Int, Int]:
     survival_cox_door.mojo `_mat`); (rows, cols), (0, 0) when not given."""
     if not x.given():
         return (0, 0)
+    if x.data < 0:
+        return (x.rows, x.cols)  # (lane w1132c: a slot's word: a fit's means test it, a prediction's `_cox_predict`)
     if x.dtype != MEMBER_F64 or x.stride != x.cols or x.offset != 0:
         raise Error("TypeError: mojolearn core: a " + who + " member reads X as dense row-major float64")
     if x.rows * x.cols > 0:
@@ -375,6 +379,8 @@ def surv_durations(y: MemberMatrix, who: String) raises -> Int:
         return 0
     if y.cols != 1:
         raise Error("ValueError: " + who + ": durations must be one-dimensional")
+    if y.data < 0:
+        return y.rows  # (lane w1132c: a slot's word, tested by the door, core/member_handed_y.mojo `handed_targets`)
     if y.dtype != MEMBER_F64 or y.offset != 0:
         raise Error("TypeError: mojolearn core: a " + who + " member reads the durations as float64")
     var n = y.rows
@@ -1187,6 +1193,13 @@ def _cox_fit(slot: _SlotPtr, call: _CallPtr) raises:
     inp.l1 = slot[].params[3]
     inp.robust = opts.flag(18)
     inp.baseline_k = _cox_baseline_parameters(method, Int(ctor.word(_COX_W_KNOT_COUNT)), knots, breaks)
+    # (lane w1132c) durations in a slot: compared on the host with the entry times (every one before its duration) and with 0
+    # (a parametric baseline), so a fit given either brings the n of them home once, counted; any other fit none
+    var y_home = List[Float32]()
+    var t_home = List[Float64]()
+    if call[].y.data < 0 and (en.given() or inp.baseline_k > 0):
+        member_y_home(call, y_home)
+        call[].y = surv_cast_f64(call[].y, t_home)  # (the caller's view is put back by `_survival_member`)
     surv_cox_admit_data(inp, call[].x, call[].y, ev, wt, strata, cl, ip, tl, en, opts, 13)
     # a parametric baseline's parameters are penalized too, but for its constant (survival/cox_baseline.mojo)
     var penalized = inp.p if inp.baseline_k == 0 else cb_parameters(inp.p, inp.k, inp.baseline_k) - 1
@@ -1198,6 +1211,8 @@ def _cox_fit(slot: _SlotPtr, call: _CallPtr) raises:
     else:
         fit = _cox_baseline_fit(inp, method, knots if method == COX_BASELINE_SPLINE else breaks, call[].on_cpu(),
                                 call[].route.entry)
+    _ = len(y_home)  # read through the request's addresses until here
+    _ = len(t_home)
     # CoxPHFitter's own block: the TEXT strata classes (empty for numeric strata or none)
     fit.put_text(SURV_COX_B_STRATA_TEXT, inp.strata_text.copy())
     slot[].fit = fit^
@@ -1393,6 +1408,10 @@ def _cox_predict(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
         result.put(2, c^, 0)
         slot[].result = result^
         return
+    if call[].x.data < 0 and not member_handoff_finite(call[].route, member_word_view(call[].x.data, call[].x.rows,
+                                                                                      call[].x.cols)):
+        # (lane w1132c) rows in a slot: the host's test of them (`surv_matrix`), made there
+        raise Error("ValueError: " + who + ": X must be finite (NaN or infinity found)")
     if query == SURV_Q_COX_RESIDUALS:
         _cox_residuals(slot, call)
         return
@@ -1534,10 +1553,14 @@ def _survival_run(slot: _SlotPtr, call: _CallPtr, operation: Int, kind: Int) rai
 def _survival_member(operation: Int, address: Int) raises -> Int:
     var call = _CallPtr(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
-        if call[].state != 0 and _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))[].kind == SURV_KIND_KM:
+        if call[].state == 0 or not member_handoff_route(call[].route):
+            return _CAPABILITIES
+        if _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))[].kind == SURV_KIND_KM:
             # KaplanMeierFitter.predict reads its times from a hand-off slot (lane w833: `_km_at`)
-            return _CAPABILITIES | (MEMBER_DEVICE_X_PREDICT if member_handoff_route(call[].route) else 0)
-        return _CAPABILITIES
+            return _CAPABILITIES | MEMBER_DEVICE_X_PREDICT
+        # (lane w1132c) CoxPHFitter's covariates and durations, and every read's rows: each upload of the family widens a
+        # slot's float32 words where they lie (survival/device_words.mojo `surv_up_w`), and the fit's sorts are there
+        return _CAPABILITIES | (MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_Y_FIT | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_X_QUERY)
     if operation == MEMBER_OP_NEW:
         if not call[].params or call[].param_count < 1:
             raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a survival member takes its NEW words (kind first)")
@@ -1572,7 +1595,8 @@ def _survival_member(operation: Int, address: Int) raises -> Int:
         var y_held = List[Float64]()
         if given_x.data >= 0:  # (a hand-off slot's word stays: `_km_at`)
             call[].x = surv_cast_f64(given_x, x_held)
-        call[].y = surv_cast_f64(given_y, y_held)
+        if given_y.data >= 0:
+            call[].y = surv_cast_f64(given_y, y_held)
         try:
             _survival_run(slot, call, operation, kind)
         finally:
@@ -1608,7 +1632,7 @@ def survival_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
     """The member entry of family 44 SURVIVAL (schema `MEMBER_ABI`)."""
     try:
         var address = member_call_from_spans(operation, aa, na, np, nf)
-        var handed = MemberHanded(_CallPtr(unsafe_from_address=address), operation, "KaplanMeierFitter")
+        var handed = MemberHanded(_CallPtr(unsafe_from_address=address), operation, "survival", fits=True)
         var word = 0
         try:
             word = _survival_member(operation, address)

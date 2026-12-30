@@ -65,7 +65,7 @@ from survx.aft_newton import (
     aft_candidate_body, aft_accept_body, aft_state_errors,
 )
 from survx.aft import (
-    AftFit, AftPrepared, aft_state_init, aft_finish, aft_width, aft_who, aft_publish, aft_constant_column, RUN_AFT_FIT,
+    AftFit, AftPrepared, aft_state_init, aft_finish, aft_width, aft_who, aft_publish, aft_constant_column, aft_slot_means, RUN_AFT_FIT,
     FW_LEN, FW_KIND, FW_N, FW_P, FW_X, FW_T, FW_D, FW_WT, FW_PEN, FW_PREC, FW_RPREC, FW_MAXSTEPS, FW_INIT, FW_XA,
     FW_Q, FW_IC,
 )
@@ -427,6 +427,9 @@ struct DeviceAftFit(Movable):
             ctx.enqueue_function[k_cox_moment](
                 _dp(mb), Int32(p), Int32(n), Int32(0), grid_dim=(_grid(p), 1, 1), block_dim=(SURVX_TPB, 1, 1),
             )
+            if Int(x) < 0:  # (lane w1132c) rows in a slot: their means say what the host's test of them does
+                _down(ctx, mb, p, Int(mean.unsafe_ptr()))
+                aft_slot_means(mean, p, who)
             var dev = ctx.enqueue_create_buffer[DType.uint64](n * p)
             ctx.enqueue_function[k_cox_square](
                 _dp(xb), _dp(mb), _dp(dev), Int32(n), Int32(p), grid_dim=(_grid(n), 1, 1), block_dim=(SURVX_TPB, 1, 1),

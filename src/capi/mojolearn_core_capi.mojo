@@ -10302,16 +10302,15 @@ def _member_reads_inside(family: Int, state: Int, op: Int, query: Int, reads: In
                 # (lane w1132) a meta-estimator with a partial_fit bit beside it: the y bit is the partial_fit's
                 var y_too = (op == MEMBER_OP_FIT and (mask & MEMBER_DEVICE_Y_FIT) != 0
                              and (family != MEMBER_FAMILY_ENSEMBLE or (mask & MEMBER_DEVICE_X_STEP) == 0)
-                             and (mask & MEMBER_Y_AS_GIVEN) == 0 and not entry[].record.y_raw
-                             and entry[].record.index >= 0 and not splits
+                             and not entry[].record.y_raw and entry[].record.index >= 0 and not splits
                              and (family != MEMBER_FAMILY_ENSEMBLE or not meta_admit_renews(entry[].plan) or searches
                                   # (lane w1090i: a FixedThresholdClassifier's admission codes labels where they lie too)
                                   or meta_more_renews(entry[].plan)))
                 if op == MEMBER_OP_PARTIAL_FIT:
                     # (lane w1108: a partial_fit draws no split and is admitted once, at the construction: its batch's
                     # labels are coded where they lie, core/member_partial_there.mojo)
-                    y_too = ((mask & MEMBER_DEVICE_Y_FIT) != 0 and (mask & MEMBER_Y_AS_GIVEN) == 0
-                             and not entry[].record.y_raw and entry[].record.index >= 0)
+                    y_too = ((mask & MEMBER_DEVICE_Y_FIT) != 0 and not entry[].record.y_raw
+                             and entry[].record.index >= 0)
                 # bit 4: a fit's sparse keyword array, each part where it lies. THE SCHEMA SAYS WHICH (audit w1090b): the
                 # "device_read" of the method's array (core/member_schema_types.mojo SchemaArray.device_read; a merge
                 # tree's connectivity, core/schema/hierarchy.json, read by hierarchy/connectivity_lent.mojo), so the

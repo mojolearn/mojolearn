@@ -1,0 +1,9 @@
+diff --git a/survival/survival_member.mojo b/survival/survival_member.mojo
+--- a/survival/survival_member.mojo
++++ b/survival/survival_member.mojo
+@@ -1561,4 +1561,4 @@
+         # (lane w1132c) CoxPHFitter's covariates and durations, and every read's rows: each upload of the family widens a
+         # slot's float32 words where they lie (survival/device_words.mojo `surv_up_w`), and the fit's sorts are there
+-        return _CAPABILITIES | (MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_Y_FIT | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_X_QUERY)
++        return _CAPABILITIES  # SABOTAGE w1132c-cox-at-home: a Cox model says it reads its rows and durations on the host
+     if operation == MEMBER_OP_NEW:

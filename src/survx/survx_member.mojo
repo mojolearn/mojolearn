@@ -91,7 +91,8 @@ from core.member_abi import (
     member_call_from_spans, member_unsupported, member_outputs_in_result, MEMBER_DEVICE_X_PREDICT,
     MEMBER_DEVICE_X_FIT,
 )
-from core.member_device_io import MemberHanded, member_handoff_route
+from core.member_abi import MEMBER_DEVICE_X_QUERY  # lane w1132c
+from core.member_device_io import MemberHanded, member_handoff_finite, member_handoff_route, member_word_view
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_store import MemberStore
@@ -706,6 +707,9 @@ def _cs_fit(slot: _SlotPtr, call: _CallPtr) raises:
     try:
         surv_cox_fit_causes(inp, call[].on_cpu(), call[].route.second, flag_addresses, runs)
     except error:
+        if call[].x.data < 0 and "X must be finite" in String(error):
+            # (lane w1132c) rows in a slot, whose first fit's means are not finite: no cause's own refusal
+            raise Error(String(error).replace("CoxPHFitter", who))
         for c in range(len(runs)):  # small-loop(the causes that ran before the refused one)
             if runs[c].failed():
                 raise Error(String(error).replace("CoxPHFitter", who + " (cause " + String(survx_cause_code(causes[c]))
@@ -1637,6 +1641,10 @@ def _survx_run(slot: _SlotPtr, call: _CallPtr, operation: Int, kind: Int, who: S
             _aft_fit(slot, call)
         return
     var query = call[].block if (call[].flags & MEMBER_FAMILY_QUERY) != 0 else -1
+    if (call[].x.data < 0 and kind != SURVX_KIND_RSF and kind != SURVX_KIND_AJ and slot[].fitted
+            and not member_handoff_finite(call[].route, member_word_view(call[].x.data, call[].x.rows, call[].x.cols))):
+        # (lane w1132c) rows in a slot: the host's test of them (`surv_matrix`), made there
+        raise Error("ValueError: " + who + ": X must be finite (NaN or infinity found)")
     if kind == SURVX_KIND_RSF:
         _rsf_predict(slot, call, query)
     elif kind == SURVX_KIND_AJ:
@@ -1661,7 +1669,14 @@ def _survx_member(operation: Int, address: Int) raises -> Int:
                     # AalenJohansenFitter.predict reads its times from a hand-off slot (lane w839: `_aj_at`)
                     return _CAPABILITIES | SURV_AS_GIVEN | MEMBER_DEVICE_X_PREDICT
                 if held[].kind != SURVX_KIND_RSF:
-                    return _CAPABILITIES | SURV_AS_GIVEN
+                    if not member_handoff_route(call[].route):
+                        return _CAPABILITIES | SURV_AS_GIVEN
+                    # (lane w1132c) the regressions' rows: every upload of the family widens a slot's words where they lie
+                    # (survival/device_words.mojo `surv_up_w`). FineGrayFitter's fit reads host rows: its expansion, a
+                    # subject repeated over the event times, is a host table that the Cox fit reads. The durations are
+                    # compared with 0 and with the entry times on the host: y stays the caller's host words
+                    return (_CAPABILITIES | SURV_AS_GIVEN | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_X_QUERY
+                            | (0 if held[].kind == SURVX_KIND_FG else MEMBER_DEVICE_X_FIT))
                 if member_handoff_route(call[].route):
                     # (lane w1132b) its fit too: the forest's one upload and the out-of-bag walk's take the slot's word
                     # (ensemble/device_layout.mojo `upload_forest_x`), and test it; y stays the caller's host words
