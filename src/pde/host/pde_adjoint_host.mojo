@@ -7,7 +7,7 @@ chunks of points; the loops over steps and sweeps are the method's own order."""
 from core.host_parallel import host_parallelize
 from pde.pde_body import PdePtr, PDE_BC_DIRICHLET, PDE_BC_NEUMANN, PDE_RED_SUM, PDE_TERM_VALUE, pde_fill_point
 from pde.pde_plan import (
-    PdeRequest, PDE_OP_HEAT_BACKWARD, PDE_OP_ADVECTION_BACKWARD, PDE_OP_WAVE_BACKWARD, PDE_HEAT_EXPLICIT, PDE_HEAT_JACOBI,
+    PdeRequest, PdeStep, PDE_OP_HEAT_BACKWARD, PDE_OP_ADVECTION_BACKWARD, PDE_OP_WAVE_BACKWARD, PDE_HEAT_EXPLICIT, PDE_HEAT_JACOBI,
     PDE_ADV_UPWIND, PC_G, PC_INV_DIAG, PC_HR0, PC_NU0, PC_H0, PC_Q0, PC_K01, PC_K02, PC_K12, PC_S0, PC_HS0, PC_DT,
 )
 from pde.pde_rates import (
@@ -17,17 +17,19 @@ from pde.pde_rates import (
 from pde.host.pde_host import (
     PDE_HOST_CHUNK, pde_chunks, pde_host_reduce, _ptr, _list_ptr, _host_copy, host_grid, host_coefficient, host_heat_step,
     host_jacobi_sweep, host_implicit_step, host_upwind_step, host_lax_wendroff_step, host_wave_start, host_leapfrog_step,
+    host_coefficient_look,
 )
+from pde.pde_run import pde_refuse_coefficient
 
 
 # ---------------------------------------------------------------- the point loops
 
 
-def _take_edges(r: PdeRequest, lam: PdePtr, taken: PdePtr):
+def _take_edges(r: PdeStep, lam: PdePtr, taken: PdePtr):
     """The held edges' gradient out of `lam` (nothing under another boundary)."""
     if r.bc != PDE_BC_DIRICHLET:
         return
-    var n = r.size()
+    var n = r.n
     var gr = host_grid(r)
 
     def task(c: Int) {imm lam, imm taken, imm n, imm gr}:
@@ -38,8 +40,8 @@ def _take_edges(r: PdeRequest, lam: PdePtr, taken: PdePtr):
     host_parallelize(task, pde_chunks(n), 8 * n)
 
 
-def _weigh(r: PdeRequest, v: PdePtr, dst: PdePtr, inverse: Bool):
-    var n = r.size()
+def _weigh(r: PdeStep, v: PdePtr, dst: PdePtr, inverse: Bool):
+    var n = r.n
     var gr = host_grid(r)
 
     def task(c: Int) {imm v, imm dst, imm n, imm gr, imm inverse}:
@@ -78,8 +80,8 @@ def _scale(src: PdePtr, dst: PdePtr, n: Int, factor: Float32):
     host_parallelize(task, pde_chunks(n), 2 * n)
 
 
-def _heat_pull[varied: Bool](r: PdeRequest, u: PdePtr, k: PdePtr, lam: PdePtr, dst: PdePtr, rate: PdePtr):
-    var n = r.size()
+def _heat_pull[varied: Bool](r: PdeStep, u: PdePtr, k: PdePtr, lam: PdePtr, dst: PdePtr, rate: PdePtr):
+    var n = r.n
     var gr = host_grid(r)
     var h0 = r.coef[PC_HR0]
     var h1 = r.coef[PC_HR0 + 1]
@@ -93,8 +95,8 @@ def _heat_pull[varied: Bool](r: PdeRequest, u: PdePtr, k: PdePtr, lam: PdePtr, d
     host_parallelize(task, pde_chunks(n), 128 * n)
 
 
-def _jacobi_share[varied: Bool](r: PdeRequest, mu: PdePtr, k: PdePtr, share: PdePtr, kept: PdePtr):
-    var n = r.size()
+def _jacobi_share[varied: Bool](r: PdeStep, mu: PdePtr, k: PdePtr, share: PdePtr, kept: PdePtr):
+    var n = r.n
     var gr = host_grid(r)
     var inv_diag = r.coef[PC_INV_DIAG]
     var h0 = r.coef[PC_HR0]
@@ -109,8 +111,8 @@ def _jacobi_share[varied: Bool](r: PdeRequest, mu: PdePtr, k: PdePtr, share: Pde
     host_parallelize(task, pde_chunks(n), 32 * n)
 
 
-def _jacobi_pull[varied: Bool](r: PdeRequest, x: PdePtr, y: PdePtr, k: PdePtr, share: PdePtr, dst: PdePtr, rate: PdePtr):
-    var n = r.size()
+def _jacobi_pull[varied: Bool](r: PdeStep, x: PdePtr, y: PdePtr, k: PdePtr, share: PdePtr, dst: PdePtr, rate: PdePtr):
+    var n = r.n
     var gr = host_grid(r)
     var h0 = r.coef[PC_HR0]
     var h1 = r.coef[PC_HR0 + 1]
@@ -124,10 +126,10 @@ def _jacobi_pull[varied: Bool](r: PdeRequest, x: PdePtr, y: PdePtr, k: PdePtr, s
     host_parallelize(task, pde_chunks(n), 128 * n)
 
 
-def _upwind_pull[varied: Bool](r: PdeRequest, u: PdePtr, k: PdePtr, lam: PdePtr, dst: PdePtr, rate: PdePtr):
-    var n = r.size()
+def _upwind_pull[varied: Bool](r: PdeStep, u: PdePtr, k: PdePtr, lam: PdePtr, dst: PdePtr, rate: PdePtr):
+    var n = r.n
     var gr = host_grid(r)
-    var plane = r.plane()
+    var plane = r.plane
     var nu0 = r.coef[PC_NU0]
     var nu1 = r.coef[PC_NU0 + 1]
     var nu2 = r.coef[PC_NU0 + 2]
@@ -140,8 +142,8 @@ def _upwind_pull[varied: Bool](r: PdeRequest, u: PdePtr, k: PdePtr, lam: PdePtr,
     host_parallelize(task, pde_chunks(n), 64 * n)
 
 
-def _lax_wendroff_pull(r: PdeRequest, u: PdePtr, lam: PdePtr, dst: PdePtr, rate: PdePtr):
-    var n = r.size()
+def _lax_wendroff_pull(r: PdeStep, u: PdePtr, lam: PdePtr, dst: PdePtr, rate: PdePtr):
+    var n = r.n
     var gr = host_grid(r)
     var nu0 = r.coef[PC_NU0]
     var nu1 = r.coef[PC_NU0 + 1]
@@ -165,9 +167,9 @@ def _lax_wendroff_pull(r: PdeRequest, u: PdePtr, lam: PdePtr, dst: PdePtr, rate:
     host_parallelize(task, pde_chunks(n), 256 * n)
 
 
-def _wave_pull[varied: Bool, start: Bool](r: PdeRequest, u: PdePtr, k: PdePtr, lam: PdePtr, old: PdePtr, dst: PdePtr,
+def _wave_pull[varied: Bool, start: Bool](r: PdeStep, u: PdePtr, k: PdePtr, lam: PdePtr, old: PdePtr, dst: PdePtr,
                                           rate: PdePtr):
-    var n = r.size()
+    var n = r.n
     var gr = host_grid(r)
     var at = PC_HS0 if start else PC_S0
     var s0 = r.coef[at]
@@ -218,17 +220,17 @@ struct _Pull(Movable):
         return _list_ptr(self.lam).unsafe_offset(which * self.n)
 
 
-def _solve[varied: Bool](r: PdeRequest, k: PdePtr, mut w: _Pull, rhs: PdePtr, dst: PdePtr, g: Float32):
+def _solve[varied: Bool](r: PdeStep, k: PdePtr, mut w: _Pull, rhs: PdePtr, dst: PdePtr, g: Float32):
     """One implicit step from `rhs` with the held value g, into `dst`."""
     var x = _list_ptr(w.work)
     var y = x.unsafe_offset(w.n)
     var p = x.unsafe_offset(2 * w.n)
     var q = x.unsafe_offset(3 * w.n)
-    host_implicit_step[varied](r, k, rhs, x, y, p, q, g)
+    host_implicit_step[varied, False](r, k, k, rhs, x, y, p, q, g)
     _host_copy(x, dst, w.n)
 
 
-def _advance[varied: Bool](r: PdeRequest, k: PdePtr, vel: PdePtr, mut w: _Pull, step: Int, m: Int):
+def _advance[varied: Bool](r: PdeStep, k: PdePtr, vel: PdePtr, mut w: _Pull, step: Int, m: Int):
     """State m + 1 of the segment from state m (the wave: and m - 1): step number `step` of the solver."""
     var src = w.state(m)
     var dst = w.state(m + 1)
@@ -236,20 +238,20 @@ def _advance[varied: Bool](r: PdeRequest, k: PdePtr, vel: PdePtr, mut w: _Pull, 
         if r.scheme != PDE_HEAT_EXPLICIT:
             _solve[varied](r, k, w, src, dst, r.coef[PC_G])
         else:
-            host_heat_step[varied](r, k, src, dst)
+            host_heat_step[varied, False](r, k, k, src, dst)
     elif r.op == PDE_OP_ADVECTION_BACKWARD:
         if r.scheme == PDE_ADV_UPWIND:
-            host_upwind_step[varied](r, k, src, dst)
+            host_upwind_step[varied, False](r, k, k, 0, src, dst)
         else:
             host_lax_wendroff_step(r, src, dst)
     elif step == 0:
-        host_wave_start[varied](r, k, src, vel, dst)
+        host_wave_start[varied, False](r, k, k, src, vel, dst)
     else:
         var before = w.state(m - 1)
         host_leapfrog_step[varied](r, k, before, src, dst)
 
 
-def _pull_sweeps[varied: Bool](r: PdeRequest, k: PdePtr, mut w: _Pull, rate: PdePtr, m: Int, at: Int):
+def _pull_sweeps[varied: Bool](r: PdeStep, k: PdePtr, mut w: _Pull, rate: PdePtr, m: Int, at: Int):
     """The transpose of one Jacobi step from state m; the adjoint is field `at` before and after."""
     var n = w.n
     var b = w.state(m)
@@ -258,7 +260,7 @@ def _pull_sweeps[varied: Bool](r: PdeRequest, k: PdePtr, mut w: _Pull, rate: Pde
     var rhs = x.unsafe_offset((r.iters + 2) * n)
     _host_copy(b, x, n)
     for q in range(r.iters):  # driver-loop: over the fixed Jacobi sweeps
-        host_jacobi_sweep[varied](r, k, b, x.unsafe_offset(q * n), x.unsafe_offset((q + 1) * n), r.coef[PC_G])
+        host_jacobi_sweep[varied, False](r, k, k, b, x.unsafe_offset(q * n), x.unsafe_offset((q + 1) * n), r.coef[PC_G])
     _clear(rhs, n)
     var lam = w.adjoint(at)
     var taken = _list_ptr(w.taken)
@@ -271,7 +273,7 @@ def _pull_sweeps[varied: Bool](r: PdeRequest, k: PdePtr, mut w: _Pull, rate: Pde
     _sum(rhs, lam, n)
 
 
-def _pull_step[varied: Bool](r: PdeRequest, k: PdePtr, mut w: _Pull, rate: PdePtr, of_v: PdePtr, step: Int, m: Int,
+def _pull_step[varied: Bool](r: PdeStep, k: PdePtr, mut w: _Pull, rate: PdePtr, of_v: PdePtr, step: Int, m: Int,
                              mut at: Int):
     """The adjoint of step `step`, from state m of the segment (pde/device/pde_adjoint.mojo `_pull_step`: the same fields in
     the same ring)."""
@@ -325,6 +327,13 @@ def _pull[varied: Bool](r: PdeRequest) raises:
     var width = 2 if waves else 1
     var u0 = _ptr(r.in0)
     var k = host_coefficient(r, u0)
+    var now = r.step()
+    comptime if varied:
+        if r.steps > 0:  # (the look at the field, which a backward of one explicit step reads in no forward step)
+            var marks = List[Float32](length=1, fill=Float32(0))
+            host_coefficient_look(now, k, _list_ptr(marks), r.planes)
+            pde_refuse_coefficient(marks[0], r.op)
+            _ = len(marks)
     var vel = _list_ptr(w.velocity)
     if r.in1 != 0:
         vel = _ptr(r.in1)
@@ -343,7 +352,7 @@ def _pull[varied: Bool](r: PdeRequest) raises:
     _host_copy(u0, w.state(0), n)
     for segment in range(1, segments):  # driver-loop: over the kept states
         for m in range(stride):  # driver-loop: over the segment's steps
-            _advance[varied](r, k, vel, w, (segment - 1) * stride + m, m)
+            _advance[varied](now, k, vel, w, (segment - 1) * stride + m, m)
         var slot = kept.unsafe_offset(segment * width * n)
         if waves:  # (the one before it first: a stride of 1 has it where the next state goes)
             _host_copy(w.state(stride - 1), slot.unsafe_offset(n), n)
@@ -364,12 +373,12 @@ def _pull[varied: Bool](r: PdeRequest) raises:
                 _host_copy(slot.unsafe_offset(n), w.state(-1), n)
         # (the last state of a segment is read by the solve's rates alone)
         for m in range(count if solves else count - 1):  # driver-loop: over the segment's steps
-            _advance[varied](r, k, vel, w, c + m, m)
+            _advance[varied](now, k, vel, w, c + m, m)
         for left in range(count):  # driver-loop: over the segment's steps, the last first
             var m = count - 1 - left
-            _pull_step[varied](r, k, w, rate, of_v, c + m, m, at)
+            _pull_step[varied](now, k, w, rate, of_v, c + m, m, at)
     var taken = _list_ptr(w.taken)
-    var gr = host_grid(r)
+    var gr = host_grid(now)
     var of_edge = _ptr(r.out_t)
     of_edge[unsafe_offset=0] = pde_host_reduce(PDE_TERM_VALUE, PDE_RED_SUM, taken, taken, n, gr.n0, gr.n1, gr.n2, gr.first, gr.bc,
                                                Float32(0))

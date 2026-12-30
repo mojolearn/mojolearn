@@ -33,12 +33,13 @@ from pde.pde_plan import (
     PDE_OP_HEAT_SPECTRAL, PDE_OP_BURGERS_SPECTRAL, PDE_HEAT_EXPLICIT, PDE_HEAT_JACOBI, PDE_HEAT_CG,
     PDE_ADV_UPWIND, PDE_SW_ADAPTIVE, PC_R0, PC_G, PC_DIAG, PC_INV_DIAG, PC_NU0, PC_H0, PC_Q0, PC_K01, PC_K02, PC_K12,
     PC_S0, PC_HS0, PC_DT, PC_GRAV, PC_HALF_G, PC_DX, PC_DY, PC_SW_DT, PC_CFL, PC_DMIN, PC_KF0, PC_DT_TOTAL,
-    PC_HALF_DT, PC_NU_DT, PC_HR0,
+    PC_HALF_DT, PC_NU_DT, PC_HR0, PdeStep,
 )
 from pde.pde_rates import (
     PdeGrid, pde_heat_varied_point, pde_varied_residual_point, pde_varied_product_point, pde_varied_jacobi_point,
-    pde_upwind_varied_point, pde_wave_varied_start_point, pde_leapfrog_varied_point,
+    pde_upwind_varied_point, pde_wave_varied_start_point, pde_leapfrog_varied_point, pde_coefficient_look,
 )
+from pde.pde_run import pde_refuse_coefficient, pde_signed
 
 #: Points per host task (a size rule, not a machine rule).
 comptime PDE_HOST_CHUNK = 4096
@@ -113,17 +114,19 @@ def _host_copy(src: PdePtr, dst: PdePtr, n: Int):
 
 
 # A STEP OF EACH SOLVER (lane w1187: the bodies of the drivers' loops, which the backward, pde/host/pde_adjoint_host.mojo, runs
-# too). `varied`: the coefficient is times the field k; a step without one reads no k (a compile-time word).
+# too). `varied`: the coefficient is times the field k; a step without one reads no k (a compile-time word). `looks` (with `varied`
+# alone): the run's first step, whose points look at the field's values too and leave what they find in `mark`, read for that
+# alone. `r` is the request's numbers by value (`PdeRequest.step`), read from it once a call.
 
 
-def host_grid(r: PdeRequest) -> PdeGrid:
-    return PdeGrid(r.n0, r.n1, r.n2, r.first(), r.bc)
+def host_grid(r: PdeStep) -> PdeGrid:
+    return PdeGrid(r.n0, r.n1, r.n2, r.first, r.bc)
 
 
 @always_inline
-def host_heat_step[varied: Bool](r: PdeRequest, k: PdePtr, src: PdePtr, dst: PdePtr):
+def host_heat_step[varied: Bool, looks: Bool](r: PdeStep, k: PdePtr, mark: PdePtr, src: PdePtr, dst: PdePtr):
     """One forward-Euler step."""
-    var n = r.size()
+    var n = r.n
     var gr = host_grid(r)
     var g = r.coef[PC_G]
     comptime if varied:
@@ -131,9 +134,11 @@ def host_heat_step[varied: Bool](r: PdeRequest, k: PdePtr, src: PdePtr, dst: Pde
         var h1 = r.coef[PC_HR0 + 1]
         var h2 = r.coef[PC_HR0 + 2]
 
-        def task(c: Int) {imm src, imm k, imm dst, imm n, imm gr, imm g, imm h0, imm h1, imm h2}:
+        def task(c: Int) {imm src, imm k, imm mark, imm dst, imm n, imm gr, imm g, imm h0, imm h1, imm h2}:
             var hi = min(n, (c + 1) * PDE_HOST_CHUNK)
             for i in range(c * PDE_HOST_CHUNK, hi):  # the task's points
+                comptime if looks:
+                    pde_coefficient_look(k, mark, i, 1, 0, False)
                 pde_heat_varied_point(src, k, dst, i, gr, g, h0, h1, h2)
 
         host_parallelize(task, pde_chunks(n), 64 * n)
@@ -151,18 +156,21 @@ def host_heat_step[varied: Bool](r: PdeRequest, k: PdePtr, src: PdePtr, dst: Pde
 
 
 @always_inline
-def host_jacobi_sweep[varied: Bool](r: PdeRequest, k: PdePtr, b: PdePtr, xs: PdePtr, xd: PdePtr, g: Float32):
+def host_jacobi_sweep[varied: Bool, looks: Bool](r: PdeStep, k: PdePtr, mark: PdePtr, b: PdePtr, xs: PdePtr, xd: PdePtr,
+                                                 g: Float32):
     """One Jacobi sweep of A x = b from xs into xd."""
-    var n = r.size()
+    var n = r.n
     var gr = host_grid(r)
     comptime if varied:
         var h0 = r.coef[PC_HR0]
         var h1 = r.coef[PC_HR0 + 1]
         var h2 = r.coef[PC_HR0 + 2]
 
-        def jac(c: Int) {imm b, imm xs, imm k, imm xd, imm n, imm gr, imm g, imm h0, imm h1, imm h2}:
+        def jac(c: Int) {imm b, imm xs, imm k, imm mark, imm xd, imm n, imm gr, imm g, imm h0, imm h1, imm h2}:
             var hi = min(n, (c + 1) * PDE_HOST_CHUNK)
             for i in range(c * PDE_HOST_CHUNK, hi):  # the task's points
+                comptime if looks:
+                    pde_coefficient_look(k, mark, i, 1, 0, False)
                 pde_varied_jacobi_point(b, xs, k, xd, i, gr, g, h0, h1, h2)
 
         host_parallelize(jac, pde_chunks(n), 64 * n)
@@ -181,26 +189,34 @@ def host_jacobi_sweep[varied: Bool](r: PdeRequest, k: PdePtr, b: PdePtr, xs: Pde
 
 
 @always_inline
-def host_implicit_step[varied: Bool](r: PdeRequest, k: PdePtr, b: PdePtr, mut x: PdePtr, mut y: PdePtr, p: PdePtr, q: PdePtr,
-                                     g: Float32):
+def host_implicit_step[varied: Bool, looks: Bool](r: PdeStep, k: PdePtr, mark: PdePtr, b: PdePtr, mut x: PdePtr, mut y: PdePtr,
+                                                  p: PdePtr, q: PdePtr, g: Float32):
     """One backward-Euler step, A x = b with g on held edges, by `iters` Jacobi sweeps or conjugate-gradient iterations (a
     fixed count: no stopping test, so every column runs the same work); on return `x` names the solution (Jacobi exchanges x
     and y)."""
-    var n = r.size()
+    var n = r.n
     var chunks = pde_chunks(n)
     if r.scheme == PDE_HEAT_JACOBI:
         _host_copy(b, x, n)
-        for _ in range(r.iters):  # driver-loop: over the fixed Jacobi sweeps
+        var done = 0
+        comptime if looks:  # (the first sweep, with the look; there is one: the iterations are >= 1)
+            var x0 = x
+            var x1 = y
+            host_jacobi_sweep[True, True](r, k, mark, b, x0, x1, g)
+            x = x1
+            y = x0
+            done = 1
+        for _ in range(done, r.iters):  # driver-loop: over the fixed Jacobi sweeps
             var xs = x
             var xd = y
-            host_jacobi_sweep[varied](r, k, b, xs, xd, g)
+            host_jacobi_sweep[varied, False](r, k, mark, b, xs, xd, g)
             x = xd
             y = xs
         return
     var n0 = r.n0
     var n1 = r.n1
     var n2 = r.n2
-    var first = r.first()
+    var first = r.first
     var bc = r.bc
     var gr = host_grid(r)
     var diag = r.coef[PC_DIAG]
@@ -220,9 +236,11 @@ def host_implicit_step[varied: Bool](r: PdeRequest, k: PdePtr, b: PdePtr, mut x:
 
     host_parallelize(start, chunks, 8 * n)
     comptime if varied:
-        def resid(c: Int) {imm b, imm xx, imm k, imm rr_, imm p, imm n, imm gr, imm h0, imm h1, imm h2}:
+        def resid(c: Int) {imm b, imm xx, imm k, imm mark, imm rr_, imm p, imm n, imm gr, imm h0, imm h1, imm h2}:
             var hi = min(n, (c + 1) * PDE_HOST_CHUNK)
             for i in range(c * PDE_HOST_CHUNK, hi):  # the task's points
+                comptime if looks:
+                    pde_coefficient_look(k, mark, i, 1, 0, False)
                 pde_varied_residual_point(b, xx, k, rr_, p, i, gr, h0, h1, h2)
 
         host_parallelize(resid, chunks, 64 * n)
@@ -273,20 +291,22 @@ def host_implicit_step[varied: Bool](r: PdeRequest, k: PdePtr, b: PdePtr, mut x:
 
 
 @always_inline
-def host_upwind_step[varied: Bool](r: PdeRequest, k: PdePtr, src: PdePtr, dst: PdePtr):
-    """One upwind step."""
-    var n = r.size()
+def host_upwind_step[varied: Bool, looks: Bool](r: PdeStep, k: PdePtr, mark: PdePtr, planes: Int, src: PdePtr, dst: PdePtr):
+    """One upwind step (`planes`: the field's, read for the look alone)."""
+    var n = r.n
     var gr = host_grid(r)
     var g = r.coef[PC_G]
     var u0 = r.coef[PC_NU0]
     var u1 = r.coef[PC_NU0 + 1]
     var u2 = r.coef[PC_NU0 + 2]
     comptime if varied:
-        var plane = r.plane()
+        var plane = r.plane
 
-        def up(c: Int) {imm src, imm k, imm dst, imm n, imm gr, imm g, imm plane, imm u0, imm u1, imm u2}:
+        def up(c: Int) {imm src, imm k, imm mark, imm planes, imm dst, imm n, imm gr, imm g, imm plane, imm u0, imm u1, imm u2}:
             var hi = min(n, (c + 1) * PDE_HOST_CHUNK)
             for i in range(c * PDE_HOST_CHUNK, hi):  # the task's points
+                comptime if looks:
+                    pde_coefficient_look(k, mark, i, planes, plane, True)
                 pde_upwind_varied_point(src, k, dst, i, gr, g, plane, u0, u1, u2)
 
         host_parallelize(up, pde_chunks(n), 32 * n)
@@ -300,9 +320,9 @@ def host_upwind_step[varied: Bool](r: PdeRequest, k: PdePtr, src: PdePtr, dst: P
 
 
 @always_inline
-def host_lax_wendroff_step(r: PdeRequest, src: PdePtr, dst: PdePtr):
+def host_lax_wendroff_step(r: PdeStep, src: PdePtr, dst: PdePtr):
     """One Lax-Wendroff step."""
-    var n = r.size()
+    var n = r.n
     var gr = host_grid(r)
     var g = r.coef[PC_G]
     var h0 = r.coef[PC_H0]
@@ -326,9 +346,9 @@ def host_lax_wendroff_step(r: PdeRequest, src: PdePtr, dst: PdePtr):
 
 
 @always_inline
-def host_wave_start[varied: Bool](r: PdeRequest, k: PdePtr, prev: PdePtr, vel: PdePtr, cur: PdePtr):
+def host_wave_start[varied: Bool, looks: Bool](r: PdeStep, k: PdePtr, mark: PdePtr, prev: PdePtr, vel: PdePtr, cur: PdePtr):
     """The wave's first step."""
-    var n = r.size()
+    var n = r.n
     var gr = host_grid(r)
     var g = r.coef[PC_G]
     var dt = r.coef[PC_DT]
@@ -336,9 +356,11 @@ def host_wave_start[varied: Bool](r: PdeRequest, k: PdePtr, prev: PdePtr, vel: P
     var hs1 = r.coef[PC_HS0 + 1]
     var hs2 = r.coef[PC_HS0 + 2]
     comptime if varied:
-        def start(c: Int) {imm prev, imm vel, imm k, imm cur, imm n, imm gr, imm g, imm dt, imm hs0, imm hs1, imm hs2}:
+        def start(c: Int) {imm prev, imm vel, imm k, imm mark, imm cur, imm n, imm gr, imm g, imm dt, imm hs0, imm hs1, imm hs2}:
             var hi = min(n, (c + 1) * PDE_HOST_CHUNK)
             for i in range(c * PDE_HOST_CHUNK, hi):  # the task's points
+                comptime if looks:
+                    pde_coefficient_look(k, mark, i, 1, 0, False)
                 pde_wave_varied_start_point(prev, vel, k, cur, i, gr, g, dt, hs0, hs1, hs2)
 
         host_parallelize(start, pde_chunks(n), 32 * n)
@@ -352,9 +374,9 @@ def host_wave_start[varied: Bool](r: PdeRequest, k: PdePtr, prev: PdePtr, vel: P
 
 
 @always_inline
-def host_leapfrog_step[varied: Bool](r: PdeRequest, k: PdePtr, pv: PdePtr, cu: PdePtr, nx: PdePtr):
+def host_leapfrog_step[varied: Bool](r: PdeStep, k: PdePtr, pv: PdePtr, cu: PdePtr, nx: PdePtr):
     """One leapfrog step."""
-    var n = r.size()
+    var n = r.n
     var gr = host_grid(r)
     var g = r.coef[PC_G]
     var s0 = r.coef[PC_S0]
@@ -376,21 +398,45 @@ def host_leapfrog_step[varied: Bool](r: PdeRequest, k: PdePtr, pv: PdePtr, cu: P
         host_parallelize(leap, pde_chunks(n), 32 * n)
 
 
-def _host_heat_explicit[varied: Bool](r: PdeRequest, k: PdePtr, src0: PdePtr, y_out: PdePtr, mut work: List[Float32]):
+def host_coefficient_look(r: PdeStep, k: PdePtr, mark: PdePtr, planes: Int):
+    """The look alone, over every point: a backward's, which may run no forward step."""
+    var n = r.n
+    var plane = r.plane
+    var signed = pde_signed(r.op)
+
+    def look(c: Int) {imm k, imm mark, imm n, imm planes, imm plane, imm signed}:
+        var hi = min(n, (c + 1) * PDE_HOST_CHUNK)
+        for i in range(c * PDE_HOST_CHUNK, hi):  # the task's points
+            pde_coefficient_look(k, mark, i, planes, plane, signed)
+
+    host_parallelize(look, pde_chunks(n), 4 * n)
+
+
+def _host_heat_explicit[varied: Bool](r: PdeRequest, k: PdePtr, mark: PdePtr, src0: PdePtr, y_out: PdePtr,
+                                      mut work: List[Float32]):
     var wp = _list_ptr(work)
     var src = src0
-    for s in range(r.steps):  # driver-loop: over the time steps
+    var now = r.step()
+    var start = 0
+    comptime if varied:  # (the first step, with the look at the field; the caller has steps >= 1)
+        var dst = wp
+        if (r.steps - 1) % 2 == 0:
+            dst = y_out
+        host_heat_step[True, True](now, k, mark, src, dst)
+        src = dst
+        start = 1
+    for s in range(start, r.steps):  # driver-loop: over the time steps
         # the last step writes the output: step s writes `y_out` when steps - 1 - s is even (an if, not a
         # conditional expression between two pointers: trap sub-lane E, 2026-12-01)
         var dst = wp
         if (r.steps - 1 - s) % 2 == 0:
             dst = y_out
-        host_heat_step[varied](r, k, src, dst)
+        host_heat_step[varied, False](now, k, mark, src, dst)
         src = dst
     _ = len(work)
 
 
-def _host_heat_implicit[varied: Bool](r: PdeRequest, k: PdePtr, src0: PdePtr, y_out: PdePtr):
+def _host_heat_implicit[varied: Bool](r: PdeRequest, k: PdePtr, mark: PdePtr, src0: PdePtr, y_out: PdePtr):
     """Backward Euler, A u^{n+1} = u^n (`host_implicit_step`)."""
     var n = r.size()
     var bl = List[Float32](length=n, fill=Float32(0))
@@ -404,8 +450,17 @@ def _host_heat_implicit[varied: Bool](r: PdeRequest, k: PdePtr, src0: PdePtr, y_
     var q = _list_ptr(ql)
     var p = _list_ptr(pl)
     _host_copy(src0, b, n)
-    for _ in range(r.steps):  # driver-loop: over the time steps
-        host_implicit_step[varied](r, k, b, x, y, p, q, r.coef[PC_G])
+    var now = r.step()
+    var g = r.coef[PC_G]
+    var start = 0
+    comptime if varied:  # (the first step, with the look at the field; the caller has steps >= 1)
+        host_implicit_step[True, True](now, k, mark, b, x, y, p, q, g)
+        var t0 = b
+        b = x
+        x = t0
+        start = 1
+    for _ in range(start, r.steps):  # driver-loop: over the time steps
+        host_implicit_step[varied, False](now, k, mark, b, x, y, p, q, g)
         # the new step's right-hand side is this step's solution
         var t = b
         b = x
@@ -432,11 +487,16 @@ def _host_heat[varied: Bool](r: PdeRequest) raises:
         _host_copy(src0, y_out, r.size())
         return
     var k = host_coefficient(r, src0)
+    var marks = List[Float32](length=1 if varied else 0, fill=Float32(0))  # what the look at the field leaves
+    var mark = _list_ptr(marks)
     if r.scheme == PDE_HEAT_EXPLICIT:
         var work = List[Float32](length=r.size(), fill=Float32(0))
-        _host_heat_explicit[varied](r, k, src0, y_out, work)
-        return
-    _host_heat_implicit[varied](r, k, src0, y_out)
+        _host_heat_explicit[varied](r, k, mark, src0, y_out, work)
+    else:
+        _host_heat_implicit[varied](r, k, mark, src0, y_out)
+    comptime if varied:
+        pde_refuse_coefficient(marks[0], r.op)
+    _ = len(marks)
 
 
 def _host_advection[varied: Bool](r: PdeRequest) raises:
@@ -451,17 +511,31 @@ def _host_advection[varied: Bool](r: PdeRequest) raises:
     var upwind = r.scheme == PDE_ADV_UPWIND
     var work = List[Float32](length=n, fill=Float32(0))
     var wp = _list_ptr(work)
-    for s in range(r.steps):  # driver-loop: over the time steps
+    var marks = List[Float32](length=1 if varied else 0, fill=Float32(0))  # what the look at the field leaves
+    var mark = _list_ptr(marks)
+    var now = r.step()
+    var start = 0
+    comptime if varied:  # (the first step, with the look at the field)
+        var dst = wp
+        if (r.steps - 1) % 2 == 0:
+            dst = y_out
+        host_upwind_step[True, True](now, k, mark, r.planes, src, dst)
+        src = dst
+        start = 1
+    for s in range(start, r.steps):  # driver-loop: over the time steps
         var dst = wp  # an if, not a conditional expression between two pointers
         if (r.steps - 1 - s) % 2 == 0:
             dst = y_out
 
         # the scheme is decided once per call; each step's closure holds one scheme's loop
         if upwind:
-            host_upwind_step[varied](r, k, src, dst)
+            host_upwind_step[varied, False](now, k, mark, r.planes, src, dst)
         else:
-            host_lax_wendroff_step(r, src, dst)
+            host_lax_wendroff_step(now, src, dst)
         src = dst
+    comptime if varied:
+        pde_refuse_coefficient(marks[0], r.op)
+    _ = len(marks)
     _ = len(work)
 
 
@@ -485,16 +559,22 @@ def _host_wave[varied: Bool](r: PdeRequest) raises:
     var cur = _list_ptr(bl)
     var nxt = _list_ptr(cl)
     _host_copy(u0p, prev, n)
-    host_wave_start[varied](r, k, prev, vel, cur)
+    var marks = List[Float32](length=1 if varied else 0, fill=Float32(0))  # what the look at the field leaves
+    var mark = _list_ptr(marks)
+    var now = r.step()
+    host_wave_start[varied, varied](now, k, mark, prev, vel, cur)
     for _ in range(1, r.steps):  # driver-loop: over the time steps after the first
         var pv = prev
         var cu = cur
         var nx = nxt
-        host_leapfrog_step[varied](r, k, pv, cu, nx)
+        host_leapfrog_step[varied](now, k, pv, cu, nx)
         prev = cu
         cur = nx
         nxt = pv
+    comptime if varied:
+        pde_refuse_coefficient(marks[0], r.op)
     _host_copy(cur, y_out, n)
+    _ = len(marks)
     _ = len(zeros)
     _ = len(al)
     _ = len(bl)

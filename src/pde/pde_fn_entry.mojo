@@ -274,8 +274,9 @@ def pde_fn_run(operation: Int, aa: Int, pp: Int, ff: Int, result: Int) raises:
         var r = pde_advection_plan(shape, velocity, dt, steps, dx, bc, g, scheme)
         _with_coefficient(r, a, q, shape, fname, True)
         if r.coefficient != 0 and scheme != PDE_ADV_UPWIND:
-            raise Error("ValueError: " + pde_where(fname) + "a coefficient field takes scheme='upwind': the Lax-Wendroff step is that "
-                        + "of a constant velocity")
+            # (u_tt = c (c u_x)_x, not c^2 u_xx, where c varies: another step, not this one with a field in it)
+            raise Error("ValueError: " + pde_where(fname) + "a coefficient field takes scheme='upwind': the Lax-Wendroff step here is "
+                        + "that of a constant velocity, without the terms in the velocity's own differences")
         _finished(r^, operation, a, q, shape, fname, result)
     elif operation == PDE_OP_WAVE or operation == PDE_OP_WAVE_BACKWARD:
         var fname = pde_op_name(operation)
