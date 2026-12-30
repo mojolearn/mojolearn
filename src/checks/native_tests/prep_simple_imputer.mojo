@@ -4,7 +4,7 @@
 """SimpleImputer statistics and transform against scikit-learn (lane py2mojo-A, 2026-11-22; ported from
 python/mojolearn/tests/test_x_prep_imputer.py `test_strategies` and `test_numeric_missing`).
 
-The SimpleImputer member (core/prep_member.mojo kind 7, the encode door's typed stages of
+The SimpleImputer member (x_prep/prep_member.mojo kind 7, the encode door's typed stages of
 bindings/prep_encode_imputer_run.mojo) runs over the host column's x_prep transport
 (checks/native_tests/py2mojo_host_members.mojo `HostMember`) with the parameter words the public UNPACK writes
 (providers/python/member_prep_boundary_door.mojo `_imputer_admit`). Inputs: the original's `_data` (203 x 5, values

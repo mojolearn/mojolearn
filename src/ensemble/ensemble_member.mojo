@@ -813,7 +813,7 @@ comptime META_MULTI_WORDS = 1
 #: MultiOutputRegressor's flag is its RIDGE-ONLY word (`ridge_only`), unrelated.
 comptime META_MULTI_HOST_DECODE = 1.0
 #: THE RFE KIND's settings words (lane mf-meta5), read by the boundary's UNPACK as the door reads RFE's
-#: fields (core/prep_select_run.mojo `rfe_select_count` / `rfe_step_count` resolve them per fit over its
+#: fields (x_prep/prep_select_run.mojo `rfe_select_count` / `rfe_step_count` resolve them per fit over its
 #: X's columns): n_features_to_select's kind (RFE_SELECT_*), fraction and count; step as a fraction (1.0)
 #: or a count, and its value and count; the importance block and whether it is squared
 #: (`rfe_member_source`); whether the rounds' plan has the importance word set (`rfe_final_plan` clears

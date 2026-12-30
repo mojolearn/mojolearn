@@ -389,7 +389,7 @@ def cat_infrequent_stage(mut prog: EncProgram, r: InfrequentFit) -> InfrequentPl
 # categories='auto' without infrequent grouping (min_frequency and
 # max_categories None): the fitted category state is a function of the
 # category program's arena alone. The encode door (OrdinalEncoder /
-# OneHotEncoder `_auto_fit`) and the Prep member (core/prep_member.mojo
+# OneHotEncoder `_auto_fit`) and the Prep member (x_prep/prep_member.mojo
 # kinds 10, 11) both build it here, from the same program, so the two
 # routes hold the same words (one path).
 struct CatAuto(Copyable, Movable):
@@ -485,7 +485,7 @@ def cat_auto_state(arena: Int, plan: CatFitPlan, n: Int, d: Int) -> CatAuto:
 # `categories=<list>`: the user's lists are DATA, read once at UNPACK (the
 # door per fit, the Prep member's admission once) into float32 words, then
 # checked and canonicalized here in the door's order and words. One body:
-# the encode door's `_given_categories` and the Prep member (core/prep_member.mojo
+# the encode door's `_given_categories` and the Prep member (x_prep/prep_member.mojo
 # kinds 10, 11) call these.
 def cat_given_column(raw: List[Float32], j: Int, who: String) raises -> List[Float32]:
     """Column j's given categories as `_given_categories` stores them: the

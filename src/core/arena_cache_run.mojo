@@ -395,7 +395,7 @@ def arena_cache_drop(word: Int, store: EntryRef, addresses: List[Int], words: Li
     their host words, so the copies are stale. Unpublish first, then free: a
     failed free never leaves a stale entry behind (the slot is reported).
     `epoch` False: the caller drops only entries it published itself and no
-    other caller memoizes (core/prep_member.mojo `_dev_drop`), so THE UNLINK
+    other caller memoizes (x_prep/prep_member.mojo `_dev_drop`), so THE UNLINK
     EPOCH does not move."""
     var lease = ARENA_CACHES.acquire(arena_handle(word))
     var released = ArenaCacheReleased()
@@ -479,7 +479,7 @@ struct _Unlinks(Defaultable, Movable):
     """THE UNLINK EPOCH (audit lane L6f, wave 6): one Int64 word, changed only by atomic adds, counting the entries
     a release, an in-out drop or a scope release removed from a LIVE cache (`arena_cache_release`,
     `arena_cache_drop`, `arena_scope_release`; a close or finalize ends its cache and moves nothing). A caller that
-    memoizes a resident id beyond one lookup (core/prep_member.mojo THE STATE'S DEVICE COPY) records the word when it
+    memoizes a resident id beyond one lookup (x_prep/prep_member.mojo THE STATE'S DEVICE COPY) records the word when it
     starts its memo and serves the memo only while the word is unchanged: an entry another caller unlinked (and
     freed) is never served from it. Heap word: its address is stable for the process."""
     var count: List[Int64]

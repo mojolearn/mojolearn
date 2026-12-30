@@ -69,7 +69,7 @@ def _mode_word(text: String) -> Int:
 
 # ---- StandardScaler (`mojolearn-scaler-1`; bindings/scaler_lifecycle_native_door.mojo `scaler_archive_save`) ----
 #
-# The member (core/scaler_member.mojo, kind 0): NEW words [1] with_mean, [2] with_std, [5] the numeric mode; blocks
+# The member (preprocessing/scaler_member.mojo, kind 0): NEW words [1] with_mean, [2] with_std, [5] the numeric mode; blocks
 # SCALARS float64 [n_features_in_, seen kind (SCALER_SEEN_*), seen scalar], FAMILY float32 3 x d (mean_, var_,
 # scale_), FAMILY + 1 float32 1 x d (per-feature seen weights / narrowed counts; 1 x 0 for a scalar kind),
 # FAMILY + 2 int64 1 x d (exact per-feature counts of kind INT_ROW; 1 x 0 otherwise).

@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE PREP X RECORD: the X-handling helpers of a Prep program run, shared by the Prep member
-(core/prep_member.mojo), the Select member (core/select_member.mojo) and the native IterativeImputer runner
+(x_prep/prep_member.mojo), the Select member (x_prep/select_member.mojo) and the native IterativeImputer runner
 (x_prep/iterimp_native_runner.mojo). A leaf: it imports no member, so a caller of these helpers does not pull in
-the Prep member (lane pyout-w6-L6e: moved out of core/prep_member.mojo UNCHANGED, orchestrator decision; the
+the Prep member (lane pyout-w6-L6e: moved out of x_prep/prep_member.mojo UNCHANGED, orchestrator decision; the
 Prep member re-exports nothing, its importers import this module). No Python (tools/python_free_dirs.sh).
 
 What is here: the x_prep route words a member's admit reads from its image (PREP_ROUTE_*), the direct-put limit,

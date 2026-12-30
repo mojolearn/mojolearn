@@ -4,9 +4,9 @@
 docs/plans/PY2MOJO_CONVERSION.md). Importable; no `main()`, no `test_*`.
 
 `HostMember` drives a published member entry (core/member_abi.mojo) the way the public boundary's member owner does
-on the host column: the StandardScaler / MinMaxScaler member (core/scaler_member.mojo `scaler_member_v2`) over the
+on the host column: the StandardScaler / MinMaxScaler member (preprocessing/scaler_member.mojo `scaler_member_v2`) over the
 host scaler kernels (core/scaler_native_host.mojo through `scaler_native_v1`, the entry
-bindings/_mojolearn_preprocessing_host.mojo publishes) and the Prep member (core/prep_member.mojo `prep_member_v2`)
+bindings/_mojolearn_preprocessing_host.mojo publishes) and the Prep member (x_prep/prep_member.mojo `prep_member_v2`)
 over the host x_prep transport (x_prep/transport_host.mojo `x_prep_transport_host_v1`, the entry
 bindings/_mojolearn_x_prep_host.mojo publishes). The route words are the ones providers/python/member_prep_boundary_door.mojo
 `_route_admit` writes for the host images: device CPU, vendor 0, the transport in `second`, no route flags (the host

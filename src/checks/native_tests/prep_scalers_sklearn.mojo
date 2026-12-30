@@ -7,7 +7,7 @@ test_x_prep_normalizer.py `test_normalizer` and test_x_prep_binarizer.py `test_b
 
 The inputs are the original tests' NumPy draws and the references the scikit-learn calls they made, stored as raw
 words in `fixtures/prep_sanity/` by `tools/py2mojo_native_fixtures.py` (the command and versions are in its
-docstring). The programs are the ones the Prep member runs on the host column in identical mode (core/prep_member.mojo
+docstring). The programs are the ones the Prep member runs on the host column in identical mode (x_prep/prep_member.mojo
 `_fit_robust`, `_fit_maxabs`, the binarizer and normalizer transforms): the same arena layout, input words, stages and
 fused fit_transform, run through the x_prep host program runner.
 
@@ -55,7 +55,7 @@ def run(mut arena: List[Float32], program: List[Int32]) raises:
     run_program_host(Int(arena.unsafe_ptr()), len(arena), Int(program.unsafe_ptr()), len(program) // 16)
 
 
-# ---- RobustScaler (core/prep_member.mojo `_fit_robust`, the door's robust_fit layout, no work region) ----
+# ---- RobustScaler (x_prep/prep_member.mojo `_fit_robust`, the door's robust_fit layout, no work region) ----
 def robust_case(unit: Int) raises:
     # One case per keyword set: the blocked statistics are the only order (lane dead-ops, 2026-12-02: the unblocked
     # cases went with the builders' order parameter).
@@ -123,7 +123,7 @@ def test_robust_scaler() raises:
     check_cases("robust_scaler", 5, robust_case)
 
 
-# ---- MaxAbsScaler (core/prep_member.mojo `_fit_maxabs`, no work region) ----
+# ---- MaxAbsScaler (x_prep/prep_member.mojo `_fit_maxabs`, no work region) ----
 def maxabs_case(unit: Int) raises:
     var label = String("maxabs")
     var n = SCALER_N

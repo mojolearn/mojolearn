@@ -5490,7 +5490,7 @@ def _capabilities(kind: Int, loss: String) -> Int:
     # same resident registry; their own work is host loops over plain words.
     # MEMBER_CAN_IMPORTANCES (lane mf-imp6): every fitting kind computes
     # `feature_importances_` at FIT (MEMBER_BLOCK_FEATURE_IMPORTANCES), so RFE
-    # reads it (core/prep_select_run.mojo `rfe_member_source`). A model loaded or made by from_text
+    # reads it (x_prep/prep_select_run.mojo `rfe_member_source`). A model loaded or made by from_text
     # exports what its file carried.
     # MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE (lane vdf-scope-trees2b): the
     # three fitting kinds 0..2 on a route whose resident predict reads THE

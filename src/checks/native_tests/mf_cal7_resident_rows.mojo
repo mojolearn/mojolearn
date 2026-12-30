@@ -8,7 +8,7 @@ Python.
 The DeviceRows route (GaussianNB, LDA, QDA on an image that gathers on the device) now scores each fold through ONE
 member call over the WHOLE X plus the fold's int32 test rows (`VoteRows` THE INDEXED ROWS, `member_f32_block`), not
 over a host gather of those rows. The host column has no naive Bayes image that gathers, so the call path is checked
-with the host member that reads a row index on this column: the Prep member (core/prep_member.mojo, its
+with the host member that reads a row index on this column: the Prep member (x_prep/prep_member.mojo, its
 QuantileTransformer kind, MEMBER_CAN_ROW_INDEX on the host transport), whose TRANSFORM is a per-row function of its
 fitted quantiles, so the indexed answer must equal the gathered answer word for word.
 
