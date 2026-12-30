@@ -144,7 +144,7 @@ its first query (one upload per fitted state, as the class's resident lease),
 released at its next fit, import or free. Serial by nature here: the store's
 bookkeeping.
 """
-from std.memory import bitcast, unsafe_memcpy
+from std.memory import ArcPointer, bitcast, unsafe_memcpy
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_HOME_DEVICE,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
@@ -190,11 +190,16 @@ from spectral.spectral_native_api import (
 from spectral.spectral_native_api import SPECTRAL_DATASET_STORE, SPECTRAL_CAP_DEV_STORE, SPECTRAL_CAP_DEV_QUERY
 from core.entry_table import EntryRef, entry_ref_mode, entry_ref_vendor, entry_ref_unresolved
 from core.fold_x_word import fold_x_slot, fold_x_word
-from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
-from core.member_device_io import (
-    MemberHanded, member_handoff_finite, member_handoff_home, member_handoff_route, member_is_handoff,
-    member_word_view,
+from core.member_abi import (
+    MEMBER_DEVICE_DST_CODES, MEMBER_DEVICE_DST_TRANSFORM, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT,
 )
+from core.member_device_io import (
+    MemberHanded, member_handoff_columns, member_handoff_finite, member_handoff_home, member_handoff_new,
+    member_handoff_read, member_handoff_route, member_handoff_write_list, member_handoff_write_view,
+    member_identity_columns, member_is_handoff, member_word_view, member_x_word,
+)
+from core.member_handed_dst import MemberHandedDst  # lane w1144: fit_transform's embedding, predict's labels in a slot
+from core.member_predict_dst import MemberLeft
 from core.member_abi import MEMBER_CAN_NOTICES, MEMBER_BLOCK_NOTICES
 from core.member_notices import member_notice_add, MEMBER_NOTICE_WORDS
 from core.member_notice_code_not_symmetric import MEMBER_NOTICE_NOT_SYMMETRIC
@@ -306,6 +311,9 @@ struct SpectralMemberSlot(Copyable, Movable, Defaultable):
     var rows_store: EntryRef
     var labels: List[Int32]
     var embedding: List[Float32]
+    # lane w1144: a SpectralEmbedding's fit_transform into a slot keeps its embedding in one of the state's own (one, or none
+    # for every other fit); `embedding` is then empty until a host reader asks (`_embedding_host`)
+    var there: List[ArcPointer[MemberLeft]]
     var eigenvalues: List[Float32]
     var eigenvectors: List[Float32]
     var diagonal: List[Float32]
@@ -345,6 +353,7 @@ struct SpectralMemberSlot(Copyable, Movable, Defaultable):
         self.rows_store = entry_ref_unresolved()
         self.labels = List[Int32]()
         self.embedding = List[Float32]()
+        self.there = List[ArcPointer[MemberLeft]]()
         self.eigenvalues = List[Float32]()
         self.eigenvectors = List[Float32]()
         self.diagonal = List[Float32]()
@@ -364,6 +373,7 @@ struct SpectralMemberSlot(Copyable, Movable, Defaultable):
         swap(self.rows_store, other.rows_store)
         swap(self.labels, other.labels)
         swap(self.embedding, other.embedding)
+        swap(self.there, other.there)
         swap(self.eigenvalues, other.eigenvalues)
         swap(self.eigenvectors, other.eigenvectors)
         swap(self.diagonal, other.diagonal)
@@ -389,9 +399,10 @@ struct SpectralMemberSlot(Copyable, Movable, Defaultable):
 # the store's cell); name and version moved together.
 # V5 (lane w709): the slot's `solver`.
 # V6 (audit w1025a): the slot's `affinity_slot` and `notices`.
+# V7 (lane w1144): the slot's `there`.
 # V3 (audit XC, wave 6): SpectralMemberSlot gained `no_affinity_rows`, `se_flags`, `se_store_slot` this wave (THE
 # RULE, core/shared_slot.mojo).
-comptime _STORE = MemberStore[SpectralMemberSlot, "MojolearnSpectralMemberStoreV6", 6, "SpectralClustering", _CHUNK, _INDEX_SPAN]
+comptime _STORE = MemberStore[SpectralMemberSlot, "MojolearnSpectralMemberStoreV7", 7, "SpectralClustering", _CHUNK, _INDEX_SPAN]
 comptime _Slot = MutPointer[SpectralMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _Words = MutPointer[Float64, MutUntrackedOrigin]
@@ -464,6 +475,7 @@ def _drop_slots(mut held: SpectralMemberSlot) raises:
     var affinity = held.affinity_slot
     held.rows_slot = -1
     held.affinity_slot = -1
+    held.there = List[ArcPointer[MemberLeft]]()  # (its owner frees it)
     try:
         if rows >= 0:
             arena_cache_free(held.rows_store, rows)
@@ -1050,7 +1062,10 @@ def _fit_rows(slot: _Slot, call: _Call, x_addr: Int, rows: Int, d: Int, store_sl
     if uneven:
         member_notice_add(slot[].notices, MEMBER_NOTICE_NOT_SYMMETRIC)
     slot[].fitted = True
-    if output == MEMBER_OP_PREDICT:
+    if output == MEMBER_OP_PREDICT and call[].dst.data < 0:
+        # (lane w1144) the assignment writes the labels on the host (`route.third`): into a slot by one upload, counted
+        member_handoff_write_view(call[].route, member_word_view(call[].dst.data, n, 1), Int(slot[].labels.unsafe_ptr()))
+    elif output == MEMBER_OP_PREDICT:
         unsafe_memcpy(dest=_I32P(unsafe_from_address=call[].dst.data), src=slot[].labels.unsafe_ptr(), count=n)
 
 
@@ -1372,15 +1387,20 @@ def _fit_se_rows(slot: _Slot, call: _Call, store_slot: Int, rows_store: Optional
                 _ = len(average)  # read through its address above
             source_input = _coo_input(coo, n)
     # The embedding: the state's block, or (fit_output MEMBER_OP_TRANSFORM) the caller's buffer, written in place.
-    # (lane w1144) a hand-off dst's word: every route over a slot of rows leaves the embedding there, device to device; a fit
-    # over host rows fills the state's block, which goes up once, counted
+    # (lane w1144) a hand-off dst's word: every route over a slot of rows leaves the embedding in a slot of the state's own
+    # (embedding_ is read there later) and from there in the dst, device to device, the function form in the dst itself; a
+    # fit over host rows fills the state's block, which goes up once, counted
+    var there = List[ArcPointer[MemberLeft]]()
     var embedding_address: Int
     var handed = output == MEMBER_OP_TRANSFORM and call[].dst.data < 0
     var left = handed and store_slot >= 0
     if output == MEMBER_OP_TRANSFORM and (
             not call[].dst.dense_host(MEMBER_F32) or call[].dst.rows != n or call[].dst.cols != k):
         raise Error("ValueError: the embedding buffer holds " + String(n) + " x " + String(k) + " float32 values")
-    if output == MEMBER_OP_TRANSFORM and handed == left:
+    if left and not no_affinity:
+        there.append(ArcPointer(MemberLeft(member_handoff_new(call[].route, n, k))))
+        embedding_address = member_x_word(there[0][].slot.view())
+    elif output == MEMBER_OP_TRANSFORM and handed == left:
         embedding_address = call[].dst.data
     else:
         slot[].embedding = List[Float32](length=n * k, fill=0.0)
@@ -1403,12 +1423,14 @@ def _fit_se_rows(slot: _Slot, call: _Call, store_slot: Int, rows_store: Optional
         raise Error("RuntimeError: mojolearn SpectralEmbedding: the kernel returned " + String(n_out) + " "
                     + "embedding columns where " + String(k) + " were expected")
     if left:
-        # (embedding_ is the state's host words: one download, as a fit's)
-        slot[].embedding = List[Float32](length=n * k, fill=0.0)
-        member_handoff_read_view(call[].route, member_word_view(embedding_address, n, k),
-                                 Int(slot[].embedding.unsafe_ptr()))
+        if len(there) > 0:
+            member_handoff_columns(call[].route, there[0][].slot.view(), member_identity_columns(k),
+                                   member_word_view(call[].dst.data, n, k), 0, 1.0)
+            slot[].there = there^
     elif handed:
         member_handoff_write_list(call[].route, member_word_view(call[].dst.data, n, k), slot[].embedding)
+        if no_affinity:
+            slot[].embedding = List[Float32]()  # (the function form keeps none)
     elif output == MEMBER_OP_TRANSFORM and not no_affinity:
         # the class's fit_transform also keeps embedding_ (scikit-learn: fit_transform returns self.embedding_): one
         # copy of the n x k answer into the state's block; the function form (_SE_NO_AFFINITY) keeps nothing. It
@@ -1593,20 +1615,29 @@ def _predict_rows(slot: _Slot, call: _Call, qx: MemberScopeRows) raises:
             raise Error("ValueError: the embedding buffer holds " + String(queries) + " x " + String(k)
                 + " float32 values")
         embedding_address = call[].y.data
+    elif call[].dst.data < 0 and qx.resident:
+        embedding_address = 0  # (lane w1144: the labels stay in the dst's slot, and the embedding nobody asked for is not read)
     else:
         embedding = List[Float32](length=queries * k, fill=0.0)
         embedding_address = Int(embedding.unsafe_ptr())
+    # (host queries' labels into a slot: host words of this call's own, which go up once, counted)
+    var labels_up = call[].dst.data < 0 and not qx.resident
+    var labels = List[Int32](length=queries if labels_up else 0, fill=0)
+    var labels_address = Int(labels.unsafe_ptr()) if labels_up else call[].dst.data
     var seen = _handle_seen(slot)
     if seen < 0 and (call[].route.flags & SPECTRAL_CAP_RESIDENT) != 0:
         _resident_keep(slot, call, driver.prepare(SpectralPrepareRequest(training, slot[].state_view(), shape)))
         seen = _handle_seen(slot)
     if seen >= 0:
-        _ = driver.query_resident(SpectralResidentQueryRequest(seen, source, call[].dst.data,
+        _ = driver.query_resident(SpectralResidentQueryRequest(seen, source, labels_address,
             embedding_address, shape))
     else:
         # the CPU column alone (the GPU entry always says SPECTRAL_CAP_RESIDENT): host words, never a slot's
-        _ = driver.query(SpectralQueryRequest(source, training, slot[].state_view(), call[].dst.data,
+        _ = driver.query(SpectralQueryRequest(source, training, slot[].state_view(), labels_address,
             embedding_address, shape))
+    if labels_up:
+        member_handoff_write_view(call[].route, member_word_view(call[].dst.data, queries, 1), labels_address)
+    _ = len(labels)  # written and read through `labels_address`
     _ = embedding^
 
 
@@ -1654,6 +1685,17 @@ def _own_affinity(slot: _Slot) raises:
     arena_cache_free(slot[].rows_store, held)
 
 
+def _embedding_host(slot: _Slot) raises:
+    """THE KEPT EMBEDDING (`there`) read home into the state's list and freed, once a fit, counted: the block's first
+    export. One compare for a state whose fit left it on the host."""
+    if len(slot[].there) == 0:
+        return
+    var words = List[Float32](length=slot[].rows * slot[].components, fill=0.0)
+    member_handoff_read(slot[].there[0][].slot, Int(words.unsafe_ptr()))
+    slot[].embedding = words^
+    slot[].there = List[ArcPointer[MemberLeft]]()
+
+
 def _export(slot: _Slot, call: _Call) raises:
     """A view of one fitted block. The slot owns the words; they stay valid
     until this state's next fit, import or free."""
@@ -1678,6 +1720,7 @@ def _export(slot: _Slot, call: _Call) raises:
         else:
             call[].dst = MemberMatrix(Int(slot[].labels.unsafe_ptr()), 1, len(slot[].labels), MEMBER_I32)
     elif block == _BLOCK_EMBEDDING:
+        _embedding_host(slot)
         call[].dst = _f32_view(slot[].embedding, len(slot[].embedding) // k if k > 0 else 0, k)
     elif block == _BLOCK_EIGENVALUES:
         call[].dst = _f32_view(slot[].eigenvalues, 1, k)
@@ -1875,7 +1918,8 @@ def _spectral_member(operation: Int, address: Int) raises -> Int:
                             entry_ref_mode(call[].route.entry), entry_ref_vendor(call[].route.entry)):
                         se |= MEMBER_CAN_SCOPE
                         if _reads_handed(held, call, se_caps):
-                            se |= MEMBER_DEVICE_X_FIT  # (lane w925a) `_fit_se_handed`; it keeps no fit buffer
+                            # (lane w925a) `_fit_se_handed`; it keeps no fit buffer. (lane w1144) and fit_transform's answer
+                            se |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_DST_TRANSFORM
                 except:
                     pass
                 return se
@@ -1891,7 +1935,8 @@ def _spectral_member(operation: Int, address: Int) raises -> Int:
                     entry_ref_mode(call[].route.entry), entry_ref_vendor(call[].route.entry)):
                 sc |= MEMBER_CAN_SCOPE
                 if Bool(live) and _query_store_ok(call) and member_handoff_route(call[].route):
-                    sc |= MEMBER_DEVICE_X_PREDICT  # predict (lane w833: the slot adopted by the metrics store)
+                    # predict (lane w833: the slot adopted by the metrics store), and (lane w1144) its labels in a slot
+                    sc |= MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_CODES
                 # (lane w1025) `_fit_sc_handed`: such a state owns every row it keeps, on the device or in `refs`
                 if Bool(live) and live.value()[].borrowed == 0 and _reads_handed(live.value(), call, caps):
                     sc = (sc & ~MEMBER_BORROWS_FIT) | MEMBER_DEVICE_X_FIT
@@ -1964,6 +2009,8 @@ def _spectral_member(operation: Int, address: Int) raises -> Int:
             MEMBER_NOTICE_WORDS, MEMBER_F64)
         return 0
     if slot[].kind == SPECTRAL_KIND_DIFFMAP:
+        if call[].dst.data < 0:
+            raise Error("TypeError: a " + String(_DM_EST) + " member writes its answers into host words")
         _dm_operation(slot, call, operation)
         return 0
     if operation == MEMBER_OP_FIT:
@@ -1993,10 +2040,15 @@ def spectral_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
         var address = member_call_from_spans(operation, aa, na, np, nf)
         # (`entry_tests`: `_predict_rows` makes the slot's finite test in the class's words)
         var handed = MemberHanded(_Call(unsafe_from_address=address), operation, "Spectral", True)
+        # (lane w1144) SpectralEmbedding's fit_transform into a slot, SpectralClustering's int32 labels into one
+        var left = MemberHandedDst(_Call(unsafe_from_address=address), operation, "Spectral", True)
         var word = 0
         try:
+            if left.predicts and not left.open_codes(_Call(unsafe_from_address=address)):
+                left.refuse(String(_EST), True)
             word = _spectral_member(operation, address)
         finally:
+            left.close(_Call(unsafe_from_address=address))
             handed.close(_Call(unsafe_from_address=address))
         if operation == MEMBER_OP_CAPABILITIES and word != 0:
             # MEMBER_GIL_FREE (THE GIL RULE, core/member_abi.mojo; lane lock-device, 2026-12-09; was none): the store

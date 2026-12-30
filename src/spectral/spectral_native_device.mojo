@@ -220,8 +220,10 @@ struct SpectralDeviceBackend(SpectralBackend):
                                               shape.clusters, shape.affinity, state)
 
     @staticmethod
-    def query_resident_slot(handle: Int, slot: Int, shape: SpectralQueryShape) raises -> SpectralPrediction:
-        """`query_resident` over the queries in slot `slot` of the resident store (no host read, no upload)."""
+    def query_resident_slot(handle: Int, slot: Int, shape: SpectralQueryShape, labels_there: Int,
+                            embedding_home: Bool) raises -> SpectralPrediction:
+        """`query_resident` over the queries in slot `slot` of the resident store (no host read, no upload); `labels_there`
+        a hand-off slot's negative word: the labels are left in it (lane w1144), 0: they come home."""
         var reads = spectral_reads_rows(shape.affinity)
         var width = shape.features if reads else shape.training_rows
         var queries = metrics_store_buffer(slot, max(1, shape.rows * width))
@@ -230,7 +232,8 @@ struct SpectralDeviceBackend(SpectralBackend):
             raise Error("mojolearn SpectralClustering.predict: " + spectral_negative_entry(shape.affinity))
         var out = spectral_resident_predict(handle, List[Float32](), shape.training_rows, shape.rows,
                                             shape.features, shape.components, shape.clusters,
-                                            shape.neighbors, shape.affinity, Optional(queries.copy()))
+                                            shape.neighbors, shape.affinity, Optional(queries.copy()),
+                                            labels_there, embedding_home)
         _ = queries^  # the slot outlives the predict's launches
         return out^
 

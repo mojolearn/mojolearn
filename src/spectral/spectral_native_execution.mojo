@@ -222,8 +222,11 @@ trait SpectralBackend:
     # SPECTRAL_CAP_DEV_QUERY (lane vdf-scope-cluster8): the training rows / the queries in a resident-store slot.
     @staticmethod
     def prepare_slot(slot: Int, shape: SpectralQueryShape, state: SpectralPredictionState) raises -> Int: ...
+    # (lane w1144) `labels_there`: a hand-off slot's negative word the labels are left in, 0 for host labels;
+    # `embedding_home` False: the extended embedding is not read home.
     @staticmethod
-    def query_resident_slot(handle: Int, slot: Int, shape: SpectralQueryShape) raises -> SpectralPrediction: ...
+    def query_resident_slot(handle: Int, slot: Int, shape: SpectralQueryShape, labels_there: Int,
+                            embedding_home: Bool) raises -> SpectralPrediction: ...
     @staticmethod
     def release(handle: Int) raises: ...
     @staticmethod
@@ -378,11 +381,20 @@ struct SpectralKernels[B: SpectralBackend](SpectralNativeKernels):
 
     @staticmethod
     def query_resident(r: SpectralResidentQueryRequest) raises -> Int:
+        if r.source < 0 and r.labels < 0:
+            # (lane w1144) the queries in a slot and the labels left in one; the embedding only where the caller asked it
+            var there = Self.B.query_resident_slot(r.handle, fold_x_slot(r.source), r.shape, r.labels, r.embedding != 0)
+            if r.embedding != 0:
+                if len(there.embedding) != r.shape.rows * r.shape.components:
+                    raise Error("spectral_predict: the kernel returned the wrong number of outputs")
+                unsafe_memcpy(dest=f32_ptr(r.embedding), src=there.embedding.unsafe_ptr(), count=len(there.embedding))
+                _ = len(there.embedding)
+            return 0
         _ = i32_ptr(r.labels)
         _ = f32_ptr(r.embedding)
         if r.source < 0:
             # SPECTRAL_CAP_DEV_QUERY: the queries are a slot of the image's resident store (no host read).
-            var on_device = Self.B.query_resident_slot(r.handle, fold_x_slot(r.source), r.shape)
+            var on_device = Self.B.query_resident_slot(r.handle, fold_x_slot(r.source), r.shape, 0, True)
             spectral_write_prediction(on_device, r.labels, r.embedding, r.shape, True)
             return 0
         var width = r.shape.features if spectral_reads_rows(r.shape.affinity) else r.shape.training_rows

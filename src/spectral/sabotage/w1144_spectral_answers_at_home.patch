@@ -1,0 +1,21 @@
+diff --git a/spectral/spectral_member.mojo b/spectral/spectral_member.mojo
+--- a/spectral/spectral_member.mojo
++++ b/spectral/spectral_member.mojo
+@@ -1919,7 +1919,7 @@
+                         se |= MEMBER_CAN_SCOPE
+                         if _reads_handed(held, call, se_caps):
+                             # (lane w925a) `_fit_se_handed`; it keeps no fit buffer. (lane w1144) and fit_transform's answer
+-                            se |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_DST_TRANSFORM
++                            se |= MEMBER_DEVICE_X_FIT  # SABOTAGE w1144-spectral-answers-at-home
+                 except:
+                     pass
+                 return se
+@@ -1936,7 +1936,7 @@
+                 sc |= MEMBER_CAN_SCOPE
+                 if Bool(live) and _query_store_ok(call) and member_handoff_route(call[].route):
+                     # predict (lane w833: the slot adopted by the metrics store), and (lane w1144) its labels in a slot
+-                    sc |= MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_CODES
++                    sc |= MEMBER_DEVICE_X_PREDICT  # SABOTAGE w1144-spectral-answers-at-home
+                 # (lane w1025) `_fit_sc_handed`: such a state owns every row it keeps, on the device or in `refs`
+                 if Bool(live) and live.value()[].borrowed == 0 and _reads_handed(live.value(), call, caps):
+                     sc = (sc & ~MEMBER_BORROWS_FIT) | MEMBER_DEVICE_X_FIT
