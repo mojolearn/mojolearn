@@ -25,6 +25,8 @@ from core.trees_dart_words import dart_schema_finish
 from metricsfn.member_score import member_score_accuracy, member_score_r2_weighted
 from core.member_schema_text import schema_float_repr, schema_float32_repr, schema_float_fixed, schema_parse_float
 from core.float_text import numpy_float32_str
+from core.json_schema_value import json_number_value
+from core.native_json_value import JsonDoc, json_add_float, json_float_text
 from core.cluster_member_words import member_words_take_f32
 
 
@@ -399,6 +401,50 @@ def float_repr_case() raises:
     _require(schema_float_repr(big * 10.0 - big * 10.0) == "nan", "repr(nan)")
 
 
+def _comes_back(x: Float64, expected: String) raises:
+    """A float64 written into a JSON document (`json_add_float`) and read out of it (`json_number_value`, what every reader
+    of an argument, a recipe or an option calls) has the bits it had. `expected`: the token itself, "" for not stated."""
+    var doc = JsonDoc()
+    var node = json_add_float(doc, x)
+    var token = doc.text[node].copy()
+    _require(expected.byte_length() == 0 or token == expected, "JSON float: expected " + expected + ", got " + token)
+    var parsed = schema_parse_float(token)
+    _require(parsed.ok and _bits(parsed.number) == _bits(x), "JSON float " + token + " names another float64 (the writer)")
+    _require(_bits(json_number_value(token)) == _bits(x), "JSON float " + token + " is read as another float64 (the reader)")
+
+
+def json_float_round_trip_case() raises:
+    """Every float64 written as JSON is read back bit for bit: decimals with no exact binary form, whole numbers past
+    2^53, both signs, both zeros, the smallest and the largest subnormal, the smallest normal, the largest finite, the
+    infinities, and 512 bit patterns of a 64-bit xorshift (every exponent alike, so subnormals too). The tokens stated are
+    Python's repr of the same values. The runtime's own text of a float64, which this replaced, lost the last place of about
+    one pattern in a thousand."""
+    _comes_back(0.1, String("0.1"))
+    _comes_back(_f64(UInt64(0x3FD3333333333334)), String("0.30000000000000004"))  # 0.1 + 0.2
+    _comes_back(-2.675, String("-2.675"))
+    _comes_back(1e-05, String("1e-05"))
+    _comes_back(1e22, String("1e+22"))
+    _comes_back(_f64(UInt64(0x4340000000000001)), String("9007199254740994.0"))  # the float64 after 2^53
+    _comes_back(0.0, String("0.0"))
+    _comes_back(_f64(UInt64(0x8000000000000000)), String("-0.0"))
+    _comes_back(_f64(UInt64(1)), String("5e-324"))  # the smallest subnormal
+    _comes_back(_f64(UInt64(0x000FFFFFFFFFFFFF)), String("2.225073858507201e-308"))  # the largest subnormal
+    _comes_back(_f64(UInt64(0x0010000000000000)), String("2.2250738585072014e-308"))  # the smallest normal
+    _comes_back(_f64(UInt64(0x7FEFFFFFFFFFFFFF)), String("1.7976931348623157e+308"))  # the largest finite
+    _comes_back(_f64(UInt64(0x7FF0000000000000)), String("Infinity"))
+    _comes_back(_f64(UInt64(0xFFF0000000000000)), String("-Infinity"))
+    _require(json_float_text(_f64(UInt64(0x7FF8000000000000))) == "NaN", "a NaN's JSON text")
+    var state = UInt64(0x9E3779B97F4A7C15)
+    for _ in range(512):  # small-loop(the bit patterns: one short conversion each)
+        state = state ^ (state << UInt64(13))
+        state = state ^ (state >> UInt64(7))
+        state = state ^ (state << UInt64(17))
+        if (state >> UInt64(52)) & UInt64(0x7FF) != UInt64(0x7FF):  # (an infinity or a NaN: above)
+            _comes_back(_f64(state), String(""))
+        # the same digits as a subnormal
+        _comes_back(_f64(state & UInt64(0x000FFFFFFFFFFFFF)), String(""))
+
+
 def gate_default_case() raises:
     """C10 (lane AUDIT-READER): a "when" gate checks a parameter that was NOT given against another's value, as
     Python checks the default: LogisticRegression(penalty='elasticnet') with l1_ratio left None is refused with the
@@ -621,6 +667,7 @@ def run_checks() raises:
     finish_case()
     score_case()
     float_repr_case()
+    json_float_round_trip_case()
     gate_default_case()
     nested_cond_case()
     requires_range_case()

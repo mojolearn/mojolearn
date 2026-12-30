@@ -12,6 +12,7 @@ from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
     SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY,
 )
+from core.native_json_value import json_float_text
 
 
 def rule_cut(text: String, separator: Int) raises -> List[String]:
@@ -104,7 +105,7 @@ def rule_value_text(v: SchemaValue, mut fine: Bool) -> String:
     if v.kind == SCHEMA_VALUE_FLOAT:
         if v.number - v.number != 0.0:  # (an infinity or a NaN is no JSON number)
             fine = False
-        return String(v.number)
+        return json_float_text(v.number)
     if v.kind == SCHEMA_VALUE_TEXT:
         if len(v.texts) == 0:
             return String("\"") + v.text + "\""
@@ -122,7 +123,7 @@ def rule_value_text(v: SchemaValue, mut fine: Bool) -> String:
             else:
                 if v.numbers[k] - v.numbers[k] != 0.0:
                     fine = False
-                items += String(v.numbers[k])
+                items += json_float_text(v.numbers[k])
         return items + "]"
     fine = False
     return String("")

@@ -23,6 +23,7 @@ from std.math import isfinite
 from std.memory import unsafe_memcpy, bitcast
 from core.parallel_entry_table import parallel_ordered_fold_f32
 from core.entry_table import EntryRef
+from core.float_text import schema_float_repr
 from core.sha256 import Sha256, sha256_hex_addr, sha256_sliced8_hex, _hex32
 from core.transport_header import (
     TransportHeader, transport_header_find, transport_header_has, transport_header_int,
@@ -72,8 +73,8 @@ def cross_header_put_floats(mut header: TransportHeader, key: String, values: Li
     for i in range(len(values)):  # driver-loop: over one frame's logical shard losses
         if i != 0:
             header.values.append(UInt8(44))
-        # The shortest decimal that reads back as the same float64.
-        var text = String(values[i])
+        # The shortest decimal that reads back as the same float64, by our own exact writer.
+        var text = schema_float_repr(values[i])
         var view = text.as_bytes()
         for b in range(len(view)):  # small-loop(digits of one number)
             header.values.append(view[b])

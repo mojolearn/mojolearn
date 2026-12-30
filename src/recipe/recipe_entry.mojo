@@ -43,7 +43,7 @@ from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
     SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT,
 )
-from core.member_schema_text import schema_float_repr, schema_parse_float
+from core.member_schema_text import schema_parse_float
 from core.native_archive_write import NativeArchiveMember, archive_owned
 from core.archive_member_common import archive_zip_bytes
 from core.sha256 import sha256_hex
@@ -52,8 +52,8 @@ from core.sha256 import sha256_hex
 from sequence.seam_nn_sequential import seam_sequential_recipe_into as sequential_recipe_into
 from core.native_json_value import (
     JsonDoc, JSON_OBJECT, JSON_ARRAY, JSON_STRING, JSON_NUMBER, JSON_TRUE, JSON_FALSE, json_parse, json_add_null,
-    json_add_bool, json_add_number, json_add_string, json_add_array, json_add_object, json_push, json_put,
-    json_member, json_kind, json_count, json_item, json_truthy, json_write, json_escape_into,
+    json_add_bool, json_add_float, json_add_number, json_add_string, json_add_array, json_add_object, json_float_text,
+    json_push, json_put, json_member, json_kind, json_count, json_item, json_truthy, json_write, json_escape_into,
 )
 from core.json_schema_value import json_integer_token
 
@@ -84,23 +84,12 @@ def _parse_text(mut doc: JsonDoc, address: Int, length: Int, what: String) raise
         raise Error("TypeError: recipe: " + what + " must be plain values (a JSON text from the adapter)")
 
 
-def recipe_float_token(x: Float64) -> String:
-    """Python's json.dumps of a float (lane misc-b2): `float.__repr__` (core/member_schema_text.mojo
-    `schema_float_repr`, exact digits), NaN / Infinity / -Infinity for the non-finite values (json's allow_nan
-    spelling). Was Mojo's own float text (json_add_float), which is not Python's repr."""
-    if x != x:
-        return String("NaN")
-    if x - x != 0.0:
-        return String("Infinity") if x > 0.0 else String("-Infinity")
-    return schema_float_repr(x)
-
-
 def _number_node(mut doc: JsonDoc, v: SchemaValue, i: Int) -> Int:
     """Element i of a NUMBERS / ARRAY / DICT value: its exact int64 when the value carries its integers (an INTEGERS
     value: Python's ints), else the float."""
     if len(v.exact) == len(v.numbers) and i < len(v.exact):
         return json_add_number(doc, String(Int(v.exact[i])))
-    return json_add_number(doc, recipe_float_token(v.numbers[i]))
+    return json_add_float(doc, v.numbers[i])  # (Python's json.dumps of a float: core/native_json_value.mojo)
 
 
 def _value_node(mut doc: JsonDoc, v: SchemaValue, what: String) raises -> Int:
@@ -115,7 +104,7 @@ def _value_node(mut doc: JsonDoc, v: SchemaValue, what: String) raises -> Int:
     if v.kind == SCHEMA_VALUE_INT:
         return json_add_number(doc, String(Int(v.integer)))
     if v.kind == SCHEMA_VALUE_FLOAT:
-        return json_add_number(doc, recipe_float_token(v.number))
+        return json_add_float(doc, v.number)
     if v.kind == SCHEMA_VALUE_TEXT:
         if len(v.texts) > 0:
             var items = json_add_array(doc)
@@ -156,7 +145,7 @@ def recipe_json_write(doc: JsonDoc, node: Int, mut dst: List[UInt8], depth: Int)
     _verify_recipe.py:513): one space per level, "," at a line's end, ": " after a name, `{}` / `[]` for an empty
     container, the members of EVERY object in sorted order (was core/native_json_value.mojo `json_write`: two spaces and
     insertion order, sorted at the top two levels only). Number tokens are written as held (Python's own spelling:
-    `recipe_float_token`, an int's digits, or a parsed adapter token). Once per recipe; the sort is over one object's
+    `json_float_text`, an int's digits, or a parsed adapter token). Once per recipe; the sort is over one object's
     members."""
     if depth > 128:
         raise Error("ValueError: recipe: the recipe nests deeper than 128 levels")
@@ -164,13 +153,12 @@ def recipe_json_write(doc: JsonDoc, node: Int, mut dst: List[UInt8], depth: Int)
     if kind == JSON_NUMBER:
         var token = doc.text[node].copy()
         if not json_integer_token(token):
-            # a float token spelled by Mojo (sequence/sequential_member.mojo `sequential_recipe_into` writes its options
-            # with json_add_float) is written in Python's repr; an adapter's token (Python's own repr) reads back to
-            # the same text. Exact: the shortest round-trip text parsed to its binary64 and printed by
-            # `recipe_float_token`
+            # a float token of another writer ("1E5", "0.10" in a text an adapter gives) is written in Python's repr; one
+            # of ours or of Python's reads back to the same text. Exact: parsed to its binary64 and printed by
+            # `json_float_text`
             var parsed = schema_parse_float(token)
             if parsed.ok:
-                token = recipe_float_token(parsed.number)
+                token = json_float_text(parsed.number)
         var bytes = token.as_bytes()
         for i in range(len(bytes)):  # small-loop(the bytes of one number token)
             dst.append(bytes[i])
