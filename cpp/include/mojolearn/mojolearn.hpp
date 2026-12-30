@@ -5896,7 +5896,21 @@ private:
         // lane predict-cache: call_into's MOJOLEARN_CALL_CHECK_DST is no such word, it marked every call_into stale)
         if ((!kept && (flags & ~MOJOLEARN_CALL_CHECK_DST) != 0) || !detail::plain_query_op(op) ||
             rc == MOJOLEARN_FORM_STALE) own_changed();
-        detail::check(noticed(rc, flags), "call");
+        if (!fitting || noticed(rc, flags) == 0) {
+            detail::check(noticed(rc, flags), "call");
+            return;
+        }
+        // a refused fit: the refusal's text is read first (check), then the warnings its members gave before it are
+        // kept (warnings()): the state's mask carries MOJOLEARN_CALL_NOTICES while it holds some
+        try {
+            detail::check(rc, "call");
+        } catch (...) {
+            std::int64_t mask = 0;
+            warnings_.clear();
+            if (mojolearn_member_capabilities(family_, state_, &mask, nullptr, nullptr) == 0 &&
+                (mask & MOJOLEARN_CALL_NOTICES) != 0) read_notices();
+            throw;
+        }
     }
 
     /// ONE CALL into one output buffer for every rows method (lane behind-c-a, E1; deleted: mojolearn_member_call for a

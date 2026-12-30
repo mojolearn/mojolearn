@@ -30,6 +30,7 @@ are the same node, a target resolved once and called once a step; this module is
   member_step_no_column        scikit-learn's refusal of a block of no column by the step that reads it
   member_steps_free            the states of a failed fit freed
   member_step_notices          one step's fit warnings, kept with the step's plan index
+  member_steps_refused         the warnings of the step whose fit refused
 
 A step's float32 answer is the next step's X as it is; another dtype is rounded once to float32 (core/member_convert.mojo),
 the rounding the next estimator's own admission makes when the steps are run by hand, so a chain's bits are the single
@@ -531,6 +532,21 @@ def member_steps_free(plans: List[MemberPlan], mut states: List[Int]):
             var call = MemberCall(plans[u].route, states[u])
             member_free(plans[u], call)
         states[u] = 0
+
+
+def member_steps_refused(plans: List[MemberPlan], states: List[Int], mut owner: List[Int],
+                         mut notices: List[List[Float64]]):
+    """The warnings of a chain's fit that refused, before its states go (`member_steps_free`): those of the steps fitted
+    before are in `notices` already, so what is added is the step's that refused (a composition whose own members had
+    warned). The refusal path only. Never raises."""
+    for u in range(min(len(states), len(plans))):  # driver-loop: over the steps made (at most one export each)
+        if states[u] == 0:
+            continue
+        var seen = False
+        for i in range(len(owner)):  # small-loop(the steps that warned)
+            seen = seen or owner[i] == u
+        if not seen:
+            member_step_notices(plans[u], states[u], u, owner, notices)
 
 
 def member_step_notices(plan: MemberPlan, state: Int, u: Int, mut owner: List[Int], mut notices: List[List[Float64]]):

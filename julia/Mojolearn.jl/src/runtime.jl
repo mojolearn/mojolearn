@@ -3078,6 +3078,17 @@ function _warn_notices(@nospecialize(m::Estimator))
     return _emit_notices(found)
 end
 
+# A refused fit: the warnings its members gave before the refusal (the state's mask carries MOJOLEARN_CALL_NOTICES while
+# it holds some), raised before the refusal is. The refusal path only.
+function _warn_refused(@nospecialize(m::Estimator))
+    _has(m.mask, _CAN_NOTICES) || return nothing
+    mask = Ref{Int64}(0)
+    rc = ccall(_fp_member_capabilities[], Int64, (Int64, Int64, Ptr{Int64}, Ptr{Int64}, Ptr{Int64}),
+               m.family, m.handle, mask, C_NULL, C_NULL)
+    rc == 0 && mask[] & _CALL_NOTICES != 0 && _warn_notices(m)
+    return nothing
+end
+
 # The warnings read (text, category word), raised as Julia warnings after the core calls (outside every lock).
 function _emit_notices(found::Vector{Tuple{String,Int64}})
     for (text, cat) in found
@@ -3339,7 +3350,16 @@ function _member_call(m, h, op::Int64, flags::Int64, xa, ya, wa, kw::_Named, blk
             # lane predict-cache: a fit, a partial step, any other op or a call with a query word may change a state:
             # the kept presented forms go stale (`_kept_form`); a plain call pays two compares
             _plain_call(op, flags) || _own_changed!(m)
-            noticed[] = _noticed_rc("call_named", rc)
+            if rc == 0 || rc == _NOTICED || !(op == _OP_FIT || op == _OP_PARTIAL_FIT)
+                noticed[] = _noticed_rc("call_named", rc)
+            else
+                try
+                    _check("call_named", rc)  # (the refusal's words are read before any other core call)
+                catch
+                    _warn_refused(m)
+                    rethrow()
+                end
+            end
         end
     end
     r = result[]

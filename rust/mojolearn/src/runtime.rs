@@ -4528,9 +4528,27 @@ impl Estimator {
         self.noticed.set(false);
         // (audit of lane behind-c-a: the one call, Estimator::invoke; deleted, this function's own copy of it. The
         // weights, the keywords with the class count, the keyword arrays, the y word: as before; a fit keeps no RESULT)
-        self.invoke(op, query | sys::MOJOLEARN_CALL_NOTICES, &x, &yarg, weights_of(options), Packed::of(options)?,
-                    &ArrayBlock::of(options)?, dst, ptr::null_mut())?;
-        self.collect_warnings()
+        let fitted = self.invoke(op, query | sys::MOJOLEARN_CALL_NOTICES, &x, &yarg, weights_of(options),
+                                 Packed::of(options)?, &ArrayBlock::of(options)?, dst, ptr::null_mut());
+        match fitted {
+            Ok(_) => self.collect_warnings(),
+            Err(refusal) => Err(self.refused_fit(refusal)),
+        }
+    }
+
+    /// The refusal of a fit, after the warnings its members gave before it are kept (`warnings`): the state's mask
+    /// carries MOJOLEARN_CALL_NOTICES while it holds some. `refusal`'s text was read before this. The refusal path only.
+    fn refused_fit(&mut self, refusal: Error) -> Error {
+        self.warnings.clear();
+        let (family, state, mut mask) = (self.family, self.state, 0i64);
+        if self.mask & sys::MOJOLEARN_CAN_NOTICES != 0 {
+            // SAFETY: a live handle; mask a live local, the two other answers NULL ("Every pointer may be NULL").
+            let rc = unsafe { sys::mojolearn_member_capabilities(family, state, &mut mask, ptr::null_mut(), ptr::null_mut()) };
+            if rc == 0 && mask & sys::MOJOLEARN_CALL_NOTICES != 0 {
+                let _ = self.read_notices(); // (a warning read that fails never replaces the refusal)
+            }
+        }
+        refusal
     }
 
     pub(crate) fn fit_spec(&mut self, info: MethodInfo, x: View<'_>, y: Option<Target<'_>>, options: Option<&Options<'_>>) -> Result<()> {
@@ -4562,7 +4580,8 @@ impl Estimator {
             let yarg = Estimator::y_arg(y)?;
             let flags = (info.fit_output & sys::MOJOLEARN_QUERY_MASK) | sys::MOJOLEARN_CALL_NOTICES;
             self.noticed.set(false);
-            let result = self.named_handle(sys::MOJOLEARN_OP_FIT, flags, &x, &yarg, options, ptr::null_mut())?;
+            let made = self.named_handle(sys::MOJOLEARN_OP_FIT, flags, &x, &yarg, options, ptr::null_mut());
+            let result = made.map_err(|refusal| self.refused_fit(refusal))?;
             self.collect_warnings()?;
             return result_matrix::<T>(result.0);
         }
@@ -4585,7 +4604,8 @@ impl Estimator {
             // (the fit asks for its warnings: MOJOLEARN_CALL_NOTICES, ABI 15)
             let flags = (info.fit_output & sys::MOJOLEARN_QUERY_MASK) | sys::MOJOLEARN_CALL_NOTICES;
             self.noticed.set(false);
-            let result = self.named_handle(info.op, flags, &x, &yarg, options, ptr::null_mut())?;
+            let made = self.named_handle(info.op, flags, &x, &yarg, options, ptr::null_mut());
+            let result = made.map_err(|refusal| self.refused_fit(refusal))?;
             self.collect_warnings()?;
             return labels_of(result.0);
         };
@@ -5219,7 +5239,8 @@ impl Estimator {
         let flags = (info.fit_output & sys::MOJOLEARN_QUERY_MASK) | sys::MOJOLEARN_CALL_NOTICES;
         self.noticed.set(false);
         let mut value = f64::NAN;
-        let result = self.named_handle(sys::MOJOLEARN_OP_FIT, flags, &x, &yarg, options, &mut value)?;
+        let made = self.named_handle(sys::MOJOLEARN_OP_FIT, flags, &x, &yarg, options, &mut value);
+        let result = made.map_err(|refusal| self.refused_fit(refusal))?;
         self.collect_warnings()?;
         csr_of(result.0)
     }
@@ -5236,7 +5257,8 @@ impl Estimator {
         let flags = (info.fit_output & sys::MOJOLEARN_QUERY_MASK) | sys::MOJOLEARN_CALL_NOTICES;
         self.noticed.set(false);
         let mut value = f64::NAN;
-        let result = self.named_handle(sys::MOJOLEARN_OP_FIT, flags, &View::from(x), &yarg, options, &mut value)?;
+        let made = self.named_handle(sys::MOJOLEARN_OP_FIT, flags, &View::from(x), &yarg, options, &mut value);
+        let result = made.map_err(|refusal| self.refused_fit(refusal))?;
         self.collect_warnings()?;
         let (rows, cols) = (x.desc.rows as usize, x.desc.cols as usize);
         if result.0 == 0 {
@@ -5298,7 +5320,8 @@ impl Estimator {
         let flags = (info.fit_output & sys::MOJOLEARN_QUERY_MASK) | sys::MOJOLEARN_CALL_NOTICES;
         self.noticed.set(false);
         let op = if info.op == sys::MOJOLEARN_OP_PARTIAL_FIT { sys::MOJOLEARN_OP_PARTIAL_FIT } else { sys::MOJOLEARN_OP_FIT };
-        let outputs = self.named_raw(op, flags, &x, &yarg, options, ptr::null_mut())?;
+        let made = self.named_raw(op, flags, &x, &yarg, options, ptr::null_mut());
+        let outputs = made.map_err(|refusal| self.refused_fit(refusal))?;
         self.collect_warnings()?;
         Ok(outputs)
     }
@@ -5434,7 +5457,8 @@ impl Estimator {
             let op = if info.op == sys::MOJOLEARN_OP_PARTIAL_FIT { sys::MOJOLEARN_OP_PARTIAL_FIT } else { sys::MOJOLEARN_OP_FIT };
             let flags = (info.fit_output & sys::MOJOLEARN_QUERY_MASK) | sys::MOJOLEARN_CALL_NOTICES;
             self.noticed.set(false);
-            let out = self.named_raw(op, flags, &x, &yarg, Some(options), &mut value)?;
+            let made = self.named_raw(op, flags, &x, &yarg, Some(options), &mut value);
+            let out = made.map_err(|refusal| self.refused_fit(refusal))?;
             self.collect_warnings()?;
             out
         } else {

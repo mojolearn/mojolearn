@@ -177,7 +177,7 @@ from ensemble.ensemble_member import (
     meta_state_plans, meta_state_split_spec,
     # read, NOT handed over (audit p3-e1c SHARED NEED A1 in core/ensemble_member.mojo): the C library renders a
     # state's warnings at every mojolearn_estimator_notice call (count, then each index)
-    meta_state_notices_read, meta_state_search_failures_read,
+    meta_state_candidates, meta_state_notices_read, meta_state_search_failures_read,
     meta_state_search_targets,  # THE CV TOOLS' warnings (audit deleted-api-audit): permutation_test_score's targets
 )
 from core.entry_table import EntryRef, entry_ref_unresolved
@@ -4784,8 +4784,13 @@ def _search_notices_render(entry: MemberStatePtr, tool: Bool = False) raises -> 
     try:
         fitted = _fitted(entry)
     except:
-        # a search that is not fitted (or whose fit refused before its member fit) has no warnings: every other
-        # state answers 0 then (`member_notices_take` reads nothing), never a refusal (audit p3-e1c)
+        # a search that is not fitted answers what a fit that refused left: the sampler's warning, then its units' up to
+        # the refusal (ensemble/ensemble_member.mojo `_refused_search`). One whose fit refused before any member's, or that
+        # was never fitted, has none: every other state answers 0 then, never a refusal (audit p3-e1c)
+        if len(notices) > 0:
+            if e.name == "RandomizedSearchCV":
+                _sampler_says(found, meta_state_candidates(entry[].state), _value(e, record.keys, record.values, "n_iter"))
+            _units_into(found, notices, score_failed, settings)
         return found^
     _sampler_warning(found, e, record, fitted)
     for j in range(len(settings.spec_ignored)):  # small-loop(the make_scorers)
@@ -4860,8 +4865,11 @@ def _sampler_warning(mut found: MemberNoticeTexts, e: SchemaEstimator, record: M
         return
     if e.name != "RandomizedSearchCV":
         return
-    var n_iter = _value(e, record.keys, record.values, "n_iter")
-    var m = fitted.m()
+    _sampler_says(found, fitted.m(), _value(e, record.keys, record.values, "n_iter"))
+
+
+def _sampler_says(mut found: MemberNoticeTexts, m: Int, n_iter: SchemaValue):
+    """RandomizedSearchCV's warning when it drew `m` candidates, fewer than `n_iter`."""
     if m < Int(n_iter.integer):
         found.add(MEMBER_NOTICE_CATEGORY_USER, "The total space of parameters " + String(m) + " is smaller than n_iter="
             + _python_str(n_iter) + ". Running " + String(m) + " iterations. For exhaustive searches, use "

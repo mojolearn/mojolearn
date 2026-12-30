@@ -711,6 +711,17 @@ centers <- function(.model, ...) UseMethod("centers")
   .ml_warn_all(notes$text, notes$category)
 }
 
+# `call`, a fit's core call (`fit` FALSE: any other, as it is): when the core refuses it, the warnings its members gave
+# before the refusal are raised first, then the refusal, as Python does.
+.ml_fitting <- function(state, call, fit = TRUE) {
+  if (!fit) return(call)
+  tryCatch(call, error = function(e) {
+    notes <- .Call(C_ml_refused_notices, state)
+    if (!is.null(notes)) .ml_warn_all(notes$text, notes$category)
+    stop(e)
+  })
+}
+
 # adapters3 (wire6 W6-2, the per-call notice channel): a method call's answer the glue marked "ml_noticed" (the call
 # made with MOJOLEARN_CALL_NOTICES answered MOJOLEARN_NOTICED: success, warnings left on the state) has its warnings
 # raised here with their Python classes; the mark is dropped. An unmarked answer is returned as it is (an attribute
@@ -1283,8 +1294,10 @@ held_params <- function(model) {
   want <- any(vapply(outs, function(o) o$kind %in% c("tensors", "data", "array") || isTRUE(o$when), logical(1)))
   raw <- unlist(lapply(outs, function(o) if (isTRUE(o$raw)) o$name))
   flags <- .ml_call_flags(m, steps)
-  r <- .ml_noticed(.ml_classed(.Call(C_ml_call_rich, state, m[[1L]], X, y, sample_weight, kw, flags, keys, arrays,
-                                     as.integer(kinds), classes, want, if (is.null(raw)) character(0) else raw)),
+  r <- .ml_noticed(.ml_fitting(state, .ml_classed(.Call(C_ml_call_rich, state, m[[1L]], X, y, sample_weight, kw, flags,
+                                                        keys, arrays, as.integer(kinds), classes, want,
+                                                        if (is.null(raw)) character(0) else raw)),
+                               m[[1L]] == .ml_op_fit || m[[1L]] == .ml_op_partial_fit),
                    state)
   if (length(held_more) > 0L && is.environment(model$held)) {
     # lane w667: the added arrays held from here on, after the others (a refusal stopped above)
@@ -1734,8 +1747,8 @@ is_live <- function(model) {
   # (lane adopt-r-matlab, core-forms B2: a fit whose Python method returns a result object, the manifest's
   # "result_object" (STL's DecomposeResult), answers it in the same call's RESULT: one call, no attribute reads after)
   if (sparse_fit) {
-    r <- .ml_classed(.Call(C_ml_call_named, state, m[[1L]], X, y, sample_weight,
-                           keywords, m[[2L]] + x3$steps * 65536, 0L, integer(0), integer(0), TRUE))
+    r <- .ml_fitting(state, .ml_classed(.Call(C_ml_call_named, state, m[[1L]], X, y, sample_weight,
+                                              keywords, m[[2L]] + x3$steps * 65536, 0L, integer(0), integer(0), TRUE)))
     .ml_warn_result(r$fields)
     out <- .ml_sparse_of(X, r$fields)
   } else if ((m[[4L]] == .ml_outputs[["result"]] || identical(meth$call, "result") || !is.null(meth$result_object)) &&
@@ -1743,8 +1756,8 @@ is_live <- function(model) {
     # ABI 10: a FIT method whose outputs are a RESULT (RandomTreesEmbedding's fit_transform: its width is known only
     # after the fit; lane W2-GEN: a fit method of several or data-sized outputs, the template's call "result"):
     # mojolearn_member_call_named with op FIT and the fit_output in the flags' query field
-    r <- .ml_classed(.Call(C_ml_call_named, state, m[[1L]], X, y, sample_weight,
-                           keywords, m[[2L]] + x3$steps * 65536, 0L, integer(0), integer(0), TRUE))
+    r <- .ml_fitting(state, .ml_classed(.Call(C_ml_call_named, state, m[[1L]], X, y, sample_weight,
+                                              keywords, m[[2L]] + x3$steps * 65536, 0L, integer(0), integer(0), TRUE)))
     .ml_warn_result(r$fields)
     out <- if (.ml_is_csr(r$fields)) .ml_form_answer(r$fields) else .ml_result_value(r$fields, meth)
     if (!is.null(meth$result_object) && !(is.list(out) && !is.null(names(out)))) {
@@ -1756,12 +1769,12 @@ is_live <- function(model) {
     # given models as keywords: mojolearn_member_call_named, op FIT or PARTIAL_FIT, no output; the handles carried.
     # Deleted, lane del2: the "__classes__" route here; mojolearn_member_fit takes that keyword too since lane
     # core-audit3 C1, so a class count goes on either entry)
-    .ml_classed(.Call(C_ml_call_named, state, m[[1L]], X, y, sample_weight, keywords,
-                      x3$steps * 65536, 0L, integer(0), integer(0), FALSE))
+    .ml_fitting(state, .ml_classed(.Call(C_ml_call_named, state, m[[1L]], X, y, sample_weight, keywords,
+                                         x3$steps * 65536, 0L, integer(0), integer(0), FALSE)))
     out <- NULL
   } else {
-    out <- .ml_classed(.Call(C_ml_fit, state, X, y, sample_weight, m[[2L]],
-                             if (is.null(keywords)) NULL else keywords[1:7], flags))
+    out <- .ml_fitting(state, .ml_classed(.Call(C_ml_fit, state, X, y, sample_weight, m[[2L]],
+                                                if (is.null(keywords)) NULL else keywords[1:7], flags)))
     # (lane adapters-thin K2: a training-rows output the core presents in a RESULT, read nested; a list form stays a list)
     # (an int64 training-rows output, the core's words in the dst: answered by the output's name before anything
     # reads it, `.ml_int_answer`; one attribute read for every other output)

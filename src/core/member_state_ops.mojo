@@ -149,6 +149,8 @@ from core.meta_words import META_MULTI_CLASSIFIER, META_MULTI_REGRESSOR, META_PA
 from core.member_label_one import member_label_words  # lane w708c: a nested linear classifier's `scoring`
 from core.meta_words import META_ITERIMP  # lane w42-compile-fix: `member_state_new_named`'s renew publication
 from core.seam_meta import seam_meta_admit_renew
+from core.seam_meta import seam_meta_search_notices_keep  # `_refused_notices`
+from core.meta_words import META_EXPORT_REFUSED
 from core.fit_refusal_words import fit_refusal_family, fit_refusal_reworded  # lane doors-meta D8 (a leaf)
 # a RandomStream given as a seed (core/seed_stream.mojo): `member_seed_begin` / `_end` below
 from core.seed_stream import (
@@ -1832,6 +1834,39 @@ def member_state_new_named(index: Int, keys: List[String], values: List[SchemaVa
     return handle
 
 
+def _refused_notices(entry: MemberStatePtr):
+    """THE WARNINGS OF A FIT THAT REFUSED: a meta-estimator fits its members one after another, so what its members and
+    itself had warned of when one of them refused was said before the refusal, as scikit-learn says it (a calibration's
+    fold that lacks a class, then the refusal of its scores). They are put on the state's per-call notice channel, which
+    mojolearn_estimator_notice answers and mojolearn_member_capabilities flags (MOJOLEARN_CALL_NOTICES in *mask) until
+    the next fit: a caller that finds the flag after a refused fit warns, then raises. The state answers them once
+    (META_EXPORT_REFUSED), so a later fit refused before it reached the members repeats none. The refusal path only.
+    Never raises: the fit's own refusal stands."""
+    try:
+        var call = MemberCall(entry[].plan.route, entry[].state)
+        call.block = MEMBER_BLOCK_NOTICES
+        call.flags = META_EXPORT_REFUSED
+        _ = member_call(entry[].plan.member, MEMBER_OP_EXPORT, call)
+        var count = call.dst.rows * call.dst.cols
+        if count == 0 or call.dst.data == 0 or call.dst.dtype != MEMBER_F64:
+            return
+        if meta_search_renews(entry[].plan):
+            # a search words its own (the sampler's, a failed score's with the failure's words), rendered into the record
+            seam_meta_search_notices_keep(entry)
+            for i in range(len(entry[].record.notice_texts)):  # small-loop(the units' warnings: a few)
+                entry[].record.add_call_notice(entry[].record.notice_categories[i], entry[].record.notice_texts[i].copy())
+            return
+        var words = List[Float64](capacity=count)
+        var src = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call.dst.data)
+        for i in range(count):  # small-loop(the members' notice words: one triple per warning)
+            words.append(src[unsafe_offset=i])
+        var found = member_notice_texts(words)
+        for i in range(found.count()):  # small-loop(the members' warnings: a few)
+            entry[].record.add_call_notice(found.categories[i], found.texts[i].copy())
+    except:
+        pass
+
+
 def member_state_construction_notices(family: Int, handle: Int) raises:
     """lane old-python-core r2 F9: the warnings a CONSTRUCTION raised (the old package's NumericProfileSpeedWarning at
     CausalLM construction, bindings/mojolearn/_numeric_profile.py:258 via bindings/numeric_profile_native_door.mojo:454
@@ -2158,6 +2193,8 @@ def _state_fit(entry: MemberStatePtr, mut call: MemberCall, operation: Int, rows
     # lane core-params W5 (applied by lane wire5-core, row 16): a set_params whose fit could not be carried left a
     # replacement WAITING; it takes the state's place now (a partial_fit: `member_host_apply_pending`). The call's
     # route and state word follow the entry. One compare for every other fit
+    if len(entry[].record.call_notice_texts) > 0:
+        entry[].record.clear_call_notices()  # (the last call's, whatever refuses this fit: `_refused_notices`)
     if len(keys) > 0 and not entry[].record.named():
         # lane capi-root2 (thin6-g3 T7; was the C root's mojolearn_member_fit check and the Mojo API Member's `_fit`):
         # fit keywords are read by the schema of a state made by name; one length test for every fit
@@ -2282,6 +2319,8 @@ def _state_fit(entry: MemberStatePtr, mut call: MemberCall, operation: Int, rows
         if meta_fit.encoded() and kept.labels_set:
             swap(kept.labels, meta_fit.labels)
         entry[].record.keep_fit(kept)
+        if entry[].plan.family == MEMBER_FAMILY_ENSEMBLE:
+            _refused_notices(entry)
         if fit_refusal_family(plan.family) and entry[].record.index >= 0:
             # lane doors-meta D8: the deleted doors' words of a refused manifold / neighbors / PLS fit on one row or
             # one column (core/fit_refusal_words.mojo); refusal path only, one family compare chain otherwise
@@ -2380,6 +2419,8 @@ def _state_fit_result(entry: MemberStatePtr, mut call: MemberCall, query: Int, s
         # test): the one refusal of a fit_output whose outputs are not a RESULT, in words. One compare
         raise Error("ValueError: mojolearn core: " + entry[].record.name + " has no fit method with fit_output "
             + String(query) + " whose outputs are a RESULT (any other fit is a plain fit, its outputs into dsts)")
+    if len(entry[].record.call_notice_texts) > 0:
+        entry[].record.clear_call_notices()  # (as `_state_fit`)
     call.fit_output = query
     call.dst = MemberMatrix()
     # lane thin4-core (thin4-g3 NEEDS FROM CORE 1; the C root's RESULT fit skipped both, as the Mojo API's Member kept
@@ -2413,6 +2454,8 @@ def _state_fit_result(entry: MemberStatePtr, mut call: MemberCall, query: Int, s
     except error:
         if not on_twin:
             entry[].record.keep_fit(fitted)
+            if entry[].plan.family == MEMBER_FAMILY_ENSEMBLE:
+                _refused_notices(entry)
         raise error^
     if on_twin:
         # (lane w707a) a fit on an unfitted twin (cost_complexity_pruning_path): this state keeps what it held, fitted

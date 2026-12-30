@@ -94,7 +94,7 @@ from ensemble.missing_rows import member_tree_takes_missing  # lane w1101
 from core.admission_table import table_numbers
 from core.member_chain import (
     MemberChain, member_chain_resolve, member_chain_on_device, member_step_block, member_step_through, member_step_no_column,
-    member_step_notices, member_steps_free, member_step_texts, member_step_answer, member_fit_answered,
+    member_step_notices, member_steps_free, member_steps_refused, member_step_texts, member_step_answer, member_fit_answered,
     member_fit_slotted, member_step_csr, member_fit_csr, member_step_writes_csr, member_fit_sparse, member_step_entries,
 )
 from core.member_csr_x import CsrStep, csr_answer_asked, csr_slots_asked, member_csr_mark, member_documents_given
@@ -841,6 +841,7 @@ def pipe_fit(nodes: PipeNodes, plans: List[MemberPlan], mut call: MemberCall, cl
             _host_step_notices(chain, out)
     except error:
         _ = member_handoffs_free(slots)
+        member_steps_refused(plans, out.states, out.owner, out.notices)
         member_steps_free(plans, out.states)
         out.blocks = List[List[Float32]]()
         out.held = List[ResultArray]()

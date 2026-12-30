@@ -37,7 +37,7 @@ from checks.numerics import identical_mul64
 from core.member_notices import member_notice_add, MEMBER_NOTICE_TTR_INVERSE  # lane w28-compose: check_inverse
 from core.seam_metrics import seam_score_r2_weighted
 # ONE BODY: a member's width, its output as a float32 block, its fit notices
-from core.member_chain import member_step_block, member_step_dtype, member_step_notices, member_step_width
+from core.member_chain import member_step_block, member_step_dtype, member_step_notices, member_step_width, member_steps_refused
 
 comptime TTR_TRANSFORMER = 0
 comptime TTR_CHECK_INVERSE = 1
@@ -189,6 +189,7 @@ def ttr_fit(plans: List[MemberPlan], words: List[Float64], call: MemberCall, mut
         _ = member_call(plans[0].member, MEMBER_OP_FIT, rfit)
         member_step_notices(plans[0], rfit.state, 0, out.owner, out.notices)
     except error:
+        member_steps_refused(plans, out.states, out.owner, out.notices)
         for u in range(len(out.states)):  # small-loop(the regressor and the transformer)
             if out.states[u] != 0:
                 var free = MemberCall(plans[u].route, out.states[u])

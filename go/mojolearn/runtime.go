@@ -3169,6 +3169,16 @@ func (m *Model) invoke(op int64, flags C.int64_t, xv, yv, wv arrayView, keys []s
 		err = errStaleForm
 	default:
 		err = lastError("call_named", int64(rc))
+		if op == opFit || op == opPartialFit {
+			// a refused fit: the warnings its members gave before the refusal are the model's (Warnings): the
+			// state's mask carries MOJOLEARN_CALL_NOTICES while it holds some. The refusal is the one answered
+			m.warnings = nil
+			var mask C.int64_t
+			if m.notices && C.mojolearn_member_capabilities(C.int64_t(m.family), C.int64_t(m.state.Load()), &mask,
+				nil, nil) == 0 && mask&C.MOJOLEARN_CALL_NOTICES != 0 {
+				_ = m.readNotices(C.int64_t(m.state.Load()))
+			}
+		}
 	}
 	runtime.UnlockOSThread()
 	switch {

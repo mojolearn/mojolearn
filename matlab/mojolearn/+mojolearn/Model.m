@@ -282,7 +282,20 @@ classdef Model < handle
             s = obj.schema();
             mi = mojolearn.Model.method_schema(s, method);
             core = mojolearn.Model.core_method(obj.Estimator, method);
-            [varargout{1:max(nargout, 1)}] = obj.apply_plain(method, core, mi, varargin);
+            if core(1) == mojolearn.Model.OP_FIT || core(1) == mojolearn.Model.OP_PARTIAL_FIT
+                try
+                    [varargout{1:max(nargout, 1)}] = obj.apply_plain(method, core, mi, varargin);
+                catch refusal
+                    % a refused fit: the warnings its members gave before the refusal, then the refusal, as in Python
+                    if ~isempty(obj.Handle) && obj.Handle ~= 0
+                        [texts, cats] = mojolearn.internal.mojolearn_mex('refused_notices', obj.Handle, obj.Family);
+                        mojolearn.internal.ml_warn(texts, cats);
+                    end
+                    rethrow(refusal);
+                end
+            else
+                [varargout{1:max(nargout, 1)}] = obj.apply_plain(method, core, mi, varargin);
+            end
             % (thin6-g2: a method's one output container (Session.shape, learning_rates) arrives NESTED from the core,
             % member_result_container, and is read by the one nested reader, result_value -> read_result; the
             % `mi.container` wrap by `contain` is deleted)

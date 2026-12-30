@@ -1636,6 +1636,15 @@ SEXP ml_notices(SEXP state) {
     return out;
 }
 
+/* A refused fit's warnings (`ml_notices`' list), or NULL when it left none: its members' before the refusal, held while
+ * the state's mask carries MOJOLEARN_CALL_NOTICES. R/model.R `.ml_fitting`, the refusal path only. */
+SEXP ml_refused_notices(SEXP state) {
+    ml_handle *h = ml_live(state);
+    int64_t mask = 0;
+    ML_CHECK("member_capabilities", mojolearn_member_capabilities(h->family, h->state, &mask, NULL, NULL));
+    return (mask & MOJOLEARN_CALL_NOTICES) != 0 ? ml_notices(state) : R_NilValue;
+}
+
 /* ---- ABI 9: the functions (mojolearn_function_*; R/model.R `.ml_function_call`) -------------------------- */
 
 /* The id of the function at `path` (the R runtime keeps it: once per path per session). */

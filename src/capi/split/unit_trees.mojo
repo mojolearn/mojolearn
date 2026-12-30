@@ -60,7 +60,7 @@ from ensemble.rsf_release_entry import survx_rsf_release_v1
 # (xtrees/seam_ada_fit.mojo), run here where the forest member's run is compiled
 from core.seam_ids_u3 import SEAM_META_ADA_FIT
 from xtrees.trees_ada_plan import AdaFitPlan, AdaFitResult
-from xtrees.trees_ada_fit_run import ada_fit_run
+from xtrees.trees_ada_fit_run import ada_fit_into
 from core.split_unit import split_code_of
 
 
@@ -92,7 +92,7 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
         # form's statement
         var plan = MutPointer[AdaFitPlan, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))
         var fitted = MutPointer[AdaFitResult, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 1))
-        fitted[] = ada_fit_run(plan[])
+        ada_fit_into(plan[], fitted[])
         return
     # lane untangle2-meta (audit, 2026-12-09): the per-process asks of seams 541-543 come LAST, so the per-call
     # admission and archive seams above pay no added compare (lane w981: the glue's address, 540, is the explain unit's)

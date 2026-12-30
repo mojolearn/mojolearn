@@ -16,13 +16,14 @@ nothing is crossed per round, per row or per member. Ids: core/seam_ids_u3.mojo.
 """
 from core.seam_ids_u3 import SEAM_META_ADA_FIT
 from xtrees.trees_ada_plan import AdaFitPlan, AdaFitResult
-from xtrees.trees_ada_fit_run import ada_fit_run
+from xtrees.trees_ada_fit_run import ada_fit_into
 
 
 @always_inline
 def seam_ada_fit_run(plan_at: Int, result_at: Int) raises:
-    """`result_at[] = ada_fit_run(plan_at[])`: the caller's AdaFitPlan at `plan_at` (rescaled in place, as the run
-    does), its AdaFitResult at `result_at` (assigned the run's result). The caller names both again after the call."""
+    """`ada_fit_into(plan_at[], result_at[])`: the caller's AdaFitPlan at `plan_at` (rescaled in place, as the run
+    does), its new AdaFitResult at `result_at` (written by the run; when it refuses, the rounds' warnings are in it). The
+    caller names both again after the call."""
     var plan = MutPointer[AdaFitPlan, MutUntrackedOrigin](unsafe_from_address=plan_at)
     var result = MutPointer[AdaFitResult, MutUntrackedOrigin](unsafe_from_address=result_at)
-    result[] = ada_fit_run(plan[])
+    ada_fit_into(plan[], result[])

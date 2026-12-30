@@ -3799,6 +3799,21 @@ static void ml_notices_of(int64_t family, int64_t state, mxArray **texts, mxArra
     }
 }
 
+/* ('refused_notices', handle, family: the same of a fit that refused, its members' before the refusal; none unless the
+ * state's mask carries MOJOLEARN_CALL_NOTICES) */
+static void cmd_refused_notices(ML_ARGS) {
+    (void)nlhs;
+    ML_NEED(3);
+    int64_t state = ml_i64(prhs[1], "handle"), family = ml_i64(prhs[2], "family"), mask = 0;
+    ML_CHECK("member_capabilities", ml_member_capabilities(family, state, &mask, NULL, NULL));
+    if ((mask & MOJOLEARN_CALL_NOTICES) != 0) {
+        ml_notices_of(family, state, &plhs[0], &plhs[1]);
+        return;
+    }
+    plhs[0] = mxCreateCellMatrix(1, 0);
+    plhs[1] = mxCreateDoubleMatrix(1, 0, mxREAL);
+}
+
 static void cmd_notices(ML_ARGS) {
     (void)nlhs;
     ML_NEED(3);
@@ -5178,6 +5193,7 @@ static const ml_entry ml_commands[] = {
      * call_rich's 7th (the held arrays), function_call's 5th (the formed RESULT); the table said 6 / 6 / 4, so
      * mexFunction refused the call Model.m makes with that many outputs) */
     {"call_named", cmd_call_named, 7}, {"call_rich", cmd_call_rich, 7}, {"notices", cmd_notices, 2},
+    {"refused_notices", cmd_refused_notices, 2},
     {"attribute", cmd_attribute, 1},
     {"set_attribute", cmd_set_attribute, 0},
     {"class", cmd_class, 1}, {"clone", cmd_clone, 2},

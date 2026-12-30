@@ -401,11 +401,17 @@ def _round_fit(mut plan: AdaFitPlan, index: Int, rows: List[Int32], yr: List[Flo
 
 
 def ada_fit_run(mut plan: AdaFitPlan) raises -> AdaFitResult:
-    """The boosting rounds of one AdaBoost fit (see the module docstring).
+    """`ada_fit_into` in a result of its own."""
+    var result = AdaFitResult()
+    ada_fit_into(plan, result)
+    return result^
+
+
+def ada_fit_into(mut plan: AdaFitPlan, mut result: AdaFitResult) raises:
+    """The boosting rounds of one AdaBoost fit (see the module docstring), into the caller's new `result`.
     Refuses a classifier whose first member is worse than random in the
     estimator's words. On a refusal every owned handle (or member state) is
-    released."""
-    var result = AdaFitResult()
+    released, and `result.notices` holds the warnings of the rounds up to the one that refused, its own included."""
     result.members = plan.member_route
     var n = plan.n
     var stats = List[Float64](length=4, fill=0.0)
@@ -544,6 +550,8 @@ def ada_fit_run(mut plan: AdaFitPlan) raises -> AdaFitResult:
         result.loop = fit_loop_stop(loop_start, ran)
     except error:
         _release_one(plan, handle)
+        for u in range(len(plan.units.notices)):  # small-loop(the rounds' units: only one that refused kept its warnings)
+            result.notices.extend(plan.units.notices[u].copy())
         if plan.member_route:
             ada_release_members(plan.member_plan, result.handles)
         else:
@@ -558,4 +566,3 @@ def ada_fit_run(mut plan: AdaFitPlan) raises -> AdaFitResult:
     _ = len(yr)
     _ = len(xg)
     _ = len(xc)
-    return result^

@@ -7493,7 +7493,7 @@ class _Estimator:
                 self._own_changed()  # (lane predict-cache: a fit: its kept forms go stale)
                 del dkeep
                 if rc and rc != NOTICED:
-                    _raise("fit", rc)
+                    raise self._refused_fit(h, _text_of_error("fit", rc), 3)  # (the user's line: _fit <- the method)
             self._fit_done()
             # (wire6 W6-2: rc MOJOLEARN_NOTICED is success with warnings to read, the partial step's channel)
             found = self._call_notices(h, rc)
@@ -7598,7 +7598,7 @@ class _Estimator:
         text = _text_of_error("call_named", rc) if rc and rc != NOTICED else None
         try:
             if text is not None:
-                raise _exception(text)
+                raise self._refused_fit(h, text, 4) if op in (OP_FIT, OP_PARTIAL_FIT) else _exception(text)
             # lane adapters-thin (rows 1, 11-15): the list form's {"<output>": [arrays]} item when the core nested the
             # RESULT (MOJOLEARN_CALL_FORM_LIST); else the first public field, as before (thin-core audit: a RESULT of
             # several un-nested fields still answers its first, never a dict). One form call in place of the count call
@@ -7676,6 +7676,18 @@ class _Estimator:
         """The warnings a call left when its kind keeps notices or it answered MOJOLEARN_NOTICED, else none (one mask
         test). Called under the estimator's lock. (lane py-thin: one copy of the three calls' test.)"""
         return self._notices(h) if (self.__dict__["_mask"] & CAN_NOTICES or rc == NOTICED) else ()
+
+    def _refused_fit(self, h, refusal, stacklevel):
+        """The exception of a refused fit, after the warnings its members gave before the refusal (a meta-estimator's:
+        the state's mask then answers MOJOLEARN_CALL_NOTICES), raised at the user's line (`stacklevel` counted from the
+        caller of this method). `refusal` is read before this call. The refusal path only; under the estimator's
+        lock."""
+        d = self.__dict__
+        if d["_mask"] & CAN_NOTICES:
+            mask = c_int64(0)
+            if not _member_capabilities(d["_family"], h, byref(mask), None, None) and mask.value & CALL_NOTICES:
+                _warn(self._notices(h), stacklevel + 1)
+        return _exception(refusal)
 
     def _notices(self, h):
         """The warnings a fit left (mojolearn_estimator_notice) with their Python warning class, in Python's order."""
@@ -7886,7 +7898,7 @@ class _Estimator:
             notes = ()
             try:
                 if text is not None:
-                    raise _exception(text)
+                    raise self._refused_fit(h, text, 3) if fit else _exception(text)  # (here <- the method)
                 if result.value:
                     # ABI 11: a method's warnings ride on its RESULT (mojolearn_result_notice); read before the free
                     notes = _result_warnings(result.value)
@@ -8247,7 +8259,7 @@ class _Estimator:
                 self._own_changed()  # (lane predict-cache: a fit: its kept forms go stale)
                 text = _text_of_error("call_named", rc) if rc and rc != NOTICED else None
                 if text is not None:
-                    raise _exception(text)
+                    raise self._refused_fit(h, text, 4)
                 self._fit_done()
                 self._warn_noticed(h, rc, 4)  # (wire6 W6-2; the user's line: here <- _fit <- fit)
         del akeep, keep
@@ -8346,7 +8358,7 @@ class _Estimator:
             fields = {}
             try:
                 if text is not None:
-                    raise _exception(text)
+                    raise self._refused_fit(h, text, 4) if fit else _exception(text)
                 if result.value:
                     present = _result_directory(result.value)  # (audit adopt-py: one call, names and fields)
                     for name in ("data", "indices", "indptr", "shape", "layout"):

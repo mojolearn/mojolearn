@@ -3150,7 +3150,15 @@ static const char *ml_member_call(ml_est *e, int64_t op, const ml_input *x, cons
                                       nd ? ddtypes : NULL, flags, value, result);
     /* lane predict-cache: a call that may change a state marks the kept forms stale (two compares for a plain one) */
     if (!ml_plain_call(op, flags)) ml_forget_forms(e);  /* (audit predict-cache: its own, not every estimator's) */
-    if (rc != 0 && rc != MOJOLEARN_NOTICED) return ml_core_text("mojolearn_member_call_named", rc);
+    if (rc != 0 && rc != MOJOLEARN_NOTICED) {
+        const char *why = ml_core_text("mojolearn_member_call_named", rc);  /* (the refusal first: it is in t_err) */
+        int64_t mask = 0;
+        /* a refused fit's warnings: its members' before the refusal (the state's mask says it holds some) */
+        if ((op == MOJOLEARN_OP_FIT || op == MOJOLEARN_OP_PARTIAL_FIT) && (e->mask & MOJOLEARN_CAN_NOTICES) != 0 &&
+            ml_member_capabilities(e->family, e->state, &mask, NULL, NULL) == 0 &&
+            (mask & MOJOLEARN_CALL_NOTICES) != 0) ml_notices(e, 0);
+        return why;
+    }
     if (rc == MOJOLEARN_NOTICED || notices) ml_notices(e, 0);
     return NULL;
 }

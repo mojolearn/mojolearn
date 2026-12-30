@@ -1790,7 +1790,9 @@ def _free(family: Int, state: Int) raises:
 #|  * mojolearn_estimator_notice: a construction's (a CausalLM / the retired layer-placed causal LM class whose numeric profile was measured
 #|  * slower than fp32_v1 on this library's vendor: MOJOLEARN_NOTICE_CATEGORY_NUMERIC_SPEED 7, once per profile and vendor
 #|  * per process), the construction's MOJOLEARN_NOTICED. An adapter that asks the mask once after a construction reads
-#|  * the warnings then, and only then. */
+#|  * the warnings then, and only then. A fit that was refused: *mask carries it when the fit had warned before the
+#|  * refusal (a meta-estimator's members), until the next fit: a caller reads them, warns, then raises the refusal
+#|  * (its text read first: mojolearn_core_last_error). */
 #| int64_t mojolearn_member_capabilities(int64_t family, int64_t state, int64_t *mask, int64_t *devices,
 #|                                       int64_t *modes);
 @export
@@ -9890,7 +9892,8 @@ def _estimator_folds_locked(state: Int, fold: Int, train: Int, n_train: Int, tes
 #|  * (MOJOLEARN_NOTICE_CATEGORY_USER 1 UserWarning, _RUNTIME 2 RuntimeWarning, _UNDEFINED_METRIC 3
 #|  * UndefinedMetricWarning, ABI 15 _DATA_CONVERSION 4 DataConversionWarning, _DEPRECATION 5 DeprecationWarning,
 #|  * _COMPLEX 6 numpy's ComplexWarning, _NUMERIC_SPEED 7 NumericProfileSpeedWarning, _FIT_FAILED 8 scikit-learn's
-#|  * FitFailedWarning, _OPTIMIZE 9 SciPy's OptimizeWarning: mojolearn_estimators.h). Every pointer may be NULL. */
+#|  * FitFailedWarning, _OPTIMIZE 9 SciPy's OptimizeWarning: mojolearn_estimators.h). Every pointer may be NULL.
+#|  * After a refused fit of a meta-estimator it answers what the members had warned of before the refusal. */
 #| int64_t mojolearn_estimator_notice(int64_t family, int64_t state, int64_t index, char *buf, int64_t cap,
 #|                                    int64_t *length, int64_t *category, int64_t *count);
 @export

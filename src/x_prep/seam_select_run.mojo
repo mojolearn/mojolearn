@@ -15,12 +15,13 @@ COST (Care): once per RFE fit (its rounds, member fits and programs run inside t
 or row is added.
 """
 from x_prep.rfe_fit_words import RfeFitPlan, RfeFitResult
-from x_prep.prep_select_run import rfe_fit_run
+from x_prep.prep_select_run import rfe_fit_into
 
 
 @always_inline
 def seam_rfe_fit_run(plan: Int, result: Int) raises:
-    """x_prep/prep_select_run.mojo `rfe_fit_run` on the caller's RfeFitPlan at `plan`, assigned to the caller's
-    RfeFitResult at `result`."""
+    """x_prep/prep_select_run.mojo `rfe_fit_into` on the caller's RfeFitPlan at `plan` and new RfeFitResult at `result`
+    (when it refuses, the rounds' warnings are in it)."""
     var request = MutPointer[RfeFitPlan, MutUntrackedOrigin](unsafe_from_address=plan)
-    MutPointer[RfeFitResult, MutUntrackedOrigin](unsafe_from_address=result)[] = rfe_fit_run(request[])
+    var fitted = MutPointer[RfeFitResult, MutUntrackedOrigin](unsafe_from_address=result)
+    rfe_fit_into(request[], fitted[])

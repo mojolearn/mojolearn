@@ -650,12 +650,27 @@ def _rfe_round_fit(plan: RfeFitPlan, member: MemberPlan, block: Int, nsup: Int, 
             result.step_scores.append(score(plan.step_context, Int(Pointer(to=member)), call.state,
                                             Int(feat.unsafe_ptr()), nsup))
             result.step_columns.append(feat.copy())
+    except error:
+        _refused_fit_notices(member, call.state, notices, result)
+        raise error^
     finally:
         member_free(member, call)
     return words^
 
 
-def _from_model_run(plan: RfeFitPlan) raises -> RfeFitResult:
+def _refused_fit_notices(member: MemberPlan, state: Int, mut notices: List[Float64], mut result: RfeFitResult):
+    """A refused fit's warnings into the result: those `notices` holds already, else those of `state`, whose fit raised
+    before they were taken. The refusal path only, before the state goes. Never raises."""
+    if len(notices) == 0:
+        try:
+            member_notices_take(member, state, notices)
+        except:
+            pass  # (the fit's refusal stands)
+    if len(notices) > 0:
+        result.notices.append(notices.copy())
+
+
+def _from_model_run(plan: RfeFitPlan, mut result: RfeFitResult) raises:
     """SelectFromModel.fit on RFE's body (RFE_MODE_FROM_MODEL, lane w550-a2; scikit-learn's `fit` and
     `_get_support_mask`): no elimination round; ONE fit of a new member state of the estimator (its seeded copy when it
     draws from a stream) on every column, its importances read by the round's own export (`rfe_member_importances`:
@@ -679,17 +694,14 @@ def _from_model_run(plan: RfeFitPlan) raises -> RfeFitResult:
         ids = List[Int32](length=d, fill=Int32(0))
         for j in range(d):  # driver-loop: over the columns (their ids, once per fit given a held-out set)
             ids[j] = Int32(j)
-    var result = RfeFitResult()
     var call = member_new(member)
+    var notices = List[Float64]()
     try:
-        var notices = List[Float64]()
         var rows = 1
         var words = rfe_member_importances(member, call, plan.x, n, d, plan.y, plan.y_dtype, plan.block, plan.squared,
                                            notices, rows, plan.extras, Int(ids.unsafe_ptr()) if len(ids) > 0 else 0,
                                            plan.hops)
         _ = len(ids)  # read by the fit through its address
-        if len(notices) > 0:
-            result.notices.append(notices^)
         var l1_ratio = 0.0
         if plan.threshold_kind == SELECT_THRESHOLD_FITTED_L1:
             l1_ratio = fitted_l1_ratio(member, call.state)
@@ -699,8 +711,11 @@ def _from_model_run(plan: RfeFitPlan) raises -> RfeFitResult:
         result.threshold = threshold
         member_own(member, call.state)
     except error:
+        _refused_fit_notices(member, call.state, notices, result)
         member_free(member, call)
         raise error^
+    if len(notices) > 0:
+        result.notices.append(notices^)
     result.ranking = List[Float32](length=d, fill=1.0)
     result.columns = List[Int32](capacity=d)
     for j in range(d):  # driver-loop: over the fitted support (feature metadata, once per fit)
@@ -711,17 +726,23 @@ def _from_model_run(plan: RfeFitPlan) raises -> RfeFitResult:
     result.selected = len(result.columns)
     result.final_state = call.state
     result.final_plan = member^
-    return result^
 
 
 def rfe_fit_run(plan: RfeFitPlan) raises -> RfeFitResult:
     """RFE.fit over a native member (`_rfe_fit_body`), or SelectFromModel's one fit on RFE's body (`_from_model_run`,
     RFE_MODE_FROM_MODEL; lane w550-a2). One compare per fit."""
-    if plan.mode == RFE_MODE_FROM_MODEL:
-        return _from_model_run(plan)
     var result = RfeFitResult()
-    _rfe_fit_body(plan, result)
+    rfe_fit_into(plan, result)
     return result^
+
+
+def rfe_fit_into(plan: RfeFitPlan, mut result: RfeFitResult) raises:
+    """`rfe_fit_run` into the caller's new `result`: when the fit refuses, `result.notices` holds the warnings of its
+    member fits up to the one that refused, its own included."""
+    if plan.mode == RFE_MODE_FROM_MODEL:
+        _from_model_run(plan, result)
+        return
+    _rfe_fit_body(plan, result)
 
 
 def _rfe_fit_body(plan: RfeFitPlan, mut result: RfeFitResult) raises:
@@ -820,14 +841,15 @@ def _rfe_fit_body(plan: RfeFitPlan, mut result: RfeFitResult) raises:
     var at = slot_at if there else Int(block.unsafe_ptr())  # (the last round's rows)
     var columns = Int(feat.unsafe_ptr()) if plan.extras.eval_rows > 0 else 0
     var call = member_new(final_plan)
+    var last_notices = List[Float64]()
     try:
         rfe_member_fit(final_plan, call, at, n, nsup, plan.y, plan.y_dtype, plan.extras, columns)
-        var notices = List[Float64]()
-        member_notices_take(final_plan, call.state, notices)
-        if len(notices) > 0:
-            result.notices.append(notices^)
+        member_notices_take(final_plan, call.state, last_notices)
         member_own(final_plan, call.state)
+        if len(last_notices) > 0:
+            result.notices.append(last_notices.copy())
     except error:
+        _refused_fit_notices(final_plan, call.state, last_notices, result)
         member_free(final_plan, call)
         raise error^
     _ = len(block)  # read through the final fit above (the state owns its rows since `member_own`)

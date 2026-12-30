@@ -249,7 +249,7 @@ from x_prep.rfe_fit_words import RFE_MODE_RFE, RFE_MODE_FROM_MODEL, RFE_MODE_CV,
 from x_prep.rfe_fit_words import RfeStepScore  # lane w550-a2a: RFECV's step score handed to RFE's body
 from core.rfe_source import rfe_select_count, rfe_step_count, rfe_final_plan
 from x_prep.seam_select_run import seam_rfe_fit_run
-from model_selection.msel_search_run import MselSearchPlan, MselSearchResult, msel_search_run, MselOtherTier, msel_search_run_targets
+from model_selection.msel_search_run import MselSearchPlan, MselSearchResult, msel_search_run, msel_search_run_told, MselOtherTier, msel_search_run_targets
 from model_selection.msel_search_run import SEARCH_PAIRWISE  # lane w1073: `_search_slot_bit`
 from model_selection.msel_search_run import search_forms  # lane w1095: a search over estimators that read a CSR, or documents
 from core.member_abi import MEMBER_CAN_X_CSR, MEMBER_X_DOCUMENTS
@@ -348,7 +348,8 @@ from model_selection.msel_split_spec_run import (
 from model_selection.msel_split_spec_run import msel_spec_mint, msel_spec_copy, msel_spec_release
 from core.native_archive_scalar_text import archive_float_text
 from core.member_set_run import (
-    MemberSetRun, member_set_fit, member_set_fit_at, member_set_run_release, member_set_first_failure,
+    MemberSetRun, member_set_fit_at, member_set_run_release, member_set_first_failure,
+    member_set_refused_notices,
     MEMBER_SET_WORKER, MEMBER_SET_TURN_RELEASED, MEMBER_SET_TURN_HELD, MemberGilHooks, member_set_fit_hooked,
     member_set_run_workers,  # lane w550-a2a: RFECV's folds take the member set's worker rule
     member_slot_drawn,  # lane w1073: RFECV's folds of an X in a hand-off slot
@@ -426,6 +427,7 @@ from core.meta_words import (
     META_BAG_CLASSIFIER, META_BAG_REGRESSOR, META_ADA_CLASSIFIER, META_ADA_REGRESSOR, META_SEARCH_CLASSIFIER,
     META_SEARCH_REGRESSOR, META_MULTI_CLASSIFIER, META_MULTI_REGRESSOR, META_RFE_CLASSIFIER, META_RFE_REGRESSOR,
     META_KIND_LAST, META_ITERIMP, META_PARAM_COUNT, META_PARAM_SERVING, META_BLOCK_NESTED, META_EXPORT_RELEASE,
+    META_EXPORT_REFUSED,
     MetaStateView,
 )
 # lane w25-pipeline: THE PIPELINE KIND (its body: ensemble/meta_pipeline_run.mojo; this member holds its state)
@@ -3519,6 +3521,8 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
     # above the full set's fits left (its members' notices first, then the folds', then the final's); -1
     # otherwise. The PACK raises each phase where the door raised it (`meta_state_notice_cut`).
     var notice_cut: Int
+    # The notices above are those of a fit that refused, not told yet (META_EXPORT_REFUSED answers them once).
+    var notice_refused: Bool
     # Lane mf-meta3b. The entry's settings words and a stack's user folds;
     # THE UNIT KINDS' base plan and mask (the entry's; `plans` / `masks` hold
     # one copy per unit after a fit or an import).
@@ -3832,6 +3836,7 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
         self.notice_words = List[List[Float64]]()
         self.notice_flat = List[Float64]()
         self.notice_cut = -1
+        self.notice_refused = False
         self.words = List[Float64]()
         self.fold_train = List[List[Int32]]()
         self.fold_test = List[List[Int32]]()
@@ -3989,7 +3994,7 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
 # V10 (lane meta-cross, wave 6): EnsembleMemberSlot gained `library` (the minting library's word, checked by `_lookup`).
 # V12 (audit store-rollout merge, 2026-12-10): both V11s at once -- the store became MemberStoreTable[EnsembleMemberSlot]
 # (lane store-rollout) and EnsembleMemberSlot.ii_words was deleted (lane seams); name and version move together.
-comptime _STORE = MemberStore[EnsembleMemberSlot, "MojolearnEnsembleMemberStoreV44", 44, "meta", _CHUNK, _INDEX_SPAN]  # V44 (audit w1136b: EnsembleMemberSlot.fail_notices, which nothing read, is gone); V43 (audit w1108a: ChainStep.writes, in EnsembleMemberSlot.pipe_nodes); V42 (audit w1095a: ChainStep.csr, csr_there, csr_fit, in EnsembleMemberSlot.pipe_nodes); V41 (audit w1092b's merge with the join: its own V40, EnsembleMemberSlot.pipe_label_values are float64 words, and the join's); V40 (the merge of lane w1086a2 with the join, both V39s at once: lane w1086a2's MemberChain.counts, in EnsembleMemberSlot.pipe_nodes, and MetaStepWeights.view_at, view_rows, in EnsembleMemberSlot.step_weights; the join's of 2026-12-28, a struct the slot holds changed layout with the fault fields' removal); V38 (audit w1027a's merge, both at once: lane w1034a's EnsembleMemberSlot.own_entry, own_source, MetaStepWeights.takes, words, and lane w1027's V37: EnsembleMemberSlot.handed, given_entry, given_unit, with audit w1027a's given_from); V36 (lane w1028: EnsembleMemberSlot.own_blocks, own_at, x_unproven); V35 (lane w1001: EnsembleMemberSlot.batch_seed, bag_kept, pipe_own_codes, pipe_own_classes, step_weights, unscored); V34 (lane w974: EnsembleMemberSlot.kepts); V33 (lane w971: EnsembleMemberSlot.search_from, frozen_read, more_bytes); V32 (lane w941a: EnsembleMemberSlot.search_kept); V31 (lane w931a: EnsembleMemberSlot.fitted_counts, prefit_clone_words, prefit_lent, adopts); V30 (lane w931: EnsembleMemberSlot.more_prefit a list, prefit_plans, prefit_labels, fitted_labels, prefit_label_words, prefit_words, prefit_refusal); V29 (lane w887: EnsembleMemberSlot.pipe_nodes, a Pipeline's resolved steps); V27 (lane w720: EnsembleMemberSlot.scorer_words, a loaded RFECV's scorer); V26 (2026-12-22: MemberPlan gained log_proba_op / _query / _dtype, lane w695b); V25 (2026-12-22: SchemaValue gained the text-column view, lane w663); V24 (audit w550-a7a merge: both V23s at once); V23 (lane w550-a2: EnsembleMemberSlot.rfe_tail, the feature selectors' fitted tail) / (lane w550-a7: EnsembleMemberSlot.more_words, more_codes, more_view, more_fit, more_label_words, THE MORE KINDS); V22 (lane w520-s4a: EnsembleMemberSlot.ada_imp, AdaBoost's feature_importances_); V21 (2026-12-21, the scikit-learn alignment: refit_time_ and the search forwards; layout changed); V20: EnsembleMemberSlot.seed_specs, seed_streams, seed_source, seed_origin (2026-12-16, the seed of every nested fit); V19: EnsembleMemberSlot.seeded (2026-12-16, a RandomStream's seed of every fit); V18: lane w28-compose (EnsembleMemberSlot.pipe_label_values); V17: both V16s at once (lane w24-audit batch_weights + lane w25-pipeline pipe_blocks); V16: lane w24-audit (EnsembleMemberSlot.batch_weights) / lane w25-pipeline (pipe_blocks); V15: lane w22-meta (EnsembleMemberSlot.bag_params, sample_rows, row_iota); V13: the MemberPlan change of lane core-owed-f (MemberCwGiven); V9: the MemberPlan change of lane nested-meta (2026-12-09); V8: audit doors-meta G
+comptime _STORE = MemberStore[EnsembleMemberSlot, "MojolearnEnsembleMemberStoreV45", 45, "meta", _CHUNK, _INDEX_SPAN]  # V45 (EnsembleMemberSlot.notice_refused); V44 (audit w1136b: EnsembleMemberSlot.fail_notices, which nothing read, is gone); V43 (audit w1108a: ChainStep.writes, in EnsembleMemberSlot.pipe_nodes); V42 (audit w1095a: ChainStep.csr, csr_there, csr_fit, in EnsembleMemberSlot.pipe_nodes); V41 (audit w1092b's merge with the join: its own V40, EnsembleMemberSlot.pipe_label_values are float64 words, and the join's); V40 (the merge of lane w1086a2 with the join, both V39s at once: lane w1086a2's MemberChain.counts, in EnsembleMemberSlot.pipe_nodes, and MetaStepWeights.view_at, view_rows, in EnsembleMemberSlot.step_weights; the join's of 2026-12-28, a struct the slot holds changed layout with the fault fields' removal); V38 (audit w1027a's merge, both at once: lane w1034a's EnsembleMemberSlot.own_entry, own_source, MetaStepWeights.takes, words, and lane w1027's V37: EnsembleMemberSlot.handed, given_entry, given_unit, with audit w1027a's given_from); V36 (lane w1028: EnsembleMemberSlot.own_blocks, own_at, x_unproven); V35 (lane w1001: EnsembleMemberSlot.batch_seed, bag_kept, pipe_own_codes, pipe_own_classes, step_weights, unscored); V34 (lane w974: EnsembleMemberSlot.kepts); V33 (lane w971: EnsembleMemberSlot.search_from, frozen_read, more_bytes); V32 (lane w941a: EnsembleMemberSlot.search_kept); V31 (lane w931a: EnsembleMemberSlot.fitted_counts, prefit_clone_words, prefit_lent, adopts); V30 (lane w931: EnsembleMemberSlot.more_prefit a list, prefit_plans, prefit_labels, fitted_labels, prefit_label_words, prefit_words, prefit_refusal); V29 (lane w887: EnsembleMemberSlot.pipe_nodes, a Pipeline's resolved steps); V27 (lane w720: EnsembleMemberSlot.scorer_words, a loaded RFECV's scorer); V26 (2026-12-22: MemberPlan gained log_proba_op / _query / _dtype, lane w695b); V25 (2026-12-22: SchemaValue gained the text-column view, lane w663); V24 (audit w550-a7a merge: both V23s at once); V23 (lane w550-a2: EnsembleMemberSlot.rfe_tail, the feature selectors' fitted tail) / (lane w550-a7: EnsembleMemberSlot.more_words, more_codes, more_view, more_fit, more_label_words, THE MORE KINDS); V22 (lane w520-s4a: EnsembleMemberSlot.ada_imp, AdaBoost's feature_importances_); V21 (2026-12-21, the scikit-learn alignment: refit_time_ and the search forwards; layout changed); V20: EnsembleMemberSlot.seed_specs, seed_streams, seed_source, seed_origin (2026-12-16, the seed of every nested fit); V19: EnsembleMemberSlot.seeded (2026-12-16, a RandomStream's seed of every fit); V18: lane w28-compose (EnsembleMemberSlot.pipe_label_values); V17: both V16s at once (lane w24-audit batch_weights + lane w25-pipeline pipe_blocks); V16: lane w24-audit (EnsembleMemberSlot.batch_weights) / lane w25-pipeline (pipe_blocks); V15: lane w22-meta (EnsembleMemberSlot.bag_params, sample_rows, row_iota); V13: the MemberPlan change of lane core-owed-f (MemberCwGiven); V9: the MemberPlan change of lane nested-meta (2026-12-09); V8: audit doors-meta G
 # (the join's own line of the store, whose V39 is merged into V40 above; its history note as it stood:) V39 (2026-12-28: a struct the slot holds changed layout with the fault fields' removal); V38(audit w1027a's merge, both at once: lane w1034a's EnsembleMemberSlot.own_entry, own_source, MetaStepWeights.takes, words, and lane w1027's V37: EnsembleMemberSlot.handed, given_entry, given_unit, with audit w1027a's given_from); V36 (lane w1028: EnsembleMemberSlot.own_blocks, own_at, x_unproven); V35 (lane w1001: EnsembleMemberSlot.batch_seed, bag_kept, pipe_own_codes, pipe_own_classes, step_weights, unscored); V34 (lane w974: EnsembleMemberSlot.kepts); V33 (lane w971: EnsembleMemberSlot.search_from, frozen_read, more_bytes); V32 (lane w941a: EnsembleMemberSlot.search_kept); V31 (lane w931a: EnsembleMemberSlot.fitted_counts, prefit_clone_words, prefit_lent, adopts); V30 (lane w931: EnsembleMemberSlot.more_prefit a list, prefit_plans, prefit_labels, fitted_labels, prefit_label_words, prefit_words, prefit_refusal); V29 (lane w887: EnsembleMemberSlot.pipe_nodes, a Pipeline's resolved steps); V27 (lane w720: EnsembleMemberSlot.scorer_words, a loaded RFECV's scorer); V26 (2026-12-22: MemberPlan gained log_proba_op / _query / _dtype, lane w695b); V25 (2026-12-22: SchemaValue gained the text-column view, lane w663); V24 (audit w550-a7a merge: both V23s at once); V23 (lane w550-a2: EnsembleMemberSlot.rfe_tail, the feature selectors' fitted tail) / (lane w550-a7: EnsembleMemberSlot.more_words, more_codes, more_view, more_fit, more_label_words, THE MORE KINDS); V22 (lane w520-s4a: EnsembleMemberSlot.ada_imp, AdaBoost's feature_importances_); V21 (2026-12-21, the scikit-learn alignment: refit_time_ and the search forwards; layout changed); V20: EnsembleMemberSlot.seed_specs, seed_streams, seed_source, seed_origin (2026-12-16, the seed of every nested fit); V19: EnsembleMemberSlot.seeded (2026-12-16, a RandomStream's seed of every fit); V18: lane w28-compose (EnsembleMemberSlot.pipe_label_values); V17: both V16s at once (lane w24-audit batch_weights + lane w25-pipeline pipe_blocks); V16: lane w24-audit (EnsembleMemberSlot.batch_weights) / lane w25-pipeline (pipe_blocks); V15: lane w22-meta (EnsembleMemberSlot.bag_params, sample_rows, row_iota); V13: the MemberPlan change of lane core-owed-f (MemberCwGiven); V9: the MemberPlan change of lane nested-meta (2026-12-09); V8: audit doors-meta G
 comptime _SlotPtr = MutPointer[EnsembleMemberSlot, MutUntrackedOrigin]
 
@@ -4158,6 +4163,7 @@ def _drop_states(slot: _SlotPtr):
     slot[].notice_owner = List[Int]()
     slot[].notice_words = List[List[Float64]]()
     slot[].notice_cut = -1
+    slot[].notice_refused = False
     slot[].unit_held = List[List[Int32]]()
     slot[].unit_codes = List[List[Int32]]()
     slot[].unit_rows = List[List[Int32]]()
@@ -4215,6 +4221,19 @@ def _drop_states(slot: _SlotPtr):
     # (`_STORE.release`, the whole state swapped out) still clears it.
 
 
+def _drop_refused(slot: _SlotPtr):
+    """`_drop_states` after a fit that refused: everything it made goes but its warnings, which stay to be told (THE
+    WARNINGS OF A REFUSED FIT, above `_refused_kept`). Never raises."""
+    var owner = List[Int]()
+    var words = List[List[Float64]]()
+    swap(owner, slot[].notice_owner)
+    swap(words, slot[].notice_words)
+    _drop_states(slot)
+    swap(owner, slot[].notice_owner)
+    swap(words, slot[].notice_words)
+    slot[].notice_refused = len(slot[].notice_words) > 0
+
+
 # --------------------------------------------------------------- the masks
 
 
@@ -4267,16 +4286,14 @@ def _kind_mask(kind: Int, flag: Bool, masks: List[Int]) -> Int:
     Bagging classifier predict_proba always (their admission requires the
     base's scores), sample weights for Bagging only (the OneVsRest and
     Calibrated fits take none), decision_function for AdaBoost and for a Bagging classifier whose base has one."""
-    var mask = MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_BORROWS_FIT
+    # MEMBER_CAN_NOTICES of every kind: its fit keeps its members' warnings and its own (a bag's bootstrap=False with
+    # sample_weight, a splitter's least class, a calibration's lacking folds, AdaBoost's weights that overflow) in
+    # `notice_words`, exported as MEMBER_BLOCK_NOTICES (`_export`) and rendered by mojolearn_estimator_notice; without the
+    # bit no caller reads them (a vote's, a stack's, a OneVsRest's and a MultiOutput's were kept and never read)
+    var mask = (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_BORROWS_FIT
+                | MEMBER_CAN_NOTICES)
     if _classifier_kind(kind):
         mask |= MEMBER_CAN_CLASSIFIER
-    if _bag_kind(kind) or _ada_kind(kind) or kind == META_CALIBRATED:
-        # lane w17-core (w17-python C3): a bag's fit keeps notices (scikit-learn's bootstrap=False sample_weight
-        # UserWarning, `_bag_fit`), exported as MEMBER_BLOCK_NOTICES (`_export`) and rendered by
-        # mojolearn_estimator_notice; without the bit no adapter read them. A calibration's too: its lacking folds and
-        # the weights its estimator does not take (`_fit_cal`); and an AdaBoost's: its rounds' own, and weights that
-        # overflow
-        mask |= MEMBER_CAN_NOTICES
     if _search_kind(kind):
         # THE SEARCH KIND: what every candidate answers (the refitted best may
         # be any of them); a fit takes no sample weights.
@@ -4447,6 +4464,7 @@ comptime _UNION = (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_PREDICT_PROB
     | MEMBER_GIL_FREE | MEMBER_GIL_DOOR | MEMBER_CAN_SCORE | MEMBER_CAN_MULTI_OUTPUT | MEMBER_CAN_SCOPE
     | MEMBER_CAN_TRANSFORM | MEMBER_READS_Y_GIVEN | MEMBER_CAN_STEPS | MEMBER_CAN_ROW_INDEX
     | MEMBER_CAN_INVERSE_TRANSFORM | MEMBER_CAN_SCORE_SAMPLES
+    | MEMBER_CAN_NOTICES  # (what a meta-estimator around one reads of its fit: core/member_notices.mojo)
     | MEMBER_CAN_PARTIAL_FIT)  # w520-s2: OneVsRest / MultiOutput partial_fit
 
 
@@ -4849,6 +4867,49 @@ def _note_scope(run: MemberSetRun, call: _CallPtr, offered: List[UInt8]):
             call[].weights_pin_kept = 1
 
 
+# THE WARNINGS OF A REFUSED FIT. scikit-learn's meta-estimators fit their members one after another, so a fit that raises
+# has already warned of the members before the one that refused, and of what it found itself (a fold that lacks a class).
+# They stay in `notice_owner` / `notice_words` when a FIT refuses, as they do when it returns: `_fit_run` keeps them over
+# the release of the nested states, MEMBER_BLOCK_NOTICES answers them of a state that is not fitted (so
+# mojolearn_estimator_notice does, and an outer meta-estimator's own refused fit takes them from the state that refused:
+# core/member_set_run.mojo `_member_set_unit`), and the next fit clears them. Refusal paths only: a fit that returns runs
+# none of this.
+
+
+def _refused_kept(slot: _SlotPtr, run: MemberSetRun, last: Int, first: Int, stride: Int):
+    """The notices a refused set kept (`member_set_refused_notices`) become the state's, up to its member `last`. Unit u
+    of the set is the nested member `first` + u, counted modulo `stride` when the set repeats its members (a stack's
+    folds; 0: it does not). Never raises."""
+    for u in range(min(last + 1, len(run.notices))):  # driver-loop: over the members up to the refusal
+        if len(run.notices[u]) > 0:
+            slot[].notice_owner.append(first + (u % stride if stride > 0 else u))
+            slot[].notice_words.append(run.notices[u].copy())
+
+
+def _refused_words(slot: _SlotPtr, words: List[List[Float64]]):
+    """`_refused_kept` for a run that keeps its notices as lists, all of the nested member 0's. Never raises."""
+    for i in range(len(words)):  # driver-loop: over the fits' notices, in fit order
+        slot[].notice_owner.append(0)
+        slot[].notice_words.append(words[i].copy())
+
+
+def _refused_steps(slot: _SlotPtr, owner: List[Int], notices: List[List[Float64]]):
+    """`_refused_words` for a chain, whose run names each notice's step. Never raises."""
+    for i in range(len(owner)):  # small-loop(the steps' fit notices, in fit order)
+        slot[].notice_owner.append(owner[i])
+        slot[].notice_words.append(notices[i].copy())
+
+
+def _fit_units(slot: _SlotPtr, mut run: MemberSetRun, first: Int) raises:
+    """`member_set_fit` of the state's nested members `first`, `first + 1`, ..., their warnings kept when one refuses."""
+    var failed_at = -1
+    try:
+        member_set_fit_at(run, failed_at)
+    except error:
+        _refused_kept(slot, run, failed_at, first, 0)
+        raise error^
+
+
 def _fit_set(mut run: MemberSetRun, call: _CallPtr, stride: Int, hooks: MemberGilHooks = MemberGilHooks()) raises:
     """`member_set_fit` of a nested set. THE GIL HOOKS (wave 7b lane MSE-D; `hooks` held: a public Voting or
     Stacking FIT whose caller holds the GIL, `_gil_of`): the set's worker phase and each GIL_DOOR turn run
@@ -4864,6 +4925,8 @@ def _fit_set(mut run: MemberSetRun, call: _CallPtr, stride: Int, hooks: MemberGi
     try:
         member_set_fit_hooked(run, failed_at, hooks)
     except error:
+        if failed_at >= 0:
+            _refused_kept(_SlotPtr(unsafe_from_address=_held(call[].state)), run, failed_at, 0, stride)
         if failed_at >= 0 and (call[].flags & (MEMBER_X_UNTESTED | MEMBER_Y_UNTESTED)) != 0:
             var text = String(error)
             var member = failed_at % max(stride, 1)
@@ -6343,11 +6406,15 @@ def _fit_stack(slot: _SlotPtr, call: _CallPtr) raises:
         try:
             # THE GIL HOOKS (wave 7b lane MSE-D): the final set's windows, as the door's final member set.
             var final_failed = -1
-            member_set_fit_hooked(last_set, final_failed, _gil_of(slot, call))
+            try:
+                member_set_fit_hooked(last_set, final_failed, _gil_of(slot, call))
+            except error:
+                _refused_kept(slot, last_set, final_failed, bases, 0)
+                raise error^
         finally:
             _stack_taken(last_set, final_offered, call[].params)
     else:
-        member_set_fit(last_set)
+        _fit_units(slot, last_set, bases)
     _keep_states(slot, last_set, bases)
     _ = beside.slot.given()  # read by the final estimator's fit above
 
@@ -6900,6 +6967,7 @@ def _fit_cal[frozen: Bool = False](slot: _SlotPtr, call: _CallPtr) raises:
             var which = String("X") if admitted_entry_nonfinite(words, "X") else (
                 String("y") if admitted_entry_nonfinite(words, "y") else String(""))
             if which.byte_length() > 0:
+                _cal_refused_notices(slot, run, plan, res.scored, k)
                 member_set_run_release(run)
                 raise Error(String(META_NONFINITE) + "0 " + which)
         if first >= 0:
@@ -6907,6 +6975,7 @@ def _fit_cal[frozen: Bool = False](slot: _SlotPtr, call: _CallPtr) raises:
             if (first < plan.folds() and len(plan.fold_classes[first]) == 1
                     and run.plans[first].family == MEMBER_FAMILY_GP and words.endswith("got 1 class")):
                 words += " (only class " + String(Int(plan.fold_classes[first][0])) + " is present)"
+        _cal_refused_notices(slot, run, plan, res.scored, k)
         member_set_run_release(run)
         raise Error(words)
     # The kept pairs: every fold's unit (ensemble), else only the unit over every row.
@@ -7265,7 +7334,7 @@ def _fit_bag_warm(slot: _SlotPtr, call: _CallPtr) raises:
         _fit_routes[False](slot, call)
     except error:
         if slot[].bag_kept.held:
-            _drop_states(slot)  # (what the refused fit made; the kept members are in `bag_kept`)
+            _drop_refused(slot)  # (what the refused fit made; the kept members are in `bag_kept`)
             _bag_swap(slot)
             slot[].bag_kept = BagKept()
             _nested_outputs(slot)
@@ -7617,7 +7686,7 @@ def _fit_bag(slot: _SlotPtr, call: _CallPtr) raises:
     # `fit_loop_` (lane p3-e0b; the public door's bag loop record, bindings/trees_public_boost_door.mojo:729-858):
     # two host clock reads around the members' one set fit, the iterations the members it fitted. Measurement only
     var loop_start = fit_loop_start()
-    member_set_fit(run)
+    _fit_units(slot, run, first)
     var loop = fit_loop_stop(loop_start, count)
     slot[].loop_words = [Float64(loop.iterations), loop.milliseconds()]
     slot[].states = List[Int](length=count, fill=0)
@@ -7693,6 +7762,7 @@ def _forest_grown(slot: _SlotPtr, call: _CallPtr, var plan: MemberPlan, k: Int, 
         _ = member_call(plan.member, MEMBER_OP_FIT, made)
         member_step_notices(plan, made.state, 0, slot[].notice_owner, slot[].notice_words)
     except error:
+        member_step_notices(plan, made.state, 0, slot[].notice_owner, slot[].notice_words)  # (a refused fit's too)
         member_free(plan, made)
         raise error^
     _free_unit(slot[].bag_kept.plans[0], slot[].bag_kept.states[0])
@@ -7745,7 +7815,7 @@ def _fit_bag_batched(slot: _SlotPtr, call: _CallPtr, k: Int, n_rows: Int, bootst
     else:
         var run = _set_of(slot, member_x_word(call[].x), n, call[].x.cols, MEMBER_I32 if k > 0 else MEMBER_F32)
         _add(slot, run, 0, k, call[].y.data, cw, 0, 0)
-        member_set_fit(run)
+        _fit_units(slot, run, 0)
         slot[].states = List[Int](length=1, fill=0)
         _keep_states(slot, run, 0)
         member_set_run_release(run)
@@ -8289,6 +8359,8 @@ def _fit_ada(slot: _SlotPtr, call: _CallPtr) raises:
         seam_ada_fit_run(Int(Pointer(to=plan)), Int(Pointer(to=result)))
         _ = plan.n  # the run read and rescaled the plan through its address
     except error:
+        if len(result.notices) > 0:  # (the rounds before the one that refused)
+            _refused_words(slot, [result.notices.copy()])
         if staged:
             xf_unstage_input(entry_ref_gil_free(base.route.entry))
         # a refused or failed run drops the session and the column-major X too (audit p3-e1b 5', applied by lane
@@ -8983,6 +9055,34 @@ def _kept_into(slot: _SlotPtr, k: Int, mut plan: MselSearchPlan):
             plan.kept.append(Int32(slot[].search_kept[1 + c]))
 
 
+def _refused_search(slot: _SlotPtr, mut warned: MselSearchResult):
+    """A refused search's warnings become the state's, with the failed scores' words they name. Never raises."""
+    _refused_words(slot, warned.notices)
+    slot[].search_fit_failed = List[String]()
+    swap(slot[].search_score_failed, warned.score_failed)
+
+
+def _run_search(slot: _SlotPtr, plan: MselSearchPlan) raises -> MselSearchResult:
+    """The search RUN of the state's fit, its warnings kept when it refuses."""
+    var warned = MselSearchResult()
+    try:
+        return msel_search_run_told(plan, warned)
+    except error:
+        _refused_search(slot, warned)
+        raise error^
+
+
+def _run_halving(slot: _SlotPtr, mut plan: MselSearchPlan, at: Int, held: Int, none: Bool, mut best_slot: Int,
+                 mut tail: List[Float64]) raises -> MselSearchResult:
+    """`_run_search` of a halving search (model_selection/msel_halving_run.mojo `msel_halving_run`)."""
+    var warned = MselSearchResult()
+    try:
+        return msel_halving_run(plan, slot[].words, at, slot[].split.route, held, none, best_slot, tail, warned)
+    except error:
+        _refused_search(slot, warned)
+        raise error^
+
+
 def _fit_search_body(slot: _SlotPtr, call: _CallPtr) raises:
     """THE SEARCH KIND's fit (`_BaseSearch.fit` over native member units):
     core/msel_search_run.mojo `msel_search_run` over the entry's candidates;
@@ -9339,10 +9439,9 @@ def _fit_search_body(slot: _SlotPtr, call: _CallPtr) raises:
                 var of_each = _class_counts(plan.y, plan.rows, plan.classes, 0, plan.rows)
                 for c in range(len(of_each)):  # small-loop(the classes)
                     labels_held += 1 if of_each[c] > 0 else 0
-        res = msel_halving_run(plan, slot[].words, at, slot[].split.route, labels_held, unlabelled, halving_slot,
-                               halving_words)
+        res = _run_halving(slot, plan, at, labels_held, unlabelled, halving_slot, halving_words)
     else:
-        res = msel_search_run(plan)
+        res = _run_search(slot, plan)
     slot[].search_fit_failed = res.fit_failed.copy()  # lane w3f3-b: the PACK's warnings
     slot[].search_score_failed = res.score_failed.copy()
     # THE CV TOOLS: the kept unit states are the slot's from here (freed by
@@ -10500,7 +10599,7 @@ def _rfe_mask(slot: _SlotPtr) -> Int:
     owns its rows (`rfe_fit_run`)."""
     # lane w520-s5a: inverse_transform is SelectorMixin's, so every fitted RFE answers it (`_call_rfe`)
     var mask = (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_TRANSFORM | MEMBER_CAN_INVERSE_TRANSFORM
-                | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT)
+                | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_CAN_NOTICES)
     if slot[].kind == META_RFE_CLASSIFIER:
         mask |= MEMBER_CAN_CLASSIFIER
     var base = slot[].base_masks[0] if len(slot[].base_masks) > 0 else 0
@@ -10509,7 +10608,7 @@ def _rfe_mask(slot: _SlotPtr) -> Int:
         # lane w550-a2: SelectFromModel and SequentialFeatureSelector are transformers only (scikit-learn's have no
         # predict, predict_proba, decision_function or score); get_support is the PREDICT family query (`_call_rfe`)
         var only = (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_TRANSFORM | MEMBER_CAN_INVERSE_TRANSFORM
-                    | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT)
+                    | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_CAN_NOTICES)
         if slot[].kind == META_RFE_CLASSIFIER:
             only |= MEMBER_CAN_CLASSIFIER
         if mode == RFE_MODE_FROM_MODEL:
@@ -10586,8 +10685,7 @@ def _fit_rfe(slot: _SlotPtr, call: _CallPtr) raises:
     # nothing: its count is every column (no round; its seeds are the one fit's).
     var nsel = d if mode == RFE_MODE_FROM_MODEL else _rfe_selected(slot[].words, d)
     # (X's address, or the word of the hand-off slot it is in: `_fit_slot_bit`, audit w1042a)
-    var res = _rfe_run(slot, call, member_x_word(call[].x), call[].x.rows, call[].y.data, call[].weights.data
-                       if call[].weights.given() else 0, nsel, 0, 0, True)
+    var res = _rfe_run_whole(slot, call, call[].weights.data if call[].weights.given() else 0, nsel)
     _rfe_keep(slot, res, call[].classes if classifier else 0)
     if mode == RFE_MODE_FROM_MODEL:
         slot[].rfe_tail = [res.threshold]
@@ -10608,15 +10706,26 @@ def _rfe_keep(slot: _SlotPtr, res: RfeFitResult, classes: Int):
     slot[].rfe_columns = res.columns.copy()
 
 
+def _rfe_run_whole(slot: _SlotPtr, call: _CallPtr, weights: Int, nsel: Int) raises -> RfeFitResult:
+    """`_rfe_run` over every row of the call's own X; the warnings of a refused one become the state's."""
+    var told = List[List[Float64]]()
+    try:
+        return _rfe_run(slot, call, member_x_word(call[].x), call[].x.rows, call[].y.data, weights, nsel, 0, 0, True, told)
+    except error:
+        _refused_words(slot, told)
+        raise error^
+
+
 def _rfe_run(slot: _SlotPtr, call: _CallPtr, x: Int, n: Int, y: Int, weights: Int, nsel: Int, step_score_at: Int,
-             step_context: Int, full: Bool) raises -> RfeFitResult:
+             step_context: Int, full: Bool, mut told: List[List[Float64]]) raises -> RfeFitResult:
     """THE RFE RUN of one fit of this state (the body `_fit_rfe` held, lane w550-a2 split it out unchanged so RFECV runs
     it per fold and at its chosen count): the rounds' member plan (classes, class_weight table), the run's plan over
     the n x d float32 rows at `x`, the targets at `y` and the sample weights at `weights` (0: none), `nsel` kept columns,
     every fit option, extra input and seed as before; `step_score_at` / `step_context`: RFECV's step score
     (x_prep/rfe_fit_words.mojo `RfeStepScore`; 0: none), called by each round on its fitted state. `full`: `x` is the
     call's own X (its groups, pairs and resident scope go with it; a fold's rows take none of them). Returns the run's
-    result; the caller owns its states."""
+    result; the caller owns its states. When it refuses, `told` holds the warnings of its fits up to the refusal (RFECV
+    runs several of these at once, so each caller keeps its own)."""
     var classifier = slot[].kind == META_RFE_CLASSIFIER
     var d = call[].x.cols
     var words = slot[].words.copy()
@@ -10769,7 +10878,11 @@ def _rfe_run(slot: _SlotPtr, call: _CallPtr, x: Int, n: Int, y: Int, weights: In
     # lane seams (2026-12-10): the RUN through the prep stack's seam (x_prep/seam_select_run.mojo: the direct call in
     # the single library, one prep-unit call in a split build), once per RFE fit; the plan and the result by address
     var res = RfeFitResult()
-    seam_rfe_fit_run(Int(Pointer(to=plan)), Int(Pointer(to=res)))
+    try:
+        seam_rfe_fit_run(Int(Pointer(to=plan)), Int(Pointer(to=res)))
+    except error:
+        swap(told, res.notices)
+        raise error^
     _ = plan.n  # read by the run through its address: alive past it
     _ = len(merged)  # lent to every round's fit by address (lane nested-meta): alive past the run
     return res^
@@ -10894,9 +11007,11 @@ def _fit_rfecv(slot: _SlotPtr, call: _CallPtr) raises:
         var errors = List[String](capacity=max(folds, 1))
         for _ in range(folds):  # driver-loop: over the folds (their error slots)
             errors.append(String(""))
+        var fold_notices = List[List[List[Float64]]](length=max(folds, 1), fill=List[List[Float64]]())
         var job = _RfecvFolds(Int(slot), Int(call), Int(cslot), Int(columns.unsafe_ptr()), Int(tr_at.unsafe_ptr()),
                               Int(tr_n.unsafe_ptr()), Int(te_at.unsafe_ptr()), Int(te_n.unsafe_ptr()), nsel, weights,
-                              k, Int(scores.unsafe_ptr()), Int(supports.unsafe_ptr()), Int(errors.unsafe_ptr()))
+                              k, Int(scores.unsafe_ptr()), Int(supports.unsafe_ptr()), Int(errors.unsafe_ptr()),
+                              Int(fold_notices.unsafe_ptr()))
         var job_at = Int(Pointer(to=job))
         # THE WORKERS (module note above): the member set's rule over the folds' estimator units
         var probe = _set_of(slot, member_x_word(call[].x), n, d, call[].y.dtype)
@@ -10930,7 +11045,8 @@ def _fit_rfecv(slot: _SlotPtr, call: _CallPtr) raises:
         _ = len(te_at)
         _ = len(te_n)
         _ = len(fold_rows)  # the int cv's sides are views of these words
-        for f in range(folds):  # driver-loop: over the folds, for the first failure in fold order
+        for f in range(folds):  # driver-loop: over the folds (their warnings), for the first failure in fold order
+            _refused_words(slot, fold_notices[f])
             if errors[f].byte_length() > 0:
                 raise Error(errors[f].copy())
         if folds > 0:
@@ -10955,7 +11071,7 @@ def _fit_rfecv(slot: _SlotPtr, call: _CallPtr) raises:
             best_sum = total
         p -= 1
     var count = counts[best] if best >= 0 else nsel
-    var final_res = _rfe_run(slot, call, member_x_word(call[].x), n, call[].y.data, weights, count, 0, 0, True)
+    var final_res = _rfe_run_whole(slot, call, weights, count)
     _rfe_keep(slot, final_res, k)
     slot[].rfe_tail = _rfecv_tail(scores, counts, supports, d)
 
@@ -10980,10 +11096,12 @@ struct _RfecvFolds(Movable):
     var scores_at: Int
     var supports_at: Int
     var errors_at: Int
+    var notices_at: Int  # per fold, its fits' warnings (a refused fold's up to its refusal)
     var first: Int
 
     def __init__(out self, slot: Int, call: Int, carrier: Int, columns_at: Int, tr_at: Int, tr_n: Int, te_at: Int,
-                 te_n: Int, nsel: Int, weights: Int, k: Int, scores_at: Int, supports_at: Int, errors_at: Int):
+                 te_n: Int, nsel: Int, weights: Int, k: Int, scores_at: Int, supports_at: Int, errors_at: Int,
+                 notices_at: Int):
         self.slot = slot
         self.call = call
         self.carrier = carrier
@@ -10998,6 +11116,7 @@ struct _RfecvFolds(Movable):
         self.scores_at = scores_at
         self.supports_at = supports_at
         self.errors_at = errors_at
+        self.notices_at = notices_at
         self.first = 0
 
 
@@ -11048,9 +11167,11 @@ def _rfecv_fold(job_at: Int, f: Int) raises:
     var step = _RfecvStep(job[].slot, job[].carrier, te_slot.word() if there else call[].x.data, n, d, te, n_te,
                           Int(y_te.unsafe_ptr()), job[].k, slot[].base_masks[0], Int(every_te.unsafe_ptr()))
     var step_score: RfeStepScore = _rfecv_step_score
+    ref told = MutPointer[List[List[Float64]], MutUntrackedOrigin](unsafe_from_address=job[].notices_at)[unsafe_offset=f]
     var res = _rfe_run(slot, call, tr_slot.word() if there else Int(x_tr.unsafe_ptr()), n_tr, Int(y_tr.unsafe_ptr()),
                        Int(w_tr.unsafe_ptr()) if job[].weights != 0 else 0, job[].nsel,
-                       Int(Pointer(to=step_score)), Int(Pointer(to=step)), False)
+                       Int(Pointer(to=step_score)), Int(Pointer(to=step)), False, told)
+    swap(told, res.notices)
     var fold_scores = res.step_scores.copy()
     var fold_support = res.step_columns.copy()
     try:
@@ -11266,12 +11387,13 @@ def _fit_sequential(slot: _SlotPtr, call: _CallPtr) raises:
             run.add(p^, call[].y.data, 0, 0, 0, Int(col_sets[c].unsafe_ptr()), len(col_sets[c]),
                     UInt8(1) if (cmask & MEMBER_CAN_TEST_ROWS) != 0 else UInt8(0),
                     UInt8(1) if (cmask & MEMBER_BORROWS_FIT) != 0 else UInt8(0), _set_word(cmask))
-        member_set_fit(run)  # a failing unit releases every state and raises its words (member order)
+        _fit_units(slot, run, 0)  # a failing unit releases every state and raises its words (member order)
         var best_j = -1
         var best_s = Float64(0)
         try:
             for c in range(len(candidates)):  # driver-loop: over the step's candidates, in feature order
                 # best_score_: the one candidate's mean test score (cross_val_score(...).mean())
+                member_step_notices(run.plans[c], run.states[c], 0, slot[].notice_owner, slot[].notice_words)
                 var s = _SlotPtr(unsafe_from_address=_held(run.states[c]))[].search_words[2]
                 if best_j < 0 or s > best_s:
                     best_j = candidates[c]
@@ -11797,6 +11919,15 @@ def _pipe_step_weights(slot: _SlotPtr, rows: Int, mut made: PipeFit) raises:
         made.step_weights[i] = slot[].step_weights.column_copy(j)
 
 
+def _fit_steps(slot: _SlotPtr, plans: List[MemberPlan], call: _CallPtr, classifier: Bool, mut made: PipeFit) raises:
+    """`pipe_fit` of the state's steps, their warnings kept when one refuses."""
+    try:
+        pipe_fit(slot[].pipe_nodes, plans, call[], classifier, made)
+    except error:
+        _refused_steps(slot, made.owner, made.notices)
+        raise error^
+
+
 def _fit_pipe(slot: _SlotPtr, call: _CallPtr) raises:
     """Pipeline.fit (ensemble/meta_pipeline_run.mojo `pipe_fit`, its module note): each classifier step's plan takes
     the fit's class count (its later calls read it from the plan, `member_call_of`), then the steps are fitted in
@@ -11906,10 +12037,10 @@ def _fit_pipe(slot: _SlotPtr, call: _CallPtr) raises:
                 if (slot[].step_weights.takes[j] == STEP_TAKES_OPTIONS
                         and slot[].step_weights.at_step(j, slot[].pipe_nodes.chain.steps[i].step)):
                     _option_words_over(seeded[slot[].pipe_nodes.chain.steps[i].plan], slot[].step_weights.words[j])
-        pipe_fit(slot[].pipe_nodes, seeded, call[], classifier, made)
+        _fit_steps(slot, seeded, call, classifier, made)
         _ = len(seeded)  # read by the steps' fits by address (their option words)
     else:
-        pipe_fit(slot[].pipe_nodes, slot[].plans, call[], classifier, made)
+        _fit_steps(slot, slot[].plans, call, classifier, made)
     _ = len(held_codes)  # read by the steps' fits through those words
     _ = len(held_numbers)
     swap(slot[].states, made.states)
@@ -12085,6 +12216,7 @@ def _fit_entry_apart(slot: _SlotPtr, call: _CallPtr, code: Int, whole: Bool, col
         else:
             _ = member_call(plan.member, MEMBER_OP_FIT, fit)
     except error:
+        member_step_notices(plan, fit.state, code, slot[].notice_owner, slot[].notice_words)  # (a refused fit's too)
         member_nonfinite_named(String(error), code)
         raise error^
     _ = part.given()  # read by the fit above: no fit keeps a slot it is handed
@@ -12794,11 +12926,16 @@ def _fit_ttr(slot: _SlotPtr, call: _CallPtr) raises:
         try:
             ttr_fit(seeded, slot[].words, call[], made)
         except error:
+            _refused_steps(slot, made.owner, made.notices)
             member_nonfinite_named(String(error), 0)
             raise error^
         _ = len(seeded)  # read by the fits by address (their option words)
     else:
-        ttr_fit(slot[].plans, slot[].words, call[], made)
+        try:
+            ttr_fit(slot[].plans, slot[].words, call[], made)
+        except error:
+            _refused_steps(slot, made.owner, made.notices)
+            raise error^
     swap(slot[].states, made.states)
     var targets = List[Float32]()
     swap(targets, made.targets)
@@ -15329,7 +15466,7 @@ def _fit_stack_prefit(slot: _SlotPtr, call: _CallPtr) raises:
         last_x = _stack_last(slot, call, beside, x, n, d, width)
     var last_set = _set_of(slot, last_x, n, width, y_dtype)
     _add(slot, last_set, bases, k, call[].y.data, call[].weights.data if call[].weights.given() else 0, 0, 0)
-    member_set_fit(last_set)
+    _fit_units(slot, last_set, bases)
     _keep_states(slot, last_set, bases)
     _ = beside.slot.given()  # read by the final estimator's fit above
 
@@ -16609,7 +16746,7 @@ def _fit_run[adopted: Bool](slot: _SlotPtr, call: _CallPtr) raises:
     except error:
         slot[].fit_y = 0
         slot[].fit_given = 0
-        _drop_states(slot)
+        _drop_refused(slot)
         if member_slot_asked(unmade) and call[].dst.data >= 0:
             # (audit w1042a: a Pipeline's own answer, left in a slot before a later part of this fit refused: the caller of
             # a fit that raises is given none, core/member_abi.mojo MEMBER_FIT_OUTPUT_SLOT)
@@ -18108,6 +18245,12 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         # rows 0 when there are none, as every member answers. A read never hands them over (the PACK's
         # `meta_state_notices` does)
         slot[].notice_flat = List[Float64]()
+        if call[].flags == META_EXPORT_REFUSED:
+            if not slot[].notice_refused:
+                call[].dst = MemberMatrix(0, 0, 3, MEMBER_F64)
+                call[].block = block
+                return
+            slot[].notice_refused = False
         for i in range(len(slot[].notice_words)):  # small-loop(the fit's notices: a few triples)
             for j in range(len(slot[].notice_words[i])):  # small-loop(one notice's words)
                 slot[].notice_flat.append(slot[].notice_words[i][j])
@@ -19075,6 +19218,26 @@ def _cal_lacking(plan: CalFitPlan, upto: Int, k: Int, mut out: List[List[Float64
             out.append(words^)
 
 
+def _cal_refused_notices(slot: _SlotPtr, mut run: MemberSetRun, plan: CalFitPlan, scored: Int, k: Int):
+    """A refused calibration's warnings, kept as a fit's are: the fit notices of the folds' units up to the one that
+    refused (`plan.failed_fold`, or the fold being `scored`), then, with ensemble=False, THE LACKING FOLDS that
+    cross_val_predict had scored by then: a fold warns once its scores are taken and before they are placed, so the fold
+    whose placement refused has warned and one whose fit or scoring call refused has not. The refusal path only; the
+    states are read before the caller releases them. Never raises."""
+    var last = plan.failed_fold if plan.failed_fold >= 0 else scored
+    if last < 0:
+        return
+    member_set_refused_notices(run, last)  # (those of a set already released are kept: its states are 0)
+    _refused_kept(slot, run, last, 0, 1)
+    if plan.ensemble:
+        return
+    var lacking = List[List[Float64]]()
+    _cal_lacking(plan, last + 1 if plan.failed_scoring else last, k, lacking)
+    for i in range(len(lacking)):  # small-loop(one notice per lacking fold)
+        slot[].notice_owner.append(0)
+        slot[].notice_words.append(lacking[i].copy())
+
+
 def meta_state_notices(state: Int, mut owners: List[Int], mut words: List[List[Float64]]) raises:
     """PACK: the nested fit notices of a META state, in fit order (each with
     the nested member it belongs to), handed over once."""
@@ -19083,6 +19246,11 @@ def meta_state_notices(state: Int, mut owners: List[Int], mut words: List[List[F
     words = slot[].notice_words.copy()
     slot[].notice_owner = List[Int]()
     slot[].notice_words = List[List[Float64]]()
+
+
+def meta_state_candidates(state: Int) raises -> Int:
+    """How many candidates a search state was made with. Once per read of a refused search's warnings."""
+    return len(_SlotPtr(unsafe_from_address=_held(state))[].base_plans)
 
 
 def meta_state_notice_cut(state: Int) raises -> Int:
@@ -19827,7 +19995,7 @@ def _operate(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
 # `ensemble_member_v2`, and a nested META cloned in such a unit runs that unit's copy. That is safe because every piece
 # of process state this member and its callees touch is a NAMED SharedSlot (core/shared_slot.mojo: one value per name
 # per process, whichever image asks; a layout mismatch aborts, never reinterprets): the state store `_STORE`
-# (MojolearnEnsembleMemberStoreV44) and plan store `_PLANS` (MojolearnEnsembleMemberPlanStoreV21) here, the member state
+# (MojolearnEnsembleMemberStoreV45) and plan store `_PLANS` (MojolearnEnsembleMemberPlanStoreV21) here, the member state
 # table (MojolearnMemberStateTableV31), the split spec store (MojolearnMselSplitSpecStoreV3), the arena stores, the entry
 # tables, the label-weights API, the trees glue's per-section address (MojolearnSplitTreesGlueV1). The tree holds no
 # `_Global` outside core/shared_slot.mojo and no other global mechanism; nothing compares a state's entry with this
