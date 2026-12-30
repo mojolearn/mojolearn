@@ -18,12 +18,22 @@ struct RuleAgain(Movable):
     var members: String
     var names: List[String]
     var values: List[Int]
+    #: by value, whether the call gave it for a SETTING ({"@value": i}: a diffusivity; lane w1187), and it is handed on as one
+    var settings: List[Bool]
 
     def __init__(out self):
         self.fine = True
         self.members = String("")
         self.names = List[String]()
         self.values = List[Int]()
+        self.settings = List[Bool]()
+
+    def value(self, name: String) -> Int:
+        """The value that goes by `name`, -1 where the call gave no tensor for it."""
+        for k in range(len(self.names)):  # small-loop(the call's tensors)
+            if self.names[k] == name:
+                return self.values[k]
+        return -1
 
 
 def rule_again(mut r: RuleBuild, doc: JsonDoc, root: Int, without: List[String]) raises -> RuleAgain:
@@ -36,12 +46,14 @@ def rule_again(mut r: RuleBuild, doc: JsonDoc, root: Int, without: List[String])
         var node = doc.kids[root][k]
         if name == "device" or name in without:
             continue
-        if json_member(doc, node, "@input") >= 0:
+        var setting = json_member(doc, node, "@value") >= 0
+        if setting or json_member(doc, node, "@input") >= 0:
             if json_count(doc, node) != 1:
                 g.fine = False
                 return g^
             g.names.append(name^)
-            g.values.append(r.keep_input(json_number_int(doc, json_member(doc, node, "@input"))))
+            g.values.append(r.keep_input(json_number_int(doc, json_member(doc, node, "@value" if setting else "@input"))))
+            g.settings.append(setting)
             continue
         var bytes = List[UInt8]()
         json_write(doc, node, bytes)
@@ -58,6 +70,9 @@ def rule_run_again(mut p: RuleProgram, name: String, again: RuleAgain, fields: L
         members += (String(", ") if k > 0 else String("")) + rule_mark(field_names[k], len(args))
         args.append(fields[k])
     for k in range(len(again.values)):  # small-loop(a system's arrays: at most five)
-        members += String(", ") + rule_mark(again.names[k], len(args))
+        if again.settings[k]:
+            members += String(", \"") + again.names[k] + "\": {\"@value\": " + String(len(args)) + "}"
+        else:
+            members += String(", ") + rule_mark(again.names[k], len(args))
         args.append(again.values[k])
     return p.call(name, args, members + again.members + extra, dims)

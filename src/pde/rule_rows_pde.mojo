@@ -11,7 +11,7 @@ the single library calls it from autograd/rule_rows.mojo.
 CARE: as the door's note says of each operation. State: none. Unsafe memory operations: none."""
 from autograd.function_rule_kit import RuleBuild, RuleCall
 from autograd.function_rule_state import RuleStatement, stated_reads_all
-from autograd.rule_door import RuleAsk, RuleMade
+from autograd.rule_door import RuleAsk, RuleMade, RULE_T_VALUES
 from autograd.rule_family import RuleFamily, rule_rows_of
 from pde.rules_field_steps import PDE_FIELDS_FIRST, pde_fields_find, pde_fields_state, pde_fields_words
 from pde.rules_linear_steps import FN_RULE_STEPS, fn_steps_find, fn_steps_rule, fn_steps_words
@@ -30,6 +30,12 @@ struct PdeRules(RuleFamily):
     @staticmethod
     def words(name: String) raises -> String:
         return fn_steps_words(name) + pde_fields_words(name)
+
+    @staticmethod
+    def traits(rule: Int) -> Int:
+        # a coefficient given as a tensor (a diffusivity, a speed, a velocity, a viscosity, grav, bc_value) is an array of the
+        # rule's own under its name (lane w1187)
+        return RULE_T_VALUES
 
     @staticmethod
     def written(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String, extent: Int) raises -> Bool:

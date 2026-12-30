@@ -18,7 +18,7 @@ from autograd/rule_rows.mojo.
 CARE: as the door's note says of each operation. State: none. Unsafe memory operations: none."""
 from autograd.function_rule_kit import RuleBuild, RuleCall, rule_constants_of
 from autograd.function_rule_state import RuleStatement, stated_reads_all
-from autograd.rule_door import RuleAsk, RuleMade
+from autograd.rule_door import RuleAsk, RuleMade, RULE_T_VALUES
 from autograd.rule_family import RuleFamily, rule_rows_of
 from image.rules_fields import FIELDS_FIRST, fields_find, fields_state, fields_words
 from image.rules_ndimage import (
@@ -63,6 +63,11 @@ struct ImageRules(RuleFamily):
         # (each name has words in one of the six only)
         return (fn_windows_words(name) + fn_ndimage_words(name) + fields_words(name) + neuralops_words(name)
                 + patches_words(name) + pixels_words(name))
+
+    @staticmethod
+    def traits(rule: Int) -> Int:
+        # (lane w1187: deeponet's bias, a trained number, may be a tensor)
+        return RULE_T_VALUES if rule == NEURALOPS_DEEPONET else 0
 
     @staticmethod
     def inlines(rule: Int) -> Bool:
