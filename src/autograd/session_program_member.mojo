@@ -44,6 +44,7 @@ from autograd.program_io import ProgramInput, HostArray
 from autograd.program_optimize import program_optimize
 from autograd.program_save import program_save_verified
 from autograd.program_tools import program_op_name
+from autograd.op_declared import op_family, op_family_name  # lane w1122: what an operation declares (inspect's rows)
 from autograd.program_training_checkpoint import program_training_save_at  # lane driver-gaps
 from autograd.rankn import ShapeN
 from autograd.session_op_admit import SessionArgs, SessionArrays, SessionSink
@@ -704,6 +705,8 @@ def _program_method[E: Exec & Movable & Deinitable, KIND: Int](
             json_put(doc, row, "value", json_add_int(doc, p.n_in + k))
             json_put(doc, row, "op", json_add_string(doc, program_op_name(p.code[k])))
             json_put(doc, row, "code", json_add_int(doc, p.code[k]))
+            # lane w1122: the family that owns the operation, as the planner reads it (autograd/op_declared.mojo)
+            json_put(doc, row, "family", json_add_string(doc, op_family_name(op_family(p.code[k]))))
             var args = json_add_array(doc)
             for j in range(p.a_at[k], p.a_at[k + 1]):  # driver-loop: over input refs
                 json_push(doc, args, json_add_int(doc, p.args[j]))

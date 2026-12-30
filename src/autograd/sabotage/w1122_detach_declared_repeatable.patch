@@ -1,0 +1,12 @@
+diff --git a/autograd/op_declared.mojo b/autograd/op_declared.mojo
+--- a/autograd/op_declared.mojo
++++ b/autograd/op_declared.mojo
+@@ -92,7 +92,7 @@
+     # (the set autograd/program_tools.mojo `_cse_safe` held, lane GRAPH_STRUCTURAL_20261020: the session's own tensor
+     # operations, less the two that draw, 21 dropout and 23 randperm, the two whose output's storage is their meaning,
+     # 29 detach and 31 copy, and the reserved code 47)
+-    if code > 0 and code <= OPD_TENSOR_LAST and code != 21 and code != 23 and code != 29 and code != 31 and code != 47:
++    if code > 0 and code <= OPD_TENSOR_LAST and code != 21 and code != 23 and code != 31 and code != 47:  # SABOTAGE w1122-detach-declared-repeatable (lane w1122): detach declares what it is not
+         word |= OPD_REPEATABLE
+     if code == OPC_RESHAPE or code == OPC_RESHAPE_N:
+         word |= OPD_SHAPE_WORDS

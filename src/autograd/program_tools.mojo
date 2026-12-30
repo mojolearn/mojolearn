@@ -390,11 +390,10 @@ def program_op_name(code: Int) -> String:
     return "op_" + String(code)
 
 
-def _cse_safe(code: Int) -> Bool:
-    # Random streams and copy/detach alias semantics are excluded. This is
-    # inference-only: sharing nodes during training changes gradient sums.
-    return (code > 0 and code <= 76 and code != 21 and code != 23
-            and code != 29 and code != 31 and code != 47)
+# (Deleted, lane w1122: `_cse_safe`, a range test of the operation codes. Which operations may be shared when two nodes
+# are the same is what the operation DECLARES: autograd/op_declared.mojo OPD_REPEATABLE, the same set, which
+# autograd/program_optimize.mojo `_duplicates` reads. Sharing is inference-only: sharing nodes during training changes
+# gradient sums.)
 
 
 def _same_node(p: OpsProgram, k: Int, q: OpsProgram, j: Int, args: List[Int]) -> Bool:

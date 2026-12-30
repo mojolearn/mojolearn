@@ -1,9 +1,20 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Opt-in graph metadata passes. No element arithmetic or storage ownership edits.
+#
+# Lane w1122 (2026-12-30): THE PASSES READ WHAT AN OPERATION DECLARES (autograd/op_declared.mojo: its properties, by
+# name), and its recorded argument words. They named operations by bare numbers (6, 13, 14, 33, 34, 71) and asked a
+# range test of the codes (autograd/program_tools.mojo `_cse_safe`, deleted); the sets are the same ones, so every
+# rewrite is the one it was. No pass depends on the vendor, the hardware or a tensor's size beyond the cost rule each
+# states, so every library makes the same rewrite of the same program (AGENTS.md "Where Mojolearn meets other
+# frameworks", its last bullet).
 from autograd.program import OpsProgram
 from autograd.rankn import RN_MAX_COUNT, RN_MAX_RANK
-from autograd.program_tools import _same_node, _cse_safe
+from autograd.program_tools import _same_node
+from autograd.op_declared import (
+    op_declares, OPD_REPEATABLE, OPD_SHAPE_WORDS, OPD_EXPANDS, OPD_WORD_MAP, OPC_TRANSPOSE, OPC_RESHAPE,
+    OPC_RESHAPE_N, OPC_PERMUTE,
+)
 
 
 def _header(p: OpsProgram) -> OpsProgram:
@@ -82,12 +93,14 @@ struct ProgramOptimization(Movable):
 def _reshape_count(p: OpsProgram, k: Int) -> Int:
     # Only fully explicit positive dimensions. -1, flatten, squeeze and
     # unsqueeze keep their original runtime validation and are not folded.
+    if (op_declares(p.code[k]) & OPD_SHAPE_WORDS) == 0:
+        return 0
     var at = p.i_at[k]
     var end = p.i_at[k + 1]
-    if p.code[k] == 14:
+    if p.code[k] == OPC_RESHAPE:  # its words: rows, cols
         if end - at != 2:
             return 0
-    elif p.code[k] == 33:
+    elif p.code[k] == OPC_RESHAPE_N:  # its words: a mode (0: explicit dims), then the dims
         if end - at < 2 or end - at > 9 or p.ints[at] != 0:
             return 0
         at += 1
@@ -110,7 +123,7 @@ def _permutation(p: OpsProgram, k: Int) -> List[Int]:
     var out = List[Int]()
     var at = p.i_at[k]
     var rank = p.i_at[k + 1] - at - 1
-    if p.code[k] != 34 or rank < 1 or rank > 8:
+    if p.code[k] != OPC_PERMUTE or rank < 1 or rank > 8:
         return out^
     if p.ints[at] != 0 or p.a_at[k + 1] - p.a_at[k] != 1 or p.f_at[k + 1] != p.f_at[k]:
         return out^
@@ -132,10 +145,10 @@ def _swap_axes(p: OpsProgram, k: Int) -> List[Int]:
         return out^
     var at = p.i_at[k]
     var n = p.i_at[k + 1] - at
-    if p.code[k] == 13 and n == 0:
+    if p.code[k] == OPC_TRANSPOSE and n == 0:
         out.append(-2)
         out.append(-1)
-    elif p.code[k] == 34 and n == 3 and p.ints[at] == 1:
+    elif p.code[k] == OPC_PERMUTE and n == 3 and p.ints[at] == 1:
         # Larger magnitudes are invalid for every supported rank. Preserve
         # the original refusal instead of negating arbitrary signed words.
         if p.ints[at + 1] < -8 or p.ints[at + 1] > 7 or p.ints[at + 2] < -8 or p.ints[at + 2] > 7:
@@ -187,7 +200,7 @@ def _views(mut plan: ProgramOptimization, mut removable: List[Bool], reshape: Bo
                 elif len(inner) > 0 and len(outer) == 0:
                     outer = _swap_permutation(p, k, len(inner))
                 if len(outer) > 0 and len(outer) == len(inner):
-                    code = 34
+                    code = OPC_PERMUTE
                     ints.clear()
                     ints.append(0)
                     for axis in range(len(outer)):  # driver-loop: over explicit permutation axes
@@ -208,7 +221,7 @@ def _views(mut plan: ProgramOptimization, mut removable: List[Bool], reshape: Bo
                             var need_a = a[0] + 1 if a[0] >= 0 else -a[0]
                             var need_b = a[1] + 1 if a[1] >= 0 else -a[1]
                             var guard = a[0] if need_a >= need_b else a[1]
-                            code = 34
+                            code = OPC_PERMUTE
                             ints.clear()
                             ints.append(1)
                             ints.append(guard)
@@ -274,7 +287,7 @@ def _duplicates(mut plan: ProgramOptimization):
             if args[i] >= 0:
                 args[i] = refs[args[i]]
         var found = -1
-        if _cse_safe(p.code[k]):
+        if (op_declares(p.code[k]) & OPD_REPEATABLE) != 0:
             for j in range(q.n_nodes()):  # driver-loop: over earlier nodes, same attribute words
                 if _same_node(p, k, q, j, args):
                     found = j
@@ -308,14 +321,15 @@ def _fixed_shape(p: OpsProgram, value: Int) -> List[Int]:
     elif value >= p.n_in:
         var node = value - p.n_in
         if _reshape_count(p, node) > 0:
-            var start = p.i_at[node] + (1 if p.code[node] == 33 else 0)
+            var start = p.i_at[node] + (1 if p.code[node] == OPC_RESHAPE_N else 0)
             for k in range(start, p.i_at[node + 1]):  # driver-loop: over explicit reshape metadata
                 dims.append(p.ints[k])
     return dims^
 
 
 def _expand_counts(p: OpsProgram, node: Int) -> Tuple[Int, Int]:
-    if p.code[node] != 71 or p.a_at[node + 1] - p.a_at[node] != 1 or p.f_at[node + 1] != p.f_at[node]:
+    if ((op_declares(p.code[node]) & OPD_EXPANDS) == 0 or p.a_at[node + 1] - p.a_at[node] != 1
+            or p.f_at[node + 1] != p.f_at[node]):
         return (0, 0)
     var source = _fixed_shape(p, p.args[p.a_at[node]])
     var target = _ints(p, node)
@@ -365,13 +379,16 @@ def _hoist_relu(mut plan: ProgramOptimization):
         var counts = (0, 0)
         if k + 1 < p.n_nodes() and uses[p.n_in + k] == 1:
             var following = k + 1
-            if p.code[following] == 6 and p.a_at[following + 1] - p.a_at[following] == 1 and p.args[p.a_at[following]] == p.n_in + k and p.i_at[following + 1] == p.i_at[following] and p.f_at[following + 1] == p.f_at[following]:
+            # (the map: an operation that declares OPD_WORD_MAP, relu alone today, of one input and no argument word)
+            if ((op_declares(p.code[following]) & OPD_WORD_MAP) != 0 and p.a_at[following + 1] - p.a_at[following] == 1
+                    and p.args[p.a_at[following]] == p.n_in + k and p.i_at[following + 1] == p.i_at[following]
+                    and p.f_at[following + 1] == p.f_at[following]):
                 counts = _expand_counts(p, k)
         # A real broadcast has more elementwise work than its source. This
         # cost rule covers every positive shape, not a benchmark dimension.
         if counts[0] > counts[1] and counts[1] > 0:
-            _append(p, k + 1, q, 6, [p.args[p.a_at[k]]], List[Int]())
-            _append(p, k, q, 71, [p.n_in + k], _ints(p, k))
+            _append(p, k + 1, q, p.code[k + 1], [p.args[p.a_at[k]]], List[Int]())
+            _append(p, k, q, p.code[k], [p.n_in + k], _ints(p, k))
             origins.append(plan.source_nodes[k + 1])
             origins.append(plan.source_nodes[k])
             plan.relu_elements_before += counts[0]
