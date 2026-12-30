@@ -129,7 +129,8 @@ from model_selection.msel_route_entries import meta_route_entries  # lane untang
 from core.result_store import ResultArray, result_mint, result_notices_append
 from core.refusal_fields import refusal_notices  # `_tool_refused`
 from core.member_abi import MEMBER_CAN_NOTICES  # `_member_told`
-from core.member_notice_text import member_notices_render_named
+from core.member_notice_text import member_notice_beside, member_notice_words_told
+from core.member_notices import member_notices_read, MEMBER_NOTICE_SCORE_FAILED, MEMBER_NOTICE_WORDS
 from core.result_store import ResultNesting  # lane w27-core: a multi-output predict_proba's LIST
 from core.fn_entry_kit import (
     fn_text, fn_numbers, field_bytes, field_vector, field_matrix, field_f64, field_i64,
@@ -1490,32 +1491,38 @@ def _partial_step(r: _Request, with_partial: _Partial, handle: Int, order: List[
     return seconds
 
 
-def _step_told(handle: Int, mut notices: List[String], mut categories: List[Int]):
-    """The warnings of the state `handle`'s last partial_fit, whether it returned or refused, as the C library answers a
-    state's (capi/mojolearn_core_capi.mojo `_estimator_notice_locked`: the call's own channel, else the member's).
-    Once a fold's step. Never raises."""
-    try:
-        var entry = member_state_find(handle)
-        if len(entry[].record.call_notice_texts) > 0:
-            notices.extend(entry[].record.call_notice_texts.copy())
-            categories.extend(entry[].record.call_notice_categories.copy())
-            return
-        _member_told(entry[].plan, entry[].state, entry[].record, notices, categories)
-    except:
-        pass
+def _step_told(entry: MemberStatePtr, mut notices: List[String], mut categories: List[Int]):
+    """The warnings of the state's last partial_fit, whether it returned or refused, as the C library answers a state's
+    (capi/mojolearn_core_capi.mojo `_estimator_notice_locked`: the call's own channel, else the member's). Once a fold's
+    step: one length test, then `_member_told`'s. Never raises."""
+    if len(entry[].record.call_notice_texts) > 0:
+        notices.extend(entry[].record.call_notice_texts.copy())
+        categories.extend(entry[].record.call_notice_categories.copy())
+        return
+    _member_told(entry[].plan, entry[].state, entry[].record, notices, categories)
 
 
 def _member_told(plan: MemberPlan, state: Int, record: MemberSchemaRecord, mut notices: List[String],
-                 mut categories: List[Int]):
-    """The warnings of the last fit of the member state `state`, whether it returned or refused: one mask read and, for a
-    kind that keeps any, one export. Never raises."""
+                 mut categories: List[Int], scores: Bool = True):
+    """The warnings of the last fit of the member state `state`, whether it returned or refused; without `scores`, less a
+    failed score's, which the caller words. Once a fold: the record's mask tested, then, for a kind that keeps notices,
+    whether this fit left any (one member call that answers rows 0 when it left none); no text is made unless it did.
+    Never raises."""
+    if (record.mask & MEMBER_CAN_NOTICES) == 0:
+        return
     try:
-        var mask = member_host_mask(plan, state)
-        if (mask & MEMBER_CAN_NOTICES) == 0:
+        var words = List[Float64]()
+        member_notices_read(plan, state, words)
+        if len(words) == 0 and not member_notice_beside(record):
             return
-        var asked = plan.copy()  # (a kept plan's member carries no capability mask)
-        asked.member.capabilities = mask
-        var found = member_notices_render_named(asked, state, record)
+        if not scores:
+            var kept = List[Float64]()
+            for i in range(len(words) // MEMBER_NOTICE_WORDS):  # small-loop(a warned fold's notices: a few)
+                if Int(words[MEMBER_NOTICE_WORDS * i]) != MEMBER_NOTICE_SCORE_FAILED:
+                    for j in range(MEMBER_NOTICE_WORDS):  # small-loop(one notice's words)
+                        kept.append(words[MEMBER_NOTICE_WORDS * i + j])
+            swap(words, kept)
+        var found = member_notice_words_told(words, record)
         notices.extend(found.texts.copy())
         categories.extend(found.categories.copy())
     except:
@@ -1557,8 +1564,10 @@ def _incremental_curve(mut r: _Request, with_partial: _Partial, train: List[List
         y_there = member_x_word(y_whole[0].slot.view())
     try:
         var family = 0
+        var copies = List[MemberStatePtr](capacity=folds)  # (their entries, found once: `_step_told` reads one a step)
         for fo in range(folds):  # small-loop(the folds: one unfitted copy each)
             states[fo] = member_state_clone(entry, family)
+            copies.append(member_state_find(states[fo]))
         var cap = meta_admit_cap(Int(r.n_jobs.integer) if r.n_jobs.kind == SCHEMA_VALUE_INT else -1)
         var workers = min(folds, max(native_unit_cores(), 1))
         if cap > 0:
@@ -1585,7 +1594,7 @@ def _incremental_curve(mut r: _Request, with_partial: _Partial, train: List[List
                 for t in range(workers):  # driver-loop: over the folds of a kind that answers one call at a time
                     _fold_steps(t)
             for fo in range(folds):  # small-loop(the folds: their steps' warnings, to the first refusal in their order)
-                _step_told(states[fo], notices, categories)
+                _step_told(copies[fo], notices, categories)
                 if errors[fo].byte_length() > 0:
                     raise Error(errors[fo])
                 out.fit_seconds[si * folds + fo] = seconds[fo]
@@ -2097,13 +2106,11 @@ def _cv_scored_devices(mut r: _Request, mut folds: MselSides, devices: List[Int]
                         msel_carrier_fit_words(String(fit_error)))
                 ref texts = MutPointer[List[String], MutUntrackedOrigin](unsafe_from_address=texts_at)[unsafe_offset=fold]
                 ref kinds = MutPointer[List[Int], MutUntrackedOrigin](unsafe_from_address=kinds_at)[unsafe_offset=fold]
-                _carrier_told(carrier, texts, kinds)
+                var carried = member_state_find(carrier)
+                _member_told(carried[].plan, carried[].state, carried[].record, texts, kinds, scores=False)
                 if fitted:
                     var lost = msel_carrier_score_failed(carrier)
                     if lost.byte_length() > 0:
-                        if len(texts) > 0 and texts[len(texts) - 1].endswith(lost):
-                            _ = texts.pop()  # (worded by the caller, with its own error_score)
-                            _ = kinds.pop()
                         (MutPointer[String, MutUntrackedOrigin](unsafe_from_address=score_failed_at).unsafe_offset(fold))[] = lost^
                     else:
                         var s = _scores(carrier, False, False)

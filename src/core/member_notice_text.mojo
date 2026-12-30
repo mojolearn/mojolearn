@@ -470,8 +470,18 @@ def member_notices_render_named(plan: MemberPlan, state: Int, record: MemberSche
     notice; the reprs only when such a notice is held."""
     var words = List[Float64]()
     member_notices_take(plan, state, words)
+    return member_notice_words_told(words, record)
+
+
+def member_notice_beside(record: MemberSchemaRecord) -> Bool:
+    """Whether the state's last fit warns of something its notice words do not hold (`member_notice_words_told`)."""
+    return record.fitted and record.name == "TunedThresholdClassifierCV"
+
+
+def member_notice_words_told(words: List[Float64], record: MemberSchemaRecord) raises -> MemberNoticeTexts:
+    """`member_notices_render_named` for a caller that has read the state's notice words."""
     var found = member_notice_texts_named(words, record)
-    if record.name == "TunedThresholdClassifierCV" and record.fitted:
+    if member_notice_beside(record):
         # audit w1073a: its make_scorer's own warning, which each threshold's score raises
         for i in range(len(record.keys)):  # small-loop(the state's named values)
             if record.keys[i] == "scoring" and record.values[i].kind == SCHEMA_VALUE_ESTIMATOR and len(

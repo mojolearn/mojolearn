@@ -11395,8 +11395,10 @@ def _fit_sequential(slot: _SlotPtr, call: _CallPtr) raises:
         try:
             for c in range(len(candidates)):  # driver-loop: over the step's candidates, in feature order
                 # best_score_: the one candidate's mean test score (cross_val_score(...).mean())
-                member_step_notices(run.plans[c], run.states[c], 0, slot[].notice_owner, slot[].notice_words)
-                var s = _SlotPtr(unsafe_from_address=_held(run.states[c]))[].search_words[2]
+                var searched = _SlotPtr(unsafe_from_address=_held(run.states[c]))
+                if len(searched[].notice_words) > 0:  # (its fit warned: one length read for every other candidate)
+                    member_step_notices(run.plans[c], run.states[c], 0, slot[].notice_owner, slot[].notice_words)
+                var s = searched[].search_words[2]
                 if best_j < 0 or s > best_s:
                     best_j = candidates[c]
                     best_s = s
@@ -18246,12 +18248,14 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         # flattened once per read into `notice_flat` (core/member_notices.mojo `member_notices_take` copies the view);
         # rows 0 when there are none, as every member answers. A read never hands them over (the PACK's
         # `meta_state_notices` does)
+        if len(slot[].notice_words) == 0 or (call[].flags == META_EXPORT_REFUSED and not slot[].notice_refused):
+            # nothing to tell: the fit left none (every set, wave and round asks this of its nested meta-estimators: one
+            # length read, nothing made)
+            call[].dst = MemberMatrix(0, 0, 3, MEMBER_F64)
+            call[].block = block
+            return
         slot[].notice_flat = List[Float64]()
         if call[].flags == META_EXPORT_REFUSED:
-            if not slot[].notice_refused:
-                call[].dst = MemberMatrix(0, 0, 3, MEMBER_F64)
-                call[].block = block
-                return
             slot[].notice_refused = False
         for i in range(len(slot[].notice_words)):  # small-loop(the fit's notices: a few triples)
             for j in range(len(slot[].notice_words[i])):  # small-loop(one notice's words)

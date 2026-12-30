@@ -216,6 +216,12 @@ def member_notices_take(plan: MemberPlan, state: Int, mut dst: List[Float64]) ra
     freed."""
     if state == 0 or not plan.member.can(MEMBER_CAN_NOTICES):
         return
+    member_notices_read(plan, state, dst)
+
+
+def member_notices_read(plan: MemberPlan, state: Int, mut dst: List[Float64]) raises:
+    """`member_notices_take` for a caller that has tested the state's own mask (a kept plan's member carries none). A state
+    whose fit left no notice answers rows 0: one member call, nothing copied."""
     var call = MemberCall(plan.route, state)
     call.block = MEMBER_BLOCK_NOTICES
     call.flags = 0

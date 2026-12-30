@@ -1,7 +1,7 @@
 diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
 --- a/ensemble/ensemble_member.mojo
 +++ b/ensemble/ensemble_member.mojo
-@@ -16748,7 +16748,7 @@
+@@ -16750,7 +16750,7 @@
      except error:
          slot[].fit_y = 0
          slot[].fit_given = 0
