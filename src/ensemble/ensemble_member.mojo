@@ -509,7 +509,7 @@ from core.member_device_io import member_handoff_adopt, member_handoff_free, mem
 from core.member_handed_dst import MemberMadeSlot
 from core.member_abi import MEMBER_DEVICE_X_FIT  # audit w1042a: a composition fitted on a hand-off X (`_fit_slot_bit`)
 from core.member_abi import MEMBER_DEVICE_Y_FIT  # lane w1090: and a Pipeline on its y
-from ensemble.meta_pipeline_run import pipe_y_on_device
+from ensemble.meta_pipeline_run import pipe_fit_labels_there, pipe_y_on_device
 from model_selection.msel_search_run import SEARCH_Y_THERE, msel_glue_holds  # audit w1090g: `_search_y_lent`
 # lane w1090h: a search's sample weights in a slot, and its stratifying splitter's labels there
 from core.member_abi import MEMBER_DEVICE_W_FIT
@@ -13505,6 +13505,10 @@ def _pipe_slot_bits(slot: _SlotPtr, call: _CallPtr) -> Int:
     var ends = slot[].pipe_nodes.chain.steps[last]
     if (ends.mask & MEMBER_DEVICE_DST_CSR) != 0 and _on_route(slot, call, ends.plan):
         bits |= MEMBER_DEVICE_DST_CSR
+    # (lane w1196) and a fit_predict's labels where the last step's fit leaves them there
+    if ((ends.mask & MEMBER_DEVICE_DST_CODES) != 0 and slot[].pipe_nodes.final >= 0
+            and pipe_fit_labels_there(slot[].plans[ends.plan]) and _on_route(slot, call, ends.plan)):
+        bits |= MEMBER_DEVICE_DST_CODES
     if _held_word(slot) != 0:
         var end = slot[].pipe_nodes.chain.steps[last]
         var bit = MEMBER_FIT_OUTPUT_SLOT if _own_output(slot[].plans[end.plan], end.mask) else MEMBER_DEVICE_DST_TRANSFORM
@@ -18238,6 +18242,8 @@ def _dst_refuse(left: MemberHandedDst, call: _CallPtr, operation: Int) raises:
     if (operation == MEMBER_OP_PREDICT and call[].dst.dtype == MEMBER_I32 and (call[].flags & MEMBER_FAMILY_QUERY) == 0
             and _codes_forwarded(kind)):
         return  # (lane w1132b) an int32 slot: the member below opens it and writes its codes there
+    if operation == MEMBER_OP_FIT and _pipe_kind(kind) and call[].dst.dtype == MEMBER_I32:
+        return  # (lane w1196) a fit_predict's labels: its last step's fit is handed the slot (`_fit_step`)
     if _votes_kind(slot) and _votes_left(slot, call):
         # (lane w1132c) `_votes_there` writes it as it is: float32 or float64 rows, or a classifier's int32 codes
         left.refuse(_name(kind), _classifier_kind(kind) and operation == MEMBER_OP_PREDICT and call[].dst.dtype != MEMBER_I32,

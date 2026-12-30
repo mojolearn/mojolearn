@@ -10,9 +10,14 @@ CARE: two compares per device array per call, and its extents once; the texts ar
 that runs once a training step tests `device_array_served` first and names the array for the refusals after it."""
 from core.device_route import DEVICE_ARRAY_WORDS, VENDOR_CUDA, VENDOR_HIP, VENDOR_METAL
 from core.device_write import DEVICE_ARRAY_BIT
-from core.member_dtypes import member_dtype_bytes, MEMBER_F32, MEMBER_F64, MEMBER_I32
+from core.member_dtypes import member_dtype_bytes, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.member_families import (
     MEMBER_FAMILY_CONFORMAL, MEMBER_FAMILY_EXPLAIN, MEMBER_FAMILY_NN_SEQUENTIAL, MEMBER_FAMILY_SEQUENCE,
+)
+from core.member_families import (  # `member_fit_labels_there`
+    MEMBER_FAMILY_DENSITY, MEMBER_FAMILY_GRAPH, MEMBER_FAMILY_HDBSCAN, MEMBER_FAMILY_HIERARCHY,
+    MEMBER_FAMILY_ISOLATION_FOREST, MEMBER_FAMILY_KMEANS, MEMBER_FAMILY_MIXTURE, MEMBER_FAMILY_SPECTRAL,
+    MEMBER_FAMILY_XCLUSTER, MEMBER_FAMILY_XNEIGHBORS,
 )
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_VENDOR
 
@@ -72,6 +77,20 @@ def member_keyword_dtypes(key: String) -> Int:
     """The element types (a bit each, 1 << MEMBER_*) in which `member_keyword_lent`'s keyword `key` is lent: float32 and
     float64, and int32 where the elements are whole numbers."""
     return (1 << MEMBER_F32) | (1 << MEMBER_F64) | (1 << MEMBER_I32 if key.endswith("lengths") else 0)
+
+
+def member_fit_labels_there(family: Int, dtype: Int) -> Bool:
+    """Whether the FIT of a kind of `family` that writes a fit_predict's int32 labels in a slot (MEMBER_DEVICE_DST_CODES) is one
+    a caller may hand such a slot: THE LIST, asked by a session's fit_predict (capi/mojolearn_core_capi.mojo
+    `_fit_answer_there`) and by a Pipeline that ends in such a kind (ensemble/ensemble_member.mojo `_pipe_slot_bits`). `dtype`:
+    the public labels'; int64 ones are an outlier detector's -1 and 1, which its fit leaves as int32. A few compares."""
+    if dtype == MEMBER_I64:
+        return family == MEMBER_FAMILY_XNEIGHBORS  # (LocalOutlierFactor, OneClassSVM)
+    return dtype == MEMBER_I32 and (
+        family == MEMBER_FAMILY_DENSITY or family == MEMBER_FAMILY_HDBSCAN or family == MEMBER_FAMILY_HIERARCHY
+        or family == MEMBER_FAMILY_SPECTRAL or family == MEMBER_FAMILY_GRAPH or family == MEMBER_FAMILY_XCLUSTER
+        or family == MEMBER_FAMILY_KMEANS or family == MEMBER_FAMILY_MIXTURE
+        or family == MEMBER_FAMILY_ISOLATION_FOREST)
 
 
 #: where a device record holds its extents and its byte strides (core/device_route.mojo DEVICE_ARRAY_WORDS)

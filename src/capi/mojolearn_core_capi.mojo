@@ -383,7 +383,7 @@ from core.member_abi import MEMBER_CHAIN_WORDS, MEMBER_DEVICE_DST_CODES
 from core.dlpack_in import DLPACK_LAYOUT_DLPACK  # (lane w691: verify's restated word, asserted below)
 from core.dlpack_in import DLPACK_LAYOUT_DEVICE  # (lane w691a: mojolearn_function_output_dtypes' refusal)
 # lane w887: an X a Session lends an estimator node on the device
-from core.device_array_rule import DEVICE_ARRAY_OWN
+from core.device_array_rule import DEVICE_ARRAY_OWN, member_fit_labels_there
 from core.member_abi import MEMBER_DEVICE_X_QUERY
 # lane w1090: a fit's y beside its X
 from core.member_abi import MEMBER_DEVICE_Y_FIT
@@ -400,14 +400,12 @@ from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_FIT_OUTPUT_SLOT
 from core.member_device_io import member_device_dst
 from core.member_families import MEMBER_FAMILY_GRAPH, MEMBER_FAMILY_HDBSCAN, MEMBER_FAMILY_NEIGHBORS, MEMBER_FAMILY_TSNE
 from core.member_families import MEMBER_FAMILY_XNEIGHBORS
-from core.member_families import MEMBER_FAMILY_ISOLATION_FOREST  # audit w1149
 from core.member_abi import MEMBER_DEVICE_DST_TRANSFORM, MEMBER_DEVICE_X_TRANSFORM  # lane w1151: `_member_reads_inside`
 from core.member_abi import MEMBER_HOME_HANDOFF  # lane w1150: `_fit_output_after_fit`
 from core.member_device_io import MemberHandoff, member_handoff_new  # audit w1149: `_fit_output_result`
 # audit w1151a: `_fit_output_made`, `_fit_pair_there`, `_fit_answer_there`
 from core.member_abi import MEMBER_SLOT_UNMADE
 from core.member_device_io import member_handoff_adopt, member_slot_unmade, member_x_word
-from core.member_families import MEMBER_FAMILY_KMEANS, MEMBER_FAMILY_MIXTURE
 from core.member_predict_dst import MemberLeft
 from core.interchange_out import (
     result_export_dlpack, result_export_arrow, lend_dlpack, lend_arrow, release_arrow_structs,
@@ -3060,16 +3058,38 @@ def _lifts_groups(m: SchemaMethod) -> Bool:
     return False
 
 
-def _fit_makes_slot(entry: MemberStatePtr) raises -> Bool:
+def _fit_makes_slot(entry: MemberStatePtr, dtype: Int = -1) raises -> Bool:
     """Whether the fit of a HELD kind makes a slot of its own output (core/member_abi.mojo MEMBER_FIT_OUTPUT_SLOT) that is
     the answer its fit_transform gives: float32 rows by the schema (an NMF or a MiniBatchNMF whose fit decides its width,
-    an IterativeImputer, a TargetEncoder). Not a composition's, whose answer's type is its steps'. One capability question
-    and a few compares, once per such fit of a session (audit w1151a)."""
+    an IterativeImputer, a TargetEncoder), or (lane w1196) by a composition's own sizing before the fit (`dtype`), or, where
+    only its fit knows its width, by the schema of every estimator it was made of: a slot holds float32 rows, and one that
+    answers float64 numbers is answered by its host result. One capability question and a few compares, once per such fit
+    of a session (audit w1151a)."""
     if len(entry[].record.devices) > 0 or not member_handoff_route(entry[].plan.route) or (
             member_host_mask(entry[].plan, entry[].state) & MEMBER_FIT_OUTPUT_SLOT) == 0:
         return False
+    if dtype >= 0:
+        return dtype == MEMBER_F32
     var at = _method_index(entry[].record, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM)
-    return schema_estimator_ref(entry[].record.index)[].methods[at].output_dtype == MEMBER_F32
+    if schema_estimator_ref(entry[].record.index)[].methods[at].output_dtype == MEMBER_F32:
+        return True
+    if entry[].plan.family != MEMBER_FAMILY_ENSEMBLE or entry[].plan.answers_sparse:  # (a sparse answer is its fit's to say)
+        return False
+    for u in range(len(entry[].record.nested_index)):  # small-loop(the steps or entries it was made of)
+        if not _transforms_f32(schema_estimator_ref(entry[].record.nested_index[u])[]):
+            return False
+    return len(entry[].record.nested_index) > 0
+
+
+def _transforms_f32(e: SchemaEstimator) -> Bool:
+    """Whether the schema says that the estimator's transform (or, of one without, its fit_transform) answers float32 rows."""
+    for i in range(len(e.methods)):  # small-loop(the estimator's methods)
+        if e.methods[i].op == MEMBER_OP_TRANSFORM and e.methods[i].query < 0:
+            return e.methods[i].output_dtype == MEMBER_F32
+    for i in range(len(e.methods)):  # small-loop(as above)
+        if e.methods[i].op == MEMBER_OP_FIT and e.methods[i].fit_output == MEMBER_OP_TRANSFORM:
+            return e.methods[i].output_dtype == MEMBER_F32
+    return False
 
 
 def _fit_output_made(entry: MemberStatePtr, mut call: MemberCall, rows: Int, cols: Int, named: _Named, var name: String,
@@ -3228,14 +3248,10 @@ def _fit_answer_there(entry: MemberStatePtr, query: Int, dtype: Int) raises -> B
                 and member_handoff_route(entry[].plan.route))
     if query != MEMBER_OP_PREDICT:
         return False
-    if dtype == MEMBER_I64:
-        if family != MEMBER_FAMILY_XNEIGHBORS:  # (audit w1149: LocalOutlierFactor, OneClassSVM)
-            return False
-    elif (dtype != MEMBER_I32
-            or (family != MEMBER_FAMILY_DENSITY and family != MEMBER_FAMILY_HDBSCAN and family != MEMBER_FAMILY_HIERARCHY
-                and family != MEMBER_FAMILY_SPECTRAL and family != MEMBER_FAMILY_GRAPH and family != MEMBER_FAMILY_XCLUSTER
-                and family != MEMBER_FAMILY_ISOLATION_FOREST
-                and family != MEMBER_FAMILY_KMEANS and family != MEMBER_FAMILY_MIXTURE)):  # (audit w1151a)
+    # (lane w1196) a Pipeline's labels are its last step's, whose fit it hands the slot: its own word says where that one's
+    # writes it (ensemble/ensemble_member.mojo `_pipe_slot_bits`)
+    if (not (family == MEMBER_FAMILY_ENSEMBLE and (dtype == MEMBER_I32 or dtype == MEMBER_I64))
+            and not member_fit_labels_there(family, dtype)):
         return False
     return ((member_host_mask(entry[].plan, entry[].state) & MEMBER_DEVICE_DST_CODES) != 0
             and member_handoff_route(entry[].plan.route))
@@ -3383,6 +3399,11 @@ def _fit_output_result(entry: MemberStatePtr, mut call: MemberCall, query: Int, 
             elif form[3] == 3 and steps > 1 and out_cols % steps == 0:
                 there = [out_rows, steps, out_cols // steps]
             kept.append(answer.field(name^, there))
+            return
+        # (lane w1196) a composition that holds a step or an entry whose fit has an output of its own: its fit makes the slot
+        if (keeps and steps <= 1 and query == MEMBER_OP_TRANSFORM and call.x.home == MEMBER_HOME_HANDOFF
+                and entry[].plan.family == MEMBER_FAMILY_ENSEMBLE and _fit_makes_slot(entry, dtype)):
+            _fit_output_made(entry, call, rows, cols, named, name^, kept)
             return
         if (keeps and m.second_in_weights and len(m.out_names) > 1 and call.y.given() and dtype == MEMBER_F32
                 and len(entry[].record.devices) == 0 and member_handoff_route(entry[].plan.route)
