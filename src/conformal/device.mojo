@@ -48,11 +48,12 @@ from conformal.words import (
     cw_score, cw_bounds_row, cw_true_rank, cw_kreg_of_star, cw_kreg_int, cw_class_score, cw_sets_row, cw_unit_draw,
     cw_width_chunk, cw_fold_totals, cw_mean, cw_share, cw_fold_key, cw_fold_of_position, cw_plus_row, cw_minmax_row,
     cw_aggregate_row, cw_cqr_low, cw_cqr_high, cw_cqr_sym, cw_cqr_q, cw_cqr_lower, cw_cqr_upper, cw_aci_steps,
+    cw_label_code,
 )
 from conformal.request import (
     ConfReq, CR_SPLIT, CR_SORTED_IV, CR_CLASS, CR_CLASS_SETS, CR_REG_COVERAGE, CR_REG_WIDTH, CR_CLASS_COVERAGE,
     CR_CLASS_WIDTH, CR_FOLDS, CR_CROSS, CR_CROSS_IV, CR_AGGREGATE, CR_CQR, CR_CQR_IV, CR_ACI, CR_CHECK,
-    CHECK_FINITE, CHECK_NOT_NAN, CHECK_CODES, CHECK_POSITIVE, LENT_IN0, LENT_OUT0, LENT_OUT1,
+    CR_CODES, CR_PLACE, CHECK_FINITE, CHECK_NOT_NAN, CHECK_CODES, CHECK_POSITIVE, LENT_IN0, LENT_OUT0, LENT_OUT1,
 )
 
 comptime CONF_TPB = 256
@@ -320,6 +321,27 @@ def k_aci(scores: UP, sorted: UP, position: CP32, yhat: UP, n: Int32, c: UInt64,
     cw_aci_steps(scores, sorted, position, yhat, Int(n), c, gamma, Int(window), tree, dst, alpha)
 
 
+def k_label_codes(labels: UP, n: Int32, classes: UP, k_classes: Int32, dst: UP):
+    """One thread per row: its label's class index, or -1 (conformal/common.mojo `codes_from_labels`)."""
+    var i = _tid()
+    if i >= Int(n):
+        return
+    var code = cw_label_code(classes, Int(k_classes), labels[unsafe_offset=i])
+    dst[unsafe_offset=i] = dfrom_int(code)
+
+
+def k_place(src: UP, places: _I64P, listed: Int32, first: Int64, n: Int32, dst: UP):
+    """One thread per word: word i at places[i] of `dst`, or (not `listed`) at first + i."""
+    var i = _tid()
+    if i >= Int(n):
+        return
+    var word = src[unsafe_offset=i]
+    var at = Int(first) + i
+    if listed != 0:
+        at = Int(places[unsafe_offset=i])
+    dst[unsafe_offset=at] = word
+
+
 # ================================================================ transfers
 
 
@@ -454,11 +476,11 @@ def _dev_sorted_iv(ctx: DeviceContext, q: ConfReq) raises:
     var lv = _up(ctx, q.levels, q.nl)
     var qb = _new(ctx, q.nl)
     _launch_level_q(ctx, sorted, q.m, lv, q.nl, q.clip != 0, qb)
-    var yh = _up(ctx, q.in3, q.n)
-    var sg = _up(ctx, q.in4 if normalized else 0, q.n)
-    var out = _new(ctx, q.n * 2 * q.nl)
+    var yh = _in(ctx, q, 3, q.in3, q.n)
+    var sg = _in(ctx, q, 4, q.in4 if normalized else 0, q.n)
+    var out = _out(ctx, q, LENT_OUT0, q.out0, q.n * 2 * q.nl)
     _launch_bounds(ctx, yh, sg, q.n, normalized, qb, q.nl, out)
-    _down(ctx, out, 0, q.n * 2 * q.nl, q.out0)
+    _land(ctx, q, LENT_OUT0, out, q.n * 2 * q.nl, q.out0)
     _ = sorted^
     _ = lv^
     _ = qb^
@@ -699,13 +721,13 @@ def _dev_cross_iv(ctx: DeviceContext, q: ConfReq) raises:
 def _dev_aggregate(ctx: DeviceContext, q: ConfReq) raises:
     var n_test = q.m
     var n_folds = q.k
-    var mu = _up(ctx, q.in3, n_folds * n_test)
+    var mu = _in(ctx, q, 3, q.in3, n_folds * n_test)
     var scratch = _new(ctx, n_test * n_folds)
-    var out = _new(ctx, n_test)
+    var out = _out(ctx, q, LENT_OUT0, q.out0, n_test)
     ctx.enqueue_function[k_aggregate](mu.unsafe_ptr(), Int32(n_test), Int32(n_folds), Int32(q.kind),
                                       scratch.unsafe_ptr(), out.unsafe_ptr(), grid_dim=_grid(n_test),
                                       block_dim=CONF_TPB)
-    _down(ctx, out, 0, n_test, q.out0)
+    _land(ctx, q, LENT_OUT0, out, n_test, q.out0)
     _ = mu^
     _ = scratch^
     _ = out^
@@ -893,6 +915,35 @@ def _dev_check(ctx: DeviceContext, q: ConfReq) raises:
     _ = out^
 
 
+# ================================================================ the steps of an estimator whose rows lie there
+
+
+def _dev_codes(ctx: DeviceContext, q: ConfReq) raises:
+    """CR_CODES: one launch."""
+    var labels = _in(ctx, q, 0, q.in0, q.n)
+    var classes = _up(ctx, q.in1, q.k)
+    var codes = device_view[DType.uint64](ctx, q.out0, q.n)
+    ctx.enqueue_function[k_label_codes](labels.unsafe_ptr(), Int32(q.n), classes.unsafe_ptr(), Int32(q.k),
+                                        codes.unsafe_ptr(), grid_dim=_grid(q.n), block_dim=CONF_TPB)
+    ctx.synchronize()
+    _ = labels^
+    _ = classes^
+    _ = codes^
+
+
+def _dev_place(ctx: DeviceContext, q: ConfReq) raises:
+    """CR_PLACE: one launch; the places go up where they are listed."""
+    var src = _in(ctx, q, 0, q.in0, q.n)
+    var places = _up_any[DType.int64](ctx, q.in1, q.n if q.in1 != 0 else 0)
+    var dst = device_view[DType.uint64](ctx, q.out0, q.m)
+    ctx.enqueue_function[k_place](src.unsafe_ptr(), places.unsafe_ptr(), Int32(1 if q.in1 != 0 else 0), Int64(q.kreg),
+                                  Int32(q.n), dst.unsafe_ptr(), grid_dim=_grid(q.n), block_dim=CONF_TPB)
+    ctx.synchronize()
+    _ = src^
+    _ = places^
+    _ = dst^
+
+
 # ================================================================ the device column
 
 
@@ -935,5 +986,9 @@ def run_device(address: Int, count: Int) raises:
         _dev_aci(ctx, q)
     elif op == CR_CHECK:
         _dev_check(ctx, q)
+    elif op == CR_CODES:
+        _dev_codes(ctx, q)
+    elif op == CR_PLACE:
+        _dev_place(ctx, q)
     else:
         raise Error("RuntimeError: unknown conformal request " + String(op))

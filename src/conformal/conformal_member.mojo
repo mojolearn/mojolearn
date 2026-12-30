@@ -36,6 +36,11 @@ The fitted attributes are export blocks by name (CONF_BLOCK_*): conformity_score
 caller owns). The index walk exports none: a conformal state is not saved by the archive (its nested estimators are
 other states); set_params of a fitted one is refused by the carry, as the door's set_params rebuilt it unfitted.
 
+A SESSION'S TENSORS (lanes w1143, w1184): X and y lent where they lie are read there: the held models' rows in a slot, the
+targets and the predictions as the request's lent inputs (conformal/model_answer.mojo), and predict, predict_interval and
+predict_set leave their answers on the device. What comes home is the fitted state: the scores, which are the attribute
+conformity_scores_, with their ascending copies, the quantiles and the folds.
+
 LIFETIME: every nested state this member made or was given is owned by it and freed at FREE (or when a refit replaces
 it); nothing points into a caller's buffer after a call. SECOND BINARY: the C library only (it reads the C state table,
 a named process slot shared by name and layout: two copies of this code act on one table). No module state.
@@ -62,8 +67,8 @@ from core.member_abi import (
 from core.member_abi import MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_X_QUERY, MEMBER_HOME_HANDOFF, MEMBER_ROWS_TOGETHER
 from core.member_device_io import member_device_x, member_handoff_route
 # lane w1143: a session's tensors as the arrays of fit, conformalize and fit_conformalize
-from core.device_array_rule import DEVICE_ARRAY_OWN
-from core.device_lent import lent_home
+from core.device_array_rule import DEVICE_ARRAY_OWN, DEVICE_LEND_KEEPS
+from core.device_lent import LentAnswers, lent_home, lent_home_counted, words_home
 from core.device_route import DeviceRoute
 from core.device_write import on_device
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_Y_FIT, MEMBER_OP_FIT
@@ -105,7 +110,9 @@ from conformal.door_run import conf_levels_changed, conf_classes_ascending, conf
 from conformal.classify import CLASS_LAC, CLASS_RAPS, LAST_FALSE, LAST_TRUE, LAST_RANDOMIZED
 from conformal.request import (
     ConfReq, CR_SPLIT, CR_SORTED_IV, CR_CLASS, CR_CLASS_SETS, CR_FOLDS, CR_CROSS_IV, CR_AGGREGATE, CR_CQR, CR_CQR_IV,
+    CR_CHECK, CR_CODES, CR_PLACE, CHECK_CODES, CHECK_FINITE, LENT_IN0, LENT_OUT0,
 )
+from conformal.model_answer import ConfNumbers, ModelAnswer
 from conformal.conformal_schema import (
     CONF_W_KIND, CONF_W_EST, CONF_W_EST2, CONF_W_EST3, CONF_W_SCORE, CONF_W_PREFIT, CONF_W_SEED_GIVEN, CONF_W_SEED,
     CONF_W_KREG_GIVEN, CONF_W_KREG, CONF_W_LAMBDA, CONF_W_METHOD, CONF_W_CV, CONF_W_LEVELS, CONF_W_FORM, CONF_HEAD,
@@ -311,23 +318,28 @@ def _fit_kw(handle: Int, x: MemberMatrix, y: MemberMatrix, kw: _Kw) raises:
     held_state_fit(member_state_find(handle), x, y, kw.weights, kw.keys, kw.values)
 
 
-def _call(handle: Int, operation: Int, x: MemberMatrix) raises -> ResultArray:
+def _call(handle: Int, operation: Int, x: MemberMatrix, there: Bool = False) raises -> ModelAnswer:
     """`_call_kw` with no predict_params."""
-    return _call_kw(handle, operation, x, _Kw())
+    return _call_kw(handle, operation, x, _Kw(), there)
 
 
-def _call_kw(handle: Int, operation: Int, x: MemberMatrix, kw: _Kw) raises -> ResultArray:
+def _call_kw(handle: Int, operation: Int, x: MemberMatrix, kw: _Kw, there: Bool = False) raises -> ModelAnswer:
     """`est_call(est, "predict" | "predict_proba", (X,), **predict_params)` (:151, :321): the nested state's call with
     its outputs sized and kept by the core (its casts, label decoding and own output dtype), the predict_params its
-    keywords (leftovers3). Its first output."""
+    keywords (leftovers3). Its first output. `there` (lane w1184): X lies in a slot and the answer stays on the device where
+    the model can leave it there; one that it makes on the host all the same is counted."""
     var entry = member_state_find(handle)
     var call = MemberCall(entry[].plan.route, entry[].state)
     call.x = x
     var kept = List[ResultArray]()
-    member_host_call_result(entry[].plan, entry[].record, operation, call, kw.keys, kw.values, kept)
+    member_host_call_result(entry[].plan, entry[].record, operation, call, kw.keys, kw.values, kept, answers_there=there)
     if len(kept) == 0:
         raise Error("RuntimeError: mojolearn core: the nested estimator's call answered no output")
-    return kept.pop(0)  # moved out, not copied (audit-misc: was a copy of the whole output per call, per fold model)
+    # moved out, not copied (audit-misc: was a copy of the whole output per call, per fold model)
+    var said = ModelAnswer(kept.pop(0))
+    if there and not said.there():
+        lent_home_counted()
+    return said^
 
 
 # ---------------------------------------------------------------- the call's inputs (C59: the finals and the arrays)
@@ -347,9 +359,12 @@ struct _In(Movable):
     #: (lane w1143) `data` is a device address: a session lent the method its float32 rows, or int32 labels, where they lie
     #: (core/member_array_block.mojo `member_array_lent_method`); `_model_rows` and `_brought` read such an array
     var lent: Bool
+    #: (lane w1184) and the session keeps the call's answers on the device
+    var keeps: Bool
 
     def __init__(out self):
         self.lent = False
+        self.keeps = False
         self.data = 0
         self.rows = 0
         self.cols = 0
@@ -385,7 +400,9 @@ def _array(call: _CallPtr, i: Int, who: String, name: String) raises -> _In:
             raise Error("TypeError: " + who + ": " + name + " is a device array (a CUDA / ROCm DLPack tensor); this method "
                 + "reads host arrays only: copy it to the host first")
         a.lent = True
-        a.data = Int(_I64P(unsafe_from_address=a.data)[unsafe_offset=0])  # (the session's own record: its address first)
+        var lend = _I64P(unsafe_from_address=a.data)  # (the session's own record: its address first, its marks in word 5)
+        a.keeps = (Int(lend[unsafe_offset=5]) & DEVICE_LEND_KEEPS) != 0
+        a.data = Int(lend[unsafe_offset=0])
     return a^
 
 
@@ -417,9 +434,9 @@ def _model_reads(handle: Int, operation: Int) raises -> Bool:
 
 
 def _takes_lent(s: _StatePtr) -> Bool:
-    """Whether a session lends `fit`, `conformalize` and `fit_conformalize` its tensors: where the estimator this state was
-    given is fitted on rows in a slot, or (prefit) predicts them there; the default ones are linear models, which are. Asked
-    with the state's capabilities."""
+    """Whether a session lends this class's methods its tensors: where the estimator this state was given is fitted on rows
+    in a slot, or (prefit) predicts them there; the default ones are linear models, which are. Asked with the state's
+    capabilities."""
     try:
         if len(s[].given) == 0 or s[].given[0] == 0:
             return True
@@ -466,6 +483,20 @@ def _rows(call: _CallPtr, who: String) raises -> MemberMatrix:
     if call[].array_count == 0 and (call[].x.home == MEMBER_HOME_HANDOFF or call[].x.given()):
         return call[].x
     return _array(call, 0, who, "X").matrix()
+
+
+def _rows_of(call: _CallPtr, who: String, models: List[Int], operation: Int, mut held: _Lent, mut there: Bool) raises -> MemberMatrix:
+    """`_rows` of a call the held `models` answer (lane w1184): an X a session lent is a slot where every one of them reads
+    `operation`'s there, else it comes home. `there`: it is a slot and the session keeps the call's answers on the device."""
+    there = False
+    if call[].array_count == 0:
+        return _rows(call, who)
+    var a = _array(call, 0, who, "X")
+    var reads = a.lent and len(models) > 0
+    for i in range(len(models)):  # driver-loop: over the held models (one capability question each)
+        reads = reads and _model_reads(models[i], operation)
+    there = reads and a.keeps
+    return _model_rows(a, reads, models[0] if reads else 0, held)
 
 
 def _reads_handoff(s: _StatePtr) -> Bool:
@@ -649,21 +680,7 @@ def _choice(v: SchemaValue, who: String, name: String, options: List[String]) ra
 
 
 # ---------------------------------------------------------------- float64 views (the door's conf_vec / conf_mat)
-
-
-struct _Vec(Movable):
-    """A float64 copy of an array (or of a nested output): n rows of `cols` columns."""
-    var words: List[Float64]
-    var n: Int
-    var cols: Int
-
-    def __init__(out self):
-        self.words = List[Float64]()
-        self.n = 0
-        self.cols = 1
-
-    def address(self) -> Int:
-        return Int(self.words.unsafe_ptr())
+# (conformal/model_answer.mojo `ConfNumbers`: a float64 copy of an array or of a nested output, or its words on the device)
 
 
 # _hp: deleted by lane dedup-core (2026-12-10); the one body is core/member_hp_dtype.mojo, imported as `_hp`.
@@ -689,40 +706,72 @@ def _f64_into(data: Int, count: Int, dtype: Int, who: String, name: String, dst:
             raise Error("ValueError: " + who + ": " + name + " must be finite (NaN or infinity found)")
 
 
-def _vec(a: _In, who: String, name: String) raises -> _Vec:
-    """`conf_vec` of a given array: one-dimensional (a (n, 1) array is two-dimensional, as NumPy's is)."""
+def _first_refused(call: _CallPtr, address: Int, count: Int, check: Int, k_classes: Int) raises -> Int:
+    """The first of the `count` float64 words at device `address` that CR_CHECK's test `check` refuses, or -1: the host
+    scans' question asked where the words lie; two words come home."""
+    var home: Array[Int64, 2] = [Int64(-1), Int64(0)]
+    var req = ConfReq(CR_CHECK)
+    req.in0 = address
+    req.n = count
+    req.k = k_classes
+    req.kind = check
+    req.lent = LENT_IN0
+    req.out0 = Int(home.unsafe_ptr())
+    _run(call, req)
+    return Int(home[0])
+
+
+def _numbers(call: _CallPtr, lies: Bool, data: Int, count: Int, dtype: Int, who: String, name: String) raises -> ConfNumbers:
+    """`count` numbers of `dtype` at `data` as finite float64 words: `_f64`'s host copy, or (`lies`, lane w1184: `data` is a
+    device address whose owner outlives the answer) read there, their finiteness tested there."""
+    var out = ConfNumbers()
+    if not lies:
+        out.words = _f64(data, count, dtype, who, name)
+        return out^
+    if not out.lie_at(call[].route, data, count, dtype):
+        # (an int64 answer, a classifier's labels read as a regressor's values: float64 holds no 64-bit integer on the device)
+        var home = lent_home[DType.int64](data, count)
+        out.words = _f64(Int(home.unsafe_ptr()), count, dtype, who, name)
+        _ = len(home)  # read through its address above
+        return out^
+    if _first_refused(call, out.at, count, CHECK_FINITE, 0) >= 0:
+        raise Error("ValueError: " + who + ": " + name + " must be finite (NaN or infinity found)")
+    return out^
+
+
+def _vec(call: _CallPtr, a: _In, who: String, name: String) raises -> ConfNumbers:
+    """`conf_vec` of a given array: one-dimensional (a (n, 1) array is two-dimensional, as NumPy's is). A y a session lent is
+    read where it lies: its owner is the session."""
     if a.rank != 1:
         raise Error("ValueError: " + who + ": " + name + " must be one-dimensional")
-    var out = _Vec()
-    out.words = _f64(a.data, a.rows, a.dtype, who, name)
+    var out = _numbers(call, a.lent, a.data, a.rows, a.dtype, who, name)
     out.n = a.rows
     return out^
 
 
-def _vec_of(call: _CallPtr, i: Int, who: String, name: String, mut held: _Lent) raises -> _Vec:
-    """`_vec` of array `i` of the call. The targets a score is formed of are read on the host: the scores are the estimator's
-    attribute `conformity_scores_`, float64 numbers of every row; a lent y comes home for them, once and counted."""
-    var a = _array(call, i, who, name)
-    _brought(a, held)
-    return _vec(a, who, name)
+def _vec_of(call: _CallPtr, i: Int, who: String, name: String) raises -> ConfNumbers:
+    """`_vec` of array `i` of the call."""
+    return _vec(call, _array(call, i, who, name), who, name)
 
 
-def _out_vec(r: ResultArray, who: String, name: String) raises -> _Vec:
-    """`conf_vec` of a nested output (`predict_vec`, :148)."""
+def _out_vec(call: _CallPtr, told: ModelAnswer, who: String, name: String) raises -> ConfNumbers:
+    """`conf_vec` of a nested output (`predict_vec`, :148), whose holder names it after the last read of the answer."""
+    ref r = told.said[0]
     if r.rank != 1:
         raise Error("ValueError: " + who + ": " + name + " must be one-dimensional")
-    var out = _Vec()
-    out.words = _f64(Int(r.data.unsafe_ptr()), r.rows, r.dtype, who, name)
+    var out = _numbers(call, r.on_device(), r.device_word(0) if r.on_device() else Int(r.data.unsafe_ptr()), r.rows,
+                       r.dtype & MEMBER_DTYPE_MASK, who, name)
     out.n = r.rows
     return out^
 
 
-def _out_mat(r: ResultArray, who: String, name: String) raises -> _Vec:
-    """`conf_mat` of a nested output (:321)."""
+def _out_mat(call: _CallPtr, told: ModelAnswer, who: String, name: String) raises -> ConfNumbers:
+    """`conf_mat` of a nested output (:321), as `_out_vec`."""
+    ref r = told.said[0]
     if r.rank != 2 or r.rows < 1 or r.cols < 1:
         raise Error("ValueError: " + who + ": " + name + " must be two-dimensional")
-    var out = _Vec()
-    out.words = _f64(Int(r.data.unsafe_ptr()), r.rows * r.cols, r.dtype, who, name)
+    var out = _numbers(call, r.on_device(), r.device_word(0) if r.on_device() else Int(r.data.unsafe_ptr()),
+                       r.rows * r.cols, r.dtype & MEMBER_DTYPE_MASK, who, name)
     out.n = r.rows
     out.cols = r.cols
     return out^
@@ -810,10 +859,26 @@ def _vec_field(var name: String, values: List[Float64], n: Int) -> ResultArray:
     return ResultArray(name^, MEMBER_F64, 1, n, 0, bytes^)
 
 
-def _renamed(var r: ResultArray, var name: String) -> ResultArray:
-    """`r` under `name`, moved (audit-misc: was a copy of the whole prediction per call)."""
-    r.name = name^
-    return r^
+def _answers_at(mut req: ConfReq, there: Bool, count: Int, mut home: List[Float64], mut answers: LentAnswers) raises -> Int:
+    """`count` float64 words for the request's out0: device words of this call (`there`, lane w1184), whose number among
+    `answers` is the answer, or `home`, and -1. `_put_floats` makes the field of either."""
+    if not there or count < 1:
+        home = List[Float64](length=max(count, 1), fill=0.0)
+        req.out0 = Int(home.unsafe_ptr())
+        return -1
+    req.out0 = answers.alloc(8 * count)
+    req.lent |= LENT_OUT0
+    return len(answers.made) - 1
+
+
+def _put_floats(call: _CallPtr, var name: String, at: Int, home: List[Float64], mut answers: LentAnswers, shape: List[Int]):
+    """`_answers_at`'s words, written by the run, as the RESULT field `name` of `shape`: one axis, or three."""
+    if at >= 0:
+        _put(call, answers.field(at, name^, MEMBER_F64, shape))
+    elif len(shape) == 3:
+        _put(call, _f64_field(name^, home, shape[0], shape[1], shape[2]))
+    else:
+        _put(call, _vec_field(name^, home, shape[0]))
 
 
 # ---------------------------------------------------------------- the fold rows (the door's taken_rows, :465)
@@ -863,8 +928,8 @@ def _rows_view(bytes: List[UInt8], a: _In, n: Int) -> MemberMatrix:
 
 def _fold_x(a: _In, whole: MemberMatrix, there: Bool, route: DeviceRoute, rows: List[Int], mut bytes: List[UInt8],
             mut slot: MemberLeft) raises -> MemberMatrix:
-    """The rows `rows` of a cross conformal fit's X: gathered in a slot from the slot `whole` names (`there`), else on the host
-    (`_take_rows`); `slot` or `bytes` owns them."""
+    """The rows `rows` of a cross conformal fit's X, or of its y: gathered in a slot from the slot `whole` names (`there`),
+    else on the host (`_take_rows`); `slot` or `bytes` owns them."""
     if not there:
         bytes = _take_rows(a, rows)
         return _rows_view(bytes, a, len(rows))
@@ -872,7 +937,24 @@ def _fold_x(a: _In, whole: MemberMatrix, there: Bool, route: DeviceRoute, rows: 
     for i in range(len(rows)):  # native data loop (the row numbers, in the gather's width)
         numbers.append(Int64(rows[i]))
     slot.slot = member_handoff_rows(member_handoff_adopt(route, whole), numbers)
-    return slot.slot.view()
+    var view = slot.slot.view()
+    view.dtype = a.dtype  # (int32 labels as they are: the gather moves four-byte words)
+    return view
+
+
+def _place(call: _CallPtr, given: ConfNumbers, places: Int, first: Int, at: Int, total: Int) raises:
+    """One fold model's predictions put among the `total` float64 words at device address `at` (lane w1184): word i at the
+    i-th of the int64 row numbers at host address `places`, or (0) at `first` + i."""
+    var req = ConfReq(CR_PLACE)
+    req.in0 = given.address()
+    req.in1 = places
+    req.lent = given.lent(0)
+    req.n = given.n
+    req.m = total
+    req.kreg = first
+    req.out0 = at
+    _run(call, req)
+    _ = len(given.words)
 
 
 # ---------------------------------------------------------------- the estimator a method uses
@@ -967,13 +1049,17 @@ def _scr_conformalize(s: _StatePtr, call: _CallPtr) raises:
     var levels = _levels(s, who)
     var est = _conformalize_estimator(s, who)
     var held = _Lent()
-    var y = _vec_of(call, 1, who, "y_conformalize", held)
+    # (lane w1184: a lent y, and predictions the model left there, are read on the device; the scores made of them are the
+    # fitted state, the attribute conformity_scores_ and its ascending copy, host words)
+    var y = _vec_of(call, 1, who, "y_conformalize")
     if y.n < 1:
         raise Error("ValueError: " + who + ": y_conformalize must hold at least one row")
     var kw = _keywords(call, _value(call, 0), who, "predict_params", True)
     var xa = _array(call, 0, who, "X_conformalize")
-    var x = _model_rows(xa, xa.lent and _model_reads(est, MEMBER_OP_PREDICT), est, held)
-    var yhat = _out_vec(_call_kw(est, MEMBER_OP_PREDICT, x, kw), who, "the estimator's predictions")
+    var there = xa.lent and _model_reads(est, MEMBER_OP_PREDICT)
+    var x = _model_rows(xa, there, est, held)
+    var told = _call_kw(est, MEMBER_OP_PREDICT, x, kw, there)
+    var yhat = _out_vec(call, told, who, "the estimator's predictions")
     _ = len(held.slots) + len(held.home)  # (read through the view above)
     _same(yhat.n, y.n, who, "the estimator's predictions", "y_conformalize")
     var m = y.n
@@ -982,6 +1068,7 @@ def _scr_conformalize(s: _StatePtr, call: _CallPtr) raises:
     var req = ConfReq(CR_SPLIT)
     req.in0 = y.address()
     req.in1 = yhat.address()
+    req.lent = y.lent(0) | yhat.lent(1)
     req.m = m
     req.out1 = Int(scores.unsafe_ptr())
     req.out2 = Int(sorted.unsafe_ptr())
@@ -994,6 +1081,7 @@ def _scr_conformalize(s: _StatePtr, call: _CallPtr) raises:
     s[].sorted = sorted^
     s[].kept_levels = levels^
     s[].conformalized = True
+    _ = told.there()  # (its device words: read by the run above)
 
 
 def _scr_interval(s: _StatePtr, call: _CallPtr) raises:
@@ -1005,12 +1093,19 @@ def _scr_interval(s: _StatePtr, call: _CallPtr) raises:
     var levels = _levels(s, who)
     _same_levels(s, levels, who, "conformalize")
     var est = _fitted(s, who)
-    var pred = _call(est, MEMBER_OP_PREDICT, _array(call, 0, who, "X").matrix())
-    var yhat = _out_vec(pred, who, "the estimator's predictions")
+    var held = _Lent()
+    var there = False
+    var x = _rows_of(call, who, [est], MEMBER_OP_PREDICT, held, there)
+    var pred = _call(est, MEMBER_OP_PREDICT, x, there)
+    _ = len(held.slots) + len(held.home)  # (read through the view above)
+    var yhat = _out_vec(call, pred, who, "the estimator's predictions")
     var n = yhat.n
     var nl = len(levels)
-    var out = List[Float64](length=max(n * 2 * nl, 1), fill=0.0)
+    var out = List[Float64]()
+    var answers = LentAnswers(there)
     var req = ConfReq(CR_SORTED_IV)
+    var at = _answers_at(req, there, n * 2 * nl, out, answers)
+    req.lent |= yhat.lent(3)
     req.in0 = Int(s[].sorted.unsafe_ptr())
     req.in3 = yhat.address()
     req.levels = Int(levels.unsafe_ptr())
@@ -1018,18 +1113,26 @@ def _scr_interval(s: _StatePtr, call: _CallPtr) raises:
     req.n = n
     req.nl = nl
     req.clip = 1 if clip else 0
-    req.out0 = Int(out.unsafe_ptr())
     _run(call, req)
     _ = len(yhat.words)
     _ = len(levels)
-    _put(call, _renamed(pred^, String("y_pred")))
-    _put(call, _f64_field(String("y_pred_intervals"), out, n, 2, nl))
+    _put(call, pred.field(String("y_pred")))
+    _put_floats(call, String("y_pred_intervals"), at, out, answers, [n, 2, nl])
+
+
+def _predicted(call: _CallPtr, who: String, est: Int) raises:
+    """`predict`'s answer: the held model `est`'s own prediction, on the device where it leaves it there."""
+    var held = _Lent()
+    var there = False
+    var x = _rows_of(call, who, [est], MEMBER_OP_PREDICT, held, there)
+    var pred = _call(est, MEMBER_OP_PREDICT, x, there)
+    _ = len(held.slots) + len(held.home)  # (read through the view above)
+    _put(call, pred.field(String("y_pred")))
 
 
 def _plain_predict(s: _StatePtr, call: _CallPtr, who: String) raises:
     """`scr_predict` / `scc_predict` (:257, :430): the fitted estimator's prediction."""
-    var pred = _call(_fitted(s, who), MEMBER_OP_PREDICT, _rows(call, who))
-    _put(call, _renamed(pred^, String("y_pred")))
+    _predicted(call, who, _fitted(s, who))
 
 
 # ---------------------------------------------------------------- SplitConformalClassifier
@@ -1055,6 +1158,35 @@ def _classes(est: Int, who: String) raises -> List[Float64]:
     return out^
 
 
+def _label_codes(call: _CallPtr, y: ConfNumbers, classes: List[Float64], mut codes: ConfNumbers, mut steps: LentAnswers) raises -> Int:
+    """`codes`: the index of each label of `y` among the ascending `classes`, on the host or (a y that lies there, lane w1184)
+    on the device, in words `steps` holds. The first row whose label is no class, or -1."""
+    codes.n = y.n
+    var bad: Int
+    if y.at == 0:
+        codes.words = List[Float64](length=y.n, fill=0.0)
+        bad = codes_from_labels(_F64Words(unsafe_from_address=y.address()), y.n,
+                                _F64Words(unsafe_from_address=Int(classes.unsafe_ptr())), len(classes),
+                                _F64Words(unsafe_from_address=Int(codes.words.unsafe_ptr())))
+        _ = len(y.words)
+    else:
+        codes.at = steps.room(2 * y.n)
+        var req = ConfReq(CR_CODES)
+        req.in0 = y.at
+        req.in1 = Int(classes.unsafe_ptr())
+        req.lent = LENT_IN0
+        req.n = y.n
+        req.k = len(classes)
+        req.out0 = codes.at
+        _run(call, req)
+        bad = _first_refused(call, codes.at, y.n, CHECK_CODES, len(classes))
+    # rt4 (2026-12-08): `classes` named after the search that reads it through its address (AGENTS.md part 6: Mojo frees
+    # a local at its last named use, which was the address taken in the arguments; the search read freed words and
+    # refused row 0's class 0.0). The old door kept it alive the same way (`_ = classes^`)
+    _ = len(classes)
+    return bad
+
+
 def _class_args(s: _StatePtr, who: String, k_classes: Int) raises:
     """`class_args` (bindings/conformal_array_door.mojo:135) of the constructor's words: k_reg and lambda_reg."""
     if s[].kreg_given and s[].kreg < 0:
@@ -1072,28 +1204,27 @@ def _scc_conformalize(s: _StatePtr, call: _CallPtr) raises:
     var levels = _levels(s, who)
     var est = _conformalize_estimator(s, who)
     var held = _Lent()
-    var y = _vec_of(call, 1, who, "y_conformalize", held)
+    var y = _vec_of(call, 1, who, "y_conformalize")  # (as SplitConformalRegressor's: lane w1184)
     if y.n < 1:
         raise Error("ValueError: " + who + ": y_conformalize must hold at least one row")
     var kw = _keywords(call, _value(call, 0), who, "predict_params", True)
     var xa = _array(call, 0, who, "X_conformalize")
-    var x = _model_rows(xa, xa.lent and _model_reads(est, MEMBER_OP_PREDICT_PROBA), est, held)
-    var proba = _out_mat(_call_kw(est, MEMBER_OP_PREDICT_PROBA, x, kw), who, "the estimator's probabilities")
+    var there = xa.lent and _model_reads(est, MEMBER_OP_PREDICT_PROBA)
+    var x = _model_rows(xa, there, est, held)
+    var told = _call_kw(est, MEMBER_OP_PREDICT_PROBA, x, kw, there)
+    var proba = _out_mat(call, told, who, "the estimator's probabilities")
     _ = len(held.slots) + len(held.home)  # (read through the view above)
     _same(proba.n, y.n, who, "the estimator's probabilities", "y_conformalize")
     var classes = _classes(est, who)
-    var codes = List[Float64](length=y.n, fill=0.0)
-    var bad = codes_from_labels(_F64Words(unsafe_from_address=y.address()), y.n,
-                                _F64Words(unsafe_from_address=Int(classes.unsafe_ptr())), len(classes),
-                                _F64Words(unsafe_from_address=Int(codes.unsafe_ptr())))
-    # rt4 (2026-12-08): `classes` named after the search that reads it through its address (AGENTS.md part 6: Mojo frees
-    # a local at its last named use, which was the address taken in the arguments; the search read freed words and
-    # refused row 0's class 0.0). The old door kept it alive the same way (`_ = classes^`)
-    _ = len(classes)
-    _ = len(y.words)
+    var codes = ConfNumbers()
+    var steps = LentAnswers(y.at != 0)  # (the codes' own words on the device, held to the last run that reads them)
+    var bad = _label_codes(call, y, classes, codes, steps)
     if bad >= 0:
+        if y.at != 0:
+            y.words = words_home[DType.float64](y.at + 8 * bad, 1)
+        var label = y.words[0 if y.at != 0 else bad]
         raise Error("ValueError: " + who + ": y_conformalize row " + String(bad) + " holds "
-            + schema_float_repr(y.words[bad]) + ", which is not one of the estimator's classes_")
+            + schema_float_repr(label) + ", which is not one of the estimator's classes_")
     var k_classes = proba.cols
     _class_args(s, who, k_classes)
     var kind = s[].score
@@ -1107,7 +1238,8 @@ def _scc_conformalize(s: _StatePtr, call: _CallPtr) raises:
     var ks = List[Float64](length=nl, fill=0.0)
     var req = ConfReq(CR_CLASS)
     req.in0 = proba.address()
-    req.in1 = Int(codes.unsafe_ptr())
+    req.in1 = codes.address()
+    req.lent = proba.lent(0) | codes.lent(1)
     req.levels = Int(levels.unsafe_ptr())
     req.m = m
     req.nl = nl
@@ -1129,7 +1261,9 @@ def _scc_conformalize(s: _StatePtr, call: _CallPtr) raises:
         req.out3 = 0
         _run(call, req)
     _ = len(proba.words)
-    _ = len(codes)
+    _ = told.there()  # (its device words: read by the runs above)
+    _ = len(codes.words)
+    _ = len(steps.rooms)
     _ = len(levels)
     s[].scores = scores^
     s[].scores_rows = passes if passes > 1 else m
@@ -1181,14 +1315,27 @@ def _scc_sets(s: _StatePtr, call: _CallPtr) raises:
     var kind = s[].score
     _class_args(s, who, 1)
     var est = _fitted(s, who)
-    var x = _array(call, 0, who, "X").matrix()
-    var proba = _out_mat(_call(est, MEMBER_OP_PREDICT_PROBA, x), who, "the estimator's probabilities")
-    var pred = _call(est, MEMBER_OP_PREDICT, x)
+    var held = _Lent()
+    var there = False
+    var x = _rows_of(call, who, [est], MEMBER_OP_PREDICT_PROBA, held, there)
+    var told = _call(est, MEMBER_OP_PREDICT_PROBA, x, there)
+    var proba = _out_mat(call, told, who, "the estimator's probabilities")
+    var pred = _call(est, MEMBER_OP_PREDICT, x, there)
+    _ = len(held.slots) + len(held.home)  # (read through the view above)
     var n = proba.n
     var k_classes = proba.cols
     var nl = len(levels)
-    var out = List[UInt8](length=max(n * k_classes * nl, 1), fill=0)
+    var count = n * k_classes * nl
+    var out = List[UInt8]()
+    var answers = LentAnswers(there)
     var req = ConfReq(CR_CLASS_SETS)
+    if there and count > 0:
+        req.out0 = answers.alloc(count)
+        req.lent = LENT_OUT0
+    else:
+        out = List[UInt8](length=max(count, 1), fill=0)
+        req.out0 = Int(out.unsafe_ptr())
+    req.lent |= proba.lent(3)
     req.in0 = Int(s[].q_rand.unsafe_ptr()) if last == LAST_RANDOMIZED else Int(s[].q.unsafe_ptr())
     req.in1 = Int(s[].ks.unsafe_ptr())
     req.in3 = proba.address()
@@ -1199,10 +1346,13 @@ def _scc_sets(s: _StatePtr, call: _CallPtr) raises:
     req.last = last
     req.w0 = dw(s[].lam)
     req.seed = s[].class_seed
-    req.out0 = Int(out.unsafe_ptr())
     _run(call, req)
     _ = len(proba.words)
-    _put(call, _renamed(pred^, String("y_pred")))
+    _ = told.there()  # (its device words: read by the run above)
+    _put(call, pred.field(String("y_pred")))
+    if len(answers.made) > 0:
+        _put(call, answers.field(0, String("y_pred_set"), MEMBER_U8, [n, k_classes, nl]))
+        return
     var field = ResultArray(String("y_pred_set"), MEMBER_U8, 3, n, k_classes * nl, out^)
     field.shape = [n, k_classes, nl]
     _put(call, field^)
@@ -1249,8 +1399,7 @@ def _ccr_fit_conformalize(s: _StatePtr, call: _CallPtr) raises:
         raise Error("ValueError: " + who + ": X must be two-dimensional")
     var held = _Lent()
     var ya = _array(call, 1, who, "y")
-    _brought(ya, held)  # (the residuals are formed of it on the host: `_vec_of`)
-    var y = _vec(ya, who, "y")
+    var y = _vec(call, ya, who, "y")  # (a lent y where it lies: the residuals are formed of it there)
     _same(y.n, xa.rows, who, "y", "X")
     var n = xa.rows
     var k = _splits(s, n, who)
@@ -1269,12 +1418,20 @@ def _ccr_fit_conformalize(s: _StatePtr, call: _CallPtr) raises:
     var made = List[Int]()
     var fitted = List[Int]()
     var single = 0
-    var oof = List[Float64](length=n, fill=0.0)
+    var oof = ConfNumbers()
+    var steps = LentAnswers(y.at != 0)  # (the out-of-fold predictions' own words on the device, held to the last run)
+    if y.at != 0:
+        oof.at = steps.room(2 * n)
+    else:
+        oof.words = List[Float64](length=n, fill=0.0)
     try:
         var est = _wrapper_estimator(s, made)
-        # (lane w1143) a lent X in one slot, whose folds' rows are gathered there where the model reads them there
+        # (lane w1143) a lent X in one slot, whose folds' rows are gathered there where the model reads them there; (lane
+        # w1184) its y the same way
         var there = xa.lent and _model_reads(est, MEMBER_OP_FIT)
         var x_whole = _model_rows(xa, there, est, held)
+        var y_there = there and ya.lent and _fit_reads_y(est)
+        var y_whole = _model_rows(ya, y_there, est, held)
         var route = member_state_find(est)[].plan.route
         var comes_home = False  # the models read a fold's test rows from the host
         for f in range(k):  # driver-loop: over the folds (each fold model's fit runs across the cores inside it)
@@ -1285,11 +1442,14 @@ def _ccr_fit_conformalize(s: _StatePtr, call: _CallPtr) raises:
             var xt = List[UInt8]()
             var xt_there = MemberLeft(MemberHandoff())
             var x_train = _fold_x(xa, x_whole, there, route, train, xt, xt_there)
-            var yt = _take_rows(ya, train)
-            _fit_kw(clone, x_train, _rows_view(yt, ya, len(train)), fit_kw)
+            var yt = List[UInt8]()
+            var yt_there = MemberLeft(MemberHandoff())
+            var y_train = _fold_x(ya, y_whole, y_there, route, train, yt, yt_there)
+            _fit_kw(clone, x_train, y_train, fit_kw)
             _ = len(xt)
             _ = xt_there.slot.given()
             _ = len(yt)
+            _ = yt_there.slot.given()
             var xs = List[UInt8]()
             var xs_there = MemberLeft(MemberHandoff())
             var x_test = _fold_x(xa, x_whole, there, route, test, xs, xs_there)
@@ -1299,16 +1459,23 @@ def _ccr_fit_conformalize(s: _StatePtr, call: _CallPtr) raises:
             if comes_home:
                 xs_home = member_handoff_home(route, x_test)  # (a model whose predictions read host rows: counted)
                 x_test = member_words_view(xs_home, len(test), max(xa.cols, 1))
-            var pred = _out_vec(_call_kw(clone, MEMBER_OP_PREDICT, x_test, predict_kw), who, "the estimator's predictions")
+            # (an answer is kept there where the residuals are formed there: a y that came home forms them of host words)
+            var told = _call_kw(clone, MEMBER_OP_PREDICT, x_test, predict_kw, there and not comes_home and oof.at != 0)
+            var pred = _out_vec(call, told, who, "the estimator's predictions")
             _ = len(xs)
             _ = len(xs_home)
             _ = xs_there.slot.given()
             _same(pred.n, len(test), who, "the estimator's predictions", "the fold's rows")
-            scatter_words(_F64Words(unsafe_from_address=pred.address()), test,
-                          _F64Words(unsafe_from_address=Int(oof.unsafe_ptr())))
+            if oof.at != 0:
+                _place(call, pred, Int(test.unsafe_ptr()), 0, oof.at, n)
+                _ = len(test)  # read through its address above
+            else:
+                scatter_words(_F64Words(unsafe_from_address=pred.address()), test,
+                              _F64Words(unsafe_from_address=Int(oof.words.unsafe_ptr())))
             _ = len(pred.words)
+            _ = told.there()  # (its device words: read above)
         single = _clone(est)
-        _fit_kw(single, x_whole, ya.matrix(), fit_kw)
+        _fit_kw(single, x_whole, y_whole, fit_kw)
         _ = len(held.slots) + len(held.home)  # (read through the views above)
     except error:
         for i in range(len(fitted)):  # small-loop(the fold models made so far)
@@ -1323,12 +1490,14 @@ def _ccr_fit_conformalize(s: _StatePtr, call: _CallPtr) raises:
     var sorted = List[Float64](length=n, fill=0.0)
     var req = ConfReq(CR_SPLIT)
     req.in0 = y.address()
-    req.in1 = Int(oof.unsafe_ptr())
+    req.in1 = oof.address()
+    req.lent = y.lent(0) | oof.lent(1)
     req.m = n
     req.out1 = Int(resid.unsafe_ptr())
     req.out2 = Int(sorted.unsafe_ptr())
     _run(call, req)
-    _ = len(oof)
+    _ = len(oof.words)
+    _ = len(steps.rooms)
     _ = len(y.words)
     _ = len(fold_f64)
     _replace_ests(s, fitted^, True)
@@ -1350,44 +1519,73 @@ def _aggregate(v: SchemaValue, who: String) raises -> Int:
     return _choice(v, who, "aggregate_predictions", names)
 
 
-def _fold_predictions(s: _StatePtr, x: MemberMatrix, who: String, mut n_test: Int) raises -> List[Float64]:
-    """`fold_predictions` (:595): the fold models' predictions, fold-major."""
+def _fold_models(s: _StatePtr) -> List[Int]:
+    """The models a cross conformal call asks what it reads: the fold models are clones of one, so the first speaks for all;
+    and the one fitted on every row."""
+    var models = List[Int]()
+    if len(s[].ests_) > 0:
+        models.append(s[].ests_[0])
+    if s[].est_ != 0:
+        models.append(s[].est_)
+    return models^
+
+
+def _fold_predictions(s: _StatePtr, call: _CallPtr, x: MemberMatrix, there: Bool, who: String,
+                      mut answers: LentAnswers) raises -> ConfNumbers:
+    """`fold_predictions` (:595): the fold models' predictions, fold-major: a row a fold of `cols` test rows. `there` (lane
+    w1184): in device words `answers` holds."""
     if len(s[].ests_) == 0:
         raise Error("ValueError: " + who + ": call fit_conformalize first")
-    var mu = List[Float64]()
+    var mu = ConfNumbers()
     var k = len(s[].ests_)
+    mu.n = k
+    var n_test = 0
     for f in range(k):  # driver-loop: over the fold models (each predict runs across the cores inside it)
-        var r = _call(s[].ests_[f], MEMBER_OP_PREDICT, x)
+        var told = _call(s[].ests_[f], MEMBER_OP_PREDICT, x, there)
+        if there:
+            var part = _out_vec(call, told, who, "the estimator's predictions")
+            if f == 0:
+                n_test = part.n
+                mu.cols = n_test
+                mu.at = answers.room(2 * k * n_test)
+            _same(part.n, n_test, who, "a fold model's predictions", "the first fold model's")
+            _place(call, part, 0, f * n_test, mu.at, k * n_test)
+            _ = told.there()  # (its device words: read above)
+            continue
+        ref r = told.said[0]
         if r.rank != 1:
             raise Error("ValueError: " + who + ": the estimator's predictions must be one-dimensional")
         if f == 0:
             n_test = r.rows
-            mu = List[Float64](length=max(k * r.rows, 1), fill=0.0)
+            mu.cols = n_test
+            mu.words = List[Float64](length=max(k * r.rows, 1), fill=0.0)
         _same(r.rows, n_test, who, "a fold model's predictions", "the first fold model's")
         # `conf_vec` cast straight into the fold's row of `mu` (audit-misc: was a float64 copy per fold, then a
         # second copy into `mu`; with leave-one-out that is k x n words twice per predict)
         _f64_into(Int(r.data.unsafe_ptr()), r.rows, r.dtype, who, "the estimator's predictions",
-                  Int(mu.unsafe_ptr()) + 8 * f * n_test)
+                  Int(mu.words.unsafe_ptr()) + 8 * f * n_test)
         _ = len(r.data)
     return mu^
 
 
-def _ccr_point(s: _StatePtr, call: _CallPtr, x: MemberMatrix, how: Int, mu: List[Float64], n_test: Int,
-               who: String) raises:
+def _ccr_point(s: _StatePtr, call: _CallPtr, x: MemberMatrix, there: Bool, how: Int, mu: ConfNumbers, who: String,
+               mut answers: LentAnswers) raises:
     """`ccr_point` (:621): the fold models' mean or median (float64), or (None) the single estimator's prediction."""
     if how < 0:
-        _put(call, _renamed(_call(_fitted(s, who), MEMBER_OP_PREDICT, x), String("y_pred")))
+        var pred = _call(_fitted(s, who), MEMBER_OP_PREDICT, x, there)
+        _put(call, pred.field(String("y_pred")))
         return
-    var out = List[Float64](length=max(n_test, 1), fill=0.0)
+    var out = List[Float64]()
     var req = ConfReq(CR_AGGREGATE)
-    req.in3 = Int(mu.unsafe_ptr())
-    req.m = n_test
-    req.k = len(s[].ests_)
+    var at = _answers_at(req, there, mu.cols, out, answers)
+    req.in3 = mu.address()
+    req.lent |= mu.lent(3)
+    req.m = mu.cols
+    req.k = mu.n
     req.kind = how
-    req.out0 = Int(out.unsafe_ptr())
     _run(call, req)
-    _ = len(mu)
-    _put(call, _vec_field(String("y_pred"), out, n_test))
+    _ = len(mu.words)
+    _put_floats(call, String("y_pred"), at, out, answers, [mu.cols])
 
 
 def _ccr_interval(s: _StatePtr, call: _CallPtr) raises:
@@ -1398,24 +1596,32 @@ def _ccr_interval(s: _StatePtr, call: _CallPtr) raises:
     var clip = not _flag(_value(call, 2), who, "allow_infinite_bounds")
     var levels = _levels(s, who)
     _same_levels(s, levels, who, "fit_conformalize")
-    var x = _array(call, 0, who, "X").matrix()
-    var n_test = 0
-    var mu = _fold_predictions(s, x, who, n_test)
-    _ccr_point(s, call, x, how, mu, n_test, who)
-    var yhat = _Vec()
+    var held = _Lent()
+    var there = False
+    var x = _rows_of(call, who, _fold_models(s), MEMBER_OP_PREDICT, held, there)
+    var answers = LentAnswers(there)
+    var mu = _fold_predictions(s, call, x, there, who, answers)
+    var n_test = mu.cols
+    _ccr_point(s, call, x, there, how, mu, who, answers)
+    var yhat = ConfNumbers()
+    var base = List[ModelAnswer]()  # (the device words `yhat` may read, to the run below)
     if s[].method == METHOD_BASE:
-        yhat = _out_vec(_call(_fitted(s, who), MEMBER_OP_PREDICT, x), who, "the estimator's predictions")
+        base.append(_call(_fitted(s, who), MEMBER_OP_PREDICT, x, there))
+        yhat = _out_vec(call, base[0], who, "the estimator's predictions")
+    _ = len(held.slots) + len(held.home)  # (read through the view above)
     var folds = List[Float64](length=max(len(s[].folds), 1), fill=0.0)
     fold_words(I32P(unsafe_from_address=Int(s[].folds.unsafe_ptr())), len(s[].folds),
                _F64Words(unsafe_from_address=Int(folds.unsafe_ptr())))
     var nl = len(levels)
-    var out = List[Float64](length=max(n_test * 2 * nl, 1), fill=0.0)
+    var out = List[Float64]()
     var req = ConfReq(CR_CROSS_IV)
+    var at = _answers_at(req, there, n_test * 2 * nl, out, answers)
     req.in0 = Int(s[].scores.unsafe_ptr())
     req.in5 = Int(s[].sorted.unsafe_ptr())
     req.in2 = Int(folds.unsafe_ptr())
-    req.in3 = Int(mu.unsafe_ptr())
+    req.in3 = mu.address()
     req.in4 = yhat.address() if yhat.n > 0 else 0
+    req.lent |= mu.lent(3) | yhat.lent(4)
     req.levels = Int(levels.unsafe_ptr())
     req.n = len(s[].scores)
     req.k = len(s[].ests_)
@@ -1423,26 +1629,29 @@ def _ccr_interval(s: _StatePtr, call: _CallPtr) raises:
     req.nl = nl
     req.kind = s[].method
     req.clip = 1 if clip else 0
-    req.out0 = Int(out.unsafe_ptr())
     _run(call, req)
     _ = len(folds)
-    _ = len(mu)
+    _ = len(mu.words)
     _ = len(yhat.words)
+    _ = len(base)
     _ = len(levels)
-    _put(call, _f64_field(String("y_pred_intervals"), out, n_test, 2, nl))
+    _put_floats(call, String("y_pred_intervals"), at, out, answers, [n_test, 2, nl])
 
 
 def _ccr_predict(s: _StatePtr, call: _CallPtr) raises:
     """`ccr_predict` (:687)."""
     var who = String("CrossConformalRegressor.predict")
     var how = _aggregate(_value(call, 0), who)
-    var x = _rows(call, who)
     if how < 0:
-        _put(call, _renamed(_call(_fitted(s, who), MEMBER_OP_PREDICT, x), String("y_pred")))
+        _predicted(call, who, _fitted(s, who))
         return
-    var n_test = 0
-    var mu = _fold_predictions(s, x, who, n_test)
-    _ccr_point(s, call, x, how, mu, n_test, who)
+    var held = _Lent()
+    var there = False
+    var x = _rows_of(call, who, _fold_models(s), MEMBER_OP_PREDICT, held, there)
+    var answers = LentAnswers(there)
+    var mu = _fold_predictions(s, call, x, there, who, answers)
+    _ccr_point(s, call, x, there, how, mu, who, answers)
+    _ = len(held.slots) + len(held.home)  # (read through the view above)
 
 
 # ---------------------------------------------------------------- ConformalizedQuantileRegressor
@@ -1526,15 +1735,17 @@ def _cqr_conformalize(s: _StatePtr, call: _CallPtr) raises:
     _cqr_models(s, who)
     var kw = _keywords(call, _value(call, 0), who, "predict_params", True)
     var held = _Lent()
-    var y = _vec_of(call, 1, who, "y_conformalize", held)
+    var y = _vec_of(call, 1, who, "y_conformalize")  # (as SplitConformalRegressor's: lane w1184)
     if y.n < 1:
         raise Error("ValueError: " + who + ": y_conformalize must hold at least one row")
     var xa = _array(call, 0, who, "X_conformalize")
     var there = (xa.lent and _model_reads(s[].ests_[0], MEMBER_OP_PREDICT)
                  and _model_reads(s[].ests_[1], MEMBER_OP_PREDICT))
     var x = _model_rows(xa, there, s[].ests_[0], held)
-    var lo = _out_vec(_call_kw(s[].ests_[0], MEMBER_OP_PREDICT, x, kw), who, "the estimator's predictions")
-    var hi = _out_vec(_call_kw(s[].ests_[1], MEMBER_OP_PREDICT, x, kw), who, "the estimator's predictions")
+    var told_lo = _call_kw(s[].ests_[0], MEMBER_OP_PREDICT, x, kw, there)
+    var lo = _out_vec(call, told_lo, who, "the estimator's predictions")
+    var told_hi = _call_kw(s[].ests_[1], MEMBER_OP_PREDICT, x, kw, there)
+    var hi = _out_vec(call, told_hi, who, "the estimator's predictions")
     _ = len(held.slots) + len(held.home)  # (read through the view above)
     _same(lo.n, y.n, who, "the lower model's predictions", "y_conformalize")
     _same(hi.n, y.n, who, "the upper model's predictions", "y_conformalize")
@@ -1547,6 +1758,7 @@ def _cqr_conformalize(s: _StatePtr, call: _CallPtr) raises:
     req.in0 = y.address()
     req.in1 = lo.address()
     req.in2 = hi.address()
+    req.lent = y.lent(0) | lo.lent(1) | hi.lent(2)
     req.m = m
     req.out1 = Int(scores.unsafe_ptr())
     req.out2 = Int(s_low.unsafe_ptr())
@@ -1556,6 +1768,7 @@ def _cqr_conformalize(s: _StatePtr, call: _CallPtr) raises:
     _ = len(y.words)
     _ = len(lo.words)
     _ = len(hi.words)
+    _ = told_lo.there() or told_hi.there()  # (their device words: read by the run above)
     s[].scores = scores^
     s[].scores_rows = m
     s[].scores_cols = 2
@@ -1576,14 +1789,22 @@ def _cqr_interval(s: _StatePtr, call: _CallPtr) raises:
     _same_levels(s, levels, who, "conformalize")
     var c = levels[0]
     _cqr_models(s, who)
-    var x = _array(call, 0, who, "X").matrix()
-    var lo = _out_vec(_call(s[].ests_[0], MEMBER_OP_PREDICT, x), who, "the estimator's predictions")
-    var hi = _out_vec(_call(s[].ests_[1], MEMBER_OP_PREDICT, x), who, "the estimator's predictions")
+    var held = _Lent()
+    var there = False
+    var x = _rows_of(call, who, s[].ests_, MEMBER_OP_PREDICT, held, there)
+    var told_lo = _call(s[].ests_[0], MEMBER_OP_PREDICT, x, there)
+    var lo = _out_vec(call, told_lo, who, "the estimator's predictions")
+    var told_hi = _call(s[].ests_[1], MEMBER_OP_PREDICT, x, there)
+    var hi = _out_vec(call, told_hi, who, "the estimator's predictions")
     _same(hi.n, lo.n, who, "the upper model's predictions", "the lower model's")
-    var pred = _call(s[].ests_[2], MEMBER_OP_PREDICT, x)
+    var pred = _call(s[].ests_[2], MEMBER_OP_PREDICT, x, there)
+    _ = len(held.slots) + len(held.home)  # (read through the view above)
     var n = lo.n
-    var out = List[Float64](length=max(2 * n, 1), fill=0.0)
+    var out = List[Float64]()
+    var answers = LentAnswers(there)
     var req = ConfReq(CR_CQR_IV)
+    var at = _answers_at(req, there, 2 * n, out, answers)
+    req.lent |= lo.lent(3) | hi.lent(4)
     req.in0 = Int(s[].sorted_low.unsafe_ptr())
     req.in1 = Int(s[].sorted_high.unsafe_ptr())
     req.in2 = Int(s[].sorted.unsafe_ptr())
@@ -1594,19 +1815,19 @@ def _cqr_interval(s: _StatePtr, call: _CallPtr) raises:
     req.w0 = dw(c)
     req.flag = 1 if symmetric else 0
     req.clip = 1 if clip else 0
-    req.out0 = Int(out.unsafe_ptr())
     _run(call, req)
     _ = len(lo.words)
     _ = len(hi.words)
-    _put(call, _renamed(pred^, String("y_pred")))
-    _put(call, _f64_field(String("y_pred_intervals"), out, n, 2, 1))
+    _ = told_lo.there() or told_hi.there()  # (their device words: read by the run above)
+    _put(call, pred.field(String("y_pred")))
+    _put_floats(call, String("y_pred_intervals"), at, out, answers, [n, 2, 1])
 
 
 def _cqr_predict(s: _StatePtr, call: _CallPtr) raises:
     """`cqr_predict` (:862): the median model's prediction."""
     var who = String("ConformalizedQuantileRegressor.predict")
     _cqr_models(s, who)
-    _put(call, _renamed(_call(s[].ests_[2], MEMBER_OP_PREDICT, _rows(call, who)), String("y_pred")))
+    _predicted(call, who, s[].ests_[2])
 
 
 # ---------------------------------------------------------------- construction, free, export, the entry

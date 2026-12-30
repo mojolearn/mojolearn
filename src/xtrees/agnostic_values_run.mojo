@@ -37,8 +37,14 @@ from core.host_predict_threads import host_predict_task_count_work, host_predict
 from core.admitted_cast_elements import admitted_cast_elements
 from core.fold_x_word import fold_x_word
 from core.member_device_io import (
-    MemberHandoff, member_handoff_free, member_handoff_new, member_handoff_rows, member_word_view,
+    MemberHandoff, member_handoff_free, member_handoff_labelled, member_handoff_new, member_handoff_rows, member_word_view,
+    member_y_floats,
 )
+from core.member_abi import MEMBER_DEVICE_DST_CODES, MEMBER_F32
+from core.member_codes_there import member_codes_leave, member_codes_there
+from core.member_predict_dst import MemberLeft
+from core.device_lent import LentSlots, lent_address  # lane w1184: `_Places`
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from xtrees.trees_agnostic_native_run import _chunk
 from xtrees.glue_abi import AGN_HEAD_NONE
 from xtrees.glue_calls import (
@@ -222,11 +228,16 @@ struct AgnMember(AgnModel):
     # THE EXPLAINED OUTPUTS STAY ON THE DEVICE (lane w1027; ~/mojolearn-evidence/w994/needs.txt task 1): the model's
     # outputs of a chunk's synthetic rows in a slot the member writes (core/member_abi.mojo MEMBER_DEVICE_DST_PREDICT),
     # which the explainer's stream reads on the device (xtrees/agnostic_device.mojo `_rows_f32`). `out_handed`: the
-    # member writes float32 outputs there and reads the synthetic rows from a slot too (`handed`), its rows one by one
-    # (not `together`) and its answer no labels or integers (those keep their host words). Before: k words a synthetic
-    # row came home and went up again
+    # member writes float32 outputs there and reads the synthetic rows from a slot too (`handed`), its answer no labels or
+    # integers. Before: k words a synthetic row came home and went up again
     var out_handed: Bool
+    # (lane w1184) labels or integers: the member leaves its int32 words in a slot (core/member_codes_there.mojo; `mask`: what
+    # its state answers it can do), `_codes_out`
+    var codes_there: Bool
+    var mask: Int
+    var label_words: List[Int32]
     var out_slot: MemberHandoff
+    var fx_slot: MemberHandoff  # (lane w1184) the model's outputs of explained rows that lie in a slot (`explained`)
     # what came to host memory from the device the model ran on before the explanation read its outputs (lane w1041;
     # `execution_`, xtrees/explain_member.mojo): one a chunk for a member that writes host words, and what the member
     # counted in its own calls (core/member_abi.mojo `MemberCall.crossed`: a fallback, a step of the prediction); 0 on
@@ -235,7 +246,8 @@ struct AgnMember(AgnModel):
 
     def __init__(out self, member: MemberRef, plan: Int, state: Int, operation: Int, x: Int, n: Int, d: Int, k: Int,
                  parallel: Bool, wide: Bool, host: Bool, glue: EntryRef, labels: Int, n_labels: Int,
-                 ints: Bool = False, handed: Bool = False, together: Int = 0, out_handed: Bool = False) raises:
+                 ints: Bool = False, handed: Bool = False, together: Int = 0, out_handed: Bool = False,
+                 mask: Int = 0) raises:
         self.member = member
         self.plan = plan
         self.state = state
@@ -262,8 +274,17 @@ struct AgnMember(AgnModel):
         self.handed = handed
         self.slot = MemberHandoff()
         self.together = together
-        self.out_handed = out_handed and handed and together == 0 and labels == 0 and not ints
+        self.out_handed = out_handed and handed and labels == 0 and not ints
+        self.mask = mask
+        self.codes_there = handed and together == 0 and k == 1 and (
+            (labels != 0 and member_codes_leave(mask)) or (ints and (mask & MEMBER_DEVICE_DST_CODES) != 0))
+        self.label_words = List[Int32]()
+        if self.codes_there and labels != 0:
+            var table = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=labels)  # (the float32 labels' bits)
+            for c in range(self.n_labels):  # small-loop(the classes)
+                self.label_words.append(table[unsafe_offset=c])
         self.out_slot = MemberHandoff()
+        self.fx_slot = MemberHandoff()
         self.crossed = 0
 
     def __deinit__(deinit self):
@@ -273,6 +294,10 @@ struct AgnMember(AgnModel):
             pass  # (the call's own answer or refusal stands; the store keeps the slot)
         try:
             member_handoff_free(self.out_slot)  # (nothing without one)
+        except:
+            pass
+        try:
+            member_handoff_free(self.fx_slot)  # (nothing without one)
         except:
             pass
 
@@ -297,8 +322,8 @@ struct AgnMember(AgnModel):
                 self.call.dst = MemberMatrix(Int(self.codes64.unsafe_ptr()), n, k if self.ints else 1, MEMBER_I64)
             else:
                 self.call.dst = MemberMatrix(Int(self.codes.unsafe_ptr()), n, k if self.ints else 1, MEMBER_I32)
-        elif not self.wide:
-            self.call.dst = MemberMatrix(dst, n, k)
+        elif dst < 0 or not self.wide:
+            self.call.dst = member_word_view(dst, n, k)  # host words, or the slot a negative word names (`out_handed`)
         else:
             if len(self.wide_out) < n * k:
                 self.wide_out = List[Float64]()
@@ -319,36 +344,78 @@ struct AgnMember(AgnModel):
                 _ = cast_elements(Int(self.codes64.unsafe_ptr()), HP_I64, Int(self.codes.unsafe_ptr()), HP_I32, n)
             agn_labels_run(self.glue, self.labels, self.n_labels, Span(self.codes), n, dst,
                            self.host and not self.parallel)
-        elif self.wide:
+        elif self.wide and dst >= 0:
             var src = Int(self.wide_out.unsafe_ptr())
             # The CPU column's serial chunk across the host's cores, as the door's cast did; a parallel
             # worker's chunk (the workers are the split) and a GPU image's (no host threads in a GPU
             # binding) on the calling thread.
             agn_narrow(src, dst, n * k, self.host and not self.parallel)
 
+    def _codes_out(mut self, x: Int, n: Int) raises -> MemberHandoff:
+        """The outputs of the n rows of the slot word `x` for a model explained by its labels or whole numbers
+        (`codes_there`; lane w1184), float32 in a fresh slot: the member's int32 words left on the device, then the label of
+        each, or the numbers as floats, made there. Before, a code a synthetic row came home and its label went up."""
+        self.call.x = member_word_view(x, n, self.d)
+        self.call.crossed = 0
+        ref plan = MutPointer[MemberPlan, MutUntrackedOrigin](unsafe_from_address=self.plan)[]
+        var classes = max(self.n_labels, 1)
+        var mask = self.mask
+        var codes = MemberLeft(member_codes_there(plan, self.call, n, classes, mask))
+        self.crossed += self.call.crossed
+        var made: MemberHandoff
+        if self.labels == 0:
+            made = member_y_floats(self.call.route, codes.slot.view())
+        else:
+            made = member_handoff_labelled(codes.slot, False, self.label_words, MEMBER_F32)
+        _ = codes.slot.given()  # (read by the launch above)
+        return made^
+
     def explained(mut self) raises -> Int:
-        if len(self.fx) != self.n * self.k:
-            # Unfilled: the member writes every cell of dst before anything reads it.
-            self.fx = List[Float32](unsafe_uninit_length=self.n * self.k)
-        var dst = Int(self.fx.unsafe_ptr())
         var x = self.x
         var n = self.n
+        var dst: Int
+        if x < 0 and self.codes_there:
+            member_handoff_free(self.fx_slot)
+            self.fx_slot = self._codes_out(x, n)
+            return fold_x_word(self.fx_slot.slot)
+        if x < 0 and self.out_handed:
+            # (lane w1184: the explained rows in a slot, and the model's outputs of them left in another)
+            member_handoff_free(self.fx_slot)
+            self.fx_slot = member_handoff_new(self.call.route, n, self.k)
+            dst = fold_x_word(self.fx_slot.slot)
+        else:
+            if len(self.fx) != n * self.k:
+                # Unfilled: the member writes every cell of dst before anything reads it.
+                self.fx = List[Float32](unsafe_uninit_length=n * self.k)
+            dst = Int(self.fx.unsafe_ptr())
+        self.call.crossed = 0
         if self.together > 0:
+            var rows_at = lent_address(x, n * self.d) if x < 0 else x
+            var out_at = lent_address(dst, n * self.k) if dst < 0 else dst
             for i in range(n):  # driver-loop: over the explained rows (`together`: each is a call of its own)
-                self._run(x + 4 * i * self.d, 1, dst + 4 * i * self.k)
-            return dst
-        self._run(x, n, dst)
+                var part = LentSlots()  # (a row of a slot is lent as a slot of its own: a member reads a slot whole)
+                var row = part.word(rows_at + 4 * i * self.d, self.d, x < 0)
+                var into = part.word(out_at + 4 * i * self.k, self.k, dst < 0)
+                self._run(row, 1, into)
+                part.keep()
+        else:
+            self._run(x, n, dst)
+        if x < 0:
+            self.crossed += self.call.crossed + (0 if dst < 0 else 1)
         return dst
 
     def _row_groups(mut self, n: Int, dst: Int) raises:
         """The model on n synthetic rows, group by group (`together`): consecutive rows of one coalition of one explained
         row (xtrees/agnostic.mojo `kshap_synth_unit`, `pshap_synth_unit`: the background row runs fastest). On a GPU each
-        group is gathered into a slot of its own on the device, for a member reads a slot whole."""
+        group is gathered into a slot of its own on the device, for a member reads a slot whole; and (lane w1184) its
+        outputs are written where they stand in the slot `dst` names, lent as a slot of their own."""
         var nb = self.together
         var d = self.d
         var k = self.k
+        var out_at = lent_address(dst, n * k) if dst < 0 else dst
         for g in range(n // nb):  # driver-loop: over the groups (one member call each; `together` says why in order)
-            var at = dst + 4 * g * nb * k
+            var lent = LentSlots()
+            var at = lent.word(out_at + 4 * g * nb * k, nb * k, dst < 0)
             if not self.handed:
                 self._run(Int(self.syn.unsafe_ptr()) + 4 * g * nb * d, nb, at)
                 continue
@@ -360,6 +427,7 @@ struct AgnMember(AgnModel):
                 self._run(fold_x_word(part.slot), nb, at)
             finally:
                 member_handoff_free(part)
+            lent.keep()
 
     def synthetic(mut self, count: Int, filled: Bool) raises -> Int:
         if self.handed:
@@ -380,16 +448,21 @@ struct AgnMember(AgnModel):
     def rows(mut self, n: Int) raises -> Int:
         if n * self.d > (self.slot.rows * self.d if self.handed else len(self.syn)):
             raise Error("RuntimeError: agnostic explainer: synthetic rows exceed their buffer")
+        if self.codes_there:
+            member_handoff_free(self.out_slot)
+            self.out_slot = self._codes_out(fold_x_word(self.slot.slot), n)
+            return fold_x_word(self.out_slot.slot)
         if self.out_handed:
             # lane w1027: the outputs in a slot the member writes; its fold word is what the stream reads. One slot a
             # call (two when the last chunk is shorter), as the synthetic rows' own
             if not self.out_slot.given() or self.out_slot.rows != n:
                 member_handoff_free(self.out_slot)
                 self.out_slot = member_handoff_new(self.call.route, n, self.k)
-            self.call.x = member_word_view(fold_x_word(self.slot.slot), n, self.d)
-            self.call.dst = self.out_slot.view()
             self.call.crossed = 0
-            _ = member_call(self.member, self.operation, self.call)  # (a refusal raises the member's own words)
+            if self.together > 0:
+                self._row_groups(n, fold_x_word(self.out_slot.slot))
+            else:
+                self._run(fold_x_word(self.slot.slot), n, fold_x_word(self.out_slot.slot))
             self.crossed += self.call.crossed
             return fold_x_word(self.out_slot.slot)
         self.call.crossed = 0
@@ -415,7 +488,7 @@ struct AgnMember(AgnModel):
     def worker(self) raises -> Self:
         return Self(self.member, self.plan, self.state, self.operation, self.x, self.n, self.d, self.k,
                     self.parallel, self.wide, self.host, self.glue, self.labels, self.n_labels, self.ints, self.handed,
-                    self.together, self.out_handed)
+                    self.together, self.out_handed, self.mask)
 
 
 struct AgnRequest(Copyable, Movable):
@@ -451,6 +524,9 @@ struct AgnRequest(Copyable, Movable):
     var l1_mode: Int
     var l1_limit: Int
     var l1_word: Int
+    #: (lane w1184) `x`, and `phi`, is a device address: the caller's rows, the answer's own words (`_Places`)
+    var x_there: Bool
+    var phi_there: Bool
 
     def __init__(out self, x: Int, bg: Int, phi: Int, n: Int, nb: Int, d: Int, k: Int, seed: Int, switches: Int,
                  fast: Bool, host: Bool):
@@ -475,6 +551,8 @@ struct AgnRequest(Copyable, Movable):
         self.l1_mode = 0
         self.l1_limit = 0
         self.l1_word = 0
+        self.x_there = False
+        self.phi_there = False
 
     def device_forest(self) -> Bool:
         return len(self.forest) == 5
@@ -485,6 +563,49 @@ struct AgnRequest(Copyable, Movable):
         binary64 probabilities count twice). A chunk size moves no bit."""
         var words = self.k if self.head == AGN_HEAD_NONE else self.fits + 3 * self.k
         return max(1, min(self.n, AGN_BUDGET_RESIDENT // max(1, per_row * max(self.d, words))))
+
+
+struct _Places(Movable):
+    """The parts of one call's arrays that a chunk of its rows reads and writes, as the glue's programs take them: host
+    addresses, or (lane w1184: a request whose rows and values lie on the device) the hand-off words of slots that stand
+    over those device words, freed when this value ends. One compare a chunk and array for host arrays."""
+    var slots: LentSlots
+    var x: Int
+    var phi: Int
+    var d: Int
+    var k: Int
+    var x_there: Bool
+    var phi_there: Bool
+    var fx: Int
+    var fx_there: Bool
+
+    def __init__(out self, req: AgnRequest):
+        self.slots = LentSlots()
+        self.x = req.x
+        self.phi = req.phi
+        self.d = req.d
+        self.k = req.k
+        self.x_there = req.x_there
+        self.phi_there = req.phi_there
+        self.fx = 0
+        self.fx_there = False
+
+    def own(mut self, fx: Int, n: Int) raises:
+        """The model on the explained rows, float32 n x k: a host address, or the word of a slot (`AgnModel.explained`)."""
+        self.fx = fx
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            if fx < 0:
+                self.fx = lent_address(fx, n * self.k)
+                self.fx_there = True
+
+    def rows(mut self, r0: Int, rows: Int) raises -> Int:
+        return self.slots.word(self.x + 4 * r0 * self.d, rows * self.d, self.x_there)
+
+    def outputs(mut self, r0: Int, rows: Int) raises -> Int:
+        return self.slots.word(self.fx + 4 * r0 * self.k, rows * self.k, self.fx_there)
+
+    def values(mut self, r0: Int, rows: Int) raises -> Int:
+        return self.slots.word(self.phi + 8 * r0 * self.d * self.k, 2 * rows * self.d * self.k, self.phi_there)
 
 
 def agn_expected_run(glue: EntryRef, y: Int, nb: Int, k: Int, logit: Bool, ev: Int) raises:
@@ -586,6 +707,7 @@ def agn_kernel_values_run[M: AgnModel](glue: EntryRef, req: AgnRequest, ns: Int,
     var sc = _KshapSchedule(glue, Mf, nsc)
     var m = sc.m
     var link = 1 if logit else 0
+    var at = _Places(req)
     if linear_wb != 0 and not req.device_forest():
         # The resident linear block: nothing crosses per chunk but the chunk's rows and phi, so the chunk budget
         # is the device's (AGN_BUDGET_RESIDENT, the permutation route's memory bound). A chunk size moves no bit:
@@ -599,12 +721,14 @@ def agn_kernel_values_run[M: AgnModel](glue: EntryRef, req: AgnRequest, ns: Int,
             p.append(req.fits)
             p.append(req.head)
             p.append(req.table_n)
-            _ = xt_kshap_solve_linear(glue, req.x + 4 * r0 * d, req.bg, linear_wb, fnull, sc.so(), sc.sw(), sc.cd(),
-                                      req.phi + 8 * r0 * d * k, req.table, p)
+            _ = xt_kshap_solve_linear(glue, at.rows(r0, rows), req.bg, linear_wb, fnull, sc.so(), sc.sw(), sc.cd(),
+                                      at.values(r0, rows), req.table, p)
             r0 += rows
         _ = sc^
+        _ = len(at.slots.ids)  # (read by the runs above)
         return
     var fx = model.explained()   # the explained rows, one model call (the device forest route needs only this)
+    at.own(fx, n)
     var R = _chunk(m * nb * d, n)
     var bits = req.switches
     if m > 0 and req.fast and (bits & AGN_SW_KSHAP_FAST_BATCH) != 0 and not req.device_forest():
@@ -617,7 +741,7 @@ def agn_kernel_values_run[M: AgnModel](glue: EntryRef, req: AgnRequest, ns: Int,
         while r0 < n:  # driver-loop: one glue call per row chunk
             var rows = min(R, n - r0)
             var syn = model.synthetic(rows * m * nb * d, True)
-            _ = xt_kshap_synth(glue, req.x + 4 * r0 * d, req.bg, sc.so(), sc.sw(), sc.cd(), syn,
+            _ = xt_kshap_synth(glue, at.rows(r0, rows), req.bg, sc.so(), sc.sw(), sc.cd(), syn,
                                sc.synth_words(rows, nb, d, r0, req.seed))
             var out = model.rows(rows * m * nb)
             var means: List[Int] = [rows, nb, m, k, link]
@@ -627,8 +751,8 @@ def agn_kernel_values_run[M: AgnModel](glue: EntryRef, req: AgnRequest, ns: Int,
         var s0 = 0
         while s0 < n:  # driver-loop: solve-batch loop (one glue call per batch)
             var rows = min(S, n - s0)
-            _ = xt_kshap_solve_ey(glue, e0 + 8 * s0 * m * k, fx + 4 * s0 * k, fnull, sc.so(), sc.sw(), sc.cd(),
-                                  req.phi + 8 * s0 * d * k, sc.solve_words(rows, s0, link, req))
+            _ = xt_kshap_solve_ey(glue, e0 + 8 * s0 * m * k, at.outputs(s0, rows), fnull, sc.so(), sc.sw(), sc.cd(),
+                                  at.values(s0, rows), sc.solve_words(rows, s0, link, req))
             s0 += rows
         _ = ey^
     elif req.device_forest():
@@ -639,8 +763,8 @@ def agn_kernel_values_run[M: AgnModel](glue: EntryRef, req: AgnRequest, ns: Int,
             var r0 = 0
             while r0 < n:  # driver-loop: one glue call per row chunk
                 var rows = min(R, n - r0)
-                _ = xt_kshap_solve_model(glue, req.x + 4 * r0 * d, fx + 4 * r0 * k, fnull, sc.so(), sc.sw(),
-                                         sc.cd(), req.phi + 8 * r0 * d * k,
+                _ = xt_kshap_solve_model(glue, at.rows(r0, rows), at.outputs(r0, rows), fnull, sc.so(), sc.sw(),
+                                         sc.cd(), at.values(r0, rows),
                                          sc.solve_words(rows, r0, link, req))
                 r0 += rows
         finally:
@@ -709,16 +833,17 @@ def agn_kernel_values_run[M: AgnModel](glue: EntryRef, req: AgnRequest, ns: Int,
                 if m > 0:
                     # Unfilled (fb-infer/C, 2026-11-17): x_trees_kshap_synth writes every cell.
                     var syn = model.synthetic(rows * m * nb * d, False)
-                    _ = xt_kshap_synth(glue, req.x + 4 * r0 * d, req.bg, sc.so(), sc.sw(), sc.cd(), syn,
+                    _ = xt_kshap_synth(glue, at.rows(r0, rows), req.bg, sc.so(), sc.sw(), sc.cd(), syn,
                                        sc.synth_words(rows, nb, d, r0, req.seed))
                     y_addr = model.rows(rows * m * nb)
-                _ = xt_kshap_solve(glue, y_addr, fx + 4 * r0 * k, fnull, sc.so(), sc.sw(), sc.cd(),
-                                   req.phi + 8 * r0 * d * k, sc.solve_words(rows, r0, link, req))
+                _ = xt_kshap_solve(glue, y_addr, at.outputs(r0, rows), fnull, sc.so(), sc.sw(), sc.cd(),
+                                   at.values(r0, rows), sc.solve_words(rows, r0, link, req))
                 r0 += rows
         finally:
             if reuse:
                 _ = xt_agn_pool_release(glue)   # the pooled device buffer does not outlive the explanation
     _ = sc^
+    _ = len(at.slots.ids)  # (read by the runs above)
 
 
 def agn_permutation_values_run[M: AgnModel](glue: EntryRef, req: AgnRequest, npm: Int, linear_wb: Int,
@@ -732,6 +857,7 @@ def agn_permutation_values_run[M: AgnModel](glue: EntryRef, req: AgnRequest, npm
     var nb = req.nb
     var mm = npm * (2 * d + 1)
     var R = _chunk(mm * nb * d, n)
+    var at = _Places(req)
     if req.device_forest():
         # The forest on the device: permutations -> model -> means -> marginals per chunk.
         _ = xt_agn_model_load(glue, req.forest, req.bg, req.forest_words)
@@ -740,10 +866,11 @@ def agn_permutation_values_run[M: AgnModel](glue: EntryRef, req: AgnRequest, npm
             while r0 < n:  # driver-loop: one glue call per row chunk
                 var rows = min(R, n - r0)
                 var p: List[Int] = [rows, nb, d, npm, r0, req.seed, k]
-                _ = xt_pshap_values_model(glue, req.x + 4 * r0 * d, req.phi + 8 * r0 * d * k, p)
+                _ = xt_pshap_values_model(glue, at.rows(r0, rows), at.values(r0, rows), p)
                 r0 += rows
         finally:
             _ = xt_agn_model_release(glue)
+        _ = len(at.slots.ids)  # (read by the runs above)
         return
     if linear_wb != 0:
         var Rl = req.linear_rows(mm * nb)
@@ -751,9 +878,9 @@ def agn_permutation_values_run[M: AgnModel](glue: EntryRef, req: AgnRequest, npm
         while r0 < n:  # driver-loop: one glue call per row chunk
             var rows = min(Rl, n - r0)
             var p: List[Int] = [rows, nb, d, npm, r0, req.seed, k, linear_link, req.fits, req.head, req.table_n]
-            _ = xt_pshap_values_linear(glue, req.x + 4 * r0 * d, req.bg, linear_wb, req.phi + 8 * r0 * d * k, req.table,
-                                       p)
+            _ = xt_pshap_values_linear(glue, at.rows(r0, rows), req.bg, linear_wb, at.values(r0, rows), req.table, p)
             r0 += rows
+        _ = len(at.slots.ids)  # (read by the runs above)
         return
     var bits = req.switches
     var idn_pool = (bits & AGN_SW_IDN_SYN_POOL) != 0
@@ -770,16 +897,18 @@ def agn_permutation_values_run[M: AgnModel](glue: EntryRef, req: AgnRequest, npm
         while r0 < n:  # driver-loop: one model call per row chunk
             var rows = min(Rd, n - r0)
             var sp: List[Int] = [rows, nb, d, npm, r0, req.seed]
-            _ = xt_pshap_dsynth(glue, req.x + 4 * r0 * d, req.bg, syn, t0, sp)
+            var x_at = at.rows(r0, rows)  # (one word for the two programs: the second finds the first's work by it)
+            _ = xt_pshap_dsynth(glue, x_at, req.bg, syn, t0, sp)
             var nv = Int(_I64(unsafe_from_address=t0)[unsafe_offset=0])
             if nv < 0 or nv > rows * mm * nb:
                 raise Error("RuntimeError: x_trees_pshap_dsynth returned an invalid row count")
             # The model on the first nv rows of the buffer (read in place).
             var out = model.rows(nv)
             var vp: List[Int] = [rows, nb, d, npm, r0, req.seed, k]
-            _ = xt_pshap_dvalues(glue, req.x + 4 * r0 * d, req.bg, out, req.phi + 8 * r0 * d * k, t0, vp)
+            _ = xt_pshap_dvalues(glue, x_at, req.bg, out, at.values(r0, rows), t0, vp)
             r0 += rows
         _ = tot^
+        _ = len(at.slots.ids)  # (read by the runs above)
         return
     if req.host and model.workers() > 1 and n > 1:
         # The CPU column, a member safe on parallel workers: the chunks across the allocation's cores.
@@ -828,11 +957,12 @@ def agn_permutation_values_run[M: AgnModel](glue: EntryRef, req: AgnRequest, npm
             var rows = min(R, n - r0)
             var syn = model.synthetic(rows * mm * nb * d, True)
             var sp: List[Int] = [rows, nb, d, npm, r0, req.seed]
-            _ = xt_pshap_synth(glue, req.x + 4 * r0 * d, req.bg, syn, sp)
+            _ = xt_pshap_synth(glue, at.rows(r0, rows), req.bg, syn, sp)
             var out = model.rows(rows * mm * nb)
             var vp: List[Int] = [rows, nb, d, npm, r0, req.seed, k]
-            _ = xt_pshap_values(glue, out, req.phi + 8 * r0 * d * k, vp)
+            _ = xt_pshap_values(glue, out, at.values(r0, rows), vp)
             r0 += rows
     finally:
         if idn_pool:
             _ = xt_agn_pool_release(glue)   # the pooled device buffer does not outlive the explanation
+    _ = len(at.slots.ids)  # (read by the runs above)

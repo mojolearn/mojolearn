@@ -108,8 +108,11 @@ from core.member_abi import (
 )
 from core.member_device_io import (
     MemberHandoff, member_handoff_home, member_handoff_label_codes, member_handoff_labelled, member_handoff_new,
-    member_handoff_recoded, member_x_word,
+    member_handoff_put, member_handoff_recoded, member_x_word,
 )
+# lane w1184: a meta-estimator's step (`_member_put`)
+from core.member_abi import MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_PREDICT
+from core.member_codes_there import member_codes_leave
 from core.member_predict_dst import MemberLeft
 from core.member_plan_cw import member_plan_cw_dict, member_plan_cw_values  # nested-meta AUDIT H: a step's dict
 from core.member_notices import member_notices_take
@@ -1483,6 +1486,38 @@ def _member_gather[R: IterImpRunner](mut runner: R, work_on: Bool, xt: Int, mask
     return out^
 
 
+def _host_values[R: IterImpRunner](mut runner: R, plan: MemberPlan, state: Int, x: MemberMatrix, classes: List[Float32],
+                                   code_dtype: Int, mut values: List[Float32]) raises:
+    """A step's prediction of the host rows `x` into the host words `values`: a regressor's, or the class value of each of a
+    classifier's codes (`classes` not empty; its codes are of `code_dtype`)."""
+    var ask = member_call_staged(plan, state)  # its call-stage option words (lane nested-meta P3 a4)
+    ask.x = x
+    if len(classes) == 0:
+        ask.dst = MemberMatrix(Int(values.unsafe_ptr()), x.rows, 1)
+        _ = runner.member(plan, MEMBER_OP_PREDICT, ask)
+        return
+    # the codes in the member's own element type (8 bytes a row holds any of them)
+    var raw = List[Int64](length=x.rows, fill=0)
+    ask.dst = MemberMatrix(Int(raw.unsafe_ptr()), x.rows, 1, code_dtype)
+    _ = runner.member(plan, MEMBER_OP_PREDICT, ask)
+    _class_of_codes(Int(raw.unsafe_ptr()), code_dtype, x.rows, classes, Int(values.unsafe_ptr()))
+    _ = len(raw)  # the codes the member wrote stay alive past their reads
+
+
+def _values_by_host[R: IterImpRunner](mut runner: R, plan: MemberPlan, state: Int, x: MemberMatrix, classes: List[Float32],
+                                      code_dtype: Int) raises -> MemberHandoff:
+    """`_host_values` of a step whose rows `x` lie in a slot, for a fitted meta-estimator that does not predict there (lane
+    w1184: a member of it writes host words alone): its rows come home and its answer goes up, once a step, both counted
+    (core/member_device_io.mojo). The values' slot, which the caller frees."""
+    var home = member_handoff_home(plan.route, x)
+    var values = List[Float32](length=max(x.rows, 1), fill=0.0)
+    _host_values(runner, plan, state, MemberMatrix(Int(home.unsafe_ptr()), x.rows, x.cols), classes, code_dtype, values)
+    _ = len(home)  # read through its address above
+    var put = member_handoff_put(plan.route, Int(values.unsafe_ptr()), x.rows, 1)
+    _ = len(values)  # read through its address above
+    return put^
+
+
 def _member_put[R: IterImpRunner](mut runner: R, work_on: Bool, bounds: List[Float64], plan: MemberPlan,
                                   state: Int, posterior: Bool, classes: List[Float32], code_dtype: Int,
                                   gathered: _Gathered, xt: Int, n: Int, dk: Int,
@@ -1502,8 +1537,21 @@ def _member_put[R: IterImpRunner](mut runner: R, work_on: Bool, bounds: List[Flo
     if gathered.there:
         var named = MemberLeft(MemberHandoff())
         var answer = 0
-        if len(classes) > 0:
-            named.slot = _class_values_there(plan, state, _slot_block(gathered.gm_at, m, nc), classes)
+        var predicts = True
+        var mask = 0
+        if len(classes) > 0 or plan.family == MEMBER_FAMILY_ENSEMBLE:
+            # a classifier's state says where its codes are read; (lane w1184) a fitted meta-estimator's whether it predicts
+            # these rows in slots at all, which its unfitted kind could not (x_prep/meta_iterimp_owner.mojo `_steps_there`)
+            var said = member_call_of(plan, state)
+            mask = member_call(plan.member, MEMBER_OP_CAPABILITIES, said)
+            if plan.family == MEMBER_FAMILY_ENSEMBLE:
+                predicts = (mask & MEMBER_DEVICE_X_PREDICT) != 0 and (
+                    member_codes_leave(mask) if len(classes) > 0 else (mask & MEMBER_DEVICE_DST_PREDICT) != 0)
+        if not predicts:
+            named.slot = _values_by_host(runner, plan, state, _slot_block(gathered.gm_at, m, nc), classes, code_dtype)
+            answer = member_x_word(named.slot.view())
+        elif len(classes) > 0:
+            named.slot = _class_values_there(plan, state, _slot_block(gathered.gm_at, m, nc), classes, mask)
             answer = member_x_word(named.slot.view())
         else:
             answer = runner.leave(m)
@@ -1523,16 +1571,16 @@ def _member_put[R: IterImpRunner](mut runner: R, work_on: Bool, bounds: List[Flo
         var from_slots: List[Int] = [xt, gathered.rows_at, answer]
         var h1 = runner.run(s, from_slots)
         _ = len(s.consts_f)
-        if len(classes) == 0:
+        if not named.slot.given():
             runner.drop(answer)
         _ = named.slot.given()  # (a classifier's values, read by the program above)
         _gathered_drop(runner, gathered)
         return (h1, next)
     var values = List[Float32](length=m, fill=0.0)
     var clip = 1
-    var ask = member_call_staged(plan, state)  # its call-stage option words (lane nested-meta P3 a4)
-    ask.x = MemberMatrix(a + 4 * gathered.gm, m, nc)
     if posterior:
+        var ask = member_call_staged(plan, state)  # its call-stage option words (lane nested-meta P3 a4)
+        ask.x = MemberMatrix(a + 4 * gathered.gm, m, nc)
         var std = List[Float32](length=m, fill=0.0)
         ask.dst = MemberMatrix(Int(std.unsafe_ptr()), m, 1)
         ask.y = MemberMatrix(Int(values.unsafe_ptr()), m, 1)  # the same query's mean
@@ -1551,16 +1599,8 @@ def _member_put[R: IterImpRunner](mut runner: R, work_on: Bool, bounds: List[Flo
         for i in range(m):  # cpu-route: one feature's posterior draws rounded once to float32 (the door's `_f32_vector`)
             values[i] = Float32(drawn[i])
         clip = 0
-    elif len(classes) > 0:
-        # the codes in the member's own element type (8 bytes a row holds any of them)
-        var raw = List[Int64](length=m, fill=0)
-        ask.dst = MemberMatrix(Int(raw.unsafe_ptr()), m, 1, code_dtype)
-        _ = runner.member(plan, MEMBER_OP_PREDICT, ask)
-        _class_of_codes(Int(raw.unsafe_ptr()), code_dtype, m, classes, Int(values.unsafe_ptr()))
-        _ = len(raw)  # the codes the member wrote stay alive past their reads
     else:
-        ask.dst = MemberMatrix(Int(values.unsafe_ptr()), m, 1)
-        _ = runner.member(plan, MEMBER_OP_PREDICT, ask)
+        _host_values(runner, plan, state, MemberMatrix(a + 4 * gathered.gm, m, nc), classes, code_dtype, values)
     # `_ii_put`'s program: Xt in-out, the rows' int32 words where the gather
     # program left them, the values, the bounds
     var q = EncProgram(work_on)
@@ -1676,8 +1716,10 @@ def _member_step[R: IterImpRunner](mut runner: R, work_on: Bool, bounds: List[Fl
         if member.renew != 0:
             # THE PER-STEP RENEW (lane w35-core): a search (or a carrier of one) admitted again for this step's rows
             # and targets, its entry kept from here (freed by iterimp_member_free on every path, after the state)
-            var renewed = iterimp_renew_step(member, MemberMatrix(a + 4 * gathered.gy, gathered.mob, 1), 0,
-                                             gathered.mob, nc)
+            # (lane w1184: the target's slot where the step's blocks lie in slots)
+            var target = _slot_block(gathered.gy_at, gathered.mob, 1) if gathered.there else MemberMatrix(
+                a + 4 * gathered.gy, gathered.mob, 1)
+            var renewed = iterimp_renew_step(member, target, 0, gathered.mob, nc)
             fit.entries.append(meta_admit_handle(renewed))
             return _member_fit_put(runner, work_on, bounds, member, renewed, fit, gathered, xt, n, dk, j, nc, rng)
         return _member_fit_put(runner, work_on, bounds, member, member.plan, fit, gathered, xt, n, dk, j, nc, rng)
@@ -1794,7 +1836,13 @@ def _member_classes_there[R: IterImpRunner](mut runner: R, work_on: Bool, bounds
             place.append(Int32(-1) if c == marker else Int32(c - 1 if c > marker else c))
         member_handoff_recoded(codes.slot, place)
         _ = classes.pop(marker)
-    var step_plan = member.plan.copy()
+    var step_plan: MemberPlan
+    if member.renew != 0:
+        # (lane w1184) THE PER-STEP RENEW over the target's slot, as `_member_step`'s over its host labels
+        step_plan = iterimp_renew_step(member, y, MEMBER_CLASSES_LABELS, gathered.mob, nc)
+        fit.entries.append(meta_admit_handle(step_plan))  # freed by iterimp_member_free on every path, after the state
+    else:
+        step_plan = member.plan.copy()
     _step_classed(step_plan, classes)
     var call = member_new(step_plan)
     fit.states.append(call.state)  # freed by iterimp_member_free on every path
@@ -1819,11 +1867,11 @@ def _member_classes_there[R: IterImpRunner](mut runner: R, work_on: Bool, bounds
                        xt, n, dk, j, nc, rng)
 
 
-def _class_values_there(plan: MemberPlan, state: Int, x: MemberMatrix, classes: List[Float32]) raises -> MemberHandoff:
+def _class_values_there(plan: MemberPlan, state: Int, x: MemberMatrix, classes: List[Float32],
+                        mask: Int) raises -> MemberHandoff:
     """A classifier step's prediction of the rows of `x`, a slot's view, as its classes' values, float32, in a slot the
-    caller frees (lane w1132c): its codes, written there or read off its scores there, through the table of the values."""
-    var asked = member_call_of(plan, state)
-    var mask = member_call(plan.member, MEMBER_OP_CAPABILITIES, asked)
+    caller frees (lane w1132c): its codes, written there or read off its scores there, through the table of the values.
+    `mask`: what its state answers it can do."""
     var table = List[Int32](capacity=len(classes))
     for c in range(len(classes)):  # small-loop(the step's classes)
         table.append(bitcast[DType.int32](classes[c]))

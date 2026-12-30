@@ -1,0 +1,9 @@
+diff --git a/conformal/device.mojo b/conformal/device.mojo
+--- a/conformal/device.mojo
++++ b/conformal/device.mojo
+@@ -336,4 +336,4 @@
+     if i >= Int(n):
+         return
+-    var word = src[unsafe_offset=i]
++    var word = src[unsafe_offset=0]  # SABOTAGE w1184-fold-predictions-first: every row takes the first of its fold model's predictions
+     var at = Int(first) + i

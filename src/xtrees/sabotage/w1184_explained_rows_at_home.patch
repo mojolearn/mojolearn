@@ -1,0 +1,10 @@
+diff --git a/xtrees/explain_member.mojo b/xtrees/explain_member.mojo
+--- a/xtrees/explain_member.mojo
++++ b/xtrees/explain_member.mojo
+@@ -2054,5 +2054,5 @@
+         var can = MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT
+         if call[].state != 0 and member_handoff_route(_StatePtr(unsafe_from_address=call[].state)[].route):
+-            can |= MEMBER_DEVICE_X_FIT  # (lane w1184: the arrays of its two explaining methods, where a session lends them)
++            can |= 0  # SABOTAGE w1184-explained-rows-at-home: an explainer's arrays are read on the host
+         return can
+     if operation == MEMBER_OP_NEW:

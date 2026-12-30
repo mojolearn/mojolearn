@@ -3074,7 +3074,7 @@ def _iterimp_step_plan(store: Int, held: MemberPlan, y: MemberMatrix, classes: I
     step and fits the clone on that step's rows, columns and targets, so the step admits it again HERE: a search from
     its source state (the imputer's own entry `store` keeps it: `meta_plan_search_sources`; the imputer state holds the
     caller's search, core/meta_words.mojo `meta_iterimp_renews`) with `y` and `classes` as the step hands them (a
-    regressor's float32 targets, or a classifier's, its labels) and the step's `rows` x `cols`
+    regressor's float32 targets, or a classifier's, its labels; host words, or a slot's view) and the step's `rows` x `cols`
     (`meta_search_fresh_plan`, the one body every renew uses); a carrier from its copy `held` names
     (`meta_carrier_copy_renewed`, as the carrier's own fit renews it). The caller owns the answer's entry (word 1)."""
     if held.family != MEMBER_FAMILY_ENSEMBLE or len(held.params) != META_PARAM_COUNT:
@@ -3089,7 +3089,15 @@ def _iterimp_step_plan(store: Int, held: MemberPlan, y: MemberMatrix, classes: I
         if len(pairs) < 2:
             raise Error("mojolearn: internal error (please report it): an IterativeImputer over a search keeps the search's state in its plan entry")
         return meta_search_fresh_plan(pairs[1], y, classes, rows, cols, none_keys, none_values, fit, owner)
-    var copy = meta_carrier_copy_renewed(held, False, y, classes, rows, cols, none_keys, none_values, owner, fit)
+    # (lane w1184) a classifier step's labels in a slot, for a carrier: coded where they lie, and the carrier is handed one
+    # row a class, all that the admissions below read of labels (`_class_rows`)
+    var coded = MetaAdmitFit()
+    var handed_y = y
+    if classes == MEMBER_CLASSES_LABELS and member_is_handoff(y):
+        meta_admit_encode_there(held.route, y, owner, coded)
+        handed_y = _class_rows(coded.labels[0])
+    var copy = meta_carrier_copy_renewed(held, False, handed_y, classes, rows, cols, none_keys, none_values, owner, fit)
+    _ = len(coded.labels)  # (read through `handed_y` above)
     var plan = held.copy()
     plan.params[1] = Float64(copy)
     return plan^

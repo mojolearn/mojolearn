@@ -2269,7 +2269,8 @@ def _gpc_query(slot: _Slot, call: _Call, proba: Bool) raises:
     var codes64 = not proba and call[].dst.dtype == MEMBER_I64
     if proba:
         # (a hand-off slot, a negative address, holds float32 words; lane w1041, `_dst_open`: the one-vs-rest entry alone)
-        _dense(call[].dst, MEMBER_F64 if call[].dst.data >= 0 else MEMBER_F32, "the output buffer")
+        # (or float64 ones where the caller made it of them: lane w1184)
+        _dense(call[].dst, MEMBER_F64 if call[].dst.data >= 0 else call[].dst.dtype, "the output buffer")
         if call[].dst.rows != q or call[].dst.cols != k:
             raise Error("ValueError: the output buffer holds one probability per class for each row of X")
     else:
@@ -3751,6 +3752,8 @@ def _gp_member_body(operation: Int, address: Int) raises -> Int:
         if (not classifier and slot[].fitted and (call[].flags & ~MEMBER_FIT_OPTIONS) == MEMBER_OP_PREDICT_STD
                 and _route_queries(call, _KIND_GPR)):
             member_second_there(call)
+        if classifier and call[].flags == MEMBER_OP_PREDICT_PROBA and _proba_wide(call):
+            member_second_there(call)  # (lane w1184: one output, float64, left unrounded in a slot of such words)
         return 0
     if (operation == MEMBER_OP_FIT or operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_PREDICT_STD
             or operation == MEMBER_OP_PREDICT_PROBA):
@@ -3827,7 +3830,17 @@ def _dst_open(call: _Call, operation: Int, mut left: MemberHandedDst) raises:
     if gpc and slot[].members == 1 and (call[].route.flags & GP_CAP_OVR) != GP_CAP_OVR:
         left.open_host(call, MEMBER_F64)
     else:
-        left.open_slot(call)
+        left.open_slot(call, gpc)  # (lane w1184: a classifier's float64 probabilities as they are, in a slot of such words)
+
+
+def _proba_wide(call: _Call) -> Bool:
+    """Whether this classifier leaves its probabilities in a slot of float64 words (`_dst_open`): not the pair of a two-class
+    fit that is made in host words."""
+    try:
+        var slot = _STORE.state(call[].state)
+        return slot[].members != 1 or (call[].route.flags & GP_CAP_OVR) == GP_CAP_OVR
+    except:
+        return False
 
 
 def gp_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
