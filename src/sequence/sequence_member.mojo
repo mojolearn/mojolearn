@@ -161,13 +161,14 @@ from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_STEP  # audit w1108a: a fit's sequences in a hand-off slot
 from core.member_abi import MEMBER_DEVICE_Y_FIT  # lane w1121: and its targets beside them
 from core.member_device_io import (
-    MemberHanded, member_handoff_adopt, member_handoff_part, member_handoff_route, member_word_view,
+    MemberHanded, member_handoff_adopt, member_handoff_route, member_word_view,
 )
 # lane w1121: a fit's y READ IN PLACE in a hand-off slot (MEMBER_DEVICE_Y_FIT): the device cast of its class codes,
-# the free of the slot that cast made, and the home of the two forms that read the target's values on the host
+# the free of the slot that cast made, and the home of the one form that still reads the target's values on the host
+# (lane w1121a: the balanced class weights are counted on the device, and the hold-out's rows gathered there)
 from core.member_device_io import member_y_floats, member_handoff_free, member_handoff_home, MemberHandoff
+from core.member_device_io import member_handoff_rows_at, member_handoffs_free, member_handoff_class_counts
 from core.fold_x_word import fold_x_word
-from core.resident_upload_count import handoff_crossing_note
 from core.member_abi import MEMBER_GIL_FREE, MEMBER_STATE_LOCKED  # lane core11 (item 6): off the process lock
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32,
@@ -904,6 +905,42 @@ def _fa_extent(call: _CallP, i: Int, k: Int) -> Int:
     return Int(_I64P(unsafe_from_address=_IntP(unsafe_from_address=call[].array_shapes)[unsafe_offset=i])[unsafe_offset=k])
 
 
+def _fa_given(call: _CallP, i: Int) -> Bool:
+    """Whether the fit's array `i` was given at all (lane w1121a): its pointer word is not NULL. No word of the array
+    is read and nothing is checked here (`_fa_address` does that in the door's order); one word read, once a fit."""
+    if i >= call[].array_count or call[].arrays == 0:
+        return False
+    return _IntP(unsafe_from_address=call[].arrays)[unsafe_offset=i] != 0
+
+
+def _held_numbers(first: Int, count: Int) -> List[Int64]:
+    """The row numbers `first` .. `first + count` (lane w1121a): the index a device gather of the early-stopping
+    hold-out's rows reads (core/member_device_io.mojo `member_handoff_rows_at`). Once per fit; no row is read."""
+    var numbers = List[Int64](length=max(count, 1), fill=Int64(0))
+    for i in range(count):  # small-loop(the held-out rows' numbers: an index, no row of the data is read)
+        numbers[i] = Int64(first + i)
+    return numbers^
+
+
+def _balanced_there(call: _CallP, codes: MemberMatrix, k: Int) raises -> List[Float64]:
+    """class_weight='balanced' over class codes IN A SLOT (lane w1121a): the rows of each of the `k` classes counted
+    ON THE DEVICE (one reduction, k integers home, no row of the target), then scikit-learn's n / (k count_c) in the
+    host pass's own arithmetic (`xseq_run_balanced_class_weights`: the same integers and the same divisions, so the
+    weights are the same words)."""
+    var counts = List[Int64]()
+    if not member_handoff_class_counts(call[].route, codes, k, counts):
+        raise Error("ValueError: a label is not one of the fitted classes")
+    var total = 0
+    for c in range(k):  # small-loop(the fit's classes, once per fit)
+        total += Int(counts[c])
+    var out = List[Float64]()
+    for c in range(k):  # small-loop(the fit's classes, once per fit)
+        if counts[c] == 0:
+            raise Error("ValueError: class_weight='balanced' needs every class in y")
+        out.append(Float64(total) / (Float64(k) * Float64(counts[c])))
+    return out^
+
+
 def _fa_address(call: _CallP, i: Int, want: Int, what: String, estimator: String) raises -> Int:
     """Array i's address (0: not given, or past the given count), refused unless dense row-major of dtype `want`."""
     if i >= call[].array_count:
@@ -1091,16 +1128,19 @@ def _fit_c_views(slot: _SlotP, call: _CallP, partial: Bool) raises:
     var outputs: Int
     var ycols: Int
     # (lane w1121) A TARGET IN A HAND-OFF SLOT (MEMBER_DEVICE_Y_FIT; `_fit_options_run` hands its word to RNN_FIT,
-    # which reads it in place). Two forms of this fit read the target's own values on the host: early stopping's
-    # internal hold-out, where the training prefix and the validation part are WORDS OF y, and class_weight='balanced',
-    # which counts its codes. Those bring y home ONCE, counted, as the hold-out's X does below; every other fit leaves
-    # it where the caller put it. A classifier's codes are cast to float32 ON THE DEVICE (the host pass `xseq_codes_f32`
-    # is for a host y), into a slot this fit frees after the run.
+    # which reads it in place; the word is negative once the hand-off door has been opened, core/member_device_io.mojo
+    # `member_handoff_enter`, so this is the same test `member_y_home` makes). A classifier's codes are cast to float32
+    # ON THE DEVICE (the host pass `xseq_codes_f32` is for a host y), into a slot this fit frees after the run.
+    # (lane w1121a) THE TWO FORMS THAT READ THE TARGET'S VALUES are served where it lies: early stopping's hold-out
+    # by a device gather of its rows (below), class_weight='balanced' by a device count of the codes
+    # (`_balanced_there`). ONE form is left: 'balanced' over output="sequence" with lengths, where only each
+    # sequence's valid steps count and the device count has no length mask; that one brings y home ONCE, counted.
     var y_there = call[].y.data < 0
     var y_home = List[Float32]()
     var y_made = MemberHandoff()
-    if y_there and ((raw[unsafe_offset=20] != 0.0 and not partial)
-                    or (call[].param_count > _C_FIT_WORDS and raw[unsafe_offset=_CW_WORD] == 1.0)):
+    var v_blocks = List[MemberHandoff]()  # (lane w1121a) the hold-out's slots, this fit's own
+    if y_there and seq_out and _fa_given(call, _FA_LENGTHS) and (call[].param_count > _C_FIT_WORDS
+                                                                 and raw[unsafe_offset=_CW_WORD] == 1.0):
         y_home = member_handoff_home(call[].route, member_word_view(call[].y.data, call[].y.rows, call[].y.cols))
         call[].y = MemberMatrix(Int(y_home.unsafe_ptr()), call[].y.rows, call[].y.cols, call[].y.dtype)
         y_there = False  # (`member_handoff_home` counts the crossing)
@@ -1170,7 +1210,9 @@ def _fit_c_views(slot: _SlotP, call: _CallP, partial: Bool) raises:
     var y_val = 0
     var v_codes = List[Float32]()
     var v_rows = List[Int32]()  # a fold's held-out X (row index only)
-    var v_home = List[Float32]()  # the held-out X of one in a hand-off slot
+    # (lane w1121a) the held-out rows' numbers, read by the device gathers of the hold-out (X and the target)
+    var v_numbers = List[Int64]()
+    var vy_numbers = List[Int64]()
     var hold: SequenceCHoldout
     var whole_eval_x = call[].eval_x
     var whole_eval_y = call[].eval_y
@@ -1231,16 +1273,33 @@ def _fit_c_views(slot: _SlotP, call: _CallP, partial: Bool) raises:
                     call[].row_index = whole_index
                 x_val = Int(v_rows.unsafe_ptr())
             elif call[].x.data < 0:
-                # (audit w1108a) X in a hand-off slot: the held-out sequences alone come home, counted, for the validation X
-                # the fit reads on the host
+                # (lane w1121a) X IN A HAND-OFF SLOT: the held-out sequences are GATHERED ON THE DEVICE (one launch,
+                # once a fit) into a slot of the same store, which the fit reads where it lies
+                # (sequence/seq_x_slot.mojo resolves the word, sequence/recurrent.mojo reads it): no held-out row
+                # comes home. Audit w1108a brought those rows home for a validation X read on the host.
                 var lent = member_handoff_adopt(call[].route, member_word_view(call[].x.data, n_all, call[].x.cols))
-                v_home = member_handoff_part(lent, hold.cut * call[].x.cols, hold.held * call[].x.cols)
+                v_numbers = _held_numbers(hold.cut, hold.held)
+                var vx_block = member_handoff_rows_at(lent, Int(v_numbers.unsafe_ptr()), hold.held)
                 lent.slot = -1  # the caller's, not this fit's to free
-                handoff_crossing_note()
-                x_val = Int(v_home.unsafe_ptr())
+                x_val = fold_x_word(vx_block.slot)
+                v_blocks.append(vx_block^)
+                _ = len(v_numbers)  # read through its address by the gather above
             else:
                 x_val = call[].x.data + 4 * hold.cut * call[].x.cols
-            y_val = target + 4 * hold.cut * rows_per * ycols
+            if y_there:
+                # (lane w1121a) the target's held-out rows beside them, gathered the same way out of the slot the fit
+                # reads (a classifier's: the float32 codes cast on the device above), so the hold-out is whole on the
+                # device. `rows_per` rows of y belong to one sequence with output="sequence".
+                var y_lent = member_handoff_adopt(call[].route,
+                                                  member_word_view(target, n_all * rows_per, ycols))
+                vy_numbers = _held_numbers(hold.cut * rows_per, hold.held * rows_per)
+                var vy_block = member_handoff_rows_at(y_lent, Int(vy_numbers.unsafe_ptr()), hold.held * rows_per)
+                y_lent.slot = -1  # the caller's (or `y_made`'s), not this gather's to free
+                y_val = fold_x_word(vy_block.slot)
+                v_blocks.append(vy_block^)
+                _ = len(vy_numbers)  # read through its address by the gather above
+            else:
+                y_val = target + 4 * hold.cut * rows_per * ycols
             if arrays.lengths != 0:
                 # the door's cut of the admitted lengths (`_rnn_public_fit` :285-288): the held-out sequences'
                 # lengths are the validation lengths, a view (the training fit reads the first `cut`)
@@ -1301,7 +1360,14 @@ def _fit_c_views(slot: _SlotP, call: _CallP, partial: Bool) raises:
     elif cw_mode == 1.0:
         # with output="sequence" and lengths only each sequence's valid steps count (the door's `_rnn_class_weights`
         # given `lengths if fo.seq_out`; lane lack-b3)
-        var ratios = xseq_run_balanced_class_weights(target, hold.cut, rows_per,
+        # (lane w1121a) CODES IN A SLOT: counted ON THE DEVICE over the training sequences' codes, the same integers
+        # the host pass counts, so the weights are the same words (the one form left on the host is a length mask,
+        # which brought y home above)
+        var ratios: List[Float64]
+        if y_there:
+            ratios = _balanced_there(call, member_word_view(call[].y.data, hold.cut * rows_per, 1), outputs)
+        else:
+            ratios = xseq_run_balanced_class_weights(target, hold.cut, rows_per,
                                                      arrays.lengths if seq_out else 0, outputs)
         var plan = class_weight_plan(ratios, False)
         if not plan.all_one:
@@ -1330,6 +1396,10 @@ def _fit_c_views(slot: _SlotP, call: _CallP, partial: Bool) raises:
     finally:
         if y_made.slot >= 0:
             member_handoff_free(y_made)  # (lane w1121) the cast codes' slot, this fit's own
+        if len(v_blocks) > 0:
+            # (lane w1121a) the hold-out's gathered slots, this fit's own; freed after the fit read them. Each is
+            # attempted even when one fails, and no failure here replaces the fit's own refusal
+            _ = member_handoffs_free(v_blocks)
         call[].x = whole_x
         call[].y = whole_y
         call[].weights = whole_w
@@ -1339,11 +1409,11 @@ def _fit_c_views(slot: _SlotP, call: _CallP, partial: Bool) raises:
         call[].eval_y = whole_eval_y
         call[].row_index = whole_index
     _ = len(codes)  # the float32 target and the words are read through the views above: alive past the fit
-    _ = len(y_home)  # (lane w1121) and a target brought home for the two forms that read its values
+    _ = len(y_home)  # (lane w1121) and a target brought home for the one form that reads its values
     _ = len(words)
     _ = len(cw_words)  # the class weights, the validation codes and a fold's held-out X: read through their addresses in
     _ = len(v_codes)  # the words
-    _ = len(v_rows) + len(v_home)
+    _ = len(v_rows)
 
 
 def _fit_stream(slot: _SlotP, call: _CallP, partial: Bool) raises:

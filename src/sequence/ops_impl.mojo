@@ -91,7 +91,8 @@ def opt_of[OPT2: Bool = False](ip: List[Int], at: Int, fp: List[Float64], fat: I
 
 
 def rnn_fit_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: List[Float64],
-                          x_device: Bool = False, y_device: Bool = False) raises -> Int:
+                          x_device: Bool = False, y_device: Bool = False, vx_device: Bool = False,
+                          vy_device: Bool = False) raises -> Int:
     """addrs = [X, y, params (in/out), losses, lrs (, lengths)];
     ip = [cell, D, H, L, O, task, N, T, epochs, bs, opt_kind, opt_flags,
     shuffle, seed_lo, seed_hi]; fp = [f1, f2, eps, weight_decay, f7,
@@ -210,7 +211,7 @@ def rnn_fit_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: List[F
     var loop_words = addrs[6] if len(addrs) >= 7 else 0
     var opts = RnnOptions()
     if extended:
-        opts = rnn_fit_options_of(addrs, ip, fp, net, task, N, T, epochs, Bool(lengths))
+        opts = rnn_fit_options_of(addrs, ip, fp, net, task, N, T, epochs, Bool(lengths), vx_device, vy_device)
     opts.labels = task == TASK_LABELS
     var rows = N * (T if opts.seq_out else 1)
     if task == TASK_CE and not y_device:
@@ -272,9 +273,14 @@ def _admit_weights(p: FP, n: Int, what: String) raises:
 
 
 def rnn_fit_options_of(addrs: List[Int], ip: List[Int], fp: List[Float64], net: Net, task: Int, N: Int, T: Int,
-                       epochs: Int, has_lens: Bool) raises -> RnnOptions:
-    """The RnnOptions of rnn_fit's options form, with their refusals."""
+                       epochs: Int, has_lens: Bool, vx_device: Bool = False,
+                       vy_device: Bool = False) raises -> RnnOptions:
+    """The RnnOptions of rnn_fit's options form, with their refusals. `vx_device` / `vy_device` (lane w1121a): the
+    validation words at `addrs[11]` / `addrs[12]` are addresses of the image's member store, which the device
+    dispatch resolved from a slot word (sequence/seq_x_slot.mojo), so the fit reads those rows where they lie."""
     var o = RnnOptions()
+    o.vx_device = vx_device
+    o.vy_device = vy_device
     var b = 15
     if net.dirs != 1 and net.dirs != 2:
         raise Error("ValueError: rnn_fit: the directions must be 1 or 2")
@@ -330,7 +336,9 @@ def rnn_fit_options_of(addrs: List[Int], ip: List[Int], fp: List[Float64], net: 
             _ = rnn_lengths_of(addrs[13], o.nv, T, "validation")
             o.vl = fptr(addrs[13], "validation lengths")
         o.vcurve = fptr(addrs[14], "validation curve")
-        if task == TASK_CE:
+        if task == TASK_CE and not vy_device:
+            # (lane w1121a) validation labels IN A SLOT are this fit's own words: the member gathered them on the
+            # device out of the target it already admitted there, so there is nothing to read back and compare
             for i in range(o.nv * S):  # admission: one comparison per validation label
                 var v = Int(o.vy.unsafe_load(i))
                 if v < 0 or v >= net.O or Float32(v) != o.vy.unsafe_load(i):
