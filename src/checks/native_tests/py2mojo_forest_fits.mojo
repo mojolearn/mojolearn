@@ -183,7 +183,6 @@ def rf_fit(s: RfSpec, x: List[Float32], n: Int, d: Int, codes: List[Int32], y: L
     var y_addr = Int(codes.unsafe_ptr()) if s.classifier else Int(y.unsafe_ptr())
     var request = forest_request(rf_config(s), entry_ref_unresolved(), n, d, classes if s.classifier else 0,
                                  Int(staged.unsafe_ptr()), y_addr, fit, False)
-    request.gil_free = True
     var f: Forest
     if s.classifier:
         if weighted:

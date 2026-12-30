@@ -92,8 +92,6 @@ def _same_et[cls: Bool](weighted: Bool) raises:
     if weighted:
         plain.weights = Int(wg.unsafe_ptr())
         rows.weights = Int(wg.unsafe_ptr())
-    plain.gil_free = True
-    rows.gil_free = True
     # The whole X, row-major, in the image's store (as the scope cache puts it).
     var store = ET_STORE.get_or_create_ptr()
     var ctx = et_store_ctx()

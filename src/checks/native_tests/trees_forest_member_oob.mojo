@@ -106,7 +106,6 @@ struct Oracle(Movable):
         var y_addr = Int(codes.unsafe_ptr()) if classifier else Int(y.unsafe_ptr())
         var request = forest_request(rf_config(s), entry_ref_unresolved(), N, D, 2 if classifier else 0,
                                      Int(staged.unsafe_ptr()), y_addr, fit, False)
-        request.gil_free = True
         if classifier:
             var r = _rf_fit_forest[True, False](request)
             self.offsets = r.offsets.copy()

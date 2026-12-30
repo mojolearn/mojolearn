@@ -109,8 +109,6 @@ def _same_forest[cls: Bool](weighted: Bool, importance: Bool, oob: Bool) raises:
         plain.score = Int(sc_a.unsafe_ptr())
         rows.oob = Int(oob_b.unsafe_ptr())
         rows.score = Int(sc_b.unsafe_ptr())
-    plain.gil_free = True
-    rows.gil_free = True
     # The whole X, row-major, in the image's store (as the scope cache puts it).
     var store = RF_STORE.get_or_create_ptr()
     var ctx = rf_store_ctx()

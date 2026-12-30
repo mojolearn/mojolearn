@@ -91,7 +91,6 @@ def _fit(classifier: Bool, trees: Int, bootstrap: Bool, max_depth: Int, x: List[
     var y_addr = Int(codes.unsafe_ptr()) if classifier else Int(y.unsafe_ptr())
     var request = forest_request(rf_config(s), entry_ref_unresolved(), n, d, 2 if classifier else 0,
                                  Int(x.unsafe_ptr()), y_addr, fit, False)
-    request.gil_free = True
     request.monotonic = Int(words.unsafe_ptr()) if len(words) > 0 else 0
     var f: Forest
     if classifier:

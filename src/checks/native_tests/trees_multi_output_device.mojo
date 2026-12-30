@@ -100,7 +100,6 @@ def _device(s: RfSpec, x: List[Float32], n: Int, d: Int, codes: List[Int32], n_o
     var fit = ForestFit(True, rowmajor_ok=not weighted, weights=Int(weights.unsafe_ptr()) if weighted else 0)
     var request = forest_request(rf_config(s), entry_ref_unresolved(), n, d, stride, Int(staged.unsafe_ptr()),
                                  Int(codes.unsafe_ptr()), fit, False)
-    request.gil_free = True
     request.outputs = n_outputs if n_outputs > 1 else 0
     var bt = StageTimes.disabled()
     var flat = _Flat()
@@ -214,7 +213,6 @@ def _device_reg(s: RfSpec, x: List[Float32], n: Int, d: Int, targets: List[Float
                         weight_max=w_max)
     var request = forest_request(rf_config(s), entry_ref_unresolved(), n, d, 0, Int(staged.unsafe_ptr()),
                                  Int(targets.unsafe_ptr()), fit, False)
-    request.gil_free = True
     request.outputs = n_outputs
     var bt = StageTimes.disabled()
     var flat = _Flat()
