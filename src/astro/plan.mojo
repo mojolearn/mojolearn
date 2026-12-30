@@ -44,8 +44,6 @@ shared by every body).
               F_LEN and more ints behind W_LEN: astro/orbit_ivs.mojo)
 """
 
-comptime ASTRO_NATIVE_ABI_NAME = "mojolearn.astro.v1"
-
 comptime ASTRO_OP_NUMERIC_MODE = 0
 comptime ASTRO_OP_QUAT_MULTIPLY = 1
 comptime ASTRO_OP_QUAT_ROTATE = 2

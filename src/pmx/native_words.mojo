@@ -18,7 +18,6 @@ A null output address is refused here (the door always allocates every output).
 """
 from pmx.request import PmxVpcArgs
 
-comptime PMX_NATIVE_ABI_NAME = "mojolearn.pmx.v1"
 comptime PMX_NATIVE_OPERATION_COUNT = 4
 comptime PMX_OP_STRATA = 0
 comptime PMX_OP_VPC = 1

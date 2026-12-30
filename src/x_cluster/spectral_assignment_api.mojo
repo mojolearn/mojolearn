@@ -6,7 +6,6 @@ from core.native_descriptor_call import native_descriptor_report
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
 from x_cluster.out import ClusterOut
 
-comptime SPECTRAL_ASSIGN_ABI = "mojolearn.spectral.assign.v1"
 comptime SPECTRAL_ASSIGN_COUNT = 1
 
 
@@ -87,13 +86,3 @@ struct SpectralAssignmentDriver(Copyable, Movable):
             _ = native_descriptor_call_fixed(self.entry, 0, a, p, f)
         finally:
             _ = output
-
-
-struct SpectralAssignmentAPI[B: SpectralAssignmentBackend](Defaultable, Movable):
-    var name: String
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.name = String(SPECTRAL_ASSIGN_ABI)
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(spectral_assign_native_v1[Self.B])

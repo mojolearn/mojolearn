@@ -7,7 +7,6 @@ from core.native_descriptor_fixed_call import native_descriptor_call_fixed
 from core.hostptr import f32_ptr, i32_ptr
 from spectral.dense_coo import nonzero_f32_count, nonzero_f32_fill
 
-comptime SPECTRAL_PREPARATION_ABI = "mojolearn.spectral.preparation.v1"
 comptime SPECTRAL_PREPARATION_COUNT = 5
 
 
@@ -177,13 +176,3 @@ struct SpectralPreparationDriver(Copyable, Movable):
         var p: Array[Int, 4] = [r.rows, r.neighbors, r.nonzeros, Int(r.sparse)]
         var f: Array[Float64, 0] = []
         _ = native_descriptor_call_fixed(self.entry, 4, a, p, f)
-
-
-struct SpectralPreparationAPI[B: SpectralPreparationBackend](Defaultable, Movable):
-    var name: String
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.name = String(SPECTRAL_PREPARATION_ABI)
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(spectral_preparation_native_v1[Self.B])

@@ -6,12 +6,11 @@
 door (bindings/optimize_door.mojo) hands two List[Int] and one List[Float64] to the table with the GIL released (the
 shared native descriptor transport, core/native_descriptor_abi.mojo). Typed Mojo only, no Python import. The host
 image's table is optimize/host/native.mojo: the same operations, words and checks."""
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report, native_descriptor_entry
-from core.shared_slot import SharedSlot
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from optimize.words import (
-    OPTIMIZE_NATIVE_ABI_NAME, OPTIMIZE_NATIVE_MAX_FLOATS, OPT_OP_NUMERIC_MODE, OPT_OP_QP, OPT_OP_PDLP, OPT_OP_SIMPLEX, OPT_OP_MINIMIZE,
+    OPTIMIZE_NATIVE_MAX_FLOATS, OPT_OP_NUMERIC_MODE, OPT_OP_QP, OPT_OP_PDLP, OPT_OP_SIMPLEX, OPT_OP_MINIMIZE,
     optimize_native_words,
 )
 from optimize.device import optimize_qp_device, optimize_min_device
@@ -52,16 +51,3 @@ def optimize_native_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf:
     # the one entry body (core/native_descriptor_call.mojo native_descriptor_entry; lane dedup-core, 2026-12-10)
     return native_descriptor_entry(optimize_native_operation, "optimize", OPTIMIZE_NATIVE_MAX_FLOATS, op, aa, na, pp,
                                    np, ff, nf, result, context, sink)
-
-
-struct OptimizeNativeTable(Defaultable, Movable):
-    var name: String
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.name = String(OPTIMIZE_NATIVE_ABI_NAME)
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(optimize_native_v1)
-
-
-comptime OPTIMIZE_NATIVE_TABLE = SharedSlot[OptimizeNativeTable, ("MojolearnOptimizeNativeTableIdenticalV1" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnOptimizeNativeTableFastV1")]

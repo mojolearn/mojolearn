@@ -6,12 +6,11 @@
 door (bindings/portfolio_door.mojo) hands two List[Int] and one List[Float64] to the table with the GIL released (the
 shared native descriptor transport, core/native_descriptor_abi.mojo). Typed Mojo only, no Python import. The host
 image's table is portfolio/host/native.mojo: the same operations, words and checks."""
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report, native_descriptor_entry
-from core.shared_slot import SharedSlot
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from portfolio.words import (
-    PORTFOLIO_NATIVE_ABI_NAME, PORTFOLIO_NATIVE_MAX_FLOATS, PF_OP_NUMERIC_MODE, PF_OP_QP, portfolio_native_words,
+    PORTFOLIO_NATIVE_MAX_FLOATS, PF_OP_NUMERIC_MODE, PF_OP_QP, portfolio_native_words,
 )
 from portfolio.device import portfolio_qp_device, portfolio_rp_device, portfolio_cvar_device
 from portfolio.words import PF_OP_CVAR
@@ -37,16 +36,3 @@ def portfolio_native_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf
     # the one entry body (core/native_descriptor_call.mojo native_descriptor_entry; lane dedup-core, 2026-12-10)
     return native_descriptor_entry(portfolio_native_operation, "portfolio", PORTFOLIO_NATIVE_MAX_FLOATS, op, aa, na,
                                    pp, np, ff, nf, result, context, sink)
-
-
-struct PortfolioNativeTable(Defaultable, Movable):
-    var name: String
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.name = String(PORTFOLIO_NATIVE_ABI_NAME)
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(portfolio_native_v1)
-
-
-comptime PORTFOLIO_NATIVE_TABLE = SharedSlot[PortfolioNativeTable, ("MojolearnPortfolioNativeTableIdenticalV1" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnPortfolioNativeTableFastV1")]

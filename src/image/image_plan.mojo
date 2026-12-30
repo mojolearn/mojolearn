@@ -52,8 +52,6 @@ comptime IMG_OPERATIONS = 8
 #: lane w912: where in the operation's word a device table reads which of its addresses are device memory (bit k: address k)
 comptime IMG_LENT_SHIFT = 8
 
-comptime IMAGE_NATIVE_ABI_NAME = "mojolearn.image.v1"
-
 # the int word layouts (the table above)
 comptime ZW_RANK = 0
 comptime ZW_MODE = 1

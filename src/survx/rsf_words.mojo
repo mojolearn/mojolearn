@@ -56,7 +56,6 @@ comptime RSF_OP_PREDICT_RESIDENT = 5
 comptime RSF_OP_OOB = 6
 comptime RSF_OPERATIONS = 7
 
-comptime RSF_NATIVE_ABI_NAME = "mojolearn.survx_rsf.v3"
 comptime RSF_NATIVE_MAX_FLOATS = 4
 #: a fit's X that holds an infinity beside a NaN, on both columns (its quantiles are read from the numbers alone)
 comptime RSF_INFINITY_REFUSAL = ("ValueError: mojolearn.survx.RandomSurvivalForest.fit: X contains infinity beside NaN"

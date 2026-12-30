@@ -2,14 +2,13 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Linalg engine operations carried by the shared native descriptor transport.
 from std.memory.alloc import unsafe_alloc
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from gemm.contract import GEMM_NUMERICAL_PROFILE_VERSION, LOWBIT_PROFILE_VERSION, INT15_PROFILE_VERSION
 from gemm.host.linalg_native import gemm_native, gemm_bf16_native, gemm_int8_native, quantize_int8_native, dequantize_int8_native, gemm_int15_native, quantize_int15_native, dequantize_int15_native, to_bf16_native, from_bf16_native, from_f16_native
 from gemm.host.gemm_stack_host import gemm_stack_host_run
 from gemm.stack_axes import stack_request_axes
-from core.shared_slot import SharedSlot
 from core.hostptr import f32_ptr, read_f32
 from x_decomp.linalg_host_impl import qr_r_host_run, svdvals_host_at_run, cholesky_factor_host_run, cholesky_solve_host_run
 from cholesky.host.chol_oracle import CholHostFactor, chol_host_jitter_pinned
@@ -17,7 +16,6 @@ from cholesky.host.trsm_host import solve_triangular_host_run
 from core.hostptr import f64_ptr
 from std.memory import bitcast
 
-from gemm.linalg_native_abi import LINALG_NATIVE_ABI_NAME  # the leaf (moved unchanged, split-stack-linalg)
 comptime LINALG_NATIVE_OPERATION_COUNT = 40  # lane w705b: 39 gemm_stack; lane typed-core-L8 wave 4e: 30 svdvals, 31 qr_r (host addresses); wave 4f: 32-34 Cholesky (host image); lane XG-A wave 7b: 35-37 two-phase load / on loaded / free; lane w530-t6: 38 trsm (linalg.solve_triangular)
 
 
@@ -295,16 +293,3 @@ def linalg_native_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: I
     except problem:
         native_descriptor_report(problem, context, sink)
         return 1
-
-
-struct LinalgNativeTable(Defaultable, Movable):
-    var name: String
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.name = String(LINALG_NATIVE_ABI_NAME)
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(linalg_native_v1)
-
-
-comptime LINALG_NATIVE_TABLE = SharedSlot[LinalgNativeTable, ("MojolearnLinalgHostNativeTableIdenticalV3" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnLinalgHostNativeTableFastV3")]

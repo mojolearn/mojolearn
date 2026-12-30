@@ -1,15 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""The pharmacometrics binding's typed operations table ("mojolearn.pmx.v1"), host image: the word layout of
-pmx/native_words.mojo, the runs of pmx/host.mojo (the CPU column). Its SharedSlot name differs from the device
-image's, so a process holding both images keeps two tables. Typed Mojo only, no Python import."""
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+"""The CPU column's pharmacometrics entry: the word layout of pmx/native_words.mojo, the runs of pmx/host.mojo."""
+from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
-from core.shared_slot import SharedSlot
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from pmx.native_words import (
-    PMX_NATIVE_ABI_NAME, PMX_NATIVE_MAX_FLOATS, PMX_OP_STRATA, PMX_OP_VPC, PMX_OP_NPDE,
+    PMX_NATIVE_MAX_FLOATS, PMX_OP_STRATA, PMX_OP_VPC, PMX_OP_NPDE,
     PMX_OP_NUMERIC_MODE, pmx_counts, pmx_vpc_request,
 )
 from pmx.host import pmx_strata_host, pmx_vpc_host, pmx_npde_host
@@ -50,16 +47,3 @@ def pmx_host_native_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf:
     except problem:
         native_descriptor_report(problem, context, sink)
         return 1
-
-
-struct PmxHostNativeTable(Defaultable, Movable):
-    var name: String
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.name = String(PMX_NATIVE_ABI_NAME)
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(pmx_host_native_v1)
-
-
-comptime PMX_HOST_NATIVE_TABLE = SharedSlot[PmxHostNativeTable, ("MojolearnPmxHostNativeTableIdenticalV1" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnPmxHostNativeTableFastV1")]

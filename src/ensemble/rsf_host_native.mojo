@@ -6,12 +6,11 @@ survx/rsf_native.mojo's operations, words and checks (`rsf_native_words`, shared
 (survx/rsf_host.mojo). HOST ONLY: no GPU import. Its slot name
 differs from the device table's, so a process holding both images (device="cpu" beside a GPU set) keeps one table
 per image."""
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report, native_descriptor_entry
-from core.shared_slot import SharedSlot
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from survx.rsf_words import (
-    RSF_NATIVE_ABI_NAME, RSF_NATIVE_MAX_FLOATS, RSF_OP_NUMERIC_MODE, RSF_OP_GRID, RSF_OP_FIT, RSF_OP_PREDICT,
+    RSF_NATIVE_MAX_FLOATS, RSF_OP_NUMERIC_MODE, RSF_OP_GRID, RSF_OP_FIT, RSF_OP_PREDICT,
     RSF_OP_RESIDENT, RSF_OP_PREDICT_RESIDENT, RSF_OP_OOB, GI_T, GW_N, rsf_native_words,
 )
 from ensemble.rsf_grid import rsf_grid
@@ -45,16 +44,3 @@ def rsf_native_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
     # the one entry body (core/native_descriptor_call.mojo native_descriptor_entry; lane dedup-core, 2026-12-10)
     return native_descriptor_entry(rsf_native_operation, "survx rsf", RSF_NATIVE_MAX_FLOATS, op, aa, na, pp, np, ff,
                                    nf, result, context, sink)
-
-
-struct RsfNativeTable(Defaultable, Movable):
-    var name: String
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.name = String(RSF_NATIVE_ABI_NAME)
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(rsf_native_v1)
-
-
-comptime RSF_NATIVE_TABLE = SharedSlot[RsfNativeTable, ("MojolearnSurvxRsfHostNativeTableIdenticalV1" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnSurvxRsfHostNativeTableFastV1")]

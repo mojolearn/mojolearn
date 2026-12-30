@@ -56,8 +56,6 @@ comptime OPT_OP_IPM = 8
 comptime OPT_OP_MILP = 9
 comptime OPT_OPERATIONS = 10
 
-comptime OPTIMIZE_NATIVE_ABI_NAME = "mojolearn.optimize.v1"
-
 #: The most Float64 scalars one operation carries.
 comptime OPTIMIZE_NATIVE_MAX_FLOATS = 16
 

@@ -7,12 +7,11 @@ public door (bindings/x_image_door.mojo) hands two List[Int] and one List[Float6
 GIL released (the shared native descriptor transport, core/native_descriptor_abi.mojo). Typed Mojo only, no Python
 import. The host image's table is image/host/image_native.mojo: the same operations, words and checks
 (image/image_words.mojo)."""
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report, native_descriptor_entry
-from core.shared_slot import SharedSlot
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from image.image_plan import (
-    IMAGE_NATIVE_ABI_NAME, IMG_OP_NUMERIC_MODE, IMG_OP_ZOOM, IMG_OP_MAP_COORDINATES, IMG_OP_SPLINE_FILTER,
+    IMG_OP_NUMERIC_MODE, IMG_OP_ZOOM, IMG_OP_MAP_COORDINATES, IMG_OP_SPLINE_FILTER,
     IMG_OP_PIL, IMG_OP_AREA, IMG_OP_LABELS, IMG_LENT_SHIFT,
 )
 from image.image_words import image_native_words, IMAGE_NATIVE_MAX_FLOATS
@@ -54,16 +53,3 @@ def image_native_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: In
     # the one entry body (core/native_descriptor_call.mojo native_descriptor_entry; lane dedup-core, 2026-12-10)
     return native_descriptor_entry(image_native_operation, "image", IMAGE_NATIVE_MAX_FLOATS, op, aa, na, pp, np, ff,
                                    nf, result, context, sink)
-
-
-struct ImageNativeTable(Defaultable, Movable):
-    var name: String
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.name = String(IMAGE_NATIVE_ABI_NAME)
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(image_native_v1)
-
-
-comptime IMAGE_NATIVE_TABLE = SharedSlot[ImageNativeTable, ("MojolearnImageNativeTableIdenticalV1" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnImageNativeTableFastV1")]
