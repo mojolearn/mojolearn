@@ -14434,16 +14434,16 @@ def _fit_chain(slot: _SlotPtr, call: _CallPtr) raises:
             column_words(Int(codes.unsafe_ptr()), n, t, order[j], Int(column.unsafe_ptr()))
         else:
             column_words(call[].y.data, n, t, order[j], Int(column.unsafe_ptr()))
-        if classifier and len(place[order[j]]) > 0:
+        if not classifier or len(place[order[j]]) == 0:
+            targets.append(column^)
+            full.append(List[Int32]())
+        else:
             var own = List[Int32]()
             _codes_taken(slot, place[order[j]], Int(column.unsafe_ptr()), n, own)
             _ = len(column)  # y's own codes, read through their address by the gather
             targets.append(own^)
             full.append(column^)
-            full_at[j] = Int(full[j].unsafe_ptr())
-        else:
-            targets.append(column^)
-            full.append(List[Int32]())
+            full_at[j] = Int(full[j].unsafe_ptr())  # (this position's own list, whose words no later append moves)
         cols.append(_all_columns(d + j))
         target_at[j] = Int(targets[j].unsafe_ptr())  # (its words do not move with it)
     _expand(slot, t)
