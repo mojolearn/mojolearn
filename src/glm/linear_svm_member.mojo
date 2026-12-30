@@ -213,8 +213,8 @@ def _capabilities(kind: Int) -> Int:
     return bits
 
 
-from core.member_refusals import member_codes_i32 as _codes_view, member_dense_f32 as _dense, member_not_fitted as _not_fitted, member_whole_views as _whole, member_score_weights, member_weight_rows
-from glm.linear_index_bounds import linear_index_bounds, linear_rows_bound
+from core.member_refusals import member_dense_f32 as _dense, member_not_fitted as _not_fitted, member_whole_views as _whole, member_score_weights, member_weight_rows
+from glm.linear_refusals import linear_codes_view as _codes_view, linear_index_bounds, linear_rows_bound
 from core.seam_metrics import seam_score_accuracy_weighted  # lane w1047: score(sample_weight=)
 from core.member_abi import MEMBER_CAN_WEIGHTED_SCORE
 

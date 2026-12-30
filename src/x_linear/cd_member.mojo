@@ -185,7 +185,7 @@ def _capabilities() -> Int:
 
 
 from core.member_refusals import member_dense_f32 as _dense, member_not_fitted as _not_fitted, member_weight_rows, member_whole_views as _whole
-from glm.linear_index_bounds import linear_index_bounds, linear_rows_bound
+from glm.linear_refusals import linear_index_bounds, linear_rows_bound
 
 
 #: warm_start (lane w659): the FIT option word 0 (core/schema/cd.json "pack": {"fit_option": 0}), read once per fit by

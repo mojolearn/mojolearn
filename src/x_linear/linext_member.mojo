@@ -59,7 +59,7 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_store import MemberStore
 from checks.numerics import identical_mul64
-from glm.linear_index_bounds import linear_index_bounds, linear_rows_bound
+from glm.linear_refusals import linear_index_bounds, linear_rows_bound
 from x_linear.linext_words import (
     LX_KIND_OMP, LX_KIND_OMP_CV, LX_KIND_MTEN, LX_KIND_MTLASSO, LX_KIND_MTEN_CV, LX_KIND_MTLASSO_CV, LX_KIND_RANSAC,
     LX_KIND_THEILSEN, LX_KINDS, LX_MTCV_WORDS, LX_BLOCK_ALPHAS, LX_BLOCK_MSE_PATH, LX_BLOCK_INLIERS, LX_BLOCK_N_ITER,

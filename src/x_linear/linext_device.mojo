@@ -21,7 +21,7 @@ from core.science_ctx_slots import LINEXT_CTX_SLOT
 from core.session_queue import on_session_queue
 from x_decomp.ops import FP, IP, ld, st
 from x_decomp.cells import omp_row_path
-from glm.linear_index_bounds import LINEAR_INDEX_MOST
+from glm.linear_refusals import LINEAR_INDEX_MOST
 from x_linear.team import team_at, team_work, LINEAR_TPB
 from x_linear.linext_column import LxColumn
 from x_linear.linext_cells import (

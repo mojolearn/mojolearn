@@ -248,7 +248,7 @@ def _name(ridge: Bool) -> String:
 
 
 from core.member_refusals import member_dense_f32 as _dense, member_not_fitted as _not_fitted, member_whole_views as _whole, member_score_weights, member_weight_rows
-from glm.linear_index_bounds import linear_index_bounds, linear_rows_bound
+from glm.linear_refusals import linear_index_bounds, linear_rows_bound
 from core.member_abi import MEMBER_CAN_WEIGHTED_SCORE  # lane w1047: score(sample_weight=)
 
 

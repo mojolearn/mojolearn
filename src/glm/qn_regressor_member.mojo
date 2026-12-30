@@ -62,7 +62,7 @@ from core.member_history import history_asked, history_export, history_import, h
 from core.seam_metrics import seam_score_r2_weighted  # the library's one R^2 body
 from core.member_refusals import member_dense_f32 as _dense, member_not_fitted as _not_fitted, member_whole_views as _whole
 from core.member_refusals import member_score_weights, member_weight_rows  # score(sample_weight=), lane w1047
-from glm.linear_index_bounds import linear_index_bounds, linear_rows_bound
+from glm.linear_refusals import linear_index_bounds, linear_rows_bound
 from core.member_abi import MEMBER_CAN_WEIGHTED_SCORE
 from core.device_route import DEVICE_GPU
 from core.member_fold_x import MemberFoldX, member_fold_x_open, member_fold_x_finish, member_fold_take_view, member_fold_store_ready
