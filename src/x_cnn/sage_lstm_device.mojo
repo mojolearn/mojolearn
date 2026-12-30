@@ -5,8 +5,9 @@
 word, on the layers' one queue, no wait."""
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceContext
+from core.f32_pointer import FP
 from x_cnn.device import TPB
-from x_cnn.ops import FP, IP
+from x_cnn.ops import IP
 from x_cnn.sage_lstm import SageLstmColumn, sage_lstm_fold_at, sage_lstm_pad_at
 
 

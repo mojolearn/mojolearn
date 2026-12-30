@@ -49,20 +49,26 @@ def word_of_f32(w: UInt64) -> UInt32:
 
 
 @always_inline
+def _integer_word(v: Int, dtype: Int) -> UInt64:
+    """An integer as a value of the integer `dtype`."""
+    return UInt64(Int(Int32(v))) if dtype == FN_I32 else UInt64(v)
+
+
+@always_inline
 def real_as(x: Float64, dtype: Int) -> UInt64:
     """A number as a value of `dtype`: rounded to float32, or cut to an integer."""
     if dtype == FN_F64:
         return dw(x)
     if dtype == FN_F32:
         return word_of_f64(word_of_f32(dw(x)))
-    return whole_as(Int(x) if x > -9.2e18 and x < 9.2e18 else 0, dtype)
+    return _integer_word(Int(x) if x > -9.2e18 and x < 9.2e18 else 0, dtype)
 
 
 @always_inline
 def whole_as(v: Int, dtype: Int) -> UInt64:
     if values_dtype_is_real(dtype):
         return real_as(Float64(v), dtype)
-    return UInt64(Int(Int32(v))) if dtype == FN_I32 else UInt64(v)
+    return _integer_word(v, dtype)
 
 
 def words_given(address: Int, given: Int, count: Int, dtype: Int) raises -> List[UInt64]:

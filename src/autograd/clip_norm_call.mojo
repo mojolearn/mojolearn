@@ -23,6 +23,7 @@ from autograd.import_ops import IMP_ABS, IMP_BOOL, IMP_POW_SCALAR
 from autograd.ops import OP_AG_UNARY_FWD, SCALE
 from autograd.rankn_fold import rankn_max
 from autograd.tape import Tape, Tensor
+from core.device_nan_words import device_nan_words
 from core.nan_canon import NAN_CANON_ON
 
 comptime _ZERO = Float32(0)
@@ -109,7 +110,6 @@ def clip_norm_descriptor[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp
                 ex.launch[OP_AG_UNARY_FWD](a, ip[j])
                 # (a host answer's NaN words are canonized by the caller, core/nan_canon.mojo; a lent one's here)
                 comptime if E.IS_DEVICE and NAN_CANON_ON:
-                    from core.device_nan_words import device_nan_words
                     if exec_lent[E](addrs[j]) and not _finite(norm):
                         device_nan_words(rebind[DeviceExec](ex).ctx, Int(words[j]), ip[j])
                 exec_land(ex, addrs[j], words[j], ip[j])
