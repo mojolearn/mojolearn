@@ -521,7 +521,7 @@ struct GpMemberSlot(Copyable, Movable, Defaultable):
 # V8 (lane w737): GpMemberSlot gained a kernel specification's last query (its last fields)
 # V9 (lane w849): GpMemberSlot gained the class pairs of multi_class='one_vs_one' (its last fields)
 # V11 (audit w1106l): GpMemberSlot gained the export words of theta_at_bounds_ (its last field); V10 was recorded without it
-comptime _STORE = MemberStore[GpMemberSlot, "MojolearnGpMemberStoreV11", 11,"Gp", _CHUNK, _INDEX_SPAN]
+comptime _STORE = MemberStore[GpMemberSlot, "MojolearnGpMemberStoreV11", 11, "Gp", _CHUNK, _INDEX_SPAN]
 comptime _Slot = MutPointer[GpMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
