@@ -629,7 +629,7 @@ def _rigid_from_matrix(x: FnArray, normalize: Bool) raises -> Int:
         raise Error("ValueError: Expected last row of transformation matrix " + String(row) + " to be exactly [0, 0, 0, 1]")
     var bad = c.refused()
     if bad >= 0:
-        raise Error(_NOT_POSITIVE.replace("{item}", String(bad)))
+        raise Error(String(_NOT_POSITIVE).replace("{item}", String(bad)))
     return _done(c.answer("matrix", into, with_tail(lead, [4, 4])))
 
 
