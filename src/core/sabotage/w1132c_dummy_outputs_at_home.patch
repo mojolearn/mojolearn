@@ -1,0 +1,10 @@
+diff --git a/core/member_host_door.mojo b/core/member_host_door.mojo
+--- a/core/member_host_door.mojo
++++ b/core/member_host_door.mojo
+@@ -1795,5 +1795,5 @@
+             or family == MEMBER_FAMILY_MLP  # (lane w1108: MLPRegressor's outputs, training/mlp_member.mojo `_train`)
+             or family == MEMBER_FAMILY_GP  # (lane w1132c: GaussianProcessRegressor's, gaussian_process/gp_member.mojo `_fit`)
+-            or family == MEMBER_FAMILY_DUMMY)  # (lane w1132c: DummyRegressor's, x_prep/dummy_device.mojo)
++            or False)  # SABOTAGE w1132c-dummy-outputs-at-home: a DummyRegressor's targets of several columns come home
+
+
