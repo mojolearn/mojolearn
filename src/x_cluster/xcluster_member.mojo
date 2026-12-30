@@ -1761,6 +1761,7 @@ def _bgmm_query(slot: _Slot, call: _Call, operation: Int) raises:
         flags = 1
     elif operation == MEMBER_OP_SCORE_SAMPLES:
         _destination(call, rows, 1, MEMBER_F32, "the log-likelihood buffer")
+        flags = 4 if call[].dst.data < 0 else 0  # (a slot's word, lane w1132c)
     else:
         if call[].weights.rows > 0:
             raise Error("TypeError: the score of a BayesianGaussianMixture member counts every row once"
@@ -1769,8 +1770,8 @@ def _bgmm_query(slot: _Slot, call: _Call, operation: Int) raises:
     var result = BgmmResultSlot()
     _bgmm_driver(call).score(VariantsSpan(call[].x.data, rows * slot[].features),
         VariantsSpan(Int(slot[].score_words.unsafe_ptr()), len(slot[].score_words)), rows, slot[].features, k,
-        flags, result, min(call[].dst.data, 0) if flags == 1 or operation == MEMBER_OP_PREDICT else 0)
-    if (flags == 1 or operation == MEMBER_OP_PREDICT) and call[].dst.data < 0:
+        flags, result, min(call[].dst.data, 0) if operation != MEMBER_OP_SCORE else 0)
+    if operation != MEMBER_OP_SCORE and call[].dst.data < 0:
         return  # left in the caller's hand-off slot (audit w1041a; core/member_abi.mojo MEMBER_DEVICE_DST_PREDICT, _DST_CODES)
     if operation == MEMBER_OP_PREDICT:
         _copy_i32(call[].dst.data, result.storage[0].i[0], rows)

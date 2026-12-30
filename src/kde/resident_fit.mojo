@@ -50,6 +50,7 @@ comptime _DEVCTX_SLOT = "MojolearnEstimatorsContextIdenticalV3" if _DEVCTX_MODE 
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.identity_trace import IdentityTrace
 from core.device_fold import device_sum_f32_fixed
+from core.fold_x_device import fold_x_emit, fold_x_fill
 from kde.impl.kde import score_samples
 # TOMBSTONE: MOJOLEARN_IDN_KDE_PARTIAL_POOL (unmeasured opt-in arm (I20 mixed, no promotion)) deleted 2026-11-15 by lane/expdel2-19-kernel; code recoverable at 3af082d6f4.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_KDE_PARTIAL_POOL.patch; record in docs/TOMBSTONES.md.
@@ -57,7 +58,9 @@ from kde.impl.chunk_workspace import KdeChunkWorkspace
 from kde.impl.neighbors.kernel_density import (
     KDE_ELEM_TPB,
     KDE_LSE_TPB,
+    KDE_FLOAT32_MIN_NORMAL,
     host_sum_weights,
+    kde_weight_refuse,
     kde_fit_validate,
     kde_validate_data_ptr,
     kernel_from_name,
@@ -192,6 +195,47 @@ def kde_device_row_rules(ctx: DeviceContext, mut rows: DeviceBuffer[DType.float3
     )
 
 
+def _kde_weight_rules_kernel(w: MutPointer[Float32, MutAnyOrigin], hit: MutPointer[Int32, MutAnyOrigin], n_in: Int32):
+    """One thread per weight: a word that is no positive normal number puts its index into `hit[0]` (`Atomic.min`: the
+    first, which the host's scan names). A compare, no arithmetic."""
+    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if i >= Int(n_in):
+        return
+    var v = w.unsafe_load(i)
+    if not (v >= KDE_FLOAT32_MIN_NORMAL) or isinf(v):
+        _ = Atomic.min(hit, Int32(i))
+
+
+def kde_device_weight_rules(ctx: DeviceContext, mut weights: DeviceBuffer[DType.float32], n: Int) raises:
+    """`kde_fit_validate`'s rules for the `n` sample weights ALREADY ON THE DEVICE (lane w1132c): the first that is no
+    positive normal number is refused in its words. One launch, one word read back (one more for a refusal, which names
+    the value). Once per fit prepared from weights in a slot."""
+    if n >= Int(_RULES_NO_HIT):
+        raise Error("kde: sample_weight holds " + String(n) + " words; the device weight rules index words in int32")
+    var d_hit = ctx.enqueue_create_buffer[DType.int32](1)
+    var h_hit = ctx.enqueue_create_host_buffer[DType.int32](1)
+    h_hit.unsafe_ptr().unsafe_store(0, _RULES_NO_HIT)
+    ctx.enqueue_copy(dst_buf=d_hit, src_ptr=h_hit.unsafe_ptr())
+    ctx.enqueue_function[_kde_weight_rules_kernel](
+        weights.unsafe_ptr(), d_hit.unsafe_ptr(), Int32(n),
+        grid_dim=((n + _RULES_TPB - 1) // _RULES_TPB, 1, 1),
+        block_dim=(_RULES_TPB, 1, 1),
+    )
+    ctx.enqueue_copy(dst_ptr=h_hit.unsafe_ptr(), src_buf=d_hit)
+    ctx.synchronize()
+    var hit = Int(h_hit.unsafe_ptr().unsafe_load(0))
+    _ = d_hit^
+    _ = h_hit^
+    if hit == Int(_RULES_NO_HIT):
+        return
+    var h_value = ctx.enqueue_create_host_buffer[DType.float32](1)
+    ctx.enqueue_copy(dst_ptr=h_value.unsafe_ptr(), src_buf=weights.create_sub_buffer[DType.float32](hit, 1))
+    ctx.synchronize()
+    var v = h_value.unsafe_ptr().unsafe_load(0)
+    _ = h_value^
+    kde_weight_refuse(hit, v)
+
+
 # Immutable retained fit snapshots and direct upload are separate controls.
 # Buffer copies are transport; the GPU score/statistics remain unchanged.
 # M3 2026-10-06 F18: one excluded warmup and one score per arm, 509x3,
@@ -303,6 +347,7 @@ struct ResidentKdeFit(Movable):
         metric: Int,
         weights: List[Float32],
         has_weights: Bool,
+        weights_word: Int = 0,
     ) raises:
         """THE RESIDENT-STORE FIT (lane vdf-scope-cluster2b, 2026-11-24): the
         training rows are already on this binding's context (a fold taken
@@ -313,8 +358,12 @@ struct ResidentKdeFit(Movable):
         admitted finite by the caller; the cosine zero-row rule and the
         sqeuclidean bound run ON THE DEVICE over the copy,
         `kde_device_row_rules`, lane vdf-scope-cluster4), the same weights
-        and sum: the same words, so the same bits."""
-        kde_fit_validate(n_train, n_features, bandwidth, kernel, metric, weights, has_weights)
+        and sum: the same words, so the same bits. `weights_word` below 0
+        (lane w1132c): the weights are not on the host either but in the
+        slot that word names (core/fold_x_word.mojo; `weights` empty): copied
+        device to device, tested and added there, in the host sum's order."""
+        var weights_there = has_weights and weights_word < 0
+        kde_fit_validate(n_train, n_features, bandwidth, kernel, metric, weights, has_weights and not weights_there)
         var ctx = process_ctx[_DEVCTX_SLOT]()
         var n = n_train * n_features
         if len(device_train) < n:
@@ -325,7 +374,12 @@ struct ResidentKdeFit(Movable):
         kde_device_row_rules(ctx, train, n_train, n_features, metric, "train")
         var sum_w = Float32(n_train)
         var wbuf: DeviceBuffer[DType.float32]
-        if has_weights:
+        if weights_there:
+            wbuf = ctx.enqueue_create_buffer[DType.float32](n_train)
+            fold_x_fill(ctx, wbuf, weights_word, n_train)
+            kde_device_weight_rules(ctx, wbuf, n_train)
+            sum_w = device_sum_f32_fixed(ctx, wbuf, n_train)
+        elif has_weights:
             wbuf = ctx.enqueue_create_buffer[DType.float32](n_train)
             ctx.enqueue_copy(dst_buf=wbuf, src_ptr=weights.unsafe_ptr())
             resident_upload_note(RUC_KDE, n_train)
@@ -411,14 +465,17 @@ def kde_fit_prepare_device(
     metric: String,
     weights: List[Float32],
     has_weights: Bool,
+    weights_word: Int = 0,
 ) raises -> Int:
     """`kde_fit_prepare` over training rows already on this binding's
     context (the resident-store form, lane vdf-scope-cluster2b): a device
-    to device copy instead of the upload; the same handle semantics."""
+    to device copy instead of the upload; the same handle semantics.
+    `weights_word` below 0: the weights in a slot (`ResidentKdeFit`)."""
     var k = kernel_from_name(kernel)
     var m = metric_from_name(metric)
     var entry = ResidentKdeFit(device_train=device_train, n_train=n_train, n_features=n_features,
-                               bandwidth=bandwidth, kernel=k, metric=m, weights=weights, has_weights=has_weights)
+                               bandwidth=bandwidth, kernel=k, metric=m, weights=weights, has_weights=has_weights,
+                               weights_word=weights_word)
     return _kde_fit_register(entry^)
 
 
@@ -651,6 +708,10 @@ def _kde_resident_tail(
     var total = Float32(0)
     if want_total:
         total = device_sum_f32_fixed(entry.ctx, dout, n_query)
+    if Int(scores) < 0:  # (a hand-off slot's word, lane w1132c: one device copy, and no score visits the host)
+        fold_x_emit(entry.ctx, dout, Int(scores), n_query)
+        _ = dout^
+        return total
     var hout = entry.ctx.enqueue_create_host_buffer[DType.float32](n_query)
     entry.ctx.enqueue_copy(dst_ptr=hout.unsafe_ptr(), src_buf=dout)
     entry.ctx.synchronize()

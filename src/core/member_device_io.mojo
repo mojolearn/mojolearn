@@ -83,7 +83,8 @@ def member_device_dst_bit(operation: Int) -> Int:
     """The capability bit that lets a kind be handed `operation`'s dst as a hand-off view (0: no such form)."""
     if operation == MEMBER_OP_TRANSFORM:
         return MEMBER_DEVICE_DST_TRANSFORM
-    if operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_PREDICT_PROBA or operation == MEMBER_OP_DECISION:
+    if (operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_PREDICT_PROBA or operation == MEMBER_OP_DECISION
+            or operation == MEMBER_OP_SCORE_SAMPLES):  # (score_samples' float32 values too: lane w1132c)
         return MEMBER_DEVICE_DST_PREDICT
     return 0
 
@@ -415,13 +416,15 @@ def member_handoff_fit(call: MutPointer[MemberCall, MutUntrackedOrigin], estimat
                        refusal: String) raises -> MemberHandoffSaved:
     """`member_handoff_enter` for an operation whose class refuses a non-finite X in words of its own (`refusal`): the
     deferred test on the device first, before anything of the call has changed (lane w928). The member restores the answer
-    after its operation, returned or raised."""
-    var saved = MemberHandoffSaved(call[].x, call[].flags)
-    if (call[].flags & MEMBER_X_UNTESTED) != 0:
+    after its operation, returned or raised: X, the flags, and (lane w1132c: they were left as the slots' words) a y and
+    sample weights in slots."""
+    var flags = call[].flags
+    if (flags & MEMBER_X_UNTESTED) != 0:
         if not member_handoff_finite(call[].route, call[].x):
             raise Error(refusal)
-        call[].flags = call[].flags & ~MEMBER_X_UNTESTED
-    _ = member_handoff_enter(call, estimator)
+        call[].flags = flags & ~MEMBER_X_UNTESTED
+    var saved = member_handoff_enter(call, estimator)
+    saved.flags = flags
     return saved
 
 
