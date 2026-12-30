@@ -154,6 +154,12 @@ def member_score_programs(call: RuleCall, mut r: RuleBuild, method: String, kind
         var most = r.guard.largest(targets, [0])
         var least = r.guard.scale(r.guard.largest(r.guard.scale(targets, Float32(-1)), [0]), Float32(-1))
         flags.append(r.guard.worst(r.guard.compare(RULE_EQ, most, least)))
+        if kind == "poisson" and r.wants(iy):
+            # (y log(y / p) falls away from 0 with an infinite slope: a count of 0 has no derivative of its own, where the
+            # formula's branch for it would answer 0: audit w1106l)
+            var none = r.guard.number(targets, Float32(0))
+            flags.append(r.guard.worst(r.guard.compare(RULE_EQ, targets, none)))
+            words += String(", or a target that requires a gradient is 0, where the Poisson deviance has none")
     var bad = r.bad_answer(False)
     flags.append(r.guard.worst(bad))
     var all = r.guard.join(flags, 0)

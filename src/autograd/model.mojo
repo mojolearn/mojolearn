@@ -5549,7 +5549,9 @@ def model_backward_input[E: Exec](
     var dgx = ex.alloc(N * D)
     var P = ex.alloc(spec.n_params)
     ex.upload(P, Pin, spec.n_params)
-    var Gr = ex.alloc(spec.n_params) if train else P  # (an inference forward records no parameter's gradient)
+    # (an inference forward records no parameter's gradient; a block kind's own rule is still given a place of its own to
+    # write, never the parameters the next chunk reads: audit w1106l)
+    var Gr = ex.alloc(spec.n_params) if train or spec.version == SPEC2_VERSION else P
     var turn = dummy_ptr()
     if pair:  # d(sum G [1 - p, p]) / dp = G1 - G0: the rows times (-1, 1)
         turn = ex.alloc(2)

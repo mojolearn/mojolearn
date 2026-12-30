@@ -32,7 +32,8 @@ from autograd.cnn_block_op import OPS_CNN_CONV_BLOCK, OPS_CNN_LINEAR
 from autograd.function_node import OPS_FUNCTION, OPS_FUNCTION_OUTPUT, fn_node_words
 from autograd.member_node import member_attribute_text
 from autograd.ops_api import (
-    OPS_CONCAT, OPS_LINEAR, OPS_NARROW, OPS_PERMUTE, OPS_RESHAPE_N, OPS_SIGMOID, OPS_SOFTMAX_N, OpsSession,
+    OPS_CONCAT, OPS_FULL, OPS_LINEAR, OPS_NARROW, OPS_PERMUTE, OPS_RESHAPE_N, OPS_SIGMOID, OPS_SOFTMAX_N, OPS_WHERE,
+    OpsSession,
 )
 from autograd.ops_block_frontend import rnn_layer_ops
 
@@ -152,9 +153,15 @@ def _recurrent[E: Exec & Movable & Deinitable](
     if shape.ndim != 3:
         why = "X of '" + owner + "' is not (samples, steps, features)"
         return 0
-    if given.lengths != 0 and s[].int_words[s[]._slot(given.lengths)]:
-        why = "lengths of '" + owner + "' is a tensor of whole numbers: the session's recurrent layers read a float one"
-        return 0
+    var lengths = given.lengths
+    if lengths != 0 and s[].int_words[s[]._slot(lengths)]:
+        # (whole numbers: the layers read their mask as float32 values, each a length of at most 2^24 steps and so exact; the
+        # session's `where` of a condition that holds everywhere converts them)
+        var one: List[Float32] = [Float32(1)]
+        var extents = s[].shapes[s[]._slot(lengths)].dims()
+        var holds = s[].op(OPS_FULL, List[Int](), extents, one)
+        made.append(holds)
+        lengths = _run(s, OPS_WHERE, [holds, lengths, holds], List[Int](), made)
     var n = shape.d[0]
     var steps = shape.d[1]
     var features = shape.d[2]
@@ -205,7 +212,7 @@ def _recurrent[E: Exec & Movable & Deinitable](
                 arrays.append(_laid(s, one, [rows, cols], made))
             var h0 = _initial(s, given.h_0, k, slots, n, hidden, made)
             var c0 = _initial(s, given.c_0, k, slots, n, hidden, made) if cell == CELL_LSTM else 0
-            var got = rnn_layer_ops(s, cell, h, arrays[0], arrays[1], arrays[2], arrays[3], h0, c0, given.lengths, d == 1,
+            var got = rnn_layer_ops(s, cell, h, arrays[0], arrays[1], arrays[2], arrays[3], h0, c0, lengths, d == 1,
                                     stepping)
             for j in range(len(got)):  # small-loop(the outputs, and of a step h_n and c_n)
                 if got[j] != 0:
