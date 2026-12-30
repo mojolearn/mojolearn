@@ -21,12 +21,9 @@ from gbdt.methods.random_score_bodies import std_dev_of_sums
 # TOMBSTONE: MOJOLEARN_TREES_T21_STREAMS (DELETE-ARM, replica stream sweep, no A/B recorded, rule a; non-owner) deleted 2026-11-15 by lane/expdel2-42-trees; code recoverable at efe2e38a94.
 # Restore: git apply experiments/removed/MOJOLEARN_TREES_T21_STREAMS.expdel2-42-trees.patch; record in docs/TOMBSTONES.md.
 # The stream count is its default 1 below (one replica stream, the kernels' stream 0).
-from gbdt.trees_hist_switches import HIST_SYM_FEATURE_PARALLEL
+# TOMBSTONE: MOJOLEARN_TREES_HIST_SYM_FEATURE_PARALLEL (opt-in arm: `launch_hist2_8bit_wide`, two or four index columns a block for the SymmetricTree two-stat histograms; undecided in grid ge123e6f9, 0.988x to 1.012x) deleted 2026-12-30 by lane/w1140; code recoverable at 817c7d385c.
+# Restore: git apply experiments/removed/MOJOLEARN_TREES_HIST_SYM_FEATURE_PARALLEL.patch; record in docs/TOMBSTONES.md.
 from gbdt.trees_small_switches import HIST_REP_SM, HIST_REP_SM_ON, HIST_REP_BPSM, HIST_REP_DEVICE, HIST_REP_DEVICE_X4
-from gbdt.methods.greedy_subsets_searcher.kernel.hist_2_one_byte_8bit_wide import (
-    hist2_8bit_wide_kernel,
-    wide_columns_for,
-)
 
 from gbdt.gpu_lib.gpu_manager import TCudaManager
 from gbdt.methods.kernel_add_model_value import (
@@ -2606,68 +2603,6 @@ def launch_hist2_8bit[ridx_stats: Bool = False](
             )
 
 
-def launch_hist2_8bit_wide[ns: Int, fg: Int, ridx_stats: Bool = False](
-    ctx: DeviceContext,
-    mut blk: DeviceBlock,
-    depth: Int,
-    n_live: Int,
-    n_rows: Int,
-    stat_count: Int,
-    max_leaves: Int,
-    sm_count: Int,
-    line: Int,
-    base: Int,
-    mut cindex: DeviceBuffer[DType.uint32],
-    mut row_index: DeviceBuffer[DType.uint32],
-    mut stats: DeviceBuffer[DType.float32],
-    mut p_off: DeviceBuffer[DType.uint32],
-    mut p_sz: DeviceBuffer[DType.uint32],
-    mut ids: DeviceBuffer[DType.uint32],
-    mut acc_i32: DeviceBuffer[DType.int32],
-    fixed_scale: MutPointer[Float32, MutAnyOrigin],
-) raises:
-    """Lane trees-hist-ideas (default off): the wide fixed-point 8-bit arm,
-    `kernel/hist_2_one_byte_8bit_wide.mojo`. `ns` stat planes and `fg`
-    compressed-index columns per block, one walk; grid z covers the planes
-    in groups of `ns`. Writes the same `acc_i32` cells the fused and PASS
-    arms write, with the same addends (see the kernel's BITS note).
-    Replication: `replication_for` over the widened column groups and the
-    z extent, the same formula every one-byte launcher uses.
-    NOT COMPILED -- NOT TESTED -- NOT MEASURED."""
-    var columns = (Int(blk.n_features) + 3) // 4
-    var col_groups = (columns + fg - 1) // fg
-    var gz = (stat_count + ns - 1) // ns
-    var replicas = replication_int32_for(
-        col_groups, n_live, gz, sm_count, gather=(depth > 0)
-    )
-    if depth == 0:
-        ctx.enqueue_function[hist2_8bit_wide_kernel[ns, fg, False, False]](
-            blk.folds.unsafe_ptr(), blk.fold_off.unsafe_ptr(),
-            blk.grp_off.unsafe_ptr(), blk.grp_sz.unsafe_ptr(),
-            Int32(blk.n_features), cindex.unsafe_ptr(), Int32(line),
-            Int32(base), row_index.unsafe_ptr(), stats.unsafe_ptr(),
-            Int32(n_rows), p_off.unsafe_ptr(), p_sz.unsafe_ptr(),
-            ids.unsafe_ptr(), acc_i32.unsafe_ptr(), fixed_scale,
-            Int32(max_leaves), Int32(stat_count),
-            grid_dim=(col_groups * replicas, n_live, gz),
-            block_dim=(H8_BLOCK, 1, 1),
-        )
-    else:
-        ctx.enqueue_function[
-            hist2_8bit_wide_kernel[ns, fg, True, ridx_stats]
-        ](
-            blk.folds.unsafe_ptr(), blk.fold_off.unsafe_ptr(),
-            blk.grp_off.unsafe_ptr(), blk.grp_sz.unsafe_ptr(),
-            Int32(blk.n_features), cindex.unsafe_ptr(), Int32(line),
-            Int32(base), row_index.unsafe_ptr(), stats.unsafe_ptr(),
-            Int32(n_rows), p_off.unsafe_ptr(), p_sz.unsafe_ptr(),
-            ids.unsafe_ptr(), acc_i32.unsafe_ptr(), fixed_scale,
-            Int32(max_leaves), Int32(stat_count),
-            grid_dim=(col_groups * replicas, n_live, gz),
-            block_dim=(H8_BLOCK, 1, 1),
-        )
-
-
 def launch_one_byte[
     bits: Int, smem_mode: Int = HIST2_SMEM_MODE, ridx_stats: Bool = False
 ](
@@ -3183,11 +3118,6 @@ def launch_histograms_for_blocks[
     qstats: Optional[DeviceBuffer[DType.int32]] = None,
     width_plans: List[OneByteWidthPlan] = List[OneByteWidthPlan](),
     replicas_override: Int = 0,
-    # lane trees-hist-ideas: True only from the SymmetricTree level paths
-    # (`run_tree_layout_traced`, `TSynchronizedSymmetricLevelState`); read
-    # only by MOJOLEARN_TREES_HIST_SYM_FEATURE_PARALLEL. Default keeps every
-    # other caller (depthwise, lossguide, shards) on the incumbent.
-    symmetric_policy: Bool = False,
 ) raises:
     """One histogram launch per policy present, dispatching on the block.
 
@@ -3634,36 +3564,7 @@ def launch_histograms_for_blocks[
                 else:
 
                     comptime if hist2_smem_mode == HIST_SMEM_SHARED2_I32:
-                        # lane trees-hist-ideas idea 4 (default off):
-                        # SymmetricTree two-stat blocks may take FG cindex
-                        # columns per block by `wide_columns_for`'s cost
-                        # rule; FG = 1 is the fused arm below, unchanged.
-                        var took_wide = False
-                        comptime if HIST_SYM_FEATURE_PARALLEL:
-                            if stat_count == 2 and symmetric_policy:
-                                var sym_fg = wide_columns_for(
-                                    (Int(blk.n_features) + 3) // 4,
-                                    n_live, sm_count,
-                                )
-                                if sym_fg == 4:
-                                    launch_hist2_8bit_wide[2, 4, ridx_stats](
-                                        ctx, blk, depth, n_live, n_rows,
-                                        stat_count, max_leaves, sm_count,
-                                        line, base, cindex, row_index, stats,
-                                        p_off, p_sz, ids, acc_i32, fixed_scale,
-                                    )
-                                    took_wide = True
-                                elif sym_fg == 2:
-                                    launch_hist2_8bit_wide[2, 2, ridx_stats](
-                                        ctx, blk, depth, n_live, n_rows,
-                                        stat_count, max_leaves, sm_count,
-                                        line, base, cindex, row_index, stats,
-                                        p_off, p_sz, ids, acc_i32, fixed_scale,
-                                    )
-                                    took_wide = True
-                        if took_wide:
-                            pass
-                        elif stat_count == 2:
+                        if stat_count == 2:
                             # the fused two-stat 8-bit arm: one walk over the
                             # cindex where PASS(8) makes stat_count of them
                             # (its DEVIATION BLOCK carries the shared-memory
@@ -5142,7 +5043,6 @@ struct TSynchronizedSymmetricLevelState(Movable):
                 workspace.ids_compute, workspace.dense_ids, workspace.hist,
                 workspace.acc_i32, workspace.block_hist,
                 self.layout.hist_cells,
-                symmetric_policy=True,
             )
         else:
             gbdt_hist_dispatch[
@@ -5156,7 +5056,6 @@ struct TSynchronizedSymmetricLevelState(Movable):
                 workspace.zero_ids, workspace.dense_ids, workspace.hist,
                 workspace.acc_i32, workspace.block_hist,
                 self.layout.hist_cells,
-                symmetric_policy=True,
             )
         var level_ids = workspace.zero_ids.unsafe_ptr()
         if planned:
@@ -6435,7 +6334,6 @@ def run_tree_layout_traced[
                         active_cindex, row_index, stats, p_off, p_sz,
                         ids_compute, dense_ids,
                         hist, acc_i32, block_hist, hist_cells_per_leaf,
-                        symmetric_policy=True,
                         qstats=Optional(qstats.copy()), width_plans=width_plans,
                     )
                 else:
@@ -6449,7 +6347,6 @@ def run_tree_layout_traced[
                         active_cindex, row_index, stats, p_off, p_sz,
                         ids_compute, dense_ids,
                         hist, acc_i32, block_hist, hist_cells_per_leaf,
-                        symmetric_policy=True,
                         qstats=Optional(qstats.copy()), width_plans=width_plans,
                     )
             else:
@@ -6464,7 +6361,6 @@ def run_tree_layout_traced[
                         active_cindex, row_index, stats, p_off, p_sz, zero_ids,
                         dense_ids,
                         hist, acc_i32, block_hist, hist_cells_per_leaf,
-                        symmetric_policy=True,
                         qstats=Optional(qstats.copy()), width_plans=width_plans,
                     )
                 else:
@@ -6478,7 +6374,6 @@ def run_tree_layout_traced[
                         active_cindex, row_index, stats, p_off, p_sz, zero_ids,
                         dense_ids,
                         hist, acc_i32, block_hist, hist_cells_per_leaf,
-                        symmetric_policy=True,
                         qstats=Optional(qstats.copy()), width_plans=width_plans,
                     )
         else:
@@ -6493,7 +6388,6 @@ def run_tree_layout_traced[
                         active_cindex, row_index, stats, p_off, p_sz, ids_compute,
                         dense_ids,
                         hist, acc_i32, block_hist, hist_cells_per_leaf,
-                        symmetric_policy=True,
                     )
                 else:
                     gbdt_hist_dispatch[
@@ -6505,7 +6399,6 @@ def run_tree_layout_traced[
                         active_cindex, row_index, stats, p_off, p_sz, ids_compute,
                         dense_ids,
                         hist, acc_i32, block_hist, hist_cells_per_leaf,
-                        symmetric_policy=True,
                     )
             else:
                 if use_ridx:
@@ -6518,7 +6411,6 @@ def run_tree_layout_traced[
                         active_cindex, row_index, stats, p_off, p_sz, zero_ids,
                         dense_ids,
                         hist, acc_i32, block_hist, hist_cells_per_leaf,
-                        symmetric_policy=True,
                     )
                 else:
                     gbdt_hist_dispatch[
@@ -6530,7 +6422,6 @@ def run_tree_layout_traced[
                         active_cindex, row_index, stats, p_off, p_sz, zero_ids,
                         dense_ids,
                         hist, acc_i32, block_hist, hist_cells_per_leaf,
-                        symmetric_policy=True,
                     )
         mgr.stream_kernel()
 
