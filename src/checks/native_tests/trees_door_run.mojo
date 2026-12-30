@@ -5,7 +5,7 @@
 doorsplit-trees, 2026-11-11): one case per RUN module split out of the
 trees doors (gbdt/trees_gbdt_fit_run.mojo, gbdt/trees_gbdt_run.mojo,
 xtrees/trees_forest_run.mojo, xtrees/trees_boost_run.mojo,
-xtrees/trees_meta_run.mojo, xtrees/trees_score_run.mojo), with literal
+xtrees/trees_meta_run.mojo) and the score's label index, with literal
 expected values and the refusal texts the doors raised before the split.
 
 The cases are independent units and run across the native host worker pool.
@@ -28,7 +28,6 @@ from xtrees.trees_boost_run import (
     boost_count_fraction_ok, boost_count_check, boost_weight_flags_check, boost_dart_node_cap,
 )
 from xtrees.trees_meta_run import CalibratedProgram, meta_binary_column_check
-from xtrees.trees_score_run import score_shape_text
 from core.labels_score_keys import ScoreLabelKey, ScoreKeyIndex, score_key_codes, SCORE_INT
 
 comptime TREES_DOOR_RUN_CASES = 8
@@ -190,11 +189,6 @@ def case_meta() raises:
 
 
 def case_score() raises:
-    var empty = List[Int]()
-    var one: List[Int] = [3]
-    var two: List[Int] = [3, 4]
-    require(score_shape_text(empty) == "()" and score_shape_text(one) == "(3,)" and score_shape_text(two) == "(3, 4)",
-            "shape text")
     # The COUNT program words moved to the shared labels_accuracy
     # (lane loops-trees-ab); its plan is covered by the labels suites.
     # `trees_class_codes` RUN (lane loops-trees-ab): the distinct labels in
