@@ -111,7 +111,6 @@ from ivf.impl.neighbors.ivf_flat.ivf_query_device import (
     ivf_query_batch_device,
     ivf_query_batches_device,
 )
-from x_ann.io import download_i32
 from max.gpu import WARP_SIZE
 from max.gpu import block_dim as _ivf_block_dim, block_idx as _ivf_block_idx, thread_idx as _ivf_thread_idx
 from checks.numerics import ftz as _ivf_ftz, identical_sqrt as _ivf_identical_sqrt
@@ -1003,12 +1002,15 @@ def ivf_flat_search_prepared(
         ctx, trace.enabled, dev, dq, probes, dkp, filtered, dcounts, index.n_rows, n_queries, n_probes, dim, k,
         d_od, d_oi, all_cand_idx, all_cand_dist,
     )
-    var cand_counts = download_i32(ctx, dcounts, n_queries)
     var host_root2 = not dist_is_identity
     comptime if IVF_IDN_DEVICE_SQRT:
         if host_root2:
             ivf_sqrt_device(ctx, d_od, n_queries * k)
             host_root2 = False
+    # the counts, which stayed on the device until here (`_ivf_scan_rows`), come home by the distances' wait
+    var cand_counts = List[Int32](length=n_queries, fill=Int32(0))
+    if n_queries > 0:
+        ctx.enqueue_copy(dst_ptr=cand_counts.unsafe_ptr(), src_buf=dcounts)
     var out_dist = download_f32(ctx, d_od, n_queries * k)
     var out_idx = download_u32(ctx, d_oi, n_queries * k)
     # The root, if the metric wants one, AFTER the order is fixed on the

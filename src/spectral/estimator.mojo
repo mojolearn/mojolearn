@@ -435,11 +435,12 @@ def spectral_embedding_dataset_resident(
     tolerance: Float32 = Float32(1e-5),
     solver: Int = SPECTRAL_SOLVER_RAW,
     there: Int = 0,
+    tested: Bool = False,
 ) raises -> Int:
     """`spectral_embedding_dataset_host` over rows already on this image's context (`data`: a slot of the metrics
     image's resident store, a model-selection fold taken on the device; lane vdf-scope-cluster6). The same
     refusals, config, trace header and transform on the same words, so the same bits; no upload of the rows.
-    `there`: `_embedding_config`'s."""
+    `there`: `_embedding_config`'s. `tested`: the caller tested the rows finite; they are not tested again."""
     if n_samples <= 0 or n_features <= 0:
         raise Error(
             "spectral embedding: X must be n_samples x n_features with both"
@@ -453,6 +454,7 @@ def spectral_embedding_dataset_resident(
     var config = _embedding_config(
         n_components, n_neighbors, norm_laplacian, drop_first, seed, solver, there
     )
+    config.tested = tested
     var ctx = process_ctx[_DEVCTX_SLOT]()
     var trace = IdentityTrace()
     trace.header(
@@ -479,9 +481,11 @@ def spectral_embedding_dataset_host(
     mut embedding: List[Float32],
     tolerance: Float32 = Float32(1e-5),
     solver: Int = SPECTRAL_SOLVER_RAW,
+    tested: Bool = False,
 ) raises -> Int:
     """`ML::SpectralEmbedding::transform(handle, config, dataset,
     embedding)`: the kNN connectivity graph, the Laplacian, the Lanczos.
+    `tested`: the caller tested X finite; it is not tested again.
 
     `n_components` is the Lanczos count, the caller's plus one when
     `drop_first` (the reference's Python does that sum, and so does ours).
@@ -499,6 +503,7 @@ def spectral_embedding_dataset_host(
     var config = _embedding_config(
         n_components, n_neighbors, norm_laplacian, drop_first, seed, solver
     )
+    config.tested = tested
     var ctx = process_ctx[_DEVCTX_SLOT]()
     var trace = IdentityTrace()
     trace.header(

@@ -1167,18 +1167,20 @@ def _se_tests_x(slot: _Slot, call: _Call) -> Bool:
             and (slot[].affinity == _AFF_NN or slot[].affinity == _AFF_RBF))
 
 
-def _se_x_finite(slot: _Slot, call: _Call) raises:
+def _se_x_finite(slot: _Slot, call: _Call) raises -> Bool:
     """`_se_tests_x`' test, made where X lies: a hand-off X on the device, host words by one parallel scan; the refusal in
     the words of the function form (spectral/fn_entry.mojo). (SpectralClustering's X is tested by its fit entry: the
-    dataset route its rows, the dense scan the affinity a NaN or an infinity among 'rbf' rows reaches.)"""
+    dataset route its rows, the dense scan the affinity a NaN or an infinity among 'rbf' rows reaches.) True: X was
+    tested and is finite, which `_fit_se_rows` tells the dataset route, so that it makes no second test."""
     if not _se_tests_x(slot, call):
-        return
+        return False
     if member_is_handoff(call[].x):
         if member_handoff_finite(call[].route, call[].x):
-            return
-    elif not call[].x.dense_host(MEMBER_F32) or host_all_finite_f32(
-            _F32P(unsafe_from_address=call[].x.data), call[].x.rows * call[].x.cols):
-        return
+            return True
+    elif not call[].x.dense_host(MEMBER_F32):
+        return False
+    elif host_all_finite_f32(_F32P(unsafe_from_address=call[].x.data), call[].x.rows * call[].x.cols):
+        return True
     if slot[].affinity == _AFF_RBF:
         raise Error("ValueError: X: input must be finite; NaN/inf are unsupported")
     raise Error("ValueError: mojolearn SpectralEmbedding: X contains NaN or infinity")
@@ -1193,7 +1195,7 @@ def _fit_se_handed(slot: _Slot, call: _Call) raises:
     var x = call[].x
     if call[].row_index.rows > 0 or call[].column_index.rows > 0:
         raise Error("TypeError: a SpectralEmbedding member reads a hand-off X whole (no row or column index)")
-    _se_x_finite(slot, call)
+    var tested = _se_x_finite(slot, call)
     var store = _se_store_read(slot, call, True)
     var pairs = slot[].components + 1 if slot[].drop_first else slot[].components
     if not _fused_serves(slot, pairs, x.rows, x.cols):
@@ -1207,7 +1209,7 @@ def _fit_se_handed(slot: _Slot, call: _Call) raises:
         else:
             home = member_handoff_home(call[].route, x)
             call[].x = MemberMatrix(Int(home.unsafe_ptr()), x.rows, x.cols)
-        _fit_se_rows(slot, call, taken, store)
+        _fit_se_rows(slot, call, taken, store, tested)
     finally:
         call[].x = x
         if taken >= 0:
@@ -1223,11 +1225,11 @@ def _fit_se(slot: _Slot, call: _Call) raises:
     if member_is_handoff(call[].x):
         _fit_se_handed(slot, call)
         return
-    _se_x_finite(slot, call)
+    var tested = _se_x_finite(slot, call)
     if call[].row_index.rows == 0:
         # A whole X; inside the caller's `resident()` scope the dataset route reads its metrics-store slot (NEW
-        # word [15], the class's `_se_scope_slot`; -1 for every other caller).
-        _fit_se_rows(slot, call, slot[].se_store_slot, Optional[EntryRef]())
+        # word [15], the class's `_se_scope_slot`; -1 for every other caller): a copy of this X.
+        _fit_se_rows(slot, call, slot[].se_store_slot, Optional[EntryRef](), tested)
         return
     if (call[].flags & MEMBER_X_COO) != 0:
         raise Error("TypeError: a SpectralEmbedding member reads COO triples (MEMBER_X_COO) whole, no row index")
@@ -1242,7 +1244,7 @@ def _fit_se(slot: _Slot, call: _Call) raises:
         try:
             call[].x = MemberMatrix(0, taken.rows, taken.cols)
             call[].row_index = MemberMatrix()
-            _fit_se_rows(slot, call, taken.source, store)
+            _fit_se_rows(slot, call, taken.source, store, tested)  # (rows of the scope's copy of this X)
         except error:
             failure = String(error)
         call[].x = x
@@ -1253,7 +1255,7 @@ def _fit_se(slot: _Slot, call: _Call) raises:
         try:
             call[].x = MemberMatrix(gathered.source, gathered.rows, gathered.cols)
             call[].row_index = MemberMatrix()
-            _fit_se_rows(slot, call, -1, Optional[EntryRef]())
+            _fit_se_rows(slot, call, -1, Optional[EntryRef](), tested)
         except error:
             failure = String(error)
         call[].x = x
@@ -1263,14 +1265,14 @@ def _fit_se(slot: _Slot, call: _Call) raises:
         raise Error(failure)
 
 
-def _fit_se_rows(slot: _Slot, call: _Call, store_slot: Int, rows_store: Optional[EntryRef]) raises:
+def _fit_se_rows(slot: _Slot, call: _Call, store_slot: Int, rows_store: Optional[EntryRef], tested: Bool) raises:
     """Lane mf-member8: `SpectralEmbedding.fit(X)` (bindings/cfb_spectral_door.mojo
     `_se_execute`): the affinity's route and shape checks in its order, one
     EMBED call of the fit entry (`route.entry`), the embedding and the
     attributes its fit publishes kept (SCALARS). `store_slot >= 0`: the rows are that slot of the metrics store
     (the same kernels on the same words; `call.x` then names only the rows' shape), and `rows_store` that store, where a
     published affinity is built and stays (`_affinity_out`; none for the class's own scope slot). The state holds no
-    earlier fit here (`_fit_kept`).
+    earlier fit here (`_fit_kept`). `tested`: `_se_x_finite` found these rows finite; the dataset route is told so.
 
     Lane typed-core-L4 wave 5b (the class's public fit and the function form `spectral_embedding` are adapters
     over this kind; defaults unchanged for every caller giving 15 NEW words): X may be one of the forms only
@@ -1352,10 +1354,11 @@ def _fit_se_rows(slot: _Slot, call: _Call, store_slot: Int, rows_store: Optional
         neighbors_out = neighbors
         neighbors_word = neighbors
         features_out = d
+        var said = 1 if tested else 0
         if store_slot >= 0:
-            source_input = SpectralInput(store_slot, 0, 0, 0, SPECTRAL_DATASET_STORE, rows, d, 0)
+            source_input = SpectralInput(store_slot, 0, 0, 0, SPECTRAL_DATASET_STORE, rows, d, 0, 0, said)
         else:
-            source_input = SpectralInput(call[].x.data, 0, 0, 0, SPECTRAL_DATASET, rows, d, 0)
+            source_input = SpectralInput(call[].x.data, 0, 0, 0, SPECTRAL_DATASET, rows, d, 0, 0, said)
     else:
         var dense_address = x_word
         if affinity == _AFF_PNN:
