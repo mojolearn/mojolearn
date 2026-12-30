@@ -69,6 +69,7 @@ from core.fn_words import fn_given, fn_word_int
 from core.device_lent import LentAnswers, LentSlots, device_view, lent_home
 from core.device_write import on_device
 from core.estimator_form import EstimatorForm, FormX
+from core.estimator_form import FORM_READS_WEIGHTS, FORM_READS_Y, FormBeside  # lane w1143: `_op_ridge`
 from core.host_ran import HOST_RAN_REPORTS, host_ran_text
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.session_context import sequence_ctx
@@ -141,6 +142,7 @@ comptime _T = 3
 comptime _RANK = 4
 comptime _X_DTYPE = 5
 comptime _Y_DTYPE = 6
+comptime _RIDGE_W_DTYPE = 16  # ridge_regression's sample_weight dtype word (its device bit: lane w1143)
 comptime _I = 8
 #: lane w1107: the ranks of the paths' coef_init (its eight extents after it) and Xy
 comptime _INIT_RANK = 21
@@ -302,7 +304,6 @@ def _op_ridge_regression(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultAr
     var form = EstimatorForm(String("Ridge"), String("ridge_regression"), s.keys, s.values)
     var n = q[unsafe_offset=_N]
     var t = max(q[unsafe_offset=_T], 1) if q[unsafe_offset=_RANK] == 2 else 1
-    var weights = MemberMatrix(a[unsafe_offset=2], n, 1, MEMBER_F32) if a[unsafe_offset=2] != 0 else MemberMatrix()
     var dense = List[Float32]()
     var x_at = a[unsafe_offset=0]
     var x_dtype = q[unsafe_offset=_X_DTYPE]
@@ -316,9 +317,13 @@ def _op_ridge_regression(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultAr
     # of its own, as it copies a Pipeline's (core/device_store.mojo `store_from`: Metal copies into the enqueuing context's
     # buffer from any of the device's; a kernel alone needs the buffer to be its own context's)
     var x = FormX(form, x_at, n, q[unsafe_offset=_D], x_dtype, MEMBER_OP_FIT, True)
-    form.fit(x.view, MemberMatrix(a[unsafe_offset=1], n, t, MEMBER_F32), weights, 0, MemberMatrix(), List[String](),
-             List[SchemaValue]())
+    # (lane w1143: the targets and the weights beside them, read there by the same fit)
+    var y = FormBeside(form, x, a[unsafe_offset=1], n, t, q[unsafe_offset=_Y_DTYPE], FORM_READS_Y)
+    var weights = FormBeside(form, x, a[unsafe_offset=2], n, 1, q[unsafe_offset=_RIDGE_W_DTYPE], FORM_READS_WEIGHTS)
+    form.fit(x.view, y.view, weights.view, 0, MemberMatrix(), List[String](), List[SchemaValue]())
     x.keep()
+    y.keep()
+    weights.keep()
     _ = len(dense)  # read by the fit through X's address
     form.attribute(String("coef_"), String("coef"), fields)
     if q[unsafe_offset=_I + 2] != 0:
