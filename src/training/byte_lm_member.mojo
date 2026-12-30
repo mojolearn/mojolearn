@@ -28,7 +28,9 @@ NEW WORDS (the schema packs them; training/byte_lm_schema.mojo packs the tails):
                       [12] logical_shards, [13] pool_optimizer (-1 None, 0 False, 1 True), [14] schedule (0
                       'replica', 1 'model_pool', 2 'offload'); the tails after word 14, in that order, in the core's
                       packing (core/cluster_member_words.mojo: the float32 parameters two a word, the schedule's
-                      canonical JSON bytes eight a word), then the device indices, one word each
+                      canonical JSON bytes eight a word), then the device indices, one word each. [9] -1: a dict of
+                      named tensors follows (query 14), no parameters tail; [9] -2: no parameters and a random_state,
+                      its seed the one word of that tail, the parameters drawn from it (training/byte_lm_init.mojo)
                       THE RESTORES (the named constructors load (lane w685: was from_checkpoint) /
                       from_checkpoint_binary / from_checkpoint_bytes, grammar C56): [6] resident, [8] -1, [9] the
                       form (1 JSON path, 2 binary path, 3 the JSON checkpoint's bytes), [10] the source's byte count, [11 .. 14] as above, the
@@ -210,6 +212,7 @@ from training.seam_mx_unpack import seam_mx_unpack_host
 from training.byte_lm_packed import BytePacked, BYTE_PACKED_F32, byte_packed_bytes, byte_packed_element_name
 from training.byte_lm_trainer_core import byte_core_inference_open_packed, byte_core_inference_parameters
 from training.byte_lm_config import ByteConfig, byte_nonfinite_logit_text
+from training.byte_lm_init import byte_init_into, BYTE_INIT_SEED_MAX
 from core.nan_canon import NAN_CANON_BITS, NAN_CANON_ON  # audit w452a: the loss's one NaN word
 from core.host_finite_scan import host_all_finite_f32  # audit w452a: the CPU column's non-finite logit refusal
 from training.byte_lm_host_dispatch import byte_host_operation
@@ -771,9 +774,11 @@ def _new_trainer(call: _CallPtr) raises -> Int:
     # lane lm2b: n = -1 is parameters=None, the C form of Python's dict of named tensors (the dict follows by
     # load_parameters, query 14, the construction's second call): no parameter tail
     var awaiting = n == -1
-    var slots = 0 if awaiting else member_words_f32_slots(n)
+    # n = -2: no parameters and a random_state, its seed the one word in the parameters' place (training/byte_lm_init.mojo)
+    var seeded = n == -2
+    var slots = 0 if awaiting else (1 if seeded else member_words_f32_slots(n))
     var n_devices = Int(w[unsafe_offset=LM_W_DEVICES])  # lane w540-p4: the device indices are the last tail
-    if (shape_count < 0 or n < -1 or schedule_count < 0 or n_devices < 0 or count != LM_TRAINER_WORDS + shape_count
+    if (shape_count < 0 or n < -2 or schedule_count < 0 or n_devices < 0 or count != LM_TRAINER_WORDS + shape_count
             + slots + member_words_byte_slots(schedule_count) + n_devices):
         raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a LanguageModelTrainer member's NEW tails do not add up to its words")
     var devices = _device_tail(w, LM_TRAINER_WORDS + shape_count + slots + member_words_byte_slots(schedule_count),
@@ -782,12 +787,19 @@ def _new_trainer(call: _CallPtr) raises -> Int:
     var lean = byte_lm_options_check(resident, step_result)
     var shape = _spec_shape(w, shape_count, LM_TRAINER_WORDS)
     var total = shape.n_total()
-    if n != total and not awaiting:
+    if n != total and not awaiting and not seeded:
         raise Error("ValueError: Byte-LM parameters has an unexpected shape")
     var mode = GLOBAL_NUMERIC_MODE
     var data = ByteCoreData(shape.words(), total, shape.n_tensors(), shape_count > 0, shape.profile(), mode, True)
     var first = LM_TRAINER_WORDS + shape_count
-    if not awaiting:
+    if seeded:
+        # drawn into the n_total buffer ByteCoreData made. The hook checked the seed; a raw mojolearn_member_new caller
+        # gets the same refusal here
+        var seed = w[unsafe_offset=first]
+        if not (seed >= 0.0 and seed <= Float64(BYTE_INIT_SEED_MAX)) or Float64(Int(seed)) != seed:
+            raise Error("ValueError: random_state must be an int in [0, 2**32 - 1] or None")
+        byte_init_into(shape, UInt32(Int(seed)), data.parameters)
+    elif not awaiting:
         # the constructor's one copy of the parameters: the float32 words the schema packed two a Float64 word, as
         # bytes
         data.parameters = member_words_take_f32(Int(w), first, total)
