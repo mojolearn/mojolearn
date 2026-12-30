@@ -4,14 +4,12 @@
 
 One entry, `scaler_member_v2`, named by the route rows of
 glm/member_route_rows_own.mojo. It runs the
-family's existing typed RUN, core/scaler_core.mojo (`scaler_standard_fit_core`,
+family's existing typed RUN, preprocessing/scaler_core.mojo (`scaler_standard_fit_core`,
 `scaler_minmax_fit_core`, `scaler_transform_rows`, `scaler_transform_core`),
 through `ScalerTableCalls` built from the `DeviceRoute` it is handed: `entry`
-the scaler kernel entry (prep table PREP_TABLE_SCALER), `second` the x_prep
+the scaler kernel entry, `second` the x_prep
 transport entry (the programs), `flags` bit SCALER_ROUTE_DIRECT: the direct
-kernels are used (the image's answer, read once at the caller's UNPACK). The same calls the doors make
-(bindings/scaler_native_door.mojo, bindings/minmax_native_door.mojo). No
-kernel is touched. No score (neither class has one). MEMBER_OP_PARTIAL_FIT
+kernels are used. No score (neither class has one). MEMBER_OP_PARTIAL_FIT
 (lane pyout-w4-L6): MinMaxScaler and (wave 4c) StandardScaler, the public
 doors' partial_fit moved here (`_partial_fit`); the stats block is updated in
 place. StandardScaler's merge reads the caller's n_samples_seen_ when it

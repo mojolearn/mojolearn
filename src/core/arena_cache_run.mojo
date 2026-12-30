@@ -4,11 +4,9 @@
 
 Typed find / put / publish / free sequences on the native cache and scope
 states of `core/arena_state.mojo` (`ARENA_CACHES`, `ARENA_SCOPES`) and the
-x_prep transport entry (`core/prep_entry_table.mojo`: `XP_DEV_PUT`,
-`XP_DEV_FREE`, `XP_DEV_LIVE`). No Python import (tools/python_free_dirs.sh):
-a door resolves the handle word and the entry once per public operation
-(UNPACK), calls these with the interpreter lock released, and unpins the
-returned pin tokens afterwards (PACK).
+x_prep transport entry (core/transport_abi.mojo `XP_DEV_PUT`, `XP_DEV_FREE`,
+`XP_DEV_LIVE`): the caller holds the handle word and the entry, once per
+public operation, and unpins the returned pin tokens afterwards.
 
 Order kept from the dictionary version: an entry is unlinked BEFORE its
 device free, every independent free is attempted, the first failure is the
@@ -21,13 +19,11 @@ not work); there is nothing to split across cores.
 ONE CACHE PER BINDING FAMILY (lane vdf-scope-run, 2026-11-24). A device
 buffer belongs to the binding whose store made it, so a `resident()` scope
 keeps one cache per (binding family `prefix`, image route), as
-`ArenaScopeState.cache_of` always keyed it. What was x_prep-only is the
-STORE a cache frees into at the scope's close: it was re-resolved from the
-route word as the x_prep transport entry. Now the scope remembers, per
-(prefix, route), the transport entry the first `arena_scope_cache` call
-handed it (`_ARENA_FAMILY_STORES`, process-wide), and the close frees into
-that entry; x_prep keeps its resolution (no entry recorded for it is ever
-needed). THE ADDITIVE API for a member family with its own device store
+`ArenaScopeState.cache_of` always keyed it. The STORE a cache frees into at
+the scope's close is, per (prefix, route), the transport entry the first
+`arena_scope_cache` call handed it: an x_prep cache's row holds it, another
+family's is recorded with its operation numbers (`_ARENA_FAMILY_STORES`,
+process-wide). THE ADDITIVE API for a member family with its own device store
 (trees, linear, cluster, neural):
   * its image exports a TRANSPORT ENTRY with the x_prep transport numbering
     and signature (x_prep/transport_abi.mojo: `ARENA_STORE_PUT` = XP_DEV_PUT
@@ -69,7 +65,7 @@ from core.arena_state import (
     DeviceCacheState, ArenaScopeCache, arena_handle, arena_handle_word,
 )
 from core.entry_table import EntryRef, entry_ref_mode, entry_ref_vendor, ENTRY_REF_GIL_FREE_SHIFT
-from core.prep_entry_table import PrepEntryKey, xp_transport_ref, xp_transport_call
+from core.prep_entry_table import xp_transport_call
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.transport_abi import XP_DEV_PUT, XP_DEV_FREE, XP_DEV_LIVE, XP_DEV_TAKE_ROWS, XP_DEV_READ
 
@@ -81,7 +77,7 @@ comptime ARENA_STORE_LIVE = XP_DEV_LIVE
 #: Lane vdf-scope-gp (an addition): a slot's words into host memory. The x_prep store answers it; a family store
 #: that does not refuses it as an unknown operation.
 comptime ARENA_STORE_READ = XP_DEV_READ
-#: The family whose store is resolved by route alone (no record needed).
+#: The family whose store is the entry its cache's row holds (no record needed).
 comptime ARENA_PREFIX_X_PREP = "x_prep"
 
 
@@ -158,48 +154,24 @@ def arena_cache_route(store: EntryRef) -> Int:
     return (entry_ref_mode(store) << 8) | entry_ref_vendor(store)
 
 
-def arena_cache_store(route: Int) raises -> EntryRef:
-    """The x_prep transport entry a route word names: the store of an
-    x_prep scope cache whose row holds no store entry of its own
-    (`_scope_cache_store`; a cache owner object holds its own). A scope's
-    close does not come here for a cache `arena_scope_cache` made: it frees
-    through the entry the cache was created on (lane sc-hotpath-fix-1,
-    2026-11-28). Before that, lane lane-loads-3 probed the base binding's
-    store entry here first and caught its refusal to fall back to this one:
-    with only the x_prep binding loaded every scope close resolved twice
-    and raised and caught an Error, and a failing store lookup lost its own
-    text. One resolve, and its refusal raises."""
-    return xp_transport_ref(PrepEntryKey((route >> 8) & 0xFF, route & 0xFF))
-
-
 def _scope_cache_store(row: ArenaScopeCache) raises -> _FamilyStore:
     """The store a scope cache is closed through and its operation numbers.
     An x_prep cache: the resolved entry it was created on, kept in its row
-    (core/arena_state.mojo `ArenaScopeCache.store`), the transport numbering;
-    no lookup, nothing raised. Another family: its recorded store and
-    numbers (`arena_family_store`, as before). A row with no entry (word 0)
-    resolves by route, as every x_prep row did. The entry is used WITHOUT a
-    creator's GIL-free mark (core/entry_table.mojo `entry_ref_gil_free`): the
-    route-resolved entry the close used before carried none, so the frees
-    treat the GIL exactly as they did."""
-    if row.store.word != 0 and row.prefix == ARENA_PREFIX_X_PREP:
+    (core/arena_state.mojo `ArenaScopeCache.store`; `arena_scope_cache` is the
+    one place that makes a row), the transport numbering; no lookup, nothing
+    raised. Another family: its recorded store and numbers
+    (`arena_family_store`). The entry is used WITHOUT a creator's GIL-free
+    mark (core/entry_table.mojo `entry_ref_gil_free`)."""
+    if row.prefix == ARENA_PREFIX_X_PREP:
         var store = EntryRef(row.store.call, row.store.word & ~(1 << ENTRY_REF_GIL_FREE_SHIFT))
         return _FamilyStore(row.prefix.copy(), row.route, store, arena_store_ops_transport())
     return arena_family_store(row.prefix, row.route)
 
 
-def arena_cache_store(prefix: String, route: Int) raises -> EntryRef:
-    """The store entry of the family `prefix` on `route`: the one its
-    scope cache was created with (`arena_scope_cache`), x_prep's by route."""
-    return arena_family_store(prefix, route).store
-
-
 def arena_family_store(prefix: String, route: Int) raises -> _FamilyStore:
-    """The store entry of the family `prefix` on `route` and the operation
-    numbers it registered (x_prep: its route's transport entry, the
-    transport numbering). Read once per cache at a scope's close."""
-    if prefix == ARENA_PREFIX_X_PREP:
-        return _FamilyStore(prefix.copy(), route, arena_cache_store(route), arena_store_ops_transport())
+    """The store entry the family `prefix` recorded on `route` and its
+    operation numbers (x_prep records none: `_scope_cache_store`). Read once
+    per cache at a scope's close."""
     var slot = _ARENA_FAMILY_STORES.get_or_create_ptr()
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].lock.unsafe_ptr())
     shared_slot_lock(word)

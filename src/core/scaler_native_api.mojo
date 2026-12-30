@@ -76,13 +76,9 @@ struct PrepProgramRequest(Copyable, Movable):
     var program: Int
     var stages: Int
 
-comptime SCALER_NATIVE_ABI = "mojolearn.scaler.native.v1"
-comptime PREP_PROGRAM_ABI = "mojolearn.prep.program.v1"
-
 # The operations of `scaler_native_v1` (lane scaler-typed-core, 2026-11-12:
-# MinMax fit/transform added as 4 and 5; 0-3 unchanged). The prep entry
-# table (core/prep_entry_table.mojo, family PREP_TABLE_SCALER) publishes this
-# entry with SCALER_OP_COUNT operations.
+# MinMax fit/transform added as 4 and 5; 0-3 unchanged), SCALER_OP_COUNT of
+# them; the scalers' route rows name the entry.
 comptime SCALER_OP_MODE = 0
 comptime SCALER_OP_DIRECT = 1
 comptime SCALER_OP_FIT = 2
@@ -303,21 +299,3 @@ def prep_program_v1[K: PrepProgramKernels](operation: Int,
     except error:
         native_descriptor_report(error, context, sink)
         return 1
-
-struct ScalerProviderAPI[K: ScalerNativeKernels](Defaultable, Movable):
-    var name: String
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.name = String(SCALER_NATIVE_ABI)
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(scaler_native_v1[Self.K])
-
-struct PrepProgramAPI[K: PrepProgramKernels](Defaultable, Movable):
-    var name: String
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.name = String(PREP_PROGRAM_ABI)
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(prep_program_v1[Self.K])

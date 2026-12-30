@@ -3,15 +3,10 @@
 """The typed scaler cores (lane scaler-typed-core, 2026-11-12).
 
 StandardScaler and MinMaxScaler fit and transform on plain pointers, dims and
-flags, shared by the public scaler doors (bindings/scaler_native_door.mojo,
-bindings/scaler_lifecycle_native.mojo, bindings/minmax_native.mojo) and the
-parallel shard worker (bindings/parallel_shard_native.mojo). The kernel and
-x_prep program calls go through `ScalerCalls`; `ScalerTableCalls` is the
-native one: the scaler kernel entry (`scaler_native_v1`, prep entry table
-family PREP_TABLE_SCALER) and the x_prep transport entry (family
-PREP_TABLE_X_PREP), each an `EntryRef` resolved once per operation. No
-Python object is read, built or called here; the caller releases the GIL
-around a core call made through `ScalerTableCalls`.
+flags, called by the scaler member (preprocessing/scaler_member.mojo). The
+kernel and x_prep program calls go through `ScalerCalls`; `ScalerTableCalls`
+is the native one: the scaler kernel entry (`scaler_native_v1`) and the x_prep
+transport entry, each the `EntryRef` the member's route holds.
 
 The NaN handling (missing-value fill, the per-column NaN restore), the
 fitted-statistic checks, the Float32 overflow refusals and the extrema

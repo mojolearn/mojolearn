@@ -19,10 +19,9 @@ PREPROCESSING_CTX_SLOT), as the x_prep store's is, so a slot of one store may na
 (preprocessing/scaler_slot_runs.mojo ONE QUEUE); under a plan whose root is another device this store is on that
 device's own context, which is why the two stores stay two.
 
-`prep_member_store_v1` is a transport entry with the x_prep numbering and signature (x_prep/transport_abi.mojo;
-bindings/arena_cache_run.mojo ARENA_STORE_PUT / FREE / TAKE_ROWS / LIVE), published as entry 1 of the image's scaler
-table (core/prep_entry_table.mojo `prep_store_ref`). The program operations (XP_RUN*) are refused. Device image only:
-the host image publishes no store and its members answer no row index.
+`prep_member_store_v1` is a transport entry with the x_prep numbering and signature (core/transport_abi.mojo;
+core/arena_cache_run.mojo ARENA_STORE_PUT / FREE / TAKE_ROWS / LIVE), named by the route rows. The program operations
+(XP_RUN*) are refused. GPU column only: the CPU column has no store and its members answer no row index.
 
 Serial by nature: each operation is one slot bookkeeping update or one device gather on one context.
 """
