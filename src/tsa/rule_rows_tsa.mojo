@@ -9,11 +9,11 @@ single library calls it from autograd/rule_rows.mojo.
 
 CARE: as the door's note says of each operation; the loops of the statement are over the differences and the lags. State: none.
 Unsafe memory operations: none."""
-from std.math import sqrt
 from autograd.function_rule_kit import RuleCall
 from autograd.function_rule_state import RuleStatement, stated_checked, stated_reads_all
 from autograd.rule_door import RuleAsk, RuleMade
 from autograd.rule_family import RuleFamily, rule_rows_of
+from core.d64_words import dsqrt64  # the owned float64 sqrt: a host number that enters the gradient's bits
 
 comptime STATIONARITY_RULE = 21115
 
@@ -36,7 +36,7 @@ def _stationary(call: RuleCall, mut s: RuleStatement) raises -> Int:
             x = s.p.sub(s.p.narrow(x, 0, gap, m - gap), s.p.narrow(x, 0, 0, m - gap))
     n = s.p.dim(x, 0)
     var ratio = Float64(n) / 100.0
-    var root = 12.0 * sqrt(sqrt(ratio))
+    var root = 12.0 * dsqrt64(dsqrt64(ratio))
     var lags = Int(root)
     if Float64(lags) < root:
         lags += 1
