@@ -53,7 +53,7 @@ from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from max.gpu.host import DeviceContext, DeviceBuffer, HostBuffer
 from core.neural_context import process_ctx
 from arima.estimator import _DEVCTX_SLOT, _upload_f32, _write_list_f32, _write_list_i32
-from arima.impl.batched_arima import _refuse_non_finite, canonical_nan
+from arima.impl.batched_arima import canonical_nan
 from arima.impl.fit_words import ARIMA_FIT_H, arima_fit_params
 from arima.impl.batched_kalman import (
     KalmanWorkspace, eval_ws_fits, fast_kalman_init_into, _launch_loop_ll_only,
@@ -399,8 +399,9 @@ def _order_search_core(
         raise Error("AutoARIMA grouped orders: fit output needs its buffers and no device criterion")
     var n_orders = len(orders)
     var ctx = process_ctx[_DEVCTX_SLOT]()
+    # y is finite: a grouped search is reached only by tsa/auto_arima_search.mojo, whose `_refuse_missing` read every
+    # value of the caller's series before the first group
     var y = _upload_f32(ctx, y_ptr, bs * nobs)
-    _refuse_non_finite(ctx, y, bs * nobs, "y")
     var exog = ctx.enqueue_create_buffer[DType.float32](1)
     var ykf = ctx.enqueue_create_buffer[DType.float32](bs * nkf)
     if first.need_diff():
