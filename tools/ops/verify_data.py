@@ -538,7 +538,9 @@ def test_parts(ix: dict, unit: str, recorded: dict | None) -> dict[str, tuple[st
         return {}
     t = ix["tables"].index(unit)
     mine = sorted((at, k) for k, (tk, at) in enumerate(ix["places"]) if tk == t)
-    head = [TEST_FORM, KEY_FORM, "layout %d" % ix["layout"], "every " + fixtures_sha(ix)]
+    if "every" not in ix:   # (once per index: it reads the packaged models)
+        ix["every"] = fixtures_sha(ix)
+    head = [TEST_FORM, KEY_FORM, "layout %d" % ix["layout"], "every " + ix["every"]]
     out: dict[str, tuple[str, frozenset | None]] = {}
     in_doubt = None
     for _at, k in mine:
