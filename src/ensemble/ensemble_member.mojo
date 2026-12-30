@@ -4777,7 +4777,8 @@ def _set_of_call(slot: _SlotPtr, call: _CallPtr, y_dtype: Int) -> MemberSetRun:
     call carries a row index (each nested member draws the index; its index type is the set's), the
     caller's resident scope recorded for the members `_offer_scope` offers X's pin to."""
     var index_dtype = call[].row_index.dtype if _index_given(call) else MEMBER_I32
-    var run = MemberSetRun(call[].x.data, call[].x.rows, call[].x.cols, y_dtype, index_dtype)
+    # (lane w1132: X in a hand-off slot is its word, which each member's fit is handed as a slot: core/member_set_run.mojo)
+    var run = MemberSetRun(member_x_word(call[].x), call[].x.rows, call[].x.cols, y_dtype, index_dtype)
     run.cap = slot[].cap
     run.scope = call[].scope
     run.form = _x_form(call[].x)  # (a FeatureUnion of text vectorizers: its documents, whole, to each)
@@ -12093,6 +12094,14 @@ def _on_route(slot: _SlotPtr, call: _CallPtr, u: Int) -> Bool:
     return member_handoff_routes_match(call[].route, slot[].plans[u].route)
 
 
+def _all_read_fit(masks: List[Int], count: Int) -> Bool:
+    """The first `count` nested estimators' fits read X from a hand-off slot (their masks). One bit test each."""
+    for u in range(count):  # small-loop(the nested estimators)
+        if not member_device_x(masks[u], MEMBER_OP_FIT):
+            return False
+    return count > 0
+
+
 def _fit_slot_bit(slot: _SlotPtr, call: _CallPtr) -> Int:
     """MEMBER_DEVICE_X_FIT of a Pipeline, a union and a selector (audit w1042a: another step's output came home for their
     fit): where every nested estimator that reads X at the fit reads it from a hand-off slot and keeps none of it.
@@ -12155,14 +12164,32 @@ def _fit_slot_bit(slot: _SlotPtr, call: _CallPtr) -> Int:
         return reads_x | MEMBER_DEVICE_Y_FIT | (MEMBER_DEVICE_W_FIT if _search_w_lent(slot) else 0)
     if kind == META_OVR or kind == META_OVO or _multi_kind(kind):
         # lane w1108: THE PARTIAL FITS of the classes with an estimator a class, a pair or an output, whose every unit's
-        # partial_fit reads its batch and its target in slots (`_partial_fit_units`, `_partial_fit_ovo`). Their fits read
-        # host rows, so the fit's X bit is not answered and the y bit speaks of the partial_fit alone
-        if (len(slot[].base_masks) < 1 or not member_device_x(slot[].base_masks[0], MEMBER_OP_PARTIAL_FIT)
-                or (slot[].base_masks[0] & MEMBER_CAN_PARTIAL_FIT) == 0
-                or (slot[].base_masks[0] & MEMBER_DEVICE_Y_FIT) == 0 or len(slot[].base_plans) < 1
+        # partial_fit reads its batch and its target in slots (`_partial_fit_units`, `_partial_fit_ovo`). The y bit speaks of
+        # the partial_fit alone (MEMBER_DEVICE_X_STEP beside it says so: core/member_host_door.mojo `_fit_steps`)
+        # THEIR FITS (lane w1132), a OneVsOne's excepted, whose units each draw rows of the host's: every unit reads the
+        # caller's whole X, so it is handed the slot where the base's fit reads one; y and each unit's targets are host words
+        if (len(slot[].base_masks) < 1 or len(slot[].base_plans) < 1
                 or not member_handoff_routes_match(call[].route, slot[].base_plans[0].route)):
             return 0
-        return MEMBER_DEVICE_X_STEP | MEMBER_DEVICE_Y_FIT
+        var fits = 0
+        if kind != META_OVO and not MULTIOUT_RIDGE and _all_read_fit(slot[].base_masks, len(slot[].base_masks)):
+            fits = MEMBER_DEVICE_X_FIT
+        if (not member_device_x(slot[].base_masks[0], MEMBER_OP_PARTIAL_FIT)
+                or (slot[].base_masks[0] & MEMBER_CAN_PARTIAL_FIT) == 0
+                or (slot[].base_masks[0] & MEMBER_DEVICE_Y_FIT) == 0):
+            return fits
+        return fits | MEMBER_DEVICE_X_STEP | MEMBER_DEVICE_Y_FIT
+    if kind == META_VOTE_CLASSIFIER or kind == META_VOTE_REGRESSOR or kind == META_TTR:
+        # lane w1132: a vote's members, each fitted on the caller's whole X (`_fit_vote`), and the regressor of a
+        # TransformedTargetRegressor (ensemble/meta_ttr_run.mojo `ttr_fit`; its transformer reads y): X where every one of
+        # them reads a slot at its fit. y and the weights are host arrays
+        var readers = min(len(slot[].plans), 1) if kind == META_TTR else len(slot[].plans)
+        if readers < 1 or len(slot[].masks) < readers or not _all_read_fit(slot[].masks, readers):
+            return 0
+        for u in range(readers):  # small-loop(the members: one route compare each)
+            if not _on_route(slot, call, u):
+                return 0
+        return MEMBER_DEVICE_X_FIT
     if kind == META_FIXED_THRESHOLD or kind == META_TUNED_THRESHOLD:
         # lane w1090i: THE THRESHOLD CLASSIFIERS over an estimator that is no meta-estimator: X where that one's fit reads a
         # slot, and for a tuned threshold where its response does too (each fold's test rows, `_fit_tuned`). y beside it
@@ -18924,7 +18951,7 @@ def _ensemble_member(operation: Int, address: Int) raises -> Int:
                     | _fit_slot_bit(kind, call))
         if kind[].kind == META_TTR:
             # lane w25-pipeline (its regressor reads the transformed y, never the given)
-            return ttr_mask(kind[].masks) | _handed_bits(kind, call) | _proves(kind[].kind)
+            return ttr_mask(kind[].masks) | _handed_bits(kind, call) | _proves(kind[].kind) | _fit_slot_bit(kind, call)
         if _more_kind(kind[].kind):
             # lane w550-a7: THE MORE KINDS (the units are the base's clones; a classifier unit reads re-coded codes,
             # a chain unit the augmented X, so the given y is never handed down)
@@ -18934,7 +18961,7 @@ def _ensemble_member(operation: Int, address: Int) raises -> Int:
             return (_kind_mask(kind[].kind, kind[].flag, kind[].base_masks) | _reads_given(kind, kind[].base_masks)
                     | _handed_bits(kind, call) | _proves(kind[].kind) | _fit_slot_bit(kind, call))
         return (_kind_mask(kind[].kind, kind[].flag, kind[].masks) | _reads_given(kind, kind[].masks)
-                | _handed_bits(kind, call) | _proves(kind[].kind))
+                | _handed_bits(kind, call) | _proves(kind[].kind) | _fit_slot_bit(kind, call))
     if operation == MEMBER_OP_NEW:
         _new(call)
         return 0

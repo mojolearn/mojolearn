@@ -47,7 +47,7 @@ from core.member_abi import (
     MEMBER_X_AS_GIVEN, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     MEMBER_FAMILY_QUERY, member_call_from_spans, member_unsupported,
 )
-from core.member_abi import MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_PREDICT, MEMBER_ROWS_TOGETHER
+from core.member_abi import MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT, MEMBER_ROWS_TOGETHER
 from core.member_handed_dst import MemberHandedDst
 from core.member_predict_dst import member_call_at
 from core.member_admit_words import member_value_error_finite
@@ -585,7 +585,9 @@ def _dummy_member[DEVICE: Bool](operation: Int, address: Int) raises -> Int:
         var handed = 0
         comptime if DEVICE:
             # and its float32 answer is left in one (lane w1041; x_prep/dummy_device.mojo `finish`)
-            handed = MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT if member_handoff_route(call[].route) else 0
+            # (lane w1132) a fit reads X's row count alone too; its y and weights are host arrays
+            handed = (MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT | MEMBER_DEVICE_X_FIT) if (
+                member_handoff_route(call[].route)) else 0
         if call[].state == 0:
             return _CAN_CLASSIFIER | _CAN_REGRESSOR | handed
         var held = _Slot(unsafe_from_address=_STORE.lookup(call[].state))

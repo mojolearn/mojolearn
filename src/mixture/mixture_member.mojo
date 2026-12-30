@@ -138,6 +138,12 @@ from core.native_descriptor_call import native_descriptor_report
 from core.member_store import MemberStore
 from core.mixture_precisions import mixture_precisions  # w520-s2: precisions_
 from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_PREDICT
+from core.member_abi import MEMBER_DEVICE_X_FIT  # lane w1132: a fit's X in a slot
+from core.device_route import DeviceRoute
+from core.fold_x_word import fold_x_slot
+from core.prep_entry_table import xp_transport_call
+from core.transport_abi import XP_DEV_ADOPT
+from cluster.kmeans_variants_api import VARIANTS_CAP_FOLD_X, VARIANTS_CAP_RESIDENT  # (`_ext_route`)
 from core.member_handed_dst import MemberHandedDst
 from core.member_predict_dst import MemberLeft, member_call_at
 from core.member_device_io import (
@@ -407,6 +413,17 @@ def _rows(call: _Call) raises -> MemberScopeRows:
     return member_scope_rows(call[], _PREFIX, _has_store(call), _EST)
 
 
+def _handed_rows(call: _Call) raises -> MemberScopeRows:
+    """A FIT's rows in a caller's hand-off slot (`call.x` its word, `MemberHanded`; lane w1132): copied device to device into
+    a slot of this family's store (XP_DEV_ADOPT), which the resident fit reads as a fold's and the fit's end frees
+    (`member_scope_rows_done`). The entry tests the rows, as it tests a fold's. Before, they came home and went up again."""
+    if call[].row_index.rows > 0 or call[].column_index.rows > 0 or not _has_store(call):
+        raise Error("TypeError: a GaussianMixture member reads a hand-off X whole, on a GPU route with its store")
+    var x = call[].x
+    var taken = xp_transport_call(call[].route.second, XP_DEV_ADOPT, List[Int](), [fold_x_slot(x.data), x.rows * x.cols])
+    return MemberScopeRows(taken, x.rows, x.cols, True, List[Float32]())
+
+
 def _destination(call: _Call, rows: Int, cols: Int, dtype: Int, what: String) raises:
     if not call[].dst.dense_host(dtype):
         raise Error("TypeError: a GaussianMixture member writes " + what + " as a dense host "
@@ -421,7 +438,14 @@ def _fit(slot: _Slot, call: _Call) raises:
     if slot[].ext:
         _ext_fit(slot, call)  # THE OPTION ROUTE (lane P3-M-MIX; one bool read for every other state)
         return
-    var x = _rows(call)
+    if call[].x.data < 0:
+        _fit_taken(slot, call, _handed_rows(call))
+    else:
+        _fit_taken(slot, call, _rows(call))
+
+
+def _fit_taken(slot: _Slot, call: _Call, x: MemberScopeRows) raises:
+    """The fit on `x`, whose slot, where it is one, goes with the fit."""
     try:
         _fit_rows(slot, call, x)
     finally:
@@ -667,8 +691,19 @@ def _ext_member(call: _Call) -> MemberRef:
     return MemberRef(call[].route.fourth, 0)
 
 
+def _ext_route(call: _Call) -> DeviceRoute:
+    """The route of an inner call of the option route's kind-5 state. That member tells from its route's flags whether its
+    entries read a slot (x_cluster/xcluster_member.mojo `_fold_ready`); this family's flags are the GMM entry's, which said
+    no, so a hand-off X came home at every option-route query (lane w1132). The device BGMM entry reads THE FOLD X WORD in
+    every mode, so a GPU route says so; a CPU route is handed on as it is. Once per inner fit or query."""
+    var route = call[].route
+    if member_handoff_route(route):
+        route.flags |= VARIANTS_CAP_FOLD_X | VARIANTS_CAP_RESIDENT
+    return route
+
+
 def _host_rows(call: _Call) raises -> MemberScopeRows:
-    """The call's X as host rows (the option route's kind 5 reads the borrowed host X, as the Python door hands it):
+    """The call's X as host rows, or as the caller's hand-off slot's word (the option route's kind 5 reads the borrowed host X, as the Python door hands it):
     `_rows`'s refusals, a row index gathered on the host cores, never the resident store."""
     if call[].column_index.rows > 0:
         raise Error("TypeError: a GaussianMixture member reads no column index")
@@ -827,8 +862,8 @@ def _ext_fit_rows(slot: _Slot, call: _Call, member: MemberRef, x: MemberScopeRow
         Float64(flag_p)]
     var scalars = List[Float64](length=3, fill=0.0)
     try:
-        var fit = MemberCall(call[].route, fresh)
-        fit.x = MemberMatrix(x.source, rows, d)
+        var fit = MemberCall(_ext_route(call), fresh)
+        fit.x = member_word_view(x.source, rows, d)  # host rows, or the caller's hand-off slot (lane w1132)
         if aux_count > 0:
             fit.y = MemberMatrix(aux, 1, aux_count)
         fit.params = Int(fit_words.unsafe_ptr())
@@ -873,7 +908,7 @@ def _ext_query(slot: _Slot, call: _Call, member: MemberRef, x: MemberScopeRows, 
         _destination(call, rows, slot[].components, MEMBER_F32, "the probability buffer")
     elif operation == MEMBER_OP_SCORE_SAMPLES:
         _destination(call, rows, 1, MEMBER_F32, "the log-likelihood buffer")
-    var query = MemberCall(call[].route, slot[].inner)
+    var query = MemberCall(_ext_route(call), slot[].inner)
     query.x = member_word_view(x.source, rows, d)  # host rows, or the caller's hand-off slot (lane w833)
     if operation != MEMBER_OP_SCORE:
         query.dst = call[].dst  # host words, or a hand-off slot's word, which that member's entry writes
@@ -1136,6 +1171,7 @@ def _mixture_member(operation: Int, address: Int) raises -> Int:
                 # BayesianGaussianMixture state (x_cluster/xcluster_member.mojo `_handoff_op`). And a hand-off dst for
                 # predict_proba (lane w1041, `mixture_member_v2`)
                 mask |= MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
+                mask |= MEMBER_DEVICE_X_FIT  # (lane w1132: `_handed_rows`, `_ext_fit_rows`; no row of X is kept)
         return mask
     if operation == MEMBER_OP_NEW:
         if call[].param_count < 6 or not call[].params:
@@ -1221,7 +1257,7 @@ def mixture_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: In
     try:
         var address = member_call_from_spans(operation, aa, na, np, nf)
         var given = member_call_at(address)
-        var handed = MemberHanded(given, operation, "GaussianMixture")
+        var handed = MemberHanded(given, operation, "GaussianMixture", False, True)
         var left = MemberHandedDst(given, operation)
         var word = 0
         try:

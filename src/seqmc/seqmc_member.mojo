@@ -68,7 +68,7 @@ from core.member_abi import (
 )
 from core.member_abi import MEMBER_BLOCK_BY_INDEX  # lane w19-core: the HMMs' state walk
 from core.member_walk import walk_name
-from core.member_abi import MEMBER_DEVICE_X_PREDICT, MEMBER_ROWS_TOGETHER
+from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT, MEMBER_ROWS_TOGETHER
 from core.member_abi import MEMBER_DEVICE_DST_PREDICT
 from core.member_device_io import MemberHanded, member_handoff_finite, member_handoff_route, member_word_view
 from core.member_handed_dst import MemberHandedDst
@@ -576,6 +576,13 @@ def _publish_params(slot: _SlotPtr, kind: Int, k: Int, dm: Int, prm: SeqParams):
 # ---------------------------------------------------------------- the HMM calls
 
 
+def _handed_finite(kind: Int, call: _CallPtr, who: String) raises:
+    """A GaussianHMM's rows in a hand-off slot, tested where they lie, in the words of a host X. One compare otherwise."""
+    if (kind == SEQMC_KIND_GAUSSIAN and call[].x.data < 0
+            and not member_handoff_finite(call[].route, member_word_view(call[].x.data, call[].x.rows, call[].x.cols))):
+        raise Error("ValueError: " + who + ": X must be finite (NaN or infinity found)")
+
+
 def seqmc_hmm_fit(slot: _SlotPtr, call: _CallPtr) raises:
     """CategoricalHMM.fit / GaussianHMM.fit (the door's `seqmc_hmm_fit` after its parameter reads, which the schema
     made at the fit stages in its order and words): the observations and lengths, hmmlearn's `_needs_init`, n_features,
@@ -591,6 +598,7 @@ def seqmc_hmm_fit(slot: _SlotPtr, call: _CallPtr) raises:
     var seed = seed_of_word(w[8])  # the seed's int64 bits (seqmc.json pack word_bits; parity-wiring, seeds W9)
     var spherical = w[13] != 0.0
     var opts = _options(call)
+    _handed_finite(kind, call, who)
     var o = seqmc_observations(kind, call[].x, opts[0], opts[1], 1, who)
     # hmmlearn's `_needs_init`: a letter in init_params, or a parameter that is not set yet
     if not slot[].given[0]:
@@ -696,9 +704,7 @@ def seqmc_hmm_infer(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         if algorithm != 1 and algorithm != 2:
             raise Error("ValueError: " + who + ": algorithm must be 'viterbi' or 'map'")
         viterbi = algorithm == 1
-    if (kind == SEQMC_KIND_GAUSSIAN and call[].x.data < 0
-            and not member_handoff_finite(call[].route, member_word_view(call[].x.data, call[].x.rows, call[].x.cols))):
-        raise Error("ValueError: " + who + ": X must be finite (NaN or infinity found)")  # a hand-off slot's rows
+    _handed_finite(kind, call, who)
     var o = seqmc_observations(kind, call[].x, opts[0], opts[1], 2 if decode else 1, who)
     var dm = o.d
     if kind == SEQMC_KIND_CATEGORICAL:
@@ -1378,7 +1384,10 @@ def _seqmc_member(operation: Int, address: Int) raises -> Int:
         var kind = probe[].kind
         if (kind == SEQMC_KIND_CATEGORICAL or kind == SEQMC_KIND_GAUSSIAN) and member_handoff_route(call[].route):
             # (lane w833: seqmc/hmm_device.mojo `up_f`; audit w1041a: predict_proba's rows, `down_f`)
-            return _capabilities(kind) | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
+            # (lane w1132) and a GaussianHMM's fit, whose passes read the rows through the same upload; it keeps none. A
+            # CategoricalHMM's fit sizes its emissions by the largest symbol, which its host admission finds
+            return (_capabilities(kind) | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
+                    | (MEMBER_DEVICE_X_FIT if kind == SEQMC_KIND_GAUSSIAN else 0))
         return _capabilities(kind)
     if operation == MEMBER_OP_NEW:
         if not call[].params:
@@ -1429,7 +1438,7 @@ def seqmc_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int,
     try:
         var address = member_call_from_spans(operation, aa, na, np, nf)
         var call = member_call_at(address)
-        var handed = MemberHanded(call, operation, "SEQMC")
+        var handed = MemberHanded(call, operation, "SEQMC", False, True)
         var left = MemberHandedDst(call, operation)  # (one compare for a host dst)
         var word = 0
         try:
