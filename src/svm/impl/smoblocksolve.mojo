@@ -7,8 +7,8 @@ Reference: `cuml/cpp/src/svm/smoblocksolve.cuh` (cuML v26.08.00), the kernel
 body (`:154-271`), with the same branches. The math is documented in
 the reference header and is not repeated here; what follows is what changed.
 
-    typedef cub::BlockReduce<Pair, WSIZE>    -> pinned_block_argmin/argmax
-    typedef cub::BlockReduce<math_t, WSIZE>  -> pinned_block_argmax (value only
+    typedef cub::BlockReduce<Pair, WSIZE>    -> _tree_dual (argmin), _tree_max
+    typedef cub::BlockReduce<math_t, WSIZE>  -> _tree_dual's argmax (value only
                                                 used; DEVIATION 635)
     __shared__ f_u, u, l, tmp_u, tmp_l, diff, diff_end  -> threadgroup slots
     __shared__ Kd[WSIZE]                     -> threadgroup slab

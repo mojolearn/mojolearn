@@ -14,6 +14,14 @@ pixi run check-svm-oracle
 Identity depends on working-set selection, tie handling, kernel evaluation, and reduction order.
 Performance changes must preserve those choices in IDENTICAL mode.
 
+## The block solve today
+
+The grid solve (`svm/impl/smoblocksolve.mojo`, 2026-10-02) serves every mode and vendor, in one block of 1,024 threads
+where the working set fits one. `fast` on Apple solves a set of more than 512 rows with one block of 512 threads that
+hold 2 or 4 rows each (`svm/impl/fast_block_solve.mojo`; `-D MOJOLEARN_SVM_FAST_BLOCK_SOLVE_OFF` is the grid). The
+one-block schedules measured below (2491, 2627, 2628) were deleted on 2026-12-30 (docs/TOMBSTONES.md,
+MOJOLEARN_SVM_SCHED_WARP_LANE0); their numbers stay as the record.
+
 ## The SMO's schedule (DEVIATIONS 2491 and 2492, 2026-09-10)
 
 Measured on the M4 at HIGGS 50,000 x 28 (156 outer iterations, 71,153
