@@ -4,8 +4,7 @@
 """The Mamba S1 RMSNorm row fold as lanes then a fixed tree (lane nr-mamba,
 2026-10-04, roadmap B11).
 
-IDN_MAMBA_RMS_TREE (IDENTICAL, default ON; `-D MOJOLEARN_IDN_MAMBA_RMS_TREE_OFF`
-restores main's one serial chain per row): the
+IDN_MAMBA_RMS_TREE (IDENTICAL; a `fast` build keeps one serial chain per row): the
 row's sum of squares over d_model is MAMBA_RMS_LANES strided lane chains
 (lane k folds j = k, k + 32, k + 64, ... ascending, `acc = fma(x, x, acc)`
 from +0.0, each step flushed), then a balanced pairwise tree over the 32 lane
@@ -26,17 +25,15 @@ checks/sabotage/batchinv_norm_chunk_from_m.patch).
 
 No GPU import: the oracles and the host column import this module as is.
 """
-from std.sys.compile import is_defined
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz, identical_mul_add
 
 comptime MAMBA_RMS_LANES = 32
 
 # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (DELETE-OLD-PATH) deleted here 2026-11-15 by lane/expdel2-26-neural; code recoverable at 5fc464dce4.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-26-neural.patch
-comptime IDN_MAMBA_RMS_TREE = (
-    GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
-    and not is_defined["MOJOLEARN_IDN_MAMBA_RMS_TREE_OFF"]()
-)
+# TOMBSTONE: MOJOLEARN_IDN_MAMBA_RMS_TREE_OFF (old path, no A/B recorded) deleted 2026-12-30 by lane/w1134; code recoverable at the parent of the commit docs/TOMBSTONES.md names.
+# Restore: git apply experiments/removed/MOJOLEARN_IDN_MAMBA_RMS_TREE_OFF.patch; record in docs/TOMBSTONES.md.
+comptime IDN_MAMBA_RMS_TREE = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
 
 
 @always_inline

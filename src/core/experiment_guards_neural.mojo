@@ -1565,6 +1565,12 @@ def _check_configuration() -> Bool:
     # ---- lane w1059 (2026-12-28): MOJOLEARN_IDN_MOE_ONE_LAUNCH (sequence/moe_grouped_fold.mojo MOE_ONE_LAUNCH; default off, A/B owed) replaces the grouped GEMMs of the identical kernels; a legacy fast build has none, so the define would be taken and ignored there.
     comptime assert (not is_defined["MOJOLEARN_IDN_MOE_ONE_LAUNCH"]()) or (is_defined["MOJOLEARN_NUMERIC_IDENTICAL"]()), "MOJOLEARN_IDN_MOE_ONE_LAUNCH is legal only in a build of the identical kernels (-D MOJOLEARN_NUMERIC_IDENTICAL=1): a fast build's mixture-of-experts products are other kernels (sequence/moe_products_fast.mojo)"
     # ---- end lane w1059
+    # ---- lane w1134 (2026-12-30): four old paths beside a default (docs/TOMBSTONES.md, experiments/removed/<NAME>.patch)
+    comptime assert not is_defined["MOJOLEARN_IDN_BN_GRID_STATS_OFF"](), "removed 2026-12-30 (lane/w1134): MOJOLEARN_IDN_BN_GRID_STATS_OFF (the blocked BatchNorm folds; the grid statistics won 0.471 / 0.486); restore: experiments/removed/MOJOLEARN_IDN_BN_GRID_STATS_OFF.patch"
+    comptime assert not is_defined["MOJOLEARN_IDN_MAMBA_RMS_TREE_OFF"](), "removed 2026-12-30 (lane/w1134): MOJOLEARN_IDN_MAMBA_RMS_TREE_OFF (old path, no A/B recorded); restore: experiments/removed/MOJOLEARN_IDN_MAMBA_RMS_TREE_OFF.patch"
+    comptime assert not is_defined["MOJOLEARN_MAMBA3_LEGACY_TRACE_SLICES"](), "removed 2026-12-30 (lane/w1134): MOJOLEARN_MAMBA3_LEGACY_TRACE_SLICES (old path, no A/B recorded); restore: experiments/removed/MOJOLEARN_MAMBA3_LEGACY_TRACE_SLICES.patch"
+    comptime assert not is_defined["MOJOLEARN_BYTE_LM_HOST_TOKEN_SPLIT_OFF"](), "removed 2026-12-30 (lane/w1134): MOJOLEARN_BYTE_LM_HOST_TOKEN_SPLIT_OFF (old path, no A/B recorded); restore: experiments/removed/MOJOLEARN_BYTE_LM_HOST_TOKEN_SPLIT_OFF.patch"
+    # ---- end lane w1134
     return True
 
 

@@ -1139,9 +1139,10 @@ def _record_work_slice(
     """Record rows [q0, q0+l) of a [B, T, width] working buffer as the
     [M, width] card stage. Disabled tracing must not download and repack
     a buffer that record_list_f32 immediately discards."""
-    comptime if not is_defined["MOJOLEARN_MAMBA3_LEGACY_TRACE_SLICES"]():
-        if not trace.enabled:
-            return
+    # TOMBSTONE: MOJOLEARN_MAMBA3_LEGACY_TRACE_SLICES (old path, no A/B recorded) deleted 2026-12-30 by lane/w1134; code recoverable at the parent of the commit docs/TOMBSTONES.md names.
+    # Restore: git apply experiments/removed/MOJOLEARN_MAMBA3_LEGACY_TRACE_SLICES.patch; record in docs/TOMBSTONES.md.
+    if not trace.enabled:
+        return
     var t_work = q0 + l
     var whole = mamba_download(ctx, buf, b * t_work * width)
     var out = List[Float32]()
